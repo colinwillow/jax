@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 28;
+const BUILD = 29;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1292,6 +1292,9 @@ loadChar(CHARS[selIdx]).then(() => {
 // the feet leave at .36 s and he is upright again by .90 s. Played from takeoff at 1.4x the whole spin is ~.39 s. Its hips are also
 // flattened (stripRoot(clip, true)): the clip lifts them .85 m, which on top of the real jump read as floating.
 const FLIP = { from: .36, to: .9, speed: 1.4 }; FLIP.dur = (FLIP.to - FLIP.from) / FLIP.speed;
+// IN THE AIR (his, build 29: "he's just doing a pose"): a jump is under a second of air, and .45 s of it was the take-off clip, so
+// the 3.6 s Floating loop never got going. Now the take-off clip is a flash and the loop plays fast enough to read as motion.
+const AIR = { jumpFor: .12, floatSpeed: 1.8 };
 let runPhase = 0;
 const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
 function animate(dt, moveLocal, speed01) {
@@ -1302,7 +1305,7 @@ function animate(dt, moveLocal, speed01) {
   if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
-  else if (!P.grounded && P.jumpT < 0.45) { over = 'jump'; overT = P.jumpT + .05; }
+  else if (!P.grounded && P.jumpT < AIR.jumpFor) { over = 'jump'; overT = P.jumpT + .05; }
   else if (!P.grounded && P.air > .12) over = 'float';
   else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
@@ -1337,7 +1340,8 @@ function animate(dt, moveLocal, speed01) {
     let t = A.lo.time;
     if (RUNS.includes(n) || n.startsWith('legs_')) t = runPhase * d;
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
-    else if (n === 'idle' || n === 'float') t = (t + dt) % d;
+    else if (n === 'idle') t = (t + dt) % d;
+    else if (n === 'float') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
   }
   mixer.update(0);
@@ -1444,6 +1448,10 @@ function jetFlame(dt) {
     if (Math.random() < .35) puff(_noz, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8);
   }
 }
+
+// the launcher in the hand: its +Z (the tube) along weapon_root_right's +Y (forward out of the fist)
+const HANDK = { rate: 14, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)) };
+const handBone = () => (charId && RECS[charId] && RECS[charId].wR) || B.RightHand || null;
 
 // ---------------------------------------------------------------- the RPG hold: two-bone IK on top of the rifle clips
 // The rifle clips hold a rifle across the chest; an RPG sits ON the right shoulder: the right hand on the rear pistol grip,
@@ -1648,7 +1656,17 @@ function update(dt) {
     launcher.rotation.set(-th - P.recoil * .25, ly, 0, 'YXZ');
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
     pick.visible = P.swingT < SWING.dur + .05;
-    if (launcher.visible && P.holdUp) rpgHold(right, new THREE.Vector3(fx, 0, fz)); // floating in the air (not shooting): hands free, the tube rides the shoulder
+    // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
+    // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
+    P.handK = damp(P.handK || 0, P.holdUp ? 0 : 1, HANDK.rate, dt);
+    const wr = handBone();
+    if (P.handK > .001 && wr) {
+      wr.getWorldQuaternion(_wq); _wq.multiply(HANDK.q);
+      const gp = RPG.gripR.clone().applyQuaternion(_wq);
+      wr.getWorldPosition(_a).sub(gp);
+      launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
+    }
+    if (launcher.visible && P.holdUp) rpgHold(right, new THREE.Vector3(fx, 0, fz));
   } else { launcher.visible = false; pick.visible = false; }
 
   // camera: high three-quarter view, leading a little toward the aim

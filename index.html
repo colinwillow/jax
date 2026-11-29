@@ -83,7 +83,7 @@
 </head>
 <body>
 <div id="load">JAX loading…</div>
-<div id="build">BUILD 28</div>
+<div id="build">BUILD 29</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="wswap" aria-label="swap weapon">
   <div class="slot on" data-w="rpg"><svg viewBox="0 0 48 24"><path d="M4 10h26v4H4z M30 8.5c5 0 9 1.6 13 3.5c-4 1.9-8 3.5-13 3.5z M12 14h3v5h-3z M18 6h4v4h-4z"/></svg></div>
@@ -110,6 +110,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=28"></script>
+<script type="module" src="./main.js?v=29"></script>
 </body>
 </html>
