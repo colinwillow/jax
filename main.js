@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 47;
+const BUILD = 48;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -946,7 +946,7 @@ function updateGolems(dt) {
     if (G.state === 'chase' && d < GOLEM.reach && Math.abs(P.pos.y - G.pos.y) < 1.2 && G.cd <= 0 && !P.kd) {
       G.cd = GOLEM.cd; G.lunge = .25;
       P.vel.x += dx / (d || 1) * GOLEM.shove; P.vel.z += dz / (d || 1) * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
-      shake = Math.max(shake, .2); sfxThud();
+      shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++;
     }
     // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
     const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
@@ -1343,6 +1343,7 @@ function onUp(e) {
     const dt = performance.now() - p.t0;
     const now = performance.now();
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && Math.hypot(player.vel.x, player.vel.z) > RUN * SLIDE.minSpeed) input.slide = true; // running + swipe DOWN = the SLIDE TACKLE
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
     else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120 && (CTRL.mode === 'twin' || nadeShown)) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
@@ -1353,7 +1354,7 @@ cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMo
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
 addEventListener('wheel', e => { if (!e.ctrlKey) swapTo(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the
@@ -1398,7 +1399,7 @@ function readInput() {
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, dashes: 0, kd: null, swapT: 9, swapTo: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, slideT: 0, slideDir: new THREE.Vector3(), frollT: 0, hitT: 0, hitN: 0, stillT: 0, kd: null, swapT: 9, swapTo: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 // back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
@@ -1453,7 +1454,9 @@ function moveAxis(ax, d) {
 }
 
 // ---------------------------------------------------------------- the character
-const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap', 'up_back', 'up_belly'];
+const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap', 'up_back', 'up_belly',
+  // his own Mixamo set (the cyber girl; other characters fall back where a clip is missing)
+  'walk', 'jog', 'float_back', 'float_belly', 'slide', 'hitback', 'hithead1', 'hithead2', 'fallroll', 'idle2'];
 // TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
 // The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
 // FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
@@ -1497,7 +1500,7 @@ function stripRootXZ(clip, allAxes = false) {
 const CHARS = [
   { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
   { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
-  { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD },
+  { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
@@ -1698,6 +1701,12 @@ const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned 
 // exactly how a head-first flight lands. Played from the lying frame at `speed`.
 const KD = { lift: 7, hip: .95, backFrom: 2.9, bellyFrom: 1.9, to: 6.0, speed: 1.7 };
 KD.backDur = (KD.to - KD.backFrom) / KD.speed; KD.bellyDur = (KD.to - KD.bellyFrom) / KD.speed;
+function kdW() { const d = RECS[charId] && RECS[charId].def.kd; return d || { backFrom: KD.backFrom, backTo: KD.to, bellyFrom: KD.bellyFrom, bellyTo: KD.to, speed: KD.speed }; }
+// SPEED TIERS (her Mixamo set: walk -> jog -> run): the forward leg weight is shared out by speed; stride lengths are metres per cycle
+const TIER = { walkTo: [.22, .42], runFrom: [.62, .85], len: { walk: 1.45, jog: 2.5, run: 3.4 } };
+const SLIDE = { from: .3, speed: 1.15, dur: 1.05, v: 9, minSpeed: .55 }; // Running Slide: the run-in trimmed, the slide + recovery kept
+const FROLL = { from: .45, speed: 1.3, dur: .85, at: -13 };            // Falling To Roll: from touchdown; a landing faster than `at` m/s
+const IDLE2 = { after: 10 };                                            // standing still this long -> her second idle
 let runPhase = 0;
 const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
 function animate(dt, moveLocal, speed01) {
@@ -1705,7 +1714,11 @@ function animate(dt, moveLocal, speed01) {
   const lo = {}, up = {};
   const P = player;
   let over = null, overT = 0;
-  if (P.kd) { if (P.kd.ph === 'fly') over = 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? KD.backFrom : KD.bellyFrom) + P.kd.t * KD.speed; } }
+  const kw = kdW();
+  if (P.kd) { if (P.kd.ph === 'fly') over = act.float_back ? (P.kd.back ? 'float_back' : 'float_belly') : 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? kw.backFrom : kw.bellyFrom) + P.kd.t * kw.speed; } }
+  else if (P.slideT > 0) { over = act.slide ? 'slide' : 'roll'; overT = act.slide ? SLIDE.from + (SLIDE.dur - P.slideT) * SLIDE.speed : (SLIDE.dur - P.slideT) * 1.6; }
+  else if (P.frollT > 0 && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
+  else if (P.hitT > 0 && act.hithead1 && P.grounded) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
@@ -1717,14 +1730,19 @@ function animate(dt, moveLocal, speed01) {
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
   const nade = weapon() === 'grenade';
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
-  const holdUp = !P.kd && !swapping && !nade && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const idle2 = !over && act.idle2 && P.stillT > IDLE2.after;
+  const holdUp = !P.kd && !swapping && !nade && !idle2 && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
     const ang = Math.atan2(moveLocal.x, moveLocal.y); // 0 = forward, +90 = his left
     let f = ((ang / (Math.PI / 4)) % 8 + 8) % 8; const a0 = Math.floor(f) % 8, a1 = (a0 + 1) % 8; f -= Math.floor(f);
     for (const [sec, w] of [[RUNS[a0], (1 - f) * speed01], [RUNS[a1], f * speed01]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m;
-    lo[nade ? 'calm' : 'idle'] = 1 - speed01; // GRENADE out: a plain standing idle, not the rifle stance
+    lo[nade || (RECS[charId] && RECS[charId].def.ownIdle) ? 'calm' : 'idle'] = 1 - speed01; // GRENADE out (or her own idle): a plain stand, not the rifle stance
+    if (act.walk && act.jog && lo.legs_f) { // forward legs: walk -> jog -> run by speed
+      const wf = lo.legs_f, a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
+      lo.walk = wf * (1 - a); lo.jog = wf * a * (1 - b); lo.legs_f = wf * b; }
+    if (idle2) { for (const k in lo) lo[k] = 0; lo.idle2 = 1; }
     if (holdUp) { up[RUNS[a0]] = (1 - f) * speed01; up[RUNS[a1]] = (up[RUNS[a1]] || 0) + f * speed01; up.idle = 1 - speed01; }
   }
   if (over && holdUp) { // the legs do the move, the arms keep the launcher
@@ -1738,23 +1756,25 @@ function animate(dt, moveLocal, speed01) {
   if (swapping && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   P.holdUp = holdUp;
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
-  const rate = over === 'up_back' || over === 'up_belly' ? 40 : over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
+  const rate = over === 'up_back' || over === 'up_belly' ? 40 : over === 'slide' || over === 'fallroll' || over && over.startsWith('hithead') ? 26 : over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
   let sl = 0, su = 0;
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
-  runPhase = (runPhase + dt * Math.max(.6, speed01 * RUN / STRIDE.len)) % 1;
+  { const a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
+    const len = act.walk ? TIER.len.walk * (1 - a) + (TIER.len.jog * (1 - b) + TIER.len.run * b) * a : STRIDE.len;
+    runPhase = (runPhase + dt * Math.max(.6, speed01 * RUN / len)) % 1; }
   for (const n in act) {
     const A = act[n], d = A.lo.getClip().duration;
     A.lo.setEffectiveWeight(sl > 1e-4 ? W[n].lo / sl : (n === 'idle' ? 1 : 0));
     A.up.setEffectiveWeight(su > 1e-4 ? W[n].up / su : (n === 'idle' ? 1 : 0));
     let t = A.lo.time;
-    if (RUNS.includes(n) || n.startsWith('legs_')) t = runPhase * d;
+    if (RUNS.includes(n) || n.startsWith('legs_') || n === 'walk' || n === 'jog') t = runPhase * d;
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
-    else if (n === 'idle' || n === 'calm') t = (t + dt) % d;
+    else if (n === 'idle' || n === 'calm' || n === 'idle2') t = (t + dt) % d;
     else if (n === 'swap') t = P.swapT < SWAP.half ? SWAP.from + P.swapT * SWAP.speed : Math.max(SWAP.from, SWAP.peak - (P.swapT - SWAP.half) * SWAP.speed);
     else if (n === 'throw') t = P.throwT < THROW.end ? THROW.cock + P.throwT * THROW.speed : Math.min(P.cockT || 0, THROW.cock);
-    else if (n === 'float') t = (t + dt * AIR.floatSpeed) % d;
+    else if (n === 'float' || n === 'float_back' || n === 'float_belly') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
   }
   mixer.update(0);
@@ -2011,6 +2031,7 @@ function update(dt) {
   else if (P.combatT > 0 && weapon() === 'rpg') { P.combatT -= dt; faceYaw = P.combatYaw; }
   else if (wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z);
   if (P.rollT > 0) faceYaw = Math.atan2(P.rollDir.x, P.rollDir.z);
+  if (P.slideT > 0) faceYaw = Math.atan2(P.slideDir.x, P.slideDir.z);
   if (P.swingT < SWING.dur) faceYaw = Math.atan2(P.swingDir.x, P.swingDir.z);
   let dy = faceYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow ? MV.face : MV.faceRun) * dt));
@@ -2022,6 +2043,15 @@ function update(dt) {
     if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); }
     else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; P.flipT = 0; }
   }
+  // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
+  if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
+    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs > 1) { P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs); P.slideT = SLIDE.dur; P.slideHit = new Set(); sfxWhoosh(); }
+  }
+  input.slide = false;
+  if (P.slideT > 0) { P.slideT -= dt;
+    for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, P.slideDir.clone()); G.vel.y = 6; } }
+  P.frollT = Math.max(0, P.frollT - dt); P.hitT = Math.max(0, P.hitT - dt);
+  P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && P.swingT >= SWING.dur) ? P.stillT + dt : 0;
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
     let d = new THREE.Vector3();
@@ -2046,7 +2076,8 @@ function update(dt) {
   const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN);
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(13 * Math.max(.3, P.rollT / ROLLT)); }
-  if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
+  if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * SLIDE.v * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * SLIDE.v * k, 20, dt); }
+  else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
   else {
     const asking = target.lengthSq() > .01;
     P.pushT = asking ? P.pushT + dt : 0;
@@ -2083,6 +2114,7 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
+  if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
   if (!P.grounded) P.lastVy = P.vel.y;
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; } else P.air += dt;
@@ -2118,7 +2150,7 @@ function update(dt) {
       if (hs > .8) P.yaw = Math.atan2(P.vel.x, P.vel.z) + (K.back ? Math.PI : 0); // HEAD FIRST along the arc
       K.tilt = Math.atan2(hs, P.vel.y);                                          // 0 = upright, PI/2 = flat, past = head-down
       if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25); sfxThud(); }
-    } else if (K.t >= (K.back ? KD.backDur : KD.bellyDur)) P.kd = null;
+    } else { const kw = kdW(); if (K.t >= (K.back ? (kw.backTo - kw.backFrom) : (kw.bellyTo - kw.bellyFrom)) / kw.speed) P.kd = null; }
   }
   root.rotation.y = P.yaw;
   // WEIGHT: he leans into speeding up / slowing down and banks into turns, and dips on a landing (all damped, all small)
