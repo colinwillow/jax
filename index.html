@@ -15,6 +15,24 @@
   #hud { position: fixed; right: 10px; top: calc(env(safe-area-inset-top) + 6px); display: flex; gap: 8px; z-index: 5; }
   #hud button { font: 700 13px system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.4);
     border-radius: 8px; padding: 7px 11px; touch-action: manipulation; }
+  /* the weapon switch: a small see-through pill tucked above the right thumb -- tap it to swap */
+  #wswap { position: fixed; right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34%); z-index: 6;
+    display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 22px; background: rgba(10,14,10,.22);
+    border: 1px solid rgba(255,255,255,.22); touch-action: none; }
+  #wswap .slot { width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 16px; opacity: .38; transition: opacity .12s, background .12s; }
+  #wswap .slot.on { opacity: .95; background: rgba(255,255,255,.16); }
+  #wswap svg { width: 30px; height: 18px; fill: #fff; stroke: #fff; }
+  /* the JET button mirrors it above the left thumb, only while the pack has fuel: hold to fly */
+  #jet { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34%); z-index: 6;
+    width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,14,10,.22); border: 1px solid rgba(120,220,255,.45); touch-action: none; }
+  #jet svg { width: 26px; height: 26px; fill: rgba(200,240,255,.9); }
+  #jet.on { background: rgba(255,140,40,.35); border-color: rgba(255,190,90,.8); }
+  #fuel { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%); width: 34vw; max-width: 260px; height: 8px;
+    border-radius: 5px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.3); z-index: 5; pointer-events: none; }
+  #fuel > div { height: 100%; width: 100%; border-radius: 4px; background: #6fd8ff; }
+  #fuel.low > div { background: #ff8a3c; }
+  #fuel span { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); font: 700 10px system-ui, sans-serif; color: rgba(255,255,255,.75); letter-spacing: .1em; }
   #pads { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   .pad { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%;
     border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.12); display: none; }
@@ -34,9 +52,15 @@
 <body>
 <div id="load">JAX loading…</div>
 <div id="build"></div>
-<div id="hud"><button id="weapon">RPG</button><button id="reset">REBUILD</button></div>
+<div id="hud"><button id="reset">REBUILD</button></div>
+<div id="wswap" aria-label="swap weapon">
+  <div class="slot on" data-w="rpg"><svg viewBox="0 0 48 24"><path d="M4 10h26v4H4z M30 8.5c5 0 9 1.6 13 3.5c-4 1.9-8 3.5-13 3.5z M12 14h3v5h-3z M18 6h4v4h-4z"/></svg></div>
+  <div class="slot" data-w="grenade"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6.5" ry="7.5"/><path d="M9.5 4.5h5v3h-5z M14 5.5c3-2 5.5-1 6.5 1" stroke-width="1.6" fill="none"/></svg></div>
+</div>
+<div id="jet" style="display:none"><svg viewBox="0 0 24 24"><path d="M7 3h4v12H7z M13 3h4v12h-4z M7.5 16l1.5 5l1.5-5z M13.5 16l1.5 5l1.5-5z"/></svg></div>
+<div id="fuel" style="display:none"><div></div><span>JET</span></div>
 <div id="pads"><div class="pad" id="padL"><div class="knob"></div></div><div class="pad fire" id="padR"><div class="knob"></div></div></div>
-<div id="hint">LEFT thumb: move · tap = jump · flick = roll &nbsp;|&nbsp; RIGHT thumb: hold = aim + fire (grenade: release throws) · flick = pickaxe · tap = jump</div>
+<div id="hint">LEFT thumb: move · tap = jump · flick = roll &nbsp;|&nbsp; RIGHT thumb: hold = aim + fire (grenade: release throws) · flick = pickaxe · tap = jump<br>blue rings = JETPACK (hold JET to fly)</div>
 <div id="err"></div>
 <script>
   // page zoom stays locked (pinch / double-tap / ctrl-wheel)

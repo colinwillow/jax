@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 7;
+const BUILD = 8;
 document.getElementById('build').textContent = BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -317,7 +317,7 @@ let ringT = 9;
 let shake = 0;
 
 // ---------------------------------------------------------------- explosions
-function explode(p, R = 2.3, power = 1) {
+function explode(p, R = 2.3, power = 1, launch = 1) {
   // fireball + smoke + sparks
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
@@ -363,8 +363,11 @@ function explode(p, R = 2.3, power = 1) {
   if (d < reach) {
     const f = (1 - d / reach);
     _v.y = Math.max(_v.y, .25); _v.normalize();
-    player.vel.addScaledVector(_v, 15 * f * power);
-    player.vel.y += 9 * f * power;
+    player.vel.addScaledVector(_v, 15 * f * power * launch);
+    player.vel.y += 9 * f * power * launch;
+    // standing right over it throws you STRAIGHT UP (a grenade under your feet is a launch pad)
+    const over = clamp((player.pos.y + .2 - p.y) / 1.2, 0, 1) * clamp(1 - Math.hypot(player.pos.x - p.x, player.pos.z - p.z) / 1.8, 0, 1);
+    player.vel.y += over * 11 * launch;
     player.grounded = false; player.air = Math.max(player.air, .01); player.jumps = Math.max(player.jumps, 1);
     player.blastT = .5;
   }
@@ -492,7 +495,7 @@ function updateGrenades(dt) {
       if (solidAt(p)) { p[ax] -= d; G.v[ax] *= -.38; if (ax === 'y') { G.v.x *= .7; G.v.z *= .7; G.spin.multiplyScalar(.7); if (Math.abs(G.v.y) > 2) sfxClink(); } }
     }
     G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt;
-    if (G.fuse <= 0) { explode(p.clone().setY(p.y + .2), 3.0, 1.2); scene.remove(G.m); grenades.splice(i, 1); }
+    if (G.fuse <= 0) { explode(p.clone().setY(p.y + .2), 3.0, 1.2, 1.7); scene.remove(G.m); grenades.splice(i, 1); }
   }
 }
 
@@ -530,6 +533,14 @@ function sfxThud() {
   gn.gain.setValueAtTime(.35, t); gn.gain.exponentialRampToValueAtTime(.001, t + .2);
   o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + .21);
 }
+function sfxPickup() {
+  if (!AC) return; const t = AC.currentTime;
+  for (const [f, d] of [[660, 0], [880, .08], [1320, .16]]) {
+    const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    gn.gain.setValueAtTime(.001, t + d); gn.gain.exponentialRampToValueAtTime(.2, t + d + .02); gn.gain.exponentialRampToValueAtTime(.001, t + d + .25);
+    o.connect(gn).connect(AC.destination); o.start(t + d); o.stop(t + d + .26);
+  }
+}
 function sfxClink() {
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(rand(1400, 1900), t);
@@ -551,9 +562,17 @@ const WEAPONS = ['rpg', 'grenade'];
 let wpn = 0;
 const weapon = () => WEAPONS[wpn];
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
-const wbtn = document.getElementById('weapon');
-function setWeapon(i) { wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; wbtn.textContent = weapon() === 'rpg' ? 'RPG' : 'GRENADE'; }
-wbtn.addEventListener('click', () => setWeapon(wpn + 1));
+const wbtn = document.getElementById('wswap');
+function setWeapon(i) {
+  wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
+  for (const el of wbtn.querySelectorAll('[data-w]')) el.classList.toggle('on', el.dataset.w === weapon());
+}
+wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setWeapon(wpn + 1); });
+// the JET button: held = thrust. Only shown while the pack has fuel.
+let jetHeld = false;
+const jbtn = document.getElementById('jet');
+jbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); jetHeld = true; jbtn.setPointerCapture?.(e.pointerId); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) jbtn.addEventListener(ev, () => { jetHeld = false; });
 const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
 // that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
@@ -637,7 +656,8 @@ const player = {
   rollT: 0, dashes: 0, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
-const RUN = 6.2, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .55;
+// floatier (his, build 8): lower gravity + a soft hang at the top of the arc (gravity x.6 while |vy| < 2.5)
+const RUN = 6.2, GRAV = 23, JUMPV = 9.6, FLIPV = 9.8, ROLLT = .55, HANG = { v: 2.5, k: .6 };
 const root = new THREE.Group(); scene.add(root);
 
 // solids overlapping an AABB: static boxes + voxel cells
@@ -825,6 +845,66 @@ function pickHit(sweep) {
   }
 }
 
+// ---------------------------------------------------------------- the jetpack power-up
+const JET = { fuel: 0, max: 5, thrust: 40, cap: 8.5, on: false };
+const fuelEl = document.getElementById('fuel'), fuelIn = fuelEl.firstElementChild;
+function jetModel() {
+  const g = new THREE.Group();
+  const shell = new THREE.MeshStandardMaterial({ color: 0x5c6340, roughness: .6, metalness: .4 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8c9196, roughness: .35, metalness: .8 });
+  for (const x of [-.11, .11]) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .46, 12), shell); t.position.set(x, 0, 0);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.085, 12, 6, 0, 6.3, 0, 1.6), shell); cap.position.set(x, .23, 0);
+    const noz = new THREE.Mesh(new THREE.CylinderGeometry(.05, .075, .12, 10, 1, true), steel); noz.position.set(x, -.29, 0);
+    g.add(t, cap, noz);
+  }
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(.34, .06, .05), steel); strap.position.set(0, .08, .07); g.add(strap);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+const backJet = jetModel(); backJet.visible = false; scene.add(backJet);
+const jetPickups = [];
+const padMat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false });
+function addJetPickup(x, z) {
+  const y = groundUnder(x, z, 50);
+  const m = jetModel(); m.position.set(x, y + 1.1, z); m.scale.setScalar(1.4); scene.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .04, z); scene.add(ring);
+  jetPickups.push({ m, ring, y, t: 0, taken: -1 });
+}
+for (const [x, z] of [[3, -2], [-14, 27], [20, 0], [24, 26]]) addJetPickup(x, z);
+function updateJet(dt) {
+  const P = player;
+  for (const J of jetPickups) {
+    J.t += dt;
+    if (J.taken >= 0) { J.taken -= dt; if (J.taken < 0) { J.m.visible = J.ring.visible = true; } continue; }
+    J.m.rotation.y += dt * 1.6; J.m.position.y = J.y + 1.1 + Math.sin(J.t * 2.4) * .12;
+    if (Math.hypot(P.pos.x - J.m.position.x, P.pos.z - J.m.position.z) < 1.1 && Math.abs(P.pos.y + .9 - J.m.position.y) < 1.4) {
+      JET.fuel = JET.max; J.taken = 20; J.m.visible = J.ring.visible = false; sfxPickup();
+      for (let i = 0; i < 14; i++) puff(J.m.position, new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), .5, .25, .05, 0xc8f4ff, 0x40a0ff, true, 1, 2);
+    }
+  }
+  const has = JET.fuel > 0;
+  fuelEl.style.display = jbtn.style.display = has ? '' : 'none';
+  fuelIn.style.width = (100 * JET.fuel / JET.max).toFixed(1) + '%';
+  fuelEl.classList.toggle('low', JET.fuel < 1.2);
+  jbtn.classList.toggle('on', JET.on);
+  // the pack rides on his back (the back RPG is gone, so it is free)
+  backJet.visible = has && !!spine2;
+  if (backJet.visible) {
+    spine2.getWorldPosition(_v); const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    backJet.position.set(_v.x - fx * .2, _v.y - .05, _v.z - fz * .2); backJet.rotation.set(0, P.yaw, 0);
+  }
+}
+const _noz = new THREE.Vector3();
+function jetFlame(dt) {
+  if (!backJet.visible) return;
+  for (const x of [-.11, .11]) {
+    _noz.set(x, -.36, 0); backJet.localToWorld(_noz);
+    puff(_noz, new THREE.Vector3(rand(-.4, .4), -rand(5, 8), rand(-.4, .4)), rand(.12, .22), .2, .05, 0xfff2b0, 0xff5a10, true, 1, 3);
+    if (Math.random() < .35) puff(_noz, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8);
+  }
+}
+
 // ---------------------------------------------------------------- the RPG hold: two-bone IK on top of the rifle clips
 // The rifle clips hold a rifle across the chest; an RPG sits ON the right shoulder: the right hand on the rear pistol grip,
 // elbow tucked down under the tube; the left arm reaching forward to cradle the front. Grips are in launcher space (z = along the tube).
@@ -916,10 +996,17 @@ function update(dt) {
   const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN);
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(13 * Math.max(.3, P.rollT / ROLLT)); }
-  const k = P.rollT > 0 ? 30 : P.grounded ? 14 : (P.blastT > 0 ? .4 : 3.5);
+  const k = P.rollT > 0 ? 30 : P.grounded ? 14 : (P.blastT > 0 ? .4 : JET.on ? 6 : 4.5);
   P.vel.x = damp(P.vel.x, target.x, k, dt); P.vel.z = damp(P.vel.z, target.z, k, dt);
   P.blastT -= dt;
-  P.vel.y -= GRAV * dt;
+  P.vel.y -= GRAV * dt * (!P.grounded && Math.abs(P.vel.y) < HANG.v ? HANG.k : 1);
+  // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
+  const jetOn = (jetHeld || (keys.Space && P.air > .3)) && JET.fuel > 0 && P.rollT <= 0;
+  if (jetOn) {
+    P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
+    JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
+  }
+  JET.on = jetOn;
   // move, one axis at a time
   const wasGrounded = P.grounded;
   P.grounded = false;
@@ -990,6 +1077,7 @@ function update(dt) {
 
   updateRockets(dt);
   updateGrenades(dt);
+  updateJet(dt);
   updateDebris(dt);
   updateParts(dt);
   flash.intensity = damp(flash.intensity, 0, 9, dt);
