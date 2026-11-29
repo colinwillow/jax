@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 13;
+const BUILD = 14;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1015,8 +1015,8 @@ function stripRootXZ(clip, allAxes = false) {
 // ---------------------------------------------------------------- the cast: every character carries the same 16 baked clips
 // (Mixamo names), Draco + WebP compressed (tools/rig_*.sh). Each loads into its own record; useChar swaps the live one.
 const CHARS = [
-  { id: 'jax', name: 'JAX', file: './models/jax.glb' },
-  { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb' },
+  { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
+  { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
 ];
 const RECS = {};
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
