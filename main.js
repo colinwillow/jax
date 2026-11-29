@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 2;
+const BUILD = 3;
 document.getElementById('build').textContent = BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -669,6 +669,7 @@ const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 
 const RUNS = ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr']; // every 45 deg, counter-clockwise from forward (+X is his LEFT)
 let mixer = null; const act = {}; const W = {};
 let model = null, shoulderR = null, spine2 = null;
+const B = {}; // arm bones for the RPG hold
 const launcher = new THREE.Group();
 {
   const olive = new THREE.MeshStandardMaterial({ color: 0x4d5536, roughness: .7, metalness: .2 });
@@ -699,6 +700,7 @@ new GLTFLoader().load('./models/gillie.glb', gltf => {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
     if (o.isBone && /RightShoulder$/.test(o.name)) shoulderR = o;
     if (o.isBone && /Spine2$/.test(o.name)) spine2 = o;
+    if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) B[m[1] + m[2]] = o; }
   });
   root.add(model);
   mixer = new THREE.AnimationMixer(model);
@@ -745,6 +747,38 @@ function animate(dt, moveLocal, speed01) {
     else if (n === 'idle' || n === 'fall') a.time = (a.time + dt) % d;
   }
   mixer.update(0);
+}
+
+// ---------------------------------------------------------------- the RPG hold: two-bone IK on top of the rifle clips
+// The rifle clips hold a rifle across the chest; an RPG sits ON the right shoulder: the right hand on the rear pistol grip,
+// elbow tucked down under the tube; the left arm reaching forward to cradle the front. Grips are in launcher space (z = along the tube).
+const RPG = { out: .17, up: .13, fwd: .05, gripR: new THREE.Vector3(0, -.15, .12), gripL: new THREE.Vector3(.02, -.1, .48) };
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _cc = new THREE.Vector3(), _t = new THREE.Vector3(), _k = new THREE.Vector3(), _pq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
+function swingBone(bone, from, to) { // rotate `bone` in WORLD space by the swing that takes direction `from` onto `to`
+  _dq.setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+  bone.getWorldQuaternion(_wq); bone.parent.getWorldQuaternion(_pq);
+  bone.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq)));
+  bone.updateMatrixWorld(true);
+}
+function ik2(upper, lower, hand, target, pole) {
+  upper.getWorldPosition(_a); lower.getWorldPosition(_b); hand.getWorldPosition(_cc);
+  const la = _a.distanceTo(_b), lb = _b.distanceTo(_cc);
+  _t.copy(target).sub(_a); const d = clamp(_t.length(), .05, (la + lb) * .999); const n = _t.normalize();
+  const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x));
+  const pl = pole.clone().addScaledVector(n, -pole.dot(n)).normalize();
+  _k.copy(_a).addScaledVector(n, x).addScaledVector(pl, h);
+  swingBone(upper, _b.clone().sub(_a), _k.clone().sub(_a));
+  lower.getWorldPosition(_b); hand.getWorldPosition(_cc);
+  swingBone(lower, _cc.clone().sub(_b), _a.clone().addScaledVector(n, d).sub(_b));
+}
+function rpgHold(right, fwd) {
+  if (!B.RightArm || !B.LeftArm) return;
+  launcher.updateMatrixWorld(true);
+  const down = new THREE.Vector3(0, -1, 0);
+  // right elbow: down and a little out and back -- the arm wraps under the tube to the grip
+  ik2(B.RightArm, B.RightForeArm, B.RightHand, RPG.gripR.clone().applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, .5).addScaledVector(fwd, -.3));
+  // left elbow: down and out to his left -- the hand reaches across to the front of the tube
+  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, RPG.gripL.clone().applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, -.6));
 }
 
 // ---------------------------------------------------------------- update
@@ -838,9 +872,11 @@ function update(dt) {
     model.updateMatrixWorld(true);
     shoulderR.getWorldPosition(_v);
     const right = new THREE.Vector3(-fz, 0, fx);
-    launcher.position.copy(_v).addScaledVector(right, .06).add(new THREE.Vector3(0, .12, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .12 - P.recoil * .12);
+    // ON TOP of the shoulder and out past it, so the tube clears his head and chest
+    launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), RPG.fwd - P.recoil * .12);
     launcher.rotation.set(-P.recoil * .25, P.yaw, 0, 'YXZ');
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg';
+    if (launcher.visible) rpgHold(right, new THREE.Vector3(fx, 0, fz));
   } else launcher.visible = false;
 
   // camera: high three-quarter view, leading a little toward the aim
