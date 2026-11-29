@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 25;
+const BUILD = 26;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -51,7 +51,8 @@ function selLights(on, dt) {
   selRim.position.set(P.pos.x + 2, P.pos.y + 2.8, P.pos.z - 3.5); selRim.intensity = 3.2 * selK;
   selFill.position.set(P.pos.x + 3.5, P.pos.y + .8, P.pos.z + 2.5); selFill.intensity = .8 * selK;
   for (const L of [selKey, selRim, selFill]) L.target.position.copy(t);
-  scene.fog.near = 45 - 37 * selK; scene.fog.far = 110 - 80 * selK;
+  const fn = CAM.fogNear || 45, ff = CAM.fogFar || 110;
+  scene.fog.near = fn - (fn - 8) * selK; scene.fog.far = ff - (ff - 30) * selK;
   renderer.toneMappingExposure = 1.05 + .15 * selK;
 }
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
@@ -419,6 +420,31 @@ const THEMES = {
   industrial: { floor: 'asphalt', big: ['container', 'watertank', 'container'], small: ['crates', 'sandbags', 'container'], barrels: 8 },
   outpost:    { floor: 'dirt',    big: ['watchtower', 'parkour'], small: ['sandbags', 'rocks', 'crates', 'fence'], barrels: 4 },
 };
+// ---------------- MATERIALISE: a new chunk does not pop. Every block falls into place from APPEAR.height, staggered lowest-first with
+// a little randomness (so a house assembles course by course), boulders / barrels / pickups drop after, the ground patch spreads out.
+// Collision is final from the first frame (he is never near a chunk when it appears).
+const APPEAR = { height: 14, fall: .55, perCourse: .035, jitter: .45, props: .25 };
+const appearing = [];
+const hash01 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
+function appearStep(ch, dt) {
+  ch.appear += dt; const T = ch.appear; let done = true;
+  const fallOf = d => { const u = clamp((T - d) / APPEAR.fall, 0, 1); if (u < 1) done = false; return { u, off: APPEAR.height * (1 - u) * (1 - u) }; };
+  for (const K of ch.keys) {
+    const c = cells.get(K); if (!c) continue;
+    const { u, off } = fallOf(c.j * APPEAR.perCourse + hash01(K % 100003) * APPEAR.jitter);
+    _m.makeScale(.3 + .7 * u, .3 + .7 * u, .3 + .7 * u).setPosition((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL);
+    cellMesh.setMatrixAt(c.idx, _m);
+  }
+  const tProps = APPEAR.props + APPEAR.jitter;
+  for (const b of ch.statics) { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps).off; }
+  for (const b of ch.barrels) { if (b.y0 === undefined) b.y0 = b.pos.y; b.pos.y = b.y0 + fallOf(tProps + .1).off; }
+  for (const J of ch.pickups) { J.m.visible = fallOf(tProps + .2).u >= 1 && J.taken < 0; }
+  for (const m of ch.decor) m.scale.setScalar(Math.max(.001, clamp(T / .6, 0, 1)));
+  cellMesh.instanceMatrix.needsUpdate = true;
+  return done;
+}
+function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) if (appearStep(appearing[i], dt) || !chunks.has(appearing[i].cx + ',' + appearing[i].cz)) appearing.splice(i, 1); }
+
 function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
   const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [] };
@@ -437,6 +463,7 @@ function genChunk(cx, cz) {
   for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + 4 + a * 8 + between(R, -3, 3), z0 + 4 + c * 8 + between(R, -3, 3)); }
   if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
   recording = false; CUR = null;
+  ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
 }
 
@@ -1444,7 +1471,9 @@ const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead
 // yaw, so the sticks still mean the same directions on screen
 // close (his, build 23): LOW behind him and looking AHEAD of him (`ahead` m up the screen), so he sits low in the frame and the view
 // runs out toward the horizon
-const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 }, close: { fov: 58, landFov: 48, dist: 10, hgt: 3.1, lead: 1.1, look: 1.2, ahead: 4.5 } };
+// fogNear/Far: the low camera looks out to the horizon, so its haze closes in sooner (new chunks build themselves in inside it)
+const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0, fogNear: 45, fogFar: 110 },
+  close: { fov: 58, landFov: 48, dist: 10, hgt: 3.1, lead: 1.1, look: 1.2, ahead: 4.5, fogNear: 22, fogFar: 72 } };
 let camMode = 'top';
 try { if (localStorage.getItem('jax.cam') === 'close') camMode = 'close'; } catch (e) {}
 const cbtn = document.getElementById('cam');
@@ -1622,6 +1651,7 @@ function update(dt) {
   updateJet(dt);
   updateRebuild(dt);
   updateChunks();
+  updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
   updateDebris(dt);
   updateParts(dt);
