@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 45;
+const BUILD = 46;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1497,6 +1497,7 @@ function stripRootXZ(clip, allAxes = false) {
 const CHARS = [
   { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
   { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
+  { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD },
 ];
 const RECS = {};
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
@@ -1512,6 +1513,7 @@ function loadChar(def) {
       if (o.isBone && /(Left|Right)UpLeg$/.test(o.name)) rec[o.name.includes('Left') ? 'upL' : 'upR'] = o;
       if (o.isBone && /weapon_root_right$/.test(o.name)) rec.wR = o;
       if (o.isBone && /weapon_root_left$/.test(o.name)) rec.wL = o;
+      { const m = o.isBone && o.name.match(/ribbon_([a-z])_(\d)$/); if (m) { rec.rib = rec.rib || {}; (rec.rib[m[1]] = rec.rib[m[1]] || [])[+m[2]] = o; } }
       if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) rec.B[m[1] + m[2]] = o; }
     });
     // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
@@ -1773,8 +1775,37 @@ function animate(dt, moveLocal, speed01) {
       rec.spine.updateMatrixWorld(true);
     }
   }
+  if (rec && rec.rib) ribbonSim(rec, dt);
 }
 const _up = new THREE.Vector3(0, 1, 0);
+// ---------------------------------------------------------------- RIBBONS (his: "dynamically rig the little ribbons so they actually move"): each
+// cloth chain (ribbon_f_*, ribbon_b_* -- tools/cg_convert.py) is a damped spring per bone, in WORLD space: it swings opposite to the body's
+// acceleration, trails behind its speed (the run blows it back), and each bone down the chain lags more. Laid on top of the clip's pose.
+const RIB = { k: 60, d: 7, acc: .01, drag: .028, max: .7, grow: .35 };
+const _rw = new THREE.Vector3(), _ra = new THREE.Vector3(), _rq = new THREE.Quaternion();
+function ribbonSim(rec, dt) {
+  const P = player; dt = Math.min(dt, .05);
+  const ax = (P.vel.x - (P.rvx ?? P.vel.x)) / Math.max(dt, 1e-3), az = (P.vel.z - (P.rvz ?? P.vel.z)) / Math.max(dt, 1e-3), ay = (P.vel.y - (P.rvy ?? P.vel.y)) / Math.max(dt, 1e-3);
+  P.rvx = P.vel.x; P.rvz = P.vel.z; P.rvy = P.vel.y;
+  model.updateMatrixWorld(true);
+  for (const key in rec.rib) {
+    const chain = rec.rib[key]; if (!chain) continue;
+    const S = rec.ribS = rec.ribS || {}, st = S[key] = S[key] || chain.map(() => ({ x: 0, z: 0, vx: 0, vz: 0 }));
+    chain.forEach((b, k) => { if (!b) return; const sp = st[k], g = 1 + k * RIB.grow;
+      // the target swing (a horizontal vector, radians): away from acceleration, back from velocity; a jump's rise lifts it all
+      let tx = clamp(-ax * RIB.acc * g - P.vel.x * RIB.drag * g, -RIB.max, RIB.max), tz = clamp(-az * RIB.acc * g - P.vel.z * RIB.drag * g, -RIB.max, RIB.max);
+      const lift = clamp(-ay * .004 - P.vel.y * .03, -.6, .6) * g; const fl = Math.hypot(tx, tz) || 1; tx += tx / fl * Math.max(0, lift); tz += tz / fl * Math.max(0, lift);
+      sp.vx += ((tx - sp.x) * RIB.k - sp.vx * RIB.d) * dt; sp.vz += ((tz - sp.z) * RIB.k - sp.vz * RIB.d) * dt;
+      sp.x += sp.vx * dt; sp.z += sp.vz * dt;
+      const ang = Math.hypot(sp.x, sp.z); if (ang < 1e-4) return;
+      // swing the hanging bone's tip toward (x, z): rotate about down x dir
+      _ra.set(-sp.z, 0, sp.x).normalize(); // = cross(down, dir) for a bone hanging down
+      _rq.setFromAxisAngle(_ra, ang / (k + 1) * (k ? 1 : .8));
+      b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
+      b.quaternion.copy(_pq.invert().multiply(_rq.multiply(_wq))); b.updateMatrixWorld(true);
+    });
+  }
+}
 
 // ---------------------------------------------------------------- the pickaxe (melee + mining)
 // Clips: Mixamo's axe "Downward Attack" (chop) and "Right To Left Attack" (sweep), played from their wind-up to just past the
