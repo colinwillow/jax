@@ -6,8 +6,9 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
+import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 40;
+const BUILD = 41;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -67,6 +68,36 @@ scene.add(sun, sun.target);
 // THE SKY: Korajin's painted sunset panorama (images/sky_sunset.webp = korajin images/hdri_game.webp) is the background AND the image
 // light (prefiltered). Its painted sun sits at u .272 / ~18 deg up (Korajin's RWSKY.DAY), so the sun light comes from there.
 const SKY = { file: './images/sky_sunset.webp', env: .65, u: .272, el: 18 * Math.PI / 180 };
+// ---------------------------------------------------------------- TIME OF DAY: DAY / EVENING / NIGHT (the pill top right), eased between.
+// Palettes after Korajin's NIGHT.pal (dusk sun / fog / hemi, the night's cold moon, blue hemi, deep fog, lowered exposure and env). At NIGHT
+// Korajin's sky dome (nightsky.js: stars, Milky Way, shooting stars, the veiled moon, the aurora) fades in over the painted sky, the sun becomes
+// the MOON (lit from the drawn moon), and the night lights come up: lamp posts, burning barrels, the light on the gun, the golems' eyes.
+const TIME = { mode: 'DAY', e: 0, f: 0, sunOff: new THREE.Vector3(), order: ['DAY', 'EVENING', 'NIGHT'],
+  P: { DAY:     { sun: 0xffdcae, sunI: 2.3, sky: 0xb4cbff, gnd: 0x7d8aa0, hemiI: .9, fog: 0xbcd4ec, fillI: .55, env: .65, exp: 1.0 },
+       EVENING: { sun: 0xff8a4a, sunI: 1.7, sky: 0xd08a9a, gnd: 0x7a6478, hemiI: .78, fog: 0xc08a8a, fillI: .45, env: .5, exp: .95 },
+       NIGHT:   { sun: 0x9cb6ff, sunI: .75, sky: 0x4a62b0, gnd: 0x1a2440, hemiI: .42, fog: 0x101a30, fillI: .12, env: .2, exp: .82 } } };
+try { const v = localStorage.getItem('jax.time'); if (TIME.order.includes(v)) TIME.mode = v; } catch (e) {}
+const nightG = new THREE.Group(); nightSkyBuild(nightG); nightG.scale.setScalar(.34); nightG.visible = false; scene.add(nightG);
+const NSU = NIGHTSKY.U, AUG = NIGHTSKY.AU.uGain.value;
+const MOON_OFF = new THREE.Vector3(...NIGHTSKY.moon.dir).normalize(); MOON_OFF.y = Math.max(MOON_OFF.y, .5); MOON_OFF.normalize().multiplyScalar(45); // raised so shadows stay sane
+const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function timeMix(k, out) { const D = TIME.P.DAY, E = TIME.P.EVENING, N = TIME.P.NIGHT;
+  if (typeof D[k] === 'number' && D[k] > 1000) { out.setHex(D[k]).lerp(_c2.setHex(E[k]), TIME.e).lerp(_c1.setHex(N[k]), TIME.f); return out; }
+  return (D[k] + (E[k] - D[k]) * TIME.e) * (1 - TIME.f) + N[k] * TIME.f; }
+function timeTick(dt) {
+  TIME.e = damp(TIME.e, TIME.mode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, TIME.mode === 'NIGHT' ? 1 : 0, 2.5, dt);
+  timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
+  timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
+  // the evening sun sinks; at night the light comes from the moon
+  const dusk = new THREE.Vector3(SUN_OFF.x, SUN_OFF.y * .45, SUN_OFF.z).normalize().multiplyScalar(45);
+  TIME.sunOff.copy(SUN_OFF).lerp(dusk, TIME.e).lerp(MOON_OFF, TIME.f);
+  nightG.visible = TIME.f > .01; NSU.uFade.value = TIME.f; NIGHTSKY.AU.uGain.value = AUG * TIME.f; NSU.uDusk.value = TIME.e * (1 - TIME.f);
+  if (nightG.visible) { NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); }
+}
+const timeEl = document.getElementById('time');
+function setTime(m) { TIME.mode = m; try { localStorage.setItem('jax.time', m); } catch (e) {} for (const b of timeEl.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === m); }
+for (const b of timeEl.querySelectorAll('[data-t]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setTime(b.dataset.t); });
+setTimeout(() => setTime(TIME.mode), 0);
 const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE.Vector3(Math.cos(ph) * Math.cos(SKY.el), Math.sin(SKY.el), Math.sin(ph) * Math.cos(SKY.el)).multiplyScalar(45); })();
 new THREE.TextureLoader().load(SKY.file, t => {
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
@@ -255,6 +286,8 @@ function buildLevel() {
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
   for (const G of [...golems]) removeGolem(G);
   for (const [x, z] of GOLEM_HOME) { const G = addGolem(x, z, 0); G.home = [x, z]; }
+  for (const L of [...LAMPS]) if (L.home) removeLamp(L);
+  for (const [x, z] of LAMP_HOME) addLamp(x, z).home = 1;
 }
 
 // ================================================================ ENDLESS WORLD
@@ -292,6 +325,7 @@ function unloadChunk(ch) {
   for (const G of ch.golems) removeGolem(G);
   for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
+  for (const L of ch.lamps || []) removeLamp(L);
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
 }
 
@@ -469,7 +503,7 @@ function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) if (
 
 function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
-  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [] };
+  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [] };
   chunks.set(cx + ',' + cz, ch);
   CUR = ch; recording = true;
   const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
@@ -484,6 +518,7 @@ function genChunk(cx, cz) {
   }
   for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + 4 + a * 8 + between(R, -3, 3), z0 + 4 + c * 8 + between(R, -3, 3)); }
   if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
+  for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + 4 + a * 8 + 3, z0 + 4 + c * 8 + 3); }
   const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; addGolem(x0 + 4 + a * 8 + between(R, -2, 2), z0 + 4 + c * 8 + between(R, -2, 2), 1.2 + g2 * .4); }
   recording = false; CUR = null;
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
@@ -819,10 +854,54 @@ function updateGolems(dt) {
     G.lunge = Math.max(0, (G.lunge || 0) - dt);
     G.m.rotation.set(G.lunge * 1.6, G.yaw, Math.sin(ph) * .14 * Math.min(1, sp / 1.5 + .15));
     G.body.position.y = Math.abs(Math.sin(ph)) * .08 * Math.min(1, sp);
-    G.flash = Math.max(0, G.flash - dt); eyeMat.color.setHex(0xffb030);
+    G.flash = Math.max(0, G.flash - dt);
     G.body.scale.setScalar(1 + G.flash * .8);
     if (G.pos.y < -20) removeGolem(G);
   }
+}
+
+// ---------------------------------------------------------------- NIGHT LIGHTS: lamp posts, burning barrels, the gun light, glowing eyes.
+// A POOL of real PointLights made at boot (intensity 0 by day -- adding a light later recompiles every material: Korajin's torch rule), handed each
+// frame to the light sources nearest him. The lamps' glass and the flames are HDR emissive so the bloom picks them up.
+const NL = { pool: 4, dist: 13, lampI: 10, fireI: 12, gunI: 5 };
+const NLIGHTS = []; for (let i = 0; i < NL.pool; i++) { const L = new THREE.PointLight(0xffb060, 0, NL.dist, 1.8); scene.add(L); NLIGHTS.push(L); }
+const LAMPS = [];
+const LAMP_HOME = [[-3, -4], [3, -4], [-10, 8], [9, 3], [-6, 22], [14, 18], [1, -20], [-16, -8]];
+const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: .6, metalness: .4 });
+const lampGlassMat = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: .2, roughness: .4 });
+const lampGeo = { post: new THREE.CylinderGeometry(.07, .1, 3, 8), arm: new THREE.BoxGeometry(.6, .08, .08), glass: new THREE.CylinderGeometry(.16, .12, .34, 8), cap: new THREE.ConeGeometry(.24, .16, 8) };
+function addLamp(x, z) {
+  const y = groundUnder(x, z, 40), g = new THREE.Group();
+  const post = new THREE.Mesh(lampGeo.post, lampPostMat); post.position.y = 1.5; post.castShadow = true;
+  const arm = new THREE.Mesh(lampGeo.arm, lampPostMat); arm.position.set(.25, 2.9, 0);
+  const glass = new THREE.Mesh(lampGeo.glass, lampGlassMat); glass.position.set(.5, 2.68, 0);
+  const cap = new THREE.Mesh(lampGeo.cap, lampPostMat); cap.position.set(.5, 2.92, 0);
+  g.add(post, arm, glass, cap); g.position.set(x, y, z); g.rotation.y = rand(0, 6.28); scene.add(g);
+  const L = { g, pos: new THREE.Vector3(), col: 0xffb060, k: NL.lampI, ph: rand(0, 9) };
+  glass.getWorldPosition(L.pos); g.updateMatrixWorld(true); glass.getWorldPosition(L.pos);
+  LAMPS.push(L); if (CUR) CUR.lamps.push(L); return L;
+}
+function removeLamp(L) { scene.remove(L.g); const i = LAMPS.indexOf(L); if (i >= 0) LAMPS.splice(i, 1); }
+const _nlc = [];
+function updateNightLights(dt) {
+  const f = TIME.f, P = player;
+  lampGlassMat.emissiveIntensity = .15 + 4.5 * f;
+  gunLight.intensity = NL.gunI * f * (launcher.visible ? 1 : 0);
+  eyeMat.color.setRGB(1 + 2.5 * f, .69 * (1 + 2.5 * f), .19 * (1 + 2.5 * f));
+  barrelBand.emissiveIntensity = 1.2 + 2.5 * f;
+  _nlc.length = 0;
+  if (f > .03) {
+    for (const L of LAMPS) _nlc.push([L.pos.distanceToSquared(P.pos), L.pos, L.col, L.k * (.92 + .08 * Math.sin(clock * 9 + L.ph))]);
+    // BURNING BARRELS at night: a flame on top (pooled puffs) and a flickering light
+    for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(P.pos); if (d2 > 900) continue;
+      const fl = .8 + .2 * Math.sin(clock * 17 + b.pos.x) * Math.sin(clock * 11 + b.pos.z);
+      if (Math.random() < dt * 22 * f) puff(_v.set(b.pos.x + rand(-.15, .15), b.pos.y + .6, b.pos.z + rand(-.15, .15)), new THREE.Vector3(rand(-.2, .2), rand(1.2, 2.2), rand(-.2, .2)), rand(.35, .6), .32, .08, 0xffe080, 0xff4010, true, 1, 1.2, 1.5);
+      if (Math.random() < dt * 5 * f) puff(_v.set(b.pos.x, b.pos.y + 1.1, b.pos.z), new THREE.Vector3(rand(-.3, .3), rand(1, 1.6), rand(-.3, .3)), rand(1.4, 2.2), .25, 1.1, 0x5a5048, 0x2c2a28, false, .45, .6, .4);
+      _nlc.push([d2, b.pos.clone().setY(b.pos.y + .9), 0xff7a28, NL.fireI * fl]); }
+    _nlc.sort((a, b) => a[0] - b[0]);
+  }
+  for (let i = 0; i < NLIGHTS.length; i++) { const L = NLIGHTS[i], c = _nlc[i];
+    if (c) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * f; } else L.intensity = 0; }
 }
 
 // ---------------------------------------------------------------- rockets
@@ -1234,6 +1313,7 @@ let mixer = null; const act = {}; const W = {};
 let model = null, shoulderR = null, spine2 = null;
 const B = {}; // arm bones for the RPG hold
 const launcher = new THREE.Group();
+const gunLight = new THREE.PointLight(0xdfe8ff, 0, 11, 1.6);
 {
   const olive = new THREE.MeshStandardMaterial({ color: 0x4d5536, roughness: .7, metalness: .2 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x2b2b28, roughness: .5, metalness: .5 });
@@ -1244,6 +1324,8 @@ const launcher = new THREE.Group();
   const sight = new THREE.Mesh(new THREE.BoxGeometry(.04, .07, .12), dark); sight.position.set(-.08, .08, .25);
   const bell = new THREE.Mesh(new THREE.CylinderGeometry(.075, .1, .16, 12, 1, true), dark); bell.rotation.x = Math.PI / 2; bell.position.z = -.5;
   launcher.add(tube, head, bulb, grip, sight, bell);
+  // a light on the gun (night): exists from boot at intensity 0 so nothing recompiles when it comes on (Korajin's torch rule)
+  gunLight.position.set(0, .12, .7); launcher.add(gunLight);
   launcher.traverse(o => { if (o.isMesh) o.castShadow = true; });
 }
 scene.add(launcher);
@@ -1934,8 +2016,9 @@ function update(dt) {
     camera.position.set(.35 + Math.sin(t) * .25, sy + 1.25, back); camera.lookAt(portraitS ? 0 : 1.15, sy + (portraitS ? .85 : 1.0), 0); // landscape: look to his left so he stands left of the UI
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
-  sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
-  fill.position.copy(P.pos).sub(SUN_OFF).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
+  timeTick(dt);
+  sun.position.copy(P.pos).add(TIME.sunOff); sun.target.position.copy(P.pos);
+  fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
@@ -1944,6 +2027,7 @@ function update(dt) {
   updateJet(dt);
   updateRebuild(dt);
   updateGolems(dt);
+  updateNightLights(dt);
   updateChunks();
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
@@ -1973,7 +2057,7 @@ function lookSet(m) {
   LOOK.mode = m; try { localStorage.setItem('jax.look3', m); } catch (e) {}
   // the SOFT patch (bands / shade tint / bevel) stays OFF, as Korajin's own default: on top of PAINTED it lit every box edge and silhouette
   // as a white fringe (isolated build 40: PAINTED alone and SOFT alone are clean, together they fringe)
-  const on = m === 'korajin'; KL.on = on; LSU.uLsOn.value = on ? 1 : 0; LOOKU.uLkLook.value = 0;
+  const on = m === 'korajin'; KL.on = on; LSU.uLsOn.value = 0; LOOKU.uLkLook.value = 0; // SELF-LIGHT off, as his Korajin presets (his, build 41)
   for (const [mat, col, k] of ACCENTS) { mat.emissive.setHex(on ? col : 0); mat.emissiveIntensity = k; }
   lookBtn.classList.toggle('on', on);
 }

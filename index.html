@@ -69,6 +69,12 @@
     #select .row { left: auto; right: 8%; width: 40%; bottom: auto; top: 44%; }
     #selplay { left: auto; right: 8%; transform: none; width: 40%; padding: 14px 0; bottom: 16%; }
   }
+  /* TIME OF DAY: a small see-through segmented pill under REBUILD */
+  #time { position: fixed; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 48px); z-index: 6; display: flex; gap: 2px; padding: 3px;
+    border-radius: 18px; background: rgba(10,14,10,.22); border: 1px solid rgba(255,255,255,.22); touch-action: none; }
+  #time .t { width: 34px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; opacity: .4; }
+  #time .t.on { opacity: .95; background: rgba(255,255,255,.16); }
+  #time svg { width: 18px; height: 18px; fill: #fff; stroke: #fff; }
   #pads { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   .pad { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%;
     border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.12); display: none; }
@@ -87,8 +93,13 @@
 </head>
 <body>
 <div id="load">JAX loading…</div>
-<div id="build">BUILD 40</div>
+<div id="build">BUILD 41</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
+<div id="time" aria-label="time of day">
+  <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
+  <div class="t" data-t="EVENING"><svg viewBox="0 0 24 24"><path d="M6.5 16a5.5 5.5 0 0 1 11 0z"/><path d="M3 18.5h18M12 6v3M5 10l2 1.6M19 10l-2 1.6" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
+  <div class="t" data-t="NIGHT"><svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.5A7 7 0 0 1 15.5 3.5z"/></svg></div>
+</div>
 <div id="wswap" aria-label="swap weapon">
   <div class="slot on" data-w="rpg"><svg viewBox="0 0 48 24"><path d="M4 10h26v4H4z M30 8.5c5 0 9 1.6 13 3.5c-4 1.9-8 3.5-13 3.5z M12 14h3v5h-3z M18 6h4v4h-4z"/></svg></div>
   <div class="slot" data-w="grenade"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6.5" ry="7.5"/><path d="M9.5 4.5h5v3h-5z M14 5.5c3-2 5.5-1 6.5 1" stroke-width="1.6" fill="none"/></svg></div>
@@ -114,6 +125,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=40"></script>
+<script type="module" src="./main.js?v=41"></script>
 </body>
 </html>
