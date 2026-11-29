@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 5;
+const BUILD = 6;
 document.getElementById('build').textContent = BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -610,10 +610,13 @@ let mouse = { x: 0, y: 0, active: false, down: false };
 addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') input.jump = true; if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') setWeapon(0); if (e.code === 'Digit2') setWeapon(1); if (e.code === 'KeyE') setWeapon(wpn + 1); if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
 addEventListener('wheel', e => { if (!e.ctrlKey) setWeapon(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
-cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
+// MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the
+// thumb last lifted, and with both pads up he turned to face it -- "he always reverts to the same direction". Any touch turns it off.
+cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { mouse.active = false; mouse.down = false; } }, true);
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('mousedown', e => { audio(); if (e.button === 2) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') throwReq.set(0, 0, 2); } mouse.active = true; });
-addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; audio(); if (e.button === 2) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') throwReq.set(0, 0, 2); } mouse.active = true; });
+addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) mouse.down = false; });
 document.getElementById('reset').addEventListener('click', () => buildLevel());
 
 function readInput() {
