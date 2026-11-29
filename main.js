@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 8;
-document.getElementById('build').textContent = BUILD;
+const BUILD = 9;
+document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -105,6 +105,15 @@ const structs = new Map();      // structure id -> Set(key)
 const key = (i, j, k) => ((i + 2048) * 4096 + j) * 4096 + (k + 2048);
 const _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 let nextSid = 1;
+// ---------------------------------------------------------------- SELF-REBUILD: a structure left alone for REB.delay seconds has
+// its missing bricks rain back down from the sky, lowest course first, each landing exactly in its old slot.
+const ORIG = new Map();      // key -> the brick as the level was built
+const SIDHIT = new Map();    // structure id -> clock time of its last hit
+const rebuildQ = new Map();  // structure id -> bricks still to drop, lowest first
+const inFlight = new Set();  // keys of bricks falling right now
+const rain = [];             // { c, t }
+let recording = false, clock = 0;
+const REB = { delay: 6, rate: 22, fall: .7, height: 16 };
 
 function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
   let top = 0;
@@ -113,6 +122,7 @@ function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
 }
 function addCell(i, j, k, color, sid) {
   const K = key(i, j, k);
+  if (recording) ORIG.set(K, { i, j, k, K, color, sid });
   if (cells.has(K) || cellMesh.count >= MAXCELLS) return;
   const idx = cellMesh.count++;
   const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
@@ -173,6 +183,7 @@ function addBarrel(x, z, y = 0) {
 function buildLevel() {
   // clear
   cells.clear(); structs.clear(); byIndex.length = 0; cellMesh.count = 0; nextSid = 1;
+  ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
   // brick house with door + windows
   buildBox(6, 0, 6, 6, 4, 5, brick, { hollow: true, door: { w: 3, h: 5 }, windows: true });
@@ -194,6 +205,7 @@ function buildLevel() {
   for (let p = 0; p < 5; p++) buildBox(4 + p * 3, 0, -24, 1, 5, 1, concrete);
   // a crate on top of the static summit (rests on unbreakable ground)
   buildBox(-15, 9, 26, 1.5, 1.5, 1.5, wood);
+  recording = false;
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
   // barrels
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
@@ -225,6 +237,62 @@ function collapse(sids) {
       removeCell(c);
     }
   }
+}
+
+function markHit(sids) { for (const sid of sids) { SIDHIT.set(sid, clock); rebuildQ.delete(sid); } }
+const rainMesh = new THREE.InstancedMesh(cellGeo, cellMat, 600);
+rainMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(600 * 3), 3);
+rainMesh.castShadow = true; rainMesh.frustumCulled = false; rainMesh.count = 0; rainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(rainMesh);
+let rebAcc = 0;
+function updateRebuild(dt) {
+  clock += dt;
+  // start / feed the queues
+  for (const [sid, t] of SIDHIT) {
+    if (clock - t < REB.delay) continue;
+    let q = rebuildQ.get(sid);
+    if (!q) {
+      q = []; for (const o of ORIG.values()) if (o.sid === sid && !cells.has(o.K) && !inFlight.has(o.K)) q.push(o);
+      q.sort((a, b) => a.j - b.j || Math.random() - .5);
+      if (!q.length) { SIDHIT.delete(sid); continue; }
+      rebuildQ.set(sid, q);
+    }
+  }
+  rebAcc += dt * REB.rate;
+  while (rebAcc >= 1 && rebuildQ.size && rain.length < 600) {
+    rebAcc -= 1;
+    for (const [sid, q] of rebuildQ) {
+      const o = q.shift();
+      if (!q.length) rebuildQ.delete(sid);
+      if (o && !cells.has(o.K) && !inFlight.has(o.K)) { inFlight.add(o.K); rain.push({ c: o, t: 0, spin: rand(-1, 1) }); }
+      break;
+    }
+  }
+  if (!rebuildQ.size) rebAcc = 0;
+  // fall + land
+  let n = 0, landed = false;
+  for (let r = rain.length - 1; r >= 0; r--) {
+    const R = rain[r]; R.t += dt; const c = R.c;
+    const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL;
+    if (R.t >= REB.fall) {
+      // never drop a brick into him: it hovers until he steps out of its slot
+      const P = player;
+      const inMe = x + CELL / 2 > P.pos.x - HALF && x - CELL / 2 < P.pos.x + HALF && z + CELL / 2 > P.pos.z - HALF && z - CELL / 2 < P.pos.z + HALF && y + CELL / 2 > P.pos.y && y - CELL / 2 < P.pos.y + HEIGHT;
+      if (!inMe) {
+        addCell(c.i, c.j, c.k, c.color, c.sid); inFlight.delete(c.K); rain.splice(r, 1); landed = true;
+        if (Math.random() < .25) puff(new THREE.Vector3(x, y - CELL * .4, z), new THREE.Vector3(rand(-1, 1), .3, rand(-1, 1)), .6, .2, .7, 0xcfc4b0, 0x9a907f, false, .4, 2);
+        if (Math.random() < .12) sfxTick();
+        continue;
+      }
+      R.t = REB.fall;
+    }
+    const f = R.t / REB.fall, yy = y + REB.height * (1 - f * f);
+    _q.setFromEuler(_e.set(0, R.spin * (1 - f) * 3, R.spin * (1 - f) * 2));
+    _m.compose(_v.set(x, yy, z), _q, _s.set(1, 1, 1)); rainMesh.setMatrixAt(n, _m);
+    _c.setHex(c.color); rainMesh.setColorAt(n, _c); n++;
+  }
+  rainMesh.count = n; rainMesh.instanceMatrix.needsUpdate = true; if (rainMesh.instanceColor) rainMesh.instanceColor.needsUpdate = true;
+  if (landed) { cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; }
 }
 
 // ---------------------------------------------------------------- debris
@@ -350,7 +418,7 @@ function explode(p, R = 2.3, power = 1, launch = 1) {
     }
     removeCell(c);
   }
-  if (touched.size) collapse(touched);
+  if (touched.size) { collapse(touched); markHit(touched); }
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
   // dirt kicked from the ground
   if (p.y < 1) for (let i = 0; i < 10; i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
@@ -540,6 +608,12 @@ function sfxPickup() {
     gn.gain.setValueAtTime(.001, t + d); gn.gain.exponentialRampToValueAtTime(.2, t + d + .02); gn.gain.exponentialRampToValueAtTime(.001, t + d + .25);
     o.connect(gn).connect(AC.destination); o.start(t + d); o.stop(t + d + .26);
   }
+}
+function sfxTick() {
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.type = 'square'; o.frequency.setValueAtTime(rand(180, 260), t);
+  gn.gain.setValueAtTime(.05, t); gn.gain.exponentialRampToValueAtTime(.001, t + .06);
+  o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + .07);
 }
 function sfxClink() {
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
@@ -834,7 +908,7 @@ function pickHit(sweep) {
     for (let q = 0; q < 2; q++) spawnDebris(x + rand(-.1, .1), y, z + rand(-.1, .1), P.swingDir.x * rand(1, 4) + rand(-1.5, 1.5), rand(2, 5), P.swingDir.z * rand(1, 4) + rand(-1.5, 1.5), col, CELL * rand(.25, .5), rand(2, 4), 10);
     removeCell(cl); n++;
   }
-  if (touched.size) { collapse(touched); cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; }
+  if (touched.size) { collapse(touched); markHit(touched); cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < .9) b.fuse = .5; // whack a barrel: run!
   let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
   if (n || hard) {
@@ -1078,6 +1152,7 @@ function update(dt) {
   updateRockets(dt);
   updateGrenades(dt);
   updateJet(dt);
+  updateRebuild(dt);
   updateDebris(dt);
   updateParts(dt);
   flash.intensity = damp(flash.intensity, 0, 9, dt);
