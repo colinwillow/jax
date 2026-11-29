@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 18;
+const BUILD = 19;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1301,7 +1301,8 @@ function jetFlame(dt) {
 // The rifle clips hold a rifle across the chest; an RPG sits ON the right shoulder: the right hand on the rear pistol grip,
 // elbow tucked down under the tube; the left arm reaching forward to cradle the front. Grips are in launcher space (z = along the tube).
 const RPG = { out: .17, up: .13, fwd: .05, gripR: new THREE.Vector3(0, -.15, .12), gripL: new THREE.Vector3(.02, -.1, .48),
-  restPitch: 62 * Math.PI / 180, restSlide: .38, restGripLz: .24 }; // AT REST (not aiming): the tube stands up off the shoulder, back end resting on it
+  restPitch: 35 * Math.PI / 180, restSlide: .12 }; // AT REST (his reference: the RPG shouldered, nose ~35 deg up, right hand on the grip
+// in front of the shoulder, left arm hanging free at his side)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _cc = new THREE.Vector3(), _t = new THREE.Vector3(), _k = new THREE.Vector3(), _pq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
 function swingBone(bone, from, to) { // rotate `bone` in WORLD space by the swing that takes direction `from` onto `to`
   _dq.setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
@@ -1327,8 +1328,11 @@ function rpgHold(right, fwd) {
   // right elbow: down and a little out and back -- the arm wraps under the tube to the grip
   ik2(B.RightArm, B.RightForeArm, B.RightHand, RPG.gripR.clone().applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, .5).addScaledVector(fwd, -.3));
   // left elbow: down and out to his left -- the hand reaches across to the front of the tube
-  const gl = RPG.gripL.clone(); gl.z += (RPG.restGripLz - gl.z) * player.restUp;
-  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, gl.applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, -.6));
+  // left hand: on the front of the tube when aiming, hanging relaxed at his left side at rest
+  const onTube = RPG.gripL.clone().applyMatrix4(launcher.matrixWorld);
+  B.LeftArm.getWorldPosition(_a);
+  const atSide = _a.clone().addScaledVector(down, .56).addScaledVector(right, -.07).addScaledVector(fwd, .04);
+  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, onTube.lerp(atSide, player.restUp), down.clone().addScaledVector(right, -.6 * (1 - player.restUp)).addScaledVector(fwd, -.4 * player.restUp));
 }
 
 // ---------------------------------------------------------------- update
