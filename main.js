@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 11;
+const BUILD = 12;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -173,7 +173,7 @@ const barrelMat = new THREE.MeshStandardMaterial({ color: 0xc2311f, roughness: .
 const barrelBand = new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .5 });
 function addBarrel(x, z, y = 0) {
   const m = new THREE.Group();
-  const b = new THREE.Mesh(barrelGeo, barrelMat); b.castShadow = b.receiveShadow = true; m.add(b);
+  const body = new THREE.Mesh(barrelGeo, barrelMat); body.castShadow = body.receiveShadow = true; m.add(body);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .12, 14), barrelBand); band.position.y = .2; m.add(band);
   m.position.set(x, y + .55, z); scene.add(m);
   const b = { m, pos: m.position, alive: true, fuse: -1 }; barrels.push(b); if (CUR) CUR.barrels.push(b);
