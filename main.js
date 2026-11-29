@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 43;
+const BUILD = 44;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -72,12 +72,31 @@ const SKY = { file: './images/sky_sunset.webp', env: .65, u: .272, el: 18 * Math
 // Palettes after Korajin's NIGHT.pal (dusk sun / fog / hemi, the night's cold moon, blue hemi, deep fog, lowered exposure and env). At NIGHT
 // Korajin's sky dome (nightsky.js: stars, Milky Way, shooting stars, the veiled moon, the aurora) fades in over the painted sky, the sun becomes
 // the MOON (lit from the drawn moon), and the night lights come up: lamp posts, burning barrels, the light on the gun, the golems' eyes.
-const TIME = { mode: 'DAY', e: 0, f: 0, sunOff: new THREE.Vector3(), order: ['DAY', 'EVENING', 'NIGHT'],
+const TIME = { mode: 'NIGHT', e: 0, f: 0, sunOff: new THREE.Vector3(), order: ['DAY', 'EVENING', 'NIGHT'],
   P: { DAY:     { sun: 0xffdcae, sunI: 2.3, sky: 0xb4cbff, gnd: 0x7d8aa0, hemiI: .9, fog: 0xbcd4ec, fillI: .55, env: .65, exp: 1.0 },
        EVENING: { sun: 0xff8a4a, sunI: 1.7, sky: 0xd08a9a, gnd: 0x7a6478, hemiI: .78, fog: 0xc08a8a, fillI: .45, env: .5, exp: .95 },
        NIGHT:   { sun: 0x9cb6ff, sunI: .75, sky: 0x4a62b0, gnd: 0x1a2440, hemiI: .42, fog: 0x101a30, fillI: .12, env: .2, exp: .82 } } };
 try { const v = localStorage.getItem('jax.time'); if (TIME.order.includes(v)) TIME.mode = v; } catch (e) {}
 const nightG = new THREE.Group(); nightSkyBuild(nightG); nightG.scale.setScalar(.34); nightG.visible = false; scene.add(nightG);
+// THE OTHER REALITY in the sky (his: "big weird alternate-reality things in the sky... tubes, glowing things, very cyberpunk"): two vast tilted
+// rings of light, a slow vertical tube of energy, and black monolith cubes with neon edges drifting high up. Additive, unfogged, inside the dome.
+const SKYX = [];
+{
+  const neon = (c, o = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(170, 2.2, 8, 160), neon(0xff3ad0, .75)); r1.position.set(-120, 260, -420); r1.rotation.set(1.1, .4, .2);
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(110, 1.4, 8, 140), neon(0x35fff0, .7)); r2.position.set(260, 330, -300); r2.rotation.set(.5, -.7, .9);
+  const r3 = new THREE.Mesh(new THREE.TorusGeometry(60, 6, 10, 90), neon(0x8a46ff, .35)); r3.position.set(-320, 200, 210); r3.rotation.set(1.4, 0, .6);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 900, 24, 1, true), neon(0x3affc8, .22)); tube.position.set(380, 300, 120);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 900, 12, 1, true), neon(0xd8fff6, .6)); core.position.copy(tube.position);
+  for (const m of [r1, r2, r3, tube, core]) { m.frustumCulled = false; m.renderOrder = -2; nightG.add(m); SKYX.push(m); }
+  for (let i = 0; i < 6; i++) { // monoliths: dark cubes with neon edges
+    const sz = 18 + Math.random() * 30, g = new THREE.BoxGeometry(sz, sz * 1.6, sz);
+    const box = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05060c, fog: false }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: new THREE.Color(i % 2 ? 0xff3ad0 : 0x35fff0).multiplyScalar(2), fog: false }));
+    box.add(edge); const a = i / 6 * Math.PI * 2 + .3; box.position.set(Math.cos(a) * 420, 230 + Math.random() * 140, Math.sin(a) * 420);
+    box.rotation.set(Math.random(), Math.random() * 6, Math.random()); box.userData.spin = (Math.random() - .5) * .05; box.frustumCulled = false; nightG.add(box); SKYX.push(box);
+  }
+}
 const NSU = NIGHTSKY.U, AUG = NIGHTSKY.AU.uGain.value;
 const MOON_OFF = new THREE.Vector3(...NIGHTSKY.moon.dir).normalize(); MOON_OFF.y = Math.max(MOON_OFF.y, .5); MOON_OFF.normalize().multiplyScalar(45); // raised so shadows stay sane
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
@@ -144,7 +163,8 @@ function timeTick(dt) {
   const dusk = new THREE.Vector3(SUN_OFF.x, SUN_OFF.y * .45, SUN_OFF.z).normalize().multiplyScalar(45);
   TIME.sunOff.copy(SUN_OFF).lerp(dusk, TIME.e).lerp(MOON_OFF, TIME.f);
   nightG.visible = TIME.f > .01; NSU.uFade.value = TIME.f; NIGHTSKY.AU.uGain.value = AUG * TIME.f; NSU.uDusk.value = TIME.e * (1 - TIME.f);
-  if (nightG.visible) { NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); }
+  if (nightG.visible) { for (const m of SKYX) { if (m.userData.spin) { m.rotation.y += m.userData.spin * dt; m.rotation.x += m.userData.spin * .5 * dt; } else if (m.geometry.type === 'TorusGeometry') m.rotation.z += dt * .01; }
+    NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); }
   farTick(dt); raysTick(dt);
 }
 const timeEl = document.getElementById('time');
@@ -188,7 +208,8 @@ const groundTex0 = canvasTex(512, 512, (g, w, h) => {
   g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2;
   for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
 });
-const groundTex = painted('dome_grass', WORLD * 2 / 6); // the painted lawn, one tile every 6 m
+const groundTex = groundTex0; groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(WORLD / 4, WORLD / 4); groundTex.anisotropy = 4;
+// (build 44: the Korajin nature textures are out again -- his direction is CYBER / blocky, not Japanese nature; `painted()` stays for our own)
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
@@ -201,10 +222,9 @@ const concreteTex = canvasTex(256, 256, (g, w, h) => {
 concreteTex.wrapS = concreteTex.wrapT = THREE.RepeatWrapping;
 const staticGroup = new THREE.Group(); scene.add(staticGroup);
 let CUR = null; // the chunk being generated: everything made while it is set belongs to it and unloads with it
-const STEX = { stone: painted('svk_ashlar'), rock: painted('garden_rock') };
 function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0, kind = 'stone') {
-  const tex = STEX[kind].clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2.5), Math.max(1, sy / 2.5));
-  const tint = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .65); // the painted texture carries the colour; the old flat colour is only a hint
+  const tex = concreteTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2), Math.max(1, sy / 2));
+  const tint = color;
   const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color: tint, map: tex, roughness: .9 }));
   m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; staticGroup.add(m);
   const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
@@ -241,7 +261,6 @@ function grainPatch(m) { // world-space triplanar (blocks are axis-aligned: the 
         float gr = texture2D(uGrain, tuv * uGrainS).r; diffuseColor.rgb *= mix(1.0, gr * 2.0, uGrainK); }`); };
   m.customProgramCacheKey = () => 'grain1';
 }
-grainPatch(cellMat);
 const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
 cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
 cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -416,8 +435,13 @@ function patchTex(base, specks) {
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
 }
-const pmat = name => new THREE.MeshStandardMaterial({ map: painted(name, 1 / 6 * 32), roughness: 1 }); // patch uvs are metres / 32: one tile every 6 m
-const PATCH = { sand: pmat('garden_sand'), asphalt: pmat('svk_paving'), dirt: pmat('path_dirt'), moss: pmat('dome_moss'), paving: pmat('temple_paving') };
+const PATCH = {
+  sand: new THREE.MeshStandardMaterial({ map: patchTex('#c9b07a', ['#b39a62', '#ddc48e', '#a88d58']), roughness: 1 }),
+  asphalt: new THREE.MeshStandardMaterial({ map: patchTex('#55534f', ['#45433f', '#6a6762', '#3a3835']), roughness: .95 }),
+  dirt: new THREE.MeshStandardMaterial({ map: patchTex('#7a6244', ['#6a5338', '#8c7350', '#5c4830']), roughness: 1 }),
+  moss: new THREE.MeshStandardMaterial({ map: patchTex('#4f6e38', ['#3f5c2c', '#5f8044', '#6b7a3a']), roughness: 1 }),
+  paving: new THREE.MeshStandardMaterial({ map: patchTex('#8f8a80', ['#7c776e', '#a39e94', '#6e6a62']), roughness: .95 }),
+};
 for (const m of Object.values(PATCH)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
 function groundPatch(x, z, w, d, mat, R) {
   // a slightly irregular outline (an octagon with jittered corners) so it does not read as a pasted square
@@ -686,7 +710,7 @@ function updateRebuild(dt) {
 
 // ---------------------------------------------------------------- debris
 const MAXDEB = 1400;
-const debMat = new THREE.MeshStandardMaterial({ roughness: .9 }); grainPatch(debMat);
+const debMat = new THREE.MeshStandardMaterial({ roughness: .9 });
 const debMesh = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(1, 1, 1)), debMat, MAXDEB);
 debMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXDEB * 3), 3);
 debMesh.castShadow = true; debMesh.receiveShadow = true; debMesh.frustumCulled = false; debMesh.count = 0;
@@ -991,6 +1015,46 @@ function updateNightLights(dt) {
   }
   for (let i = 0; i < NLIGHTS.length; i++) { const L = NLIGHTS[i], c = _nlc[i];
     if (c) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * f; } else L.intensity = 0; }
+}
+
+// ---------------------------------------------------------------- FLYING SAUCERS: drifting overhead, wobbling, a ring of blinking lights under
+// the rim, a glowing glass dome, and now and then a TRACTOR BEAM sweeping the ground. They keep to a ring round him so there are always a few up.
+const SAUCER = { n: 4, alt: [16, 30], ring: [18, 60] };
+const saucers = [];
+{
+  const hull = new THREE.MeshStandardMaterial({ color: 0x8e96a6, roughness: .35, metalness: .7 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x7affe6, emissive: 0x35ffd8, emissiveIntensity: 1.6, roughness: .2, transparent: true, opacity: .85 });
+  const lit = [0xff3ad0, 0x35fff0, 0xfff07a].map(c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(3) }));
+  const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6affe0).multiplyScalar(.7), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const discG = new THREE.SphereGeometry(2.4, 24, 10); discG.scale(1, .26, 1);
+  const domeG = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const bulbG = new THREE.SphereGeometry(.14, 6, 4);
+  for (let i = 0; i < SAUCER.n; i++) {
+    const g = new THREE.Group(), disc = new THREE.Mesh(discG, hull); disc.castShadow = true;
+    const dome = new THREE.Mesh(domeG, glass); dome.position.y = .35; dome.scale.set(1, .85, 1);
+    g.add(disc, dome);
+    const bulbs = [];
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, b = new THREE.Mesh(bulbG, lit[k % 3]); b.position.set(Math.cos(a) * 2.1, -.2, Math.sin(a) * 2.1); g.add(b); bulbs.push(b); }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.6, 5, 1, 24, 1, true), beamMat.clone()); beam.position.y = -.5; g.add(beam);
+    scene.add(g);
+    saucers.push({ g, bulbs, beam, a: Math.random() * 6.28, r: SAUCER.ring[0] + Math.random() * (SAUCER.ring[1] - SAUCER.ring[0]), y: SAUCER.alt[0] + Math.random() * (SAUCER.alt[1] - SAUCER.alt[0]),
+      sp: (.04 + Math.random() * .06) * (Math.random() < .5 ? -1 : 1), ph: Math.random() * 9, beamT: 0, cx: 0, cz: 0 });
+  }
+}
+function updateSaucers(dt) {
+  const P = player;
+  for (const S of saucers) {
+    S.a += S.sp * dt; S.ph += dt;
+    S.cx = damp(S.cx, P.pos.x, .15, dt); S.cz = damp(S.cz, P.pos.z, .15, dt); // the ring drifts after him, slowly
+    S.g.position.set(S.cx + Math.cos(S.a) * S.r, S.y + Math.sin(S.ph * .7) * 1.2, S.cz + Math.sin(S.a) * S.r);
+    S.g.rotation.set(Math.sin(S.ph * 1.1) * .08, S.ph * .6, Math.cos(S.ph * .9) * .08);
+    S.bulbs.forEach((b, k) => { b.visible = Math.sin(S.ph * 6 - k * .9) > -.2; });
+    // a TRACTOR BEAM now and then: grows down to the ground, holds, withdraws
+    if (S.beamT <= 0 && Math.random() < dt * .06) S.beamT = 5;
+    S.beamT -= dt; const k = S.beamT > 0 ? Math.min(1, Math.min(S.beamT, 5 - S.beamT) / .8) : 0;
+    const h = S.g.position.y - groundUnder(S.g.position.x, S.g.position.z, 60);
+    S.beam.scale.set(1, Math.max(.01, h * k), 1); S.beam.position.y = -.5 - h * k / 2; S.beam.material.opacity = .28 * k; S.beam.visible = k > .01;
+  }
 }
 
 // ---------------------------------------------------------------- rockets
@@ -1606,7 +1670,7 @@ document.getElementById('selplay').addEventListener('pointerdown', e => {
 });
 document.body.classList.add('selecting');
 loadChar(CHARS[selIdx]).then(() => {
-  selShow(selIdx); document.getElementById('load').remove();
+  selShow(selIdx); warmAll(); document.getElementById('load').remove();
   for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
 }, err => { document.getElementById('load').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
@@ -2117,6 +2181,7 @@ function update(dt) {
   updateRebuild(dt);
   updateGolems(dt);
   updateNightLights(dt);
+  updateSaucers(dt);
   updateChunks();
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
@@ -2128,6 +2193,25 @@ function update(dt) {
 
 buildLevel();
 camLook.set(player.pos.x, 1, player.pos.z);
+// ---------------------------------------------------------------- SHADER PRE-WARM (his: in Korajin "compiling shaders was the biggest hiccup").
+// Behind the loading card, every piece that only appears mid-play is shown for ONE frame and drawn through BOTH paths (the look's post target
+// and the plain canvas: different program variants), so its shader compiles now, not the first time a rocket flies or night falls.
+// Lights never get added later (the night pool + the gun light exist from boot), so nothing recompiles on a light count change either.
+function warmAll() {
+  const t0 = performance.now(), shown = [], tmp = new THREE.Group();
+  tmp.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
+  const r = new THREE.Group(); r.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat)); tmp.add(r);
+  const nd = new THREE.Mesh(nadeGeo, nadeMat); nd.position.x = 1; tmp.add(nd, new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed));
+  scene.add(tmp);
+  const showAll = root => root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
+  showAll(scene); showAll(stage);
+  const dc = debMesh.count, rc = rainMesh.count; debMesh.count = Math.max(1, dc); rainMesh.count = Math.max(1, rc);
+  kSweep(scene); kSweep(stage);
+  try { postDraw(renderer, scene, camera); renderer.render(scene, camera); postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm', e); }
+  for (const o of shown) o.visible = false;
+  debMesh.count = dc; rainMesh.count = rc; scene.remove(tmp);
+  console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
+}
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
