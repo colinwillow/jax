@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 9;
+const BUILD = 10;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -46,7 +46,7 @@ function canvasTex(w, h, draw) {
 }
 
 // ---------------------------------------------------------------- ground + unbreakable world
-const WORLD = 60; // half size
+const WORLD = 140; // half size of the ground plane, which follows the player (the world itself is endless)
 const groundTex = canvasTex(512, 512, (g, w, h) => {
   g.fillStyle = '#6f8f4a'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 2600; i++) {
@@ -69,15 +69,14 @@ const concreteTex = canvasTex(256, 256, (g, w, h) => {
 });
 concreteTex.wrapS = concreteTex.wrapT = THREE.RepeatWrapping;
 const staticGroup = new THREE.Group(); scene.add(staticGroup);
+let CUR = null; // the chunk being generated: everything made while it is set belongs to it and unloads with it
 function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0) {
   const tex = concreteTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2), Math.max(1, sy / 2));
   const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshStandardMaterial({ color, map: tex, roughness: .9 }));
   m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; staticGroup.add(m);
-  STATIC.push({ min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2) });
+  const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
+  STATIC.push(b); if (CUR) CUR.statics.push(b);
 }
-// arena rim
-addStatic(0, 1.5, WORLD, WORLD * 2, 3, 1, 0x8a847a); addStatic(0, 1.5, -WORLD, WORLD * 2, 3, 1, 0x8a847a);
-addStatic(WORLD, 1.5, 0, 1, 3, WORLD * 2, 0x8a847a); addStatic(-WORLD, 1.5, 0, 1, 3, WORLD * 2, 0x8a847a);
 // a stepped jump tower (each step under a jump, the top needs the double jump)
 for (let i = 0; i < 6; i++) addStatic(-14 + i * 0, 0.75 + i * 0.75, 12 + i * 2.2, 4, 1.5 + i * 1.5, 2.2, 0xa59f92);
 addStatic(-14, 4.5, 27, 8, 9, 4, 0x9a9488);     // the summit block
@@ -90,7 +89,7 @@ addStatic(6, 0.6, -14, 4, 1.2, 1.2); addStatic(-4, 0.6, -18, 1.2, 1.2, 4); addSt
 
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
-const MAXCELLS = 9000;
+const MAXCELLS = 22000;
 const cellGeo = new THREE.BoxGeometry(CELL * 0.985, CELL * 0.985, CELL * 0.985);
 const cellMat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
 const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
@@ -102,7 +101,7 @@ scene.add(cellMesh);
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell
 const structs = new Map();      // structure id -> Set(key)
-const key = (i, j, k) => ((i + 2048) * 4096 + j) * 4096 + (k + 2048);
+const key = (i, j, k) => ((i + 32768) * 4096 + j) * 65536 + (k + 32768); // +-16 km of cells
 const _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 let nextSid = 1;
 // ---------------------------------------------------------------- SELF-REBUILD: a structure left alone for REB.delay seconds has
@@ -122,7 +121,7 @@ function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
 }
 function addCell(i, j, k, color, sid) {
   const K = key(i, j, k);
-  if (recording) ORIG.set(K, { i, j, k, K, color, sid });
+  if (recording) { ORIG.set(K, { i, j, k, K, color, sid }); if (CUR) CUR.keys.push(K); }
   if (cells.has(K) || cellMesh.count >= MAXCELLS) return;
   const idx = cellMesh.count++;
   const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
@@ -150,8 +149,8 @@ const jitter = (hex, amt = .07) => { _c.setHex(hex); _c.offsetHSL(rand(-.01, .01
 
 // builders take world metres (snapped to the cell grid)
 const g = x => Math.round(x / CELL);
-function buildBox(x0, y0, z0, w, h, d, colorFn, { hollow = false, door = null, windows = false, roof = true } = {}) {
-  const sid = nextSid++;
+function buildBox(x0, y0, z0, w, h, d, colorFn, { hollow = false, door = null, windows = false, roof = true, sid = 0 } = {}) {
+  if (!sid) { sid = nextSid++; if (CUR) CUR.sids.push(sid); }
   const I = g(x0), J = g(y0), K = g(z0), W = g(w), H = g(h), D = g(d);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) for (let k = 0; k < D; k++) {
     const edge = i === 0 || k === 0 || i === W - 1 || k === D - 1;
@@ -177,7 +176,7 @@ function addBarrel(x, z, y = 0) {
   const b = new THREE.Mesh(barrelGeo, barrelMat); b.castShadow = b.receiveShadow = true; m.add(b);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .12, 14), barrelBand); band.position.y = .2; m.add(band);
   m.position.set(x, y + .55, z); scene.add(m);
-  barrels.push({ m, pos: m.position, alive: true, fuse: -1 });
+  const b = { m, pos: m.position, alive: true, fuse: -1 }; barrels.push(b); if (CUR) CUR.barrels.push(b);
 }
 
 function buildLevel() {
@@ -185,6 +184,7 @@ function buildLevel() {
   cells.clear(); structs.clear(); byIndex.length = 0; cellMesh.count = 0; nextSid = 1;
   ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
+  for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();
   // brick house with door + windows
   buildBox(6, 0, 6, 6, 4, 5, brick, { hollow: true, door: { w: 3, h: 5 }, windows: true });
   // concrete tower (hollow, tall) -- the collapse toy
@@ -209,6 +209,204 @@ function buildLevel() {
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
   // barrels
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
+}
+
+// ================================================================ ENDLESS WORLD
+// The hand-built sandbox is HOME (chunks -1..1 each way, never unloaded). Everything else is 32 m chunks generated from a seed as he
+// gets near them (one per frame, so no hitch) and unloaded once far behind; a chunk is the same every time it comes back.
+const CH = { size: 32, load: 52, unload: 80, home: 1, seed: 1337 };
+const chunks = new Map(); // "cx,cz" -> chunk
+function rng(cx, cz, salt = 0) { // mulberry32 seeded by the chunk
+  let a = (Math.imul(cx | 0, 73856093) ^ Math.imul(cz | 0, 19349663) ^ Math.imul(CH.seed + salt, 83492791)) >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pickOf = (R, arr) => arr[Math.floor(R() * arr.length)];
+const between = (R, a, b) => a + R() * (b - a);
+function updateChunks() {
+  const P = player, cs = CH.size;
+  const pcx = Math.round(P.pos.x / cs), pcz = Math.round(P.pos.z / cs);
+  // unload far ones
+  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload) { unloadChunk(ch); chunks.delete(k); }
+  // load the nearest missing one
+  let best = null, bd = 1e9;
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    const cx = pcx + dx, cz = pcz + dz;
+    if (Math.max(Math.abs(cx), Math.abs(cz)) <= CH.home) continue;
+    if (chunks.has(cx + ',' + cz)) continue;
+    const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z);
+    if (d < CH.load && d < bd) { bd = d; best = [cx, cz]; }
+  }
+  if (best) genChunk(best[0], best[1]);
+}
+function unloadChunk(ch) {
+  for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); }
+  for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }
+  for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
+  for (const b of ch.barrels) { b.alive = false; scene.remove(b.m); const i = barrels.indexOf(b); if (i >= 0) barrels.splice(i, 1); }
+  for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
+  for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
+  cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
+}
+
+// ground patches give each theme its own floor (sand, asphalt, dirt, moss)
+function patchTex(base, specks) {
+  const t = canvasTex(256, 256, (g2, w, h) => {
+    g2.fillStyle = base; g2.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { g2.fillStyle = pickOf(Math.random, specks); const sz = rand(1, 5); g2.globalAlpha = rand(.2, .6); g2.fillRect(rand(0, w), rand(0, h), sz, sz * rand(.4, 1.3)); }
+    g2.globalAlpha = 1;
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
+}
+const PATCH = {
+  sand: new THREE.MeshStandardMaterial({ map: patchTex('#c9b07a', ['#b39a62', '#ddc48e', '#a88d58']), roughness: 1 }),
+  asphalt: new THREE.MeshStandardMaterial({ map: patchTex('#55534f', ['#45433f', '#6a6762', '#3a3835']), roughness: .95 }),
+  dirt: new THREE.MeshStandardMaterial({ map: patchTex('#7a6244', ['#6a5338', '#8c7350', '#5c4830']), roughness: 1 }),
+  moss: new THREE.MeshStandardMaterial({ map: patchTex('#4f6e38', ['#3f5c2c', '#5f8044', '#6b7a3a']), roughness: 1 }),
+  paving: new THREE.MeshStandardMaterial({ map: patchTex('#8f8a80', ['#7c776e', '#a39e94', '#6e6a62']), roughness: .95 }),
+};
+for (const m of Object.values(PATCH)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
+function groundPatch(x, z, w, d, mat, R) {
+  // a slightly irregular outline (an octagon with jittered corners) so it does not read as a pasted square
+  const shape = new THREE.Shape(); const n = 10;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = .5 + R() * .08; const px = Math.cos(a) * w * r * 1.25, pz = Math.sin(a) * d * r * 1.25;
+    i ? shape.lineTo(clamp(px, -w / 2, w / 2), clamp(pz, -d / 2, d / 2)) : shape.moveTo(clamp(px, -w / 2, w / 2), clamp(pz, -d / 2, d / 2)); }
+  const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 32, uv.getY(i) / 32);
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, .02, z); m.receiveShadow = true; scene.add(m); CUR.decor.push(m);
+}
+
+// ---------------- palettes for the new pieces
+const plaster = () => jitter(pickOf(Math.random, [0xd8cdb4, 0xcfc2a4]), .04);
+const roofTile = (i, j, k) => jitter((i + k) % 2 ? 0x8c3b2a : 0x7a3224, .05);
+const sandstone = (i, j) => jitter(j % 2 ? 0xc9a36a : 0xbd955c, .05);
+const leaf = () => jitter(pickOf(Math.random, [0x4c7a32, 0x5a8a3a, 0x3f6a2a]), .08);
+const bark = () => jitter(0x5e4128, .06);
+const sandbag = () => jitter(0xb8a275, .07);
+const steelC = () => jitter(0x7d8288, .05);
+const rust = () => jitter(0x8a4a2a, .08);
+const containerCol = hex => (i, j, k) => jitter((i + k) % 2 ? hex : new THREE.Color(hex).multiplyScalar(.82).getHex(), .03);
+const C2 = CELL; // shorthand: one cell in metres
+function cellSphere(cx, cy, cz, r, colorFn, sid, squash = 1) {
+  const I0 = g(cx - r), I1 = g(cx + r), J0 = Math.max(0, g(cy - r * squash)), J1 = g(cy + r * squash), K0 = g(cz - r), K1 = g(cz + r);
+  for (let i = I0; i <= I1; i++) for (let j = J0; j <= J1; j++) for (let k = K0; k <= K1; k++) {
+    const dx = (i + .5) * C2 - cx, dy = ((j + .5) * C2 - cy) / squash, dz = (k + .5) * C2 - cz;
+    if (dx * dx + dy * dy + dz * dz <= r * r) addCell(i, j, k, colorFn(i, j, k), sid);
+  }
+}
+function newSid() { const sid = nextSid++; CUR.sids.push(sid); return sid; }
+
+// ---------------- the pieces (x, z = the centre of an 8 m slot; R = the chunk's seeded random)
+const PIECES = {
+  house(x, z, R) { // plaster house with a stepped, overhanging tile roof
+    const w = 4 + Math.floor(R() * 3), d = 4 + Math.floor(R() * 2), h = 3 + Math.floor(R() * 2) * .5;
+    const x0 = x - w / 2, z0 = z - d / 2; const sid = newSid();
+    buildBox(x0, 0, z0, w, h, d, plaster, { hollow: true, door: { w: 2, h: 4 }, windows: true, roof: false, sid });
+    for (let s = 0; s < Math.ceil(d / 2) + 1; s++) buildBox(x0 - .5, h + s * .5, z0 - .5 + s * .5, w + 1, .5, Math.max(.5, d + 1 - s), roofTile, { sid });
+  },
+  tower(x, z, R) { buildBox(x - 1.75, 0, z - 1.75, 3.5, 8 + Math.floor(R() * 8), 3.5, pickOf(R, [concrete, brick, stone]), { hollow: true, windows: true }); },
+  ruins(x, z, R) { // broken walls: every column its own height, gaps knocked out
+    const sid = newSid(), len = 10 + Math.floor(R() * 6), alongX = R() < .5;
+    for (let a = 0; a < len; a++) {
+      const hgt = Math.max(0, Math.floor((3 + Math.sin(a * .7 + R() * 3) * 2 + R() * 2) / .5));
+      if (R() < .12) continue;
+      for (let j = 0; j < hgt; j++) for (let t = 0; t < 2; t++) {
+        const i = g(x - len * .25) + (alongX ? a : t), k = g(z) + (alongX ? t : a - Math.floor(len / 2));
+        addCell(i, j, k, stone(), sid);
+      }
+    }
+    if (R() < .6) for (let c = 0; c < 6; c++) cellSphere(x + between(R, -3, 3), .25, z + between(R, -3, 3), .5, stone, sid); // rubble
+  },
+  ziggurat(x, z, R) { // a stepped sandstone pyramid: climb it, or blow the top off
+    const sid = newSid(), base = 7 + Math.floor(R() * 2) * 1;
+    for (let s = 0; s * 1 < base / 2; s++) buildBox(x - base / 2 + s, s, z - base / 2 + s, base - 2 * s, 1, base - 2 * s, sandstone, { sid });
+  },
+  watchtower(x, z, R) { // four stilts, a platform with rails, a little roof; a crate stair beside it
+    const sid = newSid(), H = 4.5;
+    for (const [dx, dz] of [[-1.5, -1.5], [1, -1.5], [-1.5, 1], [1, 1]]) buildBox(x + dx, 0, z + dz, .5, H, .5, wood, { sid });
+    buildBox(x - 2, H, z - 2, 4, .5, 4, wood, { sid });
+    for (let a = 0; a < 8; a++) for (const [i, k] of [[a, 0], [a, 7], [0, a], [7, a]]) if (a % 2 === 0) addCell(g(x - 2) + i, g(H) + 1, g(z - 2) + k, wood(0, 1), sid);
+    for (const [dx, dz] of [[-2, -2], [1.5, -2], [-2, 1.5], [1.5, 1.5]]) buildBox(x + dx, H + .5, z + dz, .5, 2, .5, wood, { sid });
+    buildBox(x - 2.5, H + 2.5, z - 2.5, 5, .5, 5, roofTile, { sid });
+    buildBox(x + 2.5, 0, z - .5, 1, 1, 1, wood); buildBox(x + 2.5, 1, z - .5, 1, 1, 1, wood); buildBox(x + 3.5, 0, z - .5, 1, 1, 1, wood);
+  },
+  container(x, z, R) { // shipping containers, sometimes stacked; open at one end
+    const n = 1 + (R() < .45 ? 1 : 0) + (R() < .2 ? 1 : 0);
+    for (let s = 0; s < n; s++) {
+      const col = pickOf(R, [0xb0402c, 0x2f5f8f, 0x3f7a45, 0xd08a2a, 0x6f6f72]);
+      const rot = R() < .5, ox = between(R, -.5, .5) * s;
+      if (rot) buildBox(x - 1.25 + ox, s * 2.5, z - 3, 2.5, 2.5, 6, containerCol(col), { hollow: true, door: { w: 4, h: 4 } });
+      else buildBox(x - 3 + ox, s * 2.5, z - 1.25, 6, 2.5, 2.5, containerCol(col), { hollow: true });
+    }
+  },
+  watertank(x, z, R) { // a tank on legs: shoot a leg and it comes down
+    const sid = newSid(), H = 4;
+    for (const [dx, dz] of [[-1.5, -1.5], [1, -1.5], [-1.5, 1], [1, 1]]) buildBox(x + dx, 0, z + dz, .5, H, .5, steelC, { sid });
+    const I0 = g(x - 2), K0 = g(z - 2);
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < 8; k++) {
+      const dx = i - 3.5, dk = k - 3.5, r = Math.hypot(dx, dk);
+      if (r > 3.9 || (r < 2.9 && j > 0 && j < 5)) continue;
+      addCell(I0 + i, g(H) + j, K0 + k, j === 5 ? steelC() : rust(), sid);
+    }
+  },
+  tree(x, z, R) {
+    const sid = newSid(), th = 2 + Math.floor(R() * 3) * .5, r = 1.3 + R() * .9;
+    buildBox(x - .25, 0, z - .25, .5, th + r * .6, .5, bark, { sid });
+    cellSphere(x, th + r * .7, z, r, leaf, sid, .85);
+    if (R() < .5) cellSphere(x + between(R, -.8, .8), th + r * 1.35, z + between(R, -.8, .8), r * .6, leaf, sid);
+  },
+  grove(x, z, R) { for (let t = 0; t < 3; t++) PIECES.tree(x + between(R, -2.5, 2.5), z + between(R, -2.5, 2.5), R); },
+  sandbags(x, z, R) { // a curved low wall to hide behind
+    const sid = newSid(), r = 2.5 + R() * 1.5, a0 = R() * 6.28;
+    for (let a = 0; a < 2.4; a += .12) for (let j = 0; j < 2; j++) addCell(g(x + Math.cos(a0 + a) * r), j, g(z + Math.sin(a0 + a) * r), sandbag(), sid);
+  },
+  fence(x, z, R) {
+    const sid = newSid(), along = R() < .5, len = 12 + Math.floor(R() * 6);
+    for (let a = 0; a < len; a++) { const i = along ? g(x - len / 4) + a : g(x), k = along ? g(z) : g(z - len / 4) + a;
+      if (a % 4 === 0) { for (let j = 0; j < 3; j++) addCell(i, j, k, wood(0, 0), sid); } else addCell(i, 1, k, wood(0, 1), sid); }
+  },
+  statue(x, z, R) { // an obelisk on a plinth
+    const sid = newSid(); buildBox(x - 1, 0, z - 1, 2, 1, 2, stone, { sid }); buildBox(x - .5, 1, z - .5, 1, 5 + Math.floor(R() * 4), 1, sandstone, { sid });
+    buildBox(x - .75, 1, z - .75, 1.5, .5, 1.5, stone, { sid });
+  },
+  rocks(x, z, R) { // UNBREAKABLE boulders: cover and steps that stay
+    const n = 2 + Math.floor(R() * 3);
+    for (let r = 0; r < n; r++) { const s = between(R, 1.2, 3), h = between(R, .8, 2.6);
+      addStatic(x + between(R, -2.5, 2.5), h / 2, z + between(R, -2.5, 2.5), s, h, s * between(R, .7, 1.3), pickOf(R, [0x7f7b74, 0x8a857c, 0x726e68])); }
+  },
+  parkour(x, z, R) { // unbreakable pillars climbing to a jetpack
+    let h = 1, px = x - 3, pz = z - 3;
+    for (let s = 0; s < 4; s++) { addStatic(px, h / 2, pz, 1.8, h, 1.8, 0xa59f92); px += between(R, 1.6, 2.6); pz += between(R, 1.2, 2.2); h += between(R, 1.1, 1.7); }
+    addStatic(px, h / 2, pz, 3, h, 3, 0x9a9488);
+    addJetPickup(px, pz);
+  },
+  crates(x, z, R) { const n = 2 + Math.floor(R() * 4); for (let c = 0; c < n; c++) { const cx = x + between(R, -2, 2), cz = z + between(R, -2, 2), st = 1 + Math.floor(R() * 3); for (let s = 0; s < st; s++) buildBox(cx, s, cz, 1, 1, 1, wood); } },
+};
+const THEMES = {
+  town:       { floor: 'paving',  big: ['house', 'house', 'tower'], small: ['tree', 'fence', 'crates', 'statue'], barrels: 4 },
+  ruins:      { floor: 'sand',    big: ['ziggurat', 'ruins', 'ruins'], small: ['statue', 'rocks', 'ruins', 'sandbags'], barrels: 2 },
+  forest:     { floor: 'moss',    big: ['grove', 'watchtower'], small: ['tree', 'tree', 'rocks', 'grove'], barrels: 1 },
+  industrial: { floor: 'asphalt', big: ['container', 'watertank', 'container'], small: ['crates', 'sandbags', 'container'], barrels: 8 },
+  outpost:    { floor: 'dirt',    big: ['watchtower', 'parkour'], small: ['sandbags', 'rocks', 'crates', 'fence'], barrels: 4 },
+};
+function genChunk(cx, cz) {
+  const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
+  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [] };
+  chunks.set(cx + ',' + cz, ch);
+  CUR = ch; recording = true;
+  const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
+  groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);
+  // a 4x4 grid of 8 m slots; a few stay empty so there is room to run and fight
+  const slots = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) slots.push([a, b]);
+  for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
+  const n = 5 + Math.floor(R() * 4);
+  for (let s = 0; s < n; s++) {
+    const [a, b] = slots[s], x = x0 + 4 + a * 8 + between(R, -1, 1), z = z0 + 4 + b * 8 + between(R, -1, 1);
+    PIECES[s < 2 ? pickOf(R, T.big) : pickOf(R, T.small)](x, z, R);
+  }
+  for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + 4 + a * 8 + between(R, -3, 3), z0 + 4 + c * 8 + between(R, -3, 3)); }
+  if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
+  recording = false; CUR = null;
+  cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
 }
 
 // connectivity: after a blast, every cell of a touched structure that cannot reach an anchored cell falls
@@ -273,6 +471,7 @@ function updateRebuild(dt) {
   let n = 0, landed = false;
   for (let r = rain.length - 1; r >= 0; r--) {
     const R = rain[r]; R.t += dt; const c = R.c;
+    if (!ORIG.has(c.K)) { rain.splice(r, 1); inFlight.delete(c.K); continue; } // its chunk unloaded
     const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL;
     if (R.t >= REB.fall) {
       // never drop a brick into him: it hovers until he steps out of its slot
@@ -477,7 +676,7 @@ function updateRockets(dt) {
     }
     if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1), .18, .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
     puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true);
-    if (hit || R.age > 3 || Math.abs(R.m.position.x) > WORLD + 5 || Math.abs(R.m.position.z) > WORLD + 5) {
+    if (hit || R.age > 3) {
       explode(R.m.position.clone(), 2.3, 1);
       scene.remove(R.m); rockets.splice(r, 1);
     }
@@ -943,7 +1142,7 @@ function addJetPickup(x, z) {
   const y = groundUnder(x, z, 50);
   const m = jetModel(); m.position.set(x, y + 1.1, z); m.scale.setScalar(1.4); scene.add(m);
   const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .04, z); scene.add(ring);
-  jetPickups.push({ m, ring, y, t: 0, taken: -1 });
+  const J = { m, ring, y, t: 0, taken: -1 }; jetPickups.push(J); if (CUR) CUR.pickups.push(J);
 }
 for (const [x, z] of [[3, -2], [-14, 27], [20, 0], [24, 26]]) addJetPickup(x, z);
 function updateJet(dt) {
@@ -1092,7 +1291,6 @@ function update(dt) {
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; } else P.air += dt;
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
-  P.pos.x = clamp(P.pos.x, -WORLD + 1, WORLD - 1); P.pos.z = clamp(P.pos.z, -WORLD + 1, WORLD - 1);
   if (P.pos.y < -20) { P.pos.set(0, 4, -6); P.vel.set(0, 0, 0); }
 
   // fire
@@ -1153,6 +1351,8 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
+  updateChunks();
+  ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
   updateDebris(dt);
   updateParts(dt);
   flash.intensity = damp(flash.intensity, 0, 9, dt);

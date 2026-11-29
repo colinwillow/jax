@@ -17,4 +17,8 @@ Keyboard: WASD move, mouse aims, click fires, right-click / F pickaxe, 1 / 2 / E
 - Voxel playground (0.5 m cells): brick house, concrete tower, walls, crates, stone arch, office block, keep, pillars.
   Rockets carve a sphere; anything no longer connected to the ground collapses as debris. Red barrels chain-explode.
   Blasts push you: shoot a wall next to you for a rocket jump.
+- ENDLESS WORLD: the sandbox is home; past it, 32 m chunks generate from a seed as you walk (same chunk every time) and unload
+  behind you. Themes: town, ruins, forest, industrial, outpost, each with its own ground patch. Pieces: plaster houses with tile
+  roofs, towers, broken ruins, sandstone ziggurats, watchtowers, shipping containers, water tanks on legs, trees and groves,
+  sandbag curves, fences, obelisks, unbreakable boulders, parkour pillars up to a jetpack, crate piles, barrels.
 - Unbreakable concrete: arena rim, stepped tower + summit + bridge, floating hop pads, low cover.
