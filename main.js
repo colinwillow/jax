@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 37;
+const BUILD = 38;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -705,7 +705,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
   for (const b of barrels) if (b.alive && b.fuse < 0 && b.pos.distanceTo(p) < R + 1.2) b.fuse = rand(.08, .22);
   // the player is pushed -- rocket jumps
   _v.copy(player.pos).add(new THREE.Vector3(0, .9, 0)).sub(p);
-  const d = _v.length(), reach = R + 2.2;
+  const d = _v.length(), reach = R + 2.2 * Math.max(1, launch); // a stronger launch (the down shot) also reaches further up
   if (d < reach) {
     const f = (1 - d / reach);
     _v.y = Math.max(_v.y, .25); _v.normalize();
@@ -732,10 +732,10 @@ const rocketGeo = new THREE.CylinderGeometry(.07, .09, .55, 8); rocketGeo.rotate
 const rocketMat = new THREE.MeshStandardMaterial({ color: 0x4e5a3a, roughness: .6, metalness: .3 });
 const noseGeo = new THREE.ConeGeometry(.09, .22, 8); noseGeo.rotateX(Math.PI / 2); noseGeo.translate(0, 0, .38);
 const noseMat = new THREE.MeshStandardMaterial({ color: 0x8b8f80, roughness: .4, metalness: .6 });
-function fireRocket(from, dir) {
+function fireRocket(from, dir, launch = 1) {
   const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat));
   m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
-  rockets.push({ m, v: dir.clone().multiplyScalar(26), age: 0 });
+  rockets.push({ m, v: dir.clone().multiplyScalar(26), age: 0, launch });
   // back-blast + muzzle
   for (let i = 0; i < 6; i++) puff(from.clone().addScaledVector(dir, -1.2), dir.clone().multiplyScalar(-rand(3, 7)).add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), rand(.5, .9), .3, 1.1, 0xbdb6aa, 0x777068, false, .6, 2.5, .8);
   puff(from, dir.clone().multiplyScalar(2), .12, .35, .6, 0xffe9a0, 0xff7020, true);
@@ -763,7 +763,7 @@ function updateRockets(dt) {
     if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1), .18, .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
     puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true);
     if (hit || R.age > 3) {
-      explode(R.m.position.clone(), 2.3, 1);
+      explode(R.m.position.clone(), 2.3, 1, R.launch);
       scene.remove(R.m); rockets.splice(r, 1);
     }
   }
@@ -1034,6 +1034,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button =
 document.getElementById('reset').addEventListener('click', () => buildLevel());
 
 function readInput() {
+  input.downShot = false;
   input.move.set(pads.L.x, -pads.L.y);
   const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const ky = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
@@ -1053,7 +1054,11 @@ function readInput() {
     input.aiming = up > CTRL.upAt; input.aim.set(0, 1);
     if (up > FIRE.at) { if (!pads.R.outT2) pads.R.outT2 = now; } else if (up < FIRE.at - .1) pads.R.outT2 = 0;
     input.firing = up > FIRE.at && pads.R.outT2 && now - pads.R.outT2 > FIRE.wait && weapon() === 'rpg';
+    // DOWN SHOT: in the air, the stick HELD down (past FIRE.at for DOWN.wait ms -- a flick is over sooner and stays the pickaxe)
+    if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
+    input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && weapon() === 'rpg';
   }
+  if (keys.KeyX && !player.grounded && weapon() === 'rpg') input.downShot = true;
   if (keys.KeyJ) input.turn = -1; if (keys.KeyL) input.turn = 1;
   if (mouse.active && pads.R.id === null && weapon() === 'rpg') input.firing = input.firing || mouse.down;
 }
@@ -1349,6 +1354,8 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
 const COMBAT = { hold: 1.4 }; // seconds he keeps his aim facing after letting go of the aim
+// the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
+const DOWN = { wait: 110, cd: .5, kick: 2.5, pose: .35, launch: 1.6 };
 // KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
 // stands by 6.0 s (tools/lyscan.py); the back clip's head points behind him, the stomach clip's ahead (tools/headdir.py) -- which is
 // exactly how a head-first flight lands. Played from the lying frame at `speed`.
@@ -1717,6 +1724,13 @@ function update(dt) {
   // fire
   P.fireCd -= dt;
   const muzzle = new THREE.Vector3();
+  if (input.downShot && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
+    P.fireCd = DOWN.cd; P.recoil = 1; P.downT = DOWN.pose;
+    muzzle.set(P.pos.x + Math.sin(P.yaw) * .2, P.pos.y + .5, P.pos.z + Math.cos(P.yaw) * .2);
+    fireRocket(muzzle, new THREE.Vector3(0, -1, 0), DOWN.launch); pads.R.pend = null; // the held-down shot is not also a pickaxe flick
+    P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
+  }
+  P.downT = Math.max(0, (P.downT || 0) - dt);
   if (input.firing && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model) {
     P.fireCd = .42; P.recoil = 1;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
@@ -1774,6 +1788,10 @@ function update(dt) {
     launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), (RPG.fwd - P.recoil * .12) * (1 - P.restUp))
       .addScaledVector(new THREE.Vector3(lx * ct, st, lz * ct), RPG.restSlide * P.restUp);
     launcher.rotation.set(-th - P.recoil * .25, ly, 0, 'YXZ');
+    if (P.downT > 0) { // pointed straight down past his hip for the down shot
+      launcher.rotation.set(Math.PI / 2 - P.recoil * .2, P.yaw, 0, 'YXZ');
+      launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
+    }
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
     pick.visible = P.swingT < SWING.dur + .05;
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
