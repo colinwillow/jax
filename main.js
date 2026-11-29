@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 15;
+const BUILD = 16;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -23,7 +23,37 @@ scene.background = new THREE.Color(0x9cc4e4);
 scene.fog = new THREE.Fog(0x9cc4e4, 45, 110);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
 
-scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x5a4a32, 1.1));
+const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a4a32, .8); scene.add(hemi);
+// IMAGE-BASED LIGHT: a painted sky gradient (warm horizon, blue zenith, warm ground bounce) prefiltered into an environment map,
+// so every PBR surface gets soft coloured light from all sides instead of one sun + flat fill.
+{
+  const envScene = new THREE.Scene();
+  const skyGeo = new THREE.SphereGeometry(10, 32, 16);
+  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: {}, vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec3 vP; void main(){ float y = vP.y;
+      vec3 zen = vec3(.32,.55,.95), hor = vec3(1.0,.86,.68), gnd = vec3(.42,.36,.28);
+      vec3 c = y > 0. ? mix(hor, zen, pow(y, .55)) : mix(hor * .8, gnd, pow(-y, .45));
+      c += vec3(1.,.85,.6) * 2.5 * pow(max(0., dot(vP, normalize(vec3(-.5,.6,-.35)))), 24.); // the sun
+      gl_FragColor = vec4(c, 1.); }` });
+  envScene.add(new THREE.Mesh(skyGeo, skyMat));
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(envScene, .02).texture; scene.environmentIntensity = .75;
+  pm.dispose();
+}
+// THE SELECT STAGE: a three-point light on him (warm key, cool rim from behind, soft fill), the world pulled back into haze
+const selKey = new THREE.DirectionalLight(0xffe2c0, 0), selRim = new THREE.DirectionalLight(0x9fd0ff, 0), selFill = new THREE.DirectionalLight(0xffc9a0, 0);
+scene.add(selKey, selKey.target, selRim, selRim.target, selFill, selFill.target);
+let selK = 1;
+function selLights(on, dt) {
+  selK = damp(selK, on ? 1 : 0, 4, dt);
+  const P = player, t = new THREE.Vector3(P.pos.x, P.pos.y + 1, P.pos.z);
+  selKey.position.set(P.pos.x - 2.5, P.pos.y + 3.5, P.pos.z + 4); selKey.intensity = 2.4 * selK;
+  selRim.position.set(P.pos.x + 2, P.pos.y + 2.8, P.pos.z - 3.5); selRim.intensity = 3.2 * selK;
+  selFill.position.set(P.pos.x + 3.5, P.pos.y + .8, P.pos.z + 2.5); selFill.intensity = .8 * selK;
+  for (const L of [selKey, selRim, selFill]) L.target.position.copy(t);
+  scene.fog.near = 45 - 37 * selK; scene.fog.far = 110 - 80 * selK;
+  renderer.toneMappingExposure = 1.05 + .15 * selK;
+}
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -637,6 +667,7 @@ function explode(p, R = 2.3, power = 1, launch = 1) {
     const over = clamp((player.pos.y + .2 - p.y) / 1.2, 0, 1) * clamp(1 - Math.hypot(player.pos.x - p.x, player.pos.z - p.z) / 1.8, 0, 1);
     player.vel.y += over * 11 * launch;
     player.grounded = false; player.air = Math.max(player.air, .01); player.jumps = Math.max(player.jumps, 1);
+    if (!player.jumpSide) { player.jumpSide = pads.L.id !== null ? 'R' : 'L'; player.jumpAt = performance.now(); } // launched by a blast: the free thumb flies
     player.blastT = .5;
   }
 }
@@ -846,7 +877,9 @@ wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagatio
 // THE JETPACK IS ON THE STICKS (his): jump, then press and HOLD either stick -- a touch that BEGINS IN THE AIR and stays down past
 // JETHOLD is thrust (the left one still steers). A touch that began on the ground never thrusts, so running and jumping stay as they were.
 const JETHOLD = 130; // ms -- a tap shorter than this is still the double jump
-const jetHeldNow = () => { const now = performance.now(); for (const p of Object.values(pads)) if (p.id !== null && p.air && now - p.t0 > JETHOLD) return true; return false; };
+// AND ONLY THE STICK THAT STARTED THE JUMP (his, build 16): jumped with the right -> only a right hold flies; jumped with the left ->
+// only a left hold, so steering with the left after a right-stick jump never lights it by accident.
+const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
 // that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
@@ -896,7 +929,7 @@ function onUp(e) {
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
     else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
-    else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) input.jump = true; // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
+    else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
 }
@@ -904,7 +937,7 @@ cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMo
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') input.jump = true; if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') setWeapon(0); if (e.code === 'Digit2') setWeapon(1); if (e.code === 'KeyE') setWeapon(wpn + 1); if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') setWeapon(0); if (e.code === 'Digit2') setWeapon(1); if (e.code === 'KeyE') setWeapon(wpn + 1); if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
 addEventListener('wheel', e => { if (!e.ctrlKey) setWeapon(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the
@@ -933,11 +966,11 @@ function readInput() {
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, dashes: 0, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
-// floatier (his, build 8): lower gravity + a soft hang at the top of the arc (gravity x.6 while |vy| < 2.5)
-const RUN = 6.2, GRAV = 23, JUMPV = 9.6, FLIPV = 9.8, ROLLT = .55, HANG = { v: 2.5, k: .6 };
+// back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
+const RUN = 6.2, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .55;
 const root = new THREE.Group(); scene.add(root);
 
 // solids overlapping an AABB: static boxes + voxel cells
@@ -1229,7 +1262,8 @@ function jetFlame(dt) {
 // ---------------------------------------------------------------- the RPG hold: two-bone IK on top of the rifle clips
 // The rifle clips hold a rifle across the chest; an RPG sits ON the right shoulder: the right hand on the rear pistol grip,
 // elbow tucked down under the tube; the left arm reaching forward to cradle the front. Grips are in launcher space (z = along the tube).
-const RPG = { out: .17, up: .13, fwd: .05, gripR: new THREE.Vector3(0, -.15, .12), gripL: new THREE.Vector3(.02, -.1, .48) };
+const RPG = { out: .17, up: .13, fwd: .05, gripR: new THREE.Vector3(0, -.15, .12), gripL: new THREE.Vector3(.02, -.1, .48),
+  restPitch: 62 * Math.PI / 180, restSlide: .38, restGripLz: .24 }; // AT REST (not aiming): the tube stands up off the shoulder, back end resting on it
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _cc = new THREE.Vector3(), _t = new THREE.Vector3(), _k = new THREE.Vector3(), _pq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
 function swingBone(bone, from, to) { // rotate `bone` in WORLD space by the swing that takes direction `from` onto `to`
   _dq.setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
@@ -1255,7 +1289,8 @@ function rpgHold(right, fwd) {
   // right elbow: down and a little out and back -- the arm wraps under the tube to the grip
   ik2(B.RightArm, B.RightForeArm, B.RightHand, RPG.gripR.clone().applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, .5).addScaledVector(fwd, -.3));
   // left elbow: down and out to his left -- the hand reaches across to the front of the tube
-  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, RPG.gripL.clone().applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, -.6));
+  const gl = RPG.gripL.clone(); gl.z += (RPG.restGripLz - gl.z) * player.restUp;
+  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, gl.applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, -.6));
 }
 
 // ---------------------------------------------------------------- update
@@ -1291,7 +1326,7 @@ function update(dt) {
 
   // jump / double jump (a flip) / roll
   if (input.jump) {
-    if (P.grounded || P.air < .1) { P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; }
+    if (P.grounded || P.air < .1) { P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); }
     else if (P.jumps < 2) { P.vel.y = FLIPV; P.jumps = 2; P.flipT = 0; }
   }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
@@ -1321,7 +1356,7 @@ function update(dt) {
   const k = P.rollT > 0 ? 30 : P.grounded ? 14 : (P.blastT > 0 ? .4 : JET.on ? 6 : 4.5);
   P.vel.x = damp(P.vel.x, target.x, k, dt); P.vel.z = damp(P.vel.z, target.z, k, dt);
   P.blastT -= dt;
-  P.vel.y -= GRAV * dt * (!P.grounded && Math.abs(P.vel.y) < HANG.v ? HANG.k : 1);
+  P.vel.y -= GRAV * dt;
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3)) && !P.grounded && JET.fuel > 0 && P.rollT <= 0;
   if (jetOn) {
@@ -1338,7 +1373,7 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
-  if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; } else P.air += dt;
+  if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; } else P.air += dt;
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
   if (P.pos.y < -20) { P.pos.set(0, 4, -6); P.vel.set(0, 0, 0); }
 
@@ -1371,8 +1406,12 @@ function update(dt) {
     shoulderR.getWorldPosition(_v);
     const right = new THREE.Vector3(-fz, 0, fx);
     // ON TOP of the shoulder and out past it, so the tube clears his head and chest
-    launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), RPG.fwd - P.recoil * .12);
-    launcher.rotation.set(-P.recoil * .25, P.yaw, 0, 'YXZ');
+    // aiming or just fired: level; otherwise it rests upright on the shoulder
+    P.restUp = damp(P.restUp, (aimNow || input.firing || P.fireCd > -.9) && !selecting ? 0 : 1, aimNow || input.firing ? 16 : 3, dt);
+    const th = RPG.restPitch * P.restUp, ct = Math.cos(th), st = Math.sin(th);
+    launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), (RPG.fwd - P.recoil * .12) * (1 - P.restUp))
+      .addScaledVector(new THREE.Vector3(fx * ct, st, fz * ct), RPG.restSlide * P.restUp);
+    launcher.rotation.set(-th - P.recoil * .25, P.yaw, 0, 'YXZ');
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
     pick.visible = P.swingT < SWING.dur + .05;
     if (launcher.visible) rpgHold(right, new THREE.Vector3(fx, 0, fz));
@@ -1394,8 +1433,9 @@ function update(dt) {
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   camera.lookAt(camLook);
-  if (selecting) { // the select screen: a close front view, him turning slowly to show off
-    P.yaw = Math.PI * .08 * Math.sin(clock * .6);
+  selLights(selecting, dt);
+  if (selecting) { // the select screen: a close front view, still
+    P.yaw = 0;
     const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.4 : 3.4;
     camera.position.set(P.pos.x + .35, P.pos.y + 1.35, P.pos.z + back); camera.lookAt(P.pos.x + (portraitS ? 0 : -.55), P.pos.y + (portraitS ? .75 : .95), P.pos.z);
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);

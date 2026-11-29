@@ -29,7 +29,8 @@
   #fuel.on { border-color: rgba(255,200,120,.9); }
   #fuel span { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); font: 700 10px system-ui, sans-serif; color: rgba(255,255,255,.75); letter-spacing: .1em; }
   /* CHARACTER SELECT: the world stays live behind it; the picked character stands in a close front view */
-  #select { position: fixed; inset: 0; z-index: 8; display: none; pointer-events: none; }
+  #select { position: fixed; inset: 0; z-index: 8; display: none; pointer-events: none;
+    background: radial-gradient(ellipse 70% 62% at 50% 52%, rgba(255,220,170,0) 40%, rgba(255,200,140,.08) 60%, rgba(18,26,40,.55) 100%); }
   body.selecting #select { display: block; }
   body.selecting #hud, body.selecting #wswap, body.selecting #hint, body.selecting #pads, body.selecting #fuel { display: none !important; }
   #select .title { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 7%); text-align: center; color: #fff;
@@ -63,7 +64,7 @@
 </head>
 <body>
 <div id="load">JAX loading…</div>
-<div id="build">BUILD 15</div>
+<div id="build">BUILD 16</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="wswap" aria-label="swap weapon">
   <div class="slot on" data-w="rpg"><svg viewBox="0 0 48 24"><path d="M4 10h26v4H4z M30 8.5c5 0 9 1.6 13 3.5c-4 1.9-8 3.5-13 3.5z M12 14h3v5h-3z M18 6h4v4h-4z"/></svg></div>
@@ -87,6 +88,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=15"></script>
+<script type="module" src="./main.js?v=16"></script>
 </body>
 </html>
