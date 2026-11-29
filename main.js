@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 3;
+const BUILD = 4;
 document.getElementById('build').textContent = BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -517,6 +517,19 @@ function sfxThrow() {
   const gn = AC.createGain(); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .28);
   src.connect(bp).connect(gn).connect(AC.destination); src.start(t);
 }
+function sfxWhoosh() {
+  if (!AC) return; const t = AC.currentTime + .1;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(.35);
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(1600, t + .2);
+  const gn = AC.createGain(); gn.gain.setValueAtTime(.001, t); gn.gain.exponentialRampToValueAtTime(.22, t + .12); gn.gain.exponentialRampToValueAtTime(.001, t + .3);
+  src.connect(bp).connect(gn).connect(AC.destination); src.start(t);
+}
+function sfxThud() {
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(55, t + .15);
+  gn.gain.setValueAtTime(.35, t); gn.gain.exponentialRampToValueAtTime(.001, t + .2);
+  o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + .21);
+}
 function sfxClink() {
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(rand(1400, 1900), t);
@@ -532,7 +545,7 @@ function sfxLaunch() {
 }
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
-const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2() };
+const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2() };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
 const WEAPONS = ['rpg', 'grenade'];
 let wpn = 0;
@@ -584,6 +597,7 @@ function onUp(e) {
     const dt = performance.now() - p.t0;
     const now = performance.now();
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
     else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (dt < 220 && p.trav < .35) input.jump = true;            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
@@ -593,11 +607,12 @@ cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMo
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') input.jump = true; if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') setWeapon(0); if (e.code === 'Digit2') setWeapon(1); if (e.code === 'KeyE') setWeapon(wpn + 1); });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') input.jump = true; if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') setWeapon(0); if (e.code === 'Digit2') setWeapon(1); if (e.code === 'KeyE') setWeapon(wpn + 1); if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
 addEventListener('wheel', e => { if (!e.ctrlKey) setWeapon(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
-cv.addEventListener('mousedown', e => { audio(); if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') throwReq.set(0, 0, 2); } mouse.active = true; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => { audio(); if (e.button === 2) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') throwReq.set(0, 0, 2); } mouse.active = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 document.getElementById('reset').addEventListener('click', () => buildLevel());
 
@@ -616,7 +631,7 @@ function readInput() {
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, dashes: 0, rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 const RUN = 6.2, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .55;
@@ -665,7 +680,7 @@ function moveAxis(ax, d) {
 }
 
 // ---------------------------------------------------------------- the character
-const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land'];
+const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep'];
 const RUNS = ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr']; // every 45 deg, counter-clockwise from forward (+X is his LEFT)
 let mixer = null; const act = {}; const W = {};
 let model = null, shoulderR = null, spine2 = null;
@@ -709,10 +724,11 @@ new GLTFLoader().load('./models/gillie.glb', gltf => {
     if (!c) { console.warn('missing clip', name); continue; }
     const a = mixer.clipAction(stripRootXZ(c));
     a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
-    if (['jump', 'flip', 'roll', 'land'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+    if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
     act[name] = a; W[name] = 0;
   }
   W.idle = 1;
+  mountPick();
   document.getElementById('load').remove();
 }, undefined, err => { document.getElementById('load').textContent = 'could not load the Gillie suit: ' + (err.message || err); });
 
@@ -722,7 +738,8 @@ function animate(dt, moveLocal, speed01) {
   const T = {}; for (const n in act) T[n] = 0;
   const P = player;
   let over = null, overT = 0, overSpeed = 1;
-  if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
+  if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
+  else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < 0.7) { over = 'flip'; overT = P.flipT * 1.55; }
   else if (!P.grounded && P.jumpT < 0.45) { over = 'jump'; overT = P.jumpT + .05; }
   else if (!P.grounded && P.air > .12) over = 'fall';
@@ -736,7 +753,7 @@ function animate(dt, moveLocal, speed01) {
   }
   // smooth the weights, then normalise so they sum to one (a zero sum would show the bind pose)
   let sum = 0;
-  for (const n in act) { W[n] = damp(W[n], T[n] || 0, over === 'roll' || over === 'flip' ? 22 : 12, dt); sum += W[n]; }
+  for (const n in act) { W[n] = damp(W[n], T[n] || 0, over === 'roll' || over === 'flip' || over === 'chop' || over === 'sweep' ? 24 : 12, dt); sum += W[n]; }
   runPhase = (runPhase + dt * (0.8 + speed01 * 1.25) * 2) % 1;
   for (const n in act) {
     const a = act[n], w = sum > 1e-4 ? W[n] / sum : (n === 'idle' ? 1 : 0);
@@ -747,6 +764,58 @@ function animate(dt, moveLocal, speed01) {
     else if (n === 'idle' || n === 'fall') a.time = (a.time + dt) % d;
   }
   mixer.update(0);
+}
+
+// ---------------------------------------------------------------- the pickaxe (melee + mining)
+// Clips: Mixamo's axe "Downward Attack" (chop) and "Right To Left Attack" (sweep), played from their wind-up to just past the
+// impact. Impact times measured as the right hand's peak speed (tools/swingspeed.py): chop .88 s, sweep 1.0 s.
+const SWING = { from: .45, speed: 1.6, chain: .2, reach: 1.25, radius: .8 };
+SWING.dur = (1.3 - SWING.from) / SWING.speed;
+SWING.hitChop = (.88 - SWING.from) / SWING.speed; SWING.hitSweep = (1.0 - SWING.from) / SWING.speed;
+const pick = new THREE.Group();
+{
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x7a4f2a, roughness: .8 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .35, metalness: .8 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, .8, 8), woodM); handle.position.y = .25;   // the fist holds it .15 from the butt
+  const headM = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .5, 8), steel); headM.rotation.z = Math.PI / 2; headM.position.y = .62;
+  const tipA = new THREE.Mesh(new THREE.ConeGeometry(.032, .16, 8), steel); tipA.rotation.z = -Math.PI / 2; tipA.position.set(.32, .62, 0);
+  const tipB = new THREE.Mesh(new THREE.BoxGeometry(.12, .06, .05), steel); tipB.position.set(-.3, .62, 0);
+  pick.add(handle, headM, tipA, tipB);
+  pick.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  pick.visible = false;
+}
+function mountPick() { // in the bind (T) pose: the handle runs FORWARD through the fist (palm down), the head points forward-up
+  if (!B.RightHand) return;
+  model.updateMatrixWorld(true);
+  const hq = B.RightHand.getWorldQuaternion(new THREE.Quaternion());
+  const want = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)); // handle +Y -> world +Z
+  pick.quaternion.copy(hq.invert().multiply(want));
+  const ws = B.RightHand.getWorldScale(new THREE.Vector3()); pick.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+  pick.position.set(0, .09 / ws.y, 0); // into the palm, past the wrist
+  B.RightHand.add(pick);
+}
+function pickHit(sweep) {
+  const P = player;
+  const c = P.pos.clone().addScaledVector(P.swingDir, SWING.reach); c.y += sweep ? 1.05 : .6;
+  let n = 0; const touched = new Set();
+  const R = SWING.radius, i0 = Math.floor((c.x - R) / CELL), i1 = Math.floor((c.x + R) / CELL), j0 = Math.max(0, Math.floor((c.y - R) / CELL)), j1 = Math.floor((c.y + R) / CELL), k0 = Math.floor((c.z - R) / CELL), k1 = Math.floor((c.z + R) / CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
+    const cl = cells.get(key(i, j, k)); if (!cl) continue;
+    const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
+    if (Math.hypot(x - c.x, y - c.y, z - c.z) > R) continue;
+    touched.add(cl.sid); cellMesh.getColorAt(cl.idx, _c); const col = _c.getHex();
+    for (let q = 0; q < 2; q++) spawnDebris(x + rand(-.1, .1), y, z + rand(-.1, .1), P.swingDir.x * rand(1, 4) + rand(-1.5, 1.5), rand(2, 5), P.swingDir.z * rand(1, 4) + rand(-1.5, 1.5), col, CELL * rand(.25, .5), rand(2, 4), 10);
+    removeCell(cl); n++;
+  }
+  if (touched.size) { collapse(touched); cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; }
+  for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < .9) b.fuse = .5; // whack a barrel: run!
+  let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
+  if (n || hard) {
+    for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, 0xffffd0, 0xffa040, true, 1, 1, -10);
+    puff(c, new THREE.Vector3(0, .5, 0), .8, .3, 1, 0xbdb3a3, 0x8a8174, false, .6, 2);
+    shake = Math.max(shake, n ? .18 : .1); sfxClink(); if (n) sfxThud();
+    P.swingT = Math.max(P.swingT - .04, 0); // a tiny hit-stop: the swing hangs on the impact
+  }
 }
 
 // ---------------------------------------------------------------- the RPG hold: two-bone IK on top of the rifle clips
@@ -806,6 +875,7 @@ function update(dt) {
   if (aimNow) faceYaw = Math.atan2(aimW.x, aimW.z);
   else if (wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z);
   if (P.rollT > 0) faceYaw = Math.atan2(P.rollDir.x, P.rollDir.z);
+  if (P.swingT < SWING.dur) faceYaw = Math.atan2(P.swingDir.x, P.swingDir.z);
   let dy = faceYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : 16) * dt));
 
@@ -821,10 +891,22 @@ function update(dt) {
     else if (wish.lengthSq() > .01) d.copy(wish); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false;
   }
+  // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
+  if (input.swing && P.rollT <= 0 && P.swingT > SWING.dur - SWING.chain) {
+    const d = new THREE.Vector3();
+    if (input.swingDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.swingDir.x).addScaledVector(camF, input.swingDir.y);
+    else if (aimNow) d.copy(aimW); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    P.swingDir.copy(d.normalize()); P.swingN = P.swingT < SWING.dur + .35 ? P.swingN + 1 : 0; P.swingT = 0; P.swingHit = false;
+    input.swing = false; sfxWhoosh();
+  }
+  input.swingQ -= dt; if (input.swingQ <= 0) input.swing = false;
+  P.swingT += dt;
+  if (!P.swingHit && P.swingT >= (P.swingN % 2 ? SWING.hitSweep : SWING.hitChop)) { P.swingHit = true; pickHit(P.swingN % 2 === 1); }
   input.jump = false; input.rollQ -= dt; if (input.rollQ <= 0) input.roll = false; // a flick during a dash waits a moment instead of vanishing
 
   // horizontal velocity
-  const target = wish.clone().multiplyScalar(RUN);
+  const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN);
+  if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(13 * Math.max(.3, P.rollT / ROLLT)); }
   const k = P.rollT > 0 ? 30 : P.grounded ? 14 : (P.blastT > 0 ? .4 : 3.5);
   P.vel.x = damp(P.vel.x, target.x, k, dt); P.vel.z = damp(P.vel.z, target.z, k, dt);
@@ -847,7 +929,7 @@ function update(dt) {
   // fire
   P.fireCd -= dt;
   const muzzle = new THREE.Vector3();
-  if (input.firing && P.fireCd <= 0 && P.rollT <= 0 && model) {
+  if (input.firing && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model) {
     P.fireCd = .42; P.recoil = 1;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld);
@@ -875,9 +957,10 @@ function update(dt) {
     // ON TOP of the shoulder and out past it, so the tube clears his head and chest
     launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), RPG.fwd - P.recoil * .12);
     launcher.rotation.set(-P.recoil * .25, P.yaw, 0, 'YXZ');
-    launcher.visible = P.rollT <= 0 && weapon() === 'rpg';
+    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
+    pick.visible = P.swingT < SWING.dur + .05;
     if (launcher.visible) rpgHold(right, new THREE.Vector3(fx, 0, fz));
-  } else launcher.visible = false;
+  } else { launcher.visible = false; pick.visible = false; }
 
   // camera: high three-quarter view, leading a little toward the aim
   const lead = aimNow ? aimW.clone().multiplyScalar(2.2) : wish.clone().multiplyScalar(1.2);

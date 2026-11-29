@@ -6,9 +6,9 @@ Twin-stick rocket sandbox. Three.js r180, native ES modules, no build step: open
 |---|---|---|
 | hold | move | aim; pushed past half = fire rockets |
 | tap | jump (again in the air = flip double jump) | jump |
-| flick | dodge roll that way | -- |
+| flick | dodge roll that way (one more in the air) | pickaxe swing that way (melee + mines blocks; flick again to chain) |
 
-Keyboard: WASD move, mouse aims, click fires, Space jump, Shift roll, R rebuild. REBUILD button top-right.
+Keyboard: WASD move, mouse aims, click fires, right-click / F pickaxe, 1 / 2 / E weapon, Space jump, Shift roll, R rebuild. REBUILD button top-right.
 
 ## What's in it
 - `models/gillie.glb` -- the Gillie suit, Auto-Rig Pro (Smart + AI landmarks, voxel bind), bones renamed to Mixamo, 14 clips
