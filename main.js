@@ -4,13 +4,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
+import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { EffectComposer } from './vendor/post/EffectComposer.js';
 import { RenderPass } from './vendor/post/RenderPass.js';
 import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 38;
+const BUILD = 39;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -255,6 +256,8 @@ function buildLevel() {
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
   // barrels
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
+  for (const G of [...golems]) removeGolem(G);
+  for (const [x, z] of GOLEM_HOME) { const G = addGolem(x, z, 0); G.home = [x, z]; }
 }
 
 // ================================================================ ENDLESS WORLD
@@ -289,6 +292,7 @@ function unloadChunk(ch) {
   for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }
   for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
   for (const b of ch.barrels) { b.alive = false; scene.remove(b.m); const i = barrels.indexOf(b); if (i >= 0) barrels.splice(i, 1); }
+  for (const G of ch.golems) removeGolem(G);
   for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
@@ -468,7 +472,7 @@ function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) if (
 
 function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
-  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [] };
+  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [] };
   chunks.set(cx + ',' + cz, ch);
   CUR = ch; recording = true;
   const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
@@ -483,6 +487,7 @@ function genChunk(cx, cz) {
   }
   for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + 4 + a * 8 + between(R, -3, 3), z0 + 4 + c * 8 + between(R, -3, 3)); }
   if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
+  const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; addGolem(x0 + 4 + a * 8 + between(R, -2, 2), z0 + 4 + c * 8 + between(R, -2, 2), 1.2 + g2 * .4); }
   recording = false; CUR = null;
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
@@ -701,6 +706,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
   // dirt kicked from the ground
   if (p.y < 1) for (let i = 0; i < 10; i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
 
+  for (const G of golems) if (G.alive) { const d = Math.hypot(G.pos.x - p.x, G.pos.y + .6 - p.y, G.pos.z - p.z); if (d < R + .9) hurtGolem(G, 3, G.pos.clone().sub(p)); }
   // barrels in range light their fuse
   for (const b of barrels) if (b.alive && b.fuse < 0 && b.pos.distanceTo(p) < R + 1.2) b.fuse = rand(.08, .22);
   // the player is pushed -- rocket jumps
@@ -726,6 +732,102 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
   }
 }
 
+// ---------------------------------------------------------------- ENEMIES: CUBE GOLEMS (the little stone block creatures of his icon)
+// Stone body + head + arms + stubby feet, glowing orange eyes. They wander, spot him inside GOLEM.see m, waddle after him and SHOVE
+// him when close. 3 HP: a blast is 3 (dead), a pickaxe hit 1. They die by SHATTERING into their own stone blocks. Home golems drop
+// back out of the sky GOLEM.respawn s later; chunk golems come and go with their chunk.
+const GOLEM = { hp: 3, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
+const GOLEM_HOME = [[-8, -12], [12, -16], [-18, 4], [16, 4], [2, 20], [-2, -28]];
+const golems = [];
+const golemGeo = (() => {
+  const part = (w, h, d, x, y, z, col) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  return mergeGeometries([
+    part(.78, .62, .58, 0, .62, 0, 0x8d877d),        // body
+    part(.6, .5, .5, 0, 1.12, .02, 0x9a948a),        // head
+    part(.66, .14, .54, 0, 1.4, 0, 0x5f8a3c),        // a mossy cap
+    part(.2, .5, .22, .52, .6, 0, 0x7d776e), part(.2, .5, .22, -.52, .6, 0, 0x7d776e), // arms
+    part(.28, .3, .34, .2, .15, .03, 0x6f6a62), part(.28, .3, .34, -.2, .15, .03, 0x6f6a62), // feet
+    part(.4, .12, .05, 0, .98, .27, 0x3b3631),        // a scowl
+  ]);
+})();
+const golemMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffb030 });
+function addGolem(x, z, drop = 0) {
+  const y = groundUnder(x, z, 40);
+  const m = new THREE.Group(), body = new THREE.Mesh(golemGeo, golemMat); body.castShadow = true; m.add(body);
+  for (const ex of [-.13, .13]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(ex, 1.16, .275); m.add(e); }
+  m.position.set(x, y + (drop > 0 ? 16 : 0), z); scene.add(m);
+  const G = { m, body, pos: m.position, vel: new THREE.Vector3(), yaw: rand(0, 6.28), hp: GOLEM.hp, alive: true, cd: rand(0, 1), state: 'wander',
+    wander: rand(1, 3), wdir: rand(0, 6.28), t: rand(0, 9), drop, flash: 0, grounded: true };
+  golems.push(G); if (CUR) CUR.golems.push(G);
+  return G;
+}
+function removeGolem(G) { G.alive = false; scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); }
+function hurtGolem(G, dmg, push) {
+  if (!G.alive || G.drop > 0) return;
+  G.hp -= dmg; G.flash = .15;
+  push.y = 0; if (push.lengthSq() > .01) push.normalize();
+  G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false;
+  if (G.hp > 0) { sfxThud(); return; }
+  // SHATTER: the golem comes apart into its own stone blocks
+  G.alive = false; scene.remove(G.m);
+  for (let i = 0; i < 18; i++) spawnDebris(G.pos.x + rand(-.35, .35), G.pos.y + rand(.2, 1.3), G.pos.z + rand(-.35, .35),
+    push.x * rand(2, 6) + rand(-3, 3), rand(3, 9), push.z * rand(2, 6) + rand(-3, 3), pickOf(Math.random, [0x8d877d, 0x9a948a, 0x7d776e, 0x5f8a3c]), rand(.15, .35), rand(2.5, 4.5), 9);
+  for (let i = 0; i < 6; i++) puff(G.pos.clone().setY(G.pos.y + .7), new THREE.Vector3(rand(-2, 2), rand(.5, 2.5), rand(-2, 2)), rand(.5, .9), .3, 1, 0xbdb3a3, 0x8a8174, false, .55, 2);
+  puff(G.pos.clone().setY(G.pos.y + 1.15), new THREE.Vector3(0, 1, 0), .25, .4, .05, 0xffd070, 0xff8020, true); // the eyes go out
+  sfxClink(); shake = Math.max(shake, .15);
+  const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
+  if (G.home) setTimeout(() => { if (!selecting) { const N = addGolem(G.home[0], G.home[1], 1.5); N.home = G.home; } }, GOLEM.respawn * 1000);
+}
+const GOV = [];
+function golemBlocked(x, y, z) { overlaps(x - GOLEM.half, y + .05, z - GOLEM.half, x + GOLEM.half, y + GOLEM.height, z + GOLEM.half, GOV); return GOV.length > 0; }
+function updateGolems(dt) {
+  const P = player;
+  for (const G of [...golems]) {
+    if (!G.alive) continue;
+    G.t += dt;
+    if (G.drop > 0) { // falling in from the sky
+      G.drop -= dt; const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y);
+      G.pos.y = Math.max(floor, G.pos.y - dt * 24);
+      if (G.pos.y <= floor + .01 && G.drop > 0) { G.drop = 0; shake = Math.max(shake, .08); puff(G.pos.clone(), new THREE.Vector3(0, .5, 0), .7, .4, 1.4, 0xcfc4b0, 0x9a907f, false, .5, 2); }
+      continue;
+    }
+    const dx = P.pos.x - G.pos.x, dz = P.pos.z - G.pos.z, d = Math.hypot(dx, dz);
+    G.state = d < GOLEM.see && !selecting ? 'chase' : 'wander';
+    let want = 0, wyaw = G.yaw;
+    if (G.state === 'chase') { wyaw = Math.atan2(dx, dz); want = d > GOLEM.reach * .8 ? GOLEM.speed : 0; }
+    else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } wyaw = G.wdir; want = G.idle ? 0 : GOLEM.speed * .4; }
+    let dy = wyaw - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += dy * (1 - Math.exp(-6 * dt));
+    if (G.grounded) { G.vel.x = damp(G.vel.x, Math.sin(G.yaw) * want, 8, dt); G.vel.z = damp(G.vel.z, Math.cos(G.yaw) * want, 8, dt); }
+    G.vel.y -= 24 * dt;
+    // move, sliding on walls; a low block is hopped
+    const nx = G.pos.x + G.vel.x * dt, nz = G.pos.z + G.vel.z * dt;
+    if (!golemBlocked(nx, G.pos.y, G.pos.z)) G.pos.x = nx; else if (G.grounded && !golemBlocked(nx, G.pos.y + .6, G.pos.z)) G.vel.y = 6; else { G.vel.x = 0; G.wdir += 2; }
+    if (!golemBlocked(G.pos.x, G.pos.y, nz)) G.pos.z = nz; else if (G.grounded && !golemBlocked(G.pos.x, G.pos.y + .6, nz)) G.vel.y = 6; else { G.vel.z = 0; G.wdir += 2; }
+    G.pos.y += G.vel.y * dt;
+    const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y + .3);
+    let top = floor; overlaps(G.pos.x - GOLEM.half, G.pos.y, G.pos.z - GOLEM.half, G.pos.x + GOLEM.half, G.pos.y + .5, G.pos.z + GOLEM.half, GOV);
+    for (let o = 0; o < GOV.length; o += 6) if (GOV[o + 4] <= G.pos.y + .55) top = Math.max(top, GOV[o + 4]);
+    if (G.pos.y <= top) { G.pos.y = top; G.vel.y = 0; G.grounded = true; } else G.grounded = false;
+    // the shove
+    G.cd -= dt;
+    if (G.state === 'chase' && d < GOLEM.reach && Math.abs(P.pos.y - G.pos.y) < 1.2 && G.cd <= 0 && !P.kd) {
+      G.cd = GOLEM.cd; G.lunge = .25;
+      P.vel.x += dx / (d || 1) * GOLEM.shove; P.vel.z += dz / (d || 1) * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
+      shake = Math.max(shake, .2); sfxThud();
+    }
+    // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
+    const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
+    G.lunge = Math.max(0, (G.lunge || 0) - dt);
+    G.m.rotation.set(G.lunge * 1.6, G.yaw, Math.sin(ph) * .14 * Math.min(1, sp / 1.5 + .15));
+    G.body.position.y = Math.abs(Math.sin(ph)) * .08 * Math.min(1, sp);
+    G.flash = Math.max(0, G.flash - dt); eyeMat.color.setHex(0xffb030);
+    G.body.scale.setScalar(1 + G.flash * .8);
+    if (G.pos.y < -20) removeGolem(G);
+  }
+}
+
 // ---------------------------------------------------------------- rockets
 const rockets = [];
 const rocketGeo = new THREE.CylinderGeometry(.07, .09, .55, 8); rocketGeo.rotateX(Math.PI / 2);
@@ -742,6 +844,7 @@ function fireRocket(from, dir, launch = 1) {
   sfxLaunch();
 }
 function solidAt(p) {
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .55 && p.y > G.pos.y && p.y < G.pos.y + 1.4) return true;
   if (p.y <= 0) return true;
   if (cellAt(p.x, p.y, p.z)) return true;
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
@@ -1474,6 +1577,7 @@ function pickHit(sweep) {
   }
   if (touched.size) { collapse(touched); markHit(touched); cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < .9) b.fuse = .5; // whack a barrel: run!
+  for (const G of golems) if (G.alive && Math.hypot(G.pos.x - c.x, G.pos.z - c.z) < 1.2 && Math.abs(G.pos.y + .6 - c.y) < 1.2) { hurtGolem(G, 1, P.swingDir.clone()); n++; }
   let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
   if (n || hard) {
     for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, 0xffffd0, 0xffa040, true, 1, 1, -10);
@@ -1841,6 +1945,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
+  updateGolems(dt);
   updateChunks();
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
