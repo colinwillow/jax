@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 21;
+const BUILD = 22;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1081,10 +1081,16 @@ function loadChar(def) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
       if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
       if (o.isBone && /Spine2$/.test(o.name)) rec.spine2 = o;
+      if (o.isBone && /weapon_root_right$/.test(o.name)) rec.wR = o;
+      if (o.isBone && /weapon_root_left$/.test(o.name)) rec.wL = o;
       if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) rec.B[m[1] + m[2]] = o; }
     });
     // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
-    if (rec.B.RightHand) {
+    if (rec.wR) { // a rig with WEAPON BONES: the pickaxe sits on weapon_root_right as authored (handle along the bone, out of the fist)
+      rec.scene.updateMatrixWorld(true);
+      const ws = rec.wR.getWorldScale(new THREE.Vector3());
+      rec.pick = { bone: rec.wR, q: new THREE.Quaternion(), s: new THREE.Vector3(1 / ws.x, 1 / ws.y, 1 / ws.z), p: new THREE.Vector3() };
+    } else if (rec.B.RightHand) {
       rec.scene.updateMatrixWorld(true);
       const hq = rec.B.RightHand.getWorldQuaternion(new THREE.Quaternion());
       const want = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1));
@@ -1116,7 +1122,7 @@ function useChar(id) {
   for (const o of [act, W, B]) for (const k in o) delete o[k];
   Object.assign(act, rec.act); Object.assign(W, rec.W); Object.assign(B, rec.B);
   (selecting ? selRoot : root).add(model);
-  if (rec.pick && B.RightHand) { B.RightHand.add(pick); pick.quaternion.copy(rec.pick.q); pick.scale.copy(rec.pick.s); pick.position.copy(rec.pick.p); }
+  if (rec.pick && B.RightHand) { (rec.pick.bone || B.RightHand).add(pick); pick.quaternion.copy(rec.pick.q); pick.scale.copy(rec.pick.s); pick.position.copy(rec.pick.p); }
   charId = id; try { localStorage.setItem('jax.char', id); } catch (e) {}
   selName.textContent = rec.def.name;
 }
