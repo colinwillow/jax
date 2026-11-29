@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 48;
+const BUILD = 49;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1486,11 +1486,21 @@ const gunLight = new THREE.PointLight(0xdfe8ff, 0, 11, 1.6);
 }
 scene.add(launcher);
 
+// Root motion: the game moves the body, so the hips' horizontal travel (X / Z) comes out of every clip -- the Y always stays (the hop of a
+// run, the bob of an idle, the dip of a roll / get-up). A clip that only DRIFTS (loops, idles, small hits) loses just its straight-line drift
+// and keeps its sway; one that really travels (slide 6.9 m, fall roll 3.1 m, hit-back 1.7 m) is pinned to its first frame. allAxes pins Y too.
+const ROOTM = { sway: .25 };
 function stripRootXZ(clip, allAxes = false) {
   for (const t of clip.tracks) {
     if (!/Hips\.position$/.test(t.name)) continue;
-    const v = t.values, x0 = v[0], y0 = v[1], z0 = v[2];
-    for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; if (allAxes) v[i + 1] = y0; }
+    const v = t.values, n = v.length / 3;
+    for (const ax of allAxes ? [0, 1, 2] : [0, 2]) {
+      const a = v[ax], b = v[(n - 1) * 3 + ax];
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < n; i++) { const r = v[i * 3 + ax] - (a + (b - a) * i / Math.max(1, n - 1)); lo = Math.min(lo, r); hi = Math.max(hi, r); }
+      const keep = !allAxes && hi - lo < ROOTM.sway;
+      for (let i = 0; i < n; i++) v[i * 3 + ax] = keep ? v[i * 3 + ax] - (b - a) * i / Math.max(1, n - 1) : a;
+    }
   }
   return clip;
 }
