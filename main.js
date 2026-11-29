@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 10;
+const BUILD = 11;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -842,14 +842,17 @@ function setWeapon(i) {
 }
 wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setWeapon(wpn + 1); });
 // the JET button: held = thrust. Only shown while the pack has fuel.
-let jetHeld = false;
-const jbtn = document.getElementById('jet');
-jbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); jetHeld = true; jbtn.setPointerCapture?.(e.pointerId); });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) jbtn.addEventListener(ev, () => { jetHeld = false; });
+// THE JETPACK IS ON THE STICKS (his): jump, then press and HOLD either stick -- a touch that BEGINS IN THE AIR and stays down past
+// JETHOLD is thrust (the left one still steers). A touch that began on the ground never thrusts, so running and jumping stay as they were.
+const JETHOLD = 130; // ms -- a tap shorter than this is still the double jump
+const jetHeldNow = () => { const now = performance.now(); for (const p of Object.values(pads)) if (p.id !== null && p.air && now - p.t0 > JETHOLD) return true; return false; };
 const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
 // that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
-const FLICK = { at: .95, within: .16, let: .14 };
+const FLICK = { at: .8, within: .16, let: .14 };
+// SWIPE vs HOLD on the right stick: a swipe crosses the pad and is gone inside ~150 ms; a hold stays out. So the RPG only fires once
+// the stick has been past FIRE.at for FIRE.wait ms in one go -- a swipe never gets there, so a swipe is only ever the pickaxe.
+const FIRE = { at: .6, wait: 170 };
 const pads = {
   L: { el: document.getElementById('padL'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, trav: 0, hist: [], pend: null },
   R: { el: document.getElementById('padR'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, trav: 0, hist: [], pend: null },
@@ -862,7 +865,7 @@ function onDown(e) {
   if (e.pointerType === 'mouse') return;
   const side = e.clientX < innerWidth / 2 ? 'L' : 'R', p = pads[side];
   if (p.id !== null) return;
-  p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }];
+  p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -891,7 +894,7 @@ function onUp(e) {
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
     else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
-    else if (dt < 220 && p.trav < .35) input.jump = true;            // tap = jump (either pad): a thumb that landed and did not move
+    else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) input.jump = true; // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
 }
@@ -918,7 +921,9 @@ function readInput() {
   if (kx || ky) input.move.set(kx, ky).normalize();
   if (input.move.length() > 1) input.move.normalize();
   const rl = Math.hypot(pads.R.x, pads.R.y);
-  input.aiming = rl > .25; input.firing = rl > .6 && weapon() === 'rpg';
+  const now = performance.now();
+  if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
+  input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && weapon() === 'rpg';
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
   if (mouse.active && pads.R.id === null && weapon() === 'rpg') input.firing = input.firing || mouse.down;
 }
@@ -1157,10 +1162,10 @@ function updateJet(dt) {
     }
   }
   const has = JET.fuel > 0;
-  fuelEl.style.display = jbtn.style.display = has ? '' : 'none';
+  fuelEl.style.display = has ? '' : 'none';
   fuelIn.style.width = (100 * JET.fuel / JET.max).toFixed(1) + '%';
   fuelEl.classList.toggle('low', JET.fuel < 1.2);
-  jbtn.classList.toggle('on', JET.on);
+  fuelEl.classList.toggle('on', JET.on);
   // the pack rides on his back (the back RPG is gone, so it is free)
   backJet.visible = has && !!spine2;
   if (backJet.visible) {
@@ -1274,7 +1279,7 @@ function update(dt) {
   P.blastT -= dt;
   P.vel.y -= GRAV * dt * (!P.grounded && Math.abs(P.vel.y) < HANG.v ? HANG.k : 1);
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
-  const jetOn = (jetHeld || (keys.Space && P.air > .3)) && JET.fuel > 0 && P.rollT <= 0;
+  const jetOn = (jetHeldNow() || (keys.Space && P.air > .3)) && !P.grounded && JET.fuel > 0 && P.rollT <= 0;
   if (jetOn) {
     P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
     JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
