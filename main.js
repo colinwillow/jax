@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 1;
+const BUILD = 2;
 document.getElementById('build').textContent = BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -419,6 +419,83 @@ function updateRockets(dt) {
   }
 }
 
+// ---------------------------------------------------------------- grenades
+const grenades = [];
+const nadeGeo = new THREE.SphereGeometry(.13, 12, 9); nadeGeo.scale(1, 1.2, 1);
+const nadeMat = new THREE.MeshStandardMaterial({ color: 0x3f4a2c, roughness: .6, metalness: .3 });
+const nadeLed = new THREE.MeshBasicMaterial({ color: 0xff2a10 });
+const NADE_G = 24;
+const arcGeo = new THREE.BufferGeometry(); arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 3), 3));
+const arc = new THREE.Line(arcGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: .35, gapSize: .25, transparent: true, opacity: .85, depthTest: false }));
+arc.frustumCulled = false; arc.renderOrder = 5; arc.visible = false; scene.add(arc);
+const mark = new THREE.Mesh(new THREE.RingGeometry(.9, 1.1, 32), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: .8, depthTest: false, side: THREE.DoubleSide }));
+mark.rotation.x = -Math.PI / 2; mark.renderOrder = 5; mark.visible = false; scene.add(mark);
+const nadeTarget = new THREE.Vector3();
+let nadeCd = 0;
+function throwVel(from, to, out) { // a lob that lands on `to`: the flight is longer the further it goes
+  const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz), T = .45 + d * .055;
+  return out.set(dx / T, (to.y - from.y + .5 * NADE_G * T * T) / T, dz / T);
+}
+const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();
+function handPos(out) { const P = player; return out.set(P.pos.x, P.pos.y + 1.6, P.pos.z).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), .3); }
+function grenadeAim(dt, aimNow) {
+  nadeCd -= dt;
+  const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && Math.hypot(pads.R.x, pads.R.y) > .3;
+  const showMouse = weapon() === 'grenade' && mouse.active && pads.R.id === null && pads.L.id === null && aimNow;
+  if (showPad) { // stick push = distance, 3 .. 18 m
+    const m = clamp((Math.hypot(pads.R.x, pads.R.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
+    nadeTarget.set(P.pos.x + aimW.x * dist, 0, P.pos.z + aimW.z * dist);
+  } else if (showMouse) {
+    raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
+    plane.set(new THREE.Vector3(0, 1, 0), 0); raycaster.ray.intersectPlane(plane, nadeTarget);
+    const dx = nadeTarget.x - P.pos.x, dz = nadeTarget.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d > 20) { nadeTarget.x = P.pos.x + dx / d * 20; nadeTarget.z = P.pos.z + dz / d * 20; }
+  }
+  if (showPad || showMouse) {
+    nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+    const cTop = (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })();
+    nadeTarget.y = cTop;
+    handPos(_hand); throwVel(_hand, nadeTarget, _tv);
+    const pa = arcGeo.attributes.position, T = .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055;
+    for (let i = 0; i < 40; i++) { const t = T * i / 39; pa.setXYZ(i, _hand.x + _tv.x * t, _hand.y + _tv.y * t - .5 * NADE_G * t * t, _hand.z + _tv.z * t); }
+    pa.needsUpdate = true; arc.computeLineDistances(); arc.visible = true;
+    mark.position.set(nadeTarget.x, nadeTarget.y + .06, nadeTarget.z); mark.visible = true;
+  } else { arc.visible = false; mark.visible = false; }
+  if (throwReq.z) {
+    const ok = weapon() === 'grenade' && nadeCd <= 0 && P.rollT <= 0;
+    if (ok && throwReq.z === 1) { // the pad came off: use the last aim it showed
+      const m = clamp((Math.hypot(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
+      const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).normalize();
+      P.yaw = Math.atan2(dir.x, dir.z);
+      nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+    }
+    if (ok) { handPos(_hand); throwGrenade(_hand.clone(), throwVel(_hand, nadeTarget, new THREE.Vector3())); nadeCd = .6; }
+    throwReq.set(0, 0, 0);
+  }
+}
+function throwGrenade(p, v) {
+  const m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true;
+  const led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
+  m.position.copy(p); scene.add(m);
+  grenades.push({ m, led, v, fuse: 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
+  sfxThrow();
+}
+function updateGrenades(dt) {
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const G = grenades[i], p = G.m.position;
+    G.fuse -= dt;
+    G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
+    G.v.y -= NADE_G * dt;
+    // move each axis on its own so a wall bounces the right component
+    for (const ax of ['x', 'y', 'z']) {
+      const d = G.v[ax] * dt; p[ax] += d;
+      if (solidAt(p)) { p[ax] -= d; G.v[ax] *= -.38; if (ax === 'y') { G.v.x *= .7; G.v.z *= .7; G.spin.multiplyScalar(.7); if (Math.abs(G.v.y) > 2) sfxClink(); } }
+    }
+    G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt;
+    if (G.fuse <= 0) { explode(p.clone().setY(p.y + .2), 3.0, 1.2); scene.remove(G.m); grenades.splice(i, 1); }
+  }
+}
+
 // ---------------------------------------------------------------- audio (tiny synth, unlocked on the first input)
 let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
@@ -433,6 +510,19 @@ function sfxBoom(power, dist) {
   const og = AC.createGain(); og.gain.setValueAtTime(vol * .9, t); og.gain.exponentialRampToValueAtTime(.001, t + .6);
   o.connect(og).connect(AC.destination); o.start(t); o.stop(t + .6);
 }
+function sfxThrow() {
+  if (!AC) return; const t = AC.currentTime;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(.3);
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(300, t + .25);
+  const gn = AC.createGain(); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .28);
+  src.connect(bp).connect(gn).connect(AC.destination); src.start(t);
+}
+function sfxClink() {
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(rand(1400, 1900), t);
+  gn.gain.setValueAtTime(.12, t); gn.gain.exponentialRampToValueAtTime(.001, t + .12);
+  o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + .13);
+}
 function sfxLaunch() {
   if (!AC) return; const t = AC.currentTime;
   const src = AC.createBufferSource(); src.buffer = noiseBuf(.5);
@@ -442,11 +532,22 @@ function sfxLaunch() {
 }
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
-const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollDir: new THREE.Vector2() };
+const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2() };
+// weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
+const WEAPONS = ['rpg', 'grenade'];
+let wpn = 0;
+const weapon = () => WEAPONS[wpn];
+const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
+const wbtn = document.getElementById('weapon');
+function setWeapon(i) { wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; wbtn.textContent = weapon() === 'rpg' ? 'RPG' : 'GRENADE'; }
+wbtn.addEventListener('click', () => setWeapon(wpn + 1));
 const PAD_R = 65;
+// the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
+// that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
+const FLICK = { at: .95, within: .16, let: .14 };
 const pads = {
-  L: { el: document.getElementById('padL'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, hist: [] },
-  R: { el: document.getElementById('padR'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, hist: [] },
+  L: { el: document.getElementById('padL'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, trav: 0, hist: [], pend: null },
+  R: { el: document.getElementById('padR'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, trav: 0, hist: [], pend: null },
 };
 function padShow(p) { p.el.style.display = 'block'; p.el.style.left = p.ox + 'px'; p.el.style.top = p.oy + 'px'; }
 function padKnob(p) { const k = p.el.firstChild; k.style.left = (65 + p.x * PAD_R) + 'px'; k.style.top = (65 + p.y * PAD_R) + 'px'; }
@@ -456,7 +557,7 @@ function onDown(e) {
   if (e.pointerType === 'mouse') return;
   const side = e.clientX < innerWidth / 2 ? 'L' : 'R', p = pads[side];
   if (p.id !== null) return;
-  p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.hist = [];
+  p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }];
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -468,8 +569,12 @@ function onMove(e) {
     if (l > 1) { // the base trails the thumb so the pad never runs out
       p.ox += (dx / l) * (l - 1) * PAD_R; p.oy += (dy / l) * (l - 1) * PAD_R; dx /= l; dy /= l; padShow(p);
     }
-    p.x = dx; p.y = dy; p.max = Math.max(p.max, Math.hypot(dx, dy));
-    p.hist.push([performance.now(), dx, dy]); if (p.hist.length > 8) p.hist.shift();
+    p.x = dx; p.y = dy; p.max = Math.max(p.max, Math.hypot(dx, dy)); p.trav = Math.max(p.trav, Math.hypot(dx, dy));
+    const now = performance.now();
+    p.hist.push({ x: dx, y: dy, t: now });
+    while (p.hist.length > 1 && now - p.hist[0].t > FLICK.within * 1000) p.hist.shift();
+    const h0 = p.hist[0], ddx = dx - h0.x, ddy = dy - h0.y;
+    if (Math.hypot(ddx, ddy) > FLICK.at) { p.pend = { x: ddx, y: ddy, t: now }; p.hist = [{ x: dx, y: dy, t: now }]; }
     padKnob(p);
   }
 }
@@ -477,12 +582,10 @@ function onUp(e) {
   for (const [side, p] of Object.entries(pads)) {
     if (p.id !== e.pointerId) continue;
     const dt = performance.now() - p.t0;
-    if (dt < 220 && p.max < .35) input.jump = true;                // tap = jump (either pad)
-    else if (side === 'L') {                                          // flick = roll that way
-      const h = p.hist, now = performance.now();
-      const old = h.find(q => now - q[0] < 140);
-      if (old && Math.hypot(p.x - old[1], p.y - old[2]) > .8 && Math.hypot(p.x, p.y) > .85) { input.roll = true; input.rollDir.set(p.x, -p.y).normalize(); }
-    }
+    const now = performance.now();
+    if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
+    else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
+    else if (dt < 220 && p.trav < .35) input.jump = true;            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
 }
@@ -490,10 +593,11 @@ cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMo
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') input.jump = true; if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') input.jump = true; if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') setWeapon(0); if (e.code === 'Digit2') setWeapon(1); if (e.code === 'KeyE') setWeapon(wpn + 1); });
+addEventListener('wheel', e => { if (!e.ctrlKey) setWeapon(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
-cv.addEventListener('mousedown', e => { audio(); if (e.button === 0) mouse.down = true; mouse.active = true; });
+cv.addEventListener('mousedown', e => { audio(); if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') throwReq.set(0, 0, 2); } mouse.active = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 document.getElementById('reset').addEventListener('click', () => buildLevel());
 
@@ -504,18 +608,18 @@ function readInput() {
   if (kx || ky) input.move.set(kx, ky).normalize();
   if (input.move.length() > 1) input.move.normalize();
   const rl = Math.hypot(pads.R.x, pads.R.y);
-  input.aiming = rl > .25; input.firing = rl > .6;
+  input.aiming = rl > .25; input.firing = rl > .6 && weapon() === 'rpg';
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
-  if (mouse.active && pads.R.id === null) input.firing = input.firing || mouse.down;
+  if (mouse.active && pads.R.id === null && weapon() === 'rpg') input.firing = input.firing || mouse.down;
 }
 
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
-const RUN = 6.2, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5;
+const RUN = 6.2, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .55;
 const root = new THREE.Group(); scene.add(root);
 
 // solids overlapping an AABB: static boxes + voxel cells
@@ -616,7 +720,7 @@ function animate(dt, moveLocal, speed01) {
   const T = {}; for (const n in act) T[n] = 0;
   const P = player;
   let over = null, overT = 0, overSpeed = 1;
-  if (P.rollT > 0) { over = 'roll'; overT = (0.95 - P.rollT) * 1.55; }
+  if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < 0.7) { over = 'flip'; overT = P.flipT * 1.55; }
   else if (!P.grounded && P.jumpT < 0.45) { over = 'jump'; overT = P.jumpT + .05; }
   else if (!P.grounded && P.air > .12) over = 'fall';
@@ -676,18 +780,19 @@ function update(dt) {
     if (P.grounded || P.air < .1) { P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; }
     else if (P.jumps < 2) { P.vel.y = FLIPV; P.jumps = 2; P.flipT = 0; }
   }
-  if (input.roll && P.rollT <= 0 && P.grounded) {
+  if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
+    if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
     let d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y);
     else if (wish.lengthSq() > .01) d.copy(wish); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    P.rollDir.copy(d.normalize()); P.rollT = .95;
+    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false;
   }
-  input.jump = input.roll = false;
+  input.jump = false; input.rollQ -= dt; if (input.rollQ <= 0) input.roll = false; // a flick during a dash waits a moment instead of vanishing
 
   // horizontal velocity
   const target = wish.clone().multiplyScalar(RUN);
-  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(10 * Math.max(.25, P.rollT / .95)); }
-  const k = P.grounded ? 14 : (P.blastT > 0 ? .4 : 3.5);
+  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(13 * Math.max(.3, P.rollT / ROLLT)); }
+  const k = P.rollT > 0 ? 30 : P.grounded ? 14 : (P.blastT > 0 ? .4 : 3.5);
   P.vel.x = damp(P.vel.x, target.x, k, dt); P.vel.z = damp(P.vel.z, target.z, k, dt);
   P.blastT -= dt;
   P.vel.y -= GRAV * dt;
@@ -700,7 +805,7 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
-  if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; } else P.air += dt;
+  if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; } else P.air += dt;
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
   P.pos.x = clamp(P.pos.x, -WORLD + 1, WORLD - 1); P.pos.z = clamp(P.pos.z, -WORLD + 1, WORLD - 1);
   if (P.pos.y < -20) { P.pos.set(0, 4, -6); P.vel.set(0, 0, 0); }
@@ -716,6 +821,7 @@ function update(dt) {
     P.vel.addScaledVector(dir, -1.5);
   }
   P.recoil = damp(P.recoil, 0, 10, dt);
+  grenadeAim(dt, aimNow);
 
   // drive the model
   root.position.copy(P.pos);
@@ -734,7 +840,7 @@ function update(dt) {
     const right = new THREE.Vector3(-fz, 0, fx);
     launcher.position.copy(_v).addScaledVector(right, .06).add(new THREE.Vector3(0, .12, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .12 - P.recoil * .12);
     launcher.rotation.set(-P.recoil * .25, P.yaw, 0, 'YXZ');
-    launcher.visible = P.rollT <= 0;
+    launcher.visible = P.rollT <= 0 && weapon() === 'rpg';
   } else launcher.visible = false;
 
   // camera: high three-quarter view, leading a little toward the aim
@@ -749,6 +855,7 @@ function update(dt) {
   sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
 
   updateRockets(dt);
+  updateGrenades(dt);
   updateDebris(dt);
   updateParts(dt);
   flash.intensity = damp(flash.intensity, 0, 9, dt);

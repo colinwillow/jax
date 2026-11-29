@@ -7,7 +7,10 @@ J=$(cd "$(dirname "$0")/.." && pwd); P=$J/../blender-addons/pipeline; LIB=$J/../
 W=$J/work; mkdir -p $W/donors; cd $W
 blender -b --factory-startup --python $P/orient.py -- $J/gillie_suit.glb o0.glb 0      # already faces -Y: no turn, grounded, centred on the legs
 blender -b --factory-startup --python $J/tools/prep.py -- o0.glb in.glb                # 1.75 m tall
-bash $P/run_rig.sh in.glb rig
+# cut the RPG off his back (loose parts, largest first, as tools/parts.py lists them: 1 = the launcher, 3/5/7 its sight + grip
+# bits, 162-165 four bolts); prints back/side renders as cut_back.png / cut_side.png
+/home/user/arp/bl/bin/python $J/tools/cut.py in.glb in_norpg.glb 1,3,5,7,162,163,164,165
+bash $P/run_rig.sh in_norpg.glb rig
 CLIPS="idle:Rifle_Aiming_Idle_1 run_f:Run_Forward run_fl:Run_Forward_Left run_fr:Run_Forward_Right run_l:Run_Left run_r:Run_Right
  run_b:Run_Backward_2 run_bl:Run_Backward_Left run_br:Run_Backward_Right jump:Rifle_Jump fall:Falling_Idle flip:Running_Forward_Flip
  roll:Running_Dive_Roll land:Fall_A_Land_To_Standing_Idle_01"
