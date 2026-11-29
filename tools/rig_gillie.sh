@@ -17,7 +17,7 @@ bash $P/run_rig.sh in.glb rig
 CLIPS="idle:Rifle_Aiming_Idle_1 run_f:Run_Forward run_fl:Run_Forward_Left run_fr:Run_Forward_Right run_l:Run_Left run_r:Run_Right
  run_b:Run_Backward_2 run_bl:Run_Backward_Left run_br:Run_Backward_Right jump:Rifle_Jump fall:Falling_Idle flip:Running_Forward_Flip
  roll:Running_Dive_Roll land:Fall_A_Land_To_Standing_Idle_01 chop:Standing_Melee_Attack_Downward sweep:Standing_Melee_Attack_Horizontal
- legs_f:Standard_Run legs_b:Running_Backward legs_l:Left_Strafe legs_r:Right_Strafe float:Floating"
+ legs_f:Standard_Run legs_b:Running_Backward legs_l:Left_Strafe legs_r:Right_Strafe float:Floating throw:Throw calm:Neutral_Idle"
 cp $J/tools/skinify.mjs /home/user/arp/gt/; args=""
 for pair in $CLIPS; do a=${pair%%:*}; s=${pair#*:}
   (cd /home/user/arp/gt && node skinify.mjs $LIB/$s.glb $W/donors/$s.glb)   # library clips have no skin: add a stub so Blender makes an armature

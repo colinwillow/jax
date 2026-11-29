@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 30;
+const BUILD = 31;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -821,8 +821,22 @@ function grenadeAim(dt, aimNow) {
       P.yaw = Math.atan2(dir.x, dir.z);
       nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
     }
-    if (ok) { handPos(_hand); throwGrenade(_hand.clone(), throwVel(_hand, nadeTarget, new THREE.Vector3())); nadeCd = .6; }
+    if (ok) { P.throwT = 0; P.nadePend = nadeTarget.clone(); nadeCd = .6; sfxWhoosh(); } // released at the throw's release frame (updateThrow)
     throwReq.set(0, 0, 0);
+  }
+}
+// the grenade in his hand while cocked / mid-throw, and the release itself
+const handNade = new THREE.Mesh(nadeGeo, nadeMat); handNade.castShadow = true; handNade.visible = false; scene.add(handNade);
+function updateThrow(dt) {
+  const P = player;
+  const before = P.throwT; P.throwT += dt;
+  const hb = handBone();
+  const show = weapon() === 'grenade' && !!hb && (nadeShown || (P.throwT < THROW.relT));
+  handNade.visible = show && !selecting;
+  if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
+  if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
+    if (hb) hb.getWorldPosition(_hand); else handPos(_hand);
+    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3())); P.nadePend = null;
   }
 }
 function throwGrenade(p, v) {
@@ -1027,7 +1041,7 @@ function readInput() {
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, dashes: 0, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 // back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
@@ -1082,7 +1096,7 @@ function moveAxis(ax, d) {
 }
 
 // ---------------------------------------------------------------- the character
-const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float'];
+const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm'];
 // TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
 // The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
 // FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
@@ -1307,6 +1321,11 @@ const FLIP = { from: .36, to: .9, speed: 1.4 }; FLIP.dur = (FLIP.to - FLIP.from)
 const AIR = { jumpFor: .12, floatSpeed: 1.8 };
 // lean: radians per (m/s^2) of acceleration along his facing, a constant forward lean at full run, bank per (rad/s x speed) of turning
 const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipMax: .16 };
+// THE THROW (Mixamo "Throw", measured with tools/throwscan.py): the hand winds back and up to .70 s, is fastest (the release) at
+// ~.86 s, and is through by 1.15 s. Cocked = played up to `cock` and held; the throw plays from there at `speed`; the grenade leaves
+// the hand at `rel`.
+const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
+THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
 let runPhase = 0;
 const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
 function animate(dt, moveLocal, speed01) {
@@ -1323,20 +1342,25 @@ function animate(dt, moveLocal, speed01) {
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
   // he is aiming or has just shot
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
-  const holdUp = !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const nade = weapon() === 'grenade';
+  const holdUp = !nade && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
     const ang = Math.atan2(moveLocal.x, moveLocal.y); // 0 = forward, +90 = his left
     let f = ((ang / (Math.PI / 4)) % 8 + 8) % 8; const a0 = Math.floor(f) % 8, a1 = (a0 + 1) % 8; f -= Math.floor(f);
     for (const [sec, w] of [[RUNS[a0], (1 - f) * speed01], [RUNS[a1], f * speed01]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m;
-    lo.idle = 1 - speed01;
+    lo[nade ? 'calm' : 'idle'] = 1 - speed01; // GRENADE out: a plain standing idle, not the rifle stance
     if (holdUp) { up[RUNS[a0]] = (1 - f) * speed01; up[RUNS[a1]] = (up[RUNS[a1]] || 0) + f * speed01; up.idle = 1 - speed01; }
   }
   if (over && holdUp) { // the legs do the move, the arms keep the launcher
     if (over === 'jump' || over === 'land') up[over] = 1; else up.idle = 1;
   }
   if (!holdUp) Object.assign(up, lo); // whole body together
+  // GRENADE: holding the stick up = the arm comes up and back and HOLDS (Throw's wind-up); letting go = the throw plays through
+  const throwing = P.throwT < THROW.end, cocked = nade && (nadeShown || throwing) && over !== 'roll' && over !== 'flip';
+  P.cockT = cocked ? Math.min(THROW.cock, (P.cockT || 0) + dt * THROW.windup) : 0;
+  if (cocked) { for (const k in up) up[k] = 0; up.throw = 1; }
   P.holdUp = holdUp;
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
   const rate = over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
@@ -1352,7 +1376,8 @@ function animate(dt, moveLocal, speed01) {
     let t = A.lo.time;
     if (RUNS.includes(n) || n.startsWith('legs_')) t = runPhase * d;
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
-    else if (n === 'idle') t = (t + dt) % d;
+    else if (n === 'idle' || n === 'calm') t = (t + dt) % d;
+    else if (n === 'throw') t = P.throwT < THROW.end ? THROW.cock + P.throwT * THROW.speed : Math.min(P.cockT || 0, THROW.cock);
     else if (n === 'float') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
   }
@@ -1725,6 +1750,7 @@ function update(dt) {
   sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
 
   updateRockets(dt);
+  updateThrow(dt);
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
