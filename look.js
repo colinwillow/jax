@@ -1,0 +1,123 @@
+// THE KORAJIN LOOK, ported as JAX's base render (his, Nov 29: "I want this look to be the base starting place for rendering").
+// Lifted from colinwillow/korajin index.html (r180, the same three.js):
+//  - postQuad / postDraw (LOOK.md "THE STANDARD"): the scene into a half-float target, FXAA + a light sharpen, half-res BLOOM (bright pass, two blur
+//    passes, capped at 4 HDR), the warm + saturation grade, a vignette, then the renderer's own ACES tonemap + output colour space.
+//  - lsPatch (LIGHT STYLE: PAINTED): the painted albedo feeds the emissive (self-light), the sun's diffuse is WRAPPED, a warm FILL on every surface,
+//    a roughness floor (no plastic sheen).
+//  - lookPatch (THE SOFT LOOK + THE SHADER BEVEL): soft light BANDS, the shade RECOLOURED toward blue-purple (brightness kept), a rim light on the
+//    edges facing away (never on floors seen edge-on), and box edges rounded in the shader (geometry tagged with aBoxC / aBoxH).
+//  - CREAMY's numbers for the grade and the lights (hemi sky / ground, the warm sun, the cool fill, the aerial blue).
+import * as THREE from 'three';
+
+export const KL = {
+  // CREAMY (korajin): bloomK .32 / bloomT 1.05, vig .5, sat 1.18, warm (1.035, 1, .965), ACES at exposure 1, sharpen .28
+  bloomK: .32, bloomT: 1.6, vig: .5, sat: 1.18, warm: new THREE.Vector3(1.035, 1.0, .965), sharpen: .28, exposure: 1.0,
+  shade: { sky: 0xb4cbff, gnd: 0x7d8aa0, sun: 0xffdcae, fill: 0x9fc0ff }, fogCol: 0xbcd4ec,
+  on: true,
+};
+
+// ---------------------------------------------------------------- the material patches (one chained onBeforeCompile)
+export const LSU = { uLsOn: { value: 1 }, uLsK: { value: .42 }, uLsWrap: { value: .6 }, uLsRough: { value: .85 }, uLsRimK: { value: 0 },
+  uLsRimC: { value: new THREE.Color(1, .82, .62) }, uLsFill: { value: new THREE.Color(.16, .1, .07) }, uLsBand: { value: 0 },
+  uSpec: { value: 0 } }; // JAX: the specular that survives (grazing-angle fresnel read as a WHITE FRINGE on every silhouette -- his 'white sheen')
+export const LOOKU = { uLkLook: { value: 1 }, uLkBands: { value: 4 }, uLkBandK: { value: .3 }, uLkEdge: { value: .16 }, uLkTint: { value: new THREE.Color(.36, .26, .7) },
+  uLkTintK: { value: .85 }, uLkBev: { value: .16 }, uLkBevOn: { value: 1 }, uLkRimK: { value: 0 }, uLkRimP: { value: 2.6 }, uLkRimC: { value: new THREE.Color(1, .9, .78) } };
+const LOOKFS = `
+  { float L0 = dot(outgoingLight, vec3(.299, .587, .114)); float bb = L0 * uLkBands, fb = fract(bb), sb = smoothstep(.5 - uLkEdge, .5 + uLkEdge, fb), Lb = (floor(bb) + sb) / uLkBands;
+    float Lf = mix(L0, Lb, uLkBandK); vec3 lk = outgoingLight * (Lf / max(L0, 1e-3));
+    float shd = 1.0 - smoothstep(.05, .75, Lf); vec3 tc = uLkTint / max(dot(uLkTint, vec3(.299, .587, .114)), 1e-3); lk = mix(lk, lk * tc, clamp(shd * uLkTintK, 0.0, 1.0));
+    vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float rim = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), uLkRimP) * uLkRimK * (1.0 - smoothstep(.35, .85, dot(geometryNormal, upV)));
+    lk += rim * mix(vec3(1.0), diffuseColor.rgb, .5) * uLkRimC * (.35 + .65 * Lf);
+    outgoingLight = mix(outgoingLight, lk, uLkLook); }
+`;
+// every lit standard material: PAINTED + SOFT (+ BEVEL when its geometry is tagged). `m.userData.noLook` opts out.
+export function kPatch(m) {
+  if (!m || !m.isMeshStandardMaterial || m.userData.kP || m.userData.noLook) return;
+  m.userData.kP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) {
+    if (prev) prev.call(this, sh, r);
+    let F = sh.fragmentShader;
+    if (F.indexOf('#include <lights_physical_pars_fragment>') < 0 || F.indexOf('#include <opaque_fragment>') < 0) return;
+    Object.assign(sh.uniforms, LSU, LOOKU);
+    // PAINTED (lsPatch)
+    F = F.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',
+        'float dotNLw = mix( dotNL, saturate( ( dot( geometryNormal, directLight.direction ) + uLsWrap ) / ( 1.0 + uLsWrap ) ), uLsOn ); float lsQ = dotNLw * 3.0; dotNLw = mix( dotNLw, ( floor( lsQ ) + smoothstep( .35, .65, fract( lsQ ) ) ) / 3.0, uLsBand ); vec3 irradiance = dotNLw * directLight.color;'))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, max( roughnessFactor, uLsRough ), uLsOn );')
+      .replace('#include <aomap_fragment>', 'reflectedLight.directSpecular *= mix(1.0, uSpec, uLsOn); reflectedLight.indirectSpecular *= mix(1.0, uSpec, uLsOn);\n#include <aomap_fragment>')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uLsK * uLsOn;')
+      .replace('#include <opaque_fragment>', `{ float lsRim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+    outgoingLight += uLsOn * ( uLsFill * diffuseColor.rgb + uLsRimK * lsRim * uLsRimC * ( .4 + .6 * diffuseColor.rgb ) ); }
+` + LOOKFS + '#include <opaque_fragment>');
+    // THE SHADER BEVEL (lookPatch m1978): only geometry carrying aBoxC / aBoxH (bevTag) rounds; everything else reads zeros = no bevel
+    if (sh.vertexShader.indexOf('#include <begin_vertex>') >= 0 && F.indexOf('#include <normal_fragment_maps>') >= 0) {
+      sh.vertexShader = 'attribute vec3 aBoxC; attribute vec3 aBoxH; varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBevQ = position - aBoxC; vBevH = aBoxH; vBevNM = normalMatrix;');
+      F = 'varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + F.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBevH.x > 0.0 && uLkBevOn * uLkLook > 0.001 && all(lessThan(abs(vBevQ), vBevH + 0.03))) { float br = min(uLkBev, min(vBevH.x, min(vBevH.y, vBevH.z)) * .9); vec3 inr = clamp(vBevQ, -(vBevH - br), vBevH - br); vec3 nr = vBevQ - inr; float nl = length(nr); if (nl > 1e-5) { vec3 nv = normalize(vBevNM * (nr / nl)); if (dot(nv, normal) > -0.2) normal = normalize(mix(normal, nv, uLkBevOn * uLkLook)); } }');
+    }
+    sh.fragmentShader = 'uniform float uSpec, uLsOn, uLsK, uLsWrap, uLsRough, uLsRimK, uLsBand; uniform vec3 uLsRimC, uLsFill;\nuniform float uLkLook, uLkBands, uLkBandK, uLkEdge, uLkTintK, uLkRimK, uLkRimP, uLkBev, uLkBevOn; uniform vec3 uLkTint, uLkRimC;\n' + F;
+  };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|klook2'; };
+  m.needsUpdate = true;
+}
+export function kSweep(root) { root.traverse(o => { const ms = o.material; if (!ms) return; (Array.isArray(ms) ? ms : [ms]).forEach(kPatch); }); }
+// (the RIM, uLkRimK, is OFF as in Korajin's own default: on silhouettes it sparkled as a white dotted line -- his white_rim note)
+// the bevel tag: a box geometry's centre + half-size on every vertex (from its CURRENT bounds)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+export function bevTag(g) {
+  const n = g.attributes.position.count, C = new Float32Array(n * 3), H = new Float32Array(n * 3);
+  g.computeBoundingBox(); const c = g.boundingBox.getCenter(_a), h = g.boundingBox.getSize(_b).multiplyScalar(.5);
+  for (let i = 0; i < n; i++) { C[i * 3] = c.x; C[i * 3 + 1] = c.y; C[i * 3 + 2] = c.z; H[i * 3] = h.x; H[i * 3 + 1] = h.y; H[i * 3 + 2] = h.z; }
+  g.setAttribute('aBoxC', new THREE.BufferAttribute(C, 3)); g.setAttribute('aBoxH', new THREE.BufferAttribute(H, 3)); return g;
+}
+
+// ---------------------------------------------------------------- the post pass (korajin postQuad / postDraw, the STANDARD subset)
+let Q = null;
+function postQuad(R) {
+  if (Q) return Q;
+  const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const m = new THREE.ShaderMaterial({
+    uniforms: { tD: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uFx: { value: 1 }, uSh: { value: 0 }, uBk: { value: 0 }, uVig: { value: 0 },
+      uAsp: { value: 1 }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uExp: { value: 1 } },
+    depthTest: false, depthWrite: false, vertexShader: VS,
+    fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; varying vec2 vUv;
+      float L(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
+      vec3 nzC(vec3 c) { return (any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : min(c, vec3(64.0)); }
+      void main() { vec3 cM = nzC(texture2D(tD, vUv).rgb); vec3 c = cM;
+        if (uFx > 0.5) { vec3 cNW = texture2D(tD, vUv + vec2(-1., -1.) * uPx).rgb, cNE = texture2D(tD, vUv + vec2(1., -1.) * uPx).rgb, cSW = texture2D(tD, vUv + vec2(-1., 1.) * uPx).rgb, cSE = texture2D(tD, vUv + vec2(1., 1.) * uPx).rgb;
+          float lNW = L(cNW), lNE = L(cNE), lSW = L(cSW), lSE = L(cSE), lM = L(cM), lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+          vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE)); float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0), rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
+          dir = clamp(dir * rcp, vec2(-8.0), vec2(8.0)) * uPx;
+          vec3 cA = 0.5 * (texture2D(tD, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tD, vUv + dir * (2.0 / 3.0 - 0.5)).rgb), cB = cA * 0.5 + 0.25 * (texture2D(tD, vUv - dir * 0.5).rgb + texture2D(tD, vUv + dir * 0.5).rgb);
+          float lB = L(cB); c = (lB < lMin || lB > lMax) ? cA : cB;
+          if (uSh > 0.0) { float edge = clamp((lMax - lMin) * 4.0, 0.0, 1.0); c = max(c + (cM - 0.25 * (cNW + cNE + cSW + cSE)) * uSh * (1.0 - edge), 0.0); } }
+        if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
+        c *= uWarm; if (uSat != 1.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(sl), c, uSat), 0.0); }
+        if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
+        c *= uExp;
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const bp = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uT: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
+    fragmentShader: 'uniform sampler2D tD; uniform float uT; varying vec2 vUv; void main() { vec3 c = texture2D(tD, vUv).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); c = min(c, vec3(6e4)); float l = max(c.r, max(c.g, c.b)); float k = clamp((l - uT * 0.6) / (uT * 0.8), 0.0, 1.0); gl_FragColor = vec4(min(c * k * k, vec3(4.0)), 1.0); }' });
+  const bl = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
+    fragmentShader: 'uniform sampler2D tD; uniform vec2 uDir; varying vec2 vUv; void main() { vec3 c = texture2D(tD, vUv).rgb * 0.2270; c += (texture2D(tD, vUv + uDir * 1.3846).rgb + texture2D(tD, vUv - uDir * 1.3846).rgb) * 0.3162; c += (texture2D(tD, vUv + uDir * 3.2308).rgb + texture2D(tD, vUv - uDir * 3.2308).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }' });
+  const s = new THREE.Scene(), me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); me.frustumCulled = false; s.add(me);
+  Q = { s, me, m, bp, bl, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt: null, B: [], sz: new THREE.Vector2() };
+  return Q;
+}
+export function postDraw(R, S, cam) {
+  const q = postQuad(R); R.getDrawingBufferSize(q.sz); const W = q.sz.x, H = q.sz.y, ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
+  const mk = (w, h, depth) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth });
+  if (!q.rt || q.rt.width !== W || q.rt.height !== H) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true); for (const b of q.B) b.dispose(); q.B = [mk(W >> 1, H >> 1, false), mk(W >> 1, H >> 1, false)]; }
+  const prevT = R.getRenderTarget();
+  R.setRenderTarget(q.rt); R.render(S, cam);
+  // BLOOM: half-res bright pass, then a horizontal and a vertical blur
+  q.me.material = q.bp; q.bp.uniforms.tD.value = q.rt.texture; q.bp.uniforms.uT.value = KL.bloomT; R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
+  q.me.material = q.bl; q.bl.uniforms.tD.value = q.B[0].texture; q.bl.uniforms.uDir.value.set(1 / (W >> 1), 0); R.setRenderTarget(q.B[1]); R.render(q.s, q.cam);
+  q.bl.uniforms.tD.value = q.B[1].texture; q.bl.uniforms.uDir.value.set(0, 1 / (H >> 1)); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
+  // the composite, to the screen (the renderer's ACES + sRGB apply here)
+  const U = q.m.uniforms; q.me.material = q.m;
+  U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = 1; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
+  U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure;
+  R.setRenderTarget(prevT); R.render(q.s, q.cam);
+}

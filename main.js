@@ -5,13 +5,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
-import { EffectComposer } from './vendor/post/EffectComposer.js';
-import { RenderPass } from './vendor/post/RenderPass.js';
-import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
-import { OutputPass } from './vendor/post/OutputPass.js';
-import { ShaderPass } from './vendor/post/ShaderPass.js';
+import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 
-const BUILD = 39;
+const BUILD = 40;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -21,15 +17,16 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc8dcf8);
-scene.fog = new THREE.Fog(0xc8dcf8, 45, 110); // fog colour from Korajin's DAY sky preset
+scene.fog = new THREE.Fog(0xbcd4ec, 45, 110); // CREAMY's aerial blue
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
 
-const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a4a32, .8); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xb4cbff, 0x7d8aa0, .9); scene.add(hemi); // Korajin CREAMY shade: cool sky + ground, so shade is never grey or brown
+const fill = new THREE.DirectionalLight(0x9fc0ff, .55); scene.add(fill, fill.target); // the cool fill, from opposite the sun
 // IMAGE-BASED LIGHT: a painted sky gradient (warm horizon, blue zenith, warm ground bounce) prefiltered into an environment map,
 // so every PBR surface gets soft coloured light from all sides instead of one sun + flat fill.
 {
@@ -59,9 +56,9 @@ function selLights(on, dt) {
   for (const L of [selKey, selRim, selFill]) L.target.position.copy(t);
   const fn = CAM.fogNear || 45, ff = CAM.fogFar || 110;
   scene.fog.near = fn - (fn - 8) * selK; scene.fog.far = ff - (ff - 30) * selK;
-  renderer.toneMappingExposure = 1.05 + .15 * selK;
+  renderer.toneMappingExposure = 1.0 + .1 * selK;
 }
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+const sun = new THREE.DirectionalLight(0xffdcae, 2.3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
@@ -119,7 +116,7 @@ const staticGroup = new THREE.Group(); scene.add(staticGroup);
 let CUR = null; // the chunk being generated: everything made while it is set belongs to it and unloads with it
 function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0) {
   const tex = concreteTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2), Math.max(1, sy / 2));
-  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshStandardMaterial({ color, map: tex, roughness: .9 }));
+  const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color, map: tex, roughness: .9 }));
   m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; staticGroup.add(m);
   const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
   STATIC.push(b); if (CUR) CUR.statics.push(b);
@@ -137,7 +134,7 @@ addStatic(6, 0.6, -14, 4, 1.2, 1.2); addStatic(-4, 0.6, -18, 1.2, 1.2, 4); addSt
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
 const MAXCELLS = 22000;
-const cellGeo = new THREE.BoxGeometry(CELL * 0.985, CELL * 0.985, CELL * 0.985);
+const cellGeo = bevTag(new THREE.BoxGeometry(CELL * 0.985, CELL * 0.985, CELL * 0.985)); // shader-bevelled edges (look.js)
 const cellMat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
 const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
 cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
@@ -580,7 +577,7 @@ function updateRebuild(dt) {
 
 // ---------------------------------------------------------------- debris
 const MAXDEB = 1400;
-const debMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .9 }), MAXDEB);
+const debMesh = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(1, 1, 1)), new THREE.MeshStandardMaterial({ roughness: .9 }), MAXDEB);
 debMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXDEB * 3), 3);
 debMesh.castShadow = true; debMesh.receiveShadow = true; debMesh.frustumCulled = false; debMesh.count = 0;
 debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -1938,6 +1935,7 @@ function update(dt) {
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
   sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
+  fill.position.copy(P.pos).sub(SUN_OFF).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
@@ -1965,68 +1963,29 @@ renderer.setAnimationLoop(() => {
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
-// ---------------------------------------------------------------- THE LOOK: 'style' (default) or 'plain'
-// STYLE keeps the normal materials (so nothing goes milky) and adds what reads "stylised": a warm RIM light on every silhouette, glowing
-// ACCENTS, BLOOM on the bright things only, and a GRADE (saturation + contrast, a touch warm). In both looks every surface is MATTE
-// (his, build 28: "everything's kind of glossy"): roughness >= MATTE.rough, metalness <= MATTE.metal.
-const LOOK = { mode: 'style', bloom: { strength: .6, radius: .35, threshold: 2.2 }, grade: { sat: 1.22, con: 1.08, warm: .025 } };
-const MATTE = { rough: .85, metal: .05 };
-const SPEC = { value: .12 }; // how much specular (the white sheen at glancing angles) survives: 0 = pure matte paint
-const RIM = { value: .38 };
-try { const m = localStorage.getItem('jax.look2'); if (m === 'plain' || m === 'style') LOOK.mode = m; } catch (e) {}
-// the RIM goes on CHARACTERS only: on the ground (seen at a grazing angle) it lit every pixel and fogged the whole frame
-function styleMat(m, rim) {
-  if (!m || !m.isMeshStandardMaterial || m.userData.styled) return;
-  m.userData.styled = 1;
-  m.roughness = Math.max(m.roughness, MATTE.rough); m.metalness = Math.min(m.metalness, MATTE.metal);
-  if (m.roughnessMap) m.roughness = 1;
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => {
-    prev && prev.call(m, sh, r);
-    sh.uniforms.uRim = RIM; sh.uniforms.uSpec = SPEC;
-    let f = 'uniform float uRim; uniform float uSpec;\n' + sh.fragmentShader;
-    f = f.replace('#include <aomap_fragment>', 'reflectedLight.directSpecular *= uSpec; reflectedLight.indirectSpecular *= uSpec;\n#include <aomap_fragment>');
-    if (rim) f = f.replace('#include <opaque_fragment>',
-      'float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.8);\n outgoingLight += vec3(1.0, .92, .8) * rimF * uRim;\n#include <opaque_fragment>');
-    sh.fragmentShader = f;
-  };
-  m.customProgramCacheKey = () => rim ? 'jaxrim' : 'jaxmatte';
-  m.needsUpdate = true;
-  m.needsUpdate = true;
-}
-function styleTree(r) { r.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => styleMat(m, !!o.isSkinnedMesh)); }); }
+// ---------------------------------------------------------------- THE LOOK: KORAJIN's render as the base (look.js). The star button is the
+// A/B: KORAJIN (default) or PLAIN (the raw render, the material patches faded out).
+const LOOK = { mode: 'korajin' };
+try { if (localStorage.getItem('jax.look3') === 'plain') LOOK.mode = 'plain'; } catch (e) {}
 const ACCENTS = [[barrelBand, 0xffa020, 1.2]];
-const GradeShader = { uniforms: { tDiffuse: { value: null }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, con, warm; varying vec2 vUv;
-    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126,.7152,.0722));
-      c.rgb = mix(vec3(l), c.rgb, sat); c.rgb = (c.rgb - .5) * con + .5; c.rgb += vec3(warm, warm * .4, -warm);
-      gl_FragColor = vec4(clamp(c.rgb, 0., 1.), c.a); }` };
-const composer = new EffectComposer(renderer);
-composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
-const rpass = new RenderPass(scene, camera);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), LOOK.bloom.strength, LOOK.bloom.radius, LOOK.bloom.threshold);
-const grade = new ShaderPass(GradeShader);
-composer.addPass(rpass); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(grade);
-addEventListener('resize', () => { composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth, innerHeight); });
 const lookBtn = document.getElementById('look');
 function lookSet(m) {
-  LOOK.mode = m; try { localStorage.setItem('jax.look2', m); } catch (e) {}
-  const st = m === 'style';
-  RIM.value = st ? .38 : 0;
-  grade.uniforms.sat.value = st ? LOOK.grade.sat : 1; grade.uniforms.con.value = st ? LOOK.grade.con : 1; grade.uniforms.warm.value = st ? LOOK.grade.warm : 0;
-  for (const [mat, col, k] of ACCENTS) { mat.emissive.setHex(st ? col : 0); mat.emissiveIntensity = k; }
-  lookBtn.classList.toggle('on', st);
+  LOOK.mode = m; try { localStorage.setItem('jax.look3', m); } catch (e) {}
+  // the SOFT patch (bands / shade tint / bevel) stays OFF, as Korajin's own default: on top of PAINTED it lit every box edge and silhouette
+  // as a white fringe (isolated build 40: PAINTED alone and SOFT alone are clean, together they fringe)
+  const on = m === 'korajin'; KL.on = on; LSU.uLsOn.value = on ? 1 : 0; LOOKU.uLkLook.value = 0;
+  for (const [mat, col, k] of ACCENTS) { mat.emissive.setHex(on ? col : 0); mat.emissiveIntensity = k; }
+  lookBtn.classList.toggle('on', on);
 }
-lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'style' ? 'plain' : 'style'); });
+lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'korajin' ? 'plain' : 'korajin'); });
 let lookSweep = 0;
 function lookRender(sc, dt) {
-  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; styleTree(sc); } // everything made since (chunks, rockets, characters) goes matte + rimmed
-  if (LOOK.mode !== 'style') { renderer.render(sc, camera); return; }
-  rpass.scene = sc; composer.render(dt);
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); } // everything made since (chunks, rockets, characters) gets the patch
+  if (!KL.on) { renderer.render(sc, camera); return; }
+  postDraw(renderer, sc, camera);
 }
 lookSet(LOOK.mode);
 
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
-  boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
+  LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
