@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 41;
+const BUILD = 42;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -122,7 +122,11 @@ function canvasTex(w, h, draw) {
 
 // ---------------------------------------------------------------- ground + unbreakable world
 const WORLD = 140; // half size of the ground plane, which follows the player (the world itself is endless)
-const groundTex = canvasTex(512, 512, (g, w, h) => {
+// ---------------------------------------------------------------- PAINTED TEXTURES (his Korajin library: textures/*.webp, hand-painted, 1024 px)
+const texL = new THREE.TextureLoader();
+function painted(name, rx = 1, ry = rx) { const t = texL.load('./textures/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry); t.anisotropy = 8; return t; }
+const groundTex0 = canvasTex(512, 512, (g, w, h) => {
   g.fillStyle = '#6f8f4a'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 2600; i++) {
     g.fillStyle = `hsla(${rand(70, 105)},${rand(25, 45)}%,${rand(28, 46)}%,${rand(.25, .6)})`;
@@ -131,8 +135,7 @@ const groundTex = canvasTex(512, 512, (g, w, h) => {
   g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2;
   for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
 });
-groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(WORLD / 4, WORLD / 4);
-groundTex.anisotropy = 4;
+const groundTex = painted('dome_grass', WORLD * 2 / 6); // the painted lawn, one tile every 6 m
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
@@ -145,9 +148,11 @@ const concreteTex = canvasTex(256, 256, (g, w, h) => {
 concreteTex.wrapS = concreteTex.wrapT = THREE.RepeatWrapping;
 const staticGroup = new THREE.Group(); scene.add(staticGroup);
 let CUR = null; // the chunk being generated: everything made while it is set belongs to it and unloads with it
-function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0) {
-  const tex = concreteTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2), Math.max(1, sy / 2));
-  const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color, map: tex, roughness: .9 }));
+const STEX = { stone: painted('svk_ashlar'), rock: painted('garden_rock') };
+function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0, kind = 'stone') {
+  const tex = STEX[kind].clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2.5), Math.max(1, sy / 2.5));
+  const tint = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .65); // the painted texture carries the colour; the old flat colour is only a hint
+  const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color: tint, map: tex, roughness: .9 }));
   m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; staticGroup.add(m);
   const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
   STATIC.push(b); if (CUR) CUR.statics.push(b);
@@ -167,6 +172,23 @@ const CELL = 0.5;
 const MAXCELLS = 22000;
 const cellGeo = bevTag(new THREE.BoxGeometry(CELL * 0.985, CELL * 0.985, CELL * 0.985)); // shader-bevelled edges (look.js)
 const cellMat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
+const GRAIN = { tex: painted('grain'), scale: .5, k: .7 }; GRAIN.tex.colorSpace = THREE.NoColorSpace; // data, not colour: mean grey .5 stays .5
+function grainPatch(m) { // world-space triplanar (blocks are axis-aligned: the face's axis picks the plane), instancing included
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.uniforms.uGrain = { value: GRAIN.tex }; sh.uniforms.uGrainS = { value: GRAIN.scale }; sh.uniforms.uGrainK = { value: GRAIN.k };
+    sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 gp = vec4(transformed, 1.0); vec3 gn = objectNormal;
+      #ifdef USE_INSTANCING
+        gp = instanceMatrix * gp; gn = mat3(instanceMatrix) * gn;
+      #endif
+      vGW = (modelMatrix * gp).xyz; vGN = gn;`);
+    sh.fragmentShader = 'uniform sampler2D uGrain; uniform float uGrainS, uGrainK; varying vec3 vGW; varying vec3 vGN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 an = abs(normalize(vGN)); vec2 tuv = an.x > .5 ? vGW.zy : an.y > .5 ? vGW.xz : vGW.xy;
+        float gr = texture2D(uGrain, tuv * uGrainS).r; diffuseColor.rgb *= mix(1.0, gr * 2.0, uGrainK); }`); };
+  m.customProgramCacheKey = () => 'grain1';
+}
+grainPatch(cellMat);
 const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
 cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
 cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -338,13 +360,8 @@ function patchTex(base, specks) {
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
 }
-const PATCH = {
-  sand: new THREE.MeshStandardMaterial({ map: patchTex('#c9b07a', ['#b39a62', '#ddc48e', '#a88d58']), roughness: 1 }),
-  asphalt: new THREE.MeshStandardMaterial({ map: patchTex('#55534f', ['#45433f', '#6a6762', '#3a3835']), roughness: .95 }),
-  dirt: new THREE.MeshStandardMaterial({ map: patchTex('#7a6244', ['#6a5338', '#8c7350', '#5c4830']), roughness: 1 }),
-  moss: new THREE.MeshStandardMaterial({ map: patchTex('#4f6e38', ['#3f5c2c', '#5f8044', '#6b7a3a']), roughness: 1 }),
-  paving: new THREE.MeshStandardMaterial({ map: patchTex('#8f8a80', ['#7c776e', '#a39e94', '#6e6a62']), roughness: .95 }),
-};
+const pmat = name => new THREE.MeshStandardMaterial({ map: painted(name, 1 / 6 * 32), roughness: 1 }); // patch uvs are metres / 32: one tile every 6 m
+const PATCH = { sand: pmat('garden_sand'), asphalt: pmat('svk_paving'), dirt: pmat('path_dirt'), moss: pmat('dome_moss'), paving: pmat('temple_paving') };
 for (const m of Object.values(PATCH)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
 function groundPatch(x, z, w, d, mat, R) {
   // a slightly irregular outline (an octagon with jittered corners) so it does not read as a pasted square
@@ -452,7 +469,7 @@ const PIECES = {
   rocks(x, z, R) { // UNBREAKABLE boulders: cover and steps that stay
     const n = 2 + Math.floor(R() * 3);
     for (let r = 0; r < n; r++) { const s = between(R, 1.2, 3), h = between(R, .8, 2.6);
-      addStatic(x + between(R, -2.5, 2.5), h / 2, z + between(R, -2.5, 2.5), s, h, s * between(R, .7, 1.3), pickOf(R, [0x7f7b74, 0x8a857c, 0x726e68])); }
+      addStatic(x + between(R, -2.5, 2.5), h / 2, z + between(R, -2.5, 2.5), s, h, s * between(R, .7, 1.3), pickOf(R, [0x9a958c, 0xa8a296, 0x8f8a82]), 'rock'); }
   },
   parkour(x, z, R) { // unbreakable pillars climbing to a jetpack
     let h = 1, px = x - 3, pz = z - 3;
@@ -612,7 +629,8 @@ function updateRebuild(dt) {
 
 // ---------------------------------------------------------------- debris
 const MAXDEB = 1400;
-const debMesh = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(1, 1, 1)), new THREE.MeshStandardMaterial({ roughness: .9 }), MAXDEB);
+const debMat = new THREE.MeshStandardMaterial({ roughness: .9 }); grainPatch(debMat);
+const debMesh = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(1, 1, 1)), debMat, MAXDEB);
 debMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXDEB * 3), 3);
 debMesh.castShadow = true; debMesh.receiveShadow = true; debMesh.frustumCulled = false; debMesh.count = 0;
 debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
