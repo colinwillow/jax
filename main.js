@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 42;
+const BUILD = 43;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -84,6 +84,58 @@ const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function timeMix(k, out) { const D = TIME.P.DAY, E = TIME.P.EVENING, N = TIME.P.NIGHT;
   if (typeof D[k] === 'number' && D[k] > 1000) { out.setHex(D[k]).lerp(_c2.setHex(E[k]), TIME.e).lerp(_c1.setHex(N[k]), TIME.f); return out; }
   return (D[k] + (E[k] - D[k]) * TIME.e) * (1 - TIME.f) + N[k] * TIME.f; }
+// ---------------------------------------------------------------- THE FAR MOUNTAINS (Korajin's rule: 2+ layers of big far mountains in every
+// scene, unreachable, with mist at their feet, composed with the sky). Two rings of ridgeline around the camera (inside the far plane), shaded by
+// height (dark peaks, bases melting into the haze) and tinted by the time of day; a band of mist at their feet.
+const FAR = { layers: [{ r: 175, h: 34, col: [0x7d8fb0, 0x8a6a88, 0x101830], k: .55 }, { r: 235, h: 58, col: [0x9fb0cc, 0xa07a98, 0x182444], k: .35 }] };
+const farG = new THREE.Group(); scene.add(farG);
+const farMats = [];
+{
+  const ridge = (a, seed) => { let v = 0, amp = 1, fq = 1; for (let o = 0; o < 4; o++) { v += amp * (Math.sin(a * fq * 3 + seed * (o + 1)) * .5 + Math.sin(a * fq * 7.3 + seed * 2.1 * (o + 1)) * .5); amp *= .5; fq *= 2.1; } return .45 + v * .4; };
+  FAR.layers.forEach((L, li) => {
+    const n = 220, pos = [], idx = [], ht = [];
+    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, h = Math.max(.12, ridge(a, 1.7 + li * 3.3)) * L.h, x = Math.sin(a) * L.r, z = Math.cos(a) * L.r;
+      pos.push(x, -8, z, x, h, z); ht.push(0, 1); if (i < n) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(ht, 1)); g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, fog: false, transparent: true,
+      uniforms: { uCol: { value: new THREE.Color(L.col[0]) }, uFog: { value: new THREE.Color() }, uK: { value: L.k } },
+      vertexShader: 'attribute float aH; varying float vH; void main() { vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uCol, uFog; uniform float uK; varying float vH; void main() { vec3 c = mix(uFog, uCol, mix(uK * .35, uK + .25, smoothstep(.0, 1.0, vH))); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' });
+    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = -1 - li; mesh.frustumCulled = false; farG.add(mesh); farMats.push([m, L]);
+  });
+  // the MIST at their feet: a soft band, brightest at the base
+  const mist = new THREE.Mesh(new THREE.CylinderGeometry(165, 165, 16, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uFog: { value: new THREE.Color() } }, vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uFog; varying float vY; void main() { gl_FragColor = vec4(uFog, (1.0 - smoothstep(.0, 1.0, vY)) * .8);\n#include <colorspace_fragment>\n}' }));
+  mist.position.y = 2; mist.renderOrder = -1; farG.add(mist); farMats.push([mist.material, null]);
+}
+function farTick() {
+  farG.position.set(camera.position.x, 0, camera.position.z);
+  for (const [m, L] of farMats) { m.uniforms.uFog.value.copy(scene.fog.color);
+    if (L) m.uniforms.uCol.value.setHex(L.col[0]).lerp(_c2.setHex(L.col[1]), TIME.e).lerp(_c1.setHex(L.col[2]), TIME.f); }
+}
+// ---------------------------------------------------------------- SUN SHAFTS (Korajin: billboard shafts on the sun vector, never a volumetric pass):
+// a few long soft additive cards leaning from the sun's direction around him, drifting; strongest in the evening, a faint cold moonbeam at night.
+const RAYS = { n: 7, k: [.07, .16, .05] };
+const rayTex = canvasTex(64, 256, (g2, w, h) => { const gr = g2.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g2.fillStyle = gr; g2.fillRect(0, 0, w, h); const v = g2.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.25, 'rgba(0,0,0,0)'); v.addColorStop(.8, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
+  g2.globalCompositeOperation = 'destination-out'; g2.fillStyle = v; g2.fillRect(0, 0, w, h); });
+const rays = [];
+for (let i = 0; i < RAYS.n; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0, fog: false }));
+  const rr = (a, b) => a + Math.random() * (b - a); // (rand is declared further down: a const read above its declaration is a blank page)
+  m.userData.o = new THREE.Vector3(rr(-14, 14), 0, rr(-6, 22)); m.userData.w = rr(1.5, 4); m.userData.ph = rr(0, 9); scene.add(m); rays.push(m); }
+const _ry = new THREE.Vector3();
+function raysTick(dt) {
+  const k = (RAYS.k[0] * (1 - TIME.e) + RAYS.k[1] * TIME.e) * (1 - TIME.f) + RAYS.k[2] * TIME.f;
+  _ry.copy(TIME.sunOff).normalize();
+  for (const m of rays) { const o = m.userData.o, P = player.pos;
+    m.position.set(P.x + o.x * camR.x + o.z * camF.x, 9, P.z + o.x * camR.z + o.z * camF.z);
+    m.scale.set(m.userData.w, 26, 1);
+    m.lookAt(m.position.x + camF.x * -1, m.position.y, m.position.z + camF.z * -1); // face the camera's side
+    m.rotateZ(Math.atan2(_ry.x * camR.x + _ry.z * camR.z, _ry.y) * -1);    // lean along the light
+    m.material.opacity = k * (.6 + .4 * Math.sin(clock * .4 + m.userData.ph));
+    m.material.color.copy(sun.color); m.visible = k > .005; }
+}
 function timeTick(dt) {
   TIME.e = damp(TIME.e, TIME.mode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, TIME.mode === 'NIGHT' ? 1 : 0, 2.5, dt);
   timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
@@ -93,6 +145,7 @@ function timeTick(dt) {
   TIME.sunOff.copy(SUN_OFF).lerp(dusk, TIME.e).lerp(MOON_OFF, TIME.f);
   nightG.visible = TIME.f > .01; NSU.uFade.value = TIME.f; NIGHTSKY.AU.uGain.value = AUG * TIME.f; NSU.uDusk.value = TIME.e * (1 - TIME.f);
   if (nightG.visible) { NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); }
+  farTick(dt); raysTick(dt);
 }
 const timeEl = document.getElementById('time');
 function setTime(m) { TIME.mode = m; try { localStorage.setItem('jax.time', m); } catch (e) {} for (const b of timeEl.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === m); }
@@ -310,6 +363,8 @@ function buildLevel() {
   for (const [x, z] of GOLEM_HOME) { const G = addGolem(x, z, 0); G.home = [x, z]; }
   for (const L of [...LAMPS]) if (L.home) removeLamp(L);
   for (const [x, z] of LAMP_HOME) addLamp(x, z).home = 1;
+  for (const C of [...CRYSTALS]) if (C.home) removeCrystals(C);
+  for (const [x, z] of CRYSTAL_HOME) addCrystals(x, z).home = 1;
 }
 
 // ================================================================ ENDLESS WORLD
@@ -348,6 +403,7 @@ function unloadChunk(ch) {
   for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
   for (const L of ch.lamps || []) removeLamp(L);
+  for (const C of ch.crystals || []) removeCrystals(C);
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
 }
 
@@ -520,7 +576,7 @@ function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) if (
 
 function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
-  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [] };
+  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
   chunks.set(cx + ',' + cz, ch);
   CUR = ch; recording = true;
   const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
@@ -535,6 +591,7 @@ function genChunk(cx, cz) {
   }
   for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + 4 + a * 8 + between(R, -3, 3), z0 + 4 + c * 8 + between(R, -3, 3)); }
   if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
+  if (themeName === 'ruins' || themeName === 'forest' || R() < .25) { const [a, c] = slots[(n + 10) % 16]; addCrystals(x0 + 4 + a * 8 - 2, z0 + 4 + c * 8 - 2); }
   for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + 4 + a * 8 + 3, z0 + 4 + c * 8 + 3); }
   const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; addGolem(x0 + 4 + a * 8 + between(R, -2, 2), z0 + 4 + c * 8 + between(R, -2, 2), 1.2 + g2 * .4); }
   recording = false; CUR = null;
@@ -900,16 +957,30 @@ function addLamp(x, z) {
   LAMPS.push(L); if (CUR) CUR.lamps.push(L); return L;
 }
 function removeLamp(L) { scene.remove(L.g); const i = LAMPS.indexOf(L); if (i >= 0) LAMPS.splice(i, 1); }
+const CRYSTALS = [];
+const crystalMat = new THREE.MeshStandardMaterial({ color: 0x9effe6, emissive: 0x3fe6c0, emissiveIntensity: .35, roughness: .3, metalness: .1, flatShading: true });
+const crystalGeo = new THREE.OctahedronGeometry(.5, 0); crystalGeo.scale(.55, 1.6, .55);
+function addCrystals(x, z) { // a grounded CLUSTER (never a lone floating diamond): a big one, two leaning ones, little ones at the foot
+  const y = groundUnder(x, z, 40), g = new THREE.Group();
+  for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(crystalGeo, crystalMat), s = i === 0 ? 1.1 : rand(.35, .75);
+    c.scale.setScalar(s); c.position.set(i ? rand(-.6, .6) : 0, .55 * s * 1.2 - .15, i ? rand(-.6, .6) : 0); c.rotation.set(i ? rand(-.5, .5) : 0, rand(0, 6), i ? rand(-.5, .5) : 0); c.castShadow = true; g.add(c); }
+  g.position.set(x, y, z); scene.add(g);
+  const C = { g, pos: new THREE.Vector3(x, y + 1, z), col: 0x5fffd0, k: 7, ph: rand(0, 9) }; CRYSTALS.push(C); if (CUR) CUR.crystals.push(C); return C;
+}
+function removeCrystals(C) { scene.remove(C.g); const i = CRYSTALS.indexOf(C); if (i >= 0) CRYSTALS.splice(i, 1); }
+const CRYSTAL_HOME = [[-20, 14], [18, -12], [-12, -22], [26, 10]];
 const _nlc = [];
 function updateNightLights(dt) {
   const f = TIME.f, P = player;
   lampGlassMat.emissiveIntensity = .15 + 4.5 * f;
+  crystalMat.emissiveIntensity = .35 + 3.2 * f + .4 * Math.sin(clock * 1.3);
   gunLight.intensity = NL.gunI * f * (launcher.visible ? 1 : 0);
   eyeMat.color.setRGB(1 + 2.5 * f, .69 * (1 + 2.5 * f), .19 * (1 + 2.5 * f));
   barrelBand.emissiveIntensity = 1.2 + 2.5 * f;
   _nlc.length = 0;
   if (f > .03) {
     for (const L of LAMPS) _nlc.push([L.pos.distanceToSquared(P.pos), L.pos, L.col, L.k * (.92 + .08 * Math.sin(clock * 9 + L.ph))]);
+    for (const C of CRYSTALS) _nlc.push([C.pos.distanceToSquared(P.pos), C.pos, C.col, C.k * (.8 + .2 * Math.sin(clock * 1.6 + C.ph))]);
     // BURNING BARRELS at night: a flame on top (pooled puffs) and a flickering light
     for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(P.pos); if (d2 > 900) continue;
       const fl = .8 + .2 * Math.sin(clock * 17 + b.pos.x) * Math.sin(clock * 11 + b.pos.z);
