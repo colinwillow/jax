@@ -87,7 +87,7 @@
 </head>
 <body>
 <div id="load">JAX loading…</div>
-<div id="build">BUILD 32</div>
+<div id="build">BUILD 33</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="wswap" aria-label="swap weapon">
   <div class="slot on" data-w="rpg"><svg viewBox="0 0 48 24"><path d="M4 10h26v4H4z M30 8.5c5 0 9 1.6 13 3.5c-4 1.9-8 3.5-13 3.5z M12 14h3v5h-3z M18 6h4v4h-4z"/></svg></div>
@@ -99,7 +99,6 @@
 <div id="look" aria-label="look"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 5.6L20 9.3l-4.3 3.9 1.3 5.8L12 16l-5 3 1.3-5.8L4 9.3l5.6-.7z"/></svg></div>
 <div id="fuel" style="display:none"><div></div><span>JET</span></div>
 <div id="pads"><div class="pad" id="padL"><div class="knob"></div></div><div class="pad fire" id="padR"><div class="knob"></div></div></div>
-<div id="hint">LEFT thumb: move · tap = jump · flick = roll &nbsp;|&nbsp; RIGHT thumb: sideways = turn camera · hold UP = aim + fire (grenade: release throws) · flick = pickaxe · tap = jump<br>blue rings = JETPACK: jump, then press and HOLD a stick to fly</div>
 <div id="select">
   <div class="title">JAX</div>
   <div class="row"><button id="selprev" aria-label="previous">&#9664;</button><div id="selname">…</div><button id="selnext" aria-label="next">&#9654;</button></div>
@@ -115,6 +114,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=32"></script>
+<script type="module" src="./main.js?v=33"></script>
 </body>
 </html>

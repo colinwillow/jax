@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 32;
+const BUILD = 33;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1148,6 +1148,8 @@ function loadChar(def) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
       if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
       if (o.isBone && /Spine2$/.test(o.name)) rec.spine2 = o;
+      if (o.isBone && /Spine$/.test(o.name)) rec.spine = o;
+      if (o.isBone && /(Left|Right)UpLeg$/.test(o.name)) rec[o.name.includes('Left') ? 'upL' : 'upR'] = o;
       if (o.isBone && /weapon_root_right$/.test(o.name)) rec.wR = o;
       if (o.isBone && /weapon_root_left$/.test(o.name)) rec.wL = o;
       if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) rec.B[m[1] + m[2]] = o; }
@@ -1383,7 +1385,25 @@ function animate(dt, moveLocal, speed01) {
     A.lo.time = A.up.time = t;
   }
   mixer.update(0);
+  // CHEST TO THE AIM (build 33): Mixamo's "running strafe" clips turn the HIPS ~77 deg into the run, and the rifle torso only takes part
+  // of that back -- so strafing left his chest faced left. Measure the hips' turn off his facing (smoothed, so the run's own sway
+  // stays) and twist the spine back by it while the launcher is held up.
+  const rec = RECS[charId];
+  if (rec && rec.spine && rec.upL && rec.upR) {
+    model.updateMatrixWorld(true);
+    rec.upL.getWorldPosition(_a); rec.upR.getWorldPosition(_b); _a.sub(_b);
+    const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); // his left is (fz, -fx)
+    const th = Math.atan2(-(_a.x * fx + _a.z * fz), _a.x * fz - _a.z * fx);
+    P.hipYaw = damp(P.hipYaw || 0, holdUp ? th : 0, 10, dt);
+    if (Math.abs(P.hipYaw) > .01) {
+      _dq.setFromAxisAngle(_up, -P.hipYaw);
+      rec.spine.getWorldQuaternion(_wq); rec.spine.parent.getWorldQuaternion(_pq);
+      rec.spine.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq)));
+      rec.spine.updateMatrixWorld(true);
+    }
+  }
 }
+const _up = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- the pickaxe (melee + mining)
 // Clips: Mixamo's axe "Downward Attack" (chop) and "Right To Left Attack" (sweep), played from their wind-up to just past the
