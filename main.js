@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 6;
+const BUILD = 7;
 document.getElementById('build').textContent = BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -703,11 +703,11 @@ const launcher = new THREE.Group();
 }
 scene.add(launcher);
 
-function stripRootXZ(clip) {
+function stripRootXZ(clip, allAxes = false) {
   for (const t of clip.tracks) {
     if (!/Hips\.position$/.test(t.name)) continue;
-    const v = t.values, x0 = v[0], z0 = v[2];
-    for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; }
+    const v = t.values, x0 = v[0], y0 = v[1], z0 = v[2];
+    for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; if (allAxes) v[i + 1] = y0; }
   }
   return clip;
 }
@@ -725,7 +725,7 @@ new GLTFLoader().load('./models/gillie.glb', gltf => {
   for (const name of CLIPS) {
     const c = gltf.animations.find(a => a.name === name);
     if (!c) { console.warn('missing clip', name); continue; }
-    const a = mixer.clipAction(stripRootXZ(c));
+    const a = mixer.clipAction(stripRootXZ(c, name === 'flip'));
     a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
     if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
     act[name] = a; W[name] = 0;
@@ -735,6 +735,10 @@ new GLTFLoader().load('./models/gillie.glb', gltf => {
   document.getElementById('load').remove();
 }, undefined, err => { document.getElementById('load').textContent = 'could not load the Gillie suit: ' + (err.message || err); });
 
+// THE AIR FLIP starts IN THE AIR: Mixamo's "Running Forward Flip" spends .33 s on the ground winding up; measured (tools/flipscan.py)
+// the feet leave at .36 s and he is upright again by .90 s. Played from takeoff at 1.4x the whole spin is ~.39 s. Its hips are also
+// flattened (stripRoot(clip, true)): the clip lifts them .85 m, which on top of the real jump read as floating.
+const FLIP = { from: .36, to: .9, speed: 1.4 }; FLIP.dur = (FLIP.to - FLIP.from) / FLIP.speed;
 let runPhase = 0;
 function animate(dt, moveLocal, speed01) {
   if (!mixer) return;
@@ -743,7 +747,7 @@ function animate(dt, moveLocal, speed01) {
   let over = null, overT = 0, overSpeed = 1;
   if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
-  else if (!P.grounded && P.flipT < 0.7) { over = 'flip'; overT = P.flipT * 1.55; }
+  else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
   else if (!P.grounded && P.jumpT < 0.45) { over = 'jump'; overT = P.jumpT + .05; }
   else if (!P.grounded && P.air > .12) over = 'fall';
   else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
@@ -756,7 +760,7 @@ function animate(dt, moveLocal, speed01) {
   }
   // smooth the weights, then normalise so they sum to one (a zero sum would show the bind pose)
   let sum = 0;
-  for (const n in act) { W[n] = damp(W[n], T[n] || 0, over === 'roll' || over === 'flip' || over === 'chop' || over === 'sweep' ? 24 : 12, dt); sum += W[n]; }
+  for (const n in act) { W[n] = damp(W[n], T[n] || 0, over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12, dt); sum += W[n]; }
   runPhase = (runPhase + dt * (0.8 + speed01 * 1.25) * 2) % 1;
   for (const n in act) {
     const a = act[n], w = sum > 1e-4 ? W[n] / sum : (n === 'idle' ? 1 : 0);
