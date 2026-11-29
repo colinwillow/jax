@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 33;
+const BUILD = 34;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -437,22 +437,29 @@ const THEMES = {
 // ---------------- MATERIALISE: a new chunk does not pop. Every block falls into place from APPEAR.height, staggered lowest-first with
 // a little randomness (so a house assembles course by course), boulders / barrels / pickups drop after, the ground patch spreads out.
 // Collision is final from the first frame (he is never near a chunk when it appears).
-const APPEAR = { height: 14, fall: .55, perCourse: .035, jitter: .45, props: .25 };
+// staggered (his, build 34: "so it doesn't look so uniform"): each STRUCTURE starts at its own moment, and every block gets its own
+// drop height, fall time, delay and tumble; still roughly bottom-up within a structure
+const APPEAR = { hMin: 7, hMax: 26, fMin: .35, fMax: 1.05, perCourse: .03, jitter: 1.1, perStruct: 1.4, spin: 5, props: .9 };
 const appearing = [];
 const hash01 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
 function appearStep(ch, dt) {
   ch.appear += dt; const T = ch.appear; let done = true;
-  const fallOf = d => { const u = clamp((T - d) / APPEAR.fall, 0, 1); if (u < 1) done = false; return { u, off: APPEAR.height * (1 - u) * (1 - u) }; };
+  const fallOf = (d, fall = .55, h = 14) => { const u = clamp((T - d) / fall, 0, 1); if (u < 1) done = false; return { u, off: h * (1 - u) * (1 - u) }; };
   for (const K of ch.keys) {
     const c = cells.get(K); if (!c) continue;
-    const { u, off } = fallOf(c.j * APPEAR.perCourse + hash01(K % 100003) * APPEAR.jitter);
-    _m.makeScale(.3 + .7 * u, .3 + .7 * u, .3 + .7 * u).setPosition((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL);
+    const r1 = hash01(K % 100003), r2 = hash01((K % 99991) + 7.3), r3 = hash01((K % 99989) + 19.1), rs = hash01(c.sid * 3.7 + .5);
+    const delay = rs * APPEAR.perStruct + c.j * APPEAR.perCourse + r1 * APPEAR.jitter;
+    const fall = APPEAR.fMin + r2 * (APPEAR.fMax - APPEAR.fMin), h = APPEAR.hMin + r3 * (APPEAR.hMax - APPEAR.hMin);
+    const { u, off } = fallOf(delay, fall, h);
+    const sp = (1 - u) * APPEAR.spin * (r1 - .5), sc = .3 + .7 * u;
+    _q.setFromEuler(_e.set(sp, sp * (r2 - .5) * 2, sp * (r3 - .5) * 2));
+    _m.compose(_v.set((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL), _q, _s.set(sc, sc, sc));
     cellMesh.setMatrixAt(c.idx, _m);
   }
-  const tProps = APPEAR.props + APPEAR.jitter;
-  for (const b of ch.statics) { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps).off; }
-  for (const b of ch.barrels) { if (b.y0 === undefined) b.y0 = b.pos.y; b.pos.y = b.y0 + fallOf(tProps + .1).off; }
-  for (const J of ch.pickups) { J.m.visible = fallOf(tProps + .2).u >= 1 && J.taken < 0; }
+  const tProps = APPEAR.props;
+  ch.statics.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps + hash01(i + 3.1) * 1.2, .5 + hash01(i + 9.7) * .5, 12 + hash01(i) * 10).off; });
+  ch.barrels.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.pos.y; b.pos.y = b.y0 + fallOf(tProps + .3 + hash01(i + 5.5) * 1.4, .4 + hash01(i + 2.2) * .5, 10 + hash01(i + 8) * 12).off; });
+  for (const J of ch.pickups) { J.m.visible = fallOf(tProps + 1.6).u >= 1 && J.taken < 0; }
   for (const m of ch.decor) m.scale.setScalar(Math.max(.001, clamp(T / .6, 0, 1)));
   cellMesh.instanceMatrix.needsUpdate = true;
   return done;
