@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 35;
+const BUILD = 36;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -663,7 +663,7 @@ let ringT = 9;
 let shake = 0;
 
 // ---------------------------------------------------------------- explosions
-function explode(p, R = 2.3, power = 1, launch = 1) {
+function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
   // fireball + smoke + sparks
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
@@ -717,6 +717,12 @@ function explode(p, R = 2.3, power = 1, launch = 1) {
     player.grounded = false; player.air = Math.max(player.air, .01); player.jumps = Math.max(player.jumps, 1);
     if (!player.jumpSide) { player.jumpSide = pads.L.id !== null ? 'R' : 'L'; player.jumpAt = performance.now(); } // launched by a blast: the free thumb flies
     player.blastT = .5;
+    // KNOCKED DOWN (barrels; later anyone else's rockets -- his own rockets / grenades only launch him, so rocket jumps stay)
+    if (knock && f > .12 && !player.kd) {
+      const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+      player.kd = { ph: 'fly', t: 0, back: _v.x * fx + _v.z * fz < 0 }; // blown backwards = flies head-first on his back
+      player.vel.y = Math.max(player.vel.y, KD.lift); player.rollT = 0; player.swingT = 9;
+    }
   }
 }
 
@@ -764,7 +770,7 @@ function updateRockets(dt) {
   for (const b of barrels) {
     if (!b.alive || b.fuse < 0) continue;
     b.fuse -= dt;
-    if (b.fuse <= 0) { b.alive = false; scene.remove(b.m); explode(b.pos.clone(), 3.2, 1.35);
+    if (b.fuse <= 0) { b.alive = false; scene.remove(b.m); explode(b.pos.clone(), 3.2, 1.35, 1, true);
       for (let i = 0; i < 6; i++) spawnDebris(b.pos.x, b.pos.y, b.pos.z, rand(-8, 8), rand(6, 14), rand(-8, 8), i % 2 ? 0xc2311f : 0x3a3a3a, rand(.15, .3), 4, 14); }
   }
 }
@@ -1055,7 +1061,7 @@ function readInput() {
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, dashes: 0, swapT: 9, swapTo: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, kd: null, swapT: 9, swapTo: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 // back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
@@ -1110,7 +1116,7 @@ function moveAxis(ax, d) {
 }
 
 // ---------------------------------------------------------------- the character
-const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap'];
+const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap', 'up_back', 'up_belly'];
 // TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
 // The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
 // FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
@@ -1343,6 +1349,11 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
 const COMBAT = { hold: 1.4 }; // seconds he keeps his aim facing after letting go of the aim
+// KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
+// stands by 6.0 s (tools/lyscan.py); the back clip's head points behind him, the stomach clip's ahead (tools/headdir.py) -- which is
+// exactly how a head-first flight lands. Played from the lying frame at `speed`.
+const KD = { lift: 7, hip: .95, backFrom: 2.9, bellyFrom: 1.9, to: 6.0, speed: 1.7 };
+KD.backDur = (KD.to - KD.backFrom) / KD.speed; KD.bellyDur = (KD.to - KD.bellyFrom) / KD.speed;
 let runPhase = 0;
 const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
 function animate(dt, moveLocal, speed01) {
@@ -1350,7 +1361,8 @@ function animate(dt, moveLocal, speed01) {
   const lo = {}, up = {};
   const P = player;
   let over = null, overT = 0;
-  if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
+  if (P.kd) { if (P.kd.ph === 'fly') over = 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? KD.backFrom : KD.bellyFrom) + P.kd.t * KD.speed; } }
+  else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
   else if (!P.grounded && P.jumpT < AIR.jumpFor) { over = 'jump'; overT = P.jumpT + .05; }
@@ -1360,8 +1372,8 @@ function animate(dt, moveLocal, speed01) {
   // he is aiming or has just shot
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
   const nade = weapon() === 'grenade';
-  const swapping = P.swapT < SWAP.half * 2;
-  const holdUp = !swapping && !nade && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const swapping = P.swapT < SWAP.half * 2 && !P.kd;
+  const holdUp = !P.kd && !swapping && !nade && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
@@ -1382,7 +1394,7 @@ function animate(dt, moveLocal, speed01) {
   if (swapping && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   P.holdUp = holdUp;
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
-  const rate = over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
+  const rate = over === 'up_back' || over === 'up_belly' ? 40 : over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
   let sl = 0, su = 0;
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
@@ -1602,7 +1614,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 function update(dt) {
   readInput();
-  if (selecting) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
+  if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player;
   camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
@@ -1717,17 +1729,30 @@ function update(dt) {
 
   // drive the model
   root.position.copy(P.pos);
+  if (P.kd) {
+    const K = P.kd; K.t += dt;
+    const hs = Math.hypot(P.vel.x, P.vel.z);
+    if (K.ph === 'fly') {
+      if (hs > .8) P.yaw = Math.atan2(P.vel.x, P.vel.z) + (K.back ? Math.PI : 0); // HEAD FIRST along the arc
+      K.tilt = Math.atan2(hs, P.vel.y);                                          // 0 = upright, PI/2 = flat, past = head-down
+      if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25); sfxThud(); }
+    } else if (K.t >= (K.back ? KD.backDur : KD.bellyDur)) P.kd = null;
+  }
   root.rotation.y = P.yaw;
   // WEIGHT: he leans into speeding up / slowing down and banks into turns, and dips on a landing (all damped, all small)
   if (model && !selecting) {
     const fxl = Math.sin(P.yaw), fzl = Math.cos(P.yaw);
     const ax = (P.vel.x - (P.pvx ?? P.vel.x)) / dt, az = (P.vel.z - (P.pvz ?? P.vel.z)) / dt; P.pvx = P.vel.x; P.pvz = P.vel.z;
     const yr = Math.atan2(Math.sin(P.yaw - (P.pyaw ?? P.yaw)), Math.cos(P.yaw - (P.pyaw ?? P.yaw))) / dt; P.pyaw = P.yaw;
-    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && P.rollT <= 0 && P.swingT >= SWING.dur ? 1 : 0;
+    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.kd && P.rollT <= 0 && P.swingT >= SWING.dur ? 1 : 0;
     P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt);
-    model.rotation.set(P.leanF, 0, P.bank); model.position.y = -P.dip;
+    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dip, 0);
+    if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
+      const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, 2.4), h = KD.hip;
+      model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
+    }
   }
   const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
   const sp = clamp(hv.length() / RUN, 0, 1);
@@ -1749,7 +1774,7 @@ function update(dt) {
     launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), (RPG.fwd - P.recoil * .12) * (1 - P.restUp))
       .addScaledVector(new THREE.Vector3(lx * ct, st, lz * ct), RPG.restSlide * P.restUp);
     launcher.rotation.set(-th - P.recoil * .25, ly, 0, 'YXZ');
-    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
+    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur && !(P.kd && P.kd.ph === 'up');
     pick.visible = P.swingT < SWING.dur + .05;
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
@@ -1878,4 +1903,5 @@ function lookRender(sc, dt) {
 lookSet(LOOK.mode);
 
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+  boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
