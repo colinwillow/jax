@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 36;
+const BUILD = 37;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1604,8 +1604,8 @@ const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 
 let camMode = 'top';
 try { if (localStorage.getItem('jax.cam') === 'close') camMode = 'close'; } catch (e) {}
 const cbtn = document.getElementById('cam');
-function setCam(m) { camMode = m; Object.assign(CAM, CAMS[m]); cbtn.classList.toggle('on', m === 'close'); try { localStorage.setItem('jax.cam', m); } catch (e) {} }
-setCam(camMode);
+function setCam(m, snap = false) { camMode = m; camTo = CAMS[m]; if (snap) Object.assign(CAM, CAMS[m]); cbtn.classList.toggle('on', m === 'close'); try { localStorage.setItem('jax.cam', m); } catch (e) {} }
+let camTo = CAMS[camMode]; setCam(camMode, true);
 cbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCam(camMode === 'top' ? 'close' : 'top'); });
 const camF = new THREE.Vector3(0, 0, 1), camR = new THREE.Vector3(-1, 0, 0);
 const raycaster = new THREE.Raycaster(), plane = new THREE.Plane();
@@ -1774,7 +1774,7 @@ function update(dt) {
     launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), (RPG.fwd - P.recoil * .12) * (1 - P.restUp))
       .addScaledVector(new THREE.Vector3(lx * ct, st, lz * ct), RPG.restSlide * P.restUp);
     launcher.rotation.set(-th - P.recoil * .25, ly, 0, 'YXZ');
-    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur && !(P.kd && P.kd.ph === 'up');
+    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
     pick.visible = P.swingT < SWING.dur + .05;
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
@@ -1789,6 +1789,8 @@ function update(dt) {
     if (launcher.visible && P.holdUp) rpgHold(right, new THREE.Vector3(fx, 0, fz));
   } else { launcher.visible = false; pick.visible = false; }
 
+  // the CAMERA button EASES between its two views (every number glides toward the target view)
+  for (const k in camTo) CAM[k] = damp(CAM[k], camTo[k], 3.2, dt);
   // camera: high three-quarter view, leading a little toward the aim
   const lead = aimNow ? aimW.clone().multiplyScalar(CAM.lead) : wish.clone().multiplyScalar(CAM.lead * .55);
   camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
