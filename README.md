@@ -10,6 +10,12 @@ Twin-stick rocket sandbox. Three.js r180, native ES modules, no build step: open
 
 Keyboard: WASD move, mouse aims, click fires, right-click / F pickaxe, 1 / 2 / E weapon, Space jump, Shift roll, R rebuild. REBUILD button top-right.
 
+## Characters
+Character select on start (◀ ▶, PLAY; remembers the last pick). JAX (`models/jax.glb`, his ARP rig, `tools/rig_jax.sh`) and the
+GILLIE suit (`tools/rig_gillie.sh`). Every character carries the same 16 clips baked from the retarget-anims library, Mixamo bone
+names, WebP textures + Draco (vendor/draco). The syntax gate is `node --input-type=module --check < main.js` (plain `node --check`
+missed a duplicate declaration that blanked builds 10-11).
+
 ## What's in it
 - `models/gillie.glb` -- the Gillie suit, Auto-Rig Pro (Smart + AI landmarks, voxel bind), bones renamed to Mixamo, 14 clips
   baked from the retarget-anims library: idle, 8-way rifle run (strafe blend round the aim), jump, fall, flip, roll, land.

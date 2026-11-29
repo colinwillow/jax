@@ -3,8 +3,9 @@
 // voxel playground; rockets carve the voxels, unsupported pieces collapse, barrels chain, blasts rocket-jump you.
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 12;
+const BUILD = 13;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -862,6 +863,7 @@ function padKnob(p) { const k = p.el.firstChild; k.style.left = (65 + p.x * PAD_
 const cv = renderer.domElement;
 function onDown(e) {
   audio();
+  if (selecting) return;
   if (e.pointerType === 'mouse') return;
   const side = e.clientX < innerWidth / 2 ? 'L' : 'R', p = pads[side];
   if (p.id !== null) return;
@@ -1010,28 +1012,79 @@ function stripRootXZ(clip, allAxes = false) {
   return clip;
 }
 
-new GLTFLoader().load('./models/gillie.glb', gltf => {
-  model = gltf.scene;
-  model.traverse(o => {
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
-    if (o.isBone && /RightShoulder$/.test(o.name)) shoulderR = o;
-    if (o.isBone && /Spine2$/.test(o.name)) spine2 = o;
-    if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) B[m[1] + m[2]] = o; }
-  });
+// ---------------------------------------------------------------- the cast: every character carries the same 16 baked clips
+// (Mixamo names), Draco + WebP compressed (tools/rig_*.sh). Each loads into its own record; useChar swaps the live one.
+const CHARS = [
+  { id: 'jax', name: 'JAX', file: './models/jax.glb' },
+  { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb' },
+];
+const RECS = {};
+const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
+const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+function loadChar(def) {
+  return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
+    const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
+    rec.scene.traverse(o => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
+      if (o.isBone && /Spine2$/.test(o.name)) rec.spine2 = o;
+      if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) rec.B[m[1] + m[2]] = o; }
+    });
+    // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
+    if (rec.B.RightHand) {
+      rec.scene.updateMatrixWorld(true);
+      const hq = rec.B.RightHand.getWorldQuaternion(new THREE.Quaternion());
+      const want = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1));
+      const ws = rec.B.RightHand.getWorldScale(new THREE.Vector3());
+      rec.pick = { q: hq.invert().multiply(want), s: new THREE.Vector3(1 / ws.x, 1 / ws.y, 1 / ws.z), p: new THREE.Vector3(0, .09 / ws.y, 0) };
+    }
+    rec.mixer = new THREE.AnimationMixer(rec.scene);
+    for (const name of CLIPS) {
+      const c = gltf.animations.find(a => a.name === name);
+      if (!c) { console.warn(def.id, 'missing clip', name); continue; }
+      const a = rec.mixer.clipAction(stripRootXZ(c, name === 'flip'));
+      a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
+      if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+      rec.act[name] = a; rec.W[name] = 0;
+    }
+    rec.W.idle = 1;
+    RECS[def.id] = rec; ok(rec);
+  }, undefined, fail));
+}
+let charId = null;
+function useChar(id) {
+  const rec = RECS[id]; if (!rec) return;
+  if (model) root.remove(model);
+  model = rec.scene; mixer = rec.mixer; shoulderR = rec.shoulderR; spine2 = rec.spine2;
+  for (const o of [act, W, B]) for (const k in o) delete o[k];
+  Object.assign(act, rec.act); Object.assign(W, rec.W); Object.assign(B, rec.B);
   root.add(model);
-  mixer = new THREE.AnimationMixer(model);
-  for (const name of CLIPS) {
-    const c = gltf.animations.find(a => a.name === name);
-    if (!c) { console.warn('missing clip', name); continue; }
-    const a = mixer.clipAction(stripRootXZ(c, name === 'flip'));
-    a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
-    if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
-    act[name] = a; W[name] = 0;
-  }
-  W.idle = 1;
-  mountPick();
-  document.getElementById('load').remove();
-}, undefined, err => { document.getElementById('load').textContent = 'could not load the Gillie suit: ' + (err.message || err); });
+  if (rec.pick && B.RightHand) { B.RightHand.add(pick); pick.quaternion.copy(rec.pick.q); pick.scale.copy(rec.pick.s); pick.position.copy(rec.pick.p); }
+  charId = id; try { localStorage.setItem('jax.char', id); } catch (e) {}
+  selName.textContent = rec.def.name;
+}
+
+// ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
+let selecting = true;
+const selEl = document.getElementById('select'), selName = document.getElementById('selname');
+let selIdx = 0;
+try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
+function selShow(i) {
+  selIdx = (i + CHARS.length) % CHARS.length; const def = CHARS[selIdx];
+  if (RECS[def.id]) useChar(def.id);
+  else { selName.textContent = def.name + '…'; loadChar(def).then(() => { if (CHARS[selIdx] === def) useChar(def.id); }); }
+}
+for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); selShow(selIdx + d); });
+document.getElementById('selplay').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation(); audio();
+  if (!model) return;
+  selecting = false; document.body.classList.remove('selecting'); player.yaw = 0;
+});
+document.body.classList.add('selecting');
+loadChar(CHARS[selIdx]).then(() => {
+  selShow(selIdx); document.getElementById('load').remove();
+  for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
+}, err => { document.getElementById('load').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
 // THE AIR FLIP starts IN THE AIR: Mixamo's "Running Forward Flip" spends .33 s on the ground winding up; measured (tools/flipscan.py)
 // the feet leave at .36 s and he is upright again by .90 s. Played from takeoff at 1.4x the whole spin is ~.39 s. Its hips are also
@@ -1088,16 +1141,6 @@ const pick = new THREE.Group();
   pick.add(handle, headM, tipA, tipB);
   pick.traverse(o => { if (o.isMesh) o.castShadow = true; });
   pick.visible = false;
-}
-function mountPick() { // in the bind (T) pose: the handle runs FORWARD through the fist (palm down), the head points forward-up
-  if (!B.RightHand) return;
-  model.updateMatrixWorld(true);
-  const hq = B.RightHand.getWorldQuaternion(new THREE.Quaternion());
-  const want = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)); // handle +Y -> world +Z
-  pick.quaternion.copy(hq.invert().multiply(want));
-  const ws = B.RightHand.getWorldScale(new THREE.Vector3()); pick.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
-  pick.position.set(0, .09 / ws.y, 0); // into the palm, past the wrist
-  B.RightHand.add(pick);
 }
 function pickHit(sweep) {
   const P = player;
@@ -1225,6 +1268,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 function update(dt) {
   readInput();
+  if (selecting) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player;
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
@@ -1350,6 +1394,12 @@ function update(dt) {
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   camera.lookAt(camLook);
+  if (selecting) { // the select screen: a close front view, him turning slowly to show off
+    P.yaw = Math.PI * .08 * Math.sin(clock * .6);
+    const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.4 : 3.4;
+    camera.position.set(P.pos.x + .35, P.pos.y + 1.35, P.pos.z + back); camera.lookAt(P.pos.x + (portraitS ? 0 : -.55), P.pos.y + (portraitS ? .75 : .95), P.pos.z);
+    camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
+  }
   sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
 
   updateRockets(dt);

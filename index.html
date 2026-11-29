@@ -28,6 +28,23 @@
   #fuel.low > div { background: #ff8a3c; }
   #fuel.on { border-color: rgba(255,200,120,.9); }
   #fuel span { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); font: 700 10px system-ui, sans-serif; color: rgba(255,255,255,.75); letter-spacing: .1em; }
+  /* CHARACTER SELECT: the world stays live behind it; the picked character stands in a close front view */
+  #select { position: fixed; inset: 0; z-index: 8; display: none; pointer-events: none; }
+  body.selecting #select { display: block; }
+  body.selecting #hud, body.selecting #wswap, body.selecting #hint, body.selecting #pads, body.selecting #fuel { display: none !important; }
+  #select .title { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 7%); text-align: center; color: #fff;
+    font: 900 44px/1 system-ui, sans-serif; letter-spacing: .3em; text-shadow: 0 3px 10px rgba(0,0,0,.45); }
+  #select .row { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 18%); display: flex; align-items: center; justify-content: center; gap: 18px; }
+  #selname { min-width: 150px; text-align: center; color: #fff; font: 800 26px/1 system-ui, sans-serif; letter-spacing: .18em; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  #select button { pointer-events: auto; touch-action: none; }
+  #selprev, #selnext { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.45); background: rgba(10,14,10,.3); color: #fff; font-size: 18px; }
+  #selplay { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 7%); padding: 14px 54px; border-radius: 30px;
+    border: 1px solid rgba(255,255,255,.7); background: rgba(255,140,40,.85); color: #fff; font: 900 20px/1 system-ui, sans-serif; letter-spacing: .2em; }
+  @media (orientation: landscape) {
+    #select .title { left: auto; right: 8%; width: 40%; top: 14%; }
+    #select .row { left: auto; right: 8%; width: 40%; bottom: auto; top: 44%; }
+    #selplay { left: auto; right: 8%; transform: none; width: 40%; padding: 14px 0; bottom: 16%; }
+  }
   #pads { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   .pad { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%;
     border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.12); display: none; }
@@ -55,6 +72,11 @@
 <div id="fuel" style="display:none"><div></div><span>JET</span></div>
 <div id="pads"><div class="pad" id="padL"><div class="knob"></div></div><div class="pad fire" id="padR"><div class="knob"></div></div></div>
 <div id="hint">LEFT thumb: move · tap = jump · flick = roll &nbsp;|&nbsp; RIGHT thumb: hold = aim + fire (grenade: release throws) · flick = pickaxe · tap = jump<br>blue rings = JETPACK: jump, then press and HOLD a stick to fly</div>
+<div id="select">
+  <div class="title">JAX</div>
+  <div class="row"><button id="selprev" aria-label="previous">&#9664;</button><div id="selname">…</div><button id="selnext" aria-label="next">&#9654;</button></div>
+  <button id="selplay">PLAY</button>
+</div>
 <div id="err"></div>
 <script>
   // page zoom stays locked (pinch / double-tap / ctrl-wheel)

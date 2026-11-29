@@ -21,3 +21,6 @@ for pair in $CLIPS; do a=${pair%%:*}; s=${pair#*:}
   args="$args --donor donors/$s.glb *:$a"; done
 /home/user/arp/bl/bin/python $P/bake.py rig_cut.glb gillie.glb $args
 cp gillie.glb $J/models/gillie.glb
+# compress like every character: WebP textures + Draco (the game loads with DRACOLoader)
+GT=/home/user/arp/gt/node_modules/.bin/gltf-transform
+$GT webp gillie.glb t1.glb --quality 88 && $GT draco t1.glb $J/models/gillie.glb
