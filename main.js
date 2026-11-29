@@ -1188,7 +1188,9 @@ const stageAnim = [];
       vec3 c = mix(hor, mid, smoothstep(-.05,.28,y)); c = mix(c, top, smoothstep(.28,.85,y));
       float sun = max(0., dot(vP, normalize(vec3(.55,.32,-.75))));
       c += vec3(1.,.78,.45) * (pow(sun, 6.) * .55 + pow(sun, 60.) * 1.4);
-      gl_FragColor = vec4(c, 1.); }` }));
+      gl_FragColor = vec4(pow(c, vec3(2.2)), 1.);
+      #include <colorspace_fragment>
+    }` }));
   stage.add(sky);
   // lights: warm key, cool rim, golden fill, soft sky
   stage.add(new THREE.HemisphereLight(0xcfe4ff, 0x8a6a48, .9));
@@ -1696,9 +1698,9 @@ renderer.setAnimationLoop(() => {
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
 // ---------------------------------------------------------------- THE LOOK SWITCH: 'pbr' (as built) or 'toon' (stylised: 3-band cel
 // shading, a rim light on every edge, textures lit from within, warm emissive accents, and BLOOM so the bright things glow)
-const LOOK = { mode: 'pbr', bloom: { strength: .55, radius: .55, threshold: .92 }, rim: .45, self: .22 };
+const LOOK = { mode: 'pbr', bloom: { strength: .4, radius: .3, threshold: 1.0 }, rim: .4, self: .05 };
 try { if (localStorage.getItem('jax.look') === 'toon') LOOK.mode = 'toon'; } catch (e) {}
-const toonGrad = new THREE.DataTexture(new Uint8Array([70, 150, 230, 255]), 4, 1, THREE.RedFormat);
+const toonGrad = new THREE.DataTexture(new Uint8Array([26, 26, 120, 255]), 4, 1, THREE.RedFormat);
 toonGrad.minFilter = toonGrad.magFilter = THREE.NearestFilter; toonGrad.needsUpdate = true;
 const toonCache = new Map();
 function toonOf(std) {
@@ -1729,7 +1731,7 @@ function lookSet(m) {
   lookApply(scene); lookApply(stage);
   for (const [mat, col, k] of ACCENTS) if (mat.isMeshStandardMaterial) { const t = toonOf(mat); t.emissive.setHex(col); t.emissiveIntensity = k; t.emissiveMap = null; }
   lookBtn.classList.toggle('on', m === 'toon');
-  hemi.intensity = m === 'toon' ? 1.05 : .8;
+  hemi.intensity = .8;
 }
 const lookBtn = document.getElementById('look');
 lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'toon' ? 'pbr' : 'toon'); });
