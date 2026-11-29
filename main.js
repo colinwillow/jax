@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 24;
+const BUILD = 25;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1161,16 +1161,16 @@ const stageAnim = [];
   vox.castShadow = vox.receiveShadow = true; let nv = 0;
   const M = new THREE.Matrix4(), C = new THREE.Color();
   const put = (x, y, z, sz, hex, amt = .06) => { if (nv >= 6000) return; M.makeScale(sz, sz, sz).setPosition(x, y, z); vox.setMatrixAt(nv, M); C.setHex(hex).offsetHSL(0, 0, (Math.random() - .5) * amt * 2); vox.setColorAt(nv, C); nv++; };
-  function island(cx, cy, cz, r, sz, depth) { // a grass-topped disc that tapers down to a point of dirt and stone
+  function island(cx, cy, cz, r, sz, depth, bumps = true) { // a grass-topped disc that tapers down to a point of dirt and stone
     for (let x = -r; x <= r; x += sz) for (let z = -r; z <= r; z += sz) {
       const d = Math.hypot(x, z); if (d > r) continue;
       const edge = 1 - d / r, h = Math.max(1, Math.round((edge * depth + Math.random() * depth * .35) / sz));
       put(cx + x, cy, cz + z, sz, Math.random() < .15 ? 0x7fb04a : 0x6a9e3c);
-      if (Math.random() < .12 && edge > .25) put(cx + x, cy + sz, cz + z, sz, 0x79ab45);
+      if (bumps && Math.random() < .12 && edge > .25) put(cx + x, cy + sz, cz + z, sz, 0x79ab45);
       for (let k = 1; k <= h; k++) put(cx + x, cy - k * sz, cz + z, sz, k < 2 ? 0x8a6340 : k < h * .6 ? 0x7a5636 : 0x77736c);
     }
   }
-  island(0, -.25, 0, 1.75, .5, 3.5);                        // HIS island (top face at y = 0)
+  island(0, -.25, 0, 1.75, .5, 3.5, false);                 // HIS island (top face at y = 0, flat: nothing in front of his legs)
   const far = [[-7, 1.5, -9, 2.5, .5, 4], [8.5, 3.5, -14, 3, .5, 5], [-15, 6, -26, 4.5, 1, 7], [17, -1, -22, 3.5, 1, 6],
     [-4, 9, -38, 6, 1, 9], [24, 10, -44, 5, 1, 8], [-28, 2, -40, 5, 1, 8], [4, -6, -18, 2.5, .5, 4]];
   for (const f of far) island(...f);
@@ -1206,7 +1206,7 @@ const stageAnim = [];
     const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, .18), new THREE.MeshStandardMaterial({ color: pickOf(Math.random, [0x6a9e3c, 0x8a6340, 0xd8452e, 0xffb040]), roughness: .7 }));
     m.castShadow = true; stage.add(m);
     const a0 = i / 7 * Math.PI * 2, rad = rand(1.3, 2.1), y0 = rand(.3, 2.2), sp = rand(.25, .45);
-    stageAnim.push(t => { const a = a0 + t * sp; m.position.set(Math.cos(a) * rad, y0 + Math.sin(t * 1.3 + i) * .15, Math.sin(a) * rad - .3); m.rotation.set(t * 1.1 + i, t * .8, 0); });
+    stageAnim.push(t => { const a = a0 + t * sp; m.position.set(Math.cos(a) * rad, y0 + Math.sin(t * 1.3 + i) * .15, Math.sin(a) * rad * .55 - 1.1); /* a flattened orbit BEHIND him: never between him and the camera */ m.rotation.set(t * 1.1 + i, t * .8, 0); });
   }
   // drifting golden motes
   const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 120 * 3 }, (_, k) => k % 3 === 1 ? rand(0, 4) : rand(-4, 4)), 3)),
@@ -1220,6 +1220,7 @@ stage.add(launcher); // the launcher starts on the stage with him
 
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
+const SEL = { yaw: .95 }; // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 let selIdx = 0;
 try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
@@ -1246,6 +1247,7 @@ loadChar(CHARS[selIdx]).then(() => {
 // flattened (stripRoot(clip, true)): the clip lifts them .85 m, which on top of the real jump read as floating.
 const FLIP = { from: .36, to: .9, speed: 1.4 }; FLIP.dur = (FLIP.to - FLIP.from) / FLIP.speed;
 let runPhase = 0;
+const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
 function animate(dt, moveLocal, speed01) {
   if (!mixer) return;
   const lo = {}, up = {};
@@ -1279,7 +1281,9 @@ function animate(dt, moveLocal, speed01) {
   const rate = over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
   let sl = 0, su = 0;
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
-  runPhase = (runPhase + dt * (0.8 + speed01 * 1.25) * 2) % 1;
+  // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
+  // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
+  runPhase = (runPhase + dt * Math.max(.6, speed01 * RUN / STRIDE.len)) % 1;
   for (const n in act) {
     const A = act[n], d = A.lo.getClip().duration;
     A.lo.setEffectiveWeight(sl > 1e-4 ? W[n].lo / sl : (n === 'idle' ? 1 : 0));
@@ -1604,11 +1608,11 @@ function update(dt) {
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   camera.lookAt(_v.copy(camLook).addScaledVector(camF, CAM.ahead * z));
   selLights(selecting, dt);
-  if (selecting) { // the select stage: a close, slightly low front view (he reads heroic), very slow drift
-    P.yaw = 0;
+  if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
+    P.yaw = SEL.yaw; selRoot.rotation.y = SEL.yaw;
     const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.6 : 3.5, t = clock * .15;
     const sy = selRoot.position.y;
-    camera.position.set(.35 + Math.sin(t) * .25, sy + 1.05, back); camera.lookAt(portraitS ? 0 : -.6, sy + (portraitS ? .85 : 1.0), 0);
+    camera.position.set(.35 + Math.sin(t) * .25, sy + 1.25, back); camera.lookAt(portraitS ? 0 : 1.15, sy + (portraitS ? .85 : 1.0), 0); // landscape: look to his left so he stands left of the UI
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
   sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
@@ -1630,6 +1634,10 @@ camLook.set(player.pos.x, 1, player.pos.z);
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
-  update(dt);
+  update(DBG.dt || dt);
+  if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); renderer.render(stage, camera); } else renderer.render(scene, camera);
 });
+// a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
+const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+  play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
