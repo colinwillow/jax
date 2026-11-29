@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const BUILD = 4;
+const BUILD = 5;
 document.getElementById('build').textContent = BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -852,6 +852,7 @@ function rpgHold(right, fwd) {
 
 // ---------------------------------------------------------------- update
 const camYaw = 0; // fixed twin-stick camera looking +Z
+const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15 };
 const camF = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw)), camR = new THREE.Vector3(-camF.z, 0, camF.x);
 const raycaster = new THREE.Raycaster(), plane = new THREE.Plane();
 const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal = new THREE.Vector2();
@@ -965,8 +966,15 @@ function update(dt) {
   // camera: high three-quarter view, leading a little toward the aim
   const lead = aimNow ? aimW.clone().multiplyScalar(2.2) : wish.clone().multiplyScalar(1.2);
   camLook.set(damp(camLook.x, P.pos.x + lead.x, 4, dt), damp(camLook.y, P.pos.y + 1, 3, dt), damp(camLook.z, P.pos.z + lead.z, 4, dt));
-  const portrait = innerHeight > innerWidth;
-  const dist = portrait ? 19 : 15, hgt = portrait ? 15 : 12;
+  // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
+  // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
+  // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
+  const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight);
+  const portrait = innerHeight >= innerWidth;
+  const fov = portrait ? CAM.fov : CAM.landFov;
+  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
+  const dist = CAM.dist * z, hgt = CAM.hgt * z;
   camPos.copy(camLook).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
