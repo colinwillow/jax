@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 29;
+const BUILD = 30;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -24,8 +24,8 @@ renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9cc4e4);
-scene.fog = new THREE.Fog(0x9cc4e4, 45, 110);
+scene.background = new THREE.Color(0xc8dcf8);
+scene.fog = new THREE.Fog(0xc8dcf8, 45, 110); // fog colour from Korajin's DAY sky preset
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
 
 const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a4a32, .8); scene.add(hemi);
@@ -60,13 +60,22 @@ function selLights(on, dt) {
   scene.fog.near = fn - (fn - 8) * selK; scene.fog.far = ff - (ff - 30) * selK;
   renderer.toneMappingExposure = 1.05 + .15 * selK;
 }
-const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
 sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-const SUN_OFF = new THREE.Vector3(-18, 34, -12);
+// THE SKY: Korajin's painted sunset panorama (images/sky_sunset.webp = korajin images/hdri_game.webp) is the background AND the image
+// light (prefiltered). Its painted sun sits at u .272 / ~18 deg up (Korajin's RWSKY.DAY), so the sun light comes from there.
+const SKY = { file: './images/sky_sunset.webp', env: .65, u: .272, el: 18 * Math.PI / 180 };
+const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE.Vector3(Math.cos(ph) * Math.cos(SKY.el), Math.sin(SKY.el), Math.sin(ph) * Math.cos(SKY.el)).multiplyScalar(45); })();
+new THREE.TextureLoader().load(SKY.file, t => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t; stage.background = t; if (stageSky) stageSky.visible = false; // the select stage shows the painted sky too
+  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose();
+  scene.environment = env; scene.environmentIntensity = SKY.env; stage.environment = env; stage.environmentIntensity = SKY.env;
+});
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
@@ -1176,6 +1185,7 @@ function useChar(id) {
 // striped balloon drifts behind, big soft clouds cross a warm golden sky, a few cubes orbit him. Own lights; rendered instead of
 // the game scene while `selecting`.
 const stage = new THREE.Scene();
+var stageSky = null;
 stage.environment = scene.environment; stage.environmentIntensity = .6;
 stage.fog = new THREE.Fog(0xbfd8ee, 18, 70);
 const selRoot = new THREE.Group(); stage.add(selRoot);
@@ -1192,7 +1202,7 @@ const stageAnim = [];
       gl_FragColor = vec4(pow(c, vec3(2.2)), 1.);
       #include <colorspace_fragment>
     }` }));
-  stage.add(sky);
+  stage.add(sky); stageSky = sky;
   // lights: warm key, cool rim, golden fill, soft sky
   stage.add(new THREE.HemisphereLight(0xcfe4ff, 0x8a6a48, .9));
   const key = new THREE.DirectionalLight(0xffe6c8, 2.6); key.position.set(-3, 6, 5); key.castShadow = true;
@@ -1295,6 +1305,8 @@ const FLIP = { from: .36, to: .9, speed: 1.4 }; FLIP.dur = (FLIP.to - FLIP.from)
 // IN THE AIR (his, build 29: "he's just doing a pose"): a jump is under a second of air, and .45 s of it was the take-off clip, so
 // the 3.6 s Floating loop never got going. Now the take-off clip is a flash and the loop plays fast enough to read as motion.
 const AIR = { jumpFor: .12, floatSpeed: 1.8 };
+// lean: radians per (m/s^2) of acceleration along his facing, a constant forward lean at full run, bank per (rad/s x speed) of turning
+const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipMax: .16 };
 let runPhase = 0;
 const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
 function animate(dt, moveLocal, speed01) {
@@ -1496,11 +1508,15 @@ function rpgHold(right, fwd) {
 // ---------------------------------------------------------------- update
 let camYaw = 0; // the camera's heading (+Z at 0); turned by the right stick in ORBIT controls
 // CONTROLS: 'orbit' = Korajin's right stick (sideways turns the camera, up aims + fires down it); 'twin' = the right stick aims anywhere
-const CTRL = { mode: 'orbit', dead: .22, curve: 1.6, rate: 2.8, upAt: .35 };
+const CTRL = { mode: 'orbit', dead: .22, curve: 1.6, rate: 2.8, upAt: .35, inv: false };
+try { CTRL.inv = localStorage.getItem('jax.inv') === '1'; } catch (e) {}
 try { const m = localStorage.getItem('jax.ctrl'); if (m === 'twin' || m === 'orbit') CTRL.mode = m; } catch (e) {}
 const ctrlBtn = document.getElementById('ctrl');
-function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
-setCtrl(CTRL.mode);
+const invBtn = document.getElementById('inv');
+function setInv(v) { CTRL.inv = v; invBtn.classList.toggle('on', v); try { localStorage.setItem('jax.inv', v ? '1' : '0'); } catch (e) {} }
+invBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setInv(!CTRL.inv); });
+function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); invBtn.style.display = m === 'orbit' ? '' : 'none'; try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
+setCtrl(CTRL.mode); setInv(CTRL.inv);
 ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
 const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
@@ -1525,7 +1541,7 @@ function update(dt) {
   readInput();
   if (selecting) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player;
-  camYaw -= (input.turn || 0) * CTRL.rate * dt; // stick right swings the view right (build 28: was inverted)
+  camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
@@ -1614,6 +1630,8 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
+  if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
+  if (!P.grounded) P.lastVy = P.vel.y;
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; } else P.air += dt;
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
   if (P.pos.y < -20) { P.pos.set(0, 4, -6); P.vel.set(0, 0, 0); }
@@ -1634,6 +1652,17 @@ function update(dt) {
   // drive the model
   root.position.copy(P.pos);
   root.rotation.y = P.yaw;
+  // WEIGHT: he leans into speeding up / slowing down and banks into turns, and dips on a landing (all damped, all small)
+  if (model && !selecting) {
+    const fxl = Math.sin(P.yaw), fzl = Math.cos(P.yaw);
+    const ax = (P.vel.x - (P.pvx ?? P.vel.x)) / dt, az = (P.vel.z - (P.pvz ?? P.vel.z)) / dt; P.pvx = P.vel.x; P.pvz = P.vel.z;
+    const yr = Math.atan2(Math.sin(P.yaw - (P.pyaw ?? P.yaw)), Math.cos(P.yaw - (P.pyaw ?? P.yaw))) / dt; P.pyaw = P.yaw;
+    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && P.rollT <= 0 && P.swingT >= SWING.dur ? 1 : 0;
+    P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
+    P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
+    P.dip = damp(P.dip || 0, 0, 9, dt);
+    model.rotation.set(P.leanF, 0, P.bank); model.position.y = -P.dip;
+  }
   const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
   const sp = clamp(hv.length() / RUN, 0, 1);
   // velocity in his own frame: x = his left, y = his forward
@@ -1723,7 +1752,8 @@ renderer.setAnimationLoop(() => {
 // ACCENTS, BLOOM on the bright things only, and a GRADE (saturation + contrast, a touch warm). In both looks every surface is MATTE
 // (his, build 28: "everything's kind of glossy"): roughness >= MATTE.rough, metalness <= MATTE.metal.
 const LOOK = { mode: 'style', bloom: { strength: .6, radius: .35, threshold: 2.2 }, grade: { sat: 1.22, con: 1.08, warm: .025 } };
-const MATTE = { rough: .82, metal: .12 };
+const MATTE = { rough: .85, metal: .05 };
+const SPEC = { value: .12 }; // how much specular (the white sheen at glancing angles) survives: 0 = pure matte paint
 const RIM = { value: .38 };
 try { const m = localStorage.getItem('jax.look2'); if (m === 'plain' || m === 'style') LOOK.mode = m; } catch (e) {}
 // the RIM goes on CHARACTERS only: on the ground (seen at a grazing angle) it lit every pixel and fogged the whole frame
@@ -1732,16 +1762,18 @@ function styleMat(m, rim) {
   m.userData.styled = 1;
   m.roughness = Math.max(m.roughness, MATTE.rough); m.metalness = Math.min(m.metalness, MATTE.metal);
   if (m.roughnessMap) m.roughness = 1;
-  m.needsUpdate = true;
-  if (!rim) return;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     prev && prev.call(m, sh, r);
-    sh.uniforms.uRim = RIM;
-    sh.fragmentShader = 'uniform float uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+    sh.uniforms.uRim = RIM; sh.uniforms.uSpec = SPEC;
+    let f = 'uniform float uRim; uniform float uSpec;\n' + sh.fragmentShader;
+    f = f.replace('#include <aomap_fragment>', 'reflectedLight.directSpecular *= uSpec; reflectedLight.indirectSpecular *= uSpec;\n#include <aomap_fragment>');
+    if (rim) f = f.replace('#include <opaque_fragment>',
       'float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.8);\n outgoingLight += vec3(1.0, .92, .8) * rimF * uRim;\n#include <opaque_fragment>');
+    sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'jaxrim';
+  m.customProgramCacheKey = () => rim ? 'jaxrim' : 'jaxmatte';
+  m.needsUpdate = true;
   m.needsUpdate = true;
 }
 function styleTree(r) { r.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => styleMat(m, !!o.isSkinnedMesh)); }); }
