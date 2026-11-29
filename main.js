@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 17;
+const BUILD = 18;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1029,7 +1029,14 @@ function moveAxis(ax, d) {
 }
 
 // ---------------------------------------------------------------- the character
-const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep'];
+const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float'];
+// TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
+// The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
+// FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
+const LOWER = /(Hips|UpLeg|Leg|Foot|ToeBase)\.(position|quaternion|scale)$/;
+// each of the 8 run sectors as a mix of the four plain leg runs
+const LEGMIX = { run_f: { legs_f: 1 }, run_fl: { legs_f: .5, legs_l: .5 }, run_l: { legs_l: 1 }, run_bl: { legs_b: .5, legs_l: .5 },
+  run_b: { legs_b: 1 }, run_br: { legs_b: .5, legs_r: .5 }, run_r: { legs_r: 1 }, run_fr: { legs_f: .5, legs_r: .5 } };
 const RUNS = ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr']; // every 45 deg, counter-clockwise from forward (+X is his LEFT)
 let mixer = null; const act = {}; const W = {};
 let model = null, shoulderR = null, spine2 = null;
@@ -1088,12 +1095,16 @@ function loadChar(def) {
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
       if (!c) { console.warn(def.id, 'missing clip', name); continue; }
-      const a = rec.mixer.clipAction(stripRootXZ(c, name === 'flip'));
-      a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
-      if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
-      rec.act[name] = a; rec.W[name] = 0;
+      const full = stripRootXZ(c, name === 'flip' || name === 'float');
+      const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
+      const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
+      for (const a of [pair.lo, pair.up]) {
+        a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
+        if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+      }
+      rec.act[name] = pair; rec.W[name] = { lo: 0, up: 0 };
     }
-    rec.W.idle = 1;
+    rec.W.idle = { lo: 1, up: 1 };
     RECS[def.id] = rec; ok(rec);
   }, undefined, fail));
 }
@@ -1139,33 +1150,47 @@ const FLIP = { from: .36, to: .9, speed: 1.4 }; FLIP.dur = (FLIP.to - FLIP.from)
 let runPhase = 0;
 function animate(dt, moveLocal, speed01) {
   if (!mixer) return;
-  const T = {}; for (const n in act) T[n] = 0;
+  const lo = {}, up = {};
   const P = player;
-  let over = null, overT = 0, overSpeed = 1;
+  let over = null, overT = 0;
   if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
   else if (!P.grounded && P.jumpT < 0.45) { over = 'jump'; overT = P.jumpT + .05; }
-  else if (!P.grounded && P.air > .12) over = 'fall';
+  else if (!P.grounded && P.air > .12) over = 'float';
   else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
-  if (over) T[over] = 1;
+  // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
+  // he is aiming or has just shot
+  const shooting = P.aimNow || input.firing || P.fireCd > -.4;
+  const holdUp = !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  if (over) lo[over] = 1;
   else {
-    // 8-way strafe blend around the facing direction, against idle
+    // 8-way around the facing: the plain leg runs carry the legs
     const ang = Math.atan2(moveLocal.x, moveLocal.y); // 0 = forward, +90 = his left
     let f = ((ang / (Math.PI / 4)) % 8 + 8) % 8; const a0 = Math.floor(f) % 8, a1 = (a0 + 1) % 8; f -= Math.floor(f);
-    T[RUNS[a0]] = (1 - f) * speed01; T[RUNS[a1]] += f * speed01; T.idle = 1 - speed01;
+    for (const [sec, w] of [[RUNS[a0], (1 - f) * speed01], [RUNS[a1], f * speed01]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m;
+    lo.idle = 1 - speed01;
+    if (holdUp) { up[RUNS[a0]] = (1 - f) * speed01; up[RUNS[a1]] = (up[RUNS[a1]] || 0) + f * speed01; up.idle = 1 - speed01; }
   }
-  // smooth the weights, then normalise so they sum to one (a zero sum would show the bind pose)
-  let sum = 0;
-  for (const n in act) { W[n] = damp(W[n], T[n] || 0, over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12, dt); sum += W[n]; }
+  if (over && holdUp) { // the legs do the move, the arms keep the launcher
+    if (over === 'jump' || over === 'land') up[over] = 1; else up.idle = 1;
+  }
+  if (!holdUp) Object.assign(up, lo); // whole body together
+  P.holdUp = holdUp;
+  // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
+  const rate = over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
+  let sl = 0, su = 0;
+  for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
   runPhase = (runPhase + dt * (0.8 + speed01 * 1.25) * 2) % 1;
   for (const n in act) {
-    const a = act[n], w = sum > 1e-4 ? W[n] / sum : (n === 'idle' ? 1 : 0);
-    a.setEffectiveWeight(w);
-    const d = a.getClip().duration;
-    if (RUNS.includes(n)) a.time = runPhase * d;
-    else if (n === over && overT >= 0) a.time = Math.min(d - 1e-3, overT * overSpeed);
-    else if (n === 'idle' || n === 'fall') a.time = (a.time + dt) % d;
+    const A = act[n], d = A.lo.getClip().duration;
+    A.lo.setEffectiveWeight(sl > 1e-4 ? W[n].lo / sl : (n === 'idle' ? 1 : 0));
+    A.up.setEffectiveWeight(su > 1e-4 ? W[n].up / su : (n === 'idle' ? 1 : 0));
+    let t = A.lo.time;
+    if (RUNS.includes(n) || n.startsWith('legs_')) t = runPhase * d;
+    else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
+    else if (n === 'idle' || n === 'float') t = (t + dt) % d;
+    A.lo.time = A.up.time = t;
   }
   mixer.update(0);
 }
@@ -1329,7 +1354,7 @@ function update(dt) {
   const P = player;
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
-  let aimNow = false;
+  let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
   else if (mouse.active && pads.R.id === null && pads.L.id === null) {
     raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
@@ -1337,6 +1362,7 @@ function update(dt) {
     const hit = raycaster.ray.intersectPlane(plane, _v);
     if (hit) { aimW.set(hit.x - P.pos.x, 0, hit.z - P.pos.z); if (aimW.lengthSq() > .01) { aimW.normalize(); aimNow = true; } }
   }
+  P.aimNow = aimNow;
   // facing: the aim when aiming, else where he runs
   let faceYaw = P.yaw;
   if (aimNow) faceYaw = Math.atan2(aimW.x, aimW.z);
@@ -1454,7 +1480,7 @@ function update(dt) {
     launcher.rotation.set(-th - P.recoil * .25, P.yaw, 0, 'YXZ');
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
     pick.visible = P.swingT < SWING.dur + .05;
-    if (launcher.visible) rpgHold(right, new THREE.Vector3(fx, 0, fz));
+    if (launcher.visible && P.holdUp) rpgHold(right, new THREE.Vector3(fx, 0, fz)); // floating in the air (not shooting): hands free, the tube rides the shoulder
   } else { launcher.visible = false; pick.visible = false; }
 
   // camera: high three-quarter view, leading a little toward the aim
