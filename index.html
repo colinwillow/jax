@@ -22,6 +22,13 @@
   #wswap .slot { width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 16px; opacity: .38; transition: opacity .12s, background .12s; }
   #wswap .slot.on { opacity: .95; background: rgba(255,255,255,.16); }
   #wswap svg { width: 30px; height: 18px; fill: #fff; stroke: #fff; }
+  /* the camera toggle mirrors the weapon pill, above the left thumb */
+  #cam { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34%); z-index: 6;
+    width: 48px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,14,10,.22); border: 1px solid rgba(255,255,255,.22); touch-action: none; }
+  #cam svg { width: 24px; height: 24px; fill: rgba(255,255,255,.6); }
+  #cam.on { background: rgba(255,255,255,.16); } #cam.on svg { fill: rgba(255,255,255,.95); }
+  body.selecting #cam { display: none; }
   #fuel { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%); width: 34vw; max-width: 260px; height: 8px;
     border-radius: 5px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.3); z-index: 5; pointer-events: none; }
   #fuel > div { height: 100%; width: 100%; border-radius: 4px; background: #6fd8ff; }
@@ -64,12 +71,13 @@
 </head>
 <body>
 <div id="load">JAX loading…</div>
-<div id="build">BUILD 16</div>
+<div id="build">BUILD 17</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="wswap" aria-label="swap weapon">
   <div class="slot on" data-w="rpg"><svg viewBox="0 0 48 24"><path d="M4 10h26v4H4z M30 8.5c5 0 9 1.6 13 3.5c-4 1.9-8 3.5-13 3.5z M12 14h3v5h-3z M18 6h4v4h-4z"/></svg></div>
   <div class="slot" data-w="grenade"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6.5" ry="7.5"/><path d="M9.5 4.5h5v3h-5z M14 5.5c3-2 5.5-1 6.5 1" stroke-width="1.6" fill="none"/></svg></div>
 </div>
+<div id="cam" aria-label="camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4" fill="rgba(10,14,10,.6)"/></svg></div>
 <div id="fuel" style="display:none"><div></div><span>JET</span></div>
 <div id="pads"><div class="pad" id="padL"><div class="knob"></div></div><div class="pad fire" id="padR"><div class="knob"></div></div></div>
 <div id="hint">LEFT thumb: move · tap = jump · flick = roll &nbsp;|&nbsp; RIGHT thumb: hold = aim + fire (grenade: release throws) · flick = pickaxe · tap = jump<br>blue rings = JETPACK: jump, then press and HOLD a stick to fly</div>
@@ -88,6 +96,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=16"></script>
+<script type="module" src="./main.js?v=17"></script>
 </body>
 </html>

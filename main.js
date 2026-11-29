@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 16;
+const BUILD = 17;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -739,14 +739,18 @@ function throwVel(from, to, out) { // a lob that lands on `to`: the flight is lo
   return out.set(dx / T, (to.y - from.y + .5 * NADE_G * T * T) / T, dz / T);
 }
 const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();
+const NADE_SMOOTH = 7; // how fast the landing ring follows the thumb (lower = more drag)
+const nadeOff = new THREE.Vector2(); let nadeShown = false;
 function handPos(out) { const P = player; return out.set(P.pos.x, P.pos.y + 1.6, P.pos.z).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), .3); }
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
   const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && Math.hypot(pads.R.x, pads.R.y) > .3;
   const showMouse = weapon() === 'grenade' && mouse.active && pads.R.id === null && pads.L.id === null && aimNow;
-  if (showPad) { // stick push = distance, 3 .. 18 m
-    const m = clamp((Math.hypot(pads.R.x, pads.R.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
-    nadeTarget.set(P.pos.x + aimW.x * dist, 0, P.pos.z + aimW.z * dist);
+  if (showPad) { // stick push = distance, 3 .. 18 m, eased (fine control near), and the landing point DRAGS after the thumb
+    const m = Math.pow(clamp((Math.hypot(pads.R.x, pads.R.y) - .3) / .7, 0, 1), 1.4), dist = 3 + m * 15;
+    const rx = aimW.x * dist, rz = aimW.z * dist;
+    if (!nadeShown) nadeOff.set(rx, rz); else { nadeOff.x = damp(nadeOff.x, rx, NADE_SMOOTH, dt); nadeOff.y = damp(nadeOff.y, rz, NADE_SMOOTH, dt); }
+    nadeTarget.set(P.pos.x + nadeOff.x, 0, P.pos.z + nadeOff.y);
   } else if (showMouse) {
     raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
     plane.set(new THREE.Vector3(0, 1, 0), 0); raycaster.ray.intersectPlane(plane, nadeTarget);
@@ -763,9 +767,13 @@ function grenadeAim(dt, aimNow) {
     pa.needsUpdate = true; arc.computeLineDistances(); arc.visible = true;
     mark.position.set(nadeTarget.x, nadeTarget.y + .06, nadeTarget.z); mark.visible = true;
   } else { arc.visible = false; mark.visible = false; }
+  const wasShown = nadeShown; nadeShown = showPad;
   if (throwReq.z) {
     const ok = weapon() === 'grenade' && nadeCd <= 0 && P.rollT <= 0;
-    if (ok && throwReq.z === 1) { // the pad came off: use the last aim it showed
+    if (ok && throwReq.z === 1 && wasShown) { // the pad came off: throw exactly where the (smoothed) arc was showing
+      nadeTarget.set(P.pos.x + nadeOff.x, 0, P.pos.z + nadeOff.y); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+      P.yaw = Math.atan2(nadeOff.x, nadeOff.y);
+    } else if (ok && throwReq.z === 1) { // a quick release that never showed an arc: from the stick
       const m = clamp((Math.hypot(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
       const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).normalize();
       P.yaw = Math.atan2(dir.x, dir.z);
@@ -966,11 +974,16 @@ function readInput() {
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, dashes: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 // back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
-const RUN = 6.2, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .55;
+const RUN = 6.8, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .5;
+// GROUND / AIR FEEL, after Korajin's MOVE table: speed is ACCELERATED to (not lerped), with a short GATHER from a standing start; on
+// the ground the part of the velocity that is not where the stick asks dies fast (GRIP: no ice-skating round corners); a stop is a
+// hard DRAG; in the air the push is weaker and the body keeps its momentum. Falling is heavier than rising (snappy arcs, no float);
+// a jump pressed just before landing is kept (BUFFER), and a jump just after running off an edge still counts (COYOTE).
+const MV = { acc: 46, drag: 52, push0: .45, pushT: .18, grip: 18, airAcc: 16, airDrag: 1.2, fallK: 1.35, buffer: .13, coyote: .12, face: 18, faceRun: 13 };
 const root = new THREE.Group(); scene.add(root);
 
 // solids overlapping an AABB: static boxes + voxel cells
@@ -1295,7 +1308,16 @@ function rpgHold(right, fwd) {
 
 // ---------------------------------------------------------------- update
 const camYaw = 0; // fixed twin-stick camera looking +Z
-const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15 };
+const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1 };
+// the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
+// yaw, so the sticks still mean the same directions on screen
+const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1 }, close: { fov: 55, landFov: 46, dist: 9.5, hgt: 5.2, lead: 1.1, look: 1.35 } };
+let camMode = 'top';
+try { if (localStorage.getItem('jax.cam') === 'close') camMode = 'close'; } catch (e) {}
+const cbtn = document.getElementById('cam');
+function setCam(m) { camMode = m; Object.assign(CAM, CAMS[m]); cbtn.classList.toggle('on', m === 'close'); try { localStorage.setItem('jax.cam', m); } catch (e) {} }
+setCam(camMode);
+cbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCam(camMode === 'top' ? 'close' : 'top'); });
 const camF = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw)), camR = new THREE.Vector3(-camF.z, 0, camF.x);
 const raycaster = new THREE.Raycaster(), plane = new THREE.Plane();
 const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal = new THREE.Vector2();
@@ -1322,12 +1344,14 @@ function update(dt) {
   if (P.rollT > 0) faceYaw = Math.atan2(P.rollDir.x, P.rollDir.z);
   if (P.swingT < SWING.dur) faceYaw = Math.atan2(P.swingDir.x, P.swingDir.z);
   let dy = faceYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : 16) * dt));
+  P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow ? MV.face : MV.faceRun) * dt));
 
   // jump / double jump (a flip) / roll
-  if (input.jump) {
-    if (P.grounded || P.air < .1) { P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); }
-    else if (P.jumps < 2) { P.vel.y = FLIPV; P.jumps = 2; P.flipT = 0; }
+  if (input.jump) P.jumpBuf = MV.buffer;
+  if (P.jumpBuf > 0) {
+    P.jumpBuf -= dt;
+    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); }
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; P.flipT = 0; }
   }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
@@ -1353,10 +1377,26 @@ function update(dt) {
   const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN);
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(13 * Math.max(.3, P.rollT / ROLLT)); }
-  const k = P.rollT > 0 ? 30 : P.grounded ? 14 : (P.blastT > 0 ? .4 : JET.on ? 6 : 4.5);
-  P.vel.x = damp(P.vel.x, target.x, k, dt); P.vel.z = damp(P.vel.z, target.z, k, dt);
+  if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
+  else {
+    const asking = target.lengthSq() > .01;
+    P.pushT = asking ? P.pushT + dt : 0;
+    const gather = MV.push0 + (1 - MV.push0) * clamp(P.pushT / MV.pushT, 0, 1);
+    const air = !P.grounded, blast = P.blastT > 0;
+    const acc = air ? (blast ? MV.airAcc * .25 : JET.on ? MV.airAcc * 1.4 : MV.airAcc) : (asking ? MV.acc * gather : MV.drag);
+    if (air && !asking) { const f = Math.exp(-MV.airDrag * dt); P.vel.x *= f; P.vel.z *= f; }
+    else { // step the velocity toward the target by at most acc * dt
+      const dx = target.x - P.vel.x, dz = target.z - P.vel.z, dl = Math.hypot(dx, dz), st = acc * dt;
+      if (dl <= st) { P.vel.x = target.x; P.vel.z = target.z; } else { P.vel.x += dx / dl * st; P.vel.z += dz / dl * st; }
+    }
+    if (!air && asking) { // GRIP: kill the sideways part
+      const tl = Math.hypot(target.x, target.z), ux = target.x / tl, uz = target.z / tl, along = P.vel.x * ux + P.vel.z * uz;
+      const sx = P.vel.x - ux * along, sz = P.vel.z - uz * along, f = Math.exp(-MV.grip * dt);
+      P.vel.x = ux * along + sx * f; P.vel.z = uz * along + sz * f;
+    }
+  }
   P.blastT -= dt;
-  P.vel.y -= GRAV * dt;
+  P.vel.y -= GRAV * dt * (P.vel.y < 0 && !JET.on ? MV.fallK : 1);
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3)) && !P.grounded && JET.fuel > 0 && P.rollT <= 0;
   if (jetOn) {
@@ -1418,8 +1458,8 @@ function update(dt) {
   } else { launcher.visible = false; pick.visible = false; }
 
   // camera: high three-quarter view, leading a little toward the aim
-  const lead = aimNow ? aimW.clone().multiplyScalar(2.2) : wish.clone().multiplyScalar(1.2);
-  camLook.set(damp(camLook.x, P.pos.x + lead.x, 4, dt), damp(camLook.y, P.pos.y + 1, 3, dt), damp(camLook.z, P.pos.z + lead.z, 4, dt));
+  const lead = aimNow ? aimW.clone().multiplyScalar(CAM.lead) : wish.clone().multiplyScalar(CAM.lead * .55);
+  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
   // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
