@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 22;
+const BUILD = 23;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1435,10 +1435,12 @@ function rpgHold(right, fwd) {
 
 // ---------------------------------------------------------------- update
 const camYaw = 0; // fixed twin-stick camera looking +Z
-const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1 };
+const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
 // yaw, so the sticks still mean the same directions on screen
-const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1 }, close: { fov: 55, landFov: 46, dist: 9.5, hgt: 5.2, lead: 1.1, look: 1.35 } };
+// close (his, build 23): LOW behind him and looking AHEAD of him (`ahead` m up the screen), so he sits low in the frame and the view
+// runs out toward the horizon
+const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 }, close: { fov: 58, landFov: 48, dist: 10, hgt: 3.1, lead: 1.1, look: 1.2, ahead: 4.5 } };
 let camMode = 'top';
 try { if (localStorage.getItem('jax.cam') === 'close') camMode = 'close'; } catch (e) {}
 const cbtn = document.getElementById('cam');
@@ -1600,7 +1602,7 @@ function update(dt) {
   camPos.copy(camLook).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
-  camera.lookAt(camLook);
+  camera.lookAt(_v.copy(camLook).addScaledVector(camF, CAM.ahead * z));
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low front view (he reads heroic), very slow drift
     P.yaw = 0;
