@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
-const BUILD = 19;
+const BUILD = 20;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1115,11 +1115,102 @@ function useChar(id) {
   model = rec.scene; mixer = rec.mixer; shoulderR = rec.shoulderR; spine2 = rec.spine2;
   for (const o of [act, W, B]) for (const k in o) delete o[k];
   Object.assign(act, rec.act); Object.assign(W, rec.W); Object.assign(B, rec.B);
-  root.add(model);
+  (selecting ? selRoot : root).add(model);
   if (rec.pick && B.RightHand) { B.RightHand.add(pick); pick.quaternion.copy(rec.pick.q); pick.scale.copy(rec.pick.s); pick.position.copy(rec.pick.p); }
   charId = id; try { localStorage.setItem('jax.char', id); } catch (e) {}
   selName.textContent = rec.def.name;
 }
+
+// ---------------------------------------------------------------- THE SELECT STAGE: its own little sky world (the icon's world)
+// He stands on a floating voxel island with a glow ring; more grass-topped islands hang at three depths (one with a waterfall), a
+// striped balloon drifts behind, big soft clouds cross a warm golden sky, a few cubes orbit him. Own lights; rendered instead of
+// the game scene while `selecting`.
+const stage = new THREE.Scene();
+stage.environment = scene.environment; stage.environmentIntensity = .6;
+stage.fog = new THREE.Fog(0xbfd8ee, 18, 70);
+const selRoot = new THREE.Group(); stage.add(selRoot);
+const stageAnim = [];
+{
+  // sky dome
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec3 vP; void main(){ float y = vP.y;
+      vec3 top = vec3(.16,.38,.78), mid = vec3(.45,.68,.95), hor = vec3(1.,.83,.62);
+      vec3 c = mix(hor, mid, smoothstep(-.05,.28,y)); c = mix(c, top, smoothstep(.28,.85,y));
+      float sun = max(0., dot(vP, normalize(vec3(.55,.32,-.75))));
+      c += vec3(1.,.78,.45) * (pow(sun, 6.) * .55 + pow(sun, 60.) * 1.4);
+      gl_FragColor = vec4(c, 1.); }` }));
+  stage.add(sky);
+  // lights: warm key, cool rim, golden fill, soft sky
+  stage.add(new THREE.HemisphereLight(0xcfe4ff, 0x8a6a48, .9));
+  const key = new THREE.DirectionalLight(0xffe6c8, 2.6); key.position.set(-3, 6, 5); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 20 }); key.shadow.bias = -.0005;
+  const rim = new THREE.DirectionalLight(0xbfe4ff, 3.4); rim.position.set(3, 4, -5);
+  const fill = new THREE.DirectionalLight(0xffc48a, .9); fill.position.set(4, 1, 3);
+  stage.add(key, rim, fill);
+  // voxel islands: one InstancedMesh of cubes, coloured per cube (grass caps, dirt, stone)
+  const cube = new THREE.BoxGeometry(1, 1, 1);
+  const vox = new THREE.InstancedMesh(cube, new THREE.MeshStandardMaterial({ roughness: .9 }), 6000);
+  vox.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
+  vox.castShadow = vox.receiveShadow = true; let nv = 0;
+  const M = new THREE.Matrix4(), C = new THREE.Color();
+  const put = (x, y, z, sz, hex, amt = .06) => { if (nv >= 6000) return; M.makeScale(sz, sz, sz).setPosition(x, y, z); vox.setMatrixAt(nv, M); C.setHex(hex).offsetHSL(0, 0, (Math.random() - .5) * amt * 2); vox.setColorAt(nv, C); nv++; };
+  function island(cx, cy, cz, r, sz, depth) { // a grass-topped disc that tapers down to a point of dirt and stone
+    for (let x = -r; x <= r; x += sz) for (let z = -r; z <= r; z += sz) {
+      const d = Math.hypot(x, z); if (d > r) continue;
+      const edge = 1 - d / r, h = Math.max(1, Math.round((edge * depth + Math.random() * depth * .35) / sz));
+      put(cx + x, cy, cz + z, sz, Math.random() < .15 ? 0x7fb04a : 0x6a9e3c);
+      if (Math.random() < .12 && edge > .25) put(cx + x, cy + sz, cz + z, sz, 0x79ab45);
+      for (let k = 1; k <= h; k++) put(cx + x, cy - k * sz, cz + z, sz, k < 2 ? 0x8a6340 : k < h * .6 ? 0x7a5636 : 0x77736c);
+    }
+  }
+  island(0, -.25, 0, 1.75, .5, 3.5);                        // HIS island (top face at y = 0)
+  const far = [[-7, 1.5, -9, 2.5, .5, 4], [8.5, 3.5, -14, 3, .5, 5], [-15, 6, -26, 4.5, 1, 7], [17, -1, -22, 3.5, 1, 6],
+    [-4, 9, -38, 6, 1, 9], [24, 10, -44, 5, 1, 8], [-28, 2, -40, 5, 1, 8], [4, -6, -18, 2.5, .5, 4]];
+  for (const f of far) island(...f);
+  // a ruined tower on one far island, and a waterfall off another
+  for (let y = 0; y < 9; y++) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (!(y > 6 && Math.random() < .5)) put(-15 + dx, 7 + y, -26 + dz, 1, 0x9a948a);
+  vox.count = nv; selRoot.parent.add(vox);
+  const fallMat = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: .75, fog: true });
+  const fall = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 14), fallMat); fall.position.set(8.5 - 3, 3.5 - 7, -14 + .2); stage.add(fall);
+  stageAnim.push(t => { fallMat.opacity = .6 + Math.sin(t * 9) * .08; });
+  // the glow ring at his feet
+  const ringM = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false });
+  const r = new THREE.Mesh(new THREE.RingGeometry(.62, .72, 48), ringM); r.rotation.x = -Math.PI / 2; r.position.y = .02; stage.add(r);
+  stageAnim.push(t => { ringM.opacity = .55 + Math.sin(t * 2.2) * .2; });
+  // a striped hot-air balloon, bobbing
+  const bal = new THREE.Group();
+  const stripes = 12;
+  for (let i = 0; i < stripes; i++) {
+    const g = new THREE.SphereGeometry(2.2, 4, 18, i / stripes * Math.PI * 2, Math.PI * 2 / stripes); g.scale(1, 1.18, 1);
+    bal.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf2efe6 : 0xd8452e, roughness: .7 })));
+  }
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(1, .7, 1), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 1 })); basket.position.y = -3.6; bal.add(basket);
+  bal.position.set(9, 9, -20); stage.add(bal);
+  stageAnim.push(t => { bal.position.y = 9 + Math.sin(t * .5) * .6; bal.position.x = 9 + Math.sin(t * .08) * 3; });
+  // clouds: big soft billboards drifting slowly across
+  for (let i = 0; i < 9; i++) {
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xffffff, transparent: true, opacity: .8, depthWrite: false, fog: true }));
+    const x0 = rand(-50, 50), y = rand(-4, 16), z = rand(-60, -25), sc = rand(10, 22);
+    c.scale.set(sc * 1.8, sc, 1); c.position.set(x0, y, z); stage.add(c);
+    stageAnim.push(t => { c.position.x = ((x0 + t * 1.2 + 60) % 120) - 60; });
+  }
+  // a few cubes orbiting him
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, .18), new THREE.MeshStandardMaterial({ color: pickOf(Math.random, [0x6a9e3c, 0x8a6340, 0xd8452e, 0xffb040]), roughness: .7 }));
+    m.castShadow = true; stage.add(m);
+    const a0 = i / 7 * Math.PI * 2, rad = rand(1.3, 2.1), y0 = rand(.3, 2.2), sp = rand(.25, .45);
+    stageAnim.push(t => { const a = a0 + t * sp; m.position.set(Math.cos(a) * rad, y0 + Math.sin(t * 1.3 + i) * .15, Math.sin(a) * rad - .3); m.rotation.set(t * 1.1 + i, t * .8, 0); });
+  }
+  // drifting golden motes
+  const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 120 * 3 }, (_, k) => k % 3 === 1 ? rand(0, 4) : rand(-4, 4)), 3)),
+    new THREE.PointsMaterial({ color: 0xffe0a0, size: .035, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  stage.add(motes);
+  stageAnim.push(t => { motes.rotation.y = t * .05; motes.position.y = Math.sin(t * .3) * .2; });
+}
+let stageT = 0;
+function updateStage(dt) { stageT += dt; for (const f of stageAnim) f(stageT); }
+stage.add(launcher); // the launcher starts on the stage with him
 
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
@@ -1136,6 +1227,7 @@ document.getElementById('selplay').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); audio();
   if (!model) return;
   selecting = false; document.body.classList.remove('selecting'); player.yaw = 0;
+  root.add(model); scene.add(launcher); // off the stage, into the world
 });
 document.body.classList.add('selecting');
 loadChar(CHARS[selIdx]).then(() => {
@@ -1504,10 +1596,11 @@ function update(dt) {
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   camera.lookAt(camLook);
   selLights(selecting, dt);
-  if (selecting) { // the select screen: a close front view, still
+  if (selecting) { // the select stage: a close, slightly low front view (he reads heroic), very slow drift
     P.yaw = 0;
-    const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.4 : 3.4;
-    camera.position.set(P.pos.x + .35, P.pos.y + 1.35, P.pos.z + back); camera.lookAt(P.pos.x + (portraitS ? 0 : -.55), P.pos.y + (portraitS ? .75 : .95), P.pos.z);
+    const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.6 : 3.5, t = clock * .15;
+    const sy = selRoot.position.y;
+    camera.position.set(.35 + Math.sin(t) * .25, sy + 1.05, back); camera.lookAt(portraitS ? 0 : -.6, sy + (portraitS ? .85 : 1.0), 0);
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
   sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
@@ -1530,5 +1623,5 @@ let last = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
   update(dt);
-  renderer.render(scene, camera);
+  if (selecting) { updateStage(dt); renderer.render(stage, camera); } else renderer.render(scene, camera);
 });
