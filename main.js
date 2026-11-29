@@ -4,8 +4,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
+import { EffectComposer } from './vendor/post/EffectComposer.js';
+import { RenderPass } from './vendor/post/RenderPass.js';
+import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
+import { OutputPass } from './vendor/post/OutputPass.js';
 
-const BUILD = 26;
+const BUILD = 27;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -771,10 +775,11 @@ const nadeOff = new THREE.Vector2(); let nadeShown = false;
 function handPos(out) { const P = player; return out.set(P.pos.x, P.pos.y + 1.6, P.pos.z).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), .3); }
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
-  const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && Math.hypot(pads.R.x, pads.R.y) > .3;
+  const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && (CTRL.mode === 'orbit' ? -pads.R.y > .3 : Math.hypot(pads.R.x, pads.R.y) > .3);
   const showMouse = weapon() === 'grenade' && mouse.active && pads.R.id === null && pads.L.id === null && aimNow;
   if (showPad) { // stick push = distance, 3 .. 18 m, eased (fine control near), and the landing point DRAGS after the thumb
-    const m = Math.pow(clamp((Math.hypot(pads.R.x, pads.R.y) - .3) / .7, 0, 1), 1.4), dist = 3 + m * 15;
+    const push = CTRL.mode === 'orbit' ? -pads.R.y : Math.hypot(pads.R.x, pads.R.y);
+    const m = Math.pow(clamp((push - .3) / .7, 0, 1), 1.4), dist = 3 + m * 15;
     const rx = aimW.x * dist, rz = aimW.z * dist;
     if (!nadeShown) nadeOff.set(rx, rz); else { nadeOff.x = damp(nadeOff.x, rx, NADE_SMOOTH, dt); nadeOff.y = damp(nadeOff.y, rz, NADE_SMOOTH, dt); }
     nadeTarget.set(P.pos.x + nadeOff.x, 0, P.pos.z + nadeOff.y);
@@ -963,7 +968,7 @@ function onUp(e) {
     const now = performance.now();
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
-    else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
+    else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120 && (CTRL.mode === 'twin' || nadeShown)) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
@@ -995,6 +1000,17 @@ function readInput() {
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && weapon() === 'rpg';
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
+  input.turn = 0;
+  if (CTRL.mode === 'orbit') {
+    // KORAJIN'S RIGHT STICK: sideways TURNS THE CAMERA (rate, curved, dead zone), held UP aims straight down the camera and fires;
+    // up + sideways = aim while turning. Flick = pickaxe and tap = jump are unchanged.
+    const rx = pads.R.x, up = -pads.R.y, ax = Math.abs(rx);
+    input.turn = ax > CTRL.dead ? Math.sign(rx) * Math.pow((ax - CTRL.dead) / (1 - CTRL.dead), CTRL.curve) : 0;
+    input.aiming = up > CTRL.upAt; input.aim.set(0, 1);
+    if (up > FIRE.at) { if (!pads.R.outT2) pads.R.outT2 = now; } else if (up < FIRE.at - .1) pads.R.outT2 = 0;
+    input.firing = up > FIRE.at && pads.R.outT2 && now - pads.R.outT2 > FIRE.wait && weapon() === 'rpg';
+  }
+  if (keys.KeyJ) input.turn = -1; if (keys.KeyL) input.turn = 1;
   if (mouse.active && pads.R.id === null && weapon() === 'rpg') input.firing = input.firing || mouse.down;
 }
 
@@ -1465,7 +1481,14 @@ function rpgHold(right, fwd) {
 }
 
 // ---------------------------------------------------------------- update
-const camYaw = 0; // fixed twin-stick camera looking +Z
+let camYaw = 0; // the camera's heading (+Z at 0); turned by the right stick in ORBIT controls
+// CONTROLS: 'orbit' = Korajin's right stick (sideways turns the camera, up aims + fires down it); 'twin' = the right stick aims anywhere
+const CTRL = { mode: 'orbit', dead: .22, curve: 1.6, rate: 2.8, upAt: .35 };
+try { const m = localStorage.getItem('jax.ctrl'); if (m === 'twin' || m === 'orbit') CTRL.mode = m; } catch (e) {}
+const ctrlBtn = document.getElementById('ctrl');
+function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
+setCtrl(CTRL.mode);
+ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
 const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
 // yaw, so the sticks still mean the same directions on screen
@@ -1480,7 +1503,7 @@ const cbtn = document.getElementById('cam');
 function setCam(m) { camMode = m; Object.assign(CAM, CAMS[m]); cbtn.classList.toggle('on', m === 'close'); try { localStorage.setItem('jax.cam', m); } catch (e) {} }
 setCam(camMode);
 cbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCam(camMode === 'top' ? 'close' : 'top'); });
-const camF = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw)), camR = new THREE.Vector3(-camF.z, 0, camF.x);
+const camF = new THREE.Vector3(0, 0, 1), camR = new THREE.Vector3(-1, 0, 0);
 const raycaster = new THREE.Raycaster(), plane = new THREE.Plane();
 const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal = new THREE.Vector2();
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
@@ -1489,6 +1512,8 @@ function update(dt) {
   readInput();
   if (selecting) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player;
+  camYaw += (input.turn || 0) * CTRL.rate * dt;
+  camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
   let aimNow = false; player.aimNow = false;
@@ -1666,8 +1691,61 @@ renderer.setAnimationLoop(() => {
   const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
   update(DBG.dt || dt);
   if (DBG.camHook) DBG.camHook(camera, player);
-  if (selecting) { updateStage(dt); renderer.render(stage, camera); } else renderer.render(scene, camera);
+  if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
+// ---------------------------------------------------------------- THE LOOK SWITCH: 'pbr' (as built) or 'toon' (stylised: 3-band cel
+// shading, a rim light on every edge, textures lit from within, warm emissive accents, and BLOOM so the bright things glow)
+const LOOK = { mode: 'pbr', bloom: { strength: .55, radius: .55, threshold: .92 }, rim: .45, self: .22 };
+try { if (localStorage.getItem('jax.look') === 'toon') LOOK.mode = 'toon'; } catch (e) {}
+const toonGrad = new THREE.DataTexture(new Uint8Array([70, 150, 230, 255]), 4, 1, THREE.RedFormat);
+toonGrad.minFilter = toonGrad.magFilter = THREE.NearestFilter; toonGrad.needsUpdate = true;
+const toonCache = new Map();
+function toonOf(std) {
+  let t = toonCache.get(std); if (t) return t;
+  t = new THREE.MeshToonMaterial({ color: std.color, map: std.map, gradientMap: toonGrad, transparent: std.transparent, opacity: std.opacity,
+    side: std.side, alphaTest: std.alphaTest, emissive: std.emissive.clone(), emissiveMap: std.emissiveMap, polygonOffset: std.polygonOffset,
+    polygonOffsetFactor: std.polygonOffsetFactor, polygonOffsetUnits: std.polygonOffsetUnits });
+  // textures lit from within: the surface's own colour adds a little light of itself
+  if (!std.emissiveMap) { t.emissive.copy(std.color).multiplyScalar(LOOK.self); if (std.map) t.emissiveMap = std.map; if (std.map) t.emissive.setScalar(LOOK.self); }
+  t.onBeforeCompile = sh => { // a soft warm-white RIM on every silhouette
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+      `float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.6);\n outgoingLight += vec3(1.0, .93, .82) * rimF * ${LOOK.rim.toFixed(2)};\n#include <opaque_fragment>`);
+  };
+  toonCache.set(std, t); return t;
+}
+function lookApply(root3) {
+  const toon = LOOK.mode === 'toon';
+  root3.traverse(o => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    if (toon && o.material.isMeshStandardMaterial) { o.userData.std = o.material; o.material = toonOf(o.material); }
+    else if (!toon && o.userData.std) { o.material = o.userData.std; delete o.userData.std; }
+  });
+}
+// accents that glow in TOON (bloom picks them up): barrel bands, the rocket's nose cone, the jet pickups' rings
+const ACCENTS = [[barrelBand, 0xffa020, 1.4], [padMat, 0x66e0ff, 0]];
+function lookSet(m) {
+  LOOK.mode = m; try { localStorage.setItem('jax.look', m); } catch (e) {}
+  lookApply(scene); lookApply(stage);
+  for (const [mat, col, k] of ACCENTS) if (mat.isMeshStandardMaterial) { const t = toonOf(mat); t.emissive.setHex(col); t.emissiveIntensity = k; t.emissiveMap = null; }
+  lookBtn.classList.toggle('on', m === 'toon');
+  hemi.intensity = m === 'toon' ? 1.05 : .8;
+}
+const lookBtn = document.getElementById('look');
+lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'toon' ? 'pbr' : 'toon'); });
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
+const rpass = new RenderPass(scene, camera);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), LOOK.bloom.strength, LOOK.bloom.radius, LOOK.bloom.threshold);
+composer.addPass(rpass); composer.addPass(bloom); composer.addPass(new OutputPass());
+addEventListener('resize', () => { composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth, innerHeight); });
+let lookSweep = 0;
+function lookRender(sc, dt) {
+  if (LOOK.mode !== 'toon') { renderer.render(sc, camera); return; }
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; lookApply(sc); } // things made since (chunks, rockets) join the look
+  rpass.scene = sc; composer.render(dt);
+}
+lookSet(LOOK.mode);
+
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
