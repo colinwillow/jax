@@ -8,8 +8,9 @@ import { EffectComposer } from './vendor/post/EffectComposer.js';
 import { RenderPass } from './vendor/post/RenderPass.js';
 import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
+import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 27;
+const BUILD = 28;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1160,7 +1161,7 @@ function loadChar(def) {
 let charId = null;
 function useChar(id) {
   const rec = RECS[id]; if (!rec) return;
-  if (model) root.remove(model);
+  if (model) model.removeFromParent(); // from the world OR the select stage (it used to stay on the stage: two characters at once)
   model = rec.scene; mixer = rec.mixer; shoulderR = rec.shoulderR; spine2 = rec.spine2;
   for (const o of [act, W, B]) for (const k in o) delete o[k];
   Object.assign(act, rec.act); Object.assign(W, rec.W); Object.assign(B, rec.B);
@@ -1265,7 +1266,7 @@ stage.add(launcher); // the launcher starts on the stage with him
 
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
-const SEL = { yaw: .95 }; // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
+const SEL = { yaw: .42 }; // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 let selIdx = 0;
 try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
@@ -1447,8 +1448,9 @@ function jetFlame(dt) {
 // ---------------------------------------------------------------- the RPG hold: two-bone IK on top of the rifle clips
 // The rifle clips hold a rifle across the chest; an RPG sits ON the right shoulder: the right hand on the rear pistol grip,
 // elbow tucked down under the tube; the left arm reaching forward to cradle the front. Grips are in launcher space (z = along the tube).
-const RPG = { out: .17, up: .13, fwd: .05, gripR: new THREE.Vector3(0, -.15, .12), gripL: new THREE.Vector3(.02, -.1, .48),
-  restPitch: 35 * Math.PI / 180, restSlide: .12 }; // AT REST (his reference: the RPG shouldered, nose ~35 deg up, right hand on the grip
+// the grips sit close enough that both elbows BEND (~90 deg): upper arm out ~45 deg, forearm back in, hand straight ahead of the shoulder
+const RPG = { out: .17, up: .13, fwd: .05, gripR: new THREE.Vector3(0, -.14, .02), gripL: new THREE.Vector3(.02, -.1, .3),
+  restPitch: 35 * Math.PI / 180, restSlide: .12, restSplay: .5 }; // splay: at rest the nose also swings OUT to his right (his photo) // AT REST (his reference: the RPG shouldered, nose ~35 deg up, right hand on the grip
 // in front of the shoulder, left arm hanging free at his side)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _cc = new THREE.Vector3(), _t = new THREE.Vector3(), _k = new THREE.Vector3(), _pq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
 function swingBone(bone, from, to) { // rotate `bone` in WORLD space by the swing that takes direction `from` onto `to`
@@ -1473,13 +1475,14 @@ function rpgHold(right, fwd) {
   launcher.updateMatrixWorld(true);
   const down = new THREE.Vector3(0, -1, 0);
   // right elbow: down and a little out and back -- the arm wraps under the tube to the grip
-  ik2(B.RightArm, B.RightForeArm, B.RightHand, RPG.gripR.clone().applyMatrix4(launcher.matrixWorld), down.clone().addScaledVector(right, .5).addScaledVector(fwd, -.3));
+  // elbow poles point OUT to the side (a little down, a little back), never forward or straight down
+  ik2(B.RightArm, B.RightForeArm, B.RightHand, RPG.gripR.clone().applyMatrix4(launcher.matrixWorld), right.clone().addScaledVector(down, .4).addScaledVector(fwd, -.2));
   // left elbow: down and out to his left -- the hand reaches across to the front of the tube
   // left hand: on the front of the tube when aiming, hanging relaxed at his left side at rest
   const onTube = RPG.gripL.clone().applyMatrix4(launcher.matrixWorld);
   B.LeftArm.getWorldPosition(_a);
   const atSide = _a.clone().addScaledVector(down, .56).addScaledVector(right, -.07).addScaledVector(fwd, .04);
-  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, onTube.lerp(atSide, player.restUp), down.clone().addScaledVector(right, -.6 * (1 - player.restUp)).addScaledVector(fwd, -.4 * player.restUp));
+  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, onTube.lerp(atSide, player.restUp), right.clone().multiplyScalar(-(1 - player.restUp)).addScaledVector(down, .45 + .55 * player.restUp).addScaledVector(fwd, -.2 - .3 * player.restUp));
 }
 
 // ---------------------------------------------------------------- update
@@ -1514,7 +1517,7 @@ function update(dt) {
   readInput();
   if (selecting) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player;
-  camYaw += (input.turn || 0) * CTRL.rate * dt;
+  camYaw -= (input.turn || 0) * CTRL.rate * dt; // stick right swings the view right (build 28: was inverted)
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
@@ -1638,10 +1641,11 @@ function update(dt) {
     // ON TOP of the shoulder and out past it, so the tube clears his head and chest
     // aiming or just fired: level; otherwise it rests upright on the shoulder
     P.restUp = damp(P.restUp, (aimNow || input.firing || P.fireCd > -.9) && !selecting ? 0 : 1, aimNow || input.firing ? 16 : 3, dt);
-    const th = RPG.restPitch * P.restUp, ct = Math.cos(th), st = Math.sin(th);
+    const th = RPG.restPitch * P.restUp, ct = Math.cos(th), st = Math.sin(th), ly = P.yaw - RPG.restSplay * P.restUp;
+    const lx = Math.sin(ly), lz = Math.cos(ly);
     launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), (RPG.fwd - P.recoil * .12) * (1 - P.restUp))
-      .addScaledVector(new THREE.Vector3(fx * ct, st, fz * ct), RPG.restSlide * P.restUp);
-    launcher.rotation.set(-th - P.recoil * .25, P.yaw, 0, 'YXZ');
+      .addScaledVector(new THREE.Vector3(lx * ct, st, lz * ct), RPG.restSlide * P.restUp);
+    launcher.rotation.set(-th - P.recoil * .25, ly, 0, 'YXZ');
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
     pick.visible = P.swingT < SWING.dur + .05;
     if (launcher.visible && P.holdUp) rpgHold(right, new THREE.Vector3(fx, 0, fz)); // floating in the air (not shooting): hands free, the tube rides the shoulder
@@ -1696,55 +1700,61 @@ renderer.setAnimationLoop(() => {
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
-// ---------------------------------------------------------------- THE LOOK SWITCH: 'pbr' (as built) or 'toon' (stylised: 3-band cel
-// shading, a rim light on every edge, textures lit from within, warm emissive accents, and BLOOM so the bright things glow)
-const LOOK = { mode: 'pbr', bloom: { strength: .4, radius: .3, threshold: 1.0 }, rim: .4, self: .05 };
-try { if (localStorage.getItem('jax.look') === 'toon') LOOK.mode = 'toon'; } catch (e) {}
-const toonGrad = new THREE.DataTexture(new Uint8Array([26, 26, 120, 255]), 4, 1, THREE.RedFormat);
-toonGrad.minFilter = toonGrad.magFilter = THREE.NearestFilter; toonGrad.needsUpdate = true;
-const toonCache = new Map();
-function toonOf(std) {
-  let t = toonCache.get(std); if (t) return t;
-  t = new THREE.MeshToonMaterial({ color: std.color, map: std.map, gradientMap: toonGrad, transparent: std.transparent, opacity: std.opacity,
-    side: std.side, alphaTest: std.alphaTest, emissive: std.emissive.clone(), emissiveMap: std.emissiveMap, polygonOffset: std.polygonOffset,
-    polygonOffsetFactor: std.polygonOffsetFactor, polygonOffsetUnits: std.polygonOffsetUnits });
-  // textures lit from within: the surface's own colour adds a little light of itself
-  if (!std.emissiveMap) { t.emissive.copy(std.color).multiplyScalar(LOOK.self); if (std.map) t.emissiveMap = std.map; if (std.map) t.emissive.setScalar(LOOK.self); }
-  t.onBeforeCompile = sh => { // a soft warm-white RIM on every silhouette
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
-      `float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.6);\n outgoingLight += vec3(1.0, .93, .82) * rimF * ${LOOK.rim.toFixed(2)};\n#include <opaque_fragment>`);
+// ---------------------------------------------------------------- THE LOOK: 'style' (default) or 'plain'
+// STYLE keeps the normal materials (so nothing goes milky) and adds what reads "stylised": a warm RIM light on every silhouette, glowing
+// ACCENTS, BLOOM on the bright things only, and a GRADE (saturation + contrast, a touch warm). In both looks every surface is MATTE
+// (his, build 28: "everything's kind of glossy"): roughness >= MATTE.rough, metalness <= MATTE.metal.
+const LOOK = { mode: 'style', bloom: { strength: .6, radius: .35, threshold: 2.2 }, grade: { sat: 1.22, con: 1.08, warm: .025 } };
+const MATTE = { rough: .82, metal: .12 };
+const RIM = { value: .38 };
+try { const m = localStorage.getItem('jax.look2'); if (m === 'plain' || m === 'style') LOOK.mode = m; } catch (e) {}
+// the RIM goes on CHARACTERS only: on the ground (seen at a grazing angle) it lit every pixel and fogged the whole frame
+function styleMat(m, rim) {
+  if (!m || !m.isMeshStandardMaterial || m.userData.styled) return;
+  m.userData.styled = 1;
+  m.roughness = Math.max(m.roughness, MATTE.rough); m.metalness = Math.min(m.metalness, MATTE.metal);
+  if (m.roughnessMap) m.roughness = 1;
+  m.needsUpdate = true;
+  if (!rim) return;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev && prev.call(m, sh, r);
+    sh.uniforms.uRim = RIM;
+    sh.fragmentShader = 'uniform float uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+      'float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.8);\n outgoingLight += vec3(1.0, .92, .8) * rimF * uRim;\n#include <opaque_fragment>');
   };
-  toonCache.set(std, t); return t;
+  m.customProgramCacheKey = () => 'jaxrim';
+  m.needsUpdate = true;
 }
-function lookApply(root3) {
-  const toon = LOOK.mode === 'toon';
-  root3.traverse(o => {
-    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
-    if (toon && o.material.isMeshStandardMaterial) { o.userData.std = o.material; o.material = toonOf(o.material); }
-    else if (!toon && o.userData.std) { o.material = o.userData.std; delete o.userData.std; }
-  });
-}
-// accents that glow in TOON (bloom picks them up): barrel bands, the rocket's nose cone, the jet pickups' rings
-const ACCENTS = [[barrelBand, 0xffa020, 1.4], [padMat, 0x66e0ff, 0]];
-function lookSet(m) {
-  LOOK.mode = m; try { localStorage.setItem('jax.look', m); } catch (e) {}
-  lookApply(scene); lookApply(stage);
-  for (const [mat, col, k] of ACCENTS) if (mat.isMeshStandardMaterial) { const t = toonOf(mat); t.emissive.setHex(col); t.emissiveIntensity = k; t.emissiveMap = null; }
-  lookBtn.classList.toggle('on', m === 'toon');
-  hemi.intensity = .8;
-}
-const lookBtn = document.getElementById('look');
-lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'toon' ? 'pbr' : 'toon'); });
+function styleTree(r) { r.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => styleMat(m, !!o.isSkinnedMesh)); }); }
+const ACCENTS = [[barrelBand, 0xffa020, 1.2]];
+const GradeShader = { uniforms: { tDiffuse: { value: null }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, con, warm; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126,.7152,.0722));
+      c.rgb = mix(vec3(l), c.rgb, sat); c.rgb = (c.rgb - .5) * con + .5; c.rgb += vec3(warm, warm * .4, -warm);
+      gl_FragColor = vec4(clamp(c.rgb, 0., 1.), c.a); }` };
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 const rpass = new RenderPass(scene, camera);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), LOOK.bloom.strength, LOOK.bloom.radius, LOOK.bloom.threshold);
-composer.addPass(rpass); composer.addPass(bloom); composer.addPass(new OutputPass());
+const grade = new ShaderPass(GradeShader);
+composer.addPass(rpass); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(grade);
 addEventListener('resize', () => { composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth, innerHeight); });
+const lookBtn = document.getElementById('look');
+function lookSet(m) {
+  LOOK.mode = m; try { localStorage.setItem('jax.look2', m); } catch (e) {}
+  const st = m === 'style';
+  RIM.value = st ? .38 : 0;
+  grade.uniforms.sat.value = st ? LOOK.grade.sat : 1; grade.uniforms.con.value = st ? LOOK.grade.con : 1; grade.uniforms.warm.value = st ? LOOK.grade.warm : 0;
+  for (const [mat, col, k] of ACCENTS) { mat.emissive.setHex(st ? col : 0); mat.emissiveIntensity = k; }
+  lookBtn.classList.toggle('on', st);
+}
+lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'style' ? 'plain' : 'style'); });
 let lookSweep = 0;
 function lookRender(sc, dt) {
-  if (LOOK.mode !== 'toon') { renderer.render(sc, camera); return; }
-  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; lookApply(sc); } // things made since (chunks, rockets) join the look
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; styleTree(sc); } // everything made since (chunks, rockets, characters) goes matte + rimmed
+  if (LOOK.mode !== 'style') { renderer.render(sc, camera); return; }
   rpass.scene = sc; composer.render(dt);
 }
 lookSet(LOOK.mode);
