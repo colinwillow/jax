@@ -10,7 +10,7 @@ import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
 import { OutputPass } from './vendor/post/OutputPass.js';
 import { ShaderPass } from './vendor/post/ShaderPass.js';
 
-const BUILD = 34;
+const BUILD = 35;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -943,7 +943,14 @@ function setWeapon(i) {
   wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
   for (const el of wbtn.querySelectorAll('[data-w]')) el.classList.toggle('on', el.dataset.w === weapon());
 }
-wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setWeapon(wpn + 1); });
+wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); swapTo(wpn + 1); });
+// THE SWAP: he reaches back over his shoulder (Mixamo "Grabbing Rifle From Behind The Shoulder", .38 -> 1.0 s: the hand behind the
+// shoulder, measured with tools/throwscan.py), the weapon changes at the top of the reach, and the arm plays back -- ~.6 s, upper body
+const SWAP = { from: .38, peak: 1.0, speed: 2.0 }; SWAP.half = (SWAP.peak - SWAP.from) / SWAP.speed;
+function swapTo(i) {
+  if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); return; }
+  player.swapT = 0; player.swapTo = i;
+}
 // the JET button: held = thrust. Only shown while the pack has fuel.
 // THE JETPACK IS ON THE STICKS (his): jump, then press and HOLD either stick -- a touch that BEGINS IN THE AIR and stays down past
 // JETHOLD is thrust (the left one still steers). A touch that began on the ground never thrusts, so running and jumping stay as they were.
@@ -1008,8 +1015,8 @@ cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMo
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') setWeapon(0); if (e.code === 'Digit2') setWeapon(1); if (e.code === 'KeyE') setWeapon(wpn + 1); if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
-addEventListener('wheel', e => { if (!e.ctrlKey) setWeapon(wpn + (e.deltaY > 0 ? 1 : -1)); });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
+addEventListener('wheel', e => { if (!e.ctrlKey) swapTo(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the
 // thumb last lifted, and with both pads up he turned to face it -- "he always reverts to the same direction". Any touch turns it off.
@@ -1048,7 +1055,7 @@ function readInput() {
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
-  rollT: 0, dashes: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+  rollT: 0, dashes: 0, swapT: 9, swapTo: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 // back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
@@ -1103,7 +1110,7 @@ function moveAxis(ax, d) {
 }
 
 // ---------------------------------------------------------------- the character
-const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm'];
+const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap'];
 // TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
 // The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
 // FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
@@ -1353,7 +1360,8 @@ function animate(dt, moveLocal, speed01) {
   // he is aiming or has just shot
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
   const nade = weapon() === 'grenade';
-  const holdUp = !nade && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const swapping = P.swapT < SWAP.half * 2;
+  const holdUp = !swapping && !nade && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
@@ -1371,6 +1379,7 @@ function animate(dt, moveLocal, speed01) {
   const throwing = P.throwT < THROW.end, cocked = nade && (nadeShown || throwing) && over !== 'roll' && over !== 'flip';
   P.cockT = cocked ? Math.min(THROW.cock, (P.cockT || 0) + dt * THROW.windup) : 0;
   if (cocked) { for (const k in up) up[k] = 0; up.throw = 1; }
+  if (swapping && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   P.holdUp = holdUp;
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
   const rate = over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
@@ -1387,6 +1396,7 @@ function animate(dt, moveLocal, speed01) {
     if (RUNS.includes(n) || n.startsWith('legs_')) t = runPhase * d;
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
     else if (n === 'idle' || n === 'calm') t = (t + dt) % d;
+    else if (n === 'swap') t = P.swapT < SWAP.half ? SWAP.from + P.swapT * SWAP.speed : Math.max(SWAP.from, SWAP.peak - (P.swapT - SWAP.half) * SWAP.speed);
     else if (n === 'throw') t = P.throwT < THROW.end ? THROW.cock + P.throwT * THROW.speed : Math.min(P.cockT || 0, THROW.cock);
     else if (n === 'float') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
@@ -1781,6 +1791,7 @@ function update(dt) {
   sun.position.copy(P.pos).add(SUN_OFF); sun.target.position.copy(P.pos);
 
   updateRockets(dt);
+  { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
   updateThrow(dt);
   updateGrenades(dt);
   updateJet(dt);
