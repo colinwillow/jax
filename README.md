@@ -1,2 +1,20 @@
 # jax
-game for jax
+Twin-stick rocket sandbox. Three.js r180, native ES modules, no build step: open `index.html` (serve the folder).
+
+## Controls
+| | left thumb | right thumb |
+|---|---|---|
+| hold | move | aim; pushed past half = fire rockets |
+| tap | jump (again in the air = flip double jump) | jump |
+| flick | dodge roll that way | -- |
+
+Keyboard: WASD move, mouse aims, click fires, Space jump, Shift roll, R rebuild. REBUILD button top-right.
+
+## What's in it
+- `models/gillie.glb` -- the Gillie suit, Auto-Rig Pro (Smart + AI landmarks, voxel bind), bones renamed to Mixamo, 14 clips
+  baked from the retarget-anims library: idle, 8-way rifle run (strafe blend round the aim), jump, fall, flip, roll, land.
+  Rebuild with `tools/rig_gillie.sh`.
+- Voxel playground (0.5 m cells): brick house, concrete tower, walls, crates, stone arch, office block, keep, pillars.
+  Rockets carve a sphere; anything no longer connected to the ground collapses as debris. Red barrels chain-explode.
+  Blasts push you: shoot a wall next to you for a rocket jump.
+- Unbreakable concrete: arena rim, stepped tower + summit + bridge, floating hop pads, low cover.
