@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 160;
+const BUILD = 161;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -824,6 +824,18 @@ function newSid() { const sid = nextSid++; CUR.sids.push(sid); return sid; }
 const MEGA = { tile: 6, lvl: 5, maxTiles: 7, minTiles: 3, box: 4, towerP: .45,
   palettes: [ { name: 'glass', acc: ['pj4', 'pj4', 'pj8'], low: 'pj5' }, { name: 'industrial', acc: ['pj7', 'pj8', 'pj7'], low: 'pj10' },
     { name: 'neon', acc: ['pj9', 'pj4', 'pj9'], low: 'pj5' }, { name: 'tech', acc: ['pj8', 'pj4', 'pj7'], low: 'pj5' } ] };
+// (build 161) THE OLD STYLES, GENERATED: the same grammar in the plain painted blocks (family 'base', the colour picks the painted atlas tile).
+// A STYLE maps each ROLE to a colour; `win` = 'hole' cuts real windows; `erode` knocks courses out of the top (ruins); `hat` lays a stepped
+// tile roof over each top deck (houses).
+const MSTYLE = {
+  brick:  { found: () => jitter(0x6a6460, .05), wall: (i, j, k) => jitter(((i + k + (j & 1)) % 2) ? 0xa8513c : 0x9a4634, .06), pillar: () => jitter(0x8a8278, .05),
+            trim: () => jitter(0xb8b2a6, .04), rim: () => jitter(0x7a3224, .05), deck: () => jitter(0x6f6a64, .04), win: 'hole', hat: true },
+  plaster:{ found: () => jitter(0x7a6f60, .05), wall: () => jitter(pickOf(Math.random, [0xd8cdb4, 0xcfc2a4]), .04), pillar: () => jitter(0x8a5a32, .05),
+            trim: () => jitter(0x7b4f2b, .05), rim: () => jitter(0x8c3b2a, .05), deck: () => jitter(0x8a8076, .04), win: 'hole', hat: true },
+  ruin:   { found: () => jitter(0x8f8c86, .08), wall: (i, j) => jitter(j % 2 ? 0xc9a36a : 0xbd955c, .05), pillar: () => jitter(0xa8885a, .05),
+            trim: () => jitter(0x9a7e56, .05), rim: () => jitter(0xb89260, .05), deck: () => jitter(0xa48a62, .05), win: 'hole', erode: .5 },
+  works:  { found: () => jitter(0x3a3a40, .05), wall: () => jitter(0x6a6e74, .05), pillar: () => jitter(0x2e3036, .04), trim: () => jitter(0xd0a020, .05),
+            rim: () => jitter(0xd0a020, .05), deck: () => jitter(0x55585e, .04), win: () => jitter(0x7a8a96, .04) } };
 function megaPoly(R, n, within, box = MEGA.box) { // grow a connected polyomino of n tiles inside `within` (a Set of 'a,b'), else a box x box square
   const inside = (a, b) => within ? within.has(a + ',' + b) : a >= 0 && b >= 0 && a < box && b < box;
   const start = within ? pickOf(R, [...within]).split(',').map(Number) : [Math.floor(R() * box), Math.floor(R() * box)];
@@ -843,7 +855,7 @@ function megaPlan(cx, cz, R, o = {}) {
   for (const t of H.keys()) { const [a, b] = t.split(',').map(Number); for (const [da, db] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!hAt(a + da, b + db)) doors.push([a, b, da, db]); }
   const door = new Set(); for (let q = 0; q < 1 + (R() < .5 ? 1 : 0); q++) door.add(pickOf(R, doors).join(','));
   let tall = null; for (const t of H.keys()) if (!tall || H.get(t) > H.get(tall)) tall = t;
-  return { H, hAt, tower, door, tall, pal: pickOf(R, MEGA.palettes), I0: g(cx) - box * T / 2, K0: g(cz) - box * T / 2, box, sid: 0 };
+  return { H, hAt, tower, door, tall, pal: pickOf(R, MEGA.palettes), st: o.style ? MSTYLE[o.style] : null, R, I0: g(cx) - box * T / 2, K0: g(cz) - box * T / 2, box, sid: 0 };
 }
 function megaEmit(Pl, skip) {
   const T = MEGA.tile, Lc = MEGA.lvl, { H, hAt, door, pal, I0, K0 } = Pl, sid = newSid(); let n = 0, top = { y: 0, x: 0, z: 0 };
@@ -867,7 +879,13 @@ function megaEmit(Pl, skip) {
         else if (L0 === 0 && lc === 1) fam = pal.low;
         else fam = 'pj0'; }
       if (!fam) continue;
+      if (Pl.st) { const S = Pl.st, role = { pj5: 'found', pj1: 'pillar', pj6: 'pillar', pj2: 'trim', pj3: 'rim', pj9: 'pillar', pj10: 'found' }[fam];
+        let col; if (role) col = S[role](la, b, lb); else if (fam === 'pj0') col = ext ? S.wall(I, b, K) : S.deck(); else { if (S.win === 'hole') continue; col = S.win(); } // accents -> windows
+        if (S.erode && b > topY - 4 && hash01((I * 31 + b * 7 + K * 13) % 100003) < S.erode * (b - (topY - 4)) / 4) continue; // ruins: the top crumbles
+        addCell(I, b, K, col, sid); n++; continue; }
       addCell(I, b, K, FAMCOL[fam] || 0x56525e, sid, fam); n++; } }
+  if (Pl.st && Pl.st.hat) for (const t of H.keys()) { const [ta, tb] = t.split(',').map(Number), h = H.get(t); // a stepped tile roof on each top deck
+    for (let st = 0; st < 3; st++) for (let la = st; la < T - st; la++) for (let lb = st; lb < T - st; lb++) { const I = I0 + ta * T + la, K = K0 + tb * T + lb; addCell(I, h * Lc + 1 + st, K, Pl.st.rim(), sid); n++; } }
   return { n, top, tiles: H.size, pal: pal.name };
 }
 function megaBuild(cx, cz, R, o) { return megaEmit(megaPlan(cx, cz, R, o)); }
@@ -895,6 +913,9 @@ function cityBlock(cx, cz, R) {
   return { n: out.reduce((a, o) => a + o.n, 0) + deck.length, top, tiles: out.length, pal: out.map(o => o.pal).join('+'), bridges };
 }
 const PIECES = {
+  mTown(x, z, R) { megaBuild(x, z, R, { box: 2, minT: 2, maxT: 4, towerP: .2, style: R() < .5 ? 'brick' : 'plaster' }); }, // (build 161) generated, in the old styles
+  mRuin(x, z, R) { megaBuild(x, z, R, { box: 2, minT: 2, maxT: 4, towerP: .5, style: 'ruin' }); },
+  mWorks(x, z, R) { megaBuild(x, z, R, { box: 2, minT: 2, maxT: 4, towerP: .3, style: 'works' }); },
   house(x, z, R) { // plaster house with a stepped, overhanging tile roof
     const w = 4 + Math.floor(R() * 3), d = 4 + Math.floor(R() * 2), h = 3 + Math.floor(R() * 2) * .5;
     const x0 = x - w / 2, z0 = z - d / 2; const sid = newSid();
@@ -980,10 +1001,10 @@ const PIECES = {
   crates(x, z, R) { const n = 2 + Math.floor(R() * 4); for (let c = 0; c < n; c++) { const cx = x + between(R, -2, 2), cz = z + between(R, -2, 2), st = 1 + Math.floor(R() * 3); for (let s = 0; s < st; s++) buildBox(cx, s, cz, 1, 1, 1, wood); } },
 };
 const THEMES = {
-  town:       { floor: 'paving',  big: ['house', 'house', 'tower'], small: ['tree', 'fence', 'crates', 'statue'], barrels: 4 },
-  ruins:      { floor: 'sand',    big: ['ziggurat', 'ruins', 'ruins'], small: ['statue', 'rocks', 'ruins', 'sandbags'], barrels: 2 },
+  town:       { floor: 'paving',  big: ['mTown', 'mTown', 'house', 'tower'], small: ['tree', 'fence', 'crates', 'statue'], barrels: 4 },
+  ruins:      { floor: 'sand',    big: ['mRuin', 'mRuin', 'ziggurat', 'ruins'], small: ['statue', 'rocks', 'ruins', 'sandbags'], barrels: 2 },
   forest:     { floor: 'moss',    big: ['grove', 'watchtower'], small: ['tree', 'tree', 'rocks', 'grove'], barrels: 1 },
-  industrial: { floor: 'asphalt', big: ['container', 'watertank', 'container'], small: ['crates', 'sandbags', 'container'], barrels: 8 },
+  industrial: { floor: 'asphalt', big: ['mWorks', 'mWorks', 'container', 'watertank'], small: ['crates', 'sandbags', 'container'], barrels: 8 },
   outpost:    { floor: 'dirt',    big: ['watchtower', 'parkour'], small: ['sandbags', 'rocks', 'crates', 'fence'], barrels: 4 },
   // (build 158) the MEGA themes: a generated superstructure in the middle of the chunk (megaBuild), small pieces round it
   megablock:  { floor: 'asphalt', mega: 1, big: [], small: ['crates', 'container', 'sandbags'], barrels: 3 },
@@ -1029,6 +1050,7 @@ function genChunk(cx, cz) {
   CUR = ch; recording = true;
   const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
   groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);
+  ch.theme = themeName;
   ch.streets = streetGrid(cx, cz); // (build 160) the neon avenue grid round city chunks
   // a 4x4 grid of 8 m slots; a few stay empty so there is room to run and fight
   const slots = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) slots.push([a, b]);
