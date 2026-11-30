@@ -148,10 +148,10 @@ function seamBlend(clip, w) {
 const CHARS = [
   { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
   { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
-  { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD, poses: './models/cybergirl_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyber', name: 'CYANIDE', file: './models/cybergirl.glb?v=' + BUILD, poses: './models/cybergirl_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
   // weapon stances yet (his C4D takes are on the first rig's bones), so she holds guns with the Mixamo gun clips.
-  { id: 'cyber2', name: 'CYBER SUIT', file: './models/cybergirl2.glb?v=' + BUILD, poses: './models/cybergirl2_poses.glb?v=' + BUILD, wRoll: Math.PI, ownIdle: true, /* (build 149) her hand-posed stances retargeted onto the suit rig (bake.py) */ kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyber2', name: 'CYANIDE SUIT', file: './models/cybergirl2.glb?v=' + BUILD, poses: './models/cybergirl2_poses.glb?v=' + BUILD, wRoll: Math.PI, ownIdle: true, /* (build 149) her hand-posed stances retargeted onto the suit rig (bake.py) */ kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
