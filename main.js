@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 156;
+const BUILD = 157;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -313,6 +313,74 @@ const PROPS = SL.breakables.map(B => { const st = { min: new THREE.Vector3(B.box
   return { g: B.g, st, hp: B.id === 'crates' ? 3 : 2, id: B.id, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: B.g.position.clone() }; });
 console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL.colliders.length, 'colliders');
 
+// ---------------------------------------------------------------- STREETS (build 157, his: "procedurally generate paths... a retro synthwave
+// street, urban, and rural / natural" -- the synthwave street first). DATA FIRST: STREETS rows = a centreline (x, z points) + widths; streetBuild
+// is a pure function of a row. Per row: a Catmull-Rom centreline sampled every .5 m ->
+//   ROAD: painted asphalt (textures/asphalt.webp) + NEON markings drawn in its shader: cyan edge lines, a dashed magenta centre line, a soft
+//         violet sheen; SIDEWALKS: painted lavender slabs (textures/sidewalk.webp) raised SW.h on both sides, a KERB face, a cyan glow strip on the
+//         kerb lip; NEON LAMPS every `lampEvery` m, alternating sides (dark post + arm + a glowing tube + a soft glow decal on the slabs -- NO
+//         lights: a light-count change recompiles every shader). Textures from gpt-image-2 (tools/street_tex_prompt.json). Everything merges per
+//         material (a handful of draws per street).
+const SW = { h: .09 };
+const STREETS = [
+  { id: 'neon_ave', pts: [[-3.5, -44], [-11, -44.5], [-16.5, -40.5], [-17.5, -32], [-17, -22], [-16.5, -12], [-14, -3]], road: 6, side: 2.4, lampEvery: 11 } ];
+const STREETTEX = { asphalt: painted('asphalt'), walk: painted('sidewalk') };
+function streetBuild(S) {
+  const curve = new THREE.CatmullRomCurve3(S.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), L = curve.getLength(), n = Math.max(2, Math.ceil(L / .5));
+  const P = [], N = []; for (let i = 0; i <= n; i++) { const u = i / n, p = curve.getPointAt(u), t = curve.getTangentAt(u); P.push(p); N.push(new THREE.Vector3(-t.z, 0, t.x)); }
+  const strip = (a, b, ya, yb, vScale) => { const pos = [], uv = [], idx = []; let d = 0;
+    for (let i = 0; i <= n; i++) { if (i) d += P[i].distanceTo(P[i - 1]); const pa = P[i].clone().addScaledVector(N[i], a), pb = P[i].clone().addScaledVector(N[i], b);
+      pos.push(pa.x, ya, pa.z, pb.x, yb, pb.z); uv.push(0, d / vScale, 1, d / vScale);
+      if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    // keep every face pointing UP (or out for the kerbs): flip if the winding came out downward
+    const nr = g.attributes.normal; if (ya === yb && nr.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - i % 3 + [0, 2, 1][i % 3]])); g.computeVertexNormals(); } return g; };
+  const W = S.road / 2, G = new THREE.Group(); G.name = 'street_' + S.id;
+  // the road, its neon markings in the shader (u across 0..1, v = metres along)
+  const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
+  roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT;
+    sh.vertexShader = 'varying vec2 vSU;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vSU = uv;');
+    sh.fragmentShader = 'varying vec2 vSU; uniform float uGT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float w = ${S.road.toFixed(1)}, x = vSU.x * w;
+        float edge = smoothstep(.09, .0, abs(x - .35)) + smoothstep(.09, .0, abs(x - (w - .35)));
+        float dash = step(fract(vSU.y * 2.), .55) * smoothstep(.07, .0, abs(x - w * .5)); /* v is in 6 m units: a 3 m dash period */
+        float pulse = .8 + .2 * sin(uGT * 2. - vSU.y * .9);
+        totalEmissiveRadiance += vec3(.2, 1.5, 2.2) * edge * 1.6 * pulse + vec3(2.4, .3, 1.6) * dash * 1.5;
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35; }`); };
+  roadM.customProgramCacheKey = () => 'neonroad1';
+  const road = new THREE.Mesh(strip(-W, W, .02, .02, 6), roadM); road.receiveShadow = true; G.add(road);
+  // the road texture: one tile across the road, 6 m along (v already in 6 m units)
+  // sidewalks + kerbs + the glowing kerb lip
+  const walkM = new THREE.MeshStandardMaterial({ map: STREETTEX.walk, roughness: .8 }), kerbM = new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide });
+  const lipM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.6, 2.3), toneMapped: false });
+  const walks = [], kerbs = [], lips = [];
+  for (const s of [-1, 1]) { const a = s * W, b = s * (W + S.side); walks.push(strip(Math.min(a, b), Math.max(a, b), SW.h, SW.h, S.side * 2));
+    kerbs.push(strip(a, a, .02, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); lips.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
+  // the sidewalk texture: u across one slab row (side m = one tile across), v in 2 x side units -> square slabs
+  for (const g of walks) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i)); }
+  const fix = list => list.map(g => g.index ? g.toNonIndexed() : g);
+  for (const [list, m] of [[walks, walkM], [kerbs, kerbM], [lips, lipM]]) { const me = new THREE.Mesh(mergeGeometries(fix(list)), m); me.receiveShadow = true; G.add(me); }
+  // the NEON LAMPS
+  const post = [], tubeP = [], tubeC = [], glow = [];
+  const postG = new THREE.CylinderGeometry(.06, .09, 4.2, 8), armG = new THREE.BoxGeometry(.08, .08, 1.3), tubeG = new THREE.CylinderGeometry(.05, .05, 1.1, 8);
+  let side = 1, k = 0;
+  for (let d = S.lampEvery * .5; d < L - 2; d += S.lampEvery, side = -side, k++) { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), nn = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(side);
+    const base = p.clone().addScaledVector(nn, W + S.side - .45), yaw = Math.atan2(-nn.x, -nn.z);
+    const m4 = (g, x, y, z, rx = 0) => { const o = new THREE.Object3D(); o.position.copy(base); o.rotation.y = yaw; o.updateMatrix(); const l = new THREE.Matrix4().makeTranslation(x, y, z); if (rx) l.multiply(new THREE.Matrix4().makeRotationX(rx)); return g.clone().applyMatrix4(o.matrix.clone().multiply(l)); };
+    post.push(m4(postG, 0, SW.h + 2.1, 0), m4(armG, 0, SW.h + 4.15, .6));
+    (k % 2 ? tubeC : tubeP).push(m4(tubeG, 0, SW.h + 4.05, .75, Math.PI / 2));
+    const gl = new THREE.PlaneGeometry(3.2, 3.2); gl.rotateX(-Math.PI / 2); glow.push(m4(gl, 0, SW.h + .012, 1.1)); }
+  const clean = l => l.map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); return g; });
+  if (post.length) { const me = new THREE.Mesh(mergeGeometries(clean(post)), new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: .4, metalness: .7 })); me.castShadow = true; G.add(me); }
+  if (tubeP.length) G.add(new THREE.Mesh(mergeGeometries(clean(tubeP)), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false })));
+  if (tubeC.length) G.add(new THREE.Mesh(mergeGeometries(clean(tubeC)), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 3), toneMapped: false })));
+  if (glow.length) { const gm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec2 vU; void main() { float r = length(vU - .5) * 2.; gl_FragColor = vec4(vec3(.9, .35, 1.) * exp(-r * r * 4.) * .45 * (1. - smoothstep(.85, 1., r)), 1.); }' });
+    G.add(new THREE.Mesh(mergeGeometries(clean(glow)), gm)); }
+  scene.add(G); return G;
+}
+for (const S of STREETS) streetBuild(S);
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
 const MAXCELLS = 22000;
