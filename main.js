@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 142;
+const BUILD = 143;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3027,6 +3027,9 @@ const CHARS = [
   { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
   { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
   { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD, poses: './models/cybergirl_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
+  // weapon stances yet (his C4D takes are on the first rig's bones), so she holds guns with the Mixamo gun clips.
+  { id: 'cyber2', name: 'CYBER SUIT', file: './models/cybergirl2.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
@@ -3106,6 +3109,7 @@ function loadChar(def) {
     // skips, the right pose is already there. Procedural twists can never accumulate, nothing can fall to rest.
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
+    if (def.id === 'cyber2') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the SUIT is pink all over: only its cyan lights + the brightest accents glow
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
