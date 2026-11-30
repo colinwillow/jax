@@ -9,7 +9,7 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 58;
+const BUILD = 59;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1555,16 +1555,27 @@ function stripRootXZ(clip, allAxes = false) {
 // SEAMLESS LOOPS (his, build 54: the title idle "breathes, then glitches... a hitch at the end"): a Mixamo loop's last frame rarely equals
 // its first, so the wrap popped. The last `w` seconds of every looping clip ease into its first frame (slerp / lerp, smoothstep).
 const LOOPS = { idle: ['idle', 'calm', 'idle2', 'p_idle'], loop: ['float', 'float_back', 'float_belly', 'fall', 'walk', 'jog'] };
+// (build 59: the first version eased the last frames back to the first POSE in w s -- position-continuous, but the forearm then swept
+// ~10 cm in half a second at every wrap: still a hitch, measured 11 mm/frame on the title idle vs a .7 mm median.) Now a true LOOP
+// CROSSFADE: the clip is shortened by w, and its first w seconds blend from the TAIL (time + D) into the head, so the motion runs straight
+// through the wrap with its own velocity.
 function seamBlend(clip, w) {
-  const d = clip.duration; if (d < w * 2.5) w = d * .3;
+  const d = clip.duration; if (d < w * 3) w = d / 3; const D = d - w;
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   for (const t of clip.tracks) {
-    const T = t.times, V = t.values, n = V.length / T.length;
-    for (let i = 1; i < T.length; i++) { if (T[i] <= d - w) continue; const u = Math.min(1, (T[i] - (d - w)) / w), a = u * u * (3 - 2 * u);
-      if (n === 4) { qa.fromArray(V, i * 4); qb.fromArray(V, 0); qa.slerp(qb, a).toArray(V, i * 4); }
-      else for (let k = 0; k < n; k++) V[i * n + k] += (V[k] - V[i * n + k]) * a; }
+    const n = t.getValueSize(), I = t.createInterpolant(), T = [], V = [];
+    const at = u => Array.from(I.evaluate(Math.min(u, d)));
+    const times = [...t.times.filter(x => x < D - 1e-4), D];
+    for (const u of times) {
+      let v = at(u);
+      if (u < w) { const s = u / w, k = s * s * (3 - 2 * s), tail = at(u + D);
+        if (n === 4) { qa.fromArray(tail); qb.fromArray(v); if (qa.dot(qb) < 0) qb.set(-qb.x, -qb.y, -qb.z, -qb.w); v = qa.slerp(qb, k).toArray(); }
+        else v = tail.map((x, i) => x + (v[i] - x) * k); }
+      T.push(u); V.push(...v);
+    }
+    t.times = new Float32Array(T); t.values = new Float32Array(V);
   }
-  return clip;
+  clip.duration = D; return clip;
 }
 // ---------------------------------------------------------------- the cast: every character carries the same 16 baked clips
 // (Mixamo names), Draco + WebP compressed (tools/rig_*.sh). Each loads into its own record; useChar swaps the live one.
@@ -1798,9 +1809,11 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 // the hand at `rel`.
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
-const BLEND = { base: 9, move: 13, land: 11, getup: 20, seamIdle: .45, seamLoop: .12 };
+const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 20, seamIdle: .6, seamLoop: .1 };
 const COMBAT = { hold: 1.4 };
-const POSE = { add: .55, addPistol: ['p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr'], addRpg: ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr'] }; // seconds he keeps his aim facing after letting go of the aim
+// (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
+// his pose she BREATHES instead: a slow chest rise, POSE.breath rad at POSE.breathT s, fading out as she speeds up)
+const POSE = { add: .55, breath: .012, breathT: 3.6, addPistol: ['p_run', 'p_runb', 'p_strl', 'p_strr'], addRpg: ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr'] }; // seconds he keeps his aim facing after letting go of the aim
 // the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
 const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned down (his, build 47: 'way too high')
 // KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
@@ -1812,7 +1825,7 @@ function kdW() { const d = RECS[charId] && RECS[charId].def.kd; return d || { ba
 // SPEED TIERS (her Mixamo set: walk -> jog -> run): the forward leg weight is shared out by speed; stride lengths are metres per cycle
 const TIER = { walkTo: [.22, .42], runFrom: [.62, .85], len: { walk: 1.45, jog: 2.5, run: 3.4 } };
 const SLIDE = { from: .3, speed: 1.15, dur: 1.05, v: 9, minSpeed: .55 }; // Running Slide: the run-in trimmed, the slide + recovery kept
-const FROLL = { from: .45, speed: 1.3, dur: .85, at: -13 };            // Falling To Roll: from touchdown; a landing faster than `at` m/s
+const FROLL = { from: 0, speed: 1.3, dur: 1.04, at: -13 }; // (his, build 58: it cut in mid-roll -- the clip's roll begins AT touchdown: hips pitched 65 deg by .3 s, 130 by .45 s, where it used to start)            // Falling To Roll: from touchdown; a landing faster than `at` m/s
 const IDLE2 = { after: 10 };                                            // standing still this long -> her second idle
 let runPhase = 0;
 const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
@@ -1841,7 +1854,7 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing || P.fireCd > -COMBAT.hold);
+  const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing); // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
@@ -1880,7 +1893,7 @@ function animate(dt, moveLocal, speed01) {
   // the rates were 24-45 (a ~.05-.1 s near-cut); now every change is a crossfade of ~.2-.3 s (damp rate k: ~95% at 3/k s). Entering a
   // fast move (roll, swing, flip, hit) is a touch quicker so it still answers the thumb; the get-ups stay quick (the body is already lying)
   const rate = over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' ? BLEND.move
-    : over === 'fallroll' || over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
+    : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
   let sl = 0, su = 0;
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
@@ -1895,7 +1908,10 @@ function animate(dt, moveLocal, speed01) {
     let t = A.lo.time;
     if (RUNS.includes(n) || PRUNS.includes(n) || n.startsWith('legs_') || n === 'walk' || n === 'jog') t = runPhase * d;
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
-    else if (n === 'idle' || n === 'calm' || n === 'idle2' || n === 'p_idle') t = (t + dt) % d;
+    // the gun idles (the breathing layer under his poses, and the title screen) PING-PONG with eased turns -- no wrap, so no wrap hitch
+    // (his, build 58: "still a hitch on the title screen"; measured 11 mm/frame jumps on each wrap even after the loop crossfade)
+    else if (n === 'idle' || n === 'p_idle') t = d * (.5 - .5 * Math.cos(Math.PI * clock / d));
+    else if (n === 'calm' || n === 'idle2') t = (t + dt) % d;
     else if (n === 'swap') t = P.swapT < SWAP.half ? SWAP.from + P.swapT * SWAP.speed : Math.max(SWAP.from, SWAP.peak - (P.swapT - SWAP.half) * SWAP.speed);
     else if (n === 'throw') t = P.throwT < THROW.end ? THROW.cock + P.throwT * THROW.speed : Math.min(P.cockT || 0, THROW.cock);
     else if (n === 'float' || n === 'float_back' || n === 'float_belly') t = (t + dt * AIR.floatSpeed) % d;
@@ -1903,6 +1919,8 @@ function animate(dt, moveLocal, speed01) {
   }
   if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
   mixer.update(0);
+  if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);
+    rc.spine.rotateX(br * .4); spine2.rotateX(br * .6); rc.spine.updateMatrixWorld(true); }
   // CHEST TO THE AIM (build 33): Mixamo's "running strafe" clips turn the HIPS ~77 deg into the run, and the rifle torso only takes part
   // of that back -- so strafing left his chest faced left. Measure the hips' turn off his facing (smoothed, so the run's own sway
   // stays) and twist the spine back by it while the launcher is held up.
@@ -2103,7 +2121,7 @@ function rpgHold(right, fwd) {
 // pulls it off her leg). Her pistol pack drives the upper body (PISMAP); a swap to or from it is a REACH DOWN to the holster -- two-bone IK
 // on the right arm, out and back to the thigh and up again over the swap's ~.6 s, the gun changing hands at the bottom.
 const HOLSTER = { down: .3, out: .045, fwd: -.01 }; // at her thigh strap
-const PISTOL = { fwd: new THREE.Vector3(0, 0, 1), glb: false, cd: .15, speed: 70, life: .6, dmg: 1, assist: 12 * Math.PI / 180, range: 30, muzzle: new THREE.Vector3(0, .055, .2),
+const PISTOL = { fwd: new THREE.Vector3(0, 0, 1), glb: false, cd: .15, speed: 70, life: .6, dmg: 1, assist: 6 * Math.PI / 180, range: 30, muzzle: new THREE.Vector3(0, .055, .2),
   grip: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))) };
 const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, centred on the fist
 {
@@ -2305,7 +2323,7 @@ function update(dt) {
   let faceYaw = P.yaw;
   // COMBAT FACING: after aiming / shooting he keeps facing that way for COMBAT.hold s, so running between shots stays a STRAFE /
   // backpedal (side + back runs) instead of turning to run where he is going
-  if (aimNow) { faceYaw = Math.atan2(aimW.x, aimW.z); P.combatYaw = faceYaw; P.combatT = COMBAT.hold; }
+  if (aimNow) { faceYaw = Math.atan2(aimW.x, aimW.z); P.combatYaw = faceYaw; P.combatT = weapon() in GUNS ? 0 : COMBAT.hold; } // bullet guns: no lingering strafe
   else if (P.combatT > 0 && isGun()) { P.combatT -= dt; faceYaw = P.combatYaw; }
   else if (wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z);
   if (P.rollT > 0) faceYaw = Math.atan2(P.rollDir.x, P.rollDir.z);
@@ -2429,7 +2447,9 @@ function update(dt) {
     for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
       if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
       if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
-    if (best) dir.set(best.pos.x - muzzle.x, best.pos.y + .75 - muzzle.y, best.pos.z - muzzle.z).normalize();
+    // (his, build 58: "I don't want any auto aim" -- it turned the shot left / right. Now it ONLY drops / raises the shot to the chest height
+    // of a golem straight ahead; the heading is always exactly where she faces)
+    if (best) { const dd = Math.hypot(best.pos.x - muzzle.x, best.pos.z - muzzle.z); dir.y = (best.pos.y + .75 - muzzle.y) / Math.max(1, dd); dir.normalize(); }
     if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
     fireBullet(muzzle, dir, GN);
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model) {
@@ -2612,6 +2632,6 @@ function lookRender(sc, dt) {
 lookSet(LOOK.mode);
 
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
-  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol,
+  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
