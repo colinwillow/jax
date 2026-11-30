@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 91;
+const BUILD = 92;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -508,27 +508,43 @@ function addCell(i, j, k, color, sid, fam = 'base') {
   if (fam !== 'base' && !fam.startsWith('crate') && hash01((K * 7 + 13) % 1000003) < CRATE.p) fam = 'crate' + Math.floor(hash01(K % 99991) * 4); // the glow crates, mixed in
   const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : fam.startsWith('crate') ? 3000 : 6000;
   if (cells.has(K) || M.count >= cap) return;
-  const idx = M.count++;
   const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
   const anchored = j === 0 || Math.abs(staticTopAt(x, z) - j * CELL) < 1e-3;
-  const c = { i, j, k, K, idx, color, sid, anchored, fam, m: M };
-  cells.set(K, c); M.userData.by[idx] = c; if (fam === 'base') byIndex[idx] = c;
-  _m.makeTranslation(x, y, z); M.setMatrixAt(idx, _m);
-  if (fam === 'base') _c.setHex(color); else { const v = .86 + hash01(K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
-  M.setColorAt(idx, _c);
+  const c = { i, j, k, K, idx: -1, color, sid, anchored, fam, m: M };
+  cells.set(K, c); showCell(c);
   if (!structs.has(sid)) structs.set(sid, new Set());
   structs.get(sid).add(K);
+  if (!recording) { cullCell(c); for (const [a, b, d] of NB6) { const n = cells.get(key(i + a, j + b, k + d)); if (n) cullCell(n); } } // a rebuilt block may bury its neighbours
 }
-function removeCell(c) {
-  const M = c.m || cellMesh, by = M.userData.by, last = M.count - 1;
+// BURIED BLOCKS (build 92, PERF: ~126k of the frame's triangles were cell faces nobody can see). A cell with a neighbour on all six sides is
+// taken OUT of its instanced mesh (idx -1): it still exists -- collision, structure, blasts all read the cells map -- it is just not drawn.
+// The moment a neighbour goes (removeCell), every buried neighbour is put back. Culled after the level builds and after a chunk lands.
+const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const CULL = { on: true, hidden: 0 };
+function showCell(c) {
+  if (c.idx >= 0) return; const M = c.m, cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 6000; if (M.count >= cap) return;
+  const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
+  _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
+  if (c.fam === 'base') _c.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
+  M.setColorAt(idx, _c); M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+}
+function hideCell(c) {
+  if (c.idx < 0) return; const M = c.m || cellMesh, by = M.userData.by, last = M.count - 1;
   if (c.idx !== last) {
     const o = by[last];
     M.getMatrixAt(last, _m); M.setMatrixAt(c.idx, _m);
     M.getColorAt(last, _c); M.setColorAt(c.idx, _c);
     o.idx = c.idx; by[c.idx] = o; if (M === cellMesh) byIndex[c.idx] = o;
   }
-  by[last] = undefined; if (M === cellMesh) byIndex[last] = undefined; M.count = last;
+  by[last] = undefined; if (M === cellMesh) byIndex[last] = undefined; M.count = last; c.idx = -1;
+  M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+}
+function cullCell(c) { if (!CULL.on || c.idx < 0) return; for (const [a, b, d] of NB6) if (!cells.has(key(c.i + a, c.j + b, c.k + d))) return; hideCell(c); }
+function cullKeys(keys) { for (const K of keys) { const c = cells.get(K); if (c) cullCell(c); } }
+function removeCell(c) {
+  hideCell(c);
   cells.delete(c.K); structs.get(c.sid)?.delete(c.K);
+  for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n && n.idx < 0) showCell(n); } // uncovered: drawn again
 }
 const cellAt = (x, y, z) => cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)));
 const jitter = (hex, amt = .07) => { _c.setHex(hex); _c.offsetHSL(rand(-.01, .01), rand(-amt, amt) * .5, rand(-amt, amt)); return _c.getHex(); };
@@ -593,7 +609,7 @@ function buildLevel() {
   { const sidOf = {}; for (const [i, j, k, fam, grp] of SL.cells) { const sid = sidOf[grp] || (sidOf[grp] = nextSid++); addCell(i, j, k, FAMCOL[fam], sid, fam); } }
   // a crate on top of the static summit (rests on unbreakable ground)
   buildBox(-15, 9, 26, 1.5, 1.5, 1.5, wood);
-  recording = false;
+  recording = false; cullKeys([...cells.keys()]);
   cellsDirty();
   // barrels
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
@@ -806,7 +822,7 @@ function appearStep(ch, dt) {
     const sp = (1 - u) * APPEAR.spin * (r1 - .5), sc = .3 + .7 * u;
     _q.setFromEuler(_e.set(sp, sp * (r2 - .5) * 2, sp * (r3 - .5) * 2));
     _m.compose(_v.set((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL), _q, _s.set(sc, sc, sc));
-    c.m.setMatrixAt(c.idx, _m);
+    if (c.idx >= 0) c.m.setMatrixAt(c.idx, _m);
   }
   const tProps = APPEAR.props;
   ch.statics.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps + hash01(i + 3.1) * 1.2, .5 + hash01(i + 9.7) * .5, 12 + hash01(i) * 10).off; });
@@ -816,7 +832,7 @@ function appearStep(ch, dt) {
   cellsDirty();
   return done;
 }
-function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) if (appearStep(appearing[i], dt) || !chunks.has(appearing[i].cx + ',' + appearing[i].cz)) appearing.splice(i, 1); }
+function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) { const ch = appearing[i], done = appearStep(ch, dt); if (done || !chunks.has(ch.cx + ',' + ch.cz)) { if (done) { cullKeys(ch.keys); cellsDirty(); } appearing.splice(i, 1); } } }
 
 function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
