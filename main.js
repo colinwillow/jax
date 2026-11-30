@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 82;
+const BUILD = 83;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2055,7 +2055,7 @@ stage.add(launcher); // the launcher starts on the stage with him
 
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
-const SEL = { yaw: .87 }; // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
+const SEL = { yaw: -.5 }; // (build 83: the OTHER way -- the launcher off to her far side, her face toward the camera) // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 let selIdx = 0;
 try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
@@ -2663,12 +2663,21 @@ const flashTex = (() => { const N = 128, cv = document.createElement('canvas'); 
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 const flashMat = new THREE.MeshBasicMaterial({ map: flashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, color: 0xffffff });
 const muzzleFlash = new THREE.Group();
-{ const pl = new THREE.PlaneGeometry(.28, .28); const a = new THREE.Mesh(pl, flashMat), b2 = new THREE.Mesh(pl, flashMat), c2 = new THREE.Mesh(new THREE.PlaneGeometry(.18, .36), flashMat);
-  b2.rotation.y = Math.PI / 2; c2.rotation.set(Math.PI / 2, 0, 0); c2.position.z = .1; muzzleFlash.add(a, b2, c2); }
+// (build 83, his: "a stylized muzzle flash... like the orb explosions... 3-D triangles, glowing"): a forward SPIKE (two crossed golden
+// blades), six angled BLADES fanned round it (magenta / cyan), a white-hot DIAMOND core; it pops (grows then shrinks) over FLASH.t
+{ const add = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const tri = (w, L, z0 = 0) => new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-w, 0, z0), new THREE.Vector3(w, 0, z0), new THREE.Vector3(0, 0, z0 + L)]);
+  const gold = add(0xffc23a, 2.4), mag = add(0xff3ad2, 2.2), cy = add(0x36f4ff, 2.2), core = add(0xffffff, 3);
+  const spike = tri(.045, .62); for (const r of [0, Math.PI / 2]) { const m = new THREE.Mesh(spike, gold); m.rotation.z = r; muzzleFlash.add(m); }
+  const blade = tri(.035, .3, .02);
+  for (let k = 0; k < 6; k++) { const piv = new THREE.Group(); piv.rotation.z = k * Math.PI / 3; const m = new THREE.Mesh(blade, k % 2 ? mag : cy); m.rotation.x = -.62; m.rotation.z = Math.PI / 2; piv.add(m); muzzleFlash.add(piv); }
+  const d = new THREE.Mesh(new THREE.OctahedronGeometry(.07, 0), core); d.scale.set(1, 1, 1.6); muzzleFlash.add(d); }
 muzzleFlash.visible = false; pistol.add(muzzleFlash); muzzleFlash.position.copy(PISTOL.muzzle).add(new THREE.Vector3(0, 0, .06));
 const flashLight = new THREE.PointLight(0xffc070, 0, 7, 1.8); scene.add(flashLight);
-let flashT = 0;
-function updateFlash(dt) { flashT -= dt; const on = flashT > 0; muzzleFlash.visible = on; flashLight.intensity = on ? 9 * (flashT / .05) : 0; }
+let flashT = 0, flashS = 1;
+const FLASH = { t: .065 };
+function updateFlash(dt) { flashT -= dt; const on = flashT > 0; muzzleFlash.visible = on; flashLight.intensity = on ? 10 * (flashT / FLASH.t) : 0;
+  if (on) { const u = 1 - flashT / FLASH.t, k = flashS * (.55 + .9 * Math.sin(Math.min(1, u * 1.25) * Math.PI)); muzzleFlash.scale.setScalar(Math.max(.05, k)); } }
 // IMPACTS: by what was hit -- stone sparks + grit + a chip sound, a golem a dull thud; loudness falls off with distance
 function impactFx(p, dir, what) {
   const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
@@ -2682,7 +2691,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   bullets.push({ m, v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg });
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
-  flashT = .05; muzzleFlash.rotation.z = rand(0, 6.28); muzzleFlash.scale.setScalar(rand(.8, 1.25) * (GN === GUNS.pistol ? 1 : 1.35)); flashLight.position.copy(from);
+  flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
   if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05);
 }
