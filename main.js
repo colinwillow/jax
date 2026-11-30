@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 114;
+const BUILD = 115;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -885,7 +885,7 @@ function collapse(sids) {
   for (const K of region) { if (held.has(K)) continue; const c = cells.get(K); if (!c) continue;
     let dv = drift.get(c.sid); if (!dv) drift.set(c.sid, dv = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)));   // a loose block falls as debris that keeps its structure's shared drift + a little spin
     _c.setHex(c.color);
-    spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6);
+    spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6, c.fam);
     removeCell(c); }
   REMOVED.length = 0;
 }
@@ -897,7 +897,7 @@ rainMesh.castShadow = true; rainMesh.frustumCulled = false; rainMesh.count = 0; 
 scene.add(rainMesh);
 let rebAcc = 0;
 function updateRebuild(dt) {
-  clock += dt;
+  clock += dt; for (const f in FAMDEB) FAMDEB[f].userData.rn = 0;
   // start / feed the queues
   for (const [sid, t] of SIDHIT) {
     if (clock - t < REB.delay) continue;
@@ -940,6 +940,7 @@ function updateRebuild(dt) {
     }
     const f = R.t / REB.fall, yy = y + REB.height * (1 - f * f);
     _q.setFromEuler(_e.set(0, R.spin * (1 - f) * 3, R.spin * (1 - f) * 2));
+    const F = famDeb(c.fam); if (F) { const k = F.userData.rn; if (k < 200) { _m.compose(_v.set(x, yy, z), _q, _s.setScalar(F.userData.k === 1 ? CELL * .985 : 1)); F.setMatrixAt(k, _m); F.userData.rn++; } continue; }
     _m.compose(_v.set(x, yy, z), _q, _s.set(1, 1, 1)); rainMesh.setMatrixAt(n, _m);
     _c.setHex(c.color); rainMesh.setColorAt(n, _c); n++;
   }
@@ -957,9 +958,15 @@ debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 scene.add(debMesh);
 const debris = []; // ring of live pieces
 let debHead = 0;
-function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6) {
+// (build 115, his: "the bricks are normal when I shoot them but when they fall they turn into plain grey cubes") debris and the rebuild rain from a
+// KIT / neon block draw with THAT family's own painted material (FAMDEB, one instanced mesh per family, made on first use) -- not the flat-colour one
+const FAMDEB = {};
+function famDeb(fam) { if (!fam || fam === 'base') return null; if (FAMDEB[fam]) return FAMDEB[fam]; const src = famMesh(fam); if (!src) return null;
+  const m = new THREE.InstancedMesh(fam.startsWith('crate') ? src.geometry : bevTag(new THREE.BoxGeometry(1, 1, 1)), src.material, 400); m.count = 0; m.castShadow = true; m.frustumCulled = false;
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3).fill(1), 3); m.userData.n = 0; m.userData.k = fam.startsWith('crate') ? 1 / (CELL * .985) : 1; scene.add(m); return FAMDEB[fam] = m; }
+function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = null) {
   const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
-    w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false };
+    w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false, fm: famDeb(fam) };
   if (debris.length < MAXDEB) debris.push(d); else { const old = debris[debHead]; if (old && old.piled) pileAdd(old, -1); debris[debHead] = d; debHead = (debHead + 1) % MAXDEB; }
 }
 const _e = new THREE.Euler(), _dq = new THREE.Quaternion();
@@ -993,6 +1000,7 @@ function debrisPush() {
 function updateDebris(dt) {
   let n = 0;
   debrisPush();
+  for (const f in FAMDEB) FAMDEB[f].userData.n = FAMDEB[f].userData.rn || 0; // (the rain already filled the front of each family mesh this frame)
   for (let idx = 0; idx < debris.length; idx++) {
     const d = debris[idx]; if (!d) continue;
     d.age += dt;
@@ -1010,6 +1018,7 @@ function updateDebris(dt) {
     }
     const fade = Math.min(1, (d.life - d.age) / .6);
     _s.setScalar(d.size * fade);
+    if (d.fm) { const F = d.fm, k = F.userData.n; if (k < 400) { _s.multiplyScalar(F.userData.k); _m.compose(d.p, d.q, _s); F.setMatrixAt(k, _m); F.userData.n++; } continue; }
     _m.compose(d.p, d.q, _s); debMesh.setMatrixAt(n, _m);
     _c.setHex(d.color); debMesh.setColorAt(n, _c); n++;
   }
@@ -1017,6 +1026,7 @@ function updateDebris(dt) {
   if (debris.length > 64 && n < debris.length * .5) { const live = debris.filter(Boolean); debris.length = 0; debris.push(...live); debHead = 0; }
   debMesh.count = n;
   debMesh.instanceMatrix.needsUpdate = true; if (debMesh.instanceColor) debMesh.instanceColor.needsUpdate = true;
+  for (const f in FAMDEB) { const F = FAMDEB[f]; F.count = F.userData.n; F.instanceMatrix.needsUpdate = true; }
 }
 
 // ---------------------------------------------------------------- particles (fire, smoke, sparks) -- one pool of sprites
@@ -1089,7 +1099,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom')
       _v.normalize();
       const n = Math.random() < .4 ? 2 : 1;
       for (let q = 0; q < n; q++)
-        spawnDebris((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL, _v.x * sp + rand(-2, 2), _v.y * sp + rand(2, 7), _v.z * sp + rand(-2, 2), col, CELL * (n === 2 ? rand(.35, .6) : rand(.6, .9)), rand(3, 6), 10);
+        spawnDebris((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL, _v.x * sp + rand(-2, 2), _v.y * sp + rand(2, 7), _v.z * sp + rand(-2, 2), col, CELL * (n === 2 ? rand(.35, .6) : rand(.6, .9)), rand(3, 6), 10, c.fam);
       spawned++;
     }
     removeCell(c);
@@ -2845,7 +2855,7 @@ function slamImpact(p) {
     for (let j = Math.max(0, Math.floor((p.y - .9) / CELL)); j <= Math.floor((p.y + .3) / CELL); j++) {
       const cl = cells.get(key(i, j, k)); if (!cl) continue; const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
       if (Math.hypot(x - p.x, (y - p.y) * 1.4, z - p.z) > R) continue;
-      touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10); removeCell(cl);
+      touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10, cl.fam); removeCell(cl);
     }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
   for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; puff(p.clone().setY(p.y + .15), new THREE.Vector3(Math.sin(a) * rand(5, 8), rand(.3, 1.2), Math.cos(a) * rand(5, 8)), rand(.5, .8), .25, .9, 0xcfc4b0, 0x8a8174, false, .6, 3); }
@@ -2863,7 +2873,7 @@ function pickHit(sweep) {
     const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
     if (Math.hypot(x - c.x, y - c.y, z - c.z) > R) continue;
     touched.add(cl.sid); const col = cl.color;
-    for (let q = 0; q < 2; q++) spawnDebris(x + rand(-.1, .1), y, z + rand(-.1, .1), P.swingDir.x * rand(1, 4) + rand(-1.5, 1.5), rand(2, 5), P.swingDir.z * rand(1, 4) + rand(-1.5, 1.5), col, CELL * rand(.25, .5), rand(2, 4), 10);
+    for (let q = 0; q < 2; q++) spawnDebris(x + rand(-.1, .1), y, z + rand(-.1, .1), P.swingDir.x * rand(1, 4) + rand(-1.5, 1.5), rand(2, 5), P.swingDir.z * rand(1, 4) + rand(-1.5, 1.5), col, CELL * rand(.25, .5), rand(2, 4), 10, cl.fam);
     removeCell(cl); n++;
   }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
@@ -3003,7 +3013,7 @@ function melSweep(m) {
       for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
         if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
         const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
-        touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6); removeCell(cl); cut++; at.set(x, y, z); } } }
+        touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } } }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
   if (hit || cut) {
     const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
@@ -3370,7 +3380,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
     const col = cl.color;
-    for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10);
+    for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10, cl.fam);
     const sid = cl.sid, mat = cellSurf(cl); removeCell(cl); collapse(new Set([sid])); markHit([sid]);
     cellsDirty(); return 'block_' + mat;
   }
