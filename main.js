@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 120;
+const BUILD = 121;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1153,40 +1153,44 @@ const golems = [];
 // THE GOLEM, detail pass (build 117, his: "make them a little more interesting, in line with the game") -- same size, same eyes + scowl: bevelled
 // stone blocks in two tones (cbox, the kit's chamfered box), a heavier chest, shoulder boulders, chunky fists + feet, a mossy brow; and a GLOW
 // mesh -- neon cracks down the chest + arms, a pulsing chest core, crystal shards on the back (golemGlow, one HDR material, it pulses)
-const golemGeo = (() => {
+// (build 121, his: "the little golems could use a rig so they actually walk instead of hobbling") THE GOLEM RIG: the same stone + glow, split into
+// SIX parts on pivots -- torso (bobs + twists), head (on the neck), two arms (shoulder boulder + arm + fist, from the shoulder), two legs (leg + foot,
+// from the hip) -- each part's geometry built round its own pivot (GOLEMRIG.piv). The walk is driven by distance travelled (golemPose).
+const GOLEMRIG = { piv: { torso: [0, .32, 0], head: [0, .98, 0], armL: [.5, .95, 0], armR: [-.5, .95, 0], legL: [.2, .32, .02], legR: [-.2, .32, .02] } };
+const golemParts = (() => {
   const part = (w, h, d, x, y, z, col, rz = 0, rx = 0) => { const g = cbox(w, h, d, Math.min(w, h, d) * .16).clone(); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z);
     const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
     const c = new THREE.Color(col), cnt = n.attributes.position.count, a = new Float32Array(cnt * 3); for (let i = 0; i < cnt; i++) { const v = .9 + Math.random() * .12; a[i * 3] = c.r * v; a[i * 3 + 1] = c.g * v; a[i * 3 + 2] = c.b * v; }
     n.setAttribute('color', new THREE.BufferAttribute(a, 3)); return n; };
-  const ST = 0x6c6670, ST2 = 0x57525c, DK = 0x3b3640, MOSS = 0x4f7a34;
-  return mergeGeometries([
-    part(.82, .44, .6, 0, .74, 0, ST), part(.7, .3, .52, 0, .43, .01, ST2),             // chest + belly
-    part(.58, .46, .5, 0, 1.13, .02, ST),                                                  // head
-    part(.64, .12, .54, 0, 1.41, -.01, MOSS), part(.3, .08, .3, -.12, 1.49, -.05, MOSS),   // a mossy brow
-    part(.36, .3, .36, .5, .9, 0, ST2, -.25), part(.36, .3, .36, -.5, .9, 0, ST2, .25),    // shoulder boulders
-    part(.2, .36, .22, .56, .62, .02, ST), part(.2, .36, .22, -.56, .62, .02, ST),          // arms
-    part(.3, .26, .3, .58, .36, .05, DK), part(.3, .26, .3, -.58, .36, .05, DK),            // fists
-    part(.26, .22, .3, .2, .2, .02, ST2), part(.26, .22, .3, -.2, .2, .02, ST2),            // legs
-    part(.3, .16, .38, .2, .07, .05, DK), part(.3, .16, .38, -.2, .07, .05, DK),            // feet
-    part(.4, .12, .05, 0, .98, .27, 0x2b262a),                                             // the scowl
-    part(.16, .12, .1, .3, .66, -.3, ST2), part(.18, .14, .1, -.26, .82, -.3, ST2),         // back stones
-  ]);
+  const glow = (w, h, d, x, y, z, rz = 0, rx = 0, cone = 0) => { const g = cone ? new THREE.ConeGeometry(w, h, 5) : new THREE.BoxGeometry(w, h, d); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z);
+    const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; };
+  const ST = 0x6c6670, ST2 = 0x57525c, DK = 0x3b3640, MOSS = 0x4f7a34, P = GOLEMRIG.piv;
+  const grp = (name, list, glows = []) => { const pv = P[name], mv = g => { g.translate(-pv[0], -pv[1], -pv[2]); return g; };
+    return { stone: mergeGeometries(list.map(mv)), glow: glows.length ? mergeGeometries(glows.map(mv)) : null }; };
+  return {
+    torso: grp('torso', [part(.82, .44, .6, 0, .74, 0, ST), part(.7, .3, .52, 0, .43, .01, ST2), part(.16, .12, .1, .3, .66, -.3, ST2), part(.18, .14, .1, -.26, .82, -.3, ST2)],
+      [glow(.03, .3, .02, .12, .76, .305, .35), glow(.03, .22, .02, -.15, .7, .305, -.5), glow(.025, .16, .02, -.05, .55, .265, .2), glow(.14, .1, .03, 0, .72, .305),
+       ...[[.12, .98, .26, .3, -.4], [-.1, 1.02, .32, -.25, -.5], [.02, .9, .2, .05, -.35], [-.22, .82, .18, -.5, -.3]].map(([x, y, h, rz, rx]) => glow(.06, h, 0, x, y, -.32, rz, rx, 1))]),
+    head: grp('head', [part(.58, .46, .5, 0, 1.13, .02, ST), part(.64, .12, .54, 0, 1.41, -.01, MOSS), part(.3, .08, .3, -.12, 1.49, -.05, MOSS), part(.4, .12, .05, 0, .98, .27, 0x2b262a)]),
+    armL: grp('armL', [part(.36, .3, .36, .5, .9, 0, ST2, -.25), part(.2, .36, .22, .56, .62, .02, ST), part(.3, .26, .3, .58, .36, .05, DK)], [glow(.025, .26, .02, .66, .62, .03)]),
+    armR: grp('armR', [part(.36, .3, .36, -.5, .9, 0, ST2, .25), part(.2, .36, .22, -.56, .62, .02, ST), part(.3, .26, .3, -.58, .36, .05, DK)], [glow(.025, .26, .02, -.66, .62, .03)]),
+    legL: grp('legL', [part(.26, .22, .3, .2, .2, .02, ST2), part(.3, .16, .38, .2, .07, .05, DK)]),
+    legR: grp('legR', [part(.26, .22, .3, -.2, .2, .02, ST2), part(.3, .16, .38, -.2, .07, .05, DK)]) };
 })();
-const golemGlowGeo = (() => { const L = [], bx = (w, h, d, x, y, z, rz = 0, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z); L.push(g); };
-  bx(.03, .3, .02, .12, .76, .305, .35); bx(.03, .22, .02, -.15, .7, .305, -.5); bx(.025, .16, .02, -.05, .55, .265, .2);    // cracks across the chest
-  bx(.025, .26, .02, .66, .62, .03, 0); bx(.025, .26, .02, -.66, .62, .03, 0);                                                  // down the arms
-  bx(.14, .1, .03, 0, .72, .305);                                                                                              // the chest core
-  for (const [x, y, h, rz, rx] of [[.12, .98, .26, .3, -.4], [-.1, 1.02, .32, -.25, -.5], [.02, .9, .2, .05, -.35], [-.22, .82, .18, -.5, -.3]]) { const g = new THREE.ConeGeometry(.06, h, 5); g.rotateZ(rz); g.rotateX(rx); g.translate(x, y, -.32); L.push(g); } // crystal shards on the back
-  return mergeGeometries(L.map(g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; })); })();
 const golemGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.9, 2.2), toneMapped: false });
 const golemMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: .05 });
 const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb030).multiplyScalar(3.2), toneMapped: false }); // (build 71: HDR -- the eyes bloom at night)
 function addGolem(x, z, drop = 0) {
   const y = groundUnder(x, z, 40);
-  const m = new THREE.Group(), body = new THREE.Mesh(golemGeo, golemMat); body.castShadow = true; body.userData.shKeep = 1; m.add(body); body.add(new THREE.Mesh(golemGlowGeo, golemGlow));
-  for (const ex of [-.13, .13]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(ex, 1.16, .275); m.add(e); }
+  const m = new THREE.Group(), rig = {}, P = GOLEMRIG.piv;
+  for (const k of ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) { const g = new THREE.Group(); const me = new THREE.Mesh(golemParts[k].stone, golemMat); me.castShadow = true; me.userData.shKeep = 1; g.add(me);
+    if (golemParts[k].glow) g.add(new THREE.Mesh(golemParts[k].glow, golemGlow)); rig[k] = g; }
+  m.add(rig.torso, rig.legL, rig.legR); for (const k of ['head', 'armL', 'armR']) rig.torso.add(rig[k]);
+  for (const k in rig) { const pv = P[k], par = ['head', 'armL', 'armR'].includes(k) ? P.torso : [0, 0, 0]; rig[k].position.set(pv[0] - par[0], pv[1] - par[1], pv[2] - par[2]); }
+  for (const ex of [-.13, .13]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(ex, 1.16 - P.head[1], .275 - P.head[2]); rig.head.add(e); }
+  const body = rig.torso;
   m.position.set(x, y + (drop > 0 ? 16 : 0), z); scene.add(m);
-  const G = { m, body, pos: m.position, vel: new THREE.Vector3(), yaw: rand(0, 6.28), hp: GOLEM.hp, alive: true, cd: rand(0, 1), state: 'wander',
+  const G = { m, body, rig, pos: m.position, vel: new THREE.Vector3(), yaw: rand(0, 6.28), hp: GOLEM.hp, alive: true, cd: rand(0, 1), state: 'wander',
     wander: rand(1, 3), wdir: rand(0, 6.28), t: rand(0, 9), drop, flash: 0, grounded: true };
   golems.push(G); if (CUR) CUR.golems.push(G);
   return G;
@@ -1532,6 +1536,18 @@ function robotFistTick(R, dt) {
   else { const home = F.par.localToWorld(F.lp.clone()), u = clamp(F.t / .55, 0, 1); j.position.lerpVectors(F.from2, home, u * u); j.position.y += Math.sin(u * Math.PI) * 1.5;
     if (u >= 1) { scene.remove(j); F.par.add(j); j.position.copy(F.lp); j.quaternion.copy(F.lq); j.scale.copy(F.ls); R.fist = null; sfxSet('clang', .5, .6, .7); } }
 }
+// THE WALK (build 121): the phase runs with the distance it covers (so the feet never skate): legs swing from the hips, the torso bobs on each step and
+// twists against them, the arms counter-swing, the head nods; standing, it breathes; attacking, both fists SLAM forward
+function golemPose(G, sp, dt) {
+  const R = G.rig; if (!R) return; G.wph = (G.wph || 0) + sp * dt * 2.6; G.wk = damp(G.wk || 0, Math.min(1, sp / 1.6), 8, dt);
+  const ph = G.wph, w = G.wk, s = Math.sin(ph), c = Math.cos(ph), P = GOLEMRIG.piv, L = clamp((G.lunge || 0) / .25, 0, 1) * .7;
+  R.legL.rotation.x = s * .62 * w; R.legR.rotation.x = -s * .62 * w;
+  R.legL.position.y = P.legL[1] + Math.max(0, -c) * .05 * w; R.legR.position.y = P.legR[1] + Math.max(0, c) * .05 * w; // each foot lifts on its swing
+  R.torso.position.y = P.torso[1] + Math.abs(c) * .05 * w - (1 - Math.abs(c)) * .02 * w + Math.sin(clock * 2.2 + G.t) * .008 * (1 - w);
+  R.torso.rotation.set(.08 * w + L * .5, s * .16 * w, -s * .06 * w);
+  R.armL.rotation.set(-s * .55 * w - L * 2.4, 0, .06); R.armR.rotation.set(s * .55 * w - L * 2.4, 0, -.06);
+  R.head.rotation.set(Math.abs(c) * .06 * w - L * .2, -s * .1 * w, 0);
+}
 const GOV = [];
 function golemBlocked(x, y, z) { overlaps(x - GOLEM.half, y + .05, z - GOLEM.half, x + GOLEM.half, y + GOLEM.height, z + GOLEM.half, GOV); return GOV.length > 0; }
 function updateGolems(dt) {
@@ -1574,8 +1590,8 @@ function updateGolems(dt) {
     G.lunge = Math.max(0, (G.lunge || 0) - dt);
     // THE FLINCH (his, build 54: "no hit animations"): a hit rocks it back AWAY from the shot and it springs upright again
     G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); const fl = Math.sin(G.flinch * Math.PI) * G.flinch * .55, fd = G.flinchDir || 0;
-    G.m.rotation.set(G.lunge * 1.6 - Math.cos(fd) * fl, G.yaw, Math.sin(ph) * .14 * Math.min(1, sp / 1.5 + .15) + Math.sin(fd) * fl);
-    G.body.position.y = Math.abs(Math.sin(ph)) * .08 * Math.min(1, sp);
+    G.m.rotation.set(G.lunge * .5 - Math.cos(fd) * fl, G.yaw, Math.sin(fd) * fl);
+    golemPose(G, sp, dt);
     G.flash = Math.max(0, G.flash - dt);
     G.body.scale.setScalar(1 + G.flash * .8);
     if (G.pos.y < -20) removeGolem(G);
