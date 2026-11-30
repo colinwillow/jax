@@ -1,0 +1,851 @@
+// ---------------------------------------------------------------- RIBBONS (his: "dynamically rig the little ribbons so they actually move"): each
+// cloth chain (ribbon_f_*, ribbon_b_* -- tools/cg_convert.py) is a damped spring per bone, in WORLD space: it swings opposite to the body's
+// acceleration, trails behind its speed (the run blows it back), and each bone down the chain lags more. Laid on top of the clip's pose.
+const RIB = { k: 60, d: 7, acc: .01, drag: .028, max: .7, grow: .35 };
+const _rw = new THREE.Vector3(), _ra = new THREE.Vector3(), _rq = new THREE.Quaternion();
+function ribbonSim(rec, dt) {
+  const P = player; dt = Math.min(dt, .05);
+  const ax = (P.vel.x - (P.rvx ?? P.vel.x)) / Math.max(dt, 1e-3), az = (P.vel.z - (P.rvz ?? P.vel.z)) / Math.max(dt, 1e-3), ay = (P.vel.y - (P.rvy ?? P.vel.y)) / Math.max(dt, 1e-3);
+  P.rvx = P.vel.x; P.rvz = P.vel.z; P.rvy = P.vel.y;
+  model.updateMatrixWorld(true);
+  for (const key in rec.rib) {
+    const chain = rec.rib[key]; if (!chain) continue;
+    const S = rec.ribS = rec.ribS || {}, st = S[key] = S[key] || chain.map(() => ({ x: 0, z: 0, vx: 0, vz: 0 }));
+    chain.forEach((b, k) => { if (!b) return; const sp = st[k], g = 1 + k * RIB.grow;
+      // the target swing (a horizontal vector, radians): away from acceleration, back from velocity; a jump's rise lifts it all
+      let tx = clamp(-ax * RIB.acc * g - P.vel.x * RIB.drag * g, -RIB.max, RIB.max), tz = clamp(-az * RIB.acc * g - P.vel.z * RIB.drag * g, -RIB.max, RIB.max);
+      const lift = clamp(-ay * .004 - P.vel.y * .03, -.6, .6) * g; const fl = Math.hypot(tx, tz) || 1; tx += tx / fl * Math.max(0, lift); tz += tz / fl * Math.max(0, lift);
+      sp.vx += ((tx - sp.x) * RIB.k - sp.vx * RIB.d) * dt; sp.vz += ((tz - sp.z) * RIB.k - sp.vz * RIB.d) * dt;
+      sp.x += sp.vx * dt; sp.z += sp.vz * dt;
+      const ang = Math.hypot(sp.x, sp.z); if (ang < 1e-4) return;
+      // swing the hanging bone's tip toward (x, z): rotate about down x dir
+      _ra.set(-sp.z, 0, sp.x).normalize(); // = cross(down, dir) for a bone hanging down
+      _rq.setFromAxisAngle(_ra, ang / (k + 1) * (k ? 1 : .8));
+      b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
+      b.quaternion.copy(_pq.invert().multiply(_rq.multiply(_wq))); b.updateMatrixWorld(true);
+    });
+  }
+}
+
+// ---------------------------------------------------------------- the pickaxe (melee + mining)
+// Clips: Mixamo's axe "Downward Attack" (chop) and "Right To Left Attack" (sweep), played from their wind-up to just past the
+// impact. Impact times measured as the right hand's peak speed (tools/swingspeed.py): chop .88 s, sweep 1.0 s.
+const SWING = { from: .45, speed: 1.6, chain: .2, reach: 1.25, radius: .8 };
+const swinging = () => player.swingT < SWING.dur || !!player.mel;
+SWING.dur = (1.3 - SWING.from) / SWING.speed;
+SWING.hitChop = (.88 - SWING.from) / SWING.speed; SWING.hitSweep = (1.0 - SWING.from) / SWING.speed;
+const pick = new THREE.Group(), pickParts = new THREE.Group(), swordParts = new THREE.Group(), swordPivot = new THREE.Group(); swordPivot.add(swordParts);
+{
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x7a4f2a, roughness: .8 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .35, metalness: .8 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, .8, 8), woodM); handle.position.y = .25;   // the fist holds it .15 from the butt
+  const headM = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .5, 8), steel); headM.rotation.z = Math.PI / 2; headM.position.y = .62;
+  const tipA = new THREE.Mesh(new THREE.ConeGeometry(.032, .16, 8), steel); tipA.rotation.z = -Math.PI / 2; tipA.position.set(.32, .62, 0);
+  const tipB = new THREE.Mesh(new THREE.BoxGeometry(.12, .06, .05), steel); tipB.position.set(-.3, .62, 0);
+  pickParts.add(handle, headM, tipA, tipB); pick.add(pickParts, swordPivot);
+  pick.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  pick.visible = false;
+}
+// ---------------------------------------------------------------- THE AIR FLIPS (his, build 65: Korajin's -- "when you double jump he just
+// keeps flipping until he hits the ground... move the left stick and he does crazy front flips, side flips... and while aiming, flick the
+// left stick: side flip left / right, front flip, backflip, always pointing forward"). Ported from Korajin's AFLIP: the body holds his
+// TUCK pose while CODE turns her about her middle (any axis); the turn keeps going while she is airborne and, AFLIP.settle s before she
+// lands, finishes on the nearest whole turn so she touches down upright. The stick picks the axis; another flick that way adds a turn;
+// circling the left stick spins her faster.
+const EVADE = { h: 14, v: 8, t: .62 }; // the evade flip's carry speed, its hop, how long the carry holds
+const AFLIP = { rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
+function flipStart(d, P = player) { // d: a world direction on the ground (null = a front flip)
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = 'x', sg = 1;
+  if (d && d.lengthSq() > .01) { const fw = d.x * fx + d.z * fz, lf = d.x * fz - d.z * fx; // +lf = toward her LEFT (+X)
+    if (Math.abs(fw) >= Math.abs(lf)) { ax = 'x'; sg = fw >= 0 ? 1 : -1; } else { ax = 'z'; sg = lf > 0 ? -1 : 1; } }
+  if (P.aflip && P.aflip.ax === ax && Math.sign(P.aflip.w) === sg && !P.aflip.settle) { P.aflip.w += sg * AFLIP.more; return; } // another flick the same way: more turn
+  if (P.aflip && !P.aflip.settle) P.aflip.th = Math.round(P.aflip.th / 6.283) * 6.283; // a new axis starts from upright-ish
+  P.aflip = { ax, th: 0, w: sg * AFLIP.rate, settle: 0, tgt: 0, la: null, t0: clock };
+  P.flipT = 9; if (!sfxSet('whoosh', .5, 1.05, 1.25)) sfxWhoosh();
+}
+function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, ground AND blocks
+  let top = groundUnder(x, z, y);
+  for (let j = Math.floor(y / CELL); j >= 0 && (j + 1) * CELL > top; j--) if (cellAt(x, (j + .5) * CELL, z)) { top = Math.max(top, (j + 1) * CELL); break; }
+  return top;
+}
+function flipStep(dt) {
+  const P = player, F = P.aflip; if (!F) return;
+  if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; return; }
+  // (build 167, his: "in the air, if I start shooting she should go into her shooting pose, not keep flipping"): shooting / aiming breaks the
+  // flip -- she snaps upright in ~.12 s (an EVADE flip plays out its first .45 s first, so the dodge still reads)
+  if ((input.firing || input.aiming || P.holdUp) && !F.fast && clock - F.t0 > .45) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
+  if (F.fast) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) P.aflip = null; return; }
+  const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
+  const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands
+  const mv = input.move, mag = Math.hypot(mv.x, mv.y), la = Math.atan2(mv.x, mv.y);
+  if (mag > .5 && F.la != null) { const da = Math.abs(Math.atan2(Math.sin(la - F.la), Math.cos(la - F.la))); if (da < 1.2) F.w += Math.sign(F.w || 1) * da * AFLIP.spinStick; }
+  F.la = mag > .5 ? la : null;
+  if (tl > AFLIP.settle && !F.settle) F.th += F.w * dt;
+  else { if (!F.settle) { F.settle = 1; const k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); F.tgt = k * 6.283; }
+    const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt); }
+}
+const HARD = { at: -11, big: -24 }; // a landing faster than `at` m/s is HARD (dust + shake + thud), full at `big`
+const SLAM = { lowH: 2.5, highH: 16, v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
+// THE HEIGHT SLAM (his, build 131: "the higher you slam from the more powerful... earth shattering... a hefty plasma ripple, not a 2-D
+// ring, particles like the bombs, linked to the height"): `k` = 0 at SLAM.lowH m of drop, 1 at SLAM.highH (a jetpack / bazooka-jump height).
+// It scales the reach, the crater, the damage, the shake, the sound, and the PLASMA: a low ground ripple of glowing plasma running out in
+// two waves, a burst column, sparks, rock chunks and a flash -- the 2-D ring is gone. `SLAMFX` holds the colours (a future custom-slam slot).
+const SLAMFX = { core: 0xe0fbff, edge: 0x30d8ff, hot: 0xff5ad8, dust: [0xcfc4b0, 0x8a8174] };
+function slamImpact(p, h = 1) {
+  const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
+  for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < RR + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
+  for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
+  for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < RR) b.fuse = rand(.15, .35);
+  // the crater: the blocks under and around her feet
+  const touched = new Set(), R = SLAM.crater * (1 + k * .9);
+  for (let i = Math.floor((p.x - R) / CELL); i <= Math.floor((p.x + R) / CELL); i++) for (let k = Math.floor((p.z - R) / CELL); k <= Math.floor((p.z + R) / CELL); k++)
+    for (let j = Math.max(0, Math.floor((p.y - .9) / CELL)); j <= Math.floor((p.y + .3) / CELL); j++) {
+      const cl = cells.get(key(i, j, k)); if (!cl) continue; const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
+      if (Math.hypot(x - p.x, (y - p.y) * 1.4, z - p.z) > R) continue;
+      touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10, cl.fam); removeCell(cl);
+    }
+  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  const F = SLAMFX, g = p.clone().setY(p.y + .12);
+  // the dust skirt (as before, wider with height)
+  const nd = 14 + Math.round(k * 10); for (let q = 0; q < nd; q++) { const a = q / nd * 6.283 + rand(-.1, .1), sp = rand(5, 8) * (1 + k * .8); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(.3, 1.2), Math.cos(a) * sp), rand(.5, .9) * (1 + k * .5), .25, .9 + k, F.dust[0], F.dust[1], false, .6, 3); }
+  // the PLASMA RIPPLE: two waves of glowing blobs skimming out along the ground (the second slower + hotter), sized with height
+  for (const [n, sp0, life, hot] of [[16 + Math.round(k * 16), 7 + k * 9, .45 + k * .3, false], [k > .15 ? 12 + Math.round(k * 12) : 0, 4 + k * 5, .6 + k * .4, true]])
+    for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.08, .08), sp = sp0 * rand(.85, 1.15);
+      puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .5 + k), Math.cos(a) * sp), life * rand(.8, 1.2), .35 + k * .3, .9 + k * 1.4, F.core, hot ? F.hot : F.edge, true, .9, 2.2); }
+  // the burst column + the core flash-ball of plasma (big slams only)
+  const nc = Math.round(k * 14); for (let q = 0; q < nc; q++) puff(g, new THREE.Vector3(rand(-1.2, 1.2), rand(5, 12) * (.5 + k * .7), rand(-1.2, 1.2)), rand(.35, .7), .6, 1.6 + k * 1.4, F.core, F.hot, true, .85, 2.5);
+  // sparks
+  const ns = 10 + Math.round(k * 22); for (let q = 0; q < ns; q++) puff(g, new THREE.Vector3(rand(-1, 1), rand(.4, 1.6), rand(-1, 1)).multiplyScalar(rand(7, 15) * (.7 + k * .6)), rand(.25, .55), .15, .04, 0xffffff, F.edge, true, 1, 1.5, -14);
+  // rock chunks
+  const nr = 10 + Math.round(k * 14); for (let q = 0; q < nr; q++) spawnDebris(p.x + rand(-.6, .6), p.y + .1, p.z + rand(-.6, .6), rand(-5, 5) * (1 + k), rand(5, 9) * (1 + k * .6), rand(-5, 5) * (1 + k), jitter(0x5f4a30, .08), rand(.1, .25) * (1 + k * .6), rand(1.5, 3), 12);
+  flash.color.setHex(F.edge); flash.position.copy(p).y += .8; flash.intensity = 25 + k * 90;
+  shake = Math.max(shake, .45 + k * .7);
+  sfxSet('slam', .75 + k * .25, .85 - k * .25, .95 - k * .25); sfxSet('land', .8, .7, .8); sfxSet('stone', .6 + k * .4, .6 - k * .15, .8 - k * .2); // (his: "a much more dramatic noise")
+  if (k > .35) sfxSet('boom', .45 + k * .45, .75, .9); // a big drop adds a deep blast under it
+}
+function pickHit(sweep) {
+  const P = player;
+  const c = P.pos.clone().addScaledVector(P.swingDir, SWING.reach); c.y += sweep ? 1.05 : .6;
+  let n = 0; const touched = new Set();
+  const R = SWING.radius, i0 = Math.floor((c.x - R) / CELL), i1 = Math.floor((c.x + R) / CELL), j0 = Math.max(0, Math.floor((c.y - R) / CELL)), j1 = Math.floor((c.y + R) / CELL), k0 = Math.floor((c.z - R) / CELL), k1 = Math.floor((c.z + R) / CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
+    const cl = cells.get(key(i, j, k)); if (!cl) continue;
+    const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
+    if (Math.hypot(x - c.x, y - c.y, z - c.z) > R) continue;
+    touched.add(cl.sid); const col = cl.color;
+    for (let q = 0; q < 2; q++) spawnDebris(x + rand(-.1, .1), y, z + rand(-.1, .1), P.swingDir.x * rand(1, 4) + rand(-1.5, 1.5), rand(2, 5), P.swingDir.z * rand(1, 4) + rand(-1.5, 1.5), col, CELL * rand(.25, .5), rand(2, 4), 10, cl.fam);
+    removeCell(cl); n++;
+  }
+  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < .9) b.fuse = .5; // whack a barrel: run!
+  for (const G of golems) if (G.alive && Math.hypot(G.pos.x - c.x, G.pos.z - c.z) < 1.2 && Math.abs(G.pos.y + .6 - c.y) < 1.2) { hurtGolem(G, 1, P.swingDir.clone()); n++; }
+  let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
+  if (n || hard) {
+    for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, 0xffffd0, 0xffa040, true, 1, 1, -10);
+    puff(c, new THREE.Vector3(0, .5, 0), .8, .3, 1, 0xbdb3a3, 0x8a8174, false, .6, 2);
+    shake = Math.max(shake, n ? .18 : .1); if (!sfxSet('mhit', .55, .9, 1.1)) sfxClink(); if (n) sfxSet('stone', .45, .9, 1.1);
+    P.swingT = Math.max(P.swingT - .04, 0); // a tiny hit-stop: the swing hangs on the impact
+  }
+}
+
+// ---------------------------------------------------------------- MELEE (build 101, ported from KORAJIN -- his: "bring over the melee system...
+// the clips are two or three hits per animation and the translation is driven forward per beat... flicking UP on the right stick doing the melee";
+// Korajin index.html MELEE / KATANA / STRIKE / SWSEG, SWORD.md "Feel"). A right-stick flick = a strike; the flick's direction picks the chain
+// (UP = spin, slash, combo; LEFT / RIGHT = the 360; DOWN standing = slash, overhead, jump attack). Per strike:
+//  - the clip is TIME-SCALED to its beat (MEL.clip[..].beat s) and plays in place -- all travel is code;
+//  - MAGNETISM: the nearest golem / barrel inside MEL.lock (3.5 m, +-60 deg) is locked; she closes to MEL.arrive short of it, spending the whole
+//    travel in the first MEL.lock.front (30%) of the swing at full speed for MEL.carry then easing to 0; no target = a MEL.free (1.25 m) step;
+//  - BEATS are MEASURED, not typed: the right hand's speed off the hips, sampled at 30 fps (melPeaks) -- each peak is a beat. Before every
+//    later beat (MEL.seg.lead s early) she re-aims at the nearest target and LURCHES toward it (MEL.seg: .2 s, up to 2.6 m, 1.1 m free);
+//  - the HIT window opens at at x MEL.from and stays open to the end; the blade (or her hands / feet unarmed) sweeps as segments frame to
+//    frame -- golems, barrels and the BLOCKS it passes through; a target re-hits after MEL.rehit (a 2-3 cut clip lands each cut);
+//  - HIT-STOP (the whole game at 5% for MEL.hitStop s, MEL.finStop on a finisher), sparks, a crack, a shake;
+//  - CHAINS: a flick during a strike queues (MEL.queue); it cuts in once the strike is past at + MEL.cancel; after a strike MEL.window s
+//    to continue the chain (3 links, power ramping to the finisher). FISTS = his unarmed pool (flying punch, hop kick, flip kick, handspring)
+//    in order; in the air a flick = the FLYING KICK. Style switch: MELEE on the perf panel (SWORD / FISTS / PICK = the old pickaxe).
+const MEL = { style: 'FISTS', links: 3, window: 1.05, queue: 2, cancel: .14, carry: .45, arrive: 1.05, lock: { cone: 1.05, reach: 3.5, front: .3 }, maxV: 28, free: 1.25,
+  hitStop: .06, finStop: .09, rehit: .22, from: .55, rate: 1.75, beatMin: .55, beatMax: 1.3, at: [.34, .40, .32], power: [.45, .52, 1],
+  clip: { katana_slash_1: { beat: 1.35, at: .50, max: 2.2 }, katana_slash_3: { beat: .80, at: .47, max: 2.2 }, katana_down: { beat: 1.0, at: .32, max: 2.2 },
+    katana_360h: { beat: 1.4, at: .33, max: 2.8 }, katana_combo3: { beat: 1.9, at: .38, max: 2.8 }, katana_jump_attack: { beat: 1.15, at: .60, max: 3.6 }, katana_spin: { beat: 1.10, at: .60, max: 1.6 } },
+  chains: { up: ['katana_spin', 'katana_slash_1', 'katana_combo3'], side: ['katana_360h'], down: ['katana_slash_3', 'katana_down', 'katana_jump_attack'] },
+  fist: ['melee_01', 'melee_02', 'melee_03', 'melee_05'], fistWin: { melee_01: [.26, .76, 1], melee_02: [.12, .52, 0], melee_03: [.36, .8, 1], melee_05: [.12, .86, 1] },
+  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, flow: { floor: 1.5, carryMax: 4.8, bleed: .55, beat: 1.1, tail: .25 }, /* flow (build 111): the unarmed set keeps her moving -- floor m/s always, her entry speed up to carryMax, a beat step of `beat` m */ air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5, end: .55, max: 8.5, spin: 'hurricane_kick', spinFrom: .12, spinTo: .78, spinDur: .65 }, dmg: { SWORD: 2.2, FISTS: 1 } /* (build 151) the light sword one-cuts a mech */ };
+MEL.style = 'SWORD'; try { const v = localStorage.getItem('jax.melee3'); if (v) MEL.style = v; } catch (e) {} // (build 151, his: back to the sword -- a new key, SWORD the default)
+const HST = { t: 0 }; // the hit-stop clock (real seconds left)
+// THE LIGHT SWORD (build 151, his: "a cooler light sword, powerful and effective, good particles + sounds + a haptic hit reaction"):
+//  * hilt: dark grip with gold rings, an emitter guard with two glowing vents; held mid-grip on the katana line (rec.swordQ)
+//  * blade: a white-hot tapered core + a PLASMA SHELL (its own shader: fresnel edge, energy bands flowing up it, flicker) + a soft halo
+//  * SWING TRAIL: a ribbon between the blade's base and tip over the last frames, fading by age (only while it moves fast)
+//  * the HUM: a two-saw drone that swells + bends with the tip's speed; a "VWOOM" on every fast swing
+//  * HIT: a spark-sheet burst + a crossed slash flash, longer hit-stop, shake, a crackle -- and a HAPTIC tap (vibrate / the iOS switch trick)
+const SABER = { len: 1.05, col: new THREE.Color(1.0, .25, .75), edge: new THREE.Color(.35, .9, 1.6), trailN: 16, trailMin: 7, hum: .045 };
+const SWORDM = { k: 1, U: { uT: { value: 0 }, uK: { value: 1 }, uCol: { value: SABER.col }, uEdge: { value: SABER.edge } } };
+const swordTip = new THREE.Object3D(), swordMid = new THREE.Object3D(), swordBase = new THREE.Object3D();
+{ const hilt = new THREE.MeshStandardMaterial({ color: 0x1d1b24, roughness: .4, metalness: .7 }), gold = new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .35, metalness: .85 });
+  const vent = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .6, 1.8), toneMapped: false });
+  const g = []; const add = (m, y) => { m.position.y = y; g.push(m); return m; };
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.022, .026, .24, 12), hilt), 0);
+  for (const y of [-.08, 0, .08]) add(new THREE.Mesh(new THREE.TorusGeometry(.025, .005, 6, 14), gold), y).rotation.x = Math.PI / 2;
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .035, 12), gold), -.135);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.034, .026, .06, 12), hilt), .15);
+  for (const sx of [-1, 1]) { const v = add(new THREE.Mesh(new THREE.BoxGeometry(.012, .04, .012), vent), .15); v.position.x = sx * .034; }
+  const L = SABER.len, y0 = .18;
+  const core = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .011, L, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.6, 3.2), toneMapped: false })), y0 + L / 2);
+  const shellM = new THREE.ShaderMaterial({ uniforms: SWORDM.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec2 vU; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uT; uniform float uK; uniform vec3 uCol; uniform vec3 uEdge; varying vec3 vN; varying vec3 vV; varying vec2 vU;
+      void main() { float f = abs(dot(normalize(vN), vV)); float body = pow(f, 1.6); float rim = pow(1. - f, 2.);
+        float y = vU.y; float bands = .7 + .3 * sin(y * 46. - uT * 18.) * sin(y * 13. + uT * 5.);
+        float tipFade = smoothstep(1., .9, y) * smoothstep(0., .04, y);
+        vec3 c = uCol * body * bands * 1.6 + uEdge * rim * .9; gl_FragColor = vec4(c * tipFade * uK, 1.); }` });
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.022, .03, L, 16, 1, true), shellM), y0 + L / 2);
+  const haloM = shellM.clone(); haloM.uniforms = { ...SWORDM.U, uK: { value: .35 } }; SWORDM.haloU = haloM.uniforms;
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.05, .065, L * 1.02, 16, 1, true), haloM), y0 + L / 2);
+  swordBase.position.y = y0; swordMid.position.y = y0 + L * .55; swordTip.position.y = y0 + L;
+  swordParts.add(...g, swordTip, swordMid, swordBase); swordParts.position.y = -.02; swordParts.visible = false; }
+// HIS SABER (build 168, models/weapons/saber.glb: "aligned to the weapon joint, it goes on her LEFT arm... only comes out when you swing"):
+// the file is built round its own weapon_root_left, so it is mounted the jetpack way -- a root inside HER weapon_root_left bone at the
+// inverse of the file joint's rest transform (scale kept), so the two joints coincide. It shows only while a SWORD melee plays; the light
+// sword's hit sweep, trail, hum and hit fx follow it (swordTip / swordMid / swordBase move onto its blade: base at the guard, tip at the far end).
+const SABERM = { gltf: null, mount: null, root: null };
+gltfLoader.load('./models/weapons/saber.glb?v=' + BUILD, g => { SABERM.gltf = g; }, undefined, e => console.warn('saber', e));
+function saberMount(rec) {
+  if (!SABERM.gltf || !rec || SABERM.mount === rec) return !!SABERM.root;
+  let bone = null; rec.scene.traverse(o => { if (o.isBone && /weapon_root_left$/.test(o.name)) bone = o; }); if (!bone) return false;
+  if (SABERM.root && SABERM.root.parent) SABERM.root.parent.remove(SABERM.root);
+  const sc = skClone(SABERM.gltf.scene); sc.updateMatrixWorld(true); const J = sc.getObjectByName('weapon_root_left'); if (!J) return false;
+  sc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; for (const m of [].concat(o.material)) glowPatch(m, { kC: 3, vC: .5, kM: 1.6, vM: .55 }); } });
+  rec.scene.updateMatrixWorld(true); const root = new THREE.Group(); root.add(sc);
+  const sJ = new THREE.Vector3().setFromMatrixScale(J.matrixWorld), sH = new THREE.Vector3().setFromMatrixScale(bone.matrixWorld);
+  root.matrix.makeScale(sJ.x / sH.x, sJ.y / sH.y, sJ.z / sH.z).multiply(J.matrixWorld.clone().invert()); root.matrix.decompose(root.position, root.quaternion, root.scale); bone.add(root);
+  // the blade line, measured in the file joint's space: the farthest vertex = the tip, the nearest = the base
+  const inv = J.matrixWorld.clone().invert(), tip = new THREE.Vector3(), base = new THREE.Vector3(); let far = -1, near = 1e9; const v = new THREE.Vector3();
+  sc.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position;
+    for (let i = 0; i < pa.count; i += 3) { (o.isSkinnedMesh ? o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld) : v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld)).applyMatrix4(inv); const d = v.length(); if (d > far) { far = d; tip.copy(v); } if (d < near) { near = d; base.copy(v); } } });
+  const along = tip.clone().normalize(); base.copy(along).multiplyScalar(Math.max(near, far * .22)); // the blade starts past the grip
+  const T = new THREE.Object3D(); T.position.copy(tip); const M = new THREE.Object3D(); M.position.copy(base).lerp(tip, .55); const Bs = new THREE.Object3D(); Bs.position.copy(base);
+  J.add(T, M, Bs); SABERM.pts = { T, M, B: Bs }; SABERM.root = root; SABERM.mount = rec; SABERM.len = far; root.visible = false;
+  // (the file's .01 armature lands it 100x small through the joint math): scale the mount so the blade measures SABERM.worldLen m in the world,
+  // about her joint (the root's own origin moves with the scale, so it is re-placed to keep the two joints together)
+  { root.updateMatrixWorld(true); const jw = J.getWorldPosition(new THREE.Vector3()), tw = T.getWorldPosition(new THREE.Vector3()), d = jw.distanceTo(tw);
+    if (d > 1e-5) { const k = (SABERM.worldLen || 1) / d; root.scale.multiplyScalar(k); root.position.multiplyScalar(k); } }
+  console.log('[saber] mounted, blade', far.toFixed(2), 'from the joint');
+  return true; }
+// the swing trail: a ribbon of base/tip samples in WORLD space
+// (build 172, his: "the trails are linear point to point, jagged -- curve them"): the ribbon is drawn through a CATMULL-ROM curve of the samples,
+// TRAIL.sub rows between each pair, so a swing reads as one smooth arc
+const TRAIL = { n: SABER.trailN, sub: 5, pts: [], geo: new THREE.BufferGeometry() };
+{ const n = (TRAIL.n - 1) * TRAIL.sub + 1; TRAIL.rows = n; TRAIL.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  TRAIL.geo.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 2), 1).setUsage(THREE.DynamicDrawUsage));
+  TRAIL.geo.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } TRAIL.geo.setIndex(idx);
+  for (let i = 0; i < n; i++) { TRAIL.geo.attributes.aU.array[i * 2] = 0; TRAIL.geo.attributes.aU.array[i * 2 + 1] = 1; }
+  TRAIL.mesh = new THREE.Mesh(TRAIL.geo, new THREE.ShaderMaterial({ uniforms: { uCol: { value: SABER.col }, uEdge: { value: SABER.edge } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+    vertexShader: `attribute float aA; attribute float aU; varying float vA; varying float vU; void main() { vA = aA; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform vec3 uCol; uniform vec3 uEdge; varying float vA; varying float vU; void main() { float e = smoothstep(.55, 1., vU); vec3 c = mix(uCol * .9, uEdge * 1.2 + vec3(.6), e * e); gl_FragColor = vec4(c * vA * (.25 + .75 * vU), 1.); }` }));
+  TRAIL.mesh.frustumCulled = false; scene.add(TRAIL.mesh); }
+// HAPTICS: navigator.vibrate where it exists (Android); on iOS Safari (no vibrate) a hidden SWITCH checkbox toggled through its label gives a tap
+const hapLabel = (() => { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
+  l.style.cssText = 'position:fixed;left:-99px;top:-99px;width:1px;height:1px;opacity:0;pointer-events:none'; document.body.appendChild(l); return l; })();
+function haptic(ms = 20) { try { if (navigator.vibrate) navigator.vibrate(ms); else hapLabel.click(); } catch (e) {} }
+let saberHum = null; const _sbT = new THREE.Vector3(), _sbB = new THREE.Vector3(), _sbPrev = new THREE.Vector3();
+function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selecting;
+  SWORDM.k = damp(SWORDM.k, player.mel ? 1.35 : 1, 10, dt); const f = SWORDM.k * (.92 + .08 * Math.sin(clock * 37) * Math.sin(clock * 9.3));
+  SWORDM.U.uT.value = clock; SWORDM.U.uK.value = f; if (SWORDM.haloU) SWORDM.haloU.uK.value = .35 * f;
+  // tip speed
+  const SV = SABERM.root && SABERM.root.visible; const onS = on || SV; // (build 168) his saber drives the trail / hum when it is out
+  let sp = 0; if (onS) { (SV ? SABERM.pts.T : swordTip).getWorldPosition(_sbT); (SV ? SABERM.pts.B : swordBase).getWorldPosition(_sbB); sp = SWORDM.had ? _sbT.distanceTo(_sbPrev) / Math.max(dt, 1e-3) : 0; _sbPrev.copy(_sbT); SWORDM.had = true; } else SWORDM.had = false;
+  SWORDM.sp = damp(SWORDM.sp || 0, sp, 18, dt);
+  // the trail
+  const T = TRAIL; if (onS && sp > SABER.trailMin) T.pts.unshift({ t: _sbT.clone(), b: _sbB.clone().lerp(_sbT, .25), age: 0 });
+  for (const q of T.pts) q.age += dt; while (T.pts.length > T.n || (T.pts.length && T.pts[T.pts.length - 1].age > .16)) T.pts.pop();
+  const P = T.geo.attributes.position.array, A = T.geo.attributes.aA.array;
+  { const m = T.pts.length, cr = (a, b, c, d, u, out) => { const u2 = u * u, u3 = u2 * u; // Catmull-Rom (uniform)
+      return out.set(.5 * (2 * b.x + (-a.x + c.x) * u + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * u2 + (-a.x + 3 * b.x - 3 * c.x + d.x) * u3),
+        .5 * (2 * b.y + (-a.y + c.y) * u + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * u2 + (-a.y + 3 * b.y - 3 * c.y + d.y) * u3),
+        .5 * (2 * b.z + (-a.z + c.z) * u + (2 * a.z - 5 * b.z + 4 * c.z - d.z) * u2 + (-a.z + 3 * b.z - 3 * c.z + d.z) * u3)); };
+    const pick = i => T.pts[Math.max(0, Math.min(m - 1, i))], _ta = TRAIL._a || (TRAIL._a = new THREE.Vector3()), _tb = TRAIL._b || (TRAIL._b = new THREE.Vector3());
+    for (let r = 0; r < T.rows; r++) { const f = r / T.sub, i = Math.floor(f), u = f - i;
+      if (m < 2 || i >= m - 1) { A[r * 2] = A[r * 2 + 1] = 0; const q = m ? T.pts[m - 1] : null; // (build 176) unused rows COLLAPSE onto the trail's last point -- parked at the
+        if (q) P.set([q.b.x, q.b.y, q.b.z, q.t.x, q.t.y, q.t.z], r * 6); else P.set([_sbB.x, _sbB.y, _sbB.z, _sbT.x, _sbT.y, _sbT.z], r * 6); continue; } // world origin they drew a streak to (0,0,0)
+      const p0 = pick(i - 1), p1 = pick(i), p2 = pick(i + 1), p3 = pick(i + 2);
+      cr(p0.b, p1.b, p2.b, p3.b, u, _ta); cr(p0.t, p1.t, p2.t, p3.t, u, _tb); P.set([_ta.x, _ta.y, _ta.z, _tb.x, _tb.y, _tb.z], r * 6);
+      const age = p1.age + (p2.age - p1.age) * u, a = Math.max(0, 1 - age / .16) * (1 - f / (T.n - 1)); A[r * 2] = A[r * 2 + 1] = a * .9; } }
+  T.geo.attributes.position.needsUpdate = T.geo.attributes.aA.needsUpdate = true;
+  // sparks shed off a fast blade
+  if (onS && sp > 10 && Math.random() < .6) { const u = rand(.3, 1); spark(_sbB.clone().lerp(_sbT, u), new THREE.Vector3(rand(-1, 1), rand(-.5, 1.5), rand(-1, 1)), rand(.2, .35), rand(.12, .22), Math.floor(rand(0, 4)), [1.8, .6, 1.5], { drag: 3 }); }
+  // the hum + the swing VWOOM
+  if (AC) { if (!saberHum) { const o1 = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain(); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o1.frequency.value = 88; o2.frequency.value = 90.5;
+      lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(OUT()); o1.start(); o2.start(); saberHum = { o1, o2, lp, g }; }
+    const t = AC.currentTime, k = clamp(SWORDM.sp / 22, 0, 1);
+    saberHum.g.gain.setTargetAtTime(onS ? SABER.hum * (1 + k * 2.2) : 0, t, .05); saberHum.lp.frequency.setTargetAtTime(420 + k * 1400, t, .04);
+    saberHum.o1.frequency.setTargetAtTime(88 + k * 34, t, .05); saberHum.o2.frequency.setTargetAtTime(90.5 + k * 36, t, .05);
+    if (onS && sp > 16 && !(SWORDM.vw > 0)) { SWORDM.vw = .28; sfxVwoom(k); } }
+  SWORDM.vw = (SWORDM.vw || 0) - dt;
+}
+function sfxVwoom(k) { const t = AC.currentTime, o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(140 + k * 60, t); o.frequency.exponentialRampToValueAtTime(70, t + .25); f.type = 'bandpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(300, t + .25); f.Q.value = 2;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .28); o.connect(f); f.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .3); sfxSet('whoosh', .25, 1.1, 1.3); }
+function sfxSaberHit(fin) { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * .25 | 0, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5) * (Math.random() < .08 ? 1 : .45); n.buffer = b;
+  const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200; const g = AC.createGain(); g.gain.value = fin ? .32 : .22; n.connect(f); f.connect(g); g.connect(OUT()); n.start(t);
+  const o = AC.createOscillator(), og = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(fin ? 220 : 320, t); o.frequency.exponentialRampToValueAtTime(60, t + .18); og.gain.setValueAtTime(.12, t); og.gain.exponentialRampToValueAtTime(.0001, t + .2); o.connect(og); og.connect(OUT()); o.start(t); o.stop(t + .22); }
+function saberHitFx(at, dir, fin) { const n = fin ? 30 : 18;
+  for (let q = 0; q < n; q++) spark(at, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(4, 11)), rand(.25, .45), rand(.15, .3), q % 3 ? Math.floor(rand(0, 4)) : 8 + Math.floor(rand(0, 4)), q % 2 ? [1.9, .55, 1.5] : [.6, 1.6, 2.2], { drag: 3, rise: -8 });
+  for (const s of [1.6, 2.6]) spark(at, new THREE.Vector3(), .16, s * (fin ? 1.4 : 1), 0, [2.4, 1.4, 2.4], { spin: 0, drag: 0 }); // the white-pink slash flash
+  for (let q = 0; q < 3; q++) spark(at, dir.clone().multiplyScalar(rand(2, 4)).add(new THREE.Vector3(0, rand(0, 1), 0)), .35, rand(.6, 1), 12 + q, [1.6, .5, 1.4], { drag: 2 }); }
+// BEATS: the right hand's speed off the hips through the clip (Korajin strikeSplit / handSpeed): peaks (> .45 of the top, >= .38 s apart) = beats
+function melPeaks(rec, name) {
+  rec.melPk = rec.melPk || {}; if (rec.melPk[name]) return rec.melPk[name];
+  const clip = rec.full && rec.full[name]; if (!clip) return (rec.melPk[name] = [.5]);
+  if (!rec.melClone) { rec.melClone = skClone(rec.scene); rec.melMx = new THREE.AnimationMixer(rec.melClone); rec.melLimbs = []; rec.melClone.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) rec.melHand = o; if (o.isBone && /Hips$/.test(o.name)) rec.melHips = o; if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.melLimbs.push(o); }); }
+  if (!rec.melHandL) rec.melClone.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) rec.melHandL = o; });
+  const limbs = !name.startsWith('katana') ? rec.melLimbs : [MIRROR.on ? rec.melHandL : rec.melHand]; // (build 169) the mirrored swings lead with the LEFT hand // (build 111) unarmed: hands AND feet -- a kick's beat is in the foot
+  const mx = rec.melMx, a = mx.clipAction(clip); mx.stopAllAction(); a.reset().play(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true;
+  const dt = 1 / 30, n = Math.max(3, Math.floor(clip.duration / dt)), v = [], hp = new THREE.Vector3(), hh = new THREE.Vector3(); let prev = null;
+  for (let i = 0; i <= n; i++) { mx.setTime(i * dt); rec.melClone.updateMatrixWorld(true); rec.melHips.getWorldPosition(hh); const cur = limbs.map(b => b.getWorldPosition(new THREE.Vector3()).sub(hh));
+    v.push(prev ? Math.max(...cur.map((c, k) => c.distanceTo(prev[k]) / dt)) : 0); prev = cur; }
+  const mxv = Math.max(...v), pk = [];
+  for (let i = 1; i < v.length - 1; i++) if (v[i] >= v[i - 1] && v[i] > v[i + 1] && v[i] > mxv * .45) { if (pk.length && (i - pk[pk.length - 1]) * dt < .38) { if (v[i] > v[pk[pk.length - 1]]) pk[pk.length - 1] = i; } else pk.push(i); }
+  a.stop(); return (rec.melPk[name] = pk.length ? pk.map(i => i * dt / clip.duration) : [.5]);
+}
+function melTargets() { const T = []; for (const G of golems) if (G.alive && !(G.drop > 0)) T.push({ p: G.pos, y: G.cy || .8, G }); for (const b of barrels) if (b.alive) T.push({ p: b.pos, y: 0, b }); return T; }
+function melLock(h, reach, cone) { const P = player; let best = null, bs = Infinity;
+  for (const T of melTargets()) { const dx = T.p.x - P.pos.x, dz = T.p.z - P.pos.z, d = Math.hypot(dx, dz); if (d > reach || d < .05 || Math.abs(T.p.y + T.y - P.pos.y - 1) > 2.5) continue;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - h), Math.cos(Math.atan2(dx, dz) - h))); if (off > cone) continue;
+    const sc = d * Math.sin(off) + .55 * d; if (sc < bs) { bs = sc; best = { d, h: Math.atan2(dx, dz) }; } }
+  return best; }
+function meleeGo(flick, aimNow) {
+  const P = player, rec = RECS[charId]; if (!model || !rec || P.kd || P.rollT > 0 || P.slideT > 0) return;
+  const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, key = Math.abs(fx) > Math.abs(fy) ? 'side' : fy < -.2 ? 'down' : 'up';
+  if (P.mel) { P.melQ = key; P.melQn = Math.min(MEL.queue, (P.melQn || 0) + 1); return true; }
+  const fists = MEL.style === 'FISTS', air = !P.grounded && P.pos.y > .4;
+  const cont = (P.melChain || 0) > 0 && (fists || P.melKey === key), ix = cont ? (P.melIx + 1) % (fists ? MEL.fist.length : MEL.links) : 0;
+  let clip = air ? (key === 'side' ? MEL.air.spin : MEL.air.clip) : fists ? MEL.fist[ix] : MEL.chains[key][ix % MEL.chains[key].length]; if (!rec.full || !rec.full[clip]) return false;
+  const len = rec.full[clip].duration, C = MEL.clip[clip] || {}, pk = melPeaks(rec, clip);
+  const dur = air ? (key === 'side' ? MEL.air.spinDur : MEL.air.dur) : C.beat || clamp(len / MEL.rate, MEL.beatMin, MEL.beatMax), at = C.at || (fists ? pk[0] : MEL.at[Math.min(ix, 2)]);
+  // heading: where she is aiming / running / facing -- then the magnet
+  let h = aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw;
+  let tgtP = null; const maxD = C.max || 2.2, L = air ? melLock(h, MEL.air.max + MEL.arrive, .9) : melLock(h, Math.max(maxD, MEL.lock.reach) + MEL.arrive, MEL.lock.cone); if (L) h = L.h;
+  const win = fists ? MEL.fistWin[clip] : null, spend = win ? (win[1] - win[0]) * dur : dur * .725 * (L ? MEL.lock.front : 1);
+  const want = L ? clamp(L.d - MEL.arrive, 0, Math.max(maxD, MEL.lock.reach)) : win && win[2] ? 3.2 : MEL.free;
+  const span0 = air && key === 'side' ? MEL.air.spinFrom : 0, span = air ? (key === 'side' ? MEL.air.spinTo - MEL.air.spinFrom : MEL.air.end) : 1;
+  const vAir = Math.max(L ? clamp((L.d - MEL.arrive) / (dur * .725), 0, MEL.maxV) : 0, MEL.air.v);
+  P.mel = { clip, len, dur, span0, span, t: 0, u: 0, h, ix, key, at: air ? .35 : at, v: air ? vAir : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win: air ? null : win, pk: air ? [] : pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
+    fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)] };
+  if (L) { let bd = 1e9; for (const T of melTargets()) { const dd = Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z); if (Math.abs(dd - L.d) < bd) { bd = Math.abs(dd - L.d); tgtP = T.p; } } P.mel.tgt = tgtP; }
+  P.mel.v0 = Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)); if (fists && !air) P.mel.segI = 0; // (build 111) FLOW: her speed in, along the strike
+  P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
+  if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
+}
+function meleeTick(dt) {
+  const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); const m = P.mel; if (!m) return;
+  m.t += dt; m.u = m.t / m.dur;
+  // a LURCH before every later beat: re-aim at the nearest target and close on it
+  if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
+    const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : m.win ? MEL.flow.beat : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
+  if (m.u >= m.at * MEL.from) melSweep(m);
+  const cut = P.melQn > 0 && m.u >= Math.min(.95, m.at + MEL.cancel);
+  if (m.u >= 1 || cut || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
+}
+function meleeVel(dt) {
+  const P = player, m = P.mel; let v = 0;
+  if (m.air) { v = m.v; P.vel.y = -MEL.air.drop; }
+  else if (m.win) { // (build 111, his: "they stop her momentum... it needs to carry forward and end on forward momentum")
+    const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e);
+    v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, MEL.flow.carryMax)) * (1 - MEL.flow.bleed * m.u)); // the momentum she came in with, bleeding a little, never to a stop
+    if (m.lock && m.tgt) { const d = Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z); if (d < MEL.arrive) v = Math.min(v, MEL.flow.floor * .4); }
+    // (build 112, his: "it shouldn't carry forward at the end unless you're holding forward") the last `tail` of a strike eases to a stop -- unless the stick asks forward
+    const fwd = wish.lengthSq() > .04 && (wish.x * Math.sin(m.h) + wish.z * Math.cos(m.h)) / Math.sqrt(wish.lengthSq()) > .5;
+    if (!fwd && m.u > 1 - MEL.flow.tail) v *= clamp((1 - m.u) / MEL.flow.tail, 0, 1); } // ...but she never runs THROUGH the one she is hitting
+  else { const arr = m.lock ? MEL.lock.front : 1, uu = clamp(m.u / arr, 0, 1); v = uu >= 1 ? 0 : (uu < MEL.carry ? 1 : 1 - (uu - MEL.carry) / (1 - MEL.carry)) * m.v; }
+  if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
+  P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
+}
+// THE HIT: the blade (tip + middle) or her hands / feet sweep as segments since last frame
+const _mp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+function melPoints() { const rec = RECS[charId], out = [];
+  if (MEL.style === 'SWORD' && !player.mel.air) { const S = SABERM.root && SABERM.root.visible ? SABERM.pts : null; (S ? S.T : swordTip).getWorldPosition(_mp[0]); (S ? S.M : swordMid).getWorldPosition(_mp[1]); out.push(_mp[0].clone(), _mp[1].clone()); return out; }
+  if (!rec.limbs) { rec.limbs = []; rec.scene.traverse(o => { if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.limbs.push(o); }); }
+  for (const b of rec.limbs) out.push(b.getWorldPosition(new THREE.Vector3())); return out; }
+function segDist(p, a, b) { const ab = _t.copy(b).sub(a), l2 = ab.lengthSq(), t = l2 > 1e-8 ? clamp(_k.copy(p).sub(a).dot(ab) / l2, 0, 1) : 0; return _cc.copy(a).addScaledVector(ab, t).distanceTo(p); }
+function melSweep(m) {
+  const P = player; model.updateMatrixWorld(true); const pts = melPoints(), last = m.last || pts; m.last = pts.map(v => v.clone());
+  const sword = MEL.style === 'SWORD', push = new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h));
+  let hit = 0, cut = 0; const touched = new Set(), at = new THREE.Vector3();
+  for (let i = 0; i < pts.length; i++) { const a = last[i], b = pts[i];
+    for (const T of melTargets()) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b;
+      if (segDist(c, a, b) > (T.G ? (T.G.r || .6) + .25 : .65)) continue; const lt = m.hitT.get(id); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(id, m.t);
+      if (T.G) hurtGolem(T.G, (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); else if (T.b.fuse < 0) T.b.fuse = .35;
+      at.copy(c); hit++; }
+    { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; } }
+    // the blocks it passes through (the sword cuts; fists knock out a few)
+    for (let s = 0; s <= 2; s++) { const q = _k.copy(a).lerp(b, s / 2), R = sword ? .32 : .24;
+      for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
+        if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
+        const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
+        touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } } }
+  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  if (hit || cut) {
+    const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
+    for (let q = 0; q < (hit ? 12 : 5); q++) puff(at, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.12, .28), .09, .02, hot[0], hot[1], true, 1, 1, -10);
+    if (hit && sword) { saberHitFx(at, push, m.fin); sfxSaberHit(m.fin); haptic(m.fin ? 35 : 18); HST.t = Math.max(HST.t, m.fin ? .14 : .09); shake = Math.max(shake, m.fin ? .38 : .22); }
+    if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin ? .28 : .16); if (!sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15)) sfxClink();
+      sfxSet(sword ? 'clang' : 'ping', sword ? .5 : .25, sword ? .95 : 1.2, sword ? 1.15 : 1.4); }
+    else { shake = Math.max(shake, .08); sfxSet('stone', .4, 1, 1.2); if (sword) sfxSet('ping', .22, 1.3, 1.6); }
+  }
+}
+
+function propAt(p, pad = 0) { for (const R of PROPS) if (R.alive && p.x > R.st.min.x - pad && p.x < R.st.max.x + pad && p.y > R.st.min.y - pad && p.y < R.st.max.y + pad && p.z > R.st.min.z - pad && p.z < R.st.max.z + pad) return R; return null; }
+function hurtProp(R, dmg, push) { if (!R.alive) return; R.hp -= dmg; sfxSet('imp_wood', .55, .85, 1.1);
+  for (let q = 0; q < 4; q++) puff(R.c.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.3, .5), .1, .25, 0xd8b98a, 0x8a6a40, false, .6, 2);
+  R.g.rotation.z = rand(-.06, .06); setTimeout(() => { if (R.alive) R.g.rotation.z = 0; }, 90);
+  if (R.hp <= 0) smashProp(R, push); }
+function smashProp(R, push) {
+  if (!R.alive) return; R.alive = false; R.g.visible = false; const i = STATIC.indexOf(R.st); if (i >= 0) STATIC.splice(i, 1);
+  const s = R.st.max.clone().sub(R.st.min), pv = push ? push.clone().setY(0) : new THREE.Vector3();
+  for (let q = 0; q < (R.id === 'crates' ? 22 : 14); q++) spawnDebris(R.st.min.x + Math.random() * s.x, R.st.min.y + Math.random() * s.y, R.st.min.z + Math.random() * s.z,
+    pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056]), rand(.08, .22), rand(2.5, 4.5), 12);
+  if (R.id === 'tank') { explode(R.c.clone(), 2.8, 1.2, 1, false, 'plasma'); sfxSet('clang', .7, .7, .85); } // (build 155) a tank goes up in a plasma blast
+  for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, 0xd8c4a0, 0x8a7a5a, false, .5, 2);
+  sfxSet('imp_wood', .8, .7, .85); sfxSet('stone', .4, .8, 1); shake = Math.max(shake, .1);
+  // THE LOOT: a power orb pops out and hovers -- walk into it
+  const kind = pickOf(Math.random, ['plasma', 'cluster', 'vortex', 'plasma', 'cluster']), g = makeOrb(kind); g.position.copy(R.c).setY(R.st.min.y + .9); scene.add(g);
+  ORBS.push({ g, kind, t: -1, drop: 1 }); sfxSet('pop', .5, 1, 1.2);
+  setTimeout(() => { if (!selecting) { R.alive = true; R.hp = R.id === 'crates' ? 3 : 2; R.g.visible = true; STATIC.push(R.st); } }, 45000); // it comes back in a while
+}
+
+// ---------------------------------------------------------------- the jetpack power-up
+const JET = { fuel: 0, max: 5, thrust: 40, cap: 8.5, on: false };
+const fuelEl = document.getElementById('fuel'), fuelIn = fuelEl.firstElementChild;
+function jetModel() {
+  const g = new THREE.Group();
+  const shell = new THREE.MeshStandardMaterial({ color: 0x5c6340, roughness: .6, metalness: .4 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8c9196, roughness: .35, metalness: .8 });
+  for (const x of [-.11, .11]) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .46, 12), shell); t.position.set(x, 0, 0);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.085, 12, 6, 0, 6.3, 0, 1.6), shell); cap.position.set(x, .23, 0);
+    const noz = new THREE.Mesh(new THREE.CylinderGeometry(.05, .075, .12, 10, 1, true), steel); noz.position.set(x, -.29, 0);
+    g.add(t, cap, noz);
+  }
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(.34, .06, .05), steel); strap.position.set(0, .08, .07); g.add(strap);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+const backJet = jetModel(); backJet.visible = false; scene.add(backJet);
+// HIS JETPACK (build 128, models/jetpack.glb: rigged on its own mixamorig_Spine2 -> attach -> main -> main_jet_l/r -> wing_l/r, a Disc on `main`; "align
+// its Spine2 to her Spine2 and it fits"): mounted INSIDE her Spine2 bone at the inverse of its own Spine2's rest transform, so the two Spine2s coincide and it
+// rides her torso. It FLEXES, subtly (hard surface): the wings fold at rest and spread + flutter while the jet fires; both main jets tilt up moving forward and
+// split opposite in a turn; the Disc spins; the green glows + pulses (harder on thrust); the flame comes out of the main jets' tips.
+// build 131 (his: "take the animation off the jetpack, it animates weird"): the bones stay at rest -- no wing / jet / disc motion. It keeps
+// its GLOW (the green band), breathing gently and brighter while it fires. The level PICKUPS now use his model too (chunk pickups were still
+// built from the old procedural one) with a stronger glow of their own (`pickK`) so they read from across the level.
+const JETPK = { gltf: null, root: null, glowK: 3.6, pickK: 6, pulse: { value: 1 }, pickPulse: { value: 1 }, k: 0, mount: null, pickMats: new Map() };
+gltfLoader.load('./models/jetpack.glb?v=' + BUILD, g => { JETPK.gltf = g;
+  for (const J of jetPickups) jetPickupModel(J.m); }, undefined, e => console.warn('jetpack', e));
+const _jetPatched = new WeakSet();
+function jetGlow(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (!_jetPatched.has(m)) { _jetPatched.add(m); glowPatch(m, { kC: JETPK.glowK, vC: .5, pulse: JETPK.pulse }); } } }); }
+function jetPickupModel(m) { // swap a pickup's stand-in for his model, on its own brighter-glowing material copies
+  const c = skClone(JETPK.gltf.scene);
+  c.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; o.material = [].concat(o.material).map(mt => { let q = JETPK.pickMats.get(mt);
+    if (!q) { q = mt.clone(); glowPatch(q, { kC: JETPK.pickK, vC: .5, pulse: JETPK.pickPulse }); JETPK.pickMats.set(mt, q); } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
+  c.scale.setScalar(1.25); m.clear(); m.add(c); }
+function jetMount(rec) { // (re)mount on the current character's Spine2
+  if (!JETPK.gltf || !rec || !rec.spine2 || JETPK.mount === rec) return; if (JETPK.root) JETPK.root.parent && JETPK.root.parent.remove(JETPK.root);
+  const sc = skClone(JETPK.gltf.scene); jetGlow(sc); sc.updateMatrixWorld(true); const sp = sc.getObjectByName('mixamorig_Spine2');
+  const root = new THREE.Group(); root.add(sc); rec.spine2.updateWorldMatrix(true, false);
+  /* the jet's Spine2 lands on hers, keeping the jet file's own scale (its Armature is .01, bones in cm): local = S(sJet / sHer) * inverse(jetSpine2) */
+  const sJ = new THREE.Vector3().setFromMatrixScale(sp.matrixWorld), sH = new THREE.Vector3().setFromMatrixScale(rec.spine2.matrixWorld);
+  root.matrix.makeScale(sJ.x / sH.x, sJ.y / sH.y, sJ.z / sH.z).multiply(sp.matrixWorld.clone().invert()); root.matrix.decompose(root.position, root.quaternion, root.scale); rec.spine2.add(root);
+  const b = n => sc.getObjectByName(n), B = { wing_l: b('wing_l'), wing_r: b('wing_r'), main_jet_l: b('main_jet_l'), main_jet_r: b('main_jet_r'), main: b('main'), tipL: b('Joint_3'), tipR: b('Joint_3_1'), disc: b('Disc') };
+  B.rest = {}; for (const k of ['wing_l', 'wing_r', 'main_jet_l', 'main_jet_r']) if (B[k]) B.rest[k] = B[k].quaternion.clone();
+  if (B.disc) { B.disc.geometry ? 0 : 0; let ax = new THREE.Vector3(0, 0, 1); const m = B.disc.isMesh ? B.disc : B.disc.children.find(c => c.isMesh); if (m) { m.geometry.computeBoundingBox(); const s3 = m.geometry.boundingBox.getSize(new THREE.Vector3()); ax = s3.x < s3.y && s3.x < s3.z ? new THREE.Vector3(1, 0, 0) : s3.y < s3.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1); } B.discAx = ax; B.discQ = B.disc.quaternion.clone(); }
+  JETPK.root = root; JETPK.B = B; JETPK.mount = rec; root.visible = false;
+}
+const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(1, 0, 0);
+function jetFlex(dt, has) {
+  const P = player, rec = RECS[charId]; jetMount(rec); if (!JETPK.root) return false;
+  JETPK.root.visible = has && !selecting; if (!JETPK.root.visible) return true;
+  const on = JET.on ? 1 : 0; JETPK.k = damp(JETPK.k, on, 6, dt); const k = JETPK.k;
+  JETPK.pulse.value = .8 + .2 * Math.sin(clock * 2.2) + k * .9;
+  return true;
+}
+const jetPickups = [];
+const padMat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false });
+function addJetPickup(x, z) {
+  const y = groundUnder(x, z, 50);
+  const m = jetModel(); if (JETPK.gltf) jetPickupModel(m); m.position.set(x, y + 1.1, z); m.scale.setScalar(1.4); scene.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .04, z); scene.add(ring);
+  const J = { m, ring, y, t: 0, taken: -1 }; jetPickups.push(J); if (CUR) CUR.pickups.push(J);
+}
+for (const [x, z] of [[3, -2], [-14, 27], [20, 0], [24, 26]]) addJetPickup(x, z);
+function updateJet(dt) {
+  const P = player; JETPK.pickPulse.value = .85 + .3 * Math.sin(clock * 2.6);
+  for (const J of jetPickups) {
+    J.t += dt;
+    if (J.taken >= 0) { J.taken -= dt; if (J.taken < 0) { J.m.visible = J.ring.visible = true; } continue; }
+    J.m.rotation.y += dt * 1.6; J.m.position.y = J.y + 1.1 + Math.sin(J.t * 2.4) * .12;
+    if (Math.hypot(P.pos.x - J.m.position.x, P.pos.z - J.m.position.z) < 1.1 && Math.abs(P.pos.y + .9 - J.m.position.y) < 1.4) {
+      JET.fuel = JET.max; J.taken = 20; J.m.visible = J.ring.visible = false; sfxPickup();
+      for (let i = 0; i < 14; i++) puff(J.m.position, new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), .5, .25, .05, 0xc8f4ff, 0x40a0ff, true, 1, 2);
+    }
+  }
+  const has = JET.fuel > 0;
+  fuelEl.style.display = has ? '' : 'none';
+  fuelIn.style.width = (100 * JET.fuel / JET.max).toFixed(1) + '%';
+  fuelEl.classList.toggle('low', JET.fuel < 1.2);
+  fuelEl.classList.toggle('on', JET.on);
+  // the pack rides on his back (the back RPG is gone, so it is free)
+  const newPack = jetFlex(dt, has);
+  backJet.visible = has && !!spine2 && !newPack;
+  if (backJet.visible) {
+    spine2.getWorldPosition(_v); const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    backJet.position.set(_v.x - fx * .2, _v.y - .05, _v.z - fz * .2); backJet.rotation.set(0, P.yaw, 0);
+  }
+}
+const _noz = new THREE.Vector3();
+// THE JETPACK (build 174, his: "a flipbook for the jetpack + a noise, it's hard like"): each nozzle shoots the FIRE FLIPBOOK (textures/
+// fire_sheet.webp, the barrels' flame -- flameAdd) in green-cyan, a white-hot core + sparks; and a ROAR: filtered noise + a low saw growl,
+// swelling while it fires, with a whoosh on ignition.
+let jetSnd = null;
+function jetSound(on, dt) { if (!AC) return;
+  if (!jetSnd) { const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = b.getChannelData(0); let br = 0;
+    for (let i = 0; i < d.length; i++) { br = br * .97 + (Math.random() * 2 - 1) * .3; d[i] = br; } n.buffer = b; n.loop = true;
+    const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 700; const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const og = AC.createGain(); og.gain.value = .12;
+    const g = AC.createGain(); g.gain.value = 0; n.connect(bp); bp.connect(g); o.connect(og); og.connect(g); g.connect(OUT()); n.start(); o.start(); jetSnd = { g, bp, o }; }
+  const t = AC.currentTime; jetSnd.g.gain.setTargetAtTime(on ? .55 : 0, t, on ? .04 : .12); jetSnd.bp.frequency.setTargetAtTime(on ? 1100 + Math.random() * 300 : 500, t, .05); jetSnd.o.frequency.setTargetAtTime(on ? 58 + Math.random() * 6 : 40, t, .05);
+  if (on && !jetSnd.was) sfxSet('whoosh', .5, .7, .8); jetSnd.was = on; }
+function jetFlame(dt) {
+  if (JETPK.root && JETPK.root.visible && JETPK.B.tipL) { for (const [j, t] of [[JETPK.B.main_jet_l, JETPK.B.tipL], [JETPK.B.main_jet_r, JETPK.B.tipR]]) { if (!t) continue;
+      t.getWorldPosition(_noz); const d = _noz.clone().sub(j.getWorldPosition(new THREE.Vector3())).normalize();
+      puff(_noz, d.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.4, .4), 0, rand(-.4, .4))), rand(.1, .16), .14, .03, 0xffffff, 0x80ffd0, true, 1, 3); // the white-hot core
+      { const q = _noz.clone().addScaledVector(d, .12); fireEmit(q.x, q.y, q.z, .45, d.clone().multiplyScalar(rand(4, 7))); } // the flipbook flame
+      if (Math.random() < .4) spark(_noz, d.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))), rand(.2, .35), rand(.1, .18), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
+      if (Math.random() < .35) puff(_noz, d.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } return; }
+  if (!backJet.visible) return;
+  for (const x of [-.11, .11]) {
+    _noz.set(x, -.36, 0); backJet.localToWorld(_noz);
+    puff(_noz, new THREE.Vector3(rand(-.4, .4), -rand(5, 8), rand(-.4, .4)), rand(.12, .22), .2, .05, 0xfff2b0, 0xff5a10, true, 1, 3);
+    if (Math.random() < .35) puff(_noz, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8);
+  }
+}
+
+// the launcher in the hand: its +Z (the tube) along weapon_root_right's +Y (forward out of the fist)
+const HANDK = { rate: 14, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)) };
+const handBone = () => (charId && RECS[charId] && RECS[charId].wR) || B.RightHand || null;
+
+// ---------------------------------------------------------------- the RPG hold: two-bone IK on top of the rifle clips
+// The rifle clips hold a rifle across the chest; an RPG sits ON the right shoulder: the right hand on the rear pistol grip,
+// elbow tucked down under the tube; the left arm reaching forward to cradle the front. Grips are in launcher space (z = along the tube).
+// the grips sit close enough that both elbows BEND (~90 deg): upper arm out ~45 deg, forearm back in, hand straight ahead of the shoulder
+const RPG = { out: .17, up: .13, fwd: .05, gripR: new THREE.Vector3(0, -.14, .02), gripL: new THREE.Vector3(.02, -.1, .3),
+  restPitch: 35 * Math.PI / 180, restSlide: .12, restSplay: .5 }; // splay: at rest the nose also swings OUT to his right (his photo) // AT REST (his reference: the RPG shouldered, nose ~35 deg up, right hand on the grip
+// in front of the shoulder, left arm hanging free at his side)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _cc = new THREE.Vector3(), _t = new THREE.Vector3(), _k = new THREE.Vector3(), _pq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
+function swingBone(bone, from, to) { // rotate `bone` in WORLD space by the swing that takes direction `from` onto `to`
+  _dq.setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+  bone.getWorldQuaternion(_wq); bone.parent.getWorldQuaternion(_pq);
+  bone.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq)));
+  bone.updateMatrixWorld(true);
+}
+function ik2(upper, lower, hand, target, pole) {
+  upper.getWorldPosition(_a); lower.getWorldPosition(_b); hand.getWorldPosition(_cc);
+  const la = _a.distanceTo(_b), lb = _b.distanceTo(_cc);
+  _t.copy(target).sub(_a); const d = clamp(_t.length(), .05, (la + lb) * .999); const n = _t.normalize();
+  const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x));
+  const pl = pole.clone().addScaledVector(n, -pole.dot(n)).normalize();
+  _k.copy(_a).addScaledVector(n, x).addScaledVector(pl, h);
+  swingBone(upper, _b.clone().sub(_a), _k.clone().sub(_a));
+  lower.getWorldPosition(_b); hand.getWorldPosition(_cc);
+  swingBone(lower, _cc.clone().sub(_b), _a.clone().addScaledVector(n, d).sub(_b));
+}
+function rpgHold(right, fwd) {
+  if (!B.RightArm || !B.LeftArm) return;
+  launcher.updateMatrixWorld(true);
+  const down = new THREE.Vector3(0, -1, 0);
+  // right elbow: down and a little out and back -- the arm wraps under the tube to the grip
+  // elbow poles point OUT to the side (a little down, a little back), never forward or straight down
+  ik2(B.RightArm, B.RightForeArm, B.RightHand, RPG.gripR.clone().applyMatrix4(launcher.matrixWorld), right.clone().addScaledVector(down, .4).addScaledVector(fwd, -.2));
+  // left elbow: down and out to his left -- the hand reaches across to the front of the tube
+  // left hand: on the front of the tube when aiming, hanging relaxed at his left side at rest
+  const onTube = RPG.gripL.clone().applyMatrix4(launcher.matrixWorld);
+  B.LeftArm.getWorldPosition(_a);
+  const atSide = _a.clone().addScaledVector(down, .56).addScaledVector(right, -.07).addScaledVector(fwd, .04);
+  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, onTube.lerp(atSide, player.restUp), right.clone().multiplyScalar(-(1 - player.restUp)).addScaledVector(down, .45 + .55 * player.restUp).addScaledVector(fwd, -.2 - .3 * player.restUp));
+}
+
+// ---------------------------------------------------------------- THE PISTOL (his, build 50: the starting gun; it sits in a mount on her thigh and she
+// pulls it off her leg). Her pistol pack drives the upper body (PISMAP); a swap to or from it is a REACH DOWN to the holster -- two-bone IK
+// on the right arm, out and back to the thigh and up again over the swap's ~.6 s, the gun changing hands at the bottom.
+const HOLSTER = { down: .3, out: .045, fwd: -.01 }; // at her thigh strap
+const PISTOL = { fwd: new THREE.Vector3(0, 0, 1), glb: false, cd: .15, speed: 70, life: .6, dmg: 1, assist: 6 * Math.PI / 180, range: 30, assistR: 60, // (build 93, his: far away the shots and rockets went over the barrels -- the vertical assist stopped at 30 m)
+  muzzle: new THREE.Vector3(0, .055, .2),
+  grip: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))) };
+const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, centred on the fist
+{
+  const body = new THREE.MeshStandardMaterial({ color: 0x2a2833, roughness: .45, metalness: .5 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x8a5a9a, roughness: .5, metalness: .4 });
+  const neon = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x6effd2, emissiveIntensity: 2.2 });
+  const box = (w, h, d, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(bevTag(new THREE.BoxGeometry(w, h, d)), m); o.position.set(x, y, z); o.rotation.x = rx; pistol.add(o); return o; };
+  box(.034, .042, .21, body, 0, .055, .075);           // the slide
+  box(.028, .02, .07, trim, 0, .03, .12);              // under-rail
+  box(.03, .095, .042, body, 0, -.005, -.005, .26);    // the grip, raked back
+  box(.006, .03, .05, neon, .018, .058, .08);          // neon strips down both sides of the slide
+  box(.006, .03, .05, neon, -.018, .058, .08);
+  box(.02, .02, .012, neon, 0, .055, .182);            // the muzzle glow
+  box(.004, .03, .034, trim, 0, .015, .045);           // trigger guard
+  pistol.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+// HIS GUNS (build 56, from his Cinema 4D file: tools/split_guns.mjs -> models/guns/*.glb): each sits in weapon_root_right's frame, barrel
+// along the joint's -X, grip at its origin. They arrive untextured: one shared gun-metal material until he paints them.
+// his texture (textures/weapons_sete_01_2k.png -> weapons_01.webp at 1K): ONE map for all four guns; glTF UVs, so no flip
+const gunTex = new THREE.TextureLoader().load('./textures/weapons_01.webp?v=' + BUILD); gunTex.flipY = false; gunTex.colorSpace = THREE.SRGBColorSpace; gunTex.anisotropy = 4;
+const gunMat = new THREE.MeshStandardMaterial({ map: gunTex, roughness: .55, metalness: .25 });
+glowPatch(gunMat, { kC: 2.4, vC: .62, kM: 2.0, vM: .86 }); // the painted light strips / lenses glow
+function gunModel(name, ok) { gltfLoader.load('./models/guns/' + name + '.glb?v=' + BUILD, g => { g.scene.traverse(o => { if (o.isMesh) { o.material = gunMat; o.castShadow = true; } }); ok(g.scene); }); }
+gunModel('pistol', sc => {
+  for (const c of [...pistol.children]) if (c !== muzzleFlash) pistol.remove(c);
+  pistol.add(sc); PISTOL.glb = true; PISTOL.fwd.set(-1, 0, 0); PISTOL.muzzle.set(-.245, .09, 0);
+  muzzleFlash.position.set(-.3, .09, 0); muzzleFlash.rotation.set(0, -Math.PI / 2, 0); pisHome = null; // re-seat it in hand / holster
+});
+gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.gripR): a quarter turn about Y takes the joint's -X onto +Z
+  for (const c of [...launcher.children]) if (c !== gunLight) launcher.remove(c);
+  const w = new THREE.Group(); w.add(sc); w.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2); w.position.copy(RPG.gripR); launcher.add(w);
+  HANDK.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2); // in his hand it sits exactly as he placed it on the joint
+});
+// THE MUZZLE POINTS WHERE THE SHOTS GO (his, build 51: running, she aimed 45 deg left while the shots went straight): after the pose, measure
+// the held gun's barrel (his guns: weapon_root_right's -X) and turn the chest (spine2) back by the heading error, smoothed. Pistol in hand,
+// or his RPG pose; runs before the launcher is placed so the tube follows the hand.
+function aimChest() {
+  const P = player, wr = handBone(), dt = P.dtLast || .016;
+  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
+  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; return; }
+  model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
+  const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
+  P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); if (!isFinite(P.aimFix)) P.aimFix = 0;
+  _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
+  spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
+  aimDown(wr, dt);
+}
+// THE DOWN SHOT BENDS HER OVER (his, build 59: "bend her down at the three spine joints so she aims the RPG straight down"): measure the
+// held gun's barrel after the pose and pitch Spine / Spine1 / Spine2 a third each about her right axis until it points straight down
+function aimDown(wr, dt) {
+  const P = player, rec = RECS[charId];
+  P.downK = damp(P.downK || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt);
+  if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) return;
+  wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
+  const el = Math.asin(clamp(_a.y, -1, 1)), dlt = (-Math.PI / 2 - el) * P.downK;
+  const ax = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); // her right
+  for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
+    b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
+}
+// THE BULLET GUNS (his, build 58): per gun the rate, damage, speed, spread and sound. The rifles are his models in his rifle stance
+// (pose_rifle, the same for both), drawn over the shoulder like the RPG, held as he aligned them on weapon_root_right.
+const GUNS = {
+  pistol: { cd: .15, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .55, kick: .35 },
+  rifle: { cd: .34, dmg: 2, speed: 95, spread: 0, snd: 'rifle', vol: .6, kick: .6 },
+  rifle_auto: { cd: .085, dmg: .5, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25 },
+};
+const longGun = new THREE.Group(); longGun.visible = false; const LONG = {};
+// the auto rifle came out of his file a quarter turn off the joint (barrel along +Z where the others run along -X): turned back here
+const LONGFIX = { rifle: 0, rifle_auto: -Math.PI / 2 };
+for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
+  const w = new THREE.Group(); w.add(sc); w.rotation.y = LONGFIX[n]; w.updateMatrixWorld(true);
+  const bx = new THREE.Box3().setFromObject(w); w.visible = false; longGun.add(w);
+  LONG[n] = { obj: w, muzzle: new THREE.Vector3(bx.min.x, THREE.MathUtils.lerp(bx.min.y, bx.max.y, .55), (bx.min.z + bx.max.z) / 2) };
+});
+// THE GUN LIGHT (his, build 70: "spotlights on the guns that shine forward, like police lights"): one spot light made at boot (never added
+// later -- a new light recompiles every shader), carried on whichever gun is out, plus a faint additive BEAM cone so the light reads in
+// the air. THE LASER (rifle): a glowing core + halo from the muzzle to the first thing it touches, a hot pulsing dot where it lands.
+const GLIGHT = { I: 14, dist: 16, angle: .32, cone: 7, laser: 40, laserCol: 0xff2a55 };
+const gunSpot = new THREE.SpotLight(0xdff4ff, 0, GLIGHT.dist, GLIGHT.angle, .55, 1.4); gunSpot.castShadow = false; scene.add(gunSpot, gunSpot.target);
+const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: { uC: { value: new THREE.Color(0xbfe8ff) }, uA: { value: .13 } },
+  vertexShader: 'varying float vL; varying vec3 vN, vV; void main(){ vL = position.z; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vL; varying vec3 vN, vV; void main(){ float l = clamp(vL, 0., 1.); float edge = pow(abs(dot(vN, vV)), 1.5); gl_FragColor = vec4(uC, uA * (1. - l) * (1. - l) * edge * smoothstep(0., .06, l)); }' });
+const beamGeo = new THREE.ConeGeometry(Math.tan(GLIGHT.angle), 1, 24, 1, true); beamGeo.rotateX(-Math.PI / 2); beamGeo.translate(0, 0, .5); // apex at 0, along +Z, length 1 (z 0..1)
+const beam = new THREE.Mesh(beamGeo, beamMat); beam.frustumCulled = false; beam.visible = false; beam.renderOrder = 7; scene.add(beam);
+const laserCore = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(GLIGHT.laserCol).multiplyScalar(3), transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+const laserHalo = new THREE.Mesh(laserCore.geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(GLIGHT.laserCol), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+const dotTex = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.2, 'rgba(255,120,150,.9)'); gr.addColorStop(1, 'rgba(255,40,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const laserDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: new THREE.Color(2.2, 1.4, 1.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+for (const m of [laserCore, laserHalo, laserDot]) { m.visible = false; m.frustumCulled = false; scene.add(m); }
+const _gp = new THREE.Vector3(), _gd = new THREE.Vector3(), _lp = new THREE.Vector3();
+function laserTouch(p) { // the first thing a laser point is inside: blocks, solid boxes, golems, barrels, the ground (no side effects)
+  if (p.y <= 0 || cellAt(p.x, p.y, p.z)) return true;
+  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
+  for (const G of golems) if (G.alive && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .5) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.5)) return true;
+  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .45 && Math.abs(p.y - b.pos.y) < .6) return true;
+  return false;
+}
+// HER HEADLAMPS (his, build 73: "two tiny lights on either side of her head, like a submarine... the light flashing around with the gun is
+// annoying"): two small glowing lenses beside her head with faint beams, and the ONE spot light between them, aimed where she faces and
+// a little down -- its heading smoothed so it sweeps, never snaps. The gun no longer carries a light; the rifle keeps its laser.
+const HLAMP = { side: .105, up: .035, fwd: .06, pitch: .26, turn: 7, I: 16, cone: 5.5 };
+const lampLensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe6f6ff).multiplyScalar(3), toneMapped: false });
+const lampHouseMat = new THREE.MeshStandardMaterial({ color: 0x2a2833, roughness: .45, metalness: .6 });
+const HLAMPS = [-1, 1].map(() => { const g = new THREE.Group();
+  const house = new THREE.Mesh(new THREE.CylinderGeometry(.022, .026, .035, 12), lampHouseMat); house.rotation.x = Math.PI / 2;
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.018, 12), lampLensMat); lens.position.z = .018;
+  const cone = new THREE.Mesh(beamGeo, beamMat); cone.scale.set(.5, .5, HLAMP.cone); cone.renderOrder = 7; cone.frustumCulled = false;
+  g.add(house, lens, cone); g.visible = false; scene.add(g); return g; });
+let headBone = null, headModel = null, lampYaw = null;
+function headLamps(dt) {
+  const P = player; if (!model || selecting) { for (const g of HLAMPS) g.visible = false; gunSpot.intensity = 0; return; }
+  if (!headBone || headModel !== model) { headBone = null; headModel = model; model.traverse(o => { if (o.isBone && /Head$/.test(o.name)) headBone = o; }); if (!headBone) return; }
+  model.updateMatrixWorld(true); headBone.getWorldPosition(_gp);
+  lampYaw = lampYaw == null ? P.yaw : lampYaw + Math.atan2(Math.sin(P.yaw - lampYaw), Math.cos(P.yaw - lampYaw)) * (1 - Math.exp(-HLAMP.turn * dt));
+  const fx = Math.sin(lampYaw), fz = Math.cos(lampYaw), rx = -fz, rz = fx, cp = Math.cos(HLAMP.pitch), sp = Math.sin(HLAMP.pitch);
+  _gd.set(fx * cp, -sp, fz * cp);
+  HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = true;
+    g.position.set(_gp.x + rx * HLAMP.side * s + fx * HLAMP.fwd, _gp.y + HLAMP.up, _gp.z + rz * HLAMP.side * s + fz * HLAMP.fwd); g.lookAt(_lp.copy(g.position).add(_gd)); });
+  gunSpot.intensity = HLAMP.I; gunSpot.position.set(_gp.x + fx * HLAMP.fwd, _gp.y + HLAMP.up, _gp.z + fz * HLAMP.fwd); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
+}
+function gunLights(dt) {
+  const P = player, w = weapon(), wr = handBone(); let on = false;
+  if (model && wr && !selecting) {
+    if (w === 'rpg' && launcher.visible) { launcher.updateMatrixWorld(true); _gp.set(0, .05, .55).applyMatrix4(launcher.matrixWorld); _gd.set(0, 0, 1).transformDirection(launcher.matrixWorld); on = true; }
+    else if (w === 'pistol' && pisHome === wr && pistol.visible) { pistol.updateMatrixWorld(true); _gp.copy(PISTOL.muzzle).applyMatrix4(pistol.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
+    else if (isLong() && longGun.visible && LONG[w]) { longGun.updateMatrixWorld(true); _gp.copy(LONG[w].muzzle).applyMatrix4(longGun.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
+  }
+  beam.visible = false; // (build 74: the light moved to her headlamps)
+  const las = false; // (build 80, his: "remove the laser... I don't really like it") -- kept for a gun that might want it
+  laserCore.visible = laserHalo.visible = laserDot.visible = las;
+  if (las) {
+    let L = GLIGHT.laser; for (let d = .3; d < GLIGHT.laser; d += .2) { _lp.copy(_gp).addScaledVector(_gd, d); if (laserTouch(_lp)) { L = d; break; } }
+    const mid = _lp.copy(_gp).addScaledVector(_gd, L / 2);
+    for (const [m, r] of [[laserCore, .006], [laserHalo, .028]]) { m.position.copy(mid); m.quaternion.setFromUnitVectors(_up, _gd); m.scale.set(r, L, r); }
+    laserHalo.material.opacity = .18 + .08 * Math.sin(clock * 23) * Math.sin(clock * 7.3);
+    laserDot.position.copy(_gp).addScaledVector(_gd, L - .03); laserDot.scale.setScalar(.22 + .06 * Math.sin(clock * 14));
+  }
+}
+function longGunUpdate() { // in the right hand (as he aligned it) while a rifle is the weapon and the hand is free, else away
+  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !pick.visible && !(P.throwT < THROW.end) && !(P.swapT < SWAP.half);
+  if (on && longGun.parent !== wr) wr.add(longGun);
+  longGun.visible = !!on; for (const n in LONG) LONG[n].obj.visible = on && n === w;
+}
+// UP / DOWN ONLY (his, build 58: "I don't want any auto aim" -- it turned shots left / right; build 59: the rockets still went over their
+// heads): a golem straight ahead (inside PISTOL.assist) tilts the shot to its chest; the heading is always exactly where she faces
+function aimY(from, dir) {
+  const P = player; let best = null, bd = Infinity;
+  for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
+  // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
+  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
+  for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
+  if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
+}
+let pisHome = null;
+function pistolDraw(right, fwd) {
+  const P = player, rec = RECS[charId], wr = handBone();
+  if (!rec) return;
+  // in the hand while it is the weapon (and the pickaxe / a throw is not using that hand); otherwise back in the thigh mount
+  const inHand = weapon() === 'pistol' && wr && !pick.visible && !(P.throwT < THROW.end);
+  const home = inHand ? wr : rec.holster;
+  if (home && pisHome !== home) {
+    home.add(pistol); pisHome = home;
+    // HIS pistol (models/guns/pistol.glb) is authored IN weapon_root_right's frame: zeroed on the joint, as placed in Cinema 4D. In the thigh
+    // mount it is turned back into the mount's gun frame (barrel +Z, grip -Y) by the inverse of PISTOL.grip.
+    if (inHand) { if (PISTOL.glb) { pistol.scale.set(1, 1, 1); pistol.quaternion.identity(); } else { const ws = wr.getWorldScale(_a); pistol.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); pistol.quaternion.copy(PISTOL.grip); } }
+    else { pistol.scale.set(1, 1, 1); if (PISTOL.glb) pistol.quaternion.copy(PISTOL.grip).invert(); else pistol.quaternion.identity(); }
+    pistol.position.set(0, 0, 0);
+  }
+  pistol.visible = !!home;
+  // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
+  if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand) {
+    const u = P.swapT / (SWAP.half * 2), k = Math.sin(Math.PI * Math.min(1, u * 1.15)); // a touch early so it lingers at the leg
+    rec.holster.getWorldPosition(_t).addScaledVector(right, .02);
+    B.RightHand.getWorldPosition(_cc); const target = _cc.clone().lerp(_t, k);
+    ik2(B.RightArm, B.RightForeArm, B.RightHand, target, right.clone().addScaledVector(fwd, -.6).add(new THREE.Vector3(0, .2, 0)));
+  }
+}
+// bullets: a short neon streak, swept a step at a time; a block chips out, a golem takes a hit, a barrel lights
+const bullets = [];
+const bulGeo = new THREE.BoxGeometry(.025, .025, .55); bulGeo.translate(0, 0, -.27);
+const bulMat = new THREE.MeshBasicMaterial({ color: 0x9effe0, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false });
+{ const w = new THREE.Mesh(bulGeo, bulMat); w.visible = false; scene.add(w); } // warmAll compiles its shader at boot (no hitch on the first shot)
+// THE MUZZLE FLASH (his, build 54): a shaped four-point star at the muzzle (two crossed planes, a new roll and size each shot) for ~50 ms,
+// and a warm light that kicks the surroundings for the same instant (made at boot, never added later -- that would recompile shaders)
+const flashTex = (() => { const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(.25, 'rgba(255,220,120,.9)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = gr; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? N * .13 : N * .5; g.lineTo(N / 2 + Math.cos(a) * r, N / 2 + Math.sin(a) * r); } g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const flashMat = new THREE.MeshBasicMaterial({ map: flashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, color: 0xffffff });
+const muzzleFlash = new THREE.Group();
+// (build 83, his: "a stylized muzzle flash... like the orb explosions... 3-D triangles, glowing"): a forward SPIKE (two crossed golden
+// blades), six angled BLADES fanned round it (magenta / cyan), a white-hot DIAMOND core; it pops (grows then shrinks) over FLASH.t
+{ const add = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const tri = (w, L, z0 = 0) => new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-w, 0, z0), new THREE.Vector3(w, 0, z0), new THREE.Vector3(0, 0, z0 + L)]);
+  const gold = add(0xffc23a, 2.4), mag = add(0xff3ad2, 2.2), cy = add(0x36f4ff, 2.2), core = add(0xffffff, 3);
+  const spike = tri(.045, .62); for (const r of [0, Math.PI / 2]) { const m = new THREE.Mesh(spike, gold); m.rotation.z = r; muzzleFlash.add(m); }
+  const blade = tri(.035, .3, .02);
+  for (let k = 0; k < 6; k++) { const piv = new THREE.Group(); piv.rotation.z = k * Math.PI / 3; const m = new THREE.Mesh(blade, k % 2 ? mag : cy); m.rotation.x = -.62; m.rotation.z = Math.PI / 2; piv.add(m); muzzleFlash.add(piv); }
+  const d = new THREE.Mesh(new THREE.OctahedronGeometry(.07, 0), core); d.scale.set(1, 1, 1.6); muzzleFlash.add(d); }
+muzzleFlash.visible = false; pistol.add(muzzleFlash); muzzleFlash.position.copy(PISTOL.muzzle).add(new THREE.Vector3(0, 0, .06));
+const flashLight = new THREE.PointLight(0xffc070, 0, 7, 1.8); scene.add(flashLight);
+let flashT = 0, flashS = 1;
+const FLASH = { t: .065 };
+function updateFlash(dt) { flashT -= dt; const on = flashT > 0; muzzleFlash.visible = on; flashLight.intensity = on ? 10 * (flashT / FLASH.t) : 0;
+  if (on) { const u = 1 - flashT / FLASH.t, k = flashS * (.55 + .9 * Math.sin(Math.min(1, u * 1.25) * Math.PI)); muzzleFlash.scale.setScalar(Math.max(.05, k)); } }
+// IMPACTS: by what was hit -- stone sparks + grit + a chip sound, a golem a dull thud; loudness falls off with distance
+function impactFx(p, dir, what) {
+  const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
+  if (what === 'robot') { // METAL: hot sparks, a bang + a tin ring
+    for (let q = 0; q < 9; q++) puff(p.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .05, .01, 0xffffd0, 0xffa030, true, 1, 1, -12);
+    sfxSet('imp_metal', .6 * v, .9, 1.15); if (Math.random() < .5) sfxSet('ping', .25 * v, 1.1, 1.5); return; }
+  if (what === 'golem') { sfxSet('imp_knock', .5 * v, .85, 1.05); for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
+    sfxSet('body', .45 * v, .85, 1.1); sfxSet('stone', .25 * v, 1.1, 1.3); return; }
+  for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .2), .04, .01, 0xffffe0, 0xffa040, true, 1, 1, -10);
+  puff(p.clone(), dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0)), rand(.5, .8), .12, .45, 0xbdb3a3, 0x8a8174, false, .55, 2.2);
+  const mat = what === 'barrel' ? 'metal' : what === 'stone' ? 'rock' : String(what).startsWith('block_') ? what.slice(6) : 'ground';
+  if (mat === 'metal') { sfxSet('imp_metal', .5 * v, .9, 1.2); if (Math.random() < .35) sfxSet('ping', .2 * v, 1.2, 1.6); }
+  else if (mat === 'wood') sfxSet('imp_wood', .5 * v, .9, 1.15);
+  else if (mat === 'glass') sfxSet('imp_glass', .45 * v, .95, 1.2);
+  else if (mat === 'rock') sfxSet('imp_rock', .5 * v, .9, 1.2);
+  else sfxSet('stone', .25 * v, .95, 1.25);
+}
+function fireBullet(from, dir, GN = GUNS.pistol) {
+  const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
+  bullets.push({ m, v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg });
+  // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
+  flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
+  puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
+  if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05);
+}
+const _mc = new THREE.Color(), _hsl = {};
+function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold kit = metal, kit stone = rock, flat bricks by their colour
+  if (/^(pj|crate|orange)/.test(cl.fam)) return 'metal'; if (cl.fam !== 'base') return 'rock';
+  _mc.setHex(cl.color).getHSL(_hsl); const hd = _hsl.h * 360;
+  if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
+function bulletHit(p, dir, dmg = PISTOL.dmg) {
+  if (kasaShot(p)) return 'barrel';
+  { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
+  for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && R.m.getWorldPosition(_t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); return G.robot ? 'robot' : 'golem'; }
+  { const R = propAt(p); if (R) { hurtProp(R, dmg, dir); return 'block_wood'; } }
+  if (p.y <= 0) return 'ground';
+  const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
+  if (cl) {
+    const col = cl.color;
+    for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10, cl.fam);
+    const sid = cl.sid, mat = cellSurf(cl); removeCell(cl); collapse(new Set([sid])); markHit([sid]);
+    cellsDirty(); return 'block_' + mat;
+  }
+  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
+  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .6 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
+  return false;
+}
+function updateBullets(dt) {
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const U = bullets[i]; U.age += dt;
+    const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
+    let hit = false; const dir = _step.clone().normalize();
+    for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir, U.dmg); }
+    if (hit) { U.m.position.sub(_step); impactFx(U.m.position, dir, hit); }
+    if (hit || U.age > PISTOL.life) { scene.remove(U.m); bullets.splice(i, 1); }
+  }
+}
+

@@ -13,8 +13,28 @@ Keyboard: WASD move, mouse aims, click fires, right-click / F pickaxe, 1 / 2 / E
 ## Characters
 Character select on start (◀ ▶, PLAY; remembers the last pick). JAX (`models/jax.glb`, his ARP rig, `tools/rig_jax.sh`) and the
 GILLIE suit (`tools/rig_gillie.sh`). Every character carries the same 16 clips baked from the retarget-anims library, Mixamo bone
-names, WebP textures + Draco (vendor/draco). The syntax gate is `node --input-type=module --check < main.js` (plain `node --check`
-missed a duplicate declaration that blanked builds 10-11).
+names, WebP textures + Draco (vendor/draco).
+
+## Code layout (build 177: split for parallel workers)
+The game is ONE ES module cut into ordered parts in `src/` (order in `src/PARTS.txt`); `index.html` fetches them, joins them in order and
+runs the result from a blob URL -- no build step. **Order matters**: a `const`/`let` used at load time must be declared in an earlier part.
+
+| part | owns |
+|---|---|
+| `00_core` | imports, BUILD, renderer, time of day, far mountains, sun shafts, helpers, ground |
+| `01_world` | painted textures, STREETS + street kit, voxel cells, glow crates, PJ block styles, glow accents, self-rebuild, chunks |
+| `02_mega` | MEGA superstructure grammar, city blocks, chunk themes + PIECES |
+| `03_fx` | debris, particles, explosions, ground fx |
+| `04_enemies` | golems, the robot boss, KASA, wasps, MECH-02 |
+| `05_props` | sky pads, night lights, saucers, rockets, fire flipbook, grenades, power orbs |
+| `06_audio_input` | audio, touch pads / keyboard / gamepad |
+| `07_player` | player state, character loading, cast, mirrored melee clips, select stage |
+| `08_select` | character select screen |
+| `09_combat` | ribbons, pickaxe / saber / light sword, air flips, melee, jetpack, RPG, pistol |
+| `10_update` | the frame loop, shader pre-warm, GI, the look, debug hooks |
+
+- Gate: `bash tools/check.sh` (joins the parts and parses them as one module). Bump: `bash tools/bump.sh`.
+- Parallel workers: one lane per part where possible; a change that must touch another lane's part is kept small and named in the commit.
 
 ## What's in it
 - `models/gillie.glb` -- the Gillie suit, Auto-Rig Pro (Smart + AI landmarks, voxel bind), bones renamed to Mixamo, 14 clips

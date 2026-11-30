@@ -1,0 +1,619 @@
+// ---------------------------------------------------------------- update
+let camYaw = 0; // the camera's heading (+Z at 0); turned by the right stick in ORBIT controls
+// CONTROLS: 'orbit' = Korajin's right stick (sideways turns the camera, up aims + fires down it); 'twin' = the right stick aims anywhere
+const CTRL = { mode: 'orbit', dead: .22, curve: 1.6, rate: 2.8, upAt: .35, inv: false };
+try { CTRL.inv = localStorage.getItem('jax.inv') === '1'; } catch (e) {}
+try { const m = localStorage.getItem('jax.ctrl'); if (m === 'twin' || m === 'orbit') CTRL.mode = m; } catch (e) {}
+const ctrlBtn = document.getElementById('ctrl');
+const invBtn = document.getElementById('inv');
+function setInv(v) { CTRL.inv = v; invBtn.classList.toggle('on', v); try { localStorage.setItem('jax.inv', v ? '1' : '0'); } catch (e) {} }
+invBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setInv(!CTRL.inv); });
+function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); invBtn.style.display = m === 'orbit' ? '' : 'none'; try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
+setCtrl(CTRL.mode); setInv(CTRL.inv);
+ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
+const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
+// the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
+// yaw, so the sticks still mean the same directions on screen
+// close (his, build 23): LOW behind him and looking AHEAD of him (`ahead` m up the screen), so he sits low in the frame and the view
+// runs out toward the horizon
+// fogNear/Far: the low camera looks out to the horizon, so its haze closes in sooner (new chunks build themselves in inside it)
+const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0, fogNear: 45, fogFar: 110 },
+  close: { fov: 58, landFov: 48, dist: 10, hgt: 3.1, lead: 1.1, look: 1.2, ahead: 4.5, fogNear: 22, fogFar: 72 } };
+let camMode = 'top';
+try { const v = localStorage.getItem('jax.cam'); if (v === 'close' || v === 'auto') camMode = v; } catch (e) {}
+// AUTO (his, build 129: "toggle FAR / CLOSE and the third one is AUTO... when you jump it eases out to the farther view and stays out there
+// until you hit the ground"): CLOSE on the ground, FAR in the air -- jumping, double jumping, jetpacking, firing the bazooka down on guys from
+// above. A tiny hop does not pump it (out only after `outAfter` s airborne), and it waits `inAfter` s on the ground before easing back in.
+// `easeOut` / `easeIn` are the glide rates (the button's own swap uses 3.2).
+// build 130 (his: "it falsely triggers when people hit me... I'm not even in the air... it should be really really smooth"): only an
+// INTENTIONAL lift-off counts -- her own jump / double jump or the jetpack firing (`jumped`); a hit, a knock-back or a ledge drop never
+// does. And the move is no longer an exponential glide (fast at the start): `k` walks 0 -> 1 over `outT` s and back over `inT` s, shaped
+// by a smootherstep, so it starts and ends at rest.
+const CAMAUTO = { outAfter: .25, inAfter: .45, outT: 2.4, inT: 2.0, airT: 0, gndT: 9, out: false, jumped: false, k: 0, blend: {} };
+const camBadge = document.createElement('span');
+const cbtn = document.getElementById('cam');
+camBadge.style.cssText = 'position:absolute;right:3px;bottom:1px;font:700 10px/1 system-ui,sans-serif;color:#9ff;pointer-events:none'; cbtn.appendChild(camBadge);
+function setCam(m, snap = false) { camMode = m; CAMAUTO.out = false; const v = m === 'auto' ? 'close' : m; camTo = CAMS[v]; if (snap) Object.assign(CAM, CAMS[v]); cbtn.classList.toggle('on', m !== 'top'); camBadge.textContent = m === 'auto' ? 'A' : ''; try { localStorage.setItem('jax.cam', m); } catch (e) {} }
+let camTo = CAMS[camMode]; setCam(camMode, true);
+cbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCam(camMode === 'top' ? 'close' : camMode === 'close' ? 'auto' : 'top'); });
+const camF = new THREE.Vector3(0, 0, 1), camR = new THREE.Vector3(-1, 0, 0);
+const raycaster = new THREE.Raycaster(), plane = new THREE.Plane();
+const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal = new THREE.Vector2();
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+
+function update(dt) {
+  readInput();
+  if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
+  const P = player; P.dtLast = dt;
+  camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
+  camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
+  // world-space wishes from the sticks
+  wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
+  { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
+  let aimNow = false; player.aimNow = false;
+  if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
+  else if (TPS.on && input.tpsAim) { // aim at the point the crosshair covers TPS.aimD m out
+    camera.getWorldDirection(_v); _v.multiplyScalar(TPS.aimD).add(camera.position); aimW.set(_v.x - P.pos.x, 0, _v.z - P.pos.z);
+    if (aimW.lengthSq() > .01) { aimW.normalize(); aimNow = true; } }
+  else if (mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null) {
+    raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
+    plane.set(new THREE.Vector3(0, 1, 0), -(P.pos.y + 1.3));
+    const hit = raycaster.ray.intersectPlane(plane, _v);
+    if (hit) { aimW.set(hit.x - P.pos.x, 0, hit.z - P.pos.z); if (aimW.lengthSq() > .01) { aimW.normalize(); aimNow = true; } }
+  }
+  P.aimNow = aimNow;
+  // facing: the aim when aiming, else where he runs
+  let faceYaw = P.yaw;
+  // COMBAT FACING: after aiming / shooting he keeps facing that way for COMBAT.hold s, so running between shots stays a STRAFE /
+  // backpedal (side + back runs) instead of turning to run where he is going
+  if (aimNow) { faceYaw = Math.atan2(aimW.x, aimW.z); P.combatYaw = faceYaw; P.combatT = weapon() in GUNS ? 0 : COMBAT.hold; } // bullet guns: no lingering strafe
+  else if (P.combatT > 0 && isGun()) { P.combatT -= dt; faceYaw = P.combatYaw; }
+  else if (wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z);
+  if (P.rollT > 0) faceYaw = Math.atan2(P.rollDir.x, P.rollDir.z);
+  if (P.slideT > 0) faceYaw = Math.atan2(P.slideDir.x, P.slideDir.z);
+  if (P.swingT < SWING.dur) faceYaw = Math.atan2(P.swingDir.x, P.swingDir.z);
+  if (P.mel) faceYaw = P.mel.h;
+  let dy = faceYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow ? MV.face : MV.faceRun) * dt));
+
+  // jump / double jump (a flip) / roll
+  if (input.jump) P.jumpBuf = MV.buffer;
+  if (P.jumpBuf > 0) {
+    P.jumpBuf -= dt;
+    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; CAMAUTO.jumped = true; P.bootKick = .28; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
+  }
+  // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
+  if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
+    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs > 1) { P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); }
+  }
+  input.slide = false;
+  if (P.slideT > 0) { P.slideT -= dt;
+    for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, P.slideDir.clone()); G.vel.y = 6; } }
+  P.frollT = Math.max(0, P.frollT - dt * (1 + Math.min(1, wish.length()) * FROLL.hurry)); P.hitT = Math.max(0, P.hitT - dt); // pushing on: the roll plays faster
+  if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
+  P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
+  if (input.roll && act.tuck && !P.kd && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
+    const d = new THREE.Vector3();
+    if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y); else if (wish.lengthSq() > .01) d.copy(wish);
+    // (build 167, his: "the big robot is faster than you -- the flip IS her dodge... the backflip doesn't get any distance"): the EVADE. Any left
+    // flick while aiming / shooting launches a flip that CARRIES: EVADE.h m/s along the flick for its flight (~6.5 m on the ground), and the
+    // stick's air control cannot drag it back; in the air it is a burst too (once per airtime). With no direction it is a backflip away.
+    if (d.lengthSq() < .01) d.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); d.setY(0).normalize();
+    if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; }
+    else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; }
+    if (P.evadeT > 0) { P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * EVADE.h; P.vel.z = d.z * EVADE.h; sfxSet('whoosh', .5, .9, 1.05); }
+    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false;
+  }
+  if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
+    if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
+    let d = new THREE.Vector3();
+    if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y);
+    else if (wish.lengthSq() > .01) d.copy(wish); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false; sfxSet('whoosh', .45, .95, 1.1);
+  }
+  // THE SLAM (his, build 64: "the slam from Korajin on the right stick when you swipe down in the air"): she drives straight down, the
+  // pickaxe raised over her head; on touchdown a shockwave -- golems in SLAM.R take 2 and are thrown, barrels light, a crater opens in
+  // the blocks under her -- and the pickaxe comes down through it
+  // KORAJIN'S SHAPE (his SLAM): a dead stop for SLAM.hang s (the wind-up), then DRIVEN at the ground; his overhead (weapon_melee_finish ->
+  // 'slam') is compressed so its blow lands on the predicted touchdown, then plays its follow-through on the ground
+  if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) {
+    const h = Math.max(.3, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)), tf = (-SLAM.v + Math.sqrt(SLAM.v * SLAM.v + 2 * GRAV * h)) / GRAV;
+    P.slam = { t: 0, T: SLAM.hang + tf, h }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); } }
+  if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); }
+  P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
+  // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
+  if (input.swing && MEL.style !== 'PICK' && P.rollT <= 0 && meleeGo(input.swingDir, aimNow)) input.swing = false; // (a character without the clips keeps the pickaxe)
+  meleeTick(dt);
+  if (input.swing && P.rollT <= 0 && P.swingT > SWING.dur - SWING.chain) {
+    const d = new THREE.Vector3();
+    if (input.swingDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.swingDir.x).addScaledVector(camF, input.swingDir.y);
+    else if (aimNow) d.copy(aimW); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    P.swingDir.copy(d.normalize()); P.swingN = P.swingT < SWING.dur + .35 ? P.swingN + 1 : 0; P.swingT = 0; P.swingHit = false;
+    input.swing = false; sfxWhoosh();
+  }
+  input.swingQ -= dt; if (input.swingQ <= 0) input.swing = false;
+  P.swingT += dt;
+  if (!P.swingHit && P.swingT >= (P.swingN % 2 ? SWING.hitSweep : SWING.hitChop)) { P.swingHit = true; pickHit(P.swingN % 2 === 1); }
+  input.jump = false; input.rollQ -= dt; if (input.rollQ <= 0) input.roll = false; // a flick during a dash waits a moment instead of vanishing
+
+  // horizontal velocity
+  const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN);
+  if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
+  // the left-flick DODGE (his, build 133: "it's kind of short, hard to really get out of the way"): ~3.5 m -> ~5.4 m. Same .5 s roll, so the
+  // clip timing holds: a harder push (`v`) that also keeps more of its speed at the end (`floor`).
+  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); }
+  if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * SLIDE.v * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * SLIDE.v * k, 20, dt); }
+  else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
+  else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; const k = Math.max(.75, P.evadeT / EVADE.t); P.vel.x = damp(P.vel.x, P.evadeDir.x * EVADE.h * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * EVADE.h * k, 25, dt); } // (build 167) the evade carries
+  else {
+    const asking = target.lengthSq() > .01;
+    P.pushT = asking ? P.pushT + dt : 0;
+    const gather = MV.push0 + (1 - MV.push0) * clamp(P.pushT / MV.pushT, 0, 1);
+    const air = !P.grounded, blast = P.blastT > 0;
+    const acc = air ? (blast ? MV.airAcc * .25 : JET.on ? MV.airAcc * 1.4 : MV.airAcc) : (asking ? MV.acc * gather : MV.drag);
+    if (air && !asking) { const f = Math.exp(-MV.airDrag * dt); P.vel.x *= f; P.vel.z *= f; }
+    else { // step the velocity toward the target by at most acc * dt
+      const dx = target.x - P.vel.x, dz = target.z - P.vel.z, dl = Math.hypot(dx, dz), st = acc * dt;
+      if (dl <= st) { P.vel.x = target.x; P.vel.z = target.z; } else { P.vel.x += dx / dl * st; P.vel.z += dz / dl * st; }
+    }
+    if (!air && asking) { // GRIP: kill the sideways part
+      const tl = Math.hypot(target.x, target.z), ux = target.x / tl, uz = target.z / tl, along = P.vel.x * ux + P.vel.z * uz;
+      const sx = P.vel.x - ux * along, sz = P.vel.z - uz * along, f = Math.exp(-MV.grip * dt);
+      P.vel.x = ux * along + sx * f; P.vel.z = uz * along + sz * f;
+    }
+  }
+  if (P.mel) meleeVel(dt);
+  P.blastT -= dt;
+  P.vel.y -= GRAV * dt * (P.vel.y < 0 && !JET.on ? MV.fallK : 1);
+  // THE AIR HANG (build 156, his: "in Korajin, charging an attack or shooting the bow in the air he floats -- still falling, just much slower...
+  // little boosters on the bottom of her shoes"): in the air, while she AIMS / SHOOTS or is mid-swing, her fall is capped at HOVER.fall m/s
+  // (eased in, a rise is never cut) for HOVER.budget s per airtime -- a hang, not flight. Her BOOT JETS fire under her feet while it holds,
+  // and kick on every jump / double jump (bootFx).
+  { const want = !P.grounded && !P.kd && !JET.on && (input.aiming || input.firing || P.holdUp || !!P.mel) && (P.hoverB ?? HOVER.budget) > 0;
+    if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
+    P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
+    if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; } // the boots CATCH her: the fall stops, then the slow sink
+    P.hoverOn = want;
+    if (P.hoverK > .02 && P.vel.y < -HOVER.fall) P.vel.y = want ? -HOVER.fall : P.vel.y + (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt)); }
+  // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
+  // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
+  const jetOn = (jetHeldNow() || (keys.Space && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
+  if (jetOn) {
+    P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
+    JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
+  }
+  JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
+  // move, one axis at a time
+  const wasGrounded = P.grounded;
+  P.grounded = false;
+  if (moveAxis('x', P.vel.x * dt)) P.vel.x = 0;
+  if (moveAxis('z', P.vel.z * dt)) P.vel.z = 0;
+  if (P.pos.y + P.vel.y * dt <= 0) { P.pos.y = 0; if (P.vel.y < 0) { P.vel.y = 0; P.grounded = true; } }
+  else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
+  // stick to the floor when walking off small drops
+  if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
+  if (P.grounded && P.slam) { const sh = P.slam.h; P.slam = false; slamImpact(P.pos.clone(), sh);
+    if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
+    else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
+  else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
+  if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
+  if (P.grounded && !wasGrounded && !P.kd && (P.lastVy || 0) < HARD.at) { // a HARD LANDING: dust thrown out, a shake, a ground thud, scaled by the drop
+    const k = clamp(((P.lastVy || 0) - HARD.at) / (HARD.big - HARD.at), 0, 1);
+    for (let q = 0; q < 8 + k * 10; q++) { const a = q / (8 + k * 10) * 6.283; puff(P.pos.clone().setY(P.pos.y + .1), new THREE.Vector3(Math.sin(a) * rand(2.5, 5) * (.6 + k), rand(.2, .8), Math.cos(a) * rand(2.5, 5) * (.6 + k)), rand(.45, .75), .2, .7 + k * .5, 0xcfc4b0, 0x8a8174, false, .55, 3); }
+    shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) groundFx(P.pos, 'land', k);
+  }
+  if (!P.grounded) P.lastVy = P.vel.y;
+  if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; P.flipPop = false; } else P.air += dt;
+  flipStep(dt);
+  P.jumpT += dt; P.flipT += dt; P.landT += dt;
+  if (P.pos.y < -20) { P.pos.set(SLICE.spawn[0], 4, SLICE.spawn[2]); P.vel.set(0, 0, 0); }
+  // the slice's JUMP PAD: standing on it throws him up beside the tower (onto the 8 m lookout)
+  for (const pd of SL.pads) if (P.grounded && !P.kd && P.pos.x > pd.x0 && P.pos.x < pd.x1 && P.pos.z > pd.z0 && P.pos.z < pd.z1 && Math.abs(P.pos.y - pd.top) < .2) {
+    P.vel.y = SLICE.padV; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; P.flipT = 0; sfxLaunch();
+    for (let q = 0; q < 10; q++) puff(new THREE.Vector3(P.pos.x + rand(-.4, .4), pd.top + .05, P.pos.z + rand(-.4, .4)), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5);
+  }
+  SL.tick(clock, dt);
+
+  // fire
+  P.fireCd -= dt;
+  const muzzle = new THREE.Vector3();
+  const GD = GUNS[weapon()], gdo = weapon() === 'pistol' ? pistol : LONG[weapon()] && longGun;
+  if (input.downShot && GD && gdo && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // a bullet gun straight DOWN: no lift, the body bends over it
+    P.fireCd = GD.cd; P.recoil = GD.kick; P.downT = DOWN.pose; gdo.updateMatrixWorld(true);
+    muzzle.copy(weapon() === 'pistol' ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gdo.matrixWorld);
+    if (muzzleFlash.parent !== gdo) gdo.add(muzzleFlash);
+    fireBullet(muzzle, new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize(), GD); pads.R.pend = null;
+  } else if (input.downShot && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
+    P.fireCd = DOWN.cd; P.recoil = 1; P.downT = DOWN.pose;
+    muzzle.set(P.pos.x + Math.sin(P.yaw) * .2, P.pos.y + .5, P.pos.z + Math.cos(P.yaw) * .2);
+    fireRocket(muzzle, new THREE.Vector3(0, -1, 0), DOWN.launch); pads.R.pend = null; // the held-down shot is not also a pickaxe flick
+    P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
+  }
+  P.downT = Math.max(0, (P.downT || 0) - dt);
+  const GN = GUNS[weapon()], gobj = weapon() === 'pistol' ? pistol : LONG[weapon()] && longGun; // (build 61: the auto rifle's muzzle was turned twice -- shots came from beside it)
+  if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
+    P.fireCd = GN.cd; P.recoil = GN.kick;
+    const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    gobj.updateMatrixWorld(true); muzzle.copy(weapon() === 'pistol' ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld);
+    // the flash rides the gun that fired (its barrel runs along -X in the joint frame, like the pistol's)
+    if (muzzleFlash.parent !== gobj) gobj.add(muzzleFlash);
+    if (weapon() === 'pistol') muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
+    // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
+    // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
+    aimY(muzzle, dir);
+    if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
+    fireBullet(muzzle, dir, GN);
+  } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) {
+    P.fireCd = .42; P.recoil = 1;
+    const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld);
+    aimY(muzzle, dir); // (his, build 59: the rockets still flew over the golems' heads)
+    fireRocket(muzzle, dir);
+    P.vel.addScaledVector(dir, -1.5);
+  }
+  P.recoil = damp(P.recoil, 0, 10, dt);
+  grenadeAim(dt, aimNow);
+
+  // drive the model
+  root.position.copy(P.pos);
+  if (P.kd) {
+    const K = P.kd; K.t += dt;
+    const hs = Math.hypot(P.vel.x, P.vel.z);
+    if (K.ph === 'fly') {
+      if (hs > .8) P.yaw = Math.atan2(P.vel.x, P.vel.z) + (K.back ? Math.PI : 0); // HEAD FIRST along the arc
+      K.tilt = Math.atan2(hs, P.vel.y);                                          // 0 = upright, PI/2 = flat, past = head-down
+      // (build 106, his: "you land tilted head down... a hitch into the get-up") the last KD.flatT s of the fall eases her FLAT, so she always lands
+      // lying the way the get-up clip starts
+      if (P.vel.y < 0) { const gap = P.pos.y - groundUnder(P.pos.x, P.pos.z, P.pos.y + .5), nr = clamp(1 - gap / Math.max(1e-3, -P.vel.y) / KD.flatT, 0, 1); /* the last KD.flatT s before she hits */ K.tilt += (Math.PI / 2 - K.tilt) * nr * nr * (3 - 2 * nr); }
+      // (his, build 134: "I fly through the air and hit something -- it should make a noise when I hit the ground") a body-hits-ground THUD from
+      // the recorded set (Korajin's ground hits + a stone knock), louder with the impact speed, a dust skirt; and a SMACK when the flight slams
+      // her into a wall (her sideways speed collapses mid-air)
+      if (K.hsPrev !== undefined && K.hsPrev - hs > 4.5 && !P.grounded) { const w = clamp((K.hsPrev - hs) / 12, .35, 1); sfxSet('land', .7 * w, .75, .9); sfxSet('imp_knock', .6 * w, .8, 1); shake = Math.max(shake, .2 * w); }
+      K.hsPrev = hs;
+      if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; K.res = Math.min(K.tilt, KD.tiltMax) - Math.PI / 2; const w = clamp((-(K.vyPrev || 0) + (K.hsPrev || 0) * .4) / 14, .4, 1);
+        P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25 + .2 * w); sfxThud(); sfxSet('land', .75 + .25 * w, .7, .85); sfxSet('imp_knock', .45 * w, .7, .9); sfxSet('mhit', .3 * w, .6, .75); groundFx(P.pos, 'land', w); }
+      K.vyPrev = P.vel.y;
+    } else { const kw = kdW(); if (K.t >= (K.back ? (kw.backTo - kw.backFrom) : (kw.bellyTo - kw.bellyFrom)) / kw.speed) P.kd = null; }
+  }
+  root.rotation.y = P.yaw;
+  // WEIGHT: he leans into speeding up / slowing down and banks into turns, and dips on a landing (all damped, all small)
+  if (model && !selecting) {
+    const fxl = Math.sin(P.yaw), fzl = Math.cos(P.yaw);
+    const ax = (P.vel.x - (P.pvx ?? P.vel.x)) / dt, az = (P.vel.z - (P.pvz ?? P.vel.z)) / dt; P.pvx = P.vel.x; P.pvz = P.vel.z;
+    const yr = Math.atan2(Math.sin(P.yaw - (P.pyaw ?? P.yaw)), Math.cos(P.yaw - (P.pyaw ?? P.yaw))) / dt; P.pyaw = P.yaw;
+    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.kd && P.rollT <= 0 && !swinging() ? 1 : 0;
+    P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
+    P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
+    P.dip = damp(P.dip || 0, 0, 9, dt);
+    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dip, 0);
+    if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
+      const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
+      model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
+    } else if (P.aflip) { // the flip: turned about her middle (AFLIP.hip up), local X = head over forward, local Z = a side flip
+      const th = P.aflip.th, h = AFLIP.hip, c = Math.cos(th), sn = Math.sin(th);
+      if (P.aflip.ax === 'x') { model.rotation.set(th, 0, 0); model.position.set(0, h - h * c, -h * sn); }
+      else { model.rotation.set(0, 0, th); model.position.set(h * sn, h - h * c, 0); }
+    } else if (P.kd && P.kd.ph === 'up') {
+      // (build 106) THE HAND-OFF: the flight is the FLOAT clip TIPPED flat by code; the get-up clip is already lying, untipped. While the two
+      // cross-fade, the tip goes out exactly as the get-up's weight comes in (w), so the body stays flat through the whole blend -- no jerk, no spin
+      const rc = RECS[charId], nm = P.kd.back ? 'up_back' : 'up_belly', w = rc && rc.W[nm] ? clamp(rc.W[nm].lo, 0, 1) : 1;
+      const th = (P.kd.back ? -1 : 1) * ((P.kd.res || 0) + (1 - w) * Math.PI / 2), h = KD.hip * (1 - .5 * w);
+      if (Math.abs(th) > .002) { model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th)); }
+      // (his, build 64: "the get-up doesn't line up with the flight") she landed tipped past flat; that extra tip eases out over ~.25 s
+      // while the get-up blends in, instead of vanishing in one frame
+      P.kd.res = damp(P.kd.res, 0, 11, dt);
+    }
+  }
+  const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
+  const sp = clamp(hv.length() / RUN, 0, 1);
+  // velocity in his own frame: x = his left, y = his forward
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+  moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
+  animate(dt, moveLocal, sp);
+
+  // the launcher rides his right shoulder, pointing where he faces
+  if (model && shoulderR) {
+    model.updateMatrixWorld(true);
+    shoulderR.getWorldPosition(_v);
+    const right = new THREE.Vector3(-fz, 0, fx);
+    // ON TOP of the shoulder and out past it, so the tube clears his head and chest
+    // aiming or just fired: level; otherwise it rests upright on the shoulder
+    P.restUp = damp(P.restUp, (aimNow || input.firing || P.fireCd > -.9) && !selecting ? 0 : 1, aimNow || input.firing ? 16 : 3, dt);
+    const th = RPG.restPitch * P.restUp, ct = Math.cos(th), st = Math.sin(th), ly = P.yaw - RPG.restSplay * P.restUp;
+    const lx = Math.sin(ly), lz = Math.cos(ly);
+    launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, RPG.up, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), (RPG.fwd - P.recoil * .12) * (1 - P.restUp))
+      .addScaledVector(new THREE.Vector3(lx * ct, st, lz * ct), RPG.restSlide * P.restUp);
+    launcher.rotation.set(-th - P.recoil * .25, ly, 0, 'YXZ');
+    if (P.downT > 0) { // pointed straight down past his hip for the down shot
+      launcher.rotation.set(Math.PI / 2 - P.recoil * .2, P.yaw, 0, 'YXZ');
+      launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
+    }
+    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && !swinging();
+    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0 || (!!P.mel && MEL.style === 'SWORD');
+    { const has = saberMount(RECS[charId]); if (SABERM.root) SABERM.root.visible = has && MEL.style === 'SWORD' && !!P.mel && !selecting; // (build 168) his saber, left hand, only while swinging
+      pickParts.visible = MEL.style !== 'SWORD'; swordParts.visible = MEL.style === 'SWORD' && !has; }
+    swordGlow(dt);
+    // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
+    // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
+    aimChest();
+    P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
+    const wr = handBone();
+    if (P.handK > .001 && wr) {
+      wr.getWorldQuaternion(_wq); _wq.multiply(HANDK.q);
+      const gp = RPG.gripR.clone().applyQuaternion(_wq);
+      wr.getWorldPosition(_a).sub(gp);
+      launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
+    }
+    if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(right, new THREE.Vector3(fx, 0, fz));
+    pistolDraw(right, new THREE.Vector3(fx, 0, fz)); longGunUpdate(); gunLights(dt); headLamps(dt);
+  } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
+
+  // the CAMERA button EASES between its two views (every number glides toward the target view)
+  let camRate = 3.2;
+  if (camMode === 'auto') { const A = CAMAUTO, air = !P.grounded;
+    A.airT = air ? A.airT + dt : 0; A.gndT = air ? 0 : A.gndT + dt;
+    if (A.gndT > .05 && !JET.on) A.jumped = A.out ? A.jumped : false;
+    if (!A.out && A.jumped && A.airT > A.outAfter) A.out = true; else if (A.out && A.gndT > A.inAfter) { A.out = false; A.jumped = false; }
+    A.k = clamp(A.k + (A.out ? dt / A.outT : -dt / A.inT), 0, 1); const e = A.k * A.k * A.k * (A.k * (A.k * 6 - 15) + 10);
+    const c = CAMS.close, t = CAMS.top; for (const k in c) A.blend[k] = c[k] + (t[k] - c[k]) * e;
+    camTo = A.blend; camRate = 8; }
+  for (const k in camTo) CAM[k] = damp(CAM[k], camTo[k], camRate, dt);
+  // camera: high three-quarter view, leading a little toward the aim
+  // (his, build 76: "her origin is well behind her... spin the left stick in the air"): the look point used to lead along the STICK, so
+  // spinning it swung the camera's aim in a circle round her and she seemed to orbit a point behind. Now it leads along where she is
+  // actually GOING (her smoothed velocity), not at all mid-flip, and eases in slowly
+  P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip ? 0 : CAM.lead * .55 / RUN);
+  P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt);
+  const lead = aimNow ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone();
+  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
+  // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
+  // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
+  // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
+  const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight);
+  const portrait = innerHeight >= innerWidth;
+  const fov = portrait ? CAM.fov : CAM.landFov;
+  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
+  const dist = CAM.dist * z, hgt = CAM.hgt * z;
+  camPos.copy(camLook).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
+  TPS.k = damp(TPS.k || 0, TPS.on && !selecting ? 1 : 0, 6, dt);
+  if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
+    const cp = Math.cos(TPS.pitch), sp = Math.sin(TPS.pitch);
+    _t.set(P.pos.x, P.pos.y + TPS.hgt, P.pos.z).addScaledVector(camR, TPS.side);
+    _k.copy(_t).addScaledVector(camF, -TPS.dist * cp).add(_cc.set(0, TPS.dist * sp, 0));
+    camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
+  }
+  camera.position.copy(camPos);
+  if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
+  _v.copy(camLook).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); camera.lookAt(_v);
+  selLights(selecting, dt);
+  if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
+    P.yaw = SEL.yaw; selRoot.rotation.y = SEL.yaw;
+    const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.6 : 3.5, t = clock * .15;
+    const sy = selRoot.position.y;
+    camera.position.set(.35 + Math.sin(t) * .25, sy + 1.25, back); camera.lookAt(portraitS ? 0 : 1.15, sy + (portraitS ? .85 : 1.0), 0); // landscape: look to his left so he stands left of the UI
+    camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
+  }
+  timeTick(dt);
+  sun.position.copy(P.pos).add(TIME.sunOff); sun.target.position.copy(P.pos);
+  fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
+
+  updateRockets(dt);
+  updateBullets(dt); updateFlash(dt); updateOrbs(dt); GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
+  { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
+  updateThrow(dt);
+  updateGrenades(dt);
+  updateJet(dt);
+  updateRebuild(dt);
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateSky(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateNightLights(dt);
+  updateSaucers(dt);
+  updateChunks();
+  updateAppear(dt);
+  ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
+  updateDebris(dt);
+  updateParts(dt);
+  flash.intensity = damp(flash.intensity, 0, 9, dt);
+}
+
+buildLevel();
+camLook.set(player.pos.x, 1, player.pos.z);
+// ---------------------------------------------------------------- SHADER PRE-WARM (his: in Korajin "compiling shaders was the biggest hiccup").
+// Behind the loading card, every piece that only appears mid-play is shown for ONE frame and drawn through BOTH paths (the look's post target
+// and the plain canvas: different program variants), so its shader compiles now, not the first time a rocket flies or night falls.
+// Lights never get added later (the night pool + the gun light exist from boot), so nothing recompiles on a light count change either.
+// ---------------------------------------------------------------- GI: GROUND RADIANCE CASCADES (build 99, gi.js; Korajin's light cascade)
+// The map is rebuilt every GIM.every s round her: OCCLUDERS = every block / static box in the lowest GIM.occH m; EMITTERS = the neon blocks
+// (pillar strips, trim bands, glass, door frames -- weaker the higher they sit), lamps, crystals, orbs, the reactor, the waterfall pool.
+const GI = makeGI(renderer, { N: 256, W: 48, farN: 128, farW: 144, K: 1.5, K2: .85, xf: .22, H: 1.8, Hb: .55 });
+const GIM = { every: .3, t: 0, farEvery: 1.2, ft: 0, occH: 1.6, emitH: 7 };
+const GICOL = { pj1: [.2, .95, 1, 1.2], pj2: [1, .18, .75, 1.3], pj4: [.25, .9, 1, .7], pj9: [1, .18, .75, 1.3], pj8: [.3, .9, 1, .35] }; // r, g, b, strength
+const _gc = new THREE.Color();
+// one pass over the level fills a field (near: every GIM.every s; far: every GIM.farEvery s, ~3x the area at ~1 m texels)
+function giFill(F) {
+  const P = player; F.begin(P.pos.x, P.pos.z);
+  for (const c of cells.values()) { const x = c.i * CELL, z = c.k * CELL, y = c.j * CELL; if (!F.inside(x, z)) continue;
+    const e = GICOL[c.fam]; if (e && y < GIM.emitH) { _gc.setRGB(e[0], e[1], e[2]); F.emit(x + CELL / 2, z + CELL / 2, CELL * .6, _gc, e[3] * Math.exp(-y / 3)); continue; }
+    if (y < GIM.occH) F.occ(x, z, x + CELL, z + CELL); }
+  for (const b of STATIC) if (b.min.y < GIM.occH && b.max.y - Math.max(b.min.y, 0) > .5 && F.inside(b.min.x, b.min.z, 400)) F.occ(b.min.x, b.min.z, b.max.x, b.max.z);
+  for (const L of LAMPS) F.emit(L.pos.x, L.pos.z, .7, _gc.setHex(L.col), 2.2);
+  for (const b of barrels) if (b.alive) F.emit(b.pos.x, b.pos.z, .6, _gc.setRGB(1, .45, .12), 2.4); // (build 126) the barrel fires
+  for (const C of CRYSTALS) F.emit(C.pos.x, C.pos.z, .7, _gc.setHex(C.col), 1.5);
+  for (const O of ORBS) if (O.g.visible) F.emit(O.g.position.x, O.g.position.z, .5, _gc.setHex(ORB_KINDS[O.kind].a), 1.6);
+  F.emit(2.45, -21.75, .45, _gc.setRGB(1, .2, .8), 2.5);   // the reactor canister
+  F.emit(0, -24.7, 1, _gc.setRGB(.2, .95, 1), 1.4);        // the waterfall pool
+  F.end();
+}
+function giMap(dt) {
+  if (!GI.on) return; GIM.t -= dt; GIM.ft -= dt;
+  if (GIM.t <= 0) { GIM.t = GIM.every; giFill(GI.near); }
+  if (GIM.ft <= 0) { GIM.ft = GIM.farEvery; giFill(GI.far); }
+}
+function giSweep(root) { root.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) GI.patch(m, o.isSkinnedMesh); }); }
+function warmAll() {
+  giSweep(scene);
+  const t0 = performance.now(), shown = [], tmp = new THREE.Group();
+  tmp.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
+  const r = new THREE.Group(); r.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat)); tmp.add(r);
+  const nd = new THREE.Mesh(nadeGeo, nadeMat); nd.position.x = 1; tmp.add(nd, new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed));
+  scene.add(tmp);
+  const showAll = root => root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
+  showAll(scene); showAll(stage);
+  const dc = debMesh.count, rc = rainMesh.count; debMesh.count = Math.max(1, dc); rainMesh.count = Math.max(1, rc);
+  kSweep(scene); kSweep(stage);
+  try { postDraw(renderer, scene, camera); renderer.render(scene, camera); postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm', e); }
+  for (const o of shown) o.visible = false;
+  debMesh.count = dc; rainMesh.count = rc; scene.remove(tmp);
+  console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
+}
+setTimeout(() => spawnRobot(...ROBOT.spawn), 1500); // (build 104) the robot
+setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200);
+setTimeout(warmPickups, 1200); // (build 141) compile the pickups' shaders at boot, not mid-fight
+// // (build 135) his KASA enemies
+setTimeout(() => { for (const [x, z, n] of WASP.swarms) for (let q = 0; q < n; q++) spawnWasp(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 2600); // (build 137) his wasps
+// PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
+// calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
+const SHMODE = { chars: true };
+const PERF = { on: false, n: 0, t: 0, worst: 0, fps: 0, el: null, cpu: 0, hold: 0 };
+const BENCH = { on: false }; let benchStart = () => {};
+// DYNAMIC RESOLUTION: every DRES.every s, the average frame decides -- slower than DRES.slow ms steps the ratio down, faster than DRES.fast
+// steps it up (each step resizes the render targets once, so it moves rarely and only by DRES.step)
+const DRES = { auto: true, r: 1.25, min: .9, max: 1.6, step: .125, every: 1.5, slow: 21, fast: 14.5, t: 0, n: 0, ms: 0 };
+function dresTick(ms) {
+  if (!DRES.auto || BENCH.on || selecting) { DRES.t = DRES.n = DRES.ms = 0; return; }
+  DRES.t += ms; DRES.n++; DRES.ms += ms; if (DRES.t < DRES.every * 1000) return;
+  const avg = DRES.ms / DRES.n; DRES.t = DRES.n = DRES.ms = 0;
+  const to = avg > DRES.slow ? Math.max(DRES.min, DRES.r - DRES.step) : avg < DRES.fast ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
+  if (to !== DRES.r && Math.min(devicePixelRatio, to) !== renderer.getPixelRatio()) { DRES.r = to; renderer.setPixelRatio(Math.min(devicePixelRatio, to)); renderer.setSize(innerWidth, innerHeight); } else DRES.r = to;
+}
+renderer.info.autoReset = false;
+{ const st = (() => { try { return JSON.parse(localStorage.getItem('jax.perf') || '{}'); } catch (e) { return {}; } })();
+  const save = () => { try { localStorage.setItem('jax.perf', JSON.stringify(st)); } catch (e) {} };
+  const badge = document.getElementById('build'); badge.style.pointerEvents = 'auto'; badge.style.cursor = 'pointer';
+  const box = document.createElement('div'); box.id = 'perf'; document.body.appendChild(box);
+  // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
+  // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
+  if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button></div>';
+  PERF.el = box.querySelector('#perfnums');
+  const apply = () => {
+    GI.setOn(st.gi !== 0); if (GI.on) GIM.t = GIM.ft = 0;
+    const was = renderer.shadowMap.enabled; renderer.shadowMap.enabled = st.shadow !== 0; SHMODE.chars = st.shadow === 2; shadowSweep();
+    if (was !== renderer.shadowMap.enabled) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    // RES (build 98, his phone's TEST: RES 1.75 19 fps / RES 1 56 fps, cpu 3-11 ms -- the GPU is filling pixels): AUTO (default) holds
+    // the frame near 60 by moving the pixel ratio between DRES.min and DRES.max; or a fixed 1.75 / 1.25 / 1
+    if (st.res === undefined) st.res = 3;
+    DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
+    if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+  for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
+    if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
+    if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
+    if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
+    if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
+    if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee3', MEL.style); } catch (e) {} }
+    if (k === 'tune') { box.querySelector('#tune').classList.toggle('on'); return; }
+    if (k === 'bench') { benchStart(); return; }
+    save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
+  badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
+  if (st.open) { PERF.on = true; box.classList.add('on'); }
+  setTimeout(apply, 0);
+  // LOOK TUNING (build 100, his: "I want to mess with the look... all the stuff we did in KORAJIN"): every post / GI knob as a row with - and +,
+  // remembered on the phone (jax.look2). AA cycles OFF / FXAA / MSAA (4x, WebGL2) / MSAA+FXAA.
+  setTimeout(() => { // (GI is declared further down the file)
+  const TUNE = [
+    ['AA', 'aa', ['OFF', 'FXAA', 'MSAA', 'MSAA+FXAA']],
+    ['SHARPEN', 'sharpen', 0, 1, .05], ['BLOOM', 'bloomK', 0, 1.6, .05], ['BLOOM THRESH', 'bloomT', .3, 2.5, .05],
+    ['SATURATION', 'sat', .5, 1.7, .02], ['EXPOSURE', 'exposure', .5, 1.8, .02], ['VIGNETTE', 'vig', 0, 1, .05],
+    ['GI STRENGTH', 'giK', 0, 5, .1], ['GI HEIGHT', 'giH', .4, 5, .1], ['RES AUTO MAX', 'dmax', 1, 2, .125]];
+  const LDEF = { aa: KL.aa, sharpen: KL.sharpen, bloomK: KL.bloomK, bloomT: KL.bloomT, sat: KL.sat, exposure: KL.exposure, vig: KL.vig, giK: GI.K, giH: GI.U.uGiH.value, dmax: DRES.max };
+  const LT = Object.assign({}, LDEF, (() => { try { return JSON.parse(localStorage.getItem('jax.look2') || '{}'); } catch (e) { return {}; } })());
+  const lApply = () => { KL.aa = LT.aa; KL.sharpen = LT.sharpen; KL.bloomK = LT.bloomK; KL.bloomT = LT.bloomT; KL.sat = LT.sat; KL.exposure = LT.exposure; KL.vig = LT.vig;
+    GI.K = LT.giK; if (GI.on) GI.U.uGiK.value = GI.K; GI.U.uGiH.value = LT.giH; DRES.max = LT.dmax;
+    try { localStorage.setItem('jax.look2', JSON.stringify(LT)); } catch (e) {} lDraw(); };
+  const tune = box.querySelector('#tune');
+  const lDraw = () => { tune.innerHTML = TUNE.map(([n, k]) => `<div class="trow"><span>${n}</span><button data-t="${k}" data-d="-1">&minus;</button><b>${typeof LT[k] === 'number' ? +LT[k].toFixed(3) : LT[k]}</b><button data-t="${k}" data-d="1">+</button></div>`).join('') + '<button data-t="reset">RESET LOOK</button>'; };
+  tune.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); sfxSet('ui', .4, 1.1, 1.2);
+    const k = b.dataset.t; if (k === 'reset') { Object.assign(LT, LDEF); lApply(); return; }
+    const row = TUNE.find(r => r[1] === k), d = +b.dataset.d;
+    if (Array.isArray(row[2])) { const L = row[2]; LT[k] = L[(L.indexOf(LT[k]) + d + L.length) % L.length]; }
+    else LT[k] = clamp(Math.round((LT[k] + d * row[4]) / row[4]) * row[4], row[2], row[3]);
+    lApply(); });
+  lApply();
+  }, 0);
+  // THE TEST (build 96, his: "I don't really know honestly"): one tap runs five set-ups for 4 s each (1 s to settle, 3 s measured) with the
+  // camera where it is, then lists the average frame time of each, and the CPU part of it (game code + issuing draws). Frame >> CPU =
+  // the GPU is the limit (pixels: resolution, glow, shaders); frame ~ CPU = the code is the limit.
+  const CFG = [['AS SET', {}], ['SHADOWS OFF', { shadow: 0 }], ['GLOW OFF', { look: 0 }], ['RES 1', { res: 2 }], ['RES 1.25', { res: 1 }], ['GI OFF', { gi: 0 }], ['ALL OFF', { shadow: 0, look: 0, res: 2, gi: 0 }]];
+  benchStart = () => { if (BENCH.on) return; BENCH.on = true; BENCH.i = -1; BENCH.rows = []; BENCH.saved = { ...st, look: LOOK.mode === 'korajin' ? 1 : 0 }; next(); };
+  const next = () => { BENCH.i++; for (const k of Object.keys(st)) delete st[k]; Object.assign(st, BENCH.saved);
+    if (BENCH.i >= CFG.length) { BENCH.on = false; apply(); PERF.el.innerHTML = '<b>TEST</b> (avg frame / cpu)<br>' + BENCH.rows.join('<br>'); PERF.hold = 8000; return; }
+    Object.assign(st, CFG[BENCH.i][1]); apply(); BENCH.t = 0; BENCH.n = 0; BENCH.ms = 0; BENCH.cpu = 0; };
+  BENCH.step = (ms, cpu) => { BENCH.t += ms; if (BENCH.t < 1500) return; BENCH.n++; BENCH.ms += ms; BENCH.cpu += cpu;
+    PERF.el.innerHTML = '<b>TESTING</b> ' + (BENCH.i + 1) + '/' + CFG.length + ' ' + CFG[BENCH.i][0];
+    if (BENCH.t >= 4500) { BENCH.rows.push(`${CFG[BENCH.i][0]}: ${Math.round(1000 * BENCH.n / BENCH.ms)} fps (${(BENCH.ms / BENCH.n).toFixed(0)} / ${(BENCH.cpu / BENCH.n).toFixed(0)} ms)`); next(); } }; }
+function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
+function perfTick(ms, cpu) {
+  dresTick(ms);
+  if (BENCH.on) { BENCH.step(ms, cpu); return; }
+  if (PERF.hold > 0) { PERF.hold -= ms; return; }
+  PERF.n++; PERF.t += ms; PERF.cpu += cpu; PERF.worst = Math.max(PERF.worst, ms);
+  if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
+      PERF.el.innerHTML = `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms`; }
+    PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
+}
+let last = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
+  const hs = HST.t > 0; HST.t -= dt; update(DBG.dt || (hs ? dt * .05 : dt));
+  if (DBG.camHook) DBG.camHook(camera, player);
+  if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
+  PERF.lastCpu = performance.now() - now;
+});
+// a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
+// ---------------------------------------------------------------- THE LOOK: KORAJIN's render as the base (look.js). The star button is the
+// A/B: KORAJIN (default) or PLAIN (the raw render, the material patches faded out).
+const LOOK = { mode: 'korajin' };
+try { if (localStorage.getItem('jax.look3') === 'plain') LOOK.mode = 'plain'; } catch (e) {}
+const ACCENTS = [[barrelBand, 0xffa020, 1.2]];
+const lookBtn = document.getElementById('look');
+function lookSet(m) {
+  LOOK.mode = m; try { localStorage.setItem('jax.look3', m); } catch (e) {}
+  // the SOFT patch (bands / shade tint / bevel) stays OFF, as Korajin's own default: on top of PAINTED it lit every box edge and silhouette
+  // as a white fringe (isolated build 40: PAINTED alone and SOFT alone are clean, together they fringe)
+  const on = m === 'korajin'; KL.on = on; LSU.uLsOn.value = 0; LOOKU.uLkLook.value = 0; // SELF-LIGHT off, as his Korajin presets (his, build 41)
+  for (const [mat, col, k] of ACCENTS) { mat.emissive.setHex(on ? col : 0); mat.emissiveIntensity = k; }
+  lookBtn.classList.toggle('on', on);
+}
+lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'korajin' ? 'plain' : 'korajin'); });
+let lookSweep = 0;
+function lookRender(sc, dt) {
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
+  if (sc === scene && GI.on) { giMap(dt); GI.run(); } // everything made since (chunks, rockets, characters) gets the patch
+  if (!KL.on) { renderer.render(sc, camera); return; }
+  postDraw(renderer, sc, camera);
+}
+lookSet(LOOK.mode);
+
+// THE TITLE MENU ROW (his concept, build 82): LOAD (nothing to load yet -- says so), SETTINGS (one card for the toggles that used to sit
+// round the HUD: camera, right stick, invert, time, glow look, volume), EXTRAS (the building-kit gallery)
+{ const toast = document.getElementById('toast'); let tT = 0;
+  const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toast.classList.remove('on'), 1600); };
+  const card = document.getElementById('settings'), vol = document.getElementById('setvol');
+  const sync = () => { const cur = { rstep: ROBOT.stepped ? '1' : '0', sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
+    for (const b of card.querySelectorAll('[data-s]')) b.classList.toggle('on', cur[b.dataset.s] === b.dataset.v); vol.value = VOL; };
+  for (const b of document.querySelectorAll('#selmenu [data-m]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2);
+    const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'extras') location.href = './kit.html'; });
+  for (const b of card.querySelectorAll('[data-s]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.05, 1.15);
+    const v = b.dataset.v; ({ rstep: () => { ROBOT.stepped = v === '1'; try { localStorage.setItem('jax.rstep', v); } catch (e) {} }, sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
+  vol.addEventListener('input', () => setVol(+vol.value));
+  document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
+  // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
+  document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
+  card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
+const DBG = window.JAX = { camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
+  LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
+  play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
+

@@ -1,0 +1,696 @@
+// ---------------------------------------------------------------- PAINTED TEXTURES (his Korajin library: textures/*.webp, hand-painted, 1024 px)
+const texL = new THREE.TextureLoader();
+function painted(name, rx = 1, ry = rx) { const t = texL.load('./textures/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry); t.anisotropy = 8; return t; }
+const groundTex0 = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#6f8f4a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `hsla(${rand(70, 105)},${rand(25, 45)}%,${rand(28, 46)}%,${rand(.25, .6)})`;
+    const s = rand(2, 9); g.fillRect(rand(0, w), rand(0, h), s, s * rand(.4, 1.2));
+  }
+  g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2;
+  for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
+});
+const groundTex = groundTex0; groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(WORLD / 4, WORLD / 4); groundTex.anisotropy = 4;
+// (build 44: the Korajin nature textures are out again -- his direction is CYBER / blocky, not Japanese nature; `painted()` stays for our own)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const STATIC = []; // unbreakable boxes {min, max}
+const concreteTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#8d8a83'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rand(60, 200)},${rand(60, 190)},${rand(60, 180)},.12)`; g.fillRect(rand(0, w), rand(0, h), rand(1, 6), rand(1, 6)); }
+  g.strokeStyle = 'rgba(40,36,30,.35)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2);
+});
+concreteTex.wrapS = concreteTex.wrapT = THREE.RepeatWrapping;
+const staticGroup = new THREE.Group(); scene.add(staticGroup);
+let CUR = null; // the chunk being generated: everything made while it is set belongs to it and unloads with it
+function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0, kind = 'stone') {
+  const tex = concreteTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2), Math.max(1, sy / 2));
+  const tint = color;
+  const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color: tint, map: tex, roughness: .9 }));
+  m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; staticGroup.add(m);
+  const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
+  STATIC.push(b); if (CUR) CUR.statics.push(b);
+}
+// a stepped jump tower (each step under a jump, the top needs the double jump)
+for (let i = 0; i < 6; i++) addStatic(-14 + i * 0, 0.75 + i * 0.75, 12 + i * 2.2, 4, 1.5 + i * 1.5, 2.2, 0xa59f92);
+addStatic(-14, 4.5, 27, 8, 9, 4, 0x9a9488);     // the summit block
+addStatic(-6, 5.6, 27, 6, 0.6, 3, 0x9a9488);    // a bridge off the summit
+addStatic(2, 5.6, 27, 6, 0.6, 3, 0x9a9488);
+// floating hop pads
+addStatic(14, 2.0, -6, 3, 0.6, 3); addStatic(19, 3.6, -9, 3, 0.6, 3); addStatic(24, 5.2, -5, 3, 0.6, 3); addStatic(20, 6.8, 0, 4, 0.6, 4);
+// low cover blocks
+addStatic(6, 0.6, -14, 4, 1.2, 1.2); addStatic(-4, 0.6, -18, 1.2, 1.2, 4); addStatic(-20, 0.6, -6, 3, 1.2, 3);
+// SLICE 1, THE ARCH GATE (slice_arch.js, built from kit.js): its skin is merged meshes, its colliders plain boxes in STATIC (no mesh)
+const SL = buildSlice(); scene.add(SL.group);
+// TOWER ROOF PROPS (build 88, his modular sheet): a satellite dish and an antenna mast with a blinking magenta tip on the tower's deck (y 8).
+// Static set dressing (not cells yet). Lights would recompile every shader: the tip is an unlit HDR mesh that blinks by colour only.
+const ROOFP = { tip: null };
+{ const met = new THREE.MeshStandardMaterial({ color: 0x8a8796, roughness: .5, metalness: .4 }), dark = new THREE.MeshStandardMaterial({ color: 0x3a3844, roughness: .6, metalness: .3 });
+  const yel = new THREE.MeshStandardMaterial({ color: 0xd9a01e, roughness: .6 }), G = new THREE.Group(); G.position.set(0, 8, -22.5);
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; G.add(m); return m; };
+  // the dish: a yellow base block, a short post, a tilted bowl with a feed arm
+  add(new THREE.BoxGeometry(.5, .25, .5), yel, -.85, .125, .85); add(new THREE.CylinderGeometry(.05, .07, .55, 8), dark, -.85, .5, .85);
+  const bowl = add(new THREE.SphereGeometry(.42, 16, 6, 0, Math.PI * 2, 0, Math.PI * .38), met, -.85, .85, .85, -2.2, .6, 0); bowl.material = met.clone(); bowl.material.side = THREE.DoubleSide;
+  add(new THREE.CylinderGeometry(.015, .015, .45, 5), dark, -.85 - .12, 1.0, .85 - .1, .9, .6, 0);
+  // the mast: a lattice of three thin legs + rungs, a magenta tip
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; add(new THREE.CylinderGeometry(.018, .025, 2.2, 5), dark, .9 + Math.cos(a) * .1, 1.1, -.9 + Math.sin(a) * .1); }
+  for (let y = .4; y < 2.1; y += .45) add(new THREE.TorusGeometry(.11, .012, 4, 10), dark, .9, y, -.9, Math.PI / 2);
+  add(new THREE.CylinderGeometry(.01, .01, .6, 4), met, .9, 2.5, -.9);
+  ROOFP.tip = add(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), .9, 2.82, -.9);
+  add(new THREE.BoxGeometry(.4, .2, .4), yel, .9, .1, -.9);
+  scene.add(G); }
+// PIPES & CONDUITS (build 89, his sheet images/reference/pj_pipes.png, NEON TECH style): a pipe RUN is a list of points; straight legs with
+// rounded elbows (one TubeGeometry along a path), gold collars at every joint and every ~1.2 m, a magenta glow window along each straight
+// leg (on the side away from the wall), dark wall brackets, and a REACTOR CANISTER where it starts. Merged per material: 4 draws a run.
+function pipeRun(pts, o = {}) {
+  const r = o.r || .14, out = o.out || new THREE.Vector3(1, 0, 0), V = (a) => new THREE.Vector3(...a), P = pts.map(V), path = new THREE.CurvePath();
+  const rr = r * 2.2; let prev = P[0].clone();
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], d = b.clone().sub(a).normalize();
+    if (i < P.length - 1) { const d2 = P[i + 1].clone().sub(b).normalize(), e0 = b.clone().addScaledVector(d, -rr), e1 = b.clone().addScaledVector(d2, rr);
+      path.add(new THREE.LineCurve3(prev, e0)); path.add(new THREE.QuadraticBezierCurve3(e0, b.clone(), e1)); prev = e1; }
+    else path.add(new THREE.LineCurve3(prev, b.clone()));
+  }
+  const body = [new THREE.TubeGeometry(path, Math.max(24, Math.round(path.getLength() * 14)), r, 12, false)], gold = [], glow = [], dark = [];
+  const along = (geo, a, b, t) => { const d = b.clone().sub(a), L = d.length(); geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); geo.translate(...a.clone().lerp(b, t).toArray()); return geo; };
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], L = a.distanceTo(b), d = b.clone().sub(a).normalize(), n = Math.max(2, Math.round(L / 1.2) + 1);
+    for (let k = 0; k < n; k++) { const t = (k / (n - 1)) * (L - rr * 2.4) / L + rr * 1.2 / L; gold.push(along(new THREE.CylinderGeometry(r * 1.32, r * 1.32, .11, 14), a, b, t)); }
+    if (L > 1) { const side = out.clone().sub(d.clone().multiplyScalar(out.dot(d))).normalize(); if (side.lengthSq() > .5) {
+      const g = along(new THREE.BoxGeometry(.055, L - rr * 3.2, .055), a, b, .5); g.translate(...side.multiplyScalar(r * .97).toArray()); glow.push(g); } }
+    if (o.wall && Math.abs(d.y) > .9) for (let y = 1; y < L; y += 1.5) { const p = a.clone().lerp(b, y / L), g = new THREE.BoxGeometry(...(Math.abs(o.wall.x) > .5 ? [o.gap, .08, .14] : [.14, .08, o.gap]));
+      g.translate(p.x + o.wall.x * o.gap / 2, p.y, p.z + o.wall.z * o.gap / 2); dark.push(g); }
+  }
+  const G = new THREE.Group(), add = (list, mat) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g).map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; })), mat); m.castShadow = mat !== PIPEMAT.glow; G.add(m); };
+  if (o.can) { const c = V(o.can), h = 1.1; // the reactor canister: gold caps, a glowing core behind three dark ribs
+    for (const y of [.09, h - .09]) { const g = new THREE.CylinderGeometry(.36, .38, .18, 16); g.translate(c.x, c.y + y, c.z); gold.push(g); }
+    const core = new THREE.CylinderGeometry(.27, .27, h - .3, 16); core.translate(c.x, c.y + h / 2, c.z); glow.push(core);
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + .5, g = new THREE.BoxGeometry(.07, h - .3, .07); g.translate(c.x + Math.cos(a) * .29, c.y + h / 2, c.z + Math.sin(a) * .29); dark.push(g); }
+    const ring = new THREE.CylinderGeometry(.33, .33, .08, 16); ring.translate(c.x, c.y + h / 2, c.z); gold.push(ring); }
+  add(body, PIPEMAT.body); add(gold, PIPEMAT.gold); add(glow, PIPEMAT.glow); add(dark, PIPEMAT.dark); return G;
+}
+const PIPEMAT = { body: new THREE.MeshStandardMaterial({ color: 0x6a3f8c, roughness: .45, metalness: .35 }), gold: new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .45, metalness: .55 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: .7, metalness: .2 }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .45, 1.9), toneMapped: false }) };
+// OUTPOST CAPS (build 90): chunky chamfered caps on the outpost's corner pillars -- grey at the foot and mid height, yellow under the roof
+// rim -- standing proud of the cells (static set dressing, one merged draw per colour; cbox = the kit's chamfered box).
+{ const grey = [], yel = [], cap = (x, y, z, Y) => { const g = cbox(.62, .42, .62, .07).clone(); g.translate(x, y, z); (Y ? yel : grey).push(g.index ? g.toNonIndexed() : g); };
+  for (const [x, z] of [[-11.5, -23.5], [-5.5, -23.5], [-11.5, -17.5], [-5.5, -17.5]]) { const X = x - Math.sign(x + 8.5) * .25, Z = z - Math.sign(z + 20.5) * .25;   // the corner, caps poking out .06
+    cap(X, .25, Z, 0); cap(X, 1.75, Z, 0); cap(X, 3.3, Z, 1); }
+  for (const [x, z] of [[-8.5, -20.5], [-5.5, -20.5], [-8.5, -17.5], [-5.5, -17.5]]) { const X = x - Math.sign(x + 7) * .25, Z = z - Math.sign(z + 19) * .25; cap(X, 4.25, Z, 0); cap(X, 6.3, Z, 1); }
+  const clean = l => l.map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; });
+  for (const [l, m] of [[grey, new THREE.MeshStandardMaterial({ color: 0x8a8696, roughness: .55, metalness: .25 })], [yel, PIPEMAT.gold]]) { const me = new THREE.Mesh(mergeGeometries(clean(l)), m); me.castShadow = me.receiveShadow = true; scene.add(me); } }
+// the tower's conduit: from a reactor canister on the ground at its right side, up the +x face, across, and into the roof band
+scene.add(pipeRun([[2.45, 1.1, -21.75], [2.45, 1.9, -21.75], [1.72, 1.9, -21.75], [1.72, 6.5, -21.75], [1.72, 6.5, -23.2], [1.72, 7.35, -23.2], [1.45, 7.35, -23.2]],
+  { r: .14, out: new THREE.Vector3(1, 0, 0), wall: new THREE.Vector3(-1, 0, 0), gap: .22, can: [2.45, 0, -21.75] }));
+for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null });
+// LOOT CRATES (build 116, his: "crates that don't break... they look like they'd break -- loot boxes, power-ups"): every kit crate / crate stack in the
+// slice is its own prop with its own collider; a shot, a blow, a blast or the slam SMASHES it into planks with a crack and it drops a POWER ORB
+const PROPS = SL.breakables.map(B => { const st = { min: new THREE.Vector3(B.box[0], B.box[1], B.box[2]), max: new THREE.Vector3(B.box[3], B.box[4], B.box[5]), m: null }; STATIC.push(st);
+  return { g: B.g, st, hp: B.id === 'crates' ? 3 : 2, id: B.id, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: B.g.position.clone() }; });
+console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL.colliders.length, 'colliders');
+
+// ---------------------------------------------------------------- STREETS (build 157, his: "procedurally generate paths... a retro synthwave
+// street, urban, and rural / natural" -- the synthwave street first). DATA FIRST: STREETS rows = a centreline (x, z points) + widths; streetBuild
+// is a pure function of a row. Per row: a Catmull-Rom centreline sampled every .5 m ->
+//   ROAD: painted asphalt (textures/asphalt.webp) + NEON markings drawn in its shader: cyan edge lines, a dashed magenta centre line, a soft
+//         violet sheen; SIDEWALKS: painted lavender slabs (textures/sidewalk.webp) raised SW.h on both sides, a KERB face, a cyan glow strip on the
+//         kerb lip; NEON LAMPS every `lampEvery` m, alternating sides (dark post + arm + a glowing tube + a soft glow decal on the slabs -- NO
+//         lights: a light-count change recompiles every shader). Textures from gpt-image-2 (tools/street_tex_prompt.json). Everything merges per
+//         material (a handful of draws per street).
+const SW = { h: .09 };
+const STREETS = [
+  { id: 'neon_ave', pts: [[-3.5, -44], [-11, -44.5], [-16.5, -40.5], [-17.5, -32], [-17, -22], [-16.5, -12], [-14, -3]], road: 6, side: 2.4, lampEvery: 11 } ];
+const STREETTEX = { asphalt: painted('asphalt'), walk: painted('sidewalk') };
+// (build 160) the builder is split: streetGeo(S, acc) adds a street's pieces (world-space geometry) to per-material lists, streetMeshes(acc,
+// width, centre) merges each list into ONE mesh -- so a chunk's whole street grid costs the same few draws as one street.
+const STREETM = {};
+function streetMats(w) { if (STREETM[w]) return STREETM[w];
+  const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
+  roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT;
+    sh.vertexShader = 'varying vec2 vSU;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vSU = uv;');
+    sh.fragmentShader = 'varying vec2 vSU; uniform float uGT;\nfloat stL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float w = ${w.toFixed(1)}, x = vSU.x * w;
+        float edge = stL(abs(x - .35), .07) + stL(abs(x - (w - .35)), .07); /* (build 162) anti-aliased, pre-filtered (see pjL) */
+        float dash = step(fract(vSU.y * 2.), .55) * stL(abs(x - w * .5), .055); /* v is in 6 m units: a 3 m dash period */
+        float pulse = .8 + .2 * sin(uGT * 2. - vSU.y * .9);
+        totalEmissiveRadiance += vec3(.2, 1.5, 2.2) * edge * 1.6 * pulse + vec3(2.4, .3, 1.6) * dash * 1.5;
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35; }`); };
+  roadM.customProgramCacheKey = () => 'neonroad' + w;
+  return (STREETM[w] = { road: roadM, walk: new THREE.MeshStandardMaterial({ map: STREETTEX.walk, roughness: .8 }),
+    kerb: new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide }),
+    lip: new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.6, 2.3), toneMapped: false }),
+    flat: new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15, emissive: new THREE.Color(.05, .02, .09) }), // node asphalt: no markings
+    zebra: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 1.6, 2), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    post: new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: .4, metalness: .7 }),
+    tubeP: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), tubeC: new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 3), toneMapped: false }),
+    glow: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec2 vU; void main() { float r = length(vU - .5) * 2.; gl_FragColor = vec4(vec3(.9, .35, 1.) * exp(-r * r * 4.) * .45 * (1. - smoothstep(.85, 1., r)), 1.); }' }) }); }
+function streetGeo(S, acc) {
+  for (const k of ['road', 'walk', 'kerb', 'lip', 'post', 'tubeP', 'tubeC', 'glow']) acc[k] = acc[k] || [];
+  const curve = new THREE.CatmullRomCurve3(S.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), L = curve.getLength(), n = Math.max(2, Math.ceil(L / .5));
+  const P = [], N = []; for (let i = 0; i <= n; i++) { const u = i / n, p = curve.getPointAt(u), t = curve.getTangentAt(u); P.push(p); N.push(new THREE.Vector3(-t.z, 0, t.x)); }
+  const hf = S.hf || (() => 0); // (build 166) a height profile along the street: ramps + raised decks
+  const strip = (a, b, ya, yb, vScale) => { const pos = [], uv = [], idx = []; let d = 0;
+    for (let i = 0; i <= n; i++) { if (i) d += P[i].distanceTo(P[i - 1]); const pa = P[i].clone().addScaledVector(N[i], a), pb = P[i].clone().addScaledVector(N[i], b);
+      const hy = hf(i / n); pos.push(pa.x, ya + hy, pa.z, pb.x, yb + hy, pb.z); uv.push(0, d / vScale, 1, d / vScale);
+      if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    if (ya === yb && g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - i % 3 + [0, 2, 1][i % 3]])); g.computeVertexNormals(); } return g.toNonIndexed(); };
+  const W = S.road / 2;
+  const ry = S.y ?? .02; acc.road.push(strip(-W, W, ry, ry, 6));
+  for (const s of [-1, 1]) { const a = s * W, b = s * (W + S.side); acc.walk.push(strip(Math.min(a, b), Math.max(a, b), SW.h, SW.h, S.side * 2));
+    acc.kerb.push(strip(a, a, ry, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
+  if (S.raised) { const E = W + S.side; // (build 166) RAISED: a barrier wall + fascia on both outer edges, the underside, PILLARS where it is high
+    for (const s2 of [-1, 1]) acc.kerb.push(strip(s2 * E, s2 * E, ry - .5, SW.h + .9, 4));
+    acc.kerb.push(strip(-E, E, ry - .5, ry - .5, 6));
+    for (let d = 4; d < L - 1; d += 8) { const u = d / L, h = hf(u); if (h < 1.2) continue; const p = curve.getPointAt(u), pg = new THREE.BoxGeometry(.9, h - .5, .9); pg.translate(p.x, (h - .5) / 2, p.z); acc.post.push(pg); } }
+  const postG = new THREE.CylinderGeometry(.06, .09, 4.2, 8), armG = new THREE.BoxGeometry(.08, .08, 1.3), tubeG = new THREE.CylinderGeometry(.05, .05, 1.1, 8);
+  let side = 1, k = 0;
+  for (let d = S.lampEvery * .5; d < L - 2; d += S.lampEvery, side = -side, k++) { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), nn = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(side);
+    const base = p.clone().addScaledVector(nn, W + S.side - .45), yaw = Math.atan2(-nn.x, -nn.z); base.y += hf(u);
+    const m4 = (g, x, y, z, rx = 0) => { const o = new THREE.Object3D(); o.position.copy(base); o.rotation.y = yaw; o.updateMatrix(); const l = new THREE.Matrix4().makeTranslation(x, y, z); if (rx) l.multiply(new THREE.Matrix4().makeRotationX(rx)); return g.clone().applyMatrix4(o.matrix.clone().multiply(l)); };
+    acc.post.push(m4(postG, 0, SW.h + 2.1, 0), m4(armG, 0, SW.h + 4.15, .6));
+    (k % 2 ? acc.tubeC : acc.tubeP).push(m4(tubeG, 0, SW.h + 4.05, .75, Math.PI / 2));
+    const gl = new THREE.PlaneGeometry(3.2, 3.2); gl.rotateX(-Math.PI / 2); acc.glow.push(m4(gl, 0, SW.h + .012, 1.1)); }
+  return acc; }
+function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [];
+  for (const k in acc) { if (!acc[k].length) continue; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); return g; }));
+    geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m); }
+  return out; }
+function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
+// THE STREET KIT (build 163, his: "where two streets come together it's a cluster -- design a street kit: T joint, + joint, curves... every spot is
+// one of a few designed pieces, so it works perfectly"). The city street grid runs on the CHUNK EDGES; its NODES are the chunk corners. Each node
+// reads which of its 4 arms exist (N S E W) and lays exactly one KIT piece for that mask -- CAP (1 arm), STRAIGHT (2 opposite), CORNER (2 adjacent),
+// TEE (3), CROSS (4) -- and every SEGMENT stops short of the nodes by the node's half size. A node piece is a 3 x 3 layout over its square:
+// the centre is road, each side's middle band is road if that arm exists else sidewalk, the four corners are always sidewalk; kerb faces + the
+// glowing lip run along every road / sidewalk border, and CROSSWALKS (glowing stripes) sit on every arm of a TEE or CROSS. Segments join the node
+// bands edge to edge (same widths, same heights), so there is never an overlap, a gap or the ground showing through.
+const GRID = { road: 5, side: 1.6, lampEvery: 14, y: .04 };
+function themeOf(cx, cz) { return pickOf(rng(cx, cz), Object.keys(THEMES)); }
+const cityAt = (a, b) => !!THEMES[themeOf(a, b)].mega && Math.max(Math.abs(a), Math.abs(b)) > CH.home;
+function kitQuad(acc, k, xa, za, xb, zb, y, uvS = 0) { const g = new THREE.PlaneGeometry(Math.abs(xb - xa), Math.abs(zb - za)); g.rotateX(-Math.PI / 2); g.translate((xa + xb) / 2, y, (za + zb) / 2);
+  if (uvS) { const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, pa.getX(i) / uvS, pa.getZ(i) / uvS); } (acc[k] = acc[k] || []).push(g.toNonIndexed()); }
+function kitKerb(acc, x0, z0, x1, z1, out) { // a kerb face from (x0,z0) to (x1,z1) facing `out` (the road side), + its glowing lip on top
+  const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(L, SW.h - GRID.y); g.rotateY(Math.atan2(out[0], out[1])); g.translate((x0 + x1) / 2, (SW.h + GRID.y) / 2, (z0 + z1) / 2); (acc.kerb = acc.kerb || []).push(g.toNonIndexed());
+  const lw = .07, lx = out[0] * -lw / 2, lz = out[1] * -lw / 2; kitQuad(acc, 'lip', Math.min(x0, x1) + lx - (out[0] ? lw / 2 : 0), Math.min(z0, z1) + lz - (out[1] ? lw / 2 : 0), Math.max(x0, x1) + lx + (out[0] ? lw / 2 : 0), Math.max(z0, z1) + lz + (out[1] ? lw / 2 : 0), SW.h + .004); }
+// (build 164) the CORNER piece is a real CURVE: the road sweeps round a quarter ANNULUS (inner radius = the sidewalk width, outer = sidewalk +
+// road) centred on the inside corner, so it meets both arms' edges exactly; the outside sidewalk is the square minus the big quarter disc, the
+// inside one a small quarter disc; curved kerbs + lips follow both arcs. Designed once for N+E, turned for the other three.
+function kitCorner(acc, X, Z, m) {
+  const r = GRID.road / 2, sd = GRID.side, H = r + sd, R1 = sd, R2 = sd + GRID.road, rot = m.N && m.E ? 0 : m.E && m.S ? 1 : m.S && m.W ? 2 : 3, th = rot * Math.PI / 2;
+  const put = (g, k) => { g.rotateY(th); g.translate(X, 0, Z); (acc[k] = acc[k] || []).push(g.index ? g.toNonIndexed() : g); };
+  const flat = (shape, y, k, uvS) => { const g = new THREE.ShapeGeometry(shape, 16); g.rotateX(Math.PI / 2); g.translate(0, y, 0); // shape (x, z) -> world (x, y, z)
+    if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+    const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pa.getX(i) + X) / uvS, (pa.getZ(i) + Z) / uvS); put(g, k); };
+  const cx = H, cz = H; // the inside corner (local, arms N +z and E +x)
+  const road = new THREE.Shape(); road.absarc(cx, cz, R2, Math.PI, Math.PI * 1.5, false); road.absarc(cx, cz, R1, Math.PI * 1.5, Math.PI, true); flat(road, GRID.y, 'flat', 6);
+  const out = new THREE.Shape(); out.moveTo(-H, -H); out.lineTo(H, -H); out.lineTo(H, cz - R2); out.absarc(cx, cz, R2, Math.PI * 1.5, Math.PI, true); out.lineTo(-H, H); out.lineTo(-H, -H); flat(out, SW.h, 'walk', sd * 2);
+  const ins = new THREE.Shape(); ins.moveTo(cx, cz); ins.lineTo(cx - R1, cz); ins.absarc(cx, cz, R1, Math.PI, Math.PI * 1.5, false); ins.lineTo(cx, cz); flat(ins, SW.h, 'walk', sd * 2);
+  for (const [R0, face] of [[R2, -1], [R1, 1]]) for (let q = 0; q < 12; q++) { const a0 = Math.PI + q / 12 * Math.PI / 2, a1 = Math.PI + (q + 1) / 12 * Math.PI / 2;
+    const x0 = cx + Math.cos(a0) * R0, z0 = cz + Math.sin(a0) * R0, x1 = cx + Math.cos(a1) * R0, z1 = cz + Math.sin(a1) * R0, L = Math.hypot(x1 - x0, z1 - z0), am = (a0 + a1) / 2;
+    const nx = Math.cos(am) * face, nz = Math.sin(am) * face; // the face looks at the road
+    const k = new THREE.PlaneGeometry(L, SW.h - GRID.y); k.rotateY(Math.atan2(nx, nz)); k.translate((x0 + x1) / 2, (SW.h + GRID.y) / 2, (z0 + z1) / 2); put(k, 'kerb');
+    const lw = .07, lp = new THREE.PlaneGeometry(L, lw); lp.rotateX(-Math.PI / 2); lp.rotateY(Math.atan2(nx, nz)); lp.translate((x0 + x1) / 2 - nx * lw / 2, SW.h + .004, (z0 + z1) / 2 - nz * lw / 2); put(lp, 'lip'); }
+}
+function kitNode(acc, X, Z, m) { // m = { N, S, E, W } arms
+  { const n = (m.N ? 1 : 0) + (m.S ? 1 : 0) + (m.E ? 1 : 0) + (m.W ? 1 : 0); if (n === 2 && !((m.N && m.S) || (m.E && m.W))) { kitCorner(acc, X, Z, m); return 'CORNER'; } }
+  const r = GRID.road / 2, H = r + GRID.side, y = GRID.y, band = (lo, hi) => [lo, hi];
+  const xs = [[X - H, X - r], [X - r, X + r], [X + r, X + H]], zs = [[Z - H, Z - r], [Z - r, Z + r], [Z + r, Z + H]];
+  const road = (a, b) => (a === 1 && b === 1) || (a === 1 && b === 2 && m.N) || (a === 1 && b === 0 && m.S) || (a === 2 && b === 1 && m.E) || (a === 0 && b === 1 && m.W);
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const [xa, xb] = xs[a], [za, zb] = zs[b];
+    if (road(a, b)) kitQuad(acc, 'flat', xa, za, xb, zb, y, 6); else { kitQuad(acc, 'walk', xa, za, xb, zb, SW.h, GRID.side * 2);
+      // kerbs on the sides of this sidewalk square that touch road
+      if (a < 2 && road(a + 1, b)) kitKerb(acc, xb, za, xb, zb, [1, 0]); if (a > 0 && road(a - 1, b)) kitKerb(acc, xa, za, xa, zb, [-1, 0]);
+      if (b < 2 && road(a, b + 1)) kitKerb(acc, xa, zb, xb, zb, [0, 1]); if (b > 0 && road(a, b - 1)) kitKerb(acc, xa, za, xb, za, [0, -1]); } }
+  const n = (m.N ? 1 : 0) + (m.S ? 1 : 0) + (m.E ? 1 : 0) + (m.W ? 1 : 0);
+  if (n >= 3) { // CROSSWALKS: stripes across every arm, just outside the centre square
+    const stripe = (cx, cz, along) => { for (let q = -2; q <= 2; q++) { const o = q * .9; along === 'x' ? kitQuad(acc, 'zebra', cx + o - .25, cz - .7, cx + o + .25, cz + .7, y + .006) : kitQuad(acc, 'zebra', cx - .7, cz + o - .25, cx + .7, cz + o + .25, y + .006); } };
+    if (m.N) stripe(X, Z + r + .9, 'x'); if (m.S) stripe(X, Z - r - .9, 'x'); if (m.E) stripe(X + r + .9, Z, 'z'); if (m.W) stripe(X - r - .9, Z, 'z'); }
+  return ['', 'CAP', n === 2 && ((m.N && m.S) || (m.E && m.W)) ? 'STRAIGHT' : 'CORNER', 'TEE', 'CROSS'][n]; }
+// HIGHWAYS (build 166, his: "the topology changes and the streets follow -- ramps and highways"). Some east-west grid ROWS are SKYWAYS: their
+// segments rise HW.h m on pillars and pass OVER the north-south streets. A run of skyway segments RAMPS up from grade at its first segment and
+// down at its last (a lone segment stays at grade); the deck crosses each node on a bridge square. Under a skyway the ground node has no east /
+// west arms, so the cross streets just run beneath. Collision: deck boxes, the ramp as .5 m steps (each rise < her step), barrier walls.
+const HW = { h: 6, p: .4 };
+const hwRow = cz => Math.abs(cz) > CH.home + 1 && hash01(((cz * 7919) % 100003 + 100003) % 100003 + .5) < HW.p;
+const segE = (cx, cz) => cityAt(cx, cz) || cityAt(cx, cz - 1); // the x-segment on chunk (cx, cz)'s south edge exists
+function hwKind(cx, cz) { if (!segE(cx, cz)) return null; if (!hwRow(cz)) return 'grade'; const L = segE(cx - 1, cz), R = segE(cx + 1, cz);
+  return L && R ? 'deck' : L ? 'down' : R ? 'up' : 'grade'; } // 'up' rises west -> east, 'down' falls west -> east
+function hwStatic(ch, minx, miny, minz, maxx, maxy, maxz) { const st = { min: new THREE.Vector3(minx, miny, minz), max: new THREE.Vector3(maxx, maxy, maxz), m: null, hw: 1 }; STATIC.push(st); (ch.hw = ch.hw || []).push(st); }
+function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, acc = {}, H = GRID.road / 2 + GRID.side; let n = 0;
+  const kE = hwKind(cx, cz), kW = hwKind(cx - 1, cz), hwN = (k, end) => k === 'grade' || (k === 'up' && end === 'lo') || (k === 'down' && end === 'hi');
+  // ground arms: E / W only where that segment meets this node AT GRADE (a ramp's low end, or a grade road)
+  const arms = { N: cityAt(cx, cz) || cityAt(cx - 1, cz), S: cityAt(cx, cz - 1) || cityAt(cx - 1, cz - 1), E: !!kE && hwN(kE, 'lo'), W: !!kW && hwN(kW, 'hi') };
+  const ch = CUR, y0 = GRID.y, Hh = HW.h;
+  const seg = pts => streetGeo({ pts, road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y }, acc);
+  if (arms.N) { seg([[x0, z0 + H], [x0, z0 + cs - H]]); n++; }  // this chunk owns its WEST edge (the node's north arm) ...
+  if (kE) { // ... and its SOUTH edge, each trimmed to the nodes; on a skyway row it is a ramp or a deck
+    const xa = x0 + H, xb = x0 + cs - H, len = xb - xa, W2 = GRID.road / 2 + GRID.side;
+    const hf = kE === 'deck' ? () => Hh : kE === 'up' ? u => Hh * u : kE === 'down' ? u => Hh * (1 - u) : null;
+    streetGeo({ pts: [[xa, z0], [xb, z0]], road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y, hf, raised: !!hf }, acc); n++;
+    if (hf) { // collision: the deck / the ramp's steps, and the barrier walls
+      const steps = kE === 'deck' ? 1 : Math.ceil(len / .5);
+      for (let q = 0; q < steps; q++) { const u0 = q / steps, u1 = (q + 1) / steps, top = y0 + hf(kE === 'up' ? u1 : u0) + (kE === 'deck' ? 0 : 0);
+        const yy = kE === 'deck' ? y0 + Hh : y0 + Math.max(hf(u0), hf(u1)); if (yy < .15) continue;
+        hwStatic(ch, xa + len * u0, yy - .5, z0 - W2, xa + len * u1, yy, z0 + W2); }
+      for (const s2 of [-1, 1]) hwStatic(ch, xa, (kE === 'deck' ? Hh : 0) + y0 - .5, z0 + s2 * W2 - (s2 > 0 ? .25 : 0), xb, y0 + Hh + .9 + SW.h, z0 + s2 * W2 + (s2 < 0 ? .25 : 0)); } }
+  // the BRIDGE SQUARE carrying a skyway over this node (both its east + west segments are raised up to here)
+  if (kE && kW && kE !== 'grade' && kW !== 'grade' && !hwN(kE, 'lo') && !hwN(kW, 'hi')) {
+    streetGeo({ pts: [[x0 - H, z0], [x0 + H, z0]], road: GRID.road, side: GRID.side, lampEvery: 999, y: GRID.y, hf: () => Hh, raised: true }, acc);
+    hwStatic(ch, x0 - H, y0 + Hh - .5, z0 - H, x0 + H, y0 + Hh, z0 + H);
+    for (const s2 of [-1, 1]) hwStatic(ch, x0 - H, y0 + Hh - .5, z0 + s2 * H - (s2 > 0 ? .25 : 0), x0 + H, y0 + Hh + .9 + SW.h, z0 + s2 * H + (s2 < 0 ? .25 : 0)); }
+  let piece = ''; if (arms.N || arms.S || arms.E || arms.W) { piece = kitNode(acc, x0, z0, arms); n++; }
+  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { scene.add(m); CUR.decor.push(m); } return piece || n; }
+for (const S of STREETS) streetBuild(S);
+// ---------------------------------------------------------------- breakable voxels
+const CELL = 0.5;
+const MAXCELLS = 22000;
+const cellGeo = bevTag(new THREE.BoxGeometry(CELL * 0.985, CELL * 0.985, CELL * 0.985)); // shader-bevelled edges (look.js)
+const cellMat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
+const GRAIN = { tex: painted('grain'), scale: .5, k: .7 }; GRAIN.tex.colorSpace = THREE.NoColorSpace; // data, not colour: mean grey .5 stays .5
+function grainPatch(m) { // world-space triplanar (blocks are axis-aligned: the face's axis picks the plane), instancing included
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.uniforms.uGrain = { value: GRAIN.tex }; sh.uniforms.uGrainS = { value: GRAIN.scale }; sh.uniforms.uGrainK = { value: GRAIN.k };
+    sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 gp = vec4(transformed, 1.0); vec3 gn = objectNormal;
+      #ifdef USE_INSTANCING
+        gp = instanceMatrix * gp; gn = mat3(instanceMatrix) * gn;
+      #endif
+      vGW = (modelMatrix * gp).xyz; vGN = gn;`);
+    sh.fragmentShader = 'uniform sampler2D uGrain; uniform float uGrainS, uGrainK; varying vec3 vGW; varying vec3 vGN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 an = abs(normalize(vGN)); vec2 tuv = an.x > .5 ? vGW.zy : an.y > .5 ? vGW.xz : vGW.xy;
+        float gr = texture2D(uGrain, tuv * uGrainS).r; diffuseColor.rgb *= mix(1.0, gr * 2.0, uGrainK); }`); };
+  m.customProgramCacheKey = () => 'grain1';
+}
+// PAINTED BLOCKS (build 155, his: "the brown pillars and tan blocks look untextured -- keep how each kind is different, but every one goes from
+// unpainted to painted, like the building we painted"): the flat-coloured 'base' cells sample a hand-painted NEUTRAL GREY atlas
+// (textures/block_atlas.webp, gpt-image-2, prompt in tools/block_atlas_prompt.json: smooth carved stone | small bricks / cracked rock | riveted
+// metal) and keep their own colour on top. The tile is picked from the block's COLOUR, so one structure stays one style and the kinds stay
+// apart: saturated reds = BRICK, dark warm browns = ROCK, light tans / pale = STONE, dull greys + cool darks = METAL.
+const BLOCKTEX = painted('block_atlas'); BLOCKTEX.wrapS = BLOCKTEX.wrapT = THREE.ClampToEdgeWrapping; BLOCKTEX.anisotropy = 4;
+{ const prev = cellMat.onBeforeCompile;
+  cellMat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uBlk = { value: BLOCKTEX };
+    sh.vertexShader = 'varying vec2 vBU; varying float vBT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vBU = uv; vBT = 0.;
+      #ifdef USE_INSTANCING_COLOR
+        { vec3 c = instanceColor; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx > 0. ? (mx - mn) / mx : 0.;
+          bool warm = c.r >= c.b; vBT = (sat > .55 && c.r > c.g * 1.6 && warm) ? 1. : (warm && sat > .2 && mx < .5) ? 2. : (sat < .2 && mx < .55) || (!warm && mx < .45) ? 3. : 0.; }
+      #endif`);
+    sh.fragmentShader = 'uniform sampler2D uBlk; varying vec2 vBU; varying float vBT;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 o = vec2(mod(vBT, 2.), 1. - floor(vBT / 2.)) * .5; vec3 t = texture2D(uBlk, o + .008 + clamp(vBU, 0., 1.) * .484).rgb;
+        diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }`); };
+  cellMat.customProgramCacheKey = () => 'blockpaint1'; }
+const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
+cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
+cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+cellMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXCELLS * 3), 3);
+cellMesh.frustumCulled = false;
+scene.add(cellMesh);
+// CELL FAMILIES (build 63): the old flat-coloured bricks are family 'base' (cellMesh, coloured per instance); the KIT's bricks are families
+// of their own -- the kit's chamfered painted .5 m cell, one instanced mesh (one draw) per family. A cell remembers its family; blasts,
+// collapse, debris, the rebuild rain all treat every family alike.
+const FAM = { base: cellMesh }; cellMesh.userData.by = [];
+// ---------------------------------------------------------------- GLOW CRATES (build 86, his four: images/reference/cyber_blocks_4.png)
+// One .5 m cell = one crate, built as GEOMETRY, no texture mapping: a dark metal body, eight chunky corner caps standing proud of it, and
+// the glow as LINES -- thin flat strips 2 mm off the faces (2 tris each) in an unlit HDR material. Four designs from his sheet:
+// A magenta rim + X on top, cyan side strips | B cyan edge bars on top, cyan triangle on the sides | C cyan ring on top, magenta band,
+// yellow caps | D cyan diamond on top, a glass panel on the sides, magenta lights. ~CRATE.p of each kit structure's cells are crates,
+// picked by the cell's hash (stable through a rebuild). Two draws per design (body + lines); ~150 tris a crate.
+const CRATE = { p: 0, glow: 2.6, body: 0x3d3a46, cap: 0x8e8a99, yel: 0xd9a01e };
+function crateGeo(v) {
+  const h = CELL * .4925, body = [], C = new THREE.Color();
+  const box = (cx, cy, cz, sx, sy, sz, col) => { const g = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed(); g.translate(cx, cy, cz); C.setHex(col);
+    const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([C.r, C.g, C.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); body.push(g); };
+  box(0, 0, 0, h * 1.86, h * 1.86, h * 1.86, CRATE.body);
+  const cs = h * .5, co = h - cs / 2 + h * .03, capC = v >= 2 ? CRATE.yel : CRATE.cap;
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) box(x * co, y * co, z * co, cs, cs, cs, capC);
+  const faces = [[[0, 1, 0], [1, 0, 0], [0, 0, -1], 'top'], [[0, -1, 0], [1, 0, 0], [0, 0, 1], 'top'],
+    [[1, 0, 0], [0, 0, -1], [0, 1, 0], 'side'], [[-1, 0, 0], [0, 0, 1], [0, 1, 0], 'side'], [[0, 0, 1], [1, 0, 0], [0, 1, 0], 'side'], [[0, 0, -1], [-1, 0, 0], [0, 1, 0], 'side']];
+  const MG = [1, .2, .8], CY = [.25, .95, 1], pos = [], col = [];
+  const pt = (f, u, w) => { const [n, t, b] = f, d = h * .935 + .002; return [n[0] * d + (t[0] * u + b[0] * w) * h, n[1] * d + (t[1] * u + b[1] * w) * h, n[2] * d + (t[2] * u + b[2] * w) * h]; };
+  const line = (f, u0, w0, u1, w1, wd, c) => { const du = u1 - u0, dw = w1 - w0, L = Math.hypot(du, dw) || 1, pu = -dw / L * wd / 2, pw = du / L * wd / 2;
+    const a = pt(f, u0 + pu, w0 + pw), b = pt(f, u1 + pu, w1 + pw), cc = pt(f, u1 - pu, w1 - pw), d = pt(f, u0 - pu, w0 - pw);
+    pos.push(...a, ...d, ...b, ...b, ...d, ...cc); for (let i = 0; i < 6; i++) col.push(...c); };
+  const rect = (f, r, wd, c) => { line(f, -r, -r, r, -r, wd, c); line(f, r, -r, r, r, wd, c); line(f, r, r, -r, r, wd, c); line(f, -r, r, -r, -r, wd, c); };
+  const panel = (f, u0, w0, u1, w1, c) => { const a = pt(f, u0, w0), b = pt(f, u1, w0), cc = pt(f, u1, w1), d = pt(f, u0, w1); pos.push(...a, ...b, ...cc, ...a, ...cc, ...d); for (let i = 0; i < 6; i++) col.push(...c); };
+  for (const f of faces) {
+    if (f[3] === 'top') {
+      if (v === 0) { rect(f, .66, .09, MG); line(f, -.38, -.38, .38, .38, .13, MG); line(f, -.38, .38, .38, -.38, .13, MG); }
+      if (v === 1) { line(f, -.4, .78, .4, .78, .1, CY); line(f, -.4, -.78, .4, -.78, .1, CY); line(f, .78, -.4, .78, .4, .1, CY); line(f, -.78, -.4, -.78, .4, .1, CY); }
+      if (v === 2) { for (let i = 0; i < 10; i++) { const a0 = i / 10 * 6.283, a1 = (i + 1) / 10 * 6.283; line(f, Math.cos(a0) * .42, Math.sin(a0) * .42, Math.cos(a1) * .42, Math.sin(a1) * .42, .12, CY); } }
+      if (v === 3) { line(f, 0, .45, .45, 0, .09, CY); line(f, .45, 0, 0, -.45, .09, CY); line(f, 0, -.45, -.45, 0, .09, CY); line(f, -.45, 0, 0, .45, .09, CY); }
+    } else {
+      if (v === 0) { line(f, -.8, -.42, -.8, .42, .08, CY); line(f, .8, -.42, .8, .42, .08, CY); line(f, -.42, -.8, .42, -.8, .08, MG); }
+      if (v === 1) { line(f, -.38, .28, .38, .28, .09, CY); line(f, .38, .28, 0, -.38, .09, CY); line(f, 0, -.38, -.38, .28, .09, CY); line(f, -.8, -.2, -.8, .2, .1, MG); line(f, .8, -.2, .8, .2, .1, MG); }
+      if (v === 2) { line(f, -.6, .3, .6, .3, .12, MG); for (const w of [-.25, -.45]) line(f, -.45, w, .45, w, .07, [.3, .3, .38]); }
+      if (v === 3) { panel(f, -.6, -.6, .6, .6, [.12, .55, .65]); rect(f, .6, .05, CY); }
+    }
+  }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); lg.computeVertexNormals();
+  const bg = mergeGeometries(body); bg.computeVertexNormals();
+  return mergeGeometries([bg, lg], true); // group 0 = body, group 1 = the glow lines
+}
+const CRATEMAT = [new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 }),
+  new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(CRATE.glow, CRATE.glow, CRATE.glow), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })];
+const KITCELL = bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985));
+// ---------------------------------------------------------------- PJ BLOCK STYLES (build 87, his MODULAR BUILDING SYSTEM sheet). A structure
+// is built BY ROLE from a few block styles, each painted per .5 m cell in the shader (the cell's own 0..1 face uv: nothing stretches,
+// every pattern tiles into its neighbour -- a pillar's strip runs unbroken up the column, a trim band runs unbroken along a wall):
+// 0 BASIC bolted grey stone (unlit) | 1 PILLAR cyan light strip, grey collar every 2 m, yellow top | 2 TRIM magenta neon band |
+// 3 ROOF yellow painted course | 4 GLASS cyan glass, frame + mullion | 5 FOUNDATION dark heavy stone. One program for all six (uStyle).
+const PJ = { glow: 2.4 };
+const PJCODE = `
+float pjH(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float pjN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(pjH(i), pjH(i + vec3(1,0,0)), f.x), mix(pjH(i + vec3(0,1,0)), pjH(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(pjH(i + vec3(0,0,1)), pjH(i + vec3(1,0,1)), f.x), mix(pjH(i + vec3(0,1,1)), pjH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+/* (build 162, his: "the thin glowing lines turn into crawling dashes as the camera moves") an ANTI-ALIASED, PRE-FILTERED line: d = distance from
+   the line's centre, w = its half width (both in face uv). Its edge is smoothed over exactly one screen pixel (fwidth), and a line thinner than
+   ~1 pixel is WIDENED to a pixel but DIMMED by the same factor -- so far-off strips stay a steady soft line instead of breaking into dashes. */
+float pjL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }
+void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
+  g = vec3(0.); vec2 q = abs(u - .5); float e = .5 - max(q.x, q.y), wear = texture2D(uPJGrain, u * .5 + fract(floor(W * 2.).xy * .37 + floor(W * 2.).z * .61)).r;   // (build 91: one texture read, was 16 sin-hashes)
+  vec3 grey = vec3(.25, .24, .29) * (.85 + .25 * wear), yel = vec3(.85, .56, .1) * (.8 + .3 * wear), CY = vec3(.2, .95, 1.), MG = vec3(1., .18, .75);
+  c = st > 4.5 && st < 5.5 ? grey * .62 : grey;
+  if (top < .5) {
+    if (st > .5 && st < 1.5) { float r = pjL(abs(u.x - .5), .16), s = pjL(abs(u.x - .5), .075), col = step(fract(W.y * .5 + .02), .25);
+      c = mix(c, c * .32, r * (1. - col)); g = CY * s * (1. - col); c = mix(c, CY * .6, s * (1. - col)); c = mix(c, grey * 1.25, col * step(.06, e)); }
+    else if (st > 9.5) { float d = fract((u.x + u.y + W.x + W.z + W.y) * 1.5); c = mix(vec3(.13, .12, .15), yel, step(.5, d)); c = mix(c, c * .6, 1. - step(.08, e)); }   // HAZARD: diagonal yellow / black, tiling into its neighbours
+    else if (st > 8.5) { float r = pjL(abs(u.x - .5), .17), s = pjL(abs(u.x - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }   // NEON frame: a vertical magenta strip
+    else if (st > 7.5) { float r = step(.1, e); c = mix(c, c * .45, r);                                       // TECH: a recessed panel, a little screen + status lights
+      float scr = step(abs(u.x - .42), .2) * step(abs(u.y - .6), .13); c = mix(c, vec3(.05, .12, .16), scr); g = CY * scr * (.25 + .2 * step(.5, fract(u.y * 12. + uGT * .5)));
+      vec2 l = vec2(abs(u.x - .76), abs(u.y - .66)); float ld = step(l.x, .05) * step(l.y, .04); g += MG * ld * (.6 + .4 * step(.5, fract(uGT * .7 + W.y))); c = mix(c, MG * .5, ld);
+      float l2 = step(abs(u.x - .76), .05) * step(abs(u.y - .5), .04); g += CY * l2 * .7; }
+    else if (st > 6.5) { float r = step(.1, e); c = mix(c, c * .3, r); float sl = step(.5, fract(u.y * 6.)) * step(.13, e);   // VENT: dark grille slats
+      c = mix(c, grey * .8, sl); }
+    else if (st > 5.5) { float col = step(fract(W.y * .5 + .02), .25); c = grey * mix(1.15, 1.35, col); }   // pillar body, a collar every 2 m
+    else if (st > 1.5 && st < 2.5) { float r = pjL(abs(u.y - .5), .17), s = pjL(abs(u.y - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }
+    else if (st > 2.5 && st < 3.5) { c = mix(yel, yel * .55, step(u.y, .14)); c = mix(c, grey, step(.72, wear) * .7); }
+    else if (st > 3.5 && st < 4.5) { float fr = step(.1, e), mul = pjL(abs(u.x - .5), .025); vec3 gl = vec3(.06, .3, .36);
+      c = mix(c * .8, gl, fr * (1. - mul)); g = CY * fr * (1. - mul) * (.35 + .25 * smoothstep(.2, .5, u.y) + .3 * pjL(abs(u.x - u.y + .1), .03)); }
+  } else {
+    if (st > .5 && st < 1.5 || st > 2.5 && st < 3.5 || st > 5.5) c = mix(c, yel, step(.08, e));
+    c = mix(c, c * 1.12, step(.06, e) * (1. - step(.12, e)));
+  }
+  c *= mix(.45, 1., smoothstep(.0, .035, e)); c += vec3(.06) * smoothstep(.03, .045, e) * (1. - smoothstep(.06, .08, e));   // grout + bevel highlight
+  float rv = length(q - .39); c = mix(c, grey * 1.6, (1. - smoothstep(.022, .03, rv)) * (step(st, 3.5) + step(6.5, st)) * (1. - top * step(.5, st)));   // rivets
+}`;
+function pjMat(style) {
+  const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12 });
+  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style }; sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uPJGrain = { value: GRAIN.tex };
+    sh.vertexShader = 'varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vPU = uv; vPT = objectNormal.y > .5 ? 1. : 0.; vec4 pw = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        pw = instanceMatrix * pw;
+      #endif
+      vPW = (modelMatrix * pw).xyz;`);
+    sh.fragmentShader = 'uniform float uStyle; uniform float uGT; uniform sampler2D uPJGrain; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 pjG; { vec3 pc; pjPaint(uStyle, vPU, vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += pjG * ${PJ.glow.toFixed(2)};`); };
+  m.customProgramCacheKey = () => 'pj1'; return m;
+}
+function famMesh(name) {
+  if (FAM[name]) return FAM[name];
+  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name.slice(2)), 14000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; /* (build 158) MEGA needs room */
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(14000 * 3), 3);
+    m.userData.by = []; scene.add(m); return FAM[name] = m; }
+  if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 3000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3000 * 3), 3);
+    m.userData.by = []; scene.add(m); return FAM[name] = m; }
+  const M = kitMats(), mat = { stone: M.stone, moss: M.stoneMoss, tile: M.tile, orange: M.orange }[name] || M.stone;
+  glowPatch(mat, { cells: 1 });
+  const m = new THREE.InstancedMesh(KITCELL, mat, 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; // 12 tris; the edges round in the look shader (bevTag), like the old bricks
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
+  m.userData.by = []; scene.add(m); return FAM[name] = m;
+}
+// ---------------------------------------------------------------- GLOW ACCENTS (his, build 70: "what made Korajin look nice at evening and
+// night was glowing materials... ~20% of each thing has an intentional part that glows"). glowPatch reads a material's OWN painted colour:
+// what is saturated CYAN / TEAL (bright enough) or very bright MAGENTA becomes emissive -- her gem lights, the guns' light strips -- so the
+// glow sits exactly on the painted details. Kit cells (instanced) also get a glowing inset slit on ~GLOW.cellP of them.
+const GLOWU = { uGT: { value: 0 } };
+const GLOW = { cellK: 0 };
+// THE BLOCK LOOK (build 86, his on 85: "so messy... everything is the same... build the crate with lines that glow"). Plain kit cells
+// keep their own painted families with darker grout at each cell's edges; the glow lives on GLOW CRATES (CRATE below): real little
+// crates -- body, chunky corner caps, glowing LINE geometry -- mixed into the structures as a family of their own.
+const GLOWPAT = '';
+function glowPatch(m, o) {
+  if (!m || m.userData.glowP) return; m.userData.glowP = 1;
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}`;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse;
+    if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vGUv = uv; vGSeed = -2.; vGTop = 0.; // -2 = not a block cell (the slice's merged set pieces share the material)
+      #ifdef USE_INSTANCING
+        vGSeed = 0.;
+      #endif`);
+    sh.fragmentShader = 'uniform float uGT;' + (o.pulse ? 'uniform float uGlowPulse;' : '') + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      ${o.cells ? `vec3 gGlow = vec3(0.); if (vGSeed > -1.5) { float e = min(min(vGUv.x, 1. - vGUv.x), min(vGUv.y, 1. - vGUv.y)); diffuseColor.rgb *= .72 + .28 * smoothstep(.0, .08, e); }` : ''}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
+        float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
+        float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
+        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)}${o.pulse ? ' * uGlowPulse' : ''} + mg * ${(o.kM || 0).toFixed(2)});
+        ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
+          float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
+          totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)}; }` : ''} }
+      ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
+}
+const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f, pj9: 0x6a4a66, pj10: 0x8a6a20 }; // debris / rain colour per family
+function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
+const cells = new Map();        // key -> cell
+const byIndex = [];             // instance index -> cell
+const structs = new Map();      // structure id -> Set(key)
+const key = (i, j, k) => ((i + 32768) * 4096 + j) * 65536 + (k + 32768); // +-16 km of cells
+const _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+let nextSid = 1;
+// ---------------------------------------------------------------- SELF-REBUILD: a structure left alone for REB.delay seconds has
+// its missing bricks rain back down from the sky, lowest course first, each landing exactly in its old slot.
+const ORIG = new Map();      // key -> the brick as the level was built
+const SIDHIT = new Map();    // structure id -> clock time of its last hit
+const rebuildQ = new Map();  // structure id -> bricks still to drop, lowest first
+const inFlight = new Set();  // keys of bricks falling right now
+const rain = [];             // { c, t }
+let recording = false, clock = 0;
+const REB = { delay: 6, rate: 22, fall: .7, height: 16 };
+
+function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
+  let top = 0;
+  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) top = Math.max(top, b.max.y);
+  return top;
+}
+function addCell(i, j, k, color, sid, fam = 'base') {
+  const K = key(i, j, k);
+  if (recording) { ORIG.set(K, { i, j, k, K, color, sid, fam }); if (CUR) CUR.keys.push(K); }
+  if (fam !== 'base' && !fam.startsWith('crate') && hash01((K * 7 + 13) % 1000003) < CRATE.p) fam = 'crate' + Math.floor(hash01(K % 99991) * 4); // the glow crates, mixed in
+  const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : fam.startsWith('crate') ? 3000 : 14000;
+  if (cells.has(K) || M.count >= cap) return;
+  const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
+  const anchored = j === 0 || Math.abs(staticTopAt(x, z) - j * CELL) < 1e-3;
+  const c = { i, j, k, K, idx: -1, color, sid, anchored, fam, m: M };
+  cells.set(K, c); showCell(c);
+  if (!structs.has(sid)) structs.set(sid, new Set());
+  structs.get(sid).add(K);
+  if (!recording) { cullCell(c); for (const [a, b, d] of NB6) { const n = cells.get(key(i + a, j + b, k + d)); if (n) cullCell(n); } } // a rebuilt block may bury its neighbours
+}
+// BURIED BLOCKS (build 92, PERF: ~126k of the frame's triangles were cell faces nobody can see). A cell with a neighbour on all six sides is
+// taken OUT of its instanced mesh (idx -1): it still exists -- collision, structure, blasts all read the cells map -- it is just not drawn.
+// The moment a neighbour goes (removeCell), every buried neighbour is put back. Culled after the level builds and after a chunk lands.
+const REMOVED = []; // cells removed since the last collapse check (build 95)
+const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const CULL = { on: true, hidden: 0 };
+function showCell(c) {
+  if (c.idx >= 0) return; const M = c.m, cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000; if (M.count >= cap) return;
+  const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
+  _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
+  if (c.fam === 'base') _c.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
+  M.setColorAt(idx, _c); M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+}
+function hideCell(c) {
+  if (c.idx < 0) return; const M = c.m || cellMesh, by = M.userData.by, last = M.count - 1;
+  if (c.idx !== last) {
+    const o = by[last];
+    M.getMatrixAt(last, _m); M.setMatrixAt(c.idx, _m);
+    M.getColorAt(last, _c); M.setColorAt(c.idx, _c);
+    o.idx = c.idx; by[c.idx] = o; if (M === cellMesh) byIndex[c.idx] = o;
+  }
+  by[last] = undefined; if (M === cellMesh) byIndex[last] = undefined; M.count = last; c.idx = -1;
+  M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+}
+function cullCell(c) { if (!CULL.on || c.idx < 0) return; for (const [a, b, d] of NB6) if (!cells.has(key(c.i + a, c.j + b, c.k + d))) return; hideCell(c); }
+function cullKeys(keys) { for (const K of keys) { const c = cells.get(K); if (c) cullCell(c); } }
+function removeCell(c) {
+  hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]);
+  cells.delete(c.K); structs.get(c.sid)?.delete(c.K);
+  for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n && n.idx < 0) showCell(n); } // uncovered: drawn again
+}
+const cellAt = (x, y, z) => cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)));
+const jitter = (hex, amt = .07) => { _c.setHex(hex); _c.offsetHSL(rand(-.01, .01), rand(-amt, amt) * .5, rand(-amt, amt)); return _c.getHex(); };
+
+// builders take world metres (snapped to the cell grid)
+const g = x => Math.round(x / CELL);
+function buildBox(x0, y0, z0, w, h, d, colorFn, { hollow = false, door = null, windows = false, roof = true, sid = 0 } = {}) {
+  if (!sid) { sid = nextSid++; if (CUR) CUR.sids.push(sid); }
+  const I = g(x0), J = g(y0), K = g(z0), W = g(w), H = g(h), D = g(d);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) for (let k = 0; k < D; k++) {
+    const edge = i === 0 || k === 0 || i === W - 1 || k === D - 1;
+    const top = j === H - 1;
+    if (hollow && !edge && !(roof && top)) continue;
+    if (door && k === 0 && Math.abs(i - W / 2 + .5) < door.w / 2 && j < door.h) continue;
+    if (windows && edge && !top && j % 6 >= 2 && j % 6 <= 3 && ((i % 4 === 2 && (k === 0 || k === D - 1)) || (k % 4 === 2 && (i === 0 || i === W - 1)))) continue;
+    addCell(I + i, J + j, K + k, colorFn(i, j, k), sid);
+  }
+}
+const brick = (i, j, k) => jitter(((i + k + (j & 1)) % 2) ? 0xa8513c : 0x9a4634, .06);
+const concrete = () => jitter(0xb8b2a6, .05);
+const wood = (i, j) => jitter(j % 2 ? 0x8a5a32 : 0x7b4f2b, .05);
+const stone = () => jitter(0x8f8c86, .08);
+const glassy = (i, j) => jitter(j % 4 === 0 ? 0x6b7f8f : 0xd9d2c2, .04);
+
+const barrels = [];
+const barrelGeo = new THREE.CylinderGeometry(.42, .42, 1.1, 14);
+const barrelMat = new THREE.MeshStandardMaterial({ color: 0xc2311f, roughness: .55, metalness: .3 });
+const barrelBand = new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .5 });
+function addBarrel(x, z, y = 0) {
+  const m = new THREE.Group();
+  const body = new THREE.Mesh(barrelGeo, barrelMat); body.castShadow = body.receiveShadow = true; body.userData.shKeep = 1; m.add(body);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .12, 14), barrelBand); band.position.y = .2; m.add(band);
+  m.position.set(x, y + .55, z); scene.add(m);
+  const b = { m, pos: m.position, alive: true, fuse: -1 }; barrels.push(b); if (CUR) CUR.barrels.push(b);
+}
+
+function buildLevel() {
+  // clear
+  cells.clear(); structs.clear(); byIndex.length = 0; for (const k in FAM) { FAM[k].count = 0; FAM[k].userData.by.length = 0; } nextSid = 1;
+  ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
+  for (const b of barrels) scene.remove(b.m); barrels.length = 0;
+  for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();
+  // brick house with door + windows
+  buildBox(6, 0, 6, 6, 4, 5, brick, { hollow: true, door: { w: 3, h: 5 }, windows: true });
+  // concrete tower (hollow, tall) -- the collapse toy
+  buildBox(-4, 0, 14, 3.5, 13, 3.5, concrete, { hollow: true, windows: true });
+  // a long brick wall to tunnel through
+  buildBox(-12, 0, -2, 12, 3, 1, brick);
+  // wooden crate stacks
+  for (const [x, z, n] of [[10, -4, 3], [11.5, -4, 2], [10.5, -5.5, 1], [-8, 6, 2], [-7, 7.5, 1]])
+    for (let s = 0; s < n; s++) buildBox(x, s * 1, z, 1, 1, 1, wood);
+  // stone arch bridge
+  buildBox(14, 0, 12, 2, 4, 2, stone); buildBox(20, 0, 12, 2, 4, 2, stone); buildBox(14, 4, 12, 8, 1, 2, stone);
+  // a glass-and-steel office block on the summit side
+  buildBox(-24, 0, 18, 5, 8, 5, glassy, { hollow: true, door: { w: 3, h: 5 }, windows: true });
+  // a little castle keep
+  buildBox(22, 0, 22, 7, 5, 7, stone, { hollow: true, door: { w: 3, h: 6 } });
+  for (const [x, z] of [[22, 22], [27.5, 22], [22, 27.5], [27.5, 27.5]]) buildBox(x, 5, z, 1.5, 1, 1.5, stone);
+  // the pillar row on the hop pads' line
+  for (let p = 0; p < 5; p++) buildBox(10 + p * 3, 0, -17, 1, 5, 1, concrete); // (moved off the arch-gate slice, build 54)
+  // SLICE 1's breakable stone (slice_arch.js SL.cells: the gate walls, the tier's upper metre, the tower's shell), one structure each
+  { const sidOf = {}; for (const [i, j, k, fam, grp] of SL.cells) { const sid = sidOf[grp] || (sidOf[grp] = nextSid++); addCell(i, j, k, FAMCOL[fam], sid, fam); } }
+  // a crate on top of the static summit (rests on unbreakable ground)
+  buildBox(-15, 9, 26, 1.5, 1.5, 1.5, wood);
+  recording = false; cullKeys([...cells.keys()]);
+  cellsDirty();
+  // barrels
+  for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
+  addBarrel(6, -27.6, 2); // on the slice's tier
+  for (const G of [...golems]) removeGolem(G);
+  for (const [x, z] of GOLEM_HOME) { if (quietAt(x, z)) continue; const G = addGolem(x, z, 0); G.home = [x, z]; }
+  for (const L of [...LAMPS]) if (L.home) removeLamp(L);
+  for (const [x, z] of LAMP_HOME) addLamp(x, z).home = 1;
+  for (const C of [...CRYSTALS]) if (C.home) removeCrystals(C);
+  for (const [x, z] of CRYSTAL_HOME) addCrystals(x, z).home = 1;
+}
+
+// ================================================================ ENDLESS WORLD
+// The hand-built sandbox is HOME (chunks -1..1 each way, never unloaded). Everything else is 32 m chunks generated from a seed as he
+// gets near them (one per frame, so no hitch) and unloaded once far behind; a chunk is the same every time it comes back.
+const CH = { size: 32, load: 52, unload: 80, home: 1, seed: 1337 };
+const chunks = new Map(); // "cx,cz" -> chunk
+function rng(cx, cz, salt = 0) { // mulberry32 seeded by the chunk
+  let a = (Math.imul(cx | 0, 73856093) ^ Math.imul(cz | 0, 19349663) ^ Math.imul(CH.seed + salt, 83492791)) >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pickOf = (R, arr) => arr[Math.floor(R() * arr.length)];
+const between = (R, a, b) => a + R() * (b - a);
+function updateChunks() {
+  const P = player, cs = CH.size;
+  const pcx = Math.round(P.pos.x / cs), pcz = Math.round(P.pos.z / cs);
+  // unload far ones
+  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload) { unloadChunk(ch); chunks.delete(k); }
+  // load the nearest missing one
+  let best = null, bd = 1e9;
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    const cx = pcx + dx, cz = pcz + dz;
+    if (Math.max(Math.abs(cx), Math.abs(cz)) <= CH.home) continue;
+    if (chunks.has(cx + ',' + cz)) continue;
+    const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z);
+    if (d < CH.load && d < bd) { bd = d; best = [cx, cz]; }
+  }
+  if (best) genChunk(best[0], best[1]);
+}
+function unloadChunk(ch) {
+  for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); }
+  REMOVED.length = 0; // (an unloaded chunk is not a collapse)
+  for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }
+  for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
+  for (const b of ch.barrels) { b.alive = false; scene.remove(b.m); const i = barrels.indexOf(b); if (i >= 0) barrels.splice(i, 1); }
+  for (const G of ch.golems) removeGolem(G);
+  for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
+  for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
+  skyUnload(ch); // (build 165)
+  for (const st of ch.hw || []) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } // (build 166) the skyway colliders
+  for (const L of ch.lamps || []) removeLamp(L);
+  for (const C of ch.crystals || []) removeCrystals(C);
+  cellsDirty();
+}
+
+// ground patches give each theme its own floor (sand, asphalt, dirt, moss)
+function patchTex(base, specks) {
+  const t = canvasTex(256, 256, (g2, w, h) => {
+    g2.fillStyle = base; g2.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { g2.fillStyle = pickOf(Math.random, specks); const sz = rand(1, 5); g2.globalAlpha = rand(.2, .6); g2.fillRect(rand(0, w), rand(0, h), sz, sz * rand(.4, 1.3)); }
+    g2.globalAlpha = 1;
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
+}
+const PATCH = {
+  sand: new THREE.MeshStandardMaterial({ map: patchTex('#c9b07a', ['#b39a62', '#ddc48e', '#a88d58']), roughness: 1 }),
+  asphalt: new THREE.MeshStandardMaterial({ map: patchTex('#55534f', ['#45433f', '#6a6762', '#3a3835']), roughness: .95 }),
+  dirt: new THREE.MeshStandardMaterial({ map: patchTex('#7a6244', ['#6a5338', '#8c7350', '#5c4830']), roughness: 1 }),
+  moss: new THREE.MeshStandardMaterial({ map: patchTex('#4f6e38', ['#3f5c2c', '#5f8044', '#6b7a3a']), roughness: 1 }),
+  paving: new THREE.MeshStandardMaterial({ map: patchTex('#8f8a80', ['#7c776e', '#a39e94', '#6e6a62']), roughness: .95 }),
+};
+for (const m of Object.values(PATCH)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
+function groundPatch(x, z, w, d, mat, R) {
+  // a slightly irregular outline (an octagon with jittered corners) so it does not read as a pasted square
+  const shape = new THREE.Shape(); const n = 10;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = .5 + R() * .08; const px = Math.cos(a) * w * r * 1.25, pz = Math.sin(a) * d * r * 1.25;
+    i ? shape.lineTo(clamp(px, -w / 2, w / 2), clamp(pz, -d / 2, d / 2)) : shape.moveTo(clamp(px, -w / 2, w / 2), clamp(pz, -d / 2, d / 2)); }
+  const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 32, uv.getY(i) / 32);
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, .02, z); m.receiveShadow = true; scene.add(m); CUR.decor.push(m);
+}
+
+// ---------------- palettes for the new pieces
+const plaster = () => jitter(pickOf(Math.random, [0xd8cdb4, 0xcfc2a4]), .04);
+const roofTile = (i, j, k) => jitter((i + k) % 2 ? 0x8c3b2a : 0x7a3224, .05);
+const sandstone = (i, j) => jitter(j % 2 ? 0xc9a36a : 0xbd955c, .05);
+const leaf = () => jitter(pickOf(Math.random, [0x4c7a32, 0x5a8a3a, 0x3f6a2a]), .08);
+const bark = () => jitter(0x5e4128, .06);
+const sandbag = () => jitter(0xb8a275, .07);
+const steelC = () => jitter(0x7d8288, .05);
+const rust = () => jitter(0x8a4a2a, .08);
+const containerCol = hex => (i, j, k) => jitter((i + k) % 2 ? hex : new THREE.Color(hex).multiplyScalar(.82).getHex(), .03);
+const C2 = CELL; // shorthand: one cell in metres
+function cellSphere(cx, cy, cz, r, colorFn, sid, squash = 1) {
+  const I0 = g(cx - r), I1 = g(cx + r), J0 = Math.max(0, g(cy - r * squash)), J1 = g(cy + r * squash), K0 = g(cz - r), K1 = g(cz + r);
+  for (let i = I0; i <= I1; i++) for (let j = J0; j <= J1; j++) for (let k = K0; k <= K1; k++) {
+    const dx = (i + .5) * C2 - cx, dy = ((j + .5) * C2 - cy) / squash, dz = (k + .5) * C2 - cz;
+    if (dx * dx + dy * dy + dz * dz <= r * r) addCell(i, j, k, colorFn(i, j, k), sid);
+  }
+}
+function newSid() { const sid = nextSid++; CUR.sids.push(sid); return sid; }
+
+// ---------------- the pieces (x, z = the centre of an 8 m slot; R = the chunk's seeded random)

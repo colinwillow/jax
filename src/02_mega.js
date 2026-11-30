@@ -1,0 +1,356 @@
+// ---------------------------------------------------------------- MEGA (build 158, his: "the hero building never generates anywhere else... the
+// pieces should lay down in new variations... like TETRIS: sub-structures that fit together into super-structures... build SYSTEMS that work on
+// systems, so you get unforeseen structures to explore and blow up"). A grammar, not a model:
+//   1. FOOTPRINT: a random polyomino of 3 m TILES (3-7 of them, grown cell by cell in a 4 x 4 box -- tetrominoes and friends).
+//   2. STACKING: each LEVEL (2.5 m: a slab + 2 m of wall) is a smaller connected polyomino carved out of the one below, so it climbs in
+//      TERRACES you double-jump up; sometimes one tile shoots up as a TOWER.
+//   3. ROLES paint every .5 m cell with the hero building's styles: foundation course, corner PILLARS + light strips at convex corners, a TRIM
+//      band at every floor, a yellow ROOF rim on every exposed deck, DOORS into the ground floor, and each face's middle gets the structure's
+//      ACCENT (glass / vents / tech / neon / hazard -- one PALETTE per structure, so it reads as one building); tower levels are all energy glass.
+//   4. Hollow inside (2 m rooms you walk into), every cell breakable and collapsing like the rest.
+// One per chunk in the MEGA themes (megablock / megaport), plus a satellite in town / industrial / outpost chunks.
+const MEGA = { tile: 6, lvl: 5, maxTiles: 7, minTiles: 3, box: 4, towerP: .45,
+  palettes: [ { name: 'glass', acc: ['pj4', 'pj4', 'pj8'], low: 'pj5' }, { name: 'industrial', acc: ['pj7', 'pj8', 'pj7'], low: 'pj10' },
+    { name: 'neon', acc: ['pj9', 'pj4', 'pj9'], low: 'pj5' }, { name: 'tech', acc: ['pj8', 'pj4', 'pj7'], low: 'pj5' } ] };
+// (build 161) THE OLD STYLES, GENERATED: the same grammar in the plain painted blocks (family 'base', the colour picks the painted atlas tile).
+// A STYLE maps each ROLE to a colour; `win` = 'hole' cuts real windows; `erode` knocks courses out of the top (ruins); `hat` lays a stepped
+// tile roof over each top deck (houses).
+const MSTYLE = {
+  brick:  { found: () => jitter(0x6a6460, .05), wall: (i, j, k) => jitter(((i + k + (j & 1)) % 2) ? 0xa8513c : 0x9a4634, .06), pillar: () => jitter(0x8a8278, .05),
+            trim: () => jitter(0xb8b2a6, .04), rim: () => jitter(0x7a3224, .05), deck: () => jitter(0x6f6a64, .04), win: 'hole', hat: true },
+  plaster:{ found: () => jitter(0x7a6f60, .05), wall: () => jitter(pickOf(Math.random, [0xd8cdb4, 0xcfc2a4]), .04), pillar: () => jitter(0x8a5a32, .05),
+            trim: () => jitter(0x7b4f2b, .05), rim: () => jitter(0x8c3b2a, .05), deck: () => jitter(0x8a8076, .04), win: 'hole', hat: true },
+  ruin:   { found: () => jitter(0x8f8c86, .08), wall: (i, j) => jitter(j % 2 ? 0xc9a36a : 0xbd955c, .05), pillar: () => jitter(0xa8885a, .05),
+            trim: () => jitter(0x9a7e56, .05), rim: () => jitter(0xb89260, .05), deck: () => jitter(0xa48a62, .05), win: 'hole', erode: .5 },
+  works:  { found: () => jitter(0x3a3a40, .05), wall: () => jitter(0x6a6e74, .05), pillar: () => jitter(0x2e3036, .04), trim: () => jitter(0xd0a020, .05),
+            rim: () => jitter(0xd0a020, .05), deck: () => jitter(0x55585e, .04), win: () => jitter(0x7a8a96, .04) } };
+function megaPoly(R, n, within, box = MEGA.box) { // grow a connected polyomino of n tiles inside `within` (a Set of 'a,b'), else a box x box square
+  const inside = (a, b) => within ? within.has(a + ',' + b) : a >= 0 && b >= 0 && a < box && b < box;
+  const start = within ? pickOf(R, [...within]).split(',').map(Number) : [Math.floor(R() * box), Math.floor(R() * box)];
+  const S = new Set([start.join(',')]);
+  for (let guard = 0; S.size < n && guard < 200; guard++) { const [a, b] = pickOf(R, [...S]).split(',').map(Number), [da, db] = pickOf(R, [[1, 0], [-1, 0], [0, 1], [0, -1]]);
+    if (inside(a + da, b + db)) S.add((a + da) + ',' + (b + db)); }
+  return S; }
+// (build 159) PLAN then EMIT: a plan is the stack (tile heights) + where it sits, so a CITY BLOCK can route sky-bridges between plans and carve
+// their doorways BEFORE any cell is laid (megaEmit skips the carved keys).
+function megaPlan(cx, cz, R, o = {}) {
+  const box = o.box || MEGA.box, minT = o.minT || MEGA.minTiles, maxT = Math.min(o.maxT || MEGA.maxTiles, box * box), T = MEGA.tile, Lc = MEGA.lvl;
+  const H = new Map(); let lvl = megaPoly(R, minT + Math.floor(R() * (maxT - minT + 1)), null, box), L = 1;
+  for (const t of lvl) H.set(t, 1);
+  while (lvl.size > 1 && R() < .85) { const n = Math.max(1, Math.round(lvl.size * between(R, .45, .75))); lvl = megaPoly(R, n, lvl); L++; for (const t of lvl) H.set(t, L); }
+  let tower = null; if (R() < (o.towerP ?? MEGA.towerP)) { tower = pickOf(R, [...lvl]); H.set(tower, H.get(tower) + 2 + Math.floor(R() * 3)); }
+  const hAt = (a, b) => H.get(a + ',' + b) || 0, doors = [];
+  for (const t of H.keys()) { const [a, b] = t.split(',').map(Number); for (const [da, db] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!hAt(a + da, b + db)) doors.push([a, b, da, db]); }
+  const door = new Set(); for (let q = 0; q < 1 + (R() < .5 ? 1 : 0); q++) door.add(pickOf(R, doors).join(','));
+  let tall = null; for (const t of H.keys()) if (!tall || H.get(t) > H.get(tall)) tall = t;
+  return { H, hAt, tower, door, tall, pal: pickOf(R, MEGA.palettes), st: o.style ? MSTYLE[o.style] : null, R, I0: g(cx) - box * T / 2, K0: g(cz) - box * T / 2, box, sid: 0 };
+}
+function megaEmit(Pl, skip) {
+  const T = MEGA.tile, Lc = MEGA.lvl, { H, hAt, door, pal, I0, K0 } = Pl, sid = newSid(); let n = 0, top = { y: 0, x: 0, z: 0 };
+  const facAcc = (a, b, da, db) => pal.acc[Math.floor(hash01((a * 7 + b * 13 + da * 3 + db * 5 + 101) % 99991) * pal.acc.length)];
+  for (const t of H.keys()) { const [ta, tb] = t.split(',').map(Number), h = H.get(t), tower = Pl.tower === t, topY = h * Lc;
+    if (topY * CELL + CELL > top.y) top = { y: topY * CELL + CELL, x: (I0 + ta * T + T / 2) * CELL, z: (K0 + tb * T + T / 2) * CELL };
+    for (let la = 0; la < T; la++) for (let lb = 0; lb < T; lb++) for (let b = 0; b <= topY; b++) {
+      const I = I0 + ta * T + la, K = K0 + tb * T + lb; if (skip && skip.has(I + ',' + b + ',' + K)) continue;
+      const L0 = Math.floor(b / Lc), lc = b % Lc, lvlN = L0 + 1;
+      const exW = la === 0 && hAt(ta - 1, tb) < lvlN, exE = la === T - 1 && hAt(ta + 1, tb) < lvlN, exS = lb === 0 && hAt(ta, tb - 1) < lvlN, exN = lb === T - 1 && hAt(ta, tb + 1) < lvlN;
+      const exX = exW || exE, exZ = exS || exN, ext = exX || exZ;
+      let fam = null;
+      if (lc === 0) fam = b === 0 ? (ext ? 'pj5' : 'pj0') : ext ? (b === topY ? 'pj3' : 'pj2') : 'pj0';
+      else if (ext) { const along = exX ? lb : la, mid = along >= 2 && along <= 3, dirA = exW ? -1 : exE ? 1 : 0, dirB = exS ? -1 : exN ? 1 : 0, dk = [ta, tb, dirA, dirB].join(',');
+        if (exX && exZ) fam = 'pj1';
+        else if ((exX && (lb === 0 || lb === T - 1) && !hAt(ta, tb + (lb === 0 ? -1 : 1))) || (exZ && (la === 0 || la === T - 1) && !hAt(ta + (la === 0 ? -1 : 1), tb))) fam = 'pj6';
+        else if (L0 === 0 && door.has(dk) && mid && lc <= 3) fam = null;
+        else if (L0 === 0 && door.has(dk) && (along === 1 || along === 4) && lc <= 3) fam = 'pj9';
+        else if (tower && L0 >= 1 && mid) fam = 'pj4';
+        else if (mid && (lc === 2 || lc === 3)) fam = facAcc(ta, tb + L0 * 17, dirA, dirB);
+        else if (L0 === 0 && lc === 1) fam = pal.low;
+        else fam = 'pj0'; }
+      if (!fam) continue;
+      if (Pl.st) { const S = Pl.st, role = { pj5: 'found', pj1: 'pillar', pj6: 'pillar', pj2: 'trim', pj3: 'rim', pj9: 'pillar', pj10: 'found' }[fam];
+        let col; if (role) col = S[role](la, b, lb); else if (fam === 'pj0') col = ext ? S.wall(I, b, K) : S.deck(); else { if (S.win === 'hole') continue; col = S.win(); } // accents -> windows
+        if (S.erode && b > topY - 4 && hash01((I * 31 + b * 7 + K * 13) % 100003) < S.erode * (b - (topY - 4)) / 4) continue; // ruins: the top crumbles
+        addCell(I, b, K, col, sid); n++; continue; }
+      addCell(I, b, K, FAMCOL[fam] || 0x56525e, sid, fam); n++; } }
+  if (Pl.st && Pl.st.hat) for (const t of H.keys()) { const [ta, tb] = t.split(',').map(Number), h = H.get(t); // a stepped tile roof on each top deck
+    for (let st = 0; st < 3; st++) for (let la = st; la < T - st; la++) for (let lb = st; lb < T - st; lb++) { const I = I0 + ta * T + la, K = K0 + tb * T + lb; addCell(I, h * Lc + 1 + st, K, Pl.st.rim(), sid); n++; } }
+  return { n, top, tiles: H.size, pal: pal.name };
+}
+function megaBuild(cx, cz, R, o) { return megaEmit(megaPlan(cx, cz, R, o)); }
+// CITY BLOCK (build 159): 2-4 smaller superstructures round a plaza in one chunk, and SKY-BRIDGES between neighbours' tallest tiles: a 1.5 m
+// deck at the LOWER of the two roofs (a floor slab of the taller one), L-routed, neon rails where it hangs in the air, and a 2 m doorway
+// carved through every wall it enters. Climb one, cross, keep going up.
+function cityBlock(cx, cz, R) {
+  const T = MEGA.tile, Lc = MEGA.lvl, Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], plans = [];
+  const k = 2 + Math.floor(R() * 3), start = Math.floor(R() * 4);
+  for (let q = 0; q < k; q++) { const [sx, sz] = Q[(start + q) % 4], big = R() < .4;
+    plans.push(megaPlan(cx + sx * 6.5 + between(R, -.5, .5), cz + sz * 6.5 + between(R, -.5, .5), R, big ? { box: 3, minT: 3, maxT: 6 } : { box: 2, minT: 2, maxT: 4, towerP: .6 })); }
+  const tc = P => { const [a, b] = P.tall.split(',').map(Number); return [P.I0 + a * T + T / 2, P.K0 + b * T + T / 2, P.H.get(P.tall)]; };
+  const skip = new Set(), deck = [], rails = []; let bridges = 0;
+  for (let q = 0; q < plans.length; q++) { const A = plans[q], B = plans[(q + 1) % plans.length]; if (plans.length === 2 && q === 1) break; if (R() < .25) continue;
+    const [ai, ak, ah] = tc(A), [bi, bk, bh] = tc(B), lv = Math.min(ah, bh); if (lv < 2) continue; const y = lv * Lc; bridges++;
+    const path = []; for (let i = Math.min(ai, bi); i <= Math.max(ai, bi); i++) path.push([i, ak, 'x']); for (let kk = Math.min(ak, bk); kk <= Math.max(ak, bk); kk++) path.push([bi, kk, 'z']);
+    for (const [i, kk, ax] of path) for (let w = -1; w <= 1; w++) { const I = ax === 'x' ? i : i + w, K = ax === 'x' ? kk + w : kk;
+      deck.push([I, y, K]); for (let h = 1; h <= 4; h++) skip.add(I + ',' + (y + h) + ',' + K); }
+    for (const [i, kk, ax] of path) for (const w of [-2, 2]) rails.push([ax === 'x' ? i : i + w, y + 1, ax === 'x' ? kk + w : kk]); }
+  const out = plans.map(P => megaEmit(P, skip)), sid = newSid();
+  for (const [I, y, K] of deck) if (!cells.has(key(I, y, K))) addCell(I, y, K, FAMCOL.pj0, sid, 'pj0');
+  const deckSet = new Set(deck.map(d => d.join(',')));
+  for (const [I, y, K] of rails) if (!deckSet.has(I + ',' + (y - 1) + ',' + K) && !cells.has(key(I, y - 1, K)) && !cells.has(key(I, y, K)) && !skip.has(I + ',' + y + ',' + K)) addCell(I, y, K, FAMCOL.pj9, sid, 'pj9'); // rails only where the deck hangs in the air
+  let top = out[0].top; for (const o of out) if (o.top.y > top.y) top = o.top;
+  return { n: out.reduce((a, o) => a + o.n, 0) + deck.length, top, tiles: out.length, pal: out.map(o => o.pal).join('+'), bridges };
+}
+const PIECES = {
+  mTown(x, z, R) { megaBuild(x, z, R, { box: 2, minT: 2, maxT: 4, towerP: .2, style: R() < .5 ? 'brick' : 'plaster' }); }, // (build 161) generated, in the old styles
+  mRuin(x, z, R) { megaBuild(x, z, R, { box: 2, minT: 2, maxT: 4, towerP: .5, style: 'ruin' }); },
+  mWorks(x, z, R) { megaBuild(x, z, R, { box: 2, minT: 2, maxT: 4, towerP: .3, style: 'works' }); },
+  house(x, z, R) { // plaster house with a stepped, overhanging tile roof
+    const w = 4 + Math.floor(R() * 3), d = 4 + Math.floor(R() * 2), h = 3 + Math.floor(R() * 2) * .5;
+    const x0 = x - w / 2, z0 = z - d / 2; const sid = newSid();
+    buildBox(x0, 0, z0, w, h, d, plaster, { hollow: true, door: { w: 2, h: 4 }, windows: true, roof: false, sid });
+    for (let s = 0; s < Math.ceil(d / 2) + 1; s++) buildBox(x0 - .5, h + s * .5, z0 - .5 + s * .5, w + 1, .5, Math.max(.5, d + 1 - s), roofTile, { sid });
+  },
+  tower(x, z, R) { buildBox(x - 1.75, 0, z - 1.75, 3.5, 8 + Math.floor(R() * 8), 3.5, pickOf(R, [concrete, brick, stone]), { hollow: true, windows: true }); },
+  ruins(x, z, R) { // broken walls: every column its own height, gaps knocked out
+    const sid = newSid(), len = 10 + Math.floor(R() * 6), alongX = R() < .5;
+    for (let a = 0; a < len; a++) {
+      const hgt = Math.max(0, Math.floor((3 + Math.sin(a * .7 + R() * 3) * 2 + R() * 2) / .5));
+      if (R() < .12) continue;
+      for (let j = 0; j < hgt; j++) for (let t = 0; t < 2; t++) {
+        const i = g(x - len * .25) + (alongX ? a : t), k = g(z) + (alongX ? t : a - Math.floor(len / 2));
+        addCell(i, j, k, stone(), sid);
+      }
+    }
+    if (R() < .6) for (let c = 0; c < 6; c++) cellSphere(x + between(R, -3, 3), .25, z + between(R, -3, 3), .5, stone, sid); // rubble
+  },
+  ziggurat(x, z, R) { // a stepped sandstone pyramid: climb it, or blow the top off
+    const sid = newSid(), base = 7 + Math.floor(R() * 2) * 1;
+    for (let s = 0; s * 1 < base / 2; s++) buildBox(x - base / 2 + s, s, z - base / 2 + s, base - 2 * s, 1, base - 2 * s, sandstone, { sid });
+  },
+  watchtower(x, z, R) { // four stilts, a platform with rails, a little roof; a crate stair beside it
+    const sid = newSid(), H = 4.5;
+    for (const [dx, dz] of [[-1.5, -1.5], [1, -1.5], [-1.5, 1], [1, 1]]) buildBox(x + dx, 0, z + dz, .5, H, .5, wood, { sid });
+    buildBox(x - 2, H, z - 2, 4, .5, 4, wood, { sid });
+    for (let a = 0; a < 8; a++) for (const [i, k] of [[a, 0], [a, 7], [0, a], [7, a]]) if (a % 2 === 0) addCell(g(x - 2) + i, g(H) + 1, g(z - 2) + k, wood(0, 1), sid);
+    for (const [dx, dz] of [[-2, -2], [1.5, -2], [-2, 1.5], [1.5, 1.5]]) buildBox(x + dx, H + .5, z + dz, .5, 2, .5, wood, { sid });
+    buildBox(x - 2.5, H + 2.5, z - 2.5, 5, .5, 5, roofTile, { sid });
+    buildBox(x + 2.5, 0, z - .5, 1, 1, 1, wood); buildBox(x + 2.5, 1, z - .5, 1, 1, 1, wood); buildBox(x + 3.5, 0, z - .5, 1, 1, 1, wood);
+  },
+  container(x, z, R) { // shipping containers, sometimes stacked; open at one end
+    const n = 1 + (R() < .45 ? 1 : 0) + (R() < .2 ? 1 : 0);
+    for (let s = 0; s < n; s++) {
+      const col = pickOf(R, [0xb0402c, 0x2f5f8f, 0x3f7a45, 0xd08a2a, 0x6f6f72]);
+      const rot = R() < .5, ox = between(R, -.5, .5) * s;
+      if (rot) buildBox(x - 1.25 + ox, s * 2.5, z - 3, 2.5, 2.5, 6, containerCol(col), { hollow: true, door: { w: 4, h: 4 } });
+      else buildBox(x - 3 + ox, s * 2.5, z - 1.25, 6, 2.5, 2.5, containerCol(col), { hollow: true });
+    }
+  },
+  watertank(x, z, R) { // a tank on legs: shoot a leg and it comes down
+    const sid = newSid(), H = 4;
+    for (const [dx, dz] of [[-1.5, -1.5], [1, -1.5], [-1.5, 1], [1, 1]]) buildBox(x + dx, 0, z + dz, .5, H, .5, steelC, { sid });
+    const I0 = g(x - 2), K0 = g(z - 2);
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < 8; k++) {
+      const dx = i - 3.5, dk = k - 3.5, r = Math.hypot(dx, dk);
+      if (r > 3.9 || (r < 2.9 && j > 0 && j < 5)) continue;
+      addCell(I0 + i, g(H) + j, K0 + k, j === 5 ? steelC() : rust(), sid);
+    }
+  },
+  tree(x, z, R) {
+    const sid = newSid(), th = 2 + Math.floor(R() * 3) * .5, r = 1.3 + R() * .9;
+    buildBox(x - .25, 0, z - .25, .5, th + r * .6, .5, bark, { sid });
+    cellSphere(x, th + r * .7, z, r, leaf, sid, .85);
+    if (R() < .5) cellSphere(x + between(R, -.8, .8), th + r * 1.35, z + between(R, -.8, .8), r * .6, leaf, sid);
+  },
+  grove(x, z, R) { for (let t = 0; t < 3; t++) PIECES.tree(x + between(R, -2.5, 2.5), z + between(R, -2.5, 2.5), R); },
+  sandbags(x, z, R) { // a curved low wall to hide behind
+    const sid = newSid(), r = 2.5 + R() * 1.5, a0 = R() * 6.28;
+    for (let a = 0; a < 2.4; a += .12) for (let j = 0; j < 2; j++) addCell(g(x + Math.cos(a0 + a) * r), j, g(z + Math.sin(a0 + a) * r), sandbag(), sid);
+  },
+  fence(x, z, R) {
+    const sid = newSid(), along = R() < .5, len = 12 + Math.floor(R() * 6);
+    for (let a = 0; a < len; a++) { const i = along ? g(x - len / 4) + a : g(x), k = along ? g(z) : g(z - len / 4) + a;
+      if (a % 4 === 0) { for (let j = 0; j < 3; j++) addCell(i, j, k, wood(0, 0), sid); } else addCell(i, 1, k, wood(0, 1), sid); }
+  },
+  statue(x, z, R) { // an obelisk on a plinth
+    const sid = newSid(); buildBox(x - 1, 0, z - 1, 2, 1, 2, stone, { sid }); buildBox(x - .5, 1, z - .5, 1, 5 + Math.floor(R() * 4), 1, sandstone, { sid });
+    buildBox(x - .75, 1, z - .75, 1.5, .5, 1.5, stone, { sid });
+  },
+  rocks(x, z, R) { // UNBREAKABLE boulders: cover and steps that stay
+    const n = 2 + Math.floor(R() * 3);
+    for (let r = 0; r < n; r++) { const s = between(R, 1.2, 3), h = between(R, .8, 2.6);
+      addStatic(x + between(R, -2.5, 2.5), h / 2, z + between(R, -2.5, 2.5), s, h, s * between(R, .7, 1.3), pickOf(R, [0x9a958c, 0xa8a296, 0x8f8a82]), 'rock'); }
+  },
+  parkour(x, z, R) { // unbreakable pillars climbing to a jetpack
+    let h = 1, px = x - 3, pz = z - 3;
+    for (let s = 0; s < 4; s++) { addStatic(px, h / 2, pz, 1.8, h, 1.8, 0xa59f92); px += between(R, 1.6, 2.6); pz += between(R, 1.2, 2.2); h += between(R, 1.1, 1.7); }
+    addStatic(px, h / 2, pz, 3, h, 3, 0x9a9488);
+    addJetPickup(px, pz);
+  },
+  crates(x, z, R) { const n = 2 + Math.floor(R() * 4); for (let c = 0; c < n; c++) { const cx = x + between(R, -2, 2), cz = z + between(R, -2, 2), st = 1 + Math.floor(R() * 3); for (let s = 0; s < st; s++) buildBox(cx, s, cz, 1, 1, 1, wood); } },
+};
+const THEMES = {
+  town:       { floor: 'paving',  big: ['mTown', 'mTown', 'house', 'tower'], small: ['tree', 'fence', 'crates', 'statue'], barrels: 4 },
+  ruins:      { floor: 'sand',    big: ['mRuin', 'mRuin', 'ziggurat', 'ruins'], small: ['statue', 'rocks', 'ruins', 'sandbags'], barrels: 2 },
+  forest:     { floor: 'moss',    big: ['grove', 'watchtower'], small: ['tree', 'tree', 'rocks', 'grove'], barrels: 1 },
+  industrial: { floor: 'asphalt', big: ['mWorks', 'mWorks', 'container', 'watertank'], small: ['crates', 'sandbags', 'container'], barrels: 8 },
+  outpost:    { floor: 'dirt',    big: ['watchtower', 'parkour'], small: ['sandbags', 'rocks', 'crates', 'fence'], barrels: 4 },
+  // (build 158) the MEGA themes: a generated superstructure in the middle of the chunk (megaBuild), small pieces round it
+  megablock:  { floor: 'asphalt', mega: 1, big: [], small: ['crates', 'container', 'sandbags'], barrels: 3 },
+  megaport:   { floor: 'paving',  mega: 1, big: [], small: ['crates', 'fence', 'statue'], barrels: 2 },
+  megaplex:   { floor: 'asphalt', mega: 1, big: [], small: ['crates', 'container'], barrels: 4 },
+};
+// ---------------- MATERIALISE: a new chunk does not pop. Every block falls into place from APPEAR.height, staggered lowest-first with
+// a little randomness (so a house assembles course by course), boulders / barrels / pickups drop after, the ground patch spreads out.
+// Collision is final from the first frame (he is never near a chunk when it appears).
+// staggered (his, build 34: "so it doesn't look so uniform"): each STRUCTURE starts at its own moment, and every block gets its own
+// drop height, fall time, delay and tumble; still roughly bottom-up within a structure
+const APPEAR = { hMin: 7, hMax: 26, fMin: .35, fMax: 1.05, perCourse: .03, jitter: 1.1, perStruct: 1.4, spin: 5, props: .9 };
+const appearing = [];
+const hash01 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
+function appearStep(ch, dt) {
+  ch.appear += dt; const T = ch.appear; let done = true;
+  const fallOf = (d, fall = .55, h = 14) => { const u = clamp((T - d) / fall, 0, 1); if (u < 1) done = false; return { u, off: h * (1 - u) * (1 - u) }; };
+  for (const K of ch.keys) {
+    const c = cells.get(K); if (!c) continue;
+    const r1 = hash01(K % 100003), r2 = hash01((K % 99991) + 7.3), r3 = hash01((K % 99989) + 19.1), rs = hash01(c.sid * 3.7 + .5);
+    const delay = rs * APPEAR.perStruct + c.j * APPEAR.perCourse + r1 * APPEAR.jitter;
+    const fall = APPEAR.fMin + r2 * (APPEAR.fMax - APPEAR.fMin), h = APPEAR.hMin + r3 * (APPEAR.hMax - APPEAR.hMin);
+    const { u, off } = fallOf(delay, fall, h);
+    const sp = (1 - u) * APPEAR.spin * (r1 - .5), sc = .3 + .7 * u;
+    _q.setFromEuler(_e.set(sp, sp * (r2 - .5) * 2, sp * (r3 - .5) * 2));
+    _m.compose(_v.set((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL), _q, _s.set(sc, sc, sc));
+    if (c.idx >= 0) c.m.setMatrixAt(c.idx, _m);
+  }
+  const tProps = APPEAR.props;
+  ch.statics.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps + hash01(i + 3.1) * 1.2, .5 + hash01(i + 9.7) * .5, 12 + hash01(i) * 10).off; });
+  ch.barrels.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.pos.y; b.pos.y = b.y0 + fallOf(tProps + .3 + hash01(i + 5.5) * 1.4, .4 + hash01(i + 2.2) * .5, 10 + hash01(i + 8) * 12).off; });
+  for (const J of ch.pickups) { J.m.visible = fallOf(tProps + 1.6).u >= 1 && J.taken < 0; }
+  for (const m of ch.decor) m.scale.setScalar(Math.max(.001, clamp(T / .6, 0, 1)));
+  cellsDirty();
+  return done;
+}
+function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) { const ch = appearing[i], done = appearStep(ch, dt); if (done || !chunks.has(ch.cx + ',' + ch.cz)) { if (done) { cullKeys(ch.keys); cellsDirty(); } appearing.splice(i, 1); } } }
+
+function genChunk(cx, cz) {
+  const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
+  const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
+  chunks.set(cx + ',' + cz, ch);
+  CUR = ch; recording = true;
+  const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
+  groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);
+  ch.theme = themeName;
+  ch.streets = streetGrid(cx, cz);
+  // (build 163) streets round the chunk: its slots pull in so nothing (barrels, lamps, golems, pieces) sits on a road or a junction
+  const stOn = ch.streets || cityAt(cx, cz) || cityAt(cx + 1, cz) || cityAt(cx, cz + 1) || cityAt(cx - 1, cz) || cityAt(cx, cz - 1), S0 = stOn ? 6.5 : 4, SP = stOn ? 6.33 : 8; // (build 160) the neon avenue grid round city chunks
+  // a 4x4 grid of 8 m slots; a few stay empty so there is room to run and fight
+  const slots = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) slots.push([a, b]);
+  for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
+  let n = 5 + Math.floor(R() * 4);
+  if (T.mega || R() < .3) { // (build 158) a generated SUPERSTRUCTURE: in the middle for the mega themes, else a smaller satellite in a corner
+    const sat = stOn ? [10.5, 21.5] : [8, 24], mx = T.mega ? cx * cs + between(R, -2, 2) : x0 + (R() < .5 ? sat[0] : sat[1]), mz = T.mega ? cz * cs + between(R, -2, 2) : z0 + (R() < .5 ? sat[0] : sat[1]);
+    const M = T.mega ? cityBlock(mx, mz, R) : megaBuild(mx, mz, R, { box: 3, maxT: 6 }); ch.mega = M;
+    if (R() < .35) addJetPickup(M.top.x, M.top.z); // a reward on the roof
+    const reach = T.mega ? 15 : 7, free = slots.filter(([a, b]) => !(Math.abs(x0 + S0 + a * SP - mx) < reach && Math.abs(z0 + S0 + b * SP - mz) < reach));
+    if (!free.length) free.push([0, 0]);
+    slots.length = 0; for (let q = 0; q < 16; q++) slots.push(free[q % free.length]); // (the later picks index 0..15: the free slots, cycled)
+    n = Math.min(n, T.mega ? 3 : 4, free.length); }
+  for (let s = 0; s < n; s++) {
+    const [a, b] = slots[s], x = x0 + S0 + a * SP + between(R, -1, 1), z = z0 + S0 + b * SP + between(R, -1, 1);
+    const big = s < 2 && T.big.length; PIECES[big ? pickOf(R, T.big) : pickOf(R, T.small)](x, z, R);
+  }
+  for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + S0 + a * SP + between(R, -3, 3), z0 + S0 + c * SP + between(R, -3, 3)); }
+  if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + S0 + a * SP, z0 + S0 + c * SP); }
+  if (themeName === 'ruins' || themeName === 'forest' || R() < .25) { const [a, c] = slots[(n + 10) % 16]; addCrystals(x0 + S0 + a * SP - 2, z0 + S0 + c * SP - 2); }
+  for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + S0 + a * SP + 3, z0 + S0 + c * SP + 3); }
+  const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; if (quietAt(x0 + S0 + a * SP, z0 + S0 + c * SP)) continue; addGolem(x0 + S0 + a * SP + between(R, -2, 2), z0 + S0 + c * SP + between(R, -2, 2), 1.2 + g2 * .4); }
+  if (T.mega ? R() < .8 : R() < .35) { const [a, c] = slots[(n + 5) % 16]; skyRoute(x0 + S0 + a * SP, z0 + S0 + c * SP, R); } // (build 165) a SKY ROUTE of jet platforms
+  recording = false; CUR = null;
+  ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
+  cellsDirty();
+}
+
+// connectivity: after a blast, every cell of a touched structure that cannot reach an anchored cell falls
+// COLLAPSE (build 95, his: "you blow them up, they fall, but pieces are still floating in the air"): support was checked only inside the
+// structure that was hit, so anything RESTING ON another structure (a crate on a crate, the outpost's glass tower on its roof) hung in the
+// air when what held it went. Now the check floods every block TOUCHING the hit area, whatever structure it belongs to, from the hit
+// structures' blocks and the neighbours of every block removed since the last check (REMOVED); what no longer reaches the ground falls.
+function collapse(sids) {
+  const seeds = [];
+  for (const sid of sids) { const set = structs.get(sid); if (set) for (const K of set) { const c = cells.get(K); if (c) seeds.push(c); } }
+  for (const [i, j, k] of REMOVED) for (const [a, b, d] of NB6) { const n = cells.get(key(i + a, j + b, k + d)); if (n) seeds.push(n); }
+  REMOVED.length = 0;
+  const region = new Set(), stack = [];
+  for (const c of seeds) if (!region.has(c.K)) { region.add(c.K); stack.push(c); }
+  while (stack.length && region.size < 30000) { const c = stack.pop();
+    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (region.has(K)) continue; const n = cells.get(K); if (n) { region.add(K); stack.push(n); } } }
+  const held = new Set();
+  for (const K of region) { const c = cells.get(K); if (c.anchored) { held.add(K); stack.push(c); } }
+  while (stack.length) { const c = stack.pop();
+    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; held.add(K); stack.push(cells.get(K)); } }
+  const drift = new Map();
+  for (const K of region) { if (held.has(K)) continue; const c = cells.get(K); if (!c) continue;
+    let dv = drift.get(c.sid); if (!dv) drift.set(c.sid, dv = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)));   // a loose block falls as debris that keeps its structure's shared drift + a little spin
+    _c.setHex(c.color);
+    spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6, c.fam);
+    removeCell(c); }
+  REMOVED.length = 0;
+}
+
+function markHit(sids) { for (const sid of sids) { SIDHIT.set(sid, clock); rebuildQ.delete(sid); } }
+const rainMesh = new THREE.InstancedMesh(cellGeo, cellMat, 600);
+rainMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(600 * 3), 3);
+rainMesh.castShadow = true; rainMesh.frustumCulled = false; rainMesh.count = 0; rainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(rainMesh);
+let rebAcc = 0;
+function updateRebuild(dt) {
+  clock += dt; for (const f in FAMDEB) FAMDEB[f].userData.rn = 0;
+  // start / feed the queues
+  for (const [sid, t] of SIDHIT) {
+    if (clock - t < REB.delay) continue;
+    let q = rebuildQ.get(sid);
+    if (!q) {
+      q = []; for (const o of ORIG.values()) if (o.sid === sid && !cells.has(o.K) && !inFlight.has(o.K)) q.push(o);
+      q.sort((a, b) => a.j - b.j || Math.random() - .5);
+      if (!q.length) { SIDHIT.delete(sid); continue; }
+      rebuildQ.set(sid, q);
+    }
+  }
+  rebAcc += dt * REB.rate;
+  while (rebAcc >= 1 && rebuildQ.size && rain.length < 600) {
+    rebAcc -= 1;
+    for (const [sid, q] of rebuildQ) {
+      const o = q.shift();
+      if (!q.length) rebuildQ.delete(sid);
+      if (o && !cells.has(o.K) && !inFlight.has(o.K)) { inFlight.add(o.K); rain.push({ c: o, t: 0, spin: rand(-1, 1) }); }
+      break;
+    }
+  }
+  if (!rebuildQ.size) rebAcc = 0;
+  // fall + land
+  let n = 0, landed = false;
+  for (let r = rain.length - 1; r >= 0; r--) {
+    const R = rain[r]; R.t += dt; const c = R.c;
+    if (!ORIG.has(c.K)) { rain.splice(r, 1); inFlight.delete(c.K); continue; } // its chunk unloaded
+    const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL;
+    if (R.t >= REB.fall) {
+      // never drop a brick into him: it hovers until he steps out of its slot
+      const P = player;
+      const inMe = x + CELL / 2 > P.pos.x - HALF && x - CELL / 2 < P.pos.x + HALF && z + CELL / 2 > P.pos.z - HALF && z - CELL / 2 < P.pos.z + HALF && y + CELL / 2 > P.pos.y && y - CELL / 2 < P.pos.y + HEIGHT;
+      if (!inMe) {
+        addCell(c.i, c.j, c.k, c.color, c.sid, c.fam); inFlight.delete(c.K); rain.splice(r, 1); landed = true;
+        if (Math.random() < .25) puff(new THREE.Vector3(x, y - CELL * .4, z), new THREE.Vector3(rand(-1, 1), .3, rand(-1, 1)), .6, .2, .7, 0xcfc4b0, 0x9a907f, false, .4, 2);
+        if (Math.random() < .12) sfxTick();
+        continue;
+      }
+      R.t = REB.fall;
+    }
+    const f = R.t / REB.fall, yy = y + REB.height * (1 - f * f);
+    _q.setFromEuler(_e.set(0, R.spin * (1 - f) * 3, R.spin * (1 - f) * 2));
+    const F = famDeb(c.fam); if (F) { const k = F.userData.rn; if (k < 200) { _m.compose(_v.set(x, yy, z), _q, _s.setScalar(F.userData.k === 1 ? CELL * .985 : 1)); F.setMatrixAt(k, _m); F.userData.rn++; } continue; }
+    _m.compose(_v.set(x, yy, z), _q, _s.set(1, 1, 1)); rainMesh.setMatrixAt(n, _m);
+    _c.setHex(c.color); rainMesh.setColorAt(n, _c); n++;
+  }
+  rainMesh.count = n; rainMesh.instanceMatrix.needsUpdate = true; if (rainMesh.instanceColor) rainMesh.instanceColor.needsUpdate = true;
+  if (landed) { cellsDirty(); }
+}
+

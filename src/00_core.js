@@ -1,0 +1,205 @@
+// JAX -- twin-stick rocket sandbox. Three.js r180, native ES modules, no build step.
+// The Gillie suit (Auto-Rig Pro, Mixamo-named bones, rifle clips baked from the retarget-anims library) runs around a
+// voxel playground; rockets carve the voxels, unsupported pieces collapse, barrels chain, blasts rocket-jump you.
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { DRACOLoader } from './vendor/DRACOLoader.js';
+import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
+import { clone as skClone } from './vendor/SkeletonUtils.js';
+import { makeGI } from './gi.js?v=102';
+import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=127';
+import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
+import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
+import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
+import { buildSlice, SLICE } from './slice_arch.js?v=155';
+
+const BUILD = 177;
+document.getElementById('build').textContent = 'BUILD ' + BUILD;
+
+// ---------------------------------------------------------------- renderer / scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: true }); // (stencil: the x-ray silhouette, build 127)
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc8dcf8);
+scene.fog = new THREE.Fog(0xbcd4ec, 45, 110); // CREAMY's aerial blue
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
+
+const hemi = new THREE.HemisphereLight(0xb4cbff, 0x7d8aa0, .9); scene.add(hemi); // Korajin CREAMY shade: cool sky + ground, so shade is never grey or brown
+const fill = new THREE.DirectionalLight(0x9fc0ff, .55); scene.add(fill, fill.target); // the cool fill, from opposite the sun
+// IMAGE-BASED LIGHT: a painted sky gradient (warm horizon, blue zenith, warm ground bounce) prefiltered into an environment map,
+// so every PBR surface gets soft coloured light from all sides instead of one sun + flat fill.
+{
+  const envScene = new THREE.Scene();
+  const skyGeo = new THREE.SphereGeometry(10, 32, 16);
+  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: {}, vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec3 vP; void main(){ float y = vP.y;
+      vec3 zen = vec3(.32,.55,.95), hor = vec3(1.0,.86,.68), gnd = vec3(.42,.36,.28);
+      vec3 c = y > 0. ? mix(hor, zen, pow(y, .55)) : mix(hor * .8, gnd, pow(-y, .45));
+      c += vec3(1.,.85,.6) * 2.5 * pow(max(0., dot(vP, normalize(vec3(-.5,.6,-.35)))), 24.); // the sun
+      gl_FragColor = vec4(c, 1.); }` });
+  envScene.add(new THREE.Mesh(skyGeo, skyMat));
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(envScene, .02).texture; scene.environmentIntensity = .75;
+  pm.dispose();
+}
+// THE SELECT STAGE: a three-point light on him (warm key, cool rim from behind, soft fill), the world pulled back into haze
+const selKey = new THREE.DirectionalLight(0xffe2c0, 0), selRim = new THREE.DirectionalLight(0x9fd0ff, 0), selFill = new THREE.DirectionalLight(0xffc9a0, 0);
+scene.add(selKey, selKey.target, selRim, selRim.target, selFill, selFill.target);
+let selK = 1;
+function selLights(on, dt) {
+  selK = damp(selK, on ? 1 : 0, 4, dt);
+  const P = player, t = new THREE.Vector3(P.pos.x, P.pos.y + 1, P.pos.z);
+  selKey.position.set(P.pos.x - 2.5, P.pos.y + 3.5, P.pos.z + 4); selKey.intensity = 2.4 * selK;
+  selRim.position.set(P.pos.x + 2, P.pos.y + 2.8, P.pos.z - 3.5); selRim.intensity = 3.2 * selK;
+  selFill.position.set(P.pos.x + 3.5, P.pos.y + .8, P.pos.z + 2.5); selFill.intensity = .8 * selK;
+  for (const L of [selKey, selRim, selFill]) L.target.position.copy(t);
+  const fn = CAM.fogNear || 45, ff = CAM.fogFar || 110;
+  scene.fog.near = fn - (fn - 8) * selK; scene.fog.far = ff - (ff - 30) * selK;
+  renderer.toneMappingExposure = 1.0 + .1 * selK;
+}
+const sun = new THREE.DirectionalLight(0xffdcae, 2.3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+// THE SKY: Korajin's painted sunset panorama (images/sky_sunset.webp = korajin images/hdri_game.webp) is the background AND the image
+// light (prefiltered). Its painted sun sits at u .272 / ~18 deg up (Korajin's RWSKY.DAY), so the sun light comes from there.
+const SKY = { file: './images/sky_sunset.webp', env: .65, u: .272, el: 18 * Math.PI / 180 };
+// ---------------------------------------------------------------- TIME OF DAY: DAY / EVENING / NIGHT (the pill top right), eased between.
+// Palettes after Korajin's NIGHT.pal (dusk sun / fog / hemi, the night's cold moon, blue hemi, deep fog, lowered exposure and env). At NIGHT
+// Korajin's sky dome (nightsky.js: stars, Milky Way, shooting stars, the veiled moon, the aurora) fades in over the painted sky, the sun becomes
+// the MOON (lit from the drawn moon), and the night lights come up: lamp posts, burning barrels, the light on the gun, the golems' eyes.
+const TIME = { mode: 'NIGHT', e: 0, f: 0, sunOff: new THREE.Vector3(), order: ['DAY', 'EVENING', 'NIGHT'],
+  P: { DAY:     { sun: 0xffdcae, sunI: 2.3, sky: 0xb4cbff, gnd: 0x7d8aa0, hemiI: .9, fog: 0xbcd4ec, fillI: .55, env: .65, exp: 1.0 },
+       EVENING: { sun: 0xff8a4a, sunI: 1.7, sky: 0xd08a9a, gnd: 0x7a6478, hemiI: .78, fog: 0xc08a8a, fillI: .45, env: .5, exp: .95 },
+       NIGHT:   { sun: 0x9cb6ff, sunI: .75, sky: 0x4a62b0, gnd: 0x1a2440, hemiI: .42, fog: 0x101a30, fillI: .12, env: .2, exp: .82 } } };
+try { const v = localStorage.getItem('jax.time'); if (TIME.order.includes(v)) TIME.mode = v; } catch (e) {}
+const nightG = new THREE.Group(); nightSkyBuild(nightG); nightG.scale.setScalar(.34); nightG.visible = false; scene.add(nightG);
+// THE OTHER REALITY in the sky (his: "big weird alternate-reality things in the sky... tubes, glowing things, very cyberpunk"): two vast tilted
+// rings of light, a slow vertical tube of energy, and black monolith cubes with neon edges drifting high up. Additive, unfogged, inside the dome.
+const SKYX = [];
+{
+  const neon = (c, o = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(170, 2.2, 8, 160), neon(0xff3ad0, .75)); r1.position.set(-120, 260, -420); r1.rotation.set(1.1, .4, .2);
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(110, 1.4, 8, 140), neon(0x35fff0, .7)); r2.position.set(260, 330, -300); r2.rotation.set(.5, -.7, .9);
+  const r3 = new THREE.Mesh(new THREE.TorusGeometry(60, 6, 10, 90), neon(0x8a46ff, .35)); r3.position.set(-320, 200, 210); r3.rotation.set(1.4, 0, .6);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 900, 24, 1, true), neon(0x3affc8, .22)); tube.position.set(380, 300, 120);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 900, 12, 1, true), neon(0xd8fff6, .6)); core.position.copy(tube.position);
+  for (const m of [r1, r2, r3, tube, core]) { m.frustumCulled = false; m.renderOrder = -2; nightG.add(m); SKYX.push(m); }
+  for (let i = 0; i < 6; i++) { // monoliths: dark cubes with neon edges
+    const sz = 18 + Math.random() * 30, g = new THREE.BoxGeometry(sz, sz * 1.6, sz);
+    const box = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05060c, fog: false }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: new THREE.Color(i % 2 ? 0xff3ad0 : 0x35fff0).multiplyScalar(2), fog: false }));
+    box.add(edge); const a = i / 6 * Math.PI * 2 + .3; box.position.set(Math.cos(a) * 420, 230 + Math.random() * 140, Math.sin(a) * 420);
+    box.rotation.set(Math.random(), Math.random() * 6, Math.random()); box.userData.spin = (Math.random() - .5) * .05; box.frustumCulled = false; nightG.add(box); SKYX.push(box);
+  }
+}
+const NSU = NIGHTSKY.U, AUG = NIGHTSKY.AU.uGain.value;
+const MOON_OFF = new THREE.Vector3(...NIGHTSKY.moon.dir).normalize(); MOON_OFF.y = Math.max(MOON_OFF.y, .5); MOON_OFF.normalize().multiplyScalar(45); // raised so shadows stay sane
+const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function timeMix(k, out) { const D = TIME.P.DAY, E = TIME.P.EVENING, N = TIME.P.NIGHT;
+  if (typeof D[k] === 'number' && D[k] > 1000) { out.setHex(D[k]).lerp(_c2.setHex(E[k]), TIME.e).lerp(_c1.setHex(N[k]), TIME.f); return out; }
+  return (D[k] + (E[k] - D[k]) * TIME.e) * (1 - TIME.f) + N[k] * TIME.f; }
+// ---------------------------------------------------------------- THE FAR MOUNTAINS (Korajin's rule: 2+ layers of big far mountains in every
+// scene, unreachable, with mist at their feet, composed with the sky). Two rings of ridgeline around the camera (inside the far plane), shaded by
+// height (dark peaks, bases melting into the haze) and tinted by the time of day; a band of mist at their feet.
+const FAR = { layers: [{ r: 175, h: 34, col: [0x7d8fb0, 0x8a6a88, 0x101830], k: .55 }, { r: 235, h: 58, col: [0x9fb0cc, 0xa07a98, 0x182444], k: .35 }] };
+const farG = new THREE.Group(); scene.add(farG);
+const farMats = [];
+{
+  const ridge = (a, seed) => { let v = 0, amp = 1, fq = 1; for (let o = 0; o < 4; o++) { v += amp * (Math.sin(a * fq * 3 + seed * (o + 1)) * .5 + Math.sin(a * fq * 7.3 + seed * 2.1 * (o + 1)) * .5); amp *= .5; fq *= 2.1; } return .45 + v * .4; };
+  FAR.layers.forEach((L, li) => {
+    const n = 220, pos = [], idx = [], ht = [];
+    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, h = Math.max(.12, ridge(a, 1.7 + li * 3.3)) * L.h, x = Math.sin(a) * L.r, z = Math.cos(a) * L.r;
+      pos.push(x, -8, z, x, h, z); ht.push(0, 1); if (i < n) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(ht, 1)); g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, fog: false, transparent: true,
+      uniforms: { uCol: { value: new THREE.Color(L.col[0]) }, uFog: { value: new THREE.Color() }, uK: { value: L.k } },
+      vertexShader: 'attribute float aH; varying float vH; void main() { vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uCol, uFog; uniform float uK; varying float vH; void main() { vec3 c = mix(uFog, uCol, mix(uK * .35, uK + .25, smoothstep(.0, 1.0, vH))); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' });
+    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = -1 - li; mesh.frustumCulled = false; farG.add(mesh); farMats.push([m, L]);
+  });
+  // the MIST at their feet: a soft band, brightest at the base
+  const mist = new THREE.Mesh(new THREE.CylinderGeometry(165, 165, 16, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uFog: { value: new THREE.Color() } }, vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uFog; varying float vY; void main() { gl_FragColor = vec4(uFog, (1.0 - smoothstep(.0, 1.0, vY)) * .8);\n#include <colorspace_fragment>\n}' }));
+  mist.position.y = 2; mist.renderOrder = -1; farG.add(mist); farMats.push([mist.material, null]);
+}
+function farTick() {
+  farG.position.set(camera.position.x, 0, camera.position.z);
+  for (const [m, L] of farMats) { m.uniforms.uFog.value.copy(scene.fog.color);
+    if (L) m.uniforms.uCol.value.setHex(L.col[0]).lerp(_c2.setHex(L.col[1]), TIME.e).lerp(_c1.setHex(L.col[2]), TIME.f); }
+}
+// ---------------------------------------------------------------- SUN SHAFTS (Korajin: billboard shafts on the sun vector, never a volumetric pass):
+// a few long soft additive cards leaning from the sun's direction around him, drifting; strongest in the evening, a faint cold moonbeam at night.
+const RAYS = { n: 7, k: [.07, .16, .05] };
+const rayTex = canvasTex(64, 256, (g2, w, h) => { const gr = g2.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g2.fillStyle = gr; g2.fillRect(0, 0, w, h); const v = g2.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.25, 'rgba(0,0,0,0)'); v.addColorStop(.8, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
+  g2.globalCompositeOperation = 'destination-out'; g2.fillStyle = v; g2.fillRect(0, 0, w, h); });
+const rays = [];
+for (let i = 0; i < RAYS.n; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0, fog: false }));
+  const rr = (a, b) => a + Math.random() * (b - a); // (rand is declared further down: a const read above its declaration is a blank page)
+  m.userData.o = new THREE.Vector3(rr(-14, 14), 0, rr(-6, 22)); m.userData.w = rr(1.5, 4); m.userData.ph = rr(0, 9); scene.add(m); rays.push(m); }
+const _ry = new THREE.Vector3();
+function raysTick(dt) {
+  const k = (RAYS.k[0] * (1 - TIME.e) + RAYS.k[1] * TIME.e) * (1 - TIME.f) + RAYS.k[2] * TIME.f;
+  _ry.copy(TIME.sunOff).normalize();
+  for (const m of rays) { const o = m.userData.o, P = player.pos;
+    m.position.set(P.x + o.x * camR.x + o.z * camF.x, 9, P.z + o.x * camR.z + o.z * camF.z);
+    m.scale.set(m.userData.w, 26, 1);
+    m.lookAt(m.position.x + camF.x * -1, m.position.y, m.position.z + camF.z * -1); // face the camera's side
+    m.rotateZ(Math.atan2(_ry.x * camR.x + _ry.z * camR.z, _ry.y) * -1);    // lean along the light
+    m.material.opacity = k * (.6 + .4 * Math.sin(clock * .4 + m.userData.ph));
+    m.material.color.copy(sun.color); m.visible = k > .005; }
+}
+function timeTick(dt) {
+  // (build 169, his: "the start screen should look like the game and the loading screen -- night"): the title / select stage is always NIGHT
+  // (the player's own choice is kept for play); the time pill is hidden there (it sat under the select overlay and did nothing)
+  const tMode = selecting ? 'NIGHT' : TIME.mode;
+  TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : 0, 2.5, dt);
+  timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
+  timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
+  // the evening sun sinks; at night the light comes from the moon
+  const dusk = new THREE.Vector3(SUN_OFF.x, SUN_OFF.y * .45, SUN_OFF.z).normalize().multiplyScalar(45);
+  TIME.sunOff.copy(SUN_OFF).lerp(dusk, TIME.e).lerp(MOON_OFF, TIME.f);
+  nightG.visible = TIME.f > .01; NSU.uFade.value = TIME.f; NIGHTSKY.AU.uGain.value = AUG * TIME.f; NSU.uDusk.value = TIME.e * (1 - TIME.f);
+  if (nightG.visible) { for (const m of SKYX) { if (m.userData.spin) { m.rotation.y += m.userData.spin * dt; m.rotation.x += m.userData.spin * .5 * dt; } else if (m.geometry.type === 'TorusGeometry') m.rotation.z += dt * .01; }
+    NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); }
+  farTick(dt); raysTick(dt);
+}
+const timeEl = document.getElementById('time');
+function setTime(m) { TIME.mode = m; try { localStorage.setItem('jax.time', m); } catch (e) {} for (const b of timeEl.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === m); }
+for (const b of timeEl.querySelectorAll('[data-t]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setTime(b.dataset.t); });
+setTimeout(() => setTime(TIME.mode), 0);
+const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE.Vector3(Math.cos(ph) * Math.cos(SKY.el), Math.sin(SKY.el), Math.sin(ph) * Math.cos(SKY.el)).multiplyScalar(45); })();
+new THREE.TextureLoader().load(SKY.file, t => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
+  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose();
+  scene.environment = env; scene.environmentIntensity = SKY.env; stage.environment = env; stage.environmentIntensity = SKY.env;
+});
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+});
+
+// ---------------------------------------------------------------- helpers
+const rand = (a, b) => a + Math.random() * (b - a);
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------------------------------------------------------------- ground + unbreakable world
+const WORLD = 140; // half size of the ground plane, which follows the player (the world itself is endless)

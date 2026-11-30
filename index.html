@@ -166,7 +166,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 176</div>
+<div id="build">BUILD 177</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -218,6 +218,18 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=176"></script>
+<script type="module">
+// THE GAME IS SPLIT (build 177, his: "do the split so multiple workers can work on it"): the code lives in src/ as ORDERED PARTS (src/PARTS.txt,
+// one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
+// joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
+// folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
+const V = 'v=177', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
+const base = new URL('./', location.href).href;
+try {
+  const txt = await Promise.all(PARTS.map(p => fetch('./src/' + p + '.js?' + V).then(r => { if (!r.ok) throw new Error('src/' + p + '.js ' + r.status); return r.text(); })));
+  const code = txt.join('\n').replace(/(from\s+['"])\.\//g, '$1' + base).replace(/from\s+['"]three['"]/g, "from '" + base + "vendor/three.module.min.js'");
+  await import(URL.createObjectURL(new Blob([code + '\n//# sourceURL=' + base + 'jax-game.js'], { type: 'text/javascript' })));
+} catch (e) { const el = document.getElementById('lmsg') || document.getElementById('err'); if (el) el.textContent = 'could not start: ' + (e.message || e); console.error(e); }
+</script>
 </body>
 </html>

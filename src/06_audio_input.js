@@ -1,0 +1,310 @@
+// ---------------------------------------------------------------- audio (tiny synth, unlocked on the first input)
+let AC = null;
+let MASTER = null, VOL = (() => { try { const v = parseFloat(localStorage.getItem('jax.vol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })();
+function OUT() { if (!MASTER) { MASTER = AC.createGain(); MASTER.gain.value = VOL; MASTER.connect(AC.destination); } return MASTER; }
+function setVol(v) { VOL = v; if (MASTER) MASTER.gain.value = v; try { localStorage.setItem('jax.vol', v); } catch (e) {} }
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+// RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
+const SND = {}, SNDRAW = {};
+const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
+  // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
+  slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
+  // (build 106, his: "when you shoot rocks or metal or a robot you need bangs, clangs, tins") IMPACTS by surface -- the CC0 "75 breaking / falling / hit
+  // sfx" pack (OpenGameArt) + Korajin's CC0 stone set
+  imp_metal: ['imp_metal_hit_01', 'imp_metal_hit_02', 'imp_metal_hit_03', 'imp_metal_hit_04', 'imp_metal_hit_05', 'imp_metal_hit_06'],
+  imp_rock: ['stone_chip_a', 'stone_chip_b', 'stone_crack_a', 'stone_hit_a', 'stone_hit_b', 'imp_rock_hit_01'], imp_knock: ['stone_knock_a', 'stone_knock_b'],
+  imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
+  // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
+  step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
+  step_wood: ['step_wood_1', 'step_wood_2', 'step_wood_3', 'step_wood_4'], step_metal: ['step_metal_1', 'step_metal_2', 'step_metal_3', 'step_metal_4', 'step_metal_5', 'step_metal_6'],
+  crash: ['stone_break_a', 'stone_break_b', 'stone_crack_b'], rumble: ['stone_rumble'], // (build 125) the robot smashing through a wall
+  clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
+  boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
+for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
+function sndGet(n) {
+  if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
+  const b = SNDRAW[n]; SNDRAW[n] = null; AC.decodeAudioData(b, d => { SND[n] = d; }, () => {}); return null;
+}
+// play one of a set (never the same one twice running), a little pitch variety; false if none is decoded yet
+const SLAST = {};
+function sfxSet(set, vol, r0 = .94, r1 = 1.06) {
+  if (!AC) return false; const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
+  let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
+  const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
+}
+function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
+  if (sfxSet('shot', .55, .95, 1.05)) return; const t = AC.currentTime, gn = AC.createGain(); gn.connect(OUT());
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(.18); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+  gn.gain.setValueAtTime(.5, t); gn.gain.exponentialRampToValueAtTime(.001, t + .16); src.connect(hp).connect(gn); src.start(t);
+}
+function noiseBuf(sec) { const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+function sfxBoom(power, dist) {
+  if (!AC) return; const t = AC.currentTime, vol = clamp(1.2 - dist / 40, .15, 1) * .9 * power;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(1.6);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1800, t); lp.frequency.exponentialRampToValueAtTime(120, t + 1.2);
+  const gn = AC.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + 1.5);
+  src.connect(lp).connect(gn).connect(OUT()); src.start(t);
+  const o = AC.createOscillator(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + .5);
+  const og = AC.createGain(); og.gain.setValueAtTime(vol * .9, t); og.gain.exponentialRampToValueAtTime(.001, t + .6);
+  o.connect(og).connect(OUT()); o.start(t); o.stop(t + .6);
+}
+function sfxThrow() {
+  if (!AC) return; const t = AC.currentTime;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(.3);
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(300, t + .25);
+  const gn = AC.createGain(); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .28);
+  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
+}
+function sfxWhoosh() {
+  if (!AC) return; const t = AC.currentTime + .1;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(.35);
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(1600, t + .2);
+  const gn = AC.createGain(); gn.gain.setValueAtTime(.001, t); gn.gain.exponentialRampToValueAtTime(.22, t + .12); gn.gain.exponentialRampToValueAtTime(.001, t + .3);
+  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
+}
+// (build 174, his: "standard AI-made noises -- replace them"): every little synth helper tries a RECORDED CC0 set first (audio/); the synth
+// only plays before the files decode. thud -> ground / knock hits, pickup -> the Korajin power-up, tick -> a stone chip, clink -> a metal ping.
+function sfxThud() { if (sfxSet('imp_knock', .45, .85, 1.05)) return;
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(55, t + .15);
+  gn.gain.setValueAtTime(.35, t); gn.gain.exponentialRampToValueAtTime(.001, t + .2);
+  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .21);
+}
+function sfxPickup() { if (sfxSet('powerup', .55, 1.05, 1.2)) return;
+  if (!AC) return; const t = AC.currentTime;
+  for (const [f, d] of [[660, 0], [880, .08], [1320, .16]]) {
+    const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    gn.gain.setValueAtTime(.001, t + d); gn.gain.exponentialRampToValueAtTime(.2, t + d + .02); gn.gain.exponentialRampToValueAtTime(.001, t + d + .25);
+    o.connect(gn).connect(OUT()); o.start(t + d); o.stop(t + d + .26);
+  }
+}
+function sfxTick() { if (sfxSet('imp_rock', .12, 1.2, 1.5)) return;
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.type = 'square'; o.frequency.setValueAtTime(rand(180, 260), t);
+  gn.gain.setValueAtTime(.05, t); gn.gain.exponentialRampToValueAtTime(.001, t + .06);
+  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .07);
+}
+function sfxClink() { if (sfxSet('ping', .3, 1.1, 1.3)) return;
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(rand(1400, 1900), t);
+  gn.gain.setValueAtTime(.12, t); gn.gain.exponentialRampToValueAtTime(.001, t + .12);
+  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .13);
+}
+function sfxLaunch() {
+  if (!AC) return; const t = AC.currentTime;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(.5);
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(600, t); bp.frequency.exponentialRampToValueAtTime(2400, t + .35); bp.Q.value = .8;
+  const gn = AC.createGain(); gn.gain.setValueAtTime(.45, t); gn.gain.exponentialRampToValueAtTime(.001, t + .45);
+  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
+}
+
+// ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
+const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2() };
+// weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
+const WEAPONS = ['pistol', 'rifle', 'rifle_auto', 'rpg', 'grenade']; // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
+let wpn = 3; // the select stage shows the RPG
+const weapon = () => WEAPONS[wpn];
+const isGun = () => weapon() === 'rpg' || weapon() in GUNS;
+const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto';
+const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
+const wbtn = document.getElementById('wswap');
+function setWeapon(i) {
+  wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
+  for (const el of wbtn.querySelectorAll('[data-w]')) el.classList.toggle('on', el.dataset.w === weapon());
+}
+// THE WEAPON SLIDER (his, build 77: "press on it and slide it up and down... a highlighted weapon... the satisfying click from Korajin's title
+// menu as it passes each weapon... slide-throw to the top or bottom"): press anywhere on the pill and drag -- the highlight follows the
+// thumb slot by slot with Korajin's tick; let go = that weapon; a quick FLING up / down throws it to the top (pistol) / bottom (grenade);
+// a plain tap on a slot picks it.
+const WSL = { fling: .9, flingMin: 18 }; let wsl = null;
+function wslot(y) { const sl = [...wbtn.querySelectorAll('[data-w]')], r = wbtn.getBoundingClientRect(); const i = Math.floor((y - r.top - 4) / ((r.height - 8) / sl.length)); return clamp(i, 0, sl.length - 1); }
+function wshow(i) { [...wbtn.querySelectorAll('[data-w]')].forEach((el, k) => el.classList.toggle('hover', k === i)); }
+wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); wbtn.setPointerCapture(e.pointerId);
+  const i = wslot(e.clientY); wsl = { id: e.pointerId, i, y0: e.clientY, hist: [[performance.now(), e.clientY]] }; wbtn.classList.add('drag'); wshow(i); sfxSet('ui', .55, 1.05, 1.15); });
+wbtn.addEventListener('pointermove', e => { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
+  wsl.hist.push([performance.now(), e.clientY]); while (wsl.hist.length > 2 && performance.now() - wsl.hist[0][0] > 90) wsl.hist.shift();
+  const i = wslot(e.clientY); if (i !== wsl.i) { sfxSet('ui', .6, i > wsl.i ? .95 : 1.15, i > wsl.i ? 1.0 : 1.2); wsl.i = i; wshow(i); } });
+function wslEnd(e) { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
+  const h = wsl.hist, now = performance.now(), a = h[0], v = (e.clientY - a[1]) / Math.max(1, now - a[0]); let i = wsl.i;
+  if (Math.abs(v) > WSL.fling && Math.abs(e.clientY - wsl.y0) > WSL.flingMin) i = v < 0 ? 0 : WEAPONS.length - 1; // the slide-throw
+  if (i !== wsl.i) { sfxSet('ui', .6, 1.2, 1.3); wshow(i); }
+  wsl = null; wbtn.classList.remove('drag'); setTimeout(() => wshow(-1), 160);
+  if (i !== wpn) swapTo(i); }
+wbtn.addEventListener('pointerup', wslEnd); wbtn.addEventListener('pointercancel', wslEnd);
+// THE SWAP: he reaches back over his shoulder (Mixamo "Grabbing Rifle From Behind The Shoulder", .38 -> 1.0 s: the hand behind the
+// shoulder, measured with tools/throwscan.py), the weapon changes at the top of the reach, and the arm plays back -- ~.6 s, upper body
+const SWAP = { from: .38, peak: 1.0, speed: 2.0 }; SWAP.half = (SWAP.peak - SWAP.from) / SWAP.speed;
+// THE BOMB BUTTON (build 147, his: "a designated button to arm your bombs... pop them out real fast, throw, put them away"): left of the rack's
+// foot. Tap = bombs OUT (she remembers the gun she had); tap again = that gun back. With bombs out: SWIPE the right stick = quick toss, HOLD = aim.
+const bombBtn = document.createElement('div'); bombBtn.id = 'bombbtn';
+bombBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="11" cy="14" r="7" fill="#ffd0ee"/><path d="M15 8l3-3M17 3l1 2M20 4l-2 1M20 7l-2-1" stroke="#ffd0ee" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 74px);bottom:calc(env(safe-area-inset-bottom) + 34%);width:50px;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;background:rgba(10,14,10,.3);border:1px solid rgba(255,255,255,.3);z-index:6;touch-action:none';
+document.body.appendChild(bombBtn); let bombPrev = 0;
+bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const gi = WEAPONS.indexOf('grenade');
+  if (weapon() === 'grenade') swapTo(bombPrev); else { bombPrev = ((wpn % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; swapTo(gi); } });
+const wswapEl = document.getElementById('wswap'); let bombPlaced = '';
+function bombBtnTick() { { const r = wswapEl.getBoundingClientRect(), k = innerWidth + 'x' + innerHeight + ':' + Math.round(r.bottom); // sits beside the rack's FOOT, wherever the rack is
+    if (k !== bombPlaced && r.height > 0) { bombPlaced = k; bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(r.bottom - 52) + 'px'; } } const on = weapon() === 'grenade', want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
+  const bg = on ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg; }
+function swapTo(i) {
+  if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); return; }
+  player.swapT = 0; player.swapTo = i;
+  // the PISTOL lives on her thigh: a swap to or from it reaches DOWN to the holster (procedural, pistolDraw), not over the shoulder
+  player.swapPis = WEAPONS[((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length] === 'pistol' || weapon() === 'pistol';
+}
+// the JET button: held = thrust. Only shown while the pack has fuel.
+// THE JETPACK IS ON THE STICKS (his): jump, then press and HOLD either stick -- a touch that BEGINS IN THE AIR and stays down past
+// JETHOLD is thrust (the left one still steers). A touch that began on the ground never thrusts, so running and jumping stay as they were.
+const JETHOLD = 130; // ms -- a tap shorter than this is still the double jump
+// AND ONLY THE STICK THAT STARTED THE JUMP (his, build 16): jumped with the right -> only a right hold flies; jumped with the left ->
+// only a left hold, so steering with the left after a right-stick jump never lights it by accident.
+const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
+const PAD_R = 65;
+// the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
+// that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
+const FLICK = { at: .8, within: .16, let: .14 };
+// SWIPE vs HOLD on the right stick: a swipe crosses the pad and is gone inside ~150 ms; a hold stays out. So the RPG only fires once
+// the stick has been past FIRE.at for FIRE.wait ms in one go -- a swipe never gets there, so a swipe is only ever the pickaxe.
+const FIRE = { at: .6, wait: 170 };
+const pads = {
+  L: { el: document.getElementById('padL'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, trav: 0, hist: [], pend: null },
+  R: { el: document.getElementById('padR'), id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, max: 0, trav: 0, hist: [], pend: null },
+};
+function padShow(p) { p.el.style.display = 'block'; p.el.style.left = p.ox + 'px'; p.el.style.top = p.oy + 'px'; }
+function padKnob(p) { const k = p.el.firstChild; k.style.left = (65 + p.x * PAD_R) + 'px'; k.style.top = (65 + p.y * PAD_R) + 'px'; }
+const cv = renderer.domElement;
+function onDown(e) {
+  audio();
+  if (selecting) return;
+  if (e.pointerType === 'mouse') return;
+  const side = e.clientX < innerWidth / 2 ? 'L' : 'R', p = pads[side];
+  if (p.id !== null) return;
+  p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
+  padShow(p); padKnob(p);
+  cv.setPointerCapture?.(e.pointerId);
+}
+function onMove(e) {
+  for (const p of Object.values(pads)) {
+    if (p.id !== e.pointerId) continue;
+    let dx = (e.clientX - p.ox) / PAD_R, dy = (e.clientY - p.oy) / PAD_R;
+    const l = Math.hypot(dx, dy);
+    if (l > 1) { // the base trails the thumb so the pad never runs out
+      p.ox += (dx / l) * (l - 1) * PAD_R; p.oy += (dy / l) * (l - 1) * PAD_R; dx /= l; dy /= l; padShow(p);
+    }
+    p.x = dx; p.y = dy; p.max = Math.max(p.max, Math.hypot(dx, dy)); p.trav = Math.max(p.trav, Math.hypot(dx, dy));
+    const now = performance.now();
+    p.hist.push({ x: dx, y: dy, t: now });
+    while (p.hist.length > 1 && now - p.hist[0].t > FLICK.within * 1000) p.hist.shift();
+    const h0 = p.hist[0], ddx = dx - h0.x, ddy = dy - h0.y;
+    if (Math.hypot(ddx, ddy) > FLICK.at) { p.pend = { x: ddx, y: ddy, t: now }; p.hist = [{ x: dx, y: dy, t: now }]; }
+    padKnob(p);
+  }
+}
+function onUp(e) {
+  for (const [side, p] of Object.entries(pads)) {
+    if (p.id !== e.pointerId) continue;
+    const dt = performance.now() - p.t0;
+    const now = performance.now();
+    if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && Math.hypot(player.vel.x, player.vel.z) > RUN * SLIDE.minSpeed) input.slide = true; // running + swipe DOWN = the SLIDE TACKLE
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
+    else if (side === 'R' && weapon() === 'grenade' && nadeShown && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
+    else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
+    else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
+    p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
+  }
+}
+cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+// keyboard + mouse (laptop testing)
+const keys = {};
+let mouse = { x: 0, y: 0, active: false, down: false };
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyV' && !player.grounded) input.slam = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
+addEventListener('wheel', e => { if (!e.ctrlKey) swapTo(wpn + (e.deltaY > 0 ? 1 : -1)); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+// MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the
+// thumb last lifted, and with both pads up he turned to face it -- "he always reverts to the same direction". Any touch turns it off.
+cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { mouse.active = false; mouse.down = false; } }, true);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; audio(); if (e.button === 2) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') { if (TPS.lock) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1); else throwReq.set(0, 0, 2); } } mouse.active = true; });
+addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) mouse.down = false; });
+document.getElementById('reset').addEventListener('click', () => buildLevel());
+// DESKTOP + GAMEPAD (build 97, his: "on the computer the camera needs to follow the mouse... a typical third person shooter... with game pad
+// the cursor would stay center; map it like KORAJIN"). TPS mode = the mouse is LOCKED (click the game) or a gamepad is in use: an over-the-
+// shoulder camera turned by the mouse / right stick (yaw + pitch), a crosshair in the middle, she faces where the camera looks while
+// aiming or shooting. A touch on the screen hands control back to the phone layout. Esc frees the mouse.
+//   MOUSE / KEYS: move WASD, look mouse, fire LMB, aim RMB, jump Space, dodge Shift / Q, slide C, slam V (air), melee F, down shot X (air),
+//                 weapons 1-5 / wheel / E, grenade = its slot + LMB (thrown at the crosshair, further the higher you look)
+//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the slam), next weapon Y / RB,
+//                 previous LB, slide R3 (running), down shot LT+RT in the air... d-pad left / right = weapons too
+const TPS = { on: false, pad: false, lock: false, pitch: .18, sensX: .0026, sensY: .0022, padX: 2.6, padY: 1.8, dist: 4.6, side: .62, hgt: 1.55, aimD: 30 };
+const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.appendChild(xhair);
+const GP = { prev: [], idx: -1 };
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
+document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
+addEventListener('mousemove', e => { if (!TPS.lock) return; camYaw -= e.movementX * TPS.sensX; TPS.pitch = clamp(TPS.pitch + e.movementY * TPS.sensY, -.55, 1.15); });
+addEventListener('pointerdown', e => { if (TPS.lock && e.pointerType === 'mouse' && e.button === 2) mouse.aim = true; });
+addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 2) mouse.aim = false; });
+cv.addEventListener('touchstart', () => { TPS.pad = false; }, { passive: true });
+function readPad() {
+  const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads0) if (p && p.connected) { g = p; break; }
+  if (!g) return null;
+  const ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; };
+  const bt = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), btv = i => g.buttons[i] ? g.buttons[i].value : 0;
+  const was = GP.prev, now = []; for (let i = 0; i < g.buttons.length; i++) now[i] = bt(i); GP.prev = now; const hit = i => now[i] && !was[i];
+  const any = now.some(Boolean) || g.axes.some(v => Math.abs(v) > .3); if (any && !TPS.pad) { TPS.pad = true; }
+  return { lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), lt: btv(6), rt: btv(7), hit, held: i => now[i] };
+}
+
+function readInput() {
+  input.downShot = false;
+  input.move.set(pads.L.x, -pads.L.y);
+  const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const ky = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  if (kx || ky) input.move.set(kx, ky).normalize();
+  if (input.move.length() > 1) input.move.normalize();
+  const rl = Math.hypot(pads.R.x, pads.R.y);
+  const now = performance.now();
+  if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
+  input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();
+  if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
+  input.turn = 0;
+  if (CTRL.mode === 'orbit') {
+    // KORAJIN'S RIGHT STICK: sideways TURNS THE CAMERA (rate, curved, dead zone), held UP aims straight down the camera and fires;
+    // up + sideways = aim while turning. Flick = pickaxe and tap = jump are unchanged.
+    const rx = pads.R.x, up = -pads.R.y, ax = Math.abs(rx);
+    input.turn = ax > CTRL.dead ? Math.sign(rx) * Math.pow((ax - CTRL.dead) / (1 - CTRL.dead), CTRL.curve) : 0;
+    // (build 173, his: "pulling the grenade and tilting left / right she turns but the camera doesn't follow"): bombs aim LIKE THE GUNS --
+    // sideways turns the camera (she turns with it), the throw goes down the camera line, the push up sets the distance
+    input.aiming = up > CTRL.upAt; input.aim.set(0, 1);
+    if (nadeShown && Math.hypot(rx, up) > .3) { input.aiming = true; input.aim.set(0, 1); } // (build 173) straight down the camera; the camera turn steers it
+    if (up > FIRE.at) { if (!pads.R.outT2) pads.R.outT2 = now; } else if (up < FIRE.at - .1) pads.R.outT2 = 0;
+    input.firing = up > FIRE.at && pads.R.outT2 && now - pads.R.outT2 > FIRE.wait && isGun();
+    // DOWN SHOT: in the air, the stick HELD down (past FIRE.at for DOWN.wait ms -- a flick is over sooner and stays the pickaxe)
+    if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
+    input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
+  }
+  if (keys.KeyX && !player.grounded && isGun()) input.downShot = true;
+  if (keys.KeyJ) input.turn = -1; if (keys.KeyL) input.turn = 1;
+  if (mouse.active && pads.R.id === null && isGun()) input.firing = input.firing || mouse.down;
+  // TPS: the mouse (locked) / the gamepad
+  input.tpsAim = false;
+  if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; }
+  const g = readPad();
+  if (g && TPS.pad) {
+    const dt = player.dtLast || .016;
+    if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
+    camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15);
+    input.tpsAim = g.lt > .3 || g.rt > .3; if (isGun()) input.firing = g.rt > .4;
+    if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
+    if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; }
+    if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
+    if (g.hit(2)) { if (!player.grounded) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
+    if (g.hit(11) && player.grounded) input.slide = true;
+    if (g.hit(3) || g.hit(5) || g.hit(15)) swapTo(wpn + 1); if (g.hit(4) || g.hit(14)) swapTo(wpn - 1);
+    if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
+  }
+  TPS.on = TPS.lock || TPS.pad; xhair.classList.toggle('on', TPS.on && !selecting);
+}
+

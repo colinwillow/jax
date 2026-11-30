@@ -1,0 +1,511 @@
+// ---------------------------------------------------------------- SKYP PADS (build 165, his: "floating platforms with jets on them so you have to
+// figure out how to get up to them"). A ROUTE of 4-6 hex platforms climbs from a launch spot: each a step of 3.5-5 m across and 2.4-3.3 m up (a
+// double jump, the AIR HANG + boot jets, or the jetpack / a rocket jump for the long ones), the first 3 m up. Every platform hovers on THREE JETS
+// (flames + sparks out of the nozzles, a cyan ring underneath) and bobs; every other one SLIDES back and forth and carries her. The TOP one holds
+// a POWER CACHE (a spinning crystal): land on it = a burst of power + bomb charges. Colliders are live STATIC boxes moved each frame; a route
+// avoids the chunk's blocks (a platform that would sit in a building is raised until it is clear).
+const SKYP = { hp: 4, back: 25, r: 1.6, th: .4, first: 3, step: [3.5, 5], rise: [2.4, 3.3], n: [4, 6], slide: 2.4, period: 7 };
+const skyPads = [];
+const SKYM = { deck: new THREE.MeshStandardMaterial({ color: 0x3a3646, roughness: .45, metalness: .5 }), rim: new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .35, metalness: .7, emissive: new THREE.Color(.25, .14, 0) }),
+  ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.8, 2.4), toneMapped: false }), noz: new THREE.MeshStandardMaterial({ color: 0x22202a, roughness: .4, metalness: .8 }) };
+const SKYG = { deck: new THREE.CylinderGeometry(SKYP.r, SKYP.r * .85, SKYP.th, 6), rim: new THREE.CylinderGeometry(SKYP.r + .06, SKYP.r + .06, .09, 6), ring: new THREE.TorusGeometry(SKYP.r * .62, .05, 6, 24), noz: new THREE.CylinderGeometry(.13, .2, .35, 8) };
+SKYG.ring.rotateX(Math.PI / 2);
+function skyRoute(x, z, R) {
+  const n = SKYP.n[0] + Math.floor(R() * (SKYP.n[1] - SKYP.n[0] + 1)); let a = R() * 6.28, px = x, pz = z, py = SKYP.first; const made = [];
+  for (let q = 0; q < n; q++) {
+    if (q) { a += between(R, -.9, .9); const d = between(R, ...SKYP.step); px += Math.cos(a) * d; pz += Math.sin(a) * d; py += between(R, ...SKYP.rise); }
+    { const clear = (x, y, zz) => { overlaps(x - SKYP.r, y - .6, zz - SKYP.r, x + SKYP.r, y + 2.4, zz + SKYP.r, GOV); return !GOV.length; };
+      let ok = clear(px, py, pz); // blocked: slide sideways first (keeps the climb reachable), only then rise
+      for (let t = 1; !ok && t <= 8; t++) { const aa = a + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * .8, d = 2 + Math.ceil(t / 2) * 1.5, nx = px + Math.cos(aa) * d, nz = pz + Math.sin(aa) * d; if (clear(nx, py, nz)) { px = nx; pz = nz; ok = true; } }
+      for (let t = 0; !ok && t < 6; t++) { py += 2.5; ok = clear(px, py, pz); } }
+    const g = new THREE.Group(), deck = new THREE.Mesh(SKYG.deck, SKYM.deck), rim = new THREE.Mesh(SKYG.rim, SKYM.rim), ring = new THREE.Mesh(SKYG.ring, SKYM.ring);
+    rim.position.y = SKYP.th / 2; ring.position.y = -SKYP.th / 2 - .02; g.add(deck, rim, ring); const noz = [];
+    for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(SKYG.noz, SKYM.noz), aa = k / 3 * 6.283; m.position.set(Math.cos(aa) * SKYP.r * .55, -SKYP.th / 2 - .15, Math.sin(aa) * SKYP.r * .55); g.add(m); noz.push(m); }
+    deck.castShadow = true; deck.receiveShadow = true; g.position.set(px, py, pz); scene.add(g);
+    const st = { min: new THREE.Vector3(), max: new THREE.Vector3(), m: null, sky: 1 }; STATIC.push(st);
+    const P = { g, st, noz, home: new THREE.Vector3(px, py, pz), ph: R() * 6.28, slide: q % 2 === 1 ? new THREE.Vector3(Math.cos(a + 1.57), 0, Math.sin(a + 1.57)) : null, ch: CUR, top: q === n - 1, prev: new THREE.Vector3(px, py, pz) };
+    if (P.top) { const gem = new THREE.Mesh(coreGemGeo(), new THREE.ShaderMaterial({ uniforms: { uT: GLOWU.uGT, uGlow: { value: .7 } }, vertexShader: CRYSTAL_VS, fragmentShader: CRYSTAL_FS, toneMapped: false }));
+      gem.scale.setScalar(1.3); gem.position.y = SKYP.th / 2 + 1.1; g.add(gem); P.gem = gem; }
+    skyPads.push(P); made.push(P); (CUR.skies = CUR.skies || []).push(P); }
+  return made; }
+const _sk = new THREE.Vector3();
+function updateSky(dt) { const Pl = player;
+  for (const P of skyPads) { if (P.broken) continue; P.prev.copy(P.g.position);
+    const t = clock + P.ph; P.g.position.copy(P.home); P.g.position.y += Math.sin(t * .9) * .22;
+    if (P.slide) P.g.position.addScaledVector(P.slide, Math.sin(t * 6.283 / SKYP.period) * SKYP.slide);
+    P.g.rotation.y += dt * .15;
+    const p = P.g.position; P.st.min.set(p.x - SKYP.r * .9, p.y - SKYP.th / 2, p.z - SKYP.r * .9); P.st.max.set(p.x + SKYP.r * .9, p.y + SKYP.th / 2, p.z + SKYP.r * .9);
+    // she rides it: standing on top, take its motion
+    const on = Pl.grounded && Math.abs(Pl.pos.y - P.st.max.y) < .15 && Pl.pos.x > P.st.min.x && Pl.pos.x < P.st.max.x && Pl.pos.z > P.st.min.z && Pl.pos.z < P.st.max.z;
+    if (on) { Pl.pos.x += p.x - P.prev.x; Pl.pos.z += p.z - P.prev.z; Pl.pos.y = P.st.max.y;
+      if (P.top && !P.claimed) { P.claimed = true; powerBurst(p.clone().setY(p.y + 1.2), 30); setCharges(pickOf(Math.random, ['plasma', 'cluster', 'vortex'])); sfxSet('powerup', .8, 1, 1.1) || sfxPickup(); if (P.gem) P.gem.visible = false; } }
+    if (P.gem && !P.claimed) P.gem.rotation.y += dt * 1.3;
+    // the jets (only near her)
+    if (p.distanceTo(Pl.pos) < 34) for (const nz of P.noz) { if (Math.random() < .5) { nz.getWorldPosition(_sk); _sk.y -= .2;
+        puff(_sk, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.14, .24), .12, .03, 0xd8f8ff, 0x30a0ff, true, 1, 3); } }
+  } }
+// (build 171, his: "these platforms should be destructible"): every pad has SKYP.hp; shots chip it, a blast in reach takes 3; at 0 it BREAKS --
+// gold + dark chunks, a plasma burst, its jets cut out -- and drops out of the route (she falls with it). It is rebuilt SKYP.back s later.
+function padHurt(P, dmg) { if (P.broken) return; P.hp = (P.hp ?? SKYP.hp) - dmg; P.g.position.y -= .06; sfxSet('imp_metal', .5, .9, 1.1);
+  if (P.hp > 0) return; P.broken = true; P.g.visible = false; const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const p = P.g.position;
+  for (let q = 0; q < 16; q++) spawnDebris(p.x + rand(-1.2, 1.2), p.y, p.z + rand(-1.2, 1.2), rand(-4, 4), rand(1, 6), rand(-4, 4), q % 3 ? 0x3a3646 : 0xd49a2a, rand(.15, .35), rand(2, 4), 12);
+  explode(p.clone(), 1.6, .7, .5, false, 'plasma'); sfxSet('clang', .7, .7, .85);
+  setTimeout(() => { if (!skyPads.includes(P)) return; P.broken = false; P.hp = SKYP.hp; P.g.visible = true; STATIC.push(P.st); }, SKYP.back * 1000); }
+function padAt(p, pad = .25) { for (const P of skyPads) { if (P.broken) continue; const a = P.st.min, b = P.st.max; if (p.x > a.x - pad && p.x < b.x + pad && p.y > a.y - pad - .4 && p.y < b.y + pad && p.z > a.z - pad && p.z < b.z + pad) return P; } return null; }
+function skyUnload(ch) { for (const P of ch.skies || []) { scene.remove(P.g); const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const j = skyPads.indexOf(P); if (j >= 0) skyPads.splice(j, 1); } }
+function updateGolems(dt) {
+  const P = player;
+  for (const G of [...golems]) {
+    if (!G.alive || G.robot || G.kasa || G.wasp) continue;
+    G.t += dt;
+    if (G.drop > 0) { // falling in from the sky
+      G.drop -= dt; const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y);
+      G.pos.y = Math.max(floor, G.pos.y - dt * 24);
+      if (G.pos.y <= floor + .01 && G.drop > 0) { G.drop = 0; shake = Math.max(shake, .08); puff(G.pos.clone(), new THREE.Vector3(0, .5, 0), .7, .4, 1.4, 0xcfc4b0, 0x9a907f, false, .5, 2); }
+      continue;
+    }
+    const dx = P.pos.x - G.pos.x, dz = P.pos.z - G.pos.z, d = Math.hypot(dx, dz);
+    G.state = d < GOLEM.see && !selecting ? 'chase' : 'wander';
+    let want = 0, wyaw = G.yaw;
+    if (G.state === 'chase') { wyaw = Math.atan2(dx, dz); want = d > GOLEM.reach * .8 ? GOLEM.speed : 0; }
+    else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } wyaw = G.wdir; want = G.idle ? 0 : GOLEM.speed * .4; }
+    let dy = wyaw - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += dy * (1 - Math.exp(-6 * dt));
+    if (G.grounded) { G.vel.x = damp(G.vel.x, Math.sin(G.yaw) * want, 8, dt); G.vel.z = damp(G.vel.z, Math.cos(G.yaw) * want, 8, dt); }
+    G.vel.y -= 24 * dt;
+    // move, sliding on walls; a low block is hopped
+    const nx = G.pos.x + G.vel.x * dt, nz = G.pos.z + G.vel.z * dt;
+    const hop = G.mech ? 0 : 6; // (build 144) mechs do not hop: blocked = they turn and go round
+    if (!golemBlocked(nx, G.pos.y, G.pos.z)) G.pos.x = nx; else if (hop && G.grounded && !golemBlocked(nx, G.pos.y + .6, G.pos.z)) G.vel.y = hop; else { G.vel.x = 0; G.wdir += 2; }
+    if (!golemBlocked(G.pos.x, G.pos.y, nz)) G.pos.z = nz; else if (hop && G.grounded && !golemBlocked(G.pos.x, G.pos.y + .6, nz)) G.vel.y = hop; else { G.vel.z = 0; G.wdir += 2; }
+    G.pos.y += G.vel.y * dt;
+    const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y + .3);
+    let top = floor; overlaps(G.pos.x - GOLEM.half, G.pos.y, G.pos.z - GOLEM.half, G.pos.x + GOLEM.half, G.pos.y + .5, G.pos.z + GOLEM.half, GOV);
+    for (let o = 0; o < GOV.length; o += 6) if (GOV[o + 4] <= G.pos.y + .55) top = Math.max(top, GOV[o + 4]);
+    if (G.pos.y <= top) { G.pos.y = top; G.vel.y = 0; G.grounded = true; } else G.grounded = false;
+    if (G.mech) mechThink(G, dt, d, dx, dz);
+    // the shove
+    G.cd -= dt;
+    if (G.state === 'chase' && d < GOLEM.reach && Math.abs(P.pos.y - G.pos.y) < 1.2 && G.cd <= 0 && !P.kd) {
+      G.cd = GOLEM.cd; G.lunge = .25;
+      P.vel.x += dx / (d || 1) * GOLEM.shove; P.vel.z += dz / (d || 1) * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
+      shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1);
+      if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), [1.6, .6, 2], { drag: 3 }); sfxSet('plasmaHit', .6, 1, 1.2); } // the PLASMA PUNCH
+    }
+    // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
+    const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
+    G.lunge = Math.max(0, (G.lunge || 0) - dt);
+    // THE FLINCH (his, build 54: "no hit animations"): a hit rocks it back AWAY from the shot and it springs upright again
+    G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); const fl = Math.sin(G.flinch * Math.PI) * G.flinch * .55, fd = G.flinchDir || 0;
+    { const fk = G.mech ? .35 : 1; G.m.rotation.set(G.lunge * .5 * fk - Math.cos(fd) * fl * fk, G.yaw, Math.sin(fd) * fl * fk); }
+    golemPose(G, sp, dt);
+    G.flash = Math.max(0, G.flash - dt);
+    if (!G.mech) G.body.scale.setScalar(1 + G.flash * .8); // (build 172, his: "the robot shouldn't do the cute squash")
+    if (G.pos.y < -20) removeGolem(G);
+  }
+  // THEY DON'T STACK INTO EACH OTHER (his, build 55): any two golems closer than GOLEM.space shove apart, half each, softly (a body width
+  // per ~.15 s), never into a wall; a tiny nudge when they sit exactly on top of each other
+  for (let a = 0; a < golems.length; a++) for (let c = a + 1; c < golems.length; c++) {
+    const A = golems[a], C = golems[c]; if (!A.alive || !C.alive || A.drop > 0 || C.drop > 0 || Math.abs(A.pos.y - C.pos.y) > 1.2) continue;
+    let dx = C.pos.x - A.pos.x, dz = C.pos.z - A.pos.z, d = Math.hypot(dx, dz);
+    if (d >= GOLEM.space) continue; if (d < 1e-3) { dx = Math.random() - .5; dz = Math.random() - .5; d = Math.hypot(dx, dz); }
+    const push = Math.min(GOLEM.space - d, 6 * dt) / 2, ux = dx / d * push, uz = dz / d * push;
+    if (!golemBlocked(A.pos.x - ux, A.pos.y, A.pos.z - uz)) { A.pos.x -= ux; A.pos.z -= uz; }
+    if (!golemBlocked(C.pos.x + ux, C.pos.y, C.pos.z + uz)) { C.pos.x += ux; C.pos.z += uz; }
+  }
+}
+
+// ---------------------------------------------------------------- NIGHT LIGHTS: lamp posts, burning barrels, the gun light, glowing eyes.
+// A POOL of real PointLights made at boot (intensity 0 by day -- adding a light later recompiles every material: Korajin's torch rule), handed each
+// frame to the light sources nearest him. The lamps' glass and the flames are HDR emissive so the bloom picks them up.
+const NL = { pool: 4, dist: 13, lampI: 10, fireI: 12, gunI: 5 };
+const NLIGHTS = []; for (let i = 0; i < NL.pool; i++) { const L = new THREE.PointLight(0xffb060, 0, NL.dist, 1.8); scene.add(L); NLIGHTS.push(L); }
+const LAMPS = [];
+const LAMP_HOME = [[-3, -4], [3, -4], [-10, 8], [9, 3], [-6, 22], [14, 18], [1, -20], [-16, -8]];
+const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: .6, metalness: .4 });
+const lampGlassMat = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: .2, roughness: .4 });
+const lampGeo = { post: new THREE.CylinderGeometry(.07, .1, 3, 8), arm: new THREE.BoxGeometry(.6, .08, .08), glass: new THREE.CylinderGeometry(.16, .12, .34, 8), cap: new THREE.ConeGeometry(.24, .16, 8) };
+function addLamp(x, z) {
+  const y = groundUnder(x, z, 40), g = new THREE.Group();
+  const post = new THREE.Mesh(lampGeo.post, lampPostMat); post.position.y = 1.5; post.castShadow = true;
+  const arm = new THREE.Mesh(lampGeo.arm, lampPostMat); arm.position.set(.25, 2.9, 0);
+  const glass = new THREE.Mesh(lampGeo.glass, lampGlassMat); glass.position.set(.5, 2.68, 0);
+  const cap = new THREE.Mesh(lampGeo.cap, lampPostMat); cap.position.set(.5, 2.92, 0);
+  g.add(post, arm, glass, cap); g.position.set(x, y, z); g.rotation.y = rand(0, 6.28); scene.add(g);
+  const L = { g, pos: new THREE.Vector3(), col: 0xffb060, k: NL.lampI, ph: rand(0, 9) };
+  glass.getWorldPosition(L.pos); g.updateMatrixWorld(true); glass.getWorldPosition(L.pos);
+  LAMPS.push(L); if (CUR) CUR.lamps.push(L); return L;
+}
+function removeLamp(L) { scene.remove(L.g); const i = LAMPS.indexOf(L); if (i >= 0) LAMPS.splice(i, 1); }
+const CRYSTALS = [];
+const crystalMat = new THREE.MeshStandardMaterial({ color: 0x9effe6, emissive: 0x3fe6c0, emissiveIntensity: .35, roughness: .3, metalness: .1, flatShading: true });
+const crystalGeo = new THREE.OctahedronGeometry(.5, 0); crystalGeo.scale(.55, 1.6, .55);
+function addCrystals(x, z) { // a grounded CLUSTER (never a lone floating diamond): a big one, two leaning ones, little ones at the foot
+  const y = groundUnder(x, z, 40), g = new THREE.Group();
+  for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(crystalGeo, crystalMat), s = i === 0 ? 1.1 : rand(.35, .75);
+    c.scale.setScalar(s); c.position.set(i ? rand(-.6, .6) : 0, .55 * s * 1.2 - .15, i ? rand(-.6, .6) : 0); c.rotation.set(i ? rand(-.5, .5) : 0, rand(0, 6), i ? rand(-.5, .5) : 0); c.castShadow = true; g.add(c); }
+  g.position.set(x, y, z); scene.add(g);
+  const C = { g, pos: new THREE.Vector3(x, y + 1, z), col: 0x5fffd0, k: 7, ph: rand(0, 9) }; CRYSTALS.push(C); if (CUR) CUR.crystals.push(C); return C;
+}
+function removeCrystals(C) { scene.remove(C.g); const i = CRYSTALS.indexOf(C); if (i >= 0) CRYSTALS.splice(i, 1); }
+const CRYSTAL_HOME = [[-20, 14], [18, -12], [-12, -22], [26, 10]];
+const _nlc = [];
+function updateNightLights(dt) {
+  const f = TIME.f, P = player;
+  lampGlassMat.emissiveIntensity = .15 + 4.5 * f;
+  crystalMat.emissiveIntensity = .35 + 3.2 * f + .4 * Math.sin(clock * 1.3);
+  gunLight.intensity = NL.gunI * f * (launcher.visible ? 1 : 0);
+  if (launcher.visible) { launcher.updateMatrixWorld(true); gunLight.position.set(0, .12, .7).applyMatrix4(launcher.matrixWorld); }
+  eyeMat.color.setRGB(1 + 2.5 * f, .69 * (1 + 2.5 * f), .19 * (1 + 2.5 * f));
+  barrelBand.emissiveIntensity = 1.2 + 2.5 * f;
+  _nlc.length = 0;
+  if (f > .03) {
+    for (const L of LAMPS) _nlc.push([L.pos.distanceToSquared(P.pos), L.pos, L.col, L.k * (.92 + .08 * Math.sin(clock * 9 + L.ph))]);
+    for (const C of CRYSTALS) _nlc.push([C.pos.distanceToSquared(P.pos), C.pos, C.col, C.k * (.8 + .2 * Math.sin(clock * 1.6 + C.ph))]);
+    // BURNING BARRELS at night: a flame on top (pooled puffs) and a flickering light
+    for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(P.pos); if (d2 > 900) continue;
+      const fl = .8 + .2 * Math.sin(clock * 17 + b.pos.x) * Math.sin(clock * 11 + b.pos.z);
+      if (Math.random() < dt * 22 * f) puff(_v.set(b.pos.x + rand(-.15, .15), b.pos.y + .6, b.pos.z + rand(-.15, .15)), new THREE.Vector3(rand(-.2, .2), rand(1.2, 2.2), rand(-.2, .2)), rand(.35, .6), .32, .08, 0xffe080, 0xff4010, true, 1, 1.2, 1.5);
+      if (Math.random() < dt * 5 * f) puff(_v.set(b.pos.x, b.pos.y + 1.1, b.pos.z), new THREE.Vector3(rand(-.3, .3), rand(1, 1.6), rand(-.3, .3)), rand(1.4, 2.2), .25, 1.1, 0x5a5048, 0x2c2a28, false, .45, .6, .4);
+      _nlc.push([d2, b.pos.clone().setY(b.pos.y + .9), 0xff7a28, NL.fireI * fl]); }
+    _nlc.sort((a, b) => a[0] - b[0]);
+  }
+  for (let i = 0; i < NLIGHTS.length; i++) { const L = NLIGHTS[i], c = _nlc[i];
+    if (c) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * f; } else L.intensity = 0; }
+}
+
+// ---------------------------------------------------------------- FLYING SAUCERS: drifting overhead, wobbling, a ring of blinking lights under
+// the rim, a glowing glass dome, and now and then a TRACTOR BEAM sweeping the ground. They keep to a ring round him so there are always a few up.
+const SAUCER = { n: 0, alt: [16, 30], ring: [18, 60] };
+const saucers = [];
+{
+  const hull = new THREE.MeshStandardMaterial({ color: 0x8e96a6, roughness: .35, metalness: .7 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x7affe6, emissive: 0x35ffd8, emissiveIntensity: 1.6, roughness: .2, transparent: true, opacity: .85 });
+  const lit = [0xff3ad0, 0x35fff0, 0xfff07a].map(c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(3) }));
+  const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6affe0).multiplyScalar(.7), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const discG = new THREE.SphereGeometry(2.4, 24, 10); discG.scale(1, .26, 1);
+  const domeG = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const bulbG = new THREE.SphereGeometry(.14, 6, 4);
+  for (let i = 0; i < SAUCER.n; i++) {
+    const g = new THREE.Group(), disc = new THREE.Mesh(discG, hull); disc.castShadow = true;
+    const dome = new THREE.Mesh(domeG, glass); dome.position.y = .35; dome.scale.set(1, .85, 1);
+    g.add(disc, dome);
+    const bulbs = [];
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, b = new THREE.Mesh(bulbG, lit[k % 3]); b.position.set(Math.cos(a) * 2.1, -.2, Math.sin(a) * 2.1); g.add(b); bulbs.push(b); }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.6, 5, 1, 24, 1, true), beamMat.clone()); beam.position.y = -.5; g.add(beam);
+    scene.add(g);
+    saucers.push({ g, bulbs, beam, a: Math.random() * 6.28, r: SAUCER.ring[0] + Math.random() * (SAUCER.ring[1] - SAUCER.ring[0]), y: SAUCER.alt[0] + Math.random() * (SAUCER.alt[1] - SAUCER.alt[0]),
+      sp: (.04 + Math.random() * .06) * (Math.random() < .5 ? -1 : 1), ph: Math.random() * 9, beamT: 0, cx: 0, cz: 0 });
+  }
+}
+function updateSaucers(dt) {
+  const P = player;
+  for (const S of saucers) {
+    S.a += S.sp * dt; S.ph += dt;
+    S.cx = damp(S.cx, P.pos.x, .15, dt); S.cz = damp(S.cz, P.pos.z, .15, dt); // the ring drifts after him, slowly
+    S.g.position.set(S.cx + Math.cos(S.a) * S.r, S.y + Math.sin(S.ph * .7) * 1.2, S.cz + Math.sin(S.a) * S.r);
+    S.g.rotation.set(Math.sin(S.ph * 1.1) * .08, S.ph * .6, Math.cos(S.ph * .9) * .08);
+    S.bulbs.forEach((b, k) => { b.visible = Math.sin(S.ph * 6 - k * .9) > -.2; });
+    // a TRACTOR BEAM now and then: grows down to the ground, holds, withdraws
+    if (S.beamT <= 0 && Math.random() < dt * .06) S.beamT = 5;
+    S.beamT -= dt; const k = S.beamT > 0 ? Math.min(1, Math.min(S.beamT, 5 - S.beamT) / .8) : 0;
+    const h = S.g.position.y - groundUnder(S.g.position.x, S.g.position.z, 60);
+    S.beam.scale.set(1, Math.max(.01, h * k), 1); S.beam.position.y = -.5 - h * k / 2; S.beam.material.opacity = .28 * k; S.beam.visible = k > .01;
+  }
+}
+
+// ---------------------------------------------------------------- rockets
+const rockets = [];
+const rocketGeo = new THREE.CylinderGeometry(.07, .09, .55, 8); rocketGeo.rotateX(Math.PI / 2);
+const rocketMat = new THREE.MeshStandardMaterial({ color: 0x4e5a3a, roughness: .6, metalness: .3 });
+const noseGeo = new THREE.ConeGeometry(.09, .22, 8); noseGeo.rotateX(Math.PI / 2); noseGeo.translate(0, 0, .38);
+const noseMat = new THREE.MeshStandardMaterial({ color: 0x8b8f80, roughness: .4, metalness: .6 });
+function fireRocket(from, dir, launch = 1) {
+  const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat));
+  m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
+  rockets.push({ m, v: dir.clone().multiplyScalar(26), age: 0, launch });
+  // back-blast + muzzle
+  for (let i = 0; i < 6; i++) puff(from.clone().addScaledVector(dir, -1.2), dir.clone().multiplyScalar(-rand(3, 7)).add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), rand(.5, .9), .3, 1.1, 0xbdb6aa, 0x777068, false, .6, 2.5, .8);
+  puff(from, dir.clone().multiplyScalar(2), .12, .35, .6, 0xffe9a0, 0xff7020, true);
+  sfxLaunch();
+}
+function solidAt(p) {
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return true;
+  if (p.y <= 0) return true;
+  if (cellAt(p.x, p.y, p.z)) return true;
+  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
+  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return true; }
+  return false;
+}
+const _step = new THREE.Vector3();
+function updateRockets(dt) {
+  for (let r = rockets.length - 1; r >= 0; r--) {
+    const R = rockets[r]; R.age += dt;
+    R.v.multiplyScalar(1 + dt * .9); // a little acceleration -- the motor
+    const dist = R.v.length() * dt, n = Math.ceil(dist / .2);
+    _step.copy(R.v).multiplyScalar(dt / n);
+    let hit = false;
+    for (let s = 0; s < n && !hit; s++) {
+      R.m.position.add(_step);
+      if (solidAt(R.m.position)) { R.m.position.sub(_step); hit = true; }
+    }
+    if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1), .18, .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
+    puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true);
+    if (hit || R.age > 3) {
+      explode(R.m.position.clone(), 2.3, 1, R.launch);
+      scene.remove(R.m); rockets.splice(r, 1);
+    }
+  }
+  for (const b of barrels) {
+    if (!b.alive || b.fuse < 0) continue;
+    b.fuse -= dt;
+    if (b.fuse <= 0) { b.alive = false; scene.remove(b.m); explode(b.pos.clone(), 3.2, 1.35, 1, true);
+      for (let i = 0; i < 6; i++) spawnDebris(b.pos.x, b.pos.y, b.pos.z, rand(-8, 8), rand(6, 14), rand(-8, 8), i % 2 ? 0xc2311f : 0x3a3a3a, rand(.15, .3), 4, 14); }
+  }
+}
+
+// ---------------------------------------------------------------- FIRE (build 126, his: "borrow the fire sprites from KORAJIN so we can do actual fire in the
+// barrels"): Korajin's flame flipbook (images/fire_sprites_01 -> textures/fire_sheet.webp, 4 x 4: a tongue flares, curls and burns out over its life) on
+// ONE points system (every fire in the level = 1 draw). Every barrel burns in its open top; a lit fuse makes it ROAR; the fires light the ground (GI).
+const FLAME = { max: 700, n: 0, i: 0, rate: 16, fuseRate: 70, life: [.6, 1.0], size: [.55, .95] };
+{ const N = FLAME.max, geo = new THREE.BufferGeometry();
+  FLAME.pos = new Float32Array(N * 3); FLAME.siz = new Float32Array(N); FLAME.frm = new Float32Array(N); FLAME.alp = new Float32Array(N); FLAME.age = new Float32Array(N).fill(9); FLAME.lf = new Float32Array(N).fill(1); FLAME.vy = new Float32Array(N); FLAME.vx = new Float32Array(N); FLAME.vz = new Float32Array(N); FLAME.s0 = new Float32Array(N);
+  geo.setAttribute('position', new THREE.BufferAttribute(FLAME.pos, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(FLAME.siz, 1)); geo.setAttribute('aFrame', new THREE.BufferAttribute(FLAME.frm, 1)); geo.setAttribute('aAlpha', new THREE.BufferAttribute(FLAME.alp, 1));
+  const tex = texL.load('./textures/fire_sheet.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+  FLAME.mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uScale: { value: 600 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute float aSize, aFrame, aAlpha; varying float vF, vA; uniform float uScale; void main() { vF = aFrame; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(.1, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D uMap; varying float vF, vA; void main() { if (vA <= .001) discard; float f = floor(vF); vec2 cell = vec2(mod(f, 4.), 3. - floor(f / 4.)); vec2 uv = (cell + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 4.; vec4 c = texture2D(uMap, uv); gl_FragColor = vec4(c.rgb * c.a * vA * 2.2, c.a * vA); }' });
+  FLAME.pts = new THREE.Points(geo, FLAME.mat); FLAME.pts.frustumCulled = false; FLAME.pts.renderOrder = 5; scene.add(FLAME.pts); }
+function fireEmit(x, y, z, k = 1, v = null) { const i = FLAME.i; FLAME.i = (FLAME.i + 1) % FLAME.max; // (build 174) v: a thrust velocity (a jet nozzle)
+  FLAME.pos[i * 3] = x + rand(-.12, .12); FLAME.pos[i * 3 + 1] = y; FLAME.pos[i * 3 + 2] = z + rand(-.12, .12); FLAME.age[i] = 0; FLAME.lf[i] = rand(FLAME.life[0], FLAME.life[1]) * (.8 + .4 * k);
+  FLAME.s0[i] = rand(FLAME.size[0], FLAME.size[1]) * k; FLAME.vy[i] = rand(.7, 1.3) * (.8 + .5 * k); FLAME.vx[i] = rand(-.15, .15); FLAME.vz[i] = rand(-.15, .15);
+  if (v) { FLAME.vx[i] = v.x; FLAME.vy[i] = v.y; FLAME.vz[i] = v.z; FLAME.lf[i] *= .35; } }
+function updateFire(dt) {
+  FLAME.mat.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan(camera.fov * Math.PI / 360);
+  for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(player.pos); if (d2 > 1600) continue;
+    const fuse = b.fuse >= 0, rate = fuse ? FLAME.fuseRate : FLAME.rate; b.fireAcc = (b.fireAcc || 0) + dt * rate;
+    while (b.fireAcc >= 1) { b.fireAcc--; fireEmit(b.pos.x, b.pos.y + .5, b.pos.z, fuse ? 1.6 : 1); } }
+  for (let i = 0; i < FLAME.max; i++) { if (FLAME.age[i] >= FLAME.lf[i]) { FLAME.alp[i] = 0; continue; } FLAME.age[i] += dt; const u = FLAME.age[i] / FLAME.lf[i];
+    FLAME.pos[i * 3] += FLAME.vx[i] * dt; FLAME.pos[i * 3 + 1] += FLAME.vy[i] * dt; FLAME.pos[i * 3 + 2] += FLAME.vz[i] * dt;
+    FLAME.frm[i] = Math.min(15.99, u * 16); FLAME.siz[i] = FLAME.s0[i] * (.7 + .5 * u); FLAME.alp[i] = Math.min(1, u * 8) * (1 - Math.max(0, u - .75) * 4); }
+  const g = FLAME.pts.geometry; for (const k of ['position', 'aSize', 'aFrame', 'aAlpha']) g.attributes[k].needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- grenades
+const grenades = [];
+const nadeGeo = new THREE.SphereGeometry(.13, 12, 9); nadeGeo.scale(1, 1.2, 1);
+const nadeMat = new THREE.MeshStandardMaterial({ color: 0x3f4a2c, roughness: .6, metalness: .3 });
+const nadeLed = new THREE.MeshBasicMaterial({ color: 0xff2a10 });
+const NADE_G = 24;
+// THE THROW GUIDE (his, build 61: "the arc feels cheap... a white dash line... glitches when you go higher and lower... something more
+// stylized that shows height and distance"): a glowing RIBBON (thin at the hand, fullest at the apex, soft beads flowing toward the
+// target), its SHADOW on the ground beneath (the gap between them IS the height), and a RETICLE on the ground the size of the real blast
+// (3 m) -- turning segments, a pulse. The landing height glides onto ledges instead of snapping (no more jumping arc).
+const NG = { n: 48, w: .085, beadLen: .55, beadSpeed: 1.6, col: new THREE.Color(0x7dffd8), blast: 3.0 };
+function stripGeo(n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3));
+  const uv = new Float32Array(n * 4); for (let i = 0; i < n; i++) { uv[i * 4] = uv[i * 4 + 2] = i / (n - 1); uv[i * 4 + 1] = -1; uv[i * 4 + 3] = 1; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const ix = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix); return g; }
+const ribbonMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: { uT: { value: 0 }, uLen: { value: 10 }, uC: { value: NG.col } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform float uT, uLen; uniform vec3 uC; varying vec2 vUv;
+    void main(){ float edge = 1. - smoothstep(.35, 1., abs(vUv.y));                                   // soft sides
+      float s = vUv.x * uLen / ${NG.beadLen.toFixed(2)} - uT * ${NG.beadSpeed.toFixed(2)}; float f = fract(s);
+      float bead = smoothstep(0., .18, f) * (1. - smoothstep(.45, .7, f));                           // a soft pill every beadLen m, flowing
+      float a = edge * (.28 + .72 * bead) * smoothstep(0., .12, vUv.x) * (1. - smoothstep(.9, 1., vUv.x) * .6);
+      gl_FragColor = vec4(uC * (1.2 + bead * .8), a); }` });
+const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: {}, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'varying vec2 vUv; void main(){ float a = (1. - smoothstep(.2, 1., abs(vUv.y))) * smoothstep(0., .15, vUv.x) * .38; gl_FragColor = vec4(.02, .04, .08, a); }' });
+const ribbon = new THREE.Mesh(stripGeo(NG.n), ribbonMat), ribShadow = new THREE.Mesh(stripGeo(NG.n), shadowMat);
+for (const m of [ribbon, ribShadow]) { m.frustumCulled = false; m.visible = false; scene.add(m); } ribbon.renderOrder = 6; ribShadow.renderOrder = 4;
+const reticleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: { uT: { value: 0 }, uC: { value: NG.col } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform float uT; uniform vec3 uC; varying vec2 vUv;
+    void main(){ float r = length(vUv), a = atan(vUv.y, vUv.x);
+      float seg = step(.28, fract((a + uT * .5) / 6.2832 * 6.));                                     // the blast edge: six turning segments
+      float ring = (1. - smoothstep(.0, .035, abs(r - .93))) * seg;
+      float tick = (1. - smoothstep(.0, .02, abs(r - .8))) * step(.9, fract(a / 6.2832 * 24.)) * .6;  // fine inner ticks
+      float pulse = fract(uT * .9); float pr = (1. - smoothstep(0., .03, abs(r - pulse * .9))) * (1. - pulse) * .7;
+      float core = (1. - smoothstep(.05, .14, r)) + (1. - smoothstep(.0, .025, abs(r - .22))) * .8;
+      float fill = (1. - smoothstep(.6, .95, r)) * .06;
+      float v = ring + tick + pr + core + fill; if (r > 1.) v = 0.;
+      gl_FragColor = vec4(uC * 1.4, clamp(v, 0., 1.)); }` });
+const reticle = new THREE.Mesh(new THREE.PlaneGeometry(NG.blast * 2, NG.blast * 2), reticleMat);
+reticle.rotation.x = -Math.PI / 2; reticle.renderOrder = 5; reticle.visible = false; scene.add(reticle);
+const arc = ribbon, mark = reticle; // (old names, still read elsewhere)
+const _rc = new THREE.Vector3(), _rt = new THREE.Vector3(), _rs = new THREE.Vector3(), _rp = [];
+function drawGuide(from, vel, T, dt) {
+  const n = NG.n, pr = ribbon.geometry.attributes.position, ps = ribShadow.geometry.attributes.position;
+  for (let i = 0; i < n; i++) { const t = T * i / (n - 1); (_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t); }
+  let len = 0; for (let i = 1; i < n; i++) len += _rp[i].distanceTo(_rp[i - 1]);
+  camera.getWorldPosition(_rc);
+  for (let i = 0; i < n; i++) {
+    const p = _rp[i], q = _rp[Math.min(n - 1, i + 1)], o = _rp[Math.max(0, i - 1)], u = i / (n - 1);
+    _rt.subVectors(q, o).normalize(); _rs.subVectors(_rc, p).cross(_rt).normalize();
+    const w = NG.w * (.45 + .9 * Math.sin(Math.PI * Math.min(1, u * 1.15))); // thin at the hand, fullest near the apex
+    pr.setXYZ(i * 2, p.x - _rs.x * w, p.y - _rs.y * w, p.z - _rs.z * w); pr.setXYZ(i * 2 + 1, p.x + _rs.x * w, p.y + _rs.y * w, p.z + _rs.z * w);
+    const gy = groundUnder(p.x, p.z, p.y) + .035, sx = -_rt.z, sz = _rt.x, sl = Math.hypot(sx, sz) || 1, sw = .07 + .05 * u;
+    ps.setXYZ(i * 2, p.x - sx / sl * sw, gy, p.z - sz / sl * sw); ps.setXYZ(i * 2 + 1, p.x + sx / sl * sw, gy, p.z + sz / sl * sw);
+  }
+  pr.needsUpdate = ps.needsUpdate = true; ribbonMat.uniforms.uLen.value = len; ribbonMat.uniforms.uT.value += dt; reticleMat.uniforms.uT.value += dt;
+}
+const nadeTarget = new THREE.Vector3();
+let nadeCd = 0;
+function throwVel(from, to, out) { // a lob that lands on `to`: the flight is longer the further it goes
+  const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz), T = .45 + d * .055;
+  return out.set(dx / T, (to.y - from.y + .5 * NADE_G * T * T) / T, dz / T);
+}
+const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();
+const NADE_SMOOTH = 7; // how fast the landing ring follows the thumb (lower = more drag)
+const nadeOff = new THREE.Vector2(); let nadeShown = false, nadeY = 0;
+// THE RELEASE POINT: one fixed spot over her right shoulder -- the guide starts here and the grenade leaves from here (it used to start
+// from a guess while the real throw left the moving hand, so the arc never began where the grenade did)
+function handPos(out) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); return out.set(P.pos.x - fz * .22 + fx * .15, P.pos.y + 1.75, P.pos.z + fx * .22 + fz * .15); }
+function grenadeAim(dt, aimNow) {
+  nadeCd -= dt;
+  // (build 118, his: "back to equipping a bomb and throwing it with the right stick how it was -- I'm not feeling the down thing") the slingshot is gone:
+  // the GRENADE slot in the weapon pill, then the right stick UP aims (orbit; any push in twin aim), its push = distance, letting go throws
+  const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && (CTRL.mode === 'orbit' && !nadeShown ? -pads.R.y > .3 : Math.hypot(pads.R.x, Math.min(pads.R.y, 0)) > .3); // (build 152) up starts it; once shown, any push up-or-sideways holds it
+  const showMouse = weapon() === 'grenade' && mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null && aimNow;
+  if (showPad) { // stick push = distance, 3 .. 18 m, eased (fine control near), and the landing point DRAGS after the thumb
+    const push = CTRL.mode === 'orbit' ? Math.max(.31, -pads.R.y) : Math.hypot(pads.R.x, pads.R.y); // (build 173) the UP push = the distance; sideways only steers
+    const m = Math.pow(clamp((push - .3) / .7, 0, 1), 1.4), dist = 3 + m * 15;
+    const rx = aimW.x * dist, rz = aimW.z * dist;
+    if (!nadeShown) nadeOff.set(rx, rz); else { nadeOff.x = damp(nadeOff.x, rx, NADE_SMOOTH, dt); nadeOff.y = damp(nadeOff.y, rz, NADE_SMOOTH, dt); }
+    nadeTarget.set(P.pos.x + nadeOff.x, 0, P.pos.z + nadeOff.y);
+  } else if (showMouse) {
+    raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
+    plane.set(new THREE.Vector3(0, 1, 0), 0); raycaster.ray.intersectPlane(plane, nadeTarget);
+    const dx = nadeTarget.x - P.pos.x, dz = nadeTarget.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d > 20) { nadeTarget.x = P.pos.x + dx / d * 20; nadeTarget.z = P.pos.z + dz / d * 20; }
+  }
+  if (showPad || showMouse) {
+    nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+    const cTop = Math.max(floorBelow(nadeTarget.x, nadeTarget.z, 40), (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })()); // (build 173) every surface: blocks, street decks, sky pads, static boxes
+    nadeY = arc.visible ? damp(nadeY, cTop, 10, dt) : cTop; nadeTarget.y = nadeY; // glides onto a ledge, never snaps
+    handPos(_hand); throwVel(_hand, nadeTarget, _tv);
+    drawGuide(_hand, _tv, .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055, dt);
+    ribbon.visible = ribShadow.visible = true;
+    mark.position.set(nadeTarget.x, nadeTarget.y + .04, nadeTarget.z); mark.visible = true;
+  } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
+  const wasShown = nadeShown; nadeShown = showPad;
+  if (throwReq.z) {
+    const ok = weapon() === 'grenade' && nadeCd <= 0 && P.rollT <= 0;
+    if (ok && throwReq.z === 1 && wasShown) { // the pad came off: throw exactly where the (smoothed) arc was showing
+      nadeTarget.set(P.pos.x + nadeOff.x, nadeY, P.pos.z + nadeOff.y); // exactly the landing the guide showed
+      P.yaw = Math.atan2(nadeOff.x, nadeOff.y);
+    } else if (ok && throwReq.z === 2) { // (build 147) the QUICK TOSS: along the swipe (screen direction), onto the nearest enemy within 30 deg + 22 m that way, else 11 m out
+      const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).setY(0).normalize(); let best = null, bs = 0;
+      for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < 2 || d > 22) continue;
+        const c = (dx * dir.x + dz * dir.z) / d; if (c > .866 && c / d > bs) { bs = c / d; best = G; } }
+      if (best) nadeTarget.set(best.pos.x, groundUnder(best.pos.x, best.pos.z, best.pos.y + 1), best.pos.z);
+      else { nadeTarget.set(P.pos.x + dir.x * 11, 0, P.pos.z + dir.z * 11); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50); }
+      P.yaw = Math.atan2(nadeTarget.x - P.pos.x, nadeTarget.z - P.pos.z);
+    } else if (ok && throwReq.z === 1) { // a quick release that never showed an arc: from the stick
+      const m = clamp((Math.hypot(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
+      const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).normalize();
+      P.yaw = Math.atan2(dir.x, dir.z);
+      nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+    }
+    if (ok) { P.throwT = 0; P.nadePend = nadeTarget.clone(); nadeCd = throwReq.z === 2 ? .38 : .6; sfxWhoosh(); } // released at the throw's release frame (updateThrow)
+    throwReq.set(0, 0, 0);
+  }
+}
+// the grenade in his hand while cocked / mid-throw, and the release itself
+const handNade = new THREE.Mesh(nadeGeo, nadeMat); handNade.castShadow = true; handNade.visible = false; scene.add(handNade);
+// FOOT CONTACT: each toe's height above her feet, per frame -- a toe that was LIFTED (STEPS.up) and comes DOWN (STEPS.down) is a footfall:
+// the sound of the surface under it (a block by its family, a set piece = stone, the ground = grass), louder the faster she goes
+const STEPS = { up: .11, down: .055, gap: .16, vol: .42, feet: null, st: [1, 1], t: [0, 0] };
+function stepSurf(x, y, z) { const cl = cellAt(x, y - .15, z); if (cl) { const m = cellSurf(cl); return m === 'metal' ? 'metal' : m === 'wood' ? 'wood' : 'stone'; }
+  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && Math.abs(b.max.y - y) < .3) return 'stone'; return y > .05 ? 'stone' : 'grass'; }
+function updateSteps(dt) {
+  const P = player, rec = RECS[charId]; if (!rec || !model || selecting) return;
+  if (!rec.toes) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)ToeBase$/.test(o.name)) rec.toes.push(o); }); if (rec.toes.length < 2) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.toes.push(o); }); } }
+  const sp = Math.hypot(P.vel.x, P.vel.z), on = P.grounded && !P.kd && !P.mel && P.slideT <= 0 && P.rollT <= 0 && sp > .6;
+  rec.toes.forEach((b, i) => { STEPS.t[i] += dt; const y = b.getWorldPosition(_t).y - P.pos.y;
+    if (y > STEPS.up) STEPS.st[i] = 1;
+    else if (y < STEPS.down && STEPS.st[i] && on && STEPS.t[i] > STEPS.gap) { STEPS.st[i] = 0; STEPS.t[i] = 0; STEPS.n = (STEPS.n || 0) + 1;
+      sfxSet('step_' + stepSurf(_t.x, P.pos.y, _t.z), STEPS.vol * clamp(.35 + sp / RUN * .8, .35, 1.1), .92, 1.08); }
+    else if (y < STEPS.down) STEPS.st[i] = 0; });
+}
+function updateThrow(dt) {
+  const P = player;
+  const before = P.throwT; P.throwT += dt;
+  const hb = handBone();
+  const show = weapon() === 'grenade' && !!hb && (nadeShown || (P.throwT < THROW.relT));
+  handNade.visible = show && !selecting;
+  if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
+  if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
+    handPos(_hand); // from the guide's own start point, so it flies the arc that was shown
+    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); P.nadePend = null; nadeHud();
+  }
+}
+function throwGrenade(p, v, kind = null) {
+  let m, led = null;
+  if (kind && kind !== 'bomblet') { m = makeOrb(kind); m.scale.setScalar(.55); } // a POWER ORB flies as itself
+  else { m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true; led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
+    if (kind === 'bomblet') m.scale.setScalar(.6); }
+  m.position.copy(p); scene.add(m);
+  grenades.push({ m, led, v, kind, fuse: kind === 'bomblet' ? rand(.55, 1.0) : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
+  if (kind !== 'bomblet') sfxThrow();
+}
+// ---------------------------------------------------------------- POWER ORBS (his, build 64: "little power-up balls... single, double, triple...
+// designing the visual around what they do when they explode"): pick one up = your grenade slot holds that many charges of it (CHARGES);
+// a throw uses the next charge. fx_orbs.js draws them all as shader NOISE BALLS.
+const CHARGES = [];
+const STARCOLS = [[0xffc23a, 0xff3a7a, 0xffffff], [0x3affd0, 0x3a8aff, 0xffffff], [0xff5a2a, 0xffe03a], [0xc23aff, 0xff3ad2, 0xffffff], [0x7dff3a, 0x3affd0]];
+// [kind, x, z, floor y] -- the floor given where it is breakable cells (groundUnder sees only solid boxes): the tier top 2 m, the lookout 8 m
+const ORB_HOME = [['plasma', -4, -32], ['cluster', 5.5, -25.2, 2], ['vortex', 0, -22.5, 8], ['plasma', 8, -6], ['cluster', -10, 2]];
+const ORBS = ORB_HOME.map(([kind, x, z, fy]) => { const g = makeOrb(kind); const y = (fy ?? groundUnder(x, z, 40)) + .9; g.position.set(x, y, z); scene.add(g); return { g, kind, t: -1 }; });
+const PULLS = [];
+function setCharges(kind) { CHARGES.length = 0; for (let i = 0; i < ORB_KINDS[kind].charges; i++) CHARGES.push(kind); nadeHud(); }
+function nadeHud() {
+  const el = document.getElementById('nadeq'); if (!el) return;
+  const k = CHARGES[0]; el.textContent = k ? CHARGES.length : ''; el.style.background = k ? '#' + new THREE.Color(ORB_KINDS[k].a).getHexString() : 'transparent';
+  NG.col.set(k ? ORB_KINDS[k].a : 0x7dffd8); reticle.scale.setScalar(k ? ORB_KINDS[k].R / NG.blast : 1);
+}
+function updateOrbs(dt) {
+  const P = player;
+  for (const O of ORBS) {
+    if (O.t > 0) { O.t -= dt; if (O.t <= 0) O.g.visible = true; }
+    tickOrb(O.g, clock + O.g.position.x);
+    if (O.g.visible && P.pos.distanceTo(_v.copy(O.g.position).setY(O.g.position.y - .9)) < 1.2) {
+      O.g.visible = false; O.t = O.drop ? 1e9 : 25; if (O.drop) scene.remove(O.g); setCharges(O.kind); if (!sfxSet('powerup', .6)) sfxPickup();
+      for (let q = 0; q < 14; q++) puff(O.g.position.clone(), new THREE.Vector3(rand(-3, 3), rand(1, 5), rand(-3, 3)), rand(.3, .6), .1, .02, ORB_KINDS[O.kind].a, ORB_KINDS[O.kind].b, true, 1, 2);
+    }
+  }
+  // VORTEX pulls: golems, barrels and (gently) her drawn to the centre for the beat before it blows
+  for (let i = PULLS.length - 1; i >= 0; i--) { const V = PULLS[i]; V.t -= dt;
+    for (const G of golems) if (G.alive) { _a.subVectors(V.p, G.pos).setY(0); const d = _a.length(); if (d < 7 && d > .3) G.vel.addScaledVector(_a.normalize(), 22 * dt * (1 - d / 7)); }
+    _a.subVectors(V.p, P.pos).setY(0); { const d = _a.length(); if (d < 6 && d > .5 && !P.kd) P.vel.addScaledVector(_a.normalize(), 9 * dt * (1 - d / 6)); }
+    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8, false, 'boom', 'vortex'); sfxSet('boom', .7, .7, .8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
+  }
+  updateFX(dt);
+}
+function updateGrenades(dt) {
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const G = grenades[i], p = G.m.position;
+    G.fuse -= dt;
+    if (G.led) G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
+    G.v.y -= NADE_G * dt;
+    // move each axis on its own so a wall bounces the right component
+    for (const ax of ['x', 'y', 'z']) {
+      const d = G.v[ax] * dt; p[ax] += d;
+      if (solidAt(p)) { p[ax] -= d; G.v[ax] *= -.38; if (ax === 'y') { G.v.x *= .7; G.v.z *= .7; G.spin.multiplyScalar(.7); if (Math.abs(G.v.y) > 2) sfxClink(); } }
+    }
+    G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt;
+    if (G.kind && G.kind !== 'bomblet') tickOrb(G.m, clock * 2);
+    if (G.fuse <= 0) {
+      const q = p.clone().setY(p.y + .2);
+      if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
+      else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);
+        for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet'); } }
+      else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
+      else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
+      else explode(q, 3.0, 1.2, 1.7);
+      scene.remove(G.m); grenades.splice(i, 1);
+    }
+  }
+}
+

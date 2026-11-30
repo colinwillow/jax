@@ -1,0 +1,221 @@
+// ---------------------------------------------------------------- debris
+const MAXDEB = 1400;
+const debMat = new THREE.MeshStandardMaterial({ roughness: .9 });
+const debMesh = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(1, 1, 1)), debMat, MAXDEB);
+debMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXDEB * 3), 3);
+debMesh.castShadow = true; debMesh.receiveShadow = true; debMesh.frustumCulled = false; debMesh.count = 0;
+debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(debMesh);
+const debris = []; // ring of live pieces
+let debHead = 0;
+// (build 115, his: "the bricks are normal when I shoot them but when they fall they turn into plain grey cubes") debris and the rebuild rain from a
+// KIT / neon block draw with THAT family's own painted material (FAMDEB, one instanced mesh per family, made on first use) -- not the flat-colour one
+const FAMDEB = {};
+function famDeb(fam) { if (!fam || fam === 'base') return null; if (FAMDEB[fam]) return FAMDEB[fam]; const src = famMesh(fam); if (!src) return null;
+  const m = new THREE.InstancedMesh(fam.startsWith('crate') ? src.geometry : bevTag(new THREE.BoxGeometry(1, 1, 1)), src.material, 400); m.count = 0; m.castShadow = true; m.frustumCulled = false;
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3).fill(1), 3); m.userData.n = 0; m.userData.k = fam.startsWith('crate') ? 1 / (CELL * .985) : 1; scene.add(m); return FAMDEB[fam] = m; }
+function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = null) {
+  const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
+    w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false, fm: famDeb(fam) };
+  if (debris.length < MAXDEB) debris.push(d); else { const old = debris[debHead]; if (old && old.piled) pileAdd(old, -1); debris[debHead] = d; debHead = (debHead + 1) % MAXDEB; }
+}
+const _e = new THREE.Euler(), _dq = new THREE.Quaternion();
+function groundUnder(x, z, y) { // highest solid top at or below y (static boxes + ground)
+  let top = 0;
+  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);
+  return top;
+}
+// RUBBLE THAT PILES (his, build 66: "when this building falls all of the cubes go through each other"): no rigid bodies -- two cheap rules.
+// 1. a HEIGHT MAP of rubble on a PILE.cell grid: a piece that comes to rest sits on what is already there and raises the columns under it
+//    (by its footprint), so a collapse heaps into a mound; when it fades it gives the height back.
+// 2. in the air, pieces in the same PILE.hash cell are PUSHED APART (a spatial hash: only neighbours are tested) so a falling wall tumbles
+//    as separate blocks, not one overlapping mass.
+const PILE = { cell: .25, hash: .6, fill: .8 }, pileH = new Map();
+const pk = (i, k) => i * 73856093 ^ k * 19349663;
+function pileAt(x, z, s) { const r = Math.max(0, Math.floor(s / 2 / PILE.cell)), i0 = Math.floor(x / PILE.cell), k0 = Math.floor(z / PILE.cell); let h = 0;
+  for (let i = i0 - r; i <= i0 + r; i++) for (let k = k0 - r; k <= k0 + r; k++) h = Math.max(h, pileH.get(pk(i, k)) || 0); return h; }
+function pileAdd(d, sign) { const r = Math.max(0, Math.floor(d.size / 2 / PILE.cell)), i0 = Math.floor(d.p.x / PILE.cell), k0 = Math.floor(d.p.z / PILE.cell);
+  for (let i = i0 - r; i <= i0 + r; i++) for (let k = k0 - r; k <= k0 + r; k++) { const K = pk(i, k), v = Math.max(0, (pileH.get(K) || 0) + sign * d.size * PILE.fill); if (v > 1e-3) pileH.set(K, v); else pileH.delete(K); } }
+const _hash = new Map();
+function debrisPush() {
+  _hash.clear(); const H = PILE.hash;
+  for (const d of debris) if (d && !d.rest) { const K = pk(Math.floor(d.p.x / H), Math.floor(d.p.z / H)) ^ Math.floor(d.p.y / H) * 83492791; let a = _hash.get(K); if (!a) _hash.set(K, a = []); a.push(d); }
+  for (const a of _hash.values()) for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
+    const A = a[i], B = a[j]; _v.subVectors(B.p, A.p); const want = (A.size + B.size) * .48, d2 = _v.lengthSq();
+    if (d2 >= want * want) continue; const dd = Math.sqrt(d2) || 1e-3; if (d2 < 1e-6) _v.set(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize(); else _v.divideScalar(dd);
+    const push = (want - dd) * .5; A.p.addScaledVector(_v, -push); B.p.addScaledVector(_v, push);
+    const rel = (B.v.x - A.v.x) * _v.x + (B.v.y - A.v.y) * _v.y + (B.v.z - A.v.z) * _v.z; if (rel < 0) { A.v.addScaledVector(_v, rel * .5); B.v.addScaledVector(_v, -rel * .5); }
+  }
+}
+function updateDebris(dt) {
+  let n = 0;
+  debrisPush();
+  for (const f in FAMDEB) FAMDEB[f].userData.n = FAMDEB[f].userData.rn || 0; // (the rain already filled the front of each family mesh this frame)
+  for (let idx = 0; idx < debris.length; idx++) {
+    const d = debris[idx]; if (!d) continue;
+    d.age += dt;
+    if (d.age > d.life) { if (d.piled) pileAdd(d, -1); debris[idx] = null; continue; }
+    if (!d.rest) {
+      d.v.y -= 24 * dt;
+      d.p.addScaledVector(d.v, dt);
+      const base = floorBelow(d.p.x, d.p.z, d.p.y + d.size), floor = base + pileAt(d.p.x, d.p.z, d.size) + d.size * .5;
+      if (d.p.y < floor) {
+        d.p.y = floor;
+        if (Math.abs(d.v.y) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; if (d.size > .12) { pileAdd(d, 1); d.piled = true; } }
+        else { d.v.y *= -.32; d.v.x *= .6; d.v.z *= .6; d.w.multiplyScalar(.6); }
+      }
+      _dq.setFromEuler(_e.set(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.q.premultiply(_dq);
+    }
+    const fade = Math.min(1, (d.life - d.age) / .6);
+    _s.setScalar(d.size * fade);
+    if (d.fm) { const F = d.fm, k = F.userData.n; if (k < 400) { _s.multiplyScalar(F.userData.k); _m.compose(d.p, d.q, _s); F.setMatrixAt(k, _m); F.userData.n++; } continue; }
+    _m.compose(d.p, d.q, _s); debMesh.setMatrixAt(n, _m);
+    _c.setHex(d.color); debMesh.setColorAt(n, _c); n++;
+  }
+  // compact nulls occasionally
+  if (debris.length > 64 && n < debris.length * .5) { const live = debris.filter(Boolean); debris.length = 0; debris.push(...live); debHead = 0; }
+  debMesh.count = n;
+  debMesh.instanceMatrix.needsUpdate = true; if (debMesh.instanceColor) debMesh.instanceColor.needsUpdate = true;
+  for (const f in FAMDEB) { const F = FAMDEB[f]; F.count = F.userData.n; F.instanceMatrix.needsUpdate = true; }
+}
+
+// ---------------------------------------------------------------- particles (fire, smoke, sparks) -- one pool of sprites
+const puffTex = canvasTex(64, 64, (g2, w, h) => {
+  const gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g2.fillStyle = gr; g2.fillRect(0, 0, w, h);
+  for (let i = 0; i < 40; i++) { g2.fillStyle = `rgba(0,0,0,${rand(.03, .12)})`; g2.beginPath(); g2.arc(rand(10, 54), rand(10, 54), rand(2, 7), 0, 7); g2.fill(); }
+});
+const PARTS = [];
+for (let i = 0; i < 340; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, fog: true }));
+  s.visible = false; scene.add(s);
+  PARTS.push({ s, v: new THREE.Vector3(), age: 0, life: 1, s0: 1, s1: 2, c0: new THREE.Color(), c1: new THREE.Color(), a: 1, drag: 1, rise: 0, live: false });
+}
+let partHead = 0;
+function puff(p, v, life, s0, s1, c0, c1, add, a = 1, drag = 2, rise = 0) {
+  const P = PARTS[partHead]; partHead = (partHead + 1) % PARTS.length;
+  P.s.position.copy(p); P.v.copy(v); P.age = 0; P.life = life; P.s0 = s0; P.s1 = s1; P.c0.setHex(c0); P.c1.setHex(c1);
+  P.a = a; P.drag = drag; P.rise = rise; P.live = true; P.s.visible = true;
+  P.s.material.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
+  P.s.material.rotation = rand(0, 6.28);
+}
+function updateParts(dt) {
+  for (const P of PARTS) {
+    if (!P.live) continue;
+    P.age += dt; const t = P.age / P.life;
+    if (t >= 1) { P.live = false; P.s.visible = false; continue; }
+    P.v.multiplyScalar(Math.exp(-P.drag * dt)); P.v.y += P.rise * dt;
+    P.s.position.addScaledVector(P.v, dt);
+    const sc = P.s0 + (P.s1 - P.s0) * Math.sqrt(t); P.s.scale.setScalar(sc);
+    P.s.material.color.copy(P.c0).lerp(P.c1, Math.min(1, t * 1.6));
+    P.s.material.opacity = P.a * (1 - t) * Math.min(1, t * 12 + .3);
+  }
+}
+
+// blast light + ground scorch ring
+const flash = new THREE.PointLight(0xffa040, 0, 18, 1.6); scene.add(flash);
+let shake = 0;
+
+// ---------------------------------------------------------------- explosions
+// GROUND FX (his, build 132: "the bazooka, the robot slam, shooting down at the ground all make this yellow 2-D ring... they should all be
+// different custom particle / plasma effects, some subtle, some literal plasma rings"): the flat ring is GONE. Each kind of impact writes
+// its own ground mark out of particles, skimming along the ground under it:
+//   blast  -- rockets, barrels, grenades: a low skirt of fire licking outward, a dark smoke roll behind it, embers skittering
+//   plasma -- plasma orbs: a violet / cyan plasma ripple in two waves
+//   pop    -- bomblets: a small ring of coloured sparks
+//   vortex -- the vortex: a swirl of violet wisps spiralling outward
+//   robot  -- the robot's leap / death: a heavy dust WALL rolling out, rock chunks, hot orange sparks, a second slower dust wave
+//   land   -- her hard landing: a soft dust skirt, scaled by the fall
+// (her height SLAM has its own plasma burst in slamImpact.) Only when the blast is near the ground.
+function groundFx(p, kind, power = 1, R = 2.3) {
+  const gy = groundUnder(p.x, p.z, p.y + .5); if (p.y - gy > R + 1) return;
+  const g = new THREE.Vector3(p.x, gy + .15, p.z), V = (a, sp, up) => new THREE.Vector3(Math.sin(a) * sp, up, Math.cos(a) * sp);
+  if (kind === 'blast') {
+    const n = Math.round(12 + power * 6); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.15, .15); puff(g, V(a, rand(6, 10) * (.6 + R * .15), rand(0, .6)), rand(.3, .5), .4, R * .55, 0xffe0a0, 0xff3a08, true, .9, 3.2); }
+    for (let q = 0; q < n; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(3, 6) * (.6 + R * .15), rand(.2, .8)), rand(1, 1.8), R * .3, R * .8, 0x4a423c, 0x262422, false, .55, 2, .5); }
+    for (let q = 0; q < 10; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(8, 14), rand(1, 3)), rand(.4, .7), .1, .03, 0xffd890, 0xff5010, true, 1, 1, -16); }
+  } else if (kind === 'plasma') {
+    for (const [n, sp, c1, life] of [[22, 10, 0xb060ff, .45], [16, 5.5, 0x40e8ff, .7]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.06, .06); puff(g, V(a, sp * rand(.9, 1.1) * (.7 + R * .12), rand(0, .5)), life, .45, 1.3, 0xf0e8ff, c1, true, .9, 2.4); }
+  } else if (kind === 'pop') {
+    const c = pickOf(Math.random, [0xff60c0, 0x60f0ff, 0xfff060, 0x80ff80]); for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283; puff(g, V(a, rand(5, 7), rand(.5, 1.5)), rand(.3, .45), .18, .05, 0xffffff, c, true, 1, 2, -6); }
+  } else if (kind === 'vortex') {
+    for (let q = 0; q < 26; q++) { const a = q / 26 * 6.283, sp = rand(3, 6); const v = new THREE.Vector3(Math.sin(a) * sp + Math.cos(a) * sp * 1.3, rand(.2, 1), Math.cos(a) * sp - Math.sin(a) * sp * 1.3); puff(g, v, rand(.6, 1), .3, 1.1, 0xe8d0ff, 0x7040ff, true, .85, 1.6); }
+  } else if (kind === 'robot') {
+    for (const [n, sp, life, s1] of [[22, 9, .9, 2.4], [16, 4.5, 1.4, 3]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.1, .1); puff(g, V(a, sp * rand(.85, 1.15), rand(.5, 2)), life * rand(.85, 1.2), .6, s1, 0xd0c2a8, 0x7a6e60, false, .7, 2.2, .4); }
+    for (let q = 0; q < 16; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(9, 16), rand(2, 6)), rand(.3, .6), .14, .04, 0xfff0c0, 0xff6a10, true, 1, 1, -18); }
+    for (let q = 0; q < 12; q++) { const a = rand(0, 6.283), sp = rand(3, 7); spawnDebris(g.x, g.y, g.z, Math.sin(a) * sp, rand(5, 10), Math.cos(a) * sp, jitter(0x5f4a30, .1), rand(.15, .32), rand(1.5, 3), 12); }
+  } else if (kind === 'land') {
+    const n = Math.round(8 + power * 10); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.2, .2); puff(g, V(a, rand(3, 5) * (.6 + power * .6), rand(.1, .5)), rand(.45, .7), .2, .6 + power * .5, 0xcfc4b0, 0x8a8174, false, .5, 3); }
+  }
+}
+function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) {
+  for (const SP of [...skyPads]) if (!SP.broken && SP.g.position.distanceTo(p) < R + SKYP.r) padHurt(SP, 3); // (build 171) a blast breaks pads
+  // fireball + smoke + sparks
+  for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
+  for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
+  for (let i = 0; i < 18; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, 0xffffd0, 0xff8020, true, 1, 1.5, -12);
+  flash.color.setHex(0xffa040); flash.position.copy(p).y += .6; flash.intensity = 60 * power;
+  groundFx(p, fx || (snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast'), power, R);
+  const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);
+  { const v = clamp(1.15 - dCam / 45, .2, 1) * Math.min(1.2, power); // the recorded blast by kind (plasma / zap / pop), the synth only until it decodes
+    if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > 1) sfxBoom(power * .5, dCam); }
+
+  // carve the voxels
+  const touched = new Set(); let spawned = 0;
+  const r1 = R + CELL, i0 = Math.floor((p.x - r1) / CELL), i1 = Math.floor((p.x + r1) / CELL);
+  const j0 = Math.max(0, Math.floor((p.y - r1) / CELL)), j1 = Math.floor((p.y + r1) / CELL);
+  const k0 = Math.floor((p.z - r1) / CELL), k1 = Math.floor((p.z + r1) / CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
+    const c = cells.get(key(i, j, k)); if (!c) continue;
+    _v.set((i + .5) * CELL - p.x, (j + .5) * CELL - p.y, (k + .5) * CELL - p.z);
+    const d = _v.length();
+    if (d > R + Math.random() * CELL * 1.2) continue;
+    touched.add(c.sid);
+    const col = c.color;
+    if (spawned < 70 || Math.random() < .25) {
+      const sp = (1 - d / (R + CELL)) * 13 + 3;
+      _v.normalize();
+      const n = Math.random() < .4 ? 2 : 1;
+      for (let q = 0; q < n; q++)
+        spawnDebris((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL, _v.x * sp + rand(-2, 2), _v.y * sp + rand(2, 7), _v.z * sp + rand(-2, 2), col, CELL * (n === 2 ? rand(.35, .6) : rand(.6, .9)), rand(3, 6), 10, c.fam);
+      spawned++;
+    }
+    removeCell(c);
+  }
+  if (touched.size) { collapse(touched); markHit(touched); }
+  cellsDirty();
+  // dirt kicked from the ground
+  if (p.y < 1) for (let i = 0; i < 10; i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
+
+  for (const G of golems) if (G.alive) { const d = Math.hypot(G.pos.x - p.x, G.pos.y + (G.cy || .6) - p.y, G.pos.z - p.z); if (d < R + (G.r || .9)) hurtGolem(G, 3, G.pos.clone().sub(p), p.clone()); }
+  for (const PR of PROPS) if (PR.alive && PR.c.distanceTo(p) < R + .9) smashProp(PR, PR.c.clone().sub(p));
+  // barrels in range light their fuse
+  for (const b of barrels) if (b.alive && b.fuse < 0 && b.pos.distanceTo(p) < R + 1.2) b.fuse = rand(.08, .22);
+  // the player is pushed -- rocket jumps
+  _v.copy(player.pos).add(new THREE.Vector3(0, .9, 0)).sub(p);
+  const d = _v.length(), reach = R + 2.2 * Math.max(1, launch); // a stronger launch (the down shot) also reaches further up
+  if (d < reach) {
+    const f = (1 - d / reach);
+    _v.y = Math.max(_v.y, .25); _v.normalize();
+    player.vel.addScaledVector(_v, 15 * f * power * launch);
+    player.vel.y += 9 * f * power * launch;
+    // standing right over it throws you STRAIGHT UP (a grenade under your feet is a launch pad)
+    const over = clamp((player.pos.y + .2 - p.y) / 1.2, 0, 1) * clamp(1 - Math.hypot(player.pos.x - p.x, player.pos.z - p.z) / 1.8, 0, 1);
+    player.vel.y += over * 11 * launch;
+    player.grounded = false; player.air = Math.max(player.air, .01); player.jumps = Math.max(player.jumps, 1);
+    if (!player.jumpSide) { player.jumpSide = pads.L.id !== null ? 'R' : 'L'; player.jumpAt = performance.now(); } // launched by a blast: the free thumb flies
+    player.blastT = .5;
+    // KNOCKED DOWN (barrels; later anyone else's rockets -- his own rockets / grenades only launch him, so rocket jumps stay)
+    // (his, build 59: he jumped over a barrel and shot down to ride its blast -- and got knocked down) ABOVE the blast it is a launch
+    // pad, never a knockdown: over its centre (within 2 m sideways) and his feet at least .4 m above it
+    const above = player.pos.y > p.y + .4 && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 2;
+    if (knock && f > .12 && !player.kd && !above) {
+      const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+      player.kd = { ph: 'fly', t: 0, back: _v.x * fx + _v.z * fz < 0 }; // blown backwards = flies head-first on his back
+      player.vel.y = Math.max(player.vel.y, KD.lift); player.rollT = 0; player.swingT = 9;
+      player.hitN = (player.hitN || 0) + 1; player.hitDmg = Math.max(player.hitDmg || 0, 2); // (build 142) a blast that knocks her down hurts
+    }
+  }
+}
+

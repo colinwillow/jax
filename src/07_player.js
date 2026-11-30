@@ -1,0 +1,468 @@
+// ---------------------------------------------------------------- player
+const player = {
+  pos: new THREE.Vector3(...SLICE.spawn), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
+  rollT: 0, dashes: 0, slideT: 0, slideDir: new THREE.Vector3(), frollT: 0, hitT: 0, hitN: 0, stillT: 0, kd: null, swapT: 9, swapTo: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
+};
+const HALF = .32, HEIGHT = 1.7, STEP = .55;
+// back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
+const RUN = 6.8, GRAV = 28, JUMPV = 11.6, FLIPV = 11.6, ROLLT = .5; // (build 171, his: "jump a little higher; the second jump the same height again, added on"): 1.86 m -> 2.4 m, the double jump adds the same
+const DODGE = { v: 18, floor: .45 };
+// GROUND / AIR FEEL, after Korajin's MOVE table: speed is ACCELERATED to (not lerped), with a short GATHER from a standing start; on
+// the ground the part of the velocity that is not where the stick asks dies fast (GRIP: no ice-skating round corners); a stop is a
+// hard DRAG; in the air the push is weaker and the body keeps its momentum. Falling is heavier than rising (snappy arcs, no float);
+// a jump pressed just before landing is kept (BUFFER), and a jump just after running off an edge still counts (COYOTE).
+const MV = { acc: 46, drag: 52, push0: .45, pushT: .18, grip: 18, airAcc: 16, airDrag: 1.2, fallK: 1.35, buffer: .13, coyote: .12, face: 18, faceRun: 13 };
+const root = new THREE.Group(); scene.add(root);
+
+// solids overlapping an AABB: static boxes + voxel cells
+function overlaps(minx, miny, minz, maxx, maxy, maxz, out) {
+  out.length = 0;
+  for (const b of STATIC) if (maxx > b.min.x && minx < b.max.x && maxy > b.min.y && miny < b.max.y && maxz > b.min.z && minz < b.max.z) out.push(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z);
+  const i0 = Math.floor(minx / CELL), i1 = Math.floor((maxx - 1e-6) / CELL), j0 = Math.max(0, Math.floor(miny / CELL)), j1 = Math.floor((maxy - 1e-6) / CELL);
+  const k0 = Math.floor(minz / CELL), k1 = Math.floor((maxz - 1e-6) / CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++)
+    if (cells.has(key(i, j, k))) out.push(i * CELL, j * CELL, k * CELL, (i + 1) * CELL, (j + 1) * CELL, (k + 1) * CELL);
+  for (const b of barrels) if (b.alive) {
+    const x0 = b.pos.x - .4, x1 = b.pos.x + .4, z0 = b.pos.z - .4, z1 = b.pos.z + .4, y1 = b.pos.y + .55;
+    if (maxx > x0 && minx < x1 && maxz > z0 && minz < z1 && miny < y1 && maxy > 0) out.push(x0, 0, z0, x1, y1, z1);
+  }
+  return out;
+}
+const OV = [];
+const box = p => [p.x - HALF, p.y, p.z - HALF, p.x + HALF, p.y + HEIGHT, p.z + HALF];
+function moveAxis(ax, d) {
+  const p = player.pos;
+  p[ax] += d;
+  const b = box(p); overlaps(...b, OV);
+  if (!OV.length) return false;
+  if (ax !== 'y') {
+    // step up onto anything low enough
+    let top = 0; for (let o = 0; o < OV.length; o += 6) top = Math.max(top, OV[o + 4]);
+    if (top - p.y <= STEP && top - p.y > 0) {
+      const y0 = p.y; p.y = top + 1e-3;
+      overlaps(...box(p), OV);
+      if (!OV.length) { player.grounded = true; return false; }
+      p.y = y0; overlaps(...box(p), OV);
+    }
+    for (let o = 0; o < OV.length; o += 6) {
+      const lo = ax === 'x' ? OV[o] : OV[o + 2], hi = ax === 'x' ? OV[o + 3] : OV[o + 5];
+      if (d > 0) p[ax] = Math.min(p[ax], lo - HALF - 1e-4); else p[ax] = Math.max(p[ax], hi + HALF + 1e-4);
+    }
+    return true;
+  }
+  for (let o = 0; o < OV.length; o += 6) {
+    if (d < 0) p.y = Math.max(p.y, OV[o + 4]); else p.y = Math.min(p.y, OV[o + 1] - HEIGHT - 1e-4);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- the character
+const MELCLIPS = ['katana_spin', 'katana_slash_1', 'katana_combo3', 'katana_360h', 'katana_slash_3', 'katana_down', 'katana_jump_attack', 'melee_01', 'melee_02', 'melee_03', 'melee_05', 'flying_kick', 'hurricane_kick', 'slide_kick'];
+const CLIPS = [...MELCLIPS, 'idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap', 'up_back', 'up_belly',
+  // his own Mixamo set (the cyber girl; other characters fall back where a clip is missing)
+  'walk', 'jog', 'float_back', 'float_belly', 'slide', 'hitback', 'hithead1', 'hithead2', 'fallroll', 'idle2',
+  // her PISTOL pack (upper body only): idle, run, run backward, strafe left / right
+  'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr',
+  // Korajin's held poses for the code-driven air flips (from his heroine): the tuck, and the opening before a landing
+  'tuck', 'flip_open', 'slam'];
+// TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
+// The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
+// FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
+const LOWER = /(Hips|UpLeg|Leg|Foot|ToeBase)\.(position|quaternion|scale)$/;
+// each of the 8 run sectors as a mix of the four plain leg runs
+const LEGMIX = { run_f: { legs_f: 1 }, run_fl: { legs_f: .5, legs_l: .5 }, run_l: { legs_l: 1 }, run_bl: { legs_b: .5, legs_l: .5 },
+  run_b: { legs_b: 1 }, run_br: { legs_b: .5, legs_r: .5 }, run_r: { legs_r: 1 }, run_fr: { legs_f: .5, legs_r: .5 } };
+// the PISTOL's upper body for each run sector (her pack has no diagonals: they take the nearer straight run)
+const PISMAP = { idle: 'p_idle', jump: 'p_idle', land: 'p_idle', run_f: 'p_run', run_fl: 'p_run', run_fr: 'p_run', run_l: 'p_strl', run_r: 'p_strr', run_b: 'p_runb', run_bl: 'p_runb', run_br: 'p_runb' };
+const PRUNS = ['p_run', 'p_runb', 'p_strl', 'p_strr'];
+const RUNS = ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr']; // every 45 deg, counter-clockwise from forward (+X is his LEFT)
+let mixer = null; const act = {}; const W = {};
+let model = null, shoulderR = null, spine2 = null;
+const B = {}; // arm bones for the RPG hold
+const launcher = new THREE.Group();
+const gunLight = new THREE.PointLight(0xdfe8ff, 0, 11, 1.6);
+{
+  const olive = new THREE.MeshStandardMaterial({ color: 0x4d5536, roughness: .7, metalness: .2 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2b28, roughness: .5, metalness: .5 });
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, 1.05, 12), olive); tube.rotation.x = Math.PI / 2; tube.position.z = .05;
+  const head = new THREE.Mesh(new THREE.ConeGeometry(.12, .34, 12), noseMat); head.rotation.x = Math.PI / 2; head.position.z = .78;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), rocketMat); bulb.scale.z = 1.4; bulb.position.z = .6;
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(.05, .16, .07), dark); grip.position.set(0, -.12, .15); grip.rotation.x = .3;
+  const sight = new THREE.Mesh(new THREE.BoxGeometry(.04, .07, .12), dark); sight.position.set(-.08, .08, .25);
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(.075, .1, .16, 12, 1, true), dark); bell.rotation.x = Math.PI / 2; bell.position.z = -.5;
+  launcher.add(tube, head, bulb, grip, sight, bell);
+  // a light on the gun (night): exists from boot at intensity 0 so nothing recompiles when it comes on (Korajin's torch rule)
+  gunLight.position.set(0, .12, .7); scene.add(gunLight); // (build 80: NOT a child of the launcher -- showing / hiding the launcher changed the
+  // scene's light count, which recompiles EVERY shader: his "big hitch every time I take out the rocket launcher". It stays in the scene and
+  // follows the launcher's muzzle each frame)
+  launcher.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+scene.add(launcher);
+
+// Root motion: the game moves the body, so the hips' horizontal travel (X / Z) comes out of every clip -- the Y always stays (the hop of a
+// run, the bob of an idle, the dip of a roll / get-up). A clip that only DRIFTS (loops, idles, small hits) loses just its straight-line drift
+// and keeps its sway; one that really travels (slide 6.9 m, fall roll 3.1 m, hit-back 1.7 m) is pinned to its first frame. allAxes pins Y too.
+const ROOTM = { sway: .25 };
+function stripRootXZ(clip, allAxes = false) {
+  for (const t of clip.tracks) {
+    if (!/Hips\.position$/.test(t.name)) continue;
+    const v = t.values, n = v.length / 3;
+    for (const ax of allAxes ? [0, 1, 2] : [0, 2]) {
+      const a = v[ax], b = v[(n - 1) * 3 + ax];
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < n; i++) { const r = v[i * 3 + ax] - (a + (b - a) * i / Math.max(1, n - 1)); lo = Math.min(lo, r); hi = Math.max(hi, r); }
+      const keep = !allAxes && hi - lo < ROOTM.sway;
+      for (let i = 0; i < n; i++) v[i * 3 + ax] = keep ? v[i * 3 + ax] - (b - a) * i / Math.max(1, n - 1) : a;
+    }
+  }
+  return clip;
+}
+
+// SEAMLESS LOOPS (his, build 54: the title idle "breathes, then glitches... a hitch at the end"): a Mixamo loop's last frame rarely equals
+// its first, so the wrap popped. The last `w` seconds of every looping clip ease into its first frame (slerp / lerp, smoothstep).
+const LOOPS = { idle: ['idle', 'calm', 'idle2', 'p_idle'], loop: ['float', 'float_back', 'float_belly', 'fall', 'walk', 'jog'] };
+// (build 59: the first version eased the last frames back to the first POSE in w s -- position-continuous, but the forearm then swept
+// ~10 cm in half a second at every wrap: still a hitch, measured 11 mm/frame on the title idle vs a .7 mm median.) Now a true LOOP
+// CROSSFADE: the clip is shortened by w, and its first w seconds blend from the TAIL (time + D) into the head, so the motion runs straight
+// through the wrap with its own velocity.
+function seamBlend(clip, w) {
+  const d = clip.duration; if (d < w * 3) w = d / 3; const D = d - w;
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  for (const t of clip.tracks) {
+    const n = t.getValueSize(), I = t.createInterpolant(), T = [], V = [];
+    const at = u => Array.from(I.evaluate(Math.min(u, d)));
+    const times = [0, ...t.times.filter(x => x > 1e-4 && x < D - 1e-4), D]; // (build 60: the baked keys start at 1/24 s -- [0, 1/24) held the first key: the run 'repeated a frame')
+    for (const u of times) {
+      let v = at(u);
+      if (u < w) { const s = u / w, k = s * s * (3 - 2 * s), tail = at(u + D);
+        if (n === 4) { qa.fromArray(tail); qb.fromArray(v); if (qa.dot(qb) < 0) qb.set(-qb.x, -qb.y, -qb.z, -qb.w); v = qa.slerp(qb, k).toArray(); }
+        else v = tail.map((x, i) => x + (v[i] - x) * k); }
+      T.push(u); V.push(...v);
+    }
+    t.times = new Float32Array(T); t.values = new Float32Array(V);
+  }
+  clip.duration = D; return clip;
+}
+// ---------------------------------------------------------------- the cast: every character carries the same 16 baked clips
+// (Mixamo names), Draco + WebP compressed (tools/rig_*.sh). Each loads into its own record; useChar swaps the live one.
+const CHARS = [
+  { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
+  { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
+  { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD, poses: './models/cybergirl_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
+  // weapon stances yet (his C4D takes are on the first rig's bones), so she holds guns with the Mixamo gun clips.
+  { id: 'cyber2', name: 'CYBER SUIT', file: './models/cybergirl2.glb?v=' + BUILD, poses: './models/cybergirl2_poses.glb?v=' + BUILD, wRoll: Math.PI, ownIdle: true, /* (build 149) her hand-posed stances retargeted onto the suit rig (bake.py) */ kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+];
+const RECS = {};
+// MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
+// the katana clips are retargeted from a right-handed swordswoman; each is MIRRORED once at load. Per frame (30 fps) the clip is played on a
+// throw-away clone; every bone's WORLD rotation is taken relative to its rest (D = W * Wrest^-1), reflected across her centre plane (model x),
+// and given to its mirror bone (Left <-> Right) on that bone's own rest: W'(p) = M(D) * Wrest(p); locals follow from the mirrored parents.
+// The hips' path is reflected too. Rig-independent (works on any rest pose, whatever the bone axes). MIRROR.on = the switch.
+const MIRROR = { on: true, fps: 30, test: n => n.startsWith('katana') };
+function mirrorClip(srcScene, clip) {
+  const sc = skClone(srcScene), bones = []; sc.traverse(o => { if (o.isBone) bones.push(o); }); sc.position.set(0, 0, 0); sc.rotation.set(0, 0, 0); sc.scale.set(1, 1, 1);
+  const byName = Object.fromEntries(bones.map(b => [b.name, b])), partner = b => byName[b.name.replace(/Left|Right/g, m => m === 'Left' ? 'Right' : 'Left')] || b;
+  sc.updateMatrixWorld(true); const restW = new Map(bones.map(b => [b, b.getWorldQuaternion(new THREE.Quaternion())]));
+  const mx = new THREE.AnimationMixer(sc), a = mx.clipAction(clip); a.play(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true;
+  const n = Math.max(2, Math.round(clip.duration * MIRROR.fps) + 1), times = new Float32Array(n), Q = new Map(bones.map(b => [b, new Float32Array(n * 4)]));
+  const hips = bones.find(b => /Hips$/.test(b.name)), HP = new Float32Array(n * 3), M = q => q.set(q.x, -q.y, -q.z, q.w);
+  const W = new Map(), _q = new THREE.Quaternion(), _d = new THREE.Quaternion(), _p = new THREE.Vector3(), inv = new THREE.Matrix4();
+  for (let f = 0; f < n; f++) { const t = Math.min(clip.duration, f / MIRROR.fps); times[f] = t; mx.setTime(t); sc.updateMatrixWorld(true);
+    for (const b of bones) W.set(b, b.getWorldQuaternion(new THREE.Quaternion()));
+    // the mirrored world rotation of every bone
+    const W2 = new Map(); for (const b of bones) { const src = partner(b); _d.copy(W.get(src)).multiply(_q.copy(restW.get(src)).invert()); M(_d); W2.set(b, _d.clone().multiply(restW.get(b))); }
+    for (const b of bones) { const pw = b.parent && b.parent.isBone ? W2.get(b.parent) : b.parent.getWorldQuaternion(new THREE.Quaternion()); _q.copy(pw).invert().multiply(W2.get(b)); _q.toArray(Q.get(b), f * 4); }
+    if (hips) { hips.getWorldPosition(_p); _p.x = -_p.x; inv.copy(hips.parent.matrixWorld).invert(); _p.applyMatrix4(inv); _p.toArray(HP, f * 3); } }
+  mx.stopAllAction(); mx.uncacheRoot(sc);
+  const had = new Set(clip.tracks.map(t => t.name.split('.')[0])), tracks = [];
+  for (const b of bones) if (had.has(b.name) || had.has(partner(b).name)) tracks.push(new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b)));
+  if (hips && clip.tracks.some(t => t.name === hips.name + '.position')) tracks.push(new THREE.VectorKeyframeTrack(hips.name + '.position', times, HP));
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
+// (build 145) the loading screen's bar follows every file the game loads (THREE's default manager carries the GLTF / texture loads)
+THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
+const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
+const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+// THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
+// through the wall"): every one of her meshes WRITES 1 to the stencil; a twin of each (same geometry + skeleton) is drawn after the world in a glowing
+// see-through colour ONLY where it is BEHIND something (depth GREATER) and NOT over her own body (stencil != 1) -- her silhouette through any wall
+const XRAY = { col: new THREE.Color(.35, 1.4, 2.2), op: .55 };
+function xrayChar(rec) {
+  const mat = new THREE.MeshBasicMaterial({ color: XRAY.col, transparent: true, opacity: XRAY.op, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
+  const twins = [];
+  rec.scene.traverse(o => { if (!o.isMesh || o.userData.xray) return;
+    for (const m of [].concat(o.material)) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }
+    const t = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat) : new THREE.Mesh(o.geometry, mat);
+    if (o.isSkinnedMesh) t.bind(o.skeleton, o.bindMatrix); t.userData.xray = 1; t.renderOrder = 20; t.frustumCulled = false; t.castShadow = false; twins.push([o, t]); });
+  for (const [o, t] of twins) { o.parent.add(t); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); }
+  rec.xray = mat;
+}
+// what she CARRIES counts as her too (the gun in her hand / holster, the launcher, the sword): it writes the same stencil, so it never shows her x-ray
+function xraySweep() { for (const root of [model, launcher, longGun, pick]) if (root) root.traverse(o => { if (!o.isMesh || o.userData.xray || o.userData.stw) return; o.userData.stw = 1;
+  for (const m of [].concat(o.material)) { if (!m) continue; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; } }); }
+function loadChar(def) {
+  return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
+    const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
+    rec.scene.traverse(o => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.userData.shKeep = 1; }
+      if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
+      if (o.isBone && /Spine2$/.test(o.name)) rec.spine2 = o;
+      if (o.isBone && /Spine$/.test(o.name)) rec.spine = o;
+      if (o.isBone && /Spine1$/.test(o.name)) rec.spine1 = o;
+      if (o.isBone && /(Left|Right)UpLeg$/.test(o.name)) rec[o.name.includes('Left') ? 'upL' : 'upR'] = o;
+      if (o.isBone && /weapon_root_right$/.test(o.name)) rec.wR = o;
+      if (o.isBone && /weapon_root_left$/.test(o.name)) rec.wL = o;
+      if (o.isBone && /Head$/.test(o.name)) rec.head = o;
+      { const m = o.isBone && o.name.match(/ribbon_([a-z])_(\d)$/); if (m) { rec.rib = rec.rib || {}; (rec.rib[m[1]] = rec.rib[m[1]] || [])[+m[2]] = o; } }
+      if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) rec.B[m[1] + m[2]] = o; }
+    });
+    // (build 93, his: "on Jax the guns point backwards or are not in his hands") JAX'S weapon_root_right came out of his rig turned the
+    // other way round the hand (+90 deg about the hand's Z where hers is -90 -- measured, work/rigmeasure.mjs). Every gun is authored in
+    // HER joint's frame, so his joint is held at her hand-relative transform, every frame after the mixer (WFIX).
+    // (build 150, his: "she's shooting herself in the head, her upper body is turned round") the SUIT's weapon bone came out of the ARP rig ROLLED
+    // 180 deg about its length vs CYBER's (measured: -X up instead of down) -- the gun sat flipped at her head and aimChest twisted the chest to
+    // 'fix' it. Every frame, after the clips, the bone is turned back by `wRoll`.
+    if (rec.wR && def.wRoll) rec.wRoll = { q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), def.wRoll), pre: rec.wR.quaternion.clone() };
+    if (rec.wR && def.id === 'jax') rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(.0081, .0527, .0009) };
+    // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
+    if (rec.wR) { // a rig with WEAPON BONES: the pickaxe sits on weapon_root_right as authored (handle along the bone, out of the fist)
+      rec.scene.updateMatrixWorld(true);
+      const ws = rec.wR.getWorldScale(new THREE.Vector3());
+      rec.pick = { bone: rec.wR, q: new THREE.Quaternion(), s: new THREE.Vector3(1 / ws.x, 1 / ws.y, 1 / ws.z), p: new THREE.Vector3() };
+    } else if (rec.B.RightHand) {
+      rec.scene.updateMatrixWorld(true);
+      const hq = rec.B.RightHand.getWorldQuaternion(new THREE.Quaternion());
+      const want = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1));
+      const ws = rec.B.RightHand.getWorldScale(new THREE.Vector3());
+      rec.pick = { q: hq.invert().multiply(want), s: new THREE.Vector3(1 / ws.x, 1 / ws.y, 1 / ws.z), p: new THREE.Vector3(0, .09 / ws.y, 0) };
+    }
+    // THE KATANA LINE (build 151, his: "the katana needs to be rigged to the weapon bone so it swings the right way"): the katana clips are
+    // Korajin's heroine's, and her sword runs along -X of HER weapon_root_right -- in her bind pose that is straight out along the arm
+    // (measured: world (-.97, .14, -.18), the flat facing (-.18, .01, .98)). bake.py hands our rigs the same world motion, so a blade that
+    // points that way in OUR bind pose follows her sword through every swing. (It used to stick forward out of the fist: 90 deg off.)
+    if (rec.pick) { rec.scene.updateMatrixWorld(true); const bone = rec.pick.bone || rec.B.RightHand;
+      const wq = bone.getWorldQuaternion(new THREE.Quaternion()); if (rec.wRoll) wq.multiply(rec.wRoll.q);
+      const pw = wq.multiply(rec.pick.q), d = new THREE.Vector3(-.97, .14, -.18).normalize(), e = new THREE.Vector3(-.18, .01, .98);
+      e.addScaledVector(d, -e.dot(d)).normalize(); const z = new THREE.Vector3().crossVectors(e, d);
+      const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, d, z));
+      rec.swordQ = pw.invert().multiply(want); }
+    // THE HOLSTER (his: "a little pistol mount on her leg"): on the OUTSIDE of her right thigh at the strap, ~30% down it, barrel down, grip back --
+    // measured in the bind pose and parented to RightUpLeg so it rides the leg
+    if (rec.upR) {
+      rec.scene.updateMatrixWorld(true);
+      const kn = rec.upR.children.find(c => c.isBone && /RightLeg$/.test(c.name));
+      const hip = rec.upR.getWorldPosition(new THREE.Vector3()), knee = kn ? kn.getWorldPosition(new THREE.Vector3()) : hip.clone().setY(hip.y - .42);
+      const at = hip.clone().lerp(knee, HOLSTER.down).add(new THREE.Vector3(-HOLSTER.out, 0, HOLSTER.fwd)); // her right is -X in the bind pose
+      const wq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, .26, .97).normalize(), new THREE.Vector3(0, -.97, .26).normalize()));
+      const ws = rec.upR.getWorldScale(new THREE.Vector3());
+      const anchor = new THREE.Object3D(); rec.upR.add(anchor);
+      anchor.position.copy(rec.upR.worldToLocal(at.clone()));
+      anchor.quaternion.copy(rec.upR.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wq));
+      anchor.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+      rec.holster = anchor;
+    }
+    // the spine bones the code twists after the clips (chest-to-aim, aim fix, down-shot bend, breath): their REST, put back every frame
+    // before the mixer runs (his, build 66: "my torso started spinning 360 over and over" -- a twist added onto last frame's twist whenever
+    // the clips left a spine bone unwritten for a moment; now nothing can accumulate)
+    // THE REAL CAUSE (build 79, measured on the title screen): three.js's mixer only WRITES a bone when its mixed value CHANGED since the
+    // last frame. A still pose (his RPG stance) is written once and then never again -- so build 69's reset-to-REST each frame dropped her
+    // arms into the T-pose (and before that, with no reset, the code's chest twists piled onto an unwritten spine: the spin). Now each
+    // frame starts from the pose the CLIPS produced last frame (saved right after the mixer): if the mixer writes, its values win; if it
+    // skips, the right pose is already there. Procedural twists can never accumulate, nothing can fall to rest.
+    rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
+    if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
+    if (def.id === 'cyber2') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the SUIT is pink all over: only its cyan lights + the brightest accents glow
+    rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
+    rec.mixer = new THREE.AnimationMixer(rec.scene);
+    for (const name of CLIPS) {
+      const c = gltf.animations.find(a => a.name === name);
+      if (!c) { console.warn(def.id, 'missing clip', name); continue; }
+      const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float'); // (build 169) katana clips mirrored: the left arm leads
+      if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
+      const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
+      const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
+      for (const a of [pair.lo, pair.up]) {
+        a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
+        if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep', ...MELCLIPS].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+      }
+      rec.act[name] = pair; rec.W[name] = { lo: 0, up: 0 }; (rec.full || (rec.full = {}))[name] = full;
+    }
+    rec.W.idle = { lo: 1, up: 1 };
+    // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
+    // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
+    // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
+    const done = () => { xrayChar(rec); RECS[def.id] = rec; ok(rec); };
+    if (!def.poses) { done(); return; }
+    gltfLoader.load(def.poses, pg => {
+      for (const c of pg.animations) {
+        c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name));
+        const half = (keep, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
+        const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
+        for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }
+        rec.act[c.name] = pair; rec.W[c.name] = { lo: 0, up: 0 };
+      }
+      rec.poses = { pistol: !!rec.act.pose_pistol, rpg: !!rec.act.pose_rpg, rifle: !!rec.act.pose_rifle }; rec.add = {}; rec.addW = {};
+      for (const n of [...POSE.addPistol, ...POSE.addRpg]) { const A = rec.act[n]; if (!A) continue;
+        const ac = THREE.AnimationUtils.makeClipAdditive(A.up.getClip().clone(), 0); ac.name = n + '|add';
+        const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0; }
+      done();
+    }, undefined, () => done());
+  }, undefined, fail));
+}
+let charId = null;
+function useChar(id) {
+  const rec = RECS[id]; if (!rec) return;
+  if (model) model.removeFromParent(); // from the world OR the select stage (it used to stay on the stage: two characters at once)
+  model = rec.scene; mixer = rec.mixer; shoulderR = rec.shoulderR; spine2 = rec.spine2;
+  for (const o of [act, W, B]) for (const k in o) delete o[k];
+  Object.assign(act, rec.act); Object.assign(W, rec.W); Object.assign(B, rec.B);
+  (selecting ? selRoot : root).add(model);
+  if (rec.pick && B.RightHand) { (rec.pick.bone || B.RightHand).add(pick); pick.quaternion.copy(rec.pick.q); pick.scale.copy(rec.pick.s); pick.position.copy(rec.pick.p); }
+  swordPivot.quaternion.copy(rec.swordQ || _ID); // (build 151) the blade on the heroine's katana line
+  charId = id; try { localStorage.setItem('jax.char', id); } catch (e) {}
+  selName.textContent = rec.def.name;
+}
+
+// ---------------------------------------------------------------- THE SELECT STAGE: its own little sky world (the icon's world)
+// He stands on a floating voxel island with a glow ring; more grass-topped islands hang at three depths (one with a waterfall), a
+// striped balloon drifts behind, big soft clouds cross a warm golden sky, a few cubes orbit him. Own lights; rendered instead of
+// the game scene while `selecting`.
+const stage = new THREE.Scene();
+var stageSky = null;
+stage.environment = scene.environment; stage.environmentIntensity = .35;
+stage.fog = new THREE.Fog(0x241032, 40, 160); // (build 169) NIGHT, like the loading art
+const selRoot = new THREE.Group(); stage.add(selRoot);
+const stageAnim = [];
+// POWER JACKED (his title, build 75): the stage is the game's own NIGHT-CYBER world -- an indigo sky with a magenta horizon, drifting cyan /
+// magenta aurora and stars; floating islands of the kit's purple stone with glowing cells and orange caps; a glowing cyan waterfall; a
+// huge neon ring turning behind her; cyan / magenta motes. Lit like a poster: a cool key, a hard cyan rim, a magenta fill.
+{
+  const skyU = { uT: { value: 0 } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform float uT; varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      void main(){ float y = vP.y, az = atan(vP.x, vP.z);
+        vec3 top = vec3(.01, .008, .04), mid = vec3(.07, .02, .12), hor = vec3(.5, .08, .36); // (build 169: deep NIGHT, a magenta horizon -- the loading art)
+        vec3 c = mix(hor, mid, smoothstep(-.22, -.02, y)); c = mix(c, top, smoothstep(-.02, .45, y)); // (build 169) the horizon glow sits LOW: her camera looks almost level
+        c += vec3(1., .3, .75) * .3 * pow(max(0., dot(vP, normalize(vec3(-.4, .12, -.9)))), 8.); // a magenta moon-glow, back-left
+        c += vec3(.25, .9, 1.) * .12 * exp(-abs(y + .02) * 18.);                                   // a thin cyan horizon line
+        for (int i = 0; i < 3; i++) { float fi = float(i);                                         // the aurora: drifting curtains
+          float band = y - (.1 + .1 * fi) - .06 * sin(az * (2. + fi) + uT * (.12 + fi * .05) + fi * 2.);
+          float a = exp(-band * band * 260.) * (.55 + .45 * sin(az * 9. - uT * .7 + fi * 4.)) * smoothstep(-.05, .2, y);
+          c += (i == 1 ? vec3(1., .3, .8) : vec3(.3, 1., .9)) * a * .22; }
+        vec2 g = vec2(az * 40., y * 40.); float st = step(.985, h(floor(g))) * smoothstep(-.02, .3, y) * .9 * (.6 + .4 * sin(uT * 3. + h(floor(g)) * 40.));
+        c += vec3(st);
+        gl_FragColor = vec4(c, 1.); }` }));
+  stage.add(sky); stageSky = sky; stageAnim.push(t => { skyU.uT.value = t; sky.position.copy(camera.position); }); // (build 169) centred on the camera, so its horizon IS the horizon
+  stage.add(new THREE.HemisphereLight(0x8a6cff, 0x1a0820, .45));
+  const key = new THREE.DirectionalLight(0xffd0f0, 1.9); key.position.set(-3, 6, 5); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 20 }); key.shadow.bias = -.0005;
+  const rim = new THREE.DirectionalLight(0x6ff4ff, 2.6); rim.position.set(3, 4, -5);
+  const fill = new THREE.DirectionalLight(0xff3ad2, .8); fill.position.set(4, 1, 3);
+  stage.add(key, rim, fill);
+  // islands: the kit's stone (purple-grey caps, darker below), some cells glowing, orange corner caps
+  const cube = new THREE.BoxGeometry(1, 1, 1);
+  const vox = new THREE.InstancedMesh(bevTag(cube.clone()), new THREE.MeshStandardMaterial({ roughness: .85 }), 6000);
+  vox.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
+  const glow = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ toneMapped: false }), 800);
+  glow.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(800 * 3), 3);
+  vox.castShadow = vox.receiveShadow = true; let nv = 0, ng = 0;
+  const M = new THREE.Matrix4(), C = new THREE.Color(), GC = [new THREE.Color(.15, 1.25, 1.5), new THREE.Color(1.5, .3, 1.15), new THREE.Color(1.5, .85, .18)];
+  const put = (x, y, z, sz, hex, amt = .06, glowP = 0) => {
+    if (glowP && Math.random() < glowP && ng < 800) { M.makeScale(sz * .96, sz * .96, sz * .96).setPosition(x, y, z); glow.setMatrixAt(ng, M); glow.setColorAt(ng, GC[Math.floor(Math.random() * 3)]); ng++; return; }
+    if (nv >= 6000) return; M.makeScale(sz * .985, sz * .985, sz * .985).setPosition(x, y, z); vox.setMatrixAt(nv, M); C.setHex(hex).offsetHSL(0, 0, (Math.random() - .5) * amt * 2); vox.setColorAt(nv, C); nv++; };
+  function island(cx, cy, cz, r, sz, depth, bumps = true) {
+    for (let x = -r; x <= r; x += sz) for (let z = -r; z <= r; z += sz) {
+      const d = Math.hypot(x, z); if (d > r) continue;
+      const edge = 1 - d / r, h = Math.max(1, Math.round((edge * depth + Math.random() * depth * .35) / sz));
+      put(cx + x, cy, cz + z, sz, d > r - sz * 1.2 && Math.random() < .3 ? 0xe0961c : 0x7a6a82, .07, bumps ? .03 : 0);
+      if (bumps && Math.random() < .1 && edge > .25) put(cx + x, cy + sz, cz + z, sz, Math.random() < .3 ? 0xe0961c : 0x6f6175);
+      for (let k = 1; k <= h; k++) put(cx + x, cy - k * sz, cz + z, sz, k < 2 ? 0x5f5368 : k < h * .6 ? 0x4a4052 : 0x2e2836, .06, .025);
+    }
+  }
+  island(0, -1.75, 0, 2.3, .5, 3.5, false);                 // the rock her pedestal stands on
+  // THE HERO PEDESTAL (his concept, build 82): a ten-sided platform of the kit's stone -- a painted tile top with a cyan glow trim, an orange
+  // band, a hazard-striped skirt with glowing side lights, a front step with the bunny glowing in it
+  { const M = kitMats(), ped = new THREE.Group(); stage.add(ped);
+    const cyl = (r0, r1, h, y, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), m); o.position.y = y; o.castShadow = o.receiveShadow = true; ped.add(o); return o; };
+    cyl(1.55, 1.6, .16, -.08, M.tile); cyl(1.74, 1.86, .66, -.49, M.stone); cyl(1.78, 1.78, .1, -.26, M.orange); cyl(2.05, 2.25, .45, -1.02, M.stone);
+    const glow = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: false });
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(1.6, .022, 6, 60), glow(0x36f4ff, 1.8)); trim.rotation.x = Math.PI / 2; trim.position.y = -.005; ped.add(trim);
+    const trim2 = new THREE.Mesh(new THREE.TorusGeometry(2.08, .02, 6, 60), glow(0xff3ad2, 1.6)); trim2.rotation.x = Math.PI / 2; trim2.position.y = -.79; ped.add(trim2);
+    const haz = canvasTex(128, 32, (g, w, h) => { g.fillStyle = '#1c1820'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2a11c'; for (let x = -32; x < w; x += 24) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 12, h); g.lineTo(x + 24, 0); g.lineTo(x + 12, 0); g.fill(); } });
+    for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * 6.283, s = new THREE.Mesh(new THREE.PlaneGeometry(.62, .16), new THREE.MeshStandardMaterial({ map: haz, roughness: .7 }));
+      s.position.set(Math.sin(a) * 1.81, -.52, Math.cos(a) * 1.81); s.rotation.y = a; s.rotation.x = -.08; ped.add(s);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(.14, .1, .04), glow(i % 2 ? 0xffa030 : 0x36f4ff, 2)); l.position.set(Math.sin(a + .31) * 1.84, -.68, Math.cos(a + .31) * 1.84); l.rotation.y = a + .31; ped.add(l); }
+    const step = new THREE.Mesh(cbox(1.3, .32, .62, .05), M.stone); step.position.set(0, -.62, 2.05); step.castShadow = step.receiveShadow = true; ped.add(step);
+    const bun = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), new THREE.MeshBasicMaterial({ map: M.cloth.map, color: new THREE.Color(1.6, 1.4, 1.6), toneMapped: false }));
+    bun.position.set(0, -.62, 2.365); ped.add(bun);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.1, .04, .5), M.orange); plate.position.set(0, -.44, 2.05); ped.add(plate); }
+  // FRAMING (his concept): stone arches and pillars with bunny banners either side, blossom trees, a second waterfall
+  { const fr = new THREE.Group(); stage.add(fr); const place = (id, x, y, z, ry, sc = 1) => { const g = kitBuild(id); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(sc); fr.add(g); return g; };
+    place('arch', -3.3, -1.6, -3.8, .7, 1.25); place('arch', 3.5, -1.6, -4.6, -.7, 1.25); // edging the portrait view
+    place('bridge', -7.2, .4, -7.5, .55, 1.3); place('bridge', 7.6, .4, -8.5, -.55, 1.3);
+    for (const [x, z, r] of [[-1.95, -.9, .3], [2.15, -1.4, -.3]]) { place('pillar', x, -1.6, z, r, 1.5); place('banner', x, -1.25, z + .42, r, 1.1); }
+    place('lantern', -1.95, 1.6, -.7, .3); place('lantern', 2.15, 1.6, -1.2, -.3);
+    stageAnim.push((t) => kitTick(fr, t, 1 / 60));
+    // blossom trees: a painted trunk and a canopy of soft pink balls
+    const pinkM = new THREE.MeshStandardMaterial({ color: 0xff7cc4, roughness: 1, emissive: 0x5a1038, emissiveIntensity: .6 }), pinkM2 = new THREE.MeshStandardMaterial({ color: 0xffa2d6, roughness: 1, emissive: 0x5a1038, emissiveIntensity: .5 });
+    const ballG = new THREE.IcosahedronGeometry(1, 1);
+    const tree = (x, y, z, s) => { const t = new THREE.Group(); t.position.set(x, y, z); t.scale.setScalar(s); fr.add(t);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, 2.4, 7), kitMats().wood); tr.position.y = 1.2; tr.rotation.z = .12; t.add(tr);
+      for (let i = 0; i < 11; i++) { const b = new THREE.Mesh(ballG, i % 3 ? pinkM : pinkM2); b.position.set(rand(-1.1, 1.1), 2.6 + rand(-.3, .7), rand(-.8, .8)); b.scale.setScalar(rand(.45, .85)); b.castShadow = true; t.add(b); }
+      stageAnim.push(tt => { t.rotation.z = Math.sin(tt * .7 + x) * .015; }); return t; };
+    tree(-3.6, -1.4, -2.2, 1.05); tree(3.9, -1.2, -3.2, 1.15); tree(-9, 1.5, -12, 1.4); tree(10.5, 2.5, -15, 1.3); tree(-15, 7, -25, 1.5);
+  }
+  const far = [[-7, 1.5, -9, 2.5, .5, 4], [8.5, 3.5, -14, 3, .5, 5], [-15, 6, -26, 4.5, 1, 7], [17, -1, -22, 3.5, 1, 6],
+    [-16, 12, -40, 6, 1, 9], [24, 10, -44, 5, 1, 8], [-28, 2, -40, 5, 1, 8], [4, -6, -18, 2.5, .5, 4]];
+  for (const f of far) island(...f);
+  // a ruined tower with glowing windows on one far island
+  for (let y = 0; y < 9; y++) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (!(y > 6 && Math.random() < .5)) put(-15 + dx, 7 + y, -26 + dz, 1, y % 3 === 0 ? 0xe0961c : 0x6f6175, .06, .14);
+  vox.count = nv; glow.count = ng; selRoot.parent.add(vox, glow);
+  // the waterfall: glowing cyan, scrolling
+  const ft = canvasTex(32, 128, (g, w, hh) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, hh); for (let i = 0; i < 60; i++) { g.globalAlpha = .3 + Math.random() * .6; g.fillStyle = Math.random() < .3 ? '#e8ffff' : '#36f4ff'; g.fillRect(Math.random() * w, Math.random() * hh, 1 + Math.random() * 3, 10 + Math.random() * 40); } });
+  ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(1, 3);
+  const fallMat = new THREE.MeshBasicMaterial({ map: ft, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, color: new THREE.Color(1.4, 1.6, 1.8) });
+  const fall = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 14), fallMat); fall.position.set(8.5 - 3, 3.5 - 7, -14 + .2); stage.add(fall);
+  stageAnim.push(t => { ft.offset.y = t * 1.4; });
+  // the glow ring at her feet: cyan with a magenta pulse
+  const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2.2, 2.6), transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const r = new THREE.Mesh(new THREE.RingGeometry(.66, .72, 64), ringM); r.rotation.x = -Math.PI / 2; r.position.y = .02; stage.add(r);
+  const ring2M = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .4, 1.9), transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const r2 = new THREE.Mesh(new THREE.RingGeometry(.95, .98, 64), ring2M); r2.rotation.x = -Math.PI / 2; r2.position.y = .02; stage.add(r2);
+  stageAnim.push(t => { ringM.opacity = .6 + Math.sin(t * 2.2) * .2; const u = (t * .5) % 1; r2.scale.setScalar(.7 + u * .6); ring2M.opacity = (1 - u) * .7; });
+  // the big neon ring in the sky behind her, slowly turning
+  const halo = new THREE.Group();
+  for (const [rad, tube, col] of [[11, .22, new THREE.Color(1.6, .3, 1.3)], [12.2, .1, new THREE.Color(.2, 1.4, 1.7)]]) halo.add(new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 8, 96), new THREE.MeshBasicMaterial({ color: col, toneMapped: false, fog: false })));
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.9, .9, .9), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .9, .2), toneMapped: false, fog: false })); const a = i / 12 * 6.283; m.position.set(Math.cos(a) * 11.6, Math.sin(a) * 11.6, 0); halo.add(m); }
+  halo.position.set(2, 9, -55); stage.add(halo);
+  stageAnim.push(t => { halo.rotation.z = t * .06; halo.rotation.y = Math.sin(t * .1) * .15; });
+  // dim violet clouds drifting
+  for (let i = 0; i < 7; i++) {
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x4a2470, transparent: true, opacity: .35, depthWrite: false, fog: false })); // (build 169) night clouds
+    const x0 = rand(-50, 50), y = rand(-6, 10), z = rand(-60, -25), sc = rand(10, 22);
+    c.scale.set(sc * 1.8, sc, 1); c.position.set(x0, y, z); stage.add(c);
+    stageAnim.push(t => { c.position.x = ((x0 + t * 1.2 + 60) % 120) - 60; });
+  }
+  // a few glowing cubes orbiting behind her
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, .16), new THREE.MeshBasicMaterial({ color: GC[i % 3].clone().multiplyScalar(.55), toneMapped: false })); // under the bloom threshold: crisp, not blobs
+    stage.add(m);
+    const a0 = i / 7 * Math.PI * 2, rad = rand(1.3, 2.1), y0 = rand(.3, 2.2), sp = rand(.25, .45);
+    stageAnim.push(t => { const a = a0 + t * sp; m.position.set(Math.cos(a) * rad, y0 + Math.sin(t * 1.3 + i) * .15, Math.sin(a) * rad * .55 - 1.1); m.rotation.set(t * .7 + i, t * .9, 0); });
+  }
+  // motes: cyan and magenta
+  const mc = new Float32Array(160 * 3); for (let k = 0; k < 160; k++) { const c = k % 2 ? [.2, 1.6, 1.8] : [1.8, .4, 1.4]; mc.set(c, k * 3); }
+  const mg = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 160 * 3 }, (_, k) => k % 3 === 1 ? rand(0, 4.5) : rand(-5, 5)), 3));
+  mg.setAttribute('color', new THREE.BufferAttribute(mc, 3));
+  const motes = new THREE.Points(mg, new THREE.PointsMaterial({ vertexColors: true, size: .04, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  stage.add(motes);
+  stageAnim.push(t => { motes.rotation.y = t * .05; motes.position.y = Math.sin(t * .3) * .2; });
+}
+let stageT = 0;
+function updateStage(dt) { stageT += dt; for (const f of stageAnim) f(stageT); }
+stage.add(launcher); // the launcher starts on the stage with him
+
