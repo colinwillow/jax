@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 71;
+const BUILD = 72;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -292,25 +292,48 @@ function famMesh(name) {
 // what is saturated CYAN / TEAL (bright enough) or very bright MAGENTA becomes emissive -- her gem lights, the guns' light strips -- so the
 // glow sits exactly on the painted details. Kit cells (instanced) also get a glowing inset slit on ~GLOW.cellP of them.
 const GLOWU = { uGT: { value: 0 } };
-const GLOW = { cellP: .09, cellK: 2.6 }; // (build 71: 20% on every face read as confetti on the tier top -- now ~9%, side faces only)
+const GLOW = { cellP: .12, cellK: 2.4 };
+// THE GLOW PATTERNS (his sheet: images/reference/kit_sheet_glow.webp, "GLOW PATTERN & DETAIL VARIATIONS -- apply to any block"): drawn
+// procedurally on a block's side face (uv 0..1), one pattern and one palette colour per glowing block, most of them alive (flow, scan, pulse)
+const GLOWPAT = `
+float gLine(float d, float w) { return 1. - smoothstep(w * .5, w, abs(d)); }
+float gBox(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+vec3 glowPat(vec2 uv, float s, float t) {
+  vec2 p = uv * 2. - 1.; float k = floor(s * 12.), c = fract(s * 7.31), v = 0.;
+  vec3 col = c < .25 ? vec3(.21, .96, 1.) : c < .45 ? vec3(1., .23, .82) : c < .62 ? vec3(1., .66, .16) : c < .8 ? vec3(.37, 1., .78) : vec3(.62, .36, 1.);
+  if (k < 1.) v = gLine(gBox(p, vec2(.8)), .07);                                                         // trim outline
+  else if (k < 2.) { vec2 q = abs(p) - .78; v = gLine(min(max(abs(q.x), abs(q.y + .12)) - .1, max(abs(q.x + .12), abs(q.y)) - .1), .05) + (1. - smoothstep(.06, .1, length(abs(p) - .78))); } // corner nodes
+  else if (k < 3.) { v = gLine(p.y - .3, .05) * step(-.6, p.x) * step(p.x, .2) + gLine(p.x - .2, .05) * step(-.4, p.y) * step(p.y, .3) + gLine(p.y + .4, .05) * step(.2, p.x) * step(p.x, .7)
+                       + (1. - smoothstep(.07, .11, length(p - vec2(-.6, .3)))) + (1. - smoothstep(.07, .11, length(p - vec2(.7, -.4)))); }           // circuit traces
+  else if (k < 4.) { float x = fract(p.x * 1.2 - t * .6); v = gLine(abs(p.y) * .55 - (x - .5) * .9 + .05, .07) * step(abs(p.y), .55) * step(abs(p.x), .85); } // flow arrows (moving)
+  else if (k < 5.) { vec2 h = p * 3.; vec2 r = vec2(1., 1.732); vec2 a = mod(h, r) - r * .5, b = mod(h - r * .5, r) - r * .5; vec2 g = dot(a, a) < dot(b, b) ? a : b;
+                     v = gLine(max(abs(g.x) * .866 + abs(g.y) * .5, abs(g.y)) - .48, .07) * step(abs(p.x), .85) * step(abs(p.y), .85); }         // hex lattice
+  else if (k < 6.) { for (int i = 0; i < 3; i++) v += gLine(p.y - (float(i) - 1.) * .45 - .12 * sin(p.x * 5. + t * 2. + float(i)), .06); v *= step(abs(p.x), .85); } // waves
+  else if (k < 7.) { float r = length(p); v = gLine(r - .62, .06) + gLine(r - .3, .05) + gLine(p.x, .05) * step(r, .3) + gLine(p.y, .05) * step(r, .3) + (1. - smoothstep(.04, .08, length(p - vec2(0., .62)))); } // glyph rune
+  else if (k < 8.) { v = gLine(length((p - vec2(0., -.25)) * vec2(1., 1.15)) - .38, .06) + gLine(length((p - vec2(-.2, .4)) * vec2(2.6, 1.)) - .32, .06) + gLine(length((p - vec2(.2, .4)) * vec2(2.6, 1.)) - .32, .06)
+                     + (1. - smoothstep(.04, .07, length(p - vec2(-.13, -.2)))) + (1. - smoothstep(.04, .07, length(p - vec2(.13, -.2)))); }         // the bunny
+  else if (k < 9.) { float r = length(p); v = (1. - smoothstep(.0, .42, r)) * (.8 + .2 * sin(t * 3.)) + gLine(r - .55, .05); }                         // energy core
+  else if (k < 10.) { float r = length(p); v = gLine(fract(r * 1.6 - t * .5) - .5, .1) * (1. - smoothstep(.6, .95, r)); }                            // pulse rings (expanding)
+  else if (k < 11.) { v = gLine(fract(p.y * 3. - t * .4) - .5, .12) * step(abs(p.x), .8) * step(abs(p.y), .8); }                                       // scan lines (scrolling)
+  else { float e = max(abs(p.x), abs(p.y)); v = smoothstep(.55, .95, e) * .7 * (.7 + .3 * sin(t * 1.3 + s * 40.)); }                                  // edge glow
+  return col * clamp(v, 0., 1.4) * (.85 + .15 * sin(t * 1.7 + s * 60.));
+}`; // (build 71: 20% on every face read as confetti on the tier top -- now ~9%, side faces only)
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.cells ? 1 : 0}`;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU);
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vGUv = uv; vGSeed = abs(objectNormal.y) > .5 ? -1. : 0.;
+      vGUv = uv; vGSeed = -1.; // only an INSTANCED block cell's side face can carry a pattern (the slice's merged set pieces share the material)
       #ifdef USE_INSTANCING
-        vec3 ip = instanceMatrix[3].xyz; if (vGSeed >= 0.) vGSeed = fract(sin(dot(floor(ip * 2.), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        vec3 ip = instanceMatrix[3].xyz; if (abs(objectNormal.y) < .5) vGSeed = fract(sin(dot(floor(ip * 2.), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
       #endif`);
-    sh.fragmentShader = 'uniform float uGT;' + (o.cells ? 'varying vec2 vGUv; varying float vGSeed;' : '') + '\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    sh.fragmentShader = 'uniform float uGT;' + (o.cells ? 'varying vec2 vGUv; varying float vGSeed;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
         float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
         float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
         totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)} + mg * ${(o.kM || 0).toFixed(2)}); }
-      ${o.cells ? `if (vGSeed >= 0. && vGSeed < ${GLOW.cellP.toFixed(2)}) { float sx = smoothstep(.16, .2, vGUv.x) * (1. - smoothstep(.8, .84, vGUv.x)), sy = 1. - smoothstep(.025, .05, abs(vGUv.y - .5));
-        vec3 gcol = vGSeed < ${(GLOW.cellP * .55).toFixed(3)} ? vec3(.21, .96, 1.) : vec3(1., .23, .82);
-        totalEmissiveRadiance += gcol * sx * sy * ${GLOW.cellK.toFixed(2)} * (.75 + .25 * sin(uGT * 1.7 + vGSeed * 60.)); }` : ''}`); };
+      ${o.cells ? `if (vGSeed >= 0. && vGSeed < ${GLOW.cellP.toFixed(2)}) { totalEmissiveRadiance += glowPat(vGUv, vGSeed / ${GLOW.cellP.toFixed(2)}, uGT) * ${GLOW.cellK.toFixed(2)}; }` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
 const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c }; // debris / rain colour per family
