@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 111;
+const BUILD = 112;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1189,7 +1189,7 @@ function hurtGolem(G, dmg, push, at) {
 //   flies at her, digs into the ground with a blast, waits, flies back and re-attaches). It registers in `golems` as a proxy (G.robot), so every
 //   bullet / rocket / blast / melee hit already reaches it; hurtGolem routes the blow to the section nearest the hit.
 const ROBOT = { file: './models/robot_01.glb', S: 4.5, hp: 40, speed: 2.1, turn: 1.6, see: 34, punchR: 5.6, laserMin: 8, laserMax: 30, fistMin: 9, fistMax: 22,
-  cdPunch: 2.0, cdLaser: 4.2, cdFist: 6, stride: 2.5, armBreak: .55, chestDie: .5, pieceHp: 1.2, legKeep: .45, // (build 107) a part flies off after pieceHp x its size; an arm section goes when armBreak of it is shot away
+  cdPunch: 2.0, cdLaser: 4.2, cdFist: 6, stride: 2.5, armBreak: .5, chestDie: .5, pieceHp: .7, legKeep: .45, frameHp: { sh: 4, el: 4, wr: 3, head: 5, chest: 10 }, frameK: .62, // (build 107) a part flies off after pieceHp x its size; an arm section goes when armBreak of it is shot away
   spawn: [-16, -12], respawn: 20,
   // joints in MODEL units (the file is 1 m tall, +Z forward)
   joints: { pelvis: [0, .47, 0], chest: [0, .56, 0], head: [0, .78, 0], shL: [.27, .72, -.03], elL: [.33, .56, -.03], wrL: [.37, .41, .06], hipL: [.13, .45, .03], knL: [.15, .22, .05], anL: [.16, .08, .02] },
@@ -1225,7 +1225,12 @@ function robotBuild(glb) {
   for (const sec in lists) { const m = new THREE.Mesh(mergeGeometries(lists[sec]), rmat); m.castShadow = m.receiveShadow = true; m.userData.shKeep = 1; m.frustumCulled = false; J[sec].add(m);
     m.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
     const parts = []; let at = 0; for (const g of lists[sec]) { g.computeBoundingSphere(); const n = g.attributes.position.count; parts.push({ start: at, n, c: g.boundingSphere.center.clone(), r: g.boundingSphere.radius, geo: g, hp: ROBOT.pieceHp * (.6 + g.boundingSphere.radius / ROBOT.S * 6), alive: true }); at += n; }
-    const base = sec.replace(/[LR]$/, ''); R.sec[sec] = { mesh: m, hp: ROBOT.hpOf[base] || 6, off: false, j: J[sec], parts, left: parts.length }; }
+    const base = sec.replace(/[LR]$/, ''); R.sec[sec] = { mesh: m, hp: ROBOT.hpOf[base] || 6, off: false, j: J[sec], parts, left: parts.length };
+    // (build 112) THE INNER FRAME: the same section shrunk to ROBOT.frameK round its centre, dark metal glowing hot -- hidden until its armour is shot away
+    if (ROBOT.frameHp[base]) { const fg = m.geometry.clone(); fg.computeBoundingSphere(); const c = fg.boundingSphere.center.clone(), r = fg.boundingSphere.radius;
+      fg.translate(-c.x, -c.y, -c.z); fg.scale(ROBOT.frameK, ROBOT.frameK, ROBOT.frameK); fg.translate(c.x, c.y, c.z);
+      const f = new THREE.Mesh(fg, R.frameMat || (R.frameMat = new THREE.MeshStandardMaterial({ color: 0x2b2731, roughness: .45, metalness: .7, emissive: new THREE.Color(1, .35, .1), emissiveIntensity: .35 })));
+      f.visible = false; f.castShadow = true; f.frustumCulled = false; f.userData.shKeep = 1; J[sec].add(f); Object.assign(R.sec[sec], { frame: f, fc: c, fr: r * ROBOT.frameK, fhp: ROBOT.frameHp[base], exposed: false }); } }
   // the EYE (a glowing slit on the head) + the laser beam + the aim line
   R.eye = new THREE.Mesh(new THREE.BoxGeometry(.32, .05, .04), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .4, .9), toneMapped: false }));
   R.eye.position.set(0, (.86 - .78) * S, .13 * S); J.head.add(R.eye);
@@ -1243,24 +1248,31 @@ function spawnRobot(x, z) {
   golems.push(R.G); robots.push(R); return R;
 }
 function robotHurt(R, dmg, push, at) {
-  if (!R.alive) return; R.hp -= dmg * .02;
+  if (!R.alive || R.dying) return;
   at = at || R.root.position.clone().setY(R.root.position.y + ROBOT.S * .6);
-  // the nearest live PIECE to the hit
-  let best = null, bs = null, bd = Infinity; const wc = new THREE.Vector3();
+  // the nearest thing to the hit: a live armour PIECE, or an EXPOSED FRAME
+  let best = null, bs = null, bd = Infinity, frameSec = null; const wc = new THREE.Vector3();
   for (const k in R.sec) { const S2 = R.sec[k]; if (S2.off) continue; S2.mesh.updateMatrixWorld();
-    for (const pc of S2.parts) { if (!pc.alive) continue; wc.copy(pc.c).applyMatrix4(S2.mesh.matrixWorld); const d = wc.distanceTo(at) - pc.r * .5; if (d < bd) { bd = d; best = pc; bs = k; } } }
-  // a hot SPARK burst + a white-hot pop right where it hit (never the whole body)
+    for (const pc of S2.parts) { if (!pc.alive) continue; wc.copy(pc.c).applyMatrix4(S2.mesh.matrixWorld); const d = wc.distanceTo(at) - pc.r * .5; if (d < bd) { bd = d; best = pc; bs = k; frameSec = null; } }
+    if (S2.exposed) { wc.copy(S2.fc).applyMatrix4(S2.mesh.matrixWorld); const d = wc.distanceTo(at) - S2.fr * .8; if (d < bd) { bd = d; best = null; bs = k; frameSec = k; } } }
   for (let q = 0; q < 10; q++) puff(at.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 6), rand(-5, 5)), rand(.1, .25), .06, .01, 0xffffe0, 0xffa030, true, 1, 1, -14);
   puff(at.clone(), new THREE.Vector3(0, 0, 0), .07, .35, .1, 0xffffff, 0xffd090, true, 1, 2);
-  if (!best) return; const leg = /^(hip|kn|an|pelvis)/.test(bs);
-  if (leg && R.sec[bs].left / R.sec[bs].parts.length <= ROBOT.legKeep) { if (Math.random() < .5) sfxSet('ping', .3, 1.1, 1.5); return; } // (build 110) leg + pelvis PLATING chips off down to legKeep; the frame left never breaks, so it always walks
+  if (frameSec) { // the INSIDES: hot sparks + a flicker, and when it gives, the whole section goes
+    const S1 = R.sec[frameSec]; S1.fhp -= dmg; R.frameMat.emissiveIntensity = 1.4;
+    for (let q = 0; q < 8; q++) puff(at.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), .08, .02, 0xffd070, 0xff5010, true, 1, 1, -10);
+    sfxSet('imp_metal', .5, .6, .8);
+    if (S1.fhp <= 0) { if (frameSec === 'chest') robotFall(R); else robotDetach(R, frameSec, push); }
+    return; }
+  if (!best) return; const S1 = R.sec[bs], leg = /^(hip|kn|an|pelvis)/.test(bs);
+  if (leg && S1.left / S1.parts.length <= ROBOT.legKeep) { if (Math.random() < .5) sfxSet('ping', .3, 1.1, 1.5); return; } // leg + pelvis PLATING chips off down to legKeep; the frame left never breaks
   best.hp -= dmg; if (best.hp > 0) return;
-  robotPiece(R, bs, best, push, at);
-  const S1 = R.sec[bs];
-  if (/^(sh|el|wr)/.test(bs) && S1.left / S1.parts.length < 1 - ROBOT.armBreak) robotDetach(R, bs, push);   // an arm section shot away: the rest of it blows off
-  if (bs === 'head' && S1.left / S1.parts.length < .4) robotDetach(R, 'head', push);
-  if (R.sec.head.off && R.sec.chest.left / R.sec.chest.parts.length < ROBOT.chestDie) robotDie(R, push);
+  robotPiece(R, bs, best, push);
+  // ARMOUR BROKEN: half a section's plates gone -> the rest fall away and its inner frame shows
+  if (S1.frame && !S1.exposed && S1.left / S1.parts.length < 1 - ROBOT.armBreak) { S1.exposed = true; S1.frame.visible = true;
+    for (const pc of S1.parts) if (pc.alive) robotPiece(R, bs, pc, push); sfxSet('clang', .6, .6, .75); }
 }
+// THE DEATH (build 112): the chest frame gives -- the legs buckle, it slumps forward over ~1.3 s with sparks, then it blows apart
+function robotFall(R) { if (R.dying) return; R.dying = .001; R.act = null; R.beam.visible = R.aim.visible = false; sfxSet('boom', .6, .6, .7); }
 // one PIECE off: its range collapses inside the merged mesh, a copy of it flies with a spin, sparks + smoke + a metal bang
 function robotPiece(R, sec, pc, push) {
   if (!pc.alive) return; pc.alive = false; const S1 = R.sec[sec]; S1.left--;
@@ -1278,7 +1290,7 @@ const robotBits = [];
 function robotDetach(R, sec, push) {   // a whole section off: every piece left in it (and below it) flies; a SMOKING HOLE stays at the joint it hung from
   const S1 = R.sec[sec]; if (!S1 || S1.off) return; const j = S1.j;
   const under = []; j.traverse(o => { for (const k in R.sec) if (R.sec[k].j === o && !R.sec[k].off) under.push(k); });
-  for (const k of under) { R.sec[k].off = true; for (const pc of R.sec[k].parts) if (pc.alive) robotPiece(R, k, pc, push); }
+  for (const k of under) { R.sec[k].off = true; for (const pc of R.sec[k].parts) if (pc.alive) robotPiece(R, k, pc, push); if (R.sec[k].frame) R.sec[k].frame.visible = false; }
   if (R.fist && (under.includes('elR') || under.includes('shR'))) { const F = R.fist; R.fist = null; R.sec.wrR.off = true; for (const pc of R.sec.wrR.parts) if (pc.alive) robotPiece(R, 'wrR', pc, push); scene.remove(F.j); } // its fist was out: it has nothing to go back to
   R.holes.push({ j: j.parent, t: 0 });
   explodeSmall(j.getWorldPosition(new THREE.Vector3())); sfxSet('boom', .5, 1.2, 1.4);
@@ -1287,7 +1299,7 @@ function robotDetach(R, sec, push) {   // a whole section off: every piece left 
 function explodeSmall(p) { for (let i = 0; i < 10; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 5)), rand(.3, .5), .3, .9, 0xffe9a0, 0xff4a10, true, 1, 2); shake = Math.max(shake, .18); }
 function robotDie(R, push) {
   if (!R.alive) return; R.alive = false; R.G.alive = false; const i = golems.indexOf(R.G); if (i >= 0) golems.splice(i, 1);
-  for (const k of Object.keys(R.sec)) { R.sec[k].off = true; for (const pc of R.sec[k].parts) if (pc.alive) robotPiece(R, k, pc, new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); }
+  for (const k of Object.keys(R.sec)) { R.sec[k].off = true; for (const pc of R.sec[k].parts) if (pc.alive) robotPiece(R, k, pc, new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); if (R.sec[k].frame) R.sec[k].frame.visible = false; }
   const c = R.root.position.clone().setY(R.root.position.y + ROBOT.S * .55); explode(c, 4.5, 1.8, 1, true);
   setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), 3, 1.2, 1, false), 220);
   R.beam.visible = R.aim.visible = false; R.holes.length = 0;
@@ -1310,7 +1322,12 @@ function updateRobots(dt) {
     for (const H of R.holes) { H.t -= dt; if (H.t > 0) continue; H.t = rand(.05, .11); const p = H.j.getWorldPosition(new THREE.Vector3());   // SMOKING HOLES where a section was
       puff(p, new THREE.Vector3(rand(-.4, .4), rand(1.5, 2.6), rand(-.4, .4)), rand(1, 1.6), .3, 1.4, 0x3a3530, 0x161412, false, .55, .8, .5);
       if (Math.random() < .25) for (let q = 0; q < 4; q++) puff(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .05, .01, 0xffffd0, 0xff9020, true, 1, 1, -12); }
-    if (R.fall > 0) { R.fall += dt; R.root.rotation.x = -Math.min(1.45, R.fall * R.fall * 2.2); if (R.fall > 1.1) { robotDie(R, new THREE.Vector3(0, 0, 1)); } continue; }
+    if (R.frameMat) R.frameMat.emissiveIntensity = damp(R.frameMat.emissiveIntensity, .35 + .15 * Math.sin(clock * 9), 6, dt);
+    if (R.dying) { R.dying += dt; const u = R.dying; // knees + hips give, the body drops and pitches forward, sparks spit, then the blast
+      for (const sd of ['L', 'R']) { J['kn' + sd].rotation.x = Math.min(1.4, u * 1.6); J['hip' + sd].rotation.x = -Math.min(1.1, u * 1.2); }
+      R.root.rotation.x = Math.min(1.2, u * u * .9); R.root.position.y = Math.max(groundUnder(rp.x, rp.z, rp.y + 2) - ROBOT.S * .18, R.root.position.y - dt * 1.6);
+      if (Math.random() < .5) { const p = J.chest.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(rand(-1, 1), rand(-.5, 1), rand(-1, 1))); for (let q = 0; q < 5; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .35), .07, .01, 0xffffd0, 0xff8020, true, 1, 1, -12); }
+      if (u > 1.3) robotDie(R, new THREE.Vector3(0, 0, 1)); continue; }
     const dx = P.pos.x - rp.x, dz = P.pos.z - rp.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), see = d < ROBOT.see && !selecting;
     const armL = !R.sec.wrL.off && !R.sec.elL.off && !R.sec.shL.off, armR = !R.sec.wrR.off && !R.sec.elR.off && !R.sec.shR.off, head = !R.sec.head.off;
     // turn (slowly -- it is heavy) and walk unless busy
@@ -2821,7 +2838,7 @@ const MEL = { style: 'FISTS', links: 3, window: 1.05, queue: 2, cancel: .14, car
     katana_360h: { beat: 1.4, at: .33, max: 2.8 }, katana_combo3: { beat: 1.9, at: .38, max: 2.8 }, katana_jump_attack: { beat: 1.15, at: .60, max: 3.6 }, katana_spin: { beat: 1.10, at: .60, max: 1.6 } },
   chains: { up: ['katana_spin', 'katana_slash_1', 'katana_combo3'], side: ['katana_360h'], down: ['katana_slash_3', 'katana_down', 'katana_jump_attack'] },
   fist: ['melee_01', 'melee_02', 'melee_03', 'melee_05'], fistWin: { melee_01: [.26, .76, 1], melee_02: [.12, .52, 0], melee_03: [.36, .8, 1], melee_05: [.12, .86, 1] },
-  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, flow: { floor: 2.6, carryMax: 7.5, bleed: .3, beat: 1.4 }, /* flow (build 111): the unarmed set keeps her moving -- floor m/s always, her entry speed up to carryMax, a beat step of `beat` m */ air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5, end: .55, max: 8.5, spin: 'hurricane_kick', spinFrom: .12, spinTo: .78, spinDur: .65 }, dmg: { SWORD: 1.6, FISTS: 1 } };
+  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, flow: { floor: 1.5, carryMax: 4.8, bleed: .55, beat: 1.1, tail: .25 }, /* flow (build 111): the unarmed set keeps her moving -- floor m/s always, her entry speed up to carryMax, a beat step of `beat` m */ air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5, end: .55, max: 8.5, spin: 'hurricane_kick', spinFrom: .12, spinTo: .78, spinDur: .65 }, dmg: { SWORD: 1.6, FISTS: 1 } };
 try { const v = localStorage.getItem('jax.melee2'); if (v) MEL.style = v; } catch (e) {} // (build 105: a new key -- FISTS is the default now)
 const HST = { t: 0 }; // the hit-stop clock (real seconds left)
 // the LIGHT SWORD: a dark hilt in her fist, a guard, a glowing blade (white core + cyan sheath) along the hand joint's +Y like the pickaxe handle
@@ -2896,7 +2913,10 @@ function meleeVel(dt) {
   else if (m.win) { // (build 111, his: "they stop her momentum... it needs to carry forward and end on forward momentum")
     const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e);
     v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, MEL.flow.carryMax)) * (1 - MEL.flow.bleed * m.u)); // the momentum she came in with, bleeding a little, never to a stop
-    if (m.lock && m.tgt) { const d = Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z); if (d < MEL.arrive) v = Math.min(v, MEL.flow.floor * .4); } } // ...but she never runs THROUGH the one she is hitting
+    if (m.lock && m.tgt) { const d = Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z); if (d < MEL.arrive) v = Math.min(v, MEL.flow.floor * .4); }
+    // (build 112, his: "it shouldn't carry forward at the end unless you're holding forward") the last `tail` of a strike eases to a stop -- unless the stick asks forward
+    const fwd = wish.lengthSq() > .04 && (wish.x * Math.sin(m.h) + wish.z * Math.cos(m.h)) / Math.sqrt(wish.lengthSq()) > .5;
+    if (!fwd && m.u > 1 - MEL.flow.tail) v *= clamp((1 - m.u) / MEL.flow.tail, 0, 1); } // ...but she never runs THROUGH the one she is hitting
   else { const arr = m.lock ? MEL.lock.front : 1, uu = clamp(m.u / arr, 0, 1); v = uu >= 1 ? 0 : (uu < MEL.carry ? 1 : 1 - (uu - MEL.carry) / (1 - MEL.carry)) * m.v; }
   if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
   P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
