@@ -29,46 +29,55 @@ const BLUR = `varying vec2 vUv; uniform sampler2D uT; uniform sampler2D uScene; 
 void main() { vec3 s = vec3(0.); float ws = 0.; for (int i = -4; i <= 4; i++) { vec2 u = vUv + uD * float(i); float w = exp(-float(i * i) / 8.) * (1. - texture2D(uScene, u).a * .9); s += texture2D(uT, u).rgb * w; ws += w; }
   gl_FragColor = vec4(clamp(s / max(ws, 1e-4), 0., 16.), 1.); }`;
 
-export function makeGI(renderer, o = {}) {
-  const G = { on: true, N: o.N || 256, W: o.W || 48, r0: 1, K: o.K ?? 1.4, H: o.H ?? 1.6, Hb: o.Hb ?? .55, soft: o.soft ?? 1.6, EK: 6, blurW: 1, mats: 0, runs: 0, dirty: true };
-  const N = G.N, nc = Math.max(3, Math.min(6, Math.round(Math.log2(N)) - 3));
+// one FIELD: its own scene map, cascades, irradiance and blur over W m at N texels
+function makeField(renderer, N, W, EK, blurW) {
+  const F = { N, W, origin: [1e9, 1e9], dirty: true, runs: 0 };
+  const nc = Math.max(3, Math.min(6, Math.round(Math.log2(N)) - 3));
   const half = renderer.capabilities.isWebGL2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
-  const rt = (n, lin) => { const t = new THREE.WebGLRenderTarget(n, n, { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: lin ? THREE.LinearFilter : THREE.NearestFilter, magFilter: lin ? THREE.LinearFilter : THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); return t; };
+  const rt = (n, lin) => new THREE.WebGLRenderTarget(n, n, { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: lin ? THREE.LinearFilter : THREE.NearestFilter, magFilter: lin ? THREE.LinearFilter : THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
   const data = new Uint8Array(N * N * 4), sceneTex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat); sceneTex.magFilter = sceneTex.minFilter = THREE.NearestFilter; sceneTex.needsUpdate = true;
-  const casc = []; for (let i = 0; i < nc; i++) casc.push(rt(N)); const irr = rt(N / 2, 1), tmp = rt(N / 2, 1), soft = rt(N / 2, 1);
+  const casc = []; for (let i = 0; i < nc; i++) casc.push(rt(N)); const irr = rt(N / 2, 1), tmp = rt(N / 2, 1), soft = rt(N / 2, 1); F.tex = soft.texture;
   const mat = (fs, U) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: U, depthTest: false, depthWrite: false });
-  const mC = mat(CASC, { uScene: { value: sceneTex }, uUp: { value: null }, uHasUp: { value: 0 }, uN: { value: N }, uI: { value: 0 }, uR0: { value: G.r0 }, uEK: { value: G.EK } });
+  const mC = mat(CASC, { uScene: { value: sceneTex }, uUp: { value: null }, uHasUp: { value: 0 }, uN: { value: N }, uI: { value: 0 }, uR0: { value: 1 }, uEK: { value: EK } });
   const mI = mat(IRR, { uC0: { value: casc[0].texture }, uN: { value: N } });
   const mB = mat(BLUR, { uT: { value: irr.texture }, uScene: { value: sceneTex }, uD: { value: new THREE.Vector2() } });
   const qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
-  // the uniforms every patched material reads (one writer: run)
-  G.U = { uGiT: { value: soft.texture }, uGiO: { value: new THREE.Vector2() }, uGiS: { value: G.W }, uGiK: { value: G.K }, uGiH: { value: G.H }, uGiHb: { value: G.Hb }, uGiSoft: { value: G.soft }, uGiY: { value: 0 } };
-  G.origin = [1e9, 1e9];
-  // MAP: begin(cx, cz) -> clears + snaps the origin; occ(x0, z0, x1, z1) marks a box; emit(x, z, r, rgb, k) paints a disc; end() uploads
-  const tx = G.W / N, snap = tx * 16;
-  G.begin = (cx, cz) => { G.origin[0] = Math.floor((cx - G.W / 2) / snap) * snap; G.origin[1] = Math.floor((cz - G.W / 2) / snap) * snap; data.fill(0); };
-  G.occ = (x0, z0, x1, z1) => { const a = Math.max(0, Math.floor((x0 - G.origin[0]) / tx)), b = Math.min(N - 1, Math.ceil((x1 - G.origin[0]) / tx) - 1);
-    const c = Math.max(0, Math.floor((z0 - G.origin[1]) / tx)), d = Math.min(N - 1, Math.ceil((z1 - G.origin[1]) / tx) - 1);
+  const tx = W / N, snap = tx * 16;
+  F.begin = (cx, cz) => { F.origin[0] = Math.floor((cx - W / 2) / snap) * snap; F.origin[1] = Math.floor((cz - W / 2) / snap) * snap; data.fill(0); };
+  F.inside = (x, z, m = 1) => x > F.origin[0] - m && x < F.origin[0] + W + m && z > F.origin[1] - m && z < F.origin[1] + W + m;
+  F.occ = (x0, z0, x1, z1) => { const a = Math.max(0, Math.floor((x0 - F.origin[0]) / tx)), b = Math.min(N - 1, Math.ceil((x1 - F.origin[0]) / tx) - 1);
+    const c = Math.max(0, Math.floor((z0 - F.origin[1]) / tx)), d = Math.min(N - 1, Math.ceil((z1 - F.origin[1]) / tx) - 1);
     for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) data[(z * N + x) * 4 + 3] = 255; };
-  G.emit = (x, z, r, col, k) => { const px = (x - G.origin[0]) / tx, pz = (z - G.origin[1]) / tx, R = Math.max(1, r / tx); if (px < -R || pz < -R || px > N + R || pz > N + R) return;
-    const v = Math.min(255, k * 255 / G.EK);
+  F.emit = (x, z, r, col, k) => { const px = (x - F.origin[0]) / tx, pz = (z - F.origin[1]) / tx, R = Math.max(1, r / tx); if (px < -R || pz < -R || px > N + R || pz > N + R) return;
+    const v = Math.min(255, k * 255 / EK);
     for (let zz = Math.max(0, Math.floor(pz - R)); zz <= Math.min(N - 1, Math.ceil(pz + R)); zz++) for (let xx = Math.max(0, Math.floor(px - R)); xx <= Math.min(N - 1, Math.ceil(px + R)); xx++) {
       if ((xx - px) ** 2 + (zz - pz) ** 2 > R * R) continue; const i = (zz * N + xx) * 4;
       data[i] = Math.min(255, data[i] + col.r * v); data[i + 1] = Math.min(255, data[i + 1] + col.g * v); data[i + 2] = Math.min(255, data[i + 2] + col.b * v); } };
-  G.end = () => { sceneTex.needsUpdate = true; G.U.uGiO.value.set(G.origin[0], G.origin[1]); G.dirty = true; };
-  // THE PASS: cascades top down -> irradiance -> blur H + V. Only when the map changed.
-  G.run = () => { if (!G.dirty) return; G.dirty = false; G.runs++;
+  F.end = () => { sceneTex.needsUpdate = true; F.dirty = true; };
+  F.run = () => { if (!F.dirty) return false; F.dirty = false; F.runs++;
     const prevRT = renderer.getRenderTarget(), prevAC = renderer.autoClear; renderer.autoClear = false;
     for (let i = nc - 1; i >= 0; i--) { const C = mC.uniforms; C.uI.value = i; C.uHasUp.value = i < nc - 1 ? 1 : 0; C.uUp.value = i < nc - 1 ? casc[i + 1].texture : sceneTex; quad.material = mC; renderer.setRenderTarget(casc[i]); renderer.render(qs, qc); }
     quad.material = mI; renderer.setRenderTarget(irr); renderer.render(qs, qc);
-    const BU = mB.uniforms; quad.material = mB; BU.uT.value = irr.texture; BU.uD.value.set(G.blurW / (N / 2), 0); renderer.setRenderTarget(tmp); renderer.render(qs, qc);
-    BU.uT.value = tmp.texture; BU.uD.value.set(0, G.blurW / (N / 2)); renderer.setRenderTarget(soft); renderer.render(qs, qc);
-    renderer.setRenderTarget(prevRT); renderer.autoClear = prevAC; };
+    const BU = mB.uniforms; quad.material = mB; BU.uT.value = irr.texture; BU.uD.value.set(blurW / (N / 2), 0); renderer.setRenderTarget(tmp); renderer.render(qs, qc);
+    BU.uT.value = tmp.texture; BU.uD.value.set(0, blurW / (N / 2)); renderer.setRenderTarget(soft); renderer.render(qs, qc);
+    renderer.setRenderTarget(prevRT); renderer.autoClear = prevAC; return true; };
+  return F;
+}
+
+// THE GI: a NEAR field (fine, round her, rebuilt often) + a FAR field (coarse, ~3x the area, rebuilt rarely). (build 102, his: "you can only see it out
+// to a certain distance... KORAJIN added a lower-res version further out and blended it, so you don't see it popping") -- a surface samples the near
+// field, crossfading into the far one over the near field's outer `xf` (a fraction of its size), and the far one fades out at its own edge.
+export function makeGI(renderer, o = {}) {
+  const G = { on: true, K: o.K ?? 1.4, mats: 0 };
+  G.near = makeField(renderer, o.N || 256, o.W || 48, 6, 1);
+  G.far = makeField(renderer, o.farN || 128, o.farW || 144, 6, 1.4);
+  G.U = { uGiT: { value: G.near.tex }, uGiO: { value: new THREE.Vector2() }, uGiS: { value: G.near.W }, uGiT2: { value: G.far.tex }, uGiO2: { value: new THREE.Vector2() }, uGiS2: { value: G.far.W },
+    uGiK: { value: G.K }, uGiK2: { value: o.K2 ?? .85 }, uGiXf: { value: o.xf ?? .22 }, uGiH: { value: o.H ?? 1.6 }, uGiHb: { value: o.Hb ?? .55 }, uGiSoft: { value: o.soft ?? 1.6 }, uGiY: { value: 0 } };
+  G.run = () => { if (G.near.run()) G.U.uGiO.value.set(G.near.origin[0], G.near.origin[1]); if (G.far.run()) G.U.uGiO2.value.set(G.far.origin[0], G.far.origin[1]); };
   G.setOn = on => { G.on = on; G.U.uGiK.value = on ? G.K : 0; };
-  // THE SAMPLE: any lit material (instanced cells, skinned characters too). body = a character: the bounce reaches only its feet / shins.
   G.patch = (m, body) => { if (!m || m.userData.gi || m.isShaderMaterial || !('emissive' in m)) return 0; m.userData.gi = 1; G.mats++;
     const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
-    m.customProgramCacheKey = () => pk() + (body ? '|gib' : '|gi');
+    m.customProgramCacheKey = () => pk() + (body ? '|gib2' : '|gi2');
     m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, G.U);
       if (sh.fragmentShader.indexOf('varying vec3 vGiW;') >= 0) return;
       sh.vertexShader = 'varying vec3 vGiW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -77,9 +86,11 @@ export function makeGI(renderer, o = {}) {
           gw = instanceMatrix * gw;
         #endif
         vGiW = (modelMatrix * gw).xyz; }`);
-      sh.fragmentShader = 'varying vec3 vGiW; uniform sampler2D uGiT; uniform vec2 uGiO; uniform float uGiS, uGiK, uGiH, uGiHb, uGiSoft, uGiY;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (uGiK > 0.) { vec2 lu = (vGiW.xz - uGiO) / uGiS; vec2 ed = min(lu, 1. - lu); float fe = clamp(min(ed.x, ed.y) * 8., 0., 1.);
-          vec3 gl = texture2D(uGiT, lu).rgb * fe * exp(-max(vGiW.y - uGiY, 0.) / ${body ? 'uGiHb' : 'uGiH'});
+      sh.fragmentShader = 'varying vec3 vGiW; uniform sampler2D uGiT, uGiT2; uniform vec2 uGiO, uGiO2; uniform float uGiS, uGiS2, uGiK, uGiK2, uGiXf, uGiH, uGiHb, uGiSoft, uGiY;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uGiK > 0.) { vec2 lu = (vGiW.xz - uGiO) / uGiS; vec2 ed = min(lu, 1. - lu); float wn = smoothstep(0., uGiXf, min(ed.x, ed.y));
+          vec2 lf = (vGiW.xz - uGiO2) / uGiS2; vec2 ef = min(lf, 1. - lf); float ff = smoothstep(0., .18, min(ef.x, ef.y));
+          vec3 gl = vec3(0.); if (wn > 0.) gl = texture2D(uGiT, lu).rgb * wn; if (wn < 1. && ff > 0.) gl += texture2D(uGiT2, lf).rgb * uGiK2 * ff * (1. - wn);
+          gl *= exp(-max(vGiW.y - uGiY, 0.) / ${body ? 'uGiHb' : 'uGiH'});
           vec3 ge = max(gl * uGiK, 0.); totalEmissiveRadiance += diffuseColor.rgb * ge / (1. + ge / uGiSoft); }`); };
     m.needsUpdate = true; return 1; };
   return G;

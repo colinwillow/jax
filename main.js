@@ -6,14 +6,14 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
-import { makeGI } from './gi.js?v=99';
+import { makeGI } from './gi.js?v=102';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=100';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 101;
+const BUILD = 102;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3445,23 +3445,28 @@ camLook.set(player.pos.x, 1, player.pos.z);
 // ---------------------------------------------------------------- GI: GROUND RADIANCE CASCADES (build 99, gi.js; Korajin's light cascade)
 // The map is rebuilt every GIM.every s round her: OCCLUDERS = every block / static box in the lowest GIM.occH m; EMITTERS = the neon blocks
 // (pillar strips, trim bands, glass, door frames -- weaker the higher they sit), lamps, crystals, orbs, the reactor, the waterfall pool.
-const GI = makeGI(renderer, { N: 256, W: 48, K: 1.5, H: 1.8, Hb: .55 });
-const GIM = { every: .3, t: 0, occH: 1.6, emitH: 7 };
+const GI = makeGI(renderer, { N: 256, W: 48, farN: 128, farW: 144, K: 1.5, K2: .85, xf: .22, H: 1.8, Hb: .55 });
+const GIM = { every: .3, t: 0, farEvery: 1.2, ft: 0, occH: 1.6, emitH: 7 };
 const GICOL = { pj1: [.2, .95, 1, 1.2], pj2: [1, .18, .75, 1.3], pj4: [.25, .9, 1, .7], pj9: [1, .18, .75, 1.3], pj8: [.3, .9, 1, .35] }; // r, g, b, strength
 const _gc = new THREE.Color();
+// one pass over the level fills a field (near: every GIM.every s; far: every GIM.farEvery s, ~3x the area at ~1 m texels)
+function giFill(F) {
+  const P = player; F.begin(P.pos.x, P.pos.z);
+  for (const c of cells.values()) { const x = c.i * CELL, z = c.k * CELL, y = c.j * CELL; if (!F.inside(x, z)) continue;
+    const e = GICOL[c.fam]; if (e && y < GIM.emitH) { _gc.setRGB(e[0], e[1], e[2]); F.emit(x + CELL / 2, z + CELL / 2, CELL * .6, _gc, e[3] * Math.exp(-y / 3)); continue; }
+    if (y < GIM.occH) F.occ(x, z, x + CELL, z + CELL); }
+  for (const b of STATIC) if (b.min.y < GIM.occH && b.max.y - Math.max(b.min.y, 0) > .5 && F.inside(b.min.x, b.min.z, 400)) F.occ(b.min.x, b.min.z, b.max.x, b.max.z);
+  for (const L of LAMPS) F.emit(L.pos.x, L.pos.z, .7, _gc.setHex(L.col), 2.2);
+  for (const C of CRYSTALS) F.emit(C.pos.x, C.pos.z, .7, _gc.setHex(C.col), 1.5);
+  for (const O of ORBS) if (O.g.visible) F.emit(O.g.position.x, O.g.position.z, .5, _gc.setHex(ORB_KINDS[O.kind].a), 1.6);
+  F.emit(2.45, -21.75, .45, _gc.setRGB(1, .2, .8), 2.5);   // the reactor canister
+  F.emit(0, -24.7, 1, _gc.setRGB(.2, .95, 1), 1.4);        // the waterfall pool
+  F.end();
+}
 function giMap(dt) {
-  GIM.t -= dt; if (GIM.t > 0 || !GI.on) return; GIM.t = GIM.every;
-  const P = player; GI.begin(P.pos.x, P.pos.z); const o = GI.origin, x0 = o[0], z0 = o[1], x1 = x0 + GI.W, z1 = z0 + GI.W;
-  for (const c of cells.values()) { const x = c.i * CELL, z = c.k * CELL, y = c.j * CELL; if (x < x0 - 1 || x > x1 || z < z0 - 1 || z > z1) continue;
-    const e = GICOL[c.fam]; if (e && y < GIM.emitH) { _gc.setRGB(e[0], e[1], e[2]); GI.emit(x + CELL / 2, z + CELL / 2, CELL * .6, _gc, e[3] * Math.exp(-y / 3)); continue; }
-    if (y < GIM.occH) GI.occ(x, z, x + CELL, z + CELL); }
-  for (const b of STATIC) if (b.min.y < GIM.occH && b.max.y - Math.max(b.min.y, 0) > .5 && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1) GI.occ(b.min.x, b.min.z, b.max.x, b.max.z);
-  for (const L of LAMPS) GI.emit(L.pos.x, L.pos.z, .7, _gc.setHex(L.col), 2.2);
-  for (const C of CRYSTALS) GI.emit(C.pos.x, C.pos.z, .7, _gc.setHex(C.col), 1.5);
-  for (const O of ORBS) if (O.g.visible) GI.emit(O.g.position.x, O.g.position.z, .5, _gc.setHex(ORB_KINDS[O.kind].a), 1.6);
-  GI.emit(2.45, -21.75, .45, _gc.setRGB(1, .2, .8), 2.5);   // the reactor canister
-  GI.emit(0, -24.7, 1, _gc.setRGB(.2, .95, 1), 1.4);        // the waterfall pool
-  GI.end();
+  if (!GI.on) return; GIM.t -= dt; GIM.ft -= dt;
+  if (GIM.t <= 0) { GIM.t = GIM.every; giFill(GI.near); }
+  if (GIM.ft <= 0) { GIM.ft = GIM.farEvery; giFill(GI.far); }
 }
 function giSweep(root) { root.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) GI.patch(m, o.isSkinnedMesh); }); }
 function warmAll() {
@@ -3506,7 +3511,7 @@ renderer.info.autoReset = false;
   box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
-    GI.setOn(st.gi !== 0); if (GI.on) GIM.t = 0;
+    GI.setOn(st.gi !== 0); if (GI.on) GIM.t = GIM.ft = 0;
     const was = renderer.shadowMap.enabled; renderer.shadowMap.enabled = st.shadow !== 0; SHMODE.chars = st.shadow === 2; shadowSweep();
     if (was !== renderer.shadowMap.enabled) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     // RES (build 98, his phone's TEST: RES 1.75 19 fps / RES 1 56 fps, cpu 3-11 ms -- the GPU is filling pixels): AUTO (default) holds
