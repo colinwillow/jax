@@ -478,6 +478,8 @@ function stageBgTick() { if (!STAGEBG.on) return;
     pm.geometry.translate(0, -(.5 - .236) * H, 0); pm.renderOrder = -1; stage.add(pm); STAGEBG.ped = pm; }
   if (STAGEBG.ped) { const p = STAGEBG.ped, f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position, dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1;
     p.position.set(f.x - dx / d * .45, f.y + STAGEBG.pedY, f.z - dz / d * .45); p.rotation.set(0, Math.atan2(dx, dz), 0); }
+  { const wide = innerWidth > innerHeight; if (wide !== STAGEBG.wide) { STAGEBG.wide = wide; STAGEBG.asp = 0; // (build 192) his WIDE painting on landscape / desktop, the tall one on phones
+      const t = texL.load('./images/' + (wide ? 'title_bg_wide' : 'title_bg') + '.webp?v=' + BUILD, () => { STAGEBG.asp = 0; }); t.colorSpace = THREE.SRGBColorSpace; STAGEBG.tex = t; stage.background = t; } }
   const img = STAGEBG.tex.image; if (!img || !img.width) return; const sa = innerWidth / innerHeight; if (Math.abs(sa - STAGEBG.asp) < 1e-3) return; STAGEBG.asp = sa;
   const ia = img.width / img.height, T = STAGEBG.tex; T.matrixAutoUpdate = true; T.repeat.set(1, 1); T.offset.set(0, 0);
   if (sa > ia) { const k = ia / sa; T.repeat.set(1, k); T.offset.set(0, (1 - k) * .5); } else { const k = sa / ia; T.repeat.set(k, 1); T.offset.set((1 - k) * .5, 0); } }
