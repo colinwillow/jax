@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 134;
+const BUILD = 135;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1226,6 +1226,7 @@ function addGolem(x, z, drop = 0) {
 function removeGolem(G) { G.alive = false; scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); }
 function hurtGolem(G, dmg, push, at) {
   if (G.robot) { robotHurt(G.robot, dmg, push, at); return; }
+  if (G.kasa) { kasaHurt(G.kasa, dmg, push, at); return; }
   if (!G.alive || G.drop > 0) return;
   G.hp -= dmg; G.flash = .15; G.flinch = 1; G.flinchDir = Math.atan2(push.x, push.z) - G.yaw;
   push.y = 0; if (push.lengthSq() > .01) push.normalize();
@@ -1668,10 +1669,132 @@ function golemPose(G, sp, dt) {
 }
 const GOV = [];
 function golemBlocked(x, y, z) { overlaps(x - GOLEM.half, y + .05, z - GOLEM.half, x + GOLEM.half, y + GOLEM.height, z + GOLEM.half, GOV); return GOV.length > 0; }
+// ---------------------------------------------------------------- KASA (his enemy_01, build 135)
+// (his: "an enemy in the enemies folder... a bunch of floating parts that need to be broken apart, his little ribbons dynamic, he basically
+// floats around... you shoot him"). models/enemies/enemy_01_parts.glb is his Tripo model WELDED and split into named pieces (Blender, tools
+// note in the commit): body / rock_1..8 / rib_1..6 / banner_1..2 / flame_1..4, each rock + flame pivoting on its own centre, each ribbon on its TOP.
+// It floats (hover + bob), drifts to keep a firing distance, the rocks ORBIT round it, the ribbons + banners SWAY (a vertex sway weighted
+// down their length, lagging its motion), the flames flicker. ROCKS break off one by one (each its own hit points; a blast takes the two
+// nearest) -- while half or more still orbit, the body takes HALF damage (the tactic: strip the rocks, then the body). ATTACK: the eye
+// flares, then it throws a green FLAME WISP that homes slowly on her (shoot it down, or dodge); a hit knocks her back. Death: every piece
+// left flies apart, tumbles, lands and sinks; a green burst.
+const KASA = { file: './models/enemies/enemy_01_parts.glb', S: 2.6, hover: 2.4, hp: 12, rockHp: 2, see: 28, near: 8, far: 14, speed: 2.4,
+  orbit: .55, fireEvery: [2.8, 4.2], flare: .6, bolt: { v: 7.5, turn: 1.6, life: 4.5, r: .7, push: 9 }, respawn: 25, sway: .035,
+  homes: [[-6, 18], [22, -14]] };
+let KASAGLB = null; const kasas = [], kbolts = [];
+function kasaClothMat(base, U) { // the body material + a sway down the cloth (weight = how far below its pivot the vertex hangs)
+  const m = base.clone(); m.onBeforeCompile = sh => { sh.uniforms.uKT = U.t; sh.uniforms.uLag = U.lag;
+    sh.vertexShader = 'uniform float uKT; uniform vec3 uLag; attribute float aSw;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float kph = uKT * 2.3 + position.y * 7.0 + modelMatrix[3].x * 3.1 + modelMatrix[3].z * 2.3;
+      transformed.x += (sin(kph) * ${KASA.sway.toFixed(3)} - uLag.x) * aSw; transformed.z += (cos(kph * .83) * ${(KASA.sway * .8).toFixed(3)} - uLag.z) * aSw;
+      transformed.y += abs(uLag.x + uLag.z) * -.3 * aSw;`); };
+  m.customProgramCacheKey = () => 'kasacloth'; return m; }
+function spawnKasa(x, z) {
+  if (!KASAGLB) { gltfLoader.load(KASA.file + '?v=' + BUILD, g => { KASAGLB = g; spawnKasa(x, z); }, undefined, e => console.warn('kasa', e)); return; }
+  const root = KASAGLB.scene.clone(true), S = KASA.S, U = { t: { value: 0 }, lag: { value: new THREE.Vector3() } };
+  root.scale.setScalar(S); const K = { root, U, hp: KASA.hp, alive: true, home: [x, z], vel: new THREE.Vector3(), t: rand(0, 9), cd: rand(1.5, 3), flareT: 0,
+    rocks: [], cloth: [], flames: [], body: null, yaw: 0, orb: rand(0, 6.28), dead: null, flash: 0 };
+  const mats = new Map(), clothMats = new Map();
+  root.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const kind = o.name.split('_')[0];
+    let m = mats.get(o.material); if (!m) { m = o.material.clone(); glowPatch(m, { kC: 2.6, vC: .45 }); m.emissive = new THREE.Color(0); mats.set(o.material, m); }
+    if (kind === 'rib' || kind === 'banner') { let c = clothMats.get(o.material); if (!c) { c = kasaClothMat(m, U); clothMats.set(o.material, c); } c.side = THREE.DoubleSide;
+      const pa = o.geometry.attributes.position, n = pa.count; o.geometry.computeBoundingBox(); const len = Math.max(.02, -o.geometry.boundingBox.min.y), w = new Float32Array(n);
+      for (let i = 0; i < n; i++) w[i] = Math.pow(clamp(-pa.getY(i) / len, 0, 1), 1.4); o.geometry = o.geometry.clone(); o.geometry.setAttribute('aSw', new THREE.BufferAttribute(w, 1)); o.material = c; K.cloth.push(o); }
+    else { o.material = m; if (kind === 'rock') K.rocks.push({ m: o, rest: o.position.clone(), hp: KASA.rockHp, alive: true, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(.8), ph: rand(0, 6.28) });
+      else if (kind === 'flame') K.flames.push({ m: o, rest: o.position.clone(), ph: rand(0, 6.28) }); else if (kind === 'body') K.body = o; } });
+  K.mats = [...mats.values(), ...clothMats.values()];
+  const y = groundUnder(x, z, 40) + KASA.hover; root.position.set(x, y, z); scene.add(root);
+  K.G = { kasa: K, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .32 * S, h: .86 * S, cy: .43 * S, vel: new THREE.Vector3(), yaw: 0, m: root };
+  golems.push(K.G); kasas.push(K); if (CUR) (CUR.kasas = CUR.kasas || []).push(K);
+  return K;
+}
+function kasaRockBreak(K, R, push) {
+  if (!R.alive) return; R.alive = false; const p = R.m.getWorldPosition(new THREE.Vector3()); R.m.visible = false;
+  for (let q = 0; q < 7; q++) spawnDebris(p.x + rand(-.2, .2), p.y + rand(-.2, .2), p.z + rand(-.2, .2), (push ? push.x * 3 : 0) + rand(-4, 4), rand(2, 6), (push ? push.z * 3 : 0) + rand(-4, 4), jitter(0xc99a64, .1), rand(.12, .26), rand(1.5, 3), 12);
+  for (let q = 0; q < 10; q++) puff(p, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.3, .5), .25, .05, 0xd0fff0, 0x30ffb0, true, 1, 2); // the rune's glow escaping
+  sfxSet('imp_rock', .7, .85, 1.05); sfxSet('stone', .4, .8, 1);
+}
+function kasaHurt(K, dmg, push, at) {
+  if (!K.alive) return; push = push ? push.clone() : new THREE.Vector3();
+  const live = K.rocks.filter(r => r.alive);
+  // a shot that lands on a rock breaks the rock (bulletHit passes `at`); a blast (dmg >= 3) takes the two nearest rocks too
+  if (at) { let best = null, bd = .55 * KASA.S * .3 + .25; for (const R of live) { const d = R.m.getWorldPosition(_v).distanceTo(at); if (d < bd) { bd = d; best = R; } }
+    if (best) { best.hp -= dmg; K.flash = .08; sfxSet('imp_rock', .45, 1, 1.2); if (best.hp <= 0) kasaRockBreak(K, best, push); return; } }
+  if (dmg >= 3) { const c = K.root.position; live.sort((a, b) => a.m.getWorldPosition(_v).distanceTo(c) - b.m.getWorldPosition(_t).distanceTo(c)); for (const R of live.slice(0, 2)) kasaRockBreak(K, R, push); }
+  const shield = K.rocks.filter(r => r.alive).length > K.rocks.length / 2;
+  K.hp -= dmg * (shield ? .5 : 1); K.flash = .15; push.y = 0; if (push.lengthSq() > .01) K.vel.addScaledVector(push.normalize(), 3);
+  sfxSet(shield ? 'clang' : 'imp_metal', .5, .8, 1); if (K.hp <= 0) kasaDie(K, push);
+}
+function kasaDie(K, push) {
+  K.alive = false; K.G.alive = false; const i = golems.indexOf(K.G); if (i >= 0) golems.splice(i, 1);
+  const c = K.root.position.clone().setY(K.root.position.y + .55 * KASA.S);
+  for (let q = 0; q < 26; q++) puff(c, new THREE.Vector3(rand(-1, 1), rand(-.4, 1.2), rand(-1, 1)).multiplyScalar(rand(3, 8)), rand(.4, .8), .5, 1.6, 0xe0fff4, 0x20e0a0, true, .95, 2.2);
+  flash.color.setHex(0x40ffc0); flash.position.copy(c); flash.intensity = 50; shake = Math.max(shake, .35); sfxSet('plasmaHit', .8, .7, .85); sfxSet('boom', .5, .9, 1.05);
+  // every piece left flies apart: re-parented to the scene (world transform kept), each with its own velocity + tumble
+  K.dead = []; K.root.updateMatrixWorld(true);
+  for (const o of [K.body, ...K.rocks.filter(r => r.alive).map(r => r.m), ...K.cloth, ...K.flames.map(f => f.m)]) { if (!o) continue;
+    scene.attach(o); const p = o.position, d = p.clone().sub(c); d.y = Math.max(d.y, 0); const sp = o === K.body ? 1.5 : rand(4, 8);
+    K.dead.push({ o, v: d.normalize().multiplyScalar(sp).add(new THREE.Vector3(0, rand(2, 5), 0)), w: new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), t: 0, flame: K.flames.some(f => f.m === o) }); }
+  scene.remove(K.root); K.deadT = 0;
+}
+function kasaBolt(K) {
+  const p = K.root.position.clone().add(new THREE.Vector3(0, .62 * KASA.S, 0)), aim = player.pos.clone().add(new THREE.Vector3(0, 1, 0)).sub(p).normalize();
+  kbolts.push({ p, v: aim.multiplyScalar(KASA.bolt.v), t: 0 }); sfxSet('whoosh', .5, .6, .7);
+}
+const _kq = new THREE.Quaternion(), _ke = new THREE.Euler();
+function updateKasas(dt) {
+  const P = player;
+  for (let i = kasas.length - 1; i >= 0; i--) { const K = kasas[i];
+    if (!K.alive) { K.deadT += dt; for (const D of K.dead) { D.t += dt; const o = D.o, gy = groundUnder(o.position.x, o.position.z, o.position.y + 1) + .15;
+        if (D.flame) { o.scale.multiplyScalar(Math.exp(-3 * dt)); o.position.y += dt; continue; }
+        D.v.y -= GRAV * .6 * dt; o.position.addScaledVector(D.v, dt); if (o.position.y < gy) { o.position.y = gy; D.v.multiplyScalar(.4); D.v.y = Math.abs(D.v.y) * .3; D.w.multiplyScalar(.5); }
+        o.rotation.x += D.w.x * dt; o.rotation.y += D.w.y * dt; o.rotation.z += D.w.z * dt;
+        if (K.deadT > 3) o.position.y -= dt * .6; }
+      if (K.deadT > 5) { for (const D of K.dead) scene.remove(D.o); kasas.splice(i, 1); const h = K.home; setTimeout(() => { if (!selecting) spawnKasa(h[0], h[1]); }, KASA.respawn * 1000); }
+      continue; }
+    K.t += dt; K.U.t.value = K.t; const r = K.root.position, S = KASA.S;
+    const dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < KASA.see && !selecting;
+    // drift: close in to `far`, back off inside `near`, circle a little in between; float at `hover` over the ground, bobbing
+    const want = new THREE.Vector3(); if (see) { const ux = dx / (d || 1), uz = dz / (d || 1); const radial = d > KASA.far ? 1 : d < KASA.near ? -1 : 0;
+      want.set(ux * radial - uz * .45, 0, uz * radial + ux * .45).multiplyScalar(KASA.speed); }
+    else { want.set(K.home[0] - r.x, 0, K.home[1] - r.z); if (want.length() > 1) want.setLength(KASA.speed * .5); else want.set(0, 0, 0); }
+    K.vel.x = damp(K.vel.x, want.x, 1.5, dt); K.vel.z = damp(K.vel.z, want.z, 1.5, dt); K.vel.add(K.G.vel); K.G.vel.set(0, 0, 0);
+    r.x += K.vel.x * dt; r.z += K.vel.z * dt;
+    const gy = groundUnder(r.x, r.z, r.y + 2); r.y = damp(r.y, gy + KASA.hover + Math.sin(K.t * 1.3) * .25, 2.2, dt);
+    // face her (slowly), lean into the drift
+    if (see) { let dy = Math.atan2(dx, dz) - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += clamp(dy, -1.5 * dt, 1.5 * dt); }
+    K.root.rotation.set(clamp(K.vel.z * .05, -.2, .2) * Math.cos(K.yaw) * 0, K.yaw, 0); K.root.rotateX(clamp((K.vel.x * Math.sin(K.yaw) + K.vel.z * Math.cos(K.yaw)) * .045, -.18, .18));
+    // the cloth lags the drift (in the model's own frame)
+    _v.set(K.vel.x, 0, K.vel.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -K.yaw).multiplyScalar(.012); K.U.lag.value.lerp(_v, 1 - Math.exp(-3 * dt));
+    // rocks orbit + tumble; flames flicker
+    K.orb += KASA.orbit * dt; const ca = Math.cos(K.orb), sa = Math.sin(K.orb);
+    for (const R of K.rocks) if (R.alive) { const q = R.rest; R.m.position.set(q.x * ca + q.z * sa, q.y + Math.sin(K.t * 1.7 + R.ph) * .025, -q.x * sa + q.z * ca); R.m.rotation.x += R.spin.x * dt; R.m.rotation.y += R.spin.y * dt; R.m.rotation.z += R.spin.z * dt; }
+    for (const F of K.flames) { const f = Math.sin(K.t * 9 + F.ph) * .5 + Math.sin(K.t * 15.3 + F.ph * 2) * .5; F.m.scale.set(1 - f * .07, 1 + f * .14, 1 - f * .07); F.m.position.y = F.rest.y + Math.sin(K.t * 2 + F.ph) * .02; }
+    // the hit flash + the eye flare before a throw
+    K.flash = Math.max(0, K.flash - dt); const fl = K.flareT > 0 ? (1 - K.flareT / KASA.flare) * .8 : 0;
+    for (const m of K.mats) m.emissive.setRGB(K.flash * 6 + fl * .1, K.flash * 6 + fl * 1.2, K.flash * 6 + fl * .9);
+    if (see && K.flareT <= 0) { K.cd -= dt; if (K.cd <= 0) K.flareT = KASA.flare; }
+    if (K.flareT > 0) { K.flareT -= dt; if (K.flareT <= 0) { kasaBolt(K); K.cd = rand(...KASA.fireEvery); } }
+    K.G.pos.set(r.x, r.y + .13 * S, r.z);
+  }
+  // the flame wisps: home slowly on her, trail green flame, burst on her / the ground / a shot
+  for (let i = kbolts.length - 1; i >= 0; i--) { const B = kbolts[i]; B.t += dt;
+    const to = P.pos.clone().add(new THREE.Vector3(0, 1, 0)).sub(B.p).normalize().multiplyScalar(KASA.bolt.v); B.v.lerp(to, 1 - Math.exp(-KASA.bolt.turn * dt)); B.p.addScaledVector(B.v, dt);
+    puff(B.p, B.v.clone().multiplyScalar(-.15).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .9), rand(-.4, .4))), rand(.25, .4), .45, .1, 0xe8fff4, 0x20e8a0, true, .95, 1.5, 2);
+    const hitP = B.p.distanceTo(P.pos.clone().setY(P.pos.y + 1)) < KASA.bolt.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .1;
+    if (hitP || gnd || B.t > KASA.bolt.life || B.dead) {
+      for (let q = 0; q < 14; q++) puff(B.p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.3, .5), .35, .05, 0xe8fff4, 0x20e8a0, true, 1, 2);
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * KASA.bolt.push; P.vel.z += k.z * KASA.bolt.push; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .35; P.hitT = .55; P.hitN++; shake = Math.max(shake, .3); sfxSet('plasmaHit', .7, .9, 1.1); }
+      else sfxSet('plasmaHit', .35, 1.1, 1.3);
+      kbolts.splice(i, 1); }
+  }
+}
+function kasaShot(p) { // bulletHit: a shot that meets a wisp pops it
+  for (const B of kbolts) if (!B.dead && B.p.distanceTo(p) < .55) { B.dead = true; return true; } return false; }
 function updateGolems(dt) {
   const P = player;
   for (const G of [...golems]) {
-    if (!G.alive || G.robot) continue;
+    if (!G.alive || G.robot || G.kasa) continue;
     G.t += dt;
     if (G.drop > 0) { // falling in from the sky
       G.drop -= dt; const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y);
@@ -3717,6 +3840,8 @@ function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold 
   _mc.setHex(cl.color).getHSL(_hsl); const hd = _hsl.h * 360;
   if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
+  if (kasaShot(p)) return 'barrel';
+  for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && R.m.getWorldPosition(_t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); return G.robot ? 'robot' : 'golem'; }
   { const R = propAt(p); if (R) { hurtProp(R, dmg, dir); return 'block_wood'; } }
   if (p.y <= 0) return 'ground';
@@ -4132,7 +4257,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -4194,6 +4319,7 @@ function warmAll() {
   console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
 }
 setTimeout(() => spawnRobot(...ROBOT.spawn), 1500); // (build 104) the robot
+setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200); // (build 135) his KASA enemies
 // PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
 // calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
 const SHMODE = { chars: true };
@@ -4334,7 +4460,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { CAMAUTO, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
