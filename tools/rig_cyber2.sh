@@ -15,10 +15,16 @@ HER="legs_f:Fast_Run_2 jog:Running_1 walk:Walking_7 legs_b:Running_Backward_2 le
 mkdir -p packs cg2/rif; unzip -oq "$J/animations/Lite Rifle Pack.zip" -d packs/Lite_Rifle_Pack
 RIF="idle:idle aiming|run_f:run forward|run_fl:run forward left|run_fr:run forward right|run_l:run left|run_r:run right|run_b:run backward|run_bl:run backward left|run_br:run backward right"
 IFS='|' read -ra RL <<< "$RIF"; for c in "${RL[@]}"; do $PY $J/tools/fbx2donor.py -- "packs/Lite_Rifle_Pack/${c#*:}.fbx" "cg2/rif/${c%%:*}.glb"; done
+# HER pistol pack (animations/Pistol_Handgun Locomotion Pack.zip): the PISTOL upper body (idle, run, run backward, strafes; "pistol strafe" goes
+# left, "(2)" right -- measured from the hips' travel)
+mkdir -p cg2/pis; unzip -oq "$J/animations/Pistol_Handgun Locomotion Pack.zip" -d packs/Pistol_Handgun_Locomotion_Pack
+PIS="p_idle:pistol idle|p_run:pistol run|p_runb:pistol run backward|p_strl:pistol strafe|p_strr:pistol strafe (2)"
+IFS='|' read -ra PL <<< "$PIS"; for c in "${PL[@]}"; do $PY $J/tools/fbx2donor.py -- "packs/Pistol_Handgun_Locomotion_Pack/${c#*:}.fbx" "cg2/pis/${c%%:*}.glb"; done
 YBOT="jump:Rifle_Jump fall:Falling_Idle flip:Running_Forward_Flip land:Fall_A_Land_To_Standing_Idle_01
  chop:Standing_Melee_Attack_Downward sweep:Standing_Melee_Attack_Horizontal throw:Throw swap:Grab_Rifle_From_Behind_Shoulder"
 args=""; for pair in $HER; do a=${pair%%:*}; s=${pair#*:}; args="$args --donor cg2/don/$s.glb *:$a"; done
 for c in "${RL[@]}"; do a=${c%%:*}; args="$args --donor cg2/rif/$a.glb *:$a"; done
+for c in "${PL[@]}"; do a=${c%%:*}; args="$args --donor cg2/pis/$a.glb *:$a"; done
 for pair in $YBOT; do a=${pair%%:*}; s=${pair#*:}; args="$args --donor donors/$s.glb *:$a"; done
 $PY $P/bake.py cg2/rig.glb cg2/baked.glb $args
 $GT webp cg2/baked.glb cg2/t1.glb --quality 88 && $GT draco cg2/t1.glb $J/models/cybergirl.glb

@@ -93,7 +93,7 @@
 </head>
 <body>
 <div id="load">JAX loading…</div>
-<div id="build">BUILD 49</div>
+<div id="build">BUILD 50</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -101,6 +101,7 @@
   <div class="t" data-t="NIGHT"><svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.5A7 7 0 0 1 15.5 3.5z"/></svg></div>
 </div>
 <div id="wswap" aria-label="swap weapon">
+  <div class="slot" data-w="pistol"><svg viewBox="0 0 48 24"><path d="M10 6h28v7H10z M14 13h8l-2 9h-7z M22 13h5v3h-5z"/></svg></div>
   <div class="slot on" data-w="rpg"><svg viewBox="0 0 48 24"><path d="M4 10h26v4H4z M30 8.5c5 0 9 1.6 13 3.5c-4 1.9-8 3.5-13 3.5z M12 14h3v5h-3z M18 6h4v4h-4z"/></svg></div>
   <div class="slot" data-w="grenade"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6.5" ry="7.5"/><path d="M9.5 4.5h5v3h-5z M14 5.5c3-2 5.5-1 6.5 1" stroke-width="1.6" fill="none"/></svg></div>
 </div>
@@ -125,6 +126,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=49"></script>
+<script type="module" src="./main.js?v=50"></script>
 </body>
 </html>
