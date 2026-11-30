@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 175;
+const BUILD = 176;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -4313,7 +4313,8 @@ function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selec
         .5 * (2 * b.z + (-a.z + c.z) * u + (2 * a.z - 5 * b.z + 4 * c.z - d.z) * u2 + (-a.z + 3 * b.z - 3 * c.z + d.z) * u3)); };
     const pick = i => T.pts[Math.max(0, Math.min(m - 1, i))], _ta = TRAIL._a || (TRAIL._a = new THREE.Vector3()), _tb = TRAIL._b || (TRAIL._b = new THREE.Vector3());
     for (let r = 0; r < T.rows; r++) { const f = r / T.sub, i = Math.floor(f), u = f - i;
-      if (m < 2 || i >= m - 1) { A[r * 2] = A[r * 2 + 1] = 0; P.set([0, 0, 0, 0, 0, 0], r * 6); continue; }
+      if (m < 2 || i >= m - 1) { A[r * 2] = A[r * 2 + 1] = 0; const q = m ? T.pts[m - 1] : null; // (build 176) unused rows COLLAPSE onto the trail's last point -- parked at the
+        if (q) P.set([q.b.x, q.b.y, q.b.z, q.t.x, q.t.y, q.t.z], r * 6); else P.set([_sbB.x, _sbB.y, _sbB.z, _sbT.x, _sbT.y, _sbT.z], r * 6); continue; } // world origin they drew a streak to (0,0,0)
       const p0 = pick(i - 1), p1 = pick(i), p2 = pick(i + 1), p3 = pick(i + 2);
       cr(p0.b, p1.b, p2.b, p3.b, u, _ta); cr(p0.t, p1.t, p2.t, p3.t, u, _tb); P.set([_ta.x, _ta.y, _ta.z, _tb.x, _tb.y, _tb.z], r * 6);
       const age = p1.age + (p2.age - p1.age) * u, a = Math.max(0, 1 - age / .16) * (1 - f / (T.n - 1)); A[r * 2] = A[r * 2 + 1] = a * .9; } }
