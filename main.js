@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 116;
+const BUILD = 117;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1150,23 +1150,40 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom')
 const GOLEM = { space: .95, hp: 3, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
 const GOLEM_HOME = [[-8, -12], [12, -12], [-18, 4], [16, 4], [2, 20], [-3, -27], [4.5, -27.5]]; // the last two guard the slice's tier
 const golems = [];
+// THE GOLEM, detail pass (build 117, his: "make them a little more interesting, in line with the game") -- same size, same eyes + scowl: bevelled
+// stone blocks in two tones (cbox, the kit's chamfered box), a heavier chest, shoulder boulders, chunky fists + feet, a mossy brow; and a GLOW
+// mesh -- neon cracks down the chest + arms, a pulsing chest core, crystal shards on the back (golemGlow, one HDR material, it pulses)
 const golemGeo = (() => {
-  const part = (w, h, d, x, y, z, col) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const part = (w, h, d, x, y, z, col, rz = 0, rx = 0) => { const g = cbox(w, h, d, Math.min(w, h, d) * .16).clone(); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z);
+    const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
+    const c = new THREE.Color(col), cnt = n.attributes.position.count, a = new Float32Array(cnt * 3); for (let i = 0; i < cnt; i++) { const v = .9 + Math.random() * .12; a[i * 3] = c.r * v; a[i * 3 + 1] = c.g * v; a[i * 3 + 2] = c.b * v; }
+    n.setAttribute('color', new THREE.BufferAttribute(a, 3)); return n; };
+  const ST = 0x6c6670, ST2 = 0x57525c, DK = 0x3b3640, MOSS = 0x4f7a34;
   return mergeGeometries([
-    part(.78, .62, .58, 0, .62, 0, 0x8d877d),        // body
-    part(.6, .5, .5, 0, 1.12, .02, 0x9a948a),        // head
-    part(.66, .14, .54, 0, 1.4, 0, 0x5f8a3c),        // a mossy cap
-    part(.2, .5, .22, .52, .6, 0, 0x7d776e), part(.2, .5, .22, -.52, .6, 0, 0x7d776e), // arms
-    part(.28, .3, .34, .2, .15, .03, 0x6f6a62), part(.28, .3, .34, -.2, .15, .03, 0x6f6a62), // feet
-    part(.4, .12, .05, 0, .98, .27, 0x3b3631),        // a scowl
+    part(.82, .44, .6, 0, .74, 0, ST), part(.7, .3, .52, 0, .43, .01, ST2),             // chest + belly
+    part(.58, .46, .5, 0, 1.13, .02, ST),                                                  // head
+    part(.64, .12, .54, 0, 1.41, -.01, MOSS), part(.3, .08, .3, -.12, 1.49, -.05, MOSS),   // a mossy brow
+    part(.36, .3, .36, .5, .9, 0, ST2, -.25), part(.36, .3, .36, -.5, .9, 0, ST2, .25),    // shoulder boulders
+    part(.2, .36, .22, .56, .62, .02, ST), part(.2, .36, .22, -.56, .62, .02, ST),          // arms
+    part(.3, .26, .3, .58, .36, .05, DK), part(.3, .26, .3, -.58, .36, .05, DK),            // fists
+    part(.26, .22, .3, .2, .2, .02, ST2), part(.26, .22, .3, -.2, .2, .02, ST2),            // legs
+    part(.3, .16, .38, .2, .07, .05, DK), part(.3, .16, .38, -.2, .07, .05, DK),            // feet
+    part(.4, .12, .05, 0, .98, .27, 0x2b262a),                                             // the scowl
+    part(.16, .12, .1, .3, .66, -.3, ST2), part(.18, .14, .1, -.26, .82, -.3, ST2),         // back stones
   ]);
 })();
-const golemMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+const golemGlowGeo = (() => { const L = [], bx = (w, h, d, x, y, z, rz = 0, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z); L.push(g); };
+  bx(.03, .3, .02, .12, .76, .305, .35); bx(.03, .22, .02, -.15, .7, .305, -.5); bx(.025, .16, .02, -.05, .55, .265, .2);    // cracks across the chest
+  bx(.025, .26, .02, .66, .62, .03, 0); bx(.025, .26, .02, -.66, .62, .03, 0);                                                  // down the arms
+  bx(.14, .1, .03, 0, .72, .305);                                                                                              // the chest core
+  for (const [x, y, h, rz, rx] of [[.12, .98, .26, .3, -.4], [-.1, 1.02, .32, -.25, -.5], [.02, .9, .2, .05, -.35], [-.22, .82, .18, -.5, -.3]]) { const g = new THREE.ConeGeometry(.06, h, 5); g.rotateZ(rz); g.rotateX(rx); g.translate(x, y, -.32); L.push(g); } // crystal shards on the back
+  return mergeGeometries(L.map(g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; })); })();
+const golemGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.9, 2.2), toneMapped: false });
+const golemMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: .05 });
 const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb030).multiplyScalar(3.2), toneMapped: false }); // (build 71: HDR -- the eyes bloom at night)
 function addGolem(x, z, drop = 0) {
   const y = groundUnder(x, z, 40);
-  const m = new THREE.Group(), body = new THREE.Mesh(golemGeo, golemMat); body.castShadow = true; body.userData.shKeep = 1; m.add(body);
+  const m = new THREE.Group(), body = new THREE.Mesh(golemGeo, golemMat); body.castShadow = true; body.userData.shKeep = 1; m.add(body); body.add(new THREE.Mesh(golemGlowGeo, golemGlow));
   for (const ex of [-.13, .13]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(ex, 1.16, .275); m.add(e); }
   m.position.set(x, y + (drop > 0 ? 16 : 0), z); scene.add(m);
   const G = { m, body, pos: m.position, vel: new THREE.Vector3(), yaw: rand(0, 6.28), hp: GOLEM.hp, alive: true, cd: rand(0, 1), state: 'wander',
@@ -3787,7 +3804,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateSteps(dt);
+  updateGolems(dt); updateRobots(dt); updateSteps(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
