@@ -14,3 +14,6 @@ k_*.mp3  from Korajin's audio (his own game, same owner): k_slam = plasma_canon,
 metal_clang_01-03.mp3, metal_ping_01.mp3 -- from his KORAJIN audio library (colinwillow/korajin audio/), build 103
 imp_metal_hit_01-06, imp_rock_hit_01, imp_wood_hit_01-03, imp_glass_hit_01-02 -- "75 CC0 breaking / falling / hit sfx" (bfh1_*), CC0, https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx (trimmed, mono, levelled), build 106
 stone_*.mp3 -- Korajin's CC0 stone set (see korajin audio/stone/CREDITS.txt), build 106
+step_wood_*, step_stone_* -- Kenney "Impact Sounds" (footstep_wood / concrete), CC0. https://kenney.nl/assets/impact-sounds (via Korajin audio/steps, build 114)
+step_grass_* -- "footsteps on different surfaces" by congusbongus, CC-BY 3.0 (derived from "footstep-grass.wav" by swuing, freesound 38874, CC-BY 3.0). CREDIT REQUIRED.
+step_metal_* -- "footsteps on different surfaces" by congusbongus, CC-BY 3.0 (derived from "boots on aluminum ladder 01" by Eelke, freesound 462598, CC-BY 3.0). CREDIT REQUIRED.

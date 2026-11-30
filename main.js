@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 113;
+const BUILD = 114;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1767,6 +1767,21 @@ function grenadeAim(dt, aimNow) {
 }
 // the grenade in his hand while cocked / mid-throw, and the release itself
 const handNade = new THREE.Mesh(nadeGeo, nadeMat); handNade.castShadow = true; handNade.visible = false; scene.add(handNade);
+// FOOT CONTACT: each toe's height above her feet, per frame -- a toe that was LIFTED (STEPS.up) and comes DOWN (STEPS.down) is a footfall:
+// the sound of the surface under it (a block by its family, a set piece = stone, the ground = grass), louder the faster she goes
+const STEPS = { up: .11, down: .055, gap: .16, vol: .42, feet: null, st: [1, 1], t: [0, 0] };
+function stepSurf(x, y, z) { const cl = cellAt(x, y - .15, z); if (cl) { const m = cellSurf(cl); return m === 'metal' ? 'metal' : m === 'wood' ? 'wood' : 'stone'; }
+  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && Math.abs(b.max.y - y) < .3) return 'stone'; return y > .05 ? 'stone' : 'grass'; }
+function updateSteps(dt) {
+  const P = player, rec = RECS[charId]; if (!rec || !model || selecting) return;
+  if (!rec.toes) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)ToeBase$/.test(o.name)) rec.toes.push(o); }); if (rec.toes.length < 2) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.toes.push(o); }); } }
+  const sp = Math.hypot(P.vel.x, P.vel.z), on = P.grounded && !P.kd && !P.mel && P.slideT <= 0 && P.rollT <= 0 && sp > .6;
+  rec.toes.forEach((b, i) => { STEPS.t[i] += dt; const y = b.getWorldPosition(_t).y - P.pos.y;
+    if (y > STEPS.up) STEPS.st[i] = 1;
+    else if (y < STEPS.down && STEPS.st[i] && on && STEPS.t[i] > STEPS.gap) { STEPS.st[i] = 0; STEPS.t[i] = 0; STEPS.n = (STEPS.n || 0) + 1;
+      sfxSet('step_' + stepSurf(_t.x, P.pos.y, _t.z), STEPS.vol * clamp(.35 + sp / RUN * .8, .35, 1.1), .92, 1.08); }
+    else if (y < STEPS.down) STEPS.st[i] = 0; });
+}
 function updateThrow(dt) {
   const P = player;
   const before = P.throwT; P.throwT += dt;
@@ -1863,6 +1878,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   imp_metal: ['imp_metal_hit_01', 'imp_metal_hit_02', 'imp_metal_hit_03', 'imp_metal_hit_04', 'imp_metal_hit_05', 'imp_metal_hit_06'],
   imp_rock: ['stone_chip_a', 'stone_chip_b', 'stone_crack_a', 'stone_hit_a', 'stone_hit_b', 'imp_rock_hit_01'], imp_knock: ['stone_knock_a', 'stone_knock_b'],
   imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
+  // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
+  step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
+  step_wood: ['step_wood_1', 'step_wood_2', 'step_wood_3', 'step_wood_4'], step_metal: ['step_metal_1', 'step_metal_2', 'step_metal_3', 'step_metal_4', 'step_metal_5', 'step_metal_6'],
   clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
   boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
@@ -3733,7 +3751,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt);
+  updateGolems(dt); updateRobots(dt); updateSteps(dt);
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -3935,7 +3953,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
