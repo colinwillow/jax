@@ -149,6 +149,8 @@
   #load { position: fixed; inset: 0; z-index: 10; background: #0f0d19 url(./ui/loading_bg.webp) center top / cover no-repeat; color: #fff;
     font: 700 14px system-ui, sans-serif; transition: opacity .45s; }
   #load.out { opacity: 0; pointer-events: none; }
+  /* (build 191, his) wide screens (desktop / landscape) get his wide painting; tall phones keep the portrait one */
+  @media (min-aspect-ratio: 1/1) { #load { background-image: url(./ui/loading_bg_wide.webp); background-position: center center; } }
   #lbar { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 4vh); transform: translateX(-50%); width: min(94vw, 620px); aspect-ratio: 3 / 1; }
   #lbar img { position: absolute; inset: 0; width: 100%; height: 100%; }
   #lfill { position: absolute; left: 20.9%; top: 65.2%; height: 5%; width: 0; max-width: 58.2%; border-radius: 2px;
@@ -172,7 +174,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 190</div>
+<div id="build">BUILD 191</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -231,7 +233,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=190', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
+const V = 'v=191', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
 const base = new URL('./', location.href).href;
 try {
   const txt = await Promise.all(PARTS.map(p => fetch('./src/' + p + '.js?' + V).then(r => { if (!r.ok) throw new Error('src/' + p + '.js ' + r.status); return r.text(); })));
