@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>POWER JACKED</title>
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=90">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=90">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=90">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=91">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=91">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=91">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="POWER JACKED">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,6 +19,11 @@
   canvas { display: block; touch-action: none; }
   #build { position: fixed; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 8px); color: #2ff; font: 800 12px/1 system-ui, sans-serif;
     letter-spacing: .06em; padding: 5px 9px; border-radius: 10px; background: rgba(0,0,0,.45); border: 1px solid rgba(40,255,255,.5); pointer-events: none; z-index: 5; }
+  #perf { position: fixed; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 34px); z-index: 6; display: none; color: #cff;
+    font: 700 11px/1.45 system-ui, sans-serif; background: rgba(0,0,0,.62); border: 1px solid rgba(40,255,255,.4); border-radius: 10px; padding: 7px 9px; }
+  #perf.on { display: block; } #perf b { color: #2ff; font-size: 15px; }
+  #perf .prow { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+  #perf button { font: 800 10px system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.35); border-radius: 7px; padding: 5px 8px; text-align: left; touch-action: manipulation; }
   #hud { position: fixed; right: 10px; top: calc(env(safe-area-inset-top) + 6px); display: flex; gap: 8px; z-index: 5; }
   #hud button { font: 700 13px system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.4);
     border-radius: 8px; padding: 7px 11px; touch-action: manipulation; }
@@ -128,7 +133,7 @@
 </head>
 <body>
 <div id="load">POWER JACKED loading…</div>
-<div id="build">BUILD 90</div>
+<div id="build">BUILD 91</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -179,6 +184,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=90"></script>
+<script type="module" src="./main.js?v=91"></script>
 </body>
 </html>

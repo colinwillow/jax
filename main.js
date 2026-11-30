@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 90;
+const BUILD = 91;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -393,7 +393,7 @@ float pjN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(pjH(i), pjH(i + vec3(1,0,0)), f.x), mix(pjH(i + vec3(0,1,0)), pjH(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(pjH(i + vec3(0,0,1)), pjH(i + vec3(1,0,1)), f.x), mix(pjH(i + vec3(0,1,1)), pjH(i + vec3(1,1,1)), f.x), f.y), f.z); }
 void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
-  g = vec3(0.); vec2 q = abs(u - .5); float e = .5 - max(q.x, q.y), wear = pjN(W * 5.) * .6 + pjN(W * 13.) * .4;
+  g = vec3(0.); vec2 q = abs(u - .5); float e = .5 - max(q.x, q.y), wear = texture2D(uPJGrain, u * .5 + fract(floor(W * 2.).xy * .37 + floor(W * 2.).z * .61)).r;   // (build 91: one texture read, was 16 sin-hashes)
   vec3 grey = vec3(.25, .24, .29) * (.85 + .25 * wear), yel = vec3(.85, .56, .1) * (.8 + .3 * wear), CY = vec3(.2, .95, 1.), MG = vec3(1., .18, .75);
   c = st > 4.5 && st < 5.5 ? grey * .62 : grey;
   if (top < .5) {
@@ -421,14 +421,14 @@ void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
 }`;
 function pjMat(style) {
   const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12 });
-  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style }; sh.uniforms.uGT = GLOWU.uGT;
+  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style }; sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uPJGrain = { value: GRAIN.tex };
     sh.vertexShader = 'varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vPU = uv; vPT = objectNormal.y > .5 ? 1. : 0.; vec4 pw = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         pw = instanceMatrix * pw;
       #endif
       vPW = (modelMatrix * pw).xyz;`);
-    sh.fragmentShader = 'uniform float uStyle; uniform float uGT; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform float uStyle; uniform float uGT; uniform sampler2D uPJGrain; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec3 pjG; { vec3 pc; pjPaint(uStyle, vPU, vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += pjG * ${PJ.glow.toFixed(2)};`); };
   m.customProgramCacheKey = () => 'pj1'; return m;
@@ -3234,9 +3234,36 @@ function warmAll() {
   debMesh.count = dc; rainMesh.count = rc; scene.remove(tmp);
   console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
 }
+// PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
+// calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
+const PERF = { on: false, n: 0, t: 0, worst: 0, fps: 0, el: null };
+renderer.info.autoReset = false;
+{ const st = (() => { try { return JSON.parse(localStorage.getItem('jax.perf') || '{}'); } catch (e) { return {}; } })();
+  const save = () => { try { localStorage.setItem('jax.perf', JSON.stringify(st)); } catch (e) {} };
+  const badge = document.getElementById('build'); badge.style.pointerEvents = 'auto'; badge.style.cursor = 'pointer';
+  const box = document.createElement('div'); box.id = 'perf'; document.body.appendChild(box);
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button></div>';
+  PERF.el = box.querySelector('#perfnums');
+  const apply = () => {
+    renderer.shadowMap.enabled = st.shadow !== 0; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    const r = [1.75, 1.25, 1][st.res || 0]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
+    if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; b.textContent = k === 'shadow' ? 'SHADOWS ' + (st.shadow === 0 ? 'OFF' : 'ON') : k === 'res' ? 'RES ' + r : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+  for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
+    if (k === 'shadow') st.shadow = st.shadow === 0 ? 1 : 0; if (k === 'res') st.res = ((st.res || 0) + 1) % 3; if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
+    save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
+  badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
+  if (st.open) { PERF.on = true; box.classList.add('on'); }
+  if (st.shadow === 0 || st.res || st.look !== undefined) setTimeout(apply, 0); }
+function perfTick(ms) {
+  PERF.n++; PERF.t += ms; PERF.worst = Math.max(PERF.worst, ms);
+  if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
+      PERF.el.innerHTML = `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x`; }
+    PERF.n = 0; PERF.t = 0; PERF.worst = 0; }
+}
 let last = performance.now();
 renderer.setAnimationLoop(() => {
-  const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); perfTick(now - last); last = now; renderer.info.reset();
   update(DBG.dt || dt);
   if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
@@ -3279,7 +3306,7 @@ lookSet(LOOK.mode);
   vol.addEventListener('input', () => setVol(+vol.value));
   document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
