@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 64;
+const BUILD = 65;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1503,6 +1503,7 @@ function onUp(e) {
     const now = performance.now();
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && Math.hypot(player.vel.x, player.vel.z) > RUN * SLIDE.minSpeed) input.slide = true; // running + swipe DOWN = the SLIDE TACKLE
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
     else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120 && (CTRL.mode === 'twin' || nadeShown)) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
@@ -1513,7 +1514,7 @@ cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMo
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyV' && !player.grounded) input.slam = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
 addEventListener('wheel', e => { if (!e.ctrlKey) swapTo(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the
@@ -1928,7 +1929,7 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
 const LOCO = { on0: .015, on1: .06, minMove: .2 }; // moveW ramps fully on between on0..on1 of top speed; the slowest move is minMove x RUN (~1.4 m/s, a walk)
-const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 20, seamIdle: .6, seamLoop: .1 };
+const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 13, seamIdle: .6, seamLoop: .1 };
 const COMBAT = { hold: 1.4 };
 // (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
 // his pose she BREATHES instead: a slow chest rise, POSE.breath rad at POSE.breathT s, fading out as she speeds up)
@@ -1938,7 +1939,7 @@ const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned 
 // KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
 // stands by 6.0 s (tools/lyscan.py); the back clip's head points behind him, the stomach clip's ahead (tools/headdir.py) -- which is
 // exactly how a head-first flight lands. Played from the lying frame at `speed`.
-const KD = { lift: 7, hip: .95, backFrom: 2.9, bellyFrom: 1.9, to: 6.0, speed: 1.7 };
+const KD = { tiltMax: 1.9, lift: 7, hip: .95, backFrom: 2.9, bellyFrom: 1.9, to: 6.0, speed: 1.7 };
 KD.backDur = (KD.to - KD.backFrom) / KD.speed; KD.bellyDur = (KD.to - KD.bellyFrom) / KD.speed;
 function kdW() { const d = RECS[charId] && RECS[charId].def.kd; return d || { backFrom: KD.backFrom, backTo: KD.to, bellyFrom: KD.bellyFrom, bellyTo: KD.to, speed: KD.speed }; }
 // SPEED TIERS (her Mixamo set: walk -> jog -> run): the forward leg weight is shared out by speed; stride lengths are metres per cycle
@@ -1956,6 +1957,7 @@ function animate(dt, moveLocal, speed01) {
   const kw = kdW();
   if (P.kd) { if (P.kd.ph === 'fly') over = act.float_back ? (P.kd.back ? 'float_back' : 'float_belly') : 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? kw.backFrom : kw.bellyFrom) + P.kd.t * kw.speed; } }
   else if (P.slideT > 0) { over = act.slide ? 'slide' : 'roll'; overT = act.slide ? SLIDE.from + (SLIDE.dur - P.slideT) * SLIDE.speed : (SLIDE.dur - P.slideT) * 1.6; }
+  else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // the dive: pickaxe raised overhead
   else if (P.frollT > 0 && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
   else if (P.hitT > 0 && act.hithead1 && P.grounded) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
@@ -2111,6 +2113,24 @@ const pick = new THREE.Group();
   pick.add(handle, headM, tipA, tipB);
   pick.traverse(o => { if (o.isMesh) o.castShadow = true; });
   pick.visible = false;
+}
+const SLAM = { v: 24, R: 2.6, crater: 1.25, dmg: 2 };
+function slamImpact(p) {
+  for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < SLAM.R && Math.abs(G.pos.y - p.y) < 1.6) { hurtGolem(G, SLAM.dmg, G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, 7 * (1 - d / SLAM.R) + 3); } }
+  for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < SLAM.R) b.fuse = rand(.15, .35);
+  // the crater: the blocks under and around her feet
+  const touched = new Set(), R = SLAM.crater;
+  for (let i = Math.floor((p.x - R) / CELL); i <= Math.floor((p.x + R) / CELL); i++) for (let k = Math.floor((p.z - R) / CELL); k <= Math.floor((p.z + R) / CELL); k++)
+    for (let j = Math.max(0, Math.floor((p.y - .9) / CELL)); j <= Math.floor((p.y + .3) / CELL); j++) {
+      const cl = cells.get(key(i, j, k)); if (!cl) continue; const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
+      if (Math.hypot(x - p.x, (y - p.y) * 1.4, z - p.z) > R) continue;
+      touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10); removeCell(cl);
+    }
+  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; puff(p.clone().setY(p.y + .15), new THREE.Vector3(Math.sin(a) * rand(5, 8), rand(.3, 1.2), Math.cos(a) * rand(5, 8)), rand(.5, .8), .25, .9, 0xcfc4b0, 0x8a8174, false, .6, 3); }
+  for (let q = 0; q < 10; q++) spawnDebris(p.x + rand(-.6, .6), p.y + .1, p.z + rand(-.6, .6), rand(-5, 5), rand(5, 9), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
+  ring.position.set(p.x, p.y + .05, p.z); ringT = 0; shake = Math.max(shake, .45);
+  sfxThud(); sfxSet('stone', .8, .6, .8); setTimeout(sfxThud, 60);
 }
 function pickHit(sweep) {
   const P = player;
@@ -2331,7 +2351,12 @@ function aimY(from, dir) {
   for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
-  if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (best.pos.y + .75 - from.y) / Math.max(1, dd); dir.normalize(); }
+  // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
+  let ty = best ? best.pos.y + .75 : 0;
+  for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
+  if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 let pisHome = null;
 function pistolDraw(right, fwd) {
@@ -2404,7 +2429,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
     cellsDirty(); return 'block';
   }
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
-  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return 'barrel'; }
+  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .6 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
   return false;
 }
 function updateBullets(dt) {
@@ -2504,6 +2529,11 @@ function update(dt) {
     else if (wish.lengthSq() > .01) d.copy(wish); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false;
   }
+  // THE SLAM (his, build 64: "the slam from Korajin on the right stick when you swipe down in the air"): she drives straight down, the
+  // pickaxe raised over her head; on touchdown a shockwave -- golems in SLAM.R take 2 and are thrown, barrels light, a crater opens in
+  // the blocks under her -- and the pickaxe comes down through it
+  if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) { P.slam = true; P.vel.y = Math.min(P.vel.y, -SLAM.v); P.vel.x *= .35; P.vel.z *= .35; P.flipT = 9; P.jumpT = 9; sfxWhoosh(); } }
+  if (P.slam && !P.grounded) P.vel.y = Math.min(P.vel.y, -SLAM.v);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
   if (input.swing && P.rollT <= 0 && P.swingT > SWING.dur - SWING.chain) {
     const d = new THREE.Vector3();
@@ -2559,7 +2589,8 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
-  if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
+  if (P.grounded && P.slam) { P.slam = false; P.slamLand = true; slamImpact(P.pos.clone()); P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; }
+  else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
   if (!P.grounded) P.lastVy = P.vel.y;
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; } else P.air += dt;
@@ -2620,7 +2651,7 @@ function update(dt) {
     if (K.ph === 'fly') {
       if (hs > .8) P.yaw = Math.atan2(P.vel.x, P.vel.z) + (K.back ? Math.PI : 0); // HEAD FIRST along the arc
       K.tilt = Math.atan2(hs, P.vel.y);                                          // 0 = upright, PI/2 = flat, past = head-down
-      if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25); sfxThud(); }
+      if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; K.res = Math.min(K.tilt, KD.tiltMax) - Math.PI / 2; P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25); sfxThud(); }
     } else { const kw = kdW(); if (K.t >= (K.back ? (kw.backTo - kw.backFrom) : (kw.bellyTo - kw.bellyFrom)) / kw.speed) P.kd = null; }
   }
   root.rotation.y = P.yaw;
@@ -2635,7 +2666,12 @@ function update(dt) {
     P.dip = damp(P.dip || 0, 0, 9, dt);
     model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dip, 0);
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
-      const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, 2.4), h = KD.hip;
+      const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
+      model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
+    } else if (P.kd && P.kd.ph === 'up' && Math.abs(P.kd.res || 0) > .002) {
+      // (his, build 64: "the get-up doesn't line up with the flight") she landed tipped past flat; that extra tip eases out over ~.25 s
+      // while the get-up blends in, instead of vanishing in one frame
+      P.kd.res = damp(P.kd.res, 0, 11, dt); const th = (P.kd.back ? -1 : 1) * P.kd.res, h = KD.hip * .5;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
     }
   }
@@ -2664,7 +2700,7 @@ function update(dt) {
       launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
     }
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
-    pick.visible = P.swingT < SWING.dur + .05;
+    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam;
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
     aimChest();
