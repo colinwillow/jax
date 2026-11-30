@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 162;
+const BUILD = 163;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -343,6 +343,8 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
   return (STREETM[w] = { road: roadM, walk: new THREE.MeshStandardMaterial({ map: STREETTEX.walk, roughness: .8 }),
     kerb: new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide }),
     lip: new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.6, 2.3), toneMapped: false }),
+    flat: new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15, emissive: new THREE.Color(.05, .02, .09) }), // node asphalt: no markings
+    zebra: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 1.6, 2), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     post: new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: .4, metalness: .7 }),
     tubeP: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), tubeC: new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 3), toneMapped: false }),
     glow: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
@@ -359,9 +361,9 @@ function streetGeo(S, acc) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     if (ya === yb && g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - i % 3 + [0, 2, 1][i % 3]])); g.computeVertexNormals(); } return g.toNonIndexed(); };
   const W = S.road / 2;
-  acc.road.push(strip(-W, W, .02, .02, 6));
+  const ry = S.y ?? .02; acc.road.push(strip(-W, W, ry, ry, 6));
   for (const s of [-1, 1]) { const a = s * W, b = s * (W + S.side); acc.walk.push(strip(Math.min(a, b), Math.max(a, b), SW.h, SW.h, S.side * 2));
-    acc.kerb.push(strip(a, a, .02, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
+    acc.kerb.push(strip(a, a, ry, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
   const postG = new THREE.CylinderGeometry(.06, .09, 4.2, 8), armG = new THREE.BoxGeometry(.08, .08, 1.3), tubeG = new THREE.CylinderGeometry(.05, .05, 1.1, 8);
   let side = 1, k = 0;
   for (let d = S.lampEvery * .5; d < L - 2; d += S.lampEvery, side = -side, k++) { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), nn = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(side);
@@ -376,16 +378,42 @@ function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [
     geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m); }
   return out; }
 function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
-// THE STREET GRID (build 160, "streets that lay themselves down"): city chunks are ringed by neon avenues on the CHUNK EDGES. Each chunk owns
-// its WEST and SOUTH edges and paves one when it or the neighbour across it is a city (mega) chunk -- both sides agree, nothing doubles --
-// so city chunks next to each other join into a grid, and a lone one gets a ring that runs off into the next chunk.
-const GRID = { road: 5, side: 1.6, lampEvery: 14 };
+// THE STREET KIT (build 163, his: "where two streets come together it's a cluster -- design a street kit: T joint, + joint, curves... every spot is
+// one of a few designed pieces, so it works perfectly"). The city street grid runs on the CHUNK EDGES; its NODES are the chunk corners. Each node
+// reads which of its 4 arms exist (N S E W) and lays exactly one KIT piece for that mask -- CAP (1 arm), STRAIGHT (2 opposite), CORNER (2 adjacent),
+// TEE (3), CROSS (4) -- and every SEGMENT stops short of the nodes by the node's half size. A node piece is a 3 x 3 layout over its square:
+// the centre is road, each side's middle band is road if that arm exists else sidewalk, the four corners are always sidewalk; kerb faces + the
+// glowing lip run along every road / sidewalk border, and CROSSWALKS (glowing stripes) sit on every arm of a TEE or CROSS. Segments join the node
+// bands edge to edge (same widths, same heights), so there is never an overlap, a gap or the ground showing through.
+const GRID = { road: 5, side: 1.6, lampEvery: 14, y: .04 };
 function themeOf(cx, cz) { return pickOf(rng(cx, cz), Object.keys(THEMES)); }
-function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, acc = {}; let n = 0;
-  const city = (a, b) => !!THEMES[themeOf(a, b)].mega && Math.max(Math.abs(a), Math.abs(b)) > CH.home;
-  if (city(cx, cz) || city(cx - 1, cz)) { streetGeo({ pts: [[x0, z0], [x0, z0 + cs]], road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery }, acc); n++; }
-  if (city(cx, cz) || city(cx, cz - 1)) { streetGeo({ pts: [[x0, z0], [x0 + cs, z0]], road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery }, acc); n++; }
-  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { scene.add(m); CUR.decor.push(m); } return n; }
+const cityAt = (a, b) => !!THEMES[themeOf(a, b)].mega && Math.max(Math.abs(a), Math.abs(b)) > CH.home;
+function kitQuad(acc, k, xa, za, xb, zb, y, uvS = 0) { const g = new THREE.PlaneGeometry(Math.abs(xb - xa), Math.abs(zb - za)); g.rotateX(-Math.PI / 2); g.translate((xa + xb) / 2, y, (za + zb) / 2);
+  if (uvS) { const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, pa.getX(i) / uvS, pa.getZ(i) / uvS); } (acc[k] = acc[k] || []).push(g.toNonIndexed()); }
+function kitKerb(acc, x0, z0, x1, z1, out) { // a kerb face from (x0,z0) to (x1,z1) facing `out` (the road side), + its glowing lip on top
+  const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(L, SW.h - GRID.y); g.rotateY(Math.atan2(out[0], out[1])); g.translate((x0 + x1) / 2, (SW.h + GRID.y) / 2, (z0 + z1) / 2); (acc.kerb = acc.kerb || []).push(g.toNonIndexed());
+  const lw = .07, lx = out[0] * -lw / 2, lz = out[1] * -lw / 2; kitQuad(acc, 'lip', Math.min(x0, x1) + lx - (out[0] ? lw / 2 : 0), Math.min(z0, z1) + lz - (out[1] ? lw / 2 : 0), Math.max(x0, x1) + lx + (out[0] ? lw / 2 : 0), Math.max(z0, z1) + lz + (out[1] ? lw / 2 : 0), SW.h + .004); }
+function kitNode(acc, X, Z, m) { // m = { N, S, E, W } arms
+  const r = GRID.road / 2, H = r + GRID.side, y = GRID.y, band = (lo, hi) => [lo, hi];
+  const xs = [[X - H, X - r], [X - r, X + r], [X + r, X + H]], zs = [[Z - H, Z - r], [Z - r, Z + r], [Z + r, Z + H]];
+  const road = (a, b) => (a === 1 && b === 1) || (a === 1 && b === 2 && m.N) || (a === 1 && b === 0 && m.S) || (a === 2 && b === 1 && m.E) || (a === 0 && b === 1 && m.W);
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const [xa, xb] = xs[a], [za, zb] = zs[b];
+    if (road(a, b)) kitQuad(acc, 'flat', xa, za, xb, zb, y, 6); else { kitQuad(acc, 'walk', xa, za, xb, zb, SW.h, GRID.side * 2);
+      // kerbs on the sides of this sidewalk square that touch road
+      if (a < 2 && road(a + 1, b)) kitKerb(acc, xb, za, xb, zb, [1, 0]); if (a > 0 && road(a - 1, b)) kitKerb(acc, xa, za, xa, zb, [-1, 0]);
+      if (b < 2 && road(a, b + 1)) kitKerb(acc, xa, zb, xb, zb, [0, 1]); if (b > 0 && road(a, b - 1)) kitKerb(acc, xa, za, xb, za, [0, -1]); } }
+  const n = (m.N ? 1 : 0) + (m.S ? 1 : 0) + (m.E ? 1 : 0) + (m.W ? 1 : 0);
+  if (n >= 3) { // CROSSWALKS: stripes across every arm, just outside the centre square
+    const stripe = (cx, cz, along) => { for (let q = -2; q <= 2; q++) { const o = q * .9; along === 'x' ? kitQuad(acc, 'zebra', cx + o - .25, cz - .7, cx + o + .25, cz + .7, y + .006) : kitQuad(acc, 'zebra', cx - .7, cz + o - .25, cx + .7, cz + o + .25, y + .006); } };
+    if (m.N) stripe(X, Z + r + .9, 'x'); if (m.S) stripe(X, Z - r - .9, 'x'); if (m.E) stripe(X + r + .9, Z, 'z'); if (m.W) stripe(X - r - .9, Z, 'z'); }
+  return ['', 'CAP', n === 2 && ((m.N && m.S) || (m.E && m.W)) ? 'STRAIGHT' : 'CORNER', 'TEE', 'CROSS'][n]; }
+function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, acc = {}, H = GRID.road / 2 + GRID.side; let n = 0;
+  const arms = { N: cityAt(cx, cz) || cityAt(cx - 1, cz), S: cityAt(cx, cz - 1) || cityAt(cx - 1, cz - 1), E: cityAt(cx, cz) || cityAt(cx, cz - 1), W: cityAt(cx - 1, cz) || cityAt(cx - 1, cz - 1) };
+  const seg = pts => streetGeo({ pts, road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y }, acc);
+  if (arms.N) { seg([[x0, z0 + H], [x0, z0 + cs - H]]); n++; }  // this chunk owns its WEST edge (the node's north arm) ...
+  if (arms.E) { seg([[x0 + H, z0], [x0 + cs - H, z0]]); n++; }  // ... and its SOUTH edge (the node's east arm), each trimmed to the nodes
+  let piece = ''; if (arms.N || arms.S || arms.E || arms.W) { piece = kitNode(acc, x0, z0, arms); n++; }
+  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { scene.add(m); CUR.decor.push(m); } return piece || n; }
 for (const S of STREETS) streetBuild(S);
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
@@ -1055,28 +1083,30 @@ function genChunk(cx, cz) {
   const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
   groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);
   ch.theme = themeName;
-  ch.streets = streetGrid(cx, cz); // (build 160) the neon avenue grid round city chunks
+  ch.streets = streetGrid(cx, cz);
+  // (build 163) streets round the chunk: its slots pull in so nothing (barrels, lamps, golems, pieces) sits on a road or a junction
+  const stOn = ch.streets || cityAt(cx, cz) || cityAt(cx + 1, cz) || cityAt(cx, cz + 1) || cityAt(cx - 1, cz) || cityAt(cx, cz - 1), S0 = stOn ? 6.5 : 4, SP = stOn ? 6.33 : 8; // (build 160) the neon avenue grid round city chunks
   // a 4x4 grid of 8 m slots; a few stay empty so there is room to run and fight
   const slots = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) slots.push([a, b]);
   for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
   let n = 5 + Math.floor(R() * 4);
   if (T.mega || R() < .3) { // (build 158) a generated SUPERSTRUCTURE: in the middle for the mega themes, else a smaller satellite in a corner
-    const mx = T.mega ? cx * cs + between(R, -2, 2) : x0 + (R() < .5 ? 8 : 24), mz = T.mega ? cz * cs + between(R, -2, 2) : z0 + (R() < .5 ? 8 : 24);
+    const sat = stOn ? [10.5, 21.5] : [8, 24], mx = T.mega ? cx * cs + between(R, -2, 2) : x0 + (R() < .5 ? sat[0] : sat[1]), mz = T.mega ? cz * cs + between(R, -2, 2) : z0 + (R() < .5 ? sat[0] : sat[1]);
     const M = T.mega ? cityBlock(mx, mz, R) : megaBuild(mx, mz, R, { box: 3, maxT: 6 }); ch.mega = M;
     if (R() < .35) addJetPickup(M.top.x, M.top.z); // a reward on the roof
-    const reach = T.mega ? 15 : 7, free = slots.filter(([a, b]) => !(Math.abs(x0 + 4 + a * 8 - mx) < reach && Math.abs(z0 + 4 + b * 8 - mz) < reach));
+    const reach = T.mega ? 15 : 7, free = slots.filter(([a, b]) => !(Math.abs(x0 + S0 + a * SP - mx) < reach && Math.abs(z0 + S0 + b * SP - mz) < reach));
     if (!free.length) free.push([0, 0]);
     slots.length = 0; for (let q = 0; q < 16; q++) slots.push(free[q % free.length]); // (the later picks index 0..15: the free slots, cycled)
     n = Math.min(n, T.mega ? 3 : 4, free.length); }
   for (let s = 0; s < n; s++) {
-    const [a, b] = slots[s], x = x0 + 4 + a * 8 + between(R, -1, 1), z = z0 + 4 + b * 8 + between(R, -1, 1);
+    const [a, b] = slots[s], x = x0 + S0 + a * SP + between(R, -1, 1), z = z0 + S0 + b * SP + between(R, -1, 1);
     const big = s < 2 && T.big.length; PIECES[big ? pickOf(R, T.big) : pickOf(R, T.small)](x, z, R);
   }
-  for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + 4 + a * 8 + between(R, -3, 3), z0 + 4 + c * 8 + between(R, -3, 3)); }
-  if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
-  if (themeName === 'ruins' || themeName === 'forest' || R() < .25) { const [a, c] = slots[(n + 10) % 16]; addCrystals(x0 + 4 + a * 8 - 2, z0 + 4 + c * 8 - 2); }
-  for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + 4 + a * 8 + 3, z0 + 4 + c * 8 + 3); }
-  const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; if (quietAt(x0 + 4 + a * 8, z0 + 4 + c * 8)) continue; addGolem(x0 + 4 + a * 8 + between(R, -2, 2), z0 + 4 + c * 8 + between(R, -2, 2), 1.2 + g2 * .4); }
+  for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + S0 + a * SP + between(R, -3, 3), z0 + S0 + c * SP + between(R, -3, 3)); }
+  if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + S0 + a * SP, z0 + S0 + c * SP); }
+  if (themeName === 'ruins' || themeName === 'forest' || R() < .25) { const [a, c] = slots[(n + 10) % 16]; addCrystals(x0 + S0 + a * SP - 2, z0 + S0 + c * SP - 2); }
+  for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + S0 + a * SP + 3, z0 + S0 + c * SP + 3); }
+  const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; if (quietAt(x0 + S0 + a * SP, z0 + S0 + c * SP)) continue; addGolem(x0 + S0 + a * SP + between(R, -2, 2), z0 + S0 + c * SP + between(R, -2, 2), 1.2 + g2 * .4); }
   recording = false; CUR = null;
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
   cellsDirty();
@@ -5210,7 +5240,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
