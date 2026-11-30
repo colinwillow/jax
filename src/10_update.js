@@ -41,6 +41,7 @@ const raycaster = new THREE.Raycaster(), plane = new THREE.Plane();
 const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal = new THREE.Vector2();
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
+const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new THREE.Quaternion();
 function update(dt) {
   readInput();
   if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
@@ -294,9 +295,13 @@ function update(dt) {
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
     } else if (P.aflip) { // the flip: turned about her middle (AFLIP.hip up), local X = head over forward, local Z = a side flip
-      const th = P.aflip.th, h = AFLIP.hip, c = Math.cos(th), sn = Math.sin(th);
-      if (P.aflip.ax === 'x') { model.rotation.set(th, 0, 0); model.position.set(0, h - h * c, -h * sn); }
-      else { model.rotation.set(0, 0, th); model.position.set(h * sn, h - h * c, 0); }
+      // (build 190, his: "her flips don't rotate about her hips / centre of gravity"): the pivot is her REAL hips bone this frame (in the model's own
+      // space -- the tuck pulls them up and back), not a fixed .9 m: position = pivot - R * pivot
+      const th = P.aflip.th; const rc = RECS[charId]; if (rc && !rc.hipsB) rc.scene.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) rc.hipsB = o; });
+      const pv = _flipPv; if (rc && rc.hipsB) { model.updateMatrixWorld(true); rc.hipsB.getWorldPosition(pv); model.worldToLocal(pv); pv.multiply(model.scale); /* the hips in the model's own (unflipped) frame, scaled into the parent's */ } else pv.set(0, AFLIP.hip, 0);
+      const pr = P.aflip._pv || (P.aflip._pv = pv.clone()); pr.lerp(pv, .35); /* smoothed, so the pose's own sway does not jitter the arc */
+      model.rotation.set(P.aflip.ax === 'x' ? th : 0, 0, P.aflip.ax === 'x' ? 0 : th); model.updateMatrix();
+      _flipR.copy(pr).applyEuler(model.rotation); model.position.copy(pr).sub(_flipR);
     } else if (P.kd && P.kd.ph === 'up') {
       // (build 106) THE HAND-OFF: the flight is the FLOAT clip TIPPED flat by code; the get-up clip is already lying, untipped. While the two
       // cross-fade, the tip goes out exactly as the get-up's weight comes in (w), so the body stays flat through the whole blend -- no jerk, no spin
