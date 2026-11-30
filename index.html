@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>JAX</title>
+<title>POWER JACKED</title>
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="apple-mobile-web-app-title" content="JAX">
+<meta name="apple-mobile-web-app-title" content="POWER JACKED">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#4a6a85">
 <style>
@@ -53,21 +53,28 @@
   #fuel span { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); font: 700 10px system-ui, sans-serif; color: rgba(255,255,255,.75); letter-spacing: .1em; }
   /* CHARACTER SELECT: the world stays live behind it; the picked character stands in a close front view */
   #select { position: fixed; inset: 0; z-index: 8; display: none; pointer-events: none;
-    background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(0,0,0,0) 55%, rgba(10,20,40,.35) 100%); }
+    background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(0,0,0,0) 55%, rgba(20,4,40,.5) 100%); }
   body.selecting #select { display: block; }
   body.selecting #hud, body.selecting #wswap, body.selecting #hint, body.selecting #pads, body.selecting #fuel { display: none !important; }
-  #select .title { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 7%); text-align: center; color: #fff;
-    font: 900 44px/1 system-ui, sans-serif; letter-spacing: .3em; text-shadow: 0 3px 10px rgba(0,0,0,.45); }
-  #select .row { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 18%); display: flex; align-items: center; justify-content: center; gap: 18px; }
-  #selname { min-width: 150px; text-align: center; color: #fff; font: 800 26px/1 system-ui, sans-serif; letter-spacing: .18em; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  /* POWER JACKED (his logo, build 75): the logo floats; neon controls -- cyan arrows, a magenta-to-cyan PLAY; glows are box-shadows on a
+     one-off screen (never CSS filters: iOS re-rasterises those every repaint) */
+  #select .title { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 4%); width: min(92vw, 560px); transform: translateX(-50%);
+    animation: logoFloat 4.2s ease-in-out infinite; pointer-events: none; }
+  @keyframes logoFloat { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-1.2deg); } 50% { transform: translateX(-50%) translateY(6px) rotate(.6deg); } }
+  #select .row { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 19%); display: flex; align-items: center; justify-content: center; gap: 18px; }
+  #selname { min-width: 150px; text-align: center; color: #fff; font: 900 26px/1 system-ui, sans-serif; letter-spacing: .22em; font-style: italic;
+    text-shadow: 0 0 10px rgba(54,244,255,.85), 2px 2px 0 #ff3ad2; }
   #select button { pointer-events: auto; touch-action: none; }
-  #selprev, #selnext { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.45); background: rgba(10,14,10,.3); color: #fff; font-size: 18px; }
-  #selplay { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 7%); padding: 14px 54px; border-radius: 30px;
-    border: 1px solid rgba(255,255,255,.7); background: rgba(255,140,40,.85); color: #fff; font: 900 20px/1 system-ui, sans-serif; letter-spacing: .2em; }
+  #selprev, #selnext { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #36f4ff; background: rgba(12,6,30,.55); color: #36f4ff; font-size: 17px;
+    box-shadow: 0 0 14px rgba(54,244,255,.55), inset 0 0 10px rgba(54,244,255,.3); }
+  #selplay { position: absolute; left: 50%; transform: translateX(-50%) skewX(-10deg); bottom: calc(env(safe-area-inset-bottom) + 7%); padding: 15px 62px; border-radius: 8px;
+    border: 2px solid #fff; background: linear-gradient(100deg, #ff2fb8 0%, #b02cff 55%, #2ee8ff 100%); color: #fff; font: 900 italic 23px/1 system-ui, sans-serif; letter-spacing: .26em;
+    text-shadow: 2px 2px 0 rgba(40,0,60,.6); box-shadow: 0 0 22px rgba(255,47,184,.65), 0 0 40px rgba(46,232,255,.35); animation: playPulse 2.4s ease-in-out infinite; }
+  @keyframes playPulse { 0%, 100% { box-shadow: 0 0 18px rgba(255,47,184,.55), 0 0 34px rgba(46,232,255,.3); } 50% { box-shadow: 0 0 30px rgba(255,47,184,.85), 0 0 54px rgba(46,232,255,.5); } }
   @media (orientation: landscape) {
-    #select .title { left: auto; right: 8%; width: 40%; top: 14%; }
+    #select .title { left: auto; right: 4%; width: 46%; top: 8%; transform: none; animation: none; }
     #select .row { left: auto; right: 8%; width: 40%; bottom: auto; top: 44%; }
-    #selplay { left: auto; right: 8%; transform: none; width: 40%; padding: 14px 0; bottom: 16%; }
+    #selplay { left: auto; right: 8%; transform: skewX(-10deg); width: 40%; padding: 14px 0; bottom: 16%; }
   }
   /* TIME OF DAY: a small see-through segmented pill under REBUILD */
   #time { position: fixed; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 48px); z-index: 6; display: flex; gap: 2px; padding: 3px;
@@ -92,8 +99,8 @@
 </script>
 </head>
 <body>
-<div id="load">JAX loading…</div>
-<div id="build">BUILD 74</div>
+<div id="load">POWER JACKED loading…</div>
+<div id="build">BUILD 75</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -114,7 +121,7 @@
 <div id="fuel" style="display:none"><div></div><span>JET</span></div>
 <div id="pads"><div class="pad" id="padL"><div class="knob"></div></div><div class="pad fire" id="padR"><div class="knob"></div></div></div>
 <div id="select">
-  <div class="title">JAX</div>
+  <img class="title" id="logo" src="./images/logo_powerjacked.webp" alt="POWER JACKED">
   <div class="row"><button id="selprev" aria-label="previous">&#9664;</button><div id="selname">…</div><button id="selnext" aria-label="next">&#9654;</button></div>
   <button id="selplay">PLAY</button>
 </div>
@@ -128,6 +135,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=74"></script>
+<script type="module" src="./main.js?v=75"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 74;
+const BUILD = 75;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -177,7 +177,7 @@ setTimeout(() => setTime(TIME.mode), 0);
 const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE.Vector3(Math.cos(ph) * Math.cos(SKY.el), Math.sin(SKY.el), Math.sin(ph) * Math.cos(SKY.el)).multiplyScalar(45); })();
 new THREE.TextureLoader().load(SKY.file, t => {
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
-  scene.background = t; stage.background = t; if (stageSky) stageSky.visible = false; // the select stage shows the painted sky too
+  scene.background = t; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
   const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose();
   scene.environment = env; scene.environmentIntensity = SKY.env; stage.environment = env; stage.environmentIntensity = SKY.env;
 });
@@ -1884,86 +1884,100 @@ function useChar(id) {
 const stage = new THREE.Scene();
 var stageSky = null;
 stage.environment = scene.environment; stage.environmentIntensity = .6;
-stage.fog = new THREE.Fog(0xbfd8ee, 18, 70);
+stage.fog = new THREE.Fog(0x1a0d33, 26, 95);
 const selRoot = new THREE.Group(); stage.add(selRoot);
 const stageAnim = [];
+// POWER JACKED (his title, build 75): the stage is the game's own NIGHT-CYBER world -- an indigo sky with a magenta horizon, drifting cyan /
+// magenta aurora and stars; floating islands of the kit's purple stone with glowing cells and orange caps; a glowing cyan waterfall; a
+// huge neon ring turning behind her; cyan / magenta motes. Lit like a poster: a cool key, a hard cyan rim, a magenta fill.
 {
-  // sky dome
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  const skyU = { uT: { value: 0 } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 vP; void main(){ float y = vP.y;
-      vec3 top = vec3(.16,.38,.78), mid = vec3(.45,.68,.95), hor = vec3(1.,.83,.62);
-      vec3 c = mix(hor, mid, smoothstep(-.05,.28,y)); c = mix(c, top, smoothstep(.28,.85,y));
-      float sun = max(0., dot(vP, normalize(vec3(.55,.32,-.75))));
-      c += vec3(1.,.78,.45) * (pow(sun, 6.) * .55 + pow(sun, 60.) * 1.4);
-      gl_FragColor = vec4(pow(c, vec3(2.2)), 1.);
-      #include <colorspace_fragment>
-    }` }));
-  stage.add(sky); stageSky = sky;
-  // lights: warm key, cool rim, golden fill, soft sky
-  stage.add(new THREE.HemisphereLight(0xcfe4ff, 0x8a6a48, .9));
-  const key = new THREE.DirectionalLight(0xffe6c8, 2.6); key.position.set(-3, 6, 5); key.castShadow = true;
+    fragmentShader: `uniform float uT; varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      void main(){ float y = vP.y, az = atan(vP.x, vP.z);
+        vec3 top = vec3(.006, .004, .03), mid = vec3(.018, .008, .06), hor = vec3(.16, .02, .15);
+        vec3 c = mix(hor, mid, smoothstep(-.06, .1, y)); c = mix(c, top, smoothstep(.1, .6, y)); // the magenta is a narrow band at the horizon
+        c += vec3(.25, .9, 1.) * .12 * exp(-abs(y + .02) * 18.);                                   // a thin cyan horizon line
+        for (int i = 0; i < 3; i++) { float fi = float(i);                                         // the aurora: drifting curtains
+          float band = y - (.32 + .12 * fi) - .08 * sin(az * (2. + fi) + uT * (.12 + fi * .05) + fi * 2.);
+          float a = exp(-band * band * 260.) * (.55 + .45 * sin(az * 9. - uT * .7 + fi * 4.)) * smoothstep(.05, .3, y);
+          c += (i == 1 ? vec3(1., .2, .75) : vec3(.15, 1., .85)) * a * .32; }
+        vec2 g = vec2(az * 40., y * 40.); float st = step(.985, h(floor(g))) * smoothstep(.0, .3, y) * (.6 + .4 * sin(uT * 3. + h(floor(g)) * 40.));
+        c += vec3(st);
+        gl_FragColor = vec4(c, 1.); }` }));
+  stage.add(sky); stageSky = sky; stageAnim.push(t => { skyU.uT.value = t; });
+  stage.add(new THREE.HemisphereLight(0x8a7cff, 0x2a1030, .55));
+  const key = new THREE.DirectionalLight(0xf2e8ff, 2.3); key.position.set(-3, 6, 5); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 20 }); key.shadow.bias = -.0005;
-  const rim = new THREE.DirectionalLight(0xbfe4ff, 3.4); rim.position.set(3, 4, -5);
-  const fill = new THREE.DirectionalLight(0xffc48a, .9); fill.position.set(4, 1, 3);
+  const rim = new THREE.DirectionalLight(0x40f0ff, 3.2); rim.position.set(3, 4, -5);
+  const fill = new THREE.DirectionalLight(0xff3ad2, .8); fill.position.set(4, 1, 3);
   stage.add(key, rim, fill);
-  // voxel islands: one InstancedMesh of cubes, coloured per cube (grass caps, dirt, stone)
+  // islands: the kit's stone (purple-grey caps, darker below), some cells glowing, orange corner caps
   const cube = new THREE.BoxGeometry(1, 1, 1);
-  const vox = new THREE.InstancedMesh(cube, new THREE.MeshStandardMaterial({ roughness: .9 }), 6000);
+  const vox = new THREE.InstancedMesh(bevTag(cube.clone()), new THREE.MeshStandardMaterial({ roughness: .85 }), 6000);
   vox.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
-  vox.castShadow = vox.receiveShadow = true; let nv = 0;
-  const M = new THREE.Matrix4(), C = new THREE.Color();
-  const put = (x, y, z, sz, hex, amt = .06) => { if (nv >= 6000) return; M.makeScale(sz, sz, sz).setPosition(x, y, z); vox.setMatrixAt(nv, M); C.setHex(hex).offsetHSL(0, 0, (Math.random() - .5) * amt * 2); vox.setColorAt(nv, C); nv++; };
-  function island(cx, cy, cz, r, sz, depth, bumps = true) { // a grass-topped disc that tapers down to a point of dirt and stone
+  const glow = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ toneMapped: false }), 800);
+  glow.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(800 * 3), 3);
+  vox.castShadow = vox.receiveShadow = true; let nv = 0, ng = 0;
+  const M = new THREE.Matrix4(), C = new THREE.Color(), GC = [new THREE.Color(.15, 1.25, 1.5), new THREE.Color(1.5, .3, 1.15), new THREE.Color(1.5, .85, .18)];
+  const put = (x, y, z, sz, hex, amt = .06, glowP = 0) => {
+    if (glowP && Math.random() < glowP && ng < 800) { M.makeScale(sz * .96, sz * .96, sz * .96).setPosition(x, y, z); glow.setMatrixAt(ng, M); glow.setColorAt(ng, GC[Math.floor(Math.random() * 3)]); ng++; return; }
+    if (nv >= 6000) return; M.makeScale(sz * .985, sz * .985, sz * .985).setPosition(x, y, z); vox.setMatrixAt(nv, M); C.setHex(hex).offsetHSL(0, 0, (Math.random() - .5) * amt * 2); vox.setColorAt(nv, C); nv++; };
+  function island(cx, cy, cz, r, sz, depth, bumps = true) {
     for (let x = -r; x <= r; x += sz) for (let z = -r; z <= r; z += sz) {
       const d = Math.hypot(x, z); if (d > r) continue;
       const edge = 1 - d / r, h = Math.max(1, Math.round((edge * depth + Math.random() * depth * .35) / sz));
-      put(cx + x, cy, cz + z, sz, Math.random() < .15 ? 0x7fb04a : 0x6a9e3c);
-      if (bumps && Math.random() < .12 && edge > .25) put(cx + x, cy + sz, cz + z, sz, 0x79ab45);
-      for (let k = 1; k <= h; k++) put(cx + x, cy - k * sz, cz + z, sz, k < 2 ? 0x8a6340 : k < h * .6 ? 0x7a5636 : 0x77736c);
+      put(cx + x, cy, cz + z, sz, d > r - sz * 1.2 && Math.random() < .3 ? 0xe0961c : 0x7a6a82, .07, bumps ? .03 : 0);
+      if (bumps && Math.random() < .1 && edge > .25) put(cx + x, cy + sz, cz + z, sz, Math.random() < .3 ? 0xe0961c : 0x6f6175);
+      for (let k = 1; k <= h; k++) put(cx + x, cy - k * sz, cz + z, sz, k < 2 ? 0x5f5368 : k < h * .6 ? 0x4a4052 : 0x2e2836, .06, .025);
     }
   }
-  island(0, -.25, 0, 1.75, .5, 3.5, false);                 // HIS island (top face at y = 0, flat: nothing in front of his legs)
+  island(0, -.25, 0, 1.75, .5, 3.5, false);                 // HER island (top face at y = 0, flat)
   const far = [[-7, 1.5, -9, 2.5, .5, 4], [8.5, 3.5, -14, 3, .5, 5], [-15, 6, -26, 4.5, 1, 7], [17, -1, -22, 3.5, 1, 6],
     [-4, 9, -38, 6, 1, 9], [24, 10, -44, 5, 1, 8], [-28, 2, -40, 5, 1, 8], [4, -6, -18, 2.5, .5, 4]];
   for (const f of far) island(...f);
-  // a ruined tower on one far island, and a waterfall off another
-  for (let y = 0; y < 9; y++) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (!(y > 6 && Math.random() < .5)) put(-15 + dx, 7 + y, -26 + dz, 1, 0x9a948a);
-  vox.count = nv; selRoot.parent.add(vox);
-  const fallMat = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: .75, fog: true });
+  // a ruined tower with glowing windows on one far island
+  for (let y = 0; y < 9; y++) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (!(y > 6 && Math.random() < .5)) put(-15 + dx, 7 + y, -26 + dz, 1, y % 3 === 0 ? 0xe0961c : 0x6f6175, .06, .14);
+  vox.count = nv; glow.count = ng; selRoot.parent.add(vox, glow);
+  // the waterfall: glowing cyan, scrolling
+  const ft = canvasTex(32, 128, (g, w, hh) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, hh); for (let i = 0; i < 60; i++) { g.globalAlpha = .3 + Math.random() * .6; g.fillStyle = Math.random() < .3 ? '#e8ffff' : '#36f4ff'; g.fillRect(Math.random() * w, Math.random() * hh, 1 + Math.random() * 3, 10 + Math.random() * 40); } });
+  ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(1, 3);
+  const fallMat = new THREE.MeshBasicMaterial({ map: ft, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, color: new THREE.Color(1.4, 1.6, 1.8) });
   const fall = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 14), fallMat); fall.position.set(8.5 - 3, 3.5 - 7, -14 + .2); stage.add(fall);
-  stageAnim.push(t => { fallMat.opacity = .6 + Math.sin(t * 9) * .08; });
-  // the glow ring at his feet
-  const ringM = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false });
-  const r = new THREE.Mesh(new THREE.RingGeometry(.62, .72, 48), ringM); r.rotation.x = -Math.PI / 2; r.position.y = .02; stage.add(r);
-  stageAnim.push(t => { ringM.opacity = .55 + Math.sin(t * 2.2) * .2; });
-  // a striped hot-air balloon, bobbing
-  const bal = new THREE.Group();
-  const stripes = 12;
-  for (let i = 0; i < stripes; i++) {
-    const g = new THREE.SphereGeometry(2.2, 4, 18, i / stripes * Math.PI * 2, Math.PI * 2 / stripes); g.scale(1, 1.18, 1);
-    bal.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf2efe6 : 0xd8452e, roughness: .7 })));
-  }
-  const basket = new THREE.Mesh(new THREE.BoxGeometry(1, .7, 1), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 1 })); basket.position.y = -3.6; bal.add(basket);
-  bal.position.set(9, 9, -20); stage.add(bal);
-  stageAnim.push(t => { bal.position.y = 9 + Math.sin(t * .5) * .6; bal.position.x = 9 + Math.sin(t * .08) * 3; });
-  // clouds: big soft billboards drifting slowly across
-  for (let i = 0; i < 9; i++) {
-    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xffffff, transparent: true, opacity: .8, depthWrite: false, fog: true }));
-    const x0 = rand(-50, 50), y = rand(-4, 16), z = rand(-60, -25), sc = rand(10, 22);
+  stageAnim.push(t => { ft.offset.y = t * 1.4; });
+  // the glow ring at her feet: cyan with a magenta pulse
+  const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2.2, 2.6), transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const r = new THREE.Mesh(new THREE.RingGeometry(.66, .72, 64), ringM); r.rotation.x = -Math.PI / 2; r.position.y = .02; stage.add(r);
+  const ring2M = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .4, 1.9), transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const r2 = new THREE.Mesh(new THREE.RingGeometry(.95, .98, 64), ring2M); r2.rotation.x = -Math.PI / 2; r2.position.y = .02; stage.add(r2);
+  stageAnim.push(t => { ringM.opacity = .6 + Math.sin(t * 2.2) * .2; const u = (t * .5) % 1; r2.scale.setScalar(.7 + u * .6); ring2M.opacity = (1 - u) * .7; });
+  // the big neon ring in the sky behind her, slowly turning
+  const halo = new THREE.Group();
+  for (const [rad, tube, col] of [[11, .22, new THREE.Color(1.6, .3, 1.3)], [12.2, .1, new THREE.Color(.2, 1.4, 1.7)]]) halo.add(new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 8, 96), new THREE.MeshBasicMaterial({ color: col, toneMapped: false, fog: false })));
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.9, .9, .9), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .9, .2), toneMapped: false, fog: false })); const a = i / 12 * 6.283; m.position.set(Math.cos(a) * 11.6, Math.sin(a) * 11.6, 0); halo.add(m); }
+  halo.position.set(2, 9, -55); stage.add(halo);
+  stageAnim.push(t => { halo.rotation.z = t * .06; halo.rotation.y = Math.sin(t * .1) * .15; });
+  // dim violet clouds drifting
+  for (let i = 0; i < 7; i++) {
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x4a2a78, transparent: true, opacity: .5, depthWrite: false, fog: true }));
+    const x0 = rand(-50, 50), y = rand(-6, 10), z = rand(-60, -25), sc = rand(10, 22);
     c.scale.set(sc * 1.8, sc, 1); c.position.set(x0, y, z); stage.add(c);
     stageAnim.push(t => { c.position.x = ((x0 + t * 1.2 + 60) % 120) - 60; });
   }
-  // a few cubes orbiting him
+  // a few glowing cubes orbiting behind her
   for (let i = 0; i < 7; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, .18), new THREE.MeshStandardMaterial({ color: pickOf(Math.random, [0x6a9e3c, 0x8a6340, 0xd8452e, 0xffb040]), roughness: .7 }));
-    m.castShadow = true; stage.add(m);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, .16), new THREE.MeshBasicMaterial({ color: GC[i % 3].clone().multiplyScalar(.55), toneMapped: false })); // under the bloom threshold: crisp, not blobs
+    stage.add(m);
     const a0 = i / 7 * Math.PI * 2, rad = rand(1.3, 2.1), y0 = rand(.3, 2.2), sp = rand(.25, .45);
-    stageAnim.push(t => { const a = a0 + t * sp; m.position.set(Math.cos(a) * rad, y0 + Math.sin(t * 1.3 + i) * .15, Math.sin(a) * rad * .55 - 1.1); /* a flattened orbit BEHIND him: never between him and the camera */ m.rotation.set(t * 1.1 + i, t * .8, 0); });
+    stageAnim.push(t => { const a = a0 + t * sp; m.position.set(Math.cos(a) * rad, y0 + Math.sin(t * 1.3 + i) * .15, Math.sin(a) * rad * .55 - 1.1); m.rotation.set(t * .7 + i, t * .9, 0); });
   }
-  // drifting golden motes
-  const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 120 * 3 }, (_, k) => k % 3 === 1 ? rand(0, 4) : rand(-4, 4)), 3)),
-    new THREE.PointsMaterial({ color: 0xffe0a0, size: .035, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // motes: cyan and magenta
+  const mc = new Float32Array(160 * 3); for (let k = 0; k < 160; k++) { const c = k % 2 ? [.2, 1.6, 1.8] : [1.8, .4, 1.4]; mc.set(c, k * 3); }
+  const mg = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 160 * 3 }, (_, k) => k % 3 === 1 ? rand(0, 4.5) : rand(-5, 5)), 3));
+  mg.setAttribute('color', new THREE.BufferAttribute(mc, 3));
+  const motes = new THREE.Points(mg, new THREE.PointsMaterial({ vertexColors: true, size: .04, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   stage.add(motes);
   stageAnim.push(t => { motes.rotation.y = t * .05; motes.position.y = Math.sin(t * .3) * .2; });
 }
