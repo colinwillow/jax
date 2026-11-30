@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 76;
+const BUILD = 77;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -321,7 +321,7 @@ vec3 glowPat(vec2 uv, float s, float t) {
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.cells ? 1 : 0}`;
+  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}`;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU);
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGUv = uv; vGSeed = -1.; // only an INSTANCED block cell's side face can carry a pattern (the slice's merged set pieces share the material)
@@ -332,7 +332,10 @@ function glowPatch(m, o) {
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
         float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
         float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
-        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)} + mg * ${(o.kM || 0).toFixed(2)}); }
+        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)} + mg * ${(o.kM || 0).toFixed(2)});
+        ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
+          float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
+          totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)}; }` : ''} }
       ${o.cells ? `if (vGSeed >= 0. && vGSeed < ${GLOW.cellP.toFixed(2)}) { totalEmissiveRadiance += glowPat(vGUv, vGSeed / ${GLOW.cellP.toFixed(2)}, uGT) * ${GLOW.cellK.toFixed(2)}; }` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
@@ -1827,7 +1830,7 @@ function loadChar(def) {
     // the clips left a spine bone unwritten for a moment; now nothing can accumulate)
     // (build 69: it came back -- the arm IK and the tabard ribbons also turn bones after the clips; now EVERY bone is put back)
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
-    if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58 }); }); // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
+    if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
@@ -2937,7 +2940,12 @@ function update(dt) {
   // the CAMERA button EASES between its two views (every number glides toward the target view)
   for (const k in camTo) CAM[k] = damp(CAM[k], camTo[k], 3.2, dt);
   // camera: high three-quarter view, leading a little toward the aim
-  const lead = aimNow ? aimW.clone().multiplyScalar(CAM.lead) : wish.clone().multiplyScalar(CAM.lead * .55);
+  // (his, build 76: "her origin is well behind her... spin the left stick in the air"): the look point used to lead along the STICK, so
+  // spinning it swung the camera's aim in a circle round her and she seemed to orbit a point behind. Now it leads along where she is
+  // actually GOING (her smoothed velocity), not at all mid-flip, and eases in slowly
+  P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip ? 0 : CAM.lead * .55 / RUN);
+  P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt);
+  const lead = aimNow ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone();
   camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
