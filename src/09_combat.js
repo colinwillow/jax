@@ -850,6 +850,25 @@ function impactFx(p, dir, what) {
   else if (mat === 'rock') sfxSet('imp_rock', .5 * v, .9, 1.2);
   else sfxSet('stone', .25 * v, .95, 1.25);
 }
+// TRUE THIRD PERSON (build 187, his on gamepad / desktop: "the bullets don't go where my crosshair is... the rocket shoots where she faces, not
+// where the camera faces... her torso doesn't tilt up or down"). With a gamepad or a locked mouse (TPS.on):
+//  * tpsTarget: a ray from the camera through the crosshair, marched .5 m at a time to 90 m: the first block / static box / enemy / the ground
+//    is the target (TPS.tgt); nothing = 90 m out.
+//  * tpsSnap: the moment she fires she turns to face it at once (no slow turn), and every bullet / rocket flies from the muzzle STRAIGHT AT IT.
+//  * tpsPitch: her spine bends (split over Spine, Spine1, Spine2) by the target's elevation from her chest, so she aims up / down.
+const _tr = new THREE.Vector3(), _td = new THREE.Vector3();
+function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position); const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); const P = player;
+  for (let d = 2; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
+    if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
+    if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z)) { T.copy(_tr); return T; }
+    for (const G of golems) if (G.alive && Math.hypot(_tr.x - G.pos.x, _tr.z - G.pos.z) < (G.r || .6) && _tr.y > G.pos.y && _tr.y < G.pos.y + (G.h || 1.6)) { T.copy(_tr); return T; } }
+  return T.copy(_tr); }
+function tpsSnap(P) { if (!TPS.on || !TPS.tgt) return; const dx = TPS.tgt.x - P.pos.x, dz = TPS.tgt.z - P.pos.z; if (dx * dx + dz * dz > .25) { P.yaw = Math.atan2(dx, dz); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); } }
+function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
+  let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); }
+  P.tpsPitch = damp(P.tpsPitch || 0, want, 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;
+  const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); /* her right: leaning BACK about it raises the aim */
+  for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   bullets.push({ m, v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg });

@@ -158,6 +158,7 @@ function swapTo(i) {
 const JETHOLD = 130; // ms -- a tap shorter than this is still the double jump
 // AND ONLY THE STICK THAT STARTED THE JUMP (his, build 16): jumped with the right -> only a right hold flies; jumped with the left ->
 // only a left hold, so steering with the left after a right-stick jump never lights it by accident.
+const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance.now() - padA.t0 > JETHOLD; // (build 187) the gamepad's A, held past JETHOLD
 const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
@@ -298,7 +299,7 @@ function readInput() {
     camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15);
     input.tpsAim = g.lt > .3 || g.rt > .3; if (isGun()) input.firing = g.rt > .4;
     if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
-    if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; }
+    if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; padA.t0 = performance.now(); } padA.held = g.held(0); // (build 187) A held in the air = the jetpack
     if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
     if (g.hit(2)) { if (!player.grounded) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
     if (g.hit(11) && player.grounded) input.slide = true;
