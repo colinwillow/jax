@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 147;
+const BUILD = 148;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2761,7 +2761,9 @@ bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 
 document.body.appendChild(bombBtn); let bombPrev = 0;
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const gi = WEAPONS.indexOf('grenade');
   if (weapon() === 'grenade') swapTo(bombPrev); else { bombPrev = ((wpn % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; swapTo(gi); } });
-function bombBtnTick() { const on = weapon() === 'grenade', want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
+const wswapEl = document.getElementById('wswap'); let bombPlaced = '';
+function bombBtnTick() { { const r = wswapEl.getBoundingClientRect(), k = innerWidth + 'x' + innerHeight + ':' + Math.round(r.bottom); // sits beside the rack's FOOT, wherever the rack is
+    if (k !== bombPlaced && r.height > 0) { bombPlaced = k; bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(r.bottom - 52) + 'px'; } } const on = weapon() === 'grenade', want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
   const bg = on ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg; }
 function swapTo(i) {
   if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); return; }
