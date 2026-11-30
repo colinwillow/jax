@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 170;
+const BUILD = 171;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1407,6 +1407,7 @@ function groundFx(p, kind, power = 1, R = 2.3) {
   }
 }
 function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) {
+  for (const SP of [...skyPads]) if (!SP.broken && SP.g.position.distanceTo(p) < R + SKYP.r) padHurt(SP, 3); // (build 171) a blast breaks pads
   // fireball + smoke + sparks
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
@@ -1831,14 +1832,15 @@ function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill g
   const n = Math.min(14, amt), each = amt / n;
   for (let i = 0; i < n; i++) POWER.motes.push({ p: p.clone().add(new THREE.Vector3(rand(-.4, .4), rand(0, .8), rand(-.4, .4))), v: new THREE.Vector3(rand(-4, 4), rand(2, 6), rand(-4, 4)), t: -i * .03, amt: each, big: amt > 20 });
 }
-const HOVER = { fall: 2.4, budget: 1.8, grip: 10 };
+const HOVER = { fall: 1.6, budget: 2.6, grip: 10 }; // (build 171: "it's not really working") a hard cap once it is in, longer, and the boots catch her
 const _bf = new THREE.Vector3();
 function bootFx(dt) { // the BOOT JETS: a little flame + sparks out of each sole, down, while she hangs or right after a jump
   const P = player, rec = RECS[charId]; if (!rec || selecting) return; P.bootKick = Math.max(0, (P.bootKick || 0) - dt);
   if (!rec.feetB) { rec.feetB = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.feetB.push(o); }); }
   const k = Math.max(P.hoverK || 0, P.bootKick > 0 ? 1 : 0); if (k < .05 || P.grounded) { P.bootSnd = 0; return; }
   for (const f of rec.feetB) { f.getWorldPosition(_bf); _bf.y -= .06;
-    if (Math.random() < .9 * k) puff(_bf, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.12, .2), .09, .02, 0xffd8f4, 0xff3ab0, true, 1, 3);
+    if (Math.random() < .95 * k) puff(_bf, new THREE.Vector3(rand(-.3, .3), -rand(4, 8), rand(-.3, .3)), rand(.16, .26), .2, .04, 0xffe8fa, 0xff3ab0, true, 1, 3); // (build 171) a bigger flame
+    if (Math.random() < .5 * k) puff(_bf, new THREE.Vector3(rand(-.5, .5), -rand(1, 3), rand(-.5, .5)), rand(.3, .45), .3, .6, 0x9ff4ff, 0x3060ff, true, .5, 2);
     if (Math.random() < .35 * k) spark(_bf, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.2, .3), rand(.1, .18), Math.floor(rand(0, 4)), [1.9, .7, 1.6], { drag: 3 }); }
   if (!P.bootSnd) { P.bootSnd = 1; sfxSet('whoosh', .18 * k + .08, 1.7, 2); } }
 // THE LANDING MARKER (build 170, his: "I need a way to see what I'm going to land on -- the shadows aren't doing it"): a soft dark blob + a
@@ -2524,7 +2526,7 @@ function updateMechShots(dt) { const P = player;
 // (flames + sparks out of the nozzles, a cyan ring underneath) and bobs; every other one SLIDES back and forth and carries her. The TOP one holds
 // a POWER CACHE (a spinning crystal): land on it = a burst of power + bomb charges. Colliders are live STATIC boxes moved each frame; a route
 // avoids the chunk's blocks (a platform that would sit in a building is raised until it is clear).
-const SKYP = { r: 1.6, th: .4, first: 3, step: [3.5, 5], rise: [2.4, 3.3], n: [4, 6], slide: 2.4, period: 7 };
+const SKYP = { hp: 4, back: 25, r: 1.6, th: .4, first: 3, step: [3.5, 5], rise: [2.4, 3.3], n: [4, 6], slide: 2.4, period: 7 };
 const skyPads = [];
 const SKYM = { deck: new THREE.MeshStandardMaterial({ color: 0x3a3646, roughness: .45, metalness: .5 }), rim: new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .35, metalness: .7, emissive: new THREE.Color(.25, .14, 0) }),
   ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.8, 2.4), toneMapped: false }), noz: new THREE.MeshStandardMaterial({ color: 0x22202a, roughness: .4, metalness: .8 }) };
@@ -2550,7 +2552,7 @@ function skyRoute(x, z, R) {
   return made; }
 const _sk = new THREE.Vector3();
 function updateSky(dt) { const Pl = player;
-  for (const P of skyPads) { P.prev.copy(P.g.position);
+  for (const P of skyPads) { if (P.broken) continue; P.prev.copy(P.g.position);
     const t = clock + P.ph; P.g.position.copy(P.home); P.g.position.y += Math.sin(t * .9) * .22;
     if (P.slide) P.g.position.addScaledVector(P.slide, Math.sin(t * 6.283 / SKYP.period) * SKYP.slide);
     P.g.rotation.y += dt * .15;
@@ -2564,6 +2566,14 @@ function updateSky(dt) { const Pl = player;
     if (p.distanceTo(Pl.pos) < 34) for (const nz of P.noz) { if (Math.random() < .5) { nz.getWorldPosition(_sk); _sk.y -= .2;
         puff(_sk, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.14, .24), .12, .03, 0xd8f8ff, 0x30a0ff, true, 1, 3); } }
   } }
+// (build 171, his: "these platforms should be destructible"): every pad has SKYP.hp; shots chip it, a blast in reach takes 3; at 0 it BREAKS --
+// gold + dark chunks, a plasma burst, its jets cut out -- and drops out of the route (she falls with it). It is rebuilt SKYP.back s later.
+function padHurt(P, dmg) { if (P.broken) return; P.hp = (P.hp ?? SKYP.hp) - dmg; P.g.position.y -= .06; sfxSet('imp_metal', .5, .9, 1.1);
+  if (P.hp > 0) return; P.broken = true; P.g.visible = false; const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const p = P.g.position;
+  for (let q = 0; q < 16; q++) spawnDebris(p.x + rand(-1.2, 1.2), p.y, p.z + rand(-1.2, 1.2), rand(-4, 4), rand(1, 6), rand(-4, 4), q % 3 ? 0x3a3646 : 0xd49a2a, rand(.15, .35), rand(2, 4), 12);
+  explode(p.clone(), 1.6, .7, .5, false, 'plasma'); sfxSet('clang', .7, .7, .85);
+  setTimeout(() => { if (!skyPads.includes(P)) return; P.broken = false; P.hp = SKYP.hp; P.g.visible = true; STATIC.push(P.st); }, SKYP.back * 1000); }
+function padAt(p, pad = .25) { for (const P of skyPads) { if (P.broken) continue; const a = P.st.min, b = P.st.max; if (p.x > a.x - pad && p.x < b.x + pad && p.y > a.y - pad - .4 && p.y < b.y + pad && p.z > a.z - pad && p.z < b.z + pad) return P; } return null; }
 function skyUnload(ch) { for (const P of ch.skies || []) { scene.remove(P.g); const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const j = skyPads.indexOf(P); if (j >= 0) skyPads.splice(j, 1); } }
 function updateGolems(dt) {
   const P = player;
@@ -3335,7 +3345,7 @@ const player = {
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 // back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
-const RUN = 6.8, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .5;
+const RUN = 6.8, GRAV = 28, JUMPV = 11.6, FLIPV = 11.6, ROLLT = .5; // (build 171, his: "jump a little higher; the second jump the same height again, added on"): 1.86 m -> 2.4 m, the double jump adds the same
 const DODGE = { v: 18, floor: .45 };
 // GROUND / AIR FEEL, after Korajin's MOVE table: speed is ACCELERATED to (not lerped), with a short GATHER from a standing start; on
 // the ground the part of the velocity that is not where the stick asks dies fast (GRIP: no ice-skating round corners); a stop is a
@@ -4795,6 +4805,7 @@ function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold 
   if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (kasaShot(p)) return 'barrel';
+  { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
   for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && R.m.getWorldPosition(_t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); return G.robot ? 'robot' : 'golem'; }
   { const R = propAt(p); if (R) { hurtProp(R, dmg, dir); return 'block_wood'; } }
@@ -4996,7 +5007,9 @@ function update(dt) {
   { const want = !P.grounded && !P.kd && !JET.on && (input.aiming || input.firing || P.holdUp || !!P.mel) && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
-    if (P.hoverK > .02 && P.vel.y < -HOVER.fall) P.vel.y += (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt)); }
+    if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; } // the boots CATCH her: the fall stops, then the slow sink
+    P.hoverOn = want;
+    if (P.hoverK > .02 && P.vel.y < -HOVER.fall) P.vel.y = want ? -HOVER.fall : P.vel.y + (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt)); }
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
