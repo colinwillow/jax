@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 129;
+const BUILD = 130;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3717,7 +3717,11 @@ try { const v = localStorage.getItem('jax.cam'); if (v === 'close' || v === 'aut
 // until you hit the ground"): CLOSE on the ground, FAR in the air -- jumping, double jumping, jetpacking, firing the bazooka down on guys from
 // above. A tiny hop does not pump it (out only after `outAfter` s airborne), and it waits `inAfter` s on the ground before easing back in.
 // `easeOut` / `easeIn` are the glide rates (the button's own swap uses 3.2).
-const CAMAUTO = { outAfter: .12, inAfter: .3, easeOut: 2.2, easeIn: 1.8, airT: 0, gndT: 9, out: false };
+// build 130 (his: "it falsely triggers when people hit me... I'm not even in the air... it should be really really smooth"): only an
+// INTENTIONAL lift-off counts -- her own jump / double jump or the jetpack firing (`jumped`); a hit, a knock-back or a ledge drop never
+// does. And the move is no longer an exponential glide (fast at the start): `k` walks 0 -> 1 over `outT` s and back over `inT` s, shaped
+// by a smootherstep, so it starts and ends at rest.
+const CAMAUTO = { outAfter: .25, inAfter: .45, outT: 2.4, inT: 2.0, airT: 0, gndT: 9, out: false, jumped: false, k: 0, blend: {} };
 const camBadge = document.createElement('span');
 const cbtn = document.getElementById('cam');
 camBadge.style.cssText = 'position:absolute;right:3px;bottom:1px;font:700 10px/1 system-ui,sans-serif;color:#9ff;pointer-events:none'; cbtn.appendChild(camBadge);
@@ -3768,8 +3772,8 @@ function update(dt) {
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
-    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
+    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; CAMAUTO.jumped = true; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -3853,7 +3857,7 @@ function update(dt) {
     P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
     JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
   }
-  JET.on = jetOn;
+  JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true;
   // move, one axis at a time
   const wasGrounded = P.grounded;
   P.grounded = false;
@@ -4014,8 +4018,11 @@ function update(dt) {
   let camRate = 3.2;
   if (camMode === 'auto') { const A = CAMAUTO, air = !P.grounded;
     A.airT = air ? A.airT + dt : 0; A.gndT = air ? 0 : A.gndT + dt;
-    if (!A.out && A.airT > A.outAfter) A.out = true; else if (A.out && A.gndT > A.inAfter) A.out = false;
-    camTo = CAMS[A.out ? 'top' : 'close']; camRate = A.out ? A.easeOut : A.easeIn; }
+    if (A.gndT > .05 && !JET.on) A.jumped = A.out ? A.jumped : false;
+    if (!A.out && A.jumped && A.airT > A.outAfter) A.out = true; else if (A.out && A.gndT > A.inAfter) { A.out = false; A.jumped = false; }
+    A.k = clamp(A.k + (A.out ? dt / A.outT : -dt / A.inT), 0, 1); const e = A.k * A.k * A.k * (A.k * (A.k * 6 - 15) + 10);
+    const c = CAMS.close, t = CAMS.top; for (const k in c) A.blend[k] = c[k] + (t[k] - c[k]) * e;
+    camTo = A.blend; camRate = 8; }
   for (const k in camTo) CAM[k] = damp(CAM[k], camTo[k], camRate, dt);
   // camera: high three-quarter view, leading a little toward the aim
   // (his, build 76: "her origin is well behind her... spin the left stick in the air"): the look point used to lead along the STICK, so
