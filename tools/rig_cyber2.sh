@@ -28,6 +28,6 @@ for c in "${PL[@]}"; do a=${c%%:*}; args="$args --donor cg2/pis/$a.glb *:$a"; do
 for pair in $YBOT; do a=${pair%%:*}; s=${pair#*:}; args="$args --donor donors/$s.glb *:$a"; done
 # Korajin's TUCK + FLIP_POSE (his: "borrow the tuck pose from that game") -- held poses for the code-driven air flips, retargeted off his heroine
 [ -f cg2/heroine.glb ] || $GT copy $J/../korajin/models/characters/heroine_game.glb cg2/heroine.glb
-args="$args --donor cg2/heroine.glb tuck:tuck flip_pose:flip_open"
+args="$args --donor cg2/heroine.glb tuck:tuck flip_pose:flip_open weapon_melee_finish:slam" # + Korajin's AIR SLAM overhead (his weapon_melee_finish)
 $PY $P/bake.py cg2/rig.glb cg2/baked.glb $args
 $GT webp cg2/baked.glb cg2/t1.glb --quality 88 && $GT draco cg2/t1.glb $J/models/cybergirl.glb

@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 68;
+const BUILD = 69;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1643,7 +1643,7 @@ const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 
   // her PISTOL pack (upper body only): idle, run, run backward, strafe left / right
   'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr',
   // Korajin's held poses for the code-driven air flips (from his heroine): the tuck, and the opening before a landing
-  'tuck', 'flip_open'];
+  'tuck', 'flip_open', 'slam'];
 // TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
 // The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
 // FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
@@ -1775,7 +1775,8 @@ function loadChar(def) {
     // the spine bones the code twists after the clips (chest-to-aim, aim fix, down-shot bend, breath): their REST, put back every frame
     // before the mixer runs (his, build 66: "my torso started spinning 360 over and over" -- a twist added onto last frame's twist whenever
     // the clips left a spine bone unwritten for a moment; now nothing can accumulate)
-    rec.spineRest = []; for (const b of [rec.spine, rec.spine1, rec.spine2]) if (b) rec.spineRest.push([b, b.quaternion.clone()]);
+    // (build 69: it came back -- the arm IK and the tabard ribbons also turn bones after the clips; now EVERY bone is put back)
+    rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
@@ -1974,7 +1975,7 @@ function kdW() { const d = RECS[charId] && RECS[charId].def.kd; return d || { ba
 // SPEED TIERS (her Mixamo set: walk -> jog -> run): the forward leg weight is shared out by speed; stride lengths are metres per cycle
 const TIER = { walkTo: [.22, .42], runFrom: [.62, .85], len: { walk: 1.45, jog: 2.5, run: 3.4 } };
 const SLIDE = { from: .3, speed: 1.15, dur: 1.05, v: 9, minSpeed: .55 }; // Running Slide: the run-in trimmed, the slide + recovery kept
-const FROLL = { from: 0, speed: 1.3, dur: 1.04, at: -13 }; // (his, build 58: it cut in mid-roll -- the clip's roll begins AT touchdown: hips pitched 65 deg by .3 s, 130 by .45 s, where it used to start)            // Falling To Roll: from touchdown; a landing faster than `at` m/s
+const FROLL = { from: 0, speed: 1.3, dur: 1.04, at: -13, hurry: .7 }; // (his, build 58: it cut in mid-roll -- the clip's roll begins AT touchdown: hips pitched 65 deg by .3 s, 130 by .45 s, where it used to start)            // Falling To Roll: from touchdown; a landing faster than `at` m/s
 const IDLE2 = { after: 10 };                                            // standing still this long -> her second idle
 let runPhase = 0;
 const STRIDE = { len: 3.1 }; // metres per full run cycle (two steps) at his size
@@ -1986,9 +1987,11 @@ function animate(dt, moveLocal, speed01) {
   const kw = kdW();
   if (P.kd) { if (P.kd.ph === 'fly') over = act.float_back ? (P.kd.back ? 'float_back' : 'float_belly') : 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? kw.backFrom : kw.bellyFrom) + P.kd.t * kw.speed; } }
   else if (P.slideT > 0) { over = act.slide ? 'slide' : 'roll'; overT = act.slide ? SLIDE.from + (SLIDE.dur - P.slideT) * SLIDE.speed : (SLIDE.dur - P.slideT) * 1.6; }
-  else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // the dive: pickaxe raised overhead
+  else if (P.slam && !P.grounded && act.slam) { over = 'slam'; overT = SLAM.imp * Math.min(1, P.slam.t / P.slam.T); } // wind-up + drive, the blow at touchdown
+  else if (P.slamAfter > 0 && act.slam) { over = 'slam'; overT = SLAM.imp + (SLAM.after - P.slamAfter) * SLAM.afterRate; } // the follow-through
+  else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // (no slam clip: the pickaxe raised overhead)
   else if (P.aflip && act.tuck) { over = P.aflip.settle && act.flip_open ? 'flip_open' : 'tuck'; overT = 0; }
-  else if (P.frollT > 0 && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
+  else if (P.frollT > 0 && P.grounded && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
   else if (P.hitT > 0 && act.hithead1 && P.grounded) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
@@ -2006,7 +2009,7 @@ function animate(dt, moveLocal, speed01) {
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
   const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing || P.downT > 0); // (his, build 58: the moment the thumb leaves the right stick she runs free)
-  const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
@@ -2073,7 +2076,7 @@ function animate(dt, moveLocal, speed01) {
     else if (n === 'float' || n === 'float_back' || n === 'float_belly') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
   }
-  if (rc && rc.spineRest) for (const [b, q] of rc.spineRest) b.quaternion.copy(q);
+  if (rc && rc.spineRest) for (const [b, q, p] of rc.spineRest) { b.quaternion.copy(q); b.position.copy(p); }
   if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
   mixer.update(0);
   if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);
@@ -2178,7 +2181,7 @@ function flipStep(dt) {
   else { if (!F.settle) { F.settle = 1; const k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); F.tgt = k * 6.283; }
     const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt); }
 }
-const SLAM = { v: 24, R: 2.6, crater: 1.25, dmg: 2 };
+const SLAM = { v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
 function slamImpact(p) {
   for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < SLAM.R && Math.abs(G.pos.y - p.y) < 1.6) { hurtGolem(G, SLAM.dmg, G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, 7 * (1 - d / SLAM.R) + 3); } }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < SLAM.R) b.fuse = rand(.15, .35);
@@ -2584,7 +2587,8 @@ function update(dt) {
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
     for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, P.slideDir.clone()); G.vel.y = 6; } }
-  P.frollT = Math.max(0, P.frollT - dt); P.hitT = Math.max(0, P.hitT - dt);
+  P.frollT = Math.max(0, P.frollT - dt * (1 + Math.min(1, wish.length()) * FROLL.hurry)); P.hitT = Math.max(0, P.hitT - dt); // pushing on: the roll plays faster
+  if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && P.swingT >= SWING.dur) ? P.stillT + dt : 0;
   if (input.roll && act.tuck && !P.kd && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
     const d = new THREE.Vector3();
@@ -2603,8 +2607,13 @@ function update(dt) {
   // THE SLAM (his, build 64: "the slam from Korajin on the right stick when you swipe down in the air"): she drives straight down, the
   // pickaxe raised over her head; on touchdown a shockwave -- golems in SLAM.R take 2 and are thrown, barrels light, a crater opens in
   // the blocks under her -- and the pickaxe comes down through it
-  if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) { P.slam = true; P.vel.y = Math.min(P.vel.y, -SLAM.v); P.vel.x *= .35; P.vel.z *= .35; P.flipT = 9; P.jumpT = 9; sfxWhoosh(); } }
-  if (P.slam && !P.grounded) P.vel.y = Math.min(P.vel.y, -SLAM.v);
+  // KORAJIN'S SHAPE (his SLAM): a dead stop for SLAM.hang s (the wind-up), then DRIVEN at the ground; his overhead (weapon_melee_finish ->
+  // 'slam') is compressed so its blow lands on the predicted touchdown, then plays its follow-through on the ground
+  if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) {
+    const h = Math.max(.3, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)), tf = (-SLAM.v + Math.sqrt(SLAM.v * SLAM.v + 2 * GRAV * h)) / GRAV;
+    P.slam = { t: 0, T: SLAM.hang + tf }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); } }
+  if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); }
+  P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
   if (input.swing && P.rollT <= 0 && P.swingT > SWING.dur - SWING.chain) {
     const d = new THREE.Vector3();
@@ -2660,7 +2669,9 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
-  if (P.grounded && P.slam) { P.slam = false; P.slamLand = true; slamImpact(P.pos.clone()); P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; }
+  if (P.grounded && P.slam) { P.slam = false; slamImpact(P.pos.clone());
+    if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
+    else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
   else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
   if (!P.grounded) P.lastVy = P.vel.y;
@@ -2776,7 +2787,7 @@ function update(dt) {
       launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
     }
     launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
-    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam;
+    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0;
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
     aimChest();
