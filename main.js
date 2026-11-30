@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=88';
 
-const BUILD = 88;
+const BUILD = 89;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -261,6 +261,41 @@ const ROOFP = { tip: null };
   ROOFP.tip = add(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), .9, 2.82, -.9);
   add(new THREE.BoxGeometry(.4, .2, .4), yel, .9, .1, -.9);
   scene.add(G); }
+// PIPES & CONDUITS (build 89, his sheet images/reference/pj_pipes.png, NEON TECH style): a pipe RUN is a list of points; straight legs with
+// rounded elbows (one TubeGeometry along a path), gold collars at every joint and every ~1.2 m, a magenta glow window along each straight
+// leg (on the side away from the wall), dark wall brackets, and a REACTOR CANISTER where it starts. Merged per material: 4 draws a run.
+function pipeRun(pts, o = {}) {
+  const r = o.r || .14, out = o.out || new THREE.Vector3(1, 0, 0), V = (a) => new THREE.Vector3(...a), P = pts.map(V), path = new THREE.CurvePath();
+  const rr = r * 2.2; let prev = P[0].clone();
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], d = b.clone().sub(a).normalize();
+    if (i < P.length - 1) { const d2 = P[i + 1].clone().sub(b).normalize(), e0 = b.clone().addScaledVector(d, -rr), e1 = b.clone().addScaledVector(d2, rr);
+      path.add(new THREE.LineCurve3(prev, e0)); path.add(new THREE.QuadraticBezierCurve3(e0, b.clone(), e1)); prev = e1; }
+    else path.add(new THREE.LineCurve3(prev, b.clone()));
+  }
+  const body = [new THREE.TubeGeometry(path, Math.max(24, Math.round(path.getLength() * 14)), r, 12, false)], gold = [], glow = [], dark = [];
+  const along = (geo, a, b, t) => { const d = b.clone().sub(a), L = d.length(); geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); geo.translate(...a.clone().lerp(b, t).toArray()); return geo; };
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], L = a.distanceTo(b), d = b.clone().sub(a).normalize(), n = Math.max(2, Math.round(L / 1.2) + 1);
+    for (let k = 0; k < n; k++) { const t = (k / (n - 1)) * (L - rr * 2.4) / L + rr * 1.2 / L; gold.push(along(new THREE.CylinderGeometry(r * 1.32, r * 1.32, .11, 14), a, b, t)); }
+    if (L > 1) { const side = out.clone().sub(d.clone().multiplyScalar(out.dot(d))).normalize(); if (side.lengthSq() > .5) {
+      const g = along(new THREE.BoxGeometry(.055, L - rr * 3.2, .055), a, b, .5); g.translate(...side.multiplyScalar(r * .97).toArray()); glow.push(g); } }
+    if (o.wall && Math.abs(d.y) > .9) for (let y = 1; y < L; y += 1.5) { const p = a.clone().lerp(b, y / L), g = new THREE.BoxGeometry(...(Math.abs(o.wall.x) > .5 ? [o.gap, .08, .14] : [.14, .08, o.gap]));
+      g.translate(p.x + o.wall.x * o.gap / 2, p.y, p.z + o.wall.z * o.gap / 2); dark.push(g); }
+  }
+  const G = new THREE.Group(), add = (list, mat) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g).map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; })), mat); m.castShadow = mat !== PIPEMAT.glow; G.add(m); };
+  if (o.can) { const c = V(o.can), h = 1.1; // the reactor canister: gold caps, a glowing core behind three dark ribs
+    for (const y of [.09, h - .09]) { const g = new THREE.CylinderGeometry(.36, .38, .18, 16); g.translate(c.x, c.y + y, c.z); gold.push(g); }
+    const core = new THREE.CylinderGeometry(.27, .27, h - .3, 16); core.translate(c.x, c.y + h / 2, c.z); glow.push(core);
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + .5, g = new THREE.BoxGeometry(.07, h - .3, .07); g.translate(c.x + Math.cos(a) * .29, c.y + h / 2, c.z + Math.sin(a) * .29); dark.push(g); }
+    const ring = new THREE.CylinderGeometry(.33, .33, .08, 16); ring.translate(c.x, c.y + h / 2, c.z); gold.push(ring); }
+  add(body, PIPEMAT.body); add(gold, PIPEMAT.gold); add(glow, PIPEMAT.glow); add(dark, PIPEMAT.dark); return G;
+}
+const PIPEMAT = { body: new THREE.MeshStandardMaterial({ color: 0x6a3f8c, roughness: .45, metalness: .35 }), gold: new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .45, metalness: .55 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: .7, metalness: .2 }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .45, 1.9), toneMapped: false }) };
+// the tower's conduit: from a reactor canister on the ground at its right side, up the +x face, across, and into the roof band
+scene.add(pipeRun([[2.45, 1.1, -21.75], [2.45, 1.9, -21.75], [1.72, 1.9, -21.75], [1.72, 6.5, -21.75], [1.72, 6.5, -23.2], [1.72, 7.35, -23.2], [1.45, 7.35, -23.2]],
+  { r: .14, out: new THREE.Vector3(1, 0, 0), wall: new THREE.Vector3(-1, 0, 0), gap: .22, can: [2.45, 0, -21.75] }));
 for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null });
 console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL.colliders.length, 'colliders');
 
