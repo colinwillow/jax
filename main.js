@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 72;
+const BUILD = 73;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1827,7 +1827,7 @@ function loadChar(def) {
     // the clips left a spine bone unwritten for a moment; now nothing can accumulate)
     // (build 69: it came back -- the arm IK and the tabard ribbons also turn bones after the clips; now EVERY bone is put back)
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
-    if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 2.8, vC: .78 }); }); // her mint gem lights glow
+    if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58 }); }); // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
