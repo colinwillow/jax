@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 140;
+const BUILD = 141;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1507,6 +1507,10 @@ function updateSparks(dt) {
     A[i] = Math.min(1, u * 8) * (1 - u) * (S.tw ? .6 + .4 * Math.sin(S.t * S.tw) : 1); K[i * 3] = S.col[0]; K[i * 3 + 1] = S.col[1]; K[i * 3 + 2] = S.col[2]; });
   for (const k of ['position', 'aCell', 'aSize', 'aA', 'aRot', 'aCol']) g.attributes[k].needsUpdate = true;
 }
+// (build 141, his: "a pretty big hitch when I killed the robot"): each pickup used to ADD its own PointLight -- a change in the scene's light
+// count recompiles EVERY lit shader. Now one persistent PICKLIGHT (in the scene from boot, intensity 0 when idle) sits on the nearest pickup.
+// And the pickups' own shaders + the green model are WARMED at boot (warmPickups: one of each built far below the level, drawn once, removed).
+const PICKLIGHT = new THREE.PointLight(0x60d0ff, 0, 7, 1.6); scene.add(PICKLIGHT);
 const CORE = { beamH: 14, beamW: 1.5 };
 const CRYSTAL_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const CRYSTAL_FS = `uniform float uT; uniform float uGlow; varying vec3 vN; varying vec3 vV; varying vec3 vP;
@@ -1552,11 +1556,15 @@ function dropCore(p) {
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(CORE.beamW, CORE.beamH), beamM); beam.geometry.translate(0, CORE.beamH / 2, 0); beam.frustumCulled = false; scene.add(beam);
   const floorM = new THREE.ShaderMaterial({ uniforms: U, vertexShader: BEAM_VS, fragmentShader: FLOOR_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), floorM); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  const light = new THREE.PointLight(0x60d0ff, 0, 7, 1.6); g.add(light);
+  const light = { intensity: 0, color: 0x60d0ff };
   g.position.copy(p); scene.add(g); CORES.push({ g, gem, core, rings, shards, beam, floor, light, U, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
 }
-function updateCores(dt) { const P = player;
-  for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt; const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1;
+function pickLightTick() { let best = null, bd = 40;
+  for (const C of [...CORES, ...GREENS]) { if (C.warm) continue; const d = C.g.position.distanceTo(player.pos); if (d < bd) { bd = d; best = C; } }
+  if (!best) { PICKLIGHT.intensity = 0; return; } PICKLIGHT.position.copy(best.g.position).y += .5; PICKLIGHT.color.setHex(best.light.color); PICKLIGHT.intensity = best.light.intensity; }
+function updateCores(dt) { const P = player; pickLightTick();
+  for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt;
+    if (C.warm) { if (C.t > .4) { scene.remove(g); scene.remove(C.beam); scene.remove(C.floor); CORES.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1;
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true; C.restT = 0;
         for (let q = 0; q < 24; q++) { const a = q / 24 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .2, g.position.z), new THREE.Vector3(Math.sin(a) * 4, rand(.2, 1.4), Math.cos(a) * 4), rand(.5, .8), rand(.35, .6), 8 + (q % 4), 1.3, { drag: 2.5, rise: -4 }); }
         for (let q = 0; q < 4; q++) spark(g.position, new THREE.Vector3(0, 0, 0), .5, 2.2 + q * .4, q, 1.6, { spin: 0 }); } }
@@ -1583,7 +1591,7 @@ function updateCores(dt) { const P = player;
 function robotDie(R, push) {
   if (!R.alive) return; R.alive = false; R.G.alive = false; const i = golems.indexOf(R.G); if (i >= 0) golems.splice(i, 1);
   for (const k of Object.keys(R.sec)) { R.sec[k].off = true; for (const pc of R.sec[k].parts) if (pc.alive) robotPiece(R, k, pc, new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); if (R.sec[k].frame) R.sec[k].frame.visible = false; }
-  const c = R.root.position.clone().setY(R.root.position.y + ROBOT.S * .55); explode(c, 4.5, 1.8, 1, true, 'boom', 'robot'); dropCore(c.clone());
+  const c = R.root.position.clone().setY(R.root.position.y + ROBOT.S * .55); explode(c, 4.5, 1.8, 1, true, 'boom', 'robot'); dropGreen(c.clone()); // (build 141, his: the POWER OF GREEN comes out of the robot)
   if (R.fists) for (const sd of ['L', 'R']) { const F = R.fists[sd]; if (F) { scene.remove(F.j); scene.remove(F.fl); } }
   setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), 3, 1.2, 1, false), 220);
   R.beam.visible = R.aim.visible = false; R.holes.length = 0;
@@ -1828,7 +1836,7 @@ function kasaDie(K, push) {
   for (const o of [K.body, ...K.rocks.filter(r => r.alive).map(r => r.m), ...K.cloth, ...K.flames.map(f => f.m)]) { if (!o) continue;
     scene.attach(o); const p = o.position, d = p.clone().sub(c); d.y = Math.max(d.y, 0); const sp = o === K.body ? 1.5 : rand(4, 8);
     K.dead.push({ o, v: d.normalize().multiplyScalar(sp).add(new THREE.Vector3(0, rand(2, 5), 0)), w: new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), t: 0, flame: K.flames.some(f => f.m === o) }); }
-  scene.remove(K.root); K.deadT = 0; dropGreen(c.clone()); // (build 139) the POWER OF GREEN comes out of him
+  scene.remove(K.root); K.deadT = 0; dropCore(c.clone()); // (build 141) the Kasa drops the crystal core (the robot drops the green)
 }
 function kasaBolt(K) {
   const p = K.root.position.clone().add(new THREE.Vector3(0, .62 * KASA.S, 0)), aim = player.pos.clone().add(new THREE.Vector3(0, 1, 0)).sub(p).normalize();
@@ -2019,12 +2027,18 @@ function dropGreen(p) {
   sw.position.y = (y0 + y1) / 2; sw.renderOrder = 2; m.add(sw);
   const cc = new THREE.Mesh(new THREE.CylinderGeometry(r * .22, r * .22, h * .9, 12, 1, true), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SWIRL_VS, fragmentShader: CORECOL_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   cc.position.y = (y0 + y1) / 2; cc.renderOrder = 2; m.add(cc);
-  const light = new THREE.PointLight(0x50ff90, 0, 6, 1.6); light.position.y = .45 * S; g.add(light);
+  const light = { intensity: 0, color: 0x50ff90 };
   const tq = {}; for (const k of ['tassel_L', 'tassel_R']) if (T[k]) tq[k] = T[k].quaternion.clone();
   g.position.copy(p); scene.add(g); GREENS.push({ g, m, T, tq, U, sw, light, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
 }
+function warmPickups() { // build one of each far under the level, every mesh un-culled so it is drawn (= compiled) once, off screen
+  const p = new THREE.Vector3(0, -400, 0), mark = arr => { const C = arr.at(-1); C.warm = true; for (const o of [C.g, C.beam, C.floor]) if (o) o.traverse(m => { m.frustumCulled = false; }); };
+  dropCore(p.clone()); mark(CORES);
+  const go = () => { dropGreen(p.clone()); mark(GREENS); }; if (GREENGLB) go(); else gltfLoader.load(GREENP.file + '?v=' + BUILD, g => { GREENGLB = g; go(); });
+}
 function updateGreens(dt) { const P = player;
-  for (let i = GREENS.length - 1; i >= 0; i--) { const C = GREENS[i], g = C.g; C.t += dt; const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + .45;
+  for (let i = GREENS.length - 1; i >= 0; i--) { const C = GREENS[i], g = C.g; C.t += dt;
+    if (C.warm) { if (C.t > .4) { scene.remove(g); GREENS.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + .45;
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true;
         for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 3.5, rand(.2, 1.2), Math.cos(a) * 3.5), rand(.5, .8), rand(.3, .5), 8 + (q % 4), [.5, 1.6, .7], { drag: 2.5, rise: -4 }); } } }
     else g.position.y = fl + .12 + Math.sin(C.t * 2) * .1;
@@ -4620,7 +4634,9 @@ function warmAll() {
   console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
 }
 setTimeout(() => spawnRobot(...ROBOT.spawn), 1500); // (build 104) the robot
-setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200); // (build 135) his KASA enemies
+setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200);
+setTimeout(warmPickups, 1200); // (build 141) compile the pickups' shaders at boot, not mid-fight
+// // (build 135) his KASA enemies
 setTimeout(() => { for (const [x, z, n] of WASP.swarms) for (let q = 0; q < n; q++) spawnWasp(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 2600); // (build 137) his wasps
 // PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
 // calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
