@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 108;
+const BUILD = 109;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1670,7 +1670,7 @@ function grenadeAim(dt, aimNow) {
   const showMouse = weapon() === 'grenade' && mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null && aimNow;
   if (showPad) { // the PULL length = distance, 3 .. 18 m, eased (fine control near); the landing point DRAGS after the thumb
     const len = Math.hypot(R.x, R.y), m = Math.pow(clamp((len - SLING.at) / (1 - SLING.at), 0, 1), 1.3), dist = SLING.min + m * (SLING.max - SLING.min);
-    _tv.copy(camR).multiplyScalar(-R.x).addScaledVector(camF, R.y); if (_tv.lengthSq() < 1e-4) _tv.copy(camF); _tv.setY(0).normalize();   // opposite the pull
+    const sg = SLING.mode === 'direct' ? -1 : 1; _tv.copy(camR).multiplyScalar(-R.x * sg).addScaledVector(camF, R.y * sg); if (_tv.lengthSq() < 1e-4) _tv.copy(camF); _tv.setY(0).normalize();   // opposite the pull (SLINGSHOT) or along it (DIRECT)
     const rx = _tv.x * dist, rz = _tv.z * dist;
     if (!nadeShown) nadeOff.set(rx, rz); else { nadeOff.x = damp(nadeOff.x, rx, NADE_SMOOTH, dt); nadeOff.y = damp(nadeOff.y, rz, NADE_SMOOTH, dt); }
     nadeTarget.set(P.pos.x + nadeOff.x, 0, P.pos.z + nadeOff.y);
@@ -2523,7 +2523,8 @@ const COMBAT = { hold: 1.4 };
 const POSTURE = { back: .14, head: .5 }; const _ID = new THREE.Quaternion();
 const POSE = { add: .55, breath: .012, breathT: 3.6, addPistol: ['p_run', 'p_runb', 'p_strl', 'p_strr'], addRpg: ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr'] }; // seconds he keeps his aim facing after letting go of the aim
 // the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
-const SLING = { at: .35, keep: .2, wait: 130, min: 3, max: 18 };
+const SLING = { at: .35, keep: .2, wait: 130, min: 3, max: 18, mode: 'sling' }; // mode (MENU > BOMB AIM, build 109): 'sling' = opposite the pull, 'direct' = where the thumb points
+try { const v = localStorage.getItem('jax.sling'); if (v === 'direct') SLING.mode = v; } catch (e) {}
 const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned down (his, build 47: 'way too high')
 // KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
 // stands by 6.0 s (tools/lyscan.py); the back clip's head points behind him, the stomach clip's ahead (tools/headdir.py) -- which is
@@ -3853,14 +3854,16 @@ lookSet(LOOK.mode);
 { const toast = document.getElementById('toast'); let tT = 0;
   const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toast.classList.remove('on'), 1600); };
   const card = document.getElementById('settings'), vol = document.getElementById('setvol');
-  const sync = () => { const cur = { cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
+  const sync = () => { const cur = { sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
     for (const b of card.querySelectorAll('[data-s]')) b.classList.toggle('on', cur[b.dataset.s] === b.dataset.v); vol.value = VOL; };
   for (const b of document.querySelectorAll('#selmenu [data-m]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2);
     const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'extras') location.href = './kit.html'; });
   for (const b of card.querySelectorAll('[data-s]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.05, 1.15);
-    const v = b.dataset.v; ({ cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
+    const v = b.dataset.v; ({ sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
   vol.addEventListener('input', () => setVol(+vol.value));
   document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
+  // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
+  document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
 const DBG = window.JAX = { grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
