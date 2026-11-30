@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 163;
+const BUILD = 164;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -393,7 +393,27 @@ function kitQuad(acc, k, xa, za, xb, zb, y, uvS = 0) { const g = new THREE.Plane
 function kitKerb(acc, x0, z0, x1, z1, out) { // a kerb face from (x0,z0) to (x1,z1) facing `out` (the road side), + its glowing lip on top
   const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(L, SW.h - GRID.y); g.rotateY(Math.atan2(out[0], out[1])); g.translate((x0 + x1) / 2, (SW.h + GRID.y) / 2, (z0 + z1) / 2); (acc.kerb = acc.kerb || []).push(g.toNonIndexed());
   const lw = .07, lx = out[0] * -lw / 2, lz = out[1] * -lw / 2; kitQuad(acc, 'lip', Math.min(x0, x1) + lx - (out[0] ? lw / 2 : 0), Math.min(z0, z1) + lz - (out[1] ? lw / 2 : 0), Math.max(x0, x1) + lx + (out[0] ? lw / 2 : 0), Math.max(z0, z1) + lz + (out[1] ? lw / 2 : 0), SW.h + .004); }
+// (build 164) the CORNER piece is a real CURVE: the road sweeps round a quarter ANNULUS (inner radius = the sidewalk width, outer = sidewalk +
+// road) centred on the inside corner, so it meets both arms' edges exactly; the outside sidewalk is the square minus the big quarter disc, the
+// inside one a small quarter disc; curved kerbs + lips follow both arcs. Designed once for N+E, turned for the other three.
+function kitCorner(acc, X, Z, m) {
+  const r = GRID.road / 2, sd = GRID.side, H = r + sd, R1 = sd, R2 = sd + GRID.road, rot = m.N && m.E ? 0 : m.E && m.S ? 1 : m.S && m.W ? 2 : 3, th = rot * Math.PI / 2;
+  const put = (g, k) => { g.rotateY(th); g.translate(X, 0, Z); (acc[k] = acc[k] || []).push(g.index ? g.toNonIndexed() : g); };
+  const flat = (shape, y, k, uvS) => { const g = new THREE.ShapeGeometry(shape, 16); g.rotateX(Math.PI / 2); g.translate(0, y, 0); // shape (x, z) -> world (x, y, z)
+    if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+    const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pa.getX(i) + X) / uvS, (pa.getZ(i) + Z) / uvS); put(g, k); };
+  const cx = H, cz = H; // the inside corner (local, arms N +z and E +x)
+  const road = new THREE.Shape(); road.absarc(cx, cz, R2, Math.PI, Math.PI * 1.5, false); road.absarc(cx, cz, R1, Math.PI * 1.5, Math.PI, true); flat(road, GRID.y, 'flat', 6);
+  const out = new THREE.Shape(); out.moveTo(-H, -H); out.lineTo(H, -H); out.lineTo(H, cz - R2); out.absarc(cx, cz, R2, Math.PI * 1.5, Math.PI, true); out.lineTo(-H, H); out.lineTo(-H, -H); flat(out, SW.h, 'walk', sd * 2);
+  const ins = new THREE.Shape(); ins.moveTo(cx, cz); ins.lineTo(cx - R1, cz); ins.absarc(cx, cz, R1, Math.PI, Math.PI * 1.5, false); ins.lineTo(cx, cz); flat(ins, SW.h, 'walk', sd * 2);
+  for (const [R0, face] of [[R2, -1], [R1, 1]]) for (let q = 0; q < 12; q++) { const a0 = Math.PI + q / 12 * Math.PI / 2, a1 = Math.PI + (q + 1) / 12 * Math.PI / 2;
+    const x0 = cx + Math.cos(a0) * R0, z0 = cz + Math.sin(a0) * R0, x1 = cx + Math.cos(a1) * R0, z1 = cz + Math.sin(a1) * R0, L = Math.hypot(x1 - x0, z1 - z0), am = (a0 + a1) / 2;
+    const nx = Math.cos(am) * face, nz = Math.sin(am) * face; // the face looks at the road
+    const k = new THREE.PlaneGeometry(L, SW.h - GRID.y); k.rotateY(Math.atan2(nx, nz)); k.translate((x0 + x1) / 2, (SW.h + GRID.y) / 2, (z0 + z1) / 2); put(k, 'kerb');
+    const lw = .07, lp = new THREE.PlaneGeometry(L, lw); lp.rotateX(-Math.PI / 2); lp.rotateY(Math.atan2(nx, nz)); lp.translate((x0 + x1) / 2 - nx * lw / 2, SW.h + .004, (z0 + z1) / 2 - nz * lw / 2); put(lp, 'lip'); }
+}
 function kitNode(acc, X, Z, m) { // m = { N, S, E, W } arms
+  { const n = (m.N ? 1 : 0) + (m.S ? 1 : 0) + (m.E ? 1 : 0) + (m.W ? 1 : 0); if (n === 2 && !((m.N && m.S) || (m.E && m.W))) { kitCorner(acc, X, Z, m); return 'CORNER'; } }
   const r = GRID.road / 2, H = r + GRID.side, y = GRID.y, band = (lo, hi) => [lo, hi];
   const xs = [[X - H, X - r], [X - r, X + r], [X + r, X + H]], zs = [[Z - H, Z - r], [Z - r, Z + r], [Z + r, Z + H]];
   const road = (a, b) => (a === 1 && b === 1) || (a === 1 && b === 2 && m.N) || (a === 1 && b === 0 && m.S) || (a === 2 && b === 1 && m.E) || (a === 0 && b === 1 && m.W);
