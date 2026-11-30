@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 104;
+const BUILD = 105;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2512,10 +2512,10 @@ function animate(dt, moveLocal, speed01) {
   else if (P.slam && !P.grounded && act.slam) { over = 'slam'; overT = SLAM.imp * Math.min(1, P.slam.t / P.slam.T); } // wind-up + drive, the blow at touchdown
   else if (P.slamAfter > 0 && act.slam) { over = 'slam'; overT = SLAM.imp + (SLAM.after - P.slamAfter) * SLAM.afterRate; } // the follow-through
   else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // (no slam clip: the pickaxe raised overhead)
+  else if (P.mel && act[P.mel.clip]) { over = P.mel.clip; overT = (P.mel.span0 || 0) * P.mel.len + P.mel.u * P.mel.len * (P.mel.span || 1); }
   else if (P.aflip && act.tuck) { over = P.aflip.settle && act.flip_open ? 'flip_open' : 'tuck'; overT = 0; }
   else if (P.frollT > 0 && P.grounded && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
   else if (P.hitT > 0 && act.hithead1 && P.grounded) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
-  else if (P.mel && act[P.mel.clip]) { over = P.mel.clip; overT = P.mel.u * P.mel.len; }
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
@@ -2777,14 +2777,14 @@ function pickHit(sweep) {
 //  - CHAINS: a flick during a strike queues (MEL.queue); it cuts in once the strike is past at + MEL.cancel; after a strike MEL.window s
 //    to continue the chain (3 links, power ramping to the finisher). FISTS = his unarmed pool (flying punch, hop kick, flip kick, handspring)
 //    in order; in the air a flick = the FLYING KICK. Style switch: MELEE on the perf panel (SWORD / FISTS / PICK = the old pickaxe).
-const MEL = { style: 'SWORD', links: 3, window: 1.05, queue: 2, cancel: .14, carry: .45, arrive: 1.05, lock: { cone: 1.05, reach: 3.5, front: .3 }, maxV: 28, free: 1.25,
+const MEL = { style: 'FISTS', links: 3, window: 1.05, queue: 2, cancel: .14, carry: .45, arrive: 1.05, lock: { cone: 1.05, reach: 3.5, front: .3 }, maxV: 28, free: 1.25,
   hitStop: .06, finStop: .09, rehit: .22, from: .55, rate: 1.75, beatMin: .55, beatMax: 1.3, at: [.34, .40, .32], power: [.45, .52, 1],
   clip: { katana_slash_1: { beat: 1.35, at: .50, max: 2.2 }, katana_slash_3: { beat: .80, at: .47, max: 2.2 }, katana_down: { beat: 1.0, at: .32, max: 2.2 },
     katana_360h: { beat: 1.4, at: .33, max: 2.8 }, katana_combo3: { beat: 1.9, at: .38, max: 2.8 }, katana_jump_attack: { beat: 1.15, at: .60, max: 3.6 }, katana_spin: { beat: 1.10, at: .60, max: 1.6 } },
   chains: { up: ['katana_spin', 'katana_slash_1', 'katana_combo3'], side: ['katana_360h'], down: ['katana_slash_3', 'katana_down', 'katana_jump_attack'] },
   fist: ['melee_01', 'melee_02', 'melee_03', 'melee_05'], fistWin: { melee_01: [.26, .76, 1], melee_02: [.12, .52, 0], melee_03: [.36, .8, 1], melee_05: [.12, .86, 1] },
-  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5 }, dmg: { SWORD: 1.6, FISTS: 1 } };
-try { const v = localStorage.getItem('jax.melee'); if (v) MEL.style = v; } catch (e) {}
+  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5, end: .55, max: 8.5, spin: 'hurricane_kick', spinFrom: .12, spinTo: .78, spinDur: .65 }, dmg: { SWORD: 1.6, FISTS: 1 } };
+try { const v = localStorage.getItem('jax.melee2'); if (v) MEL.style = v; } catch (e) {} // (build 105: a new key -- FISTS is the default now)
 const HST = { t: 0 }; // the hit-stop clock (real seconds left)
 // the LIGHT SWORD: a dark hilt in her fist, a guard, a glowing blade (white core + cyan sheath) along the hand joint's +Y like the pickaxe handle
 const SWORDM = { core: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 3, 3.2), toneMapped: false }),
@@ -2823,15 +2823,17 @@ function meleeGo(flick, aimNow) {
   if (P.mel) { P.melQ = key; P.melQn = Math.min(MEL.queue, (P.melQn || 0) + 1); return true; }
   const fists = MEL.style === 'FISTS', air = !P.grounded && P.pos.y > .4;
   const cont = (P.melChain || 0) > 0 && (fists || P.melKey === key), ix = cont ? (P.melIx + 1) % (fists ? MEL.fist.length : MEL.links) : 0;
-  let clip = air ? MEL.air.clip : fists ? MEL.fist[ix] : MEL.chains[key][ix % MEL.chains[key].length]; if (!rec.full || !rec.full[clip]) return false;
+  let clip = air ? (key === 'side' ? MEL.air.spin : MEL.air.clip) : fists ? MEL.fist[ix] : MEL.chains[key][ix % MEL.chains[key].length]; if (!rec.full || !rec.full[clip]) return false;
   const len = rec.full[clip].duration, C = MEL.clip[clip] || {}, pk = melPeaks(rec, clip);
-  const dur = air ? MEL.air.dur : C.beat || clamp(len / MEL.rate, MEL.beatMin, MEL.beatMax), at = C.at || (fists ? pk[0] : MEL.at[Math.min(ix, 2)]);
+  const dur = air ? (key === 'side' ? MEL.air.spinDur : MEL.air.dur) : C.beat || clamp(len / MEL.rate, MEL.beatMin, MEL.beatMax), at = C.at || (fists ? pk[0] : MEL.at[Math.min(ix, 2)]);
   // heading: where she is aiming / running / facing -- then the magnet
   let h = aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw;
-  const maxD = C.max || 2.2, L = air ? null : melLock(h, Math.max(maxD, MEL.lock.reach) + MEL.arrive, MEL.lock.cone); if (L) h = L.h;
+  const maxD = C.max || 2.2, L = air ? melLock(h, MEL.air.max + MEL.arrive, .9) : melLock(h, Math.max(maxD, MEL.lock.reach) + MEL.arrive, MEL.lock.cone); if (L) h = L.h;
   const win = fists ? MEL.fistWin[clip] : null, spend = win ? (win[1] - win[0]) * dur : dur * .725 * (L ? MEL.lock.front : 1);
   const want = L ? clamp(L.d - MEL.arrive, 0, Math.max(maxD, MEL.lock.reach)) : win && win[2] ? 3.2 : MEL.free;
-  P.mel = { clip, len, dur, t: 0, u: 0, h, ix, key, at, v: air ? MEL.air.v : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win, pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
+  const span0 = air && key === 'side' ? MEL.air.spinFrom : 0, span = air ? (key === 'side' ? MEL.air.spinTo - MEL.air.spinFrom : MEL.air.end) : 1;
+  const vAir = Math.max(L ? clamp((L.d - MEL.arrive) / (dur * .725), 0, MEL.maxV) : 0, MEL.air.v);
+  P.mel = { clip, len, dur, span0, span, t: 0, u: 0, h, ix, key, at: air ? .35 : at, v: air ? vAir : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win: air ? null : win, pk: air ? [] : pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
     fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)] };
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
   if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
@@ -3705,7 +3707,7 @@ renderer.info.autoReset = false;
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
-    if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee', MEL.style); } catch (e) {} }
+    if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee2', MEL.style); } catch (e) {} }
     if (k === 'tune') { box.querySelector('#tune').classList.toggle('on'); return; }
     if (k === 'bench') { benchStart(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
