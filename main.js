@@ -8,9 +8,10 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats } from './kit.js?v=63';
+import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 63;
+const BUILD = 64;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1058,7 +1059,7 @@ function updateNightLights(dt) {
 
 // ---------------------------------------------------------------- FLYING SAUCERS: drifting overhead, wobbling, a ring of blinking lights under
 // the rim, a glowing glass dome, and now and then a TRACTOR BEAM sweeping the ground. They keep to a ring round him so there are always a few up.
-const SAUCER = { n: 4, alt: [16, 30], ring: [18, 60] };
+const SAUCER = { n: 0, alt: [16, 30], ring: [18, 60] };
 const saucers = [];
 {
   const hull = new THREE.MeshStandardMaterial({ color: 0x8e96a6, roughness: .35, metalness: .7 });
@@ -1270,21 +1271,56 @@ function updateThrow(dt) {
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
     handPos(_hand); // from the guide's own start point, so it flies the arc that was shown
-    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3())); P.nadePend = null;
+    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); P.nadePend = null; nadeHud();
   }
 }
-function throwGrenade(p, v) {
-  const m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true;
-  const led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
+function throwGrenade(p, v, kind = null) {
+  let m, led = null;
+  if (kind && kind !== 'bomblet') { m = makeOrb(kind); m.scale.setScalar(.55); } // a POWER ORB flies as itself
+  else { m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true; led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
+    if (kind === 'bomblet') m.scale.setScalar(.6); }
   m.position.copy(p); scene.add(m);
-  grenades.push({ m, led, v, fuse: 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
-  sfxThrow();
+  grenades.push({ m, led, v, kind, fuse: kind === 'bomblet' ? rand(.55, 1.0) : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
+  if (kind !== 'bomblet') sfxThrow();
+}
+// ---------------------------------------------------------------- POWER ORBS (his, build 64: "little power-up balls... single, double, triple...
+// designing the visual around what they do when they explode"): pick one up = your grenade slot holds that many charges of it (CHARGES);
+// a throw uses the next charge. fx_orbs.js draws them all as shader NOISE BALLS.
+const CHARGES = [];
+const STARCOLS = [[0xffc23a, 0xff3a7a, 0xffffff], [0x3affd0, 0x3a8aff, 0xffffff], [0xff5a2a, 0xffe03a], [0xc23aff, 0xff3ad2, 0xffffff], [0x7dff3a, 0x3affd0]];
+// [kind, x, z, floor y] -- the floor given where it is breakable cells (groundUnder sees only solid boxes): the tier top 2 m, the lookout 8 m
+const ORB_HOME = [['plasma', -4, -32], ['cluster', 5.5, -25.2, 2], ['vortex', 0, -22.5, 8], ['plasma', 8, -6], ['cluster', -10, 2]];
+const ORBS = ORB_HOME.map(([kind, x, z, fy]) => { const g = makeOrb(kind); const y = (fy ?? groundUnder(x, z, 40)) + .9; g.position.set(x, y, z); scene.add(g); return { g, kind, t: -1 }; });
+const PULLS = [];
+function setCharges(kind) { CHARGES.length = 0; for (let i = 0; i < ORB_KINDS[kind].charges; i++) CHARGES.push(kind); nadeHud(); }
+function nadeHud() {
+  const el = document.getElementById('nadeq'); if (!el) return;
+  const k = CHARGES[0]; el.textContent = k ? CHARGES.length : ''; el.style.background = k ? '#' + new THREE.Color(ORB_KINDS[k].a).getHexString() : 'transparent';
+  NG.col.set(k ? ORB_KINDS[k].a : 0x7dffd8); reticle.scale.setScalar(k ? ORB_KINDS[k].R / NG.blast : 1);
+}
+function updateOrbs(dt) {
+  const P = player;
+  for (const O of ORBS) {
+    if (O.t > 0) { O.t -= dt; if (O.t <= 0) O.g.visible = true; }
+    tickOrb(O.g, clock + O.g.position.x);
+    if (O.g.visible && P.pos.distanceTo(_v.copy(O.g.position).setY(O.g.position.y - .9)) < 1.2) {
+      O.g.visible = false; O.t = 25; setCharges(O.kind); sfxPickup();
+      for (let q = 0; q < 14; q++) puff(O.g.position.clone(), new THREE.Vector3(rand(-3, 3), rand(1, 5), rand(-3, 3)), rand(.3, .6), .1, .02, ORB_KINDS[O.kind].a, ORB_KINDS[O.kind].b, true, 1, 2);
+    }
+  }
+  // VORTEX pulls: golems, barrels and (gently) her drawn to the centre for the beat before it blows
+  for (let i = PULLS.length - 1; i >= 0; i--) { const V = PULLS[i]; V.t -= dt;
+    for (const G of golems) if (G.alive) { _a.subVectors(V.p, G.pos).setY(0); const d = _a.length(); if (d < 7 && d > .3) G.vel.addScaledVector(_a.normalize(), 22 * dt * (1 - d / 7)); }
+    _a.subVectors(V.p, P.pos).setY(0); { const d = _a.length(); if (d < 6 && d > .5 && !P.kd) P.vel.addScaledVector(_a.normalize(), 9 * dt * (1 - d / 6)); }
+    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
+  }
+  updateFX(dt);
 }
 function updateGrenades(dt) {
   for (let i = grenades.length - 1; i >= 0; i--) {
     const G = grenades[i], p = G.m.position;
     G.fuse -= dt;
-    G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
+    if (G.led) G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
     G.v.y -= NADE_G * dt;
     // move each axis on its own so a wall bounces the right component
     for (const ax of ['x', 'y', 'z']) {
@@ -1292,7 +1328,17 @@ function updateGrenades(dt) {
       if (solidAt(p)) { p[ax] -= d; G.v[ax] *= -.38; if (ax === 'y') { G.v.x *= .7; G.v.z *= .7; G.spin.multiplyScalar(.7); if (Math.abs(G.v.y) > 2) sfxClink(); } }
     }
     G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt;
-    if (G.fuse <= 0) { explode(p.clone().setY(p.y + .2), 3.0, 1.2, 1.7); scene.remove(G.m); grenades.splice(i, 1); }
+    if (G.kind && G.kind !== 'bomblet') tickOrb(G.m, clock * 2);
+    if (G.fuse <= 0) {
+      const q = p.clone().setY(p.y + .2);
+      if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7); plasmaBlast(scene, q); }
+      else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);
+        for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet'); } }
+      else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
+      else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
+      else explode(q, 3.0, 1.2, 1.7);
+      scene.remove(G.m); grenades.splice(i, 1);
+    }
   }
 }
 
@@ -2665,7 +2711,7 @@ function update(dt) {
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
-  updateBullets(dt); updateFlash(dt);
+  updateBullets(dt); updateFlash(dt); updateOrbs(dt);
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
   updateThrow(dt);
   updateGrenades(dt);
@@ -2736,6 +2782,6 @@ function lookRender(sc, dt) {
 lookSet(LOOK.mode);
 
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
-  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, get act() { return act; }, get W() { return W; },
+  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
