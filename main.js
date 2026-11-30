@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 168;
+const BUILD = 169;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -161,7 +161,10 @@ function raysTick(dt) {
     m.material.color.copy(sun.color); m.visible = k > .005; }
 }
 function timeTick(dt) {
-  TIME.e = damp(TIME.e, TIME.mode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, TIME.mode === 'NIGHT' ? 1 : 0, 2.5, dt);
+  // (build 169, his: "the start screen should look like the game and the loading screen -- night"): the title / select stage is always NIGHT
+  // (the player's own choice is kept for play); the time pill is hidden there (it sat under the select overlay and did nothing)
+  const tMode = selecting ? 'NIGHT' : TIME.mode;
+  TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : 0, 2.5, dt);
   timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
   timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
   // the evening sun sinks; at night the light comes from the moon
@@ -3462,6 +3465,32 @@ const CHARS = [
   { id: 'cyber2', name: 'CYBER SUIT', file: './models/cybergirl2.glb?v=' + BUILD, poses: './models/cybergirl2_poses.glb?v=' + BUILD, wRoll: Math.PI, ownIdle: true, /* (build 149) her hand-posed stances retargeted onto the suit rig (bake.py) */ kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
+// MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
+// the katana clips are retargeted from a right-handed swordswoman; each is MIRRORED once at load. Per frame (30 fps) the clip is played on a
+// throw-away clone; every bone's WORLD rotation is taken relative to its rest (D = W * Wrest^-1), reflected across her centre plane (model x),
+// and given to its mirror bone (Left <-> Right) on that bone's own rest: W'(p) = M(D) * Wrest(p); locals follow from the mirrored parents.
+// The hips' path is reflected too. Rig-independent (works on any rest pose, whatever the bone axes). MIRROR.on = the switch.
+const MIRROR = { on: true, fps: 30, test: n => n.startsWith('katana') };
+function mirrorClip(srcScene, clip) {
+  const sc = skClone(srcScene), bones = []; sc.traverse(o => { if (o.isBone) bones.push(o); }); sc.position.set(0, 0, 0); sc.rotation.set(0, 0, 0); sc.scale.set(1, 1, 1);
+  const byName = Object.fromEntries(bones.map(b => [b.name, b])), partner = b => byName[b.name.replace(/Left|Right/g, m => m === 'Left' ? 'Right' : 'Left')] || b;
+  sc.updateMatrixWorld(true); const restW = new Map(bones.map(b => [b, b.getWorldQuaternion(new THREE.Quaternion())]));
+  const mx = new THREE.AnimationMixer(sc), a = mx.clipAction(clip); a.play(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true;
+  const n = Math.max(2, Math.round(clip.duration * MIRROR.fps) + 1), times = new Float32Array(n), Q = new Map(bones.map(b => [b, new Float32Array(n * 4)]));
+  const hips = bones.find(b => /Hips$/.test(b.name)), HP = new Float32Array(n * 3), M = q => q.set(q.x, -q.y, -q.z, q.w);
+  const W = new Map(), _q = new THREE.Quaternion(), _d = new THREE.Quaternion(), _p = new THREE.Vector3(), inv = new THREE.Matrix4();
+  for (let f = 0; f < n; f++) { const t = Math.min(clip.duration, f / MIRROR.fps); times[f] = t; mx.setTime(t); sc.updateMatrixWorld(true);
+    for (const b of bones) W.set(b, b.getWorldQuaternion(new THREE.Quaternion()));
+    // the mirrored world rotation of every bone
+    const W2 = new Map(); for (const b of bones) { const src = partner(b); _d.copy(W.get(src)).multiply(_q.copy(restW.get(src)).invert()); M(_d); W2.set(b, _d.clone().multiply(restW.get(b))); }
+    for (const b of bones) { const pw = b.parent && b.parent.isBone ? W2.get(b.parent) : b.parent.getWorldQuaternion(new THREE.Quaternion()); _q.copy(pw).invert().multiply(W2.get(b)); _q.toArray(Q.get(b), f * 4); }
+    if (hips) { hips.getWorldPosition(_p); _p.x = -_p.x; inv.copy(hips.parent.matrixWorld).invert(); _p.applyMatrix4(inv); _p.toArray(HP, f * 3); } }
+  mx.stopAllAction(); mx.uncacheRoot(sc);
+  const had = new Set(clip.tracks.map(t => t.name.split('.')[0])), tracks = [];
+  for (const b of bones) if (had.has(b.name) || had.has(partner(b).name)) tracks.push(new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b)));
+  if (hips && clip.tracks.some(t => t.name === hips.name + '.position')) tracks.push(new THREE.VectorKeyframeTrack(hips.name + '.position', times, HP));
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
 // (build 145) the loading screen's bar follows every file the game loads (THREE's default manager carries the GLTF / texture loads)
 THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
@@ -3560,7 +3589,7 @@ function loadChar(def) {
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
       if (!c) { console.warn(def.id, 'missing clip', name); continue; }
-      const full = stripRootXZ(c, name === 'flip' || name === 'float');
+      const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float'); // (build 169) katana clips mirrored: the left arm leads
       if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
       const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
       const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
@@ -3612,8 +3641,8 @@ function useChar(id) {
 // the game scene while `selecting`.
 const stage = new THREE.Scene();
 var stageSky = null;
-stage.environment = scene.environment; stage.environmentIntensity = .6;
-stage.fog = new THREE.Fog(0xa65a92, 48, 170);
+stage.environment = scene.environment; stage.environmentIntensity = .35;
+stage.fog = new THREE.Fog(0x241032, 40, 160); // (build 169) NIGHT, like the loading art
 const selRoot = new THREE.Group(); stage.add(selRoot);
 const stageAnim = [];
 // POWER JACKED (his title, build 75): the stage is the game's own NIGHT-CYBER world -- an indigo sky with a magenta horizon, drifting cyan /
@@ -3626,20 +3655,20 @@ const stageAnim = [];
     fragmentShader: `uniform float uT; varying vec3 vP;
       float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       void main(){ float y = vP.y, az = atan(vP.x, vP.z);
-        vec3 top = vec3(.07, .06, .28), mid = vec3(.48, .15, .42), hor = vec3(.95, .45, .5); // (build 82: his concept's PINK DUSK)
-        vec3 c = mix(hor, mid, smoothstep(-.05, .2, y)); c = mix(c, top, smoothstep(.2, .75, y));
-        c += vec3(1., .78, .55) * .35 * pow(max(0., dot(vP, normalize(vec3(-.4, .12, -.9)))), 10.); // a low sun glow, back-left
+        vec3 top = vec3(.01, .008, .04), mid = vec3(.07, .02, .12), hor = vec3(.5, .08, .36); // (build 169: deep NIGHT, a magenta horizon -- the loading art)
+        vec3 c = mix(hor, mid, smoothstep(-.22, -.02, y)); c = mix(c, top, smoothstep(-.02, .45, y)); // (build 169) the horizon glow sits LOW: her camera looks almost level
+        c += vec3(1., .3, .75) * .3 * pow(max(0., dot(vP, normalize(vec3(-.4, .12, -.9)))), 8.); // a magenta moon-glow, back-left
         c += vec3(.25, .9, 1.) * .12 * exp(-abs(y + .02) * 18.);                                   // a thin cyan horizon line
         for (int i = 0; i < 3; i++) { float fi = float(i);                                         // the aurora: drifting curtains
-          float band = y - (.32 + .12 * fi) - .08 * sin(az * (2. + fi) + uT * (.12 + fi * .05) + fi * 2.);
-          float a = exp(-band * band * 260.) * (.55 + .45 * sin(az * 9. - uT * .7 + fi * 4.)) * smoothstep(.05, .3, y);
-          c += (i == 1 ? vec3(1., .3, .8) : vec3(.3, 1., .9)) * a * .1; }
-        vec2 g = vec2(az * 40., y * 40.); float st = step(.99, h(floor(g))) * smoothstep(.45, .8, y) * .5 * (.6 + .4 * sin(uT * 3. + h(floor(g)) * 40.));
+          float band = y - (.1 + .1 * fi) - .06 * sin(az * (2. + fi) + uT * (.12 + fi * .05) + fi * 2.);
+          float a = exp(-band * band * 260.) * (.55 + .45 * sin(az * 9. - uT * .7 + fi * 4.)) * smoothstep(-.05, .2, y);
+          c += (i == 1 ? vec3(1., .3, .8) : vec3(.3, 1., .9)) * a * .22; }
+        vec2 g = vec2(az * 40., y * 40.); float st = step(.985, h(floor(g))) * smoothstep(-.02, .3, y) * .9 * (.6 + .4 * sin(uT * 3. + h(floor(g)) * 40.));
         c += vec3(st);
         gl_FragColor = vec4(c, 1.); }` }));
-  stage.add(sky); stageSky = sky; stageAnim.push(t => { skyU.uT.value = t; });
-  stage.add(new THREE.HemisphereLight(0xffb6dc, 0x3a1a48, .6));
-  const key = new THREE.DirectionalLight(0xffe2ec, 2.6); key.position.set(-3, 6, 5); key.castShadow = true;
+  stage.add(sky); stageSky = sky; stageAnim.push(t => { skyU.uT.value = t; sky.position.copy(camera.position); }); // (build 169) centred on the camera, so its horizon IS the horizon
+  stage.add(new THREE.HemisphereLight(0x8a6cff, 0x1a0820, .45));
+  const key = new THREE.DirectionalLight(0xffd0f0, 1.9); key.position.set(-3, 6, 5); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 20 }); key.shadow.bias = -.0005;
   const rim = new THREE.DirectionalLight(0x6ff4ff, 2.6); rim.position.set(3, 4, -5);
   const fill = new THREE.DirectionalLight(0xff3ad2, .8); fill.position.set(4, 1, 3);
@@ -3723,7 +3752,7 @@ const stageAnim = [];
   stageAnim.push(t => { halo.rotation.z = t * .06; halo.rotation.y = Math.sin(t * .1) * .15; });
   // dim violet clouds drifting
   for (let i = 0; i < 7; i++) {
-    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xf0a4cc, transparent: true, opacity: .45, depthWrite: false, fog: false }));
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x4a2470, transparent: true, opacity: .35, depthWrite: false, fog: false })); // (build 169) night clouds
     const x0 = rand(-50, 50), y = rand(-6, 10), z = rand(-60, -25), sc = rand(10, 22);
     c.scale.set(sc * 1.8, sc, 1); c.position.set(x0, y, z); stage.add(c);
     stageAnim.push(t => { c.position.x = ((x0 + t * 1.2 + 60) % 120) - 60; });
@@ -4237,7 +4266,8 @@ function melPeaks(rec, name) {
   rec.melPk = rec.melPk || {}; if (rec.melPk[name]) return rec.melPk[name];
   const clip = rec.full && rec.full[name]; if (!clip) return (rec.melPk[name] = [.5]);
   if (!rec.melClone) { rec.melClone = skClone(rec.scene); rec.melMx = new THREE.AnimationMixer(rec.melClone); rec.melLimbs = []; rec.melClone.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) rec.melHand = o; if (o.isBone && /Hips$/.test(o.name)) rec.melHips = o; if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.melLimbs.push(o); }); }
-  const limbs = !name.startsWith('katana') ? rec.melLimbs : [rec.melHand]; // (build 111) unarmed: hands AND feet -- a kick's beat is in the foot
+  if (!rec.melHandL) rec.melClone.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) rec.melHandL = o; });
+  const limbs = !name.startsWith('katana') ? rec.melLimbs : [MIRROR.on ? rec.melHandL : rec.melHand]; // (build 169) the mirrored swings lead with the LEFT hand // (build 111) unarmed: hands AND feet -- a kick's beat is in the foot
   const mx = rec.melMx, a = mx.clipAction(clip); mx.stopAllAction(); a.reset().play(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true;
   const dt = 1 / 30, n = Math.max(3, Math.floor(clip.duration / dt)), v = [], hp = new THREE.Vector3(), hh = new THREE.Vector3(); let prev = null;
   for (let i = 0; i <= n; i++) { mx.setTime(i * dt); rec.melClone.updateMatrixWorld(true); rec.melHips.getWorldPosition(hh); const cur = limbs.map(b => b.getWorldPosition(new THREE.Vector3()).sub(hh));
