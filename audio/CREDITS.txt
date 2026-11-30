@@ -1,2 +1,6 @@
-pistol_shot_1.mp3  "22 Pistol"  from "Gunshots" -- https://opengameart.org/content/gunshots  (CC0)  trimmed, faded, levelled
-pistol_shot_2.mp3  "22 Magnum"  from "Gunshots" -- https://opengameart.org/content/gunshots  (CC0)  trimmed, faded, levelled
+pistol_shot_1..4.mp3  four shots of a CZ pistol, cut from "cz.wav" in "Gunshot sounds" by Vincent Sevedge -- https://opengameart.org/content/gunshot-sounds
+                      CC-BY 3.0 (credit: Vincent Sevedge). Trimmed, faded, levelled.
+impact_chip_a / chip_b / hit_a / knock_a.mp3  stone impacts, CC0 (from Korajin's audio/stone; sources in that CREDITS.txt:
+                      https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx , https://opengameart.org/content/80-cc0-rpg-sfx)
+impact_thud_a_1 / thud_a_2.mp3  body hits, from Korajin's audio/hit_sounds
+(build 52's two .22 shots from https://opengameart.org/content/gunshots (CC0) are replaced)

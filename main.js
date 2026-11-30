@@ -9,7 +9,7 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 54;
+const BUILD = 55;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -903,7 +903,7 @@ function addGolem(x, z, drop = 0) {
 function removeGolem(G) { G.alive = false; scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); }
 function hurtGolem(G, dmg, push) {
   if (!G.alive || G.drop > 0) return;
-  G.hp -= dmg; G.flash = .15;
+  G.hp -= dmg; G.flash = .15; G.flinch = 1; G.flinchDir = Math.atan2(push.x, push.z) - G.yaw;
   push.y = 0; if (push.lengthSq() > .01) push.normalize();
   G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false;
   if (G.hp > 0) { sfxThud(); return; }
@@ -913,7 +913,7 @@ function hurtGolem(G, dmg, push) {
     push.x * rand(2, 6) + rand(-3, 3), rand(3, 9), push.z * rand(2, 6) + rand(-3, 3), pickOf(Math.random, [0x8d877d, 0x9a948a, 0x7d776e, 0x5f8a3c]), rand(.15, .35), rand(2.5, 4.5), 9);
   for (let i = 0; i < 6; i++) puff(G.pos.clone().setY(G.pos.y + .7), new THREE.Vector3(rand(-2, 2), rand(.5, 2.5), rand(-2, 2)), rand(.5, .9), .3, 1, 0xbdb3a3, 0x8a8174, false, .55, 2);
   puff(G.pos.clone().setY(G.pos.y + 1.15), new THREE.Vector3(0, 1, 0), .25, .4, .05, 0xffd070, 0xff8020, true); // the eyes go out
-  sfxClink(); shake = Math.max(shake, .15);
+  if (!sfxSet('stone', .7, .7, .85)) sfxThud(); sfxThud(); shake = Math.max(shake, .15); // (his: the "stupid tingle" -- a stone crack now)
   const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
   if (G.home) setTimeout(() => { if (!selecting) { const N = addGolem(G.home[0], G.home[1], 1.5); N.home = G.home; } }, GOLEM.respawn * 1000);
 }
@@ -957,7 +957,9 @@ function updateGolems(dt) {
     // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
     const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
     G.lunge = Math.max(0, (G.lunge || 0) - dt);
-    G.m.rotation.set(G.lunge * 1.6, G.yaw, Math.sin(ph) * .14 * Math.min(1, sp / 1.5 + .15));
+    // THE FLINCH (his, build 54: "no hit animations"): a hit rocks it back AWAY from the shot and it springs upright again
+    G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); const fl = Math.sin(G.flinch * Math.PI) * G.flinch * .55, fd = G.flinchDir || 0;
+    G.m.rotation.set(G.lunge * 1.6 - Math.cos(fd) * fl, G.yaw, Math.sin(ph) * .14 * Math.min(1, sp / 1.5 + .15) + Math.sin(fd) * fl);
     G.body.position.y = Math.abs(Math.sin(ph)) * .08 * Math.min(1, sp);
     G.flash = Math.max(0, G.flash - dt);
     G.body.scale.setScalar(1 + G.flash * .8);
@@ -1218,15 +1220,21 @@ let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
-for (const n of ['pistol_shot_1', 'pistol_shot_2']) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
+const SNDS = { shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
+for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
   const b = SNDRAW[n]; SNDRAW[n] = null; AC.decodeAudioData(b, d => { SND[n] = d; }, () => {}); return null;
 }
-function sfxPistol() { // his: "some equivalent of a pistol shot" -- two recordings alternated, a touch of pitch variety
-  if (!AC) return; const n = Math.random() < .5 ? 'pistol_shot_1' : 'pistol_shot_2', buf = sndGet(n) || sndGet(n === 'pistol_shot_1' ? 'pistol_shot_2' : 'pistol_shot_1');
-  const t = AC.currentTime, gn = AC.createGain(); gn.gain.value = .5; gn.connect(AC.destination);
-  if (buf) { const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.94, 1.07); src.connect(gn); src.start(t); return; }
+// play one of a set (never the same one twice running), a little pitch variety; false if none is decoded yet
+const SLAST = {};
+function sfxSet(set, vol, r0 = .94, r1 = 1.06) {
+  if (!AC) return false; const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
+  let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
+  const gn = AC.createGain(); gn.gain.value = vol; gn.connect(AC.destination); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
+}
+function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
+  if (sfxSet('shot', .55, .95, 1.05)) return; const t = AC.currentTime, gn = AC.createGain(); gn.connect(AC.destination);
   const src = AC.createBufferSource(); src.buffer = noiseBuf(.18); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
   gn.gain.setValueAtTime(.5, t); gn.gain.exponentialRampToValueAtTime(.001, t + .16); src.connect(hp).connect(gn); src.start(t);
 }
@@ -1533,6 +1541,20 @@ function stripRootXZ(clip, allAxes = false) {
   return clip;
 }
 
+// SEAMLESS LOOPS (his, build 54: the title idle "breathes, then glitches... a hitch at the end"): a Mixamo loop's last frame rarely equals
+// its first, so the wrap popped. The last `w` seconds of every looping clip ease into its first frame (slerp / lerp, smoothstep).
+const LOOPS = { idle: ['idle', 'calm', 'idle2', 'p_idle'], loop: ['float', 'float_back', 'float_belly', 'fall', 'walk', 'jog'] };
+function seamBlend(clip, w) {
+  const d = clip.duration; if (d < w * 2.5) w = d * .3;
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  for (const t of clip.tracks) {
+    const T = t.times, V = t.values, n = V.length / T.length;
+    for (let i = 1; i < T.length; i++) { if (T[i] <= d - w) continue; const u = Math.min(1, (T[i] - (d - w)) / w), a = u * u * (3 - 2 * u);
+      if (n === 4) { qa.fromArray(V, i * 4); qb.fromArray(V, 0); qa.slerp(qb, a).toArray(V, i * 4); }
+      else for (let k = 0; k < n; k++) V[i * n + k] += (V[k] - V[i * n + k]) * a; }
+  }
+  return clip;
+}
 // ---------------------------------------------------------------- the cast: every character carries the same 16 baked clips
 // (Mixamo names), Draco + WebP compressed (tools/rig_*.sh). Each loads into its own record; useChar swaps the live one.
 const CHARS = [
@@ -1589,6 +1611,7 @@ function loadChar(def) {
       const c = gltf.animations.find(a => a.name === name);
       if (!c) { console.warn(def.id, 'missing clip', name); continue; }
       const full = stripRootXZ(c, name === 'flip' || name === 'float');
+      if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
       const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
       const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
       for (const a of [pair.lo, pair.up]) {
@@ -1746,6 +1769,7 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 // the hand at `rel`.
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
+const BLEND = { base: 9, move: 13, land: 11, getup: 20, seamIdle: .45, seamLoop: .12 };
 const COMBAT = { hold: 1.4 }; // seconds he keeps his aim facing after letting go of the aim
 // the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
 const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned down (his, build 47: 'way too high')
@@ -1785,14 +1809,17 @@ function animate(dt, moveLocal, speed01) {
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
   const pis = n => weapon() === 'pistol' && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
-  const holdUp = !P.kd && !swapping && !nade && !idle2 && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
+  // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
+  const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing || P.fireCd > -COMBAT.hold);
+  const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
     const ang = Math.atan2(moveLocal.x, moveLocal.y); // 0 = forward, +90 = his left
     let f = ((ang / (Math.PI / 4)) % 8 + 8) % 8; const a0 = Math.floor(f) % 8, a1 = (a0 + 1) % 8; f -= Math.floor(f);
     for (const [sec, w] of [[RUNS[a0], (1 - f) * speed01], [RUNS[a1], f * speed01]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m;
-    lo[nade || (RECS[charId] && RECS[charId].def.ownIdle) ? 'calm' : 'idle'] = 1 - speed01; // GRENADE out (or her own idle): a plain stand, not the rifle stance
+    lo[nade || pisDown || (RECS[charId] && RECS[charId].def.ownIdle) ? 'calm' : 'idle'] = 1 - speed01; // GRENADE out (or her own idle): a plain stand, not the rifle stance
     if (act.walk && act.jog && lo.legs_f) { // forward legs: walk -> jog -> run by speed
       const wf = lo.legs_f, a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
       lo.walk = wf * (1 - a); lo.jog = wf * a * (1 - b); lo.legs_f = wf * b; }
@@ -1810,7 +1837,11 @@ function animate(dt, moveLocal, speed01) {
   if (swapping && !P.swapPis && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   P.holdUp = holdUp;
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
-  const rate = over === 'up_back' || over === 'up_belly' ? 40 : over === 'slide' || over === 'fallroll' || over && over.startsWith('hithead') ? 26 : over === 'flip' ? 45 : over === 'roll' || over === 'chop' || over === 'sweep' ? 24 : 12;
+  // BLENDS (his, build 54: "none of the animations are blending... every animation should blend the end of its sequence into the next"):
+  // the rates were 24-45 (a ~.05-.1 s near-cut); now every change is a crossfade of ~.2-.3 s (damp rate k: ~95% at 3/k s). Entering a
+  // fast move (roll, swing, flip, hit) is a touch quicker so it still answers the thumb; the get-ups stay quick (the body is already lying)
+  const rate = over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' ? BLEND.move
+    : over === 'fallroll' || over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
   let sl = 0, su = 0;
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
@@ -2085,24 +2116,48 @@ const bullets = [];
 const bulGeo = new THREE.BoxGeometry(.025, .025, .55); bulGeo.translate(0, 0, -.27);
 const bulMat = new THREE.MeshBasicMaterial({ color: 0x9effe0, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false });
 { const w = new THREE.Mesh(bulGeo, bulMat); w.visible = false; scene.add(w); } // warmAll compiles its shader at boot (no hitch on the first shot)
+// THE MUZZLE FLASH (his, build 54): a shaped four-point star at the muzzle (two crossed planes, a new roll and size each shot) for ~50 ms,
+// and a warm light that kicks the surroundings for the same instant (made at boot, never added later -- that would recompile shaders)
+const flashTex = (() => { const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(.25, 'rgba(255,220,120,.9)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = gr; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? N * .13 : N * .5; g.lineTo(N / 2 + Math.cos(a) * r, N / 2 + Math.sin(a) * r); } g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const flashMat = new THREE.MeshBasicMaterial({ map: flashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, color: 0xffffff });
+const muzzleFlash = new THREE.Group();
+{ const pl = new THREE.PlaneGeometry(.28, .28); const a = new THREE.Mesh(pl, flashMat), b2 = new THREE.Mesh(pl, flashMat), c2 = new THREE.Mesh(new THREE.PlaneGeometry(.18, .36), flashMat);
+  b2.rotation.y = Math.PI / 2; c2.rotation.set(Math.PI / 2, 0, 0); c2.position.z = .1; muzzleFlash.add(a, b2, c2); }
+muzzleFlash.visible = false; pistol.add(muzzleFlash); muzzleFlash.position.copy(PISTOL.muzzle).add(new THREE.Vector3(0, 0, .06));
+const flashLight = new THREE.PointLight(0xffc070, 0, 7, 1.8); scene.add(flashLight);
+let flashT = 0;
+function updateFlash(dt) { flashT -= dt; const on = flashT > 0; muzzleFlash.visible = on; flashLight.intensity = on ? 9 * (flashT / .05) : 0; }
+// IMPACTS: by what was hit -- stone sparks + grit + a chip sound, a golem a dull thud; loudness falls off with distance
+function impactFx(p, dir, what) {
+  const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
+  if (what === 'golem') { for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
+    sfxSet('body', .45 * v, .85, 1.1); sfxSet('stone', .25 * v, 1.1, 1.3); return; }
+  for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .2), .04, .01, 0xffffe0, 0xffa040, true, 1, 1, -10);
+  puff(p.clone(), dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0)), rand(.5, .8), .12, .45, 0xbdb3a3, 0x8a8174, false, .55, 2.2);
+  sfxSet('stone', (what === 'ground' ? .25 : .38) * v, .95, 1.25);
+}
 function fireBullet(from, dir) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   bullets.push({ m, v: dir.clone().multiplyScalar(PISTOL.speed), age: 0 });
-  puff(from, dir.clone().multiplyScalar(3), .06, .12, .02, 0xeafff6, 0x50ffc0, true); // the muzzle flash: a quick bright fleck
+  flashT = .05; muzzleFlash.rotation.z = rand(0, 6.28); muzzleFlash.scale.setScalar(rand(.8, 1.25)); flashLight.position.copy(from);
+  puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
   sfxPistol();
 }
 function bulletHit(p, dir) {
-  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .6 && p.y > G.pos.y && p.y < G.pos.y + 1.6) { hurtGolem(G, PISTOL.dmg, dir.clone()); return true; }
-  if (p.y <= 0) return true;
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .6 && p.y > G.pos.y && p.y < G.pos.y + 1.6) { hurtGolem(G, PISTOL.dmg, dir.clone()); return 'golem'; }
+  if (p.y <= 0) return 'ground';
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
     cellMesh.getColorAt(cl.idx, _c); const col = _c.getHex();
     for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10);
     const sid = cl.sid; removeCell(cl); collapse(new Set([sid])); markHit([sid]);
-    cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; return true;
+    cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; return 'block';
   }
-  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
-  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return true; }
+  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
+  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return 'barrel'; }
   return false;
 }
 function updateBullets(dt) {
@@ -2111,7 +2166,7 @@ function updateBullets(dt) {
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir); }
-    if (hit) for (let q = 0; q < 4; q++) puff(U.m.position.clone(), new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.08, .16), .05, .01, 0xeafff6, 0x50ffc0, true, 1, 1, -8);
+    if (hit) { U.m.position.sub(_step); impactFx(U.m.position, dir, hit); }
     if (hit || U.age > PISTOL.life) { scene.remove(U.m); bullets.splice(i, 1); }
   }
 }
@@ -2399,7 +2454,7 @@ function update(dt) {
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
-  updateBullets(dt);
+  updateBullets(dt); updateFlash(dt);
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
   updateThrow(dt);
   updateGrenades(dt);
