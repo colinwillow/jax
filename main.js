@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 128;
+const BUILD = 129;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3712,11 +3712,18 @@ const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead
 const CAMS = { top: { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0, fogNear: 45, fogFar: 110 },
   close: { fov: 58, landFov: 48, dist: 10, hgt: 3.1, lead: 1.1, look: 1.2, ahead: 4.5, fogNear: 22, fogFar: 72 } };
 let camMode = 'top';
-try { if (localStorage.getItem('jax.cam') === 'close') camMode = 'close'; } catch (e) {}
+try { const v = localStorage.getItem('jax.cam'); if (v === 'close' || v === 'auto') camMode = v; } catch (e) {}
+// AUTO (his, build 129: "toggle FAR / CLOSE and the third one is AUTO... when you jump it eases out to the farther view and stays out there
+// until you hit the ground"): CLOSE on the ground, FAR in the air -- jumping, double jumping, jetpacking, firing the bazooka down on guys from
+// above. A tiny hop does not pump it (out only after `outAfter` s airborne), and it waits `inAfter` s on the ground before easing back in.
+// `easeOut` / `easeIn` are the glide rates (the button's own swap uses 3.2).
+const CAMAUTO = { outAfter: .12, inAfter: .3, easeOut: 2.2, easeIn: 1.8, airT: 0, gndT: 9, out: false };
+const camBadge = document.createElement('span');
 const cbtn = document.getElementById('cam');
-function setCam(m, snap = false) { camMode = m; camTo = CAMS[m]; if (snap) Object.assign(CAM, CAMS[m]); cbtn.classList.toggle('on', m === 'close'); try { localStorage.setItem('jax.cam', m); } catch (e) {} }
+camBadge.style.cssText = 'position:absolute;right:3px;bottom:1px;font:700 10px/1 system-ui,sans-serif;color:#9ff;pointer-events:none'; cbtn.appendChild(camBadge);
+function setCam(m, snap = false) { camMode = m; CAMAUTO.out = false; const v = m === 'auto' ? 'close' : m; camTo = CAMS[v]; if (snap) Object.assign(CAM, CAMS[v]); cbtn.classList.toggle('on', m !== 'top'); camBadge.textContent = m === 'auto' ? 'A' : ''; try { localStorage.setItem('jax.cam', m); } catch (e) {} }
 let camTo = CAMS[camMode]; setCam(camMode, true);
-cbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCam(camMode === 'top' ? 'close' : 'top'); });
+cbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCam(camMode === 'top' ? 'close' : camMode === 'close' ? 'auto' : 'top'); });
 const camF = new THREE.Vector3(0, 0, 1), camR = new THREE.Vector3(-1, 0, 0);
 const raycaster = new THREE.Raycaster(), plane = new THREE.Plane();
 const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal = new THREE.Vector2();
@@ -4004,7 +4011,12 @@ function update(dt) {
   } else { launcher.visible = false; pick.visible = false; }
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)
-  for (const k in camTo) CAM[k] = damp(CAM[k], camTo[k], 3.2, dt);
+  let camRate = 3.2;
+  if (camMode === 'auto') { const A = CAMAUTO, air = !P.grounded;
+    A.airT = air ? A.airT + dt : 0; A.gndT = air ? 0 : A.gndT + dt;
+    if (!A.out && A.airT > A.outAfter) A.out = true; else if (A.out && A.gndT > A.inAfter) A.out = false;
+    camTo = CAMS[A.out ? 'top' : 'close']; camRate = A.out ? A.easeOut : A.easeIn; }
+  for (const k in camTo) CAM[k] = damp(CAM[k], camTo[k], camRate, dt);
   // camera: high three-quarter view, leading a little toward the aim
   // (his, build 76: "her origin is well behind her... spin the left stick in the air"): the look point used to lead along the STICK, so
   // spinning it swung the camera's aim in a circle round her and she seemed to orbit a point behind. Now it leads along where she is
@@ -4255,7 +4267,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { CAMAUTO, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
