@@ -9,9 +9,9 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
-import { buildSlice, SLICE } from './slice_arch.js?v=88';
+import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 89;
+const BUILD = 90;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -293,6 +293,14 @@ function pipeRun(pts, o = {}) {
 }
 const PIPEMAT = { body: new THREE.MeshStandardMaterial({ color: 0x6a3f8c, roughness: .45, metalness: .35 }), gold: new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .45, metalness: .55 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: .7, metalness: .2 }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .45, 1.9), toneMapped: false }) };
+// OUTPOST CAPS (build 90): chunky chamfered caps on the outpost's corner pillars -- grey at the foot and mid height, yellow under the roof
+// rim -- standing proud of the cells (static set dressing, one merged draw per colour; cbox = the kit's chamfered box).
+{ const grey = [], yel = [], cap = (x, y, z, Y) => { const g = cbox(.62, .42, .62, .07).clone(); g.translate(x, y, z); (Y ? yel : grey).push(g.index ? g.toNonIndexed() : g); };
+  for (const [x, z] of [[-11.5, -23.5], [-5.5, -23.5], [-11.5, -17.5], [-5.5, -17.5]]) { const X = x - Math.sign(x + 8.5) * .25, Z = z - Math.sign(z + 20.5) * .25;   // the corner, caps poking out .06
+    cap(X, .25, Z, 0); cap(X, 1.75, Z, 0); cap(X, 3.3, Z, 1); }
+  for (const [x, z] of [[-8.5, -20.5], [-5.5, -20.5], [-8.5, -17.5], [-5.5, -17.5]]) { const X = x - Math.sign(x + 7) * .25, Z = z - Math.sign(z + 19) * .25; cap(X, 4.25, Z, 0); cap(X, 6.3, Z, 1); }
+  const clean = l => l.map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; });
+  for (const [l, m] of [[grey, new THREE.MeshStandardMaterial({ color: 0x8a8696, roughness: .55, metalness: .25 })], [yel, PIPEMAT.gold]]) { const me = new THREE.Mesh(mergeGeometries(clean(l)), m); me.castShadow = me.receiveShadow = true; scene.add(me); } }
 // the tower's conduit: from a reactor canister on the ground at its right side, up the +x face, across, and into the roof band
 scene.add(pipeRun([[2.45, 1.1, -21.75], [2.45, 1.9, -21.75], [1.72, 1.9, -21.75], [1.72, 6.5, -21.75], [1.72, 6.5, -23.2], [1.72, 7.35, -23.2], [1.45, 7.35, -23.2]],
   { r: .14, out: new THREE.Vector3(1, 0, 0), wall: new THREE.Vector3(-1, 0, 0), gap: .22, can: [2.45, 0, -21.75] }));
@@ -391,6 +399,8 @@ void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
   if (top < .5) {
     if (st > .5 && st < 1.5) { float r = step(abs(u.x - .5), .16), s = step(abs(u.x - .5), .075), col = step(fract(W.y * .5 + .02), .25);
       c = mix(c, c * .32, r * (1. - col)); g = CY * s * (1. - col); c = mix(c, CY * .6, s * (1. - col)); c = mix(c, grey * 1.25, col * step(.06, e)); }
+    else if (st > 9.5) { float d = fract((u.x + u.y + W.x + W.z + W.y) * 1.5); c = mix(vec3(.13, .12, .15), yel, step(.5, d)); c = mix(c, c * .6, 1. - step(.08, e)); }   // HAZARD: diagonal yellow / black, tiling into its neighbours
+    else if (st > 8.5) { float r = step(abs(u.x - .5), .17), s = step(abs(u.x - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }   // NEON frame: a vertical magenta strip
     else if (st > 7.5) { float r = step(.1, e); c = mix(c, c * .45, r);                                       // TECH: a recessed panel, a little screen + status lights
       float scr = step(abs(u.x - .42), .2) * step(abs(u.y - .6), .13); c = mix(c, vec3(.05, .12, .16), scr); g = CY * scr * (.25 + .2 * step(.5, fract(u.y * 12. + uGT * .5)));
       vec2 l = vec2(abs(u.x - .76), abs(u.y - .66)); float ld = step(l.x, .05) * step(l.y, .04); g += MG * ld * (.6 + .4 * step(.5, fract(uGT * .7 + W.y))); c = mix(c, MG * .5, ld);
@@ -425,7 +435,7 @@ function pjMat(style) {
 }
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
-  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name[2]), 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name.slice(2)), 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
     m.userData.by = []; scene.add(m); return FAM[name] = m; }
   if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 3000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
@@ -469,7 +479,7 @@ function glowPatch(m, o) {
       ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
-const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f }; // debris / rain colour per family
+const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f, pj9: 0x6a4a66, pj10: 0x8a6a20 }; // debris / rain colour per family
 function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell

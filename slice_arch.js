@@ -18,7 +18,7 @@ function layout() {
   const p = (id, x, y, z, r = 0, o = {}) => L.push([id, x, y, z, r, o]);
   // C: a BREAKABLE box of .5 m cells (family fam, structure grp), centred x / z, floor y, size w x h x d metres
   const C = (fam, x, y, z, w, h, d, grp) => { for (let a = 0; a < w * 2; a++) for (let b = 0; b < h * 2; b++) for (let c = 0; c < d * 2; c++)
-    CELLS.push([Math.round((x - w / 2) * 2) + a, Math.round(y * 2) + b, Math.round((z - d / 2) * 2) + c, typeof fam === 'function' ? fam(a, b, c) : fam, grp]); };
+    { const f = typeof fam === 'function' ? fam(a, b, c) : fam; if (f) CELLS.push([Math.round((x - w / 2) * 2) + a, Math.round(y * 2) + b, Math.round((z - d / 2) * 2) + c, f, grp]); } }; // a null family = no cell (rooms, doorways)
   // 1. ENTRY PLAZA: 6 x 4 trim tiles
   for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) p('floor_trim', -2.5 + i, 0, -45.5 + k);
   // 2. THE GATE: the arch at z -40, flanked by 2-high walls of mixed modules, end pillars with banners
@@ -71,6 +71,29 @@ function layout() {
     return 'pj0'; }, 0, 0, -22.5, 3, 8, 3, 'tower');
   p('rail', 0, 8, -23.85, 0, { s: [1.4, 1, 1] }); p('rail', 0, 8, -21.15, 0, { s: [1.4, 1, 1] }); p('rail', -1.35, 8, -22.5, 1, { s: [1.3, 1, 1] }); p('rail', 1.35, 8, -22.5, 1, { s: [1.3, 1, 1] });
   p('banner', -1.15, 4.6, -24.08); p('banner', 1.15, 4.6, -24.08);
+  // 6. THE OUTPOST (build 90, his CUBIC MODULAR SYSTEM sheet: images/reference/pj_cubic_modular.png): a 6 x 6 m hollow block house, 4 m tall,
+  // with a 3 x 3 m glass ENERGY tower on its back-right corner. Same neon style, by role: 1 m corner pillars (yellow-banded caps, OUTPOST.caps
+  // in main.js), HAZARD lower course on the sides, ENERGY glass on the sides, a magenta NEON door frame on the front, a magenta trim band,
+  // a yellow roof rim round a walkable deck. Cells: a / c 0..11, b 0..7 (.5 m).
+  C((a, b, c) => { const eA = a < 2 || a > 9, eC = c < 2 || c > 9, shell = a === 0 || a === 11 || c === 0 || c === 11;
+    if (b === 0) return 'pj5';                                               // the floor slab
+    if (!shell && b < 7) return null;                                        // the room
+    if (b === 7) return a === 0 || a === 11 || c === 0 || c === 11 ? 'pj3' : 'pj0'; // roof: yellow rim, grey deck
+    if (b === 6) return 'pj2';                                               // the trim band, all the way round
+    if (eA && eC) return (a === 0 || a === 11) && (c === 0 || c === 11) ? 'pj1' : 'pj6';
+    if (c === 0) { if (a >= 4 && a <= 7 && b <= 4) return null;             // the doorway
+      if (b === 5 && a >= 3 && a <= 8) return 'pj2';                        // its neon frame: a lintel band
+      if ((a === 3 || a === 8) && b <= 4) return 'pj9';                     // and two neon jambs
+      return b <= 2 ? 'pj10' : 'pj0'; }
+    if (b <= 2) return 'pj10';                                               // the hazard course
+    if ((a === 0 || a === 11) && c >= 4 && c <= 7 && b >= 3 && b <= 4) return 'pj4'; // energy glass, the sides
+    if (c === 11 && a >= 4 && a <= 7 && b >= 3 && b <= 4) return 'pj7';     // vents, the back
+    return 'pj0'; }, -8.5, 0, -20.5, 6, 4, 6, 'outpost');
+  C((a, b, c) => { const e = (a === 0 || a === 5) && (c === 0 || c === 5), shell = a === 0 || a === 5 || c === 0 || c === 5;
+    if (!shell && b < 5) return null;
+    if (b === 5) return shell ? 'pj3' : 'pj0'; if (b === 4) return 'pj2';
+    if (e) return 'pj1'; if (a === 1 || a === 4 || c === 1 || c === 4) return b === 0 ? 'pj8' : 'pj6';
+    return 'pj4'; }, -7, 4, -19, 3, 3, 3, 'outpost_top');
   // the JUMP PAD beside the tower (on the tier, right of the basin)
   p('pad', 3, 2, -25.5);
   p('tank', 6.2, 2, -25.2); p('crate', -4.5, 2, -25.2); p('valve', -2.6, 2, -24.3);
