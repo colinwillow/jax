@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 85;
+const BUILD = 86;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -251,7 +251,7 @@ console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL
 const CELL = 0.5;
 const MAXCELLS = 22000;
 const cellGeo = bevTag(new THREE.BoxGeometry(CELL * 0.985, CELL * 0.985, CELL * 0.985)); // shader-bevelled edges (look.js)
-const cellMat = new THREE.MeshStandardMaterial({ roughness: .7, metalness: 0 });
+const cellMat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
 const GRAIN = { tex: painted('grain'), scale: .5, k: .7 }; GRAIN.tex.colorSpace = THREE.NoColorSpace; // data, not colour: mean grey .5 stays .5
 function grainPatch(m) { // world-space triplanar (blocks are axis-aligned: the face's axis picks the plane), instancing included
   const prev = m.onBeforeCompile;
@@ -278,9 +278,54 @@ scene.add(cellMesh);
 // of their own -- the kit's chamfered painted .5 m cell, one instanced mesh (one draw) per family. A cell remembers its family; blasts,
 // collapse, debris, the rebuild rain all treat every family alike.
 const FAM = { base: cellMesh }; cellMesh.userData.by = [];
+// ---------------------------------------------------------------- GLOW CRATES (build 86, his four: images/reference/cyber_blocks_4.png)
+// One .5 m cell = one crate, built as GEOMETRY, no texture mapping: a dark metal body, eight chunky corner caps standing proud of it, and
+// the glow as LINES -- thin flat strips 2 mm off the faces (2 tris each) in an unlit HDR material. Four designs from his sheet:
+// A magenta rim + X on top, cyan side strips | B cyan edge bars on top, cyan triangle on the sides | C cyan ring on top, magenta band,
+// yellow caps | D cyan diamond on top, a glass panel on the sides, magenta lights. ~CRATE.p of each kit structure's cells are crates,
+// picked by the cell's hash (stable through a rebuild). Two draws per design (body + lines); ~150 tris a crate.
+const CRATE = { p: .14, glow: 2.6, body: 0x3d3a46, cap: 0x8e8a99, yel: 0xd9a01e };
+function crateGeo(v) {
+  const h = CELL * .4925, body = [], C = new THREE.Color();
+  const box = (cx, cy, cz, sx, sy, sz, col) => { const g = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed(); g.translate(cx, cy, cz); C.setHex(col);
+    const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([C.r, C.g, C.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); body.push(g); };
+  box(0, 0, 0, h * 1.86, h * 1.86, h * 1.86, CRATE.body);
+  const cs = h * .5, co = h - cs / 2 + h * .03, capC = v >= 2 ? CRATE.yel : CRATE.cap;
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) box(x * co, y * co, z * co, cs, cs, cs, capC);
+  const faces = [[[0, 1, 0], [1, 0, 0], [0, 0, -1], 'top'], [[0, -1, 0], [1, 0, 0], [0, 0, 1], 'top'],
+    [[1, 0, 0], [0, 0, -1], [0, 1, 0], 'side'], [[-1, 0, 0], [0, 0, 1], [0, 1, 0], 'side'], [[0, 0, 1], [1, 0, 0], [0, 1, 0], 'side'], [[0, 0, -1], [-1, 0, 0], [0, 1, 0], 'side']];
+  const MG = [1, .2, .8], CY = [.25, .95, 1], pos = [], col = [];
+  const pt = (f, u, w) => { const [n, t, b] = f, d = h * .935 + .002; return [n[0] * d + (t[0] * u + b[0] * w) * h, n[1] * d + (t[1] * u + b[1] * w) * h, n[2] * d + (t[2] * u + b[2] * w) * h]; };
+  const line = (f, u0, w0, u1, w1, wd, c) => { const du = u1 - u0, dw = w1 - w0, L = Math.hypot(du, dw) || 1, pu = -dw / L * wd / 2, pw = du / L * wd / 2;
+    const a = pt(f, u0 + pu, w0 + pw), b = pt(f, u1 + pu, w1 + pw), cc = pt(f, u1 - pu, w1 - pw), d = pt(f, u0 - pu, w0 - pw);
+    pos.push(...a, ...d, ...b, ...b, ...d, ...cc); for (let i = 0; i < 6; i++) col.push(...c); };
+  const rect = (f, r, wd, c) => { line(f, -r, -r, r, -r, wd, c); line(f, r, -r, r, r, wd, c); line(f, r, r, -r, r, wd, c); line(f, -r, r, -r, -r, wd, c); };
+  const panel = (f, u0, w0, u1, w1, c) => { const a = pt(f, u0, w0), b = pt(f, u1, w0), cc = pt(f, u1, w1), d = pt(f, u0, w1); pos.push(...a, ...b, ...cc, ...a, ...cc, ...d); for (let i = 0; i < 6; i++) col.push(...c); };
+  for (const f of faces) {
+    if (f[3] === 'top') {
+      if (v === 0) { rect(f, .66, .09, MG); line(f, -.38, -.38, .38, .38, .13, MG); line(f, -.38, .38, .38, -.38, .13, MG); }
+      if (v === 1) { line(f, -.4, .78, .4, .78, .1, CY); line(f, -.4, -.78, .4, -.78, .1, CY); line(f, .78, -.4, .78, .4, .1, CY); line(f, -.78, -.4, -.78, .4, .1, CY); }
+      if (v === 2) { for (let i = 0; i < 10; i++) { const a0 = i / 10 * 6.283, a1 = (i + 1) / 10 * 6.283; line(f, Math.cos(a0) * .42, Math.sin(a0) * .42, Math.cos(a1) * .42, Math.sin(a1) * .42, .12, CY); } }
+      if (v === 3) { line(f, 0, .45, .45, 0, .09, CY); line(f, .45, 0, 0, -.45, .09, CY); line(f, 0, -.45, -.45, 0, .09, CY); line(f, -.45, 0, 0, .45, .09, CY); }
+    } else {
+      if (v === 0) { line(f, -.8, -.42, -.8, .42, .08, CY); line(f, .8, -.42, .8, .42, .08, CY); line(f, -.42, -.8, .42, -.8, .08, MG); }
+      if (v === 1) { line(f, -.38, .28, .38, .28, .09, CY); line(f, .38, .28, 0, -.38, .09, CY); line(f, 0, -.38, -.38, .28, .09, CY); line(f, -.8, -.2, -.8, .2, .1, MG); line(f, .8, -.2, .8, .2, .1, MG); }
+      if (v === 2) { line(f, -.6, .3, .6, .3, .12, MG); for (const w of [-.25, -.45]) line(f, -.45, w, .45, w, .07, [.3, .3, .38]); }
+      if (v === 3) { panel(f, -.6, -.6, .6, .6, [.12, .55, .65]); rect(f, .6, .05, CY); }
+    }
+  }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); lg.computeVertexNormals();
+  const bg = mergeGeometries(body); bg.computeVertexNormals();
+  return mergeGeometries([bg, lg], true); // group 0 = body, group 1 = the glow lines
+}
+const CRATEMAT = [new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 }),
+  new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(CRATE.glow, CRATE.glow, CRATE.glow), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })];
 const KITCELL = bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985));
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
+  if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 3000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3000 * 3), 3);
+    m.userData.by = []; scene.add(m); return FAM[name] = m; }
   const M = kitMats(), mat = { stone: M.stone, moss: M.stoneMoss, tile: M.tile, orange: M.orange }[name] || M.stone;
   glowPatch(mat, { cells: 1 });
   const m = new THREE.InstancedMesh(KITCELL, mat, 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; // 12 tris; the edges round in the look shader (bevTag), like the old bricks
@@ -292,20 +337,11 @@ function famMesh(name) {
 // what is saturated CYAN / TEAL (bright enough) or very bright MAGENTA becomes emissive -- her gem lights, the guns' light strips -- so the
 // glow sits exactly on the painted details. Kit cells (instanced) also get a glowing inset slit on ~GLOW.cellP of them.
 const GLOWU = { uGT: { value: 0 } };
-const GLOW = { cellK: 2.5, tint: 'vec3(1.08, 1.02, 1.12)' };
-// THE BLOCK LOOK (build 85, his: "make these four and build things with them" -- images/reference/cyber_blocks_4.png). EVERY cell is painted
-// as one of his four crates: textures/blocks4.webp, a 4x2 atlas (top row = the four TOP faces, bottom row = the four SIDE faces, 512 px each;
-// alpha = the neon strips' glow mask, baked from the painted cyan / magenta). One 1 m block (2x2x2 cells) = one crate: the face uv spans the
-// whole block and the design is the block's own hash, so a wall reads as stacked crates. Same 12-tri cell, same programs.
-const BLOCKTEX = painted('blocks4'); BLOCKTEX.wrapS = BLOCKTEX.wrapT = THREE.ClampToEdgeWrapping; BLOCKTEX.repeat.set(1, 1);
-GLOWU.uBlk = { value: BLOCKTEX };
-const GLOWPAT = `
-uniform sampler2D uBlk;
-vec4 blockTex(vec2 uv, float s, float top) {
-  float d = floor(s * 4.); vec2 u = clamp(uv, .004, .996);
-  if (fract(s * 13.7) < .5) u.x = 1. - u.x;                       // mirror half of them: fewer exact repeats
-  return texture2D(uBlk, vec2((d + u.x) * .25, (top > .5 ? 1. : 0.) * .5 + u.y * .5));
-}`;
+const GLOW = { cellK: 0 };
+// THE BLOCK LOOK (build 86, his on 85: "so messy... everything is the same... build the crate with lines that glow"). Plain kit cells
+// keep their own painted families with darker grout at each cell's edges; the glow lives on GLOW CRATES (CRATE below): real little
+// crates -- body, chunky corner caps, glowing LINE geometry -- mixed into the structures as a family of their own.
+const GLOWPAT = '';
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
@@ -314,15 +350,10 @@ function glowPatch(m, o) {
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGUv = uv; vGSeed = -2.; vGTop = 0.; // -2 = not a block cell (the slice's merged set pieces share the material)
       #ifdef USE_INSTANCING
-        // ONE DESIGN PER 1 m BLOCK (2x2x2 cells): the uv spans the whole block face, the seed is the block's, so a feature reads as a designed block, not a symbol per cell
-        vec3 ip = instanceMatrix[3].xyz, bo = floor(ip), lb = (instanceMatrix * vec4(transformed, 1.)).xyz - bo;
-        vGTop = abs(objectNormal.y) > .5 ? 1. : 0.;
-        vGUv = vGTop > .5 ? lb.xz : abs(objectNormal.x) > .5 ? vec2(objectNormal.x > 0. ? 1. - lb.z : lb.z, lb.y) : vec2(objectNormal.z > 0. ? lb.x : 1. - lb.x, lb.y);
-        vGSeed = fract(sin(dot(bo, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        vGSeed = 0.;
       #endif`);
     sh.fragmentShader = 'uniform float uGT;' + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      ${o.cells ? `vec3 gGlow = vec3(0.); if (vGSeed > -1.5) { vec4 bt = blockTex(vGUv, vGSeed, vGTop); diffuseColor.rgb = bt.rgb * ${GLOW.tint};   // (the texture is sRGB: sampled already linear)
-        gGlow = diffuseColor.rgb * (bt.a * (.85 + .15 * sin(uGT * 1.7 + vGSeed * 40.)) + .05); }   // + a faint lift so the grey frames still read at night` : ''}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      ${o.cells ? `vec3 gGlow = vec3(0.); if (vGSeed > -1.5) { float e = min(min(vGUv.x, 1. - vGUv.x), min(vGUv.y, 1. - vGUv.y)); diffuseColor.rgb *= .72 + .28 * smoothstep(.0, .08, e); }` : ''}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
         float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
         float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
@@ -333,8 +364,7 @@ function glowPatch(m, o) {
       ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
-glowPatch(cellMat, { cells: 1 }); // the base bricks are crates too (build 85)
-const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c }; // debris / rain colour per family
+const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a }; // debris / rain colour per family
 function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell
@@ -360,7 +390,8 @@ function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
 function addCell(i, j, k, color, sid, fam = 'base') {
   const K = key(i, j, k);
   if (recording) { ORIG.set(K, { i, j, k, K, color, sid, fam }); if (CUR) CUR.keys.push(K); }
-  const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : 6000;
+  if (fam !== 'base' && !fam.startsWith('crate') && hash01((K * 7 + 13) % 1000003) < CRATE.p) fam = 'crate' + Math.floor(hash01(K % 99991) * 4); // the glow crates, mixed in
+  const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : fam.startsWith('crate') ? 3000 : 6000;
   if (cells.has(K) || M.count >= cap) return;
   const idx = M.count++;
   const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
