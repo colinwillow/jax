@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 141;
+const BUILD = 142;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1167,6 +1167,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
       const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
       player.kd = { ph: 'fly', t: 0, back: _v.x * fx + _v.z * fz < 0 }; // blown backwards = flies head-first on his back
       player.vel.y = Math.max(player.vel.y, KD.lift); player.rollT = 0; player.swingT = 9;
+      player.hitN = (player.hitN || 0) + 1; player.hitDmg = Math.max(player.hitDmg || 0, 2); // (build 142) a blast that knocks her down hurts
     }
   }
 }
@@ -1479,6 +1480,37 @@ const CORES = [];
 //  * the BEAM: a camera-facing shader column 14 m tall -- a white-hot core line inside a soft cyan sheath, streaks rising up it, a
 //    flicker, fading into the sky at the top and into a soft floor glow at the bottom (no hard ring).
 //  * PARTICLES: motes spiralling up the beam, twinkles round the gem, a pulse puff from the base.
+// HEALTH (build 142, his: "build it" -- the Power of Green refills it). HP.max chunks; every enemy hit already bumps P.hitN, and the site
+// sets P.hitDmg (wasp / mech / golem 1, Kasa wisp / robot bolt / rocket fist / a blast knockdown 2, robot punch + leap slam 3); hpTick turns
+// the new hits into damage. After a hit: HP.iframes s of grace (she blinks). At 0: she is knocked flat (the knock-down flight), the screen
+// goes red, and after HP.downT s she is back at the LAST SAFE SPOT (where she last stood on the ground with no enemy near) with full HP and
+// a longer grace. The Power of Green refills it all. HUD: a segmented bar under the JET bar (red when low, flashing on a hit).
+const HP = { max: 10, iframes: .9, downT: 2.2, respawnGrace: 2.5, safeEvery: .5, safeR: 8 };
+const hpEl = document.createElement('div'); hpEl.id = 'hp';
+hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:flex;gap:2px;z-index:20;pointer-events:none';
+const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createElement('div'); d.style.cssText = 'width:min(3.2vw,24px);height:7px;border-radius:2px;background:#5dff9a;box-shadow:0 0 0 1px rgba(0,0,0,.45);transition:background .15s'; hpEl.appendChild(d); hpSegs.push(d); }
+document.body.appendChild(hpEl);
+const hpVeil = document.createElement('div'); hpVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:19;background:radial-gradient(ellipse at center, rgba(255,0,40,0) 45%, rgba(255,0,40,.55) 100%);opacity:0;transition:opacity .25s';
+document.body.appendChild(hpVeil);
+function hpDraw(flash) { const P = player, low = P.hp <= HP.max * .3;
+  hpSegs.forEach((d, i) => { d.style.background = i < P.hp ? (flash ? '#ffffff' : low ? '#ff4a5a' : '#5dff9a') : 'rgba(20,20,30,.55)'; }); }
+function hpHeal(n = HP.max) { const P = player; P.hp = Math.min(HP.max, (P.hp ?? HP.max) + n); hpDraw(); }
+function hpTick(dt) { const P = player; if (P.hp === undefined) { P.hp = HP.max; P.hitSeen = P.hitN || 0; P.grace = 0; P.safe = P.pos.clone(); hpDraw(); }
+  P.grace = Math.max(0, P.grace - dt);
+  // the last safe spot: on the ground, alive, nothing hostile within HP.safeR
+  P.safeT = (P.safeT || 0) - dt; if (P.safeT <= 0 && P.grounded && !P.down && P.pos.y > -5) { P.safeT = HP.safeEvery; let near = false;
+    for (const G of golems) if (G.alive && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < HP.safeR) { near = true; break; } if (!near) P.safe.copy(P.pos); }
+  const n = (P.hitN || 0) - P.hitSeen; P.hitSeen = P.hitN || 0;
+  if (n > 0 && !P.down) { const dmg = P.grace > 0 ? 0 : Math.max(1, P.hitDmg || 1); P.hitDmg = 0;
+    if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.grace = HP.iframes; hpDraw(true); setTimeout(() => hpDraw(), 120); hpVeil.style.opacity = .7; setTimeout(() => { if (!P.down) hpVeil.style.opacity = 0; }, 220);
+      if (P.hp <= 0) { P.down = HP.downT; hpVeil.style.opacity = 1; sfxSet('slam', .6, .6, .7);
+        if (!P.kd) { P.kd = { ph: 'fly', t: 0, back: true }; P.vel.y = Math.max(P.vel.y, KD.lift); P.grounded = false; } } } }
+  else P.hitDmg = 0;
+  if (P.down) { P.down -= dt; if (P.down <= 0) { P.down = 0; P.kd = null; P.pos.copy(P.safe); P.vel.set(0, 0, 0); P.hp = HP.max; P.grace = HP.respawnGrace; hpVeil.style.opacity = 0; hpDraw();
+      for (let q = 0; q < 20; q++) spark(P.pos.clone().setY(P.pos.y + 1), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), [.6, 1.7, .9], { drag: 2 }); sfxPickup(); } }
+  // the grace blink
+  if (model && P.grace > 0 && !P.down) { model.visible = Math.floor(P.grace * 14) % 2 !== 0; P.blink = true; } else if (model && P.blink) { model.visible = true; P.blink = false; }
+}
 // SPARKS (build 138, his: "generate a sprite sheet, could be kind of cool"): textures/spark_sheet.webp -- a hand-painted 4x4 sheet
 // (gpt-image-2, prompt in tools/spark_sheet_prompt.json): row 0 star glints, 1 rising wisps, 2 crystal flecks, 3 plasma ribbons, small to big.
 // One Points cloud (one draw), additive; each spark picks its cell, size, tint, spin, and fades in / out.
@@ -1676,7 +1708,7 @@ function updateRobots(dt) {
     const cd = R.acts[R.cur] ? ROBOANIM.clips[R.cur].duration / (ROBOT.ts[R.cur] || 1) : 1, u = R.clipT / cd;
     if (R.act === 'punch' || R.act === 'swipe') {
       if (u >= (R.act === 'punch' ? .42 : .5) && !R.hitDone) { R.hitDone = true; const fx = Math.sin(R.yaw), fz = Math.cos(R.yaw), ahead = dx * fx + dz * fz;
-        if (d < ROBOT.punchR + .8 && ahead > 0 && Math.abs(P.pos.y - rp.y) < 3 && !P.kd) { P.vel.x += fx * 13; P.vel.z += fz * 13; P.vel.y = Math.max(P.vel.y, 6); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; shake = Math.max(shake, .35); sfxSet('mhit', .8, .7, .8); sfxSet('clang', .5, .7, .8); }
+        if (d < ROBOT.punchR + .8 && ahead > 0 && Math.abs(P.pos.y - rp.y) < 3 && !P.kd) { P.vel.x += fx * 13; P.vel.z += fz * 13; P.vel.y = Math.max(P.vel.y, 6); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 3); shake = Math.max(shake, .35); sfxSet('mhit', .8, .7, .8); sfxSet('clang', .5, .7, .8); }
         else sfxSet('whoosh', .55, .55, .7); robotCrush(R, rp.x + Math.sin(R.yaw) * 2.6, rp.z + Math.cos(R.yaw) * 2.6, 1.4); }
       if (u > .92) { R.act = null; R.hitDone = false; } }
     else if (R.act === 'jump') { // the LEAP: it flies the arc at her (the clip rises + drops), and lands in a crushing SLAM
@@ -1684,7 +1716,7 @@ function updateRobots(dt) {
       rp.y = damp(rp.y, groundUnder(rp.x, rp.z, rp.y + 3), 14, dt); // (the clip carries the rise + fall)
       if (u >= k1 && !R.hitDone) { R.hitDone = true; const p = rp.clone().setY(rp.y + .4); robotCrush(R, rp.x, rp.z, 2.6);
         explode(p, 2.6, 1, 1, false, 'boom', 'robot'); shake = Math.max(shake, .5); sfxSet('slam', .8, .6, .7);
-        if (Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) < 4.5 && !P.kd) { const k = P.pos.clone().sub(rp).setY(0).normalize(); P.vel.x += k.x * 11; P.vel.z += k.z * 11; P.vel.y = Math.max(P.vel.y, 7); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; } }
+        if (Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) < 4.5 && !P.kd) { const k = P.pos.clone().sub(rp).setY(0).normalize(); P.vel.x += k.x * 11; P.vel.z += k.z * 11; P.vel.y = Math.max(P.vel.y, 7); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 3); } }
       if (u > Math.min(.95, (ROBOANIM.jk ? ROBOANIM.jk[1] : .55) + .12)) { R.act = null; R.hitDone = false; } }
     else if (R.act === 'laser') { R.at += dt; const t = R.at, eye = R.eye.getWorldPosition(new THREE.Vector3());
       // (build 125, his: "I don't love his laser eye... just straight lines") THE PLASMA VOLLEY: the eye CHARGES (it flares, sparks are drawn into it), then
@@ -1724,7 +1756,7 @@ function updateBolts(dt) { const P = player;
     B.m.scale.setScalar(.85 + .3 * Math.sin(B.t * 40)); puff(p.clone(), B.v.clone().multiplyScalar(-.08), .35, .3, .05, 0xffb0f0, 0xff2090, true, .9, 2);
     const hitP = P.pos.distanceTo(_v.copy(p).setY(p.y - 1)) < .9 && !P.kd, hitW = solidAt(p) || p.y < groundUnder(p.x, p.z, p.y + 1);
     if (hitP || hitW || B.t > BOLT.life) { scene.remove(B.m); BOLTS.splice(i, 1);
-      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * 7; P.vel.z += k.z * 7; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; shake = Math.max(shake, .25); }
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * 7; P.vel.z += k.z * 7; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 2); shake = Math.max(shake, .25); }
       explode(p.clone(), 1.3, .7, .6, false); } } }
 function robotLine(m, a, b) { const d = b.clone().sub(a), L = d.length(); m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(_up, d.normalize()); m.scale.set(1, L, 1); }
 // THE ROCKET FIST: the hand section flies an arc to the spot, digs in with a blast, waits, flies back and re-attaches
@@ -1744,7 +1776,7 @@ function robotFistTick(R, dt) {
     if (R.sec['wr' + side].off) { scene.remove(F.fl); R.fists[side] = null; continue; }
     const fire = F.st !== 'stuck';
     if (F.st === 'out') { const u = clamp(F.t / .7, 0, 1); j.position.lerpVectors(F.from, F.to, u); j.position.y += Math.sin(u * Math.PI) * 3;
-      if (u >= 1) { F.st = 'stuck'; F.t = 0; explode(F.to.clone(), 1.8, .8, 1, false); const P = player; if (P.pos.distanceTo(F.to) < 2.2 && !P.kd) { P.hitT = .55; P.hitN++; } } }
+      if (u >= 1) { F.st = 'stuck'; F.t = 0; explode(F.to.clone(), 1.8, .8, 1, false); const P = player; if (P.pos.distanceTo(F.to) < 2.2 && !P.kd) { P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 2); } } }
     else if (F.st === 'stuck') { if (F.t > 1.4) { F.st = 'back'; F.t = 0; F.from2 = j.position.clone(); sfxSet('whoosh', .5, .7, .8); } }
     else { const home = F.par.localToWorld(F.lp.clone()), u = clamp(F.t / .55, 0, 1); j.position.lerpVectors(F.from2, home, u * u); j.position.y += Math.sin(u * Math.PI) * 1.5;
       if (u >= 1) { scene.remove(j); F.par.add(j); j.position.copy(F.lp); j.quaternion.copy(F.lq); j.scale.copy(F.ls); scene.remove(F.fl); R.fists[side] = null; sfxSet('clang', .5, .6, .7); continue; } }
@@ -1885,7 +1917,7 @@ function updateKasas(dt) {
     const hitP = B.p.distanceTo(P.pos.clone().setY(P.pos.y + 1)) < KASA.bolt.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .1;
     if (hitP || gnd || B.t > KASA.bolt.life || B.dead) {
       for (let q = 0; q < 14; q++) puff(B.p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.3, .5), .35, .05, 0xe8fff4, 0x20e8a0, true, 1, 2);
-      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * KASA.bolt.push; P.vel.z += k.z * KASA.bolt.push; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .35; P.hitT = .55; P.hitN++; shake = Math.max(shake, .3); sfxSet('plasmaHit', .7, .9, 1.1); }
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * KASA.bolt.push; P.vel.z += k.z * KASA.bolt.push; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .35; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 2); shake = Math.max(shake, .3); sfxSet('plasmaHit', .7, .9, 1.1); }
       else sfxSet('plasmaHit', .35, 1.1, 1.3);
       kbolts.splice(i, 1); }
   }
@@ -1966,7 +1998,7 @@ function updateWasps(dt) {
       if (W.st_t > WASP.wind) { W.st = 'dive'; W.st_t = 0; W.aim = P.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(r).normalize(); W.vel.copy(W.aim).multiplyScalar(WASP.dive); sfxSet('whoosh', .5, 1.3, 1.5); } }
     else if (W.st === 'dive') { curl = 1; flapK = 1.4; angry = true; face = Math.atan2(W.aim.x, W.aim.z);
       const hb = r.clone().add(W.aim.clone().multiplyScalar(.6));
-      if (hb.distanceTo(P.pos.clone().setY(P.pos.y + .9)) < .95 && !P.kd) { const k = W.aim.clone().setY(0).normalize(); P.vel.x += k.x * WASP.push; P.vel.z += k.z * WASP.push; P.vel.y = Math.max(P.vel.y, 4.5); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; shake = Math.max(shake, .25); sfxSet('mhit', .7, .9, 1.1); W.st = 'recover'; W.st_t = 0; }
+      if (hb.distanceTo(P.pos.clone().setY(P.pos.y + .9)) < .95 && !P.kd) { const k = W.aim.clone().setY(0).normalize(); P.vel.x += k.x * WASP.push; P.vel.z += k.z * WASP.push; P.vel.y = Math.max(P.vel.y, 4.5); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shake = Math.max(shake, .25); sfxSet('mhit', .7, .9, 1.1); W.st = 'recover'; W.st_t = 0; }
       if (W.st_t > .55 || r.y < gy + .6) { W.st = 'recover'; W.st_t = 0; } }
     else if (W.st === 'recover') { want.y = (P.pos.y + W.alt - r.y) * 2; flapK = 1.2; if (W.st_t > .8) { W.st = 'circle'; W.cd = rand(...WASP.cd); W.rad = rand(...WASP.ring); W.ang = Math.atan2(r.x - P.pos.x, r.z - P.pos.z); } }
     if (W.st !== 'dive') { W.vel.x = damp(W.vel.x, want.x, 3, dt); W.vel.z = damp(W.vel.z, want.z, 3, dt); W.vel.y = damp(W.vel.y, want.y, 3, dt); }
@@ -2047,7 +2079,7 @@ function updateGreens(dt) { const P = player;
     if (Math.random() < .35) { const a = rand(0, 6.283), rr = rand(0, GREENP.glassR * .7 * GREENP.S), y = g.position.y + GREENP.glassY[0] * GREENP.S;
       spark(new THREE.Vector3(g.position.x + Math.cos(a) * rr, y, g.position.z + Math.sin(a) * rr), new THREE.Vector3(0, rand(.25, .5), 0), rand(.8, 1.2), rand(.08, .15), 4 + Math.floor(rand(0, 4)), [.45, 1.7, .7], { drag: .2 }); }
     if (Math.random() < .15) spark(g.position.clone().add(new THREE.Vector3(rand(-.5, .5), rand(.1, 1.1), rand(-.5, .5))), new THREE.Vector3(0, .15, 0), rand(.4, .6), rand(.25, .5), Math.floor(rand(0, 4)), [.6, 1.8, .9], { spin: 0, tw: 25 });
-    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - .3)) < 1.6) { scene.remove(g); GREENS.splice(i, 1); setCharges('plasma');
+    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - .3)) < 1.6) { scene.remove(g); GREENS.splice(i, 1); hpHeal(HP.max); // (build 142) the POWER OF GREEN = full health
       for (let q = 0; q < 30; q++) spark(g.position.clone().setY(g.position.y + .5), new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.5, .9), rand(.3, .6), 8 + Math.floor(rand(0, 4)), [.5, 1.7, .8], { drag: 2, rise: -6 });
       for (let q = 0; q < 12; q++) spark(g.position.clone().setY(g.position.y + .5), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.6, .9), rand(.7, 1.2), 12 + Math.floor(rand(0, 4)), [.4, 1.5, .6], { drag: .6 });
       if (!sfxSet('powerup', .8, 1.1, 1.2)) sfxPickup(); shake = Math.max(shake, .15); } }
@@ -2101,7 +2133,7 @@ function updateMechShots(dt) { const P = player;
     const hitP = B.p.distanceTo(_v.copy(P.pos).setY(P.pos.y + .9)) < MECH2.shot.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .05;
     if (hitP || gnd || B.t > MECH2.shot.life || B.dead) {
       for (let q = 0; q < 12; q++) spark(B.p, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .5), 8 + Math.floor(rand(0, 8)), [1.6, .6, 2], { drag: 2.5 });
-      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * MECH2.shot.push; P.vel.z += k.z * MECH2.shot.push; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; shake = Math.max(shake, .25); sfxSet('plasmaHit', .7, .9, 1.1); }
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * MECH2.shot.push; P.vel.z += k.z * MECH2.shot.push; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shake = Math.max(shake, .25); sfxSet('plasmaHit', .7, .9, 1.1); }
       mshots.splice(i, 1); } }
 }
 function updateGolems(dt) {
@@ -2138,7 +2170,7 @@ function updateGolems(dt) {
     if (G.state === 'chase' && d < GOLEM.reach && Math.abs(P.pos.y - G.pos.y) < 1.2 && G.cd <= 0 && !P.kd) {
       G.cd = GOLEM.cd; G.lunge = .25;
       P.vel.x += dx / (d || 1) * GOLEM.shove; P.vel.z += dz / (d || 1) * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
-      shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++;
+      shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1);
       if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), [1.6, .6, 2], { drag: 3 }); sfxSet('plasmaHit', .6, 1, 1.2); } // the PLASMA PUNCH
     }
     // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
@@ -4572,7 +4604,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
