@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 70;
+const BUILD = 71;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -282,9 +282,36 @@ const KITCELL = bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .9
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
   const M = kitMats(), mat = { stone: M.stone, moss: M.stoneMoss, tile: M.tile, orange: M.orange }[name] || M.stone;
+  glowPatch(mat, { cells: 1 });
   const m = new THREE.InstancedMesh(KITCELL, mat, 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; // 12 tris; the edges round in the look shader (bevTag), like the old bricks
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
   m.userData.by = []; scene.add(m); return FAM[name] = m;
+}
+// ---------------------------------------------------------------- GLOW ACCENTS (his, build 70: "what made Korajin look nice at evening and
+// night was glowing materials... ~20% of each thing has an intentional part that glows"). glowPatch reads a material's OWN painted colour:
+// what is saturated CYAN / TEAL (bright enough) or very bright MAGENTA becomes emissive -- her gem lights, the guns' light strips -- so the
+// glow sits exactly on the painted details. Kit cells (instanced) also get a glowing inset slit on ~GLOW.cellP of them.
+const GLOWU = { uGT: { value: 0 } };
+const GLOW = { cellP: .09, cellK: 2.6 }; // (build 71: 20% on every face read as confetti on the tier top -- now ~9%, side faces only)
+function glowPatch(m, o) {
+  if (!m || m.userData.glowP) return; m.userData.glowP = 1;
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.cells ? 1 : 0}`;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU);
+    if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vGUv = uv; vGSeed = abs(objectNormal.y) > .5 ? -1. : 0.;
+      #ifdef USE_INSTANCING
+        vec3 ip = instanceMatrix[3].xyz; if (vGSeed >= 0.) vGSeed = fract(sin(dot(floor(ip * 2.), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      #endif`);
+    sh.fragmentShader = 'uniform float uGT;' + (o.cells ? 'varying vec2 vGUv; varying float vGSeed;' : '') + '\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
+        float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
+        float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
+        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)} + mg * ${(o.kM || 0).toFixed(2)}); }
+      ${o.cells ? `if (vGSeed >= 0. && vGSeed < ${GLOW.cellP.toFixed(2)}) { float sx = smoothstep(.16, .2, vGUv.x) * (1. - smoothstep(.8, .84, vGUv.x)), sy = 1. - smoothstep(.025, .05, abs(vGUv.y - .5));
+        vec3 gcol = vGSeed < ${(GLOW.cellP * .55).toFixed(3)} ? vec3(.21, .96, 1.) : vec3(1., .23, .82);
+        totalEmissiveRadiance += gcol * sx * sy * ${GLOW.cellK.toFixed(2)} * (.75 + .25 * sin(uGT * 1.7 + vGSeed * 60.)); }` : ''}`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
 const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c }; // debris / rain colour per family
 function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
@@ -934,7 +961,7 @@ const golemGeo = (() => {
   ]);
 })();
 const golemMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
-const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffb030 });
+const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb030).multiplyScalar(3.2), toneMapped: false }); // (build 71: HDR -- the eyes bloom at night)
 function addGolem(x, z, drop = 0) {
   const y = groundUnder(x, z, 40);
   const m = new THREE.Group(), body = new THREE.Mesh(golemGeo, golemMat); body.castShadow = true; m.add(body);
@@ -1777,6 +1804,7 @@ function loadChar(def) {
     // the clips left a spine bone unwritten for a moment; now nothing can accumulate)
     // (build 69: it came back -- the arm IK and the tabard ribbons also turn bones after the clips; now EVERY bone is put back)
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
+    if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 2.8, vC: .78 }); }); // her mint gem lights glow
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
@@ -2354,6 +2382,7 @@ const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, c
 // his texture (textures/weapons_sete_01_2k.png -> weapons_01.webp at 1K): ONE map for all four guns; glTF UVs, so no flip
 const gunTex = new THREE.TextureLoader().load('./textures/weapons_01.webp?v=' + BUILD); gunTex.flipY = false; gunTex.colorSpace = THREE.SRGBColorSpace; gunTex.anisotropy = 4;
 const gunMat = new THREE.MeshStandardMaterial({ map: gunTex, roughness: .55, metalness: .25 });
+glowPatch(gunMat, { kC: 2.4, vC: .62, kM: 2.0, vM: .86 }); // the painted light strips / lenses glow
 function gunModel(name, ok) { gltfLoader.load('./models/guns/' + name + '.glb?v=' + BUILD, g => { g.scene.traverse(o => { if (o.isMesh) { o.material = gunMat; o.castShadow = true; } }); ok(g.scene); }); }
 gunModel('pistol', sc => {
   for (const c of [...pistol.children]) if (c !== muzzleFlash) pistol.remove(c);
@@ -2406,6 +2435,49 @@ for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
   const bx = new THREE.Box3().setFromObject(w); w.visible = false; longGun.add(w);
   LONG[n] = { obj: w, muzzle: new THREE.Vector3(bx.min.x, THREE.MathUtils.lerp(bx.min.y, bx.max.y, .55), (bx.min.z + bx.max.z) / 2) };
 });
+// THE GUN LIGHT (his, build 70: "spotlights on the guns that shine forward, like police lights"): one spot light made at boot (never added
+// later -- a new light recompiles every shader), carried on whichever gun is out, plus a faint additive BEAM cone so the light reads in
+// the air. THE LASER (rifle): a glowing core + halo from the muzzle to the first thing it touches, a hot pulsing dot where it lands.
+const GLIGHT = { I: 14, dist: 16, angle: .32, cone: 7, laser: 40, laserCol: 0xff2a55 };
+const gunSpot = new THREE.SpotLight(0xdff4ff, 0, GLIGHT.dist, GLIGHT.angle, .55, 1.4); gunSpot.castShadow = false; scene.add(gunSpot, gunSpot.target);
+const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: { uC: { value: new THREE.Color(0xbfe8ff) }, uA: { value: .13 } },
+  vertexShader: 'varying float vL; varying vec3 vN, vV; void main(){ vL = position.z; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vL; varying vec3 vN, vV; void main(){ float l = clamp(vL, 0., 1.); float edge = pow(abs(dot(vN, vV)), 1.5); gl_FragColor = vec4(uC, uA * (1. - l) * (1. - l) * edge * smoothstep(0., .06, l)); }' });
+const beamGeo = new THREE.ConeGeometry(Math.tan(GLIGHT.angle), 1, 24, 1, true); beamGeo.rotateX(-Math.PI / 2); beamGeo.translate(0, 0, .5); // apex at 0, along +Z, length 1 (z 0..1)
+const beam = new THREE.Mesh(beamGeo, beamMat); beam.frustumCulled = false; beam.visible = false; beam.renderOrder = 7; scene.add(beam);
+const laserCore = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(GLIGHT.laserCol).multiplyScalar(3), transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+const laserHalo = new THREE.Mesh(laserCore.geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(GLIGHT.laserCol), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+const dotTex = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.2, 'rgba(255,120,150,.9)'); gr.addColorStop(1, 'rgba(255,40,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const laserDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: new THREE.Color(2.2, 1.4, 1.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+for (const m of [laserCore, laserHalo, laserDot]) { m.visible = false; m.frustumCulled = false; scene.add(m); }
+const _gp = new THREE.Vector3(), _gd = new THREE.Vector3(), _lp = new THREE.Vector3();
+function laserTouch(p) { // the first thing a laser point is inside: blocks, solid boxes, golems, barrels, the ground (no side effects)
+  if (p.y <= 0 || cellAt(p.x, p.y, p.z)) return true;
+  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
+  for (const G of golems) if (G.alive && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .5 && p.y > G.pos.y && p.y < G.pos.y + 1.5) return true;
+  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .45 && Math.abs(p.y - b.pos.y) < .6) return true;
+  return false;
+}
+function gunLights(dt) {
+  const P = player, w = weapon(), wr = handBone(); let on = false;
+  if (model && wr && !selecting) {
+    if (w === 'rpg' && launcher.visible) { launcher.updateMatrixWorld(true); _gp.set(0, .05, .55).applyMatrix4(launcher.matrixWorld); _gd.set(0, 0, 1).transformDirection(launcher.matrixWorld); on = true; }
+    else if (w === 'pistol' && pisHome === wr && pistol.visible) { pistol.updateMatrixWorld(true); _gp.copy(PISTOL.muzzle).applyMatrix4(pistol.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
+    else if (isLong() && longGun.visible && LONG[w]) { longGun.updateMatrixWorld(true); _gp.copy(LONG[w].muzzle).applyMatrix4(longGun.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
+  }
+  gunSpot.intensity = on ? GLIGHT.I : 0; beam.visible = on;
+  if (on) { gunSpot.position.copy(_gp); gunSpot.target.position.copy(_gp).addScaledVector(_gd, 6); beam.position.copy(_gp); beam.lookAt(_lp.copy(_gp).add(_gd)); beam.scale.setScalar(GLIGHT.cone); }
+  const las = on && w === 'rifle' && P.holdUp;
+  laserCore.visible = laserHalo.visible = laserDot.visible = las;
+  if (las) {
+    let L = GLIGHT.laser; for (let d = .3; d < GLIGHT.laser; d += .2) { _lp.copy(_gp).addScaledVector(_gd, d); if (laserTouch(_lp)) { L = d; break; } }
+    const mid = _lp.copy(_gp).addScaledVector(_gd, L / 2);
+    for (const [m, r] of [[laserCore, .006], [laserHalo, .028]]) { m.position.copy(mid); m.quaternion.setFromUnitVectors(_up, _gd); m.scale.set(r, L, r); }
+    laserHalo.material.opacity = .18 + .08 * Math.sin(clock * 23) * Math.sin(clock * 7.3);
+    laserDot.position.copy(_gp).addScaledVector(_gd, L - .03); laserDot.scale.setScalar(.22 + .06 * Math.sin(clock * 14));
+  }
+}
 function longGunUpdate() { // in the right hand (as he aligned it) while a rifle is the weapon and the hand is free, else away
   const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !pick.visible && !(P.throwT < THROW.end) && !(P.swapT < SWAP.half);
   if (on && longGun.parent !== wr) wr.add(longGun);
@@ -2800,7 +2872,7 @@ function update(dt) {
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(right, new THREE.Vector3(fx, 0, fz));
-    pistolDraw(right, new THREE.Vector3(fx, 0, fz)); longGunUpdate();
+    pistolDraw(right, new THREE.Vector3(fx, 0, fz)); longGunUpdate(); gunLights(dt);
   } else { launcher.visible = false; pick.visible = false; }
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)
@@ -2834,7 +2906,7 @@ function update(dt) {
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
-  updateBullets(dt); updateFlash(dt); updateOrbs(dt);
+  updateBullets(dt); updateFlash(dt); updateOrbs(dt); GLOWU.uGT.value = clock;
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
   updateThrow(dt);
   updateGrenades(dt);
