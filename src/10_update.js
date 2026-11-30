@@ -50,6 +50,7 @@ function update(dt) {
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
+  if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); // (build 188) she slows a little down the sights
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
   if (TPS.on && !selecting) tpsTarget(); // (build 187) where the crosshair really points: a ray from the camera into the world
@@ -243,7 +244,7 @@ function update(dt) {
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
     if (TPS.on && TPS.tgt) dir.subVectors(TPS.tgt, muzzle).normalize(); else aimY(muzzle, dir); // (build 187) gamepad / mouse: straight at the crosshair's point
-    if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
+    if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
     fireBullet(muzzle, dir, GN);
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) {
     P.fireCd = .42; P.recoil = 1;
@@ -373,8 +374,9 @@ function update(dt) {
   // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
   const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight);
   const portrait = innerHeight >= innerWidth;
-  const fov = portrait ? CAM.fov : CAM.landFov;
-  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
+  const fov = (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 188) aim down sights narrows the view
+  if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z;
   camPos.copy(camLook).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
@@ -382,7 +384,7 @@ function update(dt) {
   if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
     const cp = Math.cos(TPS.pitch), sp = Math.sin(TPS.pitch);
     _t.set(P.pos.x, P.pos.y + TPS.hgt, P.pos.z).addScaledVector(camR, TPS.side);
-    _k.copy(_t).addScaledVector(camF, -TPS.dist * cp).add(_cc.set(0, TPS.dist * sp, 0));
+    { const dd = TPS.dist * (1 - (1 - ADS.dist) * ADS.k); _k.copy(_t).addScaledVector(camF, -dd * cp).add(_cc.set(0, dd * sp, 0)); } // ADS: the camera eases in
     camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
   }
   camera.position.copy(camPos);
@@ -613,7 +615,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { setCamYaw: v => { camYaw = v; }, camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { HOL, ADS, quickNade, setCamYaw: v => { camYaw = v; }, camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };

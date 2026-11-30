@@ -103,11 +103,20 @@ const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: fal
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
 const WEAPONS = ['pistol', 'rifle', 'rifle_auto', 'rpg', 'grenade']; // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
 let wpn = 0; /* (his: "an idle pose with the pistol instead") the select stage shows her relaxed pistol idle */
-const weapon = () => WEAPONS[wpn];
+// (build 188) HOLSTER: d-pad DOWN puts every weapon away (weapon() = 'none': no gun shows or fires, melee still works); any swap draws again
+const HOL = { on: false };
+// AIM DOWN SIGHTS (build 188, his: "hold L -- the camera eases in a little, the crosshair tightens, she slows a bit, the auto rifle gets more accurate"):
+// k eases 0..1 while LT (or the right mouse button) is held; read by the camera (fov + distance), the crosshair, move speed and gun spread
+const ADS = { on: false, k: 0, fov: .72, dist: .62, move: .7, spread: .25 };
+const weapon = () => HOL.on ? 'none' : WEAPONS[wpn];
 const isGun = () => weapon() === 'rpg' || weapon() in GUNS;
 const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto';
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
 const wbtn = document.getElementById('wswap');
+function quickNade() { // RB: a grenade thrown straight at the crosshair's point (max 24 m), whatever she holds
+  const P = player; if (nadeCd > 0 || P.rollT > 0 || !TPS.tgt) return; const t = TPS.tgt.clone(), dx = t.x - P.pos.x, dz = t.z - P.pos.z, d = Math.hypot(dx, dz);
+  if (d > 24) { t.x = P.pos.x + dx / d * 24; t.z = P.pos.z + dz / d * 24; t.y = groundUnder(t.x, t.z, 50); }
+  P.yaw = Math.atan2(dx, dz); P.throwT = 0; P.nadePend = t; nadeCd = .55; sfxWhoosh(); }
 function setWeapon(i) {
   wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
   for (const el of wbtn.querySelectorAll('[data-w]')) el.classList.toggle('on', el.dataset.w === weapon());
@@ -291,19 +300,23 @@ function readInput() {
   if (mouse.active && pads.R.id === null && isGun()) input.firing = input.firing || mouse.down;
   // TPS: the mouse (locked) / the gamepad
   input.tpsAim = false;
-  if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; }
+  ADS.on = false;
+  if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; ADS.on = mouse.aim && !HOL.on; }
   const g = readPad();
   if (g && TPS.pad) {
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
     camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15);
-    input.tpsAim = g.lt > .3 || g.rt > .3; if (isGun()) input.firing = g.rt > .4;
+    input.tpsAim = g.lt > .3 || g.rt > .3; if (isGun()) input.firing = g.rt > .4; ADS.on = g.lt > .3 && !HOL.on;
     if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
     if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; padA.t0 = performance.now(); } padA.held = g.held(0); // (build 187) A held in the air = the jetpack
     if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
     if (g.hit(2)) { if (!player.grounded) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
-    if (g.hit(11) && player.grounded) input.slide = true;
-    if (g.hit(3) || g.hit(5) || g.hit(15)) swapTo(wpn + 1); if (g.hit(4) || g.hit(14)) swapTo(wpn - 1);
+    if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
+    // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
+    // crosshair from any weapon, LB free
+    if (g.hit(15) || g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
+    if (g.hit(5)) quickNade();
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
   }
   TPS.on = TPS.lock || TPS.pad; xhair.classList.toggle('on', TPS.on && !selecting);
