@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 124;
+const BUILD = 125;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1435,22 +1435,28 @@ function explodeSmall(p) { for (let i = 0; i < 10; i++) puff(p, new THREE.Vector
 // THE POWER CORE (build 123, his: "a glowing orb in the middle... a little machine that's glowing -- after you kill him you go collect it"): his chest's
 // reactor -- a glowing orb in a chrome cage of spinning rings -- drops when he dies and hovers; walk into it: a VORTEX charge + a burst
 const CORES = [];
+// (build 125, his: "a better jewel power-up") THE JEWEL: a faceted gem (cyan, lit from within) turning inside a gold ring, five crystal shards orbiting it,
+// a soft LIGHT PILLAR rising from it so it reads from across the level; it hovers + pulses; walk into it: a VORTEX charge and a burst of light
 function dropCore(p) {
-  const g = new THREE.Group(), orb = new THREE.Mesh(new THREE.IcosahedronGeometry(.28, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.1, .35), toneMapped: false })); g.add(orb);
-  const ch = new THREE.MeshStandardMaterial({ color: 0xd2d6de, roughness: .3, metalness: .7 });
-  for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.42 + k * .07, .025, 6, 32), ch); r.rotation.set(k * 1.1, k * .7, 0); g.add(r); }
-  for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2, b = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .9, 6), ch); b.position.set(Math.cos(a) * .36, 0, Math.sin(a) * .36); g.add(b); }
-  g.position.copy(p); scene.add(g); CORES.push({ g, orb, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
+  const g = new THREE.Group(), gemM = new THREE.MeshStandardMaterial({ color: 0x7af4ff, emissive: new THREE.Color(.2, .8, 1.4), emissiveIntensity: 1.2, roughness: .12, metalness: .25, flatShading: true });
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.34, 0), gemM); gem.scale.set(1, 1.55, 1); g.add(gem);
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(.13, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 3.5, 3.8), toneMapped: false })); core.scale.y = 1.5; g.add(core);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .035, 8, 40), new THREE.MeshStandardMaterial({ color: 0xffc040, roughness: .3, metalness: .85, emissive: new THREE.Color(.4, .25, 0) })); ring.rotation.x = Math.PI / 2.4; g.add(ring);
+  const shards = []; for (let k = 0; k < 5; k++) { const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(.1, 0), gemM); g.add(sh); shards.push(sh); }
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 7, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 1.4, 2), transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  pillar.position.y = 3.2; g.add(pillar);
+  g.position.copy(p); scene.add(g); CORES.push({ g, gem, core, ring, shards, pillar, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
 }
 function updateCores(dt) { const P = player;
   for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt; const fl = groundUnder(g.position.x, g.position.z, g.position.y + 1) + 1.1;
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true; } }
     else g.position.y = fl + Math.sin(C.t * 2.2) * .12;
-    g.children.forEach((c, k) => { if (k > 0 && k < 4) { c.rotation.x += dt * (1.2 + k * .6); c.rotation.y += dt * (.8 + k * .4); } }); g.rotation.y += dt * .6;
-    const k = 1 + .25 * Math.sin(C.t * 6); C.orb.scale.setScalar(k); C.orb.material.color.setRGB(3 * k, 1.1 * k, .35 * k);
-    if (Math.random() < .3) puff(g.position.clone(), new THREE.Vector3(rand(-.6, .6), rand(.4, 1.2), rand(-.6, .6)), .5, .05, .01, 0xffd070, 0xff6020, true, 1, 1, -2);
+    C.gem.rotation.y += dt * 1.3; C.core.rotation.y -= dt * 2.5; C.ring.rotation.z += dt * .9; C.pillar.material.opacity = .12 + .08 * Math.sin(C.t * 3);
+    C.shards.forEach((sh, k) => { const a = C.t * 1.6 + k / 5 * Math.PI * 2; sh.position.set(Math.cos(a) * .8, Math.sin(C.t * 2 + k) * .25, Math.sin(a) * .8); sh.rotation.x += dt * 3; sh.rotation.y += dt * 2; });
+    const k = 1 + .15 * Math.sin(C.t * 5); C.gem.material.emissiveIntensity = 1 + .6 * Math.sin(C.t * 5); C.core.scale.set(k, 1.5 * k, k);
+    if (Math.random() < .25) puff(g.position.clone().add(new THREE.Vector3(rand(-.5, .5), rand(-.3, .3), rand(-.5, .5))), new THREE.Vector3(0, rand(.6, 1.4), 0), .7, .05, .01, 0xd0ffff, 0x40c0ff, true, 1, 1, -1);
     if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - 1)) < 1.8) { scene.remove(g); CORES.splice(i, 1); setCharges('vortex');
-      for (let q = 0; q < 30; q++) puff(g.position.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.4, .8), .12, .02, 0xffe0a0, 0xff6020, true, 1, 2);
+      for (let q = 0; q < 34; q++) puff(g.position.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.4, .8), .12, .02, 0xd0ffff, 0x40a0ff, true, 1, 2);
       if (!sfxSet('powerup', .8)) sfxPickup(); shake = Math.max(shake, .2); } }
 }
 function robotDie(R, push) {
@@ -1481,7 +1487,7 @@ function updateRobotBits(dt) {
 }
 const ROV = [];
 function updateRobots(dt) {
-  updateRobotBits(dt); robotLinksDraw(); updateCores(dt);
+  updateRobotBits(dt); robotLinksDraw(); updateCores(dt); updateBolts(dt);
   const P = player;
   for (const R of robots) {
     if (!R.alive) continue; const J = R.J, rp = R.root.position;
@@ -1546,15 +1552,13 @@ function updateRobots(dt) {
         explode(p, 2.6, 1, 1, false); shake = Math.max(shake, .5); sfxSet('slam', .8, .6, .7);
         if (Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) < 4.5 && !P.kd) { const k = P.pos.clone().sub(rp).setY(0).normalize(); P.vel.x += k.x * 11; P.vel.z += k.z * 11; P.vel.y = Math.max(P.vel.y, 7); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; } }
       if (u > Math.min(.95, (ROBOANIM.jk ? ROBOANIM.jk[1] : .55) + .12)) { R.act = null; R.hitDone = false; } }
-    else if (R.act === 'laser') { R.at += dt; const t = R.at; R.eye.material.color.setRGB(3 + t * 6, .4 + t, .9 + t * 2);
-      const eye = R.eye.getWorldPosition(new THREE.Vector3());
-      if (t < .55) R.tgt = P.pos.clone().setY(P.pos.y + 1); // the aim tracks her... then LOCKS (.25 s to dodge)
-      if (t < .8) { robotLine(R.aim, eye, R.tgt); R.aim.visible = true; R.aim.material.opacity = .25 + .5 * (t / .8); }
-      else if (!R.fired) { R.fired = true; R.aim.visible = false; const end = R.tgt.clone().sub(eye).setLength(40).add(eye); robotLine(R.beam, eye, end); R.beam.visible = true; R.beamT = .22;
-        sfxSet('mhit', .7, .55, .65); sfxSet('whoosh', .6, .45, .55); const seg = segDist(P.pos.clone().setY(P.pos.y + 1), eye, end);
-        if (seg < .75 && !P.kd) { const k = R.tgt.clone().sub(eye).setY(0).normalize(); P.vel.x += k.x * 6; P.vel.z += k.z * 6; P.vel.y = Math.max(P.vel.y, 3); P.grounded = false; P.blastT = .25; P.hitT = .55; P.hitN++; shake = Math.max(shake, .25); }
-        explodeSmall(R.tgt.clone()); }
-      if (t > 1.2) { R.act = null; R.fired = false; R.eye.material.color.setRGB(3, .4, .9); } }
+    else if (R.act === 'laser') { R.at += dt; const t = R.at, eye = R.eye.getWorldPosition(new THREE.Vector3());
+      // (build 125, his: "I don't love his laser eye... just straight lines") THE PLASMA VOLLEY: the eye CHARGES (it flares, sparks are drawn into it), then
+      // three glowing bolts with trails, a beat apart, each curving after her; they blast where they land
+      const ch = clamp(t / .75, 0, 1); R.eye.material.color.setRGB(3 + ch * 8, .4 + ch * 2, .9 + ch * 4);
+      if (t < .75 && Math.random() < .7) { const o = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(1, 1.8)); puff(eye.clone().add(o), o.clone().multiplyScalar(-2.4), .4, .12, .02, 0xffd0ff, 0xff40c0, true, 1, 0); }
+      for (const [k, at] of [[0, .75], [1, .95], [2, 1.15]]) if (t >= at && (R.shots || 0) <= k) { R.shots = k + 1; robotBolt(eye, P.pos.clone().setY(P.pos.y + 1).addScaledVector(P.vel, .35 + k * .1)); sfxSet('plasma', .7, .8, .95); }
+      if (t > 1.45) { R.act = null; R.shots = 0; R.eye.material.color.setRGB(3, .4, .9); } }
     else if (R.act === 'fist') { // BOTH fists, a beat apart
       if (u > .4 && !R.f1) { R.f1 = 1; robotFistGo(R, armR ? 'R' : 'L', P.pos.clone().addScaledVector(P.vel, .45)); }
       if (u > .62 && !R.f2) { R.f2 = 1; if (armL && armR) robotFistGo(R, 'L', P.pos.clone().addScaledVector(P.vel, .7).add(new THREE.Vector3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5)))); }
@@ -1570,9 +1574,24 @@ function robotCrush(R, x, z, r = 1.3) {
     if (Math.hypot((i + .5) * CELL - x, (k + .5) * CELL - z) > r) continue;
     for (let j = Math.max(0, Math.floor(y0 / CELL)); j <= Math.floor(y1 / CELL) && n < ROBOT.crush; j++) { const cl = cells.get(key(i, j, k)); if (!cl) continue;
       touched.add(cl.sid); spawnDebris((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL, Math.sin(R.yaw) * rand(3, 7) + rand(-2, 2), rand(2, 6), Math.cos(R.yaw) * rand(3, 7) + rand(-2, 2), cl.color, CELL * rand(.5, .85), rand(2.5, 4.5), 8, cl.fam); removeCell(cl); n++; } }
-  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); shake = Math.max(shake, .12); if (Math.random() < .5) sfxSet('stone', .6, .6, .8); }
+  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); shake = Math.max(shake, .12);
+    // (build 125, his: "when he breaks through walls it should make a noise -- like he's breaking through walls") a stone-break CRASH (at most every .3 s),
+    // louder the more came down; a big breach adds the cave-in rumble
+    const near = 1 - clamp(Math.hypot(player.pos.x - x, player.pos.z - z) / 40, 0, 1);
+    if (near > 0 && clock - (R.crashT || -9) > .3) { R.crashT = clock; sfxSet('crash', Math.min(1, .45 + n / 18) * near, .75, 1.0); if (n > 8) sfxSet('rumble', .55 * near, .8, 1); } }
   return n;
 }
+// a PLASMA BOLT: a hot core with a trail; it curves toward her (BOLT.turn rad/s) and blasts on whatever it meets
+const BOLTS = [], BOLT = { v: 21, turn: 1.6, life: 2.6, geo: new THREE.IcosahedronGeometry(.22, 1), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, .7, 2.6), toneMapped: false }) };
+function robotBolt(from, to) { const m = new THREE.Mesh(BOLT.geo, BOLT.mat); m.position.copy(from); scene.add(m); BOLTS.push({ m, v: to.clone().sub(from).normalize().multiplyScalar(BOLT.v), t: 0 }); }
+function updateBolts(dt) { const P = player;
+  for (let i = BOLTS.length - 1; i >= 0; i--) { const B = BOLTS[i], p = B.m.position; B.t += dt;
+    const want = P.pos.clone().setY(P.pos.y + 1).sub(p).normalize().multiplyScalar(BOLT.v); B.v.lerp(want, Math.min(1, BOLT.turn * dt)).setLength(BOLT.v); p.addScaledVector(B.v, dt);
+    B.m.scale.setScalar(.85 + .3 * Math.sin(B.t * 40)); puff(p.clone(), B.v.clone().multiplyScalar(-.08), .35, .3, .05, 0xffb0f0, 0xff2090, true, .9, 2);
+    const hitP = P.pos.distanceTo(_v.copy(p).setY(p.y - 1)) < .9 && !P.kd, hitW = solidAt(p) || p.y < groundUnder(p.x, p.z, p.y + 1);
+    if (hitP || hitW || B.t > BOLT.life) { scene.remove(B.m); BOLTS.splice(i, 1);
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * 7; P.vel.z += k.z * 7; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; shake = Math.max(shake, .25); }
+      explode(p.clone(), 1.3, .7, .6, false); } } }
 function robotLine(m, a, b) { const d = b.clone().sub(a), L = d.length(); m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(_up, d.normalize()); m.scale.set(1, L, 1); }
 // THE ROCKET FIST: the hand section flies an arc to the spot, digs in with a blast, waits, flies back and re-attaches
 // THE ROCKET FISTS (build 123, his: "he has two hands -- why don't they BOTH launch and shoot you... just have rocket fire on the back of the hand"):
@@ -2054,6 +2073,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
   step_wood: ['step_wood_1', 'step_wood_2', 'step_wood_3', 'step_wood_4'], step_metal: ['step_metal_1', 'step_metal_2', 'step_metal_3', 'step_metal_4', 'step_metal_5', 'step_metal_6'],
+  crash: ['stone_break_a', 'stone_break_b', 'stone_crack_b'], rumble: ['stone_rumble'], // (build 125) the robot smashing through a wall
   clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
   boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
