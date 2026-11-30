@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 127;
+const BUILD = 128;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -466,19 +466,19 @@ const GLOWPAT = '';
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}`;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU);
+  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}`;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse;
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGUv = uv; vGSeed = -2.; vGTop = 0.; // -2 = not a block cell (the slice's merged set pieces share the material)
       #ifdef USE_INSTANCING
         vGSeed = 0.;
       #endif`);
-    sh.fragmentShader = 'uniform float uGT;' + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform float uGT;' + (o.pulse ? 'uniform float uGlowPulse;' : '') + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${o.cells ? `vec3 gGlow = vec3(0.); if (vGSeed > -1.5) { float e = min(min(vGUv.x, 1. - vGUv.x), min(vGUv.y, 1. - vGUv.y)); diffuseColor.rgb *= .72 + .28 * smoothstep(.0, .08, e); }` : ''}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
         float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
         float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
-        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)} + mg * ${(o.kM || 0).toFixed(2)});
+        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)}${o.pulse ? ' * uGlowPulse' : ''} + mg * ${(o.kM || 0).toFixed(2)});
         ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
           float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
           totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)}; }` : ''} }
@@ -3289,6 +3289,44 @@ function jetModel() {
   return g;
 }
 const backJet = jetModel(); backJet.visible = false; scene.add(backJet);
+// HIS JETPACK (build 128, models/jetpack.glb: rigged on its own mixamorig_Spine2 -> attach -> main -> main_jet_l/r -> wing_l/r, a Disc on `main`; "align
+// its Spine2 to her Spine2 and it fits"): mounted INSIDE her Spine2 bone at the inverse of its own Spine2's rest transform, so the two Spine2s coincide and it
+// rides her torso. It FLEXES, subtly (hard surface): the wings fold at rest and spread + flutter while the jet fires; both main jets tilt up moving forward and
+// split opposite in a turn; the Disc spins; the green glows + pulses (harder on thrust); the flame comes out of the main jets' tips.
+const JETPK = { gltf: null, root: null, on: rec => null, flex: { wing: .28, flutter: .05, jetFwd: .22, jetTurn: .3 }, pulse: { value: 1 }, k: 0, mount: null };
+gltfLoader.load('./models/jetpack.glb?v=' + BUILD, g => { JETPK.gltf = g;
+  for (const J of jetPickups) { const c = skClone(g.scene); jetGlow(c); c.scale.setScalar(1.3); J.m.clear(); J.m.add(c); } }, undefined, e => console.warn('jetpack', e));
+function jetGlow(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .5, pulse: JETPK.pulse }); } }); }
+function jetMount(rec) { // (re)mount on the current character's Spine2
+  if (!JETPK.gltf || !rec || !rec.spine2 || JETPK.mount === rec) return; if (JETPK.root) JETPK.root.parent && JETPK.root.parent.remove(JETPK.root);
+  const sc = skClone(JETPK.gltf.scene); jetGlow(sc); sc.updateMatrixWorld(true); const sp = sc.getObjectByName('mixamorig_Spine2');
+  const root = new THREE.Group(); root.add(sc); rec.spine2.updateWorldMatrix(true, false);
+  /* the jet's Spine2 lands on hers, keeping the jet file's own scale (its Armature is .01, bones in cm): local = S(sJet / sHer) * inverse(jetSpine2) */
+  const sJ = new THREE.Vector3().setFromMatrixScale(sp.matrixWorld), sH = new THREE.Vector3().setFromMatrixScale(rec.spine2.matrixWorld);
+  root.matrix.makeScale(sJ.x / sH.x, sJ.y / sH.y, sJ.z / sH.z).multiply(sp.matrixWorld.clone().invert()); root.matrix.decompose(root.position, root.quaternion, root.scale); rec.spine2.add(root);
+  const b = n => sc.getObjectByName(n), B = { wing_l: b('wing_l'), wing_r: b('wing_r'), main_jet_l: b('main_jet_l'), main_jet_r: b('main_jet_r'), main: b('main'), tipL: b('Joint_3'), tipR: b('Joint_3_1'), disc: b('Disc') };
+  B.rest = {}; for (const k of ['wing_l', 'wing_r', 'main_jet_l', 'main_jet_r']) if (B[k]) B.rest[k] = B[k].quaternion.clone();
+  if (B.disc) { B.disc.geometry ? 0 : 0; let ax = new THREE.Vector3(0, 0, 1); const m = B.disc.isMesh ? B.disc : B.disc.children.find(c => c.isMesh); if (m) { m.geometry.computeBoundingBox(); const s3 = m.geometry.boundingBox.getSize(new THREE.Vector3()); ax = s3.x < s3.y && s3.x < s3.z ? new THREE.Vector3(1, 0, 0) : s3.y < s3.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1); } B.discAx = ax; B.discQ = B.disc.quaternion.clone(); }
+  JETPK.root = root; JETPK.B = B; JETPK.mount = rec; root.visible = false;
+}
+const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(1, 0, 0);
+function jetFlex(dt, has) {
+  const P = player, rec = RECS[charId]; jetMount(rec); if (!JETPK.root) return false;
+  JETPK.root.visible = has && !selecting; if (!JETPK.root.visible) return true;
+  const B = JETPK.B, F = JETPK.flex, on = JET.on ? 1 : 0; JETPK.k = damp(JETPK.k, on, 6, dt); const k = JETPK.k;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = clamp((P.vel.x * fx + P.vel.z * fz) / RUN, -1, 1);
+  const yr = Math.atan2(Math.sin(P.yaw - (JETPK.py ?? P.yaw)), Math.cos(P.yaw - (JETPK.py ?? P.yaw))) / Math.max(dt, 1e-3); JETPK.py = P.yaw; JETPK.turn = damp(JETPK.turn || 0, clamp(yr / 4, -1, 1), 6, dt);
+  JETPK.fwd = damp(JETPK.fwd || 0, fwd, 5, dt);
+  const wing = F.wing * k + Math.sin(clock * 1.6) * .02 + Math.sin(clock * 22) * F.flutter * k;
+  if (B.wing_l) B.wing_l.quaternion.copy(B.rest.wing_l).multiply(_jq.setFromAxisAngle(_jx, wing));
+  if (B.wing_r) B.wing_r.quaternion.copy(B.rest.wing_r).multiply(_jq.setFromAxisAngle(_jx, wing));
+  const jl = JETPK.fwd * F.jetFwd + JETPK.turn * F.jetTurn, jr = JETPK.fwd * F.jetFwd - JETPK.turn * F.jetTurn;
+  if (B.main_jet_l) B.main_jet_l.quaternion.copy(B.rest.main_jet_l).multiply(_jq.setFromAxisAngle(_jx, jl));
+  if (B.main_jet_r) B.main_jet_r.quaternion.copy(B.rest.main_jet_r).multiply(_jq.setFromAxisAngle(_jx, jr));
+  if (B.disc) B.disc.quaternion.copy(B.discQ).multiply(_jq.setFromAxisAngle(B.discAx, clock * (1.6 + k * 4)));
+  JETPK.pulse.value = .55 + .45 * Math.sin(clock * (3 + k * 7)) * (.6 + .4 * k) + k * .8;
+  return true;
+}
 const jetPickups = [];
 const padMat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false });
 function addJetPickup(x, z) {
@@ -3315,7 +3353,8 @@ function updateJet(dt) {
   fuelEl.classList.toggle('low', JET.fuel < 1.2);
   fuelEl.classList.toggle('on', JET.on);
   // the pack rides on his back (the back RPG is gone, so it is free)
-  backJet.visible = has && !!spine2;
+  const newPack = jetFlex(dt, has);
+  backJet.visible = has && !!spine2 && !newPack;
   if (backJet.visible) {
     spine2.getWorldPosition(_v); const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
     backJet.position.set(_v.x - fx * .2, _v.y - .05, _v.z - fz * .2); backJet.rotation.set(0, P.yaw, 0);
@@ -3323,6 +3362,10 @@ function updateJet(dt) {
 }
 const _noz = new THREE.Vector3();
 function jetFlame(dt) {
+  if (JETPK.root && JETPK.root.visible && JETPK.B.tipL) { for (const [j, t] of [[JETPK.B.main_jet_l, JETPK.B.tipL], [JETPK.B.main_jet_r, JETPK.B.tipR]]) { if (!t) continue;
+      t.getWorldPosition(_noz); const d = _noz.clone().sub(j.getWorldPosition(new THREE.Vector3())).normalize();
+      puff(_noz, d.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.4, .4), 0, rand(-.4, .4))), rand(.12, .22), .2, .05, 0xd8ffb0, 0x40ff80, true, 1, 3);
+      if (Math.random() < .35) puff(_noz, d.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } return; }
   if (!backJet.visible) return;
   for (const x of [-.11, .11]) {
     _noz.set(x, -.36, 0); backJet.localToWorld(_noz);
@@ -4212,7 +4255,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { get CORES() { return CORES; }, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
