@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 96;
+const BUILD = 97;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1458,7 +1458,7 @@ function handPos(out) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
   const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && (CTRL.mode === 'orbit' ? -pads.R.y > .3 : Math.hypot(pads.R.x, pads.R.y) > .3);
-  const showMouse = weapon() === 'grenade' && mouse.active && pads.R.id === null && pads.L.id === null && aimNow;
+  const showMouse = weapon() === 'grenade' && mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null && aimNow;
   if (showPad) { // stick push = distance, 3 .. 18 m, eased (fine control near), and the landing point DRAGS after the thumb
     const push = CTRL.mode === 'orbit' ? -pads.R.y : Math.hypot(pads.R.x, pads.R.y);
     const m = Math.pow(clamp((push - .3) / .7, 0, 1), 1.4), dist = 3 + m * 15;
@@ -1782,9 +1782,35 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
 cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { mouse.active = false; mouse.down = false; } }, true);
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; audio(); if (e.button === 2) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') throwReq.set(0, 0, 2); } mouse.active = true; });
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; audio(); if (e.button === 2) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } if (e.button === 0) { mouse.down = true; if (weapon() === 'grenade') { if (TPS.lock) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1); else throwReq.set(0, 0, 2); } } mouse.active = true; });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) mouse.down = false; });
 document.getElementById('reset').addEventListener('click', () => buildLevel());
+// DESKTOP + GAMEPAD (build 97, his: "on the computer the camera needs to follow the mouse... a typical third person shooter... with game pad
+// the cursor would stay center; map it like KORAJIN"). TPS mode = the mouse is LOCKED (click the game) or a gamepad is in use: an over-the-
+// shoulder camera turned by the mouse / right stick (yaw + pitch), a crosshair in the middle, she faces where the camera looks while
+// aiming or shooting. A touch on the screen hands control back to the phone layout. Esc frees the mouse.
+//   MOUSE / KEYS: move WASD, look mouse, fire LMB, aim RMB, jump Space, dodge Shift / Q, slide C, slam V (air), melee F, down shot X (air),
+//                 weapons 1-5 / wheel / E, grenade = its slot + LMB (thrown at the crosshair, further the higher you look)
+//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the slam), next weapon Y / RB,
+//                 previous LB, slide R3 (running), down shot LT+RT in the air... d-pad left / right = weapons too
+const TPS = { on: false, pad: false, lock: false, pitch: .18, sensX: .0026, sensY: .0022, padX: 2.6, padY: 1.8, dist: 4.6, side: .62, hgt: 1.55, aimD: 30 };
+const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.appendChild(xhair);
+const GP = { prev: [], idx: -1 };
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
+document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
+addEventListener('mousemove', e => { if (!TPS.lock) return; camYaw -= e.movementX * TPS.sensX; TPS.pitch = clamp(TPS.pitch + e.movementY * TPS.sensY, -.55, 1.15); });
+addEventListener('pointerdown', e => { if (TPS.lock && e.pointerType === 'mouse' && e.button === 2) mouse.aim = true; });
+addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 2) mouse.aim = false; });
+cv.addEventListener('touchstart', () => { TPS.pad = false; }, { passive: true });
+function readPad() {
+  const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads0) if (p && p.connected) { g = p; break; }
+  if (!g) return null;
+  const ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; };
+  const bt = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), btv = i => g.buttons[i] ? g.buttons[i].value : 0;
+  const was = GP.prev, now = []; for (let i = 0; i < g.buttons.length; i++) now[i] = bt(i); GP.prev = now; const hit = i => now[i] && !was[i];
+  const any = now.some(Boolean) || g.axes.some(v => Math.abs(v) > .3); if (any && !TPS.pad) { TPS.pad = true; }
+  return { lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), lt: btv(6), rt: btv(7), hit, held: i => now[i] };
+}
 
 function readInput() {
   input.downShot = false;
@@ -1814,6 +1840,24 @@ function readInput() {
   if (keys.KeyX && !player.grounded && isGun()) input.downShot = true;
   if (keys.KeyJ) input.turn = -1; if (keys.KeyL) input.turn = 1;
   if (mouse.active && pads.R.id === null && isGun()) input.firing = input.firing || mouse.down;
+  // TPS: the mouse (locked) / the gamepad
+  input.tpsAim = false;
+  if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; }
+  const g = readPad();
+  if (g && TPS.pad) {
+    const dt = player.dtLast || .016;
+    if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
+    camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15);
+    input.tpsAim = g.lt > .3 || g.rt > .3; if (isGun()) input.firing = g.rt > .4;
+    if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
+    if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; }
+    if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
+    if (g.hit(2)) { if (!player.grounded) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
+    if (g.hit(11) && player.grounded) input.slide = true;
+    if (g.hit(3) || g.hit(5) || g.hit(15)) swapTo(wpn + 1); if (g.hit(4) || g.hit(14)) swapTo(wpn - 1);
+    if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
+  }
+  TPS.on = TPS.lock || TPS.pad; xhair.classList.toggle('on', TPS.on && !selecting);
 }
 
 // ---------------------------------------------------------------- player
@@ -2940,7 +2984,10 @@ function update(dt) {
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
-  else if (mouse.active && pads.R.id === null && pads.L.id === null) {
+  else if (TPS.on && input.tpsAim) { // aim at the point the crosshair covers TPS.aimD m out
+    camera.getWorldDirection(_v); _v.multiplyScalar(TPS.aimD).add(camera.position); aimW.set(_v.x - P.pos.x, 0, _v.z - P.pos.z);
+    if (aimW.lengthSq() > .01) { aimW.normalize(); aimNow = true; } }
+  else if (mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null) {
     raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
     plane.set(new THREE.Vector3(0, 1, 0), -(P.pos.y + 1.3));
     const hit = raycaster.ray.intersectPlane(plane, _v);
@@ -3215,9 +3262,16 @@ function update(dt) {
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z;
   camPos.copy(camLook).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
+  TPS.k = damp(TPS.k || 0, TPS.on && !selecting ? 1 : 0, 6, dt);
+  if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
+    const cp = Math.cos(TPS.pitch), sp = Math.sin(TPS.pitch);
+    _t.set(P.pos.x, P.pos.y + TPS.hgt, P.pos.z).addScaledVector(camR, TPS.side);
+    _k.copy(_t).addScaledVector(camF, -TPS.dist * cp).add(_cc.set(0, TPS.dist * sp, 0));
+    camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
+  }
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
-  camera.lookAt(_v.copy(camLook).addScaledVector(camF, CAM.ahead * z));
+  _v.copy(camLook).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); camera.lookAt(_v);
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
     P.yaw = SEL.yaw; selRoot.rotation.y = SEL.yaw;
@@ -3366,7 +3420,7 @@ lookSet(LOOK.mode);
   vol.addEventListener('input', () => setVol(+vol.value));
   document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
