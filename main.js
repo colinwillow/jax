@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 92;
+const BUILD = 93;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1980,9 +1980,14 @@ function loadChar(def) {
       if (o.isBone && /(Left|Right)UpLeg$/.test(o.name)) rec[o.name.includes('Left') ? 'upL' : 'upR'] = o;
       if (o.isBone && /weapon_root_right$/.test(o.name)) rec.wR = o;
       if (o.isBone && /weapon_root_left$/.test(o.name)) rec.wL = o;
+      if (o.isBone && /Head$/.test(o.name)) rec.head = o;
       { const m = o.isBone && o.name.match(/ribbon_([a-z])_(\d)$/); if (m) { rec.rib = rec.rib || {}; (rec.rib[m[1]] = rec.rib[m[1]] || [])[+m[2]] = o; } }
       if (o.isBone) { const m = o.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) rec.B[m[1] + m[2]] = o; }
     });
+    // (build 93, his: "on Jax the guns point backwards or are not in his hands") JAX'S weapon_root_right came out of his rig turned the
+    // other way round the hand (+90 deg about the hand's Z where hers is -90 -- measured, work/rigmeasure.mjs). Every gun is authored in
+    // HER joint's frame, so his joint is held at her hand-relative transform, every frame after the mixer (WFIX).
+    if (rec.wR && def.id === 'jax') rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(.0081, .0527, .0009) };
     // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
     if (rec.wR) { // a rig with WEAPON BONES: the pickaxe sits on weapon_root_right as authored (handle along the bone, out of the fist)
       rec.scene.updateMatrixWorld(true);
@@ -2253,6 +2258,7 @@ const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 13, tuck: 16, sea
 const COMBAT = { hold: 1.4 };
 // (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
 // his pose she BREATHES instead: a slow chest rise, POSE.breath rad at POSE.breathT s, fading out as she speeds up)
+const POSTURE = { back: .14, head: .5 }; const _ID = new THREE.Quaternion();
 const POSE = { add: .55, breath: .012, breathT: 3.6, addPistol: ['p_run', 'p_runb', 'p_strl', 'p_strr'], addRpg: ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr'] }; // seconds he keeps his aim facing after letting go of the aim
 // the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
 const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned down (his, build 47: 'way too high')
@@ -2370,8 +2376,20 @@ function animate(dt, moveLocal, speed01) {
   if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
   mixer.update(0);
   if (rc && rc.spineRest) for (const e of rc.spineRest) { e[1].copy(e[0].quaternion); e[2].copy(e[0].position); } // remember the clip pose, before any procedural edit
+  if (rc && rc.wFix) { rc.wR.quaternion.copy(rc.wFix.q); rc.wR.position.copy(rc.wFix.p); }
   if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);
     rc.spine.rotateX(br * .4); spine2.rotateX(br * .6); rc.spine.updateMatrixWorld(true); }
+  // POSTURE (build 93, his: "when she runs she bends over a little... the torso and head just bob instead of staying up"): with a gun pose
+  // over the run, the run's additive layer tips her chest forward. Lean the spine BACK by POSTURE.back x speed (split over Spine / Spine1,
+  // about her right axis), then take POSTURE.head of the head's remaining tilt off vertical out (pitch + roll only, so it still nods a little).
+  if (rc && rc.spine && rc.spine1 && P.posed) {
+    P.postK = damp(P.postK || 0, speed01, 6, dt); const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw));
+    if (P.postK > .01) for (const b of [rc.spine, rc.spine1]) { _dq.setFromAxisAngle(ax, POSTURE.back * P.postK / 2); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
+      b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
+    if (rc.head && P.postK > .01) { rc.head.getWorldQuaternion(_wq); const up = _b.set(0, 1, 0).applyQuaternion(_wq);
+      _dq.setFromUnitVectors(up, _up); _dq.slerp(_ID, 1 - POSTURE.head * P.postK); rc.head.parent.getWorldQuaternion(_pq);
+      rc.head.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); rc.head.updateMatrixWorld(true); }
+  }
   // CHEST TO THE AIM (build 33): Mixamo's "running strafe" clips turn the HIPS ~77 deg into the run, and the rifle torso only takes part
   // of that back -- so strafing left his chest faced left. Measure the hips' turn off his facing (smoothed, so the run's own sway
   // stays) and twist the spine back by it while the launcher is held up.
@@ -2624,7 +2642,8 @@ function rpgHold(right, fwd) {
 // pulls it off her leg). Her pistol pack drives the upper body (PISMAP); a swap to or from it is a REACH DOWN to the holster -- two-bone IK
 // on the right arm, out and back to the thigh and up again over the swap's ~.6 s, the gun changing hands at the bottom.
 const HOLSTER = { down: .3, out: .045, fwd: -.01 }; // at her thigh strap
-const PISTOL = { fwd: new THREE.Vector3(0, 0, 1), glb: false, cd: .15, speed: 70, life: .6, dmg: 1, assist: 6 * Math.PI / 180, range: 30, muzzle: new THREE.Vector3(0, .055, .2),
+const PISTOL = { fwd: new THREE.Vector3(0, 0, 1), glb: false, cd: .15, speed: 70, life: .6, dmg: 1, assist: 6 * Math.PI / 180, range: 30, assistR: 60, // (build 93, his: far away the shots and rockets went over the barrels -- the vertical assist stopped at 30 m)
+  muzzle: new THREE.Vector3(0, .055, .2),
   grip: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))) };
 const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, centred on the fist
 {
@@ -2774,12 +2793,12 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 function aimY(from, dir) {
   const P = player; let best = null, bd = Infinity;
   for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
   // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
   let ty = best ? best.pos.y + .75 : 0;
   for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
   if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
