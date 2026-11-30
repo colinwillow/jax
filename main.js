@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 138;
+const BUILD = 139;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1823,7 +1823,7 @@ function kasaDie(K, push) {
   for (const o of [K.body, ...K.rocks.filter(r => r.alive).map(r => r.m), ...K.cloth, ...K.flames.map(f => f.m)]) { if (!o) continue;
     scene.attach(o); const p = o.position, d = p.clone().sub(c); d.y = Math.max(d.y, 0); const sp = o === K.body ? 1.5 : rand(4, 8);
     K.dead.push({ o, v: d.normalize().multiplyScalar(sp).add(new THREE.Vector3(0, rand(2, 5), 0)), w: new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), t: 0, flame: K.flames.some(f => f.m === o) }); }
-  scene.remove(K.root); K.deadT = 0;
+  scene.remove(K.root); K.deadT = 0; dropGreen(c.clone()); // (build 139) the POWER OF GREEN comes out of him
 }
 function kasaBolt(K) {
   const p = K.root.position.clone().add(new THREE.Vector3(0, .62 * KASA.S, 0)), aim = player.pos.clone().add(new THREE.Vector3(0, 1, 0)).sub(p).normalize();
@@ -1979,6 +1979,59 @@ function updateWasps(dt) {
     W.G.pos.set(r.x, r.y - .5, r.z);
   }
   buzzTick(near, angry);
+}
+// POWER OF GREEN (his models/powerups/powerup_green.glb, build 139: "the thing that comes out of him [the Kasa]... make the part with the
+// green inside clear GLASS and put a swirly thing inside"): split in Blender (tools/split_green.py) into body / glass / tassel_L/R.
+//  * the GLASS: clear -- a fresnel shader, almost invisible face-on, bright green-white at its edges, a vertical highlight that slides round
+//  * inside it, the SWIRL: two helix bands of green energy twisting up through the cylinder + a turbulent core column (own shader, additive)
+//  * green spark-sheet wisps rising inside, a soft green light, the brass lantern bobs + turns, the tassels sway; picked up = a green burst.
+// It drops from a dying Kasa. Its POWER for now: the PLASMA charges (placeholder until he names what green does).
+const GREENP = { file: './models/powerups/powerup_green_parts.glb', S: 1.15, glassR: .124, glassY: [.257, .652] };
+let GREENGLB = null; const GREENS = [];
+const GLASS_FS = `uniform float uT; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+  void main() { vec3 n = normalize(vN); float f = 1. - abs(dot(n, vV)); float fr = pow(f, 3.);
+    float ang = atan(vP.z, vP.x); float hl = pow(max(0., cos(ang - uT * .6)), 40.) + .5 * pow(max(0., cos(ang - uT * .6 + 2.4)), 60.);
+    vec3 c = vec3(.6, 1.4, .8) * fr * 1.4 + vec3(1.6, 2.2, 1.7) * hl * .6; gl_FragColor = vec4(c, clamp(fr * .8 + hl * .5 + .03, 0., 1.)); }`;
+const SWIRL_VS = `varying vec2 vU; varying vec3 vN; varying vec3 vV; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const SWIRL_FS = `uniform float uT; uniform float uK; varying vec2 vU; varying vec3 vN; varying vec3 vV;
+  void main() { float a = vU.x * 6.2832, y = vU.y;
+    float b1 = pow(max(0., cos(a * 2. - y * 9. + uT * 3.2)), 10.), b2 = pow(max(0., cos(a * 3. + y * 7. - uT * 2.3 + 1.)), 14.);
+    float turb = .5 + .5 * sin(a * 5. + y * 13. - uT * 4. + sin(y * 6. + uT) * 2.);
+    float edge = smoothstep(0., .12, y) * smoothstep(1., .88, y), side = .4 + .6 * abs(dot(normalize(vN), vV));
+    vec3 c = vec3(.25, 1.6, .55) * (b1 * 1.2 + b2 * .9) + vec3(.1, .7, .3) * turb * .35;
+    gl_FragColor = vec4(c * edge * side * uK, 1.); }`;
+const CORECOL_FS = `uniform float uT; uniform float uK; varying vec2 vU; varying vec3 vN; varying vec3 vV;
+  void main() { float y = vU.y; float s = .5 + .5 * sin(y * 20. - uT * 6.); float f = abs(dot(normalize(vN), vV));
+    gl_FragColor = vec4(vec3(.7, 2.2, 1.) * pow(f, 2.) * (.6 + .4 * s) * smoothstep(0., .15, y) * smoothstep(1., .85, y) * uK, 1.); }`;
+function dropGreen(p) {
+  if (!GREENGLB) { gltfLoader.load(GREENP.file + '?v=' + BUILD, g => { GREENGLB = g; dropGreen(p); }, undefined, e => console.warn('green', e)); return; }
+  const g = new THREE.Group(), m = GREENGLB.scene.clone(true), S = GREENP.S, U = { uT: { value: 0 }, uK: { value: 1 } }; m.scale.setScalar(S); g.add(m);
+  const T = {}; m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; T[o.name] = o;
+    if (o.name === 'glass') { o.material = new THREE.ShaderMaterial({ uniforms: U, vertexShader: CRYSTAL_VS, fragmentShader: GLASS_FS, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); o.renderOrder = 3; }
+    else { o.material = o.material.clone(); glowPatch(o.material, { kC: 1.1, vC: .45 }); } });
+  const [y0, y1] = GREENP.glassY, h = y1 - y0, r = GREENP.glassR;
+  const sw = new THREE.Mesh(new THREE.CylinderGeometry(r * .82, r * .82, h * .96, 24, 1, true), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SWIRL_VS, fragmentShader: SWIRL_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+  sw.position.y = (y0 + y1) / 2; sw.renderOrder = 2; m.add(sw);
+  const cc = new THREE.Mesh(new THREE.CylinderGeometry(r * .22, r * .22, h * .9, 12, 1, true), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SWIRL_VS, fragmentShader: CORECOL_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  cc.position.y = (y0 + y1) / 2; cc.renderOrder = 2; m.add(cc);
+  const light = new THREE.PointLight(0x50ff90, 0, 6, 1.6); light.position.y = .45 * S; g.add(light);
+  const tq = {}; for (const k of ['tassel_L', 'tassel_R']) if (T[k]) tq[k] = T[k].quaternion.clone();
+  g.position.copy(p); scene.add(g); GREENS.push({ g, m, T, tq, U, sw, light, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
+}
+function updateGreens(dt) { const P = player;
+  for (let i = GREENS.length - 1; i >= 0; i--) { const C = GREENS[i], g = C.g; C.t += dt; const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + .45;
+    if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true;
+        for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 3.5, rand(.2, 1.2), Math.cos(a) * 3.5), rand(.5, .8), rand(.3, .5), 8 + (q % 4), [.5, 1.6, .7], { drag: 2.5, rise: -4 }); } } }
+    else g.position.y = fl + .12 + Math.sin(C.t * 2) * .1;
+    C.U.uT.value = C.t; C.U.uK.value = .85 + .15 * Math.sin(C.t * 3.3); C.m.rotation.y += dt * .5; C.light.intensity = 1.4 + .5 * Math.sin(C.t * 3.3);
+    for (const k in C.tq) C.T[k].quaternion.copy(C.tq[k]).multiply(_wsq.setFromAxisAngle(_wsx, .18 * Math.sin(C.t * 2.4 + (k === 'tassel_L' ? 0 : 1.3))));
+    if (Math.random() < .35) { const a = rand(0, 6.283), rr = rand(0, GREENP.glassR * .7 * GREENP.S), y = g.position.y + GREENP.glassY[0] * GREENP.S;
+      spark(new THREE.Vector3(g.position.x + Math.cos(a) * rr, y, g.position.z + Math.sin(a) * rr), new THREE.Vector3(0, rand(.25, .5), 0), rand(.8, 1.2), rand(.08, .15), 4 + Math.floor(rand(0, 4)), [.45, 1.7, .7], { drag: .2 }); }
+    if (Math.random() < .15) spark(g.position.clone().add(new THREE.Vector3(rand(-.5, .5), rand(.1, 1.1), rand(-.5, .5))), new THREE.Vector3(0, .15, 0), rand(.4, .6), rand(.25, .5), Math.floor(rand(0, 4)), [.6, 1.8, .9], { spin: 0, tw: 25 });
+    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - .3)) < 1.6) { scene.remove(g); GREENS.splice(i, 1); setCharges('plasma');
+      for (let q = 0; q < 30; q++) spark(g.position.clone().setY(g.position.y + .5), new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.5, .9), rand(.3, .6), 8 + Math.floor(rand(0, 4)), [.5, 1.7, .8], { drag: 2, rise: -6 });
+      for (let q = 0; q < 12; q++) spark(g.position.clone().setY(g.position.y + .5), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.6, .9), rand(.7, 1.2), 12 + Math.floor(rand(0, 4)), [.4, 1.5, .6], { drag: .6 });
+      if (!sfxSet('powerup', .8, 1.1, 1.2)) sfxPickup(); shake = Math.max(shake, .15); } }
 }
 function updateGolems(dt) {
   const P = player;
@@ -4446,7 +4499,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateSparks(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateSparks(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -4650,7 +4703,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
