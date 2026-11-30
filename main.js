@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 97;
+const BUILD = 98;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3329,6 +3329,16 @@ function warmAll() {
 const SHMODE = { chars: true };
 const PERF = { on: false, n: 0, t: 0, worst: 0, fps: 0, el: null, cpu: 0, hold: 0 };
 const BENCH = { on: false }; let benchStart = () => {};
+// DYNAMIC RESOLUTION: every DRES.every s, the average frame decides -- slower than DRES.slow ms steps the ratio down, faster than DRES.fast
+// steps it up (each step resizes the render targets once, so it moves rarely and only by DRES.step)
+const DRES = { auto: true, r: 1.25, min: .9, max: 1.6, step: .125, every: 1.5, slow: 21, fast: 14.5, t: 0, n: 0, ms: 0 };
+function dresTick(ms) {
+  if (!DRES.auto || BENCH.on || selecting) { DRES.t = DRES.n = DRES.ms = 0; return; }
+  DRES.t += ms; DRES.n++; DRES.ms += ms; if (DRES.t < DRES.every * 1000) return;
+  const avg = DRES.ms / DRES.n; DRES.t = DRES.n = DRES.ms = 0;
+  const to = avg > DRES.slow ? Math.max(DRES.min, DRES.r - DRES.step) : avg < DRES.fast ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
+  if (to !== DRES.r && Math.min(devicePixelRatio, to) !== renderer.getPixelRatio()) { DRES.r = to; renderer.setPixelRatio(Math.min(devicePixelRatio, to)); renderer.setSize(innerWidth, innerHeight); } else DRES.r = to;
+}
 renderer.info.autoReset = false;
 { const st = (() => { try { return JSON.parse(localStorage.getItem('jax.perf') || '{}'); } catch (e) { return {}; } })();
   const save = () => { try { localStorage.setItem('jax.perf', JSON.stringify(st)); } catch (e) {} };
@@ -3342,12 +3352,15 @@ renderer.info.autoReset = false;
   const apply = () => {
     const was = renderer.shadowMap.enabled; renderer.shadowMap.enabled = st.shadow !== 0; SHMODE.chars = st.shadow === 2; shadowSweep();
     if (was !== renderer.shadowMap.enabled) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
-    const r = [1.75, 1.25, 1][st.res || 0]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
+    // RES (build 98, his phone's TEST: RES 1.75 19 fps / RES 1 56 fps, cpu 3-11 ms -- the GPU is filling pixels): AUTO (default) holds
+    // the frame near 60 by moving the pixel ratio between DRES.min and DRES.max; or a fixed 1.75 / 1.25 / 1
+    if (st.res === undefined) st.res = 3;
+    DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + r : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
-    if (k === 'res') st.res = ((st.res || 0) + 1) % 3;
+    if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'bench') { benchStart(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
@@ -3357,7 +3370,7 @@ renderer.info.autoReset = false;
   // THE TEST (build 96, his: "I don't really know honestly"): one tap runs five set-ups for 4 s each (1 s to settle, 3 s measured) with the
   // camera where it is, then lists the average frame time of each, and the CPU part of it (game code + issuing draws). Frame >> CPU =
   // the GPU is the limit (pixels: resolution, glow, shaders); frame ~ CPU = the code is the limit.
-  const CFG = [['AS SET', {}], ['SHADOWS OFF', { shadow: 0 }], ['GLOW OFF', { look: 0 }], ['RES 1', { res: 2 }], ['ALL OFF', { shadow: 0, look: 0, res: 2 }]];
+  const CFG = [['AS SET', {}], ['SHADOWS OFF', { shadow: 0 }], ['GLOW OFF', { look: 0 }], ['RES 1', { res: 2 }], ['RES 1.25', { res: 1 }], ['ALL OFF', { shadow: 0, look: 0, res: 2 }]];
   benchStart = () => { if (BENCH.on) return; BENCH.on = true; BENCH.i = -1; BENCH.rows = []; BENCH.saved = { ...st, look: LOOK.mode === 'korajin' ? 1 : 0 }; next(); };
   const next = () => { BENCH.i++; for (const k of Object.keys(st)) delete st[k]; Object.assign(st, BENCH.saved);
     if (BENCH.i >= CFG.length) { BENCH.on = false; apply(); PERF.el.innerHTML = '<b>TEST</b> (avg frame / cpu)<br>' + BENCH.rows.join('<br>'); PERF.hold = 8000; return; }
@@ -3367,6 +3380,7 @@ renderer.info.autoReset = false;
     if (BENCH.t >= 4500) { BENCH.rows.push(`${CFG[BENCH.i][0]}: ${Math.round(1000 * BENCH.n / BENCH.ms)} fps (${(BENCH.ms / BENCH.n).toFixed(0)} / ${(BENCH.cpu / BENCH.n).toFixed(0)} ms)`); next(); } }; }
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 function perfTick(ms, cpu) {
+  dresTick(ms);
   if (BENCH.on) { BENCH.step(ms, cpu); return; }
   if (PERF.hold > 0) { PERF.hold -= ms; return; }
   PERF.n++; PERF.t += ms; PERF.cpu += cpu; PERF.worst = Math.max(PERF.worst, ms);
@@ -3376,7 +3390,7 @@ function perfTick(ms, cpu) {
 }
 let last = performance.now();
 renderer.setAnimationLoop(() => {
-  const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
+  const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
   update(DBG.dt || dt);
   if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
