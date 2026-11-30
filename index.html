@@ -28,6 +28,9 @@
     border: 1px solid rgba(255,255,255,.22); touch-action: none; }
   #wswap .slot { width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 16px; opacity: .38; transition: opacity .12s, background .12s; }
   #wswap .slot.on { opacity: .95; background: rgba(255,255,255,.16); }
+  #wswap .slot { transition: transform .09s, opacity .09s, background .09s; }
+  #wswap.drag { background: rgba(10,14,30,.42); border-color: rgba(54,244,255,.6); }
+  #wswap .slot.hover { opacity: 1; background: rgba(54,244,255,.32); transform: scale(1.14); }
   #wswap svg { width: 30px; height: 18px; fill: #fff; stroke: #fff; }
   /* the camera toggle mirrors the weapon pill, above the left thumb */
   #cam { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34%); z-index: 6;
@@ -103,7 +106,7 @@
 </head>
 <body>
 <div id="load">POWER JACKED loading…</div>
-<div id="build">BUILD 77</div>
+<div id="build">BUILD 78</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -138,6 +141,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=77"></script>
+<script type="module" src="./main.js?v=78"></script>
 </body>
 </html>

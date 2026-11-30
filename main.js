@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 77;
+const BUILD = 78;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1423,7 +1423,7 @@ let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
-const SNDS = { shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
+const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -1514,7 +1514,25 @@ function setWeapon(i) {
   wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
   for (const el of wbtn.querySelectorAll('[data-w]')) el.classList.toggle('on', el.dataset.w === weapon());
 }
-wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); swapTo(wpn + 1); });
+// THE WEAPON SLIDER (his, build 77: "press on it and slide it up and down... a highlighted weapon... the satisfying click from Korajin's title
+// menu as it passes each weapon... slide-throw to the top or bottom"): press anywhere on the pill and drag -- the highlight follows the
+// thumb slot by slot with Korajin's tick; let go = that weapon; a quick FLING up / down throws it to the top (pistol) / bottom (grenade);
+// a plain tap on a slot picks it.
+const WSL = { fling: .9, flingMin: 18 }; let wsl = null;
+function wslot(y) { const sl = [...wbtn.querySelectorAll('[data-w]')], r = wbtn.getBoundingClientRect(); const i = Math.floor((y - r.top - 4) / ((r.height - 8) / sl.length)); return clamp(i, 0, sl.length - 1); }
+function wshow(i) { [...wbtn.querySelectorAll('[data-w]')].forEach((el, k) => el.classList.toggle('hover', k === i)); }
+wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); wbtn.setPointerCapture(e.pointerId);
+  const i = wslot(e.clientY); wsl = { id: e.pointerId, i, y0: e.clientY, hist: [[performance.now(), e.clientY]] }; wbtn.classList.add('drag'); wshow(i); sfxSet('ui', .55, 1.05, 1.15); });
+wbtn.addEventListener('pointermove', e => { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
+  wsl.hist.push([performance.now(), e.clientY]); while (wsl.hist.length > 2 && performance.now() - wsl.hist[0][0] > 90) wsl.hist.shift();
+  const i = wslot(e.clientY); if (i !== wsl.i) { sfxSet('ui', .6, i > wsl.i ? .95 : 1.15, i > wsl.i ? 1.0 : 1.2); wsl.i = i; wshow(i); } });
+function wslEnd(e) { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
+  const h = wsl.hist, now = performance.now(), a = h[0], v = (e.clientY - a[1]) / Math.max(1, now - a[0]); let i = wsl.i;
+  if (Math.abs(v) > WSL.fling && Math.abs(e.clientY - wsl.y0) > WSL.flingMin) i = v < 0 ? 0 : WEAPONS.length - 1; // the slide-throw
+  if (i !== wsl.i) { sfxSet('ui', .6, 1.2, 1.3); wshow(i); }
+  wsl = null; wbtn.classList.remove('drag'); setTimeout(() => wshow(-1), 160);
+  if (i !== wpn) swapTo(i); }
+wbtn.addEventListener('pointerup', wslEnd); wbtn.addEventListener('pointercancel', wslEnd);
 // THE SWAP: he reaches back over his shoulder (Mixamo "Grabbing Rifle From Behind The Shoulder", .38 -> 1.0 s: the hand behind the
 // shoulder, measured with tools/throwscan.py), the weapon changes at the top of the reach, and the arm plays back -- ~.6 s, upper body
 const SWAP = { from: .38, peak: 1.0, speed: 2.0 }; SWAP.half = (SWAP.peak - SWAP.from) / SWAP.speed;

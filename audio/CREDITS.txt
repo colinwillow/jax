@@ -6,3 +6,4 @@ impact_chip_a / chip_b / hit_a / knock_a.mp3  stone impacts, CC0 (from Korajin's
                       https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx , https://opengameart.org/content/80-cc0-rpg-sfx)
 impact_thud_a_1 / thud_a_2.mp3  body hits, from Korajin's audio/hit_sounds
 (build 52's two .22 shots from https://opengameart.org/content/gunshots (CC0) are replaced)
+ui_tick_1 / ui_tick_2.mp3  Korajin's menu tick -- "RPG Sound Pack" (inventory/metal-small1, 2), CC0. https://opengameart.org/content/rpg-sound-pack
