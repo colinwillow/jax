@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 73;
+const BUILD = 74;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2482,6 +2482,29 @@ function laserTouch(p) { // the first thing a laser point is inside: blocks, sol
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .45 && Math.abs(p.y - b.pos.y) < .6) return true;
   return false;
 }
+// HER HEADLAMPS (his, build 73: "two tiny lights on either side of her head, like a submarine... the light flashing around with the gun is
+// annoying"): two small glowing lenses beside her head with faint beams, and the ONE spot light between them, aimed where she faces and
+// a little down -- its heading smoothed so it sweeps, never snaps. The gun no longer carries a light; the rifle keeps its laser.
+const HLAMP = { side: .105, up: .035, fwd: .06, pitch: .26, turn: 7, I: 16, cone: 5.5 };
+const lampLensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe6f6ff).multiplyScalar(3), toneMapped: false });
+const lampHouseMat = new THREE.MeshStandardMaterial({ color: 0x2a2833, roughness: .45, metalness: .6 });
+const HLAMPS = [-1, 1].map(() => { const g = new THREE.Group();
+  const house = new THREE.Mesh(new THREE.CylinderGeometry(.022, .026, .035, 12), lampHouseMat); house.rotation.x = Math.PI / 2;
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.018, 12), lampLensMat); lens.position.z = .018;
+  const cone = new THREE.Mesh(beamGeo, beamMat); cone.scale.set(.5, .5, HLAMP.cone); cone.renderOrder = 7; cone.frustumCulled = false;
+  g.add(house, lens, cone); g.visible = false; scene.add(g); return g; });
+let headBone = null, headModel = null, lampYaw = null;
+function headLamps(dt) {
+  const P = player; if (!model || selecting) { for (const g of HLAMPS) g.visible = false; gunSpot.intensity = 0; return; }
+  if (!headBone || headModel !== model) { headBone = null; headModel = model; model.traverse(o => { if (o.isBone && /Head$/.test(o.name)) headBone = o; }); if (!headBone) return; }
+  model.updateMatrixWorld(true); headBone.getWorldPosition(_gp);
+  lampYaw = lampYaw == null ? P.yaw : lampYaw + Math.atan2(Math.sin(P.yaw - lampYaw), Math.cos(P.yaw - lampYaw)) * (1 - Math.exp(-HLAMP.turn * dt));
+  const fx = Math.sin(lampYaw), fz = Math.cos(lampYaw), rx = -fz, rz = fx, cp = Math.cos(HLAMP.pitch), sp = Math.sin(HLAMP.pitch);
+  _gd.set(fx * cp, -sp, fz * cp);
+  HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = true;
+    g.position.set(_gp.x + rx * HLAMP.side * s + fx * HLAMP.fwd, _gp.y + HLAMP.up, _gp.z + rz * HLAMP.side * s + fz * HLAMP.fwd); g.lookAt(_lp.copy(g.position).add(_gd)); });
+  gunSpot.intensity = HLAMP.I; gunSpot.position.set(_gp.x + fx * HLAMP.fwd, _gp.y + HLAMP.up, _gp.z + fz * HLAMP.fwd); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
+}
 function gunLights(dt) {
   const P = player, w = weapon(), wr = handBone(); let on = false;
   if (model && wr && !selecting) {
@@ -2489,8 +2512,7 @@ function gunLights(dt) {
     else if (w === 'pistol' && pisHome === wr && pistol.visible) { pistol.updateMatrixWorld(true); _gp.copy(PISTOL.muzzle).applyMatrix4(pistol.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
     else if (isLong() && longGun.visible && LONG[w]) { longGun.updateMatrixWorld(true); _gp.copy(LONG[w].muzzle).applyMatrix4(longGun.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
   }
-  gunSpot.intensity = on ? GLIGHT.I : 0; beam.visible = on;
-  if (on) { gunSpot.position.copy(_gp); gunSpot.target.position.copy(_gp).addScaledVector(_gd, 6); beam.position.copy(_gp); beam.lookAt(_lp.copy(_gp).add(_gd)); beam.scale.setScalar(GLIGHT.cone); }
+  beam.visible = false; // (build 74: the light moved to her headlamps)
   const las = on && w === 'rifle' && P.holdUp;
   laserCore.visible = laserHalo.visible = laserDot.visible = las;
   if (las) {
@@ -2895,7 +2917,7 @@ function update(dt) {
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(right, new THREE.Vector3(fx, 0, fz));
-    pistolDraw(right, new THREE.Vector3(fx, 0, fz)); longGunUpdate(); gunLights(dt);
+    pistolDraw(right, new THREE.Vector3(fx, 0, fz)); longGunUpdate(); gunLights(dt); headLamps(dt);
   } else { launcher.visible = false; pick.visible = false; }
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)
