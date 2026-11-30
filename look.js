@@ -13,7 +13,7 @@ export const KL = {
   // CREAMY (korajin): bloomK .32 / bloomT 1.05, vig .5, sat 1.18, warm (1.035, 1, .965), ACES at exposure 1, sharpen .28
   bloomK: .42, bloomT: 1.0, vig: .5, sat: 1.18, warm: new THREE.Vector3(1.035, 1.0, .965), sharpen: .28, exposure: 1.0,
   shade: { sky: 0xb4cbff, gnd: 0x7d8aa0, sun: 0xffdcae, fill: 0x9fc0ff }, fogCol: 0xbcd4ec,
-  on: true,
+  on: true, aa: 'FXAA', // (build 100) AA: OFF / FXAA / MSAA (4x multisampled scene target, WebGL2) / MSAA+FXAA
 };
 
 // ---------------------------------------------------------------- the material patches (one chained onBeforeCompile)
@@ -89,6 +89,8 @@ function postQuad(R) {
           vec3 cA = 0.5 * (texture2D(tD, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tD, vUv + dir * (2.0 / 3.0 - 0.5)).rgb), cB = cA * 0.5 + 0.25 * (texture2D(tD, vUv - dir * 0.5).rgb + texture2D(tD, vUv + dir * 0.5).rgb);
           float lB = L(cB); c = (lB < lMin || lB > lMax) ? cA : cB;
           if (uSh > 0.0) { float edge = clamp((lMax - lMin) * 4.0, 0.0, 1.0); c = max(c + (cM - 0.25 * (cNW + cNE + cSW + cSE)) * uSh * (1.0 - edge), 0.0); } }
+        else if (uSh > 0.0) { vec3 s4 = texture2D(tD, vUv + vec2(-1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(-1., 1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., 1.) * uPx).rgb;
+          c = max(c + (cM - 0.25 * s4) * uSh, 0.0); }   // (build 100) the sharpen without FXAA (AA OFF / MSAA)
         if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
         c *= uWarm; if (uSat != 1.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(sl), c, uSat), 0.0); }
         if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
@@ -107,8 +109,10 @@ function postQuad(R) {
 }
 export function postDraw(R, S, cam) {
   const q = postQuad(R); R.getDrawingBufferSize(q.sz); const W = q.sz.x, H = q.sz.y, ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
-  const mk = (w, h, depth) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth });
-  if (!q.rt || q.rt.width !== W || q.rt.height !== H) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true); for (const b of q.B) b.dispose(); q.B = [mk(W >> 1, H >> 1, false), mk(W >> 1, H >> 1, false)]; }
+  const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? 4 : 0;
+  const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, samples: smp });
+  if (!q.rt || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); }
+  if (!q.B.length || q.B[0].width !== W >> 1 || q.B[0].height !== H >> 1) { for (const b of q.B) b.dispose(); q.B = [mk(W >> 1, H >> 1, false), mk(W >> 1, H >> 1, false)]; }
   const prevT = R.getRenderTarget();
   R.setRenderTarget(q.rt); R.render(S, cam);
   // BLOOM: half-res bright pass, then a horizontal and a vertical blur
@@ -117,7 +121,7 @@ export function postDraw(R, S, cam) {
   q.bl.uniforms.tD.value = q.B[1].texture; q.bl.uniforms.uDir.value.set(0, 1 / (H >> 1)); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
   // the composite, to the screen (the renderer's ACES + sRGB apply here)
   const U = q.m.uniforms; q.me.material = q.m;
-  U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = 1; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
+  U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = KL.aa === 'FXAA' || KL.aa === 'MSAA+FXAA' ? 1 : 0; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
   U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure;
   R.setRenderTarget(prevT); R.render(q.s, q.cam);
 }

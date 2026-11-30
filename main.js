@@ -6,13 +6,13 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { makeGI } from './gi.js?v=99';
-import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
+import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=100';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 99;
+const BUILD = 100;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3371,7 +3371,7 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="bench">TEST (stand still 25 s)</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
     GI.setOn(st.gi !== 0); if (GI.on) GIM.t = 0;
@@ -3382,17 +3382,41 @@ renderer.info.autoReset = false;
     if (st.res === undefined) st.res = 3;
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
+    if (k === 'tune') { box.querySelector('#tune').classList.toggle('on'); return; }
     if (k === 'bench') { benchStart(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
   badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
   if (st.open) { PERF.on = true; box.classList.add('on'); }
   setTimeout(apply, 0);
+  // LOOK TUNING (build 100, his: "I want to mess with the look... all the stuff we did in KORAJIN"): every post / GI knob as a row with - and +,
+  // remembered on the phone (jax.look2). AA cycles OFF / FXAA / MSAA (4x, WebGL2) / MSAA+FXAA.
+  setTimeout(() => { // (GI is declared further down the file)
+  const TUNE = [
+    ['AA', 'aa', ['OFF', 'FXAA', 'MSAA', 'MSAA+FXAA']],
+    ['SHARPEN', 'sharpen', 0, 1, .05], ['BLOOM', 'bloomK', 0, 1.6, .05], ['BLOOM THRESH', 'bloomT', .3, 2.5, .05],
+    ['SATURATION', 'sat', .5, 1.7, .02], ['EXPOSURE', 'exposure', .5, 1.8, .02], ['VIGNETTE', 'vig', 0, 1, .05],
+    ['GI STRENGTH', 'giK', 0, 5, .1], ['GI HEIGHT', 'giH', .4, 5, .1], ['RES AUTO MAX', 'dmax', 1, 2, .125]];
+  const LDEF = { aa: KL.aa, sharpen: KL.sharpen, bloomK: KL.bloomK, bloomT: KL.bloomT, sat: KL.sat, exposure: KL.exposure, vig: KL.vig, giK: GI.K, giH: GI.U.uGiH.value, dmax: DRES.max };
+  const LT = Object.assign({}, LDEF, (() => { try { return JSON.parse(localStorage.getItem('jax.look2') || '{}'); } catch (e) { return {}; } })());
+  const lApply = () => { KL.aa = LT.aa; KL.sharpen = LT.sharpen; KL.bloomK = LT.bloomK; KL.bloomT = LT.bloomT; KL.sat = LT.sat; KL.exposure = LT.exposure; KL.vig = LT.vig;
+    GI.K = LT.giK; if (GI.on) GI.U.uGiK.value = GI.K; GI.U.uGiH.value = LT.giH; DRES.max = LT.dmax;
+    try { localStorage.setItem('jax.look2', JSON.stringify(LT)); } catch (e) {} lDraw(); };
+  const tune = box.querySelector('#tune');
+  const lDraw = () => { tune.innerHTML = TUNE.map(([n, k]) => `<div class="trow"><span>${n}</span><button data-t="${k}" data-d="-1">&minus;</button><b>${typeof LT[k] === 'number' ? +LT[k].toFixed(3) : LT[k]}</b><button data-t="${k}" data-d="1">+</button></div>`).join('') + '<button data-t="reset">RESET LOOK</button>'; };
+  tune.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); sfxSet('ui', .4, 1.1, 1.2);
+    const k = b.dataset.t; if (k === 'reset') { Object.assign(LT, LDEF); lApply(); return; }
+    const row = TUNE.find(r => r[1] === k), d = +b.dataset.d;
+    if (Array.isArray(row[2])) { const L = row[2]; LT[k] = L[(L.indexOf(LT[k]) + d + L.length) % L.length]; }
+    else LT[k] = clamp(Math.round((LT[k] + d * row[4]) / row[4]) * row[4], row[2], row[3]);
+    lApply(); });
+  lApply();
+  }, 0);
   // THE TEST (build 96, his: "I don't really know honestly"): one tap runs five set-ups for 4 s each (1 s to settle, 3 s measured) with the
   // camera where it is, then lists the average frame time of each, and the CPU part of it (game code + issuing draws). Frame >> CPU =
   // the GPU is the limit (pixels: resolution, glow, shaders); frame ~ CPU = the code is the limit.
