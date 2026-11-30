@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 133;
+const BUILD = 134;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1532,8 +1532,13 @@ function updateRobots(dt) {
     R.bv += (-R.by * 140 - R.bv * 11) * dt; R.by += R.bv * dt; R.rs.position.y = R.by;
     if (R.dying) { R.dying += dt; const u = R.dying, dd = ROBOANIM.clips.die.duration;
       if (Math.random() < .5) { const p = R.J.chest.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(rand(-1, 1), rand(-.5, 1), rand(-1, 1))); for (let q = 0; q < 5; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .35), .07, .01, 0xffffd0, 0xff8020, true, 1, 1, -12); }
-      { let lo = Infinity; for (const k in R.sec) { const S2 = R.sec[k]; if (S2.off) continue; S2.mesh.geometry.boundingSphere || S2.mesh.geometry.computeBoundingSphere(); const bs = S2.mesh.geometry.boundingSphere;
-          const c = bs.center.clone().applyMatrix4(S2.mesh.matrixWorld); lo = Math.min(lo, c.y - bs.radius * .55); }
+      // (build 134, his: "when you kill him he floats up and dies lying in the air"): the old guess (each section's bounding-sphere centre minus
+      // .55 r) sat BELOW a long section lying flat, so the settle LIFTED the body. Now: the true lowest point of everything still showing (armour
+      // sections + inner frames), from every 6th vertex in world space
+      { let lo = Infinity; R.root.updateMatrixWorld(true);
+        R.root.traverse(o => { if (!o.isMesh || !o.visible || o === R.beam || o === R.aim || !o.geometry.attributes.position) return; let vis = true; for (let q = o.parent; q && q !== R.root; q = q.parent) if (!q.visible) { vis = false; break; } if (!vis) return;
+          const pa = o.geometry.attributes.position, e = o.matrixWorld.elements, st = Math.max(1, Math.floor(pa.count / 400));
+          for (let i = 0; i < pa.count; i += st) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const wy = e[1] * x + e[5] * y + e[9] * z + e[13]; if (wy < lo) lo = wy; } });
         if (isFinite(lo)) rp.y = damp(rp.y, rp.y - (lo - groundUnder(rp.x, rp.z, rp.y + 2)), 8, dt); } // (build 120) the body SETTLES on the floor -- it never hovers
       if (u > Math.min(2.6, dd * .85)) robotDie(R, new THREE.Vector3(0, 0, 1)); continue; }
     const dx = P.pos.x - rp.x, dz = P.pos.z - rp.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), see = d < ROBOT.see && !selecting && !P.kd;
@@ -3989,7 +3994,14 @@ function update(dt) {
       // (build 106, his: "you land tilted head down... a hitch into the get-up") the last KD.flatT s of the fall eases her FLAT, so she always lands
       // lying the way the get-up clip starts
       if (P.vel.y < 0) { const gap = P.pos.y - groundUnder(P.pos.x, P.pos.z, P.pos.y + .5), nr = clamp(1 - gap / Math.max(1e-3, -P.vel.y) / KD.flatT, 0, 1); /* the last KD.flatT s before she hits */ K.tilt += (Math.PI / 2 - K.tilt) * nr * nr * (3 - 2 * nr); }
-      if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; K.res = Math.min(K.tilt, KD.tiltMax) - Math.PI / 2; P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25); sfxThud(); }
+      // (his, build 134: "I fly through the air and hit something -- it should make a noise when I hit the ground") a body-hits-ground THUD from
+      // the recorded set (Korajin's ground hits + a stone knock), louder with the impact speed, a dust skirt; and a SMACK when the flight slams
+      // her into a wall (her sideways speed collapses mid-air)
+      if (K.hsPrev !== undefined && K.hsPrev - hs > 4.5 && !P.grounded) { const w = clamp((K.hsPrev - hs) / 12, .35, 1); sfxSet('land', .7 * w, .75, .9); sfxSet('imp_knock', .6 * w, .8, 1); shake = Math.max(shake, .2 * w); }
+      K.hsPrev = hs;
+      if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; K.res = Math.min(K.tilt, KD.tiltMax) - Math.PI / 2; const w = clamp((-(K.vyPrev || 0) + (K.hsPrev || 0) * .4) / 14, .4, 1);
+        P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25 + .2 * w); sfxThud(); sfxSet('land', .75 + .25 * w, .7, .85); sfxSet('imp_knock', .45 * w, .7, .9); sfxSet('mhit', .3 * w, .6, .75); groundFx(P.pos, 'land', w); }
+      K.vyPrev = P.vel.y;
     } else { const kw = kdW(); if (K.t >= (K.back ? (kw.backTo - kw.backFrom) : (kw.bellyTo - kw.bellyFrom)) / kw.speed) P.kd = null; }
   }
   root.rotation.y = P.yaw;
@@ -4322,7 +4334,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { CAMAUTO, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { CAMAUTO, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
