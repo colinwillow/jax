@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 132;
+const BUILD = 133;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2409,6 +2409,7 @@ const player = {
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
 // back to the snappy jump (his, build 16: "I don't like the floats unless you have the jet pack") -- only the jetpack floats
 const RUN = 6.8, GRAV = 28, JUMPV = 10.2, FLIPV = 10.5, ROLLT = .5;
+const DODGE = { v: 18, floor: .45 };
 // GROUND / AIR FEEL, after Korajin's MOVE table: speed is ACCELERATED to (not lerped), with a short GATHER from a standing start; on
 // the ground the part of the velocity that is not where the stick asks dies fast (GRIP: no ice-skating round corners); a stop is a
 // hard DRAG; in the air the push is weaker and the body keeps its momentum. Falling is heavier than rising (snappy arcs, no float);
@@ -3873,7 +3874,9 @@ function update(dt) {
   // horizontal velocity
   const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN);
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
-  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(13 * Math.max(.3, P.rollT / ROLLT)); }
+  // the left-flick DODGE (his, build 133: "it's kind of short, hard to really get out of the way"): ~3.5 m -> ~5.4 m. Same .5 s roll, so the
+  // clip timing holds: a harder push (`v`) that also keeps more of its speed at the end (`floor`).
+  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); }
   if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * SLIDE.v * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * SLIDE.v * k, 20, dt); }
   else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
   else {
