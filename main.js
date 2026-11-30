@@ -9,7 +9,7 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 56;
+const BUILD = 57;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1570,7 +1570,7 @@ function seamBlend(clip, w) {
 const CHARS = [
   { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
   { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
-  { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD, poses: './models/cybergirl_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
@@ -1631,7 +1631,25 @@ function loadChar(def) {
       rec.act[name] = pair; rec.W[name] = { lo: 0, up: 0 };
     }
     rec.W.idle = { lo: 1, up: 1 };
-    RECS[def.id] = rec; ok(rec);
+    // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
+    // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
+    // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
+    const done = () => { RECS[def.id] = rec; ok(rec); };
+    if (!def.poses) { done(); return; }
+    gltfLoader.load(def.poses, pg => {
+      for (const c of pg.animations) {
+        c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name));
+        const half = (keep, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
+        const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
+        for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }
+        rec.act[c.name] = pair; rec.W[c.name] = { lo: 0, up: 0 };
+      }
+      rec.poses = { pistol: !!rec.act.pose_pistol, rpg: !!rec.act.pose_rpg }; rec.add = {}; rec.addW = {};
+      for (const n of [...POSE.addPistol, ...POSE.addRpg]) { const A = rec.act[n]; if (!A) continue;
+        const ac = THREE.AnimationUtils.makeClipAdditive(A.up.getClip().clone(), 0); ac.name = n + '|add';
+        const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0; }
+      done();
+    }, undefined, () => done());
   }, undefined, fail));
 }
 let charId = null;
@@ -1780,7 +1798,8 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
 const BLEND = { base: 9, move: 13, land: 11, getup: 20, seamIdle: .45, seamLoop: .12 };
-const COMBAT = { hold: 1.4 }; // seconds he keeps his aim facing after letting go of the aim
+const COMBAT = { hold: 1.4 };
+const POSE = { add: .55, addPistol: ['p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr'], addRpg: ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr'] }; // seconds he keeps his aim facing after letting go of the aim
 // the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
 const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned down (his, build 47: 'way too high')
 // KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
@@ -1845,6 +1864,15 @@ function animate(dt, moveLocal, speed01) {
   P.cockT = cocked ? Math.min(THROW.cock, (P.cockT || 0) + dt * THROW.windup) : 0;
   if (cocked) { for (const k in up) up[k] = 0; up.throw = 1; }
   if (swapping && !P.swapPis && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
+  // HIS POSE owns the gun hold: standing, the whole stance (legs too); moving, the upper body only, the clip's motion laid on as ADDITIVE
+  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'pistol' ? rc.poses.pistol && 'pose_pistol' : weapon() === 'rpg' ? rc.poses.rpg && 'pose_rpg' : null);
+  const addT = {};
+  if (pk && !cocked && !(swapping && !P.swapPis)) {
+    for (const k in up) if (up[k] > 0) { if (rc.add[k]) addT[k] = (addT[k] || 0) + up[k] * POSE.add; up[k] = 0; }
+    up[pk] = 1;
+    if (!over) { const st = (lo.calm || 0) + (lo.idle || 0); lo.calm = lo.idle = 0; lo[pk] = (lo[pk] || 0) + st; }
+  }
+  P.posed = !!pk; P.posedRpg = pk === 'pose_rpg';
   P.holdUp = holdUp;
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
   // BLENDS (his, build 54: "none of the animations are blending... every animation should blend the end of its sequence into the next"):
@@ -1872,6 +1900,7 @@ function animate(dt, moveLocal, speed01) {
     else if (n === 'float' || n === 'float_back' || n === 'float_belly') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
   }
+  if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
   mixer.update(0);
   // CHEST TO THE AIM (build 33): Mixamo's "running strafe" clips turn the HIPS ~77 deg into the run, and the rifle torso only takes part
   // of that back -- so strafing left his chest faced left. Measure the hips' turn off his facing (smoothed, so the run's own sway
@@ -2104,6 +2133,19 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
   const w = new THREE.Group(); w.add(sc); w.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2); w.position.copy(RPG.gripR); launcher.add(w);
   HANDK.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2); // in his hand it sits exactly as he placed it on the joint
 });
+// THE MUZZLE POINTS WHERE THE SHOTS GO (his, build 51: running, she aimed 45 deg left while the shots went straight): after the pose, measure
+// the held gun's barrel (his guns: weapon_root_right's -X) and turn the chest (spine2) back by the heading error, smoothed. Pistol in hand,
+// or his RPG pose; runs before the launcher is placed so the tube follows the hand.
+function aimChest() {
+  const P = player, wr = handBone(), dt = P.dtLast || .016;
+  const on = P.holdUp && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg);
+  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); return; }
+  model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
+  const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
+  P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt);
+  _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
+  spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
+}
 let pisHome = null;
 function pistolDraw(right, fwd) {
   const P = player, rec = RECS[charId], wr = handBone();
@@ -2120,15 +2162,6 @@ function pistolDraw(right, fwd) {
     pistol.position.set(0, 0, 0);
   }
   pistol.visible = !!home;
-  // THE MUZZLE POINTS WHERE THE BULLETS GO (his, build 51: running, she aimed 45 deg left while the shots went straight). The pistol clips
-  // turn the chest with the run; measure the barrel's heading after the pose and turn the chest (spine2) back by the difference, smoothed.
-  if (inHand && P.holdUp && spine2 && !(P.swapPis && P.swapT < SWAP.half * 2)) {
-    pistol.updateMatrixWorld(true); pistol.getWorldQuaternion(_wq); _a.copy(PISTOL.fwd).applyQuaternion(_wq);
-    const err = Math.atan2(Math.sin(Math.atan2(_a.x, _a.z) - P.yaw), Math.cos(Math.atan2(_a.x, _a.z) - P.yaw));
-    P.aimFix = damp(P.aimFix || 0, clamp(err, -1.2, 1.2), 14, P.dtLast || .016);
-    _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
-    spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
-  } else P.aimFix = damp(P.aimFix || 0, 0, 8, P.dtLast || .016);
   // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
   if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand) {
     const u = P.swapT / (SWAP.half * 2), k = Math.sin(Math.PI * Math.min(1, u * 1.15)); // a touch early so it lingers at the leg
@@ -2437,7 +2470,8 @@ function update(dt) {
     pick.visible = P.swingT < SWING.dur + .05;
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
-    P.handK = damp(P.handK || 0, P.holdUp ? 0 : 1, HANDK.rate, dt);
+    aimChest();
+    P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
       wr.getWorldQuaternion(_wq); _wq.multiply(HANDK.q);
@@ -2445,7 +2479,7 @@ function update(dt) {
       wr.getWorldPosition(_a).sub(gp);
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
-    if (launcher.visible && P.holdUp) rpgHold(right, new THREE.Vector3(fx, 0, fz));
+    if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(right, new THREE.Vector3(fx, 0, fz));
     pistolDraw(right, new THREE.Vector3(fx, 0, fz));
   } else { launcher.visible = false; pick.visible = false; }
 
