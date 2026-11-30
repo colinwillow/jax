@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 137;
+const BUILD = 138;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1475,6 +1475,34 @@ const CORES = [];
 //  * the BEAM: a camera-facing shader column 14 m tall -- a white-hot core line inside a soft cyan sheath, streaks rising up it, a
 //    flicker, fading into the sky at the top and into a soft floor glow at the bottom (no hard ring).
 //  * PARTICLES: motes spiralling up the beam, twinkles round the gem, a pulse puff from the base.
+// SPARKS (build 138, his: "generate a sprite sheet, could be kind of cool"): textures/spark_sheet.webp -- a hand-painted 4x4 sheet
+// (gpt-image-2, prompt in tools/spark_sheet_prompt.json): row 0 star glints, 1 rising wisps, 2 crystal flecks, 3 plasma ribbons, small to big.
+// One Points cloud (one draw), additive; each spark picks its cell, size, tint, spin, and fades in / out.
+const SPARKS = { n: 220 };
+{ const g = new THREE.BufferGeometry(), n = SPARKS.n;
+  for (const [k, w] of [['position', 3], ['aCell', 1], ['aSize', 1], ['aA', 1], ['aRot', 1], ['aCol', 3]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w).setUsage(THREE.DynamicDrawUsage));
+  const tex = new THREE.TextureLoader().load('./textures/spark_sheet.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uScale: { value: 600 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: `attribute float aCell; attribute float aSize; attribute float aA; attribute float aRot; attribute vec3 aCol; uniform float uScale; varying float vCell; varying float vA; varying float vRot; varying vec3 vCol;
+      void main() { vCell = aCell; vA = aA; vRot = aRot; vCol = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = aA > 0. ? aSize * uScale / -mv.z : 0.; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D uMap; varying float vCell; varying float vA; varying float vRot; varying vec3 vCol;
+      void main() { vec2 q = gl_PointCoord - .5; float c = cos(vRot), s = sin(vRot); q = vec2(c * q.x - s * q.y, s * q.x + c * q.y) + .5; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) discard;
+        float col = mod(vCell, 4.), row = floor(vCell / 4.); vec2 uv = vec2((col + q.x) / 4., 1. - (row + q.y) / 4.);
+        vec3 t = texture2D(uMap, uv).rgb; gl_FragColor = vec4(t * vCol * vA, 1.); }` });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
+  SPARKS.g = g; SPARKS.list = Array.from({ length: n }, () => ({ live: false, p: new THREE.Vector3(), v: new THREE.Vector3() })); SPARKS.head = 0; }
+function spark(p, v, life, size, cell, col = 1, o = {}) {
+  const S = SPARKS.list[SPARKS.head]; SPARKS.head = (SPARKS.head + 1) % SPARKS.n;
+  S.live = true; S.p.copy(p); S.v.copy(v); S.t = 0; S.life = life; S.size = size; S.cell = cell; S.col = typeof col === 'number' ? [col, col, col] : col;
+  S.drag = o.drag ?? 1; S.rise = o.rise ?? 0; S.spin = o.spin ?? rand(-2, 2); S.rot = rand(0, 6.28); S.grow = o.grow ?? 0; S.tw = o.tw || 0; }
+function updateSparks(dt) {
+  const g = SPARKS.g, P = g.attributes.position.array, C = g.attributes.aCell.array, Z = g.attributes.aSize.array, A = g.attributes.aA.array, R = g.attributes.aRot.array, K = g.attributes.aCol.array;
+  SPARKS.list.forEach((S, i) => { if (!S.live) { A[i] = 0; return; } S.t += dt; const u = S.t / S.life; if (u >= 1) { S.live = false; A[i] = 0; return; }
+    S.v.multiplyScalar(Math.exp(-S.drag * dt)); S.v.y += S.rise * dt; S.p.addScaledVector(S.v, dt); S.rot += S.spin * dt;
+    P[i * 3] = S.p.x; P[i * 3 + 1] = S.p.y; P[i * 3 + 2] = S.p.z; C[i] = S.cell; Z[i] = S.size * (1 + S.grow * u); R[i] = S.rot;
+    A[i] = Math.min(1, u * 8) * (1 - u) * (S.tw ? .6 + .4 * Math.sin(S.t * S.tw) : 1); K[i * 3] = S.col[0]; K[i * 3 + 1] = S.col[1]; K[i * 3 + 2] = S.col[2]; });
+  for (const k of ['position', 'aCell', 'aSize', 'aA', 'aRot', 'aCol']) g.attributes[k].needsUpdate = true;
+}
 const CORE = { beamH: 14, beamW: 1.5 };
 const CRYSTAL_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const CRYSTAL_FS = `uniform float uT; uniform float uGlow; varying vec3 vN; varying vec3 vV; varying vec3 vP;
@@ -1526,7 +1554,8 @@ function dropCore(p) {
 function updateCores(dt) { const P = player;
   for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt; const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1;
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true; C.restT = 0;
-        for (let q = 0; q < 24; q++) { const a = q / 24 * 6.283; puff(new THREE.Vector3(g.position.x, gy + .2, g.position.z), new THREE.Vector3(Math.sin(a) * 4, rand(.2, 1), Math.cos(a) * 4), .6, .25, .05, 0xe0ffff, 0x40c0ff, true, 1, 2.5); } } }
+        for (let q = 0; q < 24; q++) { const a = q / 24 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .2, g.position.z), new THREE.Vector3(Math.sin(a) * 4, rand(.2, 1.4), Math.cos(a) * 4), rand(.5, .8), rand(.35, .6), 8 + (q % 4), 1.3, { drag: 2.5, rise: -4 }); }
+        for (let q = 0; q < 4; q++) spark(g.position, new THREE.Vector3(0, 0, 0), .5, 2.2 + q * .4, q, 1.6, { spin: 0 }); } }
     else { C.restT += dt; g.position.y = fl + Math.sin(C.t * 2.2) * .1; }
     const U = C.U; U.uT.value = C.t; const pulse = .5 + .5 * Math.sin(C.t * 4); U.uGlow.value = pulse; U.uA.value = C.rest ? Math.min(1, C.restT * 1.5) : 0;
     C.gem.rotation.y += dt * 1.1; C.core.rotation.y -= dt * 2.5; C.core.scale.set(1 + .2 * pulse, 1.6 * (1 + .2 * pulse), 1 + .2 * pulse);
@@ -1537,12 +1566,14 @@ function updateCores(dt) { const P = player;
     C.beam.position.set(g.position.x, gy, g.position.z); C.beam.rotation.y = Math.atan2(camera.position.x - g.position.x, camera.position.z - g.position.z);
     C.floor.position.set(g.position.x, gy + .04, g.position.z);
     if (C.rest) { // motes spiralling up the beam, twinkles round the gem, a pulse from the base
-      if (Math.random() < .7) { const a = rand(0, 6.283), r = rand(.15, .55); puff(new THREE.Vector3(g.position.x + Math.cos(a) * r, gy + rand(0, 1.5), g.position.z + Math.sin(a) * r), new THREE.Vector3(-Math.sin(a) * 1.2, rand(2.5, 5), Math.cos(a) * 1.2), rand(1.2, 2.2), rand(.05, .1), .01, 0xe8ffff, 0x30b0ff, true, .9, .3); }
-      if (Math.random() < .3) puff(g.position.clone().add(new THREE.Vector3(rand(-.6, .6), rand(-.5, .6), rand(-.6, .6))), new THREE.Vector3(0, .3, 0), .35, .14, .01, 0xffffff, 0x80e0ff, true, 1, 1);
-      if ((C.t % 1.6) < dt) for (let q = 0; q < 12; q++) { const a = q / 12 * 6.283; puff(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 2.2, .2, Math.cos(a) * 2.2), .7, .12, .3, 0xc0f4ff, 0x2080ff, true, .6, 2); } }
+      if (Math.random() < .55) { const a = rand(0, 6.283), r = rand(.15, .5); spark(new THREE.Vector3(g.position.x + Math.cos(a) * r, gy + rand(0, 1.5), g.position.z + Math.sin(a) * r), new THREE.Vector3(-Math.sin(a) * 1.2, rand(2.5, 5), Math.cos(a) * 1.2), rand(1.4, 2.4), rand(.3, .55), 4 + Math.floor(rand(0, 4)), 1, { drag: .3, spin: rand(-.8, .8) }); }
+      if (Math.random() < .12) { const a = rand(0, 6.283); spark(new THREE.Vector3(g.position.x + Math.cos(a) * .2, gy + rand(.5, 3), g.position.z + Math.sin(a) * .2), new THREE.Vector3(0, rand(3, 5), 0), rand(1.5, 2.5), rand(.9, 1.4), 12 + Math.floor(rand(0, 4)), .8, { drag: .2, spin: rand(-1, 1), grow: .6 }); }
+      if (Math.random() < .25) spark(g.position.clone().add(new THREE.Vector3(rand(-.7, .7), rand(-.6, .7), rand(-.7, .7))), new THREE.Vector3(0, .2, 0), rand(.4, .7), rand(.5, 1.1), Math.floor(rand(0, 4)), 1.5, { spin: 0, tw: 25 });
+      if ((C.t % 1.6) < dt) for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 2.4, .3, Math.cos(a) * 2.4), .8, .45, 8 + (q % 4), 1, { drag: 1.5 }); } }
     if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - 1)) < 1.8) { scene.remove(g); scene.remove(C.beam); scene.remove(C.floor); CORES.splice(i, 1); setCharges('vortex');
-      for (let q = 0; q < 40; q++) puff(g.position.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 8), rand(-5, 5)), rand(.4, .8), .12, .02, 0xd0ffff, 0x40a0ff, true, 1, 2);
-      for (let q = 0; q < 20; q++) puff(new THREE.Vector3(g.position.x, gy + rand(0, 8), g.position.z), new THREE.Vector3(rand(-.5, .5), rand(4, 9), rand(-.5, .5)), rand(.4, .7), .2, .02, 0xe8ffff, 0x40c0ff, true, 1, 1);
+      for (let q = 0; q < 34; q++) spark(g.position, new THREE.Vector3(rand(-5, 5), rand(1, 8), rand(-5, 5)), rand(.5, .9), rand(.35, .7), 8 + Math.floor(rand(0, 4)), 1.3, { drag: 2, rise: -6 });
+      for (let q = 0; q < 16; q++) spark(new THREE.Vector3(g.position.x, gy + rand(0, 8), g.position.z), new THREE.Vector3(rand(-.5, .5), rand(5, 10), rand(-.5, .5)), rand(.5, .8), rand(.8, 1.4), 12 + Math.floor(rand(0, 4)), 1, { drag: .5 });
+      for (let q = 0; q < 6; q++) spark(g.position, new THREE.Vector3(0, 0, 0), .45, 2 + q * .5, q % 4, 1.8, { spin: 0 });
       if (!sfxSet('powerup', .8)) sfxPickup(); shake = Math.max(shake, .2); } }
 }
 function robotDie(R, push) {
@@ -4415,7 +4446,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateSparks(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -4619,7 +4650,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
