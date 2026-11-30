@@ -9,7 +9,7 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 55;
+const BUILD = 56;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -873,7 +873,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
 // Stone body + head + arms + stubby feet, glowing orange eyes. They wander, spot him inside GOLEM.see m, waddle after him and SHOVE
 // him when close. 3 HP: a blast is 3 (dead), a pickaxe hit 1. They die by SHATTERING into their own stone blocks. Home golems drop
 // back out of the sky GOLEM.respawn s later; chunk golems come and go with their chunk.
-const GOLEM = { hp: 3, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
+const GOLEM = { space: .95, hp: 3, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
 const GOLEM_HOME = [[-8, -12], [12, -12], [-18, 4], [16, 4], [2, 20], [-3, -27], [4.5, -27.5]]; // the last two guard the slice's tier
 const golems = [];
 const golemGeo = (() => {
@@ -964,6 +964,16 @@ function updateGolems(dt) {
     G.flash = Math.max(0, G.flash - dt);
     G.body.scale.setScalar(1 + G.flash * .8);
     if (G.pos.y < -20) removeGolem(G);
+  }
+  // THEY DON'T STACK INTO EACH OTHER (his, build 55): any two golems closer than GOLEM.space shove apart, half each, softly (a body width
+  // per ~.15 s), never into a wall; a tiny nudge when they sit exactly on top of each other
+  for (let a = 0; a < golems.length; a++) for (let c = a + 1; c < golems.length; c++) {
+    const A = golems[a], C = golems[c]; if (!A.alive || !C.alive || A.drop > 0 || C.drop > 0 || Math.abs(A.pos.y - C.pos.y) > 1.2) continue;
+    let dx = C.pos.x - A.pos.x, dz = C.pos.z - A.pos.z, d = Math.hypot(dx, dz);
+    if (d >= GOLEM.space) continue; if (d < 1e-3) { dx = Math.random() - .5; dz = Math.random() - .5; d = Math.hypot(dx, dz); }
+    const push = Math.min(GOLEM.space - d, 6 * dt) / 2, ux = dx / d * push, uz = dz / d * push;
+    if (!golemBlocked(A.pos.x - ux, A.pos.y, A.pos.z - uz)) { A.pos.x -= ux; A.pos.z -= uz; }
+    if (!golemBlocked(C.pos.x + ux, C.pos.y, C.pos.z + uz)) { C.pos.x += ux; C.pos.z += uz; }
   }
 }
 
@@ -2062,8 +2072,8 @@ function rpgHold(right, fwd) {
 // ---------------------------------------------------------------- THE PISTOL (his, build 50: the starting gun; it sits in a mount on her thigh and she
 // pulls it off her leg). Her pistol pack drives the upper body (PISMAP); a swap to or from it is a REACH DOWN to the holster -- two-bone IK
 // on the right arm, out and back to the thigh and up again over the swap's ~.6 s, the gun changing hands at the bottom.
-const HOLSTER = { down: .3, out: .085, fwd: -.01 }; // at her thigh strap
-const PISTOL = { cd: .15, speed: 70, life: .6, dmg: 1, assist: 12 * Math.PI / 180, range: 30, muzzle: new THREE.Vector3(0, .055, .2),
+const HOLSTER = { down: .3, out: .045, fwd: -.01 }; // at her thigh strap
+const PISTOL = { fwd: new THREE.Vector3(0, 0, 1), glb: false, cd: .15, speed: 70, life: .6, dmg: 1, assist: 12 * Math.PI / 180, range: 30, muzzle: new THREE.Vector3(0, .055, .2),
   grip: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))) };
 const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, centred on the fist
 {
@@ -2080,6 +2090,20 @@ const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, c
   box(.004, .03, .034, trim, 0, .015, .045);           // trigger guard
   pistol.traverse(o => { if (o.isMesh) o.castShadow = true; });
 }
+// HIS GUNS (build 56, from his Cinema 4D file: tools/split_guns.mjs -> models/guns/*.glb): each sits in weapon_root_right's frame, barrel
+// along the joint's -X, grip at its origin. They arrive untextured: one shared gun-metal material until he paints them.
+const gunMat = new THREE.MeshStandardMaterial({ color: 0x3b3644, roughness: .5, metalness: .45 });
+function gunModel(name, ok) { gltfLoader.load('./models/guns/' + name + '.glb?v=' + BUILD, g => { g.scene.traverse(o => { if (o.isMesh) { o.material = gunMat; o.castShadow = true; } }); ok(g.scene); }); }
+gunModel('pistol', sc => {
+  for (const c of [...pistol.children]) if (c !== muzzleFlash) pistol.remove(c);
+  pistol.add(sc); PISTOL.glb = true; PISTOL.fwd.set(-1, 0, 0); PISTOL.muzzle.set(-.245, .09, 0);
+  muzzleFlash.position.set(-.3, .09, 0); muzzleFlash.rotation.set(0, -Math.PI / 2, 0); pisHome = null; // re-seat it in hand / holster
+});
+gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.gripR): a quarter turn about Y takes the joint's -X onto +Z
+  for (const c of [...launcher.children]) if (c !== gunLight) launcher.remove(c);
+  const w = new THREE.Group(); w.add(sc); w.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2); w.position.copy(RPG.gripR); launcher.add(w);
+  HANDK.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2); // in his hand it sits exactly as he placed it on the joint
+});
 let pisHome = null;
 function pistolDraw(right, fwd) {
   const P = player, rec = RECS[charId], wr = handBone();
@@ -2089,15 +2113,17 @@ function pistolDraw(right, fwd) {
   const home = inHand ? wr : rec.holster;
   if (home && pisHome !== home) {
     home.add(pistol); pisHome = home;
-    if (inHand) { const ws = wr.getWorldScale(_a); pistol.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); pistol.quaternion.copy(PISTOL.grip); }
-    else { pistol.scale.set(1, 1, 1); pistol.quaternion.identity(); }
+    // HIS pistol (models/guns/pistol.glb) is authored IN weapon_root_right's frame: zeroed on the joint, as placed in Cinema 4D. In the thigh
+    // mount it is turned back into the mount's gun frame (barrel +Z, grip -Y) by the inverse of PISTOL.grip.
+    if (inHand) { if (PISTOL.glb) { pistol.scale.set(1, 1, 1); pistol.quaternion.identity(); } else { const ws = wr.getWorldScale(_a); pistol.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); pistol.quaternion.copy(PISTOL.grip); } }
+    else { pistol.scale.set(1, 1, 1); if (PISTOL.glb) pistol.quaternion.copy(PISTOL.grip).invert(); else pistol.quaternion.identity(); }
     pistol.position.set(0, 0, 0);
   }
   pistol.visible = !!home;
   // THE MUZZLE POINTS WHERE THE BULLETS GO (his, build 51: running, she aimed 45 deg left while the shots went straight). The pistol clips
   // turn the chest with the run; measure the barrel's heading after the pose and turn the chest (spine2) back by the difference, smoothed.
   if (inHand && P.holdUp && spine2 && !(P.swapPis && P.swapT < SWAP.half * 2)) {
-    pistol.updateMatrixWorld(true); pistol.getWorldQuaternion(_wq); _a.set(0, 0, 1).applyQuaternion(_wq);
+    pistol.updateMatrixWorld(true); pistol.getWorldQuaternion(_wq); _a.copy(PISTOL.fwd).applyQuaternion(_wq);
     const err = Math.atan2(Math.sin(Math.atan2(_a.x, _a.z) - P.yaw), Math.cos(Math.atan2(_a.x, _a.z) - P.yaw));
     P.aimFix = damp(P.aimFix || 0, clamp(err, -1.2, 1.2), 14, P.dtLast || .016);
     _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
@@ -2142,7 +2168,7 @@ function impactFx(p, dir, what) {
 function fireBullet(from, dir) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   bullets.push({ m, v: dir.clone().multiplyScalar(PISTOL.speed), age: 0 });
-  flashT = .05; muzzleFlash.rotation.z = rand(0, 6.28); muzzleFlash.scale.setScalar(rand(.8, 1.25)); flashLight.position.copy(from);
+  flashT = .05; muzzleFlash.rotation.z = rand(0, 6.28); // (rotation order XYZ: the roll happens about the flash's own barrel axis) muzzleFlash.scale.setScalar(rand(.8, 1.25)); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
   sfxPistol();
 }
