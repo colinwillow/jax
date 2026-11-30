@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 125;
+const BUILD = 126;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1840,6 +1840,32 @@ function updateRockets(dt) {
     if (b.fuse <= 0) { b.alive = false; scene.remove(b.m); explode(b.pos.clone(), 3.2, 1.35, 1, true);
       for (let i = 0; i < 6; i++) spawnDebris(b.pos.x, b.pos.y, b.pos.z, rand(-8, 8), rand(6, 14), rand(-8, 8), i % 2 ? 0xc2311f : 0x3a3a3a, rand(.15, .3), 4, 14); }
   }
+}
+
+// ---------------------------------------------------------------- FIRE (build 126, his: "borrow the fire sprites from KORAJIN so we can do actual fire in the
+// barrels"): Korajin's flame flipbook (images/fire_sprites_01 -> textures/fire_sheet.webp, 4 x 4: a tongue flares, curls and burns out over its life) on
+// ONE points system (every fire in the level = 1 draw). Every barrel burns in its open top; a lit fuse makes it ROAR; the fires light the ground (GI).
+const FLAME = { max: 700, n: 0, i: 0, rate: 16, fuseRate: 70, life: [.6, 1.0], size: [.55, .95] };
+{ const N = FLAME.max, geo = new THREE.BufferGeometry();
+  FLAME.pos = new Float32Array(N * 3); FLAME.siz = new Float32Array(N); FLAME.frm = new Float32Array(N); FLAME.alp = new Float32Array(N); FLAME.age = new Float32Array(N).fill(9); FLAME.lf = new Float32Array(N).fill(1); FLAME.vy = new Float32Array(N); FLAME.vx = new Float32Array(N); FLAME.vz = new Float32Array(N); FLAME.s0 = new Float32Array(N);
+  geo.setAttribute('position', new THREE.BufferAttribute(FLAME.pos, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(FLAME.siz, 1)); geo.setAttribute('aFrame', new THREE.BufferAttribute(FLAME.frm, 1)); geo.setAttribute('aAlpha', new THREE.BufferAttribute(FLAME.alp, 1));
+  const tex = texL.load('./textures/fire_sheet.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+  FLAME.mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uScale: { value: 600 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute float aSize, aFrame, aAlpha; varying float vF, vA; uniform float uScale; void main() { vF = aFrame; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(.1, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D uMap; varying float vF, vA; void main() { if (vA <= .001) discard; float f = floor(vF); vec2 cell = vec2(mod(f, 4.), 3. - floor(f / 4.)); vec2 uv = (cell + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 4.; vec4 c = texture2D(uMap, uv); gl_FragColor = vec4(c.rgb * c.a * vA * 2.2, c.a * vA); }' });
+  FLAME.pts = new THREE.Points(geo, FLAME.mat); FLAME.pts.frustumCulled = false; FLAME.pts.renderOrder = 5; scene.add(FLAME.pts); }
+function fireEmit(x, y, z, k = 1) { const i = FLAME.i; FLAME.i = (FLAME.i + 1) % FLAME.max;
+  FLAME.pos[i * 3] = x + rand(-.12, .12); FLAME.pos[i * 3 + 1] = y; FLAME.pos[i * 3 + 2] = z + rand(-.12, .12); FLAME.age[i] = 0; FLAME.lf[i] = rand(FLAME.life[0], FLAME.life[1]) * (.8 + .4 * k);
+  FLAME.s0[i] = rand(FLAME.size[0], FLAME.size[1]) * k; FLAME.vy[i] = rand(.7, 1.3) * (.8 + .5 * k); FLAME.vx[i] = rand(-.15, .15); FLAME.vz[i] = rand(-.15, .15); }
+function updateFire(dt) {
+  FLAME.mat.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan(camera.fov * Math.PI / 360);
+  for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(player.pos); if (d2 > 1600) continue;
+    const fuse = b.fuse >= 0, rate = fuse ? FLAME.fuseRate : FLAME.rate; b.fireAcc = (b.fireAcc || 0) + dt * rate;
+    while (b.fireAcc >= 1) { b.fireAcc--; fireEmit(b.pos.x, b.pos.y + .5, b.pos.z, fuse ? 1.6 : 1); } }
+  for (let i = 0; i < FLAME.max; i++) { if (FLAME.age[i] >= FLAME.lf[i]) { FLAME.alp[i] = 0; continue; } FLAME.age[i] += dt; const u = FLAME.age[i] / FLAME.lf[i];
+    FLAME.pos[i * 3] += FLAME.vx[i] * dt; FLAME.pos[i * 3 + 1] += FLAME.vy[i] * dt; FLAME.pos[i * 3 + 2] += FLAME.vz[i] * dt;
+    FLAME.frm[i] = Math.min(15.99, u * 16); FLAME.siz[i] = FLAME.s0[i] * (.7 + .5 * u); FLAME.alp[i] = Math.min(1, u * 8) * (1 - Math.max(0, u - .75) * 4); }
+  const g = FLAME.pts.geometry; for (const k of ['position', 'aSize', 'aFrame', 'aAlpha']) g.attributes[k].needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- grenades
@@ -3965,7 +3991,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateSteps(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -3998,6 +4024,7 @@ function giFill(F) {
     if (y < GIM.occH) F.occ(x, z, x + CELL, z + CELL); }
   for (const b of STATIC) if (b.min.y < GIM.occH && b.max.y - Math.max(b.min.y, 0) > .5 && F.inside(b.min.x, b.min.z, 400)) F.occ(b.min.x, b.min.z, b.max.x, b.max.z);
   for (const L of LAMPS) F.emit(L.pos.x, L.pos.z, .7, _gc.setHex(L.col), 2.2);
+  for (const b of barrels) if (b.alive) F.emit(b.pos.x, b.pos.z, .6, _gc.setRGB(1, .45, .12), 2.4); // (build 126) the barrel fires
   for (const C of CRYSTALS) F.emit(C.pos.x, C.pos.z, .7, _gc.setHex(C.col), 1.5);
   for (const O of ORBS) if (O.g.visible) F.emit(O.g.position.x, O.g.position.z, .5, _gc.setHex(ORB_KINDS[O.kind].a), 1.6);
   F.emit(2.45, -21.75, .45, _gc.setRGB(1, .2, .8), 2.5);   // the reactor canister
