@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 107;
+const BUILD = 108;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1662,12 +1662,16 @@ const nadeOff = new THREE.Vector2(); let nadeShown = false, nadeY = 0;
 function handPos(out) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); return out.set(P.pos.x - fz * .22 + fx * .15, P.pos.y + 1.75, P.pos.z + fx * .22 + fz * .15); }
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
-  const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && (CTRL.mode === 'orbit' ? -pads.R.y > .3 : Math.hypot(pads.R.x, pads.R.y) > .3);
+  // THE SLINGSHOT (build 108, his: "pulling DOWN on the right stick at any time throws a bomb -- inverted, the farther down the farther out, steered like
+  // pulling back a slingshot"): the right thumb held past SLING.at DOWN for SLING.wait ms (a quick flick down stays the slide / slam) shows the arc;
+  // the throw goes OPPOSITE the pull (down = ahead, down-left = ahead-right), its length = the distance; letting go throws. Any weapon in hand.
+  const R = pads.R, sling = R.id !== null && R.y > SLING.at && performance.now() - R.t0 > SLING.wait && !selecting;
+  const P = player, showPad = sling || (nadeShown && R.id !== null && Math.hypot(R.x, R.y) > SLING.keep);
   const showMouse = weapon() === 'grenade' && mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null && aimNow;
-  if (showPad) { // stick push = distance, 3 .. 18 m, eased (fine control near), and the landing point DRAGS after the thumb
-    const push = CTRL.mode === 'orbit' ? -pads.R.y : Math.hypot(pads.R.x, pads.R.y);
-    const m = Math.pow(clamp((push - .3) / .7, 0, 1), 1.4), dist = 3 + m * 15;
-    const rx = aimW.x * dist, rz = aimW.z * dist;
+  if (showPad) { // the PULL length = distance, 3 .. 18 m, eased (fine control near); the landing point DRAGS after the thumb
+    const len = Math.hypot(R.x, R.y), m = Math.pow(clamp((len - SLING.at) / (1 - SLING.at), 0, 1), 1.3), dist = SLING.min + m * (SLING.max - SLING.min);
+    _tv.copy(camR).multiplyScalar(-R.x).addScaledVector(camF, R.y); if (_tv.lengthSq() < 1e-4) _tv.copy(camF); _tv.setY(0).normalize();   // opposite the pull
+    const rx = _tv.x * dist, rz = _tv.z * dist;
     if (!nadeShown) nadeOff.set(rx, rz); else { nadeOff.x = damp(nadeOff.x, rx, NADE_SMOOTH, dt); nadeOff.y = damp(nadeOff.y, rz, NADE_SMOOTH, dt); }
     nadeTarget.set(P.pos.x + nadeOff.x, 0, P.pos.z + nadeOff.y);
   } else if (showMouse) {
@@ -1687,7 +1691,7 @@ function grenadeAim(dt, aimNow) {
   } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
   const wasShown = nadeShown; nadeShown = showPad;
   if (throwReq.z) {
-    const ok = weapon() === 'grenade' && nadeCd <= 0 && P.rollT <= 0;
+    const ok = (weapon() === 'grenade' || throwReq.z === 1) && nadeCd <= 0 && P.rollT <= 0;
     if (ok && throwReq.z === 1 && wasShown) { // the pad came off: throw exactly where the (smoothed) arc was showing
       nadeTarget.set(P.pos.x + nadeOff.x, nadeY, P.pos.z + nadeOff.y); // exactly the landing the guide showed
       P.yaw = Math.atan2(nadeOff.x, nadeOff.y);
@@ -1707,7 +1711,7 @@ function updateThrow(dt) {
   const P = player;
   const before = P.throwT; P.throwT += dt;
   const hb = handBone();
-  const show = weapon() === 'grenade' && !!hb && (nadeShown || (P.throwT < THROW.relT));
+  const show = !!hb && (nadeShown || (P.throwT < THROW.relT && !!P.nadePend));
   handNade.visible = show && !selecting;
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
@@ -1972,11 +1976,11 @@ function onUp(e) {
     if (p.id !== e.pointerId) continue;
     const dt = performance.now() - p.t0;
     const now = performance.now();
-    if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
+    if (side === 'R' && nadeShown) { throwReq.set(p.x, -p.y, 1); p.pend = null; }   // the SLINGSHOT let go: throw where the arc showed
+    else if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && Math.hypot(player.vel.x, player.vel.z) > RUN * SLIDE.minSpeed) input.slide = true; // running + swipe DOWN = the SLIDE TACKLE
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
-    else if (side === 'R' && weapon() === 'grenade' && p.max > .3 && dt > 120 && (CTRL.mode === 'twin' || nadeShown)) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
@@ -2041,12 +2045,13 @@ function readInput() {
     // up + sideways = aim while turning. Flick = pickaxe and tap = jump are unchanged.
     const rx = pads.R.x, up = -pads.R.y, ax = Math.abs(rx);
     input.turn = ax > CTRL.dead ? Math.sign(rx) * Math.pow((ax - CTRL.dead) / (1 - CTRL.dead), CTRL.curve) : 0;
+    if (pads.R.y > SLING.at || nadeShown) input.turn = 0; // (build 108) pulling the slingshot never swings the camera
     input.aiming = up > CTRL.upAt; input.aim.set(0, 1);
     if (up > FIRE.at) { if (!pads.R.outT2) pads.R.outT2 = now; } else if (up < FIRE.at - .1) pads.R.outT2 = 0;
     input.firing = up > FIRE.at && pads.R.outT2 && now - pads.R.outT2 > FIRE.wait && isGun();
     // DOWN SHOT: in the air, the stick HELD down (past FIRE.at for DOWN.wait ms -- a flick is over sooner and stays the pickaxe)
     if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
-    input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
+    input.downShot = false; // (build 108) holding the right thumb DOWN is the SLINGSHOT now; the down shot stays on X / the pad's triggers
   }
   if (keys.KeyX && !player.grounded && isGun()) input.downShot = true;
   if (keys.KeyJ) input.turn = -1; if (keys.KeyL) input.turn = 1;
@@ -2518,6 +2523,7 @@ const COMBAT = { hold: 1.4 };
 const POSTURE = { back: .14, head: .5 }; const _ID = new THREE.Quaternion();
 const POSE = { add: .55, breath: .012, breathT: 3.6, addPistol: ['p_run', 'p_runb', 'p_strl', 'p_strr'], addRpg: ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr'] }; // seconds he keeps his aim facing after letting go of the aim
 // the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
+const SLING = { at: .35, keep: .2, wait: 130, min: 3, max: 18 };
 const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned down (his, build 47: 'way too high')
 // KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
 // stands by 6.0 s (tools/lyscan.py); the back clip's head points behind him, the stomach clip's ahead (tools/headdir.py) -- which is
@@ -3856,7 +3862,7 @@ lookSet(LOOK.mode);
   vol.addEventListener('input', () => setVol(+vol.value));
   document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
