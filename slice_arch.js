@@ -36,6 +36,7 @@ function layout() {
   // 3. COURTYARD: a stone path two tiles wide, crates, a tank, a terminal, glass tubes framing the tier stair
   for (let k = 0; k < 9; k++) for (const x of [-.5, .5]) p('floor', x, 0, -38.5 + k);
   p('crates', -4.2, 0, -36.5, 0); p('crate', 4.4, 0, -33.2, 0); p('crate', 4.6, 1, -33.3, 0);
+  p('crate', 6.5, 0, -36, 1); p('crate', -6.8, 0, -33.5, 0); p('crate', -12.6, 0, -24.5, 1); p('crate', -12.9, 0, -19, 0); p('crate', -12.6, 1, -19.1, 1); p('crates', 3.4, 0, -19.6, 1);
   p('tank', 4.5, 0, -36.5); p('terminal', -3, 0, -33.2, 0); p('pipe_glass', -2.3, 0, -31, 0); p('pipe_glass', 2.3, 0, -31, 0);
   // 4. THE TIER: x -8..8, z -30..-24; the left 3 m is a 1 m TERRACE (the stair's landing), the rest 2 m. Faced with wall modules.
   for (let i = 0; i < 16; i++) { const x = -7.5 + i;
@@ -123,12 +124,13 @@ function waterfall(top, bottom, z, w) {
 // build the slice: returns { group, colliders: [[minx,miny,minz,maxx,maxy,maxz]], pads, tick(t, dt) }
 export function buildSlice() {
   const M = kitMats(), root = new THREE.Group(), live = new THREE.Group(), stat = new THREE.Group(); root.add(stat, live);
-  const colliders = [], pads = [];
+  const colliders = [], pads = [], breakables = []; // (build 116) LOOT CRATES: crates are their own props, not part of the merged skin
   for (const [id, x, y, z, r, o] of PLACE) {
     const P = KIT[id]; if (!P) continue;
     const g = kitBuild(id); g.position.set(x, y, z); g.rotation.y = r * Math.PI / 2; if (o.s) g.scale.set(...o.s);
     let anim = false; g.traverse(c => { if (c.userData.tick) anim = true; });
-    (anim ? live : stat).add(g);
+    const brk = id === 'crate' || id === 'crates';
+    (anim || brk ? live : stat).add(g);
     const sx = (o.s ? o.s[0] : 1) * P.size[0], sy = (o.s ? o.s[1] : 1) * P.size[1], sz = (o.s ? o.s[2] : 1) * P.size[2];
     const [hx, hz] = r % 2 ? [sz / 2, sx / 2] : [sx / 2, sz / 2];
     if (id === 'stairs') { // each step its own box (his step .357; risers .25), along the way the flight RISES (local -Z turned r times)
@@ -140,6 +142,7 @@ export function buildSlice() {
     if (id === 'arch') { colliders.push([x - 1.5, y, z - .5, x - 1, y + 1.7, z + .5], [x + 1, y, z - .5, x + 1.5, y + 1.7, z + .5], [x - 1.6, y + 2.45, z - .5, x + 1.6, y + 3.1, z + .5]); continue; }
     if (id === 'pad') pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22 });
     const solid = P.tags.includes('solid') || P.tags.includes('walk');
+    if (brk) { breakables.push({ id, g, box: [x - hx, y, z - hz, x + hx, y + sy, z + hz] }); continue; }
     if (solid && !['banner', 'lantern', 'pipe', 'pipe_elbow', 'pipe_tee', 'valve', 'rail'].includes(id)) colliders.push([x - hx, y, z - hz, x + hx, y + sy, z + hz]);
   }
   // the tier + terrace + tower as clean masses (the visible pieces above are the skin; these are what he stands on)
@@ -157,5 +160,5 @@ export function buildSlice() {
   for (const [mat, gs] of byMat) { const g = mergeGeometries(gs, false); gs.forEach(x => x.dispose()); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); tris += g.attributes.position.count / 3; }
   live.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; tris += (c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count) / 3; } });
   const ticks = []; live.traverse(c => { if (c.userData.tick) ticks.push(c.userData.tick); });
-  return { group: root, cells: CELLS, colliders, pads, tris: Math.round(tris), draws: byMat.size + 0, tick: (t, dt) => { for (const f of ticks) f(t, dt); } };
+  return { group: root, cells: CELLS, colliders, pads, breakables, tris: Math.round(tris), draws: byMat.size + 0, tick: (t, dt) => { for (const f of ticks) f(t, dt); } };
 }
