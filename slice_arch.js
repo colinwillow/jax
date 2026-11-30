@@ -61,10 +61,13 @@ function layout() {
   // the roof, a yellow ROOF course, GLASS windows set into the walls. Cells: a / c 0..5 across, b 0..15 up (.5 m each).
   C((a, b, c) => { const eA = a < 2 || a > 3, eC = c < 2 || c > 3;
     if (b < 2) return 'pj5';                                             // foundation
-    if (b === 15) return 'pj3'; if (b === 14 || b === 8) return 'pj2';   // roof course, trim bands: unbroken all the way round
+    if (b === 15) return a === 0 || a === 5 || c === 0 || c === 5 ? 'pj3' : 'pj0'; // roof: a yellow rim course round grey deck plates
+    if (b === 14 || b === 8) return 'pj2';                               // trim bands: unbroken all the way round
     if (eA && eC) return (a === 0 || a === 5) && (c === 0 || c === 5) ? 'pj1' : 'pj6'; // corner pillars: the light strips frame the corner edge
     if (!eA && (c === 0 || c === 5) && b >= 10 && b <= 12) return 'pj4'; // upper windows, front + back
     if (!eC && (a === 0 || a === 5) && b >= 3 && b <= 6) return 'pj4';  // lower windows, the sides
+    if (!eA && (c === 0 || c === 5) && (b === 4 || b === 5)) return 'pj7'; // vents, low on the front + back
+    if (!eC && (a === 0 || a === 5) && (b === 10 || b === 11)) return 'pj8'; // tech panels, high on the sides
     return 'pj0'; }, 0, 0, -22.5, 3, 8, 3, 'tower');
   p('rail', 0, 8, -23.85, 0, { s: [1.4, 1, 1] }); p('rail', 0, 8, -21.15, 0, { s: [1.4, 1, 1] }); p('rail', -1.35, 8, -22.5, 1, { s: [1.3, 1, 1] }); p('rail', 1.35, 8, -22.5, 1, { s: [1.3, 1, 1] });
   p('banner', -1.15, 4.6, -24.08); p('banner', 1.15, 4.6, -24.08);

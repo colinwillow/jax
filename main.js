@@ -9,9 +9,9 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
-import { buildSlice, SLICE } from './slice_arch.js?v=87';
+import { buildSlice, SLICE } from './slice_arch.js?v=88';
 
-const BUILD = 87;
+const BUILD = 88;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -244,6 +244,23 @@ addStatic(14, 2.0, -6, 3, 0.6, 3); addStatic(19, 3.6, -9, 3, 0.6, 3); addStatic(
 addStatic(6, 0.6, -14, 4, 1.2, 1.2); addStatic(-4, 0.6, -18, 1.2, 1.2, 4); addStatic(-20, 0.6, -6, 3, 1.2, 3);
 // SLICE 1, THE ARCH GATE (slice_arch.js, built from kit.js): its skin is merged meshes, its colliders plain boxes in STATIC (no mesh)
 const SL = buildSlice(); scene.add(SL.group);
+// TOWER ROOF PROPS (build 88, his modular sheet): a satellite dish and an antenna mast with a blinking magenta tip on the tower's deck (y 8).
+// Static set dressing (not cells yet). Lights would recompile every shader: the tip is an unlit HDR mesh that blinks by colour only.
+const ROOFP = { tip: null };
+{ const met = new THREE.MeshStandardMaterial({ color: 0x8a8796, roughness: .5, metalness: .4 }), dark = new THREE.MeshStandardMaterial({ color: 0x3a3844, roughness: .6, metalness: .3 });
+  const yel = new THREE.MeshStandardMaterial({ color: 0xd9a01e, roughness: .6 }), G = new THREE.Group(); G.position.set(0, 8, -22.5);
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; G.add(m); return m; };
+  // the dish: a yellow base block, a short post, a tilted bowl with a feed arm
+  add(new THREE.BoxGeometry(.5, .25, .5), yel, -.85, .125, .85); add(new THREE.CylinderGeometry(.05, .07, .55, 8), dark, -.85, .5, .85);
+  const bowl = add(new THREE.SphereGeometry(.42, 16, 6, 0, Math.PI * 2, 0, Math.PI * .38), met, -.85, .85, .85, -2.2, .6, 0); bowl.material = met.clone(); bowl.material.side = THREE.DoubleSide;
+  add(new THREE.CylinderGeometry(.015, .015, .45, 5), dark, -.85 - .12, 1.0, .85 - .1, .9, .6, 0);
+  // the mast: a lattice of three thin legs + rungs, a magenta tip
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; add(new THREE.CylinderGeometry(.018, .025, 2.2, 5), dark, .9 + Math.cos(a) * .1, 1.1, -.9 + Math.sin(a) * .1); }
+  for (let y = .4; y < 2.1; y += .45) add(new THREE.TorusGeometry(.11, .012, 4, 10), dark, .9, y, -.9, Math.PI / 2);
+  add(new THREE.CylinderGeometry(.01, .01, .6, 4), met, .9, 2.5, -.9);
+  ROOFP.tip = add(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), .9, 2.82, -.9);
+  add(new THREE.BoxGeometry(.4, .2, .4), yel, .9, .1, -.9);
+  scene.add(G); }
 for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null });
 console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL.colliders.length, 'colliders');
 
@@ -339,6 +356,12 @@ void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
   if (top < .5) {
     if (st > .5 && st < 1.5) { float r = step(abs(u.x - .5), .16), s = step(abs(u.x - .5), .075), col = step(fract(W.y * .5 + .02), .25);
       c = mix(c, c * .32, r * (1. - col)); g = CY * s * (1. - col); c = mix(c, CY * .6, s * (1. - col)); c = mix(c, grey * 1.25, col * step(.06, e)); }
+    else if (st > 7.5) { float r = step(.1, e); c = mix(c, c * .45, r);                                       // TECH: a recessed panel, a little screen + status lights
+      float scr = step(abs(u.x - .42), .2) * step(abs(u.y - .6), .13); c = mix(c, vec3(.05, .12, .16), scr); g = CY * scr * (.25 + .2 * step(.5, fract(u.y * 12. + uGT * .5)));
+      vec2 l = vec2(abs(u.x - .76), abs(u.y - .66)); float ld = step(l.x, .05) * step(l.y, .04); g += MG * ld * (.6 + .4 * step(.5, fract(uGT * .7 + W.y))); c = mix(c, MG * .5, ld);
+      float l2 = step(abs(u.x - .76), .05) * step(abs(u.y - .5), .04); g += CY * l2 * .7; }
+    else if (st > 6.5) { float r = step(.1, e); c = mix(c, c * .3, r); float sl = step(.5, fract(u.y * 6.)) * step(.13, e);   // VENT: dark grille slats
+      c = mix(c, grey * .8, sl); }
     else if (st > 5.5) { float col = step(fract(W.y * .5 + .02), .25); c = grey * mix(1.15, 1.35, col); }   // pillar body, a collar every 2 m
     else if (st > 1.5 && st < 2.5) { float r = step(abs(u.y - .5), .17), s = step(abs(u.y - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }
     else if (st > 2.5 && st < 3.5) { c = mix(yel, yel * .55, step(u.y, .14)); c = mix(c, grey, step(.72, wear) * .7); }
@@ -349,18 +372,18 @@ void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
     c = mix(c, c * 1.12, step(.06, e) * (1. - step(.12, e)));
   }
   c *= mix(.45, 1., smoothstep(.0, .035, e)); c += vec3(.06) * smoothstep(.03, .045, e) * (1. - smoothstep(.06, .08, e));   // grout + bevel highlight
-  float rv = length(q - .39); c = mix(c, grey * 1.6, (1. - smoothstep(.022, .03, rv)) * step(st, 3.5) * (1. - top * step(.5, st)));   // rivets
+  float rv = length(q - .39); c = mix(c, grey * 1.6, (1. - smoothstep(.022, .03, rv)) * (step(st, 3.5) + step(6.5, st)) * (1. - top * step(.5, st)));   // rivets
 }`;
 function pjMat(style) {
   const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12 });
-  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style };
+  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style }; sh.uniforms.uGT = GLOWU.uGT;
     sh.vertexShader = 'varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vPU = uv; vPT = objectNormal.y > .5 ? 1. : 0.; vec4 pw = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         pw = instanceMatrix * pw;
       #endif
       vPW = (modelMatrix * pw).xyz;`);
-    sh.fragmentShader = 'uniform float uStyle; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform float uStyle; uniform float uGT; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec3 pjG; { vec3 pc; pjPaint(uStyle, vPU, vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += pjG * ${PJ.glow.toFixed(2)};`); };
   m.customProgramCacheKey = () => 'pj1'; return m;
@@ -411,7 +434,7 @@ function glowPatch(m, o) {
       ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
-const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68 }; // debris / rain colour per family
+const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f }; // debris / rain colour per family
 function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell
@@ -3127,7 +3150,7 @@ function update(dt) {
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
-  updateBullets(dt); updateFlash(dt); updateOrbs(dt); GLOWU.uGT.value = clock;
+  updateBullets(dt); updateFlash(dt); updateOrbs(dt); GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
   updateThrow(dt);
   updateGrenades(dt);
