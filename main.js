@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 155;
+const BUILD = 156;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1546,6 +1546,16 @@ function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill g
   const n = Math.min(14, amt), each = amt / n;
   for (let i = 0; i < n; i++) POWER.motes.push({ p: p.clone().add(new THREE.Vector3(rand(-.4, .4), rand(0, .8), rand(-.4, .4))), v: new THREE.Vector3(rand(-4, 4), rand(2, 6), rand(-4, 4)), t: -i * .03, amt: each, big: amt > 20 });
 }
+const HOVER = { fall: 2.4, budget: 1.8, grip: 10 };
+const _bf = new THREE.Vector3();
+function bootFx(dt) { // the BOOT JETS: a little flame + sparks out of each sole, down, while she hangs or right after a jump
+  const P = player, rec = RECS[charId]; if (!rec || selecting) return; P.bootKick = Math.max(0, (P.bootKick || 0) - dt);
+  if (!rec.feetB) { rec.feetB = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.feetB.push(o); }); }
+  const k = Math.max(P.hoverK || 0, P.bootKick > 0 ? 1 : 0); if (k < .05 || P.grounded) { P.bootSnd = 0; return; }
+  for (const f of rec.feetB) { f.getWorldPosition(_bf); _bf.y -= .06;
+    if (Math.random() < .9 * k) puff(_bf, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.12, .2), .09, .02, 0xffd8f4, 0xff3ab0, true, 1, 3);
+    if (Math.random() < .35 * k) spark(_bf, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.2, .3), rand(.1, .18), Math.floor(rand(0, 4)), [1.9, .7, 1.6], { drag: 3 }); }
+  if (!P.bootSnd) { P.bootSnd = 1; sfxSet('whoosh', .18 * k + .08, 1.7, 2); } }
 function powerTick(dt) { const P = player, chest = _v.set(P.pos.x, P.pos.y + 1.1, P.pos.z);
   { const want = selecting ? 'none' : 'block'; if (powEl.style.display !== want) { powEl.style.display = want; powDraw(); } }
   for (let i = POWER.motes.length - 1; i >= 0; i--) { const M = POWER.motes[i]; M.t += dt; if (M.t < 0) continue;
@@ -4481,8 +4491,8 @@ function update(dt) {
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
-    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; CAMAUTO.jumped = true; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
+    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; CAMAUTO.jumped = true; P.bootKick = .28; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -4561,6 +4571,14 @@ function update(dt) {
   if (P.mel) meleeVel(dt);
   P.blastT -= dt;
   P.vel.y -= GRAV * dt * (P.vel.y < 0 && !JET.on ? MV.fallK : 1);
+  // THE AIR HANG (build 156, his: "in Korajin, charging an attack or shooting the bow in the air he floats -- still falling, just much slower...
+  // little boosters on the bottom of her shoes"): in the air, while she AIMS / SHOOTS or is mid-swing, her fall is capped at HOVER.fall m/s
+  // (eased in, a rise is never cut) for HOVER.budget s per airtime -- a hang, not flight. Her BOOT JETS fire under her feet while it holds,
+  // and kick on every jump / double jump (bootFx).
+  { const want = !P.grounded && !P.kd && !JET.on && (input.aiming || input.firing || P.holdUp || !!P.mel) && (P.hoverB ?? HOVER.budget) > 0;
+    if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
+    P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
+    if (P.hoverK > .02 && P.vel.y < -HOVER.fall) P.vel.y += (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt)); }
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
@@ -4789,7 +4807,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
