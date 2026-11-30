@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 112;
+const BUILD = 113;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1227,10 +1227,8 @@ function robotBuild(glb) {
     const parts = []; let at = 0; for (const g of lists[sec]) { g.computeBoundingSphere(); const n = g.attributes.position.count; parts.push({ start: at, n, c: g.boundingSphere.center.clone(), r: g.boundingSphere.radius, geo: g, hp: ROBOT.pieceHp * (.6 + g.boundingSphere.radius / ROBOT.S * 6), alive: true }); at += n; }
     const base = sec.replace(/[LR]$/, ''); R.sec[sec] = { mesh: m, hp: ROBOT.hpOf[base] || 6, off: false, j: J[sec], parts, left: parts.length };
     // (build 112) THE INNER FRAME: the same section shrunk to ROBOT.frameK round its centre, dark metal glowing hot -- hidden until its armour is shot away
-    if (ROBOT.frameHp[base]) { const fg = m.geometry.clone(); fg.computeBoundingSphere(); const c = fg.boundingSphere.center.clone(), r = fg.boundingSphere.radius;
-      fg.translate(-c.x, -c.y, -c.z); fg.scale(ROBOT.frameK, ROBOT.frameK, ROBOT.frameK); fg.translate(c.x, c.y, c.z);
-      const f = new THREE.Mesh(fg, R.frameMat || (R.frameMat = new THREE.MeshStandardMaterial({ color: 0x2b2731, roughness: .45, metalness: .7, emissive: new THREE.Color(1, .35, .1), emissiveIntensity: .35 })));
-      f.visible = false; f.castShadow = true; f.frustumCulled = false; f.userData.shKeep = 1; J[sec].add(f); Object.assign(R.sec[sec], { frame: f, fc: c, fr: r * ROBOT.frameK, fhp: ROBOT.frameHp[base], exposed: false }); } }
+    if (ROBOT.frameHp[base]) { m.geometry.computeBoundingSphere(); const c = m.geometry.boundingSphere.center.clone(), r = m.geometry.boundingSphere.radius;
+      const f = robotFrame(R, sec, base, c, r); f.visible = false; J[sec].add(f); Object.assign(R.sec[sec], { frame: f, fc: c, fr: r * ROBOT.frameK, fhp: ROBOT.frameHp[base], exposed: false }); } }
   // the EYE (a glowing slit on the head) + the laser beam + the aim line
   R.eye = new THREE.Mesh(new THREE.BoxGeometry(.32, .05, .04), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .4, .9), toneMapped: false }));
   R.eye.position.set(0, (.86 - .78) * S, .13 * S); J.head.add(R.eye);
@@ -1273,6 +1271,51 @@ function robotHurt(R, dmg, push, at) {
 }
 // THE DEATH (build 112): the chest frame gives -- the legs buckle, it slumps forward over ~1.3 s with sparks, then it blows apart
 function robotFall(R) { if (R.dying) return; R.dying = .001; R.act = null; R.beam.visible = R.aim.visible = false; sfxSet('boom', .6, .6, .7); }
+// THE INSIDES (build 113, his: "make the inner frame look like real pistons and cables"): built per section in its joint's frame, merged per material
+// (4 draws a section, only once exposed). Arms: a motor hub at the joint, a main piston (dark sleeve + chrome rod) and a slimmer twin, two looping
+// cables with hot collars. Fist: a palm hub + chrome finger rods. Head: a neck piston to a sensor block with a glowing eye. Chest: a stacked spine,
+// a glowing REACTOR CORE in a chrome cage, cable bundles to both shoulders and the hips, two diagonal support pistons.
+function robotFrame(R, sec, base, c, r) {
+  if (!R.fmat) { R.frameMat = new THREE.MeshStandardMaterial({ color: 0x34313c, roughness: .55, metalness: .5, emissive: new THREE.Color(1, .35, .1), emissiveIntensity: .05 });
+    R.fmat = { dark: R.frameMat, chrome: new THREE.MeshStandardMaterial({ color: 0xd2d6de, roughness: .3, metalness: .6 }), cable: new THREE.MeshStandardMaterial({ color: 0x1c1a20, roughness: .75, metalness: .1 }),
+      glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.1, .3), toneMapped: false }) }; }
+  const L = { dark: [], chrome: [], cable: [], glow: [] }, Y = new THREE.Vector3(0, 1, 0), S = ROBOT.S / 4.5;
+  const cyl = (k, a, b, ra, rb = ra, seg = 10) => { const d = b.clone().sub(a), len = d.length(); if (len < 1e-4) return; const g = new THREE.CylinderGeometry(rb * S, ra * S, len, seg); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); L[k].push(g); };
+  const hub = (k, p, ax, rad, w) => { const a = p.clone().addScaledVector(ax, -w / 2 * S), b = p.clone().addScaledVector(ax, w / 2 * S); cyl(k, a, b, rad, rad, 14); };
+  const tube = (k, pts, rad) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, rad * S, 6, false); L[k].push(g); };
+  const ring = (k, p, ax, rad, w) => hub(k, p, ax, rad, w);
+  const piston = (a, b, rs) => { const m = a.clone().lerp(b, .55); cyl('dark', a, m, rs * 1.6, rs * 1.5); cyl('chrome', m.clone().lerp(a, .12), b, rs * .8); ring('dark', b, b.clone().sub(a).normalize(), rs * 1.4, .08); };
+  const perp = d => { const p = new THREE.Vector3().crossVectors(d, Math.abs(d.y) > .9 ? new THREE.Vector3(1, 0, 0) : Y).normalize(); return p; };
+  const child = { shL: 'elL', elL: 'wrL', shR: 'elR', elR: 'wrR' }[sec];
+  if (base === 'sh' || base === 'el') {
+    const a = new THREE.Vector3(), b = R.J[child].position.clone(), d = b.clone().sub(a).normalize(), q = perp(d), q2 = new THREE.Vector3().crossVectors(d, q);
+    hub('dark', a, new THREE.Vector3(1, 0, 0), .13, .34); ring('glow', a, new THREE.Vector3(1, 0, 0), .135, .05);
+    piston(a.clone().addScaledVector(d, .08 * S), b.clone().addScaledVector(d, -.06 * S), .075);
+    piston(a.clone().addScaledVector(q, .14 * S).addScaledVector(d, .1 * S), b.clone().addScaledVector(q, .12 * S).addScaledVector(d, -.12 * S), .04);
+    for (const sg of [-1, 1]) { const mid = a.clone().lerp(b, .5).addScaledVector(q2, sg * .2 * S).addScaledVector(q, -.08 * S);
+      tube('cable', [a.clone().addScaledVector(q2, sg * .08 * S), mid, b.clone().addScaledVector(q2, sg * .07 * S)], .028); ring('glow', mid, d, .04, .05); }
+  } else if (base === 'wr') {
+    const a = new THREE.Vector3(), d = c.clone().normalize(), q = perp(d);
+    piston(a, c.clone().addScaledVector(d, -.05 * S), .05); hub('dark', c, q, .12, .22); ring('glow', c, q, .125, .04);
+    for (let k = -1; k <= 1; k++) cyl('chrome', c.clone().addScaledVector(q, k * .07 * S), c.clone().addScaledVector(q, k * .07 * S).addScaledVector(d, .2 * S), .022);
+  } else if (base === 'head') {
+    const a = new THREE.Vector3(); cyl('chrome', a, c.clone().addScaledVector(Y, -.06 * S), .05); cyl('dark', a, a.clone().addScaledVector(Y, .06 * S), .1);
+    const box = new THREE.BoxGeometry(.22 * S, .14 * S, .18 * S); box.translate(c.x, c.y, c.z); L.dark.push(box);
+    const eye = new THREE.BoxGeometry(.16 * S, .03 * S, .02 * S); eye.translate(c.x, c.y + .01 * S, c.z + .09 * S); L.glow.push(eye);
+    tube('cable', [new THREE.Vector3(-.06 * S, 0, -.04 * S), new THREE.Vector3(-.12 * S, c.y * .5, -.08 * S), c.clone().add(new THREE.Vector3(-.1 * S, 0, -.06 * S))], .02);
+  } else if (base === 'chest') {
+    const top = c.clone().addScaledVector(Y, .1 * S); for (let k = 0; k < 4; k++) { const y0 = -.12 * S + k * (top.y + .12 * S) / 4; cyl('dark', new THREE.Vector3(0, y0, -.05 * S), new THREE.Vector3(0, y0 + (top.y + .12 * S) / 4 * .8, -.05 * S), .09, .08); }
+    const core = c.clone(); cyl('glow', core.clone().addScaledVector(Y, -.09 * S), core.clone().addScaledVector(Y, .09 * S), .11, .11, 16);
+    for (const dy of [-.1, 0, .1]) ring('chrome', core.clone().addScaledVector(Y, dy * S), Y, .14, .025);
+    for (let k = 0; k < 4; k++) { const an = k / 4 * Math.PI * 2; cyl('chrome', core.clone().add(new THREE.Vector3(Math.cos(an) * .14 * S, -.1 * S, Math.sin(an) * .14 * S)), core.clone().add(new THREE.Vector3(Math.cos(an) * .14 * S, .1 * S, Math.sin(an) * .14 * S)), .015); }
+    for (const sh of ['shL', 'shR']) { const p = R.J[sh].position.clone(); for (const o of [-.04, .04]) tube('cable', [core.clone().add(new THREE.Vector3(0, .05 * S, o * S)), core.clone().lerp(p, .5).add(new THREE.Vector3(0, .12 * S, o * 2 * S)), p.clone().add(new THREE.Vector3(0, -.02 * S, o * S))], .03); }
+    for (const sg of [-1, 1]) { tube('cable', [core.clone().add(new THREE.Vector3(sg * .05 * S, -.08 * S, .02 * S)), new THREE.Vector3(sg * .12 * S, -.05 * S, .05 * S), new THREE.Vector3(sg * .1 * S, -.16 * S, 0)], .03);
+      piston(new THREE.Vector3(sg * .14 * S, -.1 * S, .02 * S), new THREE.Vector3(sg * .2 * S, top.y * .9, -.02 * S), .045); }
+  }
+  const G = new THREE.Group(); for (const k in L) if (L[k].length) { const geo = mergeGeometries(L[k].map(g => { const n = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(n.attributes)) if (a !== 'position' && a !== 'normal') n.deleteAttribute(a); return n; }));
+    const me = new THREE.Mesh(geo, R.fmat[k]); me.castShadow = k !== 'glow'; me.frustumCulled = false; me.userData.shKeep = 1; G.add(me); }
+  return G;
+}
 // one PIECE off: its range collapses inside the merged mesh, a copy of it flies with a spin, sparks + smoke + a metal bang
 function robotPiece(R, sec, pc, push) {
   if (!pc.alive) return; pc.alive = false; const S1 = R.sec[sec]; S1.left--;
@@ -1322,7 +1365,7 @@ function updateRobots(dt) {
     for (const H of R.holes) { H.t -= dt; if (H.t > 0) continue; H.t = rand(.05, .11); const p = H.j.getWorldPosition(new THREE.Vector3());   // SMOKING HOLES where a section was
       puff(p, new THREE.Vector3(rand(-.4, .4), rand(1.5, 2.6), rand(-.4, .4)), rand(1, 1.6), .3, 1.4, 0x3a3530, 0x161412, false, .55, .8, .5);
       if (Math.random() < .25) for (let q = 0; q < 4; q++) puff(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .05, .01, 0xffffd0, 0xff9020, true, 1, 1, -12); }
-    if (R.frameMat) R.frameMat.emissiveIntensity = damp(R.frameMat.emissiveIntensity, .35 + .15 * Math.sin(clock * 9), 6, dt);
+    if (R.frameMat) R.frameMat.emissiveIntensity = damp(R.frameMat.emissiveIntensity, .05 + .03 * Math.sin(clock * 9), 6, dt);
     if (R.dying) { R.dying += dt; const u = R.dying; // knees + hips give, the body drops and pitches forward, sparks spit, then the blast
       for (const sd of ['L', 'R']) { J['kn' + sd].rotation.x = Math.min(1.4, u * 1.6); J['hip' + sd].rotation.x = -Math.min(1.1, u * 1.2); }
       R.root.rotation.x = Math.min(1.2, u * u * .9); R.root.position.y = Math.max(groundUnder(rp.x, rp.z, rp.y + 2) - ROBOT.S * .18, R.root.position.y - dt * 1.6);
