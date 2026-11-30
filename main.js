@@ -7,8 +7,9 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
+import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 53;
+const BUILD = 54;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -239,6 +240,10 @@ addStatic(2, 5.6, 27, 6, 0.6, 3, 0x9a9488);
 addStatic(14, 2.0, -6, 3, 0.6, 3); addStatic(19, 3.6, -9, 3, 0.6, 3); addStatic(24, 5.2, -5, 3, 0.6, 3); addStatic(20, 6.8, 0, 4, 0.6, 4);
 // low cover blocks
 addStatic(6, 0.6, -14, 4, 1.2, 1.2); addStatic(-4, 0.6, -18, 1.2, 1.2, 4); addStatic(-20, 0.6, -6, 3, 1.2, 3);
+// SLICE 1, THE ARCH GATE (slice_arch.js, built from kit.js): its skin is merged meshes, its colliders plain boxes in STATIC (no mesh)
+const SL = buildSlice(); scene.add(SL.group);
+for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null });
+console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL.colliders.length, 'colliders');
 
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
@@ -371,13 +376,14 @@ function buildLevel() {
   buildBox(22, 0, 22, 7, 5, 7, stone, { hollow: true, door: { w: 3, h: 6 } });
   for (const [x, z] of [[22, 22], [27.5, 22], [22, 27.5], [27.5, 27.5]]) buildBox(x, 5, z, 1.5, 1, 1.5, stone);
   // the pillar row on the hop pads' line
-  for (let p = 0; p < 5; p++) buildBox(4 + p * 3, 0, -24, 1, 5, 1, concrete);
+  for (let p = 0; p < 5; p++) buildBox(10 + p * 3, 0, -17, 1, 5, 1, concrete); // (moved off the arch-gate slice, build 54)
   // a crate on top of the static summit (rests on unbreakable ground)
   buildBox(-15, 9, 26, 1.5, 1.5, 1.5, wood);
   recording = false;
   cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
   // barrels
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
+  addBarrel(6, -27.6, 2); // on the slice's tier
   for (const G of [...golems]) removeGolem(G);
   for (const [x, z] of GOLEM_HOME) { const G = addGolem(x, z, 0); G.home = [x, z]; }
   for (const L of [...LAMPS]) if (L.home) removeLamp(L);
@@ -868,7 +874,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
 // him when close. 3 HP: a blast is 3 (dead), a pickaxe hit 1. They die by SHATTERING into their own stone blocks. Home golems drop
 // back out of the sky GOLEM.respawn s later; chunk golems come and go with their chunk.
 const GOLEM = { hp: 3, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
-const GOLEM_HOME = [[-8, -12], [12, -16], [-18, 4], [16, 4], [2, 20], [-2, -28]];
+const GOLEM_HOME = [[-8, -12], [12, -12], [-18, 4], [16, 4], [2, 20], [-3, -27], [4.5, -27.5]]; // the last two guard the slice's tier
 const golems = [];
 const golemGeo = (() => {
   const part = (w, h, d, x, y, z, col) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -1415,7 +1421,7 @@ function readInput() {
 
 // ---------------------------------------------------------------- player
 const player = {
-  pos: new THREE.Vector3(0, 0, -6), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
+  pos: new THREE.Vector3(...SLICE.spawn), vel: new THREE.Vector3(), yaw: 0, grounded: true, air: 0, jumps: 0,
   rollT: 0, dashes: 0, slideT: 0, slideDir: new THREE.Vector3(), frollT: 0, hitT: 0, hitN: 0, stillT: 0, kd: null, swapT: 9, swapTo: 0, combatT: 0, combatYaw: 0, throwT: 9, cockT: 0, nadePend: null, pushT: 0, jumpBuf: 0, jumpSide: null, jumpAt: 0, restUp: 1, swingT: 9, swingN: 0, swingHit: true, swingDir: new THREE.Vector3(), rollDir: new THREE.Vector3(), fireCd: 0, recoil: 0, blastT: 0, flipT: 9, jumpT: 9, landT: 9,
 };
 const HALF = .32, HEIGHT = 1.7, STEP = .55;
@@ -2255,7 +2261,13 @@ function update(dt) {
   if (!P.grounded) P.lastVy = P.vel.y;
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; } else P.air += dt;
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
-  if (P.pos.y < -20) { P.pos.set(0, 4, -6); P.vel.set(0, 0, 0); }
+  if (P.pos.y < -20) { P.pos.set(SLICE.spawn[0], 4, SLICE.spawn[2]); P.vel.set(0, 0, 0); }
+  // the slice's JUMP PAD: standing on it throws him up beside the tower (onto the 8 m lookout)
+  for (const pd of SL.pads) if (P.grounded && !P.kd && P.pos.x > pd.x0 && P.pos.x < pd.x1 && P.pos.z > pd.z0 && P.pos.z < pd.z1 && Math.abs(P.pos.y - pd.top) < .2) {
+    P.vel.y = SLICE.padV; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; P.flipT = 0; sfxLaunch();
+    for (let q = 0; q < 10; q++) puff(new THREE.Vector3(P.pos.x + rand(-.4, .4), pd.top + .05, P.pos.z + rand(-.4, .4)), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5);
+  }
+  SL.tick(clock, dt);
 
   // fire
   P.fireCd -= dt;

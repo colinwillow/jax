@@ -123,6 +123,9 @@ def('stone', 'STONE BLOCK', 'blocks', [1, 1, 1], ['solid', 'walk', 'breakable'],
 def('stone_moss', 'MOSSY STONE', 'blocks', [1, 1, 1], ['solid', 'walk', 'breakable'], M => { const G = new THREE.Group(); cells(G, M.stoneMoss, 0, 0, 0, [2, 2, 2], .02, 5);
   for (let i = 0; i < 5; i++) B(G, .18 + i * .03, .05, .12, M.stoneMoss, -.3 + i * .15, 1.0, (i % 2 ? .2 : -.15), .02); return G; });
 def('tile', 'TILED BLOCK', 'blocks', [1, 1, 1], ['solid', 'walk', 'breakable'], M => { const G = new THREE.Group(); cells(G, M.tile, 0, 0, 0, [2, 2, 2], .004, 3); return G; });
+// CHEAP MASSES (for the bulk of a tower / tier: one chamfered block, ~60 tris, where the 2x2x2 coursing would cost 8x)
+def('stone_big', 'STONE (ONE PIECE)', 'blocks', [1, 1, 1], ['solid', 'walk'], M => { const G = new THREE.Group(); B(G, .98, .98, .98, M.stone, 0, .5, 0, .06); return G; });
+def('slab', 'SLAB', 'floors', [1, .25, 1], ['walk'], M => { const G = new THREE.Group(); B(G, .98, .24, .98, M.tile, 0, .12, 0, .035); return G; });
 def('metal', 'METAL PANEL', 'blocks', [1, 1, 1], ['solid', 'walk'], M => { const G = new THREE.Group();
   B(G, .96, .96, .96, M.orange, 0, .5, 0, .05);
   for (const z of [-1, 1]) { B(G, .7, .04, .02, M.dark, 0, .5, z * .485, .01); B(G, .04, .7, .02, M.dark, 0, .5, z * .485, .01); }
