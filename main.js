@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 65;
+const BUILD = 66;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1618,7 +1618,9 @@ const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 
   // his own Mixamo set (the cyber girl; other characters fall back where a clip is missing)
   'walk', 'jog', 'float_back', 'float_belly', 'slide', 'hitback', 'hithead1', 'hithead2', 'fallroll', 'idle2',
   // her PISTOL pack (upper body only): idle, run, run backward, strafe left / right
-  'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr'];
+  'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr',
+  // Korajin's held poses for the code-driven air flips (from his heroine): the tuck, and the opening before a landing
+  'tuck', 'flip_open'];
 // TWO LAYERS (his: "torso up and then legs down"): every clip is split into a LOWER action (hips + legs) and an UPPER one (spine and up).
 // The rifle clips only ever drive the UPPER body -- their legs waddle -- and plain runs (legs_*) drive the legs. In the air the legs
 // FLOAT (Mixamo "Floating"); the upper body floats too unless he is aiming / shooting, when it holds the RPG.
@@ -1929,7 +1931,7 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
 const LOCO = { on0: .015, on1: .06, minMove: .2 }; // moveW ramps fully on between on0..on1 of top speed; the slowest move is minMove x RUN (~1.4 m/s, a walk)
-const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 13, seamIdle: .6, seamLoop: .1 };
+const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 13, tuck: 16, seamIdle: .6, seamLoop: .1 };
 const COMBAT = { hold: 1.4 };
 // (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
 // his pose she BREATHES instead: a slow chest rise, POSE.breath rad at POSE.breathT s, fading out as she speeds up)
@@ -1958,6 +1960,7 @@ function animate(dt, moveLocal, speed01) {
   if (P.kd) { if (P.kd.ph === 'fly') over = act.float_back ? (P.kd.back ? 'float_back' : 'float_belly') : 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? kw.backFrom : kw.bellyFrom) + P.kd.t * kw.speed; } }
   else if (P.slideT > 0) { over = act.slide ? 'slide' : 'roll'; overT = act.slide ? SLIDE.from + (SLIDE.dur - P.slideT) * SLIDE.speed : (SLIDE.dur - P.slideT) * 1.6; }
   else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // the dive: pickaxe raised overhead
+  else if (P.aflip && act.tuck) { over = P.aflip.settle && act.flip_open ? 'flip_open' : 'tuck'; overT = 0; }
   else if (P.frollT > 0 && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
   else if (P.hitT > 0 && act.hithead1 && P.grounded) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
@@ -1976,7 +1979,7 @@ function animate(dt, moveLocal, speed01) {
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
   const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing || P.downT > 0); // (his, build 58: the moment the thumb leaves the right stick she runs free)
-  const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
@@ -2018,7 +2021,7 @@ function animate(dt, moveLocal, speed01) {
   // BLENDS (his, build 54: "none of the animations are blending... every animation should blend the end of its sequence into the next"):
   // the rates were 24-45 (a ~.05-.1 s near-cut); now every change is a crossfade of ~.2-.3 s (damp rate k: ~95% at 3/k s). Entering a
   // fast move (roll, swing, flip, hit) is a touch quicker so it still answers the thumb; the get-ups stay quick (the body is already lying)
-  const rate = over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' ? BLEND.move
+  const rate = over === 'tuck' || over === 'flip_open' ? BLEND.tuck : over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' ? BLEND.move
     : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
   let sl = 0, su = 0;
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
@@ -2113,6 +2116,39 @@ const pick = new THREE.Group();
   pick.add(handle, headM, tipA, tipB);
   pick.traverse(o => { if (o.isMesh) o.castShadow = true; });
   pick.visible = false;
+}
+// ---------------------------------------------------------------- THE AIR FLIPS (his, build 65: Korajin's -- "when you double jump he just
+// keeps flipping until he hits the ground... move the left stick and he does crazy front flips, side flips... and while aiming, flick the
+// left stick: side flip left / right, front flip, backflip, always pointing forward"). Ported from Korajin's AFLIP: the body holds his
+// TUCK pose while CODE turns her about her middle (any axis); the turn keeps going while she is airborne and, AFLIP.settle s before she
+// lands, finishes on the nearest whole turn so she touches down upright. The stick picks the axis; another flick that way adds a turn;
+// circling the left stick spins her faster.
+const AFLIP = { rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
+function flipStart(d, P = player) { // d: a world direction on the ground (null = a front flip)
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = 'x', sg = 1;
+  if (d && d.lengthSq() > .01) { const fw = d.x * fx + d.z * fz, lf = d.x * fz - d.z * fx; // +lf = toward her LEFT (+X)
+    if (Math.abs(fw) >= Math.abs(lf)) { ax = 'x'; sg = fw >= 0 ? 1 : -1; } else { ax = 'z'; sg = lf > 0 ? -1 : 1; } }
+  if (P.aflip && P.aflip.ax === ax && Math.sign(P.aflip.w) === sg && !P.aflip.settle) { P.aflip.w += sg * AFLIP.more; return; } // another flick the same way: more turn
+  if (P.aflip && !P.aflip.settle) P.aflip.th = Math.round(P.aflip.th / 6.283) * 6.283; // a new axis starts from upright-ish
+  P.aflip = { ax, th: 0, w: sg * AFLIP.rate, settle: 0, tgt: 0, la: null };
+  P.flipT = 9; sfxWhoosh();
+}
+function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, ground AND blocks
+  let top = groundUnder(x, z, y);
+  for (let j = Math.floor(y / CELL); j >= 0 && (j + 1) * CELL > top; j--) if (cellAt(x, (j + .5) * CELL, z)) { top = Math.max(top, (j + 1) * CELL); break; }
+  return top;
+}
+function flipStep(dt) {
+  const P = player, F = P.aflip; if (!F) return;
+  if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; return; }
+  const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
+  const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands
+  const mv = input.move, mag = Math.hypot(mv.x, mv.y), la = Math.atan2(mv.x, mv.y);
+  if (mag > .5 && F.la != null) { const da = Math.abs(Math.atan2(Math.sin(la - F.la), Math.cos(la - F.la))); if (da < 1.2) F.w += Math.sign(F.w || 1) * da * AFLIP.spinStick; }
+  F.la = mag > .5 ? la : null;
+  if (tl > AFLIP.settle && !F.settle) F.th += F.w * dt;
+  else { if (!F.settle) { F.settle = 1; const k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); F.tgt = k * 6.283; }
+    const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt); }
 }
 const SLAM = { v: 24, R: 2.6, crater: 1.25, dmg: 2 };
 function slamImpact(p) {
@@ -2511,7 +2547,7 @@ function update(dt) {
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
     if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); }
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; P.flipT = 0; }
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -2522,6 +2558,13 @@ function update(dt) {
     for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, P.slideDir.clone()); G.vel.y = 6; } }
   P.frollT = Math.max(0, P.frollT - dt); P.hitT = Math.max(0, P.hitT - dt);
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && P.swingT >= SWING.dur) ? P.stillT + dt : 0;
+  if (input.roll && act.tuck && !P.kd && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
+    const d = new THREE.Vector3();
+    if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y); else if (wish.lengthSq() > .01) d.copy(wish);
+    if (P.grounded) { P.vel.y = AFLIP.strafeV; if (d.lengthSq() > .01) { d.normalize(); P.vel.x = d.x * AFLIP.strafeH; P.vel.z = d.z * AFLIP.strafeH; } P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; }
+    else if (P.vel.y < AFLIP.pop && !P.flipPop) { P.vel.y = AFLIP.pop; P.flipPop = true; }
+    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false;
+  }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
     let d = new THREE.Vector3();
@@ -2593,7 +2636,8 @@ function update(dt) {
   else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
   if (!P.grounded) P.lastVy = P.vel.y;
-  if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; } else P.air += dt;
+  if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; P.flipPop = false; } else P.air += dt;
+  flipStep(dt);
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
   if (P.pos.y < -20) { P.pos.set(SLICE.spawn[0], 4, SLICE.spawn[2]); P.vel.set(0, 0, 0); }
   // the slice's JUMP PAD: standing on it throws him up beside the tower (onto the 8 m lookout)
@@ -2668,6 +2712,10 @@ function update(dt) {
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
+    } else if (P.aflip) { // the flip: turned about her middle (AFLIP.hip up), local X = head over forward, local Z = a side flip
+      const th = P.aflip.th, h = AFLIP.hip, c = Math.cos(th), sn = Math.sin(th);
+      if (P.aflip.ax === 'x') { model.rotation.set(th, 0, 0); model.position.set(0, h - h * c, -h * sn); }
+      else { model.rotation.set(0, 0, th); model.position.set(h * sn, h - h * c, 0); }
     } else if (P.kd && P.kd.ph === 'up' && Math.abs(P.kd.res || 0) > .002) {
       // (his, build 64: "the get-up doesn't line up with the flight") she landed tipped past flat; that extra tip eases out over ~.25 s
       // while the get-up blends in, instead of vanishing in one frame
