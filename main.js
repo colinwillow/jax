@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 52;
+const BUILD = 53;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2026,7 +2026,7 @@ function rpgHold(right, fwd) {
 // pulls it off her leg). Her pistol pack drives the upper body (PISMAP); a swap to or from it is a REACH DOWN to the holster -- two-bone IK
 // on the right arm, out and back to the thigh and up again over the swap's ~.6 s, the gun changing hands at the bottom.
 const HOLSTER = { down: .3, out: .085, fwd: -.01 }; // at her thigh strap
-const PISTOL = { cd: .15, speed: 70, life: .6, dmg: 1, muzzle: new THREE.Vector3(0, .055, .2),
+const PISTOL = { cd: .15, speed: 70, life: .6, dmg: 1, assist: 12 * Math.PI / 180, range: 30, muzzle: new THREE.Vector3(0, .055, .2),
   grip: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))) };
 const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, centred on the fist
 {
@@ -2086,7 +2086,7 @@ function fireBullet(from, dir) {
   sfxPistol();
 }
 function bulletHit(p, dir) {
-  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .55 && p.y > G.pos.y && p.y < G.pos.y + 1.4) { hurtGolem(G, PISTOL.dmg, dir.clone()); return true; }
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .6 && p.y > G.pos.y && p.y < G.pos.y + 1.6) { hurtGolem(G, PISTOL.dmg, dir.clone()); return true; }
   if (p.y <= 0) return true;
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
@@ -2271,6 +2271,13 @@ function update(dt) {
     P.fireCd = PISTOL.cd; P.recoil = .35;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     pistol.updateMatrixWorld(true); muzzle.copy(PISTOL.muzzle).applyMatrix4(pistol.matrixWorld);
+    // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
+    // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
+    let best = null, bd = Infinity;
+    for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+      if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+      if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
+    if (best) dir.set(best.pos.x - muzzle.x, best.pos.y + .75 - muzzle.y, best.pos.z - muzzle.z).normalize();
     fireBullet(muzzle, dir);
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model) {
     P.fireCd = .42; P.recoil = 1;
