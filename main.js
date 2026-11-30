@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 93;
+const BUILD = 94;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -575,7 +575,7 @@ const barrelMat = new THREE.MeshStandardMaterial({ color: 0xc2311f, roughness: .
 const barrelBand = new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .5 });
 function addBarrel(x, z, y = 0) {
   const m = new THREE.Group();
-  const body = new THREE.Mesh(barrelGeo, barrelMat); body.castShadow = body.receiveShadow = true; m.add(body);
+  const body = new THREE.Mesh(barrelGeo, barrelMat); body.castShadow = body.receiveShadow = true; body.userData.shKeep = 1; m.add(body);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .12, 14), barrelBand); band.position.y = .2; m.add(band);
   m.position.set(x, y + .55, z); scene.add(m);
   const b = { m, pos: m.position, alive: true, fuse: -1 }; barrels.push(b); if (CUR) CUR.barrels.push(b);
@@ -1148,7 +1148,7 @@ const golemMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness:
 const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb030).multiplyScalar(3.2), toneMapped: false }); // (build 71: HDR -- the eyes bloom at night)
 function addGolem(x, z, drop = 0) {
   const y = groundUnder(x, z, 40);
-  const m = new THREE.Group(), body = new THREE.Mesh(golemGeo, golemMat); body.castShadow = true; m.add(body);
+  const m = new THREE.Group(), body = new THREE.Mesh(golemGeo, golemMat); body.castShadow = true; body.userData.shKeep = 1; m.add(body);
   for (const ex of [-.13, .13]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(ex, 1.16, .275); m.add(e); }
   m.position.set(x, y + (drop > 0 ? 16 : 0), z); scene.add(m);
   const G = { m, body, pos: m.position, vel: new THREE.Vector3(), yaw: rand(0, 6.28), hp: GOLEM.hp, alive: true, cd: rand(0, 1), state: 'wander',
@@ -1972,7 +1972,7 @@ function loadChar(def) {
   return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
     rec.scene.traverse(o => {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.userData.shKeep = 1; }
       if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
       if (o.isBone && /Spine2$/.test(o.name)) rec.spine2 = o;
       if (o.isBone && /Spine$/.test(o.name)) rec.spine = o;
@@ -3271,25 +3271,31 @@ function warmAll() {
 }
 // PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
 // calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
+const SHMODE = { chars: true };
 const PERF = { on: false, n: 0, t: 0, worst: 0, fps: 0, el: null };
 renderer.info.autoReset = false;
 { const st = (() => { try { return JSON.parse(localStorage.getItem('jax.perf') || '{}'); } catch (e) { return {}; } })();
   const save = () => { try { localStorage.setItem('jax.perf', JSON.stringify(st)); } catch (e) {} };
   const badge = document.getElementById('build'); badge.style.pointerEvents = 'auto'; badge.style.cursor = 'pointer';
   const box = document.createElement('div'); box.id = 'perf'; document.body.appendChild(box);
+  // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
+  // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
+  if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
   box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
-    renderer.shadowMap.enabled = st.shadow !== 0; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    const was = renderer.shadowMap.enabled; renderer.shadowMap.enabled = st.shadow !== 0; SHMODE.chars = st.shadow === 2; shadowSweep();
+    if (was !== renderer.shadowMap.enabled) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     const r = [1.75, 1.25, 1][st.res || 0]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; b.textContent = k === 'shadow' ? 'SHADOWS ' + (st.shadow === 0 ? 'OFF' : 'ON') : k === 'res' ? 'RES ' + r : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + r : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
-    if (k === 'shadow') st.shadow = st.shadow === 0 ? 1 : 0; if (k === 'res') st.res = ((st.res || 0) + 1) % 3; if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
+    if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // CHARACTERS -> OFF -> ALL -> CHARACTERS if (k === 'res') st.res = ((st.res || 0) + 1) % 3; if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
   badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
   if (st.open) { PERF.on = true; box.classList.add('on'); }
-  if (st.shadow === 0 || st.res || st.look !== undefined) setTimeout(apply, 0); }
+  setTimeout(apply, 0); }
+function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 function perfTick(ms) {
   PERF.n++; PERF.t += ms; PERF.worst = Math.max(PERF.worst, ms);
   if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
@@ -3321,7 +3327,7 @@ function lookSet(m) {
 lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'korajin' ? 'plain' : 'korajin'); });
 let lookSweep = 0;
 function lookRender(sc, dt) {
-  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); } // everything made since (chunks, rockets, characters) gets the patch
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); if (SHMODE.chars) shadowSweep(); } // everything made since (chunks, rockets, characters) gets the patch
   if (!KL.on) { renderer.render(sc, camera); return; }
   postDraw(renderer, sc, camera);
 }
