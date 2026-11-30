@@ -9,7 +9,7 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 61;
+const BUILD = 62;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1134,11 +1134,60 @@ const nadeGeo = new THREE.SphereGeometry(.13, 12, 9); nadeGeo.scale(1, 1.2, 1);
 const nadeMat = new THREE.MeshStandardMaterial({ color: 0x3f4a2c, roughness: .6, metalness: .3 });
 const nadeLed = new THREE.MeshBasicMaterial({ color: 0xff2a10 });
 const NADE_G = 24;
-const arcGeo = new THREE.BufferGeometry(); arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 3), 3));
-const arc = new THREE.Line(arcGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: .35, gapSize: .25, transparent: true, opacity: .85, depthTest: false }));
-arc.frustumCulled = false; arc.renderOrder = 5; arc.visible = false; scene.add(arc);
-const mark = new THREE.Mesh(new THREE.RingGeometry(.9, 1.1, 32), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: .8, depthTest: false, side: THREE.DoubleSide }));
-mark.rotation.x = -Math.PI / 2; mark.renderOrder = 5; mark.visible = false; scene.add(mark);
+// THE THROW GUIDE (his, build 61: "the arc feels cheap... a white dash line... glitches when you go higher and lower... something more
+// stylized that shows height and distance"): a glowing RIBBON (thin at the hand, fullest at the apex, soft beads flowing toward the
+// target), its SHADOW on the ground beneath (the gap between them IS the height), and a RETICLE on the ground the size of the real blast
+// (3 m) -- turning segments, a pulse. The landing height glides onto ledges instead of snapping (no more jumping arc).
+const NG = { n: 48, w: .085, beadLen: .55, beadSpeed: 1.6, col: new THREE.Color(0x7dffd8), blast: 3.0 };
+function stripGeo(n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3));
+  const uv = new Float32Array(n * 4); for (let i = 0; i < n; i++) { uv[i * 4] = uv[i * 4 + 2] = i / (n - 1); uv[i * 4 + 1] = -1; uv[i * 4 + 3] = 1; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const ix = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix); return g; }
+const ribbonMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: { uT: { value: 0 }, uLen: { value: 10 }, uC: { value: NG.col } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform float uT, uLen; uniform vec3 uC; varying vec2 vUv;
+    void main(){ float edge = 1. - smoothstep(.35, 1., abs(vUv.y));                                   // soft sides
+      float s = vUv.x * uLen / ${NG.beadLen.toFixed(2)} - uT * ${NG.beadSpeed.toFixed(2)}; float f = fract(s);
+      float bead = smoothstep(0., .18, f) * (1. - smoothstep(.45, .7, f));                           // a soft pill every beadLen m, flowing
+      float a = edge * (.28 + .72 * bead) * smoothstep(0., .12, vUv.x) * (1. - smoothstep(.9, 1., vUv.x) * .6);
+      gl_FragColor = vec4(uC * (1.2 + bead * .8), a); }` });
+const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: {}, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'varying vec2 vUv; void main(){ float a = (1. - smoothstep(.2, 1., abs(vUv.y))) * smoothstep(0., .15, vUv.x) * .38; gl_FragColor = vec4(.02, .04, .08, a); }' });
+const ribbon = new THREE.Mesh(stripGeo(NG.n), ribbonMat), ribShadow = new THREE.Mesh(stripGeo(NG.n), shadowMat);
+for (const m of [ribbon, ribShadow]) { m.frustumCulled = false; m.visible = false; scene.add(m); } ribbon.renderOrder = 6; ribShadow.renderOrder = 4;
+const reticleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: { uT: { value: 0 }, uC: { value: NG.col } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform float uT; uniform vec3 uC; varying vec2 vUv;
+    void main(){ float r = length(vUv), a = atan(vUv.y, vUv.x);
+      float seg = step(.28, fract((a + uT * .5) / 6.2832 * 6.));                                     // the blast edge: six turning segments
+      float ring = (1. - smoothstep(.0, .035, abs(r - .93))) * seg;
+      float tick = (1. - smoothstep(.0, .02, abs(r - .8))) * step(.9, fract(a / 6.2832 * 24.)) * .6;  // fine inner ticks
+      float pulse = fract(uT * .9); float pr = (1. - smoothstep(0., .03, abs(r - pulse * .9))) * (1. - pulse) * .7;
+      float core = (1. - smoothstep(.05, .14, r)) + (1. - smoothstep(.0, .025, abs(r - .22))) * .8;
+      float fill = (1. - smoothstep(.6, .95, r)) * .06;
+      float v = ring + tick + pr + core + fill; if (r > 1.) v = 0.;
+      gl_FragColor = vec4(uC * 1.4, clamp(v, 0., 1.)); }` });
+const reticle = new THREE.Mesh(new THREE.PlaneGeometry(NG.blast * 2, NG.blast * 2), reticleMat);
+reticle.rotation.x = -Math.PI / 2; reticle.renderOrder = 5; reticle.visible = false; scene.add(reticle);
+const arc = ribbon, mark = reticle; // (old names, still read elsewhere)
+const _rc = new THREE.Vector3(), _rt = new THREE.Vector3(), _rs = new THREE.Vector3(), _rp = [];
+function drawGuide(from, vel, T, dt) {
+  const n = NG.n, pr = ribbon.geometry.attributes.position, ps = ribShadow.geometry.attributes.position;
+  for (let i = 0; i < n; i++) { const t = T * i / (n - 1); (_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t); }
+  let len = 0; for (let i = 1; i < n; i++) len += _rp[i].distanceTo(_rp[i - 1]);
+  camera.getWorldPosition(_rc);
+  for (let i = 0; i < n; i++) {
+    const p = _rp[i], q = _rp[Math.min(n - 1, i + 1)], o = _rp[Math.max(0, i - 1)], u = i / (n - 1);
+    _rt.subVectors(q, o).normalize(); _rs.subVectors(_rc, p).cross(_rt).normalize();
+    const w = NG.w * (.45 + .9 * Math.sin(Math.PI * Math.min(1, u * 1.15))); // thin at the hand, fullest near the apex
+    pr.setXYZ(i * 2, p.x - _rs.x * w, p.y - _rs.y * w, p.z - _rs.z * w); pr.setXYZ(i * 2 + 1, p.x + _rs.x * w, p.y + _rs.y * w, p.z + _rs.z * w);
+    const gy = groundUnder(p.x, p.z, p.y) + .035, sx = -_rt.z, sz = _rt.x, sl = Math.hypot(sx, sz) || 1, sw = .07 + .05 * u;
+    ps.setXYZ(i * 2, p.x - sx / sl * sw, gy, p.z - sz / sl * sw); ps.setXYZ(i * 2 + 1, p.x + sx / sl * sw, gy, p.z + sz / sl * sw);
+  }
+  pr.needsUpdate = ps.needsUpdate = true; ribbonMat.uniforms.uLen.value = len; ribbonMat.uniforms.uT.value += dt; reticleMat.uniforms.uT.value += dt;
+}
 const nadeTarget = new THREE.Vector3();
 let nadeCd = 0;
 function throwVel(from, to, out) { // a lob that lands on `to`: the flight is longer the further it goes
@@ -1147,8 +1196,10 @@ function throwVel(from, to, out) { // a lob that lands on `to`: the flight is lo
 }
 const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();
 const NADE_SMOOTH = 7; // how fast the landing ring follows the thumb (lower = more drag)
-const nadeOff = new THREE.Vector2(); let nadeShown = false;
-function handPos(out) { const P = player; return out.set(P.pos.x, P.pos.y + 1.6, P.pos.z).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), .3); }
+const nadeOff = new THREE.Vector2(); let nadeShown = false, nadeY = 0;
+// THE RELEASE POINT: one fixed spot over her right shoulder -- the guide starts here and the grenade leaves from here (it used to start
+// from a guess while the real throw left the moving hand, so the arc never began where the grenade did)
+function handPos(out) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); return out.set(P.pos.x - fz * .22 + fx * .15, P.pos.y + 1.75, P.pos.z + fx * .22 + fz * .15); }
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
   const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && (CTRL.mode === 'orbit' ? -pads.R.y > .3 : Math.hypot(pads.R.x, pads.R.y) > .3);
@@ -1168,18 +1219,17 @@ function grenadeAim(dt, aimNow) {
   if (showPad || showMouse) {
     nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
     const cTop = (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })();
-    nadeTarget.y = cTop;
+    nadeY = arc.visible ? damp(nadeY, cTop, 10, dt) : cTop; nadeTarget.y = nadeY; // glides onto a ledge, never snaps
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
-    const pa = arcGeo.attributes.position, T = .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055;
-    for (let i = 0; i < 40; i++) { const t = T * i / 39; pa.setXYZ(i, _hand.x + _tv.x * t, _hand.y + _tv.y * t - .5 * NADE_G * t * t, _hand.z + _tv.z * t); }
-    pa.needsUpdate = true; arc.computeLineDistances(); arc.visible = true;
-    mark.position.set(nadeTarget.x, nadeTarget.y + .06, nadeTarget.z); mark.visible = true;
-  } else { arc.visible = false; mark.visible = false; }
+    drawGuide(_hand, _tv, .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055, dt);
+    ribbon.visible = ribShadow.visible = true;
+    mark.position.set(nadeTarget.x, nadeTarget.y + .04, nadeTarget.z); mark.visible = true;
+  } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
   const wasShown = nadeShown; nadeShown = showPad;
   if (throwReq.z) {
     const ok = weapon() === 'grenade' && nadeCd <= 0 && P.rollT <= 0;
     if (ok && throwReq.z === 1 && wasShown) { // the pad came off: throw exactly where the (smoothed) arc was showing
-      nadeTarget.set(P.pos.x + nadeOff.x, 0, P.pos.z + nadeOff.y); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+      nadeTarget.set(P.pos.x + nadeOff.x, nadeY, P.pos.z + nadeOff.y); // exactly the landing the guide showed
       P.yaw = Math.atan2(nadeOff.x, nadeOff.y);
     } else if (ok && throwReq.z === 1) { // a quick release that never showed an arc: from the stick
       const m = clamp((Math.hypot(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
@@ -1201,7 +1251,7 @@ function updateThrow(dt) {
   handNade.visible = show && !selecting;
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
-    if (hb) hb.getWorldPosition(_hand); else handPos(_hand);
+    handPos(_hand); // from the guide's own start point, so it flies the arc that was shown
     throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3())); P.nadePend = null;
   }
 }
