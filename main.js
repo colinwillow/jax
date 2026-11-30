@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 69;
+const BUILD = 70;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1950,7 +1950,7 @@ loadChar(CHARS[selIdx]).then(() => {
 const FLIP = { from: .36, to: .9, speed: 1.4 }; FLIP.dur = (FLIP.to - FLIP.from) / FLIP.speed;
 // IN THE AIR (his, build 29: "he's just doing a pose"): a jump is under a second of air, and .45 s of it was the take-off clip, so
 // the 3.6 s Floating loop never got going. Now the take-off clip is a flash and the loop plays fast enough to read as motion.
-const AIR = { jumpFor: .12, floatSpeed: 1.8 };
+const AIR = { jumpFor: .12, floatSpeed: 1.0 }; // her Floating clips at their own pace (it was 1.8 -- once they ran at all)
 // lean: radians per (m/s^2) of acceleration along his facing, a constant forward lean at full run, bank per (rad/s x speed) of turning
 const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipMax: .16 };
 // THE THROW (Mixamo "Throw", measured with tools/throwscan.py): the hand winds back and up to .70 s, is fastest (the release) at
@@ -1983,7 +1983,7 @@ function animate(dt, moveLocal, speed01) {
   if (!mixer) return;
   const lo = {}, up = {};
   const P = player;
-  let over = null, overT = 0;
+  let over = null, overT = -1; // -1 = the state runs on its own clock (build 70: it was 0, which FROZE the air float + the knockdown flights on frame 0)
   const kw = kdW();
   if (P.kd) { if (P.kd.ph === 'fly') over = act.float_back ? (P.kd.back ? 'float_back' : 'float_belly') : 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? kw.backFrom : kw.bellyFrom) + P.kd.t * kw.speed; } }
   else if (P.slideT > 0) { over = act.slide ? 'slide' : 'roll'; overT = act.slide ? SLIDE.from + (SLIDE.dur - P.slideT) * SLIDE.speed : (SLIDE.dur - P.slideT) * 1.6; }
