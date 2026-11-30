@@ -86,11 +86,11 @@ function animate(dt, moveLocal, speed01) {
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
   const nade = weapon() === 'grenade';
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
-  const pis = n => weapon() === 'pistol' && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it
+  const pis = n => isPis() && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing || P.downT > 0); // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0); // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
@@ -120,7 +120,7 @@ function animate(dt, moveLocal, speed01) {
   if (cocked) { for (const k in up) up[k] = 0; up.throw = 1; }
   if (swapping && !P.swapPis && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   // HIS POSE owns the gun hold: standing, the whole stance (legs too); moving, the upper body only, the clip's motion laid on as ADDITIVE
-  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'pistol' ? rc.poses.pistol && 'pose_pistol' : weapon() === 'rpg' ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);
+  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (isPis() ? rc.poses.pistol && 'pose_pistol' : weapon() === 'rpg' ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);
   const addT = {};
   if (pk && !cocked && !(swapping && !P.swapPis)) {
     for (const k in up) if (up[k] > 0) { if (rc.add[k]) addT[k] = (addT[k] || 0) + up[k] * POSE.add; up[k] = 0; }

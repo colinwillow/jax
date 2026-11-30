@@ -618,7 +618,7 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 // or his RPG pose; runs before the launcher is placed so the tube follows the hand.
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
-  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
+  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((isPis() && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; return; }
   model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
   const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
@@ -643,6 +643,7 @@ function aimDown(wr, dt) {
 // (pose_rifle, the same for both), drawn over the shoulder like the RPG, held as he aligned them on weapon_root_right.
 const GUNS = {
   pistol: { cd: .15, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .55, kick: .35 },
+  dual: { cd: .1, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .5, kick: .3 }, // (build 189) one shot per gun, alternating
   rifle: { cd: .34, dmg: 2, speed: 95, spread: 0, snd: 'rifle', vol: .6, kick: .6 },
   rifle_auto: { cd: .085, dmg: .5, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25 },
 };
@@ -739,11 +740,30 @@ function aimY(from, dir) {
   if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 let pisHome = null;
+// DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
+// frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,
+// reflected across her centre plane, on the left bone's bind pose), and the LEFT GUN is the right pistol REFLECTED across that plane (a
+// negative-determinant matrix; three flips the winding itself). So the left hand matches the right exactly, whatever clip or pose plays.
+const pistolL = new THREE.Group(); pistolL.matrixAutoUpdate = false; pistolL.visible = false; scene.add(pistolL);
+const DUALARM = [['RightShoulder', 'LeftShoulder'], ['RightArm', 'LeftArm'], ['RightForeArm', 'LeftForeArm'], ['RightHand', 'LeftHand']];
+const _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _mpq = new THREE.Quaternion(), _mR = new THREE.Matrix4();
+function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
+  pistolL.visible = on; if (!on) return; const rec = RECS[charId]; if (!rec || !rec.restMQ) return;
+  if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
+  model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_mpq.clone()), qmi = qm.clone().invert();
+  for (const [R, L] of rec.dualB) { const rR = rec.restMQ.get(R.name), rL = rec.restMQ.get(L.name); if (!rR || !rL) continue;
+    R.getWorldQuaternion(_mq); _mq.premultiply(qmi).multiply(_mq2.copy(rR).invert()); _mq.set(_mq.x, -_mq.y, -_mq.z, _mq.w); // the right bone's turn, mirrored (model x plane)
+    _mq.multiply(rL).premultiply(qm); L.parent.getWorldQuaternion(_mq2); L.quaternion.copy(_mq2.invert().multiply(_mq)); L.updateMatrixWorld(true); }
+  // the left gun: the right pistol reflected across her centre plane
+  if (!pistolL.children.length) for (const c of pistol.children) if (c !== muzzleFlash) pistolL.add(c.clone(true));
+  pistol.updateMatrixWorld(true); const n = _a.set(1, 0, 0).applyQuaternion(qm).normalize(), p = model.getWorldPosition(_b), d = 2 * p.dot(n);
+  _mR.set(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, d * n.x, -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, d * n.y, -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, d * n.z, 0, 0, 0, 1);
+  pistolL.matrix.multiplyMatrices(_mR, pistol.matrixWorld); pistolL.updateMatrixWorld(true); }
 function pistolDraw(right, fwd) {
   const P = player, rec = RECS[charId], wr = handBone();
   if (!rec) return;
   // in the hand while it is the weapon (and the pickaxe / a throw is not using that hand); otherwise back in the thigh mount
-  const inHand = weapon() === 'pistol' && wr && !pick.visible && !(P.throwT < THROW.end);
+  const inHand = isPis() && wr && !pick.visible && !(P.throwT < THROW.end);
   const home = inHand ? wr : rec.holster;
   if (home && pisHome !== home) {
     home.add(pistol); pisHome = home;

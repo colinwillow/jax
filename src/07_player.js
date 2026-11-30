@@ -275,6 +275,7 @@ function loadChar(def) {
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     if (def.id === 'cyber2') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the SUIT is pink all over: only its cyan lights + the brightest accents glow
     rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
+    { rec.scene.updateMatrixWorld(true); const qi = rec.scene.getWorldQuaternion(new THREE.Quaternion()).invert(); rec.restMQ = new Map(); rec.scene.traverse(o => { if (o.isBone) rec.restMQ.set(o.name, qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()))); }); } // (build 189) bind pose, model space
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);

@@ -220,10 +220,10 @@ function update(dt) {
   // fire
   P.fireCd -= dt;
   const muzzle = new THREE.Vector3();
-  const GD = GUNS[weapon()], gdo = weapon() === 'pistol' ? pistol : LONG[weapon()] && longGun;
+  const GD = GUNS[weapon()], gdo = isPis() ? pistol : LONG[weapon()] && longGun;
   if (input.downShot && GD && gdo && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // a bullet gun straight DOWN: no lift, the body bends over it
     P.fireCd = GD.cd; P.recoil = GD.kick; P.downT = DOWN.pose; gdo.updateMatrixWorld(true);
-    muzzle.copy(weapon() === 'pistol' ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gdo.matrixWorld);
+    muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gdo.matrixWorld);
     if (muzzleFlash.parent !== gdo) gdo.add(muzzleFlash);
     fireBullet(muzzle, new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize(), GD); pads.R.pend = null;
   } else if (input.downShot && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
@@ -233,19 +233,20 @@ function update(dt) {
     P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
   }
   P.downT = Math.max(0, (P.downT || 0) - dt);
-  const GN = GUNS[weapon()], gobj = weapon() === 'pistol' ? pistol : LONG[weapon()] && longGun; // (build 61: the auto rifle's muzzle was turned twice -- shots came from beside it)
+  const dualL = weapon() === 'dual' && (DUAL.side === 'L' || (DUAL.side === 'A' && DUAL.next === 'L')); // (build 189) which gun fires this shot
+  const GN = GUNS[weapon()], gobj = isPis() ? (dualL ? pistolL : pistol) : LONG[weapon()] && longGun; // (build 61: the auto rifle's muzzle was turned twice -- shots came from beside it)
   if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
     P.fireCd = GN.cd; P.recoil = GN.kick;
     tpsSnap(P); const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    gobj.updateMatrixWorld(true); muzzle.copy(weapon() === 'pistol' ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld);
+    gobj.updateMatrixWorld(true); muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld);
     // the flash rides the gun that fired (its barrel runs along -X in the joint frame, like the pistol's)
     if (muzzleFlash.parent !== gobj) gobj.add(muzzleFlash);
-    if (weapon() === 'pistol') muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
+    if (isPis()) muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
     if (TPS.on && TPS.tgt) dir.subVectors(TPS.tgt, muzzle).normalize(); else aimY(muzzle, dir); // (build 187) gamepad / mouse: straight at the crosshair's point
     if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
-    fireBullet(muzzle, dir, GN);
+    fireBullet(muzzle, dir, GN); if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) {
     P.fireCd = .42; P.recoil = 1;
     tpsSnap(P); const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
@@ -338,7 +339,7 @@ function update(dt) {
     swordGlow(dt);
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
-    aimChest(); tpsPitch(dt);
+    aimChest(); tpsPitch(dt); dualTick();
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
@@ -615,7 +616,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { HOL, ADS, quickNade, setCamYaw: v => { camYaw = v; }, camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { dbgDual: () => ({ w: weapon(), wpn, swapT: player.swapT, swapTo: player.swapTo, W: WEAPONS.join() }), dbgPis: () => ({ vis: pistol.visible, home: pisHome && pisHome.name, hb: handBone() && handBone().name, L: pistolL.visible, kids: pistolL.children.length, isPis: isPis(), holdUp: player.holdUp, aim: player.aimNow }), HOL, ADS, quickNade, setCamYaw: v => { camYaw = v; }, camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };

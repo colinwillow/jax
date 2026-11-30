@@ -101,7 +101,7 @@ function sfxLaunch() {
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
 const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2() };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
-const WEAPONS = ['pistol', 'rifle', 'rifle_auto', 'rpg', 'grenade']; // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
+const WEAPONS = ['pistol', 'dual', 'rifle', 'rifle_auto', 'rpg', 'grenade']; // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
 let wpn = 0; /* (his: "an idle pose with the pistol instead") the select stage shows her relaxed pistol idle */
 // (build 188) HOLSTER: d-pad DOWN puts every weapon away (weapon() = 'none': no gun shows or fires, melee still works); any swap draws again
 const HOL = { on: false };
@@ -109,6 +109,8 @@ const HOL = { on: false };
 // k eases 0..1 while LT (or the right mouse button) is held; read by the camera (fov + distance), the crosshair, move speed and gun spread
 const ADS = { on: false, k: 0, fov: .72, dist: .62, move: .7, spread: .25 };
 const weapon = () => HOL.on ? 'none' : WEAPONS[wpn];
+const isPis = () => weapon() === 'pistol' || weapon() === 'dual'; // (build 189) DUAL pistols ride every pistol rule
+const DUAL = { side: 'A', next: 'R' };
 const isGun = () => weapon() === 'rpg' || weapon() in GUNS;
 const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto';
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
@@ -156,10 +158,10 @@ function bombBtnTick() { { const r = wswapEl.getBoundingClientRect(), k = innerW
     if (k !== bombPlaced && r.height > 0) { bombPlaced = k; bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(r.bottom - 52) + 'px'; } } const on = weapon() === 'grenade', want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
   const bg = on ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg; }
 function swapTo(i) {
-  if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); return; }
+  if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); player.swapTo = i; return; } /* (build 189) a swap mid-swap no longer snaps back to the old gun when the first one finishes */
   player.swapT = 0; player.swapTo = i;
   // the PISTOL lives on her thigh: a swap to or from it reaches DOWN to the holster (procedural, pistolDraw), not over the shoulder
-  player.swapPis = WEAPONS[((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length] === 'pistol' || weapon() === 'pistol';
+  player.swapPis = WEAPONS[((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length] === 'pistol' || isPis();
 }
 // the JET button: held = thrust. Only shown while the pack has fuel.
 // THE JETPACK IS ON THE STICKS (his): jump, then press and HOLD either stick -- a touch that BEGINS IN THE AIR and stays down past
@@ -263,6 +265,7 @@ function readPad() {
   const ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; };
   const bt = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), btv = i => g.buttons[i] ? g.buttons[i].value : 0;
   const was = GP.prev, now = []; for (let i = 0; i < g.buttons.length; i++) now[i] = bt(i); GP.prev = now; const hit = i => now[i] && !was[i];
+  if (weapon() === 'dual' && !TPS.pad) DUAL.side = 'A';
   const any = now.some(Boolean) || g.axes.some(v => Math.abs(v) > .3); if (any && !TPS.pad) { TPS.pad = true; }
   return { lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), lt: btv(6), rt: btv(7), hit, held: i => now[i] };
 }
@@ -308,6 +311,7 @@ function readInput() {
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
     camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15);
     input.tpsAim = g.lt > .3 || g.rt > .3; if (isGun()) input.firing = g.rt > .4; ADS.on = g.lt > .3 && !HOL.on;
+    if (weapon() === 'dual') { const r = g.rt > .4, l = g.lt > .4; input.firing = r || l; DUAL.side = r && l ? 'A' : r ? 'R' : 'L'; ADS.on = false; } // (build 189) dual: RT = the right gun, LT = the left, both = alternating
     if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
     if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; padA.t0 = performance.now(); } padA.held = g.held(0); // (build 187) A held in the air = the jetpack
     if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
