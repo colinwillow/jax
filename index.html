@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>POWER JACKED</title>
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=117">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=117">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=117">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=118">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=118">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=118">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="POWER JACKED">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -140,7 +140,7 @@
 </head>
 <body>
 <div id="load">POWER JACKED loading…</div>
-<div id="build">BUILD 117</div>
+<div id="build">BUILD 118</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -176,7 +176,6 @@
   <div class="r"><span>CAMERA</span><button data-s="cam" data-v="top">FAR</button><button data-s="cam" data-v="close">CLOSE</button></div>
   <div class="r"><span>RIGHT STICK</span><button data-s="ctrl" data-v="orbit">TURNS CAM</button><button data-s="ctrl" data-v="twin">TWIN AIM</button></div>
   <div class="r"><span>INVERT TURN</span><button data-s="inv" data-v="0">OFF</button><button data-s="inv" data-v="1">ON</button></div>
-  <div class="r"><span>BOMB AIM</span><button data-s="sling" data-v="sling">SLINGSHOT</button><button data-s="sling" data-v="direct">DIRECT</button></div>
   <div class="r"><span>TIME</span><button data-s="time" data-v="DAY">DAY</button><button data-s="time" data-v="EVENING">DUSK</button><button data-s="time" data-v="NIGHT">NIGHT</button></div>
   <div class="r"><span>GLOW LOOK</span><button data-s="look" data-v="korajin">ON</button><button data-s="look" data-v="raw">OFF</button></div>
   <div class="r"><span>VOLUME</span><input id="setvol" type="range" min="0" max="1" step="0.05"></div>
@@ -192,6 +191,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=117"></script>
+<script type="module" src="./main.js?v=118"></script>
 </body>
 </html>
