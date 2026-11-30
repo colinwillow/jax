@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 166;
+const BUILD = 167;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3821,7 +3821,7 @@ function animate(dt, moveLocal, speed01) {
   else if (P.slamAfter > 0 && act.slam) { over = 'slam'; overT = SLAM.imp + (SLAM.after - P.slamAfter) * SLAM.afterRate; } // the follow-through
   else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // (no slam clip: the pickaxe raised overhead)
   else if (P.mel && act[P.mel.clip]) { over = P.mel.clip; overT = (P.mel.span0 || 0) * P.mel.len + P.mel.u * P.mel.len * (P.mel.span || 1); }
-  else if (P.aflip && act.tuck) { over = P.aflip.settle && act.flip_open ? 'flip_open' : 'tuck'; overT = 0; }
+  else if (P.aflip && act.tuck && !P.aflip.fast) { over = P.aflip.settle && act.flip_open ? 'flip_open' : 'tuck'; overT = 0; }
   else if (P.frollT > 0 && P.grounded && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
   else if (P.hitT > 0 && act.hithead1 && P.grounded) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
@@ -4001,6 +4001,7 @@ const pick = new THREE.Group(), pickParts = new THREE.Group(), swordParts = new 
 // TUCK pose while CODE turns her about her middle (any axis); the turn keeps going while she is airborne and, AFLIP.settle s before she
 // lands, finishes on the nearest whole turn so she touches down upright. The stick picks the axis; another flick that way adds a turn;
 // circling the left stick spins her faster.
+const EVADE = { h: 14, v: 8, t: .62 }; // the evade flip's carry speed, its hop, how long the carry holds
 const AFLIP = { rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
 function flipStart(d, P = player) { // d: a world direction on the ground (null = a front flip)
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = 'x', sg = 1;
@@ -4008,7 +4009,7 @@ function flipStart(d, P = player) { // d: a world direction on the ground (null 
     if (Math.abs(fw) >= Math.abs(lf)) { ax = 'x'; sg = fw >= 0 ? 1 : -1; } else { ax = 'z'; sg = lf > 0 ? -1 : 1; } }
   if (P.aflip && P.aflip.ax === ax && Math.sign(P.aflip.w) === sg && !P.aflip.settle) { P.aflip.w += sg * AFLIP.more; return; } // another flick the same way: more turn
   if (P.aflip && !P.aflip.settle) P.aflip.th = Math.round(P.aflip.th / 6.283) * 6.283; // a new axis starts from upright-ish
-  P.aflip = { ax, th: 0, w: sg * AFLIP.rate, settle: 0, tgt: 0, la: null };
+  P.aflip = { ax, th: 0, w: sg * AFLIP.rate, settle: 0, tgt: 0, la: null, t0: clock };
   P.flipT = 9; if (!sfxSet('whoosh', .5, 1.05, 1.25)) sfxWhoosh();
 }
 function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, ground AND blocks
@@ -4018,7 +4019,11 @@ function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, grou
 }
 function flipStep(dt) {
   const P = player, F = P.aflip; if (!F) return;
-  if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; return; }
+  if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; return; }
+  // (build 167, his: "in the air, if I start shooting she should go into her shooting pose, not keep flipping"): shooting / aiming breaks the
+  // flip -- she snaps upright in ~.12 s (an EVADE flip plays out its first .45 s first, so the dodge still reads)
+  if ((input.firing || input.aiming || P.holdUp) && !F.fast && clock - F.t0 > .45) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
+  if (F.fast) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) P.aflip = null; return; }
   const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
   const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands
   const mv = input.move, mag = Math.hypot(mv.x, mv.y), la = Math.atan2(mv.x, mv.y);
@@ -4836,8 +4841,13 @@ function update(dt) {
   if (input.roll && act.tuck && !P.kd && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
     const d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y); else if (wish.lengthSq() > .01) d.copy(wish);
-    if (P.grounded) { P.vel.y = AFLIP.strafeV; if (d.lengthSq() > .01) { d.normalize(); P.vel.x = d.x * AFLIP.strafeH; P.vel.z = d.z * AFLIP.strafeH; } P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; }
-    else if (P.vel.y < AFLIP.pop && !P.flipPop) { P.vel.y = AFLIP.pop; P.flipPop = true; }
+    // (build 167, his: "the big robot is faster than you -- the flip IS her dodge... the backflip doesn't get any distance"): the EVADE. Any left
+    // flick while aiming / shooting launches a flip that CARRIES: EVADE.h m/s along the flick for its flight (~6.5 m on the ground), and the
+    // stick's air control cannot drag it back; in the air it is a burst too (once per airtime). With no direction it is a backflip away.
+    if (d.lengthSq() < .01) d.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); d.setY(0).normalize();
+    if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; }
+    else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; }
+    if (P.evadeT > 0) { P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * EVADE.h; P.vel.z = d.z * EVADE.h; sfxSet('whoosh', .5, .9, 1.05); }
     flipStart(d.lengthSq() > .01 ? d : null); input.roll = false;
   }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
@@ -4880,6 +4890,7 @@ function update(dt) {
   if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); }
   if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * SLIDE.v * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * SLIDE.v * k, 20, dt); }
   else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
+  else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; const k = Math.max(.75, P.evadeT / EVADE.t); P.vel.x = damp(P.vel.x, P.evadeDir.x * EVADE.h * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * EVADE.h * k, 25, dt); } // (build 167) the evade carries
   else {
     const asking = target.lengthSq() > .01;
     P.pushT = asking ? P.pushT + dt : 0;
