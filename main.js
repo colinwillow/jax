@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 83;
+const BUILD = 84;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -292,43 +292,51 @@ function famMesh(name) {
 // what is saturated CYAN / TEAL (bright enough) or very bright MAGENTA becomes emissive -- her gem lights, the guns' light strips -- so the
 // glow sits exactly on the painted details. Kit cells (instanced) also get a glowing inset slit on ~GLOW.cellP of them.
 const GLOWU = { uGT: { value: 0 } };
-const GLOW = { cellP: .12, cellK: 2.4 };
-// THE GLOW PATTERNS (his sheet: images/reference/kit_sheet_glow.webp, "GLOW PATTERN & DETAIL VARIATIONS -- apply to any block"): drawn
-// procedurally on a block's side face (uv 0..1), one pattern and one palette colour per glowing block, most of them alive (flow, scan, pulse)
+const GLOW = { cellP: .22, cellK: 2.2 };
+// THE BLOCK LOOK (his sheets: images/reference/kit_glow_blocks.webp + kit_sheet_glow.webp, build 84: "not random little symbols -- rims,
+// X's, interiors, negative space, outlines"). EVERY kit cell gets darker grout at its edges (walls read as laid blocks); ~GLOW.cellP of
+// them are FEATURE blocks, the glow built INTO the block: chunky orange corner caps, a dark recessed panel, and one of eight designs --
+// glow-trim outline, panel-inlay bars, orange X-brace with a hot centre, lattice (glow through flower cut-outs), tech traces, vent
+// slats, a crystal core, the bunny. All on the same 12-tri cell and the same few shader programs.
 const GLOWPAT = `
-float gLine(float d, float w) { return 1. - smoothstep(w * .5, w, abs(d)); }
+float gLn(float d, float w) { return 1. - smoothstep(w * .5, w, abs(d)); }
 float gBox(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
-vec3 glowPat(vec2 uv, float s, float t) {
-  vec2 p = uv * 2. - 1.; float k = floor(s * 12.), c = fract(s * 7.31), v = 0.;
-  vec3 col = c < .25 ? vec3(.21, .96, 1.) : c < .45 ? vec3(1., .23, .82) : c < .62 ? vec3(1., .66, .16) : c < .8 ? vec3(.37, 1., .78) : vec3(.62, .36, 1.);
-  if (k < 1.) v = gLine(gBox(p, vec2(.8)), .07);                                                         // trim outline
-  else if (k < 2.) { vec2 q = abs(p) - .78; v = gLine(min(max(abs(q.x), abs(q.y + .12)) - .1, max(abs(q.x + .12), abs(q.y)) - .1), .05) + (1. - smoothstep(.06, .1, length(abs(p) - .78))); } // corner nodes
-  else if (k < 3.) { v = gLine(p.y - .3, .05) * step(-.6, p.x) * step(p.x, .2) + gLine(p.x - .2, .05) * step(-.4, p.y) * step(p.y, .3) + gLine(p.y + .4, .05) * step(.2, p.x) * step(p.x, .7)
-                       + (1. - smoothstep(.07, .11, length(p - vec2(-.6, .3)))) + (1. - smoothstep(.07, .11, length(p - vec2(.7, -.4)))); }           // circuit traces
-  else if (k < 4.) { float x = fract(p.x * 1.2 - t * .6); v = gLine(abs(p.y) * .55 - (x - .5) * .9 + .05, .07) * step(abs(p.y), .55) * step(abs(p.x), .85); } // flow arrows (moving)
-  else if (k < 5.) { vec2 h = p * 3.; vec2 r = vec2(1., 1.732); vec2 a = mod(h, r) - r * .5, b = mod(h - r * .5, r) - r * .5; vec2 g = dot(a, a) < dot(b, b) ? a : b;
-                     v = gLine(max(abs(g.x) * .866 + abs(g.y) * .5, abs(g.y)) - .48, .07) * step(abs(p.x), .85) * step(abs(p.y), .85); }         // hex lattice
-  else if (k < 6.) { for (int i = 0; i < 3; i++) v += gLine(p.y - (float(i) - 1.) * .45 - .12 * sin(p.x * 5. + t * 2. + float(i)), .06); v *= step(abs(p.x), .85); } // waves
-  else if (k < 7.) { float r = length(p); v = gLine(r - .62, .06) + gLine(r - .3, .05) + gLine(p.x, .05) * step(r, .3) + gLine(p.y, .05) * step(r, .3) + (1. - smoothstep(.04, .08, length(p - vec2(0., .62)))); } // glyph rune
-  else if (k < 8.) { v = gLine(length((p - vec2(0., -.25)) * vec2(1., 1.15)) - .38, .06) + gLine(length((p - vec2(-.2, .4)) * vec2(2.6, 1.)) - .32, .06) + gLine(length((p - vec2(.2, .4)) * vec2(2.6, 1.)) - .32, .06)
-                     + (1. - smoothstep(.04, .07, length(p - vec2(-.13, -.2)))) + (1. - smoothstep(.04, .07, length(p - vec2(.13, -.2)))); }         // the bunny
-  else if (k < 9.) { float r = length(p); v = (1. - smoothstep(.0, .42, r)) * (.8 + .2 * sin(t * 3.)) + gLine(r - .55, .05); }                         // energy core
-  else if (k < 10.) { float r = length(p); v = gLine(fract(r * 1.6 - t * .5) - .5, .1) * (1. - smoothstep(.6, .95, r)); }                            // pulse rings (expanding)
-  else if (k < 11.) { v = gLine(fract(p.y * 3. - t * .4) - .5, .12) * step(abs(p.x), .8) * step(abs(p.y), .8); }                                       // scan lines (scrolling)
-  else { float e = max(abs(p.x), abs(p.y)); v = smoothstep(.55, .95, e) * .7 * (.7 + .3 * sin(t * 1.3 + s * 40.)); }                                  // edge glow
-  return col * clamp(v, 0., 1.4) * (.85 + .15 * sin(t * 1.7 + s * 60.));
-}`; // (build 71: 20% on every face read as confetti on the tier top -- now ~9%, side faces only)
+void blockDeco(vec2 uv, float s, float t, inout vec3 base, out vec3 glow) {
+  glow = vec3(0.); vec2 p = uv * 2. - 1., q = abs(p);
+  float k = floor(s * 8.), c = fract(s * 7.31), pulse = .82 + .18 * sin(t * 1.6 + s * 50.);
+  vec3 col = c < .3 ? vec3(1., .23, .75) : c < .55 ? vec3(.2, .95, 1.) : c < .78 ? vec3(1., .62, .15) : vec3(.62, .36, 1.);
+  vec3 orange = vec3(.82, .43, .12);
+  float inset = 1. - smoothstep(-.005, .015, gBox(p, vec2(.62)));
+  if (k < 1.) glow = col * gLn(gBox(p, vec2(.7)), .1) * pulse;                                                                  // glow trim
+  else if (k < 2.) { base = mix(base, base * .42, inset); glow = col * step(abs(abs(p.x) - .48), .08) * step(q.y, .56) * pulse; } // panel inlay
+  else if (k < 3.) { float x = min(abs(p.x - p.y), abs(p.x + p.y)) * .7071, xb = (1. - smoothstep(.07, .1, x)) * step(max(q.x, q.y), .8);   // X brace
+    base = mix(base, orange, xb * .9); glow = col * ((1. - smoothstep(.05, .13, length(p))) * 1.6 + gLn(gBox(p, vec2(.8)), .05) * .5); }
+  else if (k < 4.) { base = mix(base, base * .38, inset); float a = atan(p.y, p.x), r = length(p);                              // lattice: glow through cut-outs
+    glow = col * (1. - smoothstep(-.02, .02, r - (.16 + .4 * pow(abs(cos(a * 4.)), 3.)))) * inset * pulse * 1.2; }
+  else if (k < 5.) { base = mix(base, base * .45, inset);                                                                         // tech traces
+    glow = col * inset * pulse * (gLn(p.y - .3, .07) * step(-.55, p.x) * step(p.x, .1) + gLn(p.x - .1, .07) * step(-.35, p.y) * step(p.y, .3) + gLn(length(p - vec2(.33, -.3)) - .17, .07) + gLn(p.y + .42, .06) * step(-.5, p.x) * step(p.x, -.1)); }
+  else if (k < 6.) { base = mix(base, base * .32, inset); glow = col * gLn(fract(p.y * 2.3 + .25) - .5, .26) * inset * step(q.x, .5) * pulse * .9; } // vent slats
+  else if (k < 7.) { base = mix(base, base * .32, inset); float d = q.x * 1.25 + q.y * .8;                                         // crystal core
+    glow = col * ((1. - smoothstep(.34, .4, d)) * (.75 + .25 * sin(t * 2. + s * 9.)) * 1.3 + gLn(d - .5, .04) * .5); }
+  else { base = mix(base, base * .45, inset); glow = col * pulse * (gLn(length((p - vec2(0., -.2)) * vec2(1., 1.15)) - .33, .08) + gLn(length((p - vec2(-.18, .38)) * vec2(2.6, 1.)) - .27, .08) + gLn(length((p - vec2(.18, .38)) * vec2(2.6, 1.)) - .27, .08)); } // the bunny
+  base = mix(base, orange * (.8 + .25 * fract(s * 91.)), step(.66, q.x) * step(.66, q.y));                                        // chunky corner caps
+}`;
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}`;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU);
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vGUv = uv; vGSeed = -1.; // only an INSTANCED block cell's side face can carry a pattern (the slice's merged set pieces share the material)
+      vGUv = uv; vGSeed = -2.; // -2 = not a block cell (the slice's merged set pieces share the material); -1 = a cell's top / bottom
       #ifdef USE_INSTANCING
-        vec3 ip = instanceMatrix[3].xyz; if (abs(objectNormal.y) < .5) vGSeed = fract(sin(dot(floor(ip * 2.), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        // ONE DESIGN PER 1 m BLOCK (2x2x2 cells): the uv spans the whole block face, the seed is the block's, so a feature reads as a designed block, not a symbol per cell
+        vec3 ip = instanceMatrix[3].xyz, bo = floor(ip), lb = (instanceMatrix * vec4(transformed, 1.)).xyz - bo;
+        vGUv = abs(objectNormal.x) > .5 ? lb.zy : lb.xy;
+        vGSeed = abs(objectNormal.y) < .5 ? fract(sin(dot(bo, vec3(12.9898, 78.233, 37.719))) * 43758.5453) : -1.;
       #endif`);
-    sh.fragmentShader = 'uniform float uGT;' + (o.cells ? 'varying vec2 vGUv; varying float vGSeed;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    sh.fragmentShader = 'uniform float uGT;' + (o.cells ? 'varying vec2 vGUv; varying float vGSeed;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      ${o.cells ? `vec3 gGlow = vec3(0.); if (vGSeed > -1.5) { float e = min(min(vGUv.x, 1. - vGUv.x), min(vGUv.y, 1. - vGUv.y)); diffuseColor.rgb *= .74 + .26 * smoothstep(.0, .07, e);
+        if (vGSeed >= 0. && vGSeed < ${GLOW.cellP.toFixed(2)}) { vec3 b = diffuseColor.rgb; blockDeco(vGUv, vGSeed / ${GLOW.cellP.toFixed(2)}, uGT, b, gGlow); diffuseColor.rgb = b; } }` : ''}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
         float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
         float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
@@ -336,7 +344,7 @@ function glowPatch(m, o) {
         ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
           float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
           totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)}; }` : ''} }
-      ${o.cells ? `if (vGSeed >= 0. && vGSeed < ${GLOW.cellP.toFixed(2)}) { totalEmissiveRadiance += glowPat(vGUv, vGSeed / ${GLOW.cellP.toFixed(2)}, uGT) * ${GLOW.cellK.toFixed(2)}; }` : ''}`); };
+      ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
 const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c }; // debris / rain colour per family
