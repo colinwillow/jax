@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 135;
+const BUILD = 136;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1466,26 +1466,82 @@ function explodeSmall(p) { for (let i = 0; i < 10; i++) puff(p, new THREE.Vector
 const CORES = [];
 // (build 125, his: "a better jewel power-up") THE JEWEL: a faceted gem (cyan, lit from within) turning inside a gold ring, five crystal shards orbiting it,
 // a soft LIGHT PILLAR rising from it so it reads from across the level; it hovers + pulses; walk into it: a VORTEX charge and a burst of light
+// THE POWER CORE (his, build 136: "this power-up is horrendous... needs more detail, the beam needs to be much higher quality... real
+// particles"): rebuilt.
+//  * the GEM: a cut crystal (hexagonal bipyramid with a girdle band), its own shader -- deep sapphire facets lit by their angle, a hot
+//    FRESNEL rim, an inner light that breathes, a glint that sweeps the facets; a white-hot core inside; two gold gyroscope RINGS
+//    (counter-rotating, beaded with tiny gems); six small crystal shards drifting in a halo.
+//  * the BEAM: a camera-facing shader column 14 m tall -- a white-hot core line inside a soft cyan sheath, streaks rising up it, a
+//    flicker, fading into the sky at the top and into a soft floor glow at the bottom (no hard ring).
+//  * PARTICLES: motes spiralling up the beam, twinkles round the gem, a pulse puff from the base.
+const CORE = { beamH: 14, beamW: 1.5 };
+const CRYSTAL_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const CRYSTAL_FS = `uniform float uT; uniform float uGlow; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+  void main() { vec3 n = normalize(vN); float f = 1. - max(dot(n, vV), 0.); float fr = pow(f, 2.2);
+    float fid = fract(sin(dot(floor(n * 4.), vec3(12.9, 78.2, 37.7))) * 43758.5); /* each facet its own shade */
+    vec3 deep = vec3(.01, .05, .22), mid = vec3(.06, .38, .85), hot = vec3(.7, 1.5, 2.1);
+    vec3 c = mix(deep, mid, .25 + .75 * fid * (.6 + .4 * n.y));
+    c += hot * fr * (.55 + .25 * uGlow);
+    float glint = pow(max(0., sin(fid * 6.283 + uT * 1.7)), 30.); c += vec3(1.8, 2.2, 2.6) * glint;
+    gl_FragColor = vec4(c, 1.); }`;
+const BEAM_VS = `varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const BEAM_FS = `uniform float uT; uniform float uA; varying vec2 vU;
+  float h(float x) { return fract(sin(x * 91.3) * 43758.5); }
+  void main() { float x = vU.x * 2. - 1., y = vU.y;
+    float core = exp(-x * x * 140.), sheath = exp(-x * x * 7.), halo = exp(-x * x * 2.2) * .35;
+    float lane = floor((x + 1.) * 7.); float st = smoothstep(.55, 1., fract(y * 3.2 - uT * (.55 + h(lane) * .6) + h(lane + 3.))) * exp(-x * x * 9.);
+    float wob = .85 + .15 * sin(uT * 13. + y * 9.) * sin(uT * 7.3);
+    float vfade = smoothstep(0., .05, y) * pow(1. - y, 1.6);
+    vec3 col = vec3(2.6, 3.2, 3.6) * core + vec3(.25, .9, 1.6) * (sheath * .55 + halo) + vec3(.7, 1.7, 2.4) * st * .55;
+    gl_FragColor = vec4(col * vfade * wob * uA, 1.); }`;
+const FLOOR_FS = `uniform float uT; uniform float uA; varying vec2 vU;
+  void main() { vec2 q = vU * 2. - 1.; float r = length(q); float g = exp(-r * r * 6.) * .9 + exp(-r * r * 40.) * 1.2;
+    float sw = .5 + .5 * sin(atan(q.y, q.x) * 3. - uT * 1.5 + r * 6.); g *= .8 + .2 * sw;
+    gl_FragColor = vec4(vec3(.25, .85, 1.5) * g * (1. - smoothstep(.8, 1., r)) * uA, 1.); }`;
+function coreGemGeo() { // a cut crystal: crown point, girdle band, longer pavilion point -- hexagonal
+  const top = new THREE.ConeGeometry(.3, .32, 6, 1, true); top.translate(0, .16 + .09, 0);
+  const band = new THREE.CylinderGeometry(.3, .3, .18, 6, 1, true);
+  const bot = new THREE.ConeGeometry(.3, .62, 6, 1, true); bot.rotateX(Math.PI); bot.translate(0, -.31 - .09, 0);
+  const g = mergeGeometries([top, band, bot].map(x => x.toNonIndexed())); g.computeVertexNormals(); return g; }
 function dropCore(p) {
-  const g = new THREE.Group(), gemM = new THREE.MeshStandardMaterial({ color: 0x7af4ff, emissive: new THREE.Color(.2, .8, 1.4), emissiveIntensity: 1.2, roughness: .12, metalness: .25, flatShading: true });
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.34, 0), gemM); gem.scale.set(1, 1.55, 1); g.add(gem);
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(.13, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 3.5, 3.8), toneMapped: false })); core.scale.y = 1.5; g.add(core);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .035, 8, 40), new THREE.MeshStandardMaterial({ color: 0xffc040, roughness: .3, metalness: .85, emissive: new THREE.Color(.4, .25, 0) })); ring.rotation.x = Math.PI / 2.4; g.add(ring);
-  const shards = []; for (let k = 0; k < 5; k++) { const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(.1, 0), gemM); g.add(sh); shards.push(sh); }
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 7, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 1.4, 2), transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-  pillar.position.y = 3.2; g.add(pillar);
-  g.position.copy(p); scene.add(g); CORES.push({ g, gem, core, ring, shards, pillar, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
+  const g = new THREE.Group(), U = { uT: { value: 0 }, uGlow: { value: 0 }, uA: { value: 0 } };
+  const crys = new THREE.ShaderMaterial({ uniforms: U, vertexShader: CRYSTAL_VS, fragmentShader: CRYSTAL_FS, toneMapped: false }); crys.flatShading = true;
+  const gemG = coreGemGeo(); const flat = gemG.toNonIndexed(); flat.computeVertexNormals();
+  const gem = new THREE.Mesh(flat, crys); g.add(gem);
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(.09, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 4.2, 4.5), toneMapped: false })); core.scale.y = 1.6; g.add(core);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc24a, roughness: .25, metalness: .9, emissive: new THREE.Color(.35, .2, .02) });
+  const rings = [];
+  for (const [rad, tilt] of [[.58, .55], [.68, -.75]]) { const r = new THREE.Group(); r.add(new THREE.Mesh(new THREE.TorusGeometry(rad, .016, 6, 64), gold));
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, b = new THREE.Mesh(new THREE.OctahedronGeometry(.035, 0), crys); b.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0); r.add(b); }
+    const piv = new THREE.Group(); piv.rotation.x = Math.PI / 2 + tilt; piv.add(r); g.add(piv); rings.push(r); }
+  const shards = []; for (let k = 0; k < 6; k++) { const sh = new THREE.Mesh(gemG, crys); sh.scale.setScalar(rand(.16, .26)); g.add(sh); shards.push(sh); }
+  const beamM = new THREE.ShaderMaterial({ uniforms: U, vertexShader: BEAM_VS, fragmentShader: BEAM_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(CORE.beamW, CORE.beamH), beamM); beam.geometry.translate(0, CORE.beamH / 2, 0); beam.frustumCulled = false; scene.add(beam);
+  const floorM = new THREE.ShaderMaterial({ uniforms: U, vertexShader: BEAM_VS, fragmentShader: FLOOR_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), floorM); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const light = new THREE.PointLight(0x60d0ff, 0, 7, 1.6); g.add(light);
+  g.position.copy(p); scene.add(g); CORES.push({ g, gem, core, rings, shards, beam, floor, light, U, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
 }
 function updateCores(dt) { const P = player;
-  for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt; const fl = groundUnder(g.position.x, g.position.z, g.position.y + 1) + 1.1;
-    if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true; } }
-    else g.position.y = fl + Math.sin(C.t * 2.2) * .12;
-    C.gem.rotation.y += dt * 1.3; C.core.rotation.y -= dt * 2.5; C.ring.rotation.z += dt * .9; C.pillar.material.opacity = .12 + .08 * Math.sin(C.t * 3);
-    C.shards.forEach((sh, k) => { const a = C.t * 1.6 + k / 5 * Math.PI * 2; sh.position.set(Math.cos(a) * .8, Math.sin(C.t * 2 + k) * .25, Math.sin(a) * .8); sh.rotation.x += dt * 3; sh.rotation.y += dt * 2; });
-    const k = 1 + .15 * Math.sin(C.t * 5); C.gem.material.emissiveIntensity = 1 + .6 * Math.sin(C.t * 5); C.core.scale.set(k, 1.5 * k, k);
-    if (Math.random() < .25) puff(g.position.clone().add(new THREE.Vector3(rand(-.5, .5), rand(-.3, .3), rand(-.5, .5))), new THREE.Vector3(0, rand(.6, 1.4), 0), .7, .05, .01, 0xd0ffff, 0x40c0ff, true, 1, 1, -1);
-    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - 1)) < 1.8) { scene.remove(g); CORES.splice(i, 1); setCharges('vortex');
-      for (let q = 0; q < 34; q++) puff(g.position.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.4, .8), .12, .02, 0xd0ffff, 0x40a0ff, true, 1, 2);
+  for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt; const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1;
+    if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true; C.restT = 0;
+        for (let q = 0; q < 24; q++) { const a = q / 24 * 6.283; puff(new THREE.Vector3(g.position.x, gy + .2, g.position.z), new THREE.Vector3(Math.sin(a) * 4, rand(.2, 1), Math.cos(a) * 4), .6, .25, .05, 0xe0ffff, 0x40c0ff, true, 1, 2.5); } } }
+    else { C.restT += dt; g.position.y = fl + Math.sin(C.t * 2.2) * .1; }
+    const U = C.U; U.uT.value = C.t; const pulse = .5 + .5 * Math.sin(C.t * 4); U.uGlow.value = pulse; U.uA.value = C.rest ? Math.min(1, C.restT * 1.5) : 0;
+    C.gem.rotation.y += dt * 1.1; C.core.rotation.y -= dt * 2.5; C.core.scale.set(1 + .2 * pulse, 1.6 * (1 + .2 * pulse), 1 + .2 * pulse);
+    C.rings[0].rotation.z += dt * 1.2; C.rings[1].rotation.z -= dt * .8;
+    C.shards.forEach((sh, k) => { const a = C.t * .9 + k / 6 * Math.PI * 2; sh.position.set(Math.cos(a) * 1, .15 * Math.sin(C.t * 1.7 + k * 2), Math.sin(a) * 1); sh.rotation.y += dt * 2; sh.rotation.z = .4 * Math.sin(C.t + k); });
+    C.light.intensity = 3 + 2 * pulse;
+    // the beam: a cylinder billboard (turns about Y to the camera), its base on the ground
+    C.beam.position.set(g.position.x, gy, g.position.z); C.beam.rotation.y = Math.atan2(camera.position.x - g.position.x, camera.position.z - g.position.z);
+    C.floor.position.set(g.position.x, gy + .04, g.position.z);
+    if (C.rest) { // motes spiralling up the beam, twinkles round the gem, a pulse from the base
+      if (Math.random() < .7) { const a = rand(0, 6.283), r = rand(.15, .55); puff(new THREE.Vector3(g.position.x + Math.cos(a) * r, gy + rand(0, 1.5), g.position.z + Math.sin(a) * r), new THREE.Vector3(-Math.sin(a) * 1.2, rand(2.5, 5), Math.cos(a) * 1.2), rand(1.2, 2.2), rand(.05, .1), .01, 0xe8ffff, 0x30b0ff, true, .9, .3); }
+      if (Math.random() < .3) puff(g.position.clone().add(new THREE.Vector3(rand(-.6, .6), rand(-.5, .6), rand(-.6, .6))), new THREE.Vector3(0, .3, 0), .35, .14, .01, 0xffffff, 0x80e0ff, true, 1, 1);
+      if ((C.t % 1.6) < dt) for (let q = 0; q < 12; q++) { const a = q / 12 * 6.283; puff(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 2.2, .2, Math.cos(a) * 2.2), .7, .12, .3, 0xc0f4ff, 0x2080ff, true, .6, 2); } }
+    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - 1)) < 1.8) { scene.remove(g); scene.remove(C.beam); scene.remove(C.floor); CORES.splice(i, 1); setCharges('vortex');
+      for (let q = 0; q < 40; q++) puff(g.position.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 8), rand(-5, 5)), rand(.4, .8), .12, .02, 0xd0ffff, 0x40a0ff, true, 1, 2);
+      for (let q = 0; q < 20; q++) puff(new THREE.Vector3(g.position.x, gy + rand(0, 8), g.position.z), new THREE.Vector3(rand(-.5, .5), rand(4, 9), rand(-.5, .5)), rand(.4, .7), .2, .02, 0xe8ffff, 0x40c0ff, true, 1, 1);
       if (!sfxSet('powerup', .8)) sfxPickup(); shake = Math.max(shake, .2); } }
 }
 function robotDie(R, push) {
@@ -4460,7 +4516,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
