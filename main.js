@@ -7,17 +7,17 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=102';
-import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=100';
+import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=127';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 126;
+const BUILD = 127;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: true }); // (stencil: the x-ray silhouette, build 127)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -2527,6 +2527,24 @@ const CHARS = [
 const RECS = {};
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+// THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
+// through the wall"): every one of her meshes WRITES 1 to the stencil; a twin of each (same geometry + skeleton) is drawn after the world in a glowing
+// see-through colour ONLY where it is BEHIND something (depth GREATER) and NOT over her own body (stencil != 1) -- her silhouette through any wall
+const XRAY = { col: new THREE.Color(.35, 1.4, 2.2), op: .55 };
+function xrayChar(rec) {
+  const mat = new THREE.MeshBasicMaterial({ color: XRAY.col, transparent: true, opacity: XRAY.op, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
+  const twins = [];
+  rec.scene.traverse(o => { if (!o.isMesh || o.userData.xray) return;
+    for (const m of [].concat(o.material)) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }
+    const t = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat) : new THREE.Mesh(o.geometry, mat);
+    if (o.isSkinnedMesh) t.bind(o.skeleton, o.bindMatrix); t.userData.xray = 1; t.renderOrder = 20; t.frustumCulled = false; t.castShadow = false; twins.push([o, t]); });
+  for (const [o, t] of twins) { o.parent.add(t); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); }
+  rec.xray = mat;
+}
+// what she CARRIES counts as her too (the gun in her hand / holster, the launcher, the sword): it writes the same stencil, so it never shows her x-ray
+function xraySweep() { for (const root of [model, launcher, longGun, pick]) if (root) root.traverse(o => { if (!o.isMesh || o.userData.xray || o.userData.stw) return; o.userData.stw = 1;
+  for (const m of [].concat(o.material)) { if (!m) continue; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; } }); }
 function loadChar(def) {
   return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
@@ -2602,7 +2620,7 @@ function loadChar(def) {
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
-    const done = () => { RECS[def.id] = rec; ok(rec); };
+    const done = () => { xrayChar(rec); RECS[def.id] = rec; ok(rec); };
     if (!def.poses) { done(); return; }
     gltfLoader.load(def.poses, pg => {
       for (const c of pg.animations) {
@@ -4171,7 +4189,7 @@ function lookSet(m) {
 lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'korajin' ? 'plain' : 'korajin'); });
 let lookSweep = 0;
 function lookRender(sc, dt) {
-  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
   if (sc === scene && GI.on) { giMap(dt); GI.run(); } // everything made since (chunks, rockets, characters) gets the patch
   if (!KL.on) { renderer.render(sc, camera); return; }
   postDraw(renderer, sc, camera);

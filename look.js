@@ -110,7 +110,7 @@ function postQuad(R) {
 export function postDraw(R, S, cam) {
   const q = postQuad(R); R.getDrawingBufferSize(q.sz); const W = q.sz.x, H = q.sz.y, ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
   const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? 4 : 0;
-  const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, samples: smp });
+  const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
   if (!q.rt || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); }
   if (!q.B.length || q.B[0].width !== W >> 1 || q.B[0].height !== H >> 1) { for (const b of q.B) b.dispose(); q.B = [mk(W >> 1, H >> 1, false), mk(W >> 1, H >> 1, false)]; }
   const prevT = R.getRenderTarget();
