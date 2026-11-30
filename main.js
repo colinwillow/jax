@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 152;
+const BUILD = 153;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1972,6 +1972,7 @@ function spawnWasp(x, z, home) {
   const W = { root, model, B, P, rq: { head: B.head.quaternion.clone(), abdomen: B.abdomen.quaternion.clone() }, hp: WASP.hp, alive: true, home: home || [x, z],
     vel: new THREE.Vector3(), t: rand(0, 9), ang: rand(0, 6.28), rad: rand(...WASP.ring), alt: rand(...WASP.fly), cd: rand(...WASP.cd), st: 'circle', st_t: 0, yaw: 0, flash: 0, mats: [] };
   model.traverse(o => { if (o.isMesh && !W.mats.includes(o.material)) W.mats.push(o.material); });
+  model.traverse(o => { if (o.isSkinnedMesh) W.body = o; });
   root.position.set(x, groundUnder(x, z, 40) + W.alt, z); scene.add(root);
   W.G = { wasp: W, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .55, h: 1.1, cy: .55, vel: new THREE.Vector3(), yaw: 0, m: root };
   golems.push(W.G); wasps.push(W); return W;
@@ -1981,16 +1982,34 @@ function waspHurt(W, dmg, push) {
   if (W.st === 'wind' || W.st === 'dive') { W.st = 'recover'; W.st_t = 0; } // a hit knocks it out of its attack
   sfxSet('mhit', .45, 1.2, 1.4); if (W.hp <= 0) waspDie(W, push || new THREE.Vector3());
 }
+function waspCuts(W) { // the skinned body split by its dominant bone (thorax / head / abdomen), in bind space; cached on the GLB
+  if (WASPGLB.cuts) return WASPGLB.cuts; const sk = W.body.skeleton, g = W.body.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position;
+  const idx = g.index ? g.index.array : [...Array(pos.count).keys()], out = [];
+  for (const bone of ['thorax', 'head', 'abdomen']) { const bi = sk.bones.findIndex(b => b.name === bone); if (bi < 0) continue; const dom = v => { let best = -1, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k); if (w > bw) { bw = w; best = si.getComponent(v, k); } } return best; };
+    const P = []; for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c2 = idx[t + 2]; if (dom(a) !== bi) continue; for (const v of [a, b, c2]) P.push(pos.getX(v), pos.getY(v), pos.getZ(v)); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.computeVertexNormals();
+    if (g.attributes.uv) { const U = []; for (let t = 0; t < idx.length; t += 3) { if (dom(idx[t]) !== bi) continue; for (const v of [idx[t], idx[t + 1], idx[t + 2]]) U.push(g.attributes.uv.getX(v), g.attributes.uv.getY(v)); } geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); }
+    out.push({ bone, bi, geo }); }
+  return (WASPGLB.cuts = out); }
 function waspDie(W, push) {
   W.alive = false; W.G.alive = false; powerBurst(W.root.position, POWER.per.wasp); const i = golems.indexOf(W.G); if (i >= 0) golems.splice(i, 1);
   const c = W.root.position.clone().setY(W.root.position.y + .3);
   for (let q = 0; q < 16; q++) puff(c, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)), rand(.3, .55), .18, .5, 0xfff080, 0xc08a10, false, .9, 2.5, -6); // ichor
   for (let q = 0; q < 10; q++) puff(c, new THREE.Vector3(rand(-6, 6), rand(0, 5), rand(-6, 6)), rand(.2, .35), .1, .02, 0xffffff, 0xffd040, true, 1, 1.5, -10);
   sfxSet('imp_knock', .6, 1.1, 1.3); sfxSet('mhit', .6, .8, .95); shake = Math.max(shake, .12);
-  // the wings snap off and flutter down; the body falls tumbling
-  W.bits = []; W.model.updateMatrixWorld(true);
-  for (const n of ['wing_up_L', 'wing_up_R', 'wing_lo_L', 'wing_lo_R']) { const p = W.P[n]; if (!p) continue; scene.attach(p.o); W.bits.push({ o: p.o, v: new THREE.Vector3(rand(-3, 3), rand(1, 3), rand(-3, 3)), w: new THREE.Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), wing: true }); }
-  W.bits.push({ o: W.root, v: W.vel.clone().multiplyScalar(.3).add(new THREE.Vector3(push.x * 2, 2, push.z * 2)), w: new THREE.Vector3(rand(-5, 5), rand(-3, 3), rand(-5, 5)) });
+  // (build 153, his: "the wings come off, the body falls and then just disappears -- break it up"): it BURSTS APART. Every rigid piece
+  // (wings, antennae, scythe blades, claws) and the body cut into HEAD / THORAX / ABDOMEN (each vertex goes with the bone it follows most;
+  // the cut is made once per model, waspCuts) fly off with their own spin, land, and go the robot-parts way (sink / fizzle / dust).
+  W.model.updateMatrixWorld(true); const cuts = waspCuts(W), mk = (geo, mat, wm) => { geo.computeBoundingBox(); const ctr = geo.boundingBox.getCenter(new THREE.Vector3());
+      const g2 = geo.clone(); g2.translate(-ctr.x, -ctr.y, -ctr.z); const m = new THREE.Mesh(g2, mat); m.castShadow = true;
+      wm.clone().multiply(new THREE.Matrix4().makeTranslation(ctr.x, ctr.y, ctr.z)).decompose(m.position, m.quaternion, m.scale); scene.add(m); return m; };
+  const fling = (o, k) => { const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .3; d.normalize();
+    robotBits.push({ o, v: d.multiplyScalar(rand(3, 7) * k).add(new THREE.Vector3(push.x * 3 + W.vel.x * .3, rand(2, 5), push.z * 3 + W.vel.z * .3)), w: new THREE.Vector3(rand(-10, 10), rand(-8, 8), rand(-10, 10)), t: 0, small: 1 }); };
+  for (const n in W.P) { const o = W.P[n].o; fling(mk(o.geometry, o.material, o.matrixWorld), n.startsWith('wing') ? .6 : 1); }
+  for (const cut of cuts) { const B = W.B[cut.bone], wm = W.body.matrixWorld.clone().multiply(W.body.bindMatrixInverse).multiply(B.matrixWorld).multiply(W.body.skeleton.boneInverses[cut.bi]).multiply(W.body.bindMatrix);
+    fling(mk(cut.geo, W.body.material, wm), .8); }
+  for (let q = 0; q < 14; q++) spark(c, new THREE.Vector3(rand(-5, 5), rand(0, 6), rand(-5, 5)), rand(.3, .5), rand(.2, .4), 8 + Math.floor(rand(0, 4)), [1.9, 1.5, .4], { drag: 2, rise: -6 });
+  scene.remove(W.root);
   W.deadT = 0;
 }
 let _buzz = null;
@@ -2005,13 +2024,7 @@ const _wsq = new THREE.Quaternion(), _wsx = new THREE.Vector3(1, 0, 0), _wsy = n
 function updateWasps(dt) {
   const P = player; let near = 99, angry = false, diving = wasps.filter(w => w.alive && (w.st === 'wind' || w.st === 'dive')).length;
   for (let i = wasps.length - 1; i >= 0; i--) { const W = wasps[i];
-    if (!W.alive) { W.deadT += dt;
-      for (const b of W.bits) { const o = b.o, gy = groundUnder(o.position.x, o.position.z, o.position.y + 1) + .12;
-        if (b.wing) { b.v.y = Math.max(b.v.y - 6 * dt, -1.5); b.v.x += Math.sin(W.deadT * 7 + b.w.x) * 6 * dt; } else b.v.y -= GRAV * .8 * dt;
-        o.position.addScaledVector(b.v, dt); if (o.position.y < gy) { o.position.y = gy; b.v.set(0, 0, 0); b.w.multiplyScalar(.2); }
-        o.rotation.x += b.w.x * dt; o.rotation.y += b.w.y * dt; o.rotation.z += b.w.z * dt; if (W.deadT > 3.5) o.position.y -= dt * .4; }
-      if (W.deadT > 5) { for (const b of W.bits) scene.remove(b.o); wasps.splice(i, 1); const h = W.home; setTimeout(() => { if (!selecting) spawnWasp(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, WASP.respawn * 1000); }
-      continue; }
+    if (!W.alive) { W.deadT += dt; if (W.deadT > .5) { wasps.splice(i, 1); const h = W.home; setTimeout(() => { if (!selecting) spawnWasp(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, WASP.respawn * 1000); } continue; }
     W.t += dt; W.st_t += dt; const r = W.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < 30 && !selecting; near = Math.min(near, Math.hypot(dx, dz, P.pos.y - r.y));
     const gy = groundUnder(r.x, r.z, r.y + 1); let want = new THREE.Vector3(), curl = 0, flapK = 1, face = Math.atan2(dx, dz);
     if (W.st === 'circle') { // orbit her at its own radius + height, weaving
@@ -4954,7 +4967,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
