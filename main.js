@@ -9,7 +9,7 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 59;
+const BUILD = 60;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -861,7 +861,10 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
     if (!player.jumpSide) { player.jumpSide = pads.L.id !== null ? 'R' : 'L'; player.jumpAt = performance.now(); } // launched by a blast: the free thumb flies
     player.blastT = .5;
     // KNOCKED DOWN (barrels; later anyone else's rockets -- his own rockets / grenades only launch him, so rocket jumps stay)
-    if (knock && f > .12 && !player.kd) {
+    // (his, build 59: he jumped over a barrel and shot down to ride its blast -- and got knocked down) ABOVE the blast it is a launch
+    // pad, never a knockdown: over its centre (within 2 m sideways) and his feet at least .4 m above it
+    const above = player.pos.y > p.y + .4 && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 2;
+    if (knock && f > .12 && !player.kd && !above) {
       const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
       player.kd = { ph: 'fly', t: 0, back: _v.x * fx + _v.z * fz < 0 }; // blown backwards = flies head-first on his back
       player.vel.y = Math.max(player.vel.y, KD.lift); player.rollT = 0; player.swingT = 9;
@@ -1431,9 +1434,9 @@ function readInput() {
     input.firing = up > FIRE.at && pads.R.outT2 && now - pads.R.outT2 > FIRE.wait && isGun();
     // DOWN SHOT: in the air, the stick HELD down (past FIRE.at for DOWN.wait ms -- a flick is over sooner and stays the pickaxe)
     if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
-    input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && weapon() === 'rpg';
+    input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
   }
-  if (keys.KeyX && !player.grounded && weapon() === 'rpg') input.downShot = true;
+  if (keys.KeyX && !player.grounded && isGun()) input.downShot = true;
   if (keys.KeyJ) input.turn = -1; if (keys.KeyL) input.turn = 1;
   if (mouse.active && pads.R.id === null && isGun()) input.firing = input.firing || mouse.down;
 }
@@ -1565,7 +1568,7 @@ function seamBlend(clip, w) {
   for (const t of clip.tracks) {
     const n = t.getValueSize(), I = t.createInterpolant(), T = [], V = [];
     const at = u => Array.from(I.evaluate(Math.min(u, d)));
-    const times = [...t.times.filter(x => x < D - 1e-4), D];
+    const times = [0, ...t.times.filter(x => x > 1e-4 && x < D - 1e-4), D]; // (build 60: the baked keys start at 1/24 s -- [0, 1/24) held the first key: the run 'repeated a frame')
     for (const u of times) {
       let v = at(u);
       if (u < w) { const s = u / w, k = s * s * (3 - 2 * s), tail = at(u + D);
@@ -1595,6 +1598,7 @@ function loadChar(def) {
       if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
       if (o.isBone && /Spine2$/.test(o.name)) rec.spine2 = o;
       if (o.isBone && /Spine$/.test(o.name)) rec.spine = o;
+      if (o.isBone && /Spine1$/.test(o.name)) rec.spine1 = o;
       if (o.isBone && /(Left|Right)UpLeg$/.test(o.name)) rec[o.name.includes('Left') ? 'upL' : 'upR'] = o;
       if (o.isBone && /weapon_root_right$/.test(o.name)) rec.wR = o;
       if (o.isBone && /weapon_root_left$/.test(o.name)) rec.wL = o;
@@ -1809,6 +1813,7 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 // the hand at `rel`.
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
+const LOCO = { on0: .015, on1: .06, minMove: .2 }; // moveW ramps fully on between on0..on1 of top speed; the slowest move is minMove x RUN (~1.4 m/s, a walk)
 const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 20, seamIdle: .6, seamLoop: .1 };
 const COMBAT = { hold: 1.4 };
 // (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
@@ -1854,20 +1859,25 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing); // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing || P.downT > 0); // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
-    const ang = Math.atan2(moveLocal.x, moveLocal.y); // 0 = forward, +90 = his left
+    // (his, build 59: "the walk is crooked at low speed... the feet aren't really moving and the body just floats") -- the legs used to be
+    // weighted by speed (an idle + walk half-blend = a shuffle); now they are FULLY on the moment she moves (moveW) and the stride is
+    // paced by distance. Not aiming she faces where she goes, so the legs are pure forward (the turn lag used to blend in a strafe).
+    const strafing = P.aimNow || input.firing || P.combatT > 0;
+    const ang = strafing ? Math.atan2(moveLocal.x, moveLocal.y) : 0; // 0 = forward, +90 = his left
+    const moveW = THREE.MathUtils.smoothstep(speed01, LOCO.on0, LOCO.on1);
     let f = ((ang / (Math.PI / 4)) % 8 + 8) % 8; const a0 = Math.floor(f) % 8, a1 = (a0 + 1) % 8; f -= Math.floor(f);
-    for (const [sec, w] of [[RUNS[a0], (1 - f) * speed01], [RUNS[a1], f * speed01]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m;
-    lo[nade || pisDown || (RECS[charId] && RECS[charId].def.ownIdle) ? 'calm' : 'idle'] = 1 - speed01; // GRENADE out (or her own idle): a plain stand, not the rifle stance
+    for (const [sec, w] of [[RUNS[a0], (1 - f) * moveW], [RUNS[a1], f * moveW]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m;
+    lo[nade || pisDown || (RECS[charId] && RECS[charId].def.ownIdle) ? 'calm' : 'idle'] = 1 - moveW; // GRENADE out (or her own idle): a plain stand, not the rifle stance
     if (act.walk && act.jog && lo.legs_f) { // forward legs: walk -> jog -> run by speed
       const wf = lo.legs_f, a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
       lo.walk = wf * (1 - a); lo.jog = wf * a * (1 - b); lo.legs_f = wf * b; }
     if (idle2) { for (const k in lo) lo[k] = 0; lo.idle2 = 1; }
-    if (holdUp) { up[pis(RUNS[a0])] = (1 - f) * speed01; up[pis(RUNS[a1])] = (up[pis(RUNS[a1])] || 0) + f * speed01; up[pis('idle')] = (up[pis('idle')] || 0) + 1 - speed01; }
+    if (holdUp) { up[pis(RUNS[a0])] = (1 - f) * moveW; up[pis(RUNS[a1])] = (up[pis(RUNS[a1])] || 0) + f * moveW; up[pis('idle')] = (up[pis('idle')] || 0) + 1 - moveW; }
   }
   if (over && holdUp) { // the legs do the move, the arms keep the launcher
     if (over === 'jump' || over === 'land') up[pis(over)] = 1; else up[pis('idle')] = 1;
@@ -1900,7 +1910,7 @@ function animate(dt, moveLocal, speed01) {
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
   { const a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
     const len = act.walk ? TIER.len.walk * (1 - a) + (TIER.len.jog * (1 - b) + TIER.len.run * b) * a : STRIDE.len;
-    runPhase = (runPhase + dt * Math.max(.6, speed01 * RUN / len)) % 1; }
+    runPhase = (runPhase + dt * (speed01 > LOCO.on0 ? speed01 * RUN / len : .6)) % 1; }
   for (const n in act) {
     const A = act[n], d = A.lo.getClip().duration;
     A.lo.setEffectiveWeight(sl > 1e-4 ? W[n].lo / sl : (n === 'idle' ? 1 : 0));
@@ -2140,7 +2150,9 @@ const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, c
 }
 // HIS GUNS (build 56, from his Cinema 4D file: tools/split_guns.mjs -> models/guns/*.glb): each sits in weapon_root_right's frame, barrel
 // along the joint's -X, grip at its origin. They arrive untextured: one shared gun-metal material until he paints them.
-const gunMat = new THREE.MeshStandardMaterial({ color: 0x3b3644, roughness: .5, metalness: .45 });
+// his texture (textures/weapons_sete_01_2k.png -> weapons_01.webp at 1K): ONE map for all four guns; glTF UVs, so no flip
+const gunTex = new THREE.TextureLoader().load('./textures/weapons_01.webp?v=' + BUILD); gunTex.flipY = false; gunTex.colorSpace = THREE.SRGBColorSpace; gunTex.anisotropy = 4;
+const gunMat = new THREE.MeshStandardMaterial({ map: gunTex, roughness: .55, metalness: .25 });
 function gunModel(name, ok) { gltfLoader.load('./models/guns/' + name + '.glb?v=' + BUILD, g => { g.scene.traverse(o => { if (o.isMesh) { o.material = gunMat; o.castShadow = true; } }); ok(g.scene); }); }
 gunModel('pistol', sc => {
   for (const c of [...pistol.children]) if (c !== muzzleFlash) pistol.remove(c);
@@ -2157,13 +2169,26 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 // or his RPG pose; runs before the launcher is placed so the tube follows the hand.
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
-  const on = P.holdUp && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
-  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); return; }
+  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
+  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; return; }
   model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
   const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
   P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt);
   _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
   spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
+  aimDown(wr, dt);
+}
+// THE DOWN SHOT BENDS HER OVER (his, build 59: "bend her down at the three spine joints so she aims the RPG straight down"): measure the
+// held gun's barrel after the pose and pitch Spine / Spine1 / Spine2 a third each about her right axis until it points straight down
+function aimDown(wr, dt) {
+  const P = player, rec = RECS[charId];
+  P.downK = damp(P.downK || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt);
+  if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) return;
+  wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
+  const el = Math.asin(clamp(_a.y, -1, 1)), dlt = (-Math.PI / 2 - el) * P.downK;
+  const ax = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); // her right
+  for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
+    b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
 }
 // THE BULLET GUNS (his, build 58): per gun the rate, damage, speed, spread and sound. The rifles are his models in his rifle stance
 // (pose_rifle, the same for both), drawn over the shoulder like the RPG, held as he aligned them on weapon_root_right.
@@ -2184,6 +2209,15 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
   const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !pick.visible && !(P.throwT < THROW.end) && !(P.swapT < SWAP.half);
   if (on && longGun.parent !== wr) wr.add(longGun);
   longGun.visible = !!on; for (const n in LONG) LONG[n].obj.visible = on && n === w;
+}
+// UP / DOWN ONLY (his, build 58: "I don't want any auto aim" -- it turned shots left / right; build 59: the rockets still went over their
+// heads): a golem straight ahead (inside PISTOL.assist) tilts the shot to its chest; the heading is always exactly where she faces
+function aimY(from, dir) {
+  const P = player; let best = null, bd = Infinity;
+  for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
+  if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (best.pos.y + .75 - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 let pisHome = null;
 function pistolDraw(right, fwd) {
@@ -2310,6 +2344,7 @@ function update(dt) {
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
+  { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
   else if (mouse.active && pads.R.id === null && pads.L.id === null) {
@@ -2426,7 +2461,13 @@ function update(dt) {
   // fire
   P.fireCd -= dt;
   const muzzle = new THREE.Vector3();
-  if (input.downShot && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
+  const GD = GUNS[weapon()], gdo = weapon() === 'pistol' ? pistol : LONG[weapon()] && LONG[weapon()].obj;
+  if (input.downShot && GD && gdo && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // a bullet gun straight DOWN: no lift, the body bends over it
+    P.fireCd = GD.cd; P.recoil = GD.kick; P.downT = DOWN.pose; gdo.updateMatrixWorld(true);
+    muzzle.copy(weapon() === 'pistol' ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gdo.matrixWorld);
+    if (muzzleFlash.parent !== gdo) gdo.add(muzzleFlash);
+    fireBullet(muzzle, new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize(), GD); pads.R.pend = null;
+  } else if (input.downShot && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
     P.fireCd = DOWN.cd; P.recoil = 1; P.downT = DOWN.pose;
     muzzle.set(P.pos.x + Math.sin(P.yaw) * .2, P.pos.y + .5, P.pos.z + Math.cos(P.yaw) * .2);
     fireRocket(muzzle, new THREE.Vector3(0, -1, 0), DOWN.launch); pads.R.pend = null; // the held-down shot is not also a pickaxe flick
@@ -2443,19 +2484,14 @@ function update(dt) {
     if (weapon() === 'pistol') muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
-    let best = null, bd = Infinity;
-    for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-      if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-      if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
-    // (his, build 58: "I don't want any auto aim" -- it turned the shot left / right. Now it ONLY drops / raises the shot to the chest height
-    // of a golem straight ahead; the heading is always exactly where she faces)
-    if (best) { const dd = Math.hypot(best.pos.x - muzzle.x, best.pos.z - muzzle.z); dir.y = (best.pos.y + .75 - muzzle.y) / Math.max(1, dd); dir.normalize(); }
+    aimY(muzzle, dir);
     if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
     fireBullet(muzzle, dir, GN);
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model) {
     P.fireCd = .42; P.recoil = 1;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld);
+    aimY(muzzle, dir); // (his, build 59: the rockets still flew over the golems' heads)
     fireRocket(muzzle, dir);
     P.vel.addScaledVector(dir, -1.5);
   }
