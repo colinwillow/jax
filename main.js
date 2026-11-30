@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 109;
+const BUILD = 110;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1189,7 +1189,7 @@ function hurtGolem(G, dmg, push, at) {
 //   flies at her, digs into the ground with a blast, waits, flies back and re-attaches). It registers in `golems` as a proxy (G.robot), so every
 //   bullet / rocket / blast / melee hit already reaches it; hurtGolem routes the blow to the section nearest the hit.
 const ROBOT = { file: './models/robot_01.glb', S: 4.5, hp: 40, speed: 2.1, turn: 1.6, see: 34, punchR: 5.6, laserMin: 8, laserMax: 30, fistMin: 9, fistMax: 22,
-  cdPunch: 2.0, cdLaser: 4.2, cdFist: 6, stride: 2.5, armBreak: .55, chestDie: .5, pieceHp: 1.6, // (build 107) a part flies off after pieceHp x its size; an arm section goes when armBreak of it is shot away
+  cdPunch: 2.0, cdLaser: 4.2, cdFist: 6, stride: 2.5, armBreak: .55, chestDie: .5, pieceHp: 1.2, legKeep: .45, // (build 107) a part flies off after pieceHp x its size; an arm section goes when armBreak of it is shot away
   spawn: [-16, -12], respawn: 20,
   // joints in MODEL units (the file is 1 m tall, +Z forward)
   joints: { pelvis: [0, .47, 0], chest: [0, .56, 0], head: [0, .78, 0], shL: [.27, .72, -.03], elL: [.33, .56, -.03], wrL: [.37, .41, .06], hipL: [.13, .45, .03], knL: [.15, .22, .05], anL: [.16, .08, .02] },
@@ -1253,7 +1253,7 @@ function robotHurt(R, dmg, push, at) {
   for (let q = 0; q < 10; q++) puff(at.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 6), rand(-5, 5)), rand(.1, .25), .06, .01, 0xffffe0, 0xffa030, true, 1, 1, -14);
   puff(at.clone(), new THREE.Vector3(0, 0, 0), .07, .35, .1, 0xffffff, 0xffd090, true, 1, 2);
   if (!best) return; const leg = /^(hip|kn|an|pelvis)/.test(bs);
-  if (leg) { if (Math.random() < .5) sfxSet('ping', .3, 1.1, 1.5); return; } // the LEGS + pelvis only spark: it always keeps walking
+  if (leg && R.sec[bs].left / R.sec[bs].parts.length <= ROBOT.legKeep) { if (Math.random() < .5) sfxSet('ping', .3, 1.1, 1.5); return; } // (build 110) leg + pelvis PLATING chips off down to legKeep; the frame left never breaks, so it always walks
   best.hp -= dmg; if (best.hp > 0) return;
   robotPiece(R, bs, best, push, at);
   const S1 = R.sec[bs];
@@ -1351,7 +1351,7 @@ function updateRobots(dt) {
       if (t < .55) R.tgt = P.pos.clone().setY(P.pos.y + 1); // the aim tracks her... then LOCKS (.25 s to dodge)
       if (t < .8) { robotLine(R.aim, eye, R.tgt); R.aim.visible = true; R.aim.material.opacity = .25 + .5 * (t / .8); }
       else if (!R.fired) { R.fired = true; R.aim.visible = false; const end = R.tgt.clone().sub(eye).setLength(40).add(eye); robotLine(R.beam, eye, end); R.beam.visible = true; R.beamT = .22;
-        sfxSet('zap', .7, .7, .85); const seg = segDist(P.pos.clone().setY(P.pos.y + 1), eye, end);
+        sfxSet('mhit', .7, .55, .65); sfxSet('whoosh', .6, .45, .55); const seg = segDist(P.pos.clone().setY(P.pos.y + 1), eye, end);
         if (seg < .75 && !P.kd) { const k = R.tgt.clone().sub(eye).setY(0).normalize(); P.vel.x += k.x * 6; P.vel.z += k.z * 6; P.vel.y = Math.max(P.vel.y, 3); P.grounded = false; P.blastT = .25; P.hitT = .55; P.hitN++; shake = Math.max(shake, .25); }
         explodeSmall(R.tgt.clone()); }
       if (t > 1.2) { R.act = null; R.fired = false; R.eye.material.color.setRGB(3, .4, .9); } }
@@ -1757,7 +1757,7 @@ function updateOrbs(dt) {
   for (let i = PULLS.length - 1; i >= 0; i--) { const V = PULLS[i]; V.t -= dt;
     for (const G of golems) if (G.alive) { _a.subVectors(V.p, G.pos).setY(0); const d = _a.length(); if (d < 7 && d > .3) G.vel.addScaledVector(_a.normalize(), 22 * dt * (1 - d / 7)); }
     _a.subVectors(V.p, P.pos).setY(0); { const d = _a.length(); if (d < 6 && d > .5 && !P.kd) P.vel.addScaledVector(_a.normalize(), 9 * dt * (1 - d / 6)); }
-    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8, false, 'zap'); sfxSet('boom', .7, .7, .8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
+    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8, false); sfxSet('boom', .7, .7, .8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
   }
   updateFX(dt);
 }
@@ -1804,7 +1804,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   imp_rock: ['stone_chip_a', 'stone_chip_b', 'stone_crack_a', 'stone_hit_a', 'stone_hit_b', 'imp_rock_hit_01'], imp_knock: ['stone_knock_a', 'stone_knock_b'],
   imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
   clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
-  boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], zap: ['k_zap'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
+  boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -3188,7 +3188,7 @@ function aimY(from, dir) {
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
   // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
-  let ty = best ? best.pos.y + .75 : 0;
+  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
   for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
