@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 131;
+const BUILD = 132;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1041,7 +1041,7 @@ const puffTex = canvasTex(64, 64, (g2, w, h) => {
   for (let i = 0; i < 40; i++) { g2.fillStyle = `rgba(0,0,0,${rand(.03, .12)})`; g2.beginPath(); g2.arc(rand(10, 54), rand(10, 54), rand(2, 7), 0, 7); g2.fill(); }
 });
 const PARTS = [];
-for (let i = 0; i < 260; i++) {
+for (let i = 0; i < 340; i++) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, fog: true }));
   s.visible = false; scene.add(s);
   PARTS.push({ s, v: new THREE.Vector3(), age: 0, life: 1, s0: 1, s1: 2, c0: new THREE.Color(), c1: new THREE.Color(), a: 1, drag: 1, rise: 0, live: false });
@@ -1069,19 +1069,47 @@ function updateParts(dt) {
 
 // blast light + ground scorch ring
 const flash = new THREE.PointLight(0xffa040, 0, 18, 1.6); scene.add(flash);
-const ringMat = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-const ring = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 40), ringMat); ring.rotation.x = -Math.PI / 2; scene.add(ring);
-let ringT = 9;
 let shake = 0;
 
 // ---------------------------------------------------------------- explosions
-function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom') {
+// GROUND FX (his, build 132: "the bazooka, the robot slam, shooting down at the ground all make this yellow 2-D ring... they should all be
+// different custom particle / plasma effects, some subtle, some literal plasma rings"): the flat ring is GONE. Each kind of impact writes
+// its own ground mark out of particles, skimming along the ground under it:
+//   blast  -- rockets, barrels, grenades: a low skirt of fire licking outward, a dark smoke roll behind it, embers skittering
+//   plasma -- plasma orbs: a violet / cyan plasma ripple in two waves
+//   pop    -- bomblets: a small ring of coloured sparks
+//   vortex -- the vortex: a swirl of violet wisps spiralling outward
+//   robot  -- the robot's leap / death: a heavy dust WALL rolling out, rock chunks, hot orange sparks, a second slower dust wave
+//   land   -- her hard landing: a soft dust skirt, scaled by the fall
+// (her height SLAM has its own plasma burst in slamImpact.) Only when the blast is near the ground.
+function groundFx(p, kind, power = 1, R = 2.3) {
+  const gy = groundUnder(p.x, p.z, p.y + .5); if (p.y - gy > R + 1) return;
+  const g = new THREE.Vector3(p.x, gy + .15, p.z), V = (a, sp, up) => new THREE.Vector3(Math.sin(a) * sp, up, Math.cos(a) * sp);
+  if (kind === 'blast') {
+    const n = Math.round(12 + power * 6); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.15, .15); puff(g, V(a, rand(6, 10) * (.6 + R * .15), rand(0, .6)), rand(.3, .5), .4, R * .55, 0xffe0a0, 0xff3a08, true, .9, 3.2); }
+    for (let q = 0; q < n; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(3, 6) * (.6 + R * .15), rand(.2, .8)), rand(1, 1.8), R * .3, R * .8, 0x4a423c, 0x262422, false, .55, 2, .5); }
+    for (let q = 0; q < 10; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(8, 14), rand(1, 3)), rand(.4, .7), .1, .03, 0xffd890, 0xff5010, true, 1, 1, -16); }
+  } else if (kind === 'plasma') {
+    for (const [n, sp, c1, life] of [[22, 10, 0xb060ff, .45], [16, 5.5, 0x40e8ff, .7]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.06, .06); puff(g, V(a, sp * rand(.9, 1.1) * (.7 + R * .12), rand(0, .5)), life, .45, 1.3, 0xf0e8ff, c1, true, .9, 2.4); }
+  } else if (kind === 'pop') {
+    const c = pickOf(Math.random, [0xff60c0, 0x60f0ff, 0xfff060, 0x80ff80]); for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283; puff(g, V(a, rand(5, 7), rand(.5, 1.5)), rand(.3, .45), .18, .05, 0xffffff, c, true, 1, 2, -6); }
+  } else if (kind === 'vortex') {
+    for (let q = 0; q < 26; q++) { const a = q / 26 * 6.283, sp = rand(3, 6); const v = new THREE.Vector3(Math.sin(a) * sp + Math.cos(a) * sp * 1.3, rand(.2, 1), Math.cos(a) * sp - Math.sin(a) * sp * 1.3); puff(g, v, rand(.6, 1), .3, 1.1, 0xe8d0ff, 0x7040ff, true, .85, 1.6); }
+  } else if (kind === 'robot') {
+    for (const [n, sp, life, s1] of [[22, 9, .9, 2.4], [16, 4.5, 1.4, 3]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.1, .1); puff(g, V(a, sp * rand(.85, 1.15), rand(.5, 2)), life * rand(.85, 1.2), .6, s1, 0xd0c2a8, 0x7a6e60, false, .7, 2.2, .4); }
+    for (let q = 0; q < 16; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(9, 16), rand(2, 6)), rand(.3, .6), .14, .04, 0xfff0c0, 0xff6a10, true, 1, 1, -18); }
+    for (let q = 0; q < 12; q++) { const a = rand(0, 6.283), sp = rand(3, 7); spawnDebris(g.x, g.y, g.z, Math.sin(a) * sp, rand(5, 10), Math.cos(a) * sp, jitter(0x5f4a30, .1), rand(.15, .32), rand(1.5, 3), 12); }
+  } else if (kind === 'land') {
+    const n = Math.round(8 + power * 10); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.2, .2); puff(g, V(a, rand(3, 5) * (.6 + power * .6), rand(.1, .5)), rand(.45, .7), .2, .6 + power * .5, 0xcfc4b0, 0x8a8174, false, .5, 3); }
+  }
+}
+function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) {
   // fireball + smoke + sparks
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
   for (let i = 0; i < 18; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, 0xffffd0, 0xff8020, true, 1, 1.5, -12);
   flash.color.setHex(0xffa040); flash.position.copy(p).y += .6; flash.intensity = 60 * power;
-  ring.position.set(p.x, Math.max(.05, groundUnder(p.x, p.z, p.y) + .05), p.z); ringT = 0;
+  groundFx(p, fx || (snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast'), power, R);
   const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);
   { const v = clamp(1.15 - dCam / 45, .2, 1) * Math.min(1.2, power); // the recorded blast by kind (plasma / zap / pop), the synth only until it decodes
     if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > 1) sfxBoom(power * .5, dCam); }
@@ -1462,7 +1490,7 @@ function updateCores(dt) { const P = player;
 function robotDie(R, push) {
   if (!R.alive) return; R.alive = false; R.G.alive = false; const i = golems.indexOf(R.G); if (i >= 0) golems.splice(i, 1);
   for (const k of Object.keys(R.sec)) { R.sec[k].off = true; for (const pc of R.sec[k].parts) if (pc.alive) robotPiece(R, k, pc, new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); if (R.sec[k].frame) R.sec[k].frame.visible = false; }
-  const c = R.root.position.clone().setY(R.root.position.y + ROBOT.S * .55); explode(c, 4.5, 1.8, 1, true); dropCore(c.clone());
+  const c = R.root.position.clone().setY(R.root.position.y + ROBOT.S * .55); explode(c, 4.5, 1.8, 1, true, 'boom', 'robot'); dropCore(c.clone());
   if (R.fists) for (const sd of ['L', 'R']) { const F = R.fists[sd]; if (F) { scene.remove(F.j); scene.remove(F.fl); } }
   setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), 3, 1.2, 1, false), 220);
   R.beam.visible = R.aim.visible = false; R.holes.length = 0;
@@ -1549,7 +1577,7 @@ function updateRobots(dt) {
       const [k0, k1] = ROBOANIM.jk || [.2, .55], w = clamp((u - k0) / (k1 - k0), 0, 1); if (u > k0 && u < k1 + .02) { rp.x = R.jFrom.x + (R.jTo.x - R.jFrom.x) * w; rp.z = R.jFrom.z + (R.jTo.z - R.jFrom.z) * w; }
       rp.y = damp(rp.y, groundUnder(rp.x, rp.z, rp.y + 3), 14, dt); // (the clip carries the rise + fall)
       if (u >= k1 && !R.hitDone) { R.hitDone = true; const p = rp.clone().setY(rp.y + .4); robotCrush(R, rp.x, rp.z, 2.6);
-        explode(p, 2.6, 1, 1, false); shake = Math.max(shake, .5); sfxSet('slam', .8, .6, .7);
+        explode(p, 2.6, 1, 1, false, 'boom', 'robot'); shake = Math.max(shake, .5); sfxSet('slam', .8, .6, .7);
         if (Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) < 4.5 && !P.kd) { const k = P.pos.clone().sub(rp).setY(0).normalize(); P.vel.x += k.x * 11; P.vel.z += k.z * 11; P.vel.y = Math.max(P.vel.y, 7); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; } }
       if (u > Math.min(.95, (ROBOANIM.jk ? ROBOANIM.jk[1] : .55) + .12)) { R.act = null; R.hitDone = false; } }
     else if (R.act === 'laser') { R.at += dt; const t = R.at, eye = R.eye.getWorldPosition(new THREE.Vector3());
@@ -2050,7 +2078,7 @@ function updateOrbs(dt) {
   for (let i = PULLS.length - 1; i >= 0; i--) { const V = PULLS[i]; V.t -= dt;
     for (const G of golems) if (G.alive) { _a.subVectors(V.p, G.pos).setY(0); const d = _a.length(); if (d < 7 && d > .3) G.vel.addScaledVector(_a.normalize(), 22 * dt * (1 - d / 7)); }
     _a.subVectors(V.p, P.pos).setY(0); { const d = _a.length(); if (d < 6 && d > .5 && !P.kd) P.vel.addScaledVector(_a.normalize(), 9 * dt * (1 - d / 6)); }
-    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8, false); sfxSet('boom', .7, .7, .8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
+    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8, false, 'boom', 'vortex'); sfxSet('boom', .7, .7, .8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
   }
   updateFX(dt);
 }
@@ -3893,7 +3921,7 @@ function update(dt) {
   if (P.grounded && !wasGrounded && !P.kd && (P.lastVy || 0) < HARD.at) { // a HARD LANDING: dust thrown out, a shake, a ground thud, scaled by the drop
     const k = clamp(((P.lastVy || 0) - HARD.at) / (HARD.big - HARD.at), 0, 1);
     for (let q = 0; q < 8 + k * 10; q++) { const a = q / (8 + k * 10) * 6.283; puff(P.pos.clone().setY(P.pos.y + .1), new THREE.Vector3(Math.sin(a) * rand(2.5, 5) * (.6 + k), rand(.2, .8), Math.cos(a) * rand(2.5, 5) * (.6 + k)), rand(.45, .75), .2, .7 + k * .5, 0xcfc4b0, 0x8a8174, false, .55, 3); }
-    shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) { ring.position.set(P.pos.x, P.pos.y + .05, P.pos.z); ringT = 0; }
+    shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) groundFx(P.pos, 'land', k);
   }
   if (!P.grounded) P.lastVy = P.vel.y;
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; P.flipPop = false; } else P.air += dt;
@@ -4098,7 +4126,6 @@ function update(dt) {
   updateDebris(dt);
   updateParts(dt);
   flash.intensity = damp(flash.intensity, 0, 9, dt);
-  ringT += dt; ring.scale.setScalar(.5 + ringT * 14); ringMat.opacity = Math.max(0, .7 - ringT * 2.4);
 }
 
 buildLevel();
