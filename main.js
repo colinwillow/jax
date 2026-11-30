@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 174;
+const BUILD = 175;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1807,6 +1807,18 @@ function hpHeal(n = HP.max) { const P = player; P.hp = Math.min(HP.max, (P.hp ??
 // THE SHIELD (build 172, his: "the blinking is dumb -- a pulse where you get hit, like a small shield"): a fresnel energy shell round her,
 // invisible until a hit: then it FLASHES with a ripple spreading from the side the blow came from (the knock-back points away from it), sparks
 // burst at that spot, and a short pink-cyan pulse rims the screen. While the grace lasts it keeps a faint shimmer.
+// THE HIT FLASH ON HER BODY (build 175, his: "a flash on the MESH of the body, not a sphere around it"): every material of a playable character
+// gets a hit term -- a bright rim (fresnel) over her whole body + a hot spot that blooms out from the WORLD point the blow landed on and fades.
+const HITU = { uHitK: { value: 0 }, uHitP: { value: new THREE.Vector3(0, -999, 0) }, uHitR: { value: 0 } };
+function hitPatch(m) { if (!m || m.userData.hitP) return; m.userData.hitP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HITU);
+    sh.vertexShader = 'varying vec3 vHW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vHW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
+    sh.fragmentShader = 'uniform float uHitK; uniform vec3 uHitP; uniform float uHitR; varying vec3 vHW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { float rim = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.);
+        float d = distance(vHW, uHitP), spot = exp(-d * d / max(uHitR * uHitR, .001)) ;
+        outgoingLight += (vec3(1.8, 2.4, 2.6) * spot * 1.5 + vec3(1.6, .5, 1.5) * rim * .8) * uHitK; }
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hit1'; }; m.needsUpdate = true; }
 const SHIELD = (() => { const U = { uT: { value: 9 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uK: { value: 0 }, uG: { value: 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vL; void main() { vL = normalize(position); vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -1820,12 +1832,13 @@ const SHIELD = (() => { const U = { uT: { value: 9 }, uDir: { value: new THREE.V
   m.scale.set(.8, 1.1, .8); m.frustumCulled = false; m.visible = false; scene.add(m); return { m, U }; })();
 const shieldVeil = document.createElement('div'); shieldVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:19;opacity:0;transition:opacity .18s;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(255,60,190,.35) 85%, rgba(60,230,255,.45) 100%)'; document.body.appendChild(shieldVeil);
 function shieldHit(dmg) { const P = player, U = SHIELD.U; const d = new THREE.Vector3(-P.vel.x, rand(-.1, .4), -P.vel.z); if (d.lengthSq() < .01) d.set(rand(-1, 1), .2, rand(-1, 1)); d.normalize();
-  U.uDir.value.copy(d); U.uT.value = 0; U.uK.value = Math.min(1.6, .7 + dmg * .3);
+  U.uDir.value.copy(d); U.uT.value = 0; U.uK.value = 0; // (build 175) the sphere is gone: the flash is on her body
+  HITU.uHitP.value.copy(P.pos).add(new THREE.Vector3(d.x * .3, 1.05 + d.y * .5, d.z * .3)); HITU.uHitK.value = Math.min(1.5, .8 + dmg * .25); HITU.uHitR.value = .12;
   const at = P.pos.clone().add(new THREE.Vector3(d.x * .7, 1 + d.y * .9, d.z * .7));
   for (let q = 0; q < 12 + dmg * 4; q++) spark(at, d.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2))), rand(.25, .4), rand(.15, .3), q % 2 ? Math.floor(rand(0, 4)) : 8 + Math.floor(rand(0, 4)), [.5, 1.6, 2.2], { drag: 3 });
-  shieldVeil.style.opacity = 1; setTimeout(() => { shieldVeil.style.opacity = 0; }, 140); haptic(25); sfxSet('imp_metal', .45, 1.3, 1.5); }
-function shieldTick(dt) { const P = player, U = SHIELD.U; U.uT.value += dt; U.uG.value = damp(U.uG.value, P.grace > 0 && !P.down ? 1 : 0, 8, dt);
-  SHIELD.m.visible = !selecting && (U.uT.value < 1.2 || U.uG.value > .02); if (SHIELD.m.visible) SHIELD.m.position.set(P.pos.x, P.pos.y + .95, P.pos.z);
+  shieldVeil.style.opacity = .55; setTimeout(() => { shieldVeil.style.opacity = 0; }, 120); haptic(25); sfxSet('imp_metal', .45, 1.3, 1.5); }
+function shieldTick(dt) { const P = player, U = SHIELD.U; HITU.uHitK.value *= Math.exp(-6 * dt); HITU.uHitR.value = Math.min(.9, HITU.uHitR.value + dt * 2.6); // the spot blooms out + fades U.uT.value += dt; U.uG.value = damp(U.uG.value, P.grace > 0 && !P.down ? 1 : 0, 8, dt);
+  SHIELD.m.visible = false; if (SHIELD.m.visible) SHIELD.m.position.set(P.pos.x, P.pos.y + .95, P.pos.z);
   if (model && !model.visible && !selecting) model.visible = true; }
 function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'flex'; if (hpEl.style.display !== want) hpEl.style.display = want; } /* (build 145) only in play: not over the loading or select screens */ if (!P.safe) { P.hp = HP.max; P.hitSeen = P.hitN || 0; P.grace = 0; P.safe = P.pos.clone(); hpDraw(); }
   P.grace = Math.max(0, P.grace - dt);
@@ -3640,6 +3653,7 @@ function loadChar(def) {
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     if (def.id === 'cyber2') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the SUIT is pink all over: only its cyan lights + the brightest accents glow
+    rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
