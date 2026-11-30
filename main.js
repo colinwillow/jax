@@ -11,7 +11,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 94;
+const BUILD = 95;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -519,6 +519,7 @@ function addCell(i, j, k, color, sid, fam = 'base') {
 // BURIED BLOCKS (build 92, PERF: ~126k of the frame's triangles were cell faces nobody can see). A cell with a neighbour on all six sides is
 // taken OUT of its instanced mesh (idx -1): it still exists -- collision, structure, blasts all read the cells map -- it is just not drawn.
 // The moment a neighbour goes (removeCell), every buried neighbour is put back. Culled after the level builds and after a chunk lands.
+const REMOVED = []; // cells removed since the last collapse check (build 95)
 const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const CULL = { on: true, hidden: 0 };
 function showCell(c) {
@@ -542,7 +543,7 @@ function hideCell(c) {
 function cullCell(c) { if (!CULL.on || c.idx < 0) return; for (const [a, b, d] of NB6) if (!cells.has(key(c.i + a, c.j + b, c.k + d))) return; hideCell(c); }
 function cullKeys(keys) { for (const K of keys) { const c = cells.get(K); if (c) cullCell(c); } }
 function removeCell(c) {
-  hideCell(c);
+  hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]);
   cells.delete(c.K); structs.get(c.sid)?.delete(c.K);
   for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n && n.idx < 0) showCell(n); } // uncovered: drawn again
 }
@@ -651,6 +652,7 @@ function updateChunks() {
 }
 function unloadChunk(ch) {
   for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); }
+  REMOVED.length = 0; // (an unloaded chunk is not a collapse)
   for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }
   for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
   for (const b of ch.barrels) { b.alive = false; scene.remove(b.m); const i = barrels.indexOf(b); if (i >= 0) barrels.splice(i, 1); }
@@ -860,31 +862,30 @@ function genChunk(cx, cz) {
 }
 
 // connectivity: after a blast, every cell of a touched structure that cannot reach an anchored cell falls
+// COLLAPSE (build 95, his: "you blow them up, they fall, but pieces are still floating in the air"): support was checked only inside the
+// structure that was hit, so anything RESTING ON another structure (a crate on a crate, the outpost's glass tower on its roof) hung in the
+// air when what held it went. Now the check floods every block TOUCHING the hit area, whatever structure it belongs to, from the hit
+// structures' blocks and the neighbours of every block removed since the last check (REMOVED); what no longer reaches the ground falls.
 function collapse(sids) {
-  for (const sid of sids) {
-    const set = structs.get(sid); if (!set || !set.size) continue;
-    const seen = new Set(), stack = [];
-    for (const K of set) { const c = cells.get(K); if (c && c.anchored) { seen.add(K); stack.push(c); } }
-    while (stack.length) {
-      const c = stack.pop();
-      for (const [di, dj, dk] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-        const K = key(c.i + di, c.j + dj, c.k + dk);
-        if (seen.has(K)) continue;
-        const n = cells.get(K);
-        if (n && n.sid === sid) { seen.add(K); stack.push(n); }
-      }
-    }
-    const loose = [];
-    for (const K of set) if (!seen.has(K)) loose.push(cells.get(K));
-    if (!loose.length) continue;
-    // the loose block falls as debris pieces that keep their shared drift + a little spin
-    const drift = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1));
-    for (const c of loose) {
-      _c.setHex(c.color);
-      spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, drift.x + rand(-.4, .4), rand(-.5, .5), drift.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6);
-      removeCell(c);
-    }
-  }
+  const seeds = [];
+  for (const sid of sids) { const set = structs.get(sid); if (set) for (const K of set) { const c = cells.get(K); if (c) seeds.push(c); } }
+  for (const [i, j, k] of REMOVED) for (const [a, b, d] of NB6) { const n = cells.get(key(i + a, j + b, k + d)); if (n) seeds.push(n); }
+  REMOVED.length = 0;
+  const region = new Set(), stack = [];
+  for (const c of seeds) if (!region.has(c.K)) { region.add(c.K); stack.push(c); }
+  while (stack.length && region.size < 30000) { const c = stack.pop();
+    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (region.has(K)) continue; const n = cells.get(K); if (n) { region.add(K); stack.push(n); } } }
+  const held = new Set();
+  for (const K of region) { const c = cells.get(K); if (c.anchored) { held.add(K); stack.push(c); } }
+  while (stack.length) { const c = stack.pop();
+    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; held.add(K); stack.push(cells.get(K)); } }
+  const drift = new Map();
+  for (const K of region) { if (held.has(K)) continue; const c = cells.get(K); if (!c) continue;
+    let dv = drift.get(c.sid); if (!dv) drift.set(c.sid, dv = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)));   // a loose block falls as debris that keeps its structure's shared drift + a little spin
+    _c.setHex(c.color);
+    spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6);
+    removeCell(c); }
+  REMOVED.length = 0;
 }
 
 function markHit(sids) { for (const sid of sids) { SIDHIT.set(sid, clock); rebuildQ.delete(sid); } }
