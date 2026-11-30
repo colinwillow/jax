@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 165;
+const BUILD = 166;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -354,9 +354,10 @@ function streetGeo(S, acc) {
   for (const k of ['road', 'walk', 'kerb', 'lip', 'post', 'tubeP', 'tubeC', 'glow']) acc[k] = acc[k] || [];
   const curve = new THREE.CatmullRomCurve3(S.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), L = curve.getLength(), n = Math.max(2, Math.ceil(L / .5));
   const P = [], N = []; for (let i = 0; i <= n; i++) { const u = i / n, p = curve.getPointAt(u), t = curve.getTangentAt(u); P.push(p); N.push(new THREE.Vector3(-t.z, 0, t.x)); }
+  const hf = S.hf || (() => 0); // (build 166) a height profile along the street: ramps + raised decks
   const strip = (a, b, ya, yb, vScale) => { const pos = [], uv = [], idx = []; let d = 0;
     for (let i = 0; i <= n; i++) { if (i) d += P[i].distanceTo(P[i - 1]); const pa = P[i].clone().addScaledVector(N[i], a), pb = P[i].clone().addScaledVector(N[i], b);
-      pos.push(pa.x, ya, pa.z, pb.x, yb, pb.z); uv.push(0, d / vScale, 1, d / vScale);
+      const hy = hf(i / n); pos.push(pa.x, ya + hy, pa.z, pb.x, yb + hy, pb.z); uv.push(0, d / vScale, 1, d / vScale);
       if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     if (ya === yb && g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - i % 3 + [0, 2, 1][i % 3]])); g.computeVertexNormals(); } return g.toNonIndexed(); };
@@ -364,10 +365,14 @@ function streetGeo(S, acc) {
   const ry = S.y ?? .02; acc.road.push(strip(-W, W, ry, ry, 6));
   for (const s of [-1, 1]) { const a = s * W, b = s * (W + S.side); acc.walk.push(strip(Math.min(a, b), Math.max(a, b), SW.h, SW.h, S.side * 2));
     acc.kerb.push(strip(a, a, ry, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
+  if (S.raised) { const E = W + S.side; // (build 166) RAISED: a barrier wall + fascia on both outer edges, the underside, PILLARS where it is high
+    for (const s2 of [-1, 1]) acc.kerb.push(strip(s2 * E, s2 * E, ry - .5, SW.h + .9, 4));
+    acc.kerb.push(strip(-E, E, ry - .5, ry - .5, 6));
+    for (let d = 4; d < L - 1; d += 8) { const u = d / L, h = hf(u); if (h < 1.2) continue; const p = curve.getPointAt(u), pg = new THREE.BoxGeometry(.9, h - .5, .9); pg.translate(p.x, (h - .5) / 2, p.z); acc.post.push(pg); } }
   const postG = new THREE.CylinderGeometry(.06, .09, 4.2, 8), armG = new THREE.BoxGeometry(.08, .08, 1.3), tubeG = new THREE.CylinderGeometry(.05, .05, 1.1, 8);
   let side = 1, k = 0;
   for (let d = S.lampEvery * .5; d < L - 2; d += S.lampEvery, side = -side, k++) { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), nn = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(side);
-    const base = p.clone().addScaledVector(nn, W + S.side - .45), yaw = Math.atan2(-nn.x, -nn.z);
+    const base = p.clone().addScaledVector(nn, W + S.side - .45), yaw = Math.atan2(-nn.x, -nn.z); base.y += hf(u);
     const m4 = (g, x, y, z, rx = 0) => { const o = new THREE.Object3D(); o.position.copy(base); o.rotation.y = yaw; o.updateMatrix(); const l = new THREE.Matrix4().makeTranslation(x, y, z); if (rx) l.multiply(new THREE.Matrix4().makeRotationX(rx)); return g.clone().applyMatrix4(o.matrix.clone().multiply(l)); };
     acc.post.push(m4(postG, 0, SW.h + 2.1, 0), m4(armG, 0, SW.h + 4.15, .6));
     (k % 2 ? acc.tubeC : acc.tubeP).push(m4(tubeG, 0, SW.h + 4.05, .75, Math.PI / 2));
@@ -427,11 +432,38 @@ function kitNode(acc, X, Z, m) { // m = { N, S, E, W } arms
     const stripe = (cx, cz, along) => { for (let q = -2; q <= 2; q++) { const o = q * .9; along === 'x' ? kitQuad(acc, 'zebra', cx + o - .25, cz - .7, cx + o + .25, cz + .7, y + .006) : kitQuad(acc, 'zebra', cx - .7, cz + o - .25, cx + .7, cz + o + .25, y + .006); } };
     if (m.N) stripe(X, Z + r + .9, 'x'); if (m.S) stripe(X, Z - r - .9, 'x'); if (m.E) stripe(X + r + .9, Z, 'z'); if (m.W) stripe(X - r - .9, Z, 'z'); }
   return ['', 'CAP', n === 2 && ((m.N && m.S) || (m.E && m.W)) ? 'STRAIGHT' : 'CORNER', 'TEE', 'CROSS'][n]; }
+// HIGHWAYS (build 166, his: "the topology changes and the streets follow -- ramps and highways"). Some east-west grid ROWS are SKYWAYS: their
+// segments rise HW.h m on pillars and pass OVER the north-south streets. A run of skyway segments RAMPS up from grade at its first segment and
+// down at its last (a lone segment stays at grade); the deck crosses each node on a bridge square. Under a skyway the ground node has no east /
+// west arms, so the cross streets just run beneath. Collision: deck boxes, the ramp as .5 m steps (each rise < her step), barrier walls.
+const HW = { h: 6, p: .4 };
+const hwRow = cz => Math.abs(cz) > CH.home + 1 && hash01(((cz * 7919) % 100003 + 100003) % 100003 + .5) < HW.p;
+const segE = (cx, cz) => cityAt(cx, cz) || cityAt(cx, cz - 1); // the x-segment on chunk (cx, cz)'s south edge exists
+function hwKind(cx, cz) { if (!segE(cx, cz)) return null; if (!hwRow(cz)) return 'grade'; const L = segE(cx - 1, cz), R = segE(cx + 1, cz);
+  return L && R ? 'deck' : L ? 'down' : R ? 'up' : 'grade'; } // 'up' rises west -> east, 'down' falls west -> east
+function hwStatic(ch, minx, miny, minz, maxx, maxy, maxz) { const st = { min: new THREE.Vector3(minx, miny, minz), max: new THREE.Vector3(maxx, maxy, maxz), m: null, hw: 1 }; STATIC.push(st); (ch.hw = ch.hw || []).push(st); }
 function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, acc = {}, H = GRID.road / 2 + GRID.side; let n = 0;
-  const arms = { N: cityAt(cx, cz) || cityAt(cx - 1, cz), S: cityAt(cx, cz - 1) || cityAt(cx - 1, cz - 1), E: cityAt(cx, cz) || cityAt(cx, cz - 1), W: cityAt(cx - 1, cz) || cityAt(cx - 1, cz - 1) };
+  const kE = hwKind(cx, cz), kW = hwKind(cx - 1, cz), hwN = (k, end) => k === 'grade' || (k === 'up' && end === 'lo') || (k === 'down' && end === 'hi');
+  // ground arms: E / W only where that segment meets this node AT GRADE (a ramp's low end, or a grade road)
+  const arms = { N: cityAt(cx, cz) || cityAt(cx - 1, cz), S: cityAt(cx, cz - 1) || cityAt(cx - 1, cz - 1), E: !!kE && hwN(kE, 'lo'), W: !!kW && hwN(kW, 'hi') };
+  const ch = CUR, y0 = GRID.y, Hh = HW.h;
   const seg = pts => streetGeo({ pts, road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y }, acc);
   if (arms.N) { seg([[x0, z0 + H], [x0, z0 + cs - H]]); n++; }  // this chunk owns its WEST edge (the node's north arm) ...
-  if (arms.E) { seg([[x0 + H, z0], [x0 + cs - H, z0]]); n++; }  // ... and its SOUTH edge (the node's east arm), each trimmed to the nodes
+  if (kE) { // ... and its SOUTH edge, each trimmed to the nodes; on a skyway row it is a ramp or a deck
+    const xa = x0 + H, xb = x0 + cs - H, len = xb - xa, W2 = GRID.road / 2 + GRID.side;
+    const hf = kE === 'deck' ? () => Hh : kE === 'up' ? u => Hh * u : kE === 'down' ? u => Hh * (1 - u) : null;
+    streetGeo({ pts: [[xa, z0], [xb, z0]], road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y, hf, raised: !!hf }, acc); n++;
+    if (hf) { // collision: the deck / the ramp's steps, and the barrier walls
+      const steps = kE === 'deck' ? 1 : Math.ceil(len / .5);
+      for (let q = 0; q < steps; q++) { const u0 = q / steps, u1 = (q + 1) / steps, top = y0 + hf(kE === 'up' ? u1 : u0) + (kE === 'deck' ? 0 : 0);
+        const yy = kE === 'deck' ? y0 + Hh : y0 + Math.max(hf(u0), hf(u1)); if (yy < .15) continue;
+        hwStatic(ch, xa + len * u0, yy - .5, z0 - W2, xa + len * u1, yy, z0 + W2); }
+      for (const s2 of [-1, 1]) hwStatic(ch, xa, (kE === 'deck' ? Hh : 0) + y0 - .5, z0 + s2 * W2 - (s2 > 0 ? .25 : 0), xb, y0 + Hh + .9 + SW.h, z0 + s2 * W2 + (s2 < 0 ? .25 : 0)); } }
+  // the BRIDGE SQUARE carrying a skyway over this node (both its east + west segments are raised up to here)
+  if (kE && kW && kE !== 'grade' && kW !== 'grade' && !hwN(kE, 'lo') && !hwN(kW, 'hi')) {
+    streetGeo({ pts: [[x0 - H, z0], [x0 + H, z0]], road: GRID.road, side: GRID.side, lampEvery: 999, y: GRID.y, hf: () => Hh, raised: true }, acc);
+    hwStatic(ch, x0 - H, y0 + Hh - .5, z0 - H, x0 + H, y0 + Hh, z0 + H);
+    for (const s2 of [-1, 1]) hwStatic(ch, x0 - H, y0 + Hh - .5, z0 + s2 * H - (s2 > 0 ? .25 : 0), x0 + H, y0 + Hh + .9 + SW.h, z0 + s2 * H + (s2 < 0 ? .25 : 0)); }
   let piece = ''; if (arms.N || arms.S || arms.E || arms.W) { piece = kitNode(acc, x0, z0, arms); n++; }
   if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { scene.add(m); CUR.decor.push(m); } return piece || n; }
 for (const S of STREETS) streetBuild(S);
@@ -810,6 +842,7 @@ function unloadChunk(ch) {
   for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
   skyUnload(ch); // (build 165)
+  for (const st of ch.hw || []) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } // (build 166) the skyway colliders
   for (const L of ch.lamps || []) removeLamp(L);
   for (const C of ch.crystals || []) removeCrystals(C);
   cellsDirty();
@@ -5309,7 +5342,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
