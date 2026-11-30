@@ -11,9 +11,9 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=127';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
-import { buildSlice, SLICE } from './slice_arch.js?v=116';
+import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 154;
+const BUILD = 155;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -334,6 +334,24 @@ function grainPatch(m) { // world-space triplanar (blocks are axis-aligned: the 
         float gr = texture2D(uGrain, tuv * uGrainS).r; diffuseColor.rgb *= mix(1.0, gr * 2.0, uGrainK); }`); };
   m.customProgramCacheKey = () => 'grain1';
 }
+// PAINTED BLOCKS (build 155, his: "the brown pillars and tan blocks look untextured -- keep how each kind is different, but every one goes from
+// unpainted to painted, like the building we painted"): the flat-coloured 'base' cells sample a hand-painted NEUTRAL GREY atlas
+// (textures/block_atlas.webp, gpt-image-2, prompt in tools/block_atlas_prompt.json: smooth carved stone | small bricks / cracked rock | riveted
+// metal) and keep their own colour on top. The tile is picked from the block's COLOUR, so one structure stays one style and the kinds stay
+// apart: saturated reds = BRICK, dark warm browns = ROCK, light tans / pale = STONE, dull greys + cool darks = METAL.
+const BLOCKTEX = painted('block_atlas'); BLOCKTEX.wrapS = BLOCKTEX.wrapT = THREE.ClampToEdgeWrapping; BLOCKTEX.anisotropy = 4;
+{ const prev = cellMat.onBeforeCompile;
+  cellMat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uBlk = { value: BLOCKTEX };
+    sh.vertexShader = 'varying vec2 vBU; varying float vBT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vBU = uv; vBT = 0.;
+      #ifdef USE_INSTANCING_COLOR
+        { vec3 c = instanceColor; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx > 0. ? (mx - mn) / mx : 0.;
+          bool warm = c.r >= c.b; vBT = (sat > .55 && c.r > c.g * 1.6 && warm) ? 1. : (warm && sat > .2 && mx < .5) ? 2. : (sat < .2 && mx < .55) || (!warm && mx < .45) ? 3. : 0.; }
+      #endif`);
+    sh.fragmentShader = 'uniform sampler2D uBlk; varying vec2 vBU; varying float vBT;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 o = vec2(mod(vBT, 2.), 1. - floor(vBT / 2.)) * .5; vec3 t = texture2D(uBlk, o + .008 + clamp(vBU, 0., 1.) * .484).rgb;
+        diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }`); };
+  cellMat.customProgramCacheKey = () => 'blockpaint1'; }
 const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
 cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
 cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -3951,7 +3969,8 @@ function smashProp(R, push) {
   if (!R.alive) return; R.alive = false; R.g.visible = false; const i = STATIC.indexOf(R.st); if (i >= 0) STATIC.splice(i, 1);
   const s = R.st.max.clone().sub(R.st.min), pv = push ? push.clone().setY(0) : new THREE.Vector3();
   for (let q = 0; q < (R.id === 'crates' ? 22 : 14); q++) spawnDebris(R.st.min.x + Math.random() * s.x, R.st.min.y + Math.random() * s.y, R.st.min.z + Math.random() * s.z,
-    pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056]), rand(.08, .22), rand(2.5, 4.5), 12);
+    pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056]), rand(.08, .22), rand(2.5, 4.5), 12);
+  if (R.id === 'tank') { explode(R.c.clone(), 2.8, 1.2, 1, false, 'plasma'); sfxSet('clang', .7, .7, .85); } // (build 155) a tank goes up in a plasma blast
   for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, 0xd8c4a0, 0x8a7a5a, false, .5, 2);
   sfxSet('imp_wood', .8, .7, .85); sfxSet('stone', .4, .8, 1); shake = Math.max(shake, .1);
   // THE LOOT: a power orb pops out and hovers -- walk into it

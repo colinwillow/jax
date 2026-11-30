@@ -129,7 +129,7 @@ export function buildSlice() {
     const P = KIT[id]; if (!P) continue;
     const g = kitBuild(id); g.position.set(x, y, z); g.rotation.y = r * Math.PI / 2; if (o.s) g.scale.set(...o.s);
     let anim = false; g.traverse(c => { if (c.userData.tick) anim = true; });
-    const brk = id === 'crate' || id === 'crates';
+    const brk = id === 'crate' || id === 'crates' || id === 'tank'; // (build 155, his: "a pink barrel you can't shoot") the tanks break too
     (anim || brk ? live : stat).add(g);
     const sx = (o.s ? o.s[0] : 1) * P.size[0], sy = (o.s ? o.s[1] : 1) * P.size[1], sz = (o.s ? o.s[2] : 1) * P.size[2];
     const [hx, hz] = r % 2 ? [sz / 2, sx / 2] : [sx / 2, sz / 2];
