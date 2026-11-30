@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
+import { makeGI } from './gi.js?v=99';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 98;
+const BUILD = 99;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3309,7 +3310,30 @@ camLook.set(player.pos.x, 1, player.pos.z);
 // Behind the loading card, every piece that only appears mid-play is shown for ONE frame and drawn through BOTH paths (the look's post target
 // and the plain canvas: different program variants), so its shader compiles now, not the first time a rocket flies or night falls.
 // Lights never get added later (the night pool + the gun light exist from boot), so nothing recompiles on a light count change either.
+// ---------------------------------------------------------------- GI: GROUND RADIANCE CASCADES (build 99, gi.js; Korajin's light cascade)
+// The map is rebuilt every GIM.every s round her: OCCLUDERS = every block / static box in the lowest GIM.occH m; EMITTERS = the neon blocks
+// (pillar strips, trim bands, glass, door frames -- weaker the higher they sit), lamps, crystals, orbs, the reactor, the waterfall pool.
+const GI = makeGI(renderer, { N: 256, W: 48, K: 1.5, H: 1.8, Hb: .55 });
+const GIM = { every: .3, t: 0, occH: 1.6, emitH: 7 };
+const GICOL = { pj1: [.2, .95, 1, 1.2], pj2: [1, .18, .75, 1.3], pj4: [.25, .9, 1, .7], pj9: [1, .18, .75, 1.3], pj8: [.3, .9, 1, .35] }; // r, g, b, strength
+const _gc = new THREE.Color();
+function giMap(dt) {
+  GIM.t -= dt; if (GIM.t > 0 || !GI.on) return; GIM.t = GIM.every;
+  const P = player; GI.begin(P.pos.x, P.pos.z); const o = GI.origin, x0 = o[0], z0 = o[1], x1 = x0 + GI.W, z1 = z0 + GI.W;
+  for (const c of cells.values()) { const x = c.i * CELL, z = c.k * CELL, y = c.j * CELL; if (x < x0 - 1 || x > x1 || z < z0 - 1 || z > z1) continue;
+    const e = GICOL[c.fam]; if (e && y < GIM.emitH) { _gc.setRGB(e[0], e[1], e[2]); GI.emit(x + CELL / 2, z + CELL / 2, CELL * .6, _gc, e[3] * Math.exp(-y / 3)); continue; }
+    if (y < GIM.occH) GI.occ(x, z, x + CELL, z + CELL); }
+  for (const b of STATIC) if (b.min.y < GIM.occH && b.max.y - Math.max(b.min.y, 0) > .5 && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1) GI.occ(b.min.x, b.min.z, b.max.x, b.max.z);
+  for (const L of LAMPS) GI.emit(L.pos.x, L.pos.z, .7, _gc.setHex(L.col), 2.2);
+  for (const C of CRYSTALS) GI.emit(C.pos.x, C.pos.z, .7, _gc.setHex(C.col), 1.5);
+  for (const O of ORBS) if (O.g.visible) GI.emit(O.g.position.x, O.g.position.z, .5, _gc.setHex(ORB_KINDS[O.kind].a), 1.6);
+  GI.emit(2.45, -21.75, .45, _gc.setRGB(1, .2, .8), 2.5);   // the reactor canister
+  GI.emit(0, -24.7, 1, _gc.setRGB(.2, .95, 1), 1.4);        // the waterfall pool
+  GI.end();
+}
+function giSweep(root) { root.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) GI.patch(m, o.isSkinnedMesh); }); }
 function warmAll() {
+  giSweep(scene);
   const t0 = performance.now(), shown = [], tmp = new THREE.Group();
   tmp.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
   const r = new THREE.Group(); r.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat)); tmp.add(r);
@@ -3347,9 +3371,10 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="bench">TEST (stand still 25 s)</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="bench">TEST (stand still 25 s)</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
+    GI.setOn(st.gi !== 0); if (GI.on) GIM.t = 0;
     const was = renderer.shadowMap.enabled; renderer.shadowMap.enabled = st.shadow !== 0; SHMODE.chars = st.shadow === 2; shadowSweep();
     if (was !== renderer.shadowMap.enabled) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     // RES (build 98, his phone's TEST: RES 1.75 19 fps / RES 1 56 fps, cpu 3-11 ms -- the GPU is filling pixels): AUTO (default) holds
@@ -3357,11 +3382,12 @@ renderer.info.autoReset = false;
     if (st.res === undefined) st.res = 3;
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
+    if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
     if (k === 'bench') { benchStart(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
   badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
@@ -3370,7 +3396,7 @@ renderer.info.autoReset = false;
   // THE TEST (build 96, his: "I don't really know honestly"): one tap runs five set-ups for 4 s each (1 s to settle, 3 s measured) with the
   // camera where it is, then lists the average frame time of each, and the CPU part of it (game code + issuing draws). Frame >> CPU =
   // the GPU is the limit (pixels: resolution, glow, shaders); frame ~ CPU = the code is the limit.
-  const CFG = [['AS SET', {}], ['SHADOWS OFF', { shadow: 0 }], ['GLOW OFF', { look: 0 }], ['RES 1', { res: 2 }], ['RES 1.25', { res: 1 }], ['ALL OFF', { shadow: 0, look: 0, res: 2 }]];
+  const CFG = [['AS SET', {}], ['SHADOWS OFF', { shadow: 0 }], ['GLOW OFF', { look: 0 }], ['RES 1', { res: 2 }], ['RES 1.25', { res: 1 }], ['GI OFF', { gi: 0 }], ['ALL OFF', { shadow: 0, look: 0, res: 2, gi: 0 }]];
   benchStart = () => { if (BENCH.on) return; BENCH.on = true; BENCH.i = -1; BENCH.rows = []; BENCH.saved = { ...st, look: LOOK.mode === 'korajin' ? 1 : 0 }; next(); };
   const next = () => { BENCH.i++; for (const k of Object.keys(st)) delete st[k]; Object.assign(st, BENCH.saved);
     if (BENCH.i >= CFG.length) { BENCH.on = false; apply(); PERF.el.innerHTML = '<b>TEST</b> (avg frame / cpu)<br>' + BENCH.rows.join('<br>'); PERF.hold = 8000; return; }
@@ -3414,7 +3440,8 @@ function lookSet(m) {
 lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'korajin' ? 'plain' : 'korajin'); });
 let lookSweep = 0;
 function lookRender(sc, dt) {
-  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); if (SHMODE.chars) shadowSweep(); } // everything made since (chunks, rockets, characters) gets the patch
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
+  if (sc === scene && GI.on) { giMap(dt); GI.run(); } // everything made since (chunks, rockets, characters) gets the patch
   if (!KL.on) { renderer.render(sc, camera); return; }
   postDraw(renderer, sc, camera);
 }
