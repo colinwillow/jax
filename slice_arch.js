@@ -56,7 +56,16 @@ function layout() {
   for (const x of [-1.25, 1.25]) p('stone_big', x, 2, -24.75, 0, { s: [.5, .4, 1.5] });
   // 5. THE TOWER: x -1.5..1.5, z -24..-21, 8 m. The front is coursed stone (the hero face), the rest one-piece blocks; a lookout on top
   // (build 63) the SHELL is breakable cells; the 1 m CORE column is a solid anchor (so the lookout can be undercut but never lost)
-  C((a, b, c) => { const j = Math.floor(b / 2), front = c === 0; return front && j % 3 === 1 && a !== 2 && a !== 3 ? 'moss' : 'stone'; }, 0, 0, -22.5, 3, 8, 3, 'tower');
+  // (build 87, his MODULAR BUILDING SYSTEM sheet: images/reference/pj_modular_building.png) ONE STYLE, BUILT BY ROLE: a dark foundation
+  // course, 1 m corner PILLARS with cyan light strips and grey collars, plain unlit stone walls, a magenta TRIM band at mid height and under
+  // the roof, a yellow ROOF course, GLASS windows set into the walls. Cells: a / c 0..5 across, b 0..15 up (.5 m each).
+  C((a, b, c) => { const eA = a < 2 || a > 3, eC = c < 2 || c > 3;
+    if (b < 2) return 'pj5';                                             // foundation
+    if (b === 15) return 'pj3'; if (b === 14 || b === 8) return 'pj2';   // roof course, trim bands: unbroken all the way round
+    if (eA && eC) return (a === 0 || a === 5) && (c === 0 || c === 5) ? 'pj1' : 'pj6'; // corner pillars: the light strips frame the corner edge
+    if (!eA && (c === 0 || c === 5) && b >= 10 && b <= 12) return 'pj4'; // upper windows, front + back
+    if (!eC && (a === 0 || a === 5) && b >= 3 && b <= 6) return 'pj4';  // lower windows, the sides
+    return 'pj0'; }, 0, 0, -22.5, 3, 8, 3, 'tower');
   p('rail', 0, 8, -23.85, 0, { s: [1.4, 1, 1] }); p('rail', 0, 8, -21.15, 0, { s: [1.4, 1, 1] }); p('rail', -1.35, 8, -22.5, 1, { s: [1.3, 1, 1] }); p('rail', 1.35, 8, -22.5, 1, { s: [1.3, 1, 1] });
   p('banner', -1.15, 4.6, -24.08); p('banner', 1.15, 4.6, -24.08);
   // the JUMP PAD beside the tower (on the tier, right of the basin)

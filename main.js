@@ -9,9 +9,9 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
-import { buildSlice, SLICE } from './slice_arch.js?v=63';
+import { buildSlice, SLICE } from './slice_arch.js?v=87';
 
-const BUILD = 86;
+const BUILD = 87;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -284,7 +284,7 @@ const FAM = { base: cellMesh }; cellMesh.userData.by = [];
 // A magenta rim + X on top, cyan side strips | B cyan edge bars on top, cyan triangle on the sides | C cyan ring on top, magenta band,
 // yellow caps | D cyan diamond on top, a glass panel on the sides, magenta lights. ~CRATE.p of each kit structure's cells are crates,
 // picked by the cell's hash (stable through a rebuild). Two draws per design (body + lines); ~150 tris a crate.
-const CRATE = { p: .14, glow: 2.6, body: 0x3d3a46, cap: 0x8e8a99, yel: 0xd9a01e };
+const CRATE = { p: 0, glow: 2.6, body: 0x3d3a46, cap: 0x8e8a99, yel: 0xd9a01e };
 function crateGeo(v) {
   const h = CELL * .4925, body = [], C = new THREE.Color();
   const box = (cx, cy, cz, sx, sy, sz, col) => { const g = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed(); g.translate(cx, cy, cz); C.setHex(col);
@@ -321,8 +321,55 @@ function crateGeo(v) {
 const CRATEMAT = [new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 }),
   new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(CRATE.glow, CRATE.glow, CRATE.glow), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })];
 const KITCELL = bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985));
+// ---------------------------------------------------------------- PJ BLOCK STYLES (build 87, his MODULAR BUILDING SYSTEM sheet). A structure
+// is built BY ROLE from a few block styles, each painted per .5 m cell in the shader (the cell's own 0..1 face uv: nothing stretches,
+// every pattern tiles into its neighbour -- a pillar's strip runs unbroken up the column, a trim band runs unbroken along a wall):
+// 0 BASIC bolted grey stone (unlit) | 1 PILLAR cyan light strip, grey collar every 2 m, yellow top | 2 TRIM magenta neon band |
+// 3 ROOF yellow painted course | 4 GLASS cyan glass, frame + mullion | 5 FOUNDATION dark heavy stone. One program for all six (uStyle).
+const PJ = { glow: 2.4 };
+const PJCODE = `
+float pjH(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float pjN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(pjH(i), pjH(i + vec3(1,0,0)), f.x), mix(pjH(i + vec3(0,1,0)), pjH(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(pjH(i + vec3(0,0,1)), pjH(i + vec3(1,0,1)), f.x), mix(pjH(i + vec3(0,1,1)), pjH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
+  g = vec3(0.); vec2 q = abs(u - .5); float e = .5 - max(q.x, q.y), wear = pjN(W * 5.) * .6 + pjN(W * 13.) * .4;
+  vec3 grey = vec3(.25, .24, .29) * (.85 + .25 * wear), yel = vec3(.85, .56, .1) * (.8 + .3 * wear), CY = vec3(.2, .95, 1.), MG = vec3(1., .18, .75);
+  c = st > 4.5 && st < 5.5 ? grey * .62 : grey;
+  if (top < .5) {
+    if (st > .5 && st < 1.5) { float r = step(abs(u.x - .5), .16), s = step(abs(u.x - .5), .075), col = step(fract(W.y * .5 + .02), .25);
+      c = mix(c, c * .32, r * (1. - col)); g = CY * s * (1. - col); c = mix(c, CY * .6, s * (1. - col)); c = mix(c, grey * 1.25, col * step(.06, e)); }
+    else if (st > 5.5) { float col = step(fract(W.y * .5 + .02), .25); c = grey * mix(1.15, 1.35, col); }   // pillar body, a collar every 2 m
+    else if (st > 1.5 && st < 2.5) { float r = step(abs(u.y - .5), .17), s = step(abs(u.y - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }
+    else if (st > 2.5 && st < 3.5) { c = mix(yel, yel * .55, step(u.y, .14)); c = mix(c, grey, step(.72, wear) * .7); }
+    else if (st > 3.5 && st < 4.5) { float fr = step(.1, e), mul = step(abs(u.x - .5), .025); vec3 gl = vec3(.06, .3, .36);
+      c = mix(c * .8, gl, fr * (1. - mul)); g = CY * fr * (1. - mul) * (.35 + .25 * smoothstep(.2, .5, u.y) + .3 * step(abs(u.x - u.y + .1), .03)); }
+  } else {
+    if (st > .5 && st < 1.5 || st > 2.5 && st < 3.5 || st > 5.5) c = mix(c, yel, step(.08, e));
+    c = mix(c, c * 1.12, step(.06, e) * (1. - step(.12, e)));
+  }
+  c *= mix(.45, 1., smoothstep(.0, .035, e)); c += vec3(.06) * smoothstep(.03, .045, e) * (1. - smoothstep(.06, .08, e));   // grout + bevel highlight
+  float rv = length(q - .39); c = mix(c, grey * 1.6, (1. - smoothstep(.022, .03, rv)) * step(st, 3.5) * (1. - top * step(.5, st)));   // rivets
+}`;
+function pjMat(style) {
+  const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12 });
+  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style };
+    sh.vertexShader = 'varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vPU = uv; vPT = objectNormal.y > .5 ? 1. : 0.; vec4 pw = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        pw = instanceMatrix * pw;
+      #endif
+      vPW = (modelMatrix * pw).xyz;`);
+    sh.fragmentShader = 'uniform float uStyle; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 pjG; { vec3 pc; pjPaint(uStyle, vPU, vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += pjG * ${PJ.glow.toFixed(2)};`); };
+  m.customProgramCacheKey = () => 'pj1'; return m;
+}
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
+  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name[2]), 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
+    m.userData.by = []; scene.add(m); return FAM[name] = m; }
   if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 3000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3000 * 3), 3);
     m.userData.by = []; scene.add(m); return FAM[name] = m; }
@@ -364,7 +411,7 @@ function glowPatch(m, o) {
       ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
-const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a }; // debris / rain colour per family
+const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68 }; // debris / rain colour per family
 function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell
