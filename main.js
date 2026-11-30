@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 164;
+const BUILD = 165;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -809,6 +809,7 @@ function unloadChunk(ch) {
   for (const G of ch.golems) removeGolem(G);
   for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
+  skyUnload(ch); // (build 165)
   for (const L of ch.lamps || []) removeLamp(L);
   for (const C of ch.crystals || []) removeCrystals(C);
   cellsDirty();
@@ -1127,6 +1128,7 @@ function genChunk(cx, cz) {
   if (themeName === 'ruins' || themeName === 'forest' || R() < .25) { const [a, c] = slots[(n + 10) % 16]; addCrystals(x0 + S0 + a * SP - 2, z0 + S0 + c * SP - 2); }
   for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + S0 + a * SP + 3, z0 + S0 + c * SP + 3); }
   const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; if (quietAt(x0 + S0 + a * SP, z0 + S0 + c * SP)) continue; addGolem(x0 + S0 + a * SP + between(R, -2, 2), z0 + S0 + c * SP + between(R, -2, 2), 1.2 + g2 * .4); }
+  if (T.mega ? R() < .8 : R() < .35) { const [a, c] = slots[(n + 5) % 16]; skyRoute(x0 + S0 + a * SP, z0 + S0 + c * SP, R); } // (build 165) a SKY ROUTE of jet platforms
   recording = false; CUR = null;
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
   cellsDirty();
@@ -2461,6 +2463,53 @@ function updateMechShots(dt) { const P = player;
       if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * MECH2.shot.push; P.vel.z += k.z * MECH2.shot.push; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shake = Math.max(shake, .25); sfxSet('plasmaHit', .7, .9, 1.1); }
       mshots.splice(i, 1); } }
 }
+// ---------------------------------------------------------------- SKYP PADS (build 165, his: "floating platforms with jets on them so you have to
+// figure out how to get up to them"). A ROUTE of 4-6 hex platforms climbs from a launch spot: each a step of 3.5-5 m across and 2.4-3.3 m up (a
+// double jump, the AIR HANG + boot jets, or the jetpack / a rocket jump for the long ones), the first 3 m up. Every platform hovers on THREE JETS
+// (flames + sparks out of the nozzles, a cyan ring underneath) and bobs; every other one SLIDES back and forth and carries her. The TOP one holds
+// a POWER CACHE (a spinning crystal): land on it = a burst of power + bomb charges. Colliders are live STATIC boxes moved each frame; a route
+// avoids the chunk's blocks (a platform that would sit in a building is raised until it is clear).
+const SKYP = { r: 1.6, th: .4, first: 3, step: [3.5, 5], rise: [2.4, 3.3], n: [4, 6], slide: 2.4, period: 7 };
+const skyPads = [];
+const SKYM = { deck: new THREE.MeshStandardMaterial({ color: 0x3a3646, roughness: .45, metalness: .5 }), rim: new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .35, metalness: .7, emissive: new THREE.Color(.25, .14, 0) }),
+  ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.8, 2.4), toneMapped: false }), noz: new THREE.MeshStandardMaterial({ color: 0x22202a, roughness: .4, metalness: .8 }) };
+const SKYG = { deck: new THREE.CylinderGeometry(SKYP.r, SKYP.r * .85, SKYP.th, 6), rim: new THREE.CylinderGeometry(SKYP.r + .06, SKYP.r + .06, .09, 6), ring: new THREE.TorusGeometry(SKYP.r * .62, .05, 6, 24), noz: new THREE.CylinderGeometry(.13, .2, .35, 8) };
+SKYG.ring.rotateX(Math.PI / 2);
+function skyRoute(x, z, R) {
+  const n = SKYP.n[0] + Math.floor(R() * (SKYP.n[1] - SKYP.n[0] + 1)); let a = R() * 6.28, px = x, pz = z, py = SKYP.first; const made = [];
+  for (let q = 0; q < n; q++) {
+    if (q) { a += between(R, -.9, .9); const d = between(R, ...SKYP.step); px += Math.cos(a) * d; pz += Math.sin(a) * d; py += between(R, ...SKYP.rise); }
+    { const clear = (x, y, zz) => { overlaps(x - SKYP.r, y - .6, zz - SKYP.r, x + SKYP.r, y + 2.4, zz + SKYP.r, GOV); return !GOV.length; };
+      let ok = clear(px, py, pz); // blocked: slide sideways first (keeps the climb reachable), only then rise
+      for (let t = 1; !ok && t <= 8; t++) { const aa = a + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * .8, d = 2 + Math.ceil(t / 2) * 1.5, nx = px + Math.cos(aa) * d, nz = pz + Math.sin(aa) * d; if (clear(nx, py, nz)) { px = nx; pz = nz; ok = true; } }
+      for (let t = 0; !ok && t < 6; t++) { py += 2.5; ok = clear(px, py, pz); } }
+    const g = new THREE.Group(), deck = new THREE.Mesh(SKYG.deck, SKYM.deck), rim = new THREE.Mesh(SKYG.rim, SKYM.rim), ring = new THREE.Mesh(SKYG.ring, SKYM.ring);
+    rim.position.y = SKYP.th / 2; ring.position.y = -SKYP.th / 2 - .02; g.add(deck, rim, ring); const noz = [];
+    for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(SKYG.noz, SKYM.noz), aa = k / 3 * 6.283; m.position.set(Math.cos(aa) * SKYP.r * .55, -SKYP.th / 2 - .15, Math.sin(aa) * SKYP.r * .55); g.add(m); noz.push(m); }
+    deck.castShadow = true; deck.receiveShadow = true; g.position.set(px, py, pz); scene.add(g);
+    const st = { min: new THREE.Vector3(), max: new THREE.Vector3(), m: null, sky: 1 }; STATIC.push(st);
+    const P = { g, st, noz, home: new THREE.Vector3(px, py, pz), ph: R() * 6.28, slide: q % 2 === 1 ? new THREE.Vector3(Math.cos(a + 1.57), 0, Math.sin(a + 1.57)) : null, ch: CUR, top: q === n - 1, prev: new THREE.Vector3(px, py, pz) };
+    if (P.top) { const gem = new THREE.Mesh(coreGemGeo(), new THREE.ShaderMaterial({ uniforms: { uT: GLOWU.uGT, uGlow: { value: .7 } }, vertexShader: CRYSTAL_VS, fragmentShader: CRYSTAL_FS, toneMapped: false }));
+      gem.scale.setScalar(1.3); gem.position.y = SKYP.th / 2 + 1.1; g.add(gem); P.gem = gem; }
+    skyPads.push(P); made.push(P); (CUR.skies = CUR.skies || []).push(P); }
+  return made; }
+const _sk = new THREE.Vector3();
+function updateSky(dt) { const Pl = player;
+  for (const P of skyPads) { P.prev.copy(P.g.position);
+    const t = clock + P.ph; P.g.position.copy(P.home); P.g.position.y += Math.sin(t * .9) * .22;
+    if (P.slide) P.g.position.addScaledVector(P.slide, Math.sin(t * 6.283 / SKYP.period) * SKYP.slide);
+    P.g.rotation.y += dt * .15;
+    const p = P.g.position; P.st.min.set(p.x - SKYP.r * .9, p.y - SKYP.th / 2, p.z - SKYP.r * .9); P.st.max.set(p.x + SKYP.r * .9, p.y + SKYP.th / 2, p.z + SKYP.r * .9);
+    // she rides it: standing on top, take its motion
+    const on = Pl.grounded && Math.abs(Pl.pos.y - P.st.max.y) < .15 && Pl.pos.x > P.st.min.x && Pl.pos.x < P.st.max.x && Pl.pos.z > P.st.min.z && Pl.pos.z < P.st.max.z;
+    if (on) { Pl.pos.x += p.x - P.prev.x; Pl.pos.z += p.z - P.prev.z; Pl.pos.y = P.st.max.y;
+      if (P.top && !P.claimed) { P.claimed = true; powerBurst(p.clone().setY(p.y + 1.2), 30); setCharges(pickOf(Math.random, ['plasma', 'cluster', 'vortex'])); sfxSet('powerup', .8, 1, 1.1) || sfxPickup(); if (P.gem) P.gem.visible = false; } }
+    if (P.gem && !P.claimed) P.gem.rotation.y += dt * 1.3;
+    // the jets (only near her)
+    if (p.distanceTo(Pl.pos) < 34) for (const nz of P.noz) { if (Math.random() < .5) { nz.getWorldPosition(_sk); _sk.y -= .2;
+        puff(_sk, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.14, .24), .12, .03, 0xd8f8ff, 0x30a0ff, true, 1, 3); } }
+  } }
+function skyUnload(ch) { for (const P of ch.skies || []) { scene.remove(P.g); const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const j = skyPads.indexOf(P); if (j >= 0) skyPads.splice(j, 1); } }
 function updateGolems(dt) {
   const P = player;
   for (const G of [...golems]) {
@@ -5054,7 +5103,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateSky(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -5260,7 +5309,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
