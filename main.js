@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 158;
+const BUILD = 159;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -818,55 +818,75 @@ function newSid() { const sid = nextSid++; CUR.sids.push(sid); return sid; }
 const MEGA = { tile: 6, lvl: 5, maxTiles: 7, minTiles: 3, box: 4, towerP: .45,
   palettes: [ { name: 'glass', acc: ['pj4', 'pj4', 'pj8'], low: 'pj5' }, { name: 'industrial', acc: ['pj7', 'pj8', 'pj7'], low: 'pj10' },
     { name: 'neon', acc: ['pj9', 'pj4', 'pj9'], low: 'pj5' }, { name: 'tech', acc: ['pj8', 'pj4', 'pj7'], low: 'pj5' } ] };
-function megaPoly(R, n, within) { // grow a connected polyomino of n tiles inside `within` (a Set of 'a,b', or a box)
-  const inside = (a, b) => within ? within.has(a + ',' + b) : a >= 0 && b >= 0 && a < MEGA.box && b < MEGA.box;
-  const start = within ? pickOf(R, [...within]).split(',').map(Number) : [Math.floor(R() * 2) + 1, Math.floor(R() * 2) + 1];
+function megaPoly(R, n, within, box = MEGA.box) { // grow a connected polyomino of n tiles inside `within` (a Set of 'a,b'), else a box x box square
+  const inside = (a, b) => within ? within.has(a + ',' + b) : a >= 0 && b >= 0 && a < box && b < box;
+  const start = within ? pickOf(R, [...within]).split(',').map(Number) : [Math.floor(R() * box), Math.floor(R() * box)];
   const S = new Set([start.join(',')]);
   for (let guard = 0; S.size < n && guard < 200; guard++) { const [a, b] = pickOf(R, [...S]).split(',').map(Number), [da, db] = pickOf(R, [[1, 0], [-1, 0], [0, 1], [0, -1]]);
     if (inside(a + da, b + db)) S.add((a + da) + ',' + (b + db)); }
   return S; }
-function megaBuild(cx, cz, R) { // centred on (cx, cz)
-  const T = MEGA.tile, Lc = MEGA.lvl, pal = pickOf(R, MEGA.palettes);
-  // the stack: heights per tile
-  const H = new Map(); let lvl = megaPoly(R, MEGA.minTiles + Math.floor(R() * (MEGA.maxTiles - MEGA.minTiles + 1))), L = 1;
+// (build 159) PLAN then EMIT: a plan is the stack (tile heights) + where it sits, so a CITY BLOCK can route sky-bridges between plans and carve
+// their doorways BEFORE any cell is laid (megaEmit skips the carved keys).
+function megaPlan(cx, cz, R, o = {}) {
+  const box = o.box || MEGA.box, minT = o.minT || MEGA.minTiles, maxT = Math.min(o.maxT || MEGA.maxTiles, box * box), T = MEGA.tile, Lc = MEGA.lvl;
+  const H = new Map(); let lvl = megaPoly(R, minT + Math.floor(R() * (maxT - minT + 1)), null, box), L = 1;
   for (const t of lvl) H.set(t, 1);
   while (lvl.size > 1 && R() < .85) { const n = Math.max(1, Math.round(lvl.size * between(R, .45, .75))); lvl = megaPoly(R, n, lvl); L++; for (const t of lvl) H.set(t, L); }
-  if (R() < MEGA.towerP) { const t = pickOf(R, [...lvl]); H.set(t, H.get(t) + 2 + Math.floor(R() * 3)); H.tower = t; }
-  const hAt = (a, b) => H.get(a + ',' + b) || 0;
-  // the door: a ground-floor tile edge that faces out
-  const doors = []; for (const t of H.keys()) { const [a, b] = t.split(',').map(Number); for (const [da, db] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!hAt(a + da, b + db)) doors.push([a, b, da, db]); }
-  const door = new Set(); for (let q = 0; q < 1 + (R() < .5 ? 1 : 0); q++) { const d = pickOf(R, doors); door.add(d.join(',')); }
-  const I0 = g(cx) - MEGA.box * T / 2, K0 = g(cz) - MEGA.box * T / 2, sid = newSid(); let n = 0, top = { y: 0, x: cx, z: cz };
+  let tower = null; if (R() < (o.towerP ?? MEGA.towerP)) { tower = pickOf(R, [...lvl]); H.set(tower, H.get(tower) + 2 + Math.floor(R() * 3)); }
+  const hAt = (a, b) => H.get(a + ',' + b) || 0, doors = [];
+  for (const t of H.keys()) { const [a, b] = t.split(',').map(Number); for (const [da, db] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!hAt(a + da, b + db)) doors.push([a, b, da, db]); }
+  const door = new Set(); for (let q = 0; q < 1 + (R() < .5 ? 1 : 0); q++) door.add(pickOf(R, doors).join(','));
+  let tall = null; for (const t of H.keys()) if (!tall || H.get(t) > H.get(tall)) tall = t;
+  return { H, hAt, tower, door, tall, pal: pickOf(R, MEGA.palettes), I0: g(cx) - box * T / 2, K0: g(cz) - box * T / 2, box, sid: 0 };
+}
+function megaEmit(Pl, skip) {
+  const T = MEGA.tile, Lc = MEGA.lvl, { H, hAt, door, pal, I0, K0 } = Pl, sid = newSid(); let n = 0, top = { y: 0, x: 0, z: 0 };
   const facAcc = (a, b, da, db) => pal.acc[Math.floor(hash01((a * 7 + b * 13 + da * 3 + db * 5 + 101) % 99991) * pal.acc.length)];
-  for (const t of H.keys()) { const [ta, tb] = t.split(',').map(Number), h = H.get(t), tower = H.tower === t;
-    const topY = h * Lc; if (topY * CELL > top.y) top = { y: topY * CELL + CELL, x: (I0 + ta * T + T / 2) * CELL, z: (K0 + tb * T + T / 2) * CELL };
+  for (const t of H.keys()) { const [ta, tb] = t.split(',').map(Number), h = H.get(t), tower = Pl.tower === t, topY = h * Lc;
+    if (topY * CELL + CELL > top.y) top = { y: topY * CELL + CELL, x: (I0 + ta * T + T / 2) * CELL, z: (K0 + tb * T + T / 2) * CELL };
     for (let la = 0; la < T; la++) for (let lb = 0; lb < T; lb++) for (let b = 0; b <= topY; b++) {
-      const L0 = Math.floor(b / Lc), lc = b % Lc, lvlN = L0 + 1; // which level this cell belongs to (its slab is lc 0)
-      // exposed faces: a neighbour tile lower than this level (or none)
+      const I = I0 + ta * T + la, K = K0 + tb * T + lb; if (skip && skip.has(I + ',' + b + ',' + K)) continue;
+      const L0 = Math.floor(b / Lc), lc = b % Lc, lvlN = L0 + 1;
       const exW = la === 0 && hAt(ta - 1, tb) < lvlN, exE = la === T - 1 && hAt(ta + 1, tb) < lvlN, exS = lb === 0 && hAt(ta, tb - 1) < lvlN, exN = lb === T - 1 && hAt(ta, tb + 1) < lvlN;
-      const exX = exW || exE, exZ = exS || exN, ext = exX || exZ, deckTop = b === topY; // the roof of this tile
+      const exX = exW || exE, exZ = exS || exN, ext = exX || exZ;
       let fam = null;
-      if (lc === 0) { // a SLAB: the floor of this level / the deck of the one below
-        if (b === 0) fam = ext ? 'pj5' : 'pj0';
-        else { const deckBelow = lvlN > h; // (only b === topY can be above h levels)
-          fam = ext ? (deckTop || deckBelow ? 'pj3' : 'pj2') : 'pj0';
-          // a terrace's own deck: exposed from above where the next level does not cover it -> rim on its exposed edges handled by ext
-        } }
-      else if (ext) { // a WALL cell
-        const along = exX ? lb : la, mid = along >= 2 && along <= 3, dirA = exW ? -1 : exE ? 1 : 0, dirB = exS ? -1 : exN ? 1 : 0;
-        if (exX && exZ) fam = 'pj1';                                    // a convex corner: the pillar
-        else if ((exX && (lb === 0 || lb === T - 1) && !hAt(ta, tb + (lb === 0 ? -1 : 1))) || (exZ && (la === 0 || la === T - 1) && !hAt(ta + (la === 0 ? -1 : 1), tb))) fam = 'pj6'; // the strips beside it
-        else if (L0 === 0 && door.has([ta, tb, dirA, dirB].join(',')) && mid && lc <= 3) fam = null; // the DOOR
-        else if (L0 === 0 && door.has([ta, tb, dirA, dirB].join(',')) && (along === 1 || along === 4) && lc <= 3) fam = 'pj9'; // its neon jambs
-        else if (tower && L0 >= (h - 2 - (H.get(t) - 1)) && L0 >= 1 && mid) fam = 'pj4';     // tower levels: energy glass
+      if (lc === 0) fam = b === 0 ? (ext ? 'pj5' : 'pj0') : ext ? (b === topY ? 'pj3' : 'pj2') : 'pj0';
+      else if (ext) { const along = exX ? lb : la, mid = along >= 2 && along <= 3, dirA = exW ? -1 : exE ? 1 : 0, dirB = exS ? -1 : exN ? 1 : 0, dk = [ta, tb, dirA, dirB].join(',');
+        if (exX && exZ) fam = 'pj1';
+        else if ((exX && (lb === 0 || lb === T - 1) && !hAt(ta, tb + (lb === 0 ? -1 : 1))) || (exZ && (la === 0 || la === T - 1) && !hAt(ta + (la === 0 ? -1 : 1), tb))) fam = 'pj6';
+        else if (L0 === 0 && door.has(dk) && mid && lc <= 3) fam = null;
+        else if (L0 === 0 && door.has(dk) && (along === 1 || along === 4) && lc <= 3) fam = 'pj9';
+        else if (tower && L0 >= 1 && mid) fam = 'pj4';
         else if (mid && (lc === 2 || lc === 3)) fam = facAcc(ta, tb + L0 * 17, dirA, dirB);
-        else if (L0 === 0 && lc === 1) fam = pal.low;                      // the ground course
-        else fam = 'pj0';
-      }
+        else if (L0 === 0 && lc === 1) fam = pal.low;
+        else fam = 'pj0'; }
       if (!fam) continue;
-      addCell(I0 + ta * T + la, b, K0 + tb * T + lb, FAMCOL[fam] || 0x56525e, sid, fam); n++;
-    } }
+      addCell(I, b, K, FAMCOL[fam] || 0x56525e, sid, fam); n++; } }
   return { n, top, tiles: H.size, pal: pal.name };
+}
+function megaBuild(cx, cz, R, o) { return megaEmit(megaPlan(cx, cz, R, o)); }
+// CITY BLOCK (build 159): 2-4 smaller superstructures round a plaza in one chunk, and SKY-BRIDGES between neighbours' tallest tiles: a 1.5 m
+// deck at the LOWER of the two roofs (a floor slab of the taller one), L-routed, neon rails where it hangs in the air, and a 2 m doorway
+// carved through every wall it enters. Climb one, cross, keep going up.
+function cityBlock(cx, cz, R) {
+  const T = MEGA.tile, Lc = MEGA.lvl, Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], plans = [];
+  const k = 2 + Math.floor(R() * 3), start = Math.floor(R() * 4);
+  for (let q = 0; q < k; q++) { const [sx, sz] = Q[(start + q) % 4], big = R() < .4;
+    plans.push(megaPlan(cx + sx * 8 + between(R, -1, 1), cz + sz * 8 + between(R, -1, 1), R, big ? { box: 3, minT: 3, maxT: 6 } : { box: 2, minT: 2, maxT: 4, towerP: .6 })); }
+  const tc = P => { const [a, b] = P.tall.split(',').map(Number); return [P.I0 + a * T + T / 2, P.K0 + b * T + T / 2, P.H.get(P.tall)]; };
+  const skip = new Set(), deck = [], rails = []; let bridges = 0;
+  for (let q = 0; q < plans.length; q++) { const A = plans[q], B = plans[(q + 1) % plans.length]; if (plans.length === 2 && q === 1) break; if (R() < .25) continue;
+    const [ai, ak, ah] = tc(A), [bi, bk, bh] = tc(B), lv = Math.min(ah, bh); if (lv < 2) continue; const y = lv * Lc; bridges++;
+    const path = []; for (let i = Math.min(ai, bi); i <= Math.max(ai, bi); i++) path.push([i, ak, 'x']); for (let kk = Math.min(ak, bk); kk <= Math.max(ak, bk); kk++) path.push([bi, kk, 'z']);
+    for (const [i, kk, ax] of path) for (let w = -1; w <= 1; w++) { const I = ax === 'x' ? i : i + w, K = ax === 'x' ? kk + w : kk;
+      deck.push([I, y, K]); for (let h = 1; h <= 4; h++) skip.add(I + ',' + (y + h) + ',' + K); }
+    for (const [i, kk, ax] of path) for (const w of [-2, 2]) rails.push([ax === 'x' ? i : i + w, y + 1, ax === 'x' ? kk + w : kk]); }
+  const out = plans.map(P => megaEmit(P, skip)), sid = newSid();
+  for (const [I, y, K] of deck) if (!cells.has(key(I, y, K))) addCell(I, y, K, FAMCOL.pj0, sid, 'pj0');
+  const deckSet = new Set(deck.map(d => d.join(',')));
+  for (const [I, y, K] of rails) if (!deckSet.has(I + ',' + (y - 1) + ',' + K) && !cells.has(key(I, y - 1, K)) && !cells.has(key(I, y, K)) && !skip.has(I + ',' + y + ',' + K)) addCell(I, y, K, FAMCOL.pj9, sid, 'pj9'); // rails only where the deck hangs in the air
+  let top = out[0].top; for (const o of out) if (o.top.y > top.y) top = o.top;
+  return { n: out.reduce((a, o) => a + o.n, 0) + deck.length, top, tiles: out.length, pal: out.map(o => o.pal).join('+'), bridges };
 }
 const PIECES = {
   house(x, z, R) { // plaster house with a stepped, overhanging tile roof
@@ -1009,9 +1029,10 @@ function genChunk(cx, cz) {
   let n = 5 + Math.floor(R() * 4);
   if (T.mega || R() < .3) { // (build 158) a generated SUPERSTRUCTURE: in the middle for the mega themes, else a smaller satellite in a corner
     const mx = T.mega ? cx * cs + between(R, -2, 2) : x0 + (R() < .5 ? 8 : 24), mz = T.mega ? cz * cs + between(R, -2, 2) : z0 + (R() < .5 ? 8 : 24);
-    const M = megaBuild(mx, mz, R); ch.mega = M;
+    const M = T.mega ? cityBlock(mx, mz, R) : megaBuild(mx, mz, R, { box: 3, maxT: 6 }); ch.mega = M;
     if (R() < .35) addJetPickup(M.top.x, M.top.z); // a reward on the roof
-    const free = slots.filter(([a, b]) => !(Math.abs(x0 + 4 + a * 8 - mx) < 9 && Math.abs(z0 + 4 + b * 8 - mz) < 9));
+    const reach = T.mega ? 15 : 7, free = slots.filter(([a, b]) => !(Math.abs(x0 + 4 + a * 8 - mx) < reach && Math.abs(z0 + 4 + b * 8 - mz) < reach));
+    if (!free.length) free.push([0, 0]);
     slots.length = 0; for (let q = 0; q < 16; q++) slots.push(free[q % free.length]); // (the later picks index 0..15: the free slots, cycled)
     n = Math.min(n, T.mega ? 3 : 4, free.length); }
   for (let s = 0; s < n; s++) {
