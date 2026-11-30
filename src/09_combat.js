@@ -790,14 +790,57 @@ let flashT = 0, flashS = 1;
 const FLASH = { t: .065 };
 function updateFlash(dt) { flashT -= dt; const on = flashT > 0; muzzleFlash.visible = on; flashLight.intensity = on ? 10 * (flashT / FLASH.t) : 0;
   if (on) { const u = 1 - flashT / FLASH.t, k = flashS * (.55 + .9 * Math.sin(Math.min(1, u * 1.25) * Math.PI)); muzzleFlash.scale.setScalar(Math.max(.05, k)); } }
+// GUN HIT FEEL (build 180, his: "flashes on the MESH, never a sphere / bubble around it"): every enemy material gets the same kind of hit term as
+// her body (hitPatch, build 175) -- but driven by EHIT's 4 shared SLOTS (world point + strength + spot radius + body radius), so a hit lights only
+// the fragments NEAR the point it landed: a white-cyan hot spot that blooms out + a cyan fresnel rim over that enemy's body. Shared uniforms, no
+// material per hit; a slot follows the enemy it hit (offset from G.pos). Each hit also throws a spark-sheet burst + a little impact puff, a hit-stop
+// + shake scaled by damage, a clean recorded hit; a KILL is a bigger beat (a bright flash where it stood, a wider burst, a longer stop + kick).
+const EHIT = { n: 4, decay: 9, kill: { hs: .085, shake: .3 } };
+const EHU = { uEH: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uER: { value: [.1, .1, .1, .1] }, uEB: { value: [1, 1, 1, 1] } };
+EHIT.slots = Array.from({ length: 4 }, () => ({ G: null, off: new THREE.Vector3(), p: new THREE.Vector3(), k: 0, r: .05, r1: .3, grow: 2.4 }));
+function ehitPatch(m) { if (!m || m.userData.hitE || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) return; m.userData.hitE = 1;
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, EHU);
+    sh.vertexShader = 'varying vec3 vEW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vEW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
+    sh.fragmentShader = 'uniform vec4 uEH[4]; uniform float uER[4]; uniform float uEB[4]; varying vec3 vEW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { float rim = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.); vec3 eh = vec3(0.);
+        for (int i = 0; i < 4; i++) { vec3 dv = vEW - uEH[i].xyz; float d2 = dot(dv, dv);
+          float spot = exp(-d2 / max(uER[i] * uER[i], .0001)), body = exp(-d2 / max(uEB[i] * uEB[i], .0001));
+          eh += (vec3(2.4, 2.9, 3.) * spot * 1.6 + vec3(.3, 1.6, 2.2) * rim * body + vec3(.1, .45, .6) * body * .3) * uEH[i].w; }
+        outgoingLight += eh; }
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|ehit1'; }; m.needsUpdate = true; }
+ehitPatch(golemMat); // before its first compile (mechs / robot / kasa / wasp GLB materials: ehitSweep, as they appear)
+function ehitSweep() { for (const G of golems) { if (!G.m) continue; const n = G.m.children.length; G._ehT = (G._ehT || 0) + 1;
+    if (G._eh === n && G._ehT % 120) continue; G._eh = n; G.m.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) ehitPatch(m); }); } }
+function ehitTick(dt) { for (let i = 0; i < 4; i++) { const S = EHIT.slots[i], u = EHU.uEH.value[i];
+    if (S.k < .004) { S.k = 0; u.w = 0; continue; } S.k *= Math.exp(-EHIT.decay * dt); S.r = Math.min(S.r1, S.r + S.grow * dt); EHU.uER.value[i] = S.r;
+    if (S.G && S.G.alive) S.p.copy(S.G.pos).add(S.off); u.set(S.p.x, S.p.y, S.p.z, S.k); } }
+// o.blast: from an explosion (it brings its own shake, sparks + sound -- only the mesh flash and a kill's beat)
+function enemyHitFx(G, dmg, dir, p, killed, o = {}) {
+  const sc = clamp((G.h || 1.6) / 1.6, .6, 3);
+  let S = EHIT.slots.find(s => s.G === G && s.k > .004); if (!S) S = EHIT.slots.reduce((a, b) => b.k < a.k ? b : a);
+  S.G = killed ? null : G; S.p.copy(p); S.off.copy(p).sub(G.pos); S.r = .05 * sc; S.r1 = (killed ? .6 : .32) * sc; S.grow = 2.6 * sc;
+  S.k = Math.max(S.k * .5, killed ? 2.4 : Math.min(1.7, .9 + dmg * .3)); EHU.uEB.value[EHIT.slots.indexOf(S)] = (killed ? 1.5 : .85) * sc;
+  if (killed) { HST.t = Math.max(HST.t, EHIT.kill.hs); shake = Math.max(shake, EHIT.kill.shake); haptic(30); }
+  if (o.blast) return;
+  const back = dir.clone().multiplyScalar(-1), v = Math.max(.15, 1 - p.distanceTo(player.pos) / 30), N = killed ? 22 : Math.round(5 + dmg * 4);
+  for (let q = 0; q < N; q++) { const sp = back.clone().multiplyScalar(rand(1.5, killed ? 7 : 5)).add(new THREE.Vector3(rand(-2.5, 2.5), rand(-.5, 3), rand(-2.5, 2.5)));
+    spark(p, sp, rand(.18, killed ? .5 : .32), rand(.12, killed ? .38 : .26), q % 3 ? 8 + Math.floor(rand(0, 4)) : Math.floor(rand(0, 4)), q % 5 === 4 ? [2, .5, 1.7] : [.5, 1.7, 2.3], { drag: 3.5, rise: -5 }); }
+  puff(p.clone(), back.clone().multiplyScalar(.6), .12, .05, killed ? .55 : .28, 0xe8ffff, 0x30d8ff, true, .9, 4); // the white-cyan pop at the point
+  puff(p.clone(), back.clone().multiplyScalar(1.2).add(new THREE.Vector3(0, .5, 0)), rand(.35, .55), .08, .3, 0xb8c4c8, 0x6a7478, false, .4, 2.5); // a little grit
+  if (dmg >= 1) HST.t = Math.max(HST.t, Math.min(.05, .012 + .014 * dmg)); shake = Math.max(shake, Math.min(.2, .05 + .035 * dmg)); haptic(killed ? 30 : 8);
+  sfxSet('mhit', (killed ? .55 : .32) * v, killed ? .8 : 1.2, killed ? .9 : 1.4);
+  if (killed) sfxSet('plasmaHit', .45 * v, 1.1, 1.3);
+}
 // IMPACTS: by what was hit -- stone sparks + grit + a chip sound, a golem a dull thud; loudness falls off with distance
 function impactFx(p, dir, what) {
   const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
   if (what === 'robot') { // METAL: hot sparks, a bang + a tin ring
     for (let q = 0; q < 9; q++) puff(p.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .05, .01, 0xffffd0, 0xffa030, true, 1, 1, -12);
     sfxSet('imp_metal', .6 * v, .9, 1.15); if (Math.random() < .5) sfxSet('ping', .25 * v, 1.1, 1.5); return; }
-  if (what === 'golem') { sfxSet('imp_knock', .5 * v, .85, 1.05); for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
-    sfxSet('body', .45 * v, .85, 1.1); sfxSet('stone', .25 * v, 1.1, 1.3); return; }
+  if (what === 'golem') { sfxSet('imp_knock', .45 * v, .85, 1.05); for (let q = 0; q < 4; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
+    sfxSet('stone', .2 * v, 1.1, 1.3); return; } // (build 180) the clean hit + the flash are enemyHitFx's
   for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .2), .04, .01, 0xffffe0, 0xffa040, true, 1, 1, -10);
   puff(p.clone(), dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0)), rand(.5, .8), .12, .45, 0xbdb3a3, 0x8a8174, false, .55, 2.2);
   const mat = what === 'barrel' ? 'metal' : what === 'stone' ? 'rock' : String(what).startsWith('block_') ? what.slice(6) : 'ground';
@@ -824,7 +867,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (kasaShot(p)) return 'barrel';
   { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
   for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && R.m.getWorldPosition(_t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
-  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); return G.robot ? 'robot' : 'golem'; }
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); enemyHitFx(G, dmg, dir, p, !G.alive); return G.robot || G.mech ? 'robot' : 'golem'; } // (build 180) a mech rings as metal
   { const R = propAt(p); if (R) { hurtProp(R, dmg, dir); return 'block_wood'; } }
   if (p.y <= 0) return 'ground';
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
@@ -839,6 +882,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   return false;
 }
 function updateBullets(dt) {
+  ehitSweep(); ehitTick(dt); if (window.JAX && !window.JAX.enemyHitFx) Object.assign(window.JAX, { enemyHitFx, fireBullet, EHIT }); // (build 180) the hit feel + its debug handles
   for (let i = bullets.length - 1; i >= 0; i--) {
     const U = bullets[i]; U.age += dt;
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
