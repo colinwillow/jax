@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 66;
+const BUILD = 67;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -747,7 +747,7 @@ let debHead = 0;
 function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6) {
   const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
     w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false };
-  if (debris.length < MAXDEB) debris.push(d); else { debris[debHead] = d; debHead = (debHead + 1) % MAXDEB; }
+  if (debris.length < MAXDEB) debris.push(d); else { const old = debris[debHead]; if (old && old.piled) pileAdd(old, -1); debris[debHead] = d; debHead = (debHead + 1) % MAXDEB; }
 }
 const _e = new THREE.Euler(), _dq = new THREE.Quaternion();
 function groundUnder(x, z, y) { // highest solid top at or below y (static boxes + ground)
@@ -755,19 +755,42 @@ function groundUnder(x, z, y) { // highest solid top at or below y (static boxes
   for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);
   return top;
 }
+// RUBBLE THAT PILES (his, build 66: "when this building falls all of the cubes go through each other"): no rigid bodies -- two cheap rules.
+// 1. a HEIGHT MAP of rubble on a PILE.cell grid: a piece that comes to rest sits on what is already there and raises the columns under it
+//    (by its footprint), so a collapse heaps into a mound; when it fades it gives the height back.
+// 2. in the air, pieces in the same PILE.hash cell are PUSHED APART (a spatial hash: only neighbours are tested) so a falling wall tumbles
+//    as separate blocks, not one overlapping mass.
+const PILE = { cell: .25, hash: .6, fill: .8 }, pileH = new Map();
+const pk = (i, k) => i * 73856093 ^ k * 19349663;
+function pileAt(x, z, s) { const r = Math.max(0, Math.floor(s / 2 / PILE.cell)), i0 = Math.floor(x / PILE.cell), k0 = Math.floor(z / PILE.cell); let h = 0;
+  for (let i = i0 - r; i <= i0 + r; i++) for (let k = k0 - r; k <= k0 + r; k++) h = Math.max(h, pileH.get(pk(i, k)) || 0); return h; }
+function pileAdd(d, sign) { const r = Math.max(0, Math.floor(d.size / 2 / PILE.cell)), i0 = Math.floor(d.p.x / PILE.cell), k0 = Math.floor(d.p.z / PILE.cell);
+  for (let i = i0 - r; i <= i0 + r; i++) for (let k = k0 - r; k <= k0 + r; k++) { const K = pk(i, k), v = Math.max(0, (pileH.get(K) || 0) + sign * d.size * PILE.fill); if (v > 1e-3) pileH.set(K, v); else pileH.delete(K); } }
+const _hash = new Map();
+function debrisPush() {
+  _hash.clear(); const H = PILE.hash;
+  for (const d of debris) if (d && !d.rest) { const K = pk(Math.floor(d.p.x / H), Math.floor(d.p.z / H)) ^ Math.floor(d.p.y / H) * 83492791; let a = _hash.get(K); if (!a) _hash.set(K, a = []); a.push(d); }
+  for (const a of _hash.values()) for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
+    const A = a[i], B = a[j]; _v.subVectors(B.p, A.p); const want = (A.size + B.size) * .48, d2 = _v.lengthSq();
+    if (d2 >= want * want) continue; const dd = Math.sqrt(d2) || 1e-3; if (d2 < 1e-6) _v.set(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize(); else _v.divideScalar(dd);
+    const push = (want - dd) * .5; A.p.addScaledVector(_v, -push); B.p.addScaledVector(_v, push);
+    const rel = (B.v.x - A.v.x) * _v.x + (B.v.y - A.v.y) * _v.y + (B.v.z - A.v.z) * _v.z; if (rel < 0) { A.v.addScaledVector(_v, rel * .5); B.v.addScaledVector(_v, -rel * .5); }
+  }
+}
 function updateDebris(dt) {
   let n = 0;
+  debrisPush();
   for (let idx = 0; idx < debris.length; idx++) {
     const d = debris[idx]; if (!d) continue;
     d.age += dt;
-    if (d.age > d.life) { debris[idx] = null; continue; }
+    if (d.age > d.life) { if (d.piled) pileAdd(d, -1); debris[idx] = null; continue; }
     if (!d.rest) {
       d.v.y -= 24 * dt;
       d.p.addScaledVector(d.v, dt);
-      const floor = groundUnder(d.p.x, d.p.z, d.p.y) + d.size * .5;
+      const base = floorBelow(d.p.x, d.p.z, d.p.y + d.size), floor = base + pileAt(d.p.x, d.p.z, d.size) + d.size * .5;
       if (d.p.y < floor) {
         d.p.y = floor;
-        if (Math.abs(d.v.y) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; }
+        if (Math.abs(d.v.y) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; if (d.size > .12) { pileAdd(d, 1); d.piled = true; } }
         else { d.v.y *= -.32; d.v.x *= .6; d.v.z *= .6; d.w.multiplyScalar(.6); }
       }
       _dq.setFromEuler(_e.set(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.q.premultiply(_dq);
