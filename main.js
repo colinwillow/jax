@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 149;
+const BUILD = 150;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -3078,7 +3078,7 @@ const CHARS = [
   { id: 'cyber', name: 'CYBER', file: './models/cybergirl.glb?v=' + BUILD, poses: './models/cybergirl_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
   // weapon stances yet (his C4D takes are on the first rig's bones), so she holds guns with the Mixamo gun clips.
-  { id: 'cyber2', name: 'CYBER SUIT', file: './models/cybergirl2.glb?v=' + BUILD, poses: './models/cybergirl2_poses.glb?v=' + BUILD, ownIdle: true, /* (build 149) her hand-posed stances retargeted onto the suit rig (bake.py) */ kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyber2', name: 'CYBER SUIT', file: './models/cybergirl2.glb?v=' + BUILD, poses: './models/cybergirl2_poses.glb?v=' + BUILD, wRoll: Math.PI, ownIdle: true, /* (build 149) her hand-posed stances retargeted onto the suit rig (bake.py) */ kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
 // (build 145) the loading screen's bar follows every file the game loads (THREE's default manager carries the GLTF / texture loads)
@@ -3122,6 +3122,10 @@ function loadChar(def) {
     // (build 93, his: "on Jax the guns point backwards or are not in his hands") JAX'S weapon_root_right came out of his rig turned the
     // other way round the hand (+90 deg about the hand's Z where hers is -90 -- measured, work/rigmeasure.mjs). Every gun is authored in
     // HER joint's frame, so his joint is held at her hand-relative transform, every frame after the mixer (WFIX).
+    // (build 150, his: "she's shooting herself in the head, her upper body is turned round") the SUIT's weapon bone came out of the ARP rig ROLLED
+    // 180 deg about its length vs CYBER's (measured: -X up instead of down) -- the gun sat flipped at her head and aimChest twisted the chest to
+    // 'fix' it. Every frame, after the clips, the bone is turned back by `wRoll`.
+    if (rec.wR && def.wRoll) rec.wRoll = { q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), def.wRoll), pre: rec.wR.quaternion.clone() };
     if (rec.wR && def.id === 'jax') rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(.0081, .0527, .0009) };
     // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
     if (rec.wR) { // a rig with WEAPON BONES: the pickaxe sits on weapon_root_right as authored (handle along the bone, out of the fist)
@@ -3513,7 +3517,9 @@ function animate(dt, moveLocal, speed01) {
   }
   if (rc && rc.spineRest) for (const [b, q, p] of rc.spineRest) { b.quaternion.copy(q); b.position.copy(p); } // last frame's CLIP pose (see loadChar)
   if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
+  if (rc && rc.wRoll) rc.wR.quaternion.copy(rc.wRoll.pre); // the clip value, un-rolled (a bone with no track would otherwise spin)
   mixer.update(0);
+  if (rc && rc.wRoll) { rc.wRoll.pre.copy(rc.wR.quaternion); rc.wR.quaternion.multiply(rc.wRoll.q); }
   if (rc && rc.spineRest) for (const e of rc.spineRest) { e[1].copy(e[0].quaternion); e[2].copy(e[0].position); } // remember the clip pose, before any procedural edit
   if (rc && rc.wFix) { rc.wR.quaternion.copy(rc.wFix.q); rc.wR.position.copy(rc.wFix.p); }
   if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);

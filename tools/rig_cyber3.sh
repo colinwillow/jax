@@ -9,7 +9,8 @@ blender -b --factory-startup --python $P/orient.py -- $J/models/cyber_girl_outfi
 $P/run_rig.sh cg3/in.glb cg3/r/rig
 blender -b --factory-startup --python $P/arp2mix.py -- cg3/r/rig.glb cg3/r/mix.glb | grep ARP2MIX
 blender -b --factory-startup --python $P/handrig.py -- cg3/r/mix.glb cg3/r/hands.glb | grep -E '^HAND' || true
-$PY $J/tools/cg2_prep.py -- cg3/r/hands.glb cg3/rig.glb
+$PY $J/tools/cg2_prep.py -- cg3/r/hands.glb cg3/rig0.glb
+$PY $J/tools/head_pin.py -- cg3/rig0.glb cg3/rig.glb   # (build 150) the head tubes ride the head
 HER="legs_f:Fast_Run_2 jog:Running_1 walk:Walking_7 legs_b:Running_Backward_2 legs_l:Left_Strafe_2 legs_r:Right_Strafe_2 float:Floating_3
  float_back:Floating_5 float_belly:Floating_4 up_back:Getting_Up_1 up_belly:Standing_Up roll:Sprinting_Forward_Roll_2 slide:Running_Slide_1
  hitback:Getting_Hit_Backwards hithead1:Big_Hit_To_Head_1 hithead2:Big_Hit_To_Head_2 fallroll:Falling_To_Roll_1 calm:Idle_4 idle2:Idle_5"
