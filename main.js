@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 161;
+const BUILD = 162;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -332,10 +332,10 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
   const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
   roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT;
     sh.vertexShader = 'varying vec2 vSU;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vSU = uv;');
-    sh.fragmentShader = 'varying vec2 vSU; uniform float uGT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    sh.fragmentShader = 'varying vec2 vSU; uniform float uGT;\nfloat stL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float w = ${w.toFixed(1)}, x = vSU.x * w;
-        float edge = smoothstep(.09, .0, abs(x - .35)) + smoothstep(.09, .0, abs(x - (w - .35)));
-        float dash = step(fract(vSU.y * 2.), .55) * smoothstep(.07, .0, abs(x - w * .5)); /* v is in 6 m units: a 3 m dash period */
+        float edge = stL(abs(x - .35), .07) + stL(abs(x - (w - .35)), .07); /* (build 162) anti-aliased, pre-filtered (see pjL) */
+        float dash = step(fract(vSU.y * 2.), .55) * stL(abs(x - w * .5), .055); /* v is in 6 m units: a 3 m dash period */
         float pulse = .8 + .2 * sin(uGT * 2. - vSU.y * .9);
         totalEmissiveRadiance += vec3(.2, 1.5, 2.2) * edge * 1.6 * pulse + vec3(2.4, .3, 1.6) * dash * 1.5;
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35; }`); };
@@ -490,15 +490,19 @@ float pjH(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719)
 float pjN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(pjH(i), pjH(i + vec3(1,0,0)), f.x), mix(pjH(i + vec3(0,1,0)), pjH(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(pjH(i + vec3(0,0,1)), pjH(i + vec3(1,0,1)), f.x), mix(pjH(i + vec3(0,1,1)), pjH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+/* (build 162, his: "the thin glowing lines turn into crawling dashes as the camera moves") an ANTI-ALIASED, PRE-FILTERED line: d = distance from
+   the line's centre, w = its half width (both in face uv). Its edge is smoothed over exactly one screen pixel (fwidth), and a line thinner than
+   ~1 pixel is WIDENED to a pixel but DIMMED by the same factor -- so far-off strips stay a steady soft line instead of breaking into dashes. */
+float pjL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }
 void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
   g = vec3(0.); vec2 q = abs(u - .5); float e = .5 - max(q.x, q.y), wear = texture2D(uPJGrain, u * .5 + fract(floor(W * 2.).xy * .37 + floor(W * 2.).z * .61)).r;   // (build 91: one texture read, was 16 sin-hashes)
   vec3 grey = vec3(.25, .24, .29) * (.85 + .25 * wear), yel = vec3(.85, .56, .1) * (.8 + .3 * wear), CY = vec3(.2, .95, 1.), MG = vec3(1., .18, .75);
   c = st > 4.5 && st < 5.5 ? grey * .62 : grey;
   if (top < .5) {
-    if (st > .5 && st < 1.5) { float r = step(abs(u.x - .5), .16), s = step(abs(u.x - .5), .075), col = step(fract(W.y * .5 + .02), .25);
+    if (st > .5 && st < 1.5) { float r = pjL(abs(u.x - .5), .16), s = pjL(abs(u.x - .5), .075), col = step(fract(W.y * .5 + .02), .25);
       c = mix(c, c * .32, r * (1. - col)); g = CY * s * (1. - col); c = mix(c, CY * .6, s * (1. - col)); c = mix(c, grey * 1.25, col * step(.06, e)); }
     else if (st > 9.5) { float d = fract((u.x + u.y + W.x + W.z + W.y) * 1.5); c = mix(vec3(.13, .12, .15), yel, step(.5, d)); c = mix(c, c * .6, 1. - step(.08, e)); }   // HAZARD: diagonal yellow / black, tiling into its neighbours
-    else if (st > 8.5) { float r = step(abs(u.x - .5), .17), s = step(abs(u.x - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }   // NEON frame: a vertical magenta strip
+    else if (st > 8.5) { float r = pjL(abs(u.x - .5), .17), s = pjL(abs(u.x - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }   // NEON frame: a vertical magenta strip
     else if (st > 7.5) { float r = step(.1, e); c = mix(c, c * .45, r);                                       // TECH: a recessed panel, a little screen + status lights
       float scr = step(abs(u.x - .42), .2) * step(abs(u.y - .6), .13); c = mix(c, vec3(.05, .12, .16), scr); g = CY * scr * (.25 + .2 * step(.5, fract(u.y * 12. + uGT * .5)));
       vec2 l = vec2(abs(u.x - .76), abs(u.y - .66)); float ld = step(l.x, .05) * step(l.y, .04); g += MG * ld * (.6 + .4 * step(.5, fract(uGT * .7 + W.y))); c = mix(c, MG * .5, ld);
@@ -506,10 +510,10 @@ void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
     else if (st > 6.5) { float r = step(.1, e); c = mix(c, c * .3, r); float sl = step(.5, fract(u.y * 6.)) * step(.13, e);   // VENT: dark grille slats
       c = mix(c, grey * .8, sl); }
     else if (st > 5.5) { float col = step(fract(W.y * .5 + .02), .25); c = grey * mix(1.15, 1.35, col); }   // pillar body, a collar every 2 m
-    else if (st > 1.5 && st < 2.5) { float r = step(abs(u.y - .5), .17), s = step(abs(u.y - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }
+    else if (st > 1.5 && st < 2.5) { float r = pjL(abs(u.y - .5), .17), s = pjL(abs(u.y - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }
     else if (st > 2.5 && st < 3.5) { c = mix(yel, yel * .55, step(u.y, .14)); c = mix(c, grey, step(.72, wear) * .7); }
-    else if (st > 3.5 && st < 4.5) { float fr = step(.1, e), mul = step(abs(u.x - .5), .025); vec3 gl = vec3(.06, .3, .36);
-      c = mix(c * .8, gl, fr * (1. - mul)); g = CY * fr * (1. - mul) * (.35 + .25 * smoothstep(.2, .5, u.y) + .3 * step(abs(u.x - u.y + .1), .03)); }
+    else if (st > 3.5 && st < 4.5) { float fr = step(.1, e), mul = pjL(abs(u.x - .5), .025); vec3 gl = vec3(.06, .3, .36);
+      c = mix(c * .8, gl, fr * (1. - mul)); g = CY * fr * (1. - mul) * (.35 + .25 * smoothstep(.2, .5, u.y) + .3 * pjL(abs(u.x - u.y + .1), .03)); }
   } else {
     if (st > .5 && st < 1.5 || st > 2.5 && st < 3.5 || st > 5.5) c = mix(c, yel, step(.08, e));
     c = mix(c, c * 1.12, step(.06, e) * (1. - step(.12, e)));
