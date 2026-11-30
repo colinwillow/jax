@@ -463,6 +463,23 @@ const stageAnim = [];
   stageAnim.push(t => { motes.rotation.y = t * .05; motes.position.y = Math.sin(t * .3) * .2; });
 }
 let stageT = 0;
-function updateStage(dt) { stageT += dt; for (const f of stageAnim) f(stageT); }
+// HIS TITLE BACKDROP (his placeholder painting, images/title_bg.webp): the stage's own sky, clouds, floating islands, trees, waterfall and
+// halo are hidden; the painting fills the screen behind her (cover-fit, re-fit when the screen's shape changes); her pedestal, its rings, the
+// orbiting cubes and the motes stay. STAGEBG.on = false brings the old 3-D backdrop back.
+const STAGEBG = { on: true, tex: null, asp: 0, pedW: 3.4, pedY: 0 };
+function stageBgTick() { if (!STAGEBG.on) return;
+  if (!STAGEBG.tex) { STAGEBG.tex = texL.load('./images/title_bg.webp?v=' + BUILD, t => { STAGEBG.asp = 0; }); STAGEBG.tex.colorSpace = THREE.SRGBColorSpace; stage.background = STAGEBG.tex; stage.fog = null;
+    stage.children.forEach((c, i) => { const keep = c === selRoot || c.isLight || c.isPoints || (c.isMesh && !c.isInstancedMesh && c.geometry && c.geometry.type === 'BoxGeometry'); if (!keep) c.visible = false; });
+    // HIS PEDESTAL (images/title_pedestal.webp): a camera-facing card she stands on -- its deck oval (23.6 % down the image) at her feet, set a
+    // little behind her so she draws in front of it; it replaces the old 3-D pedestal + floor rings
+    const pt = texL.load('./images/title_pedestal.webp?v=' + BUILD); pt.colorSpace = THREE.SRGBColorSpace;
+    const W = STAGEBG.pedW, H = W / 3.97, pm = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    pm.geometry.translate(0, -(.5 - .236) * H, 0); pm.renderOrder = -1; stage.add(pm); STAGEBG.ped = pm; }
+  if (STAGEBG.ped) { const p = STAGEBG.ped, f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position, dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1;
+    p.position.set(f.x - dx / d * .45, f.y + STAGEBG.pedY, f.z - dz / d * .45); p.rotation.set(0, Math.atan2(dx, dz), 0); }
+  const img = STAGEBG.tex.image; if (!img || !img.width) return; const sa = innerWidth / innerHeight; if (Math.abs(sa - STAGEBG.asp) < 1e-3) return; STAGEBG.asp = sa;
+  const ia = img.width / img.height, T = STAGEBG.tex; T.matrixAutoUpdate = true; T.repeat.set(1, 1); T.offset.set(0, 0);
+  if (sa > ia) { const k = ia / sa; T.repeat.set(1, k); T.offset.set(0, (1 - k) * .5); } else { const k = sa / ia; T.repeat.set(k, 1); T.offset.set((1 - k) * .5, 0); } }
+function updateStage(dt) { stageT += dt; for (const f of stageAnim) f(stageT); stageBgTick(); }
 stage.add(launcher); // the launcher starts on the stage with him
 
