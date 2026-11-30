@@ -7,11 +7,11 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
-import { cbox, kitMats } from './kit.js?v=63';
+import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 81;
+const BUILD = 82;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1422,6 +1422,9 @@ function updateGrenades(dt) {
 
 // ---------------------------------------------------------------- audio (tiny synth, unlocked on the first input)
 let AC = null;
+let MASTER = null, VOL = (() => { try { const v = parseFloat(localStorage.getItem('jax.vol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })();
+function OUT() { if (!MASTER) { MASTER = AC.createGain(); MASTER.gain.value = VOL; MASTER.connect(AC.destination); } return MASTER; }
+function setVol(v) { VOL = v; if (MASTER) MASTER.gain.value = v; try { localStorage.setItem('jax.vol', v); } catch (e) {} }
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
@@ -1439,10 +1442,10 @@ const SLAST = {};
 function sfxSet(set, vol, r0 = .94, r1 = 1.06) {
   if (!AC) return false; const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
-  const gn = AC.createGain(); gn.gain.value = vol; gn.connect(AC.destination); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
+  const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
 }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
-  if (sfxSet('shot', .55, .95, 1.05)) return; const t = AC.currentTime, gn = AC.createGain(); gn.connect(AC.destination);
+  if (sfxSet('shot', .55, .95, 1.05)) return; const t = AC.currentTime, gn = AC.createGain(); gn.connect(OUT());
   const src = AC.createBufferSource(); src.buffer = noiseBuf(.18); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
   gn.gain.setValueAtTime(.5, t); gn.gain.exponentialRampToValueAtTime(.001, t + .16); src.connect(hp).connect(gn); src.start(t);
 }
@@ -1452,57 +1455,57 @@ function sfxBoom(power, dist) {
   const src = AC.createBufferSource(); src.buffer = noiseBuf(1.6);
   const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1800, t); lp.frequency.exponentialRampToValueAtTime(120, t + 1.2);
   const gn = AC.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + 1.5);
-  src.connect(lp).connect(gn).connect(AC.destination); src.start(t);
+  src.connect(lp).connect(gn).connect(OUT()); src.start(t);
   const o = AC.createOscillator(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + .5);
   const og = AC.createGain(); og.gain.setValueAtTime(vol * .9, t); og.gain.exponentialRampToValueAtTime(.001, t + .6);
-  o.connect(og).connect(AC.destination); o.start(t); o.stop(t + .6);
+  o.connect(og).connect(OUT()); o.start(t); o.stop(t + .6);
 }
 function sfxThrow() {
   if (!AC) return; const t = AC.currentTime;
   const src = AC.createBufferSource(); src.buffer = noiseBuf(.3);
   const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(300, t + .25);
   const gn = AC.createGain(); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .28);
-  src.connect(bp).connect(gn).connect(AC.destination); src.start(t);
+  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
 }
 function sfxWhoosh() {
   if (!AC) return; const t = AC.currentTime + .1;
   const src = AC.createBufferSource(); src.buffer = noiseBuf(.35);
   const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(1600, t + .2);
   const gn = AC.createGain(); gn.gain.setValueAtTime(.001, t); gn.gain.exponentialRampToValueAtTime(.22, t + .12); gn.gain.exponentialRampToValueAtTime(.001, t + .3);
-  src.connect(bp).connect(gn).connect(AC.destination); src.start(t);
+  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
 }
 function sfxThud() {
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(55, t + .15);
   gn.gain.setValueAtTime(.35, t); gn.gain.exponentialRampToValueAtTime(.001, t + .2);
-  o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + .21);
+  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .21);
 }
 function sfxPickup() {
   if (!AC) return; const t = AC.currentTime;
   for (const [f, d] of [[660, 0], [880, .08], [1320, .16]]) {
     const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
     gn.gain.setValueAtTime(.001, t + d); gn.gain.exponentialRampToValueAtTime(.2, t + d + .02); gn.gain.exponentialRampToValueAtTime(.001, t + d + .25);
-    o.connect(gn).connect(AC.destination); o.start(t + d); o.stop(t + d + .26);
+    o.connect(gn).connect(OUT()); o.start(t + d); o.stop(t + d + .26);
   }
 }
 function sfxTick() {
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.type = 'square'; o.frequency.setValueAtTime(rand(180, 260), t);
   gn.gain.setValueAtTime(.05, t); gn.gain.exponentialRampToValueAtTime(.001, t + .06);
-  o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + .07);
+  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .07);
 }
 function sfxClink() {
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(rand(1400, 1900), t);
   gn.gain.setValueAtTime(.12, t); gn.gain.exponentialRampToValueAtTime(.001, t + .12);
-  o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + .13);
+  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .13);
 }
 function sfxLaunch() {
   if (!AC) return; const t = AC.currentTime;
   const src = AC.createBufferSource(); src.buffer = noiseBuf(.5);
   const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(600, t); bp.frequency.exponentialRampToValueAtTime(2400, t + .35); bp.Q.value = .8;
   const gn = AC.createGain(); gn.gain.setValueAtTime(.45, t); gn.gain.exponentialRampToValueAtTime(.001, t + .45);
-  src.connect(bp).connect(gn).connect(AC.destination); src.start(t);
+  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
 }
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
@@ -1916,7 +1919,7 @@ function useChar(id) {
 const stage = new THREE.Scene();
 var stageSky = null;
 stage.environment = scene.environment; stage.environmentIntensity = .6;
-stage.fog = new THREE.Fog(0x1a0d33, 26, 95);
+stage.fog = new THREE.Fog(0xa65a92, 48, 170);
 const selRoot = new THREE.Group(); stage.add(selRoot);
 const stageAnim = [];
 // POWER JACKED (his title, build 75): the stage is the game's own NIGHT-CYBER world -- an indigo sky with a magenta horizon, drifting cyan /
@@ -1929,21 +1932,22 @@ const stageAnim = [];
     fragmentShader: `uniform float uT; varying vec3 vP;
       float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       void main(){ float y = vP.y, az = atan(vP.x, vP.z);
-        vec3 top = vec3(.006, .004, .03), mid = vec3(.018, .008, .06), hor = vec3(.16, .02, .15);
-        vec3 c = mix(hor, mid, smoothstep(-.06, .1, y)); c = mix(c, top, smoothstep(.1, .6, y)); // the magenta is a narrow band at the horizon
+        vec3 top = vec3(.07, .06, .28), mid = vec3(.48, .15, .42), hor = vec3(.95, .45, .5); // (build 82: his concept's PINK DUSK)
+        vec3 c = mix(hor, mid, smoothstep(-.05, .2, y)); c = mix(c, top, smoothstep(.2, .75, y));
+        c += vec3(1., .78, .55) * .35 * pow(max(0., dot(vP, normalize(vec3(-.4, .12, -.9)))), 10.); // a low sun glow, back-left
         c += vec3(.25, .9, 1.) * .12 * exp(-abs(y + .02) * 18.);                                   // a thin cyan horizon line
         for (int i = 0; i < 3; i++) { float fi = float(i);                                         // the aurora: drifting curtains
           float band = y - (.32 + .12 * fi) - .08 * sin(az * (2. + fi) + uT * (.12 + fi * .05) + fi * 2.);
           float a = exp(-band * band * 260.) * (.55 + .45 * sin(az * 9. - uT * .7 + fi * 4.)) * smoothstep(.05, .3, y);
-          c += (i == 1 ? vec3(1., .2, .75) : vec3(.15, 1., .85)) * a * .32; }
-        vec2 g = vec2(az * 40., y * 40.); float st = step(.985, h(floor(g))) * smoothstep(.0, .3, y) * (.6 + .4 * sin(uT * 3. + h(floor(g)) * 40.));
+          c += (i == 1 ? vec3(1., .3, .8) : vec3(.3, 1., .9)) * a * .1; }
+        vec2 g = vec2(az * 40., y * 40.); float st = step(.99, h(floor(g))) * smoothstep(.45, .8, y) * .5 * (.6 + .4 * sin(uT * 3. + h(floor(g)) * 40.));
         c += vec3(st);
         gl_FragColor = vec4(c, 1.); }` }));
   stage.add(sky); stageSky = sky; stageAnim.push(t => { skyU.uT.value = t; });
-  stage.add(new THREE.HemisphereLight(0x8a7cff, 0x2a1030, .55));
-  const key = new THREE.DirectionalLight(0xf2e8ff, 2.3); key.position.set(-3, 6, 5); key.castShadow = true;
+  stage.add(new THREE.HemisphereLight(0xffb6dc, 0x3a1a48, .6));
+  const key = new THREE.DirectionalLight(0xffe2ec, 2.6); key.position.set(-3, 6, 5); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 20 }); key.shadow.bias = -.0005;
-  const rim = new THREE.DirectionalLight(0x40f0ff, 3.2); rim.position.set(3, 4, -5);
+  const rim = new THREE.DirectionalLight(0x6ff4ff, 2.6); rim.position.set(3, 4, -5);
   const fill = new THREE.DirectionalLight(0xff3ad2, .8); fill.position.set(4, 1, 3);
   stage.add(key, rim, fill);
   // islands: the kit's stone (purple-grey caps, darker below), some cells glowing, orange corner caps
@@ -1966,9 +1970,41 @@ const stageAnim = [];
       for (let k = 1; k <= h; k++) put(cx + x, cy - k * sz, cz + z, sz, k < 2 ? 0x5f5368 : k < h * .6 ? 0x4a4052 : 0x2e2836, .06, .025);
     }
   }
-  island(0, -.25, 0, 1.75, .5, 3.5, false);                 // HER island (top face at y = 0, flat)
+  island(0, -1.75, 0, 2.3, .5, 3.5, false);                 // the rock her pedestal stands on
+  // THE HERO PEDESTAL (his concept, build 82): a ten-sided platform of the kit's stone -- a painted tile top with a cyan glow trim, an orange
+  // band, a hazard-striped skirt with glowing side lights, a front step with the bunny glowing in it
+  { const M = kitMats(), ped = new THREE.Group(); stage.add(ped);
+    const cyl = (r0, r1, h, y, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), m); o.position.y = y; o.castShadow = o.receiveShadow = true; ped.add(o); return o; };
+    cyl(1.55, 1.6, .16, -.08, M.tile); cyl(1.74, 1.86, .66, -.49, M.stone); cyl(1.78, 1.78, .1, -.26, M.orange); cyl(2.05, 2.25, .45, -1.02, M.stone);
+    const glow = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: false });
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(1.6, .022, 6, 60), glow(0x36f4ff, 1.8)); trim.rotation.x = Math.PI / 2; trim.position.y = -.005; ped.add(trim);
+    const trim2 = new THREE.Mesh(new THREE.TorusGeometry(2.08, .02, 6, 60), glow(0xff3ad2, 1.6)); trim2.rotation.x = Math.PI / 2; trim2.position.y = -.79; ped.add(trim2);
+    const haz = canvasTex(128, 32, (g, w, h) => { g.fillStyle = '#1c1820'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2a11c'; for (let x = -32; x < w; x += 24) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 12, h); g.lineTo(x + 24, 0); g.lineTo(x + 12, 0); g.fill(); } });
+    for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * 6.283, s = new THREE.Mesh(new THREE.PlaneGeometry(.62, .16), new THREE.MeshStandardMaterial({ map: haz, roughness: .7 }));
+      s.position.set(Math.sin(a) * 1.81, -.52, Math.cos(a) * 1.81); s.rotation.y = a; s.rotation.x = -.08; ped.add(s);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(.14, .1, .04), glow(i % 2 ? 0xffa030 : 0x36f4ff, 2)); l.position.set(Math.sin(a + .31) * 1.84, -.68, Math.cos(a + .31) * 1.84); l.rotation.y = a + .31; ped.add(l); }
+    const step = new THREE.Mesh(cbox(1.3, .32, .62, .05), M.stone); step.position.set(0, -.62, 2.05); step.castShadow = step.receiveShadow = true; ped.add(step);
+    const bun = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), new THREE.MeshBasicMaterial({ map: M.cloth.map, color: new THREE.Color(1.6, 1.4, 1.6), toneMapped: false }));
+    bun.position.set(0, -.62, 2.365); ped.add(bun);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.1, .04, .5), M.orange); plate.position.set(0, -.44, 2.05); ped.add(plate); }
+  // FRAMING (his concept): stone arches and pillars with bunny banners either side, blossom trees, a second waterfall
+  { const fr = new THREE.Group(); stage.add(fr); const place = (id, x, y, z, ry, sc = 1) => { const g = kitBuild(id); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(sc); fr.add(g); return g; };
+    place('arch', -3.3, -1.6, -3.8, .7, 1.25); place('arch', 3.5, -1.6, -4.6, -.7, 1.25); // edging the portrait view
+    place('bridge', -7.2, .4, -7.5, .55, 1.3); place('bridge', 7.6, .4, -8.5, -.55, 1.3);
+    for (const [x, z, r] of [[-1.95, -.9, .3], [2.15, -1.4, -.3]]) { place('pillar', x, -1.6, z, r, 1.5); place('banner', x, -1.25, z + .42, r, 1.1); }
+    place('lantern', -1.95, 1.6, -.7, .3); place('lantern', 2.15, 1.6, -1.2, -.3);
+    stageAnim.push((t) => kitTick(fr, t, 1 / 60));
+    // blossom trees: a painted trunk and a canopy of soft pink balls
+    const pinkM = new THREE.MeshStandardMaterial({ color: 0xff7cc4, roughness: 1, emissive: 0x5a1038, emissiveIntensity: .6 }), pinkM2 = new THREE.MeshStandardMaterial({ color: 0xffa2d6, roughness: 1, emissive: 0x5a1038, emissiveIntensity: .5 });
+    const ballG = new THREE.IcosahedronGeometry(1, 1);
+    const tree = (x, y, z, s) => { const t = new THREE.Group(); t.position.set(x, y, z); t.scale.setScalar(s); fr.add(t);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, 2.4, 7), kitMats().wood); tr.position.y = 1.2; tr.rotation.z = .12; t.add(tr);
+      for (let i = 0; i < 11; i++) { const b = new THREE.Mesh(ballG, i % 3 ? pinkM : pinkM2); b.position.set(rand(-1.1, 1.1), 2.6 + rand(-.3, .7), rand(-.8, .8)); b.scale.setScalar(rand(.45, .85)); b.castShadow = true; t.add(b); }
+      stageAnim.push(tt => { t.rotation.z = Math.sin(tt * .7 + x) * .015; }); return t; };
+    tree(-3.6, -1.4, -2.2, 1.05); tree(3.9, -1.2, -3.2, 1.15); tree(-9, 1.5, -12, 1.4); tree(10.5, 2.5, -15, 1.3); tree(-15, 7, -25, 1.5);
+  }
   const far = [[-7, 1.5, -9, 2.5, .5, 4], [8.5, 3.5, -14, 3, .5, 5], [-15, 6, -26, 4.5, 1, 7], [17, -1, -22, 3.5, 1, 6],
-    [-4, 9, -38, 6, 1, 9], [24, 10, -44, 5, 1, 8], [-28, 2, -40, 5, 1, 8], [4, -6, -18, 2.5, .5, 4]];
+    [-16, 12, -40, 6, 1, 9], [24, 10, -44, 5, 1, 8], [-28, 2, -40, 5, 1, 8], [4, -6, -18, 2.5, .5, 4]];
   for (const f of far) island(...f);
   // a ruined tower with glowing windows on one far island
   for (let y = 0; y < 9; y++) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (!(y > 6 && Math.random() < .5)) put(-15 + dx, 7 + y, -26 + dz, 1, y % 3 === 0 ? 0xe0961c : 0x6f6175, .06, .14);
@@ -1993,7 +2029,7 @@ const stageAnim = [];
   stageAnim.push(t => { halo.rotation.z = t * .06; halo.rotation.y = Math.sin(t * .1) * .15; });
   // dim violet clouds drifting
   for (let i = 0; i < 7; i++) {
-    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x4a2a78, transparent: true, opacity: .5, depthWrite: false, fog: true }));
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xf0a4cc, transparent: true, opacity: .45, depthWrite: false, fog: false }));
     const x0 = rand(-50, 50), y = rand(-6, 10), z = rand(-60, -25), sc = rand(10, 22);
     c.scale.set(sc * 1.8, sc, 1); c.position.set(x0, y, z); stage.add(c);
     stageAnim.push(t => { c.position.x = ((x0 + t * 1.2 + 60) % 120) - 60; });
@@ -3079,6 +3115,20 @@ function lookRender(sc, dt) {
 }
 lookSet(LOOK.mode);
 
+// THE TITLE MENU ROW (his concept, build 82): LOAD (nothing to load yet -- says so), SETTINGS (one card for the toggles that used to sit
+// round the HUD: camera, right stick, invert, time, glow look, volume), EXTRAS (the building-kit gallery)
+{ const toast = document.getElementById('toast'); let tT = 0;
+  const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toast.classList.remove('on'), 1600); };
+  const card = document.getElementById('settings'), vol = document.getElementById('setvol');
+  const sync = () => { const cur = { cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
+    for (const b of card.querySelectorAll('[data-s]')) b.classList.toggle('on', cur[b.dataset.s] === b.dataset.v); vol.value = VOL; };
+  for (const b of document.querySelectorAll('#selmenu [data-m]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2);
+    const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'extras') location.href = './kit.html'; });
+  for (const b of card.querySelectorAll('[data-s]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.05, 1.15);
+    const v = b.dataset.v; ({ cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
+  vol.addEventListener('input', () => setVol(+vol.value));
+  document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
+  card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
