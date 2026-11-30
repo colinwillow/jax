@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 173;
+const BUILD = 174;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2820,9 +2820,10 @@ const FLAME = { max: 700, n: 0, i: 0, rate: 16, fuseRate: 70, life: [.6, 1.0], s
     vertexShader: 'attribute float aSize, aFrame, aAlpha; varying float vF, vA; uniform float uScale; void main() { vF = aFrame; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(.1, -mv.z); gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform sampler2D uMap; varying float vF, vA; void main() { if (vA <= .001) discard; float f = floor(vF); vec2 cell = vec2(mod(f, 4.), 3. - floor(f / 4.)); vec2 uv = (cell + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 4.; vec4 c = texture2D(uMap, uv); gl_FragColor = vec4(c.rgb * c.a * vA * 2.2, c.a * vA); }' });
   FLAME.pts = new THREE.Points(geo, FLAME.mat); FLAME.pts.frustumCulled = false; FLAME.pts.renderOrder = 5; scene.add(FLAME.pts); }
-function fireEmit(x, y, z, k = 1) { const i = FLAME.i; FLAME.i = (FLAME.i + 1) % FLAME.max;
+function fireEmit(x, y, z, k = 1, v = null) { const i = FLAME.i; FLAME.i = (FLAME.i + 1) % FLAME.max; // (build 174) v: a thrust velocity (a jet nozzle)
   FLAME.pos[i * 3] = x + rand(-.12, .12); FLAME.pos[i * 3 + 1] = y; FLAME.pos[i * 3 + 2] = z + rand(-.12, .12); FLAME.age[i] = 0; FLAME.lf[i] = rand(FLAME.life[0], FLAME.life[1]) * (.8 + .4 * k);
-  FLAME.s0[i] = rand(FLAME.size[0], FLAME.size[1]) * k; FLAME.vy[i] = rand(.7, 1.3) * (.8 + .5 * k); FLAME.vx[i] = rand(-.15, .15); FLAME.vz[i] = rand(-.15, .15); }
+  FLAME.s0[i] = rand(FLAME.size[0], FLAME.size[1]) * k; FLAME.vy[i] = rand(.7, 1.3) * (.8 + .5 * k); FLAME.vx[i] = rand(-.15, .15); FLAME.vz[i] = rand(-.15, .15);
+  if (v) { FLAME.vx[i] = v.x; FLAME.vy[i] = v.y; FLAME.vz[i] = v.z; FLAME.lf[i] *= .35; } }
 function updateFire(dt) {
   FLAME.mat.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan(camera.fov * Math.PI / 360);
   for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(player.pos); if (d2 > 1600) continue;
@@ -3117,13 +3118,15 @@ function sfxWhoosh() {
   const gn = AC.createGain(); gn.gain.setValueAtTime(.001, t); gn.gain.exponentialRampToValueAtTime(.22, t + .12); gn.gain.exponentialRampToValueAtTime(.001, t + .3);
   src.connect(bp).connect(gn).connect(OUT()); src.start(t);
 }
-function sfxThud() {
+// (build 174, his: "standard AI-made noises -- replace them"): every little synth helper tries a RECORDED CC0 set first (audio/); the synth
+// only plays before the files decode. thud -> ground / knock hits, pickup -> the Korajin power-up, tick -> a stone chip, clink -> a metal ping.
+function sfxThud() { if (sfxSet('imp_knock', .45, .85, 1.05)) return;
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(55, t + .15);
   gn.gain.setValueAtTime(.35, t); gn.gain.exponentialRampToValueAtTime(.001, t + .2);
   o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .21);
 }
-function sfxPickup() {
+function sfxPickup() { if (sfxSet('powerup', .55, 1.05, 1.2)) return;
   if (!AC) return; const t = AC.currentTime;
   for (const [f, d] of [[660, 0], [880, .08], [1320, .16]]) {
     const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
@@ -3131,13 +3134,13 @@ function sfxPickup() {
     o.connect(gn).connect(OUT()); o.start(t + d); o.stop(t + d + .26);
   }
 }
-function sfxTick() {
+function sfxTick() { if (sfxSet('imp_rock', .12, 1.2, 1.5)) return;
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.type = 'square'; o.frequency.setValueAtTime(rand(180, 260), t);
   gn.gain.setValueAtTime(.05, t); gn.gain.exponentialRampToValueAtTime(.001, t + .06);
   o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .07);
 }
-function sfxClink() {
+function sfxClink() { if (sfxSet('ping', .3, 1.1, 1.3)) return;
   if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(rand(1400, 1900), t);
   gn.gain.setValueAtTime(.12, t); gn.gain.exponentialRampToValueAtTime(.001, t + .12);
@@ -4533,10 +4536,23 @@ function updateJet(dt) {
   }
 }
 const _noz = new THREE.Vector3();
+// THE JETPACK (build 174, his: "a flipbook for the jetpack + a noise, it's hard like"): each nozzle shoots the FIRE FLIPBOOK (textures/
+// fire_sheet.webp, the barrels' flame -- flameAdd) in green-cyan, a white-hot core + sparks; and a ROAR: filtered noise + a low saw growl,
+// swelling while it fires, with a whoosh on ignition.
+let jetSnd = null;
+function jetSound(on, dt) { if (!AC) return;
+  if (!jetSnd) { const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = b.getChannelData(0); let br = 0;
+    for (let i = 0; i < d.length; i++) { br = br * .97 + (Math.random() * 2 - 1) * .3; d[i] = br; } n.buffer = b; n.loop = true;
+    const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 700; const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const og = AC.createGain(); og.gain.value = .12;
+    const g = AC.createGain(); g.gain.value = 0; n.connect(bp); bp.connect(g); o.connect(og); og.connect(g); g.connect(OUT()); n.start(); o.start(); jetSnd = { g, bp, o }; }
+  const t = AC.currentTime; jetSnd.g.gain.setTargetAtTime(on ? .55 : 0, t, on ? .04 : .12); jetSnd.bp.frequency.setTargetAtTime(on ? 1100 + Math.random() * 300 : 500, t, .05); jetSnd.o.frequency.setTargetAtTime(on ? 58 + Math.random() * 6 : 40, t, .05);
+  if (on && !jetSnd.was) sfxSet('whoosh', .5, .7, .8); jetSnd.was = on; }
 function jetFlame(dt) {
   if (JETPK.root && JETPK.root.visible && JETPK.B.tipL) { for (const [j, t] of [[JETPK.B.main_jet_l, JETPK.B.tipL], [JETPK.B.main_jet_r, JETPK.B.tipR]]) { if (!t) continue;
       t.getWorldPosition(_noz); const d = _noz.clone().sub(j.getWorldPosition(new THREE.Vector3())).normalize();
-      puff(_noz, d.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.4, .4), 0, rand(-.4, .4))), rand(.12, .22), .2, .05, 0xd8ffb0, 0x40ff80, true, 1, 3);
+      puff(_noz, d.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.4, .4), 0, rand(-.4, .4))), rand(.1, .16), .14, .03, 0xffffff, 0x80ffd0, true, 1, 3); // the white-hot core
+      { const q = _noz.clone().addScaledVector(d, .12); fireEmit(q.x, q.y, q.z, .45, d.clone().multiplyScalar(rand(4, 7))); } // the flipbook flame
+      if (Math.random() < .4) spark(_noz, d.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))), rand(.2, .35), rand(.1, .18), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
       if (Math.random() < .35) puff(_noz, d.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } return; }
   if (!backJet.visible) return;
   for (const x of [-.11, .11]) {
@@ -5050,7 +5066,7 @@ function update(dt) {
     P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
     JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
   }
-  JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true;
+  JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
   // move, one axis at a time
   const wasGrounded = P.grounded;
   P.grounded = false;
