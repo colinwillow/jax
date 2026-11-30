@@ -9,7 +9,7 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { buildSlice, SLICE } from './slice_arch.js?v=54';
 
-const BUILD = 57;
+const BUILD = 58;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1230,7 +1230,7 @@ let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
-const SNDS = { shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
+const SNDS = { shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -1310,10 +1310,11 @@ function sfxLaunch() {
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
 const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2() };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
-const WEAPONS = ['pistol', 'rpg', 'grenade']; // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
-let wpn = 1;
+const WEAPONS = ['pistol', 'rifle', 'rifle_auto', 'rpg', 'grenade']; // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
+let wpn = 3; // the select stage shows the RPG
 const weapon = () => WEAPONS[wpn];
-const isGun = () => weapon() === 'rpg' || weapon() === 'pistol';
+const isGun = () => weapon() === 'rpg' || weapon() in GUNS;
+const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto';
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
 const wbtn = document.getElementById('wswap');
 function setWeapon(i) {
@@ -1644,7 +1645,7 @@ function loadChar(def) {
         for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }
         rec.act[c.name] = pair; rec.W[c.name] = { lo: 0, up: 0 };
       }
-      rec.poses = { pistol: !!rec.act.pose_pistol, rpg: !!rec.act.pose_rpg }; rec.add = {}; rec.addW = {};
+      rec.poses = { pistol: !!rec.act.pose_pistol, rpg: !!rec.act.pose_rpg, rifle: !!rec.act.pose_rifle }; rec.add = {}; rec.addW = {};
       for (const n of [...POSE.addPistol, ...POSE.addRpg]) { const A = rec.act[n]; if (!A) continue;
         const ac = THREE.AnimationUtils.makeClipAdditive(A.up.getClip().clone(), 0); ac.name = n + '|add';
         const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0; }
@@ -1865,7 +1866,7 @@ function animate(dt, moveLocal, speed01) {
   if (cocked) { for (const k in up) up[k] = 0; up.throw = 1; }
   if (swapping && !P.swapPis && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   // HIS POSE owns the gun hold: standing, the whole stance (legs too); moving, the upper body only, the clip's motion laid on as ADDITIVE
-  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'pistol' ? rc.poses.pistol && 'pose_pistol' : weapon() === 'rpg' ? rc.poses.rpg && 'pose_rpg' : null);
+  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'pistol' ? rc.poses.pistol && 'pose_pistol' : weapon() === 'rpg' ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);
   const addT = {};
   if (pk && !cocked && !(swapping && !P.swapPis)) {
     for (const k in up) if (up[k] > 0) { if (rc.add[k]) addT[k] = (addT[k] || 0) + up[k] * POSE.add; up[k] = 0; }
@@ -2138,13 +2139,33 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 // or his RPG pose; runs before the launcher is placed so the tube follows the hand.
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
-  const on = P.holdUp && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg);
+  const on = P.holdUp && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); return; }
   model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
   const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
   P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt);
   _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
   spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
+}
+// THE BULLET GUNS (his, build 58): per gun the rate, damage, speed, spread and sound. The rifles are his models in his rifle stance
+// (pose_rifle, the same for both), drawn over the shoulder like the RPG, held as he aligned them on weapon_root_right.
+const GUNS = {
+  pistol: { cd: .15, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .55, kick: .35 },
+  rifle: { cd: .34, dmg: 2, speed: 95, spread: 0, snd: 'rifle', vol: .6, kick: .6 },
+  rifle_auto: { cd: .085, dmg: .5, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25 },
+};
+const longGun = new THREE.Group(); longGun.visible = false; const LONG = {};
+// the auto rifle came out of his file a quarter turn off the joint (barrel along +Z where the others run along -X): turned back here
+const LONGFIX = { rifle: 0, rifle_auto: -Math.PI / 2 };
+for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
+  const w = new THREE.Group(); w.add(sc); w.rotation.y = LONGFIX[n]; w.updateMatrixWorld(true);
+  const bx = new THREE.Box3().setFromObject(w); w.visible = false; longGun.add(w);
+  LONG[n] = { obj: w, muzzle: new THREE.Vector3(bx.min.x, THREE.MathUtils.lerp(bx.min.y, bx.max.y, .55), (bx.min.z + bx.max.z) / 2) };
+});
+function longGunUpdate() { // in the right hand (as he aligned it) while a rifle is the weapon and the hand is free, else away
+  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !pick.visible && !(P.throwT < THROW.end) && !(P.swapT < SWAP.half);
+  if (on && longGun.parent !== wr) wr.add(longGun);
+  longGun.visible = !!on; for (const n in LONG) LONG[n].obj.visible = on && n === w;
 }
 let pisHome = null;
 function pistolDraw(right, fwd) {
@@ -2198,15 +2219,16 @@ function impactFx(p, dir, what) {
   puff(p.clone(), dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0)), rand(.5, .8), .12, .45, 0xbdb3a3, 0x8a8174, false, .55, 2.2);
   sfxSet('stone', (what === 'ground' ? .25 : .38) * v, .95, 1.25);
 }
-function fireBullet(from, dir) {
+function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
-  bullets.push({ m, v: dir.clone().multiplyScalar(PISTOL.speed), age: 0 });
-  flashT = .05; muzzleFlash.rotation.z = rand(0, 6.28); // (rotation order XYZ: the roll happens about the flash's own barrel axis) muzzleFlash.scale.setScalar(rand(.8, 1.25)); flashLight.position.copy(from);
+  bullets.push({ m, v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg });
+  // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
+  flashT = .05; muzzleFlash.rotation.z = rand(0, 6.28); muzzleFlash.scale.setScalar(rand(.8, 1.25) * (GN === GUNS.pistol ? 1 : 1.35)); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
-  sfxPistol();
+  if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05);
 }
-function bulletHit(p, dir) {
-  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .6 && p.y > G.pos.y && p.y < G.pos.y + 1.6) { hurtGolem(G, PISTOL.dmg, dir.clone()); return 'golem'; }
+function bulletHit(p, dir, dmg = PISTOL.dmg) {
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .6 && p.y > G.pos.y && p.y < G.pos.y + 1.6) { hurtGolem(G, dmg, dir.clone()); return 'golem'; }
   if (p.y <= 0) return 'ground';
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
@@ -2224,7 +2246,7 @@ function updateBullets(dt) {
     const U = bullets[i]; U.age += dt;
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
-    for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir); }
+    for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir, U.dmg); }
     if (hit) { U.m.position.sub(_step); impactFx(U.m.position, dir, hit); }
     if (hit || U.age > PISTOL.life) { scene.remove(U.m); bullets.splice(i, 1); }
   }
@@ -2393,10 +2415,14 @@ function update(dt) {
     P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
   }
   P.downT = Math.max(0, (P.downT || 0) - dt);
-  if (input.firing && weapon() === 'pistol' && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model && P.swapT >= SWAP.half * 2) {
-    P.fireCd = PISTOL.cd; P.recoil = .35;
+  const GN = GUNS[weapon()], gobj = weapon() === 'pistol' ? pistol : LONG[weapon()] && LONG[weapon()].obj;
+  if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model && P.swapT >= SWAP.half * 2) {
+    P.fireCd = GN.cd; P.recoil = GN.kick;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    pistol.updateMatrixWorld(true); muzzle.copy(PISTOL.muzzle).applyMatrix4(pistol.matrixWorld);
+    gobj.updateMatrixWorld(true); muzzle.copy(weapon() === 'pistol' ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld);
+    // the flash rides the gun that fired (its barrel runs along -X in the joint frame, like the pistol's)
+    if (muzzleFlash.parent !== gobj) gobj.add(muzzleFlash);
+    if (weapon() === 'pistol') muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
     let best = null, bd = Infinity;
@@ -2404,7 +2430,8 @@ function update(dt) {
       if (d < .5 || d > PISTOL.range) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
       if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
     if (best) dir.set(best.pos.x - muzzle.x, best.pos.y + .75 - muzzle.y, best.pos.z - muzzle.z).normalize();
-    fireBullet(muzzle, dir);
+    if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
+    fireBullet(muzzle, dir, GN);
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model) {
     P.fireCd = .42; P.recoil = 1;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
@@ -2480,7 +2507,7 @@ function update(dt) {
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(right, new THREE.Vector3(fx, 0, fz));
-    pistolDraw(right, new THREE.Vector3(fx, 0, fz));
+    pistolDraw(right, new THREE.Vector3(fx, 0, fz)); longGunUpdate();
   } else { launcher.visible = false; pick.visible = false; }
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)

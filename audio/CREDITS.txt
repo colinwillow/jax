@@ -1,5 +1,7 @@
 pistol_shot_1..4.mp3  four shots of a CZ pistol, cut from "cz.wav" in "Gunshot sounds" by Vincent Sevedge -- https://opengameart.org/content/gunshot-sounds
                       CC-BY 3.0 (credit: Vincent Sevedge). Trimmed, faded, levelled.
+rifle_shot_1..3.mp3 / auto_shot_1..3.mp3  SKS shots (single, and a quick run of three cut short for the automatic), from "sks.wav" in the same
+                      "Gunshot sounds" by Vincent Sevedge -- CC-BY 3.0 (credit: Vincent Sevedge).
 impact_chip_a / chip_b / hit_a / knock_a.mp3  stone impacts, CC0 (from Korajin's audio/stone; sources in that CREDITS.txt:
                       https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx , https://opengameart.org/content/80-cc0-rpg-sfx)
 impact_thud_a_1 / thud_a_2.mp3  body hits, from Korajin's audio/hit_sounds
