@@ -67,14 +67,17 @@
   #select button { pointer-events: auto; touch-action: none; }
   #selprev, #selnext { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #36f4ff; background: rgba(12,6,30,.55); color: #36f4ff; font-size: 17px;
     box-shadow: 0 0 14px rgba(54,244,255,.55), inset 0 0 10px rgba(54,244,255,.3); }
-  #selplay { position: absolute; left: 50%; transform: translateX(-50%) skewX(-10deg); bottom: calc(env(safe-area-inset-bottom) + 7%); padding: 15px 62px; border-radius: 8px;
-    border: 2px solid #fff; background: linear-gradient(100deg, #ff2fb8 0%, #b02cff 55%, #2ee8ff 100%); color: #fff; font: 900 italic 23px/1 system-ui, sans-serif; letter-spacing: .26em;
-    text-shadow: 2px 2px 0 rgba(40,0,60,.6); box-shadow: 0 0 22px rgba(255,47,184,.65), 0 0 40px rgba(46,232,255,.35); animation: playPulse 2.4s ease-in-out infinite; }
-  @keyframes playPulse { 0%, 100% { box-shadow: 0 0 18px rgba(255,47,184,.55), 0 0 34px rgba(46,232,255,.3); } 50% { box-shadow: 0 0 30px rgba(255,47,184,.85), 0 0 54px rgba(46,232,255,.5); } }
+  /* START (his button art, build 76): the image IS the button -- a slow breathing scale, a squash on press */
+  #selplay { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 5%); width: min(78vw, 380px); padding: 0; border: 0; background: none;
+    transform: translateX(-50%); animation: startPulse 2.2s ease-in-out infinite; -webkit-tap-highlight-color: transparent; }
+  #selplay img { display: block; width: 100%; height: auto; pointer-events: none; transition: transform .08s; }
+  #selplay:active img { transform: scale(.92); }
+  @keyframes startPulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.045); } }
+  body.selecting #look, body.selecting #cam, body.selecting #ctrl, body.selecting #inv { display: none !important; }
   @media (orientation: landscape) {
     #select .title { left: auto; right: 4%; width: 46%; top: 8%; transform: none; animation: none; }
     #select .row { left: auto; right: 8%; width: 40%; bottom: auto; top: 44%; }
-    #selplay { left: auto; right: 8%; transform: skewX(-10deg); width: 40%; padding: 14px 0; bottom: 16%; }
+    #selplay { left: auto; right: 6%; width: 44%; bottom: 10%; animation: none; transform: none; }
   }
   /* TIME OF DAY: a small see-through segmented pill under REBUILD */
   #time { position: fixed; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 48px); z-index: 6; display: flex; gap: 2px; padding: 3px;
@@ -100,7 +103,7 @@
 </head>
 <body>
 <div id="load">POWER JACKED loading…</div>
-<div id="build">BUILD 75</div>
+<div id="build">BUILD 76</div>
 <div id="hud"><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -123,7 +126,7 @@
 <div id="select">
   <img class="title" id="logo" src="./images/logo_powerjacked.webp" alt="POWER JACKED">
   <div class="row"><button id="selprev" aria-label="previous">&#9664;</button><div id="selname">…</div><button id="selnext" aria-label="next">&#9654;</button></div>
-  <button id="selplay">PLAY</button>
+  <button id="selplay" aria-label="start"><img src="./images/start_button.webp" alt="START"></button>
 </div>
 <div id="err"></div>
 <script>
@@ -135,6 +138,6 @@
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e) + (e.filename ? '  [' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ']' : '') + '\n'; });
   window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
 </script>
-<script type="module" src="./main.js?v=75"></script>
+<script type="module" src="./main.js?v=76"></script>
 </body>
 </html>
