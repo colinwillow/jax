@@ -7,9 +7,10 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
-import { buildSlice, SLICE } from './slice_arch.js?v=54';
+import { cbox, kitMats } from './kit.js?v=63';
+import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 62;
+const BUILD = 63;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -272,6 +273,20 @@ cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 cellMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXCELLS * 3), 3);
 cellMesh.frustumCulled = false;
 scene.add(cellMesh);
+// CELL FAMILIES (build 63): the old flat-coloured bricks are family 'base' (cellMesh, coloured per instance); the KIT's bricks are families
+// of their own -- the kit's chamfered painted .5 m cell, one instanced mesh (one draw) per family. A cell remembers its family; blasts,
+// collapse, debris, the rebuild rain all treat every family alike.
+const FAM = { base: cellMesh }; cellMesh.userData.by = [];
+const KITCELL = bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985));
+function famMesh(name) {
+  if (FAM[name]) return FAM[name];
+  const M = kitMats(), mat = { stone: M.stone, moss: M.stoneMoss, tile: M.tile, orange: M.orange }[name] || M.stone;
+  const m = new THREE.InstancedMesh(KITCELL, mat, 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; // 12 tris; the edges round in the look shader (bevTag), like the old bricks
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
+  m.userData.by = []; scene.add(m); return FAM[name] = m;
+}
+const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c }; // debris / rain colour per family
+function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell
 const structs = new Map();      // structure id -> Set(key)
@@ -293,29 +308,31 @@ function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
   for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) top = Math.max(top, b.max.y);
   return top;
 }
-function addCell(i, j, k, color, sid) {
+function addCell(i, j, k, color, sid, fam = 'base') {
   const K = key(i, j, k);
-  if (recording) { ORIG.set(K, { i, j, k, K, color, sid }); if (CUR) CUR.keys.push(K); }
-  if (cells.has(K) || cellMesh.count >= MAXCELLS) return;
-  const idx = cellMesh.count++;
+  if (recording) { ORIG.set(K, { i, j, k, K, color, sid, fam }); if (CUR) CUR.keys.push(K); }
+  const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : 6000;
+  if (cells.has(K) || M.count >= cap) return;
+  const idx = M.count++;
   const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
   const anchored = j === 0 || Math.abs(staticTopAt(x, z) - j * CELL) < 1e-3;
-  const c = { i, j, k, K, idx, color, sid, anchored };
-  cells.set(K, c); byIndex[idx] = c;
-  _m.makeTranslation(x, y, z); cellMesh.setMatrixAt(idx, _m);
-  _c.setHex(color); cellMesh.setColorAt(idx, _c);
+  const c = { i, j, k, K, idx, color, sid, anchored, fam, m: M };
+  cells.set(K, c); M.userData.by[idx] = c; if (fam === 'base') byIndex[idx] = c;
+  _m.makeTranslation(x, y, z); M.setMatrixAt(idx, _m);
+  if (fam === 'base') _c.setHex(color); else { const v = .86 + hash01(K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
+  M.setColorAt(idx, _c);
   if (!structs.has(sid)) structs.set(sid, new Set());
   structs.get(sid).add(K);
 }
 function removeCell(c) {
-  const last = cellMesh.count - 1;
+  const M = c.m || cellMesh, by = M.userData.by, last = M.count - 1;
   if (c.idx !== last) {
-    const o = byIndex[last];
-    cellMesh.getMatrixAt(last, _m); cellMesh.setMatrixAt(c.idx, _m);
-    cellMesh.getColorAt(last, _c); cellMesh.setColorAt(c.idx, _c);
-    o.idx = c.idx; byIndex[c.idx] = o;
+    const o = by[last];
+    M.getMatrixAt(last, _m); M.setMatrixAt(c.idx, _m);
+    M.getColorAt(last, _c); M.setColorAt(c.idx, _c);
+    o.idx = c.idx; by[c.idx] = o; if (M === cellMesh) byIndex[c.idx] = o;
   }
-  byIndex[last] = undefined; cellMesh.count = last;
+  by[last] = undefined; if (M === cellMesh) byIndex[last] = undefined; M.count = last;
   cells.delete(c.K); structs.get(c.sid)?.delete(c.K);
 }
 const cellAt = (x, y, z) => cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)));
@@ -355,7 +372,7 @@ function addBarrel(x, z, y = 0) {
 
 function buildLevel() {
   // clear
-  cells.clear(); structs.clear(); byIndex.length = 0; cellMesh.count = 0; nextSid = 1;
+  cells.clear(); structs.clear(); byIndex.length = 0; for (const k in FAM) { FAM[k].count = 0; FAM[k].userData.by.length = 0; } nextSid = 1;
   ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
   for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();
@@ -377,10 +394,12 @@ function buildLevel() {
   for (const [x, z] of [[22, 22], [27.5, 22], [22, 27.5], [27.5, 27.5]]) buildBox(x, 5, z, 1.5, 1, 1.5, stone);
   // the pillar row on the hop pads' line
   for (let p = 0; p < 5; p++) buildBox(10 + p * 3, 0, -17, 1, 5, 1, concrete); // (moved off the arch-gate slice, build 54)
+  // SLICE 1's breakable stone (slice_arch.js SL.cells: the gate walls, the tier's upper metre, the tower's shell), one structure each
+  { const sidOf = {}; for (const [i, j, k, fam, grp] of SL.cells) { const sid = sidOf[grp] || (sidOf[grp] = nextSid++); addCell(i, j, k, FAMCOL[fam], sid, fam); } }
   // a crate on top of the static summit (rests on unbreakable ground)
   buildBox(-15, 9, 26, 1.5, 1.5, 1.5, wood);
   recording = false;
-  cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
+  cellsDirty();
   // barrels
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
   addBarrel(6, -27.6, 2); // on the slice's tier
@@ -429,7 +448,7 @@ function unloadChunk(ch) {
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
   for (const L of ch.lamps || []) removeLamp(L);
   for (const C of ch.crystals || []) removeCrystals(C);
-  cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
+  cellsDirty();
 }
 
 // ground patches give each theme its own floor (sand, asphalt, dirt, moss)
@@ -592,14 +611,14 @@ function appearStep(ch, dt) {
     const sp = (1 - u) * APPEAR.spin * (r1 - .5), sc = .3 + .7 * u;
     _q.setFromEuler(_e.set(sp, sp * (r2 - .5) * 2, sp * (r3 - .5) * 2));
     _m.compose(_v.set((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL), _q, _s.set(sc, sc, sc));
-    cellMesh.setMatrixAt(c.idx, _m);
+    c.m.setMatrixAt(c.idx, _m);
   }
   const tProps = APPEAR.props;
   ch.statics.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps + hash01(i + 3.1) * 1.2, .5 + hash01(i + 9.7) * .5, 12 + hash01(i) * 10).off; });
   ch.barrels.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.pos.y; b.pos.y = b.y0 + fallOf(tProps + .3 + hash01(i + 5.5) * 1.4, .4 + hash01(i + 2.2) * .5, 10 + hash01(i + 8) * 12).off; });
   for (const J of ch.pickups) { J.m.visible = fallOf(tProps + 1.6).u >= 1 && J.taken < 0; }
   for (const m of ch.decor) m.scale.setScalar(Math.max(.001, clamp(T / .6, 0, 1)));
-  cellMesh.instanceMatrix.needsUpdate = true;
+  cellsDirty();
   return done;
 }
 function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) if (appearStep(appearing[i], dt) || !chunks.has(appearing[i].cx + ',' + appearing[i].cz)) appearing.splice(i, 1); }
@@ -626,7 +645,7 @@ function genChunk(cx, cz) {
   const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; addGolem(x0 + 4 + a * 8 + between(R, -2, 2), z0 + 4 + c * 8 + between(R, -2, 2), 1.2 + g2 * .4); }
   recording = false; CUR = null;
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
-  cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
+  cellsDirty();
 }
 
 // connectivity: after a blast, every cell of a touched structure that cannot reach an anchored cell falls
@@ -650,7 +669,7 @@ function collapse(sids) {
     // the loose block falls as debris pieces that keep their shared drift + a little spin
     const drift = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1));
     for (const c of loose) {
-      cellMesh.getColorAt(c.idx, _c);
+      _c.setHex(c.color);
       spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, drift.x + rand(-.4, .4), rand(-.5, .5), drift.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6);
       removeCell(c);
     }
@@ -698,7 +717,7 @@ function updateRebuild(dt) {
       const P = player;
       const inMe = x + CELL / 2 > P.pos.x - HALF && x - CELL / 2 < P.pos.x + HALF && z + CELL / 2 > P.pos.z - HALF && z - CELL / 2 < P.pos.z + HALF && y + CELL / 2 > P.pos.y && y - CELL / 2 < P.pos.y + HEIGHT;
       if (!inMe) {
-        addCell(c.i, c.j, c.k, c.color, c.sid); inFlight.delete(c.K); rain.splice(r, 1); landed = true;
+        addCell(c.i, c.j, c.k, c.color, c.sid, c.fam); inFlight.delete(c.K); rain.splice(r, 1); landed = true;
         if (Math.random() < .25) puff(new THREE.Vector3(x, y - CELL * .4, z), new THREE.Vector3(rand(-1, 1), .3, rand(-1, 1)), .6, .2, .7, 0xcfc4b0, 0x9a907f, false, .4, 2);
         if (Math.random() < .12) sfxTick();
         continue;
@@ -711,7 +730,7 @@ function updateRebuild(dt) {
     _c.setHex(c.color); rainMesh.setColorAt(n, _c); n++;
   }
   rainMesh.count = n; rainMesh.instanceMatrix.needsUpdate = true; if (rainMesh.instanceColor) rainMesh.instanceColor.needsUpdate = true;
-  if (landed) { cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; }
+  if (landed) { cellsDirty(); }
 }
 
 // ---------------------------------------------------------------- debris
@@ -826,8 +845,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
     const d = _v.length();
     if (d > R + Math.random() * CELL * 1.2) continue;
     touched.add(c.sid);
-    cellMesh.getColorAt(c.idx, _c);
-    const col = _c.getHex();
+    const col = c.color;
     if (spawned < 70 || Math.random() < .25) {
       const sp = (1 - d / (R + CELL)) * 13 + 3;
       _v.normalize();
@@ -839,7 +857,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
     removeCell(c);
   }
   if (touched.size) { collapse(touched); markHit(touched); }
-  cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true;
+  cellsDirty();
   // dirt kicked from the ground
   if (p.y < 1) for (let i = 0; i < 10; i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
 
@@ -2057,11 +2075,11 @@ function pickHit(sweep) {
     const cl = cells.get(key(i, j, k)); if (!cl) continue;
     const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
     if (Math.hypot(x - c.x, y - c.y, z - c.z) > R) continue;
-    touched.add(cl.sid); cellMesh.getColorAt(cl.idx, _c); const col = _c.getHex();
+    touched.add(cl.sid); const col = cl.color;
     for (let q = 0; q < 2; q++) spawnDebris(x + rand(-.1, .1), y, z + rand(-.1, .1), P.swingDir.x * rand(1, 4) + rand(-1.5, 1.5), rand(2, 5), P.swingDir.z * rand(1, 4) + rand(-1.5, 1.5), col, CELL * rand(.25, .5), rand(2, 4), 10);
     removeCell(cl); n++;
   }
-  if (touched.size) { collapse(touched); markHit(touched); cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; }
+  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < .9) b.fuse = .5; // whack a barrel: run!
   for (const G of golems) if (G.alive && Math.hypot(G.pos.x - c.x, G.pos.z - c.z) < 1.2 && Math.abs(G.pos.y + .6 - c.y) < 1.2) { hurtGolem(G, 1, P.swingDir.clone()); n++; }
   let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
@@ -2334,10 +2352,10 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (p.y <= 0) return 'ground';
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
-    cellMesh.getColorAt(cl.idx, _c); const col = _c.getHex();
+    const col = cl.color;
     for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10);
     const sid = cl.sid; removeCell(cl); collapse(new Set([sid])); markHit([sid]);
-    cellMesh.instanceMatrix.needsUpdate = true; cellMesh.instanceColor.needsUpdate = true; return 'block';
+    cellsDirty(); return 'block';
   }
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return 'barrel'; }
@@ -2718,6 +2736,6 @@ function lookRender(sc, dt) {
 lookSet(LOOK.mode);
 
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
-  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, get act() { return act; }, get W() { return W; },
+  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };

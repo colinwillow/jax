@@ -8,7 +8,7 @@
 // (a handful of draws); animated ones (pad, fan, lantern, banner, tubes) stay live. Colliders are boxes from each piece's size.
 import * as THREE from 'three';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
-import { KIT, kitBuild, kitMats } from './kit.js?v=54';
+import { KIT, kitBuild, kitMats } from './kit.js?v=63';
 
 export const SLICE = { x: 0, z: -46, spawn: [0, 0, -44.5], padV: 20 };
 // [id, x, y, z, rotY (quarter turns), extra]  -- world metres; +Z is "forward" (toward the tower)
@@ -16,15 +16,20 @@ const R = 1; // a quarter turn
 function layout() {
   const L = [];
   const p = (id, x, y, z, r = 0, o = {}) => L.push([id, x, y, z, r, o]);
+  // C: a BREAKABLE box of .5 m cells (family fam, structure grp), centred x / z, floor y, size w x h x d metres
+  const C = (fam, x, y, z, w, h, d, grp) => { for (let a = 0; a < w * 2; a++) for (let b = 0; b < h * 2; b++) for (let c = 0; c < d * 2; c++)
+    CELLS.push([Math.round((x - w / 2) * 2) + a, Math.round(y * 2) + b, Math.round((z - d / 2) * 2) + c, typeof fam === 'function' ? fam(a, b, c) : fam, grp]); };
   // 1. ENTRY PLAZA: 6 x 4 trim tiles
   for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) p('floor_trim', -2.5 + i, 0, -45.5 + k);
   // 2. THE GATE: the arch at z -40, flanked by 2-high walls of mixed modules, end pillars with banners
   p('arch', 0, 0, -40);
   const mods = [['wall', 'wall_panel'], ['wall_vent', 'wall'], ['wall', 'window'], ['wall_pipe', 'wall_panel'], ['wall_tech', 'wall'], ['wall', 'stone_moss']];
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
-    const x = s * (2 + i), [lo, hi] = mods[s < 0 ? i : (i + 3) % 6];
-    p(lo, x, 0, -40); p(hi === 'stone_moss' ? 'wall' : hi, x, 1, -40);
-    if (i === 2 || i === 5) p('wall', x, 2, -40); // a broken top course: some modules stand a course higher
+    const x = s * (2 + i), [lo, hi] = mods[s < 0 ? i : (i + 3) % 6], side = s < 0 ? 'gateL' : 'gateR';
+    // (build 63: the plain modules are BREAKABLE cells -- on the .5 grid, so the wall sits at z -40.25; the detailed modules stay set pieces)
+    const put = (id, y) => id === 'wall' ? C('stone', x, y, -40.25, 1, 1, .5, side) : p(id, x, y, -40.25);
+    put(lo, 0); put(hi === 'stone_moss' ? 'wall' : hi, 1);
+    if (i === 2 || i === 5) put('wall', 2); // a broken top course: some modules stand a course higher
   }
   for (const s of [-1, 1]) { p('pillar', s * 7.75, 0, -40); p('banner', s * 7.75, .3, -40.3, 2); p('banner', s * 2, .9, -40.3, 2); }
   p('lantern', 0, 1.4, -40);
@@ -33,28 +38,25 @@ function layout() {
   p('crates', -4.2, 0, -36.5, 0); p('crate', 4.4, 0, -33.2, 0); p('crate', 4.6, 1, -33.3, 0);
   p('tank', 4.5, 0, -36.5); p('terminal', -3, 0, -33.2, 0); p('pipe_glass', -2.3, 0, -31, 0); p('pipe_glass', 2.3, 0, -31, 0);
   // 4. THE TIER: x -8..8, z -30..-24; the left 3 m is a 1 m TERRACE (the stair's landing), the rest 2 m. Faced with wall modules.
-  for (let i = 0; i < 16; i++) { const x = -7.5 + i; const lowT = x < -5;
-    p(i % 5 === 2 ? 'wall_panel' : i % 7 === 4 ? 'wall_pipe' : 'wall', x, 0, -29.75);
-    if (!lowT) p(i % 4 === 1 ? 'wall_tech' : i % 6 === 3 ? 'window' : 'wall', x, 1, -29.75); }
-  for (let i = 0; i < 16; i++) for (let k = 0; k < 6; k++) { const x = -7.5 + i, z = -29.5 + k, low = x < -5;
-    if (low && x > -7 && z === -27.5) continue;                       // under flight 2
-    p('slab', x, low ? .75 : 1.75, z); }
+  for (let i = 0; i < 16; i++) { const x = -7.5 + i;
+    p(i % 5 === 2 ? 'wall_panel' : i % 7 === 4 ? 'wall_pipe' : 'wall', x, 0, -29.75); }
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 6; k++) { const x = -7.5 + i, z = -29.5 + k;  // the terrace's slabs
+    if (x > -7 && z === -27.5) continue;                              // under flight 2
+    p('slab', x, .75, z); }
+  // (build 63) the tier's UPPER METRE is breakable: stone cells, the top layer tile -- blast a hole and drop through to the solid lower metre
+  C((a, b) => b === 1 ? 'tile' : 'stone', 1.5, 1, -27, 13, 1, 6, 'tier');
   p('stairs', -6.5, 0, -31, 2);          // flight 1: up +Z onto the terrace (1 m)
   p('stairs', -6, 1, -27.5, 3);          // flight 2: up +X from the terrace onto the tier (2 m) -- the zigzag
-  for (let k = 0; k < 6; k++) { p('wall', -8.25, 0, -29.5 + k, 1); if (k !== 2) p('wall', -5.25, 1, -29.5 + k, 1); } // terrace + tier side faces
-  for (let k = 0; k < 6; k++) for (const y of [0, 1]) p('wall', 8.25, y, -29.5 + k, 1);
-  for (let i = 0; i < 16; i++) { const x = -7.5 + i; if (Math.abs(x) < 1.6) continue; for (const y of x < -5 ? [0] : [0, 1]) p('wall', x, y, -23.75); }
+  for (let k = 0; k < 6; k++) p('wall', -8.25, 0, -29.5 + k, 1);   // the terrace's side face
+  for (let k = 0; k < 6; k++) p('wall', 8.25, 0, -29.5 + k, 1);
+  for (let i = 0; i < 16; i++) { const x = -7.5 + i; if (Math.abs(x) < 1.6) continue; p('wall', x, 0, -23.75); }
   p('lantern', -3, .8, -30.15); p('lantern', 3, .8, -30.15);
   // the basin under the waterfall: a low stone rim on the tier, the pool surface inside
   for (const x of [-1, 0, 1]) p('stone_big', x, 2, -25.75, 0, { s: [1, .4, .5] });
   for (const x of [-1.25, 1.25]) p('stone_big', x, 2, -24.75, 0, { s: [.5, .4, 1.5] });
   // 5. THE TOWER: x -1.5..1.5, z -24..-21, 8 m. The front is coursed stone (the hero face), the rest one-piece blocks; a lookout on top
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) {
-    const x = -1 + i, z = -23.5 + k, front = k === 0, edge = i !== 1 || k !== 1;
-    if (!edge && j < 7) continue;
-    if (j < 2 && front) continue;          // behind the tier: hidden
-    p(front && j >= 2 ? (j % 3 === 1 && i !== 1 ? 'stone_moss' : 'stone') : 'stone_big', x, j, z);
-  }
+  // (build 63) the SHELL is breakable cells; the 1 m CORE column is a solid anchor (so the lookout can be undercut but never lost)
+  C((a, b, c) => { const j = Math.floor(b / 2), front = c === 0; return front && j % 3 === 1 && a !== 2 && a !== 3 ? 'moss' : 'stone'; }, 0, 0, -22.5, 3, 8, 3, 'tower');
   p('rail', 0, 8, -23.85, 0, { s: [1.4, 1, 1] }); p('rail', 0, 8, -21.15, 0, { s: [1.4, 1, 1] }); p('rail', -1.35, 8, -22.5, 1, { s: [1.3, 1, 1] }); p('rail', 1.35, 8, -22.5, 1, { s: [1.3, 1, 1] });
   p('banner', -1.15, 4.6, -24.08); p('banner', 1.15, 4.6, -24.08);
   // the JUMP PAD beside the tower (on the tier, right of the basin)
@@ -62,6 +64,7 @@ function layout() {
   p('tank', 6.2, 2, -25.2); p('crate', -4.5, 2, -25.2); p('valve', -2.6, 2, -24.3);
   return L;
 }
+export const CELLS = []; // [i, j, k, family, group] -- breakable cells on the world's .5 m grid
 export const PLACE = layout();
 
 // the waterfall: two scrolling ribbons of painted stripes (additive), a churned foam strip at the foot, a basin surface
@@ -105,7 +108,7 @@ export function buildSlice() {
     if (solid && !['banner', 'lantern', 'pipe', 'pipe_elbow', 'pipe_tee', 'valve', 'rail'].includes(id)) colliders.push([x - hx, y, z - hz, x + hx, y + sy, z + hz]);
   }
   // the tier + terrace + tower as clean masses (the visible pieces above are the skin; these are what he stands on)
-  colliders.push([-8.5, 0, -30, -5, 1, -24], [-5, 0, -30, 8, 2, -24], [-1.5, 0, -24, 1.5, 8, -21]);
+  colliders.push([-8.5, 0, -30, -5, 1, -24], [-5, 0, -30, 8, 1, -24], [-.5, 0, -23, .5, 7, -22]); // terrace, the tier's solid lower metre, the tower core
   const wf = waterfall(7.6, 2.3, -24.02, 1.4); live.add(wf);
   // merge the static skin by material: one draw per material for the whole slice
   stat.updateMatrixWorld(true);
@@ -119,5 +122,5 @@ export function buildSlice() {
   for (const [mat, gs] of byMat) { const g = mergeGeometries(gs, false); gs.forEach(x => x.dispose()); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); tris += g.attributes.position.count / 3; }
   live.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; tris += (c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count) / 3; } });
   const ticks = []; live.traverse(c => { if (c.userData.tick) ticks.push(c.userData.tick); });
-  return { group: root, colliders, pads, tris: Math.round(tris), draws: byMat.size + 0, tick: (t, dt) => { for (const f of ticks) f(t, dt); } };
+  return { group: root, cells: CELLS, colliders, pads, tris: Math.round(tris), draws: byMat.size + 0, tick: (t, dt) => { for (const f of ticks) f(t, dt); } };
 }
