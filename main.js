@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
+import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=99';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=100';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
@@ -12,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 100;
+const BUILD = 101;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1919,7 +1920,8 @@ function moveAxis(ax, d) {
 }
 
 // ---------------------------------------------------------------- the character
-const CLIPS = ['idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap', 'up_back', 'up_belly',
+const MELCLIPS = ['katana_spin', 'katana_slash_1', 'katana_combo3', 'katana_360h', 'katana_slash_3', 'katana_down', 'katana_jump_attack', 'melee_01', 'melee_02', 'melee_03', 'melee_05', 'flying_kick', 'hurricane_kick', 'slide_kick'];
+const CLIPS = [...MELCLIPS, 'idle', 'run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr', 'jump', 'fall', 'flip', 'roll', 'land', 'chop', 'sweep', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'float', 'throw', 'calm', 'swap', 'up_back', 'up_belly',
   // his own Mixamo set (the cyber girl; other characters fall back where a clip is missing)
   'walk', 'jog', 'float_back', 'float_belly', 'slide', 'hitback', 'hithead1', 'hithead2', 'fallroll', 'idle2',
   // her PISTOL pack (upper body only): idle, run, run backward, strafe left / right
@@ -2081,9 +2083,9 @@ function loadChar(def) {
       const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
       for (const a of [pair.lo, pair.up]) {
         a.play(); a.setEffectiveWeight(0); a.timeScale = 0;
-        if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+        if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep', ...MELCLIPS].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
       }
-      rec.act[name] = pair; rec.W[name] = { lo: 0, up: 0 };
+      rec.act[name] = pair; rec.W[name] = { lo: 0, up: 0 }; (rec.full || (rec.full = {}))[name] = full;
     }
     rec.W.idle = { lo: 1, up: 1 };
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
@@ -2335,6 +2337,7 @@ function animate(dt, moveLocal, speed01) {
   else if (P.aflip && act.tuck) { over = P.aflip.settle && act.flip_open ? 'flip_open' : 'tuck'; overT = 0; }
   else if (P.frollT > 0 && P.grounded && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
   else if (P.hitT > 0 && act.hithead1 && P.grounded) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
+  else if (P.mel && act[P.mel.clip]) { over = P.mel.clip; overT = P.mel.u * P.mel.len; }
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
@@ -2351,7 +2354,7 @@ function animate(dt, moveLocal, speed01) {
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
   const pisDown = weapon() === 'pistol' && !(P.aimNow || input.firing || P.downT > 0); // (his, build 58: the moment the thumb leaves the right stick she runs free)
-  const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
@@ -2393,7 +2396,7 @@ function animate(dt, moveLocal, speed01) {
   // BLENDS (his, build 54: "none of the animations are blending... every animation should blend the end of its sequence into the next"):
   // the rates were 24-45 (a ~.05-.1 s near-cut); now every change is a crossfade of ~.2-.3 s (damp rate k: ~95% at 3/k s). Entering a
   // fast move (roll, swing, flip, hit) is a touch quicker so it still answers the thumb; the get-ups stay quick (the body is already lying)
-  const rate = over === 'tuck' || over === 'flip_open' ? BLEND.tuck : over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' ? BLEND.move
+  const rate = over === 'tuck' || over === 'flip_open' ? BLEND.tuck : over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' || MELCLIPS.includes(over) ? BLEND.move
     : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
   let sl = 0, su = 0;
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
@@ -2489,9 +2492,10 @@ function ribbonSim(rec, dt) {
 // Clips: Mixamo's axe "Downward Attack" (chop) and "Right To Left Attack" (sweep), played from their wind-up to just past the
 // impact. Impact times measured as the right hand's peak speed (tools/swingspeed.py): chop .88 s, sweep 1.0 s.
 const SWING = { from: .45, speed: 1.6, chain: .2, reach: 1.25, radius: .8 };
+const swinging = () => player.swingT < SWING.dur || !!player.mel;
 SWING.dur = (1.3 - SWING.from) / SWING.speed;
 SWING.hitChop = (.88 - SWING.from) / SWING.speed; SWING.hitSweep = (1.0 - SWING.from) / SWING.speed;
-const pick = new THREE.Group();
+const pick = new THREE.Group(), pickParts = new THREE.Group(), swordParts = new THREE.Group();
 {
   const woodM = new THREE.MeshStandardMaterial({ color: 0x7a4f2a, roughness: .8 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .35, metalness: .8 });
@@ -2499,7 +2503,7 @@ const pick = new THREE.Group();
   const headM = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .5, 8), steel); headM.rotation.z = Math.PI / 2; headM.position.y = .62;
   const tipA = new THREE.Mesh(new THREE.ConeGeometry(.032, .16, 8), steel); tipA.rotation.z = -Math.PI / 2; tipA.position.set(.32, .62, 0);
   const tipB = new THREE.Mesh(new THREE.BoxGeometry(.12, .06, .05), steel); tipB.position.set(-.3, .62, 0);
-  pick.add(handle, headM, tipA, tipB);
+  pickParts.add(handle, headM, tipA, tipB); pick.add(pickParts, swordParts);
   pick.traverse(o => { if (o.isMesh) o.castShadow = true; });
   pick.visible = false;
 }
@@ -2577,6 +2581,129 @@ function pickHit(sweep) {
     puff(c, new THREE.Vector3(0, .5, 0), .8, .3, 1, 0xbdb3a3, 0x8a8174, false, .6, 2);
     shake = Math.max(shake, n ? .18 : .1); if (!sfxSet('mhit', .55, .9, 1.1)) sfxClink(); if (n) sfxSet('stone', .45, .9, 1.1);
     P.swingT = Math.max(P.swingT - .04, 0); // a tiny hit-stop: the swing hangs on the impact
+  }
+}
+
+// ---------------------------------------------------------------- MELEE (build 101, ported from KORAJIN -- his: "bring over the melee system...
+// the clips are two or three hits per animation and the translation is driven forward per beat... flicking UP on the right stick doing the melee";
+// Korajin index.html MELEE / KATANA / STRIKE / SWSEG, SWORD.md "Feel"). A right-stick flick = a strike; the flick's direction picks the chain
+// (UP = spin, slash, combo; LEFT / RIGHT = the 360; DOWN standing = slash, overhead, jump attack). Per strike:
+//  - the clip is TIME-SCALED to its beat (MEL.clip[..].beat s) and plays in place -- all travel is code;
+//  - MAGNETISM: the nearest golem / barrel inside MEL.lock (3.5 m, +-60 deg) is locked; she closes to MEL.arrive short of it, spending the whole
+//    travel in the first MEL.lock.front (30%) of the swing at full speed for MEL.carry then easing to 0; no target = a MEL.free (1.25 m) step;
+//  - BEATS are MEASURED, not typed: the right hand's speed off the hips, sampled at 30 fps (melPeaks) -- each peak is a beat. Before every
+//    later beat (MEL.seg.lead s early) she re-aims at the nearest target and LURCHES toward it (MEL.seg: .2 s, up to 2.6 m, 1.1 m free);
+//  - the HIT window opens at at x MEL.from and stays open to the end; the blade (or her hands / feet unarmed) sweeps as segments frame to
+//    frame -- golems, barrels and the BLOCKS it passes through; a target re-hits after MEL.rehit (a 2-3 cut clip lands each cut);
+//  - HIT-STOP (the whole game at 5% for MEL.hitStop s, MEL.finStop on a finisher), sparks, a crack, a shake;
+//  - CHAINS: a flick during a strike queues (MEL.queue); it cuts in once the strike is past at + MEL.cancel; after a strike MEL.window s
+//    to continue the chain (3 links, power ramping to the finisher). FISTS = his unarmed pool (flying punch, hop kick, flip kick, handspring)
+//    in order; in the air a flick = the FLYING KICK. Style switch: MELEE on the perf panel (SWORD / FISTS / PICK = the old pickaxe).
+const MEL = { style: 'SWORD', links: 3, window: 1.05, queue: 2, cancel: .14, carry: .45, arrive: 1.05, lock: { cone: 1.05, reach: 3.5, front: .3 }, maxV: 28, free: 1.25,
+  hitStop: .06, finStop: .09, rehit: .22, from: .55, rate: 1.75, beatMin: .55, beatMax: 1.3, at: [.34, .40, .32], power: [.45, .52, 1],
+  clip: { katana_slash_1: { beat: 1.35, at: .50, max: 2.2 }, katana_slash_3: { beat: .80, at: .47, max: 2.2 }, katana_down: { beat: 1.0, at: .32, max: 2.2 },
+    katana_360h: { beat: 1.4, at: .33, max: 2.8 }, katana_combo3: { beat: 1.9, at: .38, max: 2.8 }, katana_jump_attack: { beat: 1.15, at: .60, max: 3.6 }, katana_spin: { beat: 1.10, at: .60, max: 1.6 } },
+  chains: { up: ['katana_spin', 'katana_slash_1', 'katana_combo3'], side: ['katana_360h'], down: ['katana_slash_3', 'katana_down', 'katana_jump_attack'] },
+  fist: ['melee_01', 'melee_02', 'melee_03', 'melee_05'], fistWin: { melee_01: [.26, .76, 1], melee_02: [.12, .52, 0], melee_03: [.36, .8, 1], melee_05: [.12, .86, 1] },
+  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5 }, dmg: { SWORD: 1.6, FISTS: 1 } };
+try { const v = localStorage.getItem('jax.melee'); if (v) MEL.style = v; } catch (e) {}
+const HST = { t: 0 }; // the hit-stop clock (real seconds left)
+// the LIGHT SWORD: a dark hilt in her fist, a guard, a glowing blade (white core + cyan sheath) along the hand joint's +Y like the pickaxe handle
+const SWORDM = { core: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 3, 3.2), toneMapped: false }),
+  glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.6, 2.2), transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), k: 1 };
+const swordTip = new THREE.Object3D(), swordMid = new THREE.Object3D();
+{ const hilt = new THREE.MeshStandardMaterial({ color: 0x2a2833, roughness: .45, metalness: .6 }), gold = new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .4, metalness: .7 });
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(.024, .028, .26, 10), hilt); h.position.y = .1;
+  const pom = new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .05, 10), gold); pom.position.y = -.04;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(.16, .035, .05), gold); guard.position.y = .245;
+  const core = new THREE.Mesh(new THREE.BoxGeometry(.018, 1.0, .008), SWORDM.core); core.position.y = .77;
+  const sheath = new THREE.Mesh(new THREE.CylinderGeometry(.03, .042, 1.04, 8), SWORDM.glow); sheath.position.y = .77; sheath.scale.z = .45;
+  swordTip.position.y = 1.25; swordMid.position.y = .7;
+  swordParts.add(h, pom, guard, core, sheath, swordTip, swordMid); swordParts.visible = false; }
+function swordGlow(dt) { SWORDM.k = damp(SWORDM.k, player.mel ? 1.5 : 1, 10, dt); const f = SWORDM.k * (.93 + .07 * Math.sin(clock * 31) * Math.sin(clock * 7.3)); SWORDM.glow.opacity = .38 * f; SWORDM.core.color.setRGB(2.2 * f, 3 * f, 3.2 * f); }
+// BEATS: the right hand's speed off the hips through the clip (Korajin strikeSplit / handSpeed): peaks (> .45 of the top, >= .38 s apart) = beats
+function melPeaks(rec, name) {
+  rec.melPk = rec.melPk || {}; if (rec.melPk[name]) return rec.melPk[name];
+  const clip = rec.full && rec.full[name]; if (!clip) return (rec.melPk[name] = [.5]);
+  if (!rec.melClone) { rec.melClone = skClone(rec.scene); rec.melMx = new THREE.AnimationMixer(rec.melClone); rec.melClone.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) rec.melHand = o; if (o.isBone && /Hips$/.test(o.name)) rec.melHips = o; }); }
+  const mx = rec.melMx, a = mx.clipAction(clip); mx.stopAllAction(); a.reset().play(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true;
+  const dt = 1 / 30, n = Math.max(3, Math.floor(clip.duration / dt)), v = [], hp = new THREE.Vector3(), hh = new THREE.Vector3(); let prev = null;
+  for (let i = 0; i <= n; i++) { mx.setTime(i * dt); rec.melClone.updateMatrixWorld(true); rec.melHand.getWorldPosition(hp); rec.melHips.getWorldPosition(hh); hp.sub(hh); v.push(prev ? hp.distanceTo(prev) / dt : 0); prev = hp.clone(); }
+  const mxv = Math.max(...v), pk = [];
+  for (let i = 1; i < v.length - 1; i++) if (v[i] >= v[i - 1] && v[i] > v[i + 1] && v[i] > mxv * .45) { if (pk.length && (i - pk[pk.length - 1]) * dt < .38) { if (v[i] > v[pk[pk.length - 1]]) pk[pk.length - 1] = i; } else pk.push(i); }
+  a.stop(); return (rec.melPk[name] = pk.length ? pk.map(i => i * dt / clip.duration) : [.5]);
+}
+function melTargets() { const T = []; for (const G of golems) if (G.alive && !(G.drop > 0)) T.push({ p: G.pos, y: .8, G }); for (const b of barrels) if (b.alive) T.push({ p: b.pos, y: 0, b }); return T; }
+function melLock(h, reach, cone) { const P = player; let best = null, bs = Infinity;
+  for (const T of melTargets()) { const dx = T.p.x - P.pos.x, dz = T.p.z - P.pos.z, d = Math.hypot(dx, dz); if (d > reach || d < .05 || Math.abs(T.p.y + T.y - P.pos.y - 1) > 2.5) continue;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - h), Math.cos(Math.atan2(dx, dz) - h))); if (off > cone) continue;
+    const sc = d * Math.sin(off) + .55 * d; if (sc < bs) { bs = sc; best = { d, h: Math.atan2(dx, dz) }; } }
+  return best; }
+function meleeGo(flick, aimNow) {
+  const P = player, rec = RECS[charId]; if (!model || !rec || P.kd || P.rollT > 0 || P.slideT > 0) return;
+  const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, key = Math.abs(fx) > Math.abs(fy) ? 'side' : fy < -.2 ? 'down' : 'up';
+  if (P.mel) { P.melQ = key; P.melQn = Math.min(MEL.queue, (P.melQn || 0) + 1); return true; }
+  const fists = MEL.style === 'FISTS', air = !P.grounded && P.pos.y > .4;
+  const cont = (P.melChain || 0) > 0 && (fists || P.melKey === key), ix = cont ? (P.melIx + 1) % (fists ? MEL.fist.length : MEL.links) : 0;
+  let clip = air ? MEL.air.clip : fists ? MEL.fist[ix] : MEL.chains[key][ix % MEL.chains[key].length]; if (!rec.full || !rec.full[clip]) return false;
+  const len = rec.full[clip].duration, C = MEL.clip[clip] || {}, pk = melPeaks(rec, clip);
+  const dur = air ? MEL.air.dur : C.beat || clamp(len / MEL.rate, MEL.beatMin, MEL.beatMax), at = C.at || (fists ? pk[0] : MEL.at[Math.min(ix, 2)]);
+  // heading: where she is aiming / running / facing -- then the magnet
+  let h = aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw;
+  const maxD = C.max || 2.2, L = air ? null : melLock(h, Math.max(maxD, MEL.lock.reach) + MEL.arrive, MEL.lock.cone); if (L) h = L.h;
+  const win = fists ? MEL.fistWin[clip] : null, spend = win ? (win[1] - win[0]) * dur : dur * .725 * (L ? MEL.lock.front : 1);
+  const want = L ? clamp(L.d - MEL.arrive, 0, Math.max(maxD, MEL.lock.reach)) : win && win[2] ? 3.2 : MEL.free;
+  P.mel = { clip, len, dur, t: 0, u: 0, h, ix, key, at, v: air ? MEL.air.v : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win, pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
+    fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)] };
+  P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
+  sfxWhoosh(); return true;
+}
+function meleeTick(dt) {
+  const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); const m = P.mel; if (!m) return;
+  m.t += dt; m.u = m.t / m.dur;
+  // a LURCH before every later beat: re-aim at the nearest target and close on it
+  if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
+    const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : MEL.seg.free; m.segT = MEL.seg.dur; m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
+  if (m.u >= m.at * MEL.from) melSweep(m);
+  const cut = P.melQn > 0 && m.u >= Math.min(.95, m.at + MEL.cancel);
+  if (m.u >= 1 || cut || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
+}
+function meleeVel(dt) {
+  const P = player, m = P.mel; let v = 0;
+  if (m.air) { v = m.v; P.vel.y = -MEL.air.drop; }
+  else if (m.win) { const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e); }
+  else { const arr = m.lock ? MEL.lock.front : 1, uu = clamp(m.u / arr, 0, 1); v = uu >= 1 ? 0 : (uu < MEL.carry ? 1 : 1 - (uu - MEL.carry) / (1 - MEL.carry)) * m.v; }
+  if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
+  P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
+}
+// THE HIT: the blade (tip + middle) or her hands / feet sweep as segments since last frame
+const _mp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+function melPoints() { const rec = RECS[charId], out = [];
+  if (MEL.style === 'SWORD' && !player.mel.air) { swordTip.getWorldPosition(_mp[0]); swordMid.getWorldPosition(_mp[1]); out.push(_mp[0].clone(), _mp[1].clone()); return out; }
+  if (!rec.limbs) { rec.limbs = []; rec.scene.traverse(o => { if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.limbs.push(o); }); }
+  for (const b of rec.limbs) out.push(b.getWorldPosition(new THREE.Vector3())); return out; }
+function segDist(p, a, b) { const ab = _t.copy(b).sub(a), l2 = ab.lengthSq(), t = l2 > 1e-8 ? clamp(_k.copy(p).sub(a).dot(ab) / l2, 0, 1) : 0; return _cc.copy(a).addScaledVector(ab, t).distanceTo(p); }
+function melSweep(m) {
+  const P = player; model.updateMatrixWorld(true); const pts = melPoints(), last = m.last || pts; m.last = pts.map(v => v.clone());
+  const sword = MEL.style === 'SWORD', push = new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h));
+  let hit = 0, cut = 0; const touched = new Set(), at = new THREE.Vector3();
+  for (let i = 0; i < pts.length; i++) { const a = last[i], b = pts[i];
+    for (const T of melTargets()) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b;
+      if (segDist(c, a, b) > (T.G ? .85 : .65)) continue; const lt = m.hitT.get(id); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(id, m.t);
+      if (T.G) hurtGolem(T.G, (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1)); else if (T.b.fuse < 0) T.b.fuse = .35;
+      at.copy(c); hit++; }
+    // the blocks it passes through (the sword cuts; fists knock out a few)
+    for (let s = 0; s <= 2; s++) { const q = _k.copy(a).lerp(b, s / 2), R = sword ? .32 : .24;
+      for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
+        if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
+        const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
+        touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6); removeCell(cl); cut++; at.set(x, y, z); } } }
+  if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  if (hit || cut) {
+    const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
+    for (let q = 0; q < (hit ? 12 : 5); q++) puff(at, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.12, .28), .09, .02, hot[0], hot[1], true, 1, 1, -10);
+    if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin ? .28 : .16); if (!sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15)) sfxClink(); }
+    else { shake = Math.max(shake, .08); sfxSet('stone', .4, 1, 1.2); }
   }
 }
 
@@ -3005,6 +3132,7 @@ function update(dt) {
   if (P.rollT > 0) faceYaw = Math.atan2(P.rollDir.x, P.rollDir.z);
   if (P.slideT > 0) faceYaw = Math.atan2(P.slideDir.x, P.slideDir.z);
   if (P.swingT < SWING.dur) faceYaw = Math.atan2(P.swingDir.x, P.swingDir.z);
+  if (P.mel) faceYaw = P.mel.h;
   let dy = faceYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow ? MV.face : MV.faceRun) * dt));
 
@@ -3024,7 +3152,7 @@ function update(dt) {
     for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, P.slideDir.clone()); G.vel.y = 6; } }
   P.frollT = Math.max(0, P.frollT - dt * (1 + Math.min(1, wish.length()) * FROLL.hurry)); P.hitT = Math.max(0, P.hitT - dt); // pushing on: the roll plays faster
   if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
-  P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && P.swingT >= SWING.dur) ? P.stillT + dt : 0;
+  P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
   if (input.roll && act.tuck && !P.kd && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
     const d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y); else if (wish.lengthSq() > .01) d.copy(wish);
@@ -3050,6 +3178,8 @@ function update(dt) {
   if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); }
   P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
+  if (input.swing && MEL.style !== 'PICK' && P.rollT <= 0 && meleeGo(input.swingDir, aimNow)) input.swing = false; // (a character without the clips keeps the pickaxe)
+  meleeTick(dt);
   if (input.swing && P.rollT <= 0 && P.swingT > SWING.dur - SWING.chain) {
     const d = new THREE.Vector3();
     if (input.swingDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.swingDir.x).addScaledVector(camF, input.swingDir.y);
@@ -3085,6 +3215,7 @@ function update(dt) {
       P.vel.x = ux * along + sx * f; P.vel.z = uz * along + sz * f;
     }
   }
+  if (P.mel) meleeVel(dt);
   P.blastT -= dt;
   P.vel.y -= GRAV * dt * (P.vel.y < 0 && !JET.on ? MV.fallK : 1);
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
@@ -3143,7 +3274,7 @@ function update(dt) {
   }
   P.downT = Math.max(0, (P.downT || 0) - dt);
   const GN = GUNS[weapon()], gobj = weapon() === 'pistol' ? pistol : LONG[weapon()] && longGun; // (build 61: the auto rifle's muzzle was turned twice -- shots came from beside it)
-  if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model && P.swapT >= SWAP.half * 2) {
+  if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
     P.fireCd = GN.cd; P.recoil = GN.kick;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     gobj.updateMatrixWorld(true); muzzle.copy(weapon() === 'pistol' ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld);
@@ -3155,7 +3286,7 @@ function update(dt) {
     aimY(muzzle, dir);
     if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
     fireBullet(muzzle, dir, GN);
-  } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && P.swingT >= SWING.dur && model) {
+  } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) {
     P.fireCd = .42; P.recoil = 1;
     const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld);
@@ -3183,7 +3314,7 @@ function update(dt) {
     const fxl = Math.sin(P.yaw), fzl = Math.cos(P.yaw);
     const ax = (P.vel.x - (P.pvx ?? P.vel.x)) / dt, az = (P.vel.z - (P.pvz ?? P.vel.z)) / dt; P.pvx = P.vel.x; P.pvz = P.vel.z;
     const yr = Math.atan2(Math.sin(P.yaw - (P.pyaw ?? P.yaw)), Math.cos(P.yaw - (P.pyaw ?? P.yaw))) / dt; P.pyaw = P.yaw;
-    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.kd && P.rollT <= 0 && P.swingT >= SWING.dur ? 1 : 0;
+    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.kd && P.rollT <= 0 && !swinging() ? 1 : 0;
     P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt);
@@ -3226,8 +3357,9 @@ function update(dt) {
       launcher.rotation.set(Math.PI / 2 - P.recoil * .2, P.yaw, 0, 'YXZ');
       launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
     }
-    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && P.swingT >= SWING.dur;
-    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0;
+    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && !swinging();
+    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0 || (!!P.mel && MEL.style === 'SWORD');
+    pickParts.visible = MEL.style !== 'SWORD'; swordParts.visible = MEL.style === 'SWORD'; swordGlow(dt);
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
     aimChest();
@@ -3371,7 +3503,7 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
     GI.setOn(st.gi !== 0); if (GI.on) GIM.t = 0;
@@ -3382,12 +3514,13 @@ renderer.info.autoReset = false;
     if (st.res === undefined) st.res = 3;
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
+    if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee', MEL.style); } catch (e) {} }
     if (k === 'tune') { box.querySelector('#tune').classList.toggle('on'); return; }
     if (k === 'bench') { benchStart(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
@@ -3441,7 +3574,7 @@ function perfTick(ms, cpu) {
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
-  update(DBG.dt || dt);
+  const hs = HST.t > 0; HST.t -= dt; update(DBG.dt || (hs ? dt * .05 : dt));
   if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
   PERF.lastCpu = performance.now() - now;
@@ -3485,7 +3618,7 @@ lookSet(LOOK.mode);
   vol.addEventListener('input', () => setVol(+vol.value));
   document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
