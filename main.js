@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 157;
+const BUILD = 158;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -527,8 +527,8 @@ function pjMat(style) {
 }
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
-  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name.slice(2)), 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
+  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name.slice(2)), 14000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; /* (build 158) MEGA needs room */
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(14000 * 3), 3);
     m.userData.by = []; scene.add(m); return FAM[name] = m; }
   if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 3000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3000 * 3), 3);
@@ -598,7 +598,7 @@ function addCell(i, j, k, color, sid, fam = 'base') {
   const K = key(i, j, k);
   if (recording) { ORIG.set(K, { i, j, k, K, color, sid, fam }); if (CUR) CUR.keys.push(K); }
   if (fam !== 'base' && !fam.startsWith('crate') && hash01((K * 7 + 13) % 1000003) < CRATE.p) fam = 'crate' + Math.floor(hash01(K % 99991) * 4); // the glow crates, mixed in
-  const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : fam.startsWith('crate') ? 3000 : 6000;
+  const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : fam.startsWith('crate') ? 3000 : 14000;
   if (cells.has(K) || M.count >= cap) return;
   const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
   const anchored = j === 0 || Math.abs(staticTopAt(x, z) - j * CELL) < 1e-3;
@@ -615,7 +615,7 @@ const REMOVED = []; // cells removed since the last collapse check (build 95)
 const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const CULL = { on: true, hidden: 0 };
 function showCell(c) {
-  if (c.idx >= 0) return; const M = c.m, cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 6000; if (M.count >= cap) return;
+  if (c.idx >= 0) return; const M = c.m, cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000; if (M.count >= cap) return;
   const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
   _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
   if (c.fam === 'base') _c.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
@@ -804,6 +804,70 @@ function cellSphere(cx, cy, cz, r, colorFn, sid, squash = 1) {
 function newSid() { const sid = nextSid++; CUR.sids.push(sid); return sid; }
 
 // ---------------- the pieces (x, z = the centre of an 8 m slot; R = the chunk's seeded random)
+// ---------------------------------------------------------------- MEGA (build 158, his: "the hero building never generates anywhere else... the
+// pieces should lay down in new variations... like TETRIS: sub-structures that fit together into super-structures... build SYSTEMS that work on
+// systems, so you get unforeseen structures to explore and blow up"). A grammar, not a model:
+//   1. FOOTPRINT: a random polyomino of 3 m TILES (3-7 of them, grown cell by cell in a 4 x 4 box -- tetrominoes and friends).
+//   2. STACKING: each LEVEL (2.5 m: a slab + 2 m of wall) is a smaller connected polyomino carved out of the one below, so it climbs in
+//      TERRACES you double-jump up; sometimes one tile shoots up as a TOWER.
+//   3. ROLES paint every .5 m cell with the hero building's styles: foundation course, corner PILLARS + light strips at convex corners, a TRIM
+//      band at every floor, a yellow ROOF rim on every exposed deck, DOORS into the ground floor, and each face's middle gets the structure's
+//      ACCENT (glass / vents / tech / neon / hazard -- one PALETTE per structure, so it reads as one building); tower levels are all energy glass.
+//   4. Hollow inside (2 m rooms you walk into), every cell breakable and collapsing like the rest.
+// One per chunk in the MEGA themes (megablock / megaport), plus a satellite in town / industrial / outpost chunks.
+const MEGA = { tile: 6, lvl: 5, maxTiles: 7, minTiles: 3, box: 4, towerP: .45,
+  palettes: [ { name: 'glass', acc: ['pj4', 'pj4', 'pj8'], low: 'pj5' }, { name: 'industrial', acc: ['pj7', 'pj8', 'pj7'], low: 'pj10' },
+    { name: 'neon', acc: ['pj9', 'pj4', 'pj9'], low: 'pj5' }, { name: 'tech', acc: ['pj8', 'pj4', 'pj7'], low: 'pj5' } ] };
+function megaPoly(R, n, within) { // grow a connected polyomino of n tiles inside `within` (a Set of 'a,b', or a box)
+  const inside = (a, b) => within ? within.has(a + ',' + b) : a >= 0 && b >= 0 && a < MEGA.box && b < MEGA.box;
+  const start = within ? pickOf(R, [...within]).split(',').map(Number) : [Math.floor(R() * 2) + 1, Math.floor(R() * 2) + 1];
+  const S = new Set([start.join(',')]);
+  for (let guard = 0; S.size < n && guard < 200; guard++) { const [a, b] = pickOf(R, [...S]).split(',').map(Number), [da, db] = pickOf(R, [[1, 0], [-1, 0], [0, 1], [0, -1]]);
+    if (inside(a + da, b + db)) S.add((a + da) + ',' + (b + db)); }
+  return S; }
+function megaBuild(cx, cz, R) { // centred on (cx, cz)
+  const T = MEGA.tile, Lc = MEGA.lvl, pal = pickOf(R, MEGA.palettes);
+  // the stack: heights per tile
+  const H = new Map(); let lvl = megaPoly(R, MEGA.minTiles + Math.floor(R() * (MEGA.maxTiles - MEGA.minTiles + 1))), L = 1;
+  for (const t of lvl) H.set(t, 1);
+  while (lvl.size > 1 && R() < .85) { const n = Math.max(1, Math.round(lvl.size * between(R, .45, .75))); lvl = megaPoly(R, n, lvl); L++; for (const t of lvl) H.set(t, L); }
+  if (R() < MEGA.towerP) { const t = pickOf(R, [...lvl]); H.set(t, H.get(t) + 2 + Math.floor(R() * 3)); H.tower = t; }
+  const hAt = (a, b) => H.get(a + ',' + b) || 0;
+  // the door: a ground-floor tile edge that faces out
+  const doors = []; for (const t of H.keys()) { const [a, b] = t.split(',').map(Number); for (const [da, db] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!hAt(a + da, b + db)) doors.push([a, b, da, db]); }
+  const door = new Set(); for (let q = 0; q < 1 + (R() < .5 ? 1 : 0); q++) { const d = pickOf(R, doors); door.add(d.join(',')); }
+  const I0 = g(cx) - MEGA.box * T / 2, K0 = g(cz) - MEGA.box * T / 2, sid = newSid(); let n = 0, top = { y: 0, x: cx, z: cz };
+  const facAcc = (a, b, da, db) => pal.acc[Math.floor(hash01((a * 7 + b * 13 + da * 3 + db * 5 + 101) % 99991) * pal.acc.length)];
+  for (const t of H.keys()) { const [ta, tb] = t.split(',').map(Number), h = H.get(t), tower = H.tower === t;
+    const topY = h * Lc; if (topY * CELL > top.y) top = { y: topY * CELL + CELL, x: (I0 + ta * T + T / 2) * CELL, z: (K0 + tb * T + T / 2) * CELL };
+    for (let la = 0; la < T; la++) for (let lb = 0; lb < T; lb++) for (let b = 0; b <= topY; b++) {
+      const L0 = Math.floor(b / Lc), lc = b % Lc, lvlN = L0 + 1; // which level this cell belongs to (its slab is lc 0)
+      // exposed faces: a neighbour tile lower than this level (or none)
+      const exW = la === 0 && hAt(ta - 1, tb) < lvlN, exE = la === T - 1 && hAt(ta + 1, tb) < lvlN, exS = lb === 0 && hAt(ta, tb - 1) < lvlN, exN = lb === T - 1 && hAt(ta, tb + 1) < lvlN;
+      const exX = exW || exE, exZ = exS || exN, ext = exX || exZ, deckTop = b === topY; // the roof of this tile
+      let fam = null;
+      if (lc === 0) { // a SLAB: the floor of this level / the deck of the one below
+        if (b === 0) fam = ext ? 'pj5' : 'pj0';
+        else { const deckBelow = lvlN > h; // (only b === topY can be above h levels)
+          fam = ext ? (deckTop || deckBelow ? 'pj3' : 'pj2') : 'pj0';
+          // a terrace's own deck: exposed from above where the next level does not cover it -> rim on its exposed edges handled by ext
+        } }
+      else if (ext) { // a WALL cell
+        const along = exX ? lb : la, mid = along >= 2 && along <= 3, dirA = exW ? -1 : exE ? 1 : 0, dirB = exS ? -1 : exN ? 1 : 0;
+        if (exX && exZ) fam = 'pj1';                                    // a convex corner: the pillar
+        else if ((exX && (lb === 0 || lb === T - 1) && !hAt(ta, tb + (lb === 0 ? -1 : 1))) || (exZ && (la === 0 || la === T - 1) && !hAt(ta + (la === 0 ? -1 : 1), tb))) fam = 'pj6'; // the strips beside it
+        else if (L0 === 0 && door.has([ta, tb, dirA, dirB].join(',')) && mid && lc <= 3) fam = null; // the DOOR
+        else if (L0 === 0 && door.has([ta, tb, dirA, dirB].join(',')) && (along === 1 || along === 4) && lc <= 3) fam = 'pj9'; // its neon jambs
+        else if (tower && L0 >= (h - 2 - (H.get(t) - 1)) && L0 >= 1 && mid) fam = 'pj4';     // tower levels: energy glass
+        else if (mid && (lc === 2 || lc === 3)) fam = facAcc(ta, tb + L0 * 17, dirA, dirB);
+        else if (L0 === 0 && lc === 1) fam = pal.low;                      // the ground course
+        else fam = 'pj0';
+      }
+      if (!fam) continue;
+      addCell(I0 + ta * T + la, b, K0 + tb * T + lb, FAMCOL[fam] || 0x56525e, sid, fam); n++;
+    } }
+  return { n, top, tiles: H.size, pal: pal.name };
+}
 const PIECES = {
   house(x, z, R) { // plaster house with a stepped, overhanging tile roof
     const w = 4 + Math.floor(R() * 3), d = 4 + Math.floor(R() * 2), h = 3 + Math.floor(R() * 2) * .5;
@@ -895,6 +959,10 @@ const THEMES = {
   forest:     { floor: 'moss',    big: ['grove', 'watchtower'], small: ['tree', 'tree', 'rocks', 'grove'], barrels: 1 },
   industrial: { floor: 'asphalt', big: ['container', 'watertank', 'container'], small: ['crates', 'sandbags', 'container'], barrels: 8 },
   outpost:    { floor: 'dirt',    big: ['watchtower', 'parkour'], small: ['sandbags', 'rocks', 'crates', 'fence'], barrels: 4 },
+  // (build 158) the MEGA themes: a generated superstructure in the middle of the chunk (megaBuild), small pieces round it
+  megablock:  { floor: 'asphalt', mega: 1, big: [], small: ['crates', 'container', 'sandbags'], barrels: 3 },
+  megaport:   { floor: 'paving',  mega: 1, big: [], small: ['crates', 'fence', 'statue'], barrels: 2 },
+  megaplex:   { floor: 'asphalt', mega: 1, big: [], small: ['crates', 'container'], barrels: 4 },
 };
 // ---------------- MATERIALISE: a new chunk does not pop. Every block falls into place from APPEAR.height, staggered lowest-first with
 // a little randomness (so a house assembles course by course), boulders / barrels / pickups drop after, the ground patch spreads out.
@@ -938,10 +1006,17 @@ function genChunk(cx, cz) {
   // a 4x4 grid of 8 m slots; a few stay empty so there is room to run and fight
   const slots = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) slots.push([a, b]);
   for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
-  const n = 5 + Math.floor(R() * 4);
+  let n = 5 + Math.floor(R() * 4);
+  if (T.mega || R() < .3) { // (build 158) a generated SUPERSTRUCTURE: in the middle for the mega themes, else a smaller satellite in a corner
+    const mx = T.mega ? cx * cs + between(R, -2, 2) : x0 + (R() < .5 ? 8 : 24), mz = T.mega ? cz * cs + between(R, -2, 2) : z0 + (R() < .5 ? 8 : 24);
+    const M = megaBuild(mx, mz, R); ch.mega = M;
+    if (R() < .35) addJetPickup(M.top.x, M.top.z); // a reward on the roof
+    const free = slots.filter(([a, b]) => !(Math.abs(x0 + 4 + a * 8 - mx) < 9 && Math.abs(z0 + 4 + b * 8 - mz) < 9));
+    slots.length = 0; for (let q = 0; q < 16; q++) slots.push(free[q % free.length]); // (the later picks index 0..15: the free slots, cycled)
+    n = Math.min(n, T.mega ? 3 : 4, free.length); }
   for (let s = 0; s < n; s++) {
     const [a, b] = slots[s], x = x0 + 4 + a * 8 + between(R, -1, 1), z = z0 + 4 + b * 8 + between(R, -1, 1);
-    PIECES[s < 2 ? pickOf(R, T.big) : pickOf(R, T.small)](x, z, R);
+    const big = s < 2 && T.big.length; PIECES[big ? pickOf(R, T.big) : pickOf(R, T.small)](x, z, R);
   }
   for (let b = 0; b < T.barrels; b++) { const [a, c] = slots[n + (b % (16 - n))] || slots[15]; addBarrel(x0 + 4 + a * 8 + between(R, -3, 3), z0 + 4 + c * 8 + between(R, -3, 3)); }
   if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
@@ -5081,7 +5156,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
