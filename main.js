@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 139;
+const BUILD = 140;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1208,6 +1208,8 @@ const golemParts = (() => {
 const golemGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.9, 2.2), toneMapped: false });
 const golemMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: .05 });
 const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb030).multiplyScalar(3.2), toneMapped: false }); // (build 71: HDR -- the eyes bloom at night)
+const MECH2 = { file: './models/mech_02_w.glb', S: 1.6, glb: null, piv: null, shot: { min: 4.5, max: 14, cd: [2.8, 4.6], wind: .6, v: 15, r: .75, push: 7, life: 2 } };
+const mshots = [];
 function addGolem(x, z, drop = 0) {
   const y = groundUnder(x, z, 40);
   const m = new THREE.Group(), rig = {}, P = GOLEMRIG.piv;
@@ -1220,7 +1222,7 @@ function addGolem(x, z, drop = 0) {
   m.position.set(x, y + (drop > 0 ? 16 : 0), z); scene.add(m);
   const G = { m, body, rig, pos: m.position, vel: new THREE.Vector3(), yaw: rand(0, 6.28), hp: GOLEM.hp, alive: true, cd: rand(0, 1), state: 'wander',
     wander: rand(1, 3), wdir: rand(0, 6.28), t: rand(0, 9), drop, flash: 0, grounded: true };
-  golems.push(G); if (CUR) CUR.golems.push(G);
+  golems.push(G); if (CUR) CUR.golems.push(G); if (MECH2.glb) mechSkin(G);
   return G;
 }
 function removeGolem(G) { G.alive = false; scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); }
@@ -1234,6 +1236,8 @@ function hurtGolem(G, dmg, push, at) {
   G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false;
   if (G.hp > 0) { sfxThud(); return; }
   // SHATTER: the golem comes apart into its own stone blocks
+  if (G.mech) { G.alive = false; mechBlowApart(G, push); scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
+    if (G.home) setTimeout(() => { if (!selecting) { const N = addGolem(G.home[0], G.home[1], 1.5); N.home = G.home; } }, GOLEM.respawn * 1000); return; }
   G.alive = false; scene.remove(G.m);
   for (let i = 0; i < 18; i++) spawnDebris(G.pos.x + rand(-.35, .35), G.pos.y + rand(.2, 1.3), G.pos.z + rand(-.35, .35),
     push.x * rand(2, 6) + rand(-3, 3), rand(3, 9), push.z * rand(2, 6) + rand(-3, 3), pickOf(Math.random, [0x8d877d, 0x9a948a, 0x7d776e, 0x5f8a3c]), rand(.15, .35), rand(2.5, 4.5), 9);
@@ -1747,13 +1751,14 @@ function robotFistTick(R, dt) {
 // twists against them, the arms counter-swing, the head nods; standing, it breathes; attacking, both fists SLAM forward
 function golemPose(G, sp, dt) {
   const R = G.rig; if (!R) return; G.wph = (G.wph || 0) + sp * dt * 2.6; G.wk = damp(G.wk || 0, Math.min(1, sp / 1.6), 8, dt);
-  const ph = G.wph, w = G.wk, s = Math.sin(ph), c = Math.cos(ph), P = GOLEMRIG.piv, L = clamp((G.lunge || 0) / .25, 0, 1) * .7;
+  const ph = G.wph, w = G.wk, s = Math.sin(ph), c = Math.cos(ph), P = G.piv || GOLEMRIG.piv, L = clamp((G.lunge || 0) / .25, 0, 1) * .7;
   R.legL.rotation.x = s * .62 * w; R.legR.rotation.x = -s * .62 * w;
   R.legL.position.y = P.legL[1] + Math.max(0, -c) * .05 * w; R.legR.position.y = P.legR[1] + Math.max(0, c) * .05 * w; // each foot lifts on its swing
   R.torso.position.y = P.torso[1] + Math.abs(c) * .05 * w - (1 - Math.abs(c)) * .02 * w + Math.sin(clock * 2.2 + G.t) * .008 * (1 - w);
   R.torso.rotation.set(.08 * w + L * .5, s * .16 * w, -s * .06 * w);
   R.armL.rotation.set(-s * .55 * w - L * 2.4, 0, .06); R.armR.rotation.set(s * .55 * w - L * 2.4, 0, -.06);
   R.head.rotation.set(Math.abs(c) * .06 * w - L * .2, -s * .1 * w, 0);
+  if (G.wind > 0) R.armR.rotation.set(-1.45, 0, -.15); // (MECH-02) the plasma arm comes up and aims
 }
 const GOV = [];
 function golemBlocked(x, y, z) { overlaps(x - GOLEM.half, y + .05, z - GOLEM.half, x + GOLEM.half, y + GOLEM.height, z + GOLEM.half, GOV); return GOV.length > 0; }
@@ -2033,6 +2038,58 @@ function updateGreens(dt) { const P = player;
       for (let q = 0; q < 12; q++) spark(g.position.clone().setY(g.position.y + .5), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.6, .9), rand(.7, 1.2), 12 + Math.floor(rand(0, 4)), [.4, 1.5, .6], { drag: .6 });
       if (!sfxSet('powerup', .8, 1.1, 1.2)) sfxPickup(); shake = Math.max(shake, .15); } }
 }
+// ---------------------------------------------------------------- MECH-02 (his models/mech_02.glb, build 140: "hard surface... a bunch of separate
+// pieces so we can blow it apart... stand in for the golems... shoot plasma at you, or a plasma punch"). Each of its 87 Tripo pieces welded on
+// its own (tools/weld_parts.py -> mech_02_w.glb, 6.2k -> 3.4k verts) and kept separate. It REPLACES THE GOLEM'S BODY: the golem AI / walk /
+// flinch / hits stay; its pieces are sorted by where they sit into the golem rig (torso / head / arms / legs on MECH2.piv), so golemPose
+// walks it. NEW: a PLASMA BOLT at range (the arm comes up, plasma gathers in the fist, a straight bolt -- sidestep it) and the shove is a
+// PLASMA PUNCH (a burst on contact). Death: it BLOWS APART -- every piece flies off on its own and goes the robot-parts way (sink / fizzle / dust).
+setTimeout(() => gltfLoader.load(MECH2.file + '?v=' + BUILD, g => { MECH2.glb = g; const S = MECH2.S;
+  MECH2.piv = { torso: [0, .47 * S, 0], head: [0, .8 * S, -.05 * S], armL: [.3 * S, .7 * S, 0], armR: [-.3 * S, .7 * S, 0], legL: [.13 * S, .47 * S, 0], legR: [-.13 * S, .47 * S, 0] };
+  g.scene.updateMatrixWorld(true); const seen = new Set();
+  g.scene.traverse(o => { if (!o.isMesh) return; o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
+    o.userData.grp = c.y > .82 ? 'head' : (c.y < .3 || (c.y < .5 && Math.abs(c.x) < .2)) ? (c.x > 0 ? 'legL' : 'legR') : Math.abs(c.x) > .2 ? (c.x > 0 ? 'armL' : 'armR') : 'torso';
+    o.userData.wm = o.matrixWorld.clone();
+    if (!seen.has(o.material)) { seen.add(o.material); glowPatch(o.material, { kC: 2.2, vC: .45, kM: 1.4, vM: .5 }); } });
+  for (const G of golems) if (G.alive && !G.robot && !G.kasa && !G.wasp && !G.mech) mechSkin(G);
+}, undefined, e => console.warn('mech02', e)), 0); // (after the module has run: gltfLoader is declared further down)
+function mechSkin(G) { // swap a golem's stone body for MECH-02
+  const P = MECH2.piv, S = MECH2.S, rig = {};
+  for (const k of ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) rig[k] = new THREE.Group();
+  const inv = new THREE.Matrix4(), sc = new THREE.Matrix4().makeScale(S, S, S);
+  MECH2.glb.scene.traverse(o => { if (!o.isMesh) return; const k = o.userData.grp, pv = P[k], m = new THREE.Mesh(o.geometry, o.material);
+    m.castShadow = true; m.userData.shKeep = 1; inv.makeTranslation(-pv[0], -pv[1], -pv[2]).multiply(sc).multiply(o.userData.wm); m.matrix.copy(inv); m.matrix.decompose(m.position, m.quaternion, m.scale); rig[k].add(m); });
+  for (const c of [...G.m.children]) G.m.remove(c);
+  G.m.add(rig.torso, rig.legL, rig.legR); for (const k of ['head', 'armL', 'armR']) rig.torso.add(rig[k]);
+  for (const k in rig) { const pv = P[k], par = ['head', 'armL', 'armR'].includes(k) ? P.torso : [0, 0, 0]; rig[k].position.set(pv[0] - par[0], pv[1] - par[1], pv[2] - par[2]); }
+  G.rig = rig; G.body = rig.torso; G.piv = P; G.mech = true; G.r = .55; G.h = 1.55; G.cy = .85; G.scd = rand(...MECH2.shot.cd);
+}
+function mechBlowApart(G, push) { // every piece flies off on its own
+  G.m.updateMatrixWorld(true); const c = G.pos.clone().setY(G.pos.y + .8);
+  const parts = []; G.m.traverse(o => { if (o.isMesh) parts.push(o); });
+  for (const o of parts) { scene.attach(o); const d = o.getWorldPosition(new THREE.Vector3()).sub(c); d.y = Math.max(0, d.y) + .4; d.normalize();
+    robotBits.push({ o, v: d.multiplyScalar(rand(3, 8)).add(new THREE.Vector3(push.x * 3, rand(2, 5), push.z * 3)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); }
+  for (let q = 0; q < 18; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(1, 7), rand(-6, 6)), rand(.4, .7), rand(.3, .6), 8 + Math.floor(rand(0, 4)), [1.8, .6, 1.4], { drag: 2, rise: -6 });
+  explode(c, 1.6, .8, .6, false, 'plasma'); sfxSet('clang', .6, .8, 1); sfxSet('imp_metal', .6, .8, 1);
+}
+function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm up, plasma gathering in the fist), then a straight bolt
+  const SH = MECH2.shot;
+  if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
+    if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), [1.6, .6, 2], { drag: 4 });
+    if (G.wind <= 0) { const aim = player.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(f).normalize(); mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0 }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); }
+    return; }
+  G.scd -= dt; if (G.scd <= 0 && d > SH.min && d < SH.max && G.state === 'chase') { G.wind = SH.wind; sfxSet('whoosh', .3, .6, .7); }
+}
+function updateMechShots(dt) { const P = player;
+  for (let i = mshots.length - 1; i >= 0; i--) { const B = mshots[i]; B.t += dt; B.p.addScaledVector(B.v, dt);
+    spark(B.p, B.v.clone().multiplyScalar(-.05), rand(.2, .35), rand(.35, .55), 12 + Math.floor(rand(0, 4)), [1.5, .55, 1.9], { drag: 3, spin: rand(-6, 6) });
+    if (Math.random() < .5) spark(B.p, new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)), .25, .25, Math.floor(rand(0, 4)), [1.2, 1.6, 2], { drag: 2 });
+    const hitP = B.p.distanceTo(_v.copy(P.pos).setY(P.pos.y + .9)) < MECH2.shot.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .05;
+    if (hitP || gnd || B.t > MECH2.shot.life || B.dead) {
+      for (let q = 0; q < 12; q++) spark(B.p, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .5), 8 + Math.floor(rand(0, 8)), [1.6, .6, 2], { drag: 2.5 });
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * MECH2.shot.push; P.vel.z += k.z * MECH2.shot.push; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; shake = Math.max(shake, .25); sfxSet('plasmaHit', .7, .9, 1.1); }
+      mshots.splice(i, 1); } }
+}
 function updateGolems(dt) {
   const P = player;
   for (const G of [...golems]) {
@@ -2061,12 +2118,14 @@ function updateGolems(dt) {
     let top = floor; overlaps(G.pos.x - GOLEM.half, G.pos.y, G.pos.z - GOLEM.half, G.pos.x + GOLEM.half, G.pos.y + .5, G.pos.z + GOLEM.half, GOV);
     for (let o = 0; o < GOV.length; o += 6) if (GOV[o + 4] <= G.pos.y + .55) top = Math.max(top, GOV[o + 4]);
     if (G.pos.y <= top) { G.pos.y = top; G.vel.y = 0; G.grounded = true; } else G.grounded = false;
+    if (G.mech) mechThink(G, dt, d, dx, dz);
     // the shove
     G.cd -= dt;
     if (G.state === 'chase' && d < GOLEM.reach && Math.abs(P.pos.y - G.pos.y) < 1.2 && G.cd <= 0 && !P.kd) {
       G.cd = GOLEM.cd; G.lunge = .25;
       P.vel.x += dx / (d || 1) * GOLEM.shove; P.vel.z += dz / (d || 1) * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
       shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++;
+      if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), [1.6, .6, 2], { drag: 3 }); sfxSet('plasmaHit', .6, 1, 1.2); } // the PLASMA PUNCH
     }
     // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
     const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
@@ -4499,7 +4558,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateSparks(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -4703,7 +4762,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
