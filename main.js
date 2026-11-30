@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 102;
+const BUILD = 103;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1591,6 +1591,7 @@ const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
   slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
+  clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
   boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], zap: ['k_zap'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
@@ -2656,14 +2657,14 @@ function meleeGo(flick, aimNow) {
   P.mel = { clip, len, dur, t: 0, u: 0, h, ix, key, at, v: air ? MEL.air.v : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win, pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
     fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)] };
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
-  sfxWhoosh(); return true;
+  if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
 }
 function meleeTick(dt) {
   const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); const m = P.mel; if (!m) return;
   m.t += dt; m.u = m.t / m.dur;
   // a LURCH before every later beat: re-aim at the nearest target and close on it
   if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
-    const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : MEL.seg.free; m.segT = MEL.seg.dur; m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
+    const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
   if (m.u >= m.at * MEL.from) melSweep(m);
   const cut = P.melQn > 0 && m.u >= Math.min(.95, m.at + MEL.cancel);
   if (m.u >= 1 || cut || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
@@ -2702,8 +2703,9 @@ function melSweep(m) {
   if (hit || cut) {
     const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
     for (let q = 0; q < (hit ? 12 : 5); q++) puff(at, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.12, .28), .09, .02, hot[0], hot[1], true, 1, 1, -10);
-    if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin ? .28 : .16); if (!sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15)) sfxClink(); }
-    else { shake = Math.max(shake, .08); sfxSet('stone', .4, 1, 1.2); }
+    if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin ? .28 : .16); if (!sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15)) sfxClink();
+      sfxSet(sword ? 'clang' : 'ping', sword ? .5 : .25, sword ? .95 : 1.2, sword ? 1.15 : 1.4); }
+    else { shake = Math.max(shake, .08); sfxSet('stone', .4, 1, 1.2); if (sword) sfxSet('ping', .22, 1.3, 1.6); }
   }
 }
 
@@ -3140,7 +3142,7 @@ function update(dt) {
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
-    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); }
+    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
     else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down

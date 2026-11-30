@@ -10,3 +10,5 @@ ui_tick_1 / ui_tick_2.mp3  Korajin's menu tick -- "RPG Sound Pack" (inventory/me
 k_*.mp3  from Korajin's audio (his own game, same owner): k_slam = plasma_canon, k_ground_* = hit_sounds/hit_sound_ground, k_swoosh_* = swoosh_01..04,
          k_hit_* = hit_sounds/hit_sound_01..03, k_boom = explosion_small, k_plasma_* = plasma_sounds/plasma_01..03, k_plasma_hit, k_zap = electricity_beam_01,
          k_pop = metal_ping_01, k_powerup = powerup_01 -- sources and licences as listed in Korajin's audio credits
+
+metal_clang_01-03.mp3, metal_ping_01.mp3 -- from his KORAJIN audio library (colinwillow/korajin audio/), build 103
