@@ -292,8 +292,8 @@ function grainPatch(m) { // world-space triplanar (blocks are axis-aligned: the 
 // metal) and keep their own colour on top. The tile is picked from the block's COLOUR, so one structure stays one style and the kinds stay
 // apart: saturated reds = BRICK, dark warm browns = ROCK, light tans / pale = STONE, dull greys + cool darks = METAL.
 const BLOCKTEX = painted('block_atlas'); BLOCKTEX.wrapS = BLOCKTEX.wrapT = THREE.ClampToEdgeWrapping; BLOCKTEX.anisotropy = 4;
-{ const prev = cellMat.onBeforeCompile;
-  cellMat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uBlk = { value: BLOCKTEX };
+function blockPaint(M, key) { const prev = M.onBeforeCompile; /* (build 185) a function now: the falling DEBRIS gets the same painted blocks */
+  M.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uBlk = { value: BLOCKTEX };
     sh.vertexShader = 'varying vec2 vBU; varying float vBT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vBU = uv; vBT = 0.;
       #ifdef USE_INSTANCING_COLOR
@@ -303,7 +303,8 @@ const BLOCKTEX = painted('block_atlas'); BLOCKTEX.wrapS = BLOCKTEX.wrapT = THREE
     sh.fragmentShader = 'uniform sampler2D uBlk; varying vec2 vBU; varying float vBT;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 o = vec2(mod(vBT, 2.), 1. - floor(vBT / 2.)) * .5; vec3 t = texture2D(uBlk, o + .008 + clamp(vBU, 0., 1.) * .484).rgb;
         diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }`); };
-  cellMat.customProgramCacheKey = () => 'blockpaint1'; }
+  M.customProgramCacheKey = () => key; }
+blockPaint(cellMat, 'blockpaint1');
 const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
 cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
 cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

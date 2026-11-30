@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- debris
 const MAXDEB = 1400;
-const debMat = new THREE.MeshStandardMaterial({ roughness: .9 });
+const debMat = new THREE.MeshStandardMaterial({ roughness: .9 }); blockPaint(debMat, 'blockpaint-deb'); // (build 185, his: "the bricks lose their stone shader when they fall")
 const debMesh = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(1, 1, 1)), debMat, MAXDEB);
 debMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXDEB * 3), 3);
 debMesh.castShadow = true; debMesh.receiveShadow = true; debMesh.frustumCulled = false; debMesh.count = 0;
