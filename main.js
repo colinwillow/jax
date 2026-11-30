@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 67;
+const BUILD = 68;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1772,6 +1772,10 @@ function loadChar(def) {
       anchor.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
       rec.holster = anchor;
     }
+    // the spine bones the code twists after the clips (chest-to-aim, aim fix, down-shot bend, breath): their REST, put back every frame
+    // before the mixer runs (his, build 66: "my torso started spinning 360 over and over" -- a twist added onto last frame's twist whenever
+    // the clips left a spine bone unwritten for a moment; now nothing can accumulate)
+    rec.spineRest = []; for (const b of [rec.spine, rec.spine1, rec.spine2]) if (b) rec.spineRest.push([b, b.quaternion.clone()]);
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
@@ -2069,6 +2073,7 @@ function animate(dt, moveLocal, speed01) {
     else if (n === 'float' || n === 'float_back' || n === 'float_belly') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
   }
+  if (rc && rc.spineRest) for (const [b, q] of rc.spineRest) b.quaternion.copy(q);
   if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
   mixer.update(0);
   if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);
@@ -2082,7 +2087,7 @@ function animate(dt, moveLocal, speed01) {
     rec.upL.getWorldPosition(_a); rec.upR.getWorldPosition(_b); _a.sub(_b);
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); // his left is (fz, -fx)
     const th = Math.atan2(-(_a.x * fx + _a.z * fz), _a.x * fz - _a.z * fx);
-    P.hipYaw = damp(P.hipYaw || 0, holdUp ? th : 0, 10, dt);
+    P.hipYaw = damp(P.hipYaw || 0, holdUp ? clamp(th, -1.4, 1.4) : 0, 10, dt); if (!isFinite(P.hipYaw)) P.hipYaw = 0;
     if (Math.abs(P.hipYaw) > .01) {
       _dq.setFromAxisAngle(_up, -P.hipYaw);
       rec.spine.getWorldQuaternion(_wq); rec.spine.parent.getWorldQuaternion(_pq);
@@ -2366,7 +2371,7 @@ function aimChest() {
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; return; }
   model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
   const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
-  P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt);
+  P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); if (!isFinite(P.aimFix)) P.aimFix = 0;
   _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
   spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
   aimDown(wr, dt);
