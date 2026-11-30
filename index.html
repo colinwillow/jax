@@ -86,7 +86,7 @@
   /* START (his button art, build 76): the image IS the button -- a slow breathing scale, a squash on press */
   /* his BOT drawing on the title (until it is 3-D): floats at her shoulder, bobbing + a slow sway (transform only -- no CSS filters) */
   #selbot { position: absolute; right: 4%; top: 27%; width: min(26vw, 150px); pointer-events: none; animation: botBob 3.2s ease-in-out infinite; }
-  @keyframes botBob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-14px) rotate(3deg); } }
+  @keyframes botBob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-14px) rotate(2.5deg); } }
   @media (orientation: landscape) { #selbot { right: auto; left: 40%; top: 18%; width: min(14vw, 150px); } }
   #selplay { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12%); width: min(78vw, 380px); padding: 0; border: 0; background: none;
     transform: translateX(-50%); animation: startPulse 2.2s ease-in-out infinite; -webkit-tap-highlight-color: transparent; }
@@ -170,7 +170,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 185</div>
+<div id="build">BUILD 186</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -228,7 +228,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=185', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
+const V = 'v=186', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
 const base = new URL('./', location.href).href;
 try {
   const txt = await Promise.all(PARTS.map(p => fetch('./src/' + p + '.js?' + V).then(r => { if (!r.ok) throw new Error('src/' + p + '.js ' + r.status); return r.text(); })));
