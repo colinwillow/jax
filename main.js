@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 144;
+const BUILD = 145;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1492,7 +1492,7 @@ const CORES = [];
 // a longer grace. The Power of Green refills it all. HUD: a segmented bar under the JET bar (red when low, flashing on a hit).
 const HP = { max: 10, iframes: .9, downT: 2.2, respawnGrace: 2.5, safeEvery: .5, safeR: 8 };
 const hpEl = document.createElement('div'); hpEl.id = 'hp';
-hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:flex;gap:2px;z-index:20;pointer-events:none';
+hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:none;gap:2px;z-index:20;pointer-events:none';
 const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createElement('div'); d.style.cssText = 'width:min(3.2vw,24px);height:7px;border-radius:2px;background:#5dff9a;box-shadow:0 0 0 1px rgba(0,0,0,.45);transition:background .15s'; hpEl.appendChild(d); hpSegs.push(d); }
 document.body.appendChild(hpEl);
 const hpVeil = document.createElement('div'); hpVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:19;background:radial-gradient(ellipse at center, rgba(255,0,40,0) 45%, rgba(255,0,40,.55) 100%);opacity:0;transition:opacity .25s';
@@ -1500,7 +1500,7 @@ document.body.appendChild(hpVeil);
 function hpDraw(flash) { const P = player, low = P.hp <= HP.max * .3;
   hpSegs.forEach((d, i) => { d.style.background = i < P.hp ? (flash ? '#ffffff' : low ? '#ff4a5a' : '#5dff9a') : 'rgba(20,20,30,.55)'; }); }
 function hpHeal(n = HP.max) { const P = player; P.hp = Math.min(HP.max, (P.hp ?? HP.max) + n); hpDraw(); }
-function hpTick(dt) { const P = player; if (P.hp === undefined) { P.hp = HP.max; P.hitSeen = P.hitN || 0; P.grace = 0; P.safe = P.pos.clone(); hpDraw(); }
+function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'flex'; if (hpEl.style.display !== want) hpEl.style.display = want; } // (build 145) only in play: not over the loading or select screens if (P.hp === undefined) { P.hp = HP.max; P.hitSeen = P.hitN || 0; P.grace = 0; P.safe = P.pos.clone(); hpDraw(); }
   P.grace = Math.max(0, P.grace - dt);
   // the last safe spot: on the ground, alive, nothing hostile within HP.safeR
   P.safeT = (P.safeT || 0) - dt; if (P.safeT <= 0 && P.grounded && !P.down && P.pos.y > -5) { P.safeT = HP.safeEvery; let near = false;
@@ -3039,6 +3039,8 @@ const CHARS = [
   { id: 'cyber2', name: 'CYBER SUIT', file: './models/cybergirl2.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
+// (build 145) the loading screen's bar follows every file the game loads (THREE's default manager carries the GLTF / texture loads)
+THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
@@ -3327,9 +3329,9 @@ document.getElementById('selplay').addEventListener('pointerdown', e => {
 });
 document.body.classList.add('selecting');
 loadChar(CHARS[selIdx]).then(() => {
-  selShow(selIdx); warmAll(); document.getElementById('load').remove();
+  selShow(selIdx); warmAll(); { const L = document.getElementById('load'); window.LOADDONE = true; setTimeout(() => { L.classList.add('out'); setTimeout(() => L.remove(), 500); }, 350); }
   for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
-}, err => { document.getElementById('load').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
+}, err => { document.getElementById('lmsg').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
 // THE AIR FLIP starts IN THE AIR: Mixamo's "Running Forward Flip" spends .33 s on the ground winding up; measured (tools/flipscan.py)
 // the feet leave at .36 s and he is upright again by .90 s. Played from takeoff at 1.4x the whole spin is ~.39 s. Its hips are also
