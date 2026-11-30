@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 
-const BUILD = 51;
+const BUILD = 52;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1209,7 +1209,21 @@ function updateGrenades(dt) {
 
 // ---------------------------------------------------------------- audio (tiny synth, unlocked on the first input)
 let AC = null;
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+// RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
+const SND = {}, SNDRAW = {};
+for (const n of ['pistol_shot_1', 'pistol_shot_2']) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
+function sndGet(n) {
+  if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
+  const b = SNDRAW[n]; SNDRAW[n] = null; AC.decodeAudioData(b, d => { SND[n] = d; }, () => {}); return null;
+}
+function sfxPistol() { // his: "some equivalent of a pistol shot" -- two recordings alternated, a touch of pitch variety
+  if (!AC) return; const n = Math.random() < .5 ? 'pistol_shot_1' : 'pistol_shot_2', buf = sndGet(n) || sndGet(n === 'pistol_shot_1' ? 'pistol_shot_2' : 'pistol_shot_1');
+  const t = AC.currentTime, gn = AC.createGain(); gn.gain.value = .5; gn.connect(AC.destination);
+  if (buf) { const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.94, 1.07); src.connect(gn); src.start(t); return; }
+  const src = AC.createBufferSource(); src.buffer = noiseBuf(.18); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+  gn.gain.setValueAtTime(.5, t); gn.gain.exponentialRampToValueAtTime(.001, t + .16); src.connect(hp).connect(gn); src.start(t);
+}
 function noiseBuf(sec) { const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
 function sfxBoom(power, dist) {
   if (!AC) return; const t = AC.currentTime, vol = clamp(1.2 - dist / 40, .15, 1) * .9 * power;
@@ -1764,7 +1778,7 @@ function animate(dt, moveLocal, speed01) {
   const nade = weapon() === 'grenade';
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
   const pis = n => weapon() === 'pistol' && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it
-  const idle2 = !over && act.idle2 && P.stillT > IDLE2.after;
+  const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   const holdUp = !P.kd && !swapping && !nade && !idle2 && !(over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
@@ -2043,6 +2057,15 @@ function pistolDraw(right, fwd) {
     pistol.position.set(0, 0, 0);
   }
   pistol.visible = !!home;
+  // THE MUZZLE POINTS WHERE THE BULLETS GO (his, build 51: running, she aimed 45 deg left while the shots went straight). The pistol clips
+  // turn the chest with the run; measure the barrel's heading after the pose and turn the chest (spine2) back by the difference, smoothed.
+  if (inHand && P.holdUp && spine2 && !(P.swapPis && P.swapT < SWAP.half * 2)) {
+    pistol.updateMatrixWorld(true); pistol.getWorldQuaternion(_wq); _a.set(0, 0, 1).applyQuaternion(_wq);
+    const err = Math.atan2(Math.sin(Math.atan2(_a.x, _a.z) - P.yaw), Math.cos(Math.atan2(_a.x, _a.z) - P.yaw));
+    P.aimFix = damp(P.aimFix || 0, clamp(err, -1.2, 1.2), 14, P.dtLast || .016);
+    _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
+    spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
+  } else P.aimFix = damp(P.aimFix || 0, 0, 8, P.dtLast || .016);
   // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
   if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand) {
     const u = P.swapT / (SWAP.half * 2), k = Math.sin(Math.PI * Math.min(1, u * 1.15)); // a touch early so it lingers at the leg
@@ -2060,7 +2083,7 @@ function fireBullet(from, dir) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   bullets.push({ m, v: dir.clone().multiplyScalar(PISTOL.speed), age: 0 });
   puff(from, dir.clone().multiplyScalar(3), .06, .12, .02, 0xeafff6, 0x50ffc0, true); // the muzzle flash: a quick bright fleck
-  sfxClink();
+  sfxPistol();
 }
 function bulletHit(p, dir) {
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < .55 && p.y > G.pos.y && p.y < G.pos.y + 1.4) { hurtGolem(G, PISTOL.dmg, dir.clone()); return true; }
@@ -2122,7 +2145,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function update(dt) {
   readInput();
   if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
-  const P = player;
+  const P = player; P.dtLast = dt;
   camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
@@ -2428,6 +2451,6 @@ function lookRender(sc, dt) {
 lookSet(LOOK.mode);
 
 const DBG = window.JAX = { player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
-  swapTo: i => swapTo(i), get weapon() { return weapon(); },
+  swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol,
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };

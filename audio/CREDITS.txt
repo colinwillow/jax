@@ -1,0 +1,2 @@
+pistol_shot_1.mp3  "22 Pistol"  from "Gunshots" -- https://opengameart.org/content/gunshots  (CC0)  trimmed, faded, levelled
+pistol_shot_2.mp3  "22 Magnum"  from "Gunshots" -- https://opengameart.org/content/gunshots  (CC0)  trimmed, faded, levelled
