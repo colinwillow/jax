@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 171;
+const BUILD = 172;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1804,6 +1804,29 @@ document.body.appendChild(hpVeil);
 function hpDraw(flash) { const P = player, low = P.hp <= HP.max * .3;
   hpSegs.forEach((d, i) => { d.style.background = i < P.hp ? (flash ? '#ffffff' : low ? '#ff4a5a' : '#5dff9a') : 'rgba(20,20,30,.55)'; }); }
 function hpHeal(n = HP.max) { const P = player; P.hp = Math.min(HP.max, (P.hp ?? HP.max) + n); hpDraw(); }
+// THE SHIELD (build 172, his: "the blinking is dumb -- a pulse where you get hit, like a small shield"): a fresnel energy shell round her,
+// invisible until a hit: then it FLASHES with a ripple spreading from the side the blow came from (the knock-back points away from it), sparks
+// burst at that spot, and a short pink-cyan pulse rims the screen. While the grace lasts it keeps a faint shimmer.
+const SHIELD = (() => { const U = { uT: { value: 9 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uK: { value: 0 }, uG: { value: 0 } };
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vL; void main() { vL = normalize(position); vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT; uniform vec3 uDir; uniform float uK; uniform float uG; varying vec3 vN; varying vec3 vV; varying vec3 vL;
+      void main() { float f = pow(1. - abs(dot(normalize(vN), vV)), 2.2); float ang = acos(clamp(dot(vL, uDir), -1., 1.));
+        float ring = exp(-pow(ang - uT * 4.5, 2.) * 18.) * exp(-uT * 3.), spot = exp(-ang * ang * 6.) * exp(-uT * 7.);
+        float hexl = .5 + .5 * sin(vL.x * 40.) * sin(vL.y * 40.) * sin(vL.z * 40.);
+        float rim = pow(f, 1.6); /* the effect lives on the RIM: her body stays readable through the middle */
+        vec3 c = (vec3(.4, 1.6, 2.4) * (ring * (.6 + .6 * hexl) + spot * 1.2) * uK * (.25 + .75 * rim) + vec3(1.6, .5, 1.4) * rim * (uK * .6 * exp(-uT * 5.) + uG * .12)) * .7;
+        gl_FragColor = vec4(c, 1.); }` }));
+  m.scale.set(.8, 1.1, .8); m.frustumCulled = false; m.visible = false; scene.add(m); return { m, U }; })();
+const shieldVeil = document.createElement('div'); shieldVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:19;opacity:0;transition:opacity .18s;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(255,60,190,.35) 85%, rgba(60,230,255,.45) 100%)'; document.body.appendChild(shieldVeil);
+function shieldHit(dmg) { const P = player, U = SHIELD.U; const d = new THREE.Vector3(-P.vel.x, rand(-.1, .4), -P.vel.z); if (d.lengthSq() < .01) d.set(rand(-1, 1), .2, rand(-1, 1)); d.normalize();
+  U.uDir.value.copy(d); U.uT.value = 0; U.uK.value = Math.min(1.6, .7 + dmg * .3);
+  const at = P.pos.clone().add(new THREE.Vector3(d.x * .7, 1 + d.y * .9, d.z * .7));
+  for (let q = 0; q < 12 + dmg * 4; q++) spark(at, d.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2))), rand(.25, .4), rand(.15, .3), q % 2 ? Math.floor(rand(0, 4)) : 8 + Math.floor(rand(0, 4)), [.5, 1.6, 2.2], { drag: 3 });
+  shieldVeil.style.opacity = 1; setTimeout(() => { shieldVeil.style.opacity = 0; }, 140); haptic(25); sfxSet('imp_metal', .45, 1.3, 1.5); }
+function shieldTick(dt) { const P = player, U = SHIELD.U; U.uT.value += dt; U.uG.value = damp(U.uG.value, P.grace > 0 && !P.down ? 1 : 0, 8, dt);
+  SHIELD.m.visible = !selecting && (U.uT.value < 1.2 || U.uG.value > .02); if (SHIELD.m.visible) SHIELD.m.position.set(P.pos.x, P.pos.y + .95, P.pos.z);
+  if (model && !model.visible && !selecting) model.visible = true; }
 function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'flex'; if (hpEl.style.display !== want) hpEl.style.display = want; } /* (build 145) only in play: not over the loading or select screens */ if (!P.safe) { P.hp = HP.max; P.hitSeen = P.hitN || 0; P.grace = 0; P.safe = P.pos.clone(); hpDraw(); }
   P.grace = Math.max(0, P.grace - dt);
   // the last safe spot: on the ground, alive, nothing hostile within HP.safeR
@@ -1811,14 +1834,14 @@ function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'fle
     for (const G of golems) if (G.alive && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < HP.safeR) { near = true; break; } if (!near) P.safe.copy(P.pos); }
   const n = (P.hitN || 0) - P.hitSeen; P.hitSeen = P.hitN || 0;
   if (n > 0 && !P.down) { const dmg = P.grace > 0 ? 0 : Math.max(1, P.hitDmg || 1); P.hitDmg = 0;
-    if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.grace = HP.iframes; hpDraw(true); setTimeout(() => hpDraw(), 120); hpVeil.style.opacity = .7; setTimeout(() => { if (!P.down) hpVeil.style.opacity = 0; }, 220);
+    if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.grace = HP.iframes; hpDraw(true); shieldHit(dmg); setTimeout(() => hpDraw(), 120); hpVeil.style.opacity = .7; setTimeout(() => { if (!P.down) hpVeil.style.opacity = 0; }, 220);
       if (P.hp <= 0) { P.down = HP.downT; hpVeil.style.opacity = 1; sfxSet('slam', .6, .6, .7);
         if (!P.kd) { P.kd = { ph: 'fly', t: 0, back: true }; P.vel.y = Math.max(P.vel.y, KD.lift); P.grounded = false; } } } }
   else P.hitDmg = 0;
   if (P.down) { P.down -= dt; if (P.down <= 0) { P.down = 0; P.kd = null; P.pos.copy(P.safe); P.vel.set(0, 0, 0); P.hp = HP.max; P.grace = HP.respawnGrace; hpVeil.style.opacity = 0; hpDraw();
       for (let q = 0; q < 20; q++) spark(P.pos.clone().setY(P.pos.y + 1), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), [.6, 1.7, .9], { drag: 2 }); sfxPickup(); } }
   // the grace blink
-  if (model && P.grace > 0 && !P.down) { model.visible = Math.floor(P.grace * 14) % 2 !== 0; P.blink = true; } else if (model && P.blink) { model.visible = true; P.blink = false; }
+  shieldTick(dt); // (build 172) no more blinking: the SHIELD shows the hit
 }
 // POWER (build 147, his: "the loop should be about POWER -- you're a robot, when you kill the robots you suck up their power"): every kill
 // bursts POWER MOTES (spark-sheet glints) that hang a beat, then stream into her chest; each one that lands adds to POWER (the counter
@@ -2144,13 +2167,13 @@ function robotFistTick(R, dt) {
 // twists against them, the arms counter-swing, the head nods; standing, it breathes; attacking, both fists SLAM forward
 function golemPose(G, sp, dt) {
   const R = G.rig; if (!R) return; G.wph = (G.wph || 0) + sp * dt * 2.6; G.wk = damp(G.wk || 0, Math.min(1, sp / 1.6), 8, dt);
-  const ph = G.wph, w = G.wk, s = Math.sin(ph), c = Math.cos(ph), P = G.piv || GOLEMRIG.piv, L = clamp((G.lunge || 0) / .25, 0, 1) * .7;
+  const ph = G.wph, w = G.wk, s = Math.sin(ph), c = Math.cos(ph), P = G.piv || GOLEMRIG.piv, L = clamp((G.lunge || 0) / .25, 0, 1) * .7, mk = G.mech ? .3 : 1; // (build 172) a mech walks heavy + level: no cute rocking
   R.legL.rotation.x = s * .62 * w; R.legR.rotation.x = -s * .62 * w;
   R.legL.position.y = P.legL[1] + Math.max(0, -c) * .05 * w; R.legR.position.y = P.legR[1] + Math.max(0, c) * .05 * w; // each foot lifts on its swing
   R.torso.position.y = P.torso[1] + Math.abs(c) * .05 * w - (1 - Math.abs(c)) * .02 * w + Math.sin(clock * 2.2 + G.t) * .008 * (1 - w);
-  R.torso.rotation.set(.08 * w + L * .5, s * .16 * w, -s * .06 * w);
+  R.torso.rotation.set(.08 * w + L * .5, s * .16 * w * mk, -s * .06 * w * mk);
   R.armL.rotation.set(-s * .55 * w - L * 2.4, 0, .06); R.armR.rotation.set(s * .55 * w - L * 2.4, 0, -.06);
-  R.head.rotation.set(Math.abs(c) * .06 * w - L * .2, -s * .1 * w, 0);
+  R.head.rotation.set(Math.abs(c) * .06 * w * mk - L * .2, -s * .1 * w * mk, 0);
   if (G.wind > 0) R.armR.rotation.set(-1.45, 0, -.15); // (MECH-02) the plasma arm comes up and aims
 }
 const GOV = [];
@@ -2618,10 +2641,10 @@ function updateGolems(dt) {
     G.lunge = Math.max(0, (G.lunge || 0) - dt);
     // THE FLINCH (his, build 54: "no hit animations"): a hit rocks it back AWAY from the shot and it springs upright again
     G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); const fl = Math.sin(G.flinch * Math.PI) * G.flinch * .55, fd = G.flinchDir || 0;
-    G.m.rotation.set(G.lunge * .5 - Math.cos(fd) * fl, G.yaw, Math.sin(fd) * fl);
+    { const fk = G.mech ? .35 : 1; G.m.rotation.set(G.lunge * .5 * fk - Math.cos(fd) * fl * fk, G.yaw, Math.sin(fd) * fl * fk); }
     golemPose(G, sp, dt);
     G.flash = Math.max(0, G.flash - dt);
-    G.body.scale.setScalar(1 + G.flash * .8);
+    if (!G.mech) G.body.scale.setScalar(1 + G.flash * .8); // (build 172, his: "the robot shouldn't do the cute squash")
     if (G.pos.y < -20) removeGolem(G);
   }
   // THEY DON'T STACK INTO EACH OTHER (his, build 55): any two golems closer than GOLEM.space shove apart, half each, softly (a body width
@@ -4239,8 +4262,10 @@ function saberMount(rec) {
   console.log('[saber] mounted, blade', far.toFixed(2), 'from the joint');
   return true; }
 // the swing trail: a ribbon of base/tip samples in WORLD space
-const TRAIL = { n: SABER.trailN, pts: [], geo: new THREE.BufferGeometry() };
-{ const n = TRAIL.n; TRAIL.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+// (build 172, his: "the trails are linear point to point, jagged -- curve them"): the ribbon is drawn through a CATMULL-ROM curve of the samples,
+// TRAIL.sub rows between each pair, so a swing reads as one smooth arc
+const TRAIL = { n: SABER.trailN, sub: 5, pts: [], geo: new THREE.BufferGeometry() };
+{ const n = (TRAIL.n - 1) * TRAIL.sub + 1; TRAIL.rows = n; TRAIL.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage));
   TRAIL.geo.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 2), 1).setUsage(THREE.DynamicDrawUsage));
   TRAIL.geo.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
   const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } TRAIL.geo.setIndex(idx);
@@ -4265,8 +4290,16 @@ function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selec
   const T = TRAIL; if (onS && sp > SABER.trailMin) T.pts.unshift({ t: _sbT.clone(), b: _sbB.clone().lerp(_sbT, .25), age: 0 });
   for (const q of T.pts) q.age += dt; while (T.pts.length > T.n || (T.pts.length && T.pts[T.pts.length - 1].age > .16)) T.pts.pop();
   const P = T.geo.attributes.position.array, A = T.geo.attributes.aA.array;
-  for (let i = 0; i < T.n; i++) { const q = T.pts[Math.min(i, T.pts.length - 1)]; if (!q || T.pts.length < 2) { A[i * 2] = A[i * 2 + 1] = 0; continue; }
-    P.set([q.b.x, q.b.y, q.b.z, q.t.x, q.t.y, q.t.z], i * 6); const a = i < T.pts.length ? Math.max(0, 1 - q.age / .16) * (1 - i / T.n) : 0; A[i * 2] = A[i * 2 + 1] = a * .9; }
+  { const m = T.pts.length, cr = (a, b, c, d, u, out) => { const u2 = u * u, u3 = u2 * u; // Catmull-Rom (uniform)
+      return out.set(.5 * (2 * b.x + (-a.x + c.x) * u + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * u2 + (-a.x + 3 * b.x - 3 * c.x + d.x) * u3),
+        .5 * (2 * b.y + (-a.y + c.y) * u + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * u2 + (-a.y + 3 * b.y - 3 * c.y + d.y) * u3),
+        .5 * (2 * b.z + (-a.z + c.z) * u + (2 * a.z - 5 * b.z + 4 * c.z - d.z) * u2 + (-a.z + 3 * b.z - 3 * c.z + d.z) * u3)); };
+    const pick = i => T.pts[Math.max(0, Math.min(m - 1, i))], _ta = TRAIL._a || (TRAIL._a = new THREE.Vector3()), _tb = TRAIL._b || (TRAIL._b = new THREE.Vector3());
+    for (let r = 0; r < T.rows; r++) { const f = r / T.sub, i = Math.floor(f), u = f - i;
+      if (m < 2 || i >= m - 1) { A[r * 2] = A[r * 2 + 1] = 0; P.set([0, 0, 0, 0, 0, 0], r * 6); continue; }
+      const p0 = pick(i - 1), p1 = pick(i), p2 = pick(i + 1), p3 = pick(i + 2);
+      cr(p0.b, p1.b, p2.b, p3.b, u, _ta); cr(p0.t, p1.t, p2.t, p3.t, u, _tb); P.set([_ta.x, _ta.y, _ta.z, _tb.x, _tb.y, _tb.z], r * 6);
+      const age = p1.age + (p2.age - p1.age) * u, a = Math.max(0, 1 - age / .16) * (1 - f / (T.n - 1)); A[r * 2] = A[r * 2 + 1] = a * .9; } }
   T.geo.attributes.position.needsUpdate = T.geo.attributes.aA.needsUpdate = true;
   // sparks shed off a fast blade
   if (onS && sp > 10 && Math.random() < .6) { const u = rand(.3, 1); spark(_sbB.clone().lerp(_sbT, u), new THREE.Vector3(rand(-1, 1), rand(-.5, 1.5), rand(-1, 1)), rand(.2, .35), rand(.12, .22), Math.floor(rand(0, 4)), [1.8, .6, 1.5], { drag: 3 }); }
