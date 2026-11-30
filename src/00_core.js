@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 177;
+const BUILD = 178;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -111,7 +111,7 @@ function timeMix(k, out) { const D = TIME.P.DAY, E = TIME.P.EVENING, N = TIME.P.
 // ---------------------------------------------------------------- THE FAR MOUNTAINS (Korajin's rule: 2+ layers of big far mountains in every
 // scene, unreachable, with mist at their feet, composed with the sky). Two rings of ridgeline around the camera (inside the far plane), shaded by
 // height (dark peaks, bases melting into the haze) and tinted by the time of day; a band of mist at their feet.
-const FAR = { layers: [{ r: 175, h: 34, col: [0x7d8fb0, 0x8a6a88, 0x101830], k: .55 }, { r: 235, h: 58, col: [0x9fb0cc, 0xa07a98, 0x182444], k: .35 }] };
+const FAR = { layers: [{ r: 288, h: 44, col: [0x7d8fb0, 0x8a6a88, 0x101830], k: .55 }, { r: 296, h: 70, col: [0x9fb0cc, 0xa07a98, 0x182444], k: .35 }] }; // (build 178) pushed back: the far wash behind his mountains
 const farG = new THREE.Group(); scene.add(farG);
 const farMats = [];
 {
@@ -133,8 +133,50 @@ const farMats = [];
     fragmentShader: 'uniform vec3 uFog; varying float vY; void main() { gl_FragColor = vec4(uFog, (1.0 - smoothstep(.0, 1.0, vY)) * .8);\n#include <colorspace_fragment>\n}' }));
   mist.position.y = 2; mist.renderOrder = -1; farG.add(mist); farMats.push([mist.material, null]);
 }
+// HIS KORAJIN MOUNTAINS (build 178, his: "that mountain in the background and the cliff bluffs -- borrow them from the sky meadow; depth layers,
+// parallax, mist"): his Sky Meadow mountain kit (models/environment/mountains: peak_ridge_A / B, cliff_mesa_A) laid in THREE DEPTHS round the
+// camera, inside the far plane: BLUFFS (cliffs + mesas, darkest, least haze), RIDGES, then the HERO PEAK framed straight ahead of the start.
+// Each layer: its own aerial perspective (hazes toward the fog colour, more at the feet), a moonlit form term, tinted for day / evening / night;
+// a MIST band at each layer's feet. PARALLAX: each layer trails the camera at its own rate (the near bluffs lag most), so walking slides them
+// against each other; standing still they settle. ~12 draws.
+const MTN = { file: 'models/environment/mountains/', follow: [1.6, 3.2, 7],
+  rows: [ // [file, node, bearing (rad, 0 = +Z ahead of the start), distance, height, yaw, layer]
+    ['peak_ridge_A', 'mtn_peak_A', 0, 268, 175, 0, 2],
+    ['peak_ridge_B', 'mtn_peak_B', 2.4, 262, 150, .6, 2], ['peak_ridge_B', 'mtn_peak_B', -2.2, 266, 140, -.8, 2],
+    ['peak_ridge_A', 'mtn_ridge_A', -.55, 228, 95, .3, 1], ['peak_ridge_B', 'mtn_ridge_B', .6, 232, 105, -.3, 1], ['peak_ridge_A', 'mtn_ridge_A', 1.5, 226, 90, 1.2, 1],
+    ['peak_ridge_B', 'mtn_ridge_B', 3.0, 230, 100, 2.4, 1], ['peak_ridge_A', 'mtn_ridge_A', -1.6, 224, 92, -1, 1],
+    ['cliff_mesa_A', 'mtn_cliff_A', -.32, 178, 62, .25, 0], ['cliff_mesa_A', 'mtn_cliff_A', .34, 184, 66, -.25, 0], ['cliff_mesa_A', 'mtn_mesa_A', -1.05, 172, 48, .5, 0],
+    ['cliff_mesa_A', 'mtn_mesa_A', 1.1, 176, 52, -.4, 0], ['cliff_mesa_A', 'mtn_cliff_A', 2.0, 180, 58, 1.6, 0], ['cliff_mesa_A', 'mtn_mesa_A', -2.6, 174, 50, -2.2, 0] ],
+  layers: [{ haze: .28, tint: [.62, .6, .7] }, { haze: .5, tint: [.58, .62, .76] }, { haze: .66, tint: [.6, .66, .8] }], y0: -14 };
+const mtnL = [0, 1, 2].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), MTNU = { uFog: { value: new THREE.Color() }, uNight: { value: 0 }, uEve: { value: 0 } };
+function mtnMat(map, L) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...MTNU, uMap: { value: map }, uHaze: { value: L.haze }, uTint: { value: new THREE.Color(...L.tint) }, uY0: { value: MTN.y0 }, uH: { value: 100 } },
+  vertexShader: 'varying vec2 vU; varying vec3 vN; varying float vY; void main() { vU = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uTint; uniform float uHaze, uNight, uEve, uY0, uH; varying vec2 vU; varying vec3 vN; varying float vY;
+    void main() { vec3 t = texture2D(uMap, vU).rgb; vec3 L = normalize(vec3(-.4, .55, -.6)); float lam = .45 + .55 * max(dot(normalize(vN), L), 0.);
+      vec3 day = t * uTint * 1.25 * lam, night = t * vec3(.16, .2, .38) * (.55 + .7 * lam), eve = t * vec3(.85, .5, .6) * lam;
+      vec3 c = mix(mix(day, eve, uEve), night, uNight);
+      float h = clamp((vY - uY0) / uH, 0., 1.), hz = clamp(uHaze + (1. - h) * .45, 0., .94);
+      c = mix(c, uFog, hz); gl_FragColor = vec4(c, 1.);
+      #include <colorspace_fragment>
+    }` }); }
+setTimeout(() => { const files = {}; for (const r of MTN.rows) files[r[0]] = 1; // (after the module has run: gltfLoader is declared in a later part)
+  for (const f in files) gltfLoader.load(MTN.file + f + '.glb?v=' + BUILD, g => { g.scene.updateMatrixWorld(true);
+    for (const [ff, node, bear, dist, ht, yaw, li] of MTN.rows) { if (ff !== f) continue; const src = g.scene.getObjectByName(node); if (!src) continue; let mesh = null; src.traverse(o => { if (!mesh && o.isMesh) mesh = o; }); if (!mesh) continue;
+      const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox(); const bb = geo.boundingBox, sz = bb.getSize(new THREE.Vector3());
+      const k = ht / sz.y; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(k, k, k); geo.computeVertexNormals();
+      const mat = mtnMat(mesh.material.map, MTN.layers[li]); mat.uniforms.uH.value = ht + 14;
+      const m = new THREE.Mesh(geo, mat); m.position.set(Math.sin(bear) * dist, MTN.y0, Math.cos(bear) * dist); m.rotation.y = yaw + bear + Math.PI; m.frustumCulled = false; m.renderOrder = -3; mtnL[li].add(m); } },
+    undefined, e => console.warn('mountains', e)); }, 0);
+{ // the MIST at each layer's feet
+  for (const [r, h, a] of [[200, 34, .75], [248, 46, .7], [285, 60, .65]]) { const mist = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+      uniforms: { uFog: MTNU.uFog, uA: { value: a } }, vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uFog; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uFog, pow(1.0 - vY, 1.6) * uA);\n#include <colorspace_fragment>\n}' }));
+    mist.position.y = MTN.y0 + h / 2 + 2; mist.renderOrder = -2; mist.frustumCulled = false; farG.add(mist); } }
 function farTick() {
   farG.position.set(camera.position.x, 0, camera.position.z);
+  { const dt = player.dtLast || .016; MTNU.uFog.value.copy(scene.fog.color); MTNU.uNight.value = TIME.f; MTNU.uEve.value = TIME.e; // the mountain layers trail the camera (parallax)
+    mtnL.forEach((g, i) => { const k = 1 - Math.exp(-MTN.follow[i] * dt); if (!g.userData.on) { g.position.set(camera.position.x, 0, camera.position.z); g.userData.on = 1; }
+      g.position.x += (camera.position.x - g.position.x) * k; g.position.z += (camera.position.z - g.position.z) * k; }); }
   for (const [m, L] of farMats) { m.uniforms.uFog.value.copy(scene.fog.color);
     if (L) m.uniforms.uCol.value.setHex(L.col[0]).lerp(_c2.setHex(L.col[1]), TIME.e).lerp(_c1.setHex(L.col[2]), TIME.f); }
 }
