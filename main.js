@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 79;
+const BUILD = 80;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -901,7 +901,7 @@ let ringT = 9;
 let shake = 0;
 
 // ---------------------------------------------------------------- explosions
-function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
+function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom') {
   // fireball + smoke + sparks
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
@@ -909,7 +909,8 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false) {
   flash.position.copy(p).y += .6; flash.intensity = 60 * power;
   ring.position.set(p.x, Math.max(.05, groundUnder(p.x, p.z, p.y) + .05), p.z); ringT = 0;
   const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);
-  sfxBoom(power, dCam);
+  { const v = clamp(1.15 - dCam / 45, .2, 1) * Math.min(1.2, power); // the recorded blast by kind (plasma / zap / pop), the synth only until it decodes
+    if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > 1) sfxBoom(power * .5, dCam); }
 
   // carve the voxels
   const touched = new Set(); let spawned = 0;
@@ -1115,6 +1116,7 @@ function updateNightLights(dt) {
   lampGlassMat.emissiveIntensity = .15 + 4.5 * f;
   crystalMat.emissiveIntensity = .35 + 3.2 * f + .4 * Math.sin(clock * 1.3);
   gunLight.intensity = NL.gunI * f * (launcher.visible ? 1 : 0);
+  if (launcher.visible) { launcher.updateMatrixWorld(true); gunLight.position.set(0, .12, .7).applyMatrix4(launcher.matrixWorld); }
   eyeMat.color.setRGB(1 + 2.5 * f, .69 * (1 + 2.5 * f), .19 * (1 + 2.5 * f));
   barrelBand.emissiveIntensity = 1.2 + 2.5 * f;
   _nlc.length = 0;
@@ -1380,7 +1382,7 @@ function updateOrbs(dt) {
     if (O.t > 0) { O.t -= dt; if (O.t <= 0) O.g.visible = true; }
     tickOrb(O.g, clock + O.g.position.x);
     if (O.g.visible && P.pos.distanceTo(_v.copy(O.g.position).setY(O.g.position.y - .9)) < 1.2) {
-      O.g.visible = false; O.t = 25; setCharges(O.kind); sfxPickup();
+      O.g.visible = false; O.t = 25; setCharges(O.kind); if (!sfxSet('powerup', .6)) sfxPickup();
       for (let q = 0; q < 14; q++) puff(O.g.position.clone(), new THREE.Vector3(rand(-3, 3), rand(1, 5), rand(-3, 3)), rand(.3, .6), .1, .02, ORB_KINDS[O.kind].a, ORB_KINDS[O.kind].b, true, 1, 2);
     }
   }
@@ -1388,7 +1390,7 @@ function updateOrbs(dt) {
   for (let i = PULLS.length - 1; i >= 0; i--) { const V = PULLS[i]; V.t -= dt;
     for (const G of golems) if (G.alive) { _a.subVectors(V.p, G.pos).setY(0); const d = _a.length(); if (d < 7 && d > .3) G.vel.addScaledVector(_a.normalize(), 22 * dt * (1 - d / 7)); }
     _a.subVectors(V.p, P.pos).setY(0); { const d = _a.length(); if (d < 6 && d > .5 && !P.kd) P.vel.addScaledVector(_a.normalize(), 9 * dt * (1 - d / 6)); }
-    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
+    if (V.t <= 0) { explode(V.p.clone(), ORB_KINDS.vortex.R, 1.6, 1.8, false, 'zap'); sfxSet('boom', .7, .7, .8); vortexBlast(scene, V.p); PULLS.splice(i, 1); }
   }
   updateFX(dt);
 }
@@ -1407,10 +1409,10 @@ function updateGrenades(dt) {
     if (G.kind && G.kind !== 'bomblet') tickOrb(G.m, clock * 2);
     if (G.fuse <= 0) {
       const q = p.clone().setY(p.y + .2);
-      if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7); plasmaBlast(scene, q); }
+      if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
       else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);
         for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet'); } }
-      else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
+      else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
       else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
       else explode(q, 3.0, 1.2, 1.7);
       scene.remove(G.m); grenades.splice(i, 1);
@@ -1423,7 +1425,10 @@ let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
-const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
+const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
+  // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
+  slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
+  boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], zap: ['k_zap'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -1742,7 +1747,9 @@ const gunLight = new THREE.PointLight(0xdfe8ff, 0, 11, 1.6);
   const bell = new THREE.Mesh(new THREE.CylinderGeometry(.075, .1, .16, 12, 1, true), dark); bell.rotation.x = Math.PI / 2; bell.position.z = -.5;
   launcher.add(tube, head, bulb, grip, sight, bell);
   // a light on the gun (night): exists from boot at intensity 0 so nothing recompiles when it comes on (Korajin's torch rule)
-  gunLight.position.set(0, .12, .7); launcher.add(gunLight);
+  gunLight.position.set(0, .12, .7); scene.add(gunLight); // (build 80: NOT a child of the launcher -- showing / hiding the launcher changed the
+  // scene's light count, which recompiles EVERY shader: his "big hitch every time I take out the rocket launcher". It stays in the scene and
+  // follows the launcher's muzzle each frame)
   launcher.traverse(o => { if (o.isMesh) o.castShadow = true; });
 }
 scene.add(launcher);
@@ -2253,7 +2260,7 @@ function flipStart(d, P = player) { // d: a world direction on the ground (null 
   if (P.aflip && P.aflip.ax === ax && Math.sign(P.aflip.w) === sg && !P.aflip.settle) { P.aflip.w += sg * AFLIP.more; return; } // another flick the same way: more turn
   if (P.aflip && !P.aflip.settle) P.aflip.th = Math.round(P.aflip.th / 6.283) * 6.283; // a new axis starts from upright-ish
   P.aflip = { ax, th: 0, w: sg * AFLIP.rate, settle: 0, tgt: 0, la: null };
-  P.flipT = 9; sfxWhoosh();
+  P.flipT = 9; if (!sfxSet('whoosh', .5, 1.05, 1.25)) sfxWhoosh();
 }
 function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, ground AND blocks
   let top = groundUnder(x, z, y);
@@ -2272,6 +2279,7 @@ function flipStep(dt) {
   else { if (!F.settle) { F.settle = 1; const k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); F.tgt = k * 6.283; }
     const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt); }
 }
+const HARD = { at: -11, big: -24 }; // a landing faster than `at` m/s is HARD (dust + shake + thud), full at `big`
 const SLAM = { v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
 function slamImpact(p) {
   for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < SLAM.R && Math.abs(G.pos.y - p.y) < 1.6) { hurtGolem(G, SLAM.dmg, G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, 7 * (1 - d / SLAM.R) + 3); } }
@@ -2288,7 +2296,7 @@ function slamImpact(p) {
   for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; puff(p.clone().setY(p.y + .15), new THREE.Vector3(Math.sin(a) * rand(5, 8), rand(.3, 1.2), Math.cos(a) * rand(5, 8)), rand(.5, .8), .25, .9, 0xcfc4b0, 0x8a8174, false, .6, 3); }
   for (let q = 0; q < 10; q++) spawnDebris(p.x + rand(-.6, .6), p.y + .1, p.z + rand(-.6, .6), rand(-5, 5), rand(5, 9), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
   ring.position.set(p.x, p.y + .05, p.z); ringT = 0; shake = Math.max(shake, .45);
-  sfxThud(); sfxSet('stone', .8, .6, .8); setTimeout(sfxThud, 60);
+  sfxSet('slam', .75, .85, .95); sfxSet('land', .8, .7, .8); sfxSet('stone', .6, .6, .8); // (his: "a much more dramatic noise")
 }
 function pickHit(sweep) {
   const P = player;
@@ -2310,7 +2318,7 @@ function pickHit(sweep) {
   if (n || hard) {
     for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, 0xffffd0, 0xffa040, true, 1, 1, -10);
     puff(c, new THREE.Vector3(0, .5, 0), .8, .3, 1, 0xbdb3a3, 0x8a8174, false, .6, 2);
-    shake = Math.max(shake, n ? .18 : .1); sfxClink(); if (n) sfxThud();
+    shake = Math.max(shake, n ? .18 : .1); if (!sfxSet('mhit', .55, .9, 1.1)) sfxClink(); if (n) sfxSet('stone', .45, .9, 1.1);
     P.swingT = Math.max(P.swingT - .04, 0); // a tiny hit-stop: the swing hangs on the impact
   }
 }
@@ -2553,7 +2561,7 @@ function gunLights(dt) {
     else if (isLong() && longGun.visible && LONG[w]) { longGun.updateMatrixWorld(true); _gp.copy(LONG[w].muzzle).applyMatrix4(longGun.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
   }
   beam.visible = false; // (build 74: the light moved to her headlamps)
-  const las = on && w === 'rifle' && P.holdUp;
+  const las = false; // (build 80, his: "remove the laser... I don't really like it") -- kept for a gun that might want it
   laserCore.visible = laserHalo.visible = laserDot.visible = las;
   if (las) {
     let L = GLIGHT.laser; for (let d = .3; d < GLIGHT.laser; d += .2) { _lp.copy(_gp).addScaledVector(_gd, d); if (laserTouch(_lp)) { L = d; break; } }
@@ -2739,7 +2747,7 @@ function update(dt) {
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
-    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs > 1) { P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs); P.slideT = SLIDE.dur; P.slideHit = new Set(); sfxWhoosh(); }
+    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs > 1) { P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); }
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
@@ -2759,7 +2767,7 @@ function update(dt) {
     let d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y);
     else if (wish.lengthSq() > .01) d.copy(wish); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false;
+    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false; sfxSet('whoosh', .45, .95, 1.1);
   }
   // THE SLAM (his, build 64: "the slam from Korajin on the right stick when you swipe down in the air"): she drives straight down, the
   // pickaxe raised over her head; on touchdown a shockwave -- golems in SLAM.R take 2 and are thrown, barrels light, a crater opens in
@@ -2831,6 +2839,11 @@ function update(dt) {
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
   else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
+  if (P.grounded && !wasGrounded && !P.kd && (P.lastVy || 0) < HARD.at) { // a HARD LANDING: dust thrown out, a shake, a ground thud, scaled by the drop
+    const k = clamp(((P.lastVy || 0) - HARD.at) / (HARD.big - HARD.at), 0, 1);
+    for (let q = 0; q < 8 + k * 10; q++) { const a = q / (8 + k * 10) * 6.283; puff(P.pos.clone().setY(P.pos.y + .1), new THREE.Vector3(Math.sin(a) * rand(2.5, 5) * (.6 + k), rand(.2, .8), Math.cos(a) * rand(2.5, 5) * (.6 + k)), rand(.45, .75), .2, .7 + k * .5, 0xcfc4b0, 0x8a8174, false, .55, 3); }
+    shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) { ring.position.set(P.pos.x, P.pos.y + .05, P.pos.z); ringT = 0; }
+  }
   if (!P.grounded) P.lastVy = P.vel.y;
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; P.flipPop = false; } else P.air += dt;
   flipStep(dt);
