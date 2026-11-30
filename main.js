@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 105;
+const BUILD = 106;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1768,6 +1768,11 @@ const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
   slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
+  // (build 106, his: "when you shoot rocks or metal or a robot you need bangs, clangs, tins") IMPACTS by surface -- the CC0 "75 breaking / falling / hit
+  // sfx" pack (OpenGameArt) + Korajin's CC0 stone set
+  imp_metal: ['imp_metal_hit_01', 'imp_metal_hit_02', 'imp_metal_hit_03', 'imp_metal_hit_04', 'imp_metal_hit_05', 'imp_metal_hit_06'],
+  imp_rock: ['stone_chip_a', 'stone_chip_b', 'stone_crack_a', 'stone_hit_a', 'stone_hit_b', 'imp_rock_hit_01'], imp_knock: ['stone_knock_a', 'stone_knock_b'],
+  imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
   clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
   boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], zap: ['k_zap'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
@@ -2491,7 +2496,7 @@ const DOWN = { wait: 110, cd: .5, kick: 1.2, pose: .35, launch: 1.1 }; // toned 
 // KNOCKDOWN: Mixamo "Getting Up From Back" lies still until 2.9 s and stands by 6.0 s; "Getting Up From Stomach" lies until 1.9 s and
 // stands by 6.0 s (tools/lyscan.py); the back clip's head points behind him, the stomach clip's ahead (tools/headdir.py) -- which is
 // exactly how a head-first flight lands. Played from the lying frame at `speed`.
-const KD = { tiltMax: 1.9, lift: 7, hip: .95, backFrom: 2.9, bellyFrom: 1.9, to: 6.0, speed: 1.7 };
+const KD = { flatT: .3, tiltMax: 1.9, lift: 7, hip: .95, backFrom: 2.9, bellyFrom: 1.9, to: 6.0, speed: 1.7 };
 KD.backDur = (KD.to - KD.backFrom) / KD.speed; KD.bellyDur = (KD.to - KD.bellyFrom) / KD.speed;
 function kdW() { const d = RECS[charId] && RECS[charId].def.kd; return d || { backFrom: KD.backFrom, backTo: KD.to, bellyFrom: KD.bellyFrom, bellyTo: KD.to, speed: KD.speed }; }
 // SPEED TIERS (her Mixamo set: walk -> jog -> run): the forward leg weight is shared out by speed; stride lengths are metres per cycle
@@ -3211,11 +3216,19 @@ function updateFlash(dt) { flashT -= dt; const on = flashT > 0; muzzleFlash.visi
 // IMPACTS: by what was hit -- stone sparks + grit + a chip sound, a golem a dull thud; loudness falls off with distance
 function impactFx(p, dir, what) {
   const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
-  if (what === 'golem') { for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
+  if (what === 'robot') { // METAL: hot sparks, a bang + a tin ring
+    for (let q = 0; q < 9; q++) puff(p.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .05, .01, 0xffffd0, 0xffa030, true, 1, 1, -12);
+    sfxSet('imp_metal', .6 * v, .9, 1.15); if (Math.random() < .5) sfxSet('ping', .25 * v, 1.1, 1.5); return; }
+  if (what === 'golem') { sfxSet('imp_knock', .5 * v, .85, 1.05); for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
     sfxSet('body', .45 * v, .85, 1.1); sfxSet('stone', .25 * v, 1.1, 1.3); return; }
   for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .2), .04, .01, 0xffffe0, 0xffa040, true, 1, 1, -10);
   puff(p.clone(), dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0)), rand(.5, .8), .12, .45, 0xbdb3a3, 0x8a8174, false, .55, 2.2);
-  sfxSet('stone', (what === 'ground' ? .25 : .38) * v, .95, 1.25);
+  const mat = what === 'barrel' ? 'metal' : what === 'stone' ? 'rock' : String(what).startsWith('block_') ? what.slice(6) : 'ground';
+  if (mat === 'metal') { sfxSet('imp_metal', .5 * v, .9, 1.2); if (Math.random() < .35) sfxSet('ping', .2 * v, 1.2, 1.6); }
+  else if (mat === 'wood') sfxSet('imp_wood', .5 * v, .9, 1.15);
+  else if (mat === 'glass') sfxSet('imp_glass', .45 * v, .95, 1.2);
+  else if (mat === 'rock') sfxSet('imp_rock', .5 * v, .9, 1.2);
+  else sfxSet('stone', .25 * v, .95, 1.25);
 }
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
@@ -3225,15 +3238,20 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
   if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05);
 }
+const _mc = new THREE.Color(), _hsl = {};
+function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold kit = metal, kit stone = rock, flat bricks by their colour
+  if (/^(pj|crate|orange)/.test(cl.fam)) return 'metal'; if (cl.fam !== 'base') return 'rock';
+  _mc.setHex(cl.color).getHSL(_hsl); const hd = _hsl.h * 360;
+  if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
-  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); return 'golem'; }
+  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); return G.robot ? 'robot' : 'golem'; }
   if (p.y <= 0) return 'ground';
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
     const col = cl.color;
     for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10);
-    const sid = cl.sid; removeCell(cl); collapse(new Set([sid])); markHit([sid]);
-    cellsDirty(); return 'block';
+    const sid = cl.sid, mat = cellSurf(cl); removeCell(cl); collapse(new Set([sid])); markHit([sid]);
+    cellsDirty(); return 'block_' + mat;
   }
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .6 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
@@ -3486,6 +3504,9 @@ function update(dt) {
     if (K.ph === 'fly') {
       if (hs > .8) P.yaw = Math.atan2(P.vel.x, P.vel.z) + (K.back ? Math.PI : 0); // HEAD FIRST along the arc
       K.tilt = Math.atan2(hs, P.vel.y);                                          // 0 = upright, PI/2 = flat, past = head-down
+      // (build 106, his: "you land tilted head down... a hitch into the get-up") the last KD.flatT s of the fall eases her FLAT, so she always lands
+      // lying the way the get-up clip starts
+      if (P.vel.y < 0) { const gap = P.pos.y - groundUnder(P.pos.x, P.pos.z, P.pos.y + .5), nr = clamp(1 - gap / Math.max(1e-3, -P.vel.y) / KD.flatT, 0, 1); /* the last KD.flatT s before she hits */ K.tilt += (Math.PI / 2 - K.tilt) * nr * nr * (3 - 2 * nr); }
       if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; K.res = Math.min(K.tilt, KD.tiltMax) - Math.PI / 2; P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25); sfxThud(); }
     } else { const kw = kdW(); if (K.t >= (K.back ? (kw.backTo - kw.backFrom) : (kw.bellyTo - kw.bellyFrom)) / kw.speed) P.kd = null; }
   }
@@ -3507,11 +3528,15 @@ function update(dt) {
       const th = P.aflip.th, h = AFLIP.hip, c = Math.cos(th), sn = Math.sin(th);
       if (P.aflip.ax === 'x') { model.rotation.set(th, 0, 0); model.position.set(0, h - h * c, -h * sn); }
       else { model.rotation.set(0, 0, th); model.position.set(h * sn, h - h * c, 0); }
-    } else if (P.kd && P.kd.ph === 'up' && Math.abs(P.kd.res || 0) > .002) {
+    } else if (P.kd && P.kd.ph === 'up') {
+      // (build 106) THE HAND-OFF: the flight is the FLOAT clip TIPPED flat by code; the get-up clip is already lying, untipped. While the two
+      // cross-fade, the tip goes out exactly as the get-up's weight comes in (w), so the body stays flat through the whole blend -- no jerk, no spin
+      const rc = RECS[charId], nm = P.kd.back ? 'up_back' : 'up_belly', w = rc && rc.W[nm] ? clamp(rc.W[nm].lo, 0, 1) : 1;
+      const th = (P.kd.back ? -1 : 1) * ((P.kd.res || 0) + (1 - w) * Math.PI / 2), h = KD.hip * (1 - .5 * w);
+      if (Math.abs(th) > .002) { model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th)); }
       // (his, build 64: "the get-up doesn't line up with the flight") she landed tipped past flat; that extra tip eases out over ~.25 s
       // while the get-up blends in, instead of vanishing in one frame
-      P.kd.res = damp(P.kd.res, 0, 11, dt); const th = (P.kd.back ? -1 : 1) * P.kd.res, h = KD.hip * .5;
-      model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
+      P.kd.res = damp(P.kd.res, 0, 11, dt);
     }
   }
   const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
