@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=90';
 
-const BUILD = 110;
+const BUILD = 111;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -2821,7 +2821,7 @@ const MEL = { style: 'FISTS', links: 3, window: 1.05, queue: 2, cancel: .14, car
     katana_360h: { beat: 1.4, at: .33, max: 2.8 }, katana_combo3: { beat: 1.9, at: .38, max: 2.8 }, katana_jump_attack: { beat: 1.15, at: .60, max: 3.6 }, katana_spin: { beat: 1.10, at: .60, max: 1.6 } },
   chains: { up: ['katana_spin', 'katana_slash_1', 'katana_combo3'], side: ['katana_360h'], down: ['katana_slash_3', 'katana_down', 'katana_jump_attack'] },
   fist: ['melee_01', 'melee_02', 'melee_03', 'melee_05'], fistWin: { melee_01: [.26, .76, 1], melee_02: [.12, .52, 0], melee_03: [.36, .8, 1], melee_05: [.12, .86, 1] },
-  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5, end: .55, max: 8.5, spin: 'hurricane_kick', spinFrom: .12, spinTo: .78, spinDur: .65 }, dmg: { SWORD: 1.6, FISTS: 1 } };
+  seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, flow: { floor: 2.6, carryMax: 7.5, bleed: .3, beat: 1.4 }, /* flow (build 111): the unarmed set keeps her moving -- floor m/s always, her entry speed up to carryMax, a beat step of `beat` m */ air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5, end: .55, max: 8.5, spin: 'hurricane_kick', spinFrom: .12, spinTo: .78, spinDur: .65 }, dmg: { SWORD: 1.6, FISTS: 1 } };
 try { const v = localStorage.getItem('jax.melee2'); if (v) MEL.style = v; } catch (e) {} // (build 105: a new key -- FISTS is the default now)
 const HST = { t: 0 }; // the hit-stop clock (real seconds left)
 // the LIGHT SWORD: a dark hilt in her fist, a guard, a glowing blade (white core + cyan sheath) along the hand joint's +Y like the pickaxe handle
@@ -2841,10 +2841,12 @@ function swordGlow(dt) { SWORDM.k = damp(SWORDM.k, player.mel ? 1.5 : 1, 10, dt)
 function melPeaks(rec, name) {
   rec.melPk = rec.melPk || {}; if (rec.melPk[name]) return rec.melPk[name];
   const clip = rec.full && rec.full[name]; if (!clip) return (rec.melPk[name] = [.5]);
-  if (!rec.melClone) { rec.melClone = skClone(rec.scene); rec.melMx = new THREE.AnimationMixer(rec.melClone); rec.melClone.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) rec.melHand = o; if (o.isBone && /Hips$/.test(o.name)) rec.melHips = o; }); }
+  if (!rec.melClone) { rec.melClone = skClone(rec.scene); rec.melMx = new THREE.AnimationMixer(rec.melClone); rec.melLimbs = []; rec.melClone.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) rec.melHand = o; if (o.isBone && /Hips$/.test(o.name)) rec.melHips = o; if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.melLimbs.push(o); }); }
+  const limbs = !name.startsWith('katana') ? rec.melLimbs : [rec.melHand]; // (build 111) unarmed: hands AND feet -- a kick's beat is in the foot
   const mx = rec.melMx, a = mx.clipAction(clip); mx.stopAllAction(); a.reset().play(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true;
   const dt = 1 / 30, n = Math.max(3, Math.floor(clip.duration / dt)), v = [], hp = new THREE.Vector3(), hh = new THREE.Vector3(); let prev = null;
-  for (let i = 0; i <= n; i++) { mx.setTime(i * dt); rec.melClone.updateMatrixWorld(true); rec.melHand.getWorldPosition(hp); rec.melHips.getWorldPosition(hh); hp.sub(hh); v.push(prev ? hp.distanceTo(prev) / dt : 0); prev = hp.clone(); }
+  for (let i = 0; i <= n; i++) { mx.setTime(i * dt); rec.melClone.updateMatrixWorld(true); rec.melHips.getWorldPosition(hh); const cur = limbs.map(b => b.getWorldPosition(new THREE.Vector3()).sub(hh));
+    v.push(prev ? Math.max(...cur.map((c, k) => c.distanceTo(prev[k]) / dt)) : 0); prev = cur; }
   const mxv = Math.max(...v), pk = [];
   for (let i = 1; i < v.length - 1; i++) if (v[i] >= v[i - 1] && v[i] > v[i + 1] && v[i] > mxv * .45) { if (pk.length && (i - pk[pk.length - 1]) * dt < .38) { if (v[i] > v[pk[pk.length - 1]]) pk[pk.length - 1] = i; } else pk.push(i); }
   a.stop(); return (rec.melPk[name] = pk.length ? pk.map(i => i * dt / clip.duration) : [.5]);
@@ -2866,13 +2868,15 @@ function meleeGo(flick, aimNow) {
   const dur = air ? (key === 'side' ? MEL.air.spinDur : MEL.air.dur) : C.beat || clamp(len / MEL.rate, MEL.beatMin, MEL.beatMax), at = C.at || (fists ? pk[0] : MEL.at[Math.min(ix, 2)]);
   // heading: where she is aiming / running / facing -- then the magnet
   let h = aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw;
-  const maxD = C.max || 2.2, L = air ? melLock(h, MEL.air.max + MEL.arrive, .9) : melLock(h, Math.max(maxD, MEL.lock.reach) + MEL.arrive, MEL.lock.cone); if (L) h = L.h;
+  let tgtP = null; const maxD = C.max || 2.2, L = air ? melLock(h, MEL.air.max + MEL.arrive, .9) : melLock(h, Math.max(maxD, MEL.lock.reach) + MEL.arrive, MEL.lock.cone); if (L) h = L.h;
   const win = fists ? MEL.fistWin[clip] : null, spend = win ? (win[1] - win[0]) * dur : dur * .725 * (L ? MEL.lock.front : 1);
   const want = L ? clamp(L.d - MEL.arrive, 0, Math.max(maxD, MEL.lock.reach)) : win && win[2] ? 3.2 : MEL.free;
   const span0 = air && key === 'side' ? MEL.air.spinFrom : 0, span = air ? (key === 'side' ? MEL.air.spinTo - MEL.air.spinFrom : MEL.air.end) : 1;
   const vAir = Math.max(L ? clamp((L.d - MEL.arrive) / (dur * .725), 0, MEL.maxV) : 0, MEL.air.v);
   P.mel = { clip, len, dur, span0, span, t: 0, u: 0, h, ix, key, at: air ? .35 : at, v: air ? vAir : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win: air ? null : win, pk: air ? [] : pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
     fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)] };
+  if (L) { let bd = 1e9; for (const T of melTargets()) { const dd = Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z); if (Math.abs(dd - L.d) < bd) { bd = Math.abs(dd - L.d); tgtP = T.p; } } P.mel.tgt = tgtP; }
+  P.mel.v0 = Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)); if (fists && !air) P.mel.segI = 0; // (build 111) FLOW: her speed in, along the strike
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
   if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
 }
@@ -2881,7 +2885,7 @@ function meleeTick(dt) {
   m.t += dt; m.u = m.t / m.dur;
   // a LURCH before every later beat: re-aim at the nearest target and close on it
   if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
-    const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
+    const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : m.win ? MEL.flow.beat : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
   if (m.u >= m.at * MEL.from) melSweep(m);
   const cut = P.melQn > 0 && m.u >= Math.min(.95, m.at + MEL.cancel);
   if (m.u >= 1 || cut || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
@@ -2889,7 +2893,10 @@ function meleeTick(dt) {
 function meleeVel(dt) {
   const P = player, m = P.mel; let v = 0;
   if (m.air) { v = m.v; P.vel.y = -MEL.air.drop; }
-  else if (m.win) { const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e); }
+  else if (m.win) { // (build 111, his: "they stop her momentum... it needs to carry forward and end on forward momentum")
+    const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e);
+    v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, MEL.flow.carryMax)) * (1 - MEL.flow.bleed * m.u)); // the momentum she came in with, bleeding a little, never to a stop
+    if (m.lock && m.tgt) { const d = Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z); if (d < MEL.arrive) v = Math.min(v, MEL.flow.floor * .4); } } // ...but she never runs THROUGH the one she is hitting
   else { const arr = m.lock ? MEL.lock.front : 1, uu = clamp(m.u / arr, 0, 1); v = uu >= 1 ? 0 : (uu < MEL.carry ? 1 : 1 - (uu - MEL.carry) / (1 - MEL.carry)) * m.v; }
   if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
   P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
