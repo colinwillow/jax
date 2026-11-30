@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 153;
+const BUILD = 154;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1885,16 +1885,31 @@ function kasaHurt(K, dmg, push, at) {
   K.hp -= dmg * (shield ? .5 : 1); K.flash = .15; push.y = 0; if (push.lengthSq() > .01) K.vel.addScaledVector(push.normalize(), 3);
   sfxSet(shield ? 'clang' : 'imp_metal', .5, .8, 1); if (K.hp <= 0) kasaDie(K, push);
 }
+function kasaCuts(body) { // the body's triangles in 6 chunks: 3 sectors round its vertical axis x top / bottom (cached on the geometry)
+  const g = body.geometry; if (g.userData.cuts) return g.userData.cuts; g.computeBoundingBox(); const bb = g.boundingBox, cy = (bb.min.y + bb.max.y) / 2;
+  const pos = g.attributes.position, uv = g.attributes.uv, idx = g.index ? g.index.array : [...Array(pos.count).keys()], P = [...Array(6)].map(() => []), U = [...Array(6)].map(() => []);
+  for (let t = 0; t < idx.length; t += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { x += pos.getX(idx[t + k]); y += pos.getY(idx[t + k]); z += pos.getZ(idx[t + k]); }
+    const sec = Math.floor(((Math.atan2(z, x) + Math.PI) / (2 * Math.PI)) * 3) % 3, b = sec + (y / 3 > cy ? 3 : 0);
+    for (let k = 0; k < 3; k++) { const v = idx[t + k]; P[b].push(pos.getX(v), pos.getY(v), pos.getZ(v)); if (uv) U[b].push(uv.getX(v), uv.getY(v)); } }
+  return (g.userData.cuts = P.map((p, b) => { if (!p.length) return null; const n = new THREE.BufferGeometry(); n.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (uv) n.setAttribute('uv', new THREE.Float32BufferAttribute(U[b], 2)); n.computeVertexNormals(); return n; }).filter(Boolean)); }
 function kasaDie(K, push) {
   K.alive = false; K.G.alive = false; powerBurst(K.root.position.clone().setY(K.root.position.y + 1.4), POWER.per.kasa); const i = golems.indexOf(K.G); if (i >= 0) golems.splice(i, 1);
   const c = K.root.position.clone().setY(K.root.position.y + .55 * KASA.S);
   for (let q = 0; q < 26; q++) puff(c, new THREE.Vector3(rand(-1, 1), rand(-.4, 1.2), rand(-1, 1)).multiplyScalar(rand(3, 8)), rand(.4, .8), .5, 1.6, 0xe0fff4, 0x20e0a0, true, .95, 2.2);
   flash.color.setHex(0x40ffc0); flash.position.copy(c); flash.intensity = 50; shake = Math.max(shake, .35); sfxSet('plasmaHit', .8, .7, .85); sfxSet('boom', .5, .9, 1.05);
-  // every piece left flies apart: re-parented to the scene (world transform kept), each with its own velocity + tumble
-  K.dead = []; K.root.updateMatrixWorld(true);
-  for (const o of [K.body, ...K.rocks.filter(r => r.alive).map(r => r.m), ...K.cloth, ...K.flames.map(f => f.m)]) { if (!o) continue;
-    scene.attach(o); const p = o.position, d = p.clone().sub(c); d.y = Math.max(d.y, 0); const sp = o === K.body ? 1.5 : rand(4, 8);
-    K.dead.push({ o, v: d.normalize().multiplyScalar(sp).add(new THREE.Vector3(0, rand(2, 5), 0)), w: new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), t: 0, flame: K.flames.some(f => f.m === o) }); }
+  // (build 154, his: "the first flying enemy does the same thing -- it needs to blow into pieces"): the BODY (one mesh) is CUT into chunks
+  // (its triangles by sector round its axis x top / bottom, once per model -- kasaCuts) and every chunk, rock, ribbon and banner flies off
+  // spinning, lands, then sinks / fizzles / dusts like the robot parts; the flames burst into green sparks.
+  K.root.updateMatrixWorld(true); const flingK = (geo, mat, wm, k) => { geo.computeBoundingBox(); const ctr = geo.boundingBox.getCenter(new THREE.Vector3());
+      const g2 = geo.clone(); g2.translate(-ctr.x, -ctr.y, -ctr.z); const m = new THREE.Mesh(g2, mat); m.castShadow = true;
+      wm.clone().multiply(new THREE.Matrix4().makeTranslation(ctr.x, ctr.y, ctr.z)).decompose(m.position, m.quaternion, m.scale); scene.add(m);
+      const d = m.position.clone().sub(c); d.y = Math.max(d.y, 0) + .3; d.normalize();
+      robotBits.push({ o: m, v: d.multiplyScalar(rand(4, 9) * k).add(new THREE.Vector3(push.x * 3, rand(2, 6), push.z * 3)), w: new THREE.Vector3(rand(-8, 8), rand(-6, 6), rand(-8, 8)), t: 0, small: 1 }); };
+  if (K.body) for (const geo of kasaCuts(K.body)) flingK(geo, K.body.material, K.body.matrixWorld, 1);
+  for (const R of K.rocks) if (R.alive) flingK(R.m.geometry, R.m.material, R.m.matrixWorld, 1.2);
+  for (const o of K.cloth) flingK(o.geometry, o.material, o.matrixWorld, .7);
+  for (const F of K.flames) { const p = F.m.getWorldPosition(new THREE.Vector3()); for (let q = 0; q < 8; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.4, .7), rand(.2, .4), 4 + Math.floor(rand(0, 4)), [.5, 1.8, 1], { drag: 2 }); }
+  K.dead = [];
   scene.remove(K.root); K.deadT = 0; dropCore(c.clone()); // (build 141) the Kasa drops the crystal core (the robot drops the green)
 }
 function kasaBolt(K) {
@@ -1905,13 +1920,7 @@ const _kq = new THREE.Quaternion(), _ke = new THREE.Euler();
 function updateKasas(dt) {
   const P = player;
   for (let i = kasas.length - 1; i >= 0; i--) { const K = kasas[i];
-    if (!K.alive) { K.deadT += dt; for (const D of K.dead) { D.t += dt; const o = D.o, gy = groundUnder(o.position.x, o.position.z, o.position.y + 1) + .15;
-        if (D.flame) { o.scale.multiplyScalar(Math.exp(-3 * dt)); o.position.y += dt; continue; }
-        D.v.y -= GRAV * .6 * dt; o.position.addScaledVector(D.v, dt); if (o.position.y < gy) { o.position.y = gy; D.v.multiplyScalar(.4); D.v.y = Math.abs(D.v.y) * .3; D.w.multiplyScalar(.5); }
-        o.rotation.x += D.w.x * dt; o.rotation.y += D.w.y * dt; o.rotation.z += D.w.z * dt;
-        if (K.deadT > 3) o.position.y -= dt * .6; }
-      if (K.deadT > 5) { for (const D of K.dead) scene.remove(D.o); kasas.splice(i, 1); const h = K.home; setTimeout(() => { if (!selecting) spawnKasa(h[0], h[1]); }, KASA.respawn * 1000); }
-      continue; }
+    if (!K.alive) { K.deadT += dt; if (K.deadT > .5) { kasas.splice(i, 1); const h = K.home; setTimeout(() => { if (!selecting) spawnKasa(h[0], h[1]); }, KASA.respawn * 1000); } continue; }
     K.t += dt; K.U.t.value = K.t; const r = K.root.position, S = KASA.S;
     const dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < KASA.see && !selecting;
     // drift: close in to `far`, back off inside `near`, circle a little in between; float at `hover` over the ground, bobbing
