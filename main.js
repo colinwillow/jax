@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 146;
+const BUILD = 147;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1242,9 +1242,9 @@ function hurtGolem(G, dmg, push, at) {
   else { G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false; }
   if (G.hp > 0) { sfxThud(); return; }
   // SHATTER: the golem comes apart into its own stone blocks
-  if (G.mech) { G.alive = false; mechBlowApart(G, push); scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
+  if (G.mech) { G.alive = false; powerBurst(G.pos.clone().setY(G.pos.y + .9), POWER.per.fodder); mechBlowApart(G, push); scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
     if (G.home) setTimeout(() => { if (!selecting) { const N = addGolem(G.home[0], G.home[1], 1.5); N.home = G.home; } }, GOLEM.respawn * 1000); return; }
-  G.alive = false; scene.remove(G.m);
+  G.alive = false; scene.remove(G.m); powerBurst(G.pos.clone().setY(G.pos.y + .9), POWER.per.fodder);
   for (let i = 0; i < 18; i++) spawnDebris(G.pos.x + rand(-.35, .35), G.pos.y + rand(.2, 1.3), G.pos.z + rand(-.35, .35),
     push.x * rand(2, 6) + rand(-3, 3), rand(3, 9), push.z * rand(2, 6) + rand(-3, 3), pickOf(Math.random, [0x8d877d, 0x9a948a, 0x7d776e, 0x5f8a3c]), rand(.15, .35), rand(2.5, 4.5), 9);
   for (let i = 0; i < 6; i++) puff(G.pos.clone().setY(G.pos.y + .7), new THREE.Vector3(rand(-2, 2), rand(.5, 2.5), rand(-2, 2)), rand(.5, .9), .3, 1, 0xbdb3a3, 0x8a8174, false, .55, 2);
@@ -1516,6 +1516,28 @@ function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'fle
   // the grace blink
   if (model && P.grace > 0 && !P.down) { model.visible = Math.floor(P.grace * 14) % 2 !== 0; P.blink = true; } else if (model && P.blink) { model.visible = true; P.blink = false; }
 }
+// POWER (build 147, his: "the loop should be about POWER -- you're a robot, when you kill the robots you suck up their power"): every kill
+// bursts POWER MOTES (spark-sheet glints) that hang a beat, then stream into her chest; each one that lands adds to POWER (the counter
+// under the HP bar pulses, a soft chime, her glow flashes). What POWER buys is still his call -- for now it is the score the loop grows on.
+const POWER = { n: 0, motes: [], per: { fodder: 3, wasp: 2, kasa: 12, robot: 60 } };
+const powEl = document.createElement('div');
+powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:800 12px/1 system-ui,sans-serif;letter-spacing:.12em;color:#ff7ad0;text-shadow:0 0 6px #ff2aa8,0 1px 2px #000;transition:transform .12s';
+document.body.appendChild(powEl);
+function powDraw(kick) { powEl.textContent = '⚡ POWER ' + POWER.n; if (kick) { powEl.style.transform = 'translateX(-50%) scale(1.25)'; setTimeout(() => { powEl.style.transform = 'translateX(-50%)'; }, 110); } }
+function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill gives bigger motes)
+  const n = Math.min(14, amt), each = amt / n;
+  for (let i = 0; i < n; i++) POWER.motes.push({ p: p.clone().add(new THREE.Vector3(rand(-.4, .4), rand(0, .8), rand(-.4, .4))), v: new THREE.Vector3(rand(-4, 4), rand(2, 6), rand(-4, 4)), t: -i * .03, amt: each, big: amt > 20 });
+}
+function powerTick(dt) { const P = player, chest = _v.set(P.pos.x, P.pos.y + 1.1, P.pos.z);
+  { const want = selecting ? 'none' : 'block'; if (powEl.style.display !== want) { powEl.style.display = want; powDraw(); } }
+  for (let i = POWER.motes.length - 1; i >= 0; i--) { const M = POWER.motes[i]; M.t += dt; if (M.t < 0) continue;
+    if (M.t < .35) { M.v.multiplyScalar(Math.exp(-4 * dt)); M.v.y -= 4 * dt; } // the burst hangs a beat
+    else { const to = chest.clone().sub(M.p), d = to.length(), sp = 6 + (M.t - .35) * 30; M.v.lerp(to.normalize().multiplyScalar(sp), 1 - Math.exp(-8 * dt)); // then streams in, faster and faster
+      if (d < .5 || M.t > 3) { POWER.motes.splice(i, 1); POWER.n += Math.round(M.amt) || 1; powDraw(true); if (Math.random() < .5) sfxSet('ui', .25, 1.6, 2); continue; } }
+    M.p.addScaledVector(M.v, dt);
+    spark(M.p, M.v.clone().multiplyScalar(-.08), .22, M.big ? .55 : .38, Math.random() < .5 ? Math.floor(rand(0, 4)) : 4 + Math.floor(rand(0, 4)), [1.9, .7, 1.6], { drag: 3, spin: rand(-3, 3) });
+  }
+}
 // SPARKS (build 138, his: "generate a sprite sheet, could be kind of cool"): textures/spark_sheet.webp -- a hand-painted 4x4 sheet
 // (gpt-image-2, prompt in tools/spark_sheet_prompt.json): row 0 star glints, 1 rising wisps, 2 crystal flecks, 3 plasma ribbons, small to big.
 // One Points cloud (one draw), additive; each spark picks its cell, size, tint, spin, and fades in / out.
@@ -1626,7 +1648,7 @@ function updateCores(dt) { const P = player; pickLightTick();
       if (!sfxSet('powerup', .8)) sfxPickup(); shake = Math.max(shake, .2); } }
 }
 function robotDie(R, push) {
-  if (!R.alive) return; R.alive = false; R.G.alive = false; const i = golems.indexOf(R.G); if (i >= 0) golems.splice(i, 1);
+  if (!R.alive) return; R.alive = false; R.G.alive = false; powerBurst(R.root.position.clone().setY(R.root.position.y + ROBOT.S * .55), POWER.per.robot); const i = golems.indexOf(R.G); if (i >= 0) golems.splice(i, 1);
   for (const k of Object.keys(R.sec)) { R.sec[k].off = true; for (const pc of R.sec[k].parts) if (pc.alive) robotPiece(R, k, pc, new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); if (R.sec[k].frame) R.sec[k].frame.visible = false; }
   const c = R.root.position.clone().setY(R.root.position.y + ROBOT.S * .55); explode(c, 4.5, 1.8, 1, true, 'boom', 'robot'); dropGreen(c.clone()); // (build 141, his: the POWER OF GREEN comes out of the robot)
   if (R.fists) for (const sd of ['L', 'R']) { const F = R.fists[sd]; if (F) { scene.remove(F.j); scene.remove(F.fl); } }
@@ -1864,7 +1886,7 @@ function kasaHurt(K, dmg, push, at) {
   sfxSet(shield ? 'clang' : 'imp_metal', .5, .8, 1); if (K.hp <= 0) kasaDie(K, push);
 }
 function kasaDie(K, push) {
-  K.alive = false; K.G.alive = false; const i = golems.indexOf(K.G); if (i >= 0) golems.splice(i, 1);
+  K.alive = false; K.G.alive = false; powerBurst(K.root.position.clone().setY(K.root.position.y + 1.4), POWER.per.kasa); const i = golems.indexOf(K.G); if (i >= 0) golems.splice(i, 1);
   const c = K.root.position.clone().setY(K.root.position.y + .55 * KASA.S);
   for (let q = 0; q < 26; q++) puff(c, new THREE.Vector3(rand(-1, 1), rand(-.4, 1.2), rand(-1, 1)).multiplyScalar(rand(3, 8)), rand(.4, .8), .5, 1.6, 0xe0fff4, 0x20e0a0, true, .95, 2.2);
   flash.color.setHex(0x40ffc0); flash.position.copy(c); flash.intensity = 50; shake = Math.max(shake, .35); sfxSet('plasmaHit', .8, .7, .85); sfxSet('boom', .5, .9, 1.05);
@@ -1960,7 +1982,7 @@ function waspHurt(W, dmg, push) {
   sfxSet('mhit', .45, 1.2, 1.4); if (W.hp <= 0) waspDie(W, push || new THREE.Vector3());
 }
 function waspDie(W, push) {
-  W.alive = false; W.G.alive = false; const i = golems.indexOf(W.G); if (i >= 0) golems.splice(i, 1);
+  W.alive = false; W.G.alive = false; powerBurst(W.root.position, POWER.per.wasp); const i = golems.indexOf(W.G); if (i >= 0) golems.splice(i, 1);
   const c = W.root.position.clone().setY(W.root.position.y + .3);
   for (let q = 0; q < 16; q++) puff(c, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)), rand(.3, .55), .18, .5, 0xfff080, 0xc08a10, false, .9, 2.5, -6); // ichor
   for (let q = 0; q < 10; q++) puff(c, new THREE.Vector3(rand(-6, 6), rand(0, 5), rand(-6, 6)), rand(.2, .35), .1, .02, 0xffffff, 0xffd040, true, 1, 1.5, -10);
@@ -2483,13 +2505,20 @@ function grenadeAim(dt, aimNow) {
     if (ok && throwReq.z === 1 && wasShown) { // the pad came off: throw exactly where the (smoothed) arc was showing
       nadeTarget.set(P.pos.x + nadeOff.x, nadeY, P.pos.z + nadeOff.y); // exactly the landing the guide showed
       P.yaw = Math.atan2(nadeOff.x, nadeOff.y);
+    } else if (ok && throwReq.z === 2) { // (build 147) the QUICK TOSS: along the swipe (screen direction), onto the nearest enemy within 30 deg + 22 m that way, else 11 m out
+      const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).setY(0).normalize(); let best = null, bs = 0;
+      for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < 2 || d > 22) continue;
+        const c = (dx * dir.x + dz * dir.z) / d; if (c > .866 && c / d > bs) { bs = c / d; best = G; } }
+      if (best) nadeTarget.set(best.pos.x, groundUnder(best.pos.x, best.pos.z, best.pos.y + 1), best.pos.z);
+      else { nadeTarget.set(P.pos.x + dir.x * 11, 0, P.pos.z + dir.z * 11); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50); }
+      P.yaw = Math.atan2(nadeTarget.x - P.pos.x, nadeTarget.z - P.pos.z);
     } else if (ok && throwReq.z === 1) { // a quick release that never showed an arc: from the stick
       const m = clamp((Math.hypot(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
       const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).normalize();
       P.yaw = Math.atan2(dir.x, dir.z);
       nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
     }
-    if (ok) { P.throwT = 0; P.nadePend = nadeTarget.clone(); nadeCd = .6; sfxWhoosh(); } // released at the throw's release frame (updateThrow)
+    if (ok) { P.throwT = 0; P.nadePend = nadeTarget.clone(); nadeCd = throwReq.z === 2 ? .38 : .6; sfxWhoosh(); } // released at the throw's release frame (updateThrow)
     throwReq.set(0, 0, 0);
   }
 }
@@ -2724,6 +2753,16 @@ wbtn.addEventListener('pointerup', wslEnd); wbtn.addEventListener('pointercancel
 // THE SWAP: he reaches back over his shoulder (Mixamo "Grabbing Rifle From Behind The Shoulder", .38 -> 1.0 s: the hand behind the
 // shoulder, measured with tools/throwscan.py), the weapon changes at the top of the reach, and the arm plays back -- ~.6 s, upper body
 const SWAP = { from: .38, peak: 1.0, speed: 2.0 }; SWAP.half = (SWAP.peak - SWAP.from) / SWAP.speed;
+// THE BOMB BUTTON (build 147, his: "a designated button to arm your bombs... pop them out real fast, throw, put them away"): left of the rack's
+// foot. Tap = bombs OUT (she remembers the gun she had); tap again = that gun back. With bombs out: SWIPE the right stick = quick toss, HOLD = aim.
+const bombBtn = document.createElement('div'); bombBtn.id = 'bombbtn';
+bombBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="11" cy="14" r="7" fill="#ffd0ee"/><path d="M15 8l3-3M17 3l1 2M20 4l-2 1M20 7l-2-1" stroke="#ffd0ee" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 74px);bottom:calc(env(safe-area-inset-bottom) + 34%);width:50px;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;background:rgba(10,14,10,.3);border:1px solid rgba(255,255,255,.3);z-index:6;touch-action:none';
+document.body.appendChild(bombBtn); let bombPrev = 0;
+bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const gi = WEAPONS.indexOf('grenade');
+  if (weapon() === 'grenade') swapTo(bombPrev); else { bombPrev = ((wpn % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; swapTo(gi); } });
+function bombBtnTick() { const on = weapon() === 'grenade', want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
+  const bg = on ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg; }
 function swapTo(i) {
   if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); return; }
   player.swapT = 0; player.swapTo = i;
@@ -2787,6 +2826,7 @@ function onUp(e) {
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && Math.hypot(player.vel.x, player.vel.z) > RUN * SLIDE.minSpeed) input.slide = true; // running + swipe DOWN = the SLIDE TACKLE
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
     else if (side === 'R' && weapon() === 'grenade' && nadeShown && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
+    else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
     else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
@@ -4617,7 +4657,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -4823,7 +4863,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
