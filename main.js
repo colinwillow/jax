@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 123;
+const BUILD = 124;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1224,7 +1224,7 @@ function hurtGolem(G, dmg, push, at) {
 //   charge with an aiming line that LOCKS .25 s before the shot, so a sidestep dodges it) -- ROCKET FIST between fistMin and fistMax (the fist
 //   flies at her, digs into the ground with a blast, waits, flies back and re-attaches). It registers in `golems` as a proxy (G.robot), so every
 //   bullet / rocket / blast / melee hit already reaches it; hurtGolem routes the blow to the section nearest the hit.
-const ROBOT = { file: './models/robot_01.glb', S: 4.5, hp: 40, speed: 6.4, turn: 3.4, see: 42, punchR: 4.8, jumpMin: 8, jumpMax: 15, cdJump: 5.5, fps: 12, crush: 40, stuck: .45, glow: { kC: 2.8, vC: .6, kM: 1.6, vM: .78, kP: 0 }, stepped: false, ts: { jump: 1.7, punch: 1.25, swipe: 1.2, run: 1.05 }, laserMin: 8, laserMax: 30, fistMin: 9, fistMax: 22,
+const ROBOT = { file: './models/robot_01.glb', S: 4.5, hp: 40, speed: 6.4, turn: 3.4, see: 42, punchR: 4.8, jumpMin: 8, jumpMax: 15, cdJump: 5.5, fps: 12, crush: 40, stuck: .45, stance: .42, glow: { kC: 2.8, vC: .6, kM: 1.6, vM: .78, kP: 0 }, stepped: false, ts: { jump: 1.7, punch: 1.25, swipe: 1.2, run: 1.05 }, laserMin: 8, laserMax: 30, fistMin: 9, fistMax: 22,
   cdPunch: 2.0, cdLaser: 4.2, cdFist: 6, stride: 2.5, armBreak: .5, chestDie: .5, pieceHp: .7, legKeep: .45, frameHp: { sh: 3, el: 3, wr: 2, head: 4, chest: 7 }, frameK: .62, // (build 107) a part flies off after pieceHp x its size; an arm section goes when armBreak of it is shot away
   spawn: [-16, -12], respawn: 20,
   // joints in MODEL units (the file is 1 m tall, +Z forward)
@@ -1265,6 +1265,12 @@ function robotRig(R) {
   R.root.updateMatrixWorld(true); const hy = bone('Hips').getWorldPosition(new THREE.Vector3()).y - R.root.position.y;
   RS.scale.setScalar(ROBOT.joints.pelvis[1] * ROBOT.S / Math.max(.01, hy)); R.root.updateMatrixWorld(true);
   for (const sec in ROBOBONE) { const b = bone(ROBOBONE[sec]); if (b && R.J[sec]) b.attach(R.J[sec]); }
+  // (build 124, his: "his legs are too close together -- when he runs they intersect; widen the stance") the mutant's hip joints are much narrower
+  // than the robot's hips: push both THIGH joints out sideways by ROBOT.stance m (in world, converted to the hips' own frame -- only the Hips has a
+  // position track, so the offset holds), and the legs + feet hanging under them move out with them
+  { const hl = bone('LeftUpLeg'), hr = bone('RightUpLeg'), hips = bone('Hips'); if (hl && hr && hips) { R.root.updateMatrixWorld(true);
+      const wl = hl.getWorldPosition(new THREE.Vector3()), wr = hr.getWorldPosition(new THREE.Vector3()), side = wl.clone().sub(wr).normalize(), hs = hips.getWorldScale(new THREE.Vector3()).x;
+      for (const [b, sg] of [[hl, 1], [hr, -1]]) { const w = b.getWorldPosition(new THREE.Vector3()).addScaledVector(side, sg * ROBOT.stance), loc = b.parent.worldToLocal(w); b.position.copy(loc); } } }
   R.feet = [bone('LeftFoot'), bone('RightFoot')]; R.fst = [1, 1]; R.by = 0; R.bv = 0; R.animT = 0;
 }
 const ROBOLINK = [['pelvis', 'chest'], ['chest', 'head'], ['chest', 'shL'], ['shL', 'elL'], ['chest', 'shR'], ['shR', 'elR'], /* (build 123: no forearm-to-fist link -- the fist is its own rocket) */ ['pelvis', 'hipL'], ['hipL', 'knL'], ['knL', 'anL'], ['pelvis', 'hipR'], ['hipR', 'knR'], ['knR', 'anR']];
