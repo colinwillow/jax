@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 169;
+const BUILD = 170;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1841,6 +1841,17 @@ function bootFx(dt) { // the BOOT JETS: a little flame + sparks out of each sole
     if (Math.random() < .9 * k) puff(_bf, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.12, .2), .09, .02, 0xffd8f4, 0xff3ab0, true, 1, 3);
     if (Math.random() < .35 * k) spark(_bf, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.2, .3), rand(.1, .18), Math.floor(rand(0, 4)), [1.9, .7, 1.6], { drag: 3 }); }
   if (!P.bootSnd) { P.bootSnd = 1; sfxSet('whoosh', .18 * k + .08, 1.7, 2); } }
+// THE LANDING MARKER (build 170, his: "I need a way to see what I'm going to land on -- the shadows aren't doing it"): a soft dark blob + a
+// cyan ring on whatever is under her (blocks, platforms, decks, the ground), shown in the air; the ring tightens and brightens as she nears it.
+const LANDM = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uK; varying vec2 vU; void main() { float r = length(vU - .5) * 2.; float blob = (1. - smoothstep(.0, .55, r)) * .55;
+      float rr = .62 + .3 * (1. - uK); float ring = smoothstep(.05, .0, abs(r - rr)) ;
+      vec3 c = mix(vec3(0.), vec3(.3, 1.6, 2.2), ring); gl_FragColor = vec4(c, max(blob, ring * (.35 + .55 * uK))); }` }));
+  m.geometry.rotateX(-Math.PI / 2); m.renderOrder = 4; m.frustumCulled = false; scene.add(m); return m; })();
+function landTick() { const P = player, air = !P.grounded && !selecting && !P.kd; LANDM.visible = air; if (!air) return;
+  const top = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), h = P.pos.y - top; LANDM.position.set(P.pos.x, top + .03, P.pos.z);
+  LANDM.material.uniforms.uK.value = clamp(1 - h / 6, 0, 1); LANDM.scale.setScalar(.8 + Math.min(h, 8) * .06); }
 function powerTick(dt) { const P = player, chest = _v.set(P.pos.x, P.pos.y + 1.1, P.pos.z);
   { const want = selecting ? 'none' : 'block'; if (powEl.style.display !== want) { powEl.style.display = want; powDraw(); } }
   for (let i = POWER.motes.length - 1; i >= 0; i--) { const M = POWER.motes[i]; M.t += dt; if (M.t < 0) continue;
@@ -2466,8 +2477,14 @@ function mechSkin(G) { // swap a golem's stone body for MECH-02
   const P = MECH2.piv, S = MECH2.S, rig = {};
   for (const k of ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) rig[k] = new THREE.Group();
   const inv = new THREE.Matrix4(), sc = new THREE.Matrix4().makeScale(S, S, S);
-  MECH2.glb.scene.traverse(o => { if (!o.isMesh) return; const k = o.userData.grp, pv = P[k], m = new THREE.Mesh(o.geometry, o.material);
-    m.castShadow = true; m.userData.shKeep = 1; inv.makeTranslation(-pv[0], -pv[1], -pv[2]).multiply(sc).multiply(o.userData.wm); m.matrix.copy(inv); m.matrix.decompose(m.position, m.quaternion, m.scale); rig[k].add(m); });
+  // (build 170, his: "1412 draws, it's getting slow"): each mech was 87 meshes (~20 mechs = ~1700 draws). Now the pieces are MERGED once per
+  // body part (6 shared geometries, MECH2.parts) and every mech draws 6 meshes; the separate pieces (MECH2.pieces) are only made when it blows apart
+  if (!MECH2.parts) { MECH2.parts = {}; MECH2.pieces = {}; const lists = {};
+    MECH2.glb.scene.traverse(o => { if (!o.isMesh) return; const k = o.userData.grp, pv = P[k]; MECH2.mat = o.material;
+      const m4 = new THREE.Matrix4().makeTranslation(-pv[0], -pv[1], -pv[2]).multiply(sc).multiply(o.userData.wm);
+      (MECH2.pieces[k] = MECH2.pieces[k] || []).push({ geo: o.geometry, m4 }); (lists[k] = lists[k] || []).push(o.geometry.clone().applyMatrix4(m4)); });
+    for (const k in lists) MECH2.parts[k] = mergeGeometries(lists[k].map(g => g.index ? g.toNonIndexed() : g)); }
+  for (const k in MECH2.parts) { const m = new THREE.Mesh(MECH2.parts[k], MECH2.mat); m.castShadow = true; m.userData.shKeep = 1; m.userData.mechPart = k; rig[k].add(m); }
   for (const c of [...G.m.children]) G.m.remove(c);
   G.m.add(rig.torso, rig.legL, rig.legR); for (const k of ['head', 'armL', 'armR']) rig.torso.add(rig[k]);
   for (const k in rig) { const pv = P[k], par = ['head', 'armL', 'armR'].includes(k) ? P.torso : [0, 0, 0]; rig[k].position.set(pv[0] - par[0], pv[1] - par[1], pv[2] - par[2]); }
@@ -2475,8 +2492,10 @@ function mechSkin(G) { // swap a golem's stone body for MECH-02
 }
 function mechBlowApart(G, push) { // every piece flies off on its own
   G.m.updateMatrixWorld(true); const c = G.pos.clone().setY(G.pos.y + .8);
-  const parts = []; G.m.traverse(o => { if (o.isMesh) parts.push(o); });
-  for (const o of parts) { scene.attach(o); const d = o.getWorldPosition(new THREE.Vector3()).sub(c); d.y = Math.max(0, d.y) + .4; d.normalize();
+  const parts = []; // (build 170) the merged parts break back into their real pieces here
+  for (const k in G.rig) { const R = G.rig[k]; R.updateMatrixWorld(true); for (const pc of MECH2.pieces[k] || []) { const o = new THREE.Mesh(pc.geo, MECH2.mat); o.castShadow = true;
+      R.matrixWorld.clone().multiply(pc.m4).decompose(o.position, o.quaternion, o.scale); scene.add(o); parts.push(o); } }
+  for (const o of parts) { const d = o.getWorldPosition(new THREE.Vector3()).sub(c); d.y = Math.max(0, d.y) + .4; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(3, 8)).add(new THREE.Vector3(push.x * 3, rand(2, 5), push.z * 3)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); }
   for (let q = 0; q < 18; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(1, 7), rand(-6, 6)), rand(.4, .7), rand(.3, .6), 8 + Math.floor(rand(0, 4)), [1.8, .6, 1.4], { drag: 2, rise: -6 });
   explode(c, 1.6, .8, .6, false, 'plasma'); sfxSet('clang', .6, .8, 1); sfxSet('imp_metal', .6, .8, 1);
@@ -5208,7 +5227,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateSky(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateSky(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
