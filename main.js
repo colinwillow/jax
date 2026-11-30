@@ -11,7 +11,7 @@ import { cbox, kitMats } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=63';
 
-const BUILD = 78;
+const BUILD = 79;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1846,7 +1846,11 @@ function loadChar(def) {
     // the spine bones the code twists after the clips (chest-to-aim, aim fix, down-shot bend, breath): their REST, put back every frame
     // before the mixer runs (his, build 66: "my torso started spinning 360 over and over" -- a twist added onto last frame's twist whenever
     // the clips left a spine bone unwritten for a moment; now nothing can accumulate)
-    // (build 69: it came back -- the arm IK and the tabard ribbons also turn bones after the clips; now EVERY bone is put back)
+    // THE REAL CAUSE (build 79, measured on the title screen): three.js's mixer only WRITES a bone when its mixed value CHANGED since the
+    // last frame. A still pose (his RPG stance) is written once and then never again -- so build 69's reset-to-REST each frame dropped her
+    // arms into the T-pose (and before that, with no reset, the code's chest twists piled onto an unwritten spine: the spin). Now each
+    // frame starts from the pose the CLIPS produced last frame (saved right after the mixer): if the mixer writes, its values win; if it
+    // skips, the right pose is already there. Procedural twists can never accumulate, nothing can fall to rest.
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     rec.mixer = new THREE.AnimationMixer(rec.scene);
@@ -2008,7 +2012,7 @@ stage.add(launcher); // the launcher starts on the stage with him
 
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
-const SEL = { yaw: .42 }; // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
+const SEL = { yaw: .87 }; // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 let selIdx = 0;
 try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
@@ -2162,9 +2166,10 @@ function animate(dt, moveLocal, speed01) {
     else if (n === 'float' || n === 'float_back' || n === 'float_belly') t = (t + dt * AIR.floatSpeed) % d;
     A.lo.time = A.up.time = t;
   }
-  if (rc && rc.spineRest) for (const [b, q, p] of rc.spineRest) { b.quaternion.copy(q); b.position.copy(p); }
+  if (rc && rc.spineRest) for (const [b, q, p] of rc.spineRest) { b.quaternion.copy(q); b.position.copy(p); } // last frame's CLIP pose (see loadChar)
   if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
   mixer.update(0);
+  if (rc && rc.spineRest) for (const e of rc.spineRest) { e[1].copy(e[0].quaternion); e[2].copy(e[0].position); } // remember the clip pose, before any procedural edit
   if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);
     rc.spine.rotateX(br * .4); spine2.rotateX(br * .6); rc.spine.updateMatrixWorld(true); }
   // CHEST TO THE AIM (build 33): Mixamo's "running strafe" clips turn the HIPS ~77 deg into the run, and the rifle torso only takes part
