@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 143;
+const BUILD = 144;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -622,7 +622,7 @@ function buildLevel() {
   for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
   addBarrel(6, -27.6, 2); // on the slice's tier
   for (const G of [...golems]) removeGolem(G);
-  for (const [x, z] of GOLEM_HOME) { const G = addGolem(x, z, 0); G.home = [x, z]; }
+  for (const [x, z] of GOLEM_HOME) { if (quietAt(x, z)) continue; const G = addGolem(x, z, 0); G.home = [x, z]; }
   for (const L of [...LAMPS]) if (L.home) removeLamp(L);
   for (const [x, z] of LAMP_HOME) addLamp(x, z).home = 1;
   for (const C of [...CRYSTALS]) if (C.home) removeCrystals(C);
@@ -861,7 +861,7 @@ function genChunk(cx, cz) {
   if (R() < .15) { const [a, c] = slots[15]; addJetPickup(x0 + 4 + a * 8, z0 + 4 + c * 8); }
   if (themeName === 'ruins' || themeName === 'forest' || R() < .25) { const [a, c] = slots[(n + 10) % 16]; addCrystals(x0 + 4 + a * 8 - 2, z0 + 4 + c * 8 - 2); }
   for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + 4 + a * 8 + 3, z0 + 4 + c * 8 + 3); }
-  const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; addGolem(x0 + 4 + a * 8 + between(R, -2, 2), z0 + 4 + c * 8 + between(R, -2, 2), 1.2 + g2 * .4); }
+  const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; if (quietAt(x0 + 4 + a * 8, z0 + 4 + c * 8)) continue; addGolem(x0 + 4 + a * 8 + between(R, -2, 2), z0 + 4 + c * 8 + between(R, -2, 2), 1.2 + g2 * .4); }
   recording = false; CUR = null;
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
   cellsDirty();
@@ -1176,7 +1176,11 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
 // Stone body + head + arms + stubby feet, glowing orange eyes. They wander, spot him inside GOLEM.see m, waddle after him and SHOVE
 // him when close. 3 HP: a blast is 3 (dead), a pickaxe hit 1. They die by SHATTERING into their own stone blocks. Home golems drop
 // back out of the sky GOLEM.respawn s later; chunk golems come and go with their chunk.
-const GOLEM = { space: .95, hp: 3, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
+// (build 144, his: "it's mayhem -- I start out and get my ass kicked... you've gotta go FIND it; the big robot could be a boss"): nothing
+// hostile spawns within QUIET.r m of her start; the robot lives far off as a boss; the Kasas + wasps out past the quiet ring.
+const QUIET = { r: 38 };
+const quietAt = (x, z) => Math.hypot(x - SLICE.spawn[0], z - SLICE.spawn[2]) < QUIET.r;
+const GOLEM = { space: .95, hp: 2, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
 const GOLEM_HOME = [[-8, -12], [12, -12], [-18, 4], [16, 4], [2, 20], [-3, -27], [4.5, -27.5]]; // the last two guard the slice's tier
 const golems = [];
 // THE GOLEM, detail pass (build 117, his: "make them a little more interesting, in line with the game") -- same size, same eyes + scowl: bevelled
@@ -1234,7 +1238,8 @@ function hurtGolem(G, dmg, push, at) {
   if (!G.alive || G.drop > 0) return;
   G.hp -= dmg; G.flash = .15; G.flinch = 1; G.flinchDir = Math.atan2(push.x, push.z) - G.yaw;
   push.y = 0; if (push.lengthSq() > .01) push.normalize();
-  G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false;
+  if (G.mech) G.vel.addScaledVector(push, 2.5); // (build 144, his: "the bouncy thing") a mech staggers, it does not pop up
+  else { G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false; }
   if (G.hp > 0) { sfxThud(); return; }
   // SHATTER: the golem comes apart into its own stone blocks
   if (G.mech) { G.alive = false; mechBlowApart(G, push); scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
@@ -1261,7 +1266,7 @@ function hurtGolem(G, dmg, push, at) {
 //   bullet / rocket / blast / melee hit already reaches it; hurtGolem routes the blow to the section nearest the hit.
 const ROBOT = { file: './models/robot_01.glb', S: 4.5, hp: 40, speed: 6.4, turn: 3.4, see: 42, punchR: 4.8, jumpMin: 8, jumpMax: 15, cdJump: 5.5, fps: 12, crush: 40, stuck: .45, stance: .42, glow: { kC: 2.8, vC: .6, kM: 1.6, vM: .78, kP: 0 }, stepped: false, ts: { jump: 1.7, punch: 1.25, swipe: 1.2, run: 1.05 }, laserMin: 8, laserMax: 30, fistMin: 9, fistMax: 22,
   cdPunch: 2.0, cdLaser: 4.2, cdFist: 6, stride: 2.5, armBreak: .5, chestDie: .5, pieceHp: .7, legKeep: .45, frameHp: { sh: 3, el: 3, wr: 2, head: 4, chest: 7 }, frameK: .62, // (build 107) a part flies off after pieceHp x its size; an arm section goes when armBreak of it is shot away
-  spawn: [-16, -12], respawn: 20,
+  spawn: [-12, 78], respawn: 45, // (build 144) the BOSS: far from her start (was [-16, -12])
   // joints in MODEL units (the file is 1 m tall, +Z forward)
   joints: { pelvis: [0, .47, 0], chest: [0, .56, 0], head: [0, .78, 0], shL: [.27, .72, -.03], elL: [.33, .56, -.03], wrL: [.37, .41, .06], hipL: [.13, .45, .03], knL: [.15, .22, .05], anL: [.16, .08, .02] },
   parent: { pelvis: 'root', chest: 'pelvis', head: 'chest', shL: 'chest', elL: 'shL', wrL: 'elL', hipL: 'pelvis', knL: 'hipL', anL: 'knL' },
@@ -1811,9 +1816,9 @@ function golemBlocked(x, y, z) { overlaps(x - GOLEM.half, y + .05, z - GOLEM.hal
 // nearest) -- while half or more still orbit, the body takes HALF damage (the tactic: strip the rocks, then the body). ATTACK: the eye
 // flares, then it throws a green FLAME WISP that homes slowly on her (shoot it down, or dodge); a hit knocks her back. Death: every piece
 // left flies apart, tumbles, lands and sinks; a green burst.
-const KASA = { file: './models/enemies/enemy_01_parts.glb', S: 2.6, hover: 2.4, hp: 12, rockHp: 2, see: 28, near: 8, far: 14, speed: 2.4,
+const KASA = { file: './models/enemies/enemy_01_parts.glb', S: 2.6, hover: 2.4, hp: 6, rockHp: 1, see: 28, near: 8, far: 14, speed: 2.4,
   orbit: .55, fireEvery: [2.8, 4.2], flare: .6, bolt: { v: 7.5, turn: 1.6, life: 4.5, r: .7, push: 9 }, respawn: 25, sway: .035,
-  homes: [[-6, 18], [22, -14]] };
+  homes: [[-26, 46], [44, 12]] }; // (build 144) out past the quiet ring
 let KASAGLB = null; const kasas = [], kbolts = [];
 function kasaClothMat(base, U) { // the body material + a sway down the cloth (weight = how far below its pivot the vertex hangs)
   const m = base.clone(); m.onBeforeCompile = sh => { sh.uniforms.uKT = U.t; sh.uniforms.uLag = U.lag;
@@ -1932,8 +1937,8 @@ function kasaShot(p) { // bulletHit: a shot that meets a wisp pops it
 // A SWARM enemy (FLOW FIRST: fodder you cut through): 2 hits. They hover 2.5-4 m up and CIRCLE her at 6-9 m, buzzing; ONE at a time
 // (WASP.slots) takes a turn: the abdomen curls under, the wings scream, a short wind-up, then it DIVES at her stinger-first; a miss
 // overshoots and climbs back. Death: the wings snap off and flutter down, the body tumbles to the ground with a burst of yellow ichor.
-const WASP = { file: './models/enemies/enemy_wasp_rig.glb', S: 1.9, hp: 2, ring: [6, 9], fly: [2.6, 4], speed: 7, dive: 17, wind: .55, cd: [1.6, 3.4],
-  slots: 1, push: 8, flapHz: 14, respawn: 18, swarms: [[10, 22, 3], [-24, 6, 3]] };
+const WASP = { file: './models/enemies/enemy_wasp_rig.glb', S: 1.9, hp: 1, ring: [6, 9], fly: [2.6, 4], speed: 7, dive: 17, wind: .55, cd: [1.6, 3.4],
+  slots: 1, push: 8, flapHz: 14, respawn: 18, swarms: [[34, 32, 3], [-42, 22, 3]] }; // (build 144) out past the quiet ring
 let WASPGLB = null; const wasps = [];
 function spawnWasp(x, z, home) {
   if (!WASPGLB) { gltfLoader.load(WASP.file + '?v=' + BUILD, g => { WASPGLB = g; spawnWasp(x, z, home); }, undefined, e => console.warn('wasp', e)); return; }
@@ -2095,7 +2100,8 @@ setTimeout(() => gltfLoader.load(MECH2.file + '?v=' + BUILD, g => { MECH2.glb = 
   g.scene.updateMatrixWorld(true); const seen = new Set();
   g.scene.traverse(o => { if (!o.isMesh) return; o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
     o.userData.grp = c.y > .82 ? 'head' : (c.y < .3 || (c.y < .5 && Math.abs(c.x) < .2)) ? (c.x > 0 ? 'legL' : 'legR') : Math.abs(c.x) > .2 ? (c.x > 0 ? 'armL' : 'armR') : 'torso';
-    o.userData.wm = o.matrixWorld.clone();
+    const gc = o.geometry.boundingBox.getCenter(new THREE.Vector3()); o.geometry = o.geometry.clone(); o.geometry.translate(-gc.x, -gc.y, -gc.z); o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
+    o.userData.wm = o.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(gc.x, gc.y, gc.z)); // (build 144) each piece pivots on its OWN centre: a flying piece lands ON the ground, not its origin
     if (!seen.has(o.material)) { seen.add(o.material); glowPatch(o.material, { kC: 2.2, vC: .45, kM: 1.4, vM: .5 }); } });
   for (const G of golems) if (G.alive && !G.robot && !G.kasa && !G.wasp && !G.mech) mechSkin(G);
 }, undefined, e => console.warn('mech02', e)), 0); // (after the module has run: gltfLoader is declared further down)
@@ -2157,8 +2163,9 @@ function updateGolems(dt) {
     G.vel.y -= 24 * dt;
     // move, sliding on walls; a low block is hopped
     const nx = G.pos.x + G.vel.x * dt, nz = G.pos.z + G.vel.z * dt;
-    if (!golemBlocked(nx, G.pos.y, G.pos.z)) G.pos.x = nx; else if (G.grounded && !golemBlocked(nx, G.pos.y + .6, G.pos.z)) G.vel.y = 6; else { G.vel.x = 0; G.wdir += 2; }
-    if (!golemBlocked(G.pos.x, G.pos.y, nz)) G.pos.z = nz; else if (G.grounded && !golemBlocked(G.pos.x, G.pos.y + .6, nz)) G.vel.y = 6; else { G.vel.z = 0; G.wdir += 2; }
+    const hop = G.mech ? 0 : 6; // (build 144) mechs do not hop: blocked = they turn and go round
+    if (!golemBlocked(nx, G.pos.y, G.pos.z)) G.pos.x = nx; else if (hop && G.grounded && !golemBlocked(nx, G.pos.y + .6, G.pos.z)) G.vel.y = hop; else { G.vel.x = 0; G.wdir += 2; }
+    if (!golemBlocked(G.pos.x, G.pos.y, nz)) G.pos.z = nz; else if (hop && G.grounded && !golemBlocked(G.pos.x, G.pos.y + .6, nz)) G.vel.y = hop; else { G.vel.z = 0; G.wdir += 2; }
     G.pos.y += G.vel.y * dt;
     const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y + .3);
     let top = floor; overlaps(G.pos.x - GOLEM.half, G.pos.y, G.pos.z - GOLEM.half, G.pos.x + GOLEM.half, G.pos.y + .5, G.pos.z + GOLEM.half, GOV);
