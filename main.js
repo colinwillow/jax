@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=116';
 
-const BUILD = 130;
+const BUILD = 131;
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -1080,7 +1080,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom')
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
   for (let i = 0; i < 18; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, 0xffffd0, 0xff8020, true, 1, 1.5, -12);
-  flash.position.copy(p).y += .6; flash.intensity = 60 * power;
+  flash.color.setHex(0xffa040); flash.position.copy(p).y += .6; flash.intensity = 60 * power;
   ring.position.set(p.x, Math.max(.05, groundUnder(p.x, p.z, p.y) + .05), p.z); ringT = 0;
   const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);
   { const v = clamp(1.15 - dCam / 45, .2, 1) * Math.min(1.2, power); // the recorded blast by kind (plasma / zap / pop), the synth only until it decodes
@@ -3072,13 +3072,19 @@ function flipStep(dt) {
     const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt); }
 }
 const HARD = { at: -11, big: -24 }; // a landing faster than `at` m/s is HARD (dust + shake + thud), full at `big`
-const SLAM = { v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
-function slamImpact(p) {
-  for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < SLAM.R + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
-  for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < SLAM.R && Math.abs(G.pos.y - p.y) < 1.6) { hurtGolem(G, SLAM.dmg, G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, 7 * (1 - d / SLAM.R) + 3); } }
-  for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < SLAM.R) b.fuse = rand(.15, .35);
+const SLAM = { lowH: 2.5, highH: 16, v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
+// THE HEIGHT SLAM (his, build 131: "the higher you slam from the more powerful... earth shattering... a hefty plasma ripple, not a 2-D
+// ring, particles like the bombs, linked to the height"): `k` = 0 at SLAM.lowH m of drop, 1 at SLAM.highH (a jetpack / bazooka-jump height).
+// It scales the reach, the crater, the damage, the shake, the sound, and the PLASMA: a low ground ripple of glowing plasma running out in
+// two waves, a burst column, sparks, rock chunks and a flash -- the 2-D ring is gone. `SLAMFX` holds the colours (a future custom-slam slot).
+const SLAMFX = { core: 0xe0fbff, edge: 0x30d8ff, hot: 0xff5ad8, dust: [0xcfc4b0, 0x8a8174] };
+function slamImpact(p, h = 1) {
+  const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
+  for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < RR + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
+  for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
+  for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < RR) b.fuse = rand(.15, .35);
   // the crater: the blocks under and around her feet
-  const touched = new Set(), R = SLAM.crater;
+  const touched = new Set(), R = SLAM.crater * (1 + k * .9);
   for (let i = Math.floor((p.x - R) / CELL); i <= Math.floor((p.x + R) / CELL); i++) for (let k = Math.floor((p.z - R) / CELL); k <= Math.floor((p.z + R) / CELL); k++)
     for (let j = Math.max(0, Math.floor((p.y - .9) / CELL)); j <= Math.floor((p.y + .3) / CELL); j++) {
       const cl = cells.get(key(i, j, k)); if (!cl) continue; const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
@@ -3086,10 +3092,23 @@ function slamImpact(p) {
       touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10, cl.fam); removeCell(cl);
     }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
-  for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; puff(p.clone().setY(p.y + .15), new THREE.Vector3(Math.sin(a) * rand(5, 8), rand(.3, 1.2), Math.cos(a) * rand(5, 8)), rand(.5, .8), .25, .9, 0xcfc4b0, 0x8a8174, false, .6, 3); }
-  for (let q = 0; q < 10; q++) spawnDebris(p.x + rand(-.6, .6), p.y + .1, p.z + rand(-.6, .6), rand(-5, 5), rand(5, 9), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
-  ring.position.set(p.x, p.y + .05, p.z); ringT = 0; shake = Math.max(shake, .45);
-  sfxSet('slam', .75, .85, .95); sfxSet('land', .8, .7, .8); sfxSet('stone', .6, .6, .8); // (his: "a much more dramatic noise")
+  const F = SLAMFX, g = p.clone().setY(p.y + .12);
+  // the dust skirt (as before, wider with height)
+  const nd = 14 + Math.round(k * 10); for (let q = 0; q < nd; q++) { const a = q / nd * 6.283 + rand(-.1, .1), sp = rand(5, 8) * (1 + k * .8); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(.3, 1.2), Math.cos(a) * sp), rand(.5, .9) * (1 + k * .5), .25, .9 + k, F.dust[0], F.dust[1], false, .6, 3); }
+  // the PLASMA RIPPLE: two waves of glowing blobs skimming out along the ground (the second slower + hotter), sized with height
+  for (const [n, sp0, life, hot] of [[16 + Math.round(k * 16), 7 + k * 9, .45 + k * .3, false], [k > .15 ? 12 + Math.round(k * 12) : 0, 4 + k * 5, .6 + k * .4, true]])
+    for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.08, .08), sp = sp0 * rand(.85, 1.15);
+      puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .5 + k), Math.cos(a) * sp), life * rand(.8, 1.2), .35 + k * .3, .9 + k * 1.4, F.core, hot ? F.hot : F.edge, true, .9, 2.2); }
+  // the burst column + the core flash-ball of plasma (big slams only)
+  const nc = Math.round(k * 14); for (let q = 0; q < nc; q++) puff(g, new THREE.Vector3(rand(-1.2, 1.2), rand(5, 12) * (.5 + k * .7), rand(-1.2, 1.2)), rand(.35, .7), .6, 1.6 + k * 1.4, F.core, F.hot, true, .85, 2.5);
+  // sparks
+  const ns = 10 + Math.round(k * 22); for (let q = 0; q < ns; q++) puff(g, new THREE.Vector3(rand(-1, 1), rand(.4, 1.6), rand(-1, 1)).multiplyScalar(rand(7, 15) * (.7 + k * .6)), rand(.25, .55), .15, .04, 0xffffff, F.edge, true, 1, 1.5, -14);
+  // rock chunks
+  const nr = 10 + Math.round(k * 14); for (let q = 0; q < nr; q++) spawnDebris(p.x + rand(-.6, .6), p.y + .1, p.z + rand(-.6, .6), rand(-5, 5) * (1 + k), rand(5, 9) * (1 + k * .6), rand(-5, 5) * (1 + k), jitter(0x5f4a30, .08), rand(.1, .25) * (1 + k * .6), rand(1.5, 3), 12);
+  flash.color.setHex(F.edge); flash.position.copy(p).y += .8; flash.intensity = 25 + k * 90;
+  shake = Math.max(shake, .45 + k * .7);
+  sfxSet('slam', .75 + k * .25, .85 - k * .25, .95 - k * .25); sfxSet('land', .8, .7, .8); sfxSet('stone', .6 + k * .4, .6 - k * .15, .8 - k * .2); // (his: "a much more dramatic noise")
+  if (k > .35) sfxSet('boom', .45 + k * .45, .75, .9); // a big drop adds a deep blast under it
 }
 function pickHit(sweep) {
   const P = player;
@@ -3293,10 +3312,19 @@ const backJet = jetModel(); backJet.visible = false; scene.add(backJet);
 // its Spine2 to her Spine2 and it fits"): mounted INSIDE her Spine2 bone at the inverse of its own Spine2's rest transform, so the two Spine2s coincide and it
 // rides her torso. It FLEXES, subtly (hard surface): the wings fold at rest and spread + flutter while the jet fires; both main jets tilt up moving forward and
 // split opposite in a turn; the Disc spins; the green glows + pulses (harder on thrust); the flame comes out of the main jets' tips.
-const JETPK = { gltf: null, root: null, on: rec => null, flex: { wing: .28, flutter: .05, jetFwd: .22, jetTurn: .3 }, pulse: { value: 1 }, k: 0, mount: null };
+// build 131 (his: "take the animation off the jetpack, it animates weird"): the bones stay at rest -- no wing / jet / disc motion. It keeps
+// its GLOW (the green band), breathing gently and brighter while it fires. The level PICKUPS now use his model too (chunk pickups were still
+// built from the old procedural one) with a stronger glow of their own (`pickK`) so they read from across the level.
+const JETPK = { gltf: null, root: null, glowK: 3.6, pickK: 6, pulse: { value: 1 }, pickPulse: { value: 1 }, k: 0, mount: null, pickMats: new Map() };
 gltfLoader.load('./models/jetpack.glb?v=' + BUILD, g => { JETPK.gltf = g;
-  for (const J of jetPickups) { const c = skClone(g.scene); jetGlow(c); c.scale.setScalar(1.3); J.m.clear(); J.m.add(c); } }, undefined, e => console.warn('jetpack', e));
-function jetGlow(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .5, pulse: JETPK.pulse }); } }); }
+  for (const J of jetPickups) jetPickupModel(J.m); }, undefined, e => console.warn('jetpack', e));
+const _jetPatched = new WeakSet();
+function jetGlow(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (!_jetPatched.has(m)) { _jetPatched.add(m); glowPatch(m, { kC: JETPK.glowK, vC: .5, pulse: JETPK.pulse }); } } }); }
+function jetPickupModel(m) { // swap a pickup's stand-in for his model, on its own brighter-glowing material copies
+  const c = skClone(JETPK.gltf.scene);
+  c.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; o.material = [].concat(o.material).map(mt => { let q = JETPK.pickMats.get(mt);
+    if (!q) { q = mt.clone(); glowPatch(q, { kC: JETPK.pickK, vC: .5, pulse: JETPK.pickPulse }); JETPK.pickMats.set(mt, q); } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
+  c.scale.setScalar(1.25); m.clear(); m.add(c); }
 function jetMount(rec) { // (re)mount on the current character's Spine2
   if (!JETPK.gltf || !rec || !rec.spine2 || JETPK.mount === rec) return; if (JETPK.root) JETPK.root.parent && JETPK.root.parent.remove(JETPK.root);
   const sc = skClone(JETPK.gltf.scene); jetGlow(sc); sc.updateMatrixWorld(true); const sp = sc.getObjectByName('mixamorig_Spine2');
@@ -3313,31 +3341,21 @@ const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(1, 0, 0);
 function jetFlex(dt, has) {
   const P = player, rec = RECS[charId]; jetMount(rec); if (!JETPK.root) return false;
   JETPK.root.visible = has && !selecting; if (!JETPK.root.visible) return true;
-  const B = JETPK.B, F = JETPK.flex, on = JET.on ? 1 : 0; JETPK.k = damp(JETPK.k, on, 6, dt); const k = JETPK.k;
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = clamp((P.vel.x * fx + P.vel.z * fz) / RUN, -1, 1);
-  const yr = Math.atan2(Math.sin(P.yaw - (JETPK.py ?? P.yaw)), Math.cos(P.yaw - (JETPK.py ?? P.yaw))) / Math.max(dt, 1e-3); JETPK.py = P.yaw; JETPK.turn = damp(JETPK.turn || 0, clamp(yr / 4, -1, 1), 6, dt);
-  JETPK.fwd = damp(JETPK.fwd || 0, fwd, 5, dt);
-  const wing = F.wing * k + Math.sin(clock * 1.6) * .02 + Math.sin(clock * 22) * F.flutter * k;
-  if (B.wing_l) B.wing_l.quaternion.copy(B.rest.wing_l).multiply(_jq.setFromAxisAngle(_jx, wing));
-  if (B.wing_r) B.wing_r.quaternion.copy(B.rest.wing_r).multiply(_jq.setFromAxisAngle(_jx, wing));
-  const jl = JETPK.fwd * F.jetFwd + JETPK.turn * F.jetTurn, jr = JETPK.fwd * F.jetFwd - JETPK.turn * F.jetTurn;
-  if (B.main_jet_l) B.main_jet_l.quaternion.copy(B.rest.main_jet_l).multiply(_jq.setFromAxisAngle(_jx, jl));
-  if (B.main_jet_r) B.main_jet_r.quaternion.copy(B.rest.main_jet_r).multiply(_jq.setFromAxisAngle(_jx, jr));
-  if (B.disc) B.disc.quaternion.copy(B.discQ).multiply(_jq.setFromAxisAngle(B.discAx, clock * (1.6 + k * 4)));
-  JETPK.pulse.value = .55 + .45 * Math.sin(clock * (3 + k * 7)) * (.6 + .4 * k) + k * .8;
+  const on = JET.on ? 1 : 0; JETPK.k = damp(JETPK.k, on, 6, dt); const k = JETPK.k;
+  JETPK.pulse.value = .8 + .2 * Math.sin(clock * 2.2) + k * .9;
   return true;
 }
 const jetPickups = [];
 const padMat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false });
 function addJetPickup(x, z) {
   const y = groundUnder(x, z, 50);
-  const m = jetModel(); m.position.set(x, y + 1.1, z); m.scale.setScalar(1.4); scene.add(m);
+  const m = jetModel(); if (JETPK.gltf) jetPickupModel(m); m.position.set(x, y + 1.1, z); m.scale.setScalar(1.4); scene.add(m);
   const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .04, z); scene.add(ring);
   const J = { m, ring, y, t: 0, taken: -1 }; jetPickups.push(J); if (CUR) CUR.pickups.push(J);
 }
 for (const [x, z] of [[3, -2], [-14, 27], [20, 0], [24, 26]]) addJetPickup(x, z);
 function updateJet(dt) {
-  const P = player;
+  const P = player; JETPK.pickPulse.value = .85 + .3 * Math.sin(clock * 2.6);
   for (const J of jetPickups) {
     J.t += dt;
     if (J.taken >= 0) { J.taken -= dt; if (J.taken < 0) { J.m.visible = J.ring.visible = true; } continue; }
@@ -3806,7 +3824,7 @@ function update(dt) {
   // 'slam') is compressed so its blow lands on the predicted touchdown, then plays its follow-through on the ground
   if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) {
     const h = Math.max(.3, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)), tf = (-SLAM.v + Math.sqrt(SLAM.v * SLAM.v + 2 * GRAV * h)) / GRAV;
-    P.slam = { t: 0, T: SLAM.hang + tf }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); } }
+    P.slam = { t: 0, T: SLAM.hang + tf, h }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); } }
   if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); }
   P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
@@ -3867,7 +3885,7 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
-  if (P.grounded && P.slam) { P.slam = false; slamImpact(P.pos.clone());
+  if (P.grounded && P.slam) { const sh = P.slam.h; P.slam = false; slamImpact(P.pos.clone(), sh);
     if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
   else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
