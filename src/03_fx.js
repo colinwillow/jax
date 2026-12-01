@@ -1,7 +1,15 @@
 // ---------------------------------------------------------------- debris
 const MAXDEB = 1400;
 const debMat = new THREE.MeshStandardMaterial({ roughness: .9 }); blockPaint(debMat, 'blockpaint-deb'); // (build 185, his: "the bricks lose their stone shader when they fall")
-const debMesh = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(1, 1, 1)), debMat, MAXDEB);
+// (build 390, his: "100% perfect square cube boxes, not even bevelled"): every debris / chunk piece is ONE shared CHIPPED geometry -- a unit box whose
+// corners are cut in (each by its own amount) and whose edge midpoints dip a little, flat-shaded, so it reads as a broken stone, not a cube; each
+// piece also gets its own non-uniform scale (d.sc: slabs, bars, lumps) and spin. Same instanced meshes, same draws; the painted family materials keep their uv.
+const CHIPGEO = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), P = g.attributes.position, h = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = (Math.abs(x) > .49) + (Math.abs(y) > .49) + (Math.abs(z) > .49);
+    if (n < 2) continue; const k = n === 3 ? .1 + .16 * h(x, y, z) : .03 + .05 * h(x, y, z);   // a corner is chipped deep, an edge midpoint shallow
+    P.setXYZ(i, x * (1 - k * 2 * (Math.abs(x) > .49)), y * (1 - k * 2 * (Math.abs(y) > .49)), z * (1 - k * 2 * (Math.abs(z) > .49))); }
+  const q = g.toNonIndexed(); q.computeVertexNormals(); return q; })();
+const debMesh = new THREE.InstancedMesh(bevTag(CHIPGEO.clone()), debMat, MAXDEB);
 debMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXDEB * 3), 3);
 debMesh.castShadow = true; debMesh.receiveShadow = true; debMesh.frustumCulled = false; debMesh.count = 0;
 debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -12,12 +20,13 @@ let debHead = 0;
 // KIT / neon block draw with THAT family's own painted material (FAMDEB, one instanced mesh per family, made on first use) -- not the flat-colour one
 const FAMDEB = {};
 function famDeb(fam) { if (!fam || fam === 'base') return null; if (FAMDEB[fam]) return FAMDEB[fam]; const src = famMesh(fam); if (!src) return null;
-  const m = new THREE.InstancedMesh(fam.startsWith('crate') ? src.geometry : bevTag(new THREE.BoxGeometry(1, 1, 1)), src.material, 400); m.count = 0; m.castShadow = true; m.frustumCulled = false;
+  const m = new THREE.InstancedMesh(fam.startsWith('crate') ? src.geometry : bevTag(CHIPGEO.clone()), src.material, 400); m.count = 0; m.castShadow = true; m.frustumCulled = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3).fill(1), 3); m.userData.n = 0; m.userData.k = fam.startsWith('crate') ? 1 / (CELL * .985) : 1; scene.add(m); return FAMDEB[fam] = m; }
 function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = null) {
   if (RPH.on && size >= RPH.min && !GF.local) { const r = rphSpawn(x, y, z, vx, vy, vz, color, size, life, spin, fam); if (r) return r; } /* (build 383) PHYSICS: RAPIER -- a real rigid body (02c) */
   const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
-    w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false, fm: famDeb(fam) };
+    w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false, fm: famDeb(fam),
+    sc: fam && fam.startsWith('crate') ? null : new THREE.Vector3(rand(.7, 1.15), rand(.55, 1.05), rand(.7, 1.15)) }; /* (build 390) its own shape */
   if (debris.length < MAXDEB) debris.push(d); else { const old = debris[debHead]; if (old && old.piled) pileAdd(old, -1); debris[debHead] = d; debHead = (debHead + 1) % MAXDEB; }
   return d; /* (build 250) the voxel sandbox tags its chips (02b) */
 }
@@ -71,7 +80,7 @@ function updateDebris(dt) {
       _dq.setFromEuler(_e.set(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.q.premultiply(_dq);
     }
     const fade = Math.min(1, (d.life - d.age) / .6);
-    _s.setScalar(d.size * fade); if (d.rest && fade < 1) d.p.y -= d.size * .6 * dt / .6; /* (build 387) and sinks as it shrinks */
+    _s.setScalar(d.size * fade); if (d.sc) _s.multiply(d.sc); if (d.rest && fade < 1) d.p.y -= d.size * .6 * dt / .6; /* (build 387) and sinks as it shrinks */
     if (d.fm) { const F = d.fm, k = F.userData.n; if (k < 400) { _s.multiplyScalar(F.userData.k); _m.compose(d.p, d.q, _s); F.setMatrixAt(k, _m); F.userData.n++; } continue; }
     _m.compose(d.p, d.q, _s); debMesh.setMatrixAt(n, _m);
     _c.setHex(d.color); debMesh.setColorAt(n, _c); n++;

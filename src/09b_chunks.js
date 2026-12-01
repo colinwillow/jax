@@ -8,7 +8,7 @@
 // stone (CHK.step s apart) -- chkCollapse runs after every set-piece break (09 smashProp).
 const CHK = { max: 40, g: -20, bounce: .28, fric: .55, spin: .72, sleepV: .25, sleepT: .8, life: 5.5, sink: 1, step: .09, near: 4.5,
   falls: new Set(['arch', 'wall', 'wall_panel', 'wall_vent', 'wall_pipe', 'wall_tech', 'window', 'pillar', 'slab', 'stone_big', 'rail', 'terminal', 'valve', 'stairs']) };
-const chunkMesh = (() => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .85, metalness: .05 }), CHK.max);
+const chunkMesh = (() => { const m = new THREE.InstancedMesh(CHIPGEO, new THREE.MeshStandardMaterial({ roughness: .85, metalness: .05 }), CHK.max);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CHK.max * 3), 3);
   m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.userData.shKeep = 1; scene.add(m); return m; })();
 const rbs = [], _rbcq = new THREE.Quaternion(), _rbcm = new THREE.Matrix4(), _rbcs = new THREE.Vector3(), _rbcc = new THREE.Color(), _rbce = new THREE.Euler(), _rbcp = new THREE.Vector3();
