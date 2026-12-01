@@ -1057,6 +1057,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
   if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05);
+  netShot(from, dir, GN); /* ONLINE (11_net): the others see this shot (visual only) */
 }
 const _mc = new THREE.Color(), _hsl = {};
 function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold kit = metal, kit stone = rock, flat bricks by their colour

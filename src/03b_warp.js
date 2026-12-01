@@ -406,14 +406,14 @@ function warpF() { return warpOn('WORLD') || warpOn('MIX') || warpOn('REVEAL') ?
 // where that is high (uWsR) -- no board, no resting lattice
 function wSheet() { return warpOn('SHEET') || warpOn('MIX') || warpOn('REVEAL'); }
 function wAir() { return warpOn('LOCAL') || warpOn('MIX') || warpOn('REVEAL'); }
-function warpHit(p, dir, what) { if (WARP.mode === 'OFF') return; const k = warpPow(null) * WARP.gain;
+function warpHit(p, dir, what) { if (NET.noWarp) return; netKick(['h', p.x, p.y, p.z, dir.x, dir.y, dir.z, what || '']); /* ONLINE (11_net): the others' grids kick too */ if (WARP.mode === 'OFF') return; const k = warpPow(null) * WARP.gain;
   let col = wcol(WPRO.pistol.c), hb = null; for (const B of bullets) if (B.m && B.m.position.distanceToSquared(p) < 1) { col = bulCol(B); hb = B; break; }   /* the bullet that hit is still in the list here */
   const hv = hb && hb.pw ? 2 : hb && hb._wk === WPRO.rifle ? 1.5 : 1;
   if (wSheet()) wsBlast(p, (hv > 1.4 ? 4 * hv : 2) * k, 40, hexRGB(col.getHex()), { rad: hv > 1.4 ? 56 : 40, shockMul: .35, rv: hv > 1.4 ? 2.5 : 1.8, carry: hv > 1.4 ? 3 : 2.2 });   /* ROBITS: a bullet's chip; a HEAVY round (4 x heaviness, rad 56) */
   if (warpOn('SHEET')) return;
   if (warpOn('LOCAL') || (warpOn('MIX') && hv > 1.4)) { WRINGS.push({ p: p.clone(), t: 0, life: .35, str: .9 * k, v: 6, w: .25 }); if (WRINGS.length > 16) WRINGS.shift(); }
   const F = warpF(); if (F) { F.push(p, 1.1, 2.5 * k, -3 * k, 2.5); F.shock(p, 1.3 * k, .5, 8, 2.5, 0, col); F.paint(p, 1.8, col, .95, 3); } }
-function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) { if (WARP.mode === 'OFF') return; const pw = Math.min(2, Math.max(.5, power)) * warpPow(null) * WARP.gain;
+function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) { if (NET.noWarp) return; netKick(['b', p.x, p.y, p.z, R, power, fx || '', snd || '', launch]); /* ONLINE (11_net) */ if (WARP.mode === 'OFF') return; const pw = Math.min(2, Math.max(.5, power)) * warpPow(null) * WARP.gain;
   if (wAir()) { WRINGS.push({ p: p.clone(), t: 0, life: .7, str: 2.4 * Math.min(1.6, pw), v: 14, w: .9 }); if (WRINGS.length > 16) WRINGS.shift(); }
   const kind0 = fx === 'vortex' ? 'vortex' : fx === 'robot' ? 'robot' : (fx === 'pop' || snd === 'pop') ? 'pop' : (fx === 'plasma' || snd === 'plasma') ? 'plasma' : launch > 1.3 || R >= 2.9 ? 'crater' : 'rocket';
   if (wSheet()) { WARP.last = kind0; const c = hexRGB(WKCOL[kind0] || WKCOL.rocket), reach = (R * 2 + 1.5) * 16;   /* ROBITS sheet powers: rocket 12, bomb / barrel ~9, arrow 7, nuke 16, grenade 3.5 */

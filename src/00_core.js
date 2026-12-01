@@ -16,7 +16,9 @@ import { buildSlice, SLICE } from './slice_arch.js?v=232';
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
 const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0'; } catch (e) { return true; } })() };
-const BUILD = 348; // (build 179) the game is CYANIDE (his working title + her name)
+/* ONLINE (11_net.js): declared here, early, because the grid warp (03b) and the shot paths (05 / 09) read it from their hooks -- a const read before its declaration = a blank page */
+const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, delay: .13, keep: 10, on: 0, room: '', ws: null, myId: null, peers: {}, sendT: 0, seq: 0, rx: 0, rxN: 0, rxT: 0, st: 'off', jt: 0, creator: 0, replay: 0, noWarp: 0, kicks: [], ping: 0, kills: 0, deaths: 0, vs: 0, coop: 0 };
+const BUILD = 349; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene

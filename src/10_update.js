@@ -426,6 +426,7 @@ function update(dt) {
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
+  try { netStep(dt); } catch (e) { NET.err = String(e && e.message || e); } /* ONLINE (11_net) */
   { const tb = performance.now(); updateBullets(dt); PERF.tb += performance.now() - tb; } updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ warpTick(dt); /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } if (b4 < SWAP.half * 2 && P.swapT >= SWAP.half * 2) flourishStart(); }
   updateThrow(dt);

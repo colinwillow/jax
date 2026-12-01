@@ -253,7 +253,7 @@ function updateRockets(dt) {
     }
     if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1) * (R.hm ? .8 : 1), R.hm ? .1 : .18, R.hm ? .42 : .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
     puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true);
-    if (hit || R.boom || R.age > (R.hm ? HOMING.life : 3)) {
+    if (hit || R.boom || R.age > (R.hm ? HOMING.life : 3)) { netBoom(R.m.position, R.hm ? HOMING.R : 2.3, R.hm ? HOMING.power : 1, 'boom'); /* ONLINE (11_net): the others see it go off */
       if (R.hm) explode(R.m.position.clone(), HOMING.R, HOMING.power, .4); else explode(R.m.position.clone(), 2.3, 1, R.launch);
       scene.remove(R.m); rockets.splice(r, 1);
     }
@@ -507,6 +507,7 @@ function updateGrenades(dt) {
     if (G.kind && G.kind !== 'bomblet') tickOrb(G.m, clock * 2);
     if (G.fuse <= 0) {
       const q = G.Q && GF.kind !== 'flat' ? p.clone().add(_gw.set(0, .2, 0).applyQuaternion(G.Q)) : p.clone().setY(p.y + .2);
+      if (G.kind !== 'vortex') netBoom(q, G.kind === 'plasma' ? ORB_KINDS.plasma.R : G.kind === 'cluster' ? ORB_KINDS.cluster.R : G.kind === 'bomblet' ? 1.9 : 3, G.kind === 'bomblet' ? .8 : 1.2, G.kind === 'plasma' ? 'plasma' : G.kind === 'bomblet' ? 'pop' : 'boom'); /* ONLINE (11_net) */
       if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
       else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);
         for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(G.Q ? q.clone().add(_gw.set(0, .3, 0).applyQuaternion(G.Q)) : q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet', G.Q); } }
