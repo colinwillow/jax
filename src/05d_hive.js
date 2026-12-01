@@ -33,6 +33,11 @@ const HIVE = { hubHp: 24, cap: 2, cd: [4.5, 7.5], first: 2.5, open: .55, wake: 4
 const HIVE_KINDS = {
   flyer: { spawn(x, y, z, home) { const F = spawnFlyer(x, z, home); if (!F) return null; F.root.position.set(x, y, z); F.vel.set(rand(-2, 2), 7, rand(-2, 2)); F.G.pos.copy(F.root.position); return F; },
     mine: (home) => flyers.filter(f => f.alive && f.home === home).length },
+  // (build 328) WASPS from a hive (the cube): launched out of its mouth, they keep the hive as home (they circle back to it when she is out of sight)
+  wasp: { cap: 3, spawn(x, y, z, home, H) { if (!WASPGLB) { if (!HIVE.wLoad) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } return null; }
+      const W = spawnWasp(x, z, home); if (!W) return null; W.root.position.set(x, y, z); W.homeW = H ? H.b0.clone() : new THREE.Vector3(x, y, z); W.lastOk = W.root.position.clone();
+      if (H) W.vel.copy(H.up).multiplyScalar(6); W.G.pos.copy(W.root.position); return W; },
+    mine: (home) => wasps.filter(w => w.alive && w.home === home).length },
 };
 // ---- shared materials + geometry (one set for every sector)
 const HVM = {
@@ -66,7 +71,8 @@ const HUB_H = 2.4, HUB_R = .9;
 const _hv = new THREE.Vector3(), _hw = new THREE.Vector3();
 function hiveMem(id) { return HIVE.mem[id] || (HIVE.mem[id] = { dead: [], open: false, taken: false }); }
 // ---- a hub (stand-in): an octagonal base, a body with two neon bands, four fins, a collar, an IRIS of four petals over a glowing eye
-function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p; g.position.set(x, y, z); g.rotation.y = rand(0, 6.28);
+function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p, up = new THREE.Vector3(...(D.up || [0, 1, 0])).normalize(), k = D.k || 1; g.position.set(x, y, z); /* (build 328) any surface: its axis along D.up (a cube face), D.k its size */
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand(0, 6.28))); g.scale.setScalar(k);
   const mk = (geo, mat, par = g) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; par.add(m); return m; };
   const base = mk(HVG.hubBase, HVM.metal), body = mk(HVG.hubBody, HVM.trim), bands = [];
   for (const by of [1.05, 1.75]) { const b = mk(HVG.hubBand, HVM.hot); b.position.y = by; b.scale.set(1 - (by - 1) * .18, 1, 1 - (by - 1) * .18); b.castShadow = false; bands.push(b); }
@@ -77,12 +83,18 @@ function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p; g.posi
     const hinge = new THREE.Group(); hinge.position.z = -.31; h.add(hinge); mk(HVG.petal, HVM.metal, hinge); petals.push(hinge); }
   scene.add(g);
   const H = { S, i, D, g, base, body, bands, fins, collar, eye, petals, kind: D.kind || 'flyer', hp: HIVE.hubHp, alive: true, cd: HIVE.first + i * .8, st: 'idle', st_t: 0, jolt: 0, flashT: 0,
-    home: Object.assign([x, z], { hive: true }), mouth: new THREE.Vector3(x, y + 2.5, z), c: new THREE.Vector3(x, y + 1.2, z), t: rand(0, 9) };
-  H.col = { min: new THREE.Vector3(x - .85, y, z - .85), max: new THREE.Vector3(x + .85, y + 2.1, z + .85) }; STATIC.push(H.col); // she can't walk through it (or stand on it)
+    home: Object.assign([x, z], { hive: true }), up, k, b0: g.position.clone(), mouth: g.position.clone().addScaledVector(up, 2.5 * k), c: g.position.clone().addScaledVector(up, 1.2 * k), t: rand(0, 9) };
+  H.col = { min: new THREE.Vector3(), max: new THREE.Vector3() }; hubCol(H, 2.1); STATIC.push(H.col); // she can't walk through it (or stand on it)
   return H; }
+function hubCol(H, h) { const k = H.k, a = new THREE.Vector3(Math.abs(H.up.x), Math.abs(H.up.y), Math.abs(H.up.z)), half = new THREE.Vector3();
+  for (const ax of ['x', 'y', 'z']) half[ax] = a[ax] > .5 ? h * k / 2 : .85 * k; const ctr = H.b0.clone().addScaledVector(H.up, h * k / 2); H.col.min.copy(ctr).sub(half); H.col.max.copy(ctr).add(half); }
 function hubWreck(H) { // what is left of a dead hub: the base, dark; everything neon off
   H.alive = false; for (const m of [H.body, H.collar, ...H.fins, ...H.petals]) m.visible = false; for (const b of H.bands) b.visible = false; H.eye.visible = false; H.base.material = HVM.wreck;
-  H.col.max.y = H.D.p[1] + .7; }
+  hubCol(H, .7); }
+function hubRevive(H) { // (build 328) everything regenerates: the hub grows back whole (cube hives, after HIVE.regen s)
+  H.alive = true; H.hp = HIVE.hubHp; H.st = 'idle'; H.cd = HIVE.first; H.deadT = 0; for (const m of [H.body, H.collar, ...H.fins, ...H.petals, ...H.bands, H.eye]) m.visible = true; H.base.material = HVM.metal; hubCol(H, 2.1);
+  const M = hiveMem(H.S.D.id), j = M.dead.indexOf(H.i); if (j >= 0) M.dead.splice(j, 1); if (H.S.onHubBack) H.S.onHubBack(H);
+  for (let q = 0; q < 20; q++) spark(H.c, H.up.clone().multiplyScalar(rand(2, 6)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), [2.6, .6, 1.9], { drag: 2 }); sfxSet('powerup', .3, .6, .7); }
 // ---- the sandbox: the structures his hubs sit on (a tower, a platform + step, a pillar with a ledge) -- in the world these are the city's own
 function hiveSandbox(S) { const cur = CUR; CUR = null; const col = 0x8f8a80;
   const E = S.hubs[1].p, So = S.hubs[2].p, W = S.hubs[3].p;
@@ -94,13 +106,13 @@ function hiveSandbox(S) { const cur = CUR; CUR = null; const col = 0x8f8a80;
 function hiveBuild(D) { const M = hiveMem(D.id), S = { D, M, hubs: [], c: new THREE.Vector3(...D.beacon), awake: true, t: 0 };
   if (D.sb) hiveSandbox(D);
   D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H); });
-  if (typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
+  if (!D.noBeacon && typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
   HIVE.live.push(S); try { warmObj(S.hubs[0].g); } catch (e) {} // compile the hive's materials now, not on first sight
   return S; }
 // ---- hits: a world point inside a live hub (its cylinder); the beacon adds its own
 function hiveAt(p, pad = 0) { for (const S of HIVE.live) { if (!S.awake) continue;
-    for (const H of S.hubs) { if (!H.alive) continue; const b = H.g.position; if (p.y < b.y - pad || p.y > b.y + HUB_H + pad) continue;
-      if (Math.hypot(p.x - b.x, p.z - b.z) < HUB_R + pad) return H; }
+    for (const H of S.hubs) { if (!H.alive) continue; _hv.subVectors(p, H.b0); const h = _hv.dot(H.up); if (h < -pad || h > HUB_H * H.k + pad) continue; /* along its own axis (any face) */
+      if (_hv.addScaledVector(H.up, -h).length() < HUB_R * H.k + pad) return H; }
     if (S.beaconAt) { const B = S.beaconAt(p, pad); if (B) return B; } } return null; }
 function hiveHurt(H, dmg, p) { if (H.beacon) { H.hurt(dmg, p); return; } if (!H.alive) return; H.hp -= dmg; H.jolt = .14; H.flashT = .06;
   for (let q = 0; q < 6; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), rand(.25, .45), q < 3 ? q : 12 + (q % 4), q % 2 ? [2.2, .5, 1.6] : [2, 1.3, .5], { drag: 3 });
@@ -123,15 +135,15 @@ function hubDie(H) { const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).d
   if (S.onHubDead) S.onHubDead(H); }
 // ---- the frame
 function hubTick(H, dt, near) { H.t += dt; const P = player;
-  if (H.jolt > 0) { H.jolt = Math.max(0, H.jolt - dt); H.g.position.y = H.D.p[1] + Math.sin(H.jolt * 95) * H.jolt * .35; }
+  if (H.jolt > 0) { H.jolt = Math.max(0, H.jolt - dt); H.g.position.copy(H.b0).addScaledVector(H.up, Math.sin(H.jolt * 95) * H.jolt * .35); }
   if (H.flashT > 0) H.flashT -= dt;
   // the spawn cycle: idle (count down) -> open (the iris opens, the eye flashes) -> launch -> close
   const K = HIVE_KINDS[H.kind]; let open = 0;
-  if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (K.mine(H.home) < HIVE.cap) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = 1; } } }
+  if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (K.mine(H.home) < (K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = 1; } } }
   else if (H.st === 'open') { H.st_t += dt; open = Math.min(1, H.st_t / HIVE.open);
-    if (H.st_t >= HIVE.open) { const e = K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home); H.st = 'close'; H.st_t = 0; H.cd = rand(...HIVE.cd); H.flashT = .18;
+    if (H.st_t >= HIVE.open) { const e = K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); H.st = 'close'; H.st_t = 0; H.cd = rand(...HIVE.cd); H.flashT = .18;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), [2.6, .6, 1.9], { drag: 2.5 });
-      puff(H.mouth, new THREE.Vector3(0, 3, 0), .5, .3, 1.2, 0xffd0f0, 0xff3ab0, true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = 1.5; } }
+      puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffd0f0, 0xff3ab0, true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }
   for (const h of H.petals) h.rotation.x = -open * 1.15;
   // the neon breathes; a hit / a spawn flashes it
@@ -140,13 +152,15 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
 function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, info: () => HIVE.live.map(S => ({ id: S.D.id, awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
+  if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, info: () => HIVE.live.map(S => ({ id: S.D.id, awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = HIVE.live[0]?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = HIVE.live[0]?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = HIVE.live[0]; if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
   for (const S of HIVE.live) { const d = Math.hypot(P.pos.x - S.c.x, P.pos.z - S.c.z); S.awake = d < HIVE.sleep; if (S.root) S.root.visible = S.awake; for (const H of S.hubs) H.g.visible = S.awake;
     if (!S.awake) continue; S.t += dt;
-    for (const H of S.hubs) if (H.alive) hubTick(H, dt, Math.hypot(P.pos.x - H.g.position.x, P.pos.z - H.g.position.z) < HIVE.wake && !P.down);
+    for (const H of S.hubs) if (H.alive) hubTick(H, dt, P.pos.distanceTo(H.b0) < HIVE.wake && !P.down);
+      else if (S.D.regen && (H.deadT = (H.deadT || 0) + dt) > S.D.regen && P.pos.distanceTo(H.b0) > 14) hubRevive(H); /* (build 328) never in front of her */
     if (S.tick) S.tick(dt); } }
 // ---- CONDUITS: a cable from each hub to the beacon, routed in 3D (out from the hub at its height, down / up to the beacon's port height,
 // across on a grid -- x then z -- and in), pylons under the runs that hang in the air, a neon core strip, pulses flowing toward the beacon
@@ -263,3 +277,19 @@ function hiveToast(a, b) { let el = HIVE.toastEl; if (!el) { el = HIVE.toastEl =
     document.body.appendChild(el); }
   el.innerHTML = a + '<div style="font-size:13px;letter-spacing:.3em;color:#ff9ad8;text-shadow:0 0 8px #ff2aa8,0 1px 2px #000;margin-top:6px">' + b + '</div>';
   el.style.opacity = 1; el.style.transform = 'translate(-50%,-50%) scale(1)'; clearTimeout(HIVE.toastT); HIVE.toastT = setTimeout(() => { el.style.opacity = 0; el.style.transform = 'translate(-50%,-50%) scale(.9)'; }, 2600); }
+// ---- (build 328) HIVES ON THE CUBE (his: "you can't stop them because you can't kill them -- you kill them and they're still there. I thought we were
+// gonna have bases and you destroy the bases"): the cube's wasps come ONLY from its hives (the world's wasp swarms are not spawned in the cube zone).
+// Two hives, each on its own face (the top, where she lands, and a side), on a clear patch of the face (no blocks in its footprint, away from her
+// landing spot), 1.4x size so they read from across the face, neon (HDR) so they glow at night. Shoot / slash / blast a hive: it breaks the usual way
+// and its wasps never come back; kill the ones left and the cube goes quiet. A dead hive grows back after HIVE.regen s (out of her sight), and all
+// of them on a level restart (cubeZoneBuild -> hiveCubeRegrow).
+HIVE.regen = 240;
+const HIVECUBE = { faces: [2, 4], spots: [[-10, 12], [12, -12], [10, 10], [-12, -10], [0, 14], [14, 0], [-14, 0], [0, -14]], k: 1.4 };
+function hiveCube() { const hubs = [], land = CZ.c.clone().add(new THREE.Vector3(-4, CZ.h, 2)), W = new THREE.Vector3(), Q = new THREE.Vector3();
+  for (const f of HIVECUBE.faces) { const F = CZFR[f];
+    for (const [x, z] of HIVECUBE.spots) { czWorld(F, x, 0, z, W); if (W.distanceTo(land) < 10) continue; let ok = true;
+      for (let a = -2; a <= 2 && ok; a++) for (let b = -2; b <= 2 && ok; b++) for (let h = .25; h < 4; h += .5) if (cellAt(...czWorld(F, x + a, h, z + b, Q).toArray())) { ok = false; break; }
+      if (ok) { hubs.push({ p: W.toArray(), up: F.n.toArray(), kind: 'wasp', k: HIVECUBE.k }); break; } } }
+  const S = hiveBuild({ id: 'cube', beacon: CZ.c.toArray(), hubs, regen: HIVE.regen, noBeacon: true }); console.log('[hive] cube hives', hubs.length);
+  if (!WASPGLB && !HIVE.wLoad) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } /* the model loads now, not at the first launch */ return S; }
+function hiveCubeRegrow() { for (const S of HIVE.live) if (S.D.id === 'cube') for (const H of S.hubs) if (!H.alive) hubRevive(H); }

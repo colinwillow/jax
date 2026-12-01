@@ -126,7 +126,7 @@ function czFaces() { if (CZ.bare) return; /* ?sb=puzzles: bare faces for the puz
   for (const a of CELLS) { const cl = cells.get(key(a[0], a[1], a[2])); if (cl) cl.anchored = true; } // held to the cube, whichever way is down
 }
 // called at the end of buildLevel's cells (recording on, so they regrow), and once more for the body
-function cubeZoneBuild() { if (!CZ.on) return; if (!CZ.built) { CZ.built = true; czBody(); } czFaces(); }
+function cubeZoneBuild() { if (!CZ.on) return; if (!CZ.built) { CZ.built = true; czBody(); } czFaces(); hiveCubeRegrow(); /* (build 328) a level restart regrows the cube's hives (05d) */ }
 // PLAY: she arrives on the top face (her own portal stays back home), the field turns CUBE
 function cubeZoneEnter() { if (!CZ.on) return; const P = player;
   P.pos.copy(CZ.c).add(new THREE.Vector3(-4, CZ.h, 2)); P.vel.set(0, 0, 0); P.yaw = Math.PI;
