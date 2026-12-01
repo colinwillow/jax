@@ -10,7 +10,9 @@
 // so it works on the cube's faces exactly as on the flat world. Faces = block walls + STATIC boxes, found by probes beside her body.
 // Inputs: nothing new -- the jump every device already has (touch tap / Space / pad A) + pushing into the wall. One switch: SETTINGS > WALL RUN.
 const WR = { on: true,
-  minIn: 2.6,      // m/s into the face needed to start (a walk-in at ~2 m/s does not)
+  minIn: 2.6,      // (build 346: no longer a gate) the hit speed a run counts as MOMENTUM from; below it she still runs up, on mMin
+  mMin: .35,       // (build 346, his: "if I don't have forward momentum it doesn't let me do a wall run up") a standstill / walk-in jump at a face
+                   // still runs up it, as if hitting it at mMin of a full run (KORAJIN's rule: a walk-in climbs less, a sprint most): ~3.7 m vs ~9.7 m
   // THE HEIGHT: where her jump would have peaked (above the floor she left), stretched by kN, plus hRun -- both scaled by m = hit speed / RUN:
   // a full-speed single jump (natural peak 2.4 m) -> 2.4 * 1.69 + 5.7 = 9.75 m; a double jump (4.8 m) -> 13.8 m; a jog at 2.6 m/s -> ~3.8 m
   kN: 1.69, hRun: 5.9, cap: 16, /* (a node sim of this code: sprint 9.6-9.8 m, double jump 13.3-13.7 m, jog 3.8 m) */
@@ -72,8 +74,7 @@ function wrHit(ax, v, gnd) {
   const into = -(wish.x * nx + wish.z * nz); if (into < .3 && !chained) return;
   let sIn = s; if (P.wrGnd && now - P.wrGnd.t0 < WR.gndT + P.air && P.wrGnd.nx === nx && P.wrGnd.nz === nz) sIn = Math.max(sIn, P.wrGnd.s);
   if (chained) sIn = Math.max(sIn, RUN);
-  if (sIn < WR.minIn) return;
-  const m = Math.min(sIn / RUN, 1.1), ref = chained ? P.wrKick.y : (P.gndY ?? P.pos.y), above = Math.max(0, P.pos.y - ref);
+  const m = Math.max(WR.mMin, Math.min(sIn / RUN, 1.1)), /* (build 346) never refused for lack of speed: the stick into the face is the intent */ ref = chained ? P.wrKick.y : (P.gndY ?? P.pos.y), above = Math.max(0, P.pos.y - ref);
   const peak = above + Math.max(0, P.vel.y) ** 2 / (2 * GRAV * gravMul(1)), want = Math.min(WR.cap, peak * (1 + (WR.kN - 1) * m) + WR.hRun * m * m);
   const vy = Math.max(P.vel.y, Math.sqrt(2 * WR.g * gravMul(1) * Math.max(.15, want - above)));
   P.wr = { kind: 'up', nx, nz, key, t: 0, h0: P.pos.y, want: ref + want }; wrBegin(P, key);
