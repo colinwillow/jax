@@ -552,7 +552,7 @@ const padMat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true,
 function addJetPickup(x, z) {
   const y = groundUnder(x, z, 50);
   const m = jetModel(); if (JETPK.gltf) jetPickupModel(m); m.position.set(x, y + 1.1, z); m.scale.setScalar(1.4); scene.add(m);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .04, z); scene.add(ring);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .04, z); ring.visible = false; /* (build 372, his: no glow discs under pickups) */
   const J = { m, ring, y, t: 0, taken: -1 }; jetPickups.push(J); if (CUR) CUR.pickups.push(J);
 }
 for (const [x, z] of [[3, -2], [-14, 27], [20, 0], [24, 26]]) addJetPickup(x, z);

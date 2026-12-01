@@ -344,7 +344,7 @@ function readInput() {
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
     if (g.hit(15) || g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    LOAD.padHold = g.held(4); /* (build 362) LB held = equip the world gun in reach (05g) */
+    if (g.hit(4)) LOAD.padTap = true; /* (build 372) LB = equip the world gun in reach (05g) */
     if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5)) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);

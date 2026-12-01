@@ -42,7 +42,7 @@ function lootMesh(type, sub) {
     gr.position.set(-.12, -.12, 0); br.position.x = .42; bd.scale.set(1.75, .7, .5); b.castShadow = true; body.add(b, gr, br, bd); body.scale.setScalar(1.25); }
   else if (type === 'power') { const D = PWD[sub]; c = D.c; for (const [geo, x, y, z, rx, ry, rz] of D.parts) { const me = new THREE.Mesh(PWGEO[geo], PWMAT[sub]); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); body.add(me); }
     const ring = new THREE.Mesh(PWGEO.ring, PWMAT[sub]); ring.rotation.x = Math.PI / 2; g.add(ring); g.userData.ring = ring; body.scale.setScalar(1.3); }
-  const h = lootHalo(c); h.scale.setScalar(type === 'weapon' ? 1.6 : type === 'power' ? 1.5 : type === 'volts' ? .7 : 1.05); g.add(h); g.userData.halo = h;
+  g.userData.halo = null; /* (build 372, his: "I HATE this glowing stuff ... static colour dots in a 2D gradient circle") no halo sprite under any pickup */
   return g; }
 // ---------------------------------------------------------------- BULLET POWER-UPS (build 247, his: "you might just be using a pistol, but you run
 // through a blue power-up and now your bullets are extra strong, or explosive, or fast, maybe rapid fire as a pickup, maybe a shield"). Timed modifiers on
@@ -239,7 +239,6 @@ function lootTick(dt) {
     else m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
     if (m.userData.ring) { m.userData.ring.rotation.z += dt * 2.2; m.userData.ring.rotation.x = Math.PI / 2 + Math.sin(D.t * 1.7) * .5; }
     const B = m.userData.body; B.rotation.y += D.spin * dt; if (!D.rest && !D.pull) B.rotation.x += D.spin * .6 * dt; else B.rotation.x = damp(B.rotation.x, 0, 6, dt);
-    m.userData.halo.material.opacity = .65 + .25 * Math.sin(clock * 5 + i);
     if (D.t > LOOT.life && !wg) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
   } }
 // ---- LOOT TEST (build 250): a ring of breakable crates (and two barrels) round her -- real PROPS, so shots / blows / blasts smash them into a loot roll.
@@ -340,10 +339,10 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
 // ---- THE LOADOUT: TWO GUNS (build 362, his: "you'll probably only be able to have TWO guns, which seems standard. You're over it / touching it and you
 // PRESS AND HOLD to equip it, rather than automatically getting every gun. Or if you SLIDE through it, it automatically equips it"). LOAD.slots = her two
 // guns (+ grenades and melee, always). A gun in the world (a loot gun, one she dropped, the few placed near the start) just sits there spinning: no magnet.
-// Near one (LOAD.near) a ring lies under it; HOLD (the EQUIP button that appears by the right thumb / G / gamepad LB) for LOAD.holdT s and the ring fills
+// Near one (LOAD.near) it gets a GOLD RIM (build 372); TAP (the EQUIP button that appears by the right thumb / G / gamepad LB) for LOAD.holdT s and the ring fills
 // -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
 // once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
-const LOAD = { mode: 'two', slots: ['pistol', null], holdT: .4, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
+const LOAD = { mode: 'two', slots: ['pistol', null], slideR: 1.6, tap: false, padTap: false, kg: false, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
   start: [['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['dual', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]] };
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
@@ -362,38 +361,54 @@ function loadEquip(g, D, caught = false) { /* lootTake (a world gun arrived in h
 function loadDrop(g) { const P = player, f = gravDir(_pfB.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))); /* behind her, so a slide does not scoop it straight back up */
   const D = worldGun(g, gravPt(_pfA.set(P.pos.x, P.pos.y, P.pos.z)).addScaledVector(f, .9)); D.v.set(f.x * 1.5, 3.5, f.z * 1.5); D.cool = LOAD.cool; }
 function loadDry(w) { if (LOAD.mode !== 'two') return; const k = LOAD.slots.indexOf(w); if (k < 0) return; LOAD.slots[k] = LOAD.slots.includes('pistol') ? null : 'pistol'; rackSync(); }
-function worldGun(g, p) { const D = lootDrop('weapon', p, g); D.v.set(0, 2, 0); try { const m = worldGunModel(g); if (m) { D.m.userData.body.clear(); D.m.userData.body.add(m); D.m.userData.body.scale.setScalar(1); } } catch (e) {} return D; }
+function worldGun(g, p) { const D = lootDrop('weapon', p, g); D.v.set(0, 2, 0); try { const m = worldGunModel(g); if (m) { D.m.userData.body.clear(); D.m.userData.body.add(m); D.m.userData.body.scale.setScalar(1); D.rim = m.userData.rim; pickWarm(D.m); } } catch (e) { console.warn('worldGun', e); } return D; }
 function worldGunModel(g) { /* a copy of the real gun at its in-hand world size (else the stand-in box stays) */
   const src = g === 'pistol' || g === 'dual' ? pistol : g === 'rpg' || g === 'homing' ? launcher : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
   const s = new THREE.Vector3(); src.getWorldScale(s); const c = src.clone(true); c.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.blending === THREE.AdditiveBlending) o.visible = false; }); /* no muzzle flash */
   c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.copy(s); const w = new THREE.Group(); w.add(c);
-  if (g === 'dual') { const c2 = c.clone(true); c2.position.x = .12; c.position.x = -.12; w.add(c2); } return w; }
-// the hold RING: a faint full ring + a bright one drawn round (drawRange) as the hold fills
-const LRING = { geo: new THREE.RingGeometry(.42, .5, 48), base: new THREE.MeshBasicMaterial({ color: 0x40e8ff, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
-  fill: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x80f4ff).multiplyScalar(2.2), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }) };
-LRING.g = new THREE.Group(); LRING.b = new THREE.Mesh(LRING.geo, LRING.base); LRING.f = new THREE.Mesh(LRING.geo.clone(), LRING.fill); LRING.g.add(LRING.b, LRING.f); LRING.g.visible = false; scene.add(LRING.g);
-LRING.b.rotation.x = LRING.f.rotation.x = -Math.PI / 2; LRING.f.position.y = .005;
-{ const w = new THREE.Group(); w.add(new THREE.Mesh(LRING.geo, LRING.base), new THREE.Mesh(LRING.geo, LRING.fill)); w.visible = false; LOOTWARM.add(w); }
+  if (g === 'dual') { const c2 = c.clone(true); c2.position.x = .12; c.position.x = -.12; w.add(c2); }
+  /* (build 372, his: "a few of the weapons are rotating about their BUTT") pivot = the centre of the GEOMETRY's bounds (each mesh's own geometry box,
+     taken through its matrix into the pivot's frame -- not Box3.setFromObject), so the idle spin + bob turn about the middle of the gun */
+  w.updateMatrixWorld(true); const bb = new THREE.Box3(), tb = new THREE.Box3();
+  w.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry) return; let v = o, ok = true; while (v && v !== w) { if (!v.visible) { ok = false; break; } v = v.parent; } if (!ok) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bb.union(tb); });
+  if (!bb.isEmpty()) { const ctr = bb.getCenter(new THREE.Vector3()); for (const k of w.children) k.position.sub(ctr); }
+  rimPatchAll(w); return w; }
+// THE RIM (build 372, his: "in KORAJIN, when you're in range and can interact, the thing gets a RIM GLOW / OUTLINE, gold or similar"): every world gun's
+// materials are copied once per gun with a fresnel rim added (its own uRim strength), so an idle gun has only a faint slow rim and the one in reach
+// glows a clear pulsing GOLD round its silhouette. No discs, sprites or dots.
+const RIMC = new THREE.Color(1.0, .72, .22);
+function rimPatchAll(root) { const U = { uRim: { value: .12 }, uRimC: { value: RIMC } }; root.userData.rim = U;
+  root.traverse(o => { if (!o.isMesh || !o.material) return; o.material = [].concat(o.material).map(m => rimPatch(m, U)); if (o.material.length === 1) o.material = o.material[0]; }); }
+function rimPatch(m, U) { if (!(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) return m;
+  const q = m.clone(), prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  q.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, U);
+    sh.fragmentShader = 'uniform float uRim; uniform vec3 uRimC;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { float fr = 1. - abs(dot(normalize(normal), normalize(vViewPosition))); outgoingLight += uRimC * (pow(fr, 3.5) * 2.4) * uRim; }
+      #include <opaque_fragment>`); };
+  q.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|rim1'; }; q.needsUpdate = true; return q; }
 // the EQUIP button: a gun glyph in a circle by the right thumb (above the bomb button), shown only while a world gun is in reach
 const eqBtn = document.createElement('div'); eqBtn.id = 'equipbtn';
 eqBtn.innerHTML = '<svg viewBox="0 0 48 24" width="34" height="17"><path fill="#bff8ff" d="M5 9h28v5H5z M33 10h11v2H33z M10 14h5l-1 6h-4z M20 14h5v8h-4z"/></svg>';
 eqBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 74px);bottom:calc(env(safe-area-inset-bottom) + 34% + 62px);width:56px;height:56px;border-radius:28px;display:none;align-items:center;justify-content:center;background:rgba(10,30,40,.45);border:2px solid rgba(80,230,255,.75);box-shadow:0 0 12px rgba(64,232,255,.45);z-index:30;touch-action:none;user-select:none;-webkit-user-select:none';
 document.body.appendChild(eqBtn);
-eqBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); LOAD.btnHeld = true; try { eqBtn.setPointerCapture(e.pointerId); } catch (er) {} });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) eqBtn.addEventListener(ev, e => { LOAD.btnHeld = false; });
+eqBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); LOAD.tap = true; }); /* (build 372) a TAP equips (was a 0.4 s hold) */
 function loadTick(dt) { rackSync();
   if (!LOAD.placed && !selecting && model) { LOAD.placed = true; for (const [g, x, z] of LOAD.start) { const D = worldGun(g, new THREE.Vector3(x, groundUnder(x, z, 20), z)); D.v.set(0, 1, 0); } }
   const P = player, two = LOAD.mode === 'two'; let best = null, bd = 1e9; _pfA.copy(gravPt(_pfB.set(P.pos.x, P.pos.y + .4, P.pos.z)));
   if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } const d = D.m.position.distanceTo(_pfA); if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
   LOAD.near = best;
   { const want = best ? 'flex' : 'none'; if (eqBtn.style.display !== want) eqBtn.style.display = want; }
-  const held = !!best && (LOAD.btnHeld || keys.KeyG || LOAD.padHold);
-  if (best && P.slideT > 0) { loadTake(best); return; } /* SLIDING through it: straight into her hands */
-  LOAD.hold = held ? LOAD.hold + dt : 0;
-  LRING.g.visible = !!best; if (best) { const fl = lootFloor(best.m.position.x, best.m.position.y, best.m.position.z); LRING.g.position.set(best.m.position.x, fl + .03, best.m.position.z);
-    const u = clamp(LOAD.hold / LOAD.holdT, 0, 1); LRING.f.geometry.setDrawRange(0, Math.floor(u * 48) * 6); LRING.base.opacity = .3 + .15 * Math.sin(clock * 6); }
-  if (best && LOAD.hold >= LOAD.holdT) { LOAD.hold = 0; LOAD.btnHeld = false; loadTake(best); } }
-function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); LOAD.near = null; LRING.g.visible = false; eqBtn.style.display = 'none'; sfxSet('clang', .3, 1.2, 1.4);
+  const tap = LOAD.tap || (keys.KeyG && !LOAD.kg) || LOAD.padTap; LOAD.kg = !!keys.KeyG; LOAD.tap = LOAD.padTap = false;
+  /* (build 372, his: "you should be able to SLIDE through things to pick them up easier") through the whole slide, the nearest world gun within LOAD.slideR
+     of her (flat distance) comes to her -- one per slide */
+  if (P.slideT > 0 && two && !selecting && !LOAD.slid) { let sb = null, sd = LOAD.slideR; for (const D of drops) { if (D.type !== 'weapon' || D.cool > 0) continue;
+      const d = Math.hypot(D.m.position.x - _pfA.x, D.m.position.z - _pfA.z); if (d < sd && Math.abs(D.m.position.y - _pfA.y) < 1.6) { sd = d; sb = D; } }
+    if (sb) { LOAD.slid = true; loadTake(sb); return; } }
+  if (P.slideT <= 0) LOAD.slid = false;
+  for (const D of drops) if (D.rim) D.rim.uRim.value = D === best ? .6 + .3 * Math.sin(clock * 7) : .1 + .05 * Math.sin(clock * 1.3 + D.t); /* gold in reach, a faint slow rim otherwise */
+  if (best && tap) loadTake(best); }
+function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); LOAD.near = null; eqBtn.style.display = 'none'; if (D.rim) D.rim.uRim.value = 0; sfxSet('clang', .3, 1.2, 1.4);
   if (PFL.on) gunCatch(D); else { lootTake(D); scene.remove(D.m); } }
 // ---- THE EQUIP CATCH (build 363, his: "they should go as if doing FLIPS, not rotations ... give her a POSE with her arm kinda UP, and the gun goes up and
 // lands in her hand, and you see it spinning in her hand"). gunCatch(D): the gun pops off the ground TUMBLING END OVER END (about its own short horizontal
