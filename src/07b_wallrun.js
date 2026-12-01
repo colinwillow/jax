@@ -33,6 +33,10 @@ const WR = { on: true,
   // REACH (Korajin's): the rise to the top <= vy^2 / 2a + lipGive, with a walkable top (her body fits on it) within lipPast m past the lip;
   // the pop = sqrt(2 g (rise + lipClear)).
   lipGive: 2.2, lipMax: 7, lipLate: .4, lipClear: .7, lipFwd: 5.85, lipLand: 1.5, lipPast: 1.2,
+  // (build 289, his: "jump off the side of a ledge, it goes, then SNAPS to the ground"): never a run on a face whose top is not above the floor she
+  // last stood on (+floorClear) -- the ledge she just left; a sideways BRUSH needs the face beside her for brushT s, her not drifting off it
+  // (awayV), and it never cuts a jump's rise (a rise above sidePop + riseKeep decays with the world's gravity, then the skim)
+  floorClear: .3, brushT: .12, awayV: .6, riseKeep: 1.2,
   sideMin: 4.4, sideV: 7.6, sidePop: 3.6, sideG: 5.5, sideT: 1.0, sideMax: 1.7, sideEnd: -4, sideKeep: .85, sideKick: .75, bank: .42 };
 try { if (localStorage.getItem('jax.wallrun') === '0') WR.on = false; } catch (e) {}
 function wrSetOn(v) { WR.on = !!v; if (!v) player.wr = null; try { localStorage.setItem('jax.wallrun', v ? '1' : '0'); } catch (e) {} }
@@ -47,6 +51,7 @@ function wrFace(P, nx, nz, y0 = .55, y1 = HEIGHT - .1) {
 const wrKey = (P, nx, nz) => nx ? 'x' + nx + ':' + Math.round((P.pos.x - nx * HALF) * 4) : 'z' + nz + ':' + Math.round((P.pos.z - nz * HALF) * 4);
 // a face she can run on (its key + whether it is spent / reachable now); null = no
 function wrOk(P, nx, nz) {
+  if (P.gndY !== undefined) { const y0 = P.gndY + WR.floorClear - P.pos.y; if (!wrFace(P, nx, nz, y0, y0 + .3)) return null; } // its top is at / below the floor she left: the ledge itself
   const key = wrKey(P, nx, nz), chained = !!(P.wrKick && WR.time - P.wrKick.t < WR.chainT && P.wrKick.key !== key);
   if (key === P.wrUsed && !chained) return null; // that face is spent until she lands
   if (P.wrKick && !chained) return null; // kicked off and arrived too late (a gap wider than chainD): no lift until she lands
@@ -79,16 +84,19 @@ function wrBegin(P, key) { P.wrUsed = key; P.wrGnd = null; P.wrKick = null; P.fl
 function wrSide(P, nx, nz, key, dir) {
   const tx = nz * dir, tz = -nx * dir, sp = Math.max(WR.sideV, Math.abs(P.vel.x * tx + P.vel.z * tz));
   P.wr = { kind: 'side', nx, nz, key, t: 0, tx, tz, sp }; wrBegin(P, key);
-  P.vel.y = clamp(P.vel.y, WR.sidePop, WR.sidePop + 1.2); /* a jump's rise is trimmed: along a face she skims, she does not climb */ sfxSet('whoosh', .3, 1.15, 1.3); }
+  P.vel.y = Math.max(P.vel.y, WR.sidePop); /* (build 289) never cuts a jump's rise: wrTick lets a fast rise decay with the world's gravity first */ sfxSet('whoosh', .3, 1.15, 1.3); }
 // airborne and fast with a face right beside her (no hit needed -- running past a wall close by): a sideways run
 function wrBrush(P) {
   const h = Math.hypot(P.vel.x, P.vel.z); if (h < WR.sideMin || P.vel.y < -6) return;
   for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (Math.abs(P.vel.x * nx + P.vel.z * nz) > h * .55) continue; // only a face she is running ALONG
+    if (P.vel.x * nx + P.vel.z * nz > WR.awayV) continue; // drifting off it
     if (-(wish.x * nx + wish.z * nz) < -.2) continue; // the stick steering away from it
     if (!wrFace(P, nx, nz)) continue;
     const ok = wrOk(P, nx, nz); if (!ok) continue;
-    const along = P.vel.x * nz - P.vel.z * nx; wrSide(P, nx, nz, ok.key, Math.sign(along) || 1); return; } }
+    const N = P.wrNear; if (!N || N.key !== ok.key || WR.time - N.last > .05) { P.wrNear = { key: ok.key, t0: WR.time, last: WR.time }; return; } /* intent: beside it for brushT s */
+    N.last = WR.time; if (WR.time - N.t0 < WR.brushT) return;
+    P.wrNear = null; const along = P.vel.x * nz - P.vel.z * nx; wrSide(P, nx, nz, ok.key, Math.sign(along) || 1); return; } }
 // the kick-off: a jump pressed while on a face. Returns true when it took the jump.
 function wrKick() {
   const P = player, W = P.wr; if (!W) return false;
@@ -115,7 +123,7 @@ function wrTick(dt) {
     const back = W.tx * wish.x + W.tz * wish.z; // the stick pulled back against the run
     if (away > .6 || back < -.5 || W.t > WR.sideMax || P.vel.y < WR.sideEnd) { P.wr = null; return false; }
     if (!wrFace(P, W.nx, W.nz, .3, HEIGHT - .1)) { P.wr = null; return false; } // ran off the face's end: she flies on
-    const g = W.t < WR.sideT ? WR.sideG : WR.sideG + (GRAV - WR.sideG) * Math.min(1, (W.t - WR.sideT) / .4);
+    const g = P.vel.y > WR.sidePop + WR.riseKeep ? GRAV : W.t < WR.sideT ? WR.sideG : WR.sideG + (GRAV - WR.sideG) * Math.min(1, (W.t - WR.sideT) / .4);
     P.vel.y -= g * dt * gravMul(1);
     P.vel.x = W.tx * W.sp - W.nx * WR.press * .6; P.vel.z = W.tz * W.sp - W.nz * WR.press * .6;
     if (!P.aimNow && !input.firing) P.yaw = Math.atan2(W.tx, W.tz); // running along it (aiming / shooting: she faces the aim, the run carries her)
