@@ -1163,3 +1163,33 @@ function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; ben
       dir.addScaledVector(s1, Math.cos(w) * k).addScaledVector(s2, Math.sin(w) * k).normalize(); } }
   if (R.aim && R.age < HOMING.leashT) { const off = Math.acos(clamp(dir.dot(R.aim), -1, 1)); if (off > HOMING.leash) { const ax = new THREE.Vector3().crossVectors(R.aim, dir).normalize(); dir.copy(R.aim).applyAxisAngle(ax, HOMING.leash); } }
   R.v.copy(dir).multiplyScalar(sp); R.m.up.copy(homingUp(p)); R.m.lookAt(p.clone().add(dir)); }
+
+// SWAP FLOURISH (his: "when you select a new weapon it'd be cool if, like the pistol, she threw them up in the air and spun them when you swap to it -- a
+// rifle could just do a single spin. I don't know about the bazooka, it's kind of big"). When a swap finishes, the weapon in her hand does a short move
+// ON ITS BONE (an offset on its local transform, put back every frame): PISTOL a toss + one end-over-end flip, caught; DUAL both, the left a beat behind;
+// RIFLE / SMG one twirl round the grip; LAUNCHERS a heavy heft (a dip + settle) with a clunk. She moves the whole time; a shot cancels it at once; a
+// swap within FLOUR.rapid s of the last one skips it. FLOURISH ON / OFF on the perf panel.
+const FLOUR = { on: true, rapid: .6, last: -9, prev: -9, t: 9, d: .45, kind: null, saved: new Map(),
+  K: { pistol: { d: .45, h: .3, spin: 1, ax: 'z' }, dual: { d: .5, h: .3, spin: 1, ax: 'z', lag: .07 }, rifle: { d: .42, h: .04, spin: 1, ax: 'y' }, rifle_auto: { d: .42, h: .04, spin: 1, ax: 'y' },
+    rpg: { d: .45, dip: .14 }, homing: { d: .45, dip: .14 } } };
+try { if (localStorage.getItem('jax.flourish') === '0') FLOUR.on = false; } catch (e) {}
+function flourishSwapNote() { FLOUR.prev = FLOUR.last; FLOUR.last = clock; } /* (06 swapTo) */
+function flourishStart() { const w = weapon(), K = FLOUR.K[w]; if (!FLOUR.on || !K || FLOUR.last - FLOUR.prev < FLOUR.rapid) return;
+  FLOUR.kind = w; FLOUR.t = 0; FLOUR.d = K.d; if (K.dip) sfxSet('clang', .32, .62, .72); else sfxSet('whoosh', .3, 1.35, 1.55); }
+const _flA = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }, _flQ = new THREE.Quaternion(), _flV = new THREE.Vector3(), _flM = new THREE.Matrix4();
+const flEase = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
+function flOn(o, K, u) { /* one object: its saved base local transform + a toss (world up, mapped into its parent) + a spin about its own axis */
+  if (!o || !o.parent) return; let S = FLOUR.saved.get(o); if (!S || S.par !== o.parent) { S = { par: o.parent, p: o.position.clone(), q: o.quaternion.clone() }; FLOUR.saved.set(o, S); }
+  o.position.copy(S.p); o.quaternion.copy(S.q); if (u <= 0 || u >= 1) return;
+  if (K.h) { o.parent.updateWorldMatrix(true, false); _flV.copy(S.p); o.parent.localToWorld(_flV); _flV.y += K.h * Math.sin(Math.PI * u); o.parent.worldToLocal(_flV); o.position.copy(_flV); }
+  if (K.spin) o.quaternion.multiply(_flQ.setFromAxisAngle(_flA[K.ax], -K.spin * 6.2832 * flEase(u))); }
+function flourishTick(dt) { const P = player, K = FLOUR.K[FLOUR.kind];
+  if (FLOUR.t < FLOUR.d && (input.firing || weapon() !== FLOUR.kind || P.swapT < SWAP.half * 2 || !FLOUR.on)) { FLOUR.t = FLOUR.d; } /* a shot / another swap: straight out of it */
+  const live = K && FLOUR.t < FLOUR.d; if (live) FLOUR.t += dt; const u = live ? FLOUR.t / FLOUR.d : 1;
+  if (!live && !FLOUR.saved.size) return;
+  if (K && (K.h || K.spin)) { flOn(pistol.visible && isPis() ? pistol : null, K, u); flOn(longGun.visible ? longGun : null, K, u);
+    if (K.lag && pistolL.visible && u < 1) { const u2 = Math.max(0, (FLOUR.t - K.lag) / FLOUR.d); /* the left gun a beat behind: its own extra turn on top of the mirror */
+      const extra = -K.spin * 6.2832 * (flEase(u2) - flEase(u)); pistolL.matrix.multiply(_flM.makeRotationAxis(_flA[K.ax], extra)); pistolL.updateMatrixWorld(true); } }
+  if (K && K.dip && launcher.visible && u < 1) launcher.position.y -= K.dip * Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u * .5);
+  if (live && FLOUR.t >= FLOUR.d) { if (!K.dip) sfxClink(); }
+  if (!live) { for (const [o, S] of FLOUR.saved) if (o.parent === S.par) { o.position.copy(S.p); o.quaternion.copy(S.q); } FLOUR.saved.clear(); FLOUR.kind = null; } }

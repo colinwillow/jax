@@ -151,7 +151,7 @@ function bombBtnTick() { { const r = wswapEl.getBoundingClientRect(), row = wrow
   const bg = on ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg; }
 function swapTo(i) {
   if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); player.swapTo = i; return; } /* (build 189) a swap mid-swap no longer snaps back to the old gun when the first one finishes */
-  player.swapT = 0; player.swapTo = i;
+  player.swapT = 0; player.swapTo = i; flourishSwapNote();
   // the PISTOL lives on her thigh: a swap to or from it reaches DOWN to the holster (procedural, pistolDraw), not over the shoulder
   player.swapPis = WEAPONS[((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length] === 'pistol' || isPis();
 }
