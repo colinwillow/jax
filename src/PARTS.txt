@@ -22,6 +22,7 @@
 08_select
 09_combat
 09b_smash
+09b_chunks
 10_update
 11_net
 12_bots

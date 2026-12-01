@@ -485,16 +485,22 @@ function hurtProp(R, dmg, push, at) { if (!R.alive) return; if (NET.coop && netC
   else for (let q = 0; q < 4; q++) puff(R.c.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.3, .5), .1, .25, 0xd8b98a, 0x8a6a40, false, .6, 2);
   R.g.rotation.z = rand(-.06, .06); setTimeout(() => { if (R.alive) R.g.rotation.z = 0; }, 90);
   if (R.hp <= 0) smashProp(R, push); }
-function smashProp(R, push) {
+function smashProp(R, push, fall) { /* (build 383) fall: a set piece that lost its support -- it drops whole as one rigid chunk (09b) */
   if (!R.alive) return; if (NET.coop && netCoopProp(R, 's', 0, push)) return; /* ONLINE CO-OP (11_net) */ R.alive = false; R.g.visible = false; for (const b of R.cols || [R.st]) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } /* (build 379) a set piece: all its colliders */
   const s = R.st.max.clone().sub(R.st.min), pv = push ? push.clone().setY(0) : new THREE.Vector3();
-  let chunked = false; if (RPH.on) { const L = R.cols || [R.st], pal = R.dcol !== undefined ? [R.dcol, R.dcol, 0x4a4250, 0x6a6070] : R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056];
-    for (const b of L) chunked = debrisBox(b.min, b.max, pal, pv, { n: Math.max(2, Math.floor(16 / L.length)) }) || chunked; } /* (build 383) PHYSICS: RAPIER -- the piece breaks into real cuboid chunks (02c debrisBox) */
+  { const col = R.dcol !== undefined ? R.dcol : R.id === 'tank' ? 0xa0204c : 0x9a6a38;
+    if (fall) { /* (build 386) a set piece that lost its support drops WHOLE as one chunk (OWN: 09b, RAPIER: 02c), then what it held follows */
+      debrisBox(R.st.min, R.st.max, col, null, { n: 1, burst: 0, soft: true, shrink: R.id === 'arch' ? .8 : .95 }); sfxSet('stone', .35, .7, .9);
+      for (let q = 0; q < 2; q++) puff(R.c.clone(), new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1)), rand(.5, .8), .2, .8, 0xb8aec0, 0x6a6470, false, .4, 2);
+      setTimeout(() => { if (!selecting && PROPS.includes(R)) { R.alive = true; R.hp = R.hp0 || 2; R.g.visible = true; STATIC.push(...(R.cols || [R.st])); } }, 45000); chkCollapse(R); return; } }
+  let chunked = false; { const L = R.cols && R.cols.length ? R.cols : [R.st], pal = R.dcol !== undefined ? [R.dcol, R.dcol, 0x4a4250, 0x6a6070] : R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056];
+    for (const b of L) chunked = debrisBox(b.min, b.max, pal, pv, { n: Math.max(2, Math.floor(16 / L.length)), shrink: R.id === 'arch' ? .7 : .88 }) || chunked; } /* (build 383 RAPIER / 386 OWN) the piece breaks into real chunks (02c debrisBox) */
   for (let q = 0; q < (chunked ? 6 : R.id === 'crates' ? 22 : 14); q++) spawnDebris(R.st.min.x + Math.random() * s.x, R.st.min.y + Math.random() * s.y, R.st.min.z + Math.random() * s.z,
     pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, R.dcol !== undefined ? [R.dcol, R.dcol, 0x4a4250, 0x6a6070] : R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056]), rand(.08, .22), rand(2.5, 4.5), 12);
   if (R.id === 'tank') { explode(R.c.clone(), 2.8, 1.2, 1, false, 'plasma'); sfxSet('clang', .7, .7, .85); } // (build 155) a tank goes up in a plasma blast
   for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, 0xd8c4a0, 0x8a7a5a, false, .5, 2);
   sfxSet('imp_wood', .8, .7, .85); sfxSet('stone', .4, .8, 1); shake = Math.max(shake, .1);
+  if (R.kind === 'set') chkCollapse(R); /* (build 383) what it held up falls */
   if (R.kind !== 'set') lootBreak(R); /* (build 379: a wall / arch stone drops no loot) (build 246) THE LOOT: a weighted roll (volts / ammo / health / a power orb / a gun) + the break's hit-stop and burst (05g) */
   setTimeout(() => { if (!selecting && PROPS.includes(R)) { R.alive = true; R.hp = R.hp0 || (R.id === 'crates' ? 3 : 2); R.g.visible = true; STATIC.push(...(R.cols || [R.st])); } }, 45000); // it comes back in a while
 }

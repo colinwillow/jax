@@ -164,9 +164,10 @@ const PROPS = SL.breakables.map(B => { const st = { min: new THREE.Vector3(B.box
   return { g: B.g, st, hp: B.id === 'crates' ? 3 : 2, id: B.id, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: B.g.position.clone() }; });
 // (build 379, his: "the ARCH, and some of the bricks and blocks next to it, don't break"): every other set piece of the slice joins PROPS too, kind 'set' --
 // its own hit box, its colliders (in STATIC while standing), stone debris in its colour, no loot; it regrows like a crate
-for (const S of SL.sets) { const v = b => ({ min: new THREE.Vector3(b[0], b[1], b[2]), max: new THREE.Vector3(b[3], b[4], b[5]), m: null }), st = v(S.box), cols = S.cols.map(v);
-  for (const b of cols) STATIC.push(b); const big = (S.box[3] - S.box[0]) * (S.box[4] - S.box[1]) * (S.box[5] - S.box[2]) > 1.2;
-  PROPS.push({ g: S.g, st, cols, hp: big ? 3 : 2, hp0: big ? 3 : 2, /* (build 382, his: 'I kept shooting it and nothing happened'): a stone breaks in 2-3 shots */ id: S.id, kind: 'set', dcol: S.col, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: new THREE.Vector3() }); }
+const SETP = []; for (const S of SL.sets) { const v = b => ({ min: new THREE.Vector3(b[0], b[1], b[2]), max: new THREE.Vector3(b[3], b[4], b[5]), m: null }), st = v(S.box), cols = S.cols.map(v);
+  for (const b of cols) { b.set = 1; STATIC.push(b); } const big = (S.box[3] - S.box[0]) * (S.box[4] - S.box[1]) * (S.box[5] - S.box[2]) > 1.2;
+  SETP.push({ g: S.g, st, cols, hold: S.hold, hp: big ? 3 : 2, hp0: big ? 3 : 2, /* (build 382, his: 'I kept shooting it and nothing happened'): a stone breaks in 2-3 shots */ id: S.id, kind: 'set', dcol: S.col, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: new THREE.Vector3() }); }
+for (const R of SETP) { if (R.hold) R.holdBy = R.hold.map(i => SETP[i]); PROPS.push(R); } // (build 383) the arch's support chain, resolved to its props
 console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL.colliders.length, 'colliders');
 
 // ---------------------------------------------------------------- STREETS (build 157, his: "procedurally generate paths... a retro synthwave

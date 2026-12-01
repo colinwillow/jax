@@ -64,7 +64,9 @@ function rphKill(d, i) { RPH.bodies.splice(i, 1); if (d.body) RPH.world.removeRi
 // THE SHARED CHUNK API: a broken box (min, max: Vector3) -> cuboid chunks flying with push (+ an outward burst). RAPIER: real bodies.
 // OWN: returns false (the caller keeps its own debris -- the own-backend chunker is the other worker's to fill in here).
 function debrisBox(min, max, color, push, o = {}) {
-  if (!RPH.on || !RPH.ready || GF.local) return false;
+  if (GF.local) return false;
+  if (!RPH.on || !RPH.ready) { /* (build 386) OWN: the light rigid chunks (09b chunkSpawn) -- a few slabs of the box, 40 live */
+    chunkSpawn(min, max, [].concat(color)[0], push ? push.clone().setY(0).normalize() : null, o.n === 1 ? 1 : Math.max(2, Math.min(4, Math.round((o.n || 8) / 4))), o.shrink || .88, !!o.soft); return true; }
   const sx = max.x - min.x, sy = max.y - min.y, sz = max.z - min.z, n = o.n || RPH.maxChunks, vol = sx * sy * sz; if (!(vol > 1e-4)) return false;
   const c = Math.max(.18, Math.cbrt(vol / n)), nx = Math.max(1, Math.min(4, Math.round(sx / c))), ny = Math.max(1, Math.min(4, Math.round(sy / c))), nz = Math.max(1, Math.min(4, Math.round(sz / c)));
   const cx = (min.x + max.x) / 2, cy = (min.y + max.y) / 2, cz = (min.z + max.z) / 2, k = o.burst ?? 3, cols = [].concat(color);

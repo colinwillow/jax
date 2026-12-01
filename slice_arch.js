@@ -167,6 +167,8 @@ function mergeStill(G) {
 const GROUND = new Set(['floor', 'floor_trim', 'pad']);
 const NOCOL = ['banner', 'lantern', 'pipe', 'pipe_elbow', 'pipe_tee', 'valve', 'rail'];
 const _bb = new THREE.Box3();
+const PAINTC = { stone: 0x5b5162 }; // (build 383) a painted kit material's base colour is white (its colour lives in its map): use the stone tone for chunks / chips
+const colOf = m => { if (!m || !m.color) return PAINTC.stone; const c = m.color; return c.r * .3 + c.g * .59 + c.b * .11 > .8 ? PAINTC.stone : c.getHex(); };
 const boxOf = o => { _bb.setFromObject(o); return [_bb.min.x, _bb.min.y, _bb.min.z, _bb.max.x, _bb.max.y, _bb.max.z]; };
 export function buildSlice() {
   const M = kitMats(), root = new THREE.Group(), live = new THREE.Group(), stat = new THREE.Group(); root.add(stat, live);
@@ -188,14 +190,17 @@ export function buildSlice() {
         cols.push([px - (f[0] ? .2 : .5), y, pz - (f[1] ? .2 : .5), px + (f[0] ? .2 : .5), top, pz + (f[1] ? .2 : .5)]); }
     } else if (id === 'arch') { // (build 379) the arch breaks STONE BY STONE: each pillar block, cap and voussoir its own piece, its own box
       const parts = []; g.traverse(c => { if (c.isMesh) parts.push(c); });
-      for (const c of parts) { const u = sets.length, bx = boxOf(c); c.userData.unit = u; sets.push({ id: 'arch', box: bx, cols: [bx], col: c.material.color ? c.material.color.getHex() : 0x5b5162 }); }
+      // (build 383) its SUPPORT CHAIN (parts: left blocks 0-2 + cap 3, right 4-6 + cap 7, then the voussoirs 8..16 from the right foot over to the left):
+      // each stone rests on the one below it in the chain; the keystone (12) on either neighbour. Knock out a foot and that side comes down stone by stone.
+      const u0 = sets.length, HOLD = [[], [0], [1], [2], [], [4], [5], [6], [7], [8], [9], [10], [11, 13], [14], [15], [16], [3]];
+      parts.forEach((c, k) => { const bx = boxOf(c); c.userData.unit = u0 + k; sets.push({ id: 'arch', box: bx, cols: [bx], col: colOf(c.material), hold: (HOLD[k] || []).map(h => u0 + h) }); });
       continue;
     } else if (id === 'pad') pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22 });
     const solid = P.tags.includes('solid') || P.tags.includes('walk');
     if (brk) { breakables.push({ id, g, box: [x - hx, y, z - hz, x + hx, y + sy, z + hz] }); continue; }
     if (solid && id !== 'stairs' && !NOCOL.includes(id)) cols.push([x - hx, y, z - hz, x + hx, y + sy, z + hz]);
     if (GROUND.has(id)) { colliders.push(...cols); continue; }
-    let col = 0x5b5162; g.traverse(c => { if (c.isMesh && !c.material.transparent && c.material.color) col = c.material.color.getHex(); });
+    let col = 0x5b5162; g.traverse(c => { if (c.isMesh && !c.material.transparent) col = colOf(c.material); });
     const S = { id, box: boxOf(g), cols, col };
     if (anim) S.g = g; else g.userData.unit = sets.length;
     sets.push(S);

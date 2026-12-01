@@ -437,7 +437,7 @@ function update(dt) {
   updateRockets(dt);
   try { netStep(dt); } catch (e) { NET.err = String(e && e.message || e); } /* ONLINE (11_net) */
   try { botsTick(dt); } catch (e) { BOT.err = String(e && e.message || e); if (!BOT.errLogged) { BOT.errLogged = 1; console.error(e); } } /* BOT PLAYERS (12_bots) */
-  { const tb = performance.now(); updateBullets(dt); PERF.tb += performance.now() - tb; } slideFxTick(dt); updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ warpTick(dt); /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
+  { const tb = performance.now(); updateBullets(dt); PERF.tb += performance.now() - tb; } chunkTick(dt); /* (build 383) the rigid chunks (09b) */ slideFxTick(dt); updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ warpTick(dt); /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxEquip(weapon()); flourishStart('half'); } /* (build 375) the gun's own rack / mag / tank clunk (was a ping) */ if (b4 < SWAP.half * 2 && P.swapT >= SWAP.half * 2) flourishStart('end'); }
   updateThrow(dt);
   updateGrenades(dt);
