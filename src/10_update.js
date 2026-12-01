@@ -746,7 +746,7 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   if (row) { const keys = Object.keys(SKYS);
     const b = document.createElement('button'); b.textContent = 'SKY ' + SKYPICK + ' (tap = next, reloads)'; row.insertBefore(b, row.firstChild);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const n = keys[(keys.indexOf(SKYPICK) + 1) % keys.length];
-      try { localStorage.setItem('jax.skypick', n); localStorage.removeItem('jax.skyturn'); } catch (e) {} location.reload(); });
+      try { localStorage.setItem('jax.skypick2', n); localStorage.removeItem('jax.skyturn'); } catch (e) {} location.reload(); });
     const t = document.createElement('button'); t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; row.insertBefore(t, b.nextSibling);
     t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKY.turn += Math.PI / 4; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn;
       try { localStorage.setItem('jax.skyturn', String(SKY.turn)); } catch (e) {} t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; }); } }
