@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
-const SEL = { yaw: -.5 }; // (build 83: the OTHER way -- the launcher off to her far side, her face toward the camera) // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
+const SEL = { yaw: -.5, turn: -.2 }; // (build 411) turn: radians off facing the camera (~11 deg, for shape; yaw is no longer used on the title) // (build 83: the OTHER way -- the launcher off to her far side, her face toward the camera) // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 let selIdx = 0;
 try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
@@ -13,7 +13,7 @@ for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById
 // (build 364) START on the title opens the PLAY menu (MM, below); a scripted press (JAX.play(), the test tools) still goes straight in
 document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted) mmOpen('main'); else selGo(); });
 function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
-  if (!model || !selecting) return; mmClose(true);
+  if (!model || !selecting) return; mmClose(true); if (model) model.position.set(0, 0, 0); /* (build 411) the title's feet-on-the-pad lift is the stage's alone */
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
@@ -369,3 +369,20 @@ function mmNav(a) {
     const q = v ? Math.max(0, r.left - r0.right, r0.left - r.right) : Math.max(0, r.top - r0.bottom, r0.top - r.bottom);
     if (p < 6) continue; const sc = p + q * 2.2; if (sc < bs) { bs = sc; best = e; } }
   if (best) { mnavSet(best); mmSlots(); sfxSet('ui', .25, 1.3, 1.4); } }
+
+// ---------------------------------------------------------------- FEET ON THE PAD (build 411, his: "the CYANIDE SUIT is DOWN (sunk) on the start screen ... they all
+// need to look like they're actually STANDING on it"). Every frame on the title her SOLE -- the lowest foot / toe bone, less that hero's sole depth
+// under it -- is put on the stage floor (selRoot's y), whatever the hero, the clip or the rest offsets do. The sole depth is measured ONCE per hero
+// from the posed skinned mesh itself (three r180 skins every vertex for the box), so a hero whose bones and mesh disagree still lands right.
+const SELG = { k: {}, bones: {}, y: 0, at: '' };
+function selGround() { if (!model || !selecting) return; const id = charId; let L = SELG.bones[id];
+  if (!L) { L = SELG.bones[id] = []; model.traverse(o => { if (o.isBone && /foot|toe/i.test(o.name)) L.push(o); }); }
+  if (SELG.at !== id) { SELG.at = id; model.position.set(0, 0, 0); SELG.y = null; }
+  const y0 = model.position.y; model.position.y = 0; model.updateMatrixWorld(true);
+  let mb = Infinity; const v = new THREE.Vector3(); for (const b of L) mb = Math.min(mb, b.getWorldPosition(v).y);
+  if (SELG.k[id] == null) { let mg = Infinity; const bx = new THREE.Box3(); // the posed mesh's lowest point, once
+    model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } });
+    SELG.k[id] = isFinite(mb) && isFinite(mg) ? mb - mg : 0; }
+  const floor = selRoot.getWorldPosition(v).y, sole = isFinite(mb) ? mb - SELG.k[id] : floor, want = floor - sole;
+  SELG.y = SELG.y == null ? want : SELG.y + (want - SELG.y) * .35; model.position.y = isFinite(SELG.y) ? SELG.y : y0; SELG.last = { id, lift: +want.toFixed(3), k: +SELG.k[id].toFixed(3) }; }
+window.SELG = SELG; // (debug: the last lift per hero)

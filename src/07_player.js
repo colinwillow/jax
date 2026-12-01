@@ -544,7 +544,7 @@ let stageT = 0;
 // HIS TITLE BACKDROP (his placeholder painting, images/title_bg.webp): the stage's own sky, clouds, floating islands, trees, waterfall and
 // halo are hidden; the painting fills the screen behind her (cover-fit, re-fit when the screen's shape changes); her pedestal, its rings, the
 // orbiting cubes and the motes stay. STAGEBG.on = false brings the old 3-D backdrop back.
-const STAGEBG = { on: true, tex: null, asp: 0, pedW: 3.4, pedY: 0 };
+const STAGEBG = { on: true, tex: null, asp: 0, pedW: 3.4, pedY: 0, pedK: [.6, .58], pedBack: .35 }; // (build 411) pedK: the pad's size [tall, wide] (was 1 / .8)
 function stageBgTick() { if (!STAGEBG.on) return;
   if (!STAGEBG.tex) { STAGEBG.tex = texL.load('./images/title_bg.webp?v=' + BUILD, t => { STAGEBG.asp = 0; }); STAGEBG.tex.colorSpace = THREE.SRGBColorSpace; stage.background = STAGEBG.tex; stage.fog = null;
     stage.children.forEach((c, i) => { const keep = c === selRoot || c.isLight || c.isPoints || (c.isMesh && !c.isInstancedMesh && c.geometry && c.geometry.type === 'BoxGeometry'); if (!keep) c.visible = false; });
@@ -553,11 +553,11 @@ function stageBgTick() { if (!STAGEBG.on) return;
     const pt = texL.load('./images/title_pedestal.webp?v=' + BUILD); pt.colorSpace = THREE.SRGBColorSpace;
     const W = STAGEBG.pedW, H = W / 3.97, pm = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     pm.geometry.translate(0, -(.5 - .236) * H, 0); pm.renderOrder = -1; stage.add(pm); STAGEBG.ped = pm; }
-  if (STAGEBG.ped && STAGEBG.wide) { // (build 208, his: "on desktop the ground pad is tilted and she doesn't look like she's standing on it"): on wide
+  if (STAGEBG.ped) { // (build 411: every orientation; his "SHRINK the PAD ... they all need to look like they're actually STANDING on it") // (build 208, his: "on desktop the ground pad is tilted and she doesn't look like she's standing on it"): on wide
     // screens the card lies FLAT TO THE SCREEN (the camera's own turn, so the off-centre view no longer shears it) and its deck oval sits on the
     // line from the camera through her feet, .45 m past them -- the painted deck lands exactly under her feet, drawn behind her
     const p = STAGEBG.ped, f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position, v = f.clone().sub(c), d = v.length() || 1;
-    p.position.copy(c).addScaledVector(v, (d + .45) / d); p.quaternion.copy(camera.quaternion); p.scale.setScalar(.8); }
+    p.position.copy(c).addScaledVector(v, (d + STAGEBG.pedBack) / d); p.quaternion.copy(camera.quaternion); p.scale.setScalar(STAGEBG.wide ? STAGEBG.pedK[1] : STAGEBG.pedK[0]); }
   else if (STAGEBG.ped) { const p = STAGEBG.ped, f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position, dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1;
     p.position.set(f.x - dx / d * .45, f.y + STAGEBG.pedY, f.z - dz / d * .45); p.rotation.set(0, Math.atan2(dx, dz), 0); p.scale.setScalar(1); }
   { const wide = innerWidth > innerHeight; if (wide !== STAGEBG.wide) { STAGEBG.wide = wide; STAGEBG.asp = 0; // (build 192) his WIDE painting on landscape / desktop, the tall one on phones

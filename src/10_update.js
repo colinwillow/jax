@@ -44,7 +44,7 @@ const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal =
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new THREE.Quaternion();
-const SELW = { back: 4.8, camY: 1.35, lookY: .95, x: -.5 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
+const SELW = { back: 4.8, camY: 1.35, lookY: .95, x: -.5, pBack: 5.3, pLookY: .55 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
 function update(dt) {
   readInput();
   if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
@@ -435,11 +435,12 @@ function update(dt) {
   _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
-    P.yaw = SEL.yaw; selRoot.rotation.y = SEL.yaw;
-    const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.6 : SELW.back, t = clock * .15;
+    const portraitS = innerHeight >= innerWidth, back = portraitS ? SELW.pBack : SELW.back, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
+    // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
+    P.yaw = Math.atan2(cx, back) + SEL.turn; selRoot.rotation.y = P.yaw; selGround();
     camera.position.set(cx, sy + (portraitS ? 1.25 : SELW.camY), back);
-    if (portraitS) camera.lookAt(0, sy + .85, 0);
+    if (portraitS) camera.lookAt(0, sy + SELW.pLookY, 0); // (build 411) a touch further back + lower aim: her feet and the smaller pad sit above the name plate
     else { // (build 208) WIDE: pulled back so she stands whole on her pad, aimed so she sits at SELW.x across the screen (the logo + buttons take the right)
       const a = Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       camera.lookAt(cx + back * Math.tan(a), sy + SELW.lookY, 0); }
