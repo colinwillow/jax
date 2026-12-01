@@ -12,11 +12,11 @@
 #  4 the weapon joints fixed to the original CYANIDE's hold (weaponframe.mjs --write), WebP + Draco
 #  5 checks: weapon joints vs the reference, every clip vs the game's by pose, the arms vs the torso, grip renders
 # Needs blender-addons/pipeline/setup.sh once per container (bpy, gltf-transform).
-set -e
+set -eo pipefail
 J=$(cd "$(dirname "$0")/../.." && pwd); T=$J/tools/mixamo; P=$J/../blender-addons/pipeline; PY=/home/user/arp/bl/bin/python; GT=/home/user/arp/gt/node_modules/.bin/gltf-transform
 HERO=$(realpath "$1"); ID=$2; DL=${3:+$(realpath "$3")}; W=$J/work/mixamo/$ID; mkdir -p $W/plain $W/clips $W/donors $W/check
 [ -n "$ID" ] || { echo "usage: pack.sh <hero.glb> <id> [<download folder>]"; exit 1; }
-cd $J
+cd $J; rm -f $W/prep.glb $W/baked.glb $W/poses_baked.glb $W/fixed.glb   # never reuse a stale step
 for f in "$HERO:hero" "models/cybergirl.glb:ref" "models/cybergirl_poses.glb:refposes"; do $GT copy "${f%%:*}" "$W/plain/${f##*:}.glb" >/dev/null; done
 # the clips the hero set needs (cyanide_motions.json, set "hero")
 CLIPS=$(node -e "console.log(require('$T/cyanide_motions.json').filter(e=>e.set==='hero').map(e=>e.gameName).join(' '))")

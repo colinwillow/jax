@@ -113,5 +113,33 @@ window.clearance = async (url, clips) => {
     out[name] = { minCm: +(min * 100).toFixed(1), insidePct: Math.round(100 * inside / n), worst }; mx.uncacheClip(c); }
   return { armRadiusCm: { L: +(R.Left * 100).toFixed(1), R: +(R.Right * 100).toFixed(1) }, torsoVerts: torso.length, clips: out };
 };
+// ROOT MOTION AS THE GAME SEES IT: each clip through the game's own stripRootXZ (src/07_player.js, copied below -- keep in step), played, and
+// the hips' WORLD travel over the ground measured (max distance from the first frame, m). The game moves the body itself, so a clip that
+// still travels here carries her across the floor in game. Also reports the hips' height swing (the hop / dip the strip must KEEP).
+const ROOTM = { sway: .25 };
+function stripRootXZ(clip, allAxes = false) {
+  for (const t of clip.tracks) {
+    if (!/Hips\.position$/.test(t.name)) continue;
+    const v = t.values, n = v.length / 3;
+    for (const ax of allAxes ? [0, 1, 2] : [0, 2]) {
+      const a = v[ax], b = v[(n - 1) * 3 + ax];
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < n; i++) { const r = v[i * 3 + ax] - (a + (b - a) * i / Math.max(1, n - 1)); lo = Math.min(lo, r); hi = Math.max(hi, r); }
+      const keep = !allAxes && hi - lo < ROOTM.sway;
+      for (let i = 0; i < n; i++) v[i * 3 + ax] = keep ? v[i * 3 + ax] - (b - a) * i / Math.max(1, n - 1) : a;
+    }
+  }
+  return clip;
+}
+window.rootTravel = async url => {
+  const G = await load(url), sc = G.scene; let hips = null; sc.traverse(o => { if (!hips && /Hips$/.test(o.name)) hips = o; });
+  const mx = new THREE.AnimationMixer(sc), out = {}, p0 = new THREE.Vector3(), p = new THREE.Vector3();
+  for (const c0 of G.animations) { const c = stripRootXZ(c0.clone(), c0.name === 'flip' || c0.name === 'float'); mx.stopAllAction(); mx.clipAction(c).play();
+    const n = Math.max(2, Math.round(c.duration * 30)); let far = 0, lo = 1e9, hi = -1e9;
+    for (let f = 0; f < n; f++) { mx.setTime(c.duration * f / (n - 1)); sc.updateMatrixWorld(true); hips.getWorldPosition(p); if (!f) p0.copy(p);
+      far = Math.max(far, Math.hypot(p.x - p0.x, p.z - p0.z)); lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
+    out[c0.name] = { travel: +far.toFixed(2), hop: +(hi - lo).toFixed(2) }; mx.uncacheClip(c); }
+  return out;
+};
 window.ready = 1;
 </script>

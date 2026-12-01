@@ -22,6 +22,12 @@ try {
   console.log('(1) clips vs the original CYANIDE, pose error (deg-ish; a Mixamo fit to another body runs ~8-15):');
   console.log('    ' + r1.map(r => r.game + ' ' + (r.best ? r.best.err : 'MISSING')).join(', '));
   if (bad.length) console.log('    LOOK AT: ' + bad.map(r => r.game + ' ' + (r.best ? r.best.err : 'missing')).join(', '));
+  // (1b) root motion as the game sees it (after its stripRootXZ): nothing may carry her across the floor
+  const rtN = await p.evaluate(u => window.rootTravel(u), f_(hero)), rtO = await p.evaluate(u => window.rootTravel(u), f_(ref));
+  const moving = Object.entries(rtN).filter(([k, v]) => v.travel > .3);
+  console.log('(1b) hips travel over the ground AFTER the game strips root motion (m; the original in brackets): ' + (moving.length ? 'MOVES: ' + moving.map(([k, v]) => k + ' ' + v.travel + ' (' + (rtO[k] ? rtO[k].travel : '-') + ')').join(', ') : 'none over 0.3 m -- OK'));
+  const flat = Object.entries(rtN).filter(([k, v]) => rtO[k] && rtO[k].hop > .15 && v.hop < rtO[k].hop * .5);
+  if (flat.length) console.log('     LOST THE HOP / DIP: ' + flat.map(([k, v]) => k + ' ' + v.hop + ' (orig ' + rtO[k].hop + ')').join(', '));
   // (2) the arms
   const cN = await p.evaluate(([u, c]) => window.clearance(u, c), [f_(hero), ARMS]);
   const cO = await p.evaluate(([u, c]) => window.clearance(u, c), [f_(path.join(jax, 'models/cybergirl2.glb')), ARMS]);

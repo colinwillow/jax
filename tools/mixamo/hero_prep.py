@@ -1,7 +1,7 @@
 # A new hero GLB (decompressed: gltf-transform copy) -> the game rig the bake writes onto (after tools/cg2_prep.py, without the ribbons):
 #   bl/bin/python hero_prep.py -- in.glb out.glb [head_height=1.517]
 # * scaled so her HEAD BONE sits at head_height (the original CYANIDE's: 1.517 m -- the same character, so the same body in game units),
-#   and the scale APPLIED: bones at scale 1, like every game rig (09_combat hangs the guns straight under weapon_root_right, no 1/scale)
+#   and the scale + ROTATION APPLIED: bones at scale 1, the hips' parent frame Y-up (like every game rig: stripRootXZ strips local X / Z), like every game rig (09_combat hangs the guns straight under weapon_root_right, no 1/scale)
 # * weapon joints: his are kept (the orientation is fixed after the bake, tools/mixamo/weaponframe.mjs --write); a rig without them gets
 #   cg2_prep's (palm, pointing forward through the fist)
 # * dummy meshes (< 100 verts) dropped
@@ -27,9 +27,11 @@ k = HEAD / head
 for o in [o for o in bpy.data.objects if o.parent is None]: o.scale = [s * k for s in o.scale]; o.location = o.location * k
 bpy.context.view_layer.update()
 bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active = arm
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)  # rotation TOO: his C4D armature node is turned 90 deg (Z-up inside); the game's
+# stripRootXZ takes the hips' local X / Z as the ground plane, so on a Z-up armature it kept the FORWARD travel (his: the fall roll moved her) and flattened the hop
 bpy.context.view_layer.update()
 me = [o for o in bpy.data.objects if o.type == 'MESH']
 zs = [(o.matrix_world @ v.co).z for o in me for v in o.data.vertices]
+print('PREP armature rotation applied:', tuple(round(x, 3) for x in arm.matrix_world.to_euler()))
 print('PREP head %.3f -> %.3f m (x%.2f), mesh %.3f..%.3f m, armature scale %s, bones %d' % (head, HEAD, k, min(zs), max(zs), tuple(round(s, 4) for s in arm.matrix_world.to_scale()), len(arm.data.bones)))
 bpy.ops.export_scene.gltf(filepath=A[1], export_animations=False, export_image_format='AUTO')
