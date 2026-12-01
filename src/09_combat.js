@@ -914,13 +914,20 @@ function impactFx(p, dir, what) {
 //  * tpsSnap: the moment she fires she turns to face it at once (no slow turn), and every bullet / rocket flies from the muzzle STRAIGHT AT IT.
 //  * tpsPitch: her spine bends (split over Spine, Spine1, Spine2) by the target's elevation from her chest, so she aims up / down.
 const _tr = new THREE.Vector3(), _td = new THREE.Vector3();
+// (build fix, his: "as soon as I start aiming down she turns to the right ... if I aim a little bit left she actually looks back toward the camera")
+// aiming down, the ray hit the ground BETWEEN the camera and her, and tpsSnap turned her to face that point (behind / beside her). Now the march
+// starts past her body: d0 = her distance ALONG the ray (a dot product), so the target is always in front of her; and tpsYaw (her body's heading)
+// comes from the camera's heading only -- pitch bends the spine (tpsPitch), never turns her whole body.
+function tpsYaw(P) { camera.getWorldDirection(_td); const hx = _td.x, hz = _td.z, hl = Math.hypot(hx, hz) || 1; /* a point 30 m out along the camera's flat heading */
+  const px = camera.position.x + hx / hl * TPS.aimD - P.pos.x, pz = camera.position.z + hz / hl * TPS.aimD - P.pos.z; return Math.atan2(px, pz); }
 function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position); const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); const P = player;
-  for (let d = 2; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
+  const d0 = Math.max(2, (P.pos.x - camera.position.x) * _td.x + (P.pos.y + 1.2 - camera.position.y) * _td.y + (P.pos.z - camera.position.z) * _td.z + .6);
+  for (let d = d0; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
     if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
     if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z)) { T.copy(_tr); return T; }
     for (const G of golems) if (G.alive && Math.hypot(_tr.x - G.pos.x, _tr.z - G.pos.z) < (G.r || .6) && _tr.y > G.pos.y && _tr.y < G.pos.y + (G.h || 1.6)) { T.copy(_tr); return T; } }
   return T.copy(_tr); }
-function tpsSnap(P) { if (!TPS.on || !TPS.tgt) return; const dx = TPS.tgt.x - P.pos.x, dz = TPS.tgt.z - P.pos.z; if (dx * dx + dz * dz > .25) { P.yaw = Math.atan2(dx, dz); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); } }
+function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
 function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
   let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); }
   P.tpsPitch = damp(P.tpsPitch || 0, want, 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;

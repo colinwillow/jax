@@ -56,8 +56,7 @@ function update(dt) {
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
   if (TPS.on && !selecting) tpsTarget(); // (build 187) where the crosshair really points: a ray from the camera into the world
   if (TPS.on && (input.tpsAim || input.firing) && !input.aiming) { // aim at the crosshair's point (build 187: and SHOOTING counts as aiming)
-    camera.getWorldDirection(_v); _v.multiplyScalar(TPS.aimD).add(camera.position); aimW.set(_v.x - P.pos.x, 0, _v.z - P.pos.z);
-    if (aimW.lengthSq() > .01) { aimW.normalize(); aimNow = true; } }
+    { const a = tpsYaw(P); aimW.set(Math.sin(a), 0, Math.cos(a)); aimNow = true; } } /* the camera's flat heading: aiming down no longer swings her body */
   else if (mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null) {
     raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
     plane.set(new THREE.Vector3(0, 1, 0), -(P.pos.y + 1.3));
