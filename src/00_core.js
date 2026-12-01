@@ -16,7 +16,7 @@ import { buildSlice, SLICE } from './slice_arch.js?v=232';
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
 const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0'; } catch (e) { return true; } })() };
-const BUILD = 319; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 320; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -77,8 +77,8 @@ scene.add(sun, sun.target);
 // light (prefiltered). Its painted sun sits at u .272 / ~18 deg up (Korajin's RWSKY.DAY), so the sun light comes from there.
 /* SKY PANO switch (his, Dec 1: "try this HDRI" -- the pink-moon machine sky; the old sunset one stays on the switch). Picked + turned from the
    perf panel (SKY / SKY TURN), remembered per phone. */
-const SKYS = { 'PINK MOON': './images/sky_pinkmoon.webp', SUNSET: './images/sky_sunset.webp' };
-const SKYPICK = (() => { try { const k = localStorage.getItem('jax.skypick'); return SKYS[k] ? k : 'PINK MOON'; } catch (e) { return 'PINK MOON'; } })();
+const SKYS = { 'RUINS': './images/sky_ruins.webp', 'PINK MOON': './images/sky_pinkmoon.webp', SUNSET: './images/sky_sunset.webp' }; /* (build 320) his second pano: the floating ruins + waterfalls + pink moon -- the new default */
+const SKYPICK = (() => { try { const k = localStorage.getItem('jax.skypick'); return SKYS[k] ? k : 'RUINS'; } catch (e) { return 'RUINS'; } })();
 const SKYTURN = (() => { try { const v = parseFloat(localStorage.getItem('jax.skyturn')); return isFinite(v) ? v : null; } catch (e) { return null; } })();
 const SKY = { file: SKYS[SKYPICK], env: .65, u: .272, el: 18 * Math.PI / 180, turn: -2.35 }; // (build 199, his: "rotate the sky so the planet is ahead"): the painted sky, its light, the sun and the sky rings all turn by `turn` about Y
 // ---------------------------------------------------------------- TIME OF DAY: DAY / EVENING / NIGHT (the pill top right), eased between.
