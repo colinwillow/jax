@@ -3,7 +3,8 @@ let camYaw = 0; // the camera's heading (+Z at 0); turned by the right stick in 
 // CONTROLS: 'orbit' = Korajin's right stick (sideways turns the camera, up aims + fires down it); 'twin' = the right stick aims anywhere
 const CTRL = { mode: 'orbit', dead: .22, curve: 1.6, rate: 2.8, upAt: .35, inv: false };
 try { CTRL.inv = localStorage.getItem('jax.inv') === '1'; } catch (e) {}
-try { const m = localStorage.getItem('jax.ctrl'); if (m === 'twin' || m === 'orbit') CTRL.mode = m; } catch (e) {}
+/* (build 391, his: "the one that LOCKS THE CAMERA to one view needs to be gone -- that's no longer a thing"): TWIN AIM (the right stick aims anywhere,
+   the camera held at camYaw 0) is retired -- the right stick always turns the camera (orbit); a stored 'twin' is ignored */
 const ctrlBtn = document.getElementById('ctrl');
 const invBtn = document.getElementById('inv');
 function setInv(v) { CTRL.inv = v; invBtn.classList.toggle('on', v); try { localStorage.setItem('jax.inv', v ? '1' : '0'); } catch (e) {} }
@@ -672,11 +673,11 @@ renderer.setAnimationLoop(() => {
 // ---------------------------------------------------------------- THE LOOK: KORAJIN's render as the base (look.js). The star button is the
 // A/B: KORAJIN (default) or PLAIN (the raw render, the material patches faded out).
 const LOOK = { mode: 'korajin' };
-try { if (localStorage.getItem('jax.look3') === 'plain') LOOK.mode = 'plain'; } catch (e) {}
+try { if (localStorage.getItem('jax.look4') === 'plain') LOOK.mode = 'plain'; } catch (e) {} // (build 391, his: "I want the TOON one to be the DEFAULT") a fresh key: every phone starts on the KORAJIN look again; OPTIONS > TOON LOOK flips it
 const ACCENTS = [[barrelBand, 0xffa020, 1.2]];
 const lookBtn = document.getElementById('look');
 function lookSet(m) {
-  LOOK.mode = m; try { localStorage.setItem('jax.look3', m); } catch (e) {}
+  LOOK.mode = m; try { localStorage.setItem('jax.look4', m); } catch (e) {}
   // the SOFT patch (bands / shade tint / bevel) stays OFF, as Korajin's own default: on top of PAINTED it lit every box edge and silhouette
   // as a white fringe (isolated build 40: PAINTED alone and SOFT alone are clean, together they fringe)
   const on = m === 'korajin'; KL.on = on; LSU.uLsOn.value = 0; LOOKU.uLkLook.value = 0; // SELF-LIGHT off, as his Korajin presets (his, build 41)

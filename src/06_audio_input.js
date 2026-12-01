@@ -192,11 +192,26 @@ wbtn.addEventListener('pointerup', wslEnd); wbtn.addEventListener('pointercancel
 // THE SWAP: he reaches back over his shoulder (Mixamo "Grabbing Rifle From Behind The Shoulder", .38 -> 1.0 s: the hand behind the
 // shoulder, measured with tools/throwscan.py), the weapon changes at the top of the reach, and the arm plays back -- ~.6 s, upper body
 const SWAP = { from: .38, peak: 1.0, speed: 2.0 }; SWAP.half = (SWAP.peak - SWAP.from) / SWAP.speed;
-// THE BOMB BUTTON is gone (build 388, his: "the grenade button is protruding a lot -- is there a better place for it?"): the rack's own GRENADE
+// (build 388; the button came back in 391, below) his: "the grenade button is protruding a lot -- is there a better place for it?"): the rack's own GRENADE
 // slot is the grenade control -- TAP it = a quick toss at the aim, whatever she holds (one tap; the gun stays out); SLIDE / fling the rack onto it =
 // bombs out (hold the right pad to aim the arc, as before). Its count badge (#nadeq) still shows the power-orb charges.
 const wswapEl = document.getElementById('wswap');
-function bombBtnTick() {}
+// (build 391, his revised plan: "keep the GRENADE button on the right, moved over more so it's not protruding so much"): the BOMB BUTTON is back,
+// smaller, ON the right edge where the rail used to be (the rail moved left) -- portrait at the rail's old foot, landscape under MENU / REBUILD,
+// both clear of the right thumb. Tap = bombs OUT (she remembers her gun; SWIPE the right pad = quick toss, HOLD = aim); tap again = that gun back.
+// Its badge mirrors the rail's grenade count (#nadeq: the power-orb charges).
+const bombBtn = document.createElement('div'); bombBtn.id = 'bombbtn';
+bombBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="11" cy="14" r="7" fill="#ffd0ee"/><path d="M15 8l3-3M17 3l1 2M20 4l-2 1M20 7l-2-1" stroke="#ffd0ee" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg><span></span>';
+bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 12px);width:42px;height:42px;border-radius:21px;display:none;align-items:center;justify-content:center;background:rgba(10,14,10,.3);border:1px solid rgba(255,255,255,.3);z-index:6;touch-action:none';
+bombBtn.lastChild.style.cssText = 'position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;border-radius:8px;font:800 10px/15px system-ui;color:#101018;text-align:center;pointer-events:none';
+document.body.appendChild(bombBtn); let bombPrev = 0, bombRow = null;
+bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const gi = WEAPONS.indexOf('grenade');
+  if (weapon() === 'grenade') swapTo(bombPrev); else { bombPrev = ((wpn % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; swapTo(gi); } });
+function bombBtnTick() { const row = wrow(); if (row !== bombRow) { bombRow = row; // portrait: the rail's old foot on the right edge; landscape: under MENU / REBUILD
+    if (row) { bombBtn.style.bottom = 'auto'; bombBtn.style.top = 'calc(env(safe-area-inset-top) + 50px)'; } else { bombBtn.style.top = 'auto'; bombBtn.style.bottom = 'calc(env(safe-area-inset-bottom) + 34%)'; } }
+  const want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
+  const bg = weapon() === 'grenade' ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg;
+  const q = document.getElementById('nadeq'), b = bombBtn.lastChild; if (q && (b.textContent !== q.textContent || b.style.background !== q.style.background)) { b.textContent = q.textContent; b.style.background = q.style.background; } }
 function rackToss() { if (selecting || !model) return; if (!TPS.on) tpsTarget(); quickNade(); }
 function swapTo(i) {
   i = loadoutPick(i); /* (build 362) only the guns she carries (05g LOAD) */

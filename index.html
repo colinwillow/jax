@@ -62,7 +62,11 @@
   #ctrl { bottom: calc(env(safe-area-inset-bottom) + 34% + 48px); } #look { bottom: calc(env(safe-area-inset-bottom) + 34% + 96px); }
   /* (build 388, his: "the middle icon has a button next to it that INVERTS it -- I want that gone, it should be in a menu"): RIGHT STICK (#ctrl) and
      INVERT TURN (#inv) live only in OPTIONS now (the settings card's RIGHT STICK / INVERT TURN rows); GLOW LOOK (#look) drops into the gap */
-  #ctrl, #inv { display: none !important; } #look { bottom: calc(env(safe-area-inset-bottom) + 34% + 48px); }
+  /* (build 391, his revised plan): the left column keeps only the CAMERA SWITCH; the STAR (the KORAJIN render look, now the default -- OPTIONS >
+     TOON LOOK) and the twin-aim camera lock are gone. The WEAPON RAIL moves to the LEFT (portrait: a column above the camera switch; landscape: a
+     row top-left under the time pills) and the GRENADE button takes the right edge where the rail was (06_audio_input.js) */
+  #ctrl, #inv, #look { display: none !important; }
+  #wswap { right: auto; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 50px); }
   #ctrl svg, #look svg { width: 22px; height: 22px; fill: rgba(255,255,255,.6); }
   #ctrl.on, #look.on { background: rgba(255,255,255,.16); } #ctrl.on svg, #look.on svg { fill: rgba(255,255,255,.95); }
   body.selecting #cam, body.selecting #ctrl { display: none; }
@@ -261,7 +265,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 394</div>
+<div id="build">BUILD 395</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -302,12 +306,11 @@
 <div id="settings"><div class="card">
   <div class="hd">SETTINGS<button id="setclose" aria-label="close">&times;</button></div>
   <div class="r"><span>CAMERA</span><button data-s="cam" data-v="top">FAR</button><button data-s="cam" data-v="close">CLOSE</button><button data-s="cam" data-v="auto">AUTO</button></div>
-  <div class="r"><span>RIGHT STICK</span><button data-s="ctrl" data-v="orbit">TURNS CAM</button><button data-s="ctrl" data-v="twin">TWIN AIM</button></div>
   <div class="r"><span>INVERT TURN</span><button data-s="inv" data-v="0">OFF</button><button data-s="inv" data-v="1">ON</button></div>
   <div class="r"><span>WALL RUN</span><button data-s="wallrun" data-v="1">ON</button><button data-s="wallrun" data-v="0">OFF</button></div>
   <div class="r"><span>ROBOT MOTION</span><button data-s="rstep" data-v="0">SMOOTH</button><button data-s="rstep" data-v="1">STEPPED</button></div>
   <div class="r"><span>TIME</span><button data-s="time" data-v="DAY">DAY</button><button data-s="time" data-v="EVENING">DUSK</button><button data-s="time" data-v="NIGHT">NIGHT</button><button data-s="time" data-v="DREAM">DREAM</button></div>
-  <div class="r"><span>GLOW LOOK</span><button data-s="look" data-v="korajin">ON</button><button data-s="look" data-v="raw">OFF</button></div>
+  <div class="r"><span>TOON LOOK</span><button data-s="look" data-v="korajin">ON</button><button data-s="look" data-v="raw">OFF</button></div>
   <div class="r"><span>VOLUME</span><input id="setvol" type="range" min="0" max="1" step="0.05"></div>
 </div></div>
 </div>
@@ -326,7 +329,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=394', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots'];
+const V = 'v=395', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {
