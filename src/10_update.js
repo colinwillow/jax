@@ -193,10 +193,10 @@ function update(dt) {
   P.grounded = false;
   if (moveAxis('x', P.vel.x * dt)) P.vel.x = 0;
   if (moveAxis('z', P.vel.z * dt)) P.vel.z = 0;
-  if (P.pos.y + P.vel.y * dt <= 0) { P.pos.y = 0; if (P.vel.y < 0) { P.vel.y = 0; P.grounded = true; } }
+  if (P.pos.y + P.vel.y * dt <= 0 && !voxDeep()) { P.pos.y = 0; /* (build 252) voxDeep: on the voxel planet the grid is the floor, she can dig below the face (02b) */ if (P.vel.y < 0) { P.vel.y = 0; P.grounded = true; } }
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
-  if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || P.pos.y < .12) { P.grounded = true; } }
+  if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || (P.pos.y < .12 && !voxDeep())) { P.grounded = true; } }
   if (P.grounded && P.slam) { const sh = P.slam.h; P.slam = false; slamImpact(P.pos.clone(), sh); /* (build 238) from her frame: slamImpact digs along her down */
     if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }

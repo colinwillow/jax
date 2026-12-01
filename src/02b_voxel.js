@@ -29,7 +29,7 @@ function voxNew(vs) {
   const H = 20, n = Math.round(2 * H / vs), CS = 16, nc = Math.ceil(n / CS);
   const c = old ? old.c : new THREE.Vector3(0, 300, (typeof CZ !== 'undefined' && CZ.on) ? 140 : 0);
   const V = VOX = { on: true, vs, H, n, CS, nc, c, org: new THREE.Vector3(c.x - H, c.y - H, c.z - H), g: new Uint8Array(n * n * n), chunks: [], dirty: [], dset: new Set(),
-    budget: 2, blastK: 1.15, grav: .6, rbN: 0, rbMs: 0, rbTot: 0, solid: 0, mats: old ? old.mats : null, U: old ? old.U : { uCZ: { value: new THREE.Vector4(c.x, c.y, c.z, H) }, uVS: { value: vs } } };
+    budget: 2, blastK: 1.15, grav: .6, cutR: 4.5, rbN: 0, rbMs: 0, rbTot: 0, solid: 0, mats: old ? old.mats : null, U: old ? old.U : { uCZ: { value: new THREE.Vector4(c.x, c.y, c.z, H) }, uVS: { value: vs }, uCut: { value: new THREE.Vector4() }, uCamP: { value: new THREE.Vector3() }, uCutUp: { value: new THREE.Vector3(0, 1, 0) } } };
   V.U.uVS.value = vs;
   // the cube's layers, by depth under its surface (in metres): a bolted grey CRUST, magenta TRIM along its 12 edges, dark FOUNDATION stone inside,
   // and a glowing cyan GLASS core 7 m round the centre -- something to dig for
@@ -51,11 +51,11 @@ function voxGet(i, j, k) { const n = VOX.n; if (i < 0 || j < 0 || k < 0 || i >= 
 // ---- the material: the PJ paint, its cell + face uv from the world position (so a merged quad still paints block by block)
 function voxMat(st) {
   const V = VOX; if (V.mats[st]) return V.mats[st];
-  const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12 });
-  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: st }; sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uPJGrain = { value: GRAIN.tex }; sh.uniforms.uCZ = V.U.uCZ; sh.uniforms.uVS = V.U.uVS;
+  const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12, side: THREE.DoubleSide });   /* back faces = the SECTION fill: seen only through the cutaway, solid reads as solid */
+  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: st }; sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uPJGrain = { value: GRAIN.tex }; sh.uniforms.uCZ = V.U.uCZ; sh.uniforms.uVS = V.U.uVS; sh.uniforms.uCut = V.U.uCut; sh.uniforms.uCamP = V.U.uCamP; sh.uniforms.uCutUp = V.U.uCutUp;
     sh.vertexShader = 'varying vec3 vVW; varying vec3 vVN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vVW = (modelMatrix * vec4(transformed, 1.)).xyz; vVN = objectNormal;`);
-    sh.fragmentShader = 'uniform float uStyle; uniform float uGT; uniform sampler2D uPJGrain; uniform vec4 uCZ; uniform float uVS; varying vec3 vVW; varying vec3 vVN;\n' + PJCODE + `
+    sh.fragmentShader = 'uniform float uStyle; uniform float uGT; uniform sampler2D uPJGrain; uniform vec4 uCZ; uniform float uVS; uniform vec4 uCut; uniform vec3 uCamP; uniform vec3 uCutUp; varying vec3 vVW; varying vec3 vVN;\n' + PJCODE + `
       vec3 voxTilt; vec2 voxUV(out float top, out vec3 W) {
         vec3 N = normalize(vVN), P = vVW / uVS, cc = (floor(P - N * .5) + .5) * uVS, d = cc - uCZ.xyz, a = abs(d);
         vec3 U = a.x >= a.y && a.x >= a.z ? vec3(sign(d.x), 0., 0.) : a.y >= a.z ? vec3(0., sign(d.y), 0.) : vec3(0., 0., sign(d.z));
@@ -67,7 +67,10 @@ function voxMat(st) {
         vec3 f = fract(P), an = abs(N), T = vec3(1.) - step(.5, an); voxTilt = T * (smoothstep(.91, 1., f) - (1. - smoothstep(0., .09, f)));
         return u; }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 pjG; float vTop; vec3 vW; vec2 vU = voxUV(vTop, vW); { vec3 pc; pjPaint(uStyle, vU, vTop, vW, pc, pjG); diffuseColor.rgb *= pc; }`)
+      if (uCut.w > .01) { vec3 ab = uCut.xyz - uCamP; float t = clamp(dot(vVW - uCamP, ab) / dot(ab, ab), 0., 1.);   /* THE CUTAWAY: a cone from the camera to her */
+        if (t < .96 && dot(vVW - uCut.xyz, uCutUp) > -.85 && length(vVW - uCamP - ab * t) < uCut.w * (.3 + .7 * t)) discard; }   /* never her floor */
+      vec3 pjG; float vTop; vec3 vW; vec2 vU = voxUV(vTop, vW); { vec3 pc; pjPaint(uStyle, vU, vTop, vW, pc, pjG); diffuseColor.rgb *= pc; }
+      if (!gl_FrontFacing) { diffuseColor.rgb = vec3(.02, .018, .026); pjG = vec3(.018, .004, .014); voxTilt = vec3(0.); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal + mat3(viewMatrix) * voxTilt * .55);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -142,21 +145,23 @@ function voxOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { const V = VOX; i
 const _vc = new THREE.Vector3(), _vu = new THREE.Vector3();
 function voxKill(i, j, k) { const V = VOX, id = i + V.n * (j + V.n * k), s = V.g[id]; if (!s) return 0; V.g[id] = 0; V.solid--; voxDirty(i, j, k); return s; }
 function voxChip(x, y, z, vx, vy, vz, s, size, life) { const fam = 'pj' + (s - 1), d = spawnDebris(x, y, z, vx, vy, vz, FAMCOL[fam] ?? 0x56525e, size, life, 10, fam); if (d) d.vg = 1; }
-function voxCarve(p, R, push = null, cap = 70) { const V = VOX; if (!V || !V.on) return 0; const vs = V.vs, o = V.org;
+function voxCarve(p, R, push = null, cap = 36) { const V = VOX; if (!V || !V.on) return 0; const vs = V.vs, o = V.org;
   voxIdx(p.x - R, p.y - R, p.z - R, _vi); voxIdx(p.x + R, p.y + R, p.z + R, _vj); let n = 0, sp = 0;
   for (let k = Math.max(0, _vi[2]); k <= Math.min(V.n - 1, _vj[2]); k++) for (let j = Math.max(0, _vi[1]); j <= Math.min(V.n - 1, _vj[1]); j++) for (let i = Math.max(0, _vi[0]); i <= Math.min(V.n - 1, _vj[0]); i++) {
     if (!V.g[i + V.n * (j + V.n * k)]) continue; _vc.set(o.x + (i + .5) * vs, o.y + (j + .5) * vs, o.z + (k + .5) * vs);
     const d = _vc.distanceTo(p); if (d > R - vs * .2 + Math.random() * vs * .6) continue;   /* a ragged edge, not a perfect ball */
     const s = voxKill(i, j, k); n++;
-    if (sp < cap || Math.random() < .15) { sp++; _vu.subVectors(_vc, p).normalize(); if (push) _vu.lerp(push, .5);
+    if (sp < cap || Math.random() < .06) { sp++; _vu.subVectors(_vc, p).normalize(); if (push) _vu.lerp(push, .5);
       const f = (1 - d / (R + vs)) * 11 + 3, c2 = Math.random() < .35;
-      for (let q = 0; q < (c2 ? 2 : 1); q++) voxChip(_vc.x, _vc.y, _vc.z, _vu.x * f + rand(-2, 2), _vu.y * f + rand(-2, 2), _vu.z * f + rand(-2, 2), s, vs * (c2 ? rand(.3, .5) : rand(.5, .8)), rand(3, 5.5)); } }
+      for (let q = 0; q < (c2 ? 2 : 1); q++) voxChip(_vc.x, _vc.y, _vc.z, _vu.x * f + rand(-2, 2), _vu.y * f + rand(-2, 2), _vu.z * f + rand(-2, 2), s, vs * (c2 ? rand(.22, .36) : rand(.36, .55)), rand(2.5, 4.5)); } }
   return n; }
 // the hooks: bulletHit (09) and explode (03)
 function voxShot(p, dir) { const V = VOX; if (!V || !V.on) return false; voxIdx(p.x, p.y, p.z, _vi); const i = _vi[0], j = _vi[1], k = _vi[2], s = voxGet(i, j, k); if (!s) return false;
   voxKill(i, j, k); const vs = V.vs, cx = V.org.x + (i + .5) * vs, cy = V.org.y + (j + .5) * vs, cz = V.org.z + (k + .5) * vs;
   for (let q = 0; q < 3; q++) voxChip(cx, cy, cz, -dir.x * rand(2, 5) + rand(-2, 2), -dir.y * rand(2, 5) + rand(-2, 2), -dir.z * rand(2, 5) + rand(-2, 2), s, vs * rand(.25, .45), rand(2, 3.5));
   return s === 5 ? 'block_glass' : 'block_metal'; }
+function voxMelee(p, R, push, cap) { if (!VOX || !VOX.on) return 0; return voxCarve(p, Math.max(R, VOX.vs * .75), push, cap); }   /* the pick (09 pickHit) + the sword / fists (09 melSweep) */
+function voxDeep() { return !!VOX && VOX.on && GF.kind === 'cube' && GF.cube.c.equals(VOX.c); }   /* she is on the voxel planet: no hard floor at the face plane (10_update, 00b gravFloor) */
 function voxBlast(p, R) { if (!VOX || !VOX.on) return; voxCarve(p, R * VOX.blastK); }
 // a chip of the cube: falls toward the face under it (gravUp round the cube), bounces, settles on the voxels
 function voxDeb(d, dt) { const V = VOX; if (!V) { d.vg = 0; return; } gravUp(d.p, _vu); d.v.addScaledVector(_vu, -24 * V.grav * dt); d.p.addScaledVector(d.v, dt);
@@ -172,6 +177,11 @@ function voxTick(dt) { const V = VOX; if (!V || !V.on) return;
   V.rbN = 0; const t0 = performance.now();
   while (V.dirty.length && V.rbN < V.budget) { const id = V.dirty.shift(); V.dset.delete(id); voxMesh(V.chunks[id]); V.rbN++; }
   if (V.rbN) { V.rbMs = (performance.now() - t0) / V.rbN; V.rbTot += V.rbN; }
+  // (step 3) IN A TUNNEL: when voxels stand between the camera and her, the cutaway opens (uCut.w eases to VOX.cutR) so she is seen digging
+  { const P = player, ch = _vc.set(P.pos.x, P.pos.y, P.pos.z).addScaledVector(gravUp(P.pos, _vu), 1.1), cam = camera.position; let hit = false;
+    const L = cam.distanceTo(ch), st = Math.max(1, Math.ceil(L / (V.vs * .5)));
+    for (let s = 2; s < st - 1 && !hit; s++) { const t = s / st; voxIdx(cam.x + (ch.x - cam.x) * t, cam.y + (ch.y - cam.y) * t, cam.z + (ch.z - cam.z) * t, _vi); if (voxGet(_vi[0], _vi[1], _vi[2])) hit = true; }
+    const W = V.U.uCut.value; W.w = damp(W.w, hit ? V.cutR : 0, hit ? 8 : 3, dt); W.x = ch.x; W.y = ch.y; W.z = ch.z; V.U.uCamP.value.copy(cam); V.U.uCutUp.value.copy(_vu); }
   if (!PERF.on) return;
   _vfr.setFromProjectionMatrix(_vpm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   let ch = 0, vis = 0, q = 0, qv = 0, dr = 0; for (const C of V.chunks) if (C.mesh) { ch++; q += C.quads; _vbx.copy(C.mesh.geometry.boundingBox).translate(V.org); if (_vfr.intersectsBox(_vbx)) { vis++; qv += C.quads; dr += C.groups; } }

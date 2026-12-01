@@ -140,6 +140,7 @@ function pickHit(sweep) {
     removeCell(cl); n++;
   }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  n += voxMelee(c, SWING.radius + .25, gravDir(P.swingDir.clone()), 12); /* (build 252) the pick digs the voxel sandbox (02b) */
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < .9) b.fuse = .5; // whack a barrel: run!
   for (const G of golems) if (G.alive && Math.hypot(G.pos.x - c.x, G.pos.z - c.z) < 1.2 && Math.abs(G.pos.y + .6 - c.y) < 1.2) { hurtGolem(G, 1, gravDir(P.swingDir.clone())); n++; }
   let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
@@ -446,7 +447,8 @@ function melSweep(m) {
       for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
         if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
         const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
-        touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } } }
+        touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } }
+    if (cut < (sword ? 6 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
   if (hit || cut) {
     const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
