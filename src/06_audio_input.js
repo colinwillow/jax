@@ -233,7 +233,7 @@ function onUp(e) {
     const dt = performance.now() - p.t0;
     const now = performance.now();
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
-    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && Math.hypot(player.vel.x, player.vel.z) > RUN * SLIDE.minSpeed) input.slide = true; // running + swipe DOWN = the SLIDE TACKLE
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && weapon() !== 'grenade') input.slide = true; // swipe DOWN on the ground = the SLIDE TACKLE -- (his: "you should be able to swipe DOWN at any point ... even if you're not running") standing too; bombs out, the swipe stays the quick toss
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
     else if (side === 'R' && weapon() === 'grenade' && nadeShown && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS

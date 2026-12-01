@@ -92,7 +92,9 @@ function update(dt) {
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
-    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs > 1) { P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); }
+    /* (his: "it goes in whatever direction the camera is facing ... because sometimes you want to go that way"): the LEFT STICK's way (camera-relative) when held,
+       else the CAMERA's forward -- from a standstill too, with the full slide speed at once (a burst start: a real tackle) */
+    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * SLIDE.v; P.vel.z = sd.z * SLIDE.v; P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); }
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
