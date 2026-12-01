@@ -69,12 +69,13 @@ function gravDir(d) { if (GF.kind !== 'flat') d.applyQuaternion(GF.Qd); return d
 function gravDirV(v) { return GF.kind === 'flat' ? v : _gw2.copy(v).applyQuaternion(GF.Qv); } // a world offset that should follow her up (the sun)
 function snapQ(q) { _gm.makeRotationFromQuaternion(q); const e = _gm.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] = Math.round(e[i]); return q.setFromRotationMatrix(_gm); }
 // the world queries, local while GF.local: a box / point / column goes out to the world and the answer comes back
-function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false;
+function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody = GF.kind === 'cube'; // (build 265) her own planet's body is not a box to her: its face is her floor (y = 0)
   gfW(_gw.set(a, b, c), _gw); gfW(_gw2.set(d, e, f), _gw2);
   fn(Math.min(_gw.x, _gw2.x), Math.min(_gw.y, _gw2.y), Math.min(_gw.z, _gw2.z), Math.max(_gw.x, _gw2.x), Math.max(_gw.y, _gw2.y), Math.max(_gw.z, _gw2.z), out);
+  const rd = v => Math.round(v * 1e6) / 1e6; // (build 265) exact: a turned frame left ~1e-14 slivers -- a box 'overlapping' her by nothing
   for (let o = 0; o < out.length; o += 6) { gfL(_gw.set(out[o], out[o + 1], out[o + 2]), _gw); gfL(_gw2.set(out[o + 3], out[o + 4], out[o + 5]), _gw2);
-    out[o] = Math.min(_gw.x, _gw2.x); out[o + 1] = Math.min(_gw.y, _gw2.y); out[o + 2] = Math.min(_gw.z, _gw2.z); out[o + 3] = Math.max(_gw.x, _gw2.x); out[o + 4] = Math.max(_gw.y, _gw2.y); out[o + 5] = Math.max(_gw.z, _gw2.z); }
-  GF.local = true; return out; }
+    out[o] = rd(Math.min(_gw.x, _gw2.x)); out[o + 1] = rd(Math.min(_gw.y, _gw2.y)); out[o + 2] = rd(Math.min(_gw.z, _gw2.z)); out[o + 3] = rd(Math.max(_gw.x, _gw2.x)); out[o + 4] = rd(Math.max(_gw.y, _gw2.y)); out[o + 5] = rd(Math.max(_gw.z, _gw2.z)); }
+  GF.local = true; GF.noBody = false; return out; }
 const _gOV = [];
 function gravFloor(x, z, y) { overlaps(x - .02, y - 40, z - .02, x + .02, y + .3, z + .02, _gOV); let top = voxDeep() ? y - 40 : 0; /* (build 252) the voxel planet has no floor at the face (02b) */ for (let o = 0; o < _gOV.length; o += 6) if (_gOV[o + 4] <= y + .3) top = Math.max(top, _gOV[o + 4]); return top; }
 function gravCellAt(x, y, z) { gfW(_gw.set(x, y, z), _gw); return cells.get(key(Math.floor(_gw.x / CELL), Math.floor(_gw.y / CELL), Math.floor(_gw.z / CELL))) || voxAt(_gw.x, _gw.y, _gw.z); }
@@ -87,8 +88,9 @@ function gravTick(dt, P) {
   if (GF.kind === 'flat') return;
   gravTpCheck(P.pos, 'between frames');   // (build 262) something outside her own movement moved her
   GF.startW.copy(P.pos);
+  const wrapped = GF.kind === 'cube' && GF.attach.on && P.grounded ? gravWrap(P) : false; // (build 265) ATTACHED: on the ground the face only changes by an EDGE WRAP
   gravUp(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
-  if (GF.want.dot(_gv) < .5 && gravSwitchOk(P.pos, GF.want, _gv)) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); // over an edge: the frame turns with the up
+  if (!wrapped && !(GF.kind === 'cube' && GF.attach.on && P.grounded) && GF.want.dot(_gv) < .5 && gravSwitchOk(P.pos, GF.want, _gv)) { // the field's pick: only in the AIR _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); // over an edge: the frame turns with the up
     // (build 244) THE EDGE LAUNCH: her WORLD velocity is kept through the turn, so the speed she ran OUT over the edge is now speed UP off the new face;
     // it is boosted, and gravity holds off for a beat (graceT) -- she sails up and arcs over onto it
     GF.camFrom.copy(GF.Qc); GF.camT = 0; // (build 245) the camera starts its slow, eased roll from wherever it is
@@ -101,7 +103,7 @@ function gravTick(dt, P) {
   camera.position.copy(GF.camP).add(shift); camera.quaternion.copy(GF.camQ); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
   GF.Qv.slerp(GF.Qd, 1 - Math.exp(-GF.viewRate * dt)); GF.up.set(0, 1, 0).applyQuaternion(GF.Qv);
   gravCamTick(dt, P);
-  GF.local = true;
+  GF.local = true; GF.dbgL0 = P.pos.toArray().map(v => +v.toFixed(2)); GF.dbgV0 = P.vel.toArray().map(v => +v.toFixed(2)); GF.dbgG0 = P.grounded;
 }
 // after the camera is placed: her state back to the world; the view (her body + the camera) drawn through F
 function gravOut(P) {
@@ -115,7 +117,7 @@ function gravOut(P) {
   if (GF.lookOk) { const lw = _gw.copy(GF.lookL).sub(P.pos).applyQuaternion(GF.Qd).add(W); camera.lookAt(lw); } // (build 264) it swings + rolls with the slow frame, but AIMS at the true point (the landing)
   GF.lookOk = false; camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
-  { const d = W.distanceTo(GF.startW), v = P.vel.length() * (P.dtLast || .05); if (d > 1 + v * 1.5) gravTpNote(d, 'in her update (move / collide / hand-over)'); } // (build 262)
+  { const d = W.distanceTo(GF.startW), v = P.vel.length() * (P.dtLast || .05); if (d > 1 + v * 1.5) { gravTpNote(d, 'in her update (move / collide / hand-over)'); console.warn('TPDBG', JSON.stringify({ L0: GF.dbgL0, V0: GF.dbgV0, g0: GF.dbgG0, L1: GF.L.toArray().map(v => +v.toFixed(2)), g1: P.grounded })); } } // (build 262)
   GF.lastW.copy(W); GF.tpTag = '';
 }
 // (build 235) HER GEAR + HER EFFECTS off the flat world: the launcher hangs under GFROOT beside her (gravToRoot: a world pose -> GFROOT's space);
@@ -192,4 +194,34 @@ function gravCam(camPos, look, dt, P) {
   if (GF.ccHas) look.lerp(GF.ccLand, C.look * k);                    // and toward where she will come down
   else if (GF.edgeK > 0) look.addScaledVector(_glv, -2 * k).y -= 2 * k; // on foot near an edge: past it, below
   GF.lookL.copy(look); GF.lookOk = true; }
+// (build 265, his: "I still get CAUGHT on the edges, TELEPORTED back to the edges... I fought exactly this in ROBITS for days") THE ROBITS EDGE MODEL,
+// ported (his robits commits, as the orchestrator described them -- d4ca525 edge wrap, 9477028 attached is a state, d8ca2e5 direction lock,
+// 6fa0ef2 ledge-ahead, 39c7b65 no rubber band to the old face, e3bc50e iterated re-snap + velocity carried round):
+//   * ATTACHED IS A STATE: while she is on the ground her face is never re-picked from her position (the old dominant-axis + hysteresis test made a
+//     dead zone past every edge where she stood on nothing; and running off an edge turned her outward speed into UP -- she launched and came
+//     straight back down on the edge line: "teleported back to the edge"). Only a jump (or a fall) releases her to the field's pick.
+//   * THE EDGE WRAP: the instant her centre crosses the face's edge line (the face 'runs out' -- our faces are exact planes, so the ledge-ahead
+//     test is exact) the frame turns 90 deg over THAT edge, she is put on the new face AT the edge (height snapped, no dead zone) and her velocity
+//     is carried round it (parallel transport: she keeps running DOWN the new face, not up off it). Iterated up to 4 times: a CORNER is two wraps.
+//   * THE DIRECTION LOCK: the stick held through a wrap keeps meaning the same way (the camera rolls slowly after a wrap) until it is released
+//     or moved (gravLock in update, after the wish).
+//   * Nothing pulls her back: no recovery aims at the old face; the safe spot only records on the ground; a wrap is never counted as a teleport.
+GF.attach = { on: true, maxH: .35, lockDead: .3, lockMove: .35 };
+const _gwl = new THREE.Vector3(), _gwe = new THREE.Vector3(), _gwv = new THREE.Vector3();
+function gravWrap(P) { const H = GF.cube.h; let n = 0, did = false;
+  _gwv.copy(P.vel).applyQuaternion(_gqi.copy(GF.Qd).invert());       // her velocity in the attached frame, before any turn
+  while (n++ < 4) { gfL(P.pos, _gwl); if (_gwl.y > GF.attach.maxH) break;
+    const ex = Math.abs(_gwl.x) - H, ez = Math.abs(_gwl.z) - H; if (ex <= 1e-4 && ez <= 1e-4) break;
+    const ax = ex >= ez ? 'x' : 'z', s = Math.sign(_gwl[ax]) || 1;
+    _gwl.y = 0; gfW(_gwl, P.pos);                                      // on the plane, past the edge line by the overshoot
+    _gwe.set(0, 0, 0); _gwe[ax] = s; _gwe.applyQuaternion(GF.Qd);      // the next face's normal (world)
+    _gv.set(0, 1, 0).applyQuaternion(GF.Qd); _gq.setFromUnitVectors(_gv, _gwe); GF.Qd.premultiply(_gq); snapQ(GF.Qd);
+    gfL(P.pos, _gwl); _gwl.y = 0; gfW(_gwl, P.pos); did = true; }    // onto the new face, at the edge
+  if (did) { P.vel.copy(_gwv).applyQuaternion(GF.Qd); GF.camFrom.copy(GF.Qc); GF.camT = 0; GF.lockArm = true; GF.graceT = 0; GF.startW.copy(P.pos); GF.lastW.set(0, 0, 0); }
+  return did; }
+function gravLock(wish, mv) { if (GF.kind === 'flat') return;
+  if (GF.lockArm) { GF.lockArm = false; GF.lock = mv.lengthSq() > GF.attach.lockDead * GF.attach.lockDead ? { mv: mv.clone(), w: wish.clone() } : null; }
+  const L = GF.lock; if (!L) return;
+  if (mv.lengthSq() < GF.attach.lockDead * GF.attach.lockDead || mv.distanceTo(L.mv) > GF.attach.lockMove) { GF.lock = null; return; }
+  wish.copy(L.w).multiplyScalar(Math.min(1, mv.length() / Math.max(.01, L.mv.length()))); }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)

@@ -52,6 +52,7 @@ function update(dt) {
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
+  gravLock(wish, input.move); // (build 265) a stick held through a cube edge wrap keeps its meaning (00b). FLAT: returns at once
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
   if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); // (build 188) she slows a little down the sights
   let aimNow = false; player.aimNow = false;
