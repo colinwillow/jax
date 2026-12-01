@@ -45,7 +45,7 @@ function gravSet(kind, o = {}, at = null) {
   if (at) gravUp(at, GF.up); else GF.up.set(0, 1, 0);
   GF.want.copy(GF.up); GF.q.identity(); gravFrame(GF.up, GF.frame);
   if (GF.kind !== 'flat') { snapQ(GF.Qd.copy(GF.frame)); GF.Qv.copy(GF.Qd); GF.Qc.copy(GF.Qd); GF.camT = 9; } else { GF.Qd.identity(); GF.Qv.identity(); GFROOT.matrix.identity(); GFROOT.matrixWorldNeedsUpdate = true; }
-  if (at) gfL(at, GF.L);
+  if (at) gfL(at, GF.L); GF.lastW.set(0, 0, 0); // (build 262) a deliberate placement is not a teleport
   gfL(camera.position, GF.camP); GF.camQ.copy(GF.Qd).invert().multiply(camera.quaternion); }
 // ---- STEP 2 (build 226): HER CONTROLLER IN THE LOCAL UP. The game's own player code (07_player / 10_update: run, jump, flips, dodge, melee,
 // weapons, the camera) is written for +Y up. In any other field it runs UNCHANGED in the LOCAL FRAME of where she stands:
@@ -85,6 +85,8 @@ function gravSwitchOk(pos, want, cur) { if (GF.kind !== 'cube') return true; con
 // top of update(): her (world) state into the local frame of the face she is over
 function gravTick(dt, P) {
   if (GF.kind === 'flat') return;
+  gravTpCheck(P.pos, 'between frames');   // (build 262) something outside her own movement moved her
+  GF.startW.copy(P.pos);
   gravUp(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
   if (GF.want.dot(_gv) < .5 && gravSwitchOk(P.pos, GF.want, _gv)) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); // over an edge: the frame turns with the up
     // (build 244) THE EDGE LAUNCH: her WORLD velocity is kept through the turn, so the speed she ran OUT over the edge is now speed UP off the new face;
@@ -111,6 +113,8 @@ function gravOut(P) {
   _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qc)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z)); // (build 245) the CAMERA's own frame (slower than her body)
   camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qc); camera.up.set(0, 1, 0).applyQuaternion(GF.Qc); camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
+  { const d = W.distanceTo(GF.startW), v = P.vel.length() * (P.dtLast || .05); if (d > 1 + v * 1.5) gravTpNote(d, 'in her update (move / collide / hand-over)'); } // (build 262)
+  GF.lastW.copy(W); GF.tpTag = '';
 }
 // (build 235) HER GEAR + HER EFFECTS off the flat world: the launcher hangs under GFROOT beside her (gravToRoot: a world pose -> GFROOT's space);
 // effects she makes from her LOCAL position (landing dust, ground hits) go out through puff while GF.fx is on (gravFx); world-down effects that
@@ -153,4 +157,11 @@ function gravCamTick(dt, P) {
       _gcL.setFromUnitVectors(_gcU, _gcV); _gcL.slerp(_gq.identity(), 1 - GF.cam.lead * k * k * (3 - 2 * k)); _gcT.premultiply(_gcL); } }
   if (GF.camT < GF.cam.time) { GF.camT += dt; const u = Math.min(1, GF.camT / GF.cam.time), e = u * u * u * (u * (u * 6 - 15) + 10); GF.Qc.slerpQuaternions(GF.camFrom, _gcT, e); }
   else GF.Qc.slerp(_gcT, 1 - Math.exp(-5 * dt)); }   // settled: it follows the lead (and her face) softly
+// (build 262, his: "when I run over the face sometimes it teleports me back to the initial edge between the two faces") THE TELEPORT LOG: any jump of
+// her position > 1 m in one frame (beyond what her speed explains) is counted with its cause -- 'between frames' (a system outside her movement:
+// tagged ones set GF.tpTag = 'respawn' / 'hazard' / ...) or 'in her update'. Shown in the perf panel (TELEPORTS n · last cause) and GF.tpLog.
+Object.assign(GF, { startW: new THREE.Vector3(), lastW: new THREE.Vector3(), tpN: 0, tpLast: '', tpTag: '', tpLog: [] });
+function gravTpNote(d, why) { GF.tpN++; GF.tpLast = why + (GF.tpTag ? ' [' + GF.tpTag + ']' : '') + ' ' + d.toFixed(1) + ' m'; GF.tpLog.push(GF.tpLast); if (GF.tpLog.length > 20) GF.tpLog.shift(); console.warn('TELEPORT', GF.tpLast); }
+function gravTpCheck(p, why) { if (GF.lastW.lengthSq() === 0) return; const d = p.distanceTo(GF.lastW); if (d > 1 + player.vel.length() * (player.dtLast || .05) * 1.5) gravTpNote(d, why); }
+function gravTpPerf() { return GF.kind === 'flat' ? '' : `<br>TELEPORTS ${GF.tpN}${GF.tpN ? ' · ' + GF.tpLast : ''}`; }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)

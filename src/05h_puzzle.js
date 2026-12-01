@@ -248,9 +248,9 @@ function pzTick(S, dt) {
     else if (p.t === 'timer') { const i = pzIn(S, p.in); if (i) p.last = S.t; p.on = i || S.t - p.last < p.s; const left = i ? 1 : Math.max(0, 1 - (S.t - p.last) / p.s);
       if (p.ticks) p.ticks.forEach((m, q) => { m.material = p.on && q / 8 < left ? PZM.on : PZM.wireOff; }); }
     else if (p.t === 'hazard') { p.zapT = Math.max(0, p.zapT - dt); const [x0, z0, x1, z1] = p.at, F = CZFR[p.f], o = _pzA.copy(P.pos).sub(CZ.c), hy = o.dot(F.n) - CZ.h, x = o.dot(F.tx), z = o.dot(F.tz);
-      if (p.zapT <= 0 && hy < .25 && hy > -.5 && x > x0 && x < x1 && z > z0 && z < z1) { p.zapT = .5; const c = P.pos.clone();
+      if (p.zapT <= 0 && hy < .25 && hy > -.5 && x > x0 && x < x1 && z > z0 && z < z1 && gravUp(P.pos, _pzB).dot(F.n) > .9) { /* (build 262) only on ITS face: near an edge the next face projected into the zone and shoved her back */ p.zapT = .5; const c = P.pos.clone();
         for (let q = 0; q < 18; q++) puff(c.clone().addScaledVector(F.n, rand(0, 1.4)), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, 6)), rand(.2, .4), .08, .02, 0xffffff, 0xff3080, true, 1, 1.5);
-        sfxSet('imp_metal', .6, 1.6, 1.8); shake = Math.max(shake, .15); P.pos.copy(pzW(p.f, p.back[0], p.back[1], (p.back[2] || 0) + .05)); P.vel.set(0, 0, 0); } }
+        sfxSet('imp_metal', .6, 1.6, 1.8); shake = Math.max(shake, .15); P.pos.copy(pzW(p.f, p.back[0], p.back[1], (p.back[2] || 0) + .05)); GF.tpTag = 'puzzle hazard'; P.vel.set(0, 0, 0); } }
     else if (p.t === 'centipede') { let live = false; for (const C of centis) if (C.fence === p.fenceFn && C.alive && C.segs.length) { live = true; C.laneN = 99; }
       for (const C of centis) if (C.fence === p.fenceFn && C.alive && C.segs.length) { const o = _pzA.copy(C.trail[0].p).addScalar(.5).sub(CZ.c), F = CZFR[p.f]; /* climbed out (up a wall, off the stage): gone, a fresh one comes */
         if (o.dot(F.n) - CZ.h > p.box[4] + 2.5) { for (const sg of C.segs) { sg.G.alive = false; const i = golems.indexOf(sg.G); if (i >= 0) golems.splice(i, 1); } C.segs.length = 0; C.alive = false; } }
