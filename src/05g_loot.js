@@ -241,15 +241,32 @@ function lootTick(dt) {
     m.userData.halo.material.opacity = .65 + .25 * Math.sin(clock * 5 + i);
     if (D.t > LOOT.life) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
   } }
+// ---- LOOT TEST (build 250): a ring of breakable crates (and two barrels) round her -- real PROPS, so shots / blows / blasts smash them into a loot roll.
+// A second press clears the last ring first. The crate: an orange body + a glowing edge frame (made at boot, warmed with the rest).
+const LTC = { geo: new THREE.BoxGeometry(.9, .9, .9), body: new THREE.MeshStandardMaterial({ color: 0xc8782a, roughness: .7, metalness: .1 }),
+  edge: new THREE.LineBasicMaterial({ color: new THREE.Color(0xffb040).multiplyScalar(2.2), toneMapped: false }), band: lootAdd(0x3af4ff, 1.6), ring: [] };
+LTC.edges = new THREE.EdgesGeometry(LTC.geo); LTC.bandGeo = new THREE.BoxGeometry(.92, .08, .92);
+function lootCrate(x, y, z) { const g = new THREE.Group(), b = new THREE.Mesh(LTC.geo, LTC.body); b.castShadow = b.receiveShadow = true; const e = new THREE.LineSegments(LTC.edges, LTC.edge), bd = new THREE.Mesh(LTC.bandGeo, LTC.band);
+  g.add(b, e, bd); g.position.set(x, y + .45, z); g.rotation.y = rand(0, 1.5); scene.add(g); return g; }
+{ const w = lootCrate(0, -60, 0); w.visible = false; }
+function lootRing(n = 10, r = 4.5) { const P = player, c = gravPt(P.pos.clone());
+  for (const R of LTC.ring) { R.alive = false; scene.remove(R.g); const i = PROPS.indexOf(R); if (i >= 0) PROPS.splice(i, 1); const j = STATIC.indexOf(R.st); if (j >= 0) STATIC.splice(j, 1); } LTC.ring.length = 0;
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r, y = groundUnder(x, z, c.y + 2);
+    if (i % 5 === 4) { addBarrel(x, z, y); continue; }
+    const g = lootCrate(x, y, z), st = { min: new THREE.Vector3(x - .45, y, z - .45), max: new THREE.Vector3(x + .45, y + .9, z + .45), m: null }; STATIC.push(st);
+    const R = { g, st, hp: 2, id: 'crate', alive: true, c: new THREE.Vector3(x, y + .45, z), home: g.position.clone(), test: 1 }; PROPS.push(R); LTC.ring.push(R); }
+  sfxSet('pop', .5, .8, .9); lootToast('LOOT TEST', 0xffb040); return LTC.ring.length; }
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
+  if (row) { const t = document.createElement('button'); t.textContent = 'LOOT TEST (a ring of crates)';
+    t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!selecting) lootRing(); }); row.insertBefore(t, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'COMBO WARP ' + (COMBO.warp ? 'ON' : 'OFF'); lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COMBO.warp = !COMBO.warp; try { localStorage.setItem('jax.cwarp', COMBO.warp ? '1' : '0'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
-  smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);

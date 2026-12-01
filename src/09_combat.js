@@ -472,7 +472,7 @@ function smashProp(R, push) {
   for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, 0xd8c4a0, 0x8a7a5a, false, .5, 2);
   sfxSet('imp_wood', .8, .7, .85); sfxSet('stone', .4, .8, 1); shake = Math.max(shake, .1);
   lootBreak(R); /* (build 246) THE LOOT: a weighted roll (volts / ammo / health / a power orb / a gun) + the break's hit-stop and burst (05g) */
-  setTimeout(() => { if (!selecting) { R.alive = true; R.hp = R.id === 'crates' ? 3 : 2; R.g.visible = true; STATIC.push(R.st); } }, 45000); // it comes back in a while
+  setTimeout(() => { if (!selecting && PROPS.includes(R)) { R.alive = true; R.hp = R.id === 'crates' ? 3 : 2; R.g.visible = true; STATIC.push(R.st); } }, 45000); // it comes back in a while
 }
 
 // ---------------------------------------------------------------- the jetpack power-up
