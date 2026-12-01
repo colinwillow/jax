@@ -50,8 +50,8 @@ function botMake(i) { const rec = botPickRec(i); if (!rec) return null;
   botSpawn(B); return B; }
 function botFree(B) { scene.remove(B.root); if (B.tag) { scene.remove(B.tag); B.tag.material.map.dispose(); B.tag.material.dispose(); } B.mixer.stopAllAction(); B.mixer.uncacheRoot(B.m); }
 // a spawn point round the slice's spawn, on the ground, clear of blocks, as far as it can be from everyone hostile
-function botSpawn(B) { const S = SLICE.spawn; let best = null, bd = -1;
-  for (let t = 0; t < 10; t++) { const a = Math.random() * 6.283, r = rand(BOTX.spawnR[0], BOTX.spawnR[1]), x = S[0] + Math.sin(a) * r, z = S[2] + Math.cos(a) * r;
+function botSpawn(B) { const S = SLICE.spawn; let best = null, bd = -1; const own = BOT.spawnFn ? BOT.spawnFn(B) : null; /* (step 4) the match code's spawn point (your team's side) */
+  if (own) best = own; else for (let t = 0; t < 10; t++) { const a = Math.random() * 6.283, r = rand(BOTX.spawnR[0], BOTX.spawnR[1]), x = S[0] + Math.sin(a) * r, z = S[2] + Math.cos(a) * r;
     const y = Math.max(0, groundUnder(x, z, S[1] + 3)); overlaps(x - HALF, y + .02, z - HALF, x + HALF, y + HEIGHT, z + HALF, OV); if (OV.length) continue;
     let d = 1e9; if (botHostile(B, BOT.you)) d = Math.hypot(player.pos.x - x, player.pos.z - z); for (const Q of BOT.list) if (Q !== B && botHostile(B, Q)) d = Math.min(d, Math.hypot(Q.pos.x - x, Q.pos.z - z));
     if (d > bd) { bd = d; best = [x, y, z]; } }
@@ -187,7 +187,7 @@ function botShot(p, dir, dmg) { const B = botAt(p); if (!B) return false; botHur
 function botMelee(a, b, m, push) { for (const B of BOT.list) { if (B.down || !B.root.visible || !botHostile(BOT.you, B)) continue; _bV.set(B.pos.x, B.pos.y + .9, B.pos.z);
     if (segDist(_bV, a, b) > BOTX.r + .3) continue; const lt = m.hitT.get(B); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(B, m.t);
     botHurt(B, 2 * (m.fin ? 1.5 : 1), push, BOT.you, 'melee', _bV.clone()); return _bV.clone(); } return null; }
-function botBlast(p, R, power = 1) { for (const B of BOT.list) { if (B.down || !B.root.visible) continue; const d = Math.hypot(B.pos.x - p.x, B.pos.y + .9 - p.y, B.pos.z - p.z); if (d > R + .9) continue;
+function botBlast(p, R, power = 1) { const by = BOT.shooter || BOT.you; for (const B of BOT.list) { if (B.down || !B.root.visible || (by !== B && !botHostile(by, B))) continue; const d = Math.hypot(B.pos.x - p.x, B.pos.y + .9 - p.y, B.pos.z - p.z); if (d > R + .9) continue;
   botHurt(B, Math.round((d < R * .5 ? 5 : 3) * Math.max(.5, power)), _bV2.set(B.pos.x - p.x, 0, B.pos.z - p.z), BOT.shooter || BOT.you, 'blast', null); } }
 function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return false; B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
   const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3; B.vel.x += dir.x / l * k; B.vel.z += dir.z / l * k; if (kind !== 'bullet') { B.vel.y = Math.max(B.vel.y, kind === 'blast' ? 7 : 4); B.grounded = false; }
@@ -233,16 +233,18 @@ function botNoise(p, by) { BOT.noise.push({ p: p.clone(), t: BOT.t, by }); if (B
 function botCands(B) { const out = [];
   if (!selecting && !player.down && botHostile(B, BOT.you)) out.push({ ref: BOT.you, p: player.pos, v: player.vel, hp: player.hp ?? HP.max, h: 1.15 });
   for (const Q of BOT.list) if (Q !== B && !Q.down && Q.root.visible && botHostile(B, Q)) out.push({ ref: Q, p: Q.pos, v: Q.vel, hp: Q.hp, h: 1.15 });
-  if (ENEMY.on && !NET.freeze) { let n = 0; for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; const d = G.pos.distanceTo(B.pos); if (d > BOTB.golemR) continue;
-    out.push({ ref: G, p: G.pos, v: G.vel || _bZero, hp: G.hp || 3, h: G.cy || (G.h || 1.4) * .55, golem: true }); if (++n >= 3) break; } }
+  if (ENEMY.on && !NET.freeze) { let n = 0; for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; const d = G.pos.distanceTo(B.pos); if (d > (BOT.pve ? BOTB.see : BOTB.golemR)) continue;
+    out.push({ ref: G, p: G.pos, v: G.vel || _bZero, hp: G.hp || 3, h: G.cy || (G.h || 1.4) * .55, golem: true }); if (++n >= (BOT.pve ? 6 : 3)) break; } }
   return out; }
 const _bZero = new THREE.Vector3(), _bEye = new THREE.Vector3(), _bTp = new THREE.Vector3();
 function botSense(B, sk) { const br = B.brain, mem = br.mem || (br.mem = new Map()); _bEye.set(B.pos.x, B.pos.y + BOTX.eye, B.pos.z); let best = null, bs = 1e9;
   for (const c of botCands(B)) { const d = c.p.distanceTo(B.pos); if (d > BOTB.see) continue;
     const vis = losClear(_bEye.clone(), _bTp.set(c.p.x, c.p.y + c.h, c.p.z));
     let m = mem.get(c.ref); if (vis) { if (!m) { m = { p: new THREE.Vector3(), t: 0, first: BOT.t }; mem.set(c.ref, m); } if (BOT.t - m.t > 1) m.first = BOT.t; m.p.copy(c.p); m.t = BOT.t; }
+    if (vis) botIntel(B.team).set(c.ref, { p: c.p.clone(), t: BOT.t });
+    else { const tm = botIntel(B.team).get(c.ref); if (tm && BOT.t - tm.t < 2 && (!m || tm.t > m.t)) { if (!m) { m = { p: new THREE.Vector3(), t: 0, first: BOT.t }; mem.set(c.ref, m); } m.p.copy(tm.p); m.t = tm.t; } }
     const known = vis || (m && BOT.t - m.t < sk.mem); if (!known) continue;
-    let s = d + (vis ? 0 : 18) + (c.golem ? BOTB.golemPen : 0);
+    let s = d + (vis ? 0 : 18) + (c.golem && !BOT.pve ? BOTB.golemPen : 0);
     if (br.hurtBy === c.ref && BOT.t - (br.hurtAt || -9) < 3) s -= 12;
     if (c.hp <= HP.max * .3) s -= 6; if (br.tgt && br.tgt.ref === c.ref) s -= 7; if (sk.pick) s += rand(-sk.pick, sk.pick);
     if (s < bs) { bs = s; best = { ref: c.ref, p: c.p, v: c.v, h: c.h, vis, d, golem: !!c.golem, mem: m }; } }
@@ -331,7 +333,9 @@ function botPlan(B, sk) { const br = B.brain, T = br.tgt, hp = B.hp / HP.max;
       const ax = B.pos.x - T.p.x, az = B.pos.z - T.p.z, a0 = Math.atan2(ax, az); for (let k = 0; k < 6; k++) { const a = a0 + rand(-1.3, 1.3), r = rand(5, 10), x = B.pos.x + Math.sin(a) * r, z = B.pos.z + Math.cos(a) * r;
         if (!losClear(_bEye.set(x, B.pos.y + 1.2, z), _bTp.set(T.p.x, T.p.y + 1.2, T.p.z)) || k === 5) { br.goal = new THREE.Vector3(x, B.pos.y, z); break; } } } }
   if (br.st === 'roam') { const D = botLootGoal(B); if (D) { br.st = 'loot'; br.goal = D.m.position; }
-    else if (!br.goal || BOT.t - (br.goalT || 0) > 9) { /* toward the action: near her (or a random hostile), a little off */ const H = BOT.list.filter(Q => Q !== B && botHostile(B, Q)), c = botHostile(B, BOT.you) && !player.down ? player.pos : H.length ? H[Math.floor(Math.random() * H.length)].pos : player.pos;
+    else if (BOT.pve && (() => { let g = null, gd = 26; for (const G of golems) if (G.alive && !(G.drop > 0) && G.pos) { const d = G.pos.distanceTo(player.pos); if (d < gd) { gd = d; g = G; } } if (g) { br.goal = g.pos; br.goalT = BOT.t; } return !!g; })()) {} /* CO-OP: after the enemies within ~26 m of her (a leash: it never wanders off) */
+    else if (!botHostile(B, BOT.you) && !player.down && (!br.goal || BOT.t - (br.goalT || 0) > 3 || br.goal.distanceTo(player.pos) > 10)) { const a = rand(0, 6.283), r = rand(4, 9); br.goal = new THREE.Vector3(player.pos.x + Math.sin(a) * r, player.pos.y, player.pos.z + Math.cos(a) * r); br.goalT = BOT.t; }
+    else if (botHostile(B, BOT.you) && (!br.goal || BOT.t - (br.goalT || 0) > 9)) { /* toward the action: near her (or a random hostile), a little off */ const H = BOT.list.filter(Q => Q !== B && botHostile(B, Q)), c = botHostile(B, BOT.you) && !player.down ? player.pos : H.length ? H[Math.floor(Math.random() * H.length)].pos : player.pos;
       const a = rand(0, 6.283), r = rand(3, 14); br.goal = new THREE.Vector3(c.x + Math.sin(a) * r, c.y, c.z + Math.cos(a) * r); br.goalT = BOT.t; } } }
 // the AIM: a spring with a capped rate onto ITS aim point (target + lead + an error that tightens), the reaction first; then the trigger
 function botAim(B, sk, dt, aimP, wx, wz) { const I = B.I, br = B.brain, T = br.tgt, ex = B.pos.x, ey = B.pos.y + BOTX.eye, ez = B.pos.z; let dyaw, dp, d = 20;
@@ -369,7 +373,8 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; const live = !selecting && GF
   if (!live) { for (const B of BOT.list) { B.root.visible = false; if (B.tag) B.tag.visible = false; } return; }
   const want = botWant(); if (input.firing && BOT.t - (BOT.youNoiseT || 0) > .3) { BOT.youNoiseT = BOT.t; botNoise(player.pos, BOT.you); }
   while (BOT.list.length > want) botFree(BOT.list.pop());
-  if (BOT.list.length < want) { const B = botMake(BOT.list.length); if (B) BOT.list.push(B); }
+  if (BOT.list.length < want) { const B = botMake(BOT.list.length); if (B) { BOT.list.push(B); botTeams(); } }
+  if (BOT.list.length !== BOT.teamN) { BOT.teamN = BOT.list.length; botTeams(); }
   for (const B of BOT.list) {
     if (B.down) { B.down -= dt; if (B.down < .6) B.root.visible = false; if (B.down <= 0) botSpawn(B); }
     B.grace = Math.max(0, B.grace - dt); B.flashT = Math.max(0, B.flashT - dt);
@@ -391,10 +396,27 @@ function botTag(B) { if (!B.tag) { const cv = document.createElement('canvas'); 
 
 // ---- THE MATCH HOOK (for 11_net / the match code, BOTS.md): n bots on this phone (the host), their teams, and who is whose ally
 // botMatch(n, { teams: [t0, t1, ...] (one per bot; the player's own team is youTeam), youTeam }) -- botMatch(null) = back to the perf panel's count
-function botMatch(n, o = {}) { BOT.match = n == null ? null : Math.max(0, n | 0); if (o.youTeam != null) BOT.youTeam = o.youTeam; if (BOTDIFF.includes(o.diff)) botDiff(o.diff); BOT.teams = o.teams || null;
-  for (const B of BOT.list) { B.team = BOT.teams && BOT.teams[B.i] != null ? BOT.teams[B.i] : B.i + 1; B.tagDirty = 1; } }
+function botMatch(n, o = {}) { BOT.match = n == null ? null : Math.max(0, n | 0); if (o.youTeam != null) BOT.youTeam = o.youTeam; if (BOTDIFF.includes(o.diff)) botDiff(o.diff);
+  BOT.teams = o.teams || null; BOT.mpve = n == null ? null : !!o.pve; BOT.spawnFn = n == null ? null : o.spawn || null; botTeams(); }
+// STEP 4 -- TEAMS + ZOMBIES. Who is on whose side: the match's teams[] when it gives them; offline the BOT MODE switch -- FREE-FOR-ALL (everyone for
+// themselves), TEAMS (you + the first bot(s) vs the rest: 1 bot = a 1v1, 3 bots = a 2v2), CO-OP (every bot on your side, fighting the enemies: the
+// ZOMBIES hook -- BOT.pve makes the enemies its targets, seen from 48 m, no player-first bias). Allies never hurt each other (bullets, blade, blasts),
+// share what they see (TEAM INTEL: a callout -- the others remember it for 2 s), and with no one to fight they ESCORT you (4-9 m off).
+const BOTMODES = ['ffa', 'teams', 'coop'], BOTMODE_NAME = { ffa: 'FREE-FOR-ALL', teams: 'TEAMS (you + bot vs bots)', coop: 'CO-OP (bots with you vs enemies)' };
+try { const m = localStorage.getItem('jax.botmode'); if (BOTMODES.includes(m)) BOT.mode = m; } catch (e) {} BOT.mode = BOT.mode || 'ffa';
+BOT.intel = new Map();
+function botIntel(team) { let m = BOT.intel.get(team); if (!m) BOT.intel.set(team, m = new Map()); return m; }
+function botTeamOf(i, n) { if (BOT.teams && BOT.teams[i] != null) return BOT.teams[i]; const Y = BOT.youTeam;
+  if (BOT.match == null && BOT.mode === 'coop') return Y;
+  if (BOT.match == null && BOT.mode === 'teams') { const allies = n <= 1 ? 0 : Math.floor((n + 1) / 2) - 1; return i < allies ? Y : Y + 100; }
+  return Y + 1 + i; }
+function botTeams() { const n = BOT.list.length; BOT.pve = BOT.mpve != null ? BOT.mpve : BOT.match == null && BOT.mode === 'coop';
+  for (const B of BOT.list) { const t = botTeamOf(B.i, n); if (B.team !== t) { B.team = t; B.tagDirty = 1; B.brain.tgt = null; } } }
+function botMode(m) { if (!BOTMODES.includes(m)) return; BOT.mode = m; try { localStorage.setItem('jax.botmode', m); } catch (e) {} botTeams(); if (BOT.lblM) BOT.lblM(); }
+// for the enemy / zombie code: every bot body alive (to chase + hurt them like her: botHurt(B, dmg, dir, null, 'melee'))
+function botBodies() { return BOT.list.filter(B => !B.down && B.root.visible); }
 function botDiff(d) { if (!BOTDIFF.includes(d)) return; BOT.diff = d; try { localStorage.setItem('jax.botdiff', d); } catch (e) {} if (BOT.lblD) BOT.lblD(); }
-function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.list.length + ' (' + BOTDIFF_NAME[BOT.diff] + ') · YOU ' + BOT.youK + ':' + BOT.youD + ' · ' + BOT.list.map(B => B.name + ' ' + B.k + ':' + B.d).join(' · ') + (BOT.err ? ' · ERR ' + BOT.err : ''); }
+function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.list.length + ' ' + (BOT.match != null ? 'MATCH' : BOTMODE_NAME[BOT.mode].split(' (')[0]) + ' (' + BOTDIFF_NAME[BOT.diff] + ') · YOU ' + BOT.youK + ':' + BOT.youD + ' · ' + BOT.list.map(B => B.name + ' ' + B.k + ':' + B.d).join(' · ') + (BOT.err ? ' · ERR ' + BOT.err : ''); }
 
 // ---- THE PERF PANEL (last: everything it reads is declared above): BOTS 0 / 1 / 3 (offline, free-for-all against you) + the score chip
 { const row = document.querySelector('#perf .prow');
@@ -403,7 +425,9 @@ function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.lis
     const lbl = () => b.textContent = 'BOTS: ' + BOT.n + (BOT.n ? ' (free-for-all vs you, offline)' : ' (tap = 1 / 3)'); lbl(); row.appendChild(b);
     const bd = document.createElement('button'); BOT.lblD = () => bd.textContent = 'BOT SKILL: ' + BOTDIFF_NAME[BOT.diff] + ' (tap = next)'; BOT.lblD(); row.appendChild(bd); row.appendChild(chip);
     bd.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); botDiff(BOTDIFF[(BOTDIFF.indexOf(BOT.diff) + 1) % BOTDIFF.length]); });
+    const bm = document.createElement('button'); BOT.lblM = () => bm.textContent = 'BOT MODE: ' + BOTMODE_NAME[BOT.mode] + ' (tap = next)'; BOT.lblM(); row.insertBefore(bm, chip);
+    bm.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); botMode(BOTMODES[(BOTMODES.indexOf(BOT.mode) + 1) % BOTMODES.length]); });
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOT.n = BOT.n === 0 ? 1 : BOT.n === 1 ? 3 : 0; if (!BOT.n) { BOT.youK = BOT.youD = 0; }
       try { localStorage.setItem('jax.bots', String(BOT.n)); } catch (er) {} lbl(); });
     setInterval(() => { const t = botStatus(); chip.style.display = t ? 'block' : 'none'; if (chip.textContent !== t) chip.textContent = t; }, 500); } }
-if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick }); /* debug handles */
+if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies }); /* debug handles */

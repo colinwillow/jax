@@ -18,8 +18,14 @@ A bot is a player with a brain instead of thumbs: a BODY driven by an INPUT FRAM
 `pos` (feet), `vel`, `yaw`, `grounded`, `hp` (0..HP.max), `down` (s until respawn), `team`, `k` / `d` (KOs / downs), `w` (weapon), `name`, `rec` (hero), `root` (the drawn group).
 It moves with the player's numbers (RUN, GRAV, JUMPV, FLIPV, MV) and collides through the player's own `moveAxis(ax, d, body)`.
 
+## Teams + zombies (step 4)
+- Offline: perf panel BOT MODE = FREE-FOR-ALL / TEAMS (you + the first bot(s) vs the rest: 1 bot = 1v1, 3 bots = 2v2) / CO-OP (every bot on your side vs the enemies).
+- Allies never hurt each other (bullets, blade, blasts), share sightings (TEAM INTEL: the others remember a callout for 2 s), and with nothing to fight ESCORT you (4-9 m off).
+- `BOT.pve` (CO-OP / zombies): the enemies are the targets (seen from 48 m, up to 6 considered); with none in sight the bots go after any within ~26 m of you (a leash).
+- For the enemy / zombie code: `botBodies()` = every live bot body (`pos`, `vel`, `team`); hurt one with `botHurt(B, dmg, dir, null, 'melee' | 'bullet' | 'blast')`. Enemies do not chase bots yet (they target her only) -- that hook is the enemy code's to call.
+
 ## For the match code (11_net)
-- `botMatch(n, { teams, youTeam })`: run `n` bots on THIS phone (the host). `teams[i]` = bot i's team; the local player's team is `youTeam`. Same team = allies (no damage). `botMatch(null)` gives the count back to the perf panel (offline only).
+- `botMatch(n, { teams, youTeam, diff, pve, spawn })`: run `n` bots on THIS phone (the host). `teams[i]` = bot i's team; the local player's team is `youTeam`. Same team = allies (no damage). `pve: true` = zombies (bots fight the waves with you). `spawn(B)` -> `[x, y, z]` = your team-side spawn point for that bot. `botMatch(null)` gives everything back to the perf panel (offline only).
 - To stream a bot like a player, send its drawn pose from `B.root` / `B.m` (the same skeleton as a hero; `netBones(B.m)`), exactly like `netSendPose` does for `model`.
 - Hits: `botHurt(B, dmg, dir, by, kind)` (kind `bullet` / `melee` / `blast`); a guest's hit on a host bot arrives as an intent -> call this on the host.
 - Score: `BOT.youK / BOT.youD`, each `B.k / B.d`.
