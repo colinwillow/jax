@@ -291,7 +291,7 @@ class WSheet {
     if (busy) this._sleep = 0; else if ((this._sleep = (this._sleep || 0) + 1) > 2) this._atRest = true;
     this._dirty = true; return true; }
   _cr(a, b, c, d, t) { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); }
-  _rebuild(partial) { this._rv = WARP.mode === 'REVEAL' && !!this.fill; const pos = this.posAttr.array, col = this.colAttr.array, SD = this.SUBDIV, nx = this.nx, nz = this.nz, U = this.u, V = this.v, Y = this.y, act = this._act, ys = this.ys, B = WSH.bright;
+  _rebuild(partial) { this._rv = WARP.mode === 'REVEAL';   /* (build 326) the cube's sheets too */ const pos = this.posAttr.array, col = this.colAttr.array, SD = this.SUBDIV, nx = this.nx, nz = this.nz, U = this.u, V = this.v, Y = this.y, act = this._act, ys = this.ys, B = WSH.bright;
     const P = partial && !this._full; this._full = false; let vi = 0;
     const g = (A, r, c) => A[Math.min(nz - 1, Math.max(0, r)) * nx + Math.min(nx - 1, Math.max(0, c))];
     for (let ei = 0; ei < this._edges.length; ei++) { const e = this._edges[ei], row = e.row, r = e.r, c = e.c, i0 = r * nx + c, i1 = row ? i0 + 1 : i0 + nx;
@@ -307,7 +307,7 @@ class WSheet {
         else { cu = this._cr(g(U, r - 1, c), U[i0], U[i1], g(U, r + 2, c), t); cv = this._cr(g(V, r - 1, c), V[i0], V[i1], g(V, r + 2, c), t); cy = this._cr(g(Y, r - 1, c), Y[i0], Y[i1], g(Y, r + 2, c), t); }
         const cl0 = this._rv ? 0 : -1e9; let o = vi * 3; pos[o] = pu; pos[o + 1] = Math.max(py, cl0) * ys; pos[o + 2] = pv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++;
         o = vi * 3; pos[o] = cu; pos[o + 1] = Math.max(cy, cl0) * ys;   /* REVEAL: a dip lies flat on the ground (never sinks out of sight) */ pos[o + 2] = cv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++; pu = cu; pv = cv; py = cy; } }
-    if (this.fill) { const fp = this.fillPos.array, rv = this._rv, fa = this.fillA.array, oy = rv ? -.3 : -.8; for (let i = 0; i < this.n; i++) { fp[i * 3] = U[i]; fp[i * 3 + 1] = Y[i] * ys + oy; fp[i * 3 + 2] = V[i]; fa[i] = rv ? Math.min(1, this.rev[i] * 1.15) : 1; }
+    if (this.fill) { const fp = this.fillPos.array, rv = this._rv && !!this.fill, fa = this.fillA.array, oy = rv ? -.3 : -.8; for (let i = 0; i < this.n; i++) { fp[i * 3] = U[i]; fp[i * 3 + 1] = Y[i] * ys + oy; fp[i * 3 + 2] = V[i]; fa[i] = rv ? Math.min(1, this.rev[i] * 1.15) : 1; }
       this.fillPos.needsUpdate = true; this.fillA.needsUpdate = true;
       if (rv) { const px = this.revPx; for (let i = 0; i < this.n; i++) px[i * 4] = Math.min(255, this.rev[i] * 1.15 * 255) | 0; this.revTex.needsUpdate = true; } }   /* the fill: 5 cm under the lines */
     this.posAttr.needsUpdate = true; this.colAttr.needsUpdate = true; this._dirty = false; }
@@ -325,7 +325,7 @@ function wsBlast(p, power, reach, c, opt) { for (const S of WSH.list) { const L 
 function wsWake(p, amt, c, tintR = 20, tintA = .5) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) < S.cell * 1.4 && Math.abs(L.x) < S.hw && Math.abs(L.z) < S.hd) { S.dimple(L.x, L.z, amt); if (c) S.tintLocal(L.x, L.z, tintR, c, tintA); } } }
 function wsSwirl(p, dir, strength, radius, phase, c) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) >= radius || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
   const lx = L.x, lz = L.z, D = _wsV.copy(dir).applyQuaternion(_wsQ.copy(S.group.quaternion).invert()), fo = 1 - Math.abs(L.y) / radius; S.swirlAxis(lx, lz, D.x, D.z, strength * fo, radius, phase); if (c) S.tintLocal(lx, lz, radius * .5, c, .45 * fo); } }
-function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.cube ? 1.6 : 0;
+function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.cube && WARP.mode !== 'REVEAL' ? 1.6 : 0;   /* REVEAL keeps the cube's painted faces (no dark face, no depth push) */
   { const ci = Math.round(player.pos.x), cj = Math.round(player.pos.z); if ((GF.kind === 'flat' || !CZ.on) && !voxDeep()) { /* (build 278) no line sheet on the voxel planet: its blocks are the grid (02b) */ if (G.ci !== null && (ci !== G.ci || cj !== G.cj)) { if (Math.abs(ci - G.ci) < G.nx && Math.abs(cj - G.cj) < G.nz) G.scroll(ci - G.ci, cj - G.cj); else G._full = true; G._full = true; }
     G.ci = ci; G.cj = cj; G.group.position.set(ci, ground.position.y + .03, cj); G.group.updateMatrixWorld(true); G.group.visible = true; if (G.fill) G.fill.visible = WSH.fillOn; } else G.group.visible = false; }
   const U = warpU(); U.uWsC.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .62, G.hw / 16 * .92); const rvm = WARP.mode === 'REVEAL'; U.uWsF.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .86, G.group.visible && WSH.fillOn && !rvm ? 1 : 0);
@@ -416,7 +416,7 @@ function warpTick(dt) { const t0 = performance.now(), U = warpU(), m = WARP.mode
 const NBOARD = { on: false }; try { NBOARD.on = localStorage.getItem('jax.nboard') === '1'; } catch (e) {}
 function boardSet(on) { NBOARD.on = on; warpU().uWbOn.value = on ? 1 : 0; try { localStorage.setItem('jax.nboard', on ? '1' : '0'); } catch (e) {} if (boardSet.lbl) boardSet.lbl(); }
 warpU().uWbOn.value = NBOARD.on ? 1 : 0;
-function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; try { localStorage.setItem('jax.gwarp2', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
+function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; for (const S of WSH.list) { S._full = true; S._atRest = false; S._dirty = true; } try { localStorage.setItem('jax.gwarp2', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
   if (warpSet.lbl) warpSet.lbl(); }
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
