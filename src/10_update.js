@@ -507,12 +507,19 @@ const PERF = { on: false, n: 0, t: 0, worst: 0, fps: 0, el: null, cpu: 0, hold: 
 const BENCH = { on: false }; let benchStart = () => {};
 // DYNAMIC RESOLUTION: every DRES.every s, the average frame decides -- slower than DRES.slow ms steps the ratio down, faster than DRES.fast
 // steps it up (each step resizes the render targets once, so it moves rarely and only by DRES.step)
+// FRAME CAP (heat pass, his: "it's getting HOT... retain all this cool stuff and keep the phone from getting too hot"): on a phone the game renders
+// every OTHER display refresh -- 30 FPS, as KORAJIN's default -- so the GPU does half the work and the phone runs cooler; the game steps once
+// per rendered frame with the real elapsed time (it is dt-based already). A switch on the perf panel: FRAME CAP 30 / 60 / OFF (60 = for 120 Hz screens).
+const FCAP = { mode: matchMedia('(pointer: coarse)').matches ? 30 : 0, last: 0 };
 const DRES = { auto: true, r: 1.25, min: .9, max: 1.6, step: .125, every: 1.5, slow: 21, fast: 14.5, t: 0, n: 0, ms: 0 };
 function dresTick(ms) {
   if (!DRES.auto || BENCH.on || selecting) { DRES.t = DRES.n = DRES.ms = 0; return; }
   DRES.t += ms; DRES.n++; DRES.ms += ms; if (DRES.t < DRES.every * 1000) return;
   const avg = DRES.ms / DRES.n; DRES.t = DRES.n = DRES.ms = 0;
-  const to = avg > DRES.slow ? Math.max(DRES.min, DRES.r - DRES.step) : avg < DRES.fast ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
+  // capped, a frame that keeps up reads exactly the cap's interval (33 ms at 30), so 'slow' = missing it, and 'fast' (step up) = holding it for 4 checks running
+  const T = FCAP.mode ? 1000 / FCAP.mode : 0, slow = T ? T * 1.12 : DRES.slow; DRES.good = T && avg < T * 1.04 ? (DRES.good || 0) + 1 : 0;
+  const fast = T ? DRES.good >= 4 : avg < DRES.fast; if (fast && T) DRES.good = 0;
+  const to = avg > slow ? Math.max(DRES.min, DRES.r - DRES.step) : fast ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
   if (to !== DRES.r && Math.min(devicePixelRatio, to) !== renderer.getPixelRatio()) { DRES.r = to; renderer.setPixelRatio(Math.min(devicePixelRatio, to)); renderer.setSize(innerWidth, innerHeight); } else DRES.r = to;
 }
 renderer.info.autoReset = false;
@@ -523,7 +530,7 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
     GI.setOn(st.gi !== 0); if (GI.on) GIM.t = GIM.ft = 0;
@@ -532,12 +539,14 @@ renderer.info.autoReset = false;
     // RES (build 98, his phone's TEST: RES 1.75 19 fps / RES 1 56 fps, cpu 3-11 ms -- the GPU is filling pixels): AUTO (default) holds
     // the frame near 60 by moving the pixel ratio between DRES.min and DRES.max; or a fixed 1.75 / 1.25 / 1
     if (st.res === undefined) st.res = 3;
+    if (st.fcap !== undefined) FCAP.mode = st.fcap; DRES.good = 0;
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'fcap' ? 'FRAME CAP ' + (FCAP.mode || 'OFF') : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
+    if (k === 'fcap') st.fcap = { 30: 60, 60: 0, 0: 30 }[FCAP.mode]; // 30 -> 60 -> OFF -> 30
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
     if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee3', MEL.style); } catch (e) {} }
@@ -613,7 +622,7 @@ function perfTick(ms, cpu) {
 }
 let last = performance.now();
 renderer.setAnimationLoop(() => {
-  const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
+  const now = performance.now(); if (FCAP.mode && now - last < 1000 / FCAP.mode - 4) return; /* FRAME CAP: skip this refresh (the -4 ms absorbs rAF jitter) */ const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
   const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); update(DBG.dt || (hs ? dt * .05 : dt)); const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
   if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else { shardFaces(camera); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
