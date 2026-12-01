@@ -934,25 +934,33 @@ function waspDie(W, push) {
   W.deadT = 0;
 }
 let _buzz = null;
-function buzzTick(near, angry) { // one shared buzz voice, its loudness from the nearest wasp, its pitch up while one winds up / dives
+// (build 327, his: "that wasp noise is so annoying, it goes nonstop -- 100% of the time if they're around") THE BUZZ IS AN EVENT, NOT A DRONE: one shared
+// voice (the cap), loud only for a wasp that is ATTACKING (winding up / diving), fading with its distance (squared falloff, silent past BUZZ.far); a wasp
+// just circling makes at most a short PASS now and then (a ~.7 s swell, BUZZ.gap s apart) when it is close. Paused / no wasps = silence.
+const BUZZ = { far: 18, vol: .09, pass: .7, passR: 11, passVol: .045, gap: [5, 10] };
+function buzzTick(near, angry, idle = 99, dt = 0) { // near: the nearest ATTACKING wasp; idle: the nearest circling one
   if (!AC) return; if (!_buzz) { const o = AC.createOscillator(), o2 = AC.createOscillator(), lf = AC.createOscillator(), lg = AC.createGain(), f = AC.createBiquadFilter(), g = AC.createGain();
     o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.value = 170; o2.frequency.value = 173.5; lf.frequency.value = 28; lg.gain.value = 22; lf.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
     f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .9; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(OUT()); o.start(); o2.start(); lf.start(); _buzz = { o, o2, g, f }; }
   if (!isFinite(near)) near = 99; /* (build 303) a NaN wasp position made this NaN and setTargetAtTime THREW 'non-finite' -- the throw stopped the frame loop (his freeze) */
-  const t = AC.currentTime, v = clamp(1 - near / 22, 0, 1) * .09;
+  if (!isFinite(idle)) idle = 99; const B = _buzz; B.cd = (B.cd ?? rand(...BUZZ.gap)) - dt; B.pt = Math.max(0, (B.pt || 0) - dt);
+  if (B.pt <= 0 && B.cd <= 0 && idle < BUZZ.passR) { B.pt = BUZZ.pass; B.cd = rand(...BUZZ.gap); B.pd = idle; } /* a circling wasp swings close: one short pass */
+  const fall = d => { const k = clamp(1 - d / BUZZ.far, 0, 1); return k * k; };
+  let v = near < 99 ? fall(near) * BUZZ.vol : 0; if (B.pt > 0) v = Math.max(v, fall(Math.min(idle, B.pd)) * BUZZ.passVol * Math.sin(Math.PI * B.pt / BUZZ.pass) * 2.2);
+  const t = AC.currentTime;
   _buzz.g.gain.setTargetAtTime(v, t, .08); _buzz.o.frequency.setTargetAtTime(angry ? 250 : 170, t, .1); _buzz.o2.frequency.setTargetAtTime(angry ? 254 : 173.5, t, .1); _buzz.f.frequency.setTargetAtTime(angry ? 1500 : 900, t, .1);
 }
 const _wsq = new THREE.Quaternion(), _wsx = new THREE.Vector3(1, 0, 0), _wsy = new THREE.Vector3(0, 1, 0), _wsz = new THREE.Vector3(0, 0, 1);
 function updateWasps(dt) {
-  const P = player; let near = 99, angry = false, diving = wasps.filter(w => w.alive && (w.st === 'wind' || w.st === 'dive')).length;
+  const P = player; let near = 99, idle = 99, angry = false, diving = wasps.filter(w => w.alive && (w.st === 'wind' || w.st === 'dive')).length;
   for (let i = wasps.length - 1; i >= 0; i--) { const W = wasps[i];
     if (!W.alive) { W.deadT += dt; if (W.deadT > .5) { wasps.splice(i, 1); const h = W.home; setTimeout(() => { if (!selecting) spawnWasp(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, WASP.respawn * 1000); } continue; }
     { const q = W.G && W.G.pos; if (q && !isFinite(q.x + q.y + q.z)) { q.set(W.home[0], (GF.kind === 'flat' ? 6 : 0), W.home[1]); if (W.G.vel) W.G.vel.set(0, 0, 0); if (W.vel) W.vel.set(0, 0, 0); } } /* (build 303) a NaN wasp is put back home */
     if (GF.kind === 'flat') waspStep(W); else { if (!W.homeW) W.homeW = new THREE.Vector3(W.home[0], 0, W.home[1]); enemyFramed(W, () => waspStep(W)); } // (build 239) off the flat world: in the frame of the face under it
   }
-  buzzTick(near, angry);
+  buzzTick(near, angry, idle, dt);
   function waspStep(W) {
-    W.t += dt; W.st_t += dt; const r = W.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < 30 && !selecting; near = Math.min(near, Math.hypot(dx, dz, P.pos.y - r.y));
+    W.t += dt; W.st_t += dt; const r = W.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < 30 && !selecting; { const d3 = Math.hypot(dx, dz, P.pos.y - r.y); if (W.st === 'wind' || W.st === 'dive') near = Math.min(near, d3); else idle = Math.min(idle, d3); } /* (build 327) only an attacker buzzes */
     const gy = groundUnder(r.x, r.z, r.y + 1); let want = new THREE.Vector3(), curl = 0, flapK = 1, face = Math.atan2(dx, dz);
     if (W.st === 'circle') { // orbit her at its own radius + height, weaving
       if (see) { W.ang += dt * .7 * (W.rad < 7.5 ? 1 : -1); const tx = P.pos.x + Math.sin(W.ang) * W.rad, tz = P.pos.z + Math.cos(W.ang) * W.rad;
