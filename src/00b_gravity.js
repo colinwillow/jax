@@ -95,6 +95,7 @@ function gravTick(dt, P) {
     // (build 244) THE EDGE LAUNCH: her WORLD velocity is kept through the turn, so the speed she ran OUT over the edge is now speed UP off the new face;
     // it is boosted, and gravity holds off for a beat (graceT) -- she sails up and arcs over onto it
     GF.camFrom.copy(GF.Qc); GF.camT = 0; // (build 245) the camera starts its slow, eased roll from wherever it is
+    gravFrameChanged(P);
     const out = P.vel.dot(GF.want); if (GF.launch.on && out > GF.launch.min) { P.vel.addScaledVector(GF.want, out * (GF.launch.boost - 1)); GF.graceT = GF.launch.grace; P.grounded = false; } }
   GF.graceT = Math.max(0, (GF.graceT || 0) - dt);
   const L0 = _gw.copy(GF.L);
@@ -228,7 +229,7 @@ function gravWrap(P) { const H = GF.cube.h; let n = 0, did = false;
     _gv.set(0, 1, 0).applyQuaternion(GF.Qd); _gq.setFromUnitVectors(_gv, _gwe); GF.Qd.premultiply(_gq); snapQ(GF.Qd);
     gfL(P.pos, _gwl); _gwl.y = 0; gfW(_gwl, P.pos); did = true; }    // onto the new face, at the edge
   if (n > 4) { gfL(P.pos, _gwl); if (Math.abs(_gwl.x) - H > 1e-3 || Math.abs(_gwl.z) - H > 1e-3) gravTpNote(0, 'LOOP CAP (edge wrap)'); } // (build 290)
-  if (did) { P.vel.copy(_gwv).applyQuaternion(GF.Qd); GF.camFrom.copy(GF.Qc); GF.camT = 0; GF.lockArm = true; GF.graceT = 0; GF.startW.copy(P.pos); GF.lastW.set(0, 0, 0); }
+  if (did) { P.vel.copy(_gwv).applyQuaternion(GF.Qd); GF.camFrom.copy(GF.Qc); GF.camT = 0; GF.lockArm = true; GF.graceT = 0; gravFrameChanged(P, 0); GF.startW.copy(P.pos); GF.lastW.set(0, 0, 0); }
   return did; }
 function gravLock(wish, mv) { if (GF.kind === 'flat') return;
   if (GF.lockArm) { GF.lockArm = false; GF.lock = mv.lengthSq() > GF.attach.lockDead * GF.attach.lockDead ? { mv: mv.clone(), w: wish.clone() } : null; }
@@ -249,4 +250,9 @@ function gravRescue(P, dt) { if (GF.kind !== 'cube') return; const c = GF.cube.c
   const s = P.safe && !bad(P.safe) && Math.max(Math.abs(P.safe.x - c.x), Math.abs(P.safe.y - c.y), Math.abs(P.safe.z - c.z)) < h + 13 ? P.safe : _gnS.copy(c).add(_gw.set(0, h, 0));
   P.pos.copy(s); P.vel.set(0, 0, 0); P.wr = null; P.wrKick = null; P.wrVault = null; P.wrPrime = null; P.kd = null; P.slam = false; GF.airT = 0;
   gravSet('cube', { c, h, g: GF.g }, P.pos); GF.tpTag = 'RESCUE ' + why; gravTpNote(d === Infinity ? 0 : d, 'RESCUE ' + why); }
+// (build 291) A FRAME CHANGE ENDS EVERY FRAME-BOUND MOVE: the wall run keeps heights + face normals in her LOCAL frame (the floor she left, the run's
+// target height, the face it runs on, the kick's start); turned 90 deg under it they drove her velocity at the wrong axes -- the fling off the map.
+// Over an edge (a wrap) or a face hand-over in the air, any wall run / kick / vault / lip is ended and 'the floor she left' re-based.
+function gravFrameChanged(P, gndY) { if (P.wr) P.wr = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.wrGnd = null; P.wrUsed = null; P.gndY = gndY; }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
+window.gravDbg = { addCell: (...a) => addCell(...a), cellsDirty: () => cellsDirty(), get CZFR() { return CZFR; } }; // (build 291, debug) blocks from the console / the headless tests
