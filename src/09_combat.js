@@ -1077,8 +1077,13 @@ function updateBullets(dt) {
 // loop wide, corkscrew a bit, overshoot and come back). Locks: the nearest targets in a HOMING.cone around the aim line (golems = every enemy body:
 // mechs, robots, wasps, flyers, centipede segments; + hive hubs), round-robin over the volley. No lock = it flies straight like a rocket. While aiming,
 // a ring marks each locked target. A hit = explode() at HOMING.R (smaller than the RPG). Rockets are the same list as the RPG's (kind 'rocket' for blasts).
-const HOMING = { n: 4, gap: .08, cd: 1.1, cone: .55, range: 48, spread: .45, v0: 11, vMax: 27, acc: 22, turn0: 1.8, turnK: 3.2, turnMax: 7.5, wob: 7, wobF: 13,
-  life: 4.5, R: 1.55, power: .7, queue: [], rings: [] };
+// (build fix, his: "on the cube world they go into the ground, into the cube, and they also come out of the gun going BACKWARDS sometimes if there are
+// enemies behind you. They need to go roughly where you're shooting, then lock on -- not perfect, just a little better"): everything is now in WORLD
+// space (off the flat world her pos + the camera are LOCAL while she updates -- the old aim line mixed the two); they launch down the aim line with a
+// small spread, never stray more than HOMING.leash rad off it for the first HOMING.leashT s, lock only targets in FRONT inside HOMING.cone of the aim
+// line, bend toward them at a modest capped rate, detonate on contact with the cube's body (solidAt) or within HOMING.prox of the locked target.
+const HOMING = { n: 4, gap: .08, cd: 1.1, cone: .45, range: 48, spread: .16, v0: 14, vMax: 26, acc: 18, turn0: 1.6, turnK: 2.4, turnMax: 4.5, wob: 4, wobF: 13,
+  leash: 1.1, leashT: .35, prox: 1.1, life: 4.5, R: 1.55, power: .7, queue: [], rings: [] };
 { const pm = new THREE.MeshStandardMaterial({ color: 0x3a3e46, roughness: .5, metalness: .6 }), tip = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .7, .25), toneMapped: false });
   const pod = new THREE.Group(); pod.add(new THREE.Mesh(new THREE.BoxGeometry(.2, .14, .42), pm)); pod.position.set(0, .17, .05);
   for (const [x, y] of [[-.045, -.03], [.045, -.03], [-.045, .03], [.045, .03]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .03, 8).rotateX(Math.PI / 2), tip); t.position.set(x, y, .22); pod.add(t); }
@@ -1086,35 +1091,41 @@ const HOMING = { n: 4, gap: .08, cd: 1.1, cone: .55, range: 48, spread: .45, v0:
   const rg = new THREE.RingGeometry(.42, .5, 28), rm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .8, .3), toneMapped: false, transparent: true, opacity: .85, depthTest: false, side: THREE.DoubleSide });
   for (let i = 0; i < HOMING.n; i++) { const r = new THREE.Mesh(rg, rm); r.visible = false; r.renderOrder = 9; scene.add(r); HOMING.rings.push(r); } }
 const homingMat = new THREE.MeshStandardMaterial({ color: 0x8a3a1e, roughness: .5, metalness: .4, emissive: 0x401000 });
-function homingAimLine(P, o, d) { o.set(P.pos.x, P.pos.y + 1.3, P.pos.z); if (TPS.on) { camera.getWorldDirection(d); d.y = Math.max(d.y, -.25); } /* the camera's look (pitched down it would only find the ground) */ else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return d.normalize(); }
+const _hU = new THREE.Vector3();
+function homingAimLine(P, o, d) { /* WORLD: her chest + the camera's look (or her facing), mapped out of her local frame off the flat world */
+  o.set(P.pos.x, P.pos.y + 1.3, P.pos.z); if (TPS.on) { camera.getWorldDirection(d); d.y = Math.max(d.y, -.12); } else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); d.normalize();
+  if (GF.local) { gfW(o, o); d.applyQuaternion(GF.Qv); } /* the camera is drawn through the VIEW frame Qv */ return d; }
+function homingUp(p) { return GF.kind === 'flat' ? _hU.set(0, 1, 0) : gravUp(p, _hU); }
 function homingTargets(o, d, cone = HOMING.cone, range = HOMING.range) { const out = []; const ca = Math.cos(cone);
   const add = (p, ref) => { const dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, L = Math.hypot(dx, dy, dz); if (L < 1.2 || L > range) return; const c = (dx * d.x + dy * d.y + dz * d.z) / L; if (c < ca) return; out.push({ ref, p, s: L * (1.6 - c) }); };
-  for (const G of golems) if (G.alive && !(G.drop > 0)) add(new THREE.Vector3(G.pos.x, G.pos.y + (G.cy || (G.h || 1.4) * .55), G.pos.z), G);
-  if (typeof HIVE !== 'undefined') for (const S of HIVE.live) if (S.awake) for (const H of S.hubs) if (H.alive) add(H.g.position.clone().setY(H.g.position.y + 1), H);
+  for (const G of golems) if (G.alive && !(G.drop > 0)) add(homingPos({ ref: G }), G);
+  if (typeof HIVE !== 'undefined') for (const S of HIVE.live) if (S.awake) for (const H of S.hubs) if (H.alive) add(homingPos({ ref: H }), H);
   out.sort((a, b) => a.s - b.s); return out; }
-const homingPos = t => t.ref.g ? t.ref.g.position.clone().setY(t.ref.g.position.y + 1) : new THREE.Vector3(t.ref.pos.x, t.ref.pos.y + (t.ref.cy || (t.ref.h || 1.4) * .55), t.ref.pos.z);
+const homingPos = t => { const r = t.ref, b = r.g ? r.g.position : r.pos, k = r.g ? 1 : (r.cy || (r.h || 1.4) * .55); return b.clone().addScaledVector(homingUp(b), k); };
 const homingLive = t => t && t.ref && t.ref.alive && !(t.ref.drop > 0);
 function homingFire(P) { P.fireCd = HOMING.cd; P.recoil = 1; tpsSnap(P); lootShot('homing'); /* one ammo per volley (05g) */
   const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); const T = homingTargets(o, d).slice(0, HOMING.n);
   for (let i = 0; i < HOMING.n; i++) HOMING.queue.push({ t: i * HOMING.gap, i, tgt: T.length ? T[i % T.length] : null }); sfxLaunch(); }
 function homingTick(dt) { const P = player;
   for (let q = HOMING.queue.length - 1; q >= 0; q--) { const Q = HOMING.queue[q]; Q.t -= dt; if (Q.t > 0) continue; HOMING.queue.splice(q, 1); if (!launcher.visible) continue;
-    launcher.updateMatrixWorld(true); const from = new THREE.Vector3(0, .17, .45).applyMatrix4(launcher.matrixWorld), fw = new THREE.Vector3(0, 0, 1).transformDirection(launcher.matrixWorld);
-    const o = new THREE.Vector3(); homingAimLine(P, o, fw);
-    const side = new THREE.Vector3().crossVectors(fw, _up).normalize(), a = (Q.i / HOMING.n) * Math.PI * 2 + .4; /* fanned out round the aim line */
-    const dir = fw.clone().addScaledVector(side, Math.cos(a) * HOMING.spread).addScaledVector(_up, .3 + Math.sin(a) * HOMING.spread * .5).normalize(); /* out to the sides and UP, never into the ground */
-    const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, homingMat), new THREE.Mesh(noseGeo, noseMat)); m.scale.setScalar(.6); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
-    rockets.push({ m, v: dir.multiplyScalar(HOMING.v0), age: 0, launch: .4, hm: true, tgt: Q.tgt, ph: rand(0, 6.28), kind: 'homing' });
+    launcher.updateMatrixWorld(true); const from = new THREE.Vector3(0, .17, .45).applyMatrix4(launcher.matrixWorld); /* the launcher hangs in the WORLD (under GFROOT's last view) */
+    const o = new THREE.Vector3(), fw = new THREE.Vector3(); homingAimLine(P, o, fw); const up = homingUp(from).clone();
+    const side = new THREE.Vector3().crossVectors(fw, up); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); const a = (Q.i / HOMING.n) * Math.PI * 2 + .4;
+    const dir = fw.clone().addScaledVector(side, Math.cos(a) * HOMING.spread).addScaledVector(up, .13 + Math.sin(a) * HOMING.spread * .6).normalize(); /* down the aim line, a small fan */
+    const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, homingMat), new THREE.Mesh(noseGeo, noseMat)); m.scale.setScalar(.6); m.position.copy(from); m.up.copy(up); m.lookAt(from.clone().add(dir)); scene.add(m);
+    rockets.push({ m, v: dir.multiplyScalar(HOMING.v0), age: 0, launch: .4, hm: true, tgt: Q.tgt, aim: fw.clone(), ph: rand(0, 6.28), kind: 'homing' });
     puff(from, fw.clone().multiplyScalar(2), .1, .25, .45, 0xffe9a0, 0xff7020, true); sfxSet('whoosh', .3, 1.3, 1.5); }
   /* the LOCK rings: while she aims the seekers, a ring on each target the next volley would lock */
   const aiming = weapon() === 'homing' && !selecting && (P.aimNow || input.tpsAim || input.firing); let T = [];
   if (aiming) { const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); T = homingTargets(o, d).slice(0, HOMING.n); }
-  HOMING.rings.forEach((r, i) => { const t = T[i]; r.visible = !!t; if (!t) return; r.position.copy(t.p); r.quaternion.copy(camera.quaternion); r.scale.setScalar(1 + .12 * Math.sin(clock * 9 + i)); r.rotation.z += 0; }); }
-function homingSteer(R, dt) { /* (05 updateRockets) speed up to vMax; turn toward the lock with a capped rate that tightens with age; a corkscrew wobble */
-  const sp = Math.min(HOMING.vMax, R.v.length() + HOMING.acc * dt), dir = R.v.clone().normalize();
-  if (R.tgt && !homingLive(R.tgt)) { const T = homingTargets(R.m.position, dir, 1.0, 30); R.tgt = T[0] || null; } /* its target died: the nearest ahead of it, else straight */
-  if (R.tgt && R.age > .12) { const want = homingPos(R.tgt).sub(R.m.position).normalize(), ang = Math.acos(clamp(dir.dot(want), -1, 1));
-    const turn = Math.min(HOMING.turnMax, HOMING.turn0 + HOMING.turnK * R.age) * dt; if (ang > 1e-4) { const ax = new THREE.Vector3().crossVectors(dir, want); if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0); dir.applyAxisAngle(ax.normalize(), Math.min(ang, turn)); }
-    const s1 = new THREE.Vector3().crossVectors(dir, _up); if (s1.lengthSq() > 1e-6) { s1.normalize(); const s2 = new THREE.Vector3().crossVectors(s1, dir), w = R.age * HOMING.wobF + R.ph, k = HOMING.wob * dt * Math.max(0, 1 - R.age / 2.5) / Math.max(4, sp);
+  HOMING.rings.forEach((r, i) => { const t = T[i]; r.visible = !!t; if (!t) return; r.position.copy(t.p); r.quaternion.copy(camera.quaternion); if (GF.local) r.quaternion.premultiply(GF.Qd); /* the camera is local while she updates */ r.scale.setScalar(1 + .12 * Math.sin(clock * 9 + i)); r.rotation.z += 0; }); }
+function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; bend toward the lock at a modest capped rate; a fading corkscrew; leashed to the aim line early */
+  const sp = Math.min(HOMING.vMax, R.v.length() + HOMING.acc * dt), dir = R.v.clone().normalize(), p = R.m.position;
+  if (R.tgt && !homingLive(R.tgt)) { const T = homingTargets(p, dir, .6, 30); R.tgt = T[0] || null; } /* its target died: the nearest AHEAD of it, else straight */
+  if (R.tgt && R.age > .1) { const tp = homingPos(R.tgt); if (tp.distanceTo(p) < HOMING.prox) { R.boom = true; return; }
+    const want = tp.sub(p).normalize(), ang = Math.acos(clamp(dir.dot(want), -1, 1));
+    const turn = Math.min(HOMING.turnMax, HOMING.turn0 + HOMING.turnK * R.age) * dt; if (ang > 1e-4) { const ax = new THREE.Vector3().crossVectors(dir, want); if (ax.lengthSq() < 1e-8) ax.copy(homingUp(p)); dir.applyAxisAngle(ax.normalize(), Math.min(ang, turn)); }
+    const s1 = new THREE.Vector3().crossVectors(dir, homingUp(p)); if (s1.lengthSq() > 1e-6) { s1.normalize(); const s2 = new THREE.Vector3().crossVectors(s1, dir), w = R.age * HOMING.wobF + R.ph, k = HOMING.wob * dt * Math.max(0, 1 - R.age / 2) / Math.max(4, sp);
       dir.addScaledVector(s1, Math.cos(w) * k).addScaledVector(s2, Math.sin(w) * k).normalize(); } }
-  R.v.copy(dir).multiplyScalar(sp); R.m.lookAt(R.m.position.clone().add(dir)); }
+  if (R.aim && R.age < HOMING.leashT) { const off = Math.acos(clamp(dir.dot(R.aim), -1, 1)); if (off > HOMING.leash) { const ax = new THREE.Vector3().crossVectors(R.aim, dir).normalize(); dir.copy(R.aim).applyAxisAngle(ax, HOMING.leash); } }
+  R.v.copy(dir).multiplyScalar(sp); R.m.up.copy(homingUp(p)); R.m.lookAt(p.clone().add(dir)); }
