@@ -2,7 +2,7 @@
 // WHY: GitHub Pages allows ~10 builds an hour; CYANIDE's workers push far more. R2 has no build step and no limit. This uploads only the files
 // whose git blob changed since the last deploy (a manifest in the bucket), deletes removed ones, and uploads index.html LAST, so the moment the
 // live page changes every file it needs is there. It deploys ORIGIN/MAIN (fetched), never your working tree; safe from many sessions at once.
-// Site: https://cyanide.pages.dev/ (the cf-pages branch: a Pages Function reading this bucket) -- raw: https://pub-9582693077174c449e85840dbbdc6d85.r2.dev/index.html
+// Site: https://cyanide-010.pages.dev/ (the cf-pages branch: a Pages Function reading this bucket) -- raw: https://pub-9582693077174c449e85840dbbdc6d85.r2.dev/index.html
 // The Cloudflare credential is injected by the session proxy (this environment's network secret for api.cloudflare.com): no key lives here.
 // Uses curl, not fetch (node's fetch ignores the proxy). GitHub Pages keeps working as a fallback.
 import { execSync, exec } from 'child_process';
@@ -61,4 +61,4 @@ if (idx) await send(idx);     // the page LAST
 for (const p of gone) await del(p);
 const man = join(tmp, 'manifest.json'); writeFileSync(man, JSON.stringify({ build, head, files: want, at: new Date().toISOString() }));
 await put(STATE, man, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-console.log(`cfdeploy: LIVE build ${build} -> https://cyanide.pages.dev/  (raw: https://pub-9582693077174c449e85840dbbdc6d85.r2.dev/index.html)`);
+console.log(`cfdeploy: LIVE build ${build} -> https://cyanide-010.pages.dev/  (raw: https://pub-9582693077174c449e85840dbbdc6d85.r2.dev/index.html)`);
