@@ -546,6 +546,8 @@ renderer.info.autoReset = false;
     // RES (build 98, his phone's TEST: RES 1.75 19 fps / RES 1 56 fps, cpu 3-11 ms -- the GPU is filling pixels): AUTO (default) holds
     // the frame near 60 by moving the pixel ratio between DRES.min and DRES.max; or a fixed 1.75 / 1.25 / 1
     if (st.res === undefined) st.res = 3;
+    // (his: a fixed RES 1.25 had stuck on his phone -- ~20 FPS on the cube, AUTO gave 40-50): a fixed RES is a test setting; a new build puts it back to AUTO
+    if (st.build !== BUILD) { if (st.res !== 3) st.res = 3; st.build = BUILD; save(); }
     if (st.fcap !== undefined) FCAP.mode = st.fcap; DRES.good = 0;
     KL.bloomDiv = st.bloom || (matchMedia('(pointer: coarse)').matches ? 4 : 2); /* (heat pass) phones: the bloom chain at quarter res */
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
@@ -626,7 +628,7 @@ function perfTick(ms, cpu) {
   if (PERF.hold > 0) { PERF.hold -= ms; return; }
   PERF.n++; PERF.t += ms; PERF.cpu += cpu; PERF.worst = Math.max(PERF.worst, ms);
   if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
-      PERF.el.innerHTML = `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + gravTpPerf() + perfSplit(); }
+      PERF.el.innerHTML = (DRES.auto ? '' : `<span style="color:#ffb030"><b>RES FIXED ${renderer.getPixelRatio().toFixed(2)}</b></span> &middot; `) + `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + gravTpPerf() + perfSplit(); }
     PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
 }
 let last = performance.now();
