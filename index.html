@@ -176,12 +176,13 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 197</div>
+<div id="build">BUILD 198</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
   <div class="t" data-t="EVENING"><svg viewBox="0 0 24 24"><path d="M6.5 16a5.5 5.5 0 0 1 11 0z"/><path d="M3 18.5h18M12 6v3M5 10l2 1.6M19 10l-2 1.6" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
   <div class="t" data-t="NIGHT"><svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.5A7 7 0 0 1 15.5 3.5z"/></svg></div>
+  <div class="t" data-t="DREAM"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="1.6"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z"/><circle cx="18.5" cy="5.5" r="1"/><circle cx="5" cy="17" r=".8"/></svg></div>
 </div>
 <div id="wswap" aria-label="swap weapon">
   <div class="slot" data-w="pistol"><svg viewBox="0 0 48 24"><path d="M10 6h28v7H10z M14 13h8l-2 9h-7z M22 13h5v3h-5z"/></svg></div>
@@ -216,7 +217,7 @@
   <div class="r"><span>RIGHT STICK</span><button data-s="ctrl" data-v="orbit">TURNS CAM</button><button data-s="ctrl" data-v="twin">TWIN AIM</button></div>
   <div class="r"><span>INVERT TURN</span><button data-s="inv" data-v="0">OFF</button><button data-s="inv" data-v="1">ON</button></div>
   <div class="r"><span>ROBOT MOTION</span><button data-s="rstep" data-v="0">SMOOTH</button><button data-s="rstep" data-v="1">STEPPED</button></div>
-  <div class="r"><span>TIME</span><button data-s="time" data-v="DAY">DAY</button><button data-s="time" data-v="EVENING">DUSK</button><button data-s="time" data-v="NIGHT">NIGHT</button></div>
+  <div class="r"><span>TIME</span><button data-s="time" data-v="DAY">DAY</button><button data-s="time" data-v="EVENING">DUSK</button><button data-s="time" data-v="NIGHT">NIGHT</button><button data-s="time" data-v="DREAM">DREAM</button></div>
   <div class="r"><span>GLOW LOOK</span><button data-s="look" data-v="korajin">ON</button><button data-s="look" data-v="raw">OFF</button></div>
   <div class="r"><span>VOLUME</span><input id="setvol" type="range" min="0" max="1" step="0.05"></div>
 </div></div>
@@ -236,7 +237,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=197', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
+const V = 'v=198', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {

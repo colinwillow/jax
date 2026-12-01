@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 197; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 198; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -77,11 +77,13 @@ const SKY = { file: './images/sky_sunset.webp', env: .65, u: .272, el: 18 * Math
 // Palettes after Korajin's NIGHT.pal (dusk sun / fog / hemi, the night's cold moon, blue hemi, deep fog, lowered exposure and env). At NIGHT
 // Korajin's sky dome (nightsky.js: stars, Milky Way, shooting stars, the veiled moon, the aurora) fades in over the painted sky, the sun becomes
 // the MOON (lit from the drawn moon), and the night lights come up: lamp posts, burning barrels, the light on the gun, the golems' eyes.
-const TIME = { mode: 'NIGHT', e: 0, f: 0, sunOff: new THREE.Vector3(), order: ['DAY', 'EVENING', 'NIGHT'],
+// (build 198, his: "the giant moon, the faded subtle colours -- add DREAM and make it the default"): DREAM holds the day / night blend halfway
+// (TIME.dream = how far toward night) -- the painted day sky + its planet, faded and pastel, with the night's stars, glow and neon half in
+const TIME = { mode: 'DREAM', dream: .55, e: 0, f: 0, sunOff: new THREE.Vector3(), order: ['DAY', 'EVENING', 'NIGHT', 'DREAM'],
   P: { DAY:     { sun: 0xffdcae, sunI: 2.3, sky: 0xb4cbff, gnd: 0x7d8aa0, hemiI: .9, fog: 0xbcd4ec, fillI: .55, env: .65, exp: 1.0 },
        EVENING: { sun: 0xff8a4a, sunI: 1.7, sky: 0xd08a9a, gnd: 0x7a6478, hemiI: .78, fog: 0xc08a8a, fillI: .45, env: .5, exp: .95 },
        NIGHT:   { sun: 0x9cb6ff, sunI: .75, sky: 0x4a62b0, gnd: 0x1a2440, hemiI: .42, fog: 0x101a30, fillI: .12, env: .2, exp: .82 } } };
-try { const v = localStorage.getItem('jax.time'); if (TIME.order.includes(v)) TIME.mode = v; } catch (e) {}
+try { const v = localStorage.getItem('jax.time2'); if (TIME.order.includes(v)) TIME.mode = v; } catch (e) {} // (build 198: a new key, so DREAM is everyone's default once)
 const nightG = new THREE.Group(); nightSkyBuild(nightG); nightG.scale.setScalar(.34); nightG.visible = false; scene.add(nightG);
 // THE OTHER REALITY in the sky (his: "big weird alternate-reality things in the sky... tubes, glowing things, very cyberpunk"): two vast tilted
 // rings of light, a slow vertical tube of energy, and black monolith cubes with neon edges drifting high up. Additive, unfogged, inside the dome.
@@ -208,7 +210,7 @@ function timeTick(dt) {
   // (build 169, his: "the start screen should look like the game and the loading screen -- night"): the title / select stage is always NIGHT
   // (the player's own choice is kept for play); the time pill is hidden there (it sat under the select overlay and did nothing)
   const tMode = selecting ? 'NIGHT' : TIME.mode;
-  TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : 0, 2.5, dt);
+  TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : tMode === 'DREAM' ? TIME.dream : 0, 2.5, dt);
   timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
   timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
   // the evening sun sinks; at night the light comes from the moon
@@ -220,7 +222,7 @@ function timeTick(dt) {
   farTick(dt); raysTick(dt);
 }
 const timeEl = document.getElementById('time');
-function setTime(m) { TIME.mode = m; try { localStorage.setItem('jax.time', m); } catch (e) {} for (const b of timeEl.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === m); }
+function setTime(m) { TIME.mode = m; try { localStorage.setItem('jax.time2', m); } catch (e) {} for (const b of timeEl.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === m); }
 for (const b of timeEl.querySelectorAll('[data-t]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setTime(b.dataset.t); });
 setTimeout(() => setTime(TIME.mode), 0);
 const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE.Vector3(Math.cos(ph) * Math.cos(SKY.el), Math.sin(SKY.el), Math.sin(ph) * Math.cos(SKY.el)).multiplyScalar(45); })();
