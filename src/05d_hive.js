@@ -138,7 +138,8 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   const fl = H.flashT > 0 || (H.st === 'open' && (H.st_t * 10) % 1 < .5); H.eye.material = fl ? HVM.flash : HVM.hot; for (const b of H.bands) b.material = H.flashT > 0 ? HVM.flash : HVM.hot;
   H.collar.rotation.z = Math.sin(H.t * 1.7) * .04; }
 function hiveTick(dt) { if (selecting) return;
-  if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) hiveBuild(D); }
+  if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
+      if (D.sb) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, info: () => HIVE.live.map(S => ({ id: S.D.id, awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = HIVE.live[0]?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = HIVE.live[0]?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = HIVE.live[0]; if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
