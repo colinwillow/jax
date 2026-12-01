@@ -48,7 +48,7 @@ function netMsg(m) {
   if (m.id == null || String(m.id) === String(NET.myId)) return;
   if (m.to != null && String(m.to) !== String(NET.myId) && !(String(m.to).startsWith(String(NET.myId) + ':'))) return;     /* `me:b0` = one of MY bots (a hit on it) */
   if (m.type === 'event') { const P = netPeer(m.id); P.lastT = performance.now(); netEvent(P, m); return; }
-  if (m.type === 'state') { NET.rxN++; const P = netPeer(m.bid ? m.id + ':' + m.bid : m.id); if (m.bid) { P.nm = m.nm; P.bot = 1; P.hid = m.hid ? 1 : 0; if (P.gw !== m.gw) { P.gw = m.gw; P.gwDirty = 1; } if (m.hid) { P.lastT = performance.now(); return; } } P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
+  if (m.type === 'state') { NET.rxN++; const P = netPeer(m.bid ? m.id + ':' + m.bid : m.id); if (m.bid) { P.nm = m.nm; P.bot = 1; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.hid = m.hid ? 1 : 0; if (P.gw !== m.gw) { P.gw = m.gw; P.gwDirty = 1; } if (m.hid) { P.lastT = performance.now(); return; } } P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.pw = m.pw || null; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
     if (m.hp != null && m.hp !== P.hp) { P.hp = m.hp; P.tagDirty = 1; }
     const raw = atob(m.B), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const q = new Int16Array(u8.buffer), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767;
     P.buf.push({ t: performance.now(), P: m.P, Q, H: m.H, G: m.G || [], R: m.R || [] }); if (P.buf.length > NET.keep) P.buf.shift();
@@ -83,7 +83,7 @@ function netSendPose() { if (!model) return;
   for (const g of grenades) { if (R.length >= 16) break; if (!g.nid) g.nid = ++NET.pid || (NET.pid = 1); R.push([g.nid, 'g', r4(g.m.position.x), r4(g.m.position.y), r4(g.m.position.z), 0, 0, 0]); }
   const P = player, a = TPS.tgt && TPS.on ? TPS.tgt : null;
   netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp,
-    a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
+    a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], ...netShieldOut(), P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
   NET.kicks.length = 0; }
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
 function netShot(from, dir, GN) { if (!NET.on || NET.myId == null || NET.replay) return; let g = 'pistol'; for (const k in GUNS) if (GUNS[k] === GN) g = k;
@@ -96,7 +96,7 @@ function netKicks(K) { NET.replay = 1; try { for (const k of K) { const p = new 
 // ---- THEIR SHOTS, visual only: a tracer flies from their muzzle the same way and puffs where it lands here (no damage, no grid kick: theirs comes in the stream)
 const NGB = [];
 function netGhostShot(P, m) { const GN = GUNS[m.g] || GUNS.pistol, a = new THREE.Vector3(...m.a), d = new THREE.Vector3(...m.d).normalize();
-  const b = new THREE.Mesh(bulGeo, bulMat); b.position.copy(a); b.lookAt(a.clone().add(d)); scene.add(b); NGB.push({ m: b, o: a.clone(), v: d.clone().multiplyScalar(GN.speed), age: 0 });
+  const b = new THREE.Mesh(bulGeo, netTracerMat(P.pw)); b.position.copy(a); b.lookAt(a.clone().add(d)); scene.add(b); NGB.push({ m: b, o: a.clone(), v: d.clone().multiplyScalar(GN.speed), age: 0 });
   puff(a, d.clone().multiplyScalar(2), .08, .22, .05, 0xfff0c0, 0xffa040, true); puff(a, d.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5);
   const dist = a.distanceTo(player.pos), v = clamp(1 - dist / 45, 0, 1); if (v > .05) { if (GN === GUNS.pistol && dist < 20) sfxPistol(); else sfxSet(GN.snd, GN.vol * v, .96, 1.05); } }
 function netGhostTick(dt) { for (let i = NGB.length - 1; i >= 0; i--) { const U = NGB[i]; U.age += dt; const n = Math.ceil(U.v.length() * dt / .25); _nV.copy(U.v).multiplyScalar(dt / n); let hit = false;
@@ -114,7 +114,7 @@ function netPuppet(P) { const rec = RECS[P.c]; if (!rec) return;
   let m; try { m = skClone(rec.scene); } finally { for (let k = held.length - 1; k >= 0; k--) { const [g, par, i] = held[k]; par.children.splice(Math.min(i, par.children.length), 0, g); g.parent = par; } }
   const lights = []; m.traverse(o => { if (o.isLight) lights.push(o); if (o.isMesh) o.frustumCulled = false; }); for (const l of lights) l.removeFromParent();
   m.visible = true; m.matrixAutoUpdate = true; scene.add(m); P.model = m; P.mc = P.c; P.bones = netBones(m); P.hipI = P.bones.findIndex(b => /Hips$/.test(b.name));
-  P.head = P.bones.find(b => /Head$/.test(b.name)) || null; P.spine2 = P.bones.find(b => /Spine2$/.test(b.name)) || null; P.name = P.nm || rec.def.name; P.tagDirty = 1; P.gwDirty = 1; }
+  P.head = P.bones.find(b => /Head$/.test(b.name)) || null; P.spine2 = P.bones.find(b => /Spine2$/.test(b.name)) || null; P.name = P.nm || rec.def.name; P.tagDirty = 1; P.gwDirty = 1; P.shS = null; netShellStrip(m); }
 function netTagDraw(P) { if (!P.tag) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; P.cv = cv;
     P.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, toneMapped: false })); P.tag.scale.set(1.2, .3, 1); P.tag.renderOrder = 70; scene.add(P.tag); }
   const c = P.cv.getContext('2d'); c.clearRect(0, 0, 256, 64); c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.75)'; c.fillStyle = netTeamCol(P.id);
@@ -142,6 +142,7 @@ function netDraw(dt, now) { const rt = now - NET.delay * 1000;
       C.o.position.set(g[1] + (h[1] - g[1]) * u, g[2] + (h[2] - g[2]) * u, g[3] + (h[3] - g[3]) * u); _nq1.set(g[4], g[5], g[6], g[7]); _nq2.set(h[4], h[5], h[6], h[7]); C.o.quaternion.slerpQuaternions(_nq1, _nq2, u); C.o.scale.setScalar(g[8]);
       seen[i] = 1; }
     for (const i in P.gear) if (!seen[i]) P.gear[i].o.visible = false;
+    if (P.sh > 0 || (P.shS && P.shS.was)) { if (!P.shS) P.shS = netShellMake(M); netShellTick(P.shS, P.sh > 0, P.sh, P.shHit, M); P.shHit = null; }
     // their rockets + grenades, from the stream
     const live = new Set();
     for (const r of a.R) { const r2 = b.R.find(x => x[0] === r[0]) || r; let g = P.ghosts.get(r[0]); if (!g) { g = netGhostMesh(r[1]); scene.add(g); P.ghosts.set(r[0], g); }
@@ -155,7 +156,7 @@ function netDraw(dt, now) { const rt = now - NET.delay * 1000;
     if (P.head) { M.updateMatrixWorld(true); P.head.getWorldPosition(P.tag.position); P.tag.position.y += .5; } else P.tag.position.copy(M.position).y += 2.1; } }
 
 // ---- THE LOOP (10_update, after the rockets)
-function netStep(dt) { if (NET.urlQuick && model) { const mo = NET.urlQuick; NET.urlQuick = ''; netQuick(mo); } netQmStep(); if (!NET.on && NET.autoRoom && model) { if (NET.urlMode) netMode(NET.urlMode, false); netJoin(NET.autoRoom, 0); NET.autoRoom = ''; }
+function netStep(dt) { netBotShields(dt); if (NET.urlQuick && model) { const mo = NET.urlQuick; NET.urlQuick = ''; netQuick(mo); } netQmStep(); if (!NET.on && NET.autoRoom && model) { if (NET.urlMode) netMode(NET.urlMode, false); netJoin(NET.autoRoom, 0); NET.autoRoom = ''; }
   netGhostTick(dt); const now = performance.now(); if (now - (NET.chipT || 0) > 250) { NET.chipT = now; netChip(); }
   if (!NET.on) return; if (now - NET.rxT > 1000) { NET.rx = NET.rxN; NET.rxN = 0; NET.rxT = now; }
   if (NET.myId != null && !selecting && model && now - NET.sendT >= 1000 / NET.hz) { NET.sendT = now; netSendPose(); }
@@ -378,12 +379,47 @@ function netSendBots(now) { if (now - (NET.botT || 0) < 100) return; NET.botT = 
     const q = new Int16Array(bones.length * 4); for (let i = 0; i < bones.length; i++) { const b = bones[i].quaternion; q[i * 4] = Math.round(b.x * 32767); q[i * 4 + 1] = Math.round(b.y * 32767); q[i * 4 + 2] = Math.round(b.z * 32767); q[i * 4 + 3] = Math.round(b.w * 32767); }
     const u8 = new Uint8Array(q.buffer); let bin = ''; for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
     B.m.matrixWorld.decompose(_nP, _nQ, _nS); const hb = hipI >= 0 ? bones[hipI].position : null;
-    netSend(Object.assign(base, { hp: B.hp, j: B.jetOn ? 1 : 0, P: [r4(_nP.x), r4(_nP.y), r4(_nP.z), r4(_nQ.x), r4(_nQ.y), r4(_nQ.z), r4(_nQ.w), r4(_nS.x)], H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G: [], R: [] })); } }
+    netSend(Object.assign(base, { hp: B.hp, j: B.jetOn ? 1 : 0, sh: B.shT > 0 ? Math.round(B.shT * 10) / 10 : 0, shn: B.shN || 0, shp: B.shP || null, P: [r4(_nP.x), r4(_nP.y), r4(_nP.z), r4(_nQ.x), r4(_nQ.y), r4(_nQ.z), r4(_nQ.w), r4(_nS.x)], H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G: [], R: [] })); } }
 // a bot puppet's gun, built as the bot builds its own (12 botGunSet) on the puppet's weapon joint
 function netBotGun(P) { P.gwDirty = 0; if (P.gun) { P.gun.removeFromParent(); P.gun = null; } const rec = RECS[P.c], want = P.gw; if (!want || !rec || !rec.wR) return;
   const wr = P.bones.find(b => b.name === rec.wR.name); if (!wr) return; const g = new THREE.Group();
   if (want === 'pistol') { for (const c of pistol.children) if (c !== muzzleFlash && !c.isLight) g.add(c.clone(true)); } else if (LONG[want]) { const o = LONG[want].obj.clone(true); o.visible = true; o.traverse(x => { x.visible = true; }); g.add(o); } else return;
   g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); wr.add(g); P.gun = g; }
+
+// ---------------------------------------------------------------- THE SHIELD ON OTHER BODIES (05g's body-shaped shell, build 399, for puppets and bots)
+// Each phone sends its shield in the pose packet: `sh` = seconds left (0 = off), `shn` = its hit count, `shp` = where the last hit landed; plus `pw` = its
+// other power-ups (their tracers take the first one's colour). On the other phones every puppet that has one gets ITS OWN shell -- a twin of each skinned
+// mesh on the puppet's skeleton with a clone of SHL.mat (its own uniforms): the flowing lattice, a ripple where each hit landed, the flicker over the last
+// 2 s, the shatter when it ends. A versus hit on a shielded player is absorbed on that player's phone by the local rule (05g holds her grace open while the
+// shield is up), so no damage reaches her. Host bots pick up SHIELD drops too (12 botLootTake): B.shT seconds, hits absorbed with a ripple (12 botHurt).
+function netShieldOut() { const S = PW.on.shield, o = { sh: S && !selecting ? Math.round(S.t * 10) / 10 : 0, shn: SHL.hits };
+  if (SHL.hits) { const h = SHL.mat.uniforms.uHit.value[(SHL.hits - 1) % 4]; o.shp = [r4(h.x), r4(h.y), r4(h.z)]; }
+  const ks = Object.keys(PW.on).filter(k => k !== 'shield'); if (ks.length) o.pw = ks; return o; }
+function netShellStrip(root) { const L = []; root.traverse(o => { if (o.material === SHL.mat) L.push(o); }); for (const o of L) o.removeFromParent(); }     /* my own shell, cloned along with my body */
+function netShellMake(root) { netShellStrip(root); const mat = SHL.mat.clone(); mat.uniforms.uHit.value = [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, -99)); const src = [], list = [];
+  root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry && o.geometry.attributes.normal && !o.userData.xray && !o.userData.shl) src.push(o); });
+  for (const o of src) { const m = new THREE.SkinnedMesh(o.geometry, mat); m.bind(o.skeleton, o.bindMatrix); m.bindMode = o.bindMode; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+    m.frustumCulled = false; m.renderOrder = 6; m.visible = false; m.userData.shl = 1; m.userData.src = o; o.parent.add(m); list.push(m); }
+  return { mat, list, hits: 0, was: false, root }; }
+function netShellTick(S, on, t, hitP, root) { const U = S.mat.uniforms; U.uT.value = clock;
+  if (on) U.uK.value = t < 2 ? (Math.sin(t * (14 + (2 - t) * 10)) > -.2 ? .9 : .15) : 1;
+  if (on && hitP) { U.uHit.value[S.hits++ % 4].set(hitP[0], hitP[1], hitP[2], clock); _nV.set(hitP[0], hitP[1], hitP[2]);
+    for (let q = 0; q < 10; q++) spark(_nV.clone(), new THREE.Vector3(rand(-3, 3), rand(-.5, 2.5), rand(-3, 3)), rand(.2, .35), rand(.08, .15), 8 + (q % 4), q % 3 ? [.4, 1.8, 2.6] : [2.2, .5, 1.9], { drag: 3 });
+    const dCam = player.pos.distanceTo(_nV); if (dCam < 30 && !sfxSet('plasmaHit', .25 * (1 - dCam / 30), 1.6, 1.85)) sfxSet('ping', .2, 1.4, 1.6); }
+  for (const m of S.list) m.visible = on && m.userData.src.visible && root.visible;
+  if (S.was && !on && root.visible) { root.updateMatrixWorld(true); root.getWorldPosition(_nV2); _nV2.y += 1;     /* it ran out (or broke): it shatters off the silhouette */
+    for (const m of S.list) { if (!m.userData.src.visible) continue; m.visible = true; const n = m.geometry.attributes.position.count;
+      for (let q = 0; q < Math.max(8, Math.round(48 / S.list.length)); q++) { m.getVertexPosition(Math.floor(Math.random() * n), _nV); _nV.applyMatrix4(m.matrixWorld);
+        const out = _nV.clone().sub(_nV2).normalize(); spark(_nV.clone(), out.multiplyScalar(rand(1.5, 4.5)).add(new THREE.Vector3(0, rand(.5, 2), 0)), rand(.45, .8), rand(.12, .22), 8 + (q % 4), q % 4 ? [.4, 1.8, 2.6] : [2.2, .5, 1.9], { drag: 2, rise: -4 }); }
+      m.visible = false; }
+    if (player.pos.distanceTo(_nV2) < 35) sfxSet('imp_glass', .35, 1.1, 1.3); }
+  S.was = on; }
+// host bots with a shield (picked up in 12 botLootTake): its clock, its shell, its ripples
+function netBotShields(dt) { for (const B of BOT.list) { if (!B.shStr) { B.shStr = 1; netShellStrip(B.m); } if (!(B.shT > 0) && !(B.shS && B.shS.was)) continue; B.shT = Math.max(0, (B.shT || 0) - dt); if (B.down) B.shT = 0;
+  if (!B.shS) B.shS = netShellMake(B.m); netShellTick(B.shS, B.shT > 0, B.shT, B.shHitP, B.root); B.shHitP = null; } }
+function netBotShieldHit(B, dir) { const l = Math.hypot(dir.x, dir.z) || 1; B.shP = [r4(B.pos.x - dir.x / l * .3), r4(B.pos.y + 1.1), r4(B.pos.z - dir.z / l * .3)]; B.shHitP = B.shP; B.shN = (B.shN || 0) + 1; }
+const NETTR = {};
+function netTracerMat(pw) { const k = pw && pw.length && PWD[pw[0]] ? pw[0] : null; if (!k) return bulMat; return NETTR[k] || (NETTR[k] = Object.assign(bulMat.clone(), { color: new THREE.Color(PWD[k].c).multiplyScalar(1.6) })); }
 
 // ---------------------------------------------------------------- QUICK MATCH (MULTIPLAYER.md step 4, option A: his relay as it is, no server change). One well-known LOBBY room per
 // mode (`CY-QM-2V2` ...). The host of a quick match keeps a second, light connection in its mode's lobby and ANNOUNCES the match every NETQ.every s

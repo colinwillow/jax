@@ -189,7 +189,7 @@ function botMelee(a, b, m, push) { for (const B of BOT.list) { if (B.down || !B.
     botHurt(B, 2 * (m.fin ? 1.5 : 1), push, BOT.you, 'melee', _bV.clone()); return _bV.clone(); } return null; }
 function botBlast(p, R, power = 1) { const by = BOT.shooter || BOT.you; for (const B of BOT.list) { if (B.down || !B.root.visible || (by !== B && !botHostile(by, B))) continue; const d = Math.hypot(B.pos.x - p.x, B.pos.y + .9 - p.y, B.pos.z - p.z); if (d > R + .9) continue;
   botHurt(B, Math.round((d < R * .5 ? 5 : 3) * Math.max(.5, power)), _bV2.set(B.pos.x - p.x, 0, B.pos.z - p.z), BOT.shooter || BOT.you, 'blast', null); } }
-function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return false; B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
+function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return false; if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
   const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3; B.vel.x += dir.x / l * k; B.vel.z += dir.z / l * k; if (kind !== 'bullet') { B.vel.y = Math.max(B.vel.y, kind === 'blast' ? 7 : 4); B.grounded = false; }
   if (kind !== 'bullet') botOnce(B, 'hitback', .35); B.brain.hurtBy = by; B.brain.hurtAt = BOT.t;
   if (at) for (let q = 0; q < 4; q++) spark(at.clone(), new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2)), rand(.15, .3), rand(.15, .25), 8 + Math.floor(rand(0, 4)), [1.4, .5, .9], { drag: 3 });
@@ -263,7 +263,7 @@ function botLootGoal(B) { let best = null, bd = BOTB.loot; if (typeof drops === 
 function botLootTake(B) { if (typeof drops === 'undefined') return; for (let i = drops.length - 1; i >= 0; i--) { const D = drops[i]; if (!D.rest || D.pull) continue; const p = D.m.position;
   if (Math.hypot(p.x - B.pos.x, p.z - B.pos.z) > BOTB.take || Math.abs(p.y - B.pos.y - .3) > 1.4) continue;
   if (D.type === 'health') { B.hp = Math.min(HP.max, B.hp + 3); B.tagDirty = 1; } else if ((D.type === 'weapon' || D.type === 'ammo') && D.sub in BOTB.ammo0) B.ammo[D.sub] = (B.ammo[D.sub] || 0) + AMMO_GIVE[D.sub] * (D.type === 'weapon' ? 2 : 1);
-  else if (D.type === 'volts') {} else continue;
+  else if (D.type === 'volts') {} else if (D.type === 'power' && D.sub === 'shield') { B.shT = Math.min(PWD.shield.dur * 2, (B.shT || 0) + PWD.shield.dur); } /* ONLINE (11_net): a bot's SHIELD, drawn + streamed there */ else continue;
   for (let q = 0; q < 8; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(.5, 3.5), rand(-2.5, 2.5)), rand(.2, .45), .08, .01, 0xffffff, LOOT.col[D.sub || D.type] || 0xffffff, true, 1, 2.5);
   drops.splice(i, 1); scene.remove(D.m); } }
 // ---- steering: feelers ahead of the body (the player's own overlaps)
