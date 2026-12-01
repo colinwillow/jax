@@ -180,9 +180,10 @@ wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagatio
   const i = wslot(wco(e)); wsl = { id: e.pointerId, i, y0: wco(e), hist: [[performance.now(), wco(e)]] }; wbtn.classList.add('drag'); wshow(i); sfxSet('ui', .55, 1.05, 1.15); });
 wbtn.addEventListener('pointermove', e => { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
   wsl.hist.push([performance.now(), wco(e)]); while (wsl.hist.length > 2 && performance.now() - wsl.hist[0][0] > 90) wsl.hist.shift();
-  const i = wslot(wco(e)); if (i !== wsl.i) { sfxSet('ui', .6, i > wsl.i ? .95 : 1.15, i > wsl.i ? 1.0 : 1.2); wsl.i = i; wshow(i); } });
+  const i = wslot(wco(e)); if (i !== wsl.i) { sfxSet('ui', .6, i > wsl.i ? .95 : 1.15, i > wsl.i ? 1.0 : 1.2); wsl.i = i; wsl.moved = 1; wshow(i); } });
 function wslEnd(e) { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
   const h = wsl.hist, now = performance.now(), a = h[0], v = (wco(e) - a[1]) / Math.max(1, now - a[0]); let i = wsl.i;
+  if (!wsl.moved && Math.abs(wco(e) - wsl.y0) < 12 && WEAPONS[i] === 'grenade') { wsl = null; wbtn.classList.remove('drag'); setTimeout(() => wshow(-1), 160); rackToss(); return; } // (build 388) a TAP on the grenade slot = the quick toss
   if (Math.abs(v) > WSL.fling && Math.abs(wco(e) - wsl.y0) > WSL.flingMin) { const vis = [...wbtn.querySelectorAll('[data-w]')].filter(el => el.style.display !== 'none'); i = WEAPONS.indexOf(vis[v < 0 ? 0 : vis.length - 1].dataset.w); } // the slide-throw (build 362: to the first / last CARRIED slot)
   if (i !== wsl.i) { sfxSet('ui', .6, 1.2, 1.3); wshow(i); }
   wsl = null; wbtn.classList.remove('drag'); setTimeout(() => wshow(-1), 160);
@@ -191,19 +192,12 @@ wbtn.addEventListener('pointerup', wslEnd); wbtn.addEventListener('pointercancel
 // THE SWAP: he reaches back over his shoulder (Mixamo "Grabbing Rifle From Behind The Shoulder", .38 -> 1.0 s: the hand behind the
 // shoulder, measured with tools/throwscan.py), the weapon changes at the top of the reach, and the arm plays back -- ~.6 s, upper body
 const SWAP = { from: .38, peak: 1.0, speed: 2.0 }; SWAP.half = (SWAP.peak - SWAP.from) / SWAP.speed;
-// THE BOMB BUTTON (build 147, his: "a designated button to arm your bombs... pop them out real fast, throw, put them away"): left of the rack's
-// foot. Tap = bombs OUT (she remembers the gun she had); tap again = that gun back. With bombs out: SWIPE the right stick = quick toss, HOLD = aim.
-const bombBtn = document.createElement('div'); bombBtn.id = 'bombbtn';
-bombBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="11" cy="14" r="7" fill="#ffd0ee"/><path d="M15 8l3-3M17 3l1 2M20 4l-2 1M20 7l-2-1" stroke="#ffd0ee" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
-bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 74px);bottom:calc(env(safe-area-inset-bottom) + 34%);width:50px;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;background:rgba(10,14,10,.3);border:1px solid rgba(255,255,255,.3);z-index:6;touch-action:none';
-document.body.appendChild(bombBtn); let bombPrev = 0;
-bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const gi = WEAPONS.indexOf('grenade');
-  if (weapon() === 'grenade') swapTo(bombPrev); else { bombPrev = ((wpn % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; swapTo(gi); } });
-const wswapEl = document.getElementById('wswap'); let bombPlaced = '';
-function bombBtnTick() { { const r = wswapEl.getBoundingClientRect(), row = wrow(), n = [...wswapEl.querySelectorAll('[data-w]')].filter(el => el.style.display !== 'none').length, k = innerWidth + 'x' + innerHeight + ':' + Math.round(r.bottom) + row; // sits beside the rack's FOOT, wherever the rack is
-    /* (landscape: the rack is a ROW along the top now -- the bomb button stays where the tall rack's foot was, beside the right thumb) */
-    if (k !== bombPlaced && r.height > 0) { bombPlaced = k; bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(row ? r.top + 4 + n * 32 + 4 - 52 : r.bottom - 52) + 'px'; } } const on = weapon() === 'grenade', want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
-  const bg = on ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg; }
+// THE BOMB BUTTON is gone (build 388, his: "the grenade button is protruding a lot -- is there a better place for it?"): the rack's own GRENADE
+// slot is the grenade control -- TAP it = a quick toss at the aim, whatever she holds (one tap; the gun stays out); SLIDE / fling the rack onto it =
+// bombs out (hold the right pad to aim the arc, as before). Its count badge (#nadeq) still shows the power-orb charges.
+const wswapEl = document.getElementById('wswap');
+function bombBtnTick() {}
+function rackToss() { if (selecting || !model) return; if (!TPS.on) tpsTarget(); quickNade(); }
 function swapTo(i) {
   i = loadoutPick(i); /* (build 362) only the guns she carries (05g LOAD) */
   if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); player.swapTo = i; return; } /* (build 189) a swap mid-swap no longer snaps back to the old gun when the first one finishes */
