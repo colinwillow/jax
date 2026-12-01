@@ -125,7 +125,7 @@ function slamImpact(p, h = 1) {
 }
 function pickHit(sweep) {
   const P = player;
-  const c = P.pos.clone().addScaledVector(P.swingDir, SWING.reach); c.y += sweep ? 1.05 : .6;
+  const c = P.pos.clone().addScaledVector(P.swingDir, SWING.reach); c.y += sweep ? 1.05 : .6; if (GF.local) gfW(c, c); // (build 230) her frame -> the world's
   let n = 0; const touched = new Set();
   const R = SWING.radius, i0 = Math.floor((c.x - R) / CELL), i1 = Math.floor((c.x + R) / CELL), j0 = Math.max(0, Math.floor((c.y - R) / CELL)), j1 = Math.floor((c.y + R) / CELL), k0 = Math.floor((c.z - R) / CELL), k1 = Math.floor((c.z + R) / CELL);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) {
@@ -138,7 +138,7 @@ function pickHit(sweep) {
   }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < .9) b.fuse = .5; // whack a barrel: run!
-  for (const G of golems) if (G.alive && Math.hypot(G.pos.x - c.x, G.pos.z - c.z) < 1.2 && Math.abs(G.pos.y + .6 - c.y) < 1.2) { hurtGolem(G, 1, P.swingDir.clone()); n++; }
+  for (const G of golems) if (G.alive && Math.hypot(G.pos.x - c.x, G.pos.z - c.z) < 1.2 && Math.abs(G.pos.y + .6 - c.y) < 1.2) { hurtGolem(G, 1, gravDir(P.swingDir.clone())); n++; }
   let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
   if (n || hard) {
     for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, 0xffffd0, 0xffa040, true, 1, 1, -10);
@@ -358,7 +358,8 @@ function melPeaks(rec, name) {
   for (let i = 1; i < v.length - 1; i++) if (v[i] >= v[i - 1] && v[i] > v[i + 1] && v[i] > mxv * .45) { if (pk.length && (i - pk[pk.length - 1]) * dt < .38) { if (v[i] > v[pk[pk.length - 1]]) pk[pk.length - 1] = i; } else pk.push(i); }
   a.stop(); return (rec.melPk[name] = pk.length ? pk.map(i => i * dt / clip.duration) : [.5]);
 }
-function melTargets() { const T = []; for (const G of golems) if (G.alive && !(G.drop > 0)) T.push({ p: G.pos, y: G.cy || .8, G }); for (const b of barrels) if (b.alive) T.push({ p: b.pos, y: 0, b }); return T; }
+function melTargets(world = false) { const T = []; for (const G of golems) if (G.alive && !(G.drop > 0)) T.push({ p: G.pos, y: G.cy || .8, G }); for (const b of barrels) if (b.alive) T.push({ p: b.pos, y: 0, b });
+  if (GF.local && !world) for (const t of T) t.p = gfL(t.p, new THREE.Vector3()); /* (build 230) off the flat world: where they are in HER frame, for the lock-on + lunge */ return T; }
 function melLock(h, reach, cone) { const P = player; let best = null, bs = Infinity;
   for (const T of melTargets()) { const dx = T.p.x - P.pos.x, dz = T.p.z - P.pos.z, d = Math.hypot(dx, dz); if (d > reach || d < .05 || Math.abs(T.p.y + T.y - P.pos.y - 1) > 2.5) continue;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - h), Math.cos(Math.atan2(dx, dz) - h))); if (off > cone) continue;
@@ -427,10 +428,10 @@ function melPoints() { const rec = RECS[charId], out = [];
 function segDist(p, a, b) { const ab = _t.copy(b).sub(a), l2 = ab.lengthSq(), t = l2 > 1e-8 ? clamp(_k.copy(p).sub(a).dot(ab) / l2, 0, 1) : 0; return _cc.copy(a).addScaledVector(ab, t).distanceTo(p); }
 function melSweep(m) {
   const P = player; model.updateMatrixWorld(true); const pts = melPoints(), last = m.last || pts; m.last = pts.map(v => v.clone());
-  const sword = MEL.style === 'SWORD', push = new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h));
+  const sword = MEL.style === 'SWORD', push = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))); // (build 230) her bones are world points: the push too
   let hit = 0, cut = 0; const touched = new Set(), at = new THREE.Vector3();
   for (let i = 0; i < pts.length; i++) { const a = last[i], b = pts[i];
-    for (const T of melTargets()) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b;
+    for (const T of melTargets(true)) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b;
       if (segDist(c, a, b) > (T.G ? (T.G.r || .6) + .25 : .65)) continue; const lt = m.hitT.get(id); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(id, m.t);
       if (T.G) hurtGolem(T.G, (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); else if (T.b.fuse < 0) T.b.fuse = .35;
       at.copy(c); hit++; }
