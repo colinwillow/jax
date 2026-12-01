@@ -51,7 +51,7 @@ function netMsg(m) {
 // everything they DID shows when their puppet (NET.delay s behind) gets there
 function netLater(f) { setTimeout(() => { try { f(); } catch (e) { NET.err = 'fx ' + e.message; } }, NET.delay * 1000); }
 function netEvent(P, m) { const e = m.e;
-  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } return; }
+  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } if (NET.vs) netEv('vs', { on: 1, to: m.id }); return; }
   if (e === 'pg') { netEv('po', { to: m.id, t: m.t }); if (m.jt != null) { P.jt = m.jt; P.cr = m.cr; } return; }
   if (e === 'po') { const r = performance.now() - m.t; NET.ping = NET.ping ? Math.round(NET.ping * .6 + r * .4) : Math.round(r); return; }
   if (e === 'sh') { netLater(() => netGhostShot(P, m)); return; }
@@ -83,7 +83,7 @@ function netSendPose() { if (!model) return;
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
 function netShot(from, dir, GN) { if (!NET.on || NET.myId == null || NET.replay) return; let g = 'pistol'; for (const k in GUNS) if (GUNS[k] === GN) g = k;
   netEv('sh', { a: [r4(from.x), r4(from.y), r4(from.z)], d: [r4(dir.x), r4(dir.y), r4(dir.z)], g }); }
-function netBoom(p, R, w, s) { if (!NET.on || NET.myId == null || NET.replay) return; netEv('bm', { p: [r4(p.x), r4(p.y), r4(p.z)], R, w, s }); }
+function netBoom(p, R, w, s) { if (!NET.on || NET.myId == null || NET.replay) return; netEv('bm', { p: [r4(p.x), r4(p.y), r4(p.z)], R, w, s }); if (NET.vs) netBlastHit(p, R); }
 function netKick(k) { if (!NET.on || NET.myId == null || NET.replay || selecting) return; if (NET.kicks.length < 24) NET.kicks.push(k.map(v => typeof v === 'number' ? r4(v) : v)); }
 function netKicks(K) { NET.replay = 1; try { for (const k of K) { const p = new THREE.Vector3(k[1], k[2], k[3]);
   if (k[0] === 'h') warpHit(p, new THREE.Vector3(k[4], k[5], k[6]), k[7] || null); else if (k[0] === 'b') warpBlast(p, k[4], k[5], k[6] || null, k[7] || 'boom', k[8]); } } finally { NET.replay = 0; } }
@@ -180,3 +180,40 @@ function netUi() { if (!NET.bHost) return; NET.bHost.textContent = NET.on ? 'ONL
     bj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setTimeout(() => { const c = prompt('Room code (4 letters)'); if (c && c.trim()) netJoin(c.trim(), 0); }, 0); });
     netUi(); } }
 if (window.JAX) Object.assign(window.JAX, { NET, netJoin, netLeave, netHostId, netIsHost }); /* debug handles */
+
+// ---------------------------------------------------------------- STAGE 2: VERSUS (his: "co-op or versus"). A room-wide switch on the perf panel. Fair + simple, as KORAJIN:
+// the SHOOTER decides hits -- my bullets / blade / blasts test THEIR PUPPET as it is drawn here and send a `hit`; THEIR phone applies it through the
+// normal player-hurt path (hitN / hitDmg -> hpTick: the knock-back, the shield flash, the i-frames; GOD MODE is ignored for these hits). At 0 HP: a KO
+// (the knock-down), back up after NETVS.downT s at a spawn point away from the others, full health; the KO counts for whoever landed the last hit.
+const NETVS = { r: .45, tall: 1.8, downT: 3, dmg: { bullet: 1, melee: 2, blast: 3 }, push: { bullet: 3, melee: 9, blast: 12 }, spawnR: 7 };
+function netPupAt(p, pad = 0) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || P.down) continue; const M = P.model.position;
+  if (p.y > M.y - .1 && p.y < M.y + NETVS.tall && Math.hypot(p.x - M.x, p.z - M.z) < NETVS.r + pad) return P; } return null; }
+function netHit(P, kind, dmg, dir) { const now = performance.now(); if (now - (P.hitOutT || 0) < 120) return; P.hitOutT = now; const l = Math.hypot(dir.x, dir.z) || 1;
+  netEv('hit', { to: P.id, k: kind, dmg: Math.max(1, Math.round(dmg)), d: [r4(dir.x / l), r4(dir.z / l)] }); NET.hitsOut = (NET.hitsOut || 0) + 1; P.flashT = .15; }
+function netPupShot(p, dir, dmg) { const P = netPupAt(p); if (!P) return false; netHit(P, 'bullet', Math.max(NETVS.dmg.bullet, dmg), dir); return true; }
+function netPupMelee(a, b, m, push) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible) continue; const M = P.model.position;
+    _nV.set(M.x, M.y + .9, M.z); if (segDist(_nV, a, b) > NETVS.r + .3) continue; const lt = m.hitT.get(P); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(P, m.t);
+    netHit(P, 'melee', NETVS.dmg.melee * (m.fin ? 1.5 : 1), push); return _nV.clone(); } return null; }
+function netBlastHit(p, R) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible) continue; const M = P.model.position;
+  if (Math.hypot(M.x - p.x, M.y + .9 - p.y, M.z - p.z) < R + .9) netHit(P, 'blast', NETVS.dmg.blast, _nV2.set(M.x - p.x, 0, M.z - p.z)); } }
+function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting) return;
+  const k = NETVS.push[m.k] || 4, d = m.d || [0, 0]; P.vel.x += d[0] * k; P.vel.z += d[1] * k; if (m.k !== 'bullet') { P.vel.y = Math.max(P.vel.y, m.k === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
+  P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, m.dmg || 1); P.netHit = 1; NET.lastBy = m.id; NET.lastByT = performance.now(); }
+// (04 hpTick) her HP hit 0: online versus = a KO for whoever hit her last, down NETVS.downT s, then up at the spawn point furthest from the others
+function netKO() { if (!NET.on || !NET.vs) return; const P = player; P.down = NETVS.downT; NET.deaths++;
+  if (NET.lastBy != null && performance.now() - NET.lastByT < 6000) netEv('ko', { to: NET.lastBy }); NET.lastBy = null;
+  const S = SLICE.spawn; let best = null, bd = -1;
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.random() * .5, x = S[0] + Math.sin(a) * NETVS.spawnR, z = S[2] + Math.cos(a) * NETVS.spawnR; let d = 1e9;
+    for (const id in NET.peers) { const Q = NET.peers[id]; if (Q.model) d = Math.min(d, Math.hypot(Q.model.position.x - x, Q.model.position.z - z)); }
+    if (d > bd) { bd = d; best = [x, z]; } }
+  const y = Math.max(S[1], groundUnder(best[0], best[1], S[1] + 6)); P.safe = new THREE.Vector3(best[0], y + .05, best[1]); }
+function netVs(on, tell) { NET.vs = on ? 1 : 0; for (const id in NET.peers) NET.peers[id].tagDirty = 1; if (tell) netEv('vs', { on: NET.vs }); netUi(); }
+function netEvent2(P, m) {
+  if (m.e === 'hit') { netHurt(m); return; }
+  if (m.e === 'ko') { NET.kills++; sfxSet('clang', .8, .6, .7); haptic(40); return; }
+  if (m.e === 'vs') { netVs(m.on, false); return; }
+  if (typeof netEvent3 === 'function') netEvent3(P, m); }
+function netStatus2() { return NET.vs ? ' · VERSUS  KOs ' + NET.kills + ' : ' + NET.deaths + ' downs' : ''; }
+function netUi2() { if (!NET.bVs) { const row = document.querySelector('#perf .prow'); if (!row) return; const b = NET.bVs = document.createElement('button'); row.insertBefore(b, NET.chip);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); netVs(!NET.vs, true); }); }
+  NET.bVs.style.display = NET.on ? '' : 'none'; NET.bVs.textContent = 'ONLINE: VERSUS ' + (NET.vs ? 'ON (we can hurt each other; God mode off)' : 'OFF (tap = fight)'); }

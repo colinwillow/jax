@@ -444,6 +444,7 @@ function melSweep(m) {
       if (T.G) { hurtGolem(T.G, (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); hm = melMat(T.G);
         if (!T.G.alive || (T.G.robot && T.G.robot.dying)) kill = true; } else { if (T.b.fuse < 0) T.b.fuse = .35; hm = 'metal'; }
       at.copy(c); hit++; }
+    if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */
     { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
     { const CC = craneAt(b, .15); if (CC && !m.hitT.has(CC)) { m.hitT.set(CC, m.t); craneHurt(CC, CR.melee, b.clone()); at.copy(b); hit++; hm = 'metal'; } } // (build 202) the crane (05c)
     { const HV = hiveAt(b, .15); if (HV && !m.hitT.has(HV)) { m.hitT.set(HV, m.t); hiveHurt(HV, 3, b.clone()); at.copy(b); hit++; hm = 'robot'; } } // (build 216) the hive (05d)
@@ -1065,6 +1066,7 @@ function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold 
   _mc.setHex(cl.color).getHSL(_hsl); const hd = _hsl.h * 360;
   if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
+  if (NET.vs && netPupShot(p, dir, dmg)) return 'robot'; /* ONLINE VERSUS (11_net): the other player's puppet */
   if (kasaShot(p)) return 'barrel';
   if (flyerShot(p)) return 'robot'; // (build 206) a flyer's bomb, held or dropped
   if (puzzleShot(p, dir, dmg)) return 'block_metal'; /* the puzzle kit: switches, boxes (05h) */

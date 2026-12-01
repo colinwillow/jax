@@ -249,7 +249,7 @@ function updateRockets(dt) {
     let hit = false;
     for (let s = 0; s < n && !hit; s++) {
       R.m.position.add(_step);
-      if (solidAt(R.m.position)) { R.m.position.sub(_step); hit = true; }
+      if (solidAt(R.m.position) || (NET.vs && netPupAt(R.m.position, .2))) { R.m.position.sub(_step); hit = true; } /* ONLINE VERSUS: their puppet stops it too (11_net) */
     }
     if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1) * (R.hm ? .8 : 1), R.hm ? .1 : .18, R.hm ? .42 : .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
     puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true);
