@@ -8,7 +8,7 @@ import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=102';
 import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=308';
-import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
+import { NIGHTSKY, nightSkyBuild } from './nightsky.js?v=324';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=232';
@@ -16,7 +16,7 @@ import { buildSlice, SLICE } from './slice_arch.js?v=232';
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
 const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0'; } catch (e) { return true; } })() };
-const BUILD = 323; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 324; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -113,6 +113,14 @@ const SKYX = [];
   }
 }
 const NSU = NIGHTSKY.U, AUG = NIGHTSKY.AU.uGain.value;
+/* (build 324, his: "favour the daytime look of everything ASIDE FROM THE SKY... the glowing night sky: stars, the moon, the aurora"): over HIS PANORAMAS the
+   night dome no longer paints its own opaque sky -- it ADDS its stars / Milky Way / meteors / aurora on top, dims the pano toward the night zenith
+   (premultiplied blend: one draw), drops its own moon (the pano has one) and its black monoliths. SUNSET keeps the old dome. SKYFOG: the fog / haze /
+   horizon per sky and time [DAY, EVENING, NIGHT], sampled from the pano's horizon band, so the city and the far mountains melt into it */
+const SKYADD = SKYPICK !== 'SUNSET';
+const SKYFOG = { 'NEBULA MOON': [0x9a88c8, 0x8a66ae, 0x2a1f4a], 'RUINS': [0x8e94c4, 0x7e7aac, 0x1e2244], 'PINK MOON': [0x8a6a96, 0x7a4a72, 0x24142a] };
+if (SKYADD) { NSU.uAdd.value = 1; NSU.uNoMoon.value = 1; const dm = NIGHTSKY.dome.material; dm.blending = THREE.CustomBlending; dm.blendSrc = THREE.OneFactor; dm.blendDst = THREE.OneMinusSrcAlphaFactor; dm.needsUpdate = true; }
+if (SKYFOG[SKYPICK]) ['DAY', 'EVENING', 'NIGHT'].forEach((k, i) => { TIME.P[k].fog = SKYFOG[SKYPICK][i]; });
 const MOON_OFF = new THREE.Vector3(...NIGHTSKY.moon.dir).normalize(); MOON_OFF.y = Math.max(MOON_OFF.y, .5); MOON_OFF.normalize().multiplyScalar(45); // raised so shadows stay sane
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function timeMix(k, out) { const D = TIME.P.DAY, E = TIME.P.EVENING, N = TIME.P.NIGHT;
@@ -230,7 +238,7 @@ function timeTick(dt) {
   nightG.visible = TIME.f > .01; NSU.uFade.value = TIME.f; NIGHTSKY.AU.uGain.value = AUG * TIME.f; NSU.uDusk.value = TIME.e * (1 - TIME.f);
   if (nightG.visible) { for (const m of SKYX) { if (m.userData.spin) { m.rotation.y += m.userData.spin * dt; m.rotation.x += m.userData.spin * .5 * dt; } else if (m.geometry.type === 'TorusGeometry') m.rotation.z += dt * .01; }
     NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); nightG.rotation.y = SKY.turn;
-    for (const m of SKYX) if (m.userData.mono) { const o = Math.max(0, (TIME.f - .6) / .4); m.material.opacity = o; m.children[0].material.transparent = true; m.children[0].material.opacity = o; m.visible = o > .01; } }
+    for (const m of SKYX) if (m.userData.mono) { const o = SKYADD ? 0 : Math.max(0, (TIME.f - .6) / .4); m.material.opacity = o; m.children[0].material.transparent = true; m.children[0].material.opacity = o; m.visible = o > .01; } }
   farTick(dt); raysTick(dt);
 }
 const timeEl = document.getElementById('time');

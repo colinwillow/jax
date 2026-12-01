@@ -42,10 +42,10 @@ export function nightSkyBuild(G) { const NS = NIGHTSKY, M = NS.moon, V3 = (a) =>
   const U = NS.U = { uT: { value: 0 }, uZen: { value: lin(NS.sky.zen) }, uHor: { value: lin(NS.sky.hor) }, uMoon: { value: md }, uMoonR: { value: Math.sin(M.r) }, uMoonL: { value: ml },
     uRingN: { value: V3(M.ring) }, uRing: { value: new THREE.Vector2(M.ring0, M.ring1) }, uMoonC: { value: lin(M.col) }, uMare: { value: lin(M.mare) }, uGlow: { value: lin(M.glow) },
     uM2: { value: V3(M.m2.dir) }, uM2R: { value: Math.sin(M.m2.r) }, uM2C: { value: lin(M.m2.col) }, uBand: { value: V3(NS.band.n) }, uBandW: { value: new THREE.Vector2(NS.band.w, NS.band.core) },
-    uStar: { value: new THREE.Vector3(NS.stars.dens, NS.stars.bright, NS.stars.twinkle) }, uPano: { value: null }, uPanoK: { value: 0 }, uFade: { value: 1 }, uDusk: { value: 0 }, uQ: { value: 1 }, uWorld: { value: 0 }, uJg: { value: new THREE.Color(0x7affd8) }, uJd: { value: new THREE.Color(0x1f8a74) }, uWa: { value: new THREE.Color(0xa46bff) }, uStarK: { value: NS.stars.gain || 1 }, uMet: { value: new THREE.Vector3(7, .9, .32) } };
+    uStar: { value: new THREE.Vector3(NS.stars.dens, NS.stars.bright, NS.stars.twinkle) }, uPano: { value: null }, uPanoK: { value: 0 }, uAdd: { value: 0 }, uNoMoon: { value: 0 }, uDark: { value: .55 }, uFade: { value: 1 }, uDusk: { value: 0 }, uQ: { value: 1 }, uWorld: { value: 0 }, uJg: { value: new THREE.Color(0x7affd8) }, uJd: { value: new THREE.Color(0x1f8a74) }, uWa: { value: new THREE.Color(0xa46bff) }, uStarK: { value: NS.stars.gain || 1 }, uMet: { value: new THREE.Vector3(7, .9, .32) } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(NS.sky.r, 48, 24), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false, transparent: true,
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uT; uniform vec3 uZen, uHor, uMoon, uMoonL, uRingN, uMoonC, uMare, uGlow, uM2, uM2C, uBand, uStar, uJg, uJd, uWa; uniform float uWorld; uniform float uMoonR, uM2R, uPanoK, uFade, uDusk, uStarK, uQ; uniform vec3 uMet; uniform vec2 uRing, uBandW; uniform sampler2D uPano; varying vec3 vD;
+    fragmentShader: `uniform float uT; uniform vec3 uZen, uHor, uMoon, uMoonL, uRingN, uMoonC, uMare, uGlow, uM2, uM2C, uBand, uStar, uJg, uJd, uWa; uniform float uWorld; uniform float uAdd, uNoMoon, uDark; uniform float uMoonR, uM2R, uPanoK, uFade, uDusk, uStarK, uQ; uniform vec3 uMet; uniform vec2 uRing, uBandW; uniform sampler2D uPano; varying vec3 vD;
       ${NIGHT_GLSL}
       float starL(vec3 d, float sc, float dens, float sz, float seed) { vec3 p = d * sc + seed, i = floor(p), f = fract(p); vec3 r = nh33(i); if (r.z > dens) return 0.0;
         vec3 c = .3 + .4 * nh33(i + 17.3); float s = max(sz, length(fwidth(p)) * .55), dd = length(f - c), tw = 1.0 - uStar.z * .5 + uStar.z * .5 * sin(uT * (1.0 + r.y * 2.0) + r.x * 40.0);
@@ -60,6 +60,7 @@ export function nightSkyBuild(G) { const NS = NIGHTSKY, M = NS.moon, V3 = (a) =>
         return (core + (halo + sp) * win) * (.45 + .55 * r.x) * tw; }
       void main() { vec3 d = normalize(vD); float y = d.y;
         vec3 col = mix(uHor, uZen, smoothstep(-.02, .55, y));
+        vec3 base0 = col;     // (CYANIDE build 322) OVER A PANORAMA: only what the dome ADDS (stars, Milky Way, meteors) goes on top -- see the end
         if (uPanoK > 0.0) { vec2 pu = vec2(atan(d.z, d.x) / 6.2832 + .5, asin(clamp(d.y, -1.0, 1.0)) / 3.1416 + .5); col = mix(col, texture2D(uPano, pu).rgb, uPanoK); }
         else {
           float b = dot(d, uBand), n = uQ > .5 ? nfbm(d * 3.2) : nvn(d * 3.2) * .85 + .07, bw = uBandW.x * (.65 + .7 * n), band = exp(-b * b / (bw * bw)), core = exp(-b * b / (uBandW.y * uBandW.y)) * smoothstep(.3, .7, n);
@@ -81,7 +82,7 @@ export function nightSkyBuild(G) { const NS = NIGHTSKY, M = NS.moon, V3 = (a) =>
         // moon is fine, but keep it unique"). No rings, no bands. uWorld: 0 VEILED (a translucent world you half see the stars through, mist drifting in
         // it, a Jinra aura), 1 FRACTURED (a huge pale moon split by softly glowing fractures), 2 MOONLETS (a loose arc of small glowing moonlets),
         // 3 CRESCENT (a dark world, a thin crescent with a glowing ocean edge, luminous mist wrapped round it). Glows in JPAL (uJg / uJd) + the accent uWa.
-        float R = uMoonR, tc = dot(d, uMoon); vec3 pc = d * tc - uMoon; float pr = length(pc), ang = acos(clamp(tc, -1.0, 1.0)), aR = asin(R); float moonA = 0.0;
+        float moonA = 0.0; if (uNoMoon < .5) { float R = uMoonR, tc = dot(d, uMoon); vec3 pc = d * tc - uMoon; float pr = length(pc), ang = acos(clamp(tc, -1.0, 1.0)), aR = asin(R); 
         vec3 sd = normalize(cross(uMoon, vec3(0.0, 1.0, 0.0))), ud = cross(sd, uMoon); vec3 nn = vec3(0.0); bool hit = tc > 0.0 && pr < R;
         if (hit) nn = normalize(d * (tc - sqrt(R * R - pr * pr)) - uMoon);
         float aura = exp(-max(0.0, ang - aR) * 16.0), wide = exp(-max(0.0, ang - aR) * 4.0);
@@ -109,9 +110,11 @@ export function nightSkyBuild(G) { const NS = NIGHTSKY, M = NS.moon, V3 = (a) =>
           if (hit) { float ndl = dot(nn, L2), cres = smoothstep(-.02, .12, ndl), edge = smoothstep(-.03, .02, ndl) * smoothstep(.16, .02, ndl);
             vec3 dark = vec3(.015, .02, .04) + uJd * .06 * nfbm(nn * 5.0), sea = mix(uJd, uJg, .4) * (.5 + .5 * nfbm(nn * 7.0 + uT * .01));
             col = dark + sea * cres * .7 + uJg * edge * 2.2 + uJg * pow(1.0 - max(0.0, dot(nn, -d)), 4.0) * .3; moonA = 1.0; } }
+        }     // (build 322) uNoMoon: the panorama has its own moon
         col = mix(col, uHor, smoothstep(.04, -.08, y) * (1.0 - moonA));
         col += vec3(1.0, .45, .28) * uDusk * .35 * exp(-max(0.0, y) * 7.0) * smoothstep(-.08, .0, y);     // m2318: the dusk's last warmth on the horizon
-        gl_FragColor = vec4(col, uFade);     // NIGHT.md: the shared sky fades in with NIGHT.f (the snow's own night holds it at 1)
+        gl_FragColor = vec4(col, uFade);
+        if (uAdd > .5) { float dk = uDark * uFade * uFade; gl_FragColor = vec4(max(col - base0, vec3(0.0)) * uFade + uZen * dk, dk); }     // (build 322) premultiplied: the pano shows through, dimmed toward the night zenith, the stars added     // NIGHT.md: the shared sky fades in with NIGHT.f (the snow's own night holds it at 1)
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
