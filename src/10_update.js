@@ -621,9 +621,10 @@ function perfTick(ms, cpu) {
     PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
 }
 let last = performance.now();
+const LOOPERR = { n: 0 };
 renderer.setAnimationLoop(() => {
   const now = performance.now(); if (FCAP.mode && now - last < 1000 / FCAP.mode - 4) return; /* FRAME CAP: skip this refresh (the -4 ms absorbs rAF jitter) */ const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
-  const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); update(DBG.dt || (hs ? dt * .05 : dt)); const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
+  const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); try { update(DBG.dt || (hs ? dt * .05 : dt)); } catch (e) { LOOPERR.n++; if (LOOPERR.n < 4) { console.error('[frame]', e); const el = document.getElementById('err'); if (el) el.textContent = 'frame error (game kept running): ' + (e && e.message) + ' ' + ((e && e.stack || '').split('\n')[1] || ''); } } /* (build 303) one bad system must never freeze the game */ const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
   if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else { shardFaces(camera); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now;
