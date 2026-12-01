@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 220; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 221; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -29,7 +29,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc8dcf8);
 scene.fog = new THREE.Fog(0xbcd4ec, 45, 110); // CREAMY's aerial blue
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 700); /* (build 221, his: "there used to be another mountain behind the bluffs and it's not there anymore"): far was 300 -- the back peaks stand at 262-268 m and trail the camera, so they were CUT by the far plane (and the sky's rings / monoliths at ~145-200 m x their spread). 700 holds everything in the sky */
 
 const hemi = new THREE.HemisphereLight(0xb4cbff, 0x7d8aa0, .9); scene.add(hemi); // Korajin CREAMY shade: cool sky + ground, so shade is never grey or brown
 const fill = new THREE.DirectionalLight(0x9fc0ff, .55); scene.add(fill, fill.target); // the cool fill, from opposite the sun
@@ -98,7 +98,7 @@ const SKYX = [];
   for (const m of [r1, r2, r3, tube, core]) { m.frustumCulled = false; m.renderOrder = -2; nightG.add(m); SKYX.push(m); }
   for (let i = 0; i < 6; i++) { // monoliths: dark cubes with neon edges
     const sz = 18 + Math.random() * 30, g = new THREE.BoxGeometry(sz, sz * 1.6, sz);
-    const box = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05060c, fog: false }));
+    const box = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05060c, fog: false, transparent: true, opacity: 0 })); box.userData.mono = 1; /* (build 221) fades in with the night (was full black even in DREAM) */
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: new THREE.Color(i % 2 ? 0xff3ad0 : 0x35fff0).multiplyScalar(2), fog: false }));
     box.add(edge); const a = i / 6 * Math.PI * 2 + .3; box.position.set(Math.cos(a) * 420, 230 + Math.random() * 140, Math.sin(a) * 420);
     box.rotation.set(Math.random(), Math.random() * 6, Math.random()); box.userData.spin = (Math.random() - .5) * .05; box.frustumCulled = false; nightG.add(box); SKYX.push(box);
@@ -218,7 +218,8 @@ function timeTick(dt) {
   TIME.sunOff.copy(SUN_OFF).lerp(dusk, TIME.e).lerp(MOON_OFF, TIME.f);
   nightG.visible = TIME.f > .01; NSU.uFade.value = TIME.f; NIGHTSKY.AU.uGain.value = AUG * TIME.f; NSU.uDusk.value = TIME.e * (1 - TIME.f);
   if (nightG.visible) { for (const m of SKYX) { if (m.userData.spin) { m.rotation.y += m.userData.spin * dt; m.rotation.x += m.userData.spin * .5 * dt; } else if (m.geometry.type === 'TorusGeometry') m.rotation.z += dt * .01; }
-    NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); nightG.rotation.y = SKY.turn; }
+    NSU.uT.value += dt; NSU.uHor.value.copy(scene.fog.color); nightG.position.copy(camera.position); nightG.rotation.y = SKY.turn;
+    for (const m of SKYX) if (m.userData.mono) { const o = Math.max(0, (TIME.f - .6) / .4); m.material.opacity = o; m.children[0].material.transparent = true; m.children[0].material.opacity = o; m.visible = o > .01; } }
   farTick(dt); raysTick(dt);
 }
 const timeEl = document.getElementById('time');
