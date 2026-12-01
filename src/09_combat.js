@@ -810,7 +810,7 @@ const _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _mpq = new TH
 // one-handed pistol pose); while she aims / shoots, k eases 0..1 and the RIGHT arm is IK'd from its shoulder toward the crosshair's point,
 // the hand reaching DUALPOSE.reach of the arm's length (elbow a little bent, out + down), and the hand turned so the barrel (wR's -X) runs
 // at the point. The mirror below then gives the left arm + gun the same pose.
-const DUALPOSE = { reach: .88, rate: 12, out: .55, down: 1, inward: .06 };
+const DUALPOSE = { reach: .92, rate: 20, out: .55, down: 1, inward: .06 };
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
   if (P.dualK < .01 || !B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = P.dualK;
@@ -827,15 +827,32 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
   pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016);
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
-  model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_mpq.clone()), qmi = qm.clone().invert();
-  for (const [R, L] of rec.dualB) { const rR = rec.restMQ.get(R.name), rL = rec.restMQ.get(L.name); if (!rR || !rL) continue;
-    R.getWorldQuaternion(_mq); _mq.premultiply(qmi).multiply(_mq2.copy(rR).invert()); _mq.set(_mq.x, -_mq.y, -_mq.z, _mq.w); // the right bone's turn, mirrored (model x plane)
-    _mq.multiply(rL).premultiply(qm); L.parent.getWorldQuaternion(_mq2); L.quaternion.copy(_mq2.invert().multiply(_mq)); L.updateMatrixWorld(true); }
-  // the left gun: the right pistol reflected across her centre plane
+  // (his: "when she RUNS, both of her arms are running at the same offset, so she's swinging both arms forward and both arms back instead of one
+  // at a time"): the left arm no longer COPIES the right arm's animated swing. Each left bone's mirrored target (T) is blended with its own clip
+  // pose by k = player.dualK (0 running free -> the clip's own left-arm swing, opposite phase; 1 aiming / firing -> the code aim pose, mirrored).
+  // The left HAND always takes the mirrored grip, but relative to ITS OWN forearm, and the left gun rides the left hand (its offset from the
+  // mirrored hand, measured each frame), so the gun swings with the arm that holds it.
+  model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_mpq.clone()), qmi = qm.clone().invert(), k = player.dualK || 0;
+  const DB = rec.dualB, T = [], C = [];
+  for (const [R, L] of DB) { const rR = rec.restMQ.get(R.name), rL = rec.restMQ.get(L.name); if (!rR || !rL) { T.push(null); C.push(null); continue; }
+    R.getWorldQuaternion(_mq); _mq.premultiply(qmi).multiply(_mq2.copy(rR).invert()); _mq.set(_mq.x, -_mq.y, -_mq.z, _mq.w); /* the right bone's turn, mirrored (model x plane) */
+    T.push(_mq.clone().multiply(rL).premultiply(qm)); C.push(L.getWorldQuaternion(new THREE.Quaternion())); }
+  const last = DB.length - 1;
+  for (let i = 0; i < DB.length; i++) { const L = DB[i][1]; if (!T[i]) continue; let w;
+    if (i === last && i > 0 && T[i - 1]) { DB[i - 1][1].getWorldQuaternion(_mq2); w = _mq2.multiply(T[i - 1].clone().invert()).multiply(T[i]); } /* hand: the mirrored grip on HER forearm */
+    else w = C[i].clone().slerp(T[i], k);
+    L.parent.getWorldQuaternion(_mq2); L.quaternion.copy(_mq2.invert().multiply(w)); L.updateMatrixWorld(true); }
+  // the left gun: the right pistol reflected across her centre plane, carried by the LEFT HAND
   if (!pistolL.children.length) { for (const c of pistol.children) if (c !== muzzleFlash) pistolL.add(c.clone(true)); pistolL.add(muzzleFlashL); muzzleFlashL.position.set(-.3, .09, 0); }
   pistol.updateMatrixWorld(true); const n = _a.set(1, 0, 0).applyQuaternion(qm).normalize(), p = model.getWorldPosition(_b), d = 2 * p.dot(n);
   _mR.set(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, d * n.x, -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, d * n.y, -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, d * n.z, 0, 0, 0, 1);
-  pistolL.matrix.multiplyMatrices(_mR, pistol.matrixWorld); pistolL.updateMatrixWorld(true); }
+  pistolL.matrix.multiplyMatrices(_mR, pistol.matrixWorld); /* G' = the reflected gun */
+  const RH = DB[last][0], LH = DB[last][1];
+  if (T[last] && RH && LH) { const hp = RH.getWorldPosition(new THREE.Vector3()).applyMatrix4(_mR), hs = LH.getWorldScale(new THREE.Vector3());
+    _mH.compose(hp, T[last], hs).invert(); _mO.multiplyMatrices(_mH, pistolL.matrix); /* the gun's offset from the mirrored hand */
+    pistolL.matrix.multiplyMatrices(LH.matrixWorld, _mO); }
+  pistolL.updateMatrixWorld(true); }
+const _mH = new THREE.Matrix4(), _mO = new THREE.Matrix4();
 function pistolDraw(right, fwd) {
   const P = player, rec = RECS[charId], wr = handBone();
   if (!rec) return;
