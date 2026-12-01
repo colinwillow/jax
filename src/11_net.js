@@ -13,7 +13,7 @@ const _nM = new THREE.Matrix4(), _nM2 = new THREE.Matrix4(), _nP = new THREE.Vec
 const _nq1 = new THREE.Quaternion(), _nq2 = new THREE.Quaternion(), _nV = new THREE.Vector3(), _nV2 = new THREE.Vector3();
 // THE SERVERS (perf panel: ONLINE SERVER): CLOUDFLARE = our own relay (server/worker.js: never sleeps, a room per Durable Object, a real match list) --
 // the default once it is deployed; ROBITS = his Render relay (the fallback; it sleeps). `?net=URL&srv=cf|robits` points at another (a local wrangler dev).
-const NETSRV = { cf: '', robits: 'wss://robits-server.onrender.com' };
+const NETSRV = { cf: 'wss://cyanide-relay.colinwillowtree.workers.dev', robits: 'wss://robits-server.onrender.com' };
 NET.srv = (() => { try { const v = localStorage.getItem('jax.netsrv'); return v === 'robits' || !NETSRV.cf ? 'robits' : v || 'cf'; } catch (e) { return NETSRV.cf ? 'cf' : 'robits'; } })(); NET.url = NETSRV[NET.srv];
 try { const q = new URLSearchParams(location.search); if (q.get('net')) { NET.url = q.get('net'); NET.srv = q.get('srv') === 'cf' ? 'cf' : 'robits'; NET.urlFixed = 1; } if (q.get('room') || q.get('match')) NET.autoRoom = (q.get('match') || q.get('room')).toUpperCase(); if (q.get('mode')) NET.urlMode = q.get('mode').toLowerCase(); if (q.get('quick')) NET.urlQuick = q.get('quick').toLowerCase(); } catch (e) {}     /* a private match's invite link: ?match=CODE&mode=2v2 */
 const r4 = v => Math.round(v * 1e4) / 1e4;

@@ -47,7 +47,12 @@ limit, then a 10 s scoreboard, then a reset (positions, HP, ammo; same room, sam
 - **Hits / KOs / scoring:** as versus now (shooter decides, victim applies), plus team checks (no friendly fire) and the KO credited by the
   host into the match state.
 
-## The server question
+## The server (Dec 1: LIVE -- option B)
+Our own relay runs at `wss://cyanide-relay.colinwillowtree.workers.dev` (server/worker.js, deployed by `node tools/relaydeploy.mjs`): a Room Durable Object per room
+(hibernating), a Matches Durable Object with the live match list + QUICK MATCH slot claims, SQLite-backed (Workers free plan). It is the game's default
+(perf panel ONLINE SERVER: CLOUDFLARE / ROBITS; ROBITS = his Render relay, the fallback).
+
+### The original question
 His relay relays JSON inside a room and knows nothing about games. I could not read `colinwillow/robits-server` from here (access refused),
 so I don't know if it can LIST rooms.
 - **Option A, works on the relay as it is ($0):** a well-known LOBBY room per mode (`CY-QM-2V2`, `CY-QM-FFA4`, ...). Each match host sits
