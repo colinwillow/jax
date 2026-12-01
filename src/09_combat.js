@@ -53,7 +53,7 @@ const pick = new THREE.Group(), pickParts = new THREE.Group(), swordParts = new 
 // lands, finishes on the nearest whole turn so she touches down upright. The stick picks the axis; another flick that way adds a turn;
 // circling the left stick spins her faster.
 const EVADE = { h: 14, v: 8, t: .62 }; // the evade flip's carry speed, its hop, how long the carry holds
-const AFLIP = { aimHold: .22, rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
+const AFLIP = { landT: .16, lateMax: 2.4, /* (build 401) the landing: see flipStep */ aimHold: .22, rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
 function flipStart(d, P = player) { // d: a world direction on the ground (null = a front flip)
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = 'x', sg = 1;
   if (d && d.lengthSq() > .01) { const fw = d.x * fx + d.z * fz, lf = d.x * fz - d.z * fx; // +lf = toward her LEFT (+X)
@@ -70,6 +70,9 @@ function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, grou
 }
 function flipStep(dt) {
   const P = player, F = P.aflip; if (!F) return;
+  if (P.grounded && F.settle && !P.kd && !P.slam && !(P.downT > 0) && Math.abs(F.tgt - F.th) > .02) { // (build 401) landed before the turn finished: ease
+    F.gnd = F.gnd || { t: 0, from: F.th }; F.gnd.t += dt; const u = Math.min(1, F.gnd.t / AFLIP.landT); /* the rest of it in over landT s, easing out -- no snap upright */
+    F.th = F.gnd.from + (F.tgt - F.gnd.from) * (1 - (1 - u) * (1 - u)); if (u >= 1) { P.aflip = null; P.evadeT = 0; } return; }
   if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; return; }
   // (build 167, his: "in the air, if I start shooting she should go into her shooting pose, not keep flipping"): shooting / aiming breaks the
   // flip -- she snaps upright in ~.12 s (an EVADE flip plays out its first .45 s first, so the dodge still reads)
@@ -83,9 +86,15 @@ function flipStep(dt) {
   const mv = input.move, mag = Math.hypot(mv.x, mv.y), la = Math.atan2(mv.x, mv.y);
   if (mag > .5 && F.la != null) { const da = Math.abs(Math.atan2(Math.sin(la - F.la), Math.cos(la - F.la))); if (da < 1.2) F.w += Math.sign(F.w || 1) * da * AFLIP.spinStick; }
   F.la = mag > .5 ? la : null;
-  if (tl > AFLIP.settle && !F.settle) F.th += F.w * dt;
-  else { if (!F.settle) { F.settle = 1; const k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); F.tgt = k * 6.283; }
-    const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt); }
+  // (build 401, his: "when you land it feels like it speeds up right at the end"): the old settle took the rest of the turn at |dd| / tl over the last
+  // AFLIP.settle s -- a flip started mid-fall had up to a whole turn left, so it spun up to ~2.3x its rate in the last frames (sim: 9.5 -> 22 rad/s).
+  // Now the settle only ever SLOWS the spin: it begins when decelerating evenly from here would just reach the next full turn at touchdown
+  // (tl <= 2 r / |w|), and the spin is then 2 r / tl -- falling linearly to zero at touchdown. A flip started too low to fit a turn at its own rate
+  // spins faster from its START (still slowing all the way down, capped at AFLIP.lateMax x), and any rest is eased in on the ground (landT).
+  if (!F.settle) { const T = 6.2832, sg = F.w >= 0 ? 1 : -1; let r = sg > 0 ? Math.ceil(F.th / T) * T - F.th : F.th - Math.floor(F.th / T) * T; if (r < 1e-3) r = T;
+    if (tl <= 2 * r / Math.max(1, Math.abs(F.w))) { F.settle = 1; F.tgt = F.th + sg * r; } }
+  if (!F.settle) F.th += F.w * dt;
+  else { const dd = F.tgt - F.th, om = Math.min(Math.abs(F.w) * AFLIP.lateMax, 2 * Math.abs(dd) / Math.max(tl, dt)); F.th += Math.sign(dd) * Math.min(Math.abs(dd), om * dt); }
 }
 const HARD = { at: -11, big: -24 }; // a landing faster than `at` m/s is HARD (dust + shake + thud), full at `big`
 const SLAM = { lowH: 2.5, highH: 16, v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
