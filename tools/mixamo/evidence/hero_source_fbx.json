@@ -1,0 +1,1982 @@
+[
+ {
+  "file": "animations/Fast Run (2).fbx",
+  "clip": "legs_f",
+  "dur": 0.533,
+  "frames": 17,
+  "travel": 0.08,
+  "top": [
+   {
+    "stem": "Fast_Run",
+    "err": 13.58,
+    "how": "whole x1.06",
+    "win": {
+     "err": 10.88,
+     "from": 0.033,
+     "to": 0.567,
+     "of": 0.567
+    },
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Medium_Run",
+    "err": 17.69,
+    "how": "whole x1.12",
+    "win": {
+     "err": 17.56,
+     "from": 0.033,
+     "to": 0.567,
+     "of": 0.6
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Forward_1",
+    "err": 19.83,
+    "how": "whole x1.19",
+    "win": {
+     "err": 19.13,
+     "from": 0.067,
+     "to": 0.6,
+     "of": 0.633
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Running_12",
+    "err": 20.75,
+    "how": "whole x1.25",
+    "win": {
+     "err": 22.28,
+     "from": 0.033,
+     "to": 0.567,
+     "of": 0.667
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Standard_Run",
+    "err": 22.69,
+    "how": "from 0.13s",
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Sprint_Turn",
+    "err": 23.78,
+    "how": "from 0.07s",
+    "libTravel": 5.56
+   }
+  ]
+ },
+ {
+  "file": "animations/Running (1).fbx",
+  "clip": "jog",
+  "dur": 0.633,
+  "frames": 20,
+  "travel": 0.08,
+  "top": [
+   {
+    "stem": "Running_12",
+    "err": 12.58,
+    "how": "whole x1.05",
+    "win": {
+     "err": 10.2,
+     "from": 0.033,
+     "to": 0.667,
+     "of": 0.667
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Medium_Run",
+    "err": 21.54,
+    "how": "whole x0.95",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Standard_Run",
+    "err": 21.55,
+    "how": "whole x1.21",
+    "win": {
+     "err": 18.87,
+     "from": 0.1,
+     "to": 0.733,
+     "of": 0.767
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Fast_Run",
+    "err": 24.37,
+    "how": "whole x0.89",
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Running_9",
+    "err": 24.4,
+    "how": "from 0.13s",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Sprint",
+    "err": 25.07,
+    "how": "whole x0.89",
+    "libTravel": 3.3
+   }
+  ]
+ },
+ {
+  "file": "animations/Walking (7).fbx",
+  "clip": "walk",
+  "dur": 0.967,
+  "frames": 30,
+  "travel": 0.08,
+  "top": [
+   {
+    "stem": "Walking_4",
+    "err": 8.42,
+    "how": "whole x1.03",
+    "win": {
+     "err": 8,
+     "from": 0.033,
+     "to": 1,
+     "of": 1
+    },
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Walking_10",
+    "err": 10.23,
+    "how": "whole x1.10",
+    "win": {
+     "err": 10.4,
+     "from": 0.033,
+     "to": 1,
+     "of": 1.067
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Walking_9",
+    "err": 10.23,
+    "how": "whole x1.10",
+    "win": {
+     "err": 10.4,
+     "from": 0.033,
+     "to": 1,
+     "of": 1.067
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Walk",
+    "err": 11.28,
+    "how": "whole x1.07",
+    "win": {
+     "err": 10.97,
+     "from": 0,
+     "to": 0.967,
+     "of": 1.033
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Catwalk_Walk_Forward_03",
+    "err": 11.85,
+    "how": "whole x1.17",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Dwarf_Walk_1",
+    "err": 12.17,
+    "how": "whole x1.17",
+    "libTravel": 0.07
+   }
+  ]
+ },
+ {
+  "file": "animations/Running Backward (2).fbx",
+  "clip": "legs_b",
+  "dur": 0.633,
+  "frames": 20,
+  "travel": 0.04,
+  "top": [
+   {
+    "stem": "Running_Backward",
+    "err": 11.05,
+    "how": "whole x1.05",
+    "win": {
+     "err": 10.04,
+     "from": 0.033,
+     "to": 0.667,
+     "of": 0.667
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Backward_Arc_Right_2",
+    "err": 21.28,
+    "how": "whole x1.11",
+    "win": {
+     "err": 21.88,
+     "from": 0.033,
+     "to": 0.667,
+     "of": 0.7
+    },
+    "libTravel": 2.21
+   },
+   {
+    "stem": "Backward_Right_Turn",
+    "err": 22.49,
+    "how": "whole x1.11",
+    "win": {
+     "err": 23.05,
+     "from": 0.033,
+     "to": 0.667,
+     "of": 0.7
+    },
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Unarmed_Run_Back",
+    "err": 22.87,
+    "how": "from 0.13s",
+    "win": {
+     "err": 23.63,
+     "from": 0.133,
+     "to": 0.767,
+     "of": 0.8
+    },
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Wobbling",
+    "err": 23.29,
+    "how": "from 0.00s",
+    "libTravel": 0.2
+   },
+   {
+    "stem": "Dodging_Back",
+    "err": 23.47,
+    "how": "from 1.47s",
+    "libTravel": 0.72
+   }
+  ]
+ },
+ {
+  "file": "animations/Left Strafe (2).fbx",
+  "clip": "legs_l",
+  "dur": 0.667,
+  "frames": 21,
+  "travel": 0.06,
+  "top": [
+   {
+    "stem": "Left_Strafe",
+    "err": 9.34,
+    "how": "whole x1.05",
+    "win": {
+     "err": 7.31,
+     "from": 0.033,
+     "to": 0.7,
+     "of": 0.7
+    },
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Left_Strafe_1",
+    "err": 22.63,
+    "how": "whole x1.05",
+    "win": {
+     "err": 21.28,
+     "from": 0.033,
+     "to": 0.7,
+     "of": 0.7
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Drunk_Running_Left_Turn",
+    "err": 28.91,
+    "how": "from 0.80s",
+    "win": {
+     "err": 29.42,
+     "from": 0.8,
+     "to": 1.467,
+     "of": 1.533
+    },
+    "libTravel": 3.44
+   },
+   {
+    "stem": "Drunk_Running_Left_Turn_1",
+    "err": 28.91,
+    "how": "from 0.80s",
+    "win": {
+     "err": 29.42,
+     "from": 0.8,
+     "to": 1.467,
+     "of": 1.533
+    },
+    "libTravel": 3.44
+   },
+   {
+    "stem": "Left_Strafe_Walking",
+    "err": 30.37,
+    "how": "from 0.27s",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Left_Strafe_Walk",
+    "err": 33.81,
+    "how": "from 0.27s",
+    "libTravel": 0.05
+   }
+  ]
+ },
+ {
+  "file": "animations/Right Strafe (2).fbx",
+  "clip": "legs_r",
+  "dur": 0.667,
+  "frames": 21,
+  "travel": 0.08,
+  "top": [
+   {
+    "stem": "Right_Strafe",
+    "err": 21.55,
+    "how": "whole x1.05",
+    "win": {
+     "err": 20.27,
+     "from": 0.033,
+     "to": 0.7,
+     "of": 0.7
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Turn_To_Running",
+    "err": 25.96,
+    "how": "from 1.07s",
+    "win": {
+     "err": 26.21,
+     "from": 1.067,
+     "to": 1.733,
+     "of": 1.733
+    },
+    "libTravel": 3.42
+   },
+   {
+    "stem": "Jumping_1",
+    "err": 30.71,
+    "how": "from 2.20s",
+    "win": {
+     "err": 30.75,
+     "from": 2.233,
+     "to": 2.9,
+     "of": 2.9
+    },
+    "libTravel": 5.48
+   },
+   {
+    "stem": "Standing_Walk_Right_1",
+    "err": 31.21,
+    "how": "from 0.27s",
+    "win": {
+     "err": 31,
+     "from": 0.233,
+     "to": 0.9,
+     "of": 1.233
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Sword_And_Shield_Strafe_3",
+    "err": 31.5,
+    "how": "whole x1.10",
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Right_Strafe_Walking",
+    "err": 31.78,
+    "how": "from 0.27s",
+    "libTravel": 0.03
+   }
+  ]
+ },
+ {
+  "file": "animations/Floating (3).fbx",
+  "clip": "float",
+  "dur": 2.833,
+  "frames": 86,
+  "travel": 0.03,
+  "top": [
+   {
+    "stem": "Floating",
+    "err": 16.56,
+    "how": "from 0.47s",
+    "win": {
+     "err": 16.27,
+     "from": 0.467,
+     "to": 3.3,
+     "of": 3.633
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Hanging_Idle_1",
+    "err": 46.72,
+    "how": "whole x0.84",
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Hanging",
+    "err": 47.35,
+    "how": "whole x0.93",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Box_Jump",
+    "err": 50,
+    "how": "from 1.07s",
+    "win": {
+     "err": 49.88,
+     "from": 1.033,
+     "to": 3.867,
+     "of": 3.933
+    },
+    "libTravel": 0.56
+   },
+   {
+    "stem": "Hanging_Idle",
+    "err": 50.07,
+    "how": "from 1.87s",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Catwalk_Idle",
+    "err": 50.62,
+    "how": "from 6.67s",
+    "libTravel": 0.01
+   }
+  ]
+ },
+ {
+  "file": "animations/Floating (5).fbx",
+  "clip": "float_back",
+  "dur": 2.733,
+  "frames": 83,
+  "travel": 0.06,
+  "top": [
+   {
+    "stem": "Floating",
+    "err": 41.21,
+    "how": "from 0.47s",
+    "win": {
+     "err": 41.05,
+     "from": 0.5,
+     "to": 3.233,
+     "of": 3.633
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Hanging_Idle_3",
+    "err": 52.92,
+    "how": "whole x0.87",
+    "libTravel": 0
+   },
+   {
+    "stem": "Falling_1",
+    "err": 56.88,
+    "how": "from 0.20s",
+    "win": {
+     "err": 56.88,
+     "from": 0.2,
+     "to": 2.933,
+     "of": 6.8
+    },
+    "libTravel": 2.7
+   },
+   {
+    "stem": "Jazz_Dancing",
+    "err": 58.01,
+    "how": "from 1.73s",
+    "win": {
+     "err": 57.97,
+     "from": 1.8,
+     "to": 4.533,
+     "of": 5.467
+    },
+    "libTravel": 0.2
+   },
+   {
+    "stem": "Climbing_A_Rope_2",
+    "err": 59.1,
+    "how": "whole x0.89",
+    "libTravel": 0.26
+   },
+   {
+    "stem": "Box_Jump",
+    "err": 59.39,
+    "how": "from 1.13s",
+    "libTravel": 0.56
+   }
+  ]
+ },
+ {
+  "file": "animations/Floating (4).fbx",
+  "clip": "float_belly",
+  "dur": 2.667,
+  "frames": 81,
+  "travel": 0.05,
+  "top": [
+   {
+    "stem": "Floating",
+    "err": 45.43,
+    "how": "from 0.53s",
+    "win": {
+     "err": 45.04,
+     "from": 0.567,
+     "to": 3.233,
+     "of": 3.633
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Swimming_To_Edge",
+    "err": 53.33,
+    "how": "from 1.13s",
+    "win": {
+     "err": 53.23,
+     "from": 1.133,
+     "to": 3.8,
+     "of": 5.033
+    },
+    "libTravel": 1.1
+   },
+   {
+    "stem": "Hanging_Idle_1",
+    "err": 61.15,
+    "how": "whole x0.89",
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Falling",
+    "err": 62.33,
+    "how": "from 0.53s",
+    "win": {
+     "err": 61.93,
+     "from": 0.533,
+     "to": 3.2,
+     "of": 4.533
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Bored",
+    "err": 67.29,
+    "how": "from 5.73s",
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Salsa_Dancing_6",
+    "err": 67.49,
+    "how": "from 1.40s",
+    "libTravel": 0.24
+   }
+  ]
+ },
+ {
+  "file": "animations/Getting Up (1).fbx",
+  "clip": "up_back",
+  "dur": 1.867,
+  "frames": 57,
+  "travel": 0.11,
+  "top": [
+   {
+    "stem": "Getting_Up",
+    "err": 16.8,
+    "how": "from 0.27s",
+    "win": {
+     "err": 17.06,
+     "from": 0.3,
+     "to": 2.167,
+     "of": 2.733
+    },
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Situp_To_Idle",
+    "err": 39.81,
+    "how": "from 1.53s",
+    "win": {
+     "err": 39.79,
+     "from": 1.533,
+     "to": 3.4,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_1",
+    "err": 39.81,
+    "how": "from 1.53s",
+    "win": {
+     "err": 39.79,
+     "from": 1.533,
+     "to": 3.4,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_2",
+    "err": 39.81,
+    "how": "from 1.53s",
+    "win": {
+     "err": 39.79,
+     "from": 1.533,
+     "to": 3.4,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "End_Bicycle_Sit_Up",
+    "err": 41.42,
+    "how": "from 1.40s",
+    "libTravel": 0.8
+   },
+   {
+    "stem": "Stand_Up_2",
+    "err": 43.64,
+    "how": "from 4.40s",
+    "libTravel": 0.9
+   }
+  ]
+ },
+ {
+  "file": "animations/Standing Up.fbx",
+  "clip": "up_belly",
+  "dur": 2.733,
+  "frames": 83,
+  "travel": 0.19,
+  "top": [
+   {
+    "stem": "Push_Up_To_Idle",
+    "err": 37.43,
+    "how": "whole x1.15",
+    "win": {
+     "err": 39.62,
+     "from": 0,
+     "to": 2.733,
+     "of": 3.133
+    },
+    "libTravel": 0.34
+   },
+   {
+    "stem": "Stand_Up",
+    "err": 44.08,
+    "how": "whole x0.87",
+    "libTravel": 0.42
+   },
+   {
+    "stem": "Standing_Up_4",
+    "err": 45.79,
+    "how": "from 5.60s",
+    "win": {
+     "err": 45.17,
+     "from": 5.6,
+     "to": 8.333,
+     "of": 11.433
+    },
+    "libTravel": 0.21
+   },
+   {
+    "stem": "Standing_3",
+    "err": 47.2,
+    "how": "from 0.07s",
+    "win": {
+     "err": 46.32,
+     "from": 0.067,
+     "to": 2.8,
+     "of": 3.867
+    },
+    "libTravel": 0.49
+   },
+   {
+    "stem": "Getting_Up_1",
+    "err": 49.71,
+    "how": "from 2.73s",
+    "libTravel": 0.97
+   },
+   {
+    "stem": "Pike_Walk",
+    "err": 50.12,
+    "how": "from 0.00s",
+    "libTravel": 0.67
+   }
+  ]
+ },
+ {
+  "file": "animations/Sprinting Forward Roll (2).fbx",
+  "clip": "roll",
+  "dur": 1.167,
+  "frames": 36,
+  "travel": 1.03,
+  "top": [
+   {
+    "stem": "Sprinting_Forward_Roll",
+    "err": 12.33,
+    "how": "whole x1.03",
+    "win": {
+     "err": 8.62,
+     "from": 0.033,
+     "to": 1.2,
+     "of": 1.2
+    },
+    "libTravel": 0.89
+   },
+   {
+    "stem": "Quick_Roll_To_Run",
+    "err": 22.19,
+    "how": "whole x1.23",
+    "win": {
+     "err": 26.6,
+     "from": 0.167,
+     "to": 1.333,
+     "of": 1.433
+    },
+    "libTravel": 6.11
+   },
+   {
+    "stem": "Dive_Roll_1",
+    "err": 55.78,
+    "how": "from 0.67s",
+    "win": {
+     "err": 56.23,
+     "from": 0.667,
+     "to": 1.833,
+     "of": 2.4
+    },
+    "libTravel": 4.03
+   },
+   {
+    "stem": "Dive_Roll",
+    "err": 58.69,
+    "how": "from 1.67s",
+    "win": {
+     "err": 59.97,
+     "from": 1.667,
+     "to": 2.833,
+     "of": 3.967
+    },
+    "libTravel": 3.97
+   },
+   {
+    "stem": "Running_Dive_Roll",
+    "err": 59.1,
+    "how": "from 0.27s",
+    "libTravel": 5.22
+   },
+   {
+    "stem": "Run_To_Rolling",
+    "err": 64.73,
+    "how": "from 0.27s",
+    "libTravel": 5.51
+   }
+  ]
+ },
+ {
+  "file": "animations/Running Slide (1).fbx",
+  "clip": "slide",
+  "dur": 1.533,
+  "frames": 47,
+  "travel": 7.73,
+  "top": [
+   {
+    "stem": "Running_Slide",
+    "err": 13.97,
+    "how": "whole x1.02",
+    "win": {
+     "err": 11.37,
+     "from": 0.033,
+     "to": 1.567,
+     "of": 1.567
+    },
+    "libTravel": 7.19
+   },
+   {
+    "stem": "End_Bicycle_Sit_Up",
+    "err": 54.06,
+    "how": "from 1.13s",
+    "win": {
+     "err": 52.38,
+     "from": 1.133,
+     "to": 2.667,
+     "of": 4.633
+    },
+    "libTravel": 0.8
+   },
+   {
+    "stem": "Situp_To_Idle",
+    "err": 56.88,
+    "how": "from 1.27s",
+    "win": {
+     "err": 55.56,
+     "from": 1.267,
+     "to": 2.8,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_1",
+    "err": 56.88,
+    "how": "from 1.27s",
+    "win": {
+     "err": 55.56,
+     "from": 1.267,
+     "to": 2.8,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_2",
+    "err": 56.88,
+    "how": "from 1.27s",
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Falling_To_Roll",
+    "err": 58.82,
+    "how": "from 0.53s",
+    "libTravel": 4.09
+   }
+  ]
+ },
+ {
+  "file": "animations/Getting Hit Backwards.fbx",
+  "clip": "hitback",
+  "dur": 1.8,
+  "frames": 55,
+  "travel": 1.92,
+  "top": [
+   {
+    "stem": "Getting_Hit_Backwards",
+    "err": 40.91,
+    "how": "from 0.33s",
+    "win": {
+     "err": 42.03,
+     "from": 0.3,
+     "to": 2.1,
+     "of": 2.7
+    },
+    "libTravel": 1.75
+   },
+   {
+    "stem": "Fall_Flat",
+    "err": 64.79,
+    "how": "from 0.07s",
+    "win": {
+     "err": 65.81,
+     "from": 0.1,
+     "to": 1.9,
+     "of": 2.567
+    },
+    "libTravel": 3.6
+   },
+   {
+    "stem": "Dying_1",
+    "err": 67.2,
+    "how": "from 1.20s",
+    "win": {
+     "err": 67.73,
+     "from": 1.167,
+     "to": 2.967,
+     "of": 4.7
+    },
+    "libTravel": 2.44
+   },
+   {
+    "stem": "Dying_7",
+    "err": 68.05,
+    "how": "from 2.27s",
+    "win": {
+     "err": 68.97,
+     "from": 2.2,
+     "to": 4,
+     "of": 4.533
+    },
+    "libTravel": 1.1
+   },
+   {
+    "stem": "Dying",
+    "err": 69.37,
+    "how": "from 1.60s",
+    "libTravel": 0.96
+   },
+   {
+    "stem": "Zombie_Biting",
+    "err": 69.88,
+    "how": "from 0.00s",
+    "libTravel": 0.7
+   }
+  ]
+ },
+ {
+  "file": "animations/Big Hit To Head (1).fbx",
+  "clip": "hithead1",
+  "dur": 1.167,
+  "frames": 36,
+  "travel": 0.26,
+  "top": [
+   {
+    "stem": "Big_Hit_To_Head_2",
+    "err": 15.02,
+    "how": "from 0.13s",
+    "win": {
+     "err": 15.39,
+     "from": 0.133,
+     "to": 1.3,
+     "of": 1.6
+    },
+    "libTravel": 0.21
+   },
+   {
+    "stem": "Head_Hit",
+    "err": 23.33,
+    "how": "from 0.27s",
+    "win": {
+     "err": 22.47,
+     "from": 0.267,
+     "to": 1.433,
+     "of": 1.567
+    },
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Lead_Jab_5",
+    "err": 23.86,
+    "how": "whole x0.94",
+    "libTravel": 0.3
+   },
+   {
+    "stem": "Big_Side_Hit",
+    "err": 23.94,
+    "how": "from 0.07s",
+    "win": {
+     "err": 24.14,
+     "from": 0.1,
+     "to": 1.267,
+     "of": 1.5
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Big_Hit_To_Head_1",
+    "err": 24.59,
+    "how": "whole x1.14",
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Big_Stomach_Hit",
+    "err": 25.6,
+    "how": "whole x1.23",
+    "libTravel": 0.23
+   }
+  ]
+ },
+ {
+  "file": "animations/Big Hit To Head (2).fbx",
+  "clip": "hithead2",
+  "dur": 1.267,
+  "frames": 39,
+  "travel": 0.23,
+  "top": [
+   {
+    "stem": "Big_Hit_To_Head",
+    "err": 17.43,
+    "how": "from 0.13s",
+    "win": {
+     "err": 17.02,
+     "from": 0.167,
+     "to": 1.433,
+     "of": 1.667
+    },
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Head_Hit_6",
+    "err": 23.27,
+    "how": "from 0.33s",
+    "win": {
+     "err": 22.26,
+     "from": 0.333,
+     "to": 1.6,
+     "of": 1.7
+    },
+    "libTravel": 0.25
+   },
+   {
+    "stem": "Medium_Hit_To_Head_2",
+    "err": 24.52,
+    "how": "whole x0.87",
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Illegal_Headbutt",
+    "err": 30.01,
+    "how": "from 0.27s",
+    "win": {
+     "err": 30.71,
+     "from": 0.267,
+     "to": 1.533,
+     "of": 2.267
+    },
+    "libTravel": 0.66
+   },
+   {
+    "stem": "Hook_4",
+    "err": 30.45,
+    "how": "from 0.60s",
+    "libTravel": 1.07
+   },
+   {
+    "stem": "Big_Stomach_Hit",
+    "err": 30.45,
+    "how": "whole x1.13",
+    "libTravel": 0.23
+   }
+  ]
+ },
+ {
+  "file": "animations/Falling To Roll (1).fbx",
+  "clip": "fallroll",
+  "dur": 1.567,
+  "frames": 48,
+  "travel": 3.55,
+  "top": [
+   {
+    "stem": "Falling_To_Roll_1",
+    "err": 12.24,
+    "how": "whole x1.17",
+    "win": {
+     "err": 14.27,
+     "from": 0.1,
+     "to": 1.667,
+     "of": 1.833
+    },
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Falling_To_Roll",
+    "err": 17.4,
+    "how": "from 0.47s",
+    "win": {
+     "err": 14.31,
+     "from": 0.467,
+     "to": 2.033,
+     "of": 2.167
+    },
+    "libTravel": 4.09
+   },
+   {
+    "stem": "Stand_To_Roll",
+    "err": 31.65,
+    "how": "from 0.67s",
+    "win": {
+     "err": 30.11,
+     "from": 0.667,
+     "to": 2.233,
+     "of": 2.4
+    },
+    "libTravel": 1.23
+   },
+   {
+    "stem": "Running_Dive_Roll",
+    "err": 53.39,
+    "how": "from 0.40s",
+    "win": {
+     "err": 51.89,
+     "from": 0.367,
+     "to": 1.933,
+     "of": 2.1
+    },
+    "libTravel": 5.22
+   },
+   {
+    "stem": "Run_To_Rolling",
+    "err": 54.8,
+    "how": "from 0.33s",
+    "libTravel": 5.51
+   },
+   {
+    "stem": "Dive_Roll_1",
+    "err": 56.08,
+    "how": "from 0.73s",
+    "libTravel": 4.03
+   }
+  ]
+ },
+ {
+  "file": "animations/Idle (4).fbx",
+  "clip": "calm",
+  "dur": 10,
+  "frames": 301,
+  "travel": 0.02,
+  "top": [
+   {
+    "stem": "Idle_14",
+    "err": 6.13,
+    "how": "whole x1.00",
+    "win": {
+     "err": 6.13,
+     "from": 0.033,
+     "to": 10.033,
+     "of": 10.033
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Standing_Idle_Looking_Ver_1",
+    "err": 18.29,
+    "how": "whole x1.13",
+    "win": {
+     "err": 18.23,
+     "from": 1.3,
+     "to": 11.3,
+     "of": 11.3
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Standing_Idle_03",
+    "err": 24.79,
+    "how": "whole x1.14",
+    "win": {
+     "err": 24.71,
+     "from": 0,
+     "to": 10,
+     "of": 11.433
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Standing_Idle_03_1",
+    "err": 24.79,
+    "how": "whole x1.14",
+    "win": {
+     "err": 24.71,
+     "from": 0,
+     "to": 10,
+     "of": 11.433
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Sword_And_Shield_Idle_2",
+    "err": 26.13,
+    "how": "whole x0.87",
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Unarmed_Idle_Looking_Ver_1",
+    "err": 26.39,
+    "how": "whole x1.13",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "animations/Idle (5).fbx",
+  "clip": "idle2",
+  "dur": 17,
+  "frames": 511,
+  "travel": 0.2,
+  "top": [
+   {
+    "stem": "Idle_2",
+    "err": 9.39,
+    "how": "whole x0.98",
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Standing_W_Briefcase_Idle_1",
+    "err": 17.06,
+    "how": "whole x0.82",
+    "libTravel": 0.13
+   },
+   {
+    "stem": "Standing_W_Briefcase_Idle",
+    "err": 17.84,
+    "how": "whole x0.85",
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Using_A_Fax_Machine",
+    "err": 19,
+    "how": "whole x0.96",
+    "libTravel": 0.49
+   },
+   {
+    "stem": "Sending_Fax",
+    "err": 19.33,
+    "how": "from 4.47s",
+    "libTravel": 0.26
+   },
+   {
+    "stem": "Texting",
+    "err": 20.22,
+    "how": "whole x1.09",
+    "libTravel": 0.03
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/idle aiming.fbx",
+  "clip": "idle",
+  "dur": 2.1,
+  "frames": 64,
+  "travel": 0.01,
+  "top": [
+   {
+    "stem": "Idle_Aiming",
+    "err": 5.65,
+    "how": "whole x1.02",
+    "win": {
+     "err": 5.65,
+     "from": 0.033,
+     "to": 2.133,
+     "of": 2.133
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Idle_17",
+    "err": 13.17,
+    "how": "whole x1.02",
+    "win": {
+     "err": 13.15,
+     "from": 0.033,
+     "to": 2.133,
+     "of": 2.133
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Bouncing_Fight_Idle",
+    "err": 13.71,
+    "how": "from 0.87s",
+    "win": {
+     "err": 13.72,
+     "from": 0.833,
+     "to": 2.933,
+     "of": 3
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Taking_Punch",
+    "err": 17.58,
+    "how": "from 2.40s",
+    "win": {
+     "err": 17.59,
+     "from": 2.333,
+     "to": 4.433,
+     "of": 5.7
+    },
+    "libTravel": 0.08
+   },
+   {
+    "stem": "Getting_Up_2",
+    "err": 17.62,
+    "how": "from 6.27s",
+    "libTravel": 0.8
+   },
+   {
+    "stem": "Taking_Cover_Idle",
+    "err": 17.78,
+    "how": "whole x1.10",
+    "libTravel": 0.01
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/run forward.fbx",
+  "clip": "run_f",
+  "dur": 0.5,
+  "frames": 16,
+  "travel": 2.66,
+  "top": [
+   {
+    "stem": "Run_Forward",
+    "err": 9.3,
+    "how": "whole x1.07",
+    "win": {
+     "err": 7.98,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Run_Forward_Right",
+    "err": 22.52,
+    "how": "whole x1.07",
+    "win": {
+     "err": 22.27,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Emerging",
+    "err": 23.13,
+    "how": "from 1.60s",
+    "win": {
+     "err": 21.43,
+     "from": 1.633,
+     "to": 2.133,
+     "of": 2.333
+    },
+    "libTravel": 3.55
+   },
+   {
+    "stem": "Rifle_Start_Run",
+    "err": 23.21,
+    "how": "from 1.20s",
+    "win": {
+     "err": 22.13,
+     "from": 1.167,
+     "to": 1.667,
+     "of": 1.767
+    },
+    "libTravel": 3.26
+   },
+   {
+    "stem": "Walk_With_Rifle",
+    "err": 23.3,
+    "how": "from 0.13s",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 24.28,
+    "how": "from 0.47s",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/run forward left.fbx",
+  "clip": "run_fl",
+  "dur": 0.5,
+  "frames": 16,
+  "travel": 2.65,
+  "top": [
+   {
+    "stem": "Run_Forward_Left",
+    "err": 9.01,
+    "how": "whole x1.07",
+    "win": {
+     "err": 7.53,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Walk_Forward_Left",
+    "err": 22.29,
+    "how": "from 0.27s",
+    "win": {
+     "err": 21.33,
+     "from": 0.267,
+     "to": 0.767,
+     "of": 1.033
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Run_Backward_Right",
+    "err": 23.26,
+    "how": "whole x1.07",
+    "win": {
+     "err": 22.97,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Reload_2",
+    "err": 23.6,
+    "how": "from 2.27s",
+    "win": {
+     "err": 24.5,
+     "from": 0.1,
+     "to": 0.6,
+     "of": 3.7
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_And_Throw_Grenade",
+    "err": 24.82,
+    "how": "from 0.07s",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Walk_Backward_Right",
+    "err": 24.96,
+    "how": "from 0.00s",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/run forward right.fbx",
+  "clip": "run_fr",
+  "dur": 0.5,
+  "frames": 16,
+  "travel": 2.65,
+  "top": [
+   {
+    "stem": "Run_Forward_Right",
+    "err": 9.12,
+    "how": "whole x1.07",
+    "win": {
+     "err": 7.75,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Run_Forward",
+    "err": 18.23,
+    "how": "whole x1.07",
+    "win": {
+     "err": 17.71,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Run_Right",
+    "err": 21.09,
+    "how": "whole x1.07",
+    "win": {
+     "err": 21.28,
+     "from": 0,
+     "to": 0.5,
+     "of": 0.533
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Walk_Forward_Right",
+    "err": 23.91,
+    "how": "from 0.27s",
+    "win": {
+     "err": 23.5,
+     "from": 0.3,
+     "to": 0.8,
+     "of": 1.033
+    },
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Strafing",
+    "err": 24.74,
+    "how": "from 1.20s",
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Strafing_3",
+    "err": 24.74,
+    "how": "from 1.20s",
+    "libTravel": 3.29
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/run left.fbx",
+  "clip": "run_l",
+  "dur": 0.5,
+  "frames": 16,
+  "travel": 2.66,
+  "top": [
+   {
+    "stem": "Run_Left",
+    "err": 8.07,
+    "how": "whole x1.07",
+    "win": {
+     "err": 7.35,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Run_Backward_Left",
+    "err": 17.09,
+    "how": "whole x1.07",
+    "win": {
+     "err": 16.67,
+     "from": 0,
+     "to": 0.5,
+     "of": 0.533
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Strafe_3",
+    "err": 19.39,
+    "how": "whole x1.13",
+    "win": {
+     "err": 18.97,
+     "from": 0.067,
+     "to": 0.567,
+     "of": 0.567
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Strafing_6",
+    "err": 19.54,
+    "how": "from 0.73s",
+    "win": {
+     "err": 19.68,
+     "from": 0.733,
+     "to": 1.233,
+     "of": 1.267
+    },
+    "libTravel": 1.36
+   },
+   {
+    "stem": "Strafing",
+    "err": 20.35,
+    "how": "from 0.93s",
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Strafing_3",
+    "err": 20.35,
+    "how": "from 0.93s",
+    "libTravel": 3.29
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/run right.fbx",
+  "clip": "run_r",
+  "dur": 0.5,
+  "frames": 16,
+  "travel": 2.64,
+  "top": [
+   {
+    "stem": "Run_Right",
+    "err": 10.45,
+    "how": "whole x1.07",
+    "win": {
+     "err": 8.49,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Strafing",
+    "err": 19.64,
+    "how": "from 1.20s",
+    "win": {
+     "err": 18.71,
+     "from": 1.233,
+     "to": 1.733,
+     "of": 1.8
+    },
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Strafing_3",
+    "err": 19.64,
+    "how": "from 1.20s",
+    "win": {
+     "err": 18.71,
+     "from": 1.233,
+     "to": 1.733,
+     "of": 1.8
+    },
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Strafe_5",
+    "err": 20.09,
+    "how": "from 0.13s",
+    "win": {
+     "err": 18.75,
+     "from": 0.133,
+     "to": 0.633,
+     "of": 0.7
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Strafe_1",
+    "err": 25.99,
+    "how": "from 0.53s",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Cross_Punch",
+    "err": 26.27,
+    "how": "from 0.00s",
+    "libTravel": 0.14
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/run backward.fbx",
+  "clip": "run_b",
+  "dur": 0.5,
+  "frames": 16,
+  "travel": 2.67,
+  "top": [
+   {
+    "stem": "Run_Backward_2",
+    "err": 8.75,
+    "how": "whole x1.07",
+    "win": {
+     "err": 7.69,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Backward_Left",
+    "err": 16.77,
+    "how": "whole x1.07",
+    "win": {
+     "err": 16.4,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 22.58,
+    "how": "from 0.13s",
+    "win": {
+     "err": 22.91,
+     "from": 0.233,
+     "to": 0.733,
+     "of": 1.033
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Reload_2",
+    "err": 24.38,
+    "how": "from 1.93s",
+    "win": {
+     "err": 26.09,
+     "from": 2.033,
+     "to": 2.533,
+     "of": 3.7
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Jump_5",
+    "err": 24.53,
+    "how": "from 1.07s",
+    "libTravel": 4.24
+   },
+   {
+    "stem": "Run_Backwards_2",
+    "err": 24.54,
+    "how": "from 0.07s",
+    "libTravel": 1.92
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/rif/run backward right.fbx",
+  "clip": "run_br",
+  "dur": 0.5,
+  "frames": 16,
+  "travel": 2.69,
+  "top": [
+   {
+    "stem": "Run_Backward_Right",
+    "err": 7.72,
+    "how": "whole x1.07",
+    "win": {
+     "err": 7.11,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Walk_Backward_Right",
+    "err": 20.74,
+    "how": "from 0.33s",
+    "win": {
+     "err": 20.3,
+     "from": 0.3,
+     "to": 0.8,
+     "of": 1.033
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Run_Backward_2",
+    "err": 21.66,
+    "how": "whole x1.07",
+    "win": {
+     "err": 21.43,
+     "from": 0.033,
+     "to": 0.533,
+     "of": 0.533
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Forward_Left",
+    "err": 22.62,
+    "how": "whole x1.07",
+    "win": {
+     "err": 22.41,
+     "from": 0,
+     "to": 0.5,
+     "of": 0.533
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Walk_Forward_Left",
+    "err": 22.71,
+    "how": "from 0.00s",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Pistol_Run_Backward",
+    "err": 24.5,
+    "how": "whole x1.13",
+    "libTravel": 0.03
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/pis/pistol run backward.fbx",
+  "clip": "p_runb",
+  "dur": 0.533,
+  "frames": 17,
+  "travel": 2.18,
+  "top": [
+   {
+    "stem": "Pistol_Run_Backward",
+    "err": 8.58,
+    "how": "whole x1.06",
+    "win": {
+     "err": 8.04,
+     "from": 0.033,
+     "to": 0.567,
+     "of": 0.567
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Reload_2",
+    "err": 21.54,
+    "how": "from 2.00s",
+    "win": {
+     "err": 21.7,
+     "from": 2,
+     "to": 2.533,
+     "of": 3.7
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Pistol_Run_Backward_Arc",
+    "err": 22.2,
+    "how": "whole x1.00",
+    "libTravel": 1.51
+   },
+   {
+    "stem": "Pistol_Run_1",
+    "err": 22.92,
+    "how": "from 0.00s",
+    "win": {
+     "err": 22.14,
+     "from": 0,
+     "to": 0.533,
+     "of": 0.767
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Praying_2",
+    "err": 23.71,
+    "how": "from 0.53s",
+    "libTravel": 0
+   },
+   {
+    "stem": "Run_Backward_2",
+    "err": 23.77,
+    "how": "whole x1.00",
+    "libTravel": 0.05
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/pis/pistol strafe.fbx",
+  "clip": "p_strl",
+  "dur": 0.567,
+  "frames": 18,
+  "travel": 1.42,
+  "top": [
+   {
+    "stem": "Pistol_Strafe",
+    "err": 7.95,
+    "how": "whole x1.06",
+    "win": {
+     "err": 7.4,
+     "from": 0.033,
+     "to": 0.6,
+     "of": 0.6
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Pistol_Strafe_1",
+    "err": 18.85,
+    "how": "whole x1.12",
+    "win": {
+     "err": 18.08,
+     "from": 0.067,
+     "to": 0.633,
+     "of": 0.633
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Pistol_Walk_Backward_Arc",
+    "err": 20.92,
+    "how": "whole x1.12",
+    "win": {
+     "err": 20.97,
+     "from": 0,
+     "to": 0.567,
+     "of": 0.633
+    },
+    "libTravel": 1.1
+   },
+   {
+    "stem": "Pistol_Jump_1",
+    "err": 21.57,
+    "how": "from 1.47s",
+    "win": {
+     "err": 21.71,
+     "from": 1.467,
+     "to": 2.033,
+     "of": 2.033
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Strafing_6",
+    "err": 21.57,
+    "how": "from 0.53s",
+    "libTravel": 1.36
+   },
+   {
+    "stem": "Pistol_Walk_Backward_Arc_1",
+    "err": 21.6,
+    "how": "whole x1.12",
+    "libTravel": 1.12
+   }
+  ]
+ },
+ {
+  "file": "<scratch>/packs/pis/pistol strafe (2).fbx",
+  "clip": "p_strr",
+  "dur": 0.6,
+  "frames": 19,
+  "travel": 1.8,
+  "top": [
+   {
+    "stem": "Pistol_Strafe_1",
+    "err": 8.58,
+    "how": "whole x1.06",
+    "win": {
+     "err": 7.69,
+     "from": 0.033,
+     "to": 0.633,
+     "of": 0.633
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Pistol_Walk_Backward_Arc",
+    "err": 18.41,
+    "how": "whole x1.06",
+    "win": {
+     "err": 18.64,
+     "from": 0.033,
+     "to": 0.633,
+     "of": 0.633
+    },
+    "libTravel": 1.1
+   },
+   {
+    "stem": "Pistol_Strafe",
+    "err": 18.68,
+    "how": "whole x1.00",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Pistol_Walk_Backward_Arc_1",
+    "err": 22.91,
+    "how": "whole x1.06",
+    "win": {
+     "err": 24.1,
+     "from": 0.033,
+     "to": 0.633,
+     "of": 0.633
+    },
+    "libTravel": 1.12
+   },
+   {
+    "stem": "Body_Jab_Cross",
+    "err": 23.56,
+    "how": "from 0.73s",
+    "libTravel": 0.54
+   },
+   {
+    "stem": "Pistol_Jump_1",
+    "err": 23.68,
+    "how": "from 1.40s",
+    "libTravel": 0.1
+   }
+  ]
+ }
+]

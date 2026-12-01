@@ -1,0 +1,1998 @@
+[
+ {
+  "id": "c9cea19a-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Idle Aiming",
+  "gameName": "idle",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 2.1,
+  "gameDuration": 2.1,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Idle_Aiming",
+   "err": 5.65,
+   "runnerUp": [
+    "Idle_17",
+    13.17
+   ],
+   "how": "whole x1.02"
+  },
+  "source": "animations/Lite Rifle Pack.zip: idle aiming",
+  "notes": "rifle / RPG aim stance, upper body"
+ },
+ {
+  "id": "c9ccf750-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Idle",
+  "gameName": "calm",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 10.0,
+  "gameDuration": 10,
+  "idSure": false,
+  "alts": [
+   "c9caa05e-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Idle_14",
+   "err": 6.13,
+   "runnerUp": [
+    "Standing_Idle_Looking_Ver_1",
+    18.29
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "animations/Idle (4).fbx",
+  "notes": "her own idle (ownIdle), grenade out | 18 library motions are named \"Idle\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c79c65-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Idle",
+  "gameName": "idle2",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 16.6333,
+  "gameDuration": 17,
+  "idSure": false,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Idle_2",
+   "err": 9.39,
+   "runnerUp": [
+    "Standing_W_Briefcase_Idle_1",
+    17.06
+   ],
+   "how": "whole x0.98"
+  },
+  "source": "animations/Idle (5).fbx",
+  "notes": "second idle | 18 library motions are named \"Idle\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c987f5-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Walking",
+  "gameName": "walk",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.9667,
+  "gameDuration": 0.967,
+  "idSure": false,
+  "alts": [
+   "c9c99ece-b96c-11e4-a802-0aaa78deedf9",
+   "c9c977a7-b96c-11e4-a802-0aaa78deedf9",
+   "c9c71582-b96c-11e4-a802-0aaa78deedf9",
+   "c9c719fe-b96c-11e4-a802-0aaa78deedf9",
+   "c9c61439-b96c-11e4-a802-0aaa78deedf9",
+   "c9c720b7-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Walking_4",
+   "err": 8.42,
+   "runnerUp": [
+    "Walking_10",
+    10.23
+   ],
+   "how": "whole x1.03"
+  },
+  "source": "animations/Walking (7).fbx",
+  "notes": "walk | 20 library motions are named \"Walking\": the id was paired with this one by duration; the script checks the duration and also fetches 6 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c6cb0d-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Running",
+  "gameName": "jog",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.6333,
+  "gameDuration": 0.633,
+  "idSure": false,
+  "alts": [
+   "c9c97eca-b96c-11e4-a802-0aaa78deedf9",
+   "c9c97657-b96c-11e4-a802-0aaa78deedf9",
+   "c9c99715-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Running_12",
+   "err": 12.58,
+   "runnerUp": [
+    "Medium_Run",
+    21.54
+   ],
+   "how": "whole x1.05"
+  },
+  "source": "animations/Running (1).fbx",
+  "notes": "jog | 13 library motions are named \"Running\": the id was paired with this one by duration; the script checks the duration and also fetches 3 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9ce7bbc-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Fast Run",
+  "gameName": "legs_f",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5333,
+  "gameDuration": 0.533,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Fast_Run",
+   "err": 13.58,
+   "runnerUp": [
+    "Medium_Run",
+    17.69
+   ],
+   "how": "whole x1.06"
+  },
+  "source": "animations/Fast Run (2).fbx",
+  "notes": "legs: run forward"
+ },
+ {
+  "id": "c9ccc765-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Running Backward",
+  "gameName": "legs_b",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.6333,
+  "gameDuration": 0.633,
+  "idSure": false,
+  "alts": [
+   "c9cd1da9-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Running_Backward",
+   "err": 11.05,
+   "runnerUp": [
+    "Run_Backward_Arc_Right_2",
+    21.28
+   ],
+   "how": "whole x1.05"
+  },
+  "source": "animations/Running Backward (2).fbx",
+  "notes": "legs: run back | 2 library motions are named \"Running Backward\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c97b90-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Left Strafe",
+  "gameName": "legs_l",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.6667,
+  "gameDuration": 0.667,
+  "idSure": false,
+  "alts": [
+   "c9c96c6d-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Left_Strafe",
+   "err": 9.34,
+   "runnerUp": [
+    "Left_Strafe_1",
+    22.63
+   ],
+   "how": "whole x1.05"
+  },
+  "source": "animations/Left Strafe (2).fbx",
+  "notes": "legs: strafe left | 2 library motions are named \"Left Strafe\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c97c58-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Right Strafe",
+  "gameName": "legs_r",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.6667,
+  "gameDuration": 0.667,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Right_Strafe",
+   "err": 21.55,
+   "runnerUp": [
+    "Turn_To_Running",
+    25.96
+   ],
+   "how": "whole x1.05"
+  },
+  "source": "animations/Right Strafe (2).fbx",
+  "notes": "legs: strafe right | Right Strafe (unique name; the file name agrees) -- error 21 on her body, the left strafe is 9: still the only candidate"
+ },
+ {
+  "id": "c9ce8798-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Forward",
+  "gameName": "run_f",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.5,
+  "idSure": false,
+  "alts": [
+   "c9ccfb22-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Forward",
+   "err": 9.3,
+   "runnerUp": [
+    "Run_Forward_Right",
+    22.52
+   ],
+   "how": "whole x1.07"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run forward",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose) | 4 library motions are named \"Run Forward\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9ce8e76-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Forward Left",
+  "gameName": "run_fl",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.5,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Forward_Left",
+   "err": 9.01,
+   "runnerUp": [
+    "Walk_Forward_Left",
+    22.29
+   ],
+   "how": "whole x1.07"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run forward left",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose)"
+ },
+ {
+  "id": "c9ce8c37-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Left",
+  "gameName": "run_l",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.5,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Left",
+   "err": 8.07,
+   "runnerUp": [
+    "Run_Backward_Left",
+    17.09
+   ],
+   "how": "whole x1.07"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run left",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose)"
+ },
+ {
+  "id": "c9ce8f34-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Backward Left",
+  "gameName": "run_bl",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.542,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Backward_Left",
+   "err": 11.06,
+   "runnerUp": [
+    "Run_Backward_2",
+    18.91
+   ],
+   "how": "whole x0.98"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run backward left",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose)"
+ },
+ {
+  "id": "c9ce8b7b-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Backward",
+  "gameName": "run_b",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.5,
+  "idSure": false,
+  "alts": [
+   "c9ccdfa9-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Backward_2",
+   "err": 8.75,
+   "runnerUp": [
+    "Run_Backward_Left",
+    16.77
+   ],
+   "how": "whole x1.07"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run backward",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose) | 3 library motions are named \"Run Backward\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9ce8ffa-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Backward Right",
+  "gameName": "run_br",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.5,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Backward_Right",
+   "err": 7.72,
+   "runnerUp": [
+    "Walk_Backward_Right",
+    20.74
+   ],
+   "how": "whole x1.07"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run backward right",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose)"
+ },
+ {
+  "id": "c9ce8cf6-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Right",
+  "gameName": "run_r",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.5,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Right",
+   "err": 10.45,
+   "runnerUp": [
+    "Strafing",
+    19.64
+   ],
+   "how": "whole x1.07"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run right",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose)"
+ },
+ {
+  "id": "c9ce8db2-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Run Forward Right",
+  "gameName": "run_fr",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.5,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Run_Forward_Right",
+   "err": 9.12,
+   "runnerUp": [
+    "Run_Forward",
+    18.23
+   ],
+   "how": "whole x1.07"
+  },
+  "source": "animations/Lite Rifle Pack.zip: run forward right",
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose)"
+ },
+ {
+  "id": "c9cdb599-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Pistol Idle",
+  "gameName": "p_idle",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.3333,
+  "gameDuration": 1.375,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Pistol_Idle_2",
+   "err": 8.98,
+   "runnerUp": [
+    "Pistol_Aim",
+    11.45
+   ],
+   "how": "whole x0.99"
+  },
+  "source": "animations/Pistol_Handgun Locomotion Pack.zip: pistol idle",
+  "notes": "PISTOL upper body idle (+ additive on his pose)"
+ },
+ {
+  "id": "c9cdb75a-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Pistol Run",
+  "gameName": "p_run",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5,
+  "gameDuration": 0.542,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Pistol_Run",
+   "err": 11.38,
+   "runnerUp": [
+    "Pistol_Run_1",
+    18.17
+   ],
+   "how": "whole x0.98"
+  },
+  "source": "animations/Pistol_Handgun Locomotion Pack.zip: pistol run",
+  "notes": "PISTOL upper body run"
+ },
+ {
+  "id": "c9cdb9ae-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Pistol Run Backward",
+  "gameName": "p_runb",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5333,
+  "gameDuration": 0.533,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Pistol_Run_Backward",
+   "err": 8.58,
+   "runnerUp": [
+    "Reload_2",
+    21.54
+   ],
+   "how": "whole x1.06"
+  },
+  "source": "animations/Pistol_Handgun Locomotion Pack.zip: pistol run backward",
+  "notes": "PISTOL run back"
+ },
+ {
+  "id": "c9cdbb48-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Pistol Strafe",
+  "gameName": "p_strl",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.5667,
+  "gameDuration": 0.567,
+  "idSure": false,
+  "alts": [
+   "c9cdbc0b-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Pistol_Strafe",
+   "err": 7.95,
+   "runnerUp": [
+    "Pistol_Strafe_1",
+    18.85
+   ],
+   "how": "whole x1.06"
+  },
+  "source": "animations/Pistol_Handgun Locomotion Pack.zip: pistol strafe",
+  "notes": "PISTOL strafe left | 2 library motions are named \"Pistol Strafe\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9cdbc0b-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Pistol Strafe",
+  "gameName": "p_strr",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.6,
+  "gameDuration": 0.6,
+  "idSure": false,
+  "alts": [
+   "c9cdbb48-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Pistol_Strafe_1",
+   "err": 8.58,
+   "runnerUp": [
+    "Pistol_Walk_Backward_Arc",
+    18.41
+   ],
+   "how": "whole x1.06"
+  },
+  "source": "animations/Pistol_Handgun Locomotion Pack.zip: pistol strafe (2)",
+  "notes": "PISTOL strafe right | 2 library motions are named \"Pistol Strafe\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c93484-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Rifle Jump",
+  "gameName": "jump",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.6,
+  "gameDuration": 0.625,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Rifle_Jump",
+   "err": 2.63,
+   "runnerUp": [
+    "Rifle_Jump_In_Place",
+    28.23
+   ],
+   "how": "whole x1.01"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "jump"
+ },
+ {
+  "id": "c9c991b1-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Falling Idle",
+  "gameName": "fall",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.7,
+  "gameDuration": 0.75,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Falling_Idle",
+   "err": 2.63,
+   "runnerUp": [
+    "Fall_A_Loop",
+    24.49
+   ],
+   "how": "whole x0.98"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "falling"
+ },
+ {
+  "id": "c9c9e994-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Running Forward Flip",
+  "gameName": "flip",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.1,
+  "gameDuration": 1.125,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Running_Forward_Flip",
+   "err": 3.03,
+   "runnerUp": [
+    "Joyful_Jump",
+    53.51
+   ],
+   "how": "whole x1.01"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "double-jump flip"
+ },
+ {
+  "id": "c9ceb621-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Fall A Land To Standing Idle 01",
+  "gameName": "land",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 0.7,
+  "gameDuration": 0.75,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Fall_A_Land_To_Standing_Idle_01",
+   "err": 4.26,
+   "runnerUp": [
+    "Standing_React_Small_From_Back_1",
+    20.64
+   ],
+   "how": "whole x0.98"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "landing"
+ },
+ {
+  "id": "c9cbf0c0-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Sprinting Forward Roll",
+  "gameName": "roll",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.1667,
+  "gameDuration": 1.167,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Sprinting_Forward_Roll",
+   "err": 12.33,
+   "runnerUp": [
+    "Quick_Roll_To_Run",
+    22.19
+   ],
+   "how": "whole x1.03"
+  },
+  "source": "animations/Sprinting Forward Roll (2).fbx",
+  "notes": "dodge roll"
+ },
+ {
+  "id": "c9ca55d5-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Running Slide",
+  "gameName": "slide",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.5333,
+  "gameDuration": 1.533,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Running_Slide",
+   "err": 13.97,
+   "runnerUp": [
+    "End_Bicycle_Sit_Up",
+    54.06
+   ],
+   "how": "whole x1.02"
+  },
+  "source": "animations/Running Slide (1).fbx",
+  "notes": "slide"
+ },
+ {
+  "id": "c9c6d01a-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Floating",
+  "gameName": "float",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   12.9,
+   91.8
+  ],
+  "libDuration": 3.6,
+  "gameDuration": 2.833,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Floating",
+   "err": 16.56,
+   "runnerUp": [
+    "Hanging_Idle_1",
+    46.72
+   ],
+   "how": "from 0.47s"
+  },
+  "search": "Floating",
+  "source": "animations/Floating (3).fbx",
+  "notes": "air, upper + legs (Y pinned) | also searches every Mixamo \"Floating\" (his file was \"Floating (3)\"): pack.py picks by pose | TRIMMED in Mixamo to 12.9%-91.8% of 3.60 s (the game's copy is 2.83 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Floating",
+  "gameName": "float_back",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   13.8,
+   89.9
+  ],
+  "libDuration": 3.6,
+  "gameDuration": 2.733,
+  "idSure": false,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Floating",
+   "err": 41.21,
+   "runnerUp": [
+    "Hanging_Idle_3",
+    52.92
+   ],
+   "how": "from 0.47s"
+  },
+  "search": "Floating",
+  "source": "animations/Floating (5).fbx",
+  "notes": "knock-down fall, on the back | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | his \"Floating (4)/(5)\" are other Floating variants than the library has: the script searches Mixamo for every \"Floating\" and downloads each candidate; pack.py picks by pose | TRIMMED in Mixamo to 13.8%-89.9% of 3.60 s (the game's copy is 2.73 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Floating",
+  "gameName": "float_belly",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   15.6,
+   89.9
+  ],
+  "libDuration": 3.6,
+  "gameDuration": 2.667,
+  "idSure": false,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Floating",
+   "err": 45.43,
+   "runnerUp": [
+    "Swimming_To_Edge",
+    53.33
+   ],
+   "how": "from 0.53s"
+  },
+  "search": "Floating",
+  "source": "animations/Floating (4).fbx",
+  "notes": "knock-down fall, on the belly | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | his \"Floating (4)/(5)\" are other Floating variants than the library has: the script searches Mixamo for every \"Floating\" and downloads each candidate; pack.py picks by pose | TRIMMED in Mixamo to 15.6%-89.9% of 3.60 s (the game's copy is 2.67 s)"
+ },
+ {
+  "id": "c9c90823-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Getting Up",
+  "gameName": "up_back",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   11.0,
+   80.5
+  ],
+  "libDuration": 2.7,
+  "gameDuration": 1.867,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Getting_Up",
+   "err": 16.8,
+   "runnerUp": [
+    "Situp_To_Idle",
+    39.81
+   ],
+   "how": "from 0.27s"
+  },
+  "source": "animations/Getting Up (1).fbx",
+  "notes": "get up from the back (kd.backFrom / backTo are times in THIS clip) | TRIMMED in Mixamo to 11.0%-80.5% of 2.70 s (the game's copy is 1.87 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Standing Up",
+  "gameName": "up_belly",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 3.1,
+  "gameDuration": 2.733,
+  "idSure": false,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Push_Up_To_Idle",
+   "err": 37.43,
+   "runnerUp": [
+    "Stand_Up",
+    44.08
+   ],
+   "how": "whole x1.15"
+  },
+  "search": "Standing Up",
+  "source": "animations/Standing Up.fbx",
+  "notes": "get up from the belly (kd.bellyFrom / bellyTo) | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | his \"Standing Up.fbx\" matches no library motion (the library's 5 Standing Ups were all tried): the script searches Mixamo \"Standing Up\" and pack.py picks by pose"
+ },
+ {
+  "id": null,
+  "mixamoName": "Getting Hit Backwards",
+  "gameName": "hitback",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   11.1,
+   79.0
+  ],
+  "libDuration": 2.6667,
+  "gameDuration": 1.8,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Getting_Hit_Backwards",
+   "err": 40.91,
+   "runnerUp": [
+    "Fall_Flat",
+    64.79
+   ],
+   "how": "from 0.33s"
+  },
+  "source": "animations/Getting Hit Backwards.fbx",
+  "notes": "big hit, thrown back | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | name and data agree (Getting Hit Backwards, unique name) but the pose error is high (41): his copy is trimmed and he lands differently on her body | TRIMMED in Mixamo to 11.1%-79.0% of 2.67 s (the game's copy is 1.80 s)"
+ },
+ {
+  "id": "c9cb03fa-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Big Hit To Head",
+  "gameName": "hithead1",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   8.3,
+   83.3
+  ],
+  "libDuration": 1.5667,
+  "gameDuration": 1.167,
+  "idSure": false,
+  "alts": [
+   "c9cb01c1-b96c-11e4-a802-0aaa78deedf9",
+   "c9cb0637-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "likely",
+  "match": {
+   "stem": "Big_Hit_To_Head_2",
+   "err": 15.02,
+   "runnerUp": [
+    "Head_Hit",
+    23.33
+   ],
+   "how": "from 0.13s"
+  },
+  "source": "animations/Big Hit To Head (1).fbx",
+  "notes": "hit react 1 | TRIMMED in Mixamo to 8.3%-83.3% of 1.57 s (the game's copy is 1.17 s) | 3 library motions are named \"Big Hit To Head\": the id was paired with this one by duration; the script checks the duration and also fetches 2 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9cb01c1-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Big Hit To Head",
+  "gameName": "hithead2",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   10.0,
+   88.0
+  ],
+  "libDuration": 1.6333,
+  "gameDuration": 1.267,
+  "idSure": false,
+  "alts": [
+   "c9cb03fa-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "likely",
+  "match": {
+   "stem": "Big_Hit_To_Head",
+   "err": 17.43,
+   "runnerUp": [
+    "Head_Hit_6",
+    23.27
+   ],
+   "how": "from 0.13s"
+  },
+  "source": "animations/Big Hit To Head (2).fbx",
+  "notes": "hit react 2 | TRIMMED in Mixamo to 10.0%-88.0% of 1.63 s (the game's copy is 1.27 s) | 3 library motions are named \"Big Hit To Head\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c9d0d6-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Falling To Roll",
+  "gameName": "fallroll",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.8,
+  "gameDuration": 1.567,
+  "idSure": false,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Falling_To_Roll_1",
+   "err": 12.24,
+   "runnerUp": [
+    "Falling_To_Roll",
+    17.4
+   ],
+   "how": "whole x1.17"
+  },
+  "source": "animations/Falling To Roll (1).fbx",
+  "notes": "land from a big fall | 2 library motions are named \"Falling To Roll\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9ced340-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Standing Melee Attack Downward",
+  "gameName": "chop",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 2.2667,
+  "gameDuration": 2.292,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Standing_Melee_Attack_Downward",
+   "err": 2.11,
+   "runnerUp": [
+    "Standing_Melee_Attack_Horizontal",
+    22.3
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "melee chop"
+ },
+ {
+  "id": "c9ced411-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Standing Melee Attack Horizontal",
+  "gameName": "sweep",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 2.4,
+  "gameDuration": 2.417,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Standing_Melee_Attack_Horizontal",
+   "err": 2.25,
+   "runnerUp": [
+    "Standing_Melee_Attack_Downward",
+    22.62
+   ],
+   "how": "whole x1.01"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "melee sweep"
+ },
+ {
+  "id": "c9cb09fa-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Throw",
+  "gameName": "throw",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 2.2,
+  "gameDuration": 2.25,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Throw",
+   "err": 2.27,
+   "runnerUp": [
+    "Dismissing_Gesture_1",
+    14.05
+   ],
+   "how": "whole x0.99"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "grenade throw"
+ },
+ {
+  "id": "c9c6adbe-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Grab Rifle From Behind Shoulder",
+  "gameName": "swap",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 3.5333,
+  "gameDuration": 3.583,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Grab_Rifle_From_Behind_Shoulder",
+   "err": 1.74,
+   "runnerUp": [
+    "Grab_And_Put_Back_Rifle",
+    1.78
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "retarget-anims library (Y Bot)",
+  "notes": "weapon swap | ties with \"Grab And Put Back Rifle\" (the same motion listed twice on Mixamo): either id gives the same clip"
+ },
+ {
+  "id": "c9cc7140-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Great Sword Idle",
+  "gameName": "katana_idle",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 2.0,
+  "gameDuration": 2.042,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Great_Sword_Idle",
+   "err": 10.13,
+   "runnerUp": [
+    "Great_Sword_Idle_3",
+    11.5
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over"
+ },
+ {
+  "id": "c9cc8d52-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Great Sword High Spin Attack",
+  "gameName": "katana_spin",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.8667,
+  "gameDuration": 1.917,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Great_Sword_High_Spin_Attack",
+   "err": 8.29,
+   "runnerUp": [
+    "Fist_Fight_B",
+    41.89
+   ],
+   "how": "whole x0.99"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over"
+ },
+ {
+  "id": "c9cc7e5c-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Great Sword Slash",
+  "gameName": "katana_slash_1",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 3.5333,
+  "gameDuration": 3.583,
+  "idSure": false,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Great_Sword_Slash",
+   "err": 9.09,
+   "runnerUp": [
+    "Salsa_Dancing_7",
+    47.81
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over | 4 library motions are named \"Great Sword Slash\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9cedab1-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Standing Melee Combo Attack Ver. 2",
+  "gameName": "katana_combo3",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 4.2,
+  "gameDuration": 4.25,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Standing_Melee_Combo_Attack_Ver_2",
+   "err": 9.71,
+   "runnerUp": [
+    "Standing_Idle_Looking_Ver_1",
+    37.27
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over"
+ },
+ {
+  "id": "c9ced4df-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Standing Melee Attack 360 High",
+  "gameName": "katana_360h",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 3.1667,
+  "gameDuration": 3.208,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Standing_Melee_Attack_360_High",
+   "err": 7.52,
+   "runnerUp": [
+    "Standing_Idle_Looking_Ver_2",
+    33.15
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over"
+ },
+ {
+  "id": "c9cc7d9c-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Great Sword Slash",
+  "gameName": "katana_slash_3",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.2667,
+  "gameDuration": 1.292,
+  "idSure": false,
+  "alts": [
+   "c9cc8764-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Great_Sword_Slash_2",
+   "err": 8.83,
+   "runnerUp": [
+    "Smash",
+    30.82
+   ],
+   "how": "whole x1.01"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over | 4 library motions are named \"Great Sword Slash\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9ced340-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Standing Melee Attack Downward",
+  "gameName": "katana_down",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 2.2667,
+  "gameDuration": 2.292,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Standing_Melee_Attack_Downward",
+   "err": 7.79,
+   "runnerUp": [
+    "Standing_Melee_Attack_Horizontal",
+    24.5
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over"
+ },
+ {
+  "id": "c9cc8bd6-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Great Sword Jump Attack",
+  "gameName": "katana_jump_attack",
+  "inPlace": false,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 2.1667,
+  "gameDuration": 2.208,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Great_Sword_Jump_Attack",
+   "err": 8.13,
+   "runnerUp": [
+    "Northern_Soul_Spin_Combo",
+    48.6
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over"
+ },
+ {
+  "id": "c9ca9df3-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Corkscrew Kip Up",
+  "gameName": "melee_02",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   42.9,
+   100
+  ],
+  "libDuration": 2.7667,
+  "gameDuration": 1.583,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Corkscrew_Kip_Up",
+   "err": 23.77,
+   "runnerUp": [
+    "Pike_Walk",
+    62.95
+   ],
+   "how": "from 1.20s"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "unarmed melee | TRIMMED in Mixamo to 42.9%-100% of 2.77 s (the game's copy is 1.58 s)"
+ },
+ {
+  "id": "c9ca9f2f-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Flip Kick",
+  "gameName": "melee_05",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   15.3,
+   57.7
+  ],
+  "libDuration": 2.8,
+  "gameDuration": 1.167,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Flip_Kick",
+   "err": 25.26,
+   "runnerUp": [
+    "Goalkeeper_Miss",
+    69.59
+   ],
+   "how": "from 0.47s"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "unarmed melee | TRIMMED in Mixamo to 15.3%-57.7% of 2.80 s (the game's copy is 1.17 s)"
+ },
+ {
+  "id": "c9cd423b-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Flying Kick",
+  "gameName": "flying_kick",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.5,
+  "gameDuration": 1.542,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Flying_Kick",
+   "err": 20.33,
+   "runnerUp": [
+    "Mma_Kick_6",
+    41.94
+   ],
+   "how": "whole x0.99"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "unarmed melee"
+ },
+ {
+  "id": "c9ca55d5-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Running Slide",
+  "gameName": "slide_kick",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.5333,
+  "gameDuration": 1.583,
+  "idSure": true,
+  "alts": [],
+  "confidence": "likely",
+  "match": {
+   "stem": "Running_Slide",
+   "err": 20.06,
+   "runnerUp": [
+    "Mutant_Roaring",
+    54.13
+   ],
+   "how": "whole x0.99"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "unarmed melee"
+ },
+ {
+  "id": null,
+  "mixamoName": "Treading Water",
+  "gameName": "tuck",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   28.6,
+   85.7
+  ],
+  "libDuration": 3.0,
+  "gameDuration": 1.708,
+  "idSure": true,
+  "alts": [],
+  "confidence": "none",
+  "match": {
+   "stem": "Treading_Water",
+   "err": 33.7,
+   "runnerUp": [
+    "Box_Jump",
+    36.84
+   ],
+   "how": "from 0.93s"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "held pose for the code-driven air flip | a HELD POSE from Korajin (not a Mixamo motion) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 28.6%-85.7% of 3.00 s (the game's copy is 1.71 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Yelling Out",
+  "gameName": "flip_open",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   23.8,
+   63.8
+  ],
+  "libDuration": 4.3,
+  "gameDuration": 1.708,
+  "idSure": true,
+  "alts": [],
+  "confidence": "none",
+  "match": {
+   "stem": "Yelling_Out",
+   "err": 28.98,
+   "runnerUp": [
+    "Stall_Soccerball_1",
+    32.25
+   ],
+   "how": "from 1.07s"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "held pose before a landing | a HELD POSE from Korajin (not a Mixamo motion) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 23.8%-63.8% of 4.30 s (the game's copy is 1.71 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Standing Melee Run Jump Attack",
+  "gameName": "slam",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   28.8,
+   61.3
+  ],
+  "libDuration": 3.6667,
+  "gameDuration": 1.167,
+  "idSure": true,
+  "alts": [],
+  "confidence": "none",
+  "match": {
+   "stem": "Standing_Melee_Run_Jump_Attack",
+   "err": 36.49,
+   "runnerUp": [
+    "Mutant_Jumping_1",
+    47.31
+   ],
+   "how": "from 1.07s"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "air slam | Korajin's weapon_melee_finish -- no match (best Standing Melee Run Jump Attack 36) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 28.8%-61.3% of 3.67 s (the game's copy is 1.17 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Hip Hop Dancing",
+  "gameName": "melee_01",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   55.6,
+   72.2
+  ],
+  "libDuration": 13.7667,
+  "gameDuration": 2.25,
+  "idSure": false,
+  "alts": [],
+  "confidence": "none",
+  "match": {
+   "stem": "Hip_Hop_Dancing",
+   "err": 46.79,
+   "runnerUp": [
+    "Flying_Knee_Punch_Combo",
+    47.99
+   ],
+   "how": "from 7.67s"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "unarmed melee | no match (best 47, edited or not Mixamo) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 55.6%-72.2% of 13.77 s (the game's copy is 2.25 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Kicking",
+  "gameName": "melee_03",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": [
+   28.2,
+   69.9
+  ],
+  "libDuration": 3.4,
+  "gameDuration": 1.417,
+  "idSure": false,
+  "alts": [],
+  "confidence": "none",
+  "match": {
+   "stem": "Kicking_1",
+   "err": 43.79,
+   "runnerUp": [
+    "Breakdance_Ending_3",
+    51.17
+   ],
+   "how": "from 0.93s"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "unarmed melee | no match (best Kicking 44) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 28.2%-69.9% of 3.40 s (the game's copy is 1.42 s)"
+ },
+ {
+  "id": null,
+  "mixamoName": "Hurricane Kick",
+  "gameName": "hurricane_kick",
+  "inPlace": true,
+  "fps": 30,
+  "set": "hero",
+  "chars": [
+   "cyber",
+   "cyber2",
+   "NEW HERO"
+  ],
+  "trim": null,
+  "libDuration": 1.8333,
+  "gameDuration": 1.875,
+  "idSure": false,
+  "alts": [],
+  "confidence": "none",
+  "match": {
+   "stem": "Hurricane_Kick",
+   "err": 49.04,
+   "runnerUp": [
+    "Sitting_Thumbs_Up",
+    70.39
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
+  "notes": "unarmed melee | the NAME says Hurricane Kick but the pose is 49 off (also mirrored): edited -- keep the bake -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake"
+ },
+ {
+  "id": "c9c84492-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Rifle Aiming Idle",
+  "gameName": "idle",
+  "inPlace": true,
+  "fps": 30,
+  "set": "jax",
+  "chars": [
+   "jax",
+   "gillie"
+  ],
+  "trim": null,
+  "libDuration": 3.1,
+  "gameDuration": 3.125,
+  "idSure": false,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Rifle_Aiming_Idle",
+   "err": 3.23,
+   "runnerUp": [
+    "Cautious_Backward_Walk",
+    9.55
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "animations/Lite Rifle Pack.zip: idle aiming",
+  "notes": "rifle / RPG aim stance, upper body | 2 library motions are named \"Rifle Aiming Idle\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c87dd0-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Running Dive Roll",
+  "gameName": "roll",
+  "inPlace": true,
+  "fps": 30,
+  "set": "jax",
+  "chars": [
+   "jax",
+   "gillie"
+  ],
+  "trim": null,
+  "libDuration": 2.0667,
+  "gameDuration": 2.083,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Running_Dive_Roll",
+   "err": 7.57,
+   "runnerUp": [
+    "Dive_Roll",
+    43.8
+   ],
+   "how": "whole x1.01"
+  },
+  "source": "animations/Sprinting Forward Roll (2).fbx",
+  "notes": "dodge roll"
+ },
+ {
+  "id": "c9ccc5dd-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Standard Run",
+  "gameName": "legs_f",
+  "inPlace": true,
+  "fps": 30,
+  "set": "jax",
+  "chars": [
+   "jax",
+   "gillie"
+  ],
+  "trim": null,
+  "libDuration": 0.7333,
+  "gameDuration": 0.75,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Standard_Run",
+   "err": 3.8,
+   "runnerUp": [
+    "Run_Forward_1",
+    17.78
+   ],
+   "how": "whole x1.02"
+  },
+  "source": "animations/Fast Run (2).fbx",
+  "notes": "legs: run forward"
+ },
+ {
+  "id": "c9c80e28-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Neutral Idle",
+  "gameName": "calm",
+  "inPlace": true,
+  "fps": 30,
+  "set": "jax",
+  "chars": [
+   "jax",
+   "gillie"
+  ],
+  "trim": null,
+  "libDuration": 8.7667,
+  "gameDuration": 8.792,
+  "idSure": true,
+  "alts": [],
+  "confidence": "sure",
+  "match": {
+   "stem": "Neutral_Idle",
+   "err": 4.04,
+   "runnerUp": [
+    "Idle_10",
+    10.78
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "animations/Idle (4).fbx",
+  "notes": "her own idle (ownIdle), grenade out"
+ },
+ {
+  "id": "c9c7276e-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Getting Up",
+  "gameName": "up_back",
+  "inPlace": true,
+  "fps": 30,
+  "set": "jax",
+  "chars": [
+   "jax",
+   "gillie"
+  ],
+  "trim": null,
+  "libDuration": 8.3333,
+  "gameDuration": 8.375,
+  "idSure": false,
+  "alts": [
+   "c9cd89ad-b96c-11e4-a802-0aaa78deedf9",
+   "c9c71f39-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "confidence": "sure",
+  "match": {
+   "stem": "Getting_Up_2",
+   "err": 5.64,
+   "runnerUp": [
+    "Stand_Up_2",
+    43.17
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "animations/Getting Up (1).fbx",
+  "notes": "get up from the back (kd.backFrom / backTo are times in THIS clip) | 4 library motions are named \"Getting Up\": the id was paired with this one by duration; the script checks the duration and also fetches 2 look-alike(s), pack.py keeps the one that matches the game clip"
+ }
+]

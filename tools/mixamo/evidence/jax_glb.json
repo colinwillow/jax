@@ -1,0 +1,990 @@
+[
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "idle",
+  "dur": 3.125,
+  "frames": 95,
+  "top": [
+   {
+    "stem": "Rifle_Aiming_Idle",
+    "err": 3.23,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Rifle_Aiming_Idle_1",
+    "err": 3.23,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Cautious_Backward_Walk",
+    "err": 9.55,
+    "how": "from 5.00s"
+   },
+   {
+    "stem": "Cautious_Backward_Walk_1",
+    "err": 9.55,
+    "how": "from 5.00s"
+   },
+   {
+    "stem": "Cautious_Backward_Walk_2",
+    "err": 9.55,
+    "how": "from 5.00s"
+   },
+   {
+    "stem": "Inspecting",
+    "err": 10.17,
+    "how": "whole x1.02"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_f",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Forward",
+    "err": 4.82,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 21.67,
+    "how": "from 0.47s"
+   },
+   {
+    "stem": "Run_Forward_Right",
+    "err": 21.68,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Walk_With_Rifle",
+    "err": 21.89,
+    "how": "from 0.13s"
+   },
+   {
+    "stem": "Emerging",
+    "err": 22.07,
+    "how": "from 1.60s"
+   },
+   {
+    "stem": "Rifle_Start_Run",
+    "err": 22.64,
+    "how": "from 1.13s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_fl",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Forward_Left",
+    "err": 4.47,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Backward_Right",
+    "err": 19.61,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Walk_Forward_Left",
+    "err": 22.32,
+    "how": "from 0.20s"
+   },
+   {
+    "stem": "Walk_Backward_Right",
+    "err": 23.39,
+    "how": "from 0.47s"
+   },
+   {
+    "stem": "Breakdance_Uprock_Var_1_Start",
+    "err": 24.96,
+    "how": "from 0.53s"
+   },
+   {
+    "stem": "Goalkeeper_Catch",
+    "err": 25.51,
+    "how": "from 0.27s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_fr",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Forward_Right",
+    "err": 3.26,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Forward",
+    "err": 19.91,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Right",
+    "err": 22.2,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Boxing_8",
+    "err": 23.28,
+    "how": "from 1.40s"
+   },
+   {
+    "stem": "Boxing_5",
+    "err": 23.69,
+    "how": "from 1.40s"
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 23.71,
+    "how": "from 0.47s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_l",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Left",
+    "err": 4.08,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Strafe_3",
+    "err": 17.27,
+    "how": "whole x1.05"
+   },
+   {
+    "stem": "Run_Backward_Left",
+    "err": 19.79,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Strafing",
+    "err": 21.42,
+    "how": "from 0.93s"
+   },
+   {
+    "stem": "Strafing_3",
+    "err": 21.42,
+    "how": "from 0.93s"
+   },
+   {
+    "stem": "Reaction_1",
+    "err": 21.74,
+    "how": "from 1.13s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_r",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Right",
+    "err": 4.21,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Strafe_5",
+    "err": 14.68,
+    "how": "from 0.07s"
+   },
+   {
+    "stem": "Strafing",
+    "err": 15.7,
+    "how": "from 1.20s"
+   },
+   {
+    "stem": "Strafing_3",
+    "err": 15.7,
+    "how": "from 1.20s"
+   },
+   {
+    "stem": "Run_Forward_Right",
+    "err": 22.44,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Strafing_Jump",
+    "err": 24.03,
+    "how": "from 0.47s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_b",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Backward_2",
+    "err": 4.28,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Backward_Left",
+    "err": 14.29,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Backwards_4",
+    "err": 21.69,
+    "how": "whole x1.05"
+   },
+   {
+    "stem": "Stop_Walking",
+    "err": 22.94,
+    "how": "from 0.93s"
+   },
+   {
+    "stem": "Run_Backward_Right",
+    "err": 23.21,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Pistol_Run_Backward",
+    "err": 23.45,
+    "how": "whole x1.05"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_bl",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Backward_Left",
+    "err": 4.01,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Backward_2",
+    "err": 12.51,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Left",
+    "err": 22.24,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 22.35,
+    "how": "from 0.07s"
+   },
+   {
+    "stem": "Taunt_1",
+    "err": 22.57,
+    "how": "from 0.53s"
+   },
+   {
+    "stem": "Strafing_6",
+    "err": 23.11,
+    "how": "from 0.67s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "run_br",
+  "dur": 0.542,
+  "frames": 17,
+  "top": [
+   {
+    "stem": "Run_Backward_Right",
+    "err": 3.68,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Forward_Left",
+    "err": 19.39,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Run_Backward_2",
+    "err": 22.57,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Walk_Backward_Right",
+    "err": 23.09,
+    "how": "from 0.20s"
+   },
+   {
+    "stem": "Walk_Forward_Left",
+    "err": 23.41,
+    "how": "from 0.00s"
+   },
+   {
+    "stem": "Sprint_Backward_Right",
+    "err": 24.82,
+    "how": "whole x0.98"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "jump",
+  "dur": 0.625,
+  "frames": 20,
+  "top": [
+   {
+    "stem": "Rifle_Jump",
+    "err": 4.33,
+    "how": "whole x1.01"
+   },
+   {
+    "stem": "Rifle_Jump_In_Place",
+    "err": 28.98,
+    "how": "from 0.67s"
+   },
+   {
+    "stem": "Pistol_Jump_1",
+    "err": 29.89,
+    "how": "from 0.80s"
+   },
+   {
+    "stem": "Standing_Jump_3",
+    "err": 37.56,
+    "how": "from 0.67s"
+   },
+   {
+    "stem": "Sword_And_Shield_Jump_1",
+    "err": 38.51,
+    "how": "from 0.20s"
+   },
+   {
+    "stem": "Left_Strafe_Jump",
+    "err": 38.9,
+    "how": "from 0.00s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "fall",
+  "dur": 0.75,
+  "frames": 24,
+  "top": [
+   {
+    "stem": "Falling_Idle",
+    "err": 4.65,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Fall_A_Loop",
+    "err": 26.67,
+    "how": "from 0.00s"
+   },
+   {
+    "stem": "Standing_Run_Left_1",
+    "err": 39.07,
+    "how": "whole x0.93"
+   },
+   {
+    "stem": "Standing_Run_Right_1",
+    "err": 40.05,
+    "how": "whole x1.07"
+   },
+   {
+    "stem": "Standing_Run_Back_1",
+    "err": 40.22,
+    "how": "whole x0.93"
+   },
+   {
+    "stem": "Can_Can",
+    "err": 41.45,
+    "how": "from 2.20s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "flip",
+  "dur": 1.125,
+  "frames": 35,
+  "top": [
+   {
+    "stem": "Running_Forward_Flip",
+    "err": 4.05,
+    "how": "whole x1.01"
+   },
+   {
+    "stem": "Joyful_Jump",
+    "err": 54.3,
+    "how": "from 0.27s"
+   },
+   {
+    "stem": "Jumping_10",
+    "err": 58,
+    "how": "from 0.60s"
+   },
+   {
+    "stem": "Flip_Kick",
+    "err": 58.16,
+    "how": "from 0.27s"
+   },
+   {
+    "stem": "Sword_And_Shield_Attack_2",
+    "err": 58.95,
+    "how": "from 0.27s"
+   },
+   {
+    "stem": "Injured_Standing_Jump",
+    "err": 59.25,
+    "how": "from 0.00s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "roll",
+  "dur": 2.083,
+  "frames": 63,
+  "top": [
+   {
+    "stem": "Running_Dive_Roll",
+    "err": 7.57,
+    "how": "whole x1.01"
+   },
+   {
+    "stem": "Dive_Roll",
+    "err": 43.8,
+    "how": "from 1.40s"
+   },
+   {
+    "stem": "Standing_Dive_Forward",
+    "err": 53.45,
+    "how": "whole x0.80"
+   },
+   {
+    "stem": "Dive_Roll_1",
+    "err": 53.64,
+    "how": "whole x1.15"
+   },
+   {
+    "stem": "Stand_To_Roll",
+    "err": 54.86,
+    "how": "whole x1.15"
+   },
+   {
+    "stem": "Pistol",
+    "err": 59.68,
+    "how": "from 0.93s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "land",
+  "dur": 0.75,
+  "frames": 24,
+  "top": [
+   {
+    "stem": "Fall_A_Land_To_Standing_Idle_01",
+    "err": 7.17,
+    "how": "whole x0.98"
+   },
+   {
+    "stem": "Standing_React_Small_From_Back_1",
+    "err": 21.88,
+    "how": "whole x0.93"
+   },
+   {
+    "stem": "Standing_Jump_1",
+    "err": 23.17,
+    "how": "from 0.73s"
+   },
+   {
+    "stem": "Standing_Run_Forward_Stop",
+    "err": 23.48,
+    "how": "whole x1.24"
+   },
+   {
+    "stem": "Braced_Hang_Drop",
+    "err": 24.54,
+    "how": "from 0.80s"
+   },
+   {
+    "stem": "Fall_A_Land_To_Run_Forward",
+    "err": 25.49,
+    "how": "from 0.00s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "chop",
+  "dur": 2.292,
+  "frames": 70,
+  "top": [
+   {
+    "stem": "Standing_Melee_Attack_Downward",
+    "err": 5.18,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Standing_Melee_Attack_Horizontal",
+    "err": 24.44,
+    "how": "whole x1.06"
+   },
+   {
+    "stem": "Sword_And_Shield_Idle_1",
+    "err": 25.62,
+    "how": "from 2.93s"
+   },
+   {
+    "stem": "Standing_Taunt_Chest_Thump",
+    "err": 26.33,
+    "how": "from 0.33s"
+   },
+   {
+    "stem": "Bash",
+    "err": 27.67,
+    "how": "from 0.87s"
+   },
+   {
+    "stem": "Throw_Object",
+    "err": 27.7,
+    "how": "from 1.73s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "sweep",
+  "dur": 2.417,
+  "frames": 74,
+  "top": [
+   {
+    "stem": "Standing_Melee_Attack_Horizontal",
+    "err": 6.47,
+    "how": "whole x1.01"
+   },
+   {
+    "stem": "Standing_Melee_Attack_Downward",
+    "err": 25,
+    "how": "whole x0.95"
+   },
+   {
+    "stem": "Standing_1H_Magic_Attack_01",
+    "err": 28.35,
+    "how": "whole x0.97"
+   },
+   {
+    "stem": "Standing_Melee_Combo_Attack_Ver_2",
+    "err": 30.64,
+    "how": "from 0.00s"
+   },
+   {
+    "stem": "Brutal_Assassination_1",
+    "err": 31.63,
+    "how": "from 1.87s"
+   },
+   {
+    "stem": "Standing_Melee_Combo_Attack_Ver_3",
+    "err": 32.46,
+    "how": "whole x1.14"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "legs_f",
+  "dur": 0.75,
+  "frames": 24,
+  "top": [
+   {
+    "stem": "Standard_Run",
+    "err": 3.8,
+    "how": "whole x1.02"
+   },
+   {
+    "stem": "Run_Forward_1",
+    "err": 17.78,
+    "how": "whole x0.84"
+   },
+   {
+    "stem": "Medium_Run",
+    "err": 18.38,
+    "how": "whole x0.80"
+   },
+   {
+    "stem": "Slow_Run",
+    "err": 19.36,
+    "how": "whole x1.02"
+   },
+   {
+    "stem": "Drunk_Run_Forward",
+    "err": 20.32,
+    "how": "from 0.13s"
+   },
+   {
+    "stem": "Running_12",
+    "err": 20.68,
+    "how": "whole x0.89"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "legs_b",
+  "dur": 0.667,
+  "frames": 21,
+  "top": [
+   {
+    "stem": "Running_Backward",
+    "err": 3.25,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Unarmed_Run_Back",
+    "err": 17.82,
+    "how": "whole x1.20"
+   },
+   {
+    "stem": "Running_Backward_Arc_1",
+    "err": 19.6,
+    "how": "whole x0.85"
+   },
+   {
+    "stem": "Happy_Walk_Backward",
+    "err": 19.73,
+    "how": "from 0.20s"
+   },
+   {
+    "stem": "Walking_Backwards_1",
+    "err": 20.56,
+    "how": "from 0.20s"
+   },
+   {
+    "stem": "Backward_Right_Turn",
+    "err": 21.34,
+    "how": "whole x1.05"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "legs_l",
+  "dur": 0.708,
+  "frames": 22,
+  "top": [
+   {
+    "stem": "Left_Strafe",
+    "err": 4.11,
+    "how": "whole x0.99"
+   },
+   {
+    "stem": "Left_Strafe_1",
+    "err": 17.65,
+    "how": "whole x0.99"
+   },
+   {
+    "stem": "Left_Strafe_Walking",
+    "err": 28.08,
+    "how": "from 0.20s"
+   },
+   {
+    "stem": "Drunk_Running_Left_Turn",
+    "err": 28.9,
+    "how": "from 0.80s"
+   },
+   {
+    "stem": "Drunk_Running_Left_Turn_1",
+    "err": 28.9,
+    "how": "from 0.80s"
+   },
+   {
+    "stem": "Left_Strafe_Walk",
+    "err": 29.68,
+    "how": "from 0.20s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "legs_r",
+  "dur": 0.708,
+  "frames": 22,
+  "top": [
+   {
+    "stem": "Right_Strafe",
+    "err": 3.11,
+    "how": "whole x0.99"
+   },
+   {
+    "stem": "Right_Strafe_Walk",
+    "err": 23.42,
+    "how": "from 0.13s"
+   },
+   {
+    "stem": "Baseball_Pitching",
+    "err": 24.93,
+    "how": "from 4.07s"
+   },
+   {
+    "stem": "Baseball_Walk_Out",
+    "err": 26.17,
+    "how": "from 2.00s"
+   },
+   {
+    "stem": "Right_Strafe_Walking",
+    "err": 26.25,
+    "how": "from 0.07s"
+   },
+   {
+    "stem": "Right_Turn_W__Briefcase",
+    "err": 26.36,
+    "how": "from 1.13s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "float",
+  "dur": 3.625,
+  "frames": 110,
+  "top": [
+   {
+    "stem": "Floating",
+    "err": 3.43,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Talking_1",
+    "err": 48.24,
+    "how": "from 3.13s"
+   },
+   {
+    "stem": "Catwalk_Idle",
+    "err": 48.56,
+    "how": "from 5.93s"
+   },
+   {
+    "stem": "Jump_Down_1",
+    "err": 49.22,
+    "how": "whole x0.97"
+   },
+   {
+    "stem": "Bellydancing",
+    "err": 49.35,
+    "how": "from 5.13s"
+   },
+   {
+    "stem": "Teeter_1",
+    "err": 50.01,
+    "how": "from 0.80s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "throw",
+  "dur": 2.25,
+  "frames": 69,
+  "top": [
+   {
+    "stem": "Throw",
+    "err": 3.61,
+    "how": "whole x0.99"
+   },
+   {
+    "stem": "Dismissing_Gesture_1",
+    "err": 14.87,
+    "how": "from 0.00s"
+   },
+   {
+    "stem": "Idle_Transition",
+    "err": 15.1,
+    "how": "from 0.00s"
+   },
+   {
+    "stem": "Unarmed_Idle",
+    "err": 15.35,
+    "how": "whole x0.86"
+   },
+   {
+    "stem": "Unarmed_Idle_Looking_Ver_2",
+    "err": 15.51,
+    "how": "from 4.40s"
+   },
+   {
+    "stem": "Happy_Hand_Gesture",
+    "err": 15.58,
+    "how": "from 0.00s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "calm",
+  "dur": 8.792,
+  "frames": 265,
+  "top": [
+   {
+    "stem": "Neutral_Idle",
+    "err": 4.04,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Idle_10",
+    "err": 10.78,
+    "how": "whole x0.95"
+   },
+   {
+    "stem": "Idle_9",
+    "err": 10.78,
+    "how": "whole x0.95"
+   },
+   {
+    "stem": "Idle_3",
+    "err": 11.7,
+    "how": "whole x0.95"
+   },
+   {
+    "stem": "Unarmed_Idle_Looking_Ver_2",
+    "err": 11.99,
+    "how": "whole x0.89"
+   },
+   {
+    "stem": "Weight_Shift",
+    "err": 12.11,
+    "how": "whole x1.08"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "swap",
+  "dur": 3.583,
+  "frames": 108,
+  "top": [
+   {
+    "stem": "Grab_Rifle_From_Behind_Shoulder",
+    "err": 2.99,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Grab_And_Put_Back_Rifle",
+    "err": 3.01,
+    "how": "from 0.00s"
+   },
+   {
+    "stem": "Grab_Rifle_From_Back",
+    "err": 16.68,
+    "how": "whole x0.82"
+   },
+   {
+    "stem": "Grab_Rifle_And_Put_Back",
+    "err": 17.74,
+    "how": "from 0.00s"
+   },
+   {
+    "stem": "Standing_Greeting",
+    "err": 18.44,
+    "how": "from 0.93s"
+   },
+   {
+    "stem": "Standing_Greeting_1",
+    "err": 18.44,
+    "how": "from 0.93s"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "up_back",
+  "dur": 8.375,
+  "frames": 252,
+  "top": [
+   {
+    "stem": "Getting_Up_2",
+    "err": 5.64,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Stand_Up_2",
+    "err": 43.17,
+    "how": "whole x0.99"
+   },
+   {
+    "stem": "Sitting_Talking",
+    "err": 73.04,
+    "how": "from 0.13s"
+   },
+   {
+    "stem": "Sitting_Idle",
+    "err": 73.04,
+    "how": "from 2.53s"
+   },
+   {
+    "stem": "Sitting_Idle_1",
+    "err": 73.91,
+    "how": "whole x1.23"
+   },
+   {
+    "stem": "Paddling",
+    "err": 74.81,
+    "how": "whole x0.87"
+   }
+  ]
+ },
+ {
+  "file": "/jax/models/jax.glb",
+  "clip": "up_belly",
+  "dur": 8.625,
+  "frames": 260,
+  "top": [
+   {
+    "stem": "Getting_Up_3",
+    "err": 5.38,
+    "how": "whole x1.00"
+   },
+   {
+    "stem": "Standing_Up_4",
+    "err": 48.09,
+    "how": "from 2.33s"
+   },
+   {
+    "stem": "Getting_Up_1",
+    "err": 51.79,
+    "how": "whole x0.89"
+   },
+   {
+    "stem": "Dancing_Twerk",
+    "err": 66.01,
+    "how": "from 5.53s"
+   },
+   {
+    "stem": "Sword_And_Shield_Idle_2",
+    "err": 70.27,
+    "how": "whole x1.01"
+   },
+   {
+    "stem": "Clean_And_Jerk",
+    "err": 70.55,
+    "how": "from 2.13s"
+   }
+  ]
+ }
+]

@@ -1,0 +1,3623 @@
+[
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "legs_f",
+  "dur": 0.583,
+  "frames": 18,
+  "travel": 0.07,
+  "top": [
+   {
+    "stem": "Fast_Run",
+    "err": 14.05,
+    "how": "whole x0.97",
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Medium_Run",
+    "err": 16.54,
+    "how": "whole x1.03",
+    "win": {
+     "err": 16.86,
+     "from": 0,
+     "to": 0.567,
+     "of": 0.6
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Forward_1",
+    "err": 19.38,
+    "how": "whole x1.09",
+    "win": {
+     "err": 20.46,
+     "from": 0.033,
+     "to": 0.6,
+     "of": 0.633
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Standard_Run",
+    "err": 22.15,
+    "how": "from 0.07s",
+    "win": {
+     "err": 22.7,
+     "from": 0.1,
+     "to": 0.667,
+     "of": 0.767
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Running_12",
+    "err": 22.86,
+    "how": "whole x1.14",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Slow_Run",
+    "err": 23.93,
+    "how": "from 0.13s",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "jog",
+  "dur": 0.667,
+  "frames": 21,
+  "travel": 0.08,
+  "top": [
+   {
+    "stem": "Running_12",
+    "err": 13.36,
+    "how": "whole x1.00",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Medium_Run",
+    "err": 20.22,
+    "how": "whole x0.90",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Standard_Run",
+    "err": 20.29,
+    "how": "whole x1.15",
+    "win": {
+     "err": 20.32,
+     "from": 0.067,
+     "to": 0.733,
+     "of": 0.767
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Fast_Run",
+    "err": 22.37,
+    "how": "whole x0.85",
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Run_Forward_1",
+    "err": 23.38,
+    "how": "whole x0.95",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Unarmed_Run_Forward",
+    "err": 24.71,
+    "how": "whole x1.25",
+    "libTravel": 0.06
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "walk",
+  "dur": 1,
+  "frames": 31,
+  "travel": 0.08,
+  "top": [
+   {
+    "stem": "Walking_4",
+    "err": 10.84,
+    "how": "whole x1.00",
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Walking_10",
+    "err": 12.61,
+    "how": "whole x1.07",
+    "win": {
+     "err": 12.81,
+     "from": 0,
+     "to": 1,
+     "of": 1.067
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Walking_9",
+    "err": 12.61,
+    "how": "whole x1.07",
+    "win": {
+     "err": 12.81,
+     "from": 0,
+     "to": 1,
+     "of": 1.067
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Walk",
+    "err": 13.32,
+    "how": "whole x1.03",
+    "win": {
+     "err": 12.47,
+     "from": 0,
+     "to": 1,
+     "of": 1.033
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Catwalk_Walk_Forward_03",
+    "err": 13.87,
+    "how": "whole x1.13",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Dwarf_Walk_1",
+    "err": 14.24,
+    "how": "whole x1.13",
+    "libTravel": 0.07
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "legs_b",
+  "dur": 0.667,
+  "frames": 21,
+  "travel": 0.04,
+  "top": [
+   {
+    "stem": "Running_Backward",
+    "err": 12.92,
+    "how": "whole x1.00",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Backward_Arc_Right_2",
+    "err": 23.77,
+    "how": "whole x1.05",
+    "win": {
+     "err": 23.85,
+     "from": 0,
+     "to": 0.667,
+     "of": 0.7
+    },
+    "libTravel": 2.21
+   },
+   {
+    "stem": "Unarmed_Run_Back",
+    "err": 23.82,
+    "how": "whole x1.20",
+    "win": {
+     "err": 23.34,
+     "from": 0.1,
+     "to": 0.767,
+     "of": 0.8
+    },
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Running_Backward_Arc_1",
+    "err": 23.89,
+    "how": "whole x0.85",
+    "libTravel": 1.75
+   },
+   {
+    "stem": "Backward_Right_Turn",
+    "err": 24.71,
+    "how": "whole x1.05",
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Dodging_Back",
+    "err": 24.98,
+    "how": "from 1.40s",
+    "libTravel": 0.72
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "legs_l",
+  "dur": 0.708,
+  "frames": 22,
+  "travel": 0.06,
+  "top": [
+   {
+    "stem": "Left_Strafe",
+    "err": 10.9,
+    "how": "whole x0.99",
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Left_Strafe_1",
+    "err": 20.79,
+    "how": "whole x0.99",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Drunk_Running_Left_Turn",
+    "err": 27.48,
+    "how": "from 0.73s",
+    "win": {
+     "err": 27.59,
+     "from": 0.767,
+     "to": 1.467,
+     "of": 1.533
+    },
+    "libTravel": 3.44
+   },
+   {
+    "stem": "Drunk_Running_Left_Turn_1",
+    "err": 27.48,
+    "how": "from 0.73s",
+    "win": {
+     "err": 27.59,
+     "from": 0.767,
+     "to": 1.467,
+     "of": 1.533
+    },
+    "libTravel": 3.44
+   },
+   {
+    "stem": "Left_Strafe_Walking",
+    "err": 30.9,
+    "how": "from 0.20s",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Left_Strafe_Walk",
+    "err": 32.36,
+    "how": "from 0.20s",
+    "libTravel": 0.05
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "legs_r",
+  "dur": 0.708,
+  "frames": 22,
+  "travel": 0.07,
+  "top": [
+   {
+    "stem": "Right_Strafe",
+    "err": 19.95,
+    "how": "whole x0.99",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Turn_To_Running",
+    "err": 28.65,
+    "how": "from 1.00s",
+    "win": {
+     "err": 27.08,
+     "from": 1.033,
+     "to": 1.733,
+     "of": 1.733
+    },
+    "libTravel": 3.42
+   },
+   {
+    "stem": "Standing_Walk_Right_1",
+    "err": 30.9,
+    "how": "from 0.20s",
+    "win": {
+     "err": 31.08,
+     "from": 0.2,
+     "to": 0.9,
+     "of": 1.233
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Right_Strafe_Walking",
+    "err": 31.12,
+    "how": "from 0.20s",
+    "win": {
+     "err": 31.02,
+     "from": 0.2,
+     "to": 0.9,
+     "of": 1.067
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Standing_Walk_Right_2",
+    "err": 32.18,
+    "how": "from 0.27s",
+    "libTravel": 0.13
+   },
+   {
+    "stem": "Right_Strafe_Walk",
+    "err": 32.36,
+    "how": "from 0.20s",
+    "libTravel": 0.05
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "float",
+  "dur": 2.875,
+  "frames": 87,
+  "travel": 0.03,
+  "top": [
+   {
+    "stem": "Floating",
+    "err": 18.69,
+    "how": "from 0.40s",
+    "win": {
+     "err": 18.64,
+     "from": 0.433,
+     "to": 3.3,
+     "of": 3.633
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Hanging_Idle_1",
+    "err": 44.32,
+    "how": "whole x0.82",
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Hanging",
+    "err": 46.29,
+    "how": "whole x0.92",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Catwalk_Idle",
+    "err": 49.43,
+    "how": "from 3.80s",
+    "win": {
+     "err": 49.41,
+     "from": 2.5,
+     "to": 5.367,
+     "of": 10.033
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Hanging_Idle",
+    "err": 49.52,
+    "how": "from 1.87s",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Jazz_Dancing",
+    "err": 49.54,
+    "how": "from 1.73s",
+    "libTravel": 0.2
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "float_back",
+  "dur": 2.75,
+  "frames": 84,
+  "travel": 0.06,
+  "top": [
+   {
+    "stem": "Floating",
+    "err": 43.35,
+    "how": "from 0.47s",
+    "win": {
+     "err": 43.47,
+     "from": 0.467,
+     "to": 3.233,
+     "of": 3.633
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Hanging_Idle_3",
+    "err": 50.9,
+    "how": "whole x0.86",
+    "libTravel": 0
+   },
+   {
+    "stem": "Jazz_Dancing",
+    "err": 55.3,
+    "how": "from 1.73s",
+    "win": {
+     "err": 55.53,
+     "from": 1.733,
+     "to": 4.5,
+     "of": 5.467
+    },
+    "libTravel": 0.2
+   },
+   {
+    "stem": "Falling_1",
+    "err": 56.06,
+    "how": "from 0.20s",
+    "win": {
+     "err": 56.14,
+     "from": 0.167,
+     "to": 2.933,
+     "of": 6.8
+    },
+    "libTravel": 2.7
+   },
+   {
+    "stem": "Climbing_A_Rope_2",
+    "err": 59.86,
+    "how": "whole x0.88",
+    "libTravel": 0.26
+   },
+   {
+    "stem": "Offensive_Idle",
+    "err": 61.34,
+    "how": "from 5.00s",
+    "libTravel": 0.27
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "float_belly",
+  "dur": 2.708,
+  "frames": 82,
+  "travel": 0.05,
+  "top": [
+   {
+    "stem": "Floating",
+    "err": 46.45,
+    "how": "from 0.53s",
+    "win": {
+     "err": 46.22,
+     "from": 0.533,
+     "to": 3.233,
+     "of": 3.633
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Swimming_To_Edge",
+    "err": 57,
+    "how": "from 1.13s",
+    "win": {
+     "err": 56.98,
+     "from": 1.1,
+     "to": 3.8,
+     "of": 5.033
+    },
+    "libTravel": 1.1
+   },
+   {
+    "stem": "Hanging_Idle_1",
+    "err": 57.87,
+    "how": "whole x0.87",
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Falling",
+    "err": 62.57,
+    "how": "from 0.53s",
+    "win": {
+     "err": 62.35,
+     "from": 0.5,
+     "to": 3.2,
+     "of": 4.533
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Salsa_Dancing_6",
+    "err": 66.02,
+    "how": "from 1.40s",
+    "libTravel": 0.24
+   },
+   {
+    "stem": "Bored",
+    "err": 66.22,
+    "how": "from 5.67s",
+    "libTravel": 0.19
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "up_back",
+  "dur": 1.917,
+  "frames": 58,
+  "travel": 0.11,
+  "top": [
+   {
+    "stem": "Getting_Up",
+    "err": 16.96,
+    "how": "from 0.27s",
+    "win": {
+     "err": 17.26,
+     "from": 0.267,
+     "to": 2.167,
+     "of": 2.733
+    },
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Situp_To_Idle",
+    "err": 40.47,
+    "how": "from 1.47s",
+    "win": {
+     "err": 39.91,
+     "from": 1.5,
+     "to": 3.4,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_1",
+    "err": 40.47,
+    "how": "from 1.47s",
+    "win": {
+     "err": 39.91,
+     "from": 1.5,
+     "to": 3.4,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_2",
+    "err": 40.47,
+    "how": "from 1.47s",
+    "win": {
+     "err": 39.91,
+     "from": 1.5,
+     "to": 3.4,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "End_Bicycle_Sit_Up",
+    "err": 41.87,
+    "how": "from 1.33s",
+    "libTravel": 0.8
+   },
+   {
+    "stem": "Stand_Up_2",
+    "err": 44.69,
+    "how": "from 4.40s",
+    "libTravel": 0.9
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "up_belly",
+  "dur": 2.75,
+  "frames": 84,
+  "travel": 0.19,
+  "top": [
+   {
+    "stem": "Push_Up_To_Idle",
+    "err": 35.56,
+    "how": "whole x1.14",
+    "win": {
+     "err": 38.93,
+     "from": 0.033,
+     "to": 2.8,
+     "of": 3.133
+    },
+    "libTravel": 0.34
+   },
+   {
+    "stem": "Stand_Up",
+    "err": 41.11,
+    "how": "whole x0.86",
+    "libTravel": 0.42
+   },
+   {
+    "stem": "Standing_Up_4",
+    "err": 46.18,
+    "how": "from 5.53s",
+    "win": {
+     "err": 46.75,
+     "from": 5.567,
+     "to": 8.333,
+     "of": 11.433
+    },
+    "libTravel": 0.21
+   },
+   {
+    "stem": "Standing_3",
+    "err": 46.34,
+    "how": "from 0.07s",
+    "win": {
+     "err": 46.6,
+     "from": 0.033,
+     "to": 2.8,
+     "of": 3.867
+    },
+    "libTravel": 0.49
+   },
+   {
+    "stem": "Getting_Up_1",
+    "err": 47.94,
+    "how": "from 2.73s",
+    "libTravel": 0.97
+   },
+   {
+    "stem": "Getting_Up_3",
+    "err": 49.62,
+    "how": "from 1.87s",
+    "libTravel": 0.55
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "roll",
+  "dur": 1.208,
+  "frames": 37,
+  "travel": 0.99,
+  "top": [
+   {
+    "stem": "Sprinting_Forward_Roll",
+    "err": 11.85,
+    "how": "whole x0.99",
+    "libTravel": 0.89
+   },
+   {
+    "stem": "Quick_Roll_To_Run",
+    "err": 24.02,
+    "how": "whole x1.19",
+    "win": {
+     "err": 28.09,
+     "from": 0.133,
+     "to": 1.333,
+     "of": 1.433
+    },
+    "libTravel": 6.11
+   },
+   {
+    "stem": "Dive_Roll_1",
+    "err": 56.07,
+    "how": "from 0.67s",
+    "win": {
+     "err": 55.63,
+     "from": 0.633,
+     "to": 1.833,
+     "of": 2.4
+    },
+    "libTravel": 4.03
+   },
+   {
+    "stem": "Running_Dive_Roll",
+    "err": 58.17,
+    "how": "from 0.27s",
+    "win": {
+     "err": 58.42,
+     "from": 0.233,
+     "to": 1.433,
+     "of": 2.1
+    },
+    "libTravel": 5.22
+   },
+   {
+    "stem": "Dive_Roll",
+    "err": 60.93,
+    "how": "from 1.60s",
+    "libTravel": 3.97
+   },
+   {
+    "stem": "Stand_To_Roll",
+    "err": 63.87,
+    "how": "from 0.53s",
+    "libTravel": 1.23
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "slide",
+  "dur": 1.583,
+  "frames": 49,
+  "travel": 7.5,
+  "top": [
+   {
+    "stem": "Running_Slide",
+    "err": 14.47,
+    "how": "whole x0.99",
+    "libTravel": 7.19
+   },
+   {
+    "stem": "End_Bicycle_Sit_Up",
+    "err": 53.94,
+    "how": "from 1.13s",
+    "win": {
+     "err": 52.66,
+     "from": 1.1,
+     "to": 2.7,
+     "of": 4.633
+    },
+    "libTravel": 0.8
+   },
+   {
+    "stem": "Situp_To_Idle",
+    "err": 56.54,
+    "how": "from 1.27s",
+    "win": {
+     "err": 55.43,
+     "from": 1.233,
+     "to": 2.833,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_1",
+    "err": 56.54,
+    "how": "from 1.27s",
+    "win": {
+     "err": 55.43,
+     "from": 1.233,
+     "to": 2.833,
+     "of": 4.433
+    },
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Situp_To_Idle_2",
+    "err": 56.54,
+    "how": "from 1.27s",
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Falling_To_Roll",
+    "err": 56.72,
+    "how": "from 0.53s",
+    "libTravel": 4.09
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "hitback",
+  "dur": 1.833,
+  "frames": 56,
+  "travel": 1.86,
+  "top": [
+   {
+    "stem": "Getting_Hit_Backwards",
+    "err": 39.75,
+    "how": "from 0.27s",
+    "win": {
+     "err": 40.97,
+     "from": 0.3,
+     "to": 2.133,
+     "of": 2.7
+    },
+    "libTravel": 1.75
+   },
+   {
+    "stem": "Fall_Flat",
+    "err": 61.71,
+    "how": "from 0.07s",
+    "win": {
+     "err": 64.13,
+     "from": 0.067,
+     "to": 1.9,
+     "of": 2.567
+    },
+    "libTravel": 3.6
+   },
+   {
+    "stem": "Dying_1",
+    "err": 64.71,
+    "how": "from 1.13s",
+    "win": {
+     "err": 66.49,
+     "from": 1.133,
+     "to": 2.967,
+     "of": 4.7
+    },
+    "libTravel": 2.44
+   },
+   {
+    "stem": "Dying_7",
+    "err": 65.89,
+    "how": "from 2.13s",
+    "win": {
+     "err": 67.37,
+     "from": 2.167,
+     "to": 4,
+     "of": 4.533
+    },
+    "libTravel": 1.1
+   },
+   {
+    "stem": "Dying",
+    "err": 67.61,
+    "how": "from 1.53s",
+    "libTravel": 0.96
+   },
+   {
+    "stem": "Tripping_1",
+    "err": 67.74,
+    "how": "from 0.67s",
+    "libTravel": 3.51
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "hithead1",
+  "dur": 1.208,
+  "frames": 37,
+  "travel": 0.25,
+  "top": [
+   {
+    "stem": "Big_Hit_To_Head_2",
+    "err": 15.82,
+    "how": "from 0.13s",
+    "win": {
+     "err": 15.98,
+     "from": 0.1,
+     "to": 1.3,
+     "of": 1.6
+    },
+    "libTravel": 0.21
+   },
+   {
+    "stem": "Head_Hit",
+    "err": 21.65,
+    "how": "from 0.20s",
+    "win": {
+     "err": 21.94,
+     "from": 0.233,
+     "to": 1.433,
+     "of": 1.567
+    },
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Lead_Jab_5",
+    "err": 22.24,
+    "how": "whole x0.91",
+    "libTravel": 0.3
+   },
+   {
+    "stem": "Big_Side_Hit",
+    "err": 23.13,
+    "how": "whole x1.24",
+    "win": {
+     "err": 24.33,
+     "from": 0.067,
+     "to": 1.267,
+     "of": 1.5
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Head_Hit_2",
+    "err": 23.91,
+    "how": "whole x0.99",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Big_Hit_To_Head_1",
+    "err": 24.08,
+    "how": "whole x1.10",
+    "libTravel": 0.12
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "hithead2",
+  "dur": 1.292,
+  "frames": 40,
+  "travel": 0.22,
+  "top": [
+   {
+    "stem": "Big_Hit_To_Head",
+    "err": 17.63,
+    "how": "from 0.13s",
+    "win": {
+     "err": 17.91,
+     "from": 0.133,
+     "to": 1.433,
+     "of": 1.667
+    },
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Head_Hit_6",
+    "err": 24.25,
+    "how": "from 0.20s",
+    "win": {
+     "err": 23.97,
+     "from": 0.267,
+     "to": 1.567,
+     "of": 1.7
+    },
+    "libTravel": 0.25
+   },
+   {
+    "stem": "Medium_Hit_To_Head_2",
+    "err": 24.44,
+    "how": "whole x0.85",
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Illegal_Elbow_Punch",
+    "err": 30.04,
+    "how": "from 0.47s",
+    "win": {
+     "err": 30.09,
+     "from": 0.467,
+     "to": 1.767,
+     "of": 2.3
+    },
+    "libTravel": 0.28
+   },
+   {
+    "stem": "Illegal_Elbow_Punch_1",
+    "err": 30.04,
+    "how": "from 0.47s",
+    "libTravel": 0.28
+   },
+   {
+    "stem": "Illegal_Elbow_Punch_2",
+    "err": 30.04,
+    "how": "from 0.47s",
+    "libTravel": 0.28
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "fallroll",
+  "dur": 1.583,
+  "frames": 49,
+  "travel": 3.4,
+  "top": [
+   {
+    "stem": "Falling_To_Roll_1",
+    "err": 13.98,
+    "how": "whole x1.16",
+    "win": {
+     "err": 16.73,
+     "from": 0.067,
+     "to": 1.667,
+     "of": 1.833
+    },
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Falling_To_Roll",
+    "err": 22.67,
+    "how": "from 0.40s",
+    "win": {
+     "err": 18.15,
+     "from": 0.433,
+     "to": 2.033,
+     "of": 2.167
+    },
+    "libTravel": 4.09
+   },
+   {
+    "stem": "Stand_To_Roll",
+    "err": 35.69,
+    "how": "from 0.60s",
+    "win": {
+     "err": 32.6,
+     "from": 0.633,
+     "to": 2.233,
+     "of": 2.4
+    },
+    "libTravel": 1.23
+   },
+   {
+    "stem": "Running_Dive_Roll",
+    "err": 54.42,
+    "how": "from 0.33s",
+    "win": {
+     "err": 53.33,
+     "from": 0.333,
+     "to": 1.933,
+     "of": 2.1
+    },
+    "libTravel": 5.22
+   },
+   {
+    "stem": "Dive_Roll_1",
+    "err": 55.91,
+    "how": "from 0.73s",
+    "libTravel": 4.03
+   },
+   {
+    "stem": "Run_To_Rolling",
+    "err": 58.02,
+    "how": "from 0.33s",
+    "libTravel": 5.51
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "calm",
+  "dur": 10.042,
+  "frames": 302,
+  "travel": 0.02,
+  "top": [
+   {
+    "stem": "Idle_14",
+    "err": 9.18,
+    "how": "whole x1.00",
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Standing_Idle_Looking_Ver_1",
+    "err": 20.13,
+    "how": "whole x1.13",
+    "win": {
+     "err": 20.07,
+     "from": 1.267,
+     "to": 11.3,
+     "of": 11.3
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Standing_Idle_03",
+    "err": 25.68,
+    "how": "whole x1.14",
+    "win": {
+     "err": 25.67,
+     "from": 0,
+     "to": 10.033,
+     "of": 11.433
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Standing_Idle_03_1",
+    "err": 25.68,
+    "how": "whole x1.14",
+    "win": {
+     "err": 25.67,
+     "from": 0,
+     "to": 10.033,
+     "of": 11.433
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Unarmed_Idle_Looking_Ver_1",
+    "err": 26.09,
+    "how": "whole x1.13",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Neutral_Idle",
+    "err": 26.53,
+    "how": "whole x0.88",
+    "libTravel": 0.02
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "idle2",
+  "dur": 17.042,
+  "frames": 512,
+  "travel": 0.19,
+  "top": [
+   {
+    "stem": "Idle_2",
+    "err": 11.44,
+    "how": "whole x0.98",
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Standing_W_Briefcase_Idle_1",
+    "err": 18.52,
+    "how": "whole x0.82",
+    "libTravel": 0.13
+   },
+   {
+    "stem": "Standing_W_Briefcase_Idle",
+    "err": 19.1,
+    "how": "whole x0.84",
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Sending_Fax",
+    "err": 21.77,
+    "how": "from 4.47s",
+    "win": {
+     "err": 21.73,
+     "from": 4.467,
+     "to": 21.5,
+     "of": 21.5
+    },
+    "libTravel": 0.26
+   },
+   {
+    "stem": "Using_A_Fax_Machine",
+    "err": 21.8,
+    "how": "whole x0.96",
+    "libTravel": 0.49
+   },
+   {
+    "stem": "Standing_Arguing_1",
+    "err": 22.8,
+    "how": "whole x1.22",
+    "libTravel": 0.17
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "idle",
+  "dur": 2.125,
+  "frames": 65,
+  "travel": 0.01,
+  "top": [
+   {
+    "stem": "Idle_Aiming",
+    "err": 9.03,
+    "how": "whole x1.00",
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Idle_17",
+    "err": 13.69,
+    "how": "whole x1.00",
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Bouncing_Fight_Idle",
+    "err": 16.17,
+    "how": "from 0.87s",
+    "win": {
+     "err": 16.12,
+     "from": 0.833,
+     "to": 2.967,
+     "of": 3
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Taking_Cover_Idle",
+    "err": 17.41,
+    "how": "whole x1.08",
+    "win": {
+     "err": 17.41,
+     "from": 0,
+     "to": 2.133,
+     "of": 2.3
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Getting_Up_2",
+    "err": 18.59,
+    "how": "from 6.20s",
+    "libTravel": 0.8
+   },
+   {
+    "stem": "Fighting_Idle",
+    "err": 19.65,
+    "how": "from 0.27s",
+    "libTravel": 0.11
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_f",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.67,
+  "top": [
+   {
+    "stem": "Run_Forward",
+    "err": 11.44,
+    "how": "whole x0.98",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Emerging",
+    "err": 22.62,
+    "how": "from 1.60s",
+    "win": {
+     "err": 21.94,
+     "from": 1.6,
+     "to": 2.133,
+     "of": 2.333
+    },
+    "libTravel": 3.55
+   },
+   {
+    "stem": "Walk_With_Rifle",
+    "err": 23.75,
+    "how": "from 0.13s",
+    "win": {
+     "err": 23.53,
+     "from": 0.133,
+     "to": 0.667,
+     "of": 1.467
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Rifle_Start_Run",
+    "err": 23.98,
+    "how": "from 1.13s",
+    "win": {
+     "err": 22.76,
+     "from": 1.133,
+     "to": 1.667,
+     "of": 1.767
+    },
+    "libTravel": 3.26
+   },
+   {
+    "stem": "Run_Forward_Right",
+    "err": 24.18,
+    "how": "whole x0.98",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 24.42,
+    "how": "from 0.47s",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_fl",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.67,
+  "top": [
+   {
+    "stem": "Run_Forward_Left",
+    "err": 11.18,
+    "how": "whole x0.98",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Run_Backward_Right",
+    "err": 23.1,
+    "how": "whole x0.98",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Walk_Forward_Left",
+    "err": 23.43,
+    "how": "from 0.20s",
+    "win": {
+     "err": 23.1,
+     "from": 0.2,
+     "to": 0.733,
+     "of": 1.033
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Walk_Backward_Right",
+    "err": 24.9,
+    "how": "from 0.47s",
+    "win": {
+     "err": 25.83,
+     "from": 0.5,
+     "to": 1.033,
+     "of": 1.033
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Reload_2",
+    "err": 26.24,
+    "how": "from 2.27s",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Running_2",
+    "err": 26.33,
+    "how": "from 0.67s",
+    "libTravel": 0.04
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_fr",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.66,
+  "top": [
+   {
+    "stem": "Run_Forward_Right",
+    "err": 11.05,
+    "how": "whole x0.98",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Run_Forward",
+    "err": 19.36,
+    "how": "whole x0.98",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Run_Right",
+    "err": 23.16,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Backward_Left",
+    "err": 23.65,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 25.45,
+    "how": "from 0.47s",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Strafing",
+    "err": 25.55,
+    "how": "from 1.20s",
+    "libTravel": 3.29
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_l",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.66,
+  "top": [
+   {
+    "stem": "Run_Left",
+    "err": 10.9,
+    "how": "whole x0.98",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Run_Backward_Left",
+    "err": 16.86,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Strafe_3",
+    "err": 18.42,
+    "how": "whole x1.05",
+    "win": {
+     "err": 18.21,
+     "from": 0.033,
+     "to": 0.567,
+     "of": 0.567
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Strafing",
+    "err": 21.35,
+    "how": "from 0.93s",
+    "win": {
+     "err": 21.15,
+     "from": 0.9,
+     "to": 1.433,
+     "of": 1.8
+    },
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Strafing_3",
+    "err": 21.35,
+    "how": "from 0.93s",
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Strafing_6",
+    "err": 22.11,
+    "how": "from 0.67s",
+    "libTravel": 1.36
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_r",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.66,
+  "top": [
+   {
+    "stem": "Run_Right",
+    "err": 12.12,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Strafe_5",
+    "err": 18.9,
+    "how": "from 0.07s",
+    "win": {
+     "err": 19.17,
+     "from": 0.1,
+     "to": 0.633,
+     "of": 0.7
+    },
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Strafing",
+    "err": 19.38,
+    "how": "from 1.20s",
+    "win": {
+     "err": 19.46,
+     "from": 1.2,
+     "to": 1.733,
+     "of": 1.8
+    },
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Strafing_3",
+    "err": 19.38,
+    "how": "from 1.20s",
+    "win": {
+     "err": 19.46,
+     "from": 1.2,
+     "to": 1.733,
+     "of": 1.8
+    },
+    "libTravel": 3.29
+   },
+   {
+    "stem": "Run_Forward_Right",
+    "err": 26.55,
+    "how": "whole x0.98",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Hook_2",
+    "err": 27.31,
+    "how": "from 1.33s",
+    "libTravel": 0.93
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_b",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.67,
+  "top": [
+   {
+    "stem": "Run_Backward_2",
+    "err": 11.13,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Backward_Left",
+    "err": 19.07,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 25.8,
+    "how": "from 0.13s",
+    "win": {
+     "err": 25.2,
+     "from": 0.167,
+     "to": 0.7,
+     "of": 1.033
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Run_Backwards_4",
+    "err": 26.41,
+    "how": "whole x1.05",
+    "win": {
+     "err": 26.18,
+     "from": 0,
+     "to": 0.533,
+     "of": 0.567
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Pistol_Run_Backward",
+    "err": 26.55,
+    "how": "whole x1.05",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Stop_Walking",
+    "err": 26.65,
+    "how": "from 1.00s",
+    "libTravel": 1.71
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_bl",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.67,
+  "top": [
+   {
+    "stem": "Run_Backward_Left",
+    "err": 11.06,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Backward_2",
+    "err": 18.91,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Run_Backwards_2",
+    "err": 25.14,
+    "how": "from 0.07s",
+    "win": {
+     "err": 24.85,
+     "from": 0.033,
+     "to": 0.567,
+     "of": 1.233
+    },
+    "libTravel": 1.92
+   },
+   {
+    "stem": "Strafing_6",
+    "err": 25.82,
+    "how": "from 0.67s",
+    "win": {
+     "err": 25.58,
+     "from": 0.7,
+     "to": 1.233,
+     "of": 1.267
+    },
+    "libTravel": 1.36
+   },
+   {
+    "stem": "Taunt_1",
+    "err": 25.91,
+    "how": "from 0.60s",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Walk_Backward_1",
+    "err": 26.46,
+    "how": "from 0.07s",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "run_br",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.67,
+  "top": [
+   {
+    "stem": "Run_Backward_Right",
+    "err": 10.62,
+    "how": "whole x0.98",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Run_Backward_2",
+    "err": 21.42,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Walk_Backward_Right",
+    "err": 23.31,
+    "how": "from 0.00s",
+    "win": {
+     "err": 23.03,
+     "from": 0.267,
+     "to": 0.8,
+     "of": 1.033
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Run_Forward_Left",
+    "err": 23.38,
+    "how": "whole x0.98",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Walk_Forward_Left",
+    "err": 24.08,
+    "how": "from 0.00s",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Pistol_Run_Backward",
+    "err": 24.96,
+    "how": "whole x1.05",
+    "libTravel": 0.03
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "p_idle",
+  "dur": 1.375,
+  "frames": 42,
+  "travel": 0.01,
+  "top": [
+   {
+    "stem": "Pistol_Idle_2",
+    "err": 8.98,
+    "how": "whole x0.99",
+    "libTravel": 0
+   },
+   {
+    "stem": "Pistol_Aim",
+    "err": 11.45,
+    "how": "from 0.00s",
+    "win": {
+     "err": 11.46,
+     "from": 0,
+     "to": 1.367,
+     "of": 7.133
+    },
+    "libTravel": 0.3
+   },
+   {
+    "stem": "Ready_Idle",
+    "err": 18.24,
+    "how": "from 1.13s",
+    "win": {
+     "err": 18.24,
+     "from": 1.167,
+     "to": 2.533,
+     "of": 2.533
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Walking_11",
+    "err": 18.71,
+    "how": "from 0.00s",
+    "win": {
+     "err": 18.73,
+     "from": 0,
+     "to": 1.367,
+     "of": 7.033
+    },
+    "libTravel": 2.28
+   },
+   {
+    "stem": "Taunt",
+    "err": 19.45,
+    "how": "from 1.87s",
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Punching_Bag",
+    "err": 19.52,
+    "how": "from 0.20s",
+    "libTravel": 0.06
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "p_run",
+  "dur": 0.542,
+  "frames": 17,
+  "travel": 2.74,
+  "top": [
+   {
+    "stem": "Pistol_Run",
+    "err": 11.38,
+    "how": "whole x0.98",
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Pistol_Run_1",
+    "err": 18.17,
+    "how": "from 0.13s",
+    "win": {
+     "err": 19.4,
+     "from": 0.133,
+     "to": 0.667,
+     "of": 0.767
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Reload_2",
+    "err": 21.06,
+    "how": "from 2.33s",
+    "win": {
+     "err": 22.05,
+     "from": 2.333,
+     "to": 2.867,
+     "of": 3.7
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Running_7",
+    "err": 22.98,
+    "how": "from 0.20s",
+    "win": {
+     "err": 22.58,
+     "from": 0.2,
+     "to": 0.733,
+     "of": 1.133
+    },
+    "libTravel": 0.18
+   },
+   {
+    "stem": "Pistol_Run_Backward",
+    "err": 24.05,
+    "how": "whole x1.05",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Firing_Rifle_1",
+    "err": 24.07,
+    "how": "whole x1.11",
+    "libTravel": 0.02
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "p_runb",
+  "dur": 0.583,
+  "frames": 18,
+  "travel": 2.03,
+  "top": [
+   {
+    "stem": "Pistol_Run_Backward",
+    "err": 11.39,
+    "how": "whole x0.97",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Reload_2",
+    "err": 21.88,
+    "how": "from 1.93s",
+    "win": {
+     "err": 22.22,
+     "from": 1.933,
+     "to": 2.5,
+     "of": 3.7
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Gunplay_3",
+    "err": 21.98,
+    "how": "from 0.73s",
+    "win": {
+     "err": 23.07,
+     "from": 0.733,
+     "to": 1.3,
+     "of": 4.033
+    },
+    "libTravel": 0.08
+   },
+   {
+    "stem": "Pistol_Run_Backward_Arc",
+    "err": 22.71,
+    "how": "whole x0.91",
+    "libTravel": 1.51
+   },
+   {
+    "stem": "Pistol_Run_1",
+    "err": 23.24,
+    "how": "from 0.00s",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Hit_Reaction_1",
+    "err": 23.86,
+    "how": "from 2.00s",
+    "libTravel": 0.1
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "p_strl",
+  "dur": 0.583,
+  "frames": 18,
+  "travel": 1.35,
+  "top": [
+   {
+    "stem": "Pistol_Strafe",
+    "err": 10.96,
+    "how": "whole x1.03",
+    "win": {
+     "err": 10.58,
+     "from": 0,
+     "to": 0.567,
+     "of": 0.6
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Pistol_Strafe_1",
+    "err": 19.05,
+    "how": "whole x1.09",
+    "win": {
+     "err": 18.17,
+     "from": 0.067,
+     "to": 0.633,
+     "of": 0.633
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Receiving_A_Big_Uppercut",
+    "err": 21.19,
+    "how": "from 1.73s",
+    "win": {
+     "err": 21.09,
+     "from": 1.733,
+     "to": 2.3,
+     "of": 2.467
+    },
+    "libTravel": 1.82
+   },
+   {
+    "stem": "Pistol_Jump_1",
+    "err": 21.86,
+    "how": "from 1.47s",
+    "win": {
+     "err": 22.35,
+     "from": 1.433,
+     "to": 2,
+     "of": 2.033
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Strafing_6",
+    "err": 21.87,
+    "how": "from 0.53s",
+    "libTravel": 1.36
+   },
+   {
+    "stem": "Pistol_Walk_Backward_Arc",
+    "err": 22.22,
+    "how": "whole x1.09",
+    "libTravel": 1.1
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "p_strr",
+  "dur": 0.625,
+  "frames": 20,
+  "travel": 1.61,
+  "top": [
+   {
+    "stem": "Pistol_Strafe_1",
+    "err": 10.84,
+    "how": "whole x1.01",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Pistol_Walk_Backward_Arc",
+    "err": 20.32,
+    "how": "whole x1.01",
+    "libTravel": 1.1
+   },
+   {
+    "stem": "Pistol_Strafe",
+    "err": 21.05,
+    "how": "whole x0.96",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Illegal_Headbutt",
+    "err": 23.68,
+    "how": "from 0.00s",
+    "win": {
+     "err": 24.93,
+     "from": 0,
+     "to": 0.633,
+     "of": 2.267
+    },
+    "libTravel": 0.66
+   },
+   {
+    "stem": "Jab_Cross",
+    "err": 24.27,
+    "how": "from 0.00s",
+    "libTravel": 0.62
+   },
+   {
+    "stem": "Standing_Block_Idle",
+    "err": 24.48,
+    "how": "from 0.27s",
+    "libTravel": 0.04
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "jump",
+  "dur": 0.625,
+  "frames": 20,
+  "travel": 0.07,
+  "top": [
+   {
+    "stem": "Rifle_Jump",
+    "err": 2.63,
+    "how": "whole x1.01",
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Rifle_Jump_In_Place",
+    "err": 28.23,
+    "how": "from 0.67s",
+    "win": {
+     "err": 28.93,
+     "from": 0.6,
+     "to": 1.233,
+     "of": 1.967
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Pistol_Jump_1",
+    "err": 29.68,
+    "how": "from 0.80s",
+    "win": {
+     "err": 28.95,
+     "from": 0.8,
+     "to": 1.433,
+     "of": 2.033
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Standing_Jump_3",
+    "err": 37.27,
+    "how": "from 0.67s",
+    "win": {
+     "err": 37.1,
+     "from": 0.633,
+     "to": 1.267,
+     "of": 2.4
+    },
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Left_Strafe_Jump",
+    "err": 37.81,
+    "how": "from 0.00s",
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Sword_And_Shield_Jump_1",
+    "err": 38.11,
+    "how": "from 0.20s",
+    "libTravel": 0.1
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "fall",
+  "dur": 0.75,
+  "frames": 24,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Falling_Idle",
+    "err": 2.63,
+    "how": "whole x0.98",
+    "libTravel": 0
+   },
+   {
+    "stem": "Fall_A_Loop",
+    "err": 24.49,
+    "how": "from 0.00s",
+    "win": {
+     "err": 24.61,
+     "from": 0,
+     "to": 0.767,
+     "of": 1.1
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Standing_Run_Left_1",
+    "err": 38.82,
+    "how": "whole x0.93",
+    "libTravel": 0.13
+   },
+   {
+    "stem": "Standing_Run_Right_1",
+    "err": 39.96,
+    "how": "whole x1.07",
+    "win": {
+     "err": 39.89,
+     "from": 0.033,
+     "to": 0.8,
+     "of": 0.8
+    },
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Standing_Run_Back_1",
+    "err": 40.22,
+    "how": "whole x0.93",
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Can_Can",
+    "err": 40.59,
+    "how": "from 2.20s",
+    "libTravel": 0.19
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "flip",
+  "dur": 1.125,
+  "frames": 35,
+  "travel": 0.24,
+  "top": [
+   {
+    "stem": "Running_Forward_Flip",
+    "err": 3.03,
+    "how": "whole x1.01",
+    "libTravel": 0.25
+   },
+   {
+    "stem": "Joyful_Jump",
+    "err": 53.51,
+    "how": "from 0.27s",
+    "win": {
+     "err": 54.98,
+     "from": 0.267,
+     "to": 1.4,
+     "of": 1.9
+    },
+    "libTravel": 0.07
+   },
+   {
+    "stem": "Jumping_10",
+    "err": 57.33,
+    "how": "from 0.60s",
+    "win": {
+     "err": 57.27,
+     "from": 0.6,
+     "to": 1.733,
+     "of": 2.4
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Flip_Kick",
+    "err": 58.3,
+    "how": "from 0.27s",
+    "win": {
+     "err": 60.21,
+     "from": 0.267,
+     "to": 1.4,
+     "of": 2.833
+    },
+    "libTravel": 4.93
+   },
+   {
+    "stem": "Injured_Standing_Jump",
+    "err": 58.56,
+    "how": "from 0.00s",
+    "libTravel": 0.14
+   },
+   {
+    "stem": "Sword_And_Shield_Attack_2",
+    "err": 58.73,
+    "how": "from 0.27s",
+    "libTravel": 3.98
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "land",
+  "dur": 0.75,
+  "frames": 24,
+  "travel": 0.05,
+  "top": [
+   {
+    "stem": "Fall_A_Land_To_Standing_Idle_01",
+    "err": 4.26,
+    "how": "whole x0.98",
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Standing_React_Small_From_Back_1",
+    "err": 20.64,
+    "how": "whole x0.93",
+    "libTravel": 0.08
+   },
+   {
+    "stem": "Standing_Jump_1",
+    "err": 20.95,
+    "how": "from 0.73s",
+    "win": {
+     "err": 19.33,
+     "from": 0.733,
+     "to": 1.5,
+     "of": 1.5
+    },
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Standing_Run_Forward_Stop",
+    "err": 21.69,
+    "how": "whole x1.24",
+    "win": {
+     "err": 18.94,
+     "from": 0.167,
+     "to": 0.933,
+     "of": 0.933
+    },
+    "libTravel": 0.62
+   },
+   {
+    "stem": "Braced_Hang_Drop",
+    "err": 21.76,
+    "how": "from 0.80s",
+    "libTravel": 0.58
+   },
+   {
+    "stem": "Standing_Jump_3",
+    "err": 24.37,
+    "how": "from 1.27s",
+    "libTravel": 0.12
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "chop",
+  "dur": 2.292,
+  "frames": 70,
+  "travel": 0.17,
+  "top": [
+   {
+    "stem": "Standing_Melee_Attack_Downward",
+    "err": 2.11,
+    "how": "whole x1.00",
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Standing_Melee_Attack_Horizontal",
+    "err": 22.3,
+    "how": "whole x1.06",
+    "win": {
+     "err": 22.52,
+     "from": 0.1,
+     "to": 2.4,
+     "of": 2.433
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Standing_Taunt_Chest_Thump",
+    "err": 24.75,
+    "how": "from 0.40s",
+    "win": {
+     "err": 25.17,
+     "from": 0.333,
+     "to": 2.633,
+     "of": 2.867
+    },
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Sword_And_Shield_Idle_1",
+    "err": 25.22,
+    "how": "from 2.93s",
+    "win": {
+     "err": 25.34,
+     "from": 2.967,
+     "to": 5.267,
+     "of": 7.567
+    },
+    "libTravel": 0.1
+   },
+   {
+    "stem": "Bash",
+    "err": 25.69,
+    "how": "from 0.87s",
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Throw_Object",
+    "err": 25.98,
+    "how": "from 1.73s",
+    "libTravel": 0.84
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "sweep",
+  "dur": 2.417,
+  "frames": 74,
+  "travel": 0.16,
+  "top": [
+   {
+    "stem": "Standing_Melee_Attack_Horizontal",
+    "err": 2.25,
+    "how": "whole x1.01",
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Standing_Melee_Attack_Downward",
+    "err": 22.62,
+    "how": "whole x0.95",
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Standing_1H_Magic_Attack_01",
+    "err": 25.7,
+    "how": "whole x0.97",
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Standing_Melee_Combo_Attack_Ver_2",
+    "err": 28.32,
+    "how": "from 0.00s",
+    "win": {
+     "err": 28.71,
+     "from": 0.033,
+     "to": 2.467,
+     "of": 4.233
+    },
+    "libTravel": 0.58
+   },
+   {
+    "stem": "Brutal_Assassination_1",
+    "err": 29.32,
+    "how": "from 1.87s",
+    "libTravel": 1.73
+   },
+   {
+    "stem": "Standing_Idle_Looking_Ver_1",
+    "err": 30.19,
+    "how": "from 6.13s",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "throw",
+  "dur": 2.25,
+  "frames": 69,
+  "travel": 0.14,
+  "top": [
+   {
+    "stem": "Throw",
+    "err": 2.27,
+    "how": "whole x0.99",
+    "libTravel": 0.13
+   },
+   {
+    "stem": "Dismissing_Gesture_1",
+    "err": 14.05,
+    "how": "from 0.00s",
+    "win": {
+     "err": 14.33,
+     "from": 0,
+     "to": 2.267,
+     "of": 3.3
+    },
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Idle_Transition",
+    "err": 14.1,
+    "how": "from 0.00s",
+    "win": {
+     "err": 14.37,
+     "from": 0,
+     "to": 2.267,
+     "of": 2.9
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Unarmed_Idle_Looking_Ver_2",
+    "err": 14.66,
+    "how": "from 4.40s",
+    "win": {
+     "err": 14.94,
+     "from": 4.367,
+     "to": 6.633,
+     "of": 7.867
+    },
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Happy_Hand_Gesture",
+    "err": 14.75,
+    "how": "from 0.00s",
+    "libTravel": 0.04
+   },
+   {
+    "stem": "Unarmed_Idle",
+    "err": 14.79,
+    "how": "whole x0.86",
+    "libTravel": 0.01
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "swap",
+  "dur": 3.583,
+  "frames": 108,
+  "travel": 0.31,
+  "top": [
+   {
+    "stem": "Grab_Rifle_From_Behind_Shoulder",
+    "err": 1.74,
+    "how": "whole x1.00",
+    "libTravel": 0.3
+   },
+   {
+    "stem": "Grab_And_Put_Back_Rifle",
+    "err": 1.78,
+    "how": "from 0.00s",
+    "win": {
+     "err": 1.78,
+     "from": 0,
+     "to": 3.567,
+     "of": 7.533
+    },
+    "libTravel": 0.3
+   },
+   {
+    "stem": "Grab_Rifle_From_Back",
+    "err": 16.03,
+    "how": "whole x0.82",
+    "libTravel": 0.28
+   },
+   {
+    "stem": "Grab_Rifle_And_Put_Back",
+    "err": 17.08,
+    "how": "from 0.00s",
+    "win": {
+     "err": 17.18,
+     "from": 0,
+     "to": 3.567,
+     "of": 6.2
+    },
+    "libTravel": 0.28
+   },
+   {
+    "stem": "Standing_Greeting",
+    "err": 17.98,
+    "how": "from 0.93s",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Standing_Greeting_1",
+    "err": 17.98,
+    "how": "from 0.93s",
+    "libTravel": 0.02
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "tuck",
+  "dur": 1.708,
+  "frames": 52,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Treading_Water",
+    "err": 33.7,
+    "how": "from 0.93s",
+    "win": {
+     "err": 33.7,
+     "from": 0.867,
+     "to": 2.567,
+     "of": 3.033
+    },
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Box_Jump",
+    "err": 36.84,
+    "how": "from 1.53s",
+    "win": {
+     "err": 36.87,
+     "from": 1.467,
+     "to": 3.167,
+     "of": 3.933
+    },
+    "libTravel": 0.56
+   },
+   {
+    "stem": "Swing_Dancing_1",
+    "err": 38.14,
+    "how": "from 2.27s",
+    "win": {
+     "err": 38.22,
+     "from": 2.2,
+     "to": 3.9,
+     "of": 5.233
+    },
+    "libTravel": 1.3
+   },
+   {
+    "stem": "Climbing_2",
+    "err": 40.1,
+    "how": "from 1.33s",
+    "win": {
+     "err": 40.21,
+     "from": 1.267,
+     "to": 2.967,
+     "of": 4.667
+    },
+    "libTravel": 1.97
+   },
+   {
+    "stem": "Push",
+    "err": 40.32,
+    "how": "whole x1.01",
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Opening_A_Lid",
+    "err": 40.6,
+    "how": "from 4.87s",
+    "libTravel": 0.14
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "flip_open",
+  "dur": 1.708,
+  "frames": 52,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Yelling_Out",
+    "err": 28.98,
+    "how": "from 1.07s",
+    "win": {
+     "err": 28.99,
+     "from": 1.033,
+     "to": 2.733,
+     "of": 4.333
+    },
+    "libTravel": 0.21
+   },
+   {
+    "stem": "Stall_Soccerball_1",
+    "err": 32.25,
+    "how": "from 0.80s",
+    "win": {
+     "err": 32.27,
+     "from": 0.733,
+     "to": 2.433,
+     "of": 3.3
+    },
+    "libTravel": 0.08
+   },
+   {
+    "stem": "Stall_Soccerball",
+    "err": 33.96,
+    "how": "from 0.00s",
+    "win": {
+     "err": 34.14,
+     "from": 0,
+     "to": 1.7,
+     "of": 2.167
+    },
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Getting_Hit",
+    "err": 35.03,
+    "how": "from 1.33s",
+    "win": {
+     "err": 35.03,
+     "from": 1.267,
+     "to": 2.967,
+     "of": 4.633
+    },
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Injured_Idle",
+    "err": 35.11,
+    "how": "from 2.67s",
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Sad_Idle",
+    "err": 35.7,
+    "how": "from 2.33s",
+    "libTravel": 0.03
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "slam",
+  "dur": 1.167,
+  "frames": 36,
+  "travel": 0.13,
+  "top": [
+   {
+    "stem": "Standing_Melee_Run_Jump_Attack",
+    "err": 36.49,
+    "how": "from 1.07s",
+    "win": {
+     "err": 35.48,
+     "from": 1.067,
+     "to": 2.233,
+     "of": 3.7
+    },
+    "libTravel": 4.62
+   },
+   {
+    "stem": "Mutant_Jumping_1",
+    "err": 47.31,
+    "how": "from 1.33s",
+    "win": {
+     "err": 48.42,
+     "from": 1.333,
+     "to": 2.5,
+     "of": 3.2
+    },
+    "libTravel": 0.14
+   },
+   {
+    "stem": "Burpee",
+    "err": 51.5,
+    "how": "from 1.27s",
+    "win": {
+     "err": 52.18,
+     "from": 1.267,
+     "to": 2.433,
+     "of": 3.167
+    },
+    "libTravel": 0.15
+   },
+   {
+    "stem": "Jump_2",
+    "err": 52.57,
+    "how": "from 0.80s",
+    "win": {
+     "err": 52.03,
+     "from": 0.833,
+     "to": 2,
+     "of": 2.633
+    },
+    "libTravel": 0.18
+   },
+   {
+    "stem": "Jumping_5",
+    "err": 53.18,
+    "how": "from 0.53s",
+    "libTravel": 0.14
+   },
+   {
+    "stem": "Jumping_Down_5",
+    "err": 53.75,
+    "how": "from 0.67s",
+    "libTravel": 2.16
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_spin",
+  "dur": 1.917,
+  "frames": 58,
+  "travel": 1,
+  "top": [
+   {
+    "stem": "Great_Sword_High_Spin_Attack",
+    "err": 8.29,
+    "how": "whole x0.99",
+    "libTravel": 2.56
+   },
+   {
+    "stem": "Fist_Fight_B",
+    "err": 41.89,
+    "how": "from 0.00s",
+    "win": {
+     "err": 42.36,
+     "from": 0,
+     "to": 1.9,
+     "of": 4.7
+    },
+    "libTravel": 1.19
+   },
+   {
+    "stem": "Uppercut_Jab",
+    "err": 42.02,
+    "how": "from 0.13s",
+    "win": {
+     "err": 42.25,
+     "from": 0.133,
+     "to": 2.033,
+     "of": 3.633
+    },
+    "libTravel": 0.22
+   },
+   {
+    "stem": "Header_Soccerball_1",
+    "err": 42.09,
+    "how": "from 2.20s",
+    "win": {
+     "err": 42.79,
+     "from": 2.2,
+     "to": 4.1,
+     "of": 4.233
+    },
+    "libTravel": 0.13
+   },
+   {
+    "stem": "Knee_Jab",
+    "err": 42.44,
+    "how": "from 0.13s",
+    "libTravel": 0.79
+   },
+   {
+    "stem": "Knee_Jab_1",
+    "err": 42.44,
+    "how": "from 0.13s",
+    "libTravel": 0.79
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_slash_1",
+  "dur": 3.583,
+  "frames": 108,
+  "travel": 0.37,
+  "top": [
+   {
+    "stem": "Great_Sword_Slash",
+    "err": 9.09,
+    "how": "whole x1.00",
+    "libTravel": 3.39
+   },
+   {
+    "stem": "Salsa_Dancing_7",
+    "err": 47.81,
+    "how": "from 12.60s",
+    "win": {
+     "err": 47.52,
+     "from": 12.633,
+     "to": 16.2,
+     "of": 21.6
+    },
+    "libTravel": 2
+   },
+   {
+    "stem": "Salsa_Dancing",
+    "err": 48.31,
+    "how": "from 10.87s",
+    "win": {
+     "err": 48.36,
+     "from": 10.867,
+     "to": 14.433,
+     "of": 28.133
+    },
+    "libTravel": 0.91
+   },
+   {
+    "stem": "Salsa_Dancing_1",
+    "err": 48.31,
+    "how": "from 10.87s",
+    "win": {
+     "err": 48.36,
+     "from": 10.867,
+     "to": 14.433,
+     "of": 28.133
+    },
+    "libTravel": 0.91
+   },
+   {
+    "stem": "Samba_Dancing",
+    "err": 48.67,
+    "how": "from 3.40s",
+    "libTravel": 0.75
+   },
+   {
+    "stem": "Salsa_Dancing_5",
+    "err": 49.06,
+    "how": "from 9.67s",
+    "libTravel": 0.72
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_combo3",
+  "dur": 4.25,
+  "frames": 129,
+  "travel": 0.57,
+  "top": [
+   {
+    "stem": "Standing_Melee_Combo_Attack_Ver_2",
+    "err": 9.71,
+    "how": "whole x1.00",
+    "libTravel": 0.58
+   },
+   {
+    "stem": "Standing_Idle_Looking_Ver_1",
+    "err": 37.27,
+    "how": "from 4.47s",
+    "win": {
+     "err": 38.08,
+     "from": 4.433,
+     "to": 8.7,
+     "of": 11.3
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Standing_Idle_Looking_Ver_2",
+    "err": 38.81,
+    "how": "from 3.60s",
+    "win": {
+     "err": 39.64,
+     "from": 3.6,
+     "to": 7.867,
+     "of": 7.867
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Brutal_Assassination_1",
+    "err": 41.19,
+    "how": "whole x1.17",
+    "win": {
+     "err": 39.51,
+     "from": 0.167,
+     "to": 4.433,
+     "of": 4.967
+    },
+    "libTravel": 1.73
+   },
+   {
+    "stem": "Sword_And_Shield_Idle_2",
+    "err": 41.41,
+    "how": "from 1.00s",
+    "libTravel": 0.19
+   },
+   {
+    "stem": "One_Hand_Club_Combo",
+    "err": 41.6,
+    "how": "whole x0.86",
+    "libTravel": 2.4
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_360h",
+  "dur": 3.208,
+  "frames": 97,
+  "travel": 0.5,
+  "top": [
+   {
+    "stem": "Standing_Melee_Attack_360_High",
+    "err": 7.52,
+    "how": "whole x1.00",
+    "libTravel": 0.51
+   },
+   {
+    "stem": "Standing_Idle_Looking_Ver_2",
+    "err": 33.15,
+    "how": "from 4.13s",
+    "win": {
+     "err": 33.9,
+     "from": 4.133,
+     "to": 7.333,
+     "of": 7.867
+    },
+    "libTravel": 0.05
+   },
+   {
+    "stem": "Standing_Idle_Looking_Ver_1",
+    "err": 34.44,
+    "how": "from 7.33s",
+    "win": {
+     "err": 35.25,
+     "from": 7.333,
+     "to": 10.533,
+     "of": 11.3
+    },
+    "libTravel": 0.09
+   },
+   {
+    "stem": "Walk_Backwards",
+    "err": 36.8,
+    "how": "whole x1.22",
+    "win": {
+     "err": 36.25,
+     "from": 0.533,
+     "to": 3.733,
+     "of": 3.9
+    },
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Standing_Taunt_Battlecry",
+    "err": 37.07,
+    "how": "whole x0.89",
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Standing_Taunt_Battlecry_1",
+    "err": 37.07,
+    "how": "whole x0.89",
+    "libTravel": 0.16
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_slash_3",
+  "dur": 1.292,
+  "frames": 40,
+  "travel": 0.38,
+  "top": [
+   {
+    "stem": "Great_Sword_Slash_2",
+    "err": 8.83,
+    "how": "whole x1.01",
+    "libTravel": 0.38
+   },
+   {
+    "stem": "Smash",
+    "err": 30.82,
+    "how": "from 0.40s",
+    "win": {
+     "err": 31.14,
+     "from": 0.4,
+     "to": 1.7,
+     "of": 3.033
+    },
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Great_Sword_Attack",
+    "err": 30.83,
+    "how": "whole x0.95",
+    "libTravel": 0.14
+   },
+   {
+    "stem": "Boxing_8",
+    "err": 31.12,
+    "how": "from 0.00s",
+    "win": {
+     "err": 31.4,
+     "from": 0,
+     "to": 1.3,
+     "of": 2.2
+    },
+    "libTravel": 0.52
+   },
+   {
+    "stem": "Great_Sword_Idle_3",
+    "err": 31.4,
+    "how": "from 1.40s",
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Goalkeeper_Idle_1",
+    "err": 32.57,
+    "how": "from 2.07s",
+    "libTravel": 0.02
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_down",
+  "dur": 2.292,
+  "frames": 70,
+  "travel": 0.17,
+  "top": [
+   {
+    "stem": "Standing_Melee_Attack_Downward",
+    "err": 7.79,
+    "how": "whole x1.00",
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Standing_Melee_Attack_Horizontal",
+    "err": 24.5,
+    "how": "whole x1.06",
+    "win": {
+     "err": 24.65,
+     "from": 0.1,
+     "to": 2.4,
+     "of": 2.433
+    },
+    "libTravel": 0.16
+   },
+   {
+    "stem": "Throw_Object",
+    "err": 25.84,
+    "how": "from 1.73s",
+    "win": {
+     "err": 25.73,
+     "from": 1.733,
+     "to": 4.033,
+     "of": 4.9
+    },
+    "libTravel": 0.84
+   },
+   {
+    "stem": "Standing_1H_Magic_Attack_01",
+    "err": 26.07,
+    "how": "whole x1.02",
+    "win": {
+     "err": 25.52,
+     "from": 0.033,
+     "to": 2.333,
+     "of": 2.333
+    },
+    "libTravel": 0.19
+   },
+   {
+    "stem": "Standing_Taunt_Chest_Thump",
+    "err": 27.52,
+    "how": "from 0.33s",
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Bash",
+    "err": 27.96,
+    "how": "from 0.87s",
+    "libTravel": 0.12
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_jump_attack",
+  "dur": 2.208,
+  "frames": 67,
+  "travel": 0.64,
+  "top": [
+   {
+    "stem": "Great_Sword_Jump_Attack",
+    "err": 8.13,
+    "how": "whole x1.00",
+    "libTravel": 3.49
+   },
+   {
+    "stem": "Northern_Soul_Spin_Combo",
+    "err": 48.6,
+    "how": "from 0.27s",
+    "win": {
+     "err": 48.56,
+     "from": 0.267,
+     "to": 2.467,
+     "of": 8.867
+    },
+    "libTravel": 0.88
+   },
+   {
+    "stem": "Wave_Hip_Hop_Dance_1",
+    "err": 51.68,
+    "how": "from 10.53s",
+    "win": {
+     "err": 51.68,
+     "from": 10.533,
+     "to": 12.733,
+     "of": 16.867
+    },
+    "libTravel": 0.61
+   },
+   {
+    "stem": "Hip_Hop_Dancing_3",
+    "err": 52.36,
+    "how": "from 3.40s",
+    "win": {
+     "err": 52.62,
+     "from": 3.4,
+     "to": 5.6,
+     "of": 17.267
+    },
+    "libTravel": 1.32
+   },
+   {
+    "stem": "Hip_Hop_Dancing_8",
+    "err": 52.36,
+    "how": "from 3.40s",
+    "libTravel": 1.32
+   },
+   {
+    "stem": "Slide_Hip_Hop_Dance",
+    "err": 52.4,
+    "how": "from 7.60s",
+    "libTravel": 1.88
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "katana_idle",
+  "dur": 2.042,
+  "frames": 62,
+  "travel": 0.03,
+  "top": [
+   {
+    "stem": "Great_Sword_Idle",
+    "err": 10.13,
+    "how": "whole x1.00",
+    "libTravel": 0.03
+   },
+   {
+    "stem": "Great_Sword_Idle_3",
+    "err": 11.5,
+    "how": "from 1.67s",
+    "win": {
+     "err": 11.44,
+     "from": 1.7,
+     "to": 3.733,
+     "of": 3.733
+    },
+    "libTravel": 0.12
+   },
+   {
+    "stem": "Zombie_Transition",
+    "err": 15.05,
+    "how": "from 1.13s",
+    "win": {
+     "err": 15.04,
+     "from": 1.067,
+     "to": 3.1,
+     "of": 6.7
+    },
+    "libTravel": 0.24
+   },
+   {
+    "stem": "Using_A_Fax_Machine",
+    "err": 15.36,
+    "how": "from 7.40s",
+    "win": {
+     "err": 15.35,
+     "from": 7.433,
+     "to": 9.467,
+     "of": 16.3
+    },
+    "libTravel": 0.49
+   },
+   {
+    "stem": "Great_Sword_Idle_2",
+    "err": 16.05,
+    "how": "from 1.67s",
+    "libTravel": 0.13
+   },
+   {
+    "stem": "Unarmed_Idle_Looking_Ver_1",
+    "err": 16.43,
+    "how": "from 0.13s",
+    "libTravel": 0.09
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "melee_01",
+  "dur": 2.25,
+  "frames": 69,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Hip_Hop_Dancing",
+    "err": 46.79,
+    "how": "from 7.67s",
+    "win": {
+     "err": 47.39,
+     "from": 7.667,
+     "to": 9.933,
+     "of": 13.8
+    },
+    "libTravel": 0.4
+   },
+   {
+    "stem": "Hip_Hop_Dancing_5",
+    "err": 46.79,
+    "how": "from 7.67s",
+    "win": {
+     "err": 47.39,
+     "from": 7.667,
+     "to": 9.933,
+     "of": 13.8
+    },
+    "libTravel": 0.4
+   },
+   {
+    "stem": "Flying_Knee_Punch_Combo",
+    "err": 47.99,
+    "how": "whole x1.20",
+    "win": {
+     "err": 24.25,
+     "from": 0,
+     "to": 2.267,
+     "of": 2.7
+    },
+    "libTravel": 4.29
+   },
+   {
+    "stem": "Unarmed_Jump",
+    "err": 48.38,
+    "how": "whole x1.05",
+    "win": {
+     "err": 47.69,
+     "from": 0.1,
+     "to": 2.367,
+     "of": 2.367
+    },
+    "libTravel": 0.11
+   },
+   {
+    "stem": "Kneel",
+    "err": 49.11,
+    "how": "from 0.73s",
+    "libTravel": 0.32
+   },
+   {
+    "stem": "Brutal_Assassination",
+    "err": 50.05,
+    "how": "from 0.07s",
+    "libTravel": 0.82
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "melee_02",
+  "dur": 1.583,
+  "frames": 49,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Corkscrew_Kip_Up",
+    "err": 23.77,
+    "how": "from 1.20s",
+    "win": {
+     "err": 20.51,
+     "from": 1.2,
+     "to": 2.8,
+     "of": 2.8
+    },
+    "libTravel": 8.63
+   },
+   {
+    "stem": "Pike_Walk",
+    "err": 62.95,
+    "how": "from 3.40s",
+    "win": {
+     "err": 63.79,
+     "from": 3.367,
+     "to": 4.967,
+     "of": 6.533
+    },
+    "libTravel": 0.67
+   },
+   {
+    "stem": "Start_Plank",
+    "err": 63.41,
+    "how": "from 2.47s",
+    "win": {
+     "err": 65.39,
+     "from": 2.433,
+     "to": 4.033,
+     "of": 4.933
+    },
+    "libTravel": 0.28
+   },
+   {
+    "stem": "Start_Plank_1",
+    "err": 63.41,
+    "how": "from 2.47s",
+    "win": {
+     "err": 65.39,
+     "from": 2.433,
+     "to": 4.033,
+     "of": 4.933
+    },
+    "libTravel": 0.28
+   },
+   {
+    "stem": "Start_Plank_2",
+    "err": 63.41,
+    "how": "from 2.47s",
+    "libTravel": 0.28
+   },
+   {
+    "stem": "Idle_To_Push_Up",
+    "err": 66.12,
+    "how": "from 0.60s",
+    "libTravel": 0.24
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "melee_03",
+  "dur": 1.417,
+  "frames": 43,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Kicking_1",
+    "err": 43.79,
+    "how": "from 0.93s",
+    "win": {
+     "err": 43.8,
+     "from": 0.967,
+     "to": 2.367,
+     "of": 3.433
+    },
+    "libTravel": 2.17
+   },
+   {
+    "stem": "Breakdance_Ending_3",
+    "err": 51.17,
+    "how": "from 1.73s",
+    "win": {
+     "err": 51.7,
+     "from": 1.733,
+     "to": 3.133,
+     "of": 6.433
+    },
+    "libTravel": 1.29
+   },
+   {
+    "stem": "Ninja_Idle",
+    "err": 51.49,
+    "how": "from 6.87s",
+    "win": {
+     "err": 52.06,
+     "from": 6.9,
+     "to": 8.3,
+     "of": 9.2
+    },
+    "libTravel": 0.29
+   },
+   {
+    "stem": "Golf_Putt_Victory",
+    "err": 53.28,
+    "how": "from 6.87s",
+    "win": {
+     "err": 54.21,
+     "from": 6.833,
+     "to": 8.233,
+     "of": 8.367
+    },
+    "libTravel": 1.56
+   },
+   {
+    "stem": "Ninja_Idle_1",
+    "err": 53.79,
+    "how": "from 0.80s",
+    "libTravel": 0.02
+   },
+   {
+    "stem": "Superhuman_Choke_Lift",
+    "err": 54.42,
+    "how": "from 0.00s",
+    "libTravel": 0.23
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "melee_05",
+  "dur": 1.167,
+  "frames": 36,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Flip_Kick",
+    "err": 25.26,
+    "how": "from 0.47s",
+    "win": {
+     "err": 25.3,
+     "from": 0.433,
+     "to": 1.6,
+     "of": 2.833
+    },
+    "libTravel": 4.93
+   },
+   {
+    "stem": "Goalkeeper_Miss",
+    "err": 69.59,
+    "how": "from 0.20s",
+    "win": {
+     "err": 70.61,
+     "from": 0.167,
+     "to": 1.333,
+     "of": 2.967
+    },
+    "libTravel": 0.87
+   },
+   {
+    "stem": "Front_Twist_Flip",
+    "err": 71.35,
+    "how": "from 0.33s",
+    "win": {
+     "err": 71.92,
+     "from": 0.333,
+     "to": 1.5,
+     "of": 2.233
+    },
+    "libTravel": 7.63
+   },
+   {
+    "stem": "Vault_Over_Box",
+    "err": 72.76,
+    "how": "from 0.27s",
+    "win": {
+     "err": 75.41,
+     "from": 0.3,
+     "to": 1.467,
+     "of": 3.567
+    },
+    "libTravel": 3.56
+   },
+   {
+    "stem": "Free_Hang_Hop_Left",
+    "err": 72.78,
+    "how": "from 0.20s",
+    "libTravel": 0.63
+   },
+   {
+    "stem": "Braced_Hang_Hop_Left",
+    "err": 73.04,
+    "how": "from 0.00s",
+    "libTravel": 0.48
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "flying_kick",
+  "dur": 1.542,
+  "frames": 47,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Flying_Kick",
+    "err": 20.33,
+    "how": "whole x0.99",
+    "libTravel": 2.36
+   },
+   {
+    "stem": "Mma_Kick_6",
+    "err": 41.94,
+    "how": "whole x1.06",
+    "win": {
+     "err": 41.38,
+     "from": 0,
+     "to": 1.533,
+     "of": 1.633
+    },
+    "libTravel": 0.33
+   },
+   {
+    "stem": "Roundhouse_Kick",
+    "err": 43.67,
+    "how": "from 0.53s",
+    "win": {
+     "err": 43.96,
+     "from": 0.533,
+     "to": 2.067,
+     "of": 2.167
+    },
+    "libTravel": 0.7
+   },
+   {
+    "stem": "Hit_Reaction_2",
+    "err": 45.26,
+    "how": "from 0.20s",
+    "win": {
+     "err": 44.95,
+     "from": 0.2,
+     "to": 1.733,
+     "of": 2.333
+    },
+    "libTravel": 0.17
+   },
+   {
+    "stem": "Kicking",
+    "err": 46.31,
+    "how": "from 0.67s",
+    "libTravel": 0.25
+   },
+   {
+    "stem": "Goalkeeper_Directing",
+    "err": 46.72,
+    "how": "from 0.87s",
+    "libTravel": 4.17
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "hurricane_kick",
+  "dur": 1.875,
+  "frames": 57,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Hurricane_Kick",
+    "err": 49.04,
+    "how": "whole x1.00",
+    "libTravel": 3.69
+   },
+   {
+    "stem": "Hurricane_Kick_1",
+    "err": 49.04,
+    "how": "whole x1.00",
+    "libTravel": 3.69
+   },
+   {
+    "stem": "Sitting_Thumbs_Up",
+    "err": 70.39,
+    "how": "from 0.00s",
+    "win": {
+     "err": 71.92,
+     "from": 0,
+     "to": 1.867,
+     "of": 3.867
+    },
+    "libTravel": 0.06
+   },
+   {
+    "stem": "Revealing_Dice",
+    "err": 70.52,
+    "how": "from 2.27s",
+    "win": {
+     "err": 71.93,
+     "from": 2.3,
+     "to": 4.167,
+     "of": 4.167
+    },
+    "libTravel": 0.01
+   },
+   {
+    "stem": "Victory_2",
+    "err": 70.98,
+    "how": "from 3.27s",
+    "libTravel": 0
+   },
+   {
+    "stem": "Angry_Gesture_2",
+    "err": 71.62,
+    "how": "from 2.53s",
+    "libTravel": 0.05
+   }
+  ]
+ },
+ {
+  "file": "models/cybergirl2.glb",
+  "clip": "slide_kick",
+  "dur": 1.583,
+  "frames": 49,
+  "travel": 0,
+  "top": [
+   {
+    "stem": "Running_Slide",
+    "err": 20.06,
+    "how": "whole x0.99",
+    "libTravel": 7.19
+   },
+   {
+    "stem": "Mutant_Roaring",
+    "err": 54.13,
+    "how": "from 2.07s",
+    "win": {
+     "err": 54.73,
+     "from": 2.1,
+     "to": 3.7,
+     "of": 5.433
+    },
+    "libTravel": 0.37
+   },
+   {
+    "stem": "Roar",
+    "err": 54.77,
+    "how": "from 2.13s",
+    "win": {
+     "err": 55.55,
+     "from": 2.167,
+     "to": 3.767,
+     "of": 5.433
+    },
+    "libTravel": 0.41
+   },
+   {
+    "stem": "Stumbling",
+    "err": 55.43,
+    "how": "from 2.47s",
+    "win": {
+     "err": 53.81,
+     "from": 2.467,
+     "to": 4.067,
+     "of": 5
+    },
+    "libTravel": 4.35
+   },
+   {
+    "stem": "Fist_Fight_B",
+    "err": 55.44,
+    "how": "from 2.47s",
+    "libTravel": 1.19
+   },
+   {
+    "stem": "Standing_Up",
+    "err": 56.67,
+    "how": "from 1.93s",
+    "libTravel": 0.33
+   }
+  ]
+ }
+]

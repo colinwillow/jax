@@ -1,0 +1,68 @@
+<!doctype html><meta charset="utf-8"><title>identify</title>
+<script type="importmap">{ "imports": { "three": "/jax/vendor/three.module.min.js" } }</script>
+<script type="module">
+// Identify game clips in the Mixamo library BY DATA (tools/mixamo/identify.mjs drives this page; it is served from the folder that holds
+// jax/ and retarget-anims/). Names never decide anything.
+import * as THREE from 'three';
+import { GLTFLoader } from '/jax/vendor/GLTFLoader.js';
+import { DRACOLoader } from '/jax/vendor/DRACOLoader.js';
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('/jax/vendor/draco/'));
+let fbx = null; // FBXLoader only when an .fbx is asked for (THREE_EXAMPLES)
+const load = async url => { if (/\.fbx$/i.test(url)) { if (!fbx) fbx = new (await import('/_f/' + new URLSearchParams(location.search).get('fbx'))).FBXLoader();
+  return new Promise((ok, no) => fbx.load(url, o => ok({ scene: o, animations: o.animations }), undefined, no)); } return new Promise((ok, no) => loader.load(url, ok, undefined, no)); };
+// body segments (joint -> joint) compared as model-space DIRECTIONS: the rig, the proportions and the rest pose (T / A) drop out
+const SEG = [['Hips', 'Spine2'], ['Spine2', 'Neck'], ['Neck', 'Head'], ['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand'],
+  ['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['LeftFoot', 'LeftToeBase'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot'], ['RightFoot', 'RightToeBase'], ['LeftUpLeg', 'RightUpLeg'], ['LeftArm', 'RightArm']];
+const NS = SEG.length, ST = NS * 3 + 1, FPS = 30;
+// MIRROR: Left <-> Right segments, x negated (the side-to-side segments flip their y / z instead)
+const MIR = SEG.map(([a, b]) => { const sw = n => n.replace(/Left|Right/, m => m === 'Left' ? 'Right' : 'Left'); const i = SEG.findIndex(([c, d]) => c === sw(a) && d === sw(b)); return i >= 0 ? [i, 0] : [SEG.indexOf(SEG.find(([c, d]) => c === a && d === b)), 1]; });
+function mirror(S) { const F = new Float32Array(S.F.length);
+  for (let f = 0; f < S.n; f++) { const o = f * ST; for (let s = 0; s < NS; s++) { const [src, lat] = MIR[s], q = o + src * 3;
+    if (lat) { F[o + s * 3] = S.F[q]; F[o + s * 3 + 1] = -S.F[q + 1]; F[o + s * 3 + 2] = -S.F[q + 2]; } else { F[o + s * 3] = -S.F[q]; F[o + s * 3 + 1] = S.F[q + 1]; F[o + s * 3 + 2] = S.F[q + 2]; } }
+    F[o + NS * 3] = S.F[o + NS * 3]; }
+  return { ...S, F }; }
+function sig(scene, clip) {
+  const by = {}; scene.traverse(o => { const m = o.name.match(/mixamorig[:_]?(\w+)$/); if (m && !by[m[1]]) by[m[1]] = o; });
+  for (const [a, b] of SEG) if (!by[a] || !by[b]) return null;
+  scene.position.set(0, 0, 0); scene.rotation.set(0, 0, 0); scene.scale.set(1, 1, 1); scene.updateMatrixWorld(true);
+  const P = n => by[n].getWorldPosition(new THREE.Vector3());
+  const ground = Math.min(P('LeftFoot').y, P('RightFoot').y), legLen = P('Hips').y - ground; // in the rest pose
+  const tracks = clip.tracks.filter(t => !/\.scale$/.test(t.name) && (!/\.position$/.test(t.name) || /Hips\.position$/.test(t.name)));
+  const mx = new THREE.AnimationMixer(scene), a = mx.clipAction(new THREE.AnimationClip(clip.name, clip.duration, tracks)); a.play();
+  const n = Math.max(2, Math.round(clip.duration * FPS) + 1), F = new Float32Array(n * ST); let h0 = null, travel = 0;
+  for (let f = 0; f < n; f++) { mx.setTime(Math.min(clip.duration, f / FPS)); scene.updateMatrixWorld(true);
+    for (let s = 0; s < NS; s++) { const d = P(SEG[s][1]).sub(P(SEG[s][0])).normalize(); F[f * ST + s * 3] = d.x; F[f * ST + s * 3 + 1] = d.y; F[f * ST + s * 3 + 2] = d.z; }
+    F[f * ST + NS * 3] = (P('Hips').y - ground) / legLen; const h = P('Hips'); if (!h0) h0 = h; travel = Math.max(travel, Math.hypot(h.x - h0.x, h.z - h0.z) / legLen); }
+  mx.stopAllAction(); mx.uncacheRoot(scene);
+  return { n, F, dur: clip.duration, travel: +travel.toFixed(2) };
+}
+// mean error (degrees per segment + 60 x the hip-height ratio difference) of own frames i against lib frames map(i)
+function cmp(A, B, map, step) { let s = 0, c = 0;
+  for (let i = 0; i < A.n; i += step) { const j = map(i); if (j < 0 || j >= B.n) continue; const a = i * ST, b = j * ST; let e = 0;
+    for (let k = 0; k < NS; k++) { const d = A.F[a + k * 3] * B.F[b + k * 3] + A.F[a + k * 3 + 1] * B.F[b + k * 3 + 1] + A.F[a + k * 3 + 2] * B.F[b + k * 3 + 2]; e += Math.acos(Math.max(-1, Math.min(1, d))); }
+    s += e / NS * 57.3 + 60 * Math.abs(A.F[a + NS * 3] - B.F[b + NS * 3]); c++; }
+  return c ? s / c : 1e9; }
+window.run = async ({ lib, games, step = 2 }) => {
+  const own = [];
+  for (const g of games) { let G; try { G = await load(g.url); } catch (x) { console.log('ZID FAILED ' + g.url + ' ' + x.message); continue; } for (const c of G.animations) { if (g.only && !g.only.includes(c.name)) continue; let S = sig(G.scene, c); if (S && g.mirror) S = mirror(S); if (S) own.push({ file: g.url, clip: (g.name || c.name) + (g.mirror ? '!m' : ''), S }); } }
+  const L = []; let i = 0; const todo = lib.slice();
+  const work = async () => { while (todo.length) { const e = todo.shift(); try { const G = await load('/retarget-anims/library/clips/' + e.stem + '.glb'); const S = sig(G.scene, G.animations[0]); if (S) L.push({ e, S }); } catch (x) {} if (++i % 200 === 0) console.log('LIB ' + i); } };
+  await Promise.all(Array.from({ length: 8 }, work));
+  const out = [];
+  for (const o of own) { const A = o.S, res = [];
+    for (const { e, S: B } of L) {
+      const r = B.dur / Math.max(1e-3, A.dur);
+      if (r > .8 && r < 1.25) res.push({ stem: e.stem, err: cmp(A, B, i => Math.round(i * (B.n - 1) / Math.max(1, A.n - 1)), step), how: 'whole x' + r.toFixed(2) });
+      else if (r >= 1.25 && r < 8 && A.n >= 6) { let m = 1e9, mo = 0; for (let k = 0; k + A.n <= B.n; k += 2) { const s = cmp(A, B, i => i + k, step * 2); if (s < m) { m = s; mo = k; } } res.push({ stem: e.stem, err: m, how: 'from ' + (mo / FPS).toFixed(2) + 's' }); }
+    }
+    res.sort((a, b) => a.err - b.err);
+    for (const x of res.slice(0, 4)) { const B = L.find(l => l.e.stem === x.stem).S; if (B.n <= A.n) continue; let m = 1e9, mo = 0;
+      for (let k = 0; k + A.n <= B.n; k++) { const s = cmp(A, B, i => i + k, 1); if (s < m) { m = s; mo = k; } }
+      x.win = { err: +m.toFixed(2), from: +(mo / FPS).toFixed(3), to: +((mo + A.n - 1) / FPS).toFixed(3), of: +B.dur.toFixed(3) }; x.libTravel = B.travel; }
+    out.push({ file: o.file, clip: o.clip, dur: +A.dur.toFixed(3), frames: A.n, travel: A.travel, top: res.slice(0, 6).map(x => ({ ...x, err: +x.err.toFixed(2), libTravel: x.libTravel ?? L.find(l => l.e.stem === x.stem).S.travel })) });
+    console.log('ZID ' + o.clip + ' ' + res.slice(0, 2).map(x => x.stem + ' ' + x.err.toFixed(1)).join(' | '));
+  }
+  return out;
+};
+window.ready = 1;
+</script>
