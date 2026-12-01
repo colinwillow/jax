@@ -641,3 +641,24 @@ const DBG = window.JAX = { mtnInfo: () => mtnL.flatMap((g, li) => g.children.map
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
 Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFlyer(x, z) { const P = player, a = P.yaw; return spawnFlyer(x ?? P.pos.x + Math.sin(a) * 6, z ?? P.pos.z + Math.cos(a) * 6); } }); // (build 206) debug: a flyer 6 m ahead of her
+// WHAT IS THIS? (build 273, his: "we still never fixed those little black lines in the background -- I'm pretty sure they're coming from an object
+// back there"): a perf-panel button arms ONE tap; that tap (eaten, it doesn't shoot or turn) raycasts a small fan of rays round the pixel through
+// EVERYTHING in the scene (hidden objects too -- raycasting ignores .visible) and lists the nearest hits: name / type, parents, material, colour,
+// distance, whether it is shown. Tap a black dash, read the culprit off the panel.
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); b.textContent = 'WHAT IS THIS? (tap it)'; row.insertBefore(b, row.firstChild); let armed = false;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); armed = true; b.textContent = 'NOW TAP THE THING ON SCREEN'; });
+    const rc = new THREE.Raycaster(); rc.params.Line.threshold = 1.5; rc.params.Points.threshold = 1.5; rc.far = 2000; const nd = new THREE.Vector2();
+    const desc = o => { const m = [].concat(o.material || [])[0]; const nm = o.name || o.type; let p = o.parent, chain = []; for (let k = 0; k < 3 && p && p !== scene; k++, p = p.parent) chain.push(p.name || p.type);
+      let shown = true; for (let q = o; q; q = q.parent) if (!q.visible) { shown = false; break; }
+      const col = m && m.color ? '#' + m.color.getHexString() : (m && m.uniforms && m.uniforms.uCol ? '#' + m.uniforms.uCol.value.getHexString() : '');
+      return `${nm}${chain.length ? ' < ' + chain.join(' < ') : ''} · ${m ? m.type : 'no mat'} ${col}${m && m.transparent ? ' op' + (+m.opacity).toFixed(2) : ''}${shown ? '' : ' · HIDDEN'}`; };
+    addEventListener('pointerdown', e => { if (!armed || e.target === b) return; armed = false; e.preventDefault(); e.stopPropagation(); b.textContent = 'WHAT IS THIS? (tap it)';
+      const seen = new Map();
+      for (const [dx, dy] of [[0, 0], [-6, 0], [6, 0], [0, -6], [0, 6], [-12, 0], [12, 0], [0, -3], [0, 3]]) {
+        nd.set(((e.clientX + dx) / innerWidth) * 2 - 1, -((e.clientY + dy) / innerHeight) * 2 + 1); rc.setFromCamera(nd, camera);
+        for (const h of rc.intersectObject(scene, true)) { const k = h.object.uuid; if (!seen.has(k) || seen.get(k).distance > h.distance) seen.set(k, h); } }
+      const hits = [...seen.values()].sort((a, c) => a.distance - c.distance).slice(0, 6);
+      const txt = hits.length ? hits.map(h => `${h.distance.toFixed(0)} m · ${desc(h.object)}`).join('<br>') : 'nothing in the scene there (so it is the sky / a post effect / the page)';
+      console.log('[what is this]', hits.map(h => [h.distance, h.object]));
+      if (PERF.el) { PERF.el.innerHTML = '<b>WHAT IS THIS?</b><br>' + txt; PERF.hold = 20000; } }, true); } }
