@@ -13,7 +13,38 @@
 //     POWERED (a halo, a swell, the banner) -- the hook for the next slice (the cube explodes, she flies to the next one).
 //   * FLYERS start over the top face and follow her round the cube (each flies in the frame of the face under it: 04b flyFramed, build 234).
 const CZ = { g: .72, /* (build 263) .6 made every jump 4 m: now ~3.3 m, floaty but controlled */ on: /[?&](zone=cube|sb=puzzles)\b/.test(location.search), bare: /[?&]sb=puzzles\b/.test(location.search), /* (puzzle kit) ?sb=puzzles: the cube, faces bare (05h) */ c: new THREE.Vector3(0, 300, 0), h: 20, r: +((location.search.match(/[?&]cuber=([\d.]+)/) || [])[1] || 2), /* (build 297) the ROUNDED edges' radius (00b gravRC); ?cuber=3 to try another */ built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
-const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0' }, { n: [-1, 0, 0], col: '#36f4ff' }, { n: [0, 1, 0], col: '#9a5cff' }, { n: [0, -1, 0], col: '#ffb030' }, { n: [0, 0, 1], col: '#7dff5a' }, { n: [0, 0, -1], col: '#ff6a5a' }];
+// (build 321, his: "I hate the colour of the ground on the cube -- primary, ugly; closer to [the ruins panorama]: cyan, magenta, violet -- and TEXTURE it,
+// everything should be PAINTED") each face: a stone tone from images/reference/palette_ruins.jpg (base / light / dark) + its glow accent (col: the switch,
+// the rim bars, the seams). Painted in code (czPaint): no texture files.
+const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0', base: '#3a2160', lite: '#8a4cb8', dark: '#1c1030' }, { n: [-1, 0, 0], col: '#36f4ff', base: '#251839', lite: '#503a84', dark: '#120b20' },
+  { n: [0, 1, 0], col: '#36f4ff', base: '#422560', lite: '#9a3cab', dark: '#1e1130' }, { n: [0, -1, 0], col: '#ff3ab0', base: '#2c2551', lite: '#4b549e', dark: '#141028' },
+  { n: [0, 0, 1], col: '#c070ff', base: '#4a1f55', lite: '#9d54c2', dark: '#200c28' }, { n: [0, 0, -1], col: '#4ff0e0', base: '#1f2a4a', lite: '#4b6a9e', dark: '#0e1426' }];
+// THE PAINTED FACE (build 321): a 1024 px tile (8 m: repeated 5x across a face) of carved stone SLABS (a 4 x 4 staggered course, 2 m each) -- every slab
+// its own tone, laid in with soft BRUSH STROKES (lit from the top-left, shaded bottom-right), worn speckle, CRACKS (a few of them glowing), and the
+// seams between slabs dark with a cyan / magenta glow line along some of them. Drawn wrapped, so it tiles with no seam.
+function czPaint(F) { const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), R = Math.random, S = N / 4;
+  const mix = (a, b, t) => { const A = new THREE.Color(a), B = new THREE.Color(b); return '#' + A.lerp(B, t).getHexString(); };
+  const wrap = fn => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
+  g.fillStyle = F.dark; g.fillRect(0, 0, N, N);
+  const slabs = []; for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) slabs.push([q * S + (r % 2) * S / 2, r * S]);
+  for (const [x0, y0] of slabs) { const gap = 7, x = x0 + gap, y = y0 + gap, w = S - 2 * gap, h = S - 2 * gap, tone = R();
+    wrap(() => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+      g.fillStyle = mix(F.base, F.lite, tone * .5); g.fillRect(x, y, w, h);
+      for (let k = 0; k < 140; k++) { const px = x + R() * w, py = y + R() * h, lt = (1 - (px - x) / w) * .5 + (1 - (py - y) / h) * .5; /* lit top-left */
+        g.globalAlpha = .12 + R() * .22; const z = R(); g.fillStyle = z < .07 ? mix(F.lite, '#ff5ac8', .6) : z < .5 ? mix(F.base, F.lite, .2 + lt * 1.1) : mix(F.base, F.dark, (1 - lt) * .9);
+        g.beginPath(); g.ellipse(px, py, 22 + R() * 60, 5 + R() * 12, (R() - .5) * .9, 0, 6.283); g.fill(); }
+      g.globalAlpha = .5; g.fillStyle = mix(F.lite, '#ffffff', .25); g.fillRect(x, y, w, 3); g.fillRect(x, y, 3, h);     /* a lit lip on the carved edge */
+      g.fillStyle = F.dark; g.fillRect(x, y + h - 4, w, 4); g.fillRect(x + w - 4, y, 4, h);
+      for (let k = 0; k < 160; k++) { g.globalAlpha = .1 + R() * .2; g.fillStyle = R() < .5 ? F.dark : F.lite; g.fillRect(x + R() * w, y + R() * h, 1 + R() * 3, 1 + R() * 3); } /* wear */
+      g.restore(); }); }
+  for (let k = 0; k < 7; k++) { const glow = k < 2; let px = R() * N, py = R() * N, a = R() * 6.283; const pts = [[px, py]];   /* cracks */
+    for (let s = 0; s < 6 + R() * 8; s++) { a += (R() - .5) * 1.2; px += Math.cos(a) * (10 + R() * 22); py += Math.sin(a) * (10 + R() * 22); pts.push([px, py]); }
+    wrap(() => { g.globalAlpha = glow ? .9 : .7; g.strokeStyle = glow ? F.col : F.dark; g.lineWidth = glow ? 2 : 2.5; g.shadowColor = F.col; g.shadowBlur = glow ? 10 : 0;
+      g.beginPath(); pts.forEach(([u, v], i) => i ? g.lineTo(u, v) : g.moveTo(u, v)); g.stroke(); g.shadowBlur = 0; }); }
+  wrap(() => { g.globalAlpha = .55; g.strokeStyle = F.col; g.lineWidth = 2; g.shadowColor = F.col; g.shadowBlur = 8;   /* glowing seams, some of them */
+    for (const [x0, y0] of slabs) { if (R() < .45) { g.beginPath(); g.moveTo(x0, y0 + 2); g.lineTo(x0 + S, y0 + 2); g.stroke(); } if (R() < .35) { g.beginPath(); g.moveTo(x0 + 2, y0); g.lineTo(x0 + 2, y0 + S); g.stroke(); } }
+    g.shadowBlur = 0; });
+  g.globalAlpha = 1; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5); t.anisotropy = 8; return t; }
 // each face's frame: x = tx, y = the face normal, z = tz (right-handed), so a face's playground is written once in (i, j, k) cells
 const CZFR = CZFACES.map(f => { const n = new THREE.Vector3(...f.n), tx = Math.abs(n.y) > .5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0); return { n, tx, tz: new THREE.Vector3().crossVectors(tx, n) }; });
 function czWorld(F, x, y, z, out = new THREE.Vector3()) { return out.copy(CZ.c).addScaledVector(F.tx, x).addScaledVector(F.n, CZ.h + y).addScaledVector(F.tz, z); }
@@ -25,12 +56,8 @@ function czFloat(k) { CZ.float = k; const F = CZFLOAT[k]; CZ.g = F.g; GF.rc.lift
   if (CZ.floatBtn) CZ.floatBtn.textContent = 'CUBE FLOAT ' + k; try { localStorage.setItem('jax.cubeFloat', k); } catch (e) {} }
 // ---- the body (built once; the cells are rebuilt with every buildLevel)
 function czBody() {
-  const H = CZ.h, c = CZ.c, tex = col => { const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = '#1a1426'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * 512, Math.random() * 512, 3 + Math.random() * 18, 3 + Math.random() * 18); }
-    g.strokeStyle = col; g.globalAlpha = .55; g.lineWidth = 3; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
-    g.globalAlpha = 1; g.lineWidth = 10; g.strokeRect(5, 5, 502, 502);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5); t.anisotropy = 8; return t; };
-  CZ.mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: tex(f.col), roughness: .75, metalness: .15, emissive: new THREE.Color(f.col), emissiveIntensity: .06 }));
+  const H = CZ.h, c = CZ.c;
+  CZ.mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: czPaint(f), roughness: .85, metalness: .05, emissive: new THREE.Color(f.base), emissiveIntensity: .25 }));
   const body = new THREE.Mesh(czRoundBox(H, CZ.r), CZ.mats); body.position.copy(c); body.receiveShadow = true; scene.add(body); CZ.body = body;
   STATIC.push({ min: c.clone().subScalar(H), max: c.clone().addScalar(H), m: null, cz: 1 });
   PJCZ.value.set(c.x, c.y, c.z, H); // the PJ block paint: 'up' = the face each block stands on (01_world pjMat)
