@@ -47,7 +47,7 @@ function update(dt) {
   readInput();
   if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player; P.dtLast = dt;
-  gravTick(dt, P); // (build 224) the gravity field: turns the smoothed up + carries her velocity round with it. FLAT (today's game): returns at once
+  gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
   camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
@@ -227,11 +227,11 @@ function update(dt) {
     P.fireCd = GD.cd; P.recoil = GD.kick; P.downT = DOWN.pose; gdo.updateMatrixWorld(true);
     muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gdo.matrixWorld);
     if (gdo !== pistolL && muzzleFlash.parent !== gdo) gdo.add(muzzleFlash);
-    fireBullet(muzzle, new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize(), GD); pads.R.pend = null;
+    fireBullet(muzzle, gravDir(new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize()), GD); pads.R.pend = null;
   } else if (input.downShot && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
     P.fireCd = DOWN.cd; P.recoil = 1; P.downT = DOWN.pose;
     muzzle.set(P.pos.x + Math.sin(P.yaw) * .2, P.pos.y + .5, P.pos.z + Math.cos(P.yaw) * .2);
-    fireRocket(muzzle, new THREE.Vector3(0, -1, 0), DOWN.launch); pads.R.pend = null; // the held-down shot is not also a pickaxe flick
+    fireRocket(gravPt(muzzle), gravDir(new THREE.Vector3(0, -1, 0)), DOWN.launch); pads.R.pend = null; // the held-down shot is not also a pickaxe flick
     P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
   }
   P.downT = Math.max(0, (P.downT || 0) - dt);
@@ -239,22 +239,22 @@ function update(dt) {
   const GN = GUNS[weapon()], gobj = isPis() ? (dualL ? pistolL : pistol) : LONG[weapon()] && longGun; // (build 61: the auto rifle's muzzle was turned twice -- shots came from beside it)
   if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
     P.fireCd = GN.cd; P.recoil = GN.kick;
-    tpsSnap(P); const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
     gobj.updateMatrixWorld(true); muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld);
     // the flash rides the gun that fired (its barrel runs along -X in the joint frame, like the pistol's)
     if (gobj !== pistolL && muzzleFlash.parent !== gobj) gobj.add(muzzleFlash); /* the left dual gun keeps its own flash */
     if (isPis()) muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
-    if (TPS.on && TPS.tgt) dir.subVectors(TPS.tgt, muzzle).normalize(); else aimY(muzzle, dir); // (build 187) gamepad / mouse: straight at the crosshair's point
+    if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else aimY(muzzle, dir); // (build 187) gamepad / mouse: straight at the crosshair's point
     if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
     { const keepR = flashT; fireBullet(muzzle, dir, GN); if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
     if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) {
     P.fireCd = .42; P.recoil = 1;
-    tpsSnap(P); const dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld);
-    if (TPS.on && TPS.tgt) dir.subVectors(TPS.tgt, muzzle).normalize(); else aimY(muzzle, dir); // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
+    if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else aimY(muzzle, dir); // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
     fireRocket(muzzle, dir);
     P.vel.addScaledVector(dir, -1.5);
   }
@@ -410,8 +410,9 @@ function update(dt) {
       camera.lookAt(cx + back * Math.tan(a), sy + SELW.lookY, 0); }
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
+  gravOut(P); // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
   timeTick(dt);
-  sun.position.copy(P.pos).add(TIME.sunOff); sun.target.position.copy(P.pos);
+  sun.position.copy(P.pos).add(gravDirV(TIME.sunOff)); sun.target.position.copy(P.pos);
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);

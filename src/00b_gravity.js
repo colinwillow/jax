@@ -43,19 +43,62 @@ function gravSet(kind, o = {}, at = null) {
   if (o.c) (GF.kind === 'sphere' ? GF.sphere : GF.cube).c.copy(o.c); if (o.h) GF.cube.h = o.h; if (o.planes) Object.assign(GF.planes, o.planes);
   if (o.inv !== undefined) GF.inv = !!o.inv; if (o.g) GF.g = o.g;
   if (at) gravUp(at, GF.up); else GF.up.set(0, 1, 0);
-  GF.want.copy(GF.up); GF.q.identity(); gravFrame(GF.up, GF.frame); }
-// once a frame, before the player moves: turn the smoothed up toward the field's, carry the registered tangents by the same rotation.
-// FLAT: returns at once -- nothing in the game changes.
+  GF.want.copy(GF.up); GF.q.identity(); gravFrame(GF.up, GF.frame);
+  if (GF.kind !== 'flat') { snapQ(GF.Qd.copy(GF.frame)); GF.Qv.copy(GF.Qd); } else { GF.Qd.identity(); GF.Qv.identity(); GFROOT.matrix.identity(); GFROOT.matrixWorldNeedsUpdate = true; }
+  if (at) gfL(at, GF.L);
+  gfL(camera.position, GF.camP); GF.camQ.copy(GF.Qd).invert().multiply(camera.quaternion); }
+// ---- STEP 2 (build 226): HER CONTROLLER IN THE LOCAL UP. The game's own player code (07_player / 10_update: run, jump, flips, dodge, melee,
+// weapons, the camera) is written for +Y up. In any other field it runs UNCHANGED in the LOCAL FRAME of where she stands:
+//   * GF.Qd -- the DISCRETE frame (for an axis field a signed permutation, exact): local = Qd^-1 (world - c) - (0, h, 0), so the face she is on is
+//     the plane y = 0 (the game's own floor) and +Y is its up. Crossing to a new face Qd turns by the same 90 deg as the up (Qd = T Qd): her local
+//     velocity, yaw and camera yaw stay exactly as they were -- the parallel transport -- and only her local POSITION is re-expressed.
+//   * gravTick (top of update): world -> local for her, the camera back to its local pose; GF.local = true -- the world queries she makes
+//     (overlaps, cellAt, groundUnder / floorBelow) map local <-> world while it is on. gravOut (after the camera): back to world, GF.local = false.
+//   * THE VIEW: her model (root, under GFROOT) and the camera are drawn through F = T(her world pos) * Qv * T(-her local pos): pivoted on her, with
+//     Qv a SMOOTHED copy of Qd -- going over an edge the camera and her body roll round in ~.2 s while the physics turned at once.
+// FLAT: Qd = Qv = identity, gravTick / gravOut return at once, GFROOT stays the identity -- the game exactly as before.
+Object.assign(GF, { Qd: new THREE.Quaternion(), Qv: new THREE.Quaternion(), local: false, L: new THREE.Vector3(), camP: new THREE.Vector3(), camQ: new THREE.Quaternion(), viewRate: 8 });
+const GFROOT = new THREE.Group(); GFROOT.matrixAutoUpdate = false; scene.add(GFROOT); // her body hangs here (identity in FLAT)
+const _gw = new THREE.Vector3(), _gw2 = new THREE.Vector3(), _gqi = new THREE.Quaternion(), _gF = new THREE.Matrix4(), _gT = new THREE.Matrix4(), _gs = new THREE.Vector3(1, 1, 1);
+const gfH = () => GF.kind === 'cube' ? GF.cube.h : 0, gfC = () => GF.kind === 'cube' ? GF.cube.c : GF.kind === 'sphere' ? GF.sphere.c : _gzero;
+const _gzero = new THREE.Vector3();
+function gfW(L, out = new THREE.Vector3()) { return out.copy(L).setY(L.y + gfH()).applyQuaternion(GF.Qd).add(gfC()); }        // local point -> world
+function gfL(W, out = new THREE.Vector3()) { out.copy(W).sub(gfC()).applyQuaternion(_gqi.copy(GF.Qd).invert()); out.y -= gfH(); return out; } // world -> local
+function gravPt(v) { return GF.local ? gfW(v, new THREE.Vector3()) : v; }         // a point she computed, as the world needs it
+function gravDir(d) { if (GF.kind !== 'flat') d.applyQuaternion(GF.Qd); return d; } // a direction she computed (local), into the world
+function gravDirV(v) { return GF.kind === 'flat' ? v : _gw2.copy(v).applyQuaternion(GF.Qv); } // a world offset that should follow her up (the sun)
+function snapQ(q) { _gm.makeRotationFromQuaternion(q); const e = _gm.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] = Math.round(e[i]); return q.setFromRotationMatrix(_gm); }
+// the world queries, local while GF.local: a box / point / column goes out to the world and the answer comes back
+function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false;
+  gfW(_gw.set(a, b, c), _gw); gfW(_gw2.set(d, e, f), _gw2);
+  fn(Math.min(_gw.x, _gw2.x), Math.min(_gw.y, _gw2.y), Math.min(_gw.z, _gw2.z), Math.max(_gw.x, _gw2.x), Math.max(_gw.y, _gw2.y), Math.max(_gw.z, _gw2.z), out);
+  for (let o = 0; o < out.length; o += 6) { gfL(_gw.set(out[o], out[o + 1], out[o + 2]), _gw); gfL(_gw2.set(out[o + 3], out[o + 4], out[o + 5]), _gw2);
+    out[o] = Math.min(_gw.x, _gw2.x); out[o + 1] = Math.min(_gw.y, _gw2.y); out[o + 2] = Math.min(_gw.z, _gw2.z); out[o + 3] = Math.max(_gw.x, _gw2.x); out[o + 4] = Math.max(_gw.y, _gw2.y); out[o + 5] = Math.max(_gw.z, _gw2.z); }
+  GF.local = true; return out; }
+const _gOV = [];
+function gravFloor(x, z, y) { overlaps(x - .02, y - 40, z - .02, x + .02, y + .3, z + .02, _gOV); let top = 0; for (let o = 0; o < _gOV.length; o += 6) if (_gOV[o + 4] <= y + .3) top = Math.max(top, _gOV[o + 4]); return top; }
+function gravCellAt(x, y, z) { gfW(_gw.set(x, y, z), _gw); return cells.get(key(Math.floor(_gw.x / CELL), Math.floor(_gw.y / CELL), Math.floor(_gw.z / CELL))); }
+// top of update(): her (world) state into the local frame of the face she is over
 function gravTick(dt, P) {
   if (GF.kind === 'flat') return;
-  gravUp(P.pos, GF.want);
-  const old = _gv.copy(GF.up);
-  GF.up.lerp(GF.want, 1 - Math.exp(-GF.rate * dt));
-  if (GF.up.lengthSq() < 1e-6) GF.up.copy(GF.want); // (exactly opposite: no halfway -- take the new up)
-  GF.up.normalize();
-  GF.q.setFromUnitVectors(old, GF.up);
-  P.vel.applyQuaternion(GF.q);
-  for (const c of GF.carry) { c.v.applyQuaternion(GF.q); if (c.tangent) { c.v.addScaledVector(GF.up, -c.v.dot(GF.up)); if (c.v.lengthSq() > 1e-8) c.v.normalize(); } }
-  gravFrame(GF.up, GF.frame);
+  gravUp(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
+  if (GF.want.dot(_gv) < .5) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); } // over an edge: the frame turns with the up
+  const L0 = _gw.copy(GF.L);
+  gfL(P.pos, P.pos); P.vel.applyQuaternion(_gqi.copy(GF.Qd).invert());
+  const shift = _gw.subVectors(P.pos, L0);                     // (non-zero only when her local position was re-expressed, or the world moved her)
+  { camLook.add(shift); camPos.add(shift); if (TPS.look) TPS.look.add(shift); }
+  camera.position.copy(GF.camP).add(shift); camera.quaternion.copy(GF.camQ); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
+  GF.Qv.slerp(GF.Qd, 1 - Math.exp(-GF.viewRate * dt)); GF.up.set(0, 1, 0).applyQuaternion(GF.Qv);
+  GF.local = true;
 }
-// (the ?grav= test switch arrives with step 2, once the player and camera read GF.up -- before that a turned field would only spin her velocity)
+// after the camera is placed: her state back to the world; the view (her body + the camera) drawn through F
+function gravOut(P) {
+  if (GF.kind === 'flat') return;
+  GF.L.copy(P.pos); const W = gfW(P.pos, _gw2);
+  _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qv)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z));
+  GFROOT.matrix.copy(_gF); GFROOT.matrixWorldNeedsUpdate = true;
+  GF.camP.copy(camera.position); GF.camQ.copy(camera.quaternion);
+  camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qv); camera.up.set(0, 1, 0).applyQuaternion(GF.Qv); camera.updateMatrixWorld();
+  P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
+}
+window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)

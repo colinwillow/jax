@@ -21,6 +21,7 @@ function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = nul
 }
 const _e = new THREE.Euler(), _dq = new THREE.Quaternion();
 function groundUnder(x, z, y) { // highest solid top at or below y (static boxes + ground)
+  if (GF.local) return gravFloor(x, z, y); // (build 226) in her local frame: the top under her along her own down
   let top = 0;
   for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);
   return top;

@@ -12,10 +12,11 @@ const DODGE = { v: 18, floor: .45 };
 // hard DRAG; in the air the push is weaker and the body keeps its momentum. Falling is heavier than rising (snappy arcs, no float);
 // a jump pressed just before landing is kept (BUFFER), and a jump just after running off an edge still counts (COYOTE).
 const MV = { acc: 46, drag: 52, push0: .45, pushT: .18, grip: 18, airAcc: 16, airDrag: 1.2, fallK: 1.35, buffer: .13, coyote: .12, face: 18, faceRun: 13 };
-const root = new THREE.Group(); scene.add(root);
+const root = new THREE.Group(); GFROOT.add(root); // (build 226) under the gravity field's view node: the identity in FLAT
 
 // solids overlapping an AABB: static boxes + voxel cells
 function overlaps(minx, miny, minz, maxx, maxy, maxz, out) {
+  if (GF.local) return gravOverlaps(minx, miny, minz, maxx, maxy, maxz, out, overlaps); // (build 226) her local frame: the box goes out to the world, the hits come back
   out.length = 0;
   for (const b of STATIC) if (maxx > b.min.x && minx < b.max.x && maxy > b.min.y && miny < b.max.y && maxz > b.min.z && minz < b.max.z) out.push(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z);
   const i0 = Math.floor(minx / CELL), i1 = Math.floor((maxx - 1e-6) / CELL), j0 = Math.max(0, Math.floor(miny / CELL)), j1 = Math.floor((maxy - 1e-6) / CELL);
