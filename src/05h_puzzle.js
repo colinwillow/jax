@@ -1,0 +1,236 @@
+// ---------------------------------------------------------------- THE PUZZLE KIT (PUZZLES.md 1, 4, 5; sandbox ?sb=puzzles -- the cube zone, faces bare)
+// His ask: "Zelda-style puzzles, push this over here, drop this down there, the Mario games' simple puzzles... a cubic world seems like a lot of
+// opportunity." A PUZZLE IS A TABLE ROW (PZDEF): its pieces + what drives what. The pieces, one shape = one meaning:
+//   BOX     an amber banded crate on the 1 m VOXEL lattice (the centipede's: 2 x 2 x 2 cells, world-aligned). Walk into it and keep walking: a shove,
+//           it slides ONE voxel. Over nothing it FALLS along its own face's down; pushed off a CUBE EDGE it ROLLS ROUND the edge onto the next face
+//           (the centipede's convex-corner rule: p + d - u, up = d) and lands there with weight -- a thud, dust, a squash. Shoot it 3x: back home.
+//   PLATE   a square pad on any face: pressed by her or a box, it sinks and lights.
+//   SWITCH  the cube switch's silhouette (a ring round a core on a post): shoot it or hit it -- red -> cyan. latch / toggle.
+//   CAGE    bars round a reward (or a GATE: a row of bars across a way): driven by an input, the bars sink into the floor while it is on.
+//   WIRE    the hive conduit look (a sheath with neon lips, a collar at each bend): dim while its input is off, cyan + travelling pulses when on.
+//   TIMER   holds its input on for s seconds after it drops (a ring of lamps drains round it).
+//   BEACON  each puzzle's lamp post at its start: dark until it is solved, then a light + a beam you can see from the other faces.
+// SOLVED (the row's win()): the beacon lights, a jingle, a short camera CUT-AWAY to what opened (Mario style) -- no text.
+// Debug: JAX.puzzle.reset(n), .solve(n), .info(), .go(n) (put her at its start).
+const PZ = { sb: /[?&]sb=puzzles\b/.test(location.search), built: false, live: [], cut: null, entered: false, g: 28 * .6, push: .14, slide: .26, tumble: .5, boxHits: 3 };
+if (PZ.sb) { CEN.count = 0; CZ.flyers = 0; } /* the sandbox is calm: no wandering centipedes / flyers (puzzle 2 brings its own) */
+const _pzA = new THREE.Vector3(), _pzB = new THREE.Vector3(), _pzC = new THREE.Vector3(), _pzD = new THREE.Vector3(), _pzQ = new THREE.Quaternion(), _pzQ2 = new THREE.Quaternion();
+const PZAX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(a => new THREE.Vector3(...a));
+// ---- face coords: (x, z) metres across face f from its centre, y metres up off it (CZFR: x = tx, up = n, z = tz)
+function pzW(f, x, z, y = 0, out = new THREE.Vector3()) { return czWorld(CZFR[f], x, y, z, out); }
+function pzVox(f, i, k, j = 0) { return pzW(f, i + .5, k + .5, j + .5).floor(); }         // the voxel [i, k] on face f, j up
+const pzC = (v, out = new THREE.Vector3()) => out.set(v.x + .5, v.y + .5, v.z + .5);       // a voxel's centre
+const pzFrame = (u, out = new THREE.Quaternion()) => gravFrame(u, out);                    // a frame whose Y is u (exact for an axis)
+// ---- the materials (made once; one look per meaning, readable day / dream / night: the lights are unlit HDR colours)
+const PZM = {
+  box: new THREE.MeshStandardMaterial({ color: 0x9a7444, roughness: .55, metalness: .35, emissive: 0x2a1404 }),
+  boxBand: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 1.35, .22), toneMapped: false }),
+  metal: new THREE.MeshStandardMaterial({ color: 0x4c4858, roughness: .4, metalness: .75 }),
+  off: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .2, .16), toneMapped: false }),
+  on: new THREE.MeshBasicMaterial({ color: new THREE.Color(.45, 2.6, 2.2), toneMapped: false }),
+  wireOff: new THREE.MeshBasicMaterial({ color: new THREE.Color(.16, .42, .4), toneMapped: false }),
+  bar: new THREE.MeshStandardMaterial({ color: 0x8c8aa0, roughness: .3, metalness: .9, emissive: 0x101018 }),
+  gold: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, .5), toneMapped: false }),
+  beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.6, 1.4), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }),
+};
+const PZG = {
+  box: new THREE.BoxGeometry(.94, .94, .94),
+  band: mergeGeometries([0, 1, 2].flatMap(ax => [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => { const g = new THREE.BoxGeometry(ax === 0 ? 1.02 : .11, ax === 1 ? 1.02 : .11, ax === 2 ? 1.02 : .11);
+    const o = [a * .47, b * .47]; g.translate(ax === 0 ? 0 : o[0], ax === 1 ? 0 : ax === 0 ? o[0] : o[1], ax === 2 ? 0 : o[1]); g.deleteAttribute('uv'); return g; }))), /* the 12 edges: the same from every side */
+  padBase: new THREE.BoxGeometry(.98, .1, .98).translate(0, .05, 0), pad: new THREE.BoxGeometry(.74, .08, .74).translate(0, .04, 0),
+  padRim: mergeGeometries([[0, .44, .9, .05], [0, -.44, .9, .05], [.44, 0, .05, .9], [-.44, 0, .05, .9]].map(([x, z, w, d]) => { const g = new THREE.BoxGeometry(w, .03, d); g.translate(x, .11, z); g.deleteAttribute('uv'); return g; })),
+  ring: new THREE.TorusGeometry(.6, .06, 8, 32), core: new THREE.OctahedronGeometry(.32), post: new THREE.CylinderGeometry(.05, .07, 1, 6).translate(0, .5, 0),
+  bar: new THREE.CylinderGeometry(.045, .045, 1, 6).translate(0, .5, 0), rail: new THREE.BoxGeometry(1, .08, .08),
+  gem: new THREE.OctahedronGeometry(.36), lamp: new THREE.SphereGeometry(.22, 12, 8), pillar: new THREE.CylinderGeometry(.12, .2, 1.1, 8).translate(0, .55, 0),
+  beam: new THREE.CylinderGeometry(.18, .18, 30, 8, 1, true).translate(0, 15, 0), tick: new THREE.BoxGeometry(.12, .05, .2),
+};
+// ---- THE PUZZLES (data). at = [i, k] voxel on face f (box / plate) or [x, z] metres (cage / switch / beacon / start); wires: lists of [f, x, z]
+//   points (a face change goes over the edge: the point before it sits on the edge). win(S): S = the row's pieces by id.
+const PZDEF = [
+  { n: 1, name: 'OVER THE EDGE', start: { f: 2, at: [-15, 2], look: [1, 0, 0] }, cut: 'g',
+    /* the box on the TOP face, the plate on the +X face right under the A/B edge, the reward caged far back on the top face: standing on the plate
+       opens the cage but she can't be in two places -- the box can, and the only way it gets onto face B is OVER THE EDGE */
+    pieces: [{ t: 'beacon', f: 2, at: [-15, 5] }, { t: 'box', id: 'b', f: 2, at: [15, 0], goal: 'p' }, { t: 'plate', id: 'p', f: 0, at: [19, -1] },
+      { t: 'cage', id: 'g', f: 2, at: [-8, 0], r: 1.1, h: 2.4, in: 'p', reward: 1 }],
+    wires: [{ from: 'p', pts: [[0, 19.5, -.5], [0, 19.5, 1.6], [0, 20, 1.6], [2, 20, -1.6], [2, -6.7, -1.6], [2, -6.7, -.4]] }],
+    win: S => S.p.byBox },
+];
+// ---- build: once, the first buildLevel in the cube zone (the meshes live in PZ.root; puzzles that use real cells add them every buildLevel)
+function puzzleBuild() {
+  if (!PZ.sb || !CZ.on) return;
+  if (!PZ.built) { PZ.built = true; if (CZ.count) CZ.count.style.display = 'none'; /* no cube-switch counter on bare faces */ PZ.root = new THREE.Group(); scene.add(PZ.root); for (const D of PZDEF) PZ.live.push(pzMake(D)); try { warmObj(PZ.root); } catch (e) {} }
+}
+function pzMake(D) {
+  const S = { D, by: {}, list: [], boxes: [], wires: [], solved: false, t: 0 };
+  for (const d of D.pieces) { const p = pzPiece(S, d); S.list.push(p); if (d.id) S.by[d.id] = p; if (p.t === 'box') S.boxes.push(p); }
+  for (const w of D.wires || []) S.wires.push(pzWire(S, w));
+  return S; }
+function pzGroup(f, x, z, y = 0) { const g = new THREE.Group(); g.position.copy(pzW(f, x, z, y)); pzFrame(CZFR[f].n, g.quaternion); PZ.root.add(g); return g; }
+function pzMesh(geo, mat, par, cast = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; par.add(m); return m; }
+function pzPiece(S, d) {
+  const p = { ...d, on: false };
+  if (d.t === 'box') { p.home = { v: pzVox(d.f, d.at[0], d.at[1]), u: CZFR[d.f].n.clone() }; p.v = p.home.v.clone(); p.u = p.home.u.clone();
+    p.g = new THREE.Group(); PZ.root.add(p.g); p.inner = new THREE.Group(); p.g.add(p.inner); const body = new THREE.Group(); body.position.y = .5; p.inner.add(body); p.inner.position.y = -.5;
+    pzMesh(PZG.box, PZM.box, body); pzMesh(PZG.band, PZM.boxBand, body, false);
+    p.st = { min: new THREE.Vector3(), max: new THREE.Vector3(), m: null, pz: 1 }; STATIC.push(p.st);
+    p.anim = null; p.pushT = 0; p.cd = 0; p.land = 9; p.squash = 0; p.hits = 0; p.lost = 0; pzBoxPose(p); }
+  else if (d.t === 'plate') { p.v = pzVox(d.f, d.at[0], d.at[1]); p.u = CZFR[d.f].n.clone(); p.g = pzGroup(d.f, d.at[0] + .5, d.at[1] + .5, .005);
+    pzMesh(PZG.padBase, PZM.metal, p.g, false); p.pad = pzMesh(PZG.pad, PZM.off, p.g, false); p.pad.position.y = .1; p.rim = pzMesh(PZG.padRim, PZM.off, p.g, false); p.k = 0; }
+  else if (d.t === 'switch') { p.g = pzGroup(d.f, d.at[0], d.at[1]); pzMesh(PZG.post, PZM.metal, p.g); p.head = new THREE.Group(); p.head.position.y = (d.y || 1.6); p.g.add(p.head);
+    p.r1 = pzMesh(PZG.ring, PZM.off, p.head, false); p.r2 = pzMesh(PZG.ring, PZM.off, p.head, false); p.r2.rotation.y = Math.PI / 2; p.core = pzMesh(PZG.core, PZM.off, p.head, false); p.k = 0; }
+  else if (d.t === 'cage') { const r = d.r || 1, H = d.h || 2.4; p.g = pzGroup(d.f, d.at[0], d.at[1]); p.bars = new THREE.Group(); p.g.add(p.bars); p.H = H; p.open = 0;
+    const n = Math.max(3, Math.round(2 * r / .32));
+    for (let s = 0; s < 4; s++) for (let q = 0; q < n; q++) { const a = -r + 2 * r * q / n, b = pzMesh(PZG.bar, PZM.bar, p.bars); b.scale.y = H; s === 0 ? b.position.set(a, 0, -r) : s === 1 ? b.position.set(r, 0, a) : s === 2 ? b.position.set(-a, 0, r) : b.position.set(-r, 0, -a); }
+    for (const y of [.12, H]) for (let s = 0; s < 4; s++) { const m = pzMesh(PZG.rail, y > 1 ? PZM.metal : PZM.metal, p.bars); m.scale.x = 2 * r + .1; m.position.set(s === 1 ? r : s === 3 ? -r : 0, y, s === 0 ? -r : s === 2 ? r : 0); if (s % 2) m.rotation.y = Math.PI / 2; }
+    { const lid = pzMesh(new THREE.BoxGeometry(2 * r + .12, .1, 2 * r + .12), PZM.metal, p.bars); lid.position.y = H + .04; }
+    p.lamp = pzMesh(PZG.lamp, PZM.off, p.bars, false); p.lamp.position.y = H + .3;
+    if (d.reward) { p.gem = pzMesh(PZG.gem, PZM.gold, p.g, false); p.gem.position.y = 1.1; p.taken = false; }
+    // collision: four walls + the lid, world AABBs from the face frame (a signed permutation: boxes stay boxes)
+    p.cols = [[-r, 0, -r - .06, r, H + .1, -r + .06], [-r, 0, r - .06, r, H + .1, r + .06], [-r - .06, 0, -r, -r + .06, H + .1, r], [r - .06, 0, -r, r + .06, H + .1, r], [-r, H, -r, r, H + .1, r]]
+      .map(a => pzAabb(d.f, d.at[0], d.at[1], a)); for (const c of p.cols) STATIC.push(c); p.colOn = true; }
+  else if (d.t === 'beacon') { p.g = pzGroup(d.f, d.at[0], d.at[1]); pzMesh(PZG.pillar, PZM.metal, p.g); p.lamp = pzMesh(PZG.lamp, PZM.off, p.g, false); p.lamp.position.y = 1.25;
+    p.beam = pzMesh(PZG.beam, PZM.beam, p.g, false); p.beam.position.y = 1.3; p.beam.visible = false; }
+  else if (d.t === 'timer') { p.last = -99; if (d.f !== undefined) { p.g = pzGroup(d.f, d.at[0], d.at[1], .02); p.ticks = [];
+      for (let q = 0; q < 8; q++) { const m = pzMesh(PZG.tick, PZM.wireOff, p.g, false); const a = q / 8 * 6.283; m.position.set(Math.sin(a) * .55, 0, Math.cos(a) * .55); m.rotation.y = a; p.ticks.push(m); } } }
+  return p; }
+function pzAabb(f, x, z, a) { const F = CZFR[f], mn = new THREE.Vector3(Infinity, Infinity, Infinity), mx = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  for (const X of [a[0], a[3]]) for (const Y of [a[1], a[4]]) for (const Z of [a[2], a[5]]) { pzW(f, x + X, z + Z, Y, _pzA); mn.min(_pzA); mx.max(_pzA); }
+  return { min: mn, max: mx, m: null, pz: 1 }; }
+// ---- a wire: the hive conduit look (HVG / HVM from 05d), lying on the faces
+function pzWire(S, w) {
+  const pts = []; let pf = null;
+  for (const [f, x, z] of w.pts) { const p = pzW(f, x, z, .16); if (pf !== null && pf !== f) pts.push(pts[pts.length - 1].clone().addScaledVector(CZFR[f].n, .16)); pts.push(p); pf = f; }
+  const W = { from: w.from, segs: [], pulses: [], L: 0, on: false, cores: [] }, g = new THREE.Group(); PZ.root.add(g);
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], len = a.distanceTo(b); if (len < 1e-3) continue; const mid = a.clone().add(b).multiplyScalar(.5);
+    const q = new THREE.Quaternion().setFromUnitVectors(_pzA.set(0, 0, 1), _pzB.subVectors(b, a).normalize());
+    const sh = new THREE.Mesh(HVG.box, HVM.cable); sh.position.copy(mid); sh.quaternion.copy(q); sh.scale.set(.2, .2, len + .2); g.add(sh);
+    const core = new THREE.Mesh(HVG.cross, PZM.wireOff); core.position.copy(mid); core.quaternion.copy(q); core.scale.set(.78, .78, len + .02); g.add(core); W.cores.push(core);
+    const cl = new THREE.Mesh(HVG.collar, HVM.trim); cl.position.copy(b); cl.scale.setScalar(.8); g.add(cl);
+    W.segs.push({ a, b, len, s0: W.L }); W.L += len; }
+  for (let k = 0; k < Math.max(2, Math.round(W.L / 5)); k++) { const m = new THREE.Mesh(HVG.pulse, HVM.pulseF); m.scale.setScalar(.75); m.visible = false; g.add(m); W.pulses.push(m); }
+  return W; }
+function pzWireAt(W, s, out) { for (const g of W.segs) if (s <= g.s0 + g.len) return out.copy(g.a).lerp(g.b, (s - g.s0) / g.len); return out.copy(W.segs[W.segs.length - 1].b); }
+// ---- THE BOX on the lattice
+function pzSolid(v, self) {
+  const c = CZ.c, h = CZ.h;
+  if (v.x >= c.x - h && v.x < c.x + h && v.y >= c.y - h && v.y < c.y + h && v.z >= c.z - h && v.z < c.z + h) return true;
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (cells.has(key(v.x * 2 + a, v.y * 2 + b, v.z * 2 + d))) return true;
+  for (const S of PZ.live) { for (const B of S.boxes) if (B !== self && B.v.equals(v)) return true;
+    for (const p of S.list) if (p.t === 'cage' && p.colOn) { pzC(v, _pzD); for (const c of p.cols) if (_pzD.x > c.min.x - .45 && _pzD.x < c.max.x + .45 && _pzD.y > c.min.y - .45 && _pzD.y < c.max.y + .45 && _pzD.z > c.min.z - .45 && _pzD.z < c.max.z + .45) return true; } }
+  return false; }
+function pzHerIn(v) { const P = player; gravUp(P.pos, _pzD); for (const y of [.3, 1.2]) { _pzC.copy(P.pos).addScaledVector(_pzD, y); if (Math.abs(_pzC.x - v.x - .5) < .5 + HALF && Math.abs(_pzC.y - v.y - .5) < .5 + HALF && Math.abs(_pzC.z - v.z - .5) < .5 + HALF) return true; } return false; }
+function pzBoxPose(B) { pzC(B.v, B.g.position); pzFrame(B.u, B.g.quaternion); pzBoxCol(B); }
+function pzBoxCol(B) { const p = B.g.position; B.st.min.set(p.x - .5, p.y - .5, p.z - .5); B.st.max.set(p.x + .5, p.y + .5, p.z + .5); }
+// one shove in direction d (a unit axis across its face): slide one voxel / roll round a cube edge / slide and fall
+function pzPush(B, d) {
+  const t = B.v.clone().add(d), below = t.clone().sub(B.u);
+  if (pzSolid(t, B) || pzHerIn(t)) { B.squash = .12; B.land = 0; sfxSet('imp_metal', .25, .55, .65); B.cd = .3; return false; }   // blocked: a bump
+  sfxSet('slam', .35, .7, .85); B.cd = PZ.slide + .06;
+  if (!pzSolid(below, B)) { gravUp(pzC(below, _pzA), _pzB);
+    if (_pzB.dot(d) > .5 && !pzSolid(below, B) && !pzHerIn(below)) { // ROUND THE EDGE: it rolls over the cube's edge onto the next face (up = d)
+      const pivot = pzC(B.v).addScaledVector(d, .5).addScaledVector(B.u, -.5), axis = new THREE.Vector3().crossVectors(B.u, d).normalize();
+      B.anim = { k: 'tumble', t: 0, dur: PZ.tumble, pivot, axis, off: pzC(B.v).sub(pivot), q0: B.g.quaternion.clone() };
+      B.v.copy(below); B.u.copy(d); B.cd = PZ.tumble + .1; return true; } }
+  B.anim = { k: 'slide', t: 0, dur: PZ.slide, a: pzC(B.v), b: pzC(t) }; B.v.copy(t); return true; }
+// after any move: on something -> land (thud); over nothing -> fall along its face's down until something holds it
+function pzSettle(B, h) {
+  let n = 0; const w = B.v.clone(); while (n < 40 && !pzSolid(_pzA.copy(w).sub(B.u), B)) { w.sub(B.u); n++; }
+  if (n >= 40) { B.anim = null; B.lost = 1; return pzBoxHome(B, true); }
+  if (n > 0) { B.anim = { k: 'fall', t: 0, dur: Math.sqrt(2 * n / PZ.g), a: pzC(B.v), b: pzC(w), h: n }; B.v.copy(w); return; }
+  B.anim = null; pzBoxPose(B); pzThud(B, h); }
+function pzThud(B, h) { const k = Math.min(1, .35 + h * .22), c = pzC(B.v, _pzA).addScaledVector(B.u, -.48);
+  B.land = 0; B.squash = .1 + .14 * k; shake = Math.max(shake, .05 + .1 * k);
+  sfxSet('land', .5 + .3 * k, .55, .7); sfxSet('imp_metal', .3 * k, .45, .55);
+  const t1 = Math.abs(B.u.x) > .5 ? _pzB.set(0, 1, 0) : _pzB.set(1, 0, 0), t2 = _pzC.crossVectors(B.u, t1);
+  for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283, v = new THREE.Vector3().addScaledVector(t1, Math.cos(a)).addScaledVector(t2, Math.sin(a)).multiplyScalar(rand(1.5, 3.2) * k).addScaledVector(B.u, rand(.2, .8));
+    puff(c.clone().addScaledVector(v, .18), v, rand(.5, .9), .25, .7, 0x9a9088, 0x4a4540, false, .7, 2.5, 0); } }
+function pzBoxHome(B, poof) { const old = pzC(B.v);
+  if (poof) for (let q = 0; q < 12; q++) puff(old.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(1, 3)), rand(.3, .6), .2, .5, 0xffd080, 0x704010, true, 1, 2);
+  B.v.copy(B.home.v); B.u.copy(B.home.u); B.anim = null; B.hits = 0; pzBoxPose(B); B.land = 0; B.squash = .2;
+  if (poof) { sfxSet('pop', .5, .9, 1.1); for (let q = 0; q < 10; q++) puff(pzC(B.v), new THREE.Vector3().randomDirection().multiplyScalar(rand(1, 2.5)), rand(.3, .6), .2, .5, 0xffd080, 0x704010, true, 1, 2); } }
+function pzBoxTick(B, dt) {
+  B.cd = Math.max(0, B.cd - dt); const A = B.anim;
+  if (A) { A.t += dt; const u = Math.min(1, A.t / A.dur);
+    if (A.k === 'slide') { const e = 1 - Math.pow(1 - u, 2.2); B.g.position.lerpVectors(A.a, A.b, e); }
+    else if (A.k === 'fall') { B.g.position.lerpVectors(A.a, A.b, u * u); }
+    else { const e = u * u * (1.6 - .6 * u), q = _pzQ.setFromAxisAngle(A.axis, Math.PI * e); B.g.position.copy(A.pivot).add(_pzA.copy(A.off).applyQuaternion(q)); B.g.quaternion.copy(A.q0).premultiply(q); }
+    pzBoxCol(B); if (u >= 1) pzSettle(B, A.k === 'fall' ? A.h : A.k === 'tumble' ? 2 : .2); }
+  B.land += dt; const s = B.squash * Math.exp(-B.land * 7) * Math.cos(B.land * 24); B.inner.scale.set(1 + s * .6, 1 - s, 1 + s * .6); }
+// her shove: on the box's face, against one side, walking into it for PZ.push s
+function pzPushTick(B, dt) {
+  const P = player; if (B.anim || B.cd > 0 || !P.grounded || P.kd) { B.pushT = 0; return; }
+  gravUp(P.pos, _pzA); if (_pzA.dot(B.u) < .9) { B.pushT = 0; return; }
+  const o = _pzB.copy(P.pos).sub(pzC(B.v, _pzC)).addScaledVector(B.u, .5), hy = o.dot(B.u); if (hy < -.3 || hy > .7) { B.pushT = 0; return; }
+  const face = gravDir(_pzC.set(Math.sin(P.yaw), 0, Math.cos(P.yaw))), mv = input.move.lengthSq() > .1;
+  for (const d of PZAX) { if (Math.abs(d.dot(B.u)) > .5) continue; const al = o.dot(d); if (al > -(.5 + HALF - .14) || al < -(.5 + HALF + .25)) continue;
+    const ac = o.length() ** 2 - al * al - hy * hy; if (ac > .5 * .5) continue;
+    if (mv && face.dot(d) > .6) { B.pushT += dt; if (B.pushT > PZ.push) { B.pushT = 0; pzPush(B, d); } return; } }
+  B.pushT = 0; }
+// ---- the logic: inputs -> outputs, each frame
+function pzIn(S, id) { if (Array.isArray(id)) return id.every(i => pzIn(S, i)); const p = S.by[id]; return !!(p && p.on); }
+function pzTick(S, dt) {
+  const P = player; S.t += dt;
+  for (const B of S.boxes) { pzBoxTick(B, dt); pzPushTick(B, dt); }
+  for (const p of S.list) {
+    if (p.t === 'plate') { p.byBox = S.boxes.some(B => !B.anim && B.v.equals(p.v)); let her = false;
+      if (P.grounded) { gravUp(P.pos, _pzA); if (_pzA.dot(p.u) > .9) { const o = _pzB.copy(P.pos).sub(pzC(p.v, _pzC)).addScaledVector(p.u, .5); const hy = o.dot(p.u); o.addScaledVector(p.u, -hy); her = Math.abs(hy) < .4 && Math.max(Math.abs(o.x), Math.abs(o.y), Math.abs(o.z)) < .62; } }
+      const was = p.on; p.on = p.byBox || her; if (p.on !== was) { sfxSet(p.on ? 'clang' : 'imp_metal', .35, p.on ? 1.3 : .8, p.on ? 1.4 : .9); p.pad.material = p.rim.material = p.on ? PZM.on : PZM.off; }
+      p.k = damp(p.k, p.on ? 1 : 0, 14, dt); p.pad.position.y = .1 - .07 * p.k; }
+    else if (p.t === 'switch') { if (P.mel && p.g.position.distanceTo(P.pos) < 2.4) pzHit(S, p);
+      p.head.rotation.y += dt * (p.on ? 2.6 : .8); p.r2.rotation.x = Math.sin(S.t * 1.4) * .5; p.k = Math.max(0, p.k - dt * 3); p.core.scale.setScalar(1 + p.k); }
+    else if (p.t === 'timer') { const i = pzIn(S, p.in); if (i) p.last = S.t; p.on = i || S.t - p.last < p.s; const left = i ? 1 : Math.max(0, 1 - (S.t - p.last) / p.s);
+      if (p.ticks) p.ticks.forEach((m, q) => { m.material = p.on && q / 8 < left ? PZM.on : PZM.wireOff; }); }
+    else if (p.t === 'cage') { const want = pzIn(S, p.in) ? 1 : 0, was = p.on; p.on = !!want; if (p.on !== was) sfxSet('rumble', .45, p.on ? 1.2 : .9, p.on ? 1.3 : 1);
+      p.open = Math.max(0, Math.min(1, p.open + (want ? 1 : -1) * dt / (want ? .5 : .7))); const e = p.open * p.open * (3 - 2 * p.open);
+      p.bars.position.y = -(p.H + .2) * e; p.lamp.material = p.on ? PZM.on : PZM.off;
+      const col = p.open < .6; if (col !== p.colOn && !(col && pzCageHer(p))) { p.colOn = col; for (const c of p.cols) { const i = STATIC.indexOf(c); if (col && i < 0) STATIC.push(c); else if (!col && i >= 0) STATIC.splice(i, 1); } }
+      if (p.gem && !p.taken) { p.gem.rotation.y += dt * 2; p.gem.position.y = 1.1 + Math.sin(S.t * 2.2) * .1;
+        if (p.open > .7 && p.gem.getWorldPosition(_pzA).distanceTo(_pzB.copy(P.pos).addScaledVector(gravUp(P.pos, _pzC), .9)) < 1.2) pzTake(S, p); } }
+  }
+  for (const W of S.wires) { const on = pzIn(S, W.from); if (on !== W.on) { W.on = on; for (const c of W.cores) c.material = on ? PZM.on : PZM.wireOff; for (const m of W.pulses) m.visible = on; }
+    if (on) W.pulses.forEach((m, k) => { const s = ((S.t * 6 + k * W.L / W.pulses.length) % W.L); pzWireAt(W, s, m.position); }); }
+  if (!S.solved && S.D.win(S.by)) pzSolve(S);
+  for (const p of S.list) if (p.t === 'beacon') { p.lamp.material = S.solved ? PZM.on : PZM.off; p.beam.visible = S.solved; if (S.solved) p.beam.material.opacity = .25 + .1 * Math.sin(S.t * 3); }
+}
+function pzCageHer(p) { const P = player; for (const c of p.cols) if (P.pos.x > c.min.x - HALF && P.pos.x < c.max.x + HALF && P.pos.y > c.min.y - 1.7 && P.pos.y < c.max.y && P.pos.z > c.min.z - HALF && P.pos.z < c.max.z + HALF) return true; return false; }
+function pzHit(S, p) { if (p.mode === 'toggle') { if (p.k > .2) return; p.on = !p.on; } else if (p.on) return; else p.on = true;
+  p.k = 1.2; const m = p.on ? PZM.on : PZM.off; p.r1.material = p.r2.material = p.core.material = m; sfxSet('ping', .6, 1.1, 1.2);
+  const c = p.head.getWorldPosition(new THREE.Vector3()); for (let q = 0; q < 16; q++) puff(c.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, 6)), rand(.2, .45), .06, .02, 0xffffff, 0x60fff0, true, 1, 1.5); }
+function pzTake(S, p) { p.taken = true; p.gem.visible = false; const c = p.gem.getWorldPosition(new THREE.Vector3());
+  sfxSet('powerup', .7, 1.3, 1.35); for (let q = 0; q < 30; q++) puff(c.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, 7)), rand(.3, .6), .08, .02, 0xffffff, 0xffc040, true, 1, 1.5);
+  try { powerBurst(c, 40); } catch (e) {} }
+// SOLVED: the light (the beacon), the jingle, the cut-away to what opened
+function pzSolve(S) { S.solved = true; S.solvedAt = S.t;
+  [[0, 1], [130, 1.26], [260, 1.5], [420, 2]].forEach(([ms, r]) => setTimeout(() => sfxSet('powerup', .55, r, r), ms));
+  const T = S.by[S.D.cut]; if (T && T.g) { const P = player, at = T.g.getWorldPosition(new THREE.Vector3()), up = gravUp(at, new THREE.Vector3());
+    const her = _pzA.copy(P.pos).sub(at); her.addScaledVector(up, -her.dot(up)); if (her.lengthSq() < .01) her.set(1, 0, 0).addScaledVector(up, -up.x); her.normalize();
+    const side = new THREE.Vector3().crossVectors(up, her);
+    PZ.cut = { t: -.35, dur: 2.1, look: at.clone().addScaledVector(up, 1), pos: at.clone().addScaledVector(up, 4.6).addScaledVector(her, 7).addScaledVector(side, 3.5), up }; } }
+// THE CUT-AWAY: after gravOut, the camera looks at what opened for a beat (the next frame's gravTick restores her camera from GF.camP / camQ)
+function pzCutTick(dt) { const C = PZ.cut; if (!C) return; C.t += dt; if (C.t >= C.dur) { PZ.cut = null; return; } if (C.t < 0) return;
+  camera.position.copy(C.pos).addScaledVector(_pzA.subVectors(C.pos, C.look).normalize(), -.6 * Math.min(1, C.t / C.dur)); camera.up.copy(C.up); camera.lookAt(C.look); camera.updateMatrixWorld(); }
+// ---- shots: a switch lights; a box takes PZ.boxHits shots and pops back home (the way out of a stuck box)
+function puzzleShot(p) { if (!PZ.built) return false;
+  for (const S of PZ.live) for (const q of S.list) {
+    if (q.t === 'switch' && q.head.getWorldPosition(_pzA).distanceTo(p) < .9) { pzHit(S, q); return true; }
+    if (q.t === 'box' && !q.anim && Math.abs(p.x - q.g.position.x) < .62 && Math.abs(p.y - q.g.position.y) < .62 && Math.abs(p.z - q.g.position.z) < .62) {
+      q.land = 0; q.squash = .06; if (++q.hits >= PZ.boxHits && !q.v.equals(q.home.v)) pzBoxHome(q, true); return true; } }
+  return false; }
+// ---- per frame, WORLD space (after gravOut; 10_update)
+function puzzleTick(dt) { if (!PZ.built || selecting) return;
+  if (PZ.sb && !PZ.entered && GF.kind === 'cube') { PZ.entered = true; pzGo(1); }
+  if (GF.kind === 'cube') for (const S of PZ.live) pzTick(S, dt);
+  pzCutTick(dt); }
+// put her at puzzle n's start, facing its `look` (a world direction)
+function pzGo(n) { const S = PZ.live.find(S => S.D.n === n); if (!S) return; const st = S.D.start, P = player;
+  P.pos.copy(pzW(st.f, st.at[0], st.at[1], .02)); P.vel.set(0, 0, 0); gravSet('cube', { c: CZ.c, h: CZ.h, g: CZ.g }, P.pos);
+  const l = _pzA.set(...st.look).applyQuaternion(_pzQ.copy(GF.Qd).invert()); camYaw = P.yaw = Math.atan2(l.x, l.z); }
+function pzReset(S) { S.solved = false; PZ.cut = null;
+  for (const p of S.list) { if (p.t === 'box') pzBoxHome(p, false); if (p.t === 'switch') { p.on = false; p.r1.material = p.r2.material = p.core.material = PZM.off; }
+    if (p.t === 'cage' && p.gem) { p.taken = false; p.gem.visible = true; } if (p.t === 'timer') p.last = -99; } }
+setTimeout(() => { if (!window.JAX) return; window.JAX.puzzle = { PZ, PZDEF,
+  reset(n = 1) { const S = PZ.live.find(S => S.D.n === n); if (S) { pzReset(S); pzGo(n); } },
+  solve(n = 1) { const S = PZ.live.find(S => S.D.n === n); if (!S) return; for (const B of S.boxes) if (B.goal) { const T = S.by[B.goal]; B.anim = null; B.v.copy(T.v); B.u.copy(T.u); pzBoxPose(B); pzThud(B, 1); }
+    for (const p of S.list) if (p.t === 'switch' && p.goal !== false) pzHit(S, p); },
+  go: n => pzGo(n || 1), push(n = 1, dir) { const S = PZ.live.find(S => S.D.n === n); const B = S && S.boxes[0]; if (B && !B.anim) pzPush(B, new THREE.Vector3(...dir)); },
+  info: () => PZ.live.map(S => ({ n: S.D.n, name: S.D.name, solved: S.solved, pieces: S.list.map(p => p.t + (p.id ? ':' + p.id : '') + (p.t === 'box' ? ' ' + p.v.toArray().join(',') + ' up ' + p.u.toArray().join(',') + (p.anim ? ' ' + p.anim.k : '') : p.t === 'cage' ? ' open ' + p.open.toFixed(2) + (p.gem ? ' gem ' + (p.taken ? 'taken' : 'here') : '') : ' ' + (p.on ? 'ON' : 'off'))) })) }; }, 0);

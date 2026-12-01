@@ -12,7 +12,7 @@
 //   * THE SWITCHES: one per face, a red target over its tower. Shoot it: it lights in the face's colour, that face's rims light; all six = CUBE
 //     POWERED (a halo, a swell, the banner) -- the hook for the next slice (the cube explodes, she flies to the next one).
 //   * FLYERS start over the top face and follow her round the cube (each flies in the frame of the face under it: 04b flyFramed, build 234).
-const CZ = { g: .6, on: /[?&]zone=cube\b/.test(location.search), c: new THREE.Vector3(0, 300, 0), h: 20, built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
+const CZ = { g: .6, on: /[?&](zone=cube|sb=puzzles)\b/.test(location.search), bare: /[?&]sb=puzzles\b/.test(location.search), /* (puzzle kit) ?sb=puzzles: the cube, faces bare (05h) */ c: new THREE.Vector3(0, 300, 0), h: 20, built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
 const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0' }, { n: [-1, 0, 0], col: '#36f4ff' }, { n: [0, 1, 0], col: '#9a5cff' }, { n: [0, -1, 0], col: '#ffb030' }, { n: [0, 0, 1], col: '#7dff5a' }, { n: [0, 0, -1], col: '#ff6a5a' }];
 // each face's frame: x = tx, y = the face normal, z = tz (right-handed), so a face's playground is written once in (i, j, k) cells
 const CZFR = CZFACES.map(f => { const n = new THREE.Vector3(...f.n), tx = Math.abs(n.y) > .5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0); return { n, tx, tz: new THREE.Vector3().crossVectors(tx, n) }; });
@@ -51,7 +51,7 @@ function czBody() {
   CZ.count.textContent = 'CUBE SWITCHES 0 / 6'; document.body.appendChild(CZ.count);
 }
 // ---- the playgrounds: written per face in local cells (i, k across, j up), each solid cell added to the world as a normal PJ cell
-function czFaces() {
+function czFaces() { if (CZ.bare) return; /* ?sb=puzzles: bare faces for the puzzle stages (05h) */
   const CELLS = [];
   CZFR.forEach((F, f) => { let sid = nextSid++; const rot = f % 4, flip = f >= 3 ? -1 : 1, grid = new Map();
     const put = (i, j, k, st) => { let a = i, b = k; if (flip < 0) a = -a - 1; for (let r = 0; r < rot; r++) [a, b] = [-b - 1, a]; grid.set(a + ',' + j + ',' + b, [a, j, b, st, sid]); };

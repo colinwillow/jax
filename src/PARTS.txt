@@ -13,6 +13,7 @@
 05e_cubezone
 05f_centipede
 05g_loot
+05h_puzzle
 06_audio_input
 07_player
 08_select

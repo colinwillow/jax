@@ -626,7 +626,7 @@ function buildLevel() {
   { const sidOf = {}; for (const [i, j, k, fam, grp] of SL.cells) { const sid = sidOf[grp] || (sidOf[grp] = nextSid++); addCell(i, j, k, FAMCOL[fam], sid, fam); } }
   // a crate on top of the static summit (rests on unbreakable ground)
   buildBox(-15, 9, 26, 1.5, 1.5, 1.5, wood);
-  cubeZoneBuild(); // (build 229) ?zone=cube: the cube planet's blocks (05e), recorded so they regrow
+  cubeZoneBuild(); puzzleBuild(); /* the puzzle kit's stages (05h) */ // (build 229) ?zone=cube: the cube planet's blocks (05e), recorded so they regrow
   recording = false; cullKeys([...cells.keys()]);
   cellsDirty();
   // barrels
