@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>CYANIDE: CUBE</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07040f; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: fixed; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 8px); color: #9ff; font: 800 12px/1.4 system-ui, sans-serif;
+    letter-spacing: .08em; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #back { position: fixed; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 6px); padding: 8px 12px; border-radius: 10px;
+    border: 1px solid rgba(54,244,255,.5); background: rgba(10,8,24,.5); color: #bff9ff; font: 800 11px system-ui, sans-serif; letter-spacing: .1em; text-decoration: none; }
+  #stick { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); display: none; pointer-events: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.5); }
+  #help { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 10px); text-align: center; color: rgba(220,240,255,.7); font: 600 11px system-ui, sans-serif; pointer-events: none; }
+  #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ff7ad0; font: 800 14px system-ui, sans-serif; letter-spacing: .2em; background: #07040f; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="load">LOADING THE CUBE…</div>
+<div id="hud">CUBE PROTOTYPE · <span id="face"></span></div>
+<a id="back" href="./index.html">◀ BACK</a>
+<div id="stick"><div id="knob"></div></div>
+<div id="help">left thumb: run · right thumb: drag = look, tap = jump (twice = double) · keys: WASD, arrows, space · gamepad: sticks + A</div>
+<script type="module">
+// THE CUBE PLANET, SLICE 1 (his: "a level that's a cube... gravity always pulls toward the face you're on; go over the edge and gravity shifts
+// 90 degrees to the new face, so you can run round the cube forever -- Mario Galaxy, but cubic"). This slice is ONLY the movement + camera:
+//  * GRAVITY: the face she is on = the axis where her position sticks out most (|x|, |y| or |z| largest); gravity pulls along minus that face's
+//    normal. Running off an edge, the dominant axis flips, gravity turns 90 deg and she falls round onto the next face.
+//  * UP is SMOOTHED (UPRATE): her body, her heading and the camera all turn with it over ~.2 s, and everything tangent to the old face (her
+//    velocity, her heading, the camera's forward) is CARRIED across by the same rotation (parallel transport), so the run continues round the
+//    edge and the camera rolls with her instead of snapping.
+//  * The camera orbits behind her in her own up frame (camera.up = her up), so the face she stands on is always "the ground".
+// Faces are painted grids, one colour each, edges glow. Nothing else yet: props, enemies, switches and the cube exploding are later slices.
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { DRACOLoader } from './vendor/DRACOLoader.js';
+
+const H = 20;                    // the cube's half size (a 40 m cube)
+const MOVE = { run: 7.2, acc: 40, air: 14, grav: 28, jump: 11.6, jumps: 2, upRate: 9, turn: 12 };
+const CAMC = { dist: 7, pitch: .32, h: 1.4, yawRate: 2.6, dragK: .006 };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07040f);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 900);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+scene.add(new THREE.HemisphereLight(0x9a8cff, 0x1a0820, 1.1));
+const sun = new THREE.DirectionalLight(0xffe0f4, 2.2); sun.position.set(30, 60, 20); scene.add(sun);
+
+// ---- the cube: six painted faces (one colour each), glowing edges
+const FACES = [
+  { n: [1, 0, 0], name: 'MAGENTA', col: '#ff3ab0' }, { n: [-1, 0, 0], name: 'CYAN', col: '#36f4ff' },
+  { n: [0, 1, 0], name: 'VIOLET', col: '#9a5cff' }, { n: [0, -1, 0], name: 'AMBER', col: '#ffb030' },
+  { n: [0, 0, 1], name: 'LIME', col: '#7dff5a' }, { n: [0, 0, -1], name: 'CORAL', col: '#ff6a5a' } ];
+function faceTex(col) { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#1a1426'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * 512, Math.random() * 512, 3 + Math.random() * 18, 3 + Math.random() * 18); }
+  g.strokeStyle = col; g.globalAlpha = .55; g.lineWidth = 3; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
+  g.globalAlpha = 1; g.lineWidth = 10; g.strokeRect(5, 5, 502, 502);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5); t.anisotropy = 8; return t; }
+// BoxGeometry material order: +x, -x, +y, -y, +z, -z -- the same order as FACES
+const cube = new THREE.Mesh(new THREE.BoxGeometry(2 * H, 2 * H, 2 * H), FACES.map(f => new THREE.MeshStandardMaterial({ map: faceTex(f.col), roughness: .75, metalness: .15, emissive: new THREE.Color(f.col), emissiveIntensity: .06 })));
+scene.add(cube);
+const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * H + .05, 2 * H + .05, 2 * H + .05)), new THREE.LineBasicMaterial({ color: new THREE.Color(.6, 2.2, 2.6), toneMapped: false }));
+scene.add(edges);
+// the sky: stars + far cubes drifting (the next planets)
+{ const g = new THREE.BufferGeometry(), p = []; for (let i = 0; i < 1800; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(700); p.push(v.x, v.y, v.z); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false }))); }
+const far = []; for (let i = 0; i < 5; i++) { const s = 6 + Math.random() * 14, m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), new THREE.MeshStandardMaterial({ color: FACES[i].col, emissive: FACES[i].col, emissiveIntensity: .25, roughness: .6 }));
+  m.position.copy(new THREE.Vector3().randomDirection().multiplyScalar(180 + Math.random() * 160)); m.userData.spin = new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(.15); scene.add(m); far.push(m); }
+
+// ---- her
+const P = { pos: new THREE.Vector3(0, H, 0), vel: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 1, 0),
+  head: new THREE.Vector3(0, 0, 1), grounded: true, jumps: 0, face: 2 };
+const camF = new THREE.Vector3(0, 0, 1); let camPitch = CAMC.pitch;
+const root = new THREE.Group(); scene.add(root);
+let mixer = null; const act = {};
+const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
+new GLTFLoader().setDRACOLoader(draco).load('./models/cybergirl.glb', g => {
+  const m = g.scene; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } }); root.add(m);
+  mixer = new THREE.AnimationMixer(m);
+  for (const [k, name] of [['idle', 'calm'], ['run', 'jog'], ['jump', 'jump'], ['fall', 'fall'], ['flip', 'flip']]) { const c = g.animations.find(a => a.name === name); if (!c) continue;
+    c.tracks = c.tracks.filter(t => !(/Hips\.position$/.test(t.name))); // in place: the code moves her
+    const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); act[k] = a; }
+  document.getElementById('load').remove();
+}, undefined, e => { document.getElementById('load').textContent = 'could not load her: ' + e.message; });
+
+// ---- input: touch (left = stick, right = look / tap jump), keys, gamepad
+const inp = { mx: 0, my: 0, look: 0, lookY: 0, jump: false };
+const stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
+const T = { L: null, R: null };
+addEventListener('pointerdown', e => { if (e.target.id === 'back') return; e.preventDefault();
+  if (e.clientX < innerWidth / 2 && !T.L) { T.L = { id: e.pointerId, x: e.clientX, y: e.clientY }; stickEl.style.display = 'block'; stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; }
+  else if (!T.R) T.R = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 }; }, { passive: false });
+addEventListener('pointermove', e => {
+  if (T.L && e.pointerId === T.L.id) { let dx = e.clientX - T.L.x, dy = e.clientY - T.L.y; const l = Math.hypot(dx, dy), m = 55; if (l > m) { dx *= m / l; dy *= m / l; }
+    inp.mx = dx / m; inp.my = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+  if (T.R && e.pointerId === T.R.id) { const dx = e.clientX - T.R.lx, dy = e.clientY - T.R.ly; T.R.lx = e.clientX; T.R.ly = e.clientY; T.R.moved += Math.abs(dx) + Math.abs(dy);
+    inp.look += dx * CAMC.dragK; inp.lookY += dy * CAMC.dragK; } });
+const up = e => { if (T.L && e.pointerId === T.L.id) { T.L = null; inp.mx = inp.my = 0; stickEl.style.display = 'none'; knob.style.transform = ''; }
+  if (T.R && e.pointerId === T.R.id) { if (performance.now() - T.R.t < 250 && T.R.moved < 14) inp.jump = true; T.R = null; } };
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+const keys = {}; addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') inp.jump = true; }); addEventListener('keyup', e => { keys[e.code] = false; });
+let padA = false;
+function readInput(dt) { let mx = inp.mx, my = inp.my;
+  if (keys.KeyW) my = 1; if (keys.KeyS) my = -1; if (keys.KeyA) mx = -1; if (keys.KeyD) mx = 1;
+  let look = inp.look, lookY = inp.lookY; inp.look = inp.lookY = 0;
+  if (keys.ArrowLeft) look -= CAMC.yawRate * dt; if (keys.ArrowRight) look += CAMC.yawRate * dt; if (keys.ArrowUp) lookY -= dt; if (keys.ArrowDown) lookY += dt;
+  const g = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
+  if (g) { const ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < .15 ? 0 : v; };
+    if (Math.hypot(ax(0), ax(1)) > 0) { mx = ax(0); my = -ax(1); } look += ax(2) * CAMC.yawRate * dt; lookY += ax(3) * dt;
+    const a = !!(g.buttons[0] && g.buttons[0].pressed); if (a && !padA) inp.jump = true; padA = a; }
+  const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; } return { mx, my, look, lookY }; }
+
+// ---- the gravity
+const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4();
+function faceOf(p) { const ax = Math.abs(p.x), ay = Math.abs(p.y), az = Math.abs(p.z);
+  if (ax >= ay && ax >= az) return p.x > 0 ? 0 : 1; if (ay >= az) return p.y > 0 ? 2 : 3; return p.z > 0 ? 4 : 5; }
+const tangent = (v, n) => v.addScaledVector(n, -v.dot(n));
+function step(dt) {
+  const I = readInput(dt);
+  // which face, and its normal (gravity = -n)
+  const f = faceOf(P.pos); if (f !== P.face) { P.face = f; document.getElementById('face').textContent = FACES[f].name + ' FACE'; }
+  P.n.set(...FACES[f].n);
+  // UP turns toward the face's normal; everything tangent is carried by the same rotation
+  const oldUp = _a.copy(P.up); P.up.lerp(P.n, 1 - Math.exp(-MOVE.upRate * dt)).normalize();
+  _q.setFromUnitVectors(oldUp, P.up); camF.applyQuaternion(_q); P.head.applyQuaternion(_q); P.vel.applyQuaternion(_q);
+  tangent(camF, P.up).normalize(); tangent(P.head, P.up).normalize();
+  // the camera's look: yaw about her up, pitch clamped
+  camF.applyAxisAngle(P.up, -I.look).normalize(); camPitch = THREE.MathUtils.clamp(camPitch + I.lookY, -.35, 1.1);
+  // move: the wish on her tangent plane, from the camera
+  const camR = _b.crossVectors(camF, P.up).normalize(), wish = new THREE.Vector3().addScaledVector(camF, I.my).addScaledVector(camR, I.mx);
+  const vn = P.vel.dot(P.n), vt = tangent(P.vel.clone(), P.n), want = wish.clone().multiplyScalar(MOVE.run);
+  const acc = (P.grounded ? MOVE.acc : MOVE.air) * dt, d = want.sub(vt), dl = d.length(); if (dl > acc) d.multiplyScalar(acc / dl); vt.add(d);
+  if (wish.lengthSq() > .01) { P.head.lerp(wish.clone().normalize(), 1 - Math.exp(-MOVE.turn * dt)); tangent(P.head, P.up).normalize(); }
+  // jump (double), gravity
+  let vy = vn; if (inp.jump && P.jumps < MOVE.jumps) { vy = MOVE.jump; P.jumps++; P.grounded = false; if (act.flip && P.jumps === 2) { act.flip.reset(); P.flipT = 0; } }
+  inp.jump = false; vy -= MOVE.grav * dt;
+  P.vel.copy(vt).addScaledVector(P.n, vy); P.pos.addScaledVector(P.vel, dt);
+  // the ground: the face's plane
+  const s = P.pos.dot(P.n); if (s <= H) { P.pos.addScaledVector(P.n, H - s); if (P.vel.dot(P.n) < 0) tangent(P.vel, P.n); if (!P.grounded) P.jumps = 0; P.grounded = true; } else if (s > H + .05) P.grounded = false;
+  // her body: up, forward
+  _b.crossVectors(P.up, P.head).normalize(); _m.makeBasis(_b, P.up, P.head); root.quaternion.setFromRotationMatrix(_m); root.position.copy(P.pos);
+  // animation weights
+  if (mixer) { const sp = vt.length(), air = !P.grounded, W = { idle: air ? 0 : 1 - Math.min(1, sp / 2), run: air ? 0 : Math.min(1, sp / 2), jump: air && vy > 0 ? 1 : 0, fall: air && vy <= 0 ? 1 : 0, flip: 0 };
+    if (P.flipT !== undefined && P.flipT < .6 && air) { W.flip = 1; W.jump = W.fall = 0; P.flipT += dt; }
+    for (const k in act) { const a = act[k], w = a.getEffectiveWeight(); a.setEffectiveWeight(w + ((W[k] || 0) - w) * (1 - Math.exp(-12 * dt))); }
+    if (act.run) act.run.timeScale = .6 + Math.min(1, sp / MOVE.run) * .6; mixer.update(dt); }
+  // the camera: behind her, in her up frame
+  const tgt = P.pos.clone().addScaledVector(P.up, CAMC.h);
+  const cp = tgt.clone().addScaledVector(camF, -CAMC.dist * Math.cos(camPitch)).addScaledVector(P.up, CAMC.dist * Math.sin(camPitch));
+  camera.position.lerp(cp, 1 - Math.exp(-14 * dt)); camera.up.copy(P.up); camera.lookAt(tgt.clone().addScaledVector(camF, 2));
+  // the light follows her up (every face is lit like a ground in daylight, a little from behind-left)
+  sun.position.copy(P.pos).addScaledVector(P.up, 40).addScaledVector(camR, -18).addScaledVector(camF, -10); sun.target.position.copy(P.pos); sun.target.updateMatrixWorld();
+  for (const m of far) { m.rotation.x += m.userData.spin.x * dt; m.rotation.y += m.userData.spin.y * dt; }
+}
+document.getElementById('face').textContent = FACES[2].name + ' FACE';
+camera.position.set(0, H + 4, -7);
+let last = performance.now();
+renderer.setAnimationLoop(t => { const dt = Math.min(.05, (t - last) / 1000); last = t; step(dt); renderer.render(scene, camera); });
+window.CUBE = { P, camF, inp, keys, faceOf };
+</script>
+</body>
+</html>
