@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 194; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 195; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -139,7 +139,7 @@ const farMats = [];
 // Each layer: its own aerial perspective (hazes toward the fog colour, more at the feet), a moonlit form term, tinted for day / evening / night;
 // a MIST band at each layer's feet. PARALLAX: each layer trails the camera at its own rate (the near bluffs lag most), so walking slides them
 // against each other; standing still they settle. ~12 draws.
-const MTN = { file: 'models/environment/mountains/', follow: [1.6, 3.2, 7],
+const MTN = { file: 'models/environment/mountains/', follow: [1.6, 3.2, 7], near: [135, 170, 205],
   rows: [ // [file, node, bearing (rad, 0 = +Z ahead of the start), distance, height, yaw, layer]
     ['peak_ridge_A', 'mtn_peak_A', 0, 268, 175, 0, 2],
     ['peak_ridge_B', 'mtn_peak_B', 2.4, 262, 150, .6, 2], ['peak_ridge_B', 'mtn_peak_B', -2.2, 266, 140, -.8, 2],
@@ -163,7 +163,9 @@ setTimeout(() => { const files = {}; for (const r of MTN.rows) files[r[0]] = 1; 
   for (const f in files) gltfLoader.load(MTN.file + f + '.glb?v=' + BUILD, g => { g.scene.updateMatrixWorld(true);
     for (const [ff, node, bear, dist, ht, yaw, li] of MTN.rows) { if (ff !== f) continue; const src = g.scene.getObjectByName(node); if (!src) continue; let mesh = null; src.traverse(o => { if (!mesh && o.isMesh) mesh = o; }); if (!mesh) continue;
       const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox(); const bb = geo.boundingBox, sz = bb.getSize(new THREE.Vector3());
-      const k = ht / sz.y; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(k, k, k); geo.computeVertexNormals();
+      /* (build 195, his: "the background is encroaching, cutting off the scene"): scaled by height alone the ridges / peaks came out 300-400 m wide, so
+         their near edges reached ~70 m from her -- inside the city. Now the WIDTH is capped so no part comes nearer than MTN.near[layer]; height kept */
+      const k = ht / sz.y, kxz = Math.min(k, 2 * Math.max(20, dist - MTN.near[li]) / Math.max(sz.x, sz.z)); geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(kxz, k, kxz); geo.computeVertexNormals();
       const mat = mtnMat(mesh.material.map, MTN.layers[li]); mat.uniforms.uH.value = ht + 14;
       const m = new THREE.Mesh(geo, mat); m.position.set(Math.sin(bear) * dist, MTN.y0, Math.cos(bear) * dist); m.rotation.y = yaw + bear + Math.PI; m.frustumCulled = false; m.renderOrder = -3; mtnL[li].add(m); } },
     undefined, e => console.warn('mountains', e)); }, 0);
