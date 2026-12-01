@@ -2,6 +2,17 @@
 
 One build at a time, in this order unless he reorders it. Each item is something he can play and react to.
 
+## THE SHAPE OF THE GAME (his, Dec 1 2026)
+- **Mario Galaxy structure:** a region is a web of small self-contained worlds (cubes, "Rubik's cube" planets, spheres...), each
+  with its OWN gravity (some stronger, some weaker). Between them: no or low gravity -- you jump / rocket-boost / fly from one to
+  the next. Each little world is its own multi-step mini-game; beat them all to beat the region. **Develop ONE CUBE AT A TIME.**
+- **Per world / per face:** the HIVE loop (four enemy-spawning hubs wired to a central reactor; kill the hubs, the reactor opens,
+  destroy it / take the crystal = that side is beaten).
+- **RETRO ARCADE ENEMIES IN 3D:** classic arcade games re-imagined on the cube's 3D grid, each with its own clever dynamic.
+  First: a CENTIPEDE -- a big sectioned worm crawling grid-like over the cube, climbing up and over structures; shoot a section
+  and it splits, the halves heading opposite ways; jump over it, shoot down on it, shoot it from the side. Next idea: a
+  Galaga-style swarm that holds formation and swoops out. Overlap them, each with a different interesting dynamic.
+
 ## 1. Every brick in the house style (and a shader budget)
 - The old flat-coloured bricks (`base` family) get the kit treatment: painted textures (stone, tile, brick, wood, metal), a few
   families only, so it all reads as one world. Detail in the TEXTURE, triangles only where a shape needs it.
