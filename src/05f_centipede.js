@@ -16,7 +16,7 @@
 // 1 m cube of PJ cells: an obstacle both ways, shootable). Shorter = faster. The head pops bigger.
 // DRAWN: 3 instanced meshes (shell, neon band, head eyes) for every centipede -- 3 draws, materials warmed at spawn, no lights.
 const CEN = { on: true, max: 72, len: 12, hp: 1, headHp: 2, step: [.13, .3], climb: 3, lane: [9, 20], hurtR: .78, push: 9, hitCd: .9, respawn: 6, count: 2, sz: .82,
-  cols: [[2.6, .3, 1.7], [.3, 2.2, 2.6]], headCol: [2.8, 2.2, .3], eye: [3.2, .25, .2], blockFam: 'pj2',
+  cols: [[2.6, .3, 1.7], [.3, 2.2, 2.6]], headCol: [2.8, 2.2, .3], eye: [3.2, .25, .2], blockFam: 'pj2', blockHp: 3,
   /* (build 246, his: "a combination of SNAKE and CENTIPEDE") it roams all six faces and EATS -- glowing food on the cube, and the other enemies its head runs into -- and GROWS */
   cap: 24, food: 10, foodR: 1.15, eatR: 1.35, steer: [3, 7], seek: 14, herR: 9, gulpV: 14 };
 try { const v = localStorage.getItem('jax.centi'); if (v === '0') CEN.on = false; } catch (e) {}
@@ -125,8 +125,9 @@ function centiKill(s, push, at) {
 function cenHead(s) { if (s.head) return; s.head = true; s.hp = Math.max(s.hp, CEN.headHp); s.flash = .2; }
 function cenBlock(v) { const P = player; if (cenS(v)) return; _cnA.set(v.x + .5, v.y + .5, v.z + .5); gravUp(_cnA, _cnB);
   if (_cnC.copy(P.pos).addScaledVector(_cnB, .9).distanceTo(_cnA) < 1.3) return; // never inside her
-  const sid = nextSid++;
-  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) { const i = v.x * 2 + a, j = v.y * 2 + b, k = v.z * 2 + d; addCell(i, j, k, FAMCOL[CEN.blockFam], sid, CEN.blockFam); const cl = cells.get(key(i, j, k)); if (cl) cl.anchored = true; } }
+  const sid = nextSid++, M = { v: v.clone(), hp: CEN.blockHp, keys: [], sid };
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) { const i = v.x * 2 + a, j = v.y * 2 + b, k = v.z * 2 + d; addCell(i, j, k, FAMCOL[CEN.blockFam], sid, CEN.blockFam); const cl = cells.get(key(i, j, k)); if (cl) { cl.anchored = true; M.keys.push(cl.K); } }
+  if (M.keys.length) cenBlocks.set(cenVK(v), M); }
 // ---- per frame (WORLD space: called after gravOut)
 function updateCentipedes(dt) {
   if (!cenShell && !(CEN.on && CZ.on)) return;
@@ -166,7 +167,7 @@ function updateCentipedes(dt) {
       cenShell.setColorAt(ni, fl ? _cnCol.setRGB(3, 3, 3) : s.head ? _cnCol.setRGB(.55, .45, .2) : _cnCol.setRGB(s.col[0] * .16 + .12, s.col[1] * .16 + .12, s.col[2] * .16 + .12));
       cenBand.setColorAt(ni, fl ? _cnCol.setRGB(4, 4, 4) : _cnCol.setRGB(bc[0], bc[1], bc[2]));
       ni++; if (s.head) { cenEyes.setMatrixAt(ne, _cnM); const g = C.turnT > 0 ? 1.8 : 1; cenEyes.setColorAt(ne, _cnCol.setRGB(g, g, g)); ne++; } } }
-  cenShell.count = cenBand.count = ni; cenEyes.count = ne; cenFoodTick(dt);
+  cenShell.count = cenBand.count = ni; cenEyes.count = ne; cenFoodTick(dt); cenBlockTick();
   for (const m of [cenShell, cenBand, cenEyes]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
 function cenQ(d, u, out) { _cnC.crossVectors(u, d); return out.setFromRotationMatrix(_cnM.makeBasis(_cnC, u, d)); }
 function cenSpawnNear(q) { // on the cube's top face, away from her, on a free voxel
@@ -183,6 +184,7 @@ setTimeout(() => {
       return spawnCentipede(at || P.pos.clone().addScaledVector(gravDir(f), 6).addScaledVector(_cnX, .5), n); },
     info: () => centis.map(C => ({ id: C.id, n: C.segs.length, head: C.trail[0].p.toArray(), d: C.trail[0].d.toArray(), u: C.trail[0].u.toArray(), hp: C.segs.map(s => s.hp), gulps: C.gulps.length })),
     feed(ci = 0) { const C = centis[ci]; if (C) C.gulps.push(0); }, food: () => cenFood.map(F => F.w.toArray().map(Math.round)),
+    blocks: () => [...cenBlocks.values()].map(M => ({ v: M.v, hp: M.hp })),
     step(n = 1) { for (let q = 0; q < n; q++) for (const C of [...centis]) if (C.alive) cenStep(C); }, /* (debug) march every head n steps at once */
     kill(ci = 0, k = 0) { const C = centis[ci]; if (C && C.segs[k]) centiKill(C.segs[k], new THREE.Vector3(), null); }, on: cenSetOn };
 }, 0);
@@ -225,3 +227,25 @@ function cenFoodDrop() { const c = CZ.c, h = CZ.h, f = Math.floor(rand(0, 6)), a
   v.setComponent(ax, sg > 0 ? c.getComponent(ax) + h : c.getComponent(ax) - h - 1); const u = new THREE.Vector3().setComponent(ax, sg);
   for (let q = 0; q < 8 && cenS(v); q++) v.add(u); if (cenS(v)) return;
   cenFood.push({ w: new THREE.Vector3(v.x + .5, v.y + .5, v.z + .5).addScaledVector(u, -.15), u, t: 0 }); }
+// ---- (build 251, his: "when you shoot the centipede and the blocks become part of the level, you can't shoot the blocks to break them") THE
+// MUSHROOMS: each 1 m block it leaves is ONE target with CEN.blockHp hits (the arcade mushroom). Why shots missed: a bullet only chipped one of its
+// eight 0.5 m cells, and the worm's surviving segments sit right beside / in that voxel, their hit cylinders took the shot first. Now bulletHit
+// asks centiShot BEFORE the enemies: a shot anywhere in the voxel hits the block, it DIMS per hit (chips fly), and at 0 the whole block shatters
+// with the game's debris + sound. A blast or melee that takes any of its cells breaks the rest (cenBlockTick). Its voxel is free lattice again.
+const cenBlocks = new Map();
+function centiShot(p, dmg = 1) { if (!cenBlocks.size) return false;
+  const M = cenBlocks.get(Math.floor(p.x) + ',' + Math.floor(p.y) + ',' + Math.floor(p.z)); if (!M) return false;
+  M.hp -= dmg; const k = Math.max(.25, M.hp / CEN.blockHp);
+  for (const K of M.keys) { const c = cells.get(K); if (c && c.idx >= 0 && c.m) { const v = (.35 + .65 * k); c.m.setColorAt(c.idx, _cnCol.setRGB(v, v * .8, v)); if (c.m.instanceColor) c.m.instanceColor.needsUpdate = true; } }
+  for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.15, .3), rand(.12, .22), 8 + Math.floor(rand(0, 4)), [2.2, .5, 1.6], { drag: 3 });
+  if (M.hp <= 0) cenBlockBreak(M, p); else sfxSet('imp_metal', .4, .8 + k * .3, .9 + k * .3);
+  return true; }
+function cenBlockBreak(M, at) { cenBlocks.delete(cenVK(M.v)); const c0 = new THREE.Vector3(M.v.x + .5, M.v.y + .5, M.v.z + .5);
+  for (const K of M.keys) { const c = cells.get(K); if (!c) continue; const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL;
+    for (let q = 0; q < 3; q++) spawnDebris(x, y, z, (x - c0.x) * rand(4, 9) + rand(-1.5, 1.5), rand(2, 5), (z - c0.z) * rand(4, 9) + rand(-1.5, 1.5), c.color, CELL * rand(.2, .4), rand(1.5, 3), 10, c.fam);
+    removeCell(c); }
+  cellsDirty(); for (let q = 0; q < 12; q++) spark(c0, new THREE.Vector3(rand(-5, 5), rand(-2, 5), rand(-5, 5)), rand(.25, .45), rand(.2, .32), 8 + Math.floor(rand(0, 4)), [2.4, .5, 1.7], { drag: 2.5 });
+  puff(c0, new THREE.Vector3(0, 1, 0), .5, .4, 1.1, 0x9a7aa0, 0x3a2c40, false, .6, 2);
+  if (!sfxSet('stone', .6, .9, 1.05)) sfxThud(); sfxSet('imp_metal', .45, .7, .8); shake = Math.max(shake, .08); }
+function cenBlockTick() { if (!cenBlocks.size) return; for (const M of [...cenBlocks.values()]) { let gone = 0; for (const K of M.keys) if (!cells.has(K)) gone++;
+  if (gone === M.keys.length) cenBlocks.delete(cenVK(M.v)); else if (gone) cenBlockBreak(M); } }
