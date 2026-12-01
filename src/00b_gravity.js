@@ -137,9 +137,17 @@ function gravTick(dt, P) {
 //   * on a flat face the frame is put back onto the world axes (gravTwist: a turn about her up that she and the camera do not see), so the face
 //     blocks collide exactly; a corner's spherical patch can leave it turned.
 //   * her body follows UP through Qv (GF.rc.body, ~.07 s), the camera's up eases toward it through Qc (GF.rc.cam). Numbers on GF.rc.
-GF.rc = { body: 14, cam: 5, vmax: 26 };
+GF.rc = { body: 14, cam: 5, vmax: 26, lift: 0, liftMin: 3, edgeIn: 1.5 };
+// (build 298, his on 297: "running / jumping off the edge you can't get as much height -- bring it back up a little") THE EDGE LIFT: the moment she
+// leaves the surface near an edge (on the rounding, or within GF.rc.edgeIn m of it) at speed (> liftMin m/s), once per airtime, she gets GF.rc.lift x
+// her speed as a push out along UP; all her tangential speed is kept (the curving field turns it into the arc). Set by the CUBE FLOAT switch (05e).
+function gravEdgeLift(P) { const was = GF.wasG; GF.wasG = P.grounded; if (P.grounded) { GF.liftUsed = false; return; }
+  if (!was || GF.liftUsed || !(GF.rc.lift > 0)) return; GF.liftUsed = true;
+  const d = _gw.subVectors(P.pos, GF.cube.c), lim = GF.cube.h - GF.cube.r - GF.rc.edgeIn; let n = 0; for (const k of ['x', 'y', 'z']) if (Math.abs(d[k]) > lim) n++;
+  const sp = P.vel.length(); if (n >= 2 && sp > GF.rc.liftMin) { P.vel.addScaledVector(gravRC(P.pos, _gw2), GF.rc.lift * sp); GF.liftN = (GF.liftN || 0) + 1; } }
 const _gtq = new THREE.Quaternion(), _gtx = new THREE.Vector3(), _gta = new THREE.Vector3();
 function gravTickRound(dt, P) {
+  gravEdgeLift(P); /* (build 298) world velocity, before the frame turns */
   const s = gravRC(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
   if (GF.want.dot(_gv) < 1 - 1e-12) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq).normalize(); }
   if (gravAxisUp(GF.want)) { _gtx.set(1, 0, 0).applyQuaternion(GF.Qd); const ax = Math.abs(_gtx.x), ay = Math.abs(_gtx.y), az = Math.abs(_gtx.z);

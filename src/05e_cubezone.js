@@ -17,6 +17,12 @@ const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0' }, { n: [-1, 0, 0], col: '#36f4f
 // each face's frame: x = tx, y = the face normal, z = tz (right-handed), so a face's playground is written once in (i, j, k) cells
 const CZFR = CZFACES.map(f => { const n = new THREE.Vector3(...f.n), tx = Math.abs(n.y) > .5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0); return { n, tx, tz: new THREE.Vector3().crossVectors(tx, n) }; });
 function czWorld(F, x, y, z, out = new THREE.Vector3()) { return out.copy(CZ.c).addScaledVector(F.tx, x).addScaledVector(F.n, CZ.h + y).addScaledVector(F.tz, z); }
+// (build 298, his: "bring the height back up a little now that it's fixed") CUBE FLOAT: LOW (297's feel) / MID / HIGH -- the planet's gravity (CZ.g, x the
+// flat world's) and the edge lift (00b gravEdgeLift: x her speed, out along UP, once as she leaves the surface near an edge). The button top right.
+const CZFLOAT = { LOW: { g: .72, lift: 0 }, MID: { g: .6, lift: .18 }, HIGH: { g: .5, lift: .25 } };
+CZ.float = 'MID'; try { const v = localStorage.getItem('jax.cubeFloat'); if (CZFLOAT[v]) CZ.float = v; } catch (e) {}
+function czFloat(k) { CZ.float = k; const F = CZFLOAT[k]; CZ.g = F.g; GF.rc.lift = F.lift; if (GF.kind === 'cube' && GF.cube.r > 0) GF.g = F.g;
+  if (CZ.floatBtn) CZ.floatBtn.textContent = 'FLOAT ' + k; try { localStorage.setItem('jax.cubeFloat', k); } catch (e) {} }
 // ---- the body (built once; the cells are rebuilt with every buildLevel)
 function czBody() {
   const H = CZ.h, c = CZ.c, tex = col => { const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = '#1a1426'; g.fillRect(0, 0, 512, 512);
@@ -52,6 +58,8 @@ function czBody() {
   document.body.appendChild(CZ.banner);
   CZ.count = document.createElement('div'); Object.assign(CZ.count.style, { position: 'fixed', left: '50%', top: 'calc(env(safe-area-inset-top) + 58px)', transform: 'translateX(-50%)', color: '#ffd0f0', font: '900 12px system-ui, sans-serif', letterSpacing: '.16em', textShadow: '0 0 6px #ff3ab0', pointerEvents: 'none', zIndex: 50 });
   CZ.count.textContent = 'CUBE SWITCHES 0 / 6'; document.body.appendChild(CZ.count);
+  { const b = CZ.floatBtn = document.createElement('div'); Object.assign(b.style, { position: 'fixed', right: '10px', top: 'calc(env(safe-area-inset-top) + 54px)', padding: '6px 10px', border: '1px solid #ff3ab0', borderRadius: '8px', background: 'rgba(20,10,30,.6)', color: '#ffd0f0', font: '900 11px system-ui, sans-serif', letterSpacing: '.12em', zIndex: 60, userSelect: 'none', touchAction: 'none' });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const K = Object.keys(CZFLOAT); czFloat(K[(K.indexOf(CZ.float) + 1) % K.length]); }); document.body.appendChild(b); czFloat(CZ.float); }
 }
 // (build 297) THE ROUNDED BODY: a box with its segments packed into the rounding (even steps of angle), each vertex pushed onto the rounded cube
 // (the closest point on the inner box + r along the way out) -- the same shape the gravity field walks her on (00b gravRC)
