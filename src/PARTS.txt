@@ -10,6 +10,7 @@
 05c_crane_play
 05d_hive
 05e_cubezone
+05f_centipede
 06_audio_input
 07_player
 08_select

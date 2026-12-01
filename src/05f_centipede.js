@@ -1,0 +1,169 @@
+// ---------------------------------------------------------------- THE CENTIPEDE (build 241, his: "integrate classic retro arcade games into this game in
+// 3-D... picture the cube, and this worm-like sectioned bad guy walking in a grid-like fashion up and around the grid, but it can also climb up and
+// over structures... shoot a section and it splits in half, and the two sections go opposite directions. You can jump over it, shoot down, shoot
+// from the side. A big sectioned worm.") First home: the CUBE ZONE (?zone=cube).
+// THE GRID: a coarse 1 m VOXEL lattice in WORLD space (2 x 2 x 2 of the 0.5 m cells; the cube's faces sit on voxel planes). A voxel is SOLID when
+// it is inside the cube body or holds ANY cell. A crawler is (voxel p, heading d, up u) -- axis vectors, so every face / block side is the same
+// rule (no GF frame needed: the lattice IS the frame, and a cube edge is just a convex corner):
+//   * p+d solid            -> CONCAVE: turn up it in place (d = u, u = -d): it climbs a wall / a block's face
+//   * p+d free, supported  -> step on (the support is p+d-u)
+//   * p+d free, nothing under it -> CONVEX: wrap round the corner to p+d-u (d = -u, u = d): over a block's top edge, down its far side,
+//     over a CUBE EDGE onto the next face
+//   * ARCADE: blocked by a wall taller than CEN.climb, or every CEN.lane steps, it SHIFTS ONE LANE sideways (toward her) and REVERSES
+// THE BODY follows the head's exact path (a trail of nodes), eased between nodes, an arc over convex corners, a little wiggle.
+// SHOOT IT APART: each segment a target in `golems` (a proxy, like the flyer) -- bullets, blasts, melee reach it. A destroyed segment SPLITS the
+// chain: the front keeps going, the back grows a head and runs the OPPOSITE way (its trail reversed); the dead segment leaves a BLOCK (a real
+// 1 m cube of PJ cells: an obstacle both ways, shootable). Shorter = faster. The head pops bigger.
+// DRAWN: 3 instanced meshes (shell, neon band, head eyes) for every centipede -- 3 draws, materials warmed at spawn, no lights.
+const CEN = { on: true, max: 72, len: 12, hp: 1, headHp: 2, step: [.13, .3], climb: 3, lane: [9, 20], hurtR: .78, push: 9, hitCd: .9, respawn: 6, count: 2, sz: .82,
+  cols: [[2.6, .3, 1.7], [.3, 2.2, 2.6]], headCol: [2.8, 2.2, .3], eye: [3.2, .25, .2], blockFam: 'pj2' };
+try { const v = localStorage.getItem('jax.centi'); if (v === '0') CEN.on = false; } catch (e) {}
+const centis = []; let cenStarted = false, cenWait = 0, cenHurtT = 0, cenWarm = false, cenId = 1;
+const _cnA = new THREE.Vector3(), _cnB = new THREE.Vector3(), _cnC = new THREE.Vector3(), _cnQ = new THREE.Quaternion(), _cnQ2 = new THREE.Quaternion(), _cnM = new THREE.Matrix4(), _cnS = new THREE.Vector3(), _cnX = new THREE.Vector3(), _cnCol = new THREE.Color();
+// ---- the voxel lattice (1 m) over the cells (0.5 m) + the cube body
+function cenSolid(x, y, z) {
+  if (CZ.on) { const c = CZ.c, h = CZ.h; if (x >= c.x - h && x < c.x + h && y >= c.y - h && y < c.y + h && z >= c.z - h && z < c.z + h) return true; }
+  const i = x * 2, j = y * 2, k = z * 2;
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (cells.has(key(i + a, j + b, k + d))) return true;
+  return false; }
+const cenS = v => cenSolid(v.x, v.y, v.z);
+const cenNode = (p, d, u) => ({ p: p.clone(), d: d.clone(), u: u.clone() });
+// ---- drawing: shell (lit, dark metal, tinted), band (neon, HDR), eyes (heads only)
+const cenGeo = (() => { const s = CEN.sz, body = new THREE.BoxGeometry(s, s * .78, s * .9), legs = [];
+  for (const sx of [-1, 1]) for (const sz of [-.22, .22]) { const l = new THREE.BoxGeometry(.1, .28, .1); l.translate(sx * s * .52, -s * .3, sz); legs.push(l); }
+  const g = mergeGeometries([body, ...legs].map(x => { x.deleteAttribute('uv'); return x; })); return g; })();
+const cenBandGeo = (() => { const s = CEN.sz, a = new THREE.BoxGeometry(s * 1.06, s * .16, s * .5), b = new THREE.BoxGeometry(s * .7, s * .1, s * .94); b.translate(0, s * .36, 0);
+  return mergeGeometries([a, b].map(x => { x.deleteAttribute('uv'); return x; })); })();
+const cenEyeGeo = (() => { const s = CEN.sz, e = []; for (const sx of [-.2, .2]) { const g = new THREE.BoxGeometry(.16, .14, .06); g.translate(sx * s, s * .12, s * .47); e.push(g); }
+  const m = new THREE.BoxGeometry(s * .62, .05, .05); m.translate(0, -s * .12, s * .47); e.push(m); /* a mandible bar */
+  return mergeGeometries(e.map(x => { x.deleteAttribute('uv'); return x; })); })();
+const cenShellMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .35, metalness: .55 });
+const cenBandMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+const cenEyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...CEN.eye), toneMapped: false });
+let cenShell = null, cenBand = null, cenEyes = null;
+function cenMeshes() { if (cenShell) return;
+  const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.setColorAt(0, _cnCol.setRGB(1, 1, 1)); m.instanceColor.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
+  cenShell = mk(cenGeo, cenShellMat, CEN.max); cenShell.castShadow = true; cenShell.userData.shKeep = 1; cenBand = mk(cenBandGeo, cenBandMat, CEN.max); cenEyes = mk(cenEyeGeo, cenEyeMat, CEN.max); }
+// ---- spawn: a chain coiled at one voxel (it unfurls out of the ground as it goes)
+function spawnCentipede(at, n = CEN.len, d) {
+  cenMeshes(); if (!at) return null;
+  const p = new THREE.Vector3(Math.floor(at.x), Math.floor(at.y), Math.floor(at.z));
+  let u = new THREE.Vector3(); gravUp(_cnA.set(p.x + .5, p.y + .5, p.z + .5), u); if (GF.kind === 'flat') u.set(0, 1, 0);
+  // lift out of anything solid, onto the surface
+  for (let q = 0; q < 12 && cenS(p); q++) p.add(u);
+  if (!d) { const ax = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)].filter(a => Math.abs(a.dot(u)) < .5); d = ax[Math.floor(Math.random() * ax.length)]; }
+  const C = { id: cenId++, trail: [], segs: [], f: 0, lane: new THREE.Vector3().crossVectors(u, d), laneN: Math.floor(rand(...CEN.lane)), turnT: 0, alive: true };
+  for (let i = 0; i <= n; i++) C.trail.push(cenNode(p, d, u));
+  for (let i = 0; i < n; i++) C.segs.push(cenSeg(C, i === 0, i));
+  centis.push(C);
+  if (!cenWarm) { cenWarm = true; try { cenShell.count = cenBand.count = cenEyes.count = 1; warmObj(cenShell); warmObj(cenBand); warmObj(cenEyes); } catch (e) {} }
+  return C; }
+function cenSeg(C, head, i) { const s = { C, head, hp: head ? CEN.headHp : CEN.hp, flash: 0, ph: rand(0, 6.28), col: CEN.cols[i % 2], pos: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion(), alive: true };
+  s.G = { centi: s, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .5, h: .95, cy: .47, vel: new THREE.Vector3(), yaw: 0 }; golems.push(s.G); return s; }
+// ---- THE HEAD'S STEP: one voxel move by the rules above; turned = it changed heading (the tell)
+function cenStep(C) {
+  const H = C.trail[0], p = H.p, P = player; let d = H.d.clone(), u = H.u.clone(), turned = false;
+  // lost its footing (the block under it was shot out): grab any solid neighbour, else fall toward the field's centre
+  if (!cenS(_cnA.copy(p).sub(u))) { let got = false;
+    for (const a of [d.clone(), d.clone().negate(), C.lane.clone(), C.lane.clone().negate(), u.clone()]) if (cenS(_cnA.copy(p).add(a))) { const nu = a.clone().negate(); if (Math.abs(nu.dot(d)) > .5) d.copy(u); u.copy(nu); got = true; break; }
+    if (!got) { gravUp(_cnA.set(p.x + .5, p.y + .5, p.z + .5), u); if (Math.abs(u.dot(d)) > .5) d.crossVectors(u, C.lane).normalize().round(); return cenPush(C, p.clone().sub(u), d, u, false); } }
+  // the lane: always perpendicular to d and u; it leans toward her
+  C.lane.crossVectors(u, d).round(); if (C.lane.lengthSq() < .5) C.lane.set(0, 0, 0);
+  _cnB.subVectors(P.pos, _cnC.set(p.x + .5, p.y + .5, p.z + .5)); if (C.lane.dot(_cnB) < -1.5) C.lane.negate();
+  const laneShift = () => { for (const s of [C.lane.clone(), C.lane.clone().negate()]) { const q = p.clone().add(s); if (!cenS(q) && cenS(_cnA.copy(q).sub(u))) { C.lane.copy(s); return cenPush(C, q, d.clone().negate(), u, true); } } return null; };
+  if (--C.laneN <= 0) { C.laneN = Math.floor(rand(...CEN.lane)); const r = laneShift(); if (r) return r; }
+  for (let tries = 0; tries < 4; tries++) {
+    const fw = _cnA.copy(p).add(d);
+    if (cenS(fw)) { // a wall ahead: climb it (if it is short enough) or shift lane + reverse, the arcade way
+      let hgt = 0; for (let h = 0; h <= CEN.climb && cenS(_cnB.copy(fw).addScaledVector(u, h)); h++) hgt = h + 1;
+      if (hgt > CEN.climb || Math.random() < .25) { const r = laneShift(); if (r) return r; }
+      const nd = u.clone(), nu = d.clone().negate(); d = nd; u = nu; turned = true; continue; } // concave: turn up it, in place
+    if (cenS(_cnB.copy(fw).sub(u))) return cenPush(C, fw.clone(), d, u, turned);   // supported: step on
+    return cenPush(C, fw.clone().sub(u), u.clone().negate(), d, true);              // convex: round the corner (a block's top edge, a cube edge)
+  }
+  return cenPush(C, p.clone().add(u), u.clone(), d.clone().negate(), true); }      // boxed in: climb out
+function cenPush(C, p, d, u, turned) { C.trail.unshift(cenNode(p, d, u)); C.trail.length = C.segs.length + 1; if (turned) C.turnT = .25; return turned; }
+// ---- hits
+function centiHurt(s, dmg, push, at) {
+  if (!s.alive) return; s.hp -= dmg; s.flash = .12; sfxSet('imp_metal', .35, 1.3, 1.5);
+  if (s.hp <= 0) centiKill(s, push || new THREE.Vector3(), at); }
+function centiKill(s, push, at) {
+  const C = s.C, k = C.segs.indexOf(s); if (k < 0) return; s.alive = false; s.G.alive = false; const gi = golems.indexOf(s.G); if (gi >= 0) golems.splice(gi, 1);
+  const c = s.pos.clone(), head = s.head;
+  // THE POP (the head's is bigger)
+  powerBurst(c, head ? POWER.per.kasa / 2 : POWER.per.wasp);
+  const N = head ? 26 : 12; for (let q = 0; q < N; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(-2, 6), rand(-6, 6)), rand(.25, .5), rand(.18, .34), 8 + Math.floor(rand(0, 4)), q % 2 ? s.col : head ? CEN.headCol : [2, 2, 2], { drag: 2.5 });
+  for (let q = 0; q < (head ? 7 : 3); q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.4, .8), .2, .8, 0x5a5048, 0x2c2a28, false, .6, 1.6, .3);
+  if (head) { explodeSmall(c); sfxSet('boom', .55, 1.1, 1.3); shake = Math.max(shake, .22); } else { sfxSet('boom', .3, 1.6, 1.9); shake = Math.max(shake, .08); }
+  // THE BLOCK it leaves (the voxel it is nearest): a real 1 m cube of cells -- an obstacle for every centipede, she can shoot it out
+  const node = C.trail[C.f < .5 ? k + 1 : k]; if (node) cenBlock(node.p);
+  // SPLIT: front = segs[0..k-1] keeps going; back = segs[k+1..] reversed (its tail becomes a head, retracing the path the other way)
+  const n = C.segs.length, front = C.segs.slice(0, k), back = C.segs.slice(k + 1);
+  if (k === 0) { // the head: the rest keeps going, the next segment grows a head
+    C.segs = back; C.trail.shift(); if (back.length) cenHead(back[0]); }
+  else { C.segs = front; const rev = C.trail.slice(k + 1, n + 1).reverse(); C.trail.length = k + 1;
+    if (back.length) { const B = { id: cenId++, trail: rev.map(x => cenNode(x.p, x.d.clone().negate(), x.u)), segs: back.reverse(), f: 1 - C.f, lane: C.lane.clone().negate(), laneN: Math.floor(rand(...CEN.lane)), turnT: .3, alive: true };
+      for (const t of B.segs) t.C = B; cenHead(B.segs[0]); centis.push(B); flyBeep(c, 700, .12); } }
+  if (!C.segs.length) C.alive = false; }
+function cenHead(s) { if (s.head) return; s.head = true; s.hp = Math.max(s.hp, CEN.headHp); s.flash = .2; }
+function cenBlock(v) { const P = player; if (cenS(v)) return; _cnA.set(v.x + .5, v.y + .5, v.z + .5); gravUp(_cnA, _cnB);
+  if (_cnC.copy(P.pos).addScaledVector(_cnB, .9).distanceTo(_cnA) < 1.3) return; // never inside her
+  const sid = nextSid++;
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) { const i = v.x * 2 + a, j = v.y * 2 + b, k = v.z * 2 + d; addCell(i, j, k, FAMCOL[CEN.blockFam], sid, CEN.blockFam); const cl = cells.get(key(i, j, k)); if (cl) cl.anchored = true; } }
+// ---- per frame (WORLD space: called after gravOut)
+function updateCentipedes(dt) {
+  if (!cenShell && !(CEN.on && CZ.on)) return;
+  if (!CEN.on || selecting) { if (cenShell) cenShell.visible = cenBand.visible = cenEyes.visible = false; return; }
+  // the sandbox: the cube zone only, once she stands on it; a new pair once they are all cleared
+  if (CZ.on && CZ.built && GF.kind === 'cube' && !cenStarted) { cenStarted = true; for (let q = 0; q < CEN.count; q++) cenSpawnNear(q); }
+  if (cenStarted && !centis.length) { cenWait += dt; if (cenWait > CEN.respawn) { cenWait = 0; for (let q = 0; q < CEN.count; q++) cenSpawnNear(q); } }
+  if (!cenShell) return; cenShell.visible = cenBand.visible = cenEyes.visible = true;
+  const P = player; cenHurtT = Math.max(0, cenHurtT - dt); let ni = 0, ne = 0;
+  gravUp(P.pos, _cnX); const herC = new THREE.Vector3().copy(P.pos).addScaledVector(_cnX, .6), herH = new THREE.Vector3().copy(P.pos).addScaledVector(_cnX, 1.3);
+  for (let ci = centis.length - 1; ci >= 0; ci--) { const C = centis[ci];
+    if (!C.alive || !C.segs.length) { centis.splice(ci, 1); continue; }
+    const n = C.segs.length, T = CEN.step[0] + (CEN.step[1] - CEN.step[0]) * Math.min(1, (n - 1) / (CEN.len - 1)); // shorter = faster
+    C.f += dt / T; while (C.f >= 1) { C.f -= 1; if (cenStep(C)) flyBeep(C.trail[0].p.clone().addScalar(.5), 520 + 90 * Math.random(), .07); }
+    C.turnT = Math.max(0, C.turnT - dt); const e = C.f * C.f * (3 - 2 * C.f);
+    for (let i = 0; i < n; i++) { const s = C.segs[i], A = C.trail[i + 1], B = C.trail[i];
+      // eased between its two nodes; an ARC over a convex corner (a diagonal move); a little wiggle
+      _cnA.set(A.p.x + .5, A.p.y + .5, A.p.z + .5).addScaledVector(A.u, -(1 - CEN.sz) / 2); _cnB.set(B.p.x + .5, B.p.y + .5, B.p.z + .5).addScaledVector(B.u, -(1 - CEN.sz) / 2);
+      s.pos.lerpVectors(_cnA, _cnB, e); const diag = Math.abs(B.p.x - A.p.x) + Math.abs(B.p.y - A.p.y) + Math.abs(B.p.z - A.p.z) > 1.5;
+      if (diag) s.pos.addScaledVector(_cnC.addVectors(A.u, B.u).normalize(), .32 * Math.sin(Math.PI * e));
+      s.up.copy(A.u).lerp(B.u, e).normalize();
+      cenQ(A.d, A.u, _cnQ); cenQ(B.d, B.u, _cnQ2); s.q.slerpQuaternions(_cnQ, _cnQ2, e);
+      const side = _cnX.set(1, 0, 0).applyQuaternion(s.q); s.pos.addScaledVector(side, Math.sin(clock * 9 - i * .8 + s.ph * .1) * .07).addScaledVector(s.up, Math.abs(Math.sin(clock * 9 - i * .8)) * .05);
+      // the proxy target: a world-Y cylinder round the segment
+      s.G.pos.set(s.pos.x, s.pos.y - .47, s.pos.z);
+      // THREAT: touch = hurt + knocked back off it
+      if (cenHurtT <= 0 && !P.kd && !P.down && (s.pos.distanceTo(herC) < CEN.hurtR || s.pos.distanceTo(herH) < CEN.hurtR * .8)) { cenHurtT = CEN.hitCd;
+        const k = _cnC.subVectors(herC, s.pos); gravUp(P.pos, _cnX); k.addScaledVector(_cnX, -k.dot(_cnX)); if (k.lengthSq() < 1e-3) k.copy(B.d); k.normalize();
+        P.vel.addScaledVector(k, CEN.push).addScaledVector(_cnX, 6); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, s.head ? 2 : 1);
+        shake = Math.max(shake, .25); sfxSet('mhit', .7, .9, 1.1); }
+      // draw
+      s.flash = Math.max(0, s.flash - dt); const sc = s.head ? 1.12 + (C.turnT > 0 ? .1 * Math.sin(C.turnT * 40) : 0) : 1 - Math.min(.18, i * .006);
+      _cnM.compose(s.pos, s.q, _cnS.set(sc, sc, sc)); if (ni >= CEN.max) continue;
+      cenShell.setMatrixAt(ni, _cnM); cenBand.setMatrixAt(ni, _cnM);
+      const fl = s.flash > 0 ? 1 : 0, bc = s.head ? CEN.headCol : s.col;
+      cenShell.setColorAt(ni, fl ? _cnCol.setRGB(3, 3, 3) : s.head ? _cnCol.setRGB(.55, .45, .2) : _cnCol.setRGB(s.col[0] * .16 + .12, s.col[1] * .16 + .12, s.col[2] * .16 + .12));
+      cenBand.setColorAt(ni, fl ? _cnCol.setRGB(4, 4, 4) : _cnCol.setRGB(bc[0], bc[1], bc[2]));
+      ni++; if (s.head) { cenEyes.setMatrixAt(ne, _cnM); const g = C.turnT > 0 ? 1.8 : 1; cenEyes.setColorAt(ne, _cnCol.setRGB(g, g, g)); ne++; } } }
+  cenShell.count = cenBand.count = ni; cenEyes.count = ne;
+  for (const m of [cenShell, cenBand, cenEyes]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+function cenQ(d, u, out) { _cnC.crossVectors(u, d); return out.setFromRotationMatrix(_cnM.makeBasis(_cnC, u, d)); }
+function cenSpawnNear(q) { // on the cube's top face, away from her, on a free voxel
+  if (!CZ.on) return; const c = CZ.c, y = c.y + CZ.h;
+  for (let t = 0; t < 30; t++) { const a = rand(0, 6.28) + q * 3, r = rand(8, 16), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (!cenSolid(Math.floor(x), y, Math.floor(z))) return spawnCentipede(new THREE.Vector3(x, y, z)); } }
+function cenSetOn(v) { CEN.on = v; try { localStorage.setItem('jax.centi', v ? '1' : '0'); } catch (e) {}
+  if (!v) { for (const C of centis) for (const s of C.segs) { s.G.alive = false; const i = golems.indexOf(s.G); if (i >= 0) golems.splice(i, 1); } centis.length = 0; cenStarted = false; } }
+// ---- the CENTIPEDE ON / OFF switch on the perf panel + the debug hook (after every part has run)
+setTimeout(() => {
+  const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'CENTIPEDE ' + (CEN.on ? 'ON' : 'OFF'); lbl();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cenSetOn(!CEN.on); lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  if (window.JAX) window.JAX.centipede = { CEN, centis, spawn(n = CEN.len, at) { const P = player; gravUp(P.pos, _cnX); const f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+      return spawnCentipede(at || P.pos.clone().addScaledVector(gravDir(f), 6).addScaledVector(_cnX, .5), n); },
+    info: () => centis.map(C => ({ id: C.id, n: C.segs.length, head: C.trail[0].p.toArray(), d: C.trail[0].d.toArray(), u: C.trail[0].u.toArray(), hp: C.segs.map(s => s.hp) })),
+    kill(ci = 0, k = 0) { const C = centis[ci]; if (C && C.segs[k]) centiKill(C.segs[k], new THREE.Vector3(), null); }, on: cenSetOn };
+}, 0);

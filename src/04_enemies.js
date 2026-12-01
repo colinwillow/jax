@@ -62,6 +62,7 @@ function hurtGolem(G, dmg, push, at) {
   if (G.kasa) { kasaHurt(G.kasa, dmg, push, at); return; }
   if (G.wasp) { waspHurt(G.wasp, dmg, push); return; }
   if (G.flyer) { flyerHurt(G.flyer, dmg, push, at); return; }
+  if (G.centi) { centiHurt(G.centi, dmg, push, at); return; } /* (build 241) a centipede segment (05f) */
   if (!G.alive || G.drop > 0) return;
   G.hp -= dmg; G.flash = .15; G.flinch = 1; G.flinchDir = Math.atan2(push.x, push.z) - G.yaw;
   push.y = 0; if (push.lengthSq() > .01) push.normalize();
@@ -1038,7 +1039,7 @@ setTimeout(() => gltfLoader.load(MECH2.file + '?v=' + BUILD, g => { MECH2.glb = 
     const gc = o.geometry.boundingBox.getCenter(new THREE.Vector3()); o.geometry = o.geometry.clone(); o.geometry.translate(-gc.x, -gc.y, -gc.z); o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
     o.userData.wm = o.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(gc.x, gc.y, gc.z)); // (build 144) each piece pivots on its OWN centre: a flying piece lands ON the ground, not its origin
     if (!seen.has(o.material)) { seen.add(o.material); glowPatch(o.material, { kC: 2.2, vC: .45, kM: 1.4, vM: .5 }); } });
-  for (const G of golems) if (G.alive && !G.robot && !G.kasa && !G.wasp && !G.flyer && !G.mech) mechSkin(G);
+  for (const G of golems) if (G.alive && !G.robot && !G.kasa && !G.wasp && !G.flyer && !G.centi && !G.mech) mechSkin(G);
 }, undefined, e => console.warn('mech02', e)), 0); // (after the module has run: gltfLoader is declared further down)
 function mechSkin(G) { // swap a golem's stone body for MECH-02
   const P = MECH2.piv, S = MECH2.S, rig = {};

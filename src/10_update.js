@@ -427,7 +427,7 @@ function update(dt) {
   updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateFlyers(dt); updateGreens(dt); updateSky(dt); portalTick(dt); craneTick(dt); hiveTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
-  cubeZoneTick(dt); // (build 229) the cube planet's switches + its POWERED glow (05e)
+  cubeZoneTick(dt); updateCentipedes(dt); /* (build 241) the centipede (05f) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
   updateChunks();
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
