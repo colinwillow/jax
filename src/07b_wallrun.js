@@ -40,6 +40,10 @@ const WR = { on: true,
   // (sqrt(2 g (rise + clear)), x swipeK 1.35 for the right-stick SWIPE, x1 for the jump TAP), and only once she is above the top (+ .1) is she pushed
   // in at inward 4.5 (x swipeIn 1.3 on the swipe) until crestOver .55 m (+ her radius) past where she left the face; maxT 1.6 s; the swipe is up when
   // -dy > |dx| x .8 (its cone)
+  // (build 408) SMOOTHNESS: every wall state change (start, perch, kick, lip, crest) opens a smoothT window in which the drawn body's yaw turns at most
+  // yawMax rad/s, eased (yawRate) -- physics + aim stay exact, only the mesh glides round; a step / lip lift (moveAxis' step-up) is drawn as a visual
+  // offset that decays at liftRate, so the mesh and the camera glide up it; the camera's spring layer is on through both.
+  smoothT: .4, yawRate: 12, yawMax: 11, liftRate: 11,
   swipeK: 1.35, swipeIn: 1.3, crestIn: 4.5, crestOver: .55, crestMaxT: 1.6, crestCone: .8,
   // (build 289, his: "jump off the side of a ledge, it goes, then SNAPS to the ground"): never a run on a face whose top is not above the floor she
   // last stood on (+floorClear) -- the ledge she just left; a sideways BRUSH needs the face beside her for brushT s, her not drifting off it
@@ -126,7 +130,7 @@ function wrKick() {
   const nx = W.nx, nz = W.nz, side = wish.x * nz - wish.z * nx; /* the stick along the face (+ = the face's left as she looks out) */
   if (W.kind === 'side') { const k = WR.kick * WR.sideKick, a = W.sp * WR.sideKeep; P.vel.set(nx * k + W.tx * a, WR.kickUp * .85, nz * k + W.tz * a); }
   else P.vel.set(nx * WR.kick + nz * side * WR.kickSteer, WR.kickUp, nz * WR.kick - nx * side * WR.kickSteer);
-  P.yaw = Math.atan2(P.vel.x, P.vel.z); P.wrKick = { t: WR.time, key: W.key, y: P.pos.y, vx: P.vel.x, vz: P.vel.z }; P.wr = null;
+  P.yaw = Math.atan2(P.vel.x, P.vel.z); /* the physics faces out at once; the BODY turns over ~.3 s (wrSmooth) */ P.wrKick = { t: WR.time, key: W.key, y: P.pos.y, vx: P.vel.x, vz: P.vel.z }; P.wr = null; P.wrYawT = WR.smoothT;
   P.jumps = 1; P.jumpT = 0; P.air = Math.max(P.air, .1); P.jumpBuf = 0; CAMAUTO.jumped = true; P.bootKick = .25;
   sfxSet('whoosh', .4, 1.1, 1.25); return true; }
 // each frame, in place of gravity while she is on a face (update calls it where gravity applies): true = it did the vertical
@@ -184,7 +188,7 @@ function wrCling(P, W, dt, away) {
 // about her HIPS (WR.hip m up) -- UP: pitched back poseUp rad, so the legs reach into the face and the head + shoulders lean out from it; SIDEWAYS:
 // rolled poseSide rad away from the face, the feet on it. The feet are set against the face (pivot math + poseIn). Eased in and out (poseRate)
 // on top of the game's own lean, so nothing snaps when a run starts or ends.
-function wrPose() { const P = player; if (!model) return; jdPose(P);
+function wrPose() { const P = player; if (!model) return; jdPose(P); wrSmooth(P);
   const W = P.wr, running = W && (W.kind === 'up' || W.kind === 'side'), dt = P.dtLast || 1 / 60;
   if (P.aflip || P.kd) { P.wrPK = 0; return; } // a flip / a knock-down owns her body
   let tx = 0, tz = 0;
@@ -216,10 +220,11 @@ function wrLip() {
   const P = player;
   if (P.wrPrime && input.swing && !P.grounded && !P.kd) { P.wrPrime = false; input.swing = false; input.slam = true; return true; } // the primed TRICK SLAM
   const W = P.wr;
-  if (!wrLipOpen(P)) { // (build 347) no top in reach: on a run UP, a right flick UP is ONE extra kick up the face, then the wall jump
-    if (!W || W.kind !== 'up' || !input.swing || !wrFlickUp(W)) return false;
-    input.swing = false; if (!W.boost) { W.boost = true; P.vel.y = Math.max(P.vel.y, 0) + WR.flickBoost; P.bootKick = .3; sfxSet('whoosh', .35, 1.2, 1.35); return true; }
-    return wrKick(); }
+  if (!wrLipOpen(P)) { // no top in reach: on a run UP (or clinging), EVERY right flick UP re-boosts the climb -- (build 408, his: "let her run up walls
+    // INFINITELY ... the second swipe she JUMPS OFF the side of the wall -- that shouldn't be there"): no count, no budget; only a jump tap kicks off
+    if (!W || (W.kind !== 'up' && W.kind !== 'cling') || !input.swing || !wrFlickUp(W)) return false;
+    input.swing = false; if (W.kind === 'cling') { W.kind = 'up'; W.t = 0; W.idle = 0; }
+    P.vel.y = Math.max(P.vel.y, 0) + WR.flickBoost; P.bootKick = .3; sfxSet('whoosh', .35, 1.2, 1.35); return true; }
   const L = P.wrLip;
   if (input.jump) { const away = wish.x * L.nx + wish.z * L.nz; if (away > .3) return false; /* pulling away: the normal kick-off */
     input.jump = false; P.jumpBuf = 0; return wrPop(P, L, true); }
@@ -257,7 +262,7 @@ function wrcSpring(x, v, tgt, w, dt, vt = _wrcZ) {
     x.addScaledVector(v, h); } }
 // the blend weight: on while she is on a face, kicked / popped off one, or primed -- then lipHold s after it all ends
 function wrCamTick(dt) {
-  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded));
+  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded) || (P.wrYawT || 0) > 0 || Math.abs(P.visDy || 0) > .02); /* (build 408) + any body turn / lift glide */
   WRC.hold = busy ? WRC.lipHold : Math.max(0, WRC.hold - dt);
   WRC.kLin = clamp((WRC.kLin || 0) + (WRC.hold > 0 ? 1 : -1) * dt / WRC.blendT, 0, 1);
   const a = WRC.kLin; WRC.k = a * a * a * (a * (a * 6 - 15) + 10); return WRC.k; }
@@ -276,7 +281,7 @@ function wrCamLook(camLook, tgt, dt) {
   wrcSpring(WRC.pos, WRC.posV, P.pos, WRC.wPos, dt, WRC.vt);
   return WRC.k > 0 ? WRC.out.copy(camLook).lerp(WRC.look, WRC.k) : WRC.out.copy(camLook); }
 // her position as the over-the-shoulder pivot sees it
-function wrCamPos(P) { return WRC.k > 0 ? WRC.outP.copy(P.pos).lerp(WRC.pos, WRC.k) : WRC.outP.copy(P.pos); }
+function wrCamPos(P) { if (WRC.k > 0) WRC.outP.copy(P.pos).lerp(WRC.pos, WRC.k); else WRC.outP.copy(P.pos); WRC.outP.y += P.visDy || 0; return WRC.outP; } /* (build 408) + the lift glide */
 // the gravity field re-expressed her local frame (00b): carry the springs with it
 function wrCamShift(s) { WRC.look.add(s); WRC.pos.add(s); }
 
@@ -351,3 +356,12 @@ function jdPose(P) { const J = P.jd, dt = P.dtLast || 1 / 60; let tx = 0, tz = 0
   if (J) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = J.x * fx + J.z * fz, left = J.x * fz - J.z * fx, k = 1 - J.t / JD.T * .5; tx = JD.lean * fwd * k; tz = -JD.lean * left * k; }
   P.jdX = damp(P.jdX || 0, tx, JD.leanRate, dt); P.jdZ = damp(P.jdZ || 0, tz, JD.leanRate, dt);
   if (P.aflip || P.kd) return; model.rotation.x += P.jdX; model.rotation.z += P.jdZ; }
+
+// (build 408) the drawn body's yaw + lift, smoothed through wall transitions (root.rotation.y was set from P.yaw this frame)
+function wrSmooth(P) { const dt = P.dtLast || 1 / 60, st = P.wr ? P.wr.kind + (P.wr.ph || '') : P.wrVault ? 'crest' : 'free';
+  if (st !== P.wrSt) { if (P.wrSt !== undefined) P.wrYawT = WR.smoothT; P.wrSt = st; }
+  if (P.visYaw === undefined || !((P.wrYawT || 0) > 0)) P.visYaw = P.yaw;
+  else { P.wrYawT -= dt; const d = Math.atan2(Math.sin(P.yaw - P.visYaw), Math.cos(P.yaw - P.visYaw));
+    P.visYaw += clamp(d * (1 - Math.exp(-WR.yawRate * dt)), -WR.yawMax * dt, WR.yawMax * dt); if ((P.wrYawT || 0) <= 0 && Math.abs(d) > .05) P.wrYawT = .05; /* not yet round: keep easing */ }
+  root.rotation.y = P.visYaw;
+  if (P.visDy) { model.position.y += P.visDy; if (P.visDy < -.1 && !P.aflip && !P.kd) model.rotation.x += Math.min(.55, -P.visDy) * .5; /* the mantle: leaned in over the edge as she glides up it */ P.visDy = Math.abs(P.visDy) < .003 ? 0 : P.visDy * Math.exp(-WR.liftRate * dt); } }

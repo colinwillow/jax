@@ -43,7 +43,7 @@ function moveAxis(ax, d, P = player) { /* (BOTS, 12_bots) any body: the player b
     if (top - p.y <= STEP && top - p.y > 0) {
       const y0 = p.y; p.y = top + 1e-3;
       overlaps(...box(p), OV);
-      if (!OV.length) { P.grounded = true; return false; }
+      if (!OV.length) { player.visDy = (player.visDy || 0) - (p.y - y0); /* (build 408) the step / lip lift: the body + camera glide up it (07b wrPose), no teleport */ P.grounded = true; return false; }
       p.y = y0; overlaps(...box(p), OV);
     }
     for (let o = 0; o < OV.length; o += 6) {

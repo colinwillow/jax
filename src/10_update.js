@@ -406,8 +406,8 @@ function update(dt) {
   { const hg = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)); if (P.grounded) P.dropPeak = 0; else P.dropPeak = Math.max(P.dropPeak || 0, hg);
     P.bigDrop = !P.grounded && (!!P.slam || P.dropPeak >= CAMDROP.high || P.vel.y < CAMDROP.fast); P.dropEase = clamp(hg / CAMDROP.ease, 0, 1); }
   const dropK = P.bigDrop ? P.dropEase : 0;
-  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
-  const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + CAM.look, P.pos.z + lead.z), dt); /* = camLook outside the layer */
+  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + (P.visDy || 0) + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
+  const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
   if (P.bigDrop) camL.y = Math.min(camL.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* a big drop: never trails her by more than CAMDROP.lag (relaxed near the ground) */
   P.camDrop = damp(P.camDrop || 0, dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
