@@ -179,7 +179,7 @@ function flyIn(Q, ...pts) { _fyQ.copy(GF.Qd); GF.Qd.copy(Q); GF.local = true; fo
 function flyOut(...pts) { for (const v of pts) gfW(v, v); GF.Qd.copy(_fyQ); GF.local = false; }
 function flyFramed(F, fn) { const P = player, r = F.root.position;
   gravUp(r, _fyU); if (!F.Qf) { F.Qf = snapQ(gravFrame(_fyU, new THREE.Quaternion())); F.Qv = F.Qf.clone(); }
-  _gv.set(0, 1, 0).applyQuaternion(F.Qf); if (_fyU.dot(_gv) < .5) { _gq.setFromUnitVectors(_gv, _fyU); F.Qf.premultiply(_gq); snapQ(F.Qf); }
+  _gv.set(0, 1, 0).applyQuaternion(F.Qf); if (_fyU.dot(_gv) < .5 && gravSwitchOk(r, _fyU, _gv)) { _gq.setFromUnitVectors(_gv, _fyU); F.Qf.premultiply(_gq); snapQ(F.Qf); }
   _fyP.copy(P.pos); _fyV.copy(P.vel); flyIn(F.Qf, P.pos, r); P.vel.applyQuaternion(_gqi.copy(F.Qf).invert());
   if (F.homeW) { const h = gfL(F.homeW, new THREE.Vector3()); F.homeL = [h.x, h.z]; }
   fn();

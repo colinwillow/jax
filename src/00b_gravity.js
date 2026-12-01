@@ -78,11 +78,15 @@ function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false;
 const _gOV = [];
 function gravFloor(x, z, y) { overlaps(x - .02, y - 40, z - .02, x + .02, y + .3, z + .02, _gOV); let top = 0; for (let o = 0; o < _gOV.length; o += 6) if (_gOV[o + 4] <= y + .3) top = Math.max(top, _gOV[o + 4]); return top; }
 function gravCellAt(x, y, z) { gfW(_gw.set(x, y, z), _gw); return cells.get(key(Math.floor(_gw.x / CELL), Math.floor(_gw.y / CELL), Math.floor(_gw.z / CELL))); }
+// (build 237, his: "I run over the edge to a new face, stand there... and find myself on the previous side") HYSTERESIS: a CUBE face only hands over
+// once the new face's axis leads the current one by GF.hyst m -- right on an edge (standing, landing, a jump) the choice can never flicker back
+GF.hyst = .35;
+function gravSwitchOk(pos, want, cur) { if (GF.kind !== 'cube') return true; const d = _gw.subVectors(pos, GF.cube.c); return Math.abs(d.dot(want)) > Math.abs(d.dot(cur)) + GF.hyst; }
 // top of update(): her (world) state into the local frame of the face she is over
 function gravTick(dt, P) {
   if (GF.kind === 'flat') return;
   gravUp(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
-  if (GF.want.dot(_gv) < .5) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); } // over an edge: the frame turns with the up
+  if (GF.want.dot(_gv) < .5 && gravSwitchOk(P.pos, GF.want, _gv)) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); } // over an edge: the frame turns with the up
   const L0 = _gw.copy(GF.L);
   gfL(P.pos, P.pos); P.vel.applyQuaternion(_gqi.copy(GF.Qd).invert());
   const shift = _gw.subVectors(P.pos, L0);                     // (non-zero only when her local position was re-expressed, or the world moved her)
