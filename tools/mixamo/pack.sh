@@ -9,7 +9,8 @@
 #  2 prep her: decompress, scale her head to CYANIDE's (1.517 m) and APPLY it (bones at scale 1) -- hero_prep.py
 #  3 bake every clip + his three C4D stance poses onto her (blender-addons/pipeline/bake.py: rest-delta retarget; with a Mixamo download
 #    on her own skeleton it is exact)
-#  4 the weapon joints fixed to the original CYANIDE's hold (weaponframe.mjs --write), WebP + Draco
+#  4 the weapon joints: HIS, when his model has them (kept exactly as he placed them, scaled with her -- weaponframe.mjs --keep);
+#    DERIVED from the original CYANIDE's hold only when it has none (weaponframe.mjs). Then WebP + Draco
 #  5 checks: weapon joints vs the reference, every clip vs the game's by pose, the arms vs the torso, grip renders
 # Needs blender-addons/pipeline/setup.sh once per container (bpy, gltf-transform).
 set -eo pipefail
@@ -47,12 +48,19 @@ $PY $P/bake.py $W/prep.glb $W/baked.glb $args --donor $W/plain/fallback.glb $fb 
 node $T/graft.mjs poses $W/plain/ref.glb $W/plain/refposes.glb $W/posedonor.glb >/dev/null
 $PY $P/bake.py $W/prep.glb $W/poses_baked.glb --donor $W/posedonor.glb pose_pistol pose_rifle pose_rpg 2>&1 | grep -E "^\[BAKE\] wrote|Error"
 echo "== 4. weapon joints + compress"
-node $T/weaponframe.mjs models/cybergirl.glb $W/baked.glb --write $W/fixed.glb | grep -E "^(set|wrote)"
+# his own joints win: never overwrite a placement he made by hand (build 341: the derived hold put her pistols through her wrists)
+if node -e "const b=require('fs').readFileSync('$W/plain/hero.glb'),L=b.readUInt32LE(12);process.exit(JSON.parse(b.slice(20,20+L)).nodes.some(n=>/weapon_root_right$/.test(n.name||''))?0:1)"; then
+  WREF=$W/plain/hero.glb; WMODE=--keep; echo "   weapon joints: KEEPING his (from $(basename "$HERO"), scaled with her)"
+else
+  WREF=models/cybergirl.glb; WMODE=; echo "   weapon joints: his model has none -> DERIVED from the original CYANIDE's hold"
+fi
+node $T/weaponframe.mjs $WREF $W/baked.glb $WMODE --write $W/fixed.glb | grep -E "^(KEEP|set|wrote)"
 node $T/graft.mjs slim $W/poses_baked.glb $W/poses_slim.glb >/dev/null
 $GT webp $W/fixed.glb $W/t1.glb --quality 88 >/dev/null && $GT draco $W/t1.glb models/$ID.glb >/dev/null
 $GT copy $W/poses_slim.glb models/${ID}_poses.glb >/dev/null
 ls -la models/$ID.glb models/${ID}_poses.glb | awk '{print "   " $5, $9}'
 echo "== 5. checks"
-node $T/weaponframe.mjs models/cybergirl.glb models/$ID.glb Right | grep "off by"
-node $T/weaponframe.mjs models/cybergirl.glb models/$ID.glb Left | grep "off by"
+echo "   weapon joints vs $( [ -n "$WMODE" ] && echo 'HIS placement' || echo 'the original CYANIDE' ) (must be 0.0 / 0.0):"
+node $T/weaponframe.mjs $WREF models/$ID.glb Right | grep "off by"
+node $T/weaponframe.mjs $WREF models/$ID.glb Left | grep "off by"
 node $T/check.mjs models/$ID.glb models/${ID}_poses.glb $W/check

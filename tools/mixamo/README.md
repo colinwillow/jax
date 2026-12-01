@@ -72,9 +72,9 @@ It needs `blender-addons/pipeline/setup.sh` once per container (Blender as `bpy`
    - every clip: a Mixamo download on her own skeleton is copied exactly;
    - any clip without a download (the 6 non-Mixamo ones always): retargeted from the original CYANIDE (`models/cybergirl.glb`);
    - his three C4D stance poses (`graft.mjs` grafts them onto a skeleton so the bake can read them).
-6. **Weapon joints** (`weaponframe.mjs --write`): sets each joint to the original CYANIDE's hold, measured anatomically, and drops the joints' animation tracks. The bake keys every bone, so they would otherwise put the old orientation back every frame. Then WebP + Draco.
+6. **Weapon joints** (`weaponframe.mjs`). **If his model has weapon joints, they are KEPT exactly as he placed them** (`--keep`: carried across through the hand's anatomical frame and scaled with her). They are derived from the original CYANIDE's hold only when the model has none. The log says which path it took. Build 341 showed why: the derived hold overwrote his placement and put her pistols through her wrists. Either way, the joints' animation tracks are dropped, because the bake keys every bone and they would otherwise put the old orientation back every frame. Then WebP + Draco.
 7. **Check** (`check.mjs`):
-   - the weapon joints against the reference (they must read 0.0°);
+   - the weapon joints against his placement, or the reference when derived (they must read 0.0°);
    - every clip against the original by pose;
    - arms vs torso through the stance and locomotion clips, beside the current suit;
    - grip renders in her own baked pistol / rifle / RPG stances (`work/mixamo/<id>/check/`).

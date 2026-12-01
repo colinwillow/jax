@@ -16,6 +16,11 @@ function nodes(file) {
   return { by, objs };
 }
 const WRITE = process.argv.indexOf('--write'), OUT = WRITE > 0 ? process.argv[WRITE + 1] : null;
+// --keep: REF is the SAME character's source file, whose weapon joints HE placed (his: "I lined them up perfectly") -- carry HIS joints over
+// unchanged relative to the hand: mapped through the hand's anatomical frame (so a bone-axis change in the prep cannot turn them) and
+// scaled by her height ratio. (Without --keep, REF is the original CYANIDE and the joints are DERIVED from its hold: only for a model
+// that has no weapon joints of its own.)
+const KEEP = process.argv.includes('--keep');
 let side = process.argv[4] && !process.argv[4].startsWith('--') ? process.argv[4] : 'Right';
 function measure(file) {
   const { by } = nodes(file), P = o => o.getWorldPosition(new THREE.Vector3()), Q = o => o.getWorldQuaternion(new THREE.Quaternion());
@@ -52,7 +57,11 @@ console.log('rotation-only fix (keep his joint position): q as below, p: [' + N.
 const fileLocal = N.w.quaternion.clone(), corr = fileLocal.clone().invert().multiply(q);
 console.log('wFix (hand-local, like rec.wFix):  q: [' + q.toArray().map(a => +a.toFixed(5)).join(', ') + ']  p: [' + p.toArray().map(a => +a.toFixed(4)).join(', ') + ']');
 console.log('= the file joint turned by', deg(corr), 'deg; corr (post-multiply on its local rotation): [' + corr.toArray().map(a => +a.toFixed(5)).join(', ') + ']');
-FIX[side] = { q: q.toArray(), p: p.toArray() };
+if (KEEP) { // his local joint, through the hand's anatomical frame: M = (N's anatomy in its hand) * (R's anatomy in its hand)^-1
+  const M = N.AinH.clone().multiply(R.AinH.clone().invert()), kq = M.clone().multiply(R.w.quaternion), kp = R.w.position.clone().applyQuaternion(M).multiplyScalar(R.worldScale * N.tall / R.tall / N.worldScale);
+  console.log('KEEP his joint: hand axes differ by', deg(M), 'deg between the files; q [' + kq.toArray().map(a => +a.toFixed(5)).join(', ') + '] p [' + kp.toArray().map(a => +a.toFixed(5)).join(', ') + ']');
+  FIX[side] = { q: kq.toArray(), p: kp.toArray() };
+} else FIX[side] = { q: q.toArray(), p: p.toArray() };
 }
 // --write: the fix goes INTO the file -- each weapon joint's rest set to it, and every animation channel on the weapon joints dropped
 // (the bake keys every bone, so the clips would put the old orientation back each frame)
