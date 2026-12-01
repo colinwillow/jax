@@ -248,7 +248,7 @@ document.getElementById('reset').addEventListener('click', () => buildLevel());
 // aiming or shooting. A touch on the screen hands control back to the phone layout. Esc frees the mouse.
 //   MOUSE / KEYS: move WASD, look mouse, fire LMB, aim RMB, jump Space, dodge Shift / Q, slide C, slam V (air), melee F, down shot X (air),
 //                 weapons 1-5 / wheel / E, grenade = its slot + LMB (thrown at the crosshair, further the higher you look)
-//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the slam), next weapon Y / RB,
+//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the air attack; L stick DOWN + X = the slam), next weapon Y / RB,
 //                 previous LB, slide R3 (running), down shot LT+RT in the air... d-pad left / right = weapons too
 const TPS = { on: false, pad: false, lock: false, pitch: .18, sensX: .0026, sensY: .0022, padX: 2.6, padY: 1.8, dist: 4.6, side: .62, hgt: 1.55, aimD: 30 };
 const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.appendChild(xhair);
@@ -315,7 +315,9 @@ function readInput() {
     if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
     if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; padA.t0 = performance.now(); } padA.held = g.held(0); // (build 187) A held in the air = the jetpack
     if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
-    if (g.hit(2)) { if (!player.grounded) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
+    // (his: "you're supposed to be able to melee in the air; on gamepad it just slams down to the ground. To slam you have to push DOWN + melee")
+    // X in the air = the air attack; only the left stick held DOWN (toward the camera) + X = the slam
+    if (g.hit(2)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
     if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
