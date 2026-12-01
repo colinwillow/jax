@@ -22,7 +22,8 @@ const WARP = { mode: 'OFF', modes: ['OFF', 'MIX', 'REVEAL', 'SHEET', 'LOCAL', 'W
   // Its units: a 30-unit cell; ours: a .625 m node, so 1 unit/frame = 1.25 m/s here. No neighbour springs in ROBITS (kn: a light one, for continuity).
   k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1, cfade: 1.2, air: .62, airLife: .85 };   /* air: the AIR screen warp's strength (build 311, his: "tone that down just a little" -- was 1; perf panel AIR STRENGTH) */
 try { const a = parseFloat(localStorage.getItem('jax.airk')); if (a >= 0 && a <= 1.5) WARP.air = a; } catch (e) {}
-try { const m = localStorage.getItem('jax.gwarp'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
+WARP.mode = 'REVEAL';   /* (build 322, his: "the BEST place for the grid") REVEAL is the default; a new key so his phone picks it up */
+try { const m = localStorage.getItem('jax.gwarp2'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
 // the shader uniforms -- a function property, so a material patched while the parts are still loading never reads an uninitialised const
 function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 }, uWfK: { value: null }, uWcK: { value: null }, uWsC: { value: new THREE.Vector4() }, uWsD: { value: 0 }, uWsF: { value: new THREE.Vector4() }, uWsR: { value: null }, uWsRO: { value: new THREE.Vector4() },
   uWcOn: { value: 0 }, uWcT: { value: null }, uWcN: { value: 40 }, uWcS: { value: 40 }, uWcR: { value: 5 } }); }
@@ -304,8 +305,8 @@ class WSheet {
       for (let s = 0; s < SD; s++) { const t = (s + 1) / SD; let cu, cv, cy;
         if (row) { cu = this._cr(g(U, r, c - 1), U[i0], U[i1], g(U, r, c + 2), t); cv = this._cr(g(V, r, c - 1), V[i0], V[i1], g(V, r, c + 2), t); cy = this._cr(g(Y, r, c - 1), Y[i0], Y[i1], g(Y, r, c + 2), t); }
         else { cu = this._cr(g(U, r - 1, c), U[i0], U[i1], g(U, r + 2, c), t); cv = this._cr(g(V, r - 1, c), V[i0], V[i1], g(V, r + 2, c), t); cy = this._cr(g(Y, r - 1, c), Y[i0], Y[i1], g(Y, r + 2, c), t); }
-        let o = vi * 3; pos[o] = pu; pos[o + 1] = py * ys; pos[o + 2] = pv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++;
-        o = vi * 3; pos[o] = cu; pos[o + 1] = cy * ys; pos[o + 2] = cv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++; pu = cu; pv = cv; py = cy; } }
+        const cl0 = this._rv ? 0 : -1e9; let o = vi * 3; pos[o] = pu; pos[o + 1] = Math.max(py, cl0) * ys; pos[o + 2] = pv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++;
+        o = vi * 3; pos[o] = cu; pos[o + 1] = Math.max(cy, cl0) * ys;   /* REVEAL: a dip lies flat on the ground (never sinks out of sight) */ pos[o + 2] = cv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++; pu = cu; pv = cv; py = cy; } }
     if (this.fill) { const fp = this.fillPos.array, rv = this._rv, fa = this.fillA.array, oy = rv ? -.3 : -.8; for (let i = 0; i < this.n; i++) { fp[i * 3] = U[i]; fp[i * 3 + 1] = Y[i] * ys + oy; fp[i * 3 + 2] = V[i]; fa[i] = rv ? Math.min(1, this.rev[i] * 1.15) : 1; }
       this.fillPos.needsUpdate = true; this.fillA.needsUpdate = true;
       if (rv) { const px = this.revPx; for (let i = 0; i < this.n; i++) px[i * 4] = Math.min(255, this.rev[i] * 1.15 * 255) | 0; this.revTex.needsUpdate = true; } }   /* the fill: 5 cm under the lines */
@@ -328,7 +329,8 @@ function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.c
   { const ci = Math.round(player.pos.x), cj = Math.round(player.pos.z); if ((GF.kind === 'flat' || !CZ.on) && !voxDeep()) { /* (build 278) no line sheet on the voxel planet: its blocks are the grid (02b) */ if (G.ci !== null && (ci !== G.ci || cj !== G.cj)) { if (Math.abs(ci - G.ci) < G.nx && Math.abs(cj - G.cj) < G.nz) G.scroll(ci - G.ci, cj - G.cj); else G._full = true; G._full = true; }
     G.ci = ci; G.cj = cj; G.group.position.set(ci, ground.position.y + .03, cj); G.group.updateMatrixWorld(true); G.group.visible = true; if (G.fill) G.fill.visible = WSH.fillOn; } else G.group.visible = false; }
   const U = warpU(); U.uWsC.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .62, G.hw / 16 * .92); const rvm = WARP.mode === 'REVEAL'; U.uWsF.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .86, G.group.visible && WSH.fillOn && !rvm ? 1 : 0);
-  U.uWsR.value = G.revTex; U.uWsRO.value.set(G.group.position.x - G.hw / 16, G.group.position.z - G.hd / 16, 1 / (2 * G.hw / 16), rvm && G.group.visible ? 1 : 0);
+  U.uWsR.value = G.revTex; U.uWsRO.value.set(G.group.position.x - G.hw / 16, G.group.position.z - G.hd / 16, 1 / (2 * G.hw / 16), 0);   /* (build 322, his: "the dark side pokes through") REVEAL never opens the ground */
+  if (G.fill) G.fill.visible = WSH.fillOn && !rvm;   /* ...and draws no dark fill: only its lines, on the real ground */
   const pw = herW(_wsP), spd = Math.hypot(player.vel.x, player.vel.z) * 16;
   // bullets: the dimple wake + a tint trail (ROBITS _BULLET_WAKE 2.6); rockets / heat-seekers: the corkscrew swirl + a dimple
   for (const B of bullets) { if (!B.m) continue; if (!B._wk) B._wk = WPRO[weapon()] || WPRO.pistol; const k = warpPow(B) * WARP.gain, wk = B._wk === WPRO.rifle ? 1.6 : B._wk === WPRO.rifle_auto ? .6 : 1;
@@ -414,7 +416,7 @@ function warpTick(dt) { const t0 = performance.now(), U = warpU(), m = WARP.mode
 const NBOARD = { on: false }; try { NBOARD.on = localStorage.getItem('jax.nboard') === '1'; } catch (e) {}
 function boardSet(on) { NBOARD.on = on; warpU().uWbOn.value = on ? 1 : 0; try { localStorage.setItem('jax.nboard', on ? '1' : '0'); } catch (e) {} if (boardSet.lbl) boardSet.lbl(); }
 warpU().uWbOn.value = NBOARD.on ? 1 : 0;
-function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; try { localStorage.setItem('jax.gwarp', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
+function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; try { localStorage.setItem('jax.gwarp2', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
   if (warpSet.lbl) warpSet.lbl(); }
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
