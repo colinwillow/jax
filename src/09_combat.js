@@ -876,14 +876,14 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
   _dQ.setFromUnitVectors(_b.normalize(), _dT); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
   B.RightHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
-  pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016);
+  pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
   // (his: "when she RUNS, both of her arms are running at the same offset, so she's swinging both arms forward and both arms back instead of one
   // at a time"): the left arm no longer COPIES the right arm's animated swing. Each left bone's mirrored target (T) is blended with its own clip
   // pose by k = player.dualK (0 running free -> the clip's own left-arm swing, opposite phase; 1 aiming / firing -> the code aim pose, mirrored).
   // The left HAND always takes the mirrored grip, but relative to ITS OWN forearm, and the left gun rides the left hand (its offset from the
   // mirrored hand, measured each frame), so the gun swings with the arm that holds it.
-  model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_mpq.clone()), qmi = qm.clone().invert(), k = player.dualK || 0;
+  model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_mpq.clone()), qmi = qm.clone().invert(), k = Math.max(player.dualK || 0, FLOUR.w || 0);
   const DB = rec.dualB, T = [], C = [];
   for (const [R, L] of DB) { const rR = rec.restMQ.get(R.name), rL = rec.restMQ.get(L.name); if (!rR || !rL) { T.push(null); C.push(null); continue; }
     R.getWorldQuaternion(_mq); _mq.premultiply(qmi).multiply(_mq2.copy(rR).invert()); _mq.set(_mq.x, -_mq.y, -_mq.z, _mq.w); /* the right bone's turn, mirrored (model x plane) */
@@ -925,7 +925,7 @@ function pistolDraw(right, fwd) {
   }
   pistol.visible = !!home;
   // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
-  if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand) {
+  if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand && !(flourLive() && P.swapT >= SWAP.half)) { /* (the flourish owns the way back up) */
     const u = P.swapT / (SWAP.half * 2), k = Math.sin(Math.PI * Math.min(1, u * 1.15)); // a touch early so it lingers at the leg
     rec.holster.getWorldPosition(_t).addScaledVector(right, .02);
     B.RightHand.getWorldPosition(_cc); const target = _cc.clone().lerp(_t, k);
@@ -1178,32 +1178,55 @@ function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; ben
   if (R.aim && R.age < HOMING.leashT) { const off = Math.acos(clamp(dir.dot(R.aim), -1, 1)); if (off > HOMING.leash) { const ax = new THREE.Vector3().crossVectors(R.aim, dir).normalize(); dir.copy(R.aim).applyAxisAngle(ax, HOMING.leash); } }
   R.v.copy(dir).multiplyScalar(sp); R.m.up.copy(homingUp(p)); R.m.lookAt(p.clone().add(dir)); }
 
-// SWAP FLOURISH (his: "when you select a new weapon it'd be cool if, like the pistol, she threw them up in the air and spun them when you swap to it -- a
-// rifle could just do a single spin. I don't know about the bazooka, it's kind of big"). When a swap finishes, the weapon in her hand does a short move
-// ON ITS BONE (an offset on its local transform, put back every frame): PISTOL a toss + one end-over-end flip, caught; DUAL both, the left a beat behind;
-// RIFLE / SMG one twirl round the grip; LAUNCHERS a heavy heft (a dip + settle) with a clunk. She moves the whole time; a shot cancels it at once; a
-// swap within FLOUR.rapid s of the last one skips it. FLOURISH ON / OFF on the perf panel.
-const FLOUR = { on: true, rapid: .6, last: -9, prev: -9, t: 9, d: .45, kind: null, saved: new Map(),
-  K: { pistol: { d: .45, h: .3, spin: 1, ax: 'z' }, dual: { d: .5, h: .3, spin: 1, ax: 'z', lag: .07 }, rifle: { d: .42, h: .04, spin: 1, ax: 'y' }, rifle_auto: { d: .42, h: .04, spin: 1, ax: 'y' },
-    rpg: { d: .45, dip: .14 }, homing: { d: .45, dip: .14 } } };
+// SWAP FLOURISH (his, build 338: "when you select a new weapon it'd be cool if, like the pistol, she threw them up in the air and spun them"; then, build 351:
+// "When you pull out the pistol, she goes from her HIP, where the pistol is holstered, UP into the air, and the pistol spins around a few times in her hand.
+// With dual, both of them do that. With a rifle, the same thing. Rocket launcher, I don't know."). THE DRAW: pistols start at the holster the moment the
+// gun changes (SWAP.half -- the hand is at her thigh), her hand ARCS UP to about head height in front of her shoulder (IK, FLOURISH.arm), the gun TWIRLS
+// K.spins times IN HER HAND about its own axis on the weapon bone (gunTwirl), then the arm eases back into the hold. Dual: both hands (the left arm
+// mirrors the right), the left gun a beat behind. Rifles: the same from where the over-shoulder draw leaves it, a wider arc, one spin. Launchers: the
+// heavy heft (a dip + settle). She moves the whole time; a fire press ends it at once; a swap within FLOUR.rapid s of the last one skips it.
+// gunTwirl(obj, n, dur, delay, ax): THE shared twirl on a weapon bone (the loot pickup can use it too) -- an offset on the object's local rotation,
+// its authored transform put back every frame and at the end.
+const FLOUR = { on: true, rapid: .6, last: -9, prev: -9, t: 9, d: .7, kind: null, hold: null, p0: null, w: 0,
+  arm: { up: .2, fwd: .3, side: .1, rise: .3, out: .78 },
+  K: { pistol: { d: .72, spins: 3, at: 'half', ax: 'z' }, dual: { d: .76, spins: 3, at: 'half', ax: 'z', lag: .07 },
+    rifle: { d: .78, spins: 1, at: 'end', ax: 'z', wide: 1.25 }, rifle_auto: { d: .78, spins: 1, at: 'end', ax: 'z', wide: 1.25 },
+    rpg: { d: .45, dip: .14, at: 'end' }, homing: { d: .45, dip: .14, at: 'end' } } };
 try { if (localStorage.getItem('jax.flourish') === '0') FLOUR.on = false; } catch (e) {}
 function flourishSwapNote() { FLOUR.prev = FLOUR.last; FLOUR.last = clock; } /* (06 swapTo) */
-function flourishStart() { const w = weapon(), K = FLOUR.K[w]; if (!FLOUR.on || !K || FLOUR.last - FLOUR.prev < FLOUR.rapid) return;
-  FLOUR.kind = w; FLOUR.t = 0; FLOUR.d = K.d; if (K.dip) sfxSet('clang', .32, .62, .72); else sfxSet('whoosh', .3, 1.35, 1.55); }
-const _flA = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }, _flQ = new THREE.Quaternion(), _flV = new THREE.Vector3(), _flM = new THREE.Matrix4();
+function flourishStart(at = 'end') { const w = weapon(), K = FLOUR.K[w]; if (!FLOUR.on || !K || K.at !== at || FLOUR.last - FLOUR.prev < FLOUR.rapid) return;
+  FLOUR.kind = w; FLOUR.t = 0; FLOUR.d = K.d; FLOUR.p0 = null; twirlStop();
+  if (K.dip) { sfxSet('clang', .32, .62, .72); return; } sfxSet('whoosh', .3, 1.35, 1.55);
+  const o = isPis() ? pistol : longGun; gunTwirl(o, K.spins, K.d * .58, K.d * .24, K.ax); }
+const flourLive = () => !!FLOUR.kind && FLOUR.t < FLOUR.d;
+const _flA = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }, _flQ = new THREE.Quaternion(), _flM = new THREE.Matrix4();
 const flEase = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
-function flOn(o, K, u) { /* one object: its saved base local transform + a toss (world up, mapped into its parent) + a spin about its own axis */
-  if (!o || !o.parent) return; let S = FLOUR.saved.get(o); if (!S || S.par !== o.parent) { S = { par: o.parent, p: o.position.clone(), q: o.quaternion.clone() }; FLOUR.saved.set(o, S); }
-  o.position.copy(S.p); o.quaternion.copy(S.q); if (u <= 0 || u >= 1) return;
-  if (K.h) { o.parent.updateWorldMatrix(true, false); _flV.copy(S.p); o.parent.localToWorld(_flV); _flV.y += K.h * Math.sin(Math.PI * u); o.parent.worldToLocal(_flV); o.position.copy(_flV); }
-  if (K.spin) o.quaternion.multiply(_flQ.setFromAxisAngle(_flA[K.ax], -K.spin * 6.2832 * flEase(u))); }
+// ---- gunTwirl: the shared spin on a weapon bone
+const TWIRL = { list: [] };
+function gunTwirl(o, n = 2, dur = .5, delay = 0, ax = 'z') { if (!o) return; const old = TWIRL.list.find(T => T.o === o); if (old) twirlEnd(old);
+  TWIRL.list.push({ o, n, d: dur, t: -delay, ax, par: null, q0: null }); } /* its base is taken when the spin begins (the gun may still be on its way into the hand) */
+const twirlAng = T => -T.n * 6.2832 * flEase(T.t / T.d);
+function twirlEnd(T) { if (T.par && T.o.parent === T.par) T.o.quaternion.copy(T.q0); TWIRL.list.splice(TWIRL.list.indexOf(T), 1); }
+function twirlStop() { for (const T of [...TWIRL.list]) twirlEnd(T); }
+function twirlTick(dt) { for (const T of [...TWIRL.list]) { T.t += dt; if (FLOUR.hold != null) T.t = FLOUR.hold * T.d; if (T.t <= 0) continue;
+    if (!T.par) { T.par = T.o.parent; T.q0 = T.o.quaternion.clone(); }
+    if (T.o.parent !== T.par) { TWIRL.list.splice(TWIRL.list.indexOf(T), 1); continue; } /* re-homed (holstered): its new transform stands */
+    T.o.quaternion.copy(T.q0); if (T.t >= T.d) { twirlEnd(T); continue; } T.o.quaternion.multiply(_flQ.setFromAxisAngle(_flA[T.ax], twirlAng(T))); } }
+// ---- the arm: hip -> up in front of her shoulder -> back to the hold (before the dual mirror, so the left arm follows)
+function flourishArm() { const P = player, K = FLOUR.K[FLOUR.kind]; FLOUR.w = 0; if (!flourLive() || !K || K.dip || !B.RightArm || !B.RightForeArm || !B.RightHand || P.kd) return;
+  const u = FLOUR.hold != null ? FLOUR.hold : FLOUR.t / FLOUR.d, A = FLOUR.arm, wd = K.wide || 1, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+  model.updateMatrixWorld(true); const S = B.RightArm.getWorldPosition(new THREE.Vector3()), H = B.RightHand.getWorldPosition(new THREE.Vector3());
+  if (!FLOUR.p0) FLOUR.p0 = H.clone(); /* where the draw left her hand: at the holster (pistols) / over the shoulder (rifles) */
+  const pk = S.clone().add(new THREE.Vector3(fx * A.fwd * wd - fz * A.side, A.up * wd, fz * A.fwd * wd + fx * A.side)); /* her right = (-fz, 0, fx) */
+  const r = flEase(u / A.rise), ctl = FLOUR.p0.clone().lerp(pk, .5).add(new THREE.Vector3(fx * .25 * wd, 0, fz * .25 * wd)); /* the arc swings out in front */
+  const path = u < A.rise ? FLOUR.p0.clone().multiplyScalar((1 - r) * (1 - r)).addScaledVector(ctl, 2 * r * (1 - r)).addScaledVector(pk, r * r) : pk.clone().add(new THREE.Vector3(0, .025 * Math.sin(u * 30), 0));
+  const w = 1 - flEase((u - A.out) / (1 - A.out)); FLOUR.w = w;
+  ik2(B.RightArm, B.RightForeArm, B.RightHand, H.lerp(path, w), new THREE.Vector3(-fz * .6, -.5, fx * .6)); }
 function flourishTick(dt) { const P = player, K = FLOUR.K[FLOUR.kind];
-  if (FLOUR.t < FLOUR.d && (input.firing || weapon() !== FLOUR.kind || P.swapT < SWAP.half * 2 || !FLOUR.on)) { FLOUR.t = FLOUR.d; } /* a shot / another swap: straight out of it */
-  const live = K && FLOUR.t < FLOUR.d; if (live) FLOUR.t += dt; const u = live ? FLOUR.t / FLOUR.d : 1;
-  if (!live && !FLOUR.saved.size) return;
-  if (K && (K.h || K.spin)) { flOn(pistol.visible && isPis() ? pistol : null, K, u); flOn(longGun.visible ? longGun : null, K, u);
-    if (K.lag && pistolL.visible && u < 1) { const u2 = Math.max(0, (FLOUR.t - K.lag) / FLOUR.d); /* the left gun a beat behind: its own extra turn on top of the mirror */
-      const extra = -K.spin * 6.2832 * (flEase(u2) - flEase(u)); pistolL.matrix.multiply(_flM.makeRotationAxis(_flA[K.ax], extra)); pistolL.updateMatrixWorld(true); } }
-  if (K && K.dip && launcher.visible && u < 1) launcher.position.y -= K.dip * Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u * .5);
-  if (live && FLOUR.t >= FLOUR.d) { if (!K.dip) sfxClink(); }
-  if (!live) { for (const [o, S] of FLOUR.saved) if (o.parent === S.par) { o.position.copy(S.p); o.quaternion.copy(S.q); } FLOUR.saved.clear(); FLOUR.kind = null; } }
+  if (flourLive() && ((input.firing && P.swapT >= SWAP.half * 2) || weapon() !== FLOUR.kind || P.kd || !FLOUR.on)) { FLOUR.t = FLOUR.d; twirlStop(); } /* a shot / another swap: straight out */
+  if (flourLive()) FLOUR.t += dt;
+  twirlTick(dt);
+  if (K && K.lag && pistolL.visible && TWIRL.list.length) { const T = TWIRL.list.find(T => T.o === pistol); /* the left gun a beat behind: its own extra turn on top of the mirror */
+    if (T && T.t > 0) { const lagT = { n: T.n, d: T.d, t: Math.max(0, T.t - K.lag) }; pistolL.matrix.multiply(_flM.makeRotationAxis(_flA[T.ax], twirlAng(lagT) - twirlAng(T))); pistolL.updateMatrixWorld(true); } }
+  if (K && K.dip && launcher.visible && flourLive()) { const u = FLOUR.t / FLOUR.d; launcher.position.y -= K.dip * Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u * .5); }
+  if (FLOUR.kind && !flourLive()) { if (K && !K.dip && FLOUR.t < 9) sfxClink(); FLOUR.kind = null; FLOUR.t = 9; FLOUR.w = 0; } }
