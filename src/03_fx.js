@@ -133,6 +133,7 @@ let shake = 0;
 //   land   -- her hard landing: a soft dust skirt, scaled by the fall
 // (her height SLAM has its own plasma burst in slamImpact.) Only when the blast is near the ground.
 function groundFx(p, kind, power = 1, R = 2.3) {
+  if (kind === 'land') warpLand(p, power); /* GRID WARP (03b) */
   const gy = groundUnder(p.x, p.z, p.y + .5); if (p.y - gy > R + 1) return;
   const g = new THREE.Vector3(p.x, gy + .15, p.z), V = (a, sp, up) => new THREE.Vector3(Math.sin(a) * sp, up, Math.cos(a) * sp);
   if (kind === 'blast') {
