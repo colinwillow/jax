@@ -232,6 +232,7 @@ function solidAt(p) {
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return true;
   if (p.y <= 0) return true;
   if (cellAt(p.x, p.y, p.z)) return true;
+  if (craneAt(p)) return true; // (build 202) the crane's parts stop rockets / grenades (05c)
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return true; }
   return false;
