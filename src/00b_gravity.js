@@ -44,7 +44,7 @@ function gravSet(kind, o = {}, at = null) {
   if (o.inv !== undefined) GF.inv = !!o.inv; if (o.g) GF.g = o.g;
   if (at) gravUp(at, GF.up); else GF.up.set(0, 1, 0);
   GF.want.copy(GF.up); GF.q.identity(); gravFrame(GF.up, GF.frame);
-  if (GF.kind !== 'flat') { snapQ(GF.Qd.copy(GF.frame)); GF.Qv.copy(GF.Qd); } else { GF.Qd.identity(); GF.Qv.identity(); GFROOT.matrix.identity(); GFROOT.matrixWorldNeedsUpdate = true; }
+  if (GF.kind !== 'flat') { snapQ(GF.Qd.copy(GF.frame)); GF.Qv.copy(GF.Qd); GF.Qc.copy(GF.Qd); GF.camT = 9; } else { GF.Qd.identity(); GF.Qv.identity(); GFROOT.matrix.identity(); GFROOT.matrixWorldNeedsUpdate = true; }
   if (at) gfL(at, GF.L);
   gfL(camera.position, GF.camP); GF.camQ.copy(GF.Qd).invert().multiply(camera.quaternion); }
 // ---- STEP 2 (build 226): HER CONTROLLER IN THE LOCAL UP. The game's own player code (07_player / 10_update: run, jump, flips, dodge, melee,
@@ -89,6 +89,7 @@ function gravTick(dt, P) {
   if (GF.want.dot(_gv) < .5 && gravSwitchOk(P.pos, GF.want, _gv)) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); // over an edge: the frame turns with the up
     // (build 244) THE EDGE LAUNCH: her WORLD velocity is kept through the turn, so the speed she ran OUT over the edge is now speed UP off the new face;
     // it is boosted, and gravity holds off for a beat (graceT) -- she sails up and arcs over onto it
+    GF.camFrom.copy(GF.Qc); GF.camT = 0; // (build 245) the camera starts its slow, eased roll from wherever it is
     const out = P.vel.dot(GF.want); if (GF.launch.on && out > GF.launch.min) { P.vel.addScaledVector(GF.want, out * (GF.launch.boost - 1)); GF.graceT = GF.launch.grace; P.grounded = false; } }
   GF.graceT = Math.max(0, (GF.graceT || 0) - dt);
   const L0 = _gw.copy(GF.L);
@@ -97,6 +98,7 @@ function gravTick(dt, P) {
   { camLook.add(shift); camPos.add(shift); if (TPS.look) TPS.look.add(shift); }
   camera.position.copy(GF.camP).add(shift); camera.quaternion.copy(GF.camQ); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
   GF.Qv.slerp(GF.Qd, 1 - Math.exp(-GF.viewRate * dt)); GF.up.set(0, 1, 0).applyQuaternion(GF.Qv);
+  gravCamTick(dt, P);
   GF.local = true;
 }
 // after the camera is placed: her state back to the world; the view (her body + the camera) drawn through F
@@ -106,7 +108,8 @@ function gravOut(P) {
   _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qv)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z));
   GFROOT.matrix.copy(_gF); GFROOT.matrixWorldNeedsUpdate = true; GF.pose = false; GFROOT.updateMatrixWorld(true); // (build 240) the pose window closes: the world matrices under it are real again
   GF.camP.copy(camera.position); GF.camQ.copy(camera.quaternion);
-  camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qv); camera.up.set(0, 1, 0).applyQuaternion(GF.Qv); camera.updateMatrixWorld();
+  _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qc)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z)); // (build 245) the CAMERA's own frame (slower than her body)
+  camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qc); camera.up.set(0, 1, 0).applyQuaternion(GF.Qc); camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
 }
 // (build 235) HER GEAR + HER EFFECTS off the flat world: the launcher hangs under GFROOT beside her (gravToRoot: a world pose -> GFROOT's space);
@@ -136,4 +139,18 @@ function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c 
 // the game's own gravity line uses (FLAT: exactly k -- unchanged).
 GF.fallK = 1.05; GF.launch = { on: true, boost: 1.6, grace: .3, min: 1 };
 function gravMul(k) { if (GF.kind === 'flat') return k; if (GF.graceT > 0) return 0; return GF.g * (k > 1 ? GF.fallK : 1); }
+// (build 245, his: "a very smooth, slow transition on the camera") THE CAMERA'S FRAME, GF.Qc: its own, slower than her body's (GF.Qv). At a face hand-over
+// it rolls from wherever it is to the new face over GF.cam.time s, eased in and out (smootherstep) -- no snap, no lurch; and near an edge it LEADS
+// her: within GF.cam.leadR m of the edge she is heading for, it already leans up to GF.cam.lead of the way toward the next face.
+Object.assign(GF, { Qc: new THREE.Quaternion(), camFrom: new THREE.Quaternion(), camT: 9, cam: { time: 1.4, lead: .22, leadR: 4 } });
+const _gcT = new THREE.Quaternion(), _gcL = new THREE.Quaternion(), _gcU = new THREE.Vector3(), _gcV = new THREE.Vector3();
+function gravCamTick(dt, P) {
+  _gcT.copy(GF.Qd);
+  if (GF.kind === 'cube' && GF.cam.lead > 0) { const d = _gw2.subVectors(gfW(P.pos, _gcV), GF.cube.c); _gcU.set(0, 1, 0).applyQuaternion(GF.Qd);
+    let best = null, bv = -1; for (const a of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) { const v = Math.abs(d.x * a[0] + d.y * a[1] + d.z * a[2]); if (Math.abs(_gcU.x * a[0] + _gcU.y * a[1] + _gcU.z * a[2]) > .5) continue; if (v > bv) { bv = v; best = a; } }
+    const m = Math.abs(d.dot(_gcU)) - bv, k = Math.max(0, 1 - Math.max(0, m) / GF.cam.leadR);
+    if (best && k > 0) { const s = Math.sign(d.x * best[0] + d.y * best[1] + d.z * best[2]) || 1; _gcV.set(best[0] * s, best[1] * s, best[2] * s);
+      _gcL.setFromUnitVectors(_gcU, _gcV); _gcL.slerp(_gq.identity(), 1 - GF.cam.lead * k * k * (3 - 2 * k)); _gcT.premultiply(_gcL); } }
+  if (GF.camT < GF.cam.time) { GF.camT += dt; const u = Math.min(1, GF.camT / GF.cam.time), e = u * u * u * (u * (u * 6 - 15) + 10); GF.Qc.slerpQuaternions(GF.camFrom, _gcT, e); }
+  else GF.Qc.slerp(_gcT, 1 - Math.exp(-5 * dt)); }   // settled: it follows the lead (and her face) softly
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
