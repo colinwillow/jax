@@ -7,13 +7,13 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=102';
-import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=248';
+import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=261';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=232';
 
-const BUILD = 260; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 261; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene

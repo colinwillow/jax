@@ -978,6 +978,7 @@ function enemyHitFx(G, dmg, dir, p, killed, o = {}) {
 }
 // IMPACTS: by what was hit -- stone sparks + grit + a chip sound, a golem a dull thud; loudness falls off with distance
 function impactFx(p, dir, what) {
+  warpHit(p, dir, what); /* GRID WARP (03b) */
   const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
   if (what === 'robot') { // METAL: hot sparks, a bang + a tin ring
     for (let q = 0; q < 9; q++) puff(p.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .05, .01, 0xffffd0, 0xffa030, true, 1, 1, -12);
