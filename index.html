@@ -262,7 +262,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=248', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '03_fx', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
+const V = 'v=248', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '02b_voxel', '03_fx', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {

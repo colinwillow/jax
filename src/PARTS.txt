@@ -2,6 +2,7 @@
 00b_gravity
 01_world
 02_mega
+02b_voxel
 03_fx
 04_enemies
 04b_flyer

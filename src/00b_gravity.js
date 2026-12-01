@@ -77,7 +77,7 @@ function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false;
   GF.local = true; return out; }
 const _gOV = [];
 function gravFloor(x, z, y) { overlaps(x - .02, y - 40, z - .02, x + .02, y + .3, z + .02, _gOV); let top = 0; for (let o = 0; o < _gOV.length; o += 6) if (_gOV[o + 4] <= y + .3) top = Math.max(top, _gOV[o + 4]); return top; }
-function gravCellAt(x, y, z) { gfW(_gw.set(x, y, z), _gw); return cells.get(key(Math.floor(_gw.x / CELL), Math.floor(_gw.y / CELL), Math.floor(_gw.z / CELL))); }
+function gravCellAt(x, y, z) { gfW(_gw.set(x, y, z), _gw); return cells.get(key(Math.floor(_gw.x / CELL), Math.floor(_gw.y / CELL), Math.floor(_gw.z / CELL))) || voxAt(_gw.x, _gw.y, _gw.z); }
 // (build 237, his: "I run over the edge to a new face, stand there... and find myself on the previous side") HYSTERESIS: a CUBE face only hands over
 // once the new face's axis leads the current one by GF.hyst m -- right on an edge (standing, landing, a jump) the choice can never flicker back
 GF.hyst = .35;

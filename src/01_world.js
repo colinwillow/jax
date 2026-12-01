@@ -563,7 +563,7 @@ function removeCell(c) {
   cells.delete(c.K); structs.get(c.sid)?.delete(c.K);
   for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n && n.idx < 0) showCell(n); } // uncovered: drawn again
 }
-const cellAt = (x, y, z) => GF.local ? gravCellAt(x, y, z) : cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)));
+const cellAt = (x, y, z) => GF.local ? gravCellAt(x, y, z) : (cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))) || voxAt(x, y, z)); /* (build 248) || the voxel sandbox (02b) */
 const jitter = (hex, amt = .07) => { _c.setHex(hex); _c.offsetHSL(rand(-.01, .01), rand(-amt, amt) * .5, rand(-amt, amt)); return _c.getHex(); };
 
 // builders take world metres (snapped to the cell grid)
