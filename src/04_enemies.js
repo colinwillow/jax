@@ -872,9 +872,27 @@ function spawnWasp(x, z, home) {
     vel: new THREE.Vector3(), t: rand(0, 9), ang: rand(0, 6.28), rad: rand(...WASP.ring), alt: rand(...WASP.fly), cd: rand(...WASP.cd), st: 'circle', st_t: 0, yaw: 0, flash: 0, mats: [] };
   model.traverse(o => { if (o.isMesh && !W.mats.includes(o.material)) W.mats.push(o.material); });
   model.traverse(o => { if (o.isSkinnedMesh) W.body = o; });
+  if (W.body) { waspMerge(W); W.mats = [W.body.material]; } /* (frame-rate pass) the rigid parts ride the body's skin: 11 draws -> 1 */
   root.position.set(x, groundUnder(x, z, 40) + W.alt, z); scene.add(root);
   W.G = { wasp: W, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .55, h: 1.1, cy: .55, vel: new THREE.Vector3(), yaw: 0, m: root };
   golems.push(W.G); wasps.push(W); return W;
+}
+// ONE DRAW A WASP (frame-rate pass, his: "when the wasps show up it gets really slow"): each wasp was its skinned body + 10 rigid parts (wings, antennae,
+// scythe blades, claws) -- 11 draws, 11 more in the shadow pass, and 11 copies of one material. Now each part becomes a BONE (hung where the part
+// hung, so W.P[n].o -- what the flap / twitch / swing code turns -- is that bone) and its vertices join the body's skinned geometry, weighted 1 to it.
+// The merged geometry is made once per model (every fresh wasp is in the same pose); the death burst still flings each part (W.P[n].geo / mat).
+function waspMerge(W) {
+  const body = W.body, sk = body.skeleton, bones = sk.bones.slice(), inv = sk.boneInverses.map(m => m.clone()), bindInv = body.bindMatrix.clone().invert();
+  W.model.updateMatrixWorld(true); const parts = [], si0 = body.geometry.attributes.skinIndex, sw0 = body.geometry.attributes.skinWeight, one = sw0.normalized ? (sw0.array.BYTES_PER_ELEMENT === 1 ? 255 : 65535) : 1;
+  for (const n in W.P) { const o = W.P[n].o, b = new THREE.Bone(); b.name = n + '_bone'; b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale);
+    o.parent.add(b); b.updateMatrixWorld(true); const bi = bones.length; bones.push(b); inv.push(b.matrixWorld.clone().invert());
+    if (!WASPGLB.merged) { const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      g.applyMatrix4(bindInv.clone().multiply(o.matrixWorld)); const c = g.attributes.position.count, I = new si0.array.constructor(c * 4), Wt = new sw0.array.constructor(c * 4);
+      for (let v = 0; v < c; v++) { I[v * 4] = bi; Wt[v * 4] = one; } g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4, si0.normalized)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Wt, 4, sw0.normalized)); parts.push(g); }
+    W.P[n].geo = o.geometry; W.P[n].mat = o.material; o.parent.remove(o); W.P[n].o = b; }
+  if (!WASPGLB.merged) { const base = body.geometry.clone(); for (const k of Object.keys(base.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) base.deleteAttribute(k);
+    WASPGLB.bodyGeo = body.geometry; WASPGLB.merged = mergeGeometries([base, ...parts], false) || body.geometry; parts.forEach(g => g.dispose()); }
+  body.geometry = WASPGLB.merged; body.bind(new THREE.Skeleton(bones, inv), body.bindMatrix);
 }
 function waspHurt(W, dmg, push) {
   if (!W.alive) return; W.hp -= dmg; W.flash = .12; if (push) { _v.copy(push).setY(0); if (_v.lengthSq() > .01) W.vel.addScaledVector(_v.normalize(), 6); }
@@ -904,7 +922,7 @@ function waspDie(W, push) {
       wm.clone().multiply(new THREE.Matrix4().makeTranslation(ctr.x, ctr.y, ctr.z)).decompose(m.position, m.quaternion, m.scale); scene.add(m); return m; };
   const fling = (o, k) => { const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .3; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(3, 7) * k).add(new THREE.Vector3(push.x * 3 + W.vel.x * .3, rand(2, 5), push.z * 3 + W.vel.z * .3)), w: new THREE.Vector3(rand(-10, 10), rand(-8, 8), rand(-10, 10)), t: 0, small: 1 }); };
-  for (const n in W.P) { const o = W.P[n].o; fling(mk(o.geometry, o.material, o.matrixWorld), n.startsWith('wing') ? .6 : 1); }
+  for (const n in W.P) { const p = W.P[n], o = p.o; fling(mk(p.geo || o.geometry, p.mat || o.material, o.matrixWorld), n.startsWith('wing') ? .6 : 1); }
   for (const cut of cuts) { const B = W.B[cut.bone], wm = W.body.matrixWorld.clone().multiply(W.body.bindMatrixInverse).multiply(B.matrixWorld).multiply(W.body.skeleton.boneInverses[cut.bi]).multiply(W.body.bindMatrix);
     fling(mk(cut.geo, W.body.material, wm), .8); }
   for (let q = 0; q < 14; q++) spark(c, new THREE.Vector3(rand(-5, 5), rand(0, 6), rand(-5, 5)), rand(.3, .5), rand(.2, .4), 8 + Math.floor(rand(0, 4)), [1.9, 1.5, .4], { drag: 2, rise: -6 });
