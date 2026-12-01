@@ -107,7 +107,7 @@ const _fq = new THREE.Vector3();
 function updateFlyers(dt) {
   const P = player; let bombing = flyers.filter(f => f.alive && (f.st === 'run' || f.st === 'arm')).length;
   for (let i = flyers.length - 1; i >= 0; i--) { const F = flyers[i];
-    if (!F.alive) { F.deadT += dt; if (F.deadT > .5) { flyers.splice(i, 1); const h = F.home; setTimeout(() => { if (!selecting) spawnFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, FLYER.respawn * 1000); } continue; }
+    if (!F.alive) { F.deadT += dt; if (F.deadT > .5) { flyers.splice(i, 1); const h = F.home; if (!h.hive) setTimeout(() => { if (!selecting) spawnFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, FLYER.respawn * 1000); } continue; }
     const r = F.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz);
     if (d > FLYER.sleep) { F.root.visible = d < FLYER.sleep * 1.6; F.G.pos.set(r.x, r.y, r.z); continue; } // SLEEP far off: no AI, no rig
     F.root.visible = true; F.t += dt; F.st_t += dt; const see = d < FLYER.see && !selecting && !P.down;
