@@ -301,7 +301,7 @@ function wsWake(p, amt, c, tintR = 20, tintA = .5) { for (const S of WSH.list) {
 function wsSwirl(p, dir, strength, radius, phase, c) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) >= radius || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
   const lx = L.x, lz = L.z, D = _wsV.copy(dir).applyQuaternion(_wsQ.copy(S.group.quaternion).invert()), fo = 1 - Math.abs(L.y) / radius; S.swirlAxis(lx, lz, D.x, D.z, strength * fo, radius, phase); if (c) S.tintLocal(lx, lz, radius * .5, c, .45 * fo); } }
 function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = 1.6;
-  { const ci = Math.round(player.pos.x), cj = Math.round(player.pos.z); if (GF.kind === 'flat' || !CZ.on) { if (G.ci !== null && (ci !== G.ci || cj !== G.cj)) { if (Math.abs(ci - G.ci) < G.nx && Math.abs(cj - G.cj) < G.nz) G.scroll(ci - G.ci, cj - G.cj); else G._full = true; G._full = true; }
+  { const ci = Math.round(player.pos.x), cj = Math.round(player.pos.z); if ((GF.kind === 'flat' || !CZ.on) && !voxDeep()) { /* (build 278) no line sheet on the voxel planet: its blocks are the grid (02b) */ if (G.ci !== null && (ci !== G.ci || cj !== G.cj)) { if (Math.abs(ci - G.ci) < G.nx && Math.abs(cj - G.cj) < G.nz) G.scroll(ci - G.ci, cj - G.cj); else G._full = true; G._full = true; }
     G.ci = ci; G.cj = cj; G.group.position.set(ci, ground.position.y + .03, cj); G.group.updateMatrixWorld(true); G.group.visible = true; } else G.group.visible = false; }
   const U = warpU(); U.uWsC.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .62, G.hw / 16 * .92);
   const pw = herW(_wsP), spd = Math.hypot(player.vel.x, player.vel.z) * 16;
