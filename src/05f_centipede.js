@@ -64,7 +64,7 @@ function spawnCentipede(at, n = CEN.len, d) {
 function cenSeg(C, head, i) { const s = { C, head, hp: head ? CEN.headHp : CEN.hp, flash: 0, ph: rand(0, 6.28), col: CEN.cols[i % 2], pos: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion(), alive: true };
   s.G = { centi: s, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .5, h: .95, cy: .47, vel: new THREE.Vector3(), yaw: 0 }; golems.push(s.G); return s; }
 // ---- THE HEAD'S STEP: one voxel move by the rules above; turned = it changed heading (the tell)
-function cenStep(C) {
+function cenStep(C) { cenCur = C;
   cenOccBuild(C);
   const H = C.trail[0], p = H.p, P = player; let d = H.d.clone(), u = H.u.clone(), turned = false;
   // lost its footing (the block under it was shot out): grab any solid neighbour, else fall toward the field's centre
@@ -83,7 +83,8 @@ function cenStep(C) {
     const fw = _cnA.copy(p).add(d);
     if (cenB(fw)) { // a wall ahead: climb it (if it is short enough) or shift lane + reverse, the arcade way
       let hgt = 0; for (let h = 0; h <= CEN.climb && cenB(_cnB.copy(fw).addScaledVector(u, h)); h++) hgt = h + 1;
-      if (hgt > CEN.climb || Math.random() < .25) { const r = laneShift(); if (r) return r; }
+      const goingDown = d.dot(gravUp(_cnX2.set(p.x + .5, p.y + .5, p.z + .5), _cnX3)) < -.5; /* (puzzle kit) heading DOWN a block's side, the 'wall' ahead is the floor: just turn onto it (it used to read as too tall and reverse -- it could never step down off a block) */
+      if (!goingDown && (hgt > CEN.climb || Math.random() < .25)) { const r = laneShift(); if (r) return r; }
       const nd = u.clone(), nu = d.clone().negate(); d = nd; u = nu; turned = true; continue; } // concave: turn up it, in place
     if (cenB(_cnB.copy(fw).sub(u))) return cenPush(C, fw.clone(), d, u, turned);   // supported: step on
     return cenPush(C, fw.clone().sub(u), u.clone().negate(), d, true);              // convex: round the corner (a block's top edge, a cube edge)
@@ -93,9 +94,11 @@ function cenStep(C) {
 // (build 243, his: "is it supposed to be able to go through itself?") SELF-COLLISION, snake-style: every centipede's body is SOLID to every head
 // (cenB = the lattice + the voxels the bodies hold; a vacating tail's node is free). It turns, shifts lane or climbs over a body like a block;
 // boxed in completely it REVERSES -- the tail becomes the head.
+const _cnX2 = new THREE.Vector3(), _cnX3 = new THREE.Vector3();
 const cenOcc = new Set(); const cenVK = v => v.x + ',' + v.y + ',' + v.z;
 function cenOccBuild(C0) { cenOcc.clear(); for (const C of centis) { if (!C.alive) continue; const n = C.segs.length; for (let i = C === C0 ? 1 : 0; i < n; i++) cenOcc.add(cenVK(C.trail[i].p)); } }
-const cenB = v => cenS(v) || cenOcc.has(cenVK(v));
+let cenCur = null; /* (puzzle kit) the stepping centipede: its optional FENCE (C.fence(v) -> true = solid to it) keeps a puzzle's centipede in its stage (05h) */
+const cenB = v => cenS(v) || cenOcc.has(cenVK(v)) || !!(cenCur && cenCur.fence && cenCur.fence(v));
 function cenReverse(C) { const n = C.segs.length; if (n < 2) { const H = C.trail[0]; H.d.negate(); return; }
   const old = C.segs[0]; C.trail = C.trail.slice(0, n + 1).reverse().map(x => cenNode(x.p, x.d.clone().negate(), x.u)); C.segs.reverse(); C.f = 1 - C.f;
   old.head = false; cenHead(C.segs[0]); C.turnT = .4; C.gulps = C.gulps.map(g => n - g); }
@@ -119,7 +122,7 @@ function centiKill(s, push, at) {
   if (k === 0) { // the head: the rest keeps going, the next segment grows a head
     C.segs = back; C.trail.shift(); if (back.length) cenHead(back[0]); }
   else { C.segs = front; const rev = C.trail.slice(k + 1, n + 1).reverse(); C.trail.length = k + 1;
-    if (back.length) { const B = { id: cenId++, trail: rev.map(x => cenNode(x.p, x.d.clone().negate(), x.u)), segs: back.reverse(), f: 1 - C.f, lane: C.lane.clone().negate(), laneN: Math.floor(rand(...CEN.lane)), steerN: 3, turnT: .3, alive: true, gulps: [] };
+    if (back.length) { const B = { id: cenId++, trail: rev.map(x => cenNode(x.p, x.d.clone().negate(), x.u)), segs: back.reverse(), f: 1 - C.f, lane: C.lane.clone().negate(), laneN: Math.floor(rand(...CEN.lane)), steerN: 3, turnT: .3, alive: true, gulps: [], fence: C.fence, goal: C.goal /* (puzzle kit) the back half keeps the fence + patrol */ };
       for (const t of B.segs) t.C = B; cenHead(B.segs[0]); centis.push(B); flyBeep(c, 700, .12); } }
   if (!C.segs.length) C.alive = false; }
 function cenHead(s) { if (s.head) return; s.head = true; s.hp = Math.max(s.hp, CEN.headHp); s.flash = .2; }
@@ -194,7 +197,7 @@ setTimeout(() => {
 // Halves grow on their own, so a split left alive is a real risk.
 const cenFood = []; let cenFoodM = null;
 const cenFoodMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.6, .8), toneMapped: false });
-function cenTarget(C, at) { const P = player; if (at.distanceTo(P.pos) < CEN.herR) return P.pos;
+function cenTarget(C, at) { const P = player; if (C.goal) { const g = C.goal(C, at); if (g) return g; } /* (puzzle kit) a puzzle's centipede patrols its stage (05h) */ if (at.distanceTo(P.pos) < CEN.herR) return P.pos;
   let best = null, bd = CEN.seek * CEN.seek; for (const F of cenFood) { const d = F.w.distanceToSquared(at); if (d < bd) { bd = d; best = F.w; } }
   for (const G of golems) if (G.alive && !G.centi && !G.robot && !G.kasa) { const d = G.pos.distanceToSquared(at); if (d < bd) { bd = d; best = G.pos; } }
   return best || (C.wander || (C.wander = new THREE.Vector3().randomDirection().multiplyScalar(60).add(CZ.c))); }
