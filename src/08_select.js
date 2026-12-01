@@ -10,14 +10,15 @@ function selShow(i) {
   else { selName.textContent = def.name + '…'; loadChar(def).then(() => { if (CHARS[selIdx] === def) useChar(def.id); }); }
 }
 for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); selShow(selIdx + d); });
-document.getElementById('selplay').addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation(); audio();
-  if (!model) return;
+// (build 364) START on the title opens the PLAY menu (MM, below); a scripted press (JAX.play(), the test tools) still goes straight in
+document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted) mmOpen('main'); else selGo(); });
+function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
+  if (!model || !selecting) return; mmClose(true);
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
   cubeZoneEnter(); voxEnter(); /* (build 248) ?sb=voxel (02b) */ // (build 229) ?zone=cube: onto the cube planet instead, the gravity field turned CUBE (05e)
-});
+}
 document.body.classList.add('selecting');
 loadChar(CHARS[selIdx]).then(() => {
   selShow(selIdx); warmAll(); { const L = document.getElementById('load'); window.LOADDONE = true; setTimeout(() => { L.classList.add('out'); setTimeout(() => L.remove(), 500); }, 350); }
@@ -218,7 +219,7 @@ function mnavTitle() { return [[document.querySelector('#select .row')], [docume
 function mnavCard() { const c = MNAV.card; return [[c.querySelector('#setclose')], ...[...c.querySelectorAll('.r')].map(r => [...r.querySelectorAll('button, input')])]; }
 function mnavFind(rows, el) { for (let r = 0; r < rows.length; r++) { const c = rows[r].indexOf(el); if (c >= 0) return [r, c]; } return null; }
 function mnavCardOpen() { const rows = mnavCard(); const r = rows[1] || rows[0]; mnavSet(r.find(b => b.classList.contains('on')) || r[0]); }
-function mnavStart() { if (!selecting) return; GP.prev[0] = GP.prev[9] = true; mnavSet(null); mnavPress(document.getElementById('selplay')); } // (the game's own pad memory sees A as already down: no jump on arrival)
+function mnavStart() { if (!selecting) return; mmOpen('main'); } // (build 364) START opens the PLAY menu
 function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'lb' | 'rb'
   document.body.classList.add('gpnav');
   if (menuOpen()) {
@@ -232,6 +233,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
     return;
   }
   if (!selecting) { if (a === 'start') { mnavPress(document.getElementById('menu')); mnavCardOpen(); } return; } // in the game: START opens the menu card
+  if (MM.at) { mmNav(a); return; } // (build 364) the PLAY menu's screens
   if (a === 'start') { mnavStart(); return; }
   if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
   const rows = mnavTitle(); let at = mnavFind(rows, MNAV.focus);
@@ -258,6 +260,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   else if (dir && t > MNAV.rep) { mnavAct(dir); MNAV.rep = t + 150; }
 })();
 addEventListener('keydown', e => {
+  if (e.target && e.target.id === 'mmcode') { if (e.code === 'Enter') { e.preventDefault(); mmJoin(); } else if (e.code === 'Escape') { e.preventDefault(); mmBack(); } return; } // typing a room code
   if (!selecting && !menuOpen()) { if (e.code === 'Escape' && !document.pointerLockElement) mnavAct('start'); return; } // playing: Esc (once the mouse is free) opens the menu card
   const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'lb', KeyE: 'rb' }[e.code];
   if (!k) return; e.preventDefault(); mnavAct(k);
@@ -265,6 +268,104 @@ addEventListener('keydown', e => {
 addEventListener('pointerdown', e => { if (e.pointerType && e.isTrusted) document.body.classList.remove('gpnav'); }, true); // a touch / click puts the highlight away
 // (build 291) iOS: a focused form control (the settings VOLUME slider) can scroll the locked page and leave the fixed HUD's touch areas off
 // from where they are drawn -- let go of the focus after every touch and keep the page at 0,0
-addEventListener('pointerup', () => { const a = document.activeElement; if (a && a !== document.body && (a.tagName === 'INPUT' || a.tagName === 'BUTTON')) a.blur(); if (scrollX || scrollY) scrollTo(0, 0); }, true);
+addEventListener('pointerup', () => { const a = document.activeElement; if (a && a !== document.body && ((a.tagName === 'INPUT' && a.type === 'range') || a.tagName === 'BUTTON')) a.blur(); if (scrollX || scrollY) scrollTo(0, 0); }, true);
 addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (scrollX || scrollY) scrollTo(0, 0); });
+
+// ---------------------------------------------------------------- THE PLAY MENU (build 364, his: "start making menus, with things grayed out if we don't have
+// them yet ... click through quickly, like ROCKET LEAGUE: just 2v2 or 3v3 ... no entering codes: start game -> if there's a game with people in it,
+// it puts you in, otherwise a new game with AI ... but you still want to be able to custom-join with friends"). START on the title opens it:
+//   PLAY: PLAY STORY (today's game) · ONLINE · SURVIVAL · CHARACTER · OPTIONS
+//   ONLINE: QUICK PLAY 1v1 / 2v2 / 3v3 / FREE-FOR-ALL (one tap = 11_net's netQuick: an open match or a new one, bots fill in) · PRIVATE MATCH
+//           (HOST: a mode -> the room code + SHARE INVITE LINK; JOIN: type the code) · CO-OP STORY (SOON)
+//   SURVIVAL (his "zombies", a placeholder name): SOLO / ONLINE 2-4, both SOON until the waves exist
+//   CHARACTER: the hero picker + HERO HUE (SOON)
+// Big tiles (dark glass, neon edge), BACK on every screen, grayed tiles say SOON and go nowhere. The pad / keys walk it (mmNav: the nearest
+// tile in the pushed direction; A = press, B = back, LB / RB = hero). Title -> playing: START, PLAY STORY = 2 taps; START, ONLINE, 2v2 = 3.
+const MM = { at: null, hist: [], el: document.getElementById('mm'), body: null, tt: null, st: null, code: '', ci: 0, mo: null, t0: 0, tick: 0 };
+MM.body = MM.el.querySelector('.mmbody'); MM.tt = MM.el.querySelector('.mmtt'); MM.st = MM.el.querySelector('.mmst');
+const MMIC = { play: 'M8 5.5v13l10.5-6.5z', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 12h17M12 3c2.6 2.6 3.6 5.6 3.6 9s-1 6.4-3.6 9M12 3C9.4 5.6 8.4 8.6 8.4 12s1 6.4 3.6 9',
+  skull: 'M12 3.5c-4.4 0-7.5 3-7.5 7 0 2.4 1.2 4.1 2.8 5.1V19h9.4v-3.4c1.6-1 2.8-2.7 2.8-5.1 0-4-3.1-7-7.5-7zM9 11.2a1.4 1.4 0 1 0 0 .1M15 11.2a1.4 1.4 0 1 0 0 .1M10.5 19v-2.2M13.5 19v-2.2',
+  user: 'M12 4a3.8 3.8 0 1 0 0 7.6A3.8 3.8 0 0 0 12 4zM4.5 20c.6-3.8 3.8-6.2 7.5-6.2s6.9 2.4 7.5 6.2', gear: 'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2',
+  door: 'M5 21V4h10v17M15 6h4v15M11 12.5h.1', plus: 'M12 5v14M5 12h14', team: 'M8 6.5a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM16.5 7.5a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM2.8 19c.5-3 2.6-4.9 5.2-4.9s4.7 1.9 5.2 4.9M13.6 15c2.6-.6 5.4.7 6.2 4' };
+const MMODES = [['1v1', '1v1', 'one on one'], ['2v2', '2v2', 'teams of two'], ['3v3', '3v3', 'teams of three'], ['ffa4', 'FREE-FOR-ALL', 'four players, all against all', 1]];
+const MMS = {
+  main: { t: 'PLAY', tiles: [{ l: 'PLAY STORY', s: 'the city, the hive, the robots', ic: 'play', wide: 1, hot: 1, f: () => selGo() }, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
+    { l: 'SURVIVAL', s: 'hold out against the waves', ic: 'skull', go: 'survival' }, { l: 'CHARACTER', s: 'pick your hero', ic: 'user', go: 'char' }, { l: 'OPTIONS', s: 'controls · sound · look', ic: 'gear', f: () => mmOptions() }] },
+  online: { t: 'ONLINE', sub: 'QUICK PLAY: an open match, or a new one with bots', tiles: [...MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmQuick(mo) })),
+    { l: 'PRIVATE MATCH', s: 'host or join friends', ic: 'lock', go: 'private' }, { l: 'CO-OP STORY', s: 'the story, together', ic: 'team', soon: 1 }] },
+  private: { t: 'PRIVATE MATCH', tiles: [{ l: 'HOST', s: 'pick a mode, share the invite', ic: 'plus', go: 'host' }, { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }] },
+  host: { t: 'HOST A MATCH', sub: 'pick the mode', tiles: MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmHost(mo) })) },
+  survival: { t: 'SURVIVAL', sub: 'the waves are still being built', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', soon: 1 }, { l: 'ONLINE', s: '2 - 4 players', ic: 'team', soon: 1 }] },
+  char: { t: 'CHARACTER' }, room: { t: 'YOUR ROOM' }, join: { t: 'JOIN A FRIEND' }, finding: { t: 'ONLINE' } };
+function mmToast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(MM.toastT); MM.toastT = setTimeout(() => el.classList.remove('on'), 1500); }
+function mmSvg(k) { return k ? '<svg viewBox="0 0 24 24"><path d="' + MMIC[k] + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''; }
+function mmBtn(cls, html, f) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); f(); }); return b; }
+function mmOpen(at, back) { if (!selecting) return; if (!MM.at) { MM.hist = []; document.body.classList.add('mm'); sfxSet('ui', .5, 1.1, 1.2); } else if (!back && at !== MM.at) MM.hist.push(MM.at);
+  MM.at = at; mmDraw(); }
+function mmClose(silent) { if (!MM.at) return; MM.at = null; MM.hist = []; document.body.classList.remove('mm'); if (!silent) sfxSet('ui', .5, .9, 1); if (selecting) mnavSet(document.getElementById('selplay')); }
+function mmBack() { if (MM.at === 'finding') { if (NETQ.find) netQmCancel(); netLeave(); } if (MM.at === 'room' || (MM.at === 'finding' && MM.mo === 'join')) netLeave(); // leaving a search / a room ends it
+  sfxSet('ui', .4, .9, 1); const p = MM.hist.pop(); if (p) mmOpen(p, true); else mmClose(); }
+function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.className = 'mmbody mm-' + MM.at; MM.tt.textContent = S.t; MM.st.textContent = S.sub || '';
+  if (S.tiles) for (const T of S.tiles) { const b = mmBtn('tile' + (T.wide ? ' wide' : '') + (T.big ? ' big' : '') + (T.sm ? ' sm' : '') + (T.hot ? ' hot' : '') + (T.soon ? ' soon' : ''),
+      mmSvg(T.ic) + '<b>' + T.l + '</b>' + (T.s ? '<i>' + T.s + '</i>' : '') + (T.soon ? '<em>SOON</em>' : ''),
+      () => { if (T.soon) { mmToast(T.l + ': SOON'); sfxSet('ui', .3, .7, .75); return; } sfxSet('ui', .5, 1.1, 1.2); if (T.go) mmOpen(T.go); else T.f(); }); B.appendChild(b); }
+  if (MM.at === 'char') { const r = document.createElement('div'); r.className = 'mmpick';
+    r.append(mmBtn('arrow', '&#9664;', () => selShow(selIdx - 1)), Object.assign(document.createElement('b'), { id: 'mmname' }), mmBtn('arrow', '&#9654;', () => selShow(selIdx + 1))); B.appendChild(r);
+    B.appendChild(mmBtn('tile soon wide', mmSvg('gear') + '<b>HERO HUE</b><i>your colours</i><em>SOON</em>', () => mmToast('HERO HUE: SOON')));
+    B.appendChild(mmBtn('tile hot wide', '<b>DONE</b>', () => mmBack())); }
+  if (MM.at === 'room') { const c = MM.code, link = mmLink(c, MM.mo);
+    B.innerHTML = '<div class="mmcode"><i>ROOM CODE</i><b>' + c + '</b><i>' + (MMODES.find(m => m[0] === MM.mo) || [, MM.mo])[1] + ' · <span id="mmwho">just you so far</span></i></div>';
+    B.appendChild(mmBtn('tile wide', mmSvg('link') + '<b>SHARE INVITE LINK</b><i>' + link.replace(/^https?:\/\//, '') + '</i>', () => mmShare(c, link)));
+    B.appendChild(mmBtn('tile hot wide', mmSvg('play') + '<b>START MATCH</b><i>friends can still join</i>', () => selGo())); }
+  if (MM.at === 'join') { MM.ci = Math.min(MM.ci, 3);
+    const w = document.createElement('div'); w.className = 'mmslots tile wide'; w.innerHTML = '<div class="slots">' + [0, 1, 2, 3].map(i => '<span data-i="' + i + '"></span>').join('') + '</div>'
+      + '<input id="mmcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"><i>type the 4 letters your friend shares</i>';
+    B.appendChild(w); const inp = w.querySelector('input'); inp.value = MM.code;
+    inp.addEventListener('input', () => { MM.code = inp.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); inp.value = MM.code; MM.ci = Math.min(MM.code.length, 3); mmSlots(); });
+    w.addEventListener('pointerdown', e => { e.stopPropagation(); setTimeout(() => inp.focus(), 0); });
+    B.appendChild(mmBtn('tile hot wide', mmSvg('door') + '<b>JOIN</b>', () => mmJoin())); mmSlots();
+    if (!document.body.classList.contains('gpnav')) try { inp.focus({ preventScroll: true }); } catch (e) {} } // a touch / click: the keyboard comes straight up
+  if (MM.at === 'finding') { B.innerHTML = '<div class="mmfind"><div class="spin"></div><b id="mmfst">' + (MM.mo === 'join' ? 'JOINING ' + MM.code : 'FINDING A MATCH') + '</b><i id="mmfsub"></i></div>';
+    B.appendChild(mmBtn('tile wide', '<b>CANCEL</b>', () => mmBack())); }
+  if (document.body.classList.contains('gpnav') || MNAV.focus) { const f = MM.el.querySelector('.tile.hot:not(.soon)') || MM.el.querySelector('.tile:not(.soon)') || MM.el.querySelector('.mmback'); mnavSet(f); } }
+function mmSlots() { const sp = MM.el.querySelectorAll('.mmslots span'); sp.forEach((el, i) => { el.textContent = MM.code[i] || ''; el.classList.toggle('cur', i === MM.ci && MNAV.focus && MNAV.focus.classList.contains('mmslots')); }); }
+function mmLink(c, mo) { return location.origin + location.pathname + '?match=' + c + '&mode=' + mo; }
+function mmShare(c, link) { const t = 'Play CYANIDE with me -- room ' + c; if (navigator.share) navigator.share({ title: 'CYANIDE', text: t, url: link }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => mmToast('INVITE LINK COPIED'), () => mmToast('ROOM ' + c)); else mmToast('ROOM ' + c); }
+function mmOptions() { const b = document.querySelector('#selmenu [data-m=settings]'); if (b) mnavPress(b); if (menuOpen()) mnavCardOpen(); }
+// ONLINE: QUICK PLAY = 11_net's quick match for that mode; we wait here (status from netStatus(), cancellable) until it has a room, then go in.
+// After a few seconds a PLAY NOW appears: in, and the search carries on in the game (its status chip).
+function mmQuick(mo) { if (typeof netQuick !== 'function') { mmToast('ONLINE IS NOT READY'); return; } MM.mo = mo; MM.t0 = performance.now(); netQuick(mo); mmOpen('finding'); }
+function mmHost(mo) { netMode(mo, false); const c = netCode(); netJoin(c, 1); MM.code = (NET.room || c).replace(/^CY-/, ''); MM.mo = mo; mmOpen('room'); }
+function mmJoin() { if (MM.code.length < 4) { mmToast('THE CODE IS 4 LETTERS'); return; } const i = document.getElementById('mmcode'); if (i) i.blur();
+  netJoin(MM.code, 0); MM.mo = 'join'; MM.t0 = performance.now(); mmOpen('finding'); }
+function mmTick() { // the live bits: the search status, the room's head count, going in once connected
+  if (!MM.at || !selecting) return;
+  if (MM.at === 'finding') { const st = (typeof netStatus === 'function' ? netStatus() : '') || '', sub = document.getElementById('mmfsub'), el = performance.now() - MM.t0;
+    if (sub) { const line = st.split('\n')[0].replace(/^ · /, ''); if (sub.textContent !== line) sub.textContent = line; }
+    if (!NETQ.find && NET.on && NET.myId != null) { selGo(); return; } // in a room: go
+    if (el > 6000 && !MM.body.querySelector('.now')) { const b = mmBtn('tile hot wide now', mmSvg('play') + '<b>PLAY NOW</b><i>the search carries on in the game</i>', () => selGo()); MM.body.insertBefore(b, MM.body.lastChild); } }
+  if (MM.at === 'room') { const w = document.getElementById('mmwho'); if (w) { const n = NET.myId == null ? -1 : Object.keys(NET.peers).length + 1, t = n < 0 ? 'opening the room...' : n === 1 ? 'just you so far' : n + ' players in'; if (w.textContent !== t) w.textContent = t; } }
+  if (MM.at === 'char') { const n = document.getElementById('mmname'); if (n && n.textContent !== selName.textContent) n.textContent = selName.textContent; } }
+(function mmLoop() { requestAnimationFrame(mmLoop); try { mmTick(); } catch (e) {} })();
+MM.el.querySelector('.mmback').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); mmBack(); });
+// PAD / KEYS on the menu: the nearest focusable in the pushed direction (a grid of tiles reads naturally); the code slots take up / down as letters
+function mmFocusables() { return [...MM.el.querySelectorAll('.mmback, .mmbody button, .mmslots')].filter(e => e.offsetParent); }
+function mmNav(a) {
+  const L = mmFocusables(); let f = MNAV.focus; if (!L.includes(f)) f = null;
+  if (a === 'back') { mmBack(); return; }
+  if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
+  if (!f) { mnavSet(MM.el.querySelector('.tile.hot:not(.soon)') || L.find(e => !e.classList.contains('mmback')) || L[0]); return; }
+  if (a === 'ok' || a === 'start') { if (f.classList.contains('mmslots')) { const j = MM.el.querySelector('.mmbody .tile.hot'); if (MM.code.length === 4 && j) mnavSet(j); else MM.ci = Math.min(3, MM.ci + 1); mmSlots(); return; } mnavPress(f); return; }
+  if (f.classList.contains('mmslots')) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    if (a === 'up' || a === 'down') { const cur = MM.code[MM.ci] || (a === 'up' ? 'Z' : 'B'); let k = A.indexOf(cur); k = ((k < 0 ? 0 : k) + (a === 'up' ? -1 : 1) + A.length) % A.length;
+      const ch = MM.code.padEnd(MM.ci, 'A').split(''); ch[MM.ci] = A[k]; MM.code = ch.join('').slice(0, 4); const inp = document.getElementById('mmcode'); if (inp) inp.value = MM.code; mmSlots(); sfxSet('ui', .25, 1.3, 1.4); return; }
+    if (a === 'left' && MM.ci > 0) { MM.ci--; mmSlots(); return; } if (a === 'right' && MM.ci < 3) { MM.ci++; mmSlots(); return; } }
+  const r0 = f.getBoundingClientRect(), x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2; let best = null, bs = 1e9;
+  for (const e of L) { if (e === f) continue; const r = e.getBoundingClientRect(), dx = r.left + r.width / 2 - x0, dy = r.top + r.height / 2 - y0;
+    const v = a === 'up' || a === 'down', p = a === 'up' ? -dy : a === 'down' ? dy : a === 'left' ? -dx : dx;   /* q: the side gap between the boxes (0 when they overlap across) */
+    const q = v ? Math.max(0, r.left - r0.right, r0.left - r.right) : Math.max(0, r.top - r0.bottom, r0.top - r.bottom);
+    if (p < 6) continue; const sc = p + q * 2.2; if (sc < bs) { bs = sc; best = e; } }
+  if (best) { mnavSet(best); mmSlots(); sfxSet('ui', .25, 1.3, 1.4); } }

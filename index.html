@@ -134,6 +134,57 @@
     #selbot { right: auto; left: 33%; top: 22%; width: min(10vw, 16vh, 140px); }
     #toast { left: var(--cx); bottom: 6%; }
   }
+  /* THE PLAY MENU (build 364, src/08_select.js MM): one dark-glass panel of big neon tiles -- PLAY / ONLINE / PRIVATE / SURVIVAL / CHARACTER;
+     START opens it, the picker + START + menu row step aside while it is up. Portrait: the lower half; wide: the right column under the logo */
+  #mm { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 3%); transform: translateX(-50%); width: min(94vw, 470px); max-height: 58vh;
+    display: none; flex-direction: column; gap: 8px; padding: 12px 12px 14px; box-sizing: border-box; pointer-events: auto; color: #e9fbff;
+    background: linear-gradient(160deg, rgba(30,14,58,.88), rgba(10,6,26,.9)); border: 2px solid rgba(54,244,255,.75); border-radius: 4px;
+    clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+    box-shadow: inset 0 0 26px rgba(54,244,255,.18), inset 0 0 2px #ff3ad2; font: 800 12px/1.2 system-ui, sans-serif; letter-spacing: .1em; }
+  body.mm #mm { display: flex; }
+  body.mm #selplay, body.mm #selmenu, body.mm #select .row { display: none; }
+  #mm .mmhd { display: flex; align-items: center; gap: 12px; }
+  #mm .mmtt { flex: 1; font: 900 italic 22px/1 system-ui, sans-serif; letter-spacing: .2em; color: #fff; text-shadow: 0 0 10px rgba(54,244,255,.9), 2px 2px 0 #ff3ad2; text-align: right; }
+  #mm .mmback { padding: 8px 12px; color: #36f4ff; background: rgba(54,244,255,.08); border: 1px solid rgba(54,244,255,.6); border-radius: 3px; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .14em; }
+  #mm .mmst { color: #ffb0ec; font-weight: 700; font-size: 11px; text-align: right; min-height: 0; } #mm .mmst:empty { display: none; }
+  #mm .mmbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; overflow-y: auto; }
+  #mm .tile { position: relative; min-width: 0; overflow: hidden; overflow-wrap: break-word; min-height: 64px; padding: 10px 12px 10px 46px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px;
+    text-align: left; color: #e9fbff; background: linear-gradient(135deg, rgba(54,244,255,.14), rgba(255,58,210,.08) 70%, rgba(20,8,40,.4)); border: 2px solid rgba(54,244,255,.8);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); box-shadow: inset 0 0 16px rgba(54,244,255,.22); transition: transform .08s, background .12s; }
+  #mm .tile:active { transform: scale(.97); background: rgba(54,244,255,.3); }
+  #mm .tile b { font: 900 italic 16px/1.05 system-ui, sans-serif; letter-spacing: .08em; color: #fff; text-shadow: 0 0 8px rgba(54,244,255,.7); }
+  #mm .tile i { font-style: normal; font-weight: 700; font-size: 10px; letter-spacing: .08em; color: #bfeaff; opacity: .85; }
+  #mm .tile svg { position: absolute; left: 11px; top: 50%; width: 26px; height: 26px; margin-top: -13px; color: #36f4ff; }
+  #mm .tile.wide { grid-column: 1 / -1; }
+  #mm .tile.big { min-height: 84px; padding-left: 14px; } #mm .tile.big b { font-size: 26px; } #mm .tile.big.sm b { font-size: 18px; } #mm .tile.big b { color: #fff; text-shadow: 0 0 12px #36f4ff, 2px 2px 0 #ff3ad2; }
+  #mm .tile.hot { border-color: #ff3ad2; background: linear-gradient(135deg, rgba(255,58,210,.32), rgba(54,244,255,.14)); box-shadow: inset 0 0 18px rgba(255,58,210,.35); }
+  #mm .tile.hot b { font-size: 21px; } #mm .tile.hot svg { color: #ff8be6; }
+  #mm .tile.soon { border-color: rgba(160,150,190,.4); background: rgba(40,34,60,.55); box-shadow: none; }
+  #mm .tile.soon b, #mm .tile.soon i, #mm .tile.soon svg { color: #8c86a3; text-shadow: none; }
+  #mm .tile em { order: -1; margin-bottom: 1px; font: 900 9px/1 system-ui, sans-serif; letter-spacing: .16em; font-style: normal; color: #14081f; background: #ffb0ec; padding: 3px 6px; border-radius: 2px; }
+  #mm .mmpick { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 8px 0; }
+  #mm .mmpick .arrow { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #36f4ff; background: rgba(12,6,30,.55); color: #36f4ff; font-size: 17px; box-shadow: 0 0 12px rgba(54,244,255,.5); }
+  #mm .mmpick b { min-width: 150px; text-align: center; font: 900 italic 26px/1 system-ui, sans-serif; letter-spacing: .22em; text-shadow: 0 0 10px rgba(54,244,255,.85), 2px 2px 0 #ff3ad2; }
+  #mm .mmcode { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 4px; }
+  #mm .mmcode b { font: 900 46px/1 ui-monospace, monospace; letter-spacing: .3em; padding-left: .3em; color: #fff; text-shadow: 0 0 14px #36f4ff, 3px 3px 0 #ff3ad2; }
+  #mm .mmcode i { font-style: normal; color: #bfeaff; font-size: 11px; }
+  #mm .mmslots { align-items: center; padding: 12px; cursor: text; } #mm .mmslots .slots { display: flex; gap: 10px; }
+  #mm .mmslots span { width: 46px; height: 56px; display: flex; align-items: center; justify-content: center; font: 900 32px/1 ui-monospace, monospace; color: #fff;
+    background: rgba(8,4,20,.7); border: 2px solid rgba(54,244,255,.5); border-radius: 3px; }
+  #mm .mmslots span.cur { border-color: #fff; box-shadow: 0 0 12px #36f4ff; }
+  #mm .mmslots input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; padding: 0; background: none; color: transparent; }
+  #mm .mmfind { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 6px; text-align: center; }
+  #mm .mmfind b { font: 900 italic 20px/1 system-ui, sans-serif; letter-spacing: .18em; color: #fff; text-shadow: 0 0 10px #36f4ff; }
+  #mm .mmfind i { font-style: normal; font-weight: 700; font-size: 11px; color: #bfeaff; min-height: 14px; }
+  #mm .spin { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(54,244,255,.25); border-top-color: #36f4ff; border-right-color: #ff3ad2; animation: mmspin .8s linear infinite; }
+  @keyframes mmspin { to { transform: rotate(360deg); } }
+  @media (max-width: 430px) { #mm .tile { padding-right: 8px; } #mm .tile b { font-size: 14px; letter-spacing: .04em; } #mm .tile.big b { font-size: 24px; } #mm .tile.big.sm b { font-size: 16px; } }
+  body.gpnav #mm .gpf { outline: 3px solid #fff; outline-offset: -5px; background: rgba(54,244,255,.36); }
+  body.gpnav #mm .tile.gpf { transform: scale(1.02); }
+  @media (orientation: landscape) {
+    #mm { left: var(--cx); bottom: auto; top: calc(11% + min(40vw, 68vh, 600px) * .394 + 2vh); width: min(42vw, 560px); max-height: calc(86vh - min(40vw, 68vh, 600px) * .394); }
+    #mm .tile { min-height: clamp(52px, 8vh, 72px); } #mm .tile.big { min-height: clamp(60px, 10vh, 92px); }
+  }
   /* GAMEPAD / KEYBOARD FOCUS (build 208, his: "on desktop I can't press START or change menus at all with the gamepad"): the d-pad / stick /
      arrow keys move this highlight, A / Enter presses, B / Esc backs out (src/08_select.js) -- shown only once a pad or key has been used */
   body.gpnav #selplay.gpf::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -12px; height: 4px; border-radius: 2px; background: #fff;
@@ -207,7 +258,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 365</div>
+<div id="build">BUILD 366</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -241,8 +292,9 @@
     <button data-m="cube"><svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z M12 12l8.5-4.7 M12 12v9.5 M12 12L3.5 7.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>CUBE ZONE</span></button>
     <button data-m="extras"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>EXTRAS</span></button>
   </div>
+  <div id="mm"><div class="mmhd"><button class="mmback" aria-label="back">&#9664; BACK</button><span class="mmtt"></span></div><div class="mmst"></div><div class="mmbody"></div></div>
   <div id="toast"></div>
-  <div id="padhint"><b>A</b>SELECT<b>B</b>BACK<b>LB</b><b>RB</b>CHARACTER<b>START</b>PLAY</div>
+  <div id="padhint"><b>A</b>SELECT<b>B</b>BACK<b>LB</b><b>RB</b>CHARACTER<b>START</b>MENU</div>
 </div>
 <div id="settings"><div class="card">
   <div class="hd">SETTINGS<button id="setclose" aria-label="close">&times;</button></div>
@@ -271,7 +323,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=365', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '02b_voxel', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '10_update', '11_net', '12_bots'];
+const V = 'v=366', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '02b_voxel', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '10_update', '11_net', '12_bots'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {
