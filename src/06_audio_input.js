@@ -193,9 +193,17 @@ const pads = {
 function padShow(p) { p.el.style.display = 'block'; p.el.style.left = p.ox + 'px'; p.el.style.top = p.oy + 'px'; }
 function padKnob(p) { const k = p.el.firstChild; k.style.left = (65 + p.x * PAD_R) + 'px'; k.style.top = (65 + p.y * PAD_R) + 'px'; }
 const cv = renderer.domElement;
+// HUD FIRST (build 291, his: "anywhere I click the game thinks it's a JOYSTICK -- can't switch weapons, can't click the perf panel, can't change
+// the time"): a touch that reaches the canvas while it lies inside a VISIBLE HUD control's box is handed to that control instead of making a
+// stick -- whatever lies over or under it (iOS can shift fixed elements' hit areas off their drawn place after a form control took focus)
+const HUDSEL = '#hud button, #wswap, #time .t, #build, #perf.on button, #cam, #ctrl, #look, #inv, #bombbtn';
+function hudAt(x, y) { for (const el of document.querySelectorAll(HUDSEL)) { const r = el.getBoundingClientRect();
+    if (r.width && r.height && x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2 && getComputedStyle(el).visibility !== 'hidden') return el; } return null; }
 function onDown(e) {
   audio();
   if (selecting) return;
+  if (e.pointerType !== 'mouse' && e.isTrusted) { const h = hudAt(e.clientX, e.clientY);
+    if (h) { h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   if (e.pointerType === 'mouse') return;
   const side = e.clientX < innerWidth / 2 ? 'L' : 'R', p = pads[side];
   if (p.id !== null) return;

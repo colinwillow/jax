@@ -263,3 +263,8 @@ addEventListener('keydown', e => {
   if (!k) return; e.preventDefault(); mnavAct(k);
 });
 addEventListener('pointerdown', e => { if (e.pointerType && e.isTrusted) document.body.classList.remove('gpnav'); }, true); // a touch / click puts the highlight away
+// (build 291) iOS: a focused form control (the settings VOLUME slider) can scroll the locked page and leave the fixed HUD's touch areas off
+// from where they are drawn -- let go of the focus after every touch and keep the page at 0,0
+addEventListener('pointerup', () => { const a = document.activeElement; if (a && a !== document.body && (a.tagName === 'INPUT' || a.tagName === 'BUTTON')) a.blur(); if (scrollX || scrollY) scrollTo(0, 0); }, true);
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (scrollX || scrollY) scrollTo(0, 0); });
