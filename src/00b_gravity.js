@@ -112,4 +112,7 @@ const _grq = new THREE.Quaternion();
 function gravToRoot(p, q) { if (GF.kind === 'flat') return; if (p) GFROOT.worldToLocal(p); if (q) q.premultiply(_grq.copy(GF.Qv).invert()); }
 function gravVis(v) { return GF.kind === 'flat' ? v : v.applyQuaternion(GF.Qv); }
 function gravFx(fn) { if (!GF.local) return fn(); GF.fx = true; try { fn(); } finally { GF.fx = false; } }
+// (build 238) run fn with HER in her local frame from outside update's local window (input handlers: the RB grenade's aim)
+function gravLocalDo(fn) { if (GF.kind === 'flat' || GF.local) return fn(); const P = player, s = _gwS.copy(P.pos); P.pos.copy(GF.L); GF.local = true; try { return fn(); } finally { GF.local = false; P.pos.copy(s); } }
+const _gwS = new THREE.Vector3();
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)

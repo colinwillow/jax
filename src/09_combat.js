@@ -92,16 +92,19 @@ const SLAM = { lowH: 2.5, highH: 16, v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: 
 // two waves, a burst column, sparks, rock chunks and a flash -- the 2-D ring is gone. `SLAMFX` holds the colours (a future custom-slam slot).
 const SLAMFX = { core: 0xe0fbff, edge: 0x30d8ff, hot: 0xff5ad8, dust: [0xcfc4b0, 0x8a8174] };
 function slamImpact(p, h = 1) {
+  const pl = GF.local ? p.clone() : null; if (pl) gfW(p, p); // (build 238) called from her local frame: the crater digs along HER down (pl), everything else at the world point p
   const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
   for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < RR + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
   for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < RR) b.fuse = rand(.15, .35);
   // the crater: the blocks under and around her feet
   const touched = new Set(), R = SLAM.crater * (1 + k * .9);
-  for (let i = Math.floor((p.x - R) / CELL); i <= Math.floor((p.x + R) / CELL); i++) for (let k = Math.floor((p.z - R) / CELL); k <= Math.floor((p.z + R) / CELL); k++)
-    for (let j = Math.max(0, Math.floor((p.y - .9) / CELL)); j <= Math.floor((p.y + .3) / CELL); j++) {
-      const cl = cells.get(key(i, j, k)); if (!cl) continue; const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
-      if (Math.hypot(x - p.x, (y - p.y) * 1.4, z - p.z) > R) continue;
+  const q = pl || p, _cw = new THREE.Vector3();
+  for (let i = Math.floor((q.x - R) / CELL); i <= Math.floor((q.x + R) / CELL); i++) for (let k = Math.floor((q.z - R) / CELL); k <= Math.floor((q.z + R) / CELL); k++)
+    for (let j = pl ? Math.floor((q.y - .9) / CELL) : Math.max(0, Math.floor((q.y - .9) / CELL)); j <= Math.floor((q.y + .3) / CELL); j++) {
+      if (Math.hypot((i + .5) * CELL - q.x, ((j + .5) * CELL - q.y) * 1.4, (k + .5) * CELL - q.z) > R) continue;
+      if (pl) gfW(_cw.set((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL), _cw); else _cw.set((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL);
+      const cl = cells.get(key(Math.floor(_cw.x / CELL), Math.floor(_cw.y / CELL), Math.floor(_cw.z / CELL))); if (!cl) continue; const x = _cw.x, y = _cw.y, z = _cw.z;
       touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10, cl.fam); removeCell(cl);
     }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
@@ -787,6 +790,7 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 // UP / DOWN ONLY (his, build 58: "I don't want any auto aim" -- it turned shots left / right; build 59: the rockets still went over their
 // heads): a golem straight ahead (inside PISTOL.assist) tilts the shot to its chest; the heading is always exactly where she faces
 function aimY(from, dir) {
+  if (GF.local) { const lf = gfL(from, new THREE.Vector3()), ld = dir.clone().applyQuaternion(_gqi.copy(GF.Qd).invert()); aimYL(lf, ld); dir.copy(ld).applyQuaternion(GF.Qd); return; } // (build 238) her frame
   const P = player; let best = null, bd = Infinity;
   for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
@@ -794,6 +798,19 @@ function aimY(from, dir) {
   // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
   let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
   for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
+  if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
+}
+function aimYL(from, dir) { // (build 238) aimY in her local frame: every target's position mapped in (gfL)
+  const _lp = o => gfL(o.pos, new THREE.Vector3());
+  const P = player; let best = null, bd = Infinity;
+  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const G = { pos: _lp(G0), robot: G0.robot }; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
+  // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
+  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
+  for (const b0 of barrels) { if (!b0.alive) continue; const b = { pos: _lp(b0) }; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
   if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }

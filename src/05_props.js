@@ -229,6 +229,7 @@ function fireRocket(from, dir, launch = 1) {
   sfxLaunch();
 }
 function solidAt(p) {
+  if (GF.local) { GF.local = false; const r = solidAt(gfW(p, new THREE.Vector3())); GF.local = true; return r || p.y <= 0; } // (build 238) a point in a gravity frame: asked in the world
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return true;
   if (p.y <= 0) return true;
   if (cellAt(p.x, p.y, p.z)) return true;
@@ -440,17 +441,19 @@ function updateThrow(dt) {
   handNade.visible = show && !selecting;
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
-    handPos(_hand); // from the guide's own start point, so it flies the arc that was shown
-    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); P.nadePend = null; nadeHud();
+    if (GF.kind !== 'flat') { gravLocalDo(() => handPos(_hand)); const v = throwVel(_hand, P.nadePend, new THREE.Vector3()); // (build 238) off the flat world: the lob in her frame
+      throwGrenade(gfW(_hand, new THREE.Vector3()), v, CHARGES.shift() || null, GF.Qd.clone()); P.nadePend = null; nadeHud(); }
+    else { handPos(_hand); // from the guide's own start point, so it flies the arc that was shown
+    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); P.nadePend = null; nadeHud(); }
   }
 }
-function throwGrenade(p, v, kind = null) {
+function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in a gravity frame -- p is world, v in that frame; it flies + bounces there
   let m, led = null;
   if (kind && kind !== 'bomblet') { m = makeOrb(kind); m.scale.setScalar(.55); } // a POWER ORB flies as itself
   else { m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true; led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
     if (kind === 'bomblet') m.scale.setScalar(.6); }
   m.position.copy(p); scene.add(m);
-  grenades.push({ m, led, v, kind, fuse: kind === 'bomblet' ? rand(.55, 1.0) : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
+  grenades.push({ m, led, v, kind, Q, fuse: kind === 'bomblet' ? rand(.55, 1.0) : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
   if (kind !== 'bomblet') sfxThrow();
 }
 // ---------------------------------------------------------------- POWER ORBS (his, build 64: "little power-up balls... single, double, triple...
@@ -491,19 +494,21 @@ function updateGrenades(dt) {
     const G = grenades[i], p = G.m.position;
     G.fuse -= dt;
     if (G.led) G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
+    if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); // (build 238) in its throw's frame: falls toward that face
     G.v.y -= NADE_G * dt;
     // move each axis on its own so a wall bounces the right component
     for (const ax of ['x', 'y', 'z']) {
       const d = G.v[ax] * dt; p[ax] += d;
       if (solidAt(p)) { p[ax] -= d; G.v[ax] *= -.38; if (ax === 'y') { G.v.x *= .7; G.v.z *= .7; G.spin.multiplyScalar(.7); if (Math.abs(G.v.y) > 2) sfxClink(); } }
     }
+    if (G.Q && GF.kind !== 'flat') flyOut(p);
     G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt;
     if (G.kind && G.kind !== 'bomblet') tickOrb(G.m, clock * 2);
     if (G.fuse <= 0) {
-      const q = p.clone().setY(p.y + .2);
+      const q = G.Q && GF.kind !== 'flat' ? p.clone().add(_gw.set(0, .2, 0).applyQuaternion(G.Q)) : p.clone().setY(p.y + .2);
       if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
       else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);
-        for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet'); } }
+        for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(G.Q ? q.clone().add(_gw.set(0, .3, 0).applyQuaternion(G.Q)) : q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet', G.Q); } }
       else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
       else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
       else explode(q, 3.0, 1.2, 1.7);
