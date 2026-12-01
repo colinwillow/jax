@@ -309,7 +309,7 @@ addEventListener('blur', padsRelease); document.addEventListener('visibilitychan
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space') { input.jump = true; input.jumpSide = 'K'; } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyV' && !player.grounded) input.slam = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space' && !e.repeat) { input.jump = true; input.jumpSide = 'K'; } /* (build 404) a HELD Space is the hover / jet, not the key-repeat firing double jumps */ if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyV' && !player.grounded) input.slam = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
 addEventListener('wheel', e => { if (!e.ctrlKey) swapTo(wpn + (e.deltaY > 0 ? 1 : -1)); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the

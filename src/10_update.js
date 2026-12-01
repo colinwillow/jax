@@ -182,7 +182,11 @@ function update(dt) {
   // little boosters on the bottom of her shoes"): in the air, while she AIMS / SHOOTS or is mid-swing, her fall is capped at HOVER.fall m/s
   // (eased in, a rise is never cut) for HOVER.budget s per airtime -- a hang, not flight. Her BOOT JETS fire under her feet while it holds,
   // and kick on every jump / double jump (bootFx).
-  { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || !!P.mel) /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
+  // (build 404, his: "if you press and HOLD the jump, she should do that thing where her JETS come out of her FEET ... she floats down"): the jump
+  // HELD in the air -- the same holds the jetpack reads (a touch press begun in the air held past JETHOLD, Space, the pad's A held) -- is the same
+  // hang when there is no jetpack fuel to burn (with fuel the held jump is still the jetpack); it shares the shooting hang's budget
+  const holdJ = !P.grounded && JET.fuel <= 0 && (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3));
+  { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || !!P.mel || holdJ) /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; } // the boots CATCH her: the fall stops, then the slow sink
