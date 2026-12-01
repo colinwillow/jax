@@ -524,7 +524,7 @@ function updateGrenades(dt) {
 // spawn, facing the way she runs. Its opening holds a live VORTEX (a spiral shader on a disc: two arms turning, cyan into magenta, a dark
 // eye -- shaped, moving light, no glow ball). When START is pressed she steps OUT of it: the vortex flares, a ring of light shoots outward
 // along the gate's axis, sparks spray forward, a whoosh. The two side posts collide; the opening does not.
-const PORTAL = { file: './models/environment/portal.glb', S: 6, at: [0, -.3, -43.2], yaw: 0, eye: [0, .335, 0], r: .205, flare: 0, g: null, disc: null, ring: null };
+const PORTAL = { on: false /* (his, Dec 1: "get it out of there" -- removed from the start until the HQ portal hub; the model + vortex stay for later) */, file: './models/environment/portal.glb', S: 6, at: [0, -.3, -43.2], yaw: 0, eye: [0, .335, 0], r: .205, flare: 0, g: null, disc: null, ring: null };
 { const U = { uT: { value: 0 }, uF: { value: 0 } };
   const discMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -538,15 +538,15 @@ const PORTAL = { file: './models/environment/portal.glb', S: 6, at: [0, -.3, -43
   PORTAL.U = U; PORTAL.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), discMat);
   const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.6, 3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   PORTAL.ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 48), ringMat); PORTAL.ring.visible = false; }
-setTimeout(() => gltfLoader.load(PORTAL.file + '?v=' + BUILD, g => { /* (deferred: gltfLoader is declared in a later part) */ const P = PORTAL, s = g.scene; s.scale.setScalar(P.S); s.position.set(...P.at); s.rotation.y = P.yaw;
+if (PORTAL.on) setTimeout(() => gltfLoader.load(PORTAL.file + '?v=' + BUILD, g => { /* (deferred: gltfLoader is declared in a later part) */ const P = PORTAL, s = g.scene; s.scale.setScalar(P.S); s.position.set(...P.at); s.rotation.y = P.yaw;
   s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); scene.add(s); P.g = s;
   P.disc.scale.setScalar(P.r * P.S); P.disc.position.set(P.at[0], P.at[1] + P.eye[1] * P.S, P.at[2]); P.disc.rotation.y = P.yaw; scene.add(P.disc, P.ring);
   // the side posts collide (the opening is clear): measured off the file's 1 m width, the ring's inner edge ~.21, its outer ~.42
   for (const sx of [-1, 1]) { const a = sx * .27 * P.S, b = sx * .5 * P.S; STATIC.push({ min: new THREE.Vector3(P.at[0] + Math.min(a, b), 0, P.at[2] - .5), max: new THREE.Vector3(P.at[0] + Math.max(a, b), P.at[1] + .62 * P.S, P.at[2] + .5), m: null }); }
   giSweep(s); kSweep(s); renderer.compile(s, camera, scene); }, undefined, e => console.warn('portal', e)), 0);
 // she steps out: called when START is pressed
-function portalArrive() { const P = PORTAL, pl = player; P.flare = 1;
-  pl.pos.set(P.at[0], 0, P.at[2] + 1.8); pl.vel.set(0, 0, 0); pl.yaw = P.yaw;
+function portalArrive() { const P = PORTAL, pl = player;
+  pl.pos.set(P.at[0], 0, P.at[2] + 1.8); pl.vel.set(0, 0, 0); pl.yaw = P.yaw; if (!P.on) return; P.flare = 1;
   P.ring.visible = true; P.ring.position.copy(P.disc.position); P.ring.rotation.y = P.yaw; P.ring.scale.setScalar(P.r * P.S);
   const c = P.disc.position, fw = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   for (let q = 0; q < 26; q++) { const a = rand(0, 6.283), rr = P.r * P.S * rand(.3, 1);
