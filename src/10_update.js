@@ -714,3 +714,13 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (ENEMY.on) { try { ENEMY.cen = CEN.on; } catch (e) {} } ENEMY.on = !ENEMY.on;
       try { localStorage.setItem('jax.enemies', ENEMY.on ? '1' : '0'); } catch (e) {} lbl(); apply(); });
     setTimeout(() => { if (!ENEMY.on) apply(); }, 0); } }
+
+// SKY switches (perf panel): which painted panorama, and its turn (45-degree steps) -- both reload the page's sky on the next boot (a quick tap = reload).
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const keys = Object.keys(SKYS);
+    const b = document.createElement('button'); b.textContent = 'SKY ' + SKYPICK + ' (tap = next, reloads)'; row.insertBefore(b, row.firstChild);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const n = keys[(keys.indexOf(SKYPICK) + 1) % keys.length];
+      try { localStorage.setItem('jax.skypick', n); localStorage.removeItem('jax.skyturn'); } catch (e) {} location.reload(); });
+    const t = document.createElement('button'); t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; row.insertBefore(t, b.nextSibling);
+    t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKY.turn += Math.PI / 4; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn;
+      try { localStorage.setItem('jax.skyturn', String(SKY.turn)); } catch (e) {} t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; }); } }

@@ -75,7 +75,12 @@ sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 // THE SKY: Korajin's painted sunset panorama (images/sky_sunset.webp = korajin images/hdri_game.webp) is the background AND the image
 // light (prefiltered). Its painted sun sits at u .272 / ~18 deg up (Korajin's RWSKY.DAY), so the sun light comes from there.
-const SKY = { file: './images/sky_sunset.webp', env: .65, u: .272, el: 18 * Math.PI / 180, turn: -2.35 }; // (build 199, his: "rotate the sky so the planet is ahead"): the painted sky, its light, the sun and the sky rings all turn by `turn` about Y
+/* SKY PANO switch (his, Dec 1: "try this HDRI" -- the pink-moon machine sky; the old sunset one stays on the switch). Picked + turned from the
+   perf panel (SKY / SKY TURN), remembered per phone. */
+const SKYS = { 'PINK MOON': './images/sky_pinkmoon.webp', SUNSET: './images/sky_sunset.webp' };
+const SKYPICK = (() => { try { const k = localStorage.getItem('jax.skypick'); return SKYS[k] ? k : 'PINK MOON'; } catch (e) { return 'PINK MOON'; } })();
+const SKYTURN = (() => { try { const v = parseFloat(localStorage.getItem('jax.skyturn')); return isFinite(v) ? v : null; } catch (e) { return null; } })();
+const SKY = { file: SKYS[SKYPICK], env: .65, u: .272, el: 18 * Math.PI / 180, turn: -2.35 }; // (build 199, his: "rotate the sky so the planet is ahead"): the painted sky, its light, the sun and the sky rings all turn by `turn` about Y
 // ---------------------------------------------------------------- TIME OF DAY: DAY / EVENING / NIGHT (the pill top right), eased between.
 // Palettes after Korajin's NIGHT.pal (dusk sun / fog / hemi, the night's cold moon, blue hemi, deep fog, lowered exposure and env). At NIGHT
 // Korajin's sky dome (nightsky.js: stars, Milky Way, shooting stars, the veiled moon, the aurora) fades in over the painted sky, the sun becomes
@@ -235,7 +240,7 @@ setTimeout(() => setTime(TIME.mode), 0);
 const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE.Vector3(Math.cos(ph) * Math.cos(SKY.el), Math.sin(SKY.el), Math.sin(ph) * Math.cos(SKY.el)).multiplyScalar(45).applyAxisAngle(new THREE.Vector3(0, 1, 0), SKY.turn); })();
 new THREE.TextureLoader().load(SKY.file, t => {
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
-  scene.background = t; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
+  if (SKYTURN !== null) SKY.turn = SKYTURN; scene.background = t; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
   const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose();
   scene.environment = env; scene.environmentIntensity = SKY.env; stage.environment = env; stage.environmentIntensity = SKY.env;
 });
