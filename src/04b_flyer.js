@@ -180,12 +180,16 @@ let _fyH = 20;
 function flyOut(...pts) { for (const v of pts) gfW(v, v); GF.Qd.copy(_fyQ); GF.hs = _fyH; GF.local = false; }
 const flyFramed = (F, fn) => enemyFramed(F, fn); // (build 239) the same shim serves every flying enemy (the wasps too)
 function enemyFramed(F, fn) { const P = player, r = F.root.position;
+  const fin = v => isFinite(v.x + v.y + v.z); /* (build 306) NaN-proof: a bad position never enters the frame shim, and a step that made one is undone */
+  if (!fin(r)) { if (F.lastOk) r.copy(F.lastOk); else if (F.homeW && fin(F.homeW)) r.copy(F.homeW); else r.set(0, 0, 0); if (F.vel) F.vel.set(0, 0, 0); if (F.G && F.G.vel) F.G.vel.set(0, 0, 0); GF.enemyNaN = (GF.enemyNaN || 0) + 1; }
+  (F.lastOk || (F.lastOk = new THREE.Vector3())).copy(r);
   gravUpAxis(r, _fyU); /* (build 297) the flyers keep whole face frames */ if (!F.Qf) { F.Qf = snapQ(gravFrame(_fyU, new THREE.Quaternion())); F.Qv = F.Qf.clone(); }
   _gv.set(0, 1, 0).applyQuaternion(F.Qf); if (_fyU.dot(_gv) < .5 && gravSwitchOk(r, _fyU, _gv)) { _gq.setFromUnitVectors(_gv, _fyU); F.Qf.premultiply(_gq); snapQ(F.Qf); }
   _fyP.copy(P.pos); _fyV.copy(P.vel); flyIn(F.Qf, P.pos, r); P.vel.applyQuaternion(_gqi.copy(F.Qf).invert());
   if (F.homeW) { const h = gfL(F.homeW, new THREE.Vector3()); F.homeL = [h.x, h.z]; }
   fn();
   const ring = F.bomb && F.bomb.ring.visible ? F.bomb.ring : null; flyOut(r, F.G.pos, ...(ring ? [ring.position] : []));
+  if (!fin(r) || (F.vel && !fin(F.vel))) { r.copy(F.lastOk); if (F.vel) F.vel.set(0, 0, 0); if (F.G) { F.G.pos.copy(r); if (F.G.vel) F.G.vel.set(0, 0, 0); } GF.enemyNaN = (GF.enemyNaN || 0) + 1; } /* (build 306) */
   if (gravPushOut(r, F.pad ?? .6)) F.G.pos.copy(r); // (build 243) never inside the planet's body: a hard push out to its surface (+ a margin)
   P.pos.copy(_fyP); P.vel.applyQuaternion(F.Qf); // (build 239) her velocity back from its frame -- a hit's push on her is kept
   F.Qv.slerp(F.Qf, 1 - Math.exp(-6 * (P.dtLast || 1 / 60))); F.root.quaternion.copy(F.Qv).multiply(_fyY.setFromAxisAngle(_fyA, F.yaw)); if (ring) ring.quaternion.copy(F.Qf); }
