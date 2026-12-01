@@ -185,12 +185,18 @@ function gravLand(P, out) { // her ballistic flight (world), stepped .05 s throu
   return false; }
 function gravCam(camPos, look, dt, P) {
   if (GF.kind === 'flat') return; if (GF.kind !== 'cube' || !GF.cc.on) { GF.lookL.copy(look); GF.lookOk = true; return; } const C = GF.cc;
-  const air = !P.grounded && P.air > C.airAfter, want = Math.max(air ? 1 : 0, (GF.edgeK || 0) * C.edge);
+  // (build 279, his: "AUTO behaviour should only happen in auto mode: the pull-back should NOT happen when you're just jumping on a face, but it CAN
+  // happen when you jump over an EDGE") in the air it lifts only when she is going OVER AN EDGE: her predicted landing is off this face (or the face
+  // just changed under her); an ordinary jump on a face leaves every camera mode exactly as it is. The higher on-face framing is AUTO's only.
+  const air = !P.grounded && P.air > C.airAfter, H = GF.cube.h, land = air && gravLand(P, _glo);
+  const overEdge = air && ((land && gravUp(_glp, _glu).dot(_glv.set(0, 1, 0).applyQuaternion(GF.Qd)) < .5) || GF.camT < GF.cam.time); // landing on ANOTHER face
+  const want = Math.max(overEdge ? 1 : 0, (GF.edgeK || 0) * C.edge);
   GF.ccK += (want - GF.ccK) * (1 - Math.exp(-C.rate * dt)); const k = GF.ccK * GF.ccK * (3 - 2 * GF.ccK);
-  if (air && gravLand(P, _glo)) { if (!GF.ccHas) GF.ccLand.copy(_glo); GF.ccLand.lerp(_glo, 1 - Math.exp(-6 * dt)); GF.ccHas = true; } else if (!air) GF.ccHas = false;
+  if (overEdge && land) { if (!GF.ccHas) GF.ccLand.copy(_glo); GF.ccLand.lerp(_glo, 1 - Math.exp(-6 * dt)); GF.ccHas = true; } else if (!air) GF.ccHas = false;
+  const auto = typeof camMode === 'undefined' || camMode === 'auto';
   _glv.subVectors(camPos, look).setY(0); if (_glv.lengthSq() > 1e-4) _glv.normalize();
-  camPos.y += C.base + C.up * k; camPos.addScaledVector(_glv, C.back * k);
-  look.y -= C.down + C.down * k;                                      // a little further down always, more when lifted
+  camPos.y += (auto ? C.base : 0) + C.up * k; camPos.addScaledVector(_glv, C.back * k);
+  look.y -= (auto ? C.down : 0) + C.down * k;                         // AUTO: a little further down always; every mode: more when lifted over an edge
   if (GF.ccHas) look.lerp(GF.ccLand, C.look * k);                    // and toward where she will come down
   else if (GF.edgeK > 0) look.addScaledVector(_glv, -2 * k).y -= 2 * k; // on foot near an edge: past it, below
   GF.lookL.copy(look); GF.lookOk = true; }
