@@ -62,7 +62,7 @@ function spawnCentipede(at, n = CEN.len, d) {
   if (!cenWarm) { cenWarm = true; try { cenShell.count = cenBand.count = cenEyes.count = 1; warmObj(cenShell); warmObj(cenBand); warmObj(cenEyes); } catch (e) {} }
   return C; }
 function cenSeg(C, head, i) { const s = { C, head, hp: head ? CEN.headHp : CEN.hp, flash: 0, ph: rand(0, 6.28), col: CEN.cols[i % 2], pos: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion(), alive: true };
-  s.G = { centi: s, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .5, h: .95, cy: .47, vel: new THREE.Vector3(), yaw: 0 }; golems.push(s.G); return s; }
+  s.G = { centi: s, c: s.pos, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .5, h: .95, cy: .47, vel: new THREE.Vector3(), yaw: 0 }; golems.push(s.G); return s; }
 // ---- THE HEAD'S STEP: one voxel move by the rules above; turned = it changed heading (the tell)
 function cenStep(C) { cenCur = C;
   cenOccBuild(C);
@@ -252,3 +252,15 @@ function cenBlockBreak(M, at) { cenBlocks.delete(cenVK(M.v)); const c0 = new THR
   if (!sfxSet('stone', .6, .9, 1.05)) sfxThud(); sfxSet('imp_metal', .45, .7, .8); shake = Math.max(shake, .08); }
 function cenBlockTick() { if (!cenBlocks.size) return; for (const M of [...cenBlocks.values()]) { let gone = 0; for (const K of M.keys) if (!cells.has(K)) gone++;
   if (gone === M.keys.length) cenBlocks.delete(cenVK(M.v)); else if (gone) cenBlockBreak(M); } }
+// ---- (build 329, his: "I'm shooting at the centipede in the blocks in the cube mode and it's barely hitting it -- my bullets are going over it")
+// MEASURED: a shot straight at a segment's centre lands (3 / 3, side face too) -- the AIM was the miss. Aim assist aimed every target at its
+// proxy foot + .75 m (a golem's chest); a segment's foot is its centre - .47 m WORLD Y, so on the top face the aim sat .28 m over the centre (grazing
+// its top), and on the five side faces world Y lies along the face: the aim point was ~1.16 m off the face, over a .73 m segment, and outside the
+// world-Y cylinder the bullet tests. The aim ray's sphere was .66 m off it too. NOW each proxy carries G.c = the segment's true centre (world):
+// aim assist + the aim ray use it (no chest lift), and a bullet tests a SPHERE on it (centiBullet, before the blocks behind it), sized to the
+// visible segment + a little skim margin -- a shot that grazes it over a block still connects.
+CEN.hitR = .5; CEN.headR = .58;
+function centiBullet(p, dir, dmg = 1) { if (!centis.length) return false;
+  for (const C of centis) for (const s of C.segs) if (s.alive && s.pos.distanceToSquared(p) < (s.head ? CEN.headR * CEN.headR : CEN.hitR * CEN.hitR)) {
+    hurtGolem(s.G, dmg, dir.clone(), p.clone()); try { enemyHitFx(s.G, dmg, dir, p, !s.alive); } catch (e) {} return true; }
+  return false; }

@@ -454,14 +454,14 @@ function melSweep(m) {
       for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
         if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
         const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
-        if (cl.fam.startsWith('crate')) cutMetal++; else if (cl.fam === 'moss') cutRub++; /* (build 326) what the blade went through: the sound's MATERIAL */
+        if (cl.fam.startsWith('crate')) cutMetal++; else if (cl.fam === 'moss') cutRub++; /* (build 329) what the blade went through: the sound's MATERIAL */
         touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } }
     if (cut < (sword ? 6 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; cutRub += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
   if (hit || cut) {
     const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
     for (let q = 0; q < (hit ? 12 : 5); q++) puff(at, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.12, .28), .09, .02, hot[0], hot[1], true, 1, 1, -10);
-    const nu = sword && SWSND.on; /* (build 326) the NEW material impacts; OLD = the perf panel's A/B back to the hiss + tink + pinged chips */
+    const nu = sword && SWSND.on; /* (build 329) the NEW material impacts; OLD = the perf panel's A/B back to the hiss + tink + pinged chips */
     if (hit && sword) { saberHitFx(at, push, m.fin); if (!nu) sfxSaberHit(m.fin); haptic(m.fin ? 35 : 18); HST.t = Math.max(HST.t, m.fin ? .14 : .09); shake = Math.max(shake, m.fin ? .38 : .22); }
     if (nu) { const cm = cutMetal * 2 > cut ? 'metal' : cutRub * 2 > cut ? 'rubble' : 'stone';
       if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin || kill ? .34 : .2); if (!sfxImpact(hm || 'robot', kill || m.fin)) sfxClink(); }
@@ -472,7 +472,7 @@ function melSweep(m) {
   }
 }
 
-// what an enemy is MADE OF, for the sword's impact sound (build 326): the robots / drones / mechs / centipede are metal machines, the kasa is rock, the wasp is soft
+// what an enemy is MADE OF, for the sword's impact sound (build 329): the robots / drones / mechs / centipede are metal machines, the kasa is rock, the wasp is soft
 function melMat(G) { return G.wasp ? 'flesh' : G.kasa ? 'stone' : 'robot'; }
 function propAt(p, pad = 0) { for (const R of PROPS) if (R.alive && p.x > R.st.min.x - pad && p.x < R.st.max.x + pad && p.y > R.st.min.y - pad && p.y < R.st.max.y + pad && p.z > R.st.min.z - pad && p.z < R.st.max.z + pad) return R; return null; }
 function hurtProp(R, dmg, push) { if (!R.alive) return; R.hp -= dmg; sfxSet('imp_wood', .55, .85, 1.1);
@@ -820,11 +820,11 @@ function aimY(from, dir) {
   const P = player; let best = null, bd = Infinity;
   const wall = rayHitD(from, dir, PISTOL.assistR); /* the level shot meets something solid first: that wins */
   const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(from, _v.set(pos.x, y, pos.z));
-  for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const G = G0.c ? { pos: G0.c, lift: 0 } : G0; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : .75), d)) { bd = d + off * 8; best = G; } }
+    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : G.lift ?? .75), d)) { bd = d + off * 8; best = G; } }
   // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
-  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
+  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : best.lift ?? .75) : 0; // (build 110) the robot: its chest + arms, where things break
   for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
@@ -835,11 +835,11 @@ function aimYL(from, dir) { // (build 238) aimY in her local frame: every target
   const P = player; let best = null, bd = Infinity;
   const fW = gfW(from, new THREE.Vector3()), dW = dir.clone().applyQuaternion(GF.Qd), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first -> no assist */
   const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(fW, gfW(_v.set(pos.x, y, pos.z), new THREE.Vector3())); /* not under her horizon, in clear view */
-  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const G = { pos: _lp(G0), robot: G0.robot }; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const G = { pos: _lp(G0.c ? { pos: G0.c } : G0), robot: G0.robot, lift: G0.c ? 0 : undefined }; /* (build 329) a centipede segment: its centre */ const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : .75), d)) { bd = d + off * 8; best = G; } }
+    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : G.lift ?? .75), d)) { bd = d + off * 8; best = G; } }
   // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
-  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
+  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : best.lift ?? .75) : 0; // (build 110) the robot: its chest + arms, where things break
   for (const b0 of barrels) { if (!b0.alive) continue; const b = { pos: _lp(b0) }; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
@@ -1043,7 +1043,7 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
     if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
     if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr)) { T.copy(_tr); return T; }
     { const w = GF.local ? gfW(_tr, _tw) : _tr; /* (cube) the golems live in the world */ if (GF.kind === 'cube' && GF.local && wSolid(w)) { T.copy(_tr); return T; }
-      for (const G of golems) if (G.alive && w.distanceTo(_tw2.copy(G.pos).addScaledVector(GF.kind === 'flat' ? _tu.set(0, 1, 0) : gravUp(G.pos, _tu), (G.h || 1.6) * .5)) < Math.max(G.r || .6, (G.h || 1.6) * .55)) { T.copy(_tr); return T; } } }
+      for (const G of golems) if (G.alive && w.distanceTo(G.c ? G.c : _tw2.copy(G.pos).addScaledVector(GF.kind === 'flat' ? _tu.set(0, 1, 0) : gravUp(G.pos, _tu), (G.h || 1.6) * .5)) < Math.max(G.r || .6, (G.h || 1.6) * .55)) { T.copy(_tr); return T; } } }
   return T.copy(_tr); }
 function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
 function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
@@ -1070,6 +1070,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (puzzleShot(p, dir, dmg)) return 'block_metal'; /* the puzzle kit: switches, boxes (05h) */
   if (cubeShot(p)) return 'block_metal'; // (build 229) a cube planet switch (05e)
   if (centiShot(p, dmg)) return 'block_metal'; /* (build 251) a centipede's block, before the enemies round it (05f) */
+  if (centiBullet(p, dir, dmg)) return 'robot'; /* (build 329) a centipede segment: a sphere on its true centre, any face (05f) */
   { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
   { const CC = craneAt(p); if (CC) { craneHurt(CC, dmg, p); return 'block_metal'; } } // (build 202) and the crane's parts (05c)
   { const HV = hiveAt(p); if (HV) { hiveHurt(HV, dmg, p.clone()); return 'block_metal'; } } // (build 216) the hive's hubs + beacon (05d)
