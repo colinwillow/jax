@@ -11,9 +11,9 @@ import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=127';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
-import { buildSlice, SLICE } from './slice_arch.js?v=223';
+import { buildSlice, SLICE } from './slice_arch.js?v=232';
 
-const BUILD = 231; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 232; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene

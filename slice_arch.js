@@ -131,6 +131,34 @@ function mergeLocal(g) {
   for (const c of kids) c.parent.remove(c);
   for (const [mat, gs] of byMat) { const m = new THREE.Mesh(mergeGeometries(gs, false), mat); gs.forEach(x => x.dispose()); g.add(m); }
 }
+// MERGE THE STILL PARTS OF AN ANIMATED PIECE (frame-rate pass): a fan housing, a conveyor frame, a lantern's body... are 7-12 meshes each, one draw
+// apiece, while only one or two of them move. What the piece's tick moves is found by running it at three times and keeping every mesh whose own or a
+// parent's transform, or vertices, changed; the rest are merged per material in the piece's own space (identical pieces share the merged geometry).
+const STILLGEO = new Map(); // kit id + scale -> Map(material -> geometry)
+function mergeStill(G) {
+  const ticks = []; G.traverse(c => { if (c.userData.tick) ticks.push(c.userData.tick); });
+  const snap = () => { const s = new Map(); G.traverse(o => s.set(o, o.position.toArray().concat(o.quaternion.toArray(), o.scale.toArray(), o.geometry ? [o.geometry.attributes.position.version] : []).join())); return s; };
+  const moved = new Set(), s0 = snap();
+  for (const [t, dt] of [[.37, .1], [1.91, .2], [4.3, .3]]) { for (const f of ticks) f(t, dt); for (const [o, v] of snap()) if (v !== s0.get(o)) moved.add(o); }
+  // a mesh that moves itself stays; any other is merged into its nearest MOVING ancestor (or the piece), in that ancestor's space
+  const anchor = c => { for (let n = c.parent; n && n !== G; n = n.parent) if (moved.has(n)) return n; return G; };
+  G.updateMatrixWorld(true); const sets = new Map(), aIdx = new Map(); let ai = 0;
+  G.traverse(c => { if (!c.isMesh || c.isSkinnedMesh || c.isInstancedMesh || Array.isArray(c.material) || c.morphTargetInfluences || moved.has(c)) return;
+    const A = anchor(c); if (!aIdx.has(A)) aIdx.set(A, ai++); const k = aIdx.get(A); let e = sets.get(A); if (!e) sets.set(A, e = new Map());
+    (e.get(c.material) || e.set(c.material, []).get(c.material)).push(c); });
+  const key = G.userData.kit + '|' + G.scale.toArray().join(); let cache = STILLGEO.get(key); if (!cache) STILLGEO.set(key, cache = new Map());
+  for (const [A, byMat] of sets) { const inv = A.matrixWorld.clone().invert();
+    for (const [mat, list] of byMat) { if (list.length < 2) continue;
+      const ck = aIdx.get(A) + '|' + mat.uuid; let geo = cache.get(ck);
+      if (!geo) { const gs = list.map(c => { const q = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+          for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k);
+          if (!q.attributes.uv) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2));
+          return q.applyMatrix4(inv.clone().multiply(c.matrixWorld)); });
+        geo = mergeGeometries(gs, false); gs.forEach(q => q.dispose()); if (!geo) continue; cache.set(ck, geo); }
+      for (const c of list) c.parent.remove(c);
+      A.add(new THREE.Mesh(geo, mat)); } }
+}
+
 // build the slice: returns { group, colliders: [[minx,miny,minz,maxx,maxy,maxz]], pads, tick(t, dt) }
 export function buildSlice() {
   const M = kitMats(), root = new THREE.Group(), live = new THREE.Group(), stat = new THREE.Group(); root.add(stat, live);
@@ -140,6 +168,7 @@ export function buildSlice() {
     const g = kitBuild(id); g.position.set(x, y, z); g.rotation.y = r * Math.PI / 2; if (o.s) g.scale.set(...o.s);
     let anim = false; g.traverse(c => { if (c.userData.tick) anim = true; });
     const brk = id === 'crate' || id === 'crates' || id === 'tank'; // (build 155, his: "a pink barrel you can't shoot") the tanks break too
+    if (!brk && anim) mergeStill(g); /* (frame-rate pass) an animated piece: its still parts merged, the moving ones kept */
     if (brk) mergeLocal(g); // (build 208) a crate is ~21 tiny meshes, a stack 63: one draw per material instead (it only ever hides / wobbles whole)
     (anim || brk ? live : stat).add(g);
     const sx = (o.s ? o.s[0] : 1) * P.size[0], sy = (o.s ? o.s[1] : 1) * P.size[1], sz = (o.s ? o.s[2] : 1) * P.size[2];
