@@ -59,7 +59,7 @@ function czBody() {
   CZ.count = document.createElement('div'); Object.assign(CZ.count.style, { position: 'fixed', left: '50%', top: 'calc(env(safe-area-inset-top) + 58px)', transform: 'translateX(-50%)', color: '#ffd0f0', font: '900 12px system-ui, sans-serif', letterSpacing: '.16em', textShadow: '0 0 6px #ff3ab0', pointerEvents: 'none', zIndex: 50 });
   CZ.count.textContent = 'CUBE SWITCHES 0 / 6'; document.body.appendChild(CZ.count);
   { const b = CZ.floatBtn = document.createElement('div'); Object.assign(b.style, { position: 'fixed', right: '10px', top: 'calc(env(safe-area-inset-top) + 54px)', padding: '6px 10px', border: '1px solid #ff3ab0', borderRadius: '8px', background: 'rgba(20,10,30,.6)', color: '#ffd0f0', font: '900 11px system-ui, sans-serif', letterSpacing: '.12em', zIndex: 60, userSelect: 'none', touchAction: 'none' });
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const K = Object.keys(CZFLOAT); czFloat(K[(K.indexOf(CZ.float) + 1) % K.length]); }); document.body.appendChild(b); czFloat(CZ.float); }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const K = Object.keys(CZFLOAT); czFloat(K[(K.indexOf(CZ.float) + 1) % K.length]); }); document.body.appendChild(b); czFloat(CZ.float); } czHud(false);
 }
 // (build 297) THE ROUNDED BODY: a box with its segments packed into the rounding (even steps of angle), each vertex pushed onto the rounded cube
 // (the closest point on the inner box + r along the way out) -- the same shape the gravity field walks her on (00b gravRC)
@@ -117,7 +117,8 @@ function czLight(s) { if (s.lit) return; s.lit = true; s.t = 0; CZ.lit++;
   for (let q = 0; q < 22; q++) puff(s.g.position.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, 7)), rand(.25, .5), .06, .02, 0xffffff, s.col.getHex(), true, 1, 1.5);
   CZ.count.textContent = CZ.lit === 6 ? 'ALL CUBE SWITCHES LIT' : `CUBE SWITCHES ${CZ.lit} / 6`;
   if (CZ.lit === 6) { CZ.powered = true; CZ.pT = 0; sfxSet('powerup', 1, .5, .55); sfxSet('boom', .5, .6, .7); shake = Math.max(shake, .35); CZ.banner.style.opacity = 1; setTimeout(() => CZ.banner.style.opacity = 0, 3500); window.CUBE_POWERED = true; } }
-function cubeZoneTick(dt) { if (!CZ.on || !CZ.built) return; const now = clock;
+function czHud(show) { const d = show ? '' : 'none'; for (const el of [CZ.count, CZ.floatBtn]) if (el && el.style.display !== d) el.style.display = d; } /* (build 311, his: "what is this FLOAT MID button just floating on the screen" -- it showed over the title) */
+function cubeZoneTick(dt) { czHud(!!(CZ.on && CZ.built && !selecting)); if (!CZ.on || !CZ.built) return; const now = clock;
   for (const s of CZ.sw) { s.spin.rotation.y += dt * (s.lit ? 2.4 : .9); s.r2.rotation.x = Math.sin(now * 1.3 + s.f) * .6; s.spin.position.y = Math.sin(now * 2 + s.f) * .12;
     if (s.lit) { s.t += dt; s.core.scale.setScalar(1 + 2 * Math.exp(-s.t * 3)); } else s.coreM.color.copy(s.OFF).multiplyScalar(.5 + .4 * Math.sin(now * 5 + s.f)); }
   if (CZ.powered) { CZ.pT += dt; const t = CZ.pT, k = Math.min(1, t / 1.5); CZ.halo.material.opacity = k * (.4 + .1 * Math.sin(t * 3));
