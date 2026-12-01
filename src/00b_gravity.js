@@ -86,6 +86,7 @@ function gravSwitchOk(pos, want, cur) { if (GF.kind !== 'cube') return true; con
 // top of update(): her (world) state into the local frame of the face she is over
 function gravTick(dt, P) {
   if (GF.kind === 'flat') return;
+  gravRescue(P, dt);                       // (build 290) the safety net: NaN / far off the planet / lost in the air -> back on her last safe spot
   gravTpCheck(P.pos, 'between frames');   // (build 262) something outside her own movement moved her
   GF.startW.copy(P.pos);
   const wrapped = GF.kind === 'cube' && GF.attach.on && P.grounded ? gravWrap(P) : false; // (build 265) ATTACHED: on the ground the face only changes by an EDGE WRAP
@@ -226,6 +227,7 @@ function gravWrap(P) { const H = GF.cube.h; let n = 0, did = false;
     _gwe.set(0, 0, 0); _gwe[ax] = s; _gwe.applyQuaternion(GF.Qd);      // the next face's normal (world)
     _gv.set(0, 1, 0).applyQuaternion(GF.Qd); _gq.setFromUnitVectors(_gv, _gwe); GF.Qd.premultiply(_gq); snapQ(GF.Qd);
     gfL(P.pos, _gwl); _gwl.y = 0; gfW(_gwl, P.pos); did = true; }    // onto the new face, at the edge
+  if (n > 4) { gfL(P.pos, _gwl); if (Math.abs(_gwl.x) - H > 1e-3 || Math.abs(_gwl.z) - H > 1e-3) gravTpNote(0, 'LOOP CAP (edge wrap)'); } // (build 290)
   if (did) { P.vel.copy(_gwv).applyQuaternion(GF.Qd); GF.camFrom.copy(GF.Qc); GF.camT = 0; GF.lockArm = true; GF.graceT = 0; GF.startW.copy(P.pos); GF.lastW.set(0, 0, 0); }
   return did; }
 function gravLock(wish, mv) { if (GF.kind === 'flat') return;
@@ -233,4 +235,18 @@ function gravLock(wish, mv) { if (GF.kind === 'flat') return;
   const L = GF.lock; if (!L) return;
   if (mv.lengthSq() < GF.attach.lockDead * GF.attach.lockDead || mv.distanceTo(L.mv) > GF.attach.lockMove) { GF.lock = null; return; }
   wish.copy(L.w).multiplyScalar(Math.min(1, mv.length() / Math.max(.01, L.mv.length()))); }
+// (build 290, his: "it GLITCHED OUT, then I jumped again and FLEW OFF THE MAP and got stuck in an INFINITE LOOP") THE SAFETY NET, every frame off the
+// flat world, before anything else: a NaN in her position / velocity / frame, or her farther than GF.net.far x the planet's half size from its centre,
+// or in the air for GF.net.airT s while beyond GF.net.lost x -- she is put back on her LAST SAFE SPOT on the planet (or its top face if that is bad)
+// with zero velocity and a fresh frame: logged 'RESCUE <cause>' in the TELEPORTS line.
+GF.net = { far: 2, airT: 4, lost: 1.6 };
+const _gnS = new THREE.Vector3();
+function gravRescue(P, dt) { if (GF.kind !== 'cube') return; const c = GF.cube.c, h = GF.cube.h;
+  const bad = v => !isFinite(v.x) || !isFinite(v.y) || !isFinite(v.z), d = bad(P.pos) ? Infinity : Math.max(Math.abs(P.pos.x - c.x), Math.abs(P.pos.y - c.y), Math.abs(P.pos.z - c.z));
+  GF.airT = P.grounded ? 0 : (GF.airT || 0) + dt;
+  const why = bad(P.pos) || bad(P.vel) || !isFinite(GF.Qd.w) ? 'NaN' : d > GF.net.far * h ? 'off the planet' : GF.airT > GF.net.airT && d > GF.net.lost * h ? 'lost in the air' : null;
+  if (!why) return;
+  const s = P.safe && !bad(P.safe) && Math.max(Math.abs(P.safe.x - c.x), Math.abs(P.safe.y - c.y), Math.abs(P.safe.z - c.z)) < h + 13 ? P.safe : _gnS.copy(c).add(_gw.set(0, h, 0));
+  P.pos.copy(s); P.vel.set(0, 0, 0); P.wr = null; P.wrKick = null; P.wrVault = null; P.wrPrime = null; P.kd = null; P.slam = false; GF.airT = 0;
+  gravSet('cube', { c, h, g: GF.g }, P.pos); GF.tpTag = 'RESCUE ' + why; gravTpNote(d === Infinity ? 0 : d, 'RESCUE ' + why); }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
