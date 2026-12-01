@@ -24,6 +24,13 @@ const WR = { on: true,
   // SIDEWAYS (step 2): hit or brush a face at a shallow angle, fast, and she runs ALONG it -- a pop up, light gravity for sideT s, then it
   // takes hold again; the stick pulled off / back, the face's end or sideMax s let her go. Kick-off keeps most of the run's speed along the
   // face, so two faces of a corridor zigzag. Shooting stays live: aiming / firing she faces her aim (the legs strafe) while the run carries her.
+  // THE LIP VAULT (build 274, his: "running up the wall and reach the top, you swipe UP off the edge and she FLIPS up over the top lip and lands on
+  // the top"). Near the top of an up-run (the face's top within lipReach m of her head, or up to lipLate s after the run carried her over it):
+  //   LEFT flick UP (the move stick's flick = her movement flips: touch L pad, pad B, Shift / Q) -> the VAULT: a forward flip up over the lip, onto the top
+  //   RIGHT flick UP (the attack stick's flick: touch R pad, pad X, F / right mouse) -> the LIP STRIKE: the same pop, a little higher, then the SLAM
+  //   down onto whoever stands on top (Korajin's slice: "run up a chevron wall, lip pop, slam the guards on top")
+  // (the KORAJIN repo could not be attached to this worker; this split follows CYANIDE's own sticks: left flick = movement flips, right flick = attacks)
+  lipReach: 1.8, lipLate: .4, lipClear: .75, lipFwd: 3.8, lipStrikeUp: .5,
   sideMin: 4.4, sideV: 7.6, sidePop: 3.6, sideG: 5.5, sideT: 1.0, sideMax: 1.7, sideEnd: -4, sideKeep: .85, sideKick: .75, bank: .42 };
 try { if (localStorage.getItem('jax.wallrun') === '0') WR.on = false; } catch (e) {}
 function wrSetOn(v) { WR.on = !!v; if (!v) player.wr = null; try { localStorage.setItem('jax.wallrun', v ? '1' : '0'); } catch (e) {} }
@@ -44,7 +51,7 @@ function wrOk(P, nx, nz) {
   return { key, chained }; }
 // moveAxis hit a solid on `ax` while moving with velocity v (before it is zeroed) -- called from update's move step
 function wrHit(ax, v, gnd) {
-  const P = player; if (!WR.on || P.kd || P.slam || Math.abs(v) < .05) return;
+  const P = player; if (!WR.on || P.kd || P.slam || P.wrVault || Math.abs(v) < .05) return;
   const nx = ax === 'x' ? -Math.sign(v) : 0, nz = ax === 'z' ? -Math.sign(v) : 0, s = Math.abs(v), now = WR.time;
   if (!wrFace(P, nx, nz)) return; // a low lip / a barrel, not a face
   if (gnd) { const G = P.wrGnd, same = G && now - G.t < .1 && G.nx === nx && G.nz === nz; /* still pushing into the same wall: keep the FIRST impact's speed + time */
@@ -92,7 +99,10 @@ function wrKick() {
 // each frame, in place of gravity while she is on a face (update calls it where gravity applies): true = it did the vertical
 function wrTick(dt) {
   const P = player; WR.time += dt;
-  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
+  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
+  const V = P.wrVault; if (V) { V.t += dt; /* the vault carries her forward over the lip (the face would stop her) */
+    if (V.t < V.T) { P.vel.x = V.fx * WR.lipFwd; P.vel.z = V.fz * WR.lipFwd; } else P.wrVault = null;
+    if (V.strike && !V.slammed && P.vel.y < 1 && P.pos.y > V.top) { V.slammed = true; input.slam = true; } } /* the strike: the SLAM at the top of the pop */
   const K = P.wrKick; if (K && !P.wr) { if (WR.time - K.t < WR.chainT && !P.kd) { P.vel.x = K.vx; P.vel.z = K.vz; } } /* the kick CARRIES its chainT (no air drag / stick) */
   if (!P.wr && WR.on && !P.kd && !P.slam && P.air > .08) wrBrush(P);
   const W = P.wr; if (!W) return false;
@@ -110,7 +120,9 @@ function wrTick(dt) {
     return true; }
   if (away > .6 || P.vel.y < WR.endV) { P.wr = null; return false; }
   if (!wrFace(P, W.nx, W.nz, .3, HEIGHT - .1)) { // the face ENDED: over the lip -- a little hop and a push forward onto the top
+    P.wrLip = { nx: W.nx, nz: W.nz, t: WR.time, top: P.pos.y + .3 };
     P.wr = null; P.vel.y = Math.max(P.vel.y, 4.5); P.vel.x = -W.nx * 3.2; P.vel.z = -W.nz * 3.2; return false; }
+  { const top = wrTop(P, W.nx, W.nz); P.wrLip = top === null ? null : { nx: W.nx, nz: W.nz, t: WR.time, top }; } /* the lip in reach: the vault / strike window */
   P.vel.y -= WR.g * dt * gravMul(1);
   P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press; // pinned to the face
   P.yaw = Math.atan2(-W.nx, -W.nz); // facing it
@@ -122,3 +134,24 @@ function wrPose() { const P = player; if (!P.wr || !model) return; const W = P.w
   if (W.kind === 'up') { model.rotation.set(-.18, 0, 0); return; }
   const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), wl = -(W.nx * lx + W.nz * lz); /* +1 = the face on her LEFT */
   W.bk = damp(W.bk || 0, WR.bank * wl, 12, P.dtLast || 1 / 60); model.rotation.set(.08, 0, W.bk); }
+// where the face she is running up ENDS above her: the top's height (her local y), or null if it is not within lipReach of her head
+function wrTop(P, nx, nz) {
+  for (let h = 0; h <= WR.lipReach; h += .25) { const y0 = HEIGHT + h - .05;
+    if (!wrFace(P, nx, nz, y0, y0 + .2)) return P.pos.y + HEIGHT + h - .25; }
+  return null; }
+// a LEFT flick (input.roll) or RIGHT flick (input.swing) UP while the lip is in reach: the VAULT / the LIP STRIKE. true = it took the flick.
+// "UP" = the flick points up the stick (or into the face, in the world); a key / button with no direction counts.
+function wrLip() {
+  const P = player, L = P.wrLip; if (!WR.on || !L || P.kd || P.grounded || WR.time - L.t > (P.wr ? .1 : WR.lipLate)) return false;
+  const up = d => { if (d.lengthSq() < .01) return true; const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y;
+    return d.y > .5 || -(wx * L.nx + wz * L.nz) > .3 * Math.hypot(wx, wz); };
+  const vault = input.roll && up(input.rollDir), strike = !vault && input.swing && up(input.swingDir);
+  if (!vault && !strike) return false;
+  const fx = -L.nx, fz = -L.nz, clear = L.top + WR.lipClear + (strike ? WR.lipStrikeUp : 0) - P.pos.y, g = GRAV * gravMul(1);
+  const vy = Math.sqrt(2 * g * Math.max(.4, clear));
+  P.wr = null; P.wrLip = null; P.vel.set(fx * WR.lipFwd, Math.max(P.vel.y, vy), fz * WR.lipFwd); P.yaw = Math.atan2(fx, fz);
+  P.wrVault = { t: 0, T: vy / g + .2, fx, fz, top: L.top, strike, slammed: false };
+  P.jumps = 2; P.jumpT = 9; P.air = Math.max(P.air, .1); CAMAUTO.jumped = true; P.bootKick = .3;
+  if (vault) { input.roll = false; flipStart(new THREE.Vector3(fx, 0, fz)); }
+  else { input.swing = false; P.aflip = null; P.flipT = 9; sfxSet('whoosh', .45, .95, 1.1); }
+  return true; }

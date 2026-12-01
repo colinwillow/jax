@@ -82,6 +82,7 @@ function update(dt) {
 
   // jump / double jump (a flip) / roll
   if (input.jump && P.wr && wrKick()) input.jump = false; /* (build 256) on a wall: the jump is the KICK-OFF (07b_wallrun) */
+  if ((input.roll || input.swing) && P.wrLip) wrLip(); /* (build 274) at the top of a wall run: left flick up = the VAULT, right flick up = the LIP STRIKE */
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;

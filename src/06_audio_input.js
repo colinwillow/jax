@@ -254,7 +254,8 @@ document.getElementById('reset').addEventListener('click', () => buildLevel());
 // the cursor would stay center; map it like KORAJIN"). TPS mode = the mouse is LOCKED (click the game) or a gamepad is in use: an over-the-
 // shoulder camera turned by the mouse / right stick (yaw + pitch), a crosshair in the middle, she faces where the camera looks while
 // aiming or shooting. A touch on the screen hands control back to the phone layout. Esc frees the mouse.
-//   WALL RUN (build 256, every device): jump at a wall at speed with the move stick pushed into it -- she runs UP it; jump again on it = kick-off (07b_wallrun)
+//   WALL RUN (build 256, every device): jump at a wall at speed with the move stick pushed into it -- she runs UP it; jump again on it = kick-off (07b_wallrun);
+//   at the TOP of it: LEFT flick up (Shift / Q, pad B) = the lip VAULT flip onto the top, RIGHT flick up (F / right mouse, pad X) = the LIP STRIKE + slam
 //   MOUSE / KEYS: move WASD, look mouse, fire LMB, aim RMB, jump Space, dodge Shift / Q, slide C, slam V (air), melee F, down shot X (air),
 //                 weapons 1-5 / wheel / E, grenade = its slot + LMB (thrown at the crosshair, further the higher you look)
 //   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the air attack; L stick DOWN + X = the slam), next weapon Y / RB,
