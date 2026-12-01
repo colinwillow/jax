@@ -122,7 +122,7 @@ function animate(dt, moveLocal, speed01) {
   if (cocked) { for (const k in up) up[k] = 0; up.throw = 1; }
   if (swapping && !P.swapPis && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   // HIS POSE owns the gun hold: standing, the whole stance (legs too); moving, the upper body only, the clip's motion laid on as ADDITIVE
-  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'dual' ? null : isPis() ? rc.poses.pistol && 'pose_pistol' : weapon() === 'rpg' ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);
+  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'dual' ? null : isPis() ? rc.poses.pistol && 'pose_pistol' : isTube() ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);
   const addT = {};
   if (pk && !cocked && !(swapping && !P.swapPis)) {
     for (const k in up) if (up[k] > 0) { if (rc.add[k]) addT[k] = (addT[k] || 0) + up[k] * POSE.add; up[k] = 0; }

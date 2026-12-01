@@ -101,7 +101,7 @@ function sfxLaunch() {
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
 const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2() };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
-const WEAPONS = ['pistol', 'dual', 'rifle', 'rifle_auto', 'rpg', 'grenade']; // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
+const WEAPONS = ['pistol', 'dual', 'rifle', 'rifle_auto', 'rpg', 'homing', 'grenade']; /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
 let wpn = 0; /* (his: "an idle pose with the pistol instead") the select stage shows her relaxed pistol idle */
 // (build 188) HOLSTER: d-pad DOWN puts every weapon away (weapon() = 'none': no gun shows or fires, melee still works); any swap draws again
 const HOL = { on: false };
@@ -111,7 +111,8 @@ const ADS = { on: false, k: 0, fov: .72, dist: .62, move: .7, spread: .25 };
 const weapon = () => HOL.on ? 'none' : WEAPONS[wpn];
 const isPis = () => weapon() === 'pistol' || weapon() === 'dual'; // (build 189) DUAL pistols ride every pistol rule
 const DUAL = { side: 'A', next: 'R' };
-const isGun = () => weapon() === 'rpg' || weapon() in GUNS;
+const isTube = () => weapon() === 'rpg' || weapon() === 'homing'; /* the launcher weapons */
+const isGun = () => isTube() || weapon() in GUNS;
 const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto';
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
 const wbtn = document.getElementById('wswap');

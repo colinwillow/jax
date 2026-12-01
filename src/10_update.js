@@ -252,6 +252,7 @@ function update(dt) {
     if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
     { const keepR = flashT; fireBullet(muzzle, dir, GN); if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
     if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
+  } else if (input.firing && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) { homingFire(P); /* (09) a volley of heat-seekers */
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) {
     P.fireCd = .42; P.recoil = 1;
     tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
@@ -261,7 +262,7 @@ function update(dt) {
     P.vel.addScaledVector(dir, -1.5);
   }
   P.recoil = damp(P.recoil, 0, 10, dt);
-  grenadeAim(dt, aimNow);
+  grenadeAim(dt, aimNow); homingTick(dt);
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
@@ -343,7 +344,7 @@ function update(dt) {
       launcher.rotation.set(Math.PI / 2 - P.recoil * .2, P.yaw, 0, 'YXZ');
       launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
     }
-    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && !swinging() && !nadeQuick();
+    launcher.visible = P.rollT <= 0 && isTube() && !swinging() && !nadeQuick(); HOMING.pod.visible = weapon() === 'homing';
     pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0 || (!!P.mel && MEL.style === 'SWORD');
     { const arm = armSaberTick(dt); /* (build 194) his ARM saber replaces the hand saber */ const has = saberMount(RECS[charId]) || arm; if (SABERM.root) SABERM.root.visible = has && !arm && MEL.style === 'SWORD' && !!P.mel && !selecting; // (build 168) his saber, left hand, only while swinging
       pickParts.visible = MEL.style !== 'SWORD'; swordParts.visible = MEL.style === 'SWORD' && !has; }
@@ -635,7 +636,7 @@ lookSet(LOOK.mode);
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
-const DBG = window.JAX = { mtnInfo: () => mtnL.flatMap((g, li) => g.children.map(m => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return [li, +m.position.length().toFixed(0), +(b.max.x - b.min.x).toFixed(0), +(b.max.z - b.min.z).toFixed(0), +(b.max.y).toFixed(0)]; })), ARMS, dualAngles: () => dualAngles(), dbgDual: () => ({ w: weapon(), wpn, swapT: player.swapT, swapTo: player.swapTo, W: WEAPONS.join() }), dbgPis: () => ({ vis: pistol.visible, home: pisHome && pisHome.name, hb: handBone() && handBone().name, L: pistolL.visible, kids: pistolL.children.length, isPis: isPis(), holdUp: player.holdUp, aim: player.aimNow }), HOL, ADS, quickNade, setCamYaw: v => { camYaw = v; }, camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
+const DBG = window.JAX = { mtnInfo: () => mtnL.flatMap((g, li) => g.children.map(m => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return [li, +m.position.length().toFixed(0), +(b.max.x - b.min.x).toFixed(0), +(b.max.z - b.min.z).toFixed(0), +(b.max.y).toFixed(0)]; })), ARMS, dualAngles: () => dualAngles(), HOMING, rockets, dbgDual: () => ({ w: weapon(), wpn, swapT: player.swapT, swapTo: player.swapTo, W: WEAPONS.join() }), dbgPis: () => ({ vis: pistol.visible, home: pisHome && pisHome.name, hb: handBone() && handBone().name, L: pistolL.visible, kids: pistolL.children.length, isPis: isPis(), holdUp: player.holdUp, aim: player.aimNow }), HOL, ADS, quickNade, setCamYaw: v => { camYaw = v; }, camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };

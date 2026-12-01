@@ -242,7 +242,7 @@ const _step = new THREE.Vector3();
 function updateRockets(dt) {
   for (let r = rockets.length - 1; r >= 0; r--) {
     const R = rockets[r]; R.age += dt;
-    R.v.multiplyScalar(1 + dt * .9); // a little acceleration -- the motor
+    if (R.hm) homingSteer(R, dt); else R.v.multiplyScalar(1 + dt * .9); // a little acceleration -- the motor (heat-seekers: 09 homingSteer)
     const dist = R.v.length() * dt, n = Math.ceil(dist / .2);
     _step.copy(R.v).multiplyScalar(dt / n);
     let hit = false;
@@ -250,10 +250,10 @@ function updateRockets(dt) {
       R.m.position.add(_step);
       if (solidAt(R.m.position)) { R.m.position.sub(_step); hit = true; }
     }
-    if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1), .18, .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
+    if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1) * (R.hm ? .8 : 1), R.hm ? .1 : .18, R.hm ? .42 : .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
     puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true);
-    if (hit || R.age > 3) {
-      explode(R.m.position.clone(), 2.3, 1, R.launch);
+    if (hit || R.age > (R.hm ? HOMING.life : 3)) {
+      if (R.hm) explode(R.m.position.clone(), HOMING.R, HOMING.power, .4); else explode(R.m.position.clone(), 2.3, 1, R.launch);
       scene.remove(R.m); rockets.splice(r, 1);
     }
   }

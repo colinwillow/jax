@@ -14,10 +14,10 @@ const LOOT = { on: true, life: 30, magnet: 3.4, take: .75, grav: 20, volts: 0,
     tank: [['volts', 26], ['ammo', 26], ['health', 10], ['power', 18], ['orb', 10], ['weapon', 10]],
     barrel: [['none', 36], ['volts', 28], ['ammo', 14], ['health', 9], ['power', 9], ['weapon', 4]],
     cell: [['none', 88], ['volts', 9], ['ammo', 2], ['health', 1]] },
-  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, rpg: 0xff4a5a } };
-const AMMO = { rifle: 20, rifle_auto: 80, rpg: 4 }; // what she starts with (his guns stay testable; they run out now)
-const AMMO_MAX = { rifle: 60, rifle_auto: 300, rpg: 16 }, AMMO_GIVE = { rifle: 8, rifle_auto: 40, rpg: 2 };
-const AMMO_NAME = { rifle: 'RIFLE', rifle_auto: 'AUTO', rpg: 'RPG' };
+  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, rpg: 0xff4a5a, homing: 0xff8a2a } };
+const AMMO = { rifle: 20, rifle_auto: 80, rpg: 4, homing: 4 }; /* homing: one per VOLLEY (09 HOMING) */ // what she starts with (his guns stay testable; they run out now)
+const AMMO_MAX = { rifle: 60, rifle_auto: 300, rpg: 16, homing: 12 }, AMMO_GIVE = { rifle: 8, rifle_auto: 40, rpg: 2, homing: 2 };
+const AMMO_NAME = { rifle: 'RIFLE', rifle_auto: 'AUTO', rpg: 'RPG', homing: 'SEEKER' };
 const drops = [];
 // ---- the looks: shared geometry + materials, all made at boot (and drawn once by warmAll: see LOOTWARM)
 const lootGlowTex = (() => { const N = 64, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
@@ -29,7 +29,7 @@ const LGEO = { coin: new THREE.CylinderGeometry(.13, .13, .035, 14).rotateX(Math
   gun: new THREE.BoxGeometry(.62, .12, .1), grip: new THREE.BoxGeometry(.08, .16, .08), barrel: new THREE.CylinderGeometry(.03, .03, .32, 8).rotateZ(Math.PI / 2) };
 const LMAT = { volts: lootAdd(LOOT.col.volts, 1.5), voltsIn: lootAdd(0xffffff, 1.8), health: lootAdd(LOOT.col.health, 1.05), healthIn: lootAdd(0xffffff, 1.4),
   shell: new THREE.MeshStandardMaterial({ color: 0x2a2c36, roughness: .45, metalness: .6 }), band: {} };
-for (const g of ['rifle', 'rifle_auto', 'rpg']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
+for (const g of ['rifle', 'rifle_auto', 'rpg', 'homing']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
 const lootHaloMat = {}; // one sprite material per colour (additive, never depth-written)
 function lootHalo(c) { let m = lootHaloMat[c]; if (!m) m = lootHaloMat[c] = new THREE.SpriteMaterial({ map: lootGlowTex, color: new THREE.Color(c).multiplyScalar(1.3), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const s = new THREE.Sprite(m); s.scale.setScalar(.9); return s; }
@@ -171,7 +171,7 @@ function lootToast(txt, c) { toastEl.textContent = txt; toastEl.style.color = '#
 function voltsDraw(kick) { voltsEl.textContent = '◆ ' + LOOT.volts + ' VOLTS'; if (kick) { voltsEl.style.transform = 'translateX(-50%) scale(1.3)'; setTimeout(() => { voltsEl.style.transform = 'translateX(-50%)'; }, 110); } }
 voltsDraw();
 let ammoShown = '';
-function ammoHud() { const k = AMMO.rifle + ',' + AMMO.rifle_auto + ',' + AMMO.rpg; if (k === ammoShown) return; ammoShown = k;
+function ammoHud() { const k = AMMO.rifle + ',' + AMMO.rifle_auto + ',' + AMMO.rpg + ',' + AMMO.homing; if (k === ammoShown) return; ammoShown = k;
   for (const el of document.querySelectorAll('#wswap [data-w]')) { const w = el.dataset.w; if (!(w in AMMO)) continue;
     let b = el.querySelector('.ammo'); if (!b) { b = document.createElement('span'); b.className = 'ammo'; b.style.cssText = 'position:absolute;right:2px;bottom:0;font:800 9px/1 system-ui;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none'; el.style.position = 'relative'; el.appendChild(b); }
     b.textContent = AMMO[w]; el.style.opacity = AMMO[w] > 0 ? '' : '.35'; } }
