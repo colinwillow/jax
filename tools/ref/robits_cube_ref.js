@@ -922,3 +922,145 @@
 /*49558*/     if(player._jumpTapped){ _glGVel.addScaledVector(N,275); P.addScaledVector(N,4);
 /*49559*/       player._jumpTapped=false; player._jumpCharge=0; gridSheetsBlast(P.x,P.y,P.z,8,60);
 /*49560*/       if(typeof Audio!=='undefined') Audio.blip(300,0.4,'sine',0.14,500); }
+
+// ===== D. updateGridLab -- THE MARIO-GALAXY PLANET LOOP (cube <-> sphere morph, run + jump off, caught in its gravity, orbit, land) (lines 49560-49700) =====
+/*49561*/     player._jetting=false;   // standing on the surface never jets — holding the stick is aim/shoot. (To leave: hop, then hold while airborne.)
+/*49562*/   } else {
+/*49563*/     /* boost-exit handled before the grounded/airborne split */
+/*49564*/     if(player._jumpTapped){ player._jumpTapped=false; _glGVel.addScaledVector(N,210); _glExitGrav(P,_glGVel); return; }   // tap jump while airborne -> pop off the planet (reliable dislodge)
+/*49565*/     _glGVel.addScaledVector(N,-GRAV*dt);
+/*49566*/     if(tan) _glGVel.addScaledVector(tan, 420*Math.min(1,inMag)*dt);
+/*49567*/     { const vN=_glGVel.dot(N); const vt=_glGVel.clone().addScaledVector(N,-vN); _glGVel.addScaledVector(vt, -Math.min(0.2, 0.15*dt)); }   // whisper of orbital drag: momentum carries so you can extend a wide orbit, but it still slowly settles (and gravity pulls sub-orbital jumps straight back)
+/*49568*/     if(_glGVel.length()>920) _glGVel.setLength(920);
+/*49569*/     P.addScaledVector(_glGVel,dt);
+/*49570*/     player._galSpeed=0;
+/*49571*/     if(P.distanceTo(C) < surfD*0.6){                          // safety: punched deep inside -> shove back out
+/*49572*/       let Nl=P.clone().sub(C); if(Nl.lengthSq()<1e-4) Nl.copy(N); Nl.normalize();
+/*49573*/       P.copy(C).addScaledVector(Nl,surfD); _glGVel.addScaledVector(Nl,-_glGVel.dot(Nl));
+/*49574*/     }
+/*49575*/     if(P.distanceTo(C)<=surfD){                               // landed
+/*49576*/       const Nl=P.clone().sub(C).normalize(), impact=Math.max(0,-_glGVel.dot(Nl));
+/*49577*/       P.copy(C).addScaledVector(Nl,surfD); _glGVel.addScaledVector(Nl,-_glGVel.dot(Nl));
+/*49578*/       if(impact>50){ gridSheetsBlast(P.x,P.y,P.z,Math.min(20,4+impact*0.05),70); if(impact>140&&typeof addTrauma==='function')addTrauma(0.07); }
+/*49579*/     }
+/*49580*/   }
+/*49581*/   // ── EXIT: escaped the well ──
+/*49582*/   if(P.distanceTo(C) > R*3.4){ _glExitGrav(P,_glGVel); return; }
+/*49583*/   player.wx=P.x; player.py=P.y; player.wz=P.z;
+/*49584*/   _gN.copy(P.clone().sub(C).normalize());
+/*49585*/   // orientation: up = N, forward = travel (or aim)
+/*49586*/   let fwd = tan? tan.clone() : new THREE.Vector3(Math.cos(player.aim),0,Math.sin(player.aim));
+/*49587*/   fwd.addScaledVector(_gN,-fwd.dot(_gN)); if(fwd.lengthSq()<1e-4) fwd.set(1,0,0); fwd.normalize();
+/*49588*/   const xA=new THREE.Vector3().crossVectors(_gN,fwd).normalize();
+/*49589*/   const tq=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA,_gN,fwd));
+/*49590*/   if(player.model){ player.model.visible=true; player.model.position.set(P.x,P.y,P.z); player.model.quaternion.slerp(tq, grounded?0.25:0.12); }
+/*49591*/   _glFaceCam(C, _gN, R, P, dt);
+/*49592*/ }
+/*49593*/ function updateGridLab(dt){
+/*49594*/   // ── always-on debug overlay (fps / spiders / particles / draws) ──
+/*49595*/   if(frame%6===0){ let h=document.getElementById('lab-hud');
+/*49596*/     if(!h){ h=document.createElement('div'); h.id='lab-hud'; h.style.cssText='position:fixed;right:6px;top:96px;z-index:99998;font:11px/1.45 monospace;color:#7dffce;background:rgba(0,0,0,0.6);padding:5px 9px;border-radius:6px;pointer-events:none;white-space:pre;text-align:right'; document.body.appendChild(h); }
+/*49597*/     try{ let pc=0; if(typeof ps!=='undefined'&&ps&&ps.life){ const N=ps.n||0; for(let i=0;i<N;i++) if(ps.life[i]>0) pc++; }
+/*49598*/       const ri=renderer.info;
+/*49599*/       let _gd=''; try{ if(_glRoot&&_glMeta&&_glMeta.kind==='cube'&&player){ const _cy=_glRoot.position.y, _dd=Math.hypot(player.wx,player.py-_cy,player.wz); _gd='\n— sphere —\nmorphT '+(_glMorphT||0).toFixed(2)+'\ncenterY '+_cy.toFixed(0)+'\ngravOn '+(_glGravOn?1:0)+'\ndist '+_dd.toFixed(0)+'\npy '+player.py.toFixed(0); } }catch(e){}
+/*49600*/       h.textContent='fps '+(_perfFps||0).toFixed(0);
+/*49601*/     }catch(e){}
+/*49602*/   }
+/*49603*/   // ── persistent perimeter wall ──
+/*49604*/   if(_glWallRoot) _glWallRoot.updateMatrixWorld(true);
+/*49605*/   for(const s of _glWallSheets) s.update(dt);
+/*49606*/   if(_glWallWarp && _glWallRoot){ _glWallV+=(1-_glWallS)*0.055; _glWallV*=0.80; _glWallS+=_glWallV; _glWallRoot.scale.setScalar(Math.max(0.02,_glWallS)); if(Math.abs(_glWallV)<0.002&&Math.abs(1-_glWallS)<0.008){ _glWallRoot.scale.setScalar(1); _glWallWarp=false; } }
+/*49607*/   if(!_glWallWarp && _glWallMeta && player){ const lim=_glWallMeta.R-12, pr=Math.hypot(player.wx,player.wz);
+/*49608*/     if(pr>lim){ const n=pr||1,ux=player.wx/n,uz=player.wz/n; player.wx=ux*lim; player.wz=uz*lim; const vr=player.vx*ux+player.vz*uz; if(vr>0){ player.vx-=vr*ux; player.vz-=vr*uz; } }
+/*49609*/     if(GS.enemies) for(const e of GS.enemies){ const er=Math.hypot(e.wx,e.wz); if(er>lim){ const n=er||1; e.wx=e.wx/n*lim; e.wz=e.wz/n*lim; if(e.syncMesh)e.syncMesh(); } }
+/*49610*/   }
+/*49611*/   // ── cover platforms ──
+/*49612*/   for(const s of _glPlatSheets) s.update(dt);
+/*49613*/   if(_glPlatSheets.length && player && !_glGravOn){
+/*49614*/     for(const sh of _glPlatSheets){ if(!sh._platTop) continue;       // land on the raised flat top
+/*49615*/       _gsV.set(player.wx, player.py, player.wz); sh.group.worldToLocal(_gsV);
+/*49616*/       if(Math.abs(_gsV.x)<sh.hw && Math.abs(_gsV.z)<sh.hd && player.pvy<=0 && _gsV.y<=10 && _gsV.y>-30){
+/*49617*/         const impV=player.pvy;
+/*49618*/         player.py=sh._platY; player.pvy=0; player._onPlatform=true;
+/*49619*/         if(impV<-30){ const p=Math.min(1.8,Math.max(0.3,-impV/100))*9; gridSheetsBlast(player.wx,sh._platY,player.wz,p,150,(typeof _playerGridCol==='function'?_playerGridCol():null),(window._MOVE_GRID_TINT||0.5)); } // landing shockwave paints your colour
+/*49620*/       }
+/*49621*/     }
+/*49622*/   }
+/*49623*/   _glUpdateMorphButton(dt);
+/*49624*/   // ── center shape ──
+/*49625*/   if(_glRoot) _glRoot.updateMatrixWorld(true);
+/*49626*/   if(_glSheets.length && _glSheets[0]._morphable){
+/*49627*/     if(_glMorphT!==_glMorphTo){                                                  // morph cube <-> sphere live
+/*49628*/       _glMorphT += (_glMorphTo>_glMorphT?1:-1)*dt*1.25; _glMorphT=Math.max(0,Math.min(1,_glMorphT));
+/*49629*/       if(Math.abs(_glMorphT-_glMorphTo)<0.02) _glMorphT=_glMorphTo;
+/*49630*/       const e=_glMorphT<0.5?2*_glMorphT*_glMorphT:1-Math.pow(-2*_glMorphT+2,2)/2;  // easeInOut
+/*49631*/       for(const s of _glSheets){ if(!s._morphable)continue;
+/*49632*/         for(let i=0;i<s.n;i++){ s.ru[i]=s._cU[i]+(s._sU[i]-s._cU[i])*e; s.rv[i]=s._cV[i]+(s._sV[i]-s._cV[i])*e; s.ry[i]=s._sY[i]*e; }
+/*49633*/         s.beat=Math.min(1,s.beat+0.02); }
+/*49634*/     }
+/*49635*/     const ef=_glMorphT<0.5?2*_glMorphT*_glMorphT:1-Math.pow(-2*_glMorphT+2,2)/2;
+/*49636*/     if(_glRoot && _glMeta) _glRoot.position.y = _GL_CUBE_Y + (_GL_SPHERE_Y-_GL_CUBE_Y)*ef;   // float height reflects the morph state (cube low end, sphere high end)
+/*49637*/   }
+/*49638*/   for(const s of _glSheets) s.update(dt);
+/*49639*/   // ── Dimensional warp-in: spring-overshoot scale from a point + node wiggle that grows with size ──
+/*49640*/   if(_glWarp && _glRoot){
+/*49641*/     _glWarpT+=dt;
+/*49642*/     _glWarpV += (1-_glWarpS)*0.055; _glWarpV*=0.80; _glWarpS+=_glWarpV;
+/*49643*/     _glRoot.scale.setScalar(Math.max(0.02,_glWarpS));
+/*49644*/     const wk=Math.min(Math.abs(_glWarpV)*7,1.4);
+/*49645*/     if(wk>0.02){ for(const s of _glSheets){ for(let n=0;n<s.n;n++){ s.vy[n]+=Math.sin(n*2.3+_glWarpT*9)*wk; } s.beat=Math.min(1,s.beat+0.03); } }
+/*49646*/     if(Math.abs(_glWarpV)<0.002 && Math.abs(1-_glWarpS)<0.008){ _glRoot.scale.setScalar(1); _glWarp=false; for(const s of _glSheets) s.shock(0,0,3); if(typeof addTrauma==='function')addTrauma(0.03); }
+/*49647*/   }
+/*49648*/   if(_glMeta&&_glMeta.kind==='cube'&&_glRoot&&GS.bullets){   // subtle gravitational influence — projectiles curve a little near the shape, then fly on (no capture)
+/*49649*/     const Cx=_glRoot.position.x,Cy=_glRoot.position.y,Cz=_glRoot.position.z;
+/*49650*/     const isSphere=_glMorphT>0.6, RAD=isSphere?96:72, SOI=RAD*3.2, STR=isSphere?560:520;   // both shapes curve projectiles now
+/*49651*/     const pull=(b)=>{
+/*49652*/       if(!b||b.wx===undefined||b.dead||(b.life!==undefined&&b.life<=0)) return;
+/*49653*/       const by=(b.y!==undefined?b.y:9); if(by<40) return;                       // leave flat-arena shots alone
+/*49654*/       const dx=Cx-b.wx, dy=Cy-by, dz=Cz-b.wz, d=Math.hypot(dx,dy,dz);
+/*49655*/       if(d>SOI || d<RAD*0.4) return;
+/*49656*/       const sp=Math.hypot(b.vx,b.vy||0,b.vz)||1, inv=1/(d||1), f=STR*(1-d/SOI)*dt*Math.min(3,Math.max(1,sp/300));   // pull scales with speed so FAST bullets curve like slow rockets
+/*49657*/       if(b.vy===undefined)b.vy=0;
+/*49658*/       b.vx+=dx*inv*f; b.vy+=dy*inv*f; b.vz+=dz*inv*f;
+/*49659*/     };
+/*49660*/     for(const b of GS.bullets) pull(b);
+/*49661*/     if(GS.missiles) for(const m of GS.missiles) pull(m);
+/*49662*/     if(GS.dropBombs) for(const b of GS.dropBombs) pull(b);
+/*49663*/   }
+/*49664*/   // (sphere bullet-curve removed — shots fire straight off the sphere along the aim)
+/*49665*/   updateLabGravity(dt);
+/*49666*/   _glGhostOccluders();
+/*49667*/   // ── Colliders (disabled mid-warp while the shape is still materialising) ──
+/*49668*/   if(_glWarp || !player || !_glMeta) return;
+/*49669*/   if(_glGravOn) return;                 // planet gravity owns the player; skip flat colliders
+/*49670*/   const M=_glMeta;
+/*49671*/   if(M.kind==='platform'){
+/*49672*/     if(Math.abs(player.wx)<M.hw && Math.abs(player.wz)<M.hd && player.pvy<=0 && player.py<=M.H+8 && player.py>M.H-44){ const imp=Math.abs(player.pvy); player.py=M.H; player.pvy=0; player._onPlatform=true;
+/*49673*/       if(imp>40){ const str=clamp(imp/110,0.1,1.6); gridSheetsBlast(player.wx,M.H,player.wz,str*8,60); if(str>0.4&&typeof addTrauma==='function')addTrauma(str*0.06); } }
+/*49674*/   } else if(M.kind==='cube' && _glMorphT<0.12){
+/*49675*/     const h=M.h, cy=M.cy, top=cy+h, bottom=cy-h;
+/*49676*/     const inXZ=Math.abs(player.wx)<h+2 && Math.abs(player.wz)<h+2;
+/*49677*/     if(inXZ && player.pvy<=0 && player.py<=top+10 && player.py>top-12){
+/*49678*/       const imp=Math.abs(player.pvy); player.py=top; player.pvy=0; player._onPlatform=true;            // land on top
+/*49679*/       if(imp>40){ const str=clamp(imp/110,0.1,1.6); gridSheetsBlast(player.wx,top,player.wz,str*8,60); if(str>0.4&&typeof addTrauma==='function')addTrauma(str*0.06); }
+/*49680*/     } else if(inXZ && player.py<=top-12 && player.py>bottom-34){
+/*49681*/       const px=h-Math.abs(player.wx), pz=h-Math.abs(player.wz);        // side block — bottom=0 so it works from the ground
+/*49682*/       if(px<pz){ player.wx=(player.wx<0?-h:h); player.vx*=0.2; } else { player.wz=(player.wz<0?-h:h); player.vz*=0.2; }
+/*49683*/     }
+/*49684*/   } else if(M.kind==='wall'){
+/*49685*/     if(Math.abs(player.wx)<M.hw && player.py<M.cy+M.hh && Math.abs(player.wz)<12){ player.wz=(player.wz<0?-12:12); player.vz*=0.25; }
+/*49686*/   } else if(M.kind==='cylinder'){
+/*49687*/     const lim=M.R-12, pr=Math.hypot(player.wx,player.wz);
+/*49688*/     if(pr>lim){ const n=pr||1, ux=player.wx/n, uz=player.wz/n; player.wx=ux*lim; player.wz=uz*lim; const vr=player.vx*ux+player.vz*uz; if(vr>0){ player.vx-=vr*ux; player.vz-=vr*uz; } }
+/*49689*/     if(GS.enemies){ for(const e of GS.enemies){ const er=Math.hypot(e.wx,e.wz); if(er>lim){ const n=er||1; e.wx=e.wx/n*lim; e.wz=e.wz/n*lim; if(e.syncMesh)e.syncMesh(); } } }
+/*49690*/   }
+/*49691*/ }
+/*49692*/ function _disposeGridLab(hideBtns){ if(hideBtns===undefined)hideBtns=true; _glGravOn=false; if(player)player._inPlanetGravity=false; _glClearSheets(); _glClearWall(); _glClearPlatforms(); _glMeta=null; if(_glMorphBtn){ for(const m of [_glMorphBtn.mesh,_glMorphBtn.ring,_glMorphBtn.glow]) if(m)scene.remove(m); _glMorphBtn=null; } { const _h=document.getElementById('lab-hud'); if(_h)_h.remove(); const _gd=document.getElementById('grav-dbg'); if(_gd)_gd.remove(); }
+/*49693*/   if(hideBtns){ const b=document.getElementById('gl-build'); if(b)b.style.display='none'; const sb=document.getElementById('gl-shape'); if(sb)sb.style.display='none'; } }
+/*49694*/ window._gridLabBuild=function(){ _glStartWarp(); };                       // WARP: replay the dimension pop-in
+/*49695*/ window._gridLabShape=function(){
+/*49696*/   const len=_GL_KINDS.length, cur=_GL_KINDS[((_glKind%len)+len)%len];
+/*49697*/   if(cur==='cube'){ _glMorphTo=_glMorphTo===1?0:1;                               // morph instead of rebuild
+/*49698*/     if(typeof announce==='function') announce(_glMorphTo? 'GRID LAB · CUBE → SPHERE':'GRID LAB · SPHERE → CUBE','#ff9a3c'); return; }
+/*49699*/   _glKind++; _glBuildShapes();
+/*49700*/ };
