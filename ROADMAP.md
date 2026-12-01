@@ -12,6 +12,13 @@ One build at a time, in this order unless he reorders it. Each item is something
   First: a CENTIPEDE -- a big sectioned worm crawling grid-like over the cube, climbing up and over structures; shoot a section
   and it splits, the halves heading opposite ways; jump over it, shoot down on it, shoot it from the side. Next idea: a
   Galaga-style swarm that holds formation and swoops out. Overlap them, each with a different interesting dynamic.
+- **Enemies roam the whole world, not one face:** the centipede walks all six sides and GROWS by eating (pickups, other enemies) --
+  snake + centipede -- so killing it fast is a strategy; others stay local. How they weave together and interact is the fun.
+- **The ROBITS edge launch:** low gravity on the little worlds; run off a cube's edge and the outward speed becomes height -- a big,
+  floaty arc onto the next face. Very smooth, slow camera transitions.
+- **World shapes to come:** spheres (one continuous surface, no sides: everything comes at you at once; buttons at the poles),
+  bigger / smaller worlds, complex shapes, tori / windy shapes, INVERTED worlds (a hole into a hollow cube: fight inside, a button
+  inside turns something on outside, a button on the ceiling flips the gravity).
 
 ## 1. Every brick in the house style (and a shader budget)
 - The old flat-coloured bricks (`base` family) get the kit treatment: painted textures (stone, tile, brick, wood, metal), a few
