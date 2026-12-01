@@ -758,7 +758,7 @@ function gunLights(dt) {
   }
 }
 function longGunUpdate() { // in the right hand (as he aligned it) while a rifle is the weapon and the hand is free, else away
-  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !pick.visible && !(P.throwT < THROW.end) && !(P.swapT < SWAP.half);
+  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !pick.visible && !(P.throwT < THROW.end) && !QN.held && !(P.swapT < SWAP.half);
   if (on && longGun.parent !== wr) wr.add(longGun);
   longGun.visible = !!on; for (const n in LONG) LONG[n].obj.visible = on && n === w;
 }
@@ -800,7 +800,7 @@ function pistolDraw(right, fwd) {
   const P = player, rec = RECS[charId], wr = handBone();
   if (!rec) return;
   // in the hand while it is the weapon (and the pickaxe / a throw is not using that hand); otherwise back in the thigh mount
-  const inHand = isPis() && wr && !pick.visible && !(P.throwT < THROW.end);
+  const inHand = isPis() && wr && !pick.visible && !(P.throwT < THROW.end) && !QN.held;
   const home = inHand ? wr : rec.holster;
   if (home && pisHome !== home) {
     home.add(pistol); pisHome = home;

@@ -336,7 +336,7 @@ function update(dt) {
       launcher.rotation.set(Math.PI / 2 - P.recoil * .2, P.yaw, 0, 'YXZ');
       launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
     }
-    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && !swinging();
+    launcher.visible = P.rollT <= 0 && weapon() === 'rpg' && !swinging() && !nadeQuick();
     pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0 || (!!P.mel && MEL.style === 'SWORD');
     { const arm = armSaberTick(dt); /* (build 194) his ARM saber replaces the hand saber */ const has = saberMount(RECS[charId]) || arm; if (SABERM.root) SABERM.root.visible = has && !arm && MEL.style === 'SWORD' && !!P.mel && !selecting; // (build 168) his saber, left hand, only while swinging
       pickParts.visible = MEL.style !== 'SWORD'; swordParts.visible = MEL.style === 'SWORD' && !has; }

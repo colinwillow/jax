@@ -115,10 +115,16 @@ const isGun = () => weapon() === 'rpg' || weapon() in GUNS;
 const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto';
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
 const wbtn = document.getElementById('wswap');
+// RB HOLD (his: "she doesn't play the grenade throw animation. You also can't press and hold -- he should be able to press and hold the button"):
+// RB down = her weapon goes away, the throw clip winds up and HOLDS, the arc shows to the crosshair's point; RB up = the throw plays through
+// and the grenade leaves at its release frame. A tap is the same, just quick. QN.thr = this throw (from any weapon) is still playing.
+const QN = { held: false, thr: false };
+const nadeQuick = () => QN.held || (QN.thr && player.throwT < THROW.end);
+function qnTarget(out) { const P = player; if (!TPS.tgt) return null; out.copy(TPS.tgt); const dx = out.x - P.pos.x, dz = out.z - P.pos.z, d = Math.hypot(dx, dz);
+  if (d > 24) { out.x = P.pos.x + dx / d * 24; out.z = P.pos.z + dz / d * 24; out.y = groundUnder(out.x, out.z, 50); } return out; }
 function quickNade() { // RB: a grenade thrown straight at the crosshair's point (max 24 m), whatever she holds
-  const P = player; if (nadeCd > 0 || P.rollT > 0 || !TPS.tgt) return; const t = TPS.tgt.clone(), dx = t.x - P.pos.x, dz = t.z - P.pos.z, d = Math.hypot(dx, dz);
-  if (d > 24) { t.x = P.pos.x + dx / d * 24; t.z = P.pos.z + dz / d * 24; t.y = groundUnder(t.x, t.z, 50); }
-  P.yaw = Math.atan2(dx, dz); P.throwT = 0; P.nadePend = t; nadeCd = .55; sfxWhoosh(); }
+  const P = player; if (nadeCd > 0 || P.rollT > 0 || !TPS.tgt) return; const t = qnTarget(new THREE.Vector3()), dx = t.x - P.pos.x, dz = t.z - P.pos.z;
+  P.yaw = Math.atan2(dx, dz); P.throwT = 0; P.nadePend = t; QN.thr = true; nadeCd = .55; sfxWhoosh(); }
 function setWeapon(i) {
   wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
   for (const el of wbtn.querySelectorAll('[data-w]')) el.classList.toggle('on', el.dataset.w === weapon());
@@ -322,7 +328,8 @@ function readInput() {
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
     if (g.hit(15) || g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    if (g.hit(5)) quickNade();
+    if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5)) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
+    if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
   }
   TPS.on = TPS.lock || TPS.pad; xhair.classList.toggle('on', TPS.on && !selecting);

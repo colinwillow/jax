@@ -358,7 +358,7 @@ function throwVel(from, to, out) { // a lob that lands on `to`: the flight is lo
 }
 const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();
 const NADE_SMOOTH = 7; // how fast the landing ring follows the thumb (lower = more drag)
-const nadeOff = new THREE.Vector2(); let nadeShown = false, nadeY = 0;
+const nadeOff = new THREE.Vector2(), _qt = new THREE.Vector3(); let nadeShown = false, nadeY = 0;
 // THE RELEASE POINT: one fixed spot over her right shoulder -- the guide starts here and the grenade leaves from here (it used to start
 // from a guess while the real throw left the moving hand, so the arc never began where the grenade did)
 function handPos(out) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); return out.set(P.pos.x - fz * .22 + fx * .15, P.pos.y + 1.75, P.pos.z + fx * .22 + fz * .15); }
@@ -380,10 +380,12 @@ function grenadeAim(dt, aimNow) {
     const dx = nadeTarget.x - P.pos.x, dz = nadeTarget.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d > 20) { nadeTarget.x = P.pos.x + dx / d * 20; nadeTarget.z = P.pos.z + dz / d * 20; }
   }
-  if (showPad || showMouse) {
-    nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+  const showQ = !showPad && !showMouse && QN.held && !!qnTarget(_qt); /* RB held: the arc to the crosshair's point (where the release throws) */
+  if (showQ) { nadeTarget.copy(_qt); nadeY = arc.visible ? damp(nadeY, _qt.y, 10, dt) : _qt.y; nadeTarget.y = nadeY; }
+  if (showPad || showMouse || showQ) {
+    if (!showQ) { nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
     const cTop = Math.max(floorBelow(nadeTarget.x, nadeTarget.z, 40), (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })()); // (build 173) every surface: blocks, street decks, sky pads, static boxes
-    nadeY = arc.visible ? damp(nadeY, cTop, 10, dt) : cTop; nadeTarget.y = nadeY; // glides onto a ledge, never snaps
+    nadeY = arc.visible ? damp(nadeY, cTop, 10, dt) : cTop; nadeTarget.y = nadeY; } /* glides onto a ledge, never snaps */
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
     drawGuide(_hand, _tv, .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055, dt);
     ribbon.visible = ribShadow.visible = true;
@@ -433,7 +435,7 @@ function updateThrow(dt) {
   const P = player;
   const before = P.throwT; P.throwT += dt;
   const hb = handBone();
-  const show = weapon() === 'grenade' && !!hb && (nadeShown || (P.throwT < THROW.relT));
+  const show = (weapon() === 'grenade' || nadeQuick()) && !!hb && (nadeShown || QN.held || (P.throwT < THROW.relT));
   handNade.visible = show && !selecting;
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {

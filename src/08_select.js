@@ -85,7 +85,7 @@ function animate(dt, moveLocal, speed01) {
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
   // he is aiming or has just shot
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
-  const nade = weapon() === 'grenade';
+  const nade = weapon() === 'grenade' || nadeQuick(); /* (RB quick grenade from any weapon: the throw clip too) */
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
   const pis = n => isPis() && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
