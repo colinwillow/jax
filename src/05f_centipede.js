@@ -16,7 +16,9 @@
 // 1 m cube of PJ cells: an obstacle both ways, shootable). Shorter = faster. The head pops bigger.
 // DRAWN: 3 instanced meshes (shell, neon band, head eyes) for every centipede -- 3 draws, materials warmed at spawn, no lights.
 const CEN = { on: true, max: 72, len: 12, hp: 1, headHp: 2, step: [.13, .3], climb: 3, lane: [9, 20], hurtR: .78, push: 9, hitCd: .9, respawn: 6, count: 2, sz: .82,
-  cols: [[2.6, .3, 1.7], [.3, 2.2, 2.6]], headCol: [2.8, 2.2, .3], eye: [3.2, .25, .2], blockFam: 'pj2' };
+  cols: [[2.6, .3, 1.7], [.3, 2.2, 2.6]], headCol: [2.8, 2.2, .3], eye: [3.2, .25, .2], blockFam: 'pj2',
+  /* (build 242, his: "a combination of SNAKE and CENTIPEDE") it roams all six faces and EATS -- glowing food on the cube, and the other enemies its head runs into -- and GROWS */
+  cap: 24, food: 10, foodR: 1.15, eatR: 1.35, steer: [3, 7], seek: 14, herR: 9, gulpV: 14 };
 try { const v = localStorage.getItem('jax.centi'); if (v === '0') CEN.on = false; } catch (e) {}
 const centis = []; let cenStarted = false, cenWait = 0, cenHurtT = 0, cenWarm = false, cenId = 1;
 const _cnA = new THREE.Vector3(), _cnB = new THREE.Vector3(), _cnC = new THREE.Vector3(), _cnQ = new THREE.Quaternion(), _cnQ2 = new THREE.Quaternion(), _cnM = new THREE.Matrix4(), _cnS = new THREE.Vector3(), _cnX = new THREE.Vector3(), _cnCol = new THREE.Color();
@@ -53,7 +55,7 @@ function spawnCentipede(at, n = CEN.len, d) {
   // lift out of anything solid, onto the surface
   for (let q = 0; q < 12 && cenS(p); q++) p.add(u);
   if (!d) { const ax = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)].filter(a => Math.abs(a.dot(u)) < .5); d = ax[Math.floor(Math.random() * ax.length)]; }
-  const C = { id: cenId++, trail: [], segs: [], f: 0, lane: new THREE.Vector3().crossVectors(u, d), laneN: Math.floor(rand(...CEN.lane)), turnT: 0, alive: true };
+  const C = { id: cenId++, trail: [], segs: [], f: 0, lane: new THREE.Vector3().crossVectors(u, d), laneN: Math.floor(rand(...CEN.lane)), steerN: 3, turnT: 0, alive: true, gulps: [] };
   for (let i = 0; i <= n; i++) C.trail.push(cenNode(p, d, u));
   for (let i = 0; i < n; i++) C.segs.push(cenSeg(C, i === 0, i));
   centis.push(C);
@@ -70,7 +72,10 @@ function cenStep(C) {
     if (!got) { gravUp(_cnA.set(p.x + .5, p.y + .5, p.z + .5), u); if (Math.abs(u.dot(d)) > .5) d.crossVectors(u, C.lane).normalize().round(); return cenPush(C, p.clone().sub(u), d, u, false); } }
   // the lane: always perpendicular to d and u; it leans toward her
   C.lane.crossVectors(u, d).round(); if (C.lane.lengthSq() < .5) C.lane.set(0, 0, 0);
-  _cnB.subVectors(P.pos, _cnC.set(p.x + .5, p.y + .5, p.z + .5)); if (C.lane.dot(_cnB) < -1.5) C.lane.negate();
+  const tgt = cenTarget(C, _cnC.set(p.x + .5, p.y + .5, p.z + .5)); _cnB.subVectors(tgt, _cnC); _cnB.addScaledVector(u, -_cnB.dot(u)); if (C.lane.dot(_cnB) < -1.5) C.lane.negate();
+  // SNAKE STEER: every few steps it turns 90 deg toward what it wants (food on another face: toward that edge)
+  if (--C.steerN <= 0) { C.steerN = Math.floor(rand(...CEN.steer)); const L = _cnB.length();
+    if (L > 1.5 && d.dot(_cnB) < .35 * L && C.lane.dot(_cnB) > 0) { const q = p.clone().add(C.lane); if (!cenS(q)) { const nd = C.lane.clone(); C.lane.copy(d).negate(); d = nd; turned = true; } } }
   const laneShift = () => { for (const s of [C.lane.clone(), C.lane.clone().negate()]) { const q = p.clone().add(s); if (!cenS(q) && cenS(_cnA.copy(q).sub(u))) { C.lane.copy(s); return cenPush(C, q, d.clone().negate(), u, true); } } return null; };
   if (--C.laneN <= 0) { C.laneN = Math.floor(rand(...CEN.lane)); const r = laneShift(); if (r) return r; }
   for (let tries = 0; tries < 4; tries++) {
@@ -103,7 +108,7 @@ function centiKill(s, push, at) {
   if (k === 0) { // the head: the rest keeps going, the next segment grows a head
     C.segs = back; C.trail.shift(); if (back.length) cenHead(back[0]); }
   else { C.segs = front; const rev = C.trail.slice(k + 1, n + 1).reverse(); C.trail.length = k + 1;
-    if (back.length) { const B = { id: cenId++, trail: rev.map(x => cenNode(x.p, x.d.clone().negate(), x.u)), segs: back.reverse(), f: 1 - C.f, lane: C.lane.clone().negate(), laneN: Math.floor(rand(...CEN.lane)), turnT: .3, alive: true };
+    if (back.length) { const B = { id: cenId++, trail: rev.map(x => cenNode(x.p, x.d.clone().negate(), x.u)), segs: back.reverse(), f: 1 - C.f, lane: C.lane.clone().negate(), laneN: Math.floor(rand(...CEN.lane)), steerN: 3, turnT: .3, alive: true, gulps: [] };
       for (const t of B.segs) t.C = B; cenHead(B.segs[0]); centis.push(B); flyBeep(c, 700, .12); } }
   if (!C.segs.length) C.alive = false; }
 function cenHead(s) { if (s.head) return; s.head = true; s.hp = Math.max(s.hp, CEN.headHp); s.flash = .2; }
@@ -126,6 +131,7 @@ function updateCentipedes(dt) {
     const n = C.segs.length, T = CEN.step[0] + (CEN.step[1] - CEN.step[0]) * Math.min(1, (n - 1) / (CEN.len - 1)); // shorter = faster
     C.f += dt / T; while (C.f >= 1) { C.f -= 1; if (cenStep(C)) flyBeep(C.trail[0].p.clone().addScalar(.5), 520 + 90 * Math.random(), .07); }
     C.turnT = Math.max(0, C.turnT - dt); const e = C.f * C.f * (3 - 2 * C.f);
+    cenEat(C); for (let g = C.gulps.length - 1; g >= 0; g--) { C.gulps[g] += dt * CEN.gulpV; if (C.gulps[g] > C.segs.length + 1) { C.gulps.splice(g, 1); cenGrow(C); } }
     for (let i = 0; i < n; i++) { const s = C.segs[i], A = C.trail[i + 1], B = C.trail[i];
       // eased between its two nodes; an ARC over a convex corner (a diagonal move); a little wiggle
       _cnA.set(A.p.x + .5, A.p.y + .5, A.p.z + .5).addScaledVector(A.u, -(1 - CEN.sz) / 2); _cnB.set(B.p.x + .5, B.p.y + .5, B.p.z + .5).addScaledVector(B.u, -(1 - CEN.sz) / 2);
@@ -142,14 +148,14 @@ function updateCentipedes(dt) {
         P.vel.addScaledVector(k, CEN.push).addScaledVector(_cnX, 6); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, s.head ? 2 : 1);
         shake = Math.max(shake, .25); sfxSet('mhit', .7, .9, 1.1); }
       // draw
-      s.flash = Math.max(0, s.flash - dt); const sc = s.head ? 1.12 + (C.turnT > 0 ? .1 * Math.sin(C.turnT * 40) : 0) : 1 - Math.min(.18, i * .006);
+      s.flash = Math.max(0, s.flash - dt); let sc = s.head ? 1.12 + (C.turnT > 0 ? .1 * Math.sin(C.turnT * 40) : 0) : 1 - Math.min(.18, i * .006); { let b = 0; for (const g of C.gulps) b = Math.max(b, Math.exp(-(g - i) * (g - i) * .6)); sc *= 1 + .38 * b; } /* the gulp travels down */
       _cnM.compose(s.pos, s.q, _cnS.set(sc, sc, sc)); if (ni >= CEN.max) continue;
       cenShell.setMatrixAt(ni, _cnM); cenBand.setMatrixAt(ni, _cnM);
       const fl = s.flash > 0 ? 1 : 0, bc = s.head ? CEN.headCol : s.col;
       cenShell.setColorAt(ni, fl ? _cnCol.setRGB(3, 3, 3) : s.head ? _cnCol.setRGB(.55, .45, .2) : _cnCol.setRGB(s.col[0] * .16 + .12, s.col[1] * .16 + .12, s.col[2] * .16 + .12));
       cenBand.setColorAt(ni, fl ? _cnCol.setRGB(4, 4, 4) : _cnCol.setRGB(bc[0], bc[1], bc[2]));
       ni++; if (s.head) { cenEyes.setMatrixAt(ne, _cnM); const g = C.turnT > 0 ? 1.8 : 1; cenEyes.setColorAt(ne, _cnCol.setRGB(g, g, g)); ne++; } } }
-  cenShell.count = cenBand.count = ni; cenEyes.count = ne;
+  cenShell.count = cenBand.count = ni; cenEyes.count = ne; cenFoodTick(dt);
   for (const m of [cenShell, cenBand, cenEyes]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
 function cenQ(d, u, out) { _cnC.crossVectors(u, d); return out.setFromRotationMatrix(_cnM.makeBasis(_cnC, u, d)); }
 function cenSpawnNear(q) { // on the cube's top face, away from her, on a free voxel
@@ -164,6 +170,46 @@ setTimeout(() => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cenSetOn(!CEN.on); lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   if (window.JAX) window.JAX.centipede = { CEN, centis, spawn(n = CEN.len, at) { const P = player; gravUp(P.pos, _cnX); const f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
       return spawnCentipede(at || P.pos.clone().addScaledVector(gravDir(f), 6).addScaledVector(_cnX, .5), n); },
-    info: () => centis.map(C => ({ id: C.id, n: C.segs.length, head: C.trail[0].p.toArray(), d: C.trail[0].d.toArray(), u: C.trail[0].u.toArray(), hp: C.segs.map(s => s.hp) })),
+    info: () => centis.map(C => ({ id: C.id, n: C.segs.length, head: C.trail[0].p.toArray(), d: C.trail[0].d.toArray(), u: C.trail[0].u.toArray(), hp: C.segs.map(s => s.hp), gulps: C.gulps.length })),
+    feed(ci = 0) { const C = centis[ci]; if (C) C.gulps.push(0); }, food: () => cenFood.map(F => F.w.toArray().map(Math.round)),
     kill(ci = 0, k = 0) { const C = centis[ci]; if (C && C.segs[k]) centiKill(C.segs[k], new THREE.Vector3(), null); }, on: cenSetOn };
 }, 0);
+// ---- (build 242) SNAKE: FOOD + EATING + GROWING. Food = glowing pellets on free surface voxels all over the cube (CEN.food at a time, one
+// instanced draw); she can grab one first (a small power burst) to starve it. Its head also SWALLOWS the other enemies it runs into (wasps, flyers
+// low enough, golems) -- gone, no reward for her. Each meal = a GULP: a bulge runs head -> tail, and at the tail a new segment grows (to CEN.cap).
+// Halves grow on their own, so a split left alive is a real risk.
+const cenFood = []; let cenFoodM = null;
+const cenFoodMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.6, .8), toneMapped: false });
+function cenTarget(C, at) { const P = player; if (at.distanceTo(P.pos) < CEN.herR) return P.pos;
+  let best = null, bd = CEN.seek * CEN.seek; for (const F of cenFood) { const d = F.w.distanceToSquared(at); if (d < bd) { bd = d; best = F.w; } }
+  for (const G of golems) if (G.alive && !G.centi && !G.robot && !G.kasa) { const d = G.pos.distanceToSquared(at); if (d < bd) { bd = d; best = G.pos; } }
+  return best || (C.wander || (C.wander = new THREE.Vector3().randomDirection().multiplyScalar(60).add(CZ.c))); }
+function cenEat(C) { const s = C.segs[0]; if (!s || !s.head) return; const h = s.pos;
+  for (let i = cenFood.length - 1; i >= 0; i--) if (cenFood[i].w.distanceTo(h) < CEN.foodR) { cenGulp(C, cenFood[i].w); cenFood.splice(i, 1); C.wander = null; }
+  for (const G of [...golems]) { if (!G.alive || G.centi || G.robot || G.kasa) continue; _cnA.copy(G.pos); _cnA.y += G.cy || .5;
+    if (_cnA.distanceTo(h) < CEN.eatR) { cenSwallow(G); cenGulp(C, _cnA); } } }
+function cenGulp(C, at) { if (C.segs.length + C.gulps.length >= CEN.cap) return; C.gulps.push(0); C.turnT = .35;
+  for (let q = 0; q < 10; q++) spark(at, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.2, .4), rand(.15, .28), 8 + Math.floor(rand(0, 4)), [.5, 2.6, .8], { drag: 3 });
+  sfxSet('imp_knock', .5, .55, .65); flyBeep(at, 300, .12); }
+function cenSwallow(G) { // eaten whole: out of the world, no reward; the flyers / wasps come back on their own respawn
+  G.alive = false; const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
+  const O = G.flyer || G.wasp; if (O) { O.alive = false; O.deadT = 0; scene.remove(O.root); if (O.bomb) { scene.remove(O.bomb.g); scene.remove(O.bomb.ring); O.bomb = null; } }
+  else if (G.m) scene.remove(G.m);
+  puff(G.pos.clone(), new THREE.Vector3(0, 1, 0), .4, .3, 1, 0x80ff90, 0x206030, true, .8, 2); }
+function cenGrow(C) { if (C.segs.length >= CEN.cap || !C.segs.length) return; const L = C.trail[C.trail.length - 1];
+  C.trail.push(cenNode(L.p, L.d, L.u)); const s = cenSeg(C, false, C.segs.length); s.flash = .25; C.segs.push(s); }
+function cenFoodTick(dt) { if (!CZ.on || !cenStarted) return;
+  if (!cenFoodM) { cenFoodM = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.22), cenFoodMat, 24); cenFoodM.frustumCulled = false; cenFoodM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(cenFoodM); try { warmObj(cenFoodM); } catch (e) {} }
+  cenFoodM.visible = CEN.on;
+  if (cenFood.length < CEN.food && Math.random() < dt * 1.5) cenFoodDrop();
+  const P = player; gravUp(P.pos, _cnX); _cnC.copy(P.pos).addScaledVector(_cnX, .6);
+  let n = 0; for (let i = cenFood.length - 1; i >= 0; i--) { const F = cenFood[i]; F.t += dt;
+    if (F.w.distanceTo(_cnC) < 1.0) { powerBurst(F.w, 1); sfxSet('ui', .4, 1.5, 1.7); cenFood.splice(i, 1); continue; } // she takes it first
+    const sc = Math.min(1, F.t * 3) * (1 + .15 * Math.sin(F.t * 6)); _cnA.copy(F.w).addScaledVector(F.u, Math.sin(F.t * 2.5) * .08);
+    _cnQ.setFromAxisAngle(F.u, F.t * 2); _cnM.compose(_cnA, _cnQ, _cnS.set(sc, sc, sc)); if (n < 24) cenFoodM.setMatrixAt(n++, _cnM); }
+  cenFoodM.count = n; cenFoodM.instanceMatrix.needsUpdate = true; }
+function cenFoodDrop() { const c = CZ.c, h = CZ.h, f = Math.floor(rand(0, 6)), ax = f >> 1, sg = f & 1 ? -1 : 1;
+  const v = new THREE.Vector3(Math.floor(c.x + rand(-h + 1, h - 1)), Math.floor(c.y + rand(-h + 1, h - 1)), Math.floor(c.z + rand(-h + 1, h - 1)));
+  v.setComponent(ax, sg > 0 ? c.getComponent(ax) + h : c.getComponent(ax) - h - 1); const u = new THREE.Vector3().setComponent(ax, sg);
+  for (let q = 0; q < 8 && cenS(v); q++) v.add(u); if (cenS(v)) return;
+  cenFood.push({ w: new THREE.Vector3(v.x + .5, v.y + .5, v.z + .5).addScaledVector(u, -.15), u, t: 0 }); }
