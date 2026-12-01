@@ -1,0 +1,18 @@
+# CYANIDE ONLINE RELAY (server/worker.js). Deployed by tools/relaydeploy.mjs (a direct API upload, the same settings as below);
+# `npx wrangler deploy` from this folder works too with a token that has Workers Scripts: Edit.
+name = "cyanide-relay"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "MATCHES"
+class_name = "Matches"
+
+# SQLite-backed Durable Objects: available on the Workers FREE plan
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Matches"]

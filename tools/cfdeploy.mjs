@@ -22,7 +22,7 @@ const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=u
 const GZ = /\.(html|js|mjs|css|json|webmanifest|txt|svg|gltf|glb|bin|wasm|hdr)$/i;
 const FRESH = /\.(html|js|mjs|css|json|webmanifest)$/i;     // the page + code revalidate every load; assets are cache-busted by ?v= in their URLs
 // NOT shipped: docs, tools, screenshots, reference art, dot / underscore paths
-const SKIP = p => /\.md$/i.test(p) || /^(tools|shots|images\/reference)\//.test(p) || p.split('/').some(s => s.startsWith('.') || s.startsWith('_'));
+const SKIP = p => /\.md$/i.test(p) || /^(tools|server|shots|images\/reference)\//.test(p) || p.split('/').some(s => s.startsWith('.') || s.startsWith('_'));
 const curlJ = cmd => { try { return JSON.parse(sh(cmd)); } catch (e) { return null; } };
 const put = (key, file, headers) => new Promise((res, rej) => {
   const h = Object.entries(headers).map(([k, v]) => `-H '${k}: ${v}'`).join(' ');

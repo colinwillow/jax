@@ -11,7 +11,11 @@
 // Everything online lives on the perf panel (ONLINE: HOST ROOM / JOIN / the status chip) or in the URL: `?room=CODE` (`?net=ws://...` = another relay).
 const _nM = new THREE.Matrix4(), _nM2 = new THREE.Matrix4(), _nP = new THREE.Vector3(), _nQ = new THREE.Quaternion(), _nS = new THREE.Vector3();
 const _nq1 = new THREE.Quaternion(), _nq2 = new THREE.Quaternion(), _nV = new THREE.Vector3(), _nV2 = new THREE.Vector3();
-try { const q = new URLSearchParams(location.search); if (q.get('net')) NET.url = q.get('net'); if (q.get('room') || q.get('match')) NET.autoRoom = (q.get('match') || q.get('room')).toUpperCase(); if (q.get('mode')) NET.urlMode = q.get('mode').toLowerCase(); if (q.get('quick')) NET.urlQuick = q.get('quick').toLowerCase(); } catch (e) {}     /* a private match's invite link: ?match=CODE&mode=2v2 */
+// THE SERVERS (perf panel: ONLINE SERVER): CLOUDFLARE = our own relay (server/worker.js: never sleeps, a room per Durable Object, a real match list) --
+// the default once it is deployed; ROBITS = his Render relay (the fallback; it sleeps). `?net=URL&srv=cf|robits` points at another (a local wrangler dev).
+const NETSRV = { cf: '', robits: 'wss://robits-server.onrender.com' };
+NET.srv = (() => { try { const v = localStorage.getItem('jax.netsrv'); return v === 'robits' || !NETSRV.cf ? 'robits' : v || 'cf'; } catch (e) { return NETSRV.cf ? 'cf' : 'robits'; } })(); NET.url = NETSRV[NET.srv];
+try { const q = new URLSearchParams(location.search); if (q.get('net')) { NET.url = q.get('net'); NET.srv = q.get('srv') === 'cf' ? 'cf' : 'robits'; NET.urlFixed = 1; } if (q.get('room') || q.get('match')) NET.autoRoom = (q.get('match') || q.get('room')).toUpperCase(); if (q.get('mode')) NET.urlMode = q.get('mode').toLowerCase(); if (q.get('quick')) NET.urlQuick = q.get('quick').toLowerCase(); } catch (e) {}     /* a private match's invite link: ?match=CODE&mode=2v2 */
 const r4 = v => Math.round(v * 1e4) / 1e4;
 function netCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
 function netBones(m) { const out = []; m.traverse(o => { if (o.isBone) out.push(o); }); return out; }
@@ -22,12 +26,12 @@ function netJoin(code, creator) { netLeave(); const c = String(code || netCode()
   try { const o = JSON.parse(localStorage.getItem('jax.netroom') || 'null'); if (o && o.room === NET.room && Date.now() - o.at < 3 * 3600e3) { NET.jt = o.jt; NET.creator = Math.max(NET.creator, o.cr); } localStorage.setItem('jax.netroom', JSON.stringify({ room: NET.room, jt: NET.jt, cr: NET.creator, at: Date.now() })); } catch (e) {}     /* a reload / rejoin of the same room keeps its place: the host comes back as the host */ NET.tries = 0; NET.t0 = performance.now(); NET.kills = NET.deaths = 0; NET.err = '';
   try { fetch(NET.url.replace(/^ws/, 'http'), { mode: 'no-cors' }).catch(() => {}); } catch (e) {}     /* Render's free tier sleeps: an HTTP touch starts the wake */
   netOpen(); netUi(); }
-function netOpen() { if (!NET.on) return; let ws; try { ws = new WebSocket(NET.url); } catch (e) { NET.st = 'bad url'; return; } NET.ws = ws; NET.st = 'connecting';
+function netOpen() { if (!NET.on) return; let ws; try { ws = new WebSocket(netWsUrl(NET.room)); } catch (e) { NET.st = 'bad url'; return; } NET.ws = ws; NET.st = 'connecting';
   const fail = setTimeout(() => { if (ws.readyState !== 1) { try { ws.close(); } catch (e) {} } }, 20000);
   ws.onopen = () => { clearTimeout(fail); NET.st = 'joining'; ws.send(JSON.stringify({ type: 'join', room: NET.room, name: netName(), char: charId || '' })); };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (er) { return; } try { netMsg(m); } catch (er) { NET.err = 'msg ' + er.message; } };
   ws.onclose = () => { clearTimeout(fail); if (NET.ws !== ws) return; NET.ws = null; NET.myId = null; if (NET.on) { NET.tries++; NET.st = 'retry'; setTimeout(netOpen, Math.min(8000, 1500 * NET.tries)); } }; }
-function netLeave() { NET.on = 0; NET.st = 'off'; NET.pub = 0; if (!(NETQ.find)) netLobbyClose(); if (NET.ws) { const w = NET.ws; NET.ws = null; try { w.close(); } catch (e) {} } for (const id in NET.peers) netDrop(id); NET.myId = null; NET.kicks.length = 0; netUi(); }
+function netLeave() { if (NET.pub && NET.srv === 'cf') netMm('end', { code: NET.room.replace(/^CY-/, '') }); NET.on = 0; NET.st = 'off'; NET.pub = 0; if (!(NETQ.find)) netLobbyClose(); if (NET.ws) { const w = NET.ws; NET.ws = null; try { w.close(); } catch (e) {} } for (const id in NET.peers) netDrop(id); NET.myId = null; NET.kicks.length = 0; netUi(); }
 function netSend(o) { if (NET.ws && NET.ws.readyState === 1) { try { NET.ws.send(JSON.stringify(o)); } catch (e) {} } }
 function netEv(e, o) { if (NET.myId == null) return; netSend(Object.assign({ type: 'event', e }, o)); }
 function netName() { const r = charId && RECS[charId]; return r ? r.def.name : 'CYANIDE'; }
@@ -166,7 +170,7 @@ function netStatus() { if (NETQ.find) return netQmStatus(); if (!NET.on) return 
   return 'in room ' + NET.room + ' · ' + n + ' player' + (n > 1 ? 's' : '') + (n > 1 ? ' · ping ' + (NET.ping || '?') + ' ms' : ' (waiting for a friend)') + ' · ' + (netIsHost() ? 'HOST' : 'GUEST') +
     (typeof netStatus2 === 'function' ? netStatus2() : '') + (NET.err ? ' · ERR ' + NET.err : ''); }
 function netChip() { if (!NET.chip) return; const t = netStatus(); NET.chip.style.display = t ? 'block' : 'none'; if (NET.chip.textContent !== t) NET.chip.textContent = t; }
-function netUi() { if (!NET.bHost) return; if (NETQ.btn) { NETQ.btn.textContent = NETQ.find ? 'ONLINE: QUICK MATCH -- finding... (tap = stop)' : 'ONLINE: QUICK MATCH ' + (NETMATCH[NET.mode] ? NET.mode.toUpperCase() : 'FFA4') + ' (no code: drops you in)'; NETQ.btn.style.display = NET.on && !NET.pub ? 'none' : ''; } NET.bHost.textContent = NET.on ? 'ONLINE: LEAVE ROOM ' + NET.room : 'ONLINE: HOST ROOM (makes a code)'; NET.bJoin.style.display = NET.on ? 'none' : ''; if (typeof netUi2 === 'function') netUi2(); netChip(); }
+function netUi() { if (!NET.bHost) return; if (NET.bSrv) NET.bSrv.textContent = 'ONLINE SERVER: ' + (NET.srv === 'cf' ? 'CLOUDFLARE (ours, never sleeps)' : 'ROBITS (his Render relay; sleeps)') + ' (tap = switch)'; if (NETQ.btn) { NETQ.btn.textContent = NETQ.find ? 'ONLINE: QUICK MATCH -- finding... (tap = stop)' : 'ONLINE: QUICK MATCH ' + (NETMATCH[NET.mode] ? NET.mode.toUpperCase() : 'FFA4') + ' (no code: drops you in)'; NETQ.btn.style.display = NET.on && !NET.pub ? 'none' : ''; } NET.bHost.textContent = NET.on ? 'ONLINE: LEAVE ROOM ' + NET.room : 'ONLINE: HOST ROOM (makes a code)'; NET.bJoin.style.display = NET.on ? 'none' : ''; if (typeof netUi2 === 'function') netUi2(); netChip(); }
 
 // ---------------------------------------------------------------- STAGE 2: VERSUS (his: "co-op or versus"). A room-wide switch on the perf panel. Fair + simple, as KORAJIN:
 // the SHOOTER decides hits -- my bullets / blade / blasts test THEIR PUPPET as it is drawn here and send a `hit`; THEIR phone applies it through the
@@ -355,16 +359,25 @@ function netLobbyMsg(m) { if (m.type === 'room_state') { NETQ.lobId = m.yourId !
 // the host of a public match: what it says in the lobby
 function netAd() { if (!NET.pub || !NET.on || NET.myId == null || !NET.match || !netIsHost()) return; const hum = Object.keys(NET.peers).length + 1, n = NET.match.n;
   netLobbySend({ e: 'ad', code: NET.room.replace(/^CY-/, ''), mo: NET.mode, hum, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1 }); NETQ.adT = performance.now(); }
-function netQuick(mo) { if (!NETMATCH[mo]) mo = 'ffa4'; netLeave(); NETQ.find = { mo, t0: performance.now(), t1: 0, ads: new Map() }; netMode(mo, false); netLobbyOpen(mo); netUi(); }
+function netQuick(mo) { if (!NETMATCH[mo]) mo = 'ffa4'; netLeave(); NETQ.find = { mo, t0: performance.now(), t1: 0, ads: new Map() }; netMode(mo, false);
+  if (NET.srv === 'cf') { const F = NETQ.find; F.cf = 1; netMm('claim', { mode: mo }).then(r => { if (NETQ.find === F) { F.res = r && r.code ? r : { code: null }; F.t1 = 1; } }); }     /* CLOUDFLARE: the match list claims a slot server-side */
+  else netLobbyOpen(mo); netUi(); }
+// the match list on our relay (CLOUDFLARE only): POST /mm/<what>
+function netMm(what, body) { const base = NET.url.replace(/^ws/, 'http').replace(/\/$/, ''); try { return fetch(base + '/mm/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => null); } catch (e) { return Promise.resolve(null); } }
+function netWsUrl(room) { return NET.srv === 'cf' ? NET.url.replace(/\/$/, '') + '/r/' + encodeURIComponent(room) : NET.url; }
 function netQmCancel() { NETQ.find = null; netLobbyClose(); netUi(); }
 function netQmStep() { const now = performance.now(), F = NETQ.find;
+  if (F && F.cf) { if (F.res) { NETQ.find = null; netMode(F.mo, false); if (F.res.code) netJoin(F.res.code, 0); else { netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; } netUi(); }
+    else if (now - F.t0 > 15000) { NETQ.find = null; netMode(F.mo, false); netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; netUi(); } return; }
+  if (NET.pub && NET.srv === 'cf') { if (!NET.on || !netIsHost() || !NET.match) { netMm('end', { code: NET.room.replace(/^CY-/, '') }); NET.pub = 0; netUi(); }
+    else if (NET.myId != null && now - (NETQ.adT || 0) > NETQ.every) { NETQ.adT = now; const hum = Object.keys(NET.peers).length + 1, n = NET.match.n; netMm('announce', { code: NET.room.replace(/^CY-/, ''), mode: NET.mode, hum, bots: 0, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1 }); } return; }
   if (F && F.t1 && now - F.t1 > NETQ.listen) { let best = null; for (const A of F.ads.values()) if (now - A.t < NETQ.fresh && A.free > 0 && (!best || A.hum > best.hum)) best = A;
     NETQ.find = null; netMode(F.mo, false);
     if (best) { netLobbyClose(); netJoin(best.code, 0); } else { netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; }     /* nobody open: this phone hosts a new one and announces it (the lobby connection stays) */
     netUi(); return; }
   if (NET.pub) { if (!NET.on || !netIsHost() || !NET.match) { NET.pub = 0; netLobbyClose(); netUi(); }
     else { if (!NETQ.ws || NETQ.wsMo !== NET.mode) netLobbyOpen(NET.mode); if (now - (NETQ.adT || 0) > NETQ.every) netAd(); } } }
-function netQmStatus() { const F = NETQ.find, el = Math.round((performance.now() - F.t0) / 1000), open = NETQ.ws && NETQ.ws.readyState === 1;
+function netQmStatus() { const F = NETQ.find; if (F.cf) return 'QUICK MATCH ' + F.mo.toUpperCase() + ': asking the match list...'; const el = Math.round((performance.now() - F.t0) / 1000), open = NETQ.ws && NETQ.ws.readyState === 1;
   return !open ? (el >= 4 ? 'QUICK MATCH ' + F.mo.toUpperCase() + ': waking the server... ' + el + ' s (a sleeping free server takes up to ~1 min)' : 'QUICK MATCH ' + F.mo.toUpperCase() + ': connecting...')
     : 'QUICK MATCH ' + F.mo.toUpperCase() + ': looking for an open match... (' + F.ads.size + ' seen)'; }
 
@@ -374,6 +387,8 @@ netMode((() => { try { return localStorage.getItem('jax.netmode') || 'coop'; } c
 { const row = document.querySelector('#perf .prow');
   if (row) { const chip = NET.chip = document.createElement('div'); chip.style.cssText = 'font:700 10px/1.35 monospace;color:#5affe0;background:rgba(0,30,40,.55);border:1px solid rgba(90,255,224,.4);border-radius:7px;padding:5px 8px;display:none;white-space:pre-wrap';
     const bh = NET.bHost = document.createElement('button'), bj = NET.bJoin = document.createElement('button'); bj.textContent = 'ONLINE: JOIN (type a code)';
+    const bs = NET.bSrv = document.createElement('button'); row.insertBefore(bs, row.firstChild);
+    bs.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!NETSRV.cf && NET.srv === 'robits') { bs.textContent = 'ONLINE SERVER: ROBITS (the Cloudflare one is not deployed yet)'; return; } netLeave(); NET.srv = NET.srv === 'cf' ? 'robits' : 'cf'; if (!NET.urlFixed) NET.url = NETSRV[NET.srv]; try { localStorage.setItem('jax.netsrv', NET.srv); } catch (e) {} netUi(); });
     const bq = NETQ.btn = document.createElement('button'); row.insertBefore(chip, row.firstChild); row.insertBefore(bq, row.firstChild); row.insertBefore(bj, row.firstChild);
     bq.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (NETQ.find) netQmCancel(); else netQuick(NETMATCH[NET.mode] ? NET.mode : 'ffa4'); netUi(); }); row.insertBefore(bh, row.firstChild);
     bh.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (NET.on) netLeave(); else netJoin(netCode(), 1); });
