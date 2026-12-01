@@ -205,11 +205,12 @@ const WSHPAL = { cube: [[51, 224, 255], [120, 240, 255], [200, 120, 255], [255, 
 function hexRGB(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
 const _wsV = new THREE.Vector3(), _wsQ = new THREE.Quaternion();
 class WSheet {
-  constructor(o) { this.nx = o.cols; this.nz = o.rows; this.cell = 16; this.n = this.nx * this.nz; this.hw = (this.nx - 1) * this.cell / 2; this.hd = (this.nz - 1) * this.cell / 2;
+  constructor(o) { this.uk = 1 / (o.cellM || 1);   /* (build 338) a COARSE sheet: cellM metres a cell; every kick, radius and speed below scales by uk so it reads the same in metres */
+    this.nx = o.cols; this.nz = o.rows; this.cell = 16; this.n = this.nx * this.nz; this.hw = (this.nx - 1) * this.cell / 2; this.hd = (this.nz - 1) * this.cell / 2;
     this._cubeWall = !!o.cubeWall; this.ys = o.flipY ? -1 : 1;
     for (const k of ['ru', 'rv', 'u', 'v', 'y', 'ry', 'vu', 'vv', 'vy', 'tintA', 'rev']) this[k] = new Float32Array(this.n); this.tint = new Float32Array(this.n * 3); this._act = new Uint8Array(this.n);
     let k = 0; for (let r = 0; r < this.nz; r++) for (let c = 0; c < this.nx; c++) { this.ru[k] = this.u[k] = -this.hw + c * this.cell; this.rv[k] = this.v[k] = -this.hd + r * this.cell; k++; }
-    if (o.radial) { this._radMul = new Float32Array(this.n); for (let i = 0; i < this.n; i++) { const rr = Math.hypot(this.ru[i], this.rv[i]) / this.hw; this._radMul[i] = rr >= 1 ? 0 : rr <= o.radial ? 1 : 1 - (rr - o.radial) / (1 - o.radial); } }
+    if (o.radial) { this._radMul = new Float32Array(this.n); for (let i = 0; i < this.n; i++) { const rr = Math.hypot(this.ru[i], this.rv[i]) / this.hw; this._radMul[i] = rr >= 1 ? 0 : rr <= o.radial ? 1 : 1 - (rr - o.radial) / (1 - o.radial); if (o.hole) { const hm = Math.hypot(this.ru[i], this.rv[i]) / 16 * (o.cellM || 1); this._radMul[i] *= Math.min(1, Math.max(0, (hm - o.hole) / 5)); } } }   /* hole: the far tier steps aside where the fine one is */
     this.SUBDIV = WSH.sd; this._edges = [];
     for (let r = 0; r < this.nz; r++) for (let c = 0; c < this.nx - 1; c++) this._edges.push({ row: true, r, c });
     for (let r = 0; r < this.nz - 1; r++) for (let c = 0; c < this.nx; c++) this._edges.push({ row: false, r, c });
@@ -218,7 +219,7 @@ class WSheet {
     this.posAttr.setUsage(THREE.DynamicDrawUsage); this.colAttr.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('position', this.posAttr); this.geo.setAttribute('color', this.colAttr);
     this.lines = new THREE.LineSegments(this.geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
     this.lines.frustumCulled = false; this.lines.userData.noLook = true;
-    this.group = new THREE.Group(); this.group.scale.setScalar(1 / 16); this.group.add(this.lines); scene.add(this.group);
+    this.group = new THREE.Group(); this.group.scale.setScalar((o.cellM || 1) / 16); this.group.add(this.lines); scene.add(this.group);
     if (o.fill) {   // THE SHEET IS THE GROUND: its quads filled with the board's dark (slightly glossy) surface, a hair under the lines, deforming with them
       const idx = [], nx = this.nx; for (let r = 0; r < this.nz - 1; r++) for (let c = 0; c < nx - 1; c++) { const i = r * nx + c; if ((r + c) & 1) idx.push(i, i + nx, i + nx + 1, i, i + nx + 1, i + 1); else idx.push(i, i + nx, i + 1, i + 1, i + nx, i + nx + 1); }
       this.fillGeo = new THREE.BufferGeometry(); this.fillPos = new THREE.BufferAttribute(new Float32Array(this.n * 3), 3); this.fillPos.setUsage(THREE.DynamicDrawUsage); this.fillGeo.setAttribute('position', this.fillPos);
@@ -232,16 +233,16 @@ class WSheet {
       fm.customProgramCacheKey = () => 'wsfill2'; this.fill = new THREE.Mesh(this.fillGeo, fm); this.fill.receiveShadow = true; this.fill.frustumCulled = false; this.group.add(this.fill); }
     this.shocks = []; this.beat = 0; this._atRest = false; this._tintOn = false; this._rebuild(); }
   dispose() { scene.remove(this.group); this.geo.dispose(); this.lines.material.dispose(); if (this.fill) { this.fillGeo.dispose(); this.fill.material.dispose(); } }
-  _col(d) { const t = Math.min(d / 28, 1) + this.beat * .14, tt = Math.min(t, 1), P = WSHPAL.cube, seg = tt * 3, si = Math.min(2, seg | 0), f = seg - si, a = P[si], b = P[si + 1];
+  _col(d) { d /= this.uk; const t = Math.min(d / 28, 1) + this.beat * .14, tt = Math.min(t, 1), P = WSHPAL.cube, seg = tt * 3, si = Math.min(2, seg | 0), f = seg - si, a = P[si], b = P[si + 1];
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, Math.min(WSH.restA + tt * WSH.defA + this.beat * .05, 1)]; }
-  tintLocal(lu, lv, radius, c, amt) { const r2 = radius * radius; this._tintOn = true; this._atRest = false;
+  tintLocal(lu, lv, radius, c, amt) { radius *= this.uk; const r2 = radius * radius; this._tintOn = true; this._atRest = false;
     for (let i = 0; i < this.n; i++) { const dx = this.ru[i] - lu, dz = this.rv[i] - lv, d2 = dx * dx + dz * dz; if (d2 >= r2) continue;
       const a = amt * (1 - Math.sqrt(d2) / radius); if (a > .02) { this.tint[i * 3] = c[0]; this.tint[i * 3 + 1] = c[1]; this.tint[i * 3 + 2] = c[2]; if (a > this.tintA[i]) this.tintA[i] = Math.min(1, a); } } }
-  shock(lu, lv, strength, c, carry) { this._atRest = false; const s = { u: lu, v: lv, r: 0, str: strength, life: 1, carry: (carry || WSH.carry0) * 16 * WSH.fric[WSH.fricI] };   /* (build 337) carry: the damping length in m (FRICTION) */ if (c) { s.cr = c[0]; s.cg = c[1]; s.cb = c[2]; } this.shocks.push(s); if (this.shocks.length > 10) this.shocks.shift(); }
-  dimple(lu, lv, amt) { const fc = (lu + this.hw) / this.cell, fr = (lv + this.hd) / this.cell, c0 = Math.floor(fc), r0 = Math.floor(fr);
+  shock(lu, lv, strength, c, carry) { this._atRest = false; const s = { u: lu, v: lv, r: 0, str: strength * this.uk, life: 1, carry: (carry || WSH.carry0) * 16 * this.uk * WSH.fric[WSH.fricI] };   /* (build 337) carry: the damping length in m (FRICTION) */ if (c) { s.cr = c[0]; s.cg = c[1]; s.cb = c[2]; } this.shocks.push(s); if (this.shocks.length > 10) this.shocks.shift(); }
+  dimple(lu, lv, amt) { amt *= this.uk; const fc = (lu + this.hw) / this.cell, fr = (lv + this.hd) / this.cell, c0 = Math.floor(fc), r0 = Math.floor(fr);
     if (c0 < 0 || c0 >= this.nx - 1 || r0 < 0 || r0 >= this.nz - 1) return; this._atRest = false; const tx = fc - c0, tz = fr - r0, nx = this.nx, i = r0 * nx + c0;
     this.vy[i] -= amt * (1 - tx) * (1 - tz); this.vy[i + 1] -= amt * tx * (1 - tz); this.vy[i + nx] -= amt * (1 - tx) * tz; this.vy[i + nx + 1] -= amt * tx * tz; }
-  swirlAxis(lu, lv, du, dv, strength, radius, phase) { this._atRest = false;
+  swirlAxis(lu, lv, du, dv, strength, radius, phase) { this._atRest = false; strength *= this.uk; radius *= this.uk;
     const r2 = radius * radius, nl = Math.hypot(du, dv) || 1, fx = du / nl, fz = dv / nl, ppx = -fz, ppz = fx, pitch = .05, roll = .06, tilt = 1.3, churn = .05;
     for (let i = 0; i < this.n; i++) { const dx = this.ru[i] - lu, dz = this.rv[i] - lv, d2 = dx * dx + dz * dz; if (d2 >= r2) continue;
       const d = Math.sqrt(d2) || .01, fall = 1 - d / radius, fall2 = fall * fall, t = dx * fx + dz * fz, s = dx * ppx + dz * ppz, ph = phase + t * pitch;
@@ -249,7 +250,7 @@ class WSheet {
       this.vu[i] += -dz / d * strength * churn * fall2; this.vv[i] += dx / d * strength * churn * fall2; } }
   impactLocal(lu, lv, power, c, opt) { if (!this._cubeWall) power *= .6;   // ROBITS: cube faces at FULL strength, other sheets x .6
     const sm = opt && opt.shockMul != null ? opt.shockMul : 1; if (sm > 0) this.shock(lu, lv, power * sm, c, opt && opt.carry);
-    const rad = opt && opt.rad != null ? opt.rad : 40 + power * 10; this._atRest = false;
+    const rad = (opt && opt.rad != null ? opt.rad : 40 + power * 10) * this.uk; power *= this.uk; this._atRest = false;
     for (let i = 0; i < this.n; i++) { const dx = this.ru[i] - lu, dz = this.rv[i] - lv, d2 = dx * dx + dz * dz;
       if (d2 < rad * rad && d2 > .01) { const d = Math.sqrt(d2), f = (1 - d / rad) * power * .4; this.vu[i] += dx / d * f; this.vv[i] += dz / d * f; this.vy[i] += WARP.mode === 'REVEAL' ? f * .3 : -f * .4; } }   /* REVEAL: the crater's rim RISES (a dip would lie flat on the ground there) */
     this.beat = Math.min(1, this.beat + Math.min(.5, power * .05)); }
@@ -261,18 +262,18 @@ class WSheet {
     { const o = this.tint.slice(); this.tint.fill(0); for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) { const sc = c + dc, sr = r + dr; if (sc >= 0 && sc < nx && sr >= 0 && sr < nz) for (let q = 0; q < 3; q++) this.tint[(r * nx + c) * 3 + q] = o[(sr * nx + sc) * 3 + q]; } }
     for (const s of this.shocks) { s.u -= dc * this.cell; s.v -= dr * this.cell; } this._atRest = false; }
   // one ROBITS frame (1/60 s)
-  step(pl, pspd) { if (this._atRest && !this.shocks.length && !this._tintOn && this.beat <= .003 && !(pl && pspd > WSH.wakeMin && Math.abs(pl.y) < this.cell * 1.5 && Math.abs(pl.x) < this.hw + 24 && Math.abs(pl.z) < this.hd + 24)) return false; /* (heat pass) her standing still no longer keeps her sheet awake */
+  step(pl, pspd) { if (this._atRest && !this.shocks.length && !this._tintOn && this.beat <= .003 && !(pl && !this.far && pspd > WSH.wakeMin && Math.abs(pl.y) < this.cell * 1.5 && Math.abs(pl.x) < this.hw + 24 && Math.abs(pl.z) < this.hd + 24)) return false; /* (heat pass) her standing still no longer keeps her sheet awake */
     this._atRest = false; const dt = 1 / 60;
-    const rvM = WARP.mode === 'REVEAL'; for (let si = this.shocks.length - 1; si >= 0; si--) { const sk = this.shocks[si]; sk.r += 480 * dt; sk.life -= dt * 1.5; const band = 28;
+    const rvM = WARP.mode === 'REVEAL'; for (let si = this.shocks.length - 1; si >= 0; si--) { const sk = this.shocks[si]; sk.r += 480 * this.uk * dt; sk.life -= dt * 1.5; const band = 28 * this.uk;
       for (let i = 0; i < this.n; i++) { const dx = this.u[i] - sk.u, dz = this.v[i] - sk.v, d = Math.sqrt(dx * dx + dz * dz) || .01;
         if (Math.abs(d - sk.r) < band) { const dmp = Math.exp(-sk.r / sk.carry), f = ((band - Math.abs(d - sk.r)) / band) * sk.str * sk.life * dmp, no = Math.sin(i * 2.7 + sk.r * .08) * .4;
           this.vu[i] += ((dx / d) * Math.cos(no) - (dz / d) * Math.sin(no)) * f * dt * 16; this.vv[i] += ((dx / d) * Math.sin(no) + (dz / d) * Math.cos(no)) * f * dt * 16;
           this.vy[i] += (Math.sin(i * 1.9 + sk.r * .12) + (rvM ? 1.1 : 0)) * f * dt * 42;   /* REVEAL: the ring has a CREST (mostly up) */
           if (rvM) { const vis = (band - Math.abs(d - sk.r)) / band * Math.min(1, sk.life * 1.6) * dmp * 1.4; if (vis > this.rev[i]) this.rev[i] = Math.min(1, vis); }   /* the reveal rides the ring, dying with its friction */
           if (sk.cr != null) { const ta = Math.min(1, (band - Math.abs(d - sk.r)) / band * sk.life * 1.1); if (ta > this.tintA[i]) { this.tint[i * 3] = sk.cr; this.tint[i * 3 + 1] = sk.cg; this.tint[i * 3 + 2] = sk.cb; this.tintA[i] = ta; this._tintOn = true; } } } }
-      if (sk.life <= 0 || sk.r > 800 || sk.r > sk.carry * 3) this.shocks.splice(si, 1); }   /* the hard safety max: 3 carry lengths */
+      if (sk.life <= 0 || sk.r > 800 * this.uk || sk.r > sk.carry * 3) this.shocks.splice(si, 1); }   /* the hard safety max: 3 carry lengths */
     let near = false;
-    if (pl && Math.abs(pl.y) < this.cell * 1.5 && Math.abs(pl.x) < this.hw + 24 && Math.abs(pl.z) < this.hd + 24) { near = true;   // her running wake: in-plane only, Y stays flat
+    if (pl && !this.far && Math.abs(pl.y) < this.cell * 1.5 && Math.abs(pl.x) < this.hw + 24 && Math.abs(pl.z) < this.hd + 24) { near = true;   // her running wake: in-plane only, Y stays flat
       const tt = Math.min(pspd / 220, 1), R = 100;
       for (let i = 0; i < this.n; i++) { const dx = this.ru[i] - pl.x, dz = this.rv[i] - pl.z, d2 = dx * dx + dz * dz;
         if (d2 < R * R && d2 > .01) { const d = Math.sqrt(d2), fo = (1 - d / R) * (1 - d / R); this.vu[i] += dx / d * fo * (.15 + tt * .2); this.vv[i] += dz / d * fo * (.15 + tt * .2); this.vy[i] = 0; } } }
@@ -291,11 +292,11 @@ class WSheet {
     if (busy) this._sleep = 0; else if ((this._sleep = (this._sleep || 0) + 1) > 2) this._atRest = true;
     this._dirty = true; return true; }
   // a LOCAL reveal: nodes within R (units) of (lu, lv) shown, a steep edge (full to .55 R, nothing past R)
-  revStamp(lu, lv, R, amt = 1) { R *= WSH.revK; if (R <= 0) return; this._atRest = false; const c0 = Math.max(1, Math.ceil((lu - R + this.hw) / this.cell)), c1 = Math.min(this.nx - 2, Math.floor((lu + R + this.hw) / this.cell)), r0 = Math.max(1, Math.ceil((lv - R + this.hd) / this.cell)), r1 = Math.min(this.nz - 2, Math.floor((lv + R + this.hd) / this.cell));
+  revStamp(lu, lv, R, amt = 1) { R *= WSH.revK * this.uk; if (this.far) R = Math.max(R, 24);   /* never thinner than ~1.5 coarse cells */ if (R <= 0) return; this._atRest = false; const c0 = Math.max(1, Math.ceil((lu - R + this.hw) / this.cell)), c1 = Math.min(this.nx - 2, Math.floor((lu + R + this.hw) / this.cell)), r0 = Math.max(1, Math.ceil((lv - R + this.hd) / this.cell)), r1 = Math.min(this.nz - 2, Math.floor((lv + R + this.hd) / this.cell));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * this.nx + c, d = Math.hypot(this.ru[i] - lu, this.rv[i] - lv) / R; if (d >= 1) continue; const f = amt * (d < .55 ? 1 : 1 - (d - .55) / .45); if (f > this.rev[i]) this.rev[i] = f; } }
   // THE BARREL SWELL (build 336, his: "the projectiles were the size of a barrel, and that barrel makes a swell around it"): a moving bulge round a projectile's
   // path -- the lines bow OUT from the line of flight and UP under it, and relax behind it (a wake). dir (du, dv) in the sheet's plane; R, k, ky in its units
-  swell(lu, lv, du, dv, R, k, ky) { this._atRest = false; const nl = Math.hypot(du, dv) || 1, fx = du / nl, fz = dv / nl;
+  swell(lu, lv, du, dv, R, k, ky) { this._atRest = false; R *= this.uk; k *= this.uk; ky *= this.uk; if (this.far) R = Math.max(R, 24); const nl = Math.hypot(du, dv) || 1, fx = du / nl, fz = dv / nl;
     const c0 = Math.max(1, Math.ceil((lu - R + this.hw) / this.cell)), c1 = Math.min(this.nx - 2, Math.floor((lu + R + this.hw) / this.cell)), r0 = Math.max(1, Math.ceil((lv - R + this.hd) / this.cell)), r1 = Math.min(this.nz - 2, Math.floor((lv + R + this.hd) / this.cell));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * this.nx + c, dx = this.ru[i] - lu, dz = this.rv[i] - lv, d = Math.hypot(dx, dz); if (d >= R) continue;
       const fall = 1 - d / R, f2 = fall * fall, side = dx * -fz + dz * fx, sg = side >= 0 ? 1 : -1;   /* perpendicular to the flight: pushed to its own side */
@@ -308,7 +309,7 @@ class WSheet {
       if (P) { let d; if (row) d = act[r * nx + Math.max(0, c - 1)] | act[i0] | act[i1] | act[r * nx + Math.min(nx - 1, c + 2)]; else d = act[Math.max(0, r - 1) * nx + c] | act[i0] | act[i1] | act[Math.min(nz - 1, r + 2) * nx + c];
         if (!d && this._tintOn && (this.tintA[i0] > .01 || this.tintA[i1] > .01)) d = 1; if (!d) { vi += SD * 2; continue; } }
       const d0 = Math.hypot(U[i0] - this.ru[i0], V[i0] - this.rv[i0], Y[i0] * 1.5), d1 = Math.hypot(U[i1] - this.ru[i1], V[i1] - this.rv[i1], Y[i1] * 1.5), d = (d0 + d1) * .5;
-      const cl = this._col(d), glow = d > 8 ? Math.min(d / 16, 1) : 0; let a = cl[3] * (1 + glow * 1.2); if (this._rv) a *= Math.min(1.6, (this.rev[i0] + this.rev[i1]) * 1.1);   /* REVEAL: the shown lines read brighter than the resting lattice */ if (this._radMul) a *= (this._radMul[i0] + this._radMul[i1]) * .5;
+      const cl = this._col(d), dm = d / this.uk, glow = dm > 8 ? Math.min(dm / 16, 1) : 0; let a = cl[3] * (1 + glow * 1.2); if (this._rv) a *= Math.min(1.6, (this.rev[i0] + this.rev[i1]) * 1.1);   /* REVEAL: the shown lines read brighter than the resting lattice */ if (this._radMul) a *= (this._radMul[i0] + this._radMul[i1]) * .5;
       let R = cl[0] / 255, G = cl[1] / 255, Bc = cl[2] / 255;
       if (this._tintOn) { const ta = (this.tintA[i0] + this.tintA[i1]) * .5; if (ta > .01) { const w = Math.min(1, ta * 2.8), T = this.tint; R = R * (1 - w) + (T[i0 * 3] + T[i1 * 3]) * .5 * w; G = G * (1 - w) + (T[i0 * 3 + 1] + T[i1 * 3 + 1]) * .5 * w; Bc = Bc * (1 - w) + (T[i0 * 3 + 2] + T[i1 * 3 + 2]) * .5 * w; } }
       const rf = R * B * a, gf = G * B * a, bf = Bc * B * a; let pu = U[i0], pv = V[i0], py = Y[i0];
@@ -327,20 +328,29 @@ class WSheet {
 function wsGround() { if (WSH.ground) return WSH.ground; const S = WSH.ground = new WSheet({ cols: WSH.n, rows: WSH.n, radial: .72, fill: true }); S.ci = null; WSH.list.push(S); return S; }
 function wsCube() { if (WSH.cube || !CZ.on || !CZ.built) return WSH.cube; WSH.cube = CZFR.map(F => { const S = new WSheet({ cols: WSH.cN, rows: WSH.cN, cubeWall: true, flipY: true });
     S.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.tx, F.n, F.tz)); czWorld(F, 0, .04, 0, S.group.position); S.group.updateMatrixWorld(true); WSH.list.push(S); return S; }); return WSH.cube; }
-function wsOff() { for (const S of WSH.list) S.dispose(); WSH.list.length = 0; WSH.ground = null; WSH.cube = null; warpU().uWsD.value = 0; warpU().uWsF.value.w = 0; warpU().uWsRO.value.w = 0; }
+// THE FAR TIER (build 338, his: "a rocket makes the grid go maybe 30 feet, then it just stops... it should go as long as the rocket goes"): what limited
+// it was the ground sheet itself -- 48 x 48 one-metre cells round her (+-23 m, fading from 17 m). REVEAL hides it at rest, so a COARSE second sheet
+// (48 x 48 four-metre cells, ~190 m across, following her by whole cells) carries every kick further out; it steps aside inside the fine one.
+// REVEAL only (in MIX / SHEET its resting lattice would double the board); asleep and drawn empty when nothing is happening
+function wsFar(on) { if (!on) { if (WSH.far) { WSH.far.dispose(); WSH.list.splice(WSH.list.indexOf(WSH.far), 1); WSH.far = null; } return null; }
+  if (!WSH.far) { const S = WSH.far = new WSheet({ cols: 48, rows: 48, cellM: 4, radial: .9, hole: 17 }); S.far = true; S.ci = null; WSH.list.push(S); } return WSH.far; }
+function wsOff() { for (const S of WSH.list) S.dispose(); WSH.list.length = 0; WSH.ground = null; WSH.cube = null; WSH.far = null; warpU().uWsD.value = 0; warpU().uWsF.value.w = 0; warpU().uWsRO.value.w = 0; }
 function herW(o = new THREE.Vector3()) { return GF.local ? gfW(player.pos, o) : o.copy(player.pos); }
 // the feeders: every sheet within reach (ROBITS gridSheetsBlast / gridSheetWake / gridSheetsTint / the swirl), world points in, ROBITS units inside
 // the projectile styles (m: R swell radius, rv reveal tube, h the height it still reaches the sheet from; k / ky the in-plane / lift kicks per frame)
 const WSW = { pistol: { R: 1.4, rv: 1.8, h: 2.6, k: 5, ky: 11, dim: 2.6 }, auto: { R: 1.1, rv: 1.4, h: 2.4, k: 3, ky: 7, dim: 1.6 },   /* (build 337, his: "they should go UP off the plane a little") ky: the lift */
   rifle: { R: 1.2, rv: 2.4, h: 3, k: 8, ky: 15, dim: 4.2 }, rocket: { R: 2.6, rv: 3.2, h: 4, k: 3.5, ky: 9, dim: 1.6, g: 1 }, seeker: { R: 1.8, rv: 2.2, h: 3.5, k: 2, ky: 5, dim: .9, g: .55 } };
-function wsBlast(p, power, reach, c, opt) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) >= reach || Math.abs(L.x) > S.hw + reach || Math.abs(L.z) > S.hd + reach) continue;
+function wsBlast(p, power, reach0, c, opt) { for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(p), reach = reach0 * S.uk; if (Math.abs(L.y) >= reach || Math.abs(L.x) > S.hw + reach || Math.abs(L.z) > S.hd + reach) continue;
   const fo = 1 - Math.abs(L.y) / reach; if (fo > .02) { S.impactLocal(Math.max(-S.hw, Math.min(S.hw, L.x)), Math.max(-S.hd, Math.min(S.hd, L.z)), power * fo, c, opt); if (opt && opt.rv) S.revStamp(L.x, L.z, opt.rv * 16, fo); } } }
-function wsWake(p, amt, c, tintR = 20, tintA = .5) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) < S.cell * 1.4 && Math.abs(L.x) < S.hw && Math.abs(L.z) < S.hd) { S.dimple(L.x, L.z, amt); if (c) S.tintLocal(L.x, L.z, tintR, c, tintA); } } }
-function wsSwirl(p, dir, strength, radius, phase, c) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) >= radius || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
-  const lx = L.x, lz = L.z, D = _wsV.copy(dir).applyQuaternion(_wsQ.copy(S.group.quaternion).invert()), fo = 1 - Math.abs(L.y) / radius; S.swirlAxis(lx, lz, D.x, D.z, strength * fo, radius, phase); if (c) S.tintLocal(lx, lz, radius * .5, c, .45 * fo); } }
+function wsWake(p, amt, c, tintR = 20, tintA = .5) { for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(p); if (Math.abs(L.y) < S.cell * 1.4 * S.uk && Math.abs(L.x) < S.hw && Math.abs(L.z) < S.hd) { S.dimple(L.x, L.z, amt); if (c) S.tintLocal(L.x, L.z, tintR, c, tintA); } } }
+function wsSwirl(p, dir, strength, radius, phase, c) { for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(p), ru = radius * S.uk; if (Math.abs(L.y) >= ru || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
+  const lx = L.x, lz = L.z, D = _wsV.copy(dir).applyQuaternion(_wsQ.copy(S.group.quaternion).invert()), fo = 1 - Math.abs(L.y) / ru; S.swirlAxis(lx, lz, D.x, D.z, strength * fo, radius, phase); if (c) S.tintLocal(lx, lz, radius * .5, c, .45 * fo); } }
 function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.cube && WARP.mode !== 'REVEAL' ? 1.6 : 0;   /* REVEAL keeps the cube's painted faces (no dark face, no depth push) */
   { const ci = Math.round(player.pos.x), cj = Math.round(player.pos.z); if ((GF.kind === 'flat' || !CZ.on) && !voxDeep()) { /* (build 278) no line sheet on the voxel planet: its blocks are the grid (02b) */ if (G.ci !== null && (ci !== G.ci || cj !== G.cj)) { if (Math.abs(ci - G.ci) < G.nx && Math.abs(cj - G.cj) < G.nz) G.scroll(ci - G.ci, cj - G.cj); else G._full = true; G._full = true; }
     G.ci = ci; G.cj = cj; G.group.position.set(ci, ground.position.y + .03, cj); G.group.updateMatrixWorld(true); G.group.visible = true; if (G.fill) G.fill.visible = WSH.fillOn; } else G.group.visible = false; }
+  { const F = wsFar(WARP.mode === 'REVEAL' && G.group.visible); if (F) { const ci = Math.round(player.pos.x / 4), cj = Math.round(player.pos.z / 4);
+      if (F.ci !== null && (ci !== F.ci || cj !== F.cj)) { if (Math.abs(ci - F.ci) < F.nx && Math.abs(cj - F.cj) < F.nz) F.scroll(ci - F.ci, cj - F.cj); F._full = true; }
+      F.ci = ci; F.cj = cj; F.group.position.set(ci * 4, ground.position.y + .02, cj * 4); F.group.updateMatrixWorld(true); } }
   const U = warpU(); U.uWsC.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .62, G.hw / 16 * .92); const rvm = WARP.mode === 'REVEAL'; U.uWsF.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .86, G.group.visible && WSH.fillOn && !rvm ? 1 : 0);
   U.uWsR.value = G.revTex; U.uWsRO.value.set(G.group.position.x - G.hw / 16, G.group.position.z - G.hd / 16, 1 / (2 * G.hw / 16), 0);   /* (build 322, his: "the dark side pokes through") REVEAL never opens the ground */
   if (G.fill) G.fill.visible = WSH.fillOn && !rvm;   /* ...and draws no dark fill: only its lines, on the real ground */
@@ -356,8 +366,8 @@ function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.c
     const col = hexRGB(rk ? (B.hm ? 0xff5ac8 : WPRO.rocket.c) : B.col != null ? B.col : B._wk.c);
     if (rk) { B._wa = (B._wa || 0) + dt; wsSwirl(B.m.position, B.v, .32 * st.g * WARP.gain, 52 * st.g, B._wa * 14, col); }
     wsWake(B.m.position, WARP.mode === 'REVEAL' ? 0 : st.dim * k, col, 20, ((B._wt = (B._wt || 0) + 1) & 1) ? .5 : 0);
-    for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(B.m.position); if (L.y >= st.h * 16 || L.y < -16 || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
-      const fo = 1 - Math.max(0, L.y) / (st.h * 16), lx = L.x, lz = L.z, D = _wsV.copy(B.v).applyQuaternion(_wsQ.copy(S.group.quaternion).invert());
+    for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(B.m.position); if (L.y >= st.h * 16 * S.uk || L.y < -16 * S.uk || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
+      const fo = 1 - Math.max(0, L.y) / (st.h * 16 * S.uk), lx = L.x, lz = L.z, D = _wsV.copy(B.v).applyQuaternion(_wsQ.copy(S.group.quaternion).invert());
       S.swell(lx, lz, D.x, D.z, st.R * 16, st.k * k * fo, st.ky * k * fo); S.revStamp(lx, lz, st.rv * 16, fo); } }
   // (heat pass) the cube face on the FAR side of the planet (camera beyond the centre, away from it, as the block shards: 01 shardFaces) is behind the
   // cube body: its sheet is hidden, not stepped, not rebuilt -- it wakes the moment the camera comes round
@@ -454,4 +464,4 @@ setTimeout(() => {
     ab.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = AIRS.findIndex(v => v > WARP.air + 1e-3); WARP.air = AIRS[i < 0 ? 0 : i]; try { localStorage.setItem('jax.airk', WARP.air); } catch (er) {} albl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(ab, row.firstChild);
     const nb = document.createElement('button'); boardSet.lbl = () => nb.textContent = 'NEON BOARD ' + (NBOARD.on ? 'ON' : 'OFF'); boardSet.lbl();
     nb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); boardSet(!NBOARD.on); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(nb, row.firstChild); }
-  if (window.JAX) window.JAX.warp = { WARP, WSH, slam: (x, y, z, k) => warpSlam(new THREE.Vector3(x, y, z), k), set: warpSet, board: boardSet, NBOARD, WGF, get WCF() { return WCF; }, hit: (x, y, z) => warpHit(new THREE.Vector3(x, y, z)), blast: (x, y, z, R, pw, fx, snd, launch) => warpBlast(new THREE.Vector3(x, y, z), R, pw, fx, snd, launch), suck: (x, y, z, R, k) => warpSuck(new THREE.Vector3(x, y, z), R, k) }; }, 0);
+  if (window.JAX) window.JAX.warp = { rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), WARP, WSH, slam: (x, y, z, k) => warpSlam(new THREE.Vector3(x, y, z), k), set: warpSet, board: boardSet, NBOARD, WGF, get WCF() { return WCF; }, hit: (x, y, z) => warpHit(new THREE.Vector3(x, y, z)), blast: (x, y, z, R, pw, fx, snd, launch) => warpBlast(new THREE.Vector3(x, y, z), R, pw, fx, snd, launch), suck: (x, y, z, R, k) => warpSuck(new THREE.Vector3(x, y, z), R, k) }; }, 0);
