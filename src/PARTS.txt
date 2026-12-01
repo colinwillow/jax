@@ -16,6 +16,7 @@
 05h_puzzle
 06_audio_input
 07_player
+07b_wallrun
 08_select
 09_combat
 10_update

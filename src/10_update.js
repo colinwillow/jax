@@ -81,6 +81,7 @@ function update(dt) {
   P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow ? MV.face : MV.faceRun) * dt));
 
   // jump / double jump (a flip) / roll
+  if (input.jump && P.wr && wrKick()) input.jump = false; /* (build 256) on a wall: the jump is the KICK-OFF (07b_wallrun) */
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
@@ -169,7 +170,7 @@ function update(dt) {
   }
   if (P.mel) meleeVel(dt);
   P.blastT -= dt;
-  P.vel.y -= GRAV * dt * gravMul(P.vel.y < 0 && !JET.on ? MV.fallK : 1); // (build 244) gravMul: the world's strength (the cube floats), FLAT exactly as before
+  if (!wrTick(dt)) P.vel.y -= GRAV * dt * gravMul(P.vel.y < 0 && !JET.on ? MV.fallK : 1); // (build 244) gravMul: the world's strength (the cube floats), FLAT exactly as before
   // THE AIR HANG (build 156, his: "in Korajin, charging an attack or shooting the bow in the air he floats -- still falling, just much slower...
   // little boosters on the bottom of her shoes"): in the air, while she AIMS / SHOOTS or is mid-swing, her fall is capped at HOVER.fall m/s
   // (eased in, a rise is never cut) for HOVER.budget s per airtime -- a hang, not flight. Her BOOT JETS fire under her feet while it holds,
@@ -191,8 +192,8 @@ function update(dt) {
   // move, one axis at a time
   const wasGrounded = P.grounded;
   P.grounded = false;
-  if (moveAxis('x', P.vel.x * dt)) P.vel.x = 0;
-  if (moveAxis('z', P.vel.z * dt)) P.vel.z = 0;
+  if (moveAxis('x', P.vel.x * dt)) { wrHit('x', P.vel.x, wasGrounded); P.vel.x = 0; } /* (build 256) wrHit: a face hit at speed starts a WALL RUN */
+  if (moveAxis('z', P.vel.z * dt)) { wrHit('z', P.vel.z, wasGrounded); P.vel.z = 0; }
   if (P.pos.y + P.vel.y * dt <= 0 && !voxDeep()) { P.pos.y = 0; /* (build 252) voxDeep: on the voxel planet the grid is the floor, she can dig below the face (02b) */ if (P.vel.y < 0) { P.vel.y = 0; P.grounded = true; } }
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
@@ -317,8 +318,9 @@ function update(dt) {
       P.kd.res = damp(P.kd.res, 0, 11, dt);
     }
   }
+  wrPose(); /* (build 256) on a wall: the body leans off it */
   const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
-  const sp = clamp(hv.length() / RUN, 0, 1);
+  const sp = P.wr ? 1 : clamp(hv.length() / RUN, 0, 1); /* on a wall: the run cycle at full stride */
   // velocity in his own frame: x = his left, y = his forward
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
@@ -622,12 +624,12 @@ lookSet(LOOK.mode);
 { const toast = document.getElementById('toast'); let tT = 0;
   const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toast.classList.remove('on'), 1600); };
   const card = document.getElementById('settings'), vol = document.getElementById('setvol');
-  const sync = () => { const cur = { rstep: ROBOT.stepped ? '1' : '0', sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
+  const sync = () => { const cur = { wallrun: WR.on ? '1' : '0', rstep: ROBOT.stepped ? '1' : '0', sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
     for (const b of card.querySelectorAll('[data-s]')) b.classList.toggle('on', cur[b.dataset.s] === b.dataset.v); vol.value = VOL; };
   for (const b of document.querySelectorAll('#selmenu [data-m]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2);
     const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'cube') location.href = './index.html?zone=cube'; /* (build 193) the cube planet prototype */ else if (m === 'extras') location.href = './kit.html'; });
   for (const b of card.querySelectorAll('[data-s]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.05, 1.15);
-    const v = b.dataset.v; ({ rstep: () => { ROBOT.stepped = v === '1'; try { localStorage.setItem('jax.rstep', v); } catch (e) {} }, sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
+    const v = b.dataset.v; ({ wallrun: () => wrSetOn(v === '1'), rstep: () => { ROBOT.stepped = v === '1'; try { localStorage.setItem('jax.rstep', v); } catch (e) {} }, sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
   vol.addEventListener('input', () => setVol(+vol.value));
   document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on

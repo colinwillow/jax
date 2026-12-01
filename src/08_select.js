@@ -81,7 +81,7 @@ function animate(dt, moveLocal, speed01) {
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
   else if (!P.grounded && P.jumpT < AIR.jumpFor) { over = 'jump'; overT = P.jumpT + .05; }
-  else if (!P.grounded && P.air > .12) over = 'float';
+  else if (!P.grounded && P.air > .12 && !P.wr) over = 'float'; /* (build 256) on a wall she RUNS (07b_wallrun) */
   else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
   // he is aiming or has just shot
