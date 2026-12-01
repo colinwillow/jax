@@ -308,7 +308,7 @@ function blockPaint(M, key) { const prev = M.onBeforeCompile; /* (build 185) a f
       { vec2 o = vec2(mod(vBT, 2.), 1. - floor(vBT / 2.)) * .5; vec3 t = texture2D(uBlk, o + .008 + clamp(vBU, 0., 1.) * .484).rgb;
         diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }`); };
   M.customProgramCacheKey = () => key; }
-blockPaint(cellMat, 'blockpaint1');
+blockPaint(cellMat, 'blockpaint1'); cellRot(cellMat);
 const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
 cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
 cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -427,7 +427,7 @@ function famMesh(name) {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3000 * 3), 3);
     m.userData.by = []; scene.add(m); return FAM[name] = m; }
   const M = kitMats(), mat = { stone: M.stone, moss: M.stoneMoss, tile: M.tile, orange: M.orange }[name] || M.stone;
-  glowPatch(mat, { cells: 1 });
+  glowPatch(mat, { cells: 1 }); cellRot(mat);
   const m = new THREE.InstancedMesh(KITCELL, mat, 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; // 12 tris; the edges round in the look shader (bevTag), like the old bricks
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
   m.userData.by = []; scene.add(m); return FAM[name] = m;
@@ -442,6 +442,19 @@ const GLOW = { cellK: 0 };
 // keep their own painted families with darker grout at each cell's edges; the glow lives on GLOW CRATES (CRATE below): real little
 // crates -- body, chunky corner caps, glowing LINE geometry -- mixed into the structures as a family of their own.
 const GLOWPAT = '';
+// QUARTER TURNS (build 204, his: "randomize by 90 degrees the mapping of textures to those blocks -- not true randomness but various rotations"):
+// every face of every painted block cell turns its texture 0 / 90 / 180 / 270 degrees, picked by a hash of the cell + the face, so a wall of the
+// same painted block stops repeating. Stable (the same cell always turns the same way, through a rebuild). Applied LAST in the patch chain:
+// the face uv every patch reads (map, the atlas tile, the glow edge) becomes cUv. Not on the PJ neon styles: their trim bands must run unbroken.
+function cellRot(m) { if (!m || m.userData.rotP) return; m.userData.rotP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `vec2 cUv = uv;
+      #ifdef USE_INSTANCING
+      { vec3 cc = floor(instanceMatrix[3].xyz * 2.) + normal * 3.17; float h = fract(sin(dot(cc, vec3(12.9898, 78.233, 37.719))) * 43758.5453); float q = floor(h * 4.);
+        cUv -= .5; cUv = q < 1. ? cUv : q < 2. ? vec2(-cUv.y, cUv.x) : q < 3. ? -cUv : vec2(cUv.y, -cUv.x); cUv += .5; }
+      #endif
+      ` + THREE.ShaderChunk.uv_vertex.replace(/\buv\b|\b\w*MAP_UV\b/g, 'cUv')).replace(/= uv;/g, '= cUv;'); };
+  m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + '|rot1'; }
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
