@@ -608,7 +608,7 @@ renderer.setAnimationLoop(() => {
   const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
   const hs = HST.t > 0; HST.t -= dt; update(DBG.dt || (hs ? dt * .05 : dt));
   if (DBG.camHook) DBG.camHook(camera, player);
-  if (selecting) { updateStage(dt); lookRender(stage, dt); } else lookRender(scene, dt);
+  if (selecting) { updateStage(dt); lookRender(stage, dt); } else { shardFaces(camera); lookRender(scene, dt); } /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now;
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state

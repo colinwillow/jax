@@ -319,14 +319,26 @@ const FAM = { base: cellMesh }; cellMesh.userData.by = [];
 // 32 m chunk square (SHARD.size): one instanced mesh per family per square, its bounding sphere grown as cells land (plus the drop-in
 // height), so a square off screen or outside the shadow box is skipped. Shards start small and double when full (an upload is the
 // whole buffer, so small buffers are cheaper too). FAM keeps each family's template: famMesh(name) still gives its geometry + material.
-const SHARD = { size: 32, cap0: 256, fall: 27 };
+const SHARD = { size: 32, cap0: 256, fall: 27, farK: 1.1 };
 const SHARDS = new Map(); // 'fam|cx|cz' -> InstancedMesh
 const _sv = new THREE.Vector3();
 function shardMake(T, cap) { const m = new THREE.InstancedMesh(T.geometry, T.material, cap); m.count = 0; m.castShadow = m.receiveShadow = true; m.visible = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.userData.by = []; return m; }
-function shardOf(c) { const cx = Math.round((c.i + .5) * CELL / SHARD.size), cz = Math.round((c.k + .5) * CELL / SHARD.size), K = c.fam + '|' + cx + '|' + cz;
-  let M = SHARDS.get(K); if (!M) { M = shardMake(famMesh(c.fam), SHARD.cap0); M.userData.box = new THREE.Box3(); M.boundingSphere = new THREE.Sphere(); M.userData.sk = K; SHARDS.set(K, M); scene.add(M); }
+// ON THE CUBE PLANET (05e, ?zone=cube) a cell's shard is its FACE (the dominant axis from the cube's centre), not its x/z square -- the top and the bottom
+// face no longer share one mesh, so a face out of view is skipped and the face on the far side of the cube is hidden (shardFaces, every frame)
+function shardFace(c) { let Z = null; try { Z = CZ.on ? CZ : null; } catch (e) { return -1; } if (!Z) return -1;
+  const x = (c.i + .5) * CELL - Z.c.x, y = (c.j + .5) * CELL - Z.c.y, z = (c.k + .5) * CELL - Z.c.z, ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+  if (Math.max(ax, ay, az) > Z.h + 16) return -1; return ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5); }
+const SHFN = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+function shardOf(c) { const f = shardFace(c), cx = Math.round((c.i + .5) * CELL / SHARD.size), cz = Math.round((c.k + .5) * CELL / SHARD.size), K = c.fam + '|' + (f >= 0 ? 'face' + f : cx + '|' + cz);
+  let M = SHARDS.get(K); if (!M) { M = shardMake(famMesh(c.fam), SHARD.cap0); M.userData.box = new THREE.Box3(); M.boundingSphere = new THREE.Sphere(); M.userData.sk = K; M.userData.face = f; SHARDS.set(K, M); scene.add(M); }
   return M; }
+// the face on the FAR side: the camera more than SHARD.farK x the half-size beyond the cube's centre, away from that face's side -> the whole face is
+// behind the cube body (its blocks are a few metres tall, the cube 40 m), so its shards are not drawn (frustum culling would still pass them)
+const _shc = new THREE.Vector3();
+function shardFaces(cam) { let Z = null; try { Z = CZ.on && CZ.built ? CZ : null; } catch (e) { return; } if (!Z) return; _shc.copy(cam.position).sub(Z.c);
+  for (const M of SHARDS.values()) { const f = M.userData.face; if (f === undefined || f < 0) continue; const n = SHFN[f], d = _shc.x * n[0] + _shc.y * n[1] + _shc.z * n[2];
+    M.visible = M.count > 0 && d > -Z.h * SHARD.farK; } }
 function shardGrow(M, cap) { const N = shardMake(M, Math.min(cap, M.instanceMatrix.count * 2)); if (N.instanceMatrix.count <= M.instanceMatrix.count) { N.dispose(); return null; }
   N.instanceMatrix.array.set(M.instanceMatrix.array); N.instanceColor.array.set(M.instanceColor.array); N.count = M.count; N.visible = M.visible;
   N.userData.by = M.userData.by; N.userData.box = M.userData.box; N.userData.sk = M.userData.sk; N.boundingSphere = M.boundingSphere;
@@ -538,7 +550,7 @@ function showCell(c) {
   if (c.idx >= 0) return; let M = c.m = shardOf(c); const cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000;
   if (M.count >= M.instanceMatrix.count && !(M = c.m = shardGrow(M, cap))) { c.m = shardOf(c); return; }
   { const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL, b = M.userData.box; if (!b.containsPoint(_sv.set(x, y, z))) { // the square's bounds: cell + drop-in height
-      b.expandByPoint(_sv.set(x - CELL, y - CELL, z - CELL)); b.expandByPoint(_sv.set(x + CELL, y + CELL + SHARD.fall, z + CELL)); b.getBoundingSphere(M.boundingSphere); } }
+      b.expandByPoint(_sv.set(x - CELL, y - CELL, z - CELL)); b.expandByPoint(_sv.set(x + CELL, y + CELL + (M.userData.face >= 0 ? 0 : SHARD.fall), z + CELL)); b.getBoundingSphere(M.boundingSphere); } }
   M.visible = true;
   const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
   _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
