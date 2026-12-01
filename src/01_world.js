@@ -309,16 +309,29 @@ function blockPaint(M, key) { const prev = M.onBeforeCompile; /* (build 185) a f
         diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }`); };
   M.customProgramCacheKey = () => key; }
 blockPaint(cellMat, 'blockpaint1'); cellRot(cellMat);
-const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, MAXCELLS);
-cellMesh.castShadow = cellMesh.receiveShadow = true; cellMesh.count = 0;
-cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-cellMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXCELLS * 3), 3);
-cellMesh.frustumCulled = false;
-scene.add(cellMesh);
+const cellMesh = new THREE.InstancedMesh(cellGeo, cellMat, 1); cellMesh.count = 0; // the family's TEMPLATE (geometry + material); the drawn meshes are its SHARDS
 // CELL FAMILIES (build 63): the old flat-coloured bricks are family 'base' (cellMesh, coloured per instance); the KIT's bricks are families
 // of their own -- the kit's chamfered painted .5 m cell, one instanced mesh (one draw) per family. A cell remembers its family; blasts,
 // collapse, debris, the rebuild rain all treat every family alike.
 const FAM = { base: cellMesh }; cellMesh.userData.by = [];
+// PER-CHUNK SHARDS (frame-rate pass, his: "draws and tris seem to be dragging"): a family used to be ONE instanced mesh holding every loaded
+// cell with frustumCulled = false -- all ~21k cells (~260k tris) drew every frame, even the chunks behind her. Now each family is split per
+// 32 m chunk square (SHARD.size): one instanced mesh per family per square, its bounding sphere grown as cells land (plus the drop-in
+// height), so a square off screen or outside the shadow box is skipped. Shards start small and double when full (an upload is the
+// whole buffer, so small buffers are cheaper too). FAM keeps each family's template: famMesh(name) still gives its geometry + material.
+const SHARD = { size: 32, cap0: 256, fall: 27 };
+const SHARDS = new Map(); // 'fam|cx|cz' -> InstancedMesh
+const _sv = new THREE.Vector3();
+function shardMake(T, cap) { const m = new THREE.InstancedMesh(T.geometry, T.material, cap); m.count = 0; m.castShadow = m.receiveShadow = true; m.visible = false;
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.userData.by = []; return m; }
+function shardOf(c) { const cx = Math.round((c.i + .5) * CELL / SHARD.size), cz = Math.round((c.k + .5) * CELL / SHARD.size), K = c.fam + '|' + cx + '|' + cz;
+  let M = SHARDS.get(K); if (!M) { M = shardMake(famMesh(c.fam), SHARD.cap0); M.userData.box = new THREE.Box3(); M.boundingSphere = new THREE.Sphere(); M.userData.sk = K; SHARDS.set(K, M); scene.add(M); }
+  return M; }
+function shardGrow(M, cap) { const N = shardMake(M, Math.min(cap, M.instanceMatrix.count * 2)); if (N.instanceMatrix.count <= M.instanceMatrix.count) { N.dispose(); return null; }
+  N.instanceMatrix.array.set(M.instanceMatrix.array); N.instanceColor.array.set(M.instanceColor.array); N.count = M.count; N.visible = M.visible;
+  N.userData.by = M.userData.by; N.userData.box = M.userData.box; N.userData.sk = M.userData.sk; N.boundingSphere = M.boundingSphere;
+  for (const c of N.userData.by) if (c) c.m = N;
+  N.userData.cs0 = M.userData.cs0; N.castShadow = M.castShadow; scene.remove(M); M.dispose(); scene.add(N); SHARDS.set(N.userData.sk, N); return N; }
 // ---------------------------------------------------------------- GLOW CRATES (build 86, his four: images/reference/cyber_blocks_4.png)
 // One .5 m cell = one crate, built as GEOMETRY, no texture mapping: a dark metal body, eight chunky corner caps standing proud of it, and
 // the glow as LINES -- thin flat strips 2 mm off the faces (2 tris each) in an unlit HDR material. Four designs from his sheet:
@@ -420,17 +433,12 @@ function pjMat(style) {
 }
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
-  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name.slice(2)), 14000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; /* (build 158) MEGA needs room */
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(14000 * 3), 3);
-    m.userData.by = []; scene.add(m); return FAM[name] = m; }
-  if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 3000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3000 * 3), 3);
-    m.userData.by = []; scene.add(m); return FAM[name] = m; }
+  /* the family TEMPLATES: geometry + material only (capacity 1, never in the scene); the drawn meshes are the per-chunk SHARDS (shardOf) */
+  if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name.slice(2)), 1); m.count = 0; m.userData.by = []; return FAM[name] = m; }
+  if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 1); m.count = 0; m.userData.by = []; return FAM[name] = m; }
   const M = kitMats(), mat = { stone: M.stone, moss: M.stoneMoss, tile: M.tile, orange: M.orange }[name] || M.stone;
   glowPatch(mat, { cells: 1 }); cellRot(mat);
-  const m = new THREE.InstancedMesh(KITCELL, mat, 6000); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; // 12 tris; the edges round in the look shader (bevTag), like the old bricks
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(6000 * 3), 3);
-  m.userData.by = []; scene.add(m); return FAM[name] = m;
+  const m = new THREE.InstancedMesh(KITCELL, mat, 1); m.count = 0; m.userData.by = []; return FAM[name] = m; // 12 tris; the edges round in the look shader (bevTag), like the old bricks
 }
 // ---------------------------------------------------------------- GLOW ACCENTS (his, build 70: "what made Korajin look nice at evening and
 // night was glowing materials... ~20% of each thing has an intentional part that glows"). glowPatch reads a material's OWN painted colour:
@@ -478,7 +486,7 @@ function glowPatch(m, o) {
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
 const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f, pj9: 0x6a4a66, pj10: 0x8a6a20 }; // debris / rain colour per family
-function cellsDirty() { for (const k in FAM) { FAM[k].instanceMatrix.needsUpdate = true; if (FAM[k].instanceColor) FAM[k].instanceColor.needsUpdate = true; } }
+function cellsDirty() { for (const M of SHARDS.values()) { M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; } }
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell
 const structs = new Map();      // structure id -> Set(key)
@@ -521,7 +529,11 @@ const REMOVED = []; // cells removed since the last collapse check (build 95)
 const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const CULL = { on: true, hidden: 0 };
 function showCell(c) {
-  if (c.idx >= 0) return; const M = c.m, cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000; if (M.count >= cap) return;
+  if (c.idx >= 0) return; let M = c.m = shardOf(c); const cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000;
+  if (M.count >= M.instanceMatrix.count && !(M = c.m = shardGrow(M, cap))) { c.m = shardOf(c); return; }
+  { const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL, b = M.userData.box; if (!b.containsPoint(_sv.set(x, y, z))) { // the square's bounds: cell + drop-in height
+      b.expandByPoint(_sv.set(x - CELL, y - CELL, z - CELL)); b.expandByPoint(_sv.set(x + CELL, y + CELL + SHARD.fall, z + CELL)); b.getBoundingSphere(M.boundingSphere); } }
+  M.visible = true;
   const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
   _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
   if (c.fam === 'base') _c.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
@@ -535,7 +547,7 @@ function hideCell(c) {
     M.getColorAt(last, _c); M.setColorAt(c.idx, _c);
     o.idx = c.idx; by[c.idx] = o; if (M === cellMesh) byIndex[c.idx] = o;
   }
-  by[last] = undefined; if (M === cellMesh) byIndex[last] = undefined; M.count = last; c.idx = -1;
+  by[last] = undefined; if (M === cellMesh) byIndex[last] = undefined; M.count = last; c.idx = -1; if (!last) M.visible = false;
   M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
 }
 function cullCell(c) { if (!CULL.on || c.idx < 0) return; for (const [a, b, d] of NB6) if (!cells.has(key(c.i + a, c.j + b, c.k + d))) return; hideCell(c); }
@@ -582,7 +594,7 @@ function addBarrel(x, z, y = 0) {
 
 function buildLevel() {
   // clear
-  cells.clear(); structs.clear(); byIndex.length = 0; for (const k in FAM) { FAM[k].count = 0; FAM[k].userData.by.length = 0; } nextSid = 1;
+  cells.clear(); structs.clear(); byIndex.length = 0; for (const M of SHARDS.values()) { M.count = 0; M.userData.by.length = 0; M.visible = false; M.userData.box.makeEmpty(); } nextSid = 1;
   ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
   for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();
