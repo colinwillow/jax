@@ -425,13 +425,13 @@ function update(dt) {
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
 
   updateRockets(dt);
-  updateBullets(dt); updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ warpTick(dt); /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
+  { const tb = performance.now(); updateBullets(dt); PERF.tb += performance.now() - tb; } updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ warpTick(dt); /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); } }
   updateThrow(dt);
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  if (ENEMY.on) { updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateFlyers(dt); } else enemyHide(); /* ENEMIES OFF: frozen + hidden */ updateGreens(dt); updateSky(dt); portalTick(dt); craneTick(dt); if (ENEMY.on) hiveTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  { const t0 = performance.now(); if (ENEMY.on) { updateGolems(dt); updateRobots(dt); updateKasas(dt); const tw = performance.now(); updateWasps(dt); PERF.tw += performance.now() - tw; updateFlyers(dt); } else enemyHide(); PERF.te += performance.now() - t0; } /* timed for the perf panel */ /* ENEMIES OFF: frozen + hidden */ updateGreens(dt); updateSky(dt); portalTick(dt); craneTick(dt); if (ENEMY.on) hiveTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ if (ENEMY.on) updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
@@ -502,7 +502,7 @@ setTimeout(() => { for (const [x, z, n] of FLYER.homes) if (!quietAt(x, z)) for 
 // PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
 // calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
 const SHMODE = { chars: true };
-const PERF = { on: false, n: 0, t: 0, worst: 0, fps: 0, el: null, cpu: 0, hold: 0 };
+const PERF = { on: false, n: 0, t: 0, worst: 0, fps: 0, el: null, cpu: 0, hold: 0, tu: 0, te: 0, tw: 0, tb: 0, tr: 0 }; /* (frame-rate pass) CPU split: update / enemies / wasps / bullets / render submit */
 const BENCH = { on: false }; let benchStart = () => {};
 // DYNAMIC RESOLUTION: every DRES.every s, the average frame decides -- slower than DRES.slow ms steps the ratio down, faster than DRES.fast
 // steps it up (each step resizes the render targets once, so it moves rarely and only by DRES.step)
@@ -596,21 +596,26 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
   requestAnimationFrame(() => requestAnimationFrame(() => { R.renderBufferDirect = orig; let D = 0; for (const r of rows.values()) D += r.d;
     PERF.el.innerHTML = '<b>DRAW REPORT</b> ' + D + ' draws<br>' + [...rows].sort((a, b) => b[1].d - a[1].d).slice(0, 16).map(([k, r]) => r.d + ' &nbsp;' + (r.t / 1000).toFixed(0) + 'k &nbsp;' + k.slice(0, 46).replace(/</g, '&lt;')).join('<br>'); PERF.hold = 15000; })); }
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
+// the CPU split (frame-rate pass, his: "when the wasps come out it starts getting slow"): per frame, averaged since the last readout -- the whole game
+// update, the enemies in it, the WASPS alone (and how many are alive), the bullets, and the render submit (draw calls + post). cpu >> their sum = the rest
+// of update; frame >> cpu = the GPU.
+function perfSplit() { const n = Math.max(1, PERF.fn), f = v => (v / n).toFixed(1); const o = `<br>upd ${f(PERF.tu)} &middot; enemies ${f(PERF.te)} &middot; WASPS ${(PERF.tw / n).toFixed(2)} (${wasps.filter(w => w.alive).length}) &middot; bullets ${f(PERF.tb)} &middot; draw ${f(PERF.tr)} ms`;
+  PERF.fn = PERF.tu = PERF.te = PERF.tw = PERF.tb = PERF.tr = 0; return o; }
 function perfTick(ms, cpu) {
   dresTick(ms);
   if (BENCH.on) { BENCH.step(ms, cpu); return; }
   if (PERF.hold > 0) { PERF.hold -= ms; return; }
   PERF.n++; PERF.t += ms; PERF.cpu += cpu; PERF.worst = Math.max(PERF.worst, ms);
   if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
-      PERF.el.innerHTML = `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + gravTpPerf(); }
+      PERF.el.innerHTML = `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + gravTpPerf() + perfSplit(); }
     PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
 }
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
-  const hs = HST.t > 0; HST.t -= dt; update(DBG.dt || (hs ? dt * .05 : dt));
+  const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); update(DBG.dt || (hs ? dt * .05 : dt)); const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
   if (DBG.camHook) DBG.camHook(camera, player);
-  if (selecting) { updateStage(dt); lookRender(stage, dt); } else { shardFaces(camera); lookRender(scene, dt); } /* the cube's far face (01) */
+  if (selecting) { updateStage(dt); lookRender(stage, dt); } else { shardFaces(camera); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now;
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
