@@ -43,7 +43,7 @@ const HVM = {
   flash: new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.5, 4.5), toneMapped: false }),   // a spawn / a hit
   dead: new THREE.MeshBasicMaterial({ color: 0x1c0c16 }),
   friend: new THREE.MeshBasicMaterial({ color: new THREE.Color(.45, 2.6, 2.2), toneMapped: false }), // cleared (cyan)
-  cable: new THREE.MeshStandardMaterial({ color: 0x141318, roughness: .6, metalness: .5 }),
+  cable: new THREE.MeshStandardMaterial({ color: 0x3a3744, roughness: .5, metalness: .6, emissive: 0x2a0820 }), // (build 220: was near-black -- read as floating black dashes against the sky)
   pulse: new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, .8, 2.4), toneMapped: false }),
   pulseF: new THREE.MeshBasicMaterial({ color: new THREE.Color(.7, 3.8, 3.2), toneMapped: false }),
   gem: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.4, 4), toneMapped: false }),
@@ -58,7 +58,9 @@ const HVG = {
   petal: new THREE.BoxGeometry(.5, .1, .62).translate(0, 0, .31),
   eye: new THREE.CylinderGeometry(.34, .34, .06, 12),
   box: new THREE.BoxGeometry(1, 1, 1),
-  pulse: new THREE.BoxGeometry(.2, .2, .2),
+  pulse: new THREE.BoxGeometry(.42, .42, .42), // (build 220) big enough to read at 40 m
+  cross: mergeGeometries([new THREE.BoxGeometry(.42, .07, 1), new THREE.BoxGeometry(.07, .42, 1)]), // a conduit's neon: four lips proud of the sheath, lit from any angle
+  collar: new THREE.BoxGeometry(.46, .46, .46),
 };
 const HUB_H = 2.4, HUB_R = .9;
 const _hv = new THREE.Vector3(), _hw = new THREE.Vector3();
@@ -139,7 +141,7 @@ function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) hiveBuild(D); }
   if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, info: () => HIVE.live.map(S => ({ id: S.D.id, awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = HIVE.live[0]?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = HIVE.live[0]?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
-    tp: w => { const S = HIVE.live[0]; if (!S) return; const P = player, p = w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
+    tp: w => { const S = HIVE.live[0]; if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
   for (const S of HIVE.live) { const d = Math.hypot(P.pos.x - S.c.x, P.pos.z - S.c.z); S.awake = d < HIVE.sleep; if (S.root) S.root.visible = S.awake; for (const H of S.hubs) H.g.visible = S.awake;
     if (!S.awake) continue; S.t += dt;
@@ -157,11 +159,12 @@ function conduitMake(S, H) { const pts = hiveRoute(S, H), segs = []; let L = 0;
   for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(.5);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize());
     const sh = new THREE.Mesh(HVG.box, HVM.cable); sh.position.copy(mid); sh.quaternion.copy(q); sh.scale.set(.26, .26, len + .26); sh.castShadow = true; S.root.add(sh);
-    const core = new THREE.Mesh(HVG.box, HVM.hot); core.position.copy(mid); core.quaternion.copy(q); core.scale.set(.1, .3, len + .02); S.root.add(core); // the neon strip shows above + below the sheath
+    const core = new THREE.Mesh(HVG.cross, HVM.hot); core.position.copy(mid); core.quaternion.copy(q); core.scale.set(1, 1, len + .02); S.root.add(core); // neon lips on all four sides of the sheath
+    const cl = new THREE.Mesh(HVG.collar, HVM.trim); cl.position.copy(b); cl.castShadow = true; S.root.add(cl); // a collar at every bend: corners read as built
     segs.push({ a, b, len, s0: L, core }); L += len;
-    // pylons under a run that hangs more than a metre up: a post to the ground every ~6 m
-    if (Math.abs(a.y - b.y) < .05 && a.y > 1.2) for (let k = 1, n = Math.max(1, Math.floor(len / 6)); k <= n; k++) { const p = a.clone().lerp(b, k / (n + 1)), gy = groundUnder(p.x, p.z, p.y - .3);
-      if (p.y - gy < 1) continue; const po = new THREE.Mesh(HVG.box, HVM.metal); po.position.set(p.x, (gy + p.y) / 2, p.z); po.scale.set(.18, p.y - gy, .18); po.castShadow = true; S.root.add(po); } }
+    // (build 220) PYLONS under every run that hangs in the air: one at each end + every ~5 m between, down to whatever is under it (no floating segment)
+    if (Math.abs(a.y - b.y) < .05 && a.y > .8) for (let k = 0, n = Math.max(1, Math.ceil(len / 5)); k <= n; k++) { const p = a.clone().lerp(b, k / n), gy = groundUnder(p.x, p.z, p.y - .3);
+      if (p.y - gy < .8 || (i === pts.length - 1 && k === n)) continue; const po = new THREE.Mesh(HVG.box, HVM.trim); po.position.set(p.x, (gy + p.y) / 2, p.z); po.scale.set(.18, p.y - gy, .18); po.castShadow = true; S.root.add(po); } }
   const pulses = []; for (let k = 0; k < HIVE.pulses; k++) { const m = new THREE.Mesh(HVG.pulse, HVM.pulse); S.root.add(m); pulses.push(m); }
   H.cond = { segs, L, pulses }; }
 function conduitAt(C, s, out) { for (const g of C.segs) if (s <= g.s0 + g.len) return out.copy(g.a).lerp(g.b, (s - g.s0) / g.len); return out.copy(C.segs[C.segs.length - 1].b); }
