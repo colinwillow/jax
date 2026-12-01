@@ -120,4 +120,9 @@ const _gwS = new THREE.Vector3();
 // same frame as her yaw, her aim point, the camera. The chest twist, the spine pitch, the dual-pistol mirror, the RPG hold, the head lamps (they hang
 // under GFROOT) all work as on flat ground; gravOut puts the field's frame back and refreshes every world matrix under it.
 function gravPoseIn() { if (GF.kind === 'flat') return; GF.pose = true; GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); }
+// (build 242, his: "they would fly through the cube -- they didn't think it was a barrier") a HARD PUSH-OUT for anything that flies near the planet:
+// a point inside the cube's body (+ m) goes out along its shallowest axis to the surface + m. Returns true when it moved the point.
+function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c = GF.cube.c, h = GF.cube.h + m, d = _gw.subVectors(p, c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
+  if (ax >= h || ay >= h || az >= h) return false;
+  if (ax >= ay && ax >= az) p.x = c.x + Math.sign(d.x || 1) * h; else if (ay >= az) p.y = c.y + Math.sign(d.y || 1) * h; else p.z = c.z + Math.sign(d.z || 1) * h; return true; }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
