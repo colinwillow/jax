@@ -65,13 +65,13 @@ function updateDebris(dt) {
       const base = floorBelow(d.p.x, d.p.z, d.p.y + d.size), floor = base + pileAt(d.p.x, d.p.z, d.size) + d.size * .5;
       if (d.p.y < floor) {
         d.p.y = floor;
-        if (Math.abs(d.v.y) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; if (d.size > .12) { pileAdd(d, 1); d.piled = true; } }
+        if (Math.abs(d.v.y) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; d.life = Math.min(d.life, d.age + 1.5); if (d.size > .12) { pileAdd(d, 1); d.piled = true; } } /* (build 387, his: 'they don't really go away when you explode them'): a piece at rest sinks away within 1.5 s -- rubble never piles up for good */
         else { d.v.y *= -.32; d.v.x *= .6; d.v.z *= .6; d.w.multiplyScalar(.6); }
       }
       _dq.setFromEuler(_e.set(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.q.premultiply(_dq);
     }
     const fade = Math.min(1, (d.life - d.age) / .6);
-    _s.setScalar(d.size * fade);
+    _s.setScalar(d.size * fade); if (d.rest && fade < 1) d.p.y -= d.size * .6 * dt / .6; /* (build 387) and sinks as it shrinks */
     if (d.fm) { const F = d.fm, k = F.userData.n; if (k < 400) { _s.multiplyScalar(F.userData.k); _m.compose(d.p, d.q, _s); F.setMatrixAt(k, _m); F.userData.n++; } continue; }
     _m.compose(d.p, d.q, _s); debMesh.setMatrixAt(n, _m);
     _c.setHex(d.color); debMesh.setColorAt(n, _c); n++;

@@ -46,6 +46,9 @@ function layout() {
     p('slab', x, .75, z); }
   // (build 63) the tier's UPPER METRE is breakable: stone cells, the top layer tile -- blast a hole and drop through to the solid lower metre
   C((a, b) => b === 1 ? 'tile' : 'stone', 1.5, 1, -27, 13, 1, 6, 'tier');
+  // (build 387, his: 'half these stones aren't breakable, particularly the BASE'): the tier's LOWER metre was only an invisible collider -- rubble
+  // piled on it for good and it could never be blasted. Now it is stone cells too (the same breakable path), so the whole tier comes down to the ground
+  C('stone', 1.5, 0, -26.75, 13, 1, 5.5, 'tier'); // (behind the front facing walls at z -30..-29.5)
   p('stairs', -6.5, 0, -31, 2);          // flight 1: up +Z onto the terrace (1 m)
   p('stairs', -6, 1, -27.5, 3);          // flight 2: up +X from the terrace onto the tier (2 m) -- the zigzag
   for (let k = 0; k < 6; k++) p('wall', -8.25, 0, -29.5 + k, 1);   // the terrace's side face
@@ -206,7 +209,7 @@ export function buildSlice() {
     sets.push(S);
   }
   // the tier + terrace + tower as clean masses (the visible pieces above are the skin; these are what he stands on)
-  colliders.push([-8.5, 0, -30, -5, 1, -24], [-5, 0, -30, 8, 1, -24], [-.5, 0, -23, .5, 7, -22]); // terrace, the tier's solid lower metre, the tower core
+  colliders.push([-8.5, 0, -30, -5, 1, -24], [-.5, 0, -23, .5, 7, -22]); // the terrace, the tower core (build 387: the tier's lower metre is cells now)
   const wf = waterfall(7.6, 2.3, -24.02, 1.4); live.add(wf);
   // merge the static skin by material: one draw per material for the whole slice; each set piece remembers its vertex ranges
   stat.updateMatrixWorld(true);
