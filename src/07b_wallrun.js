@@ -20,7 +20,11 @@ const WR = { on: true,
   kick: 8.2, kickUp: 9.6, kickSteer: 3, // the kick-off: out along the normal, up, + the stick's sideways
   chainT: .5, chainD: 4.6, // a face reached within chainT s of a kick gets full momentum: the kick's carry is held for it, so 8.2 m/s * .5 s + her width = ~4.7 m
   gndT: .22,       // a run into the wall on the ground, then a jump within this, keeps the run's speed (the jump would otherwise start from 0)
-  probe: .16, time: 0 };
+  probe: .16, time: 0,
+  // SIDEWAYS (step 2): hit or brush a face at a shallow angle, fast, and she runs ALONG it -- a pop up, light gravity for sideT s, then it
+  // takes hold again; the stick pulled off / back, the face's end or sideMax s let her go. Kick-off keeps most of the run's speed along the
+  // face, so two faces of a corridor zigzag. Shooting stays live: aiming / firing she faces her aim (the legs strafe) while the run carries her.
+  sideMin: 4.4, sideV: 7.6, sidePop: 3.6, sideG: 5.5, sideT: 1.0, sideMax: 1.7, sideEnd: -4, sideKeep: .85, sideKick: .75, bank: .42 };
 try { if (localStorage.getItem('jax.wallrun') === '0') WR.on = false; } catch (e) {}
 function wrSetOn(v) { WR.on = !!v; if (!v) player.wr = null; try { localStorage.setItem('jax.wallrun', v ? '1' : '0'); } catch (e) {} }
 const _wrN = new THREE.Vector3(), WROV = [];
@@ -32,6 +36,12 @@ function wrFace(P, nx, nz, y0 = .55, y1 = HEIGHT - .1) {
   overlaps(minx, p.y + y0, minz, maxx, p.y + y1, maxz, WROV); return WROV.length > 0; }
 // which face she ran into: a stable id (axis, side, plane) so "the face she just left" can be told from another
 const wrKey = (P, nx, nz) => nx ? 'x' + nx + ':' + Math.round((P.pos.x - nx * HALF) * 4) : 'z' + nz + ':' + Math.round((P.pos.z - nz * HALF) * 4);
+// a face she can run on (its key + whether it is spent / reachable now); null = no
+function wrOk(P, nx, nz) {
+  const key = wrKey(P, nx, nz), chained = !!(P.wrKick && WR.time - P.wrKick.t < WR.chainT && P.wrKick.key !== key);
+  if (key === P.wrUsed && !chained) return null; // that face is spent until she lands
+  if (P.wrKick && !chained) return null; // kicked off and arrived too late (a gap wider than chainD): no lift until she lands
+  return { key, chained }; }
 // moveAxis hit a solid on `ax` while moving with velocity v (before it is zeroed) -- called from update's move step
 function wrHit(ax, v, gnd) {
   const P = player; if (!WR.on || P.kd || P.slam || Math.abs(v) < .05) return;
@@ -40,9 +50,10 @@ function wrHit(ax, v, gnd) {
   if (gnd) { const G = P.wrGnd, same = G && now - G.t < .1 && G.nx === nx && G.nz === nz; /* still pushing into the same wall: keep the FIRST impact's speed + time */
     P.wrGnd = same ? (G.t = now, G) : { nx, nz, s, t: now, t0: now }; return; }
   if (P.wr) return;
-  const key = wrKey(P, nx, nz), chained = P.wrKick && now - P.wrKick.t < WR.chainT && P.wrKick.key !== key;
-  if (key === P.wrUsed && !chained) return; // that face is spent until she lands
-  if (P.wrKick && !chained) return; // kicked off and arrived too late (a gap wider than chainD): no lift until she lands
+  const ok = wrOk(P, nx, nz); if (!ok) return; const { key, chained } = ok;
+  // a shallow, fast hit runs ALONG the face
+  const along = P.vel.x * nz - P.vel.z * nx; /* along the face's tangent (nz, -nx) */
+  if (Math.abs(along) >= WR.sideMin && Math.abs(along) >= s * .8) { wrSide(P, nx, nz, key, Math.sign(along)); return; }
   // the stick must push into the face (or she is mid-chain, thrown at it)
   const into = -(wish.x * nx + wish.z * nz); if (into < .3 && !chained) return;
   let sIn = s; if (P.wrGnd && now - P.wrGnd.t0 < WR.gndT + P.air && P.wrGnd.nx === nx && P.wrGnd.nz === nz) sIn = Math.max(sIn, P.wrGnd.s);
@@ -51,26 +62,52 @@ function wrHit(ax, v, gnd) {
   const m = Math.min(sIn / RUN, 1.1), ref = chained ? P.wrKick.y : (P.gndY ?? P.pos.y), above = Math.max(0, P.pos.y - ref);
   const peak = above + Math.max(0, P.vel.y) ** 2 / (2 * GRAV * gravMul(1)), want = Math.min(WR.cap, peak * (1 + (WR.kN - 1) * m) + WR.hRun * m * m);
   const vy = Math.max(P.vel.y, Math.sqrt(2 * WR.g * gravMul(1) * Math.max(.15, want - above)));
-  P.wr = { kind: 'up', nx, nz, key, t: 0, h0: P.pos.y, want: ref + want }; P.wrUsed = key; P.wrGnd = null; P.wrKick = null;
-  P.vel.y = vy; P.flipT = 9; P.jumpT = 9; P.aflip = null; P.evadeT = 0;
+  P.wr = { kind: 'up', nx, nz, key, t: 0, h0: P.pos.y, want: ref + want }; wrBegin(P, key);
+  P.vel.y = vy;
   sfxSet('whoosh', .3, 1.25, 1.4); }
+function wrBegin(P, key) { P.wrUsed = key; P.wrGnd = null; P.wrKick = null; P.flipT = 9; P.jumpT = 9; P.aflip = null; P.evadeT = 0; }
+// start a SIDEWAYS run on face n, heading dir (+1 / -1 along the tangent (nz, -nx))
+function wrSide(P, nx, nz, key, dir) {
+  const tx = nz * dir, tz = -nx * dir, sp = Math.max(WR.sideV, Math.abs(P.vel.x * tx + P.vel.z * tz));
+  P.wr = { kind: 'side', nx, nz, key, t: 0, tx, tz, sp }; wrBegin(P, key);
+  P.vel.y = clamp(P.vel.y, WR.sidePop, WR.sidePop + 1.2); /* a jump's rise is trimmed: along a face she skims, she does not climb */ sfxSet('whoosh', .3, 1.15, 1.3); }
+// airborne and fast with a face right beside her (no hit needed -- running past a wall close by): a sideways run
+function wrBrush(P) {
+  const h = Math.hypot(P.vel.x, P.vel.z); if (h < WR.sideMin || P.vel.y < -6) return;
+  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (Math.abs(P.vel.x * nx + P.vel.z * nz) > h * .55) continue; // only a face she is running ALONG
+    if (-(wish.x * nx + wish.z * nz) < -.2) continue; // the stick steering away from it
+    if (!wrFace(P, nx, nz)) continue;
+    const ok = wrOk(P, nx, nz); if (!ok) continue;
+    const along = P.vel.x * nz - P.vel.z * nx; wrSide(P, nx, nz, ok.key, Math.sign(along) || 1); return; } }
 // the kick-off: a jump pressed while on a face. Returns true when it took the jump.
 function wrKick() {
   const P = player, W = P.wr; if (!W) return false;
   const nx = W.nx, nz = W.nz, side = wish.x * nz - wish.z * nx; /* the stick along the face (+ = the face's left as she looks out) */
-  P.vel.set(nx * WR.kick + nz * side * WR.kickSteer, WR.kickUp, nz * WR.kick - nx * side * WR.kickSteer);
+  if (W.kind === 'side') { const k = WR.kick * WR.sideKick, a = W.sp * WR.sideKeep; P.vel.set(nx * k + W.tx * a, WR.kickUp * .85, nz * k + W.tz * a); }
+  else P.vel.set(nx * WR.kick + nz * side * WR.kickSteer, WR.kickUp, nz * WR.kick - nx * side * WR.kickSteer);
   P.yaw = Math.atan2(P.vel.x, P.vel.z); P.wrKick = { t: WR.time, key: W.key, y: P.pos.y, vx: P.vel.x, vz: P.vel.z }; P.wr = null;
   P.jumps = 1; P.jumpT = 0; P.air = Math.max(P.air, .1); P.jumpBuf = 0; CAMAUTO.jumped = true; P.bootKick = .25;
   sfxSet('whoosh', .4, 1.1, 1.25); return true; }
 // each frame, in place of gravity while she is on a face (update calls it where gravity applies): true = it did the vertical
 function wrTick(dt) {
-  const P = player, W = P.wr; WR.time += dt;
-  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.gndY = P.pos.y; if (W) P.wr = null; return false; }
-  const K = P.wrKick; if (K && !W) { if (WR.time - K.t < WR.chainT && !P.kd) { P.vel.x = K.vx; P.vel.z = K.vz; } } /* the kick CARRIES its chainT (no air drag / stick) */
-  if (!W) return false;
+  const P = player; WR.time += dt;
+  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
+  const K = P.wrKick; if (K && !P.wr) { if (WR.time - K.t < WR.chainT && !P.kd) { P.vel.x = K.vx; P.vel.z = K.vz; } } /* the kick CARRIES its chainT (no air drag / stick) */
+  if (!P.wr && WR.on && !P.kd && !P.slam && P.air > .08) wrBrush(P);
+  const W = P.wr; if (!W) return false;
   if (!WR.on || P.kd || P.slam) { P.wr = null; return false; }
   W.t += dt;
   const away = wish.x * W.nx + wish.z * W.nz; // the stick pulled off the face drops her
+  if (W.kind === 'side') {
+    const back = W.tx * wish.x + W.tz * wish.z; // the stick pulled back against the run
+    if (away > .6 || back < -.5 || W.t > WR.sideMax || P.vel.y < WR.sideEnd) { P.wr = null; return false; }
+    if (!wrFace(P, W.nx, W.nz, .3, HEIGHT - .1)) { P.wr = null; return false; } // ran off the face's end: she flies on
+    const g = W.t < WR.sideT ? WR.sideG : WR.sideG + (GRAV - WR.sideG) * Math.min(1, (W.t - WR.sideT) / .4);
+    P.vel.y -= g * dt * gravMul(1);
+    P.vel.x = W.tx * W.sp - W.nx * WR.press * .6; P.vel.z = W.tz * W.sp - W.nz * WR.press * .6;
+    if (!P.aimNow && !input.firing) P.yaw = Math.atan2(W.tx, W.tz); // running along it (aiming / shooting: she faces the aim, the run carries her)
+    return true; }
   if (away > .6 || P.vel.y < WR.endV) { P.wr = null; return false; }
   if (!wrFace(P, W.nx, W.nz, .3, HEIGHT - .1)) { // the face ENDED: over the lip -- a little hop and a push forward onto the top
     P.wr = null; P.vel.y = Math.max(P.vel.y, 4.5); P.vel.x = -W.nx * 3.2; P.vel.z = -W.nz * 3.2; return false; }
@@ -78,6 +115,10 @@ function wrTick(dt) {
   P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press; // pinned to the face
   P.yaw = Math.atan2(-W.nx, -W.nz); // facing it
   return true; }
-// the body on the face (after update's weight pass): a stand-in for a wall-run clip -- the plain run cycle (animate is told she is running)
-// with the body leaned back off the face a little
-function wrPose() { const P = player; if (!P.wr || !model) return; model.rotation.set(-.18, 0, 0); }
+// the body on the face (after update's weight pass): a stand-in for a wall-run clip -- the plain run cycle (animate is told she is running).
+// UP: leaned back off the face a little. SIDEWAYS: banked off it, feet on the face, head out (the roll follows the face's side of her body,
+// so it holds while she turns to aim).
+function wrPose() { const P = player; if (!P.wr || !model) return; const W = P.wr;
+  if (W.kind === 'up') { model.rotation.set(-.18, 0, 0); return; }
+  const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), wl = -(W.nx * lx + W.nz * lz); /* +1 = the face on her LEFT */
+  W.bk = damp(W.bk || 0, WR.bank * wl, 12, P.dtLast || 1 / 60); model.rotation.set(.08, 0, W.bk); }
