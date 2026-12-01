@@ -12,7 +12,6 @@
 //   * THE SWITCHES: one per face, a red target over its tower. Shoot it: it lights in the face's colour, that face's rims light; all six = CUBE
 //     POWERED (a halo, a swell, the banner) -- the hook for the next slice (the cube explodes, she flies to the next one).
 //   * FLYERS start over the top face and follow her round the cube (each flies in the frame of the face under it: 04b flyFramed, build 234).
-// Known for later: the PJ paint's "top" course + collars read world up (right on the top face only).
 const CZ = { on: /[?&]zone=cube\b/.test(location.search), c: new THREE.Vector3(0, 300, 0), h: 20, built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
 const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0' }, { n: [-1, 0, 0], col: '#36f4ff' }, { n: [0, 1, 0], col: '#9a5cff' }, { n: [0, -1, 0], col: '#ffb030' }, { n: [0, 0, 1], col: '#7dff5a' }, { n: [0, 0, -1], col: '#ff6a5a' }];
 // each face's frame: x = tx, y = the face normal, z = tz (right-handed), so a face's playground is written once in (i, j, k) cells
@@ -28,6 +27,7 @@ function czBody() {
   CZ.mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: tex(f.col), roughness: .75, metalness: .15, emissive: new THREE.Color(f.col), emissiveIntensity: .06 }));
   const body = new THREE.Mesh(new THREE.BoxGeometry(2 * H, 2 * H, 2 * H), CZ.mats); body.position.copy(c); body.receiveShadow = true; scene.add(body); CZ.body = body;
   STATIC.push({ min: c.clone().subScalar(H), max: c.clone().addScalar(H), m: null, cz: 1 });
+  PJCZ.value.set(c.x, c.y, c.z, H); // the PJ block paint: 'up' = the face each block stands on (01_world pjMat)
   CZ.edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * H + .05, 2 * H + .05, 2 * H + .05)), new THREE.LineBasicMaterial({ color: new THREE.Color(.6, 2.2, 2.6), toneMapped: false }));
   CZ.edges.position.copy(c); scene.add(CZ.edges);
   // the switches + each face's rim bars (dim until its switch is lit)

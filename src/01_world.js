@@ -381,6 +381,7 @@ const KITCELL = bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .9
 // 0 BASIC bolted grey stone (unlit) | 1 PILLAR cyan light strip, grey collar every 2 m, yellow top | 2 TRIM magenta neon band |
 // 3 ROOF yellow painted course | 4 GLASS cyan glass, frame + mullion | 5 FOUNDATION dark heavy stone. One program for all six (uStyle).
 const PJ = { glow: 2.4 };
+const PJCZ = { value: new THREE.Vector4(0, 0, 0, 0) }; // (build 236) the cube planet (05e: centre, half size): its blocks paint 'up' as their face's normal. w = 0: off (the flat world, unchanged)
 const PJCODE = `
 float pjH(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float pjN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -419,13 +420,18 @@ void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
 }`;
 function pjMat(style) {
   const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12 });
-  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style }; sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uPJGrain = { value: GRAIN.tex };
-    sh.vertexShader = 'varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style }; sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uPJGrain = { value: GRAIN.tex }; sh.uniforms.uCZ = PJCZ;
+    sh.vertexShader = 'uniform vec4 uCZ; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vPU = uv; vPT = objectNormal.y > .5 ? 1. : 0.; vec4 pw = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         pw = instanceMatrix * pw;
       #endif
-      vPW = (modelMatrix * pw).xyz;`);
+      vPW = (modelMatrix * pw).xyz;
+      if (uCZ.w > 0.) { vec3 d = vPW - uCZ.xyz, a = abs(d); if (max(a.x, max(a.y, a.z)) < uCZ.w + 14.) {   /* (build 236) ON THE CUBE PLANET: up = the face this cell stands on */
+        vec3 U = a.x >= a.y && a.x >= a.z ? vec3(sign(d.x), 0., 0.) : a.y >= a.z ? vec3(0., sign(d.y), 0.) : vec3(0., 0., sign(d.z));
+        float nu = dot(objectNormal, U); vPT = nu > .5 ? 1. : 0.;
+        if (abs(nu) < .5) { vec3 Hh = cross(U, objectNormal); vPU = vec2(dot(position, Hh), dot(position, U)) / ${(CELL * .985).toFixed(4)} + .5; }   /* a side: across, up the face */
+        vPW = vec3(vPW.x + vPW.z, dot(d, U) - uCZ.w, vPW.y); } }   /* .y = the height over the face (the collars); the rest only seeds the wear */`);
     sh.fragmentShader = 'uniform float uStyle; uniform float uGT; uniform sampler2D uPJGrain; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec3 pjG; { vec3 pc; pjPaint(uStyle, vPU, vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += pjG * ${PJ.glow.toFixed(2)};`); };
