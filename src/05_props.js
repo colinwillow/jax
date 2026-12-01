@@ -56,7 +56,7 @@ function skyUnload(ch) { for (const P of ch.skies || []) { scene.remove(P.g); co
 function updateGolems(dt) {
   const P = player;
   for (const G of [...golems]) {
-    if (!G.alive || G.robot || G.kasa || G.wasp) continue;
+    if (!G.alive || G.robot || G.kasa || G.wasp || G.flyer) continue;
     G.t += dt;
     if (G.drop > 0) { // falling in from the sky
       G.drop -= dt; const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y);

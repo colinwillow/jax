@@ -415,7 +415,7 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateGreens(dt); updateSky(dt); craneTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateFlyers(dt); updateGreens(dt); updateSky(dt); craneTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
   updateChunks();
@@ -481,6 +481,7 @@ setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200);
 setTimeout(warmPickups, 1200); // (build 141) compile the pickups' shaders at boot, not mid-fight
 // // (build 135) his KASA enemies
 setTimeout(() => { for (const [x, z, n] of WASP.swarms) for (let q = 0; q < n; q++) spawnWasp(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 2600); // (build 137) his wasps
+setTimeout(() => { for (const [x, z, n] of FLYER.homes) if (!quietAt(x, z)) for (let q = 0; q < n; q++) spawnFlyer(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 3000); // (build 206) his flyers
 // PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
 // calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
 const SHMODE = { chars: true };
@@ -625,4 +626,4 @@ const DBG = window.JAX = { mtnInfo: () => mtnL.flatMap((g, li) => g.children.map
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
-
+Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFlyer(x, z) { const P = player, a = P.yaw; return spawnFlyer(x ?? P.pos.x + Math.sin(a) * 6, z ?? P.pos.z + Math.cos(a) * 6); } }); // (build 206) debug: a flyer 6 m ahead of her
