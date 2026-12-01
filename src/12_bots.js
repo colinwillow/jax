@@ -379,6 +379,7 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; const live = !selecting && GF
     if (B.down) { B.down -= dt; if (B.down < .6) B.root.visible = false; if (B.down <= 0) botSpawn(B); }
     B.grace = Math.max(0, B.grace - dt); B.flashT = Math.max(0, B.flashT - dt);
     if (B.gunKind !== (B.w === 'pistol' ? (PISTOL.glb ? 'pistol' : null) : LONG[B.w] ? B.w : null)) botGunSet(B, B.w);
+    if (B.remote) continue; /* its frames come from outside: whoever owns it calls bodyStep */
     (B.think || botThink)(B, dt); botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt);
     if (B.jetOn && B.bones.Spine2) { B.bones.Spine2.getWorldPosition(_bV); _bV2.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)); _bV.addScaledVector(_bV2, .25).y -= .25;
       puff(_bV.clone(), new THREE.Vector3(rand(-.4, .4), -rand(4, 7), rand(-.4, .4)), rand(.15, .3), .12, .02, 0xbff4ff, 0x3a8cff, true, 1, 2); }
@@ -393,6 +394,19 @@ function botTag(B) { if (!B.tag) { const cv = document.createElement('canvas'); 
     B.tag.material.map.needsUpdate = true; B.tagDirty = 0; }
   B.tag.visible = B.root.visible && !B.down; if (!B.tag.visible) return;
   if (B.bones.Head) { B.bones.Head.getWorldPosition(B.tag.position); B.tag.position.y += BOTX.tagH; } else B.tag.position.copy(B.pos).y += 2.1; }
+
+// ---- THE SHARED FRAME (the online worker's handshake, MULTIPLAYER.md): { move: [x, y], aim: [x, y, z], fire, melee, jump, roll, swap, nade } + jet (held).
+// move = the stick (x right, y forward) in the frame of aim's heading; aim = a WORLD direction (its yaw = the camera heading, its rise = the pitch).
+// bodyStep(B, frame, dt) runs one bot body from such a frame (move, physics, collision, kick, look, gun) -- what the brain normally feeds it.
+// botFrame(B) = the frame its brain made this tick, in that shape (to stream / replay). The local human is NOT stepped here: her body runs in 10 update().
+function frameIn(B, F) { const I = B.I; if (!F) return; if (F.aim) { const [x, y, z] = F.aim, h = Math.hypot(x, z); if (h > 1e-4 || Math.abs(y) > 1e-4) { I.camYaw = Math.atan2(x, z); I.aimPitch = Math.atan2(y, h); } }
+  I.move.set(F.move ? F.move[0] : 0, F.move ? F.move[1] : 0); I.fire = !!F.fire; I.aim = !!(F.fire || F.aiming); I.melee = !!F.melee; I.jet = !!F.jet; I.roll = !!F.roll; I.nade = !!F.nade;
+  if (F.jump) I.jump = true; if (F.swap && (F.swap === 'pistol' || F.swap in GUNS)) { if (B.w !== F.swap) { B.w = F.swap; B.swapT = .45; } } }
+function botFrame(B) { const I = B.I, cp = Math.cos(I.aimPitch);
+  return { move: [I.move.x, I.move.y], aim: [Math.sin(I.camYaw) * cp, Math.sin(I.aimPitch), Math.cos(I.camYaw) * cp], fire: I.fire, melee: I.melee, jump: I.jump, roll: I.roll, swap: B.w, nade: I.nade, jet: I.jet }; }
+function bodyStep(B, F, dt) { if (!B || !B.I) return; frameIn(B, F); B.dtLast = dt; B.swapT = Math.max(0, (B.swapT || 0) - dt); botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt); botTag(B); }
+// a body whose frames come from outside (the net, a replay): its brain is off, bodyStep is called by whoever owns it
+function botRemote(B, on) { B.remote = !!on; }
 
 // ---- THE MATCH HOOK (for 11_net / the match code, BOTS.md): n bots on this phone (the host), their teams, and who is whose ally
 // botMatch(n, { teams: [t0, t1, ...] (one per bot; the player's own team is youTeam), youTeam }) -- botMatch(null) = back to the perf panel's count
@@ -430,4 +444,4 @@ function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.lis
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOT.n = BOT.n === 0 ? 1 : BOT.n === 1 ? 3 : 0; if (!BOT.n) { BOT.youK = BOT.youD = 0; }
       try { localStorage.setItem('jax.bots', String(BOT.n)); } catch (er) {} lbl(); });
     setInterval(() => { const t = botStatus(); chip.style.display = t ? 'block' : 'none'; if (chip.textContent !== t) chip.textContent = t; }, 500); } }
-if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies }); /* debug handles */
+if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies, bodyStep, botFrame, botRemote }); /* debug handles */

@@ -14,6 +14,12 @@ A bot is a player with a brain instead of thumbs: a BODY driven by an INPUT FRAM
 | `jet` | jetpack held (thrust while airborne with fuel) |
 | `melee`, `swap`, `nade`, `roll` | reserved (step 2+) |
 
+## The shared frame (online handshake)
+`{ move: [x, y], aim: [x, y, z], fire, melee, jump, roll, swap, nade, jet }` -- move = stick in the frame of aim's heading; aim = world direction; `jet` = jetpack held (added: the body needs it). Wall runs need no flag: the body runs up a tall wall it hits at speed after a jump-in (the brain triggers it).
+- `bodyStep(B, frame, dt)`: runs one BOT body from a frame (physics, collision, kick, look, gun, tag). The local human stays on 10 update().
+- `botFrame(B)`: the frame its brain produced this tick, in that shape.
+- `botRemote(B, true)`: turn its brain off when frames come from elsewhere (botsTick then leaves it alone: you call bodyStep every frame).
+
 ## The body (`B`)
 `pos` (feet), `vel`, `yaw`, `grounded`, `hp` (0..HP.max), `down` (s until respawn), `team`, `k` / `d` (KOs / downs), `w` (weapon), `name`, `rec` (hero), `root` (the drawn group).
 It moves with the player's numbers (RUN, GRAV, JUMPV, FLIPV, MV) and collides through the player's own `moveAxis(ax, d, body)`.
