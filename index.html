@@ -156,6 +156,12 @@
   @media (orientation: landscape) {
     #time { right: auto; left: calc(env(safe-area-inset-left) + 92px); top: calc(env(safe-area-inset-top) + 3px); }
     #wswap { bottom: auto; top: calc(env(safe-area-inset-top) + 50px); }
+    /* (his, build 322: "in widescreen that weapons menu is starting to get long again -- put that weapons menu left or right in wide screen ... that way it
+       stops encroaching on your ability to put your thumbs where they need to go"): a ROW along the top, under MENU / REBUILD, the ammo under each icon */
+    #wswap { top: calc(env(safe-area-inset-top) + 46px); flex-direction: row; gap: 1px; padding: 3px 4px; }
+    #wswap .slot { width: 36px; height: 38px; align-items: flex-start; padding-top: 4px; box-sizing: border-box; }
+    #wswap svg { width: 28px; height: 17px; }
+    #wswap .ammo { right: auto !important; left: 50%; transform: translateX(-50%); bottom: 1px !important; }
   }
   #time .t { width: 34px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; opacity: .4; }
   #time .t.on { opacity: .95; background: rgba(255,255,255,.16); }
