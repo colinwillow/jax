@@ -95,7 +95,7 @@ function update(dt) {
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
     /* (his: "it goes in whatever direction the camera is facing ... because sometimes you want to go that way"): the LEFT STICK's way (camera-relative) when held,
        else the CAMERA's forward -- from a standstill too, with the full slide speed at once (a burst start: a real tackle) */
-    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * SLIDE.v; P.vel.z = sd.z * SLIDE.v; P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); }
+    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); }
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
@@ -153,7 +153,7 @@ function update(dt) {
   // the left-flick DODGE (his, build 133: "it's kind of short, hard to really get out of the way"): ~3.5 m -> ~5.4 m. Same .5 s roll, so the
   // clip timing holds: a harder push (`v`) that also keeps more of its speed at the end (`floor`).
   if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); }
-  if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * SLIDE.v * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * SLIDE.v * k, 20, dt); }
+  if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * slideV() * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * slideV() * k, 20, dt); }
   else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
   else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; const k = Math.max(.75, P.evadeT / EVADE.t); P.vel.x = damp(P.vel.x, P.evadeDir.x * EVADE.h * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * EVADE.h * k, 25, dt); } // (build 167) the evade carries
   else {
