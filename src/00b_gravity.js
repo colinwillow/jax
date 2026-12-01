@@ -144,7 +144,7 @@ GF.rc = { body: 14, cam: 5, vmax: 26, lift: 0, liftMin: 3, edgeIn: 1.5 };
 function gravEdgeLift(P) { const was = GF.wasG; GF.wasG = P.grounded; if (P.grounded) { GF.liftUsed = false; return; }
   if (!was || GF.liftUsed || !(GF.rc.lift > 0)) return; GF.liftUsed = true;
   const d = _gw.subVectors(P.pos, GF.cube.c), lim = GF.cube.h - GF.cube.r - GF.rc.edgeIn; let n = 0; for (const k of ['x', 'y', 'z']) if (Math.abs(d[k]) > lim) n++;
-  const sp = P.vel.length(); if (n >= 2 && sp > GF.rc.liftMin) { P.vel.addScaledVector(gravRC(P.pos, _gw2), GF.rc.lift * sp); GF.liftN = (GF.liftN || 0) + 1; } }
+  const sp = P.vel.length(); if (n >= 2 && sp > GF.rc.liftMin) { gravRC(P.pos, _gw2); P.vel.addScaledVector(_gw2, GF.rc.lift * sp); /* (build 315) gravRC RETURNS the plane offset and writes UP into its 2nd arg: 301 added the number as a vector -> NaN (the wasp NaN, the white screen) */ GF.liftN = (GF.liftN || 0) + 1; } }
 const _gtq = new THREE.Quaternion(), _gtx = new THREE.Vector3(), _gta = new THREE.Vector3();
 function gravTickRound(dt, P) {
   gravEdgeLift(P); /* (build 298) world velocity, before the frame turns */
@@ -183,6 +183,7 @@ function gravOut(P) {
   if (GF.lookOk) { const lw = _gw.copy(GF.lookL).sub(P.pos).applyQuaternion(GF.Qd).add(W); camera.lookAt(lw); } // (build 264) it swings + rolls with the slow frame, but AIMS at the true point (the landing)
   GF.lookOk = false; camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
+  if (!isFinite(P.pos.x + P.pos.y + P.pos.z + P.vel.x + P.vel.y + P.vel.z)) { P.pos.copy(GF.startW); P.vel.set(0, 0, 0); GF.L.copy(GF.dbgL0 ? _gw.fromArray(GF.dbgL0) : GF.L); gravTpNote(0, 'NaN in her update (undone)'); } /* (build 315) a backstop: nothing non-finite of hers ever reaches the camera / enemies / sound */
   if (gravRound() && P.vel.length() > GF.rc.vmax) P.vel.setLength(GF.rc.vmax); /* (build 297) her speed on a small world is capped */
   { const d = W.distanceTo(GF.startW), v = P.vel.length() * (P.dtLast || .05); if (d > 1 + v * 1.5) { gravTpNote(d, 'in her update (move / collide / hand-over)'); console.warn('TPDBG', JSON.stringify({ L0: GF.dbgL0, V0: GF.dbgV0, g0: GF.dbgG0, L1: GF.L.toArray().map(v => +v.toFixed(2)), g1: P.grounded })); } } // (build 262)
   GF.lastW.copy(W); GF.tpTag = '';
