@@ -191,6 +191,7 @@ function update(dt) {
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; } // the boots CATCH her: the fall stops, then the slow sink
+    if (holdJ && want && P.aflip && !P.aflip.hover) { const F = P.aflip; F.fast = 1; F.settle = 1; F.hover = 1; F.tgt = Math.round(F.th / 6.2832) * 6.2832; P.flipT = 9; } /* (build 411, his: "pressing and holding just holds you in the flip position"): a held-jump hover ends any flip -- eased upright the shorter way (09 flipStep), the tuck clip gives way to the float (animate skips 'tuck' on a fast flip) */
     P.hoverOn = want;
     if (P.hoverK > .02 && P.vel.y < -HOVER.fall) P.vel.y = want ? -HOVER.fall : P.vel.y + (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt)); }
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
