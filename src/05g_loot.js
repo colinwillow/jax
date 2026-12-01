@@ -30,18 +30,51 @@ const LGEO = { coin: new THREE.CylinderGeometry(.13, .13, .035, 14).rotateX(Math
 const LMAT = { volts: lootAdd(LOOT.col.volts, 1.5), voltsIn: lootAdd(0xffffff, 1.8), health: lootAdd(LOOT.col.health, 1.05), healthIn: lootAdd(0xffffff, 1.4),
   shell: new THREE.MeshStandardMaterial({ color: 0x2a2c36, roughness: .45, metalness: .6 }), band: {} };
 for (const g of ['rifle', 'rifle_auto', 'rpg', 'homing', 'pistol', 'dual']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
+// VOLT BOLTS (build 404, his: "these little coin things that say VOLTS -- maybe they're supposed to be BOLTS"): each volt is a chunky bevelled yellow
+// LIGHTNING BOLT (painted, a hot white core through it), spinning + bobbing; ALL of them are two InstancedMeshes (one draw each) filled from the drops
+// every frame -- the drop itself is an empty group. A tiny crackle arc flicks off a resting one now and then (all arcs: one LineSegments). On pickup:
+// streak sparks + a small yellow ring, and a little bolt flies to the VOLTS counter, which ticks + bumps when it lands.
+const VB = { n: 256, arcN: 48, arcs: [] };
+{ const sh = (k) => { const s = new THREE.Shape(), P = [[.045, .17], [-.095, -.005], [-.012, -.005], [-.05, -.17], [.098, .03], [.012, .03]]; s.moveTo(P[0][0] * k, P[0][1] * k); for (let i = 1; i < P.length; i++) s.lineTo(P[i][0] * k, P[i][1] * k); s.closePath(); return s; };
+  VB.geo = new THREE.ExtrudeGeometry(sh(1), { depth: .05, bevelEnabled: true, bevelThickness: .018, bevelSize: .014, bevelSegments: 1 }); VB.geo.center();
+  VB.coreGeo = new THREE.ExtrudeGeometry(sh(.5), { depth: .1, bevelEnabled: false }); VB.coreGeo.center();
+  VB.mat = new THREE.MeshStandardMaterial({ color: 0xffc21a, emissive: 0x9a6200, roughness: .55, metalness: .15 });
+  VB.coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, .97, .8).multiplyScalar(2.2), toneMapped: false });
+  for (const k of ['body', 'core']) { const m = new THREE.InstancedMesh(k === 'body' ? VB.geo : VB.coreGeo, k === 'body' ? VB.mat : VB.coreMat, VB.n); m.frustumCulled = false; m.count = 1; m.castShadow = k === 'body';
+    m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -200, 0)); scene.add(m); VB[k] = m; } /* count 1 far below at boot: the programs compile with the level, not on the first crate */
+  const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(VB.arcN * 6 * 3), 3)); ag.setDrawRange(0, 0);
+  VB.arc = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: new THREE.Color(1, .95, .6).multiplyScalar(2.6), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); VB.arc.frustumCulled = false; scene.add(VB.arc); }
+function vbTick(dt) { let n = 0; const B = VB.body, C = VB.core;
+  for (const D of drops) { if (D.type !== 'volts' || n >= VB.n) continue; const b = D.m.userData.body; D.m.updateMatrixWorld(true); B.setMatrixAt(n, b.matrixWorld); C.setMatrixAt(n, b.matrixWorld); n++;
+    if (D.rest && Math.random() < dt * .9 && VB.arcs.length < VB.arcN) { const o = D.m.position, a = rand(0, 6.283), e = rand(-.6, .9), dir = new THREE.Vector3(Math.cos(a), e, Math.sin(a)).normalize(), pts = [o.clone().addScaledVector(dir, .1)];
+      for (let q = 1; q < 4; q++) pts.push(pts[q - 1].clone().addScaledVector(dir, rand(.06, .1)).add(new THREE.Vector3(rand(-.05, .05), rand(-.05, .05), rand(-.05, .05))));
+      VB.arcs.push({ pts, t: rand(.06, .11) }); if (Math.random() < .35) sfxSet('pop', .04, 2.4, 3); } }
+  if (n === 0 && clock < 6) n = 1; else if (n === 0) { B.count = C.count = 0; } B.count = C.count = n; B.instanceMatrix.needsUpdate = C.instanceMatrix.needsUpdate = true;
+  const A = VB.arc.geometry.attributes.position.array; let k = 0;
+  for (let i = VB.arcs.length - 1; i >= 0; i--) { const R = VB.arcs[i]; R.t -= dt; if (R.t <= 0) { VB.arcs.splice(i, 1); continue; }
+    for (let q = 0; q < 3; q++) { const p0 = R.pts[q], p1 = R.pts[q + 1]; A[k++] = p0.x; A[k++] = p0.y; A[k++] = p0.z; A[k++] = p1.x; A[k++] = p1.y; A[k++] = p1.z; } }
+  VB.arc.geometry.setDrawRange(0, k / 3); VB.arc.geometry.attributes.position.needsUpdate = true; }
+const _vbV = new THREE.Vector3();
+function vbZap(D) { const p = D.m.position;
+  for (let q = 0; q < 9; q++) spark(p, new THREE.Vector3(rand(-3.5, 3.5), rand(-1, 4), rand(-3.5, 3.5)), rand(.16, .28), rand(.09, .16), 8 + (q % 4), q % 3 ? [2.6, 2.1, .5] : [2.6, 2.6, 2.4], { drag: 4 });
+  const m = new THREE.Mesh(PFLR.geo, PFLR.mat.clone()); m.material.color.setRGB(2.6, 2.1, .4); m.position.copy(p); m.lookAt(camera.position); m.scale.setScalar(.08); scene.add(m); PFLR.live.push({ m, t: 0, s: .35 });
+  _vbV.copy(p).project(camera); const x = (_vbV.x + 1) / 2 * innerWidth, y = (1 - _vbV.y) / 2 * innerHeight, r = voltsEl.getBoundingClientRect();
+  if (_vbV.z > 1 || !r.width) { voltsDraw(true); return; }
+  const el = document.createElement('div'); el.innerHTML = '<svg width="16" height="22" viewBox="-10 -17 20 34"><polygon points="4.5,-17 -9.5,0.5 -1.2,0.5 -5,17 9.8,-3 1.2,-3" fill="#ffc21a" stroke="#fff6c0" stroke-width="2" stroke-linejoin="round"/></svg>';
+  el.style.cssText = 'position:fixed;left:0;top:0;z-index:22;pointer-events:none;filter:drop-shadow(0 0 4px #ffb000);transition:transform .38s cubic-bezier(.5,0,.9,.6),opacity .38s;transform:translate(' + (x - 8) + 'px,' + (y - 11) + 'px) scale(1.4)';
+  document.body.appendChild(el); void el.offsetWidth; el.style.transform = 'translate(' + (r.left + 6) + 'px,' + (r.top + r.height / 2 - 11) + 'px) scale(.8)'; el.style.opacity = .85;
+  setTimeout(() => { el.remove(); voltsDraw(true); }, 380); }
 const lootHaloMat = {}; // one sprite material per colour (additive, never depth-written)
 function lootHalo(c) { let m = lootHaloMat[c]; if (!m) m = lootHaloMat[c] = new THREE.SpriteMaterial({ map: lootGlowTex, color: new THREE.Color(c).multiplyScalar(1.3), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const s = new THREE.Sprite(m); s.scale.setScalar(.9); return s; }
 function lootMesh(type, sub) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.userData.body = body; let c = 0xffffff;
-  if (type === 'volts') { c = LOOT.col.volts; body.add(new THREE.Mesh(LGEO.coin, LMAT.volts), new THREE.Mesh(LGEO.coinIn, LMAT.voltsIn)); }
+  if (type === 'volts') { c = LOOT.col.volts; body.scale.setScalar(1.25); } /* (build 404) drawn by the VB instances */
   else if (type === 'health') { c = LOOT.col.health; body.add(new THREE.Mesh(LGEO.crossA, LMAT.health), new THREE.Mesh(LGEO.crossB, LMAT.health)); body.scale.setScalar(1.15); }
   else if (type === 'ammo') { c = LOOT.col[sub]; const b = new THREE.Mesh(LGEO.box, LMAT.shell); b.castShadow = true; body.add(b, new THREE.Mesh(LGEO.band, LMAT.band[sub])); }
   else if (type === 'weapon') { c = LOOT.col[sub]; const b = new THREE.Mesh(LGEO.gun, LMAT.shell), gr = new THREE.Mesh(LGEO.grip, LMAT.shell), br = new THREE.Mesh(LGEO.barrel, LMAT.band[sub]), bd = new THREE.Mesh(LGEO.band, LMAT.band[sub]);
     gr.position.set(-.12, -.12, 0); br.position.x = .42; bd.scale.set(1.75, .7, .5); b.castShadow = true; body.add(b, gr, br, bd); body.scale.setScalar(1.25); }
-  else if (type === 'power') { const D = PWD[sub]; c = D.c; for (const [geo, x, y, z, rx, ry, rz] of D.parts) { const me = new THREE.Mesh(PWGEO[geo], PWMAT[sub]); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); body.add(me); }
-    const ring = new THREE.Mesh(PWGEO.ring, PWMAT[sub]); ring.rotation.x = Math.PI / 2; g.add(ring); g.userData.ring = ring; body.scale.setScalar(1.3); }
+  else if (type === 'power') { c = PWD[sub].c; body.add(powerupModel(sub)); }
   g.userData.halo = null; /* (build 372, his: "I HATE this glowing stuff ... static colour dots in a 2D gradient circle") no halo sprite under any pickup */
   return g; }
 // ---------------------------------------------------------------- BULLET POWER-UPS (build 247, his: "you might just be using a pistol, but you run
@@ -58,12 +91,28 @@ const PWD = {
   spread: { name: 'SPREAD', c: 0xff3ad2, dur: 10, glyph: '⋔', parts: [['fan', 0, 0, 0, 0, 0, -Math.PI / 2], ['fan', 0, 0, 0, 0, 0, -Math.PI / 2 + .55], ['fan', 0, 0, 0, 0, 0, -Math.PI / 2 - .55]] },
   pierce: { name: 'PIERCE', c: 0xb48cff, dur: 12, glyph: '⟶', parts: [['needle', 0, 0, 0, 0, 0, Math.PI / 2]] },
   shield: { name: 'SHIELD', c: 0x4aa8ff, dur: 8, glyph: '◎', parts: [['shell', 0, 0, 0, 0, 0, 0], ['core', 0, 0, 0, 0, 0, 0]] } };
-const PW = { on: {}, max: 2, rapidK: .5, dmgK: 2.5, fastK: 1.9, pierceN: 3, spreadA: .13, boomR: .9 };
+const PW = { on: {}, max: 2, rapidK: .5, dmgK: 2.5, fastK: 1.9, pierceN: 3, spreadA: .13, boomR: 1.25, boomCd: .085, boomT: 0 };
 const PWGEO = { cube: new THREE.BoxGeometry(.24, .24, .24), ico: new THREE.IcosahedronGeometry(.17, 0), arrow: new THREE.ConeGeometry(.11, .26, 4), bar: new THREE.BoxGeometry(.34, .05, .1),
   fan: new THREE.ConeGeometry(.05, .3, 3).translate(0, .15, 0), needle: new THREE.OctahedronGeometry(.1, 0).scale(1, 3.2, 1), shell: new THREE.IcosahedronGeometry(.2, 1), core: new THREE.IcosahedronGeometry(.08, 0),
   ring: new THREE.TorusGeometry(.32, .018, 6, 32) };
 const PWMAT = {}; for (const k in PWD) PWMAT[k] = lootAdd(PWD[k].c, 1.8);
 PWMAT.shield = new THREE.MeshBasicMaterial({ color: new THREE.Color(PWD.shield.c).multiplyScalar(1.8), toneMapped: false, wireframe: true });
+// THE POWER-UP CANISTER (build 403, his: "these little power-ups don't fit anymore ... the primitive-line thing doesn't fit the game ... something that matches
+// the game's style a bit more, for all the power-ups"): one shared builder -- a small bevelled block canister in the game's painted-block language (a dark
+// metal body, chunky caps in the power's colour, a glowing core band through the middle with the power's GLYPH on both faces), spinning + bobbing like
+// every drop, the gold rim when she's near. POWERUP_MODELS[kind] = a function returning his custom beacon later (one line per type); null = the canister.
+const POWERUP_MODELS = { power: null, explosive: null, fast: null, rapid: null, spread: null, pierce: null, shield: null };
+const PCAN = { body: bevTag(new THREE.BoxGeometry(.2, .3, .2)), capG: bevTag(new THREE.BoxGeometry(.26, .07, .26)), coreG: new THREE.BoxGeometry(.205, .12, .205), face: new THREE.PlaneGeometry(.15, .15),
+  metal: new THREE.MeshStandardMaterial({ color: 0x2c2e3a, roughness: .5, metalness: .55 }), cap: {}, core: {}, icon: {} };
+function pcanGlyph(k) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.font = '900 46px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(PWD[k].glyph, 32, 35);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+for (const k in PWD) { const c = new THREE.Color(PWD[k].c); PCAN.cap[k] = new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(.55), emissive: c.clone().multiplyScalar(.25), roughness: .45, metalness: .3 });
+  PCAN.core[k] = new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.5), toneMapped: false }); PCAN.icon[k] = new THREE.MeshBasicMaterial({ map: pcanGlyph(k), color: new THREE.Color(1.6, 1.6, 1.6), transparent: true, depthWrite: false, toneMapped: false }); }
+function powerupModel(k) { if (POWERUP_MODELS[k]) return POWERUP_MODELS[k](); const g = new THREE.Group();
+  const b = new THREE.Mesh(PCAN.body, PCAN.metal), t = new THREE.Mesh(PCAN.capG, PCAN.cap[k]), u = new THREE.Mesh(PCAN.capG, PCAN.cap[k]), c = new THREE.Mesh(PCAN.coreG, PCAN.core[k]);
+  t.position.y = .16; u.position.y = -.16; b.castShadow = t.castShadow = u.castShadow = true; g.add(b, t, u, c);
+  for (const s of [1, -1]) { const f = new THREE.Mesh(PCAN.face, PCAN.icon[k]); f.position.z = .106 * s; if (s < 0) f.rotation.y = Math.PI; f.renderOrder = 2; g.add(f); }
+  g.scale.setScalar(1.15); return g; }
 // THE SHIELD SHELL (build 399, his: "I absolutely hate [the sphere]. If anything the shield should be like a MESH -- transparent, glowing, the CHARACTER'S
 // SHAPE ... a little bit thicker, glowing ... maybe morphing and moving. When bullets hit the shell ... it rebounds / warps, or makes a little particle
 // splash ... with a cool outline. It should look DOPE"). Each of her skinned body meshes gets a twin bound to the SAME skeleton (so it follows every clip,
@@ -159,7 +208,8 @@ const comboLv = () => COMBO.n >= 10 ? 3 : COMBO.n >= 6 ? 2 : COMBO.n >= 3 ? 1 : 
 const BLOOK = { trail: new THREE.BoxGeometry(.06, .06, 1).translate(0, 0, -.5), core: {}, tr: {}, fire: null };
 const blAdd = (c, k, o) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 for (const k in PWD) { BLOOK.core[k] = blAdd(new THREE.Color(PWD[k].c).lerp(new THREE.Color(0xffffff), .45), 2.2, 1); BLOOK.tr[k] = blAdd(PWD[k].c, 1.6, .6); }
-BLOOK.fire = blAdd(COMBO.blue, 2, .7); BLOOK.fireIn = blAdd(0xbfe4ff, 2, .9);
+BLOOK.fire = blAdd(COMBO.blue, 2, .7); BLOOK.fireIn = blAdd(0xbfe4ff, 2, .9); BLOOK.tip = new THREE.OctahedronGeometry(.045, 0); BLOOK.tipM = blAdd(0xffb040, 2.6, 1);
+BLOOK.core.explosive = blAdd(0xffd090, 2.6, 1);
 KL.warp = new THREE.Vector4(.5, .5, 0, 0);
 function pwBullet(U, GN) { const on = PW.on, ks = Object.keys(on), lv = comboLv(); if (!ks.length && lv < 1) return;
   U.pw = 1; U.col = ks.length ? PWD[ks[0]].c : COMBO.blue;
@@ -169,15 +219,24 @@ function pwBullet(U, GN) { const on = PW.on, ks = Object.keys(on), lv = comboLv(
   const len = (1.1 + lv * .55) * (on.fast ? 1.6 : 1) / U.m.scale.z, wk = 1 / (.06 * U.m.scale.x); /* widths in metres, whatever the bullet's own scale */
   if (ks.length) { U.m.material = BLOOK.core[ks[0]]; ks.slice(0, 2).forEach((k, i) => { const t = new THREE.Mesh(BLOOK.trail, BLOOK.tr[k]); t.scale.set((.035 + i * .03) * wk, (.035 + i * .03) * wk, len * (1 - i * .25)); U.m.add(t); }); }
   else { const t = new THREE.Mesh(BLOOK.trail, BLOOK.fireIn); t.scale.set(.03 * wk, .03 * wk, len * .8); U.m.add(t); }
+  if (on.explosive) { const t = new THREE.Mesh(BLOOK.trail, BLOOK.tr.spread); t.scale.set(.06 * wk, .06 * wk, len * .7); U.m.add(t); const tip = new THREE.Mesh(BLOOK.tip, BLOOK.tipM); tip.scale.setScalar(1 / U.m.scale.x); U.m.add(tip); } /* (build 403) a hot magenta wake + a glowing tip */
   if (lv >= 2) { const f = new THREE.Mesh(BLOOK.trail, BLOOK.fire); f.scale.set((.075 + .015 * lv) * wk, (.075 + .015 * lv) * wk, len * 1.25); U.m.add(f); } // the FIERY BLUE OUTLINE
   if (!U.extra) { const c = U.col; for (let q = 0; q < 4; q++) puff(U.m.position, U.v.clone().normalize().multiplyScalar(rand(1, 4)).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), rand(.06, .12), .14, .02, 0xffffff, c, true, 1, 4); }
   if (on.spread && !U.extra) for (const s of [-1, 1]) { const m = new THREE.Mesh(U.m.geometry, U.m.material); m.scale.copy(U.m.scale); for (const ch of U.m.children) m.add(ch.clone()); const v = _lootRot(U.v.clone(), s * PW.spreadA);
     m.position.copy(U.m.position); m.lookAt(_lootA.copy(m.position).add(v)); scene.add(m); bullets.push({ m, v, age: 0, dmg: U.dmg, pw: 1, col: U.col, pierce: U.pierce, boom: U.boom, extra: 1 }); } }
+// EXPLOSIVE ROUNDS THAT READ (build 403, his: "when I get explosive bullets and shoot, you can't tell anything different is happening -- partly the noise"):
+// each impact is a real small blast (explode: carves blocks in PW.boomR, hurts what is in it, kicks the grid as a 'rocket' kind) + a punchy layered BOOM
+// (voice-capped: at most one full boom per PW.boomCd s, the rest a lighter pop, so the auto rifle cannot stack 12 at once), an orange shock RING facing the
+// camera and a burst of hot orange / magenta sparks
+function boomHit(p) { explode(p.clone(), PW.boomR, .6, .3, false, 'pop', null);
+  const v = Math.max(.25, 1 - p.distanceTo(player.pos) / 40); if (clock - PW.boomT > PW.boomCd) { PW.boomT = clock; sfxSet('boom', .55 * v, 1.45, 1.9); } else sfxSet('pop', .35 * v, 1.1, 1.5);
+  for (let q = 0; q < 14; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(-1, 5), rand(-5, 5)), rand(.25, .45), rand(.12, .24), q % 4, q % 3 ? [2.4, .9, .2] : [2.2, .4, 1.6], { drag: 3, rise: -5 });
+  const m = new THREE.Mesh(PFLR.geo, PFLR.mat.clone()); m.material.color.setRGB(2.4, 1.0, .25); m.position.copy(p); m.lookAt(camera.position); m.scale.setScalar(.2); scene.add(m); PFLR.live.push({ m, t: 0 }); }
 function lootHit(U, dir, hit) { // a powered bullet hit something: its colour bursts there; true = it flies on
   const p = U.m.position, c = U.col || COMBO.blue, lv = comboLv();
   for (let q = 0; q < 6 + lv * 2; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .12, .02, 0xffffff, c, true, 1, 3);
   if (lv >= 1 && Math.random() < .5) comboWarp(p, .18 + lv * .06);
-  if (U.boom) { if (p.distanceTo(player.pos) > 2.2) explode(p.clone(), PW.boomR, .35, .2, false, 'pop', 'pop'); else for (let q = 0; q < 8; q++) puff(p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), .3, .2, .5, 0xffe9a0, 0xff6010, true, 1, 2); }
+  if (U.boom) { if (p.distanceTo(player.pos) > 2.2) boomHit(p); else for (let q = 0; q < 8; q++) puff(p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), .3, .2, .5, 0xffe9a0, 0xff6010, true, 1, 2); }
   if (U.pierce > 0 && hit !== 'ground' && hit !== 'stone') { U.pierce--; p.addScaledVector(dir, hit === 'golem' || hit === 'robot' ? 1.2 : .35); return true; }
   return false; }
 // the combo HUD: under the volts
@@ -238,20 +297,21 @@ function lootDrop(type, p, sub = null, u = Math.random()) {
   const m = lootMesh(type, sub); m.position.copy(p); m.position.y += .3; scene.add(m);
   const a = u * 6.283 + rand(-.4, .4), sp = rand(1.2, 3.2);
   drops.push({ m, type, sub, v: new THREE.Vector3(Math.sin(a) * sp, rand(5, 7.5), Math.cos(a) * sp), t: 0, rest: false, spin: rand(3, 6) * (Math.random() < .5 ? -1 : 1), floor: 0, pull: false });
-  return drops[drops.length - 1]; }
+  const D = drops[drops.length - 1]; if (type === 'power') { rimPatchAll(m.userData.body); D.rim = m.userData.body.userData.rim; } /* (build 403) the gold rim near her */
+  return D; }
 function lootFloor(x, y, z) { let f = groundUnder(x, z, y + .2);
   const i = Math.floor(x / CELL), k = Math.floor(z / CELL); for (let j = Math.floor((y + .1) / CELL); j >= Math.max(0, Math.floor(f / CELL)); j--) if (cells.has(key(i, j, k))) { f = Math.max(f, (j + 1) * CELL); break; }
   return f; }
 // ---- taking one
 function lootTake(D) { const P = player; let txt = '', c = LOOT.col[D.sub || D.type] || 0xffffff;
-  if (D.type === 'volts') { LOOT.volts += 1; voltsDraw(true); sfxVolt(); /* (build 375) the coin ladder */ if (toastT <= 0 || toastEl.textContent.indexOf('VOLT') >= 0) { D.chain = (lootTake.vn = (toastT > 0 ? (lootTake.vn || 0) : 0) + 1); txt = '+' + D.chain + ' VOLTS'; } }
+  if (D.type === 'volts') { LOOT.volts += 1; vbZap(D); sfxVolt(); /* (build 375) the coin ladder */ if (toastT <= 0 || toastEl.textContent.indexOf('VOLT') >= 0) { D.chain = (lootTake.vn = (toastT > 0 ? (lootTake.vn || 0) : 0) + 1); txt = '+' + D.chain + ' VOLTS'; } }
   else if (D.type === 'health') { hpHeal(3); txt = '+ HEALTH'; sfxPickup(); }
   else if (D.type === 'ammo') { const g = D.sub, n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g]); AMMO[g] += n; txt = '+' + n + ' ' + AMMO_NAME[g] + ' AMMO'; sfxAmmo(); } /* (build 375) a clip-in click + shimmer */
   else if (D.type === 'weapon') { const g = D.sub; if (g in AMMO) AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = (AMMO_NAME[g] || g.toUpperCase()) + '!'; sfxEquip(g); sfxSet('powerup', .3, 1.15, 1.25); /* (build 375) the gun's own rack + a bright lift */
     if (LOAD.mode === 'two') loadEquip(g, D, !!D.caught); else if (D.caught) { const i = WEAPONS.indexOf(g); if (i >= 0 && !selecting) { HOL.on = false; setWeapon(i); player.swapTo = i; player.swapT = Math.max(player.swapT, SWAP.half * 2 + .01); } } else { const i = WEAPONS.indexOf(g); if (i >= 0 && weapon() !== g && !selecting) swapTo(i); } }
   else if (D.type === 'power') { pwOn(D.sub); txt = PWD[D.sub].name + '!'; if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); }
   if (txt) lootToast(txt, c);
-  for (let q = 0; q < (D.type === 'volts' ? 4 : 12); q++) puff(D.m.position.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(.5, 3.5), rand(-2.5, 2.5)), rand(.2, .45), .08, .01, 0xffffff, c, true, 1, 2.5);
+  if (D.type !== 'volts') for (let q = 0; q < 12; q++) puff(D.m.position.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(.5, 3.5), rand(-2.5, 2.5)), rand(.2, .45), .08, .01, 0xffffff, c, true, 1, 2.5);
   haptic(D.type === 'volts' ? 4 : 14); ammoShown = ''; }
 // ---- the break: a hit-stop beat, more debris in its colours, a crack + thud, then the roll (called from smashProp for every loot crate / stack / tank)
 const LBRK = { crate: [0xff9a2a, 0xffc060, 0x3a2a1a, 0x24222a], tank: [0xa0204c, 0xff3ab0, 0x3a3a44, 0xd08a2a] };
@@ -270,7 +330,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); comboTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); comboTick(dt); vbTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -283,7 +343,7 @@ function lootTick(dt) {
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
       if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
     else m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
-    if (m.userData.ring) { m.userData.ring.rotation.z += dt * 2.2; m.userData.ring.rotation.x = Math.PI / 2 + Math.sin(D.t * 1.7) * .5; }
+    if (D.rim && D.type === 'power') D.rim.uRim.value = d < LOOT.magnet + 1.5 ? .6 + .3 * Math.sin(clock * 7) : .12; /* (build 403) gold as she nears it */
     const B = m.userData.body; B.rotation.y += D.spin * dt; if (!D.rest && !D.pull) B.rotation.x += D.spin * .6 * dt; else B.rotation.x = damp(B.rotation.x, 0, 6, dt);
     if (D.t > LOOT.life && !wg) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
   } }
@@ -342,7 +402,7 @@ function pickFlyTick(dt) {
     const k = pfEase(Math.min(1, u / .92)); o.rotation.y = F.r0.y + F.spin * 6.283 * 1.5 * k; o.rotation.x = F.r0.x + 6.283 * F.flips * k;
     if (u >= 1) { PFL.list.splice(i, 1); scene.remove(o); pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } }
   for (let i = PFLR.live.length - 1; i >= 0; i--) { const R = PFLR.live[i]; R.t += dt; const u = R.t / .38; if (u >= 1) { scene.remove(R.m); PFLR.live.splice(i, 1); continue; }
-    R.m.scale.setScalar(.2 + 1.0 * (1 - (1 - u) * (1 - u))); R.m.material.opacity = .9 * (1 - u); } }
+    R.m.scale.setScalar((.2 + 1.0 * (1 - (1 - u) * (1 - u))) * (R.s || 1)); R.m.material.opacity = .9 * (1 - u); } }
 function pickSplash(p, col = 0x40e8ff) { const c = new THREE.Color(col), cs = [c.r * 2.2, c.g * 2.2, c.b * 2.2], up = gravDir(_pfB.set(0, 1, 0)).clone();
   const ax = Math.abs(up.y) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), t1 = new THREE.Vector3().crossVectors(up, ax).normalize(), t2 = new THREE.Vector3().crossVectors(up, t1);
   for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283, v = t1.clone().multiplyScalar(Math.cos(a) * 4.2).addScaledVector(t2, Math.sin(a) * 4.2).addScaledVector(up, rand(-.3, .6));
@@ -529,10 +589,11 @@ setTimeout(() => {
     f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFL.on = !PFL.on; try { localStorage.setItem('jax.pflo', PFL.on ? '1' : '0'); } catch (er) {} fl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(f, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'COMBO WARP ' + (COMBO.warp ? 'ON' : 'OFF'); lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COMBO.warp = !COMBO.warp; try { localStorage.setItem('jax.cwarp', COMBO.warp ? '1' : '0'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  try { const w = new THREE.Group(); w.position.set(0, -60, 0); for (const k in PWD) { const c = powerupModel(k); rimPatchAll(c); w.add(c); } scene.add(w); pickWarm(w); setTimeout(() => scene.remove(w), 3000); } catch (e) { console.warn('pcan warm', e); } /* (build 403) the canisters' rim programs, at boot */
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
+  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)),
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
