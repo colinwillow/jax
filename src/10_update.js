@@ -734,3 +734,8 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
     const t = document.createElement('button'); t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; row.insertBefore(t, b.nextSibling);
     t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKY.turn += Math.PI / 4; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn;
       try { localStorage.setItem('jax.skyturn', String(SKY.turn)); } catch (e) {} t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; }); } }
+
+// CUBE FLOAT on the perf panel (his: "don't have it floating in the cube zone either -- everything goes in the debug menu")
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); row.appendChild(b); CZ.floatBtn = b; b.textContent = 'CUBE FLOAT ' + CZ.float;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const K = Object.keys(CZFLOAT); czFloat(K[(K.indexOf(CZ.float) + 1) % K.length]); b.textContent = 'CUBE FLOAT ' + CZ.float; }); } }
