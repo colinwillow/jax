@@ -121,6 +121,16 @@ function waterfall(top, bottom, z, w) {
   return G;
 }
 
+// merge a prop's meshes by material in its own space (the group keeps its transform, visibility, wobble)
+function mergeLocal(g) {
+  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), byMat = new Map(), kids = [];
+  g.traverse(c => { if (!c.isMesh || Array.isArray(c.material)) return; kids.push(c); let q = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+    for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k);
+    if (!q.attributes.uv) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2));
+    q.applyMatrix4(inv.clone().multiply(c.matrixWorld)); (byMat.get(c.material) || byMat.set(c.material, []).get(c.material)).push(q); });
+  for (const c of kids) c.parent.remove(c);
+  for (const [mat, gs] of byMat) { const m = new THREE.Mesh(mergeGeometries(gs, false), mat); gs.forEach(x => x.dispose()); g.add(m); }
+}
 // build the slice: returns { group, colliders: [[minx,miny,minz,maxx,maxy,maxz]], pads, tick(t, dt) }
 export function buildSlice() {
   const M = kitMats(), root = new THREE.Group(), live = new THREE.Group(), stat = new THREE.Group(); root.add(stat, live);
@@ -130,6 +140,7 @@ export function buildSlice() {
     const g = kitBuild(id); g.position.set(x, y, z); g.rotation.y = r * Math.PI / 2; if (o.s) g.scale.set(...o.s);
     let anim = false; g.traverse(c => { if (c.userData.tick) anim = true; });
     const brk = id === 'crate' || id === 'crates' || id === 'tank'; // (build 155, his: "a pink barrel you can't shoot") the tanks break too
+    if (brk) mergeLocal(g); // (build 208) a crate is ~21 tiny meshes, a stack 63: one draw per material instead (it only ever hides / wobbles whole)
     (anim || brk ? live : stat).add(g);
     const sx = (o.s ? o.s[0] : 1) * P.size[0], sy = (o.s ? o.s[1] : 1) * P.size[1], sz = (o.s ? o.s[2] : 1) * P.size[2];
     const [hx, hz] = r % 2 ? [sz / 2, sx / 2] : [sx / 2, sz / 2];
