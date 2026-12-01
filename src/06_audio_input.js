@@ -36,7 +36,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // (build 375, his: "ASMR, SATISFYING sounds -- think VIDEO POKER -- I want to really stimulate people's brains") PICKUPS: a gun's own rack / mag / tank
   // on EQUIP, a clip-in click + shimmer on AMMO, a tonal coin + chip + ding for VOLTS / power (a rising combo ladder), a latch + hiss + sparkle as a crate opens
   eq_pistol: ['eq_pistol_1', 'eq_pistol_2', 'eq_pistol_3'], eq_rifle: ['eq_rifle_1', 'eq_rifle_2', 'eq_rifle_3'], eq_heavy: ['eq_heavy_1', 'eq_heavy_2', 'eq_heavy_3'],
-  am: ['am_1', 'am_2', 'am_3'], vt: ['vt_1', 'vt_2', 'vt_3'], crate_open: ['crate_open_1', 'crate_open_2'] };
+  am: ['am_1', 'am_2', 'am_3'], vt: ['vt_1', 'vt_2', 'vt_3'], crate_open: ['crate_open_1', 'crate_open_2'],
+  // (build 377) RELOADS per gun class -- READY TO HOOK UP: the guns have no magazines / reload today (one ammo count each), so nothing calls sfxReload yet
+  rl_pistol: ['rl_pistol_1', 'rl_pistol_2'], rl_rifle: ['rl_rifle_1', 'rl_rifle_2'], rl_auto: ['rl_auto_1', 'rl_auto_2'], rl_heavy: ['rl_heavy_1', 'rl_heavy_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -92,6 +94,11 @@ function sfxAmmo() { sfxPick('am', .75, .96, 1.06); }
 const VLAD = { n: 0, t: -9, steps: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], reset: 1.5 };
 function sfxVolt(k = 1) { if (!AC) return; const now = AC.currentTime; if (now - VLAD.t > VLAD.reset) VLAD.n = 0; else if (now - VLAD.t < .035) return; VLAD.t = now;
   const st = VLAD.steps[Math.min(VLAD.n, VLAD.steps.length - 1)]; VLAD.n++; const r = Math.pow(2, st / 12) * .94; sfxPick('vt', .5 * k * rand(.9, 1), r, r, .25); }
+// RELOAD (build 377): sfxReload(gun) -> the gun class's full reload (~1.0-1.8 s: mag out, mag in, slide / charging handle; the launcher: latch, tank clunk
+// on a chain, gas hiss, breech latch). Returns its length in seconds, so a reload mechanic can time itself to it. The perf panel's RELOAD SOUND button auditions it.
+const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', rpg: 'rl_heavy', homing: 'rl_heavy' };
+function sfxReload(w) { const set = RLSND[w]; if (!set || !AC) return 0; const L = SNDS[set], i = Math.floor(Math.random() * L.length), buf = sndGet(L[i]); if (!buf) return 0;
+  const g = AC.createGain(); g.gain.value = .8; g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.98, 1.02); src.connect(g); src.start(); return buf.duration; }
 function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);

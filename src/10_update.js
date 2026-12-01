@@ -774,3 +774,8 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'SWORD SOUND ' + (SWSND.on ? 'NEW (by material)' : 'OLD (tink)'); lbl(); row.appendChild(b);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SWSND.on = !SWSND.on; try { localStorage.setItem('jax.swsnd', SWSND.on ? '1' : '0'); } catch (e) {} lbl();
       audio(); if (SWSND.on) sfxImpact(['stone', 'metal', 'rubble', 'robot'][Math.floor(Math.random() * 4)], false); }); } }
+
+// RELOAD SOUND (perf panel, build 377): plays the held gun's reload -- the sounds are ready, the game has no reload mechanic yet (Colin: auto-reload or a button?)
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); b.textContent = 'RELOAD SOUND (held gun)'; row.appendChild(b);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const d = sfxReload(weapon()); b.textContent = d ? 'RELOAD SOUND ' + weapon() + ' ' + d.toFixed(1) + ' s' : 'RELOAD SOUND (no reload for ' + weapon() + ')'; }); } }

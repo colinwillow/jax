@@ -167,9 +167,20 @@ SETS.update({
     [T(RP + 'lock_02.ogg', 0, 1.05), T(R + 'x_100-CC0-SFX_0/noise_01.ogg', -12, 1.1, 50, 'highpass=f=3500'), T(GD, -5, 1.12, 150), T('bell_ding3.wav', -14, 1.5, 190, '', 0, .5)],
   ],
 })
+# (build 377) RELOADS, one per gun class, READY TO HOOK UP (there is no reload mechanic yet -- 06 sfxReload(w) waits for one)
+SETS.update({
+  'rl_pistol': [[T('reload.wav', 0, 1.0)], [T('x_gun_reload_-_starninjas/gun_reload.1.ogg', 0, 1.0), T(GD, -14, 1.5, 820, HI)]],
+  'rl_rifle': [[T('assaultriflereload1_0.wav', 0, 1.0)], [T('x_gun_reload_-_starninjas/gun_reload.2.ogg', 0, 1.0)]],
+  'rl_auto': [[T('gunreload1.wav', 0, 1.0)], [T('assaultriflereload1_0.wav', 0, 1.1)]],
+  # the launcher: the empty tube's latch pops, the heavy tank CLUNKS in on a chain rattle, the gas HISSES, the breech LATCHES shut
+  'rl_heavy': [
+    [T(RP + 'lock_01.ogg', -3, .7), T(R + 'x_100-CC0-SFX_0/metal_09.ogg', 0, .5, 300), T(RP + 'chain_02.ogg', -8, .8, 330), T(R + 'x_100-CC0-SFX_0/noise_01.ogg', -11, .6, 650, 'highpass=f=2500'), T(RP + 'lock_02.ogg', -1, .7, 1150), T(R + 'x_100-CC0-SFX_0/slam_04.ogg', -6, .6, 1150, LOW)],
+    [T(RP + 'lock_02.ogg', -3, .75), T(R + 'x_100-CC0-SFX_0/metal_08.ogg', 0, .5, 280), T(RP + 'chain_01.ogg', -8, .85, 300), T(R + 'x_100-CC0-SFX_0/noise_02.ogg', -11, .6, 620, 'highpass=f=2500'), T(RP + 'lock_01.ogg', -1, .7, 1100), T(R + 'x_100-CC0-SFX_0/slam_04.ogg', -6, .55, 1100, LOW)],
+  ],
+})
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
-MAXLEN = {'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN = {'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):

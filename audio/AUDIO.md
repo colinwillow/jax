@@ -101,3 +101,13 @@ New sources (all **CC0**, OpenGameArt):
 - Kenney "Casino audio" (chips): https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
 - "80 CC0 RPG SFX": https://opengameart.org/content/80-cc0-rpg-sfx (lock_01/02, chain_01)
 - plus "100 CC0 SFX" (metal_08/09, pot_02, tools_03, noise_01/02), listed above
+
+## Reloads (ready to hook up): `rl_*`
+The guns have **no magazines and no reload** today: each has one ammo count, refilled by pickups. So nothing calls `sfxReload(gun)` yet. It returns the sound's length, so a reload (auto or a button, Colin's call) can time itself to it. The perf panel's RELOAD SOUND button plays the held gun's reload for auditioning.
+| files | gun | source |
+|---|---|---|
+| rl_pistol_1..2 | pistol / duals | reload.wav (handgun reload); gun_reload.1 (StarNinjas "2 gun reloads") + a glint |
+| rl_rifle_1..2 | rifle | assaultriflereload1; gun_reload.2 |
+| rl_auto_1..2 | auto rifle | gunreload1; assaultriflereload1 a little faster |
+| rl_heavy_1..2 | RPG / heat-seeker | designed: latch pops, a heavy tank clunk on a chain rattle, a gas hiss, the breech latches shut + a low thunk |
+Sources: "2 gun reloads" by StarNinjas, https://opengameart.org/content/2-gun-reloads (CC0), plus the reload, lock and metal packs listed above.
