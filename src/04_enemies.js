@@ -893,6 +893,10 @@ function waspMerge(W) {
   if (!WASPGLB.merged) { const base = body.geometry.clone(); for (const k of Object.keys(base.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) base.deleteAttribute(k);
     WASPGLB.bodyGeo = body.geometry; WASPGLB.merged = mergeGeometries([base, ...parts], false) || body.geometry; parts.forEach(g => g.dispose()); }
   body.geometry = WASPGLB.merged; body.bind(new THREE.Skeleton(bones, inv), body.bindMatrix);
+  for (const n in W.P) W.P[n].mat = body.material; /* the burst's pieces wear the body's own (patched, compiled) material */
+  // the burst draws them UNSKINNED -- a second program of that material. The first wasp carries a speck (1 mm, inside its head) drawn unskinned with it,
+  // so that program compiles at load with everything else instead of on the first kill (a hitch mid-fight)
+  if (!WASPGLB.warm) { WASPGLB.warm = 1; const sp = new THREE.Mesh(W.P.ant_L ? W.P.ant_L.geo : new THREE.BoxGeometry(.01, .01, .01), body.material); sp.scale.setScalar(.001); sp.frustumCulled = false; W.B.head.add(sp); }
 }
 function waspHurt(W, dmg, push) {
   if (!W.alive) return; W.hp -= dmg; W.flash = .12; if (push) { _v.copy(push).setY(0); if (_v.lengthSq() > .01) W.vel.addScaledVector(_v.normalize(), 6); }
