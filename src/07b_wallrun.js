@@ -24,13 +24,15 @@ const WR = { on: true,
   // SIDEWAYS (step 2): hit or brush a face at a shallow angle, fast, and she runs ALONG it -- a pop up, light gravity for sideT s, then it
   // takes hold again; the stick pulled off / back, the face's end or sideMax s let her go. Kick-off keeps most of the run's speed along the
   // face, so two faces of a corridor zigzag. Shooting stays live: aiming / firing she faces her aim (the legs strafe) while the run carries her.
-  // THE LIP VAULT (build 274, his: "running up the wall and reach the top, you swipe UP off the edge and she FLIPS up over the top lip and lands on
-  // the top"). Near the top of an up-run (the face's top within lipReach m of her head, or up to lipLate s after the run carried her over it):
-  //   LEFT flick UP (the move stick's flick = her movement flips: touch L pad, pad B, Shift / Q) -> the VAULT: a forward flip up over the lip, onto the top
-  //   RIGHT flick UP (the attack stick's flick: touch R pad, pad X, F / right mouse) -> the LIP STRIKE: the same pop, a little higher, then the SLAM
-  //   down onto whoever stands on top (Korajin's slice: "run up a chevron wall, lip pop, slam the guards on top")
-  // (the KORAJIN repo could not be attached to this worker; this split follows CYANIDE's own sticks: left flick = movement flips, right flick = attacks)
-  lipReach: 1.8, lipLate: .4, lipClear: .75, lipFwd: 3.8, lipStrikeUp: .5,
+  // THE LIP POP (build 274; build 276 matched to KORAJIN's wrunCrest, read by the orchestrator): near the top of a run UP --
+  //   RIGHT flick UP (touch R pad swipe up / pad X / F or right mouse) = the LIP POP: a FRONT FLIP up over the lip, nudged inward to land ~lipLand m
+  //   past it, and it PRIMES THE SLAM -- the next strike in the air (right flick / F / pad X, or the swipe down) is the slam onto the top
+  //   ("run up a chevron wall, lip pop, slam the guards on top"). If the top is out of reach the flick is the normal strike.
+  //   A JUMP TAP at the lip (his, Korajin NOTES "TAP AT THE LIP") does the same pop when the stick is toward the wall or neutral;
+  //   pulling away keeps the normal kick-off. The LEFT flick stays her normal flips / dodge.
+  // REACH (Korajin's): the rise to the top <= vy^2 / 2a + lipGive, with a walkable top (her body fits on it) within lipPast m past the lip;
+  // the pop = sqrt(2 g (rise + lipClear)).
+  lipGive: 2.2, lipMax: 7, lipLate: .4, lipClear: .7, lipFwd: 5.85, lipLand: 1.5, lipPast: 1.2,
   sideMin: 4.4, sideV: 7.6, sidePop: 3.6, sideG: 5.5, sideT: 1.0, sideMax: 1.7, sideEnd: -4, sideKeep: .85, sideKick: .75, bank: .42 };
 try { if (localStorage.getItem('jax.wallrun') === '0') WR.on = false; } catch (e) {}
 function wrSetOn(v) { WR.on = !!v; if (!v) player.wr = null; try { localStorage.setItem('jax.wallrun', v ? '1' : '0'); } catch (e) {} }
@@ -99,10 +101,10 @@ function wrKick() {
 // each frame, in place of gravity while she is on a face (update calls it where gravity applies): true = it did the vertical
 function wrTick(dt) {
   const P = player; WR.time += dt;
-  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
-  const V = P.wrVault; if (V) { V.t += dt; /* the vault carries her forward over the lip (the face would stop her) */
-    if (V.t < V.T) { P.vel.x = V.fx * WR.lipFwd; P.vel.z = V.fz * WR.lipFwd; } else P.wrVault = null;
-    if (V.strike && !V.slammed && P.vel.y < 1 && P.pos.y > V.top) { V.slammed = true; input.slam = true; } } /* the strike: the SLAM at the top of the pop */
+  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
+  const V = P.wrVault; if (V) { V.t += dt; /* the pop carries her in over the lip (the face would stop her) until lipLand m past it, then she drops onto the top */
+    const past = (P.pos.x - V.x0) * V.fx + (P.pos.z - V.z0) * V.fz;
+    if (past < WR.lipLand && V.t < 1.5) { P.vel.x = V.fx * WR.lipFwd; P.vel.z = V.fz * WR.lipFwd; } else { P.vel.x *= .2; P.vel.z *= .2; P.wrVault = null; } }
   const K = P.wrKick; if (K && !P.wr) { if (WR.time - K.t < WR.chainT && !P.kd) { P.vel.x = K.vx; P.vel.z = K.vz; } } /* the kick CARRIES its chainT (no air drag / stick) */
   if (!P.wr && WR.on && !P.kd && !P.slam && P.air > .08) wrBrush(P);
   const W = P.wr; if (!W) return false;
@@ -134,24 +136,36 @@ function wrPose() { const P = player; if (!P.wr || !model) return; const W = P.w
   if (W.kind === 'up') { model.rotation.set(-.18, 0, 0); return; }
   const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), wl = -(W.nx * lx + W.nz * lz); /* +1 = the face on her LEFT */
   W.bk = damp(W.bk || 0, WR.bank * wl, 12, P.dtLast || 1 / 60); model.rotation.set(.08, 0, W.bk); }
-// where the face she is running up ENDS above her: the top's height (her local y), or null if it is not within lipReach of her head
+// where the face she is running up ENDS above her: the top's height (her local y), or null if out of reach (Korajin's: rise <= vy^2/2a + give)
+// or no walkable top (her body fits standing on it within lipPast m past the lip)
 function wrTop(P, nx, nz) {
-  for (let h = 0; h <= WR.lipReach; h += .25) { const y0 = HEIGHT + h - .05;
-    if (!wrFace(P, nx, nz, y0, y0 + .2)) return P.pos.y + HEIGHT + h - .25; }
+  const reach = Math.min(WR.lipMax, Math.max(0, P.vel.y) ** 2 / (2 * WR.g * gravMul(1)) + WR.lipGive);
+  for (let h = 0; h <= reach; h += .25) { const y0 = HEIGHT + h - .05;
+    if (wrFace(P, nx, nz, y0, y0 + .2)) continue;
+    const top = P.pos.y + HEIGHT + h - .25, p = P.pos;
+    for (const d of [.5, WR.lipPast]) { const cx = p.x - nx * (HALF + d), cz = p.z - nz * (HALF + d);
+      overlaps(cx - HALF, top + .05, cz - HALF, cx + HALF, top + HEIGHT, cz + HALF, WROV); if (WROV.length) continue; /* no room to stand */
+      overlaps(cx - .1, top - .6, cz - .1, cx + .1, top - .02, cz + .1, WROV); if (WROV.length) return Math.max(top, WROV.reduce((m, v, k) => k % 6 === 4 ? Math.max(m, v) : m, -1e9)); }
+    return null; }
   return null; }
-// a LEFT flick (input.roll) or RIGHT flick (input.swing) UP while the lip is in reach: the VAULT / the LIP STRIKE. true = it took the flick.
-// "UP" = the flick points up the stick (or into the face, in the world); a key / button with no direction counts.
+// the lip window is open (on the run with the top in reach, or just carried over it)
+const wrLipOpen = P => WR.on && P.wrLip && !P.kd && !P.grounded && WR.time - P.wrLip.t <= (P.wr ? .1 : WR.lipLate);
+// update calls this before the flips / strikes: the RIGHT flick UP at the lip = the POP; a strike in the air after a pop = the primed SLAM;
+// a JUMP at the lip (stick toward the wall or neutral) = the POP too. true = it took the input.
 function wrLip() {
-  const P = player, L = P.wrLip; if (!WR.on || !L || P.kd || P.grounded || WR.time - L.t > (P.wr ? .1 : WR.lipLate)) return false;
-  const up = d => { if (d.lengthSq() < .01) return true; const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y;
-    return d.y > .5 || -(wx * L.nx + wz * L.nz) > .3 * Math.hypot(wx, wz); };
-  const vault = input.roll && up(input.rollDir), strike = !vault && input.swing && up(input.swingDir);
-  if (!vault && !strike) return false;
-  const fx = -L.nx, fz = -L.nz, clear = L.top + WR.lipClear + (strike ? WR.lipStrikeUp : 0) - P.pos.y, g = GRAV * gravMul(1);
-  const vy = Math.sqrt(2 * g * Math.max(.4, clear));
+  const P = player;
+  if (P.wrPrime && input.swing && !P.grounded && !P.kd) { P.wrPrime = false; input.swing = false; input.slam = true; return true; } // the primed TRICK SLAM
+  if (!wrLipOpen(P)) return false; const L = P.wrLip;
+  if (input.jump) { const away = wish.x * L.nx + wish.z * L.nz; if (away > .3) return false; /* pulling away: the normal kick-off */
+    input.jump = false; P.jumpBuf = 0; return wrPop(P, L); }
+  if (!input.swing) return false;
+  const d = input.swingDir; let up = d.lengthSq() < .01 || d.y > .5;
+  if (!up) { const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y; up = -(wx * L.nx + wz * L.nz) > .3 * Math.hypot(wx, wz); }
+  if (!up) return false;
+  input.swing = false; return wrPop(P, L); }
+function wrPop(P, L) {
+  const fx = -L.nx, fz = -L.nz, g = GRAV * gravMul(1), vy = Math.sqrt(2 * g * Math.max(.4, L.top - P.pos.y + WR.lipClear));
   P.wr = null; P.wrLip = null; P.vel.set(fx * WR.lipFwd, Math.max(P.vel.y, vy), fz * WR.lipFwd); P.yaw = Math.atan2(fx, fz);
-  P.wrVault = { t: 0, T: vy / g + .2, fx, fz, top: L.top, strike, slammed: false };
+  P.wrVault = { t: 0, fx, fz, x0: P.pos.x - fx * HALF, z0: P.pos.z - fz * HALF, top: L.top }; P.wrPrime = true;
   P.jumps = 2; P.jumpT = 9; P.air = Math.max(P.air, .1); CAMAUTO.jumped = true; P.bootKick = .3;
-  if (vault) { input.roll = false; flipStart(new THREE.Vector3(fx, 0, fz)); }
-  else { input.swing = false; P.aflip = null; P.flipT = 9; sfxSet('whoosh', .45, .95, 1.1); }
-  return true; }
+  flipStart(new THREE.Vector3(fx, 0, fz)); /* the FRONT FLIP */ return true; }
