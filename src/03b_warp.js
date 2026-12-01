@@ -20,7 +20,8 @@
 const WARP = { mode: 'OFF', modes: ['OFF', 'MIX', 'REVEAL', 'SHEET', 'LOCAL', 'WORLD', 'CUBE'], label: { OFF: 'OFF', MIX: 'MIX', REVEAL: 'REVEAL', SHEET: 'SHEET', LOCAL: 'AIR (old)', WORLD: 'FIELD (old)', CUBE: 'FIELD CUBE (old)' }, ms: 0, msAvg: 0, N: 64, size: 40, cN: 40, tracers: true,
   // ROBITS Grid3D, per 60 Hz frame: XZ v = (v + (rest - x) * .012) * .92, Y v = (v - y * .014) * .91 -> per second: k 43 / 50, damping 5 / 5.7.
   // Its units: a 30-unit cell; ours: a .625 m node, so 1 unit/frame = 1.25 m/s here. No neighbour springs in ROBITS (kn: a light one, for continuity).
-  k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1, cfade: 1.2 };
+  k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1, cfade: 1.2, air: .62, airLife: .85 };   /* air: the AIR screen warp's strength (build 311, his: "tone that down just a little" -- was 1; perf panel AIR STRENGTH) */
+try { const a = parseFloat(localStorage.getItem('jax.airk')); if (a >= 0 && a <= 1.5) WARP.air = a; } catch (e) {}
 try { const m = localStorage.getItem('jax.gwarp'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
 // the shader uniforms -- a function property, so a material patched while the parts are still loading never reads an uninitialised const
 function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 }, uWfK: { value: null }, uWcK: { value: null }, uWsC: { value: new THREE.Vector4() }, uWsD: { value: 0 }, uWsF: { value: new THREE.Vector4() }, uWsR: { value: null }, uWsRO: { value: new THREE.Vector4() },
@@ -178,9 +179,9 @@ function warpPow(U) { const c = typeof COMBO !== 'undefined' ? COMBO.n : 0, lv =
   return (U && U.pw ? 1.4 : 1) * (1 + lv * .35); }
 function warpScr(p, o) { o.copy(p).project(camera); return o.z < 1 && Math.abs(o.x) < 1.6 && Math.abs(o.y) < 1.6; }
 function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(camera.fov * Math.PI / 360);
-  for (let i = WRINGS.length - 1; i >= 0; i--) { const R = WRINGS[i]; R.t += dt; if (R.t >= R.life) WRINGS.splice(i, 1); }
+  for (let i = WRINGS.length - 1; i >= 0; i--) { const R = WRINGS[i]; R.t += dt / WARP.airLife; if (R.t >= R.life) WRINGS.splice(i, 1); }
   for (let i = WRINGS.length - 1; i >= 0 && n < 4; i--) { const R = WRINGS[i]; if (!warpScr(R.p, _wA)) continue; const dist = Math.max(1, camera.position.distanceTo(R.p)), sc = 1 / (2 * dist * tanH), k = 1 - R.t / R.life;
-    W.a[n].set((_wA.x + 1) / 2, (_wA.y + 1) / 2, 0, 0); W.b[n].set(Math.max(.012, R.w * sc), R.str * k * k * .035, 1, R.t * R.v * sc); n++; }
+    W.a[n].set((_wA.x + 1) / 2, (_wA.y + 1) / 2, 0, 0); W.b[n].set(Math.max(.012, R.w * sc), R.str * k * k * .035 * WARP.air, 1, R.t * R.v * sc); n++; }
   if (WARP.tracers && warpOn('LOCAL')) for (let i = bullets.length - 1; i >= 0 && n < 8; i--) { const U = bullets[i]; if (!U.m) continue; const sp = U.v.length(); if (sp < 5) continue;
     _wB.copy(U.m.position); _wC.copy(U.v).multiplyScalar(-Math.min(U.age, .07)).add(_wB); if (!warpScr(_wB, _wA) || !warpScr(_wC, _wC)) continue;
     const dist = Math.max(1.5, camera.position.distanceTo(U.m.position)); W.a[n].set((_wC.x + 1) / 2, (_wC.y + 1) / 2, (_wA.x + 1) / 2, (_wA.y + 1) / 2);
@@ -420,6 +421,8 @@ setTimeout(() => {
   if (row) { const b = document.createElement('button'); warpSet.lbl = () => b.textContent = 'GRID WARP ' + WARP.label[WARP.mode] + (WARP.mode !== 'OFF' ? ' ' + WARP.msAvg.toFixed(2) + ' ms' : ''); warpSet.lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); warpSet(WARP.modes[(WARP.modes.indexOf(WARP.mode) + 1) % WARP.modes.length]); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild);
     setInterval(() => { if (WARP.mode !== 'OFF') warpSet.lbl(); }, 1000);
+    const ab = document.createElement('button'), AIRS = [0, .25, .4, .62, .8, 1, 1.25]; const albl = () => ab.textContent = 'AIR STRENGTH ' + WARP.air.toFixed(2); albl();
+    ab.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = AIRS.findIndex(v => v > WARP.air + 1e-3); WARP.air = AIRS[i < 0 ? 0 : i]; try { localStorage.setItem('jax.airk', WARP.air); } catch (er) {} albl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(ab, row.firstChild);
     const nb = document.createElement('button'); boardSet.lbl = () => nb.textContent = 'NEON BOARD ' + (NBOARD.on ? 'ON' : 'OFF'); boardSet.lbl();
     nb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); boardSet(!NBOARD.on); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(nb, row.firstChild); }
   if (window.JAX) window.JAX.warp = { WARP, WSH, slam: (x, y, z, k) => warpSlam(new THREE.Vector3(x, y, z), k), set: warpSet, board: boardSet, NBOARD, WGF, get WCF() { return WCF; }, hit: (x, y, z) => warpHit(new THREE.Vector3(x, y, z)), blast: (x, y, z, R, pw, fx, snd, launch) => warpBlast(new THREE.Vector3(x, y, z), R, pw, fx, snd, launch), suck: (x, y, z, R, k) => warpSuck(new THREE.Vector3(x, y, z), R, k) }; }, 0);
