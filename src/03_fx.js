@@ -18,6 +18,7 @@ function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = nul
   const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
     w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false, fm: famDeb(fam) };
   if (debris.length < MAXDEB) debris.push(d); else { const old = debris[debHead]; if (old && old.piled) pileAdd(old, -1); debris[debHead] = d; debHead = (debHead + 1) % MAXDEB; }
+  return d; /* (build 250) the voxel sandbox tags its chips (02b) */
 }
 const _e = new THREE.Euler(), _dq = new THREE.Quaternion();
 function groundUnder(x, z, y) { // highest solid top at or below y (static boxes + ground)
@@ -56,7 +57,8 @@ function updateDebris(dt) {
     const d = debris[idx]; if (!d) continue;
     d.age += dt;
     if (d.age > d.life) { if (d.piled) pileAdd(d, -1); debris[idx] = null; continue; }
-    if (!d.rest) {
+    if (d.vg && !d.rest) voxDeb(d, dt); /* (build 250) a voxel chip falls to the cube (02b) */
+    else if (!d.rest) {
       d.v.y -= 24 * dt;
       d.p.addScaledVector(d.v, dt);
       const base = floorBelow(d.p.x, d.p.z, d.p.y + d.size), floor = base + pileAt(d.p.x, d.p.z, d.size) + d.size * .5;
@@ -153,7 +155,7 @@ function groundFx(p, kind, power = 1, R = 2.3) {
 }
 function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) {
   for (const SP of [...skyPads]) if (!SP.broken && SP.g.position.distanceTo(p) < R + SKYP.r) padHurt(SP, 3); // (build 171) a blast breaks pads
-  craneBlast(p, R); hiveBlast(p, R); // (build 202) and crane parts (05c), (build 216) the hive (05d)
+  craneBlast(p, R); hiveBlast(p, R); voxBlast(p, R); /* (build 250) the voxel sandbox (02b) */ // (build 202) and crane parts (05c), (build 216) the hive (05d)
   // fireball + smoke + sparks
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);

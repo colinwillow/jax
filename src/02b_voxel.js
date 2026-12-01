@@ -29,7 +29,7 @@ function voxNew(vs) {
   const H = 20, n = Math.round(2 * H / vs), CS = 16, nc = Math.ceil(n / CS);
   const c = old ? old.c : new THREE.Vector3(0, 300, (typeof CZ !== 'undefined' && CZ.on) ? 140 : 0);
   const V = VOX = { on: true, vs, H, n, CS, nc, c, org: new THREE.Vector3(c.x - H, c.y - H, c.z - H), g: new Uint8Array(n * n * n), chunks: [], dirty: [], dset: new Set(),
-    budget: 2, rbN: 0, rbMs: 0, rbTot: 0, solid: 0, mats: old ? old.mats : null, U: old ? old.U : { uCZ: { value: new THREE.Vector4(c.x, c.y, c.z, H) }, uVS: { value: vs } } };
+    budget: 2, blastK: 1.15, grav: .6, rbN: 0, rbMs: 0, rbTot: 0, solid: 0, mats: old ? old.mats : null, U: old ? old.U : { uCZ: { value: new THREE.Vector4(c.x, c.y, c.z, H) }, uVS: { value: vs } } };
   V.U.uVS.value = vs;
   // the cube's layers, by depth under its surface (in metres): a bolted grey CRUST, magenta TRIM along its 12 edges, dark FOUNDATION stone inside,
   // and a glowing cyan GLASS core 7 m round the centre -- something to dig for
@@ -137,6 +137,35 @@ function voxOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { const V = VOX; i
   voxIdx(minx, miny, minz, _vi); voxIdx(maxx - 1e-6, maxy - 1e-6, maxz - 1e-6, _vj);
   for (let k = Math.max(0, _vi[2]); k <= Math.min(V.n - 1, _vj[2]); k++) for (let j = Math.max(0, _vi[1]); j <= Math.min(V.n - 1, _vj[1]); j++) for (let i = Math.max(0, _vi[0]); i <= Math.min(V.n - 1, _vj[0]); i++)
     if (V.g[i + V.n * (j + V.n * k)]) out.push(o.x + i * vs, o.y + j * vs, o.z + k * vs, o.x + (i + 1) * vs, o.y + (j + 1) * vs, o.z + (k + 1) * vs); }
+// ---- CARVING: a bullet takes the voxel it hits, a blast a ragged sphere, melee a few; the chips fly as the game's PJ debris (voxDeb: they fall to
+// the cube along ITS gravity and settle on the voxels). Collision is updated at once; the chunk's picture is queued (voxDirty).
+const _vc = new THREE.Vector3(), _vu = new THREE.Vector3();
+function voxKill(i, j, k) { const V = VOX, id = i + V.n * (j + V.n * k), s = V.g[id]; if (!s) return 0; V.g[id] = 0; V.solid--; voxDirty(i, j, k); return s; }
+function voxChip(x, y, z, vx, vy, vz, s, size, life) { const fam = 'pj' + (s - 1), d = spawnDebris(x, y, z, vx, vy, vz, FAMCOL[fam] ?? 0x56525e, size, life, 10, fam); if (d) d.vg = 1; }
+function voxCarve(p, R, push = null, cap = 70) { const V = VOX; if (!V || !V.on) return 0; const vs = V.vs, o = V.org;
+  voxIdx(p.x - R, p.y - R, p.z - R, _vi); voxIdx(p.x + R, p.y + R, p.z + R, _vj); let n = 0, sp = 0;
+  for (let k = Math.max(0, _vi[2]); k <= Math.min(V.n - 1, _vj[2]); k++) for (let j = Math.max(0, _vi[1]); j <= Math.min(V.n - 1, _vj[1]); j++) for (let i = Math.max(0, _vi[0]); i <= Math.min(V.n - 1, _vj[0]); i++) {
+    if (!V.g[i + V.n * (j + V.n * k)]) continue; _vc.set(o.x + (i + .5) * vs, o.y + (j + .5) * vs, o.z + (k + .5) * vs);
+    const d = _vc.distanceTo(p); if (d > R - vs * .2 + Math.random() * vs * .6) continue;   /* a ragged edge, not a perfect ball */
+    const s = voxKill(i, j, k); n++;
+    if (sp < cap || Math.random() < .15) { sp++; _vu.subVectors(_vc, p).normalize(); if (push) _vu.lerp(push, .5);
+      const f = (1 - d / (R + vs)) * 11 + 3, c2 = Math.random() < .35;
+      for (let q = 0; q < (c2 ? 2 : 1); q++) voxChip(_vc.x, _vc.y, _vc.z, _vu.x * f + rand(-2, 2), _vu.y * f + rand(-2, 2), _vu.z * f + rand(-2, 2), s, vs * (c2 ? rand(.3, .5) : rand(.5, .8)), rand(3, 5.5)); } }
+  return n; }
+// the hooks: bulletHit (09) and explode (03)
+function voxShot(p, dir) { const V = VOX; if (!V || !V.on) return false; voxIdx(p.x, p.y, p.z, _vi); const i = _vi[0], j = _vi[1], k = _vi[2], s = voxGet(i, j, k); if (!s) return false;
+  voxKill(i, j, k); const vs = V.vs, cx = V.org.x + (i + .5) * vs, cy = V.org.y + (j + .5) * vs, cz = V.org.z + (k + .5) * vs;
+  for (let q = 0; q < 3; q++) voxChip(cx, cy, cz, -dir.x * rand(2, 5) + rand(-2, 2), -dir.y * rand(2, 5) + rand(-2, 2), -dir.z * rand(2, 5) + rand(-2, 2), s, vs * rand(.25, .45), rand(2, 3.5));
+  return s === 5 ? 'block_glass' : 'block_metal'; }
+function voxBlast(p, R) { if (!VOX || !VOX.on) return; voxCarve(p, R * VOX.blastK); }
+// a chip of the cube: falls toward the face under it (gravUp round the cube), bounces, settles on the voxels
+function voxDeb(d, dt) { const V = VOX; if (!V) { d.vg = 0; return; } gravUp(d.p, _vu); d.v.addScaledVector(_vu, -24 * V.grav * dt); d.p.addScaledVector(d.v, dt);
+  if (voxAt(d.p.x - _vu.x * d.size * .5, d.p.y - _vu.y * d.size * .5, d.p.z - _vu.z * d.size * .5)) {
+    const ax = Math.abs(_vu.x) > .5 ? 'x' : Math.abs(_vu.y) > .5 ? 'y' : 'z', sg = Math.sign(_vu[ax]), o = V.org[ax], vs = V.vs;   /* out onto the top of that voxel */
+    const top = o + (Math.floor((d.p[ax] - sg * d.size * .5 - o) / vs) + (sg > 0 ? 1 : 0)) * vs; d.p[ax] = top + sg * d.size * .5;
+    const vn = d.v.dot(_vu); if (Math.abs(vn) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; }
+    else { d.v.addScaledVector(_vu, -vn * 1.32); d.v.multiplyScalar(.6); d.w.multiplyScalar(.6); } }
+  _dq.setFromEuler(_e.set(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.q.premultiply(_dq); }
 // ---- per frame: the rebuild queue (budgeted), the counts the perf panel shows
 const _vfr = new THREE.Frustum(), _vpm = new THREE.Matrix4(), _vbx = new THREE.Box3();
 function voxTick(dt) { const V = VOX; if (!V || !V.on) return;
