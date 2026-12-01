@@ -530,7 +530,7 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="bloomres">BLOOM RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
     GI.setOn(st.gi !== 0); if (GI.on) GIM.t = GIM.ft = 0;
@@ -540,12 +540,14 @@ renderer.info.autoReset = false;
     // the frame near 60 by moving the pixel ratio between DRES.min and DRES.max; or a fixed 1.75 / 1.25 / 1
     if (st.res === undefined) st.res = 3;
     if (st.fcap !== undefined) FCAP.mode = st.fcap; DRES.good = 0;
+    KL.bloomDiv = st.bloom || (matchMedia('(pointer: coarse)').matches ? 4 : 2); /* (heat pass) phones: the bloom chain at quarter res */
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'fcap' ? 'FRAME CAP ' + (FCAP.mode || 'OFF') : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'fcap' ? 'FRAME CAP ' + (FCAP.mode || 'OFF') : k === 'bloomres' ? 'BLOOM RES ' + (KL.bloomDiv === 4 ? 'QUARTER' : 'HALF') : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
+    if (k === 'bloomres') st.bloom = KL.bloomDiv === 4 ? 2 : 4; // (heat pass) QUARTER <-> HALF
     if (k === 'fcap') st.fcap = { 30: 60, 60: 0, 0: 30 }[FCAP.mode]; // 30 -> 60 -> OFF -> 30
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;

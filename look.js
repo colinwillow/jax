@@ -9,7 +9,7 @@
 //  - CREAMY's numbers for the grade and the lights (hemi sky / ground, the warm sun, the cool fill, the aerial blue).
 import * as THREE from 'three';
 
-export const KL = {
+export const KL = { bloomDiv: 2, /* (heat pass) the bloom chain's resolution: 2 = half (as before), 4 = quarter (1/16 the pixels; the blur step scales so the glow keeps its size) */
   // CREAMY (korajin): bloomK .32 / bloomT 1.05, vig .5, sat 1.18, warm (1.035, 1, .965), ACES at exposure 1, sharpen .28
   bloomK: .42, bloomT: 1.0, vig: .5, sat: 1.18, warm: new THREE.Vector3(1.035, 1.0, .965), sharpen: .28, exposure: 1.0,
   shade: { sky: 0xb4cbff, gnd: 0x7d8aa0, sun: 0xffdcae, fill: 0x9fc0ff }, fogCol: 0xbcd4ec,
@@ -107,8 +107,10 @@ function postQuad(R) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const bp = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uT: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
-    fragmentShader: 'uniform sampler2D tD; uniform float uT; varying vec2 vUv; void main() { vec3 c = texture2D(tD, vUv).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); c = min(c, vec3(6e4)); float l = max(c.r, max(c.g, c.b)); float k = clamp((l - uT * 0.6) / (uT * 0.8), 0.0, 1.0); gl_FragColor = vec4(min(c * k * k, vec3(4.0)), 1.0); }' });
+  // (heat pass) uOff > 0 (the quarter-res bloom): four bilinear taps, each thresholded, averaged -- every full-res pixel of the 4 x 4 block counts, so a
+  // 1-pixel neon line still blooms evenly (one tap made it dotted)
+  const bp = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uT: { value: 1 }, uOff: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
+    fragmentShader: 'uniform sampler2D tD; uniform float uT; uniform vec2 uOff; varying vec2 vUv; vec3 br(vec2 u) { vec3 c = texture2D(tD, u).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); c = min(c, vec3(6e4)); float l = max(c.r, max(c.g, c.b)); float k = clamp((l - uT * 0.6) / (uT * 0.8), 0.0, 1.0); return min(c * k * k, vec3(4.0)); } void main() { vec3 c; if (uOff.x > 0.0) c = (br(vUv + uOff) + br(vUv - uOff) + br(vUv + vec2(uOff.x, -uOff.y)) + br(vUv + vec2(-uOff.x, uOff.y))) * 0.25; else c = br(vUv); gl_FragColor = vec4(c, 1.0); }' });
   const bl = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
     fragmentShader: 'uniform sampler2D tD; uniform vec2 uDir; varying vec2 vUv; void main() { vec3 c = texture2D(tD, vUv).rgb * 0.2270; c += (texture2D(tD, vUv + uDir * 1.3846).rgb + texture2D(tD, vUv - uDir * 1.3846).rgb) * 0.3162; c += (texture2D(tD, vUv + uDir * 3.2308).rgb + texture2D(tD, vUv - uDir * 3.2308).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }' });
   const s = new THREE.Scene(), me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); me.frustumCulled = false; s.add(me);
@@ -120,12 +122,13 @@ export function postDraw(R, S, cam) {
   const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? 4 : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
   if (!q.rt || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); }
-  if (!q.B.length || q.B[0].width !== W >> 1 || q.B[0].height !== H >> 1) { for (const b of q.B) b.dispose(); q.B = [mk(W >> 1, H >> 1, false), mk(W >> 1, H >> 1, false)]; }
+  const bd = KL.bloomDiv === 4 ? 2 : 1, bw = W >> bd, bh = H >> bd; /* bloom target size */
+  if (!q.B.length || q.B[0].width !== bw || q.B[0].height !== bh) { for (const b of q.B) b.dispose(); q.B = [mk(bw, bh, false), mk(bw, bh, false)]; }
   const prevT = R.getRenderTarget();
   R.setRenderTarget(q.rt); R.render(S, cam);
   // BLOOM: half-res bright pass, then a horizontal and a vertical blur
-  q.me.material = q.bp; q.bp.uniforms.tD.value = q.rt.texture; q.bp.uniforms.uT.value = KL.bloomT; R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
-  q.me.material = q.bl; q.bl.uniforms.tD.value = q.B[0].texture; q.bl.uniforms.uDir.value.set(1 / (W >> 1), 0); R.setRenderTarget(q.B[1]); R.render(q.s, q.cam);
+  q.me.material = q.bp; q.bp.uniforms.tD.value = q.rt.texture; q.bp.uniforms.uT.value = KL.bloomT; q.bp.uniforms.uOff.value.set(bd === 2 ? 1 / W : 0, bd === 2 ? 1 / H : 0); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
+  q.me.material = q.bl; q.bl.uniforms.tD.value = q.B[0].texture; q.bl.uniforms.uDir.value.set(1 / (W >> 1), 0); /* the same step in screen space at either size */ R.setRenderTarget(q.B[1]); R.render(q.s, q.cam);
   q.bl.uniforms.tD.value = q.B[1].texture; q.bl.uniforms.uDir.value.set(0, 1 / (H >> 1)); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
   // the composite, to the screen (the renderer's ACES + sRGB apply here)
   const U = q.m.uniforms; q.me.material = q.m;

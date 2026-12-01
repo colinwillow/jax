@@ -7,7 +7,7 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=102';
-import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=261';
+import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=308';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
@@ -16,7 +16,7 @@ import { buildSlice, SLICE } from './slice_arch.js?v=232';
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
 const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0'; } catch (e) { return true; } })() };
-const BUILD = 307; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 308; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
