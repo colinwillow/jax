@@ -99,7 +99,7 @@ function gravTick(dt, P) {
   const L0 = _gw.copy(GF.L);
   gfL(P.pos, P.pos); P.vel.applyQuaternion(_gqi.copy(GF.Qd).invert());
   const shift = _gw.subVectors(P.pos, L0);                     // (non-zero only when her local position was re-expressed, or the world moved her)
-  { camLook.add(shift); camPos.add(shift); if (TPS.look) TPS.look.add(shift); }
+  { camLook.add(shift); camPos.add(shift); if (TPS.look) TPS.look.add(shift); wrCamShift(shift); /* (build 280) the wall-run camera's springs (07b) */ }
   camera.position.copy(GF.camP).add(shift); camera.quaternion.copy(GF.camQ); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
   GF.Qv.slerp(GF.Qd, 1 - Math.exp(-GF.viewRate * dt)); GF.up.set(0, 1, 0).applyQuaternion(GF.Qv);
   gravCamTick(dt, P);

@@ -169,3 +169,48 @@ function wrPop(P, L) {
   P.wrVault = { t: 0, fx, fz, x0: P.pos.x - fx * HALF, z0: P.pos.z - fz * HALF, top: L.top }; P.wrPrime = true;
   P.jumps = 2; P.jumpT = 9; P.air = Math.max(P.air, .1); CAMAUTO.jumped = true; P.bootKick = .3;
   flipStart(new THREE.Vector3(fx, 0, fz)); /* the FRONT FLIP */ return true; }
+// ---------------------------------------------------------------- THE WALL-RUN CAMERA (build 280, his: "even if you go over the lip the camera still POPS around and
+// doesn't ease"). The game's follow is an exponential damp on a target that can JUMP: the wall run's sudden velocities swing the lead, the right
+// flick UP (the lip pop) is an AIM in ORBIT controls so the lead flips to the aim for a frame, the over-the-shoulder view rides her feet rigidly
+// (a step-up onto the lip lifts her .55 m in one frame). Through a wall run -> kick / pop -> flight -> landing (+ lipHold s) this layer takes over,
+// eased in and out over WRC.blendT with a smootherstep:
+//   * the follow point is a CRITICALLY DAMPED SPRING (no instant velocity change -- it starts and stops smoothly) on her root, never her hips (the
+//     flip turns HER model about the hips; the camera only sees P.pos), in every mode: FAR, CLOSE, AUTO and the over-the-shoulder view;
+//   * the lead ignores aiming (no aim-lead flip) and is itself sprung;
+//   * yaw / pitch are never touched here (the camera's yaw is the player's); distance / height already glide (AUTO's smootherstep).
+// The springs run all the time (warm: they already move with her when the layer blends in), and follow the gravity field's re-expressions.
+const WRC = { k: 0, hold: 0, blendT: .32, lipHold: .45, w: 7.5, wPos: 9, vRate: 4, vt: new THREE.Vector3(), snapD: 6,
+  look: new THREE.Vector3(), lookV: new THREE.Vector3(), pos: new THREE.Vector3(), posV: new THREE.Vector3(), lead: new THREE.Vector3(), leadV: new THREE.Vector3(),
+  out: new THREE.Vector3(), outP: new THREE.Vector3(), live: false };
+const _wrcT = new THREE.Vector3();
+const _wrcZ = new THREE.Vector3();
+// semi-implicit critically damped spring, x and v in place; vt = the target's (smoothed) velocity, fed forward so a steady climb is followed
+// without trailing metres behind, while a sudden change of her velocity still reaches the camera only through the spring (no jolt)
+function wrcSpring(x, v, tgt, w, dt, vt = _wrcZ) {
+  for (let n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n, i = 0; i < n; i++) {
+    v.x += (w * w * (tgt.x - x.x) + 2 * w * (vt.x - v.x)) * h; v.y += (w * w * (tgt.y - x.y) + 2 * w * (vt.y - v.y)) * h; v.z += (w * w * (tgt.z - x.z) + 2 * w * (vt.z - v.z)) * h;
+    x.addScaledVector(v, h); } }
+// the blend weight: on while she is on a face, kicked / popped off one, or primed -- then lipHold s after it all ends
+function wrCamTick(dt) {
+  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded));
+  WRC.hold = busy ? WRC.lipHold : Math.max(0, WRC.hold - dt);
+  WRC.kLin = clamp((WRC.kLin || 0) + (WRC.hold > 0 ? 1 : -1) * dt / WRC.blendT, 0, 1);
+  const a = WRC.kLin; WRC.k = a * a * a * (a * (a * 6 - 15) + 10); return WRC.k; }
+// the lead: the game's own lead (aimLead when aiming) blended to a sprung, aim-free one while the layer is on
+function wrCamLead(lead, runLead, dt) {
+  if (!WRC.live) { WRC.lead.copy(runLead); WRC.leadV.set(0, 0, 0); }
+  wrcSpring(WRC.lead, WRC.leadV, runLead, WRC.w * .7, dt);
+  return WRC.k > 0 ? lead.lerp(WRC.lead, WRC.k) : lead; }
+// the look point: camLook (the game's damp) blended to the spring's
+function wrCamLook(camLook, tgt, dt) {
+  const P = player;
+  if (!WRC.live || (WRC.k === 0 && WRC.look.distanceTo(tgt) > WRC.snapD)) { /* first frame, or a teleport while the layer is off: start where the camera is */
+    WRC.look.copy(camLook); WRC.lookV.set(0, 0, 0); WRC.pos.copy(P.pos); WRC.posV.copy(P.vel); WRC.vt.copy(P.vel); WRC.live = true; }
+  WRC.vt.set(damp(WRC.vt.x, P.vel.x, WRC.vRate, dt), damp(WRC.vt.y, P.vel.y, WRC.vRate, dt), damp(WRC.vt.z, P.vel.z, WRC.vRate, dt));
+  wrcSpring(WRC.look, WRC.lookV, tgt, WRC.w, dt, WRC.vt);
+  wrcSpring(WRC.pos, WRC.posV, P.pos, WRC.wPos, dt, WRC.vt);
+  return WRC.k > 0 ? WRC.out.copy(camLook).lerp(WRC.look, WRC.k) : WRC.out.copy(camLook); }
+// her position as the over-the-shoulder pivot sees it
+function wrCamPos(P) { return WRC.k > 0 ? WRC.outP.copy(P.pos).lerp(WRC.pos, WRC.k) : WRC.outP.copy(P.pos); }
+// the gravity field re-expressed her local frame (00b): carry the springs with it
+function wrCamShift(s) { WRC.look.add(s); WRC.pos.add(s); }

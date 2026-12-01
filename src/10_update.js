@@ -382,8 +382,10 @@ function update(dt) {
   // actually GOING (her smoothed velocity), not at all mid-flip, and eases in slowly
   P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip ? 0 : CAM.lead * .55 / RUN);
   P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt);
-  const lead = aimNow ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone();
+  wrCamTick(dt); /* (build 280) the wall-run camera layer (07b): eased in through a wall run / pop / flight / landing */
+  const lead = wrCamLead(aimNow ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone(), P.camLead, dt);
   camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
+  const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + CAM.look, P.pos.z + lead.z), dt); /* = camLook outside the layer */
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
   // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
@@ -394,17 +396,17 @@ function update(dt) {
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z;
-  camPos.copy(camLook).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
+  camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
   TPS.k = damp(TPS.k || 0, TPS.on && !selecting ? 1 : 0, 6, dt);
   if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
     const cp = Math.cos(TPS.pitch), sp = Math.sin(TPS.pitch);
-    _t.set(P.pos.x, P.pos.y + TPS.hgt, P.pos.z).addScaledVector(camR, TPS.side);
+    { const fp = wrCamPos(P); _t.set(fp.x, fp.y + TPS.hgt, fp.z).addScaledVector(camR, TPS.side); } /* (build 280) sprung through a wall run */
     { const dd = TPS.dist * (1 - (1 - ADS.dist) * ADS.k); _k.copy(_t).addScaledVector(camF, -dd * cp).add(_cc.set(0, dd * sp, 0)); } // ADS: the camera eases in
     camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
   }
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
-  _v.copy(camLook).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
     P.yaw = SEL.yaw; selRoot.rotation.y = SEL.yaw;
