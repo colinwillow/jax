@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>crane view</title><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script><style>html,body{margin:0;background:#07051a;overflow:hidden}</style></head><body>
+<script type="module">
+// CRANE LOOK VIEWER (LOOK worker, build 202): the crane alone at night, through the game's own PJ paint + look shader + bloom.
+// ?v=0 side | 1 three-quarter | 2 cab close-up | 3 far (lod 1) | 4 hook + trolley; &t=time (beacon blink), &style=neon|works|violet
+const base = new URL('../', location.href).href, q = new URLSearchParams(location.search);
+const W = await (await fetch(base + 'src/01_world.js?' + Date.now())).text(), C = await (await fetch(base + 'src/05b_crane_look.js?' + Date.now())).text();
+const L = W.split('\n'), at = re => L.findIndex(l => re.test(l));
+const pick = (a, b) => L.slice(at(a), at(b)).join('\n');
+const code = `import * as THREE from 'three';
+import { mergeGeometries } from '${base}vendor/BufferGeometryUtils.js';
+import { KL, kSweep, bevTag, postDraw } from '${base}look.js';
+const texL = new THREE.TextureLoader();
+function painted(name) { const t = texL.load('${base}textures/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+const GLOWU = { uGT: { value: ${+(q.get('t') || 0.2)} } };
+${L.find(l => l.startsWith('const GRAIN = '))}
+${pick(/^const PJ = /, /^function famMesh/)}
+${C}
+export { THREE, kSweep, postDraw, craneBuild, KL };`;
+const M = await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+const { THREE, kSweep, postDraw, craneBuild } = M;
+const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(1); R.setSize(innerWidth, innerHeight);
+R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
+const S = new THREE.Scene(); S.fog = new THREE.Fog(0x1a1040, 90, 260);
+{ const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#05061a'); gr.addColorStop(.55, '#1c1250'); gr.addColorStop(.8, '#4a2268'); gr.addColorStop(1, '#7a3a6a'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; S.background = t; }
+S.add(new THREE.HemisphereLight(0x6a5ac0, 0x1a1430, .55));
+const moon = new THREE.DirectionalLight(0x9ab8ff, 1.1); moon.position.set(-40, 70, 30); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, { left: -40, right: 40, top: 60, bottom: -10, far: 200 }); S.add(moon);
+const rim = new THREE.DirectionalLight(0xff60c0, .45); rim.position.set(30, 20, -50); S.add(rim);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: .9 })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; S.add(gnd);
+// a few dark tower silhouettes for scale
+if (+(q.get('v') || 0) !== 3) for (const [x, z, w, h] of [[-30, -40, 12, 70], [35, -55, 14, 95], [-60, 10, 10, 50], [60, 30, 16, 60]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshStandardMaterial({ color: 0x24203a, roughness: .8 })); b.position.set(x, h / 2, z); S.add(b); }
+const v = +(q.get('v') || 0), lod = v === 3 ? 1 : 0, crane = craneBuild({ h: 40, jib: 26, style: q.get('style') || 'neon', lod }); S.add(crane);
+const slew = crane.getObjectByName('slew'); slew.rotation.y = +(q.get('yaw') || 0.5);
+kSweep(S);
+const cam = new THREE.PerspectiveCamera(v === 3 ? 30 : 45, innerWidth / innerHeight, .1, 800);
+const sv = [[[52, 26, 40], [0, 26, 8]], [[34, 22, 46], [2, 30, 6]], [[11, 37.5, 9], [1.2, 39.6, 1.5]], [[160, 20, 30], [0, 26, 8]], [[9, 30, 26], [0, 31, 14]]][v];
+const P = slew.localToWorld(new THREE.Vector3()); // views are in the slew frame, so the yaw keeps them framed
+const toW = a => { const p = new THREE.Vector3(...a); p.y -= 40; return slew.localToWorld(p); };
+cam.position.copy(toW(sv[0][0] !== undefined ? sv[0] : sv[0])); cam.lookAt(toW(sv[1]));
+let tris = 0; crane.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+const draws = []; crane.traverse(o => { if (o.isMesh) draws.push(o.name); });
+window.INFO = { tris, draws: draws.length, names: draws, geoTris: crane.userData.tris };
+let n = 0; function frame() { postDraw(R, S, cam); if (++n < 30) requestAnimationFrame(frame); else window.READY = true; } frame();
+</script></body></html>
