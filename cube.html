@@ -21,7 +21,7 @@
 </head>
 <body>
 <div id="load">LOADING THE CUBE…</div>
-<div id="hud">CUBE PROTOTYPE · <span id="face"></span></div>
+<div id="hud">CUBE · BUILD 212 · <span id="face"></span></div>
 <a id="back" href="./index.html">◀ BACK</a>
 <div id="stick"><div id="knob"></div></div>
 <div id="help">left thumb: run · right thumb: drag = look, tap = jump (twice = double) · keys: WASD, arrows, space · gamepad: sticks + A</div>
@@ -35,6 +35,8 @@
 //    edge and the camera rolls with her instead of snapping.
 //  * The camera orbits behind her in her own up frame (camera.up = her up), so the face she stands on is always "the ground".
 // Faces are painted grids, one colour each, edges glow. Nothing else yet: props, enemies, switches and the cube exploding are later slices.
+// SLICE 2 (his: make the cube a place to PLAY, one face at a time) -- built in steps: (1) HER: the real CYANIDE (her model, glow and clips, as the
+//   main game loads her), a blob shadow; (2) designed neon-block terrain on every face; (3) a switch per face she shoots -- all six = POWERED.
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
@@ -80,16 +82,39 @@ const P = { pos: new THREE.Vector3(0, H, 0), vel: new THREE.Vector3(), up: new T
   head: new THREE.Vector3(0, 0, 1), grounded: true, jumps: 0, face: 2 };
 const camF = new THREE.Vector3(0, 0, 1); let camPitch = CAMC.pitch;
 const root = new THREE.Group(); scene.add(root);
-let mixer = null; const act = {};
+// ---- HER (slice 2): the real CYANIDE, loaded the way the main game loads her (src/07_player.js CHARS / loadChar): the character picked on the
+// title screen (CYANIDE or CYANIDE SUIT; anyone else plays as CYANIDE here), her own baked clips (idle, run_f, jump, fall, flip, land) with the
+// hips' horizontal drift taken out (the code moves her), and her NEON: the same glow patch as the game (mint gem lights + her pink armour).
+const HER = { cyber: { file: './models/cybergirl.glb', glow: { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 } },
+  cyber2: { file: './models/cybergirl2.glb', glow: { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 } } };
+let herId = 'cyber'; try { const c = localStorage.getItem('jax.char'); if (HER[c]) herId = c; } catch (e) {}
+function glowPatch(m, o) { // (copied from src/01_world.js glowPatch, the cells / pulse parts left out) saturated cyan + magenta surfaces emit
+  if (!m || m.userData.glowP) return; m.userData.glowP = 1; const f = v => v.toFixed(2);
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
+      float cy = smoothstep(.5, .7, sat) * smoothstep(${f(o.vC)} - .08, ${f(o.vC)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
+      float mg = smoothstep(.5, .7, sat) * smoothstep(${f(o.vM)} - .05, ${f(o.vM)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
+      totalEmissiveRadiance += diffuseColor.rgb * (cy * ${f(o.kC)} + mg * ${f(o.kM)});
+      float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
+      float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);
+      totalEmissiveRadiance += diffuseColor.rgb * band * ${f(o.kP)}; }`); };
+  m.customProgramCacheKey = () => 'herglow' + JSON.stringify(o); m.needsUpdate = true; }
+function stripRootXZ(c) { for (const t of c.tracks) { if (!/Hips\.position$/.test(t.name)) continue; const v = t.values, n = v.length / 3; // the hips keep their bob, lose their travel
+  for (const ax of [0, 2]) { const a = v[ax]; for (let i = 0; i < n; i++) v[i * 3 + ax] = a; } } return c; }
+let mixer = null; const act = {}, ONCE = ['jump', 'flip', 'land'];
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
-new GLTFLoader().setDRACOLoader(draco).load('./models/cybergirl.glb', g => {
-  const m = g.scene; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } }); root.add(m);
+new GLTFLoader().setDRACOLoader(draco).load(HER[herId].file, g => {
+  const m = g.scene; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; for (const mt of [].concat(o.material)) glowPatch(mt, HER[herId].glow); } }); root.add(m);
   mixer = new THREE.AnimationMixer(m);
-  for (const [k, name] of [['idle', 'calm'], ['run', 'jog'], ['jump', 'jump'], ['fall', 'fall'], ['flip', 'flip']]) { const c = g.animations.find(a => a.name === name); if (!c) continue;
-    c.tracks = c.tracks.filter(t => !(/Hips\.position$/.test(t.name))); // in place: the code moves her
-    const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); act[k] = a; }
+  for (const k of ['idle', 'run_f', 'jump', 'fall', 'flip', 'land']) { const c = g.animations.find(a => a.name === k); if (!c) { console.warn('cube: missing clip', k); continue; }
+    const a = mixer.clipAction(stripRootXZ(c)); if (ONCE.includes(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); act[k] = a; }
   document.getElementById('load').remove();
 }, undefined, e => { document.getElementById('load').textContent = 'could not load her: ' + e.message; });
+// her BLOB SHADOW: a soft dark disc on the ground under her (along her gravity), smaller and fainter the higher she is -- reads her height for jumps
+const blob = new THREE.Mesh(new THREE.CircleGeometry(.55, 24), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+  map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })() }));
+scene.add(blob);
 
 // ---- input: touch (left = stick, right = look / tap jump), keys, gamepad
 const inp = { mx: 0, my: 0, look: 0, lookY: 0, jump: false };
@@ -119,7 +144,7 @@ function readInput(dt) { let mx = inp.mx, my = inp.my;
   const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; } return { mx, my, look, lookY }; }
 
 // ---- the gravity
-const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _Z = new THREE.Vector3(0, 0, 1), _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4();
 function faceOf(p) { const ax = Math.abs(p.x), ay = Math.abs(p.y), az = Math.abs(p.z);
   if (ax >= ay && ax >= az) return p.x > 0 ? 0 : 1; if (ay >= az) return p.y > 0 ? 2 : 3; return p.z > 0 ? 4 : 5; }
 const tangent = (v, n) => v.addScaledVector(n, -v.dot(n));
@@ -140,18 +165,25 @@ function step(dt) {
   const acc = (P.grounded ? MOVE.acc : MOVE.air) * dt, d = want.sub(vt), dl = d.length(); if (dl > acc) d.multiplyScalar(acc / dl); vt.add(d);
   if (wish.lengthSq() > .01) { P.head.lerp(wish.clone().normalize(), 1 - Math.exp(-MOVE.turn * dt)); tangent(P.head, P.up).normalize(); }
   // jump (double), gravity
-  let vy = vn; if (inp.jump && P.jumps < MOVE.jumps) { vy = MOVE.jump; P.jumps++; P.grounded = false; if (act.flip && P.jumps === 2) { act.flip.reset(); P.flipT = 0; } }
+  let vy = vn; if (inp.jump && P.jumps < MOVE.jumps) { vy = MOVE.jump; P.jumps++; P.grounded = false; P.landT = 9;
+    if (P.jumps === 2 && act.flip) { act.flip.reset(); P.flipT = 0; } else if (act.jump) { act.jump.reset(); P.flipT = 9; } }
   inp.jump = false; vy -= MOVE.grav * dt;
   P.vel.copy(vt).addScaledVector(P.n, vy); P.pos.addScaledVector(P.vel, dt);
   // the ground: the face's plane
+  const wasAir = !P.grounded, fallV = -P.vel.dot(P.n);
   const s = P.pos.dot(P.n); if (s <= H) { P.pos.addScaledVector(P.n, H - s); if (P.vel.dot(P.n) < 0) tangent(P.vel, P.n); if (!P.grounded) P.jumps = 0; P.grounded = true; } else if (s > H + .05) P.grounded = false;
+  if (wasAir && P.grounded && fallV > 6 && act.land) { act.land.reset(); P.landT = 0; } // a real drop lands with her knees
   // her body: up, forward
   _b.crossVectors(P.up, P.head).normalize(); _m.makeBasis(_b, P.up, P.head); root.quaternion.setFromRotationMatrix(_m); root.position.copy(P.pos);
+  // her blob shadow: on the ground below her (for now the face's plane), fading with height
+  { const h = Math.max(0, P.pos.dot(P.n) - H); blob.position.copy(P.pos).addScaledVector(P.n, -h + .02); blob.quaternion.setFromUnitVectors(_Z, P.n);
+    blob.scale.setScalar(Math.max(.35, 1 - h * .08)); blob.material.opacity = Math.max(0, 1 - h * .1); }
   // animation weights
-  if (mixer) { const sp = vt.length(), air = !P.grounded, W = { idle: air ? 0 : 1 - Math.min(1, sp / 2), run: air ? 0 : Math.min(1, sp / 2), jump: air && vy > 0 ? 1 : 0, fall: air && vy <= 0 ? 1 : 0, flip: 0 };
-    if (P.flipT !== undefined && P.flipT < .6 && air) { W.flip = 1; W.jump = W.fall = 0; P.flipT += dt; }
-    for (const k in act) { const a = act[k], w = a.getEffectiveWeight(); a.setEffectiveWeight(w + ((W[k] || 0) - w) * (1 - Math.exp(-12 * dt))); }
-    if (act.run) act.run.timeScale = .6 + Math.min(1, sp / MOVE.run) * .6; mixer.update(dt); }
+  if (mixer) { const sp = vt.length(), air = !P.grounded, run = air ? 0 : Math.min(1, sp / 2), W = { idle: air ? 0 : 1 - run, run_f: run, jump: air && vy > 0 ? 1 : 0, fall: air && vy <= 0 ? 1 : 0, flip: 0, land: 0 };
+    if (P.flipT !== undefined && P.flipT < .7 && air) { W.flip = 1; W.jump = W.fall = 0; P.flipT += dt; }
+    if (P.landT !== undefined && P.landT < .28 && !air && run < .5) { W.land = 1; W.idle = W.run_f = 0; P.landT += dt; }
+    for (const k in act) { const a = act[k], w = a.getEffectiveWeight(); a.setEffectiveWeight(w + ((W[k] || 0) - w) * (1 - Math.exp(-14 * dt))); }
+    if (act.run_f) act.run_f.timeScale = .7 + Math.min(1, sp / MOVE.run) * .45; mixer.update(dt); }
   // the camera: behind her, in her up frame
   const tgt = P.pos.clone().addScaledVector(P.up, CAMC.h);
   const cp = tgt.clone().addScaledVector(camF, -CAMC.dist * Math.cos(camPitch)).addScaledVector(P.up, CAMC.dist * Math.sin(camPitch));
@@ -163,7 +195,7 @@ function step(dt) {
 document.getElementById('face').textContent = FACES[2].name + ' FACE';
 camera.position.set(0, H + 4, -7);
 let last = performance.now();
-renderer.setAnimationLoop(t => { const dt = Math.min(.05, (t - last) / 1000); last = t; step(dt); renderer.render(scene, camera); });
+renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; /* (slice 2) the first frame can come with t < last: a negative dt made her position NaN (a black screen) */ step(dt); renderer.render(scene, camera); });
 window.CUBE = { P, camF, inp, keys, faceOf };
 </script>
 </body>
