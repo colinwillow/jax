@@ -86,7 +86,11 @@ function gravSwitchOk(pos, want, cur) { if (GF.kind !== 'cube') return true; con
 function gravTick(dt, P) {
   if (GF.kind === 'flat') return;
   gravUp(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
-  if (GF.want.dot(_gv) < .5 && gravSwitchOk(P.pos, GF.want, _gv)) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); } // over an edge: the frame turns with the up
+  if (GF.want.dot(_gv) < .5 && gravSwitchOk(P.pos, GF.want, _gv)) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq); snapQ(GF.Qd); // over an edge: the frame turns with the up
+    // (build 244) THE EDGE LAUNCH: her WORLD velocity is kept through the turn, so the speed she ran OUT over the edge is now speed UP off the new face;
+    // it is boosted, and gravity holds off for a beat (graceT) -- she sails up and arcs over onto it
+    const out = P.vel.dot(GF.want); if (GF.launch.on && out > GF.launch.min) { P.vel.addScaledVector(GF.want, out * (GF.launch.boost - 1)); GF.graceT = GF.launch.grace; P.grounded = false; } }
+  GF.graceT = Math.max(0, (GF.graceT || 0) - dt);
   const L0 = _gw.copy(GF.L);
   gfL(P.pos, P.pos); P.vel.applyQuaternion(_gqi.copy(GF.Qd).invert());
   const shift = _gw.subVectors(P.pos, L0);                     // (non-zero only when her local position was re-expressed, or the world moved her)
@@ -120,9 +124,16 @@ const _gwS = new THREE.Vector3();
 // same frame as her yaw, her aim point, the camera. The chest twist, the spine pitch, the dual-pistol mirror, the RPG hold, the head lamps (they hang
 // under GFROOT) all work as on flat ground; gravOut puts the field's frame back and refreshes every world matrix under it.
 function gravPoseIn() { if (GF.kind === 'flat') return; GF.pose = true; GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); }
-// (build 242, his: "they would fly through the cube -- they didn't think it was a barrier") a HARD PUSH-OUT for anything that flies near the planet:
+// (build 243, his: "they would fly through the cube -- they didn't think it was a barrier") a HARD PUSH-OUT for anything that flies near the planet:
 // a point inside the cube's body (+ m) goes out along its shallowest axis to the surface + m. Returns true when it moved the point.
 function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c = GF.cube.c, h = GF.cube.h + m, d = _gw.subVectors(p, c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
   if (ax >= h || ay >= h || az >= h) return false;
   if (ax >= ay && ax >= az) p.x = c.x + Math.sign(d.x || 1) * h; else if (ay >= az) p.y = c.y + Math.sign(d.y || 1) * h; else p.z = c.z + Math.sign(d.z || 1) * h; return true; }
+// (build 244, his ROBITS: "a low-gravity thing where you'd run and jump off the side of the cube, and because you had a bit of a trajectory outward which
+// became upward, it would go really high up in the air -- it was really fun to run off the edge of a cube") GRAVITY PER WORLD + THE EDGE LAUNCH:
+// GF.g scales her gravity off the flat world (the CUBE ZONE sets .6), GF.fallK her extra weight falling (the flat world's MV.fallK 1.35 is snappy;
+// a planet floats), GF.launch the boost of her outward speed at an edge + the beat before gravity grabs her (graceT). gravMul(k): the multiplier
+// the game's own gravity line uses (FLAT: exactly k -- unchanged).
+GF.fallK = 1.05; GF.launch = { on: true, boost: 1.6, grace: .3, min: 1 };
+function gravMul(k) { if (GF.kind === 'flat') return k; if (GF.graceT > 0) return 0; return GF.g * (k > 1 ? GF.fallK : 1); }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)

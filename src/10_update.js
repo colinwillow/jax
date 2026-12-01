@@ -169,7 +169,7 @@ function update(dt) {
   }
   if (P.mel) meleeVel(dt);
   P.blastT -= dt;
-  P.vel.y -= GRAV * dt * (P.vel.y < 0 && !JET.on ? MV.fallK : 1);
+  P.vel.y -= GRAV * dt * gravMul(P.vel.y < 0 && !JET.on ? MV.fallK : 1); // (build 244) gravMul: the world's strength (the cube floats), FLAT exactly as before
   // THE AIR HANG (build 156, his: "in Korajin, charging an attack or shooting the bow in the air he floats -- still falling, just much slower...
   // little boosters on the bottom of her shoes"): in the air, while she AIMS / SHOOTS or is mid-swing, her fall is capped at HOVER.fall m/s
   // (eased in, a rise is never cut) for HOVER.budget s per airtime -- a hang, not flight. Her BOOT JETS fire under her feet while it holds,

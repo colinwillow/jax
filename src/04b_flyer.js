@@ -185,7 +185,7 @@ function enemyFramed(F, fn) { const P = player, r = F.root.position;
   if (F.homeW) { const h = gfL(F.homeW, new THREE.Vector3()); F.homeL = [h.x, h.z]; }
   fn();
   const ring = F.bomb && F.bomb.ring.visible ? F.bomb.ring : null; flyOut(r, F.G.pos, ...(ring ? [ring.position] : []));
-  if (gravPushOut(r, F.pad ?? .6)) F.G.pos.copy(r); // (build 242) never inside the planet's body: a hard push out to its surface (+ a margin)
+  if (gravPushOut(r, F.pad ?? .6)) F.G.pos.copy(r); // (build 243) never inside the planet's body: a hard push out to its surface (+ a margin)
   P.pos.copy(_fyP); P.vel.applyQuaternion(F.Qf); // (build 239) her velocity back from its frame -- a hit's push on her is kept
   F.Qv.slerp(F.Qf, 1 - Math.exp(-6 * (P.dtLast || 1 / 60))); F.root.quaternion.copy(F.Qv).multiply(_fyY.setFromAxisAngle(_fyA, F.yaw)); if (ring) ring.quaternion.copy(F.Qf); }
 function bombFramed(B, fn) { const p = B.g.position; flyIn(B.Q, p); const res = fn(); flyOut(p, B.ring.position); B.ring.quaternion.copy(B.Q); return res; }
