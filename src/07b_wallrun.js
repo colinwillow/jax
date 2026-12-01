@@ -307,7 +307,7 @@ function wrLimb(up, mid, end, target, pole, k) {
 const _wrIkW = (v, out) => out.copy(v).applyMatrix4(GFROOT.matrixWorld); // her local frame -> the world (identity in FLAT)
 const _wrIkD = (v, out) => out.copy(v).transformDirection(GFROOT.matrixWorld);
 const _wrPt = new THREE.Vector3(), _wrPl = new THREE.Vector3(), _wrTw = new THREE.Vector3(), _wrPw = new THREE.Vector3();
-function wrIK(dt) { const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip;
+function wrIK(dt) { wrMantleIK(dt); const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip;
   P.wrPerchK = clamp((P.wrPerchK || 0) + (on ? dt : -dt) / WR.perchInT, 0, 1); const e = P.wrPerchK, k = e * e * (3 - 2 * e);
   if (on) { P.wrPerchN = [W.nx, W.nz]; P.wrPerchS = W.ph === 'slide' ? Math.min(1, (P.wrPerchS || 0) + dt / .3) : Math.max(0, (P.wrPerchS || 0) - dt / .3); }
   if (k < .002 || !model || !P.wrPerchN) return; const B = wrBones(); if (!B) return;
@@ -365,3 +365,22 @@ function wrSmooth(P) { const dt = P.dtLast || 1 / 60, st = P.wr ? P.wr.kind + (P
     P.visYaw += clamp(d * (1 - Math.exp(-WR.yawRate * dt)), -WR.yawMax * dt, WR.yawMax * dt); if ((P.wrYawT || 0) <= 0 && Math.abs(d) > .05) P.wrYawT = .05; /* not yet round: keep easing */ }
   root.rotation.y = P.visYaw;
   if (P.visDy) { model.position.y += P.visDy; if (P.visDy < -.1 && !P.aflip && !P.kd) model.rotation.x += Math.min(.55, -P.visDy) * .5; /* the mantle: leaned in over the edge as she glides up it */ P.visDy = Math.abs(P.visDy) < .003 ? 0 : P.visDy * Math.exp(-WR.liftRate * dt); } }
+
+// ---------------------------------------------------------------- THE MANTLE (build 410, his: the lip / 'tummy' catch should be a real climb-up): when a step-up
+// lifted her onto a top while she was in the AIR (a run-up arriving at the lip, a jump that just reaches a roof -- moveAxis sets P.mantle), the body
+// glides up (P.visDy, 408) and, over that glide, her HANDS plant on the top at the edge (two-bone IK, elbows bent back), she pushes up as the offset
+// glides out, her KNEES come up over the edge (feet stepping onto the top, knees forward), then the pose eases to standing. Ground stairs: no mantle.
+const MANT = { hands: .26, handIn: .12, footIn: .08, kneeUp: .35, k0: .08, kFull: .3 };
+function wrMantleIK(dt) { const P = player, M = P.mantle; if (!M) return;
+  M.t += dt; const lift = -(P.visDy || 0); if (lift < MANT.k0 * .5 || M.t > 1 || P.kd || P.aflip || P.wr) { P.mantle = null; return; }
+  if (!model) return; const B = wrBones(); if (!B) return;
+  const u = clamp((lift - MANT.k0) / (MANT.kFull - MANT.k0), 0, 1), k = u * u * (3 - 2 * u), push = clamp(1 - lift / .55, 0, 1); // k: how much of the pose; push: how far up she is
+  const fx = M.ax === 'x' ? M.s : 0, fz = M.ax === 'z' ? M.s : 0, rx = -fz, rz = fx; // the climb direction (onto the top) and her right across it
+  model.updateMatrixWorld(true);
+  const ex = P.pos.x - fx * HALF, ez = P.pos.z - fz * HALF; // the edge line, under her leading side
+  for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) {
+    _wrPt.set(ex + fx * MANT.handIn + rx * sd * MANT.hands, M.y + .03, ez + fz * MANT.handIn + rz * sd * MANT.hands); _wrIkW(_wrPt, _wrTw); // the hands flat on the top at the edge
+    _wrPl.set(-fx * .6 + rx * sd * .5, .3 + .5 * push, -fz * .6 + rz * sd * .5); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], _wrTw, _wrPw, k);
+    if (sd > 0 || push > .35) { // the leading knee comes up over the edge first, then the other
+      _wrPt.set(P.pos.x + fx * MANT.footIn + rx * sd * .12, M.y - (1 - push) * MANT.kneeUp + .02, P.pos.z + fz * MANT.footIn + rz * sd * .12); _wrIkW(_wrPt, _wrTw);
+      _wrPl.set(fx, .6, fz); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k * (sd > 0 ? 1 : clamp((push - .35) / .3, 0, 1))); } } }
