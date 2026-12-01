@@ -243,6 +243,11 @@ function loadChar(def) {
     // 'fix' it. Every frame, after the clips, the bone is turned back by `wRoll`.
     if (rec.wR && def.wRoll) rec.wRoll = { q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), def.wRoll), pre: rec.wR.quaternion.clone() };
     if (rec.wR && def.id === 'jax') rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(.0081, .0527, .0009) };
+    // (his: "The pistols are not sitting in her hand correctly. They're going THROUGH her wrists ... I lined them up perfectly"): the pack step
+    // (tools/mixamo/pack.sh step 4, weaponframe --write) MOVED his weapon_root_right onto the ORIGINAL CYANIDE's hold -- 14.6 deg turned and ~6 cm
+    // nearer the wrist than he set it. HIS joint, from his cybergirl_outfit_03.glb (local to RightHand, scaled by her applied scale .017655), held
+    // every frame like JAX's: the guns sit exactly where he placed them. (The left gun mirrors the right, so it follows.)
+    if (rec.wR && def.id === 'cyber3') rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(-.00915, .10477, .06006) };
     // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
     if (rec.wR) { // a rig with WEAPON BONES: the pickaxe sits on weapon_root_right as authored (handle along the bone, out of the fist)
       rec.scene.updateMatrixWorld(true);
