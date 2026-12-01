@@ -244,6 +244,10 @@ function onUp(e) {
   }
 }
 cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+// (build 292) a lost pointerup (app switch, notification, a system gesture) must never leave a stick held: the window losing focus or the
+// page hiding lets go of both sticks and any pointer capture
+function padsRelease() { for (const p of Object.values(pads)) { if (p.id !== null) { try { cv.releasePointerCapture?.(p.id); } catch (e) {} } p.id = null; p.x = p.y = 0; p.pend = null; p.el.style.display = 'none'; } }
+addEventListener('blur', padsRelease); document.addEventListener('visibilitychange', () => { if (document.hidden) padsRelease(); });
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
