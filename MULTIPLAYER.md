@@ -1,0 +1,75 @@
+# MULTIPLAYER -- quick matches with friends and bots (plan, Dec 1 2026)
+
+His words (condensed): *"The most attainable thing is a little multiplayer: 4-person free-for-all, 1v1 / 2v2 / 3v3 with friends, or a ZOMBIE
+mode where waves get harder, with power-ups, outposts to take over and boxes to open. When nobody's playing, AI BOTS -- it's always going on,
+like Rocket League / ROBITS. No typing a room code: QUICK MATCH puts you in a game, shows the leaderboard and how many bots. You can also invite
+friends to a match or join a specific one. A really strong AI, EASY / MEDIUM / HARD / REALLY HARD, that feels like a person playing."*
+The big co-op adventure (2-4 players) stays the long goal; this is the contained thing first.
+
+## What is already live (builds 349-351, `src/11_net.js`)
+- **Rooms** on his ROBITS relay (`wss://robits-server.onrender.com`) under `CY-` codes; HOST ROOM / JOIN / `?room=CODE` on the perf panel.
+- **Bodies:** each phone streams its finished pose (every bone, int16) + its gear as drawn + its rockets / grenades, 15 Hz; the others draw a
+  puppet ~130 ms behind with a name tag. Shots, blasts (they carve blocks on both phones) and grid-warp kicks are replayed.
+- **Versus:** the shooter decides hits on the puppet it sees; the victim's phone applies them through the normal hurt path; KO, 3 s down,
+  respawn at a far spawn point; KOs / downs in the chip.
+- **Co-op (host-authoritative):** the host runs every enemy, hive and crate; 10 Hz enemy snapshots + death / hub / crate events + a sync on
+  join; the guest draws copies and sends its hits as intents; host gone = freeze + WAITING FOR HOST.
+- The room mode (CO-OP / VERSUS / FREE) is room-wide and the host's word wins.
+So the netcode the match modes need is there. What is missing is the MATCH layer on top: modes, teams, slots, bots, rounds, quick match.
+
+## Modes
+| mode | players | teams | win | notes |
+|---|---|---|---|---|
+| FFA4 | 4 | none | first to 15 KOs or most at 5:00 | |
+| 1v1 | 2 | 2 x 1 | first to 7 KOs | |
+| 2v2 | 4 | 2 x 2 | team first to 15 | friendly fire off |
+| 3v3 | 6 | 2 x 3 | team first to 20 | friendly fire off |
+| ZOMBIES | 1-4 | all vs waves | survive waves | host-run waves from the existing enemies + hives; power-ups, outposts to hold, boxes to open; waves harder each round |
+Every slot not filled by a human is a BOT. A joining human REPLACES a bot (the bot's score carries to the slot). Rounds: a timer + a score
+limit, then a 10 s scoreboard, then a reset (positions, HP, ammo; same room, same slots).
+
+## The flow (no lobby: you drop straight in)
+1. Title / perf panel: **QUICK MATCH** -> pick FFA4 / 1v1 / 2v2 / 3v3 / ZOMBIES.
+2. The phone finds an OPEN match of that mode with a free (bot-held) slot and joins it -- or, if none, makes one and is its host, with bots
+   in every other slot. You are playing within seconds either way.
+3. **PRIVATE:** make a match with a code / an invite link (`?match=CODE`); friends join that exact match (they take bot slots).
+4. In play: a small scoreboard (hold a button): name, KOs, downs, team score, a BOT tag, "3 bots". Nothing else floats on screen.
+
+## The netcode shape
+- **The match HOST** (the room's creator; it already is the authority for co-op) owns: the match state (mode, slots, teams, scores, the round
+  clock), every BOT, and (ZOMBIES) the waves. It broadcasts the match state ~2 Hz and on every change (`match` event); a joiner gets it at once.
+- **A bot is a body like any player:** the host runs one extra player body per bot and streams each exactly like its own pose (a puppet on
+  every other phone). Hits on a bot are decided by the shooter as now, sent to the host, applied to that bot's body.
+- **The bot brain (the other worker, "bot players (AI)")** produces the SAME INPUT FRAME a human does: `{ move: [x, y], aim: [x, y, z],
+  fire, melee, jump, roll, swap, nade }`. The player step takes a body + an input frame; the net code streams any body (human or bot).
+  So this worker's side needs `netBody(i)` slots: slot 0 = this phone's human, the rest = the host's bots. The difficulty (EASY..REALLY HARD)
+  lives in the brain (reaction time, aim error, decision quality), not in the netcode.
+- **Hits / KOs / scoring:** as versus now (shooter decides, victim applies), plus team checks (no friendly fire) and the KO credited by the
+  host into the match state.
+
+## The server question
+His relay relays JSON inside a room and knows nothing about games. I could not read `colinwillow/robits-server` from here (access refused),
+so I don't know if it can LIST rooms.
+- **Option A, works on the relay as it is ($0):** a well-known LOBBY room per mode (`CY-QM-2V2`, `CY-QM-FFA4`, ...). Each match host sits
+  in its match room AND keeps a light connection in the lobby, announcing `{ match code, mode, humans, bots, open slots }` every 3 s. Quick
+  match = join the lobby, listen ~1.5 s, pick the fullest match with a free slot (or make one), leave the lobby, join that match. No server
+  change. Weak points: the free tier sleeps (the first player after 15 min waits ~1 min), and two hosts can race to make a match at the same
+  moment (harmless: both play, with bots).
+- **Option B, the proper one (~$5 / month):** a Cloudflare Worker + Durable Object relay (COOP.md option B): no sleep, near-edge latency,
+  one vendor with our deploy, and a real match list (`GET /matches?mode=2v2`) + server-side slot claims. Not built unasked: **Colin, say yes
+  and I build it.**
+- Recommendation: ship QUICK MATCH on option A now; move to B when it is played with friends regularly.
+
+## Build order
+1. (done) See each other; versus; co-op.
+2. MATCH state + slots + teams + rounds, private match by code -- humans only.
+3. BOTS in empty slots (the host runs them; the bot brain from the AI worker plugs in through the input frame).
+4. QUICK MATCH via the lobby rooms (option A); the scoreboard.
+5. ZOMBIES: host-run waves (existing enemies + hives), power-ups, outposts, boxes.
+6. Option B relay when he approves.
+
+## DONE WHEN
+- [ ] QUICK MATCH 2v2 on two phones drops both into the same match within ~10 s (relay awake), bots in the other slots.
+- [ ] A human joining replaces a bot; the scoreboard agrees on both phones; a round ends and resets.
+- [ ] ZOMBIES: two players survive three waves together.
+- [ ] **His sign-off, on two phones.**
