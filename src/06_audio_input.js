@@ -324,6 +324,7 @@ function readInput() {
     // (his: "you're supposed to be able to melee in the air; on gamepad it just slams down to the ground. To slam you have to push DOWN + melee")
     // X in the air = the air attack; only the left stick held DOWN (toward the camera) + X = the slam
     if (g.hit(2)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
+    { const up = g.ry < -.8; if (up && !GP.ryUp && player.wr && player.wr.kind === 'up') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
     if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free

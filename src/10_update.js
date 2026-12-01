@@ -82,7 +82,7 @@ function update(dt) {
   P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow ? MV.face : MV.faceRun) * dt));
 
   // jump / double jump (a flip) / roll
-  if ((input.jump || input.swing) && (P.wrLip || P.wrPrime)) wrLip(); /* (build 276) at the top of a wall run: right flick up / a jump tap = the LIP POP; then a strike = the primed slam (07b_wallrun) */
+  if ((input.jump || input.swing) && (P.wrLip || P.wrPrime || P.wr)) wrLip(); /* (build 347) + on any wall run: the flick-up kick */ /* (build 276) at the top of a wall run: right flick up / a jump tap = the LIP POP; then a strike = the primed slam (07b_wallrun) */
   if (input.jump && P.wr && wrKick()) input.jump = false; /* (build 256) on a wall: the jump is the KICK-OFF */
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {

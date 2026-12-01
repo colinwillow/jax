@@ -34,6 +34,7 @@ const WR = { on: true,
   //   pulling away keeps the normal kick-off. The LEFT flick stays her normal flips / dodge.
   // REACH (Korajin's): the rise to the top <= vy^2 / 2a + lipGive, with a walkable top (her body fits on it) within lipPast m past the lip;
   // the pop = sqrt(2 g (rise + lipClear)).
+  flickBoost: 5.5, /* (build 347) right flick UP with no top in reach: one extra kick up the face (m/s) */
   lipGive: 2.2, lipMax: 7, lipLate: .4, lipClear: .7, lipFwd: 5.85, lipLand: 1.5, lipPast: 1.2,
   // (build 289, his: "jump off the side of a ledge, it goes, then SNAPS to the ground"): never a run on a face whose top is not above the floor she
   // last stood on (+floorClear) -- the ledge she just left; a sideways BRUSH needs the face beside her for brushT s, her not drifting off it
@@ -152,8 +153,8 @@ function wrTop(P, nx, nz) {
   for (let h = 0; h <= reach; h += .25) { const y0 = HEIGHT + h - .05;
     if (wrFace(P, nx, nz, y0, y0 + .2)) continue;
     const top = P.pos.y + HEIGHT + h - .25, p = P.pos;
-    for (const d of [.5, WR.lipPast]) { const cx = p.x - nx * (HALF + d), cz = p.z - nz * (HALF + d);
-      overlaps(cx - HALF, top + .05, cz - HALF, cx + HALF, top + HEIGHT, cz + HALF, WROV); if (WROV.length) continue; /* no room to stand */
+    for (const d of [.25, .5, WR.lipPast]) { const cx = p.x - nx * (HALF + d), cz = p.z - nz * (HALF + d), w = .2; /* (build 347) .25 m in too: a thin (half-metre) block wall's top counts */
+      overlaps(cx - w, top + .05, cz - w, cx + w, top + HEIGHT, cz + w, WROV); if (WROV.length) continue; /* no room to stand */
       overlaps(cx - .1, top - .6, cz - .1, cx + .1, top - .02, cz + .1, WROV); if (WROV.length) return Math.max(top, WROV.reduce((m, v, k) => k % 6 === 4 ? Math.max(m, v) : m, -1e9)); }
     return null; }
   return null; }
@@ -164,14 +165,19 @@ const wrLipOpen = P => WR.on && P.wrLip && !P.kd && !P.grounded && WR.time - P.w
 function wrLip() {
   const P = player;
   if (P.wrPrime && input.swing && !P.grounded && !P.kd) { P.wrPrime = false; input.swing = false; input.slam = true; return true; } // the primed TRICK SLAM
-  if (!wrLipOpen(P)) return false; const L = P.wrLip;
+  const W = P.wr;
+  if (!wrLipOpen(P)) { // (build 347) no top in reach: on a run UP, a right flick UP is ONE extra kick up the face, then the wall jump
+    if (!W || W.kind !== 'up' || !input.swing || !wrFlickUp(W)) return false;
+    input.swing = false; if (!W.boost) { W.boost = true; P.vel.y = Math.max(P.vel.y, 0) + WR.flickBoost; P.bootKick = .3; sfxSet('whoosh', .35, 1.2, 1.35); return true; }
+    return wrKick(); }
+  const L = P.wrLip;
   if (input.jump) { const away = wish.x * L.nx + wish.z * L.nz; if (away > .3) return false; /* pulling away: the normal kick-off */
     input.jump = false; P.jumpBuf = 0; return wrPop(P, L); }
-  if (!input.swing) return false;
-  const d = input.swingDir; let up = d.lengthSq() < .01 || d.y > .5;
-  if (!up) { const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y; up = -(wx * L.nx + wz * L.nz) > .3 * Math.hypot(wx, wz); }
-  if (!up) return false;
+  if (!input.swing || !wrFlickUp(L)) return false;
   input.swing = false; return wrPop(P, L); }
+// the right flick points UP (up the stick, or into the face in the world); a button with no direction counts
+function wrFlickUp(F) { const d = input.swingDir; if (d.lengthSq() < .01 || d.y > .5) return true;
+  const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y; return -(wx * F.nx + wz * F.nz) > .3 * Math.hypot(wx, wz); }
 function wrPop(P, L) {
   const fx = -L.nx, fz = -L.nz, g = GRAV * gravMul(1), vy = Math.sqrt(2 * g * Math.max(.4, L.top - P.pos.y + WR.lipClear));
   P.wr = null; P.wrLip = null; P.vel.set(fx * WR.lipFwd, Math.max(P.vel.y, vy), fz * WR.lipFwd); P.yaw = Math.atan2(fx, fz);
