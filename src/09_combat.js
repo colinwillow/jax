@@ -1009,6 +1009,7 @@ function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold 
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (kasaShot(p)) return 'barrel';
   if (flyerShot(p)) return 'robot'; // (build 206) a flyer's bomb, held or dropped
+  if (cubeShot(p)) return 'block_metal'; // (build 229) a cube planet switch (05e)
   { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
   { const CC = craneAt(p); if (CC) { craneHurt(CC, dmg, p); return 'block_metal'; } } // (build 202) and the crane's parts (05c)
   { const HV = hiveAt(p); if (HV) { hiveHurt(HV, dmg, p.clone()); return 'block_metal'; } } // (build 216) the hive's hubs + beacon (05d)
