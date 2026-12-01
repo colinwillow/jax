@@ -100,6 +100,7 @@ function gravTick(dt, P) {
   GF.graceT = Math.max(0, (GF.graceT || 0) - dt);
   const L0 = _gw.copy(GF.L);
   gfL(P.pos, P.pos); P.vel.applyQuaternion(_gqi.copy(GF.Qd).invert());
+  if (GF.kind === 'cube' && P.vel.length() > GF.vmax) P.vel.setLength(GF.vmax); // (build 294) a small world caps her speed (stacked boosts / blasts never throw her out of reach)
   const shift = _gw.subVectors(P.pos, L0);                     // (non-zero only when her local position was re-expressed, or the world moved her)
   { camLook.add(shift); camPos.add(shift); if (TPS.look) TPS.look.add(shift); wrCamShift(shift); /* (build 280) the wall-run camera's springs (07b) */ }
   camera.position.copy(GF.camP).add(shift); camera.quaternion.copy(GF.camQ); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
@@ -117,7 +118,7 @@ function gravOut(P) {
   _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qc)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z)); // (build 245) the CAMERA's own frame (slower than her body)
   camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qc); camera.up.set(0, 1, 0).applyQuaternion(GF.Qc);
   if (GF.lookOk) { const lw = _gw.copy(GF.lookL).sub(P.pos).applyQuaternion(GF.Qd).add(W); camera.lookAt(lw); } // (build 264) it swings + rolls with the slow frame, but AIMS at the true point (the landing)
-  GF.lookOk = false; camera.updateMatrixWorld();
+  GF.lookOk = false; gravPlanetCam(P, W); camera.updateMatrixWorld(); // (build 294) ROBITS' planet camera (below) takes over off the flat world
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
   { const d = W.distanceTo(GF.startW), v = P.vel.length() * (P.dtLast || .05); if (d > 1 + v * 1.5) { gravTpNote(d, 'in her update (move / collide / hand-over)'); console.warn('TPDBG', JSON.stringify({ L0: GF.dbgL0, V0: GF.dbgV0, g0: GF.dbgG0, L1: GF.L.toArray().map(v => +v.toFixed(2)), g1: P.grounded })); } } // (build 262)
   GF.lastW.copy(W); GF.tpTag = '';
@@ -254,5 +255,35 @@ function gravRescue(P, dt) { if (GF.kind !== 'cube') return; const c = GF.cube.c
 // target height, the face it runs on, the kick's start); turned 90 deg under it they drove her velocity at the wrong axes -- the fling off the map.
 // Over an edge (a wrap) or a face hand-over in the air, any wall run / kick / vault / lip is ended and 'the floor she left' re-based.
 function gravFrameChanged(P, gndY) { if (P.wr) P.wr = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.wrGnd = null; P.wrUsed = null; P.wrNear = null; /* (build 294) the side-brush intent timer (07b) */ P.gndY = gndY; }
+// (build 294, his: "you still just TELEPORT to the new plane" + "base it on the ROBITS planet": tools/ref/robits_cube_ref.js _glFaceCam, the camera he called
+// the chef's kiss) THE PLANET CAMERA. The rolling follow camera turned 90 deg with every edge (the frame strip showed it: two frames looking along the
+// old face, then the new one) -- that swing is what read as a teleport; her world position never jumps (0.34 m a frame = her speed). ROBITS' camera
+// NEVER ROLLS: world up, parked OUTSIDE the planet, its anchor eased round to her angle about the vertical axis; on the side faces it sits at mid
+// height out past the edge, on the top it rises to a high look-down (the blend follows her live up, so it glides over the lip), on the bottom it
+// mirrors below; it looks at the planet's centre nudged toward her. Eased in over GF.pc.blend s. The stick is read in ITS screen axes (right = the
+// camera's right on her face, forward = up x right), so 'up' always walks toward the top of the screen on every face (gravPlanetWish).
+// The over-the-shoulder aim camera (TPS) keeps its own view. All numbers on GF.pc.
+GF.vmax = 26; GF.pc = { on: true, D: 26, follow: 2.7, look: 3.6, pos: 4.2, blend: .9 };
+Object.assign(GF, { pcK: 0, pcEdge: new THREE.Vector3(1, 0, 0), pcLook: new THREE.Vector3(), pcEye: new THREE.Vector3(), pcFrom: new THREE.Vector3(), pcLookFrom: new THREE.Vector3(), pcBlend: 1, pcLive: false, pcR: new THREE.Vector3(1, 0, 0) });
+const _gpE = new THREE.Vector3(), _gpL = new THREE.Vector3(), _gpT = new THREE.Vector3(), _gpU = new THREE.Vector3();
+const gravPlanetOn = () => GF.kind === 'cube' && GF.pc.on && !(typeof TPS !== 'undefined' && TPS.on) && !(typeof selecting !== 'undefined' && selecting);
+function gravPlanetCam(P, W) {
+  if (!gravPlanetOn()) { GF.pcLive = false; return; } const C = GF.cube.c, H = GF.cube.h, D = GF.pc.D, dt = P.dtLast || 1 / 60, k = a => 1 - Math.exp(-a * dt);
+  if (!GF.pcLive) { GF.pcLive = true; GF.pcBlend = 0; GF.pcFrom.copy(camera.position); camera.getWorldDirection(_gpT); GF.pcLookFrom.copy(camera.position).addScaledVector(_gpT, 20);
+    const px = W.x - C.x, pz = W.z - C.z; if (px * px + pz * pz > 1) GF.pcEdge.set(px, 0, pz).normalize(); GF.pcLook.copy(C); }
+  { const px = W.x - C.x, pz = W.z - C.z; if (px * px + pz * pz > 4) { _gpT.set(px, 0, pz).normalize(); GF.pcEdge.lerp(_gpT, k(GF.pc.follow)); if (GF.pcEdge.lengthSq() < 1e-4) GF.pcEdge.copy(_gpT); GF.pcEdge.normalize(); } }
+  _gpU.set(0, 1, 0).applyQuaternion(GF.Qv); const top = Math.max(0, Math.min(1, (Math.abs(_gpU.y) - .35) / .5)), s = _gpU.y < 0 ? -1 : 1;
+  const xz = (H + D * .86) + (D * .45 - (H + D * .86)) * top;
+  _gpE.copy(C).addScaledVector(GF.pcEdge, xz); _gpE.y = C.y + (D * .54) + ((s * (H + D * 1.05)) - D * .54) * top;
+  const nudge = .35 + .4 * top; _gpL.copy(C).lerp(W, nudge); GF.pcLook.lerp(_gpL, k(GF.pc.look));
+  if (GF.pcBlend < 1) { GF.pcBlend = Math.min(1, GF.pcBlend + dt / GF.pc.blend); const e = GF.pcBlend < .5 ? 2 * GF.pcBlend * GF.pcBlend : 1 - Math.pow(-2 * GF.pcBlend + 2, 2) / 2;
+    GF.pcEye.lerpVectors(GF.pcFrom, _gpE, e); camera.position.copy(GF.pcEye); camera.up.set(0, 1, 0); camera.lookAt(_gpT.lerpVectors(GF.pcLookFrom, GF.pcLook, e)); }
+  else { GF.pcEye.lerp(_gpE, k(GF.pc.pos)); camera.position.copy(GF.pcEye); camera.up.set(0, 1, 0); camera.lookAt(GF.pcLook); }
+  camera.updateMatrixWorld(); GF.pcR.setFromMatrixColumn(camera.matrixWorld, 0); }
+// the stick in the planet camera's screen axes, onto her face (her local frame): up = toward the top of the screen on every face
+function gravPlanetWish(wish, mv) { if (!GF.pcLive || !gravPlanetOn()) return; const L = Math.min(1, Math.hypot(mv.x, mv.y)); if (L < .02) return;
+  const N = _gpU.set(0, 1, 0).applyQuaternion(GF.Qd), r = _gpT.copy(GF.pcR).addScaledVector(N, -GF.pcR.dot(N)); if (r.lengthSq() < 1e-5) return; r.normalize();
+  const f = _gpE.crossVectors(N, r).normalize(); _gpL.copy(f).multiplyScalar(mv.y).addScaledVector(r, mv.x);
+  if (_gpL.lengthSq() < 1e-6) return; _gpL.normalize().multiplyScalar(Math.max(L, wish.length())).applyQuaternion(_gqi.copy(GF.Qd).invert()); _gpL.y = 0; wish.copy(_gpL); }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
 window.gravDbg = { addCell: (...a) => addCell(...a), cellsDirty: () => cellsDirty(), get CZFR() { return CZFR; } }; // (build 291, debug) blocks from the console / the headless tests
