@@ -961,17 +961,26 @@ function gripBones(side) { const rec = RECS[charId]; if (!rec) return null; cons
   /* a MITTEN rig (the CYANIDE SUIT: only an index finger + a thumb): the frame comes from the index finger + the thumb (gripFrame) */
   return GRIP.B[key] = b.hand && b.i1 && (b.m1 && b.k1 || b.th) ? b : null; }
 const _gH = new THREE.Vector3(), _gM = new THREE.Vector3(), _gI = new THREE.Vector3(), _gK = new THREE.Vector3(), _g3 = new THREE.Vector3(), _gX = new THREE.Vector3(), _gUp = new THREE.Vector3(), _gZ = new THREE.Vector3(), _gMat = new THREE.Matrix4();
-function gripFrame(side) { const b = gripBones(side); if (!b) return null; b.hand.getWorldPosition(_gH); b.i1.getWorldPosition(_gI); const rec = RECS[charId];
-  /* the PALM NORMAL from the BIND pose: every rig binds in a T-pose with the palms DOWN (scene -Y), so the hand bone's own frame says which side the palm
-     is on, whatever its axes (rec.restMQ: the bind rotations, in the scene's frame) -- no guess from finger curls or the thumb */
-  const rq = rec && rec.restMQ && rec.restMQ.get(b.hand.name); b.hand.getWorldQuaternion(_wq);
-  const n0 = rq ? new THREE.Vector3(0, -1, 0).applyQuaternion(rq.clone().invert()).applyQuaternion(_wq) : null;
-  let x; if (b.m1) { b.m1.getWorldPosition(_gM); x = _gX.subVectors(_gM, _gH).normalize(); } else { _gM.copy(_gI); x = _gX.subVectors(_gI, _gH).normalize(); } /* along the hand, to the knuckles */
-  let n; if (n0) { n = n0.addScaledVector(x, -n0.dot(x)).normalize(); } else { n = new THREE.Vector3(0, -1, 0); }
-  const th = b.th ? b.th.getWorldPosition(new THREE.Vector3()).sub(_gH) : b.k1 ? _gI.clone().sub(b.k1.getWorldPosition(new THREE.Vector3())) : new THREE.Vector3(0, 1, 0);
-  const up = _gUp.crossVectors(n, x).normalize(); if (up.dot(th) < 0) up.negate(); /* the gun's top: across the hand, toward the thumb / index side */
-  const z = _gZ.crossVectors(new THREE.Vector3().copy(x).negate(), up).normalize(); /* the gun's +Z (its frame: +X back, +Y up) */
-  const palm = _gH.clone().lerp(_gM, GRIP.palm).addScaledVector(n, GRIP.palmIn); return { x: x.clone(), up: up.clone(), z: z.clone(), n: n.clone(), palm }; }
+// (his, build 399: "the gun in her RIGHT hand POPS from right side up to upside down ... NEITHER gun respects the rotation of her hands or arms"): the palm
+// frame was re-derived from the animated bones every frame, and a sign choice flipped. Now it is built ONCE per rig + hand from the BIND pose (the
+// skeleton's own bind matrices: palms down = the bind's hips -> head 'up' reversed), stored in the HAND BONE'S LOCAL space, and carried by the bone
+// every frame: the gun is rigidly attached to her hand, turning exactly as her hand / wrist / arm turn.
+function gripBind(side) { const b = gripBones(side), rec = RECS[charId]; if (!b || !rec) return null; const key = charId + side + 'L'; if (GRIP.B[key] !== undefined) return GRIP.B[key];
+  let sk = null; rec.scene.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton.bones.includes(b.hand)) sk = o.skeleton; }); if (!sk) return GRIP.B[key] = null;
+  const BW = bone => { const i = sk.bones.indexOf(bone); return i < 0 ? null : sk.boneInverses[i].clone().invert(); }; /* a bone's bind world matrix */
+  const P = m => new THREE.Vector3().setFromMatrixPosition(m), hm = BW(b.hand); if (!hm) return GRIP.B[key] = null;
+  let hips = null, head = null; rec.scene.traverse(o => { if (o.isBone && !hips && /Hips$/.test(o.name)) hips = o; if (o.isBone && !head && /Head$/.test(o.name)) head = o; });
+  const hp = BW(hips), hd = BW(head), upB = hp && hd ? P(hd).sub(P(hp)).normalize() : new THREE.Vector3(0, 1, 0);
+  const H = P(hm), K = b.m1 && BW(b.m1) ? P(BW(b.m1)) : P(BW(b.i1)), x = K.clone().sub(H).normalize();
+  const n = upB.clone().negate(); n.addScaledVector(x, -n.dot(x)).normalize(); /* the T-pose: palms DOWN */
+  const thm = b.th && BW(b.th), th = thm ? P(thm).sub(H) : b.k1 && BW(b.k1) ? P(BW(b.i1)).sub(P(BW(b.k1))) : new THREE.Vector3(0, 0, 1);
+  const up = new THREE.Vector3().crossVectors(n, x).normalize(); if (up.dot(th) < 0) up.negate(); /* the gun's top: toward the thumb */
+  const palm = H.clone().lerp(K, GRIP.palm).addScaledVector(n, GRIP.palmIn);
+  const inv = hm.clone().invert(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), tp = new THREE.Vector3(); hm.decompose(tp, q, sc); const qi = q.clone().invert();
+  return GRIP.B[key] = { palm: palm.applyMatrix4(inv), x: x.applyQuaternion(qi), up: up.applyQuaternion(qi), n: n.applyQuaternion(qi) }; }
+function gripFrame(side) { const b = gripBones(side), L = gripBind(side); if (!b || !L) return null; b.hand.updateWorldMatrix(true, false); b.hand.getWorldQuaternion(_wq);
+  const x = L.x.clone().applyQuaternion(_wq), up = L.up.clone().applyQuaternion(_wq), n = L.n.clone().applyQuaternion(_wq), z = new THREE.Vector3().crossVectors(x.clone().negate(), up).normalize();
+  return { x, up, z, n, palm: b.hand.localToWorld(L.palm.clone()) }; }
 function gripBarrel(side, out) { const F = gripFrame(side); if (!F) return null; const t = gripTune(); return out.copy(F.x).applyAxisAngle(F.z, t.rot); }
 function gripWorld(side, outM) { const F = gripFrame(side), g = gripLocal(); if (!F || !g) return null; const t = gripTune(), sW = handBone() ? handBone().getWorldScale(_gH).x : 1;
   _gMat.makeBasis(F.x.clone().negate(), F.up, F.z); const q = new THREE.Quaternion().setFromRotationMatrix(_gMat).multiply(new THREE.Quaternion().setFromAxisAngle(_flA.z, t.rot));
@@ -1002,7 +1011,7 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
      k = 1 straight at the crosshair -- the arm still swings, the gun stays barrel-forward */
   _dT.set(fx * Math.cos(DUALPOSE.low), -Math.sin(DUALPOSE.low), fz * Math.cos(DUALPOSE.low)).lerp(_dA, k).normalize();
   model.updateMatrixWorld(true); if (!(gripDual() && gripBarrel('Right', _b))) { wr.getWorldQuaternion(_wq); _b.set(-1, 0, 0).applyQuaternion(_wq); } /* the barrel now (the GRIP's, measured off the hand) */
-  _dQ.setFromUnitVectors(_b.normalize(), _dT); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
+  if (k < .01) return; _dQ.setFromUnitVectors(_b.normalize(), _dT); _dQ.slerp(_dI.identity(), 1 - k); /* (build 400) only while aiming: free = the gun rides her hand as it is */ B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
   B.RightHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
   pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
@@ -1024,7 +1033,7 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
     T.push(_mq.clone().multiply(rL).premultiply(qm)); C.push(L.getWorldQuaternion(new THREE.Quaternion())); }
   const last = DB.length - 1;
   for (let i = 0; i < DB.length; i++) { const L = DB[i][1]; if (!T[i]) continue; let w;
-    if (i === last) w = T[i]; /* hand: the mirrored grip -- the right hand is held barrel-forward (dualAim), so its mirror is too (build 262: was a reused temp, the left gun pointed anywhere) */
+    if (i === last) w = C[i].clone().slerp(T[i], k); /* (build 400) free: her OWN hand -- the mirror only while aiming */ else if (false) w = T[i]; /* hand: the mirrored grip -- the right hand is held barrel-forward (dualAim), so its mirror is too (build 262: was a reused temp, the left gun pointed anywhere) */
     else w = C[i].clone().slerp(T[i], k);
     L.parent.getWorldQuaternion(_mq2); L.quaternion.copy(_mq2.invert().multiply(w)); L.updateMatrixWorld(true); }
   /* (the turn mirror alone is not enough on every rig -- CYANIDE 03's left hand landed by her centre line): the LEFT HAND is put on the mirror of the
@@ -1037,7 +1046,7 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
   /* (build 375) the LEFT hand turned so ITS grip's barrel points as the right one's MIRROR (forward out of her left fist) -- free or aiming */
   if (gripDual() && B.LeftHand && B.RightHand) { const n0 = _a.set(MA === 0 ? 1 : 0, MA === 1 ? 1 : 0, MA === 2 ? 1 : 0).applyQuaternion(qm).normalize().clone();
     const rb = gripBarrel('Right', new THREE.Vector3()), lb = gripBarrel('Left', new THREE.Vector3());
-    if (rb && lb) { const want = rb.addScaledVector(n0, -2 * rb.dot(n0)).normalize(); _dQ.setFromUnitVectors(lb, want); B.LeftHand.getWorldQuaternion(_wq); B.LeftHand.parent.getWorldQuaternion(_pq);
+    if (rb && lb && k > .01) { const want = rb.addScaledVector(n0, -2 * rb.dot(n0)).normalize(); _dQ.setFromUnitVectors(lb, want); _dQ.slerp(_dI.identity(), 1 - k); /* (build 400) aiming only */ B.LeftHand.getWorldQuaternion(_wq); B.LeftHand.parent.getWorldQuaternion(_pq);
       B.LeftHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.LeftHand.updateMatrixWorld(true); } }
   // the left gun: the right pistol reflected across her centre plane, carried by the LEFT HAND
   if (!pistolL.children.length) { for (const c of pistol.children) if (c !== muzzleFlash) pistolL.add(c.clone(true)); pistolL.add(muzzleFlashL); muzzleFlashL.position.set(-.3, .09, 0); }
