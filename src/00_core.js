@@ -13,7 +13,7 @@ import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=155';
 
-const BUILD = 221; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 222; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -141,7 +141,7 @@ const farMats = [];
 // Each layer: its own aerial perspective (hazes toward the fog colour, more at the feet), a moonlit form term, tinted for day / evening / night;
 // a MIST band at each layer's feet. PARALLAX: each layer trails the camera at its own rate (the near bluffs lag most), so walking slides them
 // against each other; standing still they settle. ~12 draws.
-const MTN = { file: 'models/environment/mountains/', follow: [1.6, 3.2, 7], near: [135, 170, 205],
+const MTN = { file: 'models/environment/mountains/', par: [.08, .045, .02], parMax: [26, 16, 8], near: [135, 170, 205],
   rows: [ // [file, node, bearing (rad, 0 = +Z ahead of the start), distance, height, yaw, layer]
     ['peak_ridge_A', 'mtn_peak_A', 0, 268, 175, 0, 2],
     ['peak_ridge_B', 'mtn_peak_B', 2.4, 262, 150, .6, 2], ['peak_ridge_B', 'mtn_peak_B', -2.2, 266, 140, -.8, 2],
@@ -178,9 +178,12 @@ setTimeout(() => { const files = {}; for (const r of MTN.rows) files[r[0]] = 1; 
     mist.position.y = MTN.y0 + h / 2 + 2; mist.renderOrder = -2; mist.frustumCulled = false; farG.add(mist); } }
 function farTick() {
   farG.position.set(camera.position.x, 0, camera.position.z);
-  { const dt = player.dtLast || .016; MTNU.uFog.value.copy(scene.fog.color); MTNU.uNight.value = TIME.f; MTNU.uEve.value = TIME.e; // the mountain layers trail the camera (parallax)
-    mtnL.forEach((g, i) => { const k = 1 - Math.exp(-MTN.follow[i] * dt); if (!g.userData.on) { g.position.set(camera.position.x, 0, camera.position.z); g.userData.on = 1; }
-      g.position.x += (camera.position.x - g.position.x) * k; g.position.z += (camera.position.z - g.position.z) * k; }); }
+  { MTNU.uFog.value.copy(scene.fog.color); MTNU.uNight.value = TIME.f; MTNU.uEve.value = TIME.e; // the mountain layers: a fixed, calm parallax
+    /* (build 222, his: "the parallax mountains are moving around, crazy looking"): they used to CHASE the camera with a lag, so they slid in after
+       START, drifted after she stopped and swung with the camera. Now each layer is pinned to the camera minus a fixed small share of where she
+       has walked (clamped, so roaming far never brings them nearer): no lag, nothing moves unless she moves, the bluffs a touch more than the peaks */
+    mtnL.forEach((g, i) => { const s = MTN.par[i], cl = MTN.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
+      g.position.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
   for (const [m, L] of farMats) { m.uniforms.uFog.value.copy(scene.fog.color);
     if (L) m.uniforms.uCol.value.setHex(L.col[0]).lerp(_c2.setHex(L.col[1]), TIME.e).lerp(_c1.setHex(L.col[2]), TIME.f); }
 }
