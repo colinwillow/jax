@@ -660,7 +660,10 @@ lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropaga
 let lookSweep = 0;
 function lookRender(sc, dt) {
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
-  if (sc === scene && GI.on) { giMap(dt); GI.run(); } // everything made since (chunks, rockets, characters) gets the patch
+  // (heat pass) the GI field lies on the ground (its light fades with height over ~1.6 m): with her far above it -- the cube planet, 300 m up -- nothing
+  // it lights is in view, so it is neither refilled nor sampled (uGiK 0 = every patched material skips its two texture reads); back down, it resumes
+  const giUse = GI.on && Math.abs(player.pos.y - GI.U.uGiY.value) < 40; if (GI.on) GI.U.uGiK.value = giUse ? GI.K : 0;
+  if (sc === scene && giUse) { giMap(dt); GI.run(); } // everything made since (chunks, rockets, characters) gets the patch
   if (!KL.on) { renderer.render(sc, camera); return; }
   postDraw(renderer, sc, camera);
 }
