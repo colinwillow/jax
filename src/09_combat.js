@@ -868,6 +868,39 @@ const _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _mpq = new TH
 // one-handed pistol pose); while she aims / shoots, k eases 0..1 and the RIGHT arm is IK'd from its shoulder toward the crosshair's point,
 // the hand reaching DUALPOSE.reach of the arm's length (elbow a little bent, out + down), and the hand turned so the barrel (wR's -X) runs
 // at the point. The mirror below then gives the left arm + gun the same pose.
+// THE GRIP (his, build 374: "she's not HOLDING it -- the gun was too far back in her right hand, going through her wrist ... now the LEFT gun is completely
+// BACKWARDS ... the hand joints are kind of arbitrarily placed for the attachment, so different characters hold things differently"). For the DUAL pistols
+// the weapon joint is not trusted: each gun is placed from ITS OWN hand's bones -- the hand's anatomical frame (x: wrist -> middle knuckle, the way the
+// fingers point; across: index -> pinky knuckles) -- the gun's GRIP centre (measured from its mesh: the low part, gripLocal) sits at the PALM centre
+// (between the wrist and the knuckles, a little into the palm the fingers curl to), the barrel along the fingers, the gun's top toward the index finger.
+// No bone ROTATION is mirrored: the left gun is built the same way from the left hand. Per hero, a tuning offset in that hand frame (GRIP X / Y / Z / ROT on
+// the perf panel, saved per hero) nudges it.
+const GRIP = { on: true, palm: .55, palmIn: .022, gL: null, per: {}, B: {} };
+try { Object.assign(GRIP.per, JSON.parse(localStorage.getItem('jax.grip2') || '{}')); } catch (e) {}
+const gripTune = () => GRIP.per[charId] || (GRIP.per[charId] = { x: 0, y: 0, z: 0, rot: 0 });
+function gripSave() { try { localStorage.setItem('jax.grip2', JSON.stringify(GRIP.per)); } catch (e) {} }
+function gripLocal() { if (GRIP.gL) return GRIP.gL; const ms = []; pistol.traverse(o => { if (o.isMesh) { let a = o, fl = false; while (a && a !== pistol) { if (a === muzzleFlash) fl = true; a = a.parent; } if (!fl) ms.push(o); } });
+  if (!ms.length) return null; pistol.updateMatrixWorld(true); const inv = pistol.matrixWorld.clone().invert(), v = new THREE.Vector3(), pts = [];
+  for (const m of ms) { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i += Math.max(1, P.count >> 10)) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv); pts.push(v.clone()); } }
+  let y0 = Infinity, y1 = -Infinity; for (const q of pts) { y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+  const low = pts.filter(q => q.y < y0 + (y1 - y0) * .4), g = new THREE.Vector3(); for (const q of low) g.add(q); g.divideScalar(Math.max(1, low.length)); g.y = y0 + (y1 - y0) * .32; /* the grip's middle */
+  return GRIP.gL = g; }
+function gripBones(side) { const rec = RECS[charId]; if (!rec) return null; const key = charId + side; if (GRIP.B[key] !== undefined) return GRIP.B[key];
+  const f = n => { let r = null; rec.scene.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + n)) r = o; }); return r; };
+  const b = { hand: f('Hand'), m1: f('HandMiddle1'), m3: f('HandMiddle3'), i1: f('HandIndex1'), k1: f('HandPinky1') || f('HandRing1') }; return GRIP.B[key] = b.hand && b.m1 && b.i1 && b.k1 ? b : null; }
+const _gH = new THREE.Vector3(), _gM = new THREE.Vector3(), _gI = new THREE.Vector3(), _gK = new THREE.Vector3(), _g3 = new THREE.Vector3(), _gX = new THREE.Vector3(), _gUp = new THREE.Vector3(), _gZ = new THREE.Vector3(), _gMat = new THREE.Matrix4();
+function gripFrame(side) { const b = gripBones(side); if (!b) return null; b.hand.getWorldPosition(_gH); b.m1.getWorldPosition(_gM); b.i1.getWorldPosition(_gI); b.k1.getWorldPosition(_gK);
+  const x = _gX.subVectors(_gM, _gH).normalize(), up = _gUp.subVectors(_gI, _gK); up.addScaledVector(x, -up.dot(x)).normalize(); /* barrel: along the fingers; top: toward the index finger */
+  const z = _gZ.crossVectors(new THREE.Vector3().copy(x).negate(), up).normalize(); /* the gun's +Z (its frame: +X back, +Y up) */
+  const palm = _gH.clone().lerp(_gM, GRIP.palm); if (b.m3) { b.m3.getWorldPosition(_g3); const c = _g3.sub(_gM); c.addScaledVector(x, -c.dot(x)); if (c.length() > .005) palm.addScaledVector(c.normalize(), GRIP.palmIn); }
+  return { x: x.clone(), up: up.clone(), z: z.clone(), palm }; }
+function gripBarrel(side, out) { const F = gripFrame(side); if (!F) return null; const t = gripTune(); return out.copy(F.x).applyAxisAngle(F.z, t.rot); }
+function gripWorld(side, outM) { const F = gripFrame(side), g = gripLocal(); if (!F || !g) return null; const t = gripTune(), sW = handBone() ? handBone().getWorldScale(_gH).x : 1;
+  _gMat.makeBasis(F.x.clone().negate(), F.up, F.z); const q = new THREE.Quaternion().setFromRotationMatrix(_gMat).multiply(new THREE.Quaternion().setFromAxisAngle(_flA.z, t.rot));
+  const pos = F.palm.clone().addScaledVector(F.x, t.x).addScaledVector(F.up, t.y).addScaledVector(F.z, (side === 'Left' ? -1 : 1) * t.z).sub(g.clone().multiplyScalar(sW).applyQuaternion(q));
+  return outM.compose(pos, q, new THREE.Vector3(sW, sW, sW)); }
+const _gW = new THREE.Matrix4(), _gL = new THREE.Matrix4();
+const gripDual = () => GRIP.on && weapon() === 'dual';
 const DUALPOSE = { low: .6, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09 }; /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
@@ -882,7 +915,7 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
   /* (his: "when she's running it's moving back and forth") the barrel is ALWAYS steered: k = 0 a relaxed LOW READY (forward, DUALPOSE.low rad down),
      k = 1 straight at the crosshair -- the arm still swings, the gun stays barrel-forward */
   _dT.set(fx * Math.cos(DUALPOSE.low), -Math.sin(DUALPOSE.low), fz * Math.cos(DUALPOSE.low)).lerp(_dA, k).normalize();
-  model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _b.set(-1, 0, 0).applyQuaternion(_wq); /* the barrel now */
+  model.updateMatrixWorld(true); if (!(gripDual() && gripBarrel('Right', _b))) { wr.getWorldQuaternion(_wq); _b.set(-1, 0, 0).applyQuaternion(_wq); } /* the barrel now (the GRIP's, measured off the hand) */
   _dQ.setFromUnitVectors(_b.normalize(), _dT); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
   B.RightHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
@@ -915,6 +948,11 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
     const rh = B.RightHand.getWorldPosition(new THREE.Vector3()), want = rh.clone().addScaledVector(n0, -2 * rh.clone().sub(c0).dot(n0));
     const lh = B.LeftHand.getWorldPosition(new THREE.Vector3()); ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, lh.lerp(want, k), new THREE.Vector3(fz * DUALPOSE.out, -DUALPOSE.down, -fx * DUALPOSE.out)); B.LeftHand.updateMatrixWorld(true);
     if (T[last]) { B.LeftHand.parent.getWorldQuaternion(_mq2); B.LeftHand.quaternion.copy(_mq2.invert().multiply(T[last])); B.LeftHand.updateMatrixWorld(true); } }
+  /* (build 375) the LEFT hand turned so ITS grip's barrel points as the right one's MIRROR (forward out of her left fist) -- free or aiming */
+  if (gripDual() && B.LeftHand && B.RightHand) { const n0 = _a.set(MA === 0 ? 1 : 0, MA === 1 ? 1 : 0, MA === 2 ? 1 : 0).applyQuaternion(qm).normalize().clone();
+    const rb = gripBarrel('Right', new THREE.Vector3()), lb = gripBarrel('Left', new THREE.Vector3());
+    if (rb && lb) { const want = rb.addScaledVector(n0, -2 * rb.dot(n0)).normalize(); _dQ.setFromUnitVectors(lb, want); B.LeftHand.getWorldQuaternion(_wq); B.LeftHand.parent.getWorldQuaternion(_pq);
+      B.LeftHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.LeftHand.updateMatrixWorld(true); } }
   // the left gun: the right pistol reflected across her centre plane, carried by the LEFT HAND
   if (!pistolL.children.length) { for (const c of pistol.children) if (c !== muzzleFlash) pistolL.add(c.clone(true)); pistolL.add(muzzleFlashL); muzzleFlashL.position.set(-.3, .09, 0); }
   pistol.updateMatrixWorld(true); const n = _a.set(MA === 0 ? 1 : 0, MA === 1 ? 1 : 0, MA === 2 ? 1 : 0).applyQuaternion(qm).normalize();
@@ -925,6 +963,7 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
   if (T[last] && RH && LH && k <= .5) { /* free: it rides her left hand; aiming (k > .5): exactly the right gun's mirror -- TWO STREAMS, symmetric */ const hp = RH.getWorldPosition(new THREE.Vector3()).applyMatrix4(_mR), hs = LH.getWorldScale(new THREE.Vector3());
     _mH.compose(hp, T[last], hs).invert(); _mO.multiplyMatrices(_mH, pistolL.matrix); /* the gun's offset from the mirrored hand */
     pistolL.matrix.multiplyMatrices(LH.matrixWorld, _mO); }
+  if (gripDual() && gripWorld('Left', _gW)) pistolL.matrix.copy(_gW); /* (build 375) THE GRIP: built off her LEFT hand's own bones */
   pistolL.updateMatrixWorld(true); }
 const _mH = new THREE.Matrix4(), _mO = new THREE.Matrix4();
 // (debug, JAX.dualAngles) each gun's barrel (its -X) vs the line from its muzzle to the crosshair's point, in degrees -- should be < ~5 while firing
@@ -947,6 +986,8 @@ function pistolDraw(right, fwd) {
     pistol.position.set(0, 0, 0);
   }
   pistol.visible = !!home;
+  if (inHand && gripDual() && gripWorld('Right', _gW)) { pistol.parent.updateWorldMatrix(true, false); _gL.copy(pistol.parent.matrixWorld).invert().multiply(_gW); _gL.decompose(pistol.position, pistol.quaternion, pistol.scale); GRIP.applied = true; } /* (build 375) THE GRIP off her right hand */
+  else if (GRIP.applied && inHand) { GRIP.applied = false; pistol.position.set(0, 0, 0); pistol.scale.set(1, 1, 1); if (PISTOL.glb) pistol.quaternion.identity(); else pistol.quaternion.copy(PISTOL.grip); } /* back on his joint (the single pistol) */
   // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
   if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand && !(flourLive() && P.swapT >= SWAP.half)) { /* (the flourish owns the way back up) */
     const u = P.swapT / (SWAP.half * 2), k = Math.sin(Math.PI * Math.min(1, u * 1.15)); // a touch early so it lingers at the leg
@@ -1230,12 +1271,12 @@ const TWIRL = { list: [] };
 function gunTwirl(o, n = 2, dur = .5, delay = 0, ax = 'z') { if (!o) return; const old = TWIRL.list.find(T => T.o === o); if (old) twirlEnd(old);
   TWIRL.list.push({ o, n, d: dur, t: -delay, ax, par: null, q0: null }); } /* its base is taken when the spin begins (the gun may still be on its way into the hand) */
 const twirlAng = T => -T.n * 6.2832 * flEase(T.t / T.d);
-function twirlEnd(T) { if (T.par && T.o.parent === T.par) T.o.quaternion.copy(T.q0); TWIRL.list.splice(TWIRL.list.indexOf(T), 1); }
+function twirlEnd(T) { if (T.par && T.o.parent === T.par && !(T.o === pistol && gripDual())) T.o.quaternion.copy(T.q0); TWIRL.list.splice(TWIRL.list.indexOf(T), 1); }
 function twirlStop() { for (const T of [...TWIRL.list]) twirlEnd(T); }
 function twirlTick(dt) { for (const T of [...TWIRL.list]) { T.t += dt; if (FLOUR.hold != null) T.t = FLOUR.hold * T.d; if (T.t <= 0) continue;
     if (!T.par) { T.par = T.o.parent; T.q0 = T.o.quaternion.clone(); }
     if (T.o.parent !== T.par) { TWIRL.list.splice(TWIRL.list.indexOf(T), 1); continue; } /* re-homed (holstered): its new transform stands */
-    T.o.quaternion.copy(T.q0); if (T.t >= T.d) { twirlEnd(T); continue; } T.o.quaternion.multiply(_flQ.setFromAxisAngle(_flA[T.ax], twirlAng(T))); } }
+    const fresh = T.o === pistol && gripDual(); if (!fresh) T.o.quaternion.copy(T.q0); if (T.t >= T.d) { if (fresh) TWIRL.list.splice(TWIRL.list.indexOf(T), 1); else twirlEnd(T); continue; } T.o.quaternion.multiply(_flQ.setFromAxisAngle(_flA[T.ax], twirlAng(T))); } }
 // ---- the arm: hip -> up in front of her shoulder -> back to the hold (before the dual mirror, so the left arm follows)
 function flourishArm() { const P = player, K = FLOUR.K[FLOUR.kind]; FLOUR.w = 0; if (!flourLive() || !K || K.dip || !B.RightArm || !B.RightForeArm || !B.RightHand || P.kd) return;
   const u = FLOUR.hold != null ? FLOUR.hold : FLOUR.t / FLOUR.d, A = FLOUR.arm, wd = K.wide || 1, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
@@ -1308,3 +1349,12 @@ function slideFxTick(dt) { /* (10, every frame) the streak cools + the bow wave 
     for (let e = 0; e < 2; e++) { const o = (i * 2 + e) * 3, sg = e ? 1 : -1; P[o] = s.p.x + s.r.x * w * sg; P[o + 1] = s.p.y + s.r.y * w * sg; P[o + 2] = s.p.z + s.r.z * w * sg;
       const m = u * u; C[o] = (SLT.col[0] * u + SLT.col2[0] * (1 - u)) * m; C[o + 1] = (SLT.col[1] * u + SLT.col2[1] * (1 - u)) * m; C[o + 2] = (SLT.col[2] * u + SLT.col2[2] * (1 - u)) * m; } }
   g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; }
+
+// GRIP tuning on the perf panel (per hero): X / Y / Z (cm) and ROT (deg) in her hand's frame -- X along the fingers, Y toward the index finger, Z out of
+// the back of the hand (mirrored for the left)
+function gripPanel(box) { const d = document.createElement('div'); d.className = 'prow'; box.appendChild(d);
+  const rows = [['GRIP X', 'x', .005], ['GRIP Y', 'y', .005], ['GRIP Z', 'z', .005], ['GRIP ROT', 'rot', .05]];
+  const draw = () => { const t = gripTune(); d.innerHTML = `<button data-g="on">DUAL GRIP ${GRIP.on ? 'ON' : 'OFF'}</button>` + rows.map(([n, k]) => `<span style="display:inline-flex;gap:2px;align-items:center"><button data-g="${k}" data-d="-1">&minus;</button><b style="font:700 11px system-ui;color:#fff;min-width:74px;text-align:center">${n} ${k === 'rot' ? Math.round(t[k] * 57.3) + '°' : Math.round(t[k] * 1000) / 10}</b><button data-g="${k}" data-d="1">+</button></span>`).join('') + '<button data-g="reset">GRIP RESET</button>'; };
+  d.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const k = b.dataset.g, t = gripTune();
+    if (k === 'on') GRIP.on = !GRIP.on; else if (k === 'reset') Object.assign(t, { x: 0, y: 0, z: 0, rot: 0 }); else { const r = rows.find(r => r[1] === k); t[k] = Math.round((t[k] + +b.dataset.d * r[2]) * 1000) / 1000; }
+    gripSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); draw(); }
