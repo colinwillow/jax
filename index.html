@@ -149,6 +149,8 @@
   #load { position: fixed; inset: 0; z-index: 10; background: #0f0d19 url(./ui/loading_bg.webp) center top / cover no-repeat; color: #fff;
     font: 700 14px system-ui, sans-serif; transition: opacity .45s; }
   #load.out { opacity: 0; pointer-events: none; }
+  #lbuild { position: absolute; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 8px); color: #2ff; font: 800 12px/1 system-ui, sans-serif;
+    letter-spacing: .08em; padding: 6px 9px; border-radius: 10px; background: rgba(8,6,20,.55); border: 1px solid rgba(54,244,255,.45); } /* (build 196) the build number on the loading screen */
   /* (build 191, his) wide screens (desktop / landscape) get his wide painting; tall phones keep the portrait one */
   @media (min-aspect-ratio: 1/1) { #load { background-image: url(./ui/loading_bg_wide.webp); background-position: center center; } }
   #lbar { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 4vh); transform: translateX(-50%); width: min(94vw, 620px); aspect-ratio: 3 / 1; }
@@ -164,7 +166,7 @@
 </script>
 </head>
 <body>
-<div id="load"><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg"></div></div></div>
+<div id="load"><div id="lbuild"></div><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg"></div></div></div>
 <script>
 // the bar: creeps on its own while the page's scripts download, then follows the real loading (window.LOADP from main.js); never goes back
 (function () { var f = document.getElementById('lfill'), shown = 0, t0 = performance.now();
@@ -174,7 +176,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 195</div>
+<div id="build">BUILD 196</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -234,8 +236,9 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=195', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
+const V = 'v=196', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '05_props', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
 const base = new URL('./', location.href).href;
+{ const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {
   const txt = await Promise.all(PARTS.map(p => fetch('./src/' + p + '.js?' + V).then(r => { if (!r.ok) throw new Error('src/' + p + '.js ' + r.status); return r.text(); })));
   const code = txt.join('\n').replace(/(from\s+['"])\.\//g, '$1' + base).replace(/from\s+['"]three['"]/g, "from '" + base + "vendor/three.module.min.js'");
