@@ -100,19 +100,63 @@ function pwTick(dt) { const P = player;
   pwHitSeen = P.hitN || 0; }
 const _lootUp = new THREE.Vector3(0, 1, 0);
 function _lootRot(v, a) { return v.applyAxisAngle(Math.abs(v.y) > .9 ? _lootA.set(1, 0, 0) : _lootUp, a); }
-function pwBullet(U, GN) { const on = PW.on; if (!Object.keys(on).length) return;
-  U.pw = 1; if (on.power) { U.dmg *= PW.dmgK; U.m.scale.set(2.4, 2.4, 1.3); } if (on.fast) { U.v.multiplyScalar(PW.fastK); U.m.scale.z *= 1.9; }
+// ---------------------------------------------------------------- THE LOOK OF BULLETS + THE COMBO (build 248, his: "Geometry Wars: when you start getting
+// combos your bullets start glowing with a fiery blue outline and the level starts deforming a little bit... different bullet types -- how they cut through the air").
+//  * a powered bullet: its core takes the power's colour (white-hot tint), a TRAIL in that colour streams behind it (a second power = a second, wider trail),
+//    the muzzle puffs in its colour, the impact bursts in its colour. No lights: shapes + additive materials, all warmed at boot (LOOTWARM).
+//  * the COMBO: kills inside COMBO.win s of each other count up (a kill = anything that pays POWER: powerBurst). Level 1 (x3) longer trails + the ripple;
+//    level 2 (x6) EVERY bullet gets the FIERY BLUE OUTLINE; level 3 (x10) hotter + bigger pulses. The RIPPLE: a gentle ring pushing out from a kill / a powered
+//    impact on screen, split red / blue, in the post pass (look.js uWp via KL.warp); COMBO.warp (the perf panel's COMBO WARP switch) turns it off.
+const COMBO = { n: 0, t: 0, win: 2.8, best: 0, warp: true, blue: 0x3a9aff };
+try { COMBO.warp = localStorage.getItem('jax.cwarp') !== '0'; } catch (e) {}
+const comboLv = () => COMBO.n >= 10 ? 3 : COMBO.n >= 6 ? 2 : COMBO.n >= 3 ? 1 : 0;
+const BLOOK = { trail: new THREE.BoxGeometry(.06, .06, 1).translate(0, 0, -.5), core: {}, tr: {}, fire: null };
+const blAdd = (c, k, o) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+for (const k in PWD) { BLOOK.core[k] = blAdd(new THREE.Color(PWD[k].c).lerp(new THREE.Color(0xffffff), .45), 2.2, 1); BLOOK.tr[k] = blAdd(PWD[k].c, 1.6, .6); }
+BLOOK.fire = blAdd(COMBO.blue, 2, .7); BLOOK.fireIn = blAdd(0xbfe4ff, 2, .9);
+KL.warp = new THREE.Vector4(.5, .5, 0, 0);
+function pwBullet(U, GN) { const on = PW.on, ks = Object.keys(on), lv = comboLv(); if (!ks.length && lv < 1) return;
+  U.pw = 1; U.col = ks.length ? PWD[ks[0]].c : COMBO.blue;
+  if (on.power) { U.dmg *= PW.dmgK; U.m.scale.set(2.4, 2.4, 1.3); } if (on.fast) { U.v.multiplyScalar(PW.fastK); U.m.scale.z *= 1.9; }
   if (on.pierce) U.pierce = PW.pierceN; if (on.explosive) U.boom = 1;
-  if (on.spread && !U.extra) for (const s of [-1, 1]) { const m = new THREE.Mesh(U.m.geometry, U.m.material); m.scale.copy(U.m.scale); const v = _lootRot(U.v.clone(), s * PW.spreadA);
-    m.position.copy(U.m.position); m.lookAt(_lootA.copy(m.position).add(v)); scene.add(m); bullets.push({ m, v, age: 0, dmg: U.dmg, pw: 1, pierce: U.pierce, boom: U.boom, extra: 1 }); } }
-function lootHit(U, dir, hit) { // a powered bullet hit something: true = it flies on
-  const p = U.m.position;
+  // the look: core + trails, longer with the combo
+  const len = (1.1 + lv * .55) * (on.fast ? 1.6 : 1) / U.m.scale.z, wk = 1 / (.06 * U.m.scale.x); /* widths in metres, whatever the bullet's own scale */
+  if (ks.length) { U.m.material = BLOOK.core[ks[0]]; ks.slice(0, 2).forEach((k, i) => { const t = new THREE.Mesh(BLOOK.trail, BLOOK.tr[k]); t.scale.set((.035 + i * .03) * wk, (.035 + i * .03) * wk, len * (1 - i * .25)); U.m.add(t); }); }
+  else { const t = new THREE.Mesh(BLOOK.trail, BLOOK.fireIn); t.scale.set(.03 * wk, .03 * wk, len * .8); U.m.add(t); }
+  if (lv >= 2) { const f = new THREE.Mesh(BLOOK.trail, BLOOK.fire); f.scale.set((.075 + .015 * lv) * wk, (.075 + .015 * lv) * wk, len * 1.25); U.m.add(f); } // the FIERY BLUE OUTLINE
+  if (!U.extra) { const c = U.col; for (let q = 0; q < 4; q++) puff(U.m.position, U.v.clone().normalize().multiplyScalar(rand(1, 4)).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), rand(.06, .12), .14, .02, 0xffffff, c, true, 1, 4); }
+  if (on.spread && !U.extra) for (const s of [-1, 1]) { const m = new THREE.Mesh(U.m.geometry, U.m.material); m.scale.copy(U.m.scale); for (const ch of U.m.children) m.add(ch.clone()); const v = _lootRot(U.v.clone(), s * PW.spreadA);
+    m.position.copy(U.m.position); m.lookAt(_lootA.copy(m.position).add(v)); scene.add(m); bullets.push({ m, v, age: 0, dmg: U.dmg, pw: 1, col: U.col, pierce: U.pierce, boom: U.boom, extra: 1 }); } }
+function lootHit(U, dir, hit) { // a powered bullet hit something: its colour bursts there; true = it flies on
+  const p = U.m.position, c = U.col || COMBO.blue, lv = comboLv();
+  for (let q = 0; q < 6 + lv * 2; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .12, .02, 0xffffff, c, true, 1, 3);
+  if (lv >= 1 && Math.random() < .5) comboWarp(p, .18 + lv * .06);
   if (U.boom) { if (p.distanceTo(player.pos) > 2.2) explode(p.clone(), PW.boomR, .35, .2, false, 'pop', 'pop'); else for (let q = 0; q < 8; q++) puff(p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), .3, .2, .5, 0xffe9a0, 0xff6010, true, 1, 2); }
   if (U.pierce > 0 && hit !== 'ground' && hit !== 'stone') { U.pierce--; p.addScaledVector(dir, hit === 'golem' || hit === 'robot' ? 1.2 : .35); return true; }
   return false; }
+// the combo HUD: under the volts
+const comboEl = document.createElement('div');
+comboEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 68px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:900 14px/1 system-ui,sans-serif;letter-spacing:.14em;color:#fff;text-align:center';
+comboEl.innerHTML = '<span></span><div style="margin:3px auto 0;width:70px;height:2px;background:rgba(255,255,255,.15)"><div style="height:100%;background:currentColor"></div></div>';
+document.body.appendChild(comboEl);
+const comboTxt = comboEl.firstElementChild, comboBar = comboEl.lastElementChild.firstElementChild;
+function comboKill(p) { COMBO.n = COMBO.t > 0 ? COMBO.n + 1 : 1; COMBO.t = COMBO.win; COMBO.best = Math.max(COMBO.best, COMBO.n); const lv = comboLv();
+  if (COMBO.n >= 2) { comboTxt.textContent = 'COMBO ×' + COMBO.n; const col = ['#ffffff', '#9ae8ff', '#4ab0ff', '#7ac8ff'][lv];
+    comboEl.style.color = col; comboEl.style.textShadow = lv >= 2 ? `0 0 8px ${col},0 0 18px #1a6aff,0 1px 2px #000` : `0 0 6px ${col},0 1px 2px #000`;
+    comboEl.animate([{ transform: `translateX(-50%) scale(${1.25 + lv * .1})` }, { transform: 'translateX(-50%) scale(1)' }], { duration: 180 });
+    sfxSet('ui', .18 + lv * .04, 1 + Math.min(COMBO.n, 16) * .05, 1.02 + Math.min(COMBO.n, 16) * .05); }
+  if (lv >= 1 && p) comboWarp(p, .45 + lv * .2); }
+function comboWarp(p, k) { if (!COMBO.warp) return; _lootA.copy(p).project(camera); if (_lootA.z > 1 || Math.abs(_lootA.x) > 1.2 || Math.abs(_lootA.y) > 1.2) return;
+  const W = KL.warp; if (W.z > k * .6 && W.w < .25) return; W.set((_lootA.x + 1) / 2, (_lootA.y + 1) / 2, Math.min(1.2, k), 0); }
+function comboTick(dt) { if (COMBO.t > 0) { COMBO.t -= dt; if (COMBO.t <= 0) { COMBO.n = 0; } }
+  const show = COMBO.n >= 2 && !selecting; if (comboEl.style.display !== (show ? '' : 'none')) comboEl.style.display = show ? '' : 'none';
+  if (show) comboBar.style.width = (100 * COMBO.t / COMBO.win).toFixed(1) + '%';
+  const W = KL.warp; if (W.z > 0) { W.w += dt * .75; W.z *= Math.exp(-3.2 * dt); if (W.z < .003 || !COMBO.warp) W.z = 0; }
+  const fl = .55 + .25 * Math.sin(clock * 37) + .2 * Math.sin(clock * 23); BLOOK.fire.opacity = .45 + .35 * fl; }
 // LOOTWARM: one of each drop, hidden in the scene from boot, so warmAll compiles every loot program behind the loading card
 const LOOTWARM = new THREE.Group(); LOOTWARM.position.set(0, -50, 0);
 for (const [t, s] of [['volts'], ['health'], ['ammo', 'rifle'], ['weapon', 'rpg'], ...Object.keys(PWD).map(k => ['power', k])]) { const m = lootMesh(t, s); m.visible = false; LOOTWARM.add(m); }
+for (const mt of [...Object.values(BLOOK.core), ...Object.values(BLOOK.tr), BLOOK.fire, BLOOK.fireIn]) { const m = new THREE.Mesh(BLOOK.trail, mt); m.visible = false; LOOTWARM.add(m); }
 scene.add(LOOTWARM);
 // ---- the HUD: VOLTS counter (under the power count), a pickup TOAST, and the AMMO count on each gun of the rack
 const voltsEl = document.createElement('div');
@@ -180,7 +224,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); comboTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -198,9 +242,14 @@ function lootTick(dt) {
     if (D.t > LOOT.life) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
   } }
 // ---- debug (after every part has run)
-setTimeout(() => { if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
+setTimeout(() => {
+  const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'COMBO WARP ' + (COMBO.warp ? 'ON' : 'OFF'); lbl();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COMBO.warp = !COMBO.warp; try { localStorage.setItem('jax.cwarp', COMBO.warp ? '1' : '0'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);

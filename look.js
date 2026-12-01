@@ -76,9 +76,9 @@ function postQuad(R) {
   const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const m = new THREE.ShaderMaterial({
     uniforms: { tD: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uFx: { value: 1 }, uSh: { value: 0 }, uBk: { value: 0 }, uVig: { value: 0 },
-      uAsp: { value: 1 }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uExp: { value: 1 } },
+      uAsp: { value: 1 }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uExp: { value: 1 }, uWp: { value: new THREE.Vector4(.5, .5, 0, 0) } },
     depthTest: false, depthWrite: false, vertexShader: VS,
-    fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; uniform vec4 uWp; varying vec2 vUv;
       float L(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
       vec3 nzC(vec3 c) { return (any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : min(c, vec3(64.0)); }
       void main() { vec3 cM = nzC(texture2D(tD, vUv).rgb); vec3 c = cM;
@@ -91,6 +91,8 @@ function postQuad(R) {
           if (uSh > 0.0) { float edge = clamp((lMax - lMin) * 4.0, 0.0, 1.0); c = max(c + clamp(cM - 0.25 * (cNW + cNE + cSW + cSE), -0.12, 0.12) * uSh * (1.0 - edge), c * 0.75); } }
         else if (uSh > 0.0) { vec3 s4 = texture2D(tD, vUv + vec2(-1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(-1., 1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., 1.) * uPx).rgb;
           c = max(c + clamp(cM - 0.25 * s4, -0.12, 0.12) * uSh, c * 0.75); }   /* (build 233, his: "rings... somehow there's an outline being drawn"): a thin HDR-bright line (the sky's neon rings, x2.2) made cM - its neighbours hugely NEGATIVE beside it, so the sharpen crushed those pixels to BLACK -- dashed black rings. The difference is clamped and a pixel can never drop below 75% of itself */   // (build 100) the sharpen without FXAA (AA OFF / MSAA)
+        if (uWp.z > 0.002) { vec2 dq = (vUv - uWp.xy) * vec2(uAsp, 1.0); float d = length(dq), x = (d - uWp.w) * 14.0, w = exp(-x * x) * uWp.z;   /* (build 248) the COMBO ripple (05g, KL.warp): a ring pushing outward, split red / blue */
+          if (w > 0.002) { vec2 o = dq / max(d, 1e-4) / vec2(uAsp, 1.0) * w * 0.012; c = vec3(texture2D(tD, vUv + o * 1.7).r, texture2D(tD, vUv + o).g, texture2D(tD, vUv + o * 0.3).b) * (1.0 + w * 0.18); } }
         if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
         c *= uWarm; if (uSat != 1.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(sl), c, uSat), 0.0); }
         if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
@@ -122,6 +124,6 @@ export function postDraw(R, S, cam) {
   // the composite, to the screen (the renderer's ACES + sRGB apply here)
   const U = q.m.uniforms; q.me.material = q.m;
   U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = KL.aa === 'FXAA' || KL.aa === 'MSAA+FXAA' ? 1 : 0; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
-  U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure;
+  U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure; if (KL.warp) U.uWp.value.copy(KL.warp); else U.uWp.value.z = 0;
   R.setRenderTarget(prevT); R.render(q.s, q.cam);
 }

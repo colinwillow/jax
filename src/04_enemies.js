@@ -389,6 +389,7 @@ powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top)
 document.body.appendChild(powEl);
 function powDraw(kick) { powEl.textContent = '⚡ POWER ' + POWER.n; if (kick) { powEl.style.transform = 'translateX(-50%) scale(1.25)'; setTimeout(() => { powEl.style.transform = 'translateX(-50%)'; }, 110); } }
 function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill gives bigger motes)
+  if (amt > 1) comboKill(p); /* (build 248) a kill feeds the COMBO (05g) */
   const n = Math.min(14, amt), each = amt / n;
   for (let i = 0; i < n; i++) POWER.motes.push({ p: p.clone().add(new THREE.Vector3(rand(-.4, .4), rand(0, .8), rand(-.4, .4))), v: new THREE.Vector3(rand(-4, 4), rand(2, 6), rand(-4, 4)), t: -i * .03, amt: each, big: amt > 20 });
 }
