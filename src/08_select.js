@@ -136,8 +136,9 @@ function animate(dt, moveLocal, speed01) {
   // fast move (roll, swing, flip, hit) is a touch quicker so it still answers the thumb; the get-ups stay quick (the body is already lying)
   const rate = over === 'tuck' || over === 'flip_open' ? BLEND.tuck : over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' || MELCLIPS.includes(over) ? BLEND.move
     : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
-  let sl = 0, su = 0;
-  for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rate, dt); W[n].up = damp(W[n].up, up[n] || 0, rate, dt); sl += W[n].lo; su += W[n].up; }
+  let sl = 0, su = 0; if (P.melOut) { P.melOut.t -= dt; if (P.melOut.t <= 0 || P.mel) P.melOut = null; }
+  const rateX = P.melOut && !over ? Math.max(rate, P.melOut.k) : rate; /* EARLY EXIT: a quick crossfade out of a cut strike */
+  for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rateX, dt); W[n].up = damp(W[n].up, up[n] || 0, rateX, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
   { const a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);

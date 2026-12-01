@@ -171,6 +171,18 @@ const MEL = { style: 'FISTS', links: 3, window: 1.05, queue: 2, cancel: .14, car
   fist: ['melee_01', 'melee_02', 'melee_03', 'melee_05'], fistWin: { melee_01: [.26, .76, 1], melee_02: [.12, .52, 0], melee_03: [.36, .8, 1], melee_05: [.12, .86, 1] },
   seg: { lead: .16, dur: .2, max: 2.6, free: 1.1, reach: 3.6, cone: .9 }, flow: { floor: 1.5, carryMax: 4.8, bleed: .55, beat: 1.1, tail: .25 }, /* flow (build 111): the unarmed set keeps her moving -- floor m/s always, her entry speed up to carryMax, a beat step of `beat` m */ air: { clip: 'flying_kick', dur: .5, v: 11, drop: 2.5, end: .55, max: 8.5, spin: 'hurricane_kick', spinFrom: .12, spinTo: .78, spinDur: .65 }, dmg: { SWORD: 2.2, FISTS: 1 } /* (build 151) the light sword one-cuts a mech */ };
 MEL.style = 'SWORD'; try { const v = localStorage.getItem('jax.melee3'); if (v) MEL.style = v; } catch (e) {} // (build 151, his: back to the sword -- a new key, SWORD the default)
+// EARLY EXIT (his: "clip the end of the MELEE animations -- after she finishes her second or third swing she steps back into regular pose, and there's
+// no carry-forward ... you're basically locked in pose, not moving, at the end of every swing for too long"). Per clip, in strike time u (0..1):
+//   hit  = the contact (MEL.clip at / fistWin -- listed here for reference), exit = the earliest cancel (just after the follow-through),
+//   end  = with NO input the recovery tail is cut here (about where the step-back starts) and crossfades to idle.
+// After `exit`: any MOVE input blends straight into the run (EXIT.blend crossfade, her momentum kept), a JUMP / dodge / next attack cuts at once.
+// EARLY EXIT ON / OFF on the perf panel (A/B it).
+const EXIT = { on: true, blend: 22, idle: 15, def: { exit: .7, end: .82 },
+  clip: { katana_slash_1: { hit: .50, exit: .68, end: .78 }, katana_slash_3: { hit: .47, exit: .64, end: .76 }, katana_down: { hit: .32, exit: .55, end: .70 },
+    katana_360h: { hit: .33, exit: .60, end: .74 }, katana_combo3: { hit: .38, exit: .80, end: .88 }, katana_jump_attack: { hit: .60, exit: .78, end: .86 },
+    katana_spin: { hit: .60, exit: .76, end: .85 }, melee_01: { hit: .40, exit: .68, end: .78 }, melee_02: { hit: .30, exit: .55, end: .68 },
+    melee_03: { hit: .50, exit: .74, end: .84 }, melee_05: { hit: .40, exit: .80, end: .88 } } };
+try { if (localStorage.getItem('jax.melexit') === '0') EXIT.on = false; } catch (e) {}
 const HST = { t: 0 }; // the hit-stop clock (real seconds left)
 // THE LIGHT SWORD (build 151, his: "a cooler light sword, powerful and effective, good particles + sounds + a haptic hit reaction"):
 //  * hilt: dark grip with gold rings, an emitter guard with two glowing vents; held mid-grip on the katana line (rec.swordQ)
@@ -383,7 +395,11 @@ function meleeTick(dt) {
     const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : m.win ? MEL.flow.beat : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
   if (m.u >= m.at * MEL.from) melSweep(m);
   const cut = P.melQn > 0 && m.u >= Math.min(.95, m.at + MEL.cancel);
-  if (m.u >= 1 || cut || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
+  let out = false; if (EXIT.on && !m.air) { const X = EXIT.clip[m.clip] || EXIT.def; /* EARLY EXIT: past `exit` a move / jump / dodge takes over; no input = cut at `end` */
+    if (m.u >= X.exit && (wish.lengthSq() > .04 || P.jumpBuf > 0 || input.jump || input.roll || P.melQn > 0)) out = EXIT.blend;
+    else if (m.u >= X.end) out = EXIT.idle; }
+  if (out) P.melOut = { k: out, t: .2 }; /* the anim crossfade out of the strike runs at this rate (08_select) */
+  if (m.u >= 1 || cut || out || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
 }
 function meleeVel(dt) {
   const P = player, m = P.mel; let v = 0;
@@ -395,7 +411,10 @@ function meleeVel(dt) {
     // (build 112, his: "it shouldn't carry forward at the end unless you're holding forward") the last `tail` of a strike eases to a stop -- unless the stick asks forward
     const fwd = wish.lengthSq() > .04 && (wish.x * Math.sin(m.h) + wish.z * Math.cos(m.h)) / Math.sqrt(wish.lengthSq()) > .5;
     if (!fwd && m.u > 1 - MEL.flow.tail) v *= clamp((1 - m.u) / MEL.flow.tail, 0, 1); } // ...but she never runs THROUGH the one she is hitting
-  else { const arr = m.lock ? MEL.lock.front : 1, uu = clamp(m.u / arr, 0, 1); v = uu >= 1 ? 0 : (uu < MEL.carry ? 1 : 1 - (uu - MEL.carry) / (1 - MEL.carry)) * m.v; }
+  else { const arr = m.lock ? MEL.lock.front : 1, uu = clamp(m.u / arr, 0, 1); v = uu >= 1 ? 0 : (uu < MEL.carry ? 1 : 1 - (uu - MEL.carry) / (1 - MEL.carry)) * m.v;
+    /* (his: "there's no carry-forward") the stick held FORWARD carries her through the swing at her entry speed (min a walk), into the run */
+    const wl = wish.length(); if (EXIT.on && wl > .2 && (wish.x * Math.sin(m.h) + wish.z * Math.cos(m.h)) / wl > .5 && !(m.lock && m.tgt && Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z) < MEL.arrive))
+      v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, RUN)) * Math.min(1, wl)); }
   if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
   P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
 }
