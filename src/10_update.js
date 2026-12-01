@@ -519,7 +519,7 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
     GI.setOn(st.gi !== 0); if (GI.on) GIM.t = GIM.ft = 0;
@@ -530,7 +530,7 @@ renderer.info.autoReset = false;
     if (st.res === undefined) st.res = 3;
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
@@ -540,6 +540,7 @@ renderer.info.autoReset = false;
     if (k === 'melexit') { EXIT.on = !EXIT.on; try { localStorage.setItem('jax.melexit', EXIT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'tune') { box.querySelector('#tune').classList.toggle('on'); return; }
     if (k === 'bench') { benchStart(); return; }
+    if (k === 'drawrep') { drawReport(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
   badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
   if (st.open) { PERF.on = true; box.classList.add('on'); }
@@ -578,6 +579,19 @@ renderer.info.autoReset = false;
   BENCH.step = (ms, cpu) => { BENCH.t += ms; if (BENCH.t < 1500) return; BENCH.n++; BENCH.ms += ms; BENCH.cpu += cpu;
     PERF.el.innerHTML = '<b>TESTING</b> ' + (BENCH.i + 1) + '/' + CFG.length + ' ' + CFG[BENCH.i][0];
     if (BENCH.t >= 4500) { BENCH.rows.push(`${CFG[BENCH.i][0]}: ${Math.round(1000 * BENCH.n / BENCH.ms)} fps (${(BENCH.ms / BENCH.n).toFixed(0)} / ${(BENCH.cpu / BENCH.n).toFixed(0)} ms)`); next(); } }; }
+// DRAW REPORT (frame-rate pass): one tap counts the NEXT frame's draw calls by what issued them -- the object's top-level group (its name, or its kind of
+// child), the mesh name, the material and its colour, digits folded so 30 loot coins read as one row -- and lists the top rows (draws, k tris; S = in
+// the shadow pass) on the panel for 15 s. For finding what fills the draw count on HIS phone, where the headless runs can't play the fight.
+function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBufferDirect;
+  const fold = x => String(x).replace(/_?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|_[0-9a-f]{8,}/g, '').replace(/[0-9]+/g, '#');
+  const lab = o => { let n = o; while (n.parent && n.parent !== scene && n.parent.parent) n = n.parent; const top = n === o ? '' : (n.name || (n.type + (n.children.length > 1 ? n.children.length : ''))) + '>';
+    const m = [].concat(o.material)[0] || {}; return fold(top + (o.name || o.type) + ' ' + (m.name || (m.type || '').replace('Material', ''))) + (m.color ? ' ' + m.color.getHexString() : ''); };
+  let on = false; requestAnimationFrame(() => { on = true; }); /* the next whole frame only */
+  R.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) { if (!on) return orig.apply(this, arguments);
+    const n = grp ? grp.count : geo.index ? geo.index.count : geo.attributes.position ? geo.attributes.position.count : 0;
+    const t = n / 3 * (obj.isInstancedMesh ? obj.count : 1), k = (sc === null ? 'S ' : sc === scene ? '' : 'P ') + lab(obj), r = rows.get(k) || { d: 0, t: 0 }; r.d++; r.t += t; rows.set(k, r); return orig.apply(this, arguments); };
+  requestAnimationFrame(() => requestAnimationFrame(() => { R.renderBufferDirect = orig; let D = 0; for (const r of rows.values()) D += r.d;
+    PERF.el.innerHTML = '<b>DRAW REPORT</b> ' + D + ' draws<br>' + [...rows].sort((a, b) => b[1].d - a[1].d).slice(0, 16).map(([k, r]) => r.d + ' &nbsp;' + (r.t / 1000).toFixed(0) + 'k &nbsp;' + k.slice(0, 46).replace(/</g, '&lt;')).join('<br>'); PERF.hold = 15000; })); }
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 function perfTick(ms, cpu) {
   dresTick(ms);
