@@ -263,6 +263,7 @@ function update(dt) {
   grenadeAim(dt, aimNow);
 
   // drive the model
+  gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
   root.position.copy(P.pos);
   if (P.kd) {
     const K = P.kd; K.t += dt;

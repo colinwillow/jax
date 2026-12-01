@@ -721,7 +721,7 @@ for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
 // later -- a new light recompiles every shader), carried on whichever gun is out, plus a faint additive BEAM cone so the light reads in
 // the air. THE LASER (rifle): a glowing core + halo from the muzzle to the first thing it touches, a hot pulsing dot where it lands.
 const GLIGHT = { I: 14, dist: 16, angle: .32, cone: 7, laser: 40, laserCol: 0xff2a55 };
-const gunSpot = new THREE.SpotLight(0xdff4ff, 0, GLIGHT.dist, GLIGHT.angle, .55, 1.4); gunSpot.castShadow = false; scene.add(gunSpot, gunSpot.target);
+const gunSpot = new THREE.SpotLight(0xdff4ff, 0, GLIGHT.dist, GLIGHT.angle, .55, 1.4); gunSpot.castShadow = false; GFROOT.add(gunSpot, gunSpot.target); // (build 240) her head lamps' light, in her pose frame
 const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
   uniforms: { uC: { value: new THREE.Color(0xbfe8ff) }, uA: { value: .13 } },
   vertexShader: 'varying float vL; varying vec3 vN, vV; void main(){ vL = position.z; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
@@ -751,7 +751,7 @@ const HLAMPS = [-1, 1].map(() => { const g = new THREE.Group();
   const house = new THREE.Mesh(new THREE.CylinderGeometry(.022, .026, .035, 12), lampHouseMat); house.rotation.x = Math.PI / 2;
   const lens = new THREE.Mesh(new THREE.CircleGeometry(.018, 12), lampLensMat); lens.position.z = .018;
   const cone = new THREE.Mesh(beamGeo, beamMat); cone.scale.set(.5, .5, HLAMP.cone); cone.renderOrder = 7; cone.frustumCulled = false;
-  g.add(house, lens, cone); g.visible = false; scene.add(g); return g; });
+  g.add(house, lens, cone); g.visible = false; GFROOT.add(g); return g; }); // (build 240) beside her, in her pose frame (the identity in FLAT)
 let headBone = null, headModel = null, lampYaw = null;
 function headLamps(dt) {
   const P = player; if (!model || selecting) { for (const g of HLAMPS) g.visible = false; gunSpot.intensity = 0; return; }

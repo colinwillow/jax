@@ -100,7 +100,7 @@ function gravOut(P) {
   if (GF.kind === 'flat') return;
   GF.L.copy(P.pos); const W = gfW(P.pos, _gw2);
   _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qv)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z));
-  GFROOT.matrix.copy(_gF); GFROOT.matrixWorldNeedsUpdate = true;
+  GFROOT.matrix.copy(_gF); GFROOT.matrixWorldNeedsUpdate = true; GF.pose = false; GFROOT.updateMatrixWorld(true); // (build 240) the pose window closes: the world matrices under it are real again
   GF.camP.copy(camera.position); GF.camQ.copy(camera.quaternion);
   camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qv); camera.up.set(0, 1, 0).applyQuaternion(GF.Qv); camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
@@ -109,10 +109,15 @@ function gravOut(P) {
 // effects she makes from her LOCAL position (landing dust, ground hits) go out through puff while GF.fx is on (gravFx); world-down effects that
 // should be HER down (the boot jets, the back jet) turn by the view frame (gravVis).
 const _grq = new THREE.Quaternion();
-function gravToRoot(p, q) { if (GF.kind === 'flat') return; if (p) GFROOT.worldToLocal(p); if (q) q.premultiply(_grq.copy(GF.Qv).invert()); }
-function gravVis(v) { return GF.kind === 'flat' ? v : v.applyQuaternion(GF.Qv); }
+function gravToRoot(p, q) { if (GF.kind === 'flat' || GF.pose) return; if (p) GFROOT.worldToLocal(p); if (q) q.premultiply(_grq.copy(GF.Qv).invert()); }
+function gravVis(v) { return GF.kind === 'flat' || GF.pose ? v : v.applyQuaternion(GF.Qv); }
 function gravFx(fn) { if (!GF.local) return fn(); GF.fx = true; try { fn(); } finally { GF.fx = false; } }
 // (build 238) run fn with HER in her local frame from outside update's local window (input handlers: the RB grenade's aim)
 function gravLocalDo(fn) { if (GF.kind === 'flat' || GF.local) return fn(); const P = player, s = _gwS.copy(P.pos); P.pos.copy(GF.L); GF.local = true; try { return fn(); } finally { GF.local = false; P.pos.copy(s); } }
 const _gwS = new THREE.Vector3();
+// (build 240, his: "the procedural pointing -- gun / torso -- gets messed up from the sides; the lights on my head aim the wrong way") THE POSE WINDOW:
+// while her model is posed (update's 'drive the model' .. gravOut) GFROOT is the IDENTITY, so every bone's "world" pose is in her local frame -- the
+// same frame as her yaw, her aim point, the camera. The chest twist, the spine pitch, the dual-pistol mirror, the RPG hold, the head lamps (they hang
+// under GFROOT) all work as on flat ground; gravOut puts the field's frame back and refreshes every world matrix under it.
+function gravPoseIn() { if (GF.kind === 'flat') return; GF.pose = true; GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
