@@ -217,7 +217,9 @@ export function buildSlice() {
     for (const [u, o0, n] of rs) if (u >= 0) (sets[u].rng || (sets[u].rng = [])).push([g, o0, n]); }
   // a merged set piece's stand-in "group": hiding it collapses its triangles onto one point (no draw added), showing it restores them
   for (const S of sets) if (!S.g) { const R = S.rng || [], keep = R.map(([g, o, n]) => g.attributes.position.array.slice(o * 3, (o + n) * 3)); let vis = true;
-    S.g = { rotation: { z: 0 }, get visible() { return vis; }, set visible(v) { if (v === vis) return; vis = v;
+    let rz = 0; const nudge = v => { if (!vis) return; const o = v ? [(Math.random() - .5) * .07, .03, (Math.random() - .5) * .07] : [0, 0, 0];   /* (build 382) a hit SHAKES the piece: its triangles shift a few cm for a beat */
+      R.forEach(([g, o0, n], i) => { const a = g.attributes.position.array, src = keep[i]; for (let k = 0; k < n * 3; k++) a[o0 * 3 + k] = src[k] + o[k % 3]; g.attributes.position.needsUpdate = true; }); };
+    S.g = { rotation: { get z() { return rz; }, set z(v) { rz = v; nudge(v); } }, get visible() { return vis; }, set visible(v) { if (v === vis) return; vis = v;
       R.forEach(([g, o, n], i) => { const a = g.attributes.position.array, src = keep[i];
         if (v) a.set(src, o * 3); else for (let k = 0; k < n; k++) { a[(o + k) * 3] = src[0]; a[(o + k) * 3 + 1] = src[1]; a[(o + k) * 3 + 2] = src[2]; }
         g.attributes.position.needsUpdate = true; }); } }; }
