@@ -25,7 +25,7 @@ try { const a = parseFloat(localStorage.getItem('jax.airk')); if (a >= 0 && a <=
 WARP.mode = 'REVEAL';   /* (build 322, his: "the BEST place for the grid") REVEAL is the default; a new key so his phone picks it up */
 try { const m = localStorage.getItem('jax.gwarp2'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
 // the shader uniforms -- a function property, so a material patched while the parts are still loading never reads an uninitialised const
-function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 }, uWfK: { value: null }, uWcK: { value: null }, uWsC: { value: new THREE.Vector4() }, uWsD: { value: 0 }, uWsF: { value: new THREE.Vector4() }, uWsR: { value: null }, uWsRO: { value: new THREE.Vector4() },
+function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 }, uWfK: { value: null }, uWcK: { value: null }, uWsC: { value: new THREE.Vector4() }, uWsD: { value: 0 }, uWsF: { value: new THREE.Vector4() }, uWsR: { value: null }, uWsRO: { value: new THREE.Vector4() }, uWxT: { value: null }, uWxO: { value: new THREE.Vector4() },
   uWcOn: { value: 0 }, uWcT: { value: null }, uWcN: { value: 40 }, uWcS: { value: 40 }, uWcR: { value: 5 } }); }
 // ---- the field: sheets of N x N nodes (a sheet = origin O at node (0, 0), unit axes A (i) and B (j), normal Nr, spacing s); one RGBA8 texture, sheets side by side.
 // Each node: an in-plane offset (dx, dy) and a height off the sheet (h) -- ROBITS' XZ + Y. Texel: R, G = offset, B = stress (the colour ramp), A = height.
@@ -114,6 +114,11 @@ function warpCubeField() { if (WCF || !CZ.body) return WCF; const g = CZ.body.ge
   WCF = new WarpField(sheets, N); const U = warpU(); U.uWcT.value = WCF.tex; U.uWcK.value = WCF.ctex; U.uWcN.value = N; U.uWcS.value = 2 * CZ.h; return WCF; }
 // ---- the material patches (uniform-gated: one program, whatever the mode)
 const WARPFS = `
+  if (uWxO.w > 0. && uWfG > .5) { vec2 xq = (vWfW.xz - uWxO.xy) * uWxO.z;   /* (build 343) REVEAL's FAR reach: the same 1 m lines, bent by the coarse far field, shown by its reveal */
+    if (xq.x > 0. && xq.x < 1. && xq.y > 0. && xq.y < 1.) { vec4 xf = texture2D(uWxT, xq); float xr = xf.b * smoothstep(uWsC.z, uWsC.w, length(vWfW.xz - uWsC.xy));
+      if (xr > .004) { vec2 xg = vWfW.xz - (xf.rg - .5) * 4., xw = max(fwidth(xg), vec2(1e-4)), xd = abs(fract(xg + .5) - .5);
+        vec2 xl = (1. - smoothstep(vec2(0.), xw * 1.2 + .02, xd)) * (1. - smoothstep(.3, .7, xw));
+        totalEmissiveRadiance += mix(vec3(.2, .95, 1.), vec3(1., .18, .75), smoothstep(.1, .7, xf.a)) * max(xl.x, xl.y) * xr * 1.6; } } }
   if (uWfOn > .5 || uWbOn * uWfG > .5) { vec2 wd = vec2(0.); float we = 0., wh = 0., fade = 0., wka = 0.; vec3 wkc = vec3(0.);
     if (uWfOn > .5) { vec2 fq = (vWfW.xz - uWfO.xy) * uWfO.z;
       if (fq.x > 0. && fq.x < 1. && fq.y > 0. && fq.y < 1.) { vec4 wf = texture2D(uWfT, (.5 + fq * (uWfO.w - 1.)) / uWfO.w); vec2 fe = min(fq, 1. - fq); fade = smoothstep(0., .1, min(fe.x, fe.y));
@@ -138,17 +143,17 @@ function warpPatch(m, ground) { if (!m || !m.isMaterial || m.userData.wfP || !(m
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, gU = { value: ground ? 1 : 0 };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
     if (sh.vertexShader.indexOf('#include <begin_vertex>') < 0 || sh.fragmentShader.indexOf('#include <emissivemap_fragment>') < 0) return;
-    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest', 'uWbOn', 'uWfK', 'uWsC']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU;
+    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest', 'uWbOn', 'uWfK', 'uWsC', 'uWxT', 'uWxO']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU;
     sh.vertexShader = 'varying vec3 vWfW; varying vec3 vWfN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec4 wfp = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         wfp = instanceMatrix * wfp;
       #endif
       vWfW = (modelMatrix * wfp).xyz; vWfN = normalize(mat3(modelMatrix) * objectNormal); }`);
-    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn; uniform sampler2D uWfT, uWfK; uniform vec4 uWfO, uWsC; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
+    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn; uniform sampler2D uWfT, uWfK, uWxT; uniform vec4 uWfO, uWsC, uWxO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
     if (ground) { sh.uniforms.uWsF = U.uWsF; sh.uniforms.uWsR = U.uWsR; sh.uniforms.uWsRO = U.uWsRO;   /* SHEET (build 298, his: "a ground UNDER the grid... only have one"): inside the sheet's footprint the flat ground / street IS NOT DRAWN -- the sheet's own filled surface is the ground there. (Was a gl_FragDepth push: that cost early-z on the ground in every mode) */
       sh.fragmentShader = 'uniform vec4 uWsF, uWsRO; uniform sampler2D uWsR;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && vWfW.y < .05 && length(vWfW.xz - uWsF.xy) < uWsF.z) discard;\n  if (uWsRO.w > 0. && vWfW.y < .05) { vec2 rq = (vWfW.xz - uWsRO.xy) * uWsRO.z; if (rq.x > 0. && rq.x < 1. && rq.y > 0. && rq.y < 1. && texture2D(uWsR, rq).r > .8) discard; }   /* REVEAL: the ground opens only where the grid is fully out */'); } };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf1' + (ground ? 'g6' : ''); };   /* g5: only the open-ground level is cut (build 300) */ m.needsUpdate = true; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf1' + (ground ? 'g7' : ''); };   /* g5: only the open-ground level is cut (build 300) */ m.needsUpdate = true; }
 function warpCubePatch(m, f, col) { if (!m || m.userData.wcP || !m.map) return; m.userData.wcP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, fU = { value: f }, cU = { value: new THREE.Color(col) };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.fragmentShader.indexOf('#include <map_fragment>') < 0) return;
     const U = warpU(); for (const k of ['uWcOn', 'uWcT', 'uWcN', 'uWcS', 'uWcR', 'uWfA', 'uWbOn', 'uWcK']) sh.uniforms[k] = U[k]; sh.uniforms.uWcF = fU; sh.uniforms.uWcC = cU; sh.uniforms.uWsD = U.uWsD;
@@ -252,7 +257,7 @@ class WSheet {
     const sm = opt && opt.shockMul != null ? opt.shockMul : 1; if (sm > 0) this.shock(lu, lv, power * sm, c, opt && opt.carry);
     const rad = (opt && opt.rad != null ? opt.rad : 40 + power * 10) * this.uk; power *= this.uk; this._atRest = false;
     for (let i = 0; i < this.n; i++) { const dx = this.ru[i] - lu, dz = this.rv[i] - lv, d2 = dx * dx + dz * dz;
-      if (d2 < rad * rad && d2 > .01) { const d = Math.sqrt(d2), f = (1 - d / rad) * power * .4; this.vu[i] += dx / d * f; this.vv[i] += dz / d * f; this.vy[i] += WARP.mode === 'REVEAL' ? f * .3 : -f * .4; } }   /* REVEAL: the crater's rim RISES (a dip would lie flat on the ground there) */
+      if (d2 < rad * rad && d2 > .01) { const d = Math.sqrt(d2), f = (1 - d / rad) * power * .4; this.vu[i] += dx / d * f; this.vv[i] += dz / d * f; this.vy[i] -= f * .4; } }   /* (build 343, his: "too much Y") back to ROBITS' dip */   /* REVEAL: the crater's rim RISES (a dip would lie flat on the ground there) */
     this.beat = Math.min(1, this.beat + Math.min(.5, power * .05)); }
   // GRID CITY: shift the state by whole cells as the sheet recentres (the warp stays where it happened)
   scroll(dc, dr) { const nx = this.nx, nz = this.nz;
@@ -268,7 +273,7 @@ class WSheet {
       for (let i = 0; i < this.n; i++) { const dx = this.u[i] - sk.u, dz = this.v[i] - sk.v, d = Math.sqrt(dx * dx + dz * dz) || .01;
         if (Math.abs(d - sk.r) < band) { const dmp = Math.exp(-sk.r / sk.carry), f = ((band - Math.abs(d - sk.r)) / band) * sk.str * sk.life * dmp, no = Math.sin(i * 2.7 + sk.r * .08) * .4;
           this.vu[i] += ((dx / d) * Math.cos(no) - (dz / d) * Math.sin(no)) * f * dt * 16; this.vv[i] += ((dx / d) * Math.sin(no) + (dz / d) * Math.cos(no)) * f * dt * 16;
-          this.vy[i] += (Math.sin(i * 1.9 + sk.r * .12) + (rvM ? 1.1 : 0)) * f * dt * 42;   /* REVEAL: the ring has a CREST (mostly up) */
+          this.vy[i] += Math.sin(i * 1.9 + sk.r * .12) * f * dt * 42;   /* REVEAL: the ring has a CREST (mostly up) */
           if (rvM) { const vis = (band - Math.abs(d - sk.r)) / band * Math.min(1, sk.life * 1.6) * dmp * 1.4; if (vis > this.rev[i]) this.rev[i] = Math.min(1, vis); }   /* the reveal rides the ring, dying with its friction */
           if (sk.cr != null) { const ta = Math.min(1, (band - Math.abs(d - sk.r)) / band * sk.life * 1.1); if (ta > this.tintA[i]) { this.tint[i * 3] = sk.cr; this.tint[i * 3 + 1] = sk.cg; this.tint[i * 3 + 2] = sk.cb; this.tintA[i] = ta; this._tintOn = true; } } } }
       if (sk.life <= 0 || sk.r > 800 * this.uk || sk.r > sk.carry * 3) this.shocks.splice(si, 1); }   /* the hard safety max: 3 carry lengths */
@@ -333,13 +338,17 @@ function wsCube() { if (WSH.cube || !CZ.on || !CZ.built) return WSH.cube; WSH.cu
 // (48 x 48 four-metre cells, ~190 m across, following her by whole cells) carries every kick further out; it steps aside inside the fine one.
 // REVEAL only (in MIX / SHEET its resting lattice would double the board); asleep and drawn empty when nothing is happening
 function wsFar(on) { if (!on) { if (WSH.far) { WSH.far.dispose(); WSH.list.splice(WSH.list.indexOf(WSH.far), 1); WSH.far = null; } return null; }
-  if (!WSH.far) { const S = WSH.far = new WSheet({ cols: 48, rows: 48, cellM: 4, radial: .9, hole: 17 }); S.far = true; S.ci = null; WSH.list.push(S); } return WSH.far; }
-function wsOff() { for (const S of WSH.list) S.dispose(); WSH.list.length = 0; WSH.ground = null; WSH.cube = null; WSH.far = null; warpU().uWsD.value = 0; warpU().uWsF.value.w = 0; warpU().uWsRO.value.w = 0; }
+  if (!WSH.far) { const S = WSH.far = new WSheet({ cols: 48, rows: 48, cellM: 4, radial: .9, hole: 17 }); S.far = true; S.ci = null; S.lines.visible = false;   /* (build 343, his: "a BIGGER GRID looks horrible") it only SIMULATES: the ground shader draws the 1 m lines from its texture */
+    S.ftex = new THREE.DataTexture(S.fpx = new Uint8Array(S.n * 4), S.nx, S.nz, THREE.RGBAFormat, THREE.UnsignedByteType); S.ftex.magFilter = S.ftex.minFilter = THREE.LinearFilter; WSH.list.push(S); } return WSH.far; }
+// pack the far tier: R, G = in-plane displacement (+-2 m), B = reveal, A = stress (the colour ramp)
+function wsFarPack(S) { const px = S.fpx, m = 4 / 16; for (let i = 0; i < S.n; i++) { const dx = (S.u[i] - S.ru[i]) * m, dz = (S.v[i] - S.rv[i]) * m, o = i * 4;
+  px[o] = 128 + Math.max(-127, Math.min(127, dx / 2 * 127)) | 0; px[o + 1] = 128 + Math.max(-127, Math.min(127, dz / 2 * 127)) | 0; px[o + 2] = Math.min(255, S.rev[i] * 1.3 * 255) | 0; px[o + 3] = Math.min(255, Math.hypot(dx, dz) / 1.2 * 255) | 0; } S.ftex.needsUpdate = true; }
+function wsOff() { for (const S of WSH.list) S.dispose(); WSH.list.length = 0; WSH.ground = null; WSH.cube = null; WSH.far = null; warpU().uWxO.value.w = 0; warpU().uWsD.value = 0; warpU().uWsF.value.w = 0; warpU().uWsRO.value.w = 0; }
 function herW(o = new THREE.Vector3()) { return GF.local ? gfW(player.pos, o) : o.copy(player.pos); }
 // the feeders: every sheet within reach (ROBITS gridSheetsBlast / gridSheetWake / gridSheetsTint / the swirl), world points in, ROBITS units inside
 // the projectile styles (m: R swell radius, rv reveal tube, h the height it still reaches the sheet from; k / ky the in-plane / lift kicks per frame)
-const WSW = { pistol: { R: 1.4, rv: 1.8, h: 2.6, k: 5, ky: 11, dim: 2.6 }, auto: { R: 1.1, rv: 1.4, h: 2.4, k: 3, ky: 7, dim: 1.6 },   /* (build 337, his: "they should go UP off the plane a little") ky: the lift */
-  rifle: { R: 1.2, rv: 2.4, h: 3, k: 8, ky: 15, dim: 4.2 }, rocket: { R: 2.6, rv: 3.2, h: 4, k: 3.5, ky: 9, dim: 1.6, g: 1 }, seeker: { R: 1.8, rv: 2.2, h: 3.5, k: 2, ky: 5, dim: .9, g: .55 } };
+const WSW = { pistol: { R: 1.4, rv: 1.8, h: 2.6, k: 5, ky: 4, dim: 2.6 }, auto: { R: 1.1, rv: 1.4, h: 2.4, k: 3, ky: 2.4, dim: 1.6 },   /* (build 337, his: "they should go UP off the plane a little") ky: the lift */
+  rifle: { R: 1.2, rv: 2.4, h: 3, k: 8, ky: 6.5, dim: 4.2 }, rocket: { R: 2.6, rv: 3.2, h: 4, k: 3.5, ky: 3.6, dim: 1.6, g: 1 }, seeker: { R: 1.8, rv: 2.2, h: 3.5, k: 2, ky: 2, dim: .9, g: .55 } };
 function wsBlast(p, power, reach0, c, opt) { for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(p), reach = reach0 * S.uk; if (Math.abs(L.y) >= reach || Math.abs(L.x) > S.hw + reach || Math.abs(L.z) > S.hd + reach) continue;
   const fo = 1 - Math.abs(L.y) / reach; if (fo > .02) { S.impactLocal(Math.max(-S.hw, Math.min(S.hw, L.x)), Math.max(-S.hd, Math.min(S.hd, L.z)), power * fo, c, opt); if (opt && opt.rv) S.revStamp(L.x, L.z, opt.rv * 16, fo); } } }
 function wsWake(p, amt, c, tintR = 20, tintA = .5) { for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(p); if (Math.abs(L.y) < S.cell * 1.4 * S.uk && Math.abs(L.x) < S.hw && Math.abs(L.z) < S.hd) { S.dimple(L.x, L.z, amt); if (c) S.tintLocal(L.x, L.z, tintR, c, tintA); } } }
@@ -350,7 +359,8 @@ function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.c
     G.ci = ci; G.cj = cj; G.group.position.set(ci, ground.position.y + .03, cj); G.group.updateMatrixWorld(true); G.group.visible = true; if (G.fill) G.fill.visible = WSH.fillOn; } else G.group.visible = false; }
   { const F = wsFar(WARP.mode === 'REVEAL' && G.group.visible); if (F) { const ci = Math.round(player.pos.x / 4), cj = Math.round(player.pos.z / 4);
       if (F.ci !== null && (ci !== F.ci || cj !== F.cj)) { if (Math.abs(ci - F.ci) < F.nx && Math.abs(cj - F.cj) < F.nz) F.scroll(ci - F.ci, cj - F.cj); F._full = true; }
-      F.ci = ci; F.cj = cj; F.group.position.set(ci * 4, ground.position.y + .02, cj * 4); F.group.updateMatrixWorld(true); } }
+      F.ci = ci; F.cj = cj; F.group.position.set(ci * 4, ground.position.y + .02, cj * 4); F.group.updateMatrixWorld(true);
+      const U = warpU(); U.uWxT.value = F.ftex; U.uWxO.value.set(F.group.position.x - F.hw / 4, F.group.position.z - F.hd / 4, 1 / (2 * F.hw / 4), 1); } else warpU().uWxO.value.w = 0; }
   const U = warpU(); U.uWsC.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .62, G.hw / 16 * .92); const rvm = WARP.mode === 'REVEAL'; U.uWsF.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .86, G.group.visible && WSH.fillOn && !rvm ? 1 : 0);
   U.uWsR.value = G.revTex; U.uWsRO.value.set(G.group.position.x - G.hw / 16, G.group.position.z - G.hd / 16, 1 / (2 * G.hw / 16), 0);   /* (build 322, his: "the dark side pokes through") REVEAL never opens the ground */
   if (G.fill) G.fill.visible = WSH.fillOn && !rvm;   /* ...and draws no dark fill: only its lines, on the real ground */
@@ -374,7 +384,7 @@ function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.c
   if (WSH.cube) { _wsC.copy(camera.position).sub(CZ.c); for (let f = 0; f < WSH.cube.length; f++) { const n = CZFR[f].n; WSH.cube[f].group.visible = _wsC.dot(n) > -CZ.h * 1.1; } }
   WSH.acc = Math.min(WSH.acc + dt, 3 / 60); let st = 0;
   while (WSH.acc >= 1 / 60) { WSH.acc -= 1 / 60; st++; for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(pw, _wsL); S.step(L, spd); } }
-  WSH.steps = st; for (const S of WSH.list) if (S._dirty && S.group.visible) S._rebuild(true); }
+  WSH.steps = st; for (const S of WSH.list) if (S._dirty && S.group.visible) { if (S.far) { wsFarPack(S); S._dirty = false; } else S._rebuild(true); } }
 const _wsP = new THREE.Vector3(), _wsL = new THREE.Vector3(), _wsC = new THREE.Vector3();
 try { const r = parseFloat(localStorage.getItem('jax.revk')); if (r > 0 && r <= 3) WSH.revK = r; const f = +localStorage.getItem('jax.gfric'); if (localStorage.getItem('jax.gfric') !== null && f >= 0 && f < 3) WSH.fricI = f; } catch (e) {}
 // ---- the hooks: what each thing does to the grid (ROBITS' calls, in its units x 1.25 = m/s here; his: "different projectiles do different effects")
