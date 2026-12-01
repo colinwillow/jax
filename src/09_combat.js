@@ -207,6 +207,38 @@ const swordTip = new THREE.Object3D(), swordMid = new THREE.Object3D(), swordBas
 // the file is built round its own weapon_root_left, so it is mounted the jetpack way -- a root inside HER weapon_root_left bone at the
 // inverse of the file joint's rest transform (scale kept), so the two joints coincide. It shows only while a SWORD melee plays; the light
 // sword's hit sweep, trail, hum and hit fx follow it (swordTip / swordMid / swordBase move onto its blade: base at the guard, tip at the far end).
+// HIS ARM SABER (build 194, models/weapons/arm_saber.glb: "align its joint (mixamorig_LeftForeArm) to hers; the blade scales on its origin,
+// fading in and out like a light saber -- only the arm cover shows until she swings"). The file's joint frame is in metres (like the saber's),
+// so the mount is exact: root = S(her bone)^-1 * inverse(file joint world) inside her LeftForeArm. The ARM COVER is always on her; the BLADE
+// scales (and fades) from 0 to ARMS.size while a sword melee plays (ARMS.k eases: fast out, a little slower back in). Its tip / mid / base
+// points (measured off the blade mesh, children of the blade so they scale with it) drive the hit sweep, trail, hum and sparks.
+const ARMS = { gltf: null, mount: null, root: null, blade: null, k: 0, size: 1, out: 14, in: 7 };
+gltfLoader.load('./models/weapons/arm_saber.glb?v=' + BUILD, g => { ARMS.gltf = g; }, undefined, e => console.warn('arm saber', e));
+function armSaberMount(rec) {
+  if (!ARMS.gltf || !rec || ARMS.mount === rec) return !!ARMS.root;
+  let bone = null; rec.scene.traverse(o => { if (o.isBone && /LeftForeArm$/.test(o.name)) bone = o; }); if (!bone) return false;
+  if (ARMS.root && ARMS.root.parent) ARMS.root.parent.remove(ARMS.root);
+  const sc = skClone(ARMS.gltf.scene); sc.updateMatrixWorld(true); const J = sc.getObjectByName('mixamorig_LeftForeArm'); if (!J) return false;
+  const blade = sc.getObjectByName('blade'); if (!blade) return false;
+  sc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; for (const m of [].concat(o.material)) { glowPatch(m, { kC: 3, vC: .5, kM: 1.6, vM: .55 }); if (o === blade || o.parent === blade) { m.transparent = true; m.depthWrite = false; } } } });
+  rec.scene.updateMatrixWorld(true); const root = new THREE.Group(); root.add(sc);
+  const sH = new THREE.Vector3().setFromMatrixScale(bone.matrixWorld);
+  root.matrix.makeScale(1 / sH.x, 1 / sH.y, 1 / sH.z).multiply(J.matrixWorld.clone().invert()); root.matrix.decompose(root.position, root.quaternion, root.scale); bone.add(root);
+  // the blade's tip / base in its OWN space: the farthest vertex from its origin = the tip
+  const bm = blade.isMesh ? blade : blade.children.find(c => c.isMesh), pa = bm.geometry.attributes.position, v = new THREE.Vector3(), tip = new THREE.Vector3(); let far = -1;
+  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); if (bm !== blade) v.applyMatrix4(bm.matrix); const d = v.length(); if (d > far) { far = d; tip.copy(v); } }
+  const T = new THREE.Object3D(); T.position.copy(tip); const M = new THREE.Object3D(); M.position.copy(tip).multiplyScalar(.55); const B0 = new THREE.Object3D(); B0.position.copy(tip).multiplyScalar(.15);
+  blade.add(T, M, B0); ARMS.pts = { T, M, B: B0 }; ARMS.blade = blade; ARMS.bladeS = blade.scale.clone(); ARMS.bladeMats = []; blade.traverse(o => { if (o.isMesh) ARMS.bladeMats.push(...[].concat(o.material)); });
+  ARMS.root = root; ARMS.mount = rec; blade.scale.setScalar(1e-4); blade.visible = false;
+  console.log('[arm saber] mounted');
+  return true; }
+function armSaberTick(dt) { const P = player, has = armSaberMount(RECS[charId]); if (!ARMS.root) return false;
+  ARMS.root.visible = has && !selecting;
+  const want = has && MEL.style === 'SWORD' && !!P.mel && !selecting ? 1 : 0; ARMS.k += (want - ARMS.k) * (1 - Math.exp(-(want ? ARMS.out : ARMS.in) * dt)); if (ARMS.k < .002) ARMS.k = 0;
+  const k = ARMS.k, e = k * k * (3 - 2 * k); ARMS.blade.visible = k > .01; ARMS.blade.scale.copy(ARMS.bladeS).multiplyScalar(Math.max(1e-4, e * ARMS.size));
+  for (const m of ARMS.bladeMats) m.opacity = Math.min(1, e * 1.4) * (.9 + .1 * Math.sin(clock * 37));
+  return has; }
+const bladePts = () => ARMS.root && ARMS.k > .3 ? ARMS.pts : SABERM.root && SABERM.root.visible ? SABERM.pts : null; // the blade the fx follow
 const SABERM = { gltf: null, mount: null, root: null };
 gltfLoader.load('./models/weapons/saber.glb?v=' + BUILD, g => { SABERM.gltf = g; }, undefined, e => console.warn('saber', e));
 function saberMount(rec) {
@@ -253,8 +285,8 @@ function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selec
   SWORDM.k = damp(SWORDM.k, player.mel ? 1.35 : 1, 10, dt); const f = SWORDM.k * (.92 + .08 * Math.sin(clock * 37) * Math.sin(clock * 9.3));
   SWORDM.U.uT.value = clock; SWORDM.U.uK.value = f; if (SWORDM.haloU) SWORDM.haloU.uK.value = .35 * f;
   // tip speed
-  const SV = SABERM.root && SABERM.root.visible; const onS = on || SV; // (build 168) his saber drives the trail / hum when it is out
-  let sp = 0; if (onS) { (SV ? SABERM.pts.T : swordTip).getWorldPosition(_sbT); (SV ? SABERM.pts.B : swordBase).getWorldPosition(_sbB); sp = SWORDM.had ? _sbT.distanceTo(_sbPrev) / Math.max(dt, 1e-3) : 0; _sbPrev.copy(_sbT); SWORDM.had = true; } else SWORDM.had = false;
+  const BP = bladePts(), SV = !!BP; const onS = on || SV; // (build 168/194) his saber / arm saber drives the trail / hum when it is out
+  let sp = 0; if (onS) { (SV ? BP.T : swordTip).getWorldPosition(_sbT); (SV ? BP.B : swordBase).getWorldPosition(_sbB); sp = SWORDM.had ? _sbT.distanceTo(_sbPrev) / Math.max(dt, 1e-3) : 0; _sbPrev.copy(_sbT); SWORDM.had = true; } else SWORDM.had = false;
   SWORDM.sp = damp(SWORDM.sp || 0, sp, 18, dt);
   // the trail
   const T = TRAIL; if (onS && sp > SABER.trailMin) T.pts.unshift({ t: _sbT.clone(), b: _sbB.clone().lerp(_sbT, .25), age: 0 });
@@ -365,7 +397,7 @@ function meleeVel(dt) {
 // THE HIT: the blade (tip + middle) or her hands / feet sweep as segments since last frame
 const _mp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 function melPoints() { const rec = RECS[charId], out = [];
-  if (MEL.style === 'SWORD' && !player.mel.air) { const S = SABERM.root && SABERM.root.visible ? SABERM.pts : null; (S ? S.T : swordTip).getWorldPosition(_mp[0]); (S ? S.M : swordMid).getWorldPosition(_mp[1]); out.push(_mp[0].clone(), _mp[1].clone()); return out; }
+  if (MEL.style === 'SWORD' && !player.mel.air) { const S = bladePts(); (S ? S.T : swordTip).getWorldPosition(_mp[0]); (S ? S.M : swordMid).getWorldPosition(_mp[1]); out.push(_mp[0].clone(), _mp[1].clone()); return out; }
   if (!rec.limbs) { rec.limbs = []; rec.scene.traverse(o => { if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.limbs.push(o); }); }
   for (const b of rec.limbs) out.push(b.getWorldPosition(new THREE.Vector3())); return out; }
 function segDist(p, a, b) { const ab = _t.copy(b).sub(a), l2 = ab.lengthSq(), t = l2 > 1e-8 ? clamp(_k.copy(p).sub(a).dot(ab) / l2, 0, 1) : 0; return _cc.copy(a).addScaledVector(ab, t).distanceTo(p); }
