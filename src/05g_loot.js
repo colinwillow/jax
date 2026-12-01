@@ -14,7 +14,7 @@ const LOOT = { on: true, life: 30, magnet: 3.4, take: .75, grav: 20, volts: 0,
     tank: [['volts', 26], ['ammo', 26], ['health', 10], ['power', 18], ['orb', 10], ['weapon', 10]],
     barrel: [['none', 36], ['volts', 28], ['ammo', 14], ['health', 9], ['power', 9], ['weapon', 4]],
     cell: [['none', 88], ['volts', 9], ['ammo', 2], ['health', 1]] },
-  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, rpg: 0xff4a5a, homing: 0xff8a2a } };
+  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
 const AMMO = { rifle: 20, rifle_auto: 80, rpg: 4, homing: 4 }; /* homing: one per VOLLEY (09 HOMING) */ // what she starts with (his guns stay testable; they run out now)
 const AMMO_MAX = { rifle: 60, rifle_auto: 300, rpg: 16, homing: 12 }, AMMO_GIVE = { rifle: 8, rifle_auto: 40, rpg: 2, homing: 2 };
 const AMMO_NAME = { rifle: 'RIFLE', rifle_auto: 'AUTO', rpg: 'RPG', homing: 'SEEKER' };
@@ -29,7 +29,7 @@ const LGEO = { coin: new THREE.CylinderGeometry(.13, .13, .035, 14).rotateX(Math
   gun: new THREE.BoxGeometry(.62, .12, .1), grip: new THREE.BoxGeometry(.08, .16, .08), barrel: new THREE.CylinderGeometry(.03, .03, .32, 8).rotateZ(Math.PI / 2) };
 const LMAT = { volts: lootAdd(LOOT.col.volts, 1.5), voltsIn: lootAdd(0xffffff, 1.8), health: lootAdd(LOOT.col.health, 1.05), healthIn: lootAdd(0xffffff, 1.4),
   shell: new THREE.MeshStandardMaterial({ color: 0x2a2c36, roughness: .45, metalness: .6 }), band: {} };
-for (const g of ['rifle', 'rifle_auto', 'rpg', 'homing']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
+for (const g of ['rifle', 'rifle_auto', 'rpg', 'homing', 'pistol', 'dual']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
 const lootHaloMat = {}; // one sprite material per colour (additive, never depth-written)
 function lootHalo(c) { let m = lootHaloMat[c]; if (!m) m = lootHaloMat[c] = new THREE.SpriteMaterial({ map: lootGlowTex, color: new THREE.Color(c).multiplyScalar(1.3), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const s = new THREE.Sprite(m); s.scale.setScalar(.9); return s; }
@@ -201,8 +201,8 @@ function lootTake(D) { const P = player; let txt = '', c = LOOT.col[D.sub || D.t
   if (D.type === 'volts') { LOOT.volts += 1; voltsDraw(true); sfxSet('ping', .18, 1.6, 2.1); if (toastT <= 0 || toastEl.textContent.indexOf('VOLT') >= 0) { D.chain = (lootTake.vn = (toastT > 0 ? (lootTake.vn || 0) : 0) + 1); txt = '+' + D.chain + ' VOLTS'; } }
   else if (D.type === 'health') { hpHeal(3); txt = '+ HEALTH'; sfxPickup(); }
   else if (D.type === 'ammo') { const g = D.sub, n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g]); AMMO[g] += n; txt = '+' + n + ' ' + AMMO_NAME[g] + ' AMMO'; sfxSet('clang', .3, 1.3, 1.5); sfxPickup(); }
-  else if (D.type === 'weapon') { const g = D.sub; AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = AMMO_NAME[g] + '!'; if (!sfxSet('powerup', .6, .9, 1)) sfxPickup(); sfxSet('clang', .35, .9, 1);
-    const i = WEAPONS.indexOf(g); if (i >= 0 && weapon() !== g && !selecting) swapTo(i); }
+  else if (D.type === 'weapon') { const g = D.sub; if (g in AMMO) AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = (AMMO_NAME[g] || g.toUpperCase()) + '!'; if (!sfxSet('powerup', .6, .9, 1)) sfxPickup(); sfxSet('clang', .35, .9, 1);
+    if (LOAD.mode === 'two') loadEquip(g, D); else { const i = WEAPONS.indexOf(g); if (i >= 0 && weapon() !== g && !selecting) swapTo(i); } }
   else if (D.type === 'power') { pwOn(D.sub); txt = PWD[D.sub].name + '!'; if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); }
   if (txt) lootToast(txt, c);
   for (let q = 0; q < (D.type === 'volts' ? 4 : 12); q++) puff(D.m.position.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(.5, 3.5), rand(-2.5, 2.5)), rand(.2, .45), .08, .01, 0xffffff, c, true, 1, 2.5);
@@ -224,13 +224,14 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); comboTick(dt); pickFlyTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); comboTick(dt); pickFlyTick(dt); loadTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
-  { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { swapTo(0); sfxClink(); } } // dry: back to the pistol
+  { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
   for (let i = drops.length - 1; i >= 0; i--) { const D = drops[i], m = D.m; D.t += dt;
     const d = m.position.distanceTo(_lootP);
-    if (D.t > .45 && d < LOOT.magnet) D.pull = true;
+    const wg = D.type === 'weapon' && LOAD.mode === 'two'; /* (build 362) a WORLD GUN: no magnet, no expiry -- press-and-hold / slide (loadTick) */
+    if (D.t > .45 && d < LOOT.magnet && !wg) D.pull = true;
     if (D.pull) { const k = 10 + 30 * D.t; _lootA.subVectors(_lootP, m.position).normalize(); D.v.lerp(_lootA.multiplyScalar(Math.max(6, 14 - d * 2)), Math.min(1, k * dt * .3)); m.position.addScaledVector(D.v, dt);
       if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && (D.type === 'weapon' || D.type === 'power')) { pickFlyDrop(D); continue; } lootTake(D); scene.remove(m); continue; } }
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
@@ -239,7 +240,7 @@ function lootTick(dt) {
     if (m.userData.ring) { m.userData.ring.rotation.z += dt * 2.2; m.userData.ring.rotation.x = Math.PI / 2 + Math.sin(D.t * 1.7) * .5; }
     const B = m.userData.body; B.rotation.y += D.spin * dt; if (!D.rest && !D.pull) B.rotation.x += D.spin * .6 * dt; else B.rotation.x = damp(B.rotation.x, 0, 6, dt);
     m.userData.halo.material.opacity = .65 + .25 * Math.sin(clock * 5 + i);
-    if (D.t > LOOT.life) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
+    if (D.t > LOOT.life && !wg) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
   } }
 // ---- LOOT TEST (build 250): a ring of breakable crates (and two barrels) round her -- real PROPS, so shots / blows / blasts smash them into a loot roll.
 // A second press clears the last ring first. The crate: an orange body + a glowing edge frame (made at boot, warmed with the rest).
@@ -336,11 +337,71 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
     { const q = _jnP.clone().addScaledVector(_jnD, r * 1.4); fireEmit(q.x, q.y, q.z, clamp(r * 4.5, .14, .45), _jnD.clone().multiplyScalar(rand(4, 7))); } // the flipbook flame
     if (Math.random() < .4) spark(_jnP, _jnD.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-.6, .6), rand(-.6, .6), rand(-.6, .6))), rand(.2, .35), rand(.08, .14), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
     if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 3), _jnD.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), r * 2.5, .7, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } }
+// ---- THE LOADOUT: TWO GUNS (build 362, his: "you'll probably only be able to have TWO guns, which seems standard. You're over it / touching it and you
+// PRESS AND HOLD to equip it, rather than automatically getting every gun. Or if you SLIDE through it, it automatically equips it"). LOAD.slots = her two
+// guns (+ grenades and melee, always). A gun in the world (a loot gun, one she dropped, the few placed near the start) just sits there spinning: no magnet.
+// Near one (LOAD.near) a ring lies under it; HOLD (the EQUIP button that appears by the right thumb / G / gamepad LB) for LOAD.holdT s and the ring fills
+// -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
+// once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
+const LOAD = { mode: 'two', slots: ['pistol', null], holdT: .4, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
+  start: [['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['dual', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]] };
+try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
+const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
+function loadoutPick(i) { /* (06 swapTo) a step onto a gun she does not carry walks on to the next one she does */
+  const L = WEAPONS.length, n = x => ((x % L) + L) % L; let j = n(i); if (loadHas(WEAPONS[j])) return j;
+  const dir = i - wpn === -1 || i - wpn === L - 1 ? -1 : 1; for (let k = 0; k < L; k++) { j = n(j + dir); if (loadHas(WEAPONS[j])) return j; } return n(wpn); }
+let loadShown = '';
+function rackSync() { const k = LOAD.mode + LOAD.slots.join(); if (k === loadShown) return; loadShown = k;
+  for (const el of document.querySelectorAll('#wswap [data-w]')) el.style.display = loadHas(el.dataset.w) ? '' : 'none'; }
+function loadEquip(g, D) { /* lootTake (a world gun arrived in her hand): into a free slot, or in place of the gun she holds (that one drops) */
+  if (LOAD.slots.includes(g)) { const i = WEAPONS.indexOf(g); if (weapon() !== g && !selecting) swapTo(i); return; }
+  let k = LOAD.slots.indexOf(null);
+  if (k < 0) { k = LOAD.slots.indexOf(weapon()); if (k < 0) k = 1; const old = LOAD.slots[k]; if (old) loadDrop(old); }
+  LOAD.slots[k] = g; rackSync(); const i = WEAPONS.indexOf(g); if (i >= 0 && !selecting) { if (weapon() === 'none') HOL.on = false; swapTo(i); } }
+function loadDrop(g) { const P = player, f = gravDir(_pfB.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))); /* behind her, so a slide does not scoop it straight back up */
+  const D = worldGun(g, gravPt(_pfA.set(P.pos.x, P.pos.y, P.pos.z)).addScaledVector(f, .9)); D.v.set(f.x * 1.5, 3.5, f.z * 1.5); D.cool = LOAD.cool; }
+function loadDry(w) { if (LOAD.mode !== 'two') return; const k = LOAD.slots.indexOf(w); if (k < 0) return; LOAD.slots[k] = LOAD.slots.includes('pistol') ? null : 'pistol'; rackSync(); }
+function worldGun(g, p) { const D = lootDrop('weapon', p, g); D.v.set(0, 2, 0); try { const m = worldGunModel(g); if (m) { D.m.userData.body.clear(); D.m.userData.body.add(m); D.m.userData.body.scale.setScalar(1); } } catch (e) {} return D; }
+function worldGunModel(g) { /* a copy of the real gun at its in-hand world size (else the stand-in box stays) */
+  const src = g === 'pistol' || g === 'dual' ? pistol : g === 'rpg' || g === 'homing' ? launcher : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
+  const s = new THREE.Vector3(); src.getWorldScale(s); const c = src.clone(true); c.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.blending === THREE.AdditiveBlending) o.visible = false; }); /* no muzzle flash */
+  c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.copy(s); const w = new THREE.Group(); w.add(c);
+  if (g === 'dual') { const c2 = c.clone(true); c2.position.x = .12; c.position.x = -.12; w.add(c2); } return w; }
+// the hold RING: a faint full ring + a bright one drawn round (drawRange) as the hold fills
+const LRING = { geo: new THREE.RingGeometry(.42, .5, 48), base: new THREE.MeshBasicMaterial({ color: 0x40e8ff, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+  fill: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x80f4ff).multiplyScalar(2.2), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }) };
+LRING.g = new THREE.Group(); LRING.b = new THREE.Mesh(LRING.geo, LRING.base); LRING.f = new THREE.Mesh(LRING.geo.clone(), LRING.fill); LRING.g.add(LRING.b, LRING.f); LRING.g.visible = false; scene.add(LRING.g);
+LRING.b.rotation.x = LRING.f.rotation.x = -Math.PI / 2; LRING.f.position.y = .005;
+{ const w = new THREE.Group(); w.add(new THREE.Mesh(LRING.geo, LRING.base), new THREE.Mesh(LRING.geo, LRING.fill)); w.visible = false; LOOTWARM.add(w); }
+// the EQUIP button: a gun glyph in a circle by the right thumb (above the bomb button), shown only while a world gun is in reach
+const eqBtn = document.createElement('div'); eqBtn.id = 'equipbtn';
+eqBtn.innerHTML = '<svg viewBox="0 0 48 24" width="34" height="17"><path fill="#bff8ff" d="M5 9h28v5H5z M33 10h11v2H33z M10 14h5l-1 6h-4z M20 14h5v8h-4z"/></svg>';
+eqBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 74px);bottom:calc(env(safe-area-inset-bottom) + 34% + 62px);width:56px;height:56px;border-radius:28px;display:none;align-items:center;justify-content:center;background:rgba(10,30,40,.45);border:2px solid rgba(80,230,255,.75);box-shadow:0 0 12px rgba(64,232,255,.45);z-index:30;touch-action:none;user-select:none;-webkit-user-select:none';
+document.body.appendChild(eqBtn);
+eqBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); LOAD.btnHeld = true; try { eqBtn.setPointerCapture(e.pointerId); } catch (er) {} });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) eqBtn.addEventListener(ev, e => { LOAD.btnHeld = false; });
+function loadTick(dt) { rackSync();
+  if (!LOAD.placed && !selecting && model) { LOAD.placed = true; for (const [g, x, z] of LOAD.start) { const D = worldGun(g, new THREE.Vector3(x, groundUnder(x, z, 20), z)); D.v.set(0, 1, 0); } }
+  const P = player, two = LOAD.mode === 'two'; let best = null, bd = 1e9; _pfA.copy(gravPt(_pfB.set(P.pos.x, P.pos.y + .4, P.pos.z)));
+  if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } const d = D.m.position.distanceTo(_pfA); if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
+  LOAD.near = best;
+  { const want = best ? 'flex' : 'none'; if (eqBtn.style.display !== want) eqBtn.style.display = want; }
+  const held = !!best && (LOAD.btnHeld || keys.KeyG || LOAD.padHold);
+  if (best && P.slideT > 0) { loadTake(best); return; } /* SLIDING through it: straight into her hands */
+  LOAD.hold = held ? LOAD.hold + dt : 0;
+  LRING.g.visible = !!best; if (best) { const fl = lootFloor(best.m.position.x, best.m.position.y, best.m.position.z); LRING.g.position.set(best.m.position.x, fl + .03, best.m.position.z);
+    const u = clamp(LOAD.hold / LOAD.holdT, 0, 1); LRING.f.geometry.setDrawRange(0, Math.floor(u * 48) * 6); LRING.base.opacity = .3 + .15 * Math.sin(clock * 6); }
+  if (best && LOAD.hold >= LOAD.holdT) { LOAD.hold = 0; LOAD.btnHeld = false; loadTake(best); } }
+function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); LOAD.near = null; LRING.g.visible = false; eqBtn.style.display = 'none'; sfxSet('clang', .3, 1.2, 1.4);
+  if (PFL.on) pickFlyDrop(D); else { lootTake(D); scene.remove(D.m); } }
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
   if (row) { const t = document.createElement('button'); t.textContent = 'LOOT TEST (a ring of crates)';
     t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!selecting) lootRing(); }); row.insertBefore(t, row.firstChild); }
+  if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'LOADOUT: ' + (LOAD.mode === 'two' ? 'TWO' : 'ALL'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOAD.mode = LOAD.mode === 'two' ? 'all' : 'two'; try { localStorage.setItem('jax.loadout', LOAD.mode); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2);
+      if (!loadHas(weapon())) swapTo(WEAPONS.indexOf(LOAD.slots[0] || 'pistol')); }); row.insertBefore(b, row.firstChild); }
   if (row) { const f = document.createElement('button'); const fl = () => f.textContent = 'PICKUP FLOURISH ' + (PFL.on ? 'ON' : 'OFF'); fl();
     f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFL.on = !PFL.on; try { localStorage.setItem('jax.pflo', PFL.on ? '1' : '0'); } catch (er) {} fl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(f, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'COMBO WARP ' + (COMBO.warp ? 'ON' : 'OFF'); lbl();
@@ -348,7 +409,7 @@ setTimeout(() => {
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
-  PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  LOAD, loadEquip, worldGun, PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);

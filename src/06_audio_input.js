@@ -133,8 +133,8 @@ const WSL = { fling: .9, flingMin: 18 }; let wsl = null;
 // then reads the pointer's X instead of its Y (wco)
 const wrow = () => innerWidth > innerHeight;
 const wco = e => wrow() ? e.clientX : e.clientY;
-function wslot(y) { const sl = [...wbtn.querySelectorAll('[data-w]')], r = wbtn.getBoundingClientRect(), row = wrow(), a = row ? r.left : r.top, L = row ? r.width : r.height; const i = Math.floor((y - a - 4) / ((L - 8) / sl.length)); return clamp(i, 0, sl.length - 1); }
-function wshow(i) { [...wbtn.querySelectorAll('[data-w]')].forEach((el, k) => el.classList.toggle('hover', k === i)); }
+function wslot(y) { const sl = [...wbtn.querySelectorAll('[data-w]')].filter(el => el.style.display !== 'none'), /* (build 362) only the carried slots; returns a WEAPONS index */ r = wbtn.getBoundingClientRect(), row = wrow(), a = row ? r.left : r.top, L = row ? r.width : r.height; const i = Math.floor((y - a - 4) / ((L - 8) / sl.length)); return WEAPONS.indexOf(sl[clamp(i, 0, sl.length - 1)].dataset.w); }
+function wshow(i) { [...wbtn.querySelectorAll('[data-w]')].forEach(el => el.classList.toggle('hover', WEAPONS.indexOf(el.dataset.w) === i)); }
 wbtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); wbtn.setPointerCapture(e.pointerId);
   const i = wslot(wco(e)); wsl = { id: e.pointerId, i, y0: wco(e), hist: [[performance.now(), wco(e)]] }; wbtn.classList.add('drag'); wshow(i); sfxSet('ui', .55, 1.05, 1.15); });
 wbtn.addEventListener('pointermove', e => { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
@@ -142,7 +142,7 @@ wbtn.addEventListener('pointermove', e => { if (!wsl || e.pointerId !== wsl.id) 
   const i = wslot(wco(e)); if (i !== wsl.i) { sfxSet('ui', .6, i > wsl.i ? .95 : 1.15, i > wsl.i ? 1.0 : 1.2); wsl.i = i; wshow(i); } });
 function wslEnd(e) { if (!wsl || e.pointerId !== wsl.id) return; e.preventDefault(); e.stopPropagation();
   const h = wsl.hist, now = performance.now(), a = h[0], v = (wco(e) - a[1]) / Math.max(1, now - a[0]); let i = wsl.i;
-  if (Math.abs(v) > WSL.fling && Math.abs(wco(e) - wsl.y0) > WSL.flingMin) i = v < 0 ? 0 : WEAPONS.length - 1; // the slide-throw
+  if (Math.abs(v) > WSL.fling && Math.abs(wco(e) - wsl.y0) > WSL.flingMin) { const vis = [...wbtn.querySelectorAll('[data-w]')].filter(el => el.style.display !== 'none'); i = WEAPONS.indexOf(vis[v < 0 ? 0 : vis.length - 1].dataset.w); } // the slide-throw (build 362: to the first / last CARRIED slot)
   if (i !== wsl.i) { sfxSet('ui', .6, 1.2, 1.3); wshow(i); }
   wsl = null; wbtn.classList.remove('drag'); setTimeout(() => wshow(-1), 160);
   if (i !== wpn) swapTo(i); }
@@ -159,11 +159,12 @@ document.body.appendChild(bombBtn); let bombPrev = 0;
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const gi = WEAPONS.indexOf('grenade');
   if (weapon() === 'grenade') swapTo(bombPrev); else { bombPrev = ((wpn % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; swapTo(gi); } });
 const wswapEl = document.getElementById('wswap'); let bombPlaced = '';
-function bombBtnTick() { { const r = wswapEl.getBoundingClientRect(), row = wrow(), n = wswapEl.querySelectorAll('[data-w]').length, k = innerWidth + 'x' + innerHeight + ':' + Math.round(r.bottom) + row; // sits beside the rack's FOOT, wherever the rack is
+function bombBtnTick() { { const r = wswapEl.getBoundingClientRect(), row = wrow(), n = [...wswapEl.querySelectorAll('[data-w]')].filter(el => el.style.display !== 'none').length, k = innerWidth + 'x' + innerHeight + ':' + Math.round(r.bottom) + row; // sits beside the rack's FOOT, wherever the rack is
     /* (landscape: the rack is a ROW along the top now -- the bomb button stays where the tall rack's foot was, beside the right thumb) */
     if (k !== bombPlaced && r.height > 0) { bombPlaced = k; bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(row ? r.top + 4 + n * 32 + 4 - 52 : r.bottom - 52) + 'px'; } } const on = weapon() === 'grenade', want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
   const bg = on ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg; }
 function swapTo(i) {
+  i = loadoutPick(i); /* (build 362) only the guns she carries (05g LOAD) */
   if (selecting || !model || player.swapT < SWAP.half * 2) { setWeapon(i); player.swapTo = i; return; } /* (build 189) a swap mid-swap no longer snaps back to the old gun when the first one finishes */
   player.swapT = 0; player.swapTo = i; flourishSwapNote();
   // the PISTOL lives on her thigh: a swap to or from it reaches DOWN to the holster (procedural, pistolDraw), not over the shoulder
@@ -343,6 +344,7 @@ function readInput() {
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
     if (g.hit(15) || g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
+    LOAD.padHold = g.held(4); /* (build 362) LB held = equip the world gun in reach (05g) */
     if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5)) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
