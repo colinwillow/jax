@@ -514,12 +514,19 @@ const FCAP = { mode: matchMedia('(pointer: coarse)').matches ? 30 : 0, last: 0 }
 const DRES = { auto: true, r: 1.25, min: .9, max: 1.6, step: .125, every: 1.5, slow: 21, fast: 14.5, t: 0, n: 0, ms: 0 };
 function dresTick(ms) {
   if (!DRES.auto || BENCH.on || selecting) { DRES.t = DRES.n = DRES.ms = 0; return; }
-  DRES.t += ms; DRES.n++; DRES.ms += ms; if (DRES.t < DRES.every * 1000) return;
-  const avg = DRES.ms / DRES.n; DRES.t = DRES.n = DRES.ms = 0;
+  DRES.t += ms; DRES.n++; DRES.ms += ms; DRES.hold = Math.max(0, (DRES.hold || 0) - ms);
+  // THE HEAT PROXY (heat pass): a phone that warms up throttles, so its frames creep up over minutes. Every minute the minute's average frame is compared
+  // with the last minute's; a rise of 8 %+ (over the cap's interval) steps the resolution down a notch. After ANY step down, stepping back up waits
+  // (60 s, doubling to 4 min if it keeps happening), so AUTO settles cooler instead of climbing back into the heat.
+  DRES.mt = (DRES.mt || 0) + ms; DRES.mn = (DRES.mn || 0) + 1; DRES.mms = (DRES.mms || 0) + ms;
+  let creep = false; if (DRES.mt >= 60000) { const m = DRES.mms / DRES.mn, T0 = FCAP.mode ? 1000 / FCAP.mode : 1000 / 60; creep = DRES.lastMin && m > DRES.lastMin * 1.08 && m > T0 * 1.03; DRES.lastMin = m; DRES.mt = DRES.mn = DRES.mms = 0; }
+  if (DRES.t < DRES.every * 1000 && !creep) return;
+  const avg = DRES.ms / Math.max(1, DRES.n); DRES.t = DRES.n = DRES.ms = 0;
   // capped, a frame that keeps up reads exactly the cap's interval (33 ms at 30), so 'slow' = missing it, and 'fast' (step up) = holding it for 4 checks running
   const T = FCAP.mode ? 1000 / FCAP.mode : 0, slow = T ? T * 1.12 : DRES.slow; DRES.good = T && avg < T * 1.04 ? (DRES.good || 0) + 1 : 0;
   const fast = T ? DRES.good >= 4 : avg < DRES.fast; if (fast && T) DRES.good = 0;
-  const to = avg > slow ? Math.max(DRES.min, DRES.r - DRES.step) : fast ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
+  const down = avg > slow || creep, to = down ? Math.max(DRES.min, DRES.r - DRES.step) : fast && !DRES.hold ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
+  if (down && to < DRES.r) { const now = performance.now(); DRES.holdLen = now - (DRES.lastDown || -1e9) < 180000 ? Math.min(240000, (DRES.holdLen || 60000) * 2) : 60000; DRES.hold = DRES.holdLen; DRES.lastDown = now; DRES.good = 0; }
   if (to !== DRES.r && Math.min(devicePixelRatio, to) !== renderer.getPixelRatio()) { DRES.r = to; renderer.setPixelRatio(Math.min(devicePixelRatio, to)); renderer.setSize(innerWidth, innerHeight); } else DRES.r = to;
 }
 renderer.info.autoReset = false;
