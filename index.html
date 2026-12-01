@@ -117,12 +117,36 @@
   #settings .r button { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(54,244,255,.5); background: rgba(54,244,255,.08); color: #bff9ff; font: 800 11px system-ui, sans-serif; letter-spacing: .08em; }
   #settings .r button.on { background: #36f4ff; color: #14081f; border-color: #36f4ff; }
   #settings input[type=range] { flex: 1.4; accent-color: #ff3ad2; }
+  /* (build 208, his: "on desktop the START button is huge, everything is huge, the arrangement is really weird"): WIDE = two halves -- she
+     stands on her pad in the left half (the camera frames her there, SELW), and ONE centred column on the right holds the logo, the character
+     picker, START and the menu row, each sized off the window's height as well as its width so a 1440x900 / 1920x1080 window reads calm */
   @media (orientation: landscape) {
-    #selmenu { left: auto; right: 7%; transform: none; bottom: 2%; }
-    #select .title { left: auto; right: 4%; width: 46%; top: 8%; transform: none; animation: none; }
-    #select .row { left: auto; right: 8%; width: 40%; bottom: auto; top: 44%; }
-    #selplay { left: auto; right: 6%; width: 40%; bottom: 20%; animation: none; transform: none; }
+    #select { --cx: 71%; }
+    #select .title { left: var(--cx); right: auto; top: 11%; width: min(40vw, 68vh, 600px); transform: translateX(-50%); }
+    #select .row { left: var(--cx); right: auto; width: auto; bottom: auto; top: calc(11% + min(40vw, 68vh, 600px) * .394 + 3vh); transform: translateX(-50%); gap: 14px; }
+    #selname { font-size: clamp(18px, 2.8vh, 26px); min-width: 130px; }
+    #selprev, #selnext { width: clamp(36px, 5vh, 48px); height: clamp(36px, 5vh, 48px); font-size: 15px; }
+    #selplay { left: var(--cx); width: min(24vw, 36vh, 340px); bottom: auto; top: calc(11% + min(40vw, 68vh, 600px) * .394 + 3vh + clamp(36px, 5vh, 48px) + 4vh); }
+    #selmenu { left: var(--cx); right: auto; transform: translateX(-50%); bottom: auto; gap: 10px;
+      top: calc(11% + min(40vw, 68vh, 600px) * .394 + 3vh + clamp(36px, 5vh, 48px) + 4vh + min(24vw, 36vh, 340px) * .327 + 4vh); }
+    #selmenu button { width: clamp(70px, 8vh, 92px); height: clamp(52px, 6.4vh, 66px); }
+    #selbot { right: auto; left: 33%; top: 22%; width: min(10vw, 16vh, 140px); }
+    #toast { left: var(--cx); bottom: 6%; }
   }
+  /* GAMEPAD / KEYBOARD FOCUS (build 208, his: "on desktop I can't press START or change menus at all with the gamepad"): the d-pad / stick /
+     arrow keys move this highlight, A / Enter presses, B / Esc backs out (src/08_select.js) -- shown only once a pad or key has been used */
+  body.gpnav #selplay.gpf::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -12px; height: 4px; border-radius: 2px; background: #fff;
+    box-shadow: 0 0 12px 2px #36f4ff, 0 0 4px #ff3ad2; }
+  body.gpnav #selplay.gpf img { transform: scale(1.06); }
+  body.gpnav #select .row.gpf #selprev, body.gpnav #select .row.gpf #selnext { border-color: #fff; color: #fff; box-shadow: 0 0 18px #36f4ff, 0 0 6px #ff3ad2, inset 0 0 10px rgba(54,244,255,.5); }
+  body.gpnav #select .row.gpf #selname { color: #fff; text-shadow: 0 0 14px #36f4ff, 0 0 4px #fff, 2px 2px 0 #ff3ad2; }
+  body.gpnav #selmenu button.gpf { background: rgba(54,244,255,.42); border-color: #fff; color: #fff; }
+  body.gpnav #settings .gpf { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 14px #36f4ff; }
+  #padhint { position: absolute; left: var(--cx, 50%); transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 1.2%); display: none; white-space: nowrap;
+    color: rgba(233,251,255,.8); font: 700 11px/1 system-ui, sans-serif; letter-spacing: .12em; pointer-events: none; }
+  #padhint b { display: inline-block; min-width: 16px; padding: 2px 4px; margin: 0 3px 0 10px; border-radius: 9px; background: rgba(54,244,255,.22); border: 1px solid rgba(54,244,255,.6); color: #fff; text-align: center; }
+  body.gpnav #padhint { display: block; }
+  @media (orientation: portrait) { #padhint { display: none !important; } }
   /* TIME OF DAY: a small see-through segmented pill under REBUILD */
   #time { position: fixed; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 48px); z-index: 6; display: flex; gap: 2px; padding: 3px;
     border-radius: 18px; background: rgba(10,14,10,.22); border: 1px solid rgba(255,255,255,.22); touch-action: none; }
@@ -176,7 +200,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 214</div>
+<div id="build">BUILD 215</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -206,10 +230,11 @@
   <div id="selmenu">
     <button data-m="load"><svg viewBox="0 0 24 24"><path d="M3 6.5h6l2 2h10v10.5H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>LOAD</span></button>
     <button data-m="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>SETTINGS</span></button>
-    <button data-m="cube"><svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z M12 12l8.5-4.7 M12 12v9.5 M12 12L3.5 7.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>CUBE</span></button>
+    <button data-m="cube"><svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z M12 12l8.5-4.7 M12 12v9.5 M12 12L3.5 7.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>CUBE ZONE</span></button>
     <button data-m="extras"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>EXTRAS</span></button>
   </div>
   <div id="toast"></div>
+  <div id="padhint"><b>A</b>SELECT<b>B</b>BACK<b>LB</b><b>RB</b>CHARACTER<b>START</b>PLAY</div>
 </div>
 <div id="settings"><div class="card">
   <div class="hd">SETTINGS<button id="setclose" aria-label="close">&times;</button></div>
@@ -237,7 +262,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=214', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
+const V = 'v=215', PARTS = ['00_core', '01_world', '02_mega', '03_fx', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '06_audio_input', '07_player', '08_select', '09_combat', '10_update'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {

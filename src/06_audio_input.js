@@ -312,7 +312,7 @@ function readInput() {
   ADS.on = false;
   if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; ADS.on = mouse.aim && !HOL.on; }
   const g = readPad();
-  if (g && TPS.pad) {
+  if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
     camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15);

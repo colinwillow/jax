@@ -42,6 +42,7 @@ const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal =
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new THREE.Quaternion();
+const SELW = { back: 4.8, camY: 1.35, lookY: .95, x: -.5 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
 function update(dt) {
   readInput();
   if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
@@ -399,9 +400,13 @@ function update(dt) {
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
     P.yaw = SEL.yaw; selRoot.rotation.y = SEL.yaw;
-    const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.6 : 3.5, t = clock * .15;
-    const sy = selRoot.position.y;
-    camera.position.set(.35 + Math.sin(t) * .25, sy + 1.25, back); camera.lookAt(portraitS ? 0 : 1.15, sy + (portraitS ? .85 : 1.0), 0); // landscape: look to his left so he stands left of the UI
+    const portraitS = innerHeight >= innerWidth, back = portraitS ? 4.6 : SELW.back, t = clock * .15;
+    const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
+    camera.position.set(cx, sy + (portraitS ? 1.25 : SELW.camY), back);
+    if (portraitS) camera.lookAt(0, sy + .85, 0);
+    else { // (build 208) WIDE: pulled back so she stands whole on her pad, aimed so she sits at SELW.x across the screen (the logo + buttons take the right)
+      const a = Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      camera.lookAt(cx + back * Math.tan(a), sy + SELW.lookY, 0); }
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
   timeTick(dt);

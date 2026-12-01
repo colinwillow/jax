@@ -199,3 +199,65 @@ function animate(dt, moveLocal, speed01) {
   if (rec && rec.rib) ribbonSim(rec, dt);
 }
 const _up = new THREE.Vector3(0, 1, 0);
+
+// ---------------------------------------------------------------- MENU NAVIGATION: GAMEPAD + KEYS (build 208, his: "on desktop I can't press
+// START or change menus at all with the gamepad"). One focus highlight walks the title and the settings card:
+//   TITLE: up / down = character picker -> START -> menu row; left / right = change character (on the picker) or walk the menu row;
+//          A / Enter = press; START = play from anywhere on the title; LB / RB (or Q / E) = previous / next character
+//   SETTINGS CARD (title SETTINGS, or START / Esc in the game): up / down = rows, left / right = the row's options (the volume slider slides),
+//          A / Enter = pick, B / Esc / START = close
+// Polled on its own frame loop with its own button memory, so the game's pad reading (readPad) is untouched; while the card is open
+// the game ignores the pad (menuOpen()).
+const MNAV = { prev: [], focus: null, rep: 0, dir: '', card: document.getElementById('settings') };
+function menuOpen() { return MNAV.card.classList.contains('on'); }
+function mnavPress(el) { if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }
+function mnavSet(el) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) el.classList.add('gpf'); }
+function mnavTitle() { return [[document.querySelector('#select .row')], [document.getElementById('selplay')], [...document.querySelectorAll('#selmenu button')]]; }
+function mnavCard() { const c = MNAV.card; return [[c.querySelector('#setclose')], ...[...c.querySelectorAll('.r')].map(r => [...r.querySelectorAll('button, input')])]; }
+function mnavFind(rows, el) { for (let r = 0; r < rows.length; r++) { const c = rows[r].indexOf(el); if (c >= 0) return [r, c]; } return null; }
+function mnavCardOpen() { const rows = mnavCard(); const r = rows[1] || rows[0]; mnavSet(r.find(b => b.classList.contains('on')) || r[0]); }
+function mnavStart() { if (!selecting) return; GP.prev[0] = GP.prev[9] = true; mnavSet(null); mnavPress(document.getElementById('selplay')); } // (the game's own pad memory sees A as already down: no jump on arrival)
+function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'lb' | 'rb'
+  document.body.classList.add('gpnav');
+  if (menuOpen()) {
+    const rows = mnavCard(); let at = mnavFind(rows, MNAV.focus); if (!at) { mnavCardOpen(); at = mnavFind(rows, MNAV.focus); if (a !== 'ok') return; }
+    const [r, c] = at, el = rows[r][c];
+    if (a === 'back' || a === 'start') { MNAV.card.classList.remove('on'); sfxSet('ui', .5, .9, 1); mnavSet(selecting ? document.getElementById('selmenu').querySelector('[data-m=settings]') : null); return; }
+    if (a === 'ok') { if (el.tagName !== 'INPUT') mnavPress(el); return; }
+    if (a === 'up' || a === 'down') { const nr = (r + (a === 'down' ? 1 : -1) + rows.length) % rows.length, row = rows[nr]; mnavSet(row.find(b => b.classList.contains('on')) || row[Math.min(c, row.length - 1)]); sfxSet('ui', .25, 1.3, 1.4); return; }
+    if (el.tagName === 'INPUT') { el.value = clamp(+el.value + (a === 'right' ? 1 : -1) * +el.step, +el.min, +el.max); el.dispatchEvent(new Event('input')); return; }
+    if (a === 'left' || a === 'right') { const row = rows[r]; mnavSet(row[(c + (a === 'right' ? 1 : -1) + row.length) % row.length]); sfxSet('ui', .25, 1.3, 1.4); }
+    return;
+  }
+  if (!selecting) { if (a === 'start') { mnavPress(document.getElementById('menu')); mnavCardOpen(); } return; } // in the game: START opens the menu card
+  if (a === 'start') { mnavStart(); return; }
+  if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
+  const rows = mnavTitle(); let at = mnavFind(rows, MNAV.focus);
+  if (!at) { mnavSet(rows[1][0]); return; } // the first touch only shows the highlight, on START
+  const [r, c] = at;
+  if (a === 'ok') { if (r === 1) mnavStart(); else if (r === 2) { mnavPress(rows[2][c]); if (menuOpen()) mnavCardOpen(); } else { audio(); selShow(selIdx + 1); } return; }
+  if (a === 'up' || a === 'down') { const nr = clamp(r + (a === 'down' ? 1 : -1), 0, 2); if (nr !== r) { mnavSet(rows[nr][0]); sfxSet('ui', .25, 1.3, 1.4); } return; }
+  if (r === 0) { audio(); selShow(selIdx + (a === 'right' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
+  if (r === 2) { const n = rows[2].length; mnavSet(rows[2][(c + (a === 'right' ? 1 : -1) + n) % n]); sfxSet('ui', .25, 1.3, 1.4); }
+}
+(function mnavPoll() {
+  requestAnimationFrame(mnavPoll);
+  const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads0) if (p && p.connected) { g = p; break; }
+  if (!g) return;
+  const was = MNAV.prev, now = []; for (let i = 0; i < g.buttons.length; i++) now[i] = !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)); MNAV.prev = now;
+  if (!selecting && !menuOpen()) { if (now[9] && !was[9]) mnavAct('start'); return; } // playing: only START is ours
+  const hit = i => now[i] && !was[i];
+  if (hit(0)) mnavAct('ok'); if (hit(1)) mnavAct('back'); if (hit(9)) mnavAct('start'); if (hit(4)) mnavAct('lb'); if (hit(5)) mnavAct('rb');
+  // direction: the d-pad (12-15) or the left stick, with a held-key repeat
+  const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+  const dir = now[12] || ay < -.55 ? 'up' : now[13] || ay > .55 ? 'down' : now[14] || ax < -.55 ? 'left' : now[15] || ax > .55 ? 'right' : '';
+  const t = performance.now();
+  if (dir !== MNAV.dir) { MNAV.dir = dir; if (dir) { mnavAct(dir); MNAV.rep = t + 380; } }
+  else if (dir && t > MNAV.rep) { mnavAct(dir); MNAV.rep = t + 150; }
+})();
+addEventListener('keydown', e => {
+  if (!selecting && !menuOpen()) { if (e.code === 'Escape' && !document.pointerLockElement) mnavAct('start'); return; } // playing: Esc (once the mouse is free) opens the menu card
+  const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'lb', KeyE: 'rb' }[e.code];
+  if (!k) return; e.preventDefault(); mnavAct(k);
+});
+addEventListener('pointerdown', e => { if (e.pointerType && e.isTrusted) document.body.classList.remove('gpnav'); }, true); // a touch / click puts the highlight away

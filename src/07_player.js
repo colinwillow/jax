@@ -449,8 +449,11 @@ const stageAnim = [];
     stageAnim.push(t => { c.position.x = ((x0 + t * 1.2 + 60) % 120) - 60; });
   }
   // a few glowing cubes orbiting behind her
+  // each face samples one tile of the painted block atlas (2 x 2: stone | brick / rock | metal), the same inset the world's blocks use
+  function stageCubeGeo(i) { const g = new THREE.BoxGeometry(.16, .16, .16), uv = g.attributes.uv, k = i % 4, ox = (k % 2) * .5, oy = (1 - Math.floor(k / 2)) * .5;
+    for (let j = 0; j < uv.count; j++) uv.setXY(j, ox + .008 + uv.getX(j) * .484, oy + .008 + uv.getY(j) * .484); return g; }
   for (let i = 0; i < 7; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, .16), new THREE.MeshBasicMaterial({ color: GC[i % 3].clone().multiplyScalar(.55), toneMapped: false })); // under the bloom threshold: crisp, not blobs
+    const m = new THREE.Mesh(stageCubeGeo(i), new THREE.MeshBasicMaterial({ map: BLOCKTEX, color: GC[i % 3].clone().multiplyScalar(.5 / .31), toneMapped: false })); // under the bloom threshold: crisp, not blobs; (build 208, his: "the cubes are flat -- why aren't they textured?") the game's painted block atlas, tinted
     stage.add(m);
     const a0 = i / 7 * Math.PI * 2, rad = rand(1.3, 2.1), y0 = rand(.3, 2.2), sp = rand(.25, .45);
     stageAnim.push(t => { const a = a0 + t * sp; m.position.set(Math.cos(a) * rad, y0 + Math.sin(t * 1.3 + i) * .15, Math.sin(a) * rad * .55 - 1.1); m.rotation.set(t * .7 + i, t * .9, 0); });
@@ -476,8 +479,13 @@ function stageBgTick() { if (!STAGEBG.on) return;
     const pt = texL.load('./images/title_pedestal.webp?v=' + BUILD); pt.colorSpace = THREE.SRGBColorSpace;
     const W = STAGEBG.pedW, H = W / 3.97, pm = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     pm.geometry.translate(0, -(.5 - .236) * H, 0); pm.renderOrder = -1; stage.add(pm); STAGEBG.ped = pm; }
-  if (STAGEBG.ped) { const p = STAGEBG.ped, f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position, dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1;
-    p.position.set(f.x - dx / d * .45, f.y + STAGEBG.pedY, f.z - dz / d * .45); p.rotation.set(0, Math.atan2(dx, dz), 0); }
+  if (STAGEBG.ped && STAGEBG.wide) { // (build 208, his: "on desktop the ground pad is tilted and she doesn't look like she's standing on it"): on wide
+    // screens the card lies FLAT TO THE SCREEN (the camera's own turn, so the off-centre view no longer shears it) and its deck oval sits on the
+    // line from the camera through her feet, .45 m past them -- the painted deck lands exactly under her feet, drawn behind her
+    const p = STAGEBG.ped, f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position, v = f.clone().sub(c), d = v.length() || 1;
+    p.position.copy(c).addScaledVector(v, (d + .45) / d); p.quaternion.copy(camera.quaternion); p.scale.setScalar(.8); }
+  else if (STAGEBG.ped) { const p = STAGEBG.ped, f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position, dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1;
+    p.position.set(f.x - dx / d * .45, f.y + STAGEBG.pedY, f.z - dz / d * .45); p.rotation.set(0, Math.atan2(dx, dz), 0); p.scale.setScalar(1); }
   { const wide = innerWidth > innerHeight; if (wide !== STAGEBG.wide) { STAGEBG.wide = wide; STAGEBG.asp = 0; // (build 192) his WIDE painting on landscape / desktop, the tall one on phones
       const t = texL.load('./images/' + (wide ? 'title_bg_wide' : 'title_bg') + '.webp?v=' + BUILD, () => { STAGEBG.asp = 0; }); t.colorSpace = THREE.SRGBColorSpace; STAGEBG.tex = t; stage.background = t; } }
   const img = STAGEBG.tex.image; if (!img || !img.width) return; const sa = innerWidth / innerHeight; if (Math.abs(sa - STAGEBG.asp) < 1e-3) return; STAGEBG.asp = sa;
