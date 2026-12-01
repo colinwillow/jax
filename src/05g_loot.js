@@ -202,7 +202,7 @@ function lootTake(D) { const P = player; let txt = '', c = LOOT.col[D.sub || D.t
   else if (D.type === 'health') { hpHeal(3); txt = '+ HEALTH'; sfxPickup(); }
   else if (D.type === 'ammo') { const g = D.sub, n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g]); AMMO[g] += n; txt = '+' + n + ' ' + AMMO_NAME[g] + ' AMMO'; sfxSet('clang', .3, 1.3, 1.5); sfxPickup(); }
   else if (D.type === 'weapon') { const g = D.sub; if (g in AMMO) AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = (AMMO_NAME[g] || g.toUpperCase()) + '!'; if (!sfxSet('powerup', .6, .9, 1)) sfxPickup(); sfxSet('clang', .35, .9, 1);
-    if (LOAD.mode === 'two') loadEquip(g, D); else { const i = WEAPONS.indexOf(g); if (i >= 0 && weapon() !== g && !selecting) swapTo(i); } }
+    if (LOAD.mode === 'two') loadEquip(g, D, !!D.caught); else if (D.caught) { const i = WEAPONS.indexOf(g); if (i >= 0 && !selecting) { HOL.on = false; setWeapon(i); player.swapTo = i; player.swapT = Math.max(player.swapT, SWAP.half * 2 + .01); } } else { const i = WEAPONS.indexOf(g); if (i >= 0 && weapon() !== g && !selecting) swapTo(i); } }
   else if (D.type === 'power') { pwOn(D.sub); txt = PWD[D.sub].name + '!'; if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); }
   if (txt) lootToast(txt, c);
   for (let q = 0; q < (D.type === 'volts' ? 4 : 12); q++) puff(D.m.position.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(.5, 3.5), rand(-2.5, 2.5)), rand(.2, .45), .08, .01, 0xffffff, c, true, 1, 2.5);
@@ -224,7 +224,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); comboTick(dt); pickFlyTick(dt); loadTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); comboTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -233,7 +233,7 @@ function lootTick(dt) {
     const wg = D.type === 'weapon' && LOAD.mode === 'two'; /* (build 362) a WORLD GUN: no magnet, no expiry -- press-and-hold / slide (loadTick) */
     if (D.t > .45 && d < LOOT.magnet && !wg) D.pull = true;
     if (D.pull) { const k = 10 + 30 * D.t; _lootA.subVectors(_lootP, m.position).normalize(); D.v.lerp(_lootA.multiplyScalar(Math.max(6, 14 - d * 2)), Math.min(1, k * dt * .3)); m.position.addScaledVector(D.v, dt);
-      if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && (D.type === 'weapon' || D.type === 'power')) { pickFlyDrop(D); continue; } lootTake(D); scene.remove(m); continue; } }
+      if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && D.type === 'weapon') { gunCatch(D); continue; } if (PFL.on && D.type === 'power') { pickFlyDrop(D); continue; } lootTake(D); scene.remove(m); continue; } }
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
       if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
     else m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
@@ -353,11 +353,12 @@ function loadoutPick(i) { /* (06 swapTo) a step onto a gun she does not carry wa
 let loadShown = '';
 function rackSync() { const k = LOAD.mode + LOAD.slots.join(); if (k === loadShown) return; loadShown = k;
   for (const el of document.querySelectorAll('#wswap [data-w]')) el.style.display = loadHas(el.dataset.w) ? '' : 'none'; }
-function loadEquip(g, D) { /* lootTake (a world gun arrived in her hand): into a free slot, or in place of the gun she holds (that one drops) */
-  if (LOAD.slots.includes(g)) { const i = WEAPONS.indexOf(g); if (weapon() !== g && !selecting) swapTo(i); return; }
+function loadEquip(g, D, caught = false) { /* lootTake (a world gun arrived in her hand): into a free slot, or in place of the gun she holds (that one drops) */
+  const put = i => { if (selecting || i < 0) return; HOL.on = false; if (caught) { setWeapon(i); player.swapTo = i; player.swapT = Math.max(player.swapT, SWAP.half * 2 + .01); } else swapTo(i); }; /* caught: straight into her hand, no over-the-shoulder reach */
+  if (LOAD.slots.includes(g)) { const i = WEAPONS.indexOf(g); if (weapon() !== g) put(i); return; }
   let k = LOAD.slots.indexOf(null);
   if (k < 0) { k = LOAD.slots.indexOf(weapon()); if (k < 0) k = 1; const old = LOAD.slots[k]; if (old) loadDrop(old); }
-  LOAD.slots[k] = g; rackSync(); const i = WEAPONS.indexOf(g); if (i >= 0 && !selecting) { if (weapon() === 'none') HOL.on = false; swapTo(i); } }
+  LOAD.slots[k] = g; rackSync(); put(WEAPONS.indexOf(g)); }
 function loadDrop(g) { const P = player, f = gravDir(_pfB.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))); /* behind her, so a slide does not scoop it straight back up */
   const D = worldGun(g, gravPt(_pfA.set(P.pos.x, P.pos.y, P.pos.z)).addScaledVector(f, .9)); D.v.set(f.x * 1.5, 3.5, f.z * 1.5); D.cool = LOAD.cool; }
 function loadDry(w) { if (LOAD.mode !== 'two') return; const k = LOAD.slots.indexOf(w); if (k < 0) return; LOAD.slots[k] = LOAD.slots.includes('pistol') ? null : 'pistol'; rackSync(); }
@@ -393,7 +394,36 @@ function loadTick(dt) { rackSync();
     const u = clamp(LOAD.hold / LOAD.holdT, 0, 1); LRING.f.geometry.setDrawRange(0, Math.floor(u * 48) * 6); LRING.base.opacity = .3 + .15 * Math.sin(clock * 6); }
   if (best && LOAD.hold >= LOAD.holdT) { LOAD.hold = 0; LOAD.btnHeld = false; loadTake(best); } }
 function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); LOAD.near = null; LRING.g.visible = false; eqBtn.style.display = 'none'; sfxSet('clang', .3, 1.2, 1.4);
-  if (PFL.on) pickFlyDrop(D); else { lootTake(D); scene.remove(D.m); } }
+  if (PFL.on) gunCatch(D); else { lootTake(D); scene.remove(D.m); } }
+// ---- THE EQUIP CATCH (build 363, his: "they should go as if doing FLIPS, not rotations ... give her a POSE with her arm kinda UP, and the gun goes up and
+// lands in her hand, and you see it spinning in her hand"). gunCatch(D): the gun pops off the ground TUMBLING END OVER END (about its own short horizontal
+// axis -- never a flat spin) up into her raised hand; meanwhile her gun arm rises into a CATCH POSE (IK on the arm chain: the hand up, a little out and
+// forward; dual pistols: both arms); it lands on the weapon bone with a cyan snap, becomes the gun in her hand at once (no over-the-shoulder reach), and
+// TWIRLS there (gunTwirl, the shared in-hand spin in 09 -- the same one the swap flourish uses) while the arm eases back down into her hold.
+// ~0.95 s; arms only, so she keeps running / jumping. GCAT.T = the flight, GCAT.twirl = the spin; PICKUP FLOURISH OFF = the instant equip.
+const GCAT = { T: .5, twirl: .45, rise: .18, down: .4, h: 1.5, live: null, arm: { up: .34, out: .24, fwd: .2 } };
+function gunCatch(D) { const o = D.m; o.userData.body.rotation.set(0, 0, 0); if (o.userData.halo) o.userData.halo.visible = false;
+  /* the tumble axis: the model's SHORT horizontal axis, so it flips end over end along its length */
+  const bx = new THREE.Box3().setFromObject(o.userData.body), sz = bx.getSize(new THREE.Vector3()); const along = sz.x >= sz.z ? 'x' : 'z';
+  const ax = along === 'x' ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+  GCAT.live = { D, o, t: 0, p0: o.position.clone(), q0: o.quaternion.clone(), ax, flips: 2, s0: o.scale.x, dual: D.sub === 'dual', caught: false, tc: 0 };
+  sfxSet('whoosh', .35, 1.2, 1.4); haptic(10); }
+function gunCatchTick(dt) { const C = GCAT.live; if (!C) return; C.t += dt;
+  if (!C.caught) { const u = Math.min(1, C.t / GCAT.T), o = C.o; pfSock.hand(_pfA);
+    const e = u * u * (3 - 2 * u); o.position.copy(C.p0).lerp(_pfA, e); o.position.y += Math.sin(Math.PI * u) * GCAT.h * (1 - u * .35); /* up, over, into the palm */
+    o.quaternion.copy(C.q0).multiply(_pfQ.setFromAxisAngle(C.ax, -6.2832 * C.flips * (1 - Math.pow(1 - u, 2)))); /* end over end, slowing into the catch */
+    if (u >= 1) { C.caught = true; C.tc = C.t; scene.remove(o); pickSplash(_pfA, 0x40e8ff); C.D.caught = true; lootTake(C.D);
+      const g = C.D.sub, K = (typeof FLOUR !== 'undefined' && FLOUR.K[g]) || {}, obj = g === 'pistol' || g === 'dual' ? pistol : g === 'rpg' || g === 'homing' ? null : longGun;
+      if (obj) gunTwirl(obj, g === 'pistol' || g === 'dual' ? 3 : 1, GCAT.twirl, .02, K.ax || 'z'); else sfxSet('clang', .32, .62, .72); } }
+  else if (C.t - C.tc > GCAT.twirl + GCAT.down) GCAT.live = null; }
+const _pfQ = new THREE.Quaternion(), _gcS = new THREE.Vector3();
+function gunCatchArm() { /* (10, after the swap flourish) the catch pose: an IK reach on the arm chain, weighted in, held, eased out after the catch */
+  const C = GCAT.live; if (!C || !model || !B.RightArm || !B.RightForeArm || !B.RightHand || player.kd) return; const P = player;
+  const w = !C.caught ? Math.min(1, C.t / GCAT.rise) : 1 - Math.min(1, Math.max(0, (C.t - C.tc - GCAT.twirl * .5) / GCAT.down)); if (w <= .001) return;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), A = GCAT.arm; model.updateMatrixWorld(true);
+  for (const s of C.dual ? [1, -1] : [1]) { const up = s > 0 ? B.RightArm : B.LeftArm, lo = s > 0 ? B.RightForeArm : B.LeftForeArm, ha = s > 0 ? B.RightHand : B.LeftHand; if (!up || !lo || !ha) continue;
+    up.getWorldPosition(_gcS); const tgt = gravVis(new THREE.Vector3(-fz * A.out * s + fx * A.fwd, A.up, fx * A.out * s + fz * A.fwd)).add(_gcS); /* her right = (-fz, 0, fx) */
+    const H = ha.getWorldPosition(new THREE.Vector3()); ik2(up, lo, ha, H.lerp(tgt, w * (1 - .15 * Math.sin(Math.min(1, C.t / GCAT.T) * Math.PI))), gravVis(new THREE.Vector3(-fz * .7 * s, -.5, fx * .7 * s))); } }
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
@@ -409,7 +439,7 @@ setTimeout(() => {
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
-  LOAD, loadEquip, worldGun, PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  LOAD, loadEquip, worldGun, GCAT, PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);

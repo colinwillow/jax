@@ -364,7 +364,7 @@ function update(dt) {
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
-    pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); flourishTick(dt); /* (09) the swap flourish, on the weapon's bone */ gunLights(dt); headLamps(dt);
+    pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); flourishTick(dt); /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt);
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)
