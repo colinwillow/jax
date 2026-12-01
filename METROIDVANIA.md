@@ -20,7 +20,7 @@ saw, plus shortcuts back -> the region's power comes back to the humans -> the n
 ## The abilities (each one is a key) — mapped to what already exists
 | # | Ability (working name) | What it does | What it unlocks | Built already? |
 |---|---|---|---|---|
-| 0 | Pistol, run, wall-run, flip, slide, melee | her starting kit | -- | yes |
+| 0 | Pistol, run, flip, slide, melee (+ WALL RUN, being ported from Korajin) | her starting kit | -- | yes (wall run: in progress) |
 | 1 | JET BOOTS | short jetpack burst / hover | gaps and ledges just out of jump reach | yes (jetpack) -- becomes a found upgrade |
 | 2 | GRAV-LOCK BOOTS | walk on the faces of a world (cube gravity) | the little worlds: run round a cube, the edge launch | yes (gravity field) |
 | 3 | GRAPPLE | hook to anchors, swing, pull | swing gaps, pull down shields / panels, reach cranes | from Korajin's grapple bow (to port) |
