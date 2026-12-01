@@ -165,7 +165,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   groundFx(p, fx || (snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast'), power, R);
   const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);
   { const v = clamp(1.15 - dCam / 45, .2, 1) * Math.min(1.2, power); // the recorded blast by kind (plasma / zap / pop), the synth only until it decodes
-    if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > 1) sfxBoom(power * .5, dCam); }
+    if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > .75) sfxBoom(power * (power > 1 ? .8 : .55), dCam); } /* (build 329) the recorded blast's weight (crack + sub + rolling tail) under every real explosion */
 
   // carve the voxels
   const touched = new Set(); let spawned = 0;

@@ -219,7 +219,7 @@ function update(dt) {
   if (P.pos.y < -20) { P.pos.set(SLICE.spawn[0], 4, SLICE.spawn[2]); P.vel.set(0, 0, 0); GF.tpTag = 'fall rescue'; }
   // the slice's JUMP PAD: standing on it throws him up beside the tower (onto the 8 m lookout)
   for (const pd of SL.pads) if (P.grounded && !P.kd && P.pos.x > pd.x0 && P.pos.x < pd.x1 && P.pos.z > pd.z0 && P.pos.z < pd.z1 && Math.abs(P.pos.y - pd.top) < .2) {
-    P.vel.y = SLICE.padV; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; P.flipT = 0; sfxLaunch();
+    P.vel.y = SLICE.padV; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; P.flipT = 0; sfxSet('whoosh', .7, .7, .8); /* (build 329) the pad: an air rush, not the rocket */
     for (let q = 0; q < 10; q++) puff(new THREE.Vector3(P.pos.x + rand(-.4, .4), pd.top + .05, P.pos.z + rand(-.4, .4)), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5);
   }
   SL.tick(clock, dt);

@@ -25,3 +25,23 @@ Source packs (all **CC0**, OpenGameArt):
 - "Metal impact sounds": https://opengameart.org/content/metal-impact-sounds (bing1, bong1, thud3)
 - "Various sound effects": https://opengameart.org/content/various-sound-effects-0 (crush, break_stone, small_rock_impact)
 - "Dull explosion": https://opengameart.org/content/dull-explosion (explosion_dull.flac)
+
+## The synths replaced (build 329): `xboom_*`, `launch_*`, `swing_*`, `throw_*`
+Same builder (`tools/sfx_impacts.py ... xboom launch swing throw`), same levelling.
+| files | replaces | layers |
+|---|---|---|
+| xboom_1..4 | `sfxBoom`: the noise and sine explosion under every grenade / RPG / barrel blast and the hive | crack + sub thump + rolling tail |
+| launch_1..3 | `sfxLaunch`: the noise sweep on the RPG, homing volley and robot fist | a punch out of the tube + motor roar |
+| swing_1..5 | `sfxVwoom`: the sawtooth sweep on a fast sword swing | heavy swish (pitched down) + air |
+| throw_1..4 | `sfxThrow`: the grenade throw's noise sweep | a quick swish |
+
+The synth fallbacks in `sfxPistol / sfxThud / sfxPickup / sfxTick / sfxClink / sfxWhoosh` are deleted. Until the files decode, those are silent.
+
+New sources (all **CC0**, OpenGameArt):
+- "Explosion": https://opengameart.org/content/explosion-0 (explosion.wav)
+- "Chunky Explosion": https://opengameart.org/content/chunky-explosion (Chunky Explosion.mp3)
+- "Various sound effects": https://opengameart.org/content/various-sound-effects-0 (dull_explosion.wav)
+- "Rocket launch": https://opengameart.org/content/rocket-launch (l.mp3, cut 1.7–2.9 s and 2.6–3.8 s)
+- "Missile sound": https://opengameart.org/content/missile-sound (missile.wav)
+- "Swishes sound pack": https://opengameart.org/content/swishes-sound-pack (swish-1..9)
+- "Air whoosh": https://opengameart.org/content/air-whoosh (whoosh2.wav)

@@ -340,9 +340,7 @@ function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selec
     if (onS && sp > 16 && !(SWORDM.vw > 0)) { SWORDM.vw = .28; sfxVwoom(k); } }
   SWORDM.vw = (SWORDM.vw || 0) - dt;
 }
-function sfxVwoom(k) { const t = AC.currentTime, o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth';
-  o.frequency.setValueAtTime(140 + k * 60, t); o.frequency.exponentialRampToValueAtTime(70, t + .25); f.type = 'bandpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(300, t + .25); f.Q.value = 2;
-  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .28); o.connect(f); f.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .3); sfxSet('whoosh', .25, 1.1, 1.3); }
+function sfxVwoom(k) { sfxSet('swing', .45 + k * .35, 1.05 - k * .2, 1.2 - k * .2); sfxSet('whoosh', .2, 1.1, 1.3); } /* (build 329) a recorded heavy air cut (was a sawtooth sweep); faster = lower + louder */
 function sfxSaberHit(fin) { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * .25 | 0, AC.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5) * (Math.random() < .08 ? 1 : .45); n.buffer = b;
   const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200; const g = AC.createGain(); g.gain.value = fin ? .32 : .22; n.connect(f); f.connect(g); g.connect(OUT()); n.start(t);

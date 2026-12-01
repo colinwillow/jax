@@ -16,7 +16,7 @@ B, H, S, DG = 'x_sfx_breaking_and_falling/bfh1_', 'x_100-CC0-SFX_0/', 'x_sword_c
 
 # a layer: (file, gain dB, pitch ratio, delay ms, filter chain or '')
 LOW = 'lowpass=f=320,lowpass=f=320'
-def T(f, db, r=1.0, ms=0, flt=''): return (f, db, r, ms, flt)
+def T(f, db, r=1.0, ms=0, flt='', ss=0, du=0): return (f, db, r, ms, flt, ss, du)  # ss / du: cut a segment (s) out of a long source first
 SETS = {
   # STONE / BRICK / BLOCK: a sub THUMP + a rock CRUNCH + the debris trickling after
   'sw_stone': [
@@ -66,13 +66,34 @@ SETS = {
     [T(B + 'metal_falling_02.ogg', 0, .85), T(H + 'gong_01.ogg', -6, .8, 20), T('crush.wav', -4, .65, 0, LOW)],
   ],
 }
-MAXLEN = {'sw_break_stone': 1.9, 'sw_break_metal': 1.9}
+# (build 329) REPLACING THE SYNTHS -- explosions, the rocket launch, the sword swing, the throw
+W = 'x_swishes/swishes/swish-'
+SETS.update({
+  # EXPLOSIONS (were a filtered noise burst + a sine drop): a crack + a sub thump + a long rolling tail
+  'xboom': [
+    [T('explosion.wav', 0, .9), T('explosion_dull.flac', -2, .7, 0, LOW), T('Chunky_Explosion.mp3', -6, .9, 120, '', .3, 2.0)],
+    [T('Chunky_Explosion.mp3', 0, .85, 0, '', 0, 2.4), T('explosion_dull.flac', 0, .75, 0, LOW), T(H + 'explosion.ogg', -5, .8)],
+    [T('dull_explosion.wav', 0, .9, 0, '', 0, 2.4), T('explosion.wav', -4, .75), T('crush.wav', -6, .6, 0, LOW)],
+    [T('explosion.wav', 0, .75), T('dull_explosion.wav', -4, .8, 60, '', .2, 2.0), T(B + 'rock_falling_01.ogg', -10, .8, 500)],
+  ],
+  # THE ROCKET LAUNCH (was a noise sweep): a punch out of the tube + the motor's roar, fading as it goes
+  'launch': [
+    [T('explosion_dull.flac', -3, 1.1, 0, 'highpass=f=120'), T('rocket_l.mp3', 0, 1.0, 20, '', 1.7, 1.2), T(W + '7.wav', -4, .6)],
+    [T('explosion_dull.flac', -3, 1.0, 0, 'highpass=f=120'), T('rocket_l.mp3', 0, 1.12, 20, '', 2.6, 1.2), T(W + '9.wav', -4, .55)],
+    [T(H + 'slam_05.ogg', -5, 1.0), T('missile.wav', 0, 1.15, 0, '', .25, 1.3), T(W + '3.wav', -3, .6)],
+  ],
+  # THE SWORD SWING (was a sawtooth sweep): a heavy air cut
+  'swing': [[T(W + str(n) + '.wav', 0, r), T('whoosh2.wav', -6, 1.4, 0, 'highpass=f=250', .25, .35)] for n, r in ((3, .55), (7, .6), (8, .58), (9, .62), (4, .55))],
+  # THE THROW (was a noise sweep): a quick swish
+  'throw': [[T(W + str(n) + '.wav', 0, r)] for n, r in ((1, .8), (2, .85), (5, .8), (6, .85))],
+})
+MAXLEN = {'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=True)
 def build(name, layers, out):
     args, chains = ['ffmpeg', '-y', '-v', 'error'], []
-    for i, (f, db, r, ms, flt) in enumerate(layers):
-        args += ['-i', os.path.join(SRC, f)]
+    for i, (f, db, r, ms, flt, ss, du) in enumerate(layers):
+        args += (['-ss', str(ss)] if ss else []) + (['-t', str(du)] if du else []) + ['-i', os.path.join(SRC, f)]
         c = f'[{i}:a]aformat=channel_layouts=mono,aresample=44100,silenceremove=start_periods=1:start_threshold=-50dB,asetrate={int(44100 * r)},aresample=44100'
         if flt: c += ',' + flt
         c += f',volume={db}dB'
@@ -80,7 +101,7 @@ def build(name, layers, out):
         chains.append(c + f'[l{i}]')
     L = MAXLEN.get(re.sub(r'_\d+$', '', name), 1.25)
     mix = ''.join(f'[l{i}]' for i in range(len(layers))) + f'amix=inputs={len(layers)}:normalize=0:duration=longest,'
-    mix += f'acompressor=threshold=-14dB:ratio=3:attack=2:release=120,atrim=0:{L},afade=t=out:st={L - .35:.2f}:d=0.35[m]'
+    mix += f'acompressor=threshold=-14dB:ratio=3:attack=2:release=120,atrim=0:{L},afade=t=out:st={L - min(.35, L * .4):.2f}:d={min(.35, L * .4):.2f}[m]'
     tmp = out + '.wav'
     r = run(args + ['-filter_complex', ';'.join(chains + [mix]), '-map', '[m]', tmp])
     if r.returncode: sys.exit(name + ': ' + r.stderr)
@@ -90,6 +111,8 @@ def build(name, layers, out):
     run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, '-af', f'volume={g}dB,alimiter=limit=0.89:attack=1:release=60', '-ac', '1', '-ar', '44100', '-b:a', '96k', out])
     os.remove(tmp)
 
+ONLY = sys.argv[3:]  # optional: just these sets
 for set_, vs in SETS.items():
+    if ONLY and set_ not in ONLY: continue
     for k, layers in enumerate(vs, 1):
         o = os.path.join(OUT, f'{set_}_{k}.mp3'); build(f'{set_}_{k}', layers, o); print(o, os.path.getsize(o))

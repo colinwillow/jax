@@ -24,7 +24,10 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // BY MATERIAL -- layered designed one-shots (thump + crunch / clang + debris / ring tail), built by tools/sfx_impacts.py from CC0 packs (audio/AUDIO.md)
   sw_stone: ['sw_stone_1', 'sw_stone_2', 'sw_stone_3', 'sw_stone_4', 'sw_stone_5', 'sw_stone_6'], sw_metal: ['sw_metal_1', 'sw_metal_2', 'sw_metal_3', 'sw_metal_4', 'sw_metal_5'],
   sw_rubble: ['sw_rubble_1', 'sw_rubble_2', 'sw_rubble_3', 'sw_rubble_4'], sw_robot: ['sw_robot_1', 'sw_robot_2', 'sw_robot_3', 'sw_robot_4', 'sw_robot_5'],
-  sw_flesh: ['sw_flesh_1', 'sw_flesh_2', 'sw_flesh_3'], sw_break_stone: ['sw_break_stone_1', 'sw_break_stone_2'], sw_break_metal: ['sw_break_metal_1', 'sw_break_metal_2'] };
+  sw_flesh: ['sw_flesh_1', 'sw_flesh_2', 'sw_flesh_3'], sw_break_stone: ['sw_break_stone_1', 'sw_break_stone_2'], sw_break_metal: ['sw_break_metal_1', 'sw_break_metal_2'],
+  // (build 329, his: "a bunch of little procedurally generated noises -- replace those") the synths' replacements, same builder + licences (audio/AUDIO.md)
+  xboom: ['xboom_1', 'xboom_2', 'xboom_3', 'xboom_4'], launch: ['launch_1', 'launch_2', 'launch_3'], swing: ['swing_1', 'swing_2', 'swing_3', 'swing_4', 'swing_5'],
+  throw: ['throw_1', 'throw_2', 'throw_3', 'throw_4'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -49,70 +52,21 @@ function sfxImpact(mat, big, k = 1) { if (!AC) return false; const M = SWSND.mat
   if (big && M[4]) sfxSet(M[4], .8 * k * rand(.85, 1), .85, 1.02);
   return ok; }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
-  if (sfxSet('shot', .55, .95, 1.05)) return; const t = AC.currentTime, gn = AC.createGain(); gn.connect(OUT());
-  const src = AC.createBufferSource(); src.buffer = noiseBuf(.18); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
-  gn.gain.setValueAtTime(.5, t); gn.gain.exponentialRampToValueAtTime(.001, t + .16); src.connect(hp).connect(gn); src.start(t);
+  sfxSet('shot', .55, .95, 1.05);
 }
 function noiseBuf(sec) { const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
-function sfxBoom(power, dist) {
-  if (!AC) return; const t = AC.currentTime, vol = clamp(1.2 - dist / 40, .15, 1) * .9 * power;
-  const src = AC.createBufferSource(); src.buffer = noiseBuf(1.6);
-  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1800, t); lp.frequency.exponentialRampToValueAtTime(120, t + 1.2);
-  const gn = AC.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + 1.5);
-  src.connect(lp).connect(gn).connect(OUT()); src.start(t);
-  const o = AC.createOscillator(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + .5);
-  const og = AC.createGain(); og.gain.setValueAtTime(vol * .9, t); og.gain.exponentialRampToValueAtTime(.001, t + .6);
-  o.connect(og).connect(OUT()); o.start(t); o.stop(t + .6);
-}
-function sfxThrow() {
-  if (!AC) return; const t = AC.currentTime;
-  const src = AC.createBufferSource(); src.buffer = noiseBuf(.3);
-  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(300, t + .25);
-  const gn = AC.createGain(); gn.gain.setValueAtTime(.25, t); gn.gain.exponentialRampToValueAtTime(.001, t + .28);
-  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
-}
-function sfxWhoosh() {
-  if (!AC) return; const t = AC.currentTime + .1;
-  const src = AC.createBufferSource(); src.buffer = noiseBuf(.35);
-  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(1600, t + .2);
-  const gn = AC.createGain(); gn.gain.setValueAtTime(.001, t); gn.gain.exponentialRampToValueAtTime(.22, t + .12); gn.gain.exponentialRampToValueAtTime(.001, t + .3);
-  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
-}
-// (build 174, his: "standard AI-made noises -- replace them"): every little synth helper tries a RECORDED CC0 set first (audio/); the synth
-// only plays before the files decode. thud -> ground / knock hits, pickup -> the Korajin power-up, tick -> a stone chip, clink -> a metal ping.
-function sfxThud() { if (sfxSet('imp_knock', .45, .85, 1.05)) return;
-  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
-  o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(55, t + .15);
-  gn.gain.setValueAtTime(.35, t); gn.gain.exponentialRampToValueAtTime(.001, t + .2);
-  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .21);
-}
-function sfxPickup() { if (sfxSet('powerup', .55, 1.05, 1.2)) return;
-  if (!AC) return; const t = AC.currentTime;
-  for (const [f, d] of [[660, 0], [880, .08], [1320, .16]]) {
-    const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
-    gn.gain.setValueAtTime(.001, t + d); gn.gain.exponentialRampToValueAtTime(.2, t + d + .02); gn.gain.exponentialRampToValueAtTime(.001, t + d + .25);
-    o.connect(gn).connect(OUT()); o.start(t + d); o.stop(t + d + .26);
-  }
-}
-function sfxTick() { if (sfxSet('imp_rock', .12, 1.2, 1.5)) return;
-  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
-  o.type = 'square'; o.frequency.setValueAtTime(rand(180, 260), t);
-  gn.gain.setValueAtTime(.05, t); gn.gain.exponentialRampToValueAtTime(.001, t + .06);
-  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .07);
-}
-function sfxClink() { if (sfxSet('ping', .3, 1.1, 1.3)) return;
-  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
-  o.type = 'triangle'; o.frequency.setValueAtTime(rand(1400, 1900), t);
-  gn.gain.setValueAtTime(.12, t); gn.gain.exponentialRampToValueAtTime(.001, t + .12);
-  o.connect(gn).connect(OUT()); o.start(t); o.stop(t + .13);
-}
-function sfxLaunch() {
-  if (!AC) return; const t = AC.currentTime;
-  const src = AC.createBufferSource(); src.buffer = noiseBuf(.5);
-  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(600, t); bp.frequency.exponentialRampToValueAtTime(2400, t + .35); bp.Q.value = .8;
-  const gn = AC.createGain(); gn.gain.setValueAtTime(.45, t); gn.gain.exponentialRampToValueAtTime(.001, t + .45);
-  src.connect(bp).connect(gn).connect(OUT()); src.start(t);
-}
+// (build 329) the EXPLOSION, the THROW and the WHOOSH are recorded now (xboom / throw / whoosh sets); before the files decode they are silent, no synth
+function sfxBoom(power, dist) { if (!AC) return; const vol = clamp(1.2 - dist / 40, .15, 1) * .95 * Math.min(1.3, power), lo = power > 1.2 ? .78 : power < .6 ? 1.05 : .88;
+  sfxSet('xboom', vol, lo, lo + .14); }
+function sfxThrow() { sfxSet('throw', .5, .9, 1.1); }
+function sfxWhoosh() { sfxSet('whoosh', .45, .9, 1.1); }
+// (build 174, his: "standard AI-made noises -- replace them"): every little helper plays a RECORDED CC0 set (audio/); (build 329) the synth
+// fallbacks are gone -- before the files decode they are silent. thud -> ground / knock hits, pickup -> the Korajin power-up, tick -> a stone chip, clink -> a metal ping.
+function sfxThud() { sfxSet('imp_knock', .45, .85, 1.05); }
+function sfxPickup() { sfxSet('powerup', .55, 1.05, 1.2); }
+function sfxTick() { sfxSet('imp_rock', .12, 1.2, 1.5); }
+function sfxClink() { sfxSet('ping', .3, 1.1, 1.3); }
+function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punch + the motor roar (was a noise sweep) */
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
 const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2() };
