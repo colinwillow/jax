@@ -23,7 +23,7 @@ const WARP = { mode: 'OFF', modes: ['OFF', 'MIX', 'SHEET', 'LOCAL', 'WORLD', 'CU
   k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1, cfade: 1.2 };
 try { const m = localStorage.getItem('jax.gwarp'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
 // the shader uniforms -- a function property, so a material patched while the parts are still loading never reads an uninitialised const
-function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 }, uWfK: { value: null }, uWcK: { value: null }, uWsC: { value: new THREE.Vector4() }, uWsD: { value: 0 },
+function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 }, uWfK: { value: null }, uWcK: { value: null }, uWsC: { value: new THREE.Vector4() }, uWsD: { value: 0 }, uWsF: { value: new THREE.Vector4() },
   uWcOn: { value: 0 }, uWcT: { value: null }, uWcN: { value: 40 }, uWcS: { value: 40 }, uWcR: { value: 5 } }); }
 // ---- the field: sheets of N x N nodes (a sheet = origin O at node (0, 0), unit axes A (i) and B (j), normal Nr, spacing s); one RGBA8 texture, sheets side by side.
 // Each node: an in-plane offset (dx, dy) and a height off the sheet (h) -- ROBITS' XZ + Y. Texel: R, G = offset, B = stress (the colour ramp), A = height.
@@ -144,10 +144,9 @@ function warpPatch(m, ground) { if (!m || !m.isMaterial || m.userData.wfP || !(m
       #endif
       vWfW = (modelMatrix * wfp).xyz; vWfN = normalize(mat3(modelMatrix) * objectNormal); }`);
     sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn; uniform sampler2D uWfT, uWfK; uniform vec4 uWfO, uWsC; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
-    if (ground && sh.fragmentShader.indexOf('vViewPosition') >= 0) { sh.uniforms.uWsD = U.uWsD;   /* SHEET: the board's DEPTH sits uWsD m further back along the eye ray, so the line sheet dipping under it still shows (the translucent board) */
-      sh.fragmentShader = 'uniform float uWsD; uniform mat4 projectionMatrix;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        if (uWsD > 0.) { vec3 vq = -vViewPosition; vq *= 1. + uWsD / max(length(vq), .1); vec4 cq = projectionMatrix * vec4(vq, 1.); gl_FragDepth = clamp(cq.z / cq.w * .5 + .5, 0., 1.); } else gl_FragDepth = gl_FragCoord.z;`); } };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf1' + (ground ? 'g3' : ''); }; m.needsUpdate = true; }
+    if (ground) { sh.uniforms.uWsF = U.uWsF;   /* SHEET (build 298, his: "a ground UNDER the grid... only have one"): inside the sheet's footprint the flat ground / street IS NOT DRAWN -- the sheet's own filled surface is the ground there. (Was a gl_FragDepth push: that cost early-z on the ground in every mode) */
+      sh.fragmentShader = 'uniform vec4 uWsF;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && length(vWfW.xz - uWsF.xy) < uWsF.z) discard;'); } };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf1' + (ground ? 'g4' : ''); }; m.needsUpdate = true; }
 function warpCubePatch(m, f, col) { if (!m || m.userData.wcP || !m.map) return; m.userData.wcP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, fU = { value: f }, cU = { value: new THREE.Color(col) };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.fragmentShader.indexOf('#include <map_fragment>') < 0) return;
     const U = warpU(); for (const k of ['uWcOn', 'uWcT', 'uWcN', 'uWcS', 'uWcR', 'uWfA', 'uWbOn', 'uWcK']) sh.uniforms[k] = U[k]; sh.uniforms.uWcF = fU; sh.uniforms.uWcC = cU; sh.uniforms.uWsD = U.uWsD;
@@ -192,7 +191,7 @@ function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(cam
 // Where: one sheet on the ground following her (ROBITS' GRID CITY recentering, by whole cells; its rim fades into the board's shader lines) and, in the
 // cube zone, one on each of the cube's six faces (full strength: _cubeWall). The ground's depth is pushed uWsD m back while it runs, so a dip shows
 // THROUGH the board; on the cube the out-of-plane axis is flipped (a dip into a planet would vanish inside it -- it bulges out instead).
-const WSH = { list: [], ground: null, cube: null, acc: 0, n: 48, cN: 41, sd: 3, bright: 1.7, restA: .46, defA: .42, tintDecay: .988, wake: 2.6, steps: 0 };
+const WSH = { fillOn: true, list: [], ground: null, cube: null, acc: 0, n: 48, cN: 41, sd: matchMedia('(pointer: coarse)').matches ? 2 : 3, bright: 1.7, restA: .46, defA: .42, tintDecay: .988, wake: 2.6, steps: 0 };
 const WSHPAL = { cube: [[51, 224, 255], [120, 240, 255], [200, 120, 255], [255, 80, 180]] };
 function hexRGB(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
 const _wsV = new THREE.Vector3(), _wsQ = new THREE.Quaternion();
@@ -211,8 +210,17 @@ class WSheet {
     this.lines = new THREE.LineSegments(this.geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
     this.lines.frustumCulled = false; this.lines.userData.noLook = true;
     this.group = new THREE.Group(); this.group.scale.setScalar(1 / 16); this.group.add(this.lines); scene.add(this.group);
+    if (o.fill) {   // THE SHEET IS THE GROUND: its quads filled with the board's dark (slightly glossy) surface, a hair under the lines, deforming with them
+      const idx = [], nx = this.nx; for (let r = 0; r < this.nz - 1; r++) for (let c = 0; c < nx - 1; c++) { const i = r * nx + c; if ((r + c) & 1) idx.push(i, i + nx, i + nx + 1, i, i + nx + 1, i + 1); else idx.push(i, i + nx, i + 1, i + 1, i + nx, i + nx + 1); }
+      this.fillGeo = new THREE.BufferGeometry(); this.fillPos = new THREE.BufferAttribute(new Float32Array(this.n * 3), 3); this.fillPos.setUsage(THREE.DynamicDrawUsage); this.fillGeo.setAttribute('position', this.fillPos);
+      this.fillGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.n * 3).map((v, i) => i % 3 === 1 ? 1 : 0), 3)); this.fillGeo.setIndex(idx);
+      const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(.03, .026, .06), roughness: .32, metalness: .2, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+      fm.userData.noLook = true; fm.onBeforeCompile = sh => { sh.uniforms.uWsF = warpU().uWsF;   /* round: only inside the footprint the ground leaves out */
+        sh.vertexShader = 'varying vec3 vFw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFw = (modelMatrix * vec4(transformed, 1.)).xyz;');
+        sh.fragmentShader = 'uniform vec4 uWsF; varying vec3 vFw;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (length(vFw.xz - uWsF.xy) > uWsF.z + .02) discard;'); };
+      fm.customProgramCacheKey = () => 'wsfill1'; this.fill = new THREE.Mesh(this.fillGeo, fm); this.fill.receiveShadow = true; this.fill.frustumCulled = false; this.group.add(this.fill); }
     this.shocks = []; this.beat = 0; this._atRest = false; this._tintOn = false; this._rebuild(); }
-  dispose() { scene.remove(this.group); this.geo.dispose(); this.lines.material.dispose(); }
+  dispose() { scene.remove(this.group); this.geo.dispose(); this.lines.material.dispose(); if (this.fill) { this.fillGeo.dispose(); this.fill.material.dispose(); } }
   _col(d) { const t = Math.min(d / 28, 1) + this.beat * .14, tt = Math.min(t, 1), P = WSHPAL.cube, seg = tt * 3, si = Math.min(2, seg | 0), f = seg - si, a = P[si], b = P[si + 1];
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, Math.min(WSH.restA + tt * WSH.defA + this.beat * .05, 1)]; }
   tintLocal(lu, lv, radius, c, amt) { const r2 = radius * radius; this._tintOn = true; this._atRest = false;
@@ -285,14 +293,15 @@ class WSheet {
         else { cu = this._cr(g(U, r - 1, c), U[i0], U[i1], g(U, r + 2, c), t); cv = this._cr(g(V, r - 1, c), V[i0], V[i1], g(V, r + 2, c), t); cy = this._cr(g(Y, r - 1, c), Y[i0], Y[i1], g(Y, r + 2, c), t); }
         let o = vi * 3; pos[o] = pu; pos[o + 1] = py * ys; pos[o + 2] = pv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++;
         o = vi * 3; pos[o] = cu; pos[o + 1] = cy * ys; pos[o + 2] = cv; col[o] = rf; col[o + 1] = gf; col[o + 2] = bf; vi++; pu = cu; pv = cv; py = cy; } }
+    if (this.fill) { const fp = this.fillPos.array; for (let i = 0; i < this.n; i++) { fp[i * 3] = U[i]; fp[i * 3 + 1] = Y[i] * ys - .8; fp[i * 3 + 2] = V[i]; } this.fillPos.needsUpdate = true; }   /* the fill: 5 cm under the lines */
     this.posAttr.needsUpdate = true; this.colAttr.needsUpdate = true; this._dirty = false; }
   // a world point in this sheet's units (local x = u, y = out of the plane, z = v; y sign as simulated)
   toLocal(p, o = _wsV) { o.copy(p); this.group.worldToLocal(o); o.y *= this.ys; return o; }
 }
-function wsGround() { if (WSH.ground) return WSH.ground; const S = WSH.ground = new WSheet({ cols: WSH.n, rows: WSH.n, radial: .72 }); S.ci = null; WSH.list.push(S); return S; }
+function wsGround() { if (WSH.ground) return WSH.ground; const S = WSH.ground = new WSheet({ cols: WSH.n, rows: WSH.n, radial: .72, fill: true }); S.ci = null; WSH.list.push(S); return S; }
 function wsCube() { if (WSH.cube || !CZ.on || !CZ.built) return WSH.cube; WSH.cube = CZFR.map(F => { const S = new WSheet({ cols: WSH.cN, rows: WSH.cN, cubeWall: true, flipY: true });
     S.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.tx, F.n, F.tz)); czWorld(F, 0, .04, 0, S.group.position); S.group.updateMatrixWorld(true); WSH.list.push(S); return S; }); return WSH.cube; }
-function wsOff() { for (const S of WSH.list) S.dispose(); WSH.list.length = 0; WSH.ground = null; WSH.cube = null; warpU().uWsD.value = 0; }
+function wsOff() { for (const S of WSH.list) S.dispose(); WSH.list.length = 0; WSH.ground = null; WSH.cube = null; warpU().uWsD.value = 0; warpU().uWsF.value.w = 0; }
 function herW(o = new THREE.Vector3()) { return GF.local ? gfW(player.pos, o) : o.copy(player.pos); }
 // the feeders: every sheet within reach (ROBITS gridSheetsBlast / gridSheetWake / gridSheetsTint / the swirl), world points in, ROBITS units inside
 function wsBlast(p, power, reach, c, opt) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) >= reach || Math.abs(L.x) > S.hw + reach || Math.abs(L.z) > S.hd + reach) continue;
@@ -300,10 +309,10 @@ function wsBlast(p, power, reach, c, opt) { for (const S of WSH.list) { const L 
 function wsWake(p, amt, c, tintR = 20, tintA = .5) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) < S.cell * 1.4 && Math.abs(L.x) < S.hw && Math.abs(L.z) < S.hd) { S.dimple(L.x, L.z, amt); if (c) S.tintLocal(L.x, L.z, tintR, c, tintA); } } }
 function wsSwirl(p, dir, strength, radius, phase, c) { for (const S of WSH.list) { const L = S.toLocal(p); if (Math.abs(L.y) >= radius || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
   const lx = L.x, lz = L.z, D = _wsV.copy(dir).applyQuaternion(_wsQ.copy(S.group.quaternion).invert()), fo = 1 - Math.abs(L.y) / radius; S.swirlAxis(lx, lz, D.x, D.z, strength * fo, radius, phase); if (c) S.tintLocal(lx, lz, radius * .5, c, .45 * fo); } }
-function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = 1.6;
+function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.cube ? 1.6 : 0;
   { const ci = Math.round(player.pos.x), cj = Math.round(player.pos.z); if ((GF.kind === 'flat' || !CZ.on) && !voxDeep()) { /* (build 278) no line sheet on the voxel planet: its blocks are the grid (02b) */ if (G.ci !== null && (ci !== G.ci || cj !== G.cj)) { if (Math.abs(ci - G.ci) < G.nx && Math.abs(cj - G.cj) < G.nz) G.scroll(ci - G.ci, cj - G.cj); else G._full = true; G._full = true; }
-    G.ci = ci; G.cj = cj; G.group.position.set(ci, ground.position.y + .03, cj); G.group.updateMatrixWorld(true); G.group.visible = true; } else G.group.visible = false; }
-  const U = warpU(); U.uWsC.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .62, G.hw / 16 * .92);
+    G.ci = ci; G.cj = cj; G.group.position.set(ci, ground.position.y + .03, cj); G.group.updateMatrixWorld(true); G.group.visible = true; if (G.fill) G.fill.visible = WSH.fillOn; } else G.group.visible = false; }
+  const U = warpU(); U.uWsC.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .62, G.hw / 16 * .92); U.uWsF.value.set(G.group.position.x, G.group.position.z, G.hw / 16 * .86, G.group.visible && WSH.fillOn ? 1 : 0);
   const pw = herW(_wsP), spd = Math.hypot(player.vel.x, player.vel.z) * 16;
   // bullets: the dimple wake + a tint trail (ROBITS _BULLET_WAKE 2.6); rockets / heat-seekers: the corkscrew swirl + a dimple
   for (const B of bullets) { if (!B.m) continue; if (!B._wk) B._wk = WPRO[weapon()] || WPRO.pistol; const k = warpPow(B) * WARP.gain, wk = B._wk === WPRO.rifle ? 1.6 : B._wk === WPRO.rifle_auto ? .6 : 1;
