@@ -662,3 +662,10 @@ Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFl
       const txt = hits.length ? hits.map(h => `${h.distance.toFixed(0)} m · ${desc(h.object)}`).join('<br>') : 'nothing in the scene there (so it is the sky / a post effect / the page)';
       console.log('[what is this]', hits.map(h => [h.distance, h.object]));
       if (PERF.el) { PERF.el.innerHTML = '<b>WHAT IS THIS?</b><br>' + txt; PERF.hold = 20000; } }, true); } }
+
+// GOD MODE switch (perf panel): no damage + infinite ammo; turning it on also tops every gun up.
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'GOD MODE ' + (GOD.on ? 'ON (no damage, infinite ammo)' : 'OFF'); lbl(); row.insertBefore(b, row.firstChild);
+    const fill = () => { if (GOD.on && typeof AMMO !== 'undefined') { for (const g in AMMO) AMMO[g] = Math.max(AMMO[g], AMMO_MAX[g]); try { ammoHud(); } catch (e) {} } };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GOD.on = !GOD.on; try { localStorage.setItem('jax.god', GOD.on ? '1' : '0'); } catch (e) {} lbl(); fill(); });
+    setTimeout(fill, 0); } }

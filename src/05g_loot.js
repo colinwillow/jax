@@ -220,13 +220,13 @@ function lootCell(cl, x, y, z) { if (cl && cl.fam && cl.fam.startsWith('crate'))
 function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
   if (PW.on.rapid) player.fireCd *= PW.rapidK;
   if (U) pwBullet(U, GN); else if (from && PW.on.spread) for (const s of [-1, 1]) fireRocket(from, _lootRot(dir.clone(), s * PW.spreadA), launch, true);
-  if (!(w in AMMO)) return; AMMO[w] = Math.max(0, AMMO[w] - 1); ammoHud(); if (AMMO[w] <= 0) { player.fireCd = Math.max(player.fireCd, 1); lootToast(AMMO_NAME[w] + ' EMPTY', 0xff6060); } }
+  if (!(w in AMMO) || GOD.on) return; AMMO[w] = Math.max(0, AMMO[w] - 1); /* GOD MODE: infinite ammo */ ammoHud(); if (AMMO[w] <= 0) { player.fireCd = Math.max(player.fireCd, 1); lootToast(AMMO_NAME[w] + ' EMPTY', 0xff6060); } }
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
   ammoHud(); pwTick(dt); comboTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
-  { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { swapTo(0); sfxClink(); } } // dry: back to the pistol
+  { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
   for (let i = drops.length - 1; i >= 0; i--) { const D = drops[i], m = D.m; D.t += dt;
     const d = m.position.distanceTo(_lootP);
