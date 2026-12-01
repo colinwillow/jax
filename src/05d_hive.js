@@ -145,3 +145,75 @@ function hiveTick(dt) { if (selecting) return;
     if (!S.awake) continue; S.t += dt;
     for (const H of S.hubs) if (H.alive) hubTick(H, dt, Math.hypot(P.pos.x - H.g.position.x, P.pos.z - H.g.position.z) < HIVE.wake && !P.down);
     if (S.tick) S.tick(dt); } }
+// ---- CONDUITS: a cable from each hub to the beacon, routed in 3D (out from the hub at its height, down / up to the beacon's port height,
+// across on a grid -- x then z -- and in), pylons under the runs that hang in the air, a neon core strip, pulses flowing toward the beacon
+function hiveRoute(S, H) { const D = H.D, [x, y, z] = D.p, c = S.c, V = (a, b, d) => new THREE.Vector3(a, b, d);
+  const dx = c.x - x, dz = c.z - z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, out = D.out ?? 1.4, py = c.y + HIVE.portY;
+  const p0 = V(x + ux * .9, y + .45, z + uz * .9), port = V(c.x - ux * HIVE.beaconR, py, c.z - uz * HIVE.beaconR);
+  const pts = D.via ? [p0, ...D.via.map(v => V(...v)), port] : [p0, V(x + ux * (.9 + out), p0.y, z + uz * (.9 + out))];
+  if (!D.via) { const q = pts[1]; pts.push(V(q.x, py, q.z), V(port.x, py, q.z), port); }
+  return pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > .05); }
+function conduitMake(S, H) { const pts = hiveRoute(S, H), segs = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(.5);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize());
+    const sh = new THREE.Mesh(HVG.box, HVM.cable); sh.position.copy(mid); sh.quaternion.copy(q); sh.scale.set(.26, .26, len + .26); sh.castShadow = true; S.root.add(sh);
+    const core = new THREE.Mesh(HVG.box, HVM.hot); core.position.copy(mid); core.quaternion.copy(q); core.scale.set(.1, .3, len + .02); S.root.add(core); // the neon strip shows above + below the sheath
+    segs.push({ a, b, len, s0: L, core }); L += len;
+    // pylons under a run that hangs more than a metre up: a post to the ground every ~6 m
+    if (Math.abs(a.y - b.y) < .05 && a.y > 1.2) for (let k = 1, n = Math.max(1, Math.floor(len / 6)); k <= n; k++) { const p = a.clone().lerp(b, k / (n + 1)), gy = groundUnder(p.x, p.z, p.y - .3);
+      if (p.y - gy < 1) continue; const po = new THREE.Mesh(HVG.box, HVM.metal); po.position.set(p.x, (gy + p.y) / 2, p.z); po.scale.set(.18, p.y - gy, .18); po.castShadow = true; S.root.add(po); } }
+  const pulses = []; for (let k = 0; k < HIVE.pulses; k++) { const m = new THREE.Mesh(HVG.pulse, HVM.pulse); S.root.add(m); pulses.push(m); }
+  H.cond = { segs, L, pulses }; }
+function conduitAt(C, s, out) { for (const g of C.segs) if (s <= g.s0 + g.len) return out.copy(g.a).lerp(g.b, (s - g.s0) / g.len); return out.copy(C.segs[C.segs.length - 1].b); }
+function conduitTick(S, H, dt) { const C = H.cond; if (!C) return; const clear = S.bst === 'clear' || S.bst === 'open';
+  if (!H.alive && !clear) { for (const m of C.pulses) m.visible = false; // dead: dark, spitting sparks
+    if (Math.random() < dt * 2.2) { conduitAt(C, rand(0, C.L), _hv); for (let q = 0; q < 4; q++) spark(_hv, new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .3), rand(.15, .3), q, [2.4, 1.6, .7], { drag: 3, rise: -8 }); } return; }
+  for (let k = 0; k < C.pulses.length; k++) { const m = C.pulses[k]; m.visible = true; let s = (S.t * HIVE.pulseV + k * C.L / C.pulses.length) % C.L; if (clear) s = C.L - s; // live: in to the beacon; cleared: back out
+    conduitAt(C, s, m.position); m.scale.setScalar(1 + .35 * Math.sin(S.t * 9 + k)); } }
+function conduitLight(H, mat) { if (H.cond) for (const g of H.cond.segs) g.core.material = mat; if (H.cond) for (const m of H.cond.pulses) m.material = mat === HVM.friend ? HVM.pulseF : HVM.pulse; }
+// ---- THE BEACON (stand-in): a drum base, a housing sealed by six armour PANELS, a crown ringed with one STATUS SEGMENT per hub (lit = that hub
+// lives), a spire, big cable bundles arching down to the ground; inside, a glowing core column and the POWER CRYSTAL
+const HVB = { base: new THREE.CylinderGeometry(3.1, 3.5, 1.6, 12).translate(0, .8, 0), house: new THREE.CylinderGeometry(1.9, 2.1, 5.6, 12).translate(0, 4.4, 0),
+  core: new THREE.CylinderGeometry(.9, .9, 5.2, 10, 1, true).translate(0, 4.4, 0), panel: new THREE.BoxGeometry(1.95, 4.8, .3), seam: new THREE.BoxGeometry(.08, 4.6, .08),
+  crown: new THREE.CylinderGeometry(2.7, 2.3, .7, 12).translate(0, 7.55, 0), spire: new THREE.ConeGeometry(.55, 3.2, 8).translate(0, 9.5, 0), seg: new THREE.BoxGeometry(.9, .3, .16),
+  gem: (() => { const g = coreGemGeo(); g.scale(2.2, 2.6, 2.2); return g; })(), port: new THREE.BoxGeometry(.7, .7, .5) };
+function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE.Group(), n = S.hubs.length, c = S.c; scene.add(R); B.position.copy(c); R.add(B); S.bg = B;
+  const mk = (geo, mat, par = B) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; par.add(m); return m; };
+  mk(HVB.base, HVM.metal); S.house = mk(HVB.house, HVM.trim); S.inner = mk(HVB.core, HVM.hot); S.inner.visible = false; S.inner.castShadow = false;
+  S.panels = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, p = mk(HVB.panel, HVM.metal); p.position.set(Math.sin(a) * 2.15, 4.3, Math.cos(a) * 2.15); p.rotation.y = a; S.panels.push(p);
+    const sm = mk(HVB.seam, HVM.hot); const b2 = a + Math.PI / 6; sm.position.set(Math.sin(b2) * 2.22, 4.3, Math.cos(b2) * 2.22); sm.castShadow = false; S.panels.push(sm); }
+  mk(HVB.crown, HVM.trim); mk(HVB.spire, HVM.metal);
+  S.segs = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, m = mk(HVB.seg, HVM.hot); m.position.set(Math.sin(a) * 2.55, 7.55, Math.cos(a) * 2.55); m.rotation.y = a; m.castShadow = false; S.segs.push(m); }
+  // the hub ports on the drum, where each conduit plugs in
+  for (const H of S.hubs) { const dx = H.D.p[0] - c.x, dz = H.D.p[2] - c.z, a = Math.atan2(dx, dz), p = mk(HVB.port, HVM.metal); p.position.set(Math.sin(a) * (HIVE.beaconR - .1), HIVE.portY, Math.cos(a) * (HIVE.beaconR - .1)); p.rotation.y = a; }
+  // the big wires: four heavy cable bundles arching off the crown down into the ground
+  for (let k = 0; k < 4; k++) { const a = (k + .5) / 4 * Math.PI * 2, s = Math.sin(a), co = Math.cos(a);
+    const cv = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 2.3, 7.3, co * 2.3), new THREE.Vector3(s * 4.6, 6.4, co * 4.6), new THREE.Vector3(s * 6.2, 2.4, co * 6.2), new THREE.Vector3(s * 6.6, -.2, co * 6.6)]);
+    mk(new THREE.TubeGeometry(cv, 20, .3, 7), HVM.cable); const ln = mk(new THREE.TubeGeometry(cv, 20, .1, 5), HVM.hot); ln.castShadow = false; ln.scale.set(1.04, 1.04, 1.04); S.wires = (S.wires || []).concat(ln); }
+  S.gem = mk(HVB.gem, HVM.gem); S.gem.position.y = 4.4; S.gem.visible = false; S.gem.castShadow = false;
+  S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem); S.gemShell.scale.setScalar(1.35); S.gemShell.castShadow = false;
+  S.col = { min: new THREE.Vector3(c.x - 2.4, c.y, c.z - 2.4), max: new THREE.Vector3(c.x + 2.4, c.y + 7.9, c.z + 2.4) }; STATIC.push(S.col);
+  S.colBase = { min: new THREE.Vector3(c.x - 3.1, c.y, c.z - 3.1), max: new THREE.Vector3(c.x + 3.1, c.y + 1.6, c.z + 3.1) }; STATIC.push(S.colBase);
+  for (const H of S.hubs) conduitMake(S, H);
+  S.bst = S.M.open ? 'open' : 'sealed';
+  S.B = { beacon: true, S, hurt: (dmg, p) => beaconHurt(S, dmg, p) };
+  S.beaconAt = (p, pad) => { const dx = p.x - c.x, dz = p.z - c.z; return p.y > c.y - pad && p.y < c.y + 11 + pad && Math.hypot(dx, dz) < (p.y - c.y < 1.6 ? 3.5 : 2.7) + pad ? S.B : null; };
+  S.onHubDead = H => { conduitLight(H, HVM.dead); hiveSegs(S); };
+  S.tick = dt => beaconTick(S, dt);
+  for (const H of S.hubs) if (!H.alive) conduitLight(H, HVM.dead); hiveSegs(S);
+  if (S.M.open) beaconOpened(S, true);
+  // compile everything the sector will show, once, now (the crystal + the friendly neon included)
+  try { S.gem.visible = S.inner.visible = true; const m0 = S.segs[0].material; S.segs[0].material = HVM.friend; warmObj(R); S.segs[0].material = m0; S.gem.visible = S.inner.visible = !!S.M.open && !S.M.taken; } catch (e) {} }
+function hiveSegs(S) { const clear = S.bst === 'open' || S.bst === 'clear'; S.hubs.forEach((H, k) => { S.segs[k].material = clear ? HVM.friend : H.alive ? HVM.hot : HVM.dead; }); }
+function beaconHurt(S, dmg, p) { // sealed: shots ping off (a white glint, a ping); any other time it just rings
+  for (let q = 0; q < 4; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), rand(.2, .35), q, S.bst === 'sealed' ? [2.4, 2.4, 2.6] : [2, 1.3, .5], { drag: 3 });
+  if (S.bst === 'sealed') { if (!sfxSet('ping', .35, 1.2, 1.5)) sfxSet('imp_metal', .3, 1.3, 1.5); S.pingT = .25; } else sfxSet('imp_metal', .35, .7, .9); }
+function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
+  // the seams + live segments breathe; a ping flashes the seams white
+  if (S.pingT > 0) S.pingT -= dt;
+  const live = S.hubs.filter(H => H.alive).length, seamMat = S.bst === 'sealed' ? (S.pingT > 0 ? HVM.flash : live ? HVM.hot : HVM.flash) : HVM.friend;
+  for (let k = 1; k < S.panels.length; k += 2) S.panels[k].material = seamMat;
+  if (S.bst === 'sealed' && live === 0 && typeof beaconBurst === 'function') beaconBurst(S);
+  if (S.burstTick) S.burstTick(dt); }
+function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; for (let k = 0; k < S.panels.length; k += 2) S.panels[k].visible = false; S.inner.visible = true; S.inner.material = HVM.friend;
+  S.house.visible = false; for (const w of S.wires || []) w.material = HVM.friend; for (const H of S.hubs) conduitLight(H, HVM.friend); hiveSegs(S); S.col.max.y = S.c.y + 1.6; }
