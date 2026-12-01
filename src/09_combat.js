@@ -828,19 +828,22 @@ const _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _mpq = new TH
 // one-handed pistol pose); while she aims / shoots, k eases 0..1 and the RIGHT arm is IK'd from its shoulder toward the crosshair's point,
 // the hand reaching DUALPOSE.reach of the arm's length (elbow a little bent, out + down), and the hand turned so the barrel (wR's -X) runs
 // at the point. The mirror below then gives the left arm + gun the same pose.
-const DUALPOSE = { reach: .92, rate: 20, out: .55, down: 1, inward: .06 };
+const DUALPOSE = { low: .6, reach: .92, rate: 20, out: .55, down: 1, inward: .06 };
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
-  if (P.dualK < .01 || !B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = P.dualK;
+  if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = P.dualK;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
   if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else _dA.set(fx * Math.cos(P.tpsPitch || 0), Math.sin(P.tpsPitch || 0), fz * Math.cos(P.tpsPitch || 0));
   if (_dA.dot(_dF) < .4) _dA.lerp(_dF, 1).normalize(); /* never behind / beside her: the body turns, the arms point forward */
   _dA.addScaledVector(_dT.set(fz, 0, -fx), DUALPOSE.inward).normalize(); /* a touch toward her centre line (her left is (fz, 0, -fx)) */
-  B.RightForeArm.getWorldPosition(_b); B.RightHand.getWorldPosition(_cc); const L = _dS.distanceTo(_b) + _b.distanceTo(_cc);
-  _dT.copy(_cc).lerp(_t.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach), k);
-  ik2(B.RightArm, B.RightForeArm, B.RightHand, _dT.clone(), new THREE.Vector3(-fz * DUALPOSE.out, -DUALPOSE.down, fx * DUALPOSE.out)); /* her right = (-fz, 0, fx) */
+  if (k > .01) { B.RightForeArm.getWorldPosition(_b); B.RightHand.getWorldPosition(_cc); const L = _dS.distanceTo(_b) + _b.distanceTo(_cc);
+    _dT.copy(_cc).lerp(_t.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach), k);
+    ik2(B.RightArm, B.RightForeArm, B.RightHand, _dT.clone(), new THREE.Vector3(-fz * DUALPOSE.out, -DUALPOSE.down, fx * DUALPOSE.out)); } /* her right = (-fz, 0, fx) */
+  /* (his: "when she's running it's moving back and forth") the barrel is ALWAYS steered: k = 0 a relaxed LOW READY (forward, DUALPOSE.low rad down),
+     k = 1 straight at the crosshair -- the arm still swings, the gun stays barrel-forward */
+  _dT.set(fx * Math.cos(DUALPOSE.low), -Math.sin(DUALPOSE.low), fz * Math.cos(DUALPOSE.low)).lerp(_dA, k).normalize();
   model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _b.set(-1, 0, 0).applyQuaternion(_wq); /* the barrel now */
-  _dQ.setFromUnitVectors(_b.normalize(), _dA); _dQ.slerp(_dI.identity(), 1 - k); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
+  _dQ.setFromUnitVectors(_b.normalize(), _dT); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
   B.RightHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
   pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016);
@@ -857,7 +860,7 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
     T.push(_mq.clone().multiply(rL).premultiply(qm)); C.push(L.getWorldQuaternion(new THREE.Quaternion())); }
   const last = DB.length - 1;
   for (let i = 0; i < DB.length; i++) { const L = DB[i][1]; if (!T[i]) continue; let w;
-    if (i === last && i > 0 && T[i - 1]) { DB[i - 1][1].getWorldQuaternion(_mq2); w = _mq2.multiply(T[i - 1].clone().invert()).multiply(T[i]); } /* hand: the mirrored grip on HER forearm */
+    if (i === last) w = T[i]; /* hand: the mirrored grip -- the right hand is held barrel-forward (dualAim), so its mirror is too (build 262: was a reused temp, the left gun pointed anywhere) */
     else w = C[i].clone().slerp(T[i], k);
     L.parent.getWorldQuaternion(_mq2); L.quaternion.copy(_mq2.invert().multiply(w)); L.updateMatrixWorld(true); }
   // the left gun: the right pistol reflected across her centre plane, carried by the LEFT HAND
@@ -871,6 +874,11 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
     pistolL.matrix.multiplyMatrices(LH.matrixWorld, _mO); }
   pistolL.updateMatrixWorld(true); }
 const _mH = new THREE.Matrix4(), _mO = new THREE.Matrix4();
+// (debug, JAX.dualAngles) each gun's barrel (its -X) vs the line from its muzzle to the crosshair's point, in degrees -- should be < ~5 while firing
+function dualAngles() { const out = {}; for (const [k, g] of [['R', pistol], ['L', pistolL]]) { g.updateMatrixWorld(true); const m = PISTOL.muzzle.clone().applyMatrix4(g.matrixWorld);
+  const b = new THREE.Vector3(-1, 0, 0).transformDirection(g.matrixWorld), a = TPS.tgt ? TPS.tgt.clone().sub(m).normalize() : new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+  const f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); out[k] = +(Math.acos(clamp(b.dot(a), -1, 1)) * 57.3).toFixed(1); out[k + 'fwd'] = +(Math.acos(clamp(b.dot(f), -1, 1)) * 57.3).toFixed(1); out[k + 'b'] = b.toArray().map(v => +v.toFixed(2)); }
+  out.k = +(player.dualK || 0).toFixed(2); out.vis = pistolL.visible; return out; }
 function pistolDraw(right, fwd) {
   const P = player, rec = RECS[charId], wr = handBone();
   if (!rec) return;
