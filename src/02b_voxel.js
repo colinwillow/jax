@@ -335,7 +335,7 @@ function vwSet(m) { VW.mode = m; try { localStorage.setItem('jax.voxwarp', Strin
 // ---- the sandbox: build at load, play on the cube's top face (the gravity field CUBE round it)
 function voxEnter() { if (!VOXSB || !VOX) return; const P = player, V = VOX;
   P.pos.set(V.c.x - 3, V.c.y + V.H, V.c.z + 6); P.vel.set(0, 0, 0); P.yaw = Math.PI;
-  gravSet('cube', { c: V.c, h: V.H, g: .6 }, P.pos); }
+  gravSet('cube', { c: V.c, h: V.H, g: .6, r: 0 }, P.pos); /* (build 297) r 0: the voxel planet keeps the face field */ }
 setTimeout(() => { if (!VOXSB) return; voxNew(/[?&]vs=0?\.5\b/.test(location.search) ? .5 : 1);
   console.log('[voxel]', VOX.n + '^3', VOX.chunks.length, 'chunks', VOX.buildMs.toFixed(1) + ' ms');
   const row = document.querySelector('#perf .prow'); if (row) { const b = document.createElement('button'); b.textContent = 'VOXEL ' + VOX.vs + ' m';

@@ -335,7 +335,7 @@ function puzzleTick(dt) { if (!PZ.built || selecting) return;
   pzCutTick(dt); }
 // put her at puzzle n's start, facing its `look` (a world direction)
 function pzGo(n) { const S = PZ.live.find(S => S.D.n === n); if (!S) return; const st = S.D.start, P = player;
-  P.pos.copy(pzW(st.f, st.at[0], st.at[1], .02)); P.vel.set(0, 0, 0); gravSet('cube', { c: CZ.c, h: CZ.h, g: CZ.g }, P.pos);
+  P.pos.copy(pzW(st.f, st.at[0], st.at[1], .02)); P.vel.set(0, 0, 0); gravSet('cube', { c: CZ.c, h: CZ.h, g: CZ.g, r: CZ.r }, P.pos);
   const l = _pzA.set(...st.look).applyQuaternion(_pzQ.copy(GF.Qd).invert()); camYaw = P.yaw = Math.atan2(l.x, l.z); }
 function pzReset(S) { S.solved = false; PZ.cut = null;
   for (const p of S.list) { if (p.t === 'box') pzBoxHome(p, false); if (p.t === 'switch') { p.on = false; p.r1.material = p.r2.material = p.core.material = PZM.off; }
