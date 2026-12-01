@@ -84,7 +84,7 @@ function cityBlock(cx, cz, R) {
   const T = MEGA.tile, Lc = MEGA.lvl, Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], plans = [];
   const k = 2 + Math.floor(R() * 3), start = Math.floor(R() * 4);
   for (let q = 0; q < k; q++) { const [sx, sz] = Q[(start + q) % 4], big = R() < .4;
-    plans.push(megaPlan(cx + sx * 6.5 + between(R, -.5, .5), cz + sz * 6.5 + between(R, -.5, .5), R, big ? { box: 3, minT: 3, maxT: 6, towerP: .7, towerUp: [3, 7] } : { box: 2, minT: 2, maxT: 4, towerP: .85, towerUp: [4, 9] })); }
+    plans.push(megaPlan(cx + sx * 6.5 + between(R, -.5, .5), cz + sz * 6.5 + between(R, -.5, .5), R, big ? { box: 3, minT: 3, maxT: 6, towerP: .55, towerUp: [2, 5] } : { box: 2, minT: 2, maxT: 4, towerP: .7, towerUp: [3, 6] } /* (build 202) pulled back from build 200's [4, 9]: 19 fps, 668k tris on his phone */)); }
   const tc = P => { const [a, b] = P.tall.split(',').map(Number); return [P.I0 + a * T + T / 2, P.K0 + b * T + T / 2, P.H.get(P.tall)]; };
   const skip = new Set(), deck = [], rails = []; let bridges = 0;
   for (let q = 0; q < plans.length; q++) { const A = plans[q], B = plans[(q + 1) % plans.length]; if (plans.length === 2 && q === 1) break; if (R() < .25) continue;
