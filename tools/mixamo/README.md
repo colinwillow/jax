@@ -4,7 +4,11 @@ Every new character gets the game's exact animation set, fitted to its own body 
 
 ## Steps for Colin
 
-1. **Upload the new hero to Mixamo.** Go to mixamo.com, then UPLOAD CHARACTER, and finish the auto-rig if it asks. Check that this character is the one shown in Mixamo's viewer (the "primary" character).
+1. **Upload the new hero to Mixamo.** Mixamo takes FBX / OBJ / ZIP, not GLB.
+   - For `models/cybergirl_outfit_03.glb`: from Cinema 4D, export her as **FBX (binary): the mesh + the skin + the `mixamorig` skeleton, WITHOUT `weapon_root_left/right` and their tips.** Mixamo then recognizes its own skeleton and skips the auto-rig.
+   - The weapon joints don't need to survive the trip. The pack step puts them back from her GLB, with the orientation fix below.
+   - If Mixamo still complains about the skeleton, upload the mesh alone (unbound) and let it auto-rig. The weapon fix is measured anatomically, so it re-computes on a new skeleton too.
+   - Go to mixamo.com, then UPLOAD CHARACTER. Check she's the character in the viewer (the "primary" character).
 2. **Open the console.** In Chrome or Edge, on mixamo.com: F12, then Console. If Chrome says so, type `allow pasting` first.
 3. **Paste the whole of `tools/mixamo/mixamo_set.js`** and press Enter. A panel opens at the top right and shows the character's name. Check it is the new one.
 4. **Press CHOOSE FOLDER & START.** Pick an empty folder (e.g. `Downloads/hero_mixamo`) and allow Chrome to edit files there. Leave the tab open. It takes about 3 s a motion, so roughly 4 minutes for about 65 files.
@@ -35,6 +39,25 @@ Run it again yourself:
 THREE_EXAMPLES=$PWD/package/examples/jsm node tools/mixamo/identify.mjs out.json models/cybergirl2.glb "animations/Idle (4).fbx@calm" "models/cybergirl2.glb:melee_01!m"
 python3 tools/mixamo/build_motions.py
 ```
+
+## The weapon joints (new hero, `cybergirl_outfit_03.glb`)
+The guns are authored in the ORIGINAL CYANIDE's `weapon_root_right` frame (`models/cybergirl.glb`: barrel along the joint's -X, grip at its origin). `weaponframe.mjs` expresses each file's joint in an **anatomical hand frame** (wrist → middle knuckle, the knuckle line), so rig axes and rest poses drop out. It then computes the joint transform that puts the new hero's gun where the reference holds it:
+```
+node tools/mixamo/weaponframe.mjs models/cybergirl.glb models/cybergirl_outfit_03.glb Right   # (and Left)
+```
+- **Her joints as authored:** turned **14.6°**, and 7–8 cm off the reference's hold (at reference height). In the render, the pistol is rolled about 20° and rides above the fist.
+- **The fix** is a hand-local transform, the same form as the game's `rec.wFix`, in her file's units (0.01 armature, so cm):
+  - right: q `[-0.00982, 0.05544, -0.6208, 0.78195]`, p `[-0.1852, 2.5715, 0.2]`
+  - left (the exact mirror): q `[-0.00982, -0.05545, 0.6208, 0.78194]`, p `[0.1852, 2.5715, 0.2]`
+  - That is her joint post-multiplied by `[-0.04615, ±0.03226, ±0.11395, 0.99189]`.
+- **Proof:** `node tools/mixamo/grip.mjs out.png pose_pistol pistol models/cybergirl.glb <new.glb> '<new.glb>|q|p'` makes `evidence/grip_pistol.jpg` and `grip_rifle.jpg`.
+  - Columns: the reference, as authored, rotation-only, full fix. Rows: front, side.
+  - Her C4D stance pose is carried over, and the hands are matched anatomically.
+  - With the full fix, the grip sits in her fist with the barrel forward, like the reference.
+- **Two more things the pack step must handle:**
+  - She is 0.84 m tall, against the game's ~1.5 m.
+  - Her bones sit under a 0.01-scale armature, so every gun mounted on her joint as-is comes out 100× too small.
+  The pack step applies the scale, sizes her to the game, and writes the fixed joints into her GLB. Re-run `weaponframe.mjs` on the packed file; it should then report ~0°.
 
 ## Step 4: into the game (pack.py, still to be built)
 `pack.py <folder> <hero id>` (Blender) will:

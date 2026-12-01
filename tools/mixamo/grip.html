@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>grip</title>
+<style>html,body{margin:0;background:#20242b}</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three.module.min.js" } }</script>
+<script type="module">
+// GRIP RENDER (tools/mixamo/grip.mjs drives it): a stance pose of the REFERENCE character (the one the guns were authored on) carried onto
+// another character by rest-relative world rotations, the game's gun GLB mounted on weapon_root_right exactly as 09_combat does (child of the
+// joint, as authored), optionally with a wFix (hand-local q / p, the game's rec.wFix) -- rendered front and side, close on the hand.
+import * as THREE from 'three';
+import { GLTFLoader } from '../../vendor/GLTFLoader.js';
+import { DRACOLoader } from '../../vendor/DRACOLoader.js';
+import { clone as skClone } from '../../vendor/SkeletonUtils.js';
+const L = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('../../vendor/draco/'));
+const load = u => new Promise((ok, no) => L.load(u, ok, undefined, no));
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(1200, 600); R.setScissorTest(true); document.body.appendChild(R.domElement);
+const bones = s => { const m = {}; s.traverse(o => { if (o.isBone || /^mixamorig|^weapon/.test(o.name)) m[o.name.replace(/^mixamorig[:_]?/, '')] = o; }); return m; };
+// a hand's anatomical frame in world: x wrist -> middle knuckle, z index -> pinky knuckle, y = z x x
+function anat(b, s) { const P = n => b[s + n].getWorldPosition(new THREE.Vector3());
+  const x = P('HandMiddle1').sub(P('Hand')).normalize(), z = P('HandPinky1').sub(P('HandIndex1')); z.addScaledVector(x, -z.dot(x)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z)); }
+window.run = async ({ ref, poses, chars, pose, gun, out }) => {
+  const [gr, gp, gg] = await Promise.all([load(ref), load(poses), load('../../models/guns/' + gun + '.glb')]);
+  const refScene = gr.scene, rb = bones(refScene); refScene.updateMatrixWorld(true);
+  const restW = {}; for (const k in rb) restW[k] = rb[k].getWorldQuaternion(new THREE.Quaternion());
+  const clip = gp.animations.find(a => a.name === pose); if (!clip) throw new Error('no pose ' + pose);
+  const mx = new THREE.AnimationMixer(refScene); mx.clipAction(new THREE.AnimationClip(pose, clip.duration, clip.tracks.filter(t => !/position|scale/.test(t.name) || /Hips\.position/.test(t.name)))).play(); mx.setTime(0); refScene.updateMatrixWorld(true);
+  const D = {}; for (const k in rb) D[k] = rb[k].getWorldQuaternion(new THREE.Quaternion()).multiply(restW[k].clone().invert()); // world delta from rest
+  const shots = [];
+  for (const c of chars) {
+    const g = c.file === ref ? { scene: skClone(refScene) } : await load(c.file); const sc = g.scene, b = bones(sc);
+    if (c.file !== ref) { sc.updateMatrixWorld(true); const rw = {}; for (const k in b) rw[k] = b[k].getWorldQuaternion(new THREE.Quaternion());
+      // parents first: each bone's world = D * its own rest world; local = parentWorld^-1 * world
+      const order = []; sc.traverse(o => { const k = o.name.replace(/^mixamorig[:_]?/, ''); if (b[k] === o) order.push(k); });
+      for (const k of order) { if (!D[k] || /^weapon/.test(k)) continue; const o = b[k]; const W = D[k].clone().multiply(rw[k]); o.parent.updateMatrixWorld(true);
+        o.quaternion.copy(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(W)); o.updateMatrixWorld(true); }
+      // THE HANDS MATCH ANATOMICALLY (rest poses roll the palm differently from rig to rig): this hand's wrist -> knuckle line and knuckle
+      // line are turned onto the reference's, so what is left between the two guns is only the weapon joint itself
+      if (c.matchHands !== false) for (const s of ['Right', 'Left']) { const hb = b[s + 'Hand']; sc.updateMatrixWorld(true);
+        const Hn = hb.getWorldQuaternion(new THREE.Quaternion()), want = anat(rb, s).multiply(anat(b, s).invert().multiply(Hn));
+        hb.quaternion.copy(hb.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want)); hb.updateMatrixWorld(true); } }
+    const wr = b.weapon_root_right; if (c.wFix) { wr.quaternion.fromArray(c.wFix.q); wr.position.fromArray(c.wFix.p); }
+    const wsc = wr.getWorldScale(new THREE.Vector3()).x, hd = b.Head.getWorldPosition(new THREE.Vector3()).y; // (game rigs: joint scale 1; a 0.01 armature joint needs 1/ws)
+    const gs = gg.scene.clone(); gs.scale.multiplyScalar(hd / 1.517 / wsc); /* the pack step scales the body to game size: until then the gun shrinks to her */ gs.traverse(o => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: .5, metalness: .2 }); }); wr.add(gs);
+    sc.updateMatrixWorld(true); shots.push({ c, sc, b });
+  }
+  // the hand, close: front (from her front, +Z) and her right side (-X)
+  const W = 1200 / shots.length;
+  for (let row = 0; row < 2; row++) shots.forEach(({ c, sc, b }, i) => {
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x20242b); scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2.2)); const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(1, 3, 2); scene.add(dl);
+    scene.add(sc); const h = b.RightHand.getWorldPosition(new THREE.Vector3());
+    const cam = new THREE.PerspectiveCamera(30, W / 300, .001, 50); const d = .75 * b.Head.getWorldPosition(new THREE.Vector3()).y / 1.517;
+    cam.position.copy(h).add(row === 0 ? new THREE.Vector3(0, .05, d) : new THREE.Vector3(-d, .05, 0)); cam.lookAt(h);
+    R.setViewport(i * W, (1 - row) * 300, W, 300); R.setScissor(i * W, (1 - row) * 300, W, 300); R.render(scene, cam);
+  });
+  return R.domElement.toDataURL('image/png');
+};
+window.ready = 1;
+</script>
