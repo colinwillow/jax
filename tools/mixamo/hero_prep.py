@@ -14,6 +14,22 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.vertice
 for o in [o for o in bpy.data.objects if o.type == 'EMPTY' and not o.children]: bpy.data.objects.remove(o)   # C4D's stray Null
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
 bpy.context.view_layer.objects.active = arm; arm.select_set(True)
+# BONE TAILS ALONG THE LIMBS (YELLOW, an A-pose bind turned into a T by to_tpose.py: her arm bones' tails still pointed along the OLD A-pose, 46 deg off
+# the child joint; bake.py's rest alignment (BAKE_ALIGN) lines bones up by their TAILS, so every clip came out with her arms ~40 deg off). An arm / hand /
+# finger bone whose tail is more than 20 deg off its chain child is re-aimed at it -- the rest only (Blender rewrites the bind; weights untouched)
+def chain_child(eb, b):
+  n = b.name.split('_')[-1]; side = 'Left' if n.startswith('Left') else 'Right' if n.startswith('Right') else ''
+  nxt = {'Arm': 'ForeArm', 'ForeArm': 'Hand', 'Hand': 'HandMiddle1'}.get(n[len(side):])
+  if not nxt and n[-1:].isdigit() and 'Hand' in n: nxt = n[len(side):-1] + str(int(n[-1]) + 1)
+  return eb.get('mixamorig_' + side + nxt) if nxt else None
+bpy.context.view_layer.objects.active = arm; arm.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones; fixed = []
+for b in eb:
+  c = chain_child(eb, b)
+  if not c or (c.head - b.head).length < 1e-6: continue
+  d = (c.head - b.head).normalized(); t = (b.tail - b.head).normalized()
+  if t.angle(d) > 0.349: fixed.append('%s %.0f' % (b.name.split('_')[-1], t.angle(d) * 57.3)); b.tail = b.head + d * (b.tail - b.head).length
+bpy.ops.object.mode_set(mode='OBJECT')
+print('PREP bone tails re-aimed at their child (deg off before): ' + (', '.join(fixed) if fixed else 'none needed'))
 if 'weapon_root_right' not in arm.data.bones:
   bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones; inv = arm.matrix_world.inverted()
   for side, S, tip in (('l', 'Left', 'weapon_tip'), ('r', 'Right', 'weapon_tip_2')):

@@ -6,7 +6,7 @@
 # lacks (the 6 non-Mixamo ones always) -- the clip comes from the original CYANIDE's bake (models/cybergirl.glb), retargeted.
 #  1 resolve the files (Mixamo's names + the manifest's order), FBX -> clips, PICK by pose against the game's clip (look-alikes, slider
 #    sweeps, the window) -- tools/mixamo/{resolve,pick}.mjs, fbx2clip.py
-#  2 prep her: decompress, scale her head to CYANIDE's (1.517 m) and APPLY it (bones at scale 1) -- hero_prep.py
+#  2 prep her: decompress, an A-pose rest turned into the T (to_tpose.py), scale her head to CYANIDE's (1.517 m) and APPLY it (bones at scale 1) -- hero_prep.py
 #  3 bake every clip + his three C4D stance poses onto her (blender-addons/pipeline/bake.py: rest-delta retarget; with a Mixamo download
 #    on her own skeleton it is exact)
 #  4 the weapon joints: HIS, when his model has them (kept exactly as he placed them, scaled with her -- weaponframe.mjs --keep);
@@ -38,6 +38,15 @@ if [ -n "$DL" ]; then
   $PY $T/fbx2clip.py -- $W/jobs_pick.json 2>&1 | grep -E "^CLIPS|FAILED"
 fi
 echo "== 2. prep"
+# REST = T: every clip assumes a T-pose rest; a model bound in an A-pose (arms ~45 deg down) would carry every clip's arms ~45 deg low, into the
+# body. Measured; above 15 deg the pose goes through blender-addons/pipeline/to_tpose.py (pose -> bake into the mesh -> apply as rest, same weights)
+ARMDOWN=$($PY $P/to_tpose.py -- $W/plain/hero.glb /dev/null --measure 2>/dev/null | grep "\[TP\] BEFORE" | sed 's/.*"Left": {"arm": \([-0-9.]*\).*/\1/')
+echo "   rest pose: upper arms ${ARMDOWN:-?} deg below level"
+if [ -n "$ARMDOWN" ] && awk "BEGIN{exit !($ARMDOWN > 15)}"; then
+  echo "   -> an A-POSE rest: to_tpose.py (arms level, palms down, baked into the mesh as the new rest)"
+  $PY $P/to_tpose.py -- $W/plain/hero.glb $W/plain/heroT.glb 2>&1 | grep -E "\[TP\] (AFTER|CHECK)" | sed 's/^/   /'
+  mv $W/plain/heroT.glb $W/plain/hero.glb
+fi
 $PY $T/hero_prep.py -- $W/plain/hero.glb $W/prep.glb 2>&1 | grep -E "^PREP|Error"
 echo "== 3. bake"
 args=""; fb=""; nd=0

@@ -158,6 +158,12 @@ const CHARS = [
   // every clip + his three stance poses baked on (for now retargeted from CYANIDE -- the Mixamo set fitted to HER body replaces them: mixamo_set.js
   // then pack.sh), her weapon joints set to the original's hold in the file itself (measured 14.6 deg / ~8 cm off as authored; tools/mixamo/weaponframe.mjs)
   { id: 'cyber3', name: 'CYANIDE 03', file: './models/cybergirl3.glb?v=' + BUILD, poses: './models/cybergirl3_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (build 408) YELLOW (placeholder name -- his cyber girl in yellow, the second heroine; colour-coded factions). Bound in an A-POSE in his file (his
+  // 45 deg T raise in C4D did not reach the export: rest = stored pose = arms 46 deg down) -> tools/mixamo/pack.sh: to_tpose.py made the T her rest
+  // (arms level, palms down, same weights), hero_prep re-aimed her arm / finger bone tails at their children (they still pointed along the old A: the
+  // bake's rest alignment put every clip's arms ~40 deg off), the shared clip set + stances baked on, weapon joints derived (no authored ones; the
+  // STANDARD GRIP places the guns from her palm anyway). hue: her own HERO HUE band (the yellow-orange armour, not her brown skin)
+  { id: 'cyber4', name: 'YELLOW', file: './models/cybergirl4.glb?v=' + BUILD, poses: './models/cybergirl4_poses.glb?v=' + BUILD, ownIdle: true, hue: 'yellow', kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ];
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
@@ -232,24 +238,28 @@ const HUE = { presets: {
     GREEN: { to: 128, k: .8, sat: .92, val: 1.02 },
     MAGENTA: { to: 308, k: .45, sat: 1.12, val: 1.0 } },     // her own band, pulled together onto ONE clean magenta (the faction colour)
   order: ['ORIGINAL', 'CYAN', 'YELLOW', 'GREEN', 'MAGENTA'], mode: 'ORIGINAL', from: 302,
-  U: { uHueOn: { value: 0 }, uHueTo: { value: 0 }, uHueFrom: { value: 302 / 360 }, uHueK: { value: 1 }, uHueSat: { value: 1 }, uHueVal: { value: 1 } } };
+  U: { uHueOn: { value: 0 }, uHueTo: { value: 0 }, uHueK: { value: 1 }, uHueSat: { value: 1 }, uHueVal: { value: 1 } },
+  // each heroine's OWN armour band (def.hue): centre hue, the hue ramp in / out (deg), the saturation + value floors (ramps). CYANIDE: the pinks / magentas
+  // / violets; YELLOW (build 408): her yellow-orange armour -- her skin is a warm brown just below it (hue 5-25), so the band starts at 27
+  BANDS: { pink: { from: 302, hue: [246, 262, 348, 357], sat: [.42, .56], val: [.08, .18] }, yellow: { from: 38, hue: [24, 29, 58, 66], sat: [.55, .68], val: [.5, .6] } } };
 try { const v = localStorage.getItem('jax.herohue'); if (HUE.order.includes(v)) HUE.mode = v; } catch (e) {}
 function heroHueSet(m) { if (!HUE.order.includes(m)) return; HUE.mode = m; const P = HUE.presets[m], U = HUE.U; U.uHueOn.value = P ? 1 : 0;
   if (P) { U.uHueTo.value = P.to / 360; U.uHueK.value = P.k; U.uHueSat.value = P.sat; U.uHueVal.value = P.val; }
   try { localStorage.setItem('jax.herohue', m); } catch (e) {} if (heroHueSet.lbl) heroHueSet.lbl(); }
 heroHueSet(HUE.mode);
-const HUEGLSL = `uniform float uHueOn, uHueTo, uHueFrom, uHueK, uHueSat, uHueVal;
+const HUEGLSL = `uniform float uHueOn, uHueTo, uHueFrom, uHueK, uHueSat, uHueVal; uniform vec4 uHueBand; uniform vec4 uHueSV;
 vec3 hhHsv(vec3 c) { vec4 K = vec4(0., -1. / 3., 2. / 3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
   float d = q.x - min(q.w, q.y), e = 1e-10; return vec3(abs(q.z + (q.w - q.y) / (6. * d + e)), d / (q.x + e), q.x); }
 vec3 hhRgb(vec3 c) { vec3 p = abs(fract(c.xxx + vec3(1., 2. / 3., 1. / 3.)) * 6. - 3.); return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y); }
 // the band (perceptual: gamma-encoded): pink / magenta / violet, saturated, not near-black; returns the rolled colour + the mask
 vec4 hhRoll(vec3 lin) { vec3 s = pow(max(lin, vec3(0.)), vec3(.4545)); vec3 h = hhHsv(s); float deg = h.x * 360.;
-  float m = smoothstep(246., 262., deg) * (1. - smoothstep(348., 357., deg)) * smoothstep(.42, .56, h.y) * smoothstep(.08, .18, h.z);   // sat floor: her skin is a muted pink (~.3), the armour .6+
+  float m = smoothstep(uHueBand.x, uHueBand.y, deg) * (1. - smoothstep(uHueBand.z, uHueBand.w, deg)) * smoothstep(uHueSV.x, uHueSV.y, h.y) * smoothstep(uHueSV.z, uHueSV.w, h.z);   // her band (HUE.BANDS: CYANIDE's sat floor keeps her muted-pink skin out)
   float dh = h.x - uHueFrom; dh -= floor(dh + .5);   // signed distance from the band's centre, wrapped
   vec3 r = hhRgb(vec3(fract(uHueTo + dh * uHueK), clamp(h.y * uHueSat, 0., 1.), h.z * uHueVal));
   return vec4(pow(r, vec3(2.2)), m); }`;
-function heroHuePatch(m) { if (!m || m.userData.hueP || !m.isMeshStandardMaterial) return; m.userData.hueP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HUE.U);
+function heroHuePatch(m, bandName = 'pink') { if (!m || m.userData.hueP || !m.isMeshStandardMaterial) return; m.userData.hueP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  const B = HUE.BANDS[bandName] || HUE.BANDS.pink, own = { uHueFrom: { value: B.from / 360 }, uHueBand: { value: new THREE.Vector4(...B.hue) }, uHueSV: { value: new THREE.Vector4(B.sat[0], B.sat[1], B.val[0], B.val[1]) } };
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HUE.U, own);
     sh.fragmentShader = HUEGLSL + '\n' + sh.fragmentShader.replace('#include <lights_physical_fragment>', `if (uHueOn > .5) {
       vec4 hr = hhRoll(diffuseColor.rgb); diffuseColor.rgb = mix(diffuseColor.rgb, hr.rgb, hr.a);
       float em = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));
@@ -336,9 +346,9 @@ function loadChar(def) {
     // skips, the right pose is already there. Procedural twists can never accumulate, nothing can fall to rest.
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
-    if (def.id === 'cyber2' || def.id === 'cyber3') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the SUIT is pink all over: only its cyan lights + the brightest accents glow
+    if (def.id === 'cyber2' || def.id === 'cyber3' || def.id === 'cyber4') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the SUIT is pink all over: only its cyan lights + the brightest accents glow
     rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
-    if (/^cyber/.test(def.id)) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroHuePatch(m); }); // HERO HUE: every CYANIDE
+    if (/^cyber/.test(def.id)) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroHuePatch(m, def.hue || 'pink'); }); // HERO HUE: every heroine (her own band: def.hue)
     { rec.scene.updateMatrixWorld(true); const qi = rec.scene.getWorldQuaternion(new THREE.Quaternion()).invert(); rec.restMQ = new Map(); rec.scene.traverse(o => { if (o.isBone) rec.restMQ.set(o.name, qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()))); }); } // (build 189) bind pose, model space
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
