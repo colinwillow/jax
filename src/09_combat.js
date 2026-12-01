@@ -53,7 +53,7 @@ const pick = new THREE.Group(), pickParts = new THREE.Group(), swordParts = new 
 // lands, finishes on the nearest whole turn so she touches down upright. The stick picks the axis; another flick that way adds a turn;
 // circling the left stick spins her faster.
 const EVADE = { h: 14, v: 8, t: .62 }; // the evade flip's carry speed, its hop, how long the carry holds
-const AFLIP = { rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
+const AFLIP = { aimHold: .22, rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
 function flipStart(d, P = player) { // d: a world direction on the ground (null = a front flip)
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = 'x', sg = 1;
   if (d && d.lengthSq() > .01) { const fw = d.x * fx + d.z * fz, lf = d.x * fz - d.z * fx; // +lf = toward her LEFT (+X)
@@ -73,7 +73,10 @@ function flipStep(dt) {
   if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; return; }
   // (build 167, his: "in the air, if I start shooting she should go into her shooting pose, not keep flipping"): shooting / aiming breaks the
   // flip -- she snaps upright in ~.12 s (an EVADE flip plays out its first .45 s first, so the dodge still reads)
-  if ((input.firing || input.aiming || P.holdUp) && !F.fast && clock - F.t0 > .45) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
+  /* (his: "in KORAJIN the flips continue until you hit the ground ... flip kick, flip kick, flip kick") a right-stick FLICK reads as aiming for a few
+     frames -- only a HELD aim / shot (AFLIP.aimHold s) breaks the flip, and never during an air kick */
+  P.aimHoldT = (input.firing || input.aiming || P.holdUp) && !P.mel ? (P.aimHoldT || 0) + dt : 0;
+  if (P.aimHoldT > AFLIP.aimHold && !F.fast && clock - F.t0 > .45) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
   if (F.fast) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) P.aflip = null; return; }
   const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
   const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands
@@ -391,6 +394,8 @@ function meleeGo(flick, aimNow) {
   if (L) { let bd = 1e9; for (const T of melTargets()) { const dd = Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z); if (Math.abs(dd - L.d) < bd) { bd = Math.abs(dd - L.d); tgtP = T.p; } } P.mel.tgt = tgtP; }
   P.mel.v0 = Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)); if (fists && !air) P.mel.segI = 0; // (build 111) FLOW: her speed in, along the strike
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
+  if (air && P.jumps === 2 && act.tuck) { const F = P.aflip; /* after the double jump EVERY air kick is a FLIP kick until she lands: the flip is re-armed */
+    if (F) { F.fast = 0; F.settle = 0; F.th = Math.round(F.th / 6.283) * 6.283; F.w = Math.sign(F.w || 1) * Math.max(Math.abs(F.w), AFLIP.rate); F.t0 = clock; } else flipStart(null); }
   if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
 }
 function meleeTick(dt) {
