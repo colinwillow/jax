@@ -212,7 +212,7 @@ function warpTick(dt) { const t0 = performance.now(), U = warpU(), m = WARP.mode
   const F = m === 'WORLD' ? WGF : m === 'CUBE' ? WCF : null;
   if (F) { if (F === WGF) warpFollow();
     for (const B of bullets) { if (!B.m) continue; if (!B._wp) { B._wp = B.m.position.clone(); B._wk = WPRO[weapon()] || WPRO.pistol; continue; } const P = B._wk, k = warpPow(B) * WARP.gain; F.seg(B._wp, B.m.position, P.R, P.k * k, P.ky * k, 3, bulCol(B)); B._wp.copy(B.m.position); }
-    for (const Rk of rockets) { if (!Rk.m) continue; if (!Rk._wp) { Rk._wp = Rk.m.position.clone(); continue; } const P = WPRO.rocket; F.seg(Rk._wp, Rk.m.position, P.R, P.k * WARP.gain, P.ky * WARP.gain, 3, wcol(P.c)); Rk._wp.copy(Rk.m.position); }
+    for (const Rk of rockets) { if (!Rk.m) continue; if (!Rk._wp) { Rk._wp = Rk.m.position.clone(); continue; } const P = WPRO.rocket, g = WARP.gain * (Rk.hm ? .55 : 1); F.seg(Rk._wp, Rk.m.position, P.R * (Rk.hm ? .8 : 1), P.k * g, P.ky * g, 3, wcol(Rk.hm ? 0xff5ac8 : P.c));   /* a HEAT-SEEKER (hm, 05_props): a lighter, pinker trail -- four fly at once; its blast (R 1.55, power .7) reads as a smaller 'rocket' */ Rk._wp.copy(Rk.m.position); }
     F.step(Math.min(dt, 1 / 30)); }
   WARP.ms = performance.now() - t0; WARP.msAvg += (WARP.ms - WARP.msAvg) * .05; }
 // ---- THE NEON BOARD (his: "see what it would look like with a glowing NEON GRID -- a little bit of transparency on the board we're standing on. Not
