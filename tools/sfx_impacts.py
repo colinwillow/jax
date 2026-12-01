@@ -178,9 +178,26 @@ SETS.update({
     [T(RP + 'lock_02.ogg', -3, .75), T(R + 'x_100-CC0-SFX_0/metal_08.ogg', 0, .5, 280), T(RP + 'chain_01.ogg', -8, .85, 300), T(R + 'x_100-CC0-SFX_0/noise_02.ogg', -11, .6, 620, 'highpass=f=2500'), T(RP + 'lock_01.ogg', -1, .7, 1100), T(R + 'x_100-CC0-SFX_0/slam_04.ogg', -6, .55, 1100, LOW)],
   ],
 })
+# (build 389, his: "more of a CASINO thing -- the cha-ching, the cash... trigger people's dopamine hits") THE VOLTS PAYOUT. Sources in dl2 (see AUDIO.md).
+# A register's 'cha-ching' is a drawer CLUNK ('cha') + a struck BELL ('ching'): built that way from a mechanical clunk + a real bell, no synth.
+CN, BL = 'x_coins_-_starninjas/coin.', 'bell_ding3.wav'
+SETS.update({
+  # each volt: a crisp COIN clink + the bright CHING (ONE bell in every variant: the code's pitch ladder climbs it in tune)
+  'cv': [[T(CN + '%d.ogg' % n, 0, r), T(BL, -5, 1.5, 15, 'highpass=f=900', 0, .45)] for n, r in ((2, 1.0), (6, 1.0), (8, .95), (10, 1.05))],
+  # every 5th in a chain / a big pickup: the PAYOUT -- a coin cascade spills, the drawer clunks, the bell rings twice (the jackpot ring)
+  'cv_big': [
+    [T('coinsplash.ogg', 0, 1.0), T(RP + 'item_coins_04.ogg', -3, 1.05, 60), T('lightclunk1.wav', -4, 1.0, 0), T('bell_ding2.wav', -3, 1.5, 40, 'highpass=f=700'), T('bell_ding2.wav', -6, 2.0, 190, 'highpass=f=700')],
+    [T('coinsplash.ogg', 0, .92), T('snd_purchase_0.wav', -4, 1.1, 40, '', 0, .9), T('lightclunk2.wav', -4, 1.0, 0), T('bell_ding4.wav', -3, 1.5, 40, 'highpass=f=700'), T('bell_ding4.wav', -6, 2.0, 180, 'highpass=f=700')],
+  ],
+  # the end of a long chain: the TALLY -- a solid KA-CHING (the register clunk + its bell) over a jingle of coins
+  'cv_tally': [
+    [T('clank1.wav', -2, 1.1, 0, '', 0, .3), T('bell_ding1.wav', 0, 1.25, 70, 'highpass=f=600'), T('snd_purchase_0.wav', -6, 1.0, 90, '', 0, .9)],
+    [T('mechanical2.wav', -2, 1.15, 0, '', 0, .3), T('bell_ding3.wav', 0, 1.2, 70, 'highpass=f=600'), T(RP + 'item_coins_04.ogg', -6, 1.0, 90)],
+  ],
+})
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
-MAXLEN = {'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN = {'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):

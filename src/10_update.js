@@ -803,3 +803,8 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 { const row = document.querySelector('#perf .prow');
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'SLIDE SOUND ' + (SLSND.on ? 'NEW (plasma grind)' : 'OLD (whoosh + crackle)'); lbl(); row.appendChild(b);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLSND.on = !SLSND.on; try { localStorage.setItem('jax.slsnd', SLSND.on ? '1' : '0'); } catch (er) {} lbl(); }); } }
+
+// VOLT SOUND A/B (perf panel, build 389): NEW = the casino payout (coin + bell ching on the ladder, a payout every 5th, a ka-ching tally), OLD = the 376 coin ping. (jax.vsnd)
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'VOLT SOUND ' + (VSND.on ? 'NEW (casino payout)' : 'OLD (coin ping)'); lbl(); row.appendChild(b);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSND.on = !VSND.on; try { localStorage.setItem('jax.vsnd', VSND.on ? '1' : '0'); } catch (er) {} lbl(); audio(); sfxVolt(); }); } }

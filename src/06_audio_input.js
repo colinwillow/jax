@@ -40,7 +40,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // (build 377) RELOADS per gun class -- READY TO HOOK UP: the guns have no magazines / reload today (one ammo count each), so nothing calls sfxReload yet
   rl_pistol: ['rl_pistol_1', 'rl_pistol_2'], rl_rifle: ['rl_rifle_1', 'rl_rifle_2'], rl_auto: ['rl_auto_1', 'rl_auto_2'], rl_heavy: ['rl_heavy_1', 'rl_heavy_2'],
   // (build 388, his: "a PLASMA GRIND -- almost like a plasma sword cutting through metal or cement") THE SLIDE: an ignite + bite, a grinding LOOP, a tail
-  loop_slide: ['loop_slide'], slide_start: ['slide_start_1', 'slide_start_2'], slide_end: ['slide_end_1', 'slide_end_2'] };
+  loop_slide: ['loop_slide'], slide_start: ['slide_start_1', 'slide_start_2'], slide_end: ['slide_end_1', 'slide_end_2'],
+  // (build 389, his: "more of a CASINO thing -- the cha-ching, the cash... dopamine hits") THE VOLTS PAYOUT: coin + bell ching, a streak payout, a tally
+  cv: ['cv_1', 'cv_2', 'cv_3', 'cv_4'], cv_big: ['cv_big_1', 'cv_big_2'], cv_tally: ['cv_tally_1', 'cv_tally_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -94,8 +96,16 @@ function sfxEquip(w) { if (!AC) return; const set = EQSND[w]; if (!set) return; 
 function sfxAmmo() { sfxPick('am', .75, .96, 1.06); }
 // VOLTS / POWER: the coin CLIMBS a major-pentatonic ladder while they keep coming (resets ~1.5 s after the last) -- the slot-machine payout feel
 const VLAD = { n: 0, t: -9, steps: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], reset: 1.5 };
-function sfxVolt(k = 1) { if (!AC) return; const now = AC.currentTime; if (now - VLAD.t > VLAD.reset) VLAD.n = 0; else if (now - VLAD.t < .035) return; VLAD.t = now;
-  const st = VLAD.steps[Math.min(VLAD.n, VLAD.steps.length - 1)]; VLAD.n++; const r = Math.pow(2, st / 12) * .94; sfxPick('vt', .5 * k * rand(.9, 1), r, r, .25); }
+// (build 389) NEW = the CASINO PAYOUT (VOLT SOUND on the perf panel; OLD = the 376 coin ping): each volt a coin clink + a bell CHING, still climbing the
+// ladder; every 5th in a chain (and a big pickup: sfxVolt(k, true)) the PAYOUT on top -- coins spill, the drawer clunks, the bell rings twice; and when a chain
+// of 6+ ends, a KA-CHING tally. Wide stereo, variants, a little jitter.
+const VSND = { on: (() => { try { return localStorage.getItem('jax.vsnd') !== '0'; } catch (e) { return true; } })(), every: 5, tallyAt: 6, tid: 0 };
+function sfxVolt(k = 1, big = false) { if (!AC) return; const now = AC.currentTime; if (now - VLAD.t > VLAD.reset) VLAD.n = 0; else if (now - VLAD.t < .035) return; VLAD.t = now;
+  const st = VLAD.steps[Math.min(VLAD.n, VLAD.steps.length - 1)]; VLAD.n++; const r = Math.pow(2, st / 12) * .94;
+  if (!VSND.on) { sfxPick('vt', .5 * k * rand(.9, 1), r, r, .25); return; }
+  sfxPick('cv', .62 * k * rand(.9, 1), r * .82, r * .82, .35);
+  if (big || VLAD.n % VSND.every === 0) sfxPick('cv_big', .6 * k, .97 + .01 * Math.min(VLAD.n, 15), 1.0 + .01 * Math.min(VLAD.n, 15), .3);
+  clearTimeout(VSND.tid); const n = VLAD.n; if (n >= VSND.tallyAt) VSND.tid = setTimeout(() => { if (VLAD.n === n) sfxPick('cv_tally', .7, .98, 1.03, .15); }, VLAD.reset * 1000 + 60); }
 // RELOAD (build 377): sfxReload(gun) -> the gun class's full reload (~1.0-1.8 s: mag out, mag in, slide / charging handle; the launcher: latch, tank clunk
 // on a chain, gas hiss, breech latch). Returns its length in seconds, so a reload mechanic can time itself to it. The perf panel's RELOAD SOUND button auditions it.
 const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', rpg: 'rl_heavy', homing: 'rl_heavy' };

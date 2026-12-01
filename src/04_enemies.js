@@ -424,7 +424,7 @@ function powerTick(dt) { const P = player, chest = _v.set(P.pos.x, P.pos.y + 1.1
   for (let i = POWER.motes.length - 1; i >= 0; i--) { const M = POWER.motes[i]; M.t += dt; if (M.t < 0) continue;
     if (M.t < .35) { M.v.multiplyScalar(Math.exp(-4 * dt)); M.v.y -= 4 * dt; } // the burst hangs a beat
     else { const to = chest.clone().sub(M.p), d = to.length(), sp = 6 + (M.t - .35) * 30; M.v.lerp(to.normalize().multiplyScalar(sp), 1 - Math.exp(-8 * dt)); // then streams in, faster and faster
-      if (d < .5 || M.t > 3) { POWER.motes.splice(i, 1); POWER.n += Math.round(M.amt) || 1; powDraw(true); sfxVolt(.75); continue; } /* (build 375) the power motes climb the coin ladder */ }
+      if (d < .5 || M.t > 3) { POWER.motes.splice(i, 1); POWER.n += Math.round(M.amt) || 1; powDraw(true); sfxVolt(.75, (M.amt || 1) >= 5); continue; } /* (build 375) the power motes climb the coin ladder */ }
     M.p.addScaledVector(M.v, dt);
     spark(M.p, M.v.clone().multiplyScalar(-.08), .22, M.big ? .55 : .38, Math.random() < .5 ? Math.floor(rand(0, 4)) : 4 + Math.floor(rand(0, 4)), [1.9, .7, 1.6], { drag: 3, spin: rand(-3, 3) });
   }

@@ -125,3 +125,18 @@ Sources (all **CC0**, OpenGameArt):
 - "Electricity sound effects" (a small Tesla generator): https://opengameart.org/content/electricity-sound-effects-0 (spark, continuousspark)
 - "Scrapes" (an object dragged across cinder block): https://opengameart.org/content/scrapes (scrape-1/2)
 - plus explosion_dull / crush from the packs above
+
+## Volts: the casino payout (build 389): `cv_*`, `cv_big_*`, `cv_tally_*`
+| files | when | layers |
+|---|---|---|
+| cv_1..4 | every volt / power mote, still climbing the pentatonic LADDER | a crisp coin clink + a bright bell CHING. It's the same bell in every variant, so the ladder stays in tune |
+| cv_big_1..2 | every 5th in a chain, and a big power mote | the PAYOUT: a coin cascade spills, a drawer clunks, the bell rings twice (the jackpot ring) |
+| cv_tally_1..2 | when a chain of 6+ ends | a KA-CHING: a register-style clunk + its bell over a jingle of coins |
+A register's "cha-ching" is a drawer clunk plus a struck bell, and it's built that way here from real recordings, no synth. VOLT SOUND NEW / OLD on the perf panel brings back the 376 coin ping.
+Sources (all **CC0**, OpenGameArt):
+- "12 coin sound effects" by StarNinjas: https://opengameart.org/content/12-coin-sound-effects (coin.2/6/8/10)
+- "Coin splash": https://opengameart.org/content/coin-splash
+- "Purchasing sound effect" (jingling coins): https://opengameart.org/content/purchasing-sound-effect
+- "Mechanical sounds": https://opengameart.org/content/mechanical-sounds (clank1, lightclunk1/2, mechanical2)
+- "Bell dings / chimes": https://opengameart.org/content/bell-dingschimes (bell_ding1..4)
+- "80 CC0 RPG SFX" (item_coins_04)
