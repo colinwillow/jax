@@ -17,7 +17,7 @@
 // DRAWN: 3 instanced meshes (shell, neon band, head eyes) for every centipede -- 3 draws, materials warmed at spawn, no lights.
 const CEN = { on: true, max: 72, len: 12, hp: 1, headHp: 2, step: [.13, .3], climb: 3, lane: [9, 20], hurtR: .78, push: 9, hitCd: .9, respawn: 6, count: 2, sz: .82,
   cols: [[2.6, .3, 1.7], [.3, 2.2, 2.6]], headCol: [2.8, 2.2, .3], eye: [3.2, .25, .2], blockFam: 'pj2',
-  /* (build 242, his: "a combination of SNAKE and CENTIPEDE") it roams all six faces and EATS -- glowing food on the cube, and the other enemies its head runs into -- and GROWS */
+  /* (build 246, his: "a combination of SNAKE and CENTIPEDE") it roams all six faces and EATS -- glowing food on the cube, and the other enemies its head runs into -- and GROWS */
   cap: 24, food: 10, foodR: 1.15, eatR: 1.35, steer: [3, 7], seek: 14, herR: 9, gulpV: 14 };
 try { const v = localStorage.getItem('jax.centi'); if (v === '0') CEN.on = false; } catch (e) {}
 const centis = []; let cenStarted = false, cenWait = 0, cenHurtT = 0, cenWarm = false, cenId = 1;
@@ -174,7 +174,7 @@ setTimeout(() => {
     feed(ci = 0) { const C = centis[ci]; if (C) C.gulps.push(0); }, food: () => cenFood.map(F => F.w.toArray().map(Math.round)),
     kill(ci = 0, k = 0) { const C = centis[ci]; if (C && C.segs[k]) centiKill(C.segs[k], new THREE.Vector3(), null); }, on: cenSetOn };
 }, 0);
-// ---- (build 242) SNAKE: FOOD + EATING + GROWING. Food = glowing pellets on free surface voxels all over the cube (CEN.food at a time, one
+// ---- (build 246) SNAKE: FOOD + EATING + GROWING. Food = glowing pellets on free surface voxels all over the cube (CEN.food at a time, one
 // instanced draw); she can grab one first (a small power burst) to starve it. Its head also SWALLOWS the other enemies it runs into (wasps, flyers
 // low enough, golems) -- gone, no reward for her. Each meal = a GULP: a bulge runs head -> tail, and at the tail a new segment grows (to CEN.cap).
 // Halves grow on their own, so a split left alive is a real risk.

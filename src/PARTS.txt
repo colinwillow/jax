@@ -11,6 +11,7 @@
 05d_hive
 05e_cubezone
 05f_centipede
+05g_loot
 06_audio_input
 07_player
 08_select

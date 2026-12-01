@@ -219,7 +219,7 @@ const rocketGeo = new THREE.CylinderGeometry(.07, .09, .55, 8); rocketGeo.rotate
 const rocketMat = new THREE.MeshStandardMaterial({ color: 0x4e5a3a, roughness: .6, metalness: .3 });
 const noseGeo = new THREE.ConeGeometry(.09, .22, 8); noseGeo.rotateX(Math.PI / 2); noseGeo.translate(0, 0, .38);
 const noseMat = new THREE.MeshStandardMaterial({ color: 0x8b8f80, roughness: .4, metalness: .6 });
-function fireRocket(from, dir, launch = 1) {
+function fireRocket(from, dir, launch = 1) { lootShot('rpg'); /* (build 246) ammo (05g) */
   const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat));
   m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   rockets.push({ m, v: dir.clone().multiplyScalar(26), age: 0, launch });
@@ -260,7 +260,7 @@ function updateRockets(dt) {
   for (const b of barrels) {
     if (!b.alive || b.fuse < 0) continue;
     b.fuse -= dt;
-    if (b.fuse <= 0) { b.alive = false; scene.remove(b.m); explode(b.pos.clone(), 3.2, 1.35, 1, true);
+    if (b.fuse <= 0) { b.alive = false; scene.remove(b.m); explode(b.pos.clone(), 3.2, 1.35, 1, true); lootRoll(b.pos, 'barrel'); /* (build 246) 05g */
       for (let i = 0; i < 6; i++) spawnDebris(b.pos.x, b.pos.y, b.pos.z, rand(-8, 8), rand(6, 14), rand(-8, 8), i % 2 ? 0xc2311f : 0x3a3a3a, rand(.15, .3), 4, 14); }
   }
 }

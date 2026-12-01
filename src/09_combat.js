@@ -471,9 +471,7 @@ function smashProp(R, push) {
   if (R.id === 'tank') { explode(R.c.clone(), 2.8, 1.2, 1, false, 'plasma'); sfxSet('clang', .7, .7, .85); } // (build 155) a tank goes up in a plasma blast
   for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, 0xd8c4a0, 0x8a7a5a, false, .5, 2);
   sfxSet('imp_wood', .8, .7, .85); sfxSet('stone', .4, .8, 1); shake = Math.max(shake, .1);
-  // THE LOOT: a power orb pops out and hovers -- walk into it
-  const kind = pickOf(Math.random, ['plasma', 'cluster', 'vortex', 'plasma', 'cluster']), g = makeOrb(kind); g.position.copy(R.c).setY(R.st.min.y + .9); scene.add(g);
-  ORBS.push({ g, kind, t: -1, drop: 1 }); sfxSet('pop', .5, 1, 1.2);
+  lootBreak(R); /* (build 246) THE LOOT: a weighted roll (volts / ammo / health / a power orb / a gun) + the break's hit-stop and burst (05g) */
   setTimeout(() => { if (!selecting) { R.alive = true; R.hp = R.id === 'crates' ? 3 : 2; R.g.visible = true; STATIC.push(R.st); } }, 45000); // it comes back in a while
 }
 
@@ -1013,7 +1011,7 @@ function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on &
   for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
-  bullets.push({ m, v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg });
+  bullets.push({ m, v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg }); lootShot(weapon()); /* (build 246) ammo (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
@@ -1039,7 +1037,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (cl) {
     const col = cl.color;
     for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10, cl.fam);
-    const sid = cl.sid, mat = cellSurf(cl); removeCell(cl); collapse(new Set([sid])); markHit([sid]);
+    const sid = cl.sid, mat = cellSurf(cl); lootCell(cl, p.x, p.y, p.z); removeCell(cl); collapse(new Set([sid])); markHit([sid]);
     cellsDirty(); return 'block_' + mat;
   }
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
