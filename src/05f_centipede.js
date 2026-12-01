@@ -65,29 +65,40 @@ function cenSeg(C, head, i) { const s = { C, head, hp: head ? CEN.headHp : CEN.h
   s.G = { centi: s, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .5, h: .95, cy: .47, vel: new THREE.Vector3(), yaw: 0 }; golems.push(s.G); return s; }
 // ---- THE HEAD'S STEP: one voxel move by the rules above; turned = it changed heading (the tell)
 function cenStep(C) {
+  cenOccBuild(C);
   const H = C.trail[0], p = H.p, P = player; let d = H.d.clone(), u = H.u.clone(), turned = false;
   // lost its footing (the block under it was shot out): grab any solid neighbour, else fall toward the field's centre
-  if (!cenS(_cnA.copy(p).sub(u))) { let got = false;
-    for (const a of [d.clone(), d.clone().negate(), C.lane.clone(), C.lane.clone().negate(), u.clone()]) if (cenS(_cnA.copy(p).add(a))) { const nu = a.clone().negate(); if (Math.abs(nu.dot(d)) > .5) d.copy(u); u.copy(nu); got = true; break; }
+  if (!cenB(_cnA.copy(p).sub(u))) { let got = false;
+    for (const a of [d.clone(), d.clone().negate(), C.lane.clone(), C.lane.clone().negate(), u.clone()]) if (cenB(_cnA.copy(p).add(a))) { const nu = a.clone().negate(); if (Math.abs(nu.dot(d)) > .5) d.copy(u); u.copy(nu); got = true; break; }
     if (!got) { gravUp(_cnA.set(p.x + .5, p.y + .5, p.z + .5), u); if (Math.abs(u.dot(d)) > .5) d.crossVectors(u, C.lane).normalize().round(); return cenPush(C, p.clone().sub(u), d, u, false); } }
   // the lane: always perpendicular to d and u; it leans toward her
   C.lane.crossVectors(u, d).round(); if (C.lane.lengthSq() < .5) C.lane.set(0, 0, 0);
   const tgt = cenTarget(C, _cnC.set(p.x + .5, p.y + .5, p.z + .5)); _cnB.subVectors(tgt, _cnC); _cnB.addScaledVector(u, -_cnB.dot(u)); if (C.lane.dot(_cnB) < -1.5) C.lane.negate();
   // SNAKE STEER: every few steps it turns 90 deg toward what it wants (food on another face: toward that edge)
   if (--C.steerN <= 0) { C.steerN = Math.floor(rand(...CEN.steer)); const L = _cnB.length();
-    if (L > 1.5 && d.dot(_cnB) < .35 * L && C.lane.dot(_cnB) > 0) { const q = p.clone().add(C.lane); if (!cenS(q)) { const nd = C.lane.clone(); C.lane.copy(d).negate(); d = nd; turned = true; } } }
-  const laneShift = () => { for (const s of [C.lane.clone(), C.lane.clone().negate()]) { const q = p.clone().add(s); if (!cenS(q) && cenS(_cnA.copy(q).sub(u))) { C.lane.copy(s); return cenPush(C, q, d.clone().negate(), u, true); } } return null; };
+    if (L > 1.5 && d.dot(_cnB) < .35 * L && C.lane.dot(_cnB) > 0) { const q = p.clone().add(C.lane); if (!cenB(q)) { const nd = C.lane.clone(); C.lane.copy(d).negate(); d = nd; turned = true; } } }
+  const laneShift = () => { for (const s of [C.lane.clone(), C.lane.clone().negate()]) { const q = p.clone().add(s); if (!cenB(q) && cenB(_cnA.copy(q).sub(u))) { C.lane.copy(s); return cenPush(C, q, d.clone().negate(), u, true); } } return null; };
   if (--C.laneN <= 0) { C.laneN = Math.floor(rand(...CEN.lane)); const r = laneShift(); if (r) return r; }
   for (let tries = 0; tries < 4; tries++) {
     const fw = _cnA.copy(p).add(d);
-    if (cenS(fw)) { // a wall ahead: climb it (if it is short enough) or shift lane + reverse, the arcade way
-      let hgt = 0; for (let h = 0; h <= CEN.climb && cenS(_cnB.copy(fw).addScaledVector(u, h)); h++) hgt = h + 1;
+    if (cenB(fw)) { // a wall ahead: climb it (if it is short enough) or shift lane + reverse, the arcade way
+      let hgt = 0; for (let h = 0; h <= CEN.climb && cenB(_cnB.copy(fw).addScaledVector(u, h)); h++) hgt = h + 1;
       if (hgt > CEN.climb || Math.random() < .25) { const r = laneShift(); if (r) return r; }
       const nd = u.clone(), nu = d.clone().negate(); d = nd; u = nu; turned = true; continue; } // concave: turn up it, in place
-    if (cenS(_cnB.copy(fw).sub(u))) return cenPush(C, fw.clone(), d, u, turned);   // supported: step on
+    if (cenB(_cnB.copy(fw).sub(u))) return cenPush(C, fw.clone(), d, u, turned);   // supported: step on
     return cenPush(C, fw.clone().sub(u), u.clone().negate(), d, true);              // convex: round the corner (a block's top edge, a cube edge)
   }
-  return cenPush(C, p.clone().add(u), u.clone(), d.clone().negate(), true); }      // boxed in: climb out
+  if (!cenB(_cnA.copy(p).add(u))) return cenPush(C, p.clone().add(u), u.clone(), d.clone().negate(), true); // boxed in: climb out
+  cenReverse(C); return true; } // boxed in by itself too: the tail becomes the head
+// (build 243, his: "is it supposed to be able to go through itself?") SELF-COLLISION, snake-style: every centipede's body is SOLID to every head
+// (cenB = the lattice + the voxels the bodies hold; a vacating tail's node is free). It turns, shifts lane or climbs over a body like a block;
+// boxed in completely it REVERSES -- the tail becomes the head.
+const cenOcc = new Set(); const cenVK = v => v.x + ',' + v.y + ',' + v.z;
+function cenOccBuild(C0) { cenOcc.clear(); for (const C of centis) { if (!C.alive) continue; const n = C.segs.length; for (let i = C === C0 ? 1 : 0; i < n; i++) cenOcc.add(cenVK(C.trail[i].p)); } }
+const cenB = v => cenS(v) || cenOcc.has(cenVK(v));
+function cenReverse(C) { const n = C.segs.length; if (n < 2) { const H = C.trail[0]; H.d.negate(); return; }
+  const old = C.segs[0]; C.trail = C.trail.slice(0, n + 1).reverse().map(x => cenNode(x.p, x.d.clone().negate(), x.u)); C.segs.reverse(); C.f = 1 - C.f;
+  old.head = false; cenHead(C.segs[0]); C.turnT = .4; C.gulps = C.gulps.map(g => n - g); }
 function cenPush(C, p, d, u, turned) { C.trail.unshift(cenNode(p, d, u)); C.trail.length = C.segs.length + 1; if (turned) C.turnT = .25; return turned; }
 // ---- hits
 function centiHurt(s, dmg, push, at) {
@@ -172,6 +183,7 @@ setTimeout(() => {
       return spawnCentipede(at || P.pos.clone().addScaledVector(gravDir(f), 6).addScaledVector(_cnX, .5), n); },
     info: () => centis.map(C => ({ id: C.id, n: C.segs.length, head: C.trail[0].p.toArray(), d: C.trail[0].d.toArray(), u: C.trail[0].u.toArray(), hp: C.segs.map(s => s.hp), gulps: C.gulps.length })),
     feed(ci = 0) { const C = centis[ci]; if (C) C.gulps.push(0); }, food: () => cenFood.map(F => F.w.toArray().map(Math.round)),
+    step(n = 1) { for (let q = 0; q < n; q++) for (const C of [...centis]) if (C.alive) cenStep(C); }, /* (debug) march every head n steps at once */
     kill(ci = 0, k = 0) { const C = centis[ci]; if (C && C.segs[k]) centiKill(C.segs[k], new THREE.Vector3(), null); }, on: cenSetOn };
 }, 0);
 // ---- (build 246) SNAKE: FOOD + EATING + GROWING. Food = glowing pellets on free surface voxels all over the cube (CEN.food at a time, one
