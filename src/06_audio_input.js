@@ -297,7 +297,6 @@ function onUp(e) {
     else if (side === 'R' && weapon() === 'grenade' && nadeShown && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
-    else if (side === 'R' && dt < 220 && p.trav < .35 && loadTapHere()) {} /* (build 375) a right-pad TAP with a world gun in reach = EQUIP (05g), not a jump */
     else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
@@ -404,7 +403,7 @@ function readInput() {
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
     if (g.hit(15) || g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    if (g.hit(4)) LOAD.padTap = true; /* (build 372) LB = equip the world gun in reach (05g) */
+    LOAD.padHold = g.held(4); /* (build 401) LB HELD = the equip hold on the world gun in reach (05g) */
     if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5)) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);

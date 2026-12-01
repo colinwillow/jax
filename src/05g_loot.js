@@ -388,7 +388,7 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
 // Near one (LOAD.near) it gets a GOLD RIM (build 372); TAP (the EQUIP button that appears by the right thumb / G / gamepad LB) for LOAD.holdT s and the ring fills
 // -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
 // once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
-const LOAD = { mode: 'two', slots: ['pistol', null], slideR: 1.6, tap: false, padTap: false, kg: false, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
+const LOAD = { mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
   start: [['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['dual', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]] };
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
@@ -437,17 +437,19 @@ function rimPatch(m, U) { if (!(m.isMeshStandardMaterial || m.isMeshPhysicalMate
 // THE PROMPT AT THE THUMB (build 375, his: "the SAME colour outlines the button in the centre of the stick, to imply 'press here' ... it should show up WHERE
 // YOUR THUMB ALREADY RESTS ... you just tap it"): while a world gun is in reach, a GOLD ring (the gun's outline colour) with that gun's icon sits where the
 // right thumb rests -- the right pad's last touch-down point, or its default spot before the first touch. It takes no touches itself (pointer-events none):
-// a TAP on the right pad (short, no travel) equips instead of jumping (06 onUp -> loadTapHere); swipes keep their verbs. Gamepad: an LB badge on it.
+// a PRESS AND HOLD on the right pad (still, no swipe) fills a gold clock ring round the thumb and equips when full (build 401); swipes keep their verbs. Gamepad: hold LB.
 const eqP = document.createElement('div'); eqP.id = 'equipprompt';
-eqP.style.cssText = 'position:fixed;left:0;top:0;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:42px;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:25;border:3px solid #ffc23a;box-shadow:0 0 16px rgba(255,194,58,.8),inset 0 0 12px rgba(255,194,58,.45);background:rgba(30,20,4,.28)';
-eqP.innerHTML = '<div class="ic" style="width:46px;height:24px;fill:#ffd770;filter:drop-shadow(0 0 4px #ffb000)"></div><span class="pb" style="position:absolute;bottom:-8px;right:-6px;display:none;font:900 10px/16px system-ui;color:#201400;background:#ffc23a;border-radius:8px;padding:0 5px">LB</span>';
-document.body.appendChild(eqP); let eqIcon = '';
-function loadTapHere() { /* (06 onUp, a right-pad tap) true = it equipped, so no jump */ if (!LOAD.near || LOAD.mode !== 'two' || selecting) return false; LOAD.tap = true; return true; }
+eqP.style.cssText = 'position:fixed;left:0;top:0;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:42px;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:25;border:3px solid #ffc23a;background:rgba(30,20,4,.3)';
+/* (build 401, his: "PRESS AND HOLD, with a quick little CLOCK-STYLE RING that fills from empty all the way around, 360 degrees ... an OUTER rim fills around your thumb")
+   the HOLD RING: an SVG circle (r 64 px, well outside a thumb) stroked from 12 o'clock clockwise as the hold fills (stroke-dashoffset; no CSS filters) */
+eqP.innerHTML = '<svg class="hr" width="150" height="150" viewBox="0 0 150 150" style="position:absolute;left:-36px;top:-36px;overflow:visible"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,194,58,.28)" stroke-width="7"/><circle class="hf" cx="75" cy="75" r="64" fill="none" stroke="#ffd34a" stroke-width="9" stroke-linecap="round" transform="rotate(-90 75 75)" stroke-dasharray="402.1" stroke-dashoffset="402.1"/></svg><div class="ic" style="width:46px;height:24px;fill:#ffd770"></div><span class="pb" style="position:absolute;bottom:-8px;right:-6px;display:none;font:900 10px/16px system-ui;color:#201400;background:#ffc23a;border-radius:8px;padding:0 5px">LB</span>';
+document.body.appendChild(eqP); let eqIcon = ''; const eqRing = eqP.querySelector('.hf'), eqIc = eqP.querySelector('.ic'), eqPb = eqP.querySelector('.pb');
 function eqPromptTick(best) { const show = !!best && !selecting; if (eqP.style.display !== (show ? 'flex' : 'none')) eqP.style.display = show ? 'flex' : 'none'; if (!show) return;
   const R = pads.R, x = R.ox > 0 ? R.ox : innerWidth * .8, y = R.oy > 0 ? R.oy : innerHeight * .72; eqP.style.left = x + 'px'; eqP.style.top = y + 'px';
-  const k = .75 + .25 * Math.sin(clock * 7); eqP.style.boxShadow = `0 0 ${10 + 10 * k}px rgba(255,194,58,${.5 + .4 * k}),inset 0 0 12px rgba(255,194,58,.45)`;
-  if (eqIcon !== best.sub) { eqIcon = best.sub; const sv = document.querySelector(`#wswap [data-w="${best.sub}"] svg`); eqP.firstChild.innerHTML = sv ? sv.outerHTML : ''; const s2 = eqP.firstChild.firstChild; if (s2) { s2.style.width = '46px'; s2.style.height = '24px'; s2.style.fill = '#ffd770'; } }
-  const pb = eqP.lastChild, pw = TPS.pad ? '' : 'none'; if (pb.style.display !== pw) pb.style.display = pw; }
+  const u = clamp(LOAD.hold / LOAD.holdT, 0, 1); if (eqP._u !== u) { eqP._u = u; eqRing.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); }
+  eqP.style.borderColor = u > 0 ? '#ffe27a' : '#ffc23a';
+  if (eqIcon !== best.sub) { eqIcon = best.sub; const sv = document.querySelector(`#wswap [data-w="${best.sub}"] svg`); eqIc.innerHTML = sv ? sv.outerHTML : ''; const s2 = eqIc.firstChild; if (s2) { s2.style.width = '46px'; s2.style.height = '24px'; s2.style.fill = '#ffd770'; } }
+  const pw = TPS.pad ? '' : 'none'; if (eqPb.style.display !== pw) eqPb.style.display = pw; }
 // THE OUTLINE (build 375, his: "the outline around the gun should be a little THICKER"): an inverted hull -- each gun mesh drawn again, back faces only,
 // pushed out along its normals by OUTL.w metres in WORLD space (so every gun gets the same thickness whatever its scale), flat gold, pulsing; shown only
 // on the gun in reach (the fresnel rim stays on top of it). One shared material (warmed at boot).
@@ -464,7 +466,11 @@ function loadTick(dt) { rackSync();
   if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } const d = D.m.position.distanceTo(_pfA); if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
   LOAD.near = best;
   eqPromptTick(best);
-  const tap = LOAD.tap || (keys.KeyG && !LOAD.kg) || LOAD.padTap; LOAD.kg = !!keys.KeyG; LOAD.tap = LOAD.padTap = false;
+  /* (build 401) EQUIP = PRESS AND HOLD: the right thumb down and still (no swipe, no travel), G, or gamepad LB -- the ring fills over LOAD.holdT; full = equip;
+     let go early and it drains back fast. A tap is a plain right-pad tap (the jump) again; a swipe cancels and does its own verb */
+  const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < .35 && R.t0 > (LOAD.armT || 0), held = !!best && !selecting && (thumb || keys.KeyG || LOAD.padHold);
+  if (held) { LOAD.hold += dt; if (LOAD.hold >= LOAD.holdT) { LOAD.hold = 0; LOAD.armT = R.id !== null ? R.t0 : LOAD.armT; sfxSet('clang', .35, 1.5, 1.7); loadTake(best); return; } }
+  else LOAD.hold = Math.max(0, LOAD.hold - dt * 4);
   /* (build 372, his: "you should be able to SLIDE through things to pick them up easier") through the whole slide, the nearest world gun within LOAD.slideR
      of her (flat distance) comes to her -- one per slide */
   if (P.slideT > 0 && two && !selecting && !LOAD.slid) { let sb = null, sd = LOAD.slideR; for (const D of drops) { if (D.type !== 'weapon' || D.cool > 0) continue;
@@ -474,7 +480,7 @@ function loadTick(dt) { rackSync();
   OUTL.mat.uniforms.uK.value = 1.3 + .5 * Math.sin(clock * 7); OUTL.mat.uniforms.uOut.value = OUTL.w * (1 + .15 * Math.sin(clock * 7));
   for (const D of drops) if (D.hull) { const on = D === best; if (D.hull[0] && D.hull[0].visible !== on) for (const h of D.hull) h.visible = on; }
   for (const D of drops) if (D.rim) D.rim.uRim.value = D === best ? .6 + .3 * Math.sin(clock * 7) : .1 + .05 * Math.sin(clock * 1.3 + D.t); /* gold in reach, a faint slow rim otherwise */
-  if (best && tap) loadTake(best); }
+}
 function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); LOAD.near = null; eqPromptTick(null); if (D.rim) D.rim.uRim.value = 0; if (D.hull) for (const h of D.hull) h.visible = false; sfxSet('clang', .3, 1.2, 1.4);
   if (PFL.on) gunCatch(D); else { lootTake(D); scene.remove(D.m); } }
 // ---- THE EQUIP CATCH (build 363, his: "they should go as if doing FLIPS, not rotations ... give her a POSE with her arm kinda UP, and the gun goes up and
