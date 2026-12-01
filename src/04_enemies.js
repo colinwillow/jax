@@ -922,13 +922,17 @@ function updateWasps(dt) {
   const P = player; let near = 99, angry = false, diving = wasps.filter(w => w.alive && (w.st === 'wind' || w.st === 'dive')).length;
   for (let i = wasps.length - 1; i >= 0; i--) { const W = wasps[i];
     if (!W.alive) { W.deadT += dt; if (W.deadT > .5) { wasps.splice(i, 1); const h = W.home; setTimeout(() => { if (!selecting) spawnWasp(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, WASP.respawn * 1000); } continue; }
+    if (GF.kind === 'flat') waspStep(W); else { if (!W.homeW) W.homeW = new THREE.Vector3(W.home[0], 0, W.home[1]); enemyFramed(W, () => waspStep(W)); } // (build 239) off the flat world: in the frame of the face under it
+  }
+  buzzTick(near, angry);
+  function waspStep(W) {
     W.t += dt; W.st_t += dt; const r = W.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < 30 && !selecting; near = Math.min(near, Math.hypot(dx, dz, P.pos.y - r.y));
     const gy = groundUnder(r.x, r.z, r.y + 1); let want = new THREE.Vector3(), curl = 0, flapK = 1, face = Math.atan2(dx, dz);
     if (W.st === 'circle') { // orbit her at its own radius + height, weaving
       if (see) { W.ang += dt * .7 * (W.rad < 7.5 ? 1 : -1); const tx = P.pos.x + Math.sin(W.ang) * W.rad, tz = P.pos.z + Math.cos(W.ang) * W.rad;
         want.set(tx - r.x, 0, tz - r.z); if (want.length() > 1) want.setLength(WASP.speed); else want.multiplyScalar(WASP.speed);
         W.cd -= dt; if (W.cd <= 0 && diving < WASP.slots && d < 14) { W.st = 'wind'; W.st_t = 0; diving++; } }
-      else { want.set(W.home[0] - r.x, 0, W.home[1] - r.z); if (want.length() > 1) want.setLength(WASP.speed * .5); }
+      else { const hm = W.homeL || W.home; want.set(hm[0] - r.x, 0, hm[1] - r.z); if (want.length() > 1) want.setLength(WASP.speed * .5); }
       want.y = (Math.max(gy, P.pos.y) + W.alt + Math.sin(W.t * 2.1) * .35 - r.y) * 2.5; }
     else if (W.st === 'wind') { // hangs, curls the stinger under, wings scream -- then commits
       want.set(-dx, 0, -dz).setLength(1.2); want.y = (P.pos.y + W.alt + .6 - r.y) * 2; curl = Math.min(1, W.st_t / WASP.wind); flapK = 1.6; angry = true;
@@ -960,7 +964,6 @@ function updateWasps(dt) {
     for (const m of W.mats) m.emissive.setRGB(W.flash * 7 + wf, W.flash * 7 + wf * .7, W.flash * 7);
     W.G.pos.set(r.x, r.y - .5, r.z);
   }
-  buzzTick(near, angry);
 }
 // POWER OF GREEN (his models/powerups/powerup_green.glb, build 139: "the thing that comes out of him [the Kasa]... make the part with the
 // green inside clear GLASS and put a swirly thing inside"): split in Blender (tools/split_green.py) into body / glass / tassel_L/R.

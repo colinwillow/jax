@@ -177,13 +177,14 @@ function updateFlyers(dt) {
 const _fyP = new THREE.Vector3(), _fyV = new THREE.Vector3(), _fyQ = new THREE.Quaternion(), _fyU = new THREE.Vector3(), _fyY = new THREE.Quaternion(), _fyA = new THREE.Vector3(0, 1, 0);
 function flyIn(Q, ...pts) { _fyQ.copy(GF.Qd); GF.Qd.copy(Q); GF.local = true; for (const v of pts) gfL(v, v); }
 function flyOut(...pts) { for (const v of pts) gfW(v, v); GF.Qd.copy(_fyQ); GF.local = false; }
-function flyFramed(F, fn) { const P = player, r = F.root.position;
+const flyFramed = (F, fn) => enemyFramed(F, fn); // (build 239) the same shim serves every flying enemy (the wasps too)
+function enemyFramed(F, fn) { const P = player, r = F.root.position;
   gravUp(r, _fyU); if (!F.Qf) { F.Qf = snapQ(gravFrame(_fyU, new THREE.Quaternion())); F.Qv = F.Qf.clone(); }
   _gv.set(0, 1, 0).applyQuaternion(F.Qf); if (_fyU.dot(_gv) < .5 && gravSwitchOk(r, _fyU, _gv)) { _gq.setFromUnitVectors(_gv, _fyU); F.Qf.premultiply(_gq); snapQ(F.Qf); }
   _fyP.copy(P.pos); _fyV.copy(P.vel); flyIn(F.Qf, P.pos, r); P.vel.applyQuaternion(_gqi.copy(F.Qf).invert());
   if (F.homeW) { const h = gfL(F.homeW, new THREE.Vector3()); F.homeL = [h.x, h.z]; }
   fn();
   const ring = F.bomb && F.bomb.ring.visible ? F.bomb.ring : null; flyOut(r, F.G.pos, ...(ring ? [ring.position] : []));
-  P.pos.copy(_fyP); P.vel.copy(_fyV);
+  P.pos.copy(_fyP); P.vel.applyQuaternion(F.Qf); // (build 239) her velocity back from its frame -- a hit's push on her is kept
   F.Qv.slerp(F.Qf, 1 - Math.exp(-6 * (P.dtLast || 1 / 60))); F.root.quaternion.copy(F.Qv).multiply(_fyY.setFromAxisAngle(_fyA, F.yaw)); if (ring) ring.quaternion.copy(F.Qf); }
 function bombFramed(B, fn) { const p = B.g.position; flyIn(B.Q, p); const res = fn(); flyOut(p, B.ring.position); B.ring.quaternion.copy(B.Q); return res; }
