@@ -15,16 +15,26 @@
   #stick { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); display: none; pointer-events: none; }
   #knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.5); }
   #help { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 10px); text-align: center; color: rgba(220,240,255,.7); font: 600 11px system-ui, sans-serif; pointer-events: none; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; }
+  #cross::before, #cross::after { content: ''; position: absolute; background: rgba(160,255,255,.85); box-shadow: 0 0 4px #36f4ff; }
+  #cross::before { left: 10px; top: 0; width: 2px; height: 22px; clip-path: polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%); }
+  #cross::after { top: 10px; left: 0; height: 2px; width: 22px; clip-path: polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%); }
+  #fire { position: fixed; right: calc(env(safe-area-inset-right) + 22px); bottom: calc(env(safe-area-inset-bottom) + 34px); width: 84px; height: 84px; border-radius: 50%;
+    border: 2px solid rgba(255,90,200,.75); background: rgba(60,10,50,.45); color: #ffd0f0; font: 900 13px system-ui, sans-serif; letter-spacing: .12em; display: flex; align-items: center; justify-content: center; }
+  #fire.on { background: rgba(255,60,190,.55); }
+  #sw { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translateX(-50%); color: #ffd0f0; font: 900 13px system-ui, sans-serif; letter-spacing: .16em; text-shadow: 0 0 6px #ff3ab0; pointer-events: none; }
+  #powered { position: fixed; left: 0; right: 0; top: 30%; text-align: center; color: #fff; font: 900 44px system-ui, sans-serif; letter-spacing: .3em; text-shadow: 0 0 18px #36f4ff, 0 0 40px #ff3ab0; opacity: 0; transition: opacity .6s; pointer-events: none; }
   #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ff7ad0; font: 800 14px system-ui, sans-serif; letter-spacing: .2em; background: #07040f; }
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
 <div id="load">LOADING THE CUBE…</div>
-<div id="hud">CUBE · BUILD 214 · <span id="face"></span></div>
+<div id="hud">CUBE · BUILD 216 · <span id="face"></span></div>
 <a id="back" href="./index.html">◀ BACK</a>
 <div id="stick"><div id="knob"></div></div>
-<div id="help">left thumb: run · right thumb: drag = look, tap = jump (twice = double) · keys: WASD, arrows, space · gamepad: sticks + A</div>
+<div id="cross"></div><div id="fire">FIRE</div><div id="sw">SWITCHES 0 / 6</div><div id="powered">CUBE POWERED</div>
+<div id="help">left thumb: run · right thumb: drag = look, tap = jump · FIRE: shoot · keys: WASD, arrows, space, F = fire · gamepad: sticks, A, RT = fire</div>
 <script type="module">
 // THE CUBE PLANET, SLICE 1 (his: "a level that's a cube... gravity always pulls toward the face you're on; go over the edge and gravity shifts
 // 90 degrees to the new face, so you can run round the cube forever -- Mario Galaxy, but cubic"). This slice is ONLY the movement + camera:
@@ -37,13 +47,15 @@
 // Faces are painted grids, one colour each, edges glow. Nothing else yet: props, enemies, switches and the cube exploding are later slices.
 // SLICE 2 (his: make the cube a place to PLAY, one face at a time) -- built in steps: (1) HER: the real CYANIDE (her model, glow and clips, as the
 //   main game loads her), a blob shadow; (2) designed neon-block terrain on every face; (3) a switch per face she shoots -- all six = POWERED.
+// CONTROLS (slice 2): FIRE button / F / gamepad RT (or RB) shoots along the camera line (the crosshair; the camera sits over her right shoulder);
+//   drag up past level and the view tilts up to aim high. Debug: CUBE.SW.list.forEach(s => CUBE.lightSwitch(s)) powers the cube.
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 
 const H = 20;                    // the cube's half size (a 40 m cube)
 const MOVE = { run: 7.2, acc: 40, air: 14, grav: 28, jump: 11.6, jumps: 2, upRate: 9, turn: 12 };
-const CAMC = { dist: 7, pitch: .32, h: 1.4, yawRate: 2.6, dragK: .006 };
+const CAMC = { dist: 7, pitch: .32, h: 1.4, side: .7, yawRate: 2.6, dragK: .006 };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
@@ -103,11 +115,18 @@ function stripRootXZ(c) { for (const t of c.tracks) { if (!/Hips\.position$/.tes
   for (const ax of [0, 2]) { const a = v[ax]; for (let i = 0; i < n; i++) v[i * 3 + ax] = a; } } return c; }
 let mixer = null; const act = {}, ONCE = ['jump', 'flip', 'land'];
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
+// HER PISTOL (his models/guns/pistol.glb with the weapons texture, as src/09_combat.js): authored in weapon_root_right's frame, barrel along -X
+const gun = new THREE.Group(), MUZZLE = new THREE.Vector3(-.245, .09, 0);
+{ const tex = new THREE.TextureLoader().load('./textures/weapons_01.webp'); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .55, metalness: .25 }); glowPatch(mat, { kC: 2.4, vC: .62, kM: 2.0, vM: .86, kP: 0 });
+  new GLTFLoader().setDRACOLoader(draco).load('./models/guns/pistol.glb', g => { g.scene.traverse(o => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } }); gun.add(g.scene); }); }
 new GLTFLoader().setDRACOLoader(draco).load(HER[herId].file, g => {
   const m = g.scene; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; for (const mt of [].concat(o.material)) glowPatch(mt, HER[herId].glow); } }); root.add(m);
   mixer = new THREE.AnimationMixer(m);
-  for (const k of ['idle', 'run_f', 'jump', 'fall', 'flip', 'land']) { const c = g.animations.find(a => a.name === k); if (!c) { console.warn('cube: missing clip', k); continue; }
+  for (const k of ['idle', 'run_f', 'p_idle', 'p_run', 'jump', 'fall', 'flip', 'land']) { const c = g.animations.find(a => a.name === k); if (!c) { console.warn('cube: missing clip', k); continue; }
     const a = mixer.clipAction(stripRootXZ(c)); if (ONCE.includes(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); act[k] = a; }
+  m.traverse(o => { if (o.isBone && /weapon_root_right$/.test(o.name)) o.add(gun); });   // the pistol in her right hand
+  if (herId === 'cyber2') gun.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);  // (the suit's weapon bone is rolled 180 deg: src/07_player.js wRoll)
   document.getElementById('load').remove();
 }, undefined, e => { document.getElementById('load').textContent = 'could not load her: ' + e.message; });
 // her BLOB SHADOW: a soft dark disc on the ground under her (along her gravity), smaller and fainter the higher she is -- reads her height for jumps
@@ -207,6 +226,7 @@ function playground(F, f) { const rot = f % 4, flip = f >= 3 ? -1 : 1;
   B(-12, -29, 8, 8, 3, { hazard: 1 });              // platform A: 1.5 m, hazard-striped rim
   B(2, -29, 8, 8, 4, {});                           // platform B: 2 m, past a 3 m (6 cell) gap
   B(4, -21, 6, 6, 9, { roof: 1, glass: 1 });        // the TOWER: 4.5 m, glass walls, a yellow roof -- next to platform B
+  { const [a, b, w, d] = T(4, -21, 6, 6); F.sw = new THREE.Vector3((a + w / 2) * CELL, 9 * CELL + 1.9, (b + d / 2) * CELL); }   // its SWITCH floats over the roof
   // low walls across the open ground (1 m) and a longer glass-topped wall
   B(-20, -6, 16, 1, 2, {}); B(6, 4, 1, 14, 2, {}); B(-14, 12, 12, 1, 2, {}); B(14, -8, 10, 1, 2, {});
   B(-28, 20, 1, 10, 3, { glass: 1 });               // a 1.5 m wall to run round or double-jump
@@ -247,11 +267,92 @@ function moveCollide(F, dt) { const L = { x: P.pos.dot(F.tx), y: P.pos.dot(F.n) 
   P.vel.copy(F.tx).multiplyScalar(V.x).addScaledVector(F.n, V.y).addScaledVector(F.tz, V.z);
   return { ground, feet: L.y, below: groundBelow(F, L.x, L.y + .01, L.z) }; }
 
+// ---- SOUND (slice 2): tiny WebAudio synths -- the shot, the switch chime, the POWERED swell. The context wakes on her first touch / key.
+let AC = null; const wake = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} };
+addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+function tone(f, t0, dur, type = 'sine', vol = .2, f1 = f) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0;
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .05); }
+const SND = { shot: () => { tone(900, 0, .09, 'square', .06, 160); tone(140, 0, .12, 'sine', .14, 50); },
+  chime: k => { const r = 523.25 * Math.pow(2, [0, 2, 4, 7, 9, 12][k % 6] / 12); tone(r, 0, .9, 'sine', .2); tone(r * 1.5, .08, .9, 'sine', .12); tone(r * 2, .16, 1.2, 'triangle', .08); },
+  power: () => { [261.6, 329.6, 392, 523.3, 659.3, 784].forEach((f, i) => tone(f, i * .09, 3.2, i % 2 ? 'triangle' : 'sine', .12)); tone(55, 0, 3.5, 'sawtooth', .1, 40); tone(110, 0, 2.5, 'sine', .2, 220); } };
+
+// ---- THE SWITCHES (slice 2): one per face, a glowing target floating over its tower -- a slow-turning diamond in a ring. She SHOOTS it: it
+// lights in the face's colour with a chime, and that face's EDGES light (four glow bars just inside the face's rim). All six lit = the cube is
+// POWERED (the hook for slice 3: the explosion + the flight to the next cube).
+const SW = { lit: 0, list: [], powered: false, powerT: 0 };
+const ringG = new THREE.TorusGeometry(.85, .07, 8, 40), coreG = new THREE.OctahedronGeometry(.45), hitG = new THREE.SphereGeometry(1.05, 12, 8), poleG = new THREE.CylinderGeometry(.04, .04, 1.4, 6);
+const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+const OFF = new THREE.Color(1.6, .25, .2);   // an unlit switch: a hot red target
+FR.forEach((F, f) => { const col = new THREE.Color(FACES[f].col);
+  const g = new THREE.Group(); g.position.copy(F.n).multiplyScalar(H).addScaledVector(F.tx, F.sw.x).addScaledVector(F.n, F.sw.y).addScaledVector(F.tz, F.sw.z);
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.tx, F.n, F.tz)); scene.add(g);
+  const spin = new THREE.Group(); g.add(spin);
+  const ringM = new THREE.MeshBasicMaterial({ color: OFF.clone(), toneMapped: false }), coreM = new THREE.MeshBasicMaterial({ color: OFF.clone().multiplyScalar(.7), toneMapped: false });
+  const ring = new THREE.Mesh(ringG, ringM); ring.rotation.x = Math.PI / 2; spin.add(ring); const ring2 = new THREE.Mesh(ringG, ringM); spin.add(ring2);
+  const core = new THREE.Mesh(coreG, coreM); spin.add(core);
+  const pole = new THREE.Mesh(poleG, new THREE.MeshBasicMaterial({ color: 0x334455 })); pole.position.y = -1.2; g.add(pole);
+  const hit = new THREE.Mesh(hitG, hitMat); hit.userData.sw = f; g.add(hit);
+  // that face's edge bars: just inside its rim, raised a hair; dim in the face's colour until lit
+  const barM = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(.12), toneMapped: false }), bars = new THREE.Group();
+  bars.position.copy(F.n).multiplyScalar(H + .03); bars.quaternion.copy(g.quaternion);
+  for (const [x, z, w, d] of [[0, H - .2, 2 * H - .4, .22], [0, -H + .2, 2 * H - .4, .22], [H - .2, 0, .22, 2 * H - .4], [-H + .2, 0, .22, 2 * H - .4]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, .06, d), barM); b.position.set(x, 0, z); bars.add(b); }
+  scene.add(bars);
+  SW.list.push({ f, g, spin, ring, ring2, core, ringM, coreM, barM, hit, col, lit: false, t: 0 }); });
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+// the POWERED glow: a huge soft halo drawn first (behind everything), the cube's paint and edges brightening
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(.25, .9, 1.3), transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+halo.scale.setScalar(130); halo.renderOrder = -10; scene.add(halo);
+function lightSwitch(s) { if (s.lit) return; s.lit = true; s.t = 0; SW.lit++;
+  s.ringM.color.copy(s.col).multiplyScalar(2.6); s.coreM.color.setRGB(2.4, 2.4, 2.4); s.barM.color.copy(s.col).multiplyScalar(3);
+  SND.chime(SW.lit - 1); burst(s.g.getWorldPosition(new THREE.Vector3()), s.col, 26, 7);
+  document.getElementById('sw').textContent = SW.lit === 6 ? 'ALL SWITCHES LIT' : `SWITCHES ${SW.lit} / 6`;
+  if (SW.lit === 6) { SW.powered = true; SW.powerT = 0; SND.power(); document.getElementById('powered').style.opacity = 1; setTimeout(() => document.getElementById('powered').style.opacity = 0, 3500); window.CUBE_POWERED = true; } }
+function tickSwitches(dt) { const now = performance.now() / 1000;
+  for (const s of SW.list) { s.spin.rotation.y += dt * (s.lit ? 2.4 : .9); s.ring2.rotation.x = Math.sin(now * 1.3 + s.f) * .6; s.g.children[0].position.y = Math.sin(now * 2 + s.f) * .12;
+    if (s.lit) { s.t += dt; const k = 1 + 2 * Math.exp(-s.t * 3); s.core.scale.setScalar(k); }
+    else s.coreM.color.copy(OFF).multiplyScalar(.5 + .4 * Math.sin(now * 5 + s.f)); }   // unlit: a slow red pulse -- shoot me
+  if (SW.powered) { SW.powerT += dt; const t = SW.powerT, k = Math.min(1, t / 1.5);
+    halo.material.opacity = k * (.4 + .1 * Math.sin(t * 3)); cube.material.forEach(m => m.emissiveIntensity = .06 + k * (.35 + .1 * Math.sin(t * 4)));
+    edges.material.color.setRGB(.6 + k * 2, 2.2 + k * 1.2, 2.6 + k); }
+  for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.t += dt; p.m.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - 2.5 * dt);
+    p.m.material.opacity = Math.max(0, 1 - p.t / p.life); p.m.scale.setScalar(p.s * (1 - p.t / p.life * .6)); if (p.t > p.life) { scene.remove(p.m); p.m.material.dispose(); sparks.splice(i, 1); } } }
+// sparks: little additive glow sprites (impacts, a switch's burst, the muzzle)
+const sparks = [];
+function spark(at, v, col, s, life) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col.clone().multiplyScalar(2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  m.position.copy(at); m.scale.setScalar(s); scene.add(m); sparks.push({ m, v, t: 0, life, s }); }
+function burst(at, col, n, sp) { for (let i = 0; i < n; i++) spark(at, new THREE.Vector3().randomDirection().multiplyScalar(sp * (.3 + Math.random() * .7)), col, .35 + Math.random() * .3, .5 + Math.random() * .4); }
+
+// ---- THE PISTOL'S SHOT: along the CAMERA LINE (the crosshair at the screen's centre): a ray from the camera (from just past her) finds the first
+// thing it meets -- a switch, a block, the cube -- and a tracer runs from her muzzle to that point.
+const SHOT = { cd: .17, range: 140, assist: 5 * Math.PI / 180 }, ray = new THREE.Raycaster(), tracers = [];
+const tracerM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.6, 3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+const tracerG = new THREE.CylinderGeometry(.03, .03, 1, 5).translate(0, .5, 0).rotateX(Math.PI / 2);   // unit length along +Z
+let shotCd = 0;
+function shoot(dt) { shotCd -= dt;
+  for (let i = tracers.length - 1; i >= 0; i--) { const t = tracers[i]; t.t += dt; t.m.material.opacity = Math.max(0, 1 - t.t / .09); if (t.t > .09) { scene.remove(t.m); t.m.material.dispose(); tracers.splice(i, 1); } }
+  if (!inp.fire || shotCd > 0) return; shotCd = SHOT.cd; P.aimT = .5;
+  camera.updateMatrixWorld(); const dir = camera.getWorldDirection(new THREE.Vector3()), from = camera.position.clone();
+  ray.set(from, dir); ray.near = from.distanceTo(P.pos) + .4; ray.far = SHOT.range;
+  const targets = [...SW.list.map(s => s.hit), ...faceGroups.flatMap(g => g.children), cube];
+  let h = ray.intersectObjects(targets, false)[0];
+  // AIM ASSIST (as the game's pistol): an unlit switch within SHOT.assist of the crosshair line, and not behind what the ray hit first, is hit
+  for (const s of SW.list) { if (s.lit) continue; const to = s.g.getWorldPosition(new THREE.Vector3()).sub(from), d = to.length();
+    if (d < ray.near || d > SHOT.range || to.angleTo(dir) > SHOT.assist || (h && h.distance < d - 1.2)) continue;
+    if (!h || h.object.userData.sw === undefined) h = { point: from.clone().add(to), distance: d, object: s.hit }; }
+  const end = h ? h.point : from.clone().addScaledVector(dir, SHOT.range);
+  const mz = gun.children.length ? gun.localToWorld(MUZZLE.clone()) : P.pos.clone().addScaledVector(P.up, 1.3);
+  const len = mz.distanceTo(end), tr = new THREE.Mesh(tracerG, tracerM.clone()); tr.position.copy(mz); tr.lookAt(end); tr.scale.set(1, 1, len); scene.add(tr); tracers.push({ m: tr, t: 0 });
+  spark(mz, new THREE.Vector3(), new THREE.Color(1, .8, .5), .6, .07); SND.shot();
+  if (h) { const sw = h.object.userData.sw; if (sw !== undefined) lightSwitch(SW.list[sw]); else burst(h.point, new THREE.Color(.4, 1, 1.2), 6, 3); } }
+
 // ---- input: touch (left = stick, right = look / tap jump), keys, gamepad
 const inp = { mx: 0, my: 0, look: 0, lookY: 0, jump: false };
 const stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
 const T = { L: null, R: null };
-addEventListener('pointerdown', e => { if (e.target.id === 'back') return; e.preventDefault();
+addEventListener('pointerdown', e => { if (e.target.id === 'back' || e.target.id === 'fire') return; e.preventDefault();
   if (e.clientX < innerWidth / 2 && !T.L) { T.L = { id: e.pointerId, x: e.clientX, y: e.clientY }; stickEl.style.display = 'block'; stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; }
   else if (!T.R) T.R = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 }; }, { passive: false });
 addEventListener('pointermove', e => {
@@ -264,6 +365,10 @@ const up = e => { if (T.L && e.pointerId === T.L.id) { T.L = null; inp.mx = inp.
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
 const keys = {}; addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') inp.jump = true; }); addEventListener('keyup', e => { keys[e.code] = false; });
 let padA = false;
+const fireEl = document.getElementById('fire'); inp.fire = false;
+fireEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); inp.fireTouch = e.pointerId; fireEl.classList.add('on'); });
+const fireUp = e => { if (e.pointerId === inp.fireTouch) { inp.fireTouch = null; fireEl.classList.remove('on'); } };
+addEventListener('pointerup', fireUp); addEventListener('pointercancel', fireUp);
 function readInput(dt) { let mx = inp.mx, my = inp.my;
   if (keys.KeyW) my = 1; if (keys.KeyS) my = -1; if (keys.KeyA) mx = -1; if (keys.KeyD) mx = 1;
   let look = inp.look, lookY = inp.lookY; inp.look = inp.lookY = 0;
@@ -271,7 +376,9 @@ function readInput(dt) { let mx = inp.mx, my = inp.my;
   const g = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
   if (g) { const ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < .15 ? 0 : v; };
     if (Math.hypot(ax(0), ax(1)) > 0) { mx = ax(0); my = -ax(1); } look += ax(2) * CAMC.yawRate * dt; lookY += ax(3) * dt;
-    const a = !!(g.buttons[0] && g.buttons[0].pressed); if (a && !padA) inp.jump = true; padA = a; }
+    const a = !!(g.buttons[0] && g.buttons[0].pressed); if (a && !padA) inp.jump = true; padA = a;
+    inp.padFire = !!((g.buttons[7] && g.buttons[7].value > .4) || (g.buttons[5] && g.buttons[5].pressed)); }
+  inp.fire = inp.fireTouch != null || !!keys.KeyF || !!inp.padFire;
   const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; } return { mx, my, look, lookY }; }
 
 // ---- the gravity
@@ -289,12 +396,13 @@ function step(dt) {
   _q.setFromUnitVectors(oldUp, P.up); camF.applyQuaternion(_q); P.head.applyQuaternion(_q); P.vel.applyQuaternion(_q);
   tangent(camF, P.up).normalize(); tangent(P.head, P.up).normalize();
   // the camera's look: yaw about her up, pitch clamped
-  camF.applyAxisAngle(P.up, -I.look).normalize(); camPitch = THREE.MathUtils.clamp(camPitch + I.lookY, -.35, 1.1);
+  camF.applyAxisAngle(P.up, -I.look).normalize(); camPitch = THREE.MathUtils.clamp(camPitch + I.lookY, -1, 1.1);
   // move: the wish on her tangent plane, from the camera
-  const camR = _b.crossVectors(camF, P.up).normalize(), wish = new THREE.Vector3().addScaledVector(camF, I.my).addScaledVector(camR, I.mx);
+  const camR = new THREE.Vector3().crossVectors(camF, P.up).normalize(), wish = new THREE.Vector3().addScaledVector(camF, I.my).addScaledVector(camR, I.mx);
   const vn = P.vel.dot(P.n), vt = tangent(P.vel.clone(), P.n), want = wish.clone().multiplyScalar(MOVE.run);
   const acc = (P.grounded ? MOVE.acc : MOVE.air) * dt, d = want.sub(vt), dl = d.length(); if (dl > acc) d.multiplyScalar(acc / dl); vt.add(d);
-  if (wish.lengthSq() > .01) { P.head.lerp(wish.clone().normalize(), 1 - Math.exp(-MOVE.turn * dt)); tangent(P.head, P.up).normalize(); }
+  if (P.aimT > 0) { P.aimT -= dt; P.head.lerp(camF, 1 - Math.exp(-22 * dt)); tangent(P.head, P.up).normalize(); }   // shooting: she turns to the camera line
+  else if (wish.lengthSq() > .01) { P.head.lerp(wish.clone().normalize(), 1 - Math.exp(-MOVE.turn * dt)); tangent(P.head, P.up).normalize(); }
   // jump (double), gravity
   let vy = vn; if (inp.jump && P.jumps < MOVE.jumps) { vy = MOVE.jump; P.jumps++; P.grounded = false; P.landT = 9;
     if (P.jumps === 2 && act.flip) { act.flip.reset(); P.flipT = 0; } else if (act.jump) { act.jump.reset(); P.flipT = 9; } }
@@ -310,24 +418,28 @@ function step(dt) {
   { const h = Math.max(0, C.feet - C.below); blob.position.copy(P.pos).addScaledVector(P.n, -h + .02); blob.quaternion.setFromUnitVectors(_Z, P.n);
     blob.scale.setScalar(Math.max(.35, 1 - h * .08)); blob.material.opacity = Math.max(0, 1 - h * .1); }
   // animation weights
-  if (mixer) { const sp = vt.length(), air = !P.grounded, run = air ? 0 : Math.min(1, sp / 2), W = { idle: air ? 0 : 1 - run, run_f: run, jump: air && vy > 0 ? 1 : 0, fall: air && vy <= 0 ? 1 : 0, flip: 0, land: 0 };
+  if (mixer) { const sp = vt.length(), air = !P.grounded, run = air ? 0 : Math.min(1, sp / 2), W = { p_idle: air ? 0 : 1 - run, p_run: run, jump: air && vy > 0 ? 1 : 0, fall: air && vy <= 0 ? 1 : 0, flip: 0, land: 0 };
     if (P.flipT !== undefined && P.flipT < .7 && air) { W.flip = 1; W.jump = W.fall = 0; P.flipT += dt; }
-    if (P.landT !== undefined && P.landT < .28 && !air && run < .5) { W.land = 1; W.idle = W.run_f = 0; P.landT += dt; }
+    if (P.landT !== undefined && P.landT < .28 && !air && run < .5) { W.land = 1; W.p_idle = W.p_run = 0; P.landT += dt; }
     for (const k in act) { const a = act[k], w = a.getEffectiveWeight(); a.setEffectiveWeight(w + ((W[k] || 0) - w) * (1 - Math.exp(-14 * dt))); }
-    if (act.run_f) act.run_f.timeScale = .7 + Math.min(1, sp / MOVE.run) * .45; mixer.update(dt); }
+    if (act.p_run) act.p_run.timeScale = .7 + Math.min(1, sp / MOVE.run) * .45; mixer.update(dt); }
   // the camera: behind her, in her up frame
-  const tgt = P.pos.clone().addScaledVector(P.up, CAMC.h);
-  const cp = tgt.clone().addScaledVector(camF, -CAMC.dist * Math.cos(camPitch)).addScaledVector(P.up, CAMC.dist * Math.sin(camPitch));
-  camera.position.lerp(cp, 1 - Math.exp(-14 * dt)); camera.up.copy(P.up); camera.lookAt(tgt.clone().addScaledVector(camF, 2));
+  const tgt = P.pos.clone().addScaledVector(P.up, CAMC.h).addScaledVector(camR, CAMC.side);
+  // (slice 2) looking UP past level the camera stops sinking (it would go under the face) and the look itself tilts up: she can aim at the switches
+  const pp = Math.max(camPitch, .06), lookUp = Math.max(0, .06 - camPitch);   // radians the view tilts up
+  const cp = tgt.clone().addScaledVector(camF, -CAMC.dist * Math.cos(pp)).addScaledVector(P.up, CAMC.dist * Math.sin(pp));
+  camera.position.lerp(cp, 1 - Math.exp(-14 * dt)); camera.up.copy(P.up);
+  { const vd = tgt.clone().addScaledVector(camF, 2).sub(camera.position).normalize().applyAxisAngle(camR, lookUp); camera.lookAt(camera.position.clone().add(vd)); }
   // the light follows her up (every face is lit like a ground in daylight, a little from behind-left)
   sun.position.copy(P.pos).addScaledVector(P.up, 40).addScaledVector(camR, -18).addScaledVector(camF, -10); sun.target.position.copy(P.pos); sun.target.updateMatrixWorld();
+  shoot(dt); tickSwitches(dt);
   for (const m of far) { m.rotation.x += m.userData.spin.x * dt; m.rotation.y += m.userData.spin.y * dt; }
 }
 document.getElementById('face').textContent = FACES[2].name + ' FACE';
 camera.position.set(0, H + 4, -7);
 let last = performance.now();
 renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; PJU.uGT.value = t / 1000; /* (slice 2) the first frame can come with t < last: a negative dt made her position NaN (a black screen) */ step(dt); renderer.render(scene, camera); });
-window.CUBE = { P, camF, inp, keys, faceOf, FR, solid, CAMC };
+window.CUBE = { P, camF, inp, keys, faceOf, FR, solid, CAMC, SW, lightSwitch, cam: v => camPitch = v };
 </script>
 </body>
 </html>
