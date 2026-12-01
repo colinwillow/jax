@@ -789,30 +789,46 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 }
 // UP / DOWN ONLY (his, build 58: "I don't want any auto aim" -- it turned shots left / right; build 59: the rockets still went over their
 // heads): a golem straight ahead (inside PISTOL.assist) tilts the shot to its chest; the heading is always exactly where she faces
+// AIM ASSIST MUST SEE IT (his, on the cube: "there are enemies LOWER than me on the other side of the cube, so she auto-aims down at them and my bullets
+// go into the ground"): a candidate counts only with a clear LINE OF SIGHT from the muzzle (no block, set piece or the cube's BODY between), not more than
+// ASSIST.below rad under her (local) horizon, and only when the level shot itself does not meet something solid first (a breakable block / box in front
+// of her wins: no assist then). All tests in the WORLD (wSolid), the candidates mapped from her frame with gfW.
+const ASSIST = { below: .3, step: .35, near: .8 };
+function wSolid(p) { const l = GF.local; GF.local = false; try {
+  if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
+  if (GF.kind === 'flat' && p.y <= 0) return true; if (cellAt(p.x, p.y, p.z)) return true;
+  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
+const _ls = new THREE.Vector3();
+function losClear(a, b) { const d = a.distanceTo(b) - ASSIST.near; for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
+function rayHitD(a, dir, maxD) { for (let t = .3; t < maxD; t += ASSIST.step) { _ls.copy(a).addScaledVector(dir, t); if (wSolid(_ls)) return t; } return Infinity; }
 function aimY(from, dir) {
   if (GF.local) { const lf = gfL(from, new THREE.Vector3()), ld = dir.clone().applyQuaternion(_gqi.copy(GF.Qd).invert()); aimYL(lf, ld); dir.copy(ld).applyQuaternion(GF.Qd); return; } // (build 238) her frame
   const P = player; let best = null, bd = Infinity;
+  const wall = rayHitD(from, dir, PISTOL.assistR); /* the level shot meets something solid first: that wins */
+  const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(from, _v.set(pos.x, y, pos.z));
   for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
+    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : .75), d)) { bd = d + off * 8; best = G; } }
   // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
   let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
   for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
+    if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
   if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 function aimYL(from, dir) { // (build 238) aimY in her local frame: every target's position mapped in (gfL)
   const _lp = o => gfL(o.pos, new THREE.Vector3());
   const P = player; let best = null, bd = Infinity;
+  const fW = gfW(from, new THREE.Vector3()), dW = dir.clone().applyQuaternion(GF.Qd), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first -> no assist */
+  const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(fW, gfW(_v.set(pos.x, y, pos.z), new THREE.Vector3())); /* not under her horizon, in clear view */
   for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const G = { pos: _lp(G0), robot: G0.robot }; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = G; } }
+    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : .75), d)) { bd = d + off * 8; best = G; } }
   // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
   let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : .75) : 0; // (build 110) the robot: its chest + arms, where things break
   for (const b0 of barrels) { if (!b0.alive) continue; const b = { pos: _lp(b0) }; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd) { bd = d + off * 8; best = b; ty = b.pos.y; } }
+    if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
   if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 let pisHome = null;
@@ -1000,7 +1016,7 @@ function impactFx(p, dir, what) {
 //    is the target (TPS.tgt); nothing = 90 m out.
 //  * tpsSnap: the moment she fires she turns to face it at once (no slow turn), and every bullet / rocket flies from the muzzle STRAIGHT AT IT.
 //  * tpsPitch: her spine bends (split over Spine, Spine1, Spine2) by the target's elevation from her chest, so she aims up / down.
-const _tr = new THREE.Vector3(), _td = new THREE.Vector3();
+const _tr = new THREE.Vector3(), _td = new THREE.Vector3(), _tw = new THREE.Vector3(), _tw2 = new THREE.Vector3(), _tu = new THREE.Vector3();
 // (build fix, his: "as soon as I start aiming down she turns to the right ... if I aim a little bit left she actually looks back toward the camera")
 // aiming down, the ray hit the ground BETWEEN the camera and her, and tpsSnap turned her to face that point (behind / beside her). Now the march
 // starts past her body: d0 = her distance ALONG the ray (a dot product), so the target is always in front of her; and tpsYaw (her body's heading)
@@ -1012,7 +1028,8 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
   for (let d = d0; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
     if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
     if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr)) { T.copy(_tr); return T; }
-    for (const G of golems) if (G.alive && Math.hypot(_tr.x - G.pos.x, _tr.z - G.pos.z) < (G.r || .6) && _tr.y > G.pos.y && _tr.y < G.pos.y + (G.h || 1.6)) { T.copy(_tr); return T; } }
+    { const w = GF.local ? gfW(_tr, _tw) : _tr; /* (cube) the golems live in the world */ if (GF.kind === 'cube' && GF.local && wSolid(w)) { T.copy(_tr); return T; }
+      for (const G of golems) if (G.alive && w.distanceTo(_tw2.copy(G.pos).addScaledVector(GF.kind === 'flat' ? _tu.set(0, 1, 0) : gravUp(G.pos, _tu), (G.h || 1.6) * .5)) < Math.max(G.r || .6, (G.h || 1.6) * .55)) { T.copy(_tr); return T; } } }
   return T.copy(_tr); }
 function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
 function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
@@ -1022,7 +1039,7 @@ function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on &
   for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
-  bullets.push({ m, v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg }); lootShot(weapon(), bullets[bullets.length - 1], GN); /* (build 246) ammo + (247) the bullet power-ups (05g) */
+  bullets.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg }); lootShot(weapon(), bullets[bullets.length - 1], GN); /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
@@ -1047,6 +1064,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   { const R = propAt(p); if (R) { hurtProp(R, dmg, dir); return 'block_wood'; } }
   { const vh = voxShot(p, dir); if (vh) return vh; } /* (build 250) the voxel sandbox (02b) */
   if (p.y <= 0) return 'ground';
+  if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'ground'; } /* the cube's body takes the shot (an impact you see) */
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
     const col = cl.color;
@@ -1058,14 +1076,19 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .6 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
   return false;
 }
-function updateBullets(dt) {
+// THE STREAK (his: "the bullets look like they don't come out of the gun, they just disappear"): a shot that meets something in its first frames
+// (so its tracer was never drawn) leaves a thin bright line from the muzzle to the hit, fading over STREAK.t s.
+const STREAK = { t: .08, list: [] }, streakGeo = new THREE.BoxGeometry(.02, .02, 1); streakGeo.translate(0, 0, .5);
+function streak(a, b) { const L = a.distanceTo(b); if (L < .05) return; const m = new THREE.Mesh(streakGeo, bulMat.clone()); m.position.copy(a); m.lookAt(b); m.scale.set(1, 1, L); scene.add(m); STREAK.list.push({ m, t: STREAK.t }); }
+function streakTick(dt) { for (let i = STREAK.list.length - 1; i >= 0; i--) { const S = STREAK.list[i]; S.t -= dt; S.m.material.opacity = .95 * Math.max(0, S.t / STREAK.t); if (S.t <= 0) { scene.remove(S.m); S.m.material.dispose(); STREAK.list.splice(i, 1); } } }
+function updateBullets(dt) { streakTick(dt);
   ehitSweep(); ehitTick(dt); if (window.JAX && !window.JAX.enemyHitFx) Object.assign(window.JAX, { enemyHitFx, fireBullet, EHIT }); // (build 180) the hit feel + its debug handles
   for (let i = bullets.length - 1; i >= 0; i--) {
     const U = bullets[i]; U.age += dt;
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir, U.dmg); }
-    if (hit) { U.m.position.sub(_step); impactFx(U.m.position, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
+    if (hit) { U.m.position.sub(_step); impactFx(U.m.position, dir, hit); if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit || U.age > PISTOL.life) { scene.remove(U.m); bullets.splice(i, 1); }
   }
 }
