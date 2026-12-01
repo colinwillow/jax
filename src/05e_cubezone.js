@@ -11,8 +11,8 @@
 //     collapse rule reads world down, which on a side face is sideways).
 //   * THE SWITCHES: one per face, a red target over its tower. Shoot it: it lights in the face's colour, that face's rims light; all six = CUBE
 //     POWERED (a halo, a swell, the banner) -- the hook for the next slice (the cube explodes, she flies to the next one).
-//   * FLYERS patrol the top face.
-// Known for later: the PJ paint's "top" course + collars read world up (right on the top face only); flyers hold world altitude (top face only).
+//   * FLYERS start over the top face and follow her round the cube (each flies in the frame of the face under it: 04b flyFramed, build 231).
+// Known for later: the PJ paint's "top" course + collars read world up (right on the top face only).
 const CZ = { on: /[?&]zone=cube\b/.test(location.search), c: new THREE.Vector3(0, 300, 0), h: 20, built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
 const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0' }, { n: [-1, 0, 0], col: '#36f4ff' }, { n: [0, 1, 0], col: '#9a5cff' }, { n: [0, -1, 0], col: '#ffb030' }, { n: [0, 0, 1], col: '#7dff5a' }, { n: [0, 0, -1], col: '#ff6a5a' }];
 // each face's frame: x = tx, y = the face normal, z = tz (right-handed), so a face's playground is written once in (i, j, k) cells
@@ -83,8 +83,10 @@ function cubeZoneBuild() { if (!CZ.on) return; if (!CZ.built) { CZ.built = true;
 function cubeZoneEnter() { if (!CZ.on) return; const P = player;
   P.pos.copy(CZ.c).add(new THREE.Vector3(-4, CZ.h, 2)); P.vel.set(0, 0, 0); P.yaw = Math.PI;
   gravSet('cube', { c: CZ.c, h: CZ.h }, P.pos); camLook.set(P.pos.x, P.pos.y + 1, P.pos.z); camPos.copy(camLook);
-  for (let q = 0; q < CZ.flyers; q++) { const a = q / CZ.flyers * 6.283, x = CZ.c.x + Math.sin(a) * 9, z = CZ.c.z + Math.cos(a) * 9; czFlyer(x, z, 0); } }
-function czFlyer(x, z, n) { const F = spawnFlyer(x, z, [x, z]); if (F) { F.root.position.y = CZ.c.y + CZ.h + F.alt; F.G.pos.y = F.root.position.y; } else if (n < 40) setTimeout(() => czFlyer(x, z, n + 1), 250); } // (the flyer model may still be loading)
+  for (let q = 0; q < CZ.flyers; q++) { const a = q / CZ.flyers * 6.283, x = CZ.c.x + Math.sin(a) * 9, z = CZ.c.z + Math.cos(a) * 9; czFlyer(x, z); } }
+function czFlyer(x, z) { const h = [x, z]; h.cz = 1; spawnFlyer(x, z, h); czFlyFix(h, 0); }   // (the model may still be loading: spawnFlyer queues it)
+function czFlyFix(h, n) { const F = flyers.find(f => f.home === h); if (!F) { if (n < 80) setTimeout(() => czFlyFix(h, n + 1), 250); return; }   // lift it to the cube's top face
+  F.root.position.y = CZ.c.y + CZ.h + F.alt; F.G.pos.y = F.root.position.y; F.homeW = new THREE.Vector3(h[0], CZ.c.y + CZ.h, h[1]); }
 // a bullet at p: a switch it touches lights
 function cubeShot(p) { if (!CZ.on) return false; for (const s of CZ.sw) if (!s.lit && s.g.position.distanceTo(p) < 1.1) { czLight(s); return true; } return false; }
 function czLight(s) { if (s.lit) return; s.lit = true; s.t = 0; CZ.lit++;
