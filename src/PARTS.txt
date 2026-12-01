@@ -20,6 +20,7 @@
 07b_wallrun
 08_select
 09_combat
+09b_smash
 10_update
 11_net
 12_bots

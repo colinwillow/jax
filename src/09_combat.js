@@ -259,7 +259,7 @@ function armSaberMount(rec) {
   warmObj(ARMS.root); return true; }
 function armSaberTick(dt) { const P = player, has = armSaberMount(RECS[charId]); if (!ARMS.root) return false;
   ARMS.root.visible = has && !selecting;
-  const want = has && MEL.style === 'SWORD' && !!P.mel && !selecting ? 1 : 0; ARMS.k += (want - ARMS.k) * (1 - Math.exp(-(want ? ARMS.out : ARMS.in) * dt)); if (ARMS.k < .002) ARMS.k = 0;
+  const want = has && MEL.style === 'SWORD' && !!P.mel && !P.mel.sm && !selecting ? 1 : 0; ARMS.k += (want - ARMS.k) * (1 - Math.exp(-(want ? ARMS.out : ARMS.in) * dt)); if (ARMS.k < .002) ARMS.k = 0;
   const k = ARMS.k, e = k * k * (3 - 2 * k); ARMS.blade.visible = k > .01; ARMS.blade.scale.copy(ARMS.bladeS).multiplyScalar(Math.max(1e-4, e * ARMS.size));
   for (const m of ARMS.bladeMats) m.opacity = Math.min(1, e * 1.4) * (.9 + .1 * Math.sin(clock * 37));
   return has; }
@@ -373,6 +373,7 @@ function melLock(h, reach, cone) { const P = player; let best = null, bs = Infin
   return best; }
 function meleeGo(flick, aimNow) {
   const P = player, rec = RECS[charId]; if (!model || !rec || P.kd || P.rollT > 0 || P.slideT > 0) return;
+  if (SMASH.on || (P.mel && P.mel.sm)) return smashGo(flick, aimNow); /* SMASH MELEE (09b): the perf panel's MELEE STYLE switch */
   const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, key = Math.abs(fx) > Math.abs(fy) ? 'side' : fy < -.2 ? 'down' : 'up';
   if (P.mel) { P.melQ = key; P.melQn = Math.min(MEL.queue, (P.melQn || 0) + 1); return true; }
   const fists = MEL.style === 'FISTS', air = !P.grounded && P.pos.y > .4;
@@ -397,7 +398,7 @@ function meleeGo(flick, aimNow) {
   if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
 }
 function meleeTick(dt) {
-  const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); const m = P.mel; if (!m) return;
+  const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); const m = P.mel; if (!m) return; if (m.sm) { smashTick(m, dt); return; }
   m.t += dt; m.u = m.t / m.dur;
   // a LURCH before every later beat: re-aim at the nearest target and close on it
   if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
@@ -411,7 +412,7 @@ function meleeTick(dt) {
   if (m.u >= 1 || cut || out || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
 }
 function meleeVel(dt) {
-  const P = player, m = P.mel; let v = 0;
+  const P = player, m = P.mel; if (m.sm) { smashVel(dt, m); return; } let v = 0;
   if (m.air) { v = m.v; P.vel.y = -MEL.air.drop; }
   else if (m.win) { // (build 111, his: "they stop her momentum... it needs to carry forward and end on forward momentum")
     const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e);
@@ -430,18 +431,20 @@ function meleeVel(dt) {
 // THE HIT: the blade (tip + middle) or her hands / feet sweep as segments since last frame
 const _mp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 function melPoints() { const rec = RECS[charId], out = [];
-  if (MEL.style === 'SWORD' && !player.mel.air) { const S = bladePts(); (S ? S.T : swordTip).getWorldPosition(_mp[0]); (S ? S.M : swordMid).getWorldPosition(_mp[1]); out.push(_mp[0].clone(), _mp[1].clone()); return out; }
+  if (MEL.style === 'SWORD' && !player.mel.air && !player.mel.sm) { const S = bladePts(); (S ? S.T : swordTip).getWorldPosition(_mp[0]); (S ? S.M : swordMid).getWorldPosition(_mp[1]); out.push(_mp[0].clone(), _mp[1].clone()); return out; }
   if (!rec.limbs) { rec.limbs = []; rec.scene.traverse(o => { if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.limbs.push(o); }); }
-  for (const b of rec.limbs) out.push(b.getWorldPosition(new THREE.Vector3())); return out; }
+  for (const b of rec.limbs) out.push(b.getWorldPosition(new THREE.Vector3()));
+  if (player.mel.sm && rec.smHips) { const m = player.mel; out.push(rec.smHips.getWorldPosition(new THREE.Vector3()).add(gravDir(new THREE.Vector3(Math.sin(m.h) * .9, .15, Math.cos(m.h) * .9)))); } /* SMASH: her BODY leads too (a lunge that arrives connects) */
+  return out; }
 function segDist(p, a, b) { const ab = _t.copy(b).sub(a), l2 = ab.lengthSq(), t = l2 > 1e-8 ? clamp(_k.copy(p).sub(a).dot(ab) / l2, 0, 1) : 0; return _cc.copy(a).addScaledVector(ab, t).distanceTo(p); }
 function melSweep(m) {
   const P = player; model.updateMatrixWorld(true); const pts = melPoints(), last = m.last || pts; m.last = pts.map(v => v.clone());
-  const sword = MEL.style === 'SWORD', push = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))); // (build 230) her bones are world points: the push too
+  const sword = MEL.style === 'SWORD' && !m.sm, smG = [], push = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))); // (build 230) her bones are world points: the push too
   let hit = 0, cut = 0, hm = null, kill = false, cutMetal = 0, cutRub = 0; const touched = new Set(), at = new THREE.Vector3();
   for (let i = 0; i < pts.length; i++) { const a = last[i], b = pts[i];
     for (const T of melTargets(true)) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b;
       if (segDist(c, a, b) > (T.G ? (T.G.r || .6) + .25 : .65)) continue; const lt = m.hitT.get(id); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(id, m.t);
-      if (T.G) { hurtGolem(T.G, (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); hm = melMat(T.G);
+      if (T.G) { hurtGolem(T.G, m.sm ? m.sm.dmg : (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); hm = melMat(T.G); if (m.sm) { smashLaunch(T.G, push, m); smG.push(T.G); }
         if (!T.G.alive || (T.G.robot && T.G.robot.dying)) kill = true; } else { if (T.b.fuse < 0) T.b.fuse = .35; hm = 'metal'; }
       at.copy(c); hit++; }
     if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */
@@ -452,13 +455,14 @@ function melSweep(m) {
     // the blocks it passes through (the sword cuts; fists knock out a few)
     for (let s = 0; s <= 2; s++) { const q = _k.copy(a).lerp(b, s / 2), R = sword ? .32 : .24;
       for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
-        if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
+        if (cut >= (sword ? 6 : m.sm ? 4 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
         const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
         { const sf = cellSurf(cl); if (sf === 'metal') cutMetal++; else if (cl.fam === 'moss') cutRub++; } /* what the blade went through, by the shared SURFACE TAG (build 334) */
         touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } }
-    if (cut < (sword ? 6 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; cutRub += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
+    if (cut < (sword ? 6 : m.sm ? 4 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; cutRub += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
-  if (hit || cut) {
+  if ((hit || cut) && m.sm) smashHit(m, at, push, hit, cut, hm, kill, smG);
+  else if (hit || cut) {
     const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
     for (let q = 0; q < (hit ? 12 : 5); q++) puff(at, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.12, .28), .09, .02, hot[0], hot[1], true, 1, 1, -10);
     const nu = sword && SWSND.on; /* (build 329) the NEW material impacts; OLD = the perf panel's A/B back to the hiss + tink + pinged chips */

@@ -133,7 +133,7 @@ function update(dt) {
   if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); }
   P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
-  if (input.swing && MEL.style !== 'PICK' && P.rollT <= 0 && meleeGo(input.swingDir, aimNow)) input.swing = false; // (a character without the clips keeps the pickaxe)
+  if (input.swing && (MEL.style !== 'PICK' || SMASH.on) && P.rollT <= 0 && meleeGo(input.swingDir, aimNow)) input.swing = false; // (a character without the clips keeps the pickaxe)
   meleeTick(dt);
   if (input.swing && P.rollT <= 0 && P.swingT > SWING.dur - SWING.chain) {
     const d = new THREE.Vector3();
@@ -351,8 +351,8 @@ function update(dt) {
       launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
     }
     launcher.visible = P.rollT <= 0 && isTube() && !swinging() && !nadeQuick(); HOMING.pod.visible = weapon() === 'homing';
-    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0 || (!!P.mel && MEL.style === 'SWORD');
-    { const arm = armSaberTick(dt); /* (build 194) his ARM saber replaces the hand saber */ const has = saberMount(RECS[charId]) || arm; if (SABERM.root) SABERM.root.visible = has && !arm && MEL.style === 'SWORD' && !!P.mel && !selecting; // (build 168) his saber, left hand, only while swinging
+    pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0 || (!!P.mel && !P.mel.sm && MEL.style === 'SWORD');
+    { const arm = armSaberTick(dt); /* (build 194) his ARM saber replaces the hand saber */ const has = saberMount(RECS[charId]) || arm; if (SABERM.root) SABERM.root.visible = has && !arm && MEL.style === 'SWORD' && !!P.mel && !P.mel.sm && !selecting; // (build 168) his saber, left hand, only while swinging
       pickParts.visible = MEL.style !== 'SWORD'; swordParts.visible = MEL.style === 'SWORD' && !has; }
     swordGlow(dt);
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
@@ -415,6 +415,7 @@ function update(dt) {
   }
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
+  smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
   _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
@@ -547,7 +548,7 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined) st.shadow = 0; else if (st.shadow === 1) st.shadow = 2; /* (build 340, his standards: SHADOWS OFF, GI OFF by default) */ if (st.gi === undefined) st.gi = 0;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="bloomres">BLOOM RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="flourish">SWAP FLOURISH</button><button data-p="slidetk">SLIDE TACKLE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="bloomres">BLOOM RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="smash">MELEE STYLE</button><button data-p="flourish">SWAP FLOURISH</button><button data-p="slidetk">SLIDE TACKLE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
   gripPanel(box); /* (09) the dual pistols' GRIP tuning, per hero */
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
@@ -563,7 +564,7 @@ renderer.info.autoReset = false;
     KL.bloomDiv = st.bloom || (matchMedia('(pointer: coarse)').matches ? 4 : 2); /* (heat pass) phones: the bloom chain at quarter res */
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'fcap' ? 'FRAME CAP ' + (FCAP.mode || 'OFF') : k === 'bloomres' ? 'BLOOM RES ' + (KL.bloomDiv === 4 ? 'QUARTER' : 'HALF') : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : k === 'flourish' ? 'SWAP FLOURISH ' + (FLOUR.on ? 'ON' : 'OFF') : k === 'slidetk' ? 'SLIDE TACKLE ' + (SLT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'fcap' ? 'FRAME CAP ' + (FCAP.mode || 'OFF') : k === 'bloomres' ? 'BLOOM RES ' + (KL.bloomDiv === 4 ? 'QUARTER' : 'HALF') : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'smash' ? 'MELEE STYLE: ' + (SMASH.on ? 'SMASH' : 'CURRENT') : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : k === 'flourish' ? 'SWAP FLOURISH ' + (FLOUR.on ? 'ON' : 'OFF') : k === 'slidetk' ? 'SLIDE TACKLE ' + (SLT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
@@ -572,6 +573,7 @@ renderer.info.autoReset = false;
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
     if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee3', MEL.style); } catch (e) {} }
+    if (k === 'smash') { if (player.mel && player.mel.sm) player.mel = null; smashSet(!SMASH.on); }
     if (k === 'slidetk') { SLT.on = !SLT.on; try { localStorage.setItem('jax.slidetk', SLT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'flourish') { FLOUR.on = !FLOUR.on; try { localStorage.setItem('jax.flourish', FLOUR.on ? '1' : '0'); } catch (e) {} }
     if (k === 'melexit') { EXIT.on = !EXIT.on; try { localStorage.setItem('jax.melexit', EXIT.on ? '1' : '0'); } catch (e) {} }
