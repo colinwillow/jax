@@ -21,7 +21,7 @@
 // Hooks elsewhere (one line each): bulletHit / tpsTarget / melee (09_combat), explode (03_fx), the frame (10_update), the flyer respawn (04b).
 // Debug: JAX.hive = { S, info(), kill(i), hurt(i, d), tp(i | 'beacon') }.
 const HIVE = { hubHp: 24, cap: 2, cd: [4.5, 7.5], first: 2.5, open: .55, wake: 42, sleep: 110, pulses: 5, pulseV: 7, portY: 2.6, beaconR: 3.2,
-  power: { hub: 20, crystal: 120 }, burst: 1.8, take: 1.7,
+  power: { hub: 20, crystal: 120 }, burst: 1.8, take: 1.9,
   sectors: [{ id: 'sb', sb: 1, beacon: [30, 0, -38], hubs: [
     { p: [30, 0, -24], kind: 'flyer' },             // N: on the ground
     { p: [44, 7, -38], kind: 'flyer', out: 3.8 },   // E: up on a rooftop (the sandbox tower, 7 m)
@@ -139,7 +139,7 @@ function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) hiveBuild(D); }
   if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, info: () => HIVE.live.map(S => ({ id: S.D.id, awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = HIVE.live[0]?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = HIVE.live[0]?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
-    tp: w => { const S = HIVE.live[0]; if (!S) return; const P = player, p = w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
+    tp: w => { const S = HIVE.live[0]; if (!S) return; const P = player, p = w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
   for (const S of HIVE.live) { const d = Math.hypot(P.pos.x - S.c.x, P.pos.z - S.c.z); S.awake = d < HIVE.sleep; if (S.root) S.root.visible = S.awake; for (const H of S.hubs) H.g.visible = S.awake;
     if (!S.awake) continue; S.t += dt;
@@ -211,9 +211,56 @@ function beaconHurt(S, dmg, p) { // sealed: shots ping off (a white glint, a pin
 function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
   // the seams + live segments breathe; a ping flashes the seams white
   if (S.pingT > 0) S.pingT -= dt;
-  const live = S.hubs.filter(H => H.alive).length, seamMat = S.bst === 'sealed' ? (S.pingT > 0 ? HVM.flash : live ? HVM.hot : HVM.flash) : HVM.friend;
+  const live = S.hubs.filter(H => H.alive).length, seamMat = S.bst === 'burst' && !S.blown ? (Math.random() < .5 ? HVM.flash : HVM.hot) : S.bst === 'sealed' ? (S.pingT > 0 ? HVM.flash : live ? HVM.hot : HVM.flash) : HVM.friend;
   for (let k = 1; k < S.panels.length; k += 2) S.panels[k].material = seamMat;
   if (S.bst === 'sealed' && live === 0 && typeof beaconBurst === 'function') beaconBurst(S);
-  if (S.burstTick) S.burstTick(dt); }
+  if (S.burstTick) S.burstTick(dt); else if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
 function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; for (let k = 0; k < S.panels.length; k += 2) S.panels[k].visible = false; S.inner.visible = true; S.inner.material = HVM.friend;
   S.house.visible = false; for (const w of S.wires || []) w.material = HVM.friend; for (const H of S.hubs) conduitLight(H, HVM.friend); hiveSegs(S); S.col.max.y = S.c.y + 1.6; }
+// ---- THE BURST: all hubs dead -> a beat (rumble, a growing shake, the panels rattle, sparks leak out of the seams), then the panels BLOW OFF
+// (flung as robot bits, debris, smoke, a cyan flash), the core lights friendly and the POWER CRYSTAL rises out of it
+function beaconBurst(S) { S.bst = 'burst'; S.bt = 0; S.blown = false; sfxSet('rumble', .8, .8, .9); flyBeep(S.c, 300, .15);
+  S.burstTick = dt => { S.bt += dt; const u = Math.min(1, S.bt / HIVE.burst), c = S.c;
+    if (!S.blown) { shake = Math.max(shake, .08 + .35 * u); if (S.bt > HIVE.burst * .5 && !S.rumble2) { S.rumble2 = 1; sfxSet('rumble', .9, .65, .75); }
+      for (let k = 0; k < S.panels.length; k += 2) { const p = S.panels[k], a = k / 2 / 6 * Math.PI * 2, r = 2.15 + rand(0, .06) * u; p.position.set(Math.sin(a) * r, 4.3 + rand(-.03, .03) * u, Math.cos(a) * r); }
+      if (Math.random() < dt * (6 + 30 * u)) { const k = 1 + 2 * Math.floor(rand(0, 6)), sm = S.panels[k]; sm.getWorldPosition(_hv); _hv.y += rand(-2, 2); _hw.set(_hv.x - c.x, 0, _hv.z - c.z).normalize();
+        for (let q = 0; q < 5; q++) spark(_hv, new THREE.Vector3(_hw.x * rand(3, 7) + rand(-1, 1), rand(-1, 3), _hw.z * rand(3, 7) + rand(-1, 1)), rand(.25, .45), rand(.25, .45), 8 + Math.floor(rand(0, 4)), [.8, 2.6, 2.4], { drag: 2 }); }
+      if (S.bt >= HIVE.burst) beaconBlow(S); }
+    else if (S.gem.visible) crystalTick(S, dt); }; }
+function beaconBlow(S) { S.blown = true; const c = S.c, mid = c.clone().setY(c.y + 4.3); S.M.open = true;
+  for (let k = 0; k < S.panels.length; k += 2) { const p = S.panels[k], o = p.clone(); p.getWorldPosition(o.position); p.getWorldQuaternion(o.quaternion); scene.add(o);
+    const d = o.position.clone().sub(mid).setY(0).normalize(); robotBits.push({ o, v: d.multiplyScalar(rand(7, 11)).add(new THREE.Vector3(0, rand(5, 9), 0)), w: new THREE.Vector3(rand(-6, 6), rand(-4, 4), rand(-6, 6)), t: 0 }); }
+  while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
+  beaconOpened(S);
+  for (let q = 0; q < 26; q++) { const a = rand(0, 6.28), y = c.y + rand(2, 7); spawnDebris(c.x + Math.sin(a) * 2, y, c.z + Math.cos(a) * 2, Math.sin(a) * rand(4, 9), rand(2, 8), Math.cos(a) * rand(4, 9), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10); }
+  for (const y of [2.5, 4.5, 6.5]) explodeSmall(c.clone().setY(c.y + y));
+  for (let q = 0; q < 40; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [.7, 2.6, 2.4] : [2.6, 2.4, 2], { drag: 1.5, rise: -5 });
+  for (let q = 0; q < 10; q++) puff(mid, new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(1.2, 2), 1, 3, 0x5a5048, 0x2c2a28, false, .7, 1.4, .8);
+  flash.color.setHex(0x80fff0); flash.position.copy(mid); flash.intensity = 90; shake = Math.max(shake, .9); haptic(60);
+  if (!sfxSet('boom', 1, .7, .8)) sfxBoom(1.5, player.pos.distanceTo(mid)); sfxSet('imp_metal', .8, .55, .65); sfxSet('crash', .6, .8, .9);
+  S.gem.visible = true; S.gem.position.y = 1.4; S.gemT = 0; }
+// ---- THE POWER CRYSTAL: it rises out of the core and hangs over the drum (she climbs the drum and walks into it); taking it = a HOLD-UP
+// BEAT (the game's hit-stop, long: the world freezes), the crystal lifts over her head, a jingle, then it bursts into her as power
+function crystalTick(S, dt) { const g = S.gem, c = S.c, P = player; S.gemT += dt;
+  if (!S.takeT0) { g.position.y = damp(g.position.y, 3.1 + Math.sin(S.gemT * 1.8) * .18, 2, dt); g.rotation.y += dt * 1.4; S.gemShell.rotation.y -= dt * 2.6; S.gemShell.scale.setScalar(1.35 + .1 * Math.sin(S.gemT * 5));
+    if (Math.random() < .5) { const a = rand(0, 6.28); g.getWorldPosition(_hv); spark(_hv.clone().add(new THREE.Vector3(Math.cos(a) * 1.1, rand(-1.4, 1.4), Math.sin(a) * 1.1)), new THREE.Vector3(-Math.sin(a), rand(.5, 1.5), Math.cos(a)), rand(.6, 1), rand(.25, .45), Math.floor(rand(0, 4)), [.8, 2.4, 2.6], { drag: .5, tw: 20 }); }
+    g.getWorldPosition(_hv); if (_hv.distanceTo(_hw.set(P.pos.x, P.pos.y + 1.1, P.pos.z)) < HIVE.take) crystalTake(S);
+    return; }
+  // taken: it hangs over her head for the beat (real time: the hit-stop slows the game), then bursts into her
+  const rt = (performance.now() - S.takeT0) / 1000; S.bg.worldToLocal(g.position.set(P.pos.x, P.pos.y + 2.5 + Math.min(rt, .3), P.pos.z)); g.rotation.y += dt * 12 + .05; g.scale.setScalar(.55 + .1 * Math.sin(rt * 20));
+  if (rt > 1.1) { g.visible = false; S.bst = 'clear'; g.getWorldPosition(_hv); powerBurst(_hv.clone(), HIVE.power.crystal);
+    for (let q = 0; q < 36; q++) spark(_hv, new THREE.Vector3(rand(-6, 6), rand(-2, 7), rand(-6, 6)), rand(.5, .9), rand(.35, .7), 8 + Math.floor(rand(0, 4)), [.8, 2.6, 2.6], { drag: 2, rise: -5 });
+    if (!sfxSet('powerup', .9, .95, 1)) sfxPickup(); shake = Math.max(shake, .3); hiveToast('POWER CRYSTAL', 'SECTOR CLEARED'); } }
+function crystalTake(S) { S.takeT0 = performance.now(); S.M.taken = true; HST.t = Math.max(HST.t, .9); haptic(50); hiveJingle(); shake = Math.max(shake, .2);
+  S.gem.getWorldPosition(_hv); for (let q = 0; q < 6; q++) spark(_hv, new THREE.Vector3(0, 0, 0), .5, 2 + q * .5, q % 4, [1, 2.4, 2.6], { spin: 0 }); }
+function hiveJingle() { if (!AC) return; const t0 = AC.currentTime + .02; // a rising arpeggio and a held chord (synth, through the master)
+  [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), t = t0 + i * .085; o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.14, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .4); });
+  for (const f of [1046.5, 1318.5, 1568]) { const o = AC.createOscillator(), g = AC.createGain(), t = t0 + .45; o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + 1.1); o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + 1.2); }
+  sfxSet('powerup', .6, 1.25, 1.3); }
+function hiveToast(a, b) { let el = HIVE.toastEl; if (!el) { el = HIVE.toastEl = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:50%;top:28%;transform:translate(-50%,-50%) scale(.9);z-index:21;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s;font:900 26px/1.15 system-ui,sans-serif;letter-spacing:.16em;color:#9ffcf0;text-shadow:0 0 10px #20e0c8,0 2px 3px #000';
+    document.body.appendChild(el); }
+  el.innerHTML = a + '<div style="font-size:13px;letter-spacing:.3em;color:#ff9ad8;text-shadow:0 0 8px #ff2aa8,0 1px 2px #000;margin-top:6px">' + b + '</div>';
+  el.style.opacity = 1; el.style.transform = 'translate(-50%,-50%) scale(1)'; clearTimeout(HIVE.toastT); HIVE.toastT = setTimeout(() => { el.style.opacity = 0; el.style.transform = 'translate(-50%,-50%) scale(.9)'; }, 2600); }

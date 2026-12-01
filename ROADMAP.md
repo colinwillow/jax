@@ -38,3 +38,21 @@ A starting pitch to react to, not a decision:
   the zone lights up (night → neon) and opens the next. This is where the slices we build go.
 - **Co-op survival:** the same zones at night, 2-4 players holding the generators against waves while it charges.
 - **Multiplayer (later):** the hidden-hand idea, power orbs you hold that others can't see (hellstorm vs. shield).
+
+## HIVE SECTOR (a game loop; builds 217-219, sandbox `?sb=hive`, code in src/05d_hive.js)
+His words: "I loved the little new bomb guys. I'll make more in the same vein -- flyers and ground ones, a few kinds of both -- and HIVES for
+them: an electronic robotic hive they spawn from. An area is powered by these hubs. They keep regenerating guys until you kill the hub, then
+they stop. Picture four hubs, each at the centre point of a side of a square, with a grid of lines connecting them, and at the centre a big
+CENTRAL BEACON -- a big mechanical thing, big wires. Kill all four power hubs (which are also shooting out these enemies) and the main thing
+bursts open and you can get the POWER CRYSTAL inside. That's one little sub-region, one of the game loop dynamics. The grid doesn't have to be
+on the ground or a square: one hub could be up on a building, one down on the ground, whatever."
+- **Built:** a sector is DATA (`HIVE.sectors`: beacon position + a hub table `{p: [x, y, z], kind, out?, via?}`); hubs spawn their `kind`
+  (a key of `HIVE_KINDS`; only `flyer` exists) through an opening iris, capped at `HIVE.cap` alive each, until killed; conduits route in 3D
+  from each hub to the beacon with pulses flowing in; a dead hub's line goes dark and sparks; the beacon is sealed (shots ping) with one lit
+  segment per living hub; all dead = it bursts open, the POWER CRYSTAL rises, she walks into it (hold-up beat, jingle, +120 power), the sector
+  is CLEARED (every line relights cyan and flows back out). The sector remembers (`HIVE.mem`, in memory for the session).
+- **Stand-ins (his models replace them):** the hub (octagon base, body, neon bands, fins, collar, 4-petal iris), the beacon (drum, housing,
+  6 armour panels, crown + status segments, spire, 4 cable bundles), the crystal (the core gem shape, scaled), the conduit cable + pylons,
+  the sandbox's tower / platform / ledge. Swap points: `hubMake`, `hiveBeaconMake`, `HVB.gem`, `conduitMake`.
+- **Next:** new enemy kinds (ground walkers) as `HIVE_KINDS` entries; sectors placed by the world generator on real roofs; save `HIVE.mem`;
+  what the crystal buys (his call).
