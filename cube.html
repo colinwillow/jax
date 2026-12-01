@@ -116,6 +116,137 @@ const blob = new THREE.Mesh(new THREE.CircleGeometry(.55, 24), new THREE.MeshBas
     r.addColorStop(0, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })() }));
 scene.add(blob);
 
+// ---- THE TERRAIN (slice 2): designed neon-block structures on every face, in the game's PJ block style (src/01_world.js PJCODE: one shader, the
+// style by ROLE -- 0 basic stone, 1 pillar with a cyan light strip, 2 magenta trim band, 3 yellow roof course, 4 glass, 5 foundation, 10 hazard).
+// Each face has its own LOCAL FRAME (x, y = the face's normal, z; origin on the face's centre) and a .5 m cell grid; she collides in that frame
+// (feet = local y), so the face she is on is always the floor. Drawn as one instanced mesh per style per face, the six materials shared.
+const CELL = .5, GN = 80, GH = 24;              // a face = 80 x 80 cells (40 m), up to 24 cells (12 m) tall
+const FR = FACES.map(f => { const n = new THREE.Vector3(...f.n), tx = Math.abs(n.y) > .5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), tz = new THREE.Vector3().crossVectors(tx, n);
+  return { n, tx, tz, grid: new Uint8Array(GN * GN * GH) }; });   // grid: 0 empty, else style + 1
+const gi = (i, j, k) => ((i + GN / 2) * GN + (k + GN / 2)) * GH + j;
+function solid(F, i, j, k) { if (j < 0) return 1; if (j >= GH || i < -GN / 2 || i >= GN / 2 || k < -GN / 2 || k >= GN / 2) return 0; return F.grid[gi(i, j, k)]; }
+const PJCODE = `
+float pjH(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float pjN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(pjH(i), pjH(i + vec3(1,0,0)), f.x), mix(pjH(i + vec3(0,1,0)), pjH(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(pjH(i + vec3(0,0,1)), pjH(i + vec3(1,0,1)), f.x), mix(pjH(i + vec3(0,1,1)), pjH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+/* (build 162, his: "the thin glowing lines turn into crawling dashes as the camera moves") an ANTI-ALIASED, PRE-FILTERED line: d = distance from
+   the line's centre, w = its half width (both in face uv). Its edge is smoothed over exactly one screen pixel (fwidth), and a line thinner than
+   ~1 pixel is WIDENED to a pixel but DIMMED by the same factor -- so far-off strips stay a steady soft line instead of breaking into dashes. */
+float pjL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }
+void pjPaint(float st, vec2 u, float top, vec3 W, inout vec3 c, out vec3 g) {
+  g = vec3(0.); vec2 q = abs(u - .5); float e = .5 - max(q.x, q.y), wear = texture2D(uPJGrain, u * .5 + fract(floor(W * 2.).xy * .37 + floor(W * 2.).z * .61)).r;   // (build 91: one texture read, was 16 sin-hashes)
+  vec3 grey = vec3(.25, .24, .29) * (.85 + .25 * wear), yel = vec3(.85, .56, .1) * (.8 + .3 * wear), CY = vec3(.2, .95, 1.), MG = vec3(1., .18, .75);
+  c = st > 4.5 && st < 5.5 ? grey * .62 : grey;
+  if (top < .5) {
+    if (st > .5 && st < 1.5) { float r = pjL(abs(u.x - .5), .16), s = pjL(abs(u.x - .5), .075), col = step(fract(W.y * .5 + .02), .25);
+      c = mix(c, c * .32, r * (1. - col)); g = CY * s * (1. - col); c = mix(c, CY * .6, s * (1. - col)); c = mix(c, grey * 1.25, col * step(.06, e)); }
+    else if (st > 9.5) { float d = fract((u.x + u.y + W.x + W.z + W.y) * 1.5); c = mix(vec3(.13, .12, .15), yel, step(.5, d)); c = mix(c, c * .6, 1. - step(.08, e)); }   // HAZARD: diagonal yellow / black, tiling into its neighbours
+    else if (st > 8.5) { float r = pjL(abs(u.x - .5), .17), s = pjL(abs(u.x - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }   // NEON frame: a vertical magenta strip
+    else if (st > 7.5) { float r = step(.1, e); c = mix(c, c * .45, r);                                       // TECH: a recessed panel, a little screen + status lights
+      float scr = step(abs(u.x - .42), .2) * step(abs(u.y - .6), .13); c = mix(c, vec3(.05, .12, .16), scr); g = CY * scr * (.25 + .2 * step(.5, fract(u.y * 12. + uGT * .5)));
+      vec2 l = vec2(abs(u.x - .76), abs(u.y - .66)); float ld = step(l.x, .05) * step(l.y, .04); g += MG * ld * (.6 + .4 * step(.5, fract(uGT * .7 + W.y))); c = mix(c, MG * .5, ld);
+      float l2 = step(abs(u.x - .76), .05) * step(abs(u.y - .5), .04); g += CY * l2 * .7; }
+    else if (st > 6.5) { float r = step(.1, e); c = mix(c, c * .3, r); float sl = step(.5, fract(u.y * 6.)) * step(.13, e);   // VENT: dark grille slats
+      c = mix(c, grey * .8, sl); }
+    else if (st > 5.5) { float col = step(fract(W.y * .5 + .02), .25); c = grey * mix(1.15, 1.35, col); }   // pillar body, a collar every 2 m
+    else if (st > 1.5 && st < 2.5) { float r = pjL(abs(u.y - .5), .17), s = pjL(abs(u.y - .5), .08); c = mix(c, c * .3, r); g = MG * s; c = mix(c, MG * .6, s); }
+    else if (st > 2.5 && st < 3.5) { c = mix(yel, yel * .55, step(u.y, .14)); c = mix(c, grey, step(.72, wear) * .7); }
+    else if (st > 3.5 && st < 4.5) { float fr = step(.1, e), mul = pjL(abs(u.x - .5), .025); vec3 gl = vec3(.06, .3, .36);
+      c = mix(c * .8, gl, fr * (1. - mul)); g = CY * fr * (1. - mul) * (.35 + .25 * smoothstep(.2, .5, u.y) + .3 * pjL(abs(u.x - u.y + .1), .03)); }
+  } else {
+    if (st > .5 && st < 1.5 || st > 2.5 && st < 3.5 || st > 5.5) c = mix(c, yel, step(.08, e));
+    c = mix(c, c * 1.12, step(.06, e) * (1. - step(.12, e)));
+  }
+  c *= mix(.45, 1., smoothstep(.0, .035, e)); c += vec3(.06) * smoothstep(.03, .045, e) * (1. - smoothstep(.06, .08, e));   // grout + bevel highlight
+  float rv = length(q - .39); c = mix(c, grey * 1.6, (1. - smoothstep(.022, .03, rv)) * (step(st, 3.5) + step(6.5, st)) * (1. - top * step(.5, st)));   // rivets
+}`;
+const PJU = { uGT: { value: 0 }, uPJGrain: { value: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), d = g.createImageData(128, 128);
+  for (let i = 0; i < d.data.length; i += 4) { const v = 90 + Math.random() * 80; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })() } };
+function pjMat(style) { // (src/01_world.js pjMat) -- here the painted position is the FACE-LOCAL one, so 'up' (collars, top course) is the face's up
+  const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .12 });
+  m.onBeforeCompile = sh => { sh.uniforms.uStyle = { value: style }; sh.uniforms.uGT = PJU.uGT; sh.uniforms.uPJGrain = PJU.uPJGrain;
+    sh.vertexShader = 'varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vPU = uv; vPT = objectNormal.y > .5 ? 1. : 0.; vec4 pw = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        pw = instanceMatrix * pw;
+      #endif
+      vPW = pw.xyz;`);
+    sh.fragmentShader = 'uniform float uStyle; uniform float uGT; uniform sampler2D uPJGrain; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 pjG; { vec3 pc; pjPaint(uStyle, vPU, vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += pjG * 2.4;`); };
+  m.customProgramCacheKey = () => 'cubepj' + style; return m; }
+const PJM = {}, BOXG = new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985);
+// THE BUILDER: structures by role, in cells (i, k across the face, j up). put() writes the grid; drawn after the whole face is built.
+function put(F, i, j, k, st) { if (j < 0 || j >= GH || i < -GN / 2 || i >= GN / 2 || k < -GN / 2 || k >= GN / 2) return; F.grid[gi(i, j, k)] = st + 1; }
+// a block: corners = PILLARS, the top course = TRIM (or ROOF on a tower), the bottom course = FOUNDATION, the rest the body style
+function block(F, i0, k0, w, d, h, o = {}) { for (let i = i0; i < i0 + w; i++) for (let k = k0; k < k0 + d; k++) for (let j = 0; j < h; j++) {
+  const edgeI = i === i0 || i === i0 + w - 1, edgeK = k === k0 || k === k0 + d - 1, corner = edgeI && edgeK, top = j === h - 1;
+  let st = o.body ?? 0;
+  if (j === 0 && h > 2) st = 5;
+  if (o.glass && !corner && (edgeI || edgeK) && j > 1 && j < h - 2 && ((edgeI ? k : i) % 3 !== 0)) st = 4;
+  if (corner && h > 2 && !top) st = 1;
+  if (top) st = o.roof ? 3 : (o.hazard && (edgeI || edgeK) ? 10 : 2);
+  put(F, i, j, k, st); } }
+// a stair run: n steps of one cell, each `run` cells deep, along +i (dir 1) or +k (dir 2), w wide
+function stairs(F, i0, k0, n, w, along, run = 2) { for (let s = 0; s < n; s++) for (let r = 0; r < run; r++) for (let a = 0; a < w; a++) for (let j = 0; j <= s; j++) {
+  const i = along === 1 ? i0 + s * run + r : i0 + a, k = along === 1 ? k0 + a : k0 + s * run + r; put(F, i, j, k, j === s ? (a === 0 || a === w - 1 ? 2 : 3) : 0); } }
+// ONE FACE'S PLAYGROUND (cells; the face runs -40..39, content kept 6 cells off the edges so the turn over an edge stays clean):
+// a stair run up to platform A (1.5 m) -> a 3 m GAP -> platform B (2 m) -> a double jump onto the TOWER (4.5 m, the switch's perch later);
+// low walls (1 m: one jump) across the open ground, a short glass wall to run round. Turned a quarter per face + mirrored so no two faces match.
+function playground(F, f) { const rot = f % 4, flip = f >= 3 ? -1 : 1;
+  const T = (i, k, w, d) => { // rotate / mirror a rectangle about the face centre
+    let a = [i, k, i + w - 1, k + d - 1]; if (flip < 0) a = [-a[2] - 1, a[1], -a[0] - 1, a[3]];
+    for (let r = 0; r < rot; r++) a = [-a[3] - 1, a[0], -a[1] - 1, a[2]];
+    return [Math.min(a[0], a[2]), Math.min(a[1], a[3]), Math.abs(a[2] - a[0]) + 1, Math.abs(a[3] - a[1]) + 1]; };
+  const B = (i, k, w, d, h, o) => { const [a, b, c, e] = T(i, k, w, d); block(F, a, b, c, e, h, o); };
+  // the route: 3 steps up (cell by cell through the same turn / mirror)
+  const P1 = (i, j, k, st) => { let [a, b] = [i, k]; if (flip < 0) a = -a - 1; for (let r = 0; r < rot; r++) [a, b] = [-b - 1, a]; put(F, a, j, b, st); };
+  for (let s = 0; s < 3; s++) for (let r = 0; r < 2; r++) for (let w = 0; w < 4; w++) for (let j = 0; j <= s; j++) P1(-18 + s * 2 + r, j, -27 + w, j === s ? (w === 0 || w === 3 ? 2 : 3) : 0); // 3 steps up
+  B(-12, -29, 8, 8, 3, { hazard: 1 });              // platform A: 1.5 m, hazard-striped rim
+  B(2, -29, 8, 8, 4, {});                           // platform B: 2 m, past a 3 m (6 cell) gap
+  B(4, -21, 6, 6, 9, { roof: 1, glass: 1 });        // the TOWER: 4.5 m, glass walls, a yellow roof -- next to platform B
+  // low walls across the open ground (1 m) and a longer glass-topped wall
+  B(-20, -6, 16, 1, 2, {}); B(6, 4, 1, 14, 2, {}); B(-14, 12, 12, 1, 2, {}); B(14, -8, 10, 1, 2, {});
+  B(-28, 20, 1, 10, 3, { glass: 1 });               // a 1.5 m wall to run round or double-jump
+  B(18, 18, 4, 4, 2, {}); B(22, 22, 4, 4, 4, {}); B(26, 26, 4, 4, 6, {});   // a staircase of blocks (1 m, 2 m, 3 m) in the far corner
+}
+const faceGroups = [];
+function drawFace(F, f) { const grp = new THREE.Group(); grp.position.copy(F.n).multiplyScalar(H); grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.tx, F.n, F.tz));
+  const by = {}; const NB = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (let i = -GN / 2; i < GN / 2; i++) for (let k = -GN / 2; k < GN / 2; k++) for (let j = 0; j < GH; j++) { const v = F.grid[gi(i, j, k)]; if (!v) continue;
+    if (NB.every(([a, b, c]) => (j + b < 0) || solid(F, i + a, j + b, k + c))) continue;   // buried: not drawn
+    (by[v - 1] = by[v - 1] || []).push([(i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL]); }
+  const M = new THREE.Matrix4();
+  for (const st in by) { const L = by[st], m = new THREE.InstancedMesh(BOXG, PJM[st] = PJM[st] || pjMat(+st), L.length);
+    L.forEach((p, n) => m.setMatrixAt(n, M.makeTranslation(p[0], p[1], p[2]))); grp.add(m); }
+  scene.add(grp); faceGroups.push(grp); }
+FR.forEach((F, f) => { playground(F, f); drawFace(F, f); });
+// MOVE + COLLIDE in the face's frame: her box (half width R, height HT) moves axis by axis (x, z, then y) in substeps of < .2 m; a blocked
+// horizontal move on the ground that meets a ledge no higher than one cell STEPS UP onto it (stairs walk); y lands on tops / bumps undersides.
+const BOD = { R: .3, HT: 1.6, stepUp: CELL + .06 };
+function hits(F, x, y, z) { const R = BOD.R; let top = -Infinity, any = false;
+  for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R - 1e-6) / CELL); i++) for (let k = Math.floor((z - R) / CELL); k <= Math.floor((z + R - 1e-6) / CELL); k++)
+    for (let j = Math.floor(y / CELL); j <= Math.floor((y + BOD.HT - 1e-6) / CELL); j++) if (j >= 0 && solid(F, i, j, k)) { any = true; top = Math.max(top, (j + 1) * CELL); }
+  return any ? top : null; }
+function groundBelow(F, x, y, z) { const i = Math.floor(x / CELL), k = Math.floor(z / CELL); for (let j = Math.min(GH - 1, Math.floor(y / CELL - 1e-6)); j >= 0; j--) if (solid(F, i, j, k)) return (j + 1) * CELL; return 0; }
+function moveCollide(F, dt) { const L = { x: P.pos.dot(F.tx), y: P.pos.dot(F.n) - H, z: P.pos.dot(F.tz) }, V = { x: P.vel.dot(F.tx), y: P.vel.dot(F.n), z: P.vel.dot(F.tz) };
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(V.x), Math.abs(V.y), Math.abs(V.z)) * dt / .2)), h = dt / n; let ground = false;
+  for (let s = 0; s < n; s++) {
+    for (const ax of ['x', 'z']) { const o = L[ax]; L[ax] += V[ax] * h; const t = hits(F, L.x, L.y, L.z);
+      if (t === null) continue;
+      if (P.grounded && t - L.y <= BOD.stepUp && hits(F, L.x, t + .001, L.z) === null) { L.y = t + .001; continue; }   // a step: up onto it
+      L[ax] = o; V[ax] = 0; }
+    const o = L.y; L.y += V.y * h;
+    if (L.y <= 0) { L.y = 0; if (V.y <= 0) { V.y = 0; ground = true; } }
+    const t = hits(F, L.x, L.y, L.z);
+    if (t !== null) { if (V.y <= 0) { L.y = Math.max(o, t); V.y = 0; ground = true; } else { L.y = o; V.y = 0; } }
+  }
+  P.pos.copy(F.tx).multiplyScalar(L.x).addScaledVector(F.n, L.y + H).addScaledVector(F.tz, L.z);
+  P.vel.copy(F.tx).multiplyScalar(V.x).addScaledVector(F.n, V.y).addScaledVector(F.tz, V.z);
+  return { ground, feet: L.y, below: groundBelow(F, L.x, L.y + .01, L.z) }; }
+
 // ---- input: touch (left = stick, right = look / tap jump), keys, gamepad
 const inp = { mx: 0, my: 0, look: 0, lookY: 0, jump: false };
 const stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
@@ -168,15 +299,15 @@ function step(dt) {
   let vy = vn; if (inp.jump && P.jumps < MOVE.jumps) { vy = MOVE.jump; P.jumps++; P.grounded = false; P.landT = 9;
     if (P.jumps === 2 && act.flip) { act.flip.reset(); P.flipT = 0; } else if (act.jump) { act.jump.reset(); P.flipT = 9; } }
   inp.jump = false; vy -= MOVE.grav * dt;
-  P.vel.copy(vt).addScaledVector(P.n, vy); P.pos.addScaledVector(P.vel, dt);
-  // the ground: the face's plane
-  const wasAir = !P.grounded, fallV = -P.vel.dot(P.n);
-  const s = P.pos.dot(P.n); if (s <= H) { P.pos.addScaledVector(P.n, H - s); if (P.vel.dot(P.n) < 0) tangent(P.vel, P.n); if (!P.grounded) P.jumps = 0; P.grounded = true; } else if (s > H + .05) P.grounded = false;
+  P.vel.copy(vt).addScaledVector(P.n, vy);
+  // move + collide with the face's terrain (its floor = the face's plane)
+  const wasAir = !P.grounded, fallV = -P.vel.dot(P.n), C = moveCollide(FR[f], dt);
+  if (C.ground) { if (!P.grounded) P.jumps = 0; P.grounded = true; } else if (C.feet > C.below + .05) P.grounded = false;
   if (wasAir && P.grounded && fallV > 6 && act.land) { act.land.reset(); P.landT = 0; } // a real drop lands with her knees
   // her body: up, forward
   _b.crossVectors(P.up, P.head).normalize(); _m.makeBasis(_b, P.up, P.head); root.quaternion.setFromRotationMatrix(_m); root.position.copy(P.pos);
-  // her blob shadow: on the ground below her (for now the face's plane), fading with height
-  { const h = Math.max(0, P.pos.dot(P.n) - H); blob.position.copy(P.pos).addScaledVector(P.n, -h + .02); blob.quaternion.setFromUnitVectors(_Z, P.n);
+  // her blob shadow: on the ground below her (the face or a block top), fading with height
+  { const h = Math.max(0, C.feet - C.below); blob.position.copy(P.pos).addScaledVector(P.n, -h + .02); blob.quaternion.setFromUnitVectors(_Z, P.n);
     blob.scale.setScalar(Math.max(.35, 1 - h * .08)); blob.material.opacity = Math.max(0, 1 - h * .1); }
   // animation weights
   if (mixer) { const sp = vt.length(), air = !P.grounded, run = air ? 0 : Math.min(1, sp / 2), W = { idle: air ? 0 : 1 - run, run_f: run, jump: air && vy > 0 ? 1 : 0, fall: air && vy <= 0 ? 1 : 0, flip: 0, land: 0 };
@@ -195,8 +326,8 @@ function step(dt) {
 document.getElementById('face').textContent = FACES[2].name + ' FACE';
 camera.position.set(0, H + 4, -7);
 let last = performance.now();
-renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; /* (slice 2) the first frame can come with t < last: a negative dt made her position NaN (a black screen) */ step(dt); renderer.render(scene, camera); });
-window.CUBE = { P, camF, inp, keys, faceOf };
+renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; PJU.uGT.value = t / 1000; /* (slice 2) the first frame can come with t < last: a negative dt made her position NaN (a black screen) */ step(dt); renderer.render(scene, camera); });
+window.CUBE = { P, camF, inp, keys, faceOf, FR, solid, CAMC };
 </script>
 </body>
 </html>
