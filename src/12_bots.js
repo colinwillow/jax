@@ -169,7 +169,7 @@ function botFire(B, dt) { B.fireCd -= dt; const I = B.I; if (!I.fire || B.fireCd
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   BOT.bul.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg * BOTX.dmgMul, by: B });
   puff(from, dir.clone().multiplyScalar(2), .08, .22, .05, 0xfff0c0, 0xffa040, true); puff(from, dir.clone().multiplyScalar(2.5).add(_bV2.set(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5);
-  BOT.shots = (BOT.shots || 0) + 1; B.shots++; botNoise(from, B); const dist = from.distanceTo(player.pos), v = clamp(1 - dist / 45, 0, 1); if (v > .05) { if (GN === GUNS.pistol && dist < 16) sfxPistol(); else sfxSet(GN.snd, GN.vol * v, .96, 1.05); } }
+  netShot(from, dir, GN); /* ONLINE (11_net): the other phones see this shot */ BOT.shots = (BOT.shots || 0) + 1; B.shots++; botNoise(from, B); const dist = from.distanceTo(player.pos), v = clamp(1 - dist / 45, 0, 1); if (v > .05) { if (GN === GUNS.pistol && dist < 16) sfxPistol(); else sfxSet(GN.snd, GN.vol * v, .96, 1.05); } }
 // its bullets: the player's body (if it is hostile to her), then everything a bullet of hers can hit (other bots, enemies, blocks) -- never its own body
 function botBullets(dt) { const P = player;
   for (let i = BOT.bul.length - 1; i >= 0; i--) { const U = BOT.bul[i]; U.age += dt; const n = Math.ceil(U.v.length() * dt / .2); _bV3.copy(U.v).multiplyScalar(dt / n); const dir = _bV2.copy(U.v).normalize();
@@ -235,6 +235,7 @@ function botCands(B) { const out = [];
   for (const Q of BOT.list) if (Q !== B && !Q.down && Q.root.visible && botHostile(B, Q)) out.push({ ref: Q, p: Q.pos, v: Q.vel, hp: Q.hp, h: 1.15 });
   if (ENEMY.on && !NET.freeze) { let n = 0; for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; const d = G.pos.distanceTo(B.pos); if (d > (BOT.pve ? BOTB.see : BOTB.golemR)) continue;
     out.push({ ref: G, p: G.pos, v: G.vel || _bZero, hp: G.hp || 3, h: G.cy || (G.h || 1.4) * .55, golem: true }); if (++n >= (BOT.pve ? 6 : 3)) break; } }
+  netBotCands(B, out); /* ONLINE (11_net): the remote humans in a match */
   return out; }
 const _bZero = new THREE.Vector3(), _bEye = new THREE.Vector3(), _bTp = new THREE.Vector3();
 function botSense(B, sk) { const br = B.brain, mem = br.mem || (br.mem = new Map()); _bEye.set(B.pos.x, B.pos.y + BOTX.eye, B.pos.z); let best = null, bs = 1e9;
