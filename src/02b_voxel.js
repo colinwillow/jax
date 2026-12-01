@@ -19,9 +19,14 @@
 //   instanced 0.5 m cells: 512,000 cells (MAXCELLS is 22,000 -- it cannot even be built); just its shell = 80^3 - 78^3 = 37,448 visible cells
 //     = 449k tris, + a JS object, a Map entry and 76 B of instance data per cell (~ 512k objects / ~40 MB for the whole cube), draws = 1 per
 //     shard per family. Carving re-uploads the shard's whole instance buffer.
-//   chunked greedy, 1 m voxels: 64 KB of grid, 27 chunks; untouched = 6 faces x 9 chunk-faces = 54 quads = 108 TRIS; ~ 30 draws all in view.
-//     0.5 m voxels: 512 KB of grid, 125 chunks, 150 quads = 300 tris untouched. A carved crater adds tens to a few hundred quads in 1-4 chunks,
-//     and only those chunks (<= 4096 voxels each, ~0.3-1.5 ms) rebuild.
+//   chunked greedy, 1 m voxels (MEASURED, build 253): 64 KB of grid, 27 chunks (26 with faces); untouched = 126 quads = 252 TRIS in all (the
+//     magenta edge trim splits some faces), ~17 chunks / 29 draws in view. Two 3.5 m blast craters: 294 quads. Built in ~45 ms; a chunk rebuild 0.5-1.2 ms.
+//     0.5 m voxels: 512 KB of grid, 125 chunks (98 with faces), 270 quads = 540 tris untouched, ~50 chunks / 72 draws in view; two craters: 819 quads.
+//   => ~1,800x fewer triangles than the instanced shell, ~80x less memory, and carving costs one or two small chunk rebuilds. DRAWS are the cost
+//     to watch (one per chunk per style in view): 1 m voxels + 16^3 chunks is the sweet spot; 0.5 m would want 32^3 chunks.
+// MOVING THE GAME ONTO IT (not done -- his call): the cube zone first: its body becomes this grid (the PJ playgrounds as voxel styles written into it, so
+//   switches / towers stay), gravity + collision already read it. Then the flat world: one grid per city chunk (01's CHUNK streaming already loads by
+//   chunk), the building generator writing voxels instead of addCell; the 'sid' structures + collapse would need a voxel flood-fill. Far LOD per chunk.
 var VOX = null; // (a var: the hooks in 00b / 01 / 07 may ask before this part has run -- it reads null = no voxels)
 const VOXSB = /[?&]sb=voxel\b/.test(location.search);
 function voxNew(vs) {
@@ -29,7 +34,7 @@ function voxNew(vs) {
   const H = 20, n = Math.round(2 * H / vs), CS = 16, nc = Math.ceil(n / CS);
   const c = old ? old.c : new THREE.Vector3(0, 300, (typeof CZ !== 'undefined' && CZ.on) ? 140 : 0);
   const V = VOX = { on: true, vs, H, n, CS, nc, c, org: new THREE.Vector3(c.x - H, c.y - H, c.z - H), g: new Uint8Array(n * n * n), chunks: [], dirty: [], dset: new Set(),
-    budget: 2, blastK: 1.15, grav: .6, cutR: 4.5, rbN: 0, rbMs: 0, rbTot: 0, solid: 0, mats: old ? old.mats : null, U: old ? old.U : { uCZ: { value: new THREE.Vector4(c.x, c.y, c.z, H) }, uVS: { value: vs }, uCut: { value: new THREE.Vector4() }, uCamP: { value: new THREE.Vector3() }, uCutUp: { value: new THREE.Vector3(0, 1, 0) } } };
+    budget: 2, blastK: 1.15, grav: .6, cutR: 4.5, holes: new Map(), rain: [], racc: 0, reg: old ? old.reg : { on: true, delay: 12, rate: 40, fall: .55, height: 7 }, rbN: 0, rbMs: 0, rbTot: 0, solid: 0, mats: old ? old.mats : null, U: old ? old.U : { uCZ: { value: new THREE.Vector4(c.x, c.y, c.z, H) }, uVS: { value: vs }, uCut: { value: new THREE.Vector4() }, uCamP: { value: new THREE.Vector3() }, uCutUp: { value: new THREE.Vector3(0, 1, 0) } } };
   V.U.uVS.value = vs;
   // the cube's layers, by depth under its surface (in metres): a bolted grey CRUST, magenta TRIM along its 12 edges, dark FOUNDATION stone inside,
   // and a glowing cyan GLASS core 7 m round the centre -- something to dig for
@@ -143,7 +148,7 @@ function voxOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { const V = VOX; i
 // ---- CARVING: a bullet takes the voxel it hits, a blast a ragged sphere, melee a few; the chips fly as the game's PJ debris (voxDeb: they fall to
 // the cube along ITS gravity and settle on the voxels). Collision is updated at once; the chunk's picture is queued (voxDirty).
 const _vc = new THREE.Vector3(), _vu = new THREE.Vector3();
-function voxKill(i, j, k) { const V = VOX, id = i + V.n * (j + V.n * k), s = V.g[id]; if (!s) return 0; V.g[id] = 0; V.solid--; voxDirty(i, j, k); return s; }
+function voxKill(i, j, k) { const V = VOX, id = i + V.n * (j + V.n * k), s = V.g[id]; if (!s) return 0; V.g[id] = 0; V.solid--; voxDirty(i, j, k); V.holes.set(id, { s, t: clock }); return s; }
 function voxChip(x, y, z, vx, vy, vz, s, size, life) { const fam = 'pj' + (s - 1), d = spawnDebris(x, y, z, vx, vy, vz, FAMCOL[fam] ?? 0x56525e, size, life, 10, fam); if (d) d.vg = 1; }
 function voxCarve(p, R, push = null, cap = 36) { const V = VOX; if (!V || !V.on) return 0; const vs = V.vs, o = V.org;
   voxIdx(p.x - R, p.y - R, p.z - R, _vi); voxIdx(p.x + R, p.y + R, p.z + R, _vj); let n = 0, sp = 0;
@@ -171,12 +176,30 @@ function voxDeb(d, dt) { const V = VOX; if (!V) { d.vg = 0; return; } gravUp(d.p
     const vn = d.v.dot(_vu); if (Math.abs(vn) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; }
     else { d.v.addScaledVector(_vu, -vn * 1.32); d.v.multiplyScalar(.6); d.w.multiplyScalar(.6); } }
   _dq.setFromEuler(_e.set(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.q.premultiply(_dq); }
+// ---- REGROW (step 4): a hole left alone VOX.reg.delay s comes back in the order it was dug, each voxel dropping in along the cube's up like the
+// game's rebuild rain (02_mega updateRebuild: the same painted family meshes, the front 200 of each). A voxel never lands in her: it hovers until she steps out.
+const _vq = new THREE.Quaternion(), _ve = new THREE.Euler(), _vm = new THREE.Matrix4(), _vsz = new THREE.Vector3(), _vx = new THREE.Vector3();
+function voxRegrow(dt) { const V = VOX, R = V.reg, n = V.n, vs = V.vs, P = player;
+  if (R.on) { V.racc = Math.min(V.racc + dt * R.rate, 4);
+    for (const [id, h] of V.holes) { if (V.racc < 1 || V.rain.length > 300 || clock - h.t < R.delay) break; V.holes.delete(id); V.racc -= 1; V.rain.push({ id, s: h.s, t: 0, spin: rand(-1, 1) }); } }
+  let landed = 0;
+  for (let r = V.rain.length - 1; r >= 0; r--) { const D = V.rain[r]; D.t += dt; const i = D.id % n, j = Math.floor(D.id / n) % n, k = Math.floor(D.id / (n * n));
+    _vx.set(V.org.x + (i + .5) * vs, V.org.y + (j + .5) * vs, V.org.z + (k + .5) * vs); gravUp(_vx, _vu);
+    if (D.t >= R.fall) { _vc.copy(P.pos).addScaledVector(gravUp(P.pos, _vc.clone()), .85);
+      if (_vc.distanceTo(_vx) > vs * .5 + 1.05) { if (!V.g[D.id]) { V.g[D.id] = D.s; V.solid++; voxDirty(i, j, k); } V.rain.splice(r, 1); landed++;
+        if (Math.random() < .2) puff(_vx.clone().addScaledVector(_vu, -vs * .4), _vu.clone().multiplyScalar(.3), .6, .2, .7, 0xcfc4b0, 0x9a907f, false, .4, 2); continue; }
+      D.t = R.fall; }
+    const f = D.t / R.fall, F = famDeb('pj' + (D.s - 1)); if (!F || F.userData.rn >= 200) continue;
+    _vq.setFromEuler(_ve.set(D.spin * (1 - f) * 3, 0, D.spin * (1 - f) * 2));
+    _vm.compose(_vx.addScaledVector(_vu, R.height * (1 - f * f)), _vq, _vsz.setScalar(vs * .985)); F.setMatrixAt(F.userData.rn++, _vm); }
+  if (landed && Math.random() < .3) sfxTick(); }
 // ---- per frame: the rebuild queue (budgeted), the counts the perf panel shows
 const _vfr = new THREE.Frustum(), _vpm = new THREE.Matrix4(), _vbx = new THREE.Box3();
 function voxTick(dt) { const V = VOX; if (!V || !V.on) return;
   V.rbN = 0; const t0 = performance.now();
   while (V.dirty.length && V.rbN < V.budget) { const id = V.dirty.shift(); V.dset.delete(id); voxMesh(V.chunks[id]); V.rbN++; }
   if (V.rbN) { V.rbMs = (performance.now() - t0) / V.rbN; V.rbTot += V.rbN; }
+  voxRegrow(dt);
   // (step 3) IN A TUNNEL: when voxels stand between the camera and her, the cutaway opens (uCut.w eases to VOX.cutR) so she is seen digging
   { const P = player, ch = _vc.set(P.pos.x, P.pos.y, P.pos.z).addScaledVector(gravUp(P.pos, _vu), 1.1), cam = camera.position; let hit = false;
     const L = cam.distanceTo(ch), st = Math.max(1, Math.ceil(L / (V.vs * .5)));
@@ -196,5 +219,8 @@ setTimeout(() => { if (!VOXSB) return; voxNew(/[?&]vs=0?\.5\b/.test(location.sea
   console.log('[voxel]', VOX.n + '^3', VOX.chunks.length, 'chunks', VOX.buildMs.toFixed(1) + ' ms');
   const row = document.querySelector('#perf .prow'); if (row) { const b = document.createElement('button'); b.textContent = 'VOXEL ' + VOX.vs + ' m';
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); voxNew(VOX.vs === 1 ? .5 : 1); b.textContent = 'VOXEL ' + VOX.vs + ' m'; sfxSet('ui', .5, 1.1, 1.2); });
-    row.insertBefore(b, row.firstChild); } }, 0);
-window.VOXDBG = () => ({ V: VOX, P: player, GF, carve: (x, y, z, r) => voxCarve(new THREE.Vector3(x, y, z), r) });
+    row.insertBefore(b, row.firstChild);
+    const r = document.createElement('button'), lab = () => r.textContent = 'VOXEL REGROW ' + (VOX.reg.on ? 'ON' : 'OFF'); lab();
+    r.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VOX.reg.on = !VOX.reg.on; lab(); sfxSet('ui', .5, 1.1, 1.2); });
+    row.insertBefore(r, b.nextSibling); } }, 0);
+window.VOXDBG = () => ({ V: VOX, P: player, GF, clock, perf: voxPerf, carve: (x, y, z, r) => voxCarve(new THREE.Vector3(x, y, z), r) });
