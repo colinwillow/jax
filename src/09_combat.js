@@ -453,7 +453,7 @@ function melSweep(m) {
       for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
         if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
         const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
-        if (cl.fam.startsWith('crate')) cutMetal++; else if (cl.fam === 'moss') cutRub++; /* (build 329) what the blade went through: the sound's MATERIAL */
+        { const sf = cellSurf(cl); if (sf === 'metal') cutMetal++; else if (cl.fam === 'moss') cutRub++; } /* what the blade went through, by the shared SURFACE TAG (build 334) */
         touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } }
     if (cut < (sword ? 6 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; cutRub += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
@@ -1012,17 +1012,20 @@ function impactFx(p, dir, what) {
   const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
   if (what === 'robot') { // METAL: hot sparks, a bang + a tin ring
     for (let q = 0; q < 9; q++) puff(p.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .05, .01, 0xffffd0, 0xffa030, true, 1, 1, -12);
-    sfxSet('imp_metal', .6 * v, .9, 1.15); if (Math.random() < .5) sfxSet('ping', .25 * v, 1.1, 1.5); return; }
+    sfxSet('imp_metal', .6 * v, .9, 1.15); if (Math.random() < .5) sfxBullet('metal', d); return; } /* (build 334) + a plate ping / ricochet off the shared metal set */
   if (what === 'golem') { sfxSet('imp_knock', .45 * v, .85, 1.05); for (let q = 0; q < 4; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
     sfxSet('stone', .2 * v, 1.1, 1.3); return; } // (build 180) the clean hit + the flash are enemyHitFx's
-  for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .2), .04, .01, 0xffffe0, 0xffa040, true, 1, 1, -10);
-  puff(p.clone(), dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0)), rand(.5, .8), .12, .45, 0xbdb3a3, 0x8a8174, false, .55, 2.2);
   const mat = what === 'barrel' ? 'metal' : what === 'stone' ? 'rock' : String(what).startsWith('block_') ? what.slice(6) : 'ground';
-  if (mat === 'metal') { sfxSet('imp_metal', .5 * v, .9, 1.2); if (Math.random() < .35) sfxSet('ping', .2 * v, 1.2, 1.6); }
-  else if (mat === 'wood') sfxSet('imp_wood', .5 * v, .9, 1.15);
-  else if (mat === 'glass') sfxSet('imp_glass', .45 * v, .95, 1.2);
-  else if (mat === 'rock') sfxSet('imp_rock', .5 * v, .9, 1.2);
-  else sfxSet('stone', .25 * v, .95, 1.25);
+  sfxBullet(mat, d); /* (build 334) the bullet impact by MATERIAL, quieter with distance, voice-capped (06) */
+  /* ...and its chips by the same tag: metal throws hot SPARKS, stone grey DUST + grit, wood brown SPLINTERS, glass cyan glints, the ground a dirt puff */
+  const back = dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0));
+  if (mat === 'metal') { for (let q = 0; q < 7; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .22), .04, .01, 0xffffe0, 0xffa040, true, 1, 1, -10); }
+  else if (mat === 'wood') { for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(1, 4), rand(-2.5, 2.5)).addScaledVector(dir, -2.5), rand(.3, .5), .06, .03, 0xc89058, 0x6a4424, false, .9, 1, -12);
+    puff(p.clone(), back, rand(.4, .6), .1, .3, 0xb89a78, 0x7a6450, false, .45, 2); }
+  else if (mat === 'glass') { for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3.5), rand(-3, 3)).addScaledVector(dir, -2.5), rand(.2, .35), .04, .015, 0xe0ffff, 0x40e8ff, true, 1, 1, -12); }
+  else { const g = mat === 'ground'; for (let q = 0; q < 4; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(1, 4), rand(-2.5, 2.5)).addScaledVector(dir, -2.5), rand(.3, .5), .05, .025, g ? 0x9a8a70 : 0xb8b0a8, g ? 0x5a4c3a : 0x6e665e, false, .9, 1, -12);
+    if (!g) for (let q = 0; q < 2; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(.5, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.08, .14), .03, .01, 0xffffe0, 0xffb060, true, 1, 1, -10); /* a stone strike still flashes a spark or two */
+    puff(p.clone(), back, rand(.5, .8), .12, .45, g ? 0xa89878 : 0xbdb3a3, g ? 0x6a5a44 : 0x8a8174, false, .55, 2.2); }
 }
 // TRUE THIRD PERSON (build 187, his on gamepad / desktop: "the bullets don't go where my crosshair is... the rocket shoots where she faces, not
 // where the camera faces... her torso doesn't tilt up or down"). With a gamepad or a locked mouse (TPS.on):
@@ -1061,8 +1064,13 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   netShot(from, dir, GN); /* ONLINE (11_net): the others see this shot (visual only) */
 }
 const _mc = new THREE.Color(), _hsl = {};
-function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold kit = metal, kit stone = rock, flat bricks by their colour
-  if (/^(pj|crate|orange)/.test(cl.fam)) return 'metal'; if (cl.fam !== 'base') return 'rock';
+// THE SURFACE TAG (build 334, his: "tag different materials -- wood, metal, concrete / stone"): what a block is MADE OF -- one tag the bullets (impactFx ->
+// 06 sfxBullet + its chips) and the sword (melSweep -> 06 sfxImpact) both read. The painted PJ blocks by their style (01_world pjPaint): the stone ones
+// (basic, pillar, trim, roof, foundation, pillar body, neon frame) are ROCK, the vent / tech / hazard panels METAL, style 4 GLASS; the glow crates and
+// the orange kit METAL; the other kit families (stone, moss, tile) ROCK; the old flat bricks by their colour.
+const PJSURF = ['rock', 'rock', 'rock', 'rock', 'glass', 'rock', 'rock', 'metal', 'metal', 'rock', 'metal'];
+function cellSurf(cl) { // the surface a block sounds like
+  if (cl.fam.startsWith('pj')) return PJSURF[+cl.fam.slice(2)] || 'rock'; if (/^(crate|orange)/.test(cl.fam)) return 'metal'; if (cl.fam !== 'base') return 'rock';
   _mc.setHex(cl.color).getHSL(_hsl); const hd = _hsl.h * 360;
   if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
@@ -1081,7 +1089,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   { const R = propAt(p); if (R) { hurtProp(R, dmg, dir); return 'block_wood'; } }
   { const vh = voxShot(p, dir); if (vh) return vh; } /* (build 250) the voxel sandbox (02b) */
   if (p.y <= 0) return 'ground';
-  if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'ground'; } /* the cube's body takes the shot (an impact you see) */
+  if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'stone'; } /* the cube's body takes the shot (an impact you see); (build 334) it is painted STONE: it sounds like it */
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
     const col = cl.color;

@@ -29,7 +29,10 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   xboom: ['xboom_1', 'xboom_2', 'xboom_3', 'xboom_4'], launch: ['launch_1', 'launch_2', 'launch_3'], swing: ['swing_1', 'swing_2', 'swing_3', 'swing_4', 'swing_5'],
   throw: ['throw_1', 'throw_2', 'throw_3', 'throw_4'],
   // (build 331) the last synths: the drone / centipede BEEP, the hive crystal JINGLE, and two seamless LOOPS (the jetpack roar, the sword hum)
-  beep: ['beep_1'], jingle: ['jingle_1'], loop_jet: ['loop_jet'], loop_hum: ['loop_hum'] };
+  beep: ['beep_1'], jingle: ['jingle_1'], loop_jet: ['loop_jet'], loop_hum: ['loop_hum'],
+  // (build 334, his: "a noise for when a bullet hits rock or stone -- wood, metal, concrete / stone") BULLET IMPACTS by material (the same builder)
+  bh_stone: ['bh_stone_1', 'bh_stone_2', 'bh_stone_3', 'bh_stone_4', 'bh_stone_5'], bh_metal: ['bh_metal_1', 'bh_metal_2', 'bh_metal_3', 'bh_metal_4', 'bh_metal_5'],
+  bh_rico: ['bh_rico_1', 'bh_rico_2', 'bh_rico_3'], bh_wood: ['bh_wood_1', 'bh_wood_2', 'bh_wood_3', 'bh_wood_4'], bh_dirt: ['bh_dirt_1', 'bh_dirt_2', 'bh_dirt_3'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -60,6 +63,17 @@ function sndLoop(name, chain) { if (!AC) return null; const buf = sndGet(SNDS[na
 // one recorded beep at a pitch (was a square-wave blip): f is the old oscillator's Hz, mapped onto the beep's playback rate
 function sfxBeep(f, vol) { if (!AC) return; const buf = sndGet(SNDS.beep[0]); if (!buf) return; const g = AC.createGain(); g.gain.value = vol * 4; g.connect(OUT());
   const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = clamp(f / 900, .35, 2.2); src.connect(g); src.start(); }
+// BULLET IMPACTS (build 334): sfxBullet(material, distance) -- 'rock' | 'metal' | 'wood' | 'glass' | 'ground' (the SURFACE TAG, 09 cellSurf / bulletHit).
+// Distance falls off (squared, silent past BHSND.far); a VOICE CAP keeps the auto rifle from stacking a wall of chips: at most BHSND.cap impacts sound
+// at once, and one per material per BHSND.gap s. Metal rings a RICOCHET now and then.
+const BHSND = { far: 45, cap: 4, gap: .045, rico: .22, live: 0, last: {},
+  set: { rock: ['bh_stone', .75, .9, 1.12], metal: ['bh_metal', .6, .9, 1.15], wood: ['bh_wood', .7, .9, 1.12], glass: ['imp_glass', .45, .95, 1.2], ground: ['bh_dirt', .6, .9, 1.12] } };
+function sfxBullet(mat, d) { if (!AC) return; const S = BHSND.set[mat] || BHSND.set.rock, k = clamp(1 - d / BHSND.far, 0, 1), v = S[1] * (.15 + .85 * k * k); if (k <= 0) return;
+  const now = AC.currentTime; if (BHSND.live >= BHSND.cap || now - (BHSND.last[mat] || -1) < BHSND.gap) return; BHSND.last[mat] = now;
+  const play = (set, vol, r0, r1) => { const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i; const buf = sndGet(L[i]); if (!buf) return;
+    const g = AC.createGain(); g.gain.value = vol * rand(.8, 1); g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(g);
+    BHSND.live++; src.onended = () => { BHSND.live--; g.disconnect(); }; src.start(); };
+  if (mat === 'metal' && Math.random() < BHSND.rico) play('bh_rico', v * .9, .9, 1.15); else play(S[0], v, S[2], S[3]); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);
 }

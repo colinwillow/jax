@@ -59,3 +59,22 @@ New sources (all **CC0**, OpenGameArt):
 - "Droning sound effects": https://opengameart.org/content/droning-sound-effects (drone55.wav)
 
 Still synth: the wasp buzz (`buzzTick`, reworked in build 327), the OLD side of the perf panel's SWORD SOUND A/B (`sfxSaberHit`), and cube.html's own `tone()`.
+
+## Bullet impacts by material (build 334): `bh_*`
+One SURFACE TAG per surface (`09 cellSurf` / `bulletHit`) is read by both the bullets (`06 sfxBullet` + the chip particles) and the sword:
+- rock (painted PJ stone styles, kit stone / moss / tile, the cube's body, the voxel crust)
+- metal (PJ vent / tech / hazard, glow crates, orange kit, barrels, crane, pads, hive, robots)
+- wood (loot crates / props)
+- glass (PJ glass, the voxel core)
+- ground (the floor)
+
+| files | sound |
+|---|---|
+| bh_stone_1..5 | a sharp chip + crack + debris patter |
+| bh_metal_1..5 | a plate ping / tink |
+| bh_rico_1..3 | a ricochet: a tink + a high ring sliding off (the clash rings pitched up), about 1 metal hit in 5 |
+| bh_wood_1..4 | a thock + splinter |
+| bh_dirt_1..3 | a dull thud + grit |
+
+Distance falloff is squared and silent past 45 m. At most 4 impacts sound at once, and one per material per 45 ms, so auto fire never stacks into a wall of chips.
+Sources: the same CC0 packs listed above (75 breaking / falling / hit, 100 CC0 SFX, sword clashes, metal impact sounds, various sound effects).

@@ -173,7 +173,7 @@ function voxCarve(p, R, push = null, cap = 36) { const V = VOX; if (!V || !V.on)
 function voxShot(p, dir) { const V = VOX; if (!V || !V.on) return false; voxIdx(p.x, p.y, p.z, _vi); const i = _vi[0], j = _vi[1], k = _vi[2], s = voxGet(i, j, k); if (!s) return false;
   voxKill(i, j, k); const vs = V.vs, cx = V.org.x + (i + .5) * vs, cy = V.org.y + (j + .5) * vs, cz = V.org.z + (k + .5) * vs;
   for (let q = 0; q < 3; q++) voxChip(cx, cy, cz, -dir.x * rand(2, 5) + rand(-2, 2), -dir.y * rand(2, 5) + rand(-2, 2), -dir.z * rand(2, 5) + rand(-2, 2), s, vs * rand(.25, .45), rand(2, 3.5));
-  voxWarpHit(p); return s === 5 ? 'block_glass' : 'block_metal'; }
+  voxWarpHit(p); return s === 5 ? 'block_glass' : 'block_rock'; } /* (build 334) the cube's crust / trim / foundation are STONE (was 'metal'); the core glass */
 function voxMelee(p, R, push, cap) { if (!VOX || !VOX.on) return 0; return voxCarve(p, Math.max(R, VOX.vs * .75), push, cap); }   /* the pick (09 pickHit) + the sword / fists (09 melSweep) */
 function voxDeep() { return !!VOX && VOX.on && GF.kind === 'cube' && GF.cube.c.equals(VOX.c); }   /* she is on the voxel planet: no hard floor at the face plane (10_update, 00b gravFloor) */
 function voxBlast(p, R, power = 1) { if (!VOX || !VOX.on) return; voxCarve(p, R * VOX.blastK); voxWarpBlast(p, R, power); }

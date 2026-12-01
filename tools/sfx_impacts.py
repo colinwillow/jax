@@ -92,9 +92,47 @@ SETS.update({
   'beep': [[T('beep1.wav', 0, 1.0, 0, 'highpass=f=200', 0, .22)]],
   'jingle': [[T('get_important_item.wav', 0, 1.0), T(DG + '4.ogg', -12, 2.0, 380)]],
 })
+# (build 334, his: "a noise for when a bullet hits rock or stone ... wood, metal, concrete / stone") BULLET IMPACTS by material: short (< .6 s)
+SETS.update({
+  # STONE / CONCRETE / BRICK: a sharp CHIP + a little CRACK + the grit pattering down after
+  'bh_stone': [
+    [T(B + 'rock_hit_01.ogg', 0, 1.1), T(B + 'rock_breaking_03.ogg', -5, 1.2), T(B + 'rock_falling_07.ogg', -11, 1.1, 60)],
+    [T(B + 'hit_09.ogg', 0, 1.0), T(B + 'rock_falling_04.ogg', -6, 1.25), T(B + 'rock_falling_06.ogg', -12, 1.15, 70)],
+    [T(B + 'hit_05.ogg', 0, 1.05), T(B + 'breaking_03.ogg', -6, 1.3), T(B + 'rock_falling_05.ogg', -11, 1.2, 50)],
+    [T(B + 'rock_hit_01.ogg', 0, .9), T(B + 'hit_11.ogg', -4, 1.1), T(B + 'rock_falling_09.ogg', -12, 1.1, 80)],
+    [T(B + 'hit_13.ogg', 0, 1.1), T(B + 'rock_breaking_02.ogg', -7, 1.35), T(B + 'falling_03.ogg', -12, 1.2, 60)],
+  ],
+  # METAL: a hard PING / TINK off a plate
+  'bh_metal': [
+    [T(H + 'metal_02.ogg', 0, 1.1), T(B + 'metal_hit_01.ogg', -4, 1.2)],
+    [T(H + 'metal_11.ogg', 0, 1.05), T(B + 'metal_hit_06.ogg', -4, 1.1)],
+    [T(B + 'metal_hit_01.ogg', 0, 1.0), T('clink1_0.wav', -5, .9)],
+    [T(H + 'tools_01.ogg', 0, 1.1), T(B + 'metal_hit_04.ogg', -6, 1.3)],
+    [T(H + 'tools_03.ogg', 0, 1.0), T(H + 'metal_02.ogg', -5, .85)],
+  ],
+  # METAL, sometimes: the RICOCHET -- a tink + a high blade ring sliding off (the clash rings pitched up)
+  'bh_rico': [
+    [T(B + 'metal_hit_01.ogg', -2, 1.2), T(S + '4.ogg', -3, 1.5, 15, 'highpass=f=1500')],
+    [T(H + 'metal_02.ogg', -2, 1.2), T(S + '9.ogg', -3, 1.65, 10, 'highpass=f=1500')],
+    [T(B + 'metal_hit_06.ogg', -2, 1.1), T(S + '10.ogg', -3, 1.4, 15, 'highpass=f=1500')],
+  ],
+  # WOOD: a THOCK + a splinter
+  'bh_wood': [
+    [T(B + 'wood_hit_01.ogg', 0, 1.0), T(B + 'wood_breaking_01.ogg', -8, 1.3)],
+    [T(B + 'wood_hit_02.ogg', 0, 1.05), T(H + 'wooden_01.ogg', -5, 1.1)],
+    [T(B + 'wood_hit_03.ogg', 0, .95), T(B + 'wood_breaking_03.ogg', -9, 1.35)],
+    [T(H + 'wooden_02.ogg', 0, 1.0), T(B + 'wood_hit_01.ogg', -5, 1.2)],
+  ],
+  # GROUND / DIRT: a dull thud + a spray of grit
+  'bh_dirt': [
+    [T('small_rock_impact.wav', 0, 1.1), T(B + 'rock_falling_02.ogg', -6, 1.2), T('thud3.wav', -6, 1.2, 0, LOW)],
+    [T(B + 'hit_08.ogg', -2, 1.15, 0, LOW), T(B + 'rock_falling_08.ogg', -3, 1.15)],
+    [T('thud3.wav', -3, 1.3, 0, LOW), T(B + 'falling_06.ogg', -4, 1.2)],
+  ],
+})
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
-MAXLEN = {'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN = {'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):
