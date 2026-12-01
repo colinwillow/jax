@@ -141,7 +141,7 @@ function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c 
 // GF.g scales her gravity off the flat world (the CUBE ZONE sets .6), GF.fallK her extra weight falling (the flat world's MV.fallK 1.35 is snappy;
 // a planet floats), GF.launch the boost of her outward speed at an edge + the beat before gravity grabs her (graceT). gravMul(k): the multiplier
 // the game's own gravity line uses (FLAT: exactly k -- unchanged).
-GF.fallK = 1.05; GF.launch = { on: true, boost: 1.6, grace: .3, min: 1 };
+GF.fallK = 1.05; GF.launch = { on: true, boost: 1.15, grace: .12, min: 1 }; // (build 263, his: "way too exaggerated": 1.6 / .3 -> 1.15 / .12)
 function gravMul(k) { if (GF.kind === 'flat') return k; if (GF.graceT > 0) return 0; return GF.g * (k > 1 ? GF.fallK : 1); }
 // (build 245, his: "a very smooth, slow transition on the camera") THE CAMERA'S FRAME, GF.Qc: its own, slower than her body's (GF.Qv). At a face hand-over
 // it rolls from wherever it is to the new face over GF.cam.time s, eased in and out (smootherstep) -- no snap, no lurch; and near an edge it LEADS

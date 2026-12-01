@@ -12,7 +12,7 @@
 //   * THE SWITCHES: one per face, a red target over its tower. Shoot it: it lights in the face's colour, that face's rims light; all six = CUBE
 //     POWERED (a halo, a swell, the banner) -- the hook for the next slice (the cube explodes, she flies to the next one).
 //   * FLYERS start over the top face and follow her round the cube (each flies in the frame of the face under it: 04b flyFramed, build 234).
-const CZ = { g: .6, on: /[?&](zone=cube|sb=puzzles)\b/.test(location.search), bare: /[?&]sb=puzzles\b/.test(location.search), /* (puzzle kit) ?sb=puzzles: the cube, faces bare (05h) */ c: new THREE.Vector3(0, 300, 0), h: 20, built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
+const CZ = { g: .72, /* (build 263) .6 made every jump 4 m: now ~3.3 m, floaty but controlled */ on: /[?&](zone=cube|sb=puzzles)\b/.test(location.search), bare: /[?&]sb=puzzles\b/.test(location.search), /* (puzzle kit) ?sb=puzzles: the cube, faces bare (05h) */ c: new THREE.Vector3(0, 300, 0), h: 20, built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
 const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0' }, { n: [-1, 0, 0], col: '#36f4ff' }, { n: [0, 1, 0], col: '#9a5cff' }, { n: [0, -1, 0], col: '#ffb030' }, { n: [0, 0, 1], col: '#7dff5a' }, { n: [0, 0, -1], col: '#ff6a5a' }];
 // each face's frame: x = tx, y = the face normal, z = tz (right-handed), so a face's playground is written once in (i, j, k) cells
 const CZFR = CZFACES.map(f => { const n = new THREE.Vector3(...f.n), tx = Math.abs(n.y) > .5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0); return { n, tx, tz: new THREE.Vector3().crossVectors(tx, n) }; });
