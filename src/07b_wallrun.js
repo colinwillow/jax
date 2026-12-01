@@ -40,6 +40,7 @@ const WR = { on: true,
   // last stood on (+floorClear) -- the ledge she just left; a sideways BRUSH needs the face beside her for brushT s, her not drifting off it
   // (awayV), and it never cuts a jump's rise (a rise above sidePop + riseKeep decays with the world's gravity, then the skim)
   floorClear: .3, brushT: .12, awayV: .6, riseKeep: 1.2,
+  hip: .95, poseUp: .75, poseSide: .6, poseRate: 9, poseIn: .3, /* (build 355) the wall-run pose: about the hips, ~43 deg back on a run up, ~34 deg off the face sideways */
   sideMin: 4.4, sideV: 7.6, sidePop: 3.6, sideG: 5.5, sideT: 1.0, sideMax: 1.7, sideEnd: -4, sideKeep: .85, sideKick: .75, bank: .42 };
 try { if (localStorage.getItem('jax.wallrun') === '0') WR.on = false; } catch (e) {}
 function wrSetOn(v) { WR.on = !!v; if (!v) player.wr = null; try { localStorage.setItem('jax.wallrun', v ? '1' : '0'); } catch (e) {} }
@@ -139,13 +140,22 @@ function wrTick(dt) {
   P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press; // pinned to the face
   P.yaw = Math.atan2(-W.nx, -W.nz); // facing it
   return true; }
-// the body on the face (after update's weight pass): a stand-in for a wall-run clip -- the plain run cycle (animate is told she is running).
-// UP: leaned back off the face a little. SIDEWAYS: banked off it, feet on the face, head out (the roll follows the face's side of her body,
-// so it holds while she turns to aim).
-function wrPose() { const P = player; if (!P.wr || !model) return; const W = P.wr;
-  if (W.kind === 'up') { model.rotation.set(-.18, 0, 0); return; }
-  const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), wl = -(W.nx * lx + W.nz * lz); /* +1 = the face on her LEFT */
-  W.bk = damp(W.bk || 0, WR.bank * wl, 12, P.dtLast || 1 / 60); model.rotation.set(.08, 0, W.bk); }
+// THE WALL-RUN POSE (build 355, his: "it looks like we're facing straight up, rather than the hips bending at about 45 deg, which makes it look like you're
+// actually running ON the wall"). A stand-in for a wall-run clip: the run cycle plays (animate is told she runs), and her whole body is turned
+// about her HIPS (WR.hip m up) -- UP: pitched back poseUp rad, so the legs reach into the face and the head + shoulders lean out from it; SIDEWAYS:
+// rolled poseSide rad away from the face, the feet on it. The feet are set against the face (pivot math + poseIn). Eased in and out (poseRate)
+// on top of the game's own lean, so nothing snaps when a run starts or ends.
+function wrPose() { const P = player; if (!model) return;
+  const W = P.wr, running = W && (W.kind === 'up' || W.kind === 'side'), dt = P.dtLast || 1 / 60;
+  if (P.aflip || P.kd) { P.wrPK = 0; return; } // a flip / a knock-down owns her body
+  let tx = 0, tz = 0;
+  if (running && W.kind === 'up') tx = -WR.poseUp;
+  else if (running) { const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), wl = -(W.nx * lx + W.nz * lz); tz = WR.poseSide * wl; } /* wl +1 = the face on her LEFT */
+  P.wrPX = damp(P.wrPX || 0, tx, WR.poseRate, dt); P.wrPZ = damp(P.wrPZ || 0, tz, WR.poseRate, dt);
+  const x = P.wrPX, z = P.wrPZ; if (Math.abs(x) < .002 && Math.abs(z) < .002) return;
+  const h = WR.hip, k = Math.min(1, (Math.abs(x) + Math.abs(z)) / .3); // the back-off from the face fades with the pose
+  model.rotation.x += x; model.rotation.z += z;
+  model.position.x += h * Math.sin(z) - WR.poseIn * k * Math.sign(z); /* the feet on the face, not in it */ model.position.y += h - h * Math.cos(x) * Math.cos(z); model.position.z += -h * Math.sin(x) - WR.poseIn * k * Math.sign(-x || 0); }
 // where the face she is running up ENDS above her: the top's height (her local y), or null if out of reach (Korajin's: rise <= vy^2/2a + give)
 // or no walkable top (her body fits standing on it within lipPast m past the lip)
 function wrTop(P, nx, nz) {
