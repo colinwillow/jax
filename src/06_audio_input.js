@@ -38,7 +38,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   eq_pistol: ['eq_pistol_1', 'eq_pistol_2', 'eq_pistol_3'], eq_rifle: ['eq_rifle_1', 'eq_rifle_2', 'eq_rifle_3'], eq_heavy: ['eq_heavy_1', 'eq_heavy_2', 'eq_heavy_3'],
   am: ['am_1', 'am_2', 'am_3'], vt: ['vt_1', 'vt_2', 'vt_3'], crate_open: ['crate_open_1', 'crate_open_2'],
   // (build 377) RELOADS per gun class -- READY TO HOOK UP: the guns have no magazines / reload today (one ammo count each), so nothing calls sfxReload yet
-  rl_pistol: ['rl_pistol_1', 'rl_pistol_2'], rl_rifle: ['rl_rifle_1', 'rl_rifle_2'], rl_auto: ['rl_auto_1', 'rl_auto_2'], rl_heavy: ['rl_heavy_1', 'rl_heavy_2'] };
+  rl_pistol: ['rl_pistol_1', 'rl_pistol_2'], rl_rifle: ['rl_rifle_1', 'rl_rifle_2'], rl_auto: ['rl_auto_1', 'rl_auto_2'], rl_heavy: ['rl_heavy_1', 'rl_heavy_2'],
+  // (build 388, his: "a PLASMA GRIND -- almost like a plasma sword cutting through metal or cement") THE SLIDE: an ignite + bite, a grinding LOOP, a tail
+  loop_slide: ['loop_slide'], slide_start: ['slide_start_1', 'slide_start_2'], slide_end: ['slide_end_1', 'slide_end_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -99,6 +101,19 @@ function sfxVolt(k = 1) { if (!AC) return; const now = AC.currentTime; if (now -
 const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', rpg: 'rl_heavy', homing: 'rl_heavy' };
 function sfxReload(w) { const set = RLSND[w]; if (!set || !AC) return 0; const L = SNDS[set], i = Math.floor(Math.random() * L.length), buf = sndGet(L[i]); if (!buf) return 0;
   const g = AC.createGain(); g.gain.value = .8; g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.98, 1.02); src.connect(g); src.start(); return buf.duration; }
+// THE PLASMA GRIND (build 388): sfxSlideStart on the slide (the ignite + bite, then the LOOP fades in: electric blade hum + spark crackle + sizzle + a block
+// scraping cinder block), sfxSlideTick every frame of it (pitch + brightness ride her speed, spark spits), sfxSlideEnd when it ends (an 80 ms fade + a
+// power-down tail). The loop is hard-stopped SLSND.cap s after its start whatever happens (a pause mid-slide can't leave it grinding).
+// SLSND.on = the perf panel's SLIDE SOUND NEW / OLD (jax.slsnd); OLD = the whoosh + metal crackle it had.
+const SLSND = { on: (() => { try { return localStorage.getItem('jax.slsnd') !== '0'; } catch (e) { return true; } })(), src: null, g: null, f: null, cap: 2.5, spit: 7 };
+function sfxSlideStart() { if (!AC || !SLSND.on) return false; sfxSlideEnd(true); const f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.value = 5000; g.gain.value = 0; f.connect(g);
+  const src = sndLoop('loop_slide', f); sfxPick('slide_start', .85, .96, 1.04, .1); if (!src) return true; g.connect(OUT()); const t = AC.currentTime;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.7, t + .05); src.stop(t + SLSND.cap); SLSND.src = src; SLSND.g = g; SLSND.f = f; return true; }
+function sfxSlideTick(k, dt) { if (!SLSND.src) return; const t = AC.currentTime; /* k: 0..1, her speed over the slide's */
+  SLSND.src.playbackRate.setTargetAtTime(.9 + .22 * k, t, .04); SLSND.f.frequency.setTargetAtTime(2200 + 6000 * k, t, .05); SLSND.g.gain.setTargetAtTime(.45 + .3 * k, t, .05);
+  if (Math.random() < dt * SLSND.spit * (.4 + k)) sfxSet('imp_metal', .1 + .08 * k, 1.8, 2.4); /* a spark spits off the blade */ }
+function sfxSlideEnd(quiet) { if (!SLSND.src) return; const t = AC.currentTime, g = SLSND.g, src = SLSND.src; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .08);
+  try { src.stop(t + .1); } catch (e) {} SLSND.src = null; if (!quiet) sfxPick('slide_end', .6, .97, 1.04, .1); }
 function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);

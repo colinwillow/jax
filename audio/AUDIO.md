@@ -111,3 +111,17 @@ The guns have **no magazines and no reload** today: each has one ammo count, ref
 | rl_auto_1..2 | auto rifle | gunreload1; assaultriflereload1 a little faster |
 | rl_heavy_1..2 | RPG / heat-seeker | designed: latch pops, a heavy tank clunk on a chain rattle, a gas hiss, the breech latches shut + a low thunk |
 Sources: "2 gun reloads" by StarNinjas, https://opengameart.org/content/2-gun-reloads (CC0), plus the reload, lock and metal packs listed above.
+
+## The slide: plasma grind (build 388): `loop_slide`, `slide_start_*`, `slide_end_*`
+| file | what | layers |
+|---|---|---|
+| loop_slide | the grind while she slides (seamless 2.4 s loop; pitch + brightness rise with her speed, random spark spits on top) | an electric blade hum (an original saber-style drone, lowpassed) + a spark crackle loop + a hiss / sizzle + a block scraping cinder block (two scrapes end to end) |
+| slide_start_1..2 | the ignite + bite into the ground | an electric ground hit + a spark spit + a sub thump + the first scrape |
+| slide_end_1..2 | the tail (after an 80 ms fade of the loop) | the blade powering down + the last scrape + a sizzle |
+A block the slide breaks, or an enemy it hits, layers the sword's MATERIAL impact on top (stone / metal / wood / robot). The perf panel's SLIDE SOUND NEW / OLD switch brings back the whoosh + metal crackle.
+Sources (all **CC0**, OpenGameArt):
+- "Light sabre sounds": https://opengameart.org/content/light-sabre-sounds (light_sabre1.mp3 at 59.1 s; an original drone, not taken from any film)
+- "Electricity game sound pack": https://opengameart.org/content/electricity-game-sound-pack (snaploop, turbo, groundhit, powerdown)
+- "Electricity sound effects" (a small Tesla generator): https://opengameart.org/content/electricity-sound-effects-0 (spark, continuousspark)
+- "Scrapes" (an object dragged across cinder block): https://opengameart.org/content/scrapes (scrape-1/2)
+- plus explosion_dull / crush from the packs above

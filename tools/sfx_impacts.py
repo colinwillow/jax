@@ -213,6 +213,39 @@ def build_loop(name, f, ss, du, flt, out, xf=.3):
     tmp = out + '.f32'; y.tofile(tmp)
     run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', '44100', '-ac', '1', '-i', tmp, '-b:a', '96k', out]); os.remove(tmp)
 
+# (build 388, his: "a PLASMA GRIND -- almost like a plasma sword cutting through metal or cement") THE SLIDE: a LAYERED LOOP -- an electric blade hum,
+# a crackle of sparks, a hiss / sizzle, and the gritty SCRAPE of a block dragged on cinder block -- mixed sample-for-sample, then looped seamlessly.
+# Its sources are in a THIRD download folder (dl3); see audio/AUDIO.md. Layers: (file, dB, rate, start s, filter)
+MIXLOOPS = {
+  'loop_slide': ([('light_sabre1.mp3', 0, 1.0, 59.1, 'lowpass=f=3000'), ('snaploop.wav', 2, 1.0, 0.0, 'highpass=f=900'), ('turbo.wav', -9, 1.15, 2.0, 'highpass=f=3500'),
+                  ('scrape-1.ogg', -3, .8, 0.0, 'highpass=f=150'), ('scrape-2.ogg', -3, .85, 0.0, 'highpass=f=150')], 2.4),
+}
+def build_mixloop(layers, du, out, xf=.3):
+    import numpy as np
+    n, k = int(du * 44100), int(xf * 44100); acc = np.zeros(n + k, np.float32); pos = 0
+    for f, db, r, ss, flt in layers:
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(ss), '-i', os.path.join(SRC, f), '-af', f'aformat=channel_layouts=mono,aresample=44100,asetrate={int(44100 * r)},aresample=44100,{flt}',
+                              '-ac', '1', '-ar', '44100', '-f', 'f32le', '-'], capture_output=True).stdout
+        x = np.frombuffer(raw, np.float32); x = x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * 10 ** (db / 20)   # each layer to its own level first
+        if f.startswith('scrape'):   # the scrapes are short: lay them end to end, the second one where the first runs out
+            L = min(len(x), n + k - pos); acc[pos:pos + L] += x[:L]; pos += int(L * .92); continue
+        reps = int(np.ceil((n + k) / max(1, len(x)))); acc += np.tile(x, reps)[:n + k]
+    y = acc[:n].copy(); r = np.linspace(0, 1, k, dtype=np.float32); y[:k] = y[:k] * r + acc[n:n + k] * (1 - r)
+    y *= 10 ** (-17 / 20) / (np.sqrt(np.mean(y ** 2)) + 1e-9); y = np.clip(y, -.89, .89); tmp = out + '.f32'; y.tofile(tmp)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', '44100', '-ac', '1', '-i', tmp, '-b:a', '96k', out]); os.remove(tmp)
+SETS.update({
+  # THE IGNITE + BITE: an electric ground hit + a spark spit + a sub thump + the first scrape
+  'slide_start': [
+    [T('groundhit.wav', 0, 1.0), T('spark.wav', -4, 1.0, 10), T('../dl/explosion_dull.flac', -6, .7, 0, LOW), T('scrape-1.ogg', -6, 1.0, 60, '', 0, .4)],
+    [T('groundhit.wav', 0, .9), T('continuousspark.wav', -4, 1.0, 20), T('../dl/crush.wav', -8, .75, 0, LOW), T('scrape-2.ogg', -6, 1.05, 50, '', 0, .4)],
+  ],
+  # THE TAIL: the blade powering down + the last scrape + a sizzle
+  'slide_end': [
+    [T('powerdown.wav', -2, 1.4, 0, '', 0, 1.0), T('scrape-1.ogg', -6, .9, 0, '', .6, .5), T('spark.wav', -8, .8, 80)],
+    [T('powerdown.wav', -2, 1.55, 0, '', 0, 1.0), T('scrape-2.ogg', -6, .95, 0, '', .7, .5), T('continuousspark.wav', -8, .8, 60)],
+  ],
+})
+MAXLEN.update({'slide_start': .55, 'slide_end': .6})
 ONLY = sys.argv[3:]  # optional: just these sets
 for set_, vs in SETS.items():
     if ONLY and set_ not in ONLY: continue
@@ -221,3 +254,6 @@ for set_, vs in SETS.items():
 for nm, (f, ss, du, flt) in LOOPS.items():
     if ONLY and nm not in ONLY: continue
     o = os.path.join(OUT, nm + '.mp3'); build_loop(nm, f, ss, du, flt, o); print(o, os.path.getsize(o))
+for nm, (layers, du) in MIXLOOPS.items():
+    if ONLY and nm not in ONLY: continue
+    o = os.path.join(OUT, nm + '.mp3'); build_mixloop(layers, du, o); print(o, os.path.getsize(o))

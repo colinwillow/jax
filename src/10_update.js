@@ -95,11 +95,12 @@ function update(dt) {
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
     /* (his: "it goes in whatever direction the camera is facing ... because sometimes you want to go that way"): the LEFT STICK's way (camera-relative) when held,
        else the CAMERA's forward -- from a standstill too, with the full slide speed at once (a burst start: a real tackle) */
-    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); }
+    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSlideStart() && !sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); } /* (build 388) NEW: the plasma grind (06); OLD: the whoosh */
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
-    slideTackle(P, dt); } /* (09) THE PLASMA SLIDE: the hits + the bow wave / streak / sparks / grid wake (build 230: in the world) */
+    slideTackle(P, dt); if (P.slideT <= 0) sfxSlideEnd(); else sfxSlideTick(clamp(Math.hypot(P.vel.x, P.vel.z) / Math.max(1, slideV()), 0, 1), dt); }
+  else if (SLSND.src) sfxSlideEnd(); /* (build 388) the grind stops the frame the slide does */ /* (09) THE PLASMA SLIDE: the hits + the bow wave / streak / sparks / grid wake (build 230: in the world) */
   P.frollT = Math.max(0, P.frollT - dt * (1 + Math.min(1, wish.length()) * FROLL.hurry)); P.hitT = Math.max(0, P.hitT - dt); // pushing on: the roll plays faster
   if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
@@ -782,3 +783,8 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 { const row = document.querySelector('#perf .prow');
   if (row) { const b = document.createElement('button'); b.textContent = 'RELOAD SOUND (held gun)'; row.appendChild(b);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const d = sfxReload(weapon()); b.textContent = d ? 'RELOAD SOUND ' + weapon() + ' ' + d.toFixed(1) + ' s' : 'RELOAD SOUND (no reload for ' + weapon() + ')'; }); } }
+
+// SLIDE SOUND A/B (perf panel, build 388): NEW = the plasma grind (ignite + loop + tail + material impacts), OLD = the whoosh + metal crackle. Remembered (jax.slsnd).
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'SLIDE SOUND ' + (SLSND.on ? 'NEW (plasma grind)' : 'OLD (whoosh + crackle)'); lbl(); row.appendChild(b);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLSND.on = !SLSND.on; try { localStorage.setItem('jax.slsnd', SLSND.on ? '1' : '0'); } catch (er) {} lbl(); }); } }
