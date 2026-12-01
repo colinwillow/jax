@@ -46,6 +46,14 @@ const WR = { on: true,
   // the WALL JUMP out (the kick-off: along the face's normal + the stick's sideways), which chains into a facing wall like a kick off a run;
   // the stick pulled away from the face lets go; the face's end below her lets go; landing ends it.
   perchT: .8, slideV: 2.6, slideIn: 2.2, clingLetGo: .15, clingLean: .14,
+  // THE PERCH POSE (build 359, his: "we never implemented the ANIMATION that goes with it, she's just standing upright on the wall"), KORAJIN's m1683
+  // (tools/ref/korajin_wall): the perch FACES AWAY from the wall -- back to it, feet planted on the face behind / below her, knees bent forward, hands
+  // back on it at her hips, a lean out. A code-driven two-bone IK pose on the Mixamo rig (no clip), eased in over perchInT. KORAJIN's WRUN numbers
+  // (x her hip height): perchD .42 hips off the face, perchFoot -.18 the planted foot's height from the hips, perchKnee -.55 the other (lower) foot,
+  // perchFwd .12 the knees' push forward, perchDrop .22 the crouch, perchLean .45 rad the chest out, perchW .2 the feet apart, perchHand .05 the hands'
+  // height, perchHandW .55 the hands apart. The SLIDE sinks the same pose (slideDrop more crouch, the hands slideHand up the face, gripping).
+  perchD: .42, perchFoot: -.18, perchKnee: -.55, perchFwd: .12, perchDrop: .22, perchLean: .45, perchW: .2, perchHand: .05, perchHandW: .55, perchInT: .15,
+  slideDrop: .12, slideHand: .55, perchTurn: 12,
   hip: .95, poseUp: .75, poseSide: .6, poseRate: 9, poseIn: .3, /* (build 355) the wall-run pose: about the hips, ~43 deg back on a run up, ~34 deg off the face sideways */
   sideMin: 4.4, sideV: 7.6, sidePop: 3.6, sideG: 5.5, sideT: 1.0, sideMax: 1.7, sideEnd: -4, sideKeep: .85, sideKick: .75, bank: .42 };
 try { if (localStorage.getItem('jax.wallrun') === '0') WR.on = false; } catch (e) {}
@@ -155,7 +163,8 @@ function wrCling(P, W, dt, away) {
   if (away > .6 || !wrFace(P, W.nx, W.nz, .2, 1.5)) { P.wr = null; return false; } // pulled off / the face ran out below her hands
   if (W.ph === 'perch' && W.t > WR.perchT) W.ph = 'slide';
   P.vel.y = W.ph === 'perch' ? 0 : P.vel.y + (-WR.slideV - P.vel.y) * (1 - Math.exp(-WR.slideIn * dt));
-  P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press; P.yaw = Math.atan2(-W.nx, -W.nz);
+  P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press;
+  { const a = Math.atan2(W.nx, W.nz), d = Math.atan2(Math.sin(a - P.yaw), Math.cos(a - P.yaw)); P.yaw += d * (1 - Math.exp(-WR.perchTurn * dt)); } /* (build 359) she turns round: back to the wall */
   if (W.ph === 'slide') { W.fx -= dt; if (W.fx <= 0) { W.fx = .06; const k = Math.min(1, -P.vel.y / WR.slideV); // friction off her feet and her hand
     gravFx(() => { for (const hy of [.15, 1.45]) { const p = new THREE.Vector3(P.pos.x - W.nx * HALF, P.pos.y + hy, P.pos.z - W.nz * HALF);
       puff(p, new THREE.Vector3(W.nx * rand(.3, 1) + rand(-.4, .4), rand(.2, 1), W.nz * rand(.3, 1) + rand(-.4, .4)), rand(.3, .5), .06, .22 * k + .1, 0xcfc4b0, 0x8a8174, false, .5, 2.5);
@@ -172,9 +181,9 @@ function wrPose() { const P = player; if (!model) return;
   if (P.aflip || P.kd) { P.wrPK = 0; return; } // a flip / a knock-down owns her body
   let tx = 0, tz = 0;
   if (running && W.kind === 'up') tx = -WR.poseUp;
-  else if (W && W.kind === 'cling') tx = WR.clingLean; /* (build 358) clinging: leaned into the face */
   else if (running) { const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), wl = -(W.nx * lx + W.nz * lz); tz = WR.poseSide * wl; } /* wl +1 = the face on her LEFT */
   P.wrPX = damp(P.wrPX || 0, tx, WR.poseRate, dt); P.wrPZ = damp(P.wrPZ || 0, tz, WR.poseRate, dt);
+  { const e = P.wrPerchK || 0, k = e * e * (3 - 2 * e); if (k > .002) { const sl = P.wrPerchS || 0; model.position.z += (WR.perchD * WR.hip - HALF) * k; model.position.y -= (WR.perchDrop + WR.slideDrop * sl) * WR.hip * k; } } /* (build 359) the perch: hips off the face + the crouch */
   const x = P.wrPX, z = P.wrPZ; if (Math.abs(x) < .002 && Math.abs(z) < .002) return;
   const h = WR.hip, k = Math.min(1, (Math.abs(x) + Math.abs(z)) / .3); // the back-off from the face fades with the pose
   model.rotation.x += x; model.rotation.z += z;
@@ -262,3 +271,44 @@ function wrCamLook(camLook, tgt, dt) {
 function wrCamPos(P) { return WRC.k > 0 ? WRC.outP.copy(P.pos).lerp(WRC.pos, WRC.k) : WRC.outP.copy(P.pos); }
 // the gravity field re-expressed her local frame (00b): carry the springs with it
 function wrCamShift(s) { WRC.look.add(s); WRC.pos.add(s); }
+
+// ---------------------------------------------------------------- the PERCH IK (build 359). wrPerchK eases in / out; wrIK runs AFTER the mixer (update
+// calls it right after animate), so the clip's bones are posed first and the limbs are then solved onto the face.
+const _ik = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), t: new THREE.Vector3(), d: new THREE.Vector3(), p: new THREE.Vector3(),
+  q: new THREE.Quaternion(), q2: new THREE.Quaternion(), pq: new THREE.Quaternion(), wq: new THREE.Quaternion(), u0: new THREE.Vector3(), u1: new THREE.Vector3() };
+function wrBones() { const rc = RECS[charId]; if (!rc) return null; if (rc.wrB !== undefined) return rc.wrB; const B = {};
+  rc.scene.traverse(o => { if (!o.isBone) return; const m = /(Hips|Spine1|(Left|Right)(UpLeg|Leg|Foot|Arm|ForeArm|Hand))$/.exec(o.name); if (m && !B[m[1]]) B[m[1]] = o; });
+  rc.wrB = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].every(k => B[k]) ? B : null; return rc.wrB; }
+// turn bone `b` (world) so the direction from it to `child` becomes `to` (world unit vector), blended by k
+function wrAim(b, child, to, k) { b.getWorldPosition(_ik.a); child.getWorldPosition(_ik.b); _ik.u0.subVectors(_ik.b, _ik.a).normalize();
+  _ik.q.setFromUnitVectors(_ik.u0, to); if (k < 1) _ik.q.slerp(_ik.q2.identity(), 1 - k);
+  b.getWorldQuaternion(_ik.wq); b.parent.getWorldQuaternion(_ik.pq).invert(); b.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); b.updateMatrixWorld(true); }
+// two-bone IK: up -> mid -> end onto target (world), the bend toward pole (world direction)
+function wrLimb(up, mid, end, target, pole, k) {
+  up.getWorldPosition(_ik.a); mid.getWorldPosition(_ik.b); end.getWorldPosition(_ik.c);
+  const la = _ik.a.distanceTo(_ik.b), lb = _ik.b.distanceTo(_ik.c); _ik.d.subVectors(target, _ik.a); const d = clamp(_ik.d.length(), Math.abs(la - lb) + 1e-3, la + lb - 1e-3); _ik.d.normalize();
+  _ik.p.copy(pole).addScaledVector(_ik.d, -pole.dot(_ik.d)); if (_ik.p.lengthSq() < 1e-6) _ik.p.set(0, 1, 0); _ik.p.normalize();
+  const ca = clamp((la * la + d * d - lb * lb) / (2 * la * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+  _ik.u1.copy(_ik.d).multiplyScalar(ca).addScaledVector(_ik.p, sa).normalize(); wrAim(up, mid, _ik.u1, k);
+  mid.getWorldPosition(_ik.b); _ik.u1.subVectors(target, _ik.b).normalize(); wrAim(mid, end, _ik.u1, k); }
+const _wrIkW = (v, out) => out.copy(v).applyMatrix4(GFROOT.matrixWorld); // her local frame -> the world (identity in FLAT)
+const _wrIkD = (v, out) => out.copy(v).transformDirection(GFROOT.matrixWorld);
+const _wrPt = new THREE.Vector3(), _wrPl = new THREE.Vector3(), _wrTw = new THREE.Vector3(), _wrPw = new THREE.Vector3();
+function wrIK(dt) { const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip;
+  P.wrPerchK = clamp((P.wrPerchK || 0) + (on ? dt : -dt) / WR.perchInT, 0, 1); const e = P.wrPerchK, k = e * e * (3 - 2 * e);
+  if (on) { P.wrPerchN = [W.nx, W.nz]; P.wrPerchS = W.ph === 'slide' ? Math.min(1, (P.wrPerchS || 0) + dt / .3) : Math.max(0, (P.wrPerchS || 0) - dt / .3); }
+  if (k < .002 || !model || !P.wrPerchN) return; const B = wrBones(); if (!B) return;
+  const [nx, nz] = P.wrPerchN, H = WR.hip, sl = P.wrPerchS || 0, rx = -nz, rz = nx; /* her right as she faces out (+n): (-nz, 0, nx) */
+  model.updateMatrixWorld(true);
+  const wx = P.pos.x - nx * HALF, wz = P.pos.z - nz * HALF, hy = P.pos.y + H - (WR.perchDrop + WR.slideDrop * sl) * H; // a point on the face; her hips' height
+  // the chest out from the wall
+  if (B.Spine1) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -WR.perchLean * k) /* about her right: minus = the chest forward, out from the wall */;
+    B.Spine1.getWorldQuaternion(_ik.wq); B.Spine1.parent.getWorldQuaternion(_ik.pq).invert(); B.Spine1.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); B.Spine1.updateMatrixWorld(true); }
+  // the feet on the face behind her: the right one planted high (perchFoot), the left lower (perchKnee); knees forward
+  for (const [sd, hgt, sg] of [['Right', WR.perchFoot, 1], ['Left', WR.perchKnee, -1]]) {
+    _wrPt.set(wx + rx * sg * WR.perchW * H + nx * .06, hy + hgt * H, wz + rz * sg * WR.perchW * H + nz * .06); _wrIkW(_wrPt, _wrTw);
+    _wrPl.set(nx + rx * sg * .2, WR.perchFwd, nz + rz * sg * .2); _wrIkD(_wrPl, _wrPw); wrLimb(B[sd + 'UpLeg'], B[sd + 'Leg'], B[sd + 'Foot'], _wrTw, _wrPw, k); }
+  // the hands back on the face at her hips (higher up it on the slide), elbows out and back
+  for (const [sd, sg] of [['Right', 1], ['Left', -1]]) {
+    _wrPt.set(wx + rx * sg * WR.perchHandW * H + nx * .04, hy + (WR.perchHand + WR.slideHand * sl) * H, wz + rz * sg * WR.perchHandW * H + nz * .04); _wrIkW(_wrPt, _wrTw);
+    _wrPl.set(rx * sg - nx * .4, -.2, rz * sg - nz * .4); _wrIkD(_wrPl, _wrPw); wrLimb(B[sd + 'Arm'], B[sd + 'ForeArm'], B[sd + 'Hand'], _wrTw, _wrPw, k); } }

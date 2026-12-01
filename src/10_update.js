@@ -333,6 +333,7 @@ function update(dt) {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
   animate(dt, moveLocal, sp);
+  wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */
 
   // the launcher rides his right shoulder, pointing where he faces
   if (model && shoulderR) {
