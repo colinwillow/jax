@@ -655,7 +655,7 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 // or his RPG pose; runs before the launcher is placed so the tube follows the hand.
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
-  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((isPis() && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
+  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; return; }
   model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq);
   const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
@@ -784,15 +784,34 @@ let pisHome = null;
 const pistolL = new THREE.Group(); pistolL.matrixAutoUpdate = false; pistolL.visible = false; scene.add(pistolL);
 const DUALARM = [['RightShoulder', 'LeftShoulder'], ['RightArm', 'LeftArm'], ['RightForeArm', 'LeftForeArm'], ['RightHand', 'LeftHand']];
 const _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _mpq = new THREE.Quaternion(), _mR = new THREE.Matrix4();
+// (his: "her double gun is really funky. Drive it with code: start with the idle where both arms are down, then bring the arms up so the
+// elbows are slightly bent, mostly pointing forward with two arms"): with DUAL out the upper body plays the PLAIN idle / run (arms down, no
+// one-handed pistol pose); while she aims / shoots, k eases 0..1 and the RIGHT arm is IK'd from its shoulder toward the crosshair's point,
+// the hand reaching DUALPOSE.reach of the arm's length (elbow a little bent, out + down), and the hand turned so the barrel (wR's -X) runs
+// at the point. The mirror below then gives the left arm + gun the same pose.
+const DUALPOSE = { reach: .88, rate: 12, out: .55, down: 1, inward: .06 };
+const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
+function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
+  if (P.dualK < .01 || !B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = P.dualK;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
+  if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else _dA.set(fx * Math.cos(P.tpsPitch || 0), Math.sin(P.tpsPitch || 0), fz * Math.cos(P.tpsPitch || 0));
+  if (_dA.dot(_dF) < .4) _dA.lerp(_dF, 1).normalize(); /* never behind / beside her: the body turns, the arms point forward */
+  _dA.addScaledVector(_dT.set(fz, 0, -fx), DUALPOSE.inward).normalize(); /* a touch toward her centre line (her left is (fz, 0, -fx)) */
+  B.RightForeArm.getWorldPosition(_b); B.RightHand.getWorldPosition(_cc); const L = _dS.distanceTo(_b) + _b.distanceTo(_cc);
+  _dT.copy(_cc).lerp(_t.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach), k);
+  ik2(B.RightArm, B.RightForeArm, B.RightHand, _dT.clone(), new THREE.Vector3(-fz * DUALPOSE.out, -DUALPOSE.down, fx * DUALPOSE.out)); /* her right = (-fz, 0, fx) */
+  model.updateMatrixWorld(true); wr.getWorldQuaternion(_wq); _b.set(-1, 0, 0).applyQuaternion(_wq); /* the barrel now */
+  _dQ.setFromUnitVectors(_b.normalize(), _dA); _dQ.slerp(_dI.identity(), 1 - k); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
+  B.RightHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
-  pistolL.visible = on; if (!on) return; const rec = RECS[charId]; if (!rec || !rec.restMQ) return;
+  pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016);
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
   model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_mpq.clone()), qmi = qm.clone().invert();
   for (const [R, L] of rec.dualB) { const rR = rec.restMQ.get(R.name), rL = rec.restMQ.get(L.name); if (!rR || !rL) continue;
     R.getWorldQuaternion(_mq); _mq.premultiply(qmi).multiply(_mq2.copy(rR).invert()); _mq.set(_mq.x, -_mq.y, -_mq.z, _mq.w); // the right bone's turn, mirrored (model x plane)
     _mq.multiply(rL).premultiply(qm); L.parent.getWorldQuaternion(_mq2); L.quaternion.copy(_mq2.invert().multiply(_mq)); L.updateMatrixWorld(true); }
   // the left gun: the right pistol reflected across her centre plane
-  if (!pistolL.children.length) for (const c of pistol.children) if (c !== muzzleFlash) pistolL.add(c.clone(true));
+  if (!pistolL.children.length) { for (const c of pistol.children) if (c !== muzzleFlash) pistolL.add(c.clone(true)); pistolL.add(muzzleFlashL); muzzleFlashL.position.set(-.3, .09, 0); }
   pistol.updateMatrixWorld(true); const n = _a.set(1, 0, 0).applyQuaternion(qm).normalize(), p = model.getWorldPosition(_b), d = 2 * p.dot(n);
   _mR.set(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, d * n.x, -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, d * n.y, -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, d * n.z, 0, 0, 0, 1);
   pistolL.matrix.multiplyMatrices(_mR, pistol.matrixWorld); pistolL.updateMatrixWorld(true); }
@@ -843,10 +862,13 @@ const muzzleFlash = new THREE.Group();
   const d = new THREE.Mesh(new THREE.OctahedronGeometry(.07, 0), core); d.scale.set(1, 1, 1.6); muzzleFlash.add(d); }
 muzzleFlash.visible = false; pistol.add(muzzleFlash); muzzleFlash.position.copy(PISTOL.muzzle).add(new THREE.Vector3(0, 0, .06));
 const flashLight = new THREE.PointLight(0xffc070, 0, 7, 1.8); scene.add(flashLight);
-let flashT = 0, flashS = 1;
+let flashT = 0, flashS = 1, flashTL = 0, flashSL = 1;
 const FLASH = { t: .065 };
-function updateFlash(dt) { flashT -= dt; const on = flashT > 0; muzzleFlash.visible = on; flashLight.intensity = on ? 10 * (flashT / FLASH.t) : 0;
-  if (on) { const u = 1 - flashT / FLASH.t, k = flashS * (.55 + .9 * Math.sin(Math.min(1, u * 1.25) * Math.PI)); muzzleFlash.scale.setScalar(Math.max(.05, k)); } }
+// (his: "it seems like one trigger fires both guns, I can't really tell"): the LEFT gun has its OWN flash (muzzleFlashL on pistolL, its own timer)
+const muzzleFlashL = muzzleFlash.clone(true); muzzleFlashL.visible = false;
+const flashPop = (F, t, s) => { const on = t > 0; F.visible = on; if (on) { const u = 1 - t / FLASH.t; F.scale.setScalar(Math.max(.05, s * (.55 + .9 * Math.sin(Math.min(1, u * 1.25) * Math.PI)))); } };
+function updateFlash(dt) { flashT -= dt; flashTL -= dt; const m = Math.max(flashT, flashTL); flashLight.intensity = m > 0 ? 10 * (m / FLASH.t) : 0;
+  flashPop(muzzleFlash, flashT, flashS); flashPop(muzzleFlashL, flashTL, flashSL); }
 // GUN HIT FEEL (build 180, his: "flashes on the MESH, never a sphere / bubble around it"): every enemy material gets the same kind of hit term as
 // her body (hitPatch, build 175) -- but driven by EHIT's 4 shared SLOTS (world point + strength + spot radius + body radius), so a hit lights only
 // the fragments NEAR the point it landed: a white-cyan hot spot that blooms out + a cyan fresnel rim over that enemy's body. Shared uniforms, no
