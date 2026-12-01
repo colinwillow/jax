@@ -159,10 +159,18 @@ function mergeStill(G) {
       A.add(new THREE.Mesh(geo, mat)); } }
 }
 
-// build the slice: returns { group, colliders: [[minx,miny,minz,maxx,maxy,maxz]], pads, tick(t, dt) }
+// build the slice: returns { group, colliders: [[minx,miny,minz,maxx,maxy,maxz]], pads, breakables, sets, tick(t, dt) }
+// (build 379, his: "the ARCH, and some of the bricks and blocks next to it, don't break... it's confusing"): EVERY set piece is now breakable
+// (the floor tiles excepted: they are the ground). They stay MERGED per material (same draws); each piece -- each arch stone / pillar block of
+// the arch -- remembers its vertex ranges, and breaking it collapses them (regrowing restores them). Animated pieces (banners, lanterns, the vent)
+// break as their own group. Each comes back as one of 01_world's PROPS (the crates' hp / smash / debris / 45 s regrow), kind 'set'.
+const GROUND = new Set(['floor', 'floor_trim', 'pad']);
+const NOCOL = ['banner', 'lantern', 'pipe', 'pipe_elbow', 'pipe_tee', 'valve', 'rail'];
+const _bb = new THREE.Box3();
+const boxOf = o => { _bb.setFromObject(o); return [_bb.min.x, _bb.min.y, _bb.min.z, _bb.max.x, _bb.max.y, _bb.max.z]; };
 export function buildSlice() {
   const M = kitMats(), root = new THREE.Group(), live = new THREE.Group(), stat = new THREE.Group(); root.add(stat, live);
-  const colliders = [], pads = [], breakables = []; // (build 116) LOOT CRATES: crates are their own props, not part of the merged skin
+  const colliders = [], pads = [], breakables = [], sets = []; // (build 116) LOOT CRATES: crates are their own props, not part of the merged skin
   for (const [id, x, y, z, r, o] of PLACE) {
     const P = KIT[id]; if (!P) continue;
     const g = kitBuild(id); g.position.set(x, y, z); g.rotation.y = r * Math.PI / 2; if (o.s) g.scale.set(...o.s);
@@ -170,35 +178,50 @@ export function buildSlice() {
     const brk = id === 'crate' || id === 'crates' || id === 'tank'; // (build 155, his: "a pink barrel you can't shoot") the tanks break too
     if (!brk && anim) mergeStill(g); /* (frame-rate pass) an animated piece: its still parts merged, the moving ones kept */
     if (brk) mergeLocal(g); // (build 208) a crate is ~21 tiny meshes, a stack 63: one draw per material instead (it only ever hides / wobbles whole)
-    (anim || brk ? live : stat).add(g);
+    (anim || brk ? live : stat).add(g); g.updateMatrixWorld(true);
     const sx = (o.s ? o.s[0] : 1) * P.size[0], sy = (o.s ? o.s[1] : 1) * P.size[1], sz = (o.s ? o.s[2] : 1) * P.size[2];
     const [hx, hz] = r % 2 ? [sz / 2, sx / 2] : [sx / 2, sz / 2];
+    const cols = [];
     if (id === 'stairs') { // each step its own box (his step .357; risers .25), along the way the flight RISES (local -Z turned r times)
       const f = [[0, -1], [-1, 0], [0, 1], [1, 0]][r % 4];
       for (let i = 0; i < 5; i++) { const d = -.8 + i * .4, px = x + f[0] * d, pz = z + f[1] * d, top = y + Math.min(1, .25 * (i + 1));
-        colliders.push([px - (f[0] ? .2 : .5), y, pz - (f[1] ? .2 : .5), px + (f[0] ? .2 : .5), top, pz + (f[1] ? .2 : .5)]); }
+        cols.push([px - (f[0] ? .2 : .5), y, pz - (f[1] ? .2 : .5), px + (f[0] ? .2 : .5), top, pz + (f[1] ? .2 : .5)]); }
+    } else if (id === 'arch') { // (build 379) the arch breaks STONE BY STONE: each pillar block, cap and voussoir its own piece, its own box
+      const parts = []; g.traverse(c => { if (c.isMesh) parts.push(c); });
+      for (const c of parts) { const u = sets.length, bx = boxOf(c); c.userData.unit = u; sets.push({ id: 'arch', box: bx, cols: [bx], col: c.material.color ? c.material.color.getHex() : 0x5b5162 }); }
       continue;
-    }
-    if (id === 'arch') { colliders.push([x - 1.5, y, z - .5, x - 1, y + 1.7, z + .5], [x + 1, y, z - .5, x + 1.5, y + 1.7, z + .5], [x - 1.6, y + 2.45, z - .5, x + 1.6, y + 3.1, z + .5]); continue; }
-    if (id === 'pad') pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22 });
+    } else if (id === 'pad') pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22 });
     const solid = P.tags.includes('solid') || P.tags.includes('walk');
     if (brk) { breakables.push({ id, g, box: [x - hx, y, z - hz, x + hx, y + sy, z + hz] }); continue; }
-    if (solid && !['banner', 'lantern', 'pipe', 'pipe_elbow', 'pipe_tee', 'valve', 'rail'].includes(id)) colliders.push([x - hx, y, z - hz, x + hx, y + sy, z + hz]);
+    if (solid && id !== 'stairs' && !NOCOL.includes(id)) cols.push([x - hx, y, z - hz, x + hx, y + sy, z + hz]);
+    if (GROUND.has(id)) { colliders.push(...cols); continue; }
+    let col = 0x5b5162; g.traverse(c => { if (c.isMesh && !c.material.transparent && c.material.color) col = c.material.color.getHex(); });
+    const S = { id, box: boxOf(g), cols, col };
+    if (anim) S.g = g; else g.userData.unit = sets.length;
+    sets.push(S);
   }
   // the tier + terrace + tower as clean masses (the visible pieces above are the skin; these are what he stands on)
   colliders.push([-8.5, 0, -30, -5, 1, -24], [-5, 0, -30, 8, 1, -24], [-.5, 0, -23, .5, 7, -22]); // terrace, the tier's solid lower metre, the tower core
   const wf = waterfall(7.6, 2.3, -24.02, 1.4); live.add(wf);
-  // merge the static skin by material: one draw per material for the whole slice
+  // merge the static skin by material: one draw per material for the whole slice; each set piece remembers its vertex ranges
   stat.updateMatrixWorld(true);
-  const byMat = new Map();
+  const byMat = new Map(), unitOf = c => { for (let n = c; n && n !== stat; n = n.parent) if (n.userData.unit !== undefined) return n.userData.unit; return -1; };
   stat.traverse(c => { if (!c.isMesh) return; let g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    g.applyMatrix4(c.matrixWorld); (byMat.get(c.material) || byMat.set(c.material, []).get(c.material)).push(g); });
+    g.applyMatrix4(c.matrixWorld); g.userData.unit = unitOf(c); (byMat.get(c.material) || byMat.set(c.material, []).get(c.material)).push(g); });
   root.remove(stat);
   let tris = 0;
-  for (const [mat, gs] of byMat) { const g = mergeGeometries(gs, false); gs.forEach(x => x.dispose()); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); tris += g.attributes.position.count / 3; }
+  for (const [mat, gs] of byMat) { let off = 0; const rs = gs.map(q => { const n = q.attributes.position.count, rr = [q.userData.unit, off, n]; off += n; return rr; });
+    const g = mergeGeometries(gs, false); gs.forEach(x => x.dispose()); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); tris += g.attributes.position.count / 3;
+    for (const [u, o0, n] of rs) if (u >= 0) (sets[u].rng || (sets[u].rng = [])).push([g, o0, n]); }
+  // a merged set piece's stand-in "group": hiding it collapses its triangles onto one point (no draw added), showing it restores them
+  for (const S of sets) if (!S.g) { const R = S.rng || [], keep = R.map(([g, o, n]) => g.attributes.position.array.slice(o * 3, (o + n) * 3)); let vis = true;
+    S.g = { rotation: { z: 0 }, get visible() { return vis; }, set visible(v) { if (v === vis) return; vis = v;
+      R.forEach(([g, o, n], i) => { const a = g.attributes.position.array, src = keep[i];
+        if (v) a.set(src, o * 3); else for (let k = 0; k < n; k++) { a[(o + k) * 3] = src[0]; a[(o + k) * 3 + 1] = src[1]; a[(o + k) * 3 + 2] = src[2]; }
+        g.attributes.position.needsUpdate = true; }); } }; }
   live.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; tris += (c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count) / 3; } });
   const ticks = []; live.traverse(c => { if (c.userData.tick) ticks.push(c.userData.tick); });
-  return { group: root, cells: CELLS, colliders, pads, breakables, tris: Math.round(tris), draws: byMat.size + 0, tick: (t, dt) => { for (const f of ticks) f(t, dt); } };
+  return { group: root, cells: CELLS, colliders, pads, breakables, sets, tris: Math.round(tris), draws: byMat.size + 0, tick: (t, dt) => { for (const f of ticks) f(t, dt); } };
 }
