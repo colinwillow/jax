@@ -219,7 +219,7 @@ const rocketGeo = new THREE.CylinderGeometry(.07, .09, .55, 8); rocketGeo.rotate
 const rocketMat = new THREE.MeshStandardMaterial({ color: 0x4e5a3a, roughness: .6, metalness: .3 });
 const noseGeo = new THREE.ConeGeometry(.09, .22, 8); noseGeo.rotateX(Math.PI / 2); noseGeo.translate(0, 0, .38);
 const noseMat = new THREE.MeshStandardMaterial({ color: 0x8b8f80, roughness: .4, metalness: .6 });
-function fireRocket(from, dir, launch = 1) { lootShot('rpg'); /* (build 246) ammo (05g) */
+function fireRocket(from, dir, launch = 1, extra = false) { if (!extra) lootShot('rpg', null, null, from, dir, launch); /* (build 246) ammo, (247) SPREAD rockets (05g) */
   const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat));
   m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   rockets.push({ m, v: dir.clone().multiplyScalar(26), age: 0, launch });
