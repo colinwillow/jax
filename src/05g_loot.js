@@ -64,12 +64,57 @@ const PWGEO = { cube: new THREE.BoxGeometry(.24, .24, .24), ico: new THREE.Icosa
   ring: new THREE.TorusGeometry(.32, .018, 6, 32) };
 const PWMAT = {}; for (const k in PWD) PWMAT[k] = lootAdd(PWD[k].c, 1.8);
 PWMAT.shield = new THREE.MeshBasicMaterial({ color: new THREE.Color(PWD.shield.c).multiplyScalar(1.8), toneMapped: false, wireframe: true });
-// the shield's BUBBLE on her: a wire icosphere + a faint additive fill (made at boot, hidden; warmAll compiles it)
-const pwBubble = new THREE.Group();
-{ const wm = new THREE.MeshBasicMaterial({ color: new THREE.Color(PWD.shield.c).multiplyScalar(1.4), wireframe: true, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const fm = new THREE.MeshBasicMaterial({ color: new THREE.Color(PWD.shield.c).multiplyScalar(.6), transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-  const gq = new THREE.IcosahedronGeometry(1.05, 2); pwBubble.add(new THREE.Mesh(gq, wm), new THREE.Mesh(gq, fm)); pwBubble.userData.wm = wm; pwBubble.userData.fm = fm; }
-pwBubble.visible = false; scene.add(pwBubble);
+// THE SHIELD SHELL (build 399, his: "I absolutely hate [the sphere]. If anything the shield should be like a MESH -- transparent, glowing, the CHARACTER'S
+// SHAPE ... a little bit thicker, glowing ... maybe morphing and moving. When bullets hit the shell ... it rebounds / warps, or makes a little particle
+// splash ... with a cool outline. It should look DOPE"). Each of her skinned body meshes gets a twin bound to the SAME skeleton (so it follows every clip,
+// on every hero), drawn with SHL.mat: the vertices pushed out along their skinned normals by SHL.push metres, additive, no depth write; a bright fresnel
+// RIM on the silhouette, a faint interior, a flowing pattern (a moving triangle lattice + scan bands, cyan with a magenta shimmer) and a breathing pulse.
+// A HIT (her hit counter ticks while shielded): a ripple RING spreads over the shell from the hit side and the shell bulges along it (4 hits buffered),
+// cyan sparks + a fizz -- the damage is absorbed. The last 2 s it flickers; when it runs out it SHATTERS: glowing shards fly off her silhouette.
+const SHL = { push: .028, root: null, list: [], hits: 0, was: false };
+SHL.mat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  uniforms: { uPush: { value: SHL.push }, uT: { value: 0 }, uK: { value: 1 }, uHit: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, -99)) },
+    uC1: { value: new THREE.Color(.1, .75, 1.5) }, uC2: { value: new THREE.Color(1.3, .2, 1.2) } },
+  vertexShader: `#include <common>
+#include <skinning_pars_vertex>
+uniform float uPush, uT; uniform vec4 uHit[4]; varying vec3 vN, vV, vW; varying float vHit;
+void main() {
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+  vec4 wp = modelMatrix * vec4(transformed, 1.); vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
+  float h = 0.; for (int i = 0; i < 4; i++) { float age = uT - uHit[i].w; if (age < 0. || age > 1.) continue; float d = distance(wp.xyz, uHit[i].xyz), r = age * 1.6;
+    h += exp(-pow((d - r) * 9., 2.)) * (1. - age) + exp(-d * d * 30.) * max(0., 1. - age * 4.); }
+  wp.xyz += wn * (uPush + .03 * h); vW = wp.xyz; vN = wn; vV = cameraPosition - wp.xyz; vHit = h;
+  gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `uniform float uT, uK; uniform vec3 uC1, uC2; varying vec3 vN, vV, vW; varying float vHit;
+float tri(vec2 p) { vec2 q = vec2(p.x + p.y * .577, p.y * 1.155); vec2 f = fract(q); float e = min(min(f.x, f.y), abs(1. - f.x - f.y)); return 1. - smoothstep(0., .07, e); }
+void main() { float fr = 1. - abs(dot(normalize(vN), normalize(vV))), rim = pow(fr, 2.4);
+  vec3 p = vW * 7. + vec3(0., -uT * .6, 0.); float lat = tri(p.xz + p.yy * .7 + vec2(sin(uT * .5), cos(uT * .4)) * .6) * (.5 + .5 * sin(vW.y * 5. + uT * 2.));
+  float band = pow(.5 + .5 * sin(vW.y * 22. - uT * 5.), 12.), breathe = .85 + .15 * sin(uT * 3.);
+  vec3 col = mix(uC1, uC2, .25 + .25 * sin(uT * 1.7 + vW.y * 4. + vW.x * 2.));
+  float a = (rim * 1.25 + .025 + lat * .16 + band * .22) * breathe + vHit * .8;
+  gl_FragColor = vec4(col * a * uK + vec3(.6, .9, 1.) * vHit * .25 * uK, 1.); }` });
+function shellBuild(root) { for (const m of SHL.list) if (m.parent) m.parent.remove(m); SHL.list = []; SHL.root = root; if (!root) return;
+  const src = []; root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry && o.geometry.attributes.normal) src.push(o); });
+  for (const o of src) { const m = new THREE.SkinnedMesh(o.geometry, SHL.mat); m.bind(o.skeleton, o.bindMatrix); m.bindMode = o.bindMode; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+    m.frustumCulled = false; m.renderOrder = 6; m.visible = false; m.userData.src = o; o.parent.add(m); SHL.list.push(m); }
+  for (const m of SHL.list) { m.visible = true; try { pickWarm(m); } catch (e) {} m.visible = false; } }
+const _shP = new THREE.Vector3(), _shV = new THREE.Vector3();
+function shellHit(P, dmg = 1) { /* the hit side: against her knock-back (the shove points away from what hit her) */
+  _shV.set(-P.vel.x, 0, -P.vel.z); if (_shV.lengthSq() < .05) _shV.set(Math.sin(clock * 7.3), 0, Math.cos(clock * 7.3)); _shV.normalize();
+  _shP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + 1.1, P.pos.z))).addScaledVector(gravDir(_shV.clone()), .3);
+  SHL.mat.uniforms.uHit.value[SHL.hits++ % 4].set(_shP.x, _shP.y, _shP.z, SHL.mat.uniforms.uT.value);
+  for (let q = 0; q < 10 + dmg * 4; q++) spark(_shP, gravDir(_shV.clone()).multiplyScalar(rand(1.5, 4)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-.5, 2), rand(-1.5, 1.5))), rand(.2, .35), rand(.08, .15), 8 + (q % 4), q % 3 ? [.4, 1.8, 2.6] : [2.2, .5, 1.9], { drag: 3 });
+  if (!sfxSet('plasmaHit', .3, 1.6, 1.85)) sfxSet('ping', .25, 1.4, 1.6); }
+function shellShatter() { const up = gravDir(_shV.set(0, 1, 0)).clone(); _lootA.copy(gravPt(_shP.set(player.pos.x, player.pos.y + 1, player.pos.z)));
+  for (const m of SHL.list) { if (!m.userData.src.visible) continue; m.visible = true; const n = m.geometry.attributes.position.count, k = Math.max(8, Math.round(48 / SHL.list.length));
+    for (let q = 0; q < k; q++) { m.getVertexPosition(Math.floor(Math.random() * n), _shP); _shP.applyMatrix4(m.matrixWorld);
+      const out = _shP.clone().sub(_lootA).normalize(); spark(_shP, out.multiplyScalar(rand(1.5, 4.5)).addScaledVector(up, rand(.5, 2)), rand(.45, .8), rand(.12, .22), 8 + (q % 4), q % 4 ? [.4, 1.8, 2.6] : [2.2, .5, 1.9], { drag: 2, rise: -4 }); }
+    m.visible = false; }
+  sfxSet('imp_glass', .5, 1.1, 1.3); shake = Math.max(shake, .12); }
 // the HUD chips (left, under the time buttons)
 const pwHud = document.createElement('div');
 pwHud.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 52px);z-index:20;pointer-events:none;display:flex;flex-direction:column;gap:5px';
@@ -90,13 +135,14 @@ function pwTick(dt) { const P = player;
     C.bar.style.width = (100 * u).toFixed(1) + '%'; C.el.style.opacity = A.t < 2 && Math.sin(A.t * 18) < 0 ? .45 : 1;
     if (A.t <= 0) { pwOff(k); sfxSet('ui', .25, .7, .8); } }
   { const want = selecting ? 'none' : 'flex'; if (pwHud.style.display !== want) pwHud.style.display = want; }
-  // SHIELD: she takes no damage (the health's own grace window held open) and the bubble rides her; a blocked hit flashes it
-  const sh = !!PW.on.shield && !selecting; pwBubble.visible = sh;
-  if (sh) { P.grace = Math.max(P.grace || 0, .15); pwBubble.position.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .95, P.pos.z)));
-    pwBubble.rotation.y += dt * .8; pwBubble.rotation.x += dt * .3; const ending = PW.on.shield.t < 2 && Math.sin(PW.on.shield.t * 18) < 0;
-    if ((P.hitN || 0) !== pwHitSeen) { pwBubble.userData.k = 1; sfxSet('ping', .3, .8, .9); }
-    pwBubble.userData.k = Math.max(0, (pwBubble.userData.k || 0) - dt * 4); const k = pwBubble.userData.k;
-    pwBubble.userData.wm.opacity = ending ? .12 : .45 + .5 * k; pwBubble.userData.fm.opacity = .16 + .3 * k; pwBubble.scale.setScalar(1 + .12 * k + .03 * Math.sin(clock * 6)); }
+  // SHIELD: she takes no damage (the health's own grace window held open); the body-shaped shell rides her (SHL above)
+  const sh = !!PW.on.shield && !selecting; SHL.mat.uniforms.uT.value = clock;
+  if (sh && model && SHL.root !== model) shellBuild(model);
+  if (sh) { P.grace = Math.max(P.grace || 0, .15); const t = PW.on.shield.t;
+    SHL.mat.uniforms.uK.value = t < 2 ? (Math.sin(t * (14 + (2 - t) * 10)) > -.2 ? .9 : .15) : 1; /* it flickers out over its last 2 s */
+    if ((P.hitN || 0) !== pwHitSeen) shellHit(P, P.hitDmg || 1); }
+  for (const m of SHL.list) m.visible = sh && m.userData.src.visible;
+  if (SHL.was && !sh && !selecting) shellShatter(); SHL.was = sh;
   pwHitSeen = P.hitN || 0; }
 const _lootUp = new THREE.Vector3(0, 1, 0);
 function _lootRot(v, a) { return v.applyAxisAngle(Math.abs(v.y) > .9 ? _lootA.set(1, 0, 0) : _lootUp, a); }
@@ -475,7 +521,7 @@ setTimeout(() => {
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
-  LOAD, loadEquip, worldGun, GCAT, PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  LOAD, loadEquip, worldGun, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
