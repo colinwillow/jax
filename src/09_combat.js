@@ -232,32 +232,46 @@ const swordTip = new THREE.Object3D(), swordMid = new THREE.Object3D(), swordBas
 // so the mount is exact: root = S(her bone)^-1 * inverse(file joint world) inside her LeftForeArm. The ARM COVER is always on her; the BLADE
 // scales (and fades) from 0 to ARMS.size while a sword melee plays (ARMS.k eases: fast out, a little slower back in). Its tip / mid / base
 // points (measured off the blade mesh, children of the blade so they scale with it) drive the hit sweep, trail, hum and sparks.
-const ARMS = { gltf: null, mount: null, root: null, blade: null, k: 0, size: 1.35, out: 14, in: 7 }; /* (build 255, his: "make her arm saber a little longer or bigger"): size 1 -> 1.35, scaled from the blade's base; JAX.ARMS.size tunes it live */
+const ARMS = { gltf: null, mount: null, root: null, blade: null, k: 0, size: 1.35, out: 14, in: 7, hand: 'Left', base: .03 }; /* (build 255, his: "make her arm saber a little longer or bigger"): size 1 -> 1.35, scaled from the blade's base; JAX.ARMS.size tunes it live */
 gltfLoader.load('./models/weapons/arm_saber.glb?v=' + BUILD, g => { ARMS.gltf = g; }, undefined, e => console.warn('arm saber', e));
 // WARM ON MOUNT (build 203, his: "when I swing my melee for the first time I think it's compiling a shader for the light sword, it hitches"):
 // the sabers mount AFTER the boot warm-up (warmAll) and stay hidden until a swing, so their programs compiled on the first swing. Now the
 // moment one mounts: patch it like the boot sweep does (GI + look), show it for one compile against the real scene + lights, hide it again.
 function warmObj(root) { if (!root) return; try { giSweep(root); kSweep(root); const shown = []; root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
   const was = root.visible; root.visible = true; renderer.compile(root, camera, scene); root.visible = was; for (const o of shown) if (o !== root) o.visible = false; } catch (e) { console.warn('warmObj', e); } }
+// THE BLADE IN HER FIST (his, build 386: "The arm-saber melee weapon is rotated ~90° up. It was supposed to be an arm cover with the blade coming straight
+// out ... I think we just REMOVE the arm piece (the cover) and have only the BLADE come out. And make the blade come out the direction a SWORD would, because
+// those animations were designed for a sword ... In a T-pose with palms down and thumbs pointing forward, the blade comes straight out the direction the
+// THUMB points, 90° forward from the forearm"). Only the BLADE of arm_saber.glb is used (the cover is dropped). It is held like a sword in the hand that
+// swings (ARMS.hand: her LEFT -- the melee clips are mirrored onto her left arm, build 169), mounted off the standard PALM frame (gripFrame -- any rig, no
+// authored joint): its base at the fist, its length along the hand's THUMB direction (F.up), its edge along the hand (F.x), so the flat faces the palm.
+// Hung under GFROOT (her pose frame). ARMS.size still scales its length; it grows out on a swing as before.
 function armSaberMount(rec) {
   if (!ARMS.gltf || !rec || ARMS.mount === rec) return !!ARMS.root;
-  let bone = null; rec.scene.traverse(o => { if (o.isBone && /LeftForeArm$/.test(o.name)) bone = o; }); if (!bone) return false;
   if (ARMS.root && ARMS.root.parent) ARMS.root.parent.remove(ARMS.root);
-  const sc = skClone(ARMS.gltf.scene); sc.updateMatrixWorld(true); const J = sc.getObjectByName('mixamorig_LeftForeArm'); if (!J) return false;
-  const blade = sc.getObjectByName('blade'); if (!blade) return false;
-  sc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; for (const m of [].concat(o.material)) { glowPatch(m, { kC: 3, vC: .5, kM: 1.6, vM: .55 }); if (o === blade || o.parent === blade) { m.transparent = true; m.depthWrite = false; } } } });
-  rec.scene.updateMatrixWorld(true); const root = new THREE.Group(); root.add(sc);
-  const sH = new THREE.Vector3().setFromMatrixScale(bone.matrixWorld);
-  root.matrix.makeScale(1 / sH.x, 1 / sH.y, 1 / sH.z).multiply(J.matrixWorld.clone().invert()); root.matrix.decompose(root.position, root.quaternion, root.scale); bone.add(root);
-  // the blade's tip / base in its OWN space: the farthest vertex from its origin = the tip
-  const bm = blade.isMesh ? blade : blade.children.find(c => c.isMesh), pa = bm.geometry.attributes.position, v = new THREE.Vector3(), tip = new THREE.Vector3(); let far = -1;
-  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); if (bm !== blade) v.applyMatrix4(bm.matrix); const d = v.length(); if (d > far) { far = d; tip.copy(v); } }
+  const sc = skClone(ARMS.gltf.scene); sc.updateMatrixWorld(true); const blade = sc.getObjectByName('blade'); if (!blade) return false;
+  blade.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; for (const m of [].concat(o.material)) { glowPatch(m, { kC: 3, vC: .5, kM: 1.6, vM: .55 }); m.transparent = true; m.depthWrite = false; } } });
+  const ws = new THREE.Vector3(), wq = new THREE.Quaternion(), wp = new THREE.Vector3(); blade.matrixWorld.decompose(wp, wq, ws); /* its authored size ... */
+  { const J = sc.getObjectByName('mixamorig_LeftForeArm'); if (J) { const sJ = new THREE.Vector3().setFromMatrixScale(J.matrixWorld); ws.divide(sJ); } } /* ... relative to the forearm joint it was authored on (the old mount undid that joint's scale) */
+  // its own axes: the TIP (the farthest vertex from its origin), the EDGE (the wide way across it), the FLAT's normal
+  const bm = blade.isMesh ? blade : blade.children.find(c => c.isMesh), pa = bm.geometry.attributes.position, v = new THREE.Vector3(), tip = new THREE.Vector3(), V = []; let far = -1;
+  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); if (bm !== blade) v.applyMatrix4(bm.matrix); V.push(v.clone()); const d = v.length(); if (d > far) { far = d; tip.copy(v); } }
+  const ax = tip.clone().normalize(), t1 = new THREE.Vector3(1, 0, 0); if (Math.abs(ax.x) > .9) t1.set(0, 1, 0); t1.addScaledVector(ax, -t1.dot(ax)).normalize(); const t2 = new THREE.Vector3().crossVectors(ax, t1);
+  let s1 = 0, s2 = 0; for (const q of V) { s1 += (q.dot(t1)) ** 2; s2 += (q.dot(t2)) ** 2; } const edge = s1 >= s2 ? t1 : t2, flat = new THREE.Vector3().crossVectors(ax, edge);
+  ARMS.local = new THREE.Matrix4().makeBasis(ax, edge, flat); ARMS.localInv = ARMS.local.clone().invert();
+  blade.removeFromParent(); blade.position.set(0, 0, 0); blade.quaternion.identity();
   const T = new THREE.Object3D(); T.position.copy(tip); const M = new THREE.Object3D(); M.position.copy(tip).multiplyScalar(.55); const B0 = new THREE.Object3D(); B0.position.copy(tip).multiplyScalar(.15);
-  blade.add(T, M, B0); ARMS.pts = { T, M, B: B0 }; ARMS.blade = blade; ARMS.bladeS = blade.scale.clone(); ARMS.bladeMats = []; blade.traverse(o => { if (o.isMesh) ARMS.bladeMats.push(...[].concat(o.material)); });
+  blade.add(T, M, B0); ARMS.pts = { T, M, B: B0 }; ARMS.blade = blade; ARMS.bladeS = ws.clone(); ARMS.bladeMats = []; blade.traverse(o => { if (o.isMesh) ARMS.bladeMats.push(...[].concat(o.material)); });
+  const root = new THREE.Group(); root.matrixAutoUpdate = false; root.add(blade); GFROOT.add(root);
   ARMS.root = root; ARMS.mount = rec; blade.scale.setScalar(1e-4); blade.visible = false;
-  console.log('[arm saber] mounted');
+  console.log('[arm saber] blade mounted (in her fist)');
   warmObj(ARMS.root); return true; }
-function armSaberTick(dt) { const P = player, has = armSaberMount(RECS[charId]); if (!ARMS.root) return false;
+const _amB = new THREE.Matrix4();
+function armSaberPlace() { const F = gripFrame(ARMS.hand); if (!F || !ARMS.root) return false;
+  const e = F.x.clone().addScaledVector(F.up, -F.x.dot(F.up)).normalize(), fl = new THREE.Vector3().crossVectors(F.up, e); /* the blade: along the thumb, its edge along the hand */
+  _amB.makeBasis(F.up, e, fl).multiply(ARMS.localInv); const q = new THREE.Quaternion().setFromRotationMatrix(_amB);
+  const base = F.palm.clone().addScaledVector(F.up, ARMS.base); ARMS.root.matrix.compose(base, q, new THREE.Vector3(1, 1, 1)); ARMS.root.matrixWorldNeedsUpdate = true; ARMS.root.updateMatrixWorld(true); return true; }
+function armSaberTick(dt) { const P = player, has = armSaberMount(RECS[charId]) && armSaberPlace(); if (!ARMS.root) return false;
   ARMS.root.visible = has && !selecting;
   const want = has && MEL.style === 'SWORD' && !!P.mel && !P.mel.sm && !selecting ? 1 : 0; ARMS.k += (want - ARMS.k) * (1 - Math.exp(-(want ? ARMS.out : ARMS.in) * dt)); if (ARMS.k < .002) ARMS.k = 0;
   const k = ARMS.k, e = k * k * (3 - 2 * k); ARMS.blade.visible = k > .01; ARMS.blade.scale.copy(ARMS.bladeS).multiplyScalar(Math.max(1e-4, e * ARMS.size));
