@@ -560,7 +560,8 @@ function updateJet(dt) {
     if (J.taken >= 0) { J.taken -= dt; if (J.taken < 0) { J.m.visible = J.ring.visible = true; } continue; }
     J.m.rotation.y += dt * 1.6; J.m.position.y = J.y + 1.1 + Math.sin(J.t * 2.4) * .12;
     if (Math.hypot(P.pos.x - J.m.position.x, P.pos.z - J.m.position.z) < 1.1 && Math.abs(P.pos.y + .9 - J.m.position.y) < 1.4) {
-      JET.fuel = JET.max; J.taken = 20; J.m.visible = J.ring.visible = false; sfxPickup();
+      J.taken = 20; J.m.visible = J.ring.visible = false; if (pickJet(J)) continue; /* (build 344) THE PICKUP FLOURISH (05g): it flies up, flips, lands on her back; the fuel comes when it attaches */
+      JET.fuel = JET.max; sfxPickup();
       for (let i = 0; i < 14; i++) puff(J.m.position, new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), .5, .25, .05, 0xc8f4ff, 0x40a0ff, true, 1, 2);
     }
   }

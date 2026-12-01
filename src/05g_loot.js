@@ -224,7 +224,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); comboTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); comboTick(dt); pickFlyTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -232,7 +232,7 @@ function lootTick(dt) {
     const d = m.position.distanceTo(_lootP);
     if (D.t > .45 && d < LOOT.magnet) D.pull = true;
     if (D.pull) { const k = 10 + 30 * D.t; _lootA.subVectors(_lootP, m.position).normalize(); D.v.lerp(_lootA.multiplyScalar(Math.max(6, 14 - d * 2)), Math.min(1, k * dt * .3)); m.position.addScaledVector(D.v, dt);
-      if (d < LOOT.take) { lootTake(D); scene.remove(m); drops.splice(i, 1); continue; } }
+      if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && (D.type === 'weapon' || D.type === 'power')) { pickFlyDrop(D); continue; } lootTake(D); scene.remove(m); continue; } }
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
       if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
     else m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
@@ -265,17 +265,64 @@ function pickWarm(root) { if (!root) return; try { warmObj(root); /* the canvas 
     const prev = renderer.getRenderTarget(), shown = [], was = root.visible; root.visible = true; root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
     renderer.setRenderTarget(PWARM.rt); renderer.compile(root, camera, scene); renderer.setRenderTarget(prev);
     root.visible = was; for (const o of shown) o.visible = false; } catch (e) { console.warn('pickWarm', e); } }
+// ---- THE PICKUP FLOURISH (build 344, his: "it should fly up in the air, spin around, do a few flips, then attach to your back with a blue particle
+// splash. Every object should do that: weapons ... fly up into the air and land in your hands"). ONE shared path, pickFly(obj, socket, done): the item pops UP
+// (PFL.h m, ease-out = a little hang at the top) spinning + flipping (whole turns, so it lands the way it started), then homes onto its SOCKET with an ease-in
+// (her back for the jetpack, her gun hand for a gun, her chest for a power token), shrinking a touch; on arrival a CYAN SPLASH (shaped sparks: a ring
+// round the socket + a spray, and a thin expanding ring -- no glow ball), a snap + chime, a small camera kick. She keeps control throughout; the item
+// only does its thing once attached (done()). PFL.on: the perf panel's PICKUP FLOURISH switch (off = the old instant grab).
+const PFL = { on: true, T: .8, Tsmall: .62, h: 2.4, flips: 2, up: .58, list: [] };
+try { PFL.on = localStorage.getItem('jax.pflo') !== '0'; } catch (e) {}
+const PFLR = { geo: new THREE.RingGeometry(.86, 1, 40), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x40e8ff).multiplyScalar(2), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), live: [] };
+{ const w = new THREE.Mesh(PFLR.geo, PFLR.mat); w.visible = false; LOOTWARM.add(w); }
+const _pfA = new THREE.Vector3(), _pfB = new THREE.Vector3();
+const pfSock = {
+  back(out) { const P = player, sp = (RECS[charId] && RECS[charId].spine2) || spine2; if (!sp) return out.copy(gravPt(_pfB.set(P.pos.x, P.pos.y + 1.25, P.pos.z)));
+    sp.getWorldPosition(out); return out.addScaledVector(gravDir(_pfB.set(Math.sin(P.yaw), 0, Math.cos(P.yaw))), -.22); },
+  hand(out) { const b = handBone(); if (b) return b.getWorldPosition(out); const P = player; return out.copy(gravPt(_pfB.set(P.pos.x, P.pos.y + 1.1, P.pos.z))); },
+  chest(out) { const P = player; return out.copy(gravPt(_pfB.set(P.pos.x, P.pos.y + 1.15, P.pos.z))); } };
+function pickFly(obj, sock, done, o = {}) {
+  const F = { obj, sock, done, t: 0, T: o.T || PFL.T, p0: obj.position.clone(), apex: null, r0: obj.rotation.clone(), s0: obj.scale.x, s1: obj.scale.x * (o.shrink ?? .7),
+    h: o.h || PFL.h, spin: Math.random() < .5 ? -1 : 1, flips: o.flips || PFL.flips, col: o.col || 0x40e8ff };
+  obj.rotation.order = 'YXZ'; PFL.list.push(F); sfxSet('whoosh', .35, 1.25, 1.45); haptic(10); return F; }
+const pfEase = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+function pickFlyTick(dt) {
+  for (let i = PFL.list.length - 1; i >= 0; i--) { const F = PFL.list[i], o = F.obj; F.t += dt; const u = Math.min(1, F.t / F.T);
+    F.sock(_pfA);
+    if (u < PFL.up) { const a = u / PFL.up, e = 1 - (1 - a) * (1 - a); /* ease-out: it hangs at the top */
+      o.position.copy(F.p0).lerp(_pfA, .12 * a); o.position.y = F.p0.y + F.h * e; }
+    else { if (!F.apex) F.apex = o.position.clone(); const b = (u - PFL.up) / (1 - PFL.up), e = b * b; /* ease-in: it snaps home */
+      o.position.copy(F.apex).lerp(_pfA, e); o.position.y += Math.sin(b * Math.PI) * .25; o.scale.setScalar(F.s0 + (F.s1 - F.s0) * e); }
+    const k = pfEase(Math.min(1, u / .92)); o.rotation.y = F.r0.y + F.spin * 6.283 * 1.5 * k; o.rotation.x = F.r0.x + 6.283 * F.flips * k;
+    if (u >= 1) { PFL.list.splice(i, 1); scene.remove(o); pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } }
+  for (let i = PFLR.live.length - 1; i >= 0; i--) { const R = PFLR.live[i]; R.t += dt; const u = R.t / .38; if (u >= 1) { scene.remove(R.m); PFLR.live.splice(i, 1); continue; }
+    R.m.scale.setScalar(.2 + 1.0 * (1 - (1 - u) * (1 - u))); R.m.material.opacity = .9 * (1 - u); } }
+function pickSplash(p, col = 0x40e8ff) { const c = new THREE.Color(col), cs = [c.r * 2.2, c.g * 2.2, c.b * 2.2], up = gravDir(_pfB.set(0, 1, 0)).clone();
+  const ax = Math.abs(up.y) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), t1 = new THREE.Vector3().crossVectors(up, ax).normalize(), t2 = new THREE.Vector3().crossVectors(up, t1);
+  for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283, v = t1.clone().multiplyScalar(Math.cos(a) * 4.2).addScaledVector(t2, Math.sin(a) * 4.2).addScaledVector(up, rand(-.3, .6));
+    spark(p, v, rand(.3, .45), rand(.14, .24), 8 + (q % 4), cs, { drag: 3.5 }); }
+  for (let q = 0; q < 10; q++) spark(p, up.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 1), rand(-1.5, 1.5))), rand(.25, .45), rand(.1, .2), q % 4, [.6, 2, 2.4], { drag: 2.5, rise: -3 });
+  const m = new THREE.Mesh(PFLR.geo, PFLR.mat.clone()); m.position.copy(p); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up); m.scale.setScalar(.25); scene.add(m); PFLR.live.push({ m, t: 0 });
+  sfxSet('clang', .32, 1.5, 1.7); sfxSet('ping', .3, 1.7, 1.9); shake = Math.max(shake, .12); haptic(22); }
+function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel on arrival)
+  if (!PFL.on) return false; const m = skClone(J.m); m.position.copy(J.m.position); m.rotation.copy(J.m.rotation); m.scale.copy(J.m.scale); m.visible = true; scene.add(m);
+  pickFly(m, pfSock.back, () => { JET.fuel = JET.max; sfxPickup(); }, { shrink: .6 }); return true; }
+function pickFlyDrop(D) { // a loot gun -> her hand, a power token -> her chest; lootTake applies it on arrival
+  D.m.userData.body.rotation.set(0, 0, 0);
+  pickFly(D.m, D.type === 'weapon' ? pfSock.hand : pfSock.chest, () => lootTake(D), D.type === 'weapon' ? { col: 0x40e8ff } : { T: PFL.Tsmall, h: 1.6, flips: 1, col: PWD[D.sub].c, shrink: .5 }); }
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
   if (row) { const t = document.createElement('button'); t.textContent = 'LOOT TEST (a ring of crates)';
     t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!selecting) lootRing(); }); row.insertBefore(t, row.firstChild); }
+  if (row) { const f = document.createElement('button'); const fl = () => f.textContent = 'PICKUP FLOURISH ' + (PFL.on ? 'ON' : 'OFF'); fl();
+    f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFL.on = !PFL.on; try { localStorage.setItem('jax.pflo', PFL.on ? '1' : '0'); } catch (er) {} fl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(f, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'COMBO WARP ' + (COMBO.warp ? 'ON' : 'OFF'); lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COMBO.warp = !COMBO.warp; try { localStorage.setItem('jax.cwarp', COMBO.warp ? '1' : '0'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
-  ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  PFL, pickFly, pfSock, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
