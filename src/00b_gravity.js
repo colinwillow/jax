@@ -111,7 +111,9 @@ function gravOut(P) {
   GFROOT.matrix.copy(_gF); GFROOT.matrixWorldNeedsUpdate = true; GF.pose = false; GFROOT.updateMatrixWorld(true); // (build 240) the pose window closes: the world matrices under it are real again
   GF.camP.copy(camera.position); GF.camQ.copy(camera.quaternion);
   _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qc)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z)); // (build 245) the CAMERA's own frame (slower than her body)
-  camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qc); camera.up.set(0, 1, 0).applyQuaternion(GF.Qc); camera.updateMatrixWorld();
+  camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qc); camera.up.set(0, 1, 0).applyQuaternion(GF.Qc);
+  if (GF.lookOk) { const lw = _gw.copy(GF.lookL).sub(P.pos).applyQuaternion(GF.Qd).add(W); camera.lookAt(lw); } // (build 264) it swings + rolls with the slow frame, but AIMS at the true point (the landing)
+  GF.lookOk = false; camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
   { const d = W.distanceTo(GF.startW), v = P.vel.length() * (P.dtLast || .05); if (d > 1 + v * 1.5) gravTpNote(d, 'in her update (move / collide / hand-over)'); } // (build 262)
   GF.lastW.copy(W); GF.tpTag = '';
@@ -152,7 +154,7 @@ function gravCamTick(dt, P) {
   _gcT.copy(GF.Qd);
   if (GF.kind === 'cube' && GF.cam.lead > 0) { const d = _gw2.subVectors(gfW(P.pos, _gcV), GF.cube.c); _gcU.set(0, 1, 0).applyQuaternion(GF.Qd);
     let best = null, bv = -1; for (const a of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) { const v = Math.abs(d.x * a[0] + d.y * a[1] + d.z * a[2]); if (Math.abs(_gcU.x * a[0] + _gcU.y * a[1] + _gcU.z * a[2]) > .5) continue; if (v > bv) { bv = v; best = a; } }
-    const m = Math.abs(d.dot(_gcU)) - bv, k = Math.max(0, 1 - Math.max(0, m) / GF.cam.leadR);
+    const m = Math.abs(d.dot(_gcU)) - bv, k = Math.max(0, 1 - Math.max(0, m) / GF.cam.leadR); GF.edgeK = k; // (build 264) how near an edge (gravCam reads it)
     if (best && k > 0) { const s = Math.sign(d.x * best[0] + d.y * best[1] + d.z * best[2]) || 1; _gcV.set(best[0] * s, best[1] * s, best[2] * s);
       _gcL.setFromUnitVectors(_gcU, _gcV); _gcL.slerp(_gq.identity(), 1 - GF.cam.lead * k * k * (3 - 2 * k)); _gcT.premultiply(_gcL); } }
   if (GF.camT < GF.cam.time) { GF.camT += dt; const u = Math.min(1, GF.camT / GF.cam.time), e = u * u * u * (u * (u * 6 - 15) + 10); GF.Qc.slerpQuaternions(GF.camFrom, _gcT, e); }
@@ -164,4 +166,30 @@ Object.assign(GF, { startW: new THREE.Vector3(), lastW: new THREE.Vector3(), tpN
 function gravTpNote(d, why) { GF.tpN++; GF.tpLast = why + (GF.tpTag ? ' [' + GF.tpTag + ']' : '') + ' ' + d.toFixed(1) + ' m'; GF.tpLog.push(GF.tpLast); if (GF.tpLog.length > 20) GF.tpLog.shift(); console.warn('TELEPORT', GF.tpLast); }
 function gravTpCheck(p, why) { if (GF.lastW.lengthSq() === 0) return; const d = p.distanceTo(GF.lastW); if (d > 1 + player.vel.length() * (player.dtLast || .05) * 1.5) gravTpNote(d, why); }
 function gravTpPerf() { return GF.kind === 'flat' ? '' : `<br>TELEPORTS ${GF.tpN}${GF.tpN ? ' · ' + GF.tpLast : ''}`; }
+// (build 264, his: "like the automatic camera that goes up in the air when you jump -- it should do that and always look DOWN so you can see the ground,
+// the new face and the transition below you; when you go off the edge you can't see where you're going") THE CUBE CAMERA (gravCam, called by the game's
+// camera just before it aims, in her local frame): in the AIR it rises (cc.up) and backs off (cc.back) and turns its look toward WHERE SHE WILL LAND --
+// her flight stepped through the field (gravLand) onto the cube / a block, often on the next face, below the edge; near an EDGE on foot the same, part
+// way (cc.edge), looking down past it. On a face it sits a little higher and looks a little further down than the flat world (cc.base, cc.down).
+// All eased (cc.rate); numbers on GF.cc. FLAT: returns at once.
+GF.cc = { on: true, base: 1.2, down: .6, up: 3.2, back: 2.5, look: .75, edge: .55, airAfter: .12, rate: 3, landT: 2.5 };
+Object.assign(GF, { ccK: 0, ccLand: new THREE.Vector3(), ccHas: false, lookL: new THREE.Vector3(), lookOk: false });
+const _glp = new THREE.Vector3(), _glv = new THREE.Vector3(), _glu = new THREE.Vector3(), _glo = new THREE.Vector3();
+function gravLand(P, out) { // her ballistic flight (world), stepped .05 s through the field, until it meets the cube's body or a block; out = local point
+  gfW(P.pos, _glp); _glv.copy(P.vel).applyQuaternion(GF.Qd); const c = GF.cube.c, h = GF.cube.h;
+  for (let t = 0; t < GF.cc.landT; t += .05) { gravUp(_glp, _glu); _glv.addScaledVector(_glu, -GRAV * GF.g * .05); _glp.addScaledVector(_glv, .05);
+    _glo.subVectors(_glp, c); const inBody = Math.abs(_glo.x) < h && Math.abs(_glo.y) < h && Math.abs(_glo.z) < h;
+    if (inBody || cells.has(key(Math.floor(_glp.x / CELL), Math.floor(_glp.y / CELL), Math.floor(_glp.z / CELL)))) { gfL(_glp, out); return true; } }
+  return false; }
+function gravCam(camPos, look, dt, P) {
+  if (GF.kind === 'flat') return; if (GF.kind !== 'cube' || !GF.cc.on) { GF.lookL.copy(look); GF.lookOk = true; return; } const C = GF.cc;
+  const air = !P.grounded && P.air > C.airAfter, want = Math.max(air ? 1 : 0, (GF.edgeK || 0) * C.edge);
+  GF.ccK += (want - GF.ccK) * (1 - Math.exp(-C.rate * dt)); const k = GF.ccK * GF.ccK * (3 - 2 * GF.ccK);
+  if (air && gravLand(P, _glo)) { if (!GF.ccHas) GF.ccLand.copy(_glo); GF.ccLand.lerp(_glo, 1 - Math.exp(-6 * dt)); GF.ccHas = true; } else if (!air) GF.ccHas = false;
+  _glv.subVectors(camPos, look).setY(0); if (_glv.lengthSq() > 1e-4) _glv.normalize();
+  camPos.y += C.base + C.up * k; camPos.addScaledVector(_glv, C.back * k);
+  look.y -= C.down + C.down * k;                                      // a little further down always, more when lifted
+  if (GF.ccHas) look.lerp(GF.ccLand, C.look * k);                    // and toward where she will come down
+  else if (GF.edgeK > 0) look.addScaledVector(_glv, -2 * k).y -= 2 * k; // on foot near an edge: past it, below
+  GF.lookL.copy(look); GF.lookOk = true; }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
