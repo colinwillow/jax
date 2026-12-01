@@ -51,7 +51,7 @@ function czWorld(F, x, y, z, out = new THREE.Vector3()) { return out.copy(CZ.c).
 // (build 298, his: "bring the height back up a little now that it's fixed") CUBE FLOAT: LOW (297's feel) / MID / HIGH -- the planet's gravity (CZ.g, x the
 // flat world's) and the edge lift (00b gravEdgeLift: x her speed, out along UP, once as she leaves the surface near an edge). The button top right.
 const CZFLOAT = { LOW: { g: .72, lift: 0 }, MID: { g: .6, lift: .18 }, HIGH: { g: .5, lift: .25 } };
-CZ.float = 'MID'; try { const v = localStorage.getItem('jax.cubeFloat'); if (CZFLOAT[v]) CZ.float = v; } catch (e) {}
+CZ.float = 'HIGH' /* (build 340, his standard) */; try { const v = localStorage.getItem('jax.cubeFloat'); if (CZFLOAT[v]) CZ.float = v; } catch (e) {}
 function czFloat(k) { CZ.float = k; const F = CZFLOAT[k]; CZ.g = F.g; GF.rc.lift = F.lift; if (GF.kind === 'cube' && GF.cube.r > 0) GF.g = F.g;
   if (CZ.floatBtn) CZ.floatBtn.textContent = 'CUBE FLOAT ' + k; try { localStorage.setItem('jax.cubeFloat', k); } catch (e) {} }
 // ---- the body (built once; the cells are rebuilt with every buildLevel)

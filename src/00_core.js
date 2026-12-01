@@ -16,7 +16,7 @@ import { buildSlice, SLICE } from './slice_arch.js?v=232';
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
 const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0'; } catch (e) { return true; } })() };
-const BUILD = 340; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 341; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -79,7 +79,7 @@ scene.add(sun, sun.target);
    perf panel (SKY / SKY TURN), remembered per phone. */
 const SKYS = { 'NEBULA MOON': './images/sky_nebula.webp', 'RUINS': './images/sky_ruins.webp', 'PINK MOON': './images/sky_pinkmoon.webp', SUNSET: './images/sky_sunset.webp' }; /* (build 320) his second pano: the floating ruins + waterfalls + pink moon -- the new default */
 const SKYPICK = (() => { try { const k = localStorage.getItem('jax.skypick2'); return SKYS[k] ? k : 'NEBULA MOON'; } catch (e) { return 'NEBULA MOON'; } /* (build 321, his: 'actually, this is probably the one we want') a new key so every phone starts on it */ })();
-const SKYTURN = (() => { try { const v = parseFloat(localStorage.getItem('jax.skyturn')); return isFinite(v) ? v : null; } catch (e) { return null; } })();
+const SKYTURN = (() => { try { const v = parseFloat(localStorage.getItem('jax.skyturn')); return isFinite(v) ? v : (SKYPICK === 'NEBULA MOON' ? -135 * Math.PI / 180 : null); } catch (e) { return null; } })(); /* (build 340, his standard: NEBULA MOON turned -135 deg) */
 const SKY = { file: SKYS[SKYPICK], env: .65, u: .272, el: 18 * Math.PI / 180, turn: -2.35 }; // (build 199, his: "rotate the sky so the planet is ahead"): the painted sky, its light, the sun and the sky rings all turn by `turn` about Y
 // ---------------------------------------------------------------- TIME OF DAY: DAY / EVENING / NIGHT (the pill top right), eased between.
 // Palettes after Korajin's NIGHT.pal (dusk sun / fog / hemi, the night's cold moon, blue hemi, deep fog, lowered exposure and env). At NIGHT

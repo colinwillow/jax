@@ -536,7 +536,7 @@ renderer.info.autoReset = false;
   const box = document.createElement('div'); box.id = 'perf'; document.body.appendChild(box);
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
-  if (st.shadow === undefined || st.shadow === 1) st.shadow = 2;
+  if (st.shadow === undefined) st.shadow = 0; else if (st.shadow === 1) st.shadow = 2; /* (build 340, his standards: SHADOWS OFF, GI OFF by default) */ if (st.gi === undefined) st.gi = 0;
   box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="bloomres">BLOOM RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="flourish">SWAP FLOURISH</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
@@ -578,7 +578,7 @@ renderer.info.autoReset = false;
     ['SHARPEN', 'sharpen', 0, 1, .05], ['BLOOM', 'bloomK', 0, 1.6, .05], ['BLOOM THRESH', 'bloomT', .3, 2.5, .05],
     ['SATURATION', 'sat', .5, 1.7, .02], ['EXPOSURE', 'exposure', .5, 1.8, .02], ['VIGNETTE', 'vig', 0, 1, .05],
     ['GI STRENGTH', 'giK', 0, 5, .1], ['GI HEIGHT', 'giH', .4, 5, .1], ['RES AUTO MAX', 'dmax', 1, 2, .125]];
-  const LDEF = { aa: KL.aa, sharpen: KL.sharpen, bloomK: KL.bloomK, bloomT: KL.bloomT, sat: KL.sat, exposure: KL.exposure, vig: KL.vig, giK: GI.K, giH: GI.U.uGiH.value, dmax: DRES.max };
+  const LDEF = { aa: 'MSAA', sharpen: .8, bloomK: .7, bloomT: 2.5, sat: 1.06, exposure: .5, vig: 1, giK: 2.5, giH: 5, dmax: 1.6 }; /* (build 340, his: "set all this as the standards" -- his tuned look from his phone; RESET LOOK returns here) */
   const LT = Object.assign({}, LDEF, (() => { try { return JSON.parse(localStorage.getItem('jax.look2') || '{}'); } catch (e) { return {}; } })());
   const lApply = () => { KL.aa = LT.aa; KL.sharpen = LT.sharpen; KL.bloomK = LT.bloomK; KL.bloomT = LT.bloomT; KL.sat = LT.sat; KL.exposure = LT.exposure; KL.vig = LT.vig;
     GI.K = LT.giK; if (GI.on) GI.U.uGiK.value = GI.K; GI.U.uGiH.value = LT.giH; DRES.max = LT.dmax;
