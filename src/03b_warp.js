@@ -23,7 +23,7 @@ const WARP = { mode: 'OFF', modes: ['OFF', 'LOCAL', 'WORLD', 'CUBE'], ms: 0, msA
   k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1 };
 try { const m = localStorage.getItem('jax.gwarp'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
 // the shader uniforms -- a function property, so a material patched while the parts are still loading never reads an uninitialised const
-function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 },
+function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 },
   uWcOn: { value: 0 }, uWcT: { value: null }, uWcN: { value: 40 }, uWcS: { value: 40 }, uWcR: { value: 5 } }); }
 // ---- the field: sheets of N x N nodes (a sheet = origin O at node (0, 0), unit axes A (i) and B (j), normal Nr, spacing s); one RGBA8 texture, sheets side by side.
 // Each node: an in-plane offset (dx, dy) and a height off the sheet (h) -- ROBITS' XZ + Y. Texel: R, G = offset, B = stress (the colour ramp), A = height.
@@ -102,42 +102,49 @@ function warpCubeField() { if (WCF || !CZ.body) return WCF; const g = CZ.body.ge
   WCF = new WarpField(sheets, N); const U = warpU(); U.uWcT.value = WCF.tex; U.uWcN.value = N; U.uWcS.value = 2 * CZ.h; return WCF; }
 // ---- the material patches (uniform-gated: one program, whatever the mode)
 const WARPFS = `
-  if (uWfOn > .5) { vec2 fq = (vWfW.xz - uWfO.xy) * uWfO.z;
-    if (fq.x > 0. && fq.x < 1. && fq.y > 0. && fq.y < 1.) { vec4 wf = texture2D(uWfT, (.5 + fq * (uWfO.w - 1.)) / uWfO.w); vec2 wd = (wf.xy - .5) * 2. * uWfA; float we = wf.z, wh = (wf.w - .5) * 2. * uWfH;
-      vec2 fe = min(fq, 1. - fq); float fade = smoothstep(0., .1, min(fe.x, fe.y));
-      vec3 wp = vWfW - vec3(wd.x, 0., wd.y);
-      if (uWfG > .5) wp.xz -= wh * (vWfW.xz - cameraPosition.xz) / max(cameraPosition.y - vWfW.y, .6);   /* the ground: the HEIGHT read as parallax (a lifted line slides away from the eye) */
-      vec3 g = wp * mix(2., 1., uWfG), fw = max(fwidth(g), vec3(1e-4)), an = abs(vWfN), dl = abs(fract(g + .5) - .5);   /* the cell edges (0.5 m; 1 m lines on the ground), bent by the field */
-      vec3 ln = (1. - smoothstep(vec3(0.), fw * (1.2 + we * 1.5) + .02 + we * .05, dl)) * (1. - an) * (1. - smoothstep(.3, .7, fw));
-      float L = max(ln.x, max(ln.y, ln.z)); vec3 col = mix(vec3(.2, .95, 1.), vec3(1., .18, .75), smoothstep(.1, .7, we));
-      totalEmissiveRadiance += col * fade * (L * (uWfG * uWfRest + we * 3.2) * (1. + max(wh, 0.) * .8) + we * we * .25); } }
+  if (uWfOn > .5 || uWbOn * uWfG > .5) { vec2 wd = vec2(0.); float we = 0., wh = 0., fade = 0.;
+    if (uWfOn > .5) { vec2 fq = (vWfW.xz - uWfO.xy) * uWfO.z;
+      if (fq.x > 0. && fq.x < 1. && fq.y > 0. && fq.y < 1.) { vec4 wf = texture2D(uWfT, (.5 + fq * (uWfO.w - 1.)) / uWfO.w); vec2 fe = min(fq, 1. - fq); fade = smoothstep(0., .1, min(fe.x, fe.y));
+        wd = (wf.xy - .5) * 2. * uWfA * fade; we = wf.z * fade; wh = (wf.w - .5) * 2. * uWfH * fade; } }
+    vec3 wp = vWfW - vec3(wd.x, 0., wd.y);
+    if (uWfG > .5) wp.xz -= wh * (vWfW.xz - cameraPosition.xz) / max(cameraPosition.y - vWfW.y, .6);   /* the ground: the HEIGHT read as parallax (a lifted line slides away from the eye) */
+    vec3 g = wp * mix(2., 1., uWfG), fw = max(fwidth(g), vec3(1e-4)), an = abs(vWfN), dl = abs(fract(g + .5) - .5);   /* the cell edges (0.5 m; 1 m lines on the ground), bent by the field */
+    vec3 ln = (1. - smoothstep(vec3(0.), fw * (1.2 + we * 1.5) + .02 + we * .05, dl)) * (1. - an) * (1. - smoothstep(.3, .7, fw));
+    float L = max(ln.x, max(ln.y, ln.z)); vec3 col = mix(vec3(.2, .95, 1.), vec3(1., .18, .75), smoothstep(.1, .7, we));
+    float rest = uWfG * mix(uWfRest * fade, 1., uWbOn);
+    if (uWbOn * uWfG > .5) {   /* THE NEON BOARD: a dark glassy board, the grid glowing on it, a deeper grid seen THROUGH it (2 m down: the translucency) */
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.014, .012, .035), .93);
+      vec2 dq = vWfW.xz + 2. * (vWfW.xz - cameraPosition.xz) / max(cameraPosition.y - vWfW.y, .6) - wd * .5; vec2 dg = dq * .5, dw = max(fwidth(dg), vec2(1e-4)), dd = abs(fract(dg + .5) - .5);
+      vec2 dln = (1. - smoothstep(vec2(0.), dw * 1.3 + .015, dd)) * (1. - smoothstep(.25, .6, dw)); totalEmissiveRadiance += vec3(.35, .12, .8) * max(dln.x, dln.y) * .22;
+      vec2 mj = abs(fract(wp.xz * .25 + .5) - .5), mw = max(fwidth(wp.xz * .25), vec2(1e-4)); vec2 mjl = 1. - smoothstep(vec2(0.), mw * 1.4 + .006, mj); L += max(mjl.x, mjl.y) * .6 * (1. - smoothstep(.2, .5, mw.x)); }   /* every 4th line brighter */
+    totalEmissiveRadiance += col * (L * (rest + we * 3.2) * (1. + max(wh, 0.) * .8) + we * we * .25); }
 `;
 function warpPatch(m, ground) { if (!m || !m.isMaterial || m.userData.wfP || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return; m.userData.wfP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, gU = { value: ground ? 1 : 0 };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
     if (sh.vertexShader.indexOf('#include <begin_vertex>') < 0 || sh.fragmentShader.indexOf('#include <emissivemap_fragment>') < 0) return;
-    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU;
+    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest', 'uWbOn']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU;
     sh.vertexShader = 'varying vec3 vWfW; varying vec3 vWfN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec4 wfp = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         wfp = instanceMatrix * wfp;
       #endif
       vWfW = (modelMatrix * wfp).xyz; vWfN = normalize(mat3(modelMatrix) * objectNormal); }`);
-    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG; uniform sampler2D uWfT; uniform vec4 uWfO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS); };
+    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn; uniform sampler2D uWfT; uniform vec4 uWfO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf1' + (ground ? 'g' : ''); }; m.needsUpdate = true; }
 function warpCubePatch(m, f, col) { if (!m || m.userData.wcP || !m.map) return; m.userData.wcP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, fU = { value: f }, cU = { value: new THREE.Color(col) };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.fragmentShader.indexOf('#include <map_fragment>') < 0) return;
-    const U = warpU(); for (const k of ['uWcOn', 'uWcT', 'uWcN', 'uWcS', 'uWcR', 'uWfA']) sh.uniforms[k] = U[k]; sh.uniforms.uWcF = fU; sh.uniforms.uWcC = cU;
+    const U = warpU(); for (const k of ['uWcOn', 'uWcT', 'uWcN', 'uWcS', 'uWcR', 'uWfA', 'uWbOn']) sh.uniforms[k] = U[k]; sh.uniforms.uWcF = fU; sh.uniforms.uWcC = cU;
     sh.vertexShader = 'varying vec2 vWcU;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vWcU = uv;');
-    sh.fragmentShader = 'uniform float uWcOn, uWcN, uWcS, uWcR, uWcF, uWfA; uniform sampler2D uWcT; uniform vec3 uWcC; varying vec2 vWcU;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uWcOn, uWcN, uWcS, uWcR, uWcF, uWfA, uWbOn; uniform sampler2D uWcT; uniform vec3 uWcC; varying vec2 vWcU;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `vec2 wcUv = vMapUv; float wcE = 0.;
         if (uWcOn > .5) { vec4 wf = texture2D(uWcT, vec2((uWcF * uWcN + .5 + vWcU.x * (uWcN - 1.)) / (6. * uWcN), (.5 + vWcU.y * (uWcN - 1.)) / uWcN));
           wcUv -= (wf.xy - .5) * 4. * uWfA / uWcS * uWcR; wcE = wf.z; }   /* the face's painted grid, bent by the field */
         ` + THREE.ShaderChunk.map_fragment.replace(/vMapUv/g, 'wcUv'))
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * wcE * 5. + mix(uWcC, vec3(1., .18, .75), wcE) * wcE * wcE * .5;'); };
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n vec3 bc = diffuseColor.rgb; if (uWbOn > .5) { diffuseColor.rgb *= .25; totalEmissiveRadiance += bc * smoothstep(.02, .12, max(bc.r, max(bc.g, bc.b))) * 3.2; } /* THE NEON BOARD: the face goes dark, its painted grid glows */\n totalEmissiveRadiance += bc * wcE * 5. + mix(uWcC, vec3(1., .18, .75), wcE) * wcE * wcE * .5;'); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wc1'; }; m.needsUpdate = true; }
 // every block family, the ground and the cube body (before the warm-up compiles them, and every .5 s for anything new)
-function warpSweep(cube = true) { warpPatch(ground.material, true); for (const k in FAM) { const M = FAM[k]; if (M && M.material) for (const m of [].concat(M.material)) warpPatch(m, false); }
+function warpSweep(cube = true) { warpPatch(ground.material, true); for (const w in STREETM) for (const k of ['road', 'walk', 'flat']) warpPatch(STREETM[w][k], true);   /* the streets are ground too (the board) */ for (const k in FAM) { const M = FAM[k]; if (M && M.material) for (const m of [].concat(M.material)) warpPatch(m, false); }
   if (cube && CZ.mats) CZ.mats.forEach((m, f) => warpCubePatch(m, f, CZFACES[f].col)); }
 warpSweep(false); /* (CZ is declared further down: the cube body is patched on the first tick, before the warm-up) */
 // ---- LOCAL: the screen-space sources (look.js reads KL.wsrc: n, a[i] = (from.xy, to.xy) in screen uv, b[i] = (width, strength, kind 0 tracer / 1 ring, ring radius))
@@ -162,7 +169,7 @@ function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(cam
 //   big one (suck -12, shocks 10 + 5.5) | pop: a small ring. A power-up bullet and the combo level multiply it all (warpPow).
 const WPRO = { pistol: { R: .9, k: 3, ky: 4.5 }, dual: { R: .9, k: 3, ky: 4.5 }, rifle: { R: .65, k: 5, ky: 8.5 }, rifle_auto: { R: .7, k: 1.8, ky: 2.6 }, rocket: { R: 1.3, k: 2.5, ky: 3.5 } };
 function warpOn(m) { return WARP.mode === m; }
-function warpF() { return warpOn('WORLD') ? WGF : warpOn('CUBE') ? WCF : null; }
+function warpF() { return warpOn('WORLD') ? WGF : warpOn('CUBE') ? warpCubeField() : null; }
 function warpHit(p, dir, what) { if (WARP.mode === 'OFF') return; const k = warpPow(null) * WARP.gain;
   if (warpOn('LOCAL')) { WRINGS.push({ p: p.clone(), t: 0, life: .35, str: .9 * k, v: 6, w: .25 }); if (WRINGS.length > 16) WRINGS.shift(); }
   const F = warpF(); if (F) { F.push(p, 1.1, 2.5 * k, -3 * k, 2.5); F.shock(p, 1.3 * k, .5, 8, 2.5); } }
@@ -189,11 +196,19 @@ function warpTick(dt) { const t0 = performance.now(), U = warpU(), m = WARP.mode
     for (const Rk of rockets) { if (!Rk.m) continue; if (!Rk._wp) { Rk._wp = Rk.m.position.clone(); continue; } const P = WPRO.rocket; F.seg(Rk._wp, Rk.m.position, P.R, P.k * WARP.gain, P.ky * WARP.gain); Rk._wp.copy(Rk.m.position); }
     F.step(Math.min(dt, 1 / 30)); }
   WARP.ms = performance.now() - t0; WARP.msAvg += (WARP.ms - WARP.msAvg) * .05; }
+// ---- THE NEON BOARD (his: "see what it would look like with a glowing NEON GRID -- a little bit of transparency on the board we're standing on. Not
+// everything would be this way"): the ground, the streets and the cube's faces become a dark glassy board under a glowing grid (the one the warp bends);
+// the PJ block buildings stay as they are. A look switch on the perf panel (NEON BOARD ON / OFF), independent of GRID WARP.
+const NBOARD = { on: false }; try { NBOARD.on = localStorage.getItem('jax.nboard') === '1'; } catch (e) {}
+function boardSet(on) { NBOARD.on = on; warpU().uWbOn.value = on ? 1 : 0; try { localStorage.setItem('jax.nboard', on ? '1' : '0'); } catch (e) {} if (boardSet.lbl) boardSet.lbl(); }
+warpU().uWbOn.value = NBOARD.on ? 1 : 0;
 function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; try { localStorage.setItem('jax.gwarp', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
   if (warpSet.lbl) warpSet.lbl(); }
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
   if (row) { const b = document.createElement('button'); warpSet.lbl = () => b.textContent = 'GRID WARP ' + WARP.mode + (WARP.mode !== 'OFF' ? ' ' + WARP.msAvg.toFixed(2) + ' ms' : ''); warpSet.lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); warpSet(WARP.modes[(WARP.modes.indexOf(WARP.mode) + 1) % WARP.modes.length]); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild);
-    setInterval(() => { if (WARP.mode !== 'OFF') warpSet.lbl(); }, 1000); }
-  if (window.JAX) window.JAX.warp = { WARP, set: warpSet, WGF, get WCF() { return WCF; }, hit: (x, y, z) => warpHit(new THREE.Vector3(x, y, z)), blast: (x, y, z, R, pw, fx, snd, launch) => warpBlast(new THREE.Vector3(x, y, z), R, pw, fx, snd, launch), suck: (x, y, z, R, k) => warpSuck(new THREE.Vector3(x, y, z), R, k) }; }, 0);
+    setInterval(() => { if (WARP.mode !== 'OFF') warpSet.lbl(); }, 1000);
+    const nb = document.createElement('button'); boardSet.lbl = () => nb.textContent = 'NEON BOARD ' + (NBOARD.on ? 'ON' : 'OFF'); boardSet.lbl();
+    nb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); boardSet(!NBOARD.on); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(nb, row.firstChild); }
+  if (window.JAX) window.JAX.warp = { WARP, set: warpSet, board: boardSet, NBOARD, WGF, get WCF() { return WCF; }, hit: (x, y, z) => warpHit(new THREE.Vector3(x, y, z)), blast: (x, y, z, R, pw, fx, snd, launch) => warpBlast(new THREE.Vector3(x, y, z), R, pw, fx, snd, launch), suck: (x, y, z, R, k) => warpSuck(new THREE.Vector3(x, y, z), R, k) }; }, 0);
