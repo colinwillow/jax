@@ -51,7 +51,8 @@ const WR = { on: true,
   // back on it at her hips, a lean out. A code-driven two-bone IK pose on the Mixamo rig (no clip), eased in over perchInT. KORAJIN's WRUN numbers
   // (x her hip height): perchD .42 hips off the face, perchFoot -.18 the planted foot's height from the hips, perchKnee -.55 the other (lower) foot,
   // perchFwd .12 the knees' push forward, perchDrop .22 the crouch, perchLean .45 rad the chest out, perchW .2 the feet apart, perchHand .05 the hands'
-  // height, perchHandW .55 the hands apart. The SLIDE sinks the same pose (slideDrop more crouch, the hands slideHand up the face, gripping).
+  // height, perchHandW .55 the hands apart. (build 392: matched to KORAJIN's wrunSolve -- the LEFT foot planted on the wall at hips + perchFoot, the RIGHT
+  // knee up with its foot under her, perchD + perchFwd out from the face at hips + perchKnee; Spine leaned -perchLean; elbows out to the sides.) The SLIDE sinks the same pose (slideDrop more crouch, the hands slideHand up the face, gripping).
   perchD: .42, perchFoot: -.18, perchKnee: -.55, perchFwd: .12, perchDrop: .22, perchLean: .45, perchW: .2, perchHand: .05, perchHandW: .55, perchInT: .15,
   slideDrop: .12, slideHand: .55, perchTurn: 12,
   hip: .95, poseUp: .75, poseSide: .6, poseRate: 9, poseIn: .3, /* (build 355) the wall-run pose: about the hips, ~43 deg back on a run up, ~34 deg off the face sideways */
@@ -277,7 +278,7 @@ function wrCamShift(s) { WRC.look.add(s); WRC.pos.add(s); }
 const _ik = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), t: new THREE.Vector3(), d: new THREE.Vector3(), p: new THREE.Vector3(),
   q: new THREE.Quaternion(), q2: new THREE.Quaternion(), pq: new THREE.Quaternion(), wq: new THREE.Quaternion(), u0: new THREE.Vector3(), u1: new THREE.Vector3() };
 function wrBones() { const rc = RECS[charId]; if (!rc) return null; if (rc.wrB !== undefined) return rc.wrB; const B = {};
-  rc.scene.traverse(o => { if (!o.isBone) return; const m = /(Hips|Spine1|(Left|Right)(UpLeg|Leg|Foot|Arm|ForeArm|Hand))$/.exec(o.name); if (m && !B[m[1]]) B[m[1]] = o; });
+  rc.scene.traverse(o => { if (!o.isBone) return; const m = /(Hips|Spine1?|(Left|Right)(UpLeg|Leg|Foot|Arm|ForeArm|Hand))$/.exec(o.name); if (m && !B[m[1]]) B[m[1]] = o; });
   rc.wrB = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].every(k => B[k]) ? B : null; return rc.wrB; }
 // turn bone `b` (world) so the direction from it to `child` becomes `to` (world unit vector), blended by k
 function wrAim(b, child, to, k) { b.getWorldPosition(_ik.a); child.getWorldPosition(_ik.b); _ik.u0.subVectors(_ik.b, _ik.a).normalize();
@@ -300,15 +301,17 @@ function wrIK(dt) { const P = player, W = P.wr, on = !!(W && W.kind === 'cling')
   if (k < .002 || !model || !P.wrPerchN) return; const B = wrBones(); if (!B) return;
   const [nx, nz] = P.wrPerchN, H = WR.hip, sl = P.wrPerchS || 0, rx = -nz, rz = nx; /* her right as she faces out (+n): (-nz, 0, nx) */
   model.updateMatrixWorld(true);
-  const wx = P.pos.x - nx * HALF, wz = P.pos.z - nz * HALF, hy = P.pos.y + H - (WR.perchDrop + WR.slideDrop * sl) * H; // a point on the face; her hips' height
-  // the chest out from the wall
-  if (B.Spine1) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -WR.perchLean * k) /* about her right: minus = the chest forward, out from the wall */;
-    B.Spine1.getWorldQuaternion(_ik.wq); B.Spine1.parent.getWorldQuaternion(_ik.pq).invert(); B.Spine1.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); B.Spine1.updateMatrixWorld(true); }
-  // the feet on the face behind her: the right one planted high (perchFoot), the left lower (perchKnee); knees forward
-  for (const [sd, hgt, sg] of [['Right', WR.perchFoot, 1], ['Left', WR.perchKnee, -1]]) {
-    _wrPt.set(wx + rx * sg * WR.perchW * H + nx * .06, hy + hgt * H, wz + rz * sg * WR.perchW * H + nz * .06); _wrIkW(_wrPt, _wrTw);
-    _wrPl.set(nx + rx * sg * .2, WR.perchFwd, nz + rz * sg * .2); _wrIkD(_wrPl, _wrPw); wrLimb(B[sd + 'UpLeg'], B[sd + 'Leg'], B[sd + 'Foot'], _wrTw, _wrPw, k); }
-  // the hands back on the face at her hips (higher up it on the slide), elbows out and back
-  for (const [sd, sg] of [['Right', 1], ['Left', -1]]) {
-    _wrPt.set(wx + rx * sg * WR.perchHandW * H + nx * .04, hy + (WR.perchHand + WR.slideHand * sl) * H, wz + rz * sg * WR.perchHandW * H + nz * .04); _wrIkW(_wrPt, _wrTw);
-    _wrPl.set(rx * sg - nx * .4, -.2, rz * sg - nz * .4); _wrIkD(_wrPl, _wrPw); wrLimb(B[sd + 'Arm'], B[sd + 'ForeArm'], B[sd + 'Hand'], _wrTw, _wrPw, k); } }
+  // (build 392, matched to KORAJIN's wrunSolve) the chest leaning OUT over her knees: Spine turned -perchLean about her right
+  if (B.Spine) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -WR.perchLean * k);
+    B.Spine.getWorldQuaternion(_ik.wq); B.Spine.parent.getWorldQuaternion(_ik.pq).invert(); B.Spine.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); B.Spine.updateMatrixWorld(true); }
+  // the face, level with her hips (from the hips bone itself, in her local frame), D = perchD x H out from it
+  B.Hips.getWorldPosition(_wrPt); GFROOT.worldToLocal(_wrPt); const D = WR.perchD * H, hy = _wrPt.y, fX = _wrPt.x - nx * D, fZ = _wrPt.z - nz * D;
+  for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) { /* sd -1 = her left */
+    let y, out, w;
+    if (sd < 0) { y = hy + WR.perchFoot * H; out = .02; w = WR.perchW * H; }                 // the LEFT foot planted on the wall behind her
+    else { y = hy + WR.perchKnee * H; out = D + WR.perchFwd * H; w = WR.perchW * .7 * H; }   // the RIGHT knee up, its foot under her out in front: the spring
+    _wrPt.set(fX + nx * out + rx * sd * w, y - (sd < 0 ? 0 : WR.slideDrop * sl * H), fZ + nz * out + rz * sd * w); _wrIkW(_wrPt, _wrTw);
+    _wrPl.set(nx + rx * sd * .3, .4, nz + rz * sd * .3); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k); // knees FORWARD, away from the wall
+    // the hands back on the wall behind her, out to her sides (on the slide, up the face: the grip); elbows out to the side
+    _wrPt.set(fX + nx * .03 + rx * sd * WR.perchHandW * H, hy + (WR.perchHand + WR.slideHand * sl) * H, fZ + nz * .03 + rz * sd * WR.perchHandW * H); _wrIkW(_wrPt, _wrTw);
+    _wrPl.set(rx * sd, -.3, rz * sd); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], _wrTw, _wrPw, k); } }
