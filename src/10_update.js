@@ -11,6 +11,7 @@ invBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagat
 function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); invBtn.style.display = m === 'orbit' ? '' : 'none'; try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
 setCtrl(CTRL.mode); setInv(CTRL.inv);
 ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
+const CAMDROP = { rate: 1.4, lag: 1.1, fast: -9, look: 2.2, in: 6, back: 3 };
 const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
 // yaw, so the sticks still mean the same directions on screen
@@ -387,8 +388,13 @@ function update(dt) {
   P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt);
   wrCamTick(dt); /* (build 280) the wall-run camera layer (07b): eased in through a wall run / pop / flight / landing */
   const lead = wrCamLead(aimNow ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone(), P.camLead, dt);
-  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
+  // (his: "when you use the jetpack or you're really high up and do the SLAM down, the camera lags the slam, so your character goes OFF SCREEN ... the character
+  // needs to be ON SCREEN"): the look height follows FASTER the faster she drops, and never trails her by more than CAMDROP.lag m; while she drops
+  // fast (a slam, a long fall) the view also pitches down toward the impact (CAMDROP.look), eased back after landing. All in her frame (the cube too).
+  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + CAM.look, P.pos.z + lead.z), dt); /* = camLook outside the layer */
+  camL.y = clamp(camL.y, P.pos.y + CAM.look - CAMDROP.lag, P.pos.y + CAM.look + CAMDROP.lag);
+  P.camDrop = damp(P.camDrop || 0, !P.grounded && (P.slam || P.vel.y < CAMDROP.fast) ? 1 : 0, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
   // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
@@ -409,7 +415,7 @@ function update(dt) {
   }
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
     P.yaw = SEL.yaw; selRoot.rotation.y = SEL.yaw;
