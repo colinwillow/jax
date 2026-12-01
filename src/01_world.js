@@ -448,7 +448,7 @@ const GLOWPAT = '';
 // the face uv every patch reads (map, the atlas tile, the glow edge) becomes cUv. Not on the PJ neon styles: their trim bands must run unbroken.
 function cellRot(m) { if (!m || m.userData.rotP) return; m.userData.rotP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
-    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `vec2 cUv = uv;
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `vec2 cUv = vec2(uv);
       #ifdef USE_INSTANCING
       { vec3 cc = floor(instanceMatrix[3].xyz * 2.) + normal * 3.17; float h = fract(sin(dot(cc, vec3(12.9898, 78.233, 37.719))) * 43758.5453); float q = floor(h * 4.);
         cUv -= .5; cUv = q < 1. ? cUv : q < 2. ? vec2(-cUv.y, cUv.x) : q < 3. ? -cUv : vec2(cUv.y, -cUv.x); cUv += .5; }

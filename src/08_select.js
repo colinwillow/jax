@@ -15,6 +15,7 @@ document.getElementById('selplay').addEventListener('pointerdown', e => {
   if (!model) return;
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); scene.add(launcher); // off the stage, into the world
+  portalArrive(); // (build 206) she steps out of the start portal
 });
 document.body.classList.add('selecting');
 loadChar(CHARS[selIdx]).then(() => {
