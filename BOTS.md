@@ -23,4 +23,4 @@ It moves with the player's numbers (RUN, GRAV, JUMPV, FLIPV, MV) and collides th
 - To stream a bot like a player, send its drawn pose from `B.root` / `B.m` (the same skeleton as a hero; `netBones(B.m)`), exactly like `netSendPose` does for `model`.
 - Hits: `botHurt(B, dmg, dir, by, kind)` (kind `bullet` / `melee` / `blast`); a guest's hit on a host bot arrives as an intent -> call this on the host.
 - Score: `BOT.youK / BOT.youD`, each `B.k / B.d`.
-- `BOT.diff`: 'easy' | 'medium' | 'hard' | 'insane' (step 3), set by the host in a match.
+- Skill: `botMatch(n, { diff })` or `botDiff(d)`, d = 'easy' | 'medium' | 'hard' | 'insane' (REALLY HARD); the host sets it in a match. Offline: the perf panel's BOT SKILL.

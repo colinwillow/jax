@@ -67,6 +67,7 @@ function botStep(B, dt) { const I = B.I, V = B.vel;
   // facing: the aim while aiming / shooting (the legs strafe), else where it runs
   if (!B.down) { let face = B.yaw; const aiming = I.aim || I.fire; if (aiming) face = I.camYaw; else if (wl > .05) face = Math.atan2(wx, wz);
     let dy = face - B.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); B.yaw += dy * (1 - Math.exp(-(aiming ? MV.face : MV.faceRun) * dt)); }
+  if (B.wr) { botWallTick(B, dt); return; }
   // ground / air: accelerated to the stick (with the GATHER from a standstill), DRAG to a stop, GRIP on the ground; weaker push in the air
   const tx = wx * RUN, tz = wz * RUN, asking = wl > .1; B.pushT = asking ? B.pushT + dt : 0;
   const air = !B.grounded, gather = MV.push0 + (1 - MV.push0) * clamp(B.pushT / MV.pushT, 0, 1);
@@ -93,6 +94,25 @@ function botStep(B, dt) { const I = B.I, V = B.vel;
   if (B.grounded) { if (!wasG && B.air > .35 && !B.down) B.dip = Math.min(.12, B.air * .1); B.air = 0; B.jumps = 0; } else B.air += dt;
   if (B.pos.y < -30) botSpawn(B); }
 
+// THE WALL RUN (HARD / REALLY HARD; 07b's numbers): hitting a tall face at speed it runs UP it -- the lift from its hit speed (WR.kN / hRun / cap),
+// WR.g gravity while its feet are on the face, pressed into it; at the top it carries on over the lip; falling faster than WR.endV it drops off; a jump on
+// the face is the KICK-OFF (out along the normal and up). Faces here are the city's walls (axis-aligned): the normal is the blocked axis.
+function botWallRun(B, wx, wz, hs) { const ax = Math.abs(wx) > Math.abs(wz), nx = ax ? -Math.sign(wx) : 0, nz = ax ? 0 : -Math.sign(wz);
+  const m = clamp(hs / RUN, WR.mMin, 1), h = Math.min(WR.cap, (JUMPV * JUMPV / (2 * GRAV)) * WR.kN * m + WR.hRun * m);
+  BOT.wrN = (BOT.wrN || 0) + 1; B.wr = { nx, nz, t: 0 }; B.vel.set(-nx * WR.press, Math.sqrt(2 * WR.g * h), -nz * WR.press); B.grounded = false; B.jumps = 1; B.air = .1;
+  sfxSet('whoosh', .35 * clamp(1 - B.pos.distanceTo(player.pos) / 30, 0, 1), 1.1, 1.25); }
+function botWallTick(B, dt) { const W = B.wr, V = B.vel, I = B.I; W.t += dt; B.yaw = Math.atan2(-W.nx, -W.nz);
+  if (I.jump || B.down) { I.jump = false; B.wr = null; V.set(W.nx * WR.kick, WR.kickUp, W.nz * WR.kick); B.jumps = 1; botOnce(B, 'flip', .7); return; }
+  V.x = -W.nx * WR.press; V.z = -W.nz * WR.press; V.y -= WR.g * dt; B.fuel = Math.min(JET.max, B.fuel + dt);
+  moveAxis('x', V.x * dt, B); moveAxis('z', V.z * dt, B); if (moveAxis('y', V.y * dt, B)) { if (V.y < 0) { B.grounded = true; B.wr = null; } V.y = 0; }
+  const cx = B.pos.x - W.nx * (HALF + .12), cz = B.pos.z - W.nz * (HALF + .12); overlaps(cx - .05, B.pos.y + .3, cz - .05, cx + .05, B.pos.y + HEIGHT - .2, cz + .05, OV);
+  if (!OV.length) { B.wr = null; V.set(-W.nx * 4.5, Math.max(V.y, 4.5), -W.nz * 4.5); B.jumps = 1; botOnce(B, 'flip', .6); return; }   /* over the lip */
+  if (V.y < WR.endV || W.t > 2.6) { B.wr = null; V.x = W.nx * 1.5; V.z = W.nz * 1.5; } B.air += dt; }
+// THE FLIP KICK (REALLY HARD): at a few metres it jumps, flips (the double jump) at the top toward its target and lands a flying kick (botMeleeTick, in the air)
+function botFlipKick(B, sk, T, d, tx, tz, dt) { const br = B.brain;
+  if (!br.fk && B.grounded && d > 2.4 && d < 5.5 && (B.melT || 0) <= 0 && !T.golem && Math.random() < dt * .7) { br.fk = 1.3; B.I.jump = true; BOT.fkN = (BOT.fkN || 0) + 1; }
+  if (br.fk) { br.fk -= dt; if (br.fk <= 0 || (B.grounded && br.fk < 1.15)) br.fk = 0; else if (!B.grounded && B.jumps === 1 && B.vel.y < 3.5) B.I.jump = true; } }
+
 // ---- THE LOOK: two layers like hers (legs by the run's direction, the upper body her pistol pack), a one-shot over both (jump, flip, hit), the chest turned to the aim
 function botOnce(B, n, t) { const a = B.A[n]; if (!a) return; for (const k of ['lo', 'up']) if (a[k]) { a[k].reset(); a[k].play(); } B.once = n; B.onceT = t; }
 function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
@@ -100,6 +120,7 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   const put = (n, k, w) => { if (A[n] && A[n][k]) T[n + k] = (T[n + k] || 0) + w; };
   B.onceT -= dt; const once = B.once && B.onceT > 0 ? B.once : null; if (!once) B.once = null;
   if (B.down) { put('hitback', 'lo', 1); put('hitback', 'up', 1); }
+  else if (B.wr) { put(A.legs_f ? 'legs_f' : 'idle', 'lo', 1); if (!B.gun) put(A.run_f && A.run_f.up ? 'run_f' : 'idle', 'up', 1); }
   else if (once) { put(once, 'lo', 1); if (once !== 'jump' || !B.gun) put(once, 'up', 1); }
   else if (!B.grounded) { put(A.fall ? 'fall' : 'idle', 'lo', 1); if (!B.gun) put(A.fall ? 'fall' : 'idle', 'up', 1); }
   else { const a = Math.max(0, f), b = Math.max(0, -f), l = Math.max(0, -r), rr = Math.max(0, r), sum = a + b + l + rr || 1;
@@ -113,7 +134,7 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   // weights eased toward their targets, each layer normalized to 1 (no bind-pose bleed)
   for (const k of ['lo', 'up']) { let sum = 0; for (const n in A) if (A[n][k]) { const key = n + k; Wt[key] = damp(Wt[key] || 0, T[key] || 0, B.down ? 14 : 11, dt); sum += Wt[key]; }
     for (const n in A) if (A[n][k]) { const a = A[n][k], w = sum > 1e-4 ? Wt[n + k] / sum : 0; a.setEffectiveWeight(w);
-      if (n.startsWith('legs_') || n.startsWith('p_r') || n.startsWith('p_s') || n === 'run_f') a.timeScale = clamp(Math.hypot(V.x, V.z) / RUN * 1.05, .55, 1.35); } }
+      if (n.startsWith('legs_') || n.startsWith('p_r') || n.startsWith('p_s') || n === 'run_f') a.timeScale = B.wr ? 1.45 : clamp(Math.hypot(V.x, V.z) / RUN * 1.05, .55, 1.35); } }
   // the spine back to last frame's CLIP pose before the mixer (a procedural turn can never pile up -- the mixer skips a bone that did not change)
   for (const [b, q] of B.clipPose) b.quaternion.copy(q);
   if (B.wRoll) B.bones.wR.quaternion.copy(B.wRoll.pre);
@@ -124,7 +145,7 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   // the body: placed, turned, a little lean into its speed, a dip on landings, tipped back and sinking when down
   B.root.position.copy(B.pos); B.root.rotation.y = B.yaw; B.dip = damp(B.dip || 0, 0, 9, dt);
   if (B.down) { B.m.rotation.x = damp(B.m.rotation.x, -1.35, 5, dt); B.m.position.y = damp(B.m.position.y, -.15, 3, dt); }
-  else { B.lean = damp(B.lean || 0, B.grounded ? clamp(f * .08, -.08, .1) : 0, 8, dt); B.m.rotation.set(B.lean, 0, 0); B.m.position.set(0, -B.dip, 0); }
+  else { B.lean = damp(B.lean || 0, B.wr ? -.65 : B.grounded ? clamp(f * .08, -.08, .1) : 0, B.wr ? 12 : 8, dt); B.m.rotation.set(B.lean, 0, 0); B.m.position.set(0, -B.dip, 0); }
   // the chest turned onto the aim: the rest of the yaw the legs have not caught up + the pitch, over Spine1 / Spine2
   if (!B.down && (B.I.aim || B.I.fire) && B.bones.Spine2) { B.root.updateMatrixWorld(true);
     let dy = B.I.camYaw - B.yaw; dy = clamp(Math.atan2(Math.sin(dy), Math.cos(dy)), -1, 1); const p = clamp(B.I.aimPitch, -1, 1);
@@ -194,11 +215,14 @@ function botKO() { if (!BOT.list.length) return; BOT.youD++; const by = BOT.last
 // wide and TIGHTENS over the burst (re-widens when it loses the target or runs hard), LEADING a moving target by the bullet's flight time, a trigger
 // discipline (it fires when its sights are on ITS aim point -- the error is why it misses), bursts with pauses, and MISTAKES (a drift, a late reload, a
 // stall). Weapon by range: the RIFLE far, the AUTO close, the PISTOL between (its own ammo; a swap takes a moment).
+// pick = noise (m) on its target scores (a worse choice now and then); close = its range x (REALLY HARD pushes in); wall / flip = wall runs / flip kicks
 const BOTSK = {
-  easy:   { react: .62, err0: 0.22, errMin: 0.09, tighten: 1.3, track: 4,  turn: 3.6, lead: .15, disc: 2.2, strafe: .45, hop: .05, retreat: .2,  burst: [.35, .8], pause: [.8, 1.6], fireMul: 2.1, think: .34, stick: 6,  speed: .8,  oops: .22, jet: false, melee: false, mem: 1.6 },
-  medium: { react: .4,  err0: 0.16, errMin: 0.062,  tighten: .95, track: 7, turn: 5.5, lead: .5,  disc: 1.5, strafe: .8, hop: .12, retreat: .3, burst: [.5, 1.1], pause: [.5, 1.05], fireMul: 1.6, think: .22, stick: 9,  speed: .93, oops: .1,  jet: true,  melee: true,  mem: 2.6 },
-  hard:   { react: .26, err0: 0.11, errMin: 0.042, tighten: .65, track: 11, turn: 8, lead: .8, disc: 1.2, strafe: 1,  hop: .22, retreat: .35, burst: [.6, 1.3], pause: [.35, .75], fireMul: 1.3, think: .15, stick: 12, speed: 1, oops: .04, jet: true, melee: true, mem: 3.5 },
-  insane: { react: .16, err0: 0.08, errMin: 0.028, tighten: .4,  track: 15, turn: 11, lead: .95, disc: 1.05, strafe: 1, hop: .32, retreat: .4, burst: [.7, 1.5], pause: [.22, .5], fireMul: 1.12, think: .1, stick: 15, speed: 1, oops: .015, jet: true, melee: true, mem: 4.5 } };
+  easy:   { react: .62, err0: .22, errMin: .09, tighten: 1.3, track: 4,  turn: 3.6, lead: .15, disc: 2.2, strafe: .45, hop: .05, retreat: .35, burst: [.35, .8], pause: [.8, 1.6], fireMul: 2.1, think: .34, stick: 6,  speed: .8,  oops: .22, jet: false, melee: false, mem: 1.6, pick: 10, close: 1.15, wall: false, flip: false },
+  medium: { react: .4,  err0: .16, errMin: .062, tighten: .95, track: 7, turn: 5.5, lead: .5,  disc: 1.5, strafe: .8, hop: .12, retreat: .3, burst: [.5, 1.1], pause: [.5, 1.05], fireMul: 1.6, think: .22, stick: 9,  speed: .93, oops: .1,  jet: true,  melee: true,  mem: 2.6, pick: 5, close: 1, wall: false, flip: false },
+  hard:   { react: .26, err0: .11, errMin: .042, tighten: .65, track: 11, turn: 8, lead: .8, disc: 1.2, strafe: 1,  hop: .22, retreat: .25, burst: [.6, 1.3], pause: [.35, .75], fireMul: 1.3, think: .15, stick: 12, speed: 1, oops: .04, jet: true, melee: true, mem: 3.5, pick: 2, close: .9, wall: true, flip: false },
+  insane: { react: .16, err0: .08, errMin: .028, tighten: .4,  track: 15, turn: 11, lead: .95, disc: 1.05, strafe: 1, hop: .32, retreat: .15, burst: [.7, 1.5], pause: [.22, .5], fireMul: 1.12, think: .1, stick: 15, speed: 1, oops: .015, jet: true, melee: true, mem: 4.5, pick: 0, close: .72, wall: true, flip: true } };
+const BOTDIFF = ['easy', 'medium', 'hard', 'insane'], BOTDIFF_NAME = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD', insane: 'REALLY HARD' };
+try { const d = localStorage.getItem('jax.botdiff'); if (BOTDIFF.includes(d)) BOT.diff = d; } catch (e) {}
 const BOTB = { see: 48, ear: 34, range: { pistol: 10, rifle: 17, rifle_auto: 6.5 }, golemR: 22, golemPen: 14, loot: 20, take: 1, ammo0: { rifle: 20, rifle_auto: 80 } };
 const botSk = () => BOTSK[BOT.diff] || BOTSK.medium;
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -220,7 +244,7 @@ function botSense(B, sk) { const br = B.brain, mem = br.mem || (br.mem = new Map
     const known = vis || (m && BOT.t - m.t < sk.mem); if (!known) continue;
     let s = d + (vis ? 0 : 18) + (c.golem ? BOTB.golemPen : 0);
     if (br.hurtBy === c.ref && BOT.t - (br.hurtAt || -9) < 3) s -= 12;
-    if (c.hp <= HP.max * .3) s -= 6; if (br.tgt && br.tgt.ref === c.ref) s -= 7;
+    if (c.hp <= HP.max * .3) s -= 6; if (br.tgt && br.tgt.ref === c.ref) s -= 7; if (sk.pick) s += rand(-sk.pick, sk.pick);
     if (s < bs) { bs = s; best = { ref: c.ref, p: c.p, v: c.v, h: c.h, vis, d, golem: !!c.golem, mem: m }; } }
   for (const [k, m] of mem) if (BOT.t - m.t > sk.mem * 2) mem.delete(k);
   const was = br.tgt && br.tgt.ref; br.tgt = best;
@@ -258,6 +282,7 @@ function botSteer(B, sk, wx, wz, dt) { const br = B.brain, I = B.I; let L = Math
   const r = botProbe(B, wx, wz);
   if (r === 0) { br.steer = [wx, wz]; br.sideT = Math.max(0, (br.sideT || 0) - .04); return [wx * L, wz * L]; }
   if (r === 1 || r === 2) { if (B.grounded) I.jump = true; else if (r === 2 && B.jumps === 1 && B.vel.y < 2.5) I.jump = true; br.steer = [wx, wz]; return [wx * L, wz * L]; }
+  if (r > 2 && sk.wall && B.grounded && !B.wr && hs > 3.2 && (br.goal && br.goal.y > B.pos.y + 1.5 || (br.sideT || 0) > .8 || Math.random() < .15)) { botWallRun(B, wx, wz, hs); br.sideT = 0; br.steer = [wx, wz]; return [wx * L, wz * L]; }
   if (r < 99 && sk.jet && B.fuel > 1.4 && B.grounded && !br.tgtVis && (br.goal && br.goal.y > B.pos.y + 1.5 || (br.sideT || 0) > 1.6)) { br.sideT = 0; I.jump = true; br.climb = { top: B.pos.y + r + .2, t: 3 }; br.steer = [wx, wz]; return [wx * L, wz * L]; }
   // a wall: the nearest clear side (it keeps the side it chose for a while, like a person going round)
   const a0 = Math.atan2(wx, wz), side = br.side || (br.side = Math.random() < .5 ? 1 : -1);
@@ -281,10 +306,12 @@ function botThink(B, dt) { const I = B.I, br = B.brain, sk = botSk(); B.dtLast =
   br.oopsT = (br.oopsT || 0) - dt; if (br.oopsT <= 0 && Math.random() < sk.oops * dt) { br.oops = ['drift', 'hold', 'stall'][Math.floor(Math.random() * 3)]; br.oopsT = rand(.35, .8); br.oopsA = rand(-.35, .35); }
   if (br.oopsT <= 0) br.oops = null;
   if (st === 'fight' && T) { const dx = T.p.x - B.pos.x, dz = T.p.z - B.pos.z, d = Math.hypot(dx, dz) || 1, tx = dx / d, tz = dz / d;
-    botWeapon(B, d); const want = BOTB.range[B.w] || 10, rad = clamp((d - want) / 4, -1, 1);
+    botWeapon(B, d); const want = (BOTB.range[B.w] || 10) * sk.close, rad = clamp((d - want) / 4, -1, 1);
+    if (sk.flip) botFlipKick(B, sk, T, d, tx, tz, dt);
     br.strT = (br.strT || 0) - dt; if (br.strT <= 0) { br.strT = rand(.35, 1.25) / Math.max(.4, sk.strafe); br.str = Math.random() < .5 ? -1 : 1; br.plant = Math.random() < .14; if (B.grounded && d > 5 && Math.random() < sk.hop) I.jump = true; }
     const sm = br.plant ? 0 : br.str * sk.strafe; wx = tx * rad + (-tz) * sm; wz = tz * rad + tx * sm;
-    if (d < 1.9 && sk.melee && (B.melT || 0) <= 0 && !T.golem) { I.melee = true; if (d > 1.1) { wx = tx; wz = tz; } }
+    if (d < (B.grounded ? 1.9 : 2.4) && sk.melee && (B.melT || 0) <= 0 && !T.golem) { I.melee = true; if (d > 1.1) { wx = tx; wz = tz; } }
+    if (br.fk) { wx = tx; wz = tz; }
     aimP = _bTp.set(T.p.x, T.p.y + T.h, T.p.z); }
   else if (st === 'hunt' && br.goal) { wx = br.goal.x - B.pos.x; wz = br.goal.z - B.pos.z; if (Math.hypot(wx, wz) < 1.5) br.goal = null; if (T && T.mem && T.d < 18) aimP = _bTp.set(T.mem.p.x, T.mem.p.y + T.h, T.mem.p.z); }
   else if (br.goal) { wx = br.goal.x - B.pos.x; wz = br.goal.z - B.pos.z; if (Math.hypot(wx, wz) < 1.2) br.goal = null; if (st === 'retreat' && T && T.vis) aimP = _bTp.set(T.p.x, T.p.y + T.h, T.p.z); }
@@ -330,7 +357,7 @@ function botAim(B, sk, dt, aimP, wx, wz) { const I = B.I, br = B.brain, T = br.t
 // ---- the blade-less MELEE: a kick at close range (a hit at .22 s, in front, 2 damage + a shove)
 function botMeleeTick(B, dt) { B.melT = (B.melT || 0) - dt; const I = B.I;
   if (I.melee && B.melT <= 0 && !B.down) { const ks = (B.grounded ? ['melee_01', 'melee_02', 'melee_03'] : ['flying_kick', 'melee_01']).filter(k => B.A[k]);
-    if (ks.length) botOnce(B, ks[Math.floor(Math.random() * ks.length)], .55); B.melT = 1.1; B.melHit = .22; sfxSet('whoosh', .3 * clamp(1 - B.pos.distanceTo(player.pos) / 30, 0, 1), .9, 1.1); }
+    if (ks.length) botOnce(B, ks[Math.floor(Math.random() * ks.length)], .55); BOT.melN = (BOT.melN || 0) + 1; B.melT = 1.1; B.melHit = .22; sfxSet('whoosh', .3 * clamp(1 - B.pos.distanceTo(player.pos) / 30, 0, 1), .9, 1.1); }
   if (B.melHit > 0) { B.melHit -= dt; if (B.melHit <= 0) { const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), hx = B.pos.x + fx * .9, hz = B.pos.z + fz * .9, push = _bV.set(fx, 0, fz);
     if (botHostile(B, BOT.you) && !player.down && Math.hypot(player.pos.x - hx, player.pos.z - hz) < 1.1 && Math.abs(player.pos.y - B.pos.y) < 1.4) { botHurtPlayer(B, 2, push, 'melee'); sfxSet('mhit', .5, .9, 1.1); }
     for (const Q of BOT.list) if (Q !== B && botHostile(B, Q) && Math.hypot(Q.pos.x - hx, Q.pos.z - hz) < 1.1 && Math.abs(Q.pos.y - B.pos.y) < 1.4) botHurt(Q, 2, push, B, 'melee', _bV2.set(Q.pos.x, Q.pos.y + 1, Q.pos.z));
@@ -364,15 +391,18 @@ function botTag(B) { if (!B.tag) { const cv = document.createElement('canvas'); 
 
 // ---- THE MATCH HOOK (for 11_net / the match code, BOTS.md): n bots on this phone (the host), their teams, and who is whose ally
 // botMatch(n, { teams: [t0, t1, ...] (one per bot; the player's own team is youTeam), youTeam }) -- botMatch(null) = back to the perf panel's count
-function botMatch(n, o = {}) { BOT.match = n == null ? null : Math.max(0, n | 0); if (o.youTeam != null) BOT.youTeam = o.youTeam; BOT.teams = o.teams || null;
+function botMatch(n, o = {}) { BOT.match = n == null ? null : Math.max(0, n | 0); if (o.youTeam != null) BOT.youTeam = o.youTeam; if (BOTDIFF.includes(o.diff)) botDiff(o.diff); BOT.teams = o.teams || null;
   for (const B of BOT.list) { B.team = BOT.teams && BOT.teams[B.i] != null ? BOT.teams[B.i] : B.i + 1; B.tagDirty = 1; } }
-function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.list.length + ' (' + BOT.diff.toUpperCase() + ') · YOU ' + BOT.youK + ':' + BOT.youD + ' · ' + BOT.list.map(B => B.name + ' ' + B.k + ':' + B.d).join(' · ') + (BOT.err ? ' · ERR ' + BOT.err : ''); }
+function botDiff(d) { if (!BOTDIFF.includes(d)) return; BOT.diff = d; try { localStorage.setItem('jax.botdiff', d); } catch (e) {} if (BOT.lblD) BOT.lblD(); }
+function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.list.length + ' (' + BOTDIFF_NAME[BOT.diff] + ') · YOU ' + BOT.youK + ':' + BOT.youD + ' · ' + BOT.list.map(B => B.name + ' ' + B.k + ':' + B.d).join(' · ') + (BOT.err ? ' · ERR ' + BOT.err : ''); }
 
 // ---- THE PERF PANEL (last: everything it reads is declared above): BOTS 0 / 1 / 3 (offline, free-for-all against you) + the score chip
 { const row = document.querySelector('#perf .prow');
   if (row) { const b = document.createElement('button'), chip = BOT.chip = document.createElement('div');
     chip.style.cssText = 'font:700 10px/1.35 monospace;color:#ff9ab0;background:rgba(40,0,20,.55);border:1px solid rgba(255,120,160,.4);border-radius:7px;padding:5px 8px;display:none;white-space:normal';
-    const lbl = () => b.textContent = 'BOTS: ' + BOT.n + (BOT.n ? ' (free-for-all vs you, offline)' : ' (tap = 1 / 3)'); lbl(); row.appendChild(b); row.appendChild(chip);
+    const lbl = () => b.textContent = 'BOTS: ' + BOT.n + (BOT.n ? ' (free-for-all vs you, offline)' : ' (tap = 1 / 3)'); lbl(); row.appendChild(b);
+    const bd = document.createElement('button'); BOT.lblD = () => bd.textContent = 'BOT SKILL: ' + BOTDIFF_NAME[BOT.diff] + ' (tap = next)'; BOT.lblD(); row.appendChild(bd); row.appendChild(chip);
+    bd.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); botDiff(BOTDIFF[(BOTDIFF.indexOf(BOT.diff) + 1) % BOTDIFF.length]); });
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOT.n = BOT.n === 0 ? 1 : BOT.n === 1 ? 3 : 0; if (!BOT.n) { BOT.youK = BOT.youD = 0; }
       try { localStorage.setItem('jax.bots', String(BOT.n)); } catch (er) {} lbl(); });
     setInterval(() => { const t = botStatus(); chip.style.display = t ? 'block' : 'none'; if (chip.textContent !== t) chip.textContent = t; }, 500); } }
