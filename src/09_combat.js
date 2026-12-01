@@ -534,7 +534,7 @@ function jetMount(rec) { // (re)mount on the current character's Spine2
   const b = n => sc.getObjectByName(n), B = { wing_l: b('wing_l'), wing_r: b('wing_r'), main_jet_l: b('main_jet_l'), main_jet_r: b('main_jet_r'), main: b('main'), tipL: b('Joint_3'), tipR: b('Joint_3_1'), disc: b('Disc') };
   B.rest = {}; for (const k of ['wing_l', 'wing_r', 'main_jet_l', 'main_jet_r']) if (B[k]) B.rest[k] = B[k].quaternion.clone();
   if (B.disc) { B.disc.geometry ? 0 : 0; let ax = new THREE.Vector3(0, 0, 1); const m = B.disc.isMesh ? B.disc : B.disc.children.find(c => c.isMesh); if (m) { m.geometry.computeBoundingBox(); const s3 = m.geometry.boundingBox.getSize(new THREE.Vector3()); ax = s3.x < s3.y && s3.x < s3.z ? new THREE.Vector3(1, 0, 0) : s3.y < s3.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1); } B.discAx = ax; B.discQ = B.disc.quaternion.clone(); }
-  JETPK.root = root; JETPK.B = B; JETPK.mount = rec; root.visible = false;
+  JETPK.root = root; JETPK.B = B; JETPK.mount = rec; root.visible = false; pickWarm(root); /* (build 340) compile it now, both render paths (05g) -- the first grab hitched */
 }
 const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(1, 0, 0);
 function jetFlex(dt, has) {

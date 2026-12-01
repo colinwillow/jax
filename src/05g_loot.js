@@ -256,6 +256,15 @@ function lootRing(n = 10, r = 4.5) { const P = player, c = gravPt(P.pos.clone())
     const g = lootCrate(x, y, z), st = { min: new THREE.Vector3(x - .45, y, z - .45), max: new THREE.Vector3(x + .45, y + .9, z + .45), m: null }; STATIC.push(st);
     const R = { g, st, hp: 2, id: 'crate', alive: true, c: new THREE.Vector3(x, y + .45, z), home: g.position.clone(), test: 1 }; PROPS.push(R); LTC.ring.push(R); }
   sfxSet('pop', .5, .8, .9); lootToast('LOOT TEST', 0xffb040); return LTC.ring.length; }
+// ---- PICKUP PRE-WARM (build 340, his: "there's a hitch whenever I grab the jet pack for the first time -- pre-warm it"): the pack on her back is
+// mounted hidden, so its patched materials only compiled the frame it first showed -- and once more for the other render path (the look's
+// half-float post target is linear, the plain canvas sRGB: two programs per material). pickWarm compiles an object for BOTH, right away.
+const PWARM = { rt: null };
+function pickWarm(root) { if (!root) return; try { warmObj(root); /* the canvas path (sRGB) + the GI / look patches */
+    if (!PWARM.rt) PWARM.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    const prev = renderer.getRenderTarget(), shown = [], was = root.visible; root.visible = true; root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
+    renderer.setRenderTarget(PWARM.rt); renderer.compile(root, camera, scene); renderer.setRenderTarget(prev);
+    root.visible = was; for (const o of shown) o.visible = false; } catch (e) { console.warn('pickWarm', e); } }
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
