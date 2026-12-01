@@ -38,7 +38,7 @@ function megaPlan(cx, cz, R, o = {}) {
   const H = new Map(); let lvl = megaPoly(R, minT + Math.floor(R() * (maxT - minT + 1)), null, box), L = 1;
   for (const t of lvl) H.set(t, 1);
   while (lvl.size > 1 && R() < .85) { const n = Math.max(1, Math.round(lvl.size * between(R, .45, .75))); lvl = megaPoly(R, n, lvl); L++; for (const t of lvl) H.set(t, L); }
-  let tower = null; if (R() < (o.towerP ?? MEGA.towerP)) { tower = pickOf(R, [...lvl]); H.set(tower, H.get(tower) + 2 + Math.floor(R() * 3)); }
+  let tower = null; if (R() < (o.towerP ?? MEGA.towerP)) { tower = pickOf(R, [...lvl]); H.set(tower, H.get(tower) + (o.towerUp ? o.towerUp[0] + Math.floor(R() * (o.towerUp[1] - o.towerUp[0] + 1)) : 2 + Math.floor(R() * 3))) /* (build 200) city towers go much taller: SKY TOWERS */; }
   const hAt = (a, b) => H.get(a + ',' + b) || 0, doors = [];
   for (const t of H.keys()) { const [a, b] = t.split(',').map(Number); for (const [da, db] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!hAt(a + da, b + db)) doors.push([a, b, da, db]); }
   const door = new Set(); for (let q = 0; q < 1 + (R() < .5 ? 1 : 0); q++) door.add(pickOf(R, doors).join(','));
@@ -84,7 +84,7 @@ function cityBlock(cx, cz, R) {
   const T = MEGA.tile, Lc = MEGA.lvl, Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], plans = [];
   const k = 2 + Math.floor(R() * 3), start = Math.floor(R() * 4);
   for (let q = 0; q < k; q++) { const [sx, sz] = Q[(start + q) % 4], big = R() < .4;
-    plans.push(megaPlan(cx + sx * 6.5 + between(R, -.5, .5), cz + sz * 6.5 + between(R, -.5, .5), R, big ? { box: 3, minT: 3, maxT: 6 } : { box: 2, minT: 2, maxT: 4, towerP: .6 })); }
+    plans.push(megaPlan(cx + sx * 6.5 + between(R, -.5, .5), cz + sz * 6.5 + between(R, -.5, .5), R, big ? { box: 3, minT: 3, maxT: 6, towerP: .7, towerUp: [3, 7] } : { box: 2, minT: 2, maxT: 4, towerP: .85, towerUp: [4, 9] })); }
   const tc = P => { const [a, b] = P.tall.split(',').map(Number); return [P.I0 + a * T + T / 2, P.K0 + b * T + T / 2, P.H.get(P.tall)]; };
   const skip = new Set(), deck = [], rails = []; let bridges = 0;
   for (let q = 0; q < plans.length; q++) { const A = plans[q], B = plans[(q + 1) % plans.length]; if (plans.length === 2 && q === 1) break; if (R() < .25) continue;
@@ -236,7 +236,7 @@ function genChunk(cx, cz) {
   const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
   chunks.set(cx + ',' + cz, ch);
   CUR = ch; recording = true;
-  const themeName = pickOf(R, Object.keys(THEMES)), T = THEMES[themeName];
+  const themeName = themePick(R), T = THEMES[themeName]; // (build 200) weighted: mostly city
   groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);
   ch.theme = themeName;
   ch.streets = streetGrid(cx, cz);

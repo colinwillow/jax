@@ -189,7 +189,11 @@ function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id
 // glowing lip run along every road / sidewalk border, and CROSSWALKS (glowing stripes) sit on every arm of a TEE or CROSS. Segments join the node
 // bands edge to edge (same widths, same heights), so there is never an overlap, a gap or the ground showing through.
 const GRID = { road: 5, side: 1.6, lampEvery: 14, y: .04 };
-function themeOf(cx, cz) { return pickOf(rng(cx, cz), Object.keys(THEMES)); }
+// (build 200, his: "much more urban -- sky towers, sky bridges, verticality; stone / grass / mud / wood are not really the vibe, a little is fine"):
+// themes are picked by WEIGHT -- the city themes dominate, nature is the rare exception. One function, so the chunk builder and the street grid agree.
+const THEME_W = { megablock: 4, megaplex: 4, megaport: 3, industrial: 2.5, outpost: .5, town: .4, ruins: .25, forest: .2 };
+function themePick(R) { const ks = Object.keys(THEMES); let t = 0; for (const k of ks) t += THEME_W[k] ?? 1; let r = R() * t; for (const k of ks) { r -= THEME_W[k] ?? 1; if (r <= 0) return k; } return ks[ks.length - 1]; }
+function themeOf(cx, cz) { return themePick(rng(cx, cz)); }
 const cityAt = (a, b) => !!THEMES[themeOf(a, b)].mega && Math.max(Math.abs(a), Math.abs(b)) > CH.home;
 function kitQuad(acc, k, xa, za, xb, zb, y, uvS = 0) { const g = new THREE.PlaneGeometry(Math.abs(xb - xa), Math.abs(zb - za)); g.rotateX(-Math.PI / 2); g.translate((xa + xb) / 2, y, (za + zb) / 2);
   if (uvS) { const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, pa.getX(i) / uvS, pa.getZ(i) / uvS); } (acc[k] = acc[k] || []).push(g.toNonIndexed()); }
