@@ -3,6 +3,9 @@
 One build at a time, in this order unless he reorders it. Each item is something he can play and react to.
 
 ## THE SHAPE OF THE GAME (his, Dec 1 2026)
+- **GENRE: a 3D METROIDVANIA** (Metroid, not Zelda -- his correction): fast cyberpunk shoot-'em-up action in a big open cyber
+  dystopia; ability / weapon-gated progress, backtracking, hidden breakables; the story: escape the apocalypse and save the world
+  from a giant AI robot. Puzzles are light, fast and shot-first (PUZZLES.md section 0); the deeper Zelda-style puzzles are KORAJIN's.
 - **Mario Galaxy structure:** a region is a web of small self-contained worlds (cubes, "Rubik's cube" planets, spheres...), each
   with its OWN gravity (some stronger, some weaker). Between them: no or low gravity -- you jump / rocket-boost / fly from one to
   the next. Each little world is its own multi-step mini-game; beat them all to beat the region. **Develop ONE CUBE AT A TIME.**

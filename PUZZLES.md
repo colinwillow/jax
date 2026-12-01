@@ -7,6 +7,23 @@ opportunity. Research how we could implement something like that."
 The game he remembered is almost certainly **Jonathan Blow's**: *The Witness* (2016, ~7 years) is the one where you climb a hill and
 realise the landscape itself is a puzzle; his new giant puzzle game, *Order of the Sinking Star*, has been in development about nine years.
 
+## 0. CYANIDE's flavour: METROID, not Zelda (his correction, Dec 1 2026)
+*"KORAJIN is much more Zelda-inspired and a lot of this applies to that very well, so none of this is lost. This game is more
+shooting and action... cyberpunk, blow them up, shoot them up. I want a puzzle aspect, but I shouldn't have said Zelda -- think
+METROID, Metroidvania. A 3D version of that: a big open cyber dystopia, trying to get out of this apocalyptic stuff, save the world
+from the crazy large AI robot."*
+So in CYANIDE, puzzles are LIGHT and FAST and live inside traversal and combat (Metroid / Super Metroid / Metroid Prime / Hollow Knight):
+- **Ability gates:** a door, wall or gap you see early but can only pass once you own the right upgrade (a bullet type, the grapple, a
+  double jump, a gravity boot). The world map itself is the puzzle; backtracking with new powers opens shortcuts.
+- **Weapon-keyed locks:** a door only an EXPLOSIVE round opens, a switch only PIERCE reaches through a wall, a shield only a charged
+  shot breaks (Metroid's coloured doors). Ties straight into the loot / bullet power-ups.
+- **Hidden breakables:** cracked blocks that hide rooms and upgrades (shoot / bomb everything -- the destructible world IS the secret system).
+- **Environmental traversal beats:** the edge launch, gravity faces, moving cranes / platforms -- "how do I get up there" more than "how do
+  I solve this".
+- **Boss + arena puzzles:** the tactic IS the puzzle (the hive: kill the hubs in the right order; the centipede: shoot it into a bridge).
+- Keep every puzzle seconds long and shot-first; never stop the action for a sit-and-think room. The Zelda / Witness material below is
+  still the craft (how insights are found) -- and the slower, deeper versions belong to KORAJIN.
+
 ## 1. How puzzles are actually made (the part that never "occurs" to you)
 A puzzle is not invented as a riddle. It is DISCOVERED from a mechanic, in this order:
 1. **Pick one rule** the world obeys (gravity points at the face you stand on; a shot segment leaves a block; a box can be pushed).
