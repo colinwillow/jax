@@ -630,13 +630,21 @@ function perfTick(ms, cpu) {
     PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
 }
 let last = performance.now();
+// (build 316) the NaN must not STICK: his phone showed CAM NaN x532 with her position finite -- a camera / frame quaternion in GF had gone NaN and
+// every later frame inherited it (slerp of NaN stays NaN). Any non-finite GF quaternion / vector is reset from a finite sibling (or identity).
+function gfHeal() { if (typeof GF === 'undefined') return; const fin = q => q && isFinite(q.x + q.y + q.z + (q.w ?? 0)); let good = null;
+  for (const k of ['Qd', 'frame', 'Qv', 'Qc']) if (GF[k] && GF[k].isQuaternion && fin(GF[k])) { good = GF[k]; break; }
+  for (const k in GF) { const v = GF[k]; if (!v || typeof v !== 'object') continue;
+    if (v.isQuaternion && !fin(v)) { if (good) v.copy(good); else v.set(0, 0, 0, 1); GF.healN = (GF.healN || 0) + 1; }
+    else if (v.isVector3 && !fin(v)) { if (k === 'up') v.set(0, 1, 0); else if (k === 'camP') v.copy(player.pos); else v.set(0, 0, 0); GF.healN = (GF.healN || 0) + 1; } }
+  if (GF.camT !== undefined && !isFinite(GF.camT)) GF.camT = 9; }
 const LOOPERR = { n: 0 }, CAMGOOD = { p: new THREE.Vector3(), q: new THREE.Quaternion(), ok: false, n: 0 };
 renderer.setAnimationLoop(() => {
   const now = performance.now(); if (FCAP.mode && now - last < 1000 / FCAP.mode - 4) return; /* FRAME CAP: skip this refresh (the -4 ms absorbs rAF jitter) */ const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
   const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); try { update(DBG.dt || (hs ? dt * .05 : dt)); } catch (e) { LOOPERR.n++; if (LOOPERR.n < 4) { console.error('[frame]', e); const el = document.getElementById('err'); if (el) el.textContent = 'frame error (game kept running): ' + (e && e.message) + ' ' + ((e && e.stack || '').split('\n')[1] || ''); } } /* (build 303) one bad system must never freeze the game */ const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
   { const c = camera, q = c.quaternion, o = c.position; /* (build 314) NaN CAMERA GUARD (his: "went over an edge and the whole screen went white, still making noises"): a non-finite camera renders a blank / white frame forever -- restore the last good camera and count it (perf panel: CAM NaN n) */
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
-    else { CAMGOOD.n++; if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
+    else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else { shardFaces(camera); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now;
