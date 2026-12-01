@@ -198,7 +198,7 @@ function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(cam
 // Where: one sheet on the ground following her (ROBITS' GRID CITY recentering, by whole cells; its rim fades into the board's shader lines) and, in the
 // cube zone, one on each of the cube's six faces (full strength: _cubeWall). The ground's depth is pushed uWsD m back while it runs, so a dip shows
 // THROUGH the board; on the cube the out-of-plane axis is flipped (a dip into a planet would vanish inside it -- it bulges out instead).
-const WSH = { fillOn: true, list: [], ground: null, cube: null, acc: 0, n: 48, cN: 41, sd: matchMedia('(pointer: coarse)').matches ? 2 : 3, bright: 1.7, restA: .46, defA: .42, tintDecay: .988, wake: 2.6, steps: 0 };
+const WSH = { wakeMin: 1, fillOn: true, list: [], ground: null, cube: null, acc: 0, n: 48, cN: 41, sd: matchMedia('(pointer: coarse)').matches ? 2 : 3, bright: 1.7, restA: .46, defA: .42, tintDecay: .988, wake: 2.6, steps: 0 };
 const WSHPAL = { cube: [[51, 224, 255], [120, 240, 255], [200, 120, 255], [255, 80, 180]] };
 function hexRGB(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
 const _wsV = new THREE.Vector3(), _wsQ = new THREE.Quaternion();
@@ -257,7 +257,7 @@ class WSheet {
     { const o = this.tint.slice(); this.tint.fill(0); for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) { const sc = c + dc, sr = r + dr; if (sc >= 0 && sc < nx && sr >= 0 && sr < nz) for (let q = 0; q < 3; q++) this.tint[(r * nx + c) * 3 + q] = o[(sr * nx + sc) * 3 + q]; } }
     for (const s of this.shocks) { s.u -= dc * this.cell; s.v -= dr * this.cell; } this._atRest = false; }
   // one ROBITS frame (1/60 s)
-  step(pl, pspd) { if (this._atRest && !this.shocks.length && !this._tintOn && this.beat <= .003 && !(pl && Math.abs(pl.y) < this.cell * 1.5 && Math.abs(pl.x) < this.hw + 24 && Math.abs(pl.z) < this.hd + 24)) return false;
+  step(pl, pspd) { if (this._atRest && !this.shocks.length && !this._tintOn && this.beat <= .003 && !(pl && pspd > WSH.wakeMin && Math.abs(pl.y) < this.cell * 1.5 && Math.abs(pl.x) < this.hw + 24 && Math.abs(pl.z) < this.hd + 24)) return false; /* (heat pass) her standing still no longer keeps her sheet awake */
     this._atRest = false; const dt = 1 / 60;
     for (let si = this.shocks.length - 1; si >= 0; si--) { const sk = this.shocks[si]; sk.r += 480 * dt; sk.life -= dt * 1.5; const band = 28;
       for (let i = 0; i < this.n; i++) { const dx = this.u[i] - sk.u, dz = this.v[i] - sk.v, d = Math.sqrt(dx * dx + dz * dz) || .01;
@@ -280,7 +280,7 @@ class WSheet {
       act[i] = mv + dp > .05 ? 1 : 0; moved += mv; }
     this.beat *= .9;
     if (this._tintOn) { let any = 0; for (let i = 0; i < this.n; i++) { if (this.tintA[i] > .02) { this.tintA[i] *= WSH.tintDecay; any = 1; } else this.tintA[i] = 0; } if (!any) this._tintOn = false; }
-    const busy = this.shocks.length > 0 || near || this.beat > .003 || moved > this.n * .0007 || this._tintOn;
+    const busy = this.shocks.length > 0 || (near && pspd > WSH.wakeMin) || this.beat > .003 || moved > this.n * .0007 || this._tintOn;
     if (busy) this._sleep = 0; else if ((this._sleep = (this._sleep || 0) + 1) > 2) this._atRest = true;
     this._dirty = true; return true; }
   _cr(a, b, c, d, t) { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); }
@@ -326,10 +326,13 @@ function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.c
     wsWake(B.m.position, WSH.wake * wk * k, hexRGB(B.col != null ? B.col : B._wk.c), 20, ((B._wt = (B._wt || 0) + 1) & 1) ? .5 : 0); }
   for (const R of rockets) { if (!R.m) continue; R._wa = (R._wa || 0) + dt; const s = R.hm ? .55 : 1;
     wsSwirl(R.m.position, R.v, .32 * s * WARP.gain, 52 * (R.hm ? .75 : 1), R._wa * 14, hexRGB(R.hm ? 0xff5ac8 : WPRO.rocket.c)); wsWake(R.m.position, 1.6 * s * WARP.gain); }
+  // (heat pass) the cube face on the FAR side of the planet (camera beyond the centre, away from it, as the block shards: 01 shardFaces) is behind the
+  // cube body: its sheet is hidden, not stepped, not rebuilt -- it wakes the moment the camera comes round
+  if (WSH.cube) { _wsC.copy(camera.position).sub(CZ.c); for (let f = 0; f < WSH.cube.length; f++) { const n = CZFR[f].n; WSH.cube[f].group.visible = _wsC.dot(n) > -CZ.h * 1.1; } }
   WSH.acc = Math.min(WSH.acc + dt, 3 / 60); let st = 0;
   while (WSH.acc >= 1 / 60) { WSH.acc -= 1 / 60; st++; for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(pw, _wsL); S.step(L, spd); } }
   WSH.steps = st; for (const S of WSH.list) if (S._dirty && S.group.visible) S._rebuild(true); }
-const _wsP = new THREE.Vector3(), _wsL = new THREE.Vector3();
+const _wsP = new THREE.Vector3(), _wsL = new THREE.Vector3(), _wsC = new THREE.Vector3();
 // ---- the hooks: what each thing does to the grid (ROBITS' calls, in its units x 1.25 = m/s here; his: "different projectiles do different effects")
 //   pistol: a clean wake -- the grid parts along the path over a trench (ROBITS bullet dimple .7-2.6 / frame) | rifle: a sharper, deeper, narrower channel |
 //   auto rifle: a light chatter | rocket: a dent trail in flight, then a big expanding shock ring + a dip | grenade / barrel: a CRATER (ROBITS grenade:
