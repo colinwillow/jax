@@ -852,6 +852,11 @@ function aimY(from, dir) {
   for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
+  /* (his: "I'm shooting at the yellow crate and the bullets just pass OVER it -- it's short ... if you shoot those boxes they should just explode"): with no
+     enemy / barrel in the cone, a breakable PROP (crates, his set pieces) is the target -- aimed at its centre, so the shot drops onto a low box up close */
+  if (!best) for (const R of PROPS) { if (!R.alive || !R.c) continue; const dx = R.c.x - P.pos.x, dz = R.c.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist * 1.3 && d + off * 8 < bd && d < wall + .9 && losClear(from, R.c)) { bd = d + off * 8; best = { pos: R.c }; ty = R.c.y; } }
   if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 function aimYL(from, dir) { // (build 238) aimY in her local frame: every target's position mapped in (gfL)
@@ -867,6 +872,9 @@ function aimYL(from, dir) { // (build 238) aimY in her local frame: every target
   for (const b0 of barrels) { if (!b0.alive) continue; const b = { pos: _lp(b0) }; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
     if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
     if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
+  if (!best) for (const R0 of PROPS) { if (!R0.alive || !R0.c) continue; const c = gfL(R0.c, new THREE.Vector3()), dx = c.x - P.pos.x, dz = c.z - P.pos.z, d = Math.hypot(dx, dz); /* a breakable prop (see aimY) */
+    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+    if (off < PISTOL.assist * 1.3 && d + off * 8 < bd && d < wall + .9 && losClear(fW, R0.c)) { bd = d + off * 8; best = { pos: c }; ty = c.y; } }
   if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 let pisHome = null;
@@ -1140,7 +1148,7 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
   const d0 = Math.max(2, (P.pos.x - camera.position.x) * _td.x + (P.pos.y + 1.2 - camera.position.y) * _td.y + (P.pos.z - camera.position.z) * _td.z + .6);
   for (let d = d0; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
     if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
-    if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr)) { T.copy(_tr); return T; }
+    if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr) || propAt(GF.local ? gfW(_tr, _tw) : _tr)) { T.copy(_tr); return T; } /* (a crate / prop: the crosshair's point, so the shot drops onto it) */
     { const w = GF.local ? gfW(_tr, _tw) : _tr; /* (cube) the golems live in the world */ if (GF.kind === 'cube' && GF.local && wSolid(w)) { T.copy(_tr); return T; }
       for (const G of golems) if (G.alive && w.distanceTo(G.c ? G.c : _tw2.copy(G.pos).addScaledVector(GF.kind === 'flat' ? _tu.set(0, 1, 0) : gravUp(G.pos, _tu), (G.h || 1.6) * .5)) < Math.max(G.r || .6, (G.h || 1.6) * .55)) { T.copy(_tr); return T; } } }
   return T.copy(_tr); }
