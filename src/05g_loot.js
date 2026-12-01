@@ -412,7 +412,12 @@ function worldGunModel(g) { /* a copy of the real gun at its in-hand world size 
   const src = g === 'pistol' || g === 'dual' ? pistol : g === 'rpg' || g === 'homing' ? launcher : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
   const s = new THREE.Vector3(); src.getWorldScale(s); const c = src.clone(true); c.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.blending === THREE.AdditiveBlending) o.visible = false; }); /* no muzzle flash */
   c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.copy(s); const w = new THREE.Group(); w.add(c);
-  if (g === 'dual') { const c2 = c.clone(true); c2.position.x = .12; c.position.x = -.12; w.add(c2); }
+  if (g === 'dual') { /* (build 402, his: "the dual pistols on the ground look like a RIFLE ... end to end, face to butt") TWO pistols SIDE BY SIDE: find the gun's
+       long (barrel) axis from its own geometry box, set the pair apart across it (~10 cm), barrels the same way, fanned a little, one a touch ahead */
+    w.updateMatrixWorld(true); const b0 = new THREE.Box3(), tb = new THREE.Box3(); c.traverse(o => { if (o.isMesh && o.visible && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b0.union(tb); } });
+    const sz = b0.getSize(new THREE.Vector3()), longX = sz.x >= sz.z, across = longX ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), along = longX ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+    const c2 = c.clone(true); c.position.addScaledVector(across, -.055).addScaledVector(along, -.015); c2.position.addScaledVector(across, .055).addScaledVector(along, .015);
+    c.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), .09); c2.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -.09); w.add(c2); }
   /* (build 372, his: "a few of the weapons are rotating about their BUTT") pivot = the centre of the GEOMETRY's bounds (each mesh's own geometry box,
      taken through its matrix into the pivot's frame -- not Box3.setFromObject), so the idle spin + bob turn about the middle of the gun */
   w.updateMatrixWorld(true); const bb = new THREE.Box3(), tb = new THREE.Box3();
