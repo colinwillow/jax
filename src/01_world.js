@@ -2,18 +2,71 @@
 const texL = new THREE.TextureLoader();
 function painted(name, rx = 1, ry = rx) { const t = texL.load('./textures/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry); t.anisotropy = 8; return t; }
-const groundTex0 = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#6f8f4a'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2600; i++) {
-    g.fillStyle = `hsla(${rand(70, 105)},${rand(25, 45)}%,${rand(28, 46)}%,${rand(.25, .6)})`;
-    const s = rand(2, 9); g.fillRect(rand(0, w), rand(0, h), s, s * rand(.4, 1.2));
-  }
-  g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2;
-  for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
-});
-const groundTex = groundTex0; groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(WORLD / 4, WORLD / 4); groundTex.anisotropy = 4;
-// (build 44: the Korajin nature textures are out again -- his direction is CYBER / blocky, not Japanese nature; `painted()` stays for our own)
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }));
+// ---------------------------------------------------------------- THE PAINTED GROUND (build 332, his: "re-texture the ground -- painted, actual
+// intriguing -- pads, some grass, some dirt, some cement, or metal plating, something more ON BRAND"). Four hand-painted 1K seamless textures
+// (gpt-image-2, textures/ground/*: worn deck PLATING with rivets + cyan seams, cracked painted CONCRETE slabs, CYBER-TURF with neon flecks, packed
+// DIRT + rubble) laid by ROLE in one shader on the one ground plane, in WORLD xz (nothing stretches, the plane following her never swims):
+//   a generated chunk's LOT (what groundPatch used to paste as a flat-colour octagon) is written into GLOT, a 16 x 16 wrap-around map of chunk ->
+//   floor kind + half size; the shader reads its chunk's texel: city lots (asphalt floors) = PLATING with a concrete rim, paving = CONCRETE pads,
+//   ruins / outposts = DIRT with turf tufts, forest = TURF with dirt paths; round a lot, near the streets, a CONCRETE apron. The hand-built home
+//   (no lot) is TURF with wandering DIRT, and on an 8 m grid the odd CONCRETE pad / PLATING pad (painted outline). Edges are noise-wobbled blends.
+// Cost: the layer weights first, then a texture read only where a layer shows (textureGrad, derivatives taken before the branch): one read on most
+// pixels, two on a blend edge. No new lights. The plating's cyan seams + the turf's flecks glow a touch (emissive from the paint itself).
+// GROUND PAINT on the perf panel: ON / OFF (OFF = turf only, one read -- the perf fallback). The warp (03b) patches this material like before.
+const GPAINT = { on: true, scale: { plate: 8, cem: 6, turf: 3.5, dirt: 5 } }; try { GPAINT.on = localStorage.getItem('jax.gpaint') !== '0'; } catch (e) {}
+const GTEX = { plate: painted('ground/plating'), cem: painted('ground/concrete'), turf: painted('ground/turf'), dirt: painted('ground/dirt') };
+const GLOT = { N: 16, data: new Uint8Array(16 * 16 * 4) };
+GLOT.tex = new THREE.DataTexture(GLOT.data, GLOT.N, GLOT.N); GLOT.tex.magFilter = GLOT.tex.minFilter = THREE.NearestFilter; GLOT.tex.needsUpdate = true;
+const GLOTK = { asphalt: 1, paving: 2, sand: 3, dirt: 3, moss: 4 };
+function glotSet(cx, cz, kind, hx = 0, hz = 0, seed = 0) { const N = GLOT.N, i = (((cx % N) + N) % N + (((cz % N) + N) % N) * N) * 4;
+  GLOT.data[i] = kind; GLOT.data[i + 1] = Math.round(clamp(hx / 16, 0, 1) * 255); GLOT.data[i + 2] = Math.round(clamp(hz / 16, 0, 1) * 255); GLOT.data[i + 3] = seed; GLOT.tex.needsUpdate = true; }
+const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGLot: { value: GLOT.tex }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt } };
+const GROUNDFS = `
+  vec3 gGlow = vec3(0.);
+  { vec2 p = vGW, dpx = dFdx(p), dpy = dFdy(p);
+    float nA = gNoise(p * .11) * .65 + gNoise(p * .37 + 7.3) * .35, nB = gNoise(p * .05 + 3.1);
+    float wD = smoothstep(.56, .68, nA) * (1. - smoothstep(.0, .15, nB - .7)), wC = 0., wP = 0., outl = 0.;
+    if (uGOn > .5) {
+      vec2 cc = floor(p / 32. + .5), lc = p - cc * 32.; vec4 lot = texture2D(uGLot, (mod(cc, 16.) + .5) / 16.); float kind = floor(lot.r * 255. + .5);
+      if (kind < .5) {   /* HOME: pads on an 8 m grid */
+        vec2 cel = floor(p / 8.), q = p - cel * 8. - 4.; float h = gHash(cel), hs = gHash(cel + 17.3);
+        vec2 hx = h < .2 ? vec2(2.5 + floor(hs * 2.) * .5, 2.5 + floor(fract(hs * 7.) * 2.) * .5) : h < .3 ? vec2(2.) : vec2(-1.);
+        float sd = max(abs(q.x) - hx.x, abs(q.y) - hx.y), fw = (length(dpx) + length(dpy)) * .5 + .02;   /* (derivatives from before the branch) */
+        float pad = hx.x > 0. ? 1. - smoothstep(-fw, fw, sd) : 0.; outl = hx.x > 0. ? (1. - smoothstep(0., .12 + fw, abs(sd + .06))) * .55 : 0.;
+        if (h < .2) wC = pad; else wP = pad;
+      } else {
+        vec2 hl = vec2(lot.g, lot.b) * 16., qq = abs(lc) - hl; float sd = length(max(qq, 0.)) + min(max(qq.x, qq.y), 0.) + (nA - .5) * 3.;
+        float inLot = 1. - smoothstep(-.8, .8, sd), edgeD = min(16. - abs(lc.x), 16. - abs(lc.y));
+        float apron = (1. - smoothstep(6., 7.5, edgeD + (nB - .5) * 2.)) * (1. - inLot);
+        if (kind < 1.5) { float rim = smoothstep(-2.4, -1.6, sd); wP = inLot * (1. - rim); wC = max(apron, inLot * rim); wD *= .35;
+          vec2 cel = floor(p / 8.), q = p - cel * 8. - 4.; float h = gHash(cel + 41.7), fw = (length(dpx) + length(dpy)) * .5 + .02;   /* city lot variety on an 8 m grid: a CONCRETE pad, or a pocket of torn-up plating (rubble) */
+          if (h < .14) { float sq = max(abs(q.x), abs(q.y)) - 3.; float pad = 1. - smoothstep(-fw, fw, sq); wC = max(wC, pad * wP); outl = (1. - smoothstep(0., .12 + fw, abs(sq + .06))) * .5 * wP; wP *= 1. - pad; }
+          else if (h < .24) { float r = length(q) + (gNoise(p * .8) - .5) * 2.6; float torn = 1. - smoothstep(2.2, 3., r); wD = max(wD, torn * wP); wP *= 1. - torn; } }
+        else if (kind < 2.5) { wC = max(inLot, apron); wD *= .5; }
+        else if (kind < 3.5) { wD = max(wD, inLot * (1. - smoothstep(.62, .74, nA * .7 + gNoise(p * .9) * .3))); wC = apron; }
+        else { wD = max(wD * .5, inLot * (1. - smoothstep(.04, .09, abs(gNoise(p * .06 + 9.) - .5))) * .85); wC = apron; } } }   /* forest: turf, winding dirt paths */
+    else wD = 0.;
+    float vT = (1. - wD) * (1. - wC) * (1. - wP), vD = wD * (1. - wC) * (1. - wP), vC = wC * (1. - wP);
+    vec3 col = vec3(0.);
+    if (vT > .003) { vec4 t = textureGrad(map, p / ${GPAINT.scale.turf.toFixed(1)}, dpx / ${GPAINT.scale.turf.toFixed(1)}, dpy / ${GPAINT.scale.turf.toFixed(1)}); vec3 tc = mix(vec3(dot(t.rgb, vec3(.3, .5, .2))), t.rgb, .62) * vec3(.62, .78, .8); col += tc * vT; gGlow += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * .55 * vT; }   /* the turf calmed: less saturated, deeper teal; its flecks still glow */
+    if (vD > .003) col += textureGrad(uGD, p / ${GPAINT.scale.dirt.toFixed(1)}, dpx / ${GPAINT.scale.dirt.toFixed(1)}, dpy / ${GPAINT.scale.dirt.toFixed(1)}).rgb * vD;
+    if (vC > .003) col += textureGrad(uGC, p / ${GPAINT.scale.cem.toFixed(1)}, dpx / ${GPAINT.scale.cem.toFixed(1)}, dpy / ${GPAINT.scale.cem.toFixed(1)}).rgb * .82 * vC;
+    if (wP > .003) { vec4 t = textureGrad(uGP, p / ${GPAINT.scale.plate.toFixed(1)}, dpx / ${GPAINT.scale.plate.toFixed(1)}, dpy / ${GPAINT.scale.plate.toFixed(1)}); col += t.rgb * mix(.72, 1.15, gHash(floor(p * .5) + 5.1)) * wP;   /* each 2 m panel its own wear */
+      gGlow += vec3(.2, .9, 1.2) * smoothstep(.12, .35, (t.g + t.b) * .5 - t.r) * (.75 + .25 * sin(uGT * 1.6 + p.x * .2 + p.y * .13)) * wP * .9; }
+    col *= (.82 + .3 * nB) * (1. - outl);   /* a big soft value wash (painterly), and the pads' painted outline */
+    diffuseColor.rgb *= col; }
+`;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: GTEX.turf, roughness: .92, metalness: .05 }));
+ground.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, GU); sh.uniforms.uGT = GLOWU.uGT;
+  sh.vertexShader = 'varying vec2 vGW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.)).xz;');
+  sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT; uniform sampler2D uGLot, uGP, uGC, uGD;
+float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gHash(i), gHash(i + vec2(1., 0.)), f.x), mix(gHash(i + vec2(0., 1.)), gHash(i + 1.), f.x), f.y); }
+` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
+ground.material.customProgramCacheKey = () => 'gpaint1';
+function gpaintSet(on) { GPAINT.on = on; GU.uGOn.value = on ? 1 : 0; try { localStorage.setItem('jax.gpaint', on ? '1' : '0'); } catch (e) {} if (gpaintSet.lbl) gpaintSet.lbl(); }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); gpaintSet.lbl = () => b.textContent = 'GROUND PAINT ' + (GPAINT.on ? 'ON' : 'OFF'); gpaintSet.lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gpaintSet(!GPAINT.on); }); row.appendChild(b); }, 0);
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const STATIC = []; // unbreakable boxes {min, max}
@@ -688,6 +741,7 @@ function unloadChunk(ch) {
   for (const G of ch.golems) removeGolem(G);
   for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
+  if (ch.lot) glotSet(ch.lot[0], ch.lot[1], 0); // (build 332) its painted lot goes with it
   skyUnload(ch); // (build 165)
   for (const st of ch.hw || []) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } // (build 166) the skyway colliders
   for (const L of ch.lamps || []) removeLamp(L);
@@ -711,15 +765,10 @@ const PATCH = {
   moss: new THREE.MeshStandardMaterial({ map: patchTex('#4f6e38', ['#3f5c2c', '#5f8044', '#6b7a3a']), roughness: 1 }),
   paving: new THREE.MeshStandardMaterial({ map: patchTex('#8f8a80', ['#7c776e', '#a39e94', '#6e6a62']), roughness: .95 }),
 };
-for (const m of Object.values(PATCH)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
-function groundPatch(x, z, w, d, mat, R) {
-  // a slightly irregular outline (an octagon with jittered corners) so it does not read as a pasted square
-  const shape = new THREE.Shape(); const n = 10;
-  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = .5 + R() * .08; const px = Math.cos(a) * w * r * 1.25, pz = Math.sin(a) * d * r * 1.25;
-    i ? shape.lineTo(clamp(px, -w / 2, w / 2), clamp(pz, -d / 2, d / 2)) : shape.moveTo(clamp(px, -w / 2, w / 2), clamp(pz, -d / 2, d / 2)); }
-  const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
-  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 32, uv.getY(i) / 32);
-  const m = new THREE.Mesh(geo, mat); m.position.set(x, .02, z); m.receiveShadow = true; scene.add(m); CUR.decor.push(m);
+for (const k in PATCH) { const m = PATCH[k]; m.userData.gk = k; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
+function groundPatch(x, z, w, d, mat, R) { // (build 332) the lot is painted by the ground shader now: write it into GLOT (same R() draws as the old octagon, so a chunk is unchanged)
+  for (let i = 0; i < 10; i++) R();
+  const cs = CH.size, cx = Math.round(x / cs), cz = Math.round(z / cs); glotSet(cx, cz, GLOTK[mat.userData.gk] || 1, w / 2, d / 2); if (CUR) CUR.lot = [cx, cz];
 }
 
 // ---------------- palettes for the new pieces
