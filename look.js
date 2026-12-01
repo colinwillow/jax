@@ -88,9 +88,9 @@ function postQuad(R) {
           dir = clamp(dir * rcp, vec2(-8.0), vec2(8.0)) * uPx;
           vec3 cA = 0.5 * (texture2D(tD, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tD, vUv + dir * (2.0 / 3.0 - 0.5)).rgb), cB = cA * 0.5 + 0.25 * (texture2D(tD, vUv - dir * 0.5).rgb + texture2D(tD, vUv + dir * 0.5).rgb);
           float lB = L(cB); c = (lB < lMin || lB > lMax) ? cA : cB;
-          if (uSh > 0.0) { float edge = clamp((lMax - lMin) * 4.0, 0.0, 1.0); c = max(c + (cM - 0.25 * (cNW + cNE + cSW + cSE)) * uSh * (1.0 - edge), 0.0); } }
+          if (uSh > 0.0) { float edge = clamp((lMax - lMin) * 4.0, 0.0, 1.0); c = max(c + clamp(cM - 0.25 * (cNW + cNE + cSW + cSE), -0.12, 0.12) * uSh * (1.0 - edge), c * 0.75); } }
         else if (uSh > 0.0) { vec3 s4 = texture2D(tD, vUv + vec2(-1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(-1., 1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., 1.) * uPx).rgb;
-          c = max(c + (cM - 0.25 * s4) * uSh, 0.0); }   // (build 100) the sharpen without FXAA (AA OFF / MSAA)
+          c = max(c + clamp(cM - 0.25 * s4, -0.12, 0.12) * uSh, c * 0.75); }   /* (build 233, his: "rings... somehow there's an outline being drawn"): a thin HDR-bright line (the sky's neon rings, x2.2) made cM - its neighbours hugely NEGATIVE beside it, so the sharpen crushed those pixels to BLACK -- dashed black rings. The difference is clamped and a pixel can never drop below 75% of itself */   // (build 100) the sharpen without FXAA (AA OFF / MSAA)
         if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
         c *= uWarm; if (uSat != 1.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(sl), c, uSat), 0.0); }
         if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
