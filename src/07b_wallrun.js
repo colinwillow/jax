@@ -126,7 +126,7 @@ function wrKick() {
   sfxSet('whoosh', .4, 1.1, 1.25); return true; }
 // each frame, in place of gravity while she is on a face (update calls it where gravity applies): true = it did the vertical
 function wrTick(dt) {
-  const P = player; WR.time += dt;
+  const P = player; WR.time += dt; jdTick(P, dt); /* (build 406) the jet dash */
   if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
   const V = P.wrVault; if (V) { V.t += dt; /* the pop carries her in over the lip (the face would stop her) until lipLand m past it, then she drops onto the top */
     const past = (P.pos.x - V.x0) * V.fx + (P.pos.z - V.z0) * V.fz;
@@ -177,7 +177,7 @@ function wrCling(P, W, dt, away) {
 // about her HIPS (WR.hip m up) -- UP: pitched back poseUp rad, so the legs reach into the face and the head + shoulders lean out from it; SIDEWAYS:
 // rolled poseSide rad away from the face, the feet on it. The feet are set against the face (pivot math + poseIn). Eased in and out (poseRate)
 // on top of the game's own lean, so nothing snaps when a run starts or ends.
-function wrPose() { const P = player; if (!model) return;
+function wrPose() { const P = player; if (!model) return; jdPose(P);
   const W = P.wr, running = W && (W.kind === 'up' || W.kind === 'side'), dt = P.dtLast || 1 / 60;
   if (P.aflip || P.kd) { P.wrPK = 0; return; } // a flip / a knock-down owns her body
   let tx = 0, tz = 0;
@@ -315,3 +315,32 @@ function wrIK(dt) { const P = player, W = P.wr, on = !!(W && W.kind === 'cling')
     // the hands back on the wall behind her, out to her sides (on the slide, up the face: the grip); elbows out to the side
     _wrPt.set(fX + nx * .03 + rx * sd * WR.perchHandW * H, hy + (WR.perchHand + WR.slideHand * sl) * H, fZ + nz * .03 + rz * sd * WR.perchHandW * H); _wrIkW(_wrPt, _wrTw);
     _wrPl.set(rx * sd, -.3, rz * sd); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], _wrTw, _wrPw, k); } }
+
+// ---------------------------------------------------------------- THE JET DASH (build 406, his: "when you're shooting in the air, using your jet-boot floaters,
+// you're in STRAFE. FLICK the LEFT stick left / right / forward / back and she does an IN-AIR SLIDE: her jet boots zip her over in that direction, a
+// little burst from her shoes, in a STRAIGHT LINE ... keep the flip when you're just falling"). While the float is on (the shooting hang or the held-
+// jump hover: P.hoverOn), a left flick is a straight-line burst of JD.dist m over JD.T s along the flick (camera-relative), eased out; she keeps facing
+// her aim (no turn, no flip), leans JD.lean rad into it, her boot soles throw a cyan -> magenta jet back along the line, a whoosh. JD.max dashes per
+// airtime, JD.cd s apart; then she floats on. Outside the float the flick is the flip as before.
+const JD = { dist: 6, T: .25, max: 3, cd: .35, lean: .3, leanRate: 14 };
+function jdTry(P) {
+  if (P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
+  const d = new THREE.Vector3(), r = input.rollDir;
+  if (r.lengthSq() > .01) d.copy(camR).multiplyScalar(r.x).addScaledVector(camF, r.y); else if (wish.lengthSq() > .01) d.copy(wish); else d.copy(camF).multiplyScalar(-1);
+  d.setY(0); if (d.lengthSq() < 1e-4) return false; d.normalize();
+  P.jd = { t: 0, x: d.x, z: d.z, fx: 0 }; P.jdN = (P.jdN || 0) + 1; P.jdLast = WR.time; P.aflip = null; P.evadeT = 0; P.bootKick = .35;
+  sfxSet('whoosh', .55, .7, .85); return true; }
+function jdTick(P, dt) {
+  if (P.grounded) { P.jdN = 0; P.jd = null; } const J = P.jd; if (!J) return;
+  J.t += dt; const u = J.t / JD.T; if (u >= 1 || P.kd || P.wr) { P.jd = null; return; }
+  const v = JD.dist / JD.T * 2 * (1 - u); // speed falling linearly to 0: the distance is exactly JD.dist, a burst that eases out
+  P.vel.x = J.x * v; P.vel.z = J.z * v; P.vel.y = Math.max(P.vel.y, -.4);
+  J.fx -= dt; if (J.fx > 0) return; J.fx = .016; const k = 1 - u, rx = -J.z, rz = J.x;
+  gravFx(() => { for (const sd of [-1, 1]) { const p = new THREE.Vector3(P.pos.x + rx * sd * .12, P.pos.y + .06, P.pos.z + rz * sd * .12);
+    puff(p, new THREE.Vector3(-J.x * rand(5, 8) + rand(-.6, .6), rand(-1.6, -.4), -J.z * rand(5, 8) + rand(-.6, .6)), rand(.12, .22), .09 * k + .04, .01, 0x8ffcff, 0xff3ad2, true, 1, 1.2); }
+    puff(new THREE.Vector3(P.pos.x, P.pos.y + rand(.5, 1.4), P.pos.z), new THREE.Vector3(-J.x * 3, 0, -J.z * 3), .12, .03, .01, 0xcffcff, 0x36f4ff, true, .6, 1); }); }
+// the lean into the dash (on top of the game's own lean), eased in and out
+function jdPose(P) { const J = P.jd, dt = P.dtLast || 1 / 60; let tx = 0, tz = 0;
+  if (J) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = J.x * fx + J.z * fz, left = J.x * fz - J.z * fx, k = 1 - J.t / JD.T * .5; tx = JD.lean * fwd * k; tz = -JD.lean * left * k; }
+  P.jdX = damp(P.jdX || 0, tx, JD.leanRate, dt); P.jdZ = damp(P.jdZ || 0, tz, JD.leanRate, dt);
+  if (P.aflip || P.kd) return; model.rotation.x += P.jdX; model.rotation.z += P.jdZ; }

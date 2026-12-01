@@ -105,6 +105,7 @@ function update(dt) {
   P.frollT = Math.max(0, P.frollT - dt * (1 + Math.min(1, wish.length()) * FROLL.hurry)); P.hitT = Math.max(0, P.hitT - dt); // pushing on: the roll plays faster
   if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
+  if (input.roll && jdTry(P)) { input.roll = false; input.rollQ = 0; } /* (build 406) FLOATING (the shooting hang / the held-jump hover): the left flick is the JET DASH (07b), not a flip */
   if (input.roll && act.tuck && !P.kd && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
     const d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y); else if (wish.lengthSq() > .01) d.copy(wish);
