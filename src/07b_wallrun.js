@@ -40,6 +40,12 @@ const WR = { on: true,
   // last stood on (+floorClear) -- the ledge she just left; a sideways BRUSH needs the face beside her for brushT s, her not drifting off it
   // (awayV), and it never cuts a jump's rise (a rise above sidePop + riseKeep decays with the world's gravity, then the skim)
   floorClear: .3, brushT: .12, awayV: .6, riseKeep: 1.2,
+  // PERCH + SLIDE (build 358, his: "if you stop running, the character PERCHES on the wall, you can SLIDE DOWN the wall, and then JUMP OUT away from
+  // the wall"): a run up that runs out of rise, or the stick let go for clingLetGo s, CLINGS -- facing the face, held still for perchT s, then
+  // slides down it, the slide's speed easing up to slideV (friction: dust + sparks off her feet and hand, a scrape). A jump while clinging =
+  // the WALL JUMP out (the kick-off: along the face's normal + the stick's sideways), which chains into a facing wall like a kick off a run;
+  // the stick pulled away from the face lets go; the face's end below her lets go; landing ends it.
+  perchT: .8, slideV: 2.6, slideIn: 2.2, clingLetGo: .15, clingLean: .14,
   hip: .95, poseUp: .75, poseSide: .6, poseRate: 9, poseIn: .3, /* (build 355) the wall-run pose: about the hips, ~43 deg back on a run up, ~34 deg off the face sideways */
   sideMin: 4.4, sideV: 7.6, sidePop: 3.6, sideG: 5.5, sideT: 1.0, sideMax: 1.7, sideEnd: -4, sideKeep: .85, sideKick: .75, bank: .42 };
 try { if (localStorage.getItem('jax.wallrun') === '0') WR.on = false; } catch (e) {}
@@ -131,7 +137,10 @@ function wrTick(dt) {
     P.vel.x = W.tx * W.sp - W.nx * WR.press * .6; P.vel.z = W.tz * W.sp - W.nz * WR.press * .6;
     if (!P.aimNow && !input.firing) P.yaw = Math.atan2(W.tx, W.tz); // running along it (aiming / shooting: she faces the aim, the run carries her)
     return true; }
-  if (away > .6 || P.vel.y < WR.endV) { P.wr = null; return false; }
+  if (W.kind === 'cling') return wrCling(P, W, dt, away);
+  if (away > .6) { P.wr = null; return false; }
+  W.idle = wish.lengthSq() < .02 ? (W.idle || 0) + dt : 0;
+  if (P.vel.y < WR.endV || W.idle > WR.clingLetGo) { wrClingStart(P, W); return true; } /* (build 358) out of rise / the stick let go: she PERCHES */
   if (!wrFace(P, W.nx, W.nz, .3, HEIGHT - .1)) { // the face ENDED: over the lip -- a little hop and a push forward onto the top
     P.wrLip = { nx: W.nx, nz: W.nz, t: WR.time, top: P.pos.y + .3 };
     P.wr = null; P.vel.y = Math.max(P.vel.y, 4.5); P.vel.x = -W.nx * 3.2; P.vel.z = -W.nz * 3.2; return false; }
@@ -139,6 +148,19 @@ function wrTick(dt) {
   P.vel.y -= WR.g * dt * gravMul(1);
   P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press; // pinned to the face
   P.yaw = Math.atan2(-W.nx, -W.nz); // facing it
+  return true; }
+function wrClingStart(P, W) { W.kind = 'cling'; W.t = 0; W.ph = 'perch'; W.fx = 0; P.vel.set(-W.nx * WR.press, 0, -W.nz * WR.press); P.wrLip = null; sfxSet('land', .25, 1.3, 1.45); }
+// clinging: the perch, then the slide down; true = it did the vertical
+function wrCling(P, W, dt, away) {
+  if (away > .6 || !wrFace(P, W.nx, W.nz, .2, 1.5)) { P.wr = null; return false; } // pulled off / the face ran out below her hands
+  if (W.ph === 'perch' && W.t > WR.perchT) W.ph = 'slide';
+  P.vel.y = W.ph === 'perch' ? 0 : P.vel.y + (-WR.slideV - P.vel.y) * (1 - Math.exp(-WR.slideIn * dt));
+  P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press; P.yaw = Math.atan2(-W.nx, -W.nz);
+  if (W.ph === 'slide') { W.fx -= dt; if (W.fx <= 0) { W.fx = .06; const k = Math.min(1, -P.vel.y / WR.slideV); // friction off her feet and her hand
+    gravFx(() => { for (const hy of [.15, 1.45]) { const p = new THREE.Vector3(P.pos.x - W.nx * HALF, P.pos.y + hy, P.pos.z - W.nz * HALF);
+      puff(p, new THREE.Vector3(W.nx * rand(.3, 1) + rand(-.4, .4), rand(.2, 1), W.nz * rand(.3, 1) + rand(-.4, .4)), rand(.3, .5), .06, .22 * k + .1, 0xcfc4b0, 0x8a8174, false, .5, 2.5);
+      if (Math.random() < .5 * k) puff(p.clone(), new THREE.Vector3(W.nx * rand(1, 3) + rand(-1, 1), rand(.5, 2.5), W.nz * rand(1, 3) + rand(-1, 1)), rand(.15, .3), .05, .01, 0xffe9a0, 0xff7a20, true, 1, 1.5); } });
+    if ((W.snd = (W.snd || 0) - 1) <= 0) { W.snd = 3; sfxSet('imp_rock', .12 * k + .05, 1.5, 1.8); } } }
   return true; }
 // THE WALL-RUN POSE (build 355, his: "it looks like we're facing straight up, rather than the hips bending at about 45 deg, which makes it look like you're
 // actually running ON the wall"). A stand-in for a wall-run clip: the run cycle plays (animate is told she runs), and her whole body is turned
@@ -150,6 +172,7 @@ function wrPose() { const P = player; if (!model) return;
   if (P.aflip || P.kd) { P.wrPK = 0; return; } // a flip / a knock-down owns her body
   let tx = 0, tz = 0;
   if (running && W.kind === 'up') tx = -WR.poseUp;
+  else if (W && W.kind === 'cling') tx = WR.clingLean; /* (build 358) clinging: leaned into the face */
   else if (running) { const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), wl = -(W.nx * lx + W.nz * lz); tz = WR.poseSide * wl; } /* wl +1 = the face on her LEFT */
   P.wrPX = damp(P.wrPX || 0, tx, WR.poseRate, dt); P.wrPZ = damp(P.wrPZ || 0, tz, WR.poseRate, dt);
   const x = P.wrPX, z = P.wrPZ; if (Math.abs(x) < .002 && Math.abs(z) < .002) return;

@@ -324,7 +324,7 @@ function update(dt) {
   }
   wrPose(); /* (build 256) on a wall: the body leans off it */
   const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
-  const sp = P.wr ? 1 : clamp(hv.length() / RUN, 0, 1); /* on a wall: the run cycle at full stride */
+  const sp = P.wr ? (P.wr.kind === 'cling' ? 0 : 1) : clamp(hv.length() / RUN, 0, 1); /* on a wall: the run cycle at full stride */
   // velocity in his own frame: x = his left, y = his forward
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
