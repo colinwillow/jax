@@ -155,7 +155,7 @@ function comboTick(dt) { if (COMBO.t > 0) { COMBO.t -= dt; if (COMBO.t <= 0) { C
   const fl = .55 + .25 * Math.sin(clock * 37) + .2 * Math.sin(clock * 23); BLOOK.fire.opacity = .45 + .35 * fl; }
 // LOOTWARM: one of each drop, hidden in the scene from boot, so warmAll compiles every loot program behind the loading card
 const LOOTWARM = new THREE.Group(); LOOTWARM.position.set(0, -50, 0);
-for (const [t, s] of [['volts'], ['health'], ['ammo', 'rifle'], ['weapon', 'rpg'], ...Object.keys(PWD).map(k => ['power', k])]) { const m = lootMesh(t, s); m.visible = false; LOOTWARM.add(m); }
+for (const [t, s] of [['volts'], ['health'], ['ammo', 'rifle'], ['weapon', 'rpg'], ['weapon', 'homing'], ['ammo', 'homing'], ...Object.keys(PWD).map(k => ['power', k])]) { const m = lootMesh(t, s); m.visible = false; LOOTWARM.add(m); }
 for (const mt of [...Object.values(BLOOK.core), ...Object.values(BLOOK.tr), BLOOK.fire, BLOOK.fireIn]) { const m = new THREE.Mesh(BLOOK.trail, mt); m.visible = false; LOOTWARM.add(m); }
 scene.add(LOOTWARM);
 // ---- the HUD: VOLTS counter (under the power count), a pickup TOAST, and the AMMO count on each gun of the rack
@@ -181,7 +181,7 @@ function lootRoll(p, src = 'crate') { if (!LOOT.on) return; const k = lootPick(s
   const at = p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z);
   if (k === 'volts') { const n = src === 'cell' ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) lootDrop('volts', at, null, i / n); }
   else if (k === 'ammo') lootDrop('ammo', at, lootAmmoGun());
-  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'rpg']));
+  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'rpg', 'homing']));
   else if (k === 'power') lootDrop('power', at, pickOf(Math.random, Object.keys(PWD)));
   else if (k === 'orb') { const kind = pickOf(Math.random, ['plasma', 'cluster', 'vortex', 'plasma', 'cluster']), g = makeOrb(kind); g.position.copy(at).setY(at.y + .4); scene.add(g); ORBS.push({ g, kind, t: -1, drop: 1 }); }
   else lootDrop(k, at);
