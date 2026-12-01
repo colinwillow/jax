@@ -262,7 +262,7 @@ function wrcSpring(x, v, tgt, w, dt, vt = _wrcZ) {
     x.addScaledVector(v, h); } }
 // the blend weight: on while she is on a face, kicked / popped off one, or primed -- then lipHold s after it all ends
 function wrCamTick(dt) {
-  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded) || (P.wrYawT || 0) > 0 || Math.abs(P.visDy || 0) > .02); /* (build 408) + any body turn / lift glide */
+  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded) || (P.wrYawT || 0) > 0 || Math.abs(P.visDy || 0) > .02 || !!P.jd); /* + the jet dash (414): the camera springs along so she stays in frame */ /* (build 408) + any body turn / lift glide */
   WRC.hold = busy ? WRC.lipHold : Math.max(0, WRC.hold - dt);
   WRC.kLin = clamp((WRC.kLin || 0) + (WRC.hold > 0 ? 1 : -1) * dt / WRC.blendT, 0, 1);
   const a = WRC.kLin; WRC.k = a * a * a * (a * (a * 6 - 15) + 10); return WRC.k; }
@@ -334,23 +334,37 @@ function wrIK(dt) { wrMantleIK(dt); const P = player, W = P.wr, on = !!(W && W.k
 // jump hover: P.hoverOn), a left flick is a straight-line burst of JD.dist m over JD.T s along the flick (camera-relative), eased out; she keeps facing
 // her aim (no turn, no flip), leans JD.lean rad into it, her boot soles throw a cyan -> magenta jet back along the line, a whoosh. JD.max dashes per
 // airtime, JD.cd s apart; then she floats on. Outside the float the flick is the flip as before.
-const JD = { dist: 6, T: .25, max: 3, cd: .35, lean: .3, leanRate: 14 };
+// (build 414, his: "she should REMAIN FACING FORWARD ... a little TOO FAR and too QUICK, she goes OFF CAMERA ... an IN-AIR DRAG effect, like she GRINDS
+// through the air"): shorter + readable -- JD.dist m over JD.T s on an ease-in-out (speed 6u(1-u)), her facing LOCKED (the aim, or the heading she had)
+// for the whole dash, only a lean; the AIR GRIND: jagged cyan -> magenta shards peeling off her side + boots against the motion (the slide tackle's
+// crystals), a plasma wake ribbon at waist + boot height, spark spits, and the slide's grind at a higher pitch. JD.mode (perf panel AIR DODGE):
+// DASH, or FLIP = the old side-flip dodge while floating.
+const JD = { dist: 3.3, T: .3, max: 3, cd: .35, lean: .3, leanRate: 14, mode: 'DASH' };
+try { const v = localStorage.getItem('jax.airdodge'); if (v === 'FLIP' || v === 'DASH') JD.mode = v; } catch (e) {}
 function jdTry(P) {
-  if (P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
+  if (JD.mode !== 'DASH' || P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
   const d = new THREE.Vector3(), r = input.rollDir;
   if (r.lengthSq() > .01) d.copy(camR).multiplyScalar(r.x).addScaledVector(camF, r.y); else if (wish.lengthSq() > .01) d.copy(wish); else d.copy(camF).multiplyScalar(-1);
   d.setY(0); if (d.lengthSq() < 1e-4) return false; d.normalize();
-  P.jd = { t: 0, x: d.x, z: d.z, fx: 0 }; P.jdN = (P.jdN || 0) + 1; P.jdLast = WR.time; P.aflip = null; P.evadeT = 0; P.bootKick = .35;
-  sfxSet('whoosh', .55, .7, .85); return true; }
+  P.jd = { t: 0, x: d.x, z: d.z, fx: 0, yaw: P.yaw, snd: 0 }; P.jdN = (P.jdN || 0) + 1; P.jdLast = WR.time; P.aflip = null; P.evadeT = 0; P.bootKick = .35;
+  sfxSet('whoosh', .45, .8, .95); if (typeof sfxSet === 'function') sfxSet('slide_start', .35, 1.35, 1.6); return true; }
 function jdTick(P, dt) {
   if (P.grounded) { P.jdN = 0; P.jd = null; } const J = P.jd; if (!J) return;
   J.t += dt; const u = J.t / JD.T; if (u >= 1 || P.kd || P.wr) { P.jd = null; return; }
-  const v = JD.dist / JD.T * 2 * (1 - u); // speed falling linearly to 0: the distance is exactly JD.dist, a burst that eases out
+  const v = JD.dist / JD.T * 6 * u * (1 - u); // ease in-out: the distance is exactly JD.dist
   P.vel.x = J.x * v; P.vel.z = J.z * v; P.vel.y = Math.max(P.vel.y, -.4);
-  J.fx -= dt; if (J.fx > 0) return; J.fx = .016; const k = 1 - u, rx = -J.z, rz = J.x;
-  gravFx(() => { for (const sd of [-1, 1]) { const p = new THREE.Vector3(P.pos.x + rx * sd * .12, P.pos.y + .06, P.pos.z + rz * sd * .12);
-    puff(p, new THREE.Vector3(-J.x * rand(5, 8) + rand(-.6, .6), rand(-1.6, -.4), -J.z * rand(5, 8) + rand(-.6, .6)), rand(.12, .22), .09 * k + .04, .01, 0x8ffcff, 0xff3ad2, true, 1, 1.2); }
-    puff(new THREE.Vector3(P.pos.x, P.pos.y + rand(.5, 1.4), P.pos.z), new THREE.Vector3(-J.x * 3, 0, -J.z * 3), .12, .03, .01, 0xcffcff, 0x36f4ff, true, .6, 1); }); }
+  if (P.aimNow) J.yaw = P.yaw; else P.yaw = J.yaw; /* STRAFE: she never turns toward the dash -- the aim, or the heading she had */
+  J.fx -= dt; if (J.fx > 0) return; J.fx = .02; const k = Math.sin(Math.PI * u), rx = -J.z, rz = J.x;
+  if ((J.snd -= 1) <= 0) { J.snd = 4; sfxSet('imp_metal', .07 + .08 * k, 1.9, 2.4); } /* the crackle-grind */
+  { const pw = gravPt(P.pos).clone(), back = gravDir(new THREE.Vector3(-J.x, 0, -J.z)).normalize(), up = gravDir(new THREE.Vector3(0, 1, 0)).normalize(); /* the FX live in the world (like slideTackle) */
+    const side = new THREE.Vector3().crossVectors(back, up).normalize();
+    for (const sd of [-1, 1]) { const o = side.clone().multiplyScalar(sd);
+      // the shards: peeling off her side (waist) and her boots, pointing back along the line
+      if (Math.random() < .7) slideSpike(pw.clone().addScaledVector(o, rand(.22, .34)).addScaledVector(up, rand(.75, 1.1)), back, o, back.clone().negate(), rand(.25, .45) * (.5 + k));
+      if (Math.random() < .6) slideSpike(pw.clone().addScaledVector(o, rand(.1, .2)).addScaledVector(up, .05), back, o, back.clone().negate(), rand(.2, .35) * (.5 + k));
+      // the wake ribbon (plasma ribbons from the spark sheet, row 3) at waist + boot height, and spark spits
+      for (const hy of [.95, .1]) spark(pw.clone().addScaledVector(o, .18).addScaledVector(up, hy), back.clone().multiplyScalar(rand(2.5, 4.5)).addScaledVector(o, rand(.3, 1)), rand(.16, .26), rand(.18, .3) * (.6 + k), 12 + Math.floor(rand(0, 4)), Math.random() < .5 ? [.4, 1.7, 1.9] : [1.9, .5, 1.7], { drag: 3 });
+      if (Math.random() < .5) spark(pw.clone().addScaledVector(o, .25).addScaledVector(up, rand(.1, 1)), back.clone().multiplyScalar(rand(4, 7)).addScaledVector(o, rand(1, 2.5)).addScaledVector(up, rand(-1, 1.5)), rand(.12, .2), rand(.05, .09), Math.floor(rand(0, 4)), [1.8, 1.6, 1.9], { drag: 2 }); } } }
 // the lean into the dash (on top of the game's own lean), eased in and out
 function jdPose(P) { const J = P.jd, dt = P.dtLast || 1 / 60; let tx = 0, tz = 0;
   if (J) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = J.x * fx + J.z * fz, left = J.x * fz - J.z * fx, k = 1 - J.t / JD.T * .5; tx = JD.lean * fwd * k; tz = -JD.lean * left * k; }
