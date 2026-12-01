@@ -27,7 +27,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   sw_flesh: ['sw_flesh_1', 'sw_flesh_2', 'sw_flesh_3'], sw_break_stone: ['sw_break_stone_1', 'sw_break_stone_2'], sw_break_metal: ['sw_break_metal_1', 'sw_break_metal_2'],
   // (build 329, his: "a bunch of little procedurally generated noises -- replace those") the synths' replacements, same builder + licences (audio/AUDIO.md)
   xboom: ['xboom_1', 'xboom_2', 'xboom_3', 'xboom_4'], launch: ['launch_1', 'launch_2', 'launch_3'], swing: ['swing_1', 'swing_2', 'swing_3', 'swing_4', 'swing_5'],
-  throw: ['throw_1', 'throw_2', 'throw_3', 'throw_4'] };
+  throw: ['throw_1', 'throw_2', 'throw_3', 'throw_4'],
+  // (build 331) the last synths: the drone / centipede BEEP, the hive crystal JINGLE, and two seamless LOOPS (the jetpack roar, the sword hum)
+  beep: ['beep_1'], jingle: ['jingle_1'], loop_jet: ['loop_jet'], loop_hum: ['loop_hum'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -51,6 +53,13 @@ function sfxImpact(mat, big, k = 1) { if (!AC) return false; const M = SWSND.mat
   const v = M[1] * k * rand(.85, 1), lo = big ? M[2] * .9 : M[2], ok = sfxSet(M[0], v, lo, M[3]);
   if (big && M[4]) sfxSet(M[4], .8 * k * rand(.85, 1), .85, 1.02);
   return ok; }
+// a recorded LOOP (build 331): a looping source through `chain` (a node it connects into); null until its file decodes (the caller tries again next frame).
+// loopStart / loopEnd skip the mp3's encoder padding at both ends, so it repeats without a click.
+function sndLoop(name, chain) { if (!AC) return null; const buf = sndGet(SNDS[name][0]); if (!buf) return null; const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  src.loopStart = .05; src.loopEnd = buf.duration - .05; src.connect(chain); src.start(0, .05); return src; }
+// one recorded beep at a pitch (was a square-wave blip): f is the old oscillator's Hz, mapped onto the beep's playback rate
+function sfxBeep(f, vol) { if (!AC) return; const buf = sndGet(SNDS.beep[0]); if (!buf) return; const g = AC.createGain(); g.gain.value = vol * 4; g.connect(OUT());
+  const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = clamp(f / 900, .35, 2.2); src.connect(g); src.start(); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);
 }

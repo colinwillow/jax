@@ -45,3 +45,17 @@ New sources (all **CC0**, OpenGameArt):
 - "Missile sound": https://opengameart.org/content/missile-sound (missile.wav)
 - "Swishes sound pack": https://opengameart.org/content/swishes-sound-pack (swish-1..9)
 - "Air whoosh": https://opengameart.org/content/air-whoosh (whoosh2.wav)
+
+## The last blips and loops (build 331): `beep_1`, `jingle_1`, `loop_jet`, `loop_hum`
+| file | replaces | from |
+|---|---|---|
+| beep_1 | `flyBeep`: the square-wave blip (drone bomb arming, centipede steps / spawn / hits, hive beacon), played at the old pitch | beep1.wav, first 0.22 s |
+| jingle_1 | `hiveJingle`: the synth arpeggio and chord when a hive crystal is taken | get_important_item.wav + a high ding.4 |
+| loop_jet | the jetpack's filtered noise + saw | the steady 2.0–4.7 s of the rocket launch, tail crossfaded into head |
+| loop_hum | the sword's two detuned saws | drone55.wav from 30 s, lowpassed, tail crossfaded into head |
+
+New sources (all **CC0**, OpenGameArt):
+- "Various sound effects": https://opengameart.org/content/various-sound-effects-0 (beep1.wav, get_important_item.wav)
+- "Droning sound effects": https://opengameart.org/content/droning-sound-effects (drone55.wav)
+
+Still synth: the wasp buzz (`buzzTick`, reworked in build 327), the OLD side of the perf panel's SWORD SOUND A/B (`sfxSaberHit`), and cube.html's own `tone()`.

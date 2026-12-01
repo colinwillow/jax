@@ -332,11 +332,11 @@ function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selec
   // sparks shed off a fast blade
   if (onS && sp > 10 && Math.random() < .6) { const u = rand(.3, 1); spark(_sbB.clone().lerp(_sbT, u), new THREE.Vector3(rand(-1, 1), rand(-.5, 1.5), rand(-1, 1)), rand(.2, .35), rand(.12, .22), Math.floor(rand(0, 4)), [1.8, .6, 1.5], { drag: 3 }); }
   // the hum + the swing VWOOM
-  if (AC) { if (!saberHum) { const o1 = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain(); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o1.frequency.value = 88; o2.frequency.value = 90.5;
-      lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(OUT()); o1.start(); o2.start(); saberHum = { o1, o2, lp, g }; }
+  if (AC) { if (!saberHum) { const lp = AC.createBiquadFilter(), g = AC.createGain(); lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; lp.connect(g);
+      const src = sndLoop('loop_hum', lp); if (src) { g.connect(OUT()); saberHum = { src, lp, g }; } } /* (build 331) a recorded hum loop (was two detuned saws); none until it decodes */
     const t = AC.currentTime, k = clamp(SWORDM.sp / 22, 0, 1);
-    saberHum.g.gain.setTargetAtTime(onS ? SABER.hum * (1 + k * 2.2) : 0, t, .05); saberHum.lp.frequency.setTargetAtTime(420 + k * 1400, t, .04);
-    saberHum.o1.frequency.setTargetAtTime(88 + k * 34, t, .05); saberHum.o2.frequency.setTargetAtTime(90.5 + k * 36, t, .05);
+    if (saberHum) { saberHum.g.gain.setTargetAtTime(onS ? SABER.hum * 2.2 * (1 + k * 2.2) : 0, t, .05); saberHum.lp.frequency.setTargetAtTime(420 + k * 1600, t, .04);
+      saberHum.src.playbackRate.setTargetAtTime(1 + k * .45, t, .05); }
     if (onS && sp > 16 && !(SWORDM.vw > 0)) { SWORDM.vw = .28; sfxVwoom(k); } }
   SWORDM.vw = (SWORDM.vw || 0) - dt;
 }
@@ -583,11 +583,9 @@ const _noz = new THREE.Vector3();
 // swelling while it fires, with a whoosh on ignition.
 let jetSnd = null;
 function jetSound(on, dt) { if (!AC) return;
-  if (!jetSnd) { const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = b.getChannelData(0); let br = 0;
-    for (let i = 0; i < d.length; i++) { br = br * .97 + (Math.random() * 2 - 1) * .3; d[i] = br; } n.buffer = b; n.loop = true;
-    const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 700; const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const og = AC.createGain(); og.gain.value = .12;
-    const g = AC.createGain(); g.gain.value = 0; n.connect(bp); bp.connect(g); o.connect(og); og.connect(g); g.connect(OUT()); n.start(); o.start(); jetSnd = { g, bp, o }; }
-  const t = AC.currentTime; jetSnd.g.gain.setTargetAtTime(on ? .55 : 0, t, on ? .04 : .12); jetSnd.bp.frequency.setTargetAtTime(on ? 1100 + Math.random() * 300 : 500, t, .05); jetSnd.o.frequency.setTargetAtTime(on ? 58 + Math.random() * 6 : 40, t, .05);
+  if (!jetSnd) { const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 700; const g = AC.createGain(); g.gain.value = 0; bp.connect(g);
+    const src = sndLoop('loop_jet', bp); if (!src) return; g.connect(OUT()); jetSnd = { g, bp, src }; } /* (build 331) a recorded motor-roar loop (was filtered noise + a saw); none until it decodes */
+  const t = AC.currentTime; jetSnd.g.gain.setTargetAtTime(on ? .8 : 0, t, on ? .04 : .12); jetSnd.bp.frequency.setTargetAtTime(on ? 2600 + Math.random() * 600 : 600, t, .05); jetSnd.src.playbackRate.setTargetAtTime(on ? 1 + Math.random() * .06 : .8, t, .05);
   if (on && !jetSnd.was) sfxSet('whoosh', .5, .7, .8); jetSnd.was = on; }
 function jetFlame(dt) {
   if (JETPK.root && JETPK.root.visible && JETPK.B.tipL) { for (const [j, t] of [[JETPK.B.main_jet_l, JETPK.B.tipL], [JETPK.B.main_jet_r, JETPK.B.tipR]]) { if (!t) continue;

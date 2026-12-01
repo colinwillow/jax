@@ -67,8 +67,7 @@ function flyGive(F, quiet) { // a fresh bomb pops into its claws
     for (let q = 0; q < 10; q++) spark(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.2, .35), rand(.12, .22), 8 + Math.floor(rand(0, 4)), [2, .5, 1.6], { drag: 3 });
     sfxSet('ping', .2, 1.4, 1.6); } }
 function flyBeep(at, f = 1500, vol = .12) { if (!AC) return; const d = at.distanceTo(player.pos), v = vol * clamp(1.2 - d / 30, 0, 1); if (v <= .005) return;
-  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + .09);
-  o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .1); }
+  sfxBeep(f, v); } /* (build 331) a recorded beep at the old pitch (was a square-wave blip) */
 function flyRelease(F, v) { // the bomb leaves its claws into the world (falls with gravity)
   const B = F.bomb; if (!B) return null; F.bomb = null; F.fetch = rand(...FLYER.fetch); scene.attach(B.g); B.st = 'fall'; B.owner = null; B.t = 0;
   if (GF.local) B.Q = GF.Qd.clone(); // (build 234) dropped in a flyer's face frame (its velocity is in it): it falls toward that face

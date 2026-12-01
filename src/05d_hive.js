@@ -257,12 +257,7 @@ function crystalTick(S, dt) { const g = S.gem, c = S.c, P = player; S.gemT += dt
     if (!sfxSet('powerup', .9, .95, 1)) sfxPickup(); shake = Math.max(shake, .3); hiveToast('POWER CRYSTAL', 'SECTOR CLEARED'); } }
 function crystalTake(S) { S.takeT0 = performance.now(); S.M.taken = true; HST.t = Math.max(HST.t, .9); haptic(50); hiveJingle(); shake = Math.max(shake, .2);
   S.gem.getWorldPosition(_hv); for (let q = 0; q < 6; q++) spark(_hv, new THREE.Vector3(0, 0, 0), .5, 2 + q * .5, q % 4, [1, 2.4, 2.6], { spin: 0 }); }
-function hiveJingle() { if (!AC) return; const t0 = AC.currentTime + .02; // a rising arpeggio and a held chord (synth, through the master)
-  [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), t = t0 + i * .085; o.type = 'triangle'; o.frequency.value = f;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.14, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .4); });
-  for (const f of [1046.5, 1318.5, 1568]) { const o = AC.createOscillator(), g = AC.createGain(), t = t0 + .45; o.type = 'square'; o.frequency.value = f;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + 1.1); o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + 1.2); }
-  sfxSet('powerup', .6, 1.25, 1.3); }
+function hiveJingle() { if (!AC) return; sfxSet('jingle', .75, .98, 1.02); sfxSet('powerup', .6, 1.25, 1.3); } /* (build 331) a recorded fanfare (was a synth arpeggio + chord) */
 function hiveToast(a, b) { let el = HIVE.toastEl; if (!el) { el = HIVE.toastEl = document.createElement('div');
     el.style.cssText = 'position:fixed;left:50%;top:28%;transform:translate(-50%,-50%) scale(.9);z-index:21;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s;font:900 26px/1.15 system-ui,sans-serif;letter-spacing:.16em;color:#9ffcf0;text-shadow:0 0 10px #20e0c8,0 2px 3px #000';
     document.body.appendChild(el); }

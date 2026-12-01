@@ -87,9 +87,16 @@ SETS.update({
   # THE THROW (was a noise sweep): a quick swish
   'throw': [[T(W + str(n) + '.wav', 0, r)] for n, r in ((1, .8), (2, .85), (5, .8), (6, .85))],
 })
-MAXLEN = {'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+# (build 331) the BLIPS: the drone / centipede / hive beep (was a square-wave blip) and the hive crystal's fanfare (was a synth arpeggio)
+SETS.update({
+  'beep': [[T('beep1.wav', 0, 1.0, 0, 'highpass=f=200', 0, .22)]],
+  'jingle': [[T('get_important_item.wav', 0, 1.0), T(DG + '4.ogg', -12, 2.0, 380)]],
+})
+# the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
+LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
+MAXLEN = {'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
-def run(a): return subprocess.run(a, capture_output=True, text=True)
+def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):
     args, chains = ['ffmpeg', '-y', '-v', 'error'], []
     for i, (f, db, r, ms, flt, ss, du) in enumerate(layers):
@@ -111,8 +118,20 @@ def build(name, layers, out):
     run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, '-af', f'volume={g}dB,alimiter=limit=0.89:attack=1:release=60', '-ac', '1', '-ar', '44100', '-b:a', '96k', out])
     os.remove(tmp)
 
+def build_loop(name, f, ss, du, flt, out, xf=.3):
+    import numpy as np
+    raw = run(['ffmpeg', '-v', 'error', '-ss', str(ss), '-t', str(du + xf), '-i', os.path.join(SRC, f), '-af', flt, '-ac', '1', '-ar', '44100', '-f', 'f32le', '-']).stdout
+    x = np.frombuffer(raw.encode('latin1') if isinstance(raw, str) else raw, np.float32).copy(); n, k = int(du * 44100), int(xf * 44100)
+    y = x[:n].copy(); r = np.linspace(0, 1, k, dtype=np.float32); y[:k] = y[:k] * r + x[n:n + k] * (1 - r)   # the tail fades out over the head fading in
+    y *= 10 ** (-17 / 20) / (np.sqrt(np.mean(y ** 2)) + 1e-9); y = np.clip(y, -.89, .89)
+    tmp = out + '.f32'; y.tofile(tmp)
+    run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', '44100', '-ac', '1', '-i', tmp, '-b:a', '96k', out]); os.remove(tmp)
+
 ONLY = sys.argv[3:]  # optional: just these sets
 for set_, vs in SETS.items():
     if ONLY and set_ not in ONLY: continue
     for k, layers in enumerate(vs, 1):
         o = os.path.join(OUT, f'{set_}_{k}.mp3'); build(f'{set_}_{k}', layers, o); print(o, os.path.getsize(o))
+for nm, (f, ss, du, flt) in LOOPS.items():
+    if ONLY and nm not in ONLY: continue
+    o = os.path.join(OUT, nm + '.mp3'); build_loop(nm, f, ss, du, flt, o); print(o, os.path.getsize(o))
