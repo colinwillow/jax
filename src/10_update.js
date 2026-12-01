@@ -755,3 +755,10 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 { const row = document.querySelector('#perf .prow');
   if (row) { const b = document.createElement('button'); row.appendChild(b); CZ.floatBtn = b; b.textContent = 'CUBE FLOAT ' + CZ.float;
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const K = Object.keys(CZFLOAT); czFloat(K[(K.indexOf(CZ.float) + 1) % K.length]); b.textContent = 'CUBE FLOAT ' + CZ.float; }); } }
+
+// SWORD SOUND A/B (perf panel, build 326): NEW = the material impacts (stone SMASH / metal CLANG / rubble crunch / robot smash / flesh thwack, 06 sfxImpact);
+// OLD = the hiss + tink + pinged stone chips it made before. Remembered on the phone (jax.swsnd).
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'SWORD SOUND ' + (SWSND.on ? 'NEW (by material)' : 'OLD (tink)'); lbl(); row.appendChild(b);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SWSND.on = !SWSND.on; try { localStorage.setItem('jax.swsnd', SWSND.on ? '1' : '0'); } catch (e) {} lbl();
+      audio(); if (SWSND.on) sfxImpact(['stone', 'metal', 'rubble', 'robot'][Math.floor(Math.random() * 4)], false); }); } }

@@ -439,33 +439,41 @@ function segDist(p, a, b) { const ab = _t.copy(b).sub(a), l2 = ab.lengthSq(), t 
 function melSweep(m) {
   const P = player; model.updateMatrixWorld(true); const pts = melPoints(), last = m.last || pts; m.last = pts.map(v => v.clone());
   const sword = MEL.style === 'SWORD', push = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))); // (build 230) her bones are world points: the push too
-  let hit = 0, cut = 0; const touched = new Set(), at = new THREE.Vector3();
+  let hit = 0, cut = 0, hm = null, kill = false, cutMetal = 0, cutRub = 0; const touched = new Set(), at = new THREE.Vector3();
   for (let i = 0; i < pts.length; i++) { const a = last[i], b = pts[i];
     for (const T of melTargets(true)) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b;
       if (segDist(c, a, b) > (T.G ? (T.G.r || .6) + .25 : .65)) continue; const lt = m.hitT.get(id); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(id, m.t);
-      if (T.G) hurtGolem(T.G, (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); else if (T.b.fuse < 0) T.b.fuse = .35;
+      if (T.G) { hurtGolem(T.G, (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); hm = melMat(T.G);
+        if (!T.G.alive || (T.G.robot && T.G.robot.dying)) kill = true; } else { if (T.b.fuse < 0) T.b.fuse = .35; hm = 'metal'; }
       at.copy(c); hit++; }
-    { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; } }
-    { const CC = craneAt(b, .15); if (CC && !m.hitT.has(CC)) { m.hitT.set(CC, m.t); craneHurt(CC, CR.melee, b.clone()); at.copy(b); hit++; } } // (build 202) the crane (05c)
-    { const HV = hiveAt(b, .15); if (HV && !m.hitT.has(HV)) { m.hitT.set(HV, m.t); hiveHurt(HV, 3, b.clone()); at.copy(b); hit++; } } // (build 216) the hive (05d)
+    { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
+    { const CC = craneAt(b, .15); if (CC && !m.hitT.has(CC)) { m.hitT.set(CC, m.t); craneHurt(CC, CR.melee, b.clone()); at.copy(b); hit++; hm = 'metal'; } } // (build 202) the crane (05c)
+    { const HV = hiveAt(b, .15); if (HV && !m.hitT.has(HV)) { m.hitT.set(HV, m.t); hiveHurt(HV, 3, b.clone()); at.copy(b); hit++; hm = 'robot'; } } // (build 216) the hive (05d)
     // the blocks it passes through (the sword cuts; fists knock out a few)
     for (let s = 0; s <= 2; s++) { const q = _k.copy(a).lerp(b, s / 2), R = sword ? .32 : .24;
       for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
         if (cut >= (sword ? 6 : 2)) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
         const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - q.x, y - q.y, z - q.z) > R + CELL * .5) continue;
+        if (cl.fam.startsWith('crate')) cutMetal++; else if (cl.fam === 'moss') cutRub++; /* (build 326) what the blade went through: the sound's MATERIAL */
         touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } }
-    if (cut < (sword ? 6 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
+    if (cut < (sword ? 6 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; cutRub += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
   if (hit || cut) {
     const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
     for (let q = 0; q < (hit ? 12 : 5); q++) puff(at, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.12, .28), .09, .02, hot[0], hot[1], true, 1, 1, -10);
-    if (hit && sword) { saberHitFx(at, push, m.fin); sfxSaberHit(m.fin); haptic(m.fin ? 35 : 18); HST.t = Math.max(HST.t, m.fin ? .14 : .09); shake = Math.max(shake, m.fin ? .38 : .22); }
-    if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin ? .28 : .16); if (!sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15)) sfxClink();
+    const nu = sword && SWSND.on; /* (build 326) the NEW material impacts; OLD = the perf panel's A/B back to the hiss + tink + pinged chips */
+    if (hit && sword) { saberHitFx(at, push, m.fin); if (!nu) sfxSaberHit(m.fin); haptic(m.fin ? 35 : 18); HST.t = Math.max(HST.t, m.fin ? .14 : .09); shake = Math.max(shake, m.fin ? .38 : .22); }
+    if (nu) { const cm = cutMetal * 2 > cut ? 'metal' : cutRub * 2 > cut ? 'rubble' : 'stone';
+      if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin || kill ? .34 : .2); if (!sfxImpact(hm || 'robot', kill || m.fin)) sfxClink(); }
+      if (cut) { const big = cut >= 4 || m.fin; if (!hit) shake = Math.max(shake, big ? .2 : .13); sfxImpact(cm, big && !hit, hit ? .6 : 1); haptic(big ? 22 : 12); } }
+    else if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shake = Math.max(shake, m.fin ? .28 : .16); if (!sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15)) sfxClink();
       sfxSet(sword ? 'clang' : 'ping', sword ? .5 : .25, sword ? .95 : 1.2, sword ? 1.15 : 1.4); }
     else { shake = Math.max(shake, .08); sfxSet('stone', .4, 1, 1.2); if (sword) sfxSet('ping', .22, 1.3, 1.6); }
   }
 }
 
+// what an enemy is MADE OF, for the sword's impact sound (build 326): the robots / drones / mechs / centipede are metal machines, the kasa is rock, the wasp is soft
+function melMat(G) { return G.wasp ? 'flesh' : G.kasa ? 'stone' : 'robot'; }
 function propAt(p, pad = 0) { for (const R of PROPS) if (R.alive && p.x > R.st.min.x - pad && p.x < R.st.max.x + pad && p.y > R.st.min.y - pad && p.y < R.st.max.y + pad && p.z > R.st.min.z - pad && p.z < R.st.max.z + pad) return R; return null; }
 function hurtProp(R, dmg, push) { if (!R.alive) return; R.hp -= dmg; sfxSet('imp_wood', .55, .85, 1.1);
   for (let q = 0; q < 4; q++) puff(R.c.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.3, .5), .1, .25, 0xd8b98a, 0x8a6a40, false, .6, 2);

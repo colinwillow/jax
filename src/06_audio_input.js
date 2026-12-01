@@ -19,7 +19,12 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   step_wood: ['step_wood_1', 'step_wood_2', 'step_wood_3', 'step_wood_4'], step_metal: ['step_metal_1', 'step_metal_2', 'step_metal_3', 'step_metal_4', 'step_metal_5', 'step_metal_6'],
   crash: ['stone_break_a', 'stone_break_b', 'stone_crack_b'], rumble: ['stone_rumble'], // (build 125) the robot smashing through a wall
   clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
-  boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'] };
+  boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'],
+  // (build 326, his: "the sword makes a subtle TTING or PING ... it should be CRUSHING through rocks, SMASH; metal a CLANG; rubble, rubble") SWORD IMPACTS
+  // BY MATERIAL -- layered designed one-shots (thump + crunch / clang + debris / ring tail), built by tools/sfx_impacts.py from CC0 packs (audio/AUDIO.md)
+  sw_stone: ['sw_stone_1', 'sw_stone_2', 'sw_stone_3', 'sw_stone_4', 'sw_stone_5', 'sw_stone_6'], sw_metal: ['sw_metal_1', 'sw_metal_2', 'sw_metal_3', 'sw_metal_4', 'sw_metal_5'],
+  sw_rubble: ['sw_rubble_1', 'sw_rubble_2', 'sw_rubble_3', 'sw_rubble_4'], sw_robot: ['sw_robot_1', 'sw_robot_2', 'sw_robot_3', 'sw_robot_4', 'sw_robot_5'],
+  sw_flesh: ['sw_flesh_1', 'sw_flesh_2', 'sw_flesh_3'], sw_break_stone: ['sw_break_stone_1', 'sw_break_stone_2'], sw_break_metal: ['sw_break_metal_1', 'sw_break_metal_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -32,6 +37,17 @@ function sfxSet(set, vol, r0 = .94, r1 = 1.06) {
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
   const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
 }
+// SWORD IMPACTS (build 326): sfxImpact(material, big) -- 'stone' | 'metal' | 'rubble' | 'robot' | 'flesh' | 'wood'; big = a kill / a finisher / a block
+// that breaks through: the COLLAPSE / WRECK layer goes on top. Pitch + volume wander per hit, never the same file twice running (sfxSet). SWSND.on is the
+// perf panel's A/B (SWORD SOUND NEW / OLD), remembered on the phone (jax.swsnd).
+const SWSND = { on: (() => { try { return localStorage.getItem('jax.swsnd') !== '0'; } catch (e) { return true; } })(), last: {},
+  mat: { stone: ['sw_stone', .95, .8, 1.0, 'sw_break_stone'], metal: ['sw_metal', .85, .85, 1.08, 'sw_break_metal'], rubble: ['sw_rubble', .9, .85, 1.05, 'sw_break_stone'],
+    robot: ['sw_robot', .9, .85, 1.05, 'sw_break_metal'], flesh: ['sw_flesh', .85, .85, 1.05, null], wood: ['sw_flesh', .75, .7, .85, 'sw_break_stone'] } };
+function sfxImpact(mat, big, k = 1) { if (!AC) return false; const M = SWSND.mat[mat] || SWSND.mat.stone, now = AC.currentTime;
+  if (now - (SWSND.last[mat] || -1) < .06) return true; SWSND.last[mat] = now;   /* one per material per 60 ms: a sweep through six blocks is ONE smash */
+  const v = M[1] * k * rand(.85, 1), lo = big ? M[2] * .9 : M[2], ok = sfxSet(M[0], v, lo, M[3]);
+  if (big && M[4]) sfxSet(M[4], .8 * k * rand(.85, 1), .85, 1.02);
+  return ok; }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   if (sfxSet('shot', .55, .95, 1.05)) return; const t = AC.currentTime, gn = AC.createGain(); gn.connect(OUT());
   const src = AC.createBufferSource(); src.buffer = noiseBuf(.18); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;

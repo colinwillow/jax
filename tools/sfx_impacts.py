@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+# tools/sfx_impacts.py SRC_DIR OUT_DIR -- builds the SWORD IMPACT sets (build 326, his: "it should be CRUSHING through rocks, SMASH ... metal CLANG ...
+# rubble, rubble -- GREAT noises") as LAYERED, designed one-shots: each variant = a low THUMP (lowpassed, pitched down) + the material's body
+# (crunch / clang / scrape) + a delayed TAIL (debris trickle / metal ring), mixed, limited, levelled to one loudness (mean -17 dB, limited), mono 44.1 kHz mp3.
+# Every source is CC0 from OpenGameArt (see audio/AUDIO.md for the exact pages); SRC_DIR is where those downloads were unzipped:
+#   75-cc0-breaking-falling-hit-sfx  -> x_sfx_breaking_and_falling/bfh1_*.ogg
+#   100-cc0-sfx                      -> x_100-CC0-SFX_0/*.ogg
+#   20-sword-sound-effects (clashes) -> x_sword_clash_-_starninjas_0/sword_clash.N.ogg
+#   4-metal-dingsrings               -> x_ding_-_starninjas/ding.N.ogg
+#   metal-impact-sounds              -> bing1.wav bong1.wav thud3.wav
+#   various-sound-effects-0          -> crush.wav break_stone.wav small_rock_impact.wav
+#   dull-explosion                   -> explosion_dull.flac
+import subprocess, sys, os, re
+SRC, OUT = sys.argv[1], sys.argv[2]
+B, H, S, DG = 'x_sfx_breaking_and_falling/bfh1_', 'x_100-CC0-SFX_0/', 'x_sword_clash_-_starninjas_0/sword_clash.', 'x_ding_-_starninjas/ding.'
+
+# a layer: (file, gain dB, pitch ratio, delay ms, filter chain or '')
+LOW = 'lowpass=f=320,lowpass=f=320'
+def T(f, db, r=1.0, ms=0, flt=''): return (f, db, r, ms, flt)
+SETS = {
+  # STONE / BRICK / BLOCK: a sub THUMP + a rock CRUNCH + the debris trickling after
+  'sw_stone': [
+    [T('crush.wav', 0, .80, 0, LOW), T(B + 'rock_breaking_02.ogg', 0, .85), T(B + 'rock_falling_05.ogg', -7, .9, 70)],
+    [T('explosion_dull.flac', -2, .75, 0, LOW), T(B + 'rock_breaking_03.ogg', 0, .8), T(B + 'rock_falling_09.ogg', -8, .95, 60)],
+    [T(B + 'hit_07.ogg', 0, .8, 0, LOW), T(B + 'breaking_02.ogg', -1, .85), T(B + 'rock_falling_06.ogg', -7, .85, 80)],
+    [T(H + 'slam_02.ogg', -1, .7, 0, LOW), T(B + 'rock_breaking_01.ogg', 0, .9), T(B + 'falling_03.ogg', -9, .9, 90)],
+    [T('crush.wav', -1, .7, 0, LOW), T(B + 'breaking_03.ogg', 0, .8), T(B + 'rock_falling_07.ogg', -7, .9, 50)],
+    [T(H + 'slam_03.ogg', -1, .72, 0, LOW), T(B + 'rock_breaking_02.ogg', 0, .72), T(B + 'rock_falling_03.ogg', -8, .85, 70)],
+  ],
+  # METAL: a big CLANG + its RING (a struck plate / bell) + a little weight under it
+  'sw_metal': [
+    [T(H + 'metal_09.ogg', 0, .85), T('bong1.wav', -7, .9, 10), T(H + 'slam_04.ogg', -6, .7, 0, LOW)],
+    [T(H + 'metal_08.ogg', 0, .8), T(DG + '4.ogg', -8, .8, 5), T('crush.wav', -9, .7, 0, LOW)],
+    [T(H + 'metal_12.ogg', 0, .9), T('bing1.wav', -12, .7, 15), T(H + 'slam_04.ogg', -6, .75, 0, LOW)],
+    [T(B + 'metal_hit_02.ogg', 0, .8), T(H + 'gong_02.ogg', -9, 1.1, 10), T('explosion_dull.flac', -9, .8, 0, LOW)],
+    [T(B + 'metal_hit_04.ogg', 0, .78), T('bong1.wav', -8, 1.05, 10), T(H + 'metal_09.ogg', -6, .7)],
+  ],
+  # RUBBLE / DIRT: a gritty crunch of loose stuff, softer low end
+  'sw_rubble': [
+    [T(B + 'rock_falling_01.ogg', 0, .85), T(B + 'rock_falling_04.ogg', -3, .8, 30), T('thud3.wav', -6, .7, 0, LOW)],
+    [T(B + 'falling_05.ogg', 0, .85), T('small_rock_impact.wav', -2, .8), T(B + 'hit_08.ogg', -7, .7, 0, LOW)],
+    [T(B + 'rock_falling_08.ogg', 0, .8), T(B + 'falling_06.ogg', -4, .85, 40), T('crush.wav', -10, .8, 0, LOW)],
+    [T(B + 'falling_04.ogg', -1, .9), T(B + 'rock_falling_02.ogg', -2, .8, 20), T('thud3.wav', -6, .75, 0, LOW)],
+  ],
+  # ENEMY / ROBOT: a metal SMASH with a blade ZING (the sparks) over a body thump
+  'sw_robot': [
+    [T(B + 'metal_hit_05.ogg', 0, .8), T(S + '2.ogg', -6, .85, 0), T('crush.wav', -5, .75, 0, LOW)],
+    [T(H + 'metal_01.ogg', 0, .8), T(S + '3.ogg', -7, .9, 0), T('explosion_dull.flac', -5, .8, 0, LOW)],
+    [T(H + 'metal_03.ogg', 0, .75), T(S + '5.ogg', -6, .8, 0), T(B + 'hit_07.ogg', -5, .75, 0, LOW)],
+    [T(H + 'metal_10.ogg', 0, .8), T(S + '1.ogg', -8, .9, 0), T(H + 'slam_02.ogg', -6, .75, 0, LOW)],
+    [T(H + 'pot_01.ogg', 0, .75), T(S + '6.ogg', -7, .85, 0), T('crush.wav', -6, .7, 0, LOW)],
+  ],
+  # FLESH / SOFT (the wasp): a wet heavy THWACK
+  'sw_flesh': [
+    [T('thud3.wav', 0, .8), T(H + 'hit_03.ogg', -3, .75), T('crush.wav', -9, .8, 0, LOW)],
+    [T(H + 'hit_04.ogg', 0, .8), T(B + 'hit_02.ogg', -3, .9, 0, LOW), T(H + 'hit_01.ogg', -6, .7)],
+    [T(H + 'hit_03.ogg', 0, .7), T('thud3.wav', -3, .7, 0, LOW), T(B + 'hit_12.ogg', -6, .8)],
+  ],
+  # THE BIG LAYER on a kill / a block that breaks through: stone COLLAPSE, metal WRECK
+  'sw_break_stone': [
+    [T('break_stone.wav', 0, .9), T('crush.wav', -2, .65, 0, LOW), T(B + 'rock_falling_01.ogg', -6, .85, 250)],
+    [T('crush.wav', 0, .6, 0, LOW), T(B + 'breaking_01.ogg', 0, .8), T(B + 'falling_04.ogg', -5, .8, 180)],
+  ],
+  'sw_break_metal': [
+    [T(B + 'metal_falling_01.ogg', 0, .8), T('bong1.wav', -4, .75, 0), T('explosion_dull.flac', -3, .65, 0, LOW)],
+    [T(B + 'metal_falling_02.ogg', 0, .85), T(H + 'gong_01.ogg', -6, .8, 20), T('crush.wav', -4, .65, 0, LOW)],
+  ],
+}
+MAXLEN = {'sw_break_stone': 1.9, 'sw_break_metal': 1.9}
+
+def run(a): return subprocess.run(a, capture_output=True, text=True)
+def build(name, layers, out):
+    args, chains = ['ffmpeg', '-y', '-v', 'error'], []
+    for i, (f, db, r, ms, flt) in enumerate(layers):
+        args += ['-i', os.path.join(SRC, f)]
+        c = f'[{i}:a]aformat=channel_layouts=mono,aresample=44100,silenceremove=start_periods=1:start_threshold=-50dB,asetrate={int(44100 * r)},aresample=44100'
+        if flt: c += ',' + flt
+        c += f',volume={db}dB'
+        if ms: c += f',adelay={ms}'
+        chains.append(c + f'[l{i}]')
+    L = MAXLEN.get(re.sub(r'_\d+$', '', name), 1.25)
+    mix = ''.join(f'[l{i}]' for i in range(len(layers))) + f'amix=inputs={len(layers)}:normalize=0:duration=longest,'
+    mix += f'acompressor=threshold=-14dB:ratio=3:attack=2:release=120,atrim=0:{L},afade=t=out:st={L - .35:.2f}:d=0.35[m]'
+    tmp = out + '.wav'
+    r = run(args + ['-filter_complex', ';'.join(chains + [mix]), '-map', '[m]', tmp])
+    if r.returncode: sys.exit(name + ': ' + r.stderr)
+    vd = run(['ffmpeg', '-i', tmp, '-af', 'volumedetect', '-f', 'null', '-']).stderr
+    mx, mn = (float(re.search(k + r'_volume: (-?[\d.]+)', vd).group(1)) for k in ('max', 'mean'))
+    g = min(-17 - mn, -1 - mx + 7)  # every set at the same LOUDNESS (mean -17 dB), peaks pushed at most 7 dB into the limiter
+    run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, '-af', f'volume={g}dB,alimiter=limit=0.89:attack=1:release=60', '-ac', '1', '-ar', '44100', '-b:a', '96k', out])
+    os.remove(tmp)
+
+for set_, vs in SETS.items():
+    for k, layers in enumerate(vs, 1):
+        o = os.path.join(OUT, f'{set_}_{k}.mp3'); build(f'{set_}_{k}', layers, o); print(o, os.path.getsize(o))
