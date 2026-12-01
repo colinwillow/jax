@@ -204,8 +204,9 @@ function update(dt) {
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
   if (P.grounded && !wasGrounded && !P.kd && (P.lastVy || 0) < HARD.at) { // a HARD LANDING: dust thrown out, a shake, a ground thud, scaled by the drop
     const k = clamp(((P.lastVy || 0) - HARD.at) / (HARD.big - HARD.at), 0, 1);
+    gravFx(() => { /* (build 235) her local frame -> the world */
     for (let q = 0; q < 8 + k * 10; q++) { const a = q / (8 + k * 10) * 6.283; puff(P.pos.clone().setY(P.pos.y + .1), new THREE.Vector3(Math.sin(a) * rand(2.5, 5) * (.6 + k), rand(.2, .8), Math.cos(a) * rand(2.5, 5) * (.6 + k)), rand(.45, .75), .2, .7 + k * .5, 0xcfc4b0, 0x8a8174, false, .55, 3); }
-    shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) groundFx(P.pos, 'land', k);
+    shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) groundFx(P.pos, 'land', k); });
   }
   if (!P.grounded) P.lastVy = P.vel.y;
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; P.flipPop = false; } else P.air += dt;
@@ -278,7 +279,7 @@ function update(dt) {
       if (K.hsPrev !== undefined && K.hsPrev - hs > 4.5 && !P.grounded) { const w = clamp((K.hsPrev - hs) / 12, .35, 1); sfxSet('land', .7 * w, .75, .9); sfxSet('imp_knock', .6 * w, .8, 1); shake = Math.max(shake, .2 * w); }
       K.hsPrev = hs;
       if (P.grounded && K.t > .12) { K.ph = 'up'; K.t = 0; K.res = Math.min(K.tilt, KD.tiltMax) - Math.PI / 2; const w = clamp((-(K.vyPrev || 0) + (K.hsPrev || 0) * .4) / 14, .4, 1);
-        P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25 + .2 * w); sfxThud(); sfxSet('land', .75 + .25 * w, .7, .85); sfxSet('imp_knock', .45 * w, .7, .9); sfxSet('mhit', .3 * w, .6, .75); groundFx(P.pos, 'land', w); }
+        P.vel.x *= .2; P.vel.z *= .2; shake = Math.max(shake, .25 + .2 * w); sfxThud(); sfxSet('land', .75 + .25 * w, .7, .85); sfxSet('imp_knock', .45 * w, .7, .9); sfxSet('mhit', .3 * w, .6, .75); gravFx(() => groundFx(P.pos, 'land', w)); }
       K.vyPrev = P.vel.y;
     } else { const kw = kdW(); if (K.t >= (K.back ? (kw.backTo - kw.backFrom) : (kw.bellyTo - kw.bellyFrom)) / kw.speed) P.kd = null; }
   }
@@ -325,7 +326,7 @@ function update(dt) {
   // the launcher rides his right shoulder, pointing where he faces
   if (model && shoulderR) {
     model.updateMatrixWorld(true);
-    shoulderR.getWorldPosition(_v);
+    shoulderR.getWorldPosition(_v); gravToRoot(_v); // (build 235) the launcher lives under GFROOT: the shoulder in its space
     const right = new THREE.Vector3(-fz, 0, fx);
     // ON TOP of the shoulder and out past it, so the tube clears his head and chest
     // aiming or just fired: level; otherwise it rests upright on the shoulder
@@ -352,11 +353,11 @@ function update(dt) {
     if (P.handK > .001 && wr) {
       wr.getWorldQuaternion(_wq); _wq.multiply(HANDK.q);
       const gp = RPG.gripR.clone().applyQuaternion(_wq);
-      wr.getWorldPosition(_a).sub(gp);
+      wr.getWorldPosition(_a).sub(gp); gravToRoot(_a, _wq);
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
-    if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(right, new THREE.Vector3(fx, 0, fz));
-    pistolDraw(right, new THREE.Vector3(fx, 0, fz)); longGunUpdate(); gunLights(dt); headLamps(dt);
+    if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
+    pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); gunLights(dt); headLamps(dt);
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)

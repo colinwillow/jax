@@ -101,4 +101,11 @@ function gravOut(P) {
   camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qv); camera.up.set(0, 1, 0).applyQuaternion(GF.Qv); camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
 }
+// (build 235) HER GEAR + HER EFFECTS off the flat world: the launcher hangs under GFROOT beside her (gravToRoot: a world pose -> GFROOT's space);
+// effects she makes from her LOCAL position (landing dust, ground hits) go out through puff while GF.fx is on (gravFx); world-down effects that
+// should be HER down (the boot jets, the back jet) turn by the view frame (gravVis).
+const _grq = new THREE.Quaternion();
+function gravToRoot(p, q) { if (GF.kind === 'flat') return; if (p) GFROOT.worldToLocal(p); if (q) q.premultiply(_grq.copy(GF.Qv).invert()); }
+function gravVis(v) { return GF.kind === 'flat' ? v : v.applyQuaternion(GF.Qv); }
+function gravFx(fn) { if (!GF.local) return fn(); GF.fx = true; try { fn(); } finally { GF.fx = false; } }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)

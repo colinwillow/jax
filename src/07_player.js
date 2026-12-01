@@ -98,7 +98,7 @@ const gunLight = new THREE.PointLight(0xdfe8ff, 0, 11, 1.6);
   // follows the launcher's muzzle each frame)
   launcher.traverse(o => { if (o.isMesh) o.castShadow = true; });
 }
-scene.add(launcher);
+GFROOT.add(launcher); // (build 235) beside her body, under the gravity field's view node (the identity in FLAT)
 
 // Root motion: the game moves the body, so the hips' horizontal travel (X / Z) comes out of every clip -- the Y always stays (the hop of a
 // run, the bob of an idle, the dip of a roll / get-up). A clip that only DRIFTS (loops, idles, small hits) loses just its straight-line drift

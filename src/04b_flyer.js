@@ -71,7 +71,7 @@ function flyBeep(at, f = 1500, vol = .12) { if (!AC) return; const d = at.distan
   o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .1); }
 function flyRelease(F, v) { // the bomb leaves its claws into the world (falls with gravity)
   const B = F.bomb; if (!B) return null; F.bomb = null; F.fetch = rand(...FLYER.fetch); scene.attach(B.g); B.st = 'fall'; B.owner = null; B.t = 0;
-  if (GF.local) B.Q = GF.Qd.clone(); // (build 231) dropped in a flyer's face frame (its velocity is in it): it falls toward that face
+  if (GF.local) B.Q = GF.Qd.clone(); // (build 234) dropped in a flyer's face frame (its velocity is in it): it falls toward that face
   B.v.copy(F.vel).multiplyScalar(.6).add(v || new THREE.Vector3(0, -1, 0)); fbombs.push(B); return B; }
 function flyerHurt(F, dmg, push, at) {
   if (!F.alive) return; F.hp -= dmg; if (push) { _v.copy(push).setY(0); if (_v.lengthSq() > .01) F.vel.addScaledVector(_v.normalize(), 5); } F.vel.y += 1.5;
@@ -107,7 +107,7 @@ function fbombBlow(B) {
 const _fq = new THREE.Vector3();
 function updateFlyers(dt) {
   const P = player; let bombing = flyers.filter(f => f.alive && (f.st === 'run' || f.st === 'arm')).length;
-  // (build 231) the body of one flyer's frame, as a step: in FLAT run as is; off the flat world inside the frame of the face under IT (flyFramed)
+  // (build 234) the body of one flyer's frame, as a step: in FLAT run as is; off the flat world inside the frame of the face under IT (flyFramed)
   const step = F => {
     const r = F.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz);
     if (d > FLYER.sleep) { F.root.visible = d < FLYER.sleep * 1.6; F.G.pos.set(r.x, r.y, r.z); return; } // SLEEP far off: no AI, no rig
@@ -156,7 +156,7 @@ function updateFlyers(dt) {
   };
   for (let i = flyers.length - 1; i >= 0; i--) { const F = flyers[i];
     if (!F.alive) { F.deadT += dt; if (F.deadT > .5) { flyers.splice(i, 1); const h = F.home; if (!h.hive) setTimeout(() => { if (!selecting) { if (h.cz) czFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3)); else spawnFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); } }, FLYER.respawn * 1000); } continue; }
-    if (CZ.on && !F.home.cz) { F.root.visible = false; continue; } // (build 231) the cube zone: the world's own flyers far below sleep
+    if (CZ.on && !F.home.cz) { F.root.visible = false; continue; } // (build 234) the cube zone: the world's own flyers far below sleep
     if (GF.kind === 'flat') step(F); else flyFramed(F, () => step(F));
   }
   // dropped bombs: fall, land (ground or a block), blink, BOOM
@@ -168,10 +168,10 @@ function updateFlyers(dt) {
     const on = (B.t * (B.st === 'rest' ? 14 : 9)) % 1 < .5; B.band.material = on ? fbLedOn : fbLedOff;
     const gg = groundUnder(p.x, p.z, p.y); B.ring.visible = true; B.ring.position.set(p.x, gg + .04, p.z); B.ring.scale.setScalar(FLYER.blastR * (.9 + .1 * Math.sin(B.t * 22))); };
   for (let i = fbombs.length - 1; i >= 0; i--) { const B = fbombs[i]; if (B.gone) { fbombs.splice(i, 1); continue; }
-    const res = B.Q && GF.kind !== 'flat' ? bombFramed(B, () => bstep(B)) : bstep(B); // (build 231) a bomb falls toward the face it was dropped over
+    const res = B.Q && GF.kind !== 'flat' ? bombFramed(B, () => bstep(B)) : bstep(B); // (build 234) a bomb falls toward the face it was dropped over
     if (res === 'blow') { fbombBlow(B); fbombs.splice(i, 1); } }
 }
-// ---- (build 231) OFF THE FLAT WORLD (00b_gravity): a flyer runs its own AI unchanged in the frame of the face under IT -- its position, her
+// ---- (build 234) OFF THE FLAT WORLD (00b_gravity): a flyer runs its own AI unchanged in the frame of the face under IT -- its position, her
 // position / velocity and the world queries (groundUnder, cellAt) all in that frame -- then back to the world; its body leans to that face
 // through a smoothed copy of the frame (it turns round an edge like she does). A bomb keeps the frame it was dropped in.
 const _fyP = new THREE.Vector3(), _fyV = new THREE.Vector3(), _fyQ = new THREE.Quaternion(), _fyU = new THREE.Vector3(), _fyY = new THREE.Quaternion(), _fyA = new THREE.Vector3(0, 1, 0);

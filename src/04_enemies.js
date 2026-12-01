@@ -398,9 +398,9 @@ function bootFx(dt) { // the BOOT JETS: a little flame + sparks out of each sole
   if (!rec.feetB) { rec.feetB = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.feetB.push(o); }); }
   const k = Math.max(P.hoverK || 0, P.bootKick > 0 ? 1 : 0); if (k < .05 || P.grounded) { P.bootSnd = 0; return; }
   for (const f of rec.feetB) { f.getWorldPosition(_bf); _bf.y -= .06;
-    if (Math.random() < .95 * k) puff(_bf, new THREE.Vector3(rand(-.3, .3), -rand(4, 8), rand(-.3, .3)), rand(.16, .26), .2, .04, 0xffe8fa, 0xff3ab0, true, 1, 3); // (build 171) a bigger flame
-    if (Math.random() < .5 * k) puff(_bf, new THREE.Vector3(rand(-.5, .5), -rand(1, 3), rand(-.5, .5)), rand(.3, .45), .3, .6, 0x9ff4ff, 0x3060ff, true, .5, 2);
-    if (Math.random() < .35 * k) spark(_bf, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.2, .3), rand(.1, .18), Math.floor(rand(0, 4)), [1.9, .7, 1.6], { drag: 3 }); }
+    if (Math.random() < .95 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.3, .3), -rand(4, 8), rand(-.3, .3))), rand(.16, .26), .2, .04, 0xffe8fa, 0xff3ab0, true, 1, 3); // (build 171) a bigger flame
+    if (Math.random() < .5 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.5, .5), -rand(1, 3), rand(-.5, .5))), rand(.3, .45), .3, .6, 0x9ff4ff, 0x3060ff, true, .5, 2);
+    if (Math.random() < .35 * k) spark(_bf, gravVis(new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6))), rand(.2, .3), rand(.1, .18), Math.floor(rand(0, 4)), [1.9, .7, 1.6], { drag: 3 }); }
   if (!P.bootSnd) { P.bootSnd = 1; sfxSet('whoosh', .18 * k + .08, 1.7, 2); } }
 // THE LANDING MARKER (build 170, his: "I need a way to see what I'm going to land on -- the shadows aren't doing it"): a soft dark blob + a
 // cyan ring on whatever is under her (blocks, platforms, decks, the ground), shown in the air; the ring tightens and brightens as she nears it.
@@ -411,6 +411,9 @@ const LANDM = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6
       vec3 c = mix(vec3(0.), vec3(.3, 1.6, 2.2), ring); gl_FragColor = vec4(c, max(blob, ring * (.35 + .55 * uK))); }` }));
   m.geometry.rotateX(-Math.PI / 2); m.renderOrder = 4; m.frustumCulled = false; scene.add(m); return m; })();
 function landTick() { const P = player, air = !P.grounded && !selecting && !P.kd; LANDM.visible = air; if (!air) return;
+  if (GF.kind !== 'flat') { const L = GF.L, q0 = LANDM.userData.q0 || (LANDM.userData.q0 = LANDM.quaternion.clone()); GF.local = true; // (build 235) on the face under her, in her frame
+    const top = floorBelow(L.x, L.z, L.y + .05), h = L.y - top; gfW(_v.set(L.x, top + .03, L.z), LANDM.position); GF.local = false; LANDM.quaternion.copy(GF.Qd).multiply(q0);
+    LANDM.material.uniforms.uK.value = clamp(1 - h / 6, 0, 1); LANDM.scale.setScalar(.8 + Math.min(h, 8) * .06); return; }
   const top = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), h = P.pos.y - top; LANDM.position.set(P.pos.x, top + .03, P.pos.z);
   LANDM.material.uniforms.uK.value = clamp(1 - h / 6, 0, 1); LANDM.scale.setScalar(.8 + Math.min(h, 8) * .06); }
 function powerTick(dt) { const P = player, chest = _v.set(P.pos.x, P.pos.y + 1.1, P.pos.z);

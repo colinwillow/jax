@@ -14,7 +14,7 @@ document.getElementById('selplay').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); audio();
   if (!model) return;
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
-  root.add(model); scene.add(launcher); // off the stage, into the world
+  root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
   cubeZoneEnter(); // (build 229) ?zone=cube: onto the cube planet instead, the gravity field turned CUBE (05e)
 });

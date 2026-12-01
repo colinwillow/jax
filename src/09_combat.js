@@ -584,8 +584,8 @@ function jetFlame(dt) {
   if (!backJet.visible) return;
   for (const x of [-.11, .11]) {
     _noz.set(x, -.36, 0); backJet.localToWorld(_noz);
-    puff(_noz, new THREE.Vector3(rand(-.4, .4), -rand(5, 8), rand(-.4, .4)), rand(.12, .22), .2, .05, 0xfff2b0, 0xff5a10, true, 1, 3);
-    if (Math.random() < .35) puff(_noz, new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8);
+    puff(_noz, gravVis(new THREE.Vector3(rand(-.4, .4), -rand(5, 8), rand(-.4, .4))), rand(.12, .22), .2, .05, 0xfff2b0, 0xff5a10, true, 1, 3);
+    if (Math.random() < .35) puff(_noz, gravVis(new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6))), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8);
   }
 }
 
@@ -621,7 +621,7 @@ function ik2(upper, lower, hand, target, pole) {
 function rpgHold(right, fwd) {
   if (!B.RightArm || !B.LeftArm) return;
   launcher.updateMatrixWorld(true);
-  const down = new THREE.Vector3(0, -1, 0);
+  const down = gravVis(new THREE.Vector3(0, -1, 0)); // (build 235) her down
   // right elbow: down and a little out and back -- the arm wraps under the tube to the grip
   // elbow poles point OUT to the side (a little down, a little back), never forward or straight down
   ik2(B.RightArm, B.RightForeArm, B.RightHand, RPG.gripR.clone().applyMatrix4(launcher.matrixWorld), right.clone().addScaledVector(down, .4).addScaledVector(fwd, -.2));

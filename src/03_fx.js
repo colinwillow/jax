@@ -95,6 +95,7 @@ for (let i = 0; i < 340; i++) {
 }
 let partHead = 0;
 function puff(p, v, life, s0, s1, c0, c1, add, a = 1, drag = 2, rise = 0) {
+  if (GF.fx) { p = gfW(p, new THREE.Vector3()); v = gravDir(v.clone()); } // (build 235) made from her local frame (gravFx)
   const P = PARTS[partHead]; partHead = (partHead + 1) % PARTS.length;
   P.s.position.copy(p); P.v.copy(v); P.age = 0; P.life = life; P.s0 = s0; P.s1 = s1; P.c0.setHex(c0); P.c1.setHex(c1);
   P.a = a; P.drag = drag; P.rise = rise; P.live = true; P.s.visible = true;

@@ -11,7 +11,7 @@
 //     collapse rule reads world down, which on a side face is sideways).
 //   * THE SWITCHES: one per face, a red target over its tower. Shoot it: it lights in the face's colour, that face's rims light; all six = CUBE
 //     POWERED (a halo, a swell, the banner) -- the hook for the next slice (the cube explodes, she flies to the next one).
-//   * FLYERS start over the top face and follow her round the cube (each flies in the frame of the face under it: 04b flyFramed, build 231).
+//   * FLYERS start over the top face and follow her round the cube (each flies in the frame of the face under it: 04b flyFramed, build 234).
 // Known for later: the PJ paint's "top" course + collars read world up (right on the top face only).
 const CZ = { on: /[?&]zone=cube\b/.test(location.search), c: new THREE.Vector3(0, 300, 0), h: 20, built: false, lit: 0, sw: [], powered: false, pT: 0, flyers: 3 };
 const CZFACES = [{ n: [1, 0, 0], col: '#ff3ab0' }, { n: [-1, 0, 0], col: '#36f4ff' }, { n: [0, 1, 0], col: '#9a5cff' }, { n: [0, -1, 0], col: '#ffb030' }, { n: [0, 0, 1], col: '#7dff5a' }, { n: [0, 0, -1], col: '#ff6a5a' }];
