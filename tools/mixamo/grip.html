@@ -27,7 +27,10 @@ window.run = async ({ ref, poses, chars, pose, gun, out }) => {
   const shots = [];
   for (const c of chars) {
     const g = c.file === ref ? { scene: skClone(refScene) } : await load(c.file); const sc = g.scene, b = bones(sc);
-    if (c.file !== ref) { sc.updateMatrixWorld(true); const rw = {}; for (const k in b) rw[k] = b[k].getWorldQuaternion(new THREE.Quaternion());
+    if (c.own) { // her OWN baked stance pose (pack.sh's <id>_poses.glb): played as is, nothing carried over, the hands untouched
+      const op = await load(c.own), oc = op.animations.find(a => a.name === pose); if (!oc) throw new Error(c.own + ': no ' + pose);
+      const om = new THREE.AnimationMixer(sc); om.clipAction(oc).play(); om.setTime(0); sc.updateMatrixWorld(true); }
+    else if (c.file !== ref) { sc.updateMatrixWorld(true); const rw = {}; for (const k in b) rw[k] = b[k].getWorldQuaternion(new THREE.Quaternion());
       // parents first: each bone's world = D * its own rest world; local = parentWorld^-1 * world
       const order = []; sc.traverse(o => { const k = o.name.replace(/^mixamorig[:_]?/, ''); if (b[k] === o) order.push(k); });
       for (const k of order) { if (!D[k] || /^weapon/.test(k)) continue; const o = b[k]; const W = D[k].clone().multiply(rw[k]); o.parent.updateMatrixWorld(true);

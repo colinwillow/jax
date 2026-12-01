@@ -59,14 +59,26 @@ node tools/mixamo/weaponframe.mjs models/cybergirl.glb models/cybergirl_outfit_0
   - Her bones sit under a 0.01-scale armature, so every gun mounted on her joint as-is comes out 100× too small.
   The pack step applies the scale, sizes her to the game, and writes the fixed joints into her GLB. Re-run `weaponframe.mjs` on the packed file; it should then report ~0°.
 
-## Step 4: into the game (pack.py, still to be built)
-`pack.py <folder> <hero id>` (Blender) will:
-1. Pick among the look-alikes by pose against the game's current clip.
-2. Put every downloaded action on `_character.fbx`'s skeleton under its gameName. All the files share one skeleton, so no retarget is needed.
-3. Add `weapon_root_right` / `weapon_root_left` to the hands.
-4. Retarget only the six non-Mixamo clips and the C4D poses from the current bake.
-5. Write `models/<id>.glb` and `<id>_poses.glb` (WebP + Draco) and add a `CHARS` entry.
+## Step 4: into the game (`pack.sh`)
+```
+bash tools/mixamo/pack.sh models/cybergirl_outfit_03.glb cybergirl3 ~/Downloads/hero_mixamo   # the folder mixamo_set.js filled
+```
+It needs `blender-addons/pipeline/setup.sh` once per container (Blender as `bpy`, gltf-transform). It takes about a minute plus one second per download. It writes `models/cybergirl3.glb` and `models/cybergirl3_poses.glb`, which are what the `cyber3` CHARS entry loads.
+1. **Resolve** (`resolve.mjs`): maps Mixamo's file names ("Idle (1).fbx") back to their clips by the manifest's order.
+2. **Convert** (`fbx2clip.py`): turns every FBX into a clip.
+3. **Pick by pose** (`pick.mjs`): for each game clip, keeps whichever of its main download, look-alikes and slider variants matches the game's current clip, plus the window. The trims are found by data too.
+4. **Prep** (`hero_prep.py`): scales her head bone to CYANIDE's 1.517 m (mesh 0–1.77 m) and applies the scale, so the bones sit at scale 1. Under her 0.01 armature, every gun would otherwise be 100× too small.
+5. **Bake** (`blender-addons/pipeline/bake.py`):
+   - every clip: a Mixamo download on her own skeleton is copied exactly;
+   - any clip without a download (the 6 non-Mixamo ones always): retargeted from the original CYANIDE (`models/cybergirl.glb`);
+   - his three C4D stance poses (`graft.mjs` grafts them onto a skeleton so the bake can read them).
+6. **Weapon joints** (`weaponframe.mjs --write`): sets each joint to the original CYANIDE's hold, measured anatomically, and drops the joints' animation tracks. The bake keys every bone, so they would otherwise put the old orientation back every frame. Then WebP + Draco.
+7. **Check** (`check.mjs`):
+   - the weapon joints against the reference (they must read 0.0°);
+   - every clip against the original by pose;
+   - arms vs torso through the stance and locomotion clips, beside the current suit;
+   - grip renders in her own baked pistol / rifle / RPG stances (`work/mixamo/<id>/check/`).
 
-A check then confirms that the hands are on the gun grip in the stance clips and that the arms clear the torso.
+**Build 303 is a dry run, with no downloads yet.** All 59 clips are retargeted from the original CYANIDE (pose error ~3 against it), and her weapon joints read 0.0° / 0.0 cm on both hands. Her fist closes on the grip (fingertip distance: middle 0.32, ring 0.41, pinky 0.64 of rest, against CYANIDE's 0.30 / 0.30 / 0.48); the open look in the renders is her long claws. **The arms clip:** her armoured sleeves are thicker (4.8 cm radius vs the suit's 3.7). With retargeted clips, her right arm sits up to ~4 cm inside her torso through the stance and run clips; the suit sits within about 1 cm of contact. That is the job of the Mixamo set fitted to HER body. Run the script, then `pack.sh` with the folder, and the check shows the difference.
 
 Mixamo's raw animations are never committed (licence: use in your own projects, don't redistribute). The repo holds only IDs, scripts and the game's own converted clips.

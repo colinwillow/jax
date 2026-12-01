@@ -1,0 +1,35 @@
+# A new hero GLB (decompressed: gltf-transform copy) -> the game rig the bake writes onto (after tools/cg2_prep.py, without the ribbons):
+#   bl/bin/python hero_prep.py -- in.glb out.glb [head_height=1.517]
+# * scaled so her HEAD BONE sits at head_height (the original CYANIDE's: 1.517 m -- the same character, so the same body in game units),
+#   and the scale APPLIED: bones at scale 1, like every game rig (09_combat hangs the guns straight under weapon_root_right, no 1/scale)
+# * weapon joints: his are kept (the orientation is fixed after the bake, tools/mixamo/weaponframe.mjs --write); a rig without them gets
+#   cg2_prep's (palm, pointing forward through the fist)
+# * dummy meshes (< 100 verts) dropped
+import bpy, sys
+from mathutils import Vector
+A = sys.argv[sys.argv.index('--') + 1:]
+HEAD = float(A[2]) if len(A) > 2 else 1.517
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=A[0])
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.vertices) < 100]: bpy.data.objects.remove(o)
+for o in [o for o in bpy.data.objects if o.type == 'EMPTY' and not o.children]: bpy.data.objects.remove(o)   # C4D's stray Null
+arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
+bpy.context.view_layer.objects.active = arm; arm.select_set(True)
+if 'weapon_root_right' not in arm.data.bones:
+  bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones; inv = arm.matrix_world.inverted()
+  for side, S, tip in (('l', 'Left', 'weapon_tip'), ('r', 'Right', 'weapon_tip_2')):
+    hand = eb[f'mixamorig_{S}Hand']; mid = eb.get(f'mixamorig_{S}HandMiddle1'); palm = (hand.head + mid.head) / 2 if mid else hand.tail
+    L = (hand.tail - hand.head).length; fwd = inv.to_3x3() @ Vector((0, -1, 0)); fwd.normalize()
+    r = eb.new('weapon_root_' + ('left' if side == 'l' else 'right')); r.head = palm; r.tail = palm + fwd * L; r.parent = hand; r.use_deform = False
+    t = eb.new(tip); t.head = r.tail; t.tail = r.tail + fwd * L; t.parent = r; t.use_deform = False
+  bpy.ops.object.mode_set(mode='OBJECT'); print('PREP added weapon bones')
+head = (arm.matrix_world @ arm.data.bones['mixamorig_Head'].head_local).z
+k = HEAD / head
+for o in [o for o in bpy.data.objects if o.parent is None]: o.scale = [s * k for s in o.scale]; o.location = o.location * k
+bpy.context.view_layer.update()
+bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active = arm
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.context.view_layer.update()
+me = [o for o in bpy.data.objects if o.type == 'MESH']
+zs = [(o.matrix_world @ v.co).z for o in me for v in o.data.vertices]
+print('PREP head %.3f -> %.3f m (x%.2f), mesh %.3f..%.3f m, armature scale %s, bones %d' % (head, HEAD, k, min(zs), max(zs), tuple(round(s, 4) for s in arm.matrix_world.to_scale()), len(arm.data.bones)))
+bpy.ops.export_scene.gltf(filepath=A[1], export_animations=False, export_image_format='AUTO')

@@ -15,7 +15,8 @@ function nodes(file) {
   const by = n => objs.find(o => o.name === n || o.name.endsWith(':' + n) || o.name.endsWith('_' + n) && o.name.startsWith('mixamorig') || o.name.endsWith(n) && n.startsWith('weapon'));
   return { by, objs };
 }
-const side = process.argv[4] || 'Right';
+const WRITE = process.argv.indexOf('--write'), OUT = WRITE > 0 ? process.argv[WRITE + 1] : null;
+let side = process.argv[4] && !process.argv[4].startsWith('--') ? process.argv[4] : 'Right';
 function measure(file) {
   const { by } = nodes(file), P = o => o.getWorldPosition(new THREE.Vector3()), Q = o => o.getWorldQuaternion(new THREE.Quaternion());
   const hand = by(side + 'Hand'), mid = by(side + 'HandMiddle1'), idx = by(side + 'HandIndex1'), pin = by(side + 'HandPinky1') || by(side + 'HandRing1'), w = by('weapon_root_' + side.toLowerCase());
@@ -33,6 +34,8 @@ function measure(file) {
     barrel: new THREE.Vector3(-1, 0, 0).applyQuaternion(Wq).applyQuaternion(Ai), grip: new THREE.Vector3(0, 1, 0).applyQuaternion(Wq).applyQuaternion(Ai),
     worldScale: hand.getWorldScale(new THREE.Vector3()).x };
 }
+const FIX = {};
+for (side of OUT ? ['Right', 'Left'] : [side]) {
 const R = measure(process.argv[2]), N = measure(process.argv[3]);
 const f = v => '(' + v.toArray().map(a => a.toFixed(3)).join(', ') + ')', deg = q => (2 * Math.acos(Math.min(1, Math.abs(q.w))) * 57.2958).toFixed(1);
 for (const m of [R, N]) console.log(m.file.split('/').pop().padEnd(28), 'hand', (m.len * 100).toFixed(1) + ' cm', ' barrel(-X)', f(m.barrel), ' joint +Y', f(m.grip), ' pos', f(m.pA), 'hand-lengths');
@@ -49,3 +52,16 @@ console.log('rotation-only fix (keep his joint position): q as below, p: [' + N.
 const fileLocal = N.w.quaternion.clone(), corr = fileLocal.clone().invert().multiply(q);
 console.log('wFix (hand-local, like rec.wFix):  q: [' + q.toArray().map(a => +a.toFixed(5)).join(', ') + ']  p: [' + p.toArray().map(a => +a.toFixed(4)).join(', ') + ']');
 console.log('= the file joint turned by', deg(corr), 'deg; corr (post-multiply on its local rotation): [' + corr.toArray().map(a => +a.toFixed(5)).join(', ') + ']');
+FIX[side] = { q: q.toArray(), p: p.toArray() };
+}
+// --write: the fix goes INTO the file -- each weapon joint's rest set to it, and every animation channel on the weapon joints dropped
+// (the bake keys every bone, so the clips would put the old orientation back each frame)
+if (OUT) {
+  const { createRequire } = await import('module'); const req = createRequire('/home/user/arp/gt/node_modules/');
+  const { NodeIO } = req('@gltf-transform/core'); const { ALL_EXTENSIONS } = req('@gltf-transform/extensions'); const { prune } = req('@gltf-transform/functions');
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), doc = await io.read(process.argv[3]); let dropped = 0;
+  for (const n of doc.getRoot().listNodes()) { const m = n.getName().match(/weapon_root_(right|left)$/); if (!m) continue; const f = FIX[m[1] === 'right' ? 'Right' : 'Left'];
+    n.setRotation(f.q).setTranslation(f.p); console.log('set', n.getName(), 'q', f.q.map(x => +x.toFixed(5)), 'p', f.p.map(x => +x.toFixed(4))); }
+  for (const an of doc.getRoot().listAnimations()) for (const ch of an.listChannels()) if (/weapon_(root|tip)/.test(ch.getTargetNode().getName())) { ch.dispose(); dropped++; }
+  await doc.transform(prune({ keepLeaves: true })); await io.write(OUT, doc); console.log('wrote', OUT, '(dropped', dropped, 'weapon-joint channels)');
+}

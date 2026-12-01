@@ -64,5 +64,54 @@ window.run = async ({ lib, games, step = 2 }) => {
   }
   return out;
 };
+// PICK (tools/mixamo/pick.mjs): for each game clip, which of its downloaded candidates (main / look-alikes / slider sweeps) matches it,
+// and over which window. jobs: [{ game, ref: { url, clip }, cands: [{ key, url }] }]
+window.pick = async jobs => {
+  const cache = {}, sigOf = async (url, clip) => { const k = url + '#' + (clip || ''); if (cache[k]) return cache[k];
+    const G = await load(url), c = clip ? G.animations.find(a => a.name === clip) : G.animations[0]; return cache[k] = c ? sig(G.scene, c) : null; };
+  const out = [];
+  for (const j of jobs) {
+    const A = await sigOf(j.ref.url, j.ref.clip); if (!A) { out.push({ game: j.game, error: 'no reference clip' }); continue; }
+    const res = [];
+    for (const c of j.cands) { let B; try { B = await sigOf(c.url, c.clip); } catch (x) { res.push({ key: c.key, err: 1e9, error: x.message }); continue; } if (!B) continue;
+      if (B.n > A.n + 3) { let m = 1e9, mo = 0; for (let k = 0; k + A.n <= B.n; k++) { const s = cmp(A, B, i => i + k, 1); if (s < m) { m = s; mo = k; } }
+        const whole = cmp(A, B, i => Math.round(i * (B.n - 1) / Math.max(1, A.n - 1)), 1);
+        res.push(whole <= m + .5 ? { key: c.key, err: +whole.toFixed(2), whole: true, dur: +B.dur.toFixed(3) } : { key: c.key, err: +m.toFixed(2), from: +(mo / FPS).toFixed(3), to: +((mo + A.n - 1) / FPS).toFixed(3), dur: +B.dur.toFixed(3) }); }
+      else res.push({ key: c.key, err: +cmp(A, B, i => Math.round(i * (B.n - 1) / Math.max(1, A.n - 1)), 1).toFixed(2), whole: true, dur: +B.dur.toFixed(3) }); }
+    res.sort((a, b) => a.err - b.err);
+    out.push({ game: j.game, refDur: +A.dur.toFixed(3), best: res[0], others: res.slice(1, 4) });
+    console.log('ZID ' + j.game + ' <- ' + (res[0] ? res[0].key + ' ' + res[0].err + (res[0].from != null ? ' [' + res[0].from + '-' + res[0].to + ' s]' : '') : 'nothing') + (res[1] ? '   | next ' + res[1].key + ' ' + res[1].err : ''));
+  }
+  return out;
+};
+// ARMS vs TORSO: the torso = the vertices skinned mostly to Spine / Spine1 / Spine2, each riding its bone; points along the upper arm
+// (past its first 25%) and the forearm, minus the arm's own radius (its skinned vertices' median distance to the bone), against the nearest
+// torso vertex, every frame. clearance < 0 = the arm's surface is inside the torso's. Returns per clip: min (cm), frames inside (%).
+window.clearance = async (url, clips) => {
+  const G = await load(url), sc = G.scene; sc.updateMatrixWorld(true);
+  const mesh = []; sc.traverse(o => { if (o.isSkinnedMesh) mesh.push(o); }); const by = {}; sc.traverse(o => { const m = o.isBone && o.name.match(/mixamorig[:_]?(\w+)$/); if (m) by[m[1]] = o; });
+  const TORSO = new Set(['Spine', 'Spine1', 'Spine2'].map(n => by[n])), torso = [], armR = { Left: [], Right: [] }, v = new THREE.Vector3();
+  for (const m of mesh) { const pos = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, bones = m.skeleton.bones;
+    for (let i = 0; i < pos.count; i += 2) { let best = 0, bw = 0, tb = null, tbw = 0, tsum = 0;
+      for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k), bk = bones[si.getComponent(i, k)]; if (w > bw) { bw = w; best = si.getComponent(i, k); }
+        if (TORSO.has(bk)) { tsum += w; if (w > tbw) { tbw = w; tb = bk; } } }
+      const b = bones[best]; v.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix); // bind-space world (the rest)
+      if (tb && tsum > .6) torso.push({ b: tb, l: tb.worldToLocal(v.clone()) }); // mostly spine-weighted, riding its strongest spine bone
+      for (const s of ['Left', 'Right']) if ((b === by[s + 'Arm'] || b === by[s + 'ForeArm']) && bw > .7) { const a = by[s + 'Arm'].getWorldPosition(new THREE.Vector3()), c = by[s + 'Hand'].getWorldPosition(new THREE.Vector3());
+        armR[s].push(new THREE.Line3(a, c).closestPointToPoint(v, true, new THREE.Vector3()).distanceTo(v)); } } }
+  const med = x => x.sort((a, b) => a - b)[Math.floor(x.length / 2)] || .03, R = { Left: med(armR.Left), Right: med(armR.Right) };
+  const out = {}, mx = new THREE.AnimationMixer(sc), wp = new THREE.Vector3(), tw = torso.map(() => new THREE.Vector3());
+  for (const name of clips) { const c = G.animations.find(a => a.name === name); if (!c) continue; mx.stopAllAction(); const a = mx.clipAction(c); a.play();
+    const n = Math.max(2, Math.round(c.duration * 15)); let min = 1e9, inside = 0, worst = null;
+    for (let f = 0; f < n; f++) { mx.setTime(c.duration * f / (n - 1)); sc.updateMatrixWorld(true);
+      for (let i = 0; i < torso.length; i++) tw[i].copy(torso[i].l).applyMatrix4(torso[i].b.matrixWorld);
+      let fmin = 1e9, fs = '';
+      for (const s of ['Left', 'Right']) { const A = by[s + 'Arm'].getWorldPosition(new THREE.Vector3()), E = by[s + 'ForeArm'].getWorldPosition(new THREE.Vector3()), H = by[s + 'Hand'].getWorldPosition(new THREE.Vector3());
+        for (let k = 0; k < 10; k++) { const p = k < 4 ? A.clone().lerp(E, .25 + .75 * k / 3) : E.clone().lerp(H, (k - 4) / 5); // upper arm past its first 25%, then the forearm
+          let d = 1e9; for (const q of tw) { const x = q.distanceToSquared(p); if (x < d) d = x; } d = Math.sqrt(d) - R[s]; if (d < fmin) { fmin = d; fs = s; } } }
+      if (fmin < min) { min = fmin; worst = { t: +(c.duration * f / (n - 1)).toFixed(2), side: fs }; } if (fmin < -.01) inside++; }
+    out[name] = { minCm: +(min * 100).toFixed(1), insidePct: Math.round(100 * inside / n), worst }; mx.uncacheClip(c); }
+  return { armRadiusCm: { L: +(R.Left * 100).toFixed(1), R: +(R.Right * 100).toFixed(1) }, torsoVerts: torso.length, clips: out };
+};
 window.ready = 1;
 </script>

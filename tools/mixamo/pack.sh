@@ -1,0 +1,58 @@
+#!/bin/bash
+# STEP 4 -- the downloaded Mixamo set INTO THE GAME as a character:
+#   bash tools/mixamo/pack.sh <hero.glb> <id> [<download folder>]
+# hero.glb: his model (mixamorig_* skeleton; weapon joints optional). id: the CHARS id -> models/<id>.glb + models/<id>_poses.glb.
+# download folder: what mixamo_set.js fetched on this hero (the .fbx files + cyanide_manifest.json). Without it -- or for any clip it
+# lacks (the 6 non-Mixamo ones always) -- the clip comes from the original CYANIDE's bake (models/cybergirl.glb), retargeted.
+#  1 resolve the files (Mixamo's names + the manifest's order), FBX -> clips, PICK by pose against the game's clip (look-alikes, slider
+#    sweeps, the window) -- tools/mixamo/{resolve,pick}.mjs, fbx2clip.py
+#  2 prep her: decompress, scale her head to CYANIDE's (1.517 m) and APPLY it (bones at scale 1) -- hero_prep.py
+#  3 bake every clip + his three C4D stance poses onto her (blender-addons/pipeline/bake.py: rest-delta retarget; with a Mixamo download
+#    on her own skeleton it is exact)
+#  4 the weapon joints fixed to the original CYANIDE's hold (weaponframe.mjs --write), WebP + Draco
+#  5 checks: weapon joints vs the reference, every clip vs the game's by pose, the arms vs the torso, grip renders
+# Needs blender-addons/pipeline/setup.sh once per container (bpy, gltf-transform).
+set -e
+J=$(cd "$(dirname "$0")/../.." && pwd); T=$J/tools/mixamo; P=$J/../blender-addons/pipeline; PY=/home/user/arp/bl/bin/python; GT=/home/user/arp/gt/node_modules/.bin/gltf-transform
+HERO=$(realpath "$1"); ID=$2; DL=${3:+$(realpath "$3")}; W=$J/work/mixamo/$ID; mkdir -p $W/plain $W/clips $W/donors $W/check
+[ -n "$ID" ] || { echo "usage: pack.sh <hero.glb> <id> [<download folder>]"; exit 1; }
+cd $J
+for f in "$HERO:hero" "models/cybergirl.glb:ref" "models/cybergirl_poses.glb:refposes"; do $GT copy "${f%%:*}" "$W/plain/${f##*:}.glb" >/dev/null; done
+# the clips the hero set needs (cyanide_motions.json, set "hero")
+CLIPS=$(node -e "console.log(require('$T/cyanide_motions.json').filter(e=>e.set==='hero').map(e=>e.gameName).join(' '))")
+declare -A USE
+if [ -n "$DL" ]; then
+  echo "== 1. the downloads"
+  node $T/resolve.mjs "$DL" $W/resolved.json
+  node -e "
+    const R=require('$W/resolved.json'), safe=k=>k.replace(/[^A-Za-z0-9_.=,-]+/g,'_');
+    require('fs').writeFileSync('$W/jobs_all.json', JSON.stringify(Object.entries(R).filter(([k,r])=>!r.skin).map(([k,r])=>({in:r.path,out:'$W/clips/'+safe(k)+'.glb'}))));"
+  $PY $T/fbx2clip.py -- $W/jobs_all.json 2>&1 | grep -E "^CLIPS|FAILED"
+  node $T/pick.mjs $W/resolved.json $W/clips models/cybergirl.glb $W/picks.json
+  node -e "
+    const R=require('$W/resolved.json'), K=require('$W/picks.json'), jobs=[];
+    for (const [g,p] of Object.entries(K)) { if (!p.best || p.best.err > 60) continue; const r=R[p.best.key];
+      jobs.push(Object.assign({in:r.path,out:'$W/donors/'+g+'.glb'}, p.best.from!=null ? {from:p.best.from,to:p.best.to} : {})); }
+    require('fs').writeFileSync('$W/jobs_pick.json', JSON.stringify(jobs));"
+  $PY $T/fbx2clip.py -- $W/jobs_pick.json 2>&1 | grep -E "^CLIPS|FAILED"
+fi
+echo "== 2. prep"
+$PY $T/hero_prep.py -- $W/plain/hero.glb $W/prep.glb 2>&1 | grep -E "^PREP|Error"
+echo "== 3. bake"
+args=""; fb=""; nd=0
+for c in $CLIPS; do if [ -f $W/donors/$c.glb ]; then args="$args --donor $W/donors/$c.glb *:$c"; nd=$((nd+1)); else fb="$fb $c"; fi; done
+node $T/graft.mjs pick $W/plain/ref.glb $W/plain/fallback.glb "$(echo $fb | tr ' ' ',')" >/dev/null
+echo "   $nd clips from the downloads, $(echo $fb | wc -w) from the original CYANIDE:$fb"
+$PY $P/bake.py $W/prep.glb $W/baked.glb $args --donor $W/plain/fallback.glb $fb 2>&1 | grep -E "^\[BAKE\] (target|wrote|MISSING)|Error"
+node $T/graft.mjs poses $W/plain/ref.glb $W/plain/refposes.glb $W/posedonor.glb >/dev/null
+$PY $P/bake.py $W/prep.glb $W/poses_baked.glb --donor $W/posedonor.glb pose_pistol pose_rifle pose_rpg 2>&1 | grep -E "^\[BAKE\] wrote|Error"
+echo "== 4. weapon joints + compress"
+node $T/weaponframe.mjs models/cybergirl.glb $W/baked.glb --write $W/fixed.glb | grep -E "^(set|wrote)"
+node $T/graft.mjs slim $W/poses_baked.glb $W/poses_slim.glb >/dev/null
+$GT webp $W/fixed.glb $W/t1.glb --quality 88 >/dev/null && $GT draco $W/t1.glb models/$ID.glb >/dev/null
+$GT copy $W/poses_slim.glb models/${ID}_poses.glb >/dev/null
+ls -la models/$ID.glb models/${ID}_poses.glb | awk '{print "   " $5, $9}'
+echo "== 5. checks"
+node $T/weaponframe.mjs models/cybergirl.glb models/$ID.glb Right | grep "off by"
+node $T/weaponframe.mjs models/cybergirl.glb models/$ID.glb Left | grep "off by"
+node $T/check.mjs models/$ID.glb models/${ID}_poses.glb $W/check
