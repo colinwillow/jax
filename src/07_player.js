@@ -185,6 +185,17 @@ function mirrorClip(srcScene, clip) {
 THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+// TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
+// 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
+// the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
+const TEXCAP = { max: 1024, keep: /models\/(jax|gillie|cybergirl)/, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
+function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
+  if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
+  if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
+  if (!cv) { const s = TEXCAP.max / Math.max(w, h); cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+    try { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); } catch (e) { continue; } _texSmall.set(im, cv); TEXCAP.n++; }
+  t.image = cv; t.needsUpdate = true; } }); }
+{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = (url, onLoad, ...rest) => ld(url, g => { if (!TEXCAP.keep.test(url)) texCap(g.scene); onLoad && onLoad(g); }, ...rest); }
 // THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
 // through the wall"): every one of her meshes WRITES 1 to the stencil; a twin of each (same geometry + skeleton) is drawn after the world in a glowing
 // see-through colour ONLY where it is BEHIND something (depth GREATER) and NOT over her own body (stencil != 1) -- her silhouette through any wall
