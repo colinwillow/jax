@@ -17,7 +17,7 @@
 //   * CUBE: the same springs on the cube planet's six faces (40 x 40 each, one atlas); every kick is by 3-D distance, so a blast near an edge ripples
 //     over it onto the next face. The faces' painted grid lines are bent by it (the map lookup is warped) and glow.
 // Hooks: 03 explode -> warpBlast, 09 impactFx -> warpHit, 10 update -> warpTick, 10 warmAll -> warpSweep. Debug: JAX.warp.
-const WARP = { mode: 'OFF', modes: ['OFF', 'SHEET', 'LOCAL', 'WORLD', 'CUBE'], label: { OFF: 'OFF', SHEET: 'SHEET', LOCAL: 'AIR (old)', WORLD: 'FIELD (old)', CUBE: 'FIELD CUBE (old)' }, ms: 0, msAvg: 0, N: 64, size: 40, cN: 40, tracers: true,
+const WARP = { mode: 'OFF', modes: ['OFF', 'MIX', 'SHEET', 'LOCAL', 'WORLD', 'CUBE'], label: { OFF: 'OFF', MIX: 'MIX', SHEET: 'SHEET', LOCAL: 'AIR (old)', WORLD: 'FIELD (old)', CUBE: 'FIELD CUBE (old)' }, ms: 0, msAvg: 0, N: 64, size: 40, cN: 40, tracers: true,
   // ROBITS Grid3D, per 60 Hz frame: XZ v = (v + (rest - x) * .012) * .92, Y v = (v - y * .014) * .91 -> per second: k 43 / 50, damping 5 / 5.7.
   // Its units: a 30-unit cell; ours: a .625 m node, so 1 unit/frame = 1.25 m/s here. No neighbour springs in ROBITS (kn: a light one, for continuity).
   k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1, cfade: 1.2 };
@@ -128,7 +128,7 @@ const WARPFS = `
     if (uWbOn * uWfG > .5) {   /* THE NEON BOARD: a dark glassy board, the grid glowing on it, a deeper grid seen THROUGH it (2 m down: the translucency) */
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.014, .012, .035), .93);
       vec2 dq = vWfW.xz + 2. * (vWfW.xz - cameraPosition.xz) / max(cameraPosition.y - vWfW.y, .6) - wd * .5; vec2 dg = dq * .5, dw = max(fwidth(dg), vec2(1e-4)), dd = abs(fract(dg + .5) - .5);
-      vec2 dln = (1. - smoothstep(vec2(0.), dw * 1.3 + .015, dd)) * (1. - smoothstep(.25, .6, dw)); totalEmissiveRadiance += vec3(.35, .12, .8) * max(dln.x, dln.y) * .22;
+      vec2 dln = (1. - smoothstep(vec2(0.), dw * 1.3 + .015, dd)) * (1. - smoothstep(.25, .6, dw)); totalEmissiveRadiance += vec3(.35, .12, .8) * max(dln.x, dln.y) * .22 * (uWsC.w > 0. ? smoothstep(uWsC.z, uWsC.w, length(vWfW.xz - uWsC.xy)) : 1.);
       vec2 mj = abs(fract(wp.xz * .25 + .5) - .5), mw = max(fwidth(wp.xz * .25), vec2(1e-4)); vec2 mjl = 1. - smoothstep(vec2(0.), mw * 1.4 + .006, mj); L += max(mjl.x, mjl.y) * .6 * (1. - smoothstep(.2, .5, mw.x)) * (uWsC.w > 0. ? smoothstep(uWsC.z, uWsC.w, length(vWfW.xz - uWsC.xy)) : 1.); }   /* every 4th line brighter */
     totalEmissiveRadiance += col * (L * (rest + we * 3.2) * (1. + max(wh, 0.) * .8) + we * we * .25); }
 `;
@@ -159,7 +159,7 @@ function warpCubePatch(m, f, col) { if (!m || m.userData.wcP || !m.map) return; 
         ` + THREE.ShaderChunk.map_fragment.replace(/vMapUv/g, 'wcUv'))
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (uWsD > 0.) { vec3 vq = -vViewPosition; vq *= 1. + uWsD / max(length(vq), .1); vec4 cq = projectionMatrix * vec4(vq, 1.); gl_FragDepth = clamp(cq.z / cq.w * .5 + .5, 0., 1.); } else gl_FragDepth = gl_FragCoord.z;`)   /* SHEET: the face's depth sits back, the sheet dipping into it shows */
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n vec3 bc = diffuseColor.rgb; if (uWbOn > .5) { diffuseColor.rgb *= .25; totalEmissiveRadiance += bc * smoothstep(.02, .12, max(bc.r, max(bc.g, bc.b))) * 3.2; } /* THE NEON BOARD: the face goes dark, its painted grid glows */\nif (wcK.a > .004) { vec3 kc = wcK.rgb / max(wcK.a, .004); totalEmissiveRadiance += kc * wcK.a * (.35 + 4. * bc); } /* the colour influence */\n totalEmissiveRadiance += bc * wcE * 5. + mix(uWcC, vec3(1., .18, .75), wcE) * wcE * wcE * .5;'); };
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uWsD > 0.) diffuseColor.rgb = vec3(.022, .02, .045); /* SHEET: ONE grid -- the face goes plain dark, the sheet is its grid */\n vec3 bc = diffuseColor.rgb; if (uWbOn > .5) { diffuseColor.rgb *= .25; totalEmissiveRadiance += bc * smoothstep(.02, .12, max(bc.r, max(bc.g, bc.b))) * 3.2; } /* THE NEON BOARD: the face goes dark, its painted grid glows */\nif (wcK.a > .004) { vec3 kc = wcK.rgb / max(wcK.a, .004); totalEmissiveRadiance += kc * wcK.a * (.35 + 4. * bc); } /* the colour influence */\n totalEmissiveRadiance += bc * wcE * 5. + mix(uWcC, vec3(1., .18, .75), wcE) * wcE * wcE * .5;'); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wc2'; }; m.needsUpdate = true; }
 // every block family, the ground and the cube body (before the warm-up compiles them, and every .5 s for anything new)
 function warpSweep(cube = true) { warpPatch(ground.material, true); for (const w in STREETM) for (const k of ['road', 'walk', 'flat']) warpPatch(STREETM[w][k], true);   /* the streets are ground too (the board) */ for (const k in FAM) { const M = FAM[k]; if (M && M.material) for (const m of [].concat(M.material)) warpPatch(m, false); }
@@ -175,7 +175,7 @@ function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(cam
   for (let i = WRINGS.length - 1; i >= 0; i--) { const R = WRINGS[i]; R.t += dt; if (R.t >= R.life) WRINGS.splice(i, 1); }
   for (let i = WRINGS.length - 1; i >= 0 && n < 4; i--) { const R = WRINGS[i]; if (!warpScr(R.p, _wA)) continue; const dist = Math.max(1, camera.position.distanceTo(R.p)), sc = 1 / (2 * dist * tanH), k = 1 - R.t / R.life;
     W.a[n].set((_wA.x + 1) / 2, (_wA.y + 1) / 2, 0, 0); W.b[n].set(Math.max(.012, R.w * sc), R.str * k * k * .035, 1, R.t * R.v * sc); n++; }
-  if (WARP.tracers) for (let i = bullets.length - 1; i >= 0 && n < 8; i--) { const U = bullets[i]; if (!U.m) continue; const sp = U.v.length(); if (sp < 5) continue;
+  if (WARP.tracers && warpOn('LOCAL')) for (let i = bullets.length - 1; i >= 0 && n < 8; i--) { const U = bullets[i]; if (!U.m) continue; const sp = U.v.length(); if (sp < 5) continue;
     _wB.copy(U.m.position); _wC.copy(U.v).multiplyScalar(-Math.min(U.age, .07)).add(_wB); if (!warpScr(_wB, _wA) || !warpScr(_wC, _wC)) continue;
     const dist = Math.max(1.5, camera.position.distanceTo(U.m.position)); W.a[n].set((_wC.x + 1) / 2, (_wC.y + 1) / 2, (_wA.x + 1) / 2, (_wA.y + 1) / 2);
     W.b[n].set(Math.min(.05, .5 / (2 * dist * tanH) + .006), .022 * warpPow(U) * Math.min(1, U.age * 20), 0, 0); n++; }
@@ -325,20 +325,26 @@ const WKCOL = { rocket: 0xff8a1a, crater: 0xff5a1a, plasma: 0xa060ff, vortex: 0x
 const _wcol = {}; function wcol(hex) { return _wcol[hex] || (_wcol[hex] = new THREE.Color(hex)); }
 function bulCol(B) { return wcol(B.col != null ? B.col : (B._wk || WPRO.pistol).c); }
 function warpOn(m) { return WARP.mode === m; }
-function warpF() { return warpOn('WORLD') ? WGF : warpOn('CUBE') ? warpCubeField() : null; }
+function warpF() { return warpOn('WORLD') || warpOn('MIX') ? WGF : warpOn('CUBE') ? warpCubeField() : null; }
+// MIX (build 278, his: "I can almost see MIXING these three"): SHEET (the one grid, deforming) + AIR (the screen ripple / chromatic aberration, on blasts,
+// slams, landings and big hits only -- "a little weird on the bullets") + FIELD (its hit-point glow on the blocks + the colour wash; no bullet wakes in it)
+function wSheet() { return warpOn('SHEET') || warpOn('MIX'); }
+function wAir() { return warpOn('LOCAL') || warpOn('MIX'); }
 function warpHit(p, dir, what) { if (WARP.mode === 'OFF') return; const k = warpPow(null) * WARP.gain;
   let col = wcol(WPRO.pistol.c), hb = null; for (const B of bullets) if (B.m && B.m.position.distanceToSquared(p) < 1) { col = bulCol(B); hb = B; break; }   /* the bullet that hit is still in the list here */
-  if (warpOn('SHEET')) { const hv = hb && hb.pw ? 2 : hb && hb._wk === WPRO.rifle ? 1.5 : 1; wsBlast(p, (hv > 1.4 ? 4 * hv : 2) * k, 40, hexRGB(col.getHex()), { rad: hv > 1.4 ? 56 : 40, shockMul: .35 }); return; }   /* ROBITS: a bullet's chip; a HEAVY round (4 x heaviness, rad 56) */
-  if (warpOn('LOCAL')) { WRINGS.push({ p: p.clone(), t: 0, life: .35, str: .9 * k, v: 6, w: .25 }); if (WRINGS.length > 16) WRINGS.shift(); }
+  const hv = hb && hb.pw ? 2 : hb && hb._wk === WPRO.rifle ? 1.5 : 1;
+  if (wSheet()) wsBlast(p, (hv > 1.4 ? 4 * hv : 2) * k, 40, hexRGB(col.getHex()), { rad: hv > 1.4 ? 56 : 40, shockMul: .35 });   /* ROBITS: a bullet's chip; a HEAVY round (4 x heaviness, rad 56) */
+  if (warpOn('SHEET')) return;
+  if (warpOn('LOCAL') || (warpOn('MIX') && hv > 1.4)) { WRINGS.push({ p: p.clone(), t: 0, life: .35, str: .9 * k, v: 6, w: .25 }); if (WRINGS.length > 16) WRINGS.shift(); }
   const F = warpF(); if (F) { F.push(p, 1.1, 2.5 * k, -3 * k, 2.5); F.shock(p, 1.3 * k, .5, 8, 2.5, 0, col); F.paint(p, 1.8, col, .95, 3); } }
 function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) { if (WARP.mode === 'OFF') return; const pw = Math.min(2, Math.max(.5, power)) * warpPow(null) * WARP.gain;
-  if (warpOn('LOCAL')) { WRINGS.push({ p: p.clone(), t: 0, life: .7, str: 2.4 * Math.min(1.6, pw), v: 14, w: .9 }); if (WRINGS.length > 16) WRINGS.shift(); }
+  if (wAir()) { WRINGS.push({ p: p.clone(), t: 0, life: .7, str: 2.4 * Math.min(1.6, pw), v: 14, w: .9 }); if (WRINGS.length > 16) WRINGS.shift(); }
   const kind0 = fx === 'vortex' ? 'vortex' : fx === 'robot' ? 'robot' : (fx === 'pop' || snd === 'pop') ? 'pop' : (fx === 'plasma' || snd === 'plasma') ? 'plasma' : launch > 1.3 || R >= 2.9 ? 'crater' : 'rocket';
-  if (warpOn('SHEET')) { WARP.last = kind0; const c = hexRGB(WKCOL[kind0] || WKCOL.rocket), reach = (R * 2 + 1.5) * 16;   /* ROBITS sheet powers: rocket 12, bomb / barrel ~9, arrow 7, nuke 16, grenade 3.5 */
+  if (wSheet()) { WARP.last = kind0; const c = hexRGB(WKCOL[kind0] || WKCOL.rocket), reach = (R * 2 + 1.5) * 16;   /* ROBITS sheet powers: rocket 12, bomb / barrel ~9, arrow 7, nuke 16, grenade 3.5 */
     const P = { rocket: 12, crater: 9, plasma: 7, vortex: 5, robot: 16, pop: 3 }[kind0] * pw; wsBlast(p, P, reach, c);
     if (kind0 === 'vortex') for (let q = 0; q < 3; q++) wsSwirl(p, _wsV.set(Math.cos(q * 2.1), 0, Math.sin(q * 2.1)), 2, R * 40, q * 2, c);
     if (kind0 === 'crater' || kind0 === 'robot') for (let q = 0; q < 4; q++) { const a = q * 1.57 + .4; wsBlast(_wsP.set(p.x + Math.cos(a) * R * .6, p.y, p.z + Math.sin(a) * R * .6), P * .45, reach * .6, c); }   /* ROBITS bomb: a ring of smaller blasts round it */
-    return; }
+    if (warpOn('SHEET')) return; }
   const F = warpF(); if (!F) return; const H = R * 2 + 1.5, kind = fx === 'vortex' ? 'vortex' : fx === 'robot' ? 'robot' : (fx === 'pop' || snd === 'pop') ? 'pop' : (fx === 'plasma' || snd === 'plasma') ? 'plasma' : launch > 1.3 || R >= 2.9 ? 'crater' : 'rocket';
   WARP.last = kind; const col = wcol(WKCOL[kind] || WKCOL.rocket); F.paint(p, R * 2.4, col, 1, H);
   const S0 = F.shock.bind(F); F.shock = (p, str, life, v, H, dl = 0) => S0(p, str, life, v, H, dl, col);   /* every ring of this blast carries its colour */
@@ -350,22 +356,25 @@ function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) {
   else { F.push(p, R * 1.4, 2.5 * pw, -3 * pw, H); F.shock(p, 1.8 * pw, .7, 8, H); }
   delete F.shock; }
 // HER GROUND SLAM (his: called out by name) -- ROBITS slam: str * 4.5, rad min(56, 38 + str * 20); here by her height factor k (0..1, 09 slamImpact), bigger
-function warpSlam(p, k = 0) { if (!warpOn('SHEET')) { if (WARP.mode !== 'OFF') warpBlast(p, 2.5 + k * 2, 1 + k, null, 'boom', 1.6); return; } const c = hexRGB(0x6ff7ff);   /* hot cyan: a violet slam vanished into the cube's violet top face */
-  wsBlast(p, 4.5 * (1 + 2 * k) * WARP.gain, 60, c, { rad: Math.min(56, 38 + (1 + 2 * k) * 20) * (1 + k * .6) }); }   /* ROBITS: str 1..3 by her height; 22 tore a 4.5 m hole in a cube face */
+function warpSlam(p, k = 0) { if (WARP.mode === 'OFF') return; if (!wSheet()) { warpBlast(p, 2.5 + k * 2, 1 + k, null, 'boom', 1.6); return; } const c = hexRGB(0x6ff7ff);   /* hot cyan: a violet slam vanished into the cube's violet top face */
+  wsBlast(p, 4.5 * (1 + 2 * k) * WARP.gain, 60, c, { rad: Math.min(56, 38 + (1 + 2 * k) * 20) * (1 + k * .6) });
+  if (wAir()) WRINGS.push({ p: p.clone(), t: 0, life: .8, str: 2 * (1 + k), v: 12 + 6 * k, w: 1 });
+  const F = warpF(); if (F) { const col = wcol(0x6ff7ff); F.paint(p, 3 + 2 * k, col, 1, 4); F.shock(p, 3 * (1 + k), 1, 9, 4, 0, col); } }   /* ROBITS: str 1..3 by her height; 22 tore a 4.5 m hole in a cube face */
 // a hard landing (03 groundFx 'land', k .5..1) -- ROBITS landing: 6 x impact, reach 95
-function warpLand(p, k = 1) { if (!warpOn('SHEET')) return; const q = GF.local ? gfW(p, new THREE.Vector3()) : p; wsBlast(q, 6 * k * WARP.gain, 95, null, { rad: 40 + k * 16 }); }
+function warpLand(p, k = 1) { if (!wSheet()) return; const q = GF.local ? gfW(p, new THREE.Vector3()) : p; wsBlast(q, 6 * k * WARP.gain, 95, null, { rad: 40 + k * 16 });
+  if (wAir() && k > .7) WRINGS.push({ p: q.clone(), t: 0, life: .45, str: 1.2 * k, v: 9, w: .6 }); }
 function warpSuck(p, R = 4, k = 3) { const F = warpF(); if (F) F.push(p, R, -k, -k); }   // ROBITS suck: an implode (black holes, a pull) -- free for any part to call
 let warpSw = 0;
 function warpTick(dt) { const t0 = performance.now(), U = warpU(), m = WARP.mode;
   if ((warpSw -= dt) <= 0) { warpSw = .5; warpSweep(); }
-  U.uWfOn.value = m === 'WORLD' ? 1 : 0; U.uWfT.value = WGF.tex; U.uWfK.value = WGF.ctex; U.uWfA.value = WARP.amp;
+  U.uWfOn.value = m === 'WORLD' || m === 'MIX' ? 1 : 0; U.uWfT.value = WGF.tex; U.uWfK.value = WGF.ctex; U.uWfA.value = WARP.amp;
   if (m === 'CUBE') warpCubeField(); U.uWcOn.value = m === 'CUBE' && WCF ? 1 : 0;
-  if (m === 'LOCAL') warpLocal(dt); else KL.wsrc.n = 0;
-  if (m === 'SHEET') wsTick(dt); else { U.uWsC.value.w = 0; if (WSH.list.length) wsOff(); }
-  const F = m === 'WORLD' ? WGF : m === 'CUBE' ? WCF : null;
+  if (wAir()) warpLocal(dt); else KL.wsrc.n = 0;
+  if (wSheet()) wsTick(dt); else { U.uWsC.value.w = 0; if (WSH.list.length) wsOff(); }
+  const F = m === 'WORLD' || m === 'MIX' ? WGF : m === 'CUBE' ? WCF : null;
   if (F) { if (F === WGF) warpFollow();
-    for (const B of bullets) { if (!B.m) continue; if (!B._wp) { B._wp = B.m.position.clone(); B._wk = WPRO[weapon()] || WPRO.pistol; continue; } const P = B._wk, k = warpPow(B) * WARP.gain; F.seg(B._wp, B.m.position, P.R, P.k * k, P.ky * k, 3, bulCol(B)); B._wp.copy(B.m.position); }
-    for (const Rk of rockets) { if (!Rk.m) continue; if (!Rk._wp) { Rk._wp = Rk.m.position.clone(); continue; } const P = WPRO.rocket, g = WARP.gain * (Rk.hm ? .55 : 1); F.seg(Rk._wp, Rk.m.position, P.R * (Rk.hm ? .8 : 1), P.k * g, P.ky * g, 3, wcol(Rk.hm ? 0xff5ac8 : P.c));   /* a HEAT-SEEKER (hm, 05_props): a lighter, pinker trail -- four fly at once; its blast (R 1.55, power .7) reads as a smaller 'rocket' */ Rk._wp.copy(Rk.m.position); }
+    if (m !== 'MIX') for (const B of bullets) { if (!B.m) continue; if (!B._wp) { B._wp = B.m.position.clone(); B._wk = WPRO[weapon()] || WPRO.pistol; continue; } const P = B._wk, k = warpPow(B) * WARP.gain; F.seg(B._wp, B.m.position, P.R, P.k * k, P.ky * k, 3, bulCol(B)); B._wp.copy(B.m.position); }
+    if (m !== 'MIX') for (const Rk of rockets) { if (!Rk.m) continue; if (!Rk._wp) { Rk._wp = Rk.m.position.clone(); continue; } const P = WPRO.rocket, g = WARP.gain * (Rk.hm ? .55 : 1); F.seg(Rk._wp, Rk.m.position, P.R * (Rk.hm ? .8 : 1), P.k * g, P.ky * g, 3, wcol(Rk.hm ? 0xff5ac8 : P.c));   /* a HEAT-SEEKER (hm, 05_props): a lighter, pinker trail -- four fly at once; its blast (R 1.55, power .7) reads as a smaller 'rocket' */ Rk._wp.copy(Rk.m.position); }
     F.step(Math.min(dt, 1 / 30)); }
   WARP.ms = performance.now() - t0; WARP.msAvg += (WARP.ms - WARP.msAvg) * .05; }
 // ---- THE NEON BOARD (his: "see what it would look like with a glowing NEON GRID -- a little bit of transparency on the board we're standing on. Not
