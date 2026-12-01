@@ -3,6 +3,7 @@
 01_world
 02_mega
 02b_voxel
+02c_rapier
 03_fx
 03b_warp
 04_enemies

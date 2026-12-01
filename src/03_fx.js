@@ -15,6 +15,7 @@ function famDeb(fam) { if (!fam || fam === 'base') return null; if (FAMDEB[fam])
   const m = new THREE.InstancedMesh(fam.startsWith('crate') ? src.geometry : bevTag(new THREE.BoxGeometry(1, 1, 1)), src.material, 400); m.count = 0; m.castShadow = true; m.frustumCulled = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3).fill(1), 3); m.userData.n = 0; m.userData.k = fam.startsWith('crate') ? 1 / (CELL * .985) : 1; scene.add(m); return FAMDEB[fam] = m; }
 function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = null) {
+  if (RPH.on && size >= RPH.min && !GF.local) { const r = rphSpawn(x, y, z, vx, vy, vz, color, size, life, spin, fam); if (r) return r; } /* (build 383) PHYSICS: RAPIER -- a real rigid body (02c) */
   const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
     w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false, fm: famDeb(fam) };
   if (debris.length < MAXDEB) debris.push(d); else { const old = debris[debHead]; if (old && old.piled) pileAdd(old, -1); debris[debHead] = d; debHead = (debHead + 1) % MAXDEB; }
@@ -50,7 +51,7 @@ function debrisPush() {
   }
 }
 function updateDebris(dt) {
-  let n = 0;
+  let n = 0; rphStep(dt); /* (build 383) PHYSICS: RAPIER bodies step first (02c) */
   debrisPush();
   for (const f in FAMDEB) FAMDEB[f].userData.n = FAMDEB[f].userData.rn || 0; // (the rain already filled the front of each family mesh this frame)
   for (let idx = 0; idx < debris.length; idx++) {
@@ -77,6 +78,7 @@ function updateDebris(dt) {
   }
   // compact nulls occasionally
   if (debris.length > 64 && n < debris.length * .5) { const live = debris.filter(Boolean); debris.length = 0; debris.push(...live); debHead = 0; }
+  n = rphDraw(n); /* (build 383) the Rapier bodies draw in these same meshes (02c) */
   debMesh.count = n;
   debMesh.instanceMatrix.needsUpdate = true; if (debMesh.instanceColor) debMesh.instanceColor.needsUpdate = true;
   for (const f in FAMDEB) { const F = FAMDEB[f]; F.count = F.userData.n; F.instanceMatrix.needsUpdate = true; }
@@ -190,7 +192,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
     removeCell(c);
   }
   if (touched.size) { collapse(touched); markHit(touched); }
-  cellsDirty();
+  cellsDirty(); rphBlast(p, R, power); /* (build 383) PHYSICS: RAPIER -- the blast kicks the live bodies (02c) */
   // dirt kicked from the ground
   if (p.y < 1) for (let i = 0; i < 10; i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
 
