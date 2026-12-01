@@ -253,6 +253,6 @@ function gravRescue(P, dt) { if (GF.kind !== 'cube') return; const c = GF.cube.c
 // (build 291) A FRAME CHANGE ENDS EVERY FRAME-BOUND MOVE: the wall run keeps heights + face normals in her LOCAL frame (the floor she left, the run's
 // target height, the face it runs on, the kick's start); turned 90 deg under it they drove her velocity at the wrong axes -- the fling off the map.
 // Over an edge (a wrap) or a face hand-over in the air, any wall run / kick / vault / lip is ended and 'the floor she left' re-based.
-function gravFrameChanged(P, gndY) { if (P.wr) P.wr = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.wrGnd = null; P.wrUsed = null; P.gndY = gndY; }
+function gravFrameChanged(P, gndY) { if (P.wr) P.wr = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.wrGnd = null; P.wrUsed = null; P.wrNear = null; /* (build 294) the side-brush intent timer (07b) */ P.gndY = gndY; }
 window.GF = GF; window.gravSet = gravSet; // (debug) the field from the console: gravSet('cube', { c: new THREE.Vector3(...), h }, player.pos)
 window.gravDbg = { addCell: (...a) => addCell(...a), cellsDirty: () => cellsDirty(), get CZFR() { return CZFR; } }; // (build 291, debug) blocks from the console / the headless tests
