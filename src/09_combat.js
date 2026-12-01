@@ -228,7 +228,7 @@ const swordTip = new THREE.Object3D(), swordMid = new THREE.Object3D(), swordBas
 // so the mount is exact: root = S(her bone)^-1 * inverse(file joint world) inside her LeftForeArm. The ARM COVER is always on her; the BLADE
 // scales (and fades) from 0 to ARMS.size while a sword melee plays (ARMS.k eases: fast out, a little slower back in). Its tip / mid / base
 // points (measured off the blade mesh, children of the blade so they scale with it) drive the hit sweep, trail, hum and sparks.
-const ARMS = { gltf: null, mount: null, root: null, blade: null, k: 0, size: 1, out: 14, in: 7 };
+const ARMS = { gltf: null, mount: null, root: null, blade: null, k: 0, size: 1.35, out: 14, in: 7 }; /* (build 255, his: "make her arm saber a little longer or bigger"): size 1 -> 1.35, scaled from the blade's base; JAX.ARMS.size tunes it live */
 gltfLoader.load('./models/weapons/arm_saber.glb?v=' + BUILD, g => { ARMS.gltf = g; }, undefined, e => console.warn('arm saber', e));
 // WARM ON MOUNT (build 203, his: "when I swing my melee for the first time I think it's compiling a shader for the light sword, it hitches"):
 // the sabers mount AFTER the boot warm-up (warmAll) and stay hidden until a swing, so their programs compiled on the first swing. Now the
