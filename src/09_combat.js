@@ -540,6 +540,7 @@ const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(1, 0, 0);
 function jetFlex(dt, has) {
   const P = player, rec = RECS[charId]; jetMount(rec); if (!JETPK.root) return false;
   JETPK.root.visible = has && !selecting; if (!JETPK.root.visible) return true;
+  if (!JETPK.B.noz) JETPK.B.noz = jetNozzles(JETPK.root.children[0], JETPK.B); /* (build 348) the nozzle mouths, measured off the posed mesh the first time it shows (05g) */
   const on = JET.on ? 1 : 0; JETPK.k = damp(JETPK.k, on, 6, dt); const k = JETPK.k;
   JETPK.pulse.value = .8 + .2 * Math.sin(clock * 2.2) + k * .9;
   return true;
@@ -589,6 +590,7 @@ function jetSound(on, dt) { if (!AC) return;
   const t = AC.currentTime; jetSnd.g.gain.setTargetAtTime(on ? .8 : 0, t, on ? .04 : .12); jetSnd.bp.frequency.setTargetAtTime(on ? 2600 + Math.random() * 600 : 600, t, .05); jetSnd.src.playbackRate.setTargetAtTime(on ? 1 + Math.random() * .06 : .8, t, .05);
   if (on && !jetSnd.was) sfxSet('whoosh', .5, .7, .8); jetSnd.was = on; }
 function jetFlame(dt) {
+  if (JETPK.root && JETPK.root.visible && JETPK.B.noz && JETPK.B.noz.length) { jetNozFlame(JETPK.B.noz); return; } /* (build 348) out of the real nozzle mouths (05g) */
   if (JETPK.root && JETPK.root.visible && JETPK.B.tipL) { for (const [j, t] of [[JETPK.B.main_jet_l, JETPK.B.tipL], [JETPK.B.main_jet_r, JETPK.B.tipR]]) { if (!t) continue;
       t.getWorldPosition(_noz); const d = _noz.clone().sub(j.getWorldPosition(new THREE.Vector3())).normalize();
       puff(_noz, d.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.4, .4), 0, rand(-.4, .4))), rand(.1, .16), .14, .03, 0xffffff, 0x80ffd0, true, 1, 3); // the white-hot core

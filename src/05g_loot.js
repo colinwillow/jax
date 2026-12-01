@@ -310,6 +310,32 @@ function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel o
 function pickFlyDrop(D) { // a loot gun -> her hand, a power token -> her chest; lootTake applies it on arrival
   D.m.userData.body.rotation.set(0, 0, 0);
   pickFly(D.m, D.type === 'weapon' ? pfSock.hand : pfSock.chest, () => lootTake(D), D.type === 'weapon' ? { col: 0x40e8ff } : { T: PFL.Tsmall, h: 1.6, flips: 1, col: PWD[D.sub].c, shrink: .5 }); }
+// ---- THE JETPACK FLAME AT THE NOZZLES (build 348, his: "the fire for the jetpack doesn't come out of the tips. I put JOINTS where the ends of the
+// rockets are, and the flame comes out much wider than that"). jetpack.glb's joints: Armature > mixamorig_Spine2 > attach > main > main_jet_l / main_jet_r,
+// each with a child Joint_3 / Joint_3_1 (the rocket ends) and a wing (wing_l / wing_r, child Joint_5 / Joint_5_1 = the wing tips); main also holds Disc.
+// (measured the first time the pack shows, posed -- at mount her matrices were not current yet). The joints' local +Z runs down the rocket, out of the mouth. Joint_3 sits on the tube's OUTER edge though (~0.24 m out where the mouths are ~0.15 m,
+// and below them), so the flame came out wide + low. Now the mouth is MEASURED off the skinned mesh at mount: the vertices bound to each jet / its joint,
+// the slice furthest along the jet -> tip axis = the mouth; its centre + radius are stored in the jet bone's own frame, so every frame the flame starts at
+// the real mouth, points down the rocket's axis (main_jet -> Joint_3) and is sized to the mouth's diameter.
+function jetNozzles(sc, B) { const out = []; let sm = null; sc.traverse(o => { if (o.isSkinnedMesh && !sm) sm = o; }); if (!sm) return out;
+  try { sm.skeleton.update(); const pos = sm.geometry.attributes.position, SI = sm.geometry.attributes.skinIndex, SW = sm.geometry.attributes.skinWeight, bones = sm.skeleton.bones, V = THREE.Vector3;
+    for (const [jet, tip] of [[B.main_jet_l, B.tipL], [B.main_jet_r, B.tipR]]) { if (!jet || !tip) continue;
+      const ids = [bones.indexOf(jet), bones.indexOf(tip)], a = jet.getWorldPosition(new V()), d = tip.getWorldPosition(new V()).sub(a).normalize(), pts = [];
+      for (let i = 0; i < pos.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (ids.includes(SI.getComponent(i, k))) w += SW.getComponent(i, k); if (w < .5) continue;
+        pts.push(sm.getVertexPosition(i, new V()).applyMatrix4(sm.matrixWorld)); }
+      if (pts.length < 8) continue; let lo = 1e9, hi = -1e9; for (const p of pts) { const s = _pfB.copy(p).sub(a).dot(d); lo = Math.min(lo, s); hi = Math.max(hi, s); }
+      const band = Math.max(.006, (hi - lo) * .12), c = new V(); let n = 0; const rim = [];
+      for (const p of pts) if (_pfB.copy(p).sub(a).dot(d) > hi - band) { c.add(p); rim.push(p); n++; } c.divideScalar(n);
+      let r = 0; for (const p of rim) { _pfB.copy(p).sub(c); r = Math.max(r, _pfB.addScaledVector(d, -_pfB.dot(d)).length()); } r *= .9; /* the mouth's outer radius */
+      const inv = jet.matrixWorld.clone().invert(); out.push({ bone: jet, local: c.clone().applyMatrix4(inv), dir: d.clone().transformDirection(inv), r: Math.max(.02, r), name: jet.name });
+      console.log('[jet] nozzle', jet.name, 'mouth r', r.toFixed(3), 'm, from', pts.length, 'verts; Joint_3 was', tip.getWorldPosition(new V()).distanceTo(c).toFixed(3), 'm off'); } }
+  catch (e) { console.warn('jetNozzles', e); } return out; }
+const _jnP = new THREE.Vector3(), _jnD = new THREE.Vector3();
+function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld; _jnP.copy(N.local).applyMatrix4(M); _jnD.copy(N.dir).transformDirection(M); const r = N.r, k = r / .07;
+    puff(_jnP, _jnD.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.2, .2), rand(-.2, .2), rand(-.2, .2)).multiplyScalar(k)), rand(.08, .13), r * 1.6, r * .3, 0xffffff, 0x80ffd0, true, 1, 3); // the white-hot core, mouth-wide
+    { const q = _jnP.clone().addScaledVector(_jnD, r * 1.4); fireEmit(q.x, q.y, q.z, clamp(r * 4.5, .14, .45), _jnD.clone().multiplyScalar(rand(4, 7))); } // the flipbook flame
+    if (Math.random() < .4) spark(_jnP, _jnD.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-.6, .6), rand(-.6, .6), rand(-.6, .6))), rand(.2, .35), rand(.08, .14), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
+    if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 3), _jnD.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), r * 2.5, .7, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } }
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
@@ -322,7 +348,7 @@ setTimeout(() => {
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
-  PFL, pickFly, pfSock, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
