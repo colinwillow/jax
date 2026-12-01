@@ -12,7 +12,7 @@ invBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagat
 function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); invBtn.style.display = m === 'orbit' ? '' : 'none'; try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
 setCtrl(CTRL.mode); setInv(CTRL.inv);
 ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
-const CAMDROP = { rate: 1.4, lag: 1.1, fast: -9, look: 2.2, in: 6, back: 3 };
+const CAMDROP = { rate: 1.4, lag: 1.1, fast: -19, high: 6, ease: 1.2, look: 2.2, in: 6, back: 3 };
 const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
 // yaw, so the sticks still mean the same directions on screen
@@ -394,10 +394,17 @@ function update(dt) {
   // (his: "when you use the jetpack or you're really high up and do the SLAM down, the camera lags the slam, so your character goes OFF SCREEN ... the character
   // needs to be ON SCREEN"): the look height follows FASTER the faster she drops, and never trails her by more than CAMDROP.lag m; while she drops
   // fast (a slam, a long fall) the view also pitches down toward the impact (CAMDROP.look), eased back after landing. All in her frame (the cube too).
-  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
+  // (his, build 380: "When you jump and double jump, at the end of the fall ... she seems to SPEED UP -- it's a camera effect ... If anything the camera should
+  // SLOW DOWN as you get close to the ground"): the drop camera is only for a BIG drop -- the slam, or a fall from CAMDROP.high m+ above the ground under
+  // her, or faster than CAMDROP.fast m/s; a jump / double jump keeps the old gentle follow. And it EASES OUT over the last CAMDROP.ease m above the ground
+  // (no jolt into the landing).
+  { const hg = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)); if (P.grounded) P.dropPeak = 0; else P.dropPeak = Math.max(P.dropPeak || 0, hg);
+    P.bigDrop = !P.grounded && (!!P.slam || P.dropPeak >= CAMDROP.high || P.vel.y < CAMDROP.fast); P.dropEase = clamp(hg / CAMDROP.ease, 0, 1); }
+  const dropK = P.bigDrop ? P.dropEase : 0;
+  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + CAM.look, P.pos.z + lead.z), dt); /* = camLook outside the layer */
-  camL.y = clamp(camL.y, P.pos.y + CAM.look - CAMDROP.lag, P.pos.y + CAM.look + CAMDROP.lag);
-  P.camDrop = damp(P.camDrop || 0, !P.grounded && (P.slam || P.vel.y < CAMDROP.fast) ? 1 : 0, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
+  if (P.bigDrop) camL.y = Math.min(camL.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* a big drop: never trails her by more than CAMDROP.lag (relaxed near the ground) */
+  P.camDrop = damp(P.camDrop || 0, dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
   // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
