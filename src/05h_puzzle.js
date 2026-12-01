@@ -12,9 +12,10 @@
 //   BEACON  each puzzle's lamp post at its start: dark until it is solved, then a light + a beam you can see from the other faces.
 // SOLVED (the row's win()): the beacon lights, a jingle, a short camera CUT-AWAY to what opened (Mario style) -- no text.
 // Debug: JAX.puzzle.reset(n), .solve(n), .info(), .go(n) (put her at its start).
-const PZ = { sb: /[?&]sb=puzzles\b/.test(location.search), built: false, live: [], cut: null, entered: false, g: 28 * .6, push: .14, slide: .26, tumble: .5, boxHits: 3 };
+const PZ = { sb: /[?&]sb=puzzles\b/.test(location.search), built: false, live: [], cut: null, entered: false, g: 28 * .6, push: .07, slide: .18, tumble: .45, boxHits: 2, /* (his: Metroid, not Zelda -- fast + shot-first) a pistol shove = 2 hits, a heavy shot / blast = 1 */
+  KEYC: { explosive: 0xff8a1a, pierce: 0xb48cff, power: 0xff3048 } }; /* ONE COLOUR = ONE KEY: the loot session's power-up colours (05g PWD) */
 if (PZ.sb) { CEN.count = 0; CZ.flyers = 0; } /* the sandbox is calm: no wandering centipedes / flyers (puzzle 2 brings its own) */
-const _pzA = new THREE.Vector3(), _pzB = new THREE.Vector3(), _pzC = new THREE.Vector3(), _pzD = new THREE.Vector3(), _pzQ = new THREE.Quaternion(), _pzQ2 = new THREE.Quaternion();
+const _pzCol = new THREE.Color(), _pzA = new THREE.Vector3(), _pzB = new THREE.Vector3(), _pzC = new THREE.Vector3(), _pzD = new THREE.Vector3(), _pzQ = new THREE.Quaternion(), _pzQ2 = new THREE.Quaternion();
 const PZAX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(a => new THREE.Vector3(...a));
 // ---- face coords: (x, z) metres across face f from its centre, y metres up off it (CZFR: x = tx, up = n, z = tz)
 function pzW(f, x, z, y = 0, out = new THREE.Vector3()) { return czWorld(CZFR[f], x, y, z, out); }
@@ -36,6 +37,12 @@ const PZM = {
   edge: new THREE.LineBasicMaterial({ color: new THREE.Color(.5, 2.2, 2.4), toneMapped: false }),
   hazard: new THREE.MeshBasicMaterial({ color: new THREE.Color(.55, .03, .18), toneMapped: false }),
   hazLine: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .2, .9), toneMapped: false }),
+  vault: new THREE.MeshStandardMaterial({ color: 0x3e3a4a, roughness: .5, metalness: .7 }),
+  crack: new THREE.MeshStandardMaterial({ color: 0x8a8494, roughness: .85, metalness: .1, map: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+    g.fillStyle = '#77727e'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .08})`; g.fillRect(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 20, 4 + Math.random() * 20); }
+    g.strokeStyle = 'rgba(20,16,24,.85)'; g.lineWidth = 2.2; for (let c = 0; c < 5; c++) { let x = 128 + (Math.random() - .5) * 60, y = 128 + (Math.random() - .5) * 60; g.beginPath(); g.moveTo(x, y);
+      const a0 = Math.random() * 6.28; for (let k = 0; k < 7; k++) { const a = a0 + (Math.random() - .5) * 1.2; x += Math.cos(a) * 18; y += Math.sin(a) * 18; g.lineTo(x, y); } g.stroke(); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })() }),
   beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.6, 1.4), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }),
 };
 const PZG = {
@@ -74,6 +81,13 @@ const PZDEF = [
       { t: 'bridge', id: 'br', f: 2, from: [9, -13.5], to: [-9, -13.5], w: 1.4, y: 1, in: 'pl' }],
     wires: [{ from: 'pl', pts: [[2, 10.5, -13.5, 1], [2, 9.3, -13.5, 1]] }],
     win: S => S.pl.on },
+  { n: 3, name: 'KEYS', start: { f: 2, at: [-17.5, 10], look: [1, 0, 0] }, cut: 'v2',
+    /* METROID, light + shot-first: a CRACKED block hides an EXPLOSIVE token -> the ORANGE door (explosive opens it: the token's rounds, a rocket,
+       a grenade) holds a PIERCE token -> the VIOLET door (pierce only) holds the gem. One colour = one key, the loot power-ups' own colours. */
+    pieces: [{ t: 'beacon', f: 2, at: [-17.5, 13.5] }, { t: 'crack', f: 2, at: [-12, 10], s: 2, hp: 4, gives: ['power', 'explosive'] },
+      { t: 'vault', id: 'v1', f: 2, at: [-4, 10], key: 'explosive', door: '-x', gives: ['power', 'pierce'] },
+      { t: 'vault', id: 'v2', f: 2, at: [5, 10], key: 'pierce', door: '-x' }, { t: 'gem', f: 2, at: [5, 10], y: 1.1 }],
+    win: S => S.v2.open },
 ];
 // ---- build: once, the first buildLevel in the cube zone (the meshes live in PZ.root; puzzles that use real cells add them every buildLevel)
 function puzzleBuild() {
@@ -122,6 +136,18 @@ function pzPiece(S, d) {
     p.goalFn = (C, at) => { if (C.pzLeg === undefined) C.pzLeg = at.distanceTo(ends[0]) > at.distanceTo(ends[1]) ? 0 : 1; if (at.distanceTo(ends[C.pzLeg]) < 2.2) C.pzLeg ^= 1; return ends[C.pzLeg]; };
     /* THE FENCE: every voxel column outside the stage's footprint is solid to this centipede (walls it turns at; no invisible ceiling to crawl on) */
     p.fenceFn = v => { const o = _pzD.set(v.x + .5 - CZ.c.x, v.y + .5 - CZ.c.y, v.z + .5 - CZ.c.z), x = o.dot(F.tx), z = o.dot(F.tz); return !(x > x0 && x < x1 && z > z0 && z < z1); }; }
+  else if (d.t === 'vault') { const r = d.r || 1.3, H = d.h || 2.8, t = .2, side = d.door || '-x'; p.g = pzGroup(d.f, d.at[0], d.at[1]); p.col = new THREE.Color(PZ.KEYC[d.key]);
+    p.open = false; p.flash = 0; p.clinkT = 0; p.slide = 0; p.H = H; p.cols = [];
+    const W = { '-x': [-r - t, 0, -r - t, -r, H, r + t], '+x': [r, 0, -r - t, r + t, H, r + t], '-z': [-r, 0, -r - t, r, H, -r], '+z': [-r, 0, r, r, H, r + t] };
+    for (const sd in W) if (sd !== side) { const c = pzAabb(d.f, d.at[0], d.at[1], W[sd]); STATIC.push(c); p.cols.push(c); pzBoxMesh(c, PZM.vault); }
+    { const c = pzAabb(d.f, d.at[0], d.at[1], [-r - t, H, -r - t, r + t, H + .25, r + t]); STATIC.push(c); p.cols.push(c); pzBoxMesh(c, PZM.vault); }
+    p.doorCol = pzAabb(d.f, d.at[0], d.at[1], W[side]); STATIC.push(p.doorCol);
+    p.doorMat = new THREE.MeshBasicMaterial({ color: p.col.clone().multiplyScalar(1.3), toneMapped: false }); p.door = pzBoxMesh(p.doorCol, p.doorMat); p.door0 = p.door.position.clone();
+    p.frame = new THREE.LineSegments(PZG.edges, PZM.edge); p.frame.position.copy(p.door.position); p.frame.scale.copy(p.door.scale).multiplyScalar(1.02); PZ.root.add(p.frame);
+    /* the key's own token shape on the hatch (05g PWD parts), so the lock reads as "the thing that opens it" */
+    p.emb = new THREE.Group(); const D = PWD[d.key]; for (const [geo, x, y, z, rx, ry, rz] of D.parts) { const me = new THREE.Mesh(PWGEO[geo], PWMAT[d.key]); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.emb.add(me); }
+    const out = { '-x': [-1, 0], '+x': [1, 0], '-z': [0, -1], '+z': [0, 1] }[side]; p.emb.scale.setScalar(2.2); p.emb.position.copy(pzW(d.f, d.at[0] + out[0] * (r + t + .35), d.at[1] + out[1] * (r + t + .35), H * .55)); PZ.root.add(p.emb); p.emb0 = p.emb.position.clone(); }
+  else if (d.t === 'crack') { const h = d.s || 2; p.st = pzAabb(d.f, d.at[0], d.at[1], [-h / 2, 0, -h / 2, h / 2, h, h / 2]); STATIC.push(p.st); p.g = pzBoxMesh(p.st, PZM.crack); p.hp0 = p.hp = d.hp || 4; p.broken = false; p.flash = 0; }
   else if (d.t === 'gem') { p.g = pzGroup(d.f, d.at[0], d.at[1], d.y || 1.1); p.gem = pzMesh(PZG.gem, PZM.gold, p.g, false); p.taken = false; }
   else if (d.t === 'bridge') { p.g = pzGroup(d.f, d.from[0], d.from[1], d.y); const dx = d.to[0] - d.from[0], dz = d.to[1] - d.from[1]; p.len = Math.hypot(dx, dz); p.g.rotateY(Math.atan2(dx, dz)); p.ext = 0;
     p.slab = new THREE.Group(); p.g.add(p.slab); const sm = pzMesh(PZG.unit, PZM.metal, p.slab); sm.scale.set(d.w, .16, 1); sm.position.set(0, -.08, .5);
@@ -133,6 +159,7 @@ function pzPiece(S, d) {
 function pzCells(d) { for (const [i0, k0, w, dd, h] of d.boxes) { const sid = nextSid++;
   for (let i = i0; i < i0 + w; i++) for (let k = k0; k < k0 + dd; k++) for (let j = 0; j < h; j++) { const v = pzVox(d.f, i, k, j), fam = j === h - 1 && d.top ? d.top : d.fam;
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) { const ci = v.x * 2 + a, cj = v.y * 2 + b, ck = v.z * 2 + c; addCell(ci, cj, ck, FAMCOL[fam] ?? 0x56525e, sid, fam); const cl = cells.get(key(ci, cj, ck)); if (cl) cl.anchored = true; } } } }
+function pzBoxMesh(c, mat) { const m = new THREE.Mesh(PZG.unit, mat); m.position.addVectors(c.min, c.max).multiplyScalar(.5); m.scale.subVectors(c.max, c.min); m.castShadow = m.receiveShadow = true; PZ.root.add(m); return m; }
 function pzAabb(f, x, z, a) { const F = CZFR[f], mn = new THREE.Vector3(Infinity, Infinity, Infinity), mx = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
   for (const X of [a[0], a[3]]) for (const Y of [a[1], a[4]]) for (const Z of [a[2], a[5]]) { pzW(f, x + X, z + Z, Y, _pzA); mn.min(_pzA); mx.max(_pzA); }
   return { min: mn, max: mx, m: null, pz: 1 }; }
@@ -229,6 +256,10 @@ function pzTick(S, dt) {
         if (o.dot(F.n) - CZ.h > p.box[4] + 2.5) { for (const sg of C.segs) { sg.G.alive = false; const i = golems.indexOf(sg.G); if (i >= 0) golems.splice(i, 1); } C.segs.length = 0; C.alive = false; } }
       for (let i = centis.length - 1; i >= 0; i--) if (centis[i].fence === p.fenceFn && !centis[i].segs.length) centis.splice(i, 1); /* no arcade lane-reverse mid-tube: it turns at the ends */
       if (!live) { p.wait += dt; if (p.wait > 2.5) { p.wait = 0; const C = spawnCentipede(pzC(p.at), p.n, p.dir.clone()); if (C) { C.fence = p.fenceFn; C.goal = p.goalFn; } } } else p.wait = 0; }
+    else if (p.t === 'vault') { p.clinkT = Math.max(0, p.clinkT - dt); p.flash = Math.max(0, p.flash - dt * 5); p.doorMat.color.copy(p.col).multiplyScalar(1.3).lerp(_pzCol.setRGB(3, 3, 3), p.flash);
+      p.emb.rotation.y += dt * 1.6; p.slide = Math.max(0, Math.min(1, p.slide + (p.open ? 1 : -1) * dt / .6)); const e = p.slide * p.slide * (3 - 2 * p.slide), n = CZFR[p.f].n;
+      p.door.position.copy(p.door0).addScaledVector(n, -(p.H + .1) * e); p.frame.position.copy(p.door.position); p.emb.position.copy(p.emb0).addScaledVector(n, -(p.H + .5) * e); }
+    else if (p.t === 'crack' && !p.broken) { p.flash = Math.max(0, p.flash - dt * 6); p.g.scale.copy(p.st.max).sub(p.st.min).multiplyScalar(1 + .03 * p.flash); }
     else if (p.t === 'gem') { if (!p.taken) { p.gem.rotation.y += dt * 2; p.gem.position.y = Math.sin(S.t * 2.2) * .1;
       if (p.gem.getWorldPosition(_pzA).distanceTo(_pzB.copy(P.pos).addScaledVector(gravUp(P.pos, _pzC), .9)) < 1.2) pzTake(S, p); } }
     else if (p.t === 'bridge') { const want = pzIn(S, p.in) ? 1 : 0; if (want && p.ext === 0) sfxSet('rumble', .5, 1.1, 1.2); p.ext = Math.max(0, Math.min(1, p.ext + (want ? 1 : -1) * dt / 1.4));
@@ -267,12 +298,36 @@ function pzSolve(S) { S.solved = true; S.solvedAt = S.t;
 function pzCutTick(dt) { const C = PZ.cut; if (!C) return; C.t += dt; if (C.t >= C.dur) { PZ.cut = null; return; } if (C.t < 0) return;
   camera.position.copy(C.pos).addScaledVector(_pzA.subVectors(C.pos, C.look).normalize(), -.6 * Math.min(1, C.t / C.dur)); camera.up.copy(C.up); camera.lookAt(C.look); camera.updateMatrixWorld(); }
 // ---- shots: a switch lights; a box takes PZ.boxHits shots and pops back home (the way out of a stuck box)
-function puzzleShot(p) { if (!PZ.built) return false;
+function puzzleShot(p, dir, dmg = 1) { if (!PZ.built) return false;
+  const heavy = dmg >= 2 || !!(PW.on.power || PW.on.explosive), key = PW.on.explosive ? 'explosive' : PW.on.pierce ? 'pierce' : PW.on.power ? 'power' : null;
   for (const S of PZ.live) for (const q of S.list) {
     if (q.t === 'switch' && q.head.getWorldPosition(_pzA).distanceTo(p) < .9) { pzHit(S, q); return true; }
+    if (q.t === 'beacon' && q.lamp.getWorldPosition(_pzA).distanceTo(p) < .6) { for (const B of S.boxes) if (!B.v.equals(B.home.v)) pzBoxHome(B, true); return true; } /* shoot a puzzle's lamp: its boxes come home */
     if (q.t === 'box' && !q.anim && Math.abs(p.x - q.g.position.x) < .62 && Math.abs(p.y - q.g.position.y) < .62 && Math.abs(p.z - q.g.position.z) < .62) {
-      q.land = 0; q.squash = .06; if (++q.hits >= PZ.boxHits && !q.v.equals(q.home.v)) pzBoxHome(q, true); return true; } }
+      q.land = 0; q.squash = .08; q.hits += heavy ? PZ.boxHits : 1; if (q.hits >= PZ.boxHits && dir) { q.hits = 0; pzShove(q, dir); } return true; }
+    if (q.t === 'vault' && !q.open && pzIn3(p, q.doorCol, .15)) { pzKey(S, q, key); return true; }
+    if (q.t === 'crack' && !q.broken && pzIn3(p, q.st, .12)) { pzCrack(S, q, heavy ? 2 : 1, p); return true; } }
   return false; }
+// a BLAST (rockets, grenades, explosive rounds; 03_fx explode): boxes knocked a cell away, explosive doors open, cracks break
+function puzzleBlast(p, R) { if (!PZ.built) return;
+  for (const S of PZ.live) for (const q of S.list) {
+    if (q.t === 'box' && !q.anim && q.g.position.distanceTo(p) < R + 1) pzShove(q, _pzB.subVectors(q.g.position, p));
+    if (q.t === 'vault' && !q.open && pzIn3(p, q.doorCol, R + .3)) pzKey(S, q, 'explosive');
+    if (q.t === 'crack' && !q.broken && pzIn3(p, q.st, R + .3)) pzCrack(S, q, 99, p); } }
+const pzIn3 = (p, c, m) => p.x > c.min.x - m && p.x < c.max.x + m && p.y > c.min.y - m && p.y < c.max.y + m && p.z > c.min.z - m && p.z < c.max.z + m;
+// a shove from a shot / blast: one cell along the push's strongest direction across the box's face
+function pzShove(B, dir) { let best = null, bv = .2; for (const d of PZAX) { if (Math.abs(d.dot(B.u)) > .5) continue; const v = d.dot(dir); if (v > bv) { bv = v; best = d; } } if (best && B.cd <= 0) pzPush(B, best); }
+// a KEYED DOOR hit: the right key opens it for good; anything else clinks off (a white flash on the hatch)
+function pzKey(S, q, key) { if (key !== q.key) { if (q.clinkT > 0) return; q.clinkT = .25; q.flash = 1; sfxSet('imp_metal', .45, 1.5, 1.7); return; }
+  q.open = true; q.on = true; sfxSet('boom', .45, 1.3, 1.5); sfxSet('rumble', .5, 1.2, 1.3); const i = STATIC.indexOf(q.doorCol); if (i >= 0) STATIC.splice(i, 1);
+  const c = q.door.getWorldPosition(new THREE.Vector3()); for (let k = 0; k < 24; k++) puff(c.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, 6)), rand(.3, .55), .1, .03, 0xffffff, q.col.getHex(), true, 1, 1.5);
+  if (q.gives) setTimeout(() => { const D = lootDrop(q.gives[0], pzW(q.f, q.at[0], q.at[1], .3), q.gives[1]); if (D) D.v.set(0, 3.5, 0); }, 450); }
+function pzCrack(S, q, n, p) { q.hp -= n; q.flash = 1; sfxSet('imp_rock', .45, .8 + q.hp * .1, .9 + q.hp * .1);
+  for (let k = 0; k < 5; k++) puff(p.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(1, 3)), rand(.3, .6), .1, .3, 0x9a9088, 0x4a4540, false, .8, 2);
+  if (q.hp > 0) return; q.broken = true; q.g.visible = false; const i = STATIC.indexOf(q.st); if (i >= 0) STATIC.splice(i, 1);
+  const c = q.g.getWorldPosition(new THREE.Vector3()); sfxSet('crash', .55, .9, 1.05); shake = Math.max(shake, .15);
+  for (let k = 0; k < 26; k++) puff(c.clone().add(_pzA.set(rand(-.8, .8), rand(-.8, .8), rand(-.8, .8))), new THREE.Vector3(rand(-4, 4), rand(1, 6), rand(-4, 4)), rand(.6, 1.1), .25, .5, 0x8a8478, 0x3a3630, false, .9, 2.5, -6);
+  if (q.gives) { const D = lootDrop(q.gives[0], c, q.gives[1]); if (D) D.v.set(rand(-1, 1), 4, rand(-1, 1)); } }
 // ---- per frame, WORLD space (after gravOut; 10_update)
 function puzzleTick(dt) { if (!PZ.built || selecting) return;
   if (PZ.sb && !PZ.entered && GF.kind === 'cube') { PZ.entered = true; pzGo(1); }
@@ -285,15 +340,18 @@ function pzGo(n) { const S = PZ.live.find(S => S.D.n === n); if (!S) return; con
 function pzReset(S) { S.solved = false; PZ.cut = null;
   for (const p of S.list) { if (p.t === 'box') pzBoxHome(p, false); if (p.t === 'switch') { p.on = false; p.r1.material = p.r2.material = p.core.material = PZM.off; }
     if ((p.t === 'cage' || p.t === 'gem') && p.gem) { p.taken = false; p.gem.visible = true; } if (p.t === 'timer') p.last = -99; if (p.t === 'plate') p.on = false;
+    if (p.t === 'vault' && p.open) { p.open = p.on = false; if (STATIC.indexOf(p.doorCol) < 0) STATIC.push(p.doorCol); }
+    if (p.t === 'crack' && p.broken) { p.broken = false; p.hp = p.hp0; p.g.visible = true; STATIC.push(p.st); }
     if (p.t === 'hazard') { const [x0, z0, x1, z1] = p.at, F = CZFR[p.f], gone = []; /* the stones she made go: the trench is empty again */
       for (const cl of cells.values()) { const o = _pzA.set((cl.i + .5) * CELL, (cl.j + .5) * CELL, (cl.k + .5) * CELL).sub(CZ.c), x = o.dot(F.tx), z = o.dot(F.tz), hy = o.dot(F.n) - CZ.h; if (hy > 0 && hy < 1.5 && x > x0 && x < x1 && z > z0 && z < z1) gone.push(cl); }
       for (const cl of gone) removeCell(cl); } } }
 setTimeout(() => { if (!window.JAX) return; window.JAX.puzzle = { PZ, PZDEF,
   reset(n = 1) { const S = PZ.live.find(S => S.D.n === n); if (S) { pzReset(S); pzGo(n); } },
   solve(n = 1) { const S = PZ.live.find(S => S.D.n === n); if (!S) return; for (const B of S.boxes) if (B.goal) { const T = S.by[B.goal]; B.anim = null; B.v.copy(T.v); B.u.copy(T.u); pzBoxPose(B); pzThud(B, 1); }
-    for (const p of S.list) if (p.t === 'switch' && p.goal !== false) pzHit(S, p); for (const p of S.list) if (p.t === 'plate' && p.latch) p.on = true; },
+    for (const p of S.list) if (p.t === 'switch' && p.goal !== false) pzHit(S, p); for (const p of S.list) if (p.t === 'plate' && p.latch) p.on = true; for (const p of S.list) if (p.t === 'vault' && !p.open) pzKey(S, p, p.key); },
+  shot: (p, d, dmg = 1) => puzzleShot(new THREE.Vector3(...p), new THREE.Vector3(...d), dmg), blast: (p, R = 2) => explode(new THREE.Vector3(...p), R), /* (debug) a hit / a blast at a point */
   go: n => pzGo(n || 1),
   stone() { const S = PZ.live.find(S => S.D.n === 2), hz = S && S.list.find(p => p.t === 'hazard'); if (!hz) return 0; const F = CZFR[hz.f]; /* (debug) kill one centipede segment that is down in the trench */
     for (const C of centis) if (C.fence) for (const sg of C.segs) { const o = _pzA.copy(sg.pos).sub(CZ.c), x = o.dot(F.tx), z = o.dot(F.tz), hy = o.dot(F.n) - CZ.h;
       if (hy < 1 && x > hz.at[0] + .5 && x < hz.at[2] - .5 && z > hz.at[1] && z < hz.at[3]) { centiKill(sg, new THREE.Vector3(), sg.pos.clone()); return 1; } } return 0; }, push(n = 1, dir) { const S = PZ.live.find(S => S.D.n === n); const B = S && S.boxes[0]; if (B && !B.anim) pzPush(B, new THREE.Vector3(...dir)); },
-  info: () => PZ.live.map(S => ({ n: S.D.n, name: S.D.name, solved: S.solved, pieces: S.list.map(p => p.t + (p.id ? ':' + p.id : '') + (p.t === 'box' ? ' ' + p.v.toArray().join(',') + ' up ' + p.u.toArray().join(',') + (p.anim ? ' ' + p.anim.k : '') : p.t === 'cage' ? ' open ' + p.open.toFixed(2) + (p.gem ? ' gem ' + (p.taken ? 'taken' : 'here') : '') : ' ' + (p.on ? 'ON' : 'off'))) })) }; }, 0);
+  info: () => PZ.live.map(S => ({ n: S.D.n, name: S.D.name, solved: S.solved, pieces: S.list.map(p => p.t + (p.id ? ':' + p.id : '') + (p.t === 'box' ? ' ' + p.v.toArray().join(',') + ' up ' + p.u.toArray().join(',') + (p.anim ? ' ' + p.anim.k : '') : p.t === 'vault' ? (p.open ? ' OPEN' : ' shut') : p.t === 'crack' ? (p.broken ? ' broken' : ' hp ' + p.hp) : p.t === 'cage' ? ' open ' + p.open.toFixed(2) + (p.gem ? ' gem ' + (p.taken ? 'taken' : 'here') : '') : ' ' + (p.on ? 'ON' : 'off'))) })) }; }, 0);

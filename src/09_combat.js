@@ -1027,7 +1027,7 @@ function cellSurf(cl) { // the surface a block sounds like: neon / crate / gold 
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (kasaShot(p)) return 'barrel';
   if (flyerShot(p)) return 'robot'; // (build 206) a flyer's bomb, held or dropped
-  if (puzzleShot(p)) return 'block_metal'; /* the puzzle kit: switches, boxes (05h) */
+  if (puzzleShot(p, dir, dmg)) return 'block_metal'; /* the puzzle kit: switches, boxes (05h) */
   if (cubeShot(p)) return 'block_metal'; // (build 229) a cube planet switch (05e)
   if (centiShot(p, dmg)) return 'block_metal'; /* (build 251) a centipede's block, before the enemies round it (05f) */
   { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
