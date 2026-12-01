@@ -32,8 +32,8 @@ function overlaps(minx, miny, minz, maxx, maxy, maxz, out) {
 }
 const OV = [];
 const box = p => [p.x - HALF, p.y, p.z - HALF, p.x + HALF, p.y + HEIGHT, p.z + HALF];
-function moveAxis(ax, d) {
-  const p = player.pos;
+function moveAxis(ax, d, P = player) { /* (BOTS, 12_bots) any body: the player by default, a bot's body too */
+  const p = P.pos;
   p[ax] += d;
   const b = box(p); overlaps(...b, OV);
   if (!OV.length) return false;
@@ -43,7 +43,7 @@ function moveAxis(ax, d) {
     if (top - p.y <= STEP && top - p.y > 0) {
       const y0 = p.y; p.y = top + 1e-3;
       overlaps(...box(p), OV);
-      if (!OV.length) { player.grounded = true; return false; }
+      if (!OV.length) { P.grounded = true; return false; }
       p.y = y0; overlaps(...box(p), OV);
     }
     for (let o = 0; o < OV.length; o += 6) {
