@@ -245,7 +245,7 @@ function update(dt) {
   if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
     P.fireCd = GN.cd; P.recoil = GN.kick;
     tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
-    gobj.updateMatrixWorld(true); muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld);
+    gobj.updateMatrixWorld(true); muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld); safeMuzzle(muzzle, dir); /* never from a gun mid-draw / twirl */
     // the flash rides the gun that fired (its barrel runs along -X in the joint frame, like the pistol's)
     if (gobj !== pistolL && muzzleFlash.parent !== gobj) gobj.add(muzzleFlash); /* the left dual gun keeps its own flash */
     if (isPis()) muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
@@ -255,11 +255,11 @@ function update(dt) {
     if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
     { const keepR = flashT; fireBullet(muzzle, dir, GN); if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
     if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
-  } else if (input.firing && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) { homingFire(P); /* (09) a volley of heat-seekers */
-  } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model) {
+  } else if (input.firing && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (a press mid-draw waits for it: the trigger is held) */ homingFire(P); /* (09) a volley of heat-seekers */
+  } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
     P.fireCd = .42; P.recoil = 1;
     tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
-    launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld);
+    launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld); safeMuzzle(muzzle, dir); /* (his: "shoots at the ground" when fired mid-draw) */
     if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else aimY(muzzle, dir); // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
     fireRocket(muzzle, dir);
     P.vel.addScaledVector(dir, -1.5);

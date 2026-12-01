@@ -815,6 +815,15 @@ function wSolid(p) { const l = GF.local; GF.local = false; try {
 const _ls = new THREE.Vector3();
 function losClear(a, b) { const d = a.distanceTo(b) - ASSIST.near; for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
 function rayHitD(a, dir, maxD) { for (let t = .3; t < maxD; t += ASSIST.step) { _ls.copy(a).addScaledVector(dir, t); if (wSolid(_ls)) return t; } return Infinity; }
+// A SANE MUZZLE (his: "when I take out the rocket launcher and shoot it really fast, it shoots at the ground ... maybe because I'm shooting before it's
+// positioned right"): a gun mid-draw / mid-flourish / mid-heft can sit anywhere, so its muzzle point is only trusted when it is near her shooting
+// shoulder and IN FRONT of her along the aim; otherwise the shot leaves from a point in front of that shoulder. The DIRECTION is never the weapon's
+// pose -- the callers aim from this point at the crosshair's target (or level + the assist on touch). Works in her frame off the flat world (gravPt).
+const MUZ = { up: 1.4, side: .22, far: .9, out: .45 };
+function safeMuzzle(m, dir) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+  const base = gravPt(new THREE.Vector3(P.pos.x - fz * MUZ.side, P.pos.y + MUZ.up, P.pos.z + fx * MUZ.side)).clone(); /* her right = (-fz, 0, fx) */
+  const d = TPS.on && TPS.tgt ? new THREE.Vector3().subVectors(gravPt(TPS.tgt.clone()), base).normalize() : dir.clone().normalize();
+  const off = _ls.subVectors(m, base); if (off.length() > MUZ.far || off.dot(d) < -.05) m.copy(base).addScaledVector(d, MUZ.out); return m; }
 function aimY(from, dir) {
   if (GF.local) { const lf = gfL(from, new THREE.Vector3()), ld = dir.clone().applyQuaternion(_gqi.copy(GF.Qd).invert()); aimYL(lf, ld); dir.copy(ld).applyQuaternion(GF.Qd); return; } // (build 238) her frame
   const P = player; let best = null, bd = Infinity;
@@ -1156,7 +1165,7 @@ function homingFire(P) { P.fireCd = HOMING.cd; P.recoil = 1; tpsSnap(P); lootSho
   for (let i = 0; i < HOMING.n; i++) HOMING.queue.push({ t: i * HOMING.gap, i, tgt: T.length ? T[i % T.length] : null }); sfxLaunch(); }
 function homingTick(dt) { const P = player;
   for (let q = HOMING.queue.length - 1; q >= 0; q--) { const Q = HOMING.queue[q]; Q.t -= dt; if (Q.t > 0) continue; HOMING.queue.splice(q, 1); if (!launcher.visible) continue;
-    launcher.updateMatrixWorld(true); const from = new THREE.Vector3(0, .17, .45).applyMatrix4(launcher.matrixWorld); /* the launcher hangs in the WORLD (under GFROOT's last view) */
+    launcher.updateMatrixWorld(true); const from = safeMuzzle(new THREE.Vector3(0, .17, .45).applyMatrix4(launcher.matrixWorld), gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)))); /* the launcher hangs in the WORLD (under GFROOT's last view) */
     const o = new THREE.Vector3(), fw = new THREE.Vector3(); homingAimLine(P, o, fw); const up = homingUp(from).clone();
     const side = new THREE.Vector3().crossVectors(fw, up); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); const a = (Q.i / HOMING.n) * Math.PI * 2 + .4;
     const dir = fw.clone().addScaledVector(side, Math.cos(a) * HOMING.spread).addScaledVector(up, .13 + Math.sin(a) * HOMING.spread * .6).normalize(); /* down the aim line, a small fan */
