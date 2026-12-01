@@ -14,8 +14,9 @@ import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clust
 import { buildSlice, SLICE } from './slice_arch.js?v=232';
 
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
+const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
 const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0'; } catch (e) { return true; } })() };
-const BUILD = 282; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 283; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene

@@ -431,10 +431,10 @@ function update(dt) {
   updateGrenades(dt);
   updateJet(dt);
   updateRebuild(dt);
-  updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateFlyers(dt); updateGreens(dt); updateSky(dt); portalTick(dt); craneTick(dt); hiveTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
+  if (ENEMY.on) { updateGolems(dt); updateRobots(dt); updateKasas(dt); updateWasps(dt); updateFlyers(dt); } else enemyHide(); /* ENEMIES OFF: frozen + hidden */ updateGreens(dt); updateSky(dt); portalTick(dt); craneTick(dt); if (ENEMY.on) hiveTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
-  cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
+  cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ if (ENEMY.on) updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
   updateChunks();
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
@@ -687,3 +687,15 @@ Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFl
     const fill = () => { if (GOD.on && typeof AMMO !== 'undefined') { for (const g in AMMO) AMMO[g] = Math.max(AMMO[g], AMMO_MAX[g]); try { ammoHud(); } catch (e) {} } };
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GOD.on = !GOD.on; try { localStorage.setItem('jax.god', GOD.on ? '1' : '0'); } catch (e) {} lbl(); fill(); });
     setTimeout(fill, 0); } }
+
+// ENEMIES ON / OFF (his: "a little toggle to turn enemies on and off -- they're going berserk while I debug; it'd help diagnose draw calls and
+// shaders too"): OFF freezes every enemy (no AI, no shots, no hive spawning) and hides their bodies; the centipede uses its own switch's hide.
+// ON shows them again where they stood. Remembered on the phone (jax.enemies).
+function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visible = false; }
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'ENEMIES ' + (ENEMY.on ? 'ON' : 'OFF (frozen + hidden)'); lbl(); row.insertBefore(b, row.firstChild);
+    const apply = () => { if (ENEMY.on) { for (const G of golems) if (G.m && G.alive) G.m.visible = true; } else enemyHide();
+      try { if (typeof cenSetOn === 'function') cenSetOn(ENEMY.on ? ENEMY.cen : false); } catch (e) {} };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (ENEMY.on) { try { ENEMY.cen = CEN.on; } catch (e) {} } ENEMY.on = !ENEMY.on;
+      try { localStorage.setItem('jax.enemies', ENEMY.on ? '1' : '0'); } catch (e) {} lbl(); apply(); });
+    setTimeout(() => { if (!ENEMY.on) apply(); }, 0); } }
