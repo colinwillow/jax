@@ -36,3 +36,7 @@ It moves with the player's numbers (RUN, GRAV, JUMPV, FLIPV, MV) and collides th
 - Hits: `botHurt(B, dmg, dir, by, kind)` (kind `bullet` / `melee` / `blast`); a guest's hit on a host bot arrives as an intent -> call this on the host.
 - Score: `BOT.youK / BOT.youD`, each `B.k / B.d`.
 - Skill: `botMatch(n, { diff })` or `botDiff(d)`, d = 'easy' | 'medium' | 'hard' | 'insane' (REALLY HARD); the host sets it in a match. Offline: the perf panel's BOT SKILL.
+
+## Online hooks inside 12_bots (keep them when editing)
+- `botCands` ends with `netBotCands(B, out)` (remote humans as targets); `botFire` calls `netShot(from, dir, GN)` (other phones see bot shots).
+- 11_net relies on these staying stable: `botMatch(n, { teams, youTeam })`, `botHurt`, `BOT.lastBy`, `B.i`, `B.d`, `B.k`, `B.gunKind`.
