@@ -167,7 +167,10 @@ function gravCamTick(dt, P) {
 Object.assign(GF, { startW: new THREE.Vector3(), lastW: new THREE.Vector3(), tpN: 0, tpLast: '', tpTag: '', tpLog: [] });
 function gravTpNote(d, why) { GF.tpN++; GF.tpLast = why + (GF.tpTag ? ' [' + GF.tpTag + ']' : '') + ' ' + d.toFixed(1) + ' m'; GF.tpLog.push(GF.tpLast); if (GF.tpLog.length > 20) GF.tpLog.shift(); console.warn('TELEPORT', GF.tpLast); }
 function gravTpCheck(p, why) { if (GF.lastW.lengthSq() === 0) return; const d = p.distanceTo(GF.lastW); if (d > 1 + player.vel.length() * (player.dtLast || .05) * 1.5) gravTpNote(d, why); }
-function gravTpPerf() { return GF.kind === 'flat' ? '' : `<br>TELEPORTS ${GF.tpN}${GF.tpN ? ' · ' + GF.tpLast : ''}`; }
+function gravSnapCheck(P, y0, v0, dt) { const dy = P.pos.y - y0, can = Math.max(Math.abs(v0), Math.abs(P.vel.y)) * dt + .15;
+  if (dy < -(can + .3)) { const tag = P.wr ? 'wall run ' + P.wr.kind : P.wrKick ? 'wall kick' : P.slam ? 'slam' : P.kd ? 'knocked' : P.grounded ? 'landed' : 'air';
+    gravTpNote(-dy, 'SNAP down (' + tag + ')'); } }
+function gravTpPerf() { if (GF.kind === 'flat' && !GF.tpN) return ''; return GF.kind === 'flat' && false ? '' : `<br>TELEPORTS ${GF.tpN}${GF.tpN ? ' · ' + GF.tpLast : ''}`; }
 // (build 264, his: "like the automatic camera that goes up in the air when you jump -- it should do that and always look DOWN so you can see the ground,
 // the new face and the transition below you; when you go off the edge you can't see where you're going") THE CUBE CAMERA (gravCam, called by the game's
 // camera just before it aims, in her local frame): in the AIR it rises (cc.up) and backs off (cc.back) and turns its look toward WHERE SHE WILL LAND --

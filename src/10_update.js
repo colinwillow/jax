@@ -192,7 +192,7 @@ function update(dt) {
   }
   JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
   // move, one axis at a time
-  const wasGrounded = P.grounded;
+  const wasGrounded = P.grounded; const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
   P.grounded = false;
   if (moveAxis('x', P.vel.x * dt)) { wrHit('x', P.vel.x, wasGrounded); P.vel.x = 0; } /* (build 256) wrHit: a face hit at speed starts a WALL RUN */
   if (moveAxis('z', P.vel.z * dt)) { wrHit('z', P.vel.z, wasGrounded); P.vel.z = 0; }
@@ -212,6 +212,7 @@ function update(dt) {
     shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) groundFx(P.pos, 'land', k); });
   }
   if (!P.grounded) P.lastVy = P.vel.y;
+  gravSnapCheck(P, snapY0, snapV0, dt); // (build 285, his: "jump off a ledge, it goes, then SNAPS to the ground") a drop faster than her fall: logged with what she was doing
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; P.flipPop = false; } else P.air += dt;
   flipStep(dt);
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
