@@ -214,6 +214,11 @@ const swordTip = new THREE.Object3D(), swordMid = new THREE.Object3D(), swordBas
 // points (measured off the blade mesh, children of the blade so they scale with it) drive the hit sweep, trail, hum and sparks.
 const ARMS = { gltf: null, mount: null, root: null, blade: null, k: 0, size: 1, out: 14, in: 7 };
 gltfLoader.load('./models/weapons/arm_saber.glb?v=' + BUILD, g => { ARMS.gltf = g; }, undefined, e => console.warn('arm saber', e));
+// WARM ON MOUNT (build 203, his: "when I swing my melee for the first time I think it's compiling a shader for the light sword, it hitches"):
+// the sabers mount AFTER the boot warm-up (warmAll) and stay hidden until a swing, so their programs compiled on the first swing. Now the
+// moment one mounts: patch it like the boot sweep does (GI + look), show it for one compile against the real scene + lights, hide it again.
+function warmObj(root) { if (!root) return; try { giSweep(root); kSweep(root); const shown = []; root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
+  const was = root.visible; root.visible = true; renderer.compile(root, camera, scene); root.visible = was; for (const o of shown) if (o !== root) o.visible = false; } catch (e) { console.warn('warmObj', e); } }
 function armSaberMount(rec) {
   if (!ARMS.gltf || !rec || ARMS.mount === rec) return !!ARMS.root;
   let bone = null; rec.scene.traverse(o => { if (o.isBone && /LeftForeArm$/.test(o.name)) bone = o; }); if (!bone) return false;
@@ -231,7 +236,7 @@ function armSaberMount(rec) {
   blade.add(T, M, B0); ARMS.pts = { T, M, B: B0 }; ARMS.blade = blade; ARMS.bladeS = blade.scale.clone(); ARMS.bladeMats = []; blade.traverse(o => { if (o.isMesh) ARMS.bladeMats.push(...[].concat(o.material)); });
   ARMS.root = root; ARMS.mount = rec; blade.scale.setScalar(1e-4); blade.visible = false;
   console.log('[arm saber] mounted');
-  return true; }
+  warmObj(ARMS.root); return true; }
 function armSaberTick(dt) { const P = player, has = armSaberMount(RECS[charId]); if (!ARMS.root) return false;
   ARMS.root.visible = has && !selecting;
   const want = has && MEL.style === 'SWORD' && !!P.mel && !selecting ? 1 : 0; ARMS.k += (want - ARMS.k) * (1 - Math.exp(-(want ? ARMS.out : ARMS.in) * dt)); if (ARMS.k < .002) ARMS.k = 0;
@@ -261,7 +266,7 @@ function saberMount(rec) {
   // about her joint (the root's own origin moves with the scale, so it is re-placed to keep the two joints together)
   { root.updateMatrixWorld(true); const jw = J.getWorldPosition(new THREE.Vector3()), tw = T.getWorldPosition(new THREE.Vector3()), d = jw.distanceTo(tw);
     if (d > 1e-5) { const k = (SABERM.worldLen || 1) / d; root.scale.multiplyScalar(k); root.position.multiplyScalar(k); } }
-  console.log('[saber] mounted, blade', far.toFixed(2), 'from the joint');
+  console.log('[saber] mounted, blade', far.toFixed(2), 'from the joint'); warmObj(root);
   return true; }
 // the swing trail: a ribbon of base/tip samples in WORLD space
 // (build 172, his: "the trails are linear point to point, jagged -- curve them"): the ribbon is drawn through a CATMULL-ROM curve of the samples,
