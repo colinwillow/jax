@@ -474,12 +474,12 @@ function melSweep(m) {
 // what an enemy is MADE OF, for the sword's impact sound (build 329): the robots / drones / mechs / centipede are metal machines, the kasa is rock, the wasp is soft
 function melMat(G) { return G.wasp ? 'flesh' : G.kasa ? 'stone' : 'robot'; }
 function propAt(p, pad = 0) { for (const R of PROPS) if (R.alive && p.x > R.st.min.x - pad && p.x < R.st.max.x + pad && p.y > R.st.min.y - pad && p.y < R.st.max.y + pad && p.z > R.st.min.z - pad && p.z < R.st.max.z + pad) return R; return null; }
-function hurtProp(R, dmg, push) { if (!R.alive) return; R.hp -= dmg; sfxSet('imp_wood', .55, .85, 1.1);
+function hurtProp(R, dmg, push) { if (!R.alive) return; if (NET.coop && netCoopProp(R, 'h', dmg, push)) return; /* ONLINE CO-OP (11_net) */ R.hp -= dmg; sfxSet('imp_wood', .55, .85, 1.1);
   for (let q = 0; q < 4; q++) puff(R.c.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.3, .5), .1, .25, 0xd8b98a, 0x8a6a40, false, .6, 2);
   R.g.rotation.z = rand(-.06, .06); setTimeout(() => { if (R.alive) R.g.rotation.z = 0; }, 90);
   if (R.hp <= 0) smashProp(R, push); }
 function smashProp(R, push) {
-  if (!R.alive) return; R.alive = false; R.g.visible = false; const i = STATIC.indexOf(R.st); if (i >= 0) STATIC.splice(i, 1);
+  if (!R.alive) return; if (NET.coop && netCoopProp(R, 's', 0, push)) return; /* ONLINE CO-OP (11_net) */ R.alive = false; R.g.visible = false; const i = STATIC.indexOf(R.st); if (i >= 0) STATIC.splice(i, 1);
   const s = R.st.max.clone().sub(R.st.min), pv = push ? push.clone().setY(0) : new THREE.Vector3();
   for (let q = 0; q < (R.id === 'crates' ? 22 : 14); q++) spawnDebris(R.st.min.x + Math.random() * s.x, R.st.min.y + Math.random() * s.y, R.st.min.z + Math.random() * s.z,
     pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056]), rand(.08, .22), rand(2.5, 4.5), 12);

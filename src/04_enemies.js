@@ -58,6 +58,7 @@ function addGolem(x, z, drop = 0) {
 }
 function removeGolem(G) { G.alive = false; scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); }
 function hurtGolem(G, dmg, push, at) {
+  if (NET.coop && netCoopHurt(G, dmg, push, at)) return; /* ONLINE CO-OP: the host's enemies are the host's to hurt -- a guest sends its hit (11_net) */
   if (G.robot) { robotHurt(G.robot, dmg, push, at); return; }
   if (G.kasa) { kasaHurt(G.kasa, dmg, push, at); return; }
   if (G.wasp) { waspHurt(G.wasp, dmg, push); return; }

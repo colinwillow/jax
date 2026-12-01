@@ -156,7 +156,7 @@ function groundFx(p, kind, power = 1, R = 2.3) {
 }
 function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) {
   for (const SP of [...skyPads]) if (!SP.broken && SP.g.position.distanceTo(p) < R + SKYP.r) padHurt(SP, 3); // (build 171) a blast breaks pads
-  craneBlast(p, R); hiveBlast(p, R); voxBlast(p, R, power); /* (build 250) the voxel sandbox (02b) */ puzzleBlast(p, R); /* the puzzle kit: boxes, keyed doors, cracks (05h) */ warpBlast(p, R, power, fx, snd, launch); /* GRID WARP (03b) */ // (build 202) and crane parts (05c), (build 216) the hive (05d)
+  const nh = NET.noHurt; /* ONLINE (11_net): a blast replayed from another phone carves + shows, but hurts / pushes nothing here */ if (!nh) { craneBlast(p, R); hiveBlast(p, R); } voxBlast(p, R, power); /* (build 250) the voxel sandbox (02b) */ puzzleBlast(p, R); /* the puzzle kit: boxes, keyed doors, cracks (05h) */ warpBlast(p, R, power, fx, snd, launch); /* GRID WARP (03b) */ // (build 202) and crane parts (05c), (build 216) the hive (05d)
   // fireball + smoke + sparks
   for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
   for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
@@ -194,7 +194,8 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   // dirt kicked from the ground
   if (p.y < 1) for (let i = 0; i < 10; i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
 
-  for (const G of golems) if (G.alive) { const d = Math.hypot(G.pos.x - p.x, G.pos.y + (G.cy || .6) - p.y, G.pos.z - p.z); if (d < R + (G.r || .9)) hurtGolem(G, 3, G.pos.clone().sub(p), p.clone()); enemyHitFx(G, 3, G.pos.clone().sub(p).normalize(), G.pos.clone().setY(G.pos.y + (G.cy || .6)).lerp(p, .35), !G.alive, { blast: 1 }); } // (build 180) the mesh flash + a kill's beat
+  if (!nh) for (const G of golems) if (G.alive) { const d = Math.hypot(G.pos.x - p.x, G.pos.y + (G.cy || .6) - p.y, G.pos.z - p.z); if (d < R + (G.r || .9)) hurtGolem(G, 3, G.pos.clone().sub(p), p.clone()); enemyHitFx(G, 3, G.pos.clone().sub(p).normalize(), G.pos.clone().setY(G.pos.y + (G.cy || .6)).lerp(p, .35), !G.alive, { blast: 1 }); } // (build 180) the mesh flash + a kill's beat
+  if (nh) return;
   for (const PR of PROPS) if (PR.alive && PR.c.distanceTo(p) < R + .9) smashProp(PR, PR.c.clone().sub(p));
   // barrels in range light their fuse
   for (const b of barrels) if (b.alive && b.fuse < 0 && b.pos.distanceTo(p) < R + 1.2) b.fuse = rand(.08, .22);

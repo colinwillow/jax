@@ -114,14 +114,14 @@ function hiveAt(p, pad = 0) { for (const S of HIVE.live) { if (!S.awake) continu
     for (const H of S.hubs) { if (!H.alive) continue; _hv.subVectors(p, H.b0); const h = _hv.dot(H.up); if (h < -pad || h > HUB_H * H.k + pad) continue; /* along its own axis (any face) */
       if (_hv.addScaledVector(H.up, -h).length() < HUB_R * H.k + pad) return H; }
     if (S.beaconAt) { const B = S.beaconAt(p, pad); if (B) return B; } } return null; }
-function hiveHurt(H, dmg, p) { if (H.beacon) { H.hurt(dmg, p); return; } if (!H.alive) return; H.hp -= dmg; H.jolt = .14; H.flashT = .06;
+function hiveHurt(H, dmg, p) { if (H.beacon) { H.hurt(dmg, p); return; } if (!H.alive) return; if (NET.coop && netCoopHive(H, dmg, p)) return; /* ONLINE CO-OP (11_net) */ H.hp -= dmg; H.jolt = .14; H.flashT = .06;
   for (let q = 0; q < 6; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), rand(.25, .45), q < 3 ? q : 12 + (q % 4), q % 2 ? [2.2, .5, 1.6] : [2, 1.3, .5], { drag: 3 });
   sfxSet('imp_metal', .5, .8, 1); if (Math.random() < .35) sfxSet('clang', .25, 1.1, 1.3);
   if (H.hp <= 0) hubDie(H); }
 function hiveBlast(p, R) { for (const S of HIVE.live) { if (!S.awake) continue;
     for (const H of S.hubs) if (H.alive && H.c.distanceTo(p) < R + 1.4) hiveHurt(H, 8, H.c.clone().lerp(p, .3));
     if (S.beaconBlast) S.beaconBlast(p, R); } }
-function hubDie(H) { const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).dead.includes(H.i) || hiveMem(S.D.id).dead.push(H.i);
+function hubDie(H) { netCoopHubDie(H); /* ONLINE CO-OP: the host tells the guests (11_net) */ const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).dead.includes(H.i) || hiveMem(S.D.id).dead.push(H.i);
   // its parts fly off (body, fins, collar, petals) as the game's robot bits, then the wreck stays
   const fling = m => { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); scene.add(o); const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .4; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(4, 8)).add(new THREE.Vector3(0, rand(3, 6), 0)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); };
@@ -141,7 +141,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   const K = HIVE_KINDS[H.kind]; let open = 0;
   if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (K.mine(H.home) < (K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = 1; } } }
   else if (H.st === 'open') { H.st_t += dt; open = Math.min(1, H.st_t / HIVE.open);
-    if (H.st_t >= HIVE.open) { const e = K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); H.st = 'close'; H.st_t = 0; H.cd = rand(...HIVE.cd); H.flashT = .18;
+    if (H.st_t >= HIVE.open) { const e = netGuest() ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = rand(...HIVE.cd); H.flashT = .18;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), [2.6, .6, 1.9], { drag: 2.5 });
       puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffd0f0, 0xff3ab0, true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }

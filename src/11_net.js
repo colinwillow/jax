@@ -18,7 +18,8 @@ function netBones(m) { const out = []; m.traverse(o => { if (o.isBone) out.push(
 // what she CARRIES, in a fixed order (the index is the wire id): stripped from the puppet's clone, sent as drawn, cloned on the far side
 function netGear() { return [pistol, pistolL, longGun, launcher, pick, backJet, JETPK.root, ARMS.root, SABERM.root]; }
 function netJoin(code, creator) { netLeave(); const c = String(code || netCode()).toUpperCase().replace(/^CY-/, '').replace(/[^A-Z0-9]/g, '').slice(0, 8); if (!c) return;
-  NET.room = NET.prefix + c; NET.on = 1; NET.creator = creator ? 1 : 0; NET.jt = Date.now(); NET.tries = 0; NET.t0 = performance.now(); NET.kills = NET.deaths = 0; NET.err = '';
+  NET.room = NET.prefix + c; NET.on = 1; NET.creator = creator ? 1 : 0; NET.jt = Date.now();
+  try { const o = JSON.parse(localStorage.getItem('jax.netroom') || 'null'); if (o && o.room === NET.room && Date.now() - o.at < 3 * 3600e3) { NET.jt = o.jt; NET.creator = Math.max(NET.creator, o.cr); } localStorage.setItem('jax.netroom', JSON.stringify({ room: NET.room, jt: NET.jt, cr: NET.creator, at: Date.now() })); } catch (e) {}     /* a reload / rejoin of the same room keeps its place: the host comes back as the host */ NET.tries = 0; NET.t0 = performance.now(); NET.kills = NET.deaths = 0; NET.err = '';
   try { fetch(NET.url.replace(/^ws/, 'http'), { mode: 'no-cors' }).catch(() => {}); } catch (e) {}     /* Render's free tier sleeps: an HTTP touch starts the wake */
   netOpen(); netUi(); }
 function netOpen() { if (!NET.on) return; let ws; try { ws = new WebSocket(NET.url); } catch (e) { NET.st = 'bad url'; return; } NET.ws = ws; NET.st = 'connecting';
@@ -43,7 +44,7 @@ function netMsg(m) {
   if (m.id == null || String(m.id) === String(NET.myId)) return;
   if (m.to != null && String(m.to) !== String(NET.myId)) return;
   if (m.type === 'event') { const P = netPeer(m.id); P.lastT = performance.now(); netEvent(P, m); return; }
-  if (m.type === 'state') { NET.rxN++; const P = netPeer(m.id); P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a;
+  if (m.type === 'state') { NET.rxN++; const P = netPeer(m.id); P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
     if (m.hp != null && m.hp !== P.hp) { P.hp = m.hp; P.tagDirty = 1; }
     const raw = atob(m.B), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const q = new Int16Array(u8.buffer), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767;
     P.buf.push({ t: performance.now(), P: m.P, Q, H: m.H, G: m.G || [], R: m.R || [] }); if (P.buf.length > NET.keep) P.buf.shift();
@@ -51,7 +52,7 @@ function netMsg(m) {
 // everything they DID shows when their puppet (NET.delay s behind) gets there
 function netLater(f) { setTimeout(() => { try { f(); } catch (e) { NET.err = 'fx ' + e.message; } }, NET.delay * 1000); }
 function netEvent(P, m) { const e = m.e;
-  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } if (NET.vs) netEv('vs', { on: 1, to: m.id }); return; }
+  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } if (netIsHost()) netCoopSync(m.id); return; }
   if (e === 'pg') { netEv('po', { to: m.id, t: m.t }); if (m.jt != null) { P.jt = m.jt; P.cr = m.cr; } return; }
   if (e === 'po') { const r = performance.now() - m.t; NET.ping = NET.ping ? Math.round(NET.ping * .6 + r * .4) : Math.round(r); return; }
   if (e === 'sh') { netLater(() => netGhostShot(P, m)); return; }
@@ -77,7 +78,7 @@ function netSendPose() { if (!model) return;
   for (const k of rockets) { if (R.length >= 12) break; if (!k.nid) k.nid = ++NET.pid || (NET.pid = 1); R.push([k.nid, k.hm ? 'h' : 'r', r4(k.m.position.x), r4(k.m.position.y), r4(k.m.position.z), r4(k.v.x), r4(k.v.y), r4(k.v.z)]); }
   for (const g of grenades) { if (R.length >= 16) break; if (!g.nid) g.nid = ++NET.pid || (NET.pid = 1); R.push([g.nid, 'g', r4(g.m.position.x), r4(g.m.position.y), r4(g.m.position.z), 0, 0, 0]); }
   const P = player, a = TPS.tgt && TPS.on ? TPS.tgt : null;
-  netSend({ type: 'state', s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp,
+  netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp,
     a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
   NET.kicks.length = 0; }
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
@@ -99,14 +100,8 @@ function netGhostTick(dt) { for (let i = NGB.length - 1; i >= 0; i--) { const U 
     if (hit) { U.m.position.sub(_nV); NET.noWarp = 1; try { impactFx(U.m.position.clone(), _nV2.copy(U.v).normalize(), 'stone'); } finally { NET.noWarp = 0; } if (U.age < .06) streak(U.o, U.m.position); }
     if (hit || U.age > PISTOL.life) { scene.remove(U.m); NGB.splice(i, 1); } } }
 // ---- THEIR BLASTS, visual only (explode's fire, smoke, flash, ground scar, shake + sound; no carving, no push, no damage)
-function netBoomFx(m) { const p = new THREE.Vector3(...m.p), R = m.R || 2.3, power = m.w || 1, snd = m.s || 'boom';
-  for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
-  for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
-  for (let i = 0; i < 18; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, 0xffffd0, 0xff8020, true, 1, 1.5, -12);
-  flash.color.setHex(0xffa040); flash.position.copy(p).y += .6; flash.intensity = 60 * power; groundFx(p, snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast', power, R);
-  const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, 0, 1) * power * .7);
-  const v = clamp(1.15 - dCam / 45, .1, 1) * Math.min(1.2, power); if (!sfxSet(snd, .9 * v, .9, 1.08)) sfxBoom(power, dCam); }
-
+function netBoomFx(m) { const p = new THREE.Vector3(...m.p); NET.replay = 1; NET.noHurt = 1; NET.noWarp = 1;     /* their blast, replayed for real: fire, smoke, sound, the blocks it carves -- no damage, no push, no second grid kick (theirs is in the stream) */
+  try { explode(p, m.R || 2.3, m.w || 1, 1, false, m.s || 'boom'); } finally { NET.replay = 0; NET.noHurt = 0; NET.noWarp = 0; } }
 // ---- DRAW: each puppet at NET.delay s ago, between the two snapshots that bracket it
 function netPuppet(P) { const rec = RECS[P.c]; if (!rec) return;
   if (P.model) { scene.remove(P.model); P.model = null; P.gear = {}; }
@@ -172,14 +167,6 @@ function netStatus() { if (!NET.on) return ''; const n = Object.keys(NET.peers).
     (typeof netStatus2 === 'function' ? netStatus2() : '') + (NET.err ? ' · ERR ' + NET.err : ''); }
 function netChip() { if (!NET.chip) return; const t = netStatus(); NET.chip.style.display = t ? 'block' : 'none'; if (NET.chip.textContent !== t) NET.chip.textContent = t; }
 function netUi() { if (!NET.bHost) return; NET.bHost.textContent = NET.on ? 'ONLINE: LEAVE ROOM ' + NET.room : 'ONLINE: HOST ROOM (makes a code)'; NET.bJoin.style.display = NET.on ? 'none' : ''; if (typeof netUi2 === 'function') netUi2(); netChip(); }
-{ const row = document.querySelector('#perf .prow');
-  if (row) { const chip = NET.chip = document.createElement('div'); chip.style.cssText = 'font:700 10px/1.35 monospace;color:#5affe0;background:rgba(0,30,40,.55);border:1px solid rgba(90,255,224,.4);border-radius:7px;padding:5px 8px;display:none;white-space:normal';
-    const bh = NET.bHost = document.createElement('button'), bj = NET.bJoin = document.createElement('button'); bj.textContent = 'ONLINE: JOIN (type a code)';
-    row.insertBefore(chip, row.firstChild); row.insertBefore(bj, row.firstChild); row.insertBefore(bh, row.firstChild);
-    bh.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (NET.on) netLeave(); else netJoin(netCode(), 1); });
-    bj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setTimeout(() => { const c = prompt('Room code (4 letters)'); if (c && c.trim()) netJoin(c.trim(), 0); }, 0); });
-    netUi(); } }
-if (window.JAX) Object.assign(window.JAX, { NET, netJoin, netLeave, netHostId, netIsHost }); /* debug handles */
 
 // ---------------------------------------------------------------- STAGE 2: VERSUS (his: "co-op or versus"). A room-wide switch on the perf panel. Fair + simple, as KORAJIN:
 // the SHOOTER decides hits -- my bullets / blade / blasts test THEIR PUPPET as it is drawn here and send a `hit`; THEIR phone applies it through the
@@ -207,13 +194,105 @@ function netKO() { if (!NET.on || !NET.vs) return; const P = player; P.down = NE
     for (const id in NET.peers) { const Q = NET.peers[id]; if (Q.model) d = Math.min(d, Math.hypot(Q.model.position.x - x, Q.model.position.z - z)); }
     if (d > bd) { bd = d; best = [x, z]; } }
   const y = Math.max(S[1], groundUnder(best[0], best[1], S[1] + 6)); P.safe = new THREE.Vector3(best[0], y + .05, best[1]); }
-function netVs(on, tell) { NET.vs = on ? 1 : 0; for (const id in NET.peers) NET.peers[id].tagDirty = 1; if (tell) netEv('vs', { on: NET.vs }); netUi(); }
+// THE ROOM'S MODE (perf panel, room-wide; the host's word wins -- it rides in the host's packets): CO-OP (the host runs the enemies, below), VERSUS, FREE (each phone its own world)
+const NETMODES = ['coop', 'vs', 'free'], NETMODE_NAME = { coop: 'CO-OP (host runs the enemies)', vs: 'VERSUS (we can hurt each other)', free: 'FREE (each our own world)' };
+function netMode(mo, tell) { if (!NETMODES.includes(mo)) return; NET.mode = mo; NET.vs = mo === 'vs' ? 1 : 0; NET.coop = mo === 'coop' ? 1 : 0; for (const id in NET.peers) NET.peers[id].tagDirty = 1;
+  try { localStorage.setItem('jax.netmode', mo); } catch (e) {} if (tell) netEv('mode', { mo }); netUi(); }
 function netEvent2(P, m) {
   if (m.e === 'hit') { netHurt(m); return; }
   if (m.e === 'ko') { NET.kills++; sfxSet('clang', .8, .6, .7); haptic(40); return; }
-  if (m.e === 'vs') { netVs(m.on, false); return; }
+  if (m.e === 'mode') { if (netIsHost() || String(m.id) === netHostId()) netMode(m.mo, false); return; }
   if (typeof netEvent3 === 'function') netEvent3(P, m); }
-function netStatus2() { return NET.vs ? ' · VERSUS  KOs ' + NET.kills + ' : ' + NET.deaths + ' downs' : ''; }
+function netStatus2() { return ' · ' + (NET.vs ? 'VERSUS  KOs ' + NET.kills + ' : ' + NET.deaths + ' downs' : NET.coop ? 'CO-OP' + (NET.freeze ? '  WAITING FOR HOST...' : NET.guest ? '  ' + NET.mir.size + ' enemies from the host' : '') : 'FREE'); }
 function netUi2() { if (!NET.bVs) { const row = document.querySelector('#perf .prow'); if (!row) return; const b = NET.bVs = document.createElement('button'); row.insertBefore(b, NET.chip);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); netVs(!NET.vs, true); }); }
-  NET.bVs.style.display = NET.on ? '' : 'none'; NET.bVs.textContent = 'ONLINE: VERSUS ' + (NET.vs ? 'ON (we can hurt each other; God mode off)' : 'OFF (tap = fight)'); }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); netMode(NETMODES[(NETMODES.indexOf(NET.mode) + 1) % NETMODES.length], true); }); }
+  NET.bVs.style.display = NET.on ? '' : 'none'; NET.bVs.textContent = 'ONLINE MODE: ' + NETMODE_NAME[NET.mode] + ' (tap = next)'; }
+
+// ---------------------------------------------------------------- STAGE 3: CO-OP, host-authoritative (COOP.md). The HOST (the room's creator) simulates every enemy body --
+// mechs, robots, kasas, wasps, flyers -- the hives, the crates. It streams ENEMY SNAPSHOTS at NETCO.hz (net id, kind, position, facing, hp) and EVENTS (a death, a hive
+// hub destroyed, a crate smashed); a joiner gets a SYNC (what is already smashed / dead). The GUEST keeps none of its own: every body it spawned is culled, and for each of
+// the host's it spawns one of the same kind (its own model, its own animation) and puts it exactly where the host's is, NETCO.delay s behind, after its own enemy step.
+// The guest's hits on them -- bullets, blade, blasts, on enemies, hubs or crates -- go to the host as INTENTS (net id, damage, push), which the host applies through the
+// normal damage path (hurtGolem / hiveHurt / hurtProp); deaths come back as events and play the same death on the guest (its die path: deathFx, power, loot of its own).
+// Enemy attacks on the guest are judged on the guest's phone (it owns its body): the guest's copies swing / shoot at it from where the host's bodies are.
+// Blasts carve the blocks on both phones (each blast is replayed for real, hurting nothing twice). If the host drops: everything freezes, the chip says WAITING FOR HOST.
+// Not yet mirrored: the centipede (host-only for now; the guest's is switched off while it is a guest), and the guest's loot is its own roll.
+const NETCO = { hz: 10, delay: .13, keep: 6, lostT: 2500 };
+NET.mir = new Map(); NET.hostLive = new Map(); NET.snaps = []; NET.nid = 0;
+netMode((() => { try { return localStorage.getItem('jax.netmode') || 'coop'; } catch (e) { return 'coop'; } })(), false);
+function netGuest() { return !!NET.guest; }
+const netKindOf = G => G.robot ? 'r' : G.kasa ? 'k' : G.wasp ? 'w' : G.flyer ? 'f' : G.centi ? '' : 'm';
+const netBody = G => G.robot ? G.robot.root : G.kasa ? G.kasa.root : G.wasp ? G.wasp.root : G.flyer ? G.flyer.root : G.m;
+const r3 = v => Math.round(v * 1e3) / 1e3;
+// the GUEST's hit on a host body (04 hurtGolem): to the host as an intent; nothing is applied here unless it is the host's word coming back (NET.authOK)
+function netCoopHurt(G, dmg, push, at) { if (!NET.on) return false; if (!NET.guest) { if (push) G.lastPush = push.clone(); return false; }
+  if (NET.authOK) return false; if (!NET.replay && G.nnid != null) netEv('hu', { to: netHostId(), n: G.nnid, d: dmg, p: push ? [r3(push.x), r3(push.y), r3(push.z)] : null, a: at ? [r3(at.x), r3(at.y), r3(at.z)] : null });
+  G.flash = .15; return true; }
+function netCoopProp(R, how, dmg, push) { if (!NET.on) return false; if (!NET.guest) { if (how === 's') netPropTold(R); return false; } if (NET.authOK) return false; const i = PROPS.indexOf(R); if (i < 0) return false;
+  if (!NET.replay) netEv('pr', { to: netHostId(), i, h: how, d: dmg, p: push ? [r3(push.x), 0, r3(push.z)] : null }); return true; }
+function netCoopHive(H, dmg, p) { if (!NET.on || !NET.guest || NET.authOK) return false; if (!NET.replay) netEv('hh', { to: netHostId(), s: H.S.D.id, i: H.i, d: dmg, a: [r3(p.x), r3(p.y), r3(p.z)] }); return true; }
+function netCoopHubDie(H) { if (NET.on && NET.coop && !NET.guest && NET.myId != null) netEv('hd', { s: H.S.D.id, i: H.i }); }
+function netHub(sid, i) { for (const S of HIVE.live) if (S.D.id === sid) return S.hubs[i] || null; return null; }
+function netAuth(f) { NET.authOK = 1; NET.replay = 1; try { f(); } finally { NET.authOK = 0; NET.replay = 0; } }
+function netCoopSync(to) { if (!NET.coop || NET.myId == null) return; const pr = [], hd = [];
+  PROPS.forEach((R, i) => { if (!R.alive) pr.push(i); }); for (const S of HIVE.live) for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]);
+  netEv('sy', { to, pr, hd, mo: NET.mode }); }
+function netEvent3(P, m) { const e = m.e, host = !NET.guest;
+  if (e === 'sn') { if (!NET.guest) return; NET.snaps.push({ t: performance.now(), L: m.L }); if (NET.snaps.length > NETCO.keep) NET.snaps.shift(); NET.hostT = performance.now(); return; }
+  if (e === 'hu' && host) { const G = NET.hostLive.get(m.n); if (G && G.alive) hurtGolem(G, m.d, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(), m.a ? new THREE.Vector3(...m.a) : G.pos.clone()); return; }
+  if (e === 'pr' && host) { const R = PROPS[m.i]; if (R && R.alive) { const pv = m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(); if (m.h === 's') smashProp(R, pv); else hurtProp(R, m.d, pv); } return; }
+  if (e === 'hh' && host) { const H = netHub(m.s, m.i); if (H && H.alive) hiveHurt(H, m.d, new THREE.Vector3(...m.a)); return; }
+  if (e === 'die' && NET.guest) { const G = NET.mir.get(m.n); if (G) { netMirKill(G, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); NET.mir.delete(m.n); } return; }
+  if (e === 'pk' && NET.guest) { const R = PROPS[m.i]; if (R && R.alive) netAuth(() => smashProp(R, m.p ? new THREE.Vector3(...m.p) : null)); return; }
+  if (e === 'hd' && NET.guest) { const H = netHub(m.s, m.i); if (H && H.alive) netAuth(() => hubDie(H)); return; }
+  if (e === 'sy' && NET.guest) { for (const i of m.pr || []) { const R = PROPS[i]; if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) { const H = netHub(sid, i); if (H && H.alive) netAuth(() => hubDie(H)); } return; } }
+// a host smash of a crate (host-side, its own or a guest's intent) tells the guests
+function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; const i = PROPS.indexOf(R); if (i >= 0) netEv('pk', { i }); }
+// the guest plays the host's death on its copy (its own die path: the burst, the bits, the power)
+function netMirKill(G, push) { netAuth(() => { const X = G.robot || G.kasa || G.wasp || G.flyer;
+  if (G.robot) robotDie(G.robot, push); else if (G.kasa) kasaDie(G.kasa, push); else if (G.wasp) waspDie(G.wasp, push); else if (G.flyer) flyerDie(G.flyer, push); else hurtGolem(G, 999, push, G.pos.clone()); if (X) X.alive = false; }); }
+// a guest's own body (not the host's): gone, quietly
+function netCull(G) { G.alive = false; const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
+  const X = G.robot || G.kasa || G.wasp || G.flyer; if (X) { X.alive = false; X.deadT = 0; if (X.root) X.root.visible = false; } else if (G.m) scene.remove(G.m); }
+function netMirSpawn(e) { const [n, k, x, y, z] = e; let G = null;
+  if (k === 'r') { const R = spawnRobot(x, z); G = R && R.G; } else if (k === 'k') { const K = spawnKasa(x, z); G = K && K.G; } else if (k === 'w') { const W = spawnWasp(x, z, [x, z]); G = W && W.G; }
+  else if (k === 'f') { const F = spawnFlyer(x, z, [x, z]); G = F && F.G; } else if (k === 'm') G = addGolem(x, z, 0);
+  if (G) { G.nnid = n; NET.mir.set(n, G); } return G; }
+// HOST: the snapshot (10 Hz) + the deaths since the last one
+function netCoopHost(now) { if (now - (NET.snapT || 0) < 1000 / NETCO.hz) return; NET.snapT = now; const L = [];
+  for (const G of golems) { const k = netKindOf(G); if (!k || !G.alive) continue; if (G.nid == null) { G.nid = ++NET.nid; NET.hostLive.set(G.nid, G); }
+    const o = netBody(G); if (!o) continue; L.push([G.nid, k, r3(o.position.x), r3(o.position.y), r3(o.position.z), r3(o.quaternion.x), r3(o.quaternion.y), r3(o.quaternion.z), r3(o.quaternion.w), Math.round((G.robot ? 1 : G.hp || 0) * 10) / 10]); }
+  for (const [n, G] of NET.hostLive) if (!G.alive || !golems.includes(G)) { NET.hostLive.delete(n); const p = G.lastPush; netEv('die', { n, p: p ? [r3(p.x), r3(p.y), r3(p.z)] : null }); }
+  if (Object.keys(NET.peers).length) netEv('sn', { L }); }
+let _netCenSaved = null;
+function netStep2(dt, now) { const me = String(NET.myId), hid = netHostId(), coop = NET.on && NET.coop && NET.myId != null;
+  let guest = coop && (hid !== me || NET.wasGuest);
+  if (!coop) { NET.wasGuest = 0; guest = false; }
+  NET.freeze = guest && (hid === me || now - (NET.hostT || now) > NETCO.lostT) ? 1 : 0;     /* the host is gone (or silent): hold everything, wait */
+  if (guest && hid !== me) NET.wasGuest = 1;
+  if (guest !== !!NET.guest) netGuestSet(guest);
+  if (coop && !guest) netCoopHost(now); }
+function netGuestSet(on) { NET.guest = on ? 1 : 0; NET.snaps.length = 0; NET.hostT = performance.now(); NET.hostLive.clear();
+  if (on) { try { _netCenSaved = CEN.on; const sv = localStorage.getItem('jax.centi'); cenSetOn(false); if (sv != null) localStorage.setItem('jax.centi', sv); } catch (e) {} }
+  else { for (const G of NET.mir.values()) G.nnid = undefined; NET.mir.clear(); NET.freeze = 0; try { if (_netCenSaved != null) { const sv = localStorage.getItem('jax.centi'); cenSetOn(_netCenSaved); if (sv != null) localStorage.setItem('jax.centi', sv); } } catch (e) {} _netCenSaved = null; } }
+// GUEST, every frame after its own enemy step (10_update): cull its own bodies, spawn copies of the host's, put each where the host's was NETCO.delay s ago
+function netCoopAfter(dt) { if (!NET.guest) return;
+  for (let i = golems.length - 1; i >= 0; i--) { const G = golems[i]; if (G.nnid == null && !G.centi) netCull(G); }
+  const S = NET.snaps; if (!S.length) return; const now = performance.now(), rt = now - NETCO.delay * 1000, last = S[S.length - 1];
+  let a = S[0], b = last, u = 1; for (let i = 0; i < S.length - 1; i++) if (S[i].t <= rt && S[i + 1].t >= rt) { a = S[i]; b = S[i + 1]; u = (rt - a.t) / Math.max(1, b.t - a.t); break; } if (rt < S[0].t) { a = b = S[0]; u = 0; }
+  const B = new Map(); for (const e of b.L) B.set(e[0], e); const inLast = new Set(last.L.map(e => e[0]));
+  if (!NET.freeze) for (const e of last.L) if (!NET.mir.has(e[0])) { const T = NET.spawnT || (NET.spawnT = {}); if (now - (T[e[0]] || 0) > 1000) { T[e[0]] = now; netMirSpawn(e); } }
+  for (const e of a.L) { const G = NET.mir.get(e[0]); if (!G || !G.alive) continue; const f = B.get(e[0]) || e, o = netBody(G); if (!o) continue;
+    o.position.set(e[2] + (f[2] - e[2]) * u, e[3] + (f[3] - e[3]) * u, e[4] + (f[4] - e[4]) * u); _nq1.set(e[5], e[6], e[7], e[8]); _nq2.set(f[5], f[6], f[7], f[8]); o.quaternion.slerpQuaternions(_nq1, _nq2, u);
+    if (G.pos !== o.position) G.pos.copy(o.position); if (G.vel) G.vel.set(0, 0, 0); if (!G.robot) G.hp = Math.max(.1, e[9]); }
+  for (const [n, G] of NET.mir) if (!inLast.has(n) && now - last.t < 1000) { if (G.alive) netCull(G); NET.mir.delete(n); } }
+
+// ---- THE PERF PANEL (last: everything it reads is declared above -- a const read before its declaration = a blank page)
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const chip = NET.chip = document.createElement('div'); chip.style.cssText = 'font:700 10px/1.35 monospace;color:#5affe0;background:rgba(0,30,40,.55);border:1px solid rgba(90,255,224,.4);border-radius:7px;padding:5px 8px;display:none;white-space:normal';
+    const bh = NET.bHost = document.createElement('button'), bj = NET.bJoin = document.createElement('button'); bj.textContent = 'ONLINE: JOIN (type a code)';
+    row.insertBefore(chip, row.firstChild); row.insertBefore(bj, row.firstChild); row.insertBefore(bh, row.firstChild);
+    bh.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (NET.on) netLeave(); else netJoin(netCode(), 1); });
+    bj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setTimeout(() => { const c = prompt('Room code (4 letters)'); if (c && c.trim()) netJoin(c.trim(), 0); }, 0); });
+    netUi(); } }
+if (window.JAX) Object.assign(window.JAX, { NET, netJoin, netLeave, netHostId, netIsHost }); /* debug handles */
