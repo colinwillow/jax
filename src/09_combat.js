@@ -502,10 +502,10 @@ const JETPK = { gltf: null, root: null, glowK: 3.6, pickK: 6, pulse: { value: 1 
 gltfLoader.load('./models/jetpack.glb?v=' + BUILD, g => { JETPK.gltf = g;
   for (const J of jetPickups) jetPickupModel(J.m); }, undefined, e => console.warn('jetpack', e));
 const _jetPatched = new WeakSet();
-function jetGlow(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (!_jetPatched.has(m)) { _jetPatched.add(m); glowPatch(m, { kC: JETPK.glowK, vC: .5, pulse: JETPK.pulse }); } } }); }
+function jetGlow(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; for (const m of [].concat(o.material)) if (!_jetPatched.has(m)) { _jetPatched.add(m); glowPatch(m, { kC: JETPK.glowK, vC: .5, pulse: JETPK.pulse }); } } }); }
 function jetPickupModel(m) { // swap a pickup's stand-in for his model, on its own brighter-glowing material copies
   const c = skClone(JETPK.gltf.scene);
-  c.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; o.material = [].concat(o.material).map(mt => { let q = JETPK.pickMats.get(mt);
+  c.traverse(o => { if (!o.isMesh) return; o.frustumCulled = !!o.isSkinnedMesh === false; o.material = [].concat(o.material).map(mt => { let q = JETPK.pickMats.get(mt);
     if (!q) { q = mt.clone(); glowPatch(q, { kC: JETPK.pickK, vC: .5, pulse: JETPK.pickPulse }); JETPK.pickMats.set(mt, q); } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
   c.scale.setScalar(1.25); m.clear(); m.add(c); }
 function jetMount(rec) { // (re)mount on the current character's Spine2
