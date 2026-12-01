@@ -14,8 +14,9 @@
   "trim": null,
   "libDuration": 2.1,
   "gameDuration": 2.1,
-  "idSure": true,
+  "mixDuration": 2.1,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Idle_Aiming",
@@ -44,10 +45,12 @@
   "trim": null,
   "libDuration": 10.0,
   "gameDuration": 10,
-  "idSure": false,
+  "mixDuration": 10,
   "alts": [
-   "c9caa05e-b96c-11e4-a802-0aaa78deedf9"
+   "c9caa05e-b96c-11e4-a802-0aaa78deedf9",
+   "c9c99350-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Idle_14",
@@ -59,7 +62,7 @@
    "how": "whole x1.00"
   },
   "source": "animations/Idle (4).fbx",
-  "notes": "her own idle (ownIdle), grenade out | 18 library motions are named \"Idle\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "her own idle (ownIdle), grenade out | 17 Mixamo motions are named \"Idle\", 2 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9c79c65-b96c-11e4-a802-0aaa78deedf9",
@@ -76,8 +79,9 @@
   "trim": null,
   "libDuration": 16.6333,
   "gameDuration": 17,
-  "idSure": false,
+  "mixDuration": 14.17,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Idle_2",
@@ -89,7 +93,7 @@
    "how": "whole x0.98"
   },
   "source": "animations/Idle (5).fbx",
-  "notes": "second idle | 18 library motions are named \"Idle\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "second idle"
  },
  {
   "id": "c9c987f5-b96c-11e4-a802-0aaa78deedf9",
@@ -106,15 +110,17 @@
   "trim": null,
   "libDuration": 0.9667,
   "gameDuration": 0.967,
-  "idSure": false,
+  "mixDuration": 0.97,
   "alts": [
-   "c9c99ece-b96c-11e4-a802-0aaa78deedf9",
-   "c9c977a7-b96c-11e4-a802-0aaa78deedf9",
-   "c9c71582-b96c-11e4-a802-0aaa78deedf9",
-   "c9c719fe-b96c-11e4-a802-0aaa78deedf9",
+   "c9c726b2-b96c-11e4-a802-0aaa78deedf9",
+   "c9c720b7-b96c-11e4-a802-0aaa78deedf9",
    "c9c61439-b96c-11e4-a802-0aaa78deedf9",
-   "c9c720b7-b96c-11e4-a802-0aaa78deedf9"
+   "c9c719fe-b96c-11e4-a802-0aaa78deedf9",
+   "c9c71582-b96c-11e4-a802-0aaa78deedf9",
+   "c9c99ece-b96c-11e4-a802-0aaa78deedf9",
+   "c9c977a7-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Walking_4",
@@ -126,7 +132,7 @@
    "how": "whole x1.03"
   },
   "source": "animations/Walking (7).fbx",
-  "notes": "walk | 20 library motions are named \"Walking\": the id was paired with this one by duration; the script checks the duration and also fetches 6 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "walk | 21 Mixamo motions are named \"Walking\", 7 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9c6cb0d-b96c-11e4-a802-0aaa78deedf9",
@@ -143,12 +149,13 @@
   "trim": null,
   "libDuration": 0.6333,
   "gameDuration": 0.633,
-  "idSure": false,
+  "mixDuration": 0.63,
   "alts": [
+   "c9c99715-b96c-11e4-a802-0aaa78deedf9",
    "c9c97eca-b96c-11e4-a802-0aaa78deedf9",
-   "c9c97657-b96c-11e4-a802-0aaa78deedf9",
-   "c9c99715-b96c-11e4-a802-0aaa78deedf9"
+   "c9c97657-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Running_12",
@@ -160,7 +167,7 @@
    "how": "whole x1.05"
   },
   "source": "animations/Running (1).fbx",
-  "notes": "jog | 13 library motions are named \"Running\": the id was paired with this one by duration; the script checks the duration and also fetches 3 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "jog | 9 Mixamo motions are named \"Running\", 3 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9ce7bbc-b96c-11e4-a802-0aaa78deedf9",
@@ -177,8 +184,9 @@
   "trim": null,
   "libDuration": 0.5333,
   "gameDuration": 0.533,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Fast_Run",
@@ -207,10 +215,11 @@
   "trim": null,
   "libDuration": 0.6333,
   "gameDuration": 0.633,
-  "idSure": false,
+  "mixDuration": 0.63,
   "alts": [
    "c9cd1da9-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Running_Backward",
@@ -222,7 +231,7 @@
    "how": "whole x1.05"
   },
   "source": "animations/Running Backward (2).fbx",
-  "notes": "legs: run back | 2 library motions are named \"Running Backward\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "legs: run back | 2 Mixamo motions are named \"Running Backward\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9c97b90-b96c-11e4-a802-0aaa78deedf9",
@@ -239,10 +248,11 @@
   "trim": null,
   "libDuration": 0.6667,
   "gameDuration": 0.667,
-  "idSure": false,
+  "mixDuration": 0.67,
   "alts": [
    "c9c96c6d-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Left_Strafe",
@@ -254,7 +264,7 @@
    "how": "whole x1.05"
   },
   "source": "animations/Left Strafe (2).fbx",
-  "notes": "legs: strafe left | 2 library motions are named \"Left Strafe\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "legs: strafe left | 2 Mixamo motions are named \"Left Strafe\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9c97c58-b96c-11e4-a802-0aaa78deedf9",
@@ -271,8 +281,9 @@
   "trim": null,
   "libDuration": 0.6667,
   "gameDuration": 0.667,
-  "idSure": true,
+  "mixDuration": 0.67,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Right_Strafe",
@@ -301,10 +312,11 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.5,
-  "idSure": false,
+  "mixDuration": 0.5,
   "alts": [
    "c9ccfb22-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Run_Forward",
@@ -316,7 +328,7 @@
    "how": "whole x1.07"
   },
   "source": "animations/Lite Rifle Pack.zip: run forward",
-  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose) | 4 library motions are named \"Run Forward\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose) | 4 Mixamo motions are named \"Run Forward\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9ce8e76-b96c-11e4-a802-0aaa78deedf9",
@@ -333,8 +345,9 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.5,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Run_Forward_Left",
@@ -363,8 +376,9 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.5,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Run_Left",
@@ -393,8 +407,9 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.542,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Run_Backward_Left",
@@ -423,10 +438,11 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.5,
-  "idSure": false,
+  "mixDuration": 0.5,
   "alts": [
    "c9ccdfa9-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Run_Backward_2",
@@ -438,7 +454,7 @@
    "how": "whole x1.07"
   },
   "source": "animations/Lite Rifle Pack.zip: run backward",
-  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose) | 3 library motions are named \"Run Backward\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "RIFLE / RPG upper body while moving (8 sectors, + additive on his RPG pose) | 3 Mixamo motions are named \"Run Backward\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9ce8ffa-b96c-11e4-a802-0aaa78deedf9",
@@ -455,8 +471,9 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.5,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Run_Backward_Right",
@@ -485,8 +502,9 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.5,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Run_Right",
@@ -515,8 +533,9 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.5,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Run_Forward_Right",
@@ -545,8 +564,9 @@
   "trim": null,
   "libDuration": 1.3333,
   "gameDuration": 1.375,
-  "idSure": true,
+  "mixDuration": 1.33,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Pistol_Idle_2",
@@ -575,8 +595,9 @@
   "trim": null,
   "libDuration": 0.5,
   "gameDuration": 0.542,
-  "idSure": true,
+  "mixDuration": 0.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Pistol_Run",
@@ -605,8 +626,9 @@
   "trim": null,
   "libDuration": 0.5333,
   "gameDuration": 0.533,
-  "idSure": true,
+  "mixDuration": 0.53,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Pistol_Run_Backward",
@@ -635,10 +657,11 @@
   "trim": null,
   "libDuration": 0.5667,
   "gameDuration": 0.567,
-  "idSure": false,
+  "mixDuration": 0.57,
   "alts": [
    "c9cdbc0b-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Pistol_Strafe",
@@ -650,7 +673,7 @@
    "how": "whole x1.06"
   },
   "source": "animations/Pistol_Handgun Locomotion Pack.zip: pistol strafe",
-  "notes": "PISTOL strafe left | 2 library motions are named \"Pistol Strafe\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "PISTOL strafe left | 2 Mixamo motions are named \"Pistol Strafe\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9cdbc0b-b96c-11e4-a802-0aaa78deedf9",
@@ -667,10 +690,11 @@
   "trim": null,
   "libDuration": 0.6,
   "gameDuration": 0.6,
-  "idSure": false,
+  "mixDuration": 0.6,
   "alts": [
    "c9cdbb48-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Pistol_Strafe_1",
@@ -682,7 +706,7 @@
    "how": "whole x1.06"
   },
   "source": "animations/Pistol_Handgun Locomotion Pack.zip: pistol strafe (2)",
-  "notes": "PISTOL strafe right | 2 library motions are named \"Pistol Strafe\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "PISTOL strafe right | 2 Mixamo motions are named \"Pistol Strafe\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9c93484-b96c-11e4-a802-0aaa78deedf9",
@@ -699,8 +723,9 @@
   "trim": null,
   "libDuration": 0.6,
   "gameDuration": 0.625,
-  "idSure": true,
+  "mixDuration": 0.6,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Rifle_Jump",
@@ -729,8 +754,9 @@
   "trim": null,
   "libDuration": 0.7,
   "gameDuration": 0.75,
-  "idSure": true,
+  "mixDuration": 0.67,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Falling_Idle",
@@ -759,8 +785,9 @@
   "trim": null,
   "libDuration": 1.1,
   "gameDuration": 1.125,
-  "idSure": true,
+  "mixDuration": 1.1,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Running_Forward_Flip",
@@ -789,8 +816,9 @@
   "trim": null,
   "libDuration": 0.7,
   "gameDuration": 0.75,
-  "idSure": true,
+  "mixDuration": 0.67,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Fall_A_Land_To_Standing_Idle_01",
@@ -819,8 +847,9 @@
   "trim": null,
   "libDuration": 1.1667,
   "gameDuration": 1.167,
-  "idSure": true,
+  "mixDuration": 1.17,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Sprinting_Forward_Roll",
@@ -849,8 +878,9 @@
   "trim": null,
   "libDuration": 1.5333,
   "gameDuration": 1.533,
-  "idSure": true,
+  "mixDuration": 1.53,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Running_Slide",
@@ -882,8 +912,9 @@
   ],
   "libDuration": 3.6,
   "gameDuration": 2.833,
-  "idSure": true,
+  "mixDuration": 3.57,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Floating",
@@ -894,12 +925,11 @@
    ],
    "how": "from 0.47s"
   },
-  "search": "Floating",
   "source": "animations/Floating (3).fbx",
-  "notes": "air, upper + legs (Y pinned) | also searches every Mixamo \"Floating\" (his file was \"Floating (3)\"): pack.py picks by pose | TRIMMED in Mixamo to 12.9%-91.8% of 3.60 s (the game's copy is 2.83 s)"
+  "notes": "air, upper + legs (Y pinned) | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 12.9%-91.8% of 3.60 s (the game's copy is 2.83 s)"
  },
  {
-  "id": null,
+  "id": "c9c6d01a-b96c-11e4-a802-0aaa78deedf9",
   "mixamoName": "Floating",
   "gameName": "float_back",
   "inPlace": true,
@@ -910,14 +940,12 @@
    "cyber2",
    "NEW HERO"
   ],
-  "trim": [
-   13.8,
-   89.9
-  ],
+  "trim": null,
   "libDuration": 3.6,
   "gameDuration": 2.733,
-  "idSure": false,
+  "mixDuration": 3.57,
   "alts": [],
+  "idSure": false,
   "confidence": "likely",
   "match": {
    "stem": "Floating",
@@ -928,12 +956,27 @@
    ],
    "how": "from 0.47s"
   },
-  "search": "Floating",
+  "sweep": {
+   "Posture": [
+    -1,
+    -0.5,
+    0,
+    0.5,
+    1
+   ],
+   "Lean": [
+    -1,
+    -0.5,
+    0,
+    0.5,
+    1
+   ]
+  },
   "source": "animations/Floating (5).fbx",
-  "notes": "knock-down fall, on the back | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | his \"Floating (4)/(5)\" are other Floating variants than the library has: the script searches Mixamo for every \"Floating\" and downloads each candidate; pack.py picks by pose | TRIMMED in Mixamo to 13.8%-89.9% of 3.60 s (the game's copy is 2.73 s)"
+  "notes": "knock-down fall, on the back | Mixamo has only ONE \"Floating\" (3.57 s) -- his \"Floating (4)/(5)\" are it with its SLIDERS moved (Posture / Lean): the script downloads a Posture x Lean sweep (shared by both), pack.py picks the variant + window by pose | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 13.8%-89.9% of 3.60 s (the game's copy is 2.73 s)"
  },
  {
-  "id": null,
+  "id": "c9c6d01a-b96c-11e4-a802-0aaa78deedf9",
   "mixamoName": "Floating",
   "gameName": "float_belly",
   "inPlace": true,
@@ -944,14 +987,12 @@
    "cyber2",
    "NEW HERO"
   ],
-  "trim": [
-   15.6,
-   89.9
-  ],
+  "trim": null,
   "libDuration": 3.6,
   "gameDuration": 2.667,
-  "idSure": false,
+  "mixDuration": 3.57,
   "alts": [],
+  "idSure": false,
   "confidence": "likely",
   "match": {
    "stem": "Floating",
@@ -962,9 +1003,24 @@
    ],
    "how": "from 0.53s"
   },
-  "search": "Floating",
+  "sweep": {
+   "Posture": [
+    -1,
+    -0.5,
+    0,
+    0.5,
+    1
+   ],
+   "Lean": [
+    -1,
+    -0.5,
+    0,
+    0.5,
+    1
+   ]
+  },
   "source": "animations/Floating (4).fbx",
-  "notes": "knock-down fall, on the belly | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | his \"Floating (4)/(5)\" are other Floating variants than the library has: the script searches Mixamo for every \"Floating\" and downloads each candidate; pack.py picks by pose | TRIMMED in Mixamo to 15.6%-89.9% of 3.60 s (the game's copy is 2.67 s)"
+  "notes": "knock-down fall, on the belly | Mixamo has only ONE \"Floating\" (3.57 s) -- his \"Floating (4)/(5)\" are it with its SLIDERS moved (Posture / Lean): the script downloads a Posture x Lean sweep (shared by both), pack.py picks the variant + window by pose | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 15.6%-89.9% of 3.60 s (the game's copy is 2.67 s)"
  },
  {
   "id": "c9c90823-b96c-11e4-a802-0aaa78deedf9",
@@ -984,8 +1040,9 @@
   ],
   "libDuration": 2.7,
   "gameDuration": 1.867,
-  "idSure": true,
+  "mixDuration": 2.7,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Getting_Up",
@@ -997,10 +1054,10 @@
    "how": "from 0.27s"
   },
   "source": "animations/Getting Up (1).fbx",
-  "notes": "get up from the back (kd.backFrom / backTo are times in THIS clip) | TRIMMED in Mixamo to 11.0%-80.5% of 2.70 s (the game's copy is 1.87 s)"
+  "notes": "get up from the back (kd.backFrom / backTo are times in THIS clip) | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 11.0%-80.5% of 2.70 s (the game's copy is 1.87 s)"
  },
  {
-  "id": null,
+  "id": "c9c6dc32-b96c-11e4-a802-0aaa78deedf9",
   "mixamoName": "Standing Up",
   "gameName": "up_belly",
   "inPlace": true,
@@ -1014,8 +1071,9 @@
   "trim": null,
   "libDuration": 3.1,
   "gameDuration": 2.733,
-  "idSure": false,
+  "mixDuration": 11.37,
   "alts": [],
+  "idSure": false,
   "confidence": "likely",
   "match": {
    "stem": "Push_Up_To_Idle",
@@ -1027,11 +1085,23 @@
    "how": "whole x1.15"
   },
   "search": "Standing Up",
+  "sweep": {
+   "Stance": [
+    -1,
+    0,
+    1
+   ],
+   "Injury": [
+    -1,
+    0,
+    1
+   ]
+  },
   "source": "animations/Standing Up.fbx",
-  "notes": "get up from the belly (kd.bellyFrom / bellyTo) | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | his \"Standing Up.fbx\" matches no library motion (the library's 5 Standing Ups were all tried): the script searches Mixamo \"Standing Up\" and pack.py picks by pose"
+  "notes": "get up from the belly (kd.bellyFrom / bellyTo) | his \"Standing Up.fbx\" matches no library motion at the default sliders: the script fetches every Mixamo \"Standing Up\" plus a Stance x Injury sweep of the one with sliders; pack.py picks the motion + window by pose"
  },
  {
-  "id": null,
+  "id": "c9cacc74-b96c-11e4-a802-0aaa78deedf9",
   "mixamoName": "Getting Hit Backwards",
   "gameName": "hitback",
   "inPlace": false,
@@ -1048,8 +1118,9 @@
   ],
   "libDuration": 2.6667,
   "gameDuration": 1.8,
-  "idSure": true,
+  "mixDuration": 2.67,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Getting_Hit_Backwards",
@@ -1061,7 +1132,7 @@
    "how": "from 0.33s"
   },
   "source": "animations/Getting Hit Backwards.fbx",
-  "notes": "big hit, thrown back | no confident match -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | name and data agree (Getting Hit Backwards, unique name) but the pose error is high (41): his copy is trimmed and he lands differently on her body | TRIMMED in Mixamo to 11.1%-79.0% of 2.67 s (the game's copy is 1.80 s)"
+  "notes": "big hit, thrown back | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | name and data agree (Getting Hit Backwards, unique name) but the pose error is high (41): his copy is trimmed and he lands differently on her body | TRIMMED in Mixamo to 11.1%-79.0% of 2.67 s (the game's copy is 1.80 s)"
  },
  {
   "id": "c9cb03fa-b96c-11e4-a802-0aaa78deedf9",
@@ -1081,11 +1152,12 @@
   ],
   "libDuration": 1.5667,
   "gameDuration": 1.167,
-  "idSure": false,
+  "mixDuration": 1.57,
   "alts": [
-   "c9cb01c1-b96c-11e4-a802-0aaa78deedf9",
-   "c9cb0637-b96c-11e4-a802-0aaa78deedf9"
+   "c9cb0637-b96c-11e4-a802-0aaa78deedf9",
+   "c9cb01c1-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "likely",
   "match": {
    "stem": "Big_Hit_To_Head_2",
@@ -1097,7 +1169,7 @@
    "how": "from 0.13s"
   },
   "source": "animations/Big Hit To Head (1).fbx",
-  "notes": "hit react 1 | TRIMMED in Mixamo to 8.3%-83.3% of 1.57 s (the game's copy is 1.17 s) | 3 library motions are named \"Big Hit To Head\": the id was paired with this one by duration; the script checks the duration and also fetches 2 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "hit react 1 | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 8.3%-83.3% of 1.57 s (the game's copy is 1.17 s) | 3 Mixamo motions are named \"Big Hit To Head\", 2 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9cb01c1-b96c-11e4-a802-0aaa78deedf9",
@@ -1117,10 +1189,11 @@
   ],
   "libDuration": 1.6333,
   "gameDuration": 1.267,
-  "idSure": false,
+  "mixDuration": 1.63,
   "alts": [
    "c9cb03fa-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "likely",
   "match": {
    "stem": "Big_Hit_To_Head",
@@ -1132,7 +1205,7 @@
    "how": "from 0.13s"
   },
   "source": "animations/Big Hit To Head (2).fbx",
-  "notes": "hit react 2 | TRIMMED in Mixamo to 10.0%-88.0% of 1.63 s (the game's copy is 1.27 s) | 3 library motions are named \"Big Hit To Head\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "hit react 2 | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 10.0%-88.0% of 1.63 s (the game's copy is 1.27 s) | 3 Mixamo motions are named \"Big Hit To Head\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9c9d0d6-b96c-11e4-a802-0aaa78deedf9",
@@ -1149,8 +1222,9 @@
   "trim": null,
   "libDuration": 1.8,
   "gameDuration": 1.567,
-  "idSure": false,
+  "mixDuration": 1.77,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Falling_To_Roll_1",
@@ -1162,7 +1236,7 @@
    "how": "whole x1.17"
   },
   "source": "animations/Falling To Roll (1).fbx",
-  "notes": "land from a big fall | 2 library motions are named \"Falling To Roll\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "land from a big fall"
  },
  {
   "id": "c9ced340-b96c-11e4-a802-0aaa78deedf9",
@@ -1179,8 +1253,9 @@
   "trim": null,
   "libDuration": 2.2667,
   "gameDuration": 2.292,
-  "idSure": true,
+  "mixDuration": 2.27,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Standing_Melee_Attack_Downward",
@@ -1209,8 +1284,9 @@
   "trim": null,
   "libDuration": 2.4,
   "gameDuration": 2.417,
-  "idSure": true,
+  "mixDuration": 2.4,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Standing_Melee_Attack_Horizontal",
@@ -1239,8 +1315,9 @@
   "trim": null,
   "libDuration": 2.2,
   "gameDuration": 2.25,
-  "idSure": true,
+  "mixDuration": 2.17,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Throw",
@@ -1269,8 +1346,9 @@
   "trim": null,
   "libDuration": 3.5333,
   "gameDuration": 3.583,
-  "idSure": true,
+  "mixDuration": 3.53,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Grab_Rifle_From_Behind_Shoulder",
@@ -1299,8 +1377,9 @@
   "trim": null,
   "libDuration": 2.0,
   "gameDuration": 2.042,
-  "idSure": true,
+  "mixDuration": 2,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Great_Sword_Idle",
@@ -1329,8 +1408,9 @@
   "trim": null,
   "libDuration": 1.8667,
   "gameDuration": 1.917,
-  "idSure": true,
+  "mixDuration": 1.87,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Great_Sword_High_Spin_Attack",
@@ -1359,8 +1439,9 @@
   "trim": null,
   "libDuration": 3.5333,
   "gameDuration": 3.583,
-  "idSure": false,
+  "mixDuration": 3.5,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Great_Sword_Slash",
@@ -1372,7 +1453,7 @@
    "how": "whole x1.00"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over | 4 library motions are named \"Great Sword Slash\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over"
  },
  {
   "id": "c9cedab1-b96c-11e4-a802-0aaa78deedf9",
@@ -1389,8 +1470,9 @@
   "trim": null,
   "libDuration": 4.2,
   "gameDuration": 4.25,
-  "idSure": true,
+  "mixDuration": 4.2,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Standing_Melee_Combo_Attack_Ver_2",
@@ -1419,8 +1501,9 @@
   "trim": null,
   "libDuration": 3.1667,
   "gameDuration": 3.208,
-  "idSure": true,
+  "mixDuration": 3.17,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Standing_Melee_Attack_360_High",
@@ -1449,10 +1532,11 @@
   "trim": null,
   "libDuration": 1.2667,
   "gameDuration": 1.292,
-  "idSure": false,
+  "mixDuration": 1.27,
   "alts": [
    "c9cc8764-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Great_Sword_Slash_2",
@@ -1464,7 +1548,7 @@
    "how": "whole x1.01"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over | 4 library motions are named \"Great Sword Slash\": the id was paired with this one by duration; the script checks the duration and also fetches 1 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "katana (MIRRORED at load: the left arm leads) | Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over | 5 Mixamo motions are named \"Great Sword Slash\", 1 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  },
  {
   "id": "c9ced340-b96c-11e4-a802-0aaa78deedf9",
@@ -1481,8 +1565,9 @@
   "trim": null,
   "libDuration": 2.2667,
   "gameDuration": 2.292,
-  "idSure": true,
+  "mixDuration": 2.27,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Standing_Melee_Attack_Downward",
@@ -1511,8 +1596,9 @@
   "trim": null,
   "libDuration": 2.1667,
   "gameDuration": 2.208,
-  "idSure": true,
+  "mixDuration": 2.17,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Great_Sword_Jump_Attack",
@@ -1544,8 +1630,9 @@
   ],
   "libDuration": 2.7667,
   "gameDuration": 1.583,
-  "idSure": true,
+  "mixDuration": 2.77,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Corkscrew_Kip_Up",
@@ -1557,7 +1644,7 @@
    "how": "from 1.20s"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "unarmed melee | TRIMMED in Mixamo to 42.9%-100% of 2.77 s (the game's copy is 1.58 s)"
+  "notes": "unarmed melee | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 42.9%-100% of 2.77 s (the game's copy is 1.58 s)"
  },
  {
   "id": "c9ca9f2f-b96c-11e4-a802-0aaa78deedf9",
@@ -1577,8 +1664,9 @@
   ],
   "libDuration": 2.8,
   "gameDuration": 1.167,
-  "idSure": true,
+  "mixDuration": 2.8,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Flip_Kick",
@@ -1590,7 +1678,7 @@
    "how": "from 0.47s"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "unarmed melee | TRIMMED in Mixamo to 15.3%-57.7% of 2.80 s (the game's copy is 1.17 s)"
+  "notes": "unarmed melee | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 15.3%-57.7% of 2.80 s (the game's copy is 1.17 s)"
  },
  {
   "id": "c9cd423b-b96c-11e4-a802-0aaa78deedf9",
@@ -1607,8 +1695,9 @@
   "trim": null,
   "libDuration": 1.5,
   "gameDuration": 1.542,
-  "idSure": true,
+  "mixDuration": 1.5,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Flying_Kick",
@@ -1637,8 +1726,9 @@
   "trim": null,
   "libDuration": 1.5333,
   "gameDuration": 1.583,
-  "idSure": true,
+  "mixDuration": 1.53,
   "alts": [],
+  "idSure": true,
   "confidence": "likely",
   "match": {
    "stem": "Running_Slide",
@@ -1670,8 +1760,9 @@
   ],
   "libDuration": 3.0,
   "gameDuration": 1.708,
-  "idSure": true,
+  "mixDuration": 2.17,
   "alts": [],
+  "idSure": true,
   "confidence": "none",
   "match": {
    "stem": "Treading_Water",
@@ -1683,7 +1774,7 @@
    "how": "from 0.93s"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "held pose for the code-driven air flip | a HELD POSE from Korajin (not a Mixamo motion) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 28.6%-85.7% of 3.00 s (the game's copy is 1.71 s)"
+  "notes": "held pose for the code-driven air flip | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 28.6%-85.7% of 3.00 s (the game's copy is 1.71 s) | a HELD POSE from Korajin (not a Mixamo motion) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake"
  },
  {
   "id": null,
@@ -1703,8 +1794,9 @@
   ],
   "libDuration": 4.3,
   "gameDuration": 1.708,
-  "idSure": true,
+  "mixDuration": 4.27,
   "alts": [],
+  "idSure": true,
   "confidence": "none",
   "match": {
    "stem": "Yelling_Out",
@@ -1716,7 +1808,7 @@
    "how": "from 1.07s"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "held pose before a landing | a HELD POSE from Korajin (not a Mixamo motion) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 23.8%-63.8% of 4.30 s (the game's copy is 1.71 s)"
+  "notes": "held pose before a landing | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 23.8%-63.8% of 4.30 s (the game's copy is 1.71 s) | a HELD POSE from Korajin (not a Mixamo motion) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake"
  },
  {
   "id": null,
@@ -1736,8 +1828,9 @@
   ],
   "libDuration": 3.6667,
   "gameDuration": 1.167,
-  "idSure": true,
+  "mixDuration": 3.67,
   "alts": [],
+  "idSure": true,
   "confidence": "none",
   "match": {
    "stem": "Standing_Melee_Run_Jump_Attack",
@@ -1749,7 +1842,7 @@
    "how": "from 1.07s"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "air slam | Korajin's weapon_melee_finish -- no match (best Standing Melee Run Jump Attack 36) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 28.8%-61.3% of 3.67 s (the game's copy is 1.17 s)"
+  "notes": "air slam | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 28.8%-61.3% of 3.67 s (the game's copy is 1.17 s) | Korajin's weapon_melee_finish -- no match (best Standing Melee Run Jump Attack 36) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake"
  },
  {
   "id": null,
@@ -1769,8 +1862,9 @@
   ],
   "libDuration": 13.7667,
   "gameDuration": 2.25,
-  "idSure": false,
+  "mixDuration": 13.73,
   "alts": [],
+  "idSure": false,
   "confidence": "none",
   "match": {
    "stem": "Hip_Hop_Dancing",
@@ -1782,7 +1876,7 @@
    "how": "from 7.67s"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "unarmed melee | no match (best 47, edited or not Mixamo) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 55.6%-72.2% of 13.77 s (the game's copy is 2.25 s)"
+  "notes": "unarmed melee | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 55.6%-72.2% of 13.77 s (the game's copy is 2.25 s) | no match (best 47, edited or not Mixamo) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake"
  },
  {
   "id": null,
@@ -1802,8 +1896,9 @@
   ],
   "libDuration": 3.4,
   "gameDuration": 1.417,
-  "idSure": false,
+  "mixDuration": 3.37,
   "alts": [],
+  "idSure": false,
   "confidence": "none",
   "match": {
    "stem": "Kicking_1",
@@ -1815,7 +1910,7 @@
    "how": "from 0.93s"
   },
   "source": "Korajin's heroine (korajin/models/characters/heroine_game.glb)",
-  "notes": "unarmed melee | no match (best Kicking 44) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake | TRIMMED in Mixamo to 28.2%-69.9% of 3.40 s (the game's copy is 1.42 s)"
+  "notes": "unarmed melee | pack.py re-finds the window by pose too, so a trim that is a frame off does not matter | TRIMMED in Mixamo to 28.2%-69.9% of 3.40 s (the game's copy is 1.42 s) | no match (best Kicking 44) -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake"
  },
  {
   "id": null,
@@ -1832,8 +1927,9 @@
   "trim": null,
   "libDuration": 1.8333,
   "gameDuration": 1.875,
-  "idSure": false,
+  "mixDuration": 2,
   "alts": [],
+  "idSure": true,
   "confidence": "none",
   "match": {
    "stem": "Hurricane_Kick",
@@ -1861,8 +1957,9 @@
   "trim": null,
   "libDuration": 3.1,
   "gameDuration": 3.125,
-  "idSure": false,
+  "mixDuration": 3.07,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Rifle_Aiming_Idle",
@@ -1874,7 +1971,7 @@
    "how": "whole x1.00"
   },
   "source": "animations/Lite Rifle Pack.zip: idle aiming",
-  "notes": "rifle / RPG aim stance, upper body | 2 library motions are named \"Rifle Aiming Idle\": the id was paired with this one by duration; the script checks the duration and also fetches 0 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "rifle / RPG aim stance, upper body"
  },
  {
   "id": "c9c87dd0-b96c-11e4-a802-0aaa78deedf9",
@@ -1890,8 +1987,9 @@
   "trim": null,
   "libDuration": 2.0667,
   "gameDuration": 2.083,
-  "idSure": true,
+  "mixDuration": 1.83,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Running_Dive_Roll",
@@ -1919,8 +2017,9 @@
   "trim": null,
   "libDuration": 0.7333,
   "gameDuration": 0.75,
-  "idSure": true,
+  "mixDuration": 0.7,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Standard_Run",
@@ -1948,8 +2047,9 @@
   "trim": null,
   "libDuration": 8.7667,
   "gameDuration": 8.792,
-  "idSure": true,
+  "mixDuration": 4.17,
   "alts": [],
+  "idSure": true,
   "confidence": "sure",
   "match": {
    "stem": "Neutral_Idle",
@@ -1977,11 +2077,12 @@
   "trim": null,
   "libDuration": 8.3333,
   "gameDuration": 8.375,
-  "idSure": false,
+  "mixDuration": 6.67,
   "alts": [
-   "c9cd89ad-b96c-11e4-a802-0aaa78deedf9",
-   "c9c71f39-b96c-11e4-a802-0aaa78deedf9"
+   "c9c71f39-b96c-11e4-a802-0aaa78deedf9",
+   "c9cd89ad-b96c-11e4-a802-0aaa78deedf9"
   ],
+  "idSure": false,
   "confidence": "sure",
   "match": {
    "stem": "Getting_Up_2",
@@ -1993,6 +2094,39 @@
    "how": "whole x1.00"
   },
   "source": "animations/Getting Up (1).fbx",
-  "notes": "get up from the back (kd.backFrom / backTo are times in THIS clip) | 4 library motions are named \"Getting Up\": the id was paired with this one by duration; the script checks the duration and also fetches 2 look-alike(s), pack.py keeps the one that matches the game clip"
+  "notes": "get up from the back (kd.backFrom / backTo are times in THIS clip) | 4 Mixamo motions are named \"Getting Up\", 2 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
+ },
+ {
+  "id": "c9c71f39-b96c-11e4-a802-0aaa78deedf9",
+  "mixamoName": "Getting Up",
+  "gameName": "up_belly",
+  "inPlace": true,
+  "fps": 30,
+  "set": "jax",
+  "chars": [
+   "jax",
+   "gillie"
+  ],
+  "trim": null,
+  "libDuration": 8.6,
+  "gameDuration": 8.625,
+  "mixDuration": 6.67,
+  "alts": [
+   "c9c7276e-b96c-11e4-a802-0aaa78deedf9",
+   "c9cd89ad-b96c-11e4-a802-0aaa78deedf9"
+  ],
+  "idSure": false,
+  "confidence": "sure",
+  "match": {
+   "stem": "Getting_Up_3",
+   "err": 5.38,
+   "runnerUp": [
+    "Standing_Up_4",
+    48.09
+   ],
+   "how": "whole x1.00"
+  },
+  "source": "animations/Standing Up.fbx",
+  "notes": "get up from the belly (kd.bellyFrom / bellyTo) | 4 Mixamo motions are named \"Getting Up\", 2 more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip"
  }
 ]

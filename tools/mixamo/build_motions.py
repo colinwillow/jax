@@ -52,6 +52,14 @@ def idof(f):  # a stem with no id of its own takes its byte-identical twin's (sa
     if f.get('id'): return f['id']
     for g in BYHASH.get(f.get('hash'), []):
         if g.get('id'): return g['id']
+# Mixamo's own catalogue (tools/mixamo/mixamo_index.json, from the bulk download's manifests: id, name, Mixamo's duration, sliders)
+IDX = {m['id']: m for m in json.load(open(os.path.join(H, 'mixamo_index.json')))}
+IDXN = collections.defaultdict(list)
+for m in IDX.values(): IDXN[m['name']].append(m)
+def mixalts(i):  # every OTHER Mixamo motion of the same name and a similar MIXAMO duration -- the ones an id could have been confused with
+    m = IDX.get(i)
+    if not m or not m['duration']: return []
+    return [x['id'] for x in IDXN[m['name']] if x['id'] != i and x['duration'] and abs(x['duration'] - m['duration']) <= .15 * m['duration'] + .05]
 def alts(f):  # other library motions of the same NAME and a similar length: the browser script fetches these too when the id is not sure
     return [idof(g) for g in BYNAME[f['name']] if g is not f and idof(g) and idof(g) != idof(f) and abs(g['duration'] - f['duration']) <= .15 * f['duration'] + .05]
 
@@ -74,21 +82,28 @@ def entry(game, r, setname, chars, herbody):
     elif a['err'] <= ok: conf = 'likely'
     else: conf = 'none'
     # a name shared with other motions: the stem -> id link in the library was made by DURATION, so check it at download time
-    e['idSure'] = len(BYNAME[f['name']]) == 1 or bool(f.get('durMatch') is not None and f['durMatch'] < .02 and not alts(f))
-    e['alts'] = [] if e['idSure'] else alts(f)
+    e['mixDuration'] = (IDX.get(e['id']) or {}).get('duration')
+    e['alts'] = mixalts(e['id']); e['idSure'] = not e['alts']
     e['confidence'] = conf
     e['match'] = dict(stem=a['stem'], err=a['err'], runnerUp=(sec['stem'], sec['err']) if sec else None, how=a['how'])
     notes = [USE.get(game, '')]
-    if conf == 'none': notes.append(NOTMIX.get(game, 'no confident match') + ' -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake')
     if game == 'swap': notes.append('ties with "Grab And Put Back Rifle" (the same motion listed twice on Mixamo): either id gives the same clip'); conf = e['confidence'] = 'sure'
-    if game == 'float': e['search'] = 'Floating'; notes.append('also searches every Mixamo "Floating" (his file was "Floating (3)"): pack.py picks by pose')
-    if game in ('float_back', 'float_belly'): notes.append('his "Floating (4)/(5)" are other Floating variants than the library has: the script searches Mixamo for every "Floating" and downloads each candidate; pack.py picks by pose'); e['confidence'] = 'likely'; e['idSure'] = False; e['search'] = 'Floating'
-    if game == 'up_belly': notes.append('his "Standing Up.fbx" matches no library motion (the library\'s 5 Standing Ups were all tried): the script searches Mixamo "Standing Up" and pack.py picks by pose'); e['confidence'] = 'likely'; e['idSure'] = False; e['search'] = 'Standing Up'; e['mixamoName'] = 'Standing Up'; e['id'] = None; e['trim'] = None
-    if game == 'hitback': notes.append('name and data agree (Getting Hit Backwards, unique name) but the pose error is high (41): his copy is trimmed and he lands differently on her body'); e['confidence'] = 'likely'
+    G3 = [-1, -.5, 0, .5, 1]
+    if setname == 'hero' and game in ('float_back', 'float_belly'):  # Mixamo has ONE "Floating" (sliders Posture / Lean / Movement Range): his (4) / (5) are it with the sliders moved
+        notes.append('Mixamo has only ONE "Floating" (3.57 s) -- his "Floating (4)/(5)" are it with its SLIDERS moved (Posture / Lean): the script downloads a Posture x Lean sweep (shared by both), pack.py picks the variant + window by pose')
+        conf = e['confidence'] = 'likely'; e['idSure'] = False; e['trim'] = None; e['sweep'] = {'Posture': G3, 'Lean': G3}
+    if setname == 'hero' and game == 'up_belly':  # no library Standing Up matched: every Mixamo "Standing Up" + the slider one (Stance / Injury); pack.py takes the best window
+        notes.append('his "Standing Up.fbx" matches no library motion at the default sliders: the script fetches every Mixamo "Standing Up" plus a Stance x Injury sweep of the one with sliders; pack.py picks the motion + window by pose')
+        conf = e['confidence'] = 'likely'; e['idSure'] = False; e['search'] = 'Standing Up'; e['mixamoName'] = 'Standing Up'; e['trim'] = None
+        su = [m for m in IDXN['Standing Up'] if 'Stance' in m['params']]
+        e['id'] = su[0]['id'] if su else None; e['mixDuration'] = su[0]['duration'] if su else None; e['sweep'] = {'Stance': [-1, 0, 1], 'Injury': [-1, 0, 1]}
+    if trim: notes.append('pack.py re-finds the window by pose too, so a trim that is a frame off does not matter')
+    if game == 'hitback': notes.append('name and data agree (Getting Hit Backwards, unique name) but the pose error is high (41): his copy is trimmed and he lands differently on her body'); conf = e['confidence'] = 'likely'
     if game == 'legs_r': notes.append('Right Strafe (unique name; the file name agrees) -- error 21 on her body, the left strafe is 9: still the only candidate')
     if game.startswith('katana'): notes.append("Korajin's heroine wore Mixamo's Great Sword set: downloading it on the new body fits it to him; the sword line (swordQ) is measured on the bind pose, so it carries over")
     if trim: notes.append('TRIMMED in Mixamo to %s%%-%s%% of %.2f s (the game\'s copy is %.2f s)' % (trim[0], trim[1], f['duration'], r['dur']))
-    if not e['idSure'] and conf != 'none': notes.append('%d library motions are named "%s": the id was paired with this one by duration; the script checks the duration and also fetches %d look-alike(s), pack.py keeps the one that matches the game clip' % (len(BYNAME[f['name']]), f['name'], len(e['alts'])))
+    if e['alts'] and conf != 'none': notes.append('%d Mixamo motions are named "%s", %d more of about this length: the library paired file and id by duration, so the script fetches those look-alikes too and pack.py keeps the one that matches the game clip' % (len(IDXN[f['name']]), f['name'], len(e['alts'])))
+    if conf == 'none': notes.append(NOTMIX.get(game, 'no confident match') + ' -- NOT downloaded; tools/mixamo/pack.py carries it over from the current bake')
     e['source'] = SRC.get(game, 'retarget-anims library (Y Bot)')
     e['notes'] = ' | '.join(n for n in notes if n)
     if conf == 'none': e['id'] = None; e['alts'] = []
@@ -112,7 +127,7 @@ for e in out:
     print('%-5s %-18s %-34s %-7s idSure=%-5s alts=%d trim=%-14s inPlace=%-5s err=%s' % (e['set'], e['gameName'], e['mixamoName'], e['confidence'], e['idSure'], len(e['alts']), e['trim'], e['inPlace'], e['match']['err']))
 
 # the one-shot browser script with the list EMBEDDED (only what it needs; the full record stays in cyanide_motions.json)
-KEEP = ('id', 'mixamoName', 'gameName', 'set', 'inPlace', 'trim', 'idSure', 'search', 'libDuration', 'gameDuration', 'confidence')
+KEEP = ('id', 'mixamoName', 'gameName', 'set', 'inPlace', 'trim', 'idSure', 'alts', 'search', 'sweep', 'mixDuration', 'libDuration', 'gameDuration', 'confidence')
 emb = [{k: e[k] for k in KEEP if k in e} for e in out if e['id'] or e.get('search')]
 tpl = open(os.path.join(H, 'mixamo_set.template.js')).read()
 open(os.path.join(H, 'mixamo_set.js'), 'w').write(tpl.replace('/*MOTIONS*/[]', json.dumps(emb, separators=(',', ':')).replace('},{', '},\n {')))
