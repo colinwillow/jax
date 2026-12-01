@@ -4,6 +4,8 @@
 03_fx
 04_enemies
 05_props
+05b_crane_look
+05c_crane_play
 06_audio_input
 07_player
 08_select
