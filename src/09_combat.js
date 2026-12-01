@@ -1241,3 +1241,57 @@ function flourishTick(dt) { const P = player, K = FLOUR.K[FLOUR.kind];
     if (T && T.t > 0) { const lagT = { n: T.n, d: T.d, t: Math.max(0, T.t - K.lag) }; pistolL.matrix.multiply(_flM.makeRotationAxis(_flA[T.ax], twirlAng(lagT) - twirlAng(T))); pistolL.updateMatrixWorld(true); } }
   if (K && K.dip && launcher.visible && flourLive()) { const u = FLOUR.t / FLOUR.d; launcher.position.y -= K.dip * Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u * .5); }
   if (FLOUR.kind && !flourLive()) { if (K && !K.dip && FLOUR.t < 9) sfxClink(); FLOUR.kind = null; FLOUR.t = 9; FLOUR.w = 0; } }
+
+// THE PLASMA SLIDE (his: "an effect when you slide -- a plasma slide. When you swipe DOWN on the right stick while running, you do that slide tackle;
+// deform the grid if it doesn't already. Samus in Smash Bros does a slide attack like that"). The slide's physics + length are unchanged; on top:
+//  * a BOW WAVE -- a curved cyan -> magenta sheet of plasma rising off the ground in front of her feet, flickering, fading with the slide
+//  * a STREAK -- a ribbon along the ground behind her (her last SLT.n foot points), hot at her feet, cooling to nothing
+//  * SPARKS kicked back off the ground; the GRID gets a moving wake under her (wsWake) and a plasma kick on each hit
+//  * HITS: an enemy in her path takes SLT.dmg and is LAUNCHED (SLT.knock up -- an air-combo starter); blocks / props in front of her shins break
+// SLIDE TACKLE ON / OFF on the perf panel (off = the old slide: 1 damage, a small pop).
+const SLT = { on: true, dmg: 1.5, knock: 10.5, reach: 1.15, n: 26, w: .34, blockCd: .07, col: [.25, 2.2, 2.6], col2: [2.4, .45, 1.9] };
+try { if (localStorage.getItem('jax.slidetk') === '0') SLT.on = false; } catch (e) {}
+{ const N = 14, pos = [], col = [], idx = []; /* the bow wave: a parabola in front (+Z), two rows: the ground edge bright, the crest dark (additive = clear) */
+  for (let i = 0; i <= N; i++) { const a = i / N * 2 - 1, x = .62 * a, z = .52 * (1 - a * a) - .05, h = .5 * (1 - .55 * Math.abs(a)), e = 1 - .6 * Math.abs(a), m = Math.abs(a);
+    pos.push(x, .02, z, x * 1.08, h, z + .1); col.push(.3 * e + 2.2 * m * e, 2.1 * e * (1 - m) + .4 * m * e, 2.5 * e, 0, 0, 0); }
+  for (let i = 0; i < N; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  SLT.bow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  SLT.bow.visible = false; SLT.bow.frustumCulled = false; scene.add(SLT.bow);
+  const tg = new THREE.BufferGeometry(), tp = new Float32Array(SLT.n * 2 * 3), tc = new Float32Array(SLT.n * 2 * 3), ti = [];
+  for (let i = 0; i < SLT.n - 1; i++) { const k = i * 2; ti.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setIndex(ti);
+  SLT.trail = new THREE.Mesh(tg, SLT.bow.material.clone()); SLT.trail.visible = false; SLT.trail.frustumCulled = false; scene.add(SLT.trail); SLT.pts = []; SLT.age = 9; }
+const _sP = new THREE.Vector3(), _sD = new THREE.Vector3(), _sU = new THREE.Vector3(), _sR = new THREE.Vector3(), _sQ = new THREE.Vector3();
+function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits + the FX, in the world */
+  const pw = gravPt(P.pos).clone(), dir = gravDir(P.slideDir.clone()).normalize(), up = GF.kind === 'flat' ? _sU.set(0, 1, 0) : gravUp(pw, _sU);
+  if (!SLT.on) { for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - pw.x, G.pos.z - pw.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, dir.clone()); G.vel.y = 6; } return; }
+  const k = clamp(P.slideT / SLIDE.dur, 0, 1); /* 1 at the start, easing out */
+  for (const G of golems) { if (!G.alive || P.slideHit.has(G) || G.drop > 0) continue; if (G.pos.distanceTo(pw) > SLT.reach + (G.r || .5) * .5) continue;
+    P.slideHit.add(G); hurtGolem(G, SLT.dmg, dir.clone().multiplyScalar(1.6)); G.vel.y = Math.max(G.vel.y || 0, SLT.knock); /* LAUNCHED */
+    const hp = G.pos.clone().addScaledVector(up, .6); if (typeof enemyHitFx === 'function') enemyHitFx(G, SLT.dmg, dir, hp, !G.alive);
+    if (typeof warpBlast === 'function') warpBlast(hp, 1.3, .8, 'plasma', '', 1); sfxSet('mhit', .5, .9, 1.05); shake = Math.max(shake, .14);
+    for (let q = 0; q < 10; q++) spark(hp, dir.clone().multiplyScalar(rand(2, 5)).addScaledVector(up, rand(2, 6)).add(new THREE.Vector3(rand(-2, 2), rand(-1, 1), rand(-2, 2))), rand(.25, .45), rand(.25, .4), 12 + (q % 4), q % 2 ? SLT.col : SLT.col2, { drag: 2.5 }); }
+  /* blocks / props in front of her shins */
+  P.slideBlk = (P.slideBlk || 0) - dt; if (P.slideBlk <= 0) { P.slideBlk = SLT.blockCd;
+    for (const h of [.3, .75]) { _sP.copy(pw).addScaledVector(dir, .8).addScaledVector(up, h);
+      if (cells.get(key(Math.floor(_sP.x / CELL), Math.floor(_sP.y / CELL), Math.floor(_sP.z / CELL)))) { const r = bulletHit(_sP, dir, 2); if (r) impactFx(_sP.clone(), dir.clone(), r); }
+      else { const R = typeof propAt === 'function' && propAt(_sP); if (R) { hurtProp(R, 3, dir.clone()); impactFx(_sP.clone(), dir.clone(), 'block_wood'); } } } }
+  /* the bow wave */
+  const fl = .85 + .15 * Math.sin(clock * 47) * Math.sin(clock * 13);
+  SLT.bow.visible = true; SLT.bow.up.copy(up); SLT.bow.position.copy(pw).addScaledVector(dir, .45).addScaledVector(up, .01); SLT.bow.lookAt(_sQ.copy(SLT.bow.position).add(dir));
+  SLT.bow.scale.set(1 + .15 * (1 - k), (.7 + .5 * k) * fl, 1 + .25 * k); SLT.bow.material.opacity = Math.min(1, k * 2.2) * fl;
+  /* the streak: her foot point each frame, the ribbon across her slide */
+  _sR.crossVectors(up, dir).normalize(); SLT.pts.unshift({ p: pw.clone().addScaledVector(up, .03), r: _sR.clone(), t: 0 }); if (SLT.pts.length > SLT.n) SLT.pts.length = SLT.n; SLT.age = 0;
+  /* sparks off the ground + the grid's wake under her */
+  for (let q = 0; q < 2; q++) spark(_sP.copy(pw).addScaledVector(_sR, rand(-.25, .25)).addScaledVector(up, .05), dir.clone().multiplyScalar(-rand(1, 4)).addScaledVector(up, rand(1, 3.5)).addScaledVector(_sR, rand(-1.5, 1.5)), rand(.18, .35), rand(.15, .28), 12 + Math.floor(rand(0, 4)), Math.random() < .5 ? SLT.col : SLT.col2, { drag: 3 });
+  if (typeof wsWake === 'function' && typeof wSheet === 'function' && wSheet()) wsWake(pw, 1.4 * k + .4, hexRGB(0x36e8ff), 14, .6);
+  if (Math.random() < dt * 9) sfxSet('imp_metal', .08, 1.7, 2.1); /* the crackle */ }
+function slideFxTick(dt) { /* (10, every frame) the streak cools + the bow wave goes when the slide ends */
+  if (player.slideT <= 0) SLT.bow.visible = false; SLT.age += dt; for (const s of SLT.pts) s.t += dt;
+  while (SLT.pts.length && SLT.pts[SLT.pts.length - 1].t > .45) SLT.pts.pop();
+  const n = SLT.pts.length; SLT.trail.visible = n > 1; if (n < 2) return; const g = SLT.trail.geometry, P = g.attributes.position.array, C = g.attributes.color.array;
+  for (let i = 0; i < SLT.n; i++) { const s = SLT.pts[Math.min(i, n - 1)], u = i < n ? Math.max(0, 1 - s.t / .45) * (1 - i / SLT.n) : 0, w = SLT.w * (.4 + .6 * u);
+    for (let e = 0; e < 2; e++) { const o = (i * 2 + e) * 3, sg = e ? 1 : -1; P[o] = s.p.x + s.r.x * w * sg; P[o + 1] = s.p.y + s.r.y * w * sg; P[o + 2] = s.p.z + s.r.z * w * sg;
+      const m = u * u; C[o] = (SLT.col[0] * u + SLT.col2[0] * (1 - u)) * m; C[o + 1] = (SLT.col[1] * u + SLT.col2[1] * (1 - u)) * m; C[o + 2] = (SLT.col[2] * u + SLT.col2[2] * (1 - u)) * m; } }
+  g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; }

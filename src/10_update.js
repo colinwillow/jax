@@ -96,7 +96,7 @@ function update(dt) {
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
-    { const pw = gravPt(P.pos); for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - pw.x, G.pos.z - pw.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, gravDir(P.slideDir.clone())); G.vel.y = 6; } } } // (build 230) world point
+    slideTackle(P, dt); } /* (09) THE PLASMA SLIDE: the hits + the bow wave / streak / sparks / grid wake (build 230: in the world) */
   P.frollT = Math.max(0, P.frollT - dt * (1 + Math.min(1, wish.length()) * FROLL.hurry)); P.hitT = Math.max(0, P.hitT - dt); // pushing on: the roll plays faster
   if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
@@ -428,7 +428,7 @@ function update(dt) {
   updateRockets(dt);
   try { netStep(dt); } catch (e) { NET.err = String(e && e.message || e); } /* ONLINE (11_net) */
   try { botsTick(dt); } catch (e) { BOT.err = String(e && e.message || e); if (!BOT.errLogged) { BOT.errLogged = 1; console.error(e); } } /* BOT PLAYERS (12_bots) */
-  { const tb = performance.now(); updateBullets(dt); PERF.tb += performance.now() - tb; } updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ warpTick(dt); /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
+  { const tb = performance.now(); updateBullets(dt); PERF.tb += performance.now() - tb; } slideFxTick(dt); updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ warpTick(dt); /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxClink(); flourishStart('half'); } if (b4 < SWAP.half * 2 && P.swapT >= SWAP.half * 2) flourishStart('end'); }
   updateThrow(dt);
   updateGrenades(dt);
@@ -539,7 +539,7 @@ renderer.info.autoReset = false;
   // SHADOWS (build 94, his phone: shadows ON 18 fps / 441 draws, OFF 42 fps / 252 draws -- the shadow pass redrew all ~10k blocks):
   // CHARACTERS (default) = only the characters, golems and barrels cast; ALL = everything as before; OFF. Swept every .5 s (shadowSweep).
   if (st.shadow === undefined) st.shadow = 0; else if (st.shadow === 1) st.shadow = 2; /* (build 340, his standards: SHADOWS OFF, GI OFF by default) */ if (st.gi === undefined) st.gi = 0;
-  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="bloomres">BLOOM RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="flourish">SWAP FLOURISH</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
+  box.innerHTML = '<div id="perfnums"></div><div class="prow"><button data-p="shadow">SHADOWS</button><button data-p="res">RES</button><button data-p="fcap">FRAME CAP</button><button data-p="bloomres">BLOOM RES</button><button data-p="look">GLOW LOOK</button><button data-p="gi">GI</button><button data-p="melee">MELEE</button><button data-p="flourish">SWAP FLOURISH</button><button data-p="slidetk">SLIDE TACKLE</button><button data-p="melexit">EARLY EXIT</button><button data-p="tune">LOOK TUNING &#9656;</button><div id="tune"></div><button data-p="bench">TEST (stand still 25 s)</button><button data-p="drawrep">DRAW REPORT</button></div>';
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
     GI.setOn(st.gi !== 0); if (GI.on) GIM.t = GIM.ft = 0;
@@ -554,7 +554,7 @@ renderer.info.autoReset = false;
     KL.bloomDiv = st.bloom || (matchMedia('(pointer: coarse)').matches ? 4 : 2); /* (heat pass) phones: the bloom chain at quarter res */
     DRES.auto = st.res === 3; const r = DRES.auto ? DRES.r : [1.75, 1.25, 1][st.res]; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight);
     if (st.look === 0 && LOOK.mode === 'korajin') lookSet('plain'); if (st.look === 1 && LOOK.mode !== 'korajin') lookSet('korajin');
-    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'fcap' ? 'FRAME CAP ' + (FCAP.mode || 'OFF') : k === 'bloomres' ? 'BLOOM RES ' + (KL.bloomDiv === 4 ? 'QUARTER' : 'HALF') : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : k === 'flourish' ? 'SWAP FLOURISH ' + (FLOUR.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
+    for (const b of box.querySelectorAll('[data-p]')) { const k = b.dataset.p; if (k === 'bench' || k === 'drawrep') continue; b.textContent = k === 'shadow' ? 'SHADOWS ' + ['OFF', 'ALL', 'CHARACTERS'][st.shadow] : k === 'res' ? 'RES ' + (DRES.auto ? 'AUTO' : r) : k === 'fcap' ? 'FRAME CAP ' + (FCAP.mode || 'OFF') : k === 'bloomres' ? 'BLOOM RES ' + (KL.bloomDiv === 4 ? 'QUARTER' : 'HALF') : k === 'gi' ? 'GI (light cascade) ' + (GI.on ? 'ON' : 'OFF') : k === 'tune' ? b.innerHTML : k === 'melee' ? 'MELEE: ' + MEL.style : k === 'melexit' ? 'MELEE EARLY EXIT ' + (EXIT.on ? 'ON' : 'OFF') : k === 'flourish' ? 'SWAP FLOURISH ' + (FLOUR.on ? 'ON' : 'OFF') : k === 'slidetk' ? 'SLIDE TACKLE ' + (SLT.on ? 'ON' : 'OFF') : 'GLOW LOOK ' + (LOOK.mode === 'korajin' ? 'ON' : 'OFF'); } };
   for (const b of box.querySelectorAll('[data-p]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.p;
     if (k === 'shadow') st.shadow = [1, 2, 0][st.shadow]; // OFF -> ALL -> CHARACTERS -> OFF
     if (k === 'res') st.res = (st.res + 1) % 4; // 1.75 -> 1.25 -> 1 -> AUTO
@@ -563,6 +563,7 @@ renderer.info.autoReset = false;
     if (k === 'look') st.look = LOOK.mode === 'korajin' ? 0 : 1;
     if (k === 'gi') st.gi = st.gi === 0 ? 1 : 0;
     if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee3', MEL.style); } catch (e) {} }
+    if (k === 'slidetk') { SLT.on = !SLT.on; try { localStorage.setItem('jax.slidetk', SLT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'flourish') { FLOUR.on = !FLOUR.on; try { localStorage.setItem('jax.flourish', FLOUR.on ? '1' : '0'); } catch (e) {} }
     if (k === 'melexit') { EXIT.on = !EXIT.on; try { localStorage.setItem('jax.melexit', EXIT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'tune') { box.querySelector('#tune').classList.toggle('on'); return; }
