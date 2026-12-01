@@ -32,7 +32,11 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   beep: ['beep_1'], jingle: ['jingle_1'], loop_jet: ['loop_jet'], loop_hum: ['loop_hum'],
   // (build 334, his: "a noise for when a bullet hits rock or stone -- wood, metal, concrete / stone") BULLET IMPACTS by material (the same builder)
   bh_stone: ['bh_stone_1', 'bh_stone_2', 'bh_stone_3', 'bh_stone_4', 'bh_stone_5'], bh_metal: ['bh_metal_1', 'bh_metal_2', 'bh_metal_3', 'bh_metal_4', 'bh_metal_5'],
-  bh_rico: ['bh_rico_1', 'bh_rico_2', 'bh_rico_3'], bh_wood: ['bh_wood_1', 'bh_wood_2', 'bh_wood_3', 'bh_wood_4'], bh_dirt: ['bh_dirt_1', 'bh_dirt_2', 'bh_dirt_3'] };
+  bh_rico: ['bh_rico_1', 'bh_rico_2', 'bh_rico_3'], bh_wood: ['bh_wood_1', 'bh_wood_2', 'bh_wood_3', 'bh_wood_4'], bh_dirt: ['bh_dirt_1', 'bh_dirt_2', 'bh_dirt_3'],
+  // (build 375, his: "ASMR, SATISFYING sounds -- think VIDEO POKER -- I want to really stimulate people's brains") PICKUPS: a gun's own rack / mag / tank
+  // on EQUIP, a clip-in click + shimmer on AMMO, a tonal coin + chip + ding for VOLTS / power (a rising combo ladder), a latch + hiss + sparkle as a crate opens
+  eq_pistol: ['eq_pistol_1', 'eq_pistol_2', 'eq_pistol_3'], eq_rifle: ['eq_rifle_1', 'eq_rifle_2', 'eq_rifle_3'], eq_heavy: ['eq_heavy_1', 'eq_heavy_2', 'eq_heavy_3'],
+  am: ['am_1', 'am_2', 'am_3'], vt: ['vt_1', 'vt_2', 'vt_3'], crate_open: ['crate_open_1', 'crate_open_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -74,6 +78,21 @@ function sfxBullet(mat, d) { if (!AC) return; const S = BHSND.set[mat] || BHSND.
     const g = AC.createGain(); g.gain.value = vol * rand(.8, 1); g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(g);
     BHSND.live++; src.onended = () => { BHSND.live--; g.disconnect(); }; src.start(); };
   if (mat === 'metal' && Math.random() < BHSND.rico) play('bh_rico', v * .9, .9, 1.15); else play(S[0], v, S[2], S[3]); }
+// SATISFYING PICKUPS (build 375). sfxPick: one of a set with a little STEREO WIDTH (a random pan, never twice the same file running).
+function sfxPick(set, vol, r0 = 1, r1 = r0, pan = .2) { if (!AC) return false; const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set] && L.length > 1) i = (i + 1) % L.length; SLAST[set] = i;
+  const buf = sndGet(L[i]); if (!buf) return false; const g = AC.createGain(); g.gain.value = vol; let out = g;
+  if (AC.createStereoPanner) { const P = AC.createStereoPanner(); P.pan.value = rand(-pan, pan); g.connect(P); out = P; } out.connect(OUT());
+  const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(g); src.start(); return true; }
+// GUN EQUIP: each gun its own handling -- the pistol's SLIDE RACK, the rifle's MAG + CHARGING HANDLE, the launchers a PROPANE TANK clunk + hiss + latch
+const EQSND = { pistol: 'eq_pistol', dual: 'eq_pistol', rifle: 'eq_rifle', rifle_auto: 'eq_rifle', rpg: 'eq_heavy', homing: 'eq_heavy', grenade: 'am', last: '', t: -9 };
+function sfxEquip(w) { if (!AC) return; const set = EQSND[w]; if (!set) return; const now = AC.currentTime; if (w === EQSND.last && now - EQSND.t < .6) return; EQSND.last = w; EQSND.t = now; /* a pickup that swaps in racks ONCE */
+  sfxPick(set, set === 'eq_heavy' ? .85 : .75, w === 'dual' ? 1.06 : w === 'rifle_auto' ? 1.05 : w === 'homing' ? 1.04 : .97, w === 'dual' ? 1.1 : w === 'rifle_auto' ? 1.09 : w === 'homing' ? 1.08 : 1.02); }
+function sfxAmmo() { sfxPick('am', .75, .96, 1.06); }
+// VOLTS / POWER: the coin CLIMBS a major-pentatonic ladder while they keep coming (resets ~1.5 s after the last) -- the slot-machine payout feel
+const VLAD = { n: 0, t: -9, steps: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], reset: 1.5 };
+function sfxVolt(k = 1) { if (!AC) return; const now = AC.currentTime; if (now - VLAD.t > VLAD.reset) VLAD.n = 0; else if (now - VLAD.t < .035) return; VLAD.t = now;
+  const st = VLAD.steps[Math.min(VLAD.n, VLAD.steps.length - 1)]; VLAD.n++; const r = Math.pow(2, st / 12) * .94; sfxPick('vt', .5 * k * rand(.9, 1), r, r, .25); }
+function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);
 }

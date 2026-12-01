@@ -78,3 +78,26 @@ One SURFACE TAG per surface (`09 cellSurf` / `bulletHit`) is read by both the bu
 
 Distance falloff is squared and silent past 45 m. At most 4 impacts sound at once, and one per material per 45 ms, so auto fire never stacks into a wall of chips.
 Sources: the same CC0 packs listed above (75 breaking / falling / hit, 100 CC0 SFX, sword clashes, metal impact sounds, various sound effects).
+
+## Satisfying pickups (the "video poker" pass): `eq_*`, `am_*`, `vt_*`, `crate_open_*`
+| files | when | layers |
+|---|---|---|
+| eq_pistol_1..3 | equip / pick up the pistol or the duals (the duals play a little higher) | slide rack + click home + a bright glint |
+| eq_rifle_1..3 | the rifle / auto rifle | mag seated + charging handle + glint |
+| eq_heavy_1..3 | the RPG / heat-seeker: "a giant propane tank" | heavy hollow clunk (pitched down) + gas hiss + latch |
+| am_1..3 | ammo | clip-in click + a cartridge / chip tick + short shimmer |
+| vt_1..3 | volts, power motes | one tonal coin + a casino chip click + a tiny bell ding; the code climbs a major-pentatonic LADDER while they keep coming (resets 1.5 s after the last) |
+| crate_open_1..2 | a loot crate breaks open | latch + hiss + gem sparkle + soft bell |
+These play with a slight random stereo pan. The swap ping is replaced by the gun's own equip sound. A pickup that also swaps in racks only once.
+
+New sources (all **CC0**, OpenGameArt):
+- "Handgun reload sound effect": https://opengameart.org/content/handgun-reload-sound-effect (reload.wav)
+- "Gun reload sounds": https://opengameart.org/content/gun-reload-sounds (gunreload1, assaultriflereload1, shotguncock)
+- "Gun reload sound effects": https://opengameart.org/content/gun-reload-sound-effects (clipload1/2, singlebullet1)
+- "Gun reload lock or click sound": https://opengameart.org/content/gun-reload-lock-or-click-sound
+- "Plingy coin": https://opengameart.org/content/plingy-coin (coin.wav)
+- "Gem collect SFX": https://opengameart.org/content/gem-collect-sfx (gem-gather-orig.wav)
+- "Bell dings / chimes": https://opengameart.org/content/bell-dingschimes (bell_ding1..3)
+- Kenney "Casino audio" (chips): https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+- "80 CC0 RPG SFX": https://opengameart.org/content/80-cc0-rpg-sfx (lock_01/02, chain_01)
+- plus "100 CC0 SFX" (metal_08/09, pot_02, tools_03, noise_01/02), listed above

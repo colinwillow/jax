@@ -130,9 +130,46 @@ SETS.update({
     [T('thud3.wav', -3, 1.3, 0, LOW), T(B + 'falling_06.ogg', -4, 1.2)],
   ],
 })
+# (build 375, his: "ASMR, just SATISFYING sounds -- think VIDEO POKER ... a really nice RELOAD clip sound when you pick up ammo or a gun") PICKUPS.
+# These sources live in a SECOND download folder: run with SRC = that folder (dl2); the earlier packs are reached as ../dl/... (see audio/AUDIO.md).
+R, KC, RP, GD = '../dl/', 'x_kenney_casino-audio/Audio/', 'x_80-CC0-RPG-SFX_0/', 'x_gem-gather-mono-files/gem-gather-orig.wav'
+HI = 'highpass=f=2500'
+SETS.update({
+  # GUN EQUIP, pistol / dual: the SLIDE RACK + the click home + a bright glint
+  'eq_pistol': [
+    [T('reload.wav', 0, 1.0, 0, '', 1.0, .45), T('clipload2.wav', -4, 1.15, 0), T(GD, -12, 1.5, 230, HI)],
+    [T('reload.wav', 0, 1.08, 0, '', 1.0, .45), T('gun_reload_lock_or_click_sound.mp3', -6, 1.2, 0, '', 0, .12), T(GD, -12, 1.7, 220, HI)],
+    [T('gunreload1.wav', 0, 1.05, 0, '', 1.2, .4), T('clipload1.wav', -5, 1.2, 0), T(GD, -12, 1.6, 210, HI)],
+  ],
+  # GUN EQUIP, rifle / auto: the MAG seated + the CHARGING HANDLE + a glint
+  'eq_rifle': [
+    [T('assaultriflereload1_0.wav', 0, 1.0, 0, '', 1.0, .55), T(GD, -12, 1.4, 330, HI)],
+    [T('assaultriflereload1_0.wav', 0, 1.08, 0, '', 1.0, .55), T('clipload1.wav', -5, .95, 0), T(GD, -12, 1.55, 310, HI)],
+    [T(R + 'x_100-CC0-SFX_0/tools_03.ogg', -6, .8), T('shotguncock_0.wav', 0, 1.05, 60), T(GD, -12, 1.45, 300, HI)],
+  ],
+  # GUN EQUIP, rocket launcher / heat-seeker: "a giant PROPANE TANK being moved" -- a heavy hollow CLUNK, a gas HISS, the LATCH
+  'eq_heavy': [
+    [T(R + 'x_100-CC0-SFX_0/metal_09.ogg', 0, .55), T(R + 'x_100-CC0-SFX_0/noise_01.ogg', -11, .8, 120, 'highpass=f=3000'), T(RP + 'lock_02.ogg', -3, .8, 420)],
+    [T(R + 'x_100-CC0-SFX_0/metal_08.ogg', 0, .55), T(R + 'x_100-CC0-SFX_0/noise_02.ogg', -11, .85, 140, 'highpass=f=3000'), T(RP + 'lock_01.ogg', -3, .75, 450)],
+    [T(R + 'x_100-CC0-SFX_0/pot_02.ogg', 0, .5), T(R + 'x_100-CC0-SFX_0/noise_01.ogg', -11, .75, 130, 'highpass=f=3000'), T(RP + 'chain_01.ogg', -8, .8, 60), T(RP + 'lock_02.ogg', -3, .7, 440)],
+  ],
+  # AMMO: a clean clip-in CLICK + a short SHIMMER
+  'am': [
+    [T('clipload1.wav', 0, 1.0), T('singlebullet1.wav', -6, 1.2, 40), T(GD, -9, 1.3, 120, HI)],
+    [T('clipload2.wav', 0, 1.0), T(KC + 'chips-stack-2.ogg', -8, 1.2, 30), T(GD, -9, 1.45, 110, HI)],
+    [T('clipload1.wav', 0, 1.1), T(KC + 'chips-stack-4.ogg', -8, 1.3, 25), T(GD, -9, 1.38, 120, HI)],
+  ],
+  # VOLTS: ONE tonal coin (the same pitch in every variant, so the code's combo ladder can climb it in semitones) + a casino CHIP click + a tiny DING
+  'vt': [[T('coin.wav', 0, 1.0, 0, '', 0, .35), T(KC + 'chips-stack-%d.ogg' % n, -7, 1.15), T('bell_ding2.wav', -15, 2.0, 30, '', 0, .5)] for n in (1, 3, 5)],
+  # A LOOT CRATE OPENS: the latch + a hiss + the reveal sparkle
+  'crate_open': [
+    [T(RP + 'lock_01.ogg', 0, 1.0), T(R + 'x_100-CC0-SFX_0/noise_02.ogg', -12, 1.0, 60, 'highpass=f=3500'), T(GD, -5, 1.0, 160), T('bell_ding1.wav', -14, 1.5, 200, '', 0, .5)],
+    [T(RP + 'lock_02.ogg', 0, 1.05), T(R + 'x_100-CC0-SFX_0/noise_01.ogg', -12, 1.1, 50, 'highpass=f=3500'), T(GD, -5, 1.12, 150), T('bell_ding3.wav', -14, 1.5, 190, '', 0, .5)],
+  ],
+})
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
-MAXLEN = {'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN = {'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):

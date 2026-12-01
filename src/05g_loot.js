@@ -198,10 +198,10 @@ function lootFloor(x, y, z) { let f = groundUnder(x, z, y + .2);
   return f; }
 // ---- taking one
 function lootTake(D) { const P = player; let txt = '', c = LOOT.col[D.sub || D.type] || 0xffffff;
-  if (D.type === 'volts') { LOOT.volts += 1; voltsDraw(true); sfxSet('ping', .18, 1.6, 2.1); if (toastT <= 0 || toastEl.textContent.indexOf('VOLT') >= 0) { D.chain = (lootTake.vn = (toastT > 0 ? (lootTake.vn || 0) : 0) + 1); txt = '+' + D.chain + ' VOLTS'; } }
+  if (D.type === 'volts') { LOOT.volts += 1; voltsDraw(true); sfxVolt(); /* (build 375) the coin ladder */ if (toastT <= 0 || toastEl.textContent.indexOf('VOLT') >= 0) { D.chain = (lootTake.vn = (toastT > 0 ? (lootTake.vn || 0) : 0) + 1); txt = '+' + D.chain + ' VOLTS'; } }
   else if (D.type === 'health') { hpHeal(3); txt = '+ HEALTH'; sfxPickup(); }
-  else if (D.type === 'ammo') { const g = D.sub, n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g]); AMMO[g] += n; txt = '+' + n + ' ' + AMMO_NAME[g] + ' AMMO'; sfxSet('clang', .3, 1.3, 1.5); sfxPickup(); }
-  else if (D.type === 'weapon') { const g = D.sub; if (g in AMMO) AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = (AMMO_NAME[g] || g.toUpperCase()) + '!'; if (!sfxSet('powerup', .6, .9, 1)) sfxPickup(); sfxSet('clang', .35, .9, 1);
+  else if (D.type === 'ammo') { const g = D.sub, n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g]); AMMO[g] += n; txt = '+' + n + ' ' + AMMO_NAME[g] + ' AMMO'; sfxAmmo(); } /* (build 375) a clip-in click + shimmer */
+  else if (D.type === 'weapon') { const g = D.sub; if (g in AMMO) AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = (AMMO_NAME[g] || g.toUpperCase()) + '!'; sfxEquip(g); sfxSet('powerup', .3, 1.15, 1.25); /* (build 375) the gun's own rack + a bright lift */
     if (LOAD.mode === 'two') loadEquip(g, D, !!D.caught); else if (D.caught) { const i = WEAPONS.indexOf(g); if (i >= 0 && !selecting) { HOL.on = false; setWeapon(i); player.swapTo = i; player.swapT = Math.max(player.swapT, SWAP.half * 2 + .01); } } else { const i = WEAPONS.indexOf(g); if (i >= 0 && weapon() !== g && !selecting) swapTo(i); } }
   else if (D.type === 'power') { pwOn(D.sub); txt = PWD[D.sub].name + '!'; if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); }
   if (txt) lootToast(txt, c);
@@ -213,7 +213,7 @@ function lootBreak(R) { const big = R.id === 'crates' || R.id === 'tank', cols =
   HST.t = Math.max(HST.t, big ? .085 : .065); shake = Math.max(shake, big ? .26 : .2); haptic(24);
   for (let q = 0; q < 14; q++) spawnDebris(R.c.x + rand(-.3, .3), R.c.y + rand(-.2, .3), R.c.z + rand(-.3, .3), rand(-5, 5), rand(4, 9), rand(-5, 5), pickOf(Math.random, cols), rand(.06, .16), rand(2, 3.5), 14);
   for (let q = 0; q < 10; q++) puff(R.c.clone(), new THREE.Vector3(rand(-5, 5), rand(1, 5), rand(-5, 5)), rand(.15, .3), .1, .02, 0xffffff, cols[q % 2], true, 1, 2, -6);
-  sfxSet('crash', .45, 1.05, 1.25); sfxSet('body', .5, .7, .85);
+  sfxSet('crash', .45, 1.05, 1.25); sfxSet('body', .5, .7, .85); sfxCrateOpen(); /* (build 375) the latch + hiss + reveal sparkle */
   lootRoll(R.c.clone().setY(R.st.min.y + .5), R.id === 'tank' ? 'tank' : 'crate'); }
 function lootCell(cl, x, y, z) { if (cl && cl.fam && cl.fam.startsWith('crate')) lootRoll(new THREE.Vector3(x, y, z), 'cell'); }
 // ---- a shot spends ammo (pistol / dual: free); the last one locks the trigger until the swap back to the pistol
