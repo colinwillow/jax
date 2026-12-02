@@ -14,6 +14,9 @@ const MAP = { on: (() => { try { return localStorage.getItem('jax.minimap') !== 
 // the map sits IN the top-right corner (inside the safe area); MAP.shape QUARTER (default: a quarter disc round the screen corner, that corner rounded
 // MAP.qr px, the arc facing the screen centre; she sits at its centre of mass) or ROUND (the disc pushed up into the corner). MENU sits left of it (CSS
 // var --mapw), the FPS pill under MENU, the landscape weapon row under the map (--maph). Perf ONLINE: MAP SHAPE (jax.mapshape).
+// (578) HIS MAP FRAME (images/ui/map_frame.webp, tools/hud_art.py): the QUARTER map is clipped to its INNER opening (map_mask.webp, measured from his
+// alpha) and the frame lies on top. MAP.fr: the frame's aspect (h / w) and the opening's centre of mass (where she sits). Until the mask loads: the drawn shape.
+MAP.fr = { ar: 1.06, cx: .553, cy: .433 }; MAP.mask = new Image(); MAP.mask.onload = () => { MAP.maskOK = 1; }; MAP.mask.src = './images/ui/map_mask.webp?v=' + BUILD;
 MAP.qr2 = 12; MAP.shape = (() => { try { return localStorage.getItem('jax.mapshape') || 'quarter'; } catch (e) { return 'quarter'; } })(); MAP.qr = 22;
 function mapEl() { if (MAP.el) return MAP.el; const c = MAP.el = document.createElement('canvas'); c.id = 'minimap';
   c.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 4px);top:calc(env(safe-area-inset-top) + 4px);z-index:6;pointer-events:auto;touch-action:none;display:none;transform-origin:100% 0;transition:transform .15s ease-out,opacity .15s';
@@ -29,9 +32,9 @@ mapPill.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 
 mapPill.lastChild.style.cssText = 'position:absolute;right:5px;top:4px;width:6px;height:6px;border-radius:3px;background:#ffd27a;opacity:0;transition:opacity .4s';
 document.body.appendChild(mapPill); mapPill.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapMini(false); });
 function mapMini(on) { MAP.mini = on; try { localStorage.setItem('jax.mapmini', on ? '1' : '0'); } catch (e) {} const c = MAP.el; if (c) { if (!on) c.style.visibility = 'visible'; requestAnimationFrame(() => { c.style.transform = on ? 'scale(.25)' : 'scale(1)'; c.style.opacity = on ? '0' : '1'; }); clearTimeout(MAP.vT); if (on) MAP.vT = setTimeout(() => { if (MAP.mini) c.style.visibility = 'hidden'; }, 170); } /* folded: fully hidden (no invisible tap target in the corner) */ mapSize(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
-function mapSize() { if (!MAP.el) return; MAP.size = matchMedia('(pointer: fine) and (min-width: 900px)').matches ? 200 : (MAP.shape === 'quarter' ? 150 : 128); const c = MAP.el, d = MAP.dpr = Math.min(2, window.devicePixelRatio || 1), s = MAP.size;
-  if (MAP.frame) { MAP.frame.style.width = MAP.frame.style.height = s + 'px'; }
-  const R = document.documentElement.style, m = MAP.mini; R.setProperty('--mapw', (m ? 56 : s + 10) + 'px'); R.setProperty('--maph', (m ? 40 : s + 8) + 'px'); document.body.classList.toggle('mapq', MAP.shape === 'quarter' && !m); c.width = c.height = Math.round(s * d); c.style.width = c.style.height = s + 'px'; }
+function mapSize() { if (!MAP.el) return; MAP.size = matchMedia('(pointer: fine) and (min-width: 900px)').matches ? 200 : (MAP.shape === 'quarter' ? 150 : 128); const c = MAP.el, d = MAP.dpr = Math.min(2, window.devicePixelRatio || 1), s = MAP.size, hq = MAP.shape === 'quarter' ? Math.round(s * MAP.fr.ar) : s; MAP.h = hq;
+  if (MAP.frame) { MAP.frame.style.width = s + 'px'; MAP.frame.style.height = hq + 'px'; }
+  const R = document.documentElement.style, m = MAP.mini; R.setProperty('--mapw', (m ? 56 : s + 10) + 'px'); R.setProperty('--maph', (m ? 40 : hq + 8) + 'px'); document.body.classList.toggle('mapq', MAP.shape === 'quarter' && !m); c.width = Math.round(s * d); c.height = Math.round(hq * d); c.style.width = s + 'px'; c.style.height = hq + 'px'; }
 function mapPlace() {} /* (564) fixed in the corner by CSS; MENU / FPS / the weapon row make room for it (--mapw / --maph) */
 // one chunk -> its tile (buildings + boxes, shaded by height) and its street strips
 function mapTile(ch) { const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2, P = MAP.ppm, W = cs * P, top = new Uint8Array(W * W);
@@ -63,15 +66,15 @@ function mapStep(dt) { const show = MAP.on && model && !selecting; const c = MAP
   mapReveal(); const now = performance.now();
   if (now - MAP.posT > 500) { MAP.posT = now; mapPlace(); if (Math.min(2, window.devicePixelRatio || 1) !== MAP.dpr) mapSize(); }
   MAP.t += dt; if (MAP.t < 1 / MAP.hz) return; MAP.t = 0; mapDraw(now); }
-function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.shape === 'quarter', Rp = Q ? S * .44 : S / 2, Cx = Q ? S * .58 : S / 2, Cy = Q ? S * .42 : S / 2, k = (Rp - 3) / MAP.R, P = player.pos, cY = Math.cos(camYaw), sY = Math.sin(camYaw);
+function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.shape === 'quarter', H = MAP.h || S, FM = Q && MAP.maskOK, Rp = Q ? S * .44 : S / 2, Cx = Q ? S * (FM ? MAP.fr.cx : .58) : S / 2, Cy = Q ? H * (FM ? MAP.fr.cy : .42) : S / 2, k = (Rp - 3) / MAP.R, P = player.pos, cY = Math.cos(camYaw), sY = Math.sin(camYaw);
   // world (x, z) -> screen: forward (camF) up, camR right
   const a = -cY * k, b = -sY * k, cc = sY * k, dd = -cY * k, e = Cx - (a * P.x + cc * P.z), f = Cy - (b * P.x + dd * P.z);
   const sx = (x, z) => a * x + cc * z + e, sy = (x, z) => b * x + dd * z + f;
-  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, S);
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, H);
   const shape = () => { g.beginPath(); if (Q) { const r = MAP.qr, r2 = MAP.qr2, R = S - 1, dl = r2 / R; // (568) the two arc ends rounded too (MAP.qr2)
     g.moveTo(1 + r2, 1); g.lineTo(S - r, 1); g.arcTo(S - 1, 1, S - 1, r, r - 1); g.lineTo(S - 1, S - 1 - r2);
     g.quadraticCurveTo(S - 1, S - 1, S - R * Math.sin(dl), R * Math.cos(dl)); g.arc(S, 0, R, Math.PI / 2 + dl, Math.PI - dl); g.quadraticCurveTo(1, 1, 1 + r2, 1); g.closePath(); } else g.arc(Rp, Rp, Rp - 1, 0, 6.2832); };
-  g.save(); shape(); g.fillStyle = MAP.col.bg; g.fill(); g.clip();
+  g.save(); if (FM) { g.beginPath(); g.rect(0, 0, S, H); } else shape(); g.fillStyle = MAP.col.bg; g.fill(); g.clip();
   // the revealed world, in world units
   g.setTransform(a * d, b * d, cc * d, dd * d, e * d, f * d); const cs = CH.size, reach = MAP.R * 1.5 + cs, rd = GRID.road, wk = GRID.road + GRID.side * 2;
   for (const T of MAP.tiles.values()) { const mx = T.x0 + cs / 2, mz = T.z0 + cs / 2; if (Math.abs(mx - P.x) > reach || Math.abs(mz - P.z) > reach) continue;
@@ -92,7 +95,7 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.sha
   { const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), ux = a * fx + cc * fz, uy = b * fx + dd * fz, L = Math.hypot(ux, uy) || 1, X = ux / L, Y = uy / L;
     g.beginPath(); g.moveTo(Cx + X * 6, Cy + Y * 6); g.lineTo(Cx - X * 4 - Y * 4, Cy - Y * 4 + X * 4); g.lineTo(Cx - X * 2, Cy - Y * 2); g.lineTo(Cx - X * 4 + Y * 4, Cy - Y * 4 - X * 4); g.closePath();
     g.fillStyle = NET.on && NET.match && NET.match.teams ? netTeamCol(NET.myId) : MAP.col.me; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke(); }
-  g.restore(); shape(); g.lineWidth = 1.2; g.strokeStyle = MAP.col.rim; g.stroke(); }
+  g.restore(); if (FM) { g.globalCompositeOperation = 'destination-in'; g.drawImage(MAP.mask, 0, 0, S, H); g.globalCompositeOperation = 'source-over'; } /* his frame's opening */ else { shape(); g.lineWidth = 1.2; g.strokeStyle = MAP.col.rim; g.stroke(); } }
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'MAP SHAPE ' + MAP.shape.toUpperCase() + ' (tap = switch)'; lbl(); // (564)
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.shape = MAP.shape === 'quarter' ? 'round' : 'quarter'; try { localStorage.setItem('jax.mapshape', MAP.shape); } catch (er) {} if (MAP.el) mapSize(); lbl(); }); perfRow('ONLINE', b); }
 

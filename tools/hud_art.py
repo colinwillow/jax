@@ -44,3 +44,18 @@ print('tints', list(TINTS))
 v3 = Image.open('images/ui_src/hud_stack_topleft_v3.webp').convert('RGBA'); b3 = v3.getbbox(); t3 = v3.crop(b3)
 t3.resize((900, round(t3.height * 900 / t3.width)), Image.LANCZOS).save('images/ui/hud_stack_v3.webp', 'WEBP', quality=88, method=6)
 print('v3', b3, 'win: health (346,176,1631,302) power (533,508,1300,583) volts (412,731,907,787) -- re-measure if repainted')
+# ---- (build 578) his MAP FRAME (images/ui_src/map_frame_quarter.png): the frame trimmed -> images/ui/map_frame.webp (400 px wide), and its INNER opening
+# flood-filled from the alpha (grown 3 px so the map slides under the frame's inner edge) -> images/ui/map_mask.webp (alpha mask); 11b clips the map to it
+from collections import deque
+fr = Image.open('images/ui_src/map_frame_quarter.png').convert('RGBA'); fb = fr.getbbox(); fc = fr.crop(fb); FW = 400; FH = round(fc.height * FW / fc.width)
+fc = fc.resize((FW, FH), Image.LANCZOS); fc.save('images/ui/map_frame.webp', 'WEBP', quality=90, method=6)
+fa = np.array(fc)[:, :, 3]; inside = np.zeros_like(fa, bool); q = deque([(FH // 2, FW // 2)]); inside[FH // 2, FW // 2] = True
+while q:
+    y, x = q.popleft()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        ny, nx = y + dy, x + dx
+        if 0 <= ny < FH and 0 <= nx < FW and not inside[ny, nx] and fa[ny, nx] < 60: inside[ny, nx] = True; q.append((ny, nx))
+from PIL import ImageFilter
+m = Image.fromarray((inside * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(.8))
+Image.merge('RGBA', [m, m, m, m]).save('images/ui/map_mask.webp', 'WEBP', lossless=True)
+ys, xs = np.nonzero(inside); print('map frame', FW, FH, 'aspect h/w', round(FH / FW, 4), 'inner centroid', round(xs.mean() / FW, 3), round(ys.mean() / FH, 3), 'inner bbox', xs.min(), ys.min(), xs.max(), ys.max())
