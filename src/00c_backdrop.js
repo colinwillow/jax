@@ -120,7 +120,7 @@ setTimeout(() => { if (BACKDROP !== 'CYBER' || !CYB.ring) return; // (after the 
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; R.parent.add(m); R.visible = false; CYB.ring = m; CYB.ringModel = e;
     CYB.band.scale.setScalar(Math.min(e.size.x, e.size.y) * k * .5 * .86 / 72); }); }, 0);
 
-// ---------------------------------------------------------------- CLOUD CARDS (build 502, his: "I thought we could use these just as images"): his painted
+// ---------------------------------------------------------------- CLOUD CARDS (build 504, his: "I thought we could use these just as images"): his painted
 // cloud sheet (images/sky/clouds_magenta.webp, 2000x667, one atlas) as upright camera-facing CARDS in three drifting depth layers, composed with the
 // sky (framing the ring and the skyline, gaps where the moon / nebula show): BIG cumulus far out near the horizon, MEDIUM / SMALL higher up, the
 // soft MIST clouds low at the foot of the backdrop. One InstancedBufferGeometry (one draw), premultiplied alpha (no dark fringes), unfogged but
