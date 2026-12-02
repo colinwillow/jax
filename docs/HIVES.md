@@ -28,6 +28,11 @@ Every enemy kind gets its OWN style of base, with its own way to kill it.
   INSIDE the chamber (through the open door) or a blast inside (grenade / rocket, even after the door shuts on it) hurts the plasma core: a grenade
   inside kills it (14), a blast at the open doorway takes half. Then a big fire explosion, the door + roof flung, no more walkers.
 
+- **Routed lines + BURIED generators** (build 577): a buried generator sits inside a MOUND of breakable blocks (walls + a dark false-floor lid; the
+  ground can't be dug, so the pit is built up) -- shots break blocks before they can reach it: open it up (shoot / slam / blast), then destroy it.
+  Its line leaves the base, runs out on pylons, takes 1-3 grid turns, climbs over the mound and elbows down into the lid; every line is in its base's
+  colour, pulsing to the base. Sandbox: the NW generator (2 turns); world: half the ground-level generators of a pipe base are buried.
+
 ## Build order
 1. Roster cap for all bases (replace on death).
 2. WALKER base (door + core).

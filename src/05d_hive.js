@@ -23,7 +23,7 @@
 const HIVE = { hubHp: 24, cap: 2, cd: [4.5, 7.5], first: 2.5, open: .55, wake: 42, sleep: 110, pulses: 5, pulseV: 7, portY: 2.6, beaconR: 3.2,
   power: { hub: 20, crystal: 120 }, burst: 1.8, take: 1.9,
   sectors: [{ id: 'sb', sb: 1, kind: 'flyer', beacon: [30, 0, -38], hubs: [ /* (build 571) the hubs are the base's GENERATORS (gen): they spawn nothing; the base's pipe spawns `kind` */
-    { p: [30, 0, -24], gen: 1 },                    // N: on the ground
+    { p: [18, 0, -28], gen: 1, buried: 1, turns: 2 }, // NW: BURIED under a false floor, its line routed with two turns (build 577)
     { p: [44, 7, -38], gen: 1, out: 3.8 },          // E: up on a rooftop (the sandbox tower, 7 m)
     { p: [30, 3, -52], gen: 1, out: 2.4 },          // S: on a raised platform (3 m, a step up to it)
     { p: [16, 4.5, -38], gen: 1, out: 1.8 },        // W: on a ledge on a pillar (4.5 m)
@@ -135,7 +135,8 @@ function hiveSandbox(S) { const cur = CUR; CUR = null; const col = 0x8f8a80;
   CUR = cur; }
 function hiveBuild(D) { const M = hiveMem(D.id), S = { D, M, hubs: [], c: new THREE.Vector3(...D.beacon), awake: true, t: 0 };
   if (D.sb === 1) hiveSandbox(D);
-  D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H);
+  for (const h of D.hubs) if (h.buried) { h.k = h.k || HBUR.k; if (!h.via) h.via = hiveBuriedVia(Math.random, h.p, S.c, h.turns || 2); } /* (build 577) buried generators: compact, their line routed */
+  D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H); else if (h.buried) hiveMound(S, H);
     const dx = S.c.x - H.b0.x, dz = S.c.z - H.b0.z, l = Math.hypot(dx, dz) || 1; H.out = new THREE.Vector3(H.b0.x + dx / l * 1.9 * H.k, H.b0.y, H.b0.z + dz / l * 1.9 * H.k); }); /* (build 553) where a ground kind walks out */
   if (D.style === 'walker') hiveWalkerMake(S); else if (!D.noBeacon && typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
   HIVE.live.push(S); if (S.hubs.length) try { const seen = new Set(); for (const H of S.hubs) if (!seen.has(H.kind)) { seen.add(H.kind); warmObj(H.g); } } catch (e) {} // compile the hive's materials now, not on first sight
@@ -188,7 +189,7 @@ function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, clear: (x, z, r = 2) => hiveClear(x, 0, z, r, 3), hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
@@ -201,21 +202,21 @@ function hiveTick(dt) { if (selecting) return;
 // across on a grid -- x then z -- and in), pylons under the runs that hang in the air, a neon core strip, pulses flowing toward the beacon
 function hiveRoute(S, H) { const D = H.D, [x, y, z] = D.p, c = S.c, V = (a, b, d) => new THREE.Vector3(a, b, d);
   const dx = c.x - x, dz = c.z - z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, out = D.out ?? 1.4, py = c.y + HIVE.portY;
-  const p0 = V(x + ux * .9, y + .45, z + uz * .9), port = V(c.x - ux * HIVE.beaconR, py, c.z - uz * HIVE.beaconR);
+  const p0 = D.buried ? V(x, y + HBUR.top - .2, z) /* (build 577) a buried generator: the line elbows DOWN into its lid */ : V(x + ux * .9, y + .45, z + uz * .9), port = V(c.x - ux * HIVE.beaconR, py, c.z - uz * HIVE.beaconR);
   const pts = D.via ? [p0, ...D.via.map(v => V(...v)), port] : [p0, V(x + ux * (.9 + out), p0.y, z + uz * (.9 + out))];
   if (!D.via) { const q = pts[1]; pts.push(V(q.x, py, q.z), V(port.x, py, q.z), port); }
   return pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > .05); }
-function conduitMake(S, H) { const pts = hiveRoute(S, H), segs = []; let L = 0;
+function conduitMake(S, H) { const pts = hiveRoute(S, H), segs = []; let L = 0; const neon = (S.KV || HVK.flyer).neon; /* (build 577) the lines in the base's colour */
   for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(.5);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize());
     const sh = new THREE.Mesh(HVG.box, HVM.cable); sh.position.copy(mid); sh.quaternion.copy(q); sh.scale.set(.26, .26, len + .26); sh.castShadow = true; S.root.add(sh);
-    const core = new THREE.Mesh(HVG.cross, HVM.hot); core.position.copy(mid); core.quaternion.copy(q); core.scale.set(1, 1, len + .02); S.root.add(core); // neon lips on all four sides of the sheath
+    const core = new THREE.Mesh(HVG.cross, neon); core.position.copy(mid); core.quaternion.copy(q); core.scale.set(1, 1, len + .02); S.root.add(core); // neon lips on all four sides of the sheath
     const cl = new THREE.Mesh(HVG.collar, HVM.trim); cl.position.copy(b); cl.castShadow = true; S.root.add(cl); // a collar at every bend: corners read as built
     segs.push({ a, b, len, s0: L, core }); L += len;
     // (build 220) PYLONS under every run that hangs in the air: one at each end + every ~5 m between, down to whatever is under it (no floating segment)
     if (Math.abs(a.y - b.y) < .05 && a.y > .8) for (let k = 0, n = Math.max(1, Math.ceil(len / 5)); k <= n; k++) { const p = a.clone().lerp(b, k / n), gy = groundUnder(p.x, p.z, p.y - .3);
       if (p.y - gy < .8 || (i === pts.length - 1 && k === n)) continue; const po = new THREE.Mesh(HVG.box, HVM.trim); po.position.set(p.x, (gy + p.y) / 2, p.z); po.scale.set(.18, p.y - gy, .18); po.castShadow = true; S.root.add(po); } }
-  const pulses = []; for (let k = 0; k < HIVE.pulses; k++) { const m = new THREE.Mesh(HVG.pulse, HVM.pulse); S.root.add(m); pulses.push(m); }
+  const pulses = []; for (let k = 0; k < HIVE.pulses; k++) { const m = new THREE.Mesh(HVG.pulse, neon); S.root.add(m); pulses.push(m); }
   H.cond = { segs, L, pulses }; }
 function conduitAt(C, s, out) { for (const g of C.segs) if (s <= g.s0 + g.len) return out.copy(g.a).lerp(g.b, (s - g.s0) / g.len); return out.copy(C.segs[C.segs.length - 1].b); }
 function conduitTick(S, H, dt) { const C = H.cond; if (!C) return; const clear = S.bst === 'clear' || S.bst === 'open';
@@ -223,7 +224,7 @@ function conduitTick(S, H, dt) { const C = H.cond; if (!C) return; const clear =
     if (Math.random() < dt * 2.2) { conduitAt(C, rand(0, C.L), _hv); for (let q = 0; q < 4; q++) spark(_hv, new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .3), rand(.15, .3), q, [2.4, 1.6, .7], { drag: 3, rise: -8 }); } return; }
   for (let k = 0; k < C.pulses.length; k++) { const m = C.pulses[k]; m.visible = true; let s = (S.t * HIVE.pulseV + k * C.L / C.pulses.length) % C.L; if (clear) s = C.L - s; // live: in to the beacon; cleared: back out
     conduitAt(C, s, m.position); m.scale.setScalar(1 + .35 * Math.sin(S.t * 9 + k)); } }
-function conduitLight(H, mat) { if (H.cond) for (const g of H.cond.segs) g.core.material = mat; if (H.cond) for (const m of H.cond.pulses) m.material = mat === HVM.friend ? HVM.pulseF : HVM.pulse; }
+function conduitLight(H, mat) { if (mat === HVM.hot && H.S.KV) mat = H.S.KV.neon; if (H.cond) for (const g of H.cond.segs) g.core.material = mat; if (H.cond) for (const m of H.cond.pulses) m.material = mat === HVM.friend ? HVM.pulseF : mat === HVM.dead ? HVM.pulse : mat; }
 // ---- THE CENTRIFUGE BEACON (build 557; his: "a spinning CENTRIFUGE with multiple rings of different lengths, articulated, like the time-machine core,
 // housing the POWER CRYSTAL. The spinning rings are a FORCE SHIELD: you shoot it and the bullets just whizz off. It has a base holding it up, and from the
 // base, conduits jut out to the generators... Kill the hives and the central hub OPENS, so you can shoot through it, and it explodes dramatically in fire
@@ -462,8 +463,9 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R
   if (!hubs.length) return;
   let kind = 'flyer'; { let u = R(); for (const [kk, w] of HIVEW.kinds) { if ((u -= w) <= 0) { kind = kk; break; } } } /* (build 571) the BASE's kind: what its pipe spawns */
   for (const h of hubs) h.kind = kind; /* its generators wear its colour */
+  for (const h of hubs) if (h.p[1] < .3 && R() < .5 && hiveClear(h.p[0], 0, h.p[2], HBUR.n * CELL + .4, 3)) { h.buried = 1; h.turns = 1 + Math.floor(R() * 3); h.via = hiveBuriedVia(R, h.p, new THREE.Vector3(bx, 0, bz), h.turns); } /* (build 577) half the ground ones BURIED under a false floor */
   if (kind === 'golem') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'walker', face: Math.floor(R() * 4) * Math.PI / 2, beacon: [bx, 0, bz], hubs: [], chunk: 1 }); return; } /* (build 575) walkers come from a WALKER BASE: no generators */
-  const S = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, beacon: [bx, 0, bz], hubs, chunk: 1 }); ch.hive = S; }
+  const S = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, beacon: [bx, 0, bz], hubs, chunk: ch.cx + ',' + ch.cz }); ch.hive = S; }
 function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
   for (const H of S.hubs) { scene.remove(H.g); const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
   for (const b of [S.col, S.colBase, S.doorCol, ...(S.cols || [])]) { if (!b) continue; const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
@@ -586,3 +588,25 @@ function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false;
   powerBurst(mid, HIVE.power.crystal); hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); walkerWreck(S, false); S.fireT = 5; }
 function walkerWreck(S, quiet) { S.blown = true; S.B.alive = false; for (const w of S.walls) w.material = HVM.wreck; for (const m of S.neon) m.visible = false; for (const l of S.lamps) l.material = HVM.dead; S.coreG.visible = false;
   if (quiet) { S.roof.visible = false; for (const m of S.doors) m.visible = false; } for (const b of [S.doorCol, S.cols[S.cols.length - 1], S.cols[S.cols.length - 2]]) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } hiveCoreBar(S); }
+
+// ================================================================ BURIED GENERATORS + ROUTED LINES (build 577; docs/HIVES.md step 3, his: "coloured lines show the
+// system... they run off, turn, turn again, elbow DOWN into the ground. You follow the lines... a FALSE FLOOR of blocks: jump above it, shoot the blocks
+// out, and the generator is underneath; destroy it"). The ground can't be dug, so the pit is a MOUND: a hollow box of the game's own breakable blocks
+// (walls + a dark false-floor lid, HBUR) over a compact generator (k HBUR.k). The blocks really occlude: a shot breaks a block before it can reach
+// the generator, so she has to open it up -- shoot / slam / blast the lid or a wall -- and then destroy what is inside. Its line leaves the base's port,
+// runs out on pylons at port height, takes 1-3 grid TURNS (HBUR.turns, data: D.turns), climbs over the mound and elbows down into the lid, in the
+// base's colour, pulsing to the base. The mound's blocks belong to the chunk (they go when it unloads); they don't regrow.
+const HBUR = { n: 3, h: 5, top: 2.5, k: .52, wall: 'pj0', lid: 'pj5' };
+function hiveMound(S, H) { const [x, y, z] = H.D.p, ci = Math.floor(x / CELL), ck = Math.floor(z / CELL), j0 = Math.round(y / CELL), sid = nextSid++, keys = [];
+  for (let a = -HBUR.n; a <= HBUR.n; a++) for (let b = -HBUR.n; b <= HBUR.n; b++) for (let j = 0; j < HBUR.h; j++) {
+    const edge = Math.abs(a) === HBUR.n || Math.abs(b) === HBUR.n, lid = j === HBUR.h - 1; if (!edge && !lid) continue;
+    const fam = lid ? HBUR.lid : HBUR.wall; addCell(ci + a, j0 + j, ck + b, FAMCOL[fam] ?? 0x56525e, sid, fam); const K = key(ci + a, j0 + j, ck + b), c = cells.get(K); if (c) { c.anchored = true; keys.push(K); } }
+  cellsDirty(); H.mound = keys; H.moundSid = sid; if (S.D.chunk) { const ch = chunks.get(S.D.chunk); if (ch) { ch.keys.push(...keys); ch.sids.push(sid); } } }
+// the line's route, as data (a via list from the generator to the base): over the mound, out, down to port height, 1-3 grid turns, in radially
+function hiveBuriedVia(R, gp, c, turns) { const py = c.y + HIVE.portY, top = gp[1] + HBUR.top + .5, dx = c.x - gp[0], dz = c.z - gp[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+  const e = HBUR.n * CELL + 1.2, A = [gp[0] + ux * e, py, gp[2] + uz * e], Bp = [c.x - ux * (HIVE.beaconR + 2.2), py, c.z - uz * (HIVE.beaconR + 2.2)], via = [[gp[0], top, gp[2]], [A[0], top, A[2]], A];
+  const j = () => (R() - .5) * 8, mid = (a, b) => a + (b - a) * (.3 + R() * .4) + j();
+  if (turns <= 1) via.push([Bp[0], py, A[2]]);
+  else if (turns === 2) { const m = mid(A[0], Bp[0]); via.push([m, py, A[2]], [m, py, Bp[2]]); }
+  else { const m1 = mid(A[0], Bp[0]), m2 = mid(A[2], Bp[2]); via.push([m1, py, A[2]], [m1, py, m2], [Bp[0], py, m2]); }
+  via.push(Bp); return via; }
