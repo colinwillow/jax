@@ -179,7 +179,7 @@ function netStep(dt) { netBotShields(dt); if (NET.urlQuick && model) { const mo 
 function netStatus() { if (NETQ.find) return netQmStatus(); if (!NET.on) return ''; const n = netHumanIds().length + 1, open = NET.ws && NET.ws.readyState === 1, el = Math.round((performance.now() - NET.t0) / 1000);
   if (!open) return el >= 4 ? 'waking the server... ' + el + ' s (a sleeping free server takes up to ~1 min)' : 'connecting to ' + NET.room + '...';
   if (NET.myId == null) return 'joining ' + NET.room + '...';
-  return 'in room ' + NET.room + ' · ' + n + ' player' + (n > 1 ? 's' : '') + (n > 1 ? ' · ping ' + (NET.ping || '?') + ' ms' : ' (waiting for a friend)') + ' · ' + (netIsHost() ? 'HOST' : 'GUEST') +
+  return 'in room ' + NET.room + ' · ' + n + ' player' + (n > 1 ? 's' : '') + (n > 1 ? ' · ping ' + (NET.ping || '?') + ' ms' : ' (waiting for a friend)') + ' · ' + (netIsHost() ? 'HOST (you run the match + enemies)' : 'GUEST (the host runs the enemies)') +
     (typeof netStatus2 === 'function' ? netStatus2() : '') + (NET.err ? ' · ERR ' + NET.err : ''); }
 function netChip() { if (!NET.chip) return; const t = netStatus(); NET.chip.style.display = t ? 'block' : 'none'; if (NET.chip.textContent !== t) NET.chip.textContent = t; }
 function netUi() { if (!NET.bHost) return; if (NET.bSrv) NET.bSrv.textContent = 'ONLINE SERVER: ' + (NET.srv === 'cf' ? 'CLOUDFLARE (ours, never sleeps)' : 'ROBITS (his Render relay; sleeps)') + ' (tap = switch)'; if (NETQ.btn) { NETQ.btn.textContent = NETQ.find ? 'ONLINE: QUICK MATCH -- finding... (tap = stop)' : 'ONLINE: QUICK MATCH ' + (NETMATCH[NET.mode] ? NET.mode.toUpperCase() : 'FFA4') + ' (no code: drops you in)'; NETQ.btn.style.display = NET.on && !NET.pub ? 'none' : ''; } NET.bHost.textContent = NET.on ? 'ONLINE: LEAVE ROOM ' + NET.room : 'ONLINE: HOST ROOM (makes a code)'; NET.bJoin.style.display = NET.on ? 'none' : ''; if (typeof netUi2 === 'function') netUi2(); netChip(); }
@@ -214,7 +214,7 @@ function netSpawnPick() { const S = SLICE.spawn, t = netTeam(NET.myId), teams = 
   const y = Math.max(S[1], groundUnder(best[0], best[1], S[1] + 6)); return new THREE.Vector3(best[0], y + .05, best[1]); }
 // THE ROOM'S MODE (perf panel, room-wide; the host's word wins -- it rides in the host's packets): CO-OP (the host runs the enemies, below), VERSUS, FREE (each phone its own world)
 const NETMODES = ['coop', 'ffa4', '1v1', '2v2', '3v3', 'vs', 'free'], NETMODE_NAME = { coop: 'CO-OP (host runs the enemies)', ffa4: 'MATCH: 4-PLAYER FREE-FOR-ALL', '1v1': 'MATCH: 1v1', '2v2': 'MATCH: 2v2', '3v3': 'MATCH: 3v3', vs: 'VERSUS (casual, no rounds)', free: 'FREE (each our own world)' };
-function netMode(mo, tell) { if (!NETMODES.includes(mo)) return; NET.mode = mo; NET.match = NETMATCH[mo] || null; if (!NET.match) NET.ms = null; NET.vs = mo === 'vs' || NET.match ? 1 : 0; NET.coop = mo === 'coop' ? 1 : 0; for (const id in NET.peers) NET.peers[id].tagDirty = 1;
+function netMode(mo, tell) { if (!NETMODES.includes(mo)) return; NET.mode = mo; NET.match = NETMATCH[mo] || null; if (!NET.match) NET.ms = null; NET.vs = mo === 'vs' || NET.match ? 1 : 0; NET.coop = mo !== 'free' ? 1 : 0; /* (his first phone + desktop match: the phone saw the desktop player batted about by enemies it could not see -- in a MATCH each phone ran its own) ONE world in every online mode but FREE: the host runs the enemies, hives and crates, the guests draw its copies (stage 3) */ for (const id in NET.peers) NET.peers[id].tagDirty = 1;
   try { localStorage.setItem('jax.netmode', mo); } catch (e) {} if (tell) netEv('mode', { mo }); netUi(); }
 function netEvent2(P, m) {
   if (m.e === 'hit') { if (String(m.to) !== String(NET.myId)) { netBotHit(m); return; } netHurt(m); return; }
@@ -244,7 +244,7 @@ const netBody = G => G.robot ? G.robot.root : G.kasa ? G.kasa.root : G.wasp ? G.
 const r3 = v => Math.round(v * 1e3) / 1e3;
 // the GUEST's hit on a host body (04 hurtGolem): to the host as an intent; nothing is applied here unless it is the host's word coming back (NET.authOK)
 function netCoopHurt(G, dmg, push, at) { if (!NET.on) return false; if (!NET.guest) { if (push) G.lastPush = push.clone(); return false; }
-  if (NET.authOK) return false; if (!NET.replay && G.nnid != null) netEv('hu', { to: netHostId(), n: G.nnid, d: dmg, p: push ? [r3(push.x), r3(push.y), r3(push.z)] : null, a: at ? [r3(at.x), r3(at.y), r3(at.z)] : null });
+  if (NET.authOK) return false; if (!NET.replay && G.nnid != null) NET.huOut = (NET.huOut || 0) + 1; if (!NET.replay && G.nnid != null) netEv('hu', { to: netHostId(), n: G.nnid, d: dmg, p: push ? [r3(push.x), r3(push.y), r3(push.z)] : null, a: at ? [r3(at.x), r3(at.y), r3(at.z)] : null });
   G.flash = .15; return true; }
 function netCoopProp(R, how, dmg, push) { if (!NET.on) return false; if (!NET.guest) { if (how === 's') netPropTold(R); return false; } if (NET.authOK) return false; const i = PROPS.indexOf(R); if (i < 0) return false;
   if (!NET.replay) netEv('pr', { to: netHostId(), i, h: how, d: dmg, p: push ? [r3(push.x), 0, r3(push.z)] : null }); return true; }
@@ -257,7 +257,7 @@ function netCoopSync(to) { if (!NET.coop || NET.myId == null) return; const pr =
   netEv('sy', { to, pr, hd, mo: NET.mode }); }
 function netEvent3(P, m) { const e = m.e, host = !NET.guest;
   if (e === 'sn') { if (!NET.guest) return; NET.snaps.push({ t: performance.now(), L: m.L }); if (NET.snaps.length > NETCO.keep) NET.snaps.shift(); NET.hostT = performance.now(); return; }
-  if (e === 'hu' && host) { const G = NET.hostLive.get(m.n); if (G && G.alive) hurtGolem(G, m.d, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(), m.a ? new THREE.Vector3(...m.a) : G.pos.clone()); return; }
+  if (e === 'hu' && host) { NET.huIn = (NET.huIn || 0) + 1; const G = NET.hostLive.get(m.n); if (G && G.alive) hurtGolem(G, m.d, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(), m.a ? new THREE.Vector3(...m.a) : G.pos.clone()); return; }
   if (e === 'pr' && host) { const R = PROPS[m.i]; if (R && R.alive) { const pv = m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(); if (m.h === 's') smashProp(R, pv); else hurtProp(R, m.d, pv); } return; }
   if (e === 'hh' && host) { const H = netHub(m.s, m.i); if (H && H.alive) hiveHurt(H, m.d, new THREE.Vector3(...m.a)); return; }
   if (e === 'die' && NET.guest) { const G = NET.mir.get(m.n); if (G) { netMirKill(G, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); NET.mir.delete(m.n); } return; }
@@ -278,7 +278,7 @@ function netMirSpawn(e) { const [n, k, x, y, z] = e; let G = null;
   if (G) { G.nnid = n; NET.mir.set(n, G); } return G; }
 // HOST: the snapshot (10 Hz) + the deaths since the last one
 function netCoopHost(now) { if (now - (NET.snapT || 0) < 1000 / NETCO.hz) return; NET.snapT = now; const L = [];
-  for (const G of golems) { const k = netKindOf(G); if (!k || !G.alive) continue; if (G.nid == null) { G.nid = ++NET.nid; NET.hostLive.set(G.nid, G); }
+  for (const G of golems) { const k = netKindOf(G); if (!k || !G.alive) continue; if (G.nid == null) G.nid = ++NET.nid; NET.hostLive.set(G.nid, G);
     const o = netBody(G); if (!o) continue; L.push([G.nid, k, r3(o.position.x), r3(o.position.y), r3(o.position.z), r3(o.quaternion.x), r3(o.quaternion.y), r3(o.quaternion.z), r3(o.quaternion.w), Math.round((G.robot ? 1 : G.hp || 0) * 10) / 10]); }
   for (const [n, G] of NET.hostLive) if (!G.alive || !golems.includes(G)) { NET.hostLive.delete(n); const p = G.lastPush; netEv('die', { n, p: p ? [r3(p.x), r3(p.y), r3(p.z)] : null }); }
   if (Object.keys(NET.peers).length) netEv('sn', { L }); }
