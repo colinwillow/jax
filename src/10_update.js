@@ -386,7 +386,7 @@ function update(dt) {
     swordGlow(dt);
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
-    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); titleAim(dt); /* (build 466) on the title: the barrel onto the cursor (08) */ tpsPitch(dt); headHeading(dt); /* (09, build 472) the head along her heading */ if (weapon() !== 'dual') flourishArm(); dualTick(); gripCurl(dt); /* (09) the fists close round the pistols */
+    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); titleAim(dt); /* (build 466) on the title: the barrel onto the cursor (08) */ tpsPitch(dt); tubeArmAim(dt); /* (09, build 509) the launcher's arms take the rest of the pitch */ headHeading(dt); /* (09, build 472) the head along her heading */ if (weapon() !== 'dual') flourishArm(); dualTick(); gripCurl(dt); /* (09) the fists close round the pistols */
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
@@ -395,6 +395,7 @@ function update(dt) {
       wr.getWorldPosition(_a).sub(gp); gravToRoot(_a, _wq);
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
+    { launcher.getWorldQuaternion(_wq); P.tubeEl = Math.asin(clamp(_a.set(0, 0, 1).applyQuaternion(_wq).y, -1, 1)); } /* (build 509) the barrel as placed: tubeArmAim's feedback next frame */
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
     pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); flourishTick(dt); /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt);
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }

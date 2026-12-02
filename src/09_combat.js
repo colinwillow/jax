@@ -796,7 +796,7 @@ function aimDown(wr, dt) {
   const P = player, rec = RECS[charId];
   P.downK = damp(P.downK || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt);
   if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) return;
-  if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); }
+  if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(isTube() ? 0 : -1, isTube() ? 1 : 0, 0).applyQuaternion(_wq); } /* (build 509) the launcher's barrel is the hand's +Y */
   const el = Math.asin(clamp(_a.y, -1, 1)); let dlt = (-Math.PI / 2 - el) * P.downK; if (isTube() && AIMLIM.on) dlt = Math.max(dlt, -AIMLIM.downTube * P.downK); /* (build 503) the launcher's down shot (the rocket leaves from her body, straight down): a bow, not a fold */
   const ax = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); // her right
   for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
@@ -1069,7 +1069,9 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
   if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = P.dualK;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
   if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else _dA.set(fx * Math.cos(P.tpsPitch || 0), Math.sin(P.tpsPitch || 0), fz * Math.cos(P.tpsPitch || 0));
-  if (_dA.dot(_dF) < .4) _dA.lerp(_dF, 1).normalize(); /* never behind / beside her: the body turns, the arms point forward */
+  { const hl = Math.hypot(_dA.x, _dA.z); if (hl > .25 && (_dA.x * fx + _dA.z * fz) / hl < .4) { const el = Math.asin(clamp(_dA.y, -1, 1)); _dA.set(fx * Math.cos(el), Math.sin(el), fz * Math.cos(el)); } } /* never behind / beside her (the body turns, the arms point forward) -- (build 509) judged on the FLAT heading, so a steep down aim stays down (it snapped flat) */
+  /* (build 509, his: "the DUAL-WIELD pistols don't aim down at all"): the air DOWN SHOT points both guns down along their shot line, as the single pistol does */
+  P.dualDown = damp(P.dualDown || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt); if (P.dualDown > .01) _dA.lerp(_dT.set(fx * .12, -1, fz * .12).normalize(), P.dualDown).normalize();
   _dA.addScaledVector(_dT.set(fz, 0, -fx), DUALPOSE.inward).normalize(); /* a touch toward her centre line (her left is (fz, 0, -fx)) */
   if (k > .01) { B.RightForeArm.getWorldPosition(_b); B.RightHand.getWorldPosition(_cc); const L = _dS.distanceTo(_b) + _b.distanceTo(_cc);
     _dT.copy(_cc).lerp(_t.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach).add(_b.set(-fz * DUALPOSE.spread, 0, fx * DUALPOSE.spread)), k);
@@ -1268,6 +1270,7 @@ const _tr = new THREE.Vector3(), _td = new THREE.Vector3(), _tw = new THREE.Vect
 function tpsYaw(P) { camera.getWorldDirection(_td); const hx = _td.x, hz = _td.z, hl = Math.hypot(hx, hz) || 1; /* a point 30 m out along the camera's flat heading */
   const px = camera.position.x + hx / hl * TPS.aimD - P.pos.x, pz = camera.position.z + hz / hl * TPS.aimD - P.pos.z; return Math.atan2(px, pz); }
 function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position); const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); const P = player;
+  if (TPS.forceP != null) return T.set(P.pos.x + Math.sin(P.yaw) * Math.cos(TPS.forceP) * 12, P.pos.y + 1.35 + Math.sin(TPS.forceP) * 12, P.pos.z + Math.cos(P.yaw) * Math.cos(TPS.forceP) * 12); /* (debug: the sheets' forced aim -- the crosshair's point at that pitch) */
   const d0 = Math.max(2, (P.pos.x - camera.position.x) * _td.x + (P.pos.y + 1.2 - camera.position.y) * _td.y + (P.pos.z - camera.position.z) * _td.z + .6);
   for (let d = d0; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
     if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
@@ -1279,7 +1282,8 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
 function barrelAt(p) { for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .62) return b; return null; }
 function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
 function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
-  let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); if (TPS.forceP != null) want = TPS.forceP; /* (debug: a forced aim pitch for the sheets) */ if (isTube() && AIMLIM.on) want = Math.max(want, -AIMLIM.tube); /* (build 503) the launcher: the spine bends only so far down */ }
+  let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); P.aimWant = want; /* (build 509) the full aim: the launcher's arms take what the spine doesn't */ if (isTube() && AIMLIM.on) want = Math.max(want, -AIMLIM.tube); /* (build 503) the launcher: the spine bends only so far down */ }
+  if (!on) P.aimWant = null;
   P.tpsPitch = damp(P.tpsPitch || 0, want, 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;
   const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); /* her right: leaning BACK about it raises the aim */
   for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
@@ -1578,7 +1582,10 @@ function headFwd(rc) { if (rc.headFw !== undefined) return rc.headFw; rc.headFw 
   new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(rc.headB)]).invert().decompose(new THREE.Vector3(), hq, new THREE.Vector3()); return rc.headFw = new THREE.Vector3().crossVectors(up, rt).applyQuaternion(hq.invert()); }
 function poseProbe() { const rc = RECS[charId]; if (!rc || !rc.neckB || !rc.headB) return null; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
   rc.spine.getWorldPosition(a); rc.neckB.getWorldPosition(b); rc.headB.getWorldPosition(c); const ch = b.clone().sub(a).normalize(); const f = headFwd(rc); rc.headB.getWorldQuaternion(_wq); d.copy(f).applyQuaternion(_wq);
-  const dg = x => +(x * 57.3).toFixed(0); return { chest: dg(Math.acos(clamp(ch.y, -1, 1))), headDown: dg(Math.asin(clamp(-d.y, -1, 1))), neckBend: dg(Math.acos(clamp(ch.dot(c.clone().sub(b).normalize()), -1, 1))), tpsP: dg(player.tpsPitch || 0), downK: +(player.downK || 0).toFixed(2) }; }
+  const dg = x => +(x * 57.3).toFixed(0); return { chest: dg(Math.acos(clamp(ch.y, -1, 1))), headDown: dg(Math.asin(clamp(-d.y, -1, 1))), neckBend: dg(Math.acos(clamp(ch.dot(c.clone().sub(b).normalize()), -1, 1))), tpsP: dg(player.tpsPitch || 0), downK: +(player.downK || 0).toFixed(2), gun: gunEls().map(dg), handY: (() => { const wr = handBone(); if (!wr) return null; wr.getWorldQuaternion(_wq); return dg(Math.asin(clamp(new THREE.Vector3(0, 1, 0).applyQuaternion(_wq).y, -1, 1))); })(), tubeW: +(player.tubeW || 0).toFixed(2), st: [player.holdUp ? 1 : 0, player.posedRpg ? 1 : 0, +(player.handK || 0).toFixed(2), +(player.restUp || 0).toFixed(2), player.aimNow ? 1 : 0], aimWant: player.aimWant == null ? null : dg(player.aimWant) }; }
+function gunEls() { const out = [], v = new THREE.Vector3(), q = new THREE.Quaternion(); model.updateMatrixWorld(true); const el = o => { o.getWorldQuaternion(q); return Math.asin(clamp(v.applyQuaternion(q).normalize().y, -1, 1)); };
+  if (isTube()) { v.set(0, 0, 1); out.push(el(launcher)); } else if (isLong()) { v.set(-1, 0, 0); out.push(el(longGun)); } else if (isPis()) { for (const sd of weapon() === 'dual' ? ['Right', 'Left'] : ['Right']) if (gripBarrel(sd, v)) out.push(Math.asin(clamp(v.normalize().y, -1, 1))); }
+  return out; }
 function headYawOff(rc, yaw) { if (!rc) return 0; if (!rc.headB) rc.scene.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) rc.neckB = o; if (o.isBone && /Head$/.test(o.name)) rc.headB = o; }); const f = headFwd(rc); if (!f || !rc.headB) return 0; rc.headB.getWorldQuaternion(_wq); const F = _stA.copy(f).applyQuaternion(_wq); /* her head's flat heading vs hers */
   let d = Math.atan2(F.x, F.z) - yaw; return Math.atan2(Math.sin(d), Math.cos(d)); }
 const _stU = new THREE.Vector3(), _stA = new THREE.Vector3(), _stB = new THREE.Vector3(), _stQ = new THREE.Quaternion(), _stI = new THREE.Quaternion();
@@ -1605,6 +1612,17 @@ const _nlA = new THREE.Vector3(), _nlB = new THREE.Vector3(), _nlC = new THREE.V
 function neckLimit(rc, k) { if (!rc.neckB || !rc.headB) return; rc.spine.getWorldPosition(_nlA); rc.neckB.getWorldPosition(_nlB); rc.headB.getWorldPosition(_nlC);
   const ch = _nlB.sub(_nlA).normalize(), hd = _nlC.sub(rc.neckB.getWorldPosition(_nlA)).normalize(), a = Math.acos(clamp(ch.dot(hd), -1, 1)); if (a <= AIMLIM.neck) return;
   _nlX.crossVectors(hd, ch); if (_nlX.lengthSq() < 1e-8) return; _nlX.normalize(); _stQ.setFromAxisAngle(_nlX, (a - AIMLIM.neck) * k); stabRot(rc.neckB, _stQ); }
+// THE LAUNCHER POINTS DOWN WITH THE ARMS (build 509, his on 508: "now the rocket launcher barely aims down at all -- it's kind of whack"): the spine keeps its
+// AIMLIM cap (no fold), and what the barrel still lacks -- to the aim's pitch (P.aimWant), or near straight down in the air down shot (P.downK) -- is turned into BOTH
+// UPPER ARMS about her shoulder line (her right): the shoulders sit on that line, so the two arms turn as one rigid piece and the launcher in her hands tips with them.
+const TUBEARM = { down: -1.48, max: 1.35, rate: 14 };
+function tubeArmAim(dt) { const P = player, on = isTube() && P.posedRpg && P.holdUp && !P.kd && B.RightArm && B.LeftArm && AIMLIM.on && launcher.visible;
+  const tgt = !on ? null : P.downK > .01 ? (P.aimWant ?? 0) * (1 - P.downK) + TUBEARM.down * P.downK : P.aimWant;
+  /* the barrel as drawn (last frame's launcher: +Z), and an arm angle that walks the error out -- the clip resets the arms every frame, so the turn is kept here */
+  if (tgt == null) { P.tubeA = damp(P.tubeA || 0, 0, TUBEARM.rate * .6, dt); } else { const el = P.tubeEl ?? 0; const el0 = el - (P.tubeAp || 0); /* the barrel without last frame's arm turn (the turn tips it ~1:1) */ P.tubeA = damp(P.tubeA || 0, clamp(tgt - el0, -TUBEARM.max, .5), TUBEARM.rate, dt); }
+  P.tubeAp = P.tubeA;
+  P.tubeW = P.tubeA; if (Math.abs(P.tubeA || 0) < .005) return; _stQ.setFromAxisAngle(_stU.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)), P.tubeA);
+  stabRot(B.RightArm, _stQ); stabRot(B.LeftArm, _stQ); }
 function headHeading(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.spine) return;
   const nade = weapon() === 'grenade' || (typeof nadeQuick === 'function' && nadeQuick()), want = !P.kd && !P.mel && !P.aflip && P.rollT <= 0 && P.slideT <= 0 && (P.holdUp || (nade && ((P.cockT || 0) > 0 || P.throwT < THROW.end))) ? 1 : 0;
   P.hhK = damp(P.hhK || 0, want, STAB.rate, dt); const k = P.hhK; if (k < .01) return;
