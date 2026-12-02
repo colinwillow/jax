@@ -301,8 +301,13 @@ const rainMesh = new THREE.InstancedMesh(cellGeo, cellMat, 600);
 rainMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(600 * 3), 3);
 rainMesh.castShadow = true; rainMesh.frustumCulled = false; rainMesh.count = 0; rainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 scene.add(rainMesh);
+// (build 456) THE SCAN-IN: each materialising brick wears a bright cyan shell (additive, a hair bigger than the cell) that fades as the brick
+// grows up out of its slot -- the simulation drawing it in. One instanced mesh, drawn only while bricks are coming in.
+const scanMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL * 1.08, CELL * 1.08, CELL * 1.08), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), 600);
+scanMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(600 * 3), 3); scanMesh.frustumCulled = false; scanMesh.count = 0; scanMesh.visible = false; scanMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(scanMesh);
 let rebAcc = 0;
 function updateRebuild(dt) {
+  if (window.JAX && !window.JAX.rain) window.JAX.rain = { rain, REB, scanMesh }; // debug handle
   clock += dt; for (const f in FAMDEB) FAMDEB[f].userData.rn = 0;
   // start / feed the queues
   for (const [sid, t] of SIDHIT) {
@@ -327,7 +332,7 @@ function updateRebuild(dt) {
   }
   if (!rebuildQ.size) rebAcc = 0;
   // fall + land
-  let n = 0, landed = false;
+  let n = 0, landed = false, sn = 0;
   for (let r = rain.length - 1; r >= 0; r--) {
     const R = rain[r]; R.t += dt; const c = R.c;
     if (!ORIG.has(c.K)) { rain.splice(r, 1); inFlight.delete(c.K); continue; } // its chunk unloaded
@@ -344,12 +349,15 @@ function updateRebuild(dt) {
       }
       R.t = REB.fall;
     }
-    const f = R.t / REB.fall, yy = y + REB.height * (1 - f * f);
-    _q.setFromEuler(_e.set(0, R.spin * (1 - f) * 3, R.spin * (1 - f) * 2));
-    const F = famDeb(c.fam); if (F) { const k = F.userData.rn; if (k < 200) { _m.compose(_v.set(x, yy, z), _q, _s.setScalar(F.userData.k === 1 ? CELL * .985 : 1)); F.setMatrixAt(k, _m); F.userData.rn++; } continue; }
-    _m.compose(_v.set(x, yy, z), _q, _s.set(1, 1, 1)); rainMesh.setMatrixAt(n, _m);
+    // (build 456) MATERIALISE: it grows up out of its slot (height 0 -> 1, anchored at its foot), a little proud of it, settling the last REB.height m
+    const f = Math.min(1, R.t / REB.fall), gy = Math.max(.04, Math.min(1, f * 1.6)), yy = y + REB.height * (1 - f) * (1 - f) - (1 - gy) * CELL * .5;
+    _q.identity();
+    if (sn < 600) { const g = (1 - f) * (1 - f) * 1.4; _m.compose(_v.set(x, y + REB.height * (1 - f) * (1 - f), z), _q, _s.set(1, 1, 1)); scanMesh.setMatrixAt(sn, _m); scanMesh.setColorAt(sn, _c.setRGB(.25 * g, .95 * g, 1.1 * g)); sn++; }
+    const F = famDeb(c.fam); if (F) { const k = F.userData.rn, kk = F.userData.k === 1 ? CELL * .985 : 1; if (k < 200) { _m.compose(_v.set(x, yy, z), _q, _s.set(kk, kk * gy, kk)); F.setMatrixAt(k, _m); F.userData.rn++; } continue; }
+    _m.compose(_v.set(x, yy, z), _q, _s.set(1, gy, 1)); rainMesh.setMatrixAt(n, _m);
     _c.setHex(c.color); rainMesh.setColorAt(n, _c); n++;
   }
+  scanMesh.count = sn; scanMesh.visible = sn > 0; if (sn) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
   rainMesh.count = n; rainMesh.instanceMatrix.needsUpdate = true; if (rainMesh.instanceColor) rainMesh.instanceColor.needsUpdate = true;
   if (landed) { cellsDirty(); }
 }

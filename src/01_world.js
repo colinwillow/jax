@@ -666,7 +666,7 @@ const rebuildQ = new Map();  // structure id -> bricks still to drop, lowest fir
 const inFlight = new Set();  // keys of bricks falling right now
 const rain = [];             // { c, t }
 let recording = false, clock = 0;
-const REB = { delay: 6, rate: 22, fall: .7, height: 16 };
+const REB = { delay: 6, rate: 22, fall: .45, height: .3 }; /* (build 456, his: 'I can see it FROZEN in the air above where it's going to land'): no more rain from 16 m -- a brick MATERIALISES in its slot (02_mega: a cyan scan shell, it grows up out of its slot) and settles .3 m */
 
 function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
   let top = 0;
