@@ -50,7 +50,8 @@ const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new 
 // (build 445, his: "in portrait she looks like she's FLOATING above it, the perspective is looking DOWN on her"): portrait's angle to her feet was already 8 deg, but a
 // 50 deg lens on a tall screen stretches whatever sits low in the frame (the whole pad, its front face) into a top-down look. The portrait title now uses
 // a long lens (pFov) from further back (pBack: the same size on screen) and aims so her feet sit at pFeet of the screen height, still seen from 8 deg.
-const SELW = { wFov: 40, back: 4.8, x: -.5, pBack: 8.1, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
+const SELW = { camH: .95, camP: 2, feet: [.64, .8], wFov: 40, back: 4.8, x: -.5, pBack: 7.9, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
+try { const t = JSON.parse(localStorage.getItem('jax.tcam') || '{}'); if (isFinite(t.h)) SELW.camH = t.h; if (isFinite(t.p)) SELW.camP = t.p; } catch (e) {} // (474) his own dial (perf panel TITLE CAM)
 function update(dt) {
   readInput();
   if (selecting || player.kd || player.readyT > 0) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
@@ -441,6 +442,7 @@ function update(dt) {
   const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight);
   const portrait = innerHeight >= innerWidth;
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
+  if (!selecting && camera.view && camera.view.enabled) camera.clearViewOffset(); // (474) the title's lens shift stays on the title
   const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
@@ -463,12 +465,14 @@ function update(dt) {
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw; selGround(); // (build 436) + her aim at the cursor
-    camera.position.set(cx, sy + Math.hypot(cx, back) * Math.tan(SELW.pitch), back); // eye height: the pad art's ~8 deg view of the deck
-    if (portraitS) { const eye = camera.position.y - sy, d = Math.hypot(cx, back), feet = Math.atan2(eye, d), off = Math.atan((SELW.pFeet * 2 - 1) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      camera.lookAt(0, camera.position.y - d * Math.tan(feet - off), 0); } // the axis tipped so the feet ray lands at pFeet down the screen
-    else { // (build 208) WIDE: pulled back so she stands whole on her pad, aimed so she sits at SELW.x across the screen (the logo + buttons take the right)
-      const a = Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      camera.lookAt(cx + back * Math.tan(a), sy + SELW.lookY, 0); }
+    // (build 474, his: "instead of the camera being LOWER it's been RAISED ... looking DOWN instead of straight at her or slightly UP"): the eye at
+    // SELW.camH above her floor (her hips / waist), the view pitched SELW.camP deg UP -- never down -- and the picture slid (a lens shift, setViewOffset:
+    // it moves the frame, not the angle) so her feet sit SELW.feet[portrait|wide] down the screen. Both dialled on the phone: perf panel TITLE CAM.
+    camera.position.set(cx, sy + SELW.camH, back);
+    const tx = portraitS ? 0 : cx + back * Math.tan(Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))); // wide: she sits at SELW.x across
+    const dd = Math.hypot(tx - cx, back); camera.clearViewOffset(); camera.lookAt(tx, camera.position.y + dd * Math.tan(SELW.camP * Math.PI / 180), 0); camera.updateMatrixWorld();
+    { const v = selRoot.getWorldPosition(_v).project(camera), want = 1 - 2 * (portraitS ? SELW.feet[0] : SELW.feet[1]), W = innerWidth, H = innerHeight;
+      if (isFinite(v.y)) camera.setViewOffset(W, H, 0, Math.round((want - v.y) / 2 * H), W, H); /* a window lower in the picture = she rides up */ }
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }

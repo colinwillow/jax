@@ -511,3 +511,14 @@ function selBotTick() { if (!selecting || !model) return; const now = performanc
 SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
   const pd = STAGEBG.ped; let oval = null; if (pd) { const o = new THREE.Vector3(0, 0, 0); pd.localToWorld(o); oval = sc(o); }
   return { cam: c.toArray().map(v => +v.toFixed(2)), feetDeg: +(Math.atan2(c.y - f.y, d) * 57.3).toFixed(1), sole: sc(f), oval, pitchDeg: +(camera.rotation.x * 57.3).toFixed(1), fov: camera.fov, vw: innerWidth, vh: innerHeight }; }; // (debug: the title camera vs the pad)
+// (build 474) PERF PANEL: TITLE CAM HEIGHT (-/+ .1 m) and TITLE CAM PITCH (-/+ 1 deg, + = looking up) -- his own dial for the title camera (10_update SELW), remembered (jax.tcam)
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return;
+  const save = () => { try { localStorage.setItem('jax.tcam', JSON.stringify({ h: SELW.camH, p: SELW.camP })); } catch (e) {} };
+  for (const [k, lab, st, unit, lo, hi] of [['camP', 'TITLE CAM PITCH', 1, ' deg up', -10, 20], ['camH', 'TITLE CAM HEIGHT', .1, ' m', .2, 2.5]]) {
+    const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:5px'; const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:10px';
+    const show = () => t.textContent = lab + ' ' + (+SELW[k].toFixed(2)) + unit; show();
+    for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px;text-align:center';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELW[k] = Math.round(clamp(SELW[k] + d * st, lo, hi) * 100) / 100; save(); show(); }); r.appendChild(b); }
+    r.insertBefore(t, r.firstChild); row.insertBefore(r, row.firstChild); } }, 0);
+{ const d0 = SELG.dbg; SELG.dbg = () => { const o = d0(); const f = selRoot.getWorldPosition(new THREE.Vector3()); let hip = null; model && model.traverse(b => { if (!hip && b.isBone && /hips$/i.test(b.name)) hip = b; });
+  o.eyeOverFloor = +(camera.position.y - f.y).toFixed(2); o.hipsOverFloor = hip ? +(hip.getWorldPosition(new THREE.Vector3()).y - f.y).toFixed(2) : null; o.lookUpDeg = +(Math.asin(camera.getWorldDirection(new THREE.Vector3()).y) * 57.3).toFixed(1); return o; }; }
