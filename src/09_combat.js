@@ -586,14 +586,31 @@ gltfLoader.load('./models/jetpack.glb?v=' + BUILD, g => { JETPK.gltf = g;
   for (const J of jetPickups) jetPickupModel(J.m); }, undefined, e => console.warn('jetpack', e));
 const _jetPatched = new WeakSet();
 function jetGlow(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; for (const m of [].concat(o.material)) if (!_jetPatched.has(m)) { _jetPatched.add(m); glowPatch(m, { kC: JETPK.glowK, vC: .5, pulse: JETPK.pulse }); } } }); }
+// THE DISC (build 463, his: "I put a custom CIRCLE on the jetpack ... separated it as its own mesh so we could SPIN it ... but it's floating out IN FRONT of
+// you, it's TOO BIG, and it's not where it is on the jetpack"). In jetpack.glb the skinned pack and its bones do not share a frame (the C4D export: the
+// Armature node turned 90 deg + scaled .01, the bones' rest pose not where the mesh sits -- rest == bind, so the mesh simply draws at its raw vertices),
+// and Disc is a child of the `main` BONE: placed by the bone frame it lands ~.4 m in front of her, at twice the size. So the disc is SEATED from the mesh:
+// JDISC.at / .n / .r = the emblem socket on the pack's back, measured off the skinned mesh (raycast, file frame), re-parented to `main` through a pivot
+// at that point (its local = inverse(main) * socket, so it still rides the pack), its geometry re-centred on its own bounds and scaled to the socket,
+// facing out; it SPINS about its own face axis (JETPK.B.discSpin, faster with thrust -- jetFlex).
+const JDISC = { at: new THREE.Vector3(-.031, .031, -.2845), n: new THREE.Vector3(-.17, .09, -.98).normalize(), r: .028, spin: 2.4, spinJet: 9 };
+function jetDiscFix(sc) { const d = sc.getObjectByName('Disc'), main = sc.getObjectByName('main'); if (!d || !main || !d.isMesh) return null;
+  sc.updateMatrixWorld(true); /* sc at identity: its world = the file frame the socket was measured in */
+  const g = d.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()), s3 = g.boundingBox.getSize(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z);
+  const ax = s3.x < s3.y && s3.x < s3.z ? 'x' : s3.y < s3.z ? 'y' : 'z', rad = Math.max(s3.x, s3.y, s3.z) / 2; /* its face axis = the thinnest; lay it on local Z */
+  if (ax === 'x') g.rotateY(Math.PI / 2); else if (ax === 'y') g.rotateX(Math.PI / 2);
+  const W = new THREE.Matrix4().compose(JDISC.at, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), JDISC.n), new THREE.Vector3(1, 1, 1));
+  const piv = new THREE.Group(); piv.name = 'DiscPivot'; piv.matrix.copy(main.matrixWorld.clone().invert().multiply(W)); piv.matrix.decompose(piv.position, piv.quaternion, piv.scale);
+  const spin = new THREE.Group(); piv.add(spin); main.add(piv); d.parent.remove(d); d.geometry = g; d.position.set(0, 0, 0); d.quaternion.identity(); d.scale.setScalar(JDISC.r / rad);
+  /* its textured face was the file's -Z: turn it to face out (+Z of the pivot = the socket normal) */ d.rotation.y = Math.PI; spin.add(d); return spin; }
 function jetPickupModel(m) { // swap a pickup's stand-in for his model, on its own brighter-glowing material copies
-  const c = skClone(JETPK.gltf.scene);
+  const c = skClone(JETPK.gltf.scene); jetDiscFix(c); /* (build 463) the disc in its socket */
   c.traverse(o => { if (!o.isMesh) return; o.frustumCulled = !!o.isSkinnedMesh === false; o.material = [].concat(o.material).map(mt => { let q = JETPK.pickMats.get(mt);
     if (!q) { q = mt.clone(); glowPatch(q, { kC: JETPK.pickK, vC: .5, pulse: JETPK.pickPulse }); JETPK.pickMats.set(mt, q); } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
   c.scale.setScalar(1.25); m.clear(); m.add(c); }
 function jetMount(rec) { // (re)mount on the current character's Spine2
   if (!JETPK.gltf || !rec || !rec.spine2 || JETPK.mount === rec) return; if (JETPK.root) JETPK.root.parent && JETPK.root.parent.remove(JETPK.root);
-  const sc = skClone(JETPK.gltf.scene); jetGlow(sc); sc.updateMatrixWorld(true); const sp = sc.getObjectByName('mixamorig_Spine2');
+  const sc = skClone(JETPK.gltf.scene); const discSpin = jetDiscFix(sc); /* (build 463) */ jetGlow(sc); sc.updateMatrixWorld(true); const sp = sc.getObjectByName('mixamorig_Spine2');
   const root = new THREE.Group(); root.add(sc); rec.spine2.updateWorldMatrix(true, false);
   /* the jet's Spine2 lands on hers, keeping the jet file's own scale (its Armature is .01, bones in cm): local = S(sJet / sHer) * inverse(jetSpine2) */
   const sJ = new THREE.Vector3().setFromMatrixScale(sp.matrixWorld), sH = new THREE.Vector3().setFromMatrixScale(rec.spine2.matrixWorld);
@@ -601,7 +618,7 @@ function jetMount(rec) { // (re)mount on the current character's Spine2
   const b = n => sc.getObjectByName(n), B = { wing_l: b('wing_l'), wing_r: b('wing_r'), main_jet_l: b('main_jet_l'), main_jet_r: b('main_jet_r'), main: b('main'), tipL: b('Joint_3'), tipR: b('Joint_3_1'), disc: b('Disc') };
   B.rest = {}; for (const k of ['wing_l', 'wing_r', 'main_jet_l', 'main_jet_r']) if (B[k]) B.rest[k] = B[k].quaternion.clone();
   if (B.disc) { B.disc.geometry ? 0 : 0; let ax = new THREE.Vector3(0, 0, 1); const m = B.disc.isMesh ? B.disc : B.disc.children.find(c => c.isMesh); if (m) { m.geometry.computeBoundingBox(); const s3 = m.geometry.boundingBox.getSize(new THREE.Vector3()); ax = s3.x < s3.y && s3.x < s3.z ? new THREE.Vector3(1, 0, 0) : s3.y < s3.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1); } B.discAx = ax; B.discQ = B.disc.quaternion.clone(); }
-  JETPK.root = root; JETPK.B = B; JETPK.mount = rec; root.visible = false; pickWarm(root); /* (build 340) compile it now, both render paths (05g) -- the first grab hitched */
+  B.discSpin = discSpin; JETPK.root = root; JETPK.B = B; JETPK.mount = rec; root.visible = false; pickWarm(root); /* (build 340) compile it now, both render paths (05g) -- the first grab hitched */
 }
 const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(1, 0, 0);
 function jetFlex(dt, has) {
@@ -610,6 +627,7 @@ function jetFlex(dt, has) {
   if (!JETPK.B.noz) JETPK.B.noz = jetNozzles(JETPK.root.children[0], JETPK.B); /* (build 348) the nozzle mouths, measured off the posed mesh the first time it shows (05g) */
   const on = JET.on ? 1 : 0; JETPK.k = damp(JETPK.k, on, 6, dt); const k = JETPK.k;
   JETPK.pulse.value = .8 + .2 * Math.sin(clock * 2.2) + k * .9;
+  if (JETPK.B.discSpin) JETPK.B.discSpin.rotation.z += dt * (JDISC.spin + JDISC.spinJet * k); /* (build 463) the accent disc, spinning in its socket */
   return true;
 }
 const jetPickups = [];
