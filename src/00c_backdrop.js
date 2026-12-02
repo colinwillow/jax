@@ -88,4 +88,34 @@ function cybLights(P) { const g = new THREE.BufferGeometry(), ph = new Float32Ar
 function cybTick(dt) { if (BACKDROP !== 'CYBER') return; CYB.t += dt; CYBU.uT.value = CYB.t;
   cybL.forEach((g, i) => { const s = CYB.par[i], cl = CYB.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); });
-  if (CYB.ring) { CYB.ring.rotation.z = .18 + Math.sin(CYB.t * .05) * .03; CYB.band.rotation.z = CYB.ring.rotation.z; CYB.float.position.y = Math.sin(CYB.t * .12) * 3; } }
+  if (CYB.ring) { CYB.ring.rotation.z = .18 + CYB.t * .012; /* a slow turn about its own axis (~9 min a revolution) */ CYB.band.rotation.z = CYB.ring.rotation.z; CYB.float.position.y = Math.sin(CYB.t * .12) * 3; } }
+
+// ---------------------------------------------------------------- THE BACKDROP LIBRARY (build 474): his modelled pieces, one loader, cached --
+// libLoad(name, cb) -> { geo (centred on its MEASURED bounds, the export's own node transforms baked in), size, map }; every caller of the same name
+// shares one load + one geometry. First user: his broken CYBER RING (models/environment/cyber_ring.glb, 3,435 tris) replaces the procedural ring.
+const LIB = new Map();
+function libLoad(name, cb) { let e = LIB.get(name); if (e) { if (e.ready) cb(e); else e.q.push(cb); return; }
+  LIB.set(name, e = { q: [cb], ready: false });
+  gltfLoader.load('models/environment/' + name + '.glb?v=' + BUILD, g => { g.scene.updateMatrixWorld(true); const parts = [];
+    g.scene.traverse(o => { if (o.isMesh) { const q = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); parts.push(q.index ? q.toNonIndexed() : q); if (!e.map) e.map = o.material.map; } });
+    const geo = parts.length > 1 ? mergeGeometries(parts) : parts[0]; geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3());
+    geo.translate(-c.x, -c.y, -c.z); e.size = bb.getSize(new THREE.Vector3()); e.geo = geo; e.tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3; e.ready = true; e.q.forEach(f => f(e)); e.q = null; },
+    undefined, err => console.warn('backdrop lib', name, err)); }
+// its look in the backdrop: his texture, lit soft from the sky, darker at night with the CYAN panels of the texture glowing; fog only at the foot
+function cybTexMat(map, haze, Y0, H) { return new THREE.ShaderMaterial({ fog: false, side: THREE.DoubleSide, uniforms: { ...CYBU, uMap: { value: map }, uHaze: { value: haze }, uY0: { value: Y0 }, uH: { value: H } },
+  vertexShader: 'varying vec3 vN, vW; varying vec2 vU; void main() { vU = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uT, uHaze, uY0, uH; varying vec3 vN, vW; varying vec2 vU;
+    void main() { vec3 t = texture2D(uMap, vU).rgb, n = normalize(vN);
+      float lit = .55 + .45 * max(dot(n, normalize(vec3(-.3, .8, -.5))), 0.);
+      vec3 c = t * lit * mix(mix(vec3(.85, .8, .95), vec3(1., .75, .85), uEve), vec3(.22, .24, .42), uNight);
+      float cy = smoothstep(.08, .3, t.b - t.r) * smoothstep(.25, .55, t.g);                                       // its cyan window panels
+      c += t * cy * (.3 + 2.2 * uNight) * (.8 + .2 * sin(uT * 1.1 + vW.y * .05));
+      float h = clamp((vW.y - uY0) / uH, 0., 1.), hz = clamp(uHaze + pow(1. - h, 2.) * .55 - h * .1, 0., .9);
+      gl_FragColor = vec4(mix(c, uFog, hz), 1.);
+      #include <colorspace_fragment>
+    }` }); }
+setTimeout(() => { if (BACKDROP !== 'CYBER' || !CYB.ring) return; // (after the module has run: gltfLoader is declared in a later part)
+  libLoad('cyber_ring', e => { const R = CYB.ring, k = 168 / Math.max(e.size.x, e.size.y);          // colossal: ~168 m across, where the procedural ring stood
+    const m = new THREE.Mesh(e.geo, cybTexMat(e.map, CYB.haze[2], CYB.y0, 170)); m.scale.setScalar(k); m.position.copy(R.position); m.rotation.copy(R.rotation);
+    m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; R.parent.add(m); R.visible = false; CYB.ring = m; CYB.ringModel = e;
+    CYB.band.scale.setScalar(Math.min(e.size.x, e.size.y) * k * .5 * .86 / 72); }); }, 0);
