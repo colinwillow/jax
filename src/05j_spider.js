@@ -16,6 +16,9 @@ const SPIDER = { file: './models/enemies/spider_walker.glb', glb: null, scale: 1
   cy: .45, probe: .32, turn: 4.5, speedK: 1.1,
   // JET HOP (his: "little JUMPING spiders: walking on the ground, then a little JUMP and a JETPACK for a few seconds -- one jet on the underside pointing
   // straight down, maybe it moves around -- and land. Not flying; literally jetpacking around briefly"): crouch -> jump -> the belly jet -> land
+  // SHOT OFF A WALL (his: "you shoot them, they fall off the wall, CURL INTO A BALL and roll toward her a few seconds, unfold and fire"): any hit that
+  // leaves it alive while it is on a wall / ceiling (or mid-jet) knocks it off; it tumbles down curled, rolls at her, opens up and fires one bolt
+  ball: { r: .3, speed: 4.6, roll: [2, 3.4], near: 2.2, unfold: .45, aim: .3, hip: 1.25, knee: 1.6, claw: 1.2, hp: 3 },
   hop: { crouch: .38, up: 5, alt: 1.4, jet: [1.5, 3], steer: 3.2, drift: .9, cd: [4, 7.5], ledge: 1.2, near: 4.5, far: 11, chance: .35 } };   // cy: the body centre over its surface point; probe: the crawl probes' height (x scale); turn: rad/s the up may turn
 try { const v = +localStorage.getItem('jax.spiderlegs'); if (v === 4 || v === 6) SPIDER.legs = v; } catch (e) {}
 setTimeout(() => gltfLoader.load(SPIDER.file + '?v=' + BUILD, g => { /* (deferred: gltfLoader is a const of 07_player, a later part) */ SPIDER.glb = g.scene; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.shKeep = 1; if (o.material) hitPatch(o.material); } }); spiderRest(); }));
@@ -33,10 +36,10 @@ function spiderSkin(G) { if (!SPIDER.glb || !G || G.spider) return false;
   for (const ch of [...G.m.children]) G.m.remove(ch); G.mech = false; G.rig = {};
   const R = SPIDER.glb.clone(true); R.scale.setScalar(SPIDER.scale); const C = new THREE.Group(); C.add(R); G.m.add(C);
   const by = n => R.getObjectByName(n), S = { R, crawl: C, root: by('body_root'), body: by('body'), legs: [], feet: [], t: 0, twT: rand(...SPIDER.twitch), ph: rand(0, 9), lean: 0, n: 0,
-    P: G.pos.clone(), U: new THREE.Vector3(0, 1, 0), Ut: new THREE.Vector3(0, 1, 0), F: new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)), lastF: null, vel: new THREE.Vector3(), air: false, wall: 0, hop: null, hopCd: rand(1.5, 4), jet: 0, crouch: 0, plume: null };
+    P: G.pos.clone(), U: new THREE.Vector3(0, 1, 0), Ut: new THREE.Vector3(0, 1, 0), F: new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)), lastF: null, vel: new THREE.Vector3(), air: false, wall: 0, hop: null, hopCd: rand(1.5, 4), jet: 0, crouch: 0, plume: null, ball: null, curl: 0, spin: 0 };
   S.lastF = S.F.clone();
   for (let i = 0; i < 6; i++) S.legs.push({ hip: by('leg' + i + '_hip'), knee: by('leg' + i + '_knee'), claw: by('leg' + i + '_claw'), q0: [by('leg' + i + '_knee').quaternion.clone(), by('leg' + i + '_claw').quaternion.clone()] });
-  G.spider = S; G.body = S.body; G.cy = .7; G.c = new THREE.Vector3(); spiderPlace(G); spiderLayout(G, SPIDER.legs); return true; }
+  G.spider = S; G.hp = SPIDER.ball.hp; G.body = S.body; G.cy = .7; G.c = new THREE.Vector3(); spiderPlace(G); spiderLayout(G, SPIDER.legs); return true; }
 // 6 or 4 legs: the hips on their sockets, the gait groups (6: alternate round the ring = two tripods; 4: the diagonals)
 function spiderLayout(G, L) { const S = G.spider, by = n => S.R.getObjectByName(n); S.n = L;
   for (let i = 0; i < 6; i++) { const lg = S.legs[i]; if (i < L) { by('socket' + L + '_' + i).add(lg.hip); lg.hip.visible = true; } else lg.hip.visible = false; }
@@ -83,7 +86,7 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   if (GF.local) { spiderPlace(G); spiderTick(G, 0, dt); return; } /* (a gravity world: it holds still -- its crawl reads the flat world's boxes) */
   const tgt = _spT.copy(P.pos); tgt.y += .6; const dd = tgt.distanceTo(G.c), chase = dd < GOLEM.see && !selecting;
   let want; const dir = _spA;
-  if (chase) { dir.subVectors(tgt, S.P); want = dd > GOLEM.reach * .8 + .3 ? GOLEM.speed * SPIDER.speedK : 0; }
+  if (chase || S.ball) { dir.subVectors(tgt, S.P); want = dd > GOLEM.reach * .8 + .3 ? GOLEM.speed * SPIDER.speedK : 0; }
   else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } dir.set(Math.sin(G.wdir), 0, Math.cos(G.wdir)); want = G.idle ? 0 : GOLEM.speed * .4; }
   dir.addScaledVector(S.U, -dir.dot(S.U)); if (dir.lengthSq() > 1e-4) S.F.lerp(dir.normalize(), 1 - Math.exp(-5 * dt));
   S.F.addScaledVector(S.U, -S.F.dot(S.U)).normalize();
@@ -96,40 +99,48 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
       S.vel.x = damp(S.vel.x, tx / th * Math.min(H.steer, th) + Math.cos(S.t * 1.7) * wob, 2.2, dt); S.vel.z = damp(S.vel.z, tz / th * Math.min(H.steer, th) + Math.sin(S.t * 1.9) * wob, 2.2, dt);
       spiderJetFx(G, dt); if (S.jet <= 0) spiderJetFx(G, 0, true); }
     const v = S.vel.length(), hit = v > 1e-3 ? worldRay(S.P, _spD.copy(S.vel).divideScalar(v), v * dt + .05) : null;
-    if (hit && hit.n.dot(S.vel) < 0 && hit.n.y > -.5) { S.P.copy(hit.p); S.Ut.copy(hit.n); S.air = false; S.jet = 0; spiderJetFx(G, 0, true); S.vel.set(0, 0, 0); sfxThud();
+    if (hit && hit.n.dot(S.vel) < 0 && hit.n.y > -.5) { S.P.copy(hit.p); S.Ut.copy(hit.n); S.air = false; S.jet = 0; spiderJetFx(G, 0, true); S.vel.set(0, 0, 0); sfxThud(); if (S.ball && S.ball.ph === 'fall') { S.ball.ph = 'roll'; }
       const pd = player.pos.distanceTo(S.P); if (pd < 12) shake = Math.max(shake, .06 * (1 - pd / 12)); for (let q = 0; q < 5; q++) puff(S.P.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(.2, .8), rand(-1.5, 1.5)), .5, .2, .7, 0xbdb3c3, 0x6a6478, false, .5, 2); }
     else if (hit && hit.n.y <= -.5) { S.vel.y = Math.min(S.vel.y, 0); }   // a ceiling: a bonk, not a landing
     else { S.P.addScaledVector(S.vel, dt); S.Ut.set(0, 1, 0); }
     if (S.P.y < -20) { removeGolem(G); return; } }
   else {
     // THE JET HOP: on open ground, chasing -- she is up a ledge, or a hop would close the distance -> crouch, then jump + the belly jet
+    const B = S.ball; if (B) { const BL = SPIDER.ball; B.t += dt;
+      if (B.ph === 'roll') { want = BL.speed; if (B.t > B.roll || dd < BL.near) { B.ph = 'unfold'; B.t = 0; } }
+      else if (B.ph === 'unfold') { want = 0; S.curl = Math.max(0, 1 - B.t / BL.unfold); if (B.t > BL.unfold + BL.aim) { spiderFire(G); S.ball = null; S.curl = 0; S.spin = 0; } }
+      else { want = 0; B.ph = 'roll'; } }
     S.hopCd -= dt; const H = SPIDER.hop, hd = Math.hypot(tgt.x - S.P.x, tgt.z - S.P.z), above = tgt.y - .6 - S.P.y;
-    if (!S.hop && chase && S.hopCd <= 0 && S.U.y > .85 && ((above > H.ledge && hd < 9) || (hd > H.near && hd < H.far && Math.random() < H.chance * dt * 3))) { S.hop = { t: 0 }; }
+    if (!S.hop && !S.ball && chase && S.hopCd <= 0 && S.U.y > .85 && ((above > H.ledge && hd < 9) || (hd > H.near && hd < H.far && Math.random() < H.chance * dt * 3))) { S.hop = { t: 0 }; }
     if (S.hop) { S.hop.t += dt; want = 0; S.crouch = Math.min(1, S.hop.t / H.crouch);
       if (S.hop.t >= H.crouch) { S.hop = null; S.crouch = 0; S.hopCd = rand(...H.cd); S.air = true; S.jet = rand(...H.jet);
         S.vel.set(tgt.x - S.P.x, 0, tgt.z - S.P.z).normalize().multiplyScalar(Math.min(4, hd / 1.2)); S.vel.y = H.up; S.hopY = S.P.y; S.P.addScaledVector(S.U, .05);
         spiderJetFx(G, 0, false, true); } }
     let step = want * dt, wall = null;
     const fw = worldRay(_spO.copy(S.P).addScaledVector(S.U, h), S.F, h * .9 + step + .1 * sc);
-    if (fw && fw.n.dot(S.U) < .7) { wall = fw; step = Math.min(step, Math.max(0, fw.t - h * .6)); S.Ut.copy(fw.n); }
+    if (fw && fw.n.dot(S.U) < .7 && S.ball) { step = Math.min(step, Math.max(0, fw.t - h * .6)); if (S.ball.ph === 'roll') { S.ball.ph = 'unfold'; S.ball.t = 0; } }   // a rolling ball bonks a wall: it opens up
+    else if (fw && fw.n.dot(S.U) < .7) { wall = fw; step = Math.min(step, Math.max(0, fw.t - h * .6)); S.Ut.copy(fw.n); }
     S.P.addScaledVector(S.F, step); moved = step;
     const dn = worldRay(_spO.copy(S.P).addScaledVector(S.U, h), _spD.copy(S.U).negate(), h + .35 * sc);
     if (dn) { S.P.copy(dn.p); if (!wall) S.Ut.copy(dn.n); }
     else { const wr = worldRay(_spO.copy(S.P).addScaledVector(S.U, -.22 * sc).addScaledVector(S.F, .05 * sc), _spD.copy(S.F).negate(), .7 * sc);   // round the edge
-      if (wr) { S.P.copy(wr.p); S.Ut.copy(wr.n); } else { S.air = true; S.vel.copy(S.F).multiplyScalar(want).addScaledVector(S.U, 1.5); } } }
+      if (wr && !S.ball) { S.P.copy(wr.p); S.Ut.copy(wr.n); } else { if (S.ball) S.ball.ph = 'fall'; S.air = true; S.vel.copy(S.F).multiplyScalar(want).addScaledVector(S.U, 1.5); } } }
   if (!S.air) S.vel.copy(S.F).multiplyScalar(moved / Math.max(dt, 1e-4));   // (falling keeps its own velocity)
+  if (S.ball) { if (S.ball.ph !== 'unfold') S.curl = Math.min(1, S.curl + dt * 5); S.spin += S.ball.ph === 'fall' ? 9 * dt : S.ball.ph === 'roll' ? moved / (SPIDER.ball.r) : 0;
+    if (S.ball.ph === 'unfold') S.spin = damp(S.spin, Math.round(S.spin / 6.2832) * 6.2832, 9, dt);
+    if (S.ball.ph === 'roll' && moved > 0) { S.rollSnd = (S.rollSnd || 0) - dt; if (S.rollSnd <= 0) { S.rollSnd = .16; const pd = P.pos.distanceTo(S.P); if (pd < 18 && Math.random() < .5) puff(S.P.clone(), new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4)), .4, .12, .35, 0xbdb3c3, 0x6a6478, false, .4, 2); } } }
   // the up: rounded, never a snap
   const ang = S.U.angleTo(S.Ut), mx = SPIDER.turn * dt; if (ang > 1e-4) { _spQ.setFromUnitVectors(S.U, S.Ut); if (ang > mx) _spQ.slerp(new THREE.Quaternion(), 1 - mx / ang); S.U.applyQuaternion(_spQ).normalize(); S.F.applyQuaternion(_spQ); }
   S.F.addScaledVector(S.U, -S.F.dot(S.U)).normalize(); S.wall = 1 - Math.max(0, S.U.y);
   // the SHOVE (the golem's): close to her, she is pushed off along the line from its body
   G.cd -= dt;
-  if (chase && dd < GOLEM.reach + .35 && G.cd <= 0 && !P.kd) { const dx = P.pos.x - G.c.x, dz = P.pos.z - G.c.z, dh = Math.hypot(dx, dz) || 1; G.cd = GOLEM.cd; G.lunge = .25;
+  if (chase && !S.ball && dd < GOLEM.reach + .35 && G.cd <= 0 && !P.kd) { const dx = P.pos.x - G.c.x, dz = P.pos.z - G.c.z, dh = Math.hypot(dx, dz) || 1; G.cd = GOLEM.cd; G.lunge = .25;
     P.vel.x += dx / dh * GOLEM.shove; P.vel.z += dz / dh * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
     shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); }
   G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); G.flash = Math.max(0, G.flash - dt); G.body.scale.setScalar(1 + G.flash * .8);
   spiderPlace(G); spiderTick(G, moved / Math.max(dt, 1e-4), dt); }
 function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; const L = S.n, run = Math.min(1, sp / SPIDER.skitter);
-  if (S.air) { // in the air (the jet hop, a fall): the legs hang, a little spread, swinging -- no steps
+  if (S.air || S.ball) { // in the air (the jet hop, a fall): the legs hang, a little spread, swinging -- no steps
     for (let i = 0; i < L; i++) { const h = SPIDER.home[L][i], w = S.crawl.localToWorld(_spH.set(h.x * SPIDER.scale * .85, (-.1 + Math.sin(S.t * 6 + i) * .03) * SPIDER.scale, h.z * SPIDER.scale * .85));
       S.feet[i].p.lerp(w, 1 - Math.exp(-10 * dt)); S.feet[i].t = 1; } }
   else {
@@ -165,7 +176,13 @@ function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; 
     // angles in the (u, v) plane -> rotations: +Z by phi turns -X by -phi in (u, v)
     lg.hip.quaternion.setFromAxisAngle(_spY, yaw).multiply(_spQ.setFromAxisAngle(_spZ, -(A1 - K.A1)));
     lg.knee.quaternion.copy(lg.q0[0]).multiply(_spQ.setFromAxisAngle(_spZ, -((A2 - A1) - (K.A2 - K.A1))));
-    lg.claw.quaternion.copy(lg.q0[1]).multiply(_spQ2.setFromAxisAngle(_spZ, -((A3 - A2) - (K.A3 - K.A2)))); } }
+    lg.claw.quaternion.copy(lg.q0[1]).multiply(_spQ2.setFromAxisAngle(_spZ, -((A3 - A2) - (K.A3 - K.A2)))); }
+  // ---- THE CURL (shot off a wall): every leg folds down and in under the body (+Z bends a joint down), the whole thing rolls about its side axis
+  const c = S.curl; if (c > 0) { const BL = SPIDER.ball, e = c * c * (3 - 2 * c);
+    for (let i = 0; i < L; i++) { const lg = S.legs[i];
+      lg.hip.quaternion.slerp(_spQ.setFromAxisAngle(_spZ, BL.hip), e); lg.knee.quaternion.slerp(_spQ.copy(lg.q0[0]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.knee)), e);
+      lg.claw.quaternion.slerp(_spQ.copy(lg.q0[1]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.claw)), e); }
+    S.root.position.y += (BL.r / SPIDER.scale - S.root.position.y) * e; S.root.quaternion.slerp(_spQ.setFromAxisAngle(_spXa, S.spin), e); } }
 // DEATH: the legs fly off as debris (each part its own piece, flung out from the body), the body bursts
 function spiderDie(G, push) { const S = G.spider; G.m.updateMatrixWorld(true); const c = G.pos.clone().setY(G.pos.y + .5 * SPIDER.scale);
   const fling = (m, k) => { if (!m || !m.visible) return; const o = new THREE.Mesh(m.geometry, m.material); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); m.getWorldScale(o.scale); o.castShadow = true; scene.add(o);
@@ -182,6 +199,13 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (row) {
 
 // THE BELLY JET: a plume straight down from under its body (additive, flickering), puffs off the nozzle, the foot-jet's pfft + a soft hiss of pffts
 const SPJET = { geo: new THREE.ConeGeometry(.12, 1, 10, 1, true).rotateX(Math.PI).translate(0, -.5, 0), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 1.9, 2.4), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }) };
+const _spXa = new THREE.Vector3(1, 0, 0);
+// a HIT (alive after it): on a wall / ceiling, or mid-jet -> knocked off, it curls into a ball (05j SPIDER.ball)
+function spiderHit(G, push) { const S = G.spider; if (!S || S.ball || !(S.wall > .35 || S.jet > 0)) return;
+  S.ball = { ph: 'fall', t: 0, roll: rand(...SPIDER.ball.roll) }; S.hop = null; S.crouch = 0; if (S.jet > 0) { S.jet = 0; spiderJetFx(G, 0, true); }
+  S.air = true; S.vel.copy(S.U).multiplyScalar(2.2).addScaledVector(push, 1.5); S.Ut.set(0, 1, 0); S.P.addScaledVector(S.U, .05); }
+// unfolded, it FIRES: one plasma bolt (the robots' homing bolt) from its body at her
+function spiderFire(G) { if (NET.guest) return; const to = player.pos.clone(); to.y += 1; robotBolt(G.c.clone().addScaledVector(G.spider.U, .15), to); sfxPick('fj_pfft', .3, 1.3, 1.5, .1); }
 function spiderJetFx(G, dt, off, ignite) { const S = G.spider, sc = SPIDER.scale;
   if (!S.plume) { S.plume = new THREE.Mesh(SPJET.geo, SPJET.mat); S.plume.position.set(0, SPIDER.lift0 * sc * .95, -.02 * sc); S.plume.renderOrder = 6; S.plume.frustumCulled = false; S.plume.visible = false; S.crawl.add(S.plume); }
   const near = Math.max(0, 1 - player.pos.distanceTo(S.P) / 26);
