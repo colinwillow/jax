@@ -57,6 +57,7 @@ function updateGolems(dt) {
   const P = player;
   for (const G of [...golems]) {
     if (!G.alive || G.robot || G.kasa || G.wasp || G.flyer || G.centi) continue;
+    if (G.spider) { spiderUpdate(G, dt); continue; } // (the spider walker crawls on any surface: its own AI + movement, 05j)
     G.t += dt;
     if (G.drop > 0) { // falling in from the sky
       G.drop -= dt; const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y);

@@ -12,7 +12,8 @@
 //    a drop + every foot jolts), DEATH: the legs fly off as debris, the body bursts (spiderDie, from hurtGolem)
 //  * perf SPIDER LEGS 6 / 4 (default 6): 4 = legs 0-3 on the 4-leg sockets, 4 + 5 hidden, diagonal pairs
 const SPIDER = { file: './models/enemies/spider_walker.glb', glb: null, scale: 1.45, legs: 6, stride: .3, strideRun: .22, stepT: .2, stepTRun: .12, lift: .16, lead: .26,
-  bob: .025, hover: 1, tilt: .8, lean: .12, twitch: [2.5, 6], clawAbs: null, skitter: 3.2 };
+  bob: .025, hover: 1, tilt: .8, lean: .12, twitch: [2.5, 6], clawAbs: null, skitter: 3.2,
+  cy: .45, probe: .32, turn: 4.5, speedK: 1.1 };   // cy: the body centre over its surface point; probe: the crawl probes' height (x scale); turn: rad/s the up may turn
 try { const v = +localStorage.getItem('jax.spiderlegs'); if (v === 4 || v === 6) SPIDER.legs = v; } catch (e) {}
 setTimeout(() => gltfLoader.load(SPIDER.file + '?v=' + BUILD, g => { /* (deferred: gltfLoader is a const of 07_player, a later part) */ SPIDER.glb = g.scene; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.shKeep = 1; if (o.material) hitPatch(o.material); } }); spiderRest(); }));
 // the REST, measured once off the file: per leg the link lengths + rest angles in the leg's plane (u = out along the hip's -X, v = up +Y)
@@ -27,10 +28,12 @@ function spiderRest() { const R = SPIDER.glb, by = n => R.getObjectByName(n), k 
 // the walker base's golem becomes a spider: the golem / mech body goes, a clone of the spider goes on its group
 function spiderSkin(G) { if (!SPIDER.glb || !G || G.spider) return false;
   for (const ch of [...G.m.children]) G.m.remove(ch); G.mech = false; G.rig = {};
-  const R = SPIDER.glb.clone(true); R.scale.setScalar(SPIDER.scale); G.m.add(R);
-  const by = n => R.getObjectByName(n), S = { R, root: by('body_root'), body: by('body'), legs: [], feet: [], t: 0, twT: rand(...SPIDER.twitch), ph: rand(0, 9), lastYaw: G.yaw, lean: 0, n: 0 };
+  const R = SPIDER.glb.clone(true); R.scale.setScalar(SPIDER.scale); const C = new THREE.Group(); C.add(R); G.m.add(C);
+  const by = n => R.getObjectByName(n), S = { R, crawl: C, root: by('body_root'), body: by('body'), legs: [], feet: [], t: 0, twT: rand(...SPIDER.twitch), ph: rand(0, 9), lean: 0, n: 0,
+    P: G.pos.clone(), U: new THREE.Vector3(0, 1, 0), Ut: new THREE.Vector3(0, 1, 0), F: new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)), lastF: null, vel: new THREE.Vector3(), air: false, wall: 0 };
+  S.lastF = S.F.clone();
   for (let i = 0; i < 6; i++) S.legs.push({ hip: by('leg' + i + '_hip'), knee: by('leg' + i + '_knee'), claw: by('leg' + i + '_claw'), q0: [by('leg' + i + '_knee').quaternion.clone(), by('leg' + i + '_claw').quaternion.clone()] });
-  G.spider = S; G.body = S.body; spiderLayout(G, SPIDER.legs); return true; }
+  G.spider = S; G.body = S.body; G.cy = .7; G.c = new THREE.Vector3(); spiderPlace(G); spiderLayout(G, SPIDER.legs); return true; }
 // 6 or 4 legs: the hips on their sockets, the gait groups (6: alternate round the ring = two tripods; 4: the diagonals)
 function spiderLayout(G, L) { const S = G.spider, by = n => S.R.getObjectByName(n); S.n = L;
   for (let i = 0; i < 6; i++) { const lg = S.legs[i]; if (i < L) { by('socket' + L + '_' + i).add(lg.hip); lg.hip.visible = true; } else lg.hip.visible = false; }
@@ -38,17 +41,77 @@ function spiderLayout(G, L) { const S = G.spider, by = n => S.R.getObjectByName(
   S.group = []; order.forEach((li, k) => { S.group[li] = k % 2; });
   S.R.updateMatrixWorld(true); S.feet = []; for (let i = 0; i < L; i++) { const w = spiderHomeWorld(G, i); S.feet.push({ p: w.clone(), from: w.clone(), to: w.clone(), t: 1, n: new THREE.Vector3(0, 1, 0) }); } }
 const _spV = new THREE.Vector3(), _spU = new THREE.Vector3(), _spQ = new THREE.Quaternion(), _spQ2 = new THREE.Quaternion(), _spM = new THREE.Matrix4(), _spY = new THREE.Vector3(0, 1, 0), _spZ = new THREE.Vector3(0, 0, 1);
-// a leg's home in the world: its rest foot under body_root, carried by the spider's group (position + yaw; not its bob or tilt), dropped to the ground
-function spiderHomeWorld(G, i, lead) { const S = G.spider, h = SPIDER.home[S.n][i]; G.m.updateMatrixWorld(true);
-  const w = h.clone().setY(0).multiplyScalar(SPIDER.scale).applyAxisAngle(_spY, G.yaw).add(G.pos); if (lead) w.add(lead);
-  const r = footRay(w, _spY); return r ? r.p : w; }
-// THE FOOT RAY: from above the point down the body's up axis; returns the hit + the surface normal. Today the ground (groundUnder, normal up);
-// any other normal can come back here later (his wall-walking) and the planting / IK already work in that frame.
-function footRay(p, up) { const y = groundUnder(p.x, p.z, p.y + 1.2); if (!isFinite(y) || y < p.y - 3) return null; return { p: new THREE.Vector3(p.x, y, p.z), n: up.clone() }; }
+// THE COLLIDER FOLLOWS (wall-walking): every hit test reads G.pos as an upright cylinder (r .6, 1.6 tall) -- so G.pos (= G.m.position) sits just
+// under the BODY's centre, wherever it is (ground / wall / roof), and the spider itself hangs off it in the CRAWL group at its real surface point
+// S.P, turned to its surface (up S.U, forward S.F). G.c = the body's centre (aim / homing read it).
+function spiderPlace(G) { const S = G.spider, cy = SPIDER.cy * SPIDER.scale; G.c.copy(S.P).addScaledVector(S.U, cy); G.pos.copy(G.c); G.pos.y -= G.cy;
+  S.crawl.position.subVectors(S.P, G.pos); const X = _spX.crossVectors(S.U, S.F).normalize(), Z = _spZ2.crossVectors(X, S.U);
+  S.crawl.quaternion.setFromRotationMatrix(_spM.makeBasis(X, S.U, Z)); G.m.updateMatrixWorld(true); }
+// a leg's home in the world: its rest foot (at the surface, not the bob / tilt), carried by the crawl frame, pressed onto the surface down its up
+function spiderHomeWorld(G, i, lead) { const S = G.spider, h = SPIDER.home[S.n][i];
+  const w = S.crawl.localToWorld(_spH.set(h.x * SPIDER.scale, 0, h.z * SPIDER.scale)).clone(); if (lead) w.add(lead);
+  const r = footRay(w, S.U); return r ? r.p : w; }
+// THE FOOT RAY: from above the point down the body's up axis, against ANY surface (block walls, building faces, roofs, the ground): hit + normal
+function footRay(p, up) { return worldRay(_spO.copy(p).addScaledVector(up, .5 * SPIDER.scale), _spD.copy(up).negate(), 1.1 * SPIDER.scale); }
+// THE WORLD RAY: a short segment against what she collides with (overlaps: static boxes, voxel cells, barrels) + the ground plane; the nearest
+// entry, with the face's normal. (Not inside a box: a ray that starts in one ignores it.)
+const _spOV = [];
+function worldRay(o, d, maxD) { const ex = o.x + d.x * maxD, ey = o.y + d.y * maxD, ez = o.z + d.z * maxD;
+  overlaps(Math.min(o.x, ex) - .01, Math.min(o.y, ey) - .01, Math.min(o.z, ez) - .01, Math.max(o.x, ex) + .01, Math.max(o.y, ey) + .01, Math.max(o.z, ez) + .01, _spOV);
+  let best = maxD, nx = 0, ny = 0, nz = 0, hit = false;
+  if (d.y < -1e-6 && o.y >= 0) { const t = -o.y / d.y; if (t < best) { best = t; nx = 0; ny = 1; nz = 0; hit = true; } }
+  const O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
+  for (let k = 0; k < _spOV.length; k += 6) { let t0 = -Infinity, t1 = Infinity, ax = -1, sg = 0, ok = true;
+    for (let a = 0; a < 3; a++) { const lo = _spOV[k + a], hi = _spOV[k + 3 + a];
+      if (Math.abs(D[a]) < 1e-9) { if (O[a] < lo || O[a] > hi) { ok = false; break; } continue; }
+      let ta = (lo - O[a]) / D[a], tb = (hi - O[a]) / D[a], s0 = -1; if (ta > tb) { const q = ta; ta = tb; tb = q; s0 = 1; }
+      if (ta > t0) { t0 = ta; ax = a; sg = s0; } if (tb < t1) t1 = tb; }
+    if (!ok || t0 > t1 || t0 < 0 || t0 >= best) continue;
+    best = t0; nx = ax === 0 ? sg : 0; ny = ax === 1 ? sg : 0; nz = ax === 2 ? sg : 0; hit = true; }
+  return hit ? { p: new THREE.Vector3(o.x + d.x * best, o.y + d.y * best, o.z + d.z * best), n: new THREE.Vector3(nx, ny, nz), t: best } : null; }
+const _spX = new THREE.Vector3(), _spZ2 = new THREE.Vector3(), _spH = new THREE.Vector3(), _spO = new THREE.Vector3(), _spD = new THREE.Vector3(), _spT = new THREE.Vector3(), _spA = new THREE.Vector3();
+// ---- THE CRAWL (wall-walking): the golem's AI (wander / chase / shove) on ANY surface. Each frame: the heading toward her (or the wander) laid into
+// the surface plane; a probe AHEAD (a wall or a steeper face in front: the up turns onto it -- a concave edge -- and the step stops short of it); a
+// probe DOWN the up (stick to the surface; its normal is the target up); when that misses, a probe back round the EDGE (a wall's top -> the roof: a
+// convex edge, wrapped); nothing at all -> it falls (gravity, the up back to the sky). The up turns toward its target at SPIDER.turn rad/s: every
+// transition is rounded, never a snap (the cube-gravity rule). Her height decides the wall: chasing her 3D position, a spider below her roof walks
+// into the building's face and climbs it.
+function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale; G.t += dt;
+  if (GF.local) { spiderPlace(G); spiderTick(G, 0, dt); return; } /* (a gravity world: it holds still -- its crawl reads the flat world's boxes) */
+  const tgt = _spT.copy(P.pos); tgt.y += .6; const dd = tgt.distanceTo(G.c), chase = dd < GOLEM.see && !selecting;
+  let want; const dir = _spA;
+  if (chase) { dir.subVectors(tgt, S.P); want = dd > GOLEM.reach * .8 + .3 ? GOLEM.speed * SPIDER.speedK : 0; }
+  else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } dir.set(Math.sin(G.wdir), 0, Math.cos(G.wdir)); want = G.idle ? 0 : GOLEM.speed * .4; }
+  dir.addScaledVector(S.U, -dir.dot(S.U)); if (dir.lengthSq() > 1e-4) S.F.lerp(dir.normalize(), 1 - Math.exp(-5 * dt));
+  S.F.addScaledVector(S.U, -S.F.dot(S.U)).normalize();
+  const h = SPIDER.probe * sc; let moved = 0;
+  if (S.air) { S.vel.y -= 24 * dt; const v = S.vel.length(), hit = v > 1e-3 ? worldRay(S.P, _spD.copy(S.vel).divideScalar(v), v * dt + .05) : null;
+    if (hit && hit.n.dot(S.vel) < 0) { S.P.copy(hit.p); S.Ut.copy(hit.n); S.air = false; S.vel.set(0, 0, 0); sfxThud(); } else { S.P.addScaledVector(S.vel, dt); S.Ut.set(0, 1, 0); }
+    if (S.P.y < -20) { removeGolem(G); return; } }
+  else {
+    let step = want * dt, wall = null;
+    const fw = worldRay(_spO.copy(S.P).addScaledVector(S.U, h), S.F, h * .9 + step + .1 * sc);
+    if (fw && fw.n.dot(S.U) < .7) { wall = fw; step = Math.min(step, Math.max(0, fw.t - h * .6)); S.Ut.copy(fw.n); }
+    S.P.addScaledVector(S.F, step); moved = step;
+    const dn = worldRay(_spO.copy(S.P).addScaledVector(S.U, h), _spD.copy(S.U).negate(), h + .35 * sc);
+    if (dn) { S.P.copy(dn.p); if (!wall) S.Ut.copy(dn.n); }
+    else { const wr = worldRay(_spO.copy(S.P).addScaledVector(S.U, -.22 * sc).addScaledVector(S.F, .05 * sc), _spD.copy(S.F).negate(), .7 * sc);   // round the edge
+      if (wr) { S.P.copy(wr.p); S.Ut.copy(wr.n); } else { S.air = true; S.vel.copy(S.F).multiplyScalar(want).addScaledVector(S.U, 1.5); } } }
+  if (!S.air) S.vel.copy(S.F).multiplyScalar(moved / Math.max(dt, 1e-4));   // (falling keeps its own velocity)
+  // the up: rounded, never a snap
+  const ang = S.U.angleTo(S.Ut), mx = SPIDER.turn * dt; if (ang > 1e-4) { _spQ.setFromUnitVectors(S.U, S.Ut); if (ang > mx) _spQ.slerp(new THREE.Quaternion(), 1 - mx / ang); S.U.applyQuaternion(_spQ).normalize(); S.F.applyQuaternion(_spQ); }
+  S.F.addScaledVector(S.U, -S.F.dot(S.U)).normalize(); S.wall = 1 - Math.max(0, S.U.y);
+  // the SHOVE (the golem's): close to her, she is pushed off along the line from its body
+  G.cd -= dt;
+  if (chase && dd < GOLEM.reach + .35 && G.cd <= 0 && !P.kd) { const dx = P.pos.x - G.c.x, dz = P.pos.z - G.c.z, dh = Math.hypot(dx, dz) || 1; G.cd = GOLEM.cd; G.lunge = .25;
+    P.vel.x += dx / dh * GOLEM.shove; P.vel.z += dz / dh * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
+    shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); }
+  G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); G.flash = Math.max(0, G.flash - dt); G.body.scale.setScalar(1 + G.flash * .8);
+  spiderPlace(G); spiderTick(G, moved / Math.max(dt, 1e-4), dt); }
 function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; const L = S.n, run = Math.min(1, sp / SPIDER.skitter);
   // ---- the steps: a foot too far from its home steps there (plus a lead along the velocity), its group at a time
   const stride = SPIDER.stride + (SPIDER.strideRun - SPIDER.stride) * run, T = SPIDER.stepT + (SPIDER.stepTRun - SPIDER.stepT) * run;
-  const lead = _spU.set(G.vel.x, 0, G.vel.z).multiplyScalar(SPIDER.lead * T * 2.2);
+  const lead = _spU.copy(S.vel).multiplyScalar(SPIDER.lead * T * 2.2);
   const airing = [0, 0]; for (let i = 0; i < L; i++) if (S.feet[i].t < 1) airing[S.group[i]]++;
   let worst = -1, wd = 0, sumAway = 0;
   for (let i = 0; i < L; i++) { const F = S.feet[i]; if (F.t < 1) continue; const d = F.p.distanceTo(spiderHomeWorld(G, i)); sumAway += d; if (d > stride * SPIDER.scale && d > wd) { wd = d; worst = i; } }
@@ -58,8 +121,8 @@ function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; 
   for (let i = 0; i < L; i++) { const F = S.feet[i]; if (F.t >= 1) continue; F.t = Math.min(1, F.t + dt / F.T); const e = F.t * F.t * (3 - 2 * F.t);
     F.p.lerpVectors(F.from, F.to, e); F.p.y += Math.sin(Math.PI * F.t) * SPIDER.lift * SPIDER.scale * (F.tw ? 1.4 : 1 - .35 * run); if (F.t >= 1) { F.tw = 0; } }
   // ---- the body: hover + bob, tilt to its feet, lean into turns, the flinch drop
-  let dyaw = G.yaw - S.lastYaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); S.lastYaw = G.yaw; S.lean = damp(S.lean, -dyaw / Math.max(dt, 1e-3) * SPIDER.lean * (.3 + run), 6, dt);
-  let fy = 0, px = 0, pz = 0; const inv = _spM.copy(G.m.matrixWorld).invert();
+  const dyaw = Math.asin(Math.max(-1, Math.min(1, _spX.crossVectors(S.lastF, S.F).dot(S.U)))); S.lastF.copy(S.F); S.lean = damp(S.lean, -dyaw / Math.max(dt, 1e-3) * SPIDER.lean * (.3 + run), 6, dt);
+  let fy = 0, px = 0, pz = 0; const inv = _spM.copy(S.crawl.matrixWorld).invert();
   for (let i = 0; i < L; i++) { const f = S.feet[i].p.clone().applyMatrix4(inv); fy += f.y; const h = SPIDER.home[L][i]; px += f.y * h.z; pz += f.y * h.x; }
   fy /= L; const fl = G.flinch || 0;
   S.root.position.y = SPIDER.lift0 + fy / SPIDER.scale + Math.sin(S.t * (5 + sp * 3)) * SPIDER.bob * (.4 + run) - fl * .08;
@@ -90,4 +153,4 @@ function spiderDie(G, push) { const S = G.spider; G.m.updateMatrixWorld(true); c
 function spiderLegsSet(n) { SPIDER.legs = n; try { localStorage.setItem('jax.spiderlegs', n); } catch (e) {} for (const G of golems) if (G.spider && G.alive) spiderLayout(G, n); if (spiderLegsSet.lbl) spiderLegsSet.lbl(); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (row) { const b = document.createElement('button'); spiderLegsSet.lbl = () => b.textContent = 'SPIDER LEGS ' + SPIDER.legs; spiderLegsSet.lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); spiderLegsSet(SPIDER.legs === 6 ? 4 : 6); sfxSet('ui', .5, 1.1, 1.2); }); row.appendChild(b); }
-  if (window.JAX) window.JAX.spider = { SPIDER, spawn: (x, z) => { const G = addGolem(x, z, 0); if (G) { spiderSkin(G); G.hiveHome = null; } return G; }, legs: spiderLegsSet, kill: (G, k = 99) => hurtGolem(G, k, new THREE.Vector3(1, 0, .3)) }; });
+  if (window.JAX) window.JAX.spider = { SPIDER, spawn: (x, z, y) => { const G = addGolem(x, z, 0); if (G) { if (y !== undefined) G.pos.y = y; spiderSkin(G); G.hiveHome = null; } return G; }, legs: spiderLegsSet, kill: (G, k = 99) => hurtGolem(G, k, new THREE.Vector3(1, 0, .3)) }; });
