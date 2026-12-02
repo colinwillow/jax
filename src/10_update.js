@@ -672,6 +672,16 @@ renderer.info.autoReset = false;
 // DRAW REPORT (frame-rate pass): one tap counts the NEXT frame's draw calls by what issued them -- the object's top-level group (its name, or its kind of
 // child), the mesh name, the material and its colour, digits folded so 30 loot coins read as one row -- and lists the top rows (draws, k tris; S = in
 // the shadow pass) on the panel for 15 s. For finding what fills the draw count on HIS phone, where the headless runs can't play the fight.
+// SAMPLER AUDIT (build 481 lesson: the ground material went over iOS's 16 texture units -- 14 samplers + the shadow maps -- and failed to LINK on iPhones
+// only; the headless GPU allows 32, so nothing caught it): every compiled program's active sampler uniforms (arrays count each slot), worst first.
+// DRAW REPORT shows the worst and flags any program over SAMPLERS.warn in amber; tools/samplers.mjs runs it headless and fails over SAMPLERS.max.
+const SAMPLERS = { warn: 13, max: 16 };
+function samplerAudit() { const gl = renderer.getContext(), T = new Set([gl.SAMPLER_2D, gl.SAMPLER_CUBE, gl.SAMPLER_3D, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_ARRAY_SHADOW, gl.SAMPLER_CUBE_SHADOW, gl.INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_2D].filter(Boolean)), out = [];
+  for (const p of renderer.info.programs || []) { const pr = p.program; if (!pr) continue; let n = 0; const names = []; const N = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) || 0;
+    for (let i = 0; i < N; i++) { const u = gl.getActiveUniform(pr, i); if (u && T.has(u.type)) { n += u.size; names.push(u.name.replace(/\[0\]$/, '') + (u.size > 1 ? 'x' + u.size : '')); } }
+    out.push({ n, name: (p.name || p.type || '?') + ' #' + p.id, names }); }
+  return out.sort((a, b) => b.n - a.n); }
+setTimeout(() => { if (window.JAX) window.JAX.samplerAudit = samplerAudit; }, 0); /* (JAX is made further down this part) */
 function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBufferDirect;
   const fold = x => String(x).replace(/_?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|_[0-9a-f]{8,}/g, '').replace(/[0-9]+/g, '#');
   const lab = o => { let n = o; while (n.parent && n.parent !== scene && n.parent.parent) n = n.parent; const top = n === o ? '' : (n.name || (n.type + (n.children.length > 1 ? n.children.length : ''))) + '>';
@@ -681,7 +691,9 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
     const n = grp ? grp.count : geo.index ? geo.index.count : geo.attributes.position ? geo.attributes.position.count : 0;
     const t = n / 3 * (obj.isInstancedMesh ? obj.count : 1), k = (sc === null ? 'S ' : sc === scene ? '' : 'P ') + lab(obj), r = rows.get(k) || { d: 0, t: 0 }; r.d++; r.t += t; rows.set(k, r); return orig.apply(this, arguments); };
   requestAnimationFrame(() => requestAnimationFrame(() => { R.renderBufferDirect = orig; let D = 0; for (const r of rows.values()) D += r.d;
-    PERF.el.innerHTML = '<b>DRAW REPORT</b> ' + D + ' draws<br>' + [...rows].sort((a, b) => b[1].d - a[1].d).slice(0, 16).map(([k, r]) => r.d + ' &nbsp;' + (r.t / 1000).toFixed(0) + 'k &nbsp;' + k.slice(0, 46).replace(/</g, '&lt;')).join('<br>'); PERF.hold = 15000; })); }
+    const sa = samplerAudit(), bad = sa.filter(x => x.n > SAMPLERS.warn), w = sa[0];
+    const sl = w ? `<span style="color:${bad.length ? '#ffb030' : 'inherit'}">SAMPLERS max ${w.n}${bad.length ? ' -- ' + bad.length + ' program(s) over ' + SAMPLERS.warn + ': ' + bad.slice(0, 3).map(x => x.name + ' ' + x.n).join(', ') : ''}</span><br>` : '';
+    PERF.el.innerHTML = '<b>DRAW REPORT</b> ' + D + ' draws<br>' + sl + [...rows].sort((a, b) => b[1].d - a[1].d).slice(0, 16).map(([k, r]) => r.d + ' &nbsp;' + (r.t / 1000).toFixed(0) + 'k &nbsp;' + k.slice(0, 46).replace(/</g, '&lt;')).join('<br>'); PERF.hold = 15000; })); }
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 // the CPU split (frame-rate pass, his: "when the wasps come out it starts getting slow"): per frame, averaged since the last readout -- the whole game
 // update, the enemies in it, the WASPS alone (and how many are alive), the bullets, and the render submit (draw calls + post). cpu >> their sum = the rest
