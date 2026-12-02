@@ -122,10 +122,16 @@ function netPuppet(P) { const rec = RECS[P.c]; if (!rec) return;
   P.head = P.bones.find(b => /Head$/.test(b.name)) || null; P.spine2 = P.bones.find(b => /Spine2$/.test(b.name)) || null; P.name = P.nm || rec.def.name; P.tagDirty = 1; P.gwDirty = 1; P.shS = null; netShellStrip(m); }
 function netTagDraw(P) { if (!P.tag) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; P.cv = cv;
     P.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, toneMapped: false })); P.tag.scale.set(1.2, .3, 1); P.tag.renderOrder = 70; scene.add(P.tag); }
-  const c = P.cv.getContext('2d'); c.clearRect(0, 0, 256, 64); c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.75)'; c.fillStyle = netTeamCol(P.id);
-  const nm = (P.name || 'PLAYER') + (P.id === netHostId() ? ' (host)' : ''); c.strokeText(nm, 128, 30); c.fillText(nm, 128, 30);
-  if (NET.vs && P.hp != null) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(48, 40, 160, 14); c.fillStyle = P.hp > HP.max * .3 ? '#5dff9a' : '#ff4a5a'; c.fillRect(50, 42, 156 * Math.max(0, P.hp) / HP.max, 10); }
+  /* (the bots' tag look, 12 botTag): a thin HP bar over the name, a white DAMAGE CHUNK trailing it (netTagTrail), red = hostile, green = my side */
+  const c = P.cv.getContext('2d'), mate = netMate(P.id) || !NET.vs; c.clearRect(0, 0, 256, 64); c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.lineWidth = 6;
+  if (NET.vs && P.hp != null) { const hp = Math.max(0, P.hp); c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(46, 4, 164, 12); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(48, 6, 160 * Math.max(hp, P.hpTr ?? hp) / HP.max, 8);
+    c.fillStyle = hp > HP.max * .3 ? (mate ? '#5dff9a' : '#ff5a6a') : '#ff2a3a'; c.fillRect(48, 6, 160 * hp / HP.max, 8); }
+  c.strokeStyle = 'rgba(0,0,0,.75)'; c.fillStyle = netTeamCol(P.id);
+  const nm = (P.name || 'PLAYER') + (P.id === netHostId() ? ' (host)' : ''); c.strokeText(nm, 128, 44); c.fillText(nm, 128, 44);
   P.tag.material.map.needsUpdate = true; P.tagDirty = 0; P.tagHost = P.id === netHostId(); }
+// the damage chunk: on a drop it holds a beat (.35 s), then catches up to the bar (as the bots' tags)
+function netTagTrail(P, dt) { if (P.hp == null) return; const hp = Math.max(0, P.hp); if (P.hpTr == null || hp > P.hpTr) { P.hpTr = hp; P.hpTrT = 0; return; }
+  if (P.hpTr > hp) { P.hpTrT = (P.hpTrT || 0) + dt; if (P.hpTrT > .35) { P.hpTr = Math.max(hp, P.hpTr - dt * 8); P.tagDirty = 1; } } else P.hpTrT = 0; }
 const NGEO = { gren: new THREE.SphereGeometry(.12, 10, 8), grenM: new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: .5, metalness: .4, emissive: 0x204020 }) };
 function netGhostMesh(k) { if (k === 'g') return new THREE.Mesh(NGEO.gren, NGEO.grenM); const g = new THREE.Group(); g.add(new THREE.Mesh(rocketGeo, k === 'h' ? homingMat : rocketMat), new THREE.Mesh(noseGeo, noseMat)); if (k === 'h') g.scale.setScalar(.6); return g; }
 function netDraw(dt, now) { const rt = now - NET.delay * 1000;
@@ -157,7 +163,7 @@ function netDraw(dt, now) { const rt = now - NET.delay * 1000;
     // their jetpack's flame
     if (P.j && P.spine2) { P.spine2.getWorldPosition(_nV); _nV2.set(0, 0, -1).applyQuaternion(M.quaternion); _nV.addScaledVector(_nV2, .25).y -= .25; puff(_nV.clone(), new THREE.Vector3(rand(-.4, .4), -rand(4, 7), rand(-.4, .4)), rand(.15, .3), .12, .02, 0xbff4ff, 0x3a8cff, true, 1, 2); }
     // the name tag over their head
-    if (P.tagDirty || P.tagHost !== (P.id === netHostId())) netTagDraw(P);
+    netTagTrail(P, dt); if (P.tagDirty || P.tagHost !== (P.id === netHostId())) netTagDraw(P);
     if (P.head) { M.updateMatrixWorld(true); P.head.getWorldPosition(P.tag.position); P.tag.position.y += .5; } else P.tag.position.copy(M.position).y += 2.1; } }
 
 // ---- THE LOOP (10_update, after the rockets)
