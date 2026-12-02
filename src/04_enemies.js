@@ -622,6 +622,11 @@ function robotDie(R, push) {
   setTimeout(() => { if (!selecting) spawnRobot(R.home[0], R.home[1]); }, ROBOT.respawn * 1000);
 }
 function updateRobotBits(dt) {
+  /* (frame-rate pass, the heavy fight) the 70 cap was only kept by 4 of the 7 spawn sites -- a robot / wasp / kasa death skipped it and a fight
+     piled 126 pieces (each its own draw + shadow draw, a groundUnder a frame). Over the cap the OLDEST start their own end now (sink / fizzle / dust,
+     as they would anyway); past 100 the oldest go at once. */
+  if (robotBits.length > 70) { for (let i = 0, n = robotBits.length - 70; i < n; i++) { const b = robotBits[i]; if (b.die !== undefined && b.t < b.die) b.die = b.t; }
+    while (robotBits.length > 100) { const b = robotBits.shift(); scene.remove(b.o); } }
   for (let i = robotBits.length - 1; i >= 0; i--) { const b = robotBits[i]; b.t += dt; const fl = groundUnder(b.o.position.x, b.o.position.z, b.o.position.y + 1) + .25;
     const sinking = b.mode === 'sink' && b.t > b.die;
     if (!sinking && (b.o.position.y > fl || b.v.y > 0)) { b.v.y -= 24 * dt; b.o.position.addScaledVector(b.v, dt); b.o.rotateX(b.w.x * dt); b.o.rotateY(b.w.y * dt); b.o.rotateZ(b.w.z * dt); }
