@@ -167,7 +167,7 @@ function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vecto
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, .08, 8, 40), ringM); ring.rotation.x = Math.PI / 2; pad.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32), new THREE.MeshBasicMaterial({ color: 0xff3ab0, transparent: true, opacity: .35, toneMapped: false })); disc.rotation.x = -Math.PI / 2; pad.add(disc); ORB.ring = ring; }
   GF.cube.c.copy(c); GF.cube.h = ORB.h; GF.cube.r = ORB.r; GF.hs = ORB.h; czFloat(CZ.float); GF.g = CZ.g;
-  GF.orb = { own: 'world', y0: 0, ceil: 26, band: 12, R: 14, B: 7, gC: 2, hyst: 1.25, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
+  GF.orb = { own: 'world', y0: 0, ceil: 26, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
   window.ORB = ORB; }
 function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.ring.rotation.z += dt * 2;
   if (GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - ORB.pad[0], P.pos.z - ORB.pad[1]) < 1.3 && P.pos.y < ORB.padH) {   /* THE LAUNCHER: up + toward the cube */
