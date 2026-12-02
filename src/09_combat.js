@@ -1175,6 +1175,11 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
       B.LeftHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.LeftHand.updateMatrixWorld(true); } }
   // the left gun: the right pistol reflected across her centre plane, carried by the LEFT HAND
   if (!pistolL.children.length) { for (const c of pistol.children) if (c !== muzzleFlash) pistolL.add(c.clone(true)); pistolL.add(muzzleFlashL); muzzleFlashL.position.set(-.3, .09, 0); }
+  /* (build 572, his: the LEFT gun's flash "shoots straight LEFT (sideways) instead of straight forward out of the barrel"): it was cloned from the right flash
+     BEFORE the pistol model loaded (the procedural gun's barrel is +Z; the model's is -X, and only the right flash was re-turned then) -- now it sits and faces
+     exactly as the right one does on its gun, every frame (its own random spin about the barrel kept) */
+  muzzleFlashL.position.copy(muzzleFlash.parent === pistol ? muzzleFlash.position : (PISTOL.glb ? _b.set(-.3, .09, 0) : _b.copy(PISTOL.muzzle).add(_cc.set(0, 0, .06))));
+  muzzleFlashL.rotation.set(0, PISTOL.glb ? -Math.PI / 2 : 0, muzzleFlashL.rotation.z);
   pistol.updateMatrixWorld(true); const n = _a.set(MA === 0 ? 1 : 0, MA === 1 ? 1 : 0, MA === 2 ? 1 : 0).applyQuaternion(qm).normalize();
   const p = B.LeftArm && B.RightArm ? B.RightArm.getWorldPosition(_b).add(B.LeftArm.getWorldPosition(_cc)).multiplyScalar(.5) : model.getWorldPosition(_b), d = 2 * p.dot(n); /* through her shoulders' middle */
   _mR.set(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, d * n.x, -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, d * n.y, -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, d * n.z, 0, 0, 0, 1);
