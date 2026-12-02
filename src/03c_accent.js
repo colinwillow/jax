@@ -13,6 +13,16 @@ const ACCENT = {
   block: { d: .5, s: 1.5, g: .14, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xff4fae, 0xffc45e], gc: 0x3fe6ff },
   pj:    { d: .42, s: 1.6, g: .18, p: .3, cols: [0xf5b6d2, 0xd7c8ff, 0xff4fae, 0x8fe9ff], gc: 0xff52c8 },
   set:   { d: .55, s: 1.2, g: .16, p: .35, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0x3fe6ff },
+  /* (build 470) enemies: OBJECT space (the paint rides on them, sized in world metres), denser, more glow -- her look on the other side */
+  robot: { d: .75, s: .55, g: .28, p: .45, cols: [0xf5b6d2, 0xff4fae, 0x8fe9ff, 0xffc45e], gc: 0x3fe6ff, obj: 1 },
+  wasp:  { d: .7, s: .32, g: .3, p: .55, cols: [0xf5b6d2, 0xffc45e, 0xff4fae, 0xd7c8ff], gc: 0xff52c8, obj: 1 },
+  flyer: { d: .7, s: .45, g: .3, p: .5, cols: [0xf5b6d2, 0x8fe9ff, 0xff4fae, 0xffc45e], gc: 0x3fe6ff, obj: 1 },
+  centi: { d: .6, s: .38, g: .25, p: .5, cols: [0xf5b6d2, 0xff4fae, 0xffc45e, 0x8fe9ff], gc: 0xff52c8, obj: 1 },
+  hive:  { d: .65, s: .7, g: .3, p: .5, cols: [0xf5b6d2, 0xffc45e, 0xff4fae, 0x8fe9ff], gc: 0xffb03a },
+  /* props + pads: sparse, mostly paint */
+  prop:  { d: .55, s: .6, g: .12, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0x3fe6ff, obj: 1 },
+  crate: { d: .5, s: .6, g: .15, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0x3fe6ff },   /* instanced cells: world space, or every crate would wear the same splat */
+  pad:   { d: .6, s: .8, g: .3, p: .4, cols: [0xf5b6d2, 0x8fe9ff, 0xff4fae, 0xffc45e], gc: 0x3fe6ff, obj: 1 },
 };
 const ACC = { on: true, k: 1, ks: [.5, 1, 1.5] }; try { ACC.on = localStorage.getItem('jax.acc') !== '0'; const k = +localStorage.getItem('jax.acck'); if (ACC.ks.includes(k)) ACC.k = k; } catch (e) {}
 const ACCTEX = new THREE.TextureLoader().load('./textures/accent_atlas.webp'); ACCTEX.anisotropy = 4;   /* masks: linear (no sRGB) */
@@ -22,15 +32,15 @@ const ACCVS = `
     #ifdef USE_INSTANCING
       acP = instanceMatrix * acP; acNo = mat3(instanceMatrix) * acNo;
     #endif
-    vAcW = uAc0.w < 0. ? transformed : (modelMatrix * acP).xyz; vAcN = uAc0.w < 0. ? objectNormal : mat3(modelMatrix) * acNo; }`;
+    vAcW = uAc0.w < 0. ? transformed * length(modelMatrix[0].xyz) : (modelMatrix * acP).xyz;   /* object space: the paint rides on it, in world metres */ vAcN = uAc0.w < 0. ? objectNormal : mat3(modelMatrix) * acNo; }`;
 const ACCFS = `
   vec3 acGlow = vec3(0.);
   if (uAcOn > .5) { vec3 an = abs(normalize(vAcN)); vec2 q; float ax;
     if (an.y > an.x && an.y > an.z) { q = vAcW.xz; ax = 1.; } else if (an.x > an.z) { q = vAcW.zy; ax = 2.; } else { q = vAcW.xy; ax = 3.; }
     float S = uAc1.x; vec2 qs = q / S, qx = dFdx(qs), qy = dFdy(qs), c = floor(qs), f = qs - c;
     float h = acH(c + ax * 17.31), h2 = acH(c + 3.7 + ax), h3 = acH(c + 9.1 - ax), h4 = acH(c * 1.7 + 5.5), h5 = acH(c * 2.3 - 1.9);
-    float clus = acN(qs * .27 + ax * 3.1) * .7 + acN(qs * .61 - ax) * .3;
-    float obj = step(uAc0.w, -.5), wallK = 1. - smoothstep(.6, .95, an.y) * .7, baseK = 1. + 1.3 * (1. - smoothstep(.3, 2.8, vAcW.y)) * (1. - obj);
+    float obj = step(uAc0.w, -.5), clus = acN(qs * .27 + ax * 3.1) * .7 + acN(qs * .61 - ax) * .3; clus = mix(clus, .45 + clus * .5, obj);   /* a small body is not left all-plain by one cluster */
+    float wallK = 1. - smoothstep(.6, .95, an.y) * .7, baseK = 1. + 1.3 * (1. - smoothstep(.3, 2.8, vAcW.y)) * (1. - obj);
     float want = uAc0.x * uAcK * smoothstep(.38, .72, clus) * wallK * baseK;
     if (h < want) { bool g = h2 < uAc0.y; float idx = g ? 12. + floor(h3 * 4.) : floor(h3 * 12.), a = h4 * 6.2832, sc = .72 + h5 * .45;
       mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 u = R * ((f - .5 - (vec2(h3, h4) - .5) * .22) / sc) + .5;
@@ -58,10 +68,19 @@ function accentPatch(m, fam) { const A = ACCENT[fam]; if (!A || !m || !m.isMater
     sh.fragmentShader = ACCHEAD + sh.fragmentShader.replace('#include <emissivemap_fragment>', ACCFS + '\n#include <emissivemap_fragment>'); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|ac1'; }; m.needsUpdate = true; }
 // which families get it (build 1: the city's blocks + the set pieces). A sweep, like the warp's: before the warm-up, then every second for new ones.
-function accentSweep() { accentPatch(cellMat, 'block');
+function accentSweep(all) { accentPatch(cellMat, 'block');
   for (const k in FAM) { const M = FAM[k]; if (!M || !M.material) continue; for (const m of [].concat(M.material)) accentPatch(m, k.startsWith('pj') ? 'pj' : k.startsWith('crate') ? null : 'block'); }
-  SL.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) for (const m of [].concat(o.material)) accentPatch(m, 'set'); }); }
-accentSweep(); setInterval(accentSweep, 1000);
+  SL.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) for (const m of [].concat(o.material)) accentPatch(m, 'set'); });
+  if (!all) return;   /* the later parts (04 enemies, 05 props / hive / centipede) are not declared yet at load: reading them would be a TDZ blank page */
+  /* (build 470) the enemies (every kind sits in golems), the hives, the props, the sky pads */
+  const deep = (root, fam) => root && root.traverse && root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) accentPatch(m, fam); });
+  if (typeof golems !== 'undefined') for (const G of golems) { if (!G) continue;   /* (no once-flag: a mech's skin can arrive later; each material is guarded instead) */
+    if (G.centi) { if (typeof cenShellMat !== 'undefined') accentPatch(cenShellMat, 'centi'); continue; }
+    deep(G.m || (G.flyer && (G.flyer.root || G.flyer.g)) || (G.robot && G.robot.root), G.wasp ? 'wasp' : G.flyer ? 'flyer' : 'robot'); }
+  if (typeof HVM !== 'undefined') for (const k in HVM) accentPatch(HVM[k], 'hive');
+  if (typeof barrelMat !== 'undefined') { accentPatch(barrelMat, 'prop'); for (const m of CRATEMAT) accentPatch(m, 'crate'); }
+  if (typeof SKYM !== 'undefined') for (const k in SKYM) accentPatch(SKYM[k], 'pad'); }
+accentSweep(false); setTimeout(() => accentSweep(true), 0); setInterval(() => accentSweep(true), 1000);
 setInterval(() => { ACCU.uAcN.value = Math.max(TIME.f, TIME.e * .6); }, 200);
 function accSet(on, k) { if (on !== undefined) ACC.on = on; if (k !== undefined) ACC.k = k; ACCU.uAcOn.value = ACC.on ? 1 : 0; ACCU.uAcK.value = ACC.k;
   try { localStorage.setItem('jax.acc', ACC.on ? '1' : '0'); localStorage.setItem('jax.acck', ACC.k); } catch (e) {} if (accSet.lbl) accSet.lbl(); }
