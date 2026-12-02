@@ -370,7 +370,11 @@ function padHold(p, other) { if (!p || p.id === null || !(p.t0 > player.jumpAt -
   if (p.holdOK) return p.trav < .8;
   const w = (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.holdDJ ? HCATCH.djHold : HCATCH.tapMax) : HCATCH.delay) + (other ? HCATCH.otherWait : 0); /* the other thumb (usually the steering one) must sit still a little longer: a thumb landing to steer is not a hold */
   const ok = !p.pend && p.trav < (other ? .3 : .4) && performance.now() - p.t0 > w * 1000; if (ok) { p.holdOK = true; if (!HCATCH.holdDJ) p.djDone = true; /* (build 630) a HOLD is the jet feet, so letting go is never a jump */ } return ok; }
-const hoverPad = () => { const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
+/* (build 636, his: "the JETPACK works perfectly fine but the jet feet don't, when they're supposed to work the exact same"): the jet feet now read the
+   hold EXACTLY as the jetpack does (jetHeldNow): the jump's own stick, a press that began in the air after the jump, held past JETHOLD (130 ms) -- no
+   travel limit, no latch, no wait rules; and a release under JETHOLD in the air is the tap (the double jump), as with the jetpack. JET FEET INPUT on the
+   panel: SAME AS JETPACK (default) / OLD (626-630's either-stick latch) */
+const hoverPad = () => { if (HCATCH.jetIn) { const p = pads[player.jumpSide]; return p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && !player.grounded ? p : null; } const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
 const hoverHeldNow = () => !!hoverPad();
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
 const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
@@ -450,7 +454,7 @@ function onUp(e) {
     else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
     else if (p.djDone) {} /* (build 583) the hold already fired the double jump */
-    else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
+    else if (dt < (p.air && (JET.fuel > 0 || HCATCH.jetIn) ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
 }
