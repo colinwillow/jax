@@ -15,7 +15,7 @@
 // chain: the front keeps going, the back grows a head and runs the OPPOSITE way (its trail reversed); the dead segment leaves a BLOCK (a real
 // 1 m cube of PJ cells: an obstacle both ways, shootable). Shorter = faster. The head pops bigger.
 // DRAWN: 3 instanced meshes (shell, neon band, head eyes) for every centipede -- 3 draws, materials warmed at spawn, no lights.
-const CEN = { on: true, max: 72, len: 12, hp: 1, headHp: 2, step: [.13, .3], climb: 3, lane: [9, 20], hurtR: .78, push: 9, hitCd: .9, respawn: 6, count: 2, sz: .82,
+const CEN = { on: true, max: 72, len: 12, hp: 1, headHp: 2, step: [.13, .3], climb: 3, lane: [9, 20], hurtR: .95, push: 9, hitCd: .9, respawn: 6, count: 2, sz: 1, brick: .47,
   cols: [[2.6, .3, 1.7], [.3, 2.2, 2.6]], headCol: [2.8, 2.2, .3], eye: [3.2, .25, .2], blockFam: 'pj2', blockHp: 3,
   /* (build 246, his: "a combination of SNAKE and CENTIPEDE") it roams all six faces and EATS -- glowing food on the cube, and the other enemies its head runs into -- and GROWS */
   cap: 24, food: 10, foodR: 1.15, eatR: 1.35, steer: [3, 7], seek: 14, herR: 9, gulpV: 14 };
@@ -31,13 +31,16 @@ function cenSolid(x, y, z) {
 const cenS = v => cenSolid(v.x, v.y, v.z);
 const cenNode = (p, d, u) => ({ p: p.clone(), d: d.clone(), u: u.clone() });
 // ---- drawing: shell (lit, dark metal, tinted), band (neon, HDR), eyes (heads only)
-const cenGeo = (() => { const s = CEN.sz, body = new THREE.BoxGeometry(s, s * .78, s * .9), legs = [];
-  for (const sx of [-1, 1]) for (const sz of [-.22, .22]) { const l = new THREE.BoxGeometry(.1, .28, .1); l.translate(sx * s * .52, -s * .3, sz); legs.push(l); }
-  const g = mergeGeometries([body, ...legs].map(x => { x.deleteAttribute('uv'); return x; })); return g; })();
-const cenBandGeo = (() => { const s = CEN.sz, a = new THREE.BoxGeometry(s * 1.06, s * .16, s * .5), b = new THREE.BoxGeometry(s * .7, s * .1, s * .94); b.translate(0, s * .36, 0);
+// (build 429, his: "It should be BIGGER: made of sets of bricks, sets of EIGHT (2x2x2)") a segment = 8 painted, bevelled BRICKS (0.5 m, the level's
+// own cell size) filling its whole 1 m voxel -- the same 2 x 2 x 2 as the block it leaves. One instanced draw for every brick of every centipede.
+const cenGeo = (() => { const b = CEN.brick, i = b * .84, g = [new THREE.BoxGeometry(b, i, i), new THREE.BoxGeometry(i, b, i), new THREE.BoxGeometry(i, i, b)]; /* a stepped bevel */
+  return mergeGeometries(g.map(x => { x.deleteAttribute('uv'); return x; })); })();
+const CENBR = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) CENBR.push({ m: new THREE.Matrix4().makeTranslation(a * .25, b * .25, c * .25), par: (a + b + c + 3) / 2 % 2, top: b > 0 });
+const _cnM2 = new THREE.Matrix4();
+const cenBandGeo = (() => { const s = CEN.sz, a = new THREE.BoxGeometry(s * 1.03, s * .09, s * 1.03), b = new THREE.BoxGeometry(s * .09, s * .06, s * 1.03); b.translate(0, s * .5, 0); /* a neon belt in the brick seam + a spine stripe */
   return mergeGeometries([a, b].map(x => { x.deleteAttribute('uv'); return x; })); })();
-const cenEyeGeo = (() => { const s = CEN.sz, e = []; for (const sx of [-.2, .2]) { const g = new THREE.BoxGeometry(.16, .14, .06); g.translate(sx * s, s * .12, s * .47); e.push(g); }
-  const m = new THREE.BoxGeometry(s * .62, .05, .05); m.translate(0, -s * .12, s * .47); e.push(m); /* a mandible bar */
+const cenEyeGeo = (() => { const s = CEN.sz, e = []; for (const sx of [-.2, .2]) { const g = new THREE.BoxGeometry(.16, .14, .06); g.translate(sx * s, s * .14, s * .5 + .02); e.push(g); }
+  const m = new THREE.BoxGeometry(s * .62, .05, .05); m.translate(0, -s * .14, s * .5 + .02); e.push(m); /* a mandible bar */
   return mergeGeometries(e.map(x => { x.deleteAttribute('uv'); return x; })); })();
 const cenShellMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .35, metalness: .55 });
 const cenBandMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
@@ -46,7 +49,7 @@ let cenShell = null, cenBand = null, cenEyes = null;
 function cenMeshes() { if (cenShell) return;
   const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.setColorAt(0, _cnCol.setRGB(1, 1, 1)); m.instanceColor.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
-  cenShell = mk(cenGeo, cenShellMat, CEN.max); cenShell.castShadow = true; cenShell.userData.shKeep = 1; cenBand = mk(cenBandGeo, cenBandMat, CEN.max); cenEyes = mk(cenEyeGeo, cenEyeMat, CEN.max); }
+  cenShell = mk(cenGeo, cenShellMat, CEN.max * 8); cenShell.castShadow = true; cenShell.userData.shKeep = 1; cenBand = mk(cenBandGeo, cenBandMat, CEN.max); cenEyes = mk(cenEyeGeo, cenEyeMat, CEN.max); }
 // ---- spawn: a chain coiled at one voxel (it unfurls out of the ground as it goes)
 function spawnCentipede(at, n = CEN.len, d) {
   cenMeshes(); if (!at) return null;
@@ -59,10 +62,10 @@ function spawnCentipede(at, n = CEN.len, d) {
   for (let i = 0; i <= n; i++) C.trail.push(cenNode(p, d, u));
   for (let i = 0; i < n; i++) C.segs.push(cenSeg(C, i === 0, i));
   centis.push(C);
-  if (!cenWarm) { cenWarm = true; try { cenShell.count = cenBand.count = cenEyes.count = 1; warmObj(cenShell); warmObj(cenBand); warmObj(cenEyes); } catch (e) {} }
+  if (!cenWarm) { cenWarm = true; try { cenShell.count = 8; cenBand.count = cenEyes.count = 1; warmObj(cenShell); warmObj(cenBand); warmObj(cenEyes); } catch (e) {} }
   return C; }
 function cenSeg(C, head, i) { const s = { C, head, hp: head ? CEN.headHp : CEN.hp, flash: 0, ph: rand(0, 6.28), col: CEN.cols[i % 2], pos: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion(), alive: true };
-  s.G = { centi: s, c: s.pos, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .5, h: .95, cy: .47, vel: new THREE.Vector3(), yaw: 0 }; golems.push(s.G); return s; }
+  s.G = { centi: s, c: s.pos, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .6, h: 1.0, cy: .5, vel: new THREE.Vector3(), yaw: 0 }; golems.push(s.G); return s; }
 // ---- THE HEAD'S STEP: one voxel move by the rules above; turned = it changed heading (the tell)
 function cenStep(C) { cenCur = C;
   cenOccBuild(C);
@@ -156,7 +159,7 @@ function updateCentipedes(dt) {
       cenQ(A.d, A.u, _cnQ); cenQ(B.d, B.u, _cnQ2); s.q.slerpQuaternions(_cnQ, _cnQ2, e);
       const side = _cnX.set(1, 0, 0).applyQuaternion(s.q); s.pos.addScaledVector(side, Math.sin(clock * 9 - i * .8 + s.ph * .1) * .07).addScaledVector(s.up, Math.abs(Math.sin(clock * 9 - i * .8)) * .05);
       // the proxy target: a world-Y cylinder round the segment
-      s.G.pos.set(s.pos.x, s.pos.y - .47, s.pos.z);
+      s.G.pos.set(s.pos.x, s.pos.y - .5, s.pos.z);
       // THREAT: touch = hurt + knocked back off it
       if (cenHurtT <= 0 && !P.kd && !P.down && (s.pos.distanceTo(herC) < CEN.hurtR || s.pos.distanceTo(herH) < CEN.hurtR * .8)) { cenHurtT = CEN.hitCd;
         const k = _cnC.subVectors(herC, s.pos); gravUp(P.pos, _cnX); k.addScaledVector(_cnX, -k.dot(_cnX)); if (k.lengthSq() < 1e-3) k.copy(B.d); k.normalize();
@@ -165,12 +168,14 @@ function updateCentipedes(dt) {
       // draw
       s.flash = Math.max(0, s.flash - dt); let sc = s.head ? 1.12 + (C.turnT > 0 ? .1 * Math.sin(C.turnT * 40) : 0) : 1 - Math.min(.18, i * .006); { let b = 0; for (const g of C.gulps) b = Math.max(b, Math.exp(-(g - i) * (g - i) * .6)); sc *= 1 + .38 * b; } /* the gulp travels down */
       _cnM.compose(s.pos, s.q, _cnS.set(sc, sc, sc)); if (ni >= CEN.max) continue;
-      cenShell.setMatrixAt(ni, _cnM); cenBand.setMatrixAt(ni, _cnM);
+      cenBand.setMatrixAt(ni, _cnM);
       const fl = s.flash > 0 ? 1 : 0, bc = s.head ? CEN.headCol : s.col;
-      cenShell.setColorAt(ni, fl ? _cnCol.setRGB(3, 3, 3) : s.head ? _cnCol.setRGB(.55, .45, .2) : _cnCol.setRGB(s.col[0] * .16 + .12, s.col[1] * .16 + .12, s.col[2] * .16 + .12));
+      for (let q = 0; q < 8; q++) { const B = CENBR[q], k = ni * 8 + q; cenShell.setMatrixAt(k, _cnM2.multiplyMatrices(_cnM, B.m)); /* each brick painted: a two-tone checker in the segment's colour */
+        const t = B.par ? .34 : .2; if (fl) _cnCol.setRGB(3, 3, 3); else if (s.head) _cnCol.setRGB(.7 * (B.par ? 1 : .75), .55 * (B.par ? 1 : .75), .18); else _cnCol.setRGB(s.col[0] * t + .1, s.col[1] * t + .1, s.col[2] * t + .1);
+        cenShell.setColorAt(k, _cnCol); }
       cenBand.setColorAt(ni, fl ? _cnCol.setRGB(4, 4, 4) : _cnCol.setRGB(bc[0], bc[1], bc[2]));
       ni++; if (s.head) { cenEyes.setMatrixAt(ne, _cnM); const g = C.turnT > 0 ? 1.8 : 1; cenEyes.setColorAt(ne, _cnCol.setRGB(g, g, g)); ne++; } } }
-  cenShell.count = cenBand.count = ni; cenEyes.count = ne; cenFoodTick(dt); cenBlockTick();
+  cenShell.count = ni * 8; cenBand.count = ni; cenEyes.count = ne; cenFoodTick(dt); cenBlockTick();
   for (const m of [cenShell, cenBand, cenEyes]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
 function cenQ(d, u, out) { _cnC.crossVectors(u, d); return out.setFromRotationMatrix(_cnM.makeBasis(_cnC, u, d)); }
 function cenSpawnNear(q) { // on the cube's top face, away from her, on a free voxel
@@ -259,7 +264,7 @@ function cenBlockTick() { if (!cenBlocks.size) return; for (const M of [...cenBl
 // world-Y cylinder the bullet tests. The aim ray's sphere was .66 m off it too. NOW each proxy carries G.c = the segment's true centre (world):
 // aim assist + the aim ray use it (no chest lift), and a bullet tests a SPHERE on it (centiBullet, before the blocks behind it), sized to the
 // visible segment + a little skim margin -- a shot that grazes it over a block still connects.
-CEN.hitR = .5; CEN.headR = .58;
+CEN.hitR = .62; CEN.headR = .72; /* (build 429) the bigger brick segments */
 function centiBullet(p, dir, dmg = 1) { if (!centis.length) return false;
   for (const C of centis) for (const s of C.segs) if (s.alive && s.pos.distanceToSquared(p) < (s.head ? CEN.headR * CEN.headR : CEN.hitR * CEN.hitR)) {
     hurtGolem(s.G, dmg, dir.clone(), p.clone()); try { enemyHitFx(s.G, dmg, dir, p, !s.alive); } catch (e) {} return true; }
