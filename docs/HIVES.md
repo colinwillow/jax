@@ -33,6 +33,12 @@ Every enemy kind gets its OWN style of base, with its own way to kill it.
   Its line leaves the base, runs out on pylons, takes 1-3 grid turns, climbs over the mound and elbows down into the lid; every line is in its base's
   colour, pulsing to the base. Sandbox: the NW generator (2 turns); world: half the ground-level generators of a pipe base are buried.
 
+- **FLYER base** (build 580): a pod hovering 12 m up (jetpack / high wall-run), bobbing, drifting, turning, on 4 THRUSTERS (flickering plumes, flame
+  licks, a hum); flyers drop out of its belly iris (roster 3). The hull ricochets; each thruster has 8 hp (a shrinking HP ring, a white flash when hit;
+  blasts / stuck grenades hurt it) -- shot out, it bursts and the base lists toward it and sinks 1.6 m. All four out = it tumbles down and crashes
+  (big fire explosion + after-blasts, debris, flames; hurts her if she is under it), the crystal pops out of the wreck. A THRUSTERS n / 4 bar while near.
+  Sandbox: over the plaza south-west of the pipe base; world: every flyer-kind sector (instead of the pipe).
+
 ## Build order
 1. Roster cap for all bases (replace on death).
 2. WALKER base (door + core).
