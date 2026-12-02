@@ -939,16 +939,20 @@ function aimPri(from, dir, loc) {
   const fW = W(from), dW = loc ? dir.clone().applyQuaternion(GF.Qd) : dir.clone(), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first */
   const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(fW, W(_v.set(pos.x, y, pos.z)));
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < .5 || d > PISTOL.assistR) return null;
-    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); return off < PISTOL.assist * k ? d + off * 8 : null; };
-  let best = null, bd = Infinity, ty = 0;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); cone.off = off; cone.d = d; return off < PISTOL.assist * k ? d + off * 8 : null; };
+  let best = null, bd = Infinity, ty = 0, b1off = 9, b1d = 0;
   // TIER 1: enemies
   for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const pos = L(G0.c || G0.pos), lift = G0.robot ? ROBOT.S * .66 : G0.c ? 0 : .75, sc = cone(pos);
-    if (sc !== null && sc < bd && seen(pos, pos.y + lift, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { bd = sc; best = pos; ty = pos.y + lift; } }
-  // TIER 2: barrels, breakable props (what has loot / power-ups in it)
-  if (!best) { for (const b0 of barrels) { if (!b0.alive) continue; const pos = L(b0.pos), sc = cone(pos);
-      if (sc !== null && sc < bd && seen(pos, pos.y, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { bd = sc; best = pos; ty = pos.y; } }
+    if (sc !== null && sc < bd && seen(pos, pos.y + lift, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { bd = sc; best = pos; ty = pos.y + lift; b1off = cone.off; b1d = cone.d; } }
+  // TIER 2: barrels, breakable props. (build 5XX, his: "shooting a flaming barrel with the semi-auto rifle, it shot OVER it no matter the distance") an enemy
+  // 45 m beyond (a flyer up in the 6 deg cone) took the shot from a barrel 20 m in front of it. So tier 2 also wins when she is CLEARLY on it: the
+  // barrel / prop is both NEARER than the tier-1 pick and nearer her heading. Any doubt (an enemy more centred, or nearer) stays enemies-first.
+  { let b2 = null, b2d = Infinity, t2 = 0, o2 = 9, d2 = 0;
+    for (const b0 of barrels) { if (!b0.alive) continue; const pos = L(b0.pos), sc = cone(pos);
+      if (sc !== null && sc < b2d && seen(pos, pos.y, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { b2d = sc; b2 = pos; t2 = pos.y; o2 = cone.off; d2 = cone.d; } }
     for (const R of PROPS) { if (!R.alive || !R.c) continue; const pos = L(R.c), sc = cone(pos, 1.3), d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z);
-      if (sc !== null && sc < bd && d < wall + .9 && losClear(fW, R.c)) { bd = sc; best = pos; ty = pos.y; } } }
+      if (sc !== null && sc < b2d && d < wall + .9 && losClear(fW, R.c)) { b2d = sc; b2 = pos; t2 = pos.y; o2 = cone.off; d2 = cone.d; } }
+    if (b2 && (!best || (d2 < b1d && o2 < b1off))) { best = b2; ty = t2; } }
   // TIER 3: a low brick just under her shot line
   if (!best) { const h = Math.hypot(dir.x, dir.z) || 1, hx = dir.x / h, hz = dir.z / h; let crate = null, brick = null;
     for (let t = AIMPRI.near; t <= AIMPRI.far && t < wall && !crate; t += AIMPRI.step) for (let dr = AIMPRI.dstep; dr <= AIMPRI.drop; dr += AIMPRI.dstep) {
@@ -956,8 +960,36 @@ function aimPri(from, dir, loc) {
       if (!cl) continue; const cw = new THREE.Vector3((cl.i + .5) * CELL, (cl.j + .5) * CELL, (cl.k + .5) * CELL);
       if (!losClear(fW, cw)) break; const c = L(cw); if (cl.fam && cl.fam.startsWith('crate')) crate = c; else if (!brick) brick = c; break; }
     const c = crate || brick; if (c) { best = c; ty = c.y; } }
+  XH.tgt = best ? W(new THREE.Vector3(best.x, ty, best.z)) : null; /* (build 5XX) the crosshair sits on what the assist picked */
   if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
+// (build 5XX, his: "a little crosshair on screen when you're shooting, so you can aim -- subtle. On desktop I don't want it there all the time, only when
+// you're shooting") THE SHOOTING CROSSHAIR: thin cyan ticks with a dark outline (no glow ball), faded in while she fires / aims (trigger held, the touch
+// aim stick, ADS, the gun held up) and out XH.hold s after the last of it. Mouse / gamepad: at the screen centre (the camera's aim). Touch: ON the point
+// the shot will go -- the auto-aim's pick (aimPri, previewed every few frames) or her shot line 12 m out -- so he sees what will be hit. The old
+// always-on #xhair stays as the hit marker's anchor but is never drawn. CROSSHAIR: SHOOTING / ALWAYS / OFF on the perf panel (PLAYER & MOVES).
+const XH = { mode: 'SHOOTING', hold: .6, k: 0, last: -1e9, tgt: null, pt: new THREE.Vector3(), n: 0, el: null };
+try { const v = localStorage.getItem('jax.xhair'); if (v === 'ALWAYS' || v === 'OFF') XH.mode = v; } catch (e) {}
+function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) return; const P = player, now = performance.now(), dt = Math.min(.1, (now - (XH.t0 || now)) / 1000); XH.t0 = now;
+  xhair.style.visibility = 'hidden';
+  const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
+  if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp)) XH.last = now;
+  const want = !gun || XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
+  XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
+  let x = innerWidth / 2, y = innerHeight / 2;
+  if (!TPS.on) { if (XH.n++ % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
+      const from = P.pos.clone().addScaledVector(up, MUZ.up), dir = fw.clone(); XH.tgt = null; try { gravLocalDo(() => aimY(from, dir)); } catch (e) {}
+      XH.pt.copy(XH.tgt || from.addScaledVector(dir, 12)); }
+    const v = XH.pt.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { el.style.opacity = '0'; return; }
+    x = (v.x + 1) / 2 * innerWidth; y = (1 - v.y) / 2 * innerHeight; }
+  el.style.opacity = (XH.k * .9).toFixed(2); el.style.transform = `translate(${x - 11}px, ${y - 11}px) scale(${ADS.k > .5 ? .7 : XH.tgt && !TPS.on ? .85 : 1})`; }
+setTimeout(() => { const el = XH.el = document.createElement('div'); el.id = 'xh2';
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><g stroke-linecap='round'><path d='M11 2v5M11 15v5M2 11h5M15 11h5' stroke='#061018' stroke-opacity='.75' stroke-width='3.4'/><path d='M11 2v5M11 15v5M2 11h5M15 11h5' stroke='#5ff3ff' stroke-width='1.4'/></g><circle cx='11' cy='11' r='1.1' fill='#5ff3ff' stroke='#061018' stroke-opacity='.6' stroke-width='.8'/></svg>`;
+  Object.assign(el.style, { position: 'fixed', left: '0', top: '0', width: '22px', height: '22px', pointerEvents: 'none', zIndex: 4, opacity: '0', backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, willChange: 'transform, opacity' });
+  document.body.appendChild(el); requestAnimationFrame(xhTick); if (window.JAX) window.JAX.XH = XH;
+  const b = document.createElement('button'); const lbl = () => b.textContent = 'CROSSHAIR: ' + XH.mode; lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); XH.mode = { SHOOTING: 'ALWAYS', ALWAYS: 'OFF', OFF: 'SHOOTING' }[XH.mode]; try { localStorage.setItem('jax.xhair', XH.mode); } catch (er) {} lbl(); });
+  perfRow('PLAYER & MOVES', b); }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,
@@ -1239,10 +1271,12 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
   const d0 = Math.max(2, (P.pos.x - camera.position.x) * _td.x + (P.pos.y + 1.2 - camera.position.y) * _td.y + (P.pos.z - camera.position.z) * _td.z + .6);
   for (let d = d0; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
     if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
-    if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr) || propAt(GF.local ? gfW(_tr, _tw) : _tr)) { T.copy(_tr); return T; } /* (a crate / prop: the crosshair's point, so the shot drops onto it) */
+    if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr) || propAt(GF.local ? gfW(_tr, _tw) : _tr) || barrelAt(GF.local ? gfW(_tr, _tw) : _tr)) { T.copy(_tr); return T; } /* (a crate / prop: the crosshair's point, so the shot drops onto it) */
     { const w = GF.local ? gfW(_tr, _tw) : _tr; /* (cube) the golems live in the world */ if (GF.kind === 'cube' && GF.local && wSolid(w)) { T.copy(_tr); return T; }
       for (const G of golems) if (G.alive && w.distanceTo(G.c ? G.c : _tw2.copy(G.pos).addScaledVector(GF.kind === 'flat' ? _tu.set(0, 1, 0) : gravUp(G.pos, _tu), (G.h || 1.6) * .5)) < Math.max(G.r || .6, (G.h || 1.6) * .55)) { T.copy(_tr); return T; } } }
   return T.copy(_tr); }
+/* (build 5XX) the crosshair ray stops ON a barrel (it went through to the ground behind: from 20 m the shot passed beside / over it) */
+function barrelAt(p) { for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .62) return b; return null; }
 function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
 function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
   let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); if (TPS.forceP != null) want = TPS.forceP; /* (debug: a forced aim pitch for the sheets) */ if (isTube() && AIMLIM.on) want = Math.max(want, -AIMLIM.tube); /* (build 503) the launcher: the spine bends only so far down */ }
