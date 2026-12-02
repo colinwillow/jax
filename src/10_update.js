@@ -110,7 +110,7 @@ function update(dt) {
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
     /* (his: "it goes in whatever direction the camera is facing ... because sometimes you want to go that way"): the LEFT STICK's way (camera-relative) when held,
        else the CAMERA's forward -- from a standstill too, with the full slide speed at once (a burst start: a real tackle) */
-    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSlideStart() && !sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the slide tackle: a light effort */ } /* (build 388) NEW: the plasma grind (06); OLD: the whoosh */
+    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); P.slideLoss = 0; if (!sfxSlideStart() && !sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the slide tackle: a light effort */ } /* (build 388) NEW: the plasma grind (06); OLD: the whoosh */
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
@@ -182,7 +182,7 @@ function update(dt) {
   if (P.slideT > 0 && P.grounded && wish.lengthSq() > .16 && slideV() * Math.max(.15, P.slideT / SLIDE.dur) <= RUN * 1.02) { const sp = Math.max(RUN, Math.hypot(P.vel.x, P.vel.z));
     P.slideT = 0; sfxSlideEnd(); const w = wish.clone().setY(0).normalize(), d = P.slideDir.clone().lerp(w, .5).normalize(); P.vel.x = d.x * sp; P.vel.z = d.z * sp; P.pushT = MV.pushT; }
   if (bdTick(P, dt)) {} /* (build 552) the BOOT DASH owns her velocity for its .3 s (07b) */
-  else if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * slideV() * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * slideV() * k, 20, dt); }
+  else if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur) * (1 - (P.slideLoss || 0)); /* (build 617) each block the tunnel broke costs a little (09 SLT.loss) */ P.vel.x = damp(P.vel.x, P.slideDir.x * slideV() * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * slideV() * k, 20, dt); }
   else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
   else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; const k = Math.max(.75, P.evadeT / EVADE.t); P.vel.x = damp(P.vel.x, P.evadeDir.x * EVADE.h * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * EVADE.h * k, 25, dt); } // (build 167) the evade carries
   else {

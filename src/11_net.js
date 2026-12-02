@@ -65,7 +65,7 @@ function netEvent(P, m) { const e = m.e;
   if (e === 'pg') { netEv('po', { to: m.id, t: m.t }); if (m.jt != null) { P.jt = m.jt; P.cr = m.cr; } return; }
   if (e === 'po') { const r = performance.now() - m.t; NET.ping = NET.ping ? Math.round(NET.ping * .6 + r * .4) : Math.round(r); return; }
   if (e === 'sh') { netLater(() => { netGhostShot(P, m); mapPing({ x: m.a[0], z: m.a[2] }, mapPeerCol(P.id)); }); return; }
-  if (e === 'bm') { netLater(() => netBoomFx(m)); return; }
+  if (e === 'bm') { netLater(() => netBoomFx(m)); return; } if (e === 'tn') { netLater(() => netTunnelFx(m)); return; } /* (build 617) a slide tunnel's carved cells */
   if (typeof netEvent2 === 'function') netEvent2(P, m); }
 function netDrop(id) { const P = NET.peers[id]; if (!P) return; if (P.model) scene.remove(P.model); if (P.tag) scene.remove(P.tag); for (const g of P.ghosts.values()) scene.remove(g); delete NET.peers[id]; }
 
@@ -93,6 +93,13 @@ function netSendPose() { if (!model) return;
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
 function netShot(from, dir, GN) { mapPing(from, from.distanceTo(player.pos) < 2.5 ? MAP.col.me : MAP.col.ping); if (!NET.on || NET.myId == null || NET.replay) return; let g = 'pistol'; for (const k in GUNS) if (GUNS[k] === GN) g = k;
   netEv('sh', { a: [r4(from.x), r4(from.y), r4(from.z)], d: [r4(dir.x), r4(dir.y), r4(dir.z)], g }); }
+// (build 617) THE SLIDE TUNNEL online: the cells a slide broke (i, j, k triplets), sent as one event per frame of breaking; the others break the same cells
+// (debris, the collapse of what they held up) -- no damage, no loot roll
+function netTunnel(L) { if (!NET.on || NET.myId == null || NET.replay) return; netEv('tn', { c: L.slice(0, 300) }); }
+function netTunnelFx(m) { const c = m.c || [], sids = new Set(); for (let q = 0; q + 2 < c.length; q += 3) { const cl = cells.get(key(c[q], c[q + 1], c[q + 2])); if (!cl) continue;
+    if (Math.random() < .5) spawnDebris((c[q] + .5) * CELL, (c[q + 1] + .5) * CELL, (c[q + 2] + .5) * CELL, rand(-2, 2), rand(1.5, 4), rand(-2, 2), cl.color, CELL * rand(.25, .45), rand(1.5, 3), 10, cl.fam);
+    sids.add(cl.sid); removeCell(cl); }
+  if (sids.size) { collapse(sids); markHit([...sids]); cellsDirty(); } }
 function netBoom(p, R, w, s) { if (!NET.on || NET.myId == null || NET.replay) return; netEv('bm', { p: [r4(p.x), r4(p.y), r4(p.z)], R, w, s }); if (NET.vs) netBlastHit(p, R); }
 function netKick(k) { if (!NET.on || NET.myId == null || NET.replay || selecting) return; if (NET.kicks.length < 24) NET.kicks.push(k.map(v => typeof v === 'number' ? r4(v) : v)); }
 function netKicks(K) { NET.replay = 1; try { for (const k of K) { const p = new THREE.Vector3(k[1], k[2], k[3]);
