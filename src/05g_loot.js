@@ -265,7 +265,7 @@ for (const mt of [...Object.values(BLOOK.core), ...Object.values(BLOOK.tr), BLOO
 scene.add(LOOTWARM);
 // ---- the HUD: VOLTS counter (under the power count), a pickup TOAST, and the AMMO count on each gun of the rack
 const voltsEl = document.createElement('div');
-voltsEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:900 clamp(9px,1.3vh,12px)/1 system-ui,sans-serif;letter-spacing:.12em;white-space:nowrap;color:#ffe066;text-shadow:0 0 5px #ffb000,0 1px 2px #000;padding:3px 7px 2px;border-radius:5px;background:linear-gradient(180deg,rgba(44,34,10,.88),rgba(16,10,2,.9));border:1.5px solid rgba(255,200,60,.55);box-shadow:0 2px 6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .12s';
+voltsEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:900 var(--bdf)/1 system-ui,sans-serif;letter-spacing:.12em;white-space:nowrap;color:#ffe066;text-shadow:0 0 5px #ffb000,0 1px 2px #000;padding:var(--bdpad);border-radius:5px;background:linear-gradient(180deg,rgba(44,34,10,.88),rgba(16,10,2,.9));border:1.5px solid rgba(255,200,60,.55);box-shadow:0 2px 6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .12s';
 document.body.appendChild(voltsEl);
 const toastEl = document.createElement('div');
 toastEl.style.cssText = 'position:fixed;left:50%;top:58%;transform:translate(-50%,0);z-index:21;pointer-events:none;opacity:0;font:900 15px/1 system-ui,sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 0 8px currentColor,0 1px 2px #000;transition:opacity .25s,transform .25s;white-space:nowrap';
