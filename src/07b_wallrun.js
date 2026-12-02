@@ -190,7 +190,7 @@ function wrCling(P, W, dt, away) {
 // about her HIPS (WR.hip m up) -- UP: pitched back poseUp rad, so the legs reach into the face and the head + shoulders lean out from it; SIDEWAYS:
 // rolled poseSide rad away from the face, the feet on it. The feet are set against the face (pivot math + poseIn). Eased in and out (poseRate)
 // on top of the game's own lean, so nothing snaps when a run starts or ends.
-function wrPose() { const P = player; if (!model) return; jdPose(P); wrSmooth(P);
+function wrPose() { const P = player; if (!model) return; jdPose(P); wrSmooth(P); sqPose(P);
   const W = P.wr, running = W && (W.kind === 'up' || W.kind === 'side'), dt = P.dtLast || 1 / 60;
   if (P.aflip || P.kd) { P.wrPK = 0; return; } // a flip / a knock-down owns her body
   let tx = 0, tz = 0;
@@ -460,13 +460,34 @@ setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; tr
 // HOVER LIFT (build 601): called each frame from the hover block (10) with holdJ (the jump held in the air) and want (the boots on). A fresh hold arms a
 // lift (HCATCH.liftN per airtime); it fires once her rise has slowed under half the lift speed -- at once if she is falling -- and floors her vertical speed
 // on a line from v0 = 2 * lift / liftT down to 0 over liftT, which rises her `lift` m; the flare (bootKick) and the hiss (04 bootFx reads vel.y) ride it
-function hoverLift(P, holdJ, want, dt) {
-  if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; P.bjT = 0; P.bjSpent = false; return; }
-  const B = bj(); if (holdJ && !P.hlWas && (P.hlN || 0) < B.N && B.lift > .01) P.hlArm = true;
-  P.hlWas = holdJ; if (!holdJ || !want) { P.hlArm = false; P.hlT = -1; return; }
-  const T = B.T, v0 = 2 * B.lift / T;
-  if (P.hlArm && P.vel.y < v0 * .5) { P.hlArm = false; P.hlN = (P.hlN || 0) + 1; P.hlT = 0; P.hoverHoldT = 0; sfxSet('whoosh', .32, 1.5, 1.7); }
-  if (P.hlT >= 0 && P.hlT < T) { P.vel.y = Math.max(P.vel.y, v0 * (1 - P.hlT / T)); P.hlT += dt; P.bootKick = Math.max(P.bootKick || 0, .3); P.hoverHoldT = 0; }
+// (build 614, his: "when you're going up from the jet feet and it stops, it's like a hard SPIKE from up to down ... no soft, graceful easing"): the
+// boots are now an ACCELERATION, never a velocity floor -- every change in her vertical acceleration is eased, none steps by more than gravity in a frame:
+//  LIFT: an added push A0*sin(pi t/T) (starts at 0, peaks, back to 0) once her rise has slowed under 1 m/s (at once when falling); A0 is solved so the
+//        apex gains `lift` m (liftA0, cached); STRONG = 2 lifts per airtime, SUBTLE 1
+//  HOLD (LEVEL): at the top her gravity eases down to 4 % and a soft brake draws her vertical speed to 0 for `hold` s (no hard vel = 0)
+//  SINK: gravity eases to 18 %, a soft drag settles her at `fall` m/s; SUBTLE quits after sinkT s (spent till she lands)
+//  OFF / SPENT: her gravity eases back to full (P.bgm, ~.2 s) -- the die-out
+// P.bgm (the boots' gravity share) multiplies her gravity in 10_update with AIRHANG, the apex hang of every jump.
+const AIRHANG = { k: .45, v: 2.6, jc: .9938 }; /* gravity x k at the very top of every arc, eased back to full by |vy| = v m/s; jc trims the jump impulses so the heights stay (11.6 -> 11.53 m/s: 2.39 m) */
+function airHang(vy) { const x = clamp(Math.abs(vy) / AIRHANG.v, 0, 1); return 1 - (1 - AIRHANG.k) * (1 - x * x * (3 - 2 * x)); }
+function airGravK(P) { if (P.grounded || P.wr || JET.on || P.slam || P.kd) { P.bgm = 1; return 1; } return airHang(P.vel.y) * (P.bgm ?? 1); }
+const LIFTA = {};
+function liftA0(L, T) { const key = L.toFixed(2) + '/' + T; if (LIFTA[key] != null) return LIFTA[key]; const h = 1 / 240;
+  const gain = A => { let v = .8, y = 0, t = 0, top = 0; while (t < 3 && v > -1) { v += (-GRAV * airHang(v) * (v < 0 ? MV.fallK : 1) + (t < T ? A * Math.sin(Math.PI * t / T) : 0)) * h; y += v * h; t += h; top = Math.max(top, y); } return top; };
+  const base = gain(0); let lo = 0, hi = 400; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (gain(m) - base > L) hi = m; else lo = m; } return LIFTA[key] = (lo + hi) / 2; }
+function bootTick(P, holdJ, want, dt) {
+  if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; P.bht = 0; P.bjSpent = false; P.bgm = 1; return; }
+  const B = bj(), on = holdJ && want && !P.bjSpent; let gT = 1;
+  if (holdJ && !P.hlWas && (P.hlN || 0) < B.N && B.lift > .01) P.hlArm = true; P.hlWas = holdJ;
+  if (!on) { P.hlArm = false; P.hlT = -1; }
+  else {
+    if (P.hlArm && P.vel.y < 1) { P.hlArm = false; P.hlN = (P.hlN || 0) + 1; P.hlT = 0; P.bht = 0; sfxSet('whoosh', .32, 1.5, 1.7); }
+    if (P.hlT >= 0 && P.hlT < B.T) { P.vel.y += liftA0(B.lift, B.T) * Math.sin(Math.PI * P.hlT / B.T) * dt; P.hlT += dt; P.bootKick = Math.max(P.bootKick || 0, .3); }
+    else if (P.vel.y <= .3) { P.bht = (P.bht || 0) + dt; const hold = HCATCH.hold === 'LEVEL' ? B.hold : 0;
+      if (P.bht < hold) { gT = .04; P.vel.y *= Math.exp(-7 * dt); }
+      else { gT = .18; const vt = -B.fall + (P.bgm ?? 1) * GRAV * MV.fallK / 9; if (P.vel.y < vt) P.vel.y += (vt - P.vel.y) * (1 - Math.exp(-9 * dt)); if (P.bht > hold + B.sinkT) P.bjSpent = true; } }
+  }
+  const g0 = P.bgm ?? 1; P.bgm = gT + (g0 - gT) * Math.exp(-(gT < g0 ? 14 : 4.5) * dt);
 }
 
 // ---------------------------------------------------------------- DODGE FX (build 565, his: light 'action' FX on the left-stick dodges -- the side roll, the backflip
@@ -647,8 +668,13 @@ function wrMantleIK(dt) { const P = player, M = P.mantle; if (!M) return;
       _wrPt.set(P.pos.x + fx * MANT.footIn + rx * sd * .12, M.y - (1 - push) * MANT.kneeUp + .02, P.pos.z + fz * MANT.footIn + rz * sd * .12); _wrIkW(_wrPt, _wrTw);
       _wrPl.set(fx, .6, fz); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k * (sd > 0 ? 1 : clamp((push - .35) / .3, 0, 1))); } } }
 
-// (build 607) SUBTLE boots die out: the time the held-jump boots have been working this airtime (from the lift, or once she is no longer rising) -- past
-// lift + hold + sink they are spent until she lands
-function bootSpent(P, holdJ, dt) { if (P.grounded) { P.bjT = 0; P.bjSpent = false; return false; } const B = bj();
-  if (holdJ && !P.bjSpent && ((P.hlT ?? -1) >= 0 || P.vel.y <= 0)) { P.bjT = (P.bjT || 0) + dt; if (P.bjT > B.T + B.hold + B.sinkT) P.bjSpent = true; }
-  return !!P.bjSpent; }
+
+
+// TAKEOFF + LANDING GIVE (build 614, his: "the change from walking to going up has no transition. It doesn't feel smooth at all"): the physics still fires on
+// the press; the drawn body dips a few cm as she pushes off (SQ.jump: a half-sine over its first .12 s) and sinks into a landing (SQ.land, deeper the faster
+// she came down -- 10_update's landing dip, now eased in instead of a one-frame drop; the hard landing's own crouch, HLAND, takes the big ones)
+const SQ = { jump: { d: .07, T: .12 } };
+function sqPose(P) { if (P.kd || P.wr || P.slideT > 0 || P.rollT > 0) return; let dy = 0;
+  if (!P.grounded && P.jumps === 1 && P.jumpT < SQ.jump.T) dy += SQ.jump.d * Math.sin(Math.PI * P.jumpT / SQ.jump.T);
+  /* the landing's give: 10_update's P.dip (now eased in) */
+  if (dy) model.position.y -= dy; }

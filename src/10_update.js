@@ -103,8 +103,8 @@ function update(dt) {
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
-    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { if (P.slideT > 0) { P.slideT = 0; P.slideJump = true; } /* (his: "press JUMP before the slide's over ... she's STUCK in a STANDING pose in the air"): the slide ENDS here, its speed carried into the jump */ P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; CAMAUTO.jumped = true; P.bootKick = .28; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
+    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { if (P.slideT > 0) { P.slideT = 0; P.slideJump = true; } /* (his: "press JUMP before the slide's over ... she's STUCK in a STANDING pose in the air"): the slide ENDS here, its speed carried into the jump */ P.jumpBuf = 0; P.vel.y = JUMPV * AIRHANG.jc; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k * AIRHANG.jc; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; CAMAUTO.jumped = true; P.bootKick = .28; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -204,7 +204,7 @@ function update(dt) {
   }
   if (P.mel) meleeVel(dt);
   P.blastT -= dt;
-  if (!wrTick(dt)) P.vel.y -= GRAV * dt * gravMul(P.vel.y < 0 && !JET.on ? MV.fallK : 1); // (build 244) gravMul: the world's strength (the cube floats), FLAT exactly as before
+  if (!wrTick(dt)) P.vel.y -= GRAV * dt * gravMul(P.vel.y < 0 && !JET.on ? MV.fallK : 1) * airGravK(P); /* (build 614) x the apex hang + the boots' eased gravity share (07b) */ // (build 244) gravMul: the world's strength (the cube floats), FLAT exactly as before
   // THE AIR HANG (build 156, his: "in Korajin, charging an attack or shooting the bow in the air he floats -- still falling, just much slower...
   // little boosters on the bottom of her shoes"): in the air, while she AIMS / SHOOTS or is mid-swing, her fall is capped at HOVER.fall m/s
   // (eased in, a rise is never cut) for HOVER.budget s per airtime -- a hang, not flight. Her BOOT JETS fire under her feet while it holds,
@@ -216,21 +216,16 @@ function update(dt) {
      double-jump flip (forward, at HCATCH.finRate), and only then do the boots catch her -- the small dip is back; the hold = the double jump on touch stays */
   /* (build 601, his: "I was WRONG; that's bad"): 594's wait-for-the-flip is gone -- the held jump catches AT ONCE (HCATCH.delay 0) and the flip plays out
      on top, finished forward (09 flipFinish, which now always completes at least one whole turn), then the HOVER LIFT (07b hoverLift) */
-  const holdJ = !P.grounded && JET.fuel <= 0 && !bootSpent(P, true, 0) /* (build 607) SUBTLE boots die out (07b) */ && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
+  const holdJ = !P.grounded && JET.fuel <= 0 && !P.bjSpent /* (build 607) SUBTLE boots die out (07b bootTick) */ && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
   { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || !!P.mel || holdJ) /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; if (holdJ) sfxSet('whoosh', .3, 1.6, 1.85); } /* (build 583) + the catch's jet kick */ // the boots CATCH her: the fall stops, then the slow sink
     if (holdJ && want && P.aflip) flipFinish(); /* (build 411) a held-jump hover ends any flip -- (build 436) FINISHED forward, never unwound (09 flipFinish) */
     P.hoverOn = want;
-    const hFall = holdJ ? bj().fall : HOVER.fall; bootSpent(P, holdJ && want, dt); /* (build 607) the boots' sink speed + their clock */
-    if (P.hoverK > .02 && P.vel.y < -hFall) P.vel.y = want ? -hFall : P.vel.y + (-hFall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt));
-    /* (build 584, his: "if you jump, double jump and are HOLDING jump, your momentum shouldn't drop"): a HELD jump's jets hold her ALTITUDE first -- the rise is never
-       cut, and once it would turn to a fall her vertical speed is held at 0 for HOVER.hold s (then the slow sink); the physics never waits for the flip, which
-       plays out on top (flipFinish) */
-    P.hoverHoldT = P.grounded ? 0 : holdJ && want ? (P.hoverHoldT || 0) + (P.vel.y <= 0 ? dt : 0) : P.hoverHoldT || 0;
-    hoverLift(P, holdJ, want, dt);
-    if (HCATCH.hold === 'LEVEL' && holdJ && want && P.vel.y < 0 && P.hoverHoldT < bj().hold) P.vel.y = 0; } /* (build 594) HOVER HOLD: LEVEL / SINK */
+    /* (build 614) the shooting hang's cap (not the held jump's boots, 07b bootTick): eased in at HOVER.grip, never a hard vel = -fall */
+    { const vt = -HOVER.fall + GRAV * MV.fallK / 14; /* a drag that exactly holds gravity at -fall */ if (P.hoverK > .02 && P.vel.y < -HOVER.fall && !(holdJ && want)) P.vel.y += (vt - P.vel.y) * P.hoverK * (1 - Math.exp(-14 * dt)); } /* weighted by hoverK (eased in at 9/s) both ways */
+    P.hoverHoldT = 0; bootTick(P, holdJ, want, dt); } /* (build 614) the held jump's boots: lift, LEVEL hold, sink, die-out -- all eased (07b bootTick) */
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
@@ -350,8 +345,8 @@ function update(dt) {
     const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.kd && P.rollT <= 0 && !swinging() ? 1 : 0;
     P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
-    P.dip = damp(P.dip || 0, 0, 9, dt);
-    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dip, 0);
+    P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
+    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0);
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
@@ -456,8 +451,14 @@ function update(dt) {
      keeps the camera on her all the way down (steady on screen to the ground, then the usual settle back); a time-based ease-out (.25 s) was tried in
      the sim and is worse -- she visibly speeds down the screen over the last 7 m. Small jumps never use the drop camera (unchanged) */
   const dropK = P.bigDrop ? P.dropEase : 0;
-  camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + (P.visDy || 0) + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
+  { /* (build 614, his: "the change from walking to going up has no transition"): the look point's height follows through TWO eased stages (each at twice the rate:
+       the same lag as the old single one) -- a single exp follow jumps its acceleration the frame she takes off; two stages keep it continuous */
+    const ty = P.pos.y + (P.visDy || 0) + CAM.look, rY = 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK;
+    if (P.camY1 == null || Math.abs(P.camY1 - ty) > 25 || Math.abs(camLook.y - (P.camYL ?? camLook.y)) > .5) P.camY1 = camLook.y; /* re-seeded after a snap elsewhere */
+    P.camY1 = damp(P.camY1, ty, rY * 2, dt);
+    camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.camY1, rY * 2, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt)); }
   if (P.bigDrop) camLook.y = Math.min(camLook.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* (build 594) a big drop's trail cap lives IN the damped look point now -- capping only the output (camL) let it spring back up the frame she landed */
+  P.camYL = camLook.y;
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
   P.camDrop = damp(P.camDrop || 0, dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
   if (!selecting) camL.y += P.camRaise || 0; /* (build 503) the SAFE FRAME: lifted when her head nears the top (below, after lookAt) */
