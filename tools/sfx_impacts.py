@@ -223,9 +223,20 @@ SETS.update({
 })
 # the HEARTBEAT (low HP) is the CC0 "heartbeat sounds" slow loop as it is (already seamless): levelled + encoded by hand --
 #   ffmpeg -i dl4/heartbeat_slow_0.wav -af loudnorm=I=-18:TP=-1.5 -ac 1 -ar 44100 -b:a 96k audio/loop_heart.mp3
+# (build 524, his: "this little tink-ting noise when the blocks are falling out of the sky -- I don't like the metal") BUILD-IN: a block settling into place
+# (the rebuild rain, the voxel regrow). Soft, LOW, muffled stone thocks -- heavily lowpassed, pitched down, no metal. Sources in dl (run with SRC = dl).
+MUF = 'lowpass=f=900,lowpass=f=900'
+SETS.update({
+  'build_in': [
+    [T('thud3.wav', 0, .8, 0, MUF), T('small_rock_impact.wav', -8, .75, 0, MUF)],
+    [T(B + 'hit_08.ogg', 0, .75, 0, MUF), T(B + 'rock_falling_04.ogg', -10, .7, 10, MUF)],
+    [T('thud3.wav', 0, .7, 0, MUF), T(B + 'hit_06.ogg', -6, .7, 0, MUF)],
+    [T(B + 'hit_07.ogg', -2, .8, 0, MUF), T('small_rock_impact.wav', -9, .7, 0, MUF)],
+  ],
+})
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
-MAXLEN = {'hurt_light': .9, 'hurt_heavy': 1.1, 'hurt_down': 1.7, 'ready_go': 1.7, 'hm_tick': .12, 'hm_body': .3, 'hm_kill': .55, 'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN = {'build_in': .35, 'hurt_light': .9, 'hurt_heavy': 1.1, 'hurt_down': 1.7, 'ready_go': 1.7, 'hm_tick': .12, 'hm_body': .3, 'hm_kill': .55, 'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):

@@ -161,3 +161,7 @@ Sources (all **CC0**, OpenGameArt): "87 clickety clips" https://opengameart.org/
 The voice is ONE performer throughout: "Female hurt grunts / groans" by AuraVoice, https://opengameart.org/content/female-hurt-grunts-groans (CC0), cut into its 7 takes (the 3 shortest light, 3 longer heavy, the longest the K.O.).
 The heartbeat is "Heartbeat sounds" (slow, looping), https://opengameart.org/content/heartbeat-sounds (CC0), levelled. The sting is built from the electricity pack's charge + whoosh / dull explosion / sword clash / bell listed above.
 A HURT SOUNDS (test) button on the perf panel steps through them all.
+
+## Build-in (build 524): `build_in_1..4`
+The background "tink-ting" was `sfxTick` (a stone chip pitched UP into a metallic tink) on 12% of the rebuild rain's brick landings and 30% of the voxel regrow's, unthrottled. Now `sfxBuildIn(x, y, z)` plays a soft, low, muffled stone thock (thud / rock hits heavily lowpassed + pitched down), one at a time across the world (0.3 s+ apart, a little irregular). It's quieter with distance (squared) and silent past 40 m. Perf panel > AUDIO > BUILD-IN SOUND: SOFT / OFF.
+Sources: thud3 (metal impact sounds), small_rock_impact (various sound effects), bfh1 hit_06/07/08 + rock_falling_04 (75 CC0 breaking / falling / hit). All CC0, listed above.

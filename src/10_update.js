@@ -890,3 +890,8 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   if (row) { const b = document.createElement('button'); const L = ['light grunt', 'heavy grunt', 'K.O.', 'READY GO', 'heartbeat ON', 'heartbeat OFF']; let i = 0; b.textContent = 'HURT SOUNDS (test): ' + L[0]; row.appendChild(b);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); HURTSND.t = -9;
       [() => sfxHurt(1), () => sfxHurt(5), () => sfxDown(), () => sfxReadyGo(), () => sfxLowHp(true, .8), () => sfxLowHp(false)][i](); i = (i + 1) % L.length; b.textContent = 'HURT SOUNDS (test): ' + L[i]; }); } }
+
+// BUILD-IN SOUND (perf panel > AUDIO, build 524): SOFT = the muffled stone thock as blocks rain back into place (throttled, fades with distance); OFF = silent. (jax.bisnd)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'BUILD-IN SOUND: ' + (BISND.on ? 'SOFT' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BISND.on = !BISND.on; try { localStorage.setItem('jax.bisnd', BISND.on ? '1' : '0'); } catch (er) {} lbl(); });
+  perfRow('AUDIO', b); }

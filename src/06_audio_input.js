@@ -47,7 +47,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   hm_tick: ['hm_tick_1', 'hm_tick_2', 'hm_tick_3', 'hm_tick_4'], hm_body: ['hm_body_1', 'hm_body_2', 'hm_body_3'], hm_kill: ['hm_kill_1', 'hm_kill_2'],
   // (build 449) HER HURT SET (one recorded voice): light / heavy grunts, the K.O. groan, the low-HP heartbeat loop, the READY... GO! sting (no voice)
   hurt_light: ['hurt_light_1', 'hurt_light_2', 'hurt_light_3'], hurt_heavy: ['hurt_heavy_1', 'hurt_heavy_2', 'hurt_heavy_3'], hurt_down: ['hurt_down_1'],
-  loop_heart: ['loop_heart'], ready_go: ['ready_go_1'] };
+  loop_heart: ['loop_heart'], ready_go: ['ready_go_1'],
+  // (build 524) BUILD-IN: a block settling into place (rebuild rain, voxel regrow) -- soft muffled stone thocks, no metal (was sfxTick's pitched-up stone chip)
+  build_in: ['build_in_1', 'build_in_2', 'build_in_3', 'build_in_4'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -143,6 +145,14 @@ function sfxLowHp(on = true, k = .5) { if (!AC) return; const H = HURTSND.hb, t 
   const B = HURTSND.hb; B.g.gain.setTargetAtTime(.35 + .35 * k, t, .15); B.src.playbackRate.setTargetAtTime(1 + .45 * k, t, .2); }
 function sfxDown() { sfxLowHp(false); sfxPick('hurt_down', .9, .99, 1.01, 0); }
 function sfxReadyGo() { if (!AC) return 0; const buf = sndGet(SNDS.ready_go[0]); if (!buf) return 0; sfxPick('ready_go', .8, 1, 1, 0); return buf.duration; }
+// BUILD-IN (build 524, his: "this little tink-ting... when the blocks are falling out of the sky... constantly happening in the background"): it was
+// sfxTick (a stone chip pitched UP, 1.2-1.5x: a metallic 'tink') on 12% of the REBUILD RAIN's landings (02_mega) and 30% of the VOXEL regrow's (02b),
+// unthrottled. Now: a soft, low, muffled stone thock, at most one per BISND.gap s across the whole world, quieter with distance (squared), silent past
+// BISND.far m. BISND.on = the perf panel's AUDIO > BUILD-IN SOUND: SOFT / OFF (jax.bisnd).
+const BISND = { on: (() => { try { return localStorage.getItem('jax.bisnd') !== '0'; } catch (e) { return true; } })(), gap: .3, far: 40, vol: .22, t: -9 };
+function sfxBuildIn(x, y, z) { if (!AC || !BISND.on) return; const now = AC.currentTime; if (now - BISND.t < BISND.gap) return;
+  const P = player, d = Math.hypot(x - P.pos.x, y - P.pos.y, z - P.pos.z); if (!(d < BISND.far)) return; BISND.t = now + rand(0, .15); /* a little irregular, never a metronome */
+  const k = 1 - d / BISND.far; sfxPick('build_in', BISND.vol * k * k * rand(.75, 1), .82, 1.02, .2); }
 function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);

@@ -201,7 +201,7 @@ function voxRegrow(dt) { const V = VOX, R = V.reg, n = V.n, vs = V.vs, P = playe
     const f = D.t / R.fall, F = famDeb('pj' + (D.s - 1)); if (!F || F.userData.rn >= 200) continue;
     _vq.setFromEuler(_ve.set(D.spin * (1 - f) * 3, 0, D.spin * (1 - f) * 2));
     _vm.compose(_vx.addScaledVector(_vu, R.height * (1 - f * f)), _vq, _vsz.setScalar(vs * .985)); F.setMatrixAt(F.userData.rn++, _vm); }
-  if (landed && Math.random() < .3) sfxTick(); }
+  if (landed) sfxBuildIn(_vx.x, _vx.y, _vx.z); } /* (build 524) the soft build-in thock (06); was a metallic sfxTick */
 // ---- per frame: the rebuild queue (budgeted), the counts the perf panel shows
 const _vfr = new THREE.Frustum(), _vpm = new THREE.Matrix4(), _vbx = new THREE.Box3();
 function voxTick(dt) { const V = VOX; if (!V || !V.on) return;

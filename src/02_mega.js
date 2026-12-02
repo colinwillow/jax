@@ -377,7 +377,7 @@ function updateRebuild(dt) {
       if (!inMe) {
         addCell(c.i, c.j, c.k, c.color, c.sid, c.fam); inFlight.delete(c.K); rain.splice(r, 1); landed = true;
         if (Math.random() < .25) puff(new THREE.Vector3(x, y - CELL * .4, z), new THREE.Vector3(rand(-1, 1), .3, rand(-1, 1)), .6, .2, .7, 0xcfc4b0, 0x9a907f, false, .4, 2);
-        if (Math.random() < .12) sfxTick();
+        sfxBuildIn(x, y, z); /* (build 524) a soft muffled thock, throttled + distance-faded (06); was a metallic sfxTick on 12% */
         continue;
       }
       R.t = REB.fall;
