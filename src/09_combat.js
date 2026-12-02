@@ -1131,7 +1131,7 @@ const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vect
 function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
   if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = P.dualK;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
-  if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else _dA.set(fx * Math.cos(P.tpsPitch || 0), Math.sin(P.tpsPitch || 0), fz * Math.cos(P.tpsPitch || 0));
+  if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else { const ap = P.aimWant ?? P.tpsPitch ?? 0; _dA.set(fx * Math.cos(ap), Math.sin(ap), fz * Math.cos(ap)); } /* (612) the FULL aim (the spine's lean is capped; the arms reach the rest) */
   { const hl = Math.hypot(_dA.x, _dA.z); if (hl > .25 && (_dA.x * fx + _dA.z * fz) / hl < .4) { const el = Math.asin(clamp(_dA.y, -1, 1)); _dA.set(fx * Math.cos(el), Math.sin(el), fz * Math.cos(el)); } } /* never behind / beside her (the body turns, the arms point forward) -- (build 509) judged on the FLAT heading, so a steep down aim stays down (it snapped flat) */
   /* (build 509, his: "the DUAL-WIELD pistols don't aim down at all"): the air DOWN SHOT points both guns down along their shot line, as the single pistol does */
   P.dualDown = damp(P.dualDown || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt); if (P.dualDown > .01) _dA.lerp(_dT.set(fx * .12, -1, fz * .12).normalize(), P.dualDown).normalize();
@@ -1351,10 +1351,15 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
 /* (build 515) the crosshair ray stops ON a barrel (it went through to the ground behind: from 20 m the shot passed beside / over it) */
 function barrelAt(p) { for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .62) return b; return null; }
 function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
-function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
-  let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); P.aimWant = want; /* (build 509) the full aim: the launcher's arms take what the spine doesn't */ if (isTube() && AIMLIM.on) want = Math.max(want, -AIMLIM.tube); /* (build 503) the launcher: the spine bends only so far down */ }
-  if (!on) P.aimWant = null;
-  P.tpsPitch = damp(P.tpsPitch || 0, want, 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;
+// AIMING UP (build 612, his: "when she's aiming UP (on mobile, auto-aiming at stuff in the sky), she never really tilts her body to aim up at what she's shooting. She
+// should: a tilt at the spine / torso, or from the shoulders"): on TOUCH the pitch is the assist's last shot (P.shotPitch, held AIMUP.hold s after it) -- the pad /
+// mouse keep the crosshair's point. Up, the spine leans back at most AIMUP.spine; the UPPER ARMS take the rest (gunArmAim) so the barrel meets the target.
+const AIMUP = { force: null, head: .75, max: 1.35, hold: .7, spine: .5, armFrom: .08, armMax: 1.25, rate: 10 };
+function tpsPitch(dt) { const P = player, rc = RECS[charId]; if (AIMUP.force != null) { P.shotPitch = AIMUP.force; P.shotT = clock; P.fireCd = Math.max(P.fireCd, -.3); } /* (debug: the sheets' touch-assist pitch) */ const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
+  const touch = !on && P.shotT != null && clock - P.shotT < AIMUP.hold && isGun() && rc && rc.spine && !P.kd;
+  let want = 0; if (touch) { want = clamp(P.shotPitch || 0, -1.0, AIMUP.max); P.aimWant = want; } else if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, AIMUP.max); P.aimWant = want; /* (build 509) the full aim: the launcher's arms take what the spine doesn't */ if (isTube() && AIMLIM.on) want = Math.max(want, -AIMLIM.tube); /* (build 503) the launcher: the spine bends only so far down */ }
+  if (!on && !touch) P.aimWant = null; if (AIMLIM.on) want = Math.min(want, AIMUP.spine); /* (612) up: the spine's share */
+  P.tpsPitch = damp(P.tpsPitch || 0, want, touch ? AIMUP.rate : 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;
   const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); /* her right: leaning BACK about it raises the aim */
   for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
 // BULLET SPEED (build 465, his: "Make bullets faster; they seem kind of slow."): every bullet gun's speed x BSPD.mult (perf panel BULLET SPEED x1 / x1.5 / x2;
@@ -1686,10 +1691,16 @@ function neckLimit(rc, k) { if (!rc.neckB || !rc.headB) return; rc.spine.getWorl
 // AIMLIM cap (no fold), and what the barrel still lacks -- to the aim's pitch (P.aimWant), or near straight down in the air down shot (P.downK) -- is turned into BOTH
 // UPPER ARMS about her shoulder line (her right): the shoulders sit on that line, so the two arms turn as one rigid piece and the launcher in her hands tips with them.
 const TUBEARM = { down: -1.48, max: 1.35, rate: 14 };
+function gunArmAim(dt) { tubeArmAim(dt); gunArmUp(dt); }
+// (612) the bullet guns (not the duals -- their IK aims each hand), aiming UP past the spine's share: both upper arms turn about her shoulder line until the drawn
+// barrel (P.gunEl, last frame) meets the aim -- the same walk-out as the launcher's
+function gunArmUp(dt) { const P = player, on = ((isPis() && weapon() !== 'dual') || isLong()) && P.holdUp && !P.kd && !(P.downK > .01) && B.RightArm && B.LeftArm && AIMLIM.on && P.aimWant != null && P.aimWant > AIMUP.armFrom && P.gunEl != null;
+  if (!on) P.gunA = damp(P.gunA || 0, 0, AIMUP.rate, dt); else { const el0 = P.gunEl - (P.gunAp || 0); P.gunA = damp(P.gunA || 0, clamp(P.aimWant - el0, -.3, AIMUP.armMax), AIMUP.rate, dt); }
+  P.gunAp = P.gunA; if (Math.abs(P.gunA || 0) < .005) return; _stQ.setFromAxisAngle(_stU.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)), P.gunA); stabRot(B.RightArm, _stQ); stabRot(B.LeftArm, _stQ); }
 function tubeArmAim(dt) { const P = player, on = isTube() && P.posedRpg && P.holdUp && !P.kd && B.RightArm && B.LeftArm && AIMLIM.on && launcher.visible;
   const tgt = !on ? null : P.downK > .01 ? (P.aimWant ?? 0) * (1 - P.downK) + TUBEARM.down * P.downK : P.aimWant;
   /* the barrel as drawn (last frame's launcher: +Z), and an arm angle that walks the error out -- the clip resets the arms every frame, so the turn is kept here */
-  if (tgt == null) { P.tubeA = damp(P.tubeA || 0, 0, TUBEARM.rate * .6, dt); } else { const el = P.tubeEl ?? 0; const el0 = el - (P.tubeAp || 0); /* the barrel without last frame's arm turn (the turn tips it ~1:1) */ P.tubeA = damp(P.tubeA || 0, clamp(tgt - el0, -TUBEARM.max, .5), TUBEARM.rate, dt); }
+  if (tgt == null) { P.tubeA = damp(P.tubeA || 0, 0, TUBEARM.rate * .6, dt); } else { const el = P.tubeEl ?? 0; const el0 = el - (P.tubeAp || 0); /* the barrel without last frame's arm turn (the turn tips it ~1:1) */ P.tubeA = damp(P.tubeA || 0, clamp(tgt - el0, -TUBEARM.max, AIMUP.armMax), TUBEARM.rate, dt); }
   P.tubeAp = P.tubeA;
   P.tubeW = P.tubeA; if (Math.abs(P.tubeA || 0) < .005) return; _stQ.setFromAxisAngle(_stU.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)), P.tubeA);
   stabRot(B.RightArm, _stQ); stabRot(B.LeftArm, _stQ); }
@@ -1698,4 +1709,7 @@ function headHeading(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.s
   P.hhK = damp(P.hhK || 0, want, STAB.rate, dt); const k = P.hhK; if (k < .01) return;
   if (!rc.neckB) return; const f = headFwd(rc); let fl = 1; if (f && rc.headB) { rc.headB.getWorldQuaternion(_wq); const F = _stB.copy(f).applyQuaternion(_wq); fl = AIMLIM.on ? clamp((Math.hypot(F.x, F.z) - .45) / .35, 0, 1) : 1; } /* the flat heading means nothing once the head looks near straight down */
   const yo = AIMLIM.on ? clamp(headYawOff(rc, P.yaw), -AIMLIM.yawMax, AIMLIM.yawMax) : headYawOff(rc, P.yaw); if (Math.abs(yo) > .01 && fl > 0) { _stU.set(0, 1, 0); _stQ.setFromAxisAngle(_stU, -yo * STAB.yaw * k * fl); stabRot(rc.neckB, _stQ); }
+  /* (612) aiming UP: the head looks up along the aim (AIMUP.head of it), the neck turning about her right -- the limit below still holds */
+  if (AIMLIM.on && P.aimWant != null && P.aimWant > AIMUP.armFrom && f && rc.headB) { rc.headB.getWorldQuaternion(_wq); const F = _stB.copy(f).applyQuaternion(_wq), hp = Math.asin(clamp(F.y, -1, 1));
+    const d = clamp(P.aimWant * AIMUP.head - hp, 0, .7) * k; if (d > .01) { _stQ.setFromAxisAngle(_stU.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)), d); stabRot(rc.neckB, _stQ); } }
   if (AIMLIM.on) neckLimit(rc, 1); }
