@@ -267,7 +267,11 @@ const wswapEl = document.getElementById('wswap');
 //   ground TAP (< GBTN.tap s) = the quick throw at the aim (quickNade, the gun stays out) | HOLD = the aim arc to the aim point (QN.held, as the pad's RB),
 //   RELEASE = throw | drag GBTN.off px off the button while holding = cancel | AIR TAP = a short-fuse grenade dropped straight down under her: the blast
 //   itself does the BOMB JUMP (03_fx explode: her own grenade under her feet launches her straight up, never a knockdown / damage)
-const GBTN = { tap: .2, R: 115, dead: .2, minD: 3, maxD: 22, dropV: -7, dropFuse: .75, inset: 46 };
+const GBTN = { tap: .2, R: 65, pad: 65, k: 1, ks: [.6, .8, 1, 1.2, 1.4, 1.6], dead: .2, minD: 3, maxD: 22, dropV: -7, dropFuse: .75, inset: 46 };
+// (build 605, his: "why is it so big? Not the size of a normal one. I don't hate it, but..."): the fold-out ring is the size of the move / aim pads (.pad: 65 px
+// radius) x GBTN.k (perf GREN STICK, .6-1.6, remembered). The knob reads as a FRACTION of the ring (gbTarget / gbAimInput divide by GBTN.R), so the throw distance +
+// turn span the whole ring at any size -- the input scales, not the reach of the arc. (It was 115 px: in landscape nearly the screen's height.)
+try { const k = +localStorage.getItem('jax.gstick'); if (GBTN.ks.includes(k)) GBTN.k = k; } catch (e) {} GBTN.R = Math.round(GBTN.pad * GBTN.k);
 // (build 416, his: "when you press and hold, the grenade button FOLDS OUT into its own little JOYSTICK: holding = AIMING your throw, let go and she throws";
 // and "while holding, her ARM should be UP ready to throw and she should be STRAFING ... as soon as you release, she throws her arm forward"):
 //   HOLD (past GBTN.tap, or a drag) = a ring of GBTN.R px unfolds round the button with a knob under the thumb: the knob's direction (screen up = the
@@ -280,11 +284,12 @@ bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 
 bombBtn.lastChild.style.cssText = 'position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;border-radius:8px;font:800 10px/15px system-ui;color:#101018;text-align:center;pointer-events:none';
 document.body.appendChild(bombBtn); let gb = null, bombPlaced = '';
 // the folding stick (SVG; transform-only animation, no filters)
-const gStick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); { const D = GBTN.R * 2 + 40, c = D / 2;
+const gStick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); function gsBuild() { const D = GBTN.R * 2 + 40, c = D / 2, kr = Math.min(27, Math.round(GBTN.R * .42));
   gStick.setAttribute('width', D); gStick.setAttribute('height', D); gStick.setAttribute('viewBox', '0 0 ' + D + ' ' + D); gStick.style.cssText = 'width:' + D + 'px;height:' + D + 'px;position:fixed;z-index:7;pointer-events:none;display:none;transform:scale(.35);opacity:0;transition:transform .12s ease-out,opacity .12s;overflow:visible';
   gStick.innerHTML = `<circle cx="${c}" cy="${c}" r="${GBTN.R}" fill="rgba(20,8,36,.28)" stroke="rgba(255,90,200,.75)" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="${GBTN.R * GBTN.dead}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" stroke-dasharray="4 4"/>`
-    + `<line x1="${c}" y1="${c}" x2="${c}" y2="${c}" stroke="rgba(255,150,230,.7)" stroke-width="3" stroke-linecap="round"/><circle cx="${c}" cy="${c}" r="27" fill="rgba(255,60,170,.55)" stroke="#fff" stroke-width="2"/>`;
-  document.body.appendChild(gStick); GBTN.c = c; }
+    + `<line x1="${c}" y1="${c}" x2="${c}" y2="${c}" stroke="rgba(255,150,230,.7)" stroke-width="3" stroke-linecap="round"/><circle cx="${c}" cy="${c}" r="${kr}" fill="rgba(255,60,170,.55)" stroke="#fff" stroke-width="2"/>`;
+  if (!gStick.parentNode) document.body.appendChild(gStick); GBTN.c = c; } gsBuild();
+function gsSize(k) { GBTN.k = k; GBTN.R = Math.round(GBTN.pad * k); try { localStorage.setItem('jax.gstick', String(k)); } catch (e) {} gsBuild(); bombPlaced = ''; }
 function gsShow(on) { if (on) { const r = bombBtn.getBoundingClientRect(), D = GBTN.R * 2 + 40; gStick.style.left = (r.left + r.width / 2 - D / 2) + 'px'; gStick.style.top = (r.top + r.height / 2 - D / 2) + 'px'; gStick.style.display = 'block';
     requestAnimationFrame(() => { gStick.style.transform = 'scale(1)'; gStick.style.opacity = '1'; }); } else { gStick.style.transform = 'scale(.35)'; gStick.style.opacity = '0'; setTimeout(() => { if (!gb || !gb.stick) gStick.style.display = 'none'; }, 130); } }
 function gsKnob(kx, ky) { const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
@@ -313,6 +318,8 @@ function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; inpu
   const h = clamp(gb.kx / GBTN.R, -1, 1), a = Math.abs(h); input.turn = a > GREN.turnDead ? Math.sign(h) * Math.pow((a - GREN.turnDead) / (1 - GREN.turnDead), CTRL.curve) : 0;
   gbTarget(gb, player.dtLast || .016); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; // perf panel: GREN MIN / MAX (remembered: jax.gren)
+  { const b = document.createElement('button'), lbl = () => b.textContent = 'GREN STICK x' + GBTN.k + ' (' + GBTN.R + ' px)'; lbl(); /* (build 605) the fold-out ring's size */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); }); b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); gsSize(GBTN.ks[(GBTN.ks.indexOf(GBTN.k) + 1) % GBTN.ks.length]); lbl(); }); row.insertBefore(b, row.firstChild); }
   for (const [k, lab] of [['max', 'GREN MAX'], ['min', 'GREN MIN']]) { const b = document.createElement('button'); const lbl = () => b.textContent = lab + ' ' + GREN[k] + ' m (tap +1, long-press -1)'; lbl();
     let t0 = 0; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); t0 = performance.now(); });
     b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); GREN[k] = clamp(GREN[k] + ((e.psDur ?? performance.now() - t0) > 450 ? -1 : 1), 1, 40); /* (491) e.psDur: the panel's tap guard re-sends a held press */ if (GREN.min > GREN.max - 1) GREN[k === 'min' ? 'max' : 'min'] = k === 'min' ? GREN.min + 1 : GREN.max - 1;
@@ -320,13 +327,16 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
     row.insertBefore(b, row.firstChild); } }, 0);
 function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // straight down under her, a short fuse: the bomb jump / a bomb on whoever is below
   throwGrenade(new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25, GBTN.dropV, P.vel.z * .25), CHARGES.shift() || null); grenades.at(-1).fuse = GBTN.dropFuse; grenades.at(-1).drop = true; /* (568) sticky: keeps its short fuse (the bomb jump) */ nadeHud(); sfxWhoosh(); }
-function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth;
+function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), mf = document.getElementById('mapframe'), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth + ':' + (mf ? Math.round(mf.getBoundingClientRect().left) : 0); /* (605) + the map: the button sits left of it */
   if (k !== bombPlaced && r.height > 0) { bombPlaced = k; // just BELOW the rail (portrait: under its foot; landscape: under the row's right end)
     bombBtn.style.bottom = 'auto';
     // (build 499, his: "the grenade button sits just above-left of the right move / aim pad, and his thumb almost touches it while dragging the pads around"):
     // landscape: UP the right edge, just under the weapon row -- as high as the folding ring (GBTN.R) still fits on screen -- out of the pad's reach
-    if (row) { const m = GBTN.R + 32, cy = clamp(Math.max(r.bottom + 14 + 25, GBTN.R + 22), 25, innerHeight - m); // (build 418) landscape: where the WHOLE ring fits on screen -- mid-height, its ring's reach in from the right edge
-      bombBtn.style.top = Math.round(cy - 25) + 'px'; bombBtn.style.right = Math.round(m - 25) + 'px'; }
+    // (build 605, his 600 frame: it had crept back down into the right pad's circle -- the 115 px ring forced it low): with the pad-sized ring it sits just UNDER the
+    // weapon row, at the row's left end, the ring still on screen; never lower than 45 % of the height (the pad's travel is below)
+    if (row) { const mp = ['mapframe', 'minimap'].map(id => document.getElementById(id)).find(e => e && e.getBoundingClientRect().width > 0), mr = mp && mp.getBoundingClientRect(); /* the map (the pill sits under it) */
+      const cy = clamp(r.top + r.height / 2, GBTN.R + 22, Math.max(GBTN.R + 22, innerHeight * .45)), cx = Math.min(r.left, mr && mr.bottom > cy - 30 ? mr.left : 1e9) - 14 - 25;
+      bombBtn.style.top = Math.round(cy - 25) + 'px'; bombBtn.style.right = Math.round(Math.max(GBTN.R + 7, innerWidth - cx - 25)) + 'px'; } /* (605) LEFT of the weapon pill / the map, level with the pill but never below 45 % (the pad's travel); the ring on screen */
     else { bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; /* (his, 506: 'on vertical it's way up there, I can't push it with my thumb') portrait is back under the rail's foot, in thumb reach -- his 497 note was about LANDSCAPE only */ bombBtn.style.right = 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; } }
   const want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
   if (gb && !gb.stick && (performance.now() - gb.t0) / 1000 > GBTN.tap) gbOpen(); // held past a tap: the stick folds out

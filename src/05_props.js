@@ -465,7 +465,7 @@ function makeSticky() { const m = new THREE.Group();
   const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(STICK.cols[0]).multiplyScalar(1.6), toneMapped: false }), core = new THREE.Mesh(stickCoreGeo, coreM);
   const rings = []; for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(stickRingGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(i === 1 ? 0xff5ad8 : 0x5affe8).multiplyScalar(1.4), toneMapped: false, transparent: true, opacity: .85 }));
     r.rotation.set(rand(0, 3.14), rand(0, 3.14), 0); r.userData.w = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(2.5, 4.5)); r.scale.setScalar(1 + i * .12); rings.push(r); m.add(r); }
-  m.add(shell, core); m.userData = { core, coreM, rings }; return m; }
+  m.add(shell, core); m.userData = { sticky: true, core, coreM, rings }; return m; } /* (605) sticky: the flag -- a power orb (fx_orbs makeOrb) has a userData.core too, and no rings: that froze the world on 600 */
 // the first thing a sticky grenade meets (world point): null, true (static), or the carrier { pos } it rides
 function stickHit(p) { if (solidAt(p)) { for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) + .05 && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return { G }; return true; }
   if (GF.local) return false; if (hiveAt(p, .05) || propAt(p, .03) || padAt(p, .02)) return true;
@@ -477,10 +477,10 @@ function stickTo(G, p, v, hit) { // p: the last free point. The normal = away fr
   if (_stN.lengthSq() < .01) _stN.copy(v).normalize().negate(); _stN.normalize();
   G.stuck = { n: _stN.clone(), t: 0, k: -1 }; G.v.set(0, 0, 0); G.spin.set(0, 0, 0);
   if (hit && hit.G) G.stuck.G = hit.G, G.stuck.off = p.clone().sub(hit.G.pos); else if (hit && hit.B) G.stuck.B = hit.B, G.stuck.off = p.clone().sub(hit.B.root.position);
-  if (G.m.userData.core) G.m.quaternion.setFromUnitVectors(_stP.set(0, 1, 0), G.stuck.n); /* sat flush: its up out of the surface */
+  if (G.m.userData.sticky) G.m.quaternion.setFromUnitVectors(_stP.set(0, 1, 0), G.stuck.n); /* sat flush: its up out of the surface */
   if (!G.drop && !G.kind) G.fuse = STICK.fuse; else if (G.kind && G.kind !== 'bomblet') G.fuse = Math.max(G.fuse, .5);
   sfxClink(); if (hit && hit.G && hit.G.vel) hit.G.vel.addScaledVector(v, .05); /* a jolt as it lands on one */ }
-function stickTick(G, dt) { const U = G.m.userData, S = G.stuck; if (!U.core || !U.coreM) return; /* (his 600 frame error: 'r of U.rings' undefined froze the world -- a core without rings) */
+function stickTick(G, dt) { const U = G.m.userData, S = G.stuck; if (!U.sticky) return; /* (his 600 frame error: 'r of U.rings' undefined froze the world -- a core without rings) */
   for (const r of (U.rings || [])) { r.rotation.x += r.userData.w.x * dt; r.rotation.y += r.userData.w.y * dt; r.rotation.z += r.userData.w.z * dt; }
   if (!S) { U.coreM.color.setHex(STICK.cols[0]).multiplyScalar(1.2 + .3 * Math.sin(clock * 20)); return; }
   S.t += dt; let k = -1; for (let i = 0; i < 3; i++) if (S.t >= STICK.at[i]) k = i;
@@ -530,9 +530,11 @@ function updateOrbs(dt) {
   }
   updateFX(dt);
 }
-function updateGrenades(dt) {
-  for (let i = grenades.length - 1; i >= 0; i--) {
-    const G = grenades[i], p = G.m.position;
+function updateGrenades(dt) { // (build 605) each grenade on its own: one bad one is dropped, never the rest of the frame (his 600 freeze: the world stopped, she still ran)
+  for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i]; try { nadeStep(G, i, dt); } catch (e) { console.warn('grenade', e); const j = grenades.indexOf(G); if (j >= 0) { scene.remove(G.m); grenades.splice(j, 1); } } }
+}
+function nadeStep(G, i, dt) {
+  { const p = G.m.position;
     G.fuse -= dt;
     if (G.led) G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
     if (G.sticky) { stickTick(G, dt); // (build 568) STICKY: ride the carrier, or fly swept until the first contact
@@ -564,7 +566,7 @@ function updateGrenades(dt) {
         for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(G.Q ? q.clone().add(_gw.set(0, .3, 0).applyQuaternion(G.Q)) : q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet', G.Q); } }
       else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
       else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
-      else { explode(q, 3.0, 1.2, 1.7); if (G.m.userData.core) { for (let d = 0; d < 10; d++) spawnDebris(q.x, q.y, q.z, rand(-6, 6), rand(3, 8), rand(-6, 6), d & 1 ? 0x3affe8 : 0xff3ad2, rand(.05, .11), rand(.8, 1.4), 10); ringFx(q.clone(), { kind: 'shock', r: 2.2, T: .3, normal: G.stuck ? G.stuck.n.clone() : gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([2.2, .5, .4]), sparks: 10 }); } } /* (568) the sticky: + plasma chips + a red ring off its surface */
+      else { explode(q, 3.0, 1.2, 1.7); if (G.m.userData.sticky) { for (let d = 0; d < 10; d++) spawnDebris(q.x, q.y, q.z, rand(-6, 6), rand(3, 8), rand(-6, 6), d & 1 ? 0x3affe8 : 0xff3ad2, rand(.05, .11), rand(.8, 1.4), 10); ringFx(q.clone(), { kind: 'shock', r: 2.2, T: .3, normal: G.stuck ? G.stuck.n.clone() : gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([2.2, .5, .4]), sparks: 10 }); } } /* (568) the sticky: + plasma chips + a red ring off its surface */
       scene.remove(G.m); grenades.splice(i, 1);
     }
   }
