@@ -377,7 +377,14 @@ function pickWarm(root) { if (!root) return; try { warmObj(root); /* the canvas 
 // (her back for the jetpack, her gun hand for a gun, her chest for a power token), shrinking a touch; on arrival a CYAN SPLASH (shaped sparks: a ring
 // round the socket + a spray, and a thin expanding ring -- no glow ball), a snap + chime, a small camera kick. She keeps control throughout; the item
 // only does its thing once attached (done()). PFL.on: the perf panel's PICKUP FLOURISH switch (off = the old instant grab).
-const PFL = { on: true, T: .8, Tsmall: .62, h: 2.4, flips: 2, up: .58, list: [] };
+const PFL = { on: true, T: .72, Tsmall: .6, h: 1.5, flips: 2, list: [] };
+// (build 420, his: "it goes TOO HIGH on desktop ... it goes straight up where it was, then zooms and hits your back. The upward motion should travel
+// BETWEEN where you touched it and where you are"): ONE parabolic ARC from where it was to the socket (re-aimed every frame: she keeps moving), its apex
+// PFL.h m above the HIGHER of the two (so it stays on screen with the lower desktop camera), easing into the socket. pfArc is shared by the gun catch.
+function pfArc(out, p0, p1, s, h) { const up = gravDir(_pfB.set(0, 1, 0)), a = p0.dot(up), b = p1.dot(up), top = Math.max(a, b) + h, mid = (a + b) / 2;
+  /* a parabola through p0 (s=0), p1 (s=1) peaking near top: the straight line plus a bump 4s(1-s) * H, H set so the peak height reaches top */
+  const H = Math.max(0, top - mid);
+  return out.copy(p0).lerp(p1, s).addScaledVector(up, 4 * H * s * (1 - s)); }
 try { PFL.on = localStorage.getItem('jax.pflo') !== '0'; } catch (e) {}
 const PFLR = { geo: new THREE.RingGeometry(.86, 1, 40), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x40e8ff).multiplyScalar(2), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), live: [] };
 { const w = new THREE.Mesh(PFLR.geo, PFLR.mat); w.visible = false; LOOTWARM.add(w); }
@@ -395,10 +402,8 @@ const pfEase = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 function pickFlyTick(dt) {
   for (let i = PFL.list.length - 1; i >= 0; i--) { const F = PFL.list[i], o = F.obj; F.t += dt; const u = Math.min(1, F.t / F.T);
     F.sock(_pfA);
-    if (u < PFL.up) { const a = u / PFL.up, e = 1 - (1 - a) * (1 - a); /* ease-out: it hangs at the top */
-      o.position.copy(F.p0).lerp(_pfA, .12 * a); o.position.y = F.p0.y + F.h * e; }
-    else { if (!F.apex) F.apex = o.position.clone(); const b = (u - PFL.up) / (1 - PFL.up), e = b * b; /* ease-in: it snaps home */
-      o.position.copy(F.apex).lerp(_pfA, e); o.position.y += Math.sin(b * Math.PI) * .25; o.scale.setScalar(F.s0 + (F.s1 - F.s0) * e); }
+    { const s = 1 - Math.pow(1 - u, 1.7); /* (build 420) the arc, easing into the socket */ pfArc(o.position, F.p0, _pfA, s, F.h);
+      const e = Math.max(0, (u - .5) / .5); o.scale.setScalar(F.s0 + (F.s1 - F.s0) * e * e); }
     const k = pfEase(Math.min(1, u / .92)); o.rotation.y = F.r0.y + F.spin * 6.283 * 1.5 * k; o.rotation.x = F.r0.x + 6.283 * F.flips * k;
     if (u >= 1) { PFL.list.splice(i, 1); scene.remove(o); pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } }
   for (let i = PFLR.live.length - 1; i >= 0; i--) { const R = PFLR.live[i]; R.t += dt; const u = R.t / .38; if (u >= 1) { scene.remove(R.m); PFLR.live.splice(i, 1); continue; }
@@ -415,7 +420,7 @@ function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel o
   pickFly(m, pfSock.back, () => { JET.fuel = JET.max; sfxPickup(); }, { shrink: .6 }); return true; }
 function pickFlyDrop(D) { // a loot gun -> her hand, a power token -> her chest; lootTake applies it on arrival
   D.m.userData.body.rotation.set(0, 0, 0);
-  pickFly(D.m, D.type === 'weapon' ? pfSock.hand : pfSock.chest, () => lootTake(D), D.type === 'weapon' ? { col: 0x40e8ff } : { T: PFL.Tsmall, h: 1.6, flips: 1, col: PWD[D.sub].c, shrink: .5 }); }
+  pickFly(D.m, D.type === 'weapon' ? pfSock.hand : pfSock.chest, () => lootTake(D), D.type === 'weapon' ? { col: 0x40e8ff } : { T: PFL.Tsmall, h: 1.2, flips: 1, col: PWD[D.sub].c, shrink: .5 }); }
 // ---- THE JETPACK FLAME AT THE NOZZLES (build 348, his: "the fire for the jetpack doesn't come out of the tips. I put JOINTS where the ends of the
 // rockets are, and the flame comes out much wider than that"). jetpack.glb's joints: Armature > mixamorig_Spine2 > attach > main > main_jet_l / main_jet_r,
 // each with a child Joint_3 / Joint_3_1 (the rocket ends) and a wing (wing_l / wing_r, child Joint_5 / Joint_5_1 = the wing tips); main also holds Disc.
@@ -590,7 +595,7 @@ function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.spli
 // forward; dual pistols: both arms); it lands on the weapon bone with a cyan snap, becomes the gun in her hand at once (no over-the-shoulder reach), and
 // TWIRLS there (gunTwirl, the shared in-hand spin in 09 -- the same one the swap flourish uses) while the arm eases back down into her hold.
 // ~0.95 s; arms only, so she keeps running / jumping. GCAT.T = the flight, GCAT.twirl = the spin; PICKUP FLOURISH OFF = the instant equip.
-const GCAT = { T: .5, twirl: .45, rise: .18, down: .4, h: 1.5, live: null, arm: { up: .34, out: .24, fwd: .2 } };
+const GCAT = { T: .5, twirl: .45, rise: .18, down: .4, h: 1.2, live: null, arm: { up: .34, out: .24, fwd: .2 } };
 function gunCatch(D) { const o = D.m; o.userData.body.rotation.set(0, 0, 0); if (o.userData.halo) o.userData.halo.visible = false;
   /* the tumble axis: the model's SHORT horizontal axis, so it flips end over end along its length */
   const bx = new THREE.Box3().setFromObject(o.userData.body), sz = bx.getSize(new THREE.Vector3()); const along = sz.x >= sz.z ? 'x' : 'z';
@@ -599,7 +604,7 @@ function gunCatch(D) { const o = D.m; o.userData.body.rotation.set(0, 0, 0); if 
   sfxSet('whoosh', .35, 1.2, 1.4); haptic(10); }
 function gunCatchTick(dt) { const C = GCAT.live; if (!C) return; C.t += dt;
   if (!C.caught) { const u = Math.min(1, C.t / GCAT.T), o = C.o; pfSock.hand(_pfA);
-    const e = u * u * (3 - 2 * u); o.position.copy(C.p0).lerp(_pfA, e); o.position.y += Math.sin(Math.PI * u) * GCAT.h * (1 - u * .35); /* up, over, into the palm */
+    pfArc(o.position, C.p0, _pfA, 1 - Math.pow(1 - u, 1.7), GCAT.h); /* (build 420) the same arc as every pickup: up, over, into the palm */
     o.quaternion.copy(C.q0).multiply(_pfQ.setFromAxisAngle(C.ax, -6.2832 * C.flips * (1 - Math.pow(1 - u, 2)))); /* end over end, slowing into the catch */
     if (u >= 1) { C.caught = true; C.tc = C.t; scene.remove(o); pickSplash(_pfA, 0x40e8ff); C.D.caught = true; lootTake(C.D);
       const g = C.D.sub, K = (typeof FLOUR !== 'undefined' && FLOUR.K[g]) || {}, obj = g === 'pistol' || g === 'dual' ? pistol : g === 'rpg' || g === 'homing' ? null : longGun;
