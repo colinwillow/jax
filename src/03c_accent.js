@@ -48,7 +48,7 @@ const ACCFS = `
     if (h < want) { bool g = h2 < uAc0.y; float idx = g ? 12. + floor(h3 * 4.) : floor(h3 * 12.), a = h4 * 6.2832, sc = .72 + h5 * .45;
       mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 u = R * ((f - .5 - (vec2(h3, h4) - .5) * .22) / sc) + .5;
       if (u.x > 0. && u.x < 1. && u.y > 0. && u.y < 1.) { vec2 cell = vec2(mod(idx, 4.), 3. - floor(idx / 4.));
-        vec4 t = textureGrad(uAcTex, (cell + u) / 4., R * qx / (sc * 4.), R * qy / (sc * 4.));
+        vec2 adx = R * qx / (sc * 4.), ady = R * qy / (sc * 4.); vec4 t = textureLod(uAcTex, (cell + u) / 4., max(.5 * log2(max(dot(adx, adx), dot(ady, ady)) * 1048576.), 0.));   /* (build 487) explicit mip, like the ground */
         if (g) { float pu = 1. - uAc0.z + uAc0.z * (.5 + .5 * sin(uAcT * 2.2 + h * 40.)); acGlow = uAcG * t.g * pu * (.35 + .65 * uAcN);
           diffuseColor.rgb = mix(diffuseColor.rgb, uAcG * .35, t.g * .7); }
         else { vec3 pc = h5 < .45 ? uAcC0 : h5 < .7 ? uAcC1 : h5 < .88 ? uAcC2 : uAcC3; float L = dot(diffuseColor.rgb, vec3(.3, .55, .15));

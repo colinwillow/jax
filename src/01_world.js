@@ -45,7 +45,7 @@ GMAC.tex = new THREE.DataTexture(GMAC.d, GMAC.N, GMAC.N + 16); GMAC.tex.wrapS = 
 function gmac(x, z, c) { const N = GMAC.N, fx = ((x / GMAC.M * N - .5) % N + N) % N, fz = ((z / GMAC.M * N - .5) % N + N) % N, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;   /* the same bilinear read as the shader */
   const at = (a, b) => GMAC.d[(((b % N) * N) + (a % N)) * 4 + c] / 255; return (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - tz) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * tz; }
 const GVAR = { on: true }; try { GVAR.on = localStorage.getItem('jax.gvar') !== '0'; } catch (e) {}
-const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt }, uGM: { value: GMAC.tex }, uGV: { value: GVAR.on ? 1 : 0 } };
+const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt }, uGM: { value: GMAC.tex }, uGV: { value: GVAR.on ? 1 : 0 }, uGLod: { value: 1 } };
 const GROUNDFS = `
   vec3 gGlow = vec3(0.);
   { vec2 p = vGW, dpx = dFdx(p), dpy = dFdy(p);
@@ -87,12 +87,12 @@ const GROUNDFS = `
     float vT = (1. - wD) * (1. - wC) * (1. - wP), vD = wD * (1. - wC) * (1. - wP), vC = wC * (1. - wP);
     vec3 col = vec3(0.), tg = vec3(0.);
     float k = fv > .5 ? smoothstep(.42, .58, gNoise(p * .07 + 3.7)) : 0.;   /* ANTI-TILING: the turf read twice in different frames (rotated, rescaled, offset), blended by noise -- one read except on the blend */
-    if (vT * (1. - k) > .003) { vec4 t = textureGrad(map, p / ${GPAINT.scale.turf.toFixed(1)}, dpx / ${GPAINT.scale.turf.toFixed(1)}, dpy / ${GPAINT.scale.turf.toFixed(1)}); col += t.rgb * vT * (1. - k); tg += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * vT * (1. - k); }
-    if (vT * k > .003) { mat2 R = mat2(.8, -.6, .6, .8); vec4 t = textureGrad(map, R * p / (${GPAINT.scale.turf.toFixed(1)} * .87) + .37, R * dpx / (${GPAINT.scale.turf.toFixed(1)} * .87), R * dpy / (${GPAINT.scale.turf.toFixed(1)} * .87)); col += t.rgb * vT * k; tg += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * vT * k; }
+    if (vT * (1. - k) > .003) { vec4 t = gTex(map, p / ${GPAINT.scale.turf.toFixed(1)}, dpx / ${GPAINT.scale.turf.toFixed(1)}, dpy / ${GPAINT.scale.turf.toFixed(1)}); col += t.rgb * vT * (1. - k); tg += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * vT * (1. - k); }
+    if (vT * k > .003) { mat2 R = mat2(.8, -.6, .6, .8); vec4 t = gTex(map, R * p / (${GPAINT.scale.turf.toFixed(1)} * .87) + .37, R * dpx / (${GPAINT.scale.turf.toFixed(1)} * .87), R * dpy / (${GPAINT.scale.turf.toFixed(1)} * .87)); col += t.rgb * vT * k; tg += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * vT * k; }
     if (vT > .003) { vec3 tc = col / max(vT, .001); col = mix(vec3(dot(tc, vec3(.3, .5, .2))), tc, .62) * vec3(.62, .78, .8) * vT; }   /* the turf calmed: less saturated, deeper teal */
-    if (vD > .003) col += textureGrad(uGD, p / ${GPAINT.scale.dirt.toFixed(1)}, dpx / ${GPAINT.scale.dirt.toFixed(1)}, dpy / ${GPAINT.scale.dirt.toFixed(1)}).rgb * vD;
-    if (vC > .003) col += textureGrad(uGC, p / ${GPAINT.scale.cem.toFixed(1)}, dpx / ${GPAINT.scale.cem.toFixed(1)}, dpy / ${GPAINT.scale.cem.toFixed(1)}).rgb * .82 * vC;
-    if (wP > .003) { vec4 t = textureGrad(uGP, p / ${GPAINT.scale.plate.toFixed(1)}, dpx / ${GPAINT.scale.plate.toFixed(1)}, dpy / ${GPAINT.scale.plate.toFixed(1)}); col += t.rgb * mix(.72, 1.15, gHash(floor(p * .5) + 5.1)) * wP;   /* each 2 m panel its own wear */
+    if (vD > .003) col += gTex(uGD, p / ${GPAINT.scale.dirt.toFixed(1)}, dpx / ${GPAINT.scale.dirt.toFixed(1)}, dpy / ${GPAINT.scale.dirt.toFixed(1)}).rgb * vD;
+    if (vC > .003) col += gTex(uGC, p / ${GPAINT.scale.cem.toFixed(1)}, dpx / ${GPAINT.scale.cem.toFixed(1)}, dpy / ${GPAINT.scale.cem.toFixed(1)}).rgb * .82 * vC;
+    if (wP > .003) { vec4 t = gTex(uGP, p / ${GPAINT.scale.plate.toFixed(1)}, dpx / ${GPAINT.scale.plate.toFixed(1)}, dpy / ${GPAINT.scale.plate.toFixed(1)}); col += t.rgb * mix(.72, 1.15, gHash(floor(p * .5) + 5.1)) * wP;   /* each 2 m panel its own wear */
       gGlow += vec3(.2, .9, 1.2) * smoothstep(.12, .35, (t.g + t.b) * .5 - t.r) * (.75 + .25 * sin(uGT * 1.6 + p.x * .2 + p.y * .13)) * wP * .9; }
     col *= (.82 + .3 * nB) * (1. - outl);   /* a big soft value wash (painterly), and the pads' painted outline */
     float dust = 0.;
@@ -116,13 +116,17 @@ ground.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, GU); sh.uni
   sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT, uGV; uniform sampler2D uGP, uGC, uGD, uGM;
 float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gHash(i), gHash(i + vec2(1., 0.)), f.x), mix(gHash(i + vec2(0., 1.)), gHash(i + 1.), f.x), f.y); }
+uniform float uGLod;   /* (build 487) the ground's texture reads: an EXPLICIT mip (textureLod, from the pre-branch derivatives; every 1K paint) -- textureGrad aliased on his phone (a pixel dither in contour rings round her); GRAD = the old path, for A/B */
+vec4 gTex(sampler2D s, vec2 uv, vec2 dx, vec2 dy) { if (uGLod > .5) return textureLod(s, uv, max(.5 * log2(max(dot(dx, dx), dot(dy, dy)) * 1048576.), 0.)); return textureGrad(s, uv, dx, dy); }
 ` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
-ground.material.customProgramCacheKey = () => 'gpaint2';
+ground.material.customProgramCacheKey = () => 'gpaint3';
 function gpaintSet(on) { GPAINT.on = on; GU.uGOn.value = on ? 1 : 0; try { localStorage.setItem('jax.gpaint', on ? '1' : '0'); } catch (e) {} if (gpaintSet.lbl) gpaintSet.lbl(); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); gpaintSet.lbl = () => b.textContent = 'GROUND PAINT ' + (GPAINT.on ? 'ON' : 'OFF'); gpaintSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gpaintSet(!GPAINT.on); }); row.appendChild(b);
   const v = document.createElement('button'); gvarSet.lbl = () => v.textContent = 'GROUND VARIETY ' + (GVAR.on ? 'ON' : 'OFF'); gvarSet.lbl();
-  v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gvarSet(!GVAR.on); }); row.appendChild(v); }, 0);
+  v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gvarSet(!GVAR.on); }); row.appendChild(v);
+  const lb = document.createElement('button'), ll = () => lb.textContent = 'GROUND MIPS ' + (GU.uGLod.value ? 'LOD' : 'GRAD'); ll();   /* (build 487) A/B: the old textureGrad path */
+  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GU.uGLod.value = GU.uGLod.value ? 0 : 1; ll(); }); row.appendChild(lb); }, 0);
 function gvarSet(on) { GVAR.on = on; GU.uGV.value = on ? 1 : 0; try { localStorage.setItem('jax.gvar', on ? '1' : '0'); } catch (e) {} if (gvarSet.lbl) gvarSet.lbl(); if (typeof gscatSync === 'function') gscatSync(); }
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
@@ -252,7 +256,8 @@ const gritFS = (qx, qy, lanes) => `
   float aWear = 0., aOil = 0., aCrk = 0.;
   { vec2 q = vec2(${qx}, ${qy}); vec3 c = diffuseColor.rgb;
     c *= .82 + .34 * (aN(q * vec2(.15, .05)) * .6 + aN(q * .4 + 3.) * .4);
-    float g1 = aH(floor(q * 22.)), g2 = aH(floor(q * 9.) + 7.); c *= 1. + step(.93, g1) * .5 - step(.9, g2) * .2 + (g1 - .5) * .14;
+    float g1 = aH(floor(q * 22.)), g2 = aH(floor(q * 9.) + 7.), gf = fwidth(q.x) + fwidth(q.y), k1 = 1. - smoothstep(.02, .045, gf), k2 = 1. - smoothstep(.05, .11, gf);   /* (build 487) the grain fades once a stone is smaller than a pixel -- it aliased into speckle + moire */
+    c *= 1. + (step(.93, g1) * .5 + (g1 - .5) * .14) * k1 - step(.9, g2) * .2 * k2;
     ${lanes ? `float lw = ${lanes}, lx = mod(q.x, lw) - lw * .5; aWear = smoothstep(.42, .14, abs(abs(lx) - .8)); c *= 1. - aWear * .16;` : 'float lx = 9.;'}
     vec2 pz = vec2(2.4, 5.), pc = floor(q / pz); if (aH(pc + 13.) < .12) { vec2 pq = q - (pc + .5) * pz, hs = vec2(.5 + aH(pc + 1.) * .6, .9 + aH(pc + 2.) * 1.3);
       float sd = max(abs(pq.x) - hs.x, abs(pq.y) - hs.y); c = mix(c, c * vec3(.76, .75, .82), 1. - smoothstep(-.02, .02, sd)); c *= 1. - (1. - smoothstep(.0, .035, abs(sd))) * .3; }
