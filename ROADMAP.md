@@ -83,6 +83,10 @@ on the ground or a square: one hub could be up on a building, one down on the gr
   fire explosion, the crystal) and the HIVE look (a ~3.5 m mini-factory tube per kind: plinth, glass assembly tube with the next enemy forming inside, a
   neon BUILD RING that climbs as the spawn timer runs, a vent, the iris head; flyer magenta, wasp amber, golem green). His hive models drop in per kind:
   set `HIVE.glb = { flyer: './models/hives/....glb', ... }` (scaled to 3.5 m, foot at 0; the stand-in hides).
+- **Redesign (build 571, his: "I had it backwards -- GENERATORS per BASE, the BASE spits out the enemies, a TUBE, think Mario with the pipes"):** the
+  centre is the BASE: a spawn PIPE on the drum, the centrifuge rings + hex field its shield; enemies POP UP out of its iris (flash, puff, sparks) and fly
+  / drop off. The outer towers are its GENERATORS (spawn nothing, pump power down their conduits; one shield ring each). Kill them all = the shield
+  drops; destroy the pipe = the fire explosion + the crystal, and it never spawns again. Base kind per sector: flyer / wasp / walker.
 - **Planned (his words, Dec 2):** the beacon becomes a spinning CENTRIFUGE (nested articulated rings = a force shield, bullets whizz off; it opens when
   the hubs are dead, shoot the core, a fire explosion, take the crystal); hives as little cyberpunk mini-factory tubes, one kind per enemy; enemies
   leaning to the pink flyers (flyer shooters / bombers, walker bombers / shooters). LATER: four-legged SPIDERS that walk up walls.
