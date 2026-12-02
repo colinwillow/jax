@@ -164,7 +164,7 @@ function gravTickRound(dt, P) {
   const L0 = _gw.copy(GF.L);
   gfL(P.pos, P.pos); P.vel.applyQuaternion(_gqi.copy(GF.Qd).invert());
   const shift = _gw.subVectors(P.pos, L0);
-  { camLook.add(shift); camPos.add(shift); if (TPS.look) TPS.look.add(shift); wrCamShift(shift); }
+  { camLook.add(shift); camPos.add(shift); if (TPS.look) TPS.look.add(shift); wrCamShift(shift); GF.ccLand.add(shift); /* (build 614) the landing look's point is in this frame too (an orbit HOP re-expresses her by metres) */ }
   camera.position.copy(GF.camP).add(shift); camera.quaternion.copy(GF.camQ); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
   GF.Qv.slerp(GF.Qd, 1 - Math.exp(-GF.rc.body * dt)); GF.Qc.slerp(GF.Qd, 1 - Math.exp(-GF.rc.cam * dt)); GF.camT = 9; GF.edgeK = 0;
   GF.local = true; }
@@ -325,7 +325,7 @@ function gravCam(camPos, look, dt, P) {
   const overEdge = air && ((land && gravUp(_glp, _glu).dot(_glv.set(0, 1, 0).applyQuaternion(GF.Qd)) < .5) || GF.camT < GF.cam.time); // landing on ANOTHER face
   const want = Math.max(overEdge ? 1 : 0, (GF.edgeK || 0) * C.edge);
   GF.ccK += (want - GF.ccK) * (1 - Math.exp(-C.rate * dt)); const k = GF.ccK * GF.ccK * (3 - 2 * GF.ccK);
-  if (overEdge && land) { if (!GF.ccHas) GF.ccLand.copy(_glo); GF.ccLand.lerp(_glo, 1 - Math.exp(-6 * dt)); GF.ccHas = true; } else if (!air) GF.ccHas = false;
+  if (overEdge && land) { if (!GF.ccHas) GF.ccLand.copy(_glo); GF.ccLand.lerp(_glo, 1 - Math.exp(-6 * dt)); GF.ccHas = true; } else if (!air && GF.ccK < .02) GF.ccHas = false; /* (build 614) not on touchdown: the landing look FADES with ccK (it dropped at once: a 30-37 deg camera snap landing from an orbit hop) */
   const auto = typeof camMode === 'undefined' || camMode === 'auto';
   _glv.subVectors(camPos, look).setY(0); if (_glv.lengthSq() > 1e-4) _glv.normalize();
   camPos.y += (auto ? C.base : 0) + C.up * k; camPos.addScaledVector(_glv, C.back * k);
