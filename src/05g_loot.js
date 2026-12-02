@@ -265,7 +265,8 @@ for (const mt of [...Object.values(BLOOK.core), ...Object.values(BLOOK.tr), BLOO
 scene.add(LOOTWARM);
 // ---- the HUD: VOLTS counter (under the power count), a pickup TOAST, and the AMMO count on each gun of the rack
 const voltsEl = document.createElement('div');
-voltsEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:900 var(--bdf)/1 system-ui,sans-serif;letter-spacing:.12em;white-space:nowrap;color:#ffe066;text-shadow:0 0 5px #ffb000,0 1px 2px #000;padding:var(--bdpad);border-radius:5px;background:linear-gradient(180deg,rgba(44,34,10,.88),rgba(16,10,2,.9));border:1.5px solid rgba(255,200,60,.55);box-shadow:0 2px 6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .12s';
+voltsEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;transition:transform .12s';
+const voltsVal = hudFrame(voltsEl, 'volts', '#ffb000'); // (build 481) his VOLTS frame
 document.body.appendChild(voltsEl);
 const toastEl = document.createElement('div');
 toastEl.style.cssText = 'position:fixed;left:50%;top:58%;transform:translate(-50%,0);z-index:21;pointer-events:none;opacity:0;font:900 15px/1 system-ui,sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 0 8px currentColor,0 1px 2px #000;transition:opacity .25s,transform .25s;white-space:nowrap';
@@ -273,7 +274,7 @@ document.body.appendChild(toastEl);
 let toastT = 0;
 function lootToast(txt, c) { toastEl.textContent = txt; toastEl.style.color = '#' + new THREE.Color(c).getHexString(); toastEl.style.transition = 'none'; toastEl.style.opacity = 1; toastEl.style.transform = 'translate(-50%,0) scale(1.25)';
   void toastEl.offsetWidth; toastEl.style.transition = 'opacity .35s, transform .2s'; toastEl.style.transform = 'translate(-50%,0) scale(1)'; toastT = 1.1; }
-function voltsDraw(kick) { voltsEl.textContent = '◆ ' + LOOT.volts + ' VOLTS'; if (kick) { voltsEl.style.transform = 'translateX(-50%) scale(1.3)'; setTimeout(() => { voltsEl.style.transform = 'translateX(-50%)'; }, 110); } }
+function voltsDraw(kick) { voltsVal.textContent = LOOT.volts; if (kick) { voltsEl.style.transform = 'translateX(-50%) scale(1.3)'; setTimeout(() => { voltsEl.style.transform = 'translateX(-50%)'; }, 110); } }
 voltsDraw();
 let ammoShown = '';
 function ammoHud() { const k = AMMO.rifle + ',' + AMMO.rifle_auto + ',' + AMMO.rpg + ',' + AMMO.homing; if (k === ammoShown) return; ammoShown = k;

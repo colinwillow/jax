@@ -69,8 +69,8 @@
      phone, between them on a wide screen. The time-of-day pill is off the play HUD (OPTIONS > TIME) */
   /* (build 478, his: "I wanted it bigger on DESKTOP, and it is; it's too big on MOBILE"): the bar + badges sizes -- PHONES (default: touch / small
      screens, portrait + landscape) ~65% of build 465; a DESKTOP (a fine pointer, 900 px+) keeps 465's size exactly */
-  :root { --hpw: clamp(10px, 2.3vw, 24px); --hph: clamp(9px, 1.35vh, 14px); --hpgap: 2px; --hppad: 3px 5px; --bdf: clamp(9px, 1.3vh, 12px); --bdpad: 3px 7px 2px; --hstack: 4px; --hline: 10px; }
-  @media (pointer: fine) and (min-width: 900px) { :root { --hpw: clamp(15px, 3.6vw, 32px); --hph: clamp(13px, 2.1vh, 20px); --hpgap: 3px; --hppad: 5px 7px; --bdf: clamp(13px, 1.9vh, 17px); --bdpad: 5px 10px 4px; --hstack: 6px; --hline: 16px; } }
+  :root { --hudw: clamp(180px, 56vw, 250px); --hudsw: calc(var(--hudw) * .49); --hudvf: clamp(10px, 1.6vh, 13px); --hstack: 2px; --hline: 4px; } /* (481) his frame art: the HEALTH frame's width, the POWER / VOLTS frames' width, their numbers */
+  @media (pointer: fine) and (min-width: 900px) { :root { --hudw: clamp(300px, 27vw, 420px); --hudvf: clamp(14px, 2vh, 19px); --hstack: 4px; } }
   #hudtop { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 50px); transform: translateX(-50%); display: none; flex-direction: column; align-items: center;
     gap: var(--hstack); z-index: 20; pointer-events: none; }
   #hudline { display: flex; gap: var(--hline); align-items: center; } #hudzone { display: flex; flex-direction: column; align-items: center; gap: 4px; } #hudzone:empty { display: none; }
@@ -278,7 +278,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 486</div>
+<div id="build">BUILD 487</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -348,7 +348,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=486', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
+const V = 'v=487', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {

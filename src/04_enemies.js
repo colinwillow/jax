@@ -326,26 +326,44 @@ const hpEl = document.createElement('div'); hpEl.id = 'hp';
 // what is left. A lost chunk flashes white, cracks off its slot and FALLS (spin, gravity, fade) with a few shards; a heal pops chunks back in; every
 // hit shakes the bar; at <= HPBAR.low a red outline round the whole bar beats like a heart (paced with the low-HP heartbeat). DOM + Web Animations
 // (transform / opacity only, no filters).
-const HPBAR = { low: .3, col: [['#5dff9a', '#c9ffdd', '#1f8a4c'], ['#ffc23a', '#ffe9a8', '#a8650a'], ['#ff4a5a', '#ffc0c6', '#8e1020']], shown: -1 };
-hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:none;gap:var(--hpgap);z-index:20;pointer-events:none;padding:var(--hppad);border-radius:5px;background:linear-gradient(180deg,rgba(30,18,52,.88),rgba(8,4,18,.9));border:1.5px solid rgba(255,255,255,.28);box-shadow:0 2px 5px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)';
-const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createElement('div'); d.style.cssText = 'width:var(--hpw);height:var(--hph);border-radius:2px;transform:skewX(-14deg);border:1px solid rgba(0,0,0,.65);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -1.5px 0 rgba(0,0,0,.35)'; hpEl.appendChild(d); hpSegs.push(d); }
-const hpRing = document.createElement('div'); hpRing.style.cssText = 'position:absolute;inset:-4px;border:2px solid #ff2a44;border-radius:7px;opacity:0;pointer-events:none;box-shadow:0 0 10px #ff2a44,inset 0 0 8px rgba(255,42,68,.6)'; hpEl.appendChild(hpRing);
+const HPBAR = { low: .3, shown: -1, k: ['green', 'amber', 'red'] };
+// (build 481, his art: images/ui/hud_health.webp + hud_chunk_*.webp, cut from images/ui_src by tools/hud_art.py): the HEALTH frame (green, plus icon) sits
+// ON TOP; its window is see-through (HUDWIN.health, fractions of the frame) and holds HP.max slots, each a pre-tinted chunk image (green / amber /
+// red -- no CSS filters on the always-on HUD) whose glow bleeds under the frame. Width: var(--hudw) (index.html: phones ~65% of a desktop).
+const HUDWIN = { health: [.1826, .3627, .9151, .6655], power: [.3966, .366, .9132, .6732], volts: [.3942, .363, .9125, .6634] };
+const HUDCH = { core: [.293, .188, .801, .752] }; // the chunk's solid shape inside its (glow-padded) image
+const hudArt = n => './images/ui/' + n + '.webp?v=' + BUILD;
+hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:none;z-index:20;pointer-events:none;width:var(--hudw);aspect-ratio:720 / 139';
+const hpWin = document.createElement('div'); { const w = HUDWIN.health; hpWin.style.cssText = `position:absolute;left:${w[0] * 100}%;top:${w[1] * 100}%;width:${(w[2] - w[0]) * 100}%;height:${(w[3] - w[1]) * 100}%;display:flex;gap:3%;padding:0 1.5%;box-sizing:border-box;align-items:center`; }
+hpEl.appendChild(hpWin);
+const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createElement('div'); d.style.cssText = 'position:relative;flex:1;height:78%';
+  const im = document.createElement('img'); im.alt = ''; const c = HUDCH.core, cw = c[2] - c[0], chh = c[3] - c[1];
+  im.style.cssText = `position:absolute;left:${-c[0] / cw * 100}%;top:${-c[1] / chh * 100}%;width:${100 / cw}%;height:${100 / chh}%;pointer-events:none`; d.appendChild(im); hpWin.appendChild(d); hpSegs.push(d); }
+const hpFrame = document.createElement('img'); hpFrame.src = hudArt('hud_health'); hpFrame.alt = ''; hpFrame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; hpEl.appendChild(hpFrame);
+const hpRing = document.createElement('div'); hpRing.style.cssText = 'position:absolute;inset:6% 1% 4% 1%;border:2px solid #ff2a44;border-radius:10px;opacity:0;pointer-events:none;box-shadow:0 0 10px #ff2a44,inset 0 0 8px rgba(255,42,68,.6)'; hpEl.appendChild(hpRing);
 let hpRingA = null;
 document.body.appendChild(hpEl);
 const hpVeil = document.createElement('div'); hpVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center, rgba(255,0,40,0) 72%, rgba(255,0,40,.45) 100%);opacity:0;transition:opacity .15s'; /* (477) edge only, under the HUD */
 document.body.appendChild(hpVeil);
-function hpCol(hp) { const f = hp / HP.max; return HPBAR.col[f > .6 ? 0 : f > HPBAR.low ? 1 : 2]; }
-function hpPaint(d, c, flash) { d.style.background = flash ? 'linear-gradient(180deg,#fff,#fff)' : c ? `linear-gradient(180deg,${c[1]} 0%,${c[0]} 42%,${c[2]} 100%)` : 'linear-gradient(180deg,rgba(0,0,0,.55),rgba(40,30,60,.5))';
-  d.style.opacity = c || flash ? '1' : '.85'; }
-function hpChunkFall(d, c) { const r = d.getBoundingClientRect(); if (!r.width) return; const side = Math.random() < .5 ? -1 : 1;
-  const f = document.createElement('div'); f.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:3px;z-index:21;pointer-events:none;border:1px solid rgba(0,0,0,.65);background:linear-gradient(180deg,${c[1]},${c[0]} 42%,${c[2]})`;
+function hpCol(hp) { const f = hp / HP.max; return HPBAR.k[f > .6 ? 0 : f > HPBAR.low ? 1 : 2]; }
+function hpPaint(d, c) { const im = d.firstChild; if (c) { const src = hudArt('hud_chunk_' + c); if (im.dataset.c !== c) { im.src = src; im.dataset.c = c; } im.style.opacity = '1'; }
+  else { if (im.dataset.c !== 'green') { im.src = hudArt('hud_chunk_green'); im.dataset.c = 'green'; } im.style.opacity = '.1'; } } // an empty slot: the chunk's ghost
+function hpChunkFall(d, c) { const r = d.firstChild.getBoundingClientRect(); if (!r.width) return; const side = Math.random() < .5 ? -1 : 1;
+  const f = document.createElement('img'); f.src = hudArt('hud_chunk_' + c); f.alt = ''; f.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:21;pointer-events:none`;
   document.body.appendChild(f);
-  f.animate([{ transform: 'skewX(-14deg) translate(0,0) rotate(0)', background: '#fff', offset: 0 }, { transform: 'skewX(-14deg) translate(0,-4px) rotate(0) scale(1.15)', background: '#fff', offset: .12 },
-    { transform: `skewX(-14deg) translate(${side * 6}px,-2px) rotate(${side * 8}deg)`, offset: .25 }, { transform: `translate(${side * (18 + Math.random() * 26)}px,${70 + Math.random() * 50}px) rotate(${side * (90 + Math.random() * 140)}deg) scale(.8)`, opacity: 0 }],
+  f.animate([{ transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1, offset: 0 }, { transform: 'translate(0,-4px) rotate(0) scale(1.25)', opacity: 1, offset: .12 },
+    { transform: `translate(${side * 6}px,-2px) rotate(${side * 8}deg)`, offset: .25 }, { transform: `translate(${side * (18 + Math.random() * 26)}px,${70 + Math.random() * 50}px) rotate(${side * (90 + Math.random() * 140)}deg) scale(.8)`, opacity: 0 }],
     { duration: 820, easing: 'cubic-bezier(.45,0,.9,.55)', fill: 'forwards' }).onfinish = () => f.remove();
+  const col = c === 'green' ? '#6dff8a' : c === 'amber' ? '#ffc23a' : '#ff4a5a';
   for (let k = 0; k < 4; k++) { const s = document.createElement('div'), sz = 3 + Math.random() * 5, a = (Math.random() - .5) * Math.PI;
-    s.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:${sz}px;height:${sz}px;z-index:21;pointer-events:none;background:${k % 2 ? '#fff' : c[0]};clip-path:polygon(50% 0,100% 100%,0 70%)`;
+    s.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:${sz}px;height:${sz}px;z-index:21;pointer-events:none;background:${k % 2 ? '#fff' : col};clip-path:polygon(50% 0,100% 100%,0 70%)`;
     document.body.appendChild(s); s.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${Math.sin(a) * 40}px,${-Math.cos(a) * 26 + 40}px) rotate(${Math.random() * 400}deg)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.6,.6,1)', fill: 'forwards' }).onfinish = () => s.remove(); } }
+// POWER / VOLTS frames (his art): the frame image with the value written in his kit's style -- bold italic white, a coloured glow -- inside its window
+function hudFrame(el, kind, glow) { el.textContent = ''; const w = HUDWIN[kind];
+  const im = document.createElement('img'); im.src = hudArt('hud_' + kind); im.alt = ''; im.style.cssText = 'display:block;width:100%;height:auto;pointer-events:none';
+  const v = document.createElement('b'); v.style.cssText = `position:absolute;left:${w[0] * 100}%;top:${w[1] * 100}%;width:${(w[2] - w[0]) * 100}%;height:${(w[3] - w[1]) * 100}%;display:flex;align-items:center;justify-content:flex-end;padding-right:6%;box-sizing:border-box;`
+    + `font:900 italic var(--hudvf)/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 0 6px ${glow},0 0 2px ${glow},0 1px 2px #000;white-space:nowrap`;
+  el.appendChild(im); el.appendChild(v); el.style.position = 'relative'; el.style.width = 'var(--hudsw)'; return v; }
 function hpDraw(flash) { const P = player, hp = Math.max(0, Math.min(HP.max, Math.round(P.hp ?? HP.max))), c = hpCol(hp), was = HPBAR.shown < 0 ? hp : HPBAR.shown;
   if (hp < was) { for (let i = hp; i < was; i++) hpChunkFall(hpSegs[i], hpCol(was)); hpEl.animate([{ translate: '0 0' }, { translate: '-5px 2px' }, { translate: '4px -2px' }, { translate: '-2px 1px' }, { translate: '0 0' }], { duration: 240 }); }
   hpSegs.forEach((d, i) => hpPaint(d, i < hp ? c : null));
@@ -413,9 +431,10 @@ function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'fle
 // under the HP bar pulses, a soft chime, her glow flashes). What POWER buys is still his call -- for now it is the score the loop grows on.
 const POWER = { n: 0, motes: [], per: { fodder: 3, wasp: 2, kasa: 12, robot: 60 } };
 const powEl = document.createElement('div');
-powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:900 var(--bdf)/1 system-ui,sans-serif;letter-spacing:.12em;white-space:nowrap;color:#ff9ade;text-shadow:0 0 5px #ff2aa8,0 1px 2px #000;padding:var(--bdpad);border-radius:5px;background:linear-gradient(180deg,rgba(40,14,48,.88),rgba(12,4,20,.9));border:1.5px solid rgba(255,90,200,.6);box-shadow:0 2px 6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .12s';
+powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;transition:transform .12s';
+const powVal = hudFrame(powEl, 'power', '#ff2aa8'); // (build 481) his POWER frame
 document.body.appendChild(powEl);
-function powDraw(kick) { powEl.textContent = '⚡ POWER ' + POWER.n; if (kick) { powEl.style.transform = 'translateX(-50%) scale(1.25)'; setTimeout(() => { powEl.style.transform = 'translateX(-50%)'; }, 110); } }
+function powDraw(kick) { powVal.textContent = POWER.n; if (kick) { powEl.style.transform = 'translateX(-50%) scale(1.25)'; setTimeout(() => { powEl.style.transform = 'translateX(-50%)'; }, 110); } }
 function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill gives bigger motes)
   if (amt > 1) comboKill(p); /* (build 248) a kill feeds the COMBO (05g) */
   const n = Math.min(14, amt), each = amt / n;
