@@ -1,6 +1,6 @@
 [
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "legs_f",
   "dur": 0.583,
   "frames": 18,
@@ -63,7 +63,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "jog",
   "dur": 0.667,
   "frames": 21,
@@ -114,7 +114,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "walk",
   "dur": 1,
   "frames": 31,
@@ -177,7 +177,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "legs_b",
   "dur": 0.667,
   "frames": 21,
@@ -234,7 +234,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "legs_l",
   "dur": 0.708,
   "frames": 22,
@@ -291,7 +291,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "legs_r",
   "dur": 0.708,
   "frames": 22,
@@ -354,7 +354,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "float",
   "dur": 2.875,
   "frames": 87,
@@ -411,7 +411,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "float_back",
   "dur": 2.75,
   "frames": 84,
@@ -474,7 +474,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "float_belly",
   "dur": 2.708,
   "frames": 82,
@@ -537,7 +537,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "up_back",
   "dur": 1.917,
   "frames": 58,
@@ -606,7 +606,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "up_belly",
   "dur": 2.75,
   "frames": 84,
@@ -669,7 +669,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "roll",
   "dur": 1.208,
   "frames": 37,
@@ -732,7 +732,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "slide",
   "dur": 1.583,
   "frames": 49,
@@ -795,7 +795,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "hitback",
   "dur": 1.833,
   "frames": 56,
@@ -864,7 +864,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "hithead1",
   "dur": 1.208,
   "frames": 37,
@@ -927,7 +927,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "hithead2",
   "dur": 1.292,
   "frames": 40,
@@ -990,7 +990,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "fallroll",
   "dur": 1.583,
   "frames": 49,
@@ -1059,7 +1059,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "calm",
   "dur": 10.042,
   "frames": 302,
@@ -1122,7 +1122,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "idle2",
   "dur": 17.042,
   "frames": 512,
@@ -1173,7 +1173,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "idle",
   "dur": 2.125,
   "frames": 65,
@@ -1230,7 +1230,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_f",
   "dur": 0.542,
   "frames": 17,
@@ -1293,7 +1293,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_fl",
   "dur": 0.542,
   "frames": 17,
@@ -1350,7 +1350,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_fr",
   "dur": 0.542,
   "frames": 17,
@@ -1395,7 +1395,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_l",
   "dur": 0.542,
   "frames": 17,
@@ -1452,7 +1452,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_r",
   "dur": 0.542,
   "frames": 17,
@@ -1515,7 +1515,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_b",
   "dur": 0.542,
   "frames": 17,
@@ -1572,7 +1572,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_bl",
   "dur": 0.542,
   "frames": 17,
@@ -1629,7 +1629,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "run_br",
   "dur": 0.542,
   "frames": 17,
@@ -1680,7 +1680,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "p_idle",
   "dur": 1.375,
   "frames": 42,
@@ -1743,7 +1743,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "p_run",
   "dur": 0.542,
   "frames": 17,
@@ -1806,7 +1806,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "p_runb",
   "dur": 0.583,
   "frames": 18,
@@ -1863,7 +1863,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "p_strl",
   "dur": 0.583,
   "frames": 18,
@@ -1932,7 +1932,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "p_strr",
   "dur": 0.625,
   "frames": 20,
@@ -1983,7 +1983,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "jump",
   "dur": 0.625,
   "frames": 20,
@@ -2046,7 +2046,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "fall",
   "dur": 0.75,
   "frames": 24,
@@ -2103,7 +2103,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "flip",
   "dur": 1.125,
   "frames": 35,
@@ -2166,7 +2166,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "land",
   "dur": 0.75,
   "frames": 24,
@@ -2223,7 +2223,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "chop",
   "dur": 2.292,
   "frames": 70,
@@ -2286,7 +2286,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "sweep",
   "dur": 2.417,
   "frames": 74,
@@ -2337,7 +2337,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "throw",
   "dur": 2.25,
   "frames": 69,
@@ -2400,7 +2400,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "swap",
   "dur": 3.583,
   "frames": 108,
@@ -2457,7 +2457,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "tuck",
   "dur": 1.708,
   "frames": 52,
@@ -2526,7 +2526,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "flip_open",
   "dur": 1.708,
   "frames": 52,
@@ -2595,7 +2595,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "slam",
   "dur": 1.167,
   "frames": 36,
@@ -2664,7 +2664,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_spin",
   "dur": 1.917,
   "frames": 58,
@@ -2727,7 +2727,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_slash_1",
   "dur": 3.583,
   "frames": 108,
@@ -2790,7 +2790,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_combo3",
   "dur": 4.25,
   "frames": 129,
@@ -2853,7 +2853,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_360h",
   "dur": 3.208,
   "frames": 97,
@@ -2916,7 +2916,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_slash_3",
   "dur": 1.292,
   "frames": 40,
@@ -2973,7 +2973,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_down",
   "dur": 2.292,
   "frames": 70,
@@ -3036,7 +3036,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_jump_attack",
   "dur": 2.208,
   "frames": 67,
@@ -3099,7 +3099,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_idle",
   "dur": 2.042,
   "frames": 62,
@@ -3162,7 +3162,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_01",
   "dur": 2.25,
   "frames": 69,
@@ -3231,7 +3231,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_02",
   "dur": 1.583,
   "frames": 49,
@@ -3300,7 +3300,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_03",
   "dur": 1.417,
   "frames": 43,
@@ -3369,7 +3369,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_05",
   "dur": 1.167,
   "frames": 36,
@@ -3438,7 +3438,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "flying_kick",
   "dur": 1.542,
   "frames": 47,
@@ -3501,7 +3501,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "hurricane_kick",
   "dur": 1.875,
   "frames": 57,
@@ -3558,7 +3558,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "slide_kick",
   "dur": 1.583,
   "frames": 49,

@@ -5,7 +5,7 @@ Every new character gets the game's exact animation set, fitted to its own body 
 ## Steps for Colin
 
 1. **Upload the new hero to Mixamo.** Mixamo takes FBX / OBJ / ZIP, not GLB.
-   - For `models/cybergirl_outfit_03.glb`: from Cinema 4D, export her as **FBX (binary): the mesh + the skin + the `mixamorig` skeleton, WITHOUT `weapon_root_left/right` and their tips.** Mixamo then recognizes its own skeleton and skips the auto-rig.
+   - For `models/characters/cybergirl_outfit_03.glb`: from Cinema 4D, export her as **FBX (binary): the mesh + the skin + the `mixamorig` skeleton, WITHOUT `weapon_root_left/right` and their tips.** Mixamo then recognizes its own skeleton and skips the auto-rig.
    - The weapon joints don't need to survive the trip. The pack step puts them back from her GLB, with the orientation fix below.
    - If Mixamo still complains about the skeleton, upload the mesh alone (unbound) and let it auto-rig. The weapon fix is measured anatomically, so it re-computes on a new skeleton too.
    - Go to mixamo.com, then UPLOAD CHARACTER. Check she's the character in the viewer (the "primary" character).
@@ -36,21 +36,21 @@ Every new character gets the game's exact animation set, fitted to its own body 
 Run it again yourself:
 ```
 # needs ../retarget-anims beside this checkout; FBX input needs three's FBXLoader: npm pack three@0.180.0 && tar xzf three-0.180.0.tgz
-THREE_EXAMPLES=$PWD/package/examples/jsm node tools/mixamo/identify.mjs out.json models/cybergirl2.glb "animations/Idle (4).fbx@calm" "models/cybergirl2.glb:melee_01!m"
+THREE_EXAMPLES=$PWD/package/examples/jsm node tools/mixamo/identify.mjs out.json models/characters/cybergirl2.glb "animations/Idle (4).fbx@calm" "models/characters/cybergirl2.glb:melee_01!m"
 python3 tools/mixamo/build_motions.py
 ```
 
 ## The weapon joints (new hero, `cybergirl_outfit_03.glb`)
-The guns are authored in the ORIGINAL CYANIDE's `weapon_root_right` frame (`models/cybergirl.glb`: barrel along the joint's -X, grip at its origin). `weaponframe.mjs` expresses each file's joint in an **anatomical hand frame** (wrist → middle knuckle, the knuckle line), so rig axes and rest poses drop out. It then computes the joint transform that puts the new hero's gun where the reference holds it:
+The guns are authored in the ORIGINAL CYANIDE's `weapon_root_right` frame (`models/characters/cybergirl.glb`: barrel along the joint's -X, grip at its origin). `weaponframe.mjs` expresses each file's joint in an **anatomical hand frame** (wrist → middle knuckle, the knuckle line), so rig axes and rest poses drop out. It then computes the joint transform that puts the new hero's gun where the reference holds it:
 ```
-node tools/mixamo/weaponframe.mjs models/cybergirl.glb models/cybergirl_outfit_03.glb Right   # (and Left)
+node tools/mixamo/weaponframe.mjs models/characters/cybergirl.glb models/characters/cybergirl_outfit_03.glb Right   # (and Left)
 ```
 - **Her joints as authored:** turned **14.6°**, and 7–8 cm off the reference's hold (at reference height). In the render, the pistol is rolled about 20° and rides above the fist.
 - **The fix** is a hand-local transform, the same form as the game's `rec.wFix`, in her file's units (0.01 armature, so cm):
   - right: q `[-0.00982, 0.05544, -0.6208, 0.78195]`, p `[-0.1852, 2.5715, 0.2]`
   - left (the exact mirror): q `[-0.00982, -0.05545, 0.6208, 0.78194]`, p `[0.1852, 2.5715, 0.2]`
   - That is her joint post-multiplied by `[-0.04615, ±0.03226, ±0.11395, 0.99189]`.
-- **Proof:** `node tools/mixamo/grip.mjs out.png pose_pistol pistol models/cybergirl.glb <new.glb> '<new.glb>|q|p'` makes `evidence/grip_pistol.jpg` and `grip_rifle.jpg`.
+- **Proof:** `node tools/mixamo/grip.mjs out.png pose_pistol pistol models/characters/cybergirl.glb <new.glb> '<new.glb>|q|p'` makes `evidence/grip_pistol.jpg` and `grip_rifle.jpg`.
   - Columns: the reference, as authored, rotation-only, full fix. Rows: front, side.
   - Her C4D stance pose is carried over, and the hands are matched anatomically.
   - With the full fix, the grip sits in her fist with the barrel forward, like the reference.
@@ -61,16 +61,16 @@ node tools/mixamo/weaponframe.mjs models/cybergirl.glb models/cybergirl_outfit_0
 
 ## Step 4: into the game (`pack.sh`)
 ```
-bash tools/mixamo/pack.sh models/cybergirl_outfit_03.glb cybergirl3 ~/Downloads/hero_mixamo   # the folder mixamo_set.js filled
+bash tools/mixamo/pack.sh models/characters/cybergirl_outfit_03.glb cybergirl3 ~/Downloads/hero_mixamo   # the folder mixamo_set.js filled
 ```
-It needs `blender-addons/pipeline/setup.sh` once per container (Blender as `bpy`, gltf-transform). It takes about a minute plus one second per download. It writes `models/cybergirl3.glb` and `models/cybergirl3_poses.glb`, which are what the `cyber3` CHARS entry loads.
+It needs `blender-addons/pipeline/setup.sh` once per container (Blender as `bpy`, gltf-transform). It takes about a minute plus one second per download. It writes `models/characters/cybergirl3.glb` and `models/characters/cybergirl3_poses.glb`, which are what the `cyber3` CHARS entry loads.
 1. **Resolve** (`resolve.mjs`): maps Mixamo's file names ("Idle (1).fbx") back to their clips by the manifest's order.
 2. **Convert** (`fbx2clip.py`): turns every FBX into a clip.
 3. **Pick by pose** (`pick.mjs`): for each game clip, keeps whichever of its main download, look-alikes and slider variants matches the game's current clip, plus the window. The trims are found by data too.
 4. **Prep** (`hero_prep.py`): scales her head bone to CYANIDE's 1.517 m (mesh 0–1.77 m) and applies the scale, so the bones sit at scale 1. Under her 0.01 armature, every gun would otherwise be 100× too small.
 5. **Bake** (`blender-addons/pipeline/bake.py`):
    - every clip: a Mixamo download on her own skeleton is copied exactly;
-   - any clip without a download (the 6 non-Mixamo ones always): retargeted from the original CYANIDE (`models/cybergirl.glb`);
+   - any clip without a download (the 6 non-Mixamo ones always): retargeted from the original CYANIDE (`models/characters/cybergirl.glb`);
    - his three C4D stance poses (`graft.mjs` grafts them onto a skeleton so the bake can read them).
 6. **Weapon joints** (`weaponframe.mjs`). **If his model has weapon joints, they are KEPT exactly as he placed them** (`--keep`: carried across through the hand's anatomical frame and scaled with her). They are derived from the original CYANIDE's hold only when the model has none. The log says which path it took. Build 341 showed why: the derived hold overwrote his placement and put her pistols through her wrists. Either way, the joints' animation tracks are dropped, because the bake keys every bone and they would otherwise put the old orientation back every frame. Then WebP + Draco.
 7. **Check** (`check.mjs`):

@@ -97,8 +97,8 @@ const root = new THREE.Group(); scene.add(root);
 // ---- HER (slice 2): the real CYANIDE, loaded the way the main game loads her (src/07_player.js CHARS / loadChar): the character picked on the
 // title screen (CYANIDE or CYANIDE SUIT; anyone else plays as CYANIDE here), her own baked clips (idle, run_f, jump, fall, flip, land) with the
 // hips' horizontal drift taken out (the code moves her), and her NEON: the same glow patch as the game (mint gem lights + her pink armour).
-const HER = { cyber: { file: './models/cybergirl.glb', glow: { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 } },
-  cyber2: { file: './models/cybergirl2.glb', glow: { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 } } };
+const HER = { cyber: { file: './models/characters/cybergirl.glb', glow: { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 } },
+  cyber2: { file: './models/characters/cybergirl2.glb', glow: { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 } } };
 let herId = 'cyber'; try { const c = localStorage.getItem('jax.char'); if (HER[c]) herId = c; } catch (e) {}
 function glowPatch(m, o) { // (copied from src/01_world.js glowPatch, the cells / pulse parts left out) saturated cyan + magenta surfaces emit
   if (!m || m.userData.glowP) return; m.userData.glowP = 1; const f = v => v.toFixed(2);

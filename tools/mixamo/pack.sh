@@ -3,7 +3,7 @@
 #   bash tools/mixamo/pack.sh <hero.glb> <id> [<download folder>]
 # hero.glb: his model (mixamorig_* skeleton; weapon joints optional). id: the CHARS id -> models/<id>.glb + models/<id>_poses.glb.
 # download folder: what mixamo_set.js fetched on this hero (the .fbx files + cyanide_manifest.json). Without it -- or for any clip it
-# lacks (the 6 non-Mixamo ones always) -- the clip comes from the original CYANIDE's bake (models/cybergirl.glb), retargeted.
+# lacks (the 6 non-Mixamo ones always) -- the clip comes from the original CYANIDE's bake (models/characters/cybergirl.glb), retargeted.
 #  1 resolve the files (Mixamo's names + the manifest's order), FBX -> clips, PICK by pose against the game's clip (look-alikes, slider
 #    sweeps, the window) -- tools/mixamo/{resolve,pick}.mjs, fbx2clip.py
 #  2 prep her: decompress, an A-pose rest turned into the T (to_tpose.py), scale her head to CYANIDE's (1.517 m) and APPLY it (bones at scale 1) -- hero_prep.py
@@ -18,7 +18,7 @@ J=$(cd "$(dirname "$0")/../.." && pwd); T=$J/tools/mixamo; P=$J/../blender-addon
 HERO=$(realpath "$1"); ID=$2; DL=${3:+$(realpath "$3")}; W=$J/work/mixamo/$ID; mkdir -p $W/plain $W/clips $W/donors $W/check
 [ -n "$ID" ] || { echo "usage: pack.sh <hero.glb> <id> [<download folder>]"; exit 1; }
 cd $J; rm -f $W/prep.glb $W/baked.glb $W/poses_baked.glb $W/fixed.glb   # never reuse a stale step
-for f in "$HERO:hero" "models/cybergirl.glb:ref" "models/cybergirl_poses.glb:refposes"; do $GT copy "${f%%:*}" "$W/plain/${f##*:}.glb" >/dev/null; done
+for f in "$HERO:hero" "models/characters/cybergirl.glb:ref" "models/characters/cybergirl_poses.glb:refposes"; do $GT copy "${f%%:*}" "$W/plain/${f##*:}.glb" >/dev/null; done
 # the clips the hero set needs (cyanide_motions.json, set "hero")
 CLIPS=$(node -e "console.log(require('$T/cyanide_motions.json').filter(e=>e.set==='hero').map(e=>e.gameName).join(' '))")
 declare -A USE
@@ -29,7 +29,7 @@ if [ -n "$DL" ]; then
     const R=require('$W/resolved.json'), safe=k=>k.replace(/[^A-Za-z0-9_.=,-]+/g,'_');
     require('fs').writeFileSync('$W/jobs_all.json', JSON.stringify(Object.entries(R).filter(([k,r])=>!r.skin).map(([k,r])=>({in:r.path,out:'$W/clips/'+safe(k)+'.glb'}))));"
   $PY $T/fbx2clip.py -- $W/jobs_all.json 2>&1 | grep -E "^CLIPS|FAILED"
-  node $T/pick.mjs $W/resolved.json $W/clips models/cybergirl.glb $W/picks.json
+  node $T/pick.mjs $W/resolved.json $W/clips models/characters/cybergirl.glb $W/picks.json
   node -e "
     const R=require('$W/resolved.json'), K=require('$W/picks.json'), jobs=[];
     for (const [g,p] of Object.entries(K)) { if (!p.best || p.best.err > 60) continue; const r=R[p.best.key];
@@ -61,7 +61,7 @@ echo "== 4. weapon joints + compress"
 if node -e "const b=require('fs').readFileSync('$W/plain/hero.glb'),L=b.readUInt32LE(12);process.exit(JSON.parse(b.slice(20,20+L)).nodes.some(n=>/weapon_root_right$/.test(n.name||''))?0:1)"; then
   WREF=$W/plain/hero.glb; WMODE=--keep; echo "   weapon joints: KEEPING his (from $(basename "$HERO"), scaled with her)"
 else
-  WREF=models/cybergirl.glb; WMODE=; echo "   weapon joints: his model has none -> DERIVED from the original CYANIDE's hold"
+  WREF=models/characters/cybergirl.glb; WMODE=; echo "   weapon joints: his model has none -> DERIVED from the original CYANIDE's hold"
 fi
 node $T/weaponframe.mjs $WREF $W/baked.glb $WMODE --write $W/fixed.glb | grep -E "^(KEEP|set|wrote)"
 node $T/graft.mjs slim $W/poses_baked.glb $W/poses_slim.glb >/dev/null

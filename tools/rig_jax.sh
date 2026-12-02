@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuild models/jax.glb from his ARP export (jax_outfit_01_rigged_ARP.glb): finger names to ARP's c_ form + scale to 1.75 m
+# Rebuild models/characters/jax.glb from his ARP export (jax_outfit_01_rigged_ARP.glb): finger names to ARP's c_ form + scale to 1.75 m
 # (tools/arp_prep.py) -> bake the same 16 library clips as the Gillie suit (pipeline/bake.py renames bones to Mixamo) ->
 # WebP textures + Draco mesh (gltf-transform). Needs blender-addons/pipeline/setup.sh once per container, and the donor GLBs
 # that tools/rig_gillie.sh makes in work/donors.
@@ -13,4 +13,4 @@ CLIPS="idle:Rifle_Aiming_Idle_1 run_f:Run_Forward run_fl:Run_Forward_Left run_fr
  legs_f:Standard_Run legs_b:Running_Backward legs_l:Left_Strafe legs_r:Right_Strafe float:Floating throw:Throw calm:Neutral_Idle swap:Grab_Rifle_From_Behind_Shoulder up_back:Getting_Up_2 up_belly:Getting_Up_3"
 args=""; for pair in $CLIPS; do a=${pair%%:*}; s=${pair#*:}; args="$args --donor donors/$s.glb *:$a"; done
 /home/user/arp/bl/bin/python $P/bake.py jax_rig.glb jax_baked.glb $args
-$GT webp jax_baked.glb t1.glb --quality 88 && $GT draco t1.glb $J/models/jax.glb
+$GT webp jax_baked.glb t1.glb --quality 88 && $GT draco t1.glb $J/models/characters/jax.glb

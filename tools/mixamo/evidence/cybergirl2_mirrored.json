@@ -1,6 +1,6 @@
 [
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "tuck!m",
   "dur": 1.708,
   "frames": 52,
@@ -69,7 +69,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "flip_open!m",
   "dur": 1.708,
   "frames": 52,
@@ -138,7 +138,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "slam!m",
   "dur": 1.167,
   "frames": 36,
@@ -207,7 +207,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_spin!m",
   "dur": 1.917,
   "frames": 58,
@@ -276,7 +276,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "katana_idle!m",
   "dur": 2.042,
   "frames": 62,
@@ -345,7 +345,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_01!m",
   "dur": 2.25,
   "frames": 69,
@@ -414,7 +414,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_02!m",
   "dur": 1.583,
   "frames": 49,
@@ -483,7 +483,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_03!m",
   "dur": 1.417,
   "frames": 43,
@@ -552,7 +552,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "melee_05!m",
   "dur": 1.167,
   "frames": 36,
@@ -621,7 +621,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "flying_kick!m",
   "dur": 1.542,
   "frames": 47,
@@ -690,7 +690,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "hurricane_kick!m",
   "dur": 1.875,
   "frames": 57,
@@ -759,7 +759,7 @@
   ]
  },
  {
-  "file": "models/cybergirl2.glb",
+  "file": "models/characters/cybergirl2.glb",
   "clip": "slide_kick!m",
   "dur": 1.583,
   "frames": 49,

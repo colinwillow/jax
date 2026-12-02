@@ -1,11 +1,11 @@
 #!/bin/bash
-# Rebuild models/cybergirl.glb from his Mixamo-rigged GLB (models/cyber_girl.glb) + his Mixamo clips fitted to her body (animations/*.fbx):
+# Rebuild models/characters/cybergirl.glb from his Mixamo-rigged GLB (models/characters/cyber_girl.glb) + his Mixamo clips fitted to her body (animations/*.fbx):
 #   decompress -> tools/cg2_prep.py (dummy out, 1.75 m, weapon bones, RIBBON chains) -> each FBX to a donor GLB (tools/fbx2donor.py)
 #   -> pipeline/bake.py: HER clips for locomotion / air / knockdown / hits / slide / idles, HER rifle pack for the RPG upper body, the Y Bot library for what she lacks (pickaxe, throw, swap, flip, jump) -> WebP + Draco. Clip roles measured with tools/floatscan.py (which Floating is which, which get-up).
 set -e
 J=$(cd "$(dirname "$0")/.." && pwd); P=$J/../blender-addons/pipeline; W=$J/work; GT=/home/user/arp/gt/node_modules/.bin/gltf-transform; PY=/home/user/arp/bl/bin/python
 mkdir -p $W/cg2/don; cd $W
-$GT copy $J/models/cyber_girl.glb cg2/plain.glb
+$GT copy $J/models/characters/cyber_girl.glb cg2/plain.glb
 $PY $J/tools/cg2_prep.py -- cg2/plain.glb cg2/rig.glb
 for f in $J/animations/*.fbx; do b=$(basename "$f" .fbx | tr ' ()' '___' | sed 's/__*/_/g;s/_$//'); $PY $J/tools/fbx2donor.py -- "$f" "cg2/don/$b.glb"; done
 HER="legs_f:Fast_Run_2 jog:Running_1 walk:Walking_7 legs_b:Running_Backward_2 legs_l:Left_Strafe_2 legs_r:Right_Strafe_2 float:Floating_3
@@ -33,4 +33,4 @@ args="$args --donor cg2/heroine.glb tuck:tuck flip_pose:flip_open weapon_melee_f
 # (KATANA.orig) + the unarmed pool (CLIPS.fist) + the air kicks, off the same heroine
 for c in katana_spin katana_slash_1 katana_combo3 katana_360h katana_slash_3 katana_down katana_jump_attack katana_idle melee_01 melee_02 melee_03 melee_05 flying_kick hurricane_kick slide_kick; do args="$args --donor cg2/heroine.glb $c:$c"; done # + Korajin's AIR SLAM overhead (his weapon_melee_finish)
 $PY $P/bake.py cg2/rig.glb cg2/baked.glb $args
-$GT webp cg2/baked.glb cg2/t1.glb --quality 88 && $GT draco cg2/t1.glb $J/models/cybergirl.glb
+$GT webp cg2/baked.glb cg2/t1.glb --quality 88 && $GT draco cg2/t1.glb $J/models/characters/cybergirl.glb

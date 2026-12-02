@@ -11,7 +11,7 @@ Twin-stick rocket sandbox. Three.js r180, native ES modules, no build step: open
 Keyboard: WASD move, mouse aims, click fires, right-click / F pickaxe, 1 / 2 / E weapon, Space jump, Shift roll, R rebuild. REBUILD button top-right.
 
 ## Characters
-Character select on start (◀ ▶, PLAY; remembers the last pick). JAX (`models/jax.glb`, his ARP rig, `tools/rig_jax.sh`) and the
+Character select on start (◀ ▶, PLAY; remembers the last pick). JAX (`models/characters/jax.glb`, his ARP rig, `tools/rig_jax.sh`) and the
 GILLIE suit (`tools/rig_gillie.sh`). Every character carries the same 16 clips baked from the retarget-anims library, Mixamo bone
 names, WebP textures + Draco (vendor/draco).
 
@@ -37,7 +37,7 @@ runs the result from a blob URL -- no build step. **Order matters**: a `const`/`
 - Parallel workers: one lane per part where possible; a change that must touch another lane's part is kept small and named in the commit.
 
 ## What's in it
-- `models/gillie.glb` -- the Gillie suit, Auto-Rig Pro (Smart + AI landmarks, voxel bind), bones renamed to Mixamo, 14 clips
+- `models/characters/gillie.glb` -- the Gillie suit, Auto-Rig Pro (Smart + AI landmarks, voxel bind), bones renamed to Mixamo, 14 clips
   baked from the retarget-anims library: idle, 8-way rifle run (strafe blend round the aim), jump, fall, flip, roll, land.
   Rebuild with `tools/rig_gillie.sh`.
 - Voxel playground (0.5 m cells): brick house, concrete tower, walls, crates, stone arch, office block, keep, pillars.

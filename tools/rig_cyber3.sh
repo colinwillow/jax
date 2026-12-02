@@ -1,11 +1,11 @@
 #!/bin/bash
-# (build 143) Her SUIT version (his models/cyber_girl_outfit_02.glb: "the same girl with more of a suit on") -- NOT Mixamo-rigged, so first
+# (build 143) Her SUIT version (his models/characters/cyber_girl_outfit_02.glb: "the same girl with more of a suit on") -- NOT Mixamo-rigged, so first
 # AUTO-RIG PRO (blender-addons/pipeline: orient.py 0 -> run_rig.sh -> arp2mix.py -> handrig.py: the finger AI found no fingers in the
-# gloves, so mitt + thumb chains), then the SAME prep + clip bake as tools/rig_cyber2.sh (same donors) -> models/cybergirl2.glb.
+# gloves, so mitt + thumb chains), then the SAME prep + clip bake as tools/rig_cyber2.sh (same donors) -> models/characters/cybergirl2.glb.
 set -e
 J=$(cd "$(dirname "$0")/.." && pwd); P=$J/../blender-addons/pipeline; W=$J/work; GT=/home/user/arp/gt/node_modules/.bin/gltf-transform; PY=/home/user/arp/bl/bin/python
 mkdir -p $W/cg3/r; cd $W
-blender -b --factory-startup --python $P/orient.py -- $J/models/cyber_girl_outfit_02.glb cg3/in.glb 0 | grep ORIENT
+blender -b --factory-startup --python $P/orient.py -- $J/models/characters/cyber_girl_outfit_02.glb cg3/in.glb 0 | grep ORIENT
 $P/run_rig.sh cg3/in.glb cg3/r/rig
 blender -b --factory-startup --python $P/arp2mix.py -- cg3/r/rig.glb cg3/r/mix.glb | grep ARP2MIX
 blender -b --factory-startup --python $P/handrig.py -- cg3/r/mix.glb cg3/r/hands.glb | grep -E '^HAND' || true
@@ -36,4 +36,4 @@ args="$args --donor cg2/heroine.glb tuck:tuck flip_pose:flip_open weapon_melee_f
 # (KATANA.orig) + the unarmed pool (CLIPS.fist) + the air kicks, off the same heroine
 for c in katana_spin katana_slash_1 katana_combo3 katana_360h katana_slash_3 katana_down katana_jump_attack katana_idle melee_01 melee_02 melee_03 melee_05 flying_kick hurricane_kick slide_kick; do args="$args --donor cg2/heroine.glb $c:$c"; done # + Korajin's AIR SLAM overhead (his weapon_melee_finish)
 $PY $P/bake.py cg3/rig.glb cg3/baked.glb $args
-$GT webp cg3/baked.glb cg3/t1.glb --quality 88 && $GT draco cg3/t1.glb $J/models/cybergirl2.glb
+$GT webp cg3/baked.glb cg3/t1.glb --quality 88 && $GT draco cg3/t1.glb $J/models/characters/cybergirl2.glb

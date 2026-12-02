@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuild models/cybergirl.glb from his ARP .blend (Blender 5.0): tools/cg_convert.py (bpy 5.x: twist weights folded, ribbon chains, a clean
+# Rebuild models/characters/cybergirl.glb from his ARP .blend (Blender 5.0): tools/cg_convert.py (bpy 5.x: twist weights folded, ribbon chains, a clean
 # body hierarchy, root.x turned up) -> tools/arp_prep.py (finger names, 1.75 m, weapon bones) -> pipeline/bake.py (the shared 26 clips) -> Draco.
 # NOTE: the .blend's texture is NOT packed (it points at his Downloads); once the texture is in the repo, pack / apply it before the export.
 set -e
@@ -13,4 +13,4 @@ CLIPS="idle:Rifle_Aiming_Idle_1 run_f:Run_Forward run_fl:Run_Forward_Left run_fr
  swap:Grab_Rifle_From_Behind_Shoulder up_back:Getting_Up_2 up_belly:Getting_Up_3"
 args=""; for pair in $CLIPS; do a=${pair%%:*}; s=${pair#*:}; args="$args --donor donors/$s.glb *:$a"; done
 /home/user/arp/bl/bin/python $P/bake.py cg_rig.glb cg_baked.glb $args
-/home/user/arp/gt/node_modules/.bin/gltf-transform draco cg_baked.glb $J/models/cybergirl.glb
+/home/user/arp/gt/node_modules/.bin/gltf-transform draco cg_baked.glb $J/models/characters/cybergirl.glb

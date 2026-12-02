@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuild models/gillie.glb from gillie_suit.glb: scale to 1.75 m -> Auto-Rig Pro (Smart + AI, voxel bind) -> bake
+# Rebuild models/characters/gillie.glb from gillie_suit.glb: scale to 1.75 m -> Auto-Rig Pro (Smart + AI, voxel bind) -> bake
 # library clips (retarget-anims, Mixamo on Y Bot) with blender-addons/pipeline/bake.py (rest-corrected FK + foot pass).
 # Needs: bash blender-addons/pipeline/setup.sh once per container; retarget-anims + blender-addons cloned beside jax.
 set -e
@@ -23,7 +23,7 @@ for pair in $CLIPS; do a=${pair%%:*}; s=${pair#*:}
   (cd /home/user/arp/gt && node skinify.mjs $LIB/$s.glb $W/donors/$s.glb)   # library clips have no skin: add a stub so Blender makes an armature
   args="$args --donor donors/$s.glb *:$a"; done
 /home/user/arp/bl/bin/python $P/bake.py gillie_rig.glb gillie.glb $args
-cp gillie.glb $J/models/gillie.glb
+cp gillie.glb $J/models/characters/gillie.glb
 # compress like every character: WebP textures + Draco (the game loads with DRACOLoader)
 GT=/home/user/arp/gt/node_modules/.bin/gltf-transform
-$GT webp gillie.glb t1.glb --quality 88 && $GT draco t1.glb $J/models/gillie.glb
+$GT webp gillie.glb t1.glb --quality 88 && $GT draco t1.glb $J/models/characters/gillie.glb

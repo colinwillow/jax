@@ -1,6 +1,6 @@
 [
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "idle",
   "dur": 3.125,
   "frames": 95,
@@ -38,7 +38,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_f",
   "dur": 0.542,
   "frames": 17,
@@ -76,7 +76,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_fl",
   "dur": 0.542,
   "frames": 17,
@@ -114,7 +114,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_fr",
   "dur": 0.542,
   "frames": 17,
@@ -152,7 +152,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_l",
   "dur": 0.542,
   "frames": 17,
@@ -190,7 +190,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_r",
   "dur": 0.542,
   "frames": 17,
@@ -228,7 +228,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_b",
   "dur": 0.542,
   "frames": 17,
@@ -266,7 +266,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_bl",
   "dur": 0.542,
   "frames": 17,
@@ -304,7 +304,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "run_br",
   "dur": 0.542,
   "frames": 17,
@@ -342,7 +342,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "jump",
   "dur": 0.625,
   "frames": 20,
@@ -380,7 +380,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "fall",
   "dur": 0.75,
   "frames": 24,
@@ -418,7 +418,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "flip",
   "dur": 1.125,
   "frames": 35,
@@ -456,7 +456,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "roll",
   "dur": 2.083,
   "frames": 63,
@@ -494,7 +494,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "land",
   "dur": 0.75,
   "frames": 24,
@@ -532,7 +532,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "chop",
   "dur": 2.292,
   "frames": 70,
@@ -570,7 +570,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "sweep",
   "dur": 2.417,
   "frames": 74,
@@ -608,7 +608,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "legs_f",
   "dur": 0.75,
   "frames": 24,
@@ -646,7 +646,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "legs_b",
   "dur": 0.667,
   "frames": 21,
@@ -684,7 +684,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "legs_l",
   "dur": 0.708,
   "frames": 22,
@@ -722,7 +722,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "legs_r",
   "dur": 0.708,
   "frames": 22,
@@ -760,7 +760,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "float",
   "dur": 3.625,
   "frames": 110,
@@ -798,7 +798,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "throw",
   "dur": 2.25,
   "frames": 69,
@@ -836,7 +836,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "calm",
   "dur": 8.792,
   "frames": 265,
@@ -874,7 +874,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "swap",
   "dur": 3.583,
   "frames": 108,
@@ -912,7 +912,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "up_back",
   "dur": 8.375,
   "frames": 252,
@@ -950,7 +950,7 @@
   ]
  },
  {
-  "file": "/jax/models/jax.glb",
+  "file": "/jax/models/characters/jax.glb",
   "clip": "up_belly",
   "dur": 8.625,
   "frames": 260,

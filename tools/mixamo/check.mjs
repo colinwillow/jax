@@ -16,7 +16,7 @@ try {
   p.on('pageerror', e => console.log('ERR', e.message));
   await p.goto('http://127.0.0.1:8769/' + path.basename(jax) + '/tools/mixamo/identify.html'); await p.waitForFunction(() => window.ready);
   // (1) by pose, against the original
-  const ref = path.join(jax, 'models/cybergirl.glb');
+  const ref = path.join(jax, 'models/characters/cybergirl.glb');
   const r1 = await p.evaluate(j => window.pick(j), M.map(g => ({ game: g, ref: { url: f_(ref), clip: g }, cands: [{ key: g, url: f_(hero), clip: g }] })));
   const bad = r1.filter(r => !r.best || r.best.err > 20);
   console.log('(1) clips vs the original CYANIDE, pose error (deg-ish; a Mixamo fit to another body runs ~8-15):');
@@ -30,7 +30,7 @@ try {
   if (flat.length) console.log('     LOST THE HOP / DIP: ' + flat.map(([k, v]) => k + ' ' + v.hop + ' (orig ' + rtO[k].hop + ')').join(', '));
   // (2) the arms
   const cN = await p.evaluate(([u, c]) => window.clearance(u, c), [f_(hero), ARMS]);
-  const cO = await p.evaluate(([u, c]) => window.clearance(u, c), [f_(path.join(jax, 'models/cybergirl2.glb')), ARMS]);
+  const cO = await p.evaluate(([u, c]) => window.clearance(u, c), [f_(path.join(jax, 'models/characters/cybergirl2.glb')), ARMS]);
   console.log('(2) arms vs torso: min clearance cm (frames inside %)  NEW | current suit       (arm radius new ' + cN.armRadiusCm.R + ' cm, suit ' + cO.armRadiusCm.R + ')');
   for (const c of ARMS) { const a = cN.clips[c], o = cO.clips[c]; if (!a) continue;
     console.log('    ' + c.padEnd(12) + String(a.minCm).padStart(6) + ' (' + a.insidePct + '%)' + (a.insidePct > 10 ? ' <-- ' + a.worst.side + ' arm at ' + a.worst.t + ' s' : '').padEnd(24) + ' | ' + (o ? o.minCm + ' (' + o.insidePct + '%)' : '-')); }
@@ -38,8 +38,8 @@ try {
   // (3) grip renders in her own stance poses
   await p.goto('http://127.0.0.1:8769/' + path.basename(jax) + '/tools/mixamo/grip.html'); await p.waitForFunction(() => window.ready);
   for (const [pose, gun] of [['pose_pistol', 'pistol'], ['pose_rifle', 'rifle'], ['pose_rpg', 'rpg']]) {
-    const url = await p.evaluate(a => window.run(a), { ref: '../../models/cybergirl.glb', poses: '../../models/cybergirl_poses.glb', pose, gun,
-      chars: [{ file: '../../models/cybergirl.glb' }, { file: f_(hero), own: f_(poses) }] });
+    const url = await p.evaluate(a => window.run(a), { ref: '../../models/characters/cybergirl.glb', poses: '../../models/characters/cybergirl_poses.glb', pose, gun,
+      chars: [{ file: '../../models/characters/cybergirl.glb' }, { file: f_(hero), own: f_(poses) }] });
     fs.writeFileSync(path.join(outDir, 'grip_' + gun + '.png'), Buffer.from(url.split(',')[1], 'base64'));
   }
   console.log('(3) grip renders:', outDir + '/grip_{pistol,rifle,rpg}.png (left: the original CYANIDE, right: the new hero in her own baked pose)');

@@ -10,6 +10,6 @@ try {
   p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() === 'error' && console.log('console', m.text()));
   await p.goto('http://127.0.0.1:8767/tools/mixamo/grip.html'); await p.waitForFunction(() => window.ready);
   const chars = cs.map(s => { const [f, q, pp] = s.split('|'); return { file: '../../' + f, wFix: q ? { q: q.split(',').map(Number), p: pp.split(',').map(Number) } : null }; });
-  const url = await p.evaluate(a => window.run(a), { ref: '../../models/cybergirl.glb', poses: '../../models/cybergirl_poses.glb', chars, pose, gun });
+  const url = await p.evaluate(a => window.run(a), { ref: '../../models/characters/cybergirl.glb', poses: '../../models/characters/cybergirl_poses.glb', chars, pose, gun });
   fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64')); console.log('wrote', out); await b.close();
 } finally { srv.kill(); }
