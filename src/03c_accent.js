@@ -22,7 +22,7 @@ const ACCENT = {
   /* props + pads: sparse, mostly paint */
   prop:  { d: .55, s: .6, g: .12, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0x3fe6ff, obj: 1 },
   crate: { d: .5, s: .6, g: .15, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0x3fe6ff },   /* instanced cells: world space, or every crate would wear the same splat */
-  /* (build 471) the GROUND, very sparse: the odd faded paint daub, chevron or stencilled number on the floor, and a rare glowing floor ring / panel light */
+  /* (build 472) the GROUND, very sparse: the odd faded paint daub, chevron or stencilled number on the floor, and a rare glowing floor ring / panel light */
   ground: { d: .14, s: 2.4, g: .3, p: .35, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xd7c8ff], gc: 0x3fe6ff, gk: .7 },
   walk:   { d: .14, s: 1.6, g: .2, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0xff52c8, gk: .7 },
   pad:   { d: .6, s: .8, g: .3, p: .4, cols: [0xf5b6d2, 0x8fe9ff, 0xff4fae, 0xffc45e], gc: 0x3fe6ff, obj: 1 },
