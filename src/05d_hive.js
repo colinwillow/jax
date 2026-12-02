@@ -174,7 +174,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   else if (H.st === 'open') { H.st_t += dt; open = Math.min(1, H.st_t / HIVE.open);
     if (H.st_t >= HIVE.open) { const e = netGuest() ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = H.cdMax = rand(...HIVE.cd); H.flashT = .18;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2.5 });
-      puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffd0f0, 0xff3ab0, true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = H.cdMax = 1.5; } }
+      puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffffff, parseInt((HIVE_COLORS[H.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = H.cdMax = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }
   for (const h of H.petals) h.rotation.x = -open * 1.15;
   // the neon breathes; a hit / a spawn flashes it
@@ -477,6 +477,7 @@ function hiveCoreBar(S) { let el = HIVE.coreEl; const show = (S.bst === 'exposed
     el.innerHTML = 'POWER CORE<div style="margin-top:4px;width:180px;height:8px;border-radius:4px;background:rgba(0,0,0,.55);box-shadow:0 0 6px #20e0c8;overflow:hidden"><div style="height:100%;width:100%;background:linear-gradient(90deg,#ff3ab0,#36f4ff);transition:width .12s"></div></div>'; document.body.appendChild(el); }
   if (show) HIVE.coreBarS = S; else if (HIVE.coreBarS !== S) return; else HIVE.coreBarS = null;
   el.style.display = show ? 'block' : 'none'; if (!show) return; const fb = S.style === 'flyerbase', f = fb ? S.thr.reduce((a, T) => a + Math.max(0, T.alive ? T.hp : 0), 0) / (HFB.hp * HFB.n) : S.coreHp / HIVE.coreHp;
+  { const hx = (HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex; const bar = el.firstElementChild.firstElementChild; bar.style.background = 'linear-gradient(90deg,' + hx + ',#fff)'; el.style.color = hx; el.style.textShadow = '0 0 6px ' + hx + ',0 1px 2px #000'; }
   el.firstChild.textContent = fb ? 'THRUSTERS ' + S.thr.filter(T => T.alive).length + ' / ' + HFB.n : 'POWER CORE'; el.firstElementChild.firstElementChild.style.width = Math.max(0, f * 100) + '%'; }
 
 // (build 571) THE BASE SPAWNS (his: "the enemies need to come out of something -- there's a number of GENERATORS per BASE, and the BASE is what spits out
@@ -492,7 +493,7 @@ function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'fl
       const e = netGuest() ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) });
       S.sp = 'close'; S.spT = 0; S.cd = e || netGuest() ? rand(...HIVE.baseCd) : 1.5; S.coreFlash = .15;
       for (let q = 0; q < 22; q++) spark(S.mouth, new THREE.Vector3(rand(-3, 3), rand(3, 9), rand(-3, 3)), rand(.3, .6), rand(.3, .55), 8 + Math.floor(rand(0, 4)), S.KV.rgb, { drag: 2.5 });
-      for (let q = 0; q < 6; q++) puff(S.mouth, new THREE.Vector3(rand(-1.5, 1.5), rand(2, 5), rand(-1.5, 1.5)), rand(.5, .8), .4, 1.6, 0xffe0f4, 0xff3ab0, true, .8, 2);
+      for (let q = 0; q < 6; q++) puff(S.mouth, new THREE.Vector3(rand(-1.5, 1.5), rand(2, 5), rand(-1.5, 1.5)), rand(.5, .8), .4, 1.6, 0xffffff, parseInt((HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2);
       sfxSet('pop', .55, .9, 1.1); sfxSet('whoosh', .35, 1.2, 1.4); if (S.c.distanceTo(P.pos) < 25) shake = Math.max(shake, .08); } }
   else if (S.sp === 'close') { open = 1 - Math.min(1, S.spT / .6); if (S.spT > .6) S.sp = 'idle'; }
   for (const h of S.iris) h.rotation.x = -open * 1.25; }
@@ -736,3 +737,22 @@ function hiveShatter(m, from, k = 1) { if (!m) return; m.updateWorldMatrix(true,
   if (glass) { for (let q = 0; q < 14; q++) spark(new THREE.Vector3(ctr.x + rand(-sz.x, sz.x) * .4, ctr.y + rand(-sz.y, sz.y) * .4, ctr.z + rand(-sz.z, sz.z) * .4), new THREE.Vector3(push.x + rand(-4, 4), push.y + rand(0, 4), push.z + rand(-4, 4)), rand(.4, .8), rand(.2, .4), 8 + Math.floor(rand(0, 4)), [2, 1.4, 2.2], { drag: 2, rise: -9 }); sfxSet('imp_glass', .35, .9, 1.1); } /* glass: SHARDS */
   if (big && typeof chunkSpawn === 'function') chunkSpawn(_hsB.min.clone(), _hsB.max.clone(), col, push, vol > 1.5 ? 8 : vol > .5 ? 6 : 4, .85);
   for (let q = 0, n = big ? 4 : 3; q < n; q++) spawnDebris(ctr.x + rand(-sz.x, sz.x) * .4, ctr.y + rand(-sz.y, sz.y) * .4, ctr.z + rand(-sz.z, sz.z) * .4, push.x * rand(.6, 1.4) + rand(-2, 2), push.y + rand(0, 3), push.z * rand(.6, 1.4) + rand(-2, 2), col, rand(.1, .22), rand(2.5, 4.5), 10); }
+// ================================================================ ONE KIND = ONE COLOUR (build 590; his: "we should be COLOUR COORDINATING things: wasps -- make them
+// YELLOW, and their base yellow"). The table every system reads (bases, generators, conduits, rings, spawn flashes, the bars, the minimap markers):
+// HIVE_COLORS[kind] = { hex: '#rrggbb' (CSS / the map), rgb: [r, g, b] (HDR, for the spark sheet), neon: the shared neon material }.
+const HIVE_COLORS = { flyer: { hex: '#ff3ab0', rgb: [2.6, .6, 1.9] }, wasp: { hex: '#ffe02a', rgb: [2.6, 2.3, .3] }, golem: { hex: '#3aff7a', rgb: [.6, 2.4, 1] } };
+HIVE_COLORS.walker = HIVE_COLORS.golem;
+HVK.wasp.neon.color.setRGB(3.0, 2.6, .25); HVK.wasp.rgb = HIVE_COLORS.wasp.rgb; HVK.wasp.glassM.color.setRGB(1, .88, .12);
+for (const k of ['flyer', 'wasp', 'golem']) HIVE_COLORS[k].neon = HVK[k].neon;
+window.HIVE_COLORS = HIVE_COLORS;
+// THE WASP MODEL, YELLOW: his GLB keeps its shapes, shading and darks; every SATURATED colour on it (the red-orange shell, the pink + cyan accents) is
+// turned to the wasp yellow at the same saturation + brightness, and its bright accents glow yellow (the cyan / magenta glow keys no longer match).
+function waspYellow(m) { if (!m || m.userData.waspY) return; m.userData.waspY = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float wyA = 0.; { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-4);
+        wyA = smoothstep(.16, .32, sat); vec3 y = vec3(1., .8, .05); vec3 yc = mix(vec3(mx), y * mx * 1.1, min(1., sat * 1.7)); diffuseColor.rgb = mix(c, yc, wyA); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float em = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)); totalEmissiveRadiance = vec3(1., .8, .1) * em; /* its painted emissive (the pink specks) glows yellow */
+        float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); totalEmissiveRadiance += vec3(1., .8, .1) * wyA * smoothstep(.55, .85, l) * 1.4; }`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|waspY'; }; m.needsUpdate = true; }
