@@ -23,9 +23,9 @@
 const HIVE = { hubHp: 24, cap: 2, cd: [4.5, 7.5], first: 2.5, open: .55, wake: 42, sleep: 110, pulses: 5, pulseV: 7, portY: 2.6, beaconR: 3.2,
   power: { hub: 20, crystal: 120 }, burst: 1.8, take: 1.9,
   sectors: [{ id: 'sb', sb: 1, beacon: [30, 0, -38], hubs: [
-    { p: [30, 0, -24], kind: 'flyer' },             // N: on the ground
+    { p: [30, 0, -24], kind: 'golem' },             // N: on the ground (golems walk out)
     { p: [44, 7, -38], kind: 'flyer', out: 3.8 },   // E: up on a rooftop (the sandbox tower, 7 m)
-    { p: [30, 3, -52], kind: 'flyer', out: 2.4 },   // S: on a raised platform (3 m, a step up to it)
+    { p: [30, 3, -52], kind: 'wasp', out: 2.4 },    // S: on a raised platform (3 m, a step up to it)
     { p: [16, 4.5, -38], kind: 'flyer', out: 1.8 }, // W: on a ledge on a pillar (4.5 m)
   ] }],
   mem: {}, live: [] };
@@ -57,47 +57,72 @@ const HVM = {
   gem: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.4, 4), toneMapped: false }),
   gemShell: new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, .9, 1.4), toneMapped: false, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending }),
 };
+// ---- A HIVE (build 561; his: "a hive is a little cyberpunk robot MINI-FACTORY, a tube thing the bomb guys come out of. Not massive. Each is specific to
+// its enemy kind"). Stand-in (shared materials, per-KIND neon + glass tint; his GLBs drop in by HIVE.glb[kind]): an octagon PLINTH on four clamps, a
+// glass ASSEMBLY TUBE (ribs, three rails) with the next enemy FORMING inside (it grows + spins as the build progresses), a BUILD RING of neon that
+// climbs the tube as the spawn timer runs (the tell: when it reaches the top, the head opens), a side VENT with a feed pipe, and the HEAD: a cap,
+// a collar, the glowing EYE under a four-petal IRIS that opens with a flash and launches the enemy. ~3.5 m tall. Hit = the neon flashes white.
+const HUB_H = 3.5, HUB_R = .9, HUB_TOP = 3.3;
 const HVG = {
-  hubBase: new THREE.CylinderGeometry(1.05, 1.25, .7, 8).translate(0, .35, 0),
-  hubBody: new THREE.CylinderGeometry(.62, .8, 1.5, 8).translate(0, 1.45, 0),
-  hubBand: new THREE.CylinderGeometry(.84, .84, .12, 8, 1, true),
-  hubFin: new THREE.BoxGeometry(.14, 1.7, .55).translate(0, 1.3, 0),
-  hubCollar: new THREE.TorusGeometry(.62, .1, 6, 16).rotateX(Math.PI / 2),
-  petal: new THREE.BoxGeometry(.5, .1, .62).translate(0, 0, .31),
-  eye: new THREE.CylinderGeometry(.34, .34, .06, 12),
+  hubBase: new THREE.CylinderGeometry(1.0, 1.2, .7, 8).translate(0, .35, 0), clamp: new THREE.BoxGeometry(.42, .5, .62).translate(0, .25, 0),
+  tube: new THREE.CylinderGeometry(.6, .6, 2.3, 14, 1, true).translate(0, 1.85, 0), rib: new THREE.TorusGeometry(.65, .07, 5, 16).rotateX(Math.PI / 2),
+  rail: new THREE.BoxGeometry(.1, 2.3, .1).translate(0, 1.85, 0), vent: new THREE.BoxGeometry(.5, .9, .55).translate(0, .45, 0), ventLine: new THREE.BoxGeometry(.06, .7, .57).translate(0, .45, 0),
+  pipe: new THREE.CylinderGeometry(.09, .09, .55, 6).rotateZ(Math.PI / 2), cap: new THREE.CylinderGeometry(.82, .72, .3, 10).translate(0, 3.12, 0),
+  hubBand: new THREE.CylinderGeometry(.84, .84, .1, 10, 1, true), buildRing: new THREE.TorusGeometry(.66, .05, 4, 18).rotateX(Math.PI / 2),
+  hubCollar: new THREE.TorusGeometry(.62, .09, 6, 16).rotateX(Math.PI / 2), petal: new THREE.BoxGeometry(.52, .09, .6).translate(0, 0, .3), eye: new THREE.CylinderGeometry(.36, .36, .06, 12),
+  embryo: { flyer: new THREE.OctahedronGeometry(.32, 0), wasp: new THREE.OctahedronGeometry(.3, 0).scale(.7, 1.5, .7), golem: new THREE.BoxGeometry(.42, .5, .42) },
   box: new THREE.BoxGeometry(1, 1, 1),
   pulse: new THREE.BoxGeometry(.42, .42, .42), // (build 220) big enough to read at 40 m
   cross: mergeGeometries([new THREE.BoxGeometry(.42, .07, 1), new THREE.BoxGeometry(.07, .42, 1)]), // a conduit's neon: four lips proud of the sheath, lit from any angle
   collar: new THREE.BoxGeometry(.46, .46, .46),
 };
-const HUB_H = 2.4, HUB_R = .9;
+// per-kind neon + glass (the flyer's is the hive's magenta)
+const HVK = { flyer: { neon: HVM.hot, rgb: [2.6, .6, 1.9], glass: [.9, .2, .6] }, wasp: { neon: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, .3), toneMapped: false }), rgb: [2.6, 1.8, .4], glass: [1, .65, .12] },
+  golem: { neon: new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.8, 1.0), toneMapped: false }), rgb: [.6, 2.4, 1], glass: [.2, .9, .4] } };
+for (const k in HVK) { const g = HVK[k].glass; HVK[k].glassM = new THREE.MeshBasicMaterial({ color: new THREE.Color(...g), toneMapped: false, transparent: true, opacity: .28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); }
+HIVE.glb = { flyer: null, wasp: null, golem: null }; // his hive models: a path per kind (e.g. './models/hives/hive_flyer.glb'); null = the stand-in. Scaled to HUB_H tall, foot at 0.
+const _hq0 = new THREE.Quaternion(), _hY = new THREE.Vector3(0, 1, 0);
 const _hv = new THREE.Vector3(), _hw = new THREE.Vector3();
 function hiveMem(id) { return HIVE.mem[id] || (HIVE.mem[id] = { dead: [], open: false, taken: false }); }
-// ---- a hub (stand-in): an octagonal base, a body with two neon bands, four fins, a collar, an IRIS of four petals over a glowing eye
-function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p, up = new THREE.Vector3(...(D.up || [0, 1, 0])).normalize(), k = D.k || 1; g.position.set(x, y, z); /* (build 328) any surface: its axis along D.up (a cube face), D.k its size */
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand(0, 6.28))); g.scale.setScalar(k);
-  const mk = (geo, mat, par = g) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; par.add(m); return m; };
-  const base = mk(HVG.hubBase, HVM.metal), body = mk(HVG.hubBody, HVM.trim), bands = [];
-  for (const by of [1.05, 1.75]) { const b = mk(HVG.hubBand, HVM.hot); b.position.y = by; b.scale.set(1 - (by - 1) * .18, 1, 1 - (by - 1) * .18); b.castShadow = false; bands.push(b); }
-  const fins = []; for (let k = 0; k < 4; k++) { const f = mk(HVG.hubFin, HVM.metal); f.rotation.y = k * Math.PI / 2 + Math.PI / 4; f.position.set(Math.sin(f.rotation.y) * .78, 0, Math.cos(f.rotation.y) * .78); fins.push(f); }
-  const collar = mk(HVG.hubCollar, HVM.trim); collar.position.y = 2.22;
-  const eye = mk(HVG.eye, HVM.hot); eye.position.y = 2.16; eye.castShadow = false;
-  const petals = []; for (let k = 0; k < 4; k++) { const h = new THREE.Group(); h.rotation.y = k * Math.PI / 2; h.position.y = 2.26; g.add(h);
-    const hinge = new THREE.Group(); hinge.position.z = -.31; h.add(hinge); mk(HVG.petal, HVM.metal, hinge); petals.push(hinge); }
+function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p, up = new THREE.Vector3(...(D.up || [0, 1, 0])).normalize(), k = D.k || 1, kind = D.kind || 'flyer', KV = HVK[kind] || HVK.flyer; g.position.set(x, y, z); /* (build 328) any surface: its axis along D.up (a cube face), D.k its size */
+  g.quaternion.setFromUnitVectors(_hY, up).multiply(_hq0.setFromAxisAngle(_hY, rand(0, 6.28))); g.scale.setScalar(k);
+  const mk = (geo, mat, par = g, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; par.add(m); return m; };
+  const base = mk(HVG.hubBase, HVM.metal), parts = [], neon = [];
+  for (let q = 0; q < 4; q++) { const c = mk(HVG.clamp, HVM.trim), a = q * Math.PI / 2 + Math.PI / 4; c.position.set(Math.sin(a) * 1.05, 0, Math.cos(a) * 1.05); c.rotation.y = a; parts.push(c); }
+  const tube = mk(HVG.tube, KV.glassM, g, false); parts.push(tube);
+  for (const ry of [.95, 1.5, 2.05, 2.6]) { const r = mk(HVG.rib, HVM.trim); r.position.y = ry; parts.push(r); }
+  for (let q = 0; q < 3; q++) { const r = mk(HVG.rail, HVM.metal), a = q / 3 * Math.PI * 2; r.position.set(Math.sin(a) * .66, 0, Math.cos(a) * .66); parts.push(r); }
+  const vent = new THREE.Group(); vent.position.set(1.0, .7, 0); g.add(vent); parts.push(mk(HVG.vent, HVM.metal, vent)); const vl = mk(HVG.ventLine, KV.neon, vent, false); vl.position.x = .23; neon.push(vl); parts.push(vl);
+  const pipe = mk(HVG.pipe, HVM.trim, vent); pipe.position.set(-.45, .65, 0); parts.push(pipe);
+  for (const by of [.72, 3.0]) { const b = mk(HVG.hubBand, KV.neon, g, false); b.position.y = by; neon.push(b); parts.push(b); }
+  const cap = mk(HVG.cap, HVM.trim); parts.push(cap);
+  const collar = mk(HVG.hubCollar, HVM.trim); collar.position.y = HUB_TOP; parts.push(collar);
+  const eye = mk(HVG.eye, KV.neon, g, false); eye.position.y = HUB_TOP - .02; parts.push(eye);
+  const petals = []; for (let q = 0; q < 4; q++) { const h = new THREE.Group(); h.rotation.y = q * Math.PI / 2; h.position.y = HUB_TOP + .05; g.add(h);
+    const hinge = new THREE.Group(); hinge.position.z = -.3; h.add(hinge); mk(HVG.petal, HVM.metal, hinge); petals.push(hinge); }
+  const ring = mk(HVG.buildRing, KV.neon, g, false); neon.push(ring); parts.push(ring);
+  const emb = mk(HVG.embryo[kind] || HVG.embryo.flyer, KV.neon, g, false); emb.position.y = 1.85; parts.push(emb);
   scene.add(g);
-  const H = { S, i, D, g, base, body, bands, fins, collar, eye, petals, kind: D.kind || 'flyer', hp: HIVE.hubHp, alive: true, cd: HIVE.first + i * .8, st: 'idle', st_t: 0, jolt: 0, flashT: 0,
-    home: Object.assign([x, z], { hive: true }), up, k, b0: g.position.clone(), mouth: g.position.clone().addScaledVector(up, 2.5 * k), c: g.position.clone().addScaledVector(up, 1.2 * k), t: rand(0, 9) };
-  H.col = { min: new THREE.Vector3(), max: new THREE.Vector3() }; hubCol(H, 2.1); STATIC.push(H.col); // she can't walk through it (or stand on it)
-  return H; }
+  const H = { S, i, D, g, base, parts, neon, collar, eye, petals, ring, emb, KV, kind, hp: HIVE.hubHp, alive: true, cd: HIVE.first + i * .8, cdMax: HIVE.first + i * .8, st: 'idle', st_t: 0, jolt: 0, flashT: 0,
+    home: Object.assign([x, z], { hive: true }), up, k, b0: g.position.clone(), mouth: g.position.clone().addScaledVector(up, (HUB_TOP + .4) * k), c: g.position.clone().addScaledVector(up, 1.8 * k), t: rand(0, 9) };
+  H.col = { min: new THREE.Vector3(), max: new THREE.Vector3() }; hubCol(H, HUB_TOP); STATIC.push(H.col); // she can't walk through it (or stand on it)
+  hubSkin(H); return H; }
+// his model for this kind, when HIVE.glb names one: loaded once, every hive of that kind wears it (the stand-in body hides; the hits / timing stay)
+function hubSkin(H) { const f = HIVE.glb[H.kind]; if (!f) return; const L = HIVE.skins || (HIVE.skins = {});
+  if (!L[H.kind]) { L[H.kind] = { wait: [H] }; setTimeout(() => gltfLoader.load(f + '?v=' + BUILD, g => { const s = L[H.kind]; s.scene = g.scene; g.scene.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g.scene);
+      s.k = HUB_H / Math.max(.01, b.max.y - b.min.y); s.y0 = -b.min.y * s.k; for (const W of s.wait) hubSkin(W); s.wait = null; }, undefined, e => console.warn('hive glb', H.kind, e)), 0); return; }
+  const s = L[H.kind]; if (!s.scene) { if (s.wait && !s.wait.includes(H)) s.wait.push(H); return; } if (H.skin) return;
+  const m = s.scene.clone(true); m.scale.setScalar(s.k); m.position.y = s.y0; H.g.add(m); H.skin = m; for (const p of H.parts) if (p !== H.ring && p !== H.eye) p.visible = false; H.base.visible = false; }
 function hubCol(H, h) { const k = H.k, a = new THREE.Vector3(Math.abs(H.up.x), Math.abs(H.up.y), Math.abs(H.up.z)), half = new THREE.Vector3();
   for (const ax of ['x', 'y', 'z']) half[ax] = a[ax] > .5 ? h * k / 2 : .85 * k; const ctr = H.b0.clone().addScaledVector(H.up, h * k / 2); H.col.min.copy(ctr).sub(half); H.col.max.copy(ctr).add(half); }
-function hubWreck(H) { // what is left of a dead hub: the base, dark; everything neon off
-  H.alive = false; for (const m of [H.body, H.collar, ...H.fins, ...H.petals]) m.visible = false; for (const b of H.bands) b.visible = false; H.eye.visible = false; H.base.material = HVM.wreck;
+function hubWreck(H) { // what is left of a dead hub: the plinth, dark; everything else gone
+  H.alive = false; for (const m of H.parts) m.visible = false; for (const h of H.petals) h.visible = false; if (H.skin) H.skin.visible = false; H.base.visible = true; H.base.material = HVM.wreck;
   hubCol(H, .7); }
 function hubRevive(H) { // (build 328) everything regenerates: the hub grows back whole (cube hives, after HIVE.regen s)
-  H.alive = true; H.hp = HIVE.hubHp; H.st = 'idle'; H.cd = HIVE.first; H.deadT = 0; for (const m of [H.body, H.collar, ...H.fins, ...H.petals, ...H.bands, H.eye]) m.visible = true; H.base.material = HVM.metal; hubCol(H, 2.1);
+  H.alive = true; H.hp = HIVE.hubHp; H.st = 'idle'; H.cd = H.cdMax = HIVE.first; H.deadT = 0; for (const m of H.parts) m.visible = !H.skin || m === H.ring || m === H.eye; for (const h of H.petals) h.visible = true;
+  if (H.skin) { H.skin.visible = true; H.base.visible = false; } H.base.material = HVM.metal; hubCol(H, HUB_TOP);
   const M = hiveMem(H.S.D.id), j = M.dead.indexOf(H.i); if (j >= 0) M.dead.splice(j, 1); if (H.S.onHubBack) H.S.onHubBack(H);
-  for (let q = 0; q < 20; q++) spark(H.c, H.up.clone().multiplyScalar(rand(2, 6)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), [2.6, .6, 1.9], { drag: 2 }); sfxSet('powerup', .3, .6, .7); }
+  for (let q = 0; q < 20; q++) spark(H.c, H.up.clone().multiplyScalar(rand(2, 6)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2 }); sfxSet('powerup', .3, .6, .7); }
 // ---- the sandbox: the structures his hubs sit on (a tower, a platform + step, a pillar with a ledge) -- in the world these are the city's own
 function hiveSandbox(S) { const cur = CUR; CUR = null; const col = 0x8f8a80;
   const E = S.hubs[1].p, So = S.hubs[2].p, W = S.hubs[3].p;
@@ -111,7 +136,7 @@ function hiveBuild(D) { const M = hiveMem(D.id), S = { D, M, hubs: [], c: new TH
   D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H);
     const dx = S.c.x - H.b0.x, dz = S.c.z - H.b0.z, l = Math.hypot(dx, dz) || 1; H.out = new THREE.Vector3(H.b0.x + dx / l * 1.9 * H.k, H.b0.y, H.b0.z + dz / l * 1.9 * H.k); }); /* (build 553) where a ground kind walks out */
   if (!D.noBeacon && typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
-  HIVE.live.push(S); try { warmObj(S.hubs[0].g); } catch (e) {} // compile the hive's materials now, not on first sight
+  HIVE.live.push(S); try { const seen = new Set(); for (const H of S.hubs) if (!seen.has(H.kind)) { seen.add(H.kind); warmObj(H.g); } } catch (e) {} // compile the hive's materials now, not on first sight
   return S; }
 // ---- hits: a world point inside a live hub (its cylinder); the beacon adds its own
 function hiveAt(p, pad = 0) { for (const S of HIVE.live) { if (!S.awake) continue;
@@ -129,12 +154,12 @@ function hubDie(H) { netCoopHubDie(H); /* ONLINE CO-OP: the host tells the guest
   // its parts fly off (body, fins, collar, petals) as the game's robot bits, then the wreck stays
   const fling = m => { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); scene.add(o); const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .4; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(4, 8)).add(new THREE.Vector3(0, rand(3, 6), 0)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); };
-  for (const m of [H.body, H.collar, ...H.fins]) fling(m); for (const h of H.petals) fling(h.children[0]);
+  for (const m of H.parts) if (m.visible && m !== H.ring && m !== H.emb) fling(m); for (const h of H.petals) fling(h.children[0]); if (H.skin) fling(H.skin);
   while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
   hubWreck(H);
   explode(c, 3, 1.2, 1, false); // (its own blast can't hit it again: it is already dead)
   for (let q = 0; q < 14; q++) spawnDebris(c.x, c.y + rand(-.5, 1), c.z, rand(-5, 5), rand(2, 7), rand(-5, 5), q % 3 ? 0x2a2833 : 0x5b5866, rand(.15, .4), rand(2.5, 5), 10);
-  for (let q = 0; q < 18; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(1, 8), rand(-6, 6)), rand(.4, .7), rand(.3, .55), 8 + Math.floor(rand(0, 4)), [2.6, .5, 1.8], { drag: 2, rise: -6 });
+  for (let q = 0; q < 18; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(1, 8), rand(-6, 6)), rand(.4, .7), rand(.3, .55), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2, rise: -6 });
   powerBurst(c, HIVE.power.hub); sfxSet('imp_metal', .7, .6, .75); shake = Math.max(shake, .35); haptic(40);
   if (S.onHubDead) S.onHubDead(H); }
 // ---- the frame
@@ -143,16 +168,20 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   if (H.flashT > 0) H.flashT -= dt;
   // the spawn cycle: idle (count down) -> open (the iris opens, the eye flashes) -> launch -> close
   const K = HIVE_KINDS[H.kind]; let open = 0;
-  if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (K.mine(H.home) < (K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = 1; } } }
+  if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (K.mine(H.home) < (K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = H.cdMax = 1; } } }
   else if (H.st === 'open') { H.st_t += dt; open = Math.min(1, H.st_t / HIVE.open);
-    if (H.st_t >= HIVE.open) { const e = netGuest() ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = rand(...HIVE.cd); H.flashT = .18;
-      for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), [2.6, .6, 1.9], { drag: 2.5 });
-      puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffd0f0, 0xff3ab0, true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = 1.5; } }
+    if (H.st_t >= HIVE.open) { const e = netGuest() ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = H.cdMax = rand(...HIVE.cd); H.flashT = .18;
+      for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2.5 });
+      puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffd0f0, 0xff3ab0, true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = H.cdMax = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }
   for (const h of H.petals) h.rotation.x = -open * 1.15;
   // the neon breathes; a hit / a spawn flashes it
-  const fl = H.flashT > 0 || (H.st === 'open' && (H.st_t * 10) % 1 < .5); H.eye.material = fl ? HVM.flash : HVM.hot; for (const b of H.bands) b.material = H.flashT > 0 ? HVM.flash : HVM.hot;
-  H.collar.rotation.z = Math.sin(H.t * 1.7) * .04; }
+  const fl = H.flashT > 0 || (H.st === 'open' && (H.st_t * 10) % 1 < .5), nm = H.KV.neon; H.eye.material = fl ? HVM.flash : nm; for (const b of H.neon) b.material = H.flashT > 0 ? HVM.flash : nm;
+  H.collar.rotation.z = Math.sin(H.t * 1.7) * .04;
+  // (build 561) the BUILD: the next one forms in the tube and a neon ring climbs it as the timer runs -- at the top, the head opens
+  const u = H.st === 'idle' ? (near ? clamp(1 - H.cd / Math.max(.1, H.cdMax), 0, 1) : .15) : H.st === 'open' ? 1 : 0;
+  H.ring.position.y = .85 + u * (HUB_TOP - 1.0); H.ring.scale.setScalar(1 + (u > .97 ? .08 * Math.sin(H.t * 20) : 0));
+  H.emb.visible = H.st !== 'close'; H.emb.scale.setScalar(.25 + .75 * u); H.emb.rotation.y += dt * (1 + 5 * u); H.emb.position.y = 1.85 + (H.st === 'open' ? open * 1.3 : 0); }
 function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon

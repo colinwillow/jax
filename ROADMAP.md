@@ -79,6 +79,10 @@ on the ground or a square: one hub could be up on a building, one down on the gr
   making don't come anymore." Nothing respawns on a timer now (`HIVE.endless = false`); a chunk's killed golems are remembered (`HIVE.gone`); ~38% of
   generated chunks get a sector (beacon on clear ground, 1-4 hubs on roofs / platforms / the street; kinds flyer / wasp / golem), its state kept by
   chunk id across unload / reload. Online: the same seeded roll on every phone, the host's hubs spawn.
+- **Built (builds 560-561):** the CENTRIFUGE beacon (nested gimbal rings = the force shield, articulated arms; opens when the hubs die, shoot the core, a
+  fire explosion, the crystal) and the HIVE look (a ~3.5 m mini-factory tube per kind: plinth, glass assembly tube with the next enemy forming inside, a
+  neon BUILD RING that climbs as the spawn timer runs, a vent, the iris head; flyer magenta, wasp amber, golem green). His hive models drop in per kind:
+  set `HIVE.glb = { flyer: './models/hives/....glb', ... }` (scaled to 3.5 m, foot at 0; the stand-in hides).
 - **Planned (his words, Dec 2):** the beacon becomes a spinning CENTRIFUGE (nested articulated rings = a force shield, bullets whizz off; it opens when
   the hubs are dead, shoot the core, a fire explosion, take the crystal); hives as little cyberpunk mini-factory tubes, one kind per enemy; enemies
   leaning to the pink flyers (flyer shooters / bombers, walker bombers / shooters). LATER: four-legged SPIDERS that walk up walls.
