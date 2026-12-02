@@ -34,7 +34,7 @@ function arrMake(g, mode) {
   g.scene.updateMatrixWorld(true); arrSkin(A); let x0 = 1e9, x1 = -1e9, y0 = 1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < n; i++) { const x = A.W[i * 3], y = A.W[i * 3 + 1], z = A.W[i * 3 + 2]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const s = ARR.W[mode] / Math.max(.01, x1 - x0, z1 - z0); g.scene.scale.multiplyScalar(s);
-  holder.position.set(SLICE.spawn[0] + ARR.side - (x0 + x1) / 2 * s, ARR.up - y0 * s, SLICE.spawn[2] + ARR.back - (z0 + z1) / 2 * s);
+  holder.position.set(HUB.x - (x0 + x1) / 2 * s, ARR.up - y0 * s, HUB.z - (z0 + z1) / 2 * s);   /* (build 607) THE PLUS: it hangs over the hub's dais, the focal point of every start */
   g.scene.updateMatrixWorld(true); holder.updateMatrixWorld(true); arrSkin(A); A.Wp.set(A.W);
   // the display: one position buffer (skinned + the ripple) shared by the fill and the quad wire
   const pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3), col = new THREE.BufferAttribute(new Float32Array(n * 3), 3); pos.setUsage(THREE.DynamicDrawUsage); col.setUsage(THREE.DynamicDrawUsage);

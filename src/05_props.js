@@ -122,7 +122,7 @@ function updateGolems(dt) {
 const NL = { pool: 4, dist: 13, lampI: 10, fireI: 12, gunI: 5 };
 const NLIGHTS = []; for (let i = 0; i < NL.pool; i++) { const L = new THREE.PointLight(0xffb060, 0, NL.dist, 1.8); scene.add(L); NLIGHTS.push(L); }
 const LAMPS = [];
-const LAMP_HOME = [[-3, -4], [3, -4], [-10, 8], [9, 3], [-6, 22], [14, 18], [1, -20], [-16, -8]];
+const LAMP_HOME = [[11.7, 11.7], [-11.7, 11.7], [11.7, -11.7], [-11.7, -11.7]]; // (build 607) the plaza's four corners (the avenues + loop bring their own neon lamps)
 const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: .6, metalness: .4 });
 const lampGlassMat = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: .2, roughness: .4 });
 const lampGeo = { post: new THREE.CylinderGeometry(.07, .1, 3, 8), arm: new THREE.BoxGeometry(.6, .08, .08), glass: new THREE.CylinderGeometry(.16, .12, .34, 8), cap: new THREE.ConeGeometry(.24, .16, 8) };
@@ -149,7 +149,7 @@ function addCrystals(x, z) { // a grounded CLUSTER (never a lone floating diamon
   const C = { g, pos: new THREE.Vector3(x, y + 1, z), col: 0x5fffd0, k: 7, ph: rand(0, 9) }; CRYSTALS.push(C); if (CUR) CUR.crystals.push(C); return C;
 }
 function removeCrystals(C) { scene.remove(C.g); const i = CRYSTALS.indexOf(C); if (i >= 0) CRYSTALS.splice(i, 1); }
-const CRYSTAL_HOME = [[-20, 14], [18, -12], [-12, -22], [26, 10]];
+const CRYSTAL_HOME = [[-26, 22], [24, -24], [-22, -28], [26, 24]]; // (build 607) inside the loop's quarters
 const _nlc = [];
 function updateNightLights(dt) {
   const f = TIME.f, P = player;

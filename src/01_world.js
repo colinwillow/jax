@@ -157,17 +157,18 @@ function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0, kind = 'stone') {
   const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
   STATIC.push(b); if (CUR) CUR.statics.push(b);
 }
-// a stepped jump tower (each step under a jump, the top needs the double jump)
-for (let i = 0; i < 6; i++) addStatic(-14 + i * 0, 0.75 + i * 0.75, 12 + i * 2.2, 4, 1.5 + i * 1.5, 2.2, 0xa59f92);
-addStatic(-14, 4.5, 27, 8, 9, 4, 0x9a9488);     // the summit block
-addStatic(-6, 5.6, 27, 6, 0.6, 3, 0x9a9488);    // a bridge off the summit
-addStatic(2, 5.6, 27, 6, 0.6, 3, 0x9a9488);
-// floating hop pads
-addStatic(14, 2.0, -6, 3, 0.6, 3); addStatic(19, 3.6, -9, 3, 0.6, 3); addStatic(24, 5.2, -5, 3, 0.6, 3); addStatic(20, 6.8, 0, 4, 0.6, 4);
-// low cover blocks
-addStatic(6, 0.6, -14, 4, 1.2, 1.2); addStatic(-4, 0.6, -18, 1.2, 1.2, 4); addStatic(-20, 0.6, -6, 3, 1.2, 3);
+// (build 607, THE PLUS: his "think of this game from the stance of four players... one of four start spots... the ring platform in the centre is the
+// focal point") the old sandbox's parkour statics (the stepped jump tower + summit, its bridges, the hop pads, the cover blocks) are retired: the HUB
+// is authored now -- a centre dais under the arrival platform, four avenues (the plus), a loop road between the arms. HUB holds its numbers.
+const HUB = { x: 0, z: 0, R: 10.5, ave: 110, aveIn: 11, loopR: 55, pads: 13.5 };
 // SLICE 1, THE ARCH GATE (slice_arch.js, built from kit.js): its skin is merged meshes, its colliders plain boxes in STATIC (no mesh)
 const SL = buildSlice(); scene.add(SL.group);
+// (build 607) THE HUB's JUMP PADS: four of the kit's pads on the plaza's diagonals at the dais's foot -- SLICE.padV throws her up through the arrival
+// platform's one-way underside (03d) and onto it
+for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, x = HUB.x + Math.cos(a) * HUB.pads, z = HUB.z + Math.sin(a) * HUB.pads, g = kitBuild('pad');
+  g.position.set(x, 0, z); g.rotation.y = -a; (SL.hubPads || (SL.hubPads = [])).push(g); g.traverse(c => { if (c.isMesh) c.castShadow = c.receiveShadow = true; }); scene.add(g);
+  SL.pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: .22 }); STATIC.push({ min: new THREE.Vector3(x - .5, 0, z - .5), max: new THREE.Vector3(x + .5, .22, z + .5), m: null }); }
+{ const T = SL.tick; SL.tick = (t, dt) => { T(t, dt); for (const g of SL.hubPads) kitTick(g, t, dt); }; }
 // TOWER ROOF PROPS (build 88, his modular sheet): a satellite dish and an antenna mast with a blinking magenta tip on the tower's deck (y 8).
 // Static set dressing (not cells yet). Lights would recompile every shader: the tip is an unlit HDR mesh that blinks by colour only.
 const ROOFP = { tip: null };
@@ -255,6 +256,13 @@ console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL
 const SW = { h: .09 };
 const STREETS = [
   { id: 'neon_ave', pts: [[-3.5, -44], [-11, -44.5], [-16.5, -40.5], [-17.5, -32], [-17, -22], [-16.5, -12], [-14, -3]], road: 6, side: 2.4, lampEvery: 11 } ];
+// (build 607) THE PLUS: four avenues from the dais's foot out to the hub's edge (N +z, E +x, S -z, W -x), and the LOOP between the arms -- four arcs at
+// HUB.loopR that stop at the avenues' outer sidewalk edges. (The old neon_ave from the slice's spawn ends at the plaza now; it re-routes when the Gate moves.)
+for (const [dx, dz, id] of [[0, 1, 'ave_n'], [1, 0, 'ave_e'], [0, -1, 'ave_s'], [-1, 0, 'ave_w']]) if (id !== 'ave_s')
+  STREETS.push({ id, pts: [[HUB.x + dx * HUB.aveIn, HUB.z + dz * HUB.aveIn], [HUB.x + dx * HUB.ave, HUB.z + dz * HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
+{ const cut = Math.asin((3 + 2.4 + 2.5 + 1.6) / HUB.loopR); for (let q = 0; q < 4; q++) { const a0 = q * Math.PI / 2 + cut, a1 = (q + 1) * Math.PI / 2 - cut, pts = [];
+    for (let i = 0; i <= 12; i++) { const a = a0 + (a1 - a0) * i / 12; pts.push([HUB.x + Math.cos(a) * HUB.loopR, HUB.z + Math.sin(a) * HUB.loopR]); }
+    STREETS.push({ id: 'loop' + q, pts, road: 5, side: 1.6, lampEvery: 14 }); } }
 const STREETTEX = { asphalt: painted('asphalt'), walk: painted('sidewalk') };
 // (build 160) the builder is split: streetGeo(S, acc) adds a street's pieces (world-space geometry) to per-material lists, streetMeshes(acc,
 // width, centre) merges each list into ONE mesh -- so a chunk's whole street grid costs the same few draws as one street.
@@ -810,33 +818,23 @@ function buildLevel() {
   ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
   for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();
-  // brick house with door + windows
-  buildBox(6, 0, 6, 6, 4, 5, brick, { hollow: true, door: { w: 3, h: 5 }, windows: true });
-  // concrete tower (hollow, tall) -- the collapse toy
-  buildBox(-4, 0, 14, 3.5, 13, 3.5, concrete, { hollow: true, windows: true });
-  // a long brick wall to tunnel through
-  buildBox(-12, 0, -2, 12, 3, 1, brick);
-  // wooden crate stacks
-  for (const [x, z, n] of [[10, -4, 3], [11.5, -4, 2], [10.5, -5.5, 1], [-8, 6, 2], [-7, 7.5, 1]])
-    for (let s = 0; s < n; s++) buildBox(x, s * 1, z, 1, 1, 1, wood);
-  // stone arch bridge
-  buildBox(14, 0, 12, 2, 4, 2, stone); buildBox(20, 0, 12, 2, 4, 2, stone); buildBox(14, 4, 12, 8, 1, 2, stone);
-  // a glass-and-steel office block on the summit side
-  buildBox(-24, 0, 18, 5, 8, 5, glassy, { hollow: true, door: { w: 3, h: 5 }, windows: true });
-  // a little castle keep
-  buildBox(22, 0, 22, 7, 5, 7, stone, { hollow: true, door: { w: 3, h: 6 } });
-  for (const [x, z] of [[22, 22], [27.5, 22], [22, 27.5], [27.5, 27.5]]) buildBox(x, 5, z, 1.5, 1, 1.5, stone);
-  // the pillar row on the hop pads' line
-  for (let p = 0; p < 5; p++) buildBox(10 + p * 3, 0, -17, 1, 5, 1, concrete); // (moved off the arch-gate slice, build 54)
+  // (build 607) the old sandbox's toys (the brick house, the collapse tower, the tunnel wall, the crate stacks, the stone bridge, the office block,
+  // the keep, the pillar row) are retired: THE PLUS's centre. THE DAIS: a 1 m disc of breakable cells (HUB.R) under the arrival platform -- a tiled top
+  // with a gold rim, carried on a stone ring (hollow inside: blast through the floor and you drop half a metre), a half-metre step at each avenue's mouth
+  { const sid = nextSid++, R = HUB.R, n = Math.ceil(R / CELL) + 2, ci = Math.floor(HUB.x / CELL), ck = Math.floor(HUB.z / CELL);
+    for (let i = -n; i < n; i++) for (let k = -n; k < n; k++) { const x = (i + .5) * CELL, z = (k + .5) * CELL, r = Math.hypot(x, z);
+      const mouth = Math.min(Math.abs(x), Math.abs(z)) < 1.6 && r > R && r < R + .55;   /* the steps up, where each avenue meets it */
+      if (mouth) { addCell(ci + i, 0, ck + k, FAMCOL.orange, sid, 'orange'); continue; }
+      if (r > R) continue; const edge = r > R - .55;
+      if (r > R - 1.6) addCell(ci + i, 0, ck + k, FAMCOL.stone, sid, 'stone');
+      addCell(ci + i, 1, ck + k, FAMCOL[edge ? 'orange' : 'tile'], sid, edge ? 'orange' : 'tile'); } }
   // SLICE 1's breakable stone (slice_arch.js SL.cells: the gate walls, the tier's upper metre, the tower's shell), one structure each
   { const sidOf = {}; for (const [i, j, k, fam, grp] of SL.cells) { const sid = sidOf[grp] || (sidOf[grp] = nextSid++); addCell(i, j, k, FAMCOL[fam], sid, fam); } }
-  // a crate on top of the static summit (rests on unbreakable ground)
-  buildBox(-15, 9, 26, 1.5, 1.5, 1.5, wood);
   cubeZoneBuild(); puzzleBuild(); /* the puzzle kit's stages (05h) */ // (build 229) ?zone=cube: the cube planet's blocks (05e), recorded so they regrow
   recording = false; cullKeys([...cells.keys()]);
   cellsDirty();
   // barrels
-  for (const [x, z] of [[4, 2], [5, 2.9], [12.5, 8], [-6, -4], [-5.2, -4.6], [-2, 13], [18, -2], [24, 18], [9, -8]]) addBarrel(x, z);
+  for (const [x, z] of [[15, -6.5], [15.8, -7.3], [-6.5, 15], [-15, 6.8], [6.8, -15.2]]) addBarrel(HUB.x + x, HUB.z + z);   /* (build 607) round the plaza */
   addBarrel(6, -27.6, 2); // on the slice's tier
   for (const G of [...golems]) removeGolem(G);
   for (const [x, z] of GOLEM_HOME) { if (quietAt(x, z)) continue; const G = addGolem(x, z, 0); G.home = [x, z]; }
@@ -849,7 +847,7 @@ function buildLevel() {
 // ================================================================ ENDLESS WORLD
 // The hand-built sandbox is HOME (chunks -1..1 each way, never unloaded). Everything else is 32 m chunks generated from a seed as he
 // gets near them (one per frame, so no hitch) and unloaded once far behind; a chunk is the same every time it comes back.
-const CH = { size: 32, load: 52, unload: 80, home: 1, seed: 1337 };
+const CH = { size: 32, load: 52, unload: 80, home: 3, seed: 1337 }; // (build 607) home 1 -> 3: THE PLUS hub is authored out to +-112 m; the generator fills beyond
 const chunks = new Map(); // "cx,cz" -> chunk
 function rng(cx, cz, salt = 0) { // mulberry32 seeded by the chunk
   let a = (Math.imul(cx | 0, 73856093) ^ Math.imul(cz | 0, 19349663) ^ Math.imul(CH.seed + salt, 83492791)) >>> 0;

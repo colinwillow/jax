@@ -7,7 +7,7 @@
 const QUIET = { r: 38 };
 const quietAt = (x, z) => Math.hypot(x - SLICE.spawn[0], z - SLICE.spawn[2]) < QUIET.r;
 const GOLEM = { space: .95, hp: 2, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
-const GOLEM_HOME = [[-8, -12], [12, -12], [-18, 4], [16, 4], [2, 20], [-3, -27], [4.5, -27.5]]; // the last two guard the slice's tier
+const GOLEM_HOME = [[-30, 30], [30, 30], [30, -32], [-3, -27], [4.5, -27.5]]; // (build 607) two loop quarters + the slice's tier; the old sandbox spots are gone // the last two guard the slice's tier
 const golems = [];
 // THE GOLEM, detail pass (build 117, his: "make them a little more interesting, in line with the game") -- same size, same eyes + scowl: bevelled
 // stone blocks in two tones (cbox, the kit's chamfered box), a heavier chest, shoulder boulders, chunky fists + feet, a mossy brow; and a GLOW
