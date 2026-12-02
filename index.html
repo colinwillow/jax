@@ -155,7 +155,8 @@
   #mm .mmtt { flex: 1; font: 900 italic 22px/1 system-ui, sans-serif; letter-spacing: .2em; color: #fff; text-shadow: 0 0 10px rgba(54,244,255,.9), 2px 2px 0 #ff3ad2; text-align: right; }
   #mm .mmback { padding: 8px 12px; color: #36f4ff; background: rgba(54,244,255,.08); border: 1px solid rgba(54,244,255,.6); border-radius: 3px; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .14em; }
   #mm .mmst { color: #ffb0ec; font-weight: 700; font-size: 11px; text-align: right; min-height: 0; } #mm .mmst:empty { display: none; }
-  #mm .mmbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; overflow-y: auto; }
+  #mm .mmbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; overflow-y: auto; overflow-x: hidden; }
+  #mm, #mm * { scrollbar-width: none; -ms-overflow-style: none; } #mm::-webkit-scrollbar, #mm *::-webkit-scrollbar { display: none; width: 0; height: 0; } /* (his: no scroll bars in the menu -- they flashed with the gamepad focus) */
   #mm .tile { position: relative; min-width: 0; overflow: hidden; overflow-wrap: break-word; min-height: 64px; padding: 10px 12px 10px 46px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px;
     text-align: left; color: #e9fbff; background: linear-gradient(135deg, rgba(54,244,255,.14), rgba(255,58,210,.08) 70%, rgba(20,8,40,.4)); border: 2px solid rgba(54,244,255,.8);
     clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); box-shadow: inset 0 0 16px rgba(54,244,255,.22); transition: transform .08s, background .12s; }
@@ -266,7 +267,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 432</div>
+<div id="build">BUILD 433</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -330,7 +331,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=432', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots'];
+const V = 'v=433', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {
