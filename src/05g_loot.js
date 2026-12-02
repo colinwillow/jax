@@ -606,15 +606,30 @@ function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.spli
 // forward; dual pistols: both arms); it lands on the weapon bone with a cyan snap, becomes the gun in her hand at once (no over-the-shoulder reach), and
 // TWIRLS there (gunTwirl, the shared in-hand spin in 09 -- the same one the swap flourish uses) while the arm eases back down into her hold.
 // ~0.95 s; arms only, so she keeps running / jumping. GCAT.T = the flight, GCAT.twirl = the spin; PICKUP FLOURISH OFF = the instant equip.
-const GCAT = { T: .5, twirl: .45, rise: .18, down: .4, h: 1.2, live: null, arm: { up: .34, out: .24, fwd: .2 } };
+const GCAT = { T: .5, twirl: .45, rise: .18, down: .4, h: 1.2, live: null, arm: { up: .34, out: .24, fwd: .2 },
+  /* (build 575, his: "when you get the double guns ... both guns go to the RIGHT hand ... make them go up to EACH hand"): a DUAL kind flies TWO guns, one
+     into each hand (the right to weapon_root_right, the left GCAT.stagger s later to weapon_root_left), each flipping its own way; one-gun model per kind */
+  dual: { dual: 'pistol' }, stagger: .06 };
+pfSock.handL = (out) => { const r = RECS[charId], b = (r && r.wL) || B.LeftHand; if (b) return b.getWorldPosition(out); const P = player; return out.copy(gravPt(_pfB.set(P.pos.x, P.pos.y + 1.1, P.pos.z))); };
 function gunCatch(D) { const o = D.m; o.userData.body.rotation.set(0, 0, 0); if (o.userData.halo) o.userData.halo.visible = false;
   /* the tumble axis: the model's SHORT horizontal axis, so it flips end over end along its length */
   const bx = new THREE.Box3().setFromObject(o.userData.body), sz = bx.getSize(new THREE.Vector3()); const along = sz.x >= sz.z ? 'x' : 'z';
   const ax = along === 'x' ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
   GCAT.live = { D, o, t: 0, p0: o.position.clone(), q0: o.quaternion.clone(), ax, flips: 2, s0: o.scale.x, dual: D.sub === 'dual', caught: false, tc: 0 };
+  const one = GCAT.dual[D.sub]; if (one) { /* TWO flyers: split the pair, one per hand */
+    const right = new THREE.Vector3(-Math.cos(player.yaw), 0, Math.sin(player.yaw)), parts = [];
+    for (const [s, dl] of [[1, 0], [-1, GCAT.stagger]]) { let m = null; try { m = worldGunModel(one); } catch (e) {} if (!m) continue; const g = new THREE.Group(); g.add(m);
+      g.position.copy(o.position).addScaledVector(right, .08 * s); g.quaternion.copy(o.quaternion); scene.add(g);
+      const b2 = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); parts.push({ o: g, s, dl, p0: g.position.clone(), q0: g.quaternion.clone(), ax: b2.x >= b2.z ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), sock: s > 0 ? pfSock.hand : pfSock.handL, done: false }); }
+    if (parts.length === 2) { GCAT.live.parts = parts; scene.remove(o); } else for (const p of parts) scene.remove(p.o); }
   sfxSet('whoosh', .35, 1.2, 1.4); haptic(10); }
 function gunCatchTick(dt) { const C = GCAT.live; if (!C) return; C.t += dt;
-  if (!C.caught) { const u = Math.min(1, C.t / GCAT.T), o = C.o; pfSock.hand(_pfA);
+  if (!C.caught && C.parts) { let all = true; /* (dual) each gun into its own hand, mirrored flips, a splash as each lands */
+    for (const p of C.parts) { if (p.done) continue; const u = Math.max(0, Math.min(1, (C.t - p.dl) / GCAT.T)); p.sock(_pfA);
+      pfArc(p.o.position, p.p0, _pfA, 1 - Math.pow(1 - u, 1.7), GCAT.h); p.o.quaternion.copy(p.q0).multiply(_pfQ.setFromAxisAngle(p.ax, -6.2832 * C.flips * p.s * (1 - Math.pow(1 - u, 2))));
+      if (u >= 1) { p.done = true; scene.remove(p.o); pickSplash(_pfA, 0x40e8ff); haptic(12); } else all = false; }
+    if (all) { C.caught = true; C.tc = C.t; C.D.caught = true; lootTake(C.D); const K = (typeof FLOUR !== 'undefined' && FLOUR.K[C.D.sub]) || {}; gunTwirl(pistol, 3, GCAT.twirl, .02, K.ax || 'z'); } }
+  else if (!C.caught) { const u = Math.min(1, C.t / GCAT.T), o = C.o; pfSock.hand(_pfA);
     pfArc(o.position, C.p0, _pfA, 1 - Math.pow(1 - u, 1.7), GCAT.h); /* (build 420) the same arc as every pickup: up, over, into the palm */
     o.quaternion.copy(C.q0).multiply(_pfQ.setFromAxisAngle(C.ax, -6.2832 * C.flips * (1 - Math.pow(1 - u, 2)))); /* end over end, slowing into the catch */
     if (u >= 1) { C.caught = true; C.tc = C.t; scene.remove(o); pickSplash(_pfA, 0x40e8ff); C.D.caught = true; lootTake(C.D);
@@ -645,7 +660,7 @@ setTimeout(() => {
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
-  LOAD, loadEquip, worldGun, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
+  LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
