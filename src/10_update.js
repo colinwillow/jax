@@ -264,9 +264,13 @@ function update(dt) {
   flipStep(dt);
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
   if (P.pos.y < -20) { P.pos.set(SLICE.spawn[0], 4, SLICE.spawn[2]); P.vel.set(0, 0, 0); GF.tpTag = 'fall rescue'; }
+  // (build 613) an aimed pad's second half: near the top of the throw, the push ACROSS that lands her on its target (air drag MV.airDrag accounted)
+  if (P.padTo) { if (P.grounded) P.padTo = null; else if (P.vel.y < 1.5) { const T = P.padTo, t = Math.sqrt(2 * Math.max(.2, P.pos.y - T[1]) / (GRAV * MV.fallK)) + .05, k = MV.airDrag, f = k / (1 - Math.exp(-k * t));
+      P.vel.x = (T[0] - P.pos.x) * f; P.vel.z = (T[2] - P.pos.z) * f; P.padTo = null; } }
   // the slice's JUMP PAD: standing on it throws him up beside the tower (onto the 8 m lookout)
-  for (const pd of SL.pads) if (P.grounded && !P.kd && P.pos.x > pd.x0 && P.pos.x < pd.x1 && P.pos.z > pd.z0 && P.pos.z < pd.z1 && Math.abs(P.pos.y - pd.top) < .2) {
-    P.vel.y = SLICE.padV; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; P.flipT = 0; sfxSet('whoosh', .7, .7, .8); /* (build 329) the pad: an air rush, not the rocket */
+  for (const pd of SL.pads) if (!pd.off && P.grounded && !P.kd && P.pos.x > pd.x0 && P.pos.x < pd.x1 && P.pos.z > pd.z0 && P.pos.z < pd.z1 && Math.abs(P.pos.y - pd.top) < .2) {
+    P.vel.y = SLICE.padV; P.padTo = null; if (pd.to) { P.vel.y = Math.sqrt(2 * GRAV * Math.max(1, pd.to[1] - pd.top + 1.4)); P.vel.x = P.vel.z = 0; P.padTo = pd.to; }   /* (build 613) an AIMED pad (the hub's): straight up to clear the next top by 1.4 m, then (below) across onto it */
+    P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; P.flipT = 0; sfxSet('whoosh', .7, .7, .8); /* (build 329) the pad: an air rush, not the rocket */
     for (let q = 0; q < 10; q++) puff(new THREE.Vector3(P.pos.x + rand(-.4, .4), pd.top + .05, P.pos.z + rand(-.4, .4)), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5);
   }
   SL.tick(clock, dt);

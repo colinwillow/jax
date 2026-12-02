@@ -242,7 +242,7 @@ const SETP = []; for (const S of SL.sets) { const v = b => ({ min: new THREE.Vec
 for (const R of SETP) { if (R.hold) R.holdBy = R.hold.map(i => SETP[i]); PROPS.push(R); } // (build 383) the arch's support chain, resolved to its props
 // (build 603) the arch is cells now (slice_arch 'gateA'): its LANTERN hangs from the keystone course -- once those blocks are gone it drops (02 collapse)
 const ARCHL = SETP.find(R => R.id === 'lantern' && Math.abs(R.c.z + 40) < .5 && Math.abs(R.c.x) < .3) || null;
-function archLantern() { if (!ARCHL || !ARCHL.alive) return; for (const i of [-1, 0]) for (const k of [-81, -80]) if (cells.get(key(i, 5, k))) return; smashProp(ARCHL, null, true); }
+function archLantern() { hubDeps(); if (!ARCHL || !ARCHL.alive) return; for (const i of [-1, 0]) for (const k of [-81, -80]) if (cells.get(key(i, 5, k))) return; smashProp(ARCHL, null, true); }
 console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL.colliders.length, 'colliders');
 
 // ---------------------------------------------------------------- STREETS (build 157, his: "procedurally generate paths... a retro synthwave
@@ -257,7 +257,9 @@ const SW = { h: .09 };
 const STREETS = []; // (build 610) the old neon_ave (the slice's spawn round to the sandbox) is retired: the Gate's way in is the S avenue now
 // (build 607) THE PLUS: four avenues from the dais's foot out to the hub's edge (N +z, E +x, S -z, W -x), and the LOOP between the arms -- four arcs at
 // HUB.loopR that stop at the avenues' outer sidewalk edges. (build 610) The S avenue is in two runs: the hub to the Gate's tower front, and from behind its entry plaza out to the edge.
-for (const [dx, dz, id] of [[0, 1, 'ave_n'], [1, 0, 'ave_e'], [-1, 0, 'ave_w']])
+STREETS.push({ id: 'ave_n', pts: [[HUB.x, HUB.z + HUB.aveIn], [HUB.x, HUB.z + 57]], road: 6, side: 2.4, lampEvery: 11 },   /* (build 613) up to the Spire's front */
+  { id: 'ave_n2', pts: [[HUB.x, HUB.z + 82], [HUB.x, HUB.z + HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
+for (const [dx, dz, id] of [[1, 0, 'ave_e'], [-1, 0, 'ave_w']])
   STREETS.push({ id, pts: [[HUB.x + dx * HUB.aveIn, HUB.z + dz * HUB.aveIn], [HUB.x + dx * HUB.ave, HUB.z + dz * HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
 STREETS.push({ id: 'ave_s', pts: [[HUB.x, HUB.z - HUB.aveIn], [SLICE.x, -19 + SLICE.dz]], road: 6, side: 2.4, lampEvery: 11 },        /* up to the tower's foot */
   { id: 'ave_s2', pts: [[SLICE.x, -47 + SLICE.dz], [HUB.x, HUB.z - HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });                      /* from behind the entry plaza */
@@ -813,6 +815,56 @@ function addBarrel(x, z, y = 0) {
   const b = { m, pos: m.position, alive: true, fuse: -1, ry: Math.random() * 6.283 }; barrels.push(b); if (CUR) CUR.barrels.push(b);
 }
 
+// ---------------------------------------------------------------- THE PLUS, N ARM: THE SPIRE (build 613, his: "a higher-up spot... every placement gets
+// a height decision"). Three tiers of breakable cells on the N avenue's end, ~60-80 m out: a PILLARED DECK at 6 m (a colonnade under it: cover),
+// a windowed TOWER to 12 m (its roof the SNIPER DECK, a parapet facing the hub), the SPIRE to 18 m under a NEON CROWN (the landmark you see down the
+// avenue from the dais). Routes up: a cantilevered STAIR up the deck's east side, jump pads (ground -> deck edge, deck -> tower roof, roof -> spire
+// top), and the walls to wall-run. Pads + the crown sit on cells: HUBDEP hides them (and drops a pad's collider) once the cells under them are gone,
+// and brings them back when the blocks regrow -- nothing floats.
+const HUBDEP = [], HUBPADS = [];
+function hubPad(x, y, z, to) { const g = kitBuild('pad'); g.position.set(x, y, z); g.traverse(c => { if (c.isMesh) c.castShadow = c.receiveShadow = true; }); scene.add(g);
+  const pd = { x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22, to: to ? [to[0], to[1], to[2]] : null }, st = { min: new THREE.Vector3(x - .5, y, z - .5), max: new THREE.Vector3(x + .5, y + .22, z + .5), m: null };
+  SL.pads.push(pd); STATIC.push(st); (SL.hubPads || (SL.hubPads = [])).push(g);
+  if (y > .1) HUBDEP.push({ g, pd, st, on: true, keys: [key(Math.floor(x / CELL), Math.floor((y - .25) / CELL), Math.floor(z / CELL)), key(Math.floor((x - .5) / CELL), Math.floor((y - .25) / CELL), Math.floor(z / CELL))] }); }
+function hubDeps() { for (const D of HUBDEP) { const on = D.keys.some(K => cells.has(K)); if (on === D.on) continue; D.on = on; D.g.visible = on;
+    if (D.pd) D.pd.off = !on; if (D.st) { const i = STATIC.indexOf(D.st); if (on && i < 0) STATIC.push(D.st); else if (!on && i >= 0) STATIC.splice(i, 1); } } }
+let hubBuilt = false;
+function hubSpire() { const Z = HUB.z, X = HUB.x;
+  const box = (x0, y0, z0, x1, y1, z1, sid, famAt) => { for (let x = x0; x < x1 - 1e-6; x += CELL) for (let y = y0; y < y1 - 1e-6; y += CELL) for (let z = z0; z < z1 - 1e-6; z += CELL) {
+    const f = famAt(x - x0, y - y0, z - z0, x1 - x0, y1 - y0, z1 - z0); if (f) addCell(Math.floor((X + x + .01) / CELL), Math.floor((y + .01) / CELL), Math.floor((Z + z + .01) / CELL), FAMCOL[f] ?? 0x5b5162, sid, f); } };
+  const deck = nextSid++, tower = nextSid++, spire = nextSid++, E = .26;
+  // THE DECK: pillars (1 x 1 m) under a one-cell slab at 5.5-6 m, gold-trimmed edges, a low gold parapet along its hub-facing lip (gaps for the pads)
+  for (const px of [-12, -6.5, -.5, 5.5, 11]) for (const pz of [62, 67.5, 73, 79]) box(px, 0, pz, px + 1, 5.5, pz + 1, deck, () => 'pj5');
+  box(-12, 5.5, 62, 12, 6, 80, deck, (x, y, z, w, h, d) => x < E || z < E || x > w - E - .5 || z > d - E - .5 ? 'pj3' : 'pj7');
+  box(-12, 6, 62, 12, 6.5, 62.5, deck, x => Math.abs(x - 4) < 1.5 || Math.abs(x - 20) < 1.5 ? null : 'pj3');
+  // the STAIR: twelve one-cell treads up the deck's east side, each overlapping the next by a cell (a cantilevered chain off the ground and the slab)
+  for (let k = 0; k < 11; k++) box(12, k * .5, 64 + k, 13.5, k * .5 + .5, 65.5 + k, deck, () => k % 3 === 2 ? 'pj3' : 'pj6');
+  // THE TOWER: a hollow shell 12 x 12 m on the deck, window bands, a door to the hub; its roof (11.5-12 m) the sniper deck, a parapet on its south lip
+  box(-6, 6, 68, 6, 11.5, 80, tower, (x, y, z, w, h, d) => { const edge = x < E || z < E || x > w - E - .5 || z > d - E - .5; if (!edge) return null;
+    if (z < E && Math.abs(x - w / 2 + .25) < 1.5 && y < 2.5) return null;   /* the door */
+    const along = z < E || z > d - E - .5 ? x : z, band = y % 3; if (band >= 1 && band < 2 && Math.floor(along / .5) % 4 >= 1 && Math.floor(along / .5) % 4 <= 2) return null;   /* windows */
+    return band < .5 ? 'pj3' : 'pj1'; });
+  box(-6, 11.5, 68, 6, 12, 80, tower, () => 'pj6');
+  box(-6, 12, 68, 6, 12.5, 68.5, tower, x => Math.floor(x / .5) % 3 === 1 ? null : 'pj3');
+  // THE SPIRE: 6 x 6 m to 18 m, teal, gold courses every 2 m, a roof slab for the crown
+  box(-3, 12, 72, 3, 17.5, 78, spire, (x, y, z, w, h, d) => { const edge = x < E || z < E || x > w - E - .5 || z > d - E - .5; return edge ? (y % 2 < .5 ? 'pj3' : 'pj4') : null; });
+  box(-3, 17.5, 72, 3, 18, 78, spire, () => 'pj6');
+  if (hubBuilt) return; hubBuilt = true;   /* the pads + crown are made once; buildLevel re-runs only the cells */
+  // AIMED pads (10_update): straight up past the next top, then across onto the spot
+  hubPad(X - 8, 0, Z + 59.8, [X - 8, 6, Z + 64.5]); hubPad(X + 8, 0, Z + 59.8, [X + 8, 6, Z + 64.5]);   // ground -> the deck (through the parapet's gaps)
+  hubPad(X + 9, 6, Z + 74, [X + 3.5, 12, Z + 74.5]);                                                    // the deck -> the tower roof (the sniper deck)
+  hubPad(X - 4.6, 12, Z + 70, [X, 18, Z + 75]);                                                          // the roof -> the spire top, under the crown
+  // THE CROWN: two neon rings + four fins + a mast with a blinking tip, unlit HDR (the bloom carries it down the avenue)
+  { const G = new THREE.Group(), cy = new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.4, 2.6), toneMapped: false }), mg = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .4, 2), toneMapped: false }),
+      dk = new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: .6, metalness: .4 });
+    const add = (geo, m, x, y, z, rx = 0, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); G.add(o); return o; };
+    add(new THREE.TorusGeometry(2.6, .11, 6, 40), cy, 0, .9, 0, Math.PI / 2); add(new THREE.TorusGeometry(1.8, .1, 6, 32), mg, 0, 2.1, 0, Math.PI / 2);
+    for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + Math.PI / 4; add(new THREE.BoxGeometry(.12, 2.6, .5), q % 2 ? mg : cy, Math.cos(a) * 2.2, 1.3, Math.sin(a) * 2.2, 0, -a); }
+    add(new THREE.CylinderGeometry(.06, .1, 5, 6), dk, 0, 2.5, 0); const tip = add(new THREE.SphereGeometry(.16, 10, 8), mg, 0, 5.1, 0);
+    G.position.set(X, 18, Z + 75); scene.add(G); G.userData.tip = tip;
+    const ks = []; for (let x = -2.75; x < 3; x += .5) for (let z = 72.25; z < 78; z += .5) ks.push(key(Math.floor((X + x) / CELL), Math.floor(17.75 / CELL), Math.floor((Z + z) / CELL)));
+    HUBDEP.push({ g: G, keys: ks, on: true }); }
+}
 function buildLevel() {
   // clear
   cells.clear(); structs.clear(); byIndex.length = 0; for (const M of SHARDS.values()) { M.count = 0; M.userData.by.length = 0; M.visible = false; M.userData.box.makeEmpty(); } nextSid = 1;
@@ -829,6 +881,7 @@ function buildLevel() {
       if (r > R) continue; const edge = r > R - .55;
       if (r > R - 1.6) addCell(ci + i, 0, ck + k, FAMCOL.stone, sid, 'stone');
       addCell(ci + i, 1, ck + k, FAMCOL[edge ? 'orange' : 'tile'], sid, edge ? 'orange' : 'tile'); } }
+  hubSpire();
   // SLICE 1's breakable stone (slice_arch.js SL.cells: the gate walls, the tier's upper metre, the tower's shell), one structure each
   { const sidOf = {}; for (const [i, j, k, fam, grp] of SL.cells) { const sid = sidOf[grp] || (sidOf[grp] = nextSid++); addCell(i, j, k, FAMCOL[fam], sid, fam); } }
   cubeZoneBuild(); puzzleBuild(); /* the puzzle kit's stages (05h) */ // (build 229) ?zone=cube: the cube planet's blocks (05e), recorded so they regrow
@@ -857,6 +910,7 @@ function rng(cx, cz, salt = 0) { // mulberry32 seeded by the chunk
 const pickOf = (R, arr) => arr[Math.floor(R() * arr.length)];
 const between = (R, a, b) => a + R() * (b - a);
 function updateChunks() {
+  if ((updateChunks.t = (updateChunks.t || 0) + 1) % 30 === 0) hubDeps();   /* (build 613) the hub's pads / crown follow their cells (a regrow brings them back) */
   const P = player, cs = CH.size;
   const pcx = Math.round(P.pos.x / cs), pcz = Math.round(P.pos.z / cs);
   // unload far ones
