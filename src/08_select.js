@@ -635,7 +635,7 @@ SELG.feet = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), out
 // 3D aim thing for her character"): when the hero is CYANIDE ('cyber') and TITLE ART is on (perf LOOK, jax.titleart, default ON), his painting stands on
 // the pad in place of her 3-D model: placed every frame from the stand (its bottom on the deck point, her height x TART.k), a CSS breathe / glow idle.
 // Her 3-D model is hidden and the cursor aim (titleAim) + foot plant (plantFeet) skip her; the other heroes are untouched; PLAY shows the 3-D her again.
-const TART = { on: (() => { try { return localStorage.getItem('jax.titleart') !== '0'; } catch (e) { return true; } })(), el: document.getElementById('selart'), k: 1.16, ar: 786 / 1200, H: 1.72 };
+const TART = { on: (() => { try { return localStorage.getItem('jax.titleart2') === '1'; } catch (e) { return false; } })(), /* (build 633, his: CYANIDE back in 3-D on the title -- the art OFF by default; a fresh key so every phone starts off) */ el: document.getElementById('selart'), k: 1.16, ar: 786 / 1200, H: 1.72 };
 function tartActive() { return TART.on && selecting && charId === 'cyber'; }
 (function tartLoop() { requestAnimationFrame(tartLoop); try {
   const act = tartActive(); if (model && charId === 'cyber') model.visible = !act || !selecting; if (!act) { if (TART.el.style.display !== 'none') TART.el.style.display = 'none'; return; }
@@ -644,7 +644,7 @@ function tartActive() { return TART.on && selecting && charId === 'cyber'; }
   S.display = 'block'; S.height = h.toFixed(1) + 'px'; S.width = w.toFixed(1) + 'px'; S.left = (fx - w * .51).toFixed(1) + 'px'; S.top = (fy - h * .985).toFixed(1) + 'px';
 } catch (e) {} })();
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE ART (CYANIDE) ' + (TART.on ? 'ON' : 'OFF (3-D model)'); lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TART.on = !TART.on; try { localStorage.setItem('jax.titleart', TART.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TART.on = !TART.on; try { localStorage.setItem('jax.titleart2', TART.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
 { const b = document.createElement('button'); b.textContent = 'REBUILD THE LEVEL (or the R key)'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); buildLevel(); }); perfRow('DEBUG', b); } // (564) off the HUD
 
 // ---------------------------------------------------------------- TAP-TO-PILL (build 568, his: "in KORAJIN everything could be tapped into little SEMI-TRANSPARENT PILLS,
@@ -691,9 +691,10 @@ function hpillTick(force) { const play = !selecting, R = document.documentElemen
 //   gentle key, a cool fill, a subtle rim, no shadow) -- the textures carry the look, as TRIPO's viewer. CLEAN = Khronos PBR NEUTRAL tone mapping
 //   (keeps base colours), no sharpen, a light vignette, the glow only above a high threshold, MSAA. BG OFF = a plain charcoal radial gradient
 //   (TRIPO's), the stage's dressing hidden. IDLE = the hero stands in her own idle (calm: the action idle, one leg back), no gun, no cursor aim.
-const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'ON', pose: 'IDLE' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq') || '{}'); } catch (e) { return {}; } })());
+/* (build 633, his: the title look = his approved render -- NO background (TITLE BG OFF by default, the switch stays; a new backdrop later), every hero in the plain IDLE; a fresh key (jax.tq2) so every phone starts on it) */
+const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'OFF', pose: 'IDLE' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq2') || '{}'); } catch (e) { return {}; } })());
 TQ.cap = 3; TQ.head = .5; TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
-function tqSave() { try { localStorage.setItem('jax.tq', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose })); } catch (e) {} }
+function tqSave() { try { localStorage.setItem('jax.tq2', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose })); } catch (e) {} }
 function tqIdle() { return selecting && TQ.pose === 'IDLE'; } // read by animate (pisDown) and the title aim
 // the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
 function titleRes() { const g = DRES.auto ? DRES.r : (DRES.fixed || DRES.r), want = Math.min(devicePixelRatio || 1, selecting && TQ.res === 'FULL' ? TQ.cap : g);
