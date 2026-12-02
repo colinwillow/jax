@@ -7,6 +7,7 @@
 02c_rapier
 03_fx
 03b_warp
+03c_ring
 04_enemies
 04b_flyer
 05_props

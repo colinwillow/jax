@@ -57,7 +57,7 @@ function vbTick(dt) { let n = 0; const B = VB.body, C = VB.core;
 const _vbV = new THREE.Vector3();
 function vbZap(D) { const p = D.m.position;
   for (let q = 0; q < 9; q++) spark(p, new THREE.Vector3(rand(-3.5, 3.5), rand(-1, 4), rand(-3.5, 3.5)), rand(.16, .28), rand(.09, .16), 8 + (q % 4), q % 3 ? [2.6, 2.1, .5] : [2.6, 2.6, 2.4], { drag: 4 });
-  const m = new THREE.Mesh(PFLR.geo, PFLR.mat.clone()); m.material.color.setRGB(2.6, 2.1, .4); m.position.copy(p); m.lookAt(camera.position); m.scale.setScalar(.08); scene.add(m); PFLR.live.push({ m, t: 0, s: .35 });
+  ringFx(p, { kind: 'impact', r: .45, tint: [1.6, 1.35, .45] }); /* (build 449) the shared ring (03c) */
   _vbV.copy(p).project(camera); const x = (_vbV.x + 1) / 2 * innerWidth, y = (1 - _vbV.y) / 2 * innerHeight, r = voltsEl.getBoundingClientRect();
   if (_vbV.z > 1 || !r.width) { voltsDraw(true); return; }
   const el = document.createElement('div'); el.innerHTML = '<svg width="16" height="22" viewBox="-10 -17 20 34"><polygon points="4.5,-17 -9.5,0.5 -1.2,0.5 -5,17 9.8,-3 1.2,-3" fill="#ffc21a" stroke="#fff6c0" stroke-width="2" stroke-linejoin="round"/></svg>';
@@ -231,7 +231,7 @@ function pwBullet(U, GN) { const on = PW.on, ks = Object.keys(on), lv = comboLv(
 function boomHit(p) { explode(p.clone(), PW.boomR, .6, .3, false, 'pop', null);
   const v = Math.max(.25, 1 - p.distanceTo(player.pos) / 40); if (clock - PW.boomT > PW.boomCd) { PW.boomT = clock; sfxSet('boom', .55 * v, 1.45, 1.9); } else sfxSet('pop', .35 * v, 1.1, 1.5);
   for (let q = 0; q < 14; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(-1, 5), rand(-5, 5)), rand(.25, .45), rand(.12, .24), q % 4, q % 3 ? [2.4, .9, .2] : [2.2, .4, 1.6], { drag: 3, rise: -5 });
-  const m = new THREE.Mesh(PFLR.geo, PFLR.mat.clone()); m.material.color.setRGB(2.4, 1.0, .25); m.position.copy(p); m.lookAt(camera.position); m.scale.setScalar(.2); scene.add(m); PFLR.live.push({ m, t: 0 }); }
+  ringFx(p, { kind: 'shock', r: 1.5, T: .38, tint: [1.7, .85, .35], sparks: 8 }); } /* (build 449) the shared ring (03c), hot orange, facing the camera */
 function lootHit(U, dir, hit) { // a powered bullet hit something: its colour bursts there; true = it flies on
   const p = U.m.position, c = U.col || COMBO.blue, lv = comboLv();
   for (let q = 0; q < 6 + lv * 2; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .12, .02, 0xffffff, c, true, 1, 3);
@@ -413,7 +413,7 @@ function pickSplash(p, col = 0x40e8ff) { const c = new THREE.Color(col), cs = [c
   for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283, v = t1.clone().multiplyScalar(Math.cos(a) * 4.2).addScaledVector(t2, Math.sin(a) * 4.2).addScaledVector(up, rand(-.3, .6));
     spark(p, v, rand(.3, .45), rand(.14, .24), 8 + (q % 4), cs, { drag: 3.5 }); }
   for (let q = 0; q < 10; q++) spark(p, up.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 1), rand(-1.5, 1.5))), rand(.25, .45), rand(.1, .2), q % 4, [.6, 2, 2.4], { drag: 2.5, rise: -3 });
-  const m = new THREE.Mesh(PFLR.geo, PFLR.mat.clone()); m.position.copy(p); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up); m.scale.setScalar(.25); scene.add(m); PFLR.live.push({ m, t: 0 });
+  ringFx(p, { kind: 'shock', r: 1.05, T: .42, normal: up, tint: [.75 + c.r * .5, .75 + c.g * .5, .75 + c.b * .5], sparks: 0 }); /* (build 449) the shared ring (03c), flat round the socket */
   sfxSet('clang', .32, 1.5, 1.7); sfxSet('ping', .3, 1.7, 1.9); shake = Math.max(shake, .12); haptic(22); }
 function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel on arrival)
   if (!PFL.on) return false; const m = skClone(J.m); m.position.copy(J.m.position); m.rotation.copy(J.m.rotation); m.scale.copy(J.m.scale); m.visible = true; scene.add(m);

@@ -1302,7 +1302,7 @@ const HOMING = { n: 4, gap: .08, cd: 1.1, cone: .45, range: 48, spread: .16, v0:
   for (const [x, y] of [[-.045, -.03], [.045, -.03], [-.045, .03], [.045, .03]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .03, 8).rotateX(Math.PI / 2), tip); t.position.set(x, y, .22); pod.add(t); }
   pod.visible = false; launcher.add(pod); HOMING.pod = pod;
   const rg = new THREE.RingGeometry(.42, .5, 28), rm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .8, .3), toneMapped: false, transparent: true, opacity: .85, depthTest: false, side: THREE.DoubleSide });
-  for (let i = 0; i < HOMING.n; i++) { const r = new THREE.Mesh(rg, rm); r.visible = false; r.renderOrder = 9; scene.add(r); HOMING.rings.push(r); } }
+  for (let i = 0; i < HOMING.n; i++) { const r = RFX.single('mark', { top: true, tint: [1.7, .9, .4] }); r.u = 1; /* (build 449) the shared ring (03c) */ r.visible = false; r.renderOrder = 9; scene.add(r); HOMING.rings.push(r); } }
 const homingMat = new THREE.MeshStandardMaterial({ color: 0x8a3a1e, roughness: .5, metalness: .4, emissive: 0x401000 });
 const _hU = new THREE.Vector3();
 function homingAimLine(P, o, d) { /* WORLD: her chest + the camera's look (or her facing), mapped out of her local frame off the flat world */
@@ -1331,7 +1331,7 @@ function homingTick(dt) { const P = player;
   /* the LOCK rings: while she aims the seekers, a ring on each target the next volley would lock */
   const aiming = weapon() === 'homing' && !selecting && (P.aimNow || input.tpsAim || input.firing); let T = [];
   if (aiming) { const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); T = homingTargets(o, d).slice(0, HOMING.n); }
-  HOMING.rings.forEach((r, i) => { const t = T[i]; r.visible = !!t; if (!t) return; r.position.copy(t.p); r.quaternion.copy(camera.quaternion); if (GF.local) r.quaternion.premultiply(GF.Qd); /* the camera is local while she updates */ r.scale.setScalar(1 + .12 * Math.sin(clock * 9 + i)); r.rotation.z += 0; }); }
+  HOMING.rings.forEach((r, i) => { const t = T[i]; r.visible = !!t; if (!t) return; r.position.copy(t.p); r.quaternion.copy(camera.quaternion); if (GF.local) r.quaternion.premultiply(GF.Qd); /* the camera is local while she updates */ r.scale.setScalar(.5 * (1 + .12 * Math.sin(clock * 9 + i))); r.rotation.z += 0; }); }
 function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; bend toward the lock at a modest capped rate; a fading corkscrew; leashed to the aim line early */
   const sp = Math.min(HOMING.vMax, R.v.length() + HOMING.acc * dt), dir = R.v.clone().normalize(), p = R.m.position;
   if (R.tgt && !homingLive(R.tgt)) { const T = homingTargets(p, dir, .6, 30); R.tgt = T[0] || null; } /* its target died: the nearest AHEAD of it, else straight */

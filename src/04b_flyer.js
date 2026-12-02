@@ -39,7 +39,7 @@ function flyPrep(g) { // once per GLB: the baked part geometries, the measured p
   FLYGLB.rig = { P, G, mat }; console.log('[flyer] pivots', JSON.stringify(Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.toArray().map(x => +x.toFixed(3))])))); }
 function makeFBomb() { // the bomb: a dark shell + cap, a band that blinks (two shared materials swapped, no per-bomb material)
   const g = new THREE.Group(), sh = new THREE.Mesh(fbShellGeo, fbShellMat), band = new THREE.Mesh(fbBandGeo, fbLedOff); sh.castShadow = true; g.add(sh, band); g.scale.setScalar(FLYER.br);
-  const ring = new THREE.Mesh(fbRingGeo, fbRingMat); ring.visible = false; ring.renderOrder = 2; scene.add(ring);
+  const ring = RFX.single('mark', { ground: true, tint: [1.8, .45, .55] }); ring.u = 1; ring.visible = false; ring.renderOrder = 2; scene.add(ring); /* (build 449) the shared ring (03c): the blast-radius telegraph */
   return { g, band, ring, st: 'held', v: new THREE.Vector3(), t: 0, fuse: 0, blink: 0, owner: null }; }
 function spawnFlyer(x, z, home) {
   if (!FLYGLB) { if (FLYER.loading) { FLYER.loading.push([x, z, home]); return; } FLYER.loading = [[x, z, home]];

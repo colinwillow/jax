@@ -96,7 +96,7 @@ function smStar(n, r0, len, wid, cols, hot, seed) { const P = [], C = []; let s 
     lines: [1, 2].map(k => smStar(9, .55, .5, .018, [W, Y, W, M], true, 59 * k)), ring: new THREE.RingGeometry(.86, 1, 40) };
   { const c = [], n = smFx.geos.ring.attributes.position.count; for (let i = 0; i < n; i++) c.push(...(i % 2 ? SMCOL.cy : SMCOL.core)); smFx.geos.ring.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
   for (let i = 0; i < 6; i++) { const F = { t: 9, k: 1, p: new THREE.Vector3(), g: new THREE.Group(), rot: 0 };
-    F.back = new THREE.Mesh(smFx.geos.back[0], smMat()); F.front = new THREE.Mesh(smFx.geos.front[0], smMat()); F.lines = new THREE.Mesh(smFx.geos.lines[0], smMat()); F.ring = new THREE.Mesh(smFx.geos.ring, smMat());
+    F.back = new THREE.Mesh(smFx.geos.back[0], smMat()); F.front = new THREE.Mesh(smFx.geos.front[0], smMat()); F.lines = new THREE.Mesh(smFx.geos.lines[0], smMat()); F.ring = RFX.single('impact', { tint: [1.2, 1.2, 1.2] }); /* (build 449) the shared ring (03c) */
     for (const o of [F.back, F.ring, F.lines, F.front]) { o.frustumCulled = false; o.renderOrder = 999; F.g.add(o); } F.g.visible = false; scene.add(F.g); smFx.flares.push(F); } }
 function smashFlare(at, k, full) { const F = smFx.flares.reduce((a, b) => b.t > a.t ? b : a); F.t = 0; F.k = k; F.full = full; F.p.copy(at); F.rot = Math.random() * 6.28; F.g.visible = true;
   const r = Math.floor(Math.random() * 3); F.back.geometry = smFx.geos.back[r]; F.front.geometry = smFx.geos.front[(r + 1) % 3]; F.lines.geometry = smFx.geos.lines[r % 2]; F.ring.visible = F.lines.visible = full; }
@@ -131,7 +131,7 @@ function smashCam() { const rn = performance.now() / 1000, rdt = DBG.dt || Math.
     const sc = [.75, 1.15, 1.3, 1.1, .85, .6, .4][fr], fade = [1, 1, .9, .7, .45, .25, .12][fr];
     F.front.scale.setScalar(K * sc); F.front.rotation.z = F.rot + fr * .18; F.front.material.opacity = fade;
     F.back.scale.setScalar(K * sc * 1.05); F.back.rotation.z = F.rot - fr * .12 + .2; F.back.material.opacity = fade * .9;
-    F.ring.scale.setScalar(K * (.35 + fr * .3)); F.ring.material.opacity = fr < 1 ? 0 : fade;
+    F.ring.scale.setScalar(K * 1.6); F.ring.u = fr / 7; F.ring.a = fr < 1 ? 0 : 1;
     F.lines.scale.setScalar(K * (1 + fr * .45)); F.lines.rotation.z = F.rot + .3; F.lines.material.opacity = fr < 1 ? .6 : fade; }
 }
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { SMASH, smashSet, smFx, smashFlare, addGolem, camF }); }, 0); /* debug handles */

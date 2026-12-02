@@ -552,10 +552,10 @@ const stageAnim = [];
   stageAnim.push(t => { ft.offset.y = t * 1.4; });
   // the glow ring at her feet: cyan with a magenta pulse
   const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2.2, 2.6), transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const r = new THREE.Mesh(new THREE.RingGeometry(.66, .72, 64), ringM); r.rotation.x = -Math.PI / 2; r.position.y = .02; stage.add(r);
+  const r = RFX.single('mark', { tint: [1, 1.1, 1.1] }); r.u = 1; r.scale.setScalar(.74); r.rotation.x = -Math.PI / 2; r.position.y = .02; stage.add(r); /* (build 449) the shared ring (03c) */
   const ring2M = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .4, 1.9), transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const r2 = new THREE.Mesh(new THREE.RingGeometry(.95, .98, 64), ring2M); r2.rotation.x = -Math.PI / 2; r2.position.y = .02; stage.add(r2);
-  stageAnim.push(t => { ringM.opacity = .6 + Math.sin(t * 2.2) * .2; const u = (t * .5) % 1; r2.scale.setScalar(.7 + u * .6); ring2M.opacity = (1 - u) * .7; });
+  const r2 = RFX.single('pulse'); r2.scale.setScalar(1.25); r2.rotation.x = -Math.PI / 2; r2.position.y = .02; stage.add(r2);
+  stageAnim.push(t => { r.u = .75 + Math.sin(t * 2.2) * .25; r2.u = (t * .35) % 1; RFX.mat.uniforms.uT.value = t; });
   // the big neon ring in the sky behind her, slowly turning
   const halo = new THREE.Group();
   for (const [rad, tube, col] of [[11, .22, new THREE.Color(1.6, .3, 1.3)], [12.2, .1, new THREE.Color(.2, 1.4, 1.7)]]) halo.add(new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 8, 96), new THREE.MeshBasicMaterial({ color: col, toneMapped: false, fog: false })));

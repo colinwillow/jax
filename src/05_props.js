@@ -538,7 +538,7 @@ const PORTAL = { on: false /* (his, Dec 1: "get it out of there" -- removed from
         gl_FragColor = vec4(c * k, 1.); }` });
   PORTAL.U = U; PORTAL.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), discMat);
   const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.6, 3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-  PORTAL.ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 48), ringMat); PORTAL.ring.visible = false; }
+  PORTAL.ring = RFX.single('shock', { tint: [.9, 1.3, 1.5] }); PORTAL.ring.visible = false; } /* (build 449) the shared ring (03c) */
 if (PORTAL.on) setTimeout(() => gltfLoader.load(PORTAL.file + '?v=' + BUILD, g => { /* (deferred: gltfLoader is declared in a later part) */ const P = PORTAL, s = g.scene; s.scale.setScalar(P.S); s.position.set(...P.at); s.rotation.y = P.yaw;
   s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); scene.add(s); P.g = s;
   P.disc.scale.setScalar(P.r * P.S); P.disc.position.set(P.at[0], P.at[1] + P.eye[1] * P.S, P.at[2]); P.disc.rotation.y = P.yaw; scene.add(P.disc, P.ring);
@@ -556,4 +556,4 @@ function portalArrive() { const P = PORTAL, pl = player;
   shake = Math.max(shake, .12); sfxSet('powerup', .8, .7, .8) || sfxSet('boom', .4, 1.4, 1.6); }
 function portalTick(dt) { const P = PORTAL; if (!P.g) return; P.U.uT.value += dt; P.flare = Math.max(0, P.flare - dt * .9); P.U.uF.value = P.flare * P.flare;
   if (P.ring.visible) { const k = 1 - P.flare; P.ring.scale.setScalar(P.r * P.S * (1 + k * 2.6)); P.ring.position.z = P.disc.position.z + Math.cos(P.yaw) * k * 6;
-    P.ring.material.opacity = P.flare * .9; if (P.flare <= 0) P.ring.visible = false; } }
+    P.ring.u = .2 + .75 * (1 - P.flare); P.ring.a = Math.min(1, P.flare * 1.5); if (P.flare <= 0) P.ring.visible = false; } }
