@@ -21,7 +21,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 511; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 512; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -198,7 +198,7 @@ setTimeout(() => { if (BACKDROP !== 'MOUNTAINS') return; const files = {}; for (
 { // the MIST at each layer's feet
   for (const [r, h, a] of [[200, 34, .75], [248, 46, .7], [285, 60, .65]]) { const mist = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
       uniforms: { uFog: MTNU.uFog, uA: { value: a } }, vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 uFog; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uFog, pow(1.0 - vY, 1.6) * uA);\n#include <colorspace_fragment>\n}' }));
+      fragmentShader: 'uniform vec3 uFog; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uFog, pow(max(1.0 - vY, 0.0), 1.6) * uA);\n#include <colorspace_fragment>\n}' }));
     mist.position.y = MTN.y0 + h / 2 + 2; mist.renderOrder = -2; mist.frustumCulled = false; farG.add(mist); } }
 function farTick() {
   farG.position.set(camera.position.x, 0, camera.position.z); cybTick(player.dtLast || .016); /* the CYBER backdrop (00c) */

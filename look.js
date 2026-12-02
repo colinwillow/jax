@@ -81,24 +81,25 @@ function postQuad(R) {
     depthTest: false, depthWrite: false, vertexShader: VS,
     fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; uniform vec4 uWp; uniform float uWn; uniform vec4 uWa[8], uWb[8]; varying vec2 vUv;
       float L(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
-      vec3 nzC(vec3 c) { return (any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : min(c, vec3(64.0)); }
-      void main() { vec3 cM = nzC(texture2D(tD, vUv).rgb); vec3 c = cM;
-        if (uFx > 0.5) { vec3 cNW = texture2D(tD, vUv + vec2(-1., -1.) * uPx).rgb, cNE = texture2D(tD, vUv + vec2(1., -1.) * uPx).rgb, cSW = texture2D(tD, vUv + vec2(-1., 1.) * uPx).rgb, cSE = texture2D(tD, vUv + vec2(1., 1.) * uPx).rgb;
+      vec3 nzC(vec3 c) { return clamp((any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : c, vec3(0.0), vec3(64.0)); }   /* (build 512) the clamp too: iOS fast-math can compile isnan() away, and max / min still drop a NaN */
+      vec3 T(vec2 u) { return nzC(texture2D(tD, u).rgb); }   /* every scene tap guarded: one NaN pixel (FXAA / sharpen neighbours) smeared a 3 px BLACK blot, a row of them a black line */
+      void main() { vec3 cM = T(vUv); vec3 c = cM;
+        if (uFx > 0.5) { vec3 cNW = T(vUv + vec2(-1., -1.) * uPx), cNE = T(vUv + vec2(1., -1.) * uPx), cSW = T(vUv + vec2(-1., 1.) * uPx), cSE = T(vUv + vec2(1., 1.) * uPx);
           float lNW = L(cNW), lNE = L(cNE), lSW = L(cSW), lSE = L(cSE), lM = L(cM), lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
           vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE)); float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0), rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
           dir = clamp(dir * rcp, vec2(-8.0), vec2(8.0)) * uPx;
-          vec3 cA = 0.5 * (texture2D(tD, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tD, vUv + dir * (2.0 / 3.0 - 0.5)).rgb), cB = cA * 0.5 + 0.25 * (texture2D(tD, vUv - dir * 0.5).rgb + texture2D(tD, vUv + dir * 0.5).rgb);
+          vec3 cA = 0.5 * (T(vUv + dir * (1.0 / 3.0 - 0.5)) + T(vUv + dir * (2.0 / 3.0 - 0.5))), cB = cA * 0.5 + 0.25 * (T(vUv - dir * 0.5) + T(vUv + dir * 0.5));
           float lB = L(cB); c = (lB < lMin || lB > lMax) ? cA : cB;
           if (uSh > 0.0) { float edge = clamp((lMax - lMin) * 4.0, 0.0, 1.0); c = max(c + clamp(cM - 0.25 * (cNW + cNE + cSW + cSE), -0.12, 0.12) * uSh * (1.0 - edge), c * 0.75); } }
-        else if (uSh > 0.0) { vec3 s4 = texture2D(tD, vUv + vec2(-1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., -1.) * uPx).rgb + texture2D(tD, vUv + vec2(-1., 1.) * uPx).rgb + texture2D(tD, vUv + vec2(1., 1.) * uPx).rgb;
+        else if (uSh > 0.0) { vec3 s4 = T(vUv + vec2(-1., -1.) * uPx) + T(vUv + vec2(1., -1.) * uPx) + T(vUv + vec2(-1., 1.) * uPx) + T(vUv + vec2(1., 1.) * uPx);
           c = max(c + clamp(cM - 0.25 * s4, -0.12, 0.12) * uSh, c * 0.75); }   /* (build 233, his: "rings... somehow there's an outline being drawn"): a thin HDR-bright line (the sky's neon rings, x2.2) made cM - its neighbours hugely NEGATIVE beside it, so the sharpen crushed those pixels to BLACK -- dashed black rings. The difference is clamped and a pixel can never drop below 75% of itself */   // (build 100) the sharpen without FXAA (AA OFF / MSAA)
         if (uWp.z > 0.002) { vec2 dq = (vUv - uWp.xy) * vec2(uAsp, 1.0); float d = length(dq), x = (d - uWp.w) * 14.0, w = exp(-x * x) * uWp.z;   /* (build 248) the COMBO ripple (05g, KL.warp): a ring pushing outward, split red / blue */
-          if (w > 0.002) { vec2 o = dq / max(d, 1e-4) / vec2(uAsp, 1.0) * w * 0.012; c = vec3(texture2D(tD, vUv + o * 1.7).r, texture2D(tD, vUv + o).g, texture2D(tD, vUv + o * 0.3).b) * (1.0 + w * 0.18); } }
+          if (w > 0.002) { vec2 o = dq / max(d, 1e-4) / vec2(uAsp, 1.0) * w * 0.012; c = vec3(T(vUv + o * 1.7).r, T(vUv + o).g, T(vUv + o * 0.3).b) * (1.0 + w * 0.18); } }
         if (uWn > 0.5) { vec2 ap = vec2(uAsp, 1.0), p = vUv * ap, off = vec2(0.0);   /* GRID WARP LOCAL (03b, KL.wsrc): tracers part the air round their path, impacts / blasts throw a ring */
           for (int i = 0; i < 8; i++) { if (float(i) >= uWn) break; vec4 A = uWa[i], B = uWb[i]; vec2 a = A.xy * ap;
             if (B.z < 0.5) { vec2 ab = A.zw * ap - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-7), 0.0, 1.0); vec2 q = p - a - ab * t; float d = length(q), x = d / B.x; off += q / max(d, 1e-5) * x * exp(-x * x) * B.y * (0.25 + 0.75 * t); }
             else { vec2 q = p - a; float d = length(q), x = (d - B.w) / B.x; off += q / max(d, 1e-5) * exp(-x * x) * B.y; } }
-          float m = length(off); if (m > 1e-4) { off /= ap; c = vec3(texture2D(tD, vUv - off * 1.3).r, texture2D(tD, vUv - off).g, texture2D(tD, vUv - off * 0.7).b) * (1.0 + min(m * 25.0, 0.3)); } }
+          float m = length(off); if (m > 1e-4) { off /= ap; c = vec3(T(vUv - off * 1.3).r, T(vUv - off).g, T(vUv - off * 0.7).b) * (1.0 + min(m * 25.0, 0.3)); } }
         if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
         c *= uWarm; if (uSat != 1.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(sl), c, uSat), 0.0); }
         if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); q *= 1.1 / length(vec2(uAsp, 1.0)); /* (his, 497: 'in widescreen it is so dark on the sides') the falloff is scaled by the screen DIAGONAL, so landscape matches portrait (unchanged at a phone's portrait aspect) */ c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
@@ -110,7 +111,7 @@ function postQuad(R) {
   // (heat pass) uOff > 0 (the quarter-res bloom): four bilinear taps, each thresholded, averaged -- every full-res pixel of the 4 x 4 block counts, so a
   // 1-pixel neon line still blooms evenly (one tap made it dotted)
   const bp = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uT: { value: 1 }, uOff: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
-    fragmentShader: 'uniform sampler2D tD; uniform float uT; uniform vec2 uOff; varying vec2 vUv; vec3 br(vec2 u) { vec3 c = texture2D(tD, u).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); c = min(c, vec3(6e4)); float l = max(c.r, max(c.g, c.b)); float k = clamp((l - uT * 0.6) / (uT * 0.8), 0.0, 1.0); return min(c * k * k, vec3(4.0)); } void main() { vec3 c; if (uOff.x > 0.0) c = (br(vUv + uOff) + br(vUv - uOff) + br(vUv + vec2(uOff.x, -uOff.y)) + br(vUv + vec2(-uOff.x, uOff.y))) * 0.25; else c = br(vUv); gl_FragColor = vec4(c, 1.0); }' });
+    fragmentShader: 'uniform sampler2D tD; uniform float uT; uniform vec2 uOff; varying vec2 vUv; vec3 br(vec2 u) { vec3 c = texture2D(tD, u).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); c = clamp(c, vec3(0.0), vec3(6e4)); float l = max(c.r, max(c.g, c.b)); float k = clamp((l - uT * 0.6) / (uT * 0.8), 0.0, 1.0); return min(c * k * k, vec3(4.0)); } void main() { vec3 c; if (uOff.x > 0.0) c = (br(vUv + uOff) + br(vUv - uOff) + br(vUv + vec2(uOff.x, -uOff.y)) + br(vUv + vec2(-uOff.x, uOff.y))) * 0.25; else c = br(vUv); gl_FragColor = vec4(c, 1.0); }' });
   const bl = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
     fragmentShader: 'uniform sampler2D tD; uniform vec2 uDir; varying vec2 vUv; void main() { vec3 c = texture2D(tD, vUv).rgb * 0.2270; c += (texture2D(tD, vUv + uDir * 1.3846).rgb + texture2D(tD, vUv - uDir * 1.3846).rgb) * 0.3162; c += (texture2D(tD, vUv + uDir * 3.2308).rgb + texture2D(tD, vUv - uDir * 3.2308).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }' });
   const s = new THREE.Scene(), me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); me.frustumCulled = false; s.add(me);

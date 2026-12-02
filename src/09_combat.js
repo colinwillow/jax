@@ -1170,7 +1170,7 @@ function ehitPatch(m) { if (!m || m.userData.hitE || !(m.isMeshStandardMaterial 
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, EHU);
     sh.vertexShader = 'varying vec3 vEW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vEW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
     sh.fragmentShader = 'uniform vec4 uEH[4]; uniform float uER[4]; uniform float uEB[4]; varying vec3 vEW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      { float rim = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.); vec3 eh = vec3(0.);
+      { float rim = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 2.); vec3 eh = vec3(0.);
         for (int i = 0; i < 4; i++) { vec3 dv = vEW - uEH[i].xyz; float d2 = dot(dv, dv);
           float spot = exp(-d2 / max(uER[i] * uER[i], .0001)), body = exp(-d2 / max(uEB[i] * uEB[i], .0001));
           eh += (vec3(2.4, 2.9, 3.) * spot * 1.6 + vec3(.3, 1.6, 2.2) * rim * body + vec3(.1, .45, .6) * body * .3) * uEH[i].w; }

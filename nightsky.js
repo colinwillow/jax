@@ -137,7 +137,7 @@ export function nightSkyBuild(G) { const NS = NIGHTSKY, M = NS.moon, V3 = (a) =>
         float ah(float x) { return fract(sin(x * 127.1) * 43758.5); } float an(float x) { float i = floor(x), f = fract(x); return mix(ah(i), ah(i + 1.0), f * f * (3.0 - 2.0 * f)); }
         void main() { float x = vUv.x * 260.0 + vS * 50.0, v = vUv.y;
           float rays = an(x * .9 + uT * .35) * .55 + an(x * 2.7 - uT * .6) * .3 + an(x * 7.3 + uT * .9) * .15; rays = mix(pow(rays, 1.7), .35 + .65 * an(x * .35 + uT * .2) * (.6 + .4 * rays), uSoft);     /* soft: broad drifting light, not bars */
-          float hem = smoothstep(0.0, .05 + uSoft * .12, v) * pow(1.0 - v, 1.4 + uSoft * 1.4), pulse = .55 + .45 * sin(vUv.x * 21.0 - uT * .45 + vS) * sin(vUv.x * 7.0 + uT * .17), ends = smoothstep(0.0, .1, vUv.x) * smoothstep(1.0, .88, vUv.x);
+          float hem = smoothstep(0.0, .05 + uSoft * .12, v) * pow(max(1.0 - v, 0.0), 1.4 + uSoft * 1.4), pulse = .55 + .45 * sin(vUv.x * 21.0 - uT * .45 + vS) * sin(vUv.x * 7.0 + uT * .17), ends = smoothstep(0.0, .1, vUv.x) * smoothstep(1.0, .88, vUv.x);
           vec3 c = mix(uHem, uBody, smoothstep(.0, .09, v)); c = mix(c, uTop, smoothstep(.32, .78, v)); c = mix(c, uHem * .8 + uTop * .4, smoothstep(.8, 1.0, v));
           float a = rays * hem * pulse * ends * (.55 + .7 * pow(vFold, 6.0)) * uGain;
           gl_FragColor = vec4(c * a, a);

@@ -42,7 +42,7 @@ export function noiseBallMat(a, b, o = {}) {
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       uniform vec3 uA, uB; uniform float uGlow, uFade, uTear; varying float vN; varying vec3 vNrm, vView;
-      void main(){ float fr = pow(1. - abs(dot(normalize(vNrm), normalize(vView))), 2.2);
+      void main(){ float fr = pow(max(0., 1. - abs(dot(normalize(vNrm), normalize(vView)))), 2.2);
         float k = smoothstep(-.5, .6, vN); vec3 c = mix(uA, uB, k);
         if (vN < uTear * 1.6 - .8) discard;                          // tearing: the low-noise skin goes first
         float a = (.25 + .75 * fr + .35 * smoothstep(.2, .7, vN)) * uFade;

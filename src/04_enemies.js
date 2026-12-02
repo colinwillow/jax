@@ -397,7 +397,7 @@ function hitPatch(m) { if (!m || m.userData.hitP) return; m.userData.hitP = 1; c
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HITU);
     sh.vertexShader = 'varying vec3 vHW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vHW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
     sh.fragmentShader = 'uniform float uHitK; uniform vec3 uHitP; uniform float uHitR; varying vec3 vHW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      { float rim = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.);
+      { float rim = pow(max(0., 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)))), 2.);
         float d = distance(vHW, uHitP), spot = exp(-d * d / max(uHitR * uHitR, .001)) ;
         outgoingLight += (vec3(1.8, 2.4, 2.6) * spot * 1.5 + vec3(1.6, .5, 1.5) * rim * .8 * exp(-d * d / 2.6)) * uHitK; } /* (bots / puppets share her materials: the rim stays round the hit, on HER) */
       #include <opaque_fragment>`); };
@@ -406,7 +406,7 @@ const SHIELD = (() => { const U = { uT: { value: 9 }, uDir: { value: new THREE.V
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vL; void main() { vL = normalize(position); vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform float uT; uniform vec3 uDir; uniform float uK; uniform float uG; varying vec3 vN; varying vec3 vV; varying vec3 vL;
-      void main() { float f = pow(1. - abs(dot(normalize(vN), vV)), 2.2); float ang = acos(clamp(dot(vL, uDir), -1., 1.));
+      void main() { float f = pow(max(0., 1. - abs(dot(normalize(vN), vV))), 2.2); float ang = acos(clamp(dot(vL, uDir), -1., 1.));
         float ring = exp(-pow(ang - uT * 4.5, 2.) * 18.) * exp(-uT * 3.), spot = exp(-ang * ang * 6.) * exp(-uT * 7.);
         float hexl = .5 + .5 * sin(vL.x * 40.) * sin(vL.y * 40.) * sin(vL.z * 40.);
         float rim = pow(f, 1.6); /* the effect lives on the RIM: her body stays readable through the middle */

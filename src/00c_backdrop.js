@@ -18,7 +18,7 @@ function cybMat(haze, H) { return new THREE.ShaderMaterial({ fog: false, uniform
     void main() { vec3 n = normalize(vN);
       vec3 base = mix(mix(vec3(.1, .085, .14), vec3(.13, .08, .13), uEve), vec3(.04, .04, .08), uNight);   // dark violet steel, darker at night
       float top = max(n.y, 0.), side = 1. - abs(n.y);
-      vec3 c = base * (.75 + .45 * top) + mix(vec3(.45, .35, .7), vec3(.25, .4, .8), uNight) * pow(side, 4.) * .12;   // a faint sky rim on the edges
+      vec3 c = base * (.75 + .45 * top) + mix(vec3(.45, .35, .7), vec3(.25, .4, .8), uNight) * pow(max(side, 0.), 4.) * .12;   // a faint sky rim on the edges (build 512: max() -- on a flat roof iOS normalize() gives |n.y| a hair over 1, side < 0, pow(neg) = NaN = his BLACK SKY DASHES)
       float win = 0.; vec2 g = vec2(floor((vW.x + vW.z) * .45), floor(vW.y * .55));
       if (abs(n.y) < .5 && vS < .5) win = step(.84, h1(g)) * step(.45, fract(vW.y * .55));                 // scattered lit windows, in floors
       vec3 wc = mix(vec3(.35, .9, 1.), vec3(1., .45, .85), step(.75, h1(g + 7.)));
