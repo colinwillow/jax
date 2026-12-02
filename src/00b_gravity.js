@@ -152,7 +152,8 @@ function gravTickRound(dt, P) {
   if (!onWorld) gravEdgeLift(P); /* (build 298) world velocity, before the frame turns */
   if (onWorld) GF.want.set(0, 1, 0); else gravRC(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
   if (GF.want.dot(_gv) < 1 - 1e-12) { _gq.setFromUnitVectors(_gv, GF.want);
-    if (O) { const a = Math.acos(Math.max(-1, Math.min(1, GF.want.dot(_gv)))), mx = O.turn * dt; if (a > mx) _gq.slerp(_gtq.identity(), 1 - mx / a); } /* (orbit) a CAPTURE turn is rate-limited: eased onto the new body */
+    if (O) { const a = Math.acos(Math.max(-1, Math.min(1, GF.want.dot(_gv)))); O.angV = Math.min(O.turn, Math.max(O.angV || 0, a > .35 ? 0 : a / dt) + O.turnAcc * dt); /* (orbit) a CAPTURE turn eases in (angular acceleration O.turnAcc) and is capped at O.turn rad/s */
+      const mx = O.angV * dt; if (a > mx) _gq.slerp(_gtq.identity(), 1 - mx / a); else O.angV = Math.min(O.angV, a / dt); }
     GF.Qd.premultiply(_gq).normalize(); }
   _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
   if (gravAxisUp(_gv)) { _gtx.set(1, 0, 0).applyQuaternion(GF.Qd); const ax = Math.abs(_gtx.x), ay = Math.abs(_gtx.y), az = Math.abs(_gtx.z);
