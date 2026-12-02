@@ -45,12 +45,17 @@ GMAC.tex = new THREE.DataTexture(GMAC.d, GMAC.N, GMAC.N + 16); GMAC.tex.wrapS = 
 function gmac(x, z, c) { const N = GMAC.N, fx = ((x / GMAC.M * N - .5) % N + N) % N, fz = ((z / GMAC.M * N - .5) % N + N) % N, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;   /* the same bilinear read as the shader */
   const at = (a, b) => GMAC.d[(((b % N) * N) + (a % N)) * 4 + c] / 255; return (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - tz) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * tz; }
 const GVAR = { on: true }; try { GVAR.on = localStorage.getItem('jax.gvar') !== '0'; } catch (e) {}
-const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt }, uGM: { value: GMAC.tex }, uGV: { value: GVAR.on ? 1 : 0 }, uGLod: { value: 1 } };
+const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt }, uGM: { value: GMAC.tex }, uGV: { value: GVAR.on ? 1 : 0 }, uGLod: { value: 1 }, uGFx: { value: 1 } };
 const GROUNDFS = `
   vec3 gGlow = vec3(0.);
   { vec2 p = vGW, dpx = dFdx(p), dpy = dFdy(p);
     float nA = gNoise(p * .11) * .65 + gNoise(p * .37 + 7.3) * .35, nB = gNoise(p * .05 + 3.1);
-    vec4 M = texture2D(uGM, vec2(p.x / 512., clamp(fract(p.y / 512.) * 256., .5, 255.5) / 272.));   /* (build 486) rows 0..255 = the fields (v wraps by hand: the last 16 rows are the lot map) */ float fray = gNoise(mat2(.8, -.6, .6, .8) * p * 1.1) * .6 + gNoise(mat2(.6, .8, -.8, .6) * p * 2.7 + 5.) * .4 - .5, fv = uGV * uGOn;   /* GMAC: the baked big-scale fields; fray: the fine ragged edge */
+    vec4 M; vec2 gG;   /* (build 493) GMAC read EXACT: a hand bilinear of 4 texelFetches in full float + the path field's gradient straight from those texels (per metre). The old path (hardware filter + screen dFdx of the 8-bit field) stair-stepped on phone GPUs (low-precision filter weights): the derivative flickered 0 / spike per pixel and lit stray path / scuff pixels along the field's contours -- his 'dither in contour bands' */
+    if (uGFx > .5) { vec2 mt = p / 2. - .5, mi = floor(mt), mf = mt - mi; ivec2 j0 = ivec2(int(mod(mi.x, 256.)), int(mod(mi.y, 256.))), j1 = ivec2(int(mod(mi.x + 1., 256.)), int(mod(mi.y + 1., 256.)));
+      vec4 ta = texelFetch(uGM, j0, 0), tb = texelFetch(uGM, ivec2(j1.x, j0.y), 0), tc = texelFetch(uGM, ivec2(j0.x, j1.y), 0), td = texelFetch(uGM, j1, 0);
+      M = mix(mix(ta, tb, mf.x), mix(tc, td, mf.x), mf.y); gG = vec2(mix(tb.g - ta.g, td.g - tc.g, mf.y), mix(tc.g - ta.g, td.g - tb.g, mf.x)) / 2.; }
+    else { M = texture2D(uGM, vec2(p.x / 512., clamp(fract(p.y / 512.) * 256., .5, 255.5) / 272.)); gG = vec2(-1.); }
+    float fray = gNoise(mat2(.8, -.6, .6, .8) * p * 1.1) * .6 + gNoise(mat2(.6, .8, -.8, .6) * p * 2.7 + 5.) * .4 - .5, fv = uGV * uGOn;   /* GMAC: the baked big-scale fields; fray: the fine ragged edge */
     float wD = smoothstep(.56, .68, nA) * (1. - smoothstep(.0, .15, nB - .7)), wC = 0., wP = 0., outl = 0., open = 1., pathK = 0., scuff = 0., dec = 0.; vec3 decC = vec3(0.);
     if (uGOn > .5) {
       vec2 cc = floor(p / 32. + .5), lc = p - cc * 32.; vec4 lot = texelFetch(uGM, ivec2(int(mod(cc.x, 16.)), 256 + int(mod(cc.y, 16.))), 0);   /* the lot map lives in GMAC's last 16 rows (build 486) */ float kind = floor(lot.r * 255. + .5);
@@ -76,8 +81,8 @@ const GROUNDFS = `
         else { wD = max(wD * .5, inLot * (1. - smoothstep(.04, .09, abs(gNoise(p * .06 + 9.) - .5))) * .85); wC = apron; } } }   /* forest: turf, winding dirt paths */
     else wD = 0.;
     if (fv > .5) {   /* VARIETY on the open ground: winding PATHS (the GMAC.g .5 contour, frayed), their scuffed borders, worn CEMENT plots */
-      vec2 sg = vec2(dFdx(M.g), dFdy(M.g)); float det = dpx.x * dpy.y - dpx.y * dpy.x;   /* the field's WORLD gradient (screen gradient through the inverse Jacobian), so the path width is in metres */
-      float gw = abs(det) > 1e-9 ? length(vec2(dpy.y * sg.x - dpx.y * sg.y, -dpy.x * sg.x + dpx.x * sg.y) / det) : .01;
+      vec2 sg = vec2(dFdx(M.g), dFdy(M.g)); float det = dpx.x * dpy.y - dpx.y * dpy.x;   /* (old path, GROUND FIELD HW) */   /* the field's WORLD gradient (screen gradient through the inverse Jacobian), so the path width is in metres */
+      float gw = gG.x > -.5 ? length(gG) : abs(det) > 1e-9 ? length(vec2(dpy.y * sg.x - dpx.y * sg.y, -dpy.x * sg.x + dpx.x * sg.y) / det) : .01;
       float dm = abs(M.g - .5) / max(gw, .004) + fray * 1.1;   /* metres from the path's centre line, frayed */
       float plateau = smoothstep(.003, .006, gw);   /* where the field lies flat there is no line to follow: no path (it used to spread into a clearing) */
       pathK = (1. - smoothstep(1., 1.5, dm)) * open * plateau; scuff = (1. - smoothstep(1.5, 2.8, dm)) * open * plateau * (1. - pathK);
@@ -116,17 +121,19 @@ ground.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, GU); sh.uni
   sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT, uGV; uniform sampler2D uGP, uGC, uGD, uGM;
 float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gHash(i), gHash(i + vec2(1., 0.)), f.x), mix(gHash(i + vec2(0., 1.)), gHash(i + 1.), f.x), f.y); }
-uniform float uGLod;   /* (build 488) the ground's texture reads: an EXPLICIT mip (textureLod, from the pre-branch derivatives; every 1K paint) -- textureGrad aliased on his phone (a pixel dither in contour rings round her); GRAD = the old path, for A/B */
+uniform float uGLod, uGFx;   /* (build 488) the ground's texture reads: an EXPLICIT mip (textureLod, from the pre-branch derivatives; every 1K paint) -- textureGrad aliased on his phone (a pixel dither in contour rings round her); GRAD = the old path, for A/B */
 vec4 gTex(sampler2D s, vec2 uv, vec2 dx, vec2 dy) { if (uGLod > .5) return textureLod(s, uv, max(.5 * log2(max(dot(dx, dx), dot(dy, dy)) * 1048576.), 0.)); return textureGrad(s, uv, dx, dy); }
 ` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
-ground.material.customProgramCacheKey = () => 'gpaint3';
+ground.material.customProgramCacheKey = () => 'gpaint4';
 function gpaintSet(on) { GPAINT.on = on; GU.uGOn.value = on ? 1 : 0; try { localStorage.setItem('jax.gpaint', on ? '1' : '0'); } catch (e) {} if (gpaintSet.lbl) gpaintSet.lbl(); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); gpaintSet.lbl = () => b.textContent = 'GROUND PAINT ' + (GPAINT.on ? 'ON' : 'OFF'); gpaintSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gpaintSet(!GPAINT.on); }); row.appendChild(b);
   const v = document.createElement('button'); gvarSet.lbl = () => v.textContent = 'GROUND VARIETY ' + (GVAR.on ? 'ON' : 'OFF'); gvarSet.lbl();
   v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gvarSet(!GVAR.on); }); row.appendChild(v);
   const lb = document.createElement('button'), ll = () => lb.textContent = 'GROUND MIPS ' + (GU.uGLod.value ? 'LOD' : 'GRAD'); ll();   /* (build 489) A/B: the old textureGrad path */
-  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GU.uGLod.value = GU.uGLod.value ? 0 : 1; ll(); }); row.appendChild(lb); }, 0);
+  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GU.uGLod.value = GU.uGLod.value ? 0 : 1; ll(); }); row.appendChild(lb);
+  const fb = document.createElement('button'), fl = () => fb.textContent = 'GROUND FIELD ' + (GU.uGFx.value ? 'EXACT' : 'HW');   /* (build 493) A/B: the old hardware-filtered field + screen derivatives */ fl();
+  fb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GU.uGFx.value = GU.uGFx.value ? 0 : 1; fl(); }); row.appendChild(fb); }, 0);
 function gvarSet(on) { GVAR.on = on; GU.uGV.value = on ? 1 : 0; try { localStorage.setItem('jax.gvar', on ? '1' : '0'); } catch (e) {} if (gvarSet.lbl) gvarSet.lbl(); if (typeof gscatSync === 'function') gscatSync(); }
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
