@@ -23,7 +23,7 @@ const WARP = { mode: 'OFF', modes: ['OFF', 'MIX', 'REVEAL', 'SHEET', 'LOCAL', 'W
   k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1, cfade: 1.2, air: .62, airLife: .85 };   /* air: the AIR screen warp's strength (build 311, his: "tone that down just a little" -- was 1; perf panel AIR STRENGTH) */
 try { const a = parseFloat(localStorage.getItem('jax.airk')); if (a >= 0 && a <= 1.5) WARP.air = a; } catch (e) {}
 WARP.mode = 'REVEAL';   /* (build 322, his: "the BEST place for the grid") REVEAL is the default; a new key so his phone picks it up */
-try { const m = localStorage.getItem('jax.gwarp2'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
+try { const m = localStorage.getItem('jax.gwarp3'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
 // the shader uniforms -- a function property, so a material patched while the parts are still loading never reads an uninitialised const
 function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { value: null }, uWfO: { value: new THREE.Vector4(0, 0, 1, 64) }, uWfA: { value: 1.2 }, uWfH: { value: 1.4 }, uWfRest: { value: .3 }, uWbOn: { value: 0 }, uWfK: { value: null }, uWcK: { value: null }, uWsC: { value: new THREE.Vector4() }, uWsD: { value: 0 }, uWsF: { value: new THREE.Vector4() }, uWsR: { value: null }, uWsRO: { value: new THREE.Vector4() }, uWxT: { value: null }, uWxO: { value: new THREE.Vector4() },
   uWcOn: { value: 0 }, uWcT: { value: null }, uWcN: { value: 40 }, uWcS: { value: 40 }, uWcR: { value: 5 } }); }
@@ -456,13 +456,17 @@ function warpTick(dt) { const t0 = performance.now(), U = warpU(), m = WARP.mode
 // ---- THE NEON BOARD (his: "see what it would look like with a glowing NEON GRID -- a little bit of transparency on the board we're standing on. Not
 // everything would be this way"): the ground, the streets and the cube's faces become a dark glassy board under a glowing grid (the one the warp bends);
 // the PJ block buildings stay as they are. A look switch on the perf panel (NEON BOARD ON / OFF), independent of GRID WARP.
-const NBOARD = { on: false }; try { NBOARD.on = localStorage.getItem('jax.nboard') === '1'; } catch (e) {}
-function boardSet(on) { NBOARD.on = on; warpU().uWbOn.value = on ? 1 : 0; try { localStorage.setItem('jax.nboard', on ? '1' : '0'); } catch (e) {} if (boardSet.lbl) boardSet.lbl(); }
+const NBOARD = { on: false }; try { NBOARD.on = localStorage.getItem('jax.nboard2') === '1'; } catch (e) {}
+function boardSet(on) { NBOARD.on = on; warpU().uWbOn.value = on ? 1 : 0; try { localStorage.setItem('jax.nboard2', on ? '1' : '0'); } catch (e) {} if (boardSet.lbl) boardSet.lbl(); }
 warpU().uWbOn.value = NBOARD.on ? 1 : 0;
-function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; for (const S of WSH.list) { S._full = true; S._atRest = false; S._dirty = true; } try { localStorage.setItem('jax.gwarp2', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
+function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; for (const S of WSH.list) { S._full = true; S._atRest = false; S._dirty = true; } try { localStorage.setItem('jax.gwarp3', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
   if (warpSet.lbl) warpSet.lbl(); }
 setTimeout(() => {
-  const row = document.querySelector('#perf .prow');
+  // (build 478) the grid's switches live under a collapsed GRID section: a stray tap while scrolling the panel can't flip the world's look
+  const prow = document.querySelector('#perf .prow'); let row = null;
+  if (prow) { row = document.createElement('div'); Object.assign(row.style, { display: 'none', flexDirection: 'column', gap: '5px', paddingLeft: '8px' }); row.appendChild(document.createElement('span'));
+    const gt = document.createElement('button'); gt.textContent = 'GRID \u25b8'; gt.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const on = row.style.display === 'none'; row.style.display = on ? 'flex' : 'none'; gt.textContent = 'GRID ' + (on ? '\u25be' : '\u25b8'); });
+    prow.insertBefore(row, prow.firstChild); prow.insertBefore(gt, row); }
   if (row) { const b = document.createElement('button'); warpSet.lbl = () => b.textContent = 'GRID WARP ' + WARP.label[WARP.mode] + (WARP.mode !== 'OFF' ? ' ' + WARP.msAvg.toFixed(2) + ' ms' : ''); warpSet.lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); warpSet(WARP.modes[(WARP.modes.indexOf(WARP.mode) + 1) % WARP.modes.length]); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild);
     setInterval(() => { if (WARP.mode !== 'OFF') warpSet.lbl(); }, 1000);
