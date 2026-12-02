@@ -11,7 +11,7 @@ function selShow(i) {
 }
 for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); selShow(selIdx + d); });
 // (build 364) START on the title opens the PLAY menu (MM, below); a scripted press (JAX.play(), the test tools) still goes straight in
-document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted) mmOpen('main'); else selGo(); });
+document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted || e.mmShot) mmOpen('main'); else selGo(); });
 function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
   if (!model || !selecting) return; mmClose(true); if (model) model.position.set(0, 0, 0); /* (build 411) the title's feet-on-the-pad lift is the stage's alone */
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
@@ -93,7 +93,7 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0); // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (selecting && TAIM.k > .05)); /* (build 436) on the title she raises it at the cursor */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
@@ -199,6 +199,9 @@ function animate(dt, moveLocal, speed01) {
       rec.spine.updateMatrixWorld(true);
     }
   }
+  if (selecting && TAIM.k > .01 && rec && rec.spine && rec.spine1) { // (build 436) the title aim's pitch: a calm lean of the chest up / down at the cursor
+    const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); for (const b of [rec.spine, rec.spine1]) { _dq.setFromAxisAngle(ax, -TAIM.pitch * TAIM.k * .45); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
+      b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
   if (rec && rec.rib) ribbonSim(rec, dt);
 }
 const _up = new THREE.Vector3(0, 1, 0);
@@ -234,12 +237,12 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   }
   if (!selecting) { if (a === 'start') { mnavPress(document.getElementById('menu')); mnavCardOpen(); } return; } // in the game: START opens the menu card
   if (MM.at) { mmNav(a); return; } // (build 364) the PLAY menu's screens
-  if (a === 'start') { mnavStart(); return; }
+  if (a === 'start') { menuShot(document.getElementById('selplay'), () => mnavStart()); return; }
   if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
   const rows = mnavTitle(); let at = mnavFind(rows, MNAV.focus);
   if (!at) { mnavSet(rows[1][0]); return; } // the first touch only shows the highlight, on START
   const [r, c] = at;
-  if (a === 'ok') { if (r === 1) mnavStart(); else if (r === 2) { mnavPress(rows[2][c]); if (menuOpen()) mnavCardOpen(); } else { audio(); selShow(selIdx + 1); } return; }
+  if (a === 'ok') { if (r === 1) menuShot(rows[1][0], () => mnavStart()); else if (r === 2) { const b = rows[2][c]; menuShot(b, () => { mnavPress(b); if (menuOpen()) mnavCardOpen(); }); } else { audio(); selShow(selIdx + 1); } return; }
   if (a === 'up' || a === 'down') { const nr = clamp(r + (a === 'down' ? 1 : -1), 0, 2); if (nr !== r) { mnavSet(rows[nr][0]); sfxSet('ui', .25, 1.3, 1.4); } return; }
   if (r === 0) { audio(); selShow(selIdx + (a === 'right' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
   if (r === 2) { const n = rows[2].length; mnavSet(rows[2][(c + (a === 'right' ? 1 : -1) + n) % n]); sfxSet('ui', .25, 1.3, 1.4); }
@@ -358,7 +361,7 @@ function mmNav(a) {
   if (a === 'back') { mmBack(); return; }
   if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
   if (!f) { mnavSet(MM.el.querySelector('.tile.hot:not(.soon)') || L.find(e => !e.classList.contains('mmback')) || L[0]); return; }
-  if (a === 'ok' || a === 'start') { if (f.classList.contains('mmslots')) { const j = MM.el.querySelector('.mmbody .tile.hot'); if (MM.code.length === 4 && j) mnavSet(j); else MM.ci = Math.min(3, MM.ci + 1); mmSlots(); return; } mnavPress(f); return; }
+  if (a === 'ok' || a === 'start') { if (f.classList.contains('mmslots')) { const j = MM.el.querySelector('.mmbody .tile.hot'); if (MM.code.length === 4 && j) mnavSet(j); else MM.ci = Math.min(3, MM.ci + 1); mmSlots(); return; } if (f.classList.contains('tile') && !f.dataset.noshot) menuShot(f, () => mnavPress(f)); else mnavPress(f); return; }
   if (f.classList.contains('mmslots')) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     if (a === 'up' || a === 'down') { const cur = MM.code[MM.ci] || (a === 'up' ? 'Z' : 'B'); let k = A.indexOf(cur); k = ((k < 0 ? 0 : k) + (a === 'up' ? -1 : 1) + A.length) % A.length;
       const ch = MM.code.padEnd(MM.ci, 'A').split(''); ch[MM.ci] = A[k]; MM.code = ch.join('').slice(0, 4); const inp = document.getElementById('mmcode'); if (inp) inp.value = MM.code; mmSlots(); sfxSet('ui', .25, 1.3, 1.4); return; }
@@ -409,3 +412,65 @@ function hudLayout() { if (!HUDT.el) { const d = t => Object.assign(document.cre
   if (HUDT.zone.parentNode !== E) E.appendChild(HUDT.zone); hudHold(comboEl, HUDT.zone); if (typeof CZ !== 'undefined' && CZ.count) hudHold(CZ.count, HUDT.zone);
   E.style.display = selecting ? 'none' : 'flex'; }
 (function hudLoop() { requestAnimationFrame(hudLoop); try { hudLayout(); } catch (e) {} })();
+
+// ---------------------------------------------------------------- THE TITLE AIM + MENU SHOTS (build 436, his: "when you move your cursor around on the title, why not have her
+// literally POINT HER GUN AT THE CURSOR, and when you click a menu button, she SHOOTS the menu button")
+//   AIM: the pointer (mouse; on touch the last touch, for TAIM.touchHold s) is cast onto a plane TAIM.depth m in front of her; she turns to it (a cone of
+//   TAIM.yawMax off facing the camera), leans her chest up / down to it (TAIM.pitchMax), and raises her pistol (08 animate: pisDown off) -- all damped
+//   (TAIM.rate), and back to her idle when the pointer leaves.
+//   SHOTS: a press on START, the menu row or a PLAY-menu tile is held: she snaps her aim at it, a muzzle flash + tracer + her pistol's shot, the button
+//   jolts, sparks and throws shards (bigger for START), then the press goes through MSHOT.delay s later. Pad presses too. OPTIONS > MENU SHOTS ON / OFF.
+const TAIM = { has: false, x: 0, y: 0, t: 0, touch: false, k: 0, yaw: 0, pitch: 0, depth: 2.2, yawMax: .75, pitchMax: .5, rate: 7, touchHold: 3, force: null };
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; TAIM.has = true; TAIM.touch = false; TAIM.x = e.clientX; TAIM.y = e.clientY; TAIM.t = performance.now(); }, { passive: true });
+addEventListener('pointerdown', e => { TAIM.has = true; TAIM.touch = e.pointerType !== 'mouse'; TAIM.x = e.clientX; TAIM.y = e.clientY; TAIM.t = performance.now(); }, { capture: true, passive: true });
+document.addEventListener('mouseleave', () => { TAIM.has = false; });
+const _tR = new THREE.Raycaster(), _tN = new THREE.Vector2(), _tP = new THREE.Vector3(), _tC = new THREE.Vector3(), _tPl = new THREE.Plane();
+function taimYaw(base, dt) { // called from the title camera block (10_update): her yaw with the aim blended in
+  const now = performance.now(), F = TAIM.force, live = F || (TAIM.has && (!TAIM.touch || now - TAIM.t < TAIM.touchHold * 1000));
+  TAIM.k += ((live ? 1 : 0) - TAIM.k) * (1 - Math.exp(-dt * TAIM.rate));
+  if (live) { const x = F ? F.x : TAIM.x, y = F ? F.y : TAIM.y; selRoot.getWorldPosition(_tC); _tC.y += 1.3;
+    _tN.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); _tR.setFromCamera(_tN, camera);
+    _tPl.setFromNormalAndCoplanarPoint(_tP.set(0, 0, 1), _tP.set(0, 0, _tC.z + TAIM.depth)); // a screen-facing plane in front of her
+    if (_tR.ray.intersectPlane(_tPl, _tP)) { const dx = _tP.x - _tC.x, dz = _tP.z - _tC.z, dy = _tP.y - _tC.y;
+      const want = clamp(Math.atan2(Math.sin(Math.atan2(dx, dz) - base), Math.cos(Math.atan2(dx, dz) - base)), -TAIM.yawMax, TAIM.yawMax), wp = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -TAIM.pitchMax, TAIM.pitchMax);
+      const a = 1 - Math.exp(-dt * (F ? 22 : TAIM.rate)); TAIM.yaw += (want - TAIM.yaw) * a; TAIM.pitch += (wp - TAIM.pitch) * a; } }
+  return base + SEL.turn * (1 - TAIM.k) + TAIM.yaw * TAIM.k; }
+// ---- the shot
+const MSHOT = { slow: 1, on: (() => { try { return localStorage.getItem('jax.mshot') !== '0'; } catch (e) { return true; } })(), aim: .11, delay: .2, busy: false };
+const shotFx = document.createElement('div'); shotFx.id = 'shotfx'; shotFx.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden'; document.body.appendChild(shotFx);
+function fxBit(css, from, to, ms, ease = 'cubic-bezier(.2,.7,.3,1)') { ms *= MSHOT.slow; const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;' + css + ';transform:' + from;
+  shotFx.appendChild(d); const a = d.animate([{ transform: from, opacity: 1 }, { opacity: 1, offset: .55 }, { transform: to, opacity: 0 }], { duration: ms, easing: ease, fill: 'forwards' }); a.onfinish = () => d.remove(); return d; }
+function muzzleXY() { const hb = typeof handBone === 'function' && handBone(); const v = new THREE.Vector3(); if (hb) hb.getWorldPosition(v); else selRoot.getWorldPosition(v).y += 1.2; v.project(camera);
+  return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
+function menuShot(el, then) { if (!MSHOT.on || !selecting || !el || MSHOT.busy || !model) { then(); return; }
+  const r = el.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height / 2, big = el.id === 'selplay'; MSHOT.busy = true; TAIM.force = { x: hx, y: hy };
+  setTimeout(() => { // she has snapped round: the shot
+    const [mx, my] = muzzleXY(), L = Math.hypot(hx - mx, hy - my), ang = Math.atan2(hy - my, hx - mx) * 180 / Math.PI; try { sfxPistol(); } catch (e) {}
+    fxBit('width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,#ffe27a 40%,rgba(255,140,40,.6) 60%,rgba(255,80,20,0) 72%)', `translate(${mx}px,${my}px) scale(.4)`, `translate(${mx}px,${my}px) scale(1.6)`, 90);
+    fxBit(`width:${L}px;height:4px;margin-top:-2px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,240,180,0),#fff 40%,#7ffcff);border-radius:2px`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(.2)`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(1)`, 140, 'linear');
+    // the hit: a jolt, sparks (thin streaks), shards cut from the button's own colours
+    const cs = getComputedStyle(el), c1 = big ? '#ff3ad2' : (cs.borderTopColor || '#36f4ff'), c2 = big ? '#36f4ff' : '#ff3ad2', ns = big ? 22 : 11, nk = big ? 16 : 9, R = big ? 1.6 : 1;
+    el.animate([{ translate: '0 0', opacity: 1 }, { translate: (big ? '7px -4px' : '4px -2px'), opacity: .35 }, { translate: (big ? '-6px 3px' : '-3px 2px'), opacity: .6 }, { translate: '0 0', opacity: 1 }], { duration: (big ? 260 : 190) * MSHOT.slow });
+    for (let i = 0; i < nk; i++) { const a = Math.random() * Math.PI * 2, d = (40 + Math.random() * 70) * R, len = 8 + Math.random() * 12, deg = a * 180 / Math.PI;
+      fxBit(`width:${len}px;height:2px;background:linear-gradient(90deg,#fff,#ffd060);border-radius:1px;transform-origin:0 50%`, `translate(${hx}px,${hy}px) rotate(${deg}deg)`, `translate(${hx + Math.cos(a) * d}px,${hy + Math.sin(a) * d}px) rotate(${deg}deg) scaleX(.3)`, 220 + Math.random() * 120); }
+    for (let i = 0; i < ns; i++) { const a = Math.random() * Math.PI * 2, d = (50 + Math.random() * 110) * R, sz = (10 + Math.random() * 14) * (big ? 1.4 : 1), x0 = hx + (Math.random() - .5) * r.width * .6, y0 = hy + (Math.random() - .5) * r.height * .6;
+      const pts = [0, 1, 2].map(() => (Math.random() * 100).toFixed(0) + '% ' + (Math.random() * 100).toFixed(0) + '%').join(',');
+      fxBit(`width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;background:linear-gradient(135deg,#fff 0 18%,${i % 2 ? c1 : c2} 30%);clip-path:polygon(${pts})`, `translate(${x0}px,${y0}px) rotate(0deg)`, `translate(${x0 + Math.cos(a) * d}px,${y0 + Math.sin(a) * d + 30 * R}px) rotate(${(Math.random() - .5) * 720}deg) scale(.6)`, 380 + Math.random() * 220, 'cubic-bezier(.15,.6,.4,1)'); }
+    if (big) document.getElementById('select').animate([{ translate: '0 0' }, { translate: '5px -4px' }, { translate: '-4px 3px' }, { translate: '0 0' }], { duration: 220 * MSHOT.slow });
+    setTimeout(() => { TAIM.force = null; MSHOT.busy = false; then(); }, MSHOT.delay * 1000);
+  }, MSHOT.aim * 1000); }
+// presses on the title's buttons are held for the shot, then go through (marked mmShot)
+document.addEventListener('pointerdown', e => { if (!e.isTrusted || !selecting || !MSHOT.on || e.mmShot) return;
+  const b = e.target.closest && e.target.closest('#selplay, #selmenu button, #mm .tile:not(.mmslots)'); if (!b || b.dataset.noshot) return;
+  e.preventDefault(); e.stopImmediatePropagation(); audio(); if (MSHOT.busy) return;
+  menuShot(b, () => { const ev = new PointerEvent('pointerdown', { bubbles: true, cancelable: true }); ev.mmShot = true; b.dispatchEvent(ev); }); }, true);
+window.MSHOT = MSHOT; // (debug: timings)
+function mshotSet(on) { MSHOT.on = on; try { localStorage.setItem('jax.mshot', on ? '1' : '0'); } catch (e) {} }
+// ---- THE ROBOT'S SIZE (his: "the little robot is small compared to her on desktop vs. mobile portrait"): one ratio to HER on-screen height, beside her head
+const SBOT = { el: document.getElementById('selbot'), k: .45, t: 0, head: {} };
+function selBotTick() { const now = performance.now(); if (!selecting || !model || now - SBOT.t < 250) return; SBOT.t = now;
+  let h = SBOT.head[charId]; if (h === undefined) { h = null; model.traverse(o => { if (!h && o.isBone && /head$/i.test(o.name)) h = o; }); SBOT.head[charId] = h; } if (!h) return;
+  const v = new THREE.Vector3(), f = selRoot.getWorldPosition(new THREE.Vector3()); h.getWorldPosition(v).y += .14; v.project(camera); f.project(camera);
+  const hx = (v.x + 1) / 2 * innerWidth, hy = (1 - v.y) / 2 * innerHeight, fy = (1 - f.y) / 2 * innerHeight, H = Math.max(40, fy - hy), bh = H * SBOT.k, bw = bh * 479 / 520;
+  const S = SBOT.el.style; S.width = Math.round(bw) + 'px'; S.right = 'auto'; S.left = Math.round(clamp(hx + H * .22, 4, innerWidth - bw - 4)) + 'px'; S.top = Math.round(clamp(hy - bh * .15, 4, innerHeight - bh - 4)) + 'px'; }
+(function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();

@@ -448,7 +448,7 @@ function update(dt) {
     const portraitS = innerHeight >= innerWidth, back = portraitS ? SELW.pBack : SELW.back, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
-    P.yaw = Math.atan2(cx, back) + SEL.turn; selRoot.rotation.y = P.yaw; selGround();
+    P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw; selGround(); // (build 436) + her aim at the cursor
     camera.position.set(cx, sy + Math.hypot(cx, back) * Math.tan(SELW.pitch), back); // eye height: the pad art's ~8 deg view of the deck
     if (portraitS) camera.lookAt(0, sy + SELW.pLookY, 0); // (build 411) a touch further back + lower aim: her feet and the smaller pad sit above the name plate
     else { // (build 208) WIDE: pulled back so she stands whole on her pad, aimed so she sits at SELW.x across the screen (the logo + buttons take the right)
@@ -728,12 +728,12 @@ lookSet(LOOK.mode);
 { const toast = document.getElementById('toast'); let tT = 0;
   const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toast.classList.remove('on'), 1600); };
   const card = document.getElementById('settings'), vol = document.getElementById('setvol');
-  const sync = () => { const cur = { wallrun: WR.on ? '1' : '0', rstep: ROBOT.stepped ? '1' : '0', sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
+  const sync = () => { const cur = { mshot: MSHOT.on ? '1' : '0', wallrun: WR.on ? '1' : '0', rstep: ROBOT.stepped ? '1' : '0', sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
     for (const b of card.querySelectorAll('[data-s]')) b.classList.toggle('on', cur[b.dataset.s] === b.dataset.v); vol.value = VOL; };
   for (const b of document.querySelectorAll('#selmenu [data-m]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2);
     const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'cube') location.href = './index.html?zone=cube'; /* (build 193) the cube planet prototype */ else if (m === 'extras') location.href = './kit.html'; });
   for (const b of card.querySelectorAll('[data-s]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.05, 1.15);
-    const v = b.dataset.v; ({ wallrun: () => wrSetOn(v === '1'), rstep: () => { ROBOT.stepped = v === '1'; try { localStorage.setItem('jax.rstep', v); } catch (e) {} }, sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
+    const v = b.dataset.v; ({ mshot: () => mshotSet(v === '1'), wallrun: () => wrSetOn(v === '1'), rstep: () => { ROBOT.stepped = v === '1'; try { localStorage.setItem('jax.rstep', v); } catch (e) {} }, sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
   vol.addEventListener('input', () => setVol(+vol.value));
   document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
