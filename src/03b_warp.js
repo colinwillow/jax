@@ -32,8 +32,8 @@ function warpU() { return warpU.u || (warpU.u = { uWfOn: { value: 0 }, uWfT: { v
 class WarpField {
   constructor(sheets, N) { this.S = sheets; this.N = N; const n = N * N * sheets.length; this.n = n;
     for (const k of ['dx', 'dy', 'h', 'vx', 'vy', 'vh', 'pr', 'pg', 'pb', 'pa']) this[k] = new Float32Array(n);
-    this.px = new Uint8Array(n * 4); this.tex = new THREE.DataTexture(this.px, N * sheets.length, N, THREE.RGBAFormat, THREE.UnsignedByteType);
-    for (const t of [this.tex, this.ctex = new THREE.DataTexture(this.cpx = new Uint8Array(n * 4), N * sheets.length, N, THREE.RGBAFormat, THREE.UnsignedByteType)]) {   // ctex: the COLOUR influence (premultiplied rgb, amount)
+    this.px = new Uint8Array(n * 8); this.tex = new THREE.DataTexture(this.px, N * sheets.length, 2 * N, THREE.RGBAFormat, THREE.UnsignedByteType);   /* (build 482, the iPhone's 16 texture units) rows 0..N-1 the field, N..2N-1 the colour: ONE sampler */
+    this.cpx = this.px.subarray(n * 4); this.ctex = this.tex; for (const t of [this.tex]) {   // ctex: the COLOUR influence (premultiplied rgb, amount)
       t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
     this.shocks = []; this.awake = true; this.idle = 0; this.cap = 1; this.clear(); }
   clear() { for (const k of ['dx', 'dy', 'h', 'vx', 'vy', 'vh', 'pr', 'pg', 'pb', 'pa']) this[k].fill(0); this.cpx.fill(0); this.ctex.needsUpdate = true; for (let i = 0; i < this.n; i++) { const o = i * 4; this.px[o] = this.px[o + 1] = this.px[o + 3] = 128; this.px[o + 2] = 0; } this.tex.needsUpdate = true; this.shocks.length = 0; }
@@ -121,9 +121,9 @@ const WARPFS = `
         totalEmissiveRadiance += mix(vec3(.2, .95, 1.), vec3(1., .18, .75), smoothstep(.1, .7, xf.a)) * max(xl.x, xl.y) * xr * 1.6; } } }
   if (uWfOn > .5 || uWbOn * uWfG > .5) { vec2 wd = vec2(0.); float we = 0., wh = 0., fade = 0., wka = 0.; vec3 wkc = vec3(0.);
     if (uWfOn > .5) { vec2 fq = (vWfW.xz - uWfO.xy) * uWfO.z;
-      if (fq.x > 0. && fq.x < 1. && fq.y > 0. && fq.y < 1.) { vec4 wf = texture2D(uWfT, (.5 + fq * (uWfO.w - 1.)) / uWfO.w); vec2 fe = min(fq, 1. - fq); fade = smoothstep(0., .1, min(fe.x, fe.y));
+      if (fq.x > 0. && fq.x < 1. && fq.y > 0. && fq.y < 1.) { vec2 tq = (.5 + fq * (uWfO.w - 1.)) / uWfO.w; tq.y *= .5; vec4 wf = texture2D(uWfT, tq); vec2 fe = min(fq, 1. - fq); fade = smoothstep(0., .1, min(fe.x, fe.y));
         wd = (wf.xy - .5) * 2. * uWfA * fade; we = wf.z * fade; wh = (wf.w - .5) * 2. * uWfH * fade;
-        vec4 wk = texture2D(uWfK, (.5 + fq * (uWfO.w - 1.)) / uWfO.w); wka = wk.a * fade; wkc = wk.rgb / max(wk.a, .004); } }
+        vec4 wk = texture2D(uWfT, tq + vec2(0., .5)); wka = wk.a * fade; wkc = wk.rgb / max(wk.a, .004); } }
     if (wka > .004) { diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (.3 + wkc * 1.7), min(wka * 1.1, .85)); totalEmissiveRadiance += wkc * wka * (.3 + .5 * diffuseColor.rgb); }   /* the colour influence: tints the paint + lifts the glow */
     vec3 wp = vWfW - vec3(wd.x, 0., wd.y);
     if (uWfG > .5) wp.xz -= wh * (vWfW.xz - cameraPosition.xz) / max(cameraPosition.y - vWfW.y, .6);   /* the ground: the HEIGHT read as parallax (a lifted line slides away from the eye) */
@@ -143,37 +143,37 @@ function warpPatch(m, ground) { if (!m || !m.isMaterial || m.userData.wfP || !(m
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, gU = { value: ground ? 1 : 0 };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
     if (sh.vertexShader.indexOf('#include <begin_vertex>') < 0 || sh.fragmentShader.indexOf('#include <emissivemap_fragment>') < 0) return;
-    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest', 'uWbOn', 'uWfK', 'uWsC', 'uWxT', 'uWxO']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU;
+    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest', 'uWbOn', 'uWsC', 'uWxT', 'uWxO']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU;
     sh.vertexShader = 'varying vec3 vWfW; varying vec3 vWfN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec4 wfp = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         wfp = instanceMatrix * wfp;
       #endif
       vWfW = (modelMatrix * wfp).xyz; vWfN = normalize(mat3(modelMatrix) * objectNormal); }`);
-    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn; uniform sampler2D uWfT, uWfK, uWxT; uniform vec4 uWfO, uWsC, uWxO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
-    if (ground) { sh.uniforms.uWsF = U.uWsF; sh.uniforms.uWsR = U.uWsR; sh.uniforms.uWsRO = U.uWsRO;   /* SHEET (build 298, his: "a ground UNDER the grid... only have one"): inside the sheet's footprint the flat ground / street IS NOT DRAWN -- the sheet's own filled surface is the ground there. (Was a gl_FragDepth push: that cost early-z on the ground in every mode) */
-      sh.fragmentShader = 'uniform vec4 uWsF, uWsRO; uniform sampler2D uWsR;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && vWfW.y < .05 && length(vWfW.xz - uWsF.xy) < uWsF.z) discard;\n  if (uWsRO.w > 0. && vWfW.y < .05) { vec2 rq = (vWfW.xz - uWsRO.xy) * uWsRO.z; if (rq.x > 0. && rq.x < 1. && rq.y > 0. && rq.y < 1. && texture2D(uWsR, rq).r > .8) discard; }   /* REVEAL: the ground opens only where the grid is fully out */'); } };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf1' + (ground ? 'g7' : ''); };   /* g5: only the open-ground level is cut (build 300) */ m.needsUpdate = true; }
+    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn; uniform sampler2D uWfT, uWxT; uniform vec4 uWfO, uWsC, uWxO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
+    if (ground) { sh.uniforms.uWsF = U.uWsF;   /* SHEET (build 298, his: "a ground UNDER the grid... only have one"): inside the sheet's footprint the flat ground / street IS NOT DRAWN -- the sheet's own filled surface is the ground there. (Was a gl_FragDepth push: that cost early-z on the ground in every mode) */
+      sh.fragmentShader = 'uniform vec4 uWsF;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && vWfW.y < .05 && length(vWfW.xz - uWsF.xy) < uWsF.z) discard;'); } };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf2' + (ground ? 'g8' : ''); };   /* g5: only the open-ground level is cut (build 300) */ m.needsUpdate = true; }
 function warpCubePatch(m, f, col) { if (!m || m.userData.wcP || !m.map) return; m.userData.wcP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, fU = { value: f }, cU = { value: new THREE.Color(col) };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.fragmentShader.indexOf('#include <map_fragment>') < 0) return;
-    const U = warpU(); for (const k of ['uWcOn', 'uWcT', 'uWcN', 'uWcS', 'uWcR', 'uWfA', 'uWbOn', 'uWcK']) sh.uniforms[k] = U[k]; sh.uniforms.uWcF = fU; sh.uniforms.uWcC = cU; sh.uniforms.uWsD = U.uWsD;
+    const U = warpU(); for (const k of ['uWcOn', 'uWcT', 'uWcN', 'uWcS', 'uWcR', 'uWfA', 'uWbOn']) sh.uniforms[k] = U[k]; sh.uniforms.uWcF = fU; sh.uniforms.uWcC = cU; sh.uniforms.uWsD = U.uWsD;
     sh.vertexShader = 'varying vec2 vWcU;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vWcU = uv;');
-    sh.fragmentShader = 'uniform float uWsD; uniform mat4 projectionMatrix; uniform float uWcOn, uWcN, uWcS, uWcR, uWcF, uWfA, uWbOn; uniform sampler2D uWcT, uWcK; uniform vec3 uWcC; varying vec2 vWcU;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uWsD; uniform mat4 projectionMatrix; uniform float uWcOn, uWcN, uWcS, uWcR, uWcF, uWfA, uWbOn; uniform sampler2D uWcT; uniform vec3 uWcC; varying vec2 vWcU;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `vec2 wcUv = vMapUv; float wcE = 0.; vec4 wcK = vec4(0.);
-        if (uWcOn > .5) { vec4 wf = texture2D(uWcT, vec2((uWcF * uWcN + .5 + vWcU.x * (uWcN - 1.)) / (6. * uWcN), (.5 + vWcU.y * (uWcN - 1.)) / uWcN));
-          wcUv -= (wf.xy - .5) * 4. * uWfA / uWcS * uWcR; wcE = wf.z; wcK = texture2D(uWcK, vec2((uWcF * uWcN + .5 + vWcU.x * (uWcN - 1.)) / (6. * uWcN), (.5 + vWcU.y * (uWcN - 1.)) / uWcN)); }   /* the face's painted grid, bent by the field */
+        if (uWcOn > .5) { vec2 cq = vec2((uWcF * uWcN + .5 + vWcU.x * (uWcN - 1.)) / (6. * uWcN), (.5 + vWcU.y * (uWcN - 1.)) / uWcN * .5); vec4 wf = texture2D(uWcT, cq);
+          wcUv -= (wf.xy - .5) * 4. * uWfA / uWcS * uWcR; wcE = wf.z; wcK = texture2D(uWcT, cq + vec2(0., .5)); }   /* the face's painted grid, bent by the field */
         ` + THREE.ShaderChunk.map_fragment.replace(/vMapUv/g, 'wcUv'))
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (uWsD > 0.) { vec3 vq = -vViewPosition; vq *= 1. + uWsD / max(length(vq), .1); vec4 cq = projectionMatrix * vec4(vq, 1.); gl_FragDepth = clamp(cq.z / cq.w * .5 + .5, 0., 1.); } else gl_FragDepth = gl_FragCoord.z;`)   /* SHEET: the face's depth sits back, the sheet dipping into it shows */
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uWsD > 0.) diffuseColor.rgb = vec3(.022, .02, .045); /* SHEET: ONE grid -- the face goes plain dark, the sheet is its grid */\n vec3 bc = diffuseColor.rgb; if (uWbOn > .5) { diffuseColor.rgb *= .25; totalEmissiveRadiance += bc * smoothstep(.02, .12, max(bc.r, max(bc.g, bc.b))) * 3.2; } /* THE NEON BOARD: the face goes dark, its painted grid glows */\nif (wcK.a > .004) { vec3 kc = wcK.rgb / max(wcK.a, .004); totalEmissiveRadiance += kc * wcK.a * (.35 + 4. * bc); } /* the colour influence */\n totalEmissiveRadiance += bc * wcE * 5. + mix(uWcC, vec3(1., .18, .75), wcE) * wcE * wcE * .5;'); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wc2'; }; m.needsUpdate = true; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wc3'; }; m.needsUpdate = true; }
 // the street's flat trim (kerb faces, the neon lip strips, the zebra crossings): cut out inside the sheet's footprint too, or they float flat across
 // the deforming fill (build 299, his: "go ahead")
 function wsCutPatch(m) { if (!m || m.userData.wsCut || !m.isMaterial || m.isShaderMaterial) return; m.userData.wsCut = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.vertexShader.indexOf('#include <begin_vertex>') < 0) return; sh.uniforms.uWsF = warpU().uWsF; sh.uniforms.uWsR = warpU().uWsR; sh.uniforms.uWsRO = warpU().uWsRO;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.vertexShader.indexOf('#include <begin_vertex>') < 0) return; sh.uniforms.uWsF = warpU().uWsF;
     sh.vertexShader = 'varying vec3 vWcut;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWcut = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    sh.fragmentShader = 'uniform vec4 uWsF, uWsRO; uniform sampler2D uWsR; varying vec3 vWcut;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && vWcut.y < .05 && length(vWcut.xz - uWsF.xy) < uWsF.z) discard;\n  if (uWsRO.w > 0. && vWcut.y < .05) { vec2 rq = (vWcut.xz - uWsRO.xy) * uWsRO.z; if (rq.x > 0. && rq.x < 1. && rq.y > 0. && rq.y < 1. && texture2D(uWsR, rq).r > .8) discard; }'); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wscut3'; }; m.needsUpdate = true; }
+    sh.fragmentShader = 'uniform vec4 uWsF; varying vec3 vWcut;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && vWcut.y < .05 && length(vWcut.xz - uWsF.xy) < uWsF.z) discard;'); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wscut4'; }; m.needsUpdate = true; }
 // every block family, the ground and the cube body (before the warm-up compiles them, and every .5 s for anything new)
 function warpSweep(cube = true) { warpPatch(ground.material, true); for (const w in STREETM) { for (const k of ['road', 'walk', 'flat']) warpPatch(STREETM[w][k], true); for (const k of ['kerb', 'lip', 'zebra']) wsCutPatch(STREETM[w][k]); }   /* the streets are ground too (the board) */ for (const k in FAM) { const M = FAM[k]; if (M && M.material) for (const m of [].concat(M.material)) warpPatch(m, false); }
   if (cube && CZ.mats) CZ.mats.forEach((m, f) => warpCubePatch(m, f, CZFACES[f].col)); }
