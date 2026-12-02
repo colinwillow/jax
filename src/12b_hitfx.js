@@ -35,13 +35,13 @@ function onHit(T, dmg, dir, kind, at, o = {}) { const mine = !!o.mine, killed = 
   if (HFX.nums && dmg > 0) hfxNum(r, at, dmg, killed); }
 // a kill told back later (online: the victim's phone decides its KO)
 function hitKill() { onHit({ type: 'puppet', ref: {} }, 0, _hfxV.set(0, 0, 1), 'bullet', camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10)), { mine: true, killed: true }); }
-// ---- the sound: a synth tick (always crisp, no file to wait for) over a recorded layer
-function hitSound(mat, killed) { const now = performance.now(); if (now - HFX.tick < 45) return; HFX.tick = now; const A = typeof AC !== 'undefined' && AC; if (!A) return;
-  try { const t = A.currentTime, o = A.createOscillator(), g = A.createGain(); o.type = 'triangle';
-    o.frequency.setValueAtTime(killed ? 1250 : 2350, t); o.frequency.exponentialRampToValueAtTime(killed ? 620 : 1500, t + (killed ? .12 : .035));
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(killed ? .22 : .14, t + .003); g.gain.exponentialRampToValueAtTime(.001, t + (killed ? .2 : .06)); o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .25);
-    if (killed) { const o2 = A.createOscillator(), g2 = A.createGain(); o2.type = 'triangle'; o2.frequency.setValueAtTime(1870, t + .07); g2.gain.setValueAtTime(0, t + .07); g2.gain.linearRampToValueAtTime(.16, t + .075); g2.gain.exponentialRampToValueAtTime(.001, t + .22); o2.connect(g2); g2.connect(OUT()); o2.start(t + .07); o2.stop(t + .3); } } catch (e) {}
-  if (mat === 'metal') sfxSet('ping', killed ? .3 : .16, 1.5, 1.8); else sfxSet('sw_flesh', killed ? .45 : .22, 1.15, 1.35); }
+// ---- the sound (build 446, his: no procedural / synth sounds): ALL RECORDED (06 SNDS, audio/AUDIO.md) -- the HIT MARKER tick (a crisp click + a small
+// metal tink + a touch of weight), over a BODY thud (players / bots) or a METAL ping off the shared bullet-impact set (robots / enemies); a kill adds the
+// KILL CONFIRM (a blade shing + a bell glint over a low thump). One per 45 ms (the voice cap), a little pan + pitch jitter.
+function hitSound(mat, killed) { const now = performance.now(); if (now - HFX.tick < 45) return; HFX.tick = now; if (typeof AC === 'undefined' || !AC) return;
+  sfxPick('hm_tick', killed ? .55 : .5, .97, 1.06, .08);
+  if (mat === 'metal') sfxPick('bh_metal', killed ? .45 : .32, 1.05, 1.25, .15); else sfxPick('hm_body', killed ? .6 : .42, .95, 1.08, .15);
+  if (killed) sfxPick('hm_kill', .75, .98, 1.03, .1); }
 // ---- damage numbers: pooled spans, projected every frame; a quick burst on one target adds up into one number
 function hfxNum(ref, at, dmg, killed) { let N = HFX.list.find(n => n.ref === ref && n.t < HFX.merge && !n.killed);
   if (!N) { if (HFX.list.length >= HFX.max) { const old = HFX.list.shift(); old.el.style.opacity = 0; HFX.pool.push(old.el); }

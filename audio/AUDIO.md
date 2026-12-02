@@ -140,3 +140,13 @@ Sources (all **CC0**, OpenGameArt):
 - "Mechanical sounds": https://opengameart.org/content/mechanical-sounds (clank1, lightclunk1/2, mechanical2)
 - "Bell dings / chimes": https://opengameart.org/content/bell-dingschimes (bell_ding1..4)
 - "80 CC0 RPG SFX" (item_coins_04)
+
+## Hit feedback (build 446): `hm_*`, replacing the synth in 12b_hitfx `hitSound`
+| files | when | layers |
+|---|---|---|
+| hm_tick_1..4 | every hit you land (the hit marker) | a crisp click + a small metal tink + a touch of low weight |
+| hm_body_1..3 | ...on a player / bot | a meaty thud + a slap |
+| (bh_metal) | ...on a robot / enemy | the shared bullet-impact metal ping |
+| hm_kill_1..2 | a kill confirm | a blade SHING + a bell glint over a low thump |
+One per 45 ms (voice cap), slight pan + pitch jitter.
+Sources (all **CC0**, OpenGameArt): "87 clickety clips" https://opengameart.org/content/87-clickety-clips (click1/2/4/17), plus the sword clashes, bell dings, metal / hit / thud / dull-explosion packs listed above.
