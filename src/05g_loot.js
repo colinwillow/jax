@@ -330,7 +330,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); comboTick(dt); vbTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -437,9 +437,45 @@ function jetNozzles(sc, B) { const out = []; let sm = null; sc.traverse(o => { i
       console.log('[jet] nozzle', jet.name, 'mouth r', r.toFixed(3), 'm, from', pts.length, 'verts; Joint_3 was', tip.getWorldPosition(new V()).distanceTo(c).toFixed(3), 'm off'); } }
   catch (e) { console.warn('jetNozzles', e); } return out; }
 const _jnP = new THREE.Vector3(), _jnD = new THREE.Vector3();
+// JET FLIPBOOKS (build 413, his: "a FLIPBOOK for the jet on her FEET, so it looks nice, cool and stylised when she's floating ... and one for the JETPACK:
+// the actual spray of the jet itself needs a flipbook"). Two looping 8 x 4 sheets (textures/fx/jet_boot.webp, jet_pack.webp -- drawn by
+// tools/jet_flipbook.mjs: a banded white-hot -> cyan -> magenta cone, shock diamonds pulsing down it). Each sheet = ONE InstancedMesh of axial
+// billboards (a quad hung from the nozzle along the jet's axis, turned round that axis to face the camera), additive, playing at JFB.fps from a
+// random start frame each. Boots: the hover = small + flickering, a jump kick = longer, the JET DASH = a brief big burst back along the dash. Jetpack:
+// one per measured nozzle mouth, long with the thrust. No lights.
+const JFB = { fps: 22, cols: 8, rows: 4, boot: null, pack: null, w: { boot: .3, pack: 1 }, l: { boot: .75, pack: 1.35 } };
+{ const tl = new THREE.TextureLoader();
+  const mk = (name, n) => { const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+    const geo = new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0); /* hangs DOWN from the mouth at the origin: local -Y = the jet */
+    const fr = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), kk = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aFrame', fr); geo.setAttribute('aK', kk);
+    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(JFB.cols, JFB.rows) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+      vertexShader: `attribute float aFrame; attribute float aK; uniform vec2 uGrid; varying vec2 vUv; varying float vK;
+        void main() { float f = floor(aFrame + .5), c = mod(f, uGrid.x), r = floor(f / uGrid.x); vUv = vec2((c + uv.x) / uGrid.x, 1. - (r + 1. - uv.y) / uGrid.y); vK = aK;
+          vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
+          sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; /* the axial billboard turned to the camera HERE (the camera can move after the tick) */
+          gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
+      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec3 c = texture2D(uMap, vUv).rgb; gl_FragColor = vec4(c * vK * 2.2, 1.);
+        #include <colorspace_fragment>
+        }` });
+    const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -200, 0)); scene.add(m);
+    return { m, fr, kk, n, start: Array.from({ length: n }, () => Math.random() * 32), i: 0 }; };
+  JFB.boot = mk('jet_boot', 4); JFB.pack = mk('jet_pack', 4); }
+const _jfS = new THREE.Vector3(), _jfV = new THREE.Vector3(), _jfN = new THREE.Vector3(), _jfM = new THREE.Matrix4(), _jfY = new THREE.Vector3();
+function jfbPut(S, p, d, len, wid, k) { if (S.i >= S.n || len < .01) return; const i = S.i++;
+  _jfY.copy(d).normalize().multiplyScalar(-1); _jfV.subVectors(camera.position, p); _jfS.crossVectors(_jfY, _jfV); if (_jfS.lengthSq() < 1e-8) _jfS.set(1, 0, 0); _jfS.normalize(); _jfN.crossVectors(_jfS, _jfY);
+  _jfM.makeBasis(_jfS.multiplyScalar(wid), _jfY.multiplyScalar(len), _jfN).setPosition(p); S.m.setMatrixAt(i, _jfM);
+  S.fr.array[i] = (S.start[i] + clock * JFB.fps) % (JFB.cols * JFB.rows); S.kk.array[i] = k; }
+const _jfP = new THREE.Vector3(), _jfD = new THREE.Vector3();
+function jfbTick(dt) { const P = player, rec = RECS[charId], B = JFB.boot, K = JFB.pack; B.i = 0; K.i = 0;
+  if (rec && rec.feetB && !selecting && !P.grounded) { const dash = P.jd && P.jd.t < JD.T ? 1 - P.jd.t / JD.T : 0, kick = Math.max(0, P.bootKick || 0) / .35, hov = P.hoverK || 0;
+    const k = Math.max(hov, kick, dash); if (k > .04) { const down = gravVis(_jfD.set(0, -1, 0)).clone();
+      for (const f of rec.feetB) { f.getWorldPosition(_jfP); _jfP.addScaledVector(down, .05); const d = down.clone(); if (dash > 0) d.addScaledVector(new THREE.Vector3(-P.jd.x, 0, -P.jd.z), 1.4 * dash).normalize();
+        const fl = .82 + .25 * Math.random(), len = JFB.l.boot * (.55 + .45 * hov + .5 * kick + 1.3 * dash) * fl; jfbPut(B, _jfP, d, len, JFB.w.boot * (1 + .5 * dash) * (.9 + .2 * fl), Math.min(1.2, .5 + .7 * k)); } } }
+  if (JETPK.root && JETPK.root.visible && JETPK.B.noz && JETPK.k > .03) for (const N of JETPK.B.noz) { const M = N.bone.matrixWorld; _jfP.copy(N.local).applyMatrix4(M); _jfD.copy(N.dir).transformDirection(M);
+    const fl = .88 + .2 * Math.random(); jfbPut(K, _jfP.addScaledVector(_jfD, -N.r * .3), _jfD, JFB.l.pack * JETPK.k * fl, Math.max(.34, N.r * 5) * JFB.w.pack, JETPK.k); }
+  for (const S of [B, K]) { if (S.i === 0 && clock < 6) { S.m.setMatrixAt(0, _jfM.makeTranslation(0, -200, 0)); S.i = 1; } S.m.count = S.i; S.m.instanceMatrix.needsUpdate = true; S.fr.needsUpdate = true; S.kk.needsUpdate = true; } }
 function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld; _jnP.copy(N.local).applyMatrix4(M); _jnD.copy(N.dir).transformDirection(M); const r = N.r, k = r / .07;
-    puff(_jnP, _jnD.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.2, .2), rand(-.2, .2), rand(-.2, .2)).multiplyScalar(k)), rand(.08, .13), r * 1.6, r * .3, 0xffffff, 0x80ffd0, true, 1, 3); // the white-hot core, mouth-wide
-    { const q = _jnP.clone().addScaledVector(_jnD, r * 1.4); fireEmit(q.x, q.y, q.z, clamp(r * 4.5, .14, .45), _jnD.clone().multiplyScalar(rand(4, 7))); } // the flipbook flame
+    if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 6), _jnD.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.2, .2), rand(-.2, .2), rand(-.2, .2)).multiplyScalar(k)), rand(.08, .13), r * 1.2, r * .3, 0xffffff, 0x80ffd0, true, 1, 3); /* (build 413) the spray itself is the JET FLIPBOOK now (jfbTick); a lighter trail of embers past its tip */
     if (Math.random() < .4) spark(_jnP, _jnD.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-.6, .6), rand(-.6, .6), rand(-.6, .6))), rand(.2, .35), rand(.08, .14), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
     if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 3), _jnD.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), r * 2.5, .7, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } }
 // ---- THE LOADOUT: TWO GUNS (build 362, his: "you'll probably only be able to have TWO guns, which seems standard. You're over it / touching it and you
@@ -595,5 +631,5 @@ setTimeout(() => {
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)),
+  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB,
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
