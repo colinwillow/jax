@@ -73,6 +73,7 @@ function hurtGolem(G, dmg, push, at) {
   else { G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false; }
   if (G.hp > 0) { sfxThud(); if (G.mech && !NET.guest) mechStray(G); /* the arm jerks off + fires a stray (MLIFE) */ return; }
   // SHATTER: the golem comes apart into its own stone blocks
+  if (G.spider) { G.alive = false; powerBurst(G.pos.clone().setY(G.pos.y + .6), POWER.per.fodder); spiderDie(G, push); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); if (G.cid) HIVE.gone.add(G.cid); sfxThud(); shake = Math.max(shake, .15); return; } /* the spider walker: its legs fly off (05j) */
   if (G.mech) { G.alive = false; powerBurst(G.pos.clone().setY(G.pos.y + .9), POWER.per.fodder); mechBlowApart(G, push); scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
     if (G.cid) HIVE.gone.add(G.cid); /* (build 553) a chunk's golem, killed = never generated again */ if (G.home && HIVE.endless) setTimeout(() => { if (!selecting) { const N = addGolem(G.home[0], G.home[1], 1.5); N.home = G.home; } }, GOLEM.respawn * 1000); return; }
   G.alive = false; scene.remove(G.m); powerBurst(G.pos.clone().setY(G.pos.y + .9), POWER.per.fodder);

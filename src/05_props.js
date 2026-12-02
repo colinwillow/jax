@@ -98,7 +98,7 @@ function updateGolems(dt) {
     // THE FLINCH (his, build 54: "no hit animations"): a hit rocks it back AWAY from the shot and it springs upright again
     G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); const fl = Math.sin(G.flinch * Math.PI) * G.flinch * .55, fd = G.flinchDir || 0;
     { const fk = G.mech ? .35 : 1; G.m.rotation.set(G.lunge * .5 * fk - Math.cos(fd) * fl * fk, G.yaw, Math.sin(fd) * fl * fk); }
-    golemPose(G, sp, dt);
+    if (G.spider) spiderTick(G, sp, dt); else golemPose(G, sp, dt); // (the spider walker: its own gait, 05j)
     G.flash = Math.max(0, G.flash - dt);
     if (!G.mech) G.body.scale.setScalar(1 + G.flash * .8); // (build 172, his: "the robot shouldn't do the cute squash")
     if (G.pos.y < -20) removeGolem(G);

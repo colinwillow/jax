@@ -14,6 +14,7 @@
 04b_flyer
 05_props
 05i_barrel
+05j_spider
 05b_crane_look
 05c_crane_play
 05d_hive

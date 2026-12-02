@@ -577,7 +577,7 @@ function walkerTick(S, dt) { if (S.blown) { if (S.fireT > 0) { S.fireT -= dt; co
   hiveCoreBar(S); }
 // a walker steps out of the chamber, through the door
 function walkerOut(S) { const fw = new THREE.Vector3(0, 0, 1).applyAxisAngle(_hY, S.face), p = S.c.clone().addScaledVector(fw, HWB.d / 2 - 1.3);
-  const G = addGolem(p.x, p.z, 0); if (!G) return; G.hiveHome = S.home; G.pos.set(p.x, S.c.y + .2, p.z); G.vel.copy(fw).multiplyScalar(4.5); G.yaw = Math.atan2(fw.x, fw.z);
+  const G = addGolem(p.x, p.z, 0); if (!G) return; spiderSkin(G); /* (the walker base's walker is the SPIDER now: its own body + gait, the golem AI kept -- 05j) */ G.hiveHome = S.home; G.pos.set(p.x, S.c.y + .2, p.z); G.vel.copy(fw).multiplyScalar(4.5); G.yaw = Math.atan2(fw.x, fw.z);
   for (let q = 0; q < 10; q++) spark(p.clone().setY(S.c.y + 1), fw.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1))), rand(.3, .5), rand(.25, .4), 8 + (q % 4), S.KV.rgb, { drag: 2.5 }); sfxSet('pop', .4, .7, .8); }
 function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; S.bst = 'open'; const mid = S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.4);
   explode(mid, 4.5, 1.8, .4, false, 'boom', 'robot'); setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1))), 3.2, 1.3, .3, false), 240); setTimeout(() => explode(mid.clone().setY(S.c.y + HWB.h), 3, 1.1, .3, false), 520);
