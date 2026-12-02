@@ -1107,6 +1107,7 @@ function updateWasps(dt) {
   for (let i = wasps.length - 1; i >= 0; i--) { const W = wasps[i];
     if (!W.alive) { W.deadT += dt; if (W.deadT > .5) { wasps.splice(i, 1); const h = W.home; if (!h.hive && HIVE.endless) setTimeout(() => { if (!selecting) spawnWasp(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, WASP.respawn * 1000); } continue; }
     { const q = W.G && W.G.pos; if (q && !isFinite(q.x + q.y + q.z)) { q.set(W.home[0], (GF.kind === 'flat' ? 6 : 0), W.home[1]); if (W.G.vel) W.G.vel.set(0, 0, 0); if (W.vel) W.vel.set(0, 0, 0); } } /* (build 303) a NaN wasp is put back home */
+    if (GF.orb && GF.kind !== 'flat') continue; /* (build 614) ?sb=orbit: the world's wasps hold while a cube owns her (step 3: enemy gravity) */
     if (GF.kind === 'flat') waspStep(W); else { if (!W.homeW) W.homeW = new THREE.Vector3(W.home[0], 0, W.home[1]); enemyFramed(W, () => waspStep(W)); } // (build 239) off the flat world: in the frame of the face under it
   }
   buzzTick(near, angry, idle, dt);
