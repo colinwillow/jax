@@ -633,7 +633,7 @@ renderer.info.autoReset = false;
     if (k === 'drawrep') { drawReport(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
   badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
-  if (st.open) { PERF.on = true; box.classList.add('on'); }
+  /* (his: 'every time I open the game the debug menu is open on the loading screen') the panel always boots CLOSED; the badge opens it */
   setTimeout(apply, 0);
   // LOOK TUNING (build 100, his: "I want to mess with the look... all the stuff we did in KORAJIN"): every post / GI knob as a row with - and +,
   // remembered on the phone (jax.look2). AA cycles OFF / FXAA / MSAA (4x, WebGL2) / MSAA+FXAA.
