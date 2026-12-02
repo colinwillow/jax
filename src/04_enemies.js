@@ -939,7 +939,10 @@ const WASP = { file: './models/enemies/enemy_wasp_rig.glb', S: 1.9, hp: 1, ring:
   slots: 1, push: 8, flapHz: 14, respawn: 18, swarms: [[34, 32, 3], [-42, 22, 3]] }; // (build 144) out past the quiet ring
 let WASPGLB = null; const wasps = [];
 function spawnWasp(x, z, home) {
-  if (!WASPGLB) { gltfLoader.load(WASP.file + '?v=' + BUILD, g => { WASPGLB = g; spawnWasp(x, z, home); }, undefined, e => console.warn('wasp', e)); return; }
+  /* (frame-rate pass) ONE load: every wasp that spawns while the model is still coming waits in the queue -- each used to start its OWN load (6 swarm
+     wasps = the GLB fetched + parsed 6 times, 6 textures, 6 merged geometries) */
+  if (!WASPGLB) { if (spawnWasp.q) { spawnWasp.q.push([x, z, home]); return; } spawnWasp.q = [[x, z, home]];
+    gltfLoader.load(WASP.file + '?v=' + BUILD, g => { WASPGLB = g; const q = spawnWasp.q; spawnWasp.q = null; for (const a of q) spawnWasp(...a); }, undefined, e => { spawnWasp.q = null; console.warn('wasp', e); }); return; }
   const root = new THREE.Group(), model = skClone(WASPGLB.scene); root.add(model); model.scale.setScalar(WASP.S);
   const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; /* the rigid wing / claw / blade parts cull; the skinned body keeps drawing */ if (!o.material.userData.wg) { o.material = o.material.clone(); o.material.userData.wg = 1; glowPatch(o.material, { kC: 2.2, vC: .45, kM: 1.6, vM: .4 }); o.material.emissive = new THREE.Color(0); } } });
   model.updateMatrixWorld(true); const P = {};
@@ -958,6 +961,7 @@ function spawnWasp(x, z, home) {
 // scythe blades, claws) -- 11 draws, 11 more in the shadow pass, and 11 copies of one material. Now each part becomes a BONE (hung where the part
 // hung, so W.P[n].o -- what the flap / twitch / swing code turns -- is that bone) and its vertices join the body's skinned geometry, weighted 1 to it.
 // The merged geometry is made once per model (every fresh wasp is in the same pose); the death burst still flings each part (W.P[n].geo / mat).
+const waspSpeck = { done: 0 };
 function waspMerge(W) {
   const body = W.body, sk = body.skeleton, bones = sk.bones.slice(), inv = sk.boneInverses.map(m => m.clone()), bindInv = body.bindMatrix.clone().invert();
   W.model.updateMatrixWorld(true); const parts = [], si0 = body.geometry.attributes.skinIndex, sw0 = body.geometry.attributes.skinWeight, one = sw0.normalized ? (sw0.array.BYTES_PER_ELEMENT === 1 ? 255 : 65535) : 1;
@@ -970,10 +974,14 @@ function waspMerge(W) {
   if (!WASPGLB.merged) { const base = body.geometry.clone(); for (const k of Object.keys(base.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) base.deleteAttribute(k);
     WASPGLB.bodyGeo = body.geometry; WASPGLB.merged = mergeGeometries([base, ...parts], false) || body.geometry; parts.forEach(g => g.dispose()); }
   body.geometry = WASPGLB.merged; body.bind(new THREE.Skeleton(bones, inv), body.bindMatrix);
+  /* (frame-rate pass) culled again: the merged body's rest-pose bounds x1.6 (the wing flap, the dive curl) in bind space -- a wasp behind her or off screen no longer draws */
+  if (!WASPGLB.sphere) { WASPGLB.merged.computeBoundingSphere(); WASPGLB.sphere = WASPGLB.merged.boundingSphere.clone(); WASPGLB.sphere.radius *= 1.6; }
+  body.boundingSphere = WASPGLB.sphere.clone(); body.frustumCulled = true;
   for (const n in W.P) W.P[n].mat = body.material; /* the burst's pieces wear the body's own (patched, compiled) material */
   // the burst draws them UNSKINNED -- a second program of that material. The first wasp carries a speck (1 mm, inside its head) drawn unskinned with it,
   // so that program compiles at load with everything else instead of on the first kill (a hitch mid-fight)
-  if (!WASPGLB.warm) { WASPGLB.warm = 1; const sp = new THREE.Mesh(W.P.ant_L ? W.P.ant_L.geo : new THREE.BoxGeometry(.01, .01, .01), body.material); sp.scale.setScalar(.001); sp.frustumCulled = false; W.B.head.add(sp); }
+  if (!waspSpeck.done) { waspSpeck.done = 1; const sp = new THREE.Mesh(W.P.ant_L ? W.P.ant_L.geo : new THREE.BoxGeometry(.01, .01, .01), body.material); sp.scale.setScalar(.001); sp.frustumCulled = false;
+    sp.onAfterRender = () => setTimeout(() => { if (sp.parent) sp.parent.remove(sp); }, 0); W.B.head.add(sp); } /* drawn once (= compiled), then gone -- it used to stay, un-culled, on every wasp (6 draws) */
 }
 function waspHurt(W, dmg, push) {
   if (!W.alive) return; W.hp -= dmg; W.flash = .12; if (push) { _v.copy(push).setY(0); if (_v.lengthSq() > .01) W.vel.addScaledVector(_v.normalize(), 6); }

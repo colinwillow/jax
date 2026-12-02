@@ -790,9 +790,13 @@ function lookSet(m) {
 lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'korajin' ? 'plain' : 'korajin'); });
 let lookSweep = 0;
 // the new objects' patches, before their first draw (00 NEWOBJ): look + GI on each new subtree; the enemy-hit patch on new enemies; the accents when an enemy came
-function newObjPatch(sc) { const L = NEWOBJ.splice(0); let enemy = false; const roots = new Set(); for (const G of golems) if (G.m) roots.add(G.m);
-  for (const o of L) { if (!o.parent) continue; kSweep(o); if (sc === scene) giSweep(o); if (roots.has(o)) enemy = true; }
-  if (L.length) { try { ehitSweep(); warpSweep(); } catch (e) {} } /* + the grid-warp patch: a new street chunk's materials (03b) */ if (enemy || L.length > 4) { try { accentSweep(true); } catch (e) {} } }
+// (only when something new brings a material no patch has seen -- a bullet / burst piece reusing patched materials costs a flag check, not three sweeps)
+function newObjPatch(sc) { const L = NEWOBJ.splice(0); let enemy = false, fresh = false; const roots = new Set(); for (const G of golems) if (G.m) roots.add(G.m);
+  for (const o of L) { if (!o.parent) continue; o.traverse(c => { if (!fresh && c.material) for (const m of [].concat(c.material)) if (m && m.isMeshStandardMaterial && !m.userData.kP && !m.userData.noLook) { fresh = true; break; } });
+    if (roots.has(o)) enemy = true; }
+  if (!fresh && !enemy) return;
+  for (const o of L) { if (!o.parent) continue; kSweep(o); if (sc === scene) giSweep(o); }
+  try { ehitSweep(); warpSweep(); } catch (e) {} /* + the grid-warp patch: a new street chunk's materials (03b) */ if (enemy || fresh) { try { accentSweep(true); } catch (e) {} } }
 function lookRender(sc, dt) {
   if (NEWOBJ.length) newObjPatch(sc);
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
