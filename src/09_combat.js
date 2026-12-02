@@ -837,12 +837,22 @@ function headLamps(dt) {
   const P = player; if (!model || selecting) { for (const g of HLAMPS) g.visible = false; gunSpot.intensity = 0; return; }
   if (!headBone || headModel !== model) { headBone = null; headModel = model; model.traverse(o => { if (o.isBone && /Head$/.test(o.name)) headBone = o; }); if (!headBone) return; }
   model.updateMatrixWorld(true); headBone.getWorldPosition(_gp);
-  lampYaw = lampYaw == null ? P.yaw : lampYaw + Math.atan2(Math.sin(P.yaw - lampYaw), Math.cos(P.yaw - lampYaw)) * (1 - Math.exp(-HLAMP.turn * dt));
-  const fx = Math.sin(lampYaw), fz = Math.cos(lampYaw), rx = -fz, rz = fx, cp = Math.cos(HLAMP.pitch), sp = Math.sin(HLAMP.pitch);
-  _gd.set(fx * cp, -sp, fz * cp);
+  // (his: "her little flashlights on her face: when you rotate her they don't follow her head strictly, they ease to the position. Not ideal"): the lamps are
+  // now RIGID on the HEAD bone -- her head's right / up / forward, measured once from the skeleton's BIND pose (shoulders -> right, hips -> head -> up) in
+  // the head bone's own frame, then carried by the bone every frame (after the mixer + the spine stabiliser): no easing, they turn exactly with her head
+  if (!headBone.userData.lampAx) { let sk = null; model.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton.bones.includes(headBone)) sk = o.skeleton; });
+    const BW = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); const i = sk && b ? sk.bones.indexOf(b) : -1; return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()); };
+    const hd = BW(/Head$/), hp = BW(/Hips$/), ra = BW(/RightArm$/), la = BW(/LeftArm$/); const hq = new THREE.Quaternion();
+    if (sk && hd && hp && ra && la) { const up = hd.clone().sub(hp).normalize(), rt = ra.clone().sub(la); rt.addScaledVector(up, -rt.dot(up)).normalize(); const fw = new THREE.Vector3().crossVectors(up, rt);
+      new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(headBone)]).invert().decompose(_lp, hq, _gd); hq.invert(); headBone.userData.lampAx = { rt: rt.applyQuaternion(hq), up: up.applyQuaternion(hq), fw: fw.applyQuaternion(hq) }; }
+    else headBone.userData.lampAx = 'yaw'; }
+  const A = headBone.userData.lampAx; let R, U, F;
+  if (A !== 'yaw') { headBone.getWorldQuaternion(_wq); R = A.rt.clone().applyQuaternion(_wq); U = A.up.clone().applyQuaternion(_wq); F = A.fw.clone().applyQuaternion(_wq); }
+  else { lampYaw = P.yaw; R = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); U = new THREE.Vector3(0, 1, 0); F = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); } /* (a rig without a skeleton) */
+  const cp = Math.cos(HLAMP.pitch), sp = Math.sin(HLAMP.pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp);
   HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = true;
-    g.position.set(_gp.x + rx * HLAMP.side * s + fx * HLAMP.fwd, _gp.y + HLAMP.up, _gp.z + rz * HLAMP.side * s + fz * HLAMP.fwd); g.lookAt(_lp.copy(g.position).add(_gd)); });
-  gunSpot.intensity = HLAMP.I; gunSpot.position.set(_gp.x + fx * HLAMP.fwd, _gp.y + HLAMP.up, _gp.z + fz * HLAMP.fwd); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
+    g.position.copy(_gp).addScaledVector(R, HLAMP.side * s).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up); g.up.copy(U); g.lookAt(_lp.copy(g.position).add(_gd)); });
+  gunSpot.intensity = HLAMP.I; gunSpot.position.copy(_gp).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
 }
 function gunLights(dt) {
   const P = player, w = weapon(), wr = handBone(); let on = false;

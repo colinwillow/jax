@@ -377,9 +377,9 @@ addEventListener('blur', padsRelease); document.addEventListener('visibilitychan
 // keyboard + mouse (laptop testing)
 const keys = {};
 let mouse = { x: 0, y: 0, active: false, down: false };
-addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space' && !e.repeat) { input.jump = true; input.jumpSide = 'K'; } /* (build 404) a HELD Space is the hover / jet, not the key-repeat firing double jumps */ if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyV' && !player.grounded) input.slam = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
+addEventListener('keydown', e => { audio(); keys[e.code] = true; if (e.code === 'Space' && !e.repeat) { input.jump = true; input.jumpSide = 'K'; } /* (build 404) a HELD Space is the hover / jet, not the key-repeat firing double jumps */ if (e.code === 'ShiftLeft' || e.code === 'KeyQ') { input.roll = true; input.rollDir.set(0, 0); } if (e.code === 'KeyR') buildLevel(); if (/^Digit[1-7]$/.test(e.code)) swapTo(+e.code[5] - 1); /* (his: "better mapping for mouse and keyboard") 1-7 = the weapons in order */ if (e.code === 'KeyG' && !e.repeat) { QN.held = true; QN.key = true; } /* G: hold = aim the grenade, release = throw (a tap = a quick throw) */ if (e.code === 'KeyE') swapTo(wpn + 1); if (e.code === 'KeyC') input.slide = true; if (e.code === 'KeyV' && !player.grounded) input.slam = true; if (e.code === 'KeyF') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } });
 addEventListener('wheel', e => { if (!e.ctrlKey) swapTo(wpn + (e.deltaY > 0 ? 1 : -1)); });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyG' && QN.key) { QN.key = false; QN.held = false; quickNade(); } });
 // MOUSE ONLY, never the compatibility mouse events a phone fires after a touch: those left `mouse.active` on at the spot the
 // thumb last lifted, and with both pads up he turned to face it -- "he always reverts to the same direction". Any touch turns it off.
 cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
@@ -458,8 +458,10 @@ function readInput() {
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
     camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15);
-    input.tpsAim = g.lt > .3 || g.rt > .3; if (isGun()) input.firing = g.rt > .4; ADS.on = g.lt > .3 && !HOL.on;
-    if (weapon() === 'dual') { const r = g.rt > .4, l = g.lt > .4; input.firing = r || l; DUAL.side = r && l ? 'A' : r ? 'R' : 'L'; ADS.on = false; } // (build 189) dual: RT = the right gun, LT = the left, both = alternating
+    /* (his: "LEFT CLICK doesn't shoot a gun"): with a pad plugged in, this line used to overwrite the mouse every frame -- the mouse (locked) now adds in */
+    const mL = TPS.lock && mouse.down, mR = TPS.lock && mouse.aim;
+    input.tpsAim = g.lt > .3 || g.rt > .3 || mL || mR; if (isGun()) input.firing = g.rt > .4 || mL; ADS.on = (g.lt > .3 || mR) && !HOL.on;
+    if (weapon() === 'dual') { const r = g.rt > .4, l = g.lt > .4; input.firing = r || l || (TPS.lock && mouse.down); DUAL.side = r && l ? 'A' : r ? 'R' : 'L'; ADS.on = false; } // (build 189) dual: RT = the right gun, LT = the left, both = alternating
     if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
     if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; padA.t0 = performance.now(); } padA.held = g.held(0); // (build 187) A held in the air = the jetpack
     if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
@@ -472,7 +474,7 @@ function readInput() {
     // crosshair from any weapon, LB free
     if (g.hit(15) || g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
     LOAD.padHold = g.held(4); /* (build 401) LB HELD = the equip hold on the world gun in reach (05g) */
-    if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5)) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
+    if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
   }
