@@ -201,7 +201,8 @@ function netBlastHit(p, R) { for (const id in NET.peers) { const P = NET.peers[i
   if (Math.hypot(M.x - p.x, M.y + .9 - p.y, M.z - p.z) < R + .9) netHit(P, 'blast', NETVS.dmg.blast, _nV2.set(M.x - p.x, 0, M.z - p.z)); } }
 function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting) return;
   const k = NETVS.push[m.k] || 4, d = m.d || [0, 0]; P.vel.x += d[0] * k; P.vel.z += d[1] * k; if (m.k !== 'bullet') { P.vel.y = Math.max(P.vel.y, m.k === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
-  P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, m.dmg || 1); P.netHit = 1; NET.lastBy = m.by || m.id; NET.lastByT = performance.now(); }
+  P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, m.dmg || 1); P.netHit = 1; NET.lastBy = m.by || m.id; NET.lastByT = performance.now();
+  { const S = NET.peers[String(m.by || m.id)] || NET.peers[String(m.id)]; if (S && S.model) { P.hitFrom = (P.hitFrom || new THREE.Vector3()).copy(S.model.position); P.hitFrom.y += 1.1; P.hitFromT = performance.now(); } } /* (12b 454) the damage arc points at the real shooter: their puppet (or the host bot's) */ }
 // (04 hpTick) her HP hit 0: online versus = a KO for whoever hit her last, down NETVS.downT s, then up at the spawn point furthest from the others
 function netKO() { if (!NET.on || !NET.vs) return; const P = player; P.down = NETVS.downT; NET.deaths++;
   let by = NET.lastBy != null && performance.now() - NET.lastByT < 6000 ? String(NET.lastBy) : null; if (BOT.lastBy && BOT.list.includes(BOT.lastBy) && performance.now() - BOT.lastByT < 6000 && BOT.lastByT > (NET.lastByT || 0)) by = netBotKey(BOT.lastBy); netEv('ko', { by }); if (NET.match && netIsHost()) netMatchKO(String(NET.myId), by); NET.lastBy = null; P.safe = netSpawnPick(); }
