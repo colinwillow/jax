@@ -595,7 +595,7 @@ renderer.info.autoReset = false;
     if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee3', MEL.style); } catch (e) {} }
     if (k === 'smash') { if (player.mel && player.mel.sm) player.mel = null; smashSet(!SMASH.on); }
     if (k === 'saber') armSaberSetMode(ARMS.mode === 'BLADE' ? 'COVER' : 'BLADE');
-    if (k === 'airdodge') { JD.mode = JD.mode === 'DASH' ? 'FLIP' : 'DASH'; try { localStorage.setItem('jax.airdodge', JD.mode); } catch (e) {} } /* (build 414) the float's left flick: the jet dash or the side flip */
+    if (k === 'airdodge') { JD.mode = JD.mode === 'AUTO' ? 'DASH' : JD.mode === 'DASH' ? 'FLIP' : 'AUTO'; try { localStorage.setItem('jax.airdodge2', JD.mode); } catch (e) {} } /* (build 415) AUTO = his rule; DASH / FLIP = debug overrides */ /* (build 414) the float's left flick: the jet dash or the side flip */
     if (k === 'slidetk') { SLT.on = !SLT.on; try { localStorage.setItem('jax.slidetk', SLT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'flourish') { FLOUR.on = !FLOUR.on; try { localStorage.setItem('jax.flourish', FLOUR.on ? '1' : '0'); } catch (e) {} }
     if (k === 'melexit') { EXIT.on = !EXIT.on; try { localStorage.setItem('jax.melexit', EXIT.on ? '1' : '0'); } catch (e) {} }

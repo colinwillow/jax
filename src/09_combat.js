@@ -79,7 +79,7 @@ function flipStep(dt) {
   /* (his: "in KORAJIN the flips continue until you hit the ground ... flip kick, flip kick, flip kick") a right-stick FLICK reads as aiming for a few
      frames -- only a HELD aim / shot (AFLIP.aimHold s) breaks the flip, and never during an air kick */
   P.aimHoldT = (input.firing || input.aiming || P.holdUp) && !P.mel ? (P.aimHoldT || 0) + dt : 0;
-  if (P.aimHoldT > AFLIP.aimHold && !F.fast && clock - F.t0 > .45) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
+  if (P.aimHoldT > AFLIP.aimHold && !F.fast && clock - F.t0 > .45 && F.ax !== 'z' /* (build 415) a SIDE flip keeps going while she shoots forward through it */) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
   if (F.fast) { const dd = F.tgt - F.th; F.th += F.hover ? dd * (1 - Math.exp(-AFLIP.hoverRate * dt)) /* (build 411) the hover's upright: eased, never snapped */ : Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) P.aflip = null; return; }
   const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
   const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands

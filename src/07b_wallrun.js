@@ -339,13 +339,19 @@ function wrIK(dt) { wrMantleIK(dt); const P = player, W = P.wr, on = !!(W && W.k
 // for the whole dash, only a lean; the AIR GRIND: jagged cyan -> magenta shards peeling off her side + boots against the motion (the slide tackle's
 // crystals), a plasma wake ribbon at waist + boot height, spark spits, and the slide's grind at a higher pitch. JD.mode (perf panel AIR DODGE):
 // DASH, or FLIP = the old side-flip dodge while floating.
-const JD = { dist: 3.3, T: .3, max: 3, cd: .35, lean: .3, leanRate: 14, mode: 'DASH' };
-try { const v = localStorage.getItem('jax.airdodge'); if (v === 'FLIP' || v === 'DASH') JD.mode = v; } catch (e) {}
+// (build 415, his rules): while floating, a LEFT / RIGHT flick is always the SIDE FLIP (she keeps shooting forward through it); FORWARD / BACK is the
+// jet DASH when she is shooting / aiming (she can't keep shooting forward through a front / back flip), else the front / back FLIP. Outside the
+// float: the flips. JD.mode AUTO is that rule; the perf panel AIR DODGE cycles AUTO / DASH / FLIP as a debug override (remembered).
+const JD = { dist: 3.3, T: .3, max: 3, cd: .35, lean: .3, leanRate: 14, mode: 'AUTO' };
+try { const v = localStorage.getItem('jax.airdodge2'); if (v === 'FLIP' || v === 'DASH' || v === 'AUTO') JD.mode = v; } catch (e) {}
 function jdTry(P) {
-  if (JD.mode !== 'DASH' || P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
+  if (JD.mode === 'FLIP' || P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
   const d = new THREE.Vector3(), r = input.rollDir;
   if (r.lengthSq() > .01) d.copy(camR).multiplyScalar(r.x).addScaledVector(camF, r.y); else if (wish.lengthSq() > .01) d.copy(wish); else d.copy(camF).multiplyScalar(-1);
   d.setY(0); if (d.lengthSq() < 1e-4) return false; d.normalize();
+  if (JD.mode === 'AUTO') { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = d.x * fx + d.z * fz, side = d.x * fz - d.z * fx; // the flick against HER facing (the aim while shooting)
+    if (Math.abs(side) > Math.abs(fwd)) return false; // LEFT / RIGHT: the side flip
+    if (!(input.firing || P.aimNow || P.fireCd > -.25)) return false; } // forward / back, not shooting: the front / back flip
   P.jd = { t: 0, x: d.x, z: d.z, fx: 0, yaw: P.yaw, snd: 0 }; P.jdN = (P.jdN || 0) + 1; P.jdLast = WR.time; P.aflip = null; P.evadeT = 0; P.bootKick = .35;
   sfxSet('whoosh', .45, .8, .95); if (typeof sfxSet === 'function') sfxSet('slide_start', .35, 1.35, 1.6); return true; }
 function jdTick(P, dt) {
