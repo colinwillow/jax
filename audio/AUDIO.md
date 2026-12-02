@@ -175,3 +175,23 @@ Sources: thud3 (metal impact sounds), small_rock_impact (various sound effects),
 - about 40% of the jetpack's loudness
 - a tiny 'pfft' (a spark + a quick air puff) as it lights
 Perf panel > AUDIO > FOOT JET SOUND: ON / OFF. Sources: "Electricity game sound pack" (turbo, shieldloop, snaploop), "Electricity sound effects" (spark, continuousspark), "Air whoosh" (whoosh2), all CC0, listed above.
+
+## Her melee voice (build 564): `mv_kiai_1..3`, `mv_light_1..3`
+`sfxMeleeVoice(kind)` plays on:
+- each SMASH launch (kick / punch): a kiai
+- the smash FINISHER: always, a sharper, louder kiai
+- sword / regular melee swings: a kiai or a light effort
+- the air slam, the slide tackle start and the lip pop: a light effort / breath
+
+Rules:
+- NEVER the hurt grunts
+- ~65% of moves (the finisher always)
+- one per 0.25 s, so chains don't stack
+- pitch +-5%, no immediate repeat
+- mixed below the impacts
+
+Perf panel > AUDIO > MELEE VOICE: ON / OFF.
+Source: Cici Fyre's "RPG Voice Starter Pack" (three female voices), https://opengameart.org/content/female-rpg-voice-starter-pack (**CC0**). TYPE 2 (the medium-tone voice) is the closest register to the AuraVoice hurt grunts (~380 Hz):
+- its attack1-3 shouts (pitched 0.94) are the kiai
+- its jump1-3 efforts (pitched 0.97) are the light ones
+Trimmed, highpassed, levelled.

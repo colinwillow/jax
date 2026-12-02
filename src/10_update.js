@@ -110,7 +110,7 @@ function update(dt) {
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
     /* (his: "it goes in whatever direction the camera is facing ... because sometimes you want to go that way"): the LEFT STICK's way (camera-relative) when held,
        else the CAMERA's forward -- from a standstill too, with the full slide speed at once (a burst start: a real tackle) */
-    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSlideStart() && !sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); } /* (build 388) NEW: the plasma grind (06); OLD: the whoosh */
+    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : camF.clone(); { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); if (!sfxSlideStart() && !sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the slide tackle: a light effort */ } /* (build 388) NEW: the plasma grind (06); OLD: the whoosh */
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
@@ -151,7 +151,7 @@ function update(dt) {
   // 'slam') is compressed so its blow lands on the predicted touchdown, then plays its follow-through on the ground
   if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) {
     const h = Math.max(.3, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)), tf = (-SLAM.v + Math.sqrt(SLAM.v * SLAM.v + 2 * GRAV * h)) / GRAV;
-    P.slam = { t: 0, T: SLAM.hang + tf, h }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); } }
+    P.slam = { t: 0, T: SLAM.hang + tf, h }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the air slam: a light effort */ } }
   if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); }
   P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
@@ -935,4 +935,9 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 // FOOT JET SOUND (perf panel > AUDIO, build 531): ON = the boots' soft plasma-hiss loop while they fire (06 sfxFootJet); OFF = silent. (jax.fjsnd)
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'FOOT JET SOUND: ' + (FJSND.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FJSND.on = !FJSND.on; try { localStorage.setItem('jax.fjsnd', FJSND.on ? '1' : '0'); } catch (er) {} lbl(); if (!FJSND.on) sfxFootJet(0); });
+  perfRow('AUDIO', b); }
+
+// MELEE VOICE (perf panel > AUDIO, build 564): ON = her kiai / effort voice on smash attacks, swings, the slam, the slide, the lip pop (06 sfxMeleeVoice); OFF = silent. (jax.mvsnd)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'MELEE VOICE: ' + (MVSND.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MVSND.on = !MVSND.on; try { localStorage.setItem('jax.mvsnd', MVSND.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('AUDIO', b); }

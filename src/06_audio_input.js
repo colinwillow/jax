@@ -51,7 +51,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // (build 524) BUILD-IN: a block settling into place (rebuild rain, voxel regrow) -- soft muffled stone thocks, no metal (was sfxTick's pitched-up stone chip)
   build_in: ['build_in_1', 'build_in_2', 'build_in_3', 'build_in_4'],
   // (build 531) THE FOOT JETS: a soft plasma-hiss loop (wobbled live) + a tiny 'pfft' ignition
-  loop_footjet: ['loop_footjet'], fj_pfft: ['fj_pfft_1', 'fj_pfft_2'] };
+  loop_footjet: ['loop_footjet'], fj_pfft: ['fj_pfft_1', 'fj_pfft_2'],
+  // (build 564) HER MELEE EFFORT VOICE (never the hurt grunts): kiai shouts + light efforts, one CC0 voice (Cici Fyre's RPG Voice Starter Pack, Type 2)
+  mv_kiai: ['mv_kiai_1', 'mv_kiai_2', 'mv_kiai_3'], mv_light: ['mv_light_1', 'mv_light_2', 'mv_light_3'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -171,6 +173,16 @@ function sfxFootJet(k = 1, up = 0) { if (!AC) return; const t = AC.currentTime, 
   const V = FJSND.v, lift = clamp(up / 6, 0, 1), g = V.g.gain;
   g.cancelScheduledValues(t); g.setTargetAtTime(FJSND.vol * (.55 + .45 * want), t, .035); g.setTargetAtTime(0, t + .25, .07); /* in ~.1 s; the watchdog fade (~.2 s) if no tick follows */
   V.src.playbackRate.setTargetAtTime(.92 + .14 * want + .1 * lift, t, .08); V.f.frequency.setTargetAtTime(2200 + 1400 * want + 800 * lift, t, .08); V.lfo.frequency.setTargetAtTime(FJSND.lfo + 1.2 * want, t, .2); }
+// HER MELEE VOICE (build 564, his: "little noises for her when she does a melee -- action noises, like she's doing karate... NOT those hurt noises"):
+// sfxMeleeVoice(kind) -- 'kiai' (a SMASH launch: the kick / punch), 'fin' (the smash FINISHER: always, a sharper, louder kiai), 'swing' (a sword / regular
+// melee swing: a kiai or a light effort), 'light' (the air slam, the slide tackle start, the lip pop: a light effort / breath). Never on every move:
+// MVSND.chance (~65%) except the finisher; one per MVSND.cd s so chains don't stack; pitch +-5%; no immediate repeat; mixed BELOW the impacts.
+// MVSND.on = AUDIO > MELEE VOICE: ON / OFF (jax.mvsnd).
+const MVSND = { on: (() => { try { return localStorage.getItem('jax.mvsnd') !== '0'; } catch (e) { return true; } })(), chance: .65, cd: .25, t: -9, kiai: .42, light: .3 };
+function sfxMeleeVoice(kind = 'swing') { if (!AC || !MVSND.on) return; const now = AC.currentTime; if (now - MVSND.t < MVSND.cd) return;
+  const fin = kind === 'fin'; if (!fin && Math.random() > MVSND.chance) return; MVSND.t = now;
+  const set = fin || kind === 'kiai' || (kind === 'swing' && Math.random() < .55) ? 'mv_kiai' : 'mv_light';
+  sfxPick(set, set === 'mv_kiai' ? MVSND.kiai * (fin ? 1.25 : 1) : MVSND.light, fin ? 1.0 : .95, fin ? 1.05 : 1.05, .05); }
 function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);

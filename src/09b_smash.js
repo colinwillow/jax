@@ -86,7 +86,7 @@ function smashGo(flick, aimNow) {
     D, T, k, r, tS, kc, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k * kc, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, tgtG, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
   if (L && Math.abs(dyT) > .6) { const g = GRAV * gravMul(1); if (dyT > 0) { P.vel.y = clamp(dyT / tS + .5 * g * tS, 0, 13); P.grounded = false; } else if (!P.grounded) P.vel.y = clamp(dyT / tS, -9, 0); } /* 3-D: meet a target above / below */
   P.smIx = ix; P.smQ = false; P.swingT = 9; P.melOut = null; P.aflip = null;
-  smashWhoosh(ix, 0); smFx.limbsPrev = null; smashStage(P.mel); warpMelee(gravPt(P.pos).clone(), null, true, false, true); /* GRID WARP (03b): the lunge's take-off */ return true;
+  smashWhoosh(ix, 0); sfxMeleeVoice(ix === SMASH.atk.length - 1 ? 'fin' : 'kiai'); /* (build 564) her kiai (06) */ smFx.limbsPrev = null; smashStage(P.mel); warpMelee(gravPt(P.pos).clone(), null, true, false, true); /* GRID WARP (03b): the lunge's take-off */ return true;
 }
 function smashEnd(m, blend) { const P = player; P.mel = null; P.smEndT = clock; P.melChain = 0; if (blend) P.melOut = { k: SMASH.out, t: .2 }; }
 function smashTick(m, dt) {

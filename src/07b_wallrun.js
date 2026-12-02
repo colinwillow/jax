@@ -251,7 +251,7 @@ function wrLip() {
 const wrPopDue = P => { const ok = P.wrPopWant != null && WR.time - P.wrPopWant <= WR.popBuf; if (ok) P.wrPopWant = null; return ok; };
 function wrFlickUp(F) { const d = input.swingDir; if (d.lengthSq() < .01 || d.y > Math.abs(d.x) * WR.crestCone) return true; /* KORAJIN's cone: -dy > |dx| x .8 */
   const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y; return -(wx * F.nx + wz * F.nz) > .3 * Math.hypot(wx, wz); }
-function wrPop(P, L, tap = false) {
+function wrPop(P, L, tap = false) { sfxMeleeVoice('light'); /* (build 564) the lip pop: a light breath / effort (06) */
   const fx = -L.nx, fz = -L.nz, g = GRAV * gravMul(1), kS = tap ? 1 : WR.swipeK, vy = Math.max(Math.max(0, P.vel.y), Math.sqrt(2 * g * Math.max(.3, L.top - P.pos.y + WR.lipClear))) * kS;
   P.wr = null; P.wrLip = null; P.vel.set(0, vy, 0); P.yaw = Math.atan2(fx, fz); /* KORAJIN: straight up; wrTick carries her in once she clears the top */
   P.wrVault = { t: 0, fx, fz, x0: P.pos.x, z0: P.pos.z, top: L.top, inK: tap ? 1 : WR.swipeIn }; P.wrPrime = true;

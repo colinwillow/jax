@@ -447,7 +447,7 @@ function meleeGo(flick, aimNow) {
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
   if (air && P.jumps === 2 && act.tuck) { const F = P.aflip; /* after the double jump EVERY air kick is a FLIP kick until she lands: the flip is re-armed */
     if (F) { F.fast = 0; F.settle = 0; F.finish = 0; F.th = Math.round(F.th / 6.283) * 6.283; F.w = Math.sign(F.w || 1) * Math.max(Math.abs(F.w), AFLIP.rate); F.t0 = clock; } else flipStart(null); }
-  if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
+  if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); sfxMeleeVoice('swing'); /* (build 564) her effort voice (06) */ return true;
 }
 function meleeTick(dt) {
   const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); smTrack(dt); const m = P.mel; if (!m) return; if (m.sm) { smashTick(m, dt); return; }
