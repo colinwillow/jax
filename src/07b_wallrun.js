@@ -489,15 +489,15 @@ function liftA0(L, T) { const key = L.toFixed(2) + '/' + T; if (LIFTA[key] != nu
   const base = gain(0); let lo = 0, hi = 400; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (gain(m) - base > L) hi = m; else lo = m; } return LIFTA[key] = (lo + hi) / 2; }
 function bootTick(P, holdJ, want, dt) {
   if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; P.bht = 0; P.bjSpent = false; P.bgm = 1; return; }
-  const B = bj(), on = holdJ && want && !P.bjSpent; let gT = 1;
+  const B = bj(), on = holdJ && want && !P.bjSpent; let gT = 1; P.bph = on ? 'on' : 'off'; P.vyIn = P.vel.y; /* (build 637) debug: the phase + her vy before the boots touched it */
   if (holdJ && !P.hlWas && (P.hlN || 0) < B.N && B.lift > .01) P.hlArm = true; P.hlWas = holdJ;
   if (!on) { P.hlArm = false; P.hlT = -1; if (want && !holdJ) gT = .05; /* (616) the shooting hang (10_update) */ }
   else {
     if (P.hlArm && P.vel.y < 1) { P.hlArm = false; P.hlN = (P.hlN || 0) + 1; P.hlT = 0; P.bht = 0; sfxSet('whoosh', .32, 1.5, 1.7); }
-    if (P.hlT >= 0 && P.hlT < B.T) { P.vel.y += liftA0(B.lift, B.T) * Math.sin(Math.PI * P.hlT / B.T) * dt; P.hlT += dt; P.bootKick = Math.max(P.bootKick || 0, .3); }
+    if (P.hlT >= 0 && P.hlT < B.T) { P.bph = 'LIFT'; P.vel.y += liftA0(B.lift, B.T) * Math.sin(Math.PI * P.hlT / B.T) * dt; P.hlT += dt; P.bootKick = Math.max(P.bootKick || 0, .3); }
     else if (P.vel.y <= .3) { P.bht = (P.bht || 0) + dt; const hold = HCATCH.hold === 'LEVEL' ? B.hold : 0;
-      if (P.bht < hold) { gT = .04; P.vel.y *= Math.exp(-7 * dt); }
-      else { gT = .03; P.vel.y += (-B.fall - P.vel.y) * (1 - Math.exp(-8 * dt)); /* (build 616) the sink HOLDS her at -fall m/s (reached in ~.25 s, eased), gravity all but off -- 614's
+      if (P.bht < hold) { P.bph = 'HOLD'; gT = .04; P.vel.y *= Math.exp(-7 * dt); }
+      else { P.bph = 'SINK'; gT = .03; P.vel.y += (-B.fall - P.vel.y) * (1 - Math.exp(-8 * dt)); /* (build 616) the sink HOLDS her at -fall m/s (reached in ~.25 s, eased), gravity all but off -- 614's
         18 % gravity + a drag only below a moving target crept from 0 to ~-2 m/s and quit before it ever read as a hover (his: "not even slowing my fall rate") */
         if (P.bht > hold + B.sinkT) P.bjSpent = true; } }
   }
@@ -704,4 +704,5 @@ function hovDbg(P, raw, holdJ, want, dt) { if (!HCATCH.dbg || selecting) { if (H
   HDBG.el.style.display = 'block'; if ((HDBG.t -= dt) > 0) return; HDBG.t = .08;
   const f = p => !p || p.id === null ? 'up' : ((performance.now() - p.t0) / 1000).toFixed(2) + 's aj' + (p.t0 > P.jumpAt - 120 ? 1 : 0) + ' tr' + p.trav.toFixed(2) + (p.pend ? ' FLICK' : '') + (p.holdOK ? ' LATCH' : '');
   HDBG.el.textContent = (P.grounded ? 'GROUND' : 'AIR') + ' j' + P.jumps + ' fuel ' + JET.fuel.toFixed(1) + ' HELD ' + (raw ? 1 : 0) + ' BOOTS ' + (holdJ ? 1 : 0) + ' want ' + (want ? 1 : 0) + (P.bjSpent ? ' SPENT' : '') + ' vy ' + P.vel.y.toFixed(1) + ' | L ' + f(pads.L) + ' | R ' + f(pads.R)
+    + '\nboots phase ' + (P.bph || '-') + ' armed ' + (P.hlArm ? 1 : 0) + ' lifts ' + (P.hlN || 0) + ' bht ' + (P.bht || 0).toFixed(2) + ' grav x' + (P.bgm ?? 1).toFixed(2) + ' vyIn ' + (P.vyIn ?? 0).toFixed(1) + (P.wr ? ' WALLRUN' : '') + (P.slam ? ' SLAM' : '') + (P.mel ? ' MELEE' : '') + (P.aflip ? ' FLIP' : '') + (P.kd ? ' KD' : '') + ' ' + BOOTJ.mode
     + '\nLAST AIR PRESSES (newest first):\n' + (AIRLOG.length ? AIRLOG.map(r => r.txt).join('\n') : '-') + '\ncancels ' + (TDBG.cancel || 0) + ' hud ' + TDBG.hud + ' drops ' + TDBG.drop + ' stale ' + TDBG.stale; }
