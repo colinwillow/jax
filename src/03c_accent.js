@@ -59,7 +59,7 @@ const ACCHEAD = `uniform float uAcOn, uAcK, uAcN, uAcT; uniform sampler2D uAcTex
 float acH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float acN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(acH(i), acH(i + vec2(1., 0.)), f.x), mix(acH(i + vec2(0., 1.)), acH(i + 1.), f.x), f.y); }
 `;
-function accentPatch(m, fam) { const A = ACCENT[fam]; if (!A || !m || !m.isMaterial || m.userData.acP || m.isShaderMaterial || m.isMeshBasicMaterial) return; m.userData.acP = fam;
+function accentPatch(m, fam) { const A = ACCENT[fam]; if (!A || !m || !m.isMaterial || m.userData.acP || m.userData.noAccent || m.isShaderMaterial || m.isMeshBasicMaterial) return; m.userData.acP = fam;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, C = A.cols.map(c => new THREE.Color(c));
   const U = { uAc0: { value: new THREE.Vector4(A.d, A.g, A.p, A.obj ? -1 : 1) }, uAc1: { value: new THREE.Vector4(A.s, 0, 0, 0) }, uAcG: { value: new THREE.Color(A.gc).multiplyScalar(A.gk || .9) },
     uAcC0: { value: C[0] }, uAcC1: { value: C[1] }, uAcC2: { value: C[2] }, uAcC3: { value: C[3] } };
@@ -74,7 +74,8 @@ function accentPatch(m, fam) { const A = ACCENT[fam]; if (!A || !m || !m.isMater
 function accentSweep(all) { accentPatch(cellMat, 'block');
   for (const k in FAM) { const M = FAM[k]; if (!M || !M.material) continue; for (const m of [].concat(M.material)) accentPatch(m, k.startsWith('pj') ? 'pj' : k.startsWith('crate') ? null : 'block'); }
   SL.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) for (const m of [].concat(o.material)) accentPatch(m, 'set'); });
-  accentPatch(ground.material, 'ground'); for (const w in STREETM) accentPatch(STREETM[w].walk, 'walk');
+  ground.material.userData.noAccent = 1;   /* (build 481) NEVER the ground: its program already binds ~14 textures (paint 5, warp 4, gi 2, env, map) + the shadow maps -- one more broke the 16-unit limit on iPhones, the program failed to link and the ground VANISHED (build 477: flat navy + the warp sheet's full lattice) */
+  for (const w in STREETM) accentPatch(STREETM[w].walk, 'walk');
   if (!all) return;   /* the later parts (04 enemies, 05 props / hive / centipede) are not declared yet at load: reading them would be a TDZ blank page */
   /* (build 470) the enemies (every kind sits in golems), the hives, the props, the sky pads */
   const deep = (root, fam) => root && root.traverse && root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) accentPatch(m, fam); });
