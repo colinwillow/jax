@@ -457,38 +457,72 @@ const _jnP = new THREE.Vector3(), _jnD = new THREE.Vector3();
 // billboards (a quad hung from the nozzle along the jet's axis, turned round that axis to face the camera), additive, playing at JFB.fps from a
 // random start frame each. Boots: the hover = small + flickering, a jump kick = longer, the JET DASH = a brief big burst back along the dash. Jetpack:
 // one per measured nozzle mouth, long with the thrust. No lights.
-const JFB = { fps: 22, cols: 8, rows: 4, boot: null, pack: null, w: { boot: .3, pack: 1 }, l: { boot: .75, pack: 1.35 } };
+const JFB = { fps: 22, cols: 8, rows: 4, boot: null, pack: null, w: { boot: .3, pack: 1 }, l: { boot: .75, pack: 1.35 },
+  /* (build 623, his painted sheets: "Jetpack first, Jet Feet second, and then the kind of bursting") ART = his hand-painted flames (textures/fx/jet_pack2 /
+     jet_boot2, his 8 x 4 sheets with the drawn nozzle cap cut off at the mouth -- the models have their own nozzles). His sheets ramp UP (row 1 -> row 2)
+     and back DOWN (row 3 -> row 4), so in ART the frame IS the THRUST: frame round(t * 15) (or its mirror 31 - f on the way-down rows), flickering
+     a frame either side at JFB.fps. Alpha-blended (premultiplied), not additive: his dark violet smoke has to read dark. BURST = his 4 x 4 ignition
+     sheet, one-shot at 30 fps on every boot kick (jump / double / dash / catch) and when the jetpack lights. Both on the panel: LOOK > JET ART / JET BURST */
+  art: true, burstOn: true, la: { boot: .62, pack: 1.05 }, wa: { boot: .45, pack: .65 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: 1.1 } };
+try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (localStorage.getItem('jax.jetburst') === '0') JFB.burstOn = false; } catch (e) {}
 { const tl = new THREE.TextureLoader();
-  const mk = (name, n) => { const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+  const mk = (name, n, cols = 8, rows = 4, alpha = false) => { const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0); /* hangs DOWN from the mouth at the origin: local -Y = the jet */
     const fr = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), kk = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aFrame', fr); geo.setAttribute('aK', kk);
-    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(JFB.cols, JFB.rows) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(cols, rows) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      blending: alpha ? THREE.CustomBlending : THREE.AdditiveBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `attribute float aFrame; attribute float aK; uniform vec2 uGrid; varying vec2 vUv; varying float vK;
         void main() { float f = floor(aFrame + .5), c = mod(f, uGrid.x), r = floor(f / uGrid.x); vUv = vec2((c + uv.x) / uGrid.x, 1. - (r + 1. - uv.y) / uGrid.y); vK = aK;
           vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
           sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; /* the axial billboard turned to the camera HERE (the camera can move after the tick) */
           gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
-      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec3 c = texture2D(uMap, vUv).rgb; gl_FragColor = vec4(c * vK * 2.2, 1.);
+      fragmentShader: alpha ? `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec4 t = texture2D(uMap, vUv); float a = t.a * min(1., vK);
+          float l = max(t.r, max(t.g, t.b)); vec3 c = t.rgb * (1.15 + .9 * smoothstep(.55, 1., l)) * max(1., vK); /* the white-hot core lifts into the bloom, the smoke stays dark */
+          gl_FragColor = vec4(c * a, a);
+        #include <colorspace_fragment>
+        }` : `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec3 c = texture2D(uMap, vUv).rgb; gl_FragColor = vec4(c * vK * 2.2, 1.);
         #include <colorspace_fragment>
         }` });
     const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -200, 0)); scene.add(m);
     return { m, fr, kk, n, start: Array.from({ length: n }, () => Math.random() * 32), i: 0 }; };
-  JFB.boot = mk('jet_boot', 4); JFB.pack = mk('jet_pack', 4); }
+  JFB.boot = mk('jet_boot', 4); JFB.pack = mk('jet_pack', 4);
+  JFB.boot2 = mk('jet_boot2', 4, 8, 4, true); JFB.pack2 = mk('jet_pack2', 4, 8, 4, true); JFB.burst = mk('jet_burst', 8, 4, 4, true);
+  setTimeout(() => { if (typeof perfRow !== 'function') return;
+    const sw = (txt, get, set) => { const b = document.createElement('button'); const lbl = () => b.textContent = txt(); lbl();
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lbl(); }); perfRow('LOOK', b); };
+    sw(() => 'JET ART ' + (JFB.art ? 'PAINTED (his sheets)' : 'OLD (drawn cone)'), 0, () => { JFB.art = !JFB.art; try { localStorage.setItem('jax.jetart', JFB.art ? 'art' : 'old'); } catch (e) {} });
+    sw(() => 'JET BURST (ignition) ' + (JFB.burstOn ? 'ON' : 'OFF'), 0, () => { JFB.burstOn = !JFB.burstOn; try { localStorage.setItem('jax.jetburst', JFB.burstOn ? '1' : '0'); } catch (e) {} }); }, 0); }
 const _jfS = new THREE.Vector3(), _jfV = new THREE.Vector3(), _jfN = new THREE.Vector3(), _jfM = new THREE.Matrix4(), _jfY = new THREE.Vector3();
-function jfbPut(S, p, d, len, wid, k) { if (S.i >= S.n || len < .01) return; const i = S.i++;
+function jfbFrame(S, i, t) { /* ART: the frame is the thrust t (0..1), flickering one frame either side, on the up-ramp or its mirror on the down-ramp */
+  const k = Math.floor(S.start[i] * 7 + clock * JFB.fps), f = Math.max(1, Math.min(15, Math.round(t * 15) + (k % 3) - 1)); return (Math.floor(k / 3) & 1) ? 31 - f : f; }
+function jfbPut(S, p, d, len, wid, k, frame) { if (S.i >= S.n || len < .01) return; const i = S.i++;
   _jfY.copy(d).normalize().multiplyScalar(-1); _jfV.subVectors(camera.position, p); _jfS.crossVectors(_jfY, _jfV); if (_jfS.lengthSq() < 1e-8) _jfS.set(1, 0, 0); _jfS.normalize(); _jfN.crossVectors(_jfS, _jfY);
   _jfM.makeBasis(_jfS.multiplyScalar(wid), _jfY.multiplyScalar(len), _jfN).setPosition(p); S.m.setMatrixAt(i, _jfM);
-  S.fr.array[i] = (S.start[i] + clock * JFB.fps) % (JFB.cols * JFB.rows); S.kk.array[i] = k; }
+  S.fr.array[i] = frame !== undefined ? frame : (S.start[i] + clock * JFB.fps) % (JFB.cols * JFB.rows); S.kk.array[i] = k; }
 const _jfP = new THREE.Vector3(), _jfD = new THREE.Vector3();
-function jfbTick(dt) { const P = player, rec = RECS[charId], B = JFB.boot, K = JFB.pack; B.i = 0; K.i = 0;
+function jfbTick(dt) { const P = player, rec = RECS[charId], art = JFB.art, B = art ? JFB.boot2 : JFB.boot, K = art ? JFB.pack2 : JFB.pack, U = JFB.burst;
+  for (const S of [JFB.boot, JFB.pack, JFB.boot2, JFB.pack2, U]) S.i = 0;
   const bdK = P.bd ? 1 - P.bd.t / BOOST.T : 0; /* (build 552) the ground BOOT DASH lights the boot jets too */
-  if (rec && rec.feetB && !selecting && (!P.grounded || bdK > 0)) { const dash = Math.max(P.jd && P.jd.t < JD.T ? 1 - P.jd.t / JD.T : 0, bdK), kick = Math.max(0, P.bootKick || 0) / .35, hov = P.hoverK || 0;
+  const kickNow = P.bootKick || 0, kicked = kickNow > JFB.kick0 + .05; JFB.kick0 = kickNow; /* a fresh boot kick (jump / double / dash / catch) */
+  const jetNow = !!(JETPK.root && JETPK.root.visible && JET.on), lit = jetNow && !JFB.jet0; JFB.jet0 = jetNow;
+  if (rec && rec.feetB && !selecting && (!P.grounded || bdK > 0 || kicked)) { const dash = Math.max(P.jd && P.jd.t < JD.T ? 1 - P.jd.t / JD.T : 0, bdK), kick = Math.max(0, kickNow) / .35, hov = P.hoverK || 0;
     const k = Math.max(hov, kick, dash); if (k > .04) { const down = gravVis(_jfD.set(0, -1, 0)).clone();
       for (const f of rec.feetB) { f.getWorldPosition(_jfP); _jfP.addScaledVector(down, .05); const d = down.clone(); if (dash > 0) { const J = P.bd || P.jd; d.addScaledVector(new THREE.Vector3(-J.x, 0, -J.z), 1.4 * dash).normalize(); }
-        const fl = .82 + .25 * Math.random(), len = JFB.l.boot * (.55 + .45 * hov + .5 * kick + 1.3 * dash) * fl; jfbPut(B, _jfP, d, len, JFB.w.boot * (1 + .5 * dash) * (.9 + .2 * fl), Math.min(1.2, .5 + .7 * k)); } } }
+        const fl = .82 + .25 * Math.random();
+        if (art) { const t = Math.min(1, .22 + .38 * hov + .7 * kick + .9 * dash); jfbPut(B, _jfP, d, JFB.la.boot * (1 + .35 * dash) * (.94 + .12 * fl), JFB.wa.boot, Math.min(1.15, .55 + .6 * k), jfbFrame(B, B.i, t)); }
+        else { const len = JFB.l.boot * (.55 + .45 * hov + .5 * kick + 1.3 * dash) * fl; jfbPut(B, _jfP, d, len, JFB.w.boot * (1 + .5 * dash) * (.9 + .2 * fl), Math.min(1.2, .5 + .7 * k)); } } } }
+  if (JFB.burstOn && !selecting) { if (kicked && rec && rec.feetB) for (const f of rec.feetB) JFB.bursts.push({ t: 0, foot: f, sz: JFB.bsz.boot * (.8 + .5 * Math.min(1, kickNow / .35)) });
+    if (lit && JETPK.B.noz) for (const N of JETPK.B.noz) JFB.bursts.push({ t: 0, N, sz: JFB.bsz.pack }); }
+  if (JFB.bursts.length > U.n) JFB.bursts.splice(0, JFB.bursts.length - U.n);
+  for (let j = JFB.bursts.length - 1; j >= 0; j--) { const b = JFB.bursts[j]; b.t += dt; const fr = Math.floor(b.t * JFB.bfps); if (fr > 15 || selecting) { JFB.bursts.splice(j, 1); continue; }
+    if (b.foot) { b.foot.getWorldPosition(_jfP); _jfD.copy(gravVis(_jfD.set(0, -1, 0))); } else { const M = b.N.bone.matrixWorld; _jfP.copy(b.N.local).applyMatrix4(M); _jfD.copy(b.N.dir).transformDirection(M); }
+    _jfD.normalize(); jfbPut(U, _jfP.addScaledVector(_jfD, -.2 * b.sz), _jfD, b.sz, b.sz, 1.05, fr); } /* the sheet's ring sits a fifth of the way down: put it ON the mouth */
   if (JETPK.root && JETPK.root.visible && JETPK.B.noz && JETPK.k > .03) for (const N of JETPK.B.noz) { const M = N.bone.matrixWorld; _jfP.copy(N.local).applyMatrix4(M); _jfD.copy(N.dir).transformDirection(M);
-    const fl = .88 + .2 * Math.random(); jfbPut(K, _jfP.addScaledVector(_jfD, -N.r * .3), _jfD, JFB.l.pack * JETPK.k * fl, Math.max(.34, N.r * 5) * JFB.w.pack, JETPK.k); }
-  for (const S of [B, K]) { if (S.i === 0 && clock < 6) { S.m.setMatrixAt(0, _jfM.makeTranslation(0, -200, 0)); S.i = 1; } S.m.count = S.i; S.m.instanceMatrix.needsUpdate = true; S.fr.needsUpdate = true; S.kk.needsUpdate = true; } }
+    const fl = .88 + .2 * Math.random();
+    if (art) jfbPut(K, _jfP.addScaledVector(_jfD, -N.r * .3), _jfD, JFB.la.pack * (.9 + .1 * JETPK.k) * (.95 + .1 * fl), Math.max(JFB.wa.pack, N.r * 6), Math.min(1.1, .4 + .7 * JETPK.k), jfbFrame(K, K.i, JETPK.k));
+    else jfbPut(K, _jfP.addScaledVector(_jfD, -N.r * .3), _jfD, JFB.l.pack * JETPK.k * fl, Math.max(.34, N.r * 5) * JFB.w.pack, JETPK.k); }
+  for (const S of [JFB.boot, JFB.pack, JFB.boot2, JFB.pack2, U]) { const use = S === B || S === K || S === U; if (use && S.i === 0 && clock < 6) { S.m.setMatrixAt(0, _jfM.makeTranslation(0, -200, 0)); S.i = 1; }
+    S.m.count = S.i; if (S.i) { S.m.instanceMatrix.needsUpdate = true; S.fr.needsUpdate = true; S.kk.needsUpdate = true; } } }
 function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld; _jnP.copy(N.local).applyMatrix4(M); _jnD.copy(N.dir).transformDirection(M); const r = N.r, k = r / .07;
     if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 6), _jnD.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.2, .2), rand(-.2, .2), rand(-.2, .2)).multiplyScalar(k)), rand(.08, .13), r * 1.2, r * .3, 0xffffff, 0x80ffd0, true, 1, 3); /* (build 413) the spray itself is the JET FLIPBOOK now (jfbTick); a lighter trail of embers past its tip */
     if (Math.random() < .4) spark(_jnP, _jnD.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-.6, .6), rand(-.6, .6), rand(-.6, .6))), rand(.2, .35), rand(.08, .14), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
