@@ -51,14 +51,15 @@ function smashGo(flick, aimNow) {
   P.mel = { sm: A, ix, clip: A.clip, len: rec.full[A.clip].duration, dur: 1, span0: 0, span: 1, t: 0, tc: A.t0, u: A.t0 / rec.full[A.clip].duration, h, hold: 0, struck: false,
     D, T, k, r, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
   P.smIx = ix; P.smQ = false; P.yaw = h; P.swingT = 9; P.melOut = null; P.aflip = null;
-  smashWhoosh(ix, 0); smFx.limbsPrev = null; return true;
+  smashWhoosh(ix, 0); smFx.limbsPrev = null; smashStage(P.mel); return true;
 }
 function smashEnd(m, blend) { const P = player; P.mel = null; P.smEndT = clock; P.melChain = 0; if (blend) P.melOut = { k: SMASH.out, t: .2 }; }
 function smashTick(m, dt) {
   const P = player, A = m.sm; m.t += dt;
   if (m.hold > 0) m.hold -= dt;
   else { m.tc += dt * (m.tc < A.hit ? A.pre : A.post) * m.r;
-    if (!m.struck && m.tc >= A.hit) { m.tc = A.hit; m.hold = m.hold0; m.struck = true; smashSwipe(m); if (A.name === 'FLIP') smashWhoosh(m.ix, 1); if (!m.any) smashGlint(); } }
+    if (!m.struck && m.tc >= A.hit) { m.tc = A.hit; m.hold = m.hold0; m.struck = true; smashWhoosh(m.ix, 1); m.cutT = .08; if (!m.any) smashGlint(); } }
+  if (m.cutT > 0) { m.cutT -= dt; if (m.cutT <= 0 && !m.any) smashCut(); } /* a MISS: the lighter air CUT on the strike beat (a hit plays its impact instead) */
   m.u = m.tc / m.len;
   smearSample(m, dt);
   if (m.tc >= A.a0 && m.tc <= A.a1 + .02) melSweep(m);
@@ -75,10 +76,6 @@ function smashVel(dt, m) {
   P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
   if (!P.grounded && P.vel.y < -1.5) P.vel.y = -1.5; // in the air the strike HANGS her (the boots catch her: 10 HOVER) -- she drops slowly through it
 }
-// the SWIPE sheet at the strike pose: on the striking limb's arc (the newest smear segment = where the fastest limb is and which way it moves)
-function smashSwipe(m) { if (!SMSHEET.swipe.ok) return; const g = smFx.segs[smFx.segs.length - 1], P = player;
-  const dir = g ? _smV.copy(g.b).sub(g.a) : gravDir(_smV.set(Math.sin(m.h), 0, Math.cos(m.h))), at = g ? g.b.clone().addScaledVector(dir, -.35) : P.pos.clone().add(_smB.set(0, 1, 0));
-  smashSheet('swipe', at, { dir: dir.clone(), atk: m.ix }); }
 // the hit on a target (called from melSweep for an `sm` strike): the LAUNCH -- light enemies fly, a mech staggers, the robots take it in damage
 function smashLaunch(G, push, m) { const A = m.sm; if (!G || !G.vel || G.robot || G.kasa) return;
   const k = G.mech ? .25 : 1; G.vel.x += push.x * A.kb * k; G.vel.z += push.z * A.kb * k; if (!G.mech) { G.vel.y = Math.max(G.vel.y, A.up); G.grounded = false; } }
@@ -93,11 +90,15 @@ function smashHit(m, at, push, hit, cut, hm, kill, Gs) {
   else { shake = Math.max(shake, .16); if (!smashSheet('hit', at, { size: SMSHEET.hit.size * .7, dir: push })) smashFlare(at, .7, false); sfxImpact(cut >= 3 ? 'stone' : 'rubble', true, .9); haptic(14); }
 }
 // THREE WHOOSHES, three shapes: the KICK a heavy low air-cut + a bright tail; the PUNCH short, sharp, high; the FLIP a low whirl on takeoff, a crack at the kick
+// TWO BEATS per attack (his: "there's no noise for the punch, only for the initial launch"): part 0 = the LAUNCH whoosh, part 1 = the STRIKE crack on the
+// strike frame, hit or miss (a hit lays its impact over it; a miss adds smashCut). KICK: a heavy low air-cut, then a bright snap; PUNCH: a rising rush,
+// then a short sharp jab; FLIP: a low whirl on takeoff, a crack at the kick
 function smashWhoosh(ix, part) { if (!AC) return;
-  if (ix === 0) { sfxSet('swing', .8, .78, .86); sfxSet('whoosh', .4, 1.3, 1.4); }
-  else if (ix === 1) { sfxSet('throw', .7, 1.3, 1.45); sfxSet('whoosh', .55, 1.55, 1.75); }
+  if (ix === 0) { if (part === 0) { sfxSet('swing', .8, .78, .86); sfxSet('whoosh', .4, 1.3, 1.4); } else { sfxSet('swing', .6, 1.15, 1.25); sfxSet('throw', .35, 1.55, 1.7); } }
+  else if (ix === 1) { if (part === 0) { sfxSet('whoosh', .6, .85, .95); sfxSet('throw', .4, 1.0, 1.1); } else { sfxSet('throw', .75, 1.35, 1.5); sfxSet('whoosh', .5, 1.6, 1.8); sfxSet('imp_knock', .25, 1.3, 1.5); } }
   else if (part === 0) { sfxSet('whoosh', .55, .62, .7); sfxSet('swing', .35, .6, .66); }
   else { sfxSet('swing', .85, 1.02, 1.12); sfxSet('whoosh', .35, 1.4, 1.5); } }
+function smashCut() { sfxSet('whoosh', .4, 1.75, 1.95); sfxSet('ping', .1, 1.8, 2); }
 
 // ---- RETRO FX ------------------------------------------------------------------------------------------------------------------------------
 const SMK = { v: new THREE.Vector3() }, _smV = new THREE.Vector3(), _smA = new THREE.Vector3(), _smB = new THREE.Vector3(), _smC = new THREE.Vector3();
@@ -132,35 +133,75 @@ function smearSample(m, dt) { const rec = RECS[charId]; if (!rec || !model) retu
   if (prev && dt > 1e-4) { const sp = cur.map((c, i) => _smA.copy(c).sub(hp).sub(_smC.copy(prev[i]).sub(smFx.hipsPrev)).length() / dt), top = Math.max(...sp);
     for (let i = 0; i < cur.length; i++) if (sp[i] > 6 && sp[i] > top * .6 && m.t > .035 && m.tc <= m.sm.a1 + .05 && prev[i].distanceTo(cur[i]) < 1.6) { /* not the blend SNAP into the strike (its first frames) */ smFx.segs.push({ a: prev[i].clone(), b: cur[i].clone(), ta: smFx.lastT || now, tb: now }); if (smFx.segs.length > smFx.max) smFx.segs.shift(); } }
   smFx.limbsPrev = cur; smFx.hipsPrev.copy(hp); smFx.lastT = now; }
-// ---- SPRITE SHEETS (his: "the particle effect reads cheap" -- he paints flipbooks): smashSheet(name, at, o) plays one sheet as a camera-facing card
-// at `at`, its +X axis turned along o.dir (a world direction: the swing / the push, projected on screen), o.size m wide (height from the frame's
-// aspect), o.flip mirrors it. A sheet is a grid of cols x rows equal frames, read left->right, top->bottom, `frames` of them, at `fps`; `add` = additive
-// (paint on BLACK or transparent; black adds nothing) else alpha (paint on TRANSPARENT). Until its file loads (or if it is missing) the sheet is not
-// `ok` and the hit falls back to the shaped flare / smear ribbon above. HIT = every impact (+ a small one on a whiff); SWIPE = along the strike at
-// the strike pose, all three attacks (the KICK / PUNCH / FLIP rows of a sheet: `row0` per attack when `perAtk` -- see SMSHEET).
+// ---- SPRITE SHEETS (his flipbooks). smashSheet(name, at, o) plays one sheet as a CARD: a grid of cols x rows equal frames read left->right, top->bottom,
+// `frames` of them at o.fps (or the sheet's); `add` = additive (glow: paint on black / transparent) else ALPHA-blended (his v2 sheets: dark outlines + opaque
+// smoke, transparent background). A card can start late (o.delay s: hidden till then) and FOLLOW her (o.follow(C) moves C.p / C.fw each frame until it
+// returns false; then the card stays where it was). How it stands (o.mode, or the sheet's own `mode`):
+//   'bill'   faces the camera, its +X turned along her travel on screen (a right-to-left one MIRRORS it, never upside down) -- SIDE-drawn art
+//   'v'      a BOW WAVE: one of two mirrored copies (o.side -1 / +1) opening backward from her at SMSTY.vAng off her travel, leaning SMSTY.vTilt out
+//   'ground' flat on the ground, +X along her travel -- a TOP-DOWN sheet drops in with mode: 'ground' on its SMSHEET line
+//   'yaw'    upright, turned to the camera about the vertical, tilted back SMSTY.tilt -- the v2 RING (painted from a back / top oblique view)
+// STAGING (his: "the sprites should be drawn through the WHOLE physical travel, not just at the end ... the BEATS aren't right"): every attack starts its
+// SWIPE on the launch frame and carries it with her; its fps is set per attack so the sheet's `peak` frame lands on the STRIKE frame (launch -> strike
+// pose = m.tS), the tail after. V2: the punch + flip kick also get the RING, started early so its spike burst (frame 7) lands on contact, following her
+// front till the strike, then left there. The HIT sheet (v1, additive) still flashes on every real contact. Perf panel PLAYER & MOVES:
+// SMASH SHEETS V2 / V1 (jax.smSheets) and SMASH SPRITE AUTO / SIDE / V (jax.smSprite; AUTO = the kick SIDE, the punch + flip kick V).
 const SMSHEET = { hit: { url: './images/fx/smash_hit.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 2.2, add: true },
-  swipe: { url: './images/fx/smash_swipe.webp', cols: 4, rows: 4, frames: 16, fps: 40, size: 2.6, add: true, perAtk: false } }; /* (517+) HIS sheets: the swipe is ONE 16-frame sequence (4x4) for all three attacks */
-const smCards = [];
+  swipe: { url: './images/fx/smash_swipe.webp', cols: 4, rows: 4, frames: 16, fps: 40, size: 2.6, add: true, peak: 6 }, /* v1 (518): one 16-frame sequence, its burst ~frame 7 */
+  swipe2: { url: './images/fx/smash_swipe2.webp', cols: 4, rows: 4, frames: 16, size: 2.3, add: false, peak: 6, mode: null }, /* v2: build 1-4, crescent 5-7, breaks 8, smoke 9-16 */
+  ring2: { url: './images/fx/smash_ring2.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 3.4, add: false, peak: 6, mode: 'yaw' } }; /* v2: gathers 1-4, ring 5-6, SPIKES 7, smoke 8-16 */
+const SMSTY = { sheets: 'V2', sprite: 'AUTO', vAng: .52, vTilt: .35, tilt: .45 };
+try { const a = localStorage.getItem('jax.smSheets'), b = localStorage.getItem('jax.smSprite'); if (a === 'V1' || a === 'V2') SMSTY.sheets = a; if (['AUTO', 'SIDE', 'V'].includes(b)) SMSTY.sprite = b; } catch (e) {}
+setTimeout(() => { for (const [k, L, key, lbl] of [['sheets', ['V2', 'V1'], 'jax.smSheets', 'SMASH SHEETS'], ['sprite', ['AUTO', 'SIDE', 'V'], 'jax.smSprite', 'SMASH SPRITE']]) {
+    const b = document.createElement('button'), draw = () => { b.textContent = lbl + ': ' + SMSTY[k]; }; draw();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMSTY[k] = L[(L.indexOf(SMSTY[k]) + 1) % L.length]; try { localStorage.setItem(key, SMSTY[k]); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+    perfRow('PLAYER & MOVES', b); } }, 0);
+const smCards = [], _smUp = new THREE.Vector3(), _smX = new THREE.Vector3(), _smY = new THREE.Vector3(), _smZ = new THREE.Vector3(), _smM = new THREE.Matrix4();
 { const vs = 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-  const fs = 'uniform sampler2D uMap; uniform vec2 uGrid; uniform float uFrame, uA; varying vec2 vU; void main() { float c = mod(uFrame, uGrid.x), r = floor(uFrame / uGrid.x); vec4 t = texture2D(uMap, vec2((c + vU.x) / uGrid.x, 1. - (r + 1. - vU.y) / uGrid.y)); gl_FragColor = vec4(t.rgb * uA, t.a * uA); }';
+  const fs0 = 'uniform sampler2D uMap; uniform vec2 uGrid; uniform float uFrame, uA; varying vec2 vU; void main() { float c = mod(uFrame, uGrid.x), r = floor(uFrame / uGrid.x); vec4 t = texture2D(uMap, vec2((c + vU.x) / uGrid.x, 1. - (r + 1. - vU.y) / uGrid.y)); gl_FragColor = OUTC; }';
   for (const k in SMSHEET) { const S = SMSHEET[k]; S.ok = false;
-    new THREE.TextureLoader().load(S.url + '?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; S.tex = t; S.asp = (t.image.height / S.rows) / (t.image.width / S.cols); S.ok = true;
-      for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uMap: { value: t }, uGrid: { value: new THREE.Vector2(S.cols, S.rows) }, uFrame: { value: 0 }, uA: { value: 1 } },
-        vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, blending: S.add ? THREE.AdditiveBlending : THREE.NormalBlending, premultipliedAlpha: false }));
-        if (S.add) m.material.fragmentShader = fs.replace('t.a * uA', '1.0').replace('t.rgb * uA', 't.rgb * t.a * uA');
-        m.frustumCulled = false; m.renderOrder = 1000; m.visible = false; scene.add(m); smCards.push({ S, m, t: 9, f0: 0, n: S.frames, ang: 0, p: new THREE.Vector3() }); } }, undefined, () => { S.ok = false; }); } }
-function smashSheet(name, at, o = {}) { const S = SMSHEET[name]; if (!S || !S.ok) return false;
-  const C = smCards.filter(c => c.S === S).reduce((a, b) => b.t > a.t ? b : a, { t: -1 }); if (!C.m) return false;
-  C.t = 0; C.f0 = S.perAtk ? (o.atk || 0) * S.cols : 0; C.n = S.frames; /* perAtk: row r = attack r, `frames` frames from its first cell */ C.p.copy(at); C.k = o.size || S.size; C.flip = o.flip ? -1 : 1; C.ang = 0; C.m.visible = true;
-  if (o.dir) { const d = _smA.copy(o.dir).transformDirection(camera.matrixWorldInverse); C.ang = Math.atan2(d.y, d.x); if (d.x < 0) { C.ang += Math.PI; C.flip = -C.flip; } } /* a right-to-left swing MIRRORS the card (his painting stays upright) */ return true; }
-function smashCards(rdt) { for (const C of smCards) { if (!C.m.visible) continue; C.t += rdt; const f = Math.floor(C.t * C.S.fps); if (f >= C.n) { C.m.visible = false; continue; }
-  C.m.material.uniforms.uFrame.value = C.f0 + f; C.m.material.uniforms.uA.value = 1; C.m.position.copy(C.p); C.m.quaternion.copy(camera.quaternion); C.m.rotateZ(C.ang);
-  C.m.scale.set(C.k * C.flip, C.k * (C.S.asp || 1), 1); } }
+    new THREE.TextureLoader().load(S.url + '?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; /* no mips: a cell never bleeds into its neighbours */
+      S.tex = t; S.asp = (t.image.height / S.rows) / (t.image.width / S.cols); S.ok = true;
+      const fs = fs0.replace('OUTC', S.add ? 'vec4(t.rgb * t.a * uA, 1.0)' : 'vec4(t.rgb, t.a * uA)');
+      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uMap: { value: t }, uGrid: { value: new THREE.Vector2(S.cols, S.rows) }, uFrame: { value: 0 }, uA: { value: 1 } },
+        vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide, blending: S.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+        m.frustumCulled = false; m.renderOrder = S.add ? 1001 : 1000; m.visible = false; scene.add(m); smCards.push({ S, m, t: 9, n: S.frames, fps: 30, p: new THREE.Vector3(), fw: new THREE.Vector3(0, 0, 1), k: 1, flip: 1, ang: 0 }); } }, undefined, () => { S.ok = false; }); } }
+function smashSheet(name, at, o = {}) { const S = SMSHEET[name]; if (!S || !S.ok) return null;
+  const C = smCards.filter(c => c.S === S).reduce((a, b) => (b.m.visible ? b.t : 99) > (a.m.visible ? a.t : 99) ? b : a); /* a free card, else the oldest */
+  C.t = -(o.delay > 0 ? o.delay : 0); C.n = S.frames; C.fps = o.fps || S.fps || 30; C.p.copy(at); C.k = o.size || S.size; C.flip = o.flip ? -1 : 1; C.mode = o.mode || S.mode || 'bill'; C.side = o.side || 1;
+  C.follow = o.follow || null; if (o.dir) C.fw.copy(o.dir).normalize(); if (C.follow) C.follow(C); C.m.visible = true; smCardPose(C); return C; }
+function smCardPose(C) { const m = C.m, up = gravDir(_smUp.set(0, 1, 0)), fw = C.fw;
+  if (C.mode === 'bill') { const d = _smA.copy(fw).transformDirection(camera.matrixWorldInverse); let a = Math.atan2(d.y, d.x), fl = C.flip; if (d.x < 0) { a += Math.PI; fl = -fl; }
+    m.position.copy(C.p); m.quaternion.copy(camera.quaternion); m.rotateZ(a); m.scale.set(C.k * fl, C.k * C.S.asp, 1); return; }
+  if (C.mode === 'yaw') { _smZ.copy(camera.position).sub(C.p).addScaledVector(up, -_smB.copy(camera.position).sub(C.p).dot(up)); if (_smZ.lengthSq() < 1e-6) _smZ.copy(fw).negate(); _smZ.normalize();
+    _smY.copy(up).multiplyScalar(Math.cos(SMSTY.tilt)).addScaledVector(_smZ, -Math.sin(SMSTY.tilt)); _smX.crossVectors(_smY, _smZ).normalize(); _smZ.crossVectors(_smX, _smY);
+    m.position.copy(C.p); m.quaternion.setFromRotationMatrix(_smM.makeBasis(_smX, _smY, _smZ)); m.scale.set(C.k * C.flip, C.k * C.S.asp, 1); return; }
+  if (C.mode === 'ground') { _smY.crossVectors(up, fw).normalize(); _smX.crossVectors(_smY, up).normalize();
+    m.position.copy(C.p); m.quaternion.setFromRotationMatrix(_smM.makeBasis(_smX, _smY, up)); m.scale.set(C.k * C.flip, C.k * C.S.asp, 1); return; }
+  /* 'v': one arm of the bow wave. back = her -travel turned vAng toward its side; +X runs up the arm to the apex (the painting's head forward) */
+  const back = _smB.copy(fw).negate().applyAxisAngle(up, C.side * SMSTY.vAng), out = _smC.copy(back).addScaledVector(fw, back.dot(fw) * -1).normalize();
+  _smX.copy(back).negate(); _smY.copy(up).multiplyScalar(Math.cos(SMSTY.vTilt)).addScaledVector(out, Math.sin(SMSTY.vTilt)); _smZ.crossVectors(_smX, _smY).normalize(); _smY.crossVectors(_smZ, _smX);
+  m.position.copy(C.p).addScaledVector(back, C.k * .5); m.quaternion.setFromRotationMatrix(_smM.makeBasis(_smX, _smY, _smZ)); m.scale.set(C.k, C.k * C.S.asp * (C.side < 0 ? -1 : 1), 1); }
+function smashCards(rdt) { for (const C of smCards) { if (!C.m.visible) continue; C.t += rdt;
+  if (C.follow && C.follow(C) === false) C.follow = null;
+  if (C.t < 0) { C.m.material.uniforms.uA.value = 0; smCardPose(C); continue; }
+  const f = Math.floor(C.t * C.fps); if (f >= C.n) { C.m.visible = false; continue; }
+  C.m.material.uniforms.uFrame.value = f; C.m.material.uniforms.uA.value = 1; smCardPose(C); } }
+// a FOLLOW: the card rides `ahead` m in front of her at `hgt` m, along her heading, while this attack plays (or until its strike, `tillStrike`)
+function smFollow(m, ahead, hgt, tillStrike) { return C => { const P = player; if (P.mel !== m || (tillStrike && m.struck)) return false;
+  C.fw.copy(gravDir(_smV.set(Math.sin(m.h), 0, Math.cos(m.h)))); C.p.copy(P.pos).addScaledVector(C.fw, ahead).addScaledVector(gravDir(_smUp.set(0, 1, 0)), hgt); return true; }; }
+// the STAGING at the launch frame (see above)
+function smashStage(m) { const A = m.sm, v2 = SMSTY.sheets === 'V2', sn = v2 ? 'swipe2' : 'swipe', sw = SMSHEET[sn];
+  m.tS = (A.hit - A.t0) / (A.pre * m.r) + .02; /* launch -> the strike pose (s) */
+  if (sw.ok) { const fps = clamp((sw.peak + .5) / m.tS, 10, 60), mode = sw.mode || (SMSTY.sprite === 'V' || (SMSTY.sprite === 'AUTO' && m.ix > 0) ? 'v' : 'bill');
+    if (mode === 'v') for (const sd of [-1, 1]) smashSheet(sn, player.pos, { fps, mode, side: sd, size: sw.size * .85, follow: smFollow(m, .7, .85) });
+    else smashSheet(sn, player.pos, { fps, mode, follow: mode === 'ground' ? smFollow(m, .3, .06) : smFollow(m, .55, 1) }); }
+  const R = SMSHEET.ring2; if (v2 && m.ix > 0 && R.ok) smashSheet('ring2', player.pos, { fps: R.fps, delay: m.tS - (R.peak + .5) / R.fps, follow: smFollow(m, 1.1, .9, true) }); }
 // every frame (the camera code in 10, real time -- the flare keeps animating through the hit-stop, as in the arcade): the kick, the ribbon, the flares
 function smashCam() { const rn = performance.now() / 1000, rdt = DBG.dt || Math.min(.05, rn - (smFx.last || rn)); smFx.last = rn; const now = smFx.clk += rdt; /* DBG.dt: a fixed step for frame captures */
   if (SMK.v.lengthSq() > 1e-6) { camera.position.add(SMK.v); SMK.v.multiplyScalar(Math.exp(-16 * rdt)); }
   const S = smFx.segs; while (S.length && now - S[0].ta > smFx.life) S.shift();
-  smFx.mesh.visible = S.length > 0 && !SMSHEET.swipe.ok; /* his painted swipe replaces the ribbon */ smashCards(rdt);
+  smFx.mesh.visible = S.length > 0 && !SMSHEET[SMSTY.sheets === 'V2' ? 'swipe2' : 'swipe'].ok; /* his painted swipe replaces the ribbon */ smashCards(rdt);
   if (S.length) { const pos = smFx.geo.attributes.position.array, col = smFx.geo.attributes.color.array, view = _smC; let o = 0;
     const put = (p, c, k) => { pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z; col[o] = c[0] * k; col[o + 1] = c[1] * k; col[o + 2] = c[2] * k; o += 3; };
     const rows = [[-1, SMCOL.cy], [-.3, SMCOL.core], [.3, SMCOL.core], [1, SMCOL.mg]], ea = [], eb = [];
@@ -180,4 +221,4 @@ function smashCam() { const rn = performance.now() / 1000, rdt = DBG.dt || Math.
     F.ring.scale.setScalar(K * 1.6); F.ring.u = fr / 7; F.ring.a = fr < 1 ? 0 : 1;
     F.lines.scale.setScalar(K * (1 + fr * .45)); F.lines.rotation.z = F.rot + .3; F.lines.material.opacity = fr < 1 ? .6 : fade; }
 }
-setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { SMASH, SMSHEET, smashSheet, smashSet, smFx, smashFlare, addGolem, camF }); }, 0); /* debug handles */
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { SMASH, SMSHEET, SMSTY, smCards, smashSheet, smashSet, smFx, smashFlare, addGolem, camF }); }, 0); /* debug handles */
