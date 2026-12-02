@@ -491,7 +491,7 @@ try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (loc
     const sw = (txt, get, set) => { const b = document.createElement('button'); const lbl = () => b.textContent = txt(); lbl();
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lbl(); }); perfRow('LOOK', b); };
     sw(() => 'JET ART ' + (JFB.art ? 'PAINTED (his sheets)' : 'OLD (drawn cone)'), 0, () => { JFB.art = !JFB.art; try { localStorage.setItem('jax.jetart', JFB.art ? 'art' : 'old'); } catch (e) {} });
-    sw(() => 'JET BURST (ignition) ' + (JFB.burstOn ? 'ON' : 'OFF'), 0, () => { JFB.burstOn = !JFB.burstOn; try { localStorage.setItem('jax.jetburst', JFB.burstOn ? '1' : '0'); } catch (e) {} }); }, 0); }
+    sw(() => 'JET BURST (jetpack ignition) ' + (JFB.burstOn ? 'ON' : 'OFF'), 0, () => { JFB.burstOn = !JFB.burstOn; try { localStorage.setItem('jax.jetburst', JFB.burstOn ? '1' : '0'); } catch (e) {} }); }, 0); }
 const _jfS = new THREE.Vector3(), _jfV = new THREE.Vector3(), _jfN = new THREE.Vector3(), _jfM = new THREE.Matrix4(), _jfY = new THREE.Vector3();
 function jfbFrame(S, i, t) { /* ART: the frame is the thrust t (0..1), flickering one frame either side, on the up-ramp or its mirror on the down-ramp */
   const k = Math.floor(S.start[i] * 7 + clock * JFB.fps), f = Math.max(1, Math.min(15, Math.round(t * 15) + (k % 3) - 1)); return (Math.floor(k / 3) & 1) ? 31 - f : f; }
@@ -511,7 +511,7 @@ function jfbTick(dt) { const P = player, rec = RECS[charId], art = JFB.art, B = 
         const fl = .82 + .25 * Math.random();
         if (art) { const t = Math.min(1, .22 + .38 * hov + .7 * kick + .9 * dash); jfbPut(B, _jfP, d, JFB.la.boot * (1 + .35 * dash) * (.94 + .12 * fl), JFB.wa.boot, Math.min(1.15, .55 + .6 * k), jfbFrame(B, B.i, t)); }
         else { const len = JFB.l.boot * (.55 + .45 * hov + .5 * kick + 1.3 * dash) * fl; jfbPut(B, _jfP, d, len, JFB.w.boot * (1 + .5 * dash) * (.9 + .2 * fl), Math.min(1.2, .5 + .7 * k)); } } } }
-  if (JFB.burstOn && !selecting) { if (kicked && rec && rec.feetB) for (const f of rec.feetB) JFB.bursts.push({ t: 0, foot: f, sz: JFB.bsz.boot * (.8 + .5 * Math.min(1, kickNow / .35)) });
+  if (JFB.burstOn && !selecting) { /* (build 625, his: "the jet feet should NOT have that third sheet plume ... too wide, a wide flower thing") the burst is the JETPACK's ignition only; the feet keep their quick flames */
     if (lit && JETPK.B.noz) for (const N of JETPK.B.noz) JFB.bursts.push({ t: 0, N, sz: JFB.bsz.pack }); }
   if (JFB.bursts.length > U.n) JFB.bursts.splice(0, JFB.bursts.length - U.n);
   for (let j = JFB.bursts.length - 1; j >= 0; j--) { const b = JFB.bursts[j]; b.t += dt; const fr = Math.floor(b.t * JFB.bfps); if (fr > 15 || selecting) { JFB.bursts.splice(j, 1); continue; }
