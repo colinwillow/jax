@@ -20,7 +20,7 @@ const _gv = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gm = new THREE.M
 // the field's own up at pos (unsmoothed)
 function gravUp(pos, out = new THREE.Vector3()) {
   switch (GF.kind) {
-    case 'cube': { if (GF.orb && orbOwnerAt(pos) === 'world') return out.set(0, 1, 0); if (GF.cube.r > 0) { gravRC(pos, out); return out; } const d = _gv.subVectors(pos, GF.cube.c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
+    case 'cube': { if (GF.orb) { const k = orbOwnerAt(pos); if (k === 'world') return out.set(0, 1, 0); orbDist(GF.orb.bodies[k], pos, out); return out; } if (GF.cube.r > 0) { gravRC(pos, out); return out; } const d = _gv.subVectors(pos, GF.cube.c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
       if (ax >= ay && ax >= az) return out.set(Math.sign(d.x) || 1, 0, 0); if (ay >= az) return out.set(0, Math.sign(d.y) || 1, 0); return out.set(0, 0, Math.sign(d.z) || 1); }
     case 'sphere': { out.subVectors(pos, GF.sphere.c); return out.lengthSq() > 1e-8 ? out.normalize() : out.set(0, 1, 0); }
     case 'planes': { const P = GF.planes, v = pos.getComponent(P.axis), s = v - P.a < P.b - v ? 1 : -1; return out.set(0, 0, 0).setComponent(P.axis, s); }
@@ -87,7 +87,7 @@ function gravDir(d) { if (GF.kind !== 'flat') d.applyQuaternion(GF.Qd); return d
 function gravDirV(v) { return GF.kind === 'flat' ? v : _gw2.copy(v).applyQuaternion(GF.Qv); } // a world offset that should follow her up (the sun)
 function snapQ(q) { _gm.makeRotationFromQuaternion(q); const e = _gm.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] = Math.round(e[i]); return q.setFromRotationMatrix(_gm); }
 // the world queries, local while GF.local: a box / point / column goes out to the world and the answer comes back
-function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody = GF.kind === 'cube' && !(GF.orb && GF.orb.own === 'world'); // (build 265) her own planet's body is not a box to her: its face is her floor (y = 0)
+function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody = GF.kind === 'cube' && !(GF.orb && GF.orb.own === 'world'); GF.noBodyI = GF.orb ? GF.orb.own : undefined; // (build 265) her own planet's body is not a box to her: its face is her floor (y = 0)
   gravBoxMap(a, b, c, d, e, f, gfW); /* (build 297) all 8 corners: over a rounded edge the frame is turned off the axes (exact on a face) */
   fn(_gbx[0], _gbx[1], _gbx[2], _gbx[3], _gbx[4], _gbx[5], out);
   const rd = v => Math.round(v * 1e6) / 1e6; // (build 265) exact: a turned frame left ~1e-14 slivers -- a box 'overlapping' her by nothing
@@ -185,19 +185,25 @@ const _gpU = new THREE.Vector3(), _gpD = new THREE.Vector3(), _gpV = new THREE.V
 //     held stick and camera all carry. ESCAPE: the world owns her again; her frame turns back upright the same way, and once frame, body and camera
 //     are all upright the kind goes back to 'flat' (nothing to see: they already are).
 GF.orb = null;
+// (step 2) O.bodies = the cubes ({ c, h, r }); an owner is 'world' or a body's index. GF.cube is always the cube she is (or was last) in the frame of.
+function orbDist(B, p, up) { const hi = B.h - B.r, d = _gpD.subVectors(p, B.c), qx = Math.max(-hi, Math.min(hi, d.x)), qy = Math.max(-hi, Math.min(hi, d.y)), qz = Math.max(-hi, Math.min(hi, d.z));
+  const v = (up || _gpV).set(d.x - qx, d.y - qy, d.z - qz), L = v.length(); if (L > 1e-6) v.divideScalar(L); else v.set(0, 1, 0); return L - B.r; }
 function orbW(p, who) { const O = GF.orb; if (who === 'world') { const y = p.y - O.y0; return y <= O.ceil ? 1 : y >= O.ceil + O.band ? 0 : 1 - gravSS((y - O.ceil) / O.band); }
-  gravRC(p, _gpV); const d = GF.rcH; return O.gC * (d <= O.R - O.B ? 1 : d >= O.R ? 0 : 1 - gravSS((d - (O.R - O.B)) / O.B)); }
+  const d = orbDist(O.bodies[who], p); return O.gC * (d <= O.R - O.B ? 1 : d >= O.R ? 0 : 1 - gravSS((d - (O.R - O.B)) / O.B)); }
 const gravSS = t => t * t * (3 - 2 * t);
-function orbOwnerAt(p) { return orbW(p, 'cube') > orbW(p, 'world') ? 'cube' : 'world'; }
+function orbOwnerAt(p) { const O = GF.orb; let best = 'world', bw = orbW(p, 'world'); O.bodies.forEach((B, i) => { const w = orbW(p, i); if (w > bw) { bw = w; best = i; } }); return best; }
 function gravOrbit(dt, P) { const O = GF.orb, bad = v => !isFinite(v.x + v.y + v.z);
   if (bad(P.pos) || bad(P.vel)) { P.pos.copy(P.safe && !bad(P.safe) ? P.safe : O.home); P.vel.set(0, 0, 0); orbFlat(true); gravTpNote(0, 'RESCUE NaN (orbit)'); return; }
-  const ww = orbW(P.pos, 'world'), wc = orbW(P.pos, 'cube'); O.ww = ww; O.wc = wc;
-  if (!P.grounded) { if (O.own === 'world' && wc > O.hyst * ww && wc > .05) orbTake('cube', P); else if (O.own === 'cube' && ww > O.hyst * wc && ww > .05) orbTake('world', P); }
-  O.wOwn = Math.max(O.drift, Math.min(1, O.own === 'world' ? ww : wc / O.gC));
+  const ws = O.bodies.map((B, i) => orbW(P.pos, i)), ww = orbW(P.pos, 'world'), wOf = k => k === 'world' ? ww : ws[k]; O.ww = ww; O.ws = ws; O.wc = O.own === 'world' ? Math.max(0, ...ws) : ws[O.own];
+  if (!P.grounded) { let cand = null, cw = 0; for (const k of ['world', ...ws.keys()]) if (k !== O.own && wOf(k) > cw) { cw = wOf(k); cand = k; }   /* the strongest OTHER body */
+    if (cand !== null && cw > O.hyst * wOf(O.own) && cw > .05) orbTake(cand, P); }
+  O.wOwn = Math.max(O.drift, Math.min(1, O.own === 'world' ? ww : ws[O.own] / O.gC));
   if (O.own === 'world' && GF.kind === 'cube') { const a = q => 2 * Math.acos(Math.min(1, Math.abs(q.w)));     /* the escape turn done: back to flat */
     if (a(GF.Qd) < .01 && a(GF.Qv) < .01 && a(GF.Qc) < .01) orbFlat(false); } }
-function orbTake(who, P) { const O = GF.orb; O.own = who; O.switches = (O.switches || 0) + 1; O.log.push((who === 'cube' ? 'CAPTURE' : 'ESCAPE') + ' y ' + P.pos.y.toFixed(1)); if (O.log.length > 12) O.log.shift();
-  if (who === 'cube' && GF.kind === 'flat') { GF.kind = 'cube'; GF.Qd.identity(); GF.Qv.identity(); GF.Qc.identity(); GF.hs = gravPlane(P.pos);   /* her frame still upright */
+function orbTake(who, P) { const O = GF.orb, from = O.own; O.own = who; O.switches = (O.switches || 0) + 1;
+  O.log.push((who === 'world' ? 'ESCAPE' : from === 'world' ? 'CAPTURE ' + who : 'HOP ' + from + '->' + who) + ' at ' + P.pos.toArray().map(v => v.toFixed(1)).join(',')); if (O.log.length > 12) O.log.shift();
+  if (who !== 'world') { const B = O.bodies[who]; GF.cube.c.copy(B.c); GF.cube.h = B.h; GF.cube.r = B.r; }   /* a cube -> cube HOP: her frame carries on, gravTickRound re-expresses her (+ the camera) in the new cube's coords */
+  if (who !== 'world' && GF.kind === 'flat') { GF.kind = 'cube'; GF.Qd.identity(); GF.Qv.identity(); GF.Qc.identity(); GF.hs = gravPlane(P.pos);   /* her frame still upright */
     const t = _gw.set(0, -GF.hs, 0).sub(GF.cube.c);                       /* flat world coords -> this frame: a pure translation (Qd = I) */
     for (const v of [camLook, camPos, TPS.look, typeof WRC !== 'undefined' && WRC.look, typeof WRC !== 'undefined' && WRC.pos]) if (v && v.isVector3) v.add(t);
     gfL(P.pos, GF.L); gfL(camera.position, GF.camP); GF.camQ.copy(camera.quaternion); GF.lastW.set(0, 0, 0); GF.camT = 9; GF.ccK = 0; GF.ccHas = false; } }
