@@ -263,7 +263,10 @@ function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // s
   throwGrenade(new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25, GBTN.dropV, P.vel.z * .25), CHARGES.shift() || null); grenades.at(-1).fuse = GBTN.dropFuse; nadeHud(); sfxWhoosh(); }
 function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth;
   if (k !== bombPlaced && r.height > 0) { bombPlaced = k; // just BELOW the rail (portrait: under its foot; landscape: under the row's right end)
-    bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; bombBtn.style.right = row ? Math.max(GBTN.inset, Math.round(innerWidth - r.right)) + 'px' : 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; }
+    bombBtn.style.bottom = 'auto';
+    if (row) { const m = GBTN.R + 32, cy = clamp(innerHeight * .52, m, innerHeight - m); // (build 418) landscape: where the WHOLE ring fits on screen -- mid-height, its ring's reach in from the right edge
+      bombBtn.style.top = Math.round(cy - 25) + 'px'; bombBtn.style.right = Math.round(m - 25) + 'px'; }
+    else { bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; bombBtn.style.right = 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; } }
   const want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
   if (gb && !gb.stick && (performance.now() - gb.t0) / 1000 > GBTN.tap) gbOpen(); // held past a tap: the stick folds out
   const bg = QN.held && gb ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg;
