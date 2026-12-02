@@ -633,6 +633,11 @@ renderer.info.autoReset = false;
     if (k === 'drawrep') { drawReport(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
   badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
+  { /* (his, 499: 'I have no way to put away the debug menu after it's open -- it's drawn over the button that opens it') a CLOSE bar pinned to the top of the panel */
+    const cx = document.createElement('button'); cx.id = 'perfclose'; cx.textContent = 'CLOSE \u2715';
+    cx.style.cssText = 'position:sticky;top:0;z-index:2;display:block;width:100%;margin:0 0 6px;padding:12px 10px;font:900 13px system-ui,sans-serif;letter-spacing:.16em;color:#fff;background:rgba(150,20,90,.92);border:1px solid #ff4fb8;border-radius:8px';
+    cx.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = false; box.classList.remove('on'); st.open = 0; save(); });
+    box.insertBefore(cx, box.firstChild); }
   /* (his: 'every time I open the game the debug menu is open on the loading screen') the panel always boots CLOSED; the badge opens it */
   setTimeout(apply, 0);
   // LOOK TUNING (build 100, his: "I want to mess with the look... all the stuff we did in KORAJIN"): every post / GI knob as a row with - and +,
