@@ -413,7 +413,7 @@ function grenadeAim(dt, aimNow) {
       P.yaw = Math.atan2(dir.x, dir.z);
       nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
     }
-    if (ok) { P.throwT = 0; P.nadePend = nadeTarget.clone(); nadeCd = throwReq.z === 2 ? .38 : .6; sfxWhoosh(); } // released at the throw's release frame (updateThrow)
+    if (ok) { P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = nadeTarget.clone(); nadeCd = throwReq.z === 2 ? .38 : .6; sfxWhoosh(); } // released at the throw's release frame (updateThrow)
     throwReq.set(0, 0, 0);
   }
 }

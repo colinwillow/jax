@@ -103,7 +103,7 @@ function animate(dt, moveLocal, speed01) {
     // (his, build 59: "the walk is crooked at low speed... the feet aren't really moving and the body just floats") -- the legs used to be
     // weighted by speed (an idle + walk half-blend = a shuffle); now they are FULLY on the moment she moves (moveW) and the stride is
     // paced by distance. Not aiming she faces where she goes, so the legs are pure forward (the turn lag used to blend in a strafe).
-    const strafing = P.aimNow || input.firing || P.combatT > 0;
+    const strafing = P.aimNow || input.firing || P.combatT > 0 || QN.held || (P.throwT < THROW.end + .2 && P.throwYaw != null); /* (build 470) the throw strafes too */
     const ang = strafing ? Math.atan2(moveLocal.x, moveLocal.y) : 0; // 0 = forward, +90 = his left
     const moveW = THREE.MathUtils.smoothstep(speed01, LOCO.on0, LOCO.on1);
     let f = ((ang / (Math.PI / 4)) % 8 + 8) % 8; const a0 = Math.floor(f) % 8, a1 = (a0 + 1) % 8; f -= Math.floor(f);

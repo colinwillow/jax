@@ -83,12 +83,17 @@ function update(dt) {
   if (aimNow) { faceYaw = Math.atan2(aimW.x, aimW.z); P.combatYaw = faceYaw; P.combatT = weapon() in GUNS ? 0 : COMBAT.hold; } // bullet guns: no lingering strafe
   else if (P.combatT > 0 && isGun()) { P.combatT -= dt; faceYaw = P.combatYaw; }
   else if (wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z);
+  // THE THROW'S STRAFE LOCK (build 470, his: "When you release a grenade toss ... she turns around to FACE THE CAMERA while throwing behind her. It makes
+  // no sense. She needs to stay in STRAFE while she completes the throw animation."): from the hold (RB / G / the grenade button) through the whole
+  // throw-through she faces the throw, whatever the stick says -- the legs strafe / backpedal under her.
+  const nadeLock = QN.held || (P.throwT < THROW.end + .2 && P.throwYaw != null);
+  if (nadeLock) faceYaw = QN.held ? (aimNow ? faceYaw : TPS.on ? tpsYaw(P) : P.yaw) : P.throwYaw;
   if (P.rollT > 0) faceYaw = Math.atan2(P.rollDir.x, P.rollDir.z);
   if (P.slideT > 0) faceYaw = Math.atan2(P.slideDir.x, P.slideDir.z);
   if (P.swingT < SWING.dur) faceYaw = Math.atan2(P.swingDir.x, P.swingDir.z);
   if (P.mel) faceYaw = P.mel.h;
   let dy = faceYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow ? MV.face : MV.faceRun) * dt));
+  P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow || nadeLock ? MV.face : MV.faceRun) * dt));
 
   // jump / double jump (a flip) / roll
   if ((input.jump || input.swing) && (P.wrLip || P.wrPrime || P.wr)) wrLip(); /* (build 347) + on any wall run: the flick-up kick */ /* (build 276) at the top of a wall run: right flick up / a jump tap = the LIP POP; then a strike = the primed slam (07b_wallrun) */

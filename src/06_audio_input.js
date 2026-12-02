@@ -189,7 +189,7 @@ function qnTarget(out) { const P = player; if (!TPS.tgt) return null; out.copy(T
 function quickNade() { return gravLocalDo(quickNade0); } // (build 238) off the flat world: aimed in her frame (TPS.tgt + nadePend are in it)
 function quickNade0() { // RB: a grenade thrown straight at the crosshair's point (max 24 m), whatever she holds
   const P = player; if (nadeCd > 0 || P.rollT > 0 || !TPS.tgt) return; const t = qnTarget(new THREE.Vector3()), dx = t.x - P.pos.x, dz = t.z - P.pos.z;
-  P.yaw = Math.atan2(dx, dz); P.throwT = 0; P.nadePend = t; QN.thr = true; nadeCd = .55; sfxWhoosh(); }
+  P.yaw = Math.atan2(dx, dz); P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = t; QN.thr = true; nadeCd = .55; sfxWhoosh(); }
 function setWeapon(i) {
   wpn = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
   for (const el of wbtn.querySelectorAll('[data-w]')) el.classList.toggle('on', el.dataset.w === weapon());
