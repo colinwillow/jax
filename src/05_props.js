@@ -262,7 +262,7 @@ function updateRockets(dt) {
     if (!b.alive || b.fuse < 0) continue;
     b.fuse -= dt;
     if (b.fuse <= 0) { b.alive = false; scene.remove(b.m); explode(b.pos.clone(), 3.2, 1.35, 1, true); lootRoll(b.pos, 'barrel'); /* (build 246) 05g */
-      for (let i = 0; i < 6; i++) spawnDebris(b.pos.x, b.pos.y, b.pos.z, rand(-8, 8), rand(6, 14), rand(-8, 8), i % 2 ? 0xc2311f : 0x3a3a3a, rand(.15, .3), 4, 14); }
+      if (!barrelBreak(b)) for (let i = 0; i < 6; i++) spawnDebris(b.pos.x, b.pos.y, b.pos.z, rand(-8, 8), rand(6, 14), rand(-8, 8), i % 2 ? 0xc2311f : 0x3a3a3a, rand(.15, .3), 4, 14); }
   }
 }
 

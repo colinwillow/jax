@@ -517,7 +517,7 @@ function update(dt) {
   updateChunks();
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
-  updateDebris(dt);
+  updateDebris(dt); barrelTick(dt); /* (build 576) the red barrels: intact instances + flying pieces (05i) */
   updateParts(dt);
   flash.intensity = damp(flash.intensity, 0, 9, dt);
 }
@@ -761,7 +761,7 @@ function perfTick(ms, cpu) {
   if (PERF.hold > 0) { PERF.hold -= ms; return; }
   PERF.n++; PERF.t += ms; PERF.cpu += cpu; PERF.worst = Math.max(PERF.worst, ms);
   if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
-      PERF.el.innerHTML = (DRES.auto ? '' : `<span style="color:#ffb030"><b>RES FIXED ${renderer.getPixelRatio().toFixed(2)}</b></span> &middot; `) + `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + rphPerf() + gravTpPerf() + perfSplit(); }
+      PERF.el.innerHTML = (DRES.auto ? '' : `<span style="color:#ffb030"><b>RES FIXED ${renderer.getPixelRatio().toFixed(2)}</b></span> &middot; `) + `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + rphPerf() + barrelPerf() + gravTpPerf() + perfSplit(); }
     { const i = renderer.info; fpsChip(Math.round(PERF.n * 1000 / PERF.t), PERF.worst, i.render.calls + ' draws · ' + (i.render.triangles / 1000).toFixed(0) + 'k tris · ' + renderer.getPixelRatio().toFixed(2) + 'x · cpu ' + (PERF.cpu / Math.max(1, PERF.n)).toFixed(0) + ' ms'); } /* (his: 'I can't see the draws and tris anymore') the HUD chip carries them too */ /* (488) FPS ON HUD (08) */ PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
 }
 let last = performance.now();

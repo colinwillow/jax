@@ -790,12 +790,15 @@ const barrels = [];
 const barrelGeo = new THREE.CylinderGeometry(.42, .42, 1.1, 14);
 const barrelMat = new THREE.MeshStandardMaterial({ color: 0xc2311f, roughness: .55, metalness: .3 });
 const barrelBand = new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .5 });
+// (build 576) THE RED BARREL MODEL (05i_barrel): NEW = his destructible barrel_red, drawn INSTANCED (one draw for all) and blown into its 30 pieces;
+// OLD = this cylinder + band. The group below stays every barrel's holder (b.pos = its centre); it joins the scene only for OLD (or until the model loads).
+const BRL = { mode: (() => { try { return localStorage.getItem('jax.barrel') === 'old' ? 'old' : 'new'; } catch (e) { return 'new'; } })(), ready: false };
 function addBarrel(x, z, y = 0) {
   const m = new THREE.Group();
   const body = new THREE.Mesh(barrelGeo, barrelMat); body.castShadow = body.receiveShadow = true; body.userData.shKeep = 1; m.add(body);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .12, 14), barrelBand); band.position.y = .2; m.add(band);
-  m.position.set(x, y + .55, z); scene.add(m);
-  const b = { m, pos: m.position, alive: true, fuse: -1 }; barrels.push(b); if (CUR) CUR.barrels.push(b);
+  m.position.set(x, y + .55, z); if (!(BRL.ready && BRL.mode === 'new')) scene.add(m);
+  const b = { m, pos: m.position, alive: true, fuse: -1, ry: Math.random() * 6.283 }; barrels.push(b); if (CUR) CUR.barrels.push(b);
 }
 
 function buildLevel() {

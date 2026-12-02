@@ -55,7 +55,9 @@ function rphSpawn(x, y, z, vx, vy, vz, color, sx, life, spin = 6, fam = null, sy
 // back to 03_fx's own debris (same pose, velocity, remaining life) and out of the world
 function rphHandOff(d) {
   const i = RPH.bodies.indexOf(d); if (i >= 0) RPH.bodies.splice(i, 1); const b = d.body; if (!b) return;
-  const t = b.translation(), v = b.linvel(), r = b.rotation(); const was = RPH.on; RPH.on = false;
+  const t = b.translation(), v = b.linvel(), r = b.rotation();
+  if (d.ext) { d.hand = { t: { ...t }, v: { ...v }, r: { ...r } }; RPH.world.removeRigidBody(b); d.body = null; return; } /* (build 576) a body drawn by its owner (05i barrel pieces): the owner carries on with its own physics */
+  const was = RPH.on; RPH.on = false;
   const o = spawnDebris(t.x, t.y, t.z, v.x, v.y, v.z, d.color, Math.cbrt(d.sx * d.sy * d.sz), Math.max(.3, d.life - d.age), 4, d.fam); RPH.on = was;
   if (o) { o.q.set(r.x, r.y, r.z, r.w); o.age = d.age; o.life = Math.max(o.age + .3, d.life); if (d.vg) o.vg = 1; }
   RPH.world.removeRigidBody(b); d.body = null;
@@ -141,7 +143,7 @@ function rphCol(d) { const c = d.color; return (typeof c === 'number' && isFinit
 // write the bodies' poses into their meshes (03_fx updateDebris calls this after its own pieces; n = its flat count, passed through)
 function rphDraw(n) {
   for (const m of RMESH.values()) m.userData.n = 0;
-  for (const d of RPH.bodies) { const b = d.body; if (!b) continue; const t = b.translation(), r = b.rotation(), fade = Math.min(1, (d.life - d.age) / .6);
+  for (const d of RPH.bodies) { const b = d.body; if (!b || d.ext) continue; const t = b.translation(), r = b.rotation(), fade = Math.min(1, (d.life - d.age) / .6);
     const m = d.rm || (d.rm = rphMesh(d.fam)), k = m.userData.n; if (k >= m.instanceMatrix.count) continue;
     _phP.set(t.x, t.y, t.z); _phQ.set(r.x, r.y, r.z, r.w); _phS.set(d.sx * fade, d.sy * fade, d.sz * fade).multiplyScalar(m.userData.k);
     _phM.compose(_phP, _phQ, _phS); m.setMatrixAt(k, _phM); m.setColorAt(k, m.userData.flat ? _phC.setHex(rphCol(d)) : _phC.setRGB(1, 1, 1)); m.userData.n++; }
