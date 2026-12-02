@@ -373,7 +373,7 @@ function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'fle
   const n = (P.hitN || 0) - P.hitSeen; P.hitSeen = P.hitN || 0;
   if (n > 0 && !P.down) { const dmg = P.grace > 0 || (GOD.on && !P.netHit) ? 0 : Math.max(1, P.hitDmg || 1); /* GOD MODE: no damage (offline only: a VERSUS hit lands anyway, 11_net) */ P.hitDmg = 0; P.netHit = 0;
     if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.grace = HP.iframes; hpDraw(true); shieldHit(dmg); setTimeout(() => hpDraw(), 120); hpVeil.style.opacity = .7; setTimeout(() => { if (!P.down) hpVeil.style.opacity = 0; }, 220);
-      if (P.hp <= 0) { P.down = HP.downT; netKO(); /* ONLINE VERSUS: KO, then a spawn point (11_net) */ botKO(); /* BOT PLAYERS: the bot that downed her scores (12_bots) */ hpVeil.style.opacity = 1; sfxSet('slam', .6, .6, .7);
+      if (P.hp <= 0) { P.down = HP.downT; netKO(); /* ONLINE VERSUS: KO, then a spawn point (11_net) */ botKO(); /* BOT PLAYERS: the bot that downed her scores (12_bots) */ hpVeil.style.opacity = 1; if (typeof sfxDown !== 'function') sfxSet('slam', .6, .6, .7); /* (12b pfbDeath plays sfxDown) */
         if (!P.kd) { P.kd = { ph: 'fly', t: 0, back: true }; P.vel.y = Math.max(P.vel.y, KD.lift); P.grounded = false; } } } }
   else { P.hitDmg = 0; P.netHit = 0; }
   if (P.down) { P.down -= dt; if (P.down <= 0) { P.down = 0; P.kd = null; P.pos.copy(P.safe); GF.tpTag = 'knock-out respawn'; P.vel.set(0, 0, 0); P.hp = HP.max; P.grace = HP.respawnGrace; hpVeil.style.opacity = 0; hpDraw();

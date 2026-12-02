@@ -25,9 +25,15 @@ function hfxG(T) { const r = T.ref; if (T.type === 'enemy') return r;
 function onHit(T, dmg, dir, kind, at, o = {}) { const mine = !!o.mine, killed = !!o.killed, r = T.ref;
   if (!at) { const b = T.type === 'bot' ? r.pos : T.type === 'puppet' && r.model ? r.model.position : r.pos; at = b ? b.clone().setY(b.y + 1.1) : null; }
   if (T.type !== 'enemy' && at) { try { enemyHitFx(hfxG(T), Math.max(1, dmg), dir, at, killed && mine, { blast: true }); } catch (e) {} }   /* the mesh flash (+ a kill's beat when it is mine) */
+  if (T.type === 'puppet' && r.model) { const l = Math.hypot(dir.x, dir.z) || 1, k = Math.min(1.2, .5 + dmg * .25) * (kind === 'bullet' ? 1 : 1.7); r.flX = (r.flX || 0) + dir.x / l * k; r.flZ = (r.flZ || 0) + dir.z / l * k; }
   if (T.type === 'bot') { const l = Math.hypot(dir.x, dir.z) || 1, k = Math.min(1, .35 + dmg * .22) * (kind === 'bullet' ? 1 : 1.6);
     r.flX = (r.flX || 0) + dir.x / l * k; r.flZ = (r.flZ || 0) + dir.z / l * k;
-    if (!killed && (kind !== 'bullet' || dmg >= 2)) { r.stagT = .42; r.melHit = 0; r.fireCd = Math.max(r.fireCd || 0, .35); } }
+    if (!killed && !r.kd) { const fwd = (dir.x * Math.sin(r.yaw) + dir.z * Math.cos(r.yaw)) / l, fromBack = fwd > .35;   /* pushed along its facing = hit from behind */
+      const heavy = kind === 'blast' || dmg >= 4 || (kind === 'melee' && dmg >= 3), big = heavy || kind !== 'bullet' || dmg >= 2, moving = Math.hypot(r.vel.x, r.vel.z) > 1.5 && r.grounded;
+      r.hitN = (r.hitN || 0) + 1; const hh = r.hitN % 2 ? 'hithead1' : 'hithead2';
+      if (heavy) { r.kd = { ph: 'fly', back: !fromBack, t: 0 }; r.vel.y = Math.max(r.vel.y, 6); r.grounded = false; r.melHit = 0; }   /* KNOCKED DOWN: flies, lands, gets up (her own clips) */
+      else if (big) { r.stagT = .42; r.melHit = 0; r.fireCd = Math.max(r.fireCd || 0, .35); botOnce(r, !fromBack && r.A.hitback ? 'hitback' : hh, .45); }   /* a full-body react */
+      else botOnce(r, hh, .4, moving); } }   /* a small hit: the head-snap -- on the upper body while it runs, whole while it stands */
   if (!mine || !at) return;
   hitSound(T.type === 'enemy' ? 'metal' : 'body', killed);
   if (HFX.marker) { const M = HFX.mk, xh = document.getElementById('xhair'); M.t = killed ? .3 : M.kill && M.t > 0 ? M.t : .12; M.d = M.t; M.kill = killed || (M.kill && M.t > .12);
@@ -52,6 +58,7 @@ function hfxNum(ref, at, dmg, killed) { let N = HFX.list.find(n => n.ref === ref
   N.el.style.color = killed ? '#ffd34a' : v >= 3 ? '#ffe08a' : '#ffffff'; N.el.style.fontSize = (killed ? 24 : Math.min(22, 14 + v * 1.5)) + 'px'; }
 const _hfxS = { x: 0, y: 0 };
 function hfxTick(dt) { try { pfbTick(dt); } catch (e) { BOT.err = 'pfb ' + e.message; } /* her side (below) */
+  if (NET.on) for (const id in NET.peers) { const P = NET.peers[id]; if (P.model && (P.flX || P.flZ)) hfxPupFlinch(P, dt); }
   const M = HFX.mk; if (M.t > 0) { M.t -= dt; const u = Math.max(0, M.t / M.d), s = (M.kill ? 1.45 : 1) * (1 + .35 * u);
     hfxMark.style.opacity = Math.min(1, u * 2.2); hfxMark.style.transform = `translate(${M.x}px,${M.y}px) scale(${s})`;
     if (hfxMark._k !== M.kill) { hfxMark._k = M.kill; for (const b of hfxMark.children) b.style.background = M.kill ? '#ff3a4a' : '#fff'; } } else if (hfxMark.style.opacity !== '0') hfxMark.style.opacity = 0;
@@ -63,6 +70,10 @@ function hfxTick(dt) { try { pfbTick(dt); } catch (e) { BOT.err = 'pfb ' + e.mes
 function hfxFlinch(B, dt) { const fx = B.flX || 0, fz = B.flZ || 0; if (Math.abs(fx) + Math.abs(fz) < .005) return; const k = Math.exp(-11 * dt); B.flX = fx * k; B.flZ = fz * k;
   const ax = _hfxV.set(fz, 0, -fx); const a = Math.hypot(fx, fz); ax.divideScalar(a || 1); const ang = -Math.min(.6, a * .32); /* tipped back, away from the hit */
   if (B.bones.Spine2) botTurn(B.bones.Spine2, ax, ang * .6); if (B.bones.Head) botTurn(B.bones.Head, ax, ang * .5); }
+// a remote player's predicted react: their chest + head kicked back from my hit, on top of the pose 11 netDraw just set (no pile-up: it is absolute each frame)
+function hfxPupFlinch(P, dt) { const fx = P.flX, fz = P.flZ, k = Math.exp(-9 * dt); P.flX = fx * k; P.flZ = fz * k; if (Math.abs(fx) + Math.abs(fz) < .01) { P.flX = P.flZ = 0; return; }
+  const a = Math.hypot(fx, fz), ax = new THREE.Vector3(fz / a, 0, -fx / a), ang = -Math.min(.75, a * .4); P.model.updateMatrixWorld(true);
+  if (P.spine2) botTurn(P.spine2, ax, ang * .65); if (P.head) botTurn(P.head, ax, ang * .5); }
 // ---- the heroes' materials take 09's EHIT term (the mesh flash on bots + puppets: their clones share these materials) -- once each, as they load
 function hfxPatch() { for (const id in RECS) { const R = RECS[id]; if (R._hfx) continue; R._hfx = 1; R.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) ehitPatch(m); }); } }
 setInterval(hfxPatch, 1000);
@@ -89,7 +100,7 @@ function pfbTone(f0, f1, dur, vol, type = 'sine', at = 0) { const A = typeof AC 
   o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + dur + .05); } catch (e) {} }
 function pfbHurt(P, dmg) { const now = performance.now();
-  if (now - PFB.voiceT > 500) { PFB.voiceT = now; sfxSet('vo_hurt', .75, .96, 1.06); }
+  if (typeof sfxHurt === 'function') sfxHurt(Math.max(1, dmg)); /* the sound session's hurt set (06) */ else if (now - PFB.voiceT > 500) { PFB.voiceT = now; sfxSet('vo_hurt', .75, .96, 1.06); }
   PFB.vig = Math.min(1, .55 + dmg * .12); shake = Math.max(shake, .1 + Math.min(.15, dmg * .04));
   try { hpEl.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 5px))' }, { transform: 'translateX(calc(-50% + 5px))' }, { transform: 'translateX(calc(-50% - 3px))' }, { transform: 'translateX(-50%)' }], { duration: 260 }); } catch (e) {}
   // where it came from: the shooter (bots / players say), else against the push the blow gave her
@@ -97,8 +108,9 @@ function pfbHurt(P, dmg) { const now = performance.now();
   else { fx = -(P.vel.x - PFB.pvx); fz = -(P.vel.z - PFB.pvz); if (Math.hypot(fx, fz) < 1) return; }
   camera.getWorldDirection(_hfxV); const cf = Math.atan2(_hfxV.x, _hfxV.z), hf = Math.atan2(fx, fz), ang = -(hf - cf);   /* 0 = in front (the top of the screen) */
   const A = PFB.arcs.reduce((a, b) => a.t < b.t ? a : b); A.t = 1; A.ang = ang; }
-function pfbDeath() { SLOW.t = .45; sfxSet('vo_down', .9, .97, 1.03); pfbTone(140, 45, .7, .3, 'sine'); pfbDim.style.opacity = .5; PFB.phase = 'ko'; pfbCardShow('K.O.', '#ffffff', 'rgba(255,30,60,.95)'); }
-function pfbRespawn(P) { pfbDim.style.opacity = 0; P.readyT = .85; PFB.phase = 'ready'; PFB.readyAt = performance.now(); pfbCardShow('READY...', '#bff8ff', 'rgba(40,220,255,.9)'); sfxSet('vo_ready', .95, 1, 1); }
+function pfbDeath() { SLOW.t = .45; if (typeof sfxDown === 'function') sfxDown(); else { sfxSet('vo_down', .9, .97, 1.03); pfbTone(140, 45, .7, .3, 'sine'); } PFB.lowOn = false; pfbDim.style.opacity = .5; PFB.phase = 'ko'; pfbCardShow('K.O.', '#ffffff', 'rgba(255,30,60,.95)'); }
+function pfbRespawn(P) { pfbDim.style.opacity = 0; PFB.sndRG = typeof sfxReadyGo === 'function' && sfxReadyGo() > 0; /* the sound session's READY... GO (06): GO lands at HURTSND.goAt */
+  P.readyT = PFB.sndRG && typeof HURTSND !== 'undefined' ? HURTSND.goAt : .85; PFB.phase = 'ready'; PFB.readyAt = performance.now(); pfbCardShow('READY...', '#bff8ff', 'rgba(40,220,255,.9)'); if (!PFB.sndRG) sfxSet('vo_ready', .95, 1, 1); }
 function pfbTick(dt) { const P = player, now = performance.now();
   if (selecting) { if (PFB.phase) { PFB.phase = ''; pfbCard.style.opacity = 0; pfbDim.style.opacity = 0; } pfbVig.style.opacity = 0; pfbDesat.style.opacity = 0; PFB.seen = null; return; }
   const n = P.hitN || 0; if (PFB.seen == null) PFB.seen = n; const hp = P.hp ?? HP.max;
@@ -106,15 +118,17 @@ function pfbTick(dt) { const P = player, now = performance.now();
   const isDown = P.down > 0; if (isDown && !PFB.wasDown) pfbDeath(); if (!isDown && PFB.wasDown) pfbRespawn(P); PFB.wasDown = isDown;
   PFB.hp = hp; PFB.pvx = P.vel.x; PFB.pvz = P.vel.z;
   // READY... GO!
-  if (P.readyT > 0) { P.readyT -= dt; if (P.readyT <= 0 && PFB.phase === 'ready') { PFB.phase = 'go'; pfbCardShow('GO!', '#ffe14a', 'rgba(255,170,0,.95)'); sfxSet('vo_go', 1, 1, 1);
-      pfbTone(523, 523, .35, .14, 'square'); pfbTone(659, 659, .35, .12, 'square', .07); pfbTone(784, 784, .5, .12, 'square', .14); } }
+  if (P.readyT > 0) { P.readyT -= dt; if (P.readyT <= 0 && PFB.phase === 'ready') { PFB.phase = 'go'; pfbCardShow('GO!', '#ffe14a', 'rgba(255,170,0,.95)'); if (!PFB.sndRG) { sfxSet('vo_go', 1, 1, 1);
+      pfbTone(523, 523, .35, .14, 'square'); pfbTone(659, 659, .35, .12, 'square', .07); pfbTone(784, 784, .5, .12, 'square', .14); } } }
   if (PFB.phase) { PFB.cardT += dt; const u = PFB.cardT, life = PFB.phase === 'go' ? .7 : PFB.phase === 'ko' ? 99 : 9, inK = Math.min(1, u / .12);
     const s = (PFB.phase === 'go' ? 1 + .6 * Math.max(0, .15 - u) * 6 : 1.35 - .35 * inK);
     pfbCard.style.opacity = Math.min(inK, Math.max(0, (life - u) / .25)); pfbCard.style.transform = `translate(-50%,-50%) scale(${s})`;
     if (PFB.phase === 'go' && u > life) { PFB.phase = ''; pfbCard.style.opacity = 0; } }
   // the vignette pulse, the arcs, LOW health (heartbeat + the colour drains + the edges breathe)
   const low = !isDown && hp > 0 && hp <= HP.max * .25; PFB.low = damp(PFB.low, low ? 1 : 0, 3, dt);
-  if (low) { PFB.beatT -= dt; if (PFB.beatT <= 0) { PFB.beatT = .82; pfbTone(70, 42, .16, .32); pfbTone(64, 40, .14, .22, 'sine', .2); PFB.vig = Math.max(PFB.vig || 0, .38); } }
+  const hb = typeof sfxLowHp === 'function'; /* the sound session's heartbeat (06): on with k = closeness to death, off when she climbs out / goes down */
+  if (hb) { const k = clamp(1 - hp / (HP.max * .25), 0, 1); if (low && (!PFB.lowOn || Math.abs(k - (PFB.lowK ?? -1)) > .05)) { sfxLowHp(true, k); PFB.lowK = k; } if (!low && PFB.lowOn && !isDown) sfxLowHp(false); PFB.lowOn = low; }
+  if (low) { PFB.beatT -= dt; if (PFB.beatT <= 0) { PFB.beatT = .82; if (!hb) { pfbTone(70, 42, .16, .32); pfbTone(64, 40, .14, .22, 'sine', .2); } PFB.vig = Math.max(PFB.vig || 0, .38); } }
   PFB.vig = Math.max(0, (PFB.vig || 0) - dt * 2.2); pfbVig.style.opacity = Math.min(1, PFB.vig + PFB.low * (.18 + .1 * Math.sin(now / 130)) + (isDown ? .45 : 0));
   pfbDesat.style.opacity = (PFB.low * .75).toFixed(3);
   for (const A of PFB.arcs) { if (A.t <= 0) { if (A.el.style.opacity !== '0') A.el.style.opacity = 0; continue; } A.t = Math.max(0, A.t - dt * 1.3);

@@ -13,9 +13,9 @@
 // Perf panel: BOTS 0 / 1 / 3 (offline, free-for-all against you). In an online match the netcode sets the count: botMatch(n, opts) (BOTS.md).
 const BOTX = { names: ['VEX', 'NOVA', 'RAZOR', 'JINX', 'KILO', 'ROOK', 'ECHO', 'HEX'], r: .45, tall: 1.8, eye: 1.45, downT: 3.2, grace: 1.2, spawnR: [10, 20],
   push: { bullet: 3, melee: 9, blast: 12 }, dmgMul: 1, tagH: .5,
-  LO: ['idle', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
-  UP: ['idle', 'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr', 'pose_rifle', 'run_f', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
-  ONCE: ['jump', 'flip', 'hitback', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'] };
+  LO: ['idle', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'up_belly', 'float_back', 'float_belly', 'hithead1', 'hithead2', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
+  UP: ['idle', 'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr', 'pose_rifle', 'run_f', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'up_belly', 'float_back', 'float_belly', 'hithead1', 'hithead2', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
+  ONCE: ['jump', 'flip', 'hitback', 'hithead1', 'hithead2', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'] };
 try { const n = +localStorage.getItem('jax.bots'); if (n === 1 || n === 3) BOT.n = n; } catch (e) {}
 const _bV = new THREE.Vector3(), _bV2 = new THREE.Vector3(), _bV3 = new THREE.Vector3(), _bQ = new THREE.Quaternion(), _bQ2 = new THREE.Quaternion(), _bQ3 = new THREE.Quaternion();
 const _bUp = new THREE.Vector3(0, 1, 0), _bAx = new THREE.Vector3();
@@ -124,7 +124,7 @@ function botFlipKick(B, sk, T, d, tx, tz, dt) { const br = B.brain;
   if (br.fk) { br.fk -= dt; if (br.fk <= 0 || (B.grounded && br.fk < 1.15)) br.fk = 0; else if (!B.grounded && B.jumps === 1 && B.vel.y < 3.5) B.I.jump = true; } }
 
 // ---- THE LOOK: two layers like hers (legs by the run's direction, the upper body her pistol pack), a one-shot over both (jump, flip, hit), the chest turned to the aim
-function botOnce(B, n, t) { const a = B.A[n]; if (!a) return; for (const k of ['lo', 'up']) if (a[k]) { a[k].reset(); a[k].play(); } B.once = n; B.onceT = t; }
+function botOnce(B, n, t, upOnly = false) { const a = B.A[n]; if (!a) return; for (const k of ['lo', 'up']) if (a[k]) { a[k].reset(); a[k].play(); } B.once = n; B.onceT = t; B.onceUp = upOnly; }
 function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), f = (V.x * fx + V.z * fz) / RUN, r = (V.x * -fz + V.z * fx) / RUN, s = Math.min(1, Math.hypot(f, r) * 1.4);
   const put = (n, k, w) => { if (A[n] && A[n][k]) T[n + k] = (T[n + k] || 0) + w; };
@@ -132,13 +132,16 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   if (B.down) { const lie = A.up_back && (BOTX.downT - B.down > .3 || !A.hitback), n = lie ? 'up_back' : 'hitback'; put(n, 'lo', 1); put(n, 'up', 1);
     if (lie) { const t = (B.rec.def.kd && B.rec.def.kd.backFrom) || .2; for (const k of ['lo', 'up']) if (A.up_back[k]) { A.up_back[k].timeScale = 0; A.up_back[k].time = t; } } }
   else if (B.wr) { put(A.legs_f ? 'legs_f' : 'idle', 'lo', 1); if (!B.gun) put(A.run_f && A.run_f.up ? 'run_f' : 'idle', 'up', 1); }
-  else if (once) { put(once, 'lo', 1); if (once !== 'jump' || !B.gun) put(once, 'up', 1); }
+  else if (B.kd) { const K = B.kd, kw = B.rec.def.kd || { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 };   /* KNOCKED DOWN: her own flight + get-up */
+    if (K.ph === 'fly') { const n = A.float_back ? (K.back ? 'float_back' : 'float_belly') : A.fall ? 'fall' : 'idle'; put(n, 'lo', 1); put(n, 'up', 1); }
+    else { const n = K.back ? 'up_back' : 'up_belly', N = A[n] ? n : 'up_back'; if (A[N]) { const t = (K.back ? kw.backFrom : kw.bellyFrom) + K.t * kw.speed; for (const k of ['lo', 'up']) if (A[N][k]) { A[N][k].timeScale = 0; A[N][k].time = t; } put(N, 'lo', 1); put(N, 'up', 1); } } }
+  else if (once) { if (!B.onceUp) put(once, 'lo', 1); if (once !== 'jump' || !B.gun) put(once, 'up', B.onceUp ? 2 : 1); }
   else if (!B.grounded) { put(A.fall ? 'fall' : 'idle', 'lo', 1); if (!B.gun) put(A.fall ? 'fall' : 'idle', 'up', 1); }
   else { const a = Math.max(0, f), b = Math.max(0, -f), l = Math.max(0, -r), rr = Math.max(0, r), sum = a + b + l + rr || 1;
     if (A.legs_f) { put('legs_f', 'lo', s * a / sum); put('legs_b', 'lo', s * b / sum); put('legs_l', 'lo', s * l / sum); put('legs_r', 'lo', s * rr / sum); put('idle', 'lo', 1 - s); }
     else put('idle', 'lo', 1);
     if (!B.gun) { if (A.run_f && A.run_f.up) { put('run_f', 'up', s); put('idle', 'up', 1 - s); } else put('idle', 'up', 1); } }
-  if (B.gun && (!once || once === 'jump') && !B.down) { const a = Math.max(0, f), b = Math.max(0, -f), l = Math.max(0, -r), rr = Math.max(0, r), mx = Math.max(a, b, l, rr);
+  if (B.gun && (!once || once === 'jump' || B.onceUp) && !B.down && !B.kd) { const a = Math.max(0, f), b = Math.max(0, -f), l = Math.max(0, -r), rr = Math.max(0, r), mx = Math.max(a, b, l, rr);
     const sec = !B.grounded || s < .15 ? 'p_idle' : mx === a ? 'p_run' : mx === b ? 'p_runb' : mx === l ? 'p_strl' : 'p_strr';
     if (B.gunKind !== 'pistol' && A.pose_rifle && A.pose_rifle.up) put('pose_rifle', 'up', 1); /* a long gun: his rifle stance */
     else put(A[sec] && A[sec].up ? sec : A.p_idle && A.p_idle.up ? 'p_idle' : 'idle', 'up', 1); }
@@ -395,7 +398,9 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; hfxTick(dt); const live = !se
     B.grace = Math.max(0, B.grace - dt); B.flashT = Math.max(0, B.flashT - dt);
     if (B.gunKind !== (B.w === 'pistol' ? (PISTOL.glb ? 'pistol' : null) : LONG[B.w] ? B.w : null)) botGunSet(B, B.w);
     if (B.remote) continue; /* its frames come from outside: whoever owns it calls bodyStep */
-    (B.think || botThink)(B, dt); if (B.stagT > 0) { B.stagT -= dt; B.I.fire = B.I.melee = false; B.I.move.multiplyScalar(.25); } /* STAGGER (12b onHit) */ botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt);
+    (B.think || botThink)(B, dt); if (B.stagT > 0) { B.stagT -= dt; B.I.fire = B.I.melee = false; B.I.move.multiplyScalar(.25); } /* STAGGER (12b onHit) */
+    if (B.kd) { const K = B.kd, kw = B.rec.def.kd || { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 }; K.t += dt; B.I.fire = B.I.melee = B.I.jump = B.I.jet = false; B.I.move.set(0, 0);
+      if (K.ph === 'fly' && B.grounded && K.t > .15) { K.ph = 'up'; K.t = 0; B.vel.x *= .2; B.vel.z *= .2; } else if (K.ph === 'up' && K.t > (K.back ? kw.backTo - kw.backFrom : kw.bellyTo - kw.bellyFrom) / kw.speed) B.kd = null; if (B.down) B.kd = null; } botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt);
     if (B.jetOn && B.bones.Spine2) { B.bones.Spine2.getWorldPosition(_bV); _bV2.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)); _bV.addScaledVector(_bV2, .25).y -= .25;
       puff(_bV.clone(), new THREE.Vector3(rand(-.4, .4), -rand(4, 7), rand(-.4, .4)), rand(.15, .3), .12, .02, 0xbff4ff, 0x3a8cff, true, 1, 2); }
     botTag(B); }
