@@ -463,7 +463,7 @@ const JFB = { fps: 22, cols: 8, rows: 4, boot: null, pack: null, w: { boot: .3, 
      and back DOWN (row 3 -> row 4), so in ART the frame IS the THRUST: frame round(t * 15) (or its mirror 31 - f on the way-down rows), flickering
      a frame either side at JFB.fps. Alpha-blended (premultiplied), not additive: his dark violet smoke has to read dark. BURST = his 4 x 4 ignition
      sheet, one-shot at 30 fps on every boot kick (jump / double / dash / catch) and when the jetpack lights. Both on the panel: LOOK > JET ART / JET BURST */
-  art: true, burstOn: true, la: { boot: .42, pack: 1.05 }, wa: { boot: .3, pack: .65 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: 1.1 } };
+  art: true, burstOn: true, la: { boot: .42, pack: .7 }, wa: { boot: .3, pack: .42 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: .6 } };
 try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (localStorage.getItem('jax.jetburst') === '0') JFB.burstOn = false; } catch (e) {}
 { const tl = new THREE.TextureLoader();
   const mk = (name, n, cols = 8, rows = 4, alpha = false) => { const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
@@ -531,7 +531,7 @@ function jfbTick(dt) { const P = player, rec = RECS[charId], art = JFB.art, B = 
     _jfD.normalize(); jfbPut(U, _jfP.addScaledVector(_jfD, -.2 * b.sz), _jfD, b.sz, b.sz, 1.05, fr); } /* the sheet's ring sits a fifth of the way down: put it ON the mouth */
   if (JETPK.root && JETPK.root.visible && JETPK.B.noz && JETPK.k > .03) for (const N of JETPK.B.noz) { const M = N.bone.matrixWorld; _jfP.copy(N.local).applyMatrix4(M); _jfD.copy(N.dir).transformDirection(M);
     const fl = .88 + .2 * Math.random();
-    if (art) jfbPut(K, _jfP.addScaledVector(_jfD, -N.r * .3), _jfD, JFB.la.pack * (.9 + .1 * JETPK.k) * (.95 + .1 * fl), Math.max(JFB.wa.pack, N.r * 6), Math.min(1.1, .4 + .7 * JETPK.k), jfbFrame(K, K.i, JETPK.k));
+    if (art) jfbPut(K, _jfP.addScaledVector(_jfD, N.r * .6 + .03), _jfD, JFB.la.pack * (.9 + .1 * JETPK.k) * (.95 + .1 * fl), Math.max(JFB.wa.pack, N.r * 4), /* (build 643, his: 'the sprites intersect the jet') starts just PAST the nozzle mouth */ Math.min(1.1, .4 + .7 * JETPK.k), jfbFrame(K, K.i, JETPK.k));
     else jfbPut(K, _jfP.addScaledVector(_jfD, -N.r * .3), _jfD, JFB.l.pack * JETPK.k * fl, Math.max(.34, N.r * 5) * JFB.w.pack, JETPK.k); }
   for (const S of [JFB.boot, JFB.pack, JFB.boot2, JFB.pack2, U]) { const use = S === B || S === K || S === U; if (use && S.i === 0 && clock < 6) { S.m.setMatrixAt(0, _jfM.makeTranslation(0, -200, 0)); S.i = 1; }
     S.m.count = S.i; if (S.i) { S.m.instanceMatrix.needsUpdate = true; S.fr.needsUpdate = true; S.kk.needsUpdate = true; } } }
