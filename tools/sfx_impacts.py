@@ -236,7 +236,7 @@ SETS.update({
 })
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
-MAXLEN = {'build_in': .35, 'hurt_light': .9, 'hurt_heavy': 1.1, 'hurt_down': 1.7, 'ready_go': 1.7, 'hm_tick': .12, 'hm_body': .3, 'hm_kill': .55, 'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN = {'fj_pfft': .25, 'build_in': .35, 'hurt_light': .9, 'hurt_heavy': 1.1, 'hurt_down': 1.7, 'ready_go': 1.7, 'hm_tick': .12, 'hm_body': .3, 'hm_kill': .55, 'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):
@@ -289,6 +289,15 @@ def build_mixloop(layers, du, out, xf=.3):
     y = acc[:n].copy(); r = np.linspace(0, 1, k, dtype=np.float32); y[:k] = y[:k] * r + acc[n:n + k] * (1 - r)
     y *= 10 ** (-17 / 20) / (np.sqrt(np.mean(y ** 2)) + 1e-9); y = np.clip(y, -.89, .89); tmp = out + '.f32'; y.tofile(tmp)
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', '44100', '-ac', '1', '-i', tmp, '-b:a', '96k', out]); os.remove(tmp)
+# (build 531, his: "her FEET JETS... a little noise, not as loud as the jetpack, subtle -- an air compressor, or a little plasma noise, a 'wawawa'")
+# THE FOOT JETS: a soft plasma HISS / compressor breath (the electricity pack's steady turbo hiss, band-limited) over a faint electric tone + a whisper of crackle.
+# The 'wawawa' wobble is added live (an LFO on its filter + gain, 06 sfxFootJet). Plus a tiny 'pfft' ignition. Sources in dl3.
+MIXLOOPS['loop_footjet'] = ([('turbo.wav', 0, 1.0, 2.0, 'highpass=f=1200,lowpass=f=6500'), ('shieldloop.wav', -14, 1.0, 0.0, 'lowpass=f=1100'),
+                             ('snaploop.wav', -15, 1.2, 0.0, 'highpass=f=2500')], 2.0)
+SETS.update({
+  'fj_pfft': [[T('spark.wav', -3, 1.3, 0, 'highpass=f=1500', 0, .15), T('../dl/whoosh2.wav', 0, 2.2, 0, 'highpass=f=900', .3, .25)],
+              [T('continuousspark.wav', -3, 1.2, 0, 'highpass=f=1500', 0, .15), T('../dl/whoosh2.wav', 0, 2.5, 0, 'highpass=f=900', 1.4, .25)]],
+})
 SETS.update({
   # THE IGNITE + BITE: an electric ground hit + a spark spit + a sub thump + the first scrape
   'slide_start': [

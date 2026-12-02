@@ -165,3 +165,13 @@ A HURT SOUNDS (test) button on the perf panel steps through them all.
 ## Build-in (build 524): `build_in_1..4`
 The background "tink-ting" was `sfxTick` (a stone chip pitched UP into a metallic tink) on 12% of the rebuild rain's brick landings and 30% of the voxel regrow's, unthrottled. Now `sfxBuildIn(x, y, z)` plays a soft, low, muffled stone thock (thud / rock hits heavily lowpassed + pitched down), one at a time across the world (0.3 s+ apart, a little irregular). It's quieter with distance (squared) and silent past 40 m. Perf panel > AUDIO > BUILD-IN SOUND: SOFT / OFF.
 Sources: thud3 (metal impact sounds), small_rock_impact (various sound effects), bfh1 hit_06/07/08 + rock_falling_04 (75 CC0 breaking / falling / hit). All CC0, listed above.
+
+## Foot jets (build 531): `loop_footjet`, `fj_pfft_1..2`
+`sfxFootJet(k, up)` is called every frame from the boot jets (04 bootFx: hovering on held jump, the air hang while shooting / striking, the catch after a jump):
+- ONE looped voice: a soft plasma hiss / compressor breath (the electricity pack's steady turbo hiss, band-limited) over a faint electric tone (shieldloop, lowpassed) and a whisper of crackle (snaploop)
+- the 'wawawa' is a slow ~5-6 Hz LFO on its bandpass filter and on a second gain stage, moving the recorded sound only, not a synth tone
+- fades in over ~0.1 s and out over ~0.2 s; it re-arms its own fade-out every frame, so it can never hang on
+- pitch / brightness rise a little with thrust and upward speed
+- about 40% of the jetpack's loudness
+- a tiny 'pfft' (a spark + a quick air puff) as it lights
+Perf panel > AUDIO > FOOT JET SOUND: ON / OFF. Sources: "Electricity game sound pack" (turbo, shieldloop, snaploop), "Electricity sound effects" (spark, continuousspark), "Air whoosh" (whoosh2), all CC0, listed above.

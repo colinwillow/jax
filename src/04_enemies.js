@@ -471,7 +471,8 @@ const _bf = new THREE.Vector3();
 function bootFx(dt) { // the BOOT JETS: a little flame + sparks out of each sole, down, while she hangs or right after a jump
   const P = player, rec = RECS[charId]; if (!rec || selecting) return; P.bootKick = Math.max(0, (P.bootKick || 0) - dt);
   if (!rec.feetB) { rec.feetB = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.feetB.push(o); }); }
-  const k = Math.max(P.hoverK || 0, P.bootKick > 0 ? 1 : 0); if (k < .05 || P.grounded) { P.bootSnd = 0; return; }
+  const k = Math.max(P.hoverK || 0, P.bootKick > 0 ? 1 : 0); if (k < .05 || P.grounded) { P.bootSnd = 0; sfxFootJet(0); return; }
+  sfxFootJet(k, P.vel.y); /* (build 531) the foot jets' soft plasma hiss (06): one looped voice, wobbling, fading in / out with them */
   for (const f of rec.feetB) { f.getWorldPosition(_bf); _bf.y -= .06;
     if (Math.random() < .35 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.3, .3), -rand(4, 8), rand(-.3, .3))), rand(.16, .26), .2, .04, 0xffe8fa, 0xff3ab0, true, 1, 3); // (build 171) a bigger flame
     if (Math.random() < .25 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.5, .5), -rand(1, 3), rand(-.5, .5))), rand(.3, .45), .3, .6, 0x9ff4ff, 0x3060ff, true, .5, 2);

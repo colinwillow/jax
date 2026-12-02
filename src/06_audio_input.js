@@ -49,7 +49,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   hurt_light: ['hurt_light_1', 'hurt_light_2', 'hurt_light_3'], hurt_heavy: ['hurt_heavy_1', 'hurt_heavy_2', 'hurt_heavy_3'], hurt_down: ['hurt_down_1'],
   loop_heart: ['loop_heart'], ready_go: ['ready_go_1'],
   // (build 524) BUILD-IN: a block settling into place (rebuild rain, voxel regrow) -- soft muffled stone thocks, no metal (was sfxTick's pitched-up stone chip)
-  build_in: ['build_in_1', 'build_in_2', 'build_in_3', 'build_in_4'] };
+  build_in: ['build_in_1', 'build_in_2', 'build_in_3', 'build_in_4'],
+  // (build 531) THE FOOT JETS: a soft plasma-hiss loop (wobbled live) + a tiny 'pfft' ignition
+  loop_footjet: ['loop_footjet'], fj_pfft: ['fj_pfft_1', 'fj_pfft_2'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -153,6 +155,22 @@ const BISND = { on: (() => { try { return localStorage.getItem('jax.bisnd') !== 
 function sfxBuildIn(x, y, z) { if (!AC || !BISND.on) return; const now = AC.currentTime; if (now - BISND.t < BISND.gap) return;
   const P = player, d = Math.hypot(x - P.pos.x, y - P.pos.y, z - P.pos.z); if (!(d < BISND.far)) return; BISND.t = now + rand(0, .15); /* a little irregular, never a metronome */
   const k = 1 - d / BISND.far; sfxPick('build_in', BISND.vol * k * k * rand(.75, 1), .82, 1.02, .2); }
+// THE FOOT JETS (build 531, his: "when she's using her FEET JETS there should be a little noise -- not as loud as the jetpack, subtle... a little plasma
+// noise, or a 'wawawa'"): sfxFootJet(k, up) every frame the boots fire (04 bootFx; k 0..1 = their thrust, up = her upward speed). ONE voice: a recorded
+// plasma-hiss loop through a bandpass + gain that a slow LFO (FJSND.lfo Hz) wobbles ('wawawa'); fades in over ~.1 s, out over ~.2 s; pitch rises a
+// little with thrust / upward speed; FJSND.vol ~ 40% of the jetpack's; a tiny 'pfft' as it lights. WATCHDOG: every tick re-arms a fade-out .25 s ahead,
+// so if the boots stop calling (enemies frozen, a menu, anything) it fades by itself. FJSND.on = AUDIO > FOOT JET SOUND (jax.fjsnd).
+const FJSND = { on: (() => { try { return localStorage.getItem('jax.fjsnd') !== '0'; } catch (e) { return true; } })(), vol: .32, lfo: 5, v: null, lit: false };
+function sfxFootJet(k = 1, up = 0) { if (!AC) return; const t = AC.currentTime, want = FJSND.on ? clamp(k, 0, 1) : 0;
+  if (want < .05) { if (FJSND.v) { const g = FJSND.v.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .07); } FJSND.lit = false; return; }
+  if (!FJSND.v) { const f = AC.createBiquadFilter(), g = AC.createGain(), lfo = AC.createOscillator(), lf = AC.createGain(), lg = AC.createGain(); f.type = 'bandpass'; f.Q.value = .9; f.frequency.value = 2600; g.gain.value = 0;
+    const w = AC.createGain(); w.gain.value = 1; f.connect(g); g.connect(w); const src = sndLoop('loop_footjet', f); if (!src) return; w.connect(OUT());
+    lfo.frequency.value = FJSND.lfo; lf.gain.value = 900; lg.gain.value = .22; lfo.connect(lf); lf.connect(f.frequency); lfo.connect(lg); lg.connect(w.gain); lfo.start(); /* the 'wawawa': the LFO only moves the filter + a SECOND gain stage (1 +- .22) after the main one, so main 0 = true silence */
+    FJSND.v = { src, f, g, lfo }; }
+  if (!FJSND.lit) { FJSND.lit = true; sfxPick('fj_pfft', .35, .95, 1.1, .1); }
+  const V = FJSND.v, lift = clamp(up / 6, 0, 1), g = V.g.gain;
+  g.cancelScheduledValues(t); g.setTargetAtTime(FJSND.vol * (.55 + .45 * want), t, .035); g.setTargetAtTime(0, t + .25, .07); /* in ~.1 s; the watchdog fade (~.2 s) if no tick follows */
+  V.src.playbackRate.setTargetAtTime(.92 + .14 * want + .1 * lift, t, .08); V.f.frequency.setTargetAtTime(2200 + 1400 * want + 800 * lift, t, .08); V.lfo.frequency.setTargetAtTime(FJSND.lfo + 1.2 * want, t, .2); }
 function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);

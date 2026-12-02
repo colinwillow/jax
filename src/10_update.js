@@ -895,3 +895,8 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'BUILD-IN SOUND: ' + (BISND.on ? 'SOFT' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BISND.on = !BISND.on; try { localStorage.setItem('jax.bisnd', BISND.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('AUDIO', b); }
+
+// FOOT JET SOUND (perf panel > AUDIO, build 531): ON = the boots' soft plasma-hiss loop while they fire (06 sfxFootJet); OFF = silent. (jax.fjsnd)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'FOOT JET SOUND: ' + (FJSND.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FJSND.on = !FJSND.on; try { localStorage.setItem('jax.fjsnd', FJSND.on ? '1' : '0'); } catch (er) {} lbl(); if (!FJSND.on) sfxFootJet(0); });
+  perfRow('AUDIO', b); }
