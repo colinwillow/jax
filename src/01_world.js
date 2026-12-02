@@ -147,9 +147,12 @@ concreteTex.wrapS = concreteTex.wrapT = THREE.RepeatWrapping;
 const staticGroup = new THREE.Group(); scene.add(staticGroup);
 let CUR = null; // the chunk being generated: everything made while it is set belongs to it and unloads with it
 function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0, kind = 'stone') {
-  const tex = concreteTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, sx / 2), Math.max(1, sy / 2));
-  const tint = color;
-  const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color: tint, map: tex, roughness: .9 }));
+  /* (build 533, his: "these untextured blocks... no accent stuff, no painted stuff, no tinting, no smudges") the unbreakable STATIC pieces (boulders, parkour pillars,
+     the hive perches, the crane towers) wear the hand-painted set: concrete (rocks: the rubble dirt) tiled at its real size, a lighter tint so the paint reads,
+     and the accent layer (03c's sweep patches every STATIC material -- calling it from here would be a TDZ read at load). Still unbreakable: cover / climbs by design */
+  const tex = (kind === 'rock' ? GTEX.dirt : GTEX.cem).clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.max(sx, sz) / 3), Math.max(1, sy / 3));
+  const tint = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .45);
+  const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color: tint, map: tex, roughness: .85 }));
   m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; staticGroup.add(m);
   const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
   STATIC.push(b); if (CUR) CUR.statics.push(b);

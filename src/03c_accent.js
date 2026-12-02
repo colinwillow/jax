@@ -72,6 +72,7 @@ function accentPatch(m, fam) { const A = ACCENT[fam]; if (!A || !m || !m.isMater
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|ac1'; }; m.needsUpdate = true; }
 // which families get it (build 1: the city's blocks + the set pieces). A sweep, like the warp's: before the warm-up, then every second for new ones.
 function accentSweep(all) { accentPatch(cellMat, 'block');
+  for (const b of STATIC) if (b.m && b.m.material && !b.hw) accentPatch(b.m.material, 'block');   /* (build 533) the unbreakable static pieces too */
   for (const k in FAM) { const M = FAM[k]; if (!M || !M.material) continue; for (const m of [].concat(M.material)) accentPatch(m, k.startsWith('pj') ? 'pj' : k.startsWith('crate') ? null : 'block'); }
   SL.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) for (const m of [].concat(o.material)) accentPatch(m, 'set'); });
   ground.material.userData.noAccent = 1;   /* (build 481) NEVER the ground: its program already binds ~14 textures (paint 5, warp 4, gi 2, env, map) + the shadow maps -- one more broke the 16-unit limit on iPhones, the program failed to link and the ground VANISHED (build 477: flat navy + the warp sheet's full lattice) */
