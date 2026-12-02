@@ -232,13 +232,24 @@ function gravOut(P) {
   _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qc)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z)); // (build 245) the CAMERA's own frame (slower than her body)
   camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qc); camera.up.set(0, 1, 0).applyQuaternion(GF.Qc);
   if (GF.lookOk) { const lw = _gw.copy(GF.lookL).sub(P.pos).applyQuaternion(GF.Qd).add(W); camera.lookAt(lw); } // (build 264) it swings + rolls with the slow frame, but AIMS at the true point (the landing)
-  GF.lookOk = false; camera.updateMatrixWorld();
+  GF.lookOk = false; gravCamClear(W, P.dtLast || 1 / 60); camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
   if (!isFinite(P.pos.x + P.pos.y + P.pos.z + P.vel.x + P.vel.y + P.vel.z)) { P.pos.copy(GF.startW); P.vel.set(0, 0, 0); GF.L.copy(GF.dbgL0 ? _gw.fromArray(GF.dbgL0) : GF.L); gravTpNote(0, 'NaN in her update (undone)'); } /* (build 315) a backstop: nothing non-finite of hers ever reaches the camera / enemies / sound */
   if (gravRound() && P.vel.length() > GF.rc.vmax) P.vel.setLength(GF.rc.vmax); /* (build 297) her speed on a small world is capped */
   { const d = W.distanceTo(GF.startW), v = P.vel.length() * (P.dtLast || .05); if (d > 1 + v * 1.5) { gravTpNote(d, 'in her update (move / collide / hand-over)'); console.warn('TPDBG', JSON.stringify({ L0: GF.dbgL0, V0: GF.dbgV0, g0: GF.dbgG0, L1: GF.L.toArray().map(v => +v.toFixed(2)), g1: P.grounded })); } } // (build 262)
   GF.lastW.copy(W); GF.tpTag = '';
 }
+// (build 614, his: the camera ended up BEHIND a cube's face during an orbit hop -- 'swing / lift the camera to her side when a body blocks the view')
+// THE CLEAR LINE: the line from her head to the camera is sampled against every gravity body (the orbit cubes, or the cube zone's planet); if one
+// blocks it the camera is pulled in along that line to just short of the block -- fast in (14/s, so she is never hidden for long), easing back out
+// (2.5/s) once the line is clear. A view adjustment only: the camera's own stored pose (GF.camP) is untouched, so nothing drifts.
+GF.camK = 1;
+const _gcc = new THREE.Vector3(), _gch = new THREE.Vector3(), _gcs = new THREE.Vector3();
+function gravCamClear(W, dt) { const B = GF.orb ? GF.orb.bodies : gravRound() ? [GF.cube] : null; if (!B || !B.length) return;
+  _gch.set(0, 1.2, 0).applyQuaternion(GF.Qd).add(W); _gcs.subVectors(camera.position, _gch); let hit = 1;
+  for (let i = 1; i <= 14 && hit === 1; i++) { const t = .1 + .9 * i / 14; _gcc.copy(_gch).addScaledVector(_gcs, t); for (const b of B) if (orbDist(b, _gcc) < .5) { hit = t; break; } }
+  const want = hit < 1 ? Math.max(.12, hit - .1) : 1; GF.camK += (want - GF.camK) * (1 - Math.exp(-(want < GF.camK ? 14 : 2.5) * dt));
+  if (GF.camK < .999) camera.position.copy(_gch).addScaledVector(_gcs, GF.camK); }
 // (build 235) HER GEAR + HER EFFECTS off the flat world: the launcher hangs under GFROOT beside her (gravToRoot: a world pose -> GFROOT's space);
 // effects she makes from her LOCAL position (landing dust, ground hits) go out through puff while GF.fx is on (gravFx); world-down effects that
 // should be HER down (the boot jets, the back jet) turn by the view frame (gravVis).
