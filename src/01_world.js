@@ -116,14 +116,14 @@ const GROUNDFS = `
     gGlow += tg * .55 * (1. - dust * .85) * (1. - pathK);   /* the turf's flecks glow -- dimmed under dust, gone on a path */
     diffuseColor.rgb *= col; }
 `;const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: GTEX.turf, roughness: .92, metalness: .05 }));
-ground.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, GU); sh.uniforms.uGT = GLOWU.uGT;
+ground.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, GU); sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uWet = WETU.uWet;
   sh.vertexShader = 'varying vec2 vGW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.)).xz;');
-  sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT, uGV; uniform sampler2D uGP, uGC, uGD, uGM;
+  sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT, uGV, uWet; uniform sampler2D uGP, uGC, uGD, uGM;
 float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gHash(i), gHash(i + vec2(1., 0.)), f.x), mix(gHash(i + vec2(0., 1.)), gHash(i + 1.), f.x), f.y); }
 uniform float uGLod, uGFx;   /* (build 488) the ground's texture reads: an EXPLICIT mip (textureLod, from the pre-branch derivatives; every 1K paint) -- textureGrad aliased on his phone (a pixel dither in contour rings round her); GRAD = the old path, for A/B */
 vec4 gTex(sampler2D s, vec2 uv, vec2 dx, vec2 dy) { if (uGLod > .5) return textureLod(s, uv, max(.5 * log2(max(dot(dx, dx), dot(dy, dy)) * 1048576.), 0.)); return textureGrad(s, uv, dx, dy); }
-` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
+` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS + '\n  diffuseColor.rgb *= 1. - .22 * uWet;').replace('#include <roughnessmap_fragment>', WETROUGH).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
 ground.material.customProgramCacheKey = () => 'gpaint4';
 function gpaintSet(on) { GPAINT.on = on; GU.uGOn.value = on ? 1 : 0; try { localStorage.setItem('jax.gpaint', on ? '1' : '0'); } catch (e) {} if (gpaintSet.lbl) gpaintSet.lbl(); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); gpaintSet.lbl = () => b.textContent = 'GROUND PAINT ' + (GPAINT.on ? 'ON' : 'OFF'); gpaintSet.lbl();
@@ -259,7 +259,8 @@ const STREETTEX = { asphalt: painted('asphalt'), walk: painted('sidewalk') };
 // on top of the asphalt map, in road-local metres (q): macro value drift so it never repeats, aggregate grain (light / dark stones), PATCHED repairs
 // (darker rectangles, a seam round each), long branching CRACKS + ALLIGATOR patches, OIL stains between the wheel tracks, TYRE-WORN tracks (darker,
 // smoother), and the roughness follows (worn / oily = smoother, cracked = rougher). The neon lines keep their glow; their paint edges go ragged.
-const GRITH = `float aH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+const GRITH = `uniform float uWet;
+float aH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float aN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(aH(i), aH(i + vec2(1., 0.)), f.x), mix(aH(i + vec2(0., 1.)), aH(i + 1.), f.x), f.y); }
 `;
 const gritFS = (qx, qy, lanes) => `
@@ -278,14 +279,16 @@ const gritFS = (qx, qy, lanes) => `
     aOil = smoothstep(.62, .8, aN(q * vec2(.9, .35) + 31.)) * smoothstep(.7, .2, abs(lx)); c = mix(c, c * vec3(.5, .47, .6), aOil * .65);
     diffuseColor.rgb = c; }
 `;
-const GRITROUGH = '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + .28 - aWear * .3 - aOil * .35 + aCrk * .15, .18, 1.);';
+const GRITROUGH = '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + .28 - aWear * .3 - aOil * .35 + aCrk * .15, .18, 1.);\n  roughnessFactor = mix(roughnessFactor, .14, uWet * .8); diffuseColor.rgb *= 1. - .18 * uWet;';
+// (weather) WET: rain drops the roughness toward a slick (the env + the neon reflect), a touch darker; WETU.uWet eases in / dries off (10b)
+const WETROUGH = '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .2, uWet * .75);';
 const STREETM = {};
-function gritFlat(m) { m.onBeforeCompile = sh => { sh.vertexShader = 'varying vec2 vAW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vAW = (modelMatrix * vec4(transformed, 1.)).xz;');
+function gritFlat(m) { m.onBeforeCompile = sh => { sh.uniforms.uWet = WETU.uWet; sh.vertexShader = 'varying vec2 vAW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vAW = (modelMatrix * vec4(transformed, 1.)).xz;');
   sh.fragmentShader = 'varying vec2 vAW;\n' + GRITH + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vAW.x', 'vAW.y', 0)).replace('#include <roughnessmap_fragment>', GRITROUGH); };
   m.customProgramCacheKey = () => 'gritflat1'; return m; }
 function streetMats(w) { if (STREETM[w]) return STREETM[w];
   const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
-  roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT;
+  roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uWet = WETU.uWet;
     sh.vertexShader = 'varying vec2 vSU;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vSU = uv;');
     sh.fragmentShader = 'varying vec2 vSU; uniform float uGT;\n' + GRITH + 'float stL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }\n' + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vSU.x * ' + w.toFixed(1), 'vSU.y * 6.', (w / 2).toFixed(2))).replace('#include <roughnessmap_fragment>', GRITROUGH).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

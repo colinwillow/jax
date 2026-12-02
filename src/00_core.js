@@ -37,6 +37,9 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc8dcf8);
 scene.fog = new THREE.Fog(0xbcd4ec, 45, 110); // CREAMY's aerial blue
+// WEATHER (10b_weather): shared early so the fog, the ground / street shaders and the clouds can read it. fogK thickens the fog, dark = the storm's
+// gloom, flash = a lightning flash (0..1); WETU: uWet (ground sheen), uStorm, uFlash for the shaders. tick is set by 10b.
+const WX = { fogK: 1, dark: 0, flash: 0, fc: new THREE.Color(.72, .68, 1), tick: null }, WETU = { uWet: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 } };
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 700); /* (build 221, his: "there used to be another mountain behind the bluffs and it's not there anymore"): far was 300 -- the back peaks stand at 262-268 m and trail the camera, so they were CUT by the far plane (and the sky's rings / monoliths at ~145-200 m x their spread). 700 holds everything in the sky */
 
 const hemi = new THREE.HemisphereLight(0xb4cbff, 0x7d8aa0, .9); scene.add(hemi); // Korajin CREAMY shade: cool sky + ground, so shade is never grey or brown
@@ -69,7 +72,7 @@ function selLights(on, dt) {
   selFill.position.set(P.pos.x + 3.5, P.pos.y + .8, P.pos.z + 2.5); selFill.intensity = .8 * selK;
   for (const L of [selKey, selRim, selFill]) L.target.position.copy(t);
   const fn = CAM.fogNear || 45, ff = CAM.fogFar || 110;
-  scene.fog.near = fn - (fn - 8) * selK; scene.fog.far = ff - (ff - 30) * selK;
+  scene.fog.near = (fn - (fn - 8) * selK) * WX.fogK; scene.fog.far = (ff - (ff - 30) * selK) * (.5 + .5 * WX.fogK);   /* (weather) rain pulls the fog in */
   renderer.toneMappingExposure = 1.0 + .1 * selK;
 }
 const sun = new THREE.DirectionalLight(0xffdcae, 2.3);
@@ -240,6 +243,8 @@ function timeTick(dt) {
   TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : tMode === 'DREAM' ? TIME.dream : 0, 2.5, dt);
   timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
   timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
+  if (WX.dark > .001) { scene.fog.color.multiplyScalar(1 - WX.dark * .28); KL.exposure *= 1 - WX.dark * .12; }   /* (weather) the storm's gloom */
+  if (WX.flash > .001) { scene.fog.color.lerp(WX.fc, WX.flash * .5); KL.exposure *= 1 + WX.flash * .6; hemi.intensity += WX.flash * 1.6; }   /* a lightning flash lifts the sky + fog */
   // the evening sun sinks; at night the light comes from the moon
   const dusk = new THREE.Vector3(SUN_OFF.x, SUN_OFF.y * .45, SUN_OFF.z).normalize().multiplyScalar(45);
   TIME.sunOff.copy(SUN_OFF).lerp(dusk, TIME.e).lerp(MOON_OFF, TIME.f);

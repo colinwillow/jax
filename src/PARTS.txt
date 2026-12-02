@@ -27,6 +27,7 @@
 09b_smash
 09b_chunks
 10_update
+10b_weather
 11_net
 12_bots
 12b_hitfx

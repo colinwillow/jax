@@ -1,0 +1,97 @@
+// ================================================================ WEATHER (build 535, his: "can we put in rain and different weather effects --
+// some rain, or lightning... on a switch"). Perf panel LOOK: WEATHER CLEAR / RAIN / STORM (jax.weather), default CLEAR. OFF = nothing drawn, nothing ticked.
+//  * RAIN: streaks in a box that rides the camera (world-stable: each drop wraps through the box, so walking doesn't drag the rain), slanted by the
+//    wind; one instanced draw, the GPU animates it. Lit like the city: pale by day, faint CYAN / MAGENTA neon at night. Plus SPLASH ticks on the floor
+//    round her (one more draw). The ground + street asphalt go WET (roughness down toward a slick, a touch darker: the env + neon reflect more; no new
+//    samplers, WETU.uWet in 01_world), and the fog pulls in (WX.fogK, 00_core selLights).
+//  * STORM: heavier, windier rain, a darker sky (WX.dark), and LIGHTNING every 6-20 s: a flicker of sky + fog light (WX.flash, 00_core timeTick), the
+//    clouds (504) flash from inside, a jagged glowing BOLT far out in the backdrop (drawn only while it lives), then a low rumble ~1-3 s later.
+// Works in DAY / EVENING / NIGHT / DREAM (it reads TIME.f for the neon). Budget: 2 draws (3 during a bolt), all vertex math, small fragments.
+const WXC = { mode: (() => { try { const v = localStorage.getItem('jax.weather'); return ['CLEAR', 'RAIN', 'STORM'].includes(v) ? v : 'CLEAR'; } catch (e) { return 'CLEAR'; } })(),
+  box: new THREE.Vector3(34, 22, 34), drops: { RAIN: 1500, STORM: 2600 }, fall: { RAIN: 15, STORM: 21 }, wind: { RAIN: 3, STORM: 8 }, splash: 110,
+  fogK: { CLEAR: 1, RAIN: .72, STORM: .58 }, fk: 1, k: 0, wet: 0, storm: 0, windA: .7, next: 4, strike: -1, t: 0 };
+const WXU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uB: { value: WXC.box }, uVel: { value: new THREE.Vector3(0, -15, 0) }, uNight: { value: 0 }, uK: { value: 0 },
+  uP: { value: new THREE.Vector3() }, uFlash: WETU.uFlash };
+// ---- the RAIN: one instanced quad per drop
+const wxRain = (() => { const N = WXC.drops.STORM, g = new THREE.InstancedBufferGeometry(), P = new THREE.PlaneGeometry(1, 1); g.index = P.index; g.setAttribute('position', P.attributes.position);
+  const a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = WXC.drops.RAIN;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: WXU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,   /* the billboard's winding flips with the view: never cull it */
+    vertexShader: `attribute vec4 aS; uniform float uT; uniform vec3 uCam, uB, uVel; varying vec2 vU; varying float vA, vS;
+      void main() { vec3 v = uVel * (.85 + .3 * aS.w), rel = mod(aS.xyz * uB + v * uT - uCam + uB * .5, uB) - uB * .5, p = uCam + rel;   /* world-stable, wrapped round the camera */
+        vec3 dir = normalize(v), e = p - cameraPosition; float d = length(e);
+        vec3 side = normalize(cross(dir, e / max(d, 1e-3)));
+        float len = .6 + .6 * aS.w, w = .02 + d * .0024;   /* a touch wider further out so the far drops don't alias away */
+        vec3 wp = p + dir * position.y * len + side * position.x * w;
+        vU = position.xy + .5; vS = aS.w;
+        vA = smoothstep(uB.x * .5, uB.x * .3, length(rel.xz)) * smoothstep(uB.y * .5, uB.y * .32, abs(rel.y)) * smoothstep(1.5, 5., d);   /* soft box edges, none in her face */
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
+    fragmentShader: `uniform float uNight, uK, uFlash; varying vec2 vU; varying float vA, vS;
+      void main() { float across = 1. - abs(vU.x * 2. - 1.), along = smoothstep(.0, .75, vU.y);   /* head at the leading (lower) end, the tail fades */
+        vec3 neon = mix(vec3(.25, .9, 1.), vec3(1., .3, .85), step(.62, vS));
+        vec3 c = mix(vec3(.62, .66, .78) * .55, neon * 1. + vec3(.1), uNight) + vec3(.7, .65, 1.) * uFlash * 1.2;   /* pale by day; at night it catches the neon */
+        gl_FragColor = vec4(c * across * along * vA * uK, 1.); }` }));
+  m.frustumCulled = false; m.renderOrder = 5; m.visible = false; scene.add(m); return m; })();
+// ---- the SPLASHES: little rings + a tick, popping on the floor round her
+const wxSplash = (() => { const N = WXC.splash, g = new THREE.InstancedBufferGeometry(), P = new THREE.PlaneGeometry(1, 1); P.rotateX(-Math.PI / 2);
+  g.index = P.index; g.setAttribute('position', P.attributes.position); g.setAttribute('uv', P.attributes.uv);
+  const a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = N;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: WXU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    vertexShader: `attribute vec4 aS; uniform float uT, uK; uniform vec3 uP; varying vec2 vU; varying float vF, vS;
+      void main() { float ph = uT * (1.4 + aS.w * 1.2) + aS.z * 9.; float cyc = floor(ph); vF = fract(ph); vS = aS.w;
+        vec2 h = fract(sin(vec2(cyc * 12.9898 + aS.x * 78.233, cyc * 39.346 + aS.y * 11.135)) * 43758.5453);
+        vec2 xz = uP.xz + (h - .5) * 16.; float s = .1 + vF * .38;
+        vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(xz.x + position.x * s, uP.y + .04, xz.y + position.z * s, 1.); }`,
+    fragmentShader: `uniform float uNight, uK; varying vec2 vU; varying float vF, vS;
+      void main() { float r = length(vU - .5) * 2.; if (r > 1.) discard;
+        float ring = smoothstep(.14, .0, abs(r - .78)) * (1. - vF), tick = (1. - smoothstep(.0, .35, r)) * (1. - smoothstep(.0, .22, vF));
+        vec3 neon = mix(vec3(.3, .9, 1.), vec3(1., .35, .85), step(.6, vS));
+        vec3 c = mix(vec3(.6, .65, .8) * .5, neon * .7, uNight);
+        gl_FragColor = vec4(c * (ring * .55 + tick * .9) * uK, 1.); }` }));
+  m.frustumCulled = false; m.renderOrder = 5; m.visible = false; scene.add(m); return m; })();
+// ---- the BOLT: a jagged trunk + two branches, camera-facing ribbons (a hot core inside a wide violet glow), built on the CPU at each strike
+const WXB = { seg: 48 }, wxBolt = (() => { const n = WXB.seg * 2 * 4, g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  const idx = []; for (let q = 0; q < WXB.seg * 2; q++) { const o = q * 4; idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } g.setIndex(idx); g.setDrawRange(0, 0);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute vec2 aU; varying vec2 vU; void main() { vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uK; varying vec2 vU; void main() { float x = vU.x, core = vU.y; float a = core > .5 ? exp(-x * x * 6.) : exp(-x * x * 2.5) * .22; vec3 c = core > .5 ? vec3(1.6, 1.5, 2.2) : vec3(.55, .4, 1.2); gl_FragColor = vec4(c * a * uK * 3., 1.); }' }));
+  m.frustumCulled = false; m.renderOrder = -1; m.visible = false; scene.add(m); return m; })();
+function wxBuildBolt() { const g = wxBolt.geometry, P = g.attributes.position.array, U = g.attributes.aU.array, c = camera.position, R = Math.random;
+  const fw = camera.getWorldDirection(new THREE.Vector3()), b = Math.atan2(-fw.x, -fw.z) + (R() - .5) * 1.4, dist = 230 + R() * 60, top = 175 + R() * 30, bot = -14;   /* somewhere out in front of her view */
+  const pts = [[], [], []]; let x = c.x - Math.sin(b) * dist, z = c.z - Math.cos(b) * dist, y = top;
+  const nT = 24; for (let i = 0; i <= nT; i++) { pts[0].push(new THREE.Vector3(x, y, z)); y -= (top - bot) / nT; x += (R() - .5) * 16; z += (R() - .5) * 16; }
+  for (const k of [1, 2]) { const s = pts[0][4 + Math.floor(R() * 12)].clone(), dx = (R() - .5) * 2, dz = (R() - .5) * 2; pts[k].push(s);
+    for (let i = 0; i < 6; i++) { const q = pts[k][i].clone(); q.x += dx * 12 + (R() - .5) * 9; q.z += dz * 12 + (R() - .5) * 9; q.y -= 9 + R() * 8; pts[k].push(q); } }
+  let qn = 0; const e = new THREE.Vector3(), sd = new THREE.Vector3(), sg = new THREE.Vector3();
+  const quad = (a, b2, w, core) => { if (qn >= WXB.seg * 2) return; sg.subVectors(b2, a); e.subVectors(a, c).normalize(); sd.crossVectors(sg, e).normalize().multiplyScalar(w); const o = qn * 4;
+    for (const [j, p, s] of [[0, a, -1], [1, a, 1], [2, b2, -1], [3, b2, 1]]) { P[(o + j) * 3] = p.x + sd.x * s; P[(o + j) * 3 + 1] = p.y + sd.y * s; P[(o + j) * 3 + 2] = p.z + sd.z * s; U[(o + j) * 2] = s; U[(o + j) * 2 + 1] = core; } qn++; };
+  pts.forEach((L, k) => { const w = k ? .55 : 1; for (let i = 0; i < L.length - 1; i++) { quad(L[i], L[i + 1], 1.3 * w, 1); quad(L[i], L[i + 1], 9 * w, 0); } });
+  g.attributes.position.needsUpdate = g.attributes.aU.needsUpdate = true; g.setDrawRange(0, qn * 6); return dist; }
+// ---- the tick (called from the backdrop tick every frame; returns at once when CLEAR and everything has dried / faded)
+WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
+  if (!on && WXC.k < .001 && WXC.wet < .002 && WXC.storm < .001 && WXC.strike < 0) { if (wxRain.visible) { wxRain.visible = wxSplash.visible = wxBolt.visible = false; WETU.uWet.value = WETU.uStorm.value = WX.dark = WX.flash = WETU.uFlash.value = 0; WX.fogK = 1; } return; }   /* CLEAR: zero cost */
+  WXC.k = damp(WXC.k, on ? 1 : 0, 1.2, dt); WXC.storm = damp(WXC.storm, st ? 1 : 0, .8, dt); WXC.wet = damp(WXC.wet, on ? 1 : 0, on ? .25 : .06, dt);   /* wet in ~8 s, dries over ~40 */
+  WETU.uWet.value = WXC.wet < .002 ? 0 : WXC.wet; WETU.uStorm.value = WXC.storm; WX.dark = WXC.storm; WXC.fk = damp(WXC.fk, WXC.fogK[M], 1, dt); WX.fogK = WXC.fk;
+  const vis = WXC.k > .01 && !selecting; wxRain.visible = wxSplash.visible = vis;
+  if (vis) { WXC.t += dt; WXU.uT.value = WXC.t; WXU.uCam.value.copy(camera.position); WXU.uNight.value = TIME.f; WXU.uK.value = WXC.k;
+    const fall = WXC.fall.RAIN + (WXC.fall.STORM - WXC.fall.RAIN) * WXC.storm, wind = WXC.wind.RAIN + (WXC.wind.STORM - WXC.wind.RAIN) * WXC.storm;
+    WXU.uVel.value.set(Math.sin(WXC.windA) * wind, -fall, Math.cos(WXC.windA) * wind);
+    wxRain.geometry.instanceCount = Math.round(WXC.drops.RAIN + (WXC.drops.STORM - WXC.drops.RAIN) * WXC.storm);
+    const P = player; let fy = P.pos.y; try { fy = GF.kind === 'flat' ? floorBelow(P.pos.x, P.pos.z, P.pos.y + .05) : P.pos.y; } catch (e) {} WXU.uP.value.set(P.pos.x, fy, P.pos.z);
+    wxSplash.visible = GF.kind === 'flat'; }
+  // lightning
+  let fl = 0;
+  if (WXC.strike >= 0) { const t = WXC.t - WXC.strike, pu = (c, w) => Math.exp(-Math.pow((t - c) / w, 2));
+    fl = Math.min(1, pu(0, .06) + .75 * pu(.15, .05) + .55 * pu(.34, .09));
+    wxBolt.material.uniforms.uK.value = Math.max(0, 1 - t / .75) * (.45 + .55 * fl); wxBolt.visible = t < .75;
+    if (t > .9) WXC.strike = -1; }
+  else if (st && vis && WXC.storm > .6 && (WXC.next -= dt) <= 0) { WXC.next = 6 + Math.random() * 14; WXC.strike = WXC.t; const d = wxBuildBolt();
+    const delay = 700 + d * 4 + Math.random() * 900; setTimeout(() => { if (WXC.mode === 'STORM') { sfxSet('boom', .55, .36, .46); setTimeout(() => sfxSet('boom', .3, .3, .38), 260 + Math.random() * 300); } }, delay); }
+  if (!st && WXC.strike < 0) wxBolt.visible = false;
+  WX.flash = fl * WXC.storm; WETU.uFlash.value = WX.flash; };
+// ---- the switch (perf panel, LOOK)
+setTimeout(() => { const b = document.createElement('button'), lbl = () => { b.textContent = 'WEATHER: ' + WXC.mode + ' (tap = next)'; }; lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = ['CLEAR', 'RAIN', 'STORM']; WXC.mode = M[(M.indexOf(WXC.mode) + 1) % M.length];
+    try { localStorage.setItem('jax.weather', WXC.mode); } catch (e) {} if (WXC.mode === 'STORM') WXC.next = 2.5; lbl(); });
+  perfRow('LOOK', b); }, 0);
+window.JAX && (window.JAX.wx = WXC, window.JAX.wxM = { rain: wxRain, splash: wxSplash, bolt: wxBolt, U: WXU });

@@ -85,7 +85,7 @@ function cybLights(P) { const g = new THREE.BufferGeometry(), ph = new Float32Ar
       for (const g of part) { g.rotateY(bear + Math.PI); g.translate(x0, 84, z0); F.push(g); } }
     const fl = new THREE.Mesh(mergeGeometries(F), cybMat(.1, 200)); fl.frustumCulled = false; fl.renderOrder = -3; CYB.float = fl;
     cybL[2].add(ring, band, fl); } }
-function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick(); if (BACKDROP !== 'CYBER') return;
+function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick(); if (WX.tick) WX.tick(dt); if (BACKDROP !== 'CYBER') return;
   cybL.forEach((g, i) => { const s = CYB.par[i], cl = CYB.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); });
   if (CYB.ring) { CYB.ring.rotation.z = .18 + CYB.t * .012; /* a slow turn about its own axis (~9 min a revolution) */ CYB.band.rotation.z = CYB.ring.rotation.z; CYB.float.position.y = Math.sin(CYB.t * .12) * 3; } }
@@ -134,7 +134,7 @@ const CLD = { W: 2000, H: 667, par: [.012, .03, .05], parMax: [5, 10, 14], spin:
          ['M1', .2, 255, 150, 54, 1], ['M3', 1.75, 262, 108, 72, 1], ['B1', -2.25, 328, 50, 185, 0], ['F2', 2.0, 212, 7, 90, 2], ['M4', -2.8, 258, 128, 66, 1], ['S1', -.65, 250, 168, 32, 1],
          ['B3', 3.0, 322, 48, 175, 0], ['F1', -2.6, 214, 9, 115, 2], ['M2', 2.85, 262, 136, 76, 1], ['F2', -.9, 210, 6, 85, 2], ['S1', 1.35, 252, 160, 30, 1], ['M3', -1.95, 260, 100, 70, 1]] };
 CLD.n = { DENSE: CLD.list.length, NORMAL: 13, SPARSE: 7, OFF: 0 };
-const cldU = { uMap: { value: null }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() }, uOff2: { value: new THREE.Vector3() } };
+const cldU = { uMap: { value: null }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() }, uOff2: { value: new THREE.Vector3() }, uStorm: WETU.uStorm, uFlash: WETU.uFlash };
 const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = P.index; g.setAttribute('position', P.attributes.position);
   const n = CLD.list.length, aP = new Float32Array(n * 4), aS = new Float32Array(n * 2), aR = new Float32Array(n * 4);
   CLD.list.forEach(([k, b, d, y, w, L], i) => { const r = CLD.R[k], h = w * (r[3] - r[1]) / (r[2] - r[0]);
@@ -150,10 +150,11 @@ const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.
         vec3 wp = c + right * position.x * aS.x + vec3(0., 1., 0.) * position.y * aS.y;
         vU = mix(aR.xy, aR.zw, position.xy + .5); vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
-    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve; varying vec2 vU; varying float vHz;
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uStorm, uFlash; varying vec2 vU; varying float vHz;
       void main() { vec4 t = texture2D(uMap, vU); if (t.a < .004) discard;
         vec3 tint = mix(mix(vec3(1.), vec3(1.06, .86, .92), uEve), vec3(.8, .72, 1.05), uNight);
         vec3 c = mix(t.rgb * tint * (1. + .3 * uNight), uFog, vHz * (1. - .6 * uNight));   // a little haze by day; at night they keep their magenta and glow
+        c = c * (1. - .5 * uStorm) + (t.rgb * .6 + vec3(.5, .45, .8)) * uFlash * 1.3;   // (weather) a storm darkens them, the lightning lights them from inside
         gl_FragColor = vec4(c * t.a, t.a);   // premultiplied: no dark fringe
         #include <colorspace_fragment>
       }` }));
