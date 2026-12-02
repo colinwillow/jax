@@ -63,9 +63,40 @@ function mapStep(dt) { const show = MAP.on && model && !selecting; const c = MAP
   if (c.style.display === 'none') { c.style.display = 'block'; mapSize(); if (MAP.mini) { c.style.transform = 'scale(.25)'; c.style.opacity = '0'; c.style.visibility = 'hidden'; } }
   if (MAP.frame) { const fd = MAP.frameOK && !MAP.mini && MAP.shape === 'quarter' ? 'block' : 'none'; if (MAP.frame.style.display !== fd) MAP.frame.style.display = fd; }
   if (MAP.mini) { c.style.pointerEvents = 'none'; return; } c.style.pointerEvents = 'auto';
-  mapReveal(); const now = performance.now();
+  mapReveal(); const now = performance.now(); if (now - MAP.bT > 400) { MAP.bT = now; mapBaseScan(); }
   if (now - MAP.posT > 500) { MAP.posT = now; mapPlace(); if (Math.min(2, window.devicePixelRatio || 1) !== MAP.dpr) mapSize(); }
   MAP.t += dt; if (MAP.t < 1 / MAP.hz) return; MAP.t = 0; mapDraw(now); }
+
+// ---------------------------------------------------------------- BASE MARKERS (his: "put beacons on the map so you can see where their BASES are, so
+// you know what to go blow up"). Every enemy base (pipe base, walker base, flyer base) as a square in its KIND COLOUR (HVK: flyer magenta, wasp
+// yellow, walker green), its generators as small dots; a blown base = a dim X, a dead generator a small dim x. Not a full spoiler: a base is
+// DETECTED once she has been within MAP.det m of it, then remembered (also after its chunk unloads). On the minimap a live base off the map clamps
+// to the rim as a small arrow in its colour.
+MAP.bases = new Map(); MAP.det = 120; MAP.bT = 0; const MAPKC = {};
+function mapKindCol(kind) { if (MAPKC[kind]) return MAPKC[kind]; let rgb = null; try { const K = HVK[kind]; rgb = K && K.rgb; } catch (e) {} rgb = rgb || [2.6, .6, 1.9];
+  const m = Math.max(...rgb) || 1; return MAPKC[kind] = 'rgb(' + rgb.map(v => Math.round(255 * Math.min(1, v / m))).join(',') + ')'; }
+function mapBaseScan() { let L; try { L = HIVE.live; } catch (e) { return; } if (!L) return; const P = player.pos;
+  for (const S of L) { const id = S.D && S.D.id; if (id == null || !S.c) continue; let B = MAP.bases.get(id);
+    if (!B) { if (Math.hypot(S.c.x - P.x, S.c.z - P.z) > MAP.det) continue; B = { id, kind: S.D.kind || 'flyer', gen: [] }; MAP.bases.set(id, B); }
+    B.x = S.c.x; B.z = S.c.z; B.base = !!(S.B || S.style); B.blown = !!S.blown;
+    B.gen = (S.hubs || []).map(H => ({ x: H.g.position.x, z: H.g.position.z, alive: !!H.alive, kind: H.kind || B.kind })); } }
+/* draws the bases (+ the waypoint) with a world->screen map; Rp > 0 = clamp live bases to a rim of radius Rp round (Cx, Cy); sc = icon scale */
+function mapMarks(g, sx, sy, Cx, Cy, Rp, sc) {
+  const X = (x, z) => sx(x, z), Y = (x, z) => sy(x, z);
+  for (const B of MAP.bases.values()) { const col = mapKindCol(B.kind);
+    for (const H of B.gen) { const hx = X(H.x, H.z), hy = Y(H.x, H.z); if (Rp && Math.hypot(hx - Cx, hy - Cy) > Rp - 3) continue; const hc = mapKindCol(H.kind);
+      if (H.alive) { g.beginPath(); g.arc(hx, hy, 2.6 * sc, 0, 6.2832); g.fillStyle = hc; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.75)'; g.stroke(); }
+      else { g.globalAlpha = .4; g.strokeStyle = hc; g.lineWidth = 1.2; const r = 2 * sc; g.beginPath(); g.moveTo(hx - r, hy - r); g.lineTo(hx + r, hy + r); g.moveTo(hx + r, hy - r); g.lineTo(hx - r, hy + r); g.stroke(); g.globalAlpha = 1; } }
+    if (!B.base) continue; let bx = X(B.x, B.z), by = Y(B.x, B.z);
+    if (B.blown) { if (Rp && Math.hypot(bx - Cx, by - Cy) > Rp - 4) continue; const r = 4 * sc; g.globalAlpha = .45; g.strokeStyle = col; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(bx - r, by - r); g.lineTo(bx + r, by + r); g.moveTo(bx + r, by - r); g.lineTo(bx - r, by + r); g.stroke(); g.globalAlpha = 1; continue; }
+    const dx = bx - Cx, dy = by - Cy, L = Math.hypot(dx, dy), M = Rp - 7;
+    if (Rp && L > M) { const ux = dx / L, uy = dy / L, px = Cx + ux * M, py = Cy + uy * M; /* off the map: a small arrow on the rim */
+      g.beginPath(); g.moveTo(px + ux * 5, py + uy * 5); g.lineTo(px - uy * 4 - ux * 2, py + ux * 4 - uy * 2); g.lineTo(px + uy * 4 - ux * 2, py - ux * 4 - uy * 2); g.closePath();
+      g.fillStyle = col; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke(); continue; }
+    const r = 4.2 * sc; g.fillStyle = col; g.fillRect(bx - r, by - r, 2 * r, 2 * r); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeRect(bx - r, by - r, 2 * r, 2 * r);
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(bx - r * .35, by - r * .35, r * .7, r * .7); }
+  if (typeof mapWpMark === 'function') mapWpMark(g, X, Y, Cx, Cy, Rp, sc); }
 function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.shape === 'quarter', H = MAP.h || S, FM = Q && MAP.maskOK, Rp = Q ? S * .44 : S / 2, Cx = Q ? S * (FM ? MAP.fr.cx : .58) : S / 2, Cy = Q ? H * (FM ? MAP.fr.cy : .42) : S / 2, k = (Rp - 3) / MAP.R, P = player.pos, cY = Math.cos(camYaw), sY = Math.sin(camYaw);
   // world (x, z) -> screen: forward (camF) up, camR right
   const a = -cY * k, b = -sY * k, cc = sY * k, dd = -cY * k, e = Cx - (a * P.x + cc * P.z), f = Cy - (b * P.x + dd * P.z);
@@ -89,6 +120,7 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.sha
   const dot = (x, z, col, r, rim) => { let X = sx(x, z) - Cx, Y = sy(x, z) - Cy; const L = Math.hypot(X, Y), M = Rp - r - 2; let out = 0; if (L > M) { X *= M / L; Y *= M / L; out = 1; }
     g.beginPath(); g.arc(X + Cx, Y + Cy, out ? r * .8 : r, 0, 6.2832); g.fillStyle = col; g.globalAlpha = out ? .6 : 1; g.fill(); if (rim) { g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke(); } g.globalAlpha = 1; };
   if (MAP.en) for (const G of golems) { if (!G.alive || !G.pos) continue; if (Math.abs(G.pos.x - P.x) > MAP.R * 1.2 || Math.abs(G.pos.z - P.z) > MAP.R * 1.2) continue; dot(G.pos.x, G.pos.z, MAP.col.en, 1.8, 0); }
+  mapMarks(g, sx, sy, Cx, Cy, Rp, 1);
   try { for (const B of BOT.list) { if (B.down || !B.pos || (B.root && !B.root.visible)) continue; dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 3, 1); } } catch (er) {}
   if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model || !Q.model.visible || Q.down || Q.dn) continue; const M = Q.model.position; dot(M.x, M.z, mapPeerCol(id), 3.4, 1); }
   // you: an arrow along your body's facing
@@ -138,4 +170,4 @@ function beaconStep() { const live = new Set();
   const b3 = document.createElement('button'), lb3 = () => b3.textContent = 'ONLINE BEACONS ' + (BEACON.on ? 'ON' : 'OFF'); lb3();
   b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BEACON.on = !BEACON.on; try { localStorage.setItem('jax.beacons', BEACON.on ? '1' : '0'); } catch (er) {} lb3(); });
   perfRow('ONLINE', b); perfRow('ONLINE', b2); perfRow('ONLINE', b3); }
-if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON });
+if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON, mapBaseScan });
