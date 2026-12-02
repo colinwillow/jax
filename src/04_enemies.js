@@ -1001,6 +1001,7 @@ function kasaShot(p) { // bulletHit: a shot that meets a wisp pops it
 // (WASP.slots) takes a turn: the abdomen curls under, the wings scream, a short wind-up, then it DIVES at her stinger-first; a miss
 // overshoots and climbs back. Death: the wings snap off and flutter down, the body tumbles to the ground with a burst of yellow ichor.
 const WASP = { file: './models/enemies/enemy_wasp_rig.glb', S: 1.9, hp: 1, ring: [6, 9], fly: [2.6, 4], speed: 7, dive: 17, wind: .55, cd: [1.6, 3.4],
+  band: [4, 9], ceil: 13, lag: 1.5, climb: 2.6, /* (build 593) the altitude band over the ground, its ceiling, the reaction delay, the climb rate */
   slots: 1, push: 8, flapHz: 14, respawn: 18, swarms: [[34, 32, 3], [-42, 22, 3]] }; // (build 144) out past the quiet ring
 let WASPGLB = null; const wasps = [];
 function spawnWasp(x, z, home) {
@@ -1112,20 +1113,28 @@ function updateWasps(dt) {
   function waspStep(W) {
     W.t += dt; W.st_t += dt; const r = W.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < 30 && !selecting && W.G.eng !== false; { const d3 = Math.hypot(dx, dz, P.pos.y - r.y); if (W.st === 'wind' || W.st === 'dive') near = Math.min(near, d3); else idle = Math.min(idle, d3); } /* (build 327) only an attacker buzzes */
     const gy = groundUnder(r.x, r.z, r.y + 1); let want = new THREE.Vector3(), curl = 0, flapK = 1, face = Math.atan2(dx, dz);
+    // (build 593, his: "no matter how high I am, they just go higher... there needs to be a DELAY, you need to be able to get higher than some of the flying
+    // creatures") THE BAND: each wasp cruises its own WASP.band m over the ground under it -- or over the last thing she STOOD on (a roof she fights from),
+    // never over where she is in the air -- capped at WASP.ceil. When that target rises it waits WASP.lag s, then climbs at most WASP.climb m/s: a jetpack
+    // burst or a high perch gets her ABOVE them. It does not wind up a dive at her while she is above it.
+    if (W.band == null) { W.band = rand(...WASP.band); W.tgtY = r.y; W.upT = 0; } if (P.grounded || W.herY === undefined) W.herY = P.pos.y;
+    { const tgt = Math.min(Math.max(gy, see ? Math.min(W.herY, r.y + 2) : gy) + W.band, gy + WASP.ceil);
+      if (tgt > W.tgtY + .3) { W.upT += dt; if (W.upT > WASP.lag) W.tgtY = Math.min(tgt, W.tgtY + WASP.climb * dt); } else { W.upT = 0; W.tgtY = tgt; } }
+    const above = P.pos.y > r.y + 1.5;
     if (W.st === 'circle') { // orbit her at its own radius + height, weaving
       if (see) { W.ang += dt * .7 * (W.rad < 7.5 ? 1 : -1); const tx = P.pos.x + Math.sin(W.ang) * W.rad, tz = P.pos.z + Math.cos(W.ang) * W.rad;
         want.set(tx - r.x, 0, tz - r.z); if (want.length() > 1) want.setLength(WASP.speed); else want.multiplyScalar(WASP.speed);
-        W.cd -= dt; if (W.cd <= 0 && diving < WASP.slots && d < 14) { W.st = 'wind'; W.st_t = 0; diving++; } }
+        W.cd -= dt; if (W.cd <= 0 && diving < WASP.slots && d < 14 && !above) { W.st = 'wind'; W.st_t = 0; diving++; } }
       else { const hm = W.homeL || W.home; want.set(hm[0] - r.x, 0, hm[1] - r.z); if (want.length() > 1) want.setLength(WASP.speed * .5); }
-      want.y = (Math.max(gy, P.pos.y) + W.alt + Math.sin(W.t * 2.1) * .35 - r.y) * 2.5; }
+      want.y = clamp((W.tgtY + Math.sin(W.t * 2.1) * .35 - r.y) * 2.5, -4, WASP.climb); }
     else if (W.st === 'wind') { // hangs, curls the stinger under, wings scream -- then commits
-      want.set(-dx, 0, -dz).setLength(1.2); want.y = (P.pos.y + W.alt + .6 - r.y) * 2; curl = Math.min(1, W.st_t / WASP.wind); flapK = 1.6; angry = true;
+      want.set(-dx, 0, -dz).setLength(1.2); want.y = clamp((W.tgtY + .6 - r.y) * 2, -4, WASP.climb); curl = Math.min(1, W.st_t / WASP.wind); flapK = 1.6; angry = true;
       if (W.st_t > WASP.wind) { W.st = 'dive'; W.st_t = 0; W.aim = P.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(r).normalize(); W.vel.copy(W.aim).multiplyScalar(WASP.dive); sfxSet('whoosh', .5, 1.3, 1.5); } }
     else if (W.st === 'dive') { curl = 1; flapK = 1.4; angry = true; face = Math.atan2(W.aim.x, W.aim.z);
       const hb = r.clone().add(W.aim.clone().multiplyScalar(.6));
       if (hb.distanceTo(P.pos.clone().setY(P.pos.y + .9)) < .95 && !P.kd) { const k = W.aim.clone().setY(0).normalize(); P.vel.x += k.x * WASP.push; P.vel.z += k.z * WASP.push; P.vel.y = Math.max(P.vel.y, 4.5); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shake = Math.max(shake, .25); sfxSet('mhit', .7, .9, 1.1); W.st = 'recover'; W.st_t = 0; }
       if (W.st_t > .55 || r.y < gy + .6) { W.st = 'recover'; W.st_t = 0; } }
-    else if (W.st === 'recover') { want.y = (P.pos.y + W.alt - r.y) * 2; flapK = 1.2; if (W.st_t > .8) { W.st = 'circle'; W.cd = rand(...WASP.cd); W.rad = rand(...WASP.ring); W.ang = Math.atan2(r.x - P.pos.x, r.z - P.pos.z); } }
+    else if (W.st === 'recover') { want.y = clamp((W.tgtY - r.y) * 2, -4, WASP.climb); flapK = 1.2; if (W.st_t > .8) { W.st = 'circle'; W.cd = rand(...WASP.cd); W.rad = rand(...WASP.ring); W.ang = Math.atan2(r.x - P.pos.x, r.z - P.pos.z); } }
     if (W.st !== 'dive') { W.vel.x = damp(W.vel.x, want.x, 3, dt); W.vel.z = damp(W.vel.z, want.z, 3, dt); W.vel.y = damp(W.vel.y, want.y, 3, dt); }
     r.addScaledVector(W.vel, dt); if (r.y < gy + .4) { r.y = gy + .4; W.vel.y = Math.max(0, W.vel.y); }
     // wasps keep their space (no stacking)
