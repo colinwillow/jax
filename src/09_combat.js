@@ -202,6 +202,7 @@ const EXIT = { on: true, blend: 22, idle: 15, def: { exit: .7, end: .82 },
     katana_spin: { hit: .60, exit: .76, end: .85 }, melee_01: { hit: .40, exit: .68, end: .78 }, melee_02: { hit: .30, exit: .55, end: .68 },
     melee_03: { hit: .50, exit: .74, end: .84 }, melee_05: { hit: .40, exit: .80, end: .88 } } };
 try { if (localStorage.getItem('jax.melexit') === '0') EXIT.on = false; } catch (e) {}
+const FLIPKICK = { minGap: .32 }; /* the air flip-kick chain's pace (s) */
 const HST = { t: 0 }; // the hit-stop clock (real seconds left)
 // THE LIGHT SWORD (build 151, his: "a cooler light sword, powerful and effective, good particles + sounds + a haptic hit reaction"):
 //  * hilt: dark grip with gold rings, an emitter guard with two glowing vents; held mid-grip on the katana line (rec.swordQ)
@@ -423,7 +424,7 @@ function meleeGo(flick, aimNow) {
   const P = player, rec = RECS[charId]; if (!model || !rec || P.kd || P.rollT > 0 || P.slideT > 0) return;
   if (SMASH.on || (P.mel && P.mel.sm)) return smashGo(flick, aimNow); /* SMASH MELEE (09b): the perf panel's MELEE STYLE switch */
   const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, key = Math.abs(fx) > Math.abs(fy) ? 'side' : fy < -.2 ? 'down' : 'up';
-  if (P.mel) { P.melQ = key; P.melQn = Math.min(MEL.queue, (P.melQn || 0) + 1); return true; }
+  if (P.mel) { P.melQ = key; P.melQn = Math.min(P.mel.air ? 1 : MEL.queue, (P.melQn || 0) + 1); return true; } /* (the air chain buffers ONE swipe: a steady flip-kick, flip-kick) */
   const fists = MEL.style === 'FISTS', air = !P.grounded && P.pos.y > .4;
   const cont = (P.melChain || 0) > 0 && (fists || P.melKey === key), ix = cont ? (P.melIx + 1) % (fists ? MEL.fist.length : MEL.links) : 0;
   let clip = air ? (key === 'side' ? MEL.air.spin : MEL.air.clip) : fists ? MEL.fist[ix] : MEL.chains[key][ix % MEL.chains[key].length]; if (!rec.full || !rec.full[clip]) return false;
@@ -452,7 +453,9 @@ function meleeTick(dt) {
   if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
     const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : m.win ? MEL.flow.beat : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
   if (m.u >= m.at * MEL.from) melSweep(m);
-  const cut = P.melQn > 0 && m.u >= Math.min(.95, m.at + MEL.cancel);
+  // (his: "you can press it so fast that it CUTS IT OFF EARLY. There should be a certain PACE to how fast you can do them"): an AIR kick plays at least
+  // FLIPKICK.minGap s (its strike + a few frames of follow-through) before the buffered next one starts
+  const cut = P.melQn > 0 && m.u >= Math.min(.95, m.at + MEL.cancel) && (!m.air || m.t >= FLIPKICK.minGap);
   let out = false; if (EXIT.on && !m.air) { const X = EXIT.clip[m.clip] || EXIT.def; /* EARLY EXIT: past `exit` a move / jump / dodge takes over; no input = cut at `end` */
     if (m.u >= X.exit && (wish.lengthSq() > .04 || P.jumpBuf > 0 || input.jump || input.roll || P.melQn > 0)) out = EXIT.blend;
     else if (m.u >= X.end) out = EXIT.idle; }
