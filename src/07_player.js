@@ -270,6 +270,48 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
   const b = document.createElement('button'); heroHueSet.lbl = () => b.textContent = 'HERO HUE ' + HUE.mode; heroHueSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); heroHueSet(HUE.order[(HUE.order.indexOf(HUE.mode) + 1) % HUE.order.length]); sfxSet('ui', .5, 1.1, 1.2); });
   row.insertBefore(b, row.firstChild); if (window.JAX) window.JAX.hue = { set: heroHueSet, HUE }; });
+// HERO GLOW (his: "one of my favourite parts about the ORIGINAL hero is that she GLOWS in lots of different places, and none of the new characters have any
+// glow -- the same treatment: special spots get different colours, a few accent glows on some of the armour"). Per heroine, a few COLOUR KEYS read off her
+// own texture (measured: tools -- the bright / saturated hue clusters of each atlas): each key lights the texels in its hue / saturation / value window in
+// their OWN colour, brightened (or a tint), x k -- a slow pulse rippling across her UVs, brighter at NIGHT / DREAM (TIME.f), peaks around the bloom
+// threshold (2.5) so it blooms softly. Keys inside her HERO HUE band roll with it (the hue pass rolls emission too); contrast accents (cyan trims) stay.
+// The original CYANIDE keeps her own (01 glowPatch). Shared materials: the select stage + online puppets glow the same. Max 6 keys.
+//   key: { hue: [in0, in1, out0, out1] deg (ramps in, ramps out; inside 0..360), sat: [a, b], val: [a, b], k, pulse: 0..1, tint: [r, g, b] (optional, mixed .5) }
+const HERO_GLOW = {
+  cyber2: [   // the SUIT: pale cyan lights, the brightest magenta highlights
+    { hue: [150, 158, 188, 196], sat: [.3, .4], val: [.6, .72], k: 2.4, pulse: .3 },   // (sat floor: her pale blue-grey HAIR stays unlit)
+    { hue: [298, 305, 330, 338], sat: [.55, .7], val: [.86, .94], k: .55, pulse: .2 } ],
+  cyber3: [   // CYANIDE 03: the cyan / light-blue trim, the violet accents, the red-pink highlights
+    { hue: [168, 174, 192, 198], sat: [.5, .62], val: [.6, .7], k: 2.4, pulse: .3 },   // (her cyan-blue HAIR is ~200 deg and darker: it stays unlit)
+    { hue: [268, 275, 292, 298], sat: [.5, .62], val: [.72, .84], k: 1.0, pulse: .25 },
+    { hue: [332, 338, 356, 360], sat: [.55, .68], val: [.78, .88], k: 1.2, pulse: .35 } ],
+  cyber4: [   // YELLOW: pale cyan lights, the magenta rings, gold glints on the brightest armour
+    { hue: [150, 160, 205, 215], sat: [.16, .26], val: [.56, .68], k: 2.6, pulse: .3 },
+    { hue: [298, 306, 340, 348], sat: [.4, .52], val: [.45, .58], k: 2.0, pulse: .35, tint: [1, .25, .85] },
+    { hue: [28, 34, 50, 56], sat: [.78, .88], val: [.95, .99], k: .35, pulse: .4, tint: [1, .78, .3] } ] };
+const HGU = { uHGNight: { get value() { return .65 + .55 * (TIME.f || 0); } } };
+function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMeshStandardMaterial) return; m.userData.hgP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  const n = Math.min(6, keys.length), V4 = a => new THREE.Vector4(...a), own = {
+    uHGHue: { value: keys.slice(0, n).map(k => V4(k.hue)) }, uHGSV: { value: keys.slice(0, n).map(k => V4([...k.sat, ...k.val])) },
+    uHGK: { value: keys.slice(0, n).map(k => V4([...(k.tint || [0, 0, 0]), k.k])) }, uHGP: { value: keys.slice(0, n).map((k, i) => V4([k.pulse || 0, i * 1.7, k.tint ? .5 : 0, 0])) } };
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU, { uGT: GLOWU.uGT });
+    const gt = /uniform float uGT\b/.test(sh.fragmentShader) ? '' : 'uniform float uGT;';   // (01 glowPatch, when it ran first, already declared it: twice = no shader at all)
+    sh.fragmentShader = `uniform vec4 uHGHue[${n}], uHGSV[${n}], uHGK[${n}], uHGP[${n}]; uniform float uHGNight; ${gt}\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), d = mx - mn, sat = d / max(mx, 1e-3);
+        float hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
+        vec3 bright = diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-3);   // her own colour at full value
+        #ifdef USE_MAP
+          float ph = vMapUv.x * 9. + vMapUv.y * 5.;
+        #else
+          float ph = 0.;
+        #endif
+        for (int i = 0; i < ${n}; i++) { vec4 H = uHGHue[i];
+          float inH = smoothstep(H.x, H.y, hue) * (1. - smoothstep(H.z, H.w, hue));   // (keys stay inside 0..360: none wraps)
+          float m = inH * smoothstep(uHGSV[i].x, uHGSV[i].y, sat) * smoothstep(uHGSV[i].z, uHGSV[i].w, mx);
+          float pul = 1. - uHGP[i].x + uHGP[i].x * (.5 + .5 * sin(uGT * 1.6 + uHGP[i].y + ph));
+          vec3 c = mix(bright, uHGK[i].rgb, uHGP[i].z);
+          totalEmissiveRadiance += c * m * uHGK[i].w * pul * uHGNight; } }`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hglow' + n; }; m.needsUpdate = true; }
 function loadChar(def) {
   return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
@@ -346,7 +388,8 @@ function loadChar(def) {
     // skips, the right pose is already there. Procedural twists can never accumulate, nothing can fall to rest.
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
-    if (def.id === 'cyber2' || def.id === 'cyber3' || def.id === 'cyber4') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the SUIT is pink all over: only its cyan lights + the brightest accents glow
+    if (def.id === 'cyber2' || def.id === 'cyber3' || def.id === 'cyber4') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the base lift (her armour's soft pink + the brightest lights) -- kept under the accents
+    if (HERO_GLOW[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroGlowPatch(m, HERO_GLOW[def.id]); }); // HERO GLOW: her accent keys, on top
     rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
     if (/^cyber/.test(def.id)) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroHuePatch(m, def.hue || 'pink'); }); // HERO HUE: every heroine (her own band: def.hue)
     { rec.scene.updateMatrixWorld(true); const qi = rec.scene.getWorldQuaternion(new THREE.Quaternion()).invert(); rec.restMQ = new Map(); rec.scene.traverse(o => { if (o.isBone) rec.restMQ.set(o.name, qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()))); }); } // (build 189) bind pose, model space
