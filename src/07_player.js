@@ -176,7 +176,7 @@ const CHARS = [
   // differs, 1 m tall at a 0.01 armature). No baked clips in his file: CYANIDE's whole set (+ her stance poses) is RETARGETED onto him at load
   // (retargetClips: rest-delta per bone, the hips' path scaled to his legs), sized so his head bone sits at hers (1.517 m), weapon joints
   // derived from her hold (weaponJoints). clipsFrom: the hero whose clips he wears.
-  { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleHead: .85, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleHead: .85, aimHead: 1, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL

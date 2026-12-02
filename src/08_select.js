@@ -174,6 +174,9 @@ function animate(dt, moveLocal, speed01) {
   if (rc && rc.wRoll) { rc.wRoll.pre.copy(rc.wR.quaternion); rc.wR.quaternion.multiply(rc.wRoll.q); }
   if (rc && rc.spineRest) for (const e of rc.spineRest) { e[1].copy(e[0].quaternion); e[2].copy(e[0].position); } // remember the clip pose, before any procedural edit
   if (rc && rc.wFix) { rc.wR.quaternion.copy(rc.wFix.q); rc.wR.position.copy(rc.wFix.p); }
+  // (build 634, his: "for those pistol aims, just tilt his head up so he's looking straight"): her gun clips bow the head to sight down the barrel -- on ROBOTHEAD's
+  // deep TV head that put the head box over the gun. With a gun up, his neck + head ease toward their rest (level, straight ahead) by def.aimHead
+  if (rc && rc.def.aimHead && rc.headRest) { P.aimHeadK = damp(P.aimHeadK || 0, holdUp && !selecting ? 1 : 0, 10, dt); if (P.aimHeadK > .001) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, rc.def.aimHead * P.aimHeadK); }
   if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);
     rc.spine.rotateX(br * .4); spine2.rotateX(br * .6); rc.spine.updateMatrixWorld(true); }
   // POSTURE (build 93, his: "when she runs she bends over a little... the torso and head just bob instead of staying up"): with a gun pose
