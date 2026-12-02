@@ -13,7 +13,7 @@ for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById
 // (build 364) START on the title opens the PLAY menu (MM, below); a scripted press (JAX.play(), the test tools) still goes straight in
 document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted || e.mmShot) mmOpen('main'); else selGo(); });
 function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
-  if (!model || !selecting) return; mmClose(true); if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); } /* (build 411) the title's feet-on-the-pad lift is the stage's alone; (493) so is its per-hero scale */
+  if (!model || !selecting) return; mmClose(true); if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); const L = SELG.legs[charId]; if (L && L.set && L.hips.position.equals(L.set)) L.hips.position.copy(L.was); if (L) L.set = null; } /* (build 411) the title's feet-on-the-pad lift is the stage's alone; (493) so is its per-hero scale */
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
@@ -378,11 +378,39 @@ function mmNav(a) {
 // need to look like they're actually STANDING on it"). Every frame on the title her SOLE -- the lowest foot / toe bone, less that hero's sole depth
 // under it -- is put on the stage floor (selRoot's y), whatever the hero, the clip or the rest offsets do. The sole depth is measured ONCE per hero
 // from the posed skinned mesh itself (three r180 skins every vertex for the box), so a hero whose bones and mesh disagree still lands right.
-const SELG = { k: {}, bones: {}, y: 0, at: '', s: {}, hipRef: .97 }; // (build 493) s: each hero's title scale -- hips SELG.hipRef m over her soles (CYANIDE stood ~7% taller than the others)
+const SELG = { k: {}, bones: {}, y: 0, at: '', s: {}, hipRef: .97, legs: {}, footTol: .02 }; // (build 493) s: each hero's title scale -- hips SELG.hipRef m over her soles (CYANIDE stood ~7% taller than the others)
+// (build 502, his: "her back foot is floating ... only the main one"): measured -- CYANIDE's own hand-posed stance lifts her back foot (toe 19 cm, ankle 31 cm
+// up; every other hero has both toes ~5 cm). selGround stood her lowest foot on the pad, so the other HOVERED. On the title each leg whose toe is above the
+// lower toe by more than SELG.footTol is PLANTED: a two-bone IK (UpLeg -> Leg -> Foot) brings the ankle down by the excess, the foot keeps its world angle.
+const _lk = { h: new THREE.Vector3(), k: new THREE.Vector3(), a: new THREE.Vector3(), t: new THREE.Vector3(), q: new THREE.Quaternion(), fq: new THREE.Quaternion(), pq: new THREE.Quaternion(), u: new THREE.Vector3(), w: new THREE.Vector3() };
+function setWorldQ(b, wq) { b.parent.getWorldQuaternion(_lk.pq); b.quaternion.copy(_lk.pq.invert().multiply(wq)); b.updateMatrixWorld(true); }
+function legIK(up, kn, ft, drop) { const K = _lk; up.getWorldPosition(K.h); kn.getWorldPosition(K.k); ft.getWorldPosition(K.a); ft.getWorldQuaternion(K.fq);
+  K.t.copy(K.a); K.t.y -= drop; const A = K.h.distanceTo(K.k), B = K.k.distanceTo(K.a), C = clamp(K.h.distanceTo(K.t), Math.abs(A - B) + 1e-4, A + B - 1e-4);
+  // 1) the knee: the hip-knee-ankle angle that gives the reach C
+  const cur = K.u.subVectors(K.h, K.k).normalize().angleTo(K.w.subVectors(K.a, K.k).normalize()), want = Math.acos(clamp((A * A + B * B - C * C) / (2 * A * B), -1, 1));
+  const ax = new THREE.Vector3().crossVectors(K.u, K.w); if (ax.lengthSq() > 1e-8) { ax.normalize(); kn.getWorldQuaternion(K.q); setWorldQ(kn, new THREE.Quaternion().setFromAxisAngle(ax, want - cur).multiply(K.q)); }
+  // 2) the hip: swing the leg so the ankle lands on the target
+  ft.getWorldPosition(K.a); const q = new THREE.Quaternion().setFromUnitVectors(K.u.subVectors(K.a, K.h).normalize(), K.w.subVectors(K.t, K.h).normalize());
+  up.getWorldQuaternion(K.q); setWorldQ(up, q.multiply(K.q)); setWorldQ(ft, K.fq); } // the foot keeps its angle
+function plantFeet() { const L = SELG.legs[charId] || (SELG.legs[charId] = (() => { const by = {}; let hips = null; model.traverse(o => { if (o.isBone) { if (!hips && /Hips$/.test(o.name)) hips = o; const m = o.name.match(/(Left|Right)(UpLeg|Leg|Foot|ToeBase)$/); if (m) (by[m[1]] = by[m[1]] || {})[m[2]] = o; } });
+    const g = ['Left', 'Right'].map(s => by[s]).filter(g => g && g.UpLeg && g.Leg && g.Foot && g.ToeBase); g.hips = hips; return g; })()); if (L.length !== 2 || !L.hips) return;
+  if (L.set && L.hips.position.equals(L.set)) L.hips.position.copy(L.was); L.set = null; // (502) the clip does not rewrite the hips' position: undo last frame's drop first, or it compounds
+  model.updateMatrixWorld(true); const v = new THREE.Vector3(), ty = L.map(g => g.ToeBase.getWorldPosition(v).y), lo = Math.min(...ty), hi = ty[0] > ty[1] ? 0 : 1, ex = ty[hi] - lo;
+  if (ex <= SELG.footTol) { SELG.ikDbg = { ok: 1, before: ty.map(x => +x.toFixed(3)) }; return; }
+  const anc = L.map(g => g.Foot.getWorldPosition(new THREE.Vector3())); anc[hi].y -= ex; // the ankle targets: the low one stays, the high one comes down
+  // the hips come down until the raised leg can reach (its own length, 99.5 %)
+  const G = L[hi], h = G.UpLeg.getWorldPosition(new THREE.Vector3()), len = (h.distanceTo(G.Leg.getWorldPosition(v)) + G.Leg.getWorldPosition(v).distanceTo(G.Foot.getWorldPosition(new THREE.Vector3()))) * .995;
+  const dx = Math.hypot(h.x - anc[hi].x, h.z - anc[hi].z), dyNow = h.y - anc[hi].y, dyMax = Math.sqrt(Math.max(0, len * len - dx * dx)), drop = Math.max(0, dyNow - dyMax);
+  if (drop > 0) { L.was = L.hips.position.clone(); const hp = L.hips.getWorldPosition(new THREE.Vector3()); hp.y -= drop; L.hips.parent.worldToLocal(hp); L.hips.position.copy(hp); L.set = hp.clone(); L.hips.updateMatrixWorld(true); }
+  L.forEach((g, i) => { g.Foot.updateMatrixWorld(true); const a = g.Foot.getWorldPosition(new THREE.Vector3()); legIK(g.UpLeg, g.Leg, g.Foot, a.y - anc[i].y); });
+  model.updateMatrixWorld(true); SELG.ikDbg = { drop: +drop.toFixed(3), before: ty.map(x => +x.toFixed(3)), after: L.map(g => +g.ToeBase.getWorldPosition(v).y.toFixed(3)) }; }
 function selGround() { if (!model || !selecting) return; const id = charId; let L = SELG.bones[id];
   if (!L) { L = SELG.bones[id] = []; model.traverse(o => { if (o.isBone && /foot|toe/i.test(o.name)) L.push(o); }); }
   if (SELG.at !== id) { if (SELG.prevModel && SELG.prevModel !== model) SELG.prevModel.scale.setScalar(1); SELG.prevModel = model; SELG.at = id; model.position.set(0, 0, 0); SELG.y = null; }
   const sc = SELG.s[id] || 1; model.scale.setScalar(sc); const y0 = model.position.y; model.position.y = 0; model.updateMatrixWorld(true);
+  if (SELG.k[id] == null) { let m0 = Infinity, mg = Infinity; const bx = new THREE.Box3(), w = new THREE.Vector3(); for (const b of L) m0 = Math.min(m0, b.getWorldPosition(w).y); // (502) her sole depth from her OWN pose, before the plant
+    model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } }); SELG.k[id] = isFinite(m0) && isFinite(mg) ? m0 - mg : 0; }
+  plantFeet(); // (502) both feet down, then her lowest foot is put on the pad
   let mb = Infinity; const v = new THREE.Vector3(); for (const b of L) mb = Math.min(mb, b.getWorldPosition(v).y);
   if (SELG.k[id] == null) { let mg = Infinity; const bx = new THREE.Box3(); // the posed mesh's lowest point, once
     model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } });
@@ -589,3 +617,5 @@ function psTapGuard(box) {
     const el = C.el, dur = performance.now() - C.t; drop(); if (!ok) return;
     for (const type of ['pointerdown', 'pointerup']) { const ev = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType }); ev.psTap = true; ev.psDur = dur; el.dispatchEvent(ev); } }, true);
 }
+SELG.feet = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), out = { char: charId }; model.updateMatrixWorld(true);
+  model.traverse(b => { if (b.isBone && /(foot|toe)/i.test(b.name) && !/end/i.test(b.name)) { const v = b.getWorldPosition(new THREE.Vector3()); const c = v.clone().applyMatrix4(camera.matrixWorldInverse); out[b.name.replace(/^.*[:_]/, '')] = [+(v.y - f.y).toFixed(3), +(-c.z).toFixed(2)]; } }); return out; }; // (debug) [height over floor, depth from camera]
