@@ -785,7 +785,7 @@ function aimChest() {
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; return; }
   model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); } /* the gun's barrel (the standard grip's, for pistols) */
-  const h = Math.atan2(_a.x, _a.z), err = Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw));
+  const h = Math.atan2(_a.x, _a.z), hl = Math.hypot(_a.x, _a.z), err = hl < .3 ? 0 : Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw)) * Math.min(1, (hl - .3) / .3); /* (build 520) a barrel near vertical (aiming steeply up / down) has no heading: no twist, rather than a +-180 flip */
   P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); if (!isFinite(P.aimFix)) P.aimFix = 0;
   _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
   spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
@@ -1268,7 +1268,9 @@ const _tr = new THREE.Vector3(), _td = new THREE.Vector3(), _tw = new THREE.Vect
 // aiming down, the ray hit the ground BETWEEN the camera and her, and tpsSnap turned her to face that point (behind / beside her). Now the march
 // starts past her body: d0 = her distance ALONG the ray (a dot product), so the target is always in front of her; and tpsYaw (her body's heading)
 // comes from the camera's heading only -- pitch bends the spine (tpsPitch), never turns her whole body.
-function tpsYaw(P) { camera.getWorldDirection(_td); const hx = _td.x, hz = _td.z, hl = Math.hypot(hx, hz) || 1; /* a point 30 m out along the camera's flat heading */
+// (build 520, his: "if I tilt the camera UP, she aims BACKWARDS, even when she's supposed to be aiming forward. On desktop."): the heading is the camera's own YAW
+// (camF, from camYaw) -- never the rendered camera's forward vector, whose flat part means nothing once the view tips steeply (or the camera is shoved about)
+function tpsYaw(P) { const hx = camF.x, hz = camF.z, hl = Math.hypot(hx, hz) || 1; /* a point 30 m out along the camera's flat heading */
   const px = camera.position.x + hx / hl * TPS.aimD - P.pos.x, pz = camera.position.z + hz / hl * TPS.aimD - P.pos.z; return Math.atan2(px, pz); }
 function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position); const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); const P = player;
   if (TPS.forceP != null) return T.set(P.pos.x + Math.sin(P.yaw) * Math.cos(TPS.forceP) * 12, P.pos.y + 1.35 + Math.sin(TPS.forceP) * 12, P.pos.z + Math.cos(P.yaw) * Math.cos(TPS.forceP) * 12); /* (debug: the sheets' forced aim -- the crosshair's point at that pitch) */

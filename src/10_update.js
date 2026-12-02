@@ -476,7 +476,8 @@ function update(dt) {
      lens needs more), eased in at CAMSAFE.in, and let back down at CAMSAFE.out once she is under CAMSAFE.rel. Used next frame (camL above). Off on the cube. */
   if (!selecting && !GF.local) { _t.set(P.pos.x, P.pos.y + 2, P.pos.z); const dd = camera.position.distanceTo(_t); camera.updateMatrixWorld(); _t.project(camera);
     const H = dd * Math.tan(camera.fov * Math.PI / 360), over = _t.y - CAMSAFE.top;
-    if (over > 0) P.camRaise = (P.camRaise || 0) + over * H * 1.3 * (1 - Math.exp(-CAMSAFE.in * dt));
+    if (over > 0 && TPS.k < .5) P.camRaise = Math.min(CAMSAFE.max || 6, (P.camRaise || 0) + over * H * 1.3 * (1 - Math.exp(-CAMSAFE.in * dt))); /* (build 520) bounded, and not under the over-the-shoulder camera: it grew without end there (her head sits high when you look UP) and leaked through TPS.k's last 0.1 % -- the camera drifted off and the aim flipped BACKWARDS */
+    else if (TPS.k >= .5) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt);
     else if (_t.y < CAMSAFE.rel || P.grounded) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt); }
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
