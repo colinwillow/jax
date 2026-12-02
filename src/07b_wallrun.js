@@ -262,7 +262,11 @@ function wrcSpring(x, v, tgt, w, dt, vt = _wrcZ) {
     x.addScaledVector(v, h); } }
 // the blend weight: on while she is on a face, kicked / popped off one, or primed -- then lipHold s after it all ends
 function wrCamTick(dt) {
-  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded) || (P.wrYawT || 0) > 0 || Math.abs(P.visDy || 0) > .02 || !!P.jd); /* + the jet dash (414): the camera springs along so she stays in frame */ /* (build 408) + any body turn / lift glide */
+  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded) || !!P.mantle || !!P.jd || (!P.grounded && ((P.wrYawT || 0) > 0 || Math.abs(P.visDy || 0) > .02)));
+  /* (build 439, his: "While I hold the trigger to strafe and shoot ... sometimes the camera isn't locked on my character's position: there's a lag ... then it
+     locks on") -- every little STEP-UP on the ground (a 0.5 m block edge, a crater lip) set visDy and switched this spring layer on for ~1 s (.45 hold + .32
+     blend): through it the over-the-shoulder pivot lagged her by up to .78 m sideways on a strafe (sim). On the ground the layer is now only for the wall
+     states / a mantle; a ground step's lift still glides the body + the camera height (visDy, no lag sideways) */ /* + the jet dash (414): the camera springs along so she stays in frame */ /* (build 408) + any body turn / lift glide */
   WRC.hold = busy ? WRC.lipHold : Math.max(0, WRC.hold - dt);
   WRC.kLin = clamp((WRC.kLin || 0) + (WRC.hold > 0 ? 1 : -1) * dt / WRC.blendT, 0, 1);
   const a = WRC.kLin; WRC.k = a * a * a * (a * (a * 6 - 15) + 10); return WRC.k; }
