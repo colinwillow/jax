@@ -150,7 +150,8 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   if (!B.down && (B.I.aim || B.I.fire) && B.bones.Spine2) { B.root.updateMatrixWorld(true);
     let dy = B.I.camYaw - B.yaw; dy = clamp(Math.atan2(Math.sin(dy), Math.cos(dy)), -1, 1); const p = clamp(B.I.aimPitch, -1, 1);
     _bAx.set(-Math.cos(B.yaw), 0, Math.sin(B.yaw)); /* her right */
-    for (const b of [B.bones.Spine1, B.bones.Spine2]) if (b) { botTurn(b, _bUp, dy * .5); botTurn(b, _bAx, p * .5); } } }
+    for (const b of [B.bones.Spine1, B.bones.Spine2]) if (b) { botTurn(b, _bUp, dy * .5); botTurn(b, _bAx, p * .5); } }
+  if (!B.down) hfxFlinch(B, dt); /* the FLINCH (12b) */ }
 function botTurn(b, axis, ang) { if (!b.parent) return; _bQ.setFromAxisAngle(axis, ang); b.getWorldQuaternion(_bQ2); _bQ.multiply(_bQ2); b.parent.getWorldQuaternion(_bQ3).invert(); b.quaternion.copy(_bQ3.multiply(_bQ)); b.updateMatrixWorld(true); }
 
 // ---- THE GUN: a clone of the player's gun model on the bot's weapon joint (as authored on weapon_root_right: zeroed on the joint)
@@ -193,6 +194,7 @@ function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return 
   const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3; B.vel.x += dir.x / l * k; B.vel.z += dir.z / l * k; if (kind !== 'bullet') { B.vel.y = Math.max(B.vel.y, kind === 'blast' ? 7 : 4); B.grounded = false; }
   if (kind !== 'bullet') botOnce(B, 'hitback', .35); B.brain.hurtBy = by; B.brain.hurtAt = BOT.t;
   if (at) for (let q = 0; q < 4; q++) spark(at.clone(), new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2)), rand(.15, .3), rand(.15, .25), 8 + Math.floor(rand(0, 4)), [1.4, .5, .9], { drag: 3 });
+  onHit(B._hfxT || (B._hfxT = { type: 'bot', ref: B }), dmg, dir, kind, at, { mine: by === BOT.you, killed: B.hp <= 0 }); /* HIT FEEDBACK (12b): flash, flinch, stagger; marker + sound + number when it is yours */
   if (B.hp <= 0) botDie(B, by); return true; }
 function botDie(B, by) { B.hp = 0; B.down = BOTX.downT; B.d++; B.tagDirty = 1; B.I.fire = false; botOnce(B, 'hitback', BOTX.downT);
   if (by === BOT.you) { BOT.youK++; sfxSet('clang', .7, .6, .7); haptic(30); } else if (by && by !== B && by.k != null) by.k++;
@@ -381,17 +383,20 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; const live = !selecting && GF
     B.grace = Math.max(0, B.grace - dt); B.flashT = Math.max(0, B.flashT - dt);
     if (B.gunKind !== (B.w === 'pistol' ? (PISTOL.glb ? 'pistol' : null) : LONG[B.w] ? B.w : null)) botGunSet(B, B.w);
     if (B.remote) continue; /* its frames come from outside: whoever owns it calls bodyStep */
-    (B.think || botThink)(B, dt); botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt);
+    (B.think || botThink)(B, dt); if (B.stagT > 0) { B.stagT -= dt; B.I.fire = B.I.melee = false; B.I.move.multiplyScalar(.25); } /* STAGGER (12b onHit) */ botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt);
     if (B.jetOn && B.bones.Spine2) { B.bones.Spine2.getWorldPosition(_bV); _bV2.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)); _bV.addScaledVector(_bV2, .25).y -= .25;
       puff(_bV.clone(), new THREE.Vector3(rand(-.4, .4), -rand(4, 7), rand(-.4, .4)), rand(.15, .3), .12, .02, 0xbff4ff, 0x3a8cff, true, 1, 2); }
     botTag(B); }
-  botBullets(dt); }
+  botBullets(dt); hfxTick(dt); }
 // the name tag: its name + an HP bar, red = hostile to her, cyan = her side; hidden by walls (depth-tested: no wallhack)
 function botTag(B) { if (!B.tag) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; B.cv = cv;
     B.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, toneMapped: false, depthWrite: false })); B.tag.scale.set(1.2, .3, 1); B.tag.renderOrder = 70; scene.add(B.tag); }
-  if (B.tagDirty) { const c = B.cv.getContext('2d'), foe = botHostile(BOT.you, B); c.clearRect(0, 0, 256, 64); c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.lineWidth = 6;
-    c.strokeStyle = 'rgba(0,0,0,.75)'; c.fillStyle = foe ? '#ff6a7a' : '#5affe0'; const nm = B.name + ' [BOT]'; c.strokeText(nm, 128, 30); c.fillText(nm, 128, 30);
-    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(48, 40, 160, 14); c.fillStyle = B.hp > HP.max * .3 ? '#5dff9a' : '#ff4a5a'; c.fillRect(50, 42, 156 * Math.max(0, B.hp) / HP.max, 10);
+  { const hp = Math.max(0, B.hp), dt = B.dtLast || 1 / 60; if (B.hpTr == null || hp > B.hpTr) { B.hpTr = hp; B.hpTrT = 0; } /* the DAMAGE CHUNK: holds a beat, then catches up */
+    if (B.hpTr > hp) { B.hpTrT = (B.hpTrT || 0) + dt; if (B.hpTrT > .35) { B.hpTr = Math.max(hp, B.hpTr - dt * 8); B.tagDirty = 1; } } else B.hpTrT = 0; }
+  if (B.tagDirty) { const c = B.cv.getContext('2d'), foe = botHostile(BOT.you, B); c.clearRect(0, 0, 256, 64); c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.lineWidth = 6;
+    c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(46, 4, 164, 12); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(48, 6, 160 * Math.max(0, B.hpTr ?? B.hp) / HP.max, 8);
+    c.fillStyle = B.hp > HP.max * .3 ? (foe ? '#ff5a6a' : '#5dff9a') : '#ff2a3a'; c.fillRect(48, 6, 160 * Math.max(0, B.hp) / HP.max, 8);
+    c.strokeStyle = 'rgba(0,0,0,.75)'; c.fillStyle = foe ? '#ff6a7a' : '#5affe0'; const nm = B.name + ' [BOT]'; c.strokeText(nm, 128, 44); c.fillText(nm, 128, 44);
     B.tag.material.map.needsUpdate = true; B.tagDirty = 0; }
   B.tag.visible = B.root.visible && !B.down; if (!B.tag.visible) return;
   if (B.bones.Head) { B.bones.Head.getWorldPosition(B.tag.position); B.tag.position.y += BOTX.tagH; } else B.tag.position.copy(B.pos).y += 2.1; }
@@ -445,4 +450,4 @@ function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.lis
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOT.n = BOT.n === 0 ? 1 : BOT.n === 1 ? 3 : 0; if (!BOT.n) { BOT.youK = BOT.youD = 0; }
       try { localStorage.setItem('jax.bots', String(BOT.n)); } catch (er) {} lbl(); });
     setInterval(() => { const t = botStatus(); chip.style.display = t ? 'block' : 'none'; if (chip.textContent !== t) chip.textContent = t; }, 500); } }
-if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies, bodyStep, botFrame, botRemote }); /* debug handles */
+if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies, bodyStep, botFrame, botRemote, botHurt }); /* debug handles */

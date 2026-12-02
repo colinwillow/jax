@@ -27,3 +27,4 @@
 10_update
 11_net
 12_bots
+12b_hitfx

@@ -186,7 +186,7 @@ const NETVS = { r: .45, tall: 1.8, downT: 3, dmg: { bullet: 1, melee: 2, blast: 
 function netPupAt(p, pad = 0) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || P.down) continue; if (BOT.shooter ? !botHostile(BOT.shooter, netHumanRec(id)) : netMate(id)) continue; const M = P.model.position;
   if (p.y > M.y - .1 && p.y < M.y + NETVS.tall && Math.hypot(p.x - M.x, p.z - M.z) < NETVS.r + pad) return P; } return null; }
 function netHit(P, kind, dmg, dir) { const now = performance.now(); if (now - (P.hitOutT || 0) < 120) return; P.hitOutT = now; const l = Math.hypot(dir.x, dir.z) || 1;
-  netEv('hit', { to: P.id, k: kind, dmg: Math.max(1, Math.round(dmg)), d: [r4(dir.x / l), r4(dir.z / l)], by: BOT.shooter && BOT.shooter.i != null ? netBotKey(BOT.shooter) : undefined }); NET.hitsOut = (NET.hitsOut || 0) + 1; P.flashT = .15; }
+  netEv('hit', { to: P.id, k: kind, dmg: Math.max(1, Math.round(dmg)), d: [r4(dir.x / l), r4(dir.z / l)], by: BOT.shooter && BOT.shooter.i != null ? netBotKey(BOT.shooter) : undefined }); NET.hitsOut = (NET.hitsOut || 0) + 1; P.flashT = .15; onHit(P._hfxT || (P._hfxT = { type: 'puppet', ref: P }), dmg, dir, kind, null, { mine: !BOT.shooter }); /* HIT FEEDBACK (12b) */ }
 function netPupShot(p, dir, dmg) { const P = netPupAt(p); if (!P) return false; netHit(P, 'bullet', Math.max(NETVS.dmg.bullet, dmg), dir); return true; }
 function netPupMelee(a, b, m, push) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
     _nV.set(M.x, M.y + .9, M.z); if (segDist(_nV, a, b) > NETVS.r + .3) continue; const lt = m.hitT.get(P); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(P, m.t);
@@ -211,7 +211,7 @@ function netMode(mo, tell) { if (!NETMODES.includes(mo)) return; NET.mode = mo; 
   try { localStorage.setItem('jax.netmode', mo); } catch (e) {} if (tell) netEv('mode', { mo }); netUi(); }
 function netEvent2(P, m) {
   if (m.e === 'hit') { if (String(m.to) !== String(NET.myId)) { netBotHit(m); return; } netHurt(m); return; }
-  if (m.e === 'ko') { if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; sfxSet('clang', .8, .6, .7); haptic(40); } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
+  if (m.e === 'ko') { if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
   if (m.e === 'mt') { if (String(m.id) === netHostId()) netMatchIn(m.ms); return; }
   if (m.e === 'mode') { if (netIsHost() || String(m.id) === netHostId()) netMode(m.mo, false); return; }
   if (typeof netEvent3 === 'function') netEvent3(P, m); }

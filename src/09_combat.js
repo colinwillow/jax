@@ -1154,6 +1154,7 @@ function ehitTick(dt) { for (let i = 0; i < 4; i++) { const S = EHIT.slots[i], u
     if (S.G && S.G.alive) S.p.copy(S.G.pos).add(S.off); u.set(S.p.x, S.p.y, S.p.z, S.k); } }
 // o.blast: from an explosion (it brings its own shake, sparks + sound -- only the mesh flash and a kill's beat)
 function enemyHitFx(G, dmg, dir, p, killed, o = {}) {
+  if (!o.blast && !BOT.shooter) onHit({ type: 'enemy', ref: G }, dmg, dir, 'bullet', p, { mine: true, killed }); /* HIT FEEDBACK (12b): her marker + sound + number */
   const sc = clamp((G.h || 1.6) / 1.6, .6, 3);
   let S = EHIT.slots.find(s => s.G === G && s.k > .004); if (!S) S = EHIT.slots.reduce((a, b) => b.k < a.k ? b : a);
   S.G = killed ? null : G; S.p.copy(p); S.off.copy(p).sub(G.pos); S.r = .05 * sc; S.r1 = (killed ? .6 : .32) * sc; S.grow = 2.6 * sc;

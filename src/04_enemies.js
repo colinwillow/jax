@@ -341,7 +341,7 @@ function hitPatch(m) { if (!m || m.userData.hitP) return; m.userData.hitP = 1; c
     sh.fragmentShader = 'uniform float uHitK; uniform vec3 uHitP; uniform float uHitR; varying vec3 vHW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
       { float rim = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.);
         float d = distance(vHW, uHitP), spot = exp(-d * d / max(uHitR * uHitR, .001)) ;
-        outgoingLight += (vec3(1.8, 2.4, 2.6) * spot * 1.5 + vec3(1.6, .5, 1.5) * rim * .8) * uHitK; }
+        outgoingLight += (vec3(1.8, 2.4, 2.6) * spot * 1.5 + vec3(1.6, .5, 1.5) * rim * .8 * exp(-d * d / 2.6)) * uHitK; } /* (bots / puppets share her materials: the rim stays round the hit, on HER) */
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hit1'; }; m.needsUpdate = true; }
 const SHIELD = (() => { const U = { uT: { value: 9 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uK: { value: 0 }, uG: { value: 0 } };
