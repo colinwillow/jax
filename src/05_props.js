@@ -448,13 +448,51 @@ function updateThrow(dt) {
     throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); P.nadePend = null; nadeHud(); }
   }
 }
+// PLASMA STICKY GRENADES (build 568, his: "make our grenades sticky, and have them flash before they're about to explode -- plasma sticky grenades. You throw them,
+// they pulse, then pulse, then pulse a little faster -- maybe three pulses, each a different colour, the last one RED before it explodes. They have little rings
+// slightly orbiting them, very small, just to give them some intrigue. They need to be sticky because I tried to blow up the generator core and the grenade just
+// bounced off, because it's a ball"). STICK.mode STICKY (perf panel GRENADE, remembered) / BOUNCE (the old ball). Sticky: the flight is swept in short steps;
+// the first contact -- ground, block, wall, prop, the hive's hubs / core / generators, a sky pad, an enemy, a bot -- it sits FLUSH there (backed out along the
+// measured surface normal), riding an enemy / bot that carries it. Then STICK.fuse s: three pulses at STICK.at, cyan -> magenta -> RED, each a flash of the core
+// + a rising tick, then the blast (the shared explode: everything in reach, the hive core included). Orbs stick too (their own fuse); cluster bomblets still bounce.
+const STICK = { mode: 'STICKY', fuse: 1.6, at: [0, .7, 1.2], cols: [0x3affe8, 0xff3ad2, 0xff2a20], beep: [1.3, 1.6, 2.05], flash: .16, step: .12, nudge: .05, maxFlight: 4 };
+try { const m = localStorage.getItem('jax.nadeMode'); if (m === 'STICKY' || m === 'BOUNCE') STICK.mode = m; } catch (e) {}
+const stickCoreGeo = new THREE.SphereGeometry(.075, 14, 10), stickRingGeo = new THREE.TorusGeometry(.14, .0055, 5, 40), stickShellGeo = new THREE.SphereGeometry(.1, 14, 10);
+function makeSticky() { const m = new THREE.Group();
+  const shell = new THREE.Mesh(stickShellGeo, new THREE.MeshStandardMaterial({ color: 0x1c1830, roughness: .35, metalness: .7, transparent: true, opacity: .55 })); shell.castShadow = true;
+  const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(STICK.cols[0]).multiplyScalar(1.6), toneMapped: false }), core = new THREE.Mesh(stickCoreGeo, coreM);
+  const rings = []; for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(stickRingGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(i === 1 ? 0xff5ad8 : 0x5affe8).multiplyScalar(1.4), toneMapped: false, transparent: true, opacity: .85 }));
+    r.rotation.set(rand(0, 3.14), rand(0, 3.14), 0); r.userData.w = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(2.5, 4.5)); r.scale.setScalar(1 + i * .12); rings.push(r); m.add(r); }
+  m.add(shell, core); m.userData = { core, coreM, rings }; return m; }
+// the first thing a sticky grenade meets (world point): null, true (static), or the carrier { pos } it rides
+function stickHit(p) { if (solidAt(p)) { for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) + .05 && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return { G }; return true; }
+  if (GF.local) return false; if (hiveAt(p, .05) || propAt(p, .03) || padAt(p, .02)) return true;
+  if (typeof botAt === 'function' && BOT.list.length) { const B = botAt(p, .05); if (B) return { B }; }
+  return false; }
+const _stN = new THREE.Vector3(), _stP = new THREE.Vector3(), _stD = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+function stickTo(G, p, v, hit) { // p: the last free point. The normal = away from whichever probes around it are solid
+  _stN.set(0, 0, 0); for (const [x, y, z] of _stD) if (stickHit(_stP.set(p.x + x * .16, p.y + y * .16, p.z + z * .16))) _stN.add(_stP.set(-x, -y, -z));
+  if (_stN.lengthSq() < .01) _stN.copy(v).normalize().negate(); _stN.normalize();
+  G.stuck = { n: _stN.clone(), t: 0, k: -1 }; G.v.set(0, 0, 0); G.spin.set(0, 0, 0);
+  if (hit && hit.G) G.stuck.G = hit.G, G.stuck.off = p.clone().sub(hit.G.pos); else if (hit && hit.B) G.stuck.B = hit.B, G.stuck.off = p.clone().sub(hit.B.root.position);
+  if (G.m.userData.core) G.m.quaternion.setFromUnitVectors(_stP.set(0, 1, 0), G.stuck.n); /* sat flush: its up out of the surface */
+  if (!G.drop && !G.kind) G.fuse = STICK.fuse; else if (G.kind && G.kind !== 'bomblet') G.fuse = Math.max(G.fuse, .5);
+  sfxClink(); if (hit && hit.G && hit.G.vel) hit.G.vel.addScaledVector(v, .05); /* a jolt as it lands on one */ }
+function stickTick(G, dt) { const U = G.m.userData, S = G.stuck; if (!U.core) return;
+  for (const r of U.rings) { r.rotation.x += r.userData.w.x * dt; r.rotation.y += r.userData.w.y * dt; r.rotation.z += r.userData.w.z * dt; }
+  if (!S) { U.coreM.color.setHex(STICK.cols[0]).multiplyScalar(1.2 + .3 * Math.sin(clock * 20)); return; }
+  S.t += dt; let k = -1; for (let i = 0; i < 3; i++) if (S.t >= STICK.at[i]) k = i;
+  if (k !== S.k && k >= 0) { S.k = k; S.fl = STICK.flash; sfxSet('ui', .5 + k * .12, STICK.beep[k], STICK.beep[k] * 1.03); for (let q = 0; q < 6; q++) puff(G.m.position.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5)).addScaledVector(S.n, 1.6), .28, .05, .01, 0xffffff, STICK.cols[k], true, 1, 3); }
+  S.fl = Math.max(0, (S.fl || 0) - dt); const f = S.fl / STICK.flash, c = STICK.cols[Math.max(0, S.k)];
+  U.coreM.color.setHex(c).multiplyScalar(1 + 5 * f * f); U.core.scale.setScalar(1 + .9 * f); for (const r of U.rings) { r.material.color.setHex(c).multiplyScalar(1.2 + 2 * f); r.scale.setScalar(r.scale.x); } }
 function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in a gravity frame -- p is world, v in that frame; it flies + bounces there
   let m, led = null;
   if (kind && kind !== 'bomblet') { m = makeOrb(kind); m.scale.setScalar(.55); } // a POWER ORB flies as itself
+  else if (!kind && STICK.mode === 'STICKY') m = makeSticky(); /* (build 568) the plasma sticky */
   else { m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true; led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
     if (kind === 'bomblet') m.scale.setScalar(.6); }
   m.position.copy(p); scene.add(m);
-  grenades.push({ m, led, v, kind, Q, fuse: kind === 'bomblet' ? rand(.55, 1.0) : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
+  grenades.push({ m, led, v, kind, Q, sticky: STICK.mode === 'STICKY' && kind !== 'bomblet', fuse: kind === 'bomblet' ? rand(.55, 1.0) : STICK.mode === 'STICKY' && !kind ? STICK.maxFlight : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
   if (kind !== 'bomblet') sfxThrow();
 }
 // ---------------------------------------------------------------- POWER ORBS (his, build 64: "little power-up balls... single, double, triple...
@@ -495,6 +533,17 @@ function updateGrenades(dt) {
     const G = grenades[i], p = G.m.position;
     G.fuse -= dt;
     if (G.led) G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
+    if (G.sticky) { stickTick(G, dt); // (build 568) STICKY: ride the carrier, or fly swept until the first contact
+      const S = G.stuck;
+      if (S) { if (S.G) { if (!S.G.alive) S.G = null; else p.copy(S.G.pos).add(S.off); } else if (S.B) p.copy(S.B.root.position).add(S.off); }
+      else { if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); G.v.y -= NADE_G * dt;
+        const n = Math.max(1, Math.ceil(G.v.length() * dt / STICK.step)); let hit = false;
+        for (let k = 0; k < n && !hit; k++) { _stP.copy(p); p.addScaledVector(G.v, dt / n); hit = stickHit(p); if (hit) { /* the contact, to ~2 mm: bisect free (_stP) .. in (p) */ const a = _stP.clone(), b = p.clone();
+          for (let j = 0; j < 6; j++) { const m = a.clone().lerp(b, .5); if (stickHit(m)) b.copy(m); else a.copy(m); } p.copy(a); } }
+        if (hit) { const v0 = G.v.clone(); stickTo(G, p, v0, hit); p.addScaledVector(G.stuck.n, STICK.nudge); if (G.stuck.off) G.stuck.off.addScaledVector(G.stuck.n, STICK.nudge); }
+        if (G.Q && GF.kind !== 'flat') flyOut(p);
+        if (!G.stuck) { G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt; if (Math.random() < .5) puff(p.clone(), new THREE.Vector3(0, 0, 0), .28, .05, .008, 0xffffff, G.kind ? 0xffd04a : STICK.cols[0], true, .45, 3); } /* the faint trail */ }
+    } else {
     if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); // (build 238) in its throw's frame: falls toward that face
     G.v.y -= NADE_G * dt;
     // move each axis on its own so a wall bounces the right component
@@ -503,17 +552,17 @@ function updateGrenades(dt) {
       if (solidAt(p)) { p[ax] -= d; G.v[ax] *= -.38; if (ax === 'y') { G.v.x *= .7; G.v.z *= .7; G.spin.multiplyScalar(.7); if (Math.abs(G.v.y) > 2) sfxClink(); } }
     }
     if (G.Q && GF.kind !== 'flat') flyOut(p);
-    G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt;
+    G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt; }
     if (G.kind && G.kind !== 'bomblet') tickOrb(G.m, clock * 2);
     if (G.fuse <= 0) {
-      const q = G.Q && GF.kind !== 'flat' ? p.clone().add(_gw.set(0, .2, 0).applyQuaternion(G.Q)) : p.clone().setY(p.y + .2);
+      const q = G.stuck ? p.clone().addScaledVector(G.stuck.n, .15) /* off the surface it sat on */ : G.Q && GF.kind !== 'flat' ? p.clone().add(_gw.set(0, .2, 0).applyQuaternion(G.Q)) : p.clone().setY(p.y + .2);
       if (G.kind !== 'vortex') netBoom(q, G.kind === 'plasma' ? ORB_KINDS.plasma.R : G.kind === 'cluster' ? ORB_KINDS.cluster.R : G.kind === 'bomblet' ? 1.9 : 3, G.kind === 'bomblet' ? .8 : 1.2, G.kind === 'plasma' ? 'plasma' : G.kind === 'bomblet' ? 'pop' : 'boom'); /* ONLINE (11_net) */
       if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
       else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);
         for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(G.Q ? q.clone().add(_gw.set(0, .3, 0).applyQuaternion(G.Q)) : q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet', G.Q); } }
       else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
       else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
-      else explode(q, 3.0, 1.2, 1.7);
+      else { explode(q, 3.0, 1.2, 1.7); if (G.m.userData.core) { for (let d = 0; d < 10; d++) spawnDebris(q.x, q.y, q.z, rand(-6, 6), rand(3, 8), rand(-6, 6), d & 1 ? 0x3affe8 : 0xff3ad2, rand(.05, .11), rand(.8, 1.4), 10); ringFx(q.clone(), { kind: 'shock', r: 2.2, T: .3, normal: G.stuck ? G.stuck.n.clone() : gravDir(new THREE.Vector3(0, 1, 0)), tint: [2.2, .5, .4], sparks: 10 }); } } /* (568) the sticky: + plasma chips + a red ring off its surface */
       scene.remove(G.m); grenades.splice(i, 1);
     }
   }
