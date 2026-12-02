@@ -148,8 +148,8 @@ function seamBlend(clip, w) {
 // ---------------------------------------------------------------- the cast: every character carries the same 16 baked clips
 // (Mixamo names), Draco + WebP compressed (tools/rig_*.sh). Each loads into its own record; useChar swaps the live one.
 const CHARS = [
-  { id: 'jax', name: 'JAX', file: './models/jax.glb?v=' + BUILD },
-  { id: 'gillie', name: 'GILLIE', file: './models/gillie.glb?v=' + BUILD },
+  { id: 'jax', name: 'JAX', hidden: 1, file: './models/jax.glb?v=' + BUILD }, /* (his, Dec 2: JAX + GILLIE out of the game for now -- kept in the repo; drop `hidden` to bring one back) */
+  { id: 'gillie', name: 'GILLIE', hidden: 1, file: './models/gillie.glb?v=' + BUILD },
   { id: 'cyber', name: 'CYANIDE', file: './models/cybergirl.glb?v=' + BUILD, poses: './models/cybergirl_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
   // weapon stances yet (his C4D takes are on the first rig's bones), so she holds guns with the Mixamo gun clips.
@@ -164,7 +164,7 @@ const CHARS = [
   // bake's rest alignment put every clip's arms ~40 deg off), the shared clip set + stances baked on, weapon joints derived (no authored ones; the
   // STANDARD GRIP places the guns from her palm anyway). hue: her own HERO HUE band (the yellow-orange armour, not her brown skin)
   { id: 'cyber4', name: 'YELLOW', file: './models/cybergirl4.glb?v=' + BUILD, poses: './models/cybergirl4_poses.glb?v=' + BUILD, ownIdle: true, hue: 'yellow', kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
-];
+].filter(c => !c.hidden);
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
 // the katana clips are retargeted from a right-handed swordswoman; each is MIRRORED once at load. Per frame (30 fps) the clip is played on a
