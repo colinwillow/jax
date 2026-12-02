@@ -12,7 +12,7 @@ invBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagat
 function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); invBtn.style.display = m === 'orbit' ? '' : 'none'; try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
 setCtrl(CTRL.mode); setInv(CTRL.inv);
 ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
-const CAMDROP = { rate: 1.4, lag: 1.1, fast: -19, high: 6, ease: 1.2, look: 2.2, in: 6, back: 3 };
+const CAMDROP = { rate: 1.4, lag: 1.1, fast: -19, high: 6, ease: 1.2 /* (build 432) unused: see dropEase */, look: 2.2, in: 6, back: 3 };
 const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
 // yaw, so the sticks still mean the same directions on screen
@@ -408,7 +408,12 @@ function update(dt) {
   // her, or faster than CAMDROP.fast m/s; a jump / double jump keeps the old gentle follow. And it EASES OUT over the last CAMDROP.ease m above the ground
   // (no jolt into the landing).
   { const hg = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)); if (P.grounded) P.dropPeak = 0; else P.dropPeak = Math.max(P.dropPeak || 0, hg);
-    P.bigDrop = !P.grounded && (!!P.slam || P.dropPeak >= CAMDROP.high || P.vel.y < CAMDROP.fast); P.dropEase = clamp(hg / CAMDROP.ease, 0, 1); }
+    P.bigDrop = !P.grounded && (!!P.slam || P.dropPeak >= CAMDROP.high || P.vel.y < CAMDROP.fast); P.dropEase = 1; }
+  /* (build 432, his: "falling from 50 feet up, the last 5 or 10 feet felt like she SPED UP right before hitting the ground"): her body falls on pure
+     gravity to the ground (sim: +.011 m/frame every frame, no snap), but 396's ease-out let go of the drop camera over the last CAMDROP.ease m -- at
+     33 m/s that is the last 2 frames, and she lurched down the screen (screen-y speed .02 -> 1.0 -> 2.2 /s) right before touchdown. A big drop now
+     keeps the camera on her all the way down (steady on screen to the ground, then the usual settle back); a time-based ease-out (.25 s) was tried in
+     the sim and is worse -- she visibly speeds down the screen over the last 7 m. Small jumps never use the drop camera (unchanged) */
   const dropK = P.bigDrop ? P.dropEase : 0;
   camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + (P.visDy || 0) + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
