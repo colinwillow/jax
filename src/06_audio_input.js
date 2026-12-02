@@ -360,7 +360,12 @@ const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance
 // fuel) no longer waits JETHOLD (130 ms of free fall): a touch begun in the air on the jump's pad catches her after HCATCH.delay (perf HOVER CATCH DELAY,
 // default 60 ms); and if her double jump is still unused, that hold IS the double jump (fired the moment the hold is read) -- so "double jump and hold"
 // rises, then the boots catch her at the top with no dip. A quick tap is still the plain double jump on release. With jetpack fuel: unchanged (JETHOLD).
-const hoverHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && !p.pend && p.trav < .35 && performance.now() - p.t0 > (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.djHold) : HCATCH.delay) * 1000; }; /* (601) before the double: djHold (it becomes the double) */
+/* (build 621, his: "if you just HOLD, it's looking for a THIRD press"): a touch hold in the air LATCHES -- once the press has passed its wait with the thumb still,
+   it stays the held jump for as long as the finger is down (a resting thumb rolls / drifts: 601's 23 px travel limit dropped the hold mid-hover, and the
+   hold-double's 16 px limit could miss the double, so the next press seemed to be needed); only a real stick move (> .8 of the pad) or a flick lets it go */
+const hoverHeldNow = () => { const p = pads[player.jumpSide]; if (!p || p.id === null || !p.air || !(p.t0 > player.jumpAt)) return false;
+  if (p.holdOK) return p.trav < .8;
+  const ok = !p.pend && p.trav < .4 && performance.now() - p.t0 > (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.djHold) : HCATCH.delay) * 1000; if (ok) p.holdOK = true; return ok; };
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
 const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
@@ -401,7 +406,7 @@ function onDown(e) {
   const p = pads[side];
   if (p.id !== null) { TDBG.drop++; return; }
   TDBG.down++;
-  p.djDone = false; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
+  p.djDone = false; p.holdOK = false; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -499,7 +504,7 @@ function readInput() {
   const rl = Math.hypot(pads.R.x, pads.R.y);
   const now = performance.now();
   { const p = pads[player.jumpSide]; /* (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
-    if (p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && p.trav < .25 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
+    if (p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
