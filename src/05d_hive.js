@@ -236,9 +236,15 @@ function conduitLight(H, mat) { if (H.cond) for (const g of H.cond.segs) g.core.
 //    each taking its stator arc. EXPOSED: the crystal core is open -- shoot it (HIVE.coreHp; it sparks and jolts). At 0 a FIRE EXPLOSION (the game's
 //    explode at robot-death scale + two after-blasts, flames, debris, the spindle flung, a big shake); the crystal drops to hang over the drum: walk into it.
 // Online: a guest's hits on the core go to the host as intents (hub index -1), the host's core death comes back as the hub-death event (11_net).
-const HVC = { cy: 5.2, ring: [3.05, 2.55, 2.05, 1.55], spd: [1.1, 1.7, 2.4, 3.2], shield: 3.35, coreR: 1.05, arm: 2.85, stator: 3.5, fold: 1.6, foldT: 1.4, open: 3.3 };
+// (build 562, his: "three hives connected = THREE rings spinning, one per hive... every time you kill one hive, ONE of the rings STOPS. Those rings protect
+// the core. It LAUNCHES you if you try to go into it; shoot it and the bullets ricochet. And a FORCE FIELD, shown only when you shoot it or try to explode
+// it: hexagonal, like my girl's shield, invisible otherwise"): ONE RING PER HUB (its neon in that hub's kind colour, its conduit feeds it); a hub dies =
+// its ring spins down, locks flat and folds onto the collar (a clunk, sparks, its status light dark), the others keep spinning -- 2 of 3 folded reads
+// 'almost open'. The FIELD: a sphere at the ring radius, invisible, a HEX ripple from the impact point across it on any hit / blast / melee (her shield's
+// look: fresnel rim + a spreading ring), dimmer with fewer rings spinning; walk / jump / jet into it = LAUNCHED back and up (a zap, a ripple, no damage).
+const HVC = { kick: 13, kickUp: 9, cy: 5.2, ring: [3.05, 2.55, 2.05, 1.55], spd: [1.1, 1.7, 2.4, 3.2], shield: 3.35, coreR: 1.05, arm: 2.85, stator: 3.5, fold: 1.6, foldT: 1.4, open: 3.3 };
 HIVE.coreHp = 14; HIVE.portY = 1.1; HIVE.beaconR = 3.35;
-const HVB = { base: new THREE.CylinderGeometry(3.1, 3.5, 1.6, 16).translate(0, .8, 0), ped: new THREE.CylinderGeometry(1.25, 1.7, 1.2, 12).translate(0, 2.2, 0),
+const HVB = { field: new THREE.SphereGeometry(1, 40, 24), base: new THREE.CylinderGeometry(3.1, 3.5, 1.6, 16).translate(0, .8, 0), ped: new THREE.CylinderGeometry(1.25, 1.7, 1.2, 12).translate(0, 2.2, 0),
   pedBand: new THREE.CylinderGeometry(1.5, 1.5, .1, 12, 1, true).translate(0, 2.25, 0), spLo: new THREE.CylinderGeometry(.2, .26, HVC.cy - 1.45 - 2.8, 8).translate(0, (2.8 + HVC.cy - 1.45) / 2, 0),
   spHi: new THREE.CylinderGeometry(.18, .2, 2.4, 8).translate(0, HVC.cy + 1.45 + 1.2, 0), cradle: new THREE.CylinderGeometry(.55, .9, .35, 10).translate(0, HVC.cy - 1.3, 0),
   cap: new THREE.CylinderGeometry(.9, .55, .35, 10).translate(0, HVC.cy + 1.3, 0), spire: new THREE.ConeGeometry(.4, 1.6, 8).translate(0, HVC.cy + 3.4, 0),
@@ -249,17 +255,34 @@ const HVB = { base: new THREE.CylinderGeometry(3.1, 3.5, 1.6, 16).translate(0, .
 { const a = 1.25, g = new THREE.TorusGeometry(HVC.stator, .16, 6, 14, a).rotateX(-Math.PI / 2), m = a / 2; g.rotateY(-Math.atan2(Math.cos(m), -Math.sin(m))); HVB.arc = g; /* a quarter of the stator, centred on +Z */
   const e = new THREE.TorusGeometry(HVC.stator - .16, .045, 4, 14, a).rotateX(-Math.PI / 2); e.rotateY(-Math.atan2(Math.cos(m), -Math.sin(m))); HVB.arcEdge = e; }
 const _hq = new THREE.Quaternion(), _hflat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+// the field's look: her shield's (04 SHIELD) -- a fresnel rim + a ring spreading from the hit direction -- on a HEX grid (cells in the sphere's lat / long)
+const HIVEFIELD = { mat: new THREE.ShaderMaterial({ uniforms: { uT: { value: 9 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+  vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vL; void main() { vL = normalize(position); vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform float uT; uniform vec3 uDir; uniform float uK; varying vec3 vN; varying vec3 vV; varying vec3 vL;
+    float hexEdge(vec2 p) { p *= vec2(1., 1.1547); vec2 a = mod(p, vec2(1., 1.732)) - vec2(.5, .866), b = mod(p - vec2(.5, .866), vec2(1., 1.732)) - vec2(.5, .866);
+      vec2 g = dot(a, a) < dot(b, b) ? a : b; g = abs(g); float d = max(dot(g, vec2(.5, .866)), g.x); return smoothstep(.40, .47, d); }
+    void main() { if (uK < .002) discard; float f = pow(max(0., 1. - abs(dot(normalize(vN), vV))), 1.6); float ang = acos(clamp(dot(vL, uDir), -1., 1.));
+      float ring = exp(-pow(ang - uT * 6., 2.) * 10.) * exp(-uT * 4.), spot = exp(-ang * ang * 5.) * exp(-uT * 9.);
+      vec2 uv = vec2(atan(vL.z, vL.x) * 3.5, asin(clamp(vL.y, -1., 1.)) * 7.); float hx = hexEdge(uv);
+      vec3 c = vec3(.4, 1.6, 2.4) * (ring * (.35 + 1.4 * hx) + spot * (.6 + hx)) * uK * (.35 + .65 * f) + vec3(1.6, .5, 1.4) * f * hx * uK * .5 * exp(-uT * 3.);
+      gl_FragColor = vec4(c, 1.); }` }) };
+function hiveRipple(S, p, k = 1) { const U = S.fieldU; if (!U) return; U.uDir.value.subVectors(p, S.field.getWorldPosition(_hw)).normalize(); U.uT.value = 0;
+  const live = S.rk.filter(R => R.st === 'spin').length; U.uK.value = (.35 + .65 * live / Math.max(1, S.rk.length)) * k; }
 function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE.Group(), n = S.hubs.length, c = S.c, cy = HVC.cy; scene.add(R); B.position.copy(c); R.add(B); S.bg = B;
   const mk = (geo, mat, par = B, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; par.add(m); return m; };
   mk(HVB.base, HVM.metal); S.core = [mk(HVB.ped, HVM.trim), mk(HVB.pedBand, HVM.hot, B, false), mk(HVB.spLo, HVM.metal), mk(HVB.spHi, HVM.metal), mk(HVB.cradle, HVM.trim), mk(HVB.cap, HVM.trim), mk(HVB.spire, HVM.metal)];
   S.segs = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, m = mk(HVB.seg, HVM.hot, B, false); m.position.set(Math.sin(a) * 2.95, 1.62, Math.cos(a) * 2.95); m.rotation.y = a; S.segs.push(m); }
   for (const H of S.hubs) { const a = Math.atan2(H.D.p[0] - c.x, H.D.p[2] - c.z), p = mk(HVB.port, HVM.metal); p.position.set(Math.sin(a) * (HIVE.beaconR - .15), HIVE.portY, Math.cos(a) * (HIVE.beaconR - .15)); p.rotation.y = a; }
-  // the gimbal: each ring's pivot inside the one around it
-  S.gim = []; S.rings = []; S.edges = []; let par = B; const axes = ['y', 'x', 'z', 'y'];
-  HVC.ring.forEach((r, k) => { const g = new THREE.Group(); if (k === 0) g.position.y = cy; par.add(g); par = g;
-    const ring = new THREE.Group(); g.add(ring); if (k === 2) ring.rotation.x = Math.PI / 2; /* its plane holds the axis it turns on, so it sweeps a sphere */
-    mk(HVB.band[k], HVM.trim, ring); S.edges.push(mk(HVB.edge[k], HVM.hot, ring, false)); for (let q = 0; q < 3; q++) { const b = mk(HVB.bead, HVM.metal, ring), t = q / 3 * Math.PI * 2 + k; b.position.set(Math.cos(t) * r, Math.sin(t) * r, 0); }
-    S.gim.push({ g, ax: axes[k], v: HVC.spd[k] * (k % 2 ? -1 : 1) }); S.rings.push(ring); });
+  // the rings: one per hub (outermost = hub 0), each on its own pivot, spinning about an axis in its own plane (it sweeps the sphere), its neon its hub's colour
+  S.rings = []; S.edges = []; S.rk = [];
+  S.hubs.forEach((H, k) => { const r = HVC.ring[k] ?? HVC.ring[3], piv = new THREE.Group(); piv.position.y = cy; piv.rotation.set(.35 + k * .55, k * 1.1, 0); B.add(piv);
+    const spin = new THREE.Group(); piv.add(spin); const ring = new THREE.Group(); spin.add(ring); const kk = Math.min(k, 3);
+    mk(HVB.band[kk], HVM.trim, ring); const e = mk(HVB.edge[kk], H.KV.neon, ring, false); for (let q = 0; q < 3; q++) { const bd = mk(HVB.bead, HVM.metal, ring), t = q / 3 * Math.PI * 2 + k; bd.position.set(Math.cos(t) * r, Math.sin(t) * r, 0); }
+    S.rings.push(ring); S.rk.push({ H, piv, spin, ring, edge: e, v: HVC.spd[kk] * (k % 2 ? -1 : 1), w: 1, st: H.alive ? 'spin' : 'folded', t: 0 }); });
+  S.edges = []; /* the stator arcs' neon (below) */
+  // THE FORCE FIELD: invisible; a hex ripple on a hit (her shield's language)
+  S.fieldU = { uT: { value: 9 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uK: { value: 0 } };
+  S.field = new THREE.Mesh(HVB.field, HIVEFIELD.mat.clone()); S.field.material.uniforms = S.fieldU; S.field.position.y = cy; S.field.scale.setScalar(HVC.shield); S.field.frustumCulled = false; B.add(S.field);
   // the arms: strut, elbow, strut, each holding an arc of the stator; pivots on the drum rim, swing out to open
   S.arms = []; for (let k = 0; k < 4; k++) { const a = (k + .5) / 4 * Math.PI * 2, A = new THREE.Group(); A.position.set(Math.sin(a) * HVC.arm, 1.6, Math.cos(a) * HVC.arm); A.rotation.y = a; B.add(A);
     const lo = mk(HVB.strutLo, HVM.metal, A); lo.scale.y = 2.1; lo.rotation.x = .42; const el = mk(HVB.elbow, HVM.trim, A); el.position.set(0, 2.1 * Math.cos(.42), 2.1 * Math.sin(.42));
@@ -279,26 +302,35 @@ function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE
   S.B = { beacon: true, S, i: -1, alive: !S.M.open, hurt: (dmg, p) => beaconHurt(S, dmg, p) };
   S.beaconAt = (p, pad) => { const q = _hw.subVectors(p, c), rad = Math.hypot(q.x, q.z); if (q.y < 1.6 + pad && q.y > -pad && rad < 3.5 + pad) return S.B;
     if (S.bst === 'clear' || S.bst === 'open') return null; const d = Math.hypot(q.x, q.y - cy, q.z);
-    if (S.bst === 'sealed' || (S.bst === 'opening' && S.ot < HVC.fold)) return d < HVC.shield + pad ? S.B : null;
+    if (S.bst === 'sealed') return d < HVC.shield + pad ? S.B : null;
     return d < HVC.coreR + pad || (rad < .4 + pad && q.y < cy + 3.4) ? S.B : null; };
+  S.beaconBlast = (p, R) => beaconBlastAt(S, p, R);
   S.onHubDead = H => { conduitLight(H, HVM.dead); hiveSegs(S); };
   S.onHubBack = H => { conduitLight(H, HVM.hot); hiveSegs(S); };
   S.tick = dt => beaconTick(S, dt);
   for (const H of S.hubs) if (!H.alive) conduitLight(H, HVM.dead); hiveSegs(S);
   try { const m0 = S.segs[0].material; S.segs[0].material = HVM.friend; warmObj(R); S.segs[0].material = m0; } catch (e) {} // compile everything it will show, now
   if (S.M.open) beaconOpened(S, true); else if (S.hubs.every(H => !H.alive)) { beaconFold(S, 1); S.bst = 'exposed'; S.coreHp = HIVE.coreHp; } }
+// a blast that reaches the field ripples it where it touched
+function beaconBlastAt(S, p, R) { if (S.bst !== 'sealed') return; const ctr = S.field.getWorldPosition(_hw), d = p.distanceTo(ctr); if (d < HVC.shield + R && d > HVC.shield * .5) { hiveRipple(S, p, 1.4); sfxSet('ping', .4, .9, 1.1); } }
 function hiveSegs(S) { const clear = S.bst === 'open' || S.bst === 'clear'; S.hubs.forEach((H, k) => { S.segs[k].material = clear ? HVM.friend : H.alive ? HVM.hot : HVM.dead; }); }
-// the rings fold down (u 0..1): each eases from its gimbal pose to lying flat, stacked round the pedestal; the arms swing out
-function beaconFold(S, u) { const e = u * u * (3 - 2 * u);
-  if (!S.folded) { S.folded = []; for (let k = 0; k < S.rings.length; k++) { const r = S.rings[k]; S.bg.attach(r); S.folded.push({ q: r.quaternion.clone(), p: r.position.clone() }); } }
-  S.rings.forEach((r, k) => { const f = S.folded[k]; r.quaternion.slerpQuaternions(f.q, _hflat, e); r.position.lerpVectors(f.p, _hv.set(0, 2.95 + k * .17, 0), e); });
-  for (const A of S.arms) A.rotation.x = e * .95; }
+// the arms swing out (u 0..1) once every ring is down
+function beaconFold(S, u) { const e = u * u * (3 - 2 * u); for (const A of S.arms) A.rotation.x = e * .95; if (u >= 1) for (const R of S.rk) if (R.st !== 'folded') ringFoldNow(S, R); }
+// one ring's life: spin -> (its hub died) spin down -> fold onto the collar, stacked by its index
+function ringFoldNow(S, R) { if (!R.fq) { S.bg.attach(R.ring); R.fq = R.ring.quaternion.clone(); R.fp = R.ring.position.clone(); } R.ring.quaternion.copy(_hflat); R.ring.position.set(0, 2.95 + S.rk.indexOf(R) * .17, 0); R.st = 'folded'; R.w = 0; R.edge.material = HVM.dead; }
+function hiveRingTick(S, R, dt) {
+  if (R.st === 'spin') { R.spin.rotation.x += R.v * dt; R.edge.material = S.pingT > 0 ? HVM.flash : R.H.KV.neon; if (!R.H.alive) { R.st = 'down'; R.t = 0; sfxSet('whoosh', .3, .5, .6); } return; }
+  if (R.st === 'down') { R.t += dt; R.w = Math.exp(-R.t * 2.2); R.spin.rotation.x += R.v * R.w * dt; R.edge.material = (R.t * 8) % 1 < .5 ? HVM.flash : HVM.dead;
+    if (R.t > 1.1) { if (!R.fq) { S.bg.attach(R.ring); R.fq = R.ring.quaternion.clone(); R.fp = R.ring.position.clone(); } R.st = 'fold'; R.t = 0; } return; }
+  if (R.st === 'fold') { R.t += dt; const u = Math.min(1, R.t / .8), e = u * u * (3 - 2 * u); R.ring.quaternion.slerpQuaternions(R.fq, _hflat, e); R.ring.position.lerpVectors(R.fp, _hv.set(0, 2.95 + S.rk.indexOf(R) * .17, 0), e);
+    if (u >= 1) { R.st = 'folded'; R.edge.material = HVM.dead; sfxSet('clang', .55, .7, .85); sfxSet('imp_metal', .5, .6, .7); shake = Math.max(shake, .18); R.ring.getWorldPosition(_hv);
+      for (let q = 0; q < 16; q++) spark(_hv.clone().add(new THREE.Vector3(rand(-2.5, 2.5), 0, rand(-2.5, 2.5))), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.3, .5), rand(.25, .45), 8 + (q % 4), [2.6, 1.6, .6], { drag: 2.5 }); } } }
 function beaconHurt(S, dmg, p) { const c = S.c, q = _hv.subVectors(p, c);
   if (q.y < 1.6 && Math.hypot(q.x, q.z) < 3.6) { for (let k = 0; k < 3; k++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), rand(.2, .35), k, [2, 1.3, .5], { drag: 3 }); sfxSet('imp_metal', .3, .8, 1); return; } // the drum rings as metal
-  if (S.bst === 'sealed' || S.bst === 'opening') { // the FORCE SHIELD: it whizzes off -- sparks out along the sphere, a ping, the ring neon flashes
+  if (S.bst === 'sealed') { // the FORCE SHIELD: it whizzes off -- sparks out along the sphere, a ping, the ring neon flashes
     const n = _hw.set(q.x, q.y - HVC.cy, q.z).normalize();
     for (let k = 0; k < 7; k++) { const t = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).cross(n).multiplyScalar(rand(3, 7)); spark(p, t.addScaledVector(n, rand(4, 9)), rand(.15, .3), rand(.2, .4), k % 4, [2.6, 2.4, 2.8], { drag: 2.5 }); }
-    if (!sfxSet('ping', .4, 1.3, 1.7)) sfxSet('imp_metal', .3, 1.4, 1.6); if (Math.random() < .3) sfxSet('whoosh', .15, 1.8, 2.1); S.pingT = .12; return; }
+    if (!sfxSet('ping', .4, 1.3, 1.7)) sfxSet('imp_metal', .3, 1.4, 1.6); if (Math.random() < .3) sfxSet('whoosh', .15, 1.8, 2.1); S.pingT = .12; hiveRipple(S, p); return; }
   if (S.bst !== 'exposed') return;
   for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.25, .45), rand(.3, .5), 8 + (k % 4), [.8, 2.6, 2.6], { drag: 2.5 });
   S.gemJolt = .18; sfxSet('imp_glass', .45, .9, 1.1);
@@ -306,11 +338,20 @@ function beaconHurt(S, dmg, p) { const c = S.c, q = _hv.subVectors(p, c);
   S.coreHp -= dmg; if (S.coreHp <= 0 && S.B.alive) hubDie(S.B); }
 function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
   const live = S.hubs.filter(H => H.alive).length; if (S.pingT > 0) S.pingT -= dt;
-  if (S.bst === 'sealed' && live === 0) { S.bst = 'opening'; S.ot = 0; sfxSet('rumble', .7, .8, .9); flyBeep(S.c, 260, .15); }
-  if (S.bst === 'opening') { S.ot += dt; S.spin = Math.exp(-S.ot * 1.5); shake = Math.max(shake, .06 * S.spin);
-    if (S.ot > HVC.fold) { beaconFold(S, Math.min(1, (S.ot - HVC.fold) / HVC.foldT)); if (!S.clank && S.ot > HVC.fold + HVC.foldT * .8) { S.clank = 1; sfxSet('clang', .6, .7, .8); sfxSet('imp_metal', .6, .6, .7); shake = Math.max(shake, .25); } }
-    if (S.ot > HVC.open) { S.bst = 'exposed'; S.coreHp = HIVE.coreHp; sfxSet('powerup', .45, .55, .6); for (let q = 0; q < 16; q++) spark(S.gem.getWorldPosition(_hv), new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), [.8, 2.6, 2.6], { drag: 2 }); } }
-  if (!S.folded && S.spin > .002) for (const G of S.gim) G.g.rotation[G.ax] += G.v * S.spin * dt;
+  for (const R of S.rk) hiveRingTick(S, R, dt);
+  const spinning = S.rk.filter(R => R.st !== 'folded').length;
+  if (S.bst === 'sealed' && spinning === 0) { S.bst = 'opening'; S.ot = 0; sfxSet('rumble', .7, .8, .9); flyBeep(S.c, 260, .15); }
+  // the field: the ripple runs out; she walks / jumps / jets into it = LAUNCHED back and up (a zap, a ripple, no damage)
+  { const U = S.fieldU; U.uT.value += dt; if (U.uT.value > 1) U.uK.value = 0; S.kbT = Math.max(0, (S.kbT || 0) - dt);
+    if (S.bst === 'sealed' && S.kbT <= 0) { const P = player, ctr = S.field.getWorldPosition(_hw), q = _hv.set(P.pos.x - ctr.x, P.pos.y + .9 - ctr.y, P.pos.z - ctr.z), d = q.length();
+      const onDrum = P.pos.y > S.c.y + 1.3 && Math.hypot(P.pos.x - S.c.x, P.pos.z - S.c.z) < 3.4; /* up on the drum = touching it */
+      if ((d < HVC.shield + .45 || onDrum) && d > .01) { q.multiplyScalar(1 / d); hiveRipple(S, ctr.clone().addScaledVector(q, HVC.shield), 1.3); S.kbT = .5;
+        P.vel.set(q.x * HVC.kick, Math.max(HVC.kickUp, q.y * HVC.kick + HVC.kickUp * .6), q.z * HVC.kick); P.pos.addScaledVector(q, .15); P.grounded = false; P.air = Math.max(P.air || 0, .01);
+        if (!sfxSet('plasmaHit', .55, 1.2, 1.4)) sfxSet('imp_metal', .5, 1.5, 1.7); sfxSet('whoosh', .4, 1.3, 1.5); shake = Math.max(shake, .2); haptic(30);
+        const at = ctr.clone().addScaledVector(q, HVC.shield); for (let k = 0; k < 14; k++) spark(at, q.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3))), rand(.2, .4), rand(.25, .45), k % 4, [.6, 2.2, 2.8], { drag: 3 }); } } }
+  if (S.bst === 'opening') { S.ot += dt;
+    beaconFold(S, Math.min(1, S.ot / HVC.foldT)); if (!S.clank && S.ot > HVC.foldT * .8) { S.clank = 1; sfxSet('clang', .6, .6, .7); shake = Math.max(shake, .25); }
+    if (S.ot > HVC.foldT + .3) { S.bst = 'exposed'; S.coreHp = HIVE.coreHp; sfxSet('powerup', .45, .55, .6); for (let q = 0; q < 16; q++) spark(S.gem.getWorldPosition(_hv), new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), [.8, 2.6, 2.6], { drag: 2 }); } }
   const edgeMat = S.bst === 'open' || S.bst === 'clear' ? HVM.friend : S.pingT > 0 ? HVM.flash : S.bst === 'exposed' ? HVM.dead : HVM.hot; for (const e of S.edges) e.material = edgeMat;
   if (S.bst === 'exposed' || S.bst === 'sealed' || S.bst === 'opening') { const g = S.gem; g.rotation.y += dt * (S.bst === 'exposed' ? 2.2 : .8); S.gemJolt = Math.max(0, (S.gemJolt || 0) - dt);
     g.position.set(rand(-1, 1) * S.gemJolt * .6, HVC.cy + Math.sin(S.t * 2) * .06, rand(-1, 1) * S.gemJolt * .6); S.gemShell.scale.setScalar(1.35 + .12 * Math.sin(S.t * (S.bst === 'exposed' ? 9 : 3))); }
@@ -329,7 +370,7 @@ function coreBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false; S
   for (let q = 0; q < 40; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : [.7, 2.6, 2.4], { drag: 1.5, rise: -5 });
   flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9); sfxSet('imp_metal', .8, .5, .6);
   S.fireT = 4; beaconOpened(S); S.gem.position.set(0, HVC.cy, 0); S.gemT = 0; }
-function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; S.blown = true; S.B.alive = false; if (quiet) beaconFold(S, 1);
+function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; S.blown = true; S.B.alive = false; if (quiet) beaconFold(S, 1); S.fieldU.uK.value = 0; for (const R of S.rk) R.edge.material = HVM.friend;
   for (const m of S.core) m.visible = false; for (const w of S.wires) w.material = HVM.friend; for (const H of S.hubs) conduitLight(H, HVM.friend); hiveSegs(S);
   S.col.max.y = S.c.y + 1.6; S.gem.visible = !S.M.taken; if (quiet) S.gem.position.set(0, 3.1, 0); }
 // ---- THE POWER CRYSTAL: it rises out of the core and hangs over the drum (she climbs the drum and walks into it); taking it = a HOLD-UP

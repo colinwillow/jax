@@ -253,7 +253,7 @@ function netCoopHubDie(H) { if (NET.on && NET.coop && !NET.guest && NET.myId != 
 function netHub(sid, i) { for (const S of HIVE.live) if (S.D.id === sid) return (i < 0 ? S.B : S.hubs[i]) || null; return null; } /* (build 557) i = -1: the beacon's core (05d) */
 function netAuth(f) { NET.authOK = 1; NET.replay = 1; try { f(); } finally { NET.authOK = 0; NET.replay = 0; } }
 function netCoopSync(to) { if (!NET.coop || NET.myId == null) return; const pr = [], hd = [];
-  PROPS.forEach((R, i) => { if (!R.alive) pr.push(i); }); for (const S of HIVE.live) for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]);
+  PROPS.forEach((R, i) => { if (!R.alive) pr.push(i); }); for (const S of HIVE.live) { for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]); if (S.B && !S.B.alive) hd.push([S.D.id, -1]); } /* (build 562) + the beacon's core (05d) */
   netEv('sy', { to, pr, hd, mo: NET.mode }); }
 function netEvent3(P, m) { const e = m.e, host = !NET.guest;
   if (e === 'sn') { if (!NET.guest) return; NET.snaps.push({ t: performance.now(), L: m.L }); if (NET.snaps.length > NETCO.keep) NET.snaps.shift(); NET.hostT = performance.now(); return; }
