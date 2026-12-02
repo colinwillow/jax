@@ -47,9 +47,10 @@ function smashGo(flick, aimNow) {
   let h = aimNow && P.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z);
   const L = melLock(h, SMASH.lock.reach, SMASH.lock.cone), DM = ROLLREF.D * SMASH.dist; let D = DM, tgt = null;
   if (L) { h = L.h; D = clamp(L.d - SMASH.arrive, 0, DM); let bd = 1e9; for (const T of melTargets()) { const dd = Math.abs(Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z) - L.d); if (dd < bd) { bd = dd; tgt = T.p; } } }
-  const k = Math.max(.2, SMASH.spd), T = ROLLT / k, B = (A.hit - A.t0) / A.pre + (A.end - A.hit) / A.post, hold = A.hold / k, r = B / Math.max(.1, ROLLREF.move / k - hold); /* r: the clip's rate factor so t0 -> end lasts one roll */
+  const k = Math.max(.2, SMASH.spd), T0 = ROLLT / k, B = (A.hit - A.t0) / A.pre + (A.end - A.hit) / A.post, hold = A.hold / k, r = B / Math.max(.1, ROLLREF.move / k - hold), tS = (A.hit - A.t0) / (A.pre * r) + .02,
+    T = L ? clamp(tS + .04, .15, T0) : T0, kc = T0 / T; /* (523) LOCKED: the roll curve compressed so she ARRIVES on the strike frame (the kick's strike comes at .2 s, a roll takes .5); free = the roll's pace */ /* r: the clip's rate factor so t0 -> end lasts one roll */
   P.mel = { sm: A, ix, clip: A.clip, len: rec.full[A.clip].duration, dur: 1, span0: 0, span: 1, t: 0, tc: A.t0, u: A.t0 / rec.full[A.clip].duration, h, hold: 0, struck: false,
-    D, T, k, r, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
+    D, T, k, r, tS, kc, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k * kc, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
   P.smIx = ix; P.smQ = false; P.yaw = h; P.swingT = 9; P.melOut = null; P.aflip = null;
   smashWhoosh(ix, 0); smFx.limbsPrev = null; smashStage(P.mel); warpMelee(gravPt(P.pos).clone(), null, true, false, true); /* GRID WARP (03b): the lunge's take-off */ return true;
 }
@@ -70,7 +71,7 @@ function smashTick(m, dt) {
 }
 function smashVel(dt, m) {
   const P = player; /* the ROLL's curve (10: rollT -> target, damped at 30): a fast ease-in, a falling push down to its floor, then the roll's stop */
-  if (m.t < m.T) m.v = damp(m.v, m.vt * Math.max(DODGE.floor, 1 - m.t / m.T), 30 * m.k, dt); else m.v = Math.max(0, m.v - 55 * m.k * dt);
+  if (m.t < m.T) m.v = damp(m.v, m.vt * Math.max(DODGE.floor, 1 - m.t / m.T), 30 * m.k * m.kc, dt); else m.v = Math.max(0, m.v - 55 * m.k * m.kc * dt);
   let v = m.v;
   if (m.tgt && Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z) < SMASH.arrive) v = Math.min(v, 1); // ...never THROUGH the one she is hitting
   P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
@@ -148,11 +149,23 @@ function smearSample(m, dt) { const rec = RECS[charId]; if (!rec || !model) retu
 // SMASH SHEETS V2 / V1 (jax.smSheets) and SMASH SPRITE AUTO / SIDE / V (jax.smSprite; AUTO = the kick SIDE, the punch + flip kick V).
 const SMSHEET = { hit: { url: './images/fx/smash_hit.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 2.2, add: true },
   swipe: { url: './images/fx/smash_swipe.webp', cols: 4, rows: 4, frames: 16, fps: 40, size: 2.6, add: true, peak: 6 }, /* v1 (518): one 16-frame sequence, its burst ~frame 7 */
-  swipe2: { url: './images/fx/smash_swipe2.webp', cols: 4, rows: 4, frames: 16, size: 2.3, add: false, peak: 6, mode: null }, /* v2: build 1-4, crescent 5-7, breaks 8, smoke 9-16 */
+  swipe2: { url: './images/fx/smash_swipe2.webp', cols: 4, rows: 4, frames: 16, size: 1.73, add: false, peak: 6, mode: null, dim: [4, 7, .78] }, /* (523) .75x, frames 5-8 at 78% */ /* v2: build 1-4, crescent 5-7, breaks 8, smoke 9-16 */
   ring2: { url: './images/fx/smash_ring2.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 3.4, add: false, peak: 6, mode: 'yaw' } }; /* v2: gathers 1-4, ring 5-6, SPIKES 7, smoke 8-16 */
-const SMSTY = { sheets: 'V2', sprite: 'AUTO', vAng: .52, vTilt: .35, tilt: .45 };
-try { const a = localStorage.getItem('jax.smSheets'), b = localStorage.getItem('jax.smSprite'); if (a === 'V1' || a === 'V2') SMSTY.sheets = a; if (['AUTO', 'SIDE', 'V'].includes(b)) SMSTY.sprite = b; } catch (e) {}
-setTimeout(() => { for (const [k, L, key, lbl] of [['sheets', ['V2', 'V1'], 'jax.smSheets', 'SMASH SHEETS'], ['sprite', ['AUTO', 'SIDE', 'V'], 'jax.smSprite', 'SMASH SPRITE']]) {
+// (523, his: "play the sprite BEHIND the player, so the player is between the sprite and the camera ... the v2 swipe covers the whole player"): LAYER BEHIND
+// (default) sets every swipe / ring card SMSTY.back m further along the camera's view than where it stands, depth-tested, and STENCIL-masked: her meshes
+// (and what she carries) write stencil 1 for the x-ray (07 xrayChar / xraySweep), so a card never draws over a pixel of her. The HIT flare stays at the
+// contact point (not pushed back, not depth-tested -- never buried in the enemy) but is stencil-masked too. FRONT = the old over-everything cards.
+// SMASH SPRITE SIZE scales every smash card. SIDE is now the default sprite (his pick after 522; AUTO / V selectable).
+const SMSTY = { sheets: 'V2', sprite: 'SIDE', layer: 'BEHIND', size: 1, back: .65, vAng: .52, vTilt: .35, tilt: .45 };
+try { const a = localStorage.getItem('jax.smSheets'), b = localStorage.getItem('jax.smSprite2'), c = localStorage.getItem('jax.smLayer'), d = parseFloat(localStorage.getItem('jax.smSize'));
+  if (a === 'V1' || a === 'V2') SMSTY.sheets = a; if (['AUTO', 'SIDE', 'V'].includes(b)) SMSTY.sprite = b; if (c === 'BEHIND' || c === 'FRONT') SMSTY.layer = c; if (isFinite(d)) SMSTY.size = d; } catch (e) {}
+setTimeout(() => { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
+    row.innerHTML = '<span style="flex:1;font-size:10px">SMASH SPRITE SIZE</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
+    const val = row.querySelector('b'), draw = () => { val.textContent = SMSTY.size.toFixed(2); }; draw();
+    row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
+      SMSTY.size = clamp(Math.round((SMSTY.size + +b.dataset.d * .05) * 20) / 20, .4, 1.5); try { localStorage.setItem('jax.smSize', String(SMSTY.size)); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+    perfRow('PLAYER & MOVES', row); }, 0);
+setTimeout(() => { for (const [k, L, key, lbl] of [['sheets', ['V2', 'V1'], 'jax.smSheets', 'SMASH SHEETS'], ['sprite', ['SIDE', 'AUTO', 'V'], 'jax.smSprite2', 'SMASH SPRITE'], ['layer', ['BEHIND', 'FRONT'], 'jax.smLayer', 'SMASH SPRITE LAYER']]) {
     const b = document.createElement('button'), draw = () => { b.textContent = lbl + ': ' + SMSTY[k]; }; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMSTY[k] = L[(L.indexOf(SMSTY[k]) + 1) % L.length]; try { localStorage.setItem(key, SMSTY[k]); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
     perfRow('PLAYER & MOVES', b); } }, 0);
@@ -168,9 +181,10 @@ const smCards = [], _smUp = new THREE.Vector3(), _smX = new THREE.Vector3(), _sm
         m.frustumCulled = false; m.renderOrder = S.add ? 1001 : 1000; m.visible = false; scene.add(m); smCards.push({ S, m, t: 9, n: S.frames, fps: 30, p: new THREE.Vector3(), fw: new THREE.Vector3(0, 0, 1), k: 1, flip: 1, ang: 0 }); } }, undefined, () => { S.ok = false; }); } }
 function smashSheet(name, at, o = {}) { const S = SMSHEET[name]; if (!S || !S.ok) return null;
   const C = smCards.filter(c => c.S === S).reduce((a, b) => (b.m.visible ? b.t : 99) > (a.m.visible ? a.t : 99) ? b : a); /* a free card, else the oldest */
-  C.t = -(o.delay > 0 ? o.delay : 0); C.n = S.frames; C.fps = o.fps || S.fps || 30; C.p.copy(at); C.k = o.size || S.size; C.flip = o.flip ? -1 : 1; C.mode = o.mode || S.mode || 'bill'; C.side = o.side || 1;
+  C.t = -(o.delay > 0 ? o.delay : 0); C.n = S.frames; C.fps = o.fps || S.fps || 30; C.p.copy(at); C.k = (o.size || S.size) * SMSTY.size; C.flip = o.flip ? -1 : 1; C.mode = o.mode || S.mode || 'bill'; C.side = o.side || 1;
   C.follow = o.follow || null; if (o.dir) C.fw.copy(o.dir).normalize(); if (C.follow) C.follow(C); C.m.visible = true; smCardPose(C); return C; }
-function smCardPose(C) { const m = C.m, up = gravDir(_smUp.set(0, 1, 0)), fw = C.fw;
+function smCardPose(C) { smCardPose0(C); smCardLayer(C); }
+function smCardPose0(C) { const m = C.m, up = gravDir(_smUp.set(0, 1, 0)), fw = C.fw;
   if (C.mode === 'bill') { const d = _smA.copy(fw).transformDirection(camera.matrixWorldInverse); let a = Math.atan2(d.y, d.x), fl = C.flip; if (d.x < 0) { a += Math.PI; fl = -fl; }
     m.position.copy(C.p); m.quaternion.copy(camera.quaternion); m.rotateZ(a); m.scale.set(C.k * fl, C.k * C.S.asp, 1); return; }
   if (C.mode === 'yaw') { _smZ.copy(camera.position).sub(C.p).addScaledVector(up, -_smB.copy(camera.position).sub(C.p).dot(up)); if (_smZ.lengthSq() < 1e-6) _smZ.copy(fw).negate(); _smZ.normalize();
@@ -186,13 +200,17 @@ function smashCards(rdt) { for (const C of smCards) { if (!C.m.visible) continue
   if (C.follow && C.follow(C) === false) C.follow = null;
   if (C.t < 0) { C.m.material.uniforms.uA.value = 0; smCardPose(C); continue; }
   const f = Math.floor(C.t * C.fps); if (f >= C.n) { C.m.visible = false; continue; }
-  C.m.material.uniforms.uFrame.value = f; C.m.material.uniforms.uA.value = 1; smCardPose(C); } }
+  const D = C.S.dim; C.m.material.uniforms.uFrame.value = f; C.m.material.uniforms.uA.value = D && f >= D[0] && f <= D[1] ? D[2] : 1; smCardPose(C); } }
+function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer === 'BEHIND', hit = C.S === SMSHEET.hit;
+  if (behind && !hit) m.position.addScaledVector(camera.getWorldDirection(_smA), SMSTY.back);
+  const dt = behind && !hit; if (mt.depthTest !== dt || mt.stencilWrite !== behind) { mt.depthTest = dt; mt.stencilWrite = behind; mt.stencilRef = 1; mt.stencilFunc = THREE.NotEqualStencilFunc;
+    mt.stencilFail = mt.stencilZFail = mt.stencilZPass = THREE.KeepStencilOp; mt.needsUpdate = true; } }
 // a FOLLOW: the card rides `ahead` m in front of her at `hgt` m, along her heading, while this attack plays (or until its strike, `tillStrike`)
 function smFollow(m, ahead, hgt, tillStrike) { return C => { const P = player; if (P.mel !== m || (tillStrike && m.struck)) return false;
   C.fw.copy(gravDir(_smV.set(Math.sin(m.h), 0, Math.cos(m.h)))); C.p.copy(P.pos).addScaledVector(C.fw, ahead).addScaledVector(gravDir(_smUp.set(0, 1, 0)), hgt); return true; }; }
 // the STAGING at the launch frame (see above)
 function smashStage(m) { const A = m.sm, v2 = SMSTY.sheets === 'V2', sn = v2 ? 'swipe2' : 'swipe', sw = SMSHEET[sn];
-  m.tS = (A.hit - A.t0) / (A.pre * m.r) + .02; /* launch -> the strike pose (s) */
+  /* m.tS: launch -> the strike pose (s), from smashGo */
   if (sw.ok) { const fps = clamp((sw.peak + .5) / m.tS, 10, 60), mode = sw.mode || (SMSTY.sprite === 'V' || (SMSTY.sprite === 'AUTO' && m.ix > 0) ? 'v' : 'bill');
     if (mode === 'v') for (const sd of [-1, 1]) smashSheet(sn, player.pos, { fps, mode, side: sd, size: sw.size * .85, follow: smFollow(m, .7, .85) });
     else smashSheet(sn, player.pos, { fps, mode, follow: mode === 'ground' ? smFollow(m, .3, .06) : smFollow(m, .55, 1) }); }
