@@ -116,11 +116,15 @@ function update(dt) {
     // (build 167, his: "the big robot is faster than you -- the flip IS her dodge... the backflip doesn't get any distance"): the EVADE. Any left
     // flick while aiming / shooting launches a flip that CARRIES: EVADE.h m/s along the flick for its flight (~6.5 m on the ground), and the
     // stick's air control cannot drag it back; in the air it is a burst too (once per airtime). With no direction it is a backflip away.
-    if (d.lengthSq() < .01) d.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); d.setY(0).normalize();
+    // (build 446, his: "If you jump and just push B she does a backflip that LAUNCHES BACKWARDS ... with no direction she shouldn't move backwards. She should
+    // just do a normal flip IN PLACE"): a NEUTRAL dodge in the air is a FRONT flip with no carry -- her own momentum kept, nothing added sideways (the
+    // little pop up as any air flip); on the ground the neutral evade is still the backflip away
+    if (d.lengthSq() < .01 && !P.grounded) { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } flipStart(null); input.roll = false; }
+    else { if (d.lengthSq() < .01) d.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); d.setY(0).normalize();
     if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; }
     else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; }
     if (P.evadeT > 0) { P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * EVADE.h; P.vel.z = d.z * EVADE.h; sfxSet('whoosh', .5, .9, 1.05); }
-    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false;
+    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; }
   }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
@@ -399,7 +403,9 @@ function update(dt) {
   // spinning it swung the camera's aim in a circle round her and she seemed to orbit a point behind. Now it leads along where she is
   // actually GOING (her smoothed velocity), not at all mid-flip, and eases in slowly
   P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip ? 0 : CAM.lead * .55 / RUN);
-  P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt);
+  if (!P.jd) { P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt); } /* (build 446) the jet dash holds the lead (its 18 m/s peak would swing it) */
+  /* (build 446) the JET DASH: the look point carries her eased motion 1:1 -- no lag, then catch-up */
+  if (P.jd && P.jdCam) { camLook.x += P.pos.x - P.jdCam.x; camLook.z += P.pos.z - P.jdCam.z; } P.jdCam = P.jd ? (P.jdCam || new THREE.Vector3()).copy(P.pos) : null;
   wrCamTick(dt); /* (build 280) the wall-run camera layer (07b): eased in through a wall run / pop / flight / landing */
   const lead = wrCamLead(aimNow ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone(), P.camLead, dt);
   // (his: "when you use the jetpack or you're really high up and do the SLAM down, the camera lags the slam, so your character goes OFF SCREEN ... the character
@@ -602,7 +608,7 @@ renderer.info.autoReset = false;
     if (k === 'melee') { MEL.style = { SWORD: 'FISTS', FISTS: 'PICK', PICK: 'SWORD' }[MEL.style]; try { localStorage.setItem('jax.melee3', MEL.style); } catch (e) {} }
     if (k === 'smash') { if (player.mel && player.mel.sm) player.mel = null; smashSet(!SMASH.on); }
     if (k === 'saber') armSaberSetMode(ARMS.mode === 'BLADE' ? 'COVER' : 'BLADE');
-    if (k === 'airdodge') { JD.mode = JD.mode === 'AUTO' ? 'DASH' : JD.mode === 'DASH' ? 'FLIP' : 'AUTO'; try { localStorage.setItem('jax.airdodge2', JD.mode); } catch (e) {} } /* (build 415) AUTO = his rule; DASH / FLIP = debug overrides */ /* (build 414) the float's left flick: the jet dash or the side flip */
+    if (k === 'airdodge') { JD.mode = JD.mode === 'AUTO' ? 'DASH' : JD.mode === 'DASH' ? 'FLIP' : 'AUTO'; try { localStorage.setItem('jax.airdodge3', JD.mode); } catch (e) {} } /* (build 415) AUTO = his rule; DASH / FLIP = debug overrides */ /* (build 414) the float's left flick: the jet dash or the side flip */
     if (k === 'slidetk') { SLT.on = !SLT.on; try { localStorage.setItem('jax.slidetk', SLT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'flourish') { FLOUR.on = !FLOUR.on; try { localStorage.setItem('jax.flourish', FLOUR.on ? '1' : '0'); } catch (e) {} }
     if (k === 'melexit') { EXIT.on = !EXIT.on; try { localStorage.setItem('jax.melexit', EXIT.on ? '1' : '0'); } catch (e) {} }

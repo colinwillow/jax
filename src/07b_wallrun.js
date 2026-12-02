@@ -262,7 +262,7 @@ function wrcSpring(x, v, tgt, w, dt, vt = _wrcZ) {
     x.addScaledVector(v, h); } }
 // the blend weight: on while she is on a face, kicked / popped off one, or primed -- then lipHold s after it all ends
 function wrCamTick(dt) {
-  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded) || !!P.mantle || !!P.jd || (!P.grounded && ((P.wrYawT || 0) > 0 || Math.abs(P.visDy || 0) > .02)));
+  const P = player, busy = !!(P.wr || P.wrVault || P.wrPrime || (P.wrKick && !P.grounded) || !!P.mantle || (!P.grounded && ((P.wrYawT || 0) > 0 || Math.abs(P.visDy || 0) > .02)));
   /* (build 439, his: "While I hold the trigger to strafe and shoot ... sometimes the camera isn't locked on my character's position: there's a lag ... then it
      locks on") -- every little STEP-UP on the ground (a 0.5 m block edge, a crater lip) set visDy and switched this spring layer on for ~1 s (.45 hold + .32
      blend): through it the over-the-shoulder pivot lagged her by up to .78 m sideways on a strafe (sim). On the ground the layer is now only for the wall
@@ -378,35 +378,73 @@ function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.afli
 // (build 415, his rules): while floating, a LEFT / RIGHT flick is always the SIDE FLIP (she keeps shooting forward through it); FORWARD / BACK is the
 // jet DASH when she is shooting / aiming (she can't keep shooting forward through a front / back flip), else the front / back FLIP. Outside the
 // float: the flips. JD.mode AUTO is that rule; the perf panel AIR DODGE cycles AUTO / DASH / FLIP as a debug override (remembered).
-const JD = { dist: 3.3, T: .3, max: 3, cd: .35, lean: .3, leanRate: 14, mode: 'AUTO' };
-try { const v = localStorage.getItem('jax.airdodge2'); if (v === 'FLIP' || v === 'DASH' || v === 'AUTO') JD.mode = v; } catch (e) {}
+// (build 446, his: "we'll leave it on the NON-FLIP version (the jet dash); we just need to make it better"): DASH is the default -- every direction while
+// floating is the upright dash (AUTO / FLIP stay on the perf panel; remembered under a new key so an old FLIP / AUTO choice does not linger). No direction
+// is not a dash: it falls through to the in-place front flip (10). THE MOTION: eased in, a speed ramp through the middle, eased out -- the position is
+// half smoothstep, half smootherstep (speed 3u(1-u) + 15u^2(1-u)^2 x the average: 0 at both ends, a 1.69x peak mid-dash), over JD.T s; the camera
+// carries her eased motion 1:1 (10: no spring, no lead swing). THE FX: soft painted SPRITE CARDS instead of the 3-D crystal shards -- a motion-smear
+// ribbon at her waist + boots, thin speed streaks round her, plasma wisps peeling back, cyan -> magenta, additive, stretched along the dash; plus 419's
+// boot-jet flipbook burst (05g)
+const JD = { dist: 3.4, T: .32, max: 3, cd: .35, lean: .3, leanRate: 14, mode: 'DASH' };
+try { const v = localStorage.getItem('jax.airdodge3'); if (v === 'FLIP' || v === 'DASH' || v === 'AUTO') JD.mode = v; } catch (e) {}
 function jdTry(P) {
   if (JD.mode === 'FLIP' || P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
   const d = new THREE.Vector3(), r = input.rollDir;
-  if (r.lengthSq() > .01) d.copy(camR).multiplyScalar(r.x).addScaledVector(camF, r.y); else if (wish.lengthSq() > .01) d.copy(wish); else d.copy(camF).multiplyScalar(-1);
+  if (r.lengthSq() > .01) d.copy(camR).multiplyScalar(r.x).addScaledVector(camF, r.y); else if (wish.lengthSq() > .01) d.copy(wish); else return false; /* (build 446) no direction: the in-place flip */
   d.setY(0); if (d.lengthSq() < 1e-4) return false; d.normalize();
   if (JD.mode === 'AUTO') { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = d.x * fx + d.z * fz, side = d.x * fz - d.z * fx; // the flick against HER facing (the aim while shooting)
     if (Math.abs(side) > Math.abs(fwd)) return false; // LEFT / RIGHT: the side flip
     if (!(input.firing || P.aimNow || P.fireCd > -.25)) return false; } // forward / back, not shooting: the front / back flip
   P.jd = { t: 0, x: d.x, z: d.z, fx: 0, yaw: P.yaw, snd: 0 }; P.jdN = (P.jdN || 0) + 1; P.jdLast = WR.time; P.aflip = null; P.evadeT = 0; P.bootKick = .35;
   sfxSet('whoosh', .45, .8, .95); if (typeof sfxSet === 'function') sfxSet('slide_start', .35, 1.35, 1.6); return true; }
-function jdTick(P, dt) {
+function jdTick(P, dt) { jdCards(dt);
   if (P.grounded) { P.jdN = 0; P.jd = null; } const J = P.jd; if (!J) return;
   J.t += dt; const u = J.t / JD.T; if (u >= 1 || P.kd || P.wr) { P.jd = null; return; }
-  const v = JD.dist / JD.T * 6 * u * (1 - u); // ease in-out: the distance is exactly JD.dist
+  const q = u * (1 - u), v = JD.dist / JD.T * (3 * q + 15 * q * q); // eased in, ramped, eased out: exactly JD.dist, a 1.69x peak
   P.vel.x = J.x * v; P.vel.z = J.z * v; P.vel.y = Math.max(P.vel.y, -.4);
   if (P.aimNow) J.yaw = P.yaw; else P.yaw = J.yaw; /* STRAFE: she never turns toward the dash -- the aim, or the heading she had */
-  J.fx -= dt; if (J.fx > 0) return; J.fx = .02; const k = Math.sin(Math.PI * u), rx = -J.z, rz = J.x;
-  if ((J.snd -= 1) <= 0) { J.snd = 4; sfxSet('imp_metal', .07 + .08 * k, 1.9, 2.4); } /* the crackle-grind */
-  { const pw = gravPt(P.pos).clone(), back = gravDir(new THREE.Vector3(-J.x, 0, -J.z)).normalize(), up = gravDir(new THREE.Vector3(0, 1, 0)).normalize(); /* the FX live in the world (like slideTackle) */
-    const side = new THREE.Vector3().crossVectors(back, up).normalize();
-    for (const sd of [-1, 1]) { const o = side.clone().multiplyScalar(sd);
-      // the shards: peeling off her side (waist) and her boots, pointing back along the line
-      if (Math.random() < .7) slideSpike(pw.clone().addScaledVector(o, rand(.22, .34)).addScaledVector(up, rand(.75, 1.1)), back, o, back.clone().negate(), rand(.25, .45) * (.5 + k));
-      if (Math.random() < .6) slideSpike(pw.clone().addScaledVector(o, rand(.1, .2)).addScaledVector(up, .05), back, o, back.clone().negate(), rand(.2, .35) * (.5 + k));
-      // the wake ribbon (plasma ribbons from the spark sheet, row 3) at waist + boot height, and spark spits
-      for (const hy of [.95, .1]) spark(pw.clone().addScaledVector(o, .18).addScaledVector(up, hy), back.clone().multiplyScalar(rand(2.5, 4.5)).addScaledVector(o, rand(.3, 1)), rand(.16, .26), rand(.18, .3) * (.6 + k), 12 + Math.floor(rand(0, 4)), Math.random() < .5 ? [.4, 1.7, 1.9] : [1.9, .5, 1.7], { drag: 3 });
-      if (Math.random() < .5) spark(pw.clone().addScaledVector(o, .25).addScaledVector(up, rand(.1, 1)), back.clone().multiplyScalar(rand(4, 7)).addScaledVector(o, rand(1, 2.5)).addScaledVector(up, rand(-1, 1.5)), rand(.12, .2), rand(.05, .09), Math.floor(rand(0, 4)), [1.8, 1.6, 1.9], { drag: 2 }); } } }
+  J.fx -= dt; if (J.fx > 0) return; J.fx = .016; const k = Math.min(1, v / (JD.dist / JD.T * 1.69)); // k: this moment's speed, 0..1
+  if ((J.snd -= 1) <= 0) { J.snd = 5; sfxSet('imp_metal', .05 + .06 * k, 1.9, 2.4); } /* the crackle-grind, softer */
+  const pw = gravPt(P.pos).clone(), ax = gravDir(_jdcA.set(J.x, 0, J.z)).normalize(), up = gravDir(_jdcU.set(0, 1, 0)).normalize(), sd = _jdcS.crossVectors(ax, up).normalize();
+  const step = v * .016 * 2.2 + .25; // the smear: each card spans the ground she covered since the last (x2.2, overlapping into one ribbon)
+  for (const hy of [1.0, .12]) jdCard(JDC.streak, _jdcP.copy(pw).addScaledVector(up, hy).addScaledVector(ax, -step * .5), ax, step * (.8 + .6 * k), hy > .5 ? .5 : .34, .26, .55 + .45 * k, hy > .5 ? 0 : .7, -1.5);
+  if (Math.random() < .35 + .5 * k) { const a = rand(0, 6.283), r = rand(.35, .6); jdCard(JDC.streak, _jdcP.copy(pw).addScaledVector(up, .6 + Math.sin(a) * r).addScaledVector(sd, Math.cos(a) * r).addScaledVector(ax, rand(-.6, .2)), ax, rand(1, 1.7) * (.6 + k), .045, .18, .9, rand(0, 1), -6); } // a thin speed line
+  if (Math.random() < .25 + .3 * k) jdCard(JDC.wisp, _jdcP.copy(pw).addScaledVector(up, rand(.2, 1.1)).addScaledVector(sd, rand(-.3, .3)).addScaledVector(ax, -rand(.2, .5)), ax, rand(.45, .7), rand(.35, .5), rand(.3, .42), .6, rand(.3, 1), -3, 1.6); // a plasma wisp, peeling back + growing
+}
+// ---- the dash's SPRITE CARDS (build 446): two pools of axial billboards (a quad along the dash, turned round it to face the camera), one draw each,
+// additive, on canvas-painted soft textures (no 3-D geometry). jdCard(pool, centre, axis, length, width, life, alpha, hue 0 cyan .. 1 magenta, drift back, grow)
+const JDC = { streak: null, wisp: null }, _jdcA = new THREE.Vector3(), _jdcU = new THREE.Vector3(), _jdcS = new THREE.Vector3(), _jdcP = new THREE.Vector3(), _jdcM = new THREE.Matrix4(), _jdcV = new THREE.Vector3(), _jdcX = new THREE.Vector3();
+{ const paint = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = Math.max(0, Math.min(1, fn((x + .5) / w, (y + .5) / h))) * 255, i = (y * w + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t; };
+  const n1 = (x, y) => .5 + .25 * Math.sin(x * 23.1 + y * 7.3) * Math.sin(y * 17.9 - x * 5.2) + .25 * Math.sin(x * 51.7 - y * 33.1); // a soft painterly grain
+  // the streak: soft across (a gaussian), along: a bright head easing into a long tail (v = 1 at the head end)
+  const streak = paint(32, 128, (x, y) => { const a = Math.exp(-Math.pow((x - .5) / .2, 2)), t = Math.pow(y, 1.6) * Math.min(1, (1 - y) * 14); return a * t * (.8 + .2 * n1(x * 3, y)); });
+  // the wisp: a soft lopsided plasma puff
+  const wisp = paint(64, 64, (x, y) => { const dx = x - .5, dy = y - .55, r = Math.sqrt(dx * dx * 1.3 + dy * dy); return Math.pow(Math.max(0, 1 - r / .5), 1.8) * (.55 + .45 * n1(x * 2.3, y * 2.3)); });
+  const mk = (tex, n) => { const geo = new THREE.PlaneGeometry(1, 1);
+    const al = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), hu = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aA', al); geo.setAttribute('aH', hu);
+    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+      vertexShader: `attribute float aA; attribute float aH; varying vec2 vUv; varying float vA; varying float vH;
+        void main() { vUv = uv; vA = aA; vH = aH; vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
+          sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
+      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying float vH;
+        void main() { float m = texture2D(uMap, vUv).r; vec3 c = mix(vec3(.25, 1.6, 2.1), vec3(1.9, .35, 1.6), vH); c = mix(c, vec3(2.2), smoothstep(.75, 1., m) * .6); /* cyan -> magenta, a white-hot core */
+          gl_FragColor = vec4(c * m * vA, 1.);
+          #include <colorspace_fragment>
+          }` });
+    const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; scene.add(m);
+    return { m, al, hu, n, list: [] }; };
+  JDC.streak = mk(streak, 72); JDC.wisp = mk(wisp, 32); }
+function jdCard(S, p, ax, len, wid, life, a, hue, back, grow = 0) { if (S.list.length >= S.n) S.list.shift();
+  S.list.push({ p: p.clone(), ax: ax.clone(), len, wid, life, a, hue, back, grow, t: 0 }); }
+function jdCards(dt) { for (const S of [JDC.streak, JDC.wisp]) { if (!S) continue; let n = 0;
+  for (let i = 0; i < S.list.length; i++) { const c = S.list[i]; c.t += dt; if (c.t >= c.life) { S.list.splice(i--, 1); continue; }
+    const u = c.t / c.life, g = 1 + c.grow * u; c.p.addScaledVector(c.ax, c.back * dt * (1 - u));
+    _jdcV.copy(c.ax).multiplyScalar(c.len * (1 + .3 * u)); _jdcX.set(c.wid * g, 0, 0); /* col 0 = the width (the shader turns it to face the camera) */
+    _jdcM.set(_jdcX.x, _jdcV.x, 0, c.p.x, 0, _jdcV.y, 0, c.p.y, 0, _jdcV.z, 1, c.p.z, 0, 0, 0, 1); S.m.setMatrixAt(n, _jdcM);
+    S.al.array[n] = c.a * Math.min(1, u * 10) * (1 - u) * (1 - u); S.hu.array[n] = Math.min(1, c.hue + u * .5); n++; }
+  S.m.count = n; if (n) { S.m.instanceMatrix.needsUpdate = true; S.al.needsUpdate = true; S.hu.needsUpdate = true; } } }
 // the lean into the dash (on top of the game's own lean), eased in and out
 function jdPose(P) { const J = P.jd, dt = P.dtLast || 1 / 60; let tx = 0, tz = 0;
   if (J) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = J.x * fx + J.z * fz, left = J.x * fz - J.z * fx, k = 1 - J.t / JD.T * .5; tx = JD.lean * fwd * k; tz = -JD.lean * left * k; }
