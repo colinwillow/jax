@@ -155,7 +155,7 @@ window.CZ = CZ; // (debug) CZ.sw.forEach(czLight) from the console powers the cu
 // above it, with its own pull (00b gravOrbit). A LAUNCHER PAD beside it throws her up into its influence; the cube captures her and she turns onto it;
 // jetpack down off its bottom (or fall from its lower sides) into the world's pull and she turns back upright and lands. The same painted rounded body
 // as the cube zone (czRoundBox / czPaint), 14 m. Numbers on ORB / GF.orb.
-const ORB = { on: /[?&]sb=orbit\b/.test(location.search), g: .95, h: 7, r: 1.5, at: [0, 40, -78], cubes: [[0, 40, -78], [17, 63, -78]], /* (step 2) A, and B up + across: their nearest faces ~10 m apart */ pad: [12, -78], padV: 40, padH: 2.5, built: false };
+const ORB = { on: /[?&]sb=orbit\b/.test(location.search), g: .95, h: 7, r: 1.5, at: [0, 40, -78], cubes: [[0, 40, -78], [15, 60, -78]], /* (step 2) A, and B up + across: their nearest faces ~10 m apart */ pad: [12, -78], padV: 40, padH: 2.5, built: false };
 function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vector3(...ORB.at);
   if (!ORB.built) { ORB.built = true;
     const mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: czPaint(f), roughness: .85, metalness: .05, emissive: new THREE.Color(f.base), emissiveIntensity: .25 }));
