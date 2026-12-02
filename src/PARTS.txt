@@ -8,6 +8,7 @@
 03_fx
 03b_warp
 03c_ring
+03c_accent
 04_enemies
 04b_flyer
 05_props
