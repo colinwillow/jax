@@ -83,9 +83,9 @@ setInterval(hfxPatch, 1000);
 // Watched, not hooked: every new hit on her (P.hitN -- so a hit shows even in GOD mode, where it does no damage) and every drop of her HP.
 //  * A HIT: a hurt GRUNT (5 recorded variants, one per .5 s at most), a red VIGNETTE pulse at the screen edges, a red ARC toward whoever hit her (a bot /
 //    player that says where it is -- P.hitFrom -- else the way the blow pushed her), a small camera shake, the HP bar SHAKES (green -> amber -> red).
-//  * LOW (25% or less): a HEARTBEAT, the picture drains of colour, the edges breathe red.
+//  * LOW (25% or less): a HEARTBEAT (06 sfxLowHp), the picture drains of colour, the edges breathe red.
 //  * DOWN: a dramatic beat -- slow motion (~.45 s at .3x), a groan, the screen dims, a centred K.O. card.
-//  * BACK UP: READY... GO! (her voice + a sting); control returns on GO (P.readyT holds the sticks, 10 update).
+//  * BACK UP: READY... GO! (06 sfxReadyGo, GO! on its hit); control returns on GO (P.readyT holds the sticks, 10 update).
 const PFB = { seen: null, hp: null, wasDown: false, voiceT: 0, beatT: 0, low: 0, pvx: 0, pvz: 0, arcs: [], cardT: 0, phase: '' };
 const pfbLayer = document.createElement('div'); pfbLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:18;overflow:hidden'; document.body.appendChild(pfbLayer);
 const pfbDesat = document.createElement('div'); pfbDesat.style.cssText = 'position:absolute;inset:0;background:#808080;mix-blend-mode:saturation;opacity:0'; pfbLayer.appendChild(pfbDesat);
@@ -96,11 +96,8 @@ for (let i = 0; i < 3; i++) { const a = document.createElement('div'); a.style.c
 const pfbCard = document.createElement('div'); pfbCard.style.cssText = 'position:fixed;left:50%;top:42%;z-index:40;pointer-events:none;font:900 min(17vw,92px)/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;opacity:0;white-space:nowrap;will-change:transform,opacity';
 document.body.appendChild(pfbCard);
 function pfbCardShow(txt, col, glow) { pfbCard.textContent = txt; pfbCard.style.color = col; pfbCard.style.textShadow = `0 0 18px ${glow}, 0 0 4px #000, 0 3px 0 rgba(0,0,0,.6)`; PFB.cardT = 0; }
-function pfbTone(f0, f1, dur, vol, type = 'sine', at = 0) { const A = typeof AC !== 'undefined' && AC; if (!A) return; try { const t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type;
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + dur + .05); } catch (e) {} }
 function pfbHurt(P, dmg) { const now = performance.now();
-  if (typeof sfxHurt === 'function') sfxHurt(Math.max(1, dmg)); /* the sound session's hurt set (06) */ else if (now - PFB.voiceT > 500) { PFB.voiceT = now; sfxSet('vo_hurt', .75, .96, 1.06); }
+  sfxHurt(Math.max(1, dmg)); /* her grunt: the sound session's hurt set (06, build 449; it throttles itself) */
   PFB.vig = Math.min(1, .55 + dmg * .12); shake = Math.max(shake, .1 + Math.min(.15, dmg * .04));
   try { hpEl.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 5px))' }, { transform: 'translateX(calc(-50% + 5px))' }, { transform: 'translateX(calc(-50% - 3px))' }, { transform: 'translateX(-50%)' }], { duration: 260 }); } catch (e) {}
   // where it came from: the shooter (bots / players say), else against the push the blow gave her
@@ -108,9 +105,9 @@ function pfbHurt(P, dmg) { const now = performance.now();
   else { fx = -(P.vel.x - PFB.pvx); fz = -(P.vel.z - PFB.pvz); if (Math.hypot(fx, fz) < 1) return; }
   camera.getWorldDirection(_hfxV); const cf = Math.atan2(_hfxV.x, _hfxV.z), hf = Math.atan2(fx, fz), ang = -(hf - cf);   /* 0 = in front (the top of the screen) */
   const A = PFB.arcs.reduce((a, b) => a.t < b.t ? a : b); A.t = 1; A.ang = ang; }
-function pfbDeath() { SLOW.t = .45; if (typeof sfxDown === 'function') sfxDown(); else { sfxSet('vo_down', .9, .97, 1.03); pfbTone(140, 45, .7, .3, 'sine'); } PFB.lowOn = false; pfbDim.style.opacity = .5; PFB.phase = 'ko'; pfbCardShow('K.O.', '#ffffff', 'rgba(255,30,60,.95)'); }
-function pfbRespawn(P) { pfbDim.style.opacity = 0; PFB.sndRG = typeof sfxReadyGo === 'function' && sfxReadyGo() > 0; /* the sound session's READY... GO (06): GO lands at HURTSND.goAt */
-  P.readyT = PFB.sndRG && typeof HURTSND !== 'undefined' ? HURTSND.goAt : .85; PFB.phase = 'ready'; PFB.readyAt = performance.now(); pfbCardShow('READY...', '#bff8ff', 'rgba(40,220,255,.9)'); if (!PFB.sndRG) sfxSet('vo_ready', .95, 1, 1); }
+function pfbDeath() { SLOW.t = .45; sfxDown(); /* the groan + the fall, stops the heartbeat (06) */ PFB.lowOn = false; pfbDim.style.opacity = .5; PFB.phase = 'ko'; pfbCardShow('K.O.', '#ffffff', 'rgba(255,30,60,.95)'); }
+function pfbRespawn(P) { pfbDim.style.opacity = 0; sfxReadyGo(); /* the READY... GO! sting (06): GO! lands on its hit at HURTSND.goAt */
+  P.readyT = HURTSND.goAt; PFB.phase = 'ready'; PFB.readyAt = performance.now(); pfbCardShow('READY...', '#bff8ff', 'rgba(40,220,255,.9)'); }
 function pfbTick(dt) { const P = player, now = performance.now();
   if (selecting) { if (PFB.phase) { PFB.phase = ''; pfbCard.style.opacity = 0; pfbDim.style.opacity = 0; } pfbVig.style.opacity = 0; pfbDesat.style.opacity = 0; PFB.seen = null; return; }
   const n = P.hitN || 0; if (PFB.seen == null) PFB.seen = n; const hp = P.hp ?? HP.max;
@@ -118,17 +115,15 @@ function pfbTick(dt) { const P = player, now = performance.now();
   const isDown = P.down > 0; if (isDown && !PFB.wasDown) pfbDeath(); if (!isDown && PFB.wasDown) pfbRespawn(P); PFB.wasDown = isDown;
   PFB.hp = hp; PFB.pvx = P.vel.x; PFB.pvz = P.vel.z;
   // READY... GO!
-  if (P.readyT > 0) { P.readyT -= dt; if (P.readyT <= 0 && PFB.phase === 'ready') { PFB.phase = 'go'; pfbCardShow('GO!', '#ffe14a', 'rgba(255,170,0,.95)'); if (!PFB.sndRG) { sfxSet('vo_go', 1, 1, 1);
-      pfbTone(523, 523, .35, .14, 'square'); pfbTone(659, 659, .35, .12, 'square', .07); pfbTone(784, 784, .5, .12, 'square', .14); } } }
+  if (P.readyT > 0) { P.readyT -= dt; if (P.readyT <= 0 && PFB.phase === 'ready') { PFB.phase = 'go'; pfbCardShow('GO!', '#ffe14a', 'rgba(255,170,0,.95)'); } }
   if (PFB.phase) { PFB.cardT += dt; const u = PFB.cardT, life = PFB.phase === 'go' ? .7 : PFB.phase === 'ko' ? 99 : 9, inK = Math.min(1, u / .12);
     const s = (PFB.phase === 'go' ? 1 + .6 * Math.max(0, .15 - u) * 6 : 1.35 - .35 * inK);
     pfbCard.style.opacity = Math.min(inK, Math.max(0, (life - u) / .25)); pfbCard.style.transform = `translate(-50%,-50%) scale(${s})`;
     if (PFB.phase === 'go' && u > life) { PFB.phase = ''; pfbCard.style.opacity = 0; } }
   // the vignette pulse, the arcs, LOW health (heartbeat + the colour drains + the edges breathe)
   const low = !isDown && hp > 0 && hp <= HP.max * .25; PFB.low = damp(PFB.low, low ? 1 : 0, 3, dt);
-  const hb = typeof sfxLowHp === 'function'; /* the sound session's heartbeat (06): on with k = closeness to death, off when she climbs out / goes down */
-  if (hb) { const k = clamp(1 - hp / (HP.max * .25), 0, 1); if (low && (!PFB.lowOn || Math.abs(k - (PFB.lowK ?? -1)) > .05)) { sfxLowHp(true, k); PFB.lowK = k; } if (!low && PFB.lowOn && !isDown) sfxLowHp(false); PFB.lowOn = low; }
-  if (low) { PFB.beatT -= dt; if (PFB.beatT <= 0) { PFB.beatT = .82; if (!hb) { pfbTone(70, 42, .16, .32); pfbTone(64, 40, .14, .22, 'sine', .2); } PFB.vig = Math.max(PFB.vig || 0, .38); } }
+  { /* the heartbeat (06 sfxLowHp): on with k = closeness to death, off when she climbs out; sfxDown stops it at the K.O. */ const k = clamp(1 - hp / (HP.max * .25), 0, 1); if (low && (!PFB.lowOn || Math.abs(k - (PFB.lowK ?? -1)) > .05)) { sfxLowHp(true, k); PFB.lowK = k; } if (!low && PFB.lowOn && !isDown) sfxLowHp(false); PFB.lowOn = low; }
+  if (low) { PFB.beatT -= dt; if (PFB.beatT <= 0) { PFB.beatT = .82; PFB.vig = Math.max(PFB.vig || 0, .38); } }
   PFB.vig = Math.max(0, (PFB.vig || 0) - dt * 2.2); pfbVig.style.opacity = Math.min(1, PFB.vig + PFB.low * (.18 + .1 * Math.sin(now / 130)) + (isDown ? .45 : 0));
   pfbDesat.style.opacity = (PFB.low * .75).toFixed(3);
   for (const A of PFB.arcs) { if (A.t <= 0) { if (A.el.style.opacity !== '0') A.el.style.opacity = 0; continue; } A.t = Math.max(0, A.t - dt * 1.3);
