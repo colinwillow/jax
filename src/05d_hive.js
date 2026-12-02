@@ -29,6 +29,8 @@ const HIVE = { hubHp: 24, cap: 2, cd: [4.5, 7.5], first: 2.5, open: .55, wake: 4
     { p: [16, 4.5, -38], gen: 1, out: 1.8 },        // W: on a ledge on a pillar (4.5 m)
   ] }],
   mem: {}, live: [] };
+// (build 575) the WALKER BASE in the sandbox: east of her start, its door facing her (west)
+HIVE.sectors.push({ id: 'sbw', sb: 2, kind: 'golem', style: 'walker', face: -Math.PI / 2, beacon: [44, 0, -16], hubs: [] });
 // the enemy kinds a hub can spawn: spawn(x, y, z, home) -> the enemy (or null while its model loads), alive(e)
 const HIVE_KINDS = {
   flyer: { spawn(x, y, z, home) { const F = spawnFlyer(x, z, home); if (!F) return null; F.root.position.set(x, y, z); F.vel.set(rand(-2, 2), 7, rand(-2, 2)); F.G.pos.copy(F.root.position); return F; },
@@ -132,11 +134,11 @@ function hiveSandbox(S) { const cur = CUR; CUR = null; const col = 0x8f8a80;
   addStatic(W[0] - 2.6, 1, W[2] + 2.2, 2, 2, 2, col); // a crate-step toward the ledge
   CUR = cur; }
 function hiveBuild(D) { const M = hiveMem(D.id), S = { D, M, hubs: [], c: new THREE.Vector3(...D.beacon), awake: true, t: 0 };
-  if (D.sb) hiveSandbox(D);
+  if (D.sb === 1) hiveSandbox(D);
   D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H);
     const dx = S.c.x - H.b0.x, dz = S.c.z - H.b0.z, l = Math.hypot(dx, dz) || 1; H.out = new THREE.Vector3(H.b0.x + dx / l * 1.9 * H.k, H.b0.y, H.b0.z + dz / l * 1.9 * H.k); }); /* (build 553) where a ground kind walks out */
-  if (!D.noBeacon && typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
-  HIVE.live.push(S); try { const seen = new Set(); for (const H of S.hubs) if (!seen.has(H.kind)) { seen.add(H.kind); warmObj(H.g); } } catch (e) {} // compile the hive's materials now, not on first sight
+  if (D.style === 'walker') hiveWalkerMake(S); else if (!D.noBeacon && typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
+  HIVE.live.push(S); if (S.hubs.length) try { const seen = new Set(); for (const H of S.hubs) if (!seen.has(H.kind)) { seen.add(H.kind); warmObj(H.g); } } catch (e) {} // compile the hive's materials now, not on first sight
   return S; }
 // ---- hits: a world point inside a live hub (its cylinder); the beacon adds its own
 function hiveAt(p, pad = 0) { for (const S of HIVE.live) { if (!S.awake) continue;
@@ -184,7 +186,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   H.emb.visible = H.st !== 'close'; H.emb.scale.setScalar(.25 + .75 * u); H.emb.rotation.y += dt * (1 + 5 * u); H.emb.position.y = 1.85 + (H.st === 'open' ? open * 1.3 : 0); }
 function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
-      if (D.sb) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
+      if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
   if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
@@ -372,7 +374,7 @@ function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
   if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 4; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-1.6, 1.6), S.c.y + 1.6, S.c.z + rand(-1.6, 1.6), 1 + k); }
   if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
 // the core goes: a FIRE EXPLOSION, the spindle and caps flung, the crystal drops to hang over the drum
-function coreBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; const c = S.c, mid = c.clone().setY(c.y + 3);
+function coreBlow(S) { if (S.style === 'walker') return walkerBlow(S); if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; const c = S.c, mid = c.clone().setY(c.y + 3);
   for (const m of S.core) { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); o.position.add(new THREE.Vector3(0, 0, 0)); scene.add(o); const d = new THREE.Vector3(rand(-1, 1), rand(.3, 1), rand(-1, 1)).normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(6, 11)).add(new THREE.Vector3(0, rand(3, 7), 0)), w: new THREE.Vector3(rand(-6, 6), rand(-4, 4), rand(-6, 6)), t: 0 }); }
   while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
@@ -460,15 +462,16 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R
   if (!hubs.length) return;
   let kind = 'flyer'; { let u = R(); for (const [kk, w] of HIVEW.kinds) { if ((u -= w) <= 0) { kind = kk; break; } } } /* (build 571) the BASE's kind: what its pipe spawns */
   for (const h of hubs) h.kind = kind; /* its generators wear its colour */
+  if (kind === 'golem') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'walker', face: Math.floor(R() * 4) * Math.PI / 2, beacon: [bx, 0, bz], hubs: [], chunk: 1 }); return; } /* (build 575) walkers come from a WALKER BASE: no generators */
   const S = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, beacon: [bx, 0, bz], hubs, chunk: 1 }); ch.hive = S; }
 function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
   for (const H of S.hubs) { scene.remove(H.g); const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
-  for (const b of [S.col, S.colBase]) { const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
+  for (const b of [S.col, S.colBase, S.doorCol, ...(S.cols || [])]) { if (!b) continue; const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
   if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }
 function hiveNear() { let best = null, bd = 1e9; for (const S of HIVE.live) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } } return best; }
 
 // (build 568) THE CORE'S HP: a bar under the power readout while an exposed core is within 30 m -- so every hit visibly lands
-function hiveCoreBar(S) { let el = HIVE.coreEl; const show = S.bst === 'exposed' && S.c.distanceTo(player.pos) < 30;
+function hiveCoreBar(S) { let el = HIVE.coreEl; const show = (S.bst === 'exposed' || (S.style === 'walker' && !S.blown && S.door > .3)) && S.c.distanceTo(player.pos) < 30;
   if (!el) { if (!show) return; el = HIVE.coreEl = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:21;pointer-events:none;text-align:center;font:800 11px/1 system-ui,sans-serif;letter-spacing:.2em;color:#9ffcf0;text-shadow:0 0 6px #20e0c8,0 1px 2px #000';
     el.innerHTML = 'POWER CORE<div style="margin-top:4px;width:180px;height:8px;border-radius:4px;background:rgba(0,0,0,.55);box-shadow:0 0 6px #20e0c8;overflow:hidden"><div style="height:100%;width:100%;background:linear-gradient(90deg,#ff3ab0,#36f4ff);transition:width .12s"></div></div>'; document.body.appendChild(el); }
   if (show) HIVE.coreBarS = S; else if (HIVE.coreBarS !== S) return; else HIVE.coreBarS = null;
@@ -478,9 +481,10 @@ function hiveCoreBar(S) { let el = HIVE.coreEl; const show = S.bst === 'exposed'
 // the enemies... a TUBE that spits them out, think Mario with the pipes"): while the base stands and she is within HIVE.wake, its PIPE builds the next one
 // (the neon climbs), the IRIS opens with a flash and the enemy POPS UP out of the mouth with a puff + sparks and flies / drops off -- shielded or not.
 // At most HIVE.baseCap of its own alive. Its kind is the sector's (D.kind). Only the host's bases spawn online. Destroyed = it never spawns again.
-HIVE.baseCap = 4; HIVE.baseCd = [3.5, 6];
+HIVE.baseCap = 4; HIVE.baseCd = [2.2, 3.4]; /* (build 575) the build time of a replacement */
+HIVE.roster = { flyer: 3, wasp: 4, golem: 3 }; /* (build 575, docs/HIVES.md) the ROSTER CAP: a base keeps this many of its own alive -- kill one, it sends another; only killing the base ends it */
 function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'flyer']; if (!K) return; let open = 0; S.spT += dt;
-  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (K.mine(S.home) < HIVE.baseCap) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); flyBeep(S.mouth, 520, .12); } else S.cd = 1; } } }
+  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (K.mine(S.home) < (HIVE.roster[S.D.kind] || HIVE.baseCap)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); flyBeep(S.mouth, 520, .12); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
     if (S.spT >= .55) { const out = S.c.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).setY(0).normalize().multiplyScalar(4.3)); /* a walker lands beside the drum */
       const e = netGuest() ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) });
@@ -490,3 +494,95 @@ function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'fl
       sfxSet('pop', .55, .9, 1.1); sfxSet('whoosh', .35, 1.2, 1.4); if (S.c.distanceTo(P.pos) < 25) shake = Math.max(shake, .08); } }
   else if (S.sp === 'close') { open = 1 - Math.min(1, S.spT / .6); if (S.spT > .6) S.sp = 'idle'; }
   for (const h of S.iris) h.rotation.x = -open * 1.25; }
+// ================================================================ THE WALKER BASE (build 575; docs/HIVES.md, his: "an armoured shell with a DOOR. The door
+// opens, a walker steps out, the door shuts. The shell can't be hurt. While the door is open you can see a PLASMA CORE at the back: throw a grenade in,
+// or put enough shots / rockets inside, and it blows. Timing the door is the skill. No generators needed.") Stand-in (painted metal + the kind's neon;
+// his model can replace the shell later -- the logic reads only the local boxes in HWB):
+//  * THE SHELL: a bunker HWB.w x HWB.d x HWB.h -- floor, back + side walls, a roof with armour plates and a neon edge, a front wall with a doorway framed
+//    in neon; real wall colliders (it sits square to the world: its turn is a multiple of 90 degrees). Shots on it RICOCHET (sparks, a whine): no damage.
+//  * THE DOOR: two halves that slide into the walls. CYCLE: shut HWB.shut s -> the TELL (HWB.tell s: the two amber lights over the door blink fast,
+//    a hiss) -> it opens -> HWB.open s open (a walker steps out of the dark if the roster has room) -> it shuts.
+//  * THE PLASMA CORE at the back: a plasma column in a glass shell, two turning rings, a cage -- seen only through the doorway. A hit that lands INSIDE
+//    the chamber (bullets / melee through the open door) damages it; a BLAST inside the chamber (a grenade thrown or stuck in there, a rocket through the
+//    door) takes HWB.blast -- that is a grenade's kill; a blast at the doorway takes half. HP HIVE.coreHp; the core bar shows while it is in reach.
+//  * DEAD: a big fire explosion inside, the door + roof flung, the walls left dark and burning, a big burst of power; no more walkers, ever (sector memory).
+const HWB = { w: 5.2, d: 4.6, h: 3.6, t: .35, dw: 2.1, dh: 2.6, shut: [4, 6], tell: 1.1, open: 1.9, slide: .45, blast: 14, door: 7 };
+const HWG = { box: new THREE.BoxGeometry(1, 1, 1), col: new THREE.CylinderGeometry(.42, .42, 1.8, 12, 1, true).translate(0, .9, 0), colBase: new THREE.CylinderGeometry(.6, .75, .4, 10).translate(0, .2, 0),
+  colRing: new THREE.TorusGeometry(.52, .05, 5, 18).rotateX(Math.PI / 2), shell: new THREE.CylinderGeometry(.58, .58, 1.8, 12, 1, true).translate(0, .9, 0) };
+function hiveWalkerMake(S) { const R = S.root = new THREE.Group(), B = new THREE.Group(), c = S.c, KV = HVK[S.D.kind] || HVK.golem; S.KV = KV; scene.add(R); R.add(B); S.bg = B;
+  const face = Math.round((S.D.face || 0) / (Math.PI / 2)) * Math.PI / 2; S.face = face; B.position.copy(c); B.rotation.y = face; S.style = 'walker';
+  const { w, d, h, t, dw, dh } = HWB, box = (sx, sy, sz, x, y, z, mat, par = B, sh = true) => { const m = new THREE.Mesh(HWG.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; par.add(m); return m; };
+  S.walls = [box(w, .2, d, 0, .1, 0, HVM.metal), box(w, h, t, 0, h / 2, -d / 2 + t / 2, HVM.metal), box(t, h, d, -w / 2 + t / 2, h / 2, 0, HVM.metal), box(t, h, d, w / 2 - t / 2, h / 2, 0, HVM.metal),
+    box((w - dw) / 2, h, t, -(dw / 2 + (w - dw) / 4), h / 2, d / 2 - t / 2, HVM.trim), box((w - dw) / 2, h, t, dw / 2 + (w - dw) / 4, h / 2, d / 2 - t / 2, HVM.trim), box(dw, h - dh, t, 0, dh + (h - dh) / 2, d / 2 - t / 2, HVM.trim)];
+  S.roof = new THREE.Group(); B.add(S.roof); box(w + .5, .4, d + .5, 0, h + .2, 0, HVM.trim, S.roof); box(w * .45, .3, d + .3, -w * .22, h + .5, 0, HVM.metal, S.roof).rotation.z = .12; box(w * .45, .3, d + .3, w * .22, h + .5, 0, HVM.metal, S.roof).rotation.z = -.12;
+  S.neon = [box(w + .55, .08, .08, 0, h + .02, d / 2 + .26, KV.neon, S.roof, false), box(.1, dh + .1, .1, -dw / 2 - .05, dh / 2, d / 2 + .02, KV.neon, B, false), box(.1, dh + .1, .1, dw / 2 + .05, dh / 2, d / 2 + .02, KV.neon, B, false), box(dw + .2, .1, .1, 0, dh + .05, d / 2 + .02, KV.neon, B, false)];
+  for (const sx of [-1, 1]) for (const z of [-1.2, 0, 1.2]) S.walls.push(box(.16, h * .85, .3, sx * (w / 2 + .08), h * .45, z, HVM.trim)); // armour ribs
+  S.lamps = [box(.32, .22, .22, -dw / 2 - .35, dh + .35, d / 2 + .05, HVM.dead, B, false), box(.32, .22, .22, dw / 2 + .35, dh + .35, d / 2 + .05, HVM.dead, B, false)];
+  S.doors = [box(dw / 2, dh, .2, -dw / 4, dh / 2, d / 2 - t / 2, HVM.metal), box(dw / 2, dh, .2, dw / 4, dh / 2, d / 2 - t / 2, HVM.metal)];
+  for (const D2 of S.doors) box(.06, dh * .8, .22, 0, 0, 0, KV.neon, D2, false).scale.set(.06 / (dw / 2), .8, 1.1); // a neon seam down each half
+  // the PLASMA CORE at the back
+  S.coreG = new THREE.Group(); S.coreG.position.set(0, .2, -d / 2 + 1.0); B.add(S.coreG); const cm = (geo, mat, y = 0, sh = false) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = sh; S.coreG.add(m); return m; };
+  cm(HWG.colBase, HVM.trim, 0, true); S.plasma = cm(HWG.col, KV.neon, .4); cm(HWG.shell, KV.glassM, .4); S.coreRings = [cm(HWG.colRing, HVM.trim, .9), cm(HWG.colRing, HVM.trim, 1.5)]; cm(HWG.colBase, HVM.trim, 2.1, true).scale.set(.8, .6, .8);
+  // colliders: the walls (square to the world), the door while shut
+  const lb = (x0, y0, z0, x1, y1, z1) => { const a = new THREE.Vector3(x0, y0, z0).applyAxisAngle(_hY, face).add(c), b = new THREE.Vector3(x1, y1, z1).applyAxisAngle(_hY, face).add(c);
+    return { min: a.clone().min(b), max: a.clone().max(b) }; };
+  S.cols = [lb(-w / 2, 0, -d / 2, w / 2, h + .4, -d / 2 + t), lb(-w / 2, 0, -d / 2, -w / 2 + t, h + .4, d / 2), lb(w / 2 - t, 0, -d / 2, w / 2, h + .4, d / 2), lb(-w / 2, 0, d / 2 - t, -dw / 2, h + .4, d / 2), lb(dw / 2, 0, d / 2 - t, w / 2, h + .4, d / 2),
+    lb(-dw / 2, dh, d / 2 - t, dw / 2, h + .4, d / 2), lb(-w / 2, h, -d / 2, w / 2, h + .4, d / 2)]; for (const b of S.cols) STATIC.push(b);
+  S.doorCol = lb(-dw / 2, 0, d / 2 - t, dw / 2, dh, d / 2); STATIC.push(S.doorCol); S.col = null; S.colBase = null;
+  S.home = Object.assign([c.x, c.z], { hive: true }); S.door = 0; S.wst = 'shut'; S.wt = rand(1.5, 3); S.coreHp = HIVE.coreHp; S.bst = S.M.open ? 'open' : 'walker';
+  S.B = { beacon: true, S, i: -1, alive: !S.M.open, hurt: (dmg, p) => walkerHurt(S, dmg, p) };
+  S.beaconAt = (p, pad) => { if (S.blown) return null; const q = walkerLocal(S, p); const ins = Math.abs(q.x) < w / 2 + pad && q.y > -pad && q.y < h + .6 + pad && Math.abs(q.z) < d / 2 + pad; if (!ins) return null;
+    if (walkerInDoor(q) && S.door > .55) return null; /* the open doorway: let it through, into the chamber */ return S.B; };
+  S.beaconBlast = (p, R) => walkerBlast(S, p, R);
+  S.tick = dt => walkerTick(S, dt);
+  try { const m0 = S.lamps[0].material; S.lamps[0].material = HVK.wasp.neon; warmObj(R); S.lamps[0].material = m0; } catch (e) {}
+  if (S.M.open) walkerWreck(S, true); }
+const _hY0 = new THREE.Vector3();
+function walkerLocal(S, p) { return _hY0.subVectors(p, S.c).applyAxisAngle(_hY, -S.face); }
+function walkerInDoor(q) { return Math.abs(q.x) < HWB.dw / 2 && q.y < HWB.dh && q.z > HWB.d / 2 - HWB.t - .05; }
+function walkerInside(q, m = 0) { const { w, d, h, t } = HWB; return Math.abs(q.x) < w / 2 - t + m && q.y > -m && q.y < h + m && q.z > -d / 2 + t - m && q.z < d / 2 - t + m; }
+function walkerHurt(S, dmg, p) { if (S.blown) return; const q = walkerLocal(S, p).clone();
+  if (walkerInside(q, .05) && S.door > .3) { // INSIDE the chamber through the open door: the core takes it
+    S.coreFlash = .1; S.gemJolt = .18; for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.25, .45), rand(.3, .5), 8 + (k % 4), S.KV.rgb, { drag: 2.5 });
+    sfxSet('imp_metal', .45, .8, 1); sfxSet('clang', .25, 1.2, 1.4); if (NET.coop && netCoopHive(S.B, dmg, p)) return; /* ONLINE CO-OP: the host's core (11_net) */
+    S.coreHp -= dmg; if (S.coreHp <= 0 && S.B.alive) hubDie(S.B); return; }
+  // the SHELL: it ricochets
+  const n = new THREE.Vector3(q.x / (HWB.w / 2), (q.y - HWB.h / 2) / HWB.h, q.z / (HWB.d / 2)).applyAxisAngle(_hY, S.face).normalize();
+  for (let k = 0; k < 5; k++) spark(p, n.clone().multiplyScalar(rand(3, 7)).add(new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(.15, .3), rand(.2, .35), k % 4, [2.6, 2.4, 2], { drag: 3 });
+  if (!sfxSet('bh_rico', .45, .9, 1.15)) sfxSet('ping', .3, 1.3, 1.6); S.pingT = .1; }
+function walkerBlast(S, p, R) { if (S.blown) return; const q = walkerLocal(S, p).clone();
+  if (walkerInside(q, .2)) { walkerHurt(S, HWB.blast, S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.2)); return; } /* a grenade / rocket INSIDE: the core takes the blast */
+  if (S.door > .3 && Math.hypot(q.x, q.y - 1, q.z - HWB.d / 2) < R + .6) { walkerHurt(S, HWB.blast / 2, S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.2)); return; } /* at the open doorway */
+  sfxSet('bh_rico', .4, .7, .9); }
+function walkerTick(S, dt) { if (S.blown) { if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 5; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-2, 2), S.c.y + .4, S.c.z + rand(-2, 2), 1 + k); } return; }
+  const P = player, near = P.pos.distanceTo(S.c) < HIVE.wake && !P.down; S.wt -= dt; if (S.pingT > 0) S.pingT -= dt;
+  if (S.wst === 'shut') { S.door = Math.max(0, S.door - dt / HWB.slide); if (S.wt <= 0 && near) { S.wst = 'tell'; S.wt = HWB.tell; sfxSet('whoosh', .35, .45, .55); flyBeep(S.c, 880, .12); } }
+  else if (S.wst === 'tell') { const on = (S.wt * 8) % 1 < .5; for (const l of S.lamps) l.material = on ? HVK.wasp.neon : HVM.dead; if (on !== S.lampOn) { S.lampOn = on; if (on) flyBeep(S.c, 1150, .07); }
+    if (S.wt <= 0) { S.wst = 'open'; S.wt = HWB.open; S.walked = false; const i = STATIC.indexOf(S.doorCol); if (i >= 0) STATIC.splice(i, 1); sfxSet('whoosh', .45, .7, .8); sfxSet('imp_metal', .3, .5, .6);
+      for (let q = 0; q < 8; q++) puff(new THREE.Vector3(0, .3, HWB.d / 2).applyAxisAngle(_hY, S.face).add(S.c), new THREE.Vector3(rand(-2, 2), rand(0, 1), rand(1, 3)).applyAxisAngle(_hY, S.face), rand(.5, .9), .3, 1.4, 0xd8d4e0, 0x8a8494, false, .6, 2); } }
+  else if (S.wst === 'open') { S.door = Math.min(1, S.door + dt / HWB.slide); for (const l of S.lamps) l.material = HVK.wasp.neon;
+    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && K.mine(S.home) < (HIVE.roster[S.D.kind] || 3)) walkerOut(S); }
+    if (S.wt <= 0) { S.wst = 'shut'; S.wt = rand(...HWB.shut); if (STATIC.indexOf(S.doorCol) < 0) STATIC.push(S.doorCol); for (const l of S.lamps) l.material = HVM.dead; sfxSet('imp_metal', .45, .45, .55); sfxSet('clang', .3, .5, .6); } }
+  // the door halves slide into the walls; the core pulses, its rings turn; a hit flashes it
+  const o = S.door * HWB.dw / 2; S.doors[0].position.x = -HWB.dw / 4 - o; S.doors[1].position.x = HWB.dw / 4 + o;
+  S.coreRings[0].rotation.y += dt * 2; S.coreRings[1].rotation.y -= dt * 3; S.plasma.scale.set(1 + .1 * Math.sin(S.t * 9), 1, 1 + .1 * Math.sin(S.t * 9));
+  if (S.coreFlash > 0) S.coreFlash -= dt; S.plasma.material = S.coreFlash > 0 ? HVM.flash : S.KV.neon; S.gemJolt = Math.max(0, (S.gemJolt || 0) - dt); S.coreG.position.x = rand(-1, 1) * S.gemJolt * .5;
+  if (S.door > .3 && Math.random() < .3) { S.plasma.getWorldPosition(_hv); spark(_hv.clone().add(new THREE.Vector3(rand(-.3, .3), rand(.2, 1.4), rand(-.3, .3))), new THREE.Vector3(0, rand(.5, 1.5), 0), rand(.4, .7), rand(.2, .35), 4 + Math.floor(rand(0, 4)), S.KV.rgb, { drag: .5 }); }
+  hiveCoreBar(S); }
+// a walker steps out of the chamber, through the door
+function walkerOut(S) { const fw = new THREE.Vector3(0, 0, 1).applyAxisAngle(_hY, S.face), p = S.c.clone().addScaledVector(fw, HWB.d / 2 - 1.3);
+  const G = addGolem(p.x, p.z, 0); if (!G) return; G.hiveHome = S.home; G.pos.set(p.x, S.c.y + .2, p.z); G.vel.copy(fw).multiplyScalar(4.5); G.yaw = Math.atan2(fw.x, fw.z);
+  for (let q = 0; q < 10; q++) spark(p.clone().setY(S.c.y + 1), fw.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1))), rand(.3, .5), rand(.25, .4), 8 + (q % 4), S.KV.rgb, { drag: 2.5 }); sfxSet('pop', .4, .7, .8); }
+function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; S.bst = 'open'; const mid = S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.4);
+  explode(mid, 4.5, 1.8, .4, false, 'boom', 'robot'); setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1))), 3.2, 1.3, .3, false), 240); setTimeout(() => explode(mid.clone().setY(S.c.y + HWB.h), 3, 1.1, .3, false), 520);
+  const fling = (m, k = 1) => { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); m.getWorldScale(o.scale); scene.add(o); m.visible = false; const dd = o.position.clone().sub(mid); dd.y = Math.max(dd.y, 0) + .6; dd.normalize();
+    robotBits.push({ o, v: dd.multiplyScalar(rand(6, 11) * k).add(new THREE.Vector3(0, rand(4, 8), 0)), w: new THREE.Vector3(rand(-5, 5), rand(-4, 4), rand(-5, 5)), t: 0 }); };
+  for (const m of S.doors) fling(m, 1.2); for (const m of [...S.roof.children]) fling(m, .8); for (const m of S.neon) m.visible = false; S.coreG.visible = false;
+  while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
+  for (let q = 0; q < 40; q++) fireEmit(mid.x + rand(-1.8, 1.8), S.c.y + rand(.3, 3), mid.z + rand(-1.8, 1.8), rand(1.4, 2.2));
+  for (let q = 0; q < 28; q++) spawnDebris(mid.x, mid.y + rand(0, 2), mid.z, rand(-8, 8), rand(3, 10), rand(-8, 8), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10);
+  for (let q = 0; q < 36; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : S.KV.rgb, { drag: 1.5, rise: -5 });
+  flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9);
+  powerBurst(mid, HIVE.power.crystal); hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); walkerWreck(S, false); S.fireT = 5; }
+function walkerWreck(S, quiet) { S.blown = true; S.B.alive = false; for (const w of S.walls) w.material = HVM.wreck; for (const m of S.neon) m.visible = false; for (const l of S.lamps) l.material = HVM.dead; S.coreG.visible = false;
+  if (quiet) { S.roof.visible = false; for (const m of S.doors) m.visible = false; } for (const b of [S.doorCol, S.cols[S.cols.length - 1], S.cols[S.cols.length - 2]]) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } hiveCoreBar(S); }

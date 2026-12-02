@@ -20,6 +20,14 @@ Every enemy kind gets its OWN style of base, with its own way to kill it.
    it, shoot the blocks out, and the generator is underneath; destroy it.
 5. **Generator-shielded base** (built, 574): a spawn pipe with a ring shield, one ring per generator.
 
+## Built
+- **Roster cap** (build 575): `HIVE.roster = { flyer: 3, wasp: 4, golem: 3 }` -- a base keeps that many of its own alive, replacing each kill after
+  a short build (2-3.5 s, the visible pop-out); endless while it stands, never again once it dies.
+- **WALKER base** (build 575): `?sb=hive` east of her start; in the world every walker-kind sector gets one (no generators). Door cycle: shut 4-6 s ->
+  the tell (amber lamps blink + a hiss, 1.1 s) -> open 1.9 s (a walker steps out if the roster has room) -> shut. The shell ricochets everything; a hit
+  INSIDE the chamber (through the open door) or a blast inside (grenade / rocket, even after the door shuts on it) hurts the plasma core: a grenade
+  inside kills it (14), a blast at the open doorway takes half. Then a big fire explosion, the door + roof flung, no more walkers.
+
 ## Build order
 1. Roster cap for all bases (replace on death).
 2. WALKER base (door + core).
