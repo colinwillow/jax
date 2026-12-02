@@ -133,7 +133,7 @@ function smearSample(m, dt) { const rec = RECS[charId]; if (!rec || !model) retu
 // `ok` and the hit falls back to the shaped flare / smear ribbon above. HIT = every impact (+ a small one on a whiff); SWIPE = along the strike at
 // the strike pose, all three attacks (the KICK / PUNCH / FLIP rows of a sheet: `row0` per attack when `perAtk` -- see SMSHEET).
 const SMSHEET = { hit: { url: './images/fx/smash_hit.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 2.2, add: true },
-  swipe: { url: './images/fx/smash_swipe.webp', cols: 4, rows: 3, frames: 4, fps: 24, size: 2.6, add: true, perAtk: true } };
+  swipe: { url: './images/fx/smash_swipe.webp', cols: 4, rows: 4, frames: 16, fps: 40, size: 2.6, add: true, perAtk: false } }; /* (517+) HIS sheets: the swipe is ONE 16-frame sequence (4x4) for all three attacks */
 const smCards = [];
 { const vs = 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
   const fs = 'uniform sampler2D uMap; uniform vec2 uGrid; uniform float uFrame, uA; varying vec2 vU; void main() { float c = mod(uFrame, uGrid.x), r = floor(uFrame / uGrid.x); vec4 t = texture2D(uMap, vec2((c + vU.x) / uGrid.x, 1. - (r + 1. - vU.y) / uGrid.y)); gl_FragColor = vec4(t.rgb * uA, t.a * uA); }';
