@@ -299,6 +299,7 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
     flat: gritFlat(new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15, emissive: new THREE.Color(.05, .02, .09) })), // node asphalt: no markings (build 427: gritty, in world metres)
     para: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0xc4bcd4, roughness: .85, side: THREE.DoubleSide }), paraLow: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0x6a6280, roughness: .95, side: THREE.DoubleSide }),
     zebra: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 1.6, 2), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    edge: new THREE.MeshBasicMaterial({ color: new THREE.Color(.32, 2.4, 3.5), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), dash: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, .45, 2.4), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), /* (build 495) the road markings carried through the kit pieces */
     post: new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: .4, metalness: .7 }),
     tubeP: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), tubeC: new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 3), toneMapped: false }),
     glow: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
@@ -373,6 +374,15 @@ function kitCorner(acc, X, Z, m) {
   const road = new THREE.Shape(); road.absarc(cx, cz, R2, Math.PI, Math.PI * 1.5, false); road.absarc(cx, cz, R1, Math.PI * 1.5, Math.PI, true); flat(road, GRID.y, 'flat', 6);
   const out = new THREE.Shape(); out.moveTo(-H, -H); out.lineTo(H, -H); out.lineTo(H, cz - R2); out.absarc(cx, cz, R2, Math.PI * 1.5, Math.PI, true); out.lineTo(-H, H); out.lineTo(-H, -H); flat(out, SW.h, 'walk', sd * 2);
   const ins = new THREE.Shape(); ins.moveTo(cx, cz); ins.lineTo(cx - R1, cz); ins.absarc(cx, cz, R1, Math.PI, Math.PI * 1.5, false); ins.lineTo(cx, cz); flat(ins, SW.h, 'walk', sd * 2);
+  // (build 495, his: "the road just got covered up with some random cement patch"): the curve was bare asphalt -- the street's neon EDGE lines and
+  // its magenta centre DASH stopped dead where it began, so it read as a slab laid over the road. Now they run on round the curve.
+  const arcStrip = (k, R0, w, a0, a1, segs) => { const P = []; for (let q = 0; q < segs; q++) { const b0 = a0 + (a1 - a0) * q / segs, b1 = a0 + (a1 - a0) * (q + 1) / segs, ri = R0 - w / 2, ro = R0 + w / 2;
+      const v = (r, b) => [cx + Math.cos(b) * r, GRID.y + .006, cz + Math.sin(b) * r]; const A = v(ri, b0), B = v(ro, b0), C = v(ro, b1), D = v(ri, b1); P.push(...A, ...C, ...B, ...A, ...D, ...C); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) for (let j = 0; j < 3; j++) { const t = a[i + 3 + j]; a[i + 3 + j] = a[i + 6 + j]; a[i + 6 + j] = t; } g.computeVertexNormals(); }
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); put(g, k); };
+  arcStrip('edge', R1 + .35, .1, Math.PI, Math.PI * 1.5, 16); arcStrip('edge', R2 - .35, .1, Math.PI, Math.PI * 1.5, 20);
+  { const Rm = (R1 + R2) / 2, L = Rm * Math.PI / 2, per = 3, on = .55 * per; for (let d = .6; d + on <= L - .2; d += per) arcStrip('dash', Rm, .09, Math.PI + d / Rm, Math.PI + (d + on) / Rm, 4); }
   for (const [R0, face] of [[R2, -1], [R1, 1]]) for (let q = 0; q < 12; q++) { const a0 = Math.PI + q / 12 * Math.PI / 2, a1 = Math.PI + (q + 1) / 12 * Math.PI / 2;
     const x0 = cx + Math.cos(a0) * R0, z0 = cz + Math.sin(a0) * R0, x1 = cx + Math.cos(a1) * R0, z1 = cz + Math.sin(a1) * R0, L = Math.hypot(x1 - x0, z1 - z0), am = (a0 + a1) / 2;
     const nx = Math.cos(am) * face, nz = Math.sin(am) * face; // the face looks at the road
@@ -390,10 +400,14 @@ function kitNode(acc, X, Z, m) { // m = { N, S, E, W } arms
       if (a < 2 && road(a + 1, b)) kitKerb(acc, xb, za, xb, zb, [1, 0]); if (a > 0 && road(a - 1, b)) kitKerb(acc, xa, za, xa, zb, [-1, 0]);
       if (b < 2 && road(a, b + 1)) kitKerb(acc, xa, zb, xb, zb, [0, 1]); if (b > 0 && road(a, b - 1)) kitKerb(acc, xa, za, xb, za, [0, -1]); } }
   const n = (m.N ? 1 : 0) + (m.S ? 1 : 0) + (m.E ? 1 : 0) + (m.W ? 1 : 0);
+  if (n === 2 && ((m.N && m.S) || (m.E && m.W))) { const ys = y + .006; // (build 495) a STRAIGHT node carries the street's edge lines + dash straight through
+    if (m.N) { for (const s2 of [-1, 1]) kitQuad(acc, 'edge', X + s2 * (r - .35) - .05, Z - H, X + s2 * (r - .35) + .05, Z + H, ys); for (let d = -H; d + 1.65 <= H; d += 3) kitQuad(acc, 'dash', X - .045, Z + d, X + .045, Z + d + 1.65, ys); }
+    else { for (const s2 of [-1, 1]) kitQuad(acc, 'edge', X - H, Z + s2 * (r - .35) - .05, X + H, Z + s2 * (r - .35) + .05, ys); for (let d = -H; d + 1.65 <= H; d += 3) kitQuad(acc, 'dash', X + d, Z - .045, X + d + 1.65, Z + .045, ys); } }
   if (n >= 3) { // CROSSWALKS: stripes across every arm, just outside the centre square
     const stripe = (cx, cz, along) => { for (let q = -2; q <= 2; q++) { const o = q * .9; along === 'x' ? kitQuad(acc, 'zebra', cx + o - .25, cz - .7, cx + o + .25, cz + .7, y + .006) : kitQuad(acc, 'zebra', cx - .7, cz + o - .25, cx + .7, cz + o + .25, y + .006); } };
     if (m.N) stripe(X, Z + r + .9, 'x'); if (m.S) stripe(X, Z - r - .9, 'x'); if (m.E) stripe(X + r + .9, Z, 'z'); if (m.W) stripe(X - r - .9, Z, 'z'); }
   return ['', 'CAP', n === 2 && ((m.N && m.S) || (m.E && m.W)) ? 'STRAIGHT' : 'CORNER', 'TEE', 'CROSS'][n]; }
+setTimeout(() => { if (window.JAX) window.JAX.streetKit = { kitNode, streetMeshes, GRID }; }, 0); // (debug) build a kit piece headless
 // HIGHWAYS (build 166, his: "the topology changes and the streets follow -- ramps and highways"). Some east-west grid ROWS are SKYWAYS: their
 // segments rise HW.h m on pillars and pass OVER the north-south streets. A run of skyway segments RAMPS up from grade at its first segment and
 // down at its last (a lone segment stays at grade); the deck crosses each node on a bridge square. Under a skyway the ground node has no east /
