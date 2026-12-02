@@ -75,5 +75,12 @@ on the ground or a square: one hub could be up on a building, one down on the gr
 - **Stand-ins (his models replace them):** the hub (octagon base, body, neon bands, fins, collar, 4-petal iris), the beacon (drum, housing,
   6 armour panels, crown + status segments, spire, 4 cable bundles), the crystal (the core gem shape, scaled), the conduit cable + pylons,
   the sandbox's tower / platform / ledge. Swap points: `hubMake`, `hiveBeaconMake`, `HVB.gem`, `conduitMake`.
-- **Next:** new enemy kinds (ground walkers) as `HIVE_KINDS` entries; sectors placed by the world generator on real roofs; save `HIVE.mem`;
+- **In the world (build 553):** his: "in the procedural world the enemies are ENDLESS... enemies come from HIVES; once destroyed, the enemies it was
+  making don't come anymore." Nothing respawns on a timer now (`HIVE.endless = false`); a chunk's killed golems are remembered (`HIVE.gone`); ~38% of
+  generated chunks get a sector (beacon on clear ground, 1-4 hubs on roofs / platforms / the street; kinds flyer / wasp / golem), its state kept by
+  chunk id across unload / reload. Online: the same seeded roll on every phone, the host's hubs spawn.
+- **Planned (his words, Dec 2):** the beacon becomes a spinning CENTRIFUGE (nested articulated rings = a force shield, bullets whizz off; it opens when
+  the hubs are dead, shoot the core, a fire explosion, take the crystal); hives as little cyberpunk mini-factory tubes, one kind per enemy; enemies
+  leaning to the pink flyers (flyer shooters / bombers, walker bombers / shooters). LATER: four-legged SPIDERS that walk up walls.
+- **Next:** new enemy kinds as `HIVE_KINDS` entries; save `HIVE.mem` across sessions;
   what the crystal buys (his call).

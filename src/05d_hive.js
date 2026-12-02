@@ -33,6 +33,9 @@ const HIVE = { hubHp: 24, cap: 2, cd: [4.5, 7.5], first: 2.5, open: .55, wake: 4
 const HIVE_KINDS = {
   flyer: { spawn(x, y, z, home) { const F = spawnFlyer(x, z, home); if (!F) return null; F.root.position.set(x, y, z); F.vel.set(rand(-2, 2), 7, rand(-2, 2)); F.G.pos.copy(F.root.position); return F; },
     mine: (home) => flyers.filter(f => f.alive && f.home === home).length },
+  // (build 553) GOLEMS (ground) from a hive in the world: walked out of its foot toward the beacon side, then they hunt her like any golem
+  golem: { cap: 2, ground: 1, spawn(x, y, z, home, H) { const o = H ? H.out : null, gx = o ? o.x : x, gz = o ? o.z : z; const G = addGolem(gx, gz, 1.2); if (!G) return null; G.hiveHome = home; return G; },
+    mine: (home) => golems.filter(g => g.alive && g.hiveHome === home).length },
   // (build 328) WASPS from a hive (the cube): launched out of its mouth, they keep the hive as home (they circle back to it when she is out of sight)
   wasp: { cap: 3, spawn(x, y, z, home, H) { if (!WASPGLB) { if (!HIVE.wLoad) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } return null; }
       const W = spawnWasp(x, z, home); if (!W) return null; W.root.position.set(x, y, z); W.homeW = H ? H.b0.clone() : new THREE.Vector3(x, y, z); W.lastOk = W.root.position.clone();
@@ -105,7 +108,8 @@ function hiveSandbox(S) { const cur = CUR; CUR = null; const col = 0x8f8a80;
   CUR = cur; }
 function hiveBuild(D) { const M = hiveMem(D.id), S = { D, M, hubs: [], c: new THREE.Vector3(...D.beacon), awake: true, t: 0 };
   if (D.sb) hiveSandbox(D);
-  D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H); });
+  D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H);
+    const dx = S.c.x - H.b0.x, dz = S.c.z - H.b0.z, l = Math.hypot(dx, dz) || 1; H.out = new THREE.Vector3(H.b0.x + dx / l * 1.9 * H.k, H.b0.y, H.b0.z + dz / l * 1.9 * H.k); }); /* (build 553) where a ground kind walks out */
   if (!D.noBeacon && typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
   HIVE.live.push(S); try { warmObj(S.hubs[0].g); } catch (e) {} // compile the hive's materials now, not on first sight
   return S; }
@@ -153,9 +157,9 @@ function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, info: () => HIVE.live.map(S => ({ id: S.D.id, awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
-    kill: i => { const H = HIVE.live[0]?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = HIVE.live[0]?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
-    tp: w => { const S = HIVE.live[0]; if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
+    kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
+    tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
   for (const S of HIVE.live) { const d = Math.hypot(P.pos.x - S.c.x, P.pos.z - S.c.z); S.awake = d < HIVE.sleep; if (S.root) S.root.visible = S.awake; for (const H of S.hubs) H.g.visible = S.awake;
     if (!S.awake) continue; S.t += dt;
@@ -207,7 +211,7 @@ function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE
   // the big wires: four heavy cable bundles arching off the crown down into the ground
   for (let k = 0; k < 4; k++) { const a = (k + .5) / 4 * Math.PI * 2, s = Math.sin(a), co = Math.cos(a);
     const cv = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 2.3, 7.3, co * 2.3), new THREE.Vector3(s * 4.6, 6.4, co * 4.6), new THREE.Vector3(s * 6.2, 2.4, co * 6.2), new THREE.Vector3(s * 6.6, -.2, co * 6.6)]);
-    mk(new THREE.TubeGeometry(cv, 20, .3, 7), HVM.cable); const ln = mk(new THREE.TubeGeometry(cv, 20, .1, 5), HVM.hot); ln.castShadow = false; ln.scale.set(1.04, 1.04, 1.04); S.wires = (S.wires || []).concat(ln); }
+    const tg = new THREE.TubeGeometry(cv, 20, .3, 7), tl = new THREE.TubeGeometry(cv, 20, .1, 5); tg.userData.own = tl.userData.own = 1; /* the sector's own: freed when its chunk unloads */ mk(tg, HVM.cable); const ln = mk(tl, HVM.hot); ln.castShadow = false; ln.scale.set(1.04, 1.04, 1.04); S.wires = (S.wires || []).concat(ln); }
   S.gem = mk(HVB.gem, HVM.gem); S.gem.position.y = 4.4; S.gem.visible = false; S.gem.castShadow = false;
   S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem); S.gemShell.scale.setScalar(1.35); S.gemShell.castShadow = false;
   S.col = { min: new THREE.Vector3(c.x - 2.4, c.y, c.z - 2.4), max: new THREE.Vector3(c.x + 2.4, c.y + 7.9, c.z + 2.4) }; STATIC.push(S.col);
@@ -293,3 +297,45 @@ function hiveCube() { const hubs = [], land = CZ.c.clone().add(new THREE.Vector3
   const S = hiveBuild({ id: 'cube', beacon: CZ.c.toArray(), hubs, regen: HIVE.regen, noBeacon: true }); console.log('[hive] cube hives', hubs.length);
   if (!WASPGLB && !HIVE.wLoad) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } /* the model loads now, not at the first launch */ return S; }
 function hiveCubeRegrow() { for (const S of HIVE.live) if (S.D.id === 'cube') for (const H of S.hubs) if (!H.alive) hubRevive(H); }
+
+// ================================================================ HIVE SECTORS IN THE WORLD (build 553)
+// (his: "in the procedural world the enemies are ENDLESS -- I clear an area, more come, forever. The way I want it: enemies come from HIVES... a system has
+// some number of them, around a central hub... once destroyed, the enemies it was making DON'T COME ANYMORE"). So:
+//  * NO ENDLESS SPAWNS (HIVE.endless = false): nothing respawns on a timer any more -- the world's golems, the robot, the kasas, the wasp swarms, the
+//    bomber flyers (04 / 04b guard their respawn with it). A chunk's own golems are remembered by id (HIVE.gone): killed = never generated again.
+//  * SECTORS: a generated chunk (HIVE.chunkP of them, its own seeded roll so the rest of the chunk is unchanged) gets a sector -- the beacon on a clear
+//    patch of ground, 1-4 hubs round it 8-14 m out, each on whatever is there: a roof (a mega / city block top, if it is flat and open above), a
+//    platform, or the street; conduits route to the beacon. Per hub a KIND: flyer (most), wasp, golem (ground hubs only: golems walk out of its foot).
+//    Its id is the chunk's ('c<cx>,<cz>'), so HIVE.mem keeps it: a dead hub stays dead, a cleared sector stays cleared, across unload / reload.
+//  * ONLINE: the same seeded roll on every phone = the same sectors, hub ids line up; the host's hubs spawn (11_net routes hits / deaths).
+HIVE.endless = false; HIVE.gone = new Set(); HIVE.chunkP = .38;
+const HIVEW = { kinds: [['flyer', .55], ['wasp', .25], ['golem', .2]], hubs: [1, 2, 3, 3, 4, 4], r: [10, 12, 8, 14], edge: 15, clearR: 4.5, clearH: 9 };
+function hiveTop(x, z) { // the highest surface at (x, z): the static tops and the block cells (a roof); y of the top
+  let top = groundUnder(x, z, 80); for (let j = Math.floor(60 / CELL); j >= 0; j--) if (cellAt(x, j * CELL + CELL / 2, z)) { top = Math.max(top, (j + 1) * CELL); break; } return top; }
+function hiveClear(x, y0, z, r, h) { // nothing solid in a box round (x, z) from y0 + .25 to y0 + h: blocks, statics, barrels
+  for (let a = -r; a <= r; a += 1) for (let b = -r; b <= r; b += 1) for (let y = y0 + .25; y < y0 + h; y += .5) if (cellAt(x + a, y, z + b)) return false;
+  for (const B of STATIC) if (B.max.x > x - r && B.min.x < x + r && B.max.z > z - r && B.min.z < z + r && B.max.y > y0 + .2 && B.min.y < y0 + h) return false;
+  for (const B of barrels) if (B.alive && Math.hypot(B.pos.x - x, B.pos.z - z) < r) return false;
+  return true; }
+function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R = rng(ch.cx, ch.cz, 553), cs = CH.size, cx = ch.cx * cs, cz = ch.cz * cs;
+  if (R() > HIVE.chunkP || quietAt(cx, cz)) return;
+  // the beacon: the first clear patch of ground near the middle
+  let bx = null, bz = 0; const offs = []; for (const a of [-8, -4, 0, 4, 8]) for (const b of [-8, -4, 0, 4, 8]) offs.push([a, b]); offs.sort(() => R() - .5);
+  for (const [a, b] of offs) { const x = cx + a, z = cz + b; if (hiveTop(x, z) > .3) continue; if (hiveClear(x, 0, z, HIVEW.clearR, HIVEW.clearH)) { bx = x; bz = z; break; } }
+  if (bx === null) return;
+  const n = pickOf(R, HIVEW.hubs), a0 = R() * 6.283, hubs = [];
+  for (let k = 0; k < n; k++) { const a = a0 + k * 6.283 / n + (R() - .5) * .5;
+    for (const r of HIVEW.r) { const x = bx + Math.sin(a) * r, z = bz + Math.cos(a) * r; if (Math.abs(x - cx) > HIVEW.edge || Math.abs(z - cz) > HIVEW.edge) continue;
+      const y = hiveTop(x, z); let flat = true; for (const [p, q] of [[-.9, -.9], [.9, -.9], [-.9, .9], [.9, .9]]) if (Math.abs(hiveTop(x + p, z + q) - y) > .3) { flat = false; break; }
+      if (!flat || !hiveClear(x, y, z, 1.2, 3.4)) continue;
+      // the conduit leaves a roof at its edge: how far out (toward the beacon) the surface stays this high
+      const ux = (bx - x) / r, uz = (bz - z) / r; let out = 1.4; if (y > .3) { let d = 1; while (d < 12 && hiveTop(x + ux * d, z + uz * d) > y - .4) d += .5; out = Math.max(1.4, d - .9 + .6); }
+      let kind = 'flyer'; { let u = R(); for (const [kk, w] of HIVEW.kinds) { if ((u -= w) <= 0) { kind = kk; break; } } } if (kind === 'golem' && y > .3) kind = 'flyer';
+      hubs.push({ p: [x, y, z], kind, out }); break; } }
+  if (!hubs.length) return;
+  const S = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, beacon: [bx, 0, bz], hubs, chunk: 1 }); ch.hive = S; }
+function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
+  for (const H of S.hubs) { scene.remove(H.g); const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
+  for (const b of [S.col, S.colBase]) { const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
+  if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }
+function hiveNear() { let best = null, bd = 1e9; for (const S of HIVE.live) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } } return best; }

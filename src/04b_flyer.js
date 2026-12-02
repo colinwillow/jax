@@ -178,7 +178,7 @@ function updateFlyers(dt) {
     F.G.pos.set(r.x, r.y + F.model.position.y, r.z); F.G.yaw = F.yaw;
   };
   for (let i = flyers.length - 1; i >= 0; i--) { const F = flyers[i];
-    if (!F.alive) { F.deadT += dt; if (F.deadT > .5) { flyers.splice(i, 1); const h = F.home; if (!h.hive) setTimeout(() => { if (!selecting) { if (h.cz) czFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3)); else spawnFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); } }, FLYER.respawn * 1000); } continue; }
+    if (!F.alive) { F.deadT += dt; if (F.deadT > .5) { flyers.splice(i, 1); const h = F.home; if (!h.hive && HIVE.endless) setTimeout(() => { if (!selecting) { if (h.cz) czFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3)); else spawnFlyer(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); } }, FLYER.respawn * 1000); } continue; }
     if (CZ.on && !F.home.cz) { F.root.visible = false; continue; } // (build 234) the cube zone: the world's own flyers far below sleep
     if (GF.kind === 'flat') step(F); else flyFramed(F, () => step(F));
   }

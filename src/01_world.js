@@ -878,6 +878,7 @@ function unloadChunk(ch) {
   for (const m of ch.decor) { scene.remove(m); m.geometry?.dispose(); }
   if (ch.lot) glotSet(ch.lot[0], ch.lot[1], 0); // (build 332) its painted lot goes with it
   skyUnload(ch); // (build 165)
+  hiveChunkUnload(ch); /* (build 553) its hive sector (05d) */
   for (const st of ch.hw || []) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } // (build 166) the skyway colliders
   for (const L of ch.lamps || []) removeLamp(L);
   for (const C of ch.crystals || []) removeCrystals(C);
