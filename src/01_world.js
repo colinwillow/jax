@@ -240,23 +240,51 @@ const STREETS = [
 const STREETTEX = { asphalt: painted('asphalt'), walk: painted('sidewalk') };
 // (build 160) the builder is split: streetGeo(S, acc) adds a street's pieces (world-space geometry) to per-material lists, streetMeshes(acc,
 // width, centre) merges each list into ONE mesh -- so a chunk's whole street grid costs the same few draws as one street.
+// GRITTY ASPHALT (build 427, his: "the ROAD texture has the roughness of a machine, not broken up at all -- more GRITTY, like actual asphalt"): painted
+// on top of the asphalt map, in road-local metres (q): macro value drift so it never repeats, aggregate grain (light / dark stones), PATCHED repairs
+// (darker rectangles, a seam round each), long branching CRACKS + ALLIGATOR patches, OIL stains between the wheel tracks, TYRE-WORN tracks (darker,
+// smoother), and the roughness follows (worn / oily = smoother, cracked = rougher). The neon lines keep their glow; their paint edges go ragged.
+const GRITH = `float aH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float aN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(aH(i), aH(i + vec2(1., 0.)), f.x), mix(aH(i + vec2(0., 1.)), aH(i + 1.), f.x), f.y); }
+`;
+const gritFS = (qx, qy, lanes) => `
+  float aWear = 0., aOil = 0., aCrk = 0.;
+  { vec2 q = vec2(${qx}, ${qy}); vec3 c = diffuseColor.rgb;
+    c *= .82 + .34 * (aN(q * vec2(.15, .05)) * .6 + aN(q * .4 + 3.) * .4);
+    float g1 = aH(floor(q * 22.)), g2 = aH(floor(q * 9.) + 7.); c *= 1. + step(.93, g1) * .5 - step(.9, g2) * .2 + (g1 - .5) * .14;
+    ${lanes ? `float lw = ${lanes}, lx = mod(q.x, lw) - lw * .5; aWear = smoothstep(.42, .14, abs(abs(lx) - .8)); c *= 1. - aWear * .16;` : 'float lx = 9.;'}
+    vec2 pz = vec2(2.4, 5.), pc = floor(q / pz); if (aH(pc + 13.) < .12) { vec2 pq = q - (pc + .5) * pz, hs = vec2(.5 + aH(pc + 1.) * .6, .9 + aH(pc + 2.) * 1.3);
+      float sd = max(abs(pq.x) - hs.x, abs(pq.y) - hs.y); c = mix(c, c * vec3(.76, .75, .82), 1. - smoothstep(-.02, .02, sd)); c *= 1. - (1. - smoothstep(.0, .035, abs(sd))) * .3; }
+    float cr = 1. - smoothstep(.0, .011, abs(aN(q * vec2(.35, .12) + 5.) + aN(q * 1.1) * .25 - .62));
+    float cr2 = (1. - smoothstep(.0, .01, abs(aN(q * .7 + 11.) * 1.2 + aN(q * 2.3) * .1 - .65))) * smoothstep(.62, .72, aN(q * .1 + 2.));
+    vec2 af = abs(fract(q * 2.2 + aN(q * 3.) * .5) - .5); float al = smoothstep(.44, .49, max(af.x, af.y)) * smoothstep(.74, .8, aN(q * .18 + 21.));
+    aCrk = max(cr * .5, max(cr2 * .45, al * .4)); c *= 1. - aCrk;
+    aOil = smoothstep(.62, .8, aN(q * vec2(.9, .35) + 31.)) * smoothstep(.7, .2, abs(lx)); c = mix(c, c * vec3(.5, .47, .6), aOil * .65);
+    diffuseColor.rgb = c; }
+`;
+const GRITROUGH = '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + .28 - aWear * .3 - aOil * .35 + aCrk * .15, .18, 1.);';
 const STREETM = {};
+function gritFlat(m) { m.onBeforeCompile = sh => { sh.vertexShader = 'varying vec2 vAW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vAW = (modelMatrix * vec4(transformed, 1.)).xz;');
+  sh.fragmentShader = 'varying vec2 vAW;\n' + GRITH + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vAW.x', 'vAW.y', 0)).replace('#include <roughnessmap_fragment>', GRITROUGH); };
+  m.customProgramCacheKey = () => 'gritflat1'; return m; }
 function streetMats(w) { if (STREETM[w]) return STREETM[w];
   const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
   roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT;
     sh.vertexShader = 'varying vec2 vSU;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vSU = uv;');
-    sh.fragmentShader = 'varying vec2 vSU; uniform float uGT;\nfloat stL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float w = ${w.toFixed(1)}, x = vSU.x * w;
-        float edge = stL(abs(x - .35), .07) + stL(abs(x - (w - .35)), .07); /* (build 162) anti-aliased, pre-filtered (see pjL) */
-        float dash = step(fract(vSU.y * 2.), .55) * stL(abs(x - w * .5), .055); /* v is in 6 m units: a 3 m dash period */
+    sh.fragmentShader = 'varying vec2 vSU; uniform float uGT;\n' + GRITH + 'float stL(float d, float w) { float f = max(fwidth(d), 1e-4), w2 = max(w, f * .85); return (1. - smoothstep(w2 - f * .5, w2 + f * .5, d)) * (w / w2); }\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vSU.x * ' + w.toFixed(1), 'vSU.y * 6.', (w / 2).toFixed(2))).replace('#include <roughnessmap_fragment>', GRITROUGH).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float w = ${w.toFixed(1)}, x = vSU.x * w; vec2 lq = vec2(x, vSU.y * 6.); float rag = (aN(lq * vec2(9., 4.)) - .5) * .022 + (aN(lq * vec2(23., 11.)) - .5) * .012;   /* (build 427) the paint's edge goes ragged; the core stays bright */
+        float edge = stL(abs(x - .35) + rag, .07) + stL(abs(x - (w - .35)) + rag, .07); /* (build 162) anti-aliased, pre-filtered (see pjL) */
+        float dash = step(fract(vSU.y * 2.), .55) * stL(abs(x - w * .5) + rag, .055); /* v is in 6 m units: a 3 m dash period */
         float pulse = .8 + .2 * sin(uGT * 2. - vSU.y * .9);
         totalEmissiveRadiance += vec3(.2, 1.5, 2.2) * edge * 1.6 * pulse + vec3(2.4, .3, 1.6) * dash * 1.5;
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35; }`); };
-  roadM.customProgramCacheKey = () => 'neonroad' + w;
+  roadM.customProgramCacheKey = () => 'neonroad2' + w;
   return (STREETM[w] = { road: roadM, walk: new THREE.MeshStandardMaterial({ map: STREETTEX.walk, roughness: .8 }),
     kerb: new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide }),
     lip: new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.6, 2.3), toneMapped: false }),
-    flat: new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15, emissive: new THREE.Color(.05, .02, .09) }), // node asphalt: no markings
+    flat: gritFlat(new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15, emissive: new THREE.Color(.05, .02, .09) })), // node asphalt: no markings (build 427: gritty, in world metres)
+    para: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0xc4bcd4, roughness: .85, side: THREE.DoubleSide }), paraLow: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0x6a6280, roughness: .95, side: THREE.DoubleSide }),
     zebra: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 1.6, 2), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     post: new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: .4, metalness: .7 }),
     tubeP: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), tubeC: new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 3), toneMapped: false }),
@@ -264,7 +292,7 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
       vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: 'varying vec2 vU; void main() { float r = length(vU - .5) * 2.; gl_FragColor = vec4(vec3(.9, .35, 1.) * exp(-r * r * 4.) * .45 * (1. - smoothstep(.85, 1., r)), 1.); }' }) }); }
 function streetGeo(S, acc) {
-  for (const k of ['road', 'walk', 'kerb', 'lip', 'post', 'tubeP', 'tubeC', 'glow']) acc[k] = acc[k] || [];
+  for (const k of ['road', 'walk', 'kerb', 'lip', 'post', 'tubeP', 'tubeC', 'glow', 'para', 'paraLow']) acc[k] = acc[k] || [];
   const curve = new THREE.CatmullRomCurve3(S.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), L = curve.getLength(), n = Math.max(2, Math.ceil(L / .5));
   const P = [], N = []; for (let i = 0; i <= n; i++) { const u = i / n, p = curve.getPointAt(u), t = curve.getTangentAt(u); P.push(p); N.push(new THREE.Vector3(-t.z, 0, t.x)); }
   const hf = S.hf || (() => 0); // (build 166) a height profile along the street: ramps + raised decks
@@ -279,7 +307,11 @@ function streetGeo(S, acc) {
   for (const s of [-1, 1]) { const a = s * W, b = s * (W + S.side); acc.walk.push(strip(Math.min(a, b), Math.max(a, b), SW.h, SW.h, S.side * 2));
     acc.kerb.push(strip(a, a, ry, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
   if (S.raised) { const E = W + S.side; // (build 166) RAISED: a barrier wall + fascia on both outer edges, the underside, PILLARS where it is high
-    for (const s2 of [-1, 1]) acc.kerb.push(strip(s2 * E, s2 * E, ry - .5, SW.h + .9, 4));
+    for (const s2 of [-1, 1]) { const b0 = SW.h, PR = [[E - .42, b0], [E - .36, b0 + .1], [E - .26, b0 + .3], [E - .19, b0 + .92], [E - .15, b0 + .99], [E - .03, b0 + .99], [E, b0 + .94], [E, ry - .5]];   /* (build 427) a real PARAPET: a Jersey profile (foot lip, slope, steep face, chamfered cap, outer fascia) in the painted concrete, its foot grimy, a cyan strip on the cap */
+      for (let q = 0; q < PR.length - 1; q++) { const g = strip(s2 * PR[q][0], s2 * PR[q + 1][0], PR[q][1], PR[q + 1][1], 3), fw = Math.hypot(PR[q + 1][0] - PR[q][0], PR[q + 1][1] - PR[q][1]) / 3, uv = g.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * fw + q * .13);   /* the face's true width in texture units (3 m a tile), so the paint is not squeezed */
+        acc[q < 2 ? 'paraLow' : 'para'].push(g); }
+      const l1 = s2 * (E - .14), l2 = s2 * (E - .1); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), b0 + .995, b0 + .995, 4)); }
     acc.kerb.push(strip(-E, E, ry - .5, ry - .5, 6));
     for (let d = 4; d < L - 1; d += 8) { const u = d / L, h = hf(u); if (h < 1.2) continue; const p = curve.getPointAt(u), pg = new THREE.BoxGeometry(.9, h - .5, .9); pg.translate(p.x, (h - .5) / 2, p.z); acc.post.push(pg); } }
   const postG = new THREE.CylinderGeometry(.06, .09, 4.2, 8), armG = new THREE.BoxGeometry(.08, .08, 1.3), tubeG = new THREE.CylinderGeometry(.05, .05, 1.1, 8);
