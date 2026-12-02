@@ -161,8 +161,9 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   if (B.down) { B.m.rotation.x = damp(B.m.rotation.x, B.A.up_back ? 0 : -1.35, 5, dt); botRest(B, dt); }
   else { B.lean = damp(B.lean || 0, B.wr ? -.65 : B.grounded ? clamp(f * .08, -.08, .1) : 0, B.wr ? 12 : 8, dt); B.m.rotation.set(B.lean, 0, 0); B.m.position.set(0, -B.dip, 0); }
   // the chest turned onto the aim: the rest of the yaw the legs have not caught up + the pitch, over Spine1 / Spine2
-  if (!B.down && (B.I.aim || B.I.fire) && B.bones.Spine2) { B.root.updateMatrixWorld(true);
-    let dy = B.I.camYaw - B.yaw; dy = clamp(Math.atan2(Math.sin(dy), Math.cos(dy)), -1, 1); const p = clamp(B.I.aimPitch, -1, 1);
+  B.aimK = damp(B.aimK || 0, !B.down && (B.I.aim || B.I.fire) ? 1 : 0, 9, dt); /* the aim twist EASES in / out (never switched) */
+  if (B.aimK > .01 && B.bones.Spine2) { B.root.updateMatrixWorld(true);
+    let dy = B.I.camYaw - B.yaw; dy = clamp(Math.atan2(Math.sin(dy), Math.cos(dy)), -1, 1) * B.aimK; const p = clamp(B.I.aimPitch, -1, 1) * B.aimK;
     _bAx.set(-Math.cos(B.yaw), 0, Math.sin(B.yaw)); /* her right */
     for (const b of [B.bones.Spine1, B.bones.Spine2]) if (b) { botTurn(b, _bUp, dy * .5); botTurn(b, _bAx, p * .5); } }
   if (!B.down) hfxFlinch(B, dt); /* the FLINCH (12b) */ }

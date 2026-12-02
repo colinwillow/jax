@@ -797,8 +797,22 @@ function golemPose(G, sp, dt) {
   R.torso.rotation.set(.08 * w + L * .5, s * .16 * w * mk, -s * .06 * w * mk);
   R.armL.rotation.set(-s * .55 * w - L * 2.4, 0, .06); R.armR.rotation.set(s * .55 * w - L * 2.4, 0, -.06);
   R.head.rotation.set(Math.abs(c) * .06 * w * mk - L * .2, -s * .1 * w * mk, 0);
-  if (G.wind > 0) R.armR.rotation.set(-1.45, 0, -.15); // (MECH-02) the plasma arm comes up and aims
+  if (G.mech || G.wind > 0 || G.aimU) mechArm(G, R, dt); /* (MECH-02) the plasma arm comes up and aims -- EASED (MARM), never a snap */
 }
+// THE AIM ARM, eased (his: "when they aim their arm up there's no ease or tween -- straight up when they shoot, then straight down"): the arm RISES over
+// MARM.up s with an ease-out + a little overshoot (the 'about to fire' tell), TRACKS her pitch with damping, KICKS on the shot, HOLDS MARM.hold s, then
+// LOWERS over MARM.down s with an ease-in-out back into the walk's swing (the pose is a blend of the walk arm and the aim arm by that weight).
+const MARM = { up: .22, down: .3, hold: .3, x: -1.45, z: -.15, over: 1.7, kick: .32, pitchK: 9 };
+function mechArm(G, R, dt) { const want = G.wind > 0 || (G.aimHold || 0) > 0; G.aimHold = Math.max(0, (G.aimHold || 0) - dt);
+  if (want) { if (!G.aimRise) { G.aimRise = true; G.aimFrom = G.aimU || 0; G.aimT = 0; } G.aimT += dt; }
+  else { if (G.aimRise) { G.aimRise = false; G.aimFrom = G.aimU || 0; G.aimT = 0; } G.aimT = (G.aimT || 0) + dt; }
+  let k; if (G.aimRise) { const u = Math.min(1, G.aimT / MARM.up), c1 = MARM.over, c3 = c1 + 1, b = 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); k = G.aimFrom + (1 - G.aimFrom) * b; }   /* ease-out-back */
+  else { const u = Math.min(1, G.aimT / MARM.down), e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; k = G.aimFrom * (1 - e); }                                                 /* ease-in-out */
+  G.aimU = k > .001 || G.aimRise ? k : 0; if (!G.aimU) return;
+  const P = player, dx = P.pos.x - G.pos.x, dz = P.pos.z - G.pos.z, el = Math.atan2(P.pos.y + .9 - (G.pos.y + 1.3), Math.hypot(dx, dz) || 1);   /* her height: the arm tracks it, damped */
+  G.aimP = damp(G.aimP ?? 0, clamp(el, -.6, .7), MARM.pitchK, dt); G.aimKick = Math.max(0, (G.aimKick || 0) - dt * 7);
+  const ax = MARM.x - G.aimP - MARM.kick * G.aimKick * G.aimKick, wx = R.armR.rotation.x, wz = R.armR.rotation.z;
+  R.armR.rotation.set(wx + (ax - wx) * k, 0, wz + (MARM.z - wz) * Math.min(1, k)); }
 const GOV = [];
 function golemBlocked(x, y, z) { overlaps(x - GOLEM.half, y + .05, z - GOLEM.half, x + GOLEM.half, y + GOLEM.height, z + GOLEM.half, GOV); return GOV.length > 0; }
 // ---------------------------------------------------------------- KASA (his enemy_01, build 135)
@@ -1195,7 +1209,7 @@ function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm u
   const SH = MECH2.shot;
   if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
     if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), [1.6, .6, 2], { drag: 4 });
-    if (G.wind <= 0) { const aim = player.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(f).normalize(); mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0 }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); }
+    if (G.wind <= 0) { const aim = player.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(f).normalize(); mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0 }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
     return; }
   G.scd -= dt; if (G.scd <= 0 && d > SH.min && d < SH.max && G.state === 'chase') { G.wind = SH.wind; sfxSet('whoosh', .3, .6, .7); }
 }
