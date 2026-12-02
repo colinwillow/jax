@@ -86,6 +86,16 @@
   #hudstack { position: fixed; left: calc(env(safe-area-inset-left) + 6px); top: calc(env(safe-area-inset-top) + 6px); width: var(--stackw); aspect-ratio: 1743 / 857; z-index: 20; pointer-events: none; display: none; }
   #hudstack > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   body:not(.selecting) #build { top: var(--below); }
+  /* (564) THE TOP-RIGHT: the map in the corner (11b_map.js), MENU just left of it (smaller), REBUILD off the HUD (the R key / DEBUG panel), the FPS pill
+     under MENU, the landscape weapon row under the map */
+  #reset { display: none !important; }
+  /* QUARTER map: MENU tucks into the empty bottom-left corner of the map's square (outside the arc); ROUND map: MENU left of it */
+  #hud { right: calc(env(safe-area-inset-right) + var(--mapw, 10px)) !important; top: calc(env(safe-area-inset-top) + 4px) !important; }
+  body.mapq #hud { right: calc(env(safe-area-inset-right) + var(--maph, 10px) - 64px) !important; top: calc(env(safe-area-inset-top) + var(--maph, 46px) - 32px) !important; }
+  #hud button { padding: 5px 9px !important; font-size: 11px !important; }
+  #fpschip { right: calc(env(safe-area-inset-right) + 6px) !important; top: calc(env(safe-area-inset-top) + var(--maph, 46px) + 2px) !important; max-width: 46vw; white-space: normal; }
+  @media (orientation: landscape) { #fpschip { top: calc(env(safe-area-inset-top) + var(--maph, 46px) + 52px) !important; max-width: 30vw; } } /* under the weapon row */
+  @media (orientation: portrait) { #hudtop { left: calc(env(safe-area-inset-left) + 10px) !important; transform: none !important; align-items: flex-start !important; } } /* the zone row under the stack, clear of the map */
   #fpschip { left: auto !important; right: calc(env(safe-area-inset-right) + 10px); text-align: right; z-index: 30 !important; } /* (his, 540: top-right under MENU / REBUILD, and shown over the open debug panel) -- top set in fpsChip */
   #hudtop { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 50px); transform: translateX(-50%); display: none; flex-direction: column; align-items: center;
     gap: var(--hstack); z-index: 20; pointer-events: none; }
@@ -253,7 +263,7 @@
     #wswap { bottom: auto; top: calc(env(safe-area-inset-top) + 50px); }
     /* (his, build 322: "in widescreen that weapons menu is starting to get long again -- put that weapons menu left or right in wide screen ... that way it
        stops encroaching on your ability to put your thumbs where they need to go"): a ROW along the top, under MENU / REBUILD, the ammo under each icon */
-    #wswap { top: calc(env(safe-area-inset-top) + 46px); flex-direction: row; gap: 1px; padding: 3px 4px; }
+    #wswap { top: calc(env(safe-area-inset-top) + var(--maph, 46px)); flex-direction: row; gap: 1px; padding: 3px 4px; }
     #wswap .slot { width: 36px; height: 38px; align-items: flex-start; padding-top: 4px; box-sizing: border-box; }
     #wswap svg { width: 28px; height: 17px; }
     #wswap .ammo { right: auto !important; left: 50%; transform: translateX(-50%); bottom: 1px !important; }
@@ -308,7 +318,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 566</div>
+<div id="build">BUILD 567</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -379,7 +389,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=566', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '10b_weather', '11_net', '11b_map', '12_bots', '12b_hitfx'];
+const V = 'v=567', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '10b_weather', '11_net', '11b_map', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)

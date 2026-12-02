@@ -645,3 +645,4 @@ function tartActive() { return TART.on && selecting && charId === 'cyber'; }
 } catch (e) {} })();
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE ART (CYANIDE) ' + (TART.on ? 'ON' : 'OFF (3-D model)'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TART.on = !TART.on; try { localStorage.setItem('jax.titleart', TART.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+{ const b = document.createElement('button'); b.textContent = 'REBUILD THE LEVEL (or the R key)'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); buildLevel(); }); perfRow('DEBUG', b); } // (564) off the HUD
