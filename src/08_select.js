@@ -70,7 +70,7 @@ function animate(dt, moveLocal, speed01) {
   let over = null, overT = -1; // -1 = the state runs on its own clock (build 70: it was 0, which FROZE the air float + the knockdown flights on frame 0)
   const kw = kdW();
   if (P.kd) { if (P.kd.ph === 'fly') over = act.float_back ? (P.kd.back ? 'float_back' : 'float_belly') : 'float'; else { over = P.kd.back ? 'up_back' : 'up_belly'; overT = (P.kd.back ? kw.backFrom : kw.bellyFrom) + P.kd.t * kw.speed; } }
-  else if (P.slideT > 0) { over = act.slide ? 'slide' : 'roll'; overT = act.slide ? (SLT.on ? SLT.from : SLIDE.from) + (SLIDE.dur - P.slideT) * SLIDE.speed /* (the plasma slide: straight into the kick) */ : (SLIDE.dur - P.slideT) * 1.6; }
+  else if (P.slideT > 0 && P.grounded) { over = act.slide ? 'slide' : 'roll'; overT = act.slide ? (SLT.on ? SLT.from : SLIDE.from) + (SLIDE.dur - P.slideT) * SLIDE.speed /* (the plasma slide: straight into the kick) */ : (SLIDE.dur - P.slideT) * 1.6; }
   else if (P.slam && !P.grounded && act.slam) { over = 'slam'; overT = SLAM.imp * Math.min(1, P.slam.t / P.slam.T); } // wind-up + drive, the blow at touchdown
   else if (P.slamAfter > 0 && act.slam) { over = 'slam'; overT = SLAM.imp + (SLAM.after - P.slamAfter) * SLAM.afterRate; } // the follow-through
   else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // (no slam clip: the pickaxe raised overhead)
@@ -84,6 +84,8 @@ function animate(dt, moveLocal, speed01) {
   else if (!P.grounded && P.jumpT < AIR.jumpFor) { over = 'jump'; overT = P.jumpT + .05; }
   else if (!P.grounded && P.air > .12 && !P.wr) over = 'float'; /* (build 256) on a wall she RUNS (07b_wallrun) */
   else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
+  // (build: the AIRBORNE RULE) off the ground the base layer is ALWAYS an air clip -- never the idle / run / stand (a slide's recovery, a short hop, a step off)
+  if (!over && !P.grounded && !P.wr && (P.air > .04 || P.vel.y > 1)) { over = P.jumpT < AIR.jumpFor ? 'jump' : 'float'; if (over === 'jump') overT = P.jumpT + .05; }
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
   // he is aiming or has just shot
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
@@ -138,8 +140,9 @@ function animate(dt, moveLocal, speed01) {
   // fast move (roll, swing, flip, hit) is a touch quicker so it still answers the thumb; the get-ups stay quick (the body is already lying)
   const rate = over === 'tuck' || over === 'flip_open' ? BLEND.tuck : over === 'up_back' || over === 'up_belly' ? BLEND.getup : over === 'roll' || over === 'chop' || over === 'sweep' || over === 'flip' || over === 'slide' || MELCLIPS.includes(over) ? (P.mel && P.mel.sm ? SMASH.blend : BLEND.move)
     : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
+  if (P.slideJump && (P.grounded || P.jumpT > .2)) P.slideJump = false; const rateJ = P.slideJump ? 26 : 0; /* slide -> jump: a ~.1 s crossfade */
   let sl = 0, su = 0; if (P.melOut) { P.melOut.t -= dt; if (P.melOut.t <= 0 || P.mel) P.melOut = null; }
-  const rateX = P.melOut && !over ? Math.max(rate, P.melOut.k) : rate; /* EARLY EXIT: a quick crossfade out of a cut strike */
+  const rateX = Math.max(rateJ, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rateX, dt); W[n].up = damp(W[n].up, up[n] || 0, rateX, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
