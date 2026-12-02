@@ -12,16 +12,19 @@ const WXC = { mode: (() => { try { const v = localStorage.getItem('jax.weather')
   fogK: { CLEAR: 1, RAIN: .72, STORM: .58 }, fk: 1, k: 0, wet: 0, storm: 0, windA: .7, next: 4, strike: -1, t: 0 };
 const WXS = { life: .6, rate: 170, r: 8, i: 0, acc: 0 };   /* the splashes' ring buffer */
 const WXU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uB: { value: WXC.box }, uVel: { value: new THREE.Vector3(0, -15, 0) }, uNight: { value: 0 }, uK: { value: 0 },
-  uP: { value: new THREE.Vector3() }, uFlash: WETU.uFlash };
+  uP: { value: new THREE.Vector3() }, uFlash: WETU.uFlash, uSz: { value: new THREE.Vector2(1, 1) } };
+// (build 555, his: "make a slider for the rain size -- smaller, THINNER"): the streaks are half as wide and a bit shorter by default; perf LOOK sliders
+// RAIN WIDTH (.3-2x) + RAIN LENGTH (.5-1.5x) scale them (uSz), remembered (jax.rainW / jax.rainL)
+{ const g = (k, d, lo, hi) => { try { const v = parseFloat(localStorage.getItem(k)); return v >= lo && v <= hi ? v : d; } catch (e) { return d; } }; WXU.uSz.value.set(g('jax.rainW', 1, .3, 2), g('jax.rainL', 1, .5, 1.5)); }
 // ---- the RAIN: one instanced quad per drop
 const wxRain = (() => { const N = WXC.drops.STORM, g = new THREE.InstancedBufferGeometry(), P = new THREE.PlaneGeometry(1, 1); g.index = P.index; g.setAttribute('position', P.attributes.position);
   const a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = WXC.drops.RAIN;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: WXU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,   /* the billboard's winding flips with the view: never cull it */
-    vertexShader: `attribute vec4 aS; uniform float uT; uniform vec3 uCam, uB, uVel; varying vec2 vU; varying float vA, vS;
+    vertexShader: `attribute vec4 aS; uniform float uT; uniform vec3 uCam, uB, uVel; uniform vec2 uSz; varying vec2 vU; varying float vA, vS;
       void main() { vec3 v = uVel * (.85 + .3 * aS.w), rel = mod(aS.xyz * uB + v * uT - uCam + uB * .5, uB) - uB * .5, p = uCam + rel;   /* world-stable, wrapped round the camera */
         vec3 dir = normalize(v), e = p - cameraPosition; float d = length(e);
         vec3 side = normalize(cross(dir, e / max(d, 1e-3)));
-        float len = .6 + .6 * aS.w, w = .02 + d * .0024;   /* a touch wider further out so the far drops don't alias away */
+        float len = (.5 + .5 * aS.w) * uSz.y, w = (.01 + d * .0012) * uSz.x;   /* a touch wider further out so the far drops don't alias away */
         vec3 wp = p + dir * position.y * len + side * position.x * w;
         vU = position.xy + .5; vS = aS.w;
         vA = smoothstep(uB.x * .5, uB.x * .3, length(rel.xz)) * smoothstep(uB.y * .5, uB.y * .32, abs(rel.y)) * smoothstep(1.5, 5., d);   /* soft box edges, none in her face */
@@ -101,5 +104,12 @@ WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
 setTimeout(() => { const b = document.createElement('button'), lbl = () => { b.textContent = 'WEATHER: ' + WXC.mode + ' (tap = next)'; }; lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = ['CLEAR', 'RAIN', 'STORM']; WXC.mode = M[(M.indexOf(WXC.mode) + 1) % M.length];
     try { localStorage.setItem('jax.weather', WXC.mode); } catch (e) {} if (WXC.mode === 'STORM') WXC.next = 2.5; lbl(); });
-  perfRow('LOOK', b); }, 0);
+  perfRow('LOOK', b);
+  for (const [n, key, c, lo, hi] of [['RAIN WIDTH', 'jax.rainW', 'x', .3, 2], ['RAIN LENGTH', 'jax.rainL', 'y', .5, 1.5]]) {
+    const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = .05; i.value = WXU.uSz.value[c]; i.style.flex = '1';
+    const lb = () => t.textContent = n + ' ' + (+WXU.uSz.value[c]).toFixed(2) + 'x'; lb();
+    for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+    i.addEventListener('input', () => { WXU.uSz.value[c] = +i.value; lb(); try { localStorage.setItem(key, i.value); } catch (e) {} });
+    r.append(t, i); perfRow('LOOK', r); } }, 0);
 window.JAX && (window.JAX.wx = WXC, window.JAX.wxM = { rain: wxRain, splash: wxSplash, bolt: wxBolt, U: WXU });
