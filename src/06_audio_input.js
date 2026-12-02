@@ -393,7 +393,7 @@ const cv = renderer.domElement;
 // stick -- whatever lies over or under it (iOS can shift fixed elements' hit areas off their drawn place after a form control took focus)
 /* (build 601) a touch handed to a HUD control gets its own pointerup too: the minimap's long press (11b) waited for a pointerup on itself that went to
    the canvas, so a quick tap reaching the canvas over the map opened the BIG map 420 ms later and it then took the next touches; TDBG counts the sticks' touches */
-const HUDFWD = new Map(), TDBG = { down: 0, drop: 0, cross: 0, stale: 0, hud: 0 };
+const AIRLOG = [], HUDFWD = new Map(), TDBG = { down: 0, drop: 0, cross: 0, stale: 0, hud: 0 };
 const HUDSEL = '#minimap, #mappill, .hpill, #railfold, #hudstack, #hud button, #wswap, #time .t, #build, #perf.on button, #cam, #ctrl, #look, #inv, #bombbtn';
 function hudAt(x, y) { for (const el of document.querySelectorAll(HUDSEL)) { const r = el.getBoundingClientRect();
     if (r.width && r.height && x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2 && getComputedStyle(el).visibility !== 'hidden') return el; } return null; }
@@ -412,7 +412,7 @@ function onDown(e) {
   const p = pads[side];
   if (p.id !== null) { TDBG.drop++; TDBG.last = 'DROPPED (both sticks busy)'; return; }
   TDBG.down++; TDBG.last = 'stick ' + side + (e.isPrimary ? ' (primary)' : '');
-  p.djDone = false; p.holdOK = false; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
+  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -437,6 +437,8 @@ function onUp(e) {
   { const h = HUDFWD.get(e.pointerId); if (h) { HUDFWD.delete(e.pointerId); if (e.target !== h && !h.contains(e.target)) h.dispatchEvent(new PointerEvent(e.type, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   for (const [side, p] of Object.entries(pads)) {
     if (p.id !== e.pointerId) continue;
+    if (p.air || p.t0 > player.jumpAt - 120) { const d = (performance.now() - p.t0) / 1000; /* (build 632) every press made in the air, for the HOVER DEBUG log (07b hovDbg) */
+      AIRLOG.unshift({ txt: side + ' ' + d.toFixed(2) + 's ' + (e.type === 'pointercancel' ? 'CANCELLED ' : '') + 'tr' + p.trav.toFixed(2) + (p.pend ? ' FLICK' : '') + ' latch' + (p.holdOK ? 1 : 0) + ' boots' + (p.boots ? 1 : 0) + ' j' + player.jumps + (player.grounded ? ' landed' : '') + ' -> ' + (p.boots ? 'JET FEET' : p.holdOK ? 'held, boots blocked' : d < HCATCH.tapMax ? 'a tap' : p.trav >= .4 ? 'thumb moved' : p.pend ? 'read as flick' : 'NOT SEEN AS HOLD') }); AIRLOG.length = Math.min(AIRLOG.length, 4); }
     if (e.type === 'pointercancel') { TDBG.cancel = (TDBG.cancel || 0) + 1; p.id = null; p.x = p.y = 0; p.pend = null; p.el.style.display = 'none'; continue; } /* (build 628) a cancelled touch (iOS took it) is never a tap or a flick */
     const dt = performance.now() - p.t0;
     const now = performance.now();
