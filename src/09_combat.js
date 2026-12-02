@@ -874,10 +874,15 @@ function headLamps(dt) {
   const A = headBone.userData.lampAx; let R, U, F;
   if (A !== 'yaw') { headBone.getWorldQuaternion(_wq); R = A.rt.clone().applyQuaternion(_wq); U = A.up.clone().applyQuaternion(_wq); F = A.fw.clone().applyQuaternion(_wq); }
   else { lampYaw = P.yaw; R = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); U = new THREE.Vector3(0, 1, 0); F = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); } /* (a rig without a skeleton) */
-  const cp = Math.cos(HLAMP.pitch), sp = Math.sin(HLAMP.pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp);
-  HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = true;
-    g.position.copy(_gp).addScaledVector(R, HLAMP.side * s).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up); g.up.copy(U); g.lookAt(_lp.copy(g.position).add(_gd)); });
-  gunSpot.intensity = HLAMP.I; gunSpot.position.copy(_gp).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
+  // (build 639, his: "he has a FLASHLIGHT in his face ... ONE SPOTLIGHT coming out of his face, where that circle beam is"): a hero with def.faceLamp
+  // (ROBOTHEAD) gets no side lamps -- ONE beam from the lens on the front of his TV head (fwd / up off the head bone, measured from his mesh), aimed
+  // where the head faces (pitch: a touch down), and the same single spot light (no shadow) from there
+  const FL = RECS[charId] && RECS[charId].def.faceLamp, pitch = FL ? FL.pitch : HLAMP.pitch;
+  const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp);
+  HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = !FL || i === 0; g.children[0].visible = g.children[1].visible = !FL; /* the face lamp: the beam only (the lens is in his texture) */
+    if (FL) g.position.copy(_gp).addScaledVector(F, FL.fwd).addScaledVector(U, FL.up); else g.position.copy(_gp).addScaledVector(R, HLAMP.side * s).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up);
+    g.up.copy(U); g.lookAt(_lp.copy(g.position).add(_gd)); if (FL) g.children[2].scale.set(FL.w, FL.w, FL.len); else g.children[2].scale.set(.5, .5, HLAMP.cone); });
+  gunSpot.intensity = FL ? FL.I : HLAMP.I; gunSpot.position.copy(_gp).addScaledVector(F, FL ? FL.fwd : HLAMP.fwd).addScaledVector(U, FL ? FL.up : HLAMP.up); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
 }
 function gunLights(dt) {
   const P = player, w = weapon(), wr = handBone(); let on = false;
