@@ -696,7 +696,7 @@ function bootRepress(P, raw) { if (P.grounded) { P.hrWas = false; return; } if (
 
 // HOVER DEBUG (build 626, perf PLAYER & MOVES): a live line top-centre -- why a held jump does or does not light the boots, for a phone report
 const HDBG = { el: null, t: 0 };
-function hovDbg(P, raw, holdJ, want, dt) { if (!HCATCH.dbg) { if (HDBG.el) HDBG.el.style.display = 'none'; return; }
+function hovDbg(P, raw, holdJ, want, dt) { if (!HCATCH.dbg || selecting) { if (HDBG.el) HDBG.el.style.display = 'none'; return; }
   if (holdJ || (want && raw)) for (const q of [pads.L, pads.R]) if (q.id !== null) q.boots = 1; /* (build 632) which press actually lit the boots */
   if (!HDBG.el) { HDBG.el = document.createElement('div'); HDBG.el.style.cssText = 'position:fixed;left:6px;right:6px;top:44%;z-index:40;pointer-events:none;font:700 11px/1.35 ui-monospace,monospace;color:#cff;background:rgba(0,0,0,.6);padding:4px 7px;border-radius:7px;white-space:pre-wrap;word-break:break-word;text-align:left'; document.body.appendChild(HDBG.el); }
   HDBG.el.style.display = 'block'; if ((HDBG.t -= dt) > 0) return; HDBG.t = .08;
