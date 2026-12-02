@@ -446,9 +446,13 @@ try { HCATCH.dbg = localStorage.getItem('jax.hdbg2') !== '0'; /* (build 631) ON 
 // puff per airtime (lift m over T s), a short level hold, a gentle sink at `fall` m/s for sinkT s, then the boots quit and normal gravity has her.
 // STRONG: 601's (1.2 m over .4 s, twice per airtime, the .6 s hold, the 1.6 m/s sink until the hover budget runs out). The jetpack is untouched.
 // HOVER LIFT edits the lift of the strength in use (each remembered); HOVER HOLD LEVEL / SINK applies to both.
-const BOOTJ = { mode: 'SUBTLE', SUBTLE: { lift: .5, T: .25, N: 1, hold: .25, fall: 2.5, sinkT: .8 }, STRONG: { lift: 1.2, T: .4, N: 2, hold: .6, fall: 1.6, sinkT: 1e9 } };
-try { if (localStorage.getItem('jax.bootj') === 'STRONG') BOOTJ.mode = 'STRONG'; const s = parseFloat(localStorage.getItem('jax.hliftS')); if (s >= 0 && s <= 2.5) BOOTJ.SUBTLE.lift = s; } catch (e) {}
-const bj = () => BOOTJ[BOOTJ.mode];
+/* (build 638, his: "the JETPACK works perfectly, the jet feet don't" -- the 637 sim of the real bootTick: held while FALLING, SUBTLE's .5 m lift kept full
+   gravity on, she kept dropping (-2 -> -3 m/s), a .25 s hold, .8 s of sink, then SPENT -- barely anything, and nothing at all if the puff went on a tap)
+   JET (the new default): the boots work like a small JETPACK -- while the hold lasts (up to `time` s per airtime, refilled by the double jump) gravity is
+   OFF at once and her vertical speed eases to +`up` m/s (a fall is caught and turned into a gentle rise); then a `sinkT` s slow sink at -`fall`, then out */
+const BOOTJ = { mode: 'JET', JET: { time: 1.1, up: 1.2, rate: 7, fall: 2.5, sinkT: .6 }, SUBTLE: { lift: .5, T: .25, N: 1, hold: .25, fall: 2.5, sinkT: .8 }, STRONG: { lift: 1.2, T: .4, N: 2, hold: .6, fall: 1.6, sinkT: 1e9 } };
+try { { const m = localStorage.getItem('jax.bootj2'); if (m === 'STRONG' || m === 'SUBTLE') BOOTJ.mode = m; } const s = parseFloat(localStorage.getItem('jax.hliftS')); if (s >= 0 && s <= 2.5) BOOTJ.SUBTLE.lift = s; } catch (e) {}
+const bj = () => BOOTJ[BOOTJ.mode === 'JET' ? 'SUBTLE' : BOOTJ.mode]; /* (JET has no lift: HOVER LIFT edits SUBTLE's) */
 try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; if (localStorage.getItem('jax.holddj') === '1') HCATCH.holdDJ = true; if (localStorage.getItem('jax.jetin') === '0') HCATCH.jetIn = false; } catch (e) {}
 try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) BOOTJ.STRONG.lift = c; } catch (e) {}
 function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
@@ -459,8 +463,8 @@ function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.cre
 setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; try { localStorage.setItem('jax.djk2', x); } catch (e) {} }, .05, 1, 1.8, x => 'x' + x.toFixed(2));
   { const b = document.createElement('button'), l = () => b.textContent = 'HOVER HOLD ' + HCATCH.hold; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH.hold = HCATCH.hold === 'LEVEL' ? 'SINK' : 'LEVEL'; try { localStorage.setItem('jax.hoverhold', HCATCH.hold); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
-  { const b = document.createElement('button'), l = () => b.textContent = 'BOOT JETS ' + BOOTJ.mode + (BOOTJ.mode === 'SUBTLE' ? ' (a small puff that dies out)' : ' (601: lift x2, long hover)'); l();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOTJ.mode = BOOTJ.mode === 'SUBTLE' ? 'STRONG' : 'SUBTLE'; try { localStorage.setItem('jax.bootj', BOOTJ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'BOOT JETS ' + BOOTJ.mode + (BOOTJ.mode === 'JET' ? ' (like a small jetpack while held)' : BOOTJ.mode === 'SUBTLE' ? ' (a small puff that dies out)' : ' (601: lift x2, long hover)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOTJ.mode = BOOTJ.mode === 'JET' ? 'SUBTLE' : BOOTJ.mode === 'SUBTLE' ? 'STRONG' : 'JET'; try { localStorage.setItem('jax.bootj2', BOOTJ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   perfStep('HOVER LIFT', () => bj().lift, x => { bj().lift = x; try { localStorage.setItem(BOOTJ.mode === 'SUBTLE' ? 'jax.hliftS' : 'jax.hlift', x); } catch (e) {} }, .1, 0, 2.5, x => x.toFixed(1) + ' m');
   for (const [k, key, lb] of [['dbg', 'jax.hdbg2', 'HOVER DEBUG (on-screen readout) '], ['either', 'jax.heither', 'HOLD JUMP: EITHER STICK '], ['again', 'jax.hagain', 'HOLD AGAIN AFTER THE BOOTS DIE: SLOW FALL ']]) { const b = document.createElement('button'), l = () => b.textContent = lb + (HCATCH[k] ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH[k] = !HCATCH[k]; try { localStorage.setItem(key, HCATCH[k] ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
@@ -488,7 +492,14 @@ function liftA0(L, T) { const key = L.toFixed(2) + '/' + T; if (LIFTA[key] != nu
   const gain = A => { let v = .8, y = 0, t = 0, top = 0; while (t < 3 && v > -1) { v += (-GRAV * airHang(v) * (v < 0 ? MV.fallK : 1) + (t < T ? A * Math.sin(Math.PI * t / T) : 0)) * h; y += v * h; t += h; top = Math.max(top, y); } return top; };
   const base = gain(0); let lo = 0, hi = 400; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (gain(m) - base > L) hi = m; else lo = m; } return LIFTA[key] = (lo + hi) / 2; }
 function bootTick(P, holdJ, want, dt) {
-  if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; P.bht = 0; P.bjSpent = false; P.bgm = 1; return; }
+  if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; P.bht = 0; P.bjSpent = false; P.bgm = 1; P.bjT = 0; return; }
+  if (BOOTJ.mode === 'JET') { const J = BOOTJ.JET, on = holdJ && want && !P.bjSpent; let gT = 1; P.bph = on ? 'on' : 'off'; P.vyIn = P.vel.y;
+    if (!on) { if (want && !holdJ) gT = .05; }
+    else { P.bjT = (P.bjT || 0) + dt;
+      if (P.bjT < J.time) { P.bph = 'THRUST'; gT = 0; P.vel.y += (J.up - P.vel.y) * (1 - Math.exp(-J.rate * dt)); P.bootKick = Math.max(P.bootKick || 0, .3); }
+      else if (P.bjT < J.time + J.sinkT) { P.bph = 'SINK'; gT = .03; P.vel.y += (-J.fall - P.vel.y) * (1 - Math.exp(-8 * dt)); }
+      else P.bjSpent = true; }
+    const g0 = P.bgm ?? 1; P.bgm = gT < g0 ? gT : gT + (g0 - gT) * Math.exp(-3.5 * dt); return; } /* gravity OFF the moment the boots fire; back over ~.35 s */
   const B = bj(), on = holdJ && want && !P.bjSpent; let gT = 1; P.bph = on ? 'on' : 'off'; P.vyIn = P.vel.y; /* (build 637) debug: the phase + her vy before the boots touched it */
   if (holdJ && !P.hlWas && (P.hlN || 0) < B.N && B.lift > .01) P.hlArm = true; P.hlWas = holdJ;
   if (!on) { P.hlArm = false; P.hlT = -1; if (want && !holdJ) gT = .05; /* (616) the shooting hang (10_update) */ }
@@ -694,7 +705,7 @@ function sqPose(P) { if (P.kd || P.wr || P.slideT > 0 || P.rollT > 0) return; le
   if (dy) model.position.y -= dy; }
 
 // (build 626) a fresh hold after the SUBTLE boots died out: they come back for one more slow fall (straight to the sink -- no lift, no level hold)
-function bootRepress(P, raw) { if (P.grounded) { P.hrWas = false; return; } if (raw && !P.hrWas && P.bjSpent && HCATCH.again) { P.bjSpent = false; P.bht = (HCATCH.hold === 'LEVEL' ? bj().hold : 0) + .001; P.hlArm = false; } P.hrWas = raw; }
+function bootRepress(P, raw) { if (P.grounded) { P.hrWas = false; return; } if (raw && !P.hrWas && P.bjSpent && HCATCH.again) { P.bjSpent = false; P.bjT = BOOTJ.JET.time; P.bht = (HCATCH.hold === 'LEVEL' ? bj().hold : 0) + .001; P.hlArm = false; } P.hrWas = raw; }
 
 // HOVER DEBUG (build 626, perf PLAYER & MOVES): a live line top-centre -- why a held jump does or does not light the boots, for a phone report
 const HDBG = { el: null, t: 0 };
