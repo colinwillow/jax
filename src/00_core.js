@@ -20,7 +20,7 @@ const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0';
 const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, delay: .13, keep: 10, on: 0, room: '', ws: null, myId: null, peers: {}, sendT: 0, seq: 0, rx: 0, rxN: 0, rxT: 0, st: 'off', jt: 0, creator: 0, replay: 0, noWarp: 0, kicks: [], ping: 0, kills: 0, deaths: 0, vs: 0, coop: 0 };
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 430; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 431; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -133,6 +133,9 @@ function timeMix(k, out) { const D = TIME.P.DAY, E = TIME.P.EVENING, N = TIME.P.
 // ---------------------------------------------------------------- THE FAR MOUNTAINS (Korajin's rule: 2+ layers of big far mountains in every
 // scene, unreachable, with mist at their feet, composed with the sky). Two rings of ridgeline around the camera (inside the far plane), shaded by
 // height (dark peaks, bases melting into the haze) and tinted by the time of day; a band of mist at their feet.
+// (build 431, his: "those OLD MOUNTAINS don't fit the game anymore") the BACKDROP switch (perf panel, remembered): CYBER (default: towers, the ring,
+// floating structures -- 00c_backdrop) or MOUNTAINS (the far ridges + the mesa GLBs below). The off set is not even loaded.
+const BACKDROP = (() => { try { return localStorage.getItem('jax.backdrop') === 'MOUNTAINS' ? 'MOUNTAINS' : 'CYBER'; } catch (e) { return 'CYBER'; } })();
 const FAR = { layers: [{ r: 288, h: 44, col: [0x7d8fb0, 0x8a6a88, 0x101830], k: .55 }, { r: 296, h: 70, col: [0x9fb0cc, 0xa07a98, 0x182444], k: .35 }] }; // (build 178) pushed back: the far wash behind his mountains
 const farG = new THREE.Group(); scene.add(farG);
 const farMats = [];
@@ -147,7 +150,7 @@ const farMats = [];
       uniforms: { uCol: { value: new THREE.Color(L.col[0]) }, uFog: { value: new THREE.Color() }, uK: { value: L.k } },
       vertexShader: 'attribute float aH; varying float vH; void main() { vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform vec3 uCol, uFog; uniform float uK; varying float vH; void main() { vec3 c = mix(uFog, uCol, mix(uK * .35, uK + .25, smoothstep(.0, 1.0, vH))); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' });
-    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = -1 - li; mesh.frustumCulled = false; farG.add(mesh); farMats.push([m, L]);
+    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = -1 - li; mesh.frustumCulled = false; mesh.visible = BACKDROP === 'MOUNTAINS'; farG.add(mesh); farMats.push([m, L]);
   });
   // the MIST at their feet: a soft band, brightest at the base
   const mist = new THREE.Mesh(new THREE.CylinderGeometry(165, 165, 16, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
@@ -181,7 +184,7 @@ function mtnMat(map, L) { return new THREE.ShaderMaterial({ fog: false, uniforms
       c = mix(c, uFog, hz); gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }` }); }
-setTimeout(() => { const files = {}; for (const r of MTN.rows) files[r[0]] = 1; // (after the module has run: gltfLoader is declared in a later part)
+setTimeout(() => { if (BACKDROP !== 'MOUNTAINS') return; const files = {}; for (const r of MTN.rows) files[r[0]] = 1; // (after the module has run: gltfLoader is declared in a later part)
   for (const f in files) gltfLoader.load(MTN.file + f + '.glb?v=' + BUILD, g => { g.scene.updateMatrixWorld(true);
     for (const [ff, node, bear, dist, ht, yaw, li] of MTN.rows) { if (ff !== f) continue; const src = g.scene.getObjectByName(node); if (!src) continue; let mesh = null; src.traverse(o => { if (!mesh && o.isMesh) mesh = o; }); if (!mesh) continue;
       const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox(); const bb = geo.boundingBox, sz = bb.getSize(new THREE.Vector3());
@@ -197,7 +200,7 @@ setTimeout(() => { const files = {}; for (const r of MTN.rows) files[r[0]] = 1; 
       fragmentShader: 'uniform vec3 uFog; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uFog, pow(1.0 - vY, 1.6) * uA);\n#include <colorspace_fragment>\n}' }));
     mist.position.y = MTN.y0 + h / 2 + 2; mist.renderOrder = -2; mist.frustumCulled = false; farG.add(mist); } }
 function farTick() {
-  farG.position.set(camera.position.x, 0, camera.position.z);
+  farG.position.set(camera.position.x, 0, camera.position.z); cybTick(player.dtLast || .016); /* the CYBER backdrop (00c) */
   { MTNU.uFog.value.copy(scene.fog.color); MTNU.uNight.value = TIME.f; MTNU.uEve.value = TIME.e; // the mountain layers: a fixed, calm parallax
     /* (build 222, his: "the parallax mountains are moving around, crazy looking"): they used to CHASE the camera with a lag, so they slid in after
        START, drifted after she stopped and swung with the camera. Now each layer is pinned to the camera minus a fixed small share of where she
