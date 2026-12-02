@@ -259,7 +259,9 @@ const STREETS = []; // (build 610) the old neon_ave (the slice's spawn round to 
 // HUB.loopR that stop at the avenues' outer sidewalk edges. (build 610) The S avenue is in two runs: the hub to the Gate's tower front, and from behind its entry plaza out to the edge.
 STREETS.push({ id: 'ave_n', pts: [[HUB.x, HUB.z + HUB.aveIn], [HUB.x, HUB.z + 57]], road: 6, side: 2.4, lampEvery: 11 },   /* (build 613) up to the Spire's front */
   { id: 'ave_n2', pts: [[HUB.x, HUB.z + 82], [HUB.x, HUB.z + HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
-for (const [dx, dz, id] of [[1, 0, 'ave_e'], [-1, 0, 'ave_w']])
+STREETS.push({ id: 'ave_e', pts: [[HUB.x + HUB.aveIn, HUB.z], [HUB.x + 60, HUB.z]], road: 6, side: 2.4, lampEvery: 11 },   /* (build 616) up to the Sump's rim tunnel */
+  { id: 'ave_e2', pts: [[HUB.x + 96, HUB.z], [HUB.x + HUB.ave, HUB.z]], road: 6, side: 2.4, lampEvery: 11 });
+for (const [dx, dz, id] of [[-1, 0, 'ave_w']])
   STREETS.push({ id, pts: [[HUB.x + dx * HUB.aveIn, HUB.z + dz * HUB.aveIn], [HUB.x + dx * HUB.ave, HUB.z + dz * HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
 STREETS.push({ id: 'ave_s', pts: [[HUB.x, HUB.z - HUB.aveIn], [SLICE.x, -19 + SLICE.dz]], road: 6, side: 2.4, lampEvery: 11 },        /* up to the tower's foot */
   { id: 'ave_s2', pts: [[SLICE.x, -47 + SLICE.dz], [HUB.x, HUB.z - HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });                      /* from behind the entry plaza */
@@ -828,7 +830,41 @@ function hubPad(x, y, z, to) { const g = kitBuild('pad'); g.position.set(x, y, z
   if (y > .1) HUBDEP.push({ g, pd, st, on: true, keys: [key(Math.floor(x / CELL), Math.floor((y - .25) / CELL), Math.floor(z / CELL)), key(Math.floor((x - .5) / CELL), Math.floor((y - .25) / CELL), Math.floor(z / CELL))] }); }
 function hubDeps() { for (const D of HUBDEP) { const on = D.keys.some(K => cells.has(K)); if (on === D.on) continue; D.on = on; D.g.visible = on;
     if (D.pd) D.pd.off = !on; if (D.st) { const i = STATIC.indexOf(D.st); if (on && i < 0) STATIC.push(D.st); else if (!on && i >= 0) STATIC.splice(i, 1); } } }
-let hubBuilt = false;
+let hubBuilt = false, sumpBuilt = false;
+// ---------------------------------------------------------------- THE PLUS, E ARM: THE SUMP (build 616, his: "a lower spot"). The ground is one plane
+// at y 0 (every system stands on it), so the pit is made the other way round: a 4 m TERRACE RIM (unbreakable ground mass, painted) rings a plaza at
+// grade -- from the rim you look DOWN into it, in it you're 4 m under everyone on the rim. A glowing NEON POOL in the middle under a LIGHT COLUMN (the
+// landmark down the E avenue); the avenue runs in through a TUNNEL in the rim's west side and out the east; cantilevered STAIRS down the inner walls;
+// breakable cover in the plaza, a breakable parapet (gaps to shoot through) along the rim's inner lip, a conduit + reactor canister on the north wall.
+function hubSump() { const X = HUB.x, Z = HUB.z, x0 = 61, x1 = 95, z0 = -17, z1 = 17, i0 = 69, i1 = 87, k0 = -9, k1 = 9, H = 4;
+  const box = (ax, ay, az, bx, by, bz, sid, famAt) => { for (let x = ax; x < bx - 1e-6; x += CELL) for (let y = ay; y < by - 1e-6; y += CELL) for (let z = az; z < bz - 1e-6; z += CELL) {
+    const f = famAt(x - ax, y - ay, z - az); if (f) addCell(Math.floor((X + x + .01) / CELL), Math.floor((y + .01) / CELL), Math.floor((Z + z + .01) / CELL), FAMCOL[f] ?? 0x5b5162, sid, f); } };
+  if (!sumpBuilt) { sumpBuilt = true; const C = 0x5a4f70, S = (ax, ay, az, bx, by, bz) => addStatic(X + (ax + bx) / 2, (ay + by) / 2, Z + (az + bz) / 2, bx - ax, by - ay, bz - az, C);
+    S(x0, 0, k1, x1, H, z1); S(x0, 0, z0, x1, H, k0);                                     // the north + south banks
+    S(x0, 0, k0, i0, H, -3); S(x0, 0, 3, i0, H, k1); S(x0, 3, -3, i0, H, 3);                // the west bank, its tunnel (6 x 3 m) under a roof
+    S(i1, 0, k0, x1, H, -3); S(i1, 0, 3, x1, H, k1); S(i1, 3, -3, x1, H, 3);                // the east bank, the same
+    // the NEON POOL (8 x 8 m, a skin on the plaza floor) + its LIGHT COLUMN (additive, unlit; it reads through the haze from the hub)
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.5, 1.7), transparent: true, opacity: .75, toneMapped: false }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(X + 78, .03, Z); scene.add(pool);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 3.2, 44, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(.15, .9, 1.1), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    col.position.set(X + 78, 22, Z); col.userData.noLook = true; scene.add(col);
+    // NEON TRIMS: a cyan strip on the rim's inner lip, a magenta one at the foot of the inner walls, cyan on the tunnel mouths (unlit HDR, one merged draw each)
+    { const cy = [], mg = [], strip = (L, ax, y, z, alongX, list) => { const g = new THREE.BoxGeometry(alongX ? L : .08, .07, alongX ? .08 : L); g.translate(X + ax, y, Z + z); list.push(g); };
+      for (const [z, s] of [[k1 - .05, 1], [k0 + .05, -1]]) { strip(i1 - i0, (i0 + i1) / 2, H + .02, z, true, cy); strip(i1 - i0, (i0 + i1) / 2, .12, z - s * .02, true, mg); }
+      for (const [x, s] of [[i0 + .05, 1], [i1 - .05, -1]]) { strip(k1 - k0, x, H + .02, 0, false, cy); strip(k1 - k0, x - s * .02, .12, 0, false, mg); }
+      for (const x of [x0 - .05, i0 + .05, i1 - .05, x1 + .05]) strip(6, x, 3, 0, false, cy);
+      for (const [list, c] of [[cy, new THREE.Color(.35, 2.2, 2.5)], [mg, new THREE.Color(2.4, .35, 1.9)]]) { const m = new THREE.Mesh(mergeGeometries(list), new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); m.userData.noLook = true; scene.add(m); } }
+    scene.add(pipeRun([[X + 71, 1.1, Z + 8.7], [X + 71, 3.1, Z + 8.7], [X + 85, 3.1, Z + 8.7], [X + 85, 1.2, Z + 8.7]], { r: .16, out: new THREE.Vector3(0, 0, -1), wall: new THREE.Vector3(0, 0, 1), gap: .3, can: [X + 71, 0, Z + 8.7] })); }
+  const cover = nextSid++, kerb = nextSid++, para = nextSid++, st = nextSid++;
+  // the pool's kerb (one cell, teal) and the plaza's cover: four 2 m blocks, a metre high, off the pool's corners
+  box(73.5, 0, -4.5, 82.5, .5, 4.5, kerb, (x, y, z) => x < .5 || z < .5 || x > 8.4 || z > 8.4 ? 'pj4' : null);
+  for (const [cx, cz, w, d] of [[71, -6.5, 2, 1], [84, 6, 2, 1], [71.5, 5, 1, 2], [84.5, -7, 1, 2]]) box(cx, 0, cz, cx + w, 1, cz + d, cover, (x, y) => y >= .5 ? 'pj3' : 'pj5');
+  // the rim's inner parapet: a metre of breakable cover on the lip, a gap every 3 m (and where the stairs come up)
+  for (const [ax, az, bx, bz] of [[i0, k1, i1, k1 + .5], [i0, k0 - .5, i1, k0], [i0 - .5, k0, i0, k1], [i1, k0, i1 + .5, k1]])
+    box(ax, H, az, bx, H + 1, bz, para, (x, y, z) => { const t = (bx - ax > 1 ? ax + x : az + z); if (((t % 3) + 3) % 3 < .75) return null; if (bx - ax > 1 && ax + x > 76.5 && ax + x < 80.5) return null; if (Math.abs(az + z) < 3.5 && bx - ax <= 1) return null; return y >= .5 ? 'pj3' : 'pj7'; });
+  // the STAIRS: eight treads down each long inner wall (north: rising east, south: rising west), each overlapping the next by a cell
+  for (let k = 0; k < 8; k++) { box(70 + k, k * .5, k1 - 1.5, 71.5 + k, k * .5 + .5, k1, st, () => k % 3 === 2 ? 'pj3' : 'pj6'); box(86 - k - 1.5, k * .5, k0, 86 - k, k * .5 + .5, k0 + 1.5, st, () => k % 3 === 2 ? 'pj3' : 'pj6'); }
+}
 function hubSpire() { const Z = HUB.z, X = HUB.x;
   const box = (x0, y0, z0, x1, y1, z1, sid, famAt) => { for (let x = x0; x < x1 - 1e-6; x += CELL) for (let y = y0; y < y1 - 1e-6; y += CELL) for (let z = z0; z < z1 - 1e-6; z += CELL) {
     const f = famAt(x - x0, y - y0, z - z0, x1 - x0, y1 - y0, z1 - z0); if (f) addCell(Math.floor((X + x + .01) / CELL), Math.floor((y + .01) / CELL), Math.floor((Z + z + .01) / CELL), FAMCOL[f] ?? 0x5b5162, sid, f); } };
@@ -881,7 +917,7 @@ function buildLevel() {
       if (r > R) continue; const edge = r > R - .55;
       if (r > R - 1.6) addCell(ci + i, 0, ck + k, FAMCOL.stone, sid, 'stone');
       addCell(ci + i, 1, ck + k, FAMCOL[edge ? 'orange' : 'tile'], sid, edge ? 'orange' : 'tile'); } }
-  hubSpire();
+  hubSpire(); hubSump();
   // SLICE 1's breakable stone (slice_arch.js SL.cells: the gate walls, the tier's upper metre, the tower's shell), one structure each
   { const sidOf = {}; for (const [i, j, k, fam, grp] of SL.cells) { const sid = sidOf[grp] || (sidOf[grp] = nextSid++); addCell(i, j, k, FAMCOL[fam], sid, fam); } }
   cubeZoneBuild(); puzzleBuild(); /* the puzzle kit's stages (05h) */ // (build 229) ?zone=cube: the cube planet's blocks (05e), recorded so they regrow
