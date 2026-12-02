@@ -111,24 +111,31 @@ function updateFlyers(dt) {
     const r = F.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz);
     if (d > FLYER.sleep) { F.root.visible = d < FLYER.sleep * 1.6; F.G.pos.set(r.x, r.y, r.z); return; } // SLEEP far off: no AI, no rig
     F.root.visible = true; F.t += dt; F.st_t += dt; const see = d < FLYER.see && !selecting && !P.down;
-    const gy = groundUnder(r.x, r.z, r.y + 1), floor = Math.max(gy, see ? Math.min(P.pos.y, r.y + 2) : gy); let want = new THREE.Vector3(), face = Math.atan2(dx, dz), spd = FLYER.speed;
+    // (build 421, his: "I flew up with the jetpack and they just kept flying HIGHER than me, my bullets went under them... they shouldn't always just go
+    // above you") THE BAND: they cruise FLYER.alt over the ground under them -- or over the last thing she STOOD on (a roof she is fighting from), never
+    // over where she is in the air. She jetpacks up level with / above them = they hold the band (capped), strafe faster and DIP away: shootable at eye
+    // level or from above. A bomb run only when she is below them.
+    if (P.grounded || F.herY === undefined) F.herY = P.pos.y;
+    const gy = groundUnder(r.x, r.z, r.y + 1), floor = Math.max(gy, see ? Math.min(F.herY, r.y + 2) : gy), above = see && P.pos.y > r.y - 1.2; let want = new THREE.Vector3(), face = Math.atan2(dx, dz), spd = FLYER.speed;
     if (F.st === 'ring') { // keep a ring round her, strafing; hold the bomb, wait a turn
-      if (see) { F.ang += dt * .45 * F.dir * (5 / F.rad) * 2; if (Math.random() < dt * .15) F.dir *= -1;
+      if (see) { F.ang += dt * .45 * F.dir * (5 / F.rad) * 2 * (above ? 2 : 1); if (Math.random() < dt * .15) F.dir *= -1;
         const tx = P.pos.x - Math.sin(F.ang) * F.rad, tz = P.pos.z - Math.cos(F.ang) * F.rad; want.set(tx - r.x, 0, tz - r.z); if (want.length() > 1) want.setLength(spd); else want.multiplyScalar(spd);
-        if (F.bomb) { F.cd -= dt; if (F.cd <= 0 && bombing < FLYER.slots && d < 16) { F.st = 'run'; F.st_t = 0; bombing++; flyBeep(r, 900, .08); } } }
+        if (F.bomb) { F.cd -= dt; if (F.cd <= 0 && bombing < FLYER.slots && d < 16 && !above) { F.st = 'run'; F.st_t = 0; bombing++; flyBeep(r, 900, .08); } } }
       else { const hm = F.homeL || F.home; want.set(hm[0] - r.x, 0, hm[1] - r.z); if (want.length() > 1) want.setLength(spd * .5); else want.set(0, 0, 0); }
       if (!F.bomb) { F.fetch -= dt; if (F.fetch <= 0) { flyGive(F); F.cd = rand(...FLYER.cd); } } }
     else if (F.st === 'run') { // fly over her (a little lead on her motion)
       const tx = P.pos.x + P.vel.x * .25, tz = P.pos.z + P.vel.z * .25; want.set(tx - r.x, 0, tz - r.z); const h = want.length(); want.setLength(Math.min(FLYER.run, h * 3));
-      if (h < FLYER.over) { F.st = 'arm'; F.st_t = 0; } else if (F.st_t > FLYER.runMax || !see || !F.bomb) { F.st = 'ring'; F.cd = rand(...FLYER.cd); } }
+      if (h < FLYER.over) { F.st = 'arm'; F.st_t = 0; } else if (F.st_t > FLYER.runMax || !see || !F.bomb || above) { F.st = 'ring'; F.cd = rand(...FLYER.cd); } }
     else if (F.st === 'arm') { // the TELL: it hangs over her, the bomb blinks fast and beeps, a red ring on the ground -- then lets go
       want.set(dx, 0, dz).multiplyScalar(1.2); if (want.length() > 1.6) want.setLength(1.6); // drifts after her slowly: a sidestep beats it
-      if (!F.bomb) F.st = 'ring'; else if (F.st_t > FLYER.arm) { flyRelease(F); F.st = 'flee'; F.st_t = 0; sfxSet('whoosh', .3, 1.4, 1.6); } }
+      if (!F.bomb || above) { F.st = 'ring'; F.cd = rand(...FLYER.cd); } else if (F.st_t > FLYER.arm) { flyRelease(F); F.st = 'flee'; F.st_t = 0; sfxSet('whoosh', .3, 1.4, 1.6); } }
     else if (F.st === 'flee') { want.set(-dx, 0, -dz).setLength(FLYER.run * .8); want.y = 2; if (F.st_t > .9) { F.st = 'ring'; F.st_t = 0; F.rad = rand(...FLYER.ring); F.ang = Math.atan2(P.pos.x - r.x, P.pos.z - r.z); } }
-    const ty = floor + F.alt + (F.st === 'arm' ? .3 : 0) + Math.sin(F.t * 1.1) * .2; want.y += (ty - r.y) * 2.2;
+    const ty = floor + F.alt + (F.st === 'arm' ? .3 : 0) + Math.sin(F.t * 1.1) * .2 - (above && F.st === 'ring' ? 1.2 + .6 * Math.sin(F.t * 2.3) : 0); want.y += (ty - r.y) * 2.2; /* she is up at its level: a dip + weave, never a climb */
+    if (F.st === 'flee' && above) want.y = Math.min(want.y, 0);
     if (cellAt(r.x, r.y - .2, r.z) || cellAt(r.x, r.y + .6, r.z)) want.y += 5; // blocks under / in it: rise
     F.pv.copy(F.vel); F.vel.x = damp(F.vel.x, want.x, 2.6, dt); F.vel.z = damp(F.vel.z, want.z, 2.6, dt); F.vel.y = damp(F.vel.y, want.y, 3, dt);
     r.addScaledVector(F.vel, dt); if (r.y < gy + .5) { r.y = gy + .5; F.vel.y = Math.max(0, F.vel.y); }
+    { const top = floor + FLYER.alt[1] + 1; if (r.y > top && !(cellAt(r.x, r.y - .2, r.z) || cellAt(r.x, r.y + .6, r.z))) { r.y = damp(r.y, top, 4, dt); F.vel.y = Math.min(F.vel.y, 0); } } /* (build 421) the band's top is a ceiling */
     for (const O of flyers) if (O !== F && O.alive) { _v.subVectors(r, O.root.position); const dd = _v.length(); if (dd < 1.6 && dd > 1e-3) r.addScaledVector(_v, (1.6 - dd) / dd * .5); }
     // body: turn to her, LEAN into its motion, bob
     let dy = face - F.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); F.yaw += clamp(dy, -4 * dt, 4 * dt); F.root.rotation.y = F.yaw;
