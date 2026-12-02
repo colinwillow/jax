@@ -331,18 +331,23 @@ const HPBAR = { low: .3, shown: -1, k: ['green', 'amber', 'red'] };
 // ON TOP; its window is see-through (HUDWIN.health, fractions of the frame) and holds HP.max slots, each a pre-tinted chunk image (green / amber /
 // red -- no CSS filters on the always-on HUD) whose glow bleeds under the frame. Width: var(--hudw) (index.html: phones ~65% of a desktop).
 const HUDWIN = { health: [.1826, .3627, .9151, .6655], power: [.3966, .366, .9132, .6732], volts: [.3942, .363, .9125, .6634] };
-const HUDCH = { core: [.293, .188, .801, .752] }; // the chunk's solid shape inside its (glow-padded) image
+const HUDCH = { core: [.293, .188, .801, .752] };
+// (build 495, his v2 art: "so they can sit in the upper LEFT corner ... the ends meet up, a nice slant"): ONE image of his whole stack (images/ui/hud_stack.webp,
+// tools/hud_art.py), top-left in the safe area; the health chunks / POWER / VOLTS values sit UNDER it in its see-through windows (HUDWIN2: fractions of the stack)
+const HUDWIN2 = { health: [.2083, .1925, .9048, .3151], power: [.3356, .5659, .7229, .6464], volts: [.257, .8285, .5118, .895] };
+const hudStack = document.createElement('div'); hudStack.id = 'hudstack'; const hudStackImg = document.createElement('img'); hudStackImg.alt = '';
+hudStackImg.src = './images/ui/hud_stack.webp?v=' + BUILD; hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
+function hudPlace(el, kind) { const w = HUDWIN2[kind]; Object.assign(el.style, { position: 'absolute', left: w[0] * 100 + '%', top: w[1] * 100 + '%', width: (w[2] - w[0]) * 100 + '%', height: (w[3] - w[1]) * 100 + '%', right: 'auto', bottom: 'auto', transform: 'none', margin: '0' });
+  if (el.parentNode !== hudStack) hudStack.insertBefore(el, hudStackImg); } // the chunk's solid shape inside its (glow-padded) image
 const hudArt = n => './images/ui/' + n + '.webp?v=' + BUILD;
-hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:none;z-index:20;pointer-events:none;width:var(--hudw);aspect-ratio:720 / 139';
-const hpWin = document.createElement('div'); { const w = HUDWIN.health; hpWin.style.cssText = `position:absolute;left:${w[0] * 100}%;top:${w[1] * 100}%;width:${(w[2] - w[0]) * 100}%;height:${(w[3] - w[1]) * 100}%;display:flex;gap:3%;padding:0 1.5%;box-sizing:border-box;align-items:center`; }
+hpEl.style.cssText = 'display:none;pointer-events:none'; hudPlace(hpEl, 'health'); // (495) the health WINDOW of his stack
+const hpWin = document.createElement('div'); hpWin.style.cssText = 'position:absolute;inset:0;display:flex;gap:2.5%;padding:0 2.5% 0 2%;box-sizing:border-box;align-items:center';
 hpEl.appendChild(hpWin);
 const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createElement('div'); d.style.cssText = 'position:relative;flex:1;height:78%';
   const im = document.createElement('img'); im.alt = ''; const c = HUDCH.core, cw = c[2] - c[0], chh = c[3] - c[1];
   im.style.cssText = `position:absolute;left:${-c[0] / cw * 100}%;top:${-c[1] / chh * 100}%;width:${100 / cw}%;height:${100 / chh}%;pointer-events:none`; d.appendChild(im); hpWin.appendChild(d); hpSegs.push(d); }
-const hpFrame = document.createElement('img'); hpFrame.src = hudArt('hud_health'); hpFrame.alt = ''; hpFrame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; hpEl.appendChild(hpFrame);
-const hpRing = document.createElement('div'); hpRing.style.cssText = 'position:absolute;inset:6% 1% 4% 1%;border:2px solid #ff2a44;border-radius:10px;opacity:0;pointer-events:none;box-shadow:0 0 10px #ff2a44,inset 0 0 8px rgba(255,42,68,.6)'; hpEl.appendChild(hpRing);
+const hpRing = document.createElement('div'); hpRing.style.cssText = 'position:absolute;left:1%;top:4%;width:98%;height:39%;border:2px solid #ff2a44;border-radius:10px;opacity:0;pointer-events:none;box-shadow:0 0 10px #ff2a44,inset 0 0 8px rgba(255,42,68,.6)'; hudStack.appendChild(hpRing); // round the health frame of the stack
 let hpRingA = null;
-document.body.appendChild(hpEl);
 const hpVeil = document.createElement('div'); hpVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center, rgba(255,0,40,0) 72%, rgba(255,0,40,.45) 100%);opacity:0;transition:opacity .15s'; /* (477) edge only, under the HUD */
 document.body.appendChild(hpVeil);
 function hpCol(hp) { const f = hp / HP.max; return HPBAR.k[f > .6 ? 0 : f > HPBAR.low ? 1 : 2]; }
@@ -359,11 +364,10 @@ function hpChunkFall(d, c) { const r = d.firstChild.getBoundingClientRect(); if 
     s.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:${sz}px;height:${sz}px;z-index:21;pointer-events:none;background:${k % 2 ? '#fff' : col};clip-path:polygon(50% 0,100% 100%,0 70%)`;
     document.body.appendChild(s); s.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${Math.sin(a) * 40}px,${-Math.cos(a) * 26 + 40}px) rotate(${Math.random() * 400}deg)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.6,.6,1)', fill: 'forwards' }).onfinish = () => s.remove(); } }
 // POWER / VOLTS frames (his art): the frame image with the value written in his kit's style -- bold italic white, a coloured glow -- inside its window
-function hudFrame(el, kind, glow) { el.textContent = ''; const w = HUDWIN[kind];
-  const im = document.createElement('img'); im.src = hudArt('hud_' + kind); im.alt = ''; im.style.cssText = 'display:block;width:100%;height:auto;pointer-events:none';
-  const v = document.createElement('b'); v.style.cssText = `position:absolute;left:${w[0] * 100}%;top:${w[1] * 100}%;width:${(w[2] - w[0]) * 100}%;height:${(w[3] - w[1]) * 100}%;display:flex;align-items:center;justify-content:flex-end;padding-right:6%;box-sizing:border-box;`
+function hudFrame(el, kind, glow) { el.textContent = ''; hudPlace(el, kind); // (495) the value in his stack's window, right-aligned after the baked-in word
+  const v = document.createElement('b'); v.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:9%;box-sizing:border-box;'
     + `font:900 italic var(--hudvf)/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 0 6px ${glow},0 0 2px ${glow},0 1px 2px #000;white-space:nowrap`;
-  el.appendChild(im); el.appendChild(v); el.style.position = 'relative'; el.style.width = 'var(--hudsw)'; return v; }
+  el.appendChild(v); return v; }
 function hpDraw(flash) { const P = player, hp = Math.max(0, Math.min(HP.max, Math.round(P.hp ?? HP.max))), c = hpCol(hp), was = HPBAR.shown < 0 ? hp : HPBAR.shown;
   if (hp < was) { for (let i = hp; i < was; i++) hpChunkFall(hpSegs[i], hpCol(was)); hpEl.animate([{ translate: '0 0' }, { translate: '-5px 2px' }, { translate: '4px -2px' }, { translate: '-2px 1px' }, { translate: '0 0' }], { duration: 240 }); }
   hpSegs.forEach((d, i) => hpPaint(d, i < hp ? c : null));
@@ -434,7 +438,7 @@ const powEl = document.createElement('div');
 powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;transition:transform .12s';
 const powVal = hudFrame(powEl, 'power', '#ff2aa8'); // (build 481) his POWER frame
 document.body.appendChild(powEl);
-function powDraw(kick) { powVal.textContent = POWER.n; if (kick) { powEl.style.transform = 'translateX(-50%) scale(1.25)'; setTimeout(() => { powEl.style.transform = 'translateX(-50%)'; }, 110); } }
+function powDraw(kick) { powVal.textContent = POWER.n; if (kick) { powEl.style.transform = 'scale(1.2)'; setTimeout(() => { powEl.style.transform = 'none'; }, 110); } }
 function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill gives bigger motes)
   if (amt > 1) comboKill(p); /* (build 248) a kill feeds the COMBO (05g) */
   const n = Math.min(14, amt), each = amt / n;

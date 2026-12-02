@@ -17,12 +17,12 @@ const { chromium, devices } = require('playwright');
     await p.waitForTimeout(800); await p.evaluate(() => JAX.play()); await p.waitForTimeout(4500);
     const res = await p.evaluate(() => {
       const vis = e => { if (!e || !e.isConnected) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false; for (let q = e.parentElement; q; q = q.parentElement) if (getComputedStyle(q).display === 'none') return false; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
-      const items = []; const add = (n, e) => { if (vis(e)) items.push([n, e.getBoundingClientRect()]); };
+      const items = []; const add = (n, e) => { if (vis(e)) items.push([n, e.getBoundingClientRect(), e]); };
       add('BUILD', document.getElementById('build')); add('MENU/REBUILD', document.getElementById('hud')); add('TIME', document.getElementById('time')); add('HEALTH', document.getElementById('hp'));
-      add('RAIL', document.getElementById('wswap')); add('BOMB', document.getElementById('bombbtn')); add('CAM', document.getElementById('cam'));
+      add('STACK', document.getElementById('hudstack')); add('FPS', document.getElementById('fpschip')); add('RAIL', document.getElementById('wswap')); add('BOMB', document.getElementById('bombbtn')); add('CAM', document.getElementById('cam'));
       for (const e of document.body.children) { const t = (e.textContent || '').trim(); if (e.id || !t) continue; if (/POWER/.test(t) && t.length < 20) add('POWER', e); else if (/VOLTS/.test(t) && t.length < 20) add('VOLTS', e); else if (/SWITCH/.test(t)) add('CUBE SWITCHES', e); }
       for (const e of document.querySelectorAll('#hudtop [data-hw] > div')) { const t = e.textContent.trim(); if (!t || e.id === 'hp') continue; add(/POWER/.test(t) ? 'POWER' : /VOLTS/.test(t) ? 'VOLTS' : /SWITCH/.test(t) ? 'CUBE SWITCHES' : 'ZONE:' + t.slice(0, 12), e); }
-      const hits = []; for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) { const a = items[i][1], c = items[j][1]; if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) hits.push(items[i][0] + ' x ' + items[j][0]); }
+      const hits = []; for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) { const a = items[i][1], c = items[j][1]; if (items[i][2].contains(items[j][2]) || items[j][2].contains(items[i][2])) continue; /* (495) nested (the health window inside the stack) */ if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) hits.push(items[i][0] + ' x ' + items[j][0]); }
       return { n: items.map(x => x[0]).join(','), hits };
     });
     bad += res.hits.length; console.log(tag, dn, zone, res.hits.length ? 'OVERLAP: ' + res.hits.join('; ') : 'ok', '|', res.n, errs.length ? 'ERR ' + errs[0] : '');

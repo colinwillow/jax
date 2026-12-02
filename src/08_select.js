@@ -411,7 +411,8 @@ function hudHold(elm, parent) { if (!elm) return; if (elm.parentNode && elm.pare
   parent.appendChild(w); w.appendChild(elm); }
 function hudLayout() { if (!HUDT.el) { const d = t => Object.assign(document.createElement('div'), { id: t });
     HUDT.el = d('hudtop'); HUDT.line = d('hudline'); HUDT.zone = d('hudzone'); document.body.appendChild(HUDT.el); }
-  const E = HUDT.el; hudHold(hpEl, E); if (HUDT.line.parentNode !== E) E.appendChild(HUDT.line); hudHold(powEl, HUDT.line); hudHold(voltsEl, HUDT.line);
+  const E = HUDT.el; if (hpEl.parentNode !== hudStack) hudPlace(hpEl, 'health'); if (powEl.parentNode !== hudStack) hudPlace(powEl, 'power'); if (voltsEl.parentNode !== hudStack) hudPlace(voltsEl, 'volts'); // (495) they live in his top-left stack
+  hudStack.style.display = selecting ? 'none' : 'block';
   if (HUDT.zone.parentNode !== E) E.appendChild(HUDT.zone); hudHold(comboEl, HUDT.zone); if (typeof CZ !== 'undefined' && CZ.count) hudHold(CZ.count, HUDT.zone);
   E.style.display = selecting ? 'none' : 'flex'; }
 (function hudLoop() { requestAnimationFrame(hudLoop); try { hudLayout(); } catch (e) {} })();

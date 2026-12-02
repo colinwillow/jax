@@ -166,7 +166,7 @@ function shellShatter() { const up = gravDir(_shV.set(0, 1, 0)).clone(); _lootA.
   sfxSet('imp_glass', .5, 1.1, 1.3); shake = Math.max(shake, .12); }
 // the HUD chips (left, under the time buttons)
 const pwHud = document.createElement('div');
-pwHud.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 52px);z-index:20;pointer-events:none;display:flex;flex-direction:column;gap:5px';
+pwHud.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left) + 12px);top:calc(var(--below, 60px) + 46px);z-index:20;pointer-events:none;display:flex;flex-direction:column;gap:5px';
 document.body.appendChild(pwHud);
 const pwChips = {};
 function pwChip(k) { let C = pwChips[k]; if (C) return C; const D = PWD[k], col = '#' + new THREE.Color(D.c).getHexString(), el = document.createElement('div');
@@ -274,7 +274,7 @@ document.body.appendChild(toastEl);
 let toastT = 0;
 function lootToast(txt, c) { toastEl.textContent = txt; toastEl.style.color = '#' + new THREE.Color(c).getHexString(); toastEl.style.transition = 'none'; toastEl.style.opacity = 1; toastEl.style.transform = 'translate(-50%,0) scale(1.25)';
   void toastEl.offsetWidth; toastEl.style.transition = 'opacity .35s, transform .2s'; toastEl.style.transform = 'translate(-50%,0) scale(1)'; toastT = 1.1; }
-function voltsDraw(kick) { voltsVal.textContent = LOOT.volts; if (kick) { voltsEl.style.transform = 'translateX(-50%) scale(1.3)'; setTimeout(() => { voltsEl.style.transform = 'translateX(-50%)'; }, 110); } }
+function voltsDraw(kick) { voltsVal.textContent = LOOT.volts; if (kick) { voltsEl.style.transform = 'scale(1.2)'; setTimeout(() => { voltsEl.style.transform = 'none'; }, 110); } }
 voltsDraw();
 let ammoShown = '';
 function ammoHud() { const k = AMMO.rifle + ',' + AMMO.rifle_auto + ',' + AMMO.rpg + ',' + AMMO.homing; if (k === ammoShown) return; ammoShown = k;

@@ -19,3 +19,10 @@ for name, hue in [('amber', 38), ('red', 356)]:
     h = hsv.copy(); h[:, :, 0] = hue / 360 * 255; rgb = np.array(Image.fromarray(h.astype(np.uint8), 'HSV').convert('RGB'))
     Image.fromarray(np.dstack([rgb, a[:, :, 3]]), 'RGBA').save(f'images/ui/hud_chunk_{name}.webp', 'WEBP', quality=90, method=6)
 print('chunk core (fraction of the image): [.293, .188, .801, .752]  (04_enemies.js HUDCH.core)')
+# ---- (build 495) his TOP-LEFT STACK v2 (images/ui_src/hud_stack_topleft_v2.png): shipped as ONE image, so the three slanted right ends keep his one
+# diagonal and the pipes tuck exactly as drawn; the windows (sheet px, measured from the alpha) -> fractions of the trimmed stack (04_enemies.js HUDWIN2)
+st = Image.open('images/ui_src/hud_stack_topleft_v2.png'); bb = st.getbbox(); t = st.crop(bb); W = 900
+t.resize((W, round(t.height * W / t.width)), Image.LANCZOS).save('images/ui/hud_stack.webp', 'WEBP', quality=88, method=6)
+wins = {'health': (394, 179, 1608, 284), 'power': (616, 499, 1291, 568), 'volts': (479, 724, 923, 781)}
+fw, fh = bb[2] - bb[0], bb[3] - bb[1]
+print('stack', bb, 'aspect', fw, '/', fh, 'HUDWIN2', json.dumps({k: [round((v[0] - bb[0]) / fw, 4), round((v[1] - bb[1]) / fh, 4), round((v[2] - bb[0]) / fw, 4), round((v[3] - bb[1]) / fh, 4)] for k, v in wins.items()}))
