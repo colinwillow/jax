@@ -707,7 +707,7 @@ function perfTick(ms, cpu) {
   PERF.n++; PERF.t += ms; PERF.cpu += cpu; PERF.worst = Math.max(PERF.worst, ms);
   if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
       PERF.el.innerHTML = (DRES.auto ? '' : `<span style="color:#ffb030"><b>RES FIXED ${renderer.getPixelRatio().toFixed(2)}</b></span> &middot; `) + `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + rphPerf() + gravTpPerf() + perfSplit(); }
-    PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
+    fpsChip(Math.round(PERF.n * 1000 / PERF.t), PERF.worst); /* (488) FPS ON HUD (08) */ PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
 }
 let last = performance.now();
 // (build 316) the NaN must not STICK: his phone showed CAM NaN x532 with her position finite -- a camera / frame quaternion in GF had gone NaN and

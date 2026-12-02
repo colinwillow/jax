@@ -523,3 +523,43 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
     r.insertBefore(t, r.firstChild); row.insertBefore(r, row.firstChild); } }, 0);
 { const d0 = SELG.dbg; SELG.dbg = () => { const o = d0(); const f = selRoot.getWorldPosition(new THREE.Vector3()); let hip = null; model && model.traverse(b => { if (!hip && b.isBone && /hips$/i.test(b.name)) hip = b; });
   o.eyeOverFloor = +(camera.position.y - f.y).toFixed(2); o.hipsOverFloor = hip ? +(hip.getWorldPosition(new THREE.Vector3()).y - f.y).toFixed(2) : null; o.lookUpDeg = +(Math.asin(camera.getWorldDirection(new THREE.Vector3()).y) * 57.3).toFixed(1); return o; }; }
+
+// ---------------------------------------------------------------- THE PERF PANEL IN SECTIONS (build 488, his: "clean up the debug menu: put things inside menus ... sometimes I
+// just need to see the FPS on the HUD"). The numbers block on top (collapsible), then collapsible SECTIONS, each remembering open / closed (jax.perfsec,
+// default closed): LOOK / GRID / PERFORMANCE / PLAYER & MOVES / ENEMIES & BOTS / ONLINE / AUDIO / DEBUG / MISC. New rows: perfRow('SECTION', el).
+// Old code that still appends to `#perf .prow` keeps working: that first .prow is a hidden STAGING row, swept every PSEC.every ms -- each row is moved
+// into its section by its label (PSEC.rules) or its data-p key; an empty status chip follows the row beside it; anything unknown lands in MISC.
+const PSEC = { names: ['LOOK', 'GRID', 'PERFORMANCE', 'PLAYER & MOVES', 'ENEMIES & BOTS', 'ONLINE', 'AUDIO', 'DEBUG', 'MISC'], el: {}, every: 400, wait: 1500,
+  st: (() => { try { return JSON.parse(localStorage.getItem('jax.perfsec') || '{}'); } catch (e) { return {}; } })(),
+  keys: { shadow: 'PERFORMANCE', res: 'PERFORMANCE', fcap: 'PERFORMANCE', bloomres: 'PERFORMANCE', gi: 'PERFORMANCE', bench: 'PERFORMANCE', drawrep: 'PERFORMANCE', look: 'LOOK', tune: 'LOOK',
+    melee: 'PLAYER & MOVES', smash: 'PLAYER & MOVES', flourish: 'PLAYER & MOVES', slidetk: 'PLAYER & MOVES', airdodge: 'PLAYER & MOVES', saber: 'PLAYER & MOVES', melexit: 'PLAYER & MOVES', bspd: 'PLAYER & MOVES' },
+  rules: [['AUDIO', /SOUND/], ['ONLINE', /^ONLINE/], ['GRID', /^(GRID|NEON BOARD|AIR STRENGTH|REVEAL RADIUS|COMBO WARP|WARP)/], ['LOOK', /^(TITLE CAM|HERO HUE|SKY|BACKDROP|GROUND|ACCENT|TIME|GLOW|TOON|LOOK|AA\b)/],
+    ['PERFORMANCE', /^(PHYSICS|RES\b|SHADOWS|FRAME CAP|BLOOM|GI\b|TEST|DRAW REPORT|VOXEL|FPS)/], ['ENEMIES & BOTS', /^(ENEMIES|GOD MODE|CENTIPEDE|BOT|HIT MARKER|DMG NUMBERS|WASP|HIVE)/],
+    ['PLAYER & MOVES', /^(GREN|PICKUP|LOADOUT|CUBE FLOAT|SWAP|SLIDE TACKLE|AIR DODGE|ARM SABER|MELEE|BULLET SPEED|GRIP|DUAL|WALL)/], ['DEBUG', /^(WHAT IS THIS|NOW TAP|LOOT TEST|TELEPORT|CAM NaN)/]] };
+function psecSave() { try { localStorage.setItem('jax.perfsec', JSON.stringify(PSEC.st)); } catch (e) {} }
+function psecHead(label, open, body) { const h = document.createElement('button'); h.className = 'psh'; const draw = () => h.textContent = label + (body.style.display === 'none' ? '  ▸' : '  ▾');
+  body.style.display = open ? '' : 'none'; draw(); h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); body.style.display = body.style.display === 'none' ? '' : 'none'; PSEC.st[label] = body.style.display === 'none' ? 0 : 1; psecSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); return h; }
+function psecInit() { if (PSEC.box) return true; const box = document.getElementById('perf'), stage = box && box.querySelector('.prow'), nums = box && box.querySelector('#perfnums'); if (!stage || !nums) return false;
+  PSEC.box = box; PSEC.stage = stage; stage.style.display = 'none'; // the staging row: hidden, swept
+  box.insertBefore(psecHead('NUMBERS', PSEC.st.NUMBERS !== 0, nums), nums);
+  const wrap = document.createElement('div'); wrap.id = 'psecs'; box.insertBefore(wrap, stage.nextSibling);
+  for (const n of PSEC.names) { const body = document.createElement('div'); body.className = 'psb'; wrap.appendChild(psecHead(n, PSEC.st[n] === 1, body)); wrap.appendChild(body); PSEC.el[n] = body; }
+  return true; }
+function perfRow(sec, el) { if (!psecInit()) { setTimeout(() => perfRow(sec, el), 50); return; } (PSEC.el[sec] || PSEC.el.MISC).appendChild(el); el.dataset.psec = PSEC.el[sec] ? sec : 'MISC'; }
+function psecOf(el) { if (el.dataset && el.dataset.p && PSEC.keys[el.dataset.p]) return PSEC.keys[el.dataset.p]; if (el.id === 'tune') return 'LOOK';
+  const t = (el.textContent || '').trim().toUpperCase(); if (!t) return null; for (const [s, re] of PSEC.rules) if (re.test(t)) return s; return 'MISC'; }
+function psecSweep() { if (!psecInit()) return; const now = performance.now();
+  for (const el of [...PSEC.stage.children]) { let s = psecOf(el);
+    if (!s) { el._ps0 = el._ps0 || now; el._psN = el._psN || el.nextElementSibling; el._psP = el._psP || el.previousElementSibling; if (now - el._ps0 < PSEC.wait) continue; // an empty chip: give it a moment, then its neighbour's section
+      const nb = [el._psN, el._psP].find(x => x && (x.dataset.psec || psecOf(x))); s = nb ? nb.dataset.psec || psecOf(nb) : 'MISC'; }
+    (PSEC.el[s] || PSEC.el.MISC).appendChild(el); el.dataset.psec = s; }
+  for (const g of [...PSEC.box.querySelectorAll(':scope > .prow')]) if (g !== PSEC.stage && !g.dataset.psec) { PSEC.el['PLAYER & MOVES'].appendChild(g); g.dataset.psec = 'PLAYER & MOVES'; } // gripPanel's own block
+  for (const n of PSEC.names) { const b = PSEC.el[n], h = b.previousSibling; const want = b.children.length ? '' : 'none'; if (h.style.display !== want) h.style.display = want; } } // empty sections hide
+setInterval(psecSweep, PSEC.every);
+// FPS ON HUD: a tiny FPS / worst-ms chip under the BUILD tag while playing (perfTick feeds it every .5 s), toggled in PERFORMANCE (jax.fpschip)
+const FPSC = { on: (() => { try { return localStorage.getItem('jax.fpschip') === '1'; } catch (e) { return false; } })(), el: document.createElement('div') };
+FPSC.el.id = 'fpschip'; document.body.appendChild(FPSC.el);
+function fpsChip(fps, worst) { const show = FPSC.on && !selecting && !PERF.on; FPSC.el.style.display = show ? 'block' : 'none'; if (show) FPSC.el.textContent = fps + ' FPS · ' + Math.round(worst) + ' ms'; }
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'FPS ON HUD ' + (FPSC.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FPSC.on = !FPSC.on; try { localStorage.setItem('jax.fpschip', FPSC.on ? '1' : '0'); } catch (er) {} lbl(); if (!FPSC.on) FPSC.el.style.display = 'none'; });
+  perfRow('PERFORMANCE', b); }
