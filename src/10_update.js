@@ -194,13 +194,13 @@ function update(dt) {
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; } // the boots CATCH her: the fall stops, then the slow sink
-    if (holdJ && want && P.aflip && !P.aflip.hover) { const F = P.aflip; F.fast = 1; F.settle = 1; F.hover = 1; F.tgt = Math.round(F.th / 6.2832) * 6.2832; P.flipT = 9; } /* (build 411, his: "pressing and holding just holds you in the flip position"): a held-jump hover ends any flip -- eased upright the shorter way (09 flipStep), the tuck clip gives way to the float (animate skips 'tuck' on a fast flip) */
+    if (holdJ && want && P.aflip) flipFinish(); /* (build 411) a held-jump hover ends any flip -- (build 436) FINISHED forward, never unwound (09 flipFinish) */
     P.hoverOn = want;
     if (P.hoverK > .02 && P.vel.y < -HOVER.fall) P.vel.y = want ? -HOVER.fall : P.vel.y + (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt)); }
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
-  if (jetOn) {
+  if (jetOn) { if (P.aflip) flipFinish(); /* (build 436) the jetpack: always on her feet -- a flip in progress finishes forward first (09) */
     P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
     JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
   }
