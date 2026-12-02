@@ -474,3 +474,6 @@ function selBotTick() { const now = performance.now(); if (!selecting || !model 
   const hx = (v.x + 1) / 2 * innerWidth, hy = (1 - v.y) / 2 * innerHeight, fy = (1 - f.y) / 2 * innerHeight, H = Math.max(40, fy - hy), bh = H * SBOT.k, bw = bh * 479 / 520;
   const S = SBOT.el.style; S.width = Math.round(bw) + 'px'; S.right = 'auto'; S.left = Math.round(clamp(hx + H * .22, 4, innerWidth - bw - 4)) + 'px'; S.top = Math.round(clamp(hy - bh * .15, 4, innerHeight - bh - 4)) + 'px'; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
+SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
+  const pd = STAGEBG.ped; let oval = null; if (pd) { const o = new THREE.Vector3(0, 0, 0); pd.localToWorld(o); oval = sc(o); }
+  return { cam: c.toArray().map(v => +v.toFixed(2)), feetDeg: +(Math.atan2(c.y - f.y, d) * 57.3).toFixed(1), sole: sc(f), oval, pitchDeg: +(camera.rotation.x * 57.3).toFixed(1), fov: camera.fov, vw: innerWidth, vh: innerHeight }; }; // (debug: the title camera vs the pad)

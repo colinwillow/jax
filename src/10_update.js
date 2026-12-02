@@ -47,7 +47,10 @@ const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new 
 // (build 419, his: "the camera's perspective isn't LOW enough, their feet don't look like they're standing on the IMAGE of the platform"): the painted pad's
 // deck oval is 474 x 67 px -- height / width .14 = sin(~8 deg): the art looks at its deck from ~8 deg above. The title camera now sees her feet from
 // that same angle (its height over the floor = distance x tan 8 deg), so the 3-D floor under her foreshortens like the drawn deck.
-const SELW = { back: 4.8, x: -.5, pBack: 5.3, pitch: 8 * Math.PI / 180, lookY: .9, pLookY: .62 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
+// (build 445, his: "in portrait she looks like she's FLOATING above it, the perspective is looking DOWN on her"): portrait's angle to her feet was already 8 deg, but a
+// 50 deg lens on a tall screen stretches whatever sits low in the frame (the whole pad, its front face) into a top-down look. The portrait title now uses
+// a long lens (pFov) from further back (pBack: the same size on screen) and aims so her feet sit at pFeet of the screen height, still seen from 8 deg.
+const SELW = { back: 4.8, x: -.5, pBack: 8.1, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
 function update(dt) {
   readInput();
   if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
@@ -433,7 +436,7 @@ function update(dt) {
   const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight);
   const portrait = innerHeight >= innerWidth;
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
-  const fov = (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 188) aim down sights narrows the view
+  const fov = selecting && portrait ? SELW.pFov : (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z;
@@ -456,7 +459,8 @@ function update(dt) {
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw; selGround(); // (build 436) + her aim at the cursor
     camera.position.set(cx, sy + Math.hypot(cx, back) * Math.tan(SELW.pitch), back); // eye height: the pad art's ~8 deg view of the deck
-    if (portraitS) camera.lookAt(0, sy + SELW.pLookY, 0); // (build 411) a touch further back + lower aim: her feet and the smaller pad sit above the name plate
+    if (portraitS) { const eye = camera.position.y - sy, d = Math.hypot(cx, back), feet = Math.atan2(eye, d), off = Math.atan((SELW.pFeet * 2 - 1) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      camera.lookAt(0, camera.position.y - d * Math.tan(feet - off), 0); } // the axis tipped so the feet ray lands at pFeet down the screen
     else { // (build 208) WIDE: pulled back so she stands whole on her pad, aimed so she sits at SELW.x across the screen (the logo + buttons take the right)
       const a = Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       camera.lookAt(cx + back * Math.tan(a), sy + SELW.lookY, 0); }

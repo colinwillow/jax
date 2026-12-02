@@ -137,7 +137,7 @@
      stands on her pad in the left half (the camera frames her there, SELW), and ONE centred column on the right holds the logo, the character
      picker, START and the menu row, each sized off the window's height as well as its width so a 1440x900 / 1920x1080 window reads calm */
   @media (orientation: landscape) {
-    #select { --cx: 71%; }
+    #select { --cx: min(71%, calc(100% - min(21vw, 280px) - 20px)); } /* (build 445) the right column's centre, never letting the 560 px panel / the logo run off the right edge */
     #select .title { left: var(--cx); right: auto; top: 11%; width: min(40vw, 68vh, 600px); transform: translateX(-50%); }
     #select .row { left: var(--cx); right: auto; width: auto; bottom: auto; top: calc(11% + min(40vw, 68vh, 600px) * .394 + 3vh); transform: translateX(-50%); gap: 14px; }
     #selname { font-size: clamp(18px, 2.8vh, 26px); min-width: 130px; }
@@ -274,7 +274,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 451</div>
+<div id="build">BUILD 452</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -339,7 +339,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=451', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
+const V = 'v=452', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {

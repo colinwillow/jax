@@ -587,7 +587,7 @@ let stageT = 0;
 // HIS TITLE BACKDROP (his placeholder painting, images/title_bg.webp): the stage's own sky, clouds, floating islands, trees, waterfall and
 // halo are hidden; the painting fills the screen behind her (cover-fit, re-fit when the screen's shape changes); her pedestal, its rings, the
 // orbiting cubes and the motes stay. STAGEBG.on = false brings the old 3-D backdrop back.
-const STAGEBG = { on: true, tex: null, asp: 0, pedW: 3.4, pedY: 0, pedK: [.6, .58], pedBack: .35 }; // (build 411) pedK: the pad's size [tall, wide] (was 1 / .8)
+const STAGEBG = { on: true, tex: null, asp: 0, pedW: 3.4, pedY: 0, pedK: [.52, .58], pedBack: .35 }; // (build 411) pedK: the pad's size [tall, wide] (was 1 / .8)
 function stageBgTick() { if (!STAGEBG.on) return;
   if (!STAGEBG.tex) { STAGEBG.tex = texL.load('./images/title_bg.webp?v=' + BUILD, t => { STAGEBG.asp = 0; }); STAGEBG.tex.colorSpace = THREE.SRGBColorSpace; stage.background = STAGEBG.tex; stage.fog = null;
     stage.children.forEach((c, i) => { const keep = c === selRoot || c.isLight || c.isPoints || (c.isMesh && !c.isInstancedMesh && c.geometry && c.geometry.type === 'BoxGeometry'); if (!keep) c.visible = false; });
