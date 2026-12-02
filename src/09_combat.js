@@ -53,7 +53,7 @@ const pick = new THREE.Group(), pickParts = new THREE.Group(), swordParts = new 
 // lands, finishes on the nearest whole turn so she touches down upright. The stick picks the axis; another flick that way adds a turn;
 // circling the left stick spins her faster.
 const EVADE = { h: 14, v: 8, t: .62 }; // the evade flip's carry speed, its hop, how long the carry holds
-const AFLIP = { hoverRate: 17, /* (build 411) a held-jump hover rights her: ~95% in .18 s */ landT: .16, lateMax: 2.4, /* (build 401) the landing: see flipStep */ aimHold: .22, rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
+const AFLIP = { hoverRate: 17, /* (build 411) a held-jump hover rights her: ~95% in .18 s */ settleMin: .2, settleMax: .35, /* (build 430) the landing decel window, s */ landT: .16, lateMax: 2.4, /* (build 401) the landing: see flipStep */ aimHold: .22, rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
 function flipStart(d, P = player) { // d: a world direction on the ground (null = a front flip)
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = 'x', sg = 1;
   if (d && d.lengthSq() > .01) { const fw = d.x * fx + d.z * fz, lf = d.x * fz - d.z * fx; // +lf = toward her LEFT (+X)
@@ -70,7 +70,8 @@ function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, grou
 }
 function flipStep(dt) {
   const P = player, F = P.aflip; if (!F) return;
-  if (P.grounded && F.settle && !P.kd && !P.slam && !(P.downT > 0) && Math.abs(F.tgt - F.th) > .02) { // (build 401) landed before the turn finished: ease
+  if (P.grounded && (F.settle || F.goal != null) && !P.kd && !P.slam && !(P.downT > 0) && Math.abs((F.settle ? F.tgt : F.goal) - F.th) > .02) { // (build 401) landed before the turn finished: ease
+    if (!F.settle) { F.settle = 1; F.tgt = F.goal; } /* (build 430) landed mid-cruise (a ledge came up early): ease onto the turn she was aiming at */
     F.gnd = F.gnd || { t: 0, from: F.th }; F.gnd.t += dt; const u = Math.min(1, F.gnd.t / AFLIP.landT); /* the rest of it in over landT s, easing out -- no snap upright */
     F.th = F.gnd.from + (F.tgt - F.gnd.from) * (1 - (1 - u) * (1 - u)); if (u >= 1) { P.aflip = null; P.evadeT = 0; } return; }
   if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; return; }
@@ -82,19 +83,32 @@ function flipStep(dt) {
   if (P.aimHoldT > AFLIP.aimHold && !F.fast && clock - F.t0 > .45 && F.ax !== 'z' /* (build 415) a SIDE flip keeps going while she shoots forward through it */) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
   if (F.fast) { const dd = F.tgt - F.th; F.th += F.hover ? dd * (1 - Math.exp(-AFLIP.hoverRate * dt)) /* (build 411) the hover's upright: eased, never snapped */ : Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) P.aflip = null; return; }
   const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
-  const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands
+  // seconds until she lands -- (build 430) with her real fall: MV.fallK heavier coming down (the old estimate ignored it and ran ~15 % long)
+  const gu = Math.max(1, GRAV * gravMul(1)), gd = Math.max(1, GRAV * gravMul(MV.fallK)), vy = P.vel.y;
+  const tl = vy > 0 ? vy / gu + Math.sqrt(2 * (drop + vy * vy / (2 * gu)) / gd) : (vy + Math.sqrt(vy * vy + 2 * gd * drop)) / gd;
   const mv = input.move, mag = Math.hypot(mv.x, mv.y), la = Math.atan2(mv.x, mv.y);
   if (mag > .5 && F.la != null) { const da = Math.abs(Math.atan2(Math.sin(la - F.la), Math.cos(la - F.la))); if (da < 1.2) F.w += Math.sign(F.w || 1) * da * AFLIP.spinStick; }
   F.la = mag > .5 ? la : null;
-  // (build 401, his: "when you land it feels like it speeds up right at the end"): the old settle took the rest of the turn at |dd| / tl over the last
-  // AFLIP.settle s -- a flip started mid-fall had up to a whole turn left, so it spun up to ~2.3x its rate in the last frames (sim: 9.5 -> 22 rad/s).
-  // Now the settle only ever SLOWS the spin: it begins when decelerating evenly from here would just reach the next full turn at touchdown
-  // (tl <= 2 r / |w|), and the spin is then 2 r / tl -- falling linearly to zero at touchdown. A flip started too low to fit a turn at its own rate
-  // spins faster from its START (still slowing all the way down, capped at AFLIP.lateMax x), and any rest is eased in on the ground (landT).
-  if (!F.settle) { const T = 6.2832, sg = F.w >= 0 ? 1 : -1; let r = sg > 0 ? Math.ceil(F.th / T) * T - F.th : F.th - Math.floor(F.th / T) * T; if (r < 1e-3) r = T;
-    if (tl <= 2 * r / Math.max(1, Math.abs(F.w))) { F.settle = 1; F.tgt = F.th + sg * r; } }
-  if (!F.settle) F.th += F.w * dt;
-  else { const dd = F.tgt - F.th, om = Math.min(Math.abs(F.w) * AFLIP.lateMax, 2 * Math.abs(dd) / Math.max(tl, dt)); F.th += Math.sign(dd) * Math.min(Math.abs(dd), om * dt); }
+  // (build 430, his: "she does ONE flip over the course of her travel ... a really SLOW flip"): 403's settle began as soon as decelerating evenly
+  // would reach the next whole turn -- up to ~1.3 s out, one slow turn. Now she CRUISES at her own rate (|F.w|, ~9.5 rad/s) the whole fall,
+  // aimed at a whole turn F.goal, and only the last AFLIP.settle s (flexing AFLIP.settleMin..settleMax) slow her linearly to zero at touchdown.
+  // The goal is the whole turn nearest where her own rate would end -- one more partial turn or one fewer -- so the cruise stays within a few
+  // rad/s of her rate (preferring faster over slower); re-picked if the fall changes (a ledge, a stick spin, another flick).
+  // Sim, double jump (vy 11.6) from 2.4 m: cruise 8.7 rad/s for .55 s, then .35 s decel; 10 m: 11.4 for 1 s, .2 s decel; whole turns, every one.
+  const sg = F.w >= 0 ? 1 : -1, W = Math.max(1, Math.abs(F.w)), T = 6.2832;
+  const cruise = R => { const D = clamp(2 * (tl - R / W), AFLIP.settleMin, AFLIP.settleMax); return tl <= D ? -1 : R / (tl - D / 2); }; // -1: in the last window
+  if (!F.settle) {
+    let om = F.goal != null ? cruise(sg * (F.goal - F.th)) : 0;
+    if (F.goal == null || (om >= 0 && (om < .8 * W || om > 1.5 * W))) {
+      const n = (F.th + F.w * Math.max(0, tl - .15)) / T, dn = (sg > 0 ? Math.floor(n) : Math.ceil(n)) * T; let bs = 1e9;
+      for (const X of [dn, dn + sg * T]) { const R = sg * (X - F.th); if (R < .3) continue; const o = cruise(R), q = o < 0 ? 9 : o < W ? (1 - o / W) * 1.6 : o / W - 1; if (q < bs) { bs = q; F.goal = X; } }
+      if (F.goal == null) F.goal = dn + 2 * sg * T;
+      om = cruise(sg * (F.goal - F.th));
+    }
+    if (om < 0) { F.settle = 1; F.tgt = F.goal; } // the landing window: decelerate (and the flip_open clip, 08)
+    else { F.th += sg * Math.min(sg * (F.goal - F.th), Math.min(om, W * AFLIP.lateMax) * dt); return; }
+  }
+  const dd = F.tgt - F.th, om = Math.min(W * AFLIP.lateMax, 2 * Math.abs(dd) / Math.max(tl, dt)); F.th += Math.sign(dd) * Math.min(Math.abs(dd), om * dt);
 }
 const HARD = { at: -11, big: -24 }; // a landing faster than `at` m/s is HARD (dust + shake + thud), full at `big`
 const SLAM = { lowH: 2.5, highH: 16, v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
@@ -440,7 +454,7 @@ function meleeGo(flick, aimNow) {
   P.mel.v0 = Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)); if (fists && !air) P.mel.segI = 0; // (build 111) FLOW: her speed in, along the strike
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
   if (air && P.jumps === 2 && act.tuck) { const F = P.aflip; /* after the double jump EVERY air kick is a FLIP kick until she lands: the flip is re-armed */
-    if (F) { F.fast = 0; F.settle = 0; F.th = Math.round(F.th / 6.283) * 6.283; F.w = Math.sign(F.w || 1) * Math.max(Math.abs(F.w), AFLIP.rate); F.t0 = clock; } else flipStart(null); }
+    if (F) { F.fast = 0; F.settle = 0; F.goal = null; F.th = Math.round(F.th / 6.283) * 6.283; F.w = Math.sign(F.w || 1) * Math.max(Math.abs(F.w), AFLIP.rate); F.t0 = clock; } else flipStart(null); }
   if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
 }
 function meleeTick(dt) {
