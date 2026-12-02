@@ -364,6 +364,7 @@ function onUp(e) {
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && weapon() !== 'grenade') input.slide = true; // swipe DOWN on the ground = the SLIDE TACKLE -- (his: "you should be able to swipe DOWN at any point ... even if you're not running") standing too; bombs out, the swipe stays the quick toss
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && (player.wr || player.wrPrime || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // (build 513) on a wall the right swipe is the FLICK (the lip pop), whatever is in her hands
     else if (side === 'R' && weapon() === 'grenade' && nadeShown && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
@@ -470,7 +471,7 @@ function readInput() {
     // (his: "you're supposed to be able to melee in the air; on gamepad it just slams down to the ground. To slam you have to push DOWN + melee")
     // X in the air = the air attack; only the left stick held DOWN (toward the camera) + X = the slam
     if (g.hit(2)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
-    { const up = g.ry < -.8; if (up && !GP.ryUp && player.wr && player.wr.kind === 'up') { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
+    { const up = g.ry < -.8; if (up && !GP.ryUp && ((player.wr && (player.wr.kind === 'up' || player.wr.kind === 'cling')) || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
     if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free

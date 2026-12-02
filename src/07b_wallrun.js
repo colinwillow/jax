@@ -35,7 +35,7 @@ const WR = { on: true,
   // REACH (Korajin's): the rise to the top <= vy^2 / 2a + lipGive, with a walkable top (her body fits on it) within lipPast m past the lip;
   // the pop = sqrt(2 g (rise + lipClear)).
   flickBoost: 5.5, /* (build 347) right flick UP with no top in reach: one extra kick up the face (m/s) */
-  lipGive: 2.2, lipMax: 7, lipLate: .4, lipClear: .7, lipFwd: 5.85, lipLand: 1.5, lipPast: 1.2,
+  lipGive: 2.2, lipMax: 7, lipLate: .55 /* (build 513) KORAJIN's overT */, popBuf: .5 /* (build 513) a swipe this soon before the lip comes in reach still pops */, lipClear: .7, lipFwd: 5.85, lipLand: 1.5, lipPast: 1.2,
   // (build 407) matched to KORAJIN's wrunCrest / wrunCrestStep (tools/ref/korajin_wall/wrunCrest.js, its CRST table): the pop launches STRAIGHT UP
   // (sqrt(2 g (rise + clear)), x swipeK 1.35 for the right-stick SWIPE, x1 for the jump TAP), and only once she is above the top (+ .1) is she pushed
   // in at inward 4.5 (x swipeIn 1.3 on the swipe) until crestOver .55 m (+ her radius) past where she left the face; maxT 1.6 s; the swipe is up when
@@ -136,7 +136,7 @@ function wrKick() {
 // each frame, in place of gravity while she is on a face (update calls it where gravity applies): true = it did the vertical
 function wrTick(dt) {
   const P = player; WR.time += dt; jdTick(P, dt); /* (build 406) the jet dash */
-  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
+  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.wrPopWant = null; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
   const V = P.wrVault; if (V) { V.t += dt; /* the pop carries her in over the lip (the face would stop her) until lipLand m past it, then she drops onto the top */
     const past = (P.pos.x - V.x0) * V.fx + (P.pos.z - V.z0) * V.fz; /* how far in past where she left the face */
     if (V.t > WR.crestMaxT) P.wrVault = null;
@@ -163,8 +163,10 @@ function wrTick(dt) {
   if (P.vel.y < WR.endV || W.idle > WR.clingLetGo) { wrClingStart(P, W); return true; } /* (build 358) out of rise / the stick let go: she PERCHES */
   if (!wrFace(P, W.nx, W.nz, .3, HEIGHT - .1)) { // the face ENDED: over the lip -- a little hop and a push forward onto the top
     P.wrLip = { nx: W.nx, nz: W.nz, t: WR.time, top: P.pos.y + .3 };
+    if (wrPopDue(P)) { lipStat(true, 'buffered swipe, run over'); wrPop(P, P.wrLip); return false; } /* (build 513) */
     P.wr = null; P.vel.y = Math.max(P.vel.y, 4.5); P.vel.x = -W.nx * 3.2; P.vel.z = -W.nz * 3.2; return false; }
   { const top = wrTop(P, W.nx, W.nz); P.wrLip = top === null ? null : { nx: W.nx, nz: W.nz, t: WR.time, top }; } /* the lip in reach: the vault / strike window */
+  if (P.wrLip && wrPopDue(P)) { lipStat(true, 'buffered swipe, lip in reach'); wrPop(P, P.wrLip); return false; } /* (build 513) the swipe that came early */
   P.vel.y -= WR.g * dt * gravMul(1);
   P.vel.x = -W.nx * WR.press; P.vel.z = -W.nz * WR.press; // pinned to the face
   P.yaw = Math.atan2(-W.nx, -W.nz); // facing it
@@ -212,6 +214,19 @@ function wrTop(P, nx, nz) {
       overlaps(cx - .1, top - (h < .3 ? 1.6 : .6), cz - .1, cx + .1, top - .02, cz + .1, WROV); /* (build 407) at her head the lip may already be below it: look further down for the top */ if (WROV.length) return Math.max(top, WROV.reduce((m, v, k) => k % 6 === 4 ? Math.max(m, v) : m, -1e9)); }
     return null; }
   return null; }
+// (build 513, his: "one effect I still have never seen is from KORAJIN: ... you get to the top and you swipe up -- he does a flip off it"): THE LIP POP
+// SHOULD FIRE. Why it didn't: a right swipe UP that came before the top was in reach (the run's own rise vy^2 / 2a + lipGive) was spent as a climb
+// BOOST (408) -- and the boost then brought the lip in reach a moment later, swipe gone, so she just ran over the top. Now that swipe is also
+// BUFFERED for WR.popBuf s: the moment the lip comes in reach (on the run) or the face ends under her (the RUN OVER), the pop fires. The run-over
+// window is KORAJIN's .55 s; a jump TAP at the lip pops too. With the grenade out a right swipe on a wall was the quick toss (06): on a wall it is the
+// flick. The pad's right stick up counts on a run, a perch and in the lip window. LIPST counts what happened (perf panel PLAYER & MOVES).
+const LIPST = { fired: 0, refused: 0, why: '-', btn: null };
+function lipStat(ok, why) { if (ok) LIPST.fired++; else LIPST.refused++; LIPST.why = why; if (LIPST.btn) LIPST.btn.textContent = 'LIP POP ' + LIPST.fired + ' fired / ' + LIPST.refused + ' not (' + LIPST.why + ')'; }
+setTimeout(() => { const b = document.createElement('button'); LIPST.btn = b; b.textContent = 'LIP POP 0 fired / 0 not (-)';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LIPST.fired = LIPST.refused = 0; LIPST.why = '-'; b.textContent = 'LIP POP 0 fired / 0 not (-)'; });
+  perfRow('PLAYER & MOVES', b); }, 0);
+// why the top is not in reach right now (for LIPST): too far for the run's rise, or no walkable top at all within lipMax
+function wrLipWhy(P, nx, nz) { const vy = P.vel.y; P.vel.y = 99; const t = wrTop(P, nx, nz); P.vel.y = vy; return t === null ? 'no walkable top' : 'top ' + (t - P.pos.y).toFixed(1) + ' m up, out of reach: boosted'; }
 // the lip window is open (on the run with the top in reach, or just carried over it)
 const wrLipOpen = P => WR.on && P.wrLip && !P.kd && !P.grounded && WR.time - P.wrLip.t <= (P.wr ? .1 : WR.lipLate);
 // update calls this before the flips / strikes: the RIGHT flick UP at the lip = the POP; a strike in the air after a pop = the primed SLAM;
@@ -223,14 +238,16 @@ function wrLip() {
   if (!wrLipOpen(P)) { // no top in reach: on a run UP (or clinging), EVERY right flick UP re-boosts the climb -- (build 408, his: "let her run up walls
     // INFINITELY ... the second swipe she JUMPS OFF the side of the wall -- that shouldn't be there"): no count, no budget; only a jump tap kicks off
     if (!W || (W.kind !== 'up' && W.kind !== 'cling') || !input.swing || !wrFlickUp(W)) return false;
+    lipStat(false, wrLipWhy(P, W.nx, W.nz)); P.wrPopWant = WR.time; /* (build 513) buffered: pops when the lip comes in reach */
     input.swing = false; if (W.kind === 'cling') { W.kind = 'up'; W.t = 0; W.idle = 0; }
     P.vel.y = Math.max(P.vel.y, 0) + WR.flickBoost; P.bootKick = .3; sfxSet('whoosh', .35, 1.2, 1.35); return true; }
   const L = P.wrLip;
   if (input.jump) { const away = wish.x * L.nx + wish.z * L.nz; if (away > .3) return false; /* pulling away: the normal kick-off */
-    input.jump = false; P.jumpBuf = 0; return wrPop(P, L, true); }
+    input.jump = false; P.jumpBuf = 0; lipStat(true, P.wr ? 'tap on the run' : 'tap, run over'); return wrPop(P, L, true); }
   if (!input.swing || !wrFlickUp(L)) return false;
-  input.swing = false; return wrPop(P, L); }
+  input.swing = false; lipStat(true, P.wr ? 'swipe on the run' : 'swipe, run over'); return wrPop(P, L); }
 // the right flick points UP (up the stick, or into the face in the world); a button with no direction counts
+const wrPopDue = P => { const ok = P.wrPopWant != null && WR.time - P.wrPopWant <= WR.popBuf; if (ok) P.wrPopWant = null; return ok; };
 function wrFlickUp(F) { const d = input.swingDir; if (d.lengthSq() < .01 || d.y > Math.abs(d.x) * WR.crestCone) return true; /* KORAJIN's cone: -dy > |dx| x .8 */
   const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y; return -(wx * F.nx + wz * F.nz) > .3 * Math.hypot(wx, wz); }
 function wrPop(P, L, tap = false) {
