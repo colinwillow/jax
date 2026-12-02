@@ -100,33 +100,60 @@ const puffTex = canvasTex(64, 64, (g2, w, h) => {
   g2.fillStyle = gr; g2.fillRect(0, 0, w, h);
   for (let i = 0; i < 40; i++) { g2.fillStyle = `rgba(0,0,0,${rand(.03, .12)})`; g2.beginPath(); g2.arc(rand(10, 54), rand(10, 54), rand(2, 7), 0, 7); g2.fill(); }
 });
-const PARTS = [];
-for (let i = 0; i < 340; i++) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, fog: true }));
-  s.visible = false; scene.add(s);
-  PARTS.push({ s, v: new THREE.Vector3(), age: 0, life: 1, s0: 1, s1: 2, c0: new THREE.Color(), c1: new THREE.Color(), a: 1, drag: 1, rise: 0, live: false });
-}
+// THE PUFFS IN ONE DRAW (frame-rate pass, his cube at 804 draws: "it slows way down"): the 340 puffs were 340 Sprites, each its own draw while alive --
+// steady gunfire kept ~90 alive (+90 draws), a fight with blasts far more. Now every live puff is one instance of a camera-facing quad in ONE batch,
+// sorted far-to-near every frame exactly as the sprites were, with the same texture, colour fade, opacity, growth, spin and fog. Normal and additive
+// puffs share it through premultiplied blending (ONE, ONE_MINUS_SRC_ALPHA): a normal puff writes (rgb * a, a), an additive one (rgb * a, 0) -- which
+// is SrcAlpha + One -- so smoke and fire still interleave by depth like the sprites did.
+const PARTS = [], PUFFB = (() => {
+  const pl = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv);
+  const n = 340, ip = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), isr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  for (const a of [ip, ic, isr]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', ip); g.setAttribute('iCol', ic); g.setAttribute('iSR', isr); g.instanceCount = 0;
+  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: puffTex } }]), fog: true, transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec3 iPos; attribute vec4 iCol; attribute vec3 iSR; varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+      #include <fog_pars_vertex>
+      void main() { vUv = uv; vCol = iCol; vAdd = iSR.z; vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.0); vec2 c = position.xy * iSR.x; float s = sin(iSR.y), co = cos(iSR.y);
+        mvPosition.xy += vec2(co * c.x - s * c.y, s * c.x + co * c.y); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+      #include <fog_pars_fragment>
+      void main() { vec4 t = texture2D(map, vUv); gl_FragColor = vec4(vCol.rgb * t.rgb, vCol.a * t.a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+        gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, vAdd > .5 ? 0.0 : gl_FragColor.a);
+      }` });
+  const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.visible = false; scene.add(me); return { me, g, ip, ic, isr, order: [] }; })();
+for (let i = 0; i < 340; i++) PARTS.push({ s: { position: new THREE.Vector3(), sc: 1, rot: 0, add: false, col: new THREE.Color(), op: 0 }, v: new THREE.Vector3(), age: 0, life: 1, s0: 1, s1: 2, c0: new THREE.Color(), c1: new THREE.Color(), a: 1, drag: 1, rise: 0, live: false });
 let partHead = 0;
 function puff(p, v, life, s0, s1, c0, c1, add, a = 1, drag = 2, rise = 0) {
   if (GF.fx) { p = gfW(p, new THREE.Vector3()); v = gravDir(v.clone()); } // (build 235) made from her local frame (gravFx)
   const P = PARTS[partHead]; partHead = (partHead + 1) % PARTS.length;
   P.s.position.copy(p); P.v.copy(v); P.age = 0; P.life = life; P.s0 = s0; P.s1 = s1; P.c0.setHex(c0); P.c1.setHex(c1);
-  P.a = a; P.drag = drag; P.rise = rise; P.live = true; P.s.visible = true;
-  P.s.material.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
-  P.s.material.rotation = rand(0, 6.28);
+  P.a = a; P.drag = drag; P.rise = rise; P.live = true; P.s.add = !!add; P.s.rot = rand(0, 6.28);
 }
 function updateParts(dt) {
   for (const P of PARTS) {
     if (!P.live) continue;
     P.age += dt; const t = P.age / P.life;
-    if (t >= 1) { P.live = false; P.s.visible = false; continue; }
+    if (t >= 1) { P.live = false; continue; }
     P.v.multiplyScalar(Math.exp(-P.drag * dt)); P.v.y += P.rise * dt;
     P.s.position.addScaledVector(P.v, dt);
-    const sc = P.s0 + (P.s1 - P.s0) * Math.sqrt(t); P.s.scale.setScalar(sc);
-    P.s.material.color.copy(P.c0).lerp(P.c1, Math.min(1, t * 1.6));
-    P.s.material.opacity = P.a * (1 - t) * Math.min(1, t * 12 + .3);
+    P.s.sc = P.s0 + (P.s1 - P.s0) * Math.sqrt(t);
+    P.s.col.copy(P.c0).lerp(P.c1, Math.min(1, t * 1.6));
+    P.s.op = P.a * (1 - t) * Math.min(1, t * 12 + .3);
   }
+  puffBatch();
 }
+// fill the batch from the live puffs, far-to-near (as sorted sprites drew)
+const _pfv = new THREE.Vector3();
+function puffBatch() { const B = PUFFB, cp = camera.position, ord = B.order; ord.length = 0;
+  for (const P of PARTS) if (P.live) { P._d = _pfv.copy(P.s.position).sub(cp).lengthSq(); ord.push(P); }
+  ord.sort((a, b) => b._d - a._d);
+  for (let i = 0; i < ord.length; i++) { const S = ord[i].s; B.ip.setXYZ(i, S.position.x, S.position.y, S.position.z); B.ic.setXYZW(i, S.col.r, S.col.g, S.col.b, S.op); B.isr.setXYZ(i, S.sc, S.rot, S.add ? 1 : 0); }
+  const n = ord.length; B.g.instanceCount = n; B.me.visible = n > 0; if (n) for (const a of [B.ip, B.ic, B.isr]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
 
 // blast light + ground scorch ring
 const flash = new THREE.PointLight(0xffa040, 0, 18, 1.6); scene.add(flash);
@@ -237,3 +264,4 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   }
 }
 
+setTimeout(() => { if (window.JAX) window.JAX.puffs = { PARTS, PUFFB }; }, 0); /* debug: the puff pool + its batch (frame-rate pass) */
