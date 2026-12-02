@@ -12,6 +12,7 @@ invBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagat
 function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit'); invBtn.style.display = m === 'orbit' ? '' : 'none'; try { localStorage.setItem('jax.ctrl', m); } catch (e) {} if (m === 'twin') camYaw = 0; }
 setCtrl(CTRL.mode); setInv(CTRL.inv);
 ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
+const CAMSAFE = { top: .6, rel: .4, in: 9, out: 2 }; // (build 503) her head kept under 20 % from the top, both orientations (the camera, below)
 const CAMDROP = { rate: 1.4, lag: 1.1, fast: -19, high: 6, ease: 1.2 /* (build 432) unused: see dropEase */, look: 2.2, in: 6, back: 3 };
 const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
@@ -426,7 +427,7 @@ function update(dt) {
   // her, or faster than CAMDROP.fast m/s; a jump / double jump keeps the old gentle follow. And it EASES OUT over the last CAMDROP.ease m above the ground
   // (no jolt into the landing).
   { const hg = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)); if (P.grounded) P.dropPeak = 0; else P.dropPeak = Math.max(P.dropPeak || 0, hg);
-    P.bigDrop = !P.grounded && (!!P.slam || P.dropPeak >= CAMDROP.high || P.vel.y < CAMDROP.fast); P.dropEase = 1; }
+    P.bigDrop = !P.grounded && (!!P.slam || (P.dropPeak >= CAMDROP.high && P.vel.y < -2) || P.vel.y < CAMDROP.fast); /* (build 503) only while she is coming DOWN: a jetpack climb past 6 m switched the drop camera on and pitched the view DOWN under her as she rose */ P.dropEase = 1; }
   /* (build 432, his: "falling from 50 feet up, the last 5 or 10 feet felt like she SPED UP right before hitting the ground"): her body falls on pure
      gravity to the ground (sim: +.011 m/frame every frame, no snap), but 396's ease-out let go of the drop camera over the last CAMDROP.ease m -- at
      33 m/s that is the last 2 frames, and she lurched down the screen (screen-y speed .02 -> 1.0 -> 2.2 /s) right before touchdown. A big drop now
@@ -437,6 +438,7 @@ function update(dt) {
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
   if (P.bigDrop) camL.y = Math.min(camL.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* a big drop: never trails her by more than CAMDROP.lag (relaxed near the ground) */
   P.camDrop = damp(P.camDrop || 0, dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
+  if (!selecting) camL.y += P.camRaise || 0; /* (build 503) the SAFE FRAME: lifted when her head nears the top (below, after lookAt) */
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
   // pixels per metre match portrait's, and the extra width is simply more world to the left and right.
@@ -460,6 +462,14 @@ function update(dt) {
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
   _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
+  /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
+     SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
+     20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
+     lens needs more), eased in at CAMSAFE.in, and let back down at CAMSAFE.out once she is under CAMSAFE.rel. Used next frame (camL above). Off on the cube. */
+  if (!selecting && !GF.local) { _t.set(P.pos.x, P.pos.y + 2, P.pos.z); const dd = camera.position.distanceTo(_t); camera.updateMatrixWorld(); _t.project(camera);
+    const H = dd * Math.tan(camera.fov * Math.PI / 360), over = _t.y - CAMSAFE.top;
+    if (over > 0) P.camRaise = (P.camRaise || 0) + over * H * 1.3 * (1 - Math.exp(-CAMSAFE.in * dt));
+    else if (_t.y < CAMSAFE.rel || P.grounded) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt); }
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
     const portraitS = innerHeight >= innerWidth, back = portraitS ? SELW.pBack : SELW.back, t = clock * .15;
