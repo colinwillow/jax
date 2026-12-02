@@ -104,7 +104,7 @@ function update(dt) {
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
     if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { if (P.slideT > 0) { P.slideT = 0; P.slideJump = true; } /* (his: "press JUMP before the slide's over ... she's STUCK in a STANDING pose in the air"): the slide ENDS here, its speed carried into the jump */ P.jumpBuf = 0; P.vel.y = JUMPV; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; CAMAUTO.jumped = true; P.bootKick = .28; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; }
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV; P.jumps = 2; CAMAUTO.jumped = true; P.bootKick = .28; if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -129,12 +129,12 @@ function update(dt) {
     // (build 446, his: "If you jump and just push B she does a backflip that LAUNCHES BACKWARDS ... with no direction she shouldn't move backwards. She should
     // just do a normal flip IN PLACE"): a NEUTRAL dodge in the air is a FRONT flip with no carry -- her own momentum kept, nothing added sideways (the
     // little pop up as any air flip); on the ground the neutral evade is still the backflip away
-    if (d.lengthSq() < .01 && !P.grounded) { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } flipStart(null); input.roll = false; }
+    if (d.lengthSq() < .01 && !P.grounded) { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } flipStart(null); input.roll = false; dodgeFx("flip", null); }
     else { if (d.lengthSq() < .01) d.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); d.setY(0).normalize();
     if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; }
     else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; }
     if (P.evadeT > 0) { P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * EVADE.h; P.vel.z = d.z * EVADE.h; sfxSet('whoosh', .5, .9, 1.05); }
-    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; }
+    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; dodgeFx('flip', d); }
   }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
@@ -142,7 +142,7 @@ function update(dt) {
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y);
     else if (wish.lengthSq() > .01) d.copy(wish); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     if (bdTry(P, d.clone())) { input.roll = false; } else { /* (build 552) the forward flick on the ground = the BOOT DASH (07b) */
-    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false; sfxSet('whoosh', .45, .95, 1.1); }
+    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false; sfxSet('whoosh', .45, .95, 1.1); dodgeFx('roll', P.rollDir); }
   }
   // THE SLAM (his, build 64: "the slam from Korajin on the right stick when you swipe down in the air"): she drives straight down, the
   // pickaxe raised over her head; on touchdown a shockwave -- golems in SLAM.R take 2 and are thrown, barrels light, a crater opens in

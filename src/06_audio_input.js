@@ -519,6 +519,7 @@ function readInput() {
     // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (LB still equips too.)
     if (g.hit(3)) { GP.yT = performance.now(); GP.yN = 0; GP.yNear = !!LOAD.near; } if (GP.yT && g.held(3)) GP.yN++; if (GP.yT && !g.held(3)) { if (!GP.yNear && !LOAD.near && (performance.now() - GP.yT < 350 || GP.yN <= 2)) { HOL.on = false; swapTo(wpn + 1); } GP.yT = 0; }
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
+    input.sprintPad = g.held(4) && !LOAD.near; /* (build 565) LB held while moving = the SPRINT (07b) -- LB is the equip hold only with a gun in reach */
     LOAD.padHold = g.held(4) || g.held(3); /* (build 401) LB HELD = the equip hold on the world gun in reach (05g) */
     if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */

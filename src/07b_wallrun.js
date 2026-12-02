@@ -388,17 +388,24 @@ function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.afli
 // (a burst that eases down into sprint speed, her boot jets throwing back, a pfft + a whoosh), then a SPRINT: RUN x BOOST.sprint for as long as the
 // stick stays pushed (steerable), easing back to the run within BOOST.decay s of letting off. Aiming / shooting keeps the flick a flip (10); the air
 // keeps 421 / 497's rules; left / right / back flicks are unchanged. Perf panel PLAYER & MOVES: FORWARD FLICK BOOST / FLIP, SPRINT SPEED.
-const BOOST = { mode: 'BOOST', dist: 4.6, T: .3, sprint: 1.35, decay: .6, hold: .7 };
-try { if (localStorage.getItem('jax.fwdflick') === 'FLIP') BOOST.mode = 'FLIP'; const v = +localStorage.getItem('jax.sprint'); if (v >= 1 && v <= 2) BOOST.sprint = v; } catch (e) {}
+// (build 565, his: "put the swipe up on the left stick back to the roll; that little boost thing is not what I was picturing"): FORWARD FLICK defaults to
+// FLIP (the roll) again -- remembered under a new key so 552's stored BOOST does not stick; BOOST stays selectable. THE SPRINT is now his: "you just hold your
+// thumb on the right stick in the middle, and she gets a speed boost and sprints" -- the right pad held STILL (never past SPRINT.dead of travel, no flick)
+// for SPRINT.wait s while the left stick moves her on the ground = RUN x BOOST.sprint, eased in over SPRINT.inT and out over SPRINT.outT, a light foot-jet
+// trail; never while something is in reach to equip (that hold is 05g's EQUIP ring), never aiming / shooting (the thumb never leaves the middle, so no
+// aim, no shot, no flick, and a long press is never the tap-jump). Pad: LB held while moving (LB is the equip hold only with a gun in reach).
+const SPRINT = { dead: .2, wait: .25, inT: .2, outT: .4, move: .3 };
+const BOOST = { mode: 'FLIP', dist: 4.6, T: .3, sprint: 1.35, decay: .6, hold: .7 };
+try { if (localStorage.getItem('jax.fwdflick2') === 'BOOST') BOOST.mode = 'BOOST'; const v = +localStorage.getItem('jax.sprint'); if (v >= 1 && v <= 2) BOOST.sprint = v; } catch (e) {}
 setTimeout(() => { const a = document.createElement('button'), lA = () => a.textContent = 'FORWARD FLICK ' + BOOST.mode; lA();
-  a.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOST.mode = BOOST.mode === 'BOOST' ? 'FLIP' : 'BOOST'; try { localStorage.setItem('jax.fwdflick', BOOST.mode); } catch (er) {} lA(); });
+  a.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOST.mode = BOOST.mode === 'BOOST' ? 'FLIP' : 'BOOST'; try { localStorage.setItem('jax.fwdflick2', BOOST.mode); } catch (er) {} lA(); });
   const b = document.createElement('button'), lB = () => b.textContent = 'SPRINT SPEED x' + BOOST.sprint.toFixed(2); lB(); const SP = [1.2, 1.35, 1.5, 1.7];
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOST.sprint = SP[(SP.indexOf(BOOST.sprint) + 1) % SP.length] || 1.35; try { localStorage.setItem('jax.sprint', BOOST.sprint); } catch (er) {} lB(); });
   perfRow('PLAYER & MOVES', a); perfRow('PLAYER & MOVES', b); }, 0);
 // the flick (10's ground roll branch): true = it was the forward boost
 function bdTry(P, d) { const r = input.rollDir; if (BOOST.mode !== 'BOOST' || !P.grounded || P.kd || P.slideT > 0) return false;
   const fwd = r.lengthSq() > .01 ? r.y > .5 && r.y > Math.abs(r.x) * 1.2 : false; if (!fwd) return false; // only a flick UP the stick
-  d.setY(0).normalize(); P.bd = { t: 0, x: d.x, z: d.z }; P.sprintK = 1; P.yaw = Math.atan2(d.x, d.z); P.bootKick = .35;
+  d.setY(0).normalize(); P.bd = { t: 0, x: d.x, z: d.z }; P.sprintK = 1; P.sprintBoost = true; P.yaw = Math.atan2(d.x, d.z); P.bootKick = .35;
   sfxSet('whoosh', .5, 1.35, 1.55); sfxSet('slide_start', .3, 1.6, 1.8); sfxFootJet(1, 0);
   gravFx(() => { const back = new THREE.Vector3(-d.x, 0, -d.z), p = P.pos.clone().setY(P.pos.y + .12); for (let q = 0; q < 10; q++) puff(p, back.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), rand(.2, 1.2), rand(-1, 1))), rand(.18, .3), .25, .7, 0xe0fbff, q % 2 ? 0x30d8ff : 0xff3ab0, true, .9, 3); });
   return true; }
@@ -407,9 +414,60 @@ function bdTick(P, dt) { const B = P.bd; if (!B) return false; B.t += dt; const 
   if (u >= 1 || !P.grounded || P.kd || P.slideT > 0 || P.rollT > 0) { P.bd = null; return false; }
   const v0 = vS + (BOOST.dist / BOOST.T - vS) * 3, v = vS + (v0 - vS) * (1 - u) * (1 - u); /* integral over T = BOOST.dist */
   P.vel.x = damp(P.vel.x, B.x * v, 40, dt); P.vel.z = damp(P.vel.z, B.z * v, 40, dt); return true; }
-function sprintK(P, wish, dt) { if (!(P.sprintK > 0)) return 0;
-  if (!(P.grounded && wish.length() > BOOST.hold) || P.bd) { if (!P.bd) P.sprintK = Math.max(0, P.sprintK - dt / BOOST.decay); } else if (P.grounded) P.sprintK = 1;
-  return P.sprintK; }
+function sprintHeld(P, wish) { if (!P.grounded || P.kd || P.slideT > 0 || P.rollT > 0 || wish.length() < SPRINT.move || LOAD.near || input.aiming || input.firing) return false;
+  const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < SPRINT.dead && performance.now() - R.t0 > SPRINT.wait * 1000;
+  return thumb || !!input.sprintPad; }
+function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
+  if (P.sprintBoost && !(P.bd || (P.grounded && wish.length() > BOOST.hold))) P.sprintBoost = false; /* BOOST mode's sprint after its dash (552) */
+  const on = held || P.sprintBoost || !!P.bd; P.sprintK = clamp((P.sprintK || 0) + (on ? dt / SPRINT.inT : -dt / SPRINT.outT), 0, 1);
+  if (P.sprintK > .5 && P.grounded && (P.sprFx = (P.sprFx || 0) - dt) <= 0) { P.sprFx = .07; /* the light foot-jet trail */
+    gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); puff(p, new THREE.Vector3(-P.vel.x * .25 + rand(-.3, .3), rand(.3, .9), -P.vel.z * .25 + rand(-.3, .3)), rand(.18, .28), .12, .35, 0xe0fbff, Math.random() < .5 ? 0x30d8ff : 0xff3ab0, true, .7, 2.5); }); }
+  const e = P.sprintK; return e * e * (3 - 2 * e); }
+
+// ---------------------------------------------------------------- DODGE FX (build 565, his: light 'action' FX on the left-stick dodges -- the side roll, the backflip
+// dodge, the forward roll; the air flips too). A short motion SMEAR along her path (axial cards at waist height, stretched by her speed, tinted by her hero
+// hue), a few thin speed lines, a soft dust puff at take-off and at landing. Not attack-level: small, quick, additive, one draw. THE SHEET: drop
+// images/fx/dodge_streak.webp (4 x 4 = 16 frames, played once over each card's life, alpha, the streak running BOTTOM -> TOP of each cell = along the
+// motion, bright head at the top, white-ish art: it is tinted) and it replaces the procedural stand-in at once; until then a painted soft streak is used.
+const DGFX = { url: './images/fx/dodge_streak.webp', cols: 4, rows: 4, frames: 16, n: 48, every: .028, life: .26, sheet: false, S: null };
+{ const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d'), im = g.createImageData(32, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 32; x++) { const u = (x + .5) / 32, v = 1 - (y + .5) / 128, a = Math.exp(-Math.pow((u - .5) / .22, 2)) * Math.pow(v, 1.4) * Math.min(1, (1 - v) * 12), i = (y * 32 + x) * 4;
+    im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = Math.round(a * 255); }
+  g.putImageData(im, 0, 0); const proc = new THREE.CanvasTexture(c);
+  const geo = new THREE.PlaneGeometry(1, 1), al = new THREE.InstancedBufferAttribute(new Float32Array(DGFX.n), 1), fr = new THREE.InstancedBufferAttribute(new Float32Array(DGFX.n), 1), cl = new THREE.InstancedBufferAttribute(new Float32Array(DGFX.n * 3), 3);
+  geo.setAttribute('aA', al); geo.setAttribute('aF', fr); geo.setAttribute('aC', cl);
+  const U = { uMap: { value: proc }, uGrid: { value: new THREE.Vector2(1, 1) } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `attribute float aA; attribute float aF; attribute vec3 aC; uniform vec2 uGrid; varying vec2 vUv; varying float vA; varying vec3 vC;
+      void main() { float f = floor(aF + .5), cc = mod(f, uGrid.x), r = floor(f / uGrid.x); vUv = vec2((cc + uv.x) / uGrid.x, 1. - (r + 1. - uv.y) / uGrid.y); vA = aA; vC = aC;
+        vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
+        sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying vec3 vC; void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(vC * t.rgb * t.a * vA, 1.);
+      #include <colorspace_fragment>
+      }` });
+  const m = new THREE.InstancedMesh(geo, mat, DGFX.n); m.frustumCulled = false; m.count = 0; scene.add(m);
+  DGFX.S = { m, al, fr, cl, U, list: [] };
+  new THREE.TextureLoader().load(DGFX.url + '?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; U.uMap.value = t; U.uGrid.value.set(DGFX.cols, DGFX.rows); DGFX.sheet = true; }, undefined, () => {}); }
+const _dgC = new THREE.Color(), _dgA = new THREE.Vector3(), _dgP = new THREE.Vector3(), _dgM = new THREE.Matrix4();
+function dgTint() { const pr = HUE.presets[HUE.mode]; return _dgC.setHSL((pr ? pr.to : HUE.from) / 360, 1, .62); }
+function dgCard(p, ax, len, wid, life, k = 1) { const S = DGFX.S; if (!S) return; if (S.list.length >= DGFX.n) S.list.shift(); const c = dgTint();
+  S.list.push({ p: p.clone(), ax: ax.clone(), len, wid, life, k, t: 0, r: c.r, g: c.g, b: c.b }); }
+// a dodge begins: kind 'roll' (ground), 'flip' (a left-flick flip / evade), 'air' (the double-jump flip)
+function dodgeFx(kind, d) { const P = player; P.dgT = kind === 'air' ? .3 : .4; P.dgAcc = 0; P.dgGnd = kind !== 'air';
+  if (kind !== 'air' && P.grounded) dgDust(P, d, .8); }
+function dgDust(P, d, k) { gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); for (let q = 0; q < 6 + 4 * k; q++) { const a = q / (6 + 4 * k) * 6.283;
+  puff(p, new THREE.Vector3(Math.sin(a) * rand(1.2, 2.4) - (d ? d.x * 1.5 : 0), rand(.2, .6), Math.cos(a) * rand(1.2, 2.4) - (d ? d.z * 1.5 : 0)), rand(.3, .5), .15, .55 * k + .2, 0xcfc4b0, 0x8a8174, false, .45, 3); } }); }
+function dgTick(dt) { const P = player, S = DGFX.S; if (!S) return;
+  if (P.dgT > 0) { P.dgT -= dt; const sp = Math.hypot(P.vel.x, P.vel.y, P.vel.z);
+    if (sp > 2.5 && (P.dgAcc = (P.dgAcc || 0) - dt) <= 0) { P.dgAcc = DGFX.every; const pw = gravPt(P.pos).clone(), ax = gravDir(_dgA.set(P.vel.x / sp, P.vel.y / sp, P.vel.z / sp)).normalize();
+      dgCard(_dgP.copy(pw).addScaledVector(ax, -.35).setY(pw.y + .95), ax, .5 + sp * .05, .55, DGFX.life, .9); /* the smear at her middle */
+      if (Math.random() < .5) dgCard(_dgP.copy(pw).set(pw.x + rand(-.5, .5), pw.y + rand(.3, 1.6), pw.z + rand(-.5, .5)).addScaledVector(ax, -.6), ax, .8 + sp * .06, .05, .18, 1); } /* a speed line */
+    if (P.dgT <= 0 && P.dgGnd && P.grounded) dgDust(P, null, .5); }
+  if (P.dgGnd && P.dgT > 0 && P.grounded && P.dgWasAir) { dgDust(P, null, .6); P.dgT = 0; } P.dgWasAir = !P.grounded;
+  let n = 0; for (let i = 0; i < S.list.length; i++) { const c = S.list[i]; c.t += dt; if (c.t >= c.life) { S.list.splice(i--, 1); continue; } const u = c.t / c.life;
+    _dgA.copy(c.ax).multiplyScalar(c.len * (1 + .4 * u)); _dgM.set(c.wid, _dgA.x, 0, c.p.x, 0, _dgA.y, 0, c.p.y, 0, _dgA.z, 1, c.p.z, 0, 0, 0, 1); S.m.setMatrixAt(n, _dgM);
+    S.al.array[n] = c.k * Math.min(1, u * 8) * (1 - u); S.fr.array[n] = DGFX.sheet ? Math.min(DGFX.frames - 1, u * DGFX.frames) : 0; S.cl.setXYZ(n, c.r, c.g, c.b); n++; }
+  S.m.count = n; if (n) { S.m.instanceMatrix.needsUpdate = true; S.al.needsUpdate = true; S.fr.needsUpdate = true; S.cl.needsUpdate = true; } }
 
 // ---------------------------------------------------------------- THE JET DASH (build 406, his: "when you're shooting in the air, using your jet-boot floaters,
 // you're in STRAFE. FLICK the LEFT stick left / right / forward / back and she does an IN-AIR SLIDE: her jet boots zip her over in that direction, a
@@ -462,7 +520,7 @@ function jdTry(P) {
     if (!(input.firing || P.aimNow || P.fireCd > -.25)) return false; } // forward / back, not shooting: the front / back flip
   P.jd = { t: 0, x: d.x, z: d.z, fx: 0, yaw: P.yaw, snd: 0 }; P.jdN = (P.jdN || 0) + 1; P.jdLast = WR.time; P.aflip = null; P.evadeT = 0; P.bootKick = .35;
   sfxSet('whoosh', .45, .8, .95); if (typeof sfxSet === 'function') sfxSet('slide_start', .35, 1.35, 1.6); return true; }
-function jdTick(P, dt) { jdCards(dt);
+function jdTick(P, dt) { jdCards(dt); dgTick(dt); /* (build 565) the dodge FX */
   if (P.grounded) { P.jdN = 0; P.jd = null; } const J = P.jd; if (!J) return;
   J.t += dt; const u = J.t / JD.T; if (u >= 1 || P.kd || P.wr) { P.jd = null; return; }
   const q = u * (1 - u), v = JD.dist / JD.T * (3 * q + 15 * q * q); // eased in, ramped, eased out: exactly JD.dist, a 1.69x peak
