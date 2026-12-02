@@ -86,9 +86,9 @@ function smashHit(m, at, push, hit, cut, hm, kill, Gs) {
   if (hit) { HST.t = Math.max(HST.t, fin || kill ? SMASH.finHs : SMASH.hs); shake = Math.max(shake, fin || kill ? .4 : .28); haptic(fin ? 40 : 26);
     SMK.v.copy(push).multiplyScalar(fin ? .5 : .35).add(_smV.set(0, -.12, 0));
     for (const G of Gs) if (G && G.m) enemyHitFx(G, 3, push, at, false, { blast: true }); /* the mesh FLASH only (09 EHIT) -- the flare is ours */
-    if (!smashSheet('hit', at, { size: SMSHEET.hit.size * (fin ? 1.3 : 1), dir: push })) smashFlare(at, fin ? 1.15 : .88, true);
+    if (!smashSheet(smHit(), at, { size: SMSHEET[smHit()].size * (fin ? 1.3 : 1), dir: push })) smashFlare(at, fin ? 1.15 : .88, true);
     if (!sfxImpact(hm || 'robot', true, 1.1)) sfxClink(); sfxSet('mhit', .85, fin ? .62 : .72, fin ? .7 : .82); sfxSet('body', .7, .7, .85); if (fin) sfxSet('slam', .45, 1.25, 1.4); }
-  else { shake = Math.max(shake, .16); if (!smashSheet('hit', at, { size: SMSHEET.hit.size * .7, dir: push })) smashFlare(at, .7, false); sfxImpact(cut >= 3 ? 'stone' : 'rubble', true, .9); haptic(14); }
+  else { shake = Math.max(shake, .16); if (!smashSheet(smHit(), at, { size: SMSHEET[smHit()].size * .7, dir: push })) smashFlare(at, .7, false); sfxImpact(cut >= 3 ? 'stone' : 'rubble', true, .9); haptic(14); }
 }
 // THREE WHOOSHES, three shapes: the KICK a heavy low air-cut + a bright tail; the PUNCH short, sharp, high; the FLIP a low whirl on takeoff, a crack at the kick
 // TWO BEATS per attack (his: "there's no noise for the punch, only for the initial launch"): part 0 = the LAUNCH whoosh, part 1 = the STRIKE crack on the
@@ -125,7 +125,7 @@ function smStar(n, r0, len, wid, cols, hot, seed) { const P = [], C = []; let s 
 function smashFlare(at, k, full) { const F = smFx.flares.reduce((a, b) => b.t > a.t ? b : a); F.t = 0; F.k = k; F.full = full; F.p.copy(at); F.rot = Math.random() * 6.28; F.g.visible = true;
   const r = Math.floor(Math.random() * 3); F.back.geometry = smFx.geos.back[r]; F.front.geometry = smFx.geos.front[(r + 1) % 3]; F.lines.geometry = smFx.geos.lines[r % 2]; F.ring.visible = F.lines.visible = full; }
 function smashGlint() { const P = player, rec = RECS[charId]; if (!rec || !rec.limbs || !model) return; let best = null, bd = -1e9; const f = gravDir(_smC.set(Math.sin(P.mel.h), 0, Math.cos(P.mel.h)));
-  for (const b of rec.limbs) { b.getWorldPosition(_smA); const d = _smA.dot(f); if (d > bd) { bd = d; best = _smA.clone(); } } if (best && !smashSheet('hit', best, { size: SMSHEET.hit.size * .35 })) smashFlare(best, .42, false); }
+  for (const b of rec.limbs) { b.getWorldPosition(_smA); const d = _smA.dot(f); if (d > bd) { bd = d; best = _smA.clone(); } } if (best && !smashSheet(smHit(), best, { size: SMSHEET[smHit()].size * .35 })) smashFlare(best, .42, false); }
 // SMEAR: each frame, every limb moving fast (off the hips) lays a segment from where it was; segments age out in smFx.life (real) seconds
 function smearSample(m, dt) { const rec = RECS[charId]; if (!rec || !model) return; model.updateMatrixWorld(true);
   if (!rec.limbs) { rec.limbs = []; rec.scene.traverse(o => { if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.limbs.push(o); }); }
@@ -147,25 +147,28 @@ function smearSample(m, dt) { const rec = RECS[charId]; if (!rec || !model) retu
 // pose = m.tS), the tail after. V2: the punch + flip kick also get the RING, started early so its spike burst (frame 7) lands on contact, following her
 // front till the strike, then left there. The HIT sheet (v1, additive) still flashes on every real contact. Perf panel PLAYER & MOVES:
 // SMASH SHEETS V2 / V1 (jax.smSheets) and SMASH SPRITE AUTO / SIDE / V (jax.smSprite; AUTO = the kick SIDE, the punch + flip kick V).
-const SMSHEET = { hit: { url: './images/fx/smash_hit.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 2.2, add: true },
+const SMSHEET = { hit: { url: './images/fx/smash_hit.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 2.2, add: true, hit: true },
   swipe: { url: './images/fx/smash_swipe.webp', cols: 4, rows: 4, frames: 16, fps: 40, size: 2.6, add: true, peak: 6 }, /* v1 (518): one 16-frame sequence, its burst ~frame 7 */
   swipe2: { url: './images/fx/smash_swipe2.webp', cols: 4, rows: 4, frames: 16, size: 1.73, add: false, peak: 6, mode: null, dim: [4, 7, .78] }, /* (523) .75x, frames 5-8 at 78% */ /* v2: build 1-4, crescent 5-7, breaks 8, smoke 9-16 */
+  swipe3: { url: './images/fx/smash_swipe3.webp', cols: 4, rows: 4, frames: 16, size: 2.6, add: false, peak: 6, mode: null }, /* V3 (his v1 regenerated with TRUE transparency: alpha art) */
+  hit3: { url: './images/fx/smash_hit3.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 2.2, add: false, hit: true },
   ring2: { url: './images/fx/smash_ring2.webp', cols: 4, rows: 4, frames: 16, fps: 30, size: 3.4, add: false, peak: 6, mode: 'yaw' } }; /* v2: gathers 1-4, ring 5-6, SPIKES 7, smoke 8-16 */
 // (523, his: "play the sprite BEHIND the player, so the player is between the sprite and the camera ... the v2 swipe covers the whole player"): LAYER BEHIND
 // (default) sets every swipe / ring card SMSTY.back m further along the camera's view than where it stands, depth-tested, and STENCIL-masked: her meshes
 // (and what she carries) write stencil 1 for the x-ray (07 xrayChar / xraySweep), so a card never draws over a pixel of her. The HIT flare stays at the
 // contact point (not pushed back, not depth-tested -- never buried in the enemy) but is stencil-masked too. FRONT = the old over-everything cards.
 // SMASH SPRITE SIZE scales every smash card. SIDE is now the default sprite (his pick after 522; AUTO / V selectable).
-const SMSTY = { sheets: 'V2', sprite: 'SIDE', layer: 'BEHIND', size: 1, back: .65, vAng: .52, vTilt: .35, tilt: .45 };
-try { const a = localStorage.getItem('jax.smSheets'), b = localStorage.getItem('jax.smSprite2'), c = localStorage.getItem('jax.smLayer'), d = parseFloat(localStorage.getItem('jax.smSize'));
-  if (a === 'V1' || a === 'V2') SMSTY.sheets = a; if (['AUTO', 'SIDE', 'V'].includes(b)) SMSTY.sprite = b; if (c === 'BEHIND' || c === 'FRONT') SMSTY.layer = c; if (isFinite(d)) SMSTY.size = d; } catch (e) {}
+// (529+) SMASH SHEETS V3 (default: his favourite v1 look regenerated with true transparency -- alpha-blended swipe3 + hit3) / V1 (additive, re-cut 526) / V2 (+ the ring)
+const SMSTY = { sheets: 'V3', sprite: 'SIDE', layer: 'BEHIND', size: 1, back: .65, vAng: .52, vTilt: .35, tilt: .45 };
+try { const a = localStorage.getItem('jax.smSheets3'), b = localStorage.getItem('jax.smSprite2'), c = localStorage.getItem('jax.smLayer'), d = parseFloat(localStorage.getItem('jax.smSize'));
+  if (['V1', 'V2', 'V3'].includes(a)) SMSTY.sheets = a; if (['AUTO', 'SIDE', 'V'].includes(b)) SMSTY.sprite = b; if (c === 'BEHIND' || c === 'FRONT') SMSTY.layer = c; if (isFinite(d)) SMSTY.size = d; } catch (e) {}
 setTimeout(() => { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
     row.innerHTML = '<span style="flex:1;font-size:10px">SMASH SPRITE SIZE</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
     const val = row.querySelector('b'), draw = () => { val.textContent = SMSTY.size.toFixed(2); }; draw();
     row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
       SMSTY.size = clamp(Math.round((SMSTY.size + +b.dataset.d * .05) * 20) / 20, .4, 1.5); try { localStorage.setItem('jax.smSize', String(SMSTY.size)); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
     perfRow('PLAYER & MOVES', row); }, 0);
-setTimeout(() => { for (const [k, L, key, lbl] of [['sheets', ['V2', 'V1'], 'jax.smSheets', 'SMASH SHEETS'], ['sprite', ['SIDE', 'AUTO', 'V'], 'jax.smSprite2', 'SMASH SPRITE'], ['layer', ['BEHIND', 'FRONT'], 'jax.smLayer', 'SMASH SPRITE LAYER']]) {
+setTimeout(() => { for (const [k, L, key, lbl] of [['sheets', ['V3', 'V1', 'V2'], 'jax.smSheets3', 'SMASH SHEETS'], ['sprite', ['SIDE', 'AUTO', 'V'], 'jax.smSprite2', 'SMASH SPRITE'], ['layer', ['BEHIND', 'FRONT'], 'jax.smLayer', 'SMASH SPRITE LAYER']]) {
     const b = document.createElement('button'), draw = () => { b.textContent = lbl + ': ' + SMSTY[k]; }; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMSTY[k] = L[(L.indexOf(SMSTY[k]) + 1) % L.length]; try { localStorage.setItem(key, SMSTY[k]); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
     perfRow('PLAYER & MOVES', b); } }, 0);
@@ -179,6 +182,8 @@ const smCards = [], _smUp = new THREE.Vector3(), _smX = new THREE.Vector3(), _sm
       for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uMap: { value: t }, uGrid: { value: new THREE.Vector2(S.cols, S.rows) }, uFrame: { value: 0 }, uA: { value: 1 } },
         vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide, blending: S.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
         m.frustumCulled = false; m.renderOrder = S.add ? 1001 : 1000; m.visible = false; scene.add(m); smCards.push({ S, m, t: 9, n: S.frames, fps: 30, p: new THREE.Vector3(), fw: new THREE.Vector3(0, 0, 1), k: 1, flip: 1, ang: 0 }); } }, undefined, () => { S.ok = false; }); } }
+function smSwipe() { return { V1: 'swipe', V2: 'swipe2', V3: 'swipe3' }[SMSTY.sheets] || 'swipe3'; }
+function smHit() { return SMSTY.sheets === 'V3' ? 'hit3' : 'hit'; }
 function smashSheet(name, at, o = {}) { const S = SMSHEET[name]; if (!S || !S.ok) return null;
   const C = smCards.filter(c => c.S === S).reduce((a, b) => (b.m.visible ? b.t : 99) > (a.m.visible ? a.t : 99) ? b : a); /* a free card, else the oldest */
   C.t = -(o.delay > 0 ? o.delay : 0); C.n = S.frames; C.fps = o.fps || S.fps || 30; C.p.copy(at); C.k = (o.size || S.size) * SMSTY.size; C.flip = o.flip ? -1 : 1; C.mode = o.mode || S.mode || 'bill'; C.side = o.side || 1;
@@ -201,7 +206,7 @@ function smashCards(rdt) { for (const C of smCards) { if (!C.m.visible) continue
   if (C.t < 0) { C.m.material.uniforms.uA.value = 0; smCardPose(C); continue; }
   const f = Math.floor(C.t * C.fps); if (f >= C.n) { C.m.visible = false; continue; }
   const D = C.S.dim; C.m.material.uniforms.uFrame.value = f; C.m.material.uniforms.uA.value = D && f >= D[0] && f <= D[1] ? D[2] : 1; smCardPose(C); } }
-function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer === 'BEHIND', hit = C.S === SMSHEET.hit;
+function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer === 'BEHIND', hit = !!C.S.hit;
   if (behind && !hit) m.position.addScaledVector(camera.getWorldDirection(_smA), SMSTY.back);
   const dt = behind && !hit; if (mt.depthTest !== dt || mt.stencilWrite !== behind) { mt.depthTest = dt; mt.stencilWrite = behind; mt.stencilRef = 1; mt.stencilFunc = THREE.NotEqualStencilFunc;
     mt.stencilFail = mt.stencilZFail = mt.stencilZPass = THREE.KeepStencilOp; mt.needsUpdate = true; } }
@@ -209,7 +214,7 @@ function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer =
 function smFollow(m, ahead, hgt, tillStrike) { return C => { const P = player; if (P.mel !== m || (tillStrike && m.struck)) return false;
   C.fw.copy(gravDir(_smV.set(Math.sin(m.h), 0, Math.cos(m.h)))); C.p.copy(P.pos).addScaledVector(C.fw, ahead).addScaledVector(gravDir(_smUp.set(0, 1, 0)), hgt); return true; }; }
 // the STAGING at the launch frame (see above)
-function smashStage(m) { const A = m.sm, v2 = SMSTY.sheets === 'V2', sn = v2 ? 'swipe2' : 'swipe', sw = SMSHEET[sn];
+function smashStage(m) { const A = m.sm, v2 = SMSTY.sheets === 'V2', sn = smSwipe(), sw = SMSHEET[sn];
   /* m.tS: launch -> the strike pose (s), from smashGo */
   if (sw.ok) { const fps = clamp((sw.peak + .5) / m.tS, 10, 60), mode = sw.mode || (SMSTY.sprite === 'V' || (SMSTY.sprite === 'AUTO' && m.ix > 0) ? 'v' : 'bill');
     if (mode === 'v') for (const sd of [-1, 1]) smashSheet(sn, player.pos, { fps, mode, side: sd, size: sw.size * .85, follow: smFollow(m, .7, .85) });
@@ -219,7 +224,7 @@ function smashStage(m) { const A = m.sm, v2 = SMSTY.sheets === 'V2', sn = v2 ? '
 function smashCam() { const rn = performance.now() / 1000, rdt = DBG.dt || Math.min(.05, rn - (smFx.last || rn)); smFx.last = rn; const now = smFx.clk += rdt; /* DBG.dt: a fixed step for frame captures */
   if (SMK.v.lengthSq() > 1e-6) { camera.position.add(SMK.v); SMK.v.multiplyScalar(Math.exp(-16 * rdt)); }
   const S = smFx.segs; while (S.length && now - S[0].ta > smFx.life) S.shift();
-  smFx.mesh.visible = S.length > 0 && !SMSHEET[SMSTY.sheets === 'V2' ? 'swipe2' : 'swipe'].ok; /* his painted swipe replaces the ribbon */ smashCards(rdt);
+  smFx.mesh.visible = S.length > 0 && !SMSHEET[smSwipe()].ok; /* his painted swipe replaces the ribbon */ smashCards(rdt);
   if (S.length) { const pos = smFx.geo.attributes.position.array, col = smFx.geo.attributes.color.array, view = _smC; let o = 0;
     const put = (p, c, k) => { pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z; col[o] = c[0] * k; col[o + 1] = c[1] * k; col[o + 2] = c[2] * k; o += 3; };
     const rows = [[-1, SMCOL.cy], [-.3, SMCOL.core], [.3, SMCOL.core], [1, SMCOL.mg]], ea = [], eb = [];
