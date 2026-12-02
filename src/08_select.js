@@ -619,3 +619,6 @@ function psTapGuard(box) {
 }
 SELG.feet = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), out = { char: charId }; model.updateMatrixWorld(true);
   model.traverse(b => { if (b.isBone && /(foot|toe)/i.test(b.name) && !/end/i.test(b.name)) { const v = b.getWorldPosition(new THREE.Vector3()); const c = v.clone().applyMatrix4(camera.matrixWorldInverse); out[b.name.replace(/^.*[:_]/, '')] = [+(v.y - f.y).toFixed(3), +(-c.z).toFixed(2)]; } }); return out; }; // (debug) [height over floor, depth from camera]
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'HUD TINT ' + HUDTINT.cur.toUpperCase() + ' (tap = next)'; lbl(); // (build 507)
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HUDTINT.cur = HUDTINT.opts[(HUDTINT.opts.indexOf(HUDTINT.cur) + 1) % HUDTINT.opts.length];
+    try { localStorage.setItem('jax.hudtint', HUDTINT.cur); } catch (er) {} hudStackImg.src = hudTintSrc(); lbl(); }); perfRow('LOOK', b); }

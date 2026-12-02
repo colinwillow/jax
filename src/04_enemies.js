@@ -336,7 +336,11 @@ const HUDCH = { core: [.293, .188, .801, .752] };
 // tools/hud_art.py), top-left in the safe area; the health chunks / POWER / VOLTS values sit UNDER it in its see-through windows (HUDWIN2: fractions of the stack)
 const HUDWIN2 = { health: [.2083, .1925, .9048, .3151], power: [.3356, .5659, .7229, .6464], volts: [.257, .8285, .5118, .895] };
 const hudStack = document.createElement('div'); hudStack.id = 'hudstack'; const hudStackImg = document.createElement('img'); hudStackImg.alt = '';
-hudStackImg.src = './images/ui/hud_stack.webp?v=' + BUILD; hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
+// (build 507, his: "tint those outlines so they fit the game aesthetic a little more"): pre-tinted copies of his stack (tools/hud_art.py: only the pink
+// frame metal is recoloured; the windows and cyan lights stay) -- ORIGINAL / VIOLET (default) / CYAN / STEEL, perf panel LOOK > HUD TINT (jax.hudtint)
+const HUDTINT = { opts: ['violet', 'cyan', 'steel', 'original'], cur: (() => { try { return localStorage.getItem('jax.hudtint') || 'violet'; } catch (e) { return 'violet'; } })() };
+function hudTintSrc() { return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
+hudStackImg.src = hudTintSrc(); hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
 // (build 500, his: "this should have a transparent background, you shouldn't have to be removing the middle ... it looks horrible"): his art's windows are
 // see-through, and he designs it on BLACK -- in the game the live world showed through them, hollow. Each window now gets a near-black backing (shaped to its
 // slanted end, HUDBACK: % of the stack, measured from the art's alpha) under the chunks / values, so it reads exactly as he drew it.

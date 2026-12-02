@@ -26,3 +26,16 @@ t.resize((W, round(t.height * W / t.width)), Image.LANCZOS).save('images/ui/hud_
 wins = {'health': (394, 179, 1608, 284), 'power': (616, 499, 1291, 568), 'volts': (479, 724, 923, 781)}
 fw, fh = bb[2] - bb[0], bb[3] - bb[1]
 print('stack', bb, 'aspect', fw, '/', fh, 'HUDWIN2', json.dumps({k: [round((v[0] - bb[0]) / fw, 4), round((v[1] - bb[1]) / fh, 4), round((v[2] - bb[0]) / fw, 4), round((v[3] - bb[1]) / fh, 4)] for k, v in wins.items()}))
+# ---- (build 507) HUD TINTS: his stack recoloured offline (no CSS filters on the always-on HUD). Only the hot-pink FRAME metal moves (hue ~285-350 deg,
+# a soft edge); the green / yellow windows and the cyan lights stay. Each tint: (target hue deg or None, saturation x, value x). 04_enemies.js HUDTINT picks.
+TINTS = {'cyan': (188, .95, .95), 'violet': (268, .7, .85), 'steel': (None, .18, .8)}
+src = Image.open('images/ui_src/hud_stack_topleft_v2.png'); bb = src.getbbox(); base = src.crop(bb); W = 900; base = base.resize((W, round(base.height * W / base.width)), Image.LANCZOS)
+A = np.array(base); hsv = np.array(Image.fromarray(A[:, :, :3]).convert('HSV')).astype(np.float32); hdeg = hsv[:, :, 0] / 255 * 360
+d = np.minimum(np.abs(hdeg - 318), 360 - np.abs(hdeg - 318)); m = np.clip((42 - d) / 12, 0, 1) * np.clip((hsv[:, :, 1] - 40) / 40, 0, 1)  # pink-ness mask
+for name, (hue, sk, vk) in TINTS.items():
+    h = hsv.copy()
+    if hue is not None: h[:, :, 0] = h[:, :, 0] * (1 - m) + (hue / 360 * 255) * m
+    h[:, :, 1] = h[:, :, 1] * (1 - m + m * sk); h[:, :, 2] = np.clip(h[:, :, 2] * (1 - m + m * vk), 0, 255)
+    rgb = np.array(Image.fromarray(h.astype(np.uint8), 'HSV').convert('RGB'))
+    Image.fromarray(np.dstack([rgb, A[:, :, 3]]), 'RGBA').save(f'images/ui/hud_stack_{name}.webp', 'WEBP', quality=88, method=6)
+print('tints', list(TINTS))
