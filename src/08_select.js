@@ -540,7 +540,7 @@ function psecSave() { try { localStorage.setItem('jax.perfsec', JSON.stringify(P
 function psecHead(label, open, body) { const h = document.createElement('button'); h.className = 'psh'; const draw = () => h.textContent = label + (body.style.display === 'none' ? '  ▸' : '  ▾');
   body.style.display = open ? '' : 'none'; draw(); h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); body.style.display = body.style.display === 'none' ? '' : 'none'; PSEC.st[label] = body.style.display === 'none' ? 0 : 1; psecSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); return h; }
 function psecInit() { if (PSEC.box) return true; const box = document.getElementById('perf'), stage = box && box.querySelector('.prow'), nums = box && box.querySelector('#perfnums'); if (!stage || !nums) return false;
-  PSEC.box = box; PSEC.stage = stage; stage.style.display = 'none'; // the staging row: hidden, swept
+  PSEC.box = box; psTapGuard(box); PSEC.stage = stage; stage.style.display = 'none'; // the staging row: hidden, swept
   box.insertBefore(psecHead('NUMBERS', PSEC.st.NUMBERS !== 0, nums), nums);
   const wrap = document.createElement('div'); wrap.id = 'psecs'; box.insertBefore(wrap, stage.nextSibling);
   for (const n of PSEC.names) { const body = document.createElement('div'); body.className = 'psb'; wrap.appendChild(psecHead(n, PSEC.st[n] === 1, body)); wrap.appendChild(body); PSEC.el[n] = body; }
@@ -563,3 +563,21 @@ function fpsChip(fps, worst) { const show = FPSC.on && !selecting && !PERF.on; F
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'FPS ON HUD ' + (FPSC.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FPSC.on = !FPSC.on; try { localStorage.setItem('jax.fpschip', FPSC.on ? '1' : '0'); } catch (er) {} lbl(); if (!FPSC.on) FPSC.el.style.display = 'none'; });
   perfRow('PERFORMANCE', b); }
+
+// (build 491, his: "I can't scroll the debug menu without pushing buttons -- it clicks on first touch instead of on release"): ONE guard on #perf, in the
+// capture phase, so no row's own pointerdown ever sees a raw touch. A press only marks the control (.pspress); a RELEASE re-sends it (pointerdown +
+// pointerup, marked e.psTap, e.psDur = how long it was held) -- and only if the finger moved < PST.move px and the panel did not scroll in between.
+// Any drag / scroll / pointercancel (the browser taking the scroll) drops it. Native touch scrolling is untouched.
+const PST = { move: 10, cur: null };
+function psTapGuard(box) {
+  const ctl = t => t && t.closest && (t.closest('button') || t.closest('[data-p]') || t.closest('.psh'));
+  const drop = () => { if (PST.cur) { PST.cur.el.classList.remove('pspress'); PST.cur = null; } };
+  box.addEventListener('pointerdown', e => { if (e.psTap || !e.isTrusted) return; const el = ctl(e.target); if (!el || !box.contains(el)) return;
+    e.stopImmediatePropagation(); drop(); PST.cur = { el, id: e.pointerId, x: e.clientX, y: e.clientY, st: box.scrollTop, t: performance.now() }; el.classList.add('pspress'); }, true);
+  box.addEventListener('pointermove', e => { const C = PST.cur; if (!C || e.pointerId !== C.id) return; if (Math.hypot(e.clientX - C.x, e.clientY - C.y) > PST.move || Math.abs(box.scrollTop - C.st) > 2) drop(); }, true);
+  box.addEventListener('scroll', drop, { passive: true }); box.addEventListener('pointercancel', drop, true);
+  box.addEventListener('pointerup', e => { if (e.psTap || !e.isTrusted) return; const C = PST.cur; if (!C || e.pointerId !== C.id) { if (ctl(e.target)) e.stopImmediatePropagation(); return; }
+    e.stopImmediatePropagation(); const ok = Math.hypot(e.clientX - C.x, e.clientY - C.y) <= PST.move && Math.abs(box.scrollTop - C.st) <= 2 && C.el.contains(document.elementFromPoint(e.clientX, e.clientY) || C.el);
+    const el = C.el, dur = performance.now() - C.t; drop(); if (!ok) return;
+    for (const type of ['pointerdown', 'pointerup']) { const ev = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType }); ev.psTap = true; ev.psDur = dur; el.dispatchEvent(ev); } }, true);
+}

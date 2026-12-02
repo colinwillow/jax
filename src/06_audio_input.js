@@ -275,7 +275,7 @@ function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; inpu
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; // perf panel: GREN MIN / MAX (remembered: jax.gren)
   for (const [k, lab] of [['max', 'GREN MAX'], ['min', 'GREN MIN']]) { const b = document.createElement('button'); const lbl = () => b.textContent = lab + ' ' + GREN[k] + ' m (tap +1, long-press -1)'; lbl();
     let t0 = 0; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); t0 = performance.now(); });
-    b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); GREN[k] = clamp(GREN[k] + (performance.now() - t0 > 450 ? -1 : 1), 1, 40); if (GREN.min > GREN.max - 1) GREN[k === 'min' ? 'max' : 'min'] = k === 'min' ? GREN.min + 1 : GREN.max - 1;
+    b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); GREN[k] = clamp(GREN[k] + ((e.psDur ?? performance.now() - t0) > 450 ? -1 : 1), 1, 40); /* (491) e.psDur: the panel's tap guard re-sends a held press */ if (GREN.min > GREN.max - 1) GREN[k === 'min' ? 'max' : 'min'] = k === 'min' ? GREN.min + 1 : GREN.max - 1;
       try { localStorage.setItem('jax.gren', JSON.stringify({ min: GREN.min, max: GREN.max })); } catch (er) {} lbl(); document.querySelectorAll('#perf button').forEach(x => { if (x !== b && x.textContent.startsWith('GREN')) x.textContent = x.textContent.replace(/\d+ m/, GREN[x.textContent.startsWith('GREN MAX') ? 'max' : 'min'] + ' m'); }); });
     row.insertBefore(b, row.firstChild); } }, 0);
 function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // straight down under her, a short fuse: the bomb jump / a bomb on whoever is below
