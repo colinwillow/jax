@@ -101,7 +101,7 @@ function postQuad(R) {
           float m = length(off); if (m > 1e-4) { off /= ap; c = vec3(texture2D(tD, vUv - off * 1.3).r, texture2D(tD, vUv - off).g, texture2D(tD, vUv - off * 0.7).b) * (1.0 + min(m * 25.0, 0.3)); } }
         if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
         c *= uWarm; if (uSat != 1.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(sl), c, uSat), 0.0); }
-        if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
+        if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); q *= 1.1 / length(vec2(uAsp, 1.0)); /* (his, 497: 'in widescreen it is so dark on the sides') the falloff is scaled by the screen DIAGONAL, so landscape matches portrait (unchanged at a phone's portrait aspect) */ c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
         c *= uExp;
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
