@@ -450,7 +450,7 @@ function meleeGo(flick, aimNow) {
   if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); return true;
 }
 function meleeTick(dt) {
-  const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); const m = P.mel; if (!m) return; if (m.sm) { smashTick(m, dt); return; }
+  const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); smTrack(dt); const m = P.mel; if (!m) return; if (m.sm) { smashTick(m, dt); return; }
   m.t += dt; m.u = m.t / m.dur;
   // a LURCH before every later beat: re-aim at the nearest target and close on it
   if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
