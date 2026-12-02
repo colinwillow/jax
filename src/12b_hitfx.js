@@ -87,9 +87,9 @@ setInterval(hfxPatch, 1000);
 //  * DOWN: a dramatic beat -- slow motion (~.45 s at .3x), a groan, the screen dims, a centred K.O. card.
 //  * BACK UP: READY... GO! (06 sfxReadyGo, GO! on its hit); control returns on GO (P.readyT holds the sticks, 10 update).
 const PFB = { seen: null, hp: null, wasDown: false, voiceT: 0, beatT: 0, low: 0, pvx: 0, pvz: 0, arcs: [], cardT: 0, phase: '' };
-const pfbLayer = document.createElement('div'); pfbLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:18;overflow:hidden'; document.body.appendChild(pfbLayer);
-const pfbDesat = document.createElement('div'); pfbDesat.style.cssText = 'position:absolute;inset:0;background:#808080;mix-blend-mode:saturation;opacity:0'; pfbLayer.appendChild(pfbDesat);
-const pfbVig = document.createElement('div'); pfbVig.style.cssText = 'position:absolute;inset:0;background:radial-gradient(ellipse at center, rgba(255,0,30,0) 50%, rgba(255,10,40,.75) 100%);opacity:0'; pfbLayer.appendChild(pfbVig);
+const pfbLayer = document.createElement('div'); pfbLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden'; document.body.appendChild(pfbLayer); /* (477 fix) just over the 3D view, UNDER the HUD (4-6): the HUD is never dimmed */
+const pfbDesat = document.createElement('div'); pfbDesat.style.cssText = 'position:absolute;inset:0;opacity:0;-webkit-backdrop-filter:saturate(.3);backdrop-filter:saturate(.3);-webkit-mask-image:radial-gradient(ellipse at center, transparent 58%, #000 100%);mask-image:radial-gradient(ellipse at center, transparent 58%, #000 100%)'; pfbLayer.appendChild(pfbDesat); /* (477) only the EDGES lose colour (a masked backdrop filter -- a phone without it shows nothing, never a grey sheet: the old mix-blend layer drew as a flat grey veil on iOS) */
+const pfbVig = document.createElement('div'); pfbVig.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 min(7vw,7vh) min(2.2vw,2.2vh) rgba(255,16,48,.85);opacity:0'; pfbLayer.appendChild(pfbVig); /* (477) a THIN red edge (~10% in from each side), nothing over the middle */
 const pfbDim = document.createElement('div'); pfbDim.style.cssText = 'position:absolute;inset:0;background:#05000a;opacity:0;transition:opacity .5s'; pfbLayer.appendChild(pfbDim);
 for (let i = 0; i < 3; i++) { const a = document.createElement('div'); a.style.cssText = 'position:absolute;left:50%;top:50%;width:min(62vw,62vh);height:min(62vw,62vh);border-radius:50%;border-top:7px solid rgba(255,40,60,.95);filter:drop-shadow(0 0 6px rgba(255,0,40,.9));opacity:0;will-change:transform,opacity';
   pfbLayer.appendChild(a); PFB.arcs.push({ el: a, t: 0, ang: 0 }); }
@@ -98,7 +98,7 @@ document.body.appendChild(pfbCard);
 function pfbCardShow(txt, col, glow) { pfbCard.textContent = txt; pfbCard.style.color = col; pfbCard.style.textShadow = `0 0 18px ${glow}, 0 0 4px #000, 0 3px 0 rgba(0,0,0,.6)`; PFB.cardT = 0; }
 function pfbHurt(P, dmg) { const now = performance.now();
   sfxHurt(Math.max(1, dmg)); /* her grunt: the sound session's hurt set (06, build 449; it throttles itself) */
-  PFB.vig = Math.min(1, .55 + dmg * .12); shake = Math.max(shake, .1 + Math.min(.15, dmg * .04));
+  PFB.vig = Math.min(.9, .6 + dmg * .1); shake = Math.max(shake, .1 + Math.min(.15, dmg * .04));
   try { hpEl.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 5px))' }, { transform: 'translateX(calc(-50% + 5px))' }, { transform: 'translateX(calc(-50% - 3px))' }, { transform: 'translateX(-50%)' }], { duration: 260 }); } catch (e) {}
   // where it came from: the shooter (bots / players say), else against the push the blow gave her
   let fx = 0, fz = 0; if (P.hitFrom && now - (P.hitFromT || 0) < 400) { fx = P.hitFrom.x - P.pos.x; fz = P.hitFrom.z - P.pos.z; }
@@ -121,11 +121,11 @@ function pfbTick(dt) { const P = player, now = performance.now();
     pfbCard.style.opacity = Math.min(inK, Math.max(0, (life - u) / .25)); pfbCard.style.transform = `translate(-50%,-50%) scale(${s})`;
     if (PFB.phase === 'go' && u > life) { PFB.phase = ''; pfbCard.style.opacity = 0; } }
   // the vignette pulse, the arcs, LOW health (heartbeat + the colour drains + the edges breathe)
-  const low = !isDown && hp > 0 && hp <= HP.max * .25; PFB.low = damp(PFB.low, low ? 1 : 0, 3, dt);
+  const low = !isDown && hp > 0 && hp <= HP.max * .2; /* (477) 20% or less */ PFB.low = damp(PFB.low, low ? 1 : 0, 3, dt);
   { /* the heartbeat (06 sfxLowHp): on with k = closeness to death, off when she climbs out; sfxDown stops it at the K.O. */ const k = clamp(1 - hp / (HP.max * .25), 0, 1); if (low && (!PFB.lowOn || Math.abs(k - (PFB.lowK ?? -1)) > .05)) { sfxLowHp(true, k); PFB.lowK = k; } if (!low && PFB.lowOn && !isDown) sfxLowHp(false); PFB.lowOn = low; }
-  if (low) { PFB.beatT -= dt; if (PFB.beatT <= 0) { PFB.beatT = .82; PFB.vig = Math.max(PFB.vig || 0, .38); } }
-  PFB.vig = Math.max(0, (PFB.vig || 0) - dt * 2.2); pfbVig.style.opacity = Math.min(1, PFB.vig + PFB.low * (.18 + .1 * Math.sin(now / 130)) + (isDown ? .45 : 0));
-  pfbDesat.style.opacity = (PFB.low * .75).toFixed(3);
+  if (low) { PFB.beatT -= dt; if (PFB.beatT <= 0) { PFB.beatT = .82; PFB.vig = Math.max(PFB.vig || 0, .55); /* the edge pulses WITH the heartbeat */ } }
+  PFB.vig = Math.max(0, (PFB.vig || 0) - dt * 5); pfbVig.style.opacity = Math.min(1, PFB.vig + PFB.low * .2 + (isDown ? .6 : 0)).toFixed(3); /* a hit: up, gone in ~.15-.2 s */
+  pfbDesat.style.opacity = (PFB.low * .8).toFixed(3);
   for (const A of PFB.arcs) { if (A.t <= 0) { if (A.el.style.opacity !== '0') A.el.style.opacity = 0; continue; } A.t = Math.max(0, A.t - dt * 1.3);
     A.el.style.opacity = Math.min(1, A.t * 1.6); A.el.style.transform = `translate(-50%,-50%) rotate(${A.ang}rad) scale(${1 + (1 - A.t) * .08})`; } }
 
