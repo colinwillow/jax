@@ -21,7 +21,7 @@ const WARP = { mode: 'OFF', modes: ['OFF', 'MIX', 'REVEAL', 'SHEET', 'LOCAL', 'W
   // ROBITS Grid3D, per 60 Hz frame: XZ v = (v + (rest - x) * .012) * .92, Y v = (v - y * .014) * .91 -> per second: k 43 / 50, damping 5 / 5.7.
   // Its units: a 30-unit cell; ours: a .625 m node, so 1 unit/frame = 1.25 m/s here. No neighbour springs in ROBITS (kn: a light one, for continuity).
   k: 43, c: 5, ky: 50, cy: 5.66, kn: 40, amp: 1.2, hamp: 1.4, ringV: 10, band: .75, gain: 1, cfade: 1.2, air: .62, airLife: .85 };   /* air: the AIR screen warp's strength (build 311, his: "tone that down just a little" -- was 1; perf panel AIR STRENGTH) */
-try { const a = parseFloat(localStorage.getItem('jax.airk')); if (a >= 0 && a <= 1.5) WARP.air = a; } catch (e) {}
+/* (build 597) the old AIR STRENGTH (jax.airk) is retired: WARP.air stays at .62, SCREEN WARP / BLAST WARP scale it */
 WARP.mode = 'REVEAL';   /* (build 322, his: "the BEST place for the grid") REVEAL is the default; a new key so his phone picks it up */
 try { const m = localStorage.getItem('jax.gwarp3'); if (WARP.modes.includes(m)) WARP.mode = m; } catch (e) {}
 // the shader uniforms -- a function property, so a material patched while the parts are still loading never reads an uninitialised const
@@ -180,6 +180,10 @@ function warpSweep(cube = true) { warpPatch(ground.material, true); for (const w
 warpSweep(false); /* (CZ is declared further down: the cube body is patched on the first tick, before the warm-up) */
 // ---- LOCAL: the screen-space sources (look.js reads KL.wsrc: n, a[i] = (from.xy, to.xy) in screen uv, b[i] = (width, strength, kind 0 tracer / 1 ring, ring radius))
 KL.wsrc = { n: 0, a: Array.from({ length: 8 }, () => new THREE.Vector4()), b: Array.from({ length: 8 }, () => new THREE.Vector4()) };
+// SCREEN WARP (build 597, his: "the screen warp... like warped glass: a slider for it -- it needs to be more subtle on the EXPLOSIONS"): WSCR.k scales every
+// screen-space refraction (rings, tracers, the combo ripple: look.js KL.wscr); WSCR.blast the explosions' rings on top (1 on its slider = .6 of before)
+const WSCR = { k: 1, blast: .6 }; try { const a = parseFloat(localStorage.getItem('jax.scrw')), b = parseFloat(localStorage.getItem('jax.blastw')); if (a >= 0 && a <= 1.5) WSCR.k = a; if (b >= 0 && b <= 1.5) WSCR.blast = b * .6; } catch (e) {}
+KL.wscr = WSCR.k;
 const WRINGS = []; const _wA = new THREE.Vector3(), _wB = new THREE.Vector3(), _wC = new THREE.Vector3();
 function warpPow(U) { const c = typeof COMBO !== 'undefined' ? COMBO.n : 0, lv = c >= 10 ? 3 : c >= 6 ? 2 : c >= 3 ? 1 : 0;   // the weapon, a power-up, the combo level
   return (U && U.pw ? 1.4 : 1) * (1 + lv * .35); }
@@ -187,11 +191,11 @@ function warpScr(p, o) { o.copy(p).project(camera); return o.z < 1 && Math.abs(o
 function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(camera.fov * Math.PI / 360);
   for (let i = WRINGS.length - 1; i >= 0; i--) { const R = WRINGS[i]; R.t += dt / WARP.airLife; if (R.t >= R.life) WRINGS.splice(i, 1); }
   for (let i = WRINGS.length - 1; i >= 0 && n < 4; i--) { const R = WRINGS[i]; if (!warpScr(R.p, _wA)) continue; const dist = Math.max(1, camera.position.distanceTo(R.p)), sc = 1 / (2 * dist * tanH), k = 1 - R.t / R.life;
-    W.a[n].set((_wA.x + 1) / 2, (_wA.y + 1) / 2, R.ch != null ? R.ch : 1, 0);   /* a ring: A.z = its chroma share */ W.b[n].set(Math.max(.012, R.w * sc), R.str * k * k * .035 * WARP.air, 1, R.t * R.v * sc); n++; }
+    const ks = k * k * .035 * WARP.air * WSCR.k; W.a[n].set((_wA.x + 1) / 2, (_wA.y + 1) / 2, (R.chs != null ? R.chs : R.str) * ks, 0);   /* a ring: A.z = its colour-split strength (absolute) */ W.b[n].set(Math.max(.012, R.w * sc), R.str * ks, 1, R.t * R.v * sc); n++; }
   if (WARP.tracers && warpOn('LOCAL')) for (let i = bullets.length - 1; i >= 0 && n < 8; i--) { const U = bullets[i]; if (!U.m) continue; const sp = U.v.length(); if (sp < 5) continue;
     _wB.copy(U.m.position); _wC.copy(U.v).multiplyScalar(-Math.min(U.age, .07)).add(_wB); if (!warpScr(_wB, _wA) || !warpScr(_wC, _wC)) continue;
     const dist = Math.max(1.5, camera.position.distanceTo(U.m.position)); W.a[n].set((_wC.x + 1) / 2, (_wC.y + 1) / 2, (_wA.x + 1) / 2, (_wA.y + 1) / 2);
-    W.b[n].set(Math.min(.05, .5 / (2 * dist * tanH) + .006), .022 * warpPow(U) * Math.min(1, U.age * 20), 0, 0); n++; }
+    W.b[n].set(Math.min(.05, .5 / (2 * dist * tanH) + .006), .022 * warpPow(U) * Math.min(1, U.age * 20) * WSCR.k, 0, 0); n++; }
   W.n = n;
   { const sl = player.slideT > 0; SLFX.fade = sl ? 1 : Math.max(0, SLFX.fade - dt * 2.5); const c = W.c || (W.c = new THREE.Vector3()); if (SLFX.fade > 0 && warpScr(_wB.copy(player.pos).setY(player.pos.y + .9), _wA)) c.set((_wA.x + 1) / 2, (_wA.y + 1) / 2, SLFX.fade); else c.z = 0; } }   /* her silhouette: the chroma clears round her while she slides */
 // ---- GRID WARP: SHEET (build 270, his on 265-269: "nothing is deforming the grid anywhere near what ROBITS did... it may have pulled the wrong code").
@@ -421,8 +425,10 @@ function warpHit(p, dir, what) { if (NET.noWarp) return; netKick(['h', p.x, p.y,
 const SLFX = { master: 1, warp: 1, chroma: 1, part: 1, ring: 1, fade: 0 };
 try { Object.assign(SLFX, JSON.parse(localStorage.getItem('jax.slfx') || '{}')); } catch (e) {} SLFX.fade = 0;
 function slK(k) { return SLFX.master * (k === 'master' ? 1 : SLFX[k]); }
-function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) { if (WARP.slide) power *= slK('warp'); if (NET.noWarp) return; netKick(['b', p.x, p.y, p.z, R, power, fx || '', snd || '', launch]); /* ONLINE (11_net) */ if (WARP.mode === 'OFF') return; const pw = Math.min(2, Math.max(.5, power)) * warpPow(null) * WARP.gain;
-  if (wAir()) { const sl = WARP.slide, rs = sl ? slK('ring') / Math.max(.05, slK('warp')) : 1; WRINGS.push({ p: p.clone(), t: 0, life: .7, str: 2.4 * Math.min(1.6, pw) * rs, v: 14, w: .9, ch: sl ? slK('chroma') / Math.max(.05, slK('ring')) : 1 }); if (WRINGS.length > 16) WRINGS.shift(); }   /* (the slide's power already carries x warp: undone for the ring) */
+function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) { const power0 = power, sl = !!WARP.slide; if (sl) power *= slK('warp'); if (NET.noWarp) return; netKick(['b', p.x, p.y, p.z, R, power, fx || '', snd || '', launch]); /* ONLINE (11_net) */ if (WARP.mode === 'OFF') return; const pw = Math.min(2, sl ? power : Math.max(.5, power)) * warpPow(null) * WARP.gain;   /* (build 597) a slide's power has no floor: SLIDE WARP 0 = no grid */
+  /* the AIR ring (build 597, his: "turned all the way DOWN it made it way MORE exaggerated"): its refraction and its colour split are now SEPARATE absolute
+     strengths (was a ratio chroma / ring -- ring near 0 blew the split up x20). A blast's ring at WSCR.blast (.6 of 596 = BLAST WARP 1) */
+  if (wAir()) { const b = 2.4 * Math.min(1.6, Math.min(2, Math.max(.5, power0)) * warpPow(null) * WARP.gain) * (sl ? 1 : WSCR.blast), st = b * (sl ? slK('ring') : 1); WRINGS.push({ p: p.clone(), t: 0, life: .7, str: st, v: 14, w: .9, chs: sl ? b * slK('chroma') : st }); if (WRINGS.length > 16) WRINGS.shift(); }   /* (the slide's power already carries x warp: undone for the ring) */
   const kind0 = fx === 'vortex' ? 'vortex' : fx === 'robot' ? 'robot' : (fx === 'pop' || snd === 'pop') ? 'pop' : (fx === 'plasma' || snd === 'plasma') ? 'plasma' : launch > 1.3 || R >= 2.9 ? 'crater' : 'rocket';
   if (wSheet()) { WARP.last = kind0; const c = hexRGB(facWarp(WKCOL[kind0] || WKCOL.rocket, kind0)), reach = (R * 2 + 1.5) * 16;   /* ROBITS sheet powers: rocket 12, bomb / barrel ~9, arrow 7, nuke 16, grenade 3.5 */
     const P = { rocket: 12, crater: 9, plasma: 7, vortex: 5, robot: 16, pop: 3 }[kind0] * pw; const ek = Math.min(1.3, Math.max(.7, pw)); wsBlast(p, P, reach, c, { rv: { rocket: 4, crater: 3.5, plasma: 3, vortex: 3, robot: 4.5, pop: 2 }[kind0] * ek, carry: { rocket: 12, crater: 10, plasma: 9, vortex: 8, robot: 14, pop: 4 }[kind0] * ek });
@@ -490,8 +496,12 @@ setTimeout(() => {
     fb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSH.fricI = (WSH.fricI + 1) % 3; try { localStorage.setItem('jax.gfric', WSH.fricI); } catch (er) {} flbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(fb, rb);
     const lb = document.createElement('button'), LFS = [.3, .6, 1], llbl = () => lb.textContent = 'GRID BULLET LIFT x' + WSH.bLift; llbl();
     lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSH.bLift = LFS[(LFS.indexOf(WSH.bLift) + 1) % 3]; try { localStorage.setItem('jax.blift', WSH.bLift); } catch (er) {} llbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(lb, rb);
-    const ab = document.createElement('button'), AIRS = [0, .25, .4, .62, .8, 1, 1.25]; const albl = () => ab.textContent = 'AIR STRENGTH ' + WARP.air.toFixed(2); albl();
-    ab.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = AIRS.findIndex(v => v > WARP.air + 1e-3); WARP.air = AIRS[i < 0 ? 0 : i]; try { localStorage.setItem('jax.airk', WARP.air); } catch (er) {} albl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(ab, row.firstChild);
+    { const box = document.createElement('div'); Object.assign(box.style, { display: 'flex', flexDirection: 'column', gap: '3px', color: '#cff', font: '800 10px system-ui, sans-serif' });
+      for (const [n, get, set, key] of [['SCREEN WARP', () => WSCR.k, v => { WSCR.k = v; KL.wscr = v; }, 'jax.scrw'], ['BLAST WARP', () => WSCR.blast / .6, v => WSCR.blast = v * .6, 'jax.blastw']]) {
+        const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px' }); const t = document.createElement('span'), i = document.createElement('input');
+        t.style.minWidth = '118px'; i.type = 'range'; i.min = 0; i.max = 1.5; i.step = .05; i.value = get(); i.style.flex = '1'; const l = () => t.textContent = n + ' ' + (+get()).toFixed(2); l();
+        for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation()); i.addEventListener('input', () => { set(+i.value); l(); try { localStorage.setItem(key, i.value); } catch (e) {} }); r.append(t, i); box.appendChild(r); }
+      if (typeof perfRow === 'function') perfRow('GRID', box); else row.insertBefore(box, row.firstChild); }   /* (597) these replace the AIR STRENGTH button (WARP.air stays at its .62 base) */
     const nb = document.createElement('button'); boardSet.lbl = () => nb.textContent = 'NEON BOARD ' + (NBOARD.on ? 'ON' : 'OFF'); boardSet.lbl();
     nb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); boardSet(!NBOARD.on); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(nb, row.firstChild); }
   { const save = () => { try { localStorage.setItem('jax.slfx', JSON.stringify({ master: SLFX.master, warp: SLFX.warp, chroma: SLFX.chroma, part: SLFX.part, ring: SLFX.ring })); } catch (e) {} };

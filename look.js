@@ -98,7 +98,7 @@ function postQuad(R) {
         if (uWn > 0.5) { vec2 ap = vec2(uAsp, 1.0), p = vUv * ap, off = vec2(0.0), offC = vec2(0.0);   /* GRID WARP LOCAL (03b, KL.wsrc): tracers part the air round their path, impacts / blasts throw a ring */
           for (int i = 0; i < 8; i++) { if (float(i) >= uWn) break; vec4 A = uWa[i], B = uWb[i]; vec2 a = A.xy * ap;
             if (B.z < 0.5) { vec2 ab = A.zw * ap - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-7), 0.0, 1.0); vec2 q = p - a - ab * t; float d = length(q), x = d / B.x; vec2 o1 = q / max(d, 1e-5) * x * exp(-x * x) * B.y * (0.25 + 0.75 * t); off += o1; offC += o1; }
-            else { vec2 q = p - a; float d = length(q), x = (d - B.w) / B.x; vec2 o1 = q / max(d, 1e-5) * exp(-x * x) * B.y; off += o1; offC += o1 * A.z; } }   /* A.z: the ring's chroma share (03b SLFX) */
+            else { vec2 q = p - a; float d = length(q), x = (d - B.w) / B.x; float pr = exp(-x * x); off += q / max(d, 1e-5) * pr * B.y; offC += q / max(d, 1e-5) * pr * A.z; } }   /* A.z: the ring's colour split, its own strength (03b, build 597) */
           offC *= mix(1.0, smoothstep(0.08, 0.34, length((vUv - uWc.xy) * ap)), uWc.z);   /* (build 511) during a slide the colour split clears round her */
           float m = length(off); if (m > 1e-4 || length(offC) > 1e-4) { off /= ap; offC /= ap; c = vec3(T(vUv - off - offC * 0.3).r, T(vUv - off).g, T(vUv - off + offC * 0.3).b) * (1.0 + min(m * 25.0, 0.3)); } }
         if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
@@ -139,7 +139,7 @@ export function postDraw(R, S, cam) {
   // the composite, to the screen (the renderer's ACES + sRGB apply here)
   const U = q.m.uniforms; q.me.material = q.m;
   U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = KL.aa === 'FXAA' || KL.aa === 'MSAA+FXAA' ? 1 : 0; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
-  U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure; if (KL.warp) U.uWp.value.copy(KL.warp); else U.uWp.value.z = 0;
+  U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure; if (KL.warp) { U.uWp.value.copy(KL.warp); U.uWp.value.z *= KL.wscr != null ? KL.wscr : 1; } else U.uWp.value.z = 0;   /* the combo ripple follows SCREEN WARP (03b) */
   { const S = KL.wsrc; U.uWn.value = S ? S.n : 0; if (S && S.c) U.uWc.value.copy(S.c); else U.uWc.value.z = 0; if (S) for (let i = 0; i < S.n; i++) { U.uWa.value[i].copy(S.a[i]); U.uWb.value[i].copy(S.b[i]); } } /* GRID WARP LOCAL (03b) */
   R.setRenderTarget(prevT); R.render(q.s, q.cam);
 }
