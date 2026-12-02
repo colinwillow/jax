@@ -596,7 +596,7 @@ setInterval(psecSweep, PSEC.every);
 // FPS ON HUD: a tiny FPS / worst-ms chip under the BUILD tag while playing (perfTick feeds it every .5 s), toggled in PERFORMANCE (jax.fpschip)
 const FPSC = { on: (() => { try { return localStorage.getItem('jax.fpschip') === '1'; } catch (e) { return false; } })(), el: document.createElement('div') };
 FPSC.el.id = 'fpschip'; document.body.appendChild(FPSC.el);
-function fpsChip(fps, worst, more) { const show = FPSC.on && !selecting && !PERF.on; FPSC.el.style.display = show ? 'block' : 'none'; if (show) { FPSC.el.textContent = fps + ' FPS · ' + Math.round(worst) + ' ms' + (more ? '\n' + more : ''); FPSC.el.style.whiteSpace = 'pre'; } }
+function fpsChip(fps, worst, more) { const show = FPSC.on && !selecting; { const h = document.getElementById('hud'), r = h && h.getBoundingClientRect(); if (r && r.height) FPSC.el.style.top = Math.round(r.bottom + 6) + 'px'; } FPSC.el.style.display = show ? 'block' : 'none'; if (show) { FPSC.el.textContent = fps + ' FPS · ' + Math.round(worst) + ' ms' + (more ? '\n' + more : ''); FPSC.el.style.whiteSpace = 'pre'; } }
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'FPS ON HUD ' + (FPSC.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FPSC.on = !FPSC.on; try { localStorage.setItem('jax.fpschip', FPSC.on ? '1' : '0'); } catch (er) {} lbl(); if (!FPSC.on) FPSC.el.style.display = 'none'; });
   perfRow('PERFORMANCE', b); }

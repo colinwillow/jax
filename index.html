@@ -86,7 +86,7 @@
   #hudstack { position: fixed; left: calc(env(safe-area-inset-left) + 6px); top: calc(env(safe-area-inset-top) + 6px); width: var(--stackw); aspect-ratio: 1743 / 857; z-index: 20; pointer-events: none; display: none; }
   #hudstack > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   body:not(.selecting) #build { top: var(--below); }
-  #fpschip { top: calc(var(--below) + 22px) !important; }
+  #fpschip { left: auto !important; right: calc(env(safe-area-inset-right) + 10px); text-align: right; z-index: 30 !important; } /* (his, 540: top-right under MENU / REBUILD, and shown over the open debug panel) -- top set in fpsChip */
   #hudtop { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 50px); transform: translateX(-50%); display: none; flex-direction: column; align-items: center;
     gap: var(--hstack); z-index: 20; pointer-events: none; }
   #hudline { display: flex; gap: var(--hline); align-items: center; } #hudzone { display: flex; flex-direction: column; align-items: center; gap: 4px; } #hudzone:empty { display: none; }
@@ -307,7 +307,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 540</div>
+<div id="build">BUILD 541</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -378,7 +378,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=540', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '10b_weather', '11_net', '12_bots', '12b_hitfx'];
+const V = 'v=541', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '10b_weather', '11_net', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: enemies, MELEE STYLE (smash),
