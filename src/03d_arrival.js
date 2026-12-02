@@ -9,11 +9,15 @@
 // player's box tests (07 overlaps) and groundUnder (03); standing on it she rides the surface under her feet.
 // ring_platform.glb (ROBITS' walkable annulus, no clip) is on the switch too: perf panel LOOK, ARRIVAL PIECE PLATFORM / RING / OFF (jax.arrival).
 // 2 draws (fill + wire), no textures.
-const ARR = { look: 'CYANIDE', looks: ['CYANIDE', 'ROBITS'], mode: 'PLATFORM', modes: ['PLATFORM', 'RING', 'OFF'], files: { PLATFORM: 'platform_02', RING: 'ring_platform' }, W: { PLATFORM: 30, RING: 26 },
+const ARR = { look: 'CYANIDE', looks: ['CYANIDE', 'DARK', 'ROBITS'], mode: 'PLATFORM', modes: ['PLATFORM', 'RING', 'OFF'], files: { PLATFORM: 'platform_02', RING: 'ring_platform' }, W: { PLATFORM: 30, RING: 26 },
   up: 5, back: 66, side: -5, cell: .75, hz: 15, K: 30, damp: 4, amp: .9, cur: null, loading: null, hf: null, ms: 0 };
 try { const m = localStorage.getItem('jax.arrival'); if (ARR.modes.includes(m)) ARR.mode = m; const l = localStorage.getItem('jax.arrlook'); if (ARR.looks.includes(l)) ARR.look = l; } catch (e) {}
 function arrLook(l) { ARR.look = l; try { localStorage.setItem('jax.arrlook', l); } catch (e) {} const A = ARR.cur; if (A) arrShow(A); if (arrLook.lbl) arrLook.lbl(); }
-function arrShow(A) { const c = ARR.look === 'CYANIDE'; A.fill.visible = A.wire.visible = !c; A.body.visible = A.edge.visible = c; }
+// (build 573, his: "the lines were the PROPER lines -- the actual geometry... now the mapping is completely ARBITRARY... just COLOUR them differently. And
+// the lines were DEFORMING... in three dimensions like the ground grid sheets"): every look draws the MODEL'S OWN quad wire (566's topology), sharing the
+// deformed vertices with the surface under it. CYANIDE = the wire in OUR grid's colours over the painted plating + accent patches; DARK = the same wire
+// over the dark translucent fill; ROBITS = 566's colours over the dark fill. (The 568 2 m inlay and the separate edge trims are gone.)
+function arrShow(A) { const c = ARR.look === 'CYANIDE'; A.fill.visible = !c; A.wire.visible = true; A.body.visible = c; A.edge.visible = false; }
 const _arV = new THREE.Vector3(), _arM = new THREE.Matrix4();
 function arrSet(m) { if (!ARR.modes.includes(m)) return; ARR.mode = m; try { localStorage.setItem('jax.arrival', m); } catch (e) {} arrDrop(); if (arrSet.lbl) arrSet.lbl(); }
 function arrDrop() { const A = ARR.cur; if (!A) return; scene.remove(A.fill, A.wire, A.body, A.edge, A.holder); for (const o of [A.fill, A.wire, A.body, A.edge]) o.geometry.dispose(); ARR.cur = null; ARR.hf = null; }
@@ -54,13 +58,11 @@ function arrMake(g, mode) {
     for (let i = 0; i < n; i++) { const ax = Math.abs(N[i * 3]), ay = Math.abs(N[i * 3 + 1]), az = Math.abs(N[i * 3 + 2]), x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2];
       const [u, v] = ay >= ax && ay >= az ? [x, z] : ax >= az ? [z, y] : [x, y]; uv[i * 2] = u; uv[i * 2 + 1] = v; }   /* one painted panel per metre (the inlay every 2) */
     const bg = new THREE.BufferGeometry(); bg.setAttribute('position', pos); bg.setAttribute('normal', nr); bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bg.setAttribute('aDsp', ds); bg.setIndex(Array.from(idx));
-    const m = pjMat(0), prev = m.onBeforeCompile; m.side = THREE.DoubleSide; m.color.setRGB(1.7, 1.65, 1.8); m.metalness = .35; m.roughness = .5;   /* the plating a shade brighter + a little metal sheen: it hangs in the sky, lit from below by the city */
+    const m = pjMat(0), prev = m.onBeforeCompile; m.side = THREE.DoubleSide; m.color.setRGB(1.7, 1.65, 1.8); m.metalness = .35; m.roughness = .5; m.polygonOffset = true; m.polygonOffsetFactor = 1.5; m.polygonOffsetUnits = 3;   /* the wire draws ON it */   /* the plating a shade brighter + a little metal sheen: it hangs in the sky, lit from below by the city */
     m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r);
       sh.vertexShader = 'attribute float aDsp; varying float vDsp; varying vec2 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vDsp = aDsp; vAuv = uv;');
       sh.fragmentShader = 'varying float vDsp; varying vec2 vAuv;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        { vec2 g = vAuv * .5, fw = max(fwidth(g), vec2(1e-4)), dl = abs(fract(g + .5) - .5); vec2 l = 1. - smoothstep(vec2(0.), fw * 1.4 + .012, dl);   /* OUR grid: a neon inlay on the panel seams */
-          float L = max(l.x, l.y) * (1. - smoothstep(.25, .6, max(fw.x, fw.y))), f = clamp(abs(vDsp) / .3, 0., 1.);
-          totalEmissiveRadiance += mix(vec3(.2, 1.5, 2.2), vec3(2.4, .35, 1.9), f) * L * (.55 + 2.2 * f) + vec3(1.2, .25, 1.) * f * f * .35; }`); };
+        totalEmissiveRadiance += vec3(1.2, .25, 1.) * pow(clamp(abs(vDsp) / .3, 0., 1.), 2.) * .3;   /* a faint magenta heat where it's displaced */`); };
     m.customProgramCacheKey = () => 'arrpj1';
     // (build 569, his: "add the accent painted patches to the platform") the accent layer (03c), the world blocks' pj family, read from the REST pose
     // (aRest / aRestN) so the patches ride the animation instead of sliding over it
@@ -125,11 +127,13 @@ function arrTick(dt) { const t0 = performance.now();
     const band = 1.4, f0 = S.str * S.life * dt * 30, R2 = (S.r + band) ** 2, Ri = Math.max(0, S.r - band);
     for (let i = 0; i < A.n; i++) { const dx = W[i * 3] - S.p.x, dy = W[i * 3 + 1] - S.p.y, dz = W[i * 3 + 2] - S.p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R2) continue; const r = Math.sqrt(d2); if (r <= Ri) continue;
       vd[i] += Math.sin(i * 1.9 + S.r * 2) * (1 - Math.abs(r - S.r) / band) * f0; } }
-  const P = A.pos.array, C = A.col.array;
+  const P = A.pos.array, C = A.col.array, ourCol = ARR.look !== 'ROBITS';
   for (let i = 0; i < A.n; i++) { vd[i] = (vd[i] - d[i] * K * dt) * dm; d[i] = Math.max(-amp, Math.min(amp, d[i] + vd[i] * dt)); const o = i * 3, dd = d[i];
     P[o] = W[o] + N[o] * dd; P[o + 1] = W[o + 1] + N[o + 1] * dd; P[o + 2] = W[o + 2] + N[o + 2] * dd;
     const tt = Math.min(1, Math.abs(dd) / .35), u = tt * tt, rim = .55 + .45 * tt;   /* cyan at rest, magenta when displaced (HDR: it blooms) */
-    C[o] = (.25 + (1.9 - .25) * u) * 1.6 * rim; C[o + 1] = (1.5 - 1.25 * u) * 1.6 * rim; C[o + 2] = (1.9 - .4 * u) * 1.6 * rim; }
+    if (ourCol) { const P4 = WSHPAL.cube, sg = tt * 3, si = Math.min(2, sg | 0), f = sg - si, a = P4[si], b = P4[si + 1], k = WSH.bright * (WSH.restA + WSH.defA * tt) * 1.6 / 255;   /* OUR grid: the sheet's ramp + brightness */
+      C[o] = (a[0] + (b[0] - a[0]) * f) * k; C[o + 1] = (a[1] + (b[1] - a[1]) * f) * k; C[o + 2] = (a[2] + (b[2] - a[2]) * f) * k; }
+    else { C[o] = (.25 + (1.9 - .25) * u) * 1.6 * rim; C[o + 1] = (1.5 - 1.25 * u) * 1.6 * rim; C[o + 2] = (1.9 - .4 * u) * 1.6 * rim; } }
   A.pos.needsUpdate = true; A.col.needsUpdate = true;
   if (ARR.look === 'CYANIDE') { const D = A.dsp.array, E = A.ecol.array, NR = A.nrm.array; for (let i = 0; i < A.n; i++) { D[i] = d[i]; const o = i * 3, f = Math.min(1, Math.abs(d[i]) / .3), lo = W[o + 1] < A.ymid ? 1 : 0;
       E[o] = (lo ? 2.4 : .25 + 2.1 * f) * 1.5; E[o + 1] = (lo ? .4 : 1.6 - 1.2 * f) * 1.5; E[o + 2] = (lo ? 1.9 : 2.3 - .4 * f) * 1.5; }
@@ -145,7 +149,7 @@ function arrTick(dt) { const t0 = performance.now();
   A.wasOn = A.ride;
   ARR.ms += (performance.now() - t0 - ARR.ms) * .05; }
 setTimeout(() => { const lb = document.createElement('button'); arrLook.lbl = () => lb.textContent = 'ARRIVAL LOOK ' + ARR.look; arrLook.lbl();
-  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrLook(ARR.look === 'CYANIDE' ? 'ROBITS' : 'CYANIDE'); sfxSet('ui', .5, 1.1, 1.2); });
+  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrLook(ARR.looks[(ARR.looks.indexOf(ARR.look) + 1) % ARR.looks.length]); sfxSet('ui', .5, 1.1, 1.2); });
   if (typeof perfRow === 'function') perfRow('LOOK', lb); }, 0);
 setTimeout(() => { const b = document.createElement('button'); arrSet.lbl = () => b.textContent = 'ARRIVAL PIECE ' + ARR.mode; arrSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrSet(ARR.modes[(ARR.modes.indexOf(ARR.mode) + 1) % ARR.modes.length]); sfxSet('ui', .5, 1.1, 1.2); });
