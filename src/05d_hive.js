@@ -186,7 +186,7 @@ function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
@@ -303,7 +303,7 @@ function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE
   S.beaconAt = (p, pad) => { const q = _hw.subVectors(p, c), rad = Math.hypot(q.x, q.z); if (q.y < 1.6 + pad && q.y > -pad && rad < 3.5 + pad) return S.B;
     if (S.bst === 'clear' || S.bst === 'open') return null; const d = Math.hypot(q.x, q.y - cy, q.z);
     if (S.bst === 'sealed') return d < HVC.shield + pad ? S.B : null;
-    return d < HVC.coreR + pad || (rad < .4 + pad && q.y < cy + 3.4) ? S.B : null; };
+    return d < HVC.coreR + .6 + pad || (rad < 1.7 + pad && q.y < cy + 3.4) ? S.B : null; }; /* (build 568) exposed: the crystal, the pedestal, the spindle (and the drum, above) all take the hit */
   S.beaconBlast = (p, R) => beaconBlastAt(S, p, R);
   S.onHubDead = H => { conduitLight(H, HVM.dead); hiveSegs(S); };
   S.onHubBack = H => { conduitLight(H, HVM.hot); hiveSegs(S); };
@@ -312,7 +312,9 @@ function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE
   try { const m0 = S.segs[0].material; S.segs[0].material = HVM.friend; warmObj(R); S.segs[0].material = m0; } catch (e) {} // compile everything it will show, now
   if (S.M.open) beaconOpened(S, true); else if (S.hubs.every(H => !H.alive)) { beaconFold(S, 1); S.bst = 'exposed'; S.coreHp = HIVE.coreHp; } }
 // a blast that reaches the field ripples it where it touched
-function beaconBlastAt(S, p, R) { if (S.bst !== 'sealed') return; const ctr = S.field.getWorldPosition(_hw), d = p.distanceTo(ctr); if (d < HVC.shield + R && d > HVC.shield * .5) { hiveRipple(S, p, 1.4); sfxSet('ping', .4, .9, 1.1); } }
+function beaconBlastAt(S, p, R) { if (S.bst === 'exposed') { /* (build 568, his: 'a grenade just bounces off') a blast near the opened beacon -- the crystal, the column, the drum -- hurts the core */
+    const q = _hv.subVectors(p, S.c), cy = Math.max(0, Math.min(HVC.cy, q.y)), d = Math.hypot(q.x, q.y - cy, q.z); if (d < R + 2.2) beaconHurt(S, 6, p.clone()); return; }
+  if (S.bst !== 'sealed') return; const ctr = S.field.getWorldPosition(_hw), d = p.distanceTo(ctr); if (d < HVC.shield + R && d > HVC.shield * .5) { hiveRipple(S, p, 1.4); sfxSet('ping', .4, .9, 1.1); } }
 function hiveSegs(S) { const clear = S.bst === 'open' || S.bst === 'clear'; S.hubs.forEach((H, k) => { S.segs[k].material = clear ? HVM.friend : H.alive ? HVM.hot : HVM.dead; }); }
 // the arms swing out (u 0..1) once every ring is down
 function beaconFold(S, u) { const e = u * u * (3 - 2 * u); for (const A of S.arms) A.rotation.x = e * .95; if (u >= 1) for (const R of S.rk) if (R.st !== 'folded') ringFoldNow(S, R); }
@@ -326,14 +328,14 @@ function hiveRingTick(S, R, dt) {
     if (u >= 1) { R.st = 'folded'; R.edge.material = HVM.dead; sfxSet('clang', .55, .7, .85); sfxSet('imp_metal', .5, .6, .7); shake = Math.max(shake, .18); R.ring.getWorldPosition(_hv);
       for (let q = 0; q < 16; q++) spark(_hv.clone().add(new THREE.Vector3(rand(-2.5, 2.5), 0, rand(-2.5, 2.5))), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.3, .5), rand(.25, .45), 8 + (q % 4), [2.6, 1.6, .6], { drag: 2.5 }); } } }
 function beaconHurt(S, dmg, p) { const c = S.c, q = _hv.subVectors(p, c);
-  if (q.y < 1.6 && Math.hypot(q.x, q.z) < 3.6) { for (let k = 0; k < 3; k++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), rand(.2, .35), k, [2, 1.3, .5], { drag: 3 }); sfxSet('imp_metal', .3, .8, 1); return; } // the drum rings as metal
+  if (S.bst !== 'exposed' && q.y < 1.6 && Math.hypot(q.x, q.z) < 3.6) { for (let k = 0; k < 3; k++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), rand(.2, .35), k, [2, 1.3, .5], { drag: 3 }); sfxSet('imp_metal', .3, .8, 1); return; } // the drum rings as metal
   if (S.bst === 'sealed') { // the FORCE SHIELD: it whizzes off -- sparks out along the sphere, a ping, the ring neon flashes
     const n = _hw.set(q.x, q.y - HVC.cy, q.z).normalize();
     for (let k = 0; k < 7; k++) { const t = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).cross(n).multiplyScalar(rand(3, 7)); spark(p, t.addScaledVector(n, rand(4, 9)), rand(.15, .3), rand(.2, .4), k % 4, [2.6, 2.4, 2.8], { drag: 2.5 }); }
     if (!sfxSet('ping', .4, 1.3, 1.7)) sfxSet('imp_metal', .3, 1.4, 1.6); if (Math.random() < .3) sfxSet('whoosh', .15, 1.8, 2.1); S.pingT = .12; hiveRipple(S, p); return; }
   if (S.bst !== 'exposed') return;
   for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.25, .45), rand(.3, .5), 8 + (k % 4), [.8, 2.6, 2.6], { drag: 2.5 });
-  S.gemJolt = .18; sfxSet('imp_glass', .45, .9, 1.1);
+  S.gemJolt = .18; S.coreFlash = .1; sfxSet('imp_glass', .45, .9, 1.1); sfxSet('clang', .25, 1.2, 1.4); S.gem.getWorldPosition(_hw); for (let k = 0; k < 4; k++) spark(_hw, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.2, .35), rand(.4, .7), k, [2.6, 2.6, 2.8], { drag: 3 });
   if (NET.coop && netCoopHive(S.B, dmg, p)) return; /* ONLINE CO-OP: the host's core (11_net) */
   S.coreHp -= dmg; if (S.coreHp <= 0 && S.B.alive) hubDie(S.B); }
 function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
@@ -355,6 +357,8 @@ function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
   const edgeMat = S.bst === 'open' || S.bst === 'clear' ? HVM.friend : S.pingT > 0 ? HVM.flash : S.bst === 'exposed' ? HVM.dead : HVM.hot; for (const e of S.edges) e.material = edgeMat;
   if (S.bst === 'exposed' || S.bst === 'sealed' || S.bst === 'opening') { const g = S.gem; g.rotation.y += dt * (S.bst === 'exposed' ? 2.2 : .8); S.gemJolt = Math.max(0, (S.gemJolt || 0) - dt);
     g.position.set(rand(-1, 1) * S.gemJolt * .6, HVC.cy + Math.sin(S.t * 2) * .06, rand(-1, 1) * S.gemJolt * .6); S.gemShell.scale.setScalar(1.35 + .12 * Math.sin(S.t * (S.bst === 'exposed' ? 9 : 3))); }
+  if (S.coreFlash > 0) { S.coreFlash -= dt; S.gem.material = HVM.flash; } else if (S.gem.material !== HVM.gem) S.gem.material = HVM.gem;
+  hiveCoreBar(S);
   if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 4; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-1.6, 1.6), S.c.y + 1.6, S.c.z + rand(-1.6, 1.6), 1 + k); }
   if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
 // the core goes: a FIRE EXPLOSION, the spindle and caps flung, the crystal drops to hang over the drum
@@ -451,3 +455,10 @@ function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null
   for (const b of [S.col, S.colBase]) { const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
   if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }
 function hiveNear() { let best = null, bd = 1e9; for (const S of HIVE.live) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } } return best; }
+
+// (build 568) THE CORE'S HP: a bar under the power readout while an exposed core is within 30 m -- so every hit visibly lands
+function hiveCoreBar(S) { let el = HIVE.coreEl; const show = S.bst === 'exposed' && S.c.distanceTo(player.pos) < 30;
+  if (!el) { if (!show) return; el = HIVE.coreEl = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:21;pointer-events:none;text-align:center;font:800 11px/1 system-ui,sans-serif;letter-spacing:.2em;color:#9ffcf0;text-shadow:0 0 6px #20e0c8,0 1px 2px #000';
+    el.innerHTML = 'POWER CORE<div style="margin-top:4px;width:180px;height:8px;border-radius:4px;background:rgba(0,0,0,.55);box-shadow:0 0 6px #20e0c8;overflow:hidden"><div style="height:100%;width:100%;background:linear-gradient(90deg,#ff3ab0,#36f4ff);transition:width .12s"></div></div>'; document.body.appendChild(el); }
+  if (show) HIVE.coreBarS = S; else if (HIVE.coreBarS !== S) return; else HIVE.coreBarS = null;
+  el.style.display = show ? 'block' : 'none'; if (show) el.firstElementChild.firstElementChild.style.width = Math.max(0, S.coreHp / HIVE.coreHp * 100) + '%'; }
