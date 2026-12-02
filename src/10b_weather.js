@@ -10,6 +10,7 @@
 const WXC = { mode: (() => { try { const v = localStorage.getItem('jax.weather'); return ['CLEAR', 'RAIN', 'STORM'].includes(v) ? v : 'CLEAR'; } catch (e) { return 'CLEAR'; } })(),
   box: new THREE.Vector3(34, 22, 34), drops: { RAIN: 1500, STORM: 2600 }, fall: { RAIN: 15, STORM: 21 }, wind: { RAIN: 3, STORM: 8 }, splash: 110,
   fogK: { CLEAR: 1, RAIN: .72, STORM: .58 }, fk: 1, k: 0, wet: 0, storm: 0, windA: .7, next: 4, strike: -1, t: 0 };
+const WXS = { life: .6, rate: 170, r: 8, i: 0, acc: 0 };   /* the splashes' ring buffer */
 const WXU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uB: { value: WXC.box }, uVel: { value: new THREE.Vector3(0, -15, 0) }, uNight: { value: 0 }, uK: { value: 0 },
   uP: { value: new THREE.Vector3() }, uFlash: WETU.uFlash };
 // ---- the RAIN: one instanced quad per drop
@@ -31,16 +32,19 @@ const wxRain = (() => { const N = WXC.drops.STORM, g = new THREE.InstancedBuffer
         vec3 c = mix(vec3(.62, .66, .78) * .55, neon * 1. + vec3(.1), uNight) + vec3(.7, .65, 1.) * uFlash * 1.2;   /* pale by day; at night it catches the neon */
         gl_FragColor = vec4(c * across * along * vA * uK, 1.); }` }));
   m.frustumCulled = false; m.renderOrder = 5; m.visible = false; scene.add(m); return m; })();
-// ---- the SPLASHES: little rings + a tick, popping on the floor round her
+// ---- the SPLASHES: little rings + a tick, popping on the floor round her. (build 543, his: "the rain rings follow my player") WORLD-ANCHORED: each
+// one is spawned at a world point within 8 m of her, on the floor THERE (floorBelow), and lives out its ring at that point; a ring buffer refills a
+// few per frame round wherever she is now, so nothing slides at any speed.
 const wxSplash = (() => { const N = WXC.splash, g = new THREE.InstancedBufferGeometry(), P = new THREE.PlaneGeometry(1, 1); P.rotateX(-Math.PI / 2);
   g.index = P.index; g.setAttribute('position', P.attributes.position); g.setAttribute('uv', P.attributes.uv);
   const a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = N;
+  const w = new Float32Array(N * 4).fill(-1e4); const aW = new THREE.InstancedBufferAttribute(w, 4); aW.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aW', aW);   /* world x, y, z + spawn time */
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: WXU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    vertexShader: `attribute vec4 aS; uniform float uT, uK; uniform vec3 uP; varying vec2 vU; varying float vF, vS;
-      void main() { float ph = uT * (1.4 + aS.w * 1.2) + aS.z * 9.; float cyc = floor(ph); vF = fract(ph); vS = aS.w;
-        vec2 h = fract(sin(vec2(cyc * 12.9898 + aS.x * 78.233, cyc * 39.346 + aS.y * 11.135)) * 43758.5453);
-        vec2 xz = uP.xz + (h - .5) * 16.; float s = .1 + vF * .38;
-        vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(xz.x + position.x * s, uP.y + .04, xz.y + position.z * s, 1.); }`,
+    vertexShader: `attribute vec4 aS, aW; uniform float uT, uK; uniform vec3 uP; varying vec2 vU; varying float vF, vS;
+      void main() { vF = (uT - aW.w) / ${WXS.life.toFixed(2)}; vS = aS.w; vU = uv;
+        if (vF < 0. || vF > 1.) { gl_Position = vec4(0., 0., 2., 1.); return; }   /* dead / not yet spawned: off the clip volume */
+        float s = .1 + vF * .38;
+        gl_Position = projectionMatrix * viewMatrix * vec4(aW.x + position.x * s, aW.y + .04, aW.z + position.z * s, 1.); }`,
     fragmentShader: `uniform float uNight, uK; varying vec2 vU; varying float vF, vS;
       void main() { float r = length(vU - .5) * 2.; if (r > 1.) discard;
         float ring = smoothstep(.14, .0, abs(r - .78)) * (1. - vF), tick = (1. - smoothstep(.0, .35, r)) * (1. - smoothstep(.0, .22, vF));
@@ -77,8 +81,12 @@ WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
     const fall = WXC.fall.RAIN + (WXC.fall.STORM - WXC.fall.RAIN) * WXC.storm, wind = WXC.wind.RAIN + (WXC.wind.STORM - WXC.wind.RAIN) * WXC.storm;
     WXU.uVel.value.set(Math.sin(WXC.windA) * wind, -fall, Math.cos(WXC.windA) * wind);
     wxRain.geometry.instanceCount = Math.round(WXC.drops.RAIN + (WXC.drops.STORM - WXC.drops.RAIN) * WXC.storm);
-    const P = player; let fy = P.pos.y; try { fy = GF.kind === 'flat' ? floorBelow(P.pos.x, P.pos.z, P.pos.y + .05) : P.pos.y; } catch (e) {} WXU.uP.value.set(P.pos.x, fy, P.pos.z);
-    wxSplash.visible = GF.kind === 'flat'; }
+    wxSplash.visible = GF.kind === 'flat';
+    if (wxSplash.visible) { const P = player, A = wxSplash.geometry.attributes.aW, w = A.array, N = WXC.splash; WXS.acc += WXS.rate * WXC.k * dt;   /* spawn round her NOW, keep them where they land */
+      for (let n = Math.min(Math.floor(WXS.acc), 24); n > 0; n--) { const r = WXS.r * Math.sqrt(Math.random()), t = Math.random() * 6.2832, x = P.pos.x + Math.cos(t) * r, z = P.pos.z + Math.sin(t) * r;
+        let y = NaN; try { y = floorBelow(x, z, P.pos.y + 1.5); } catch (e) {} const i = WXS.i * 4; WXS.i = (WXS.i + 1) % N;
+        if (Number.isFinite(y) && y > P.pos.y - 12) { w[i] = x; w[i + 1] = y; w[i + 2] = z; w[i + 3] = WXC.t + Math.random() * .05; } else w[i + 3] = -1e4; }
+      WXS.acc -= Math.floor(WXS.acc); if (WXS.acc > 24) WXS.acc = 0; A.needsUpdate = true; } }
   // lightning
   let fl = 0;
   if (WXC.strike >= 0) { const t = WXC.t - WXC.strike, pu = (c, w) => Math.exp(-Math.pow((t - c) / w, 2));

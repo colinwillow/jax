@@ -123,7 +123,7 @@ float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gHash(i), gHash(i + vec2(1., 0.)), f.x), mix(gHash(i + vec2(0., 1.)), gHash(i + 1.), f.x), f.y); }
 uniform float uGLod, uGFx;   /* (build 488) the ground's texture reads: an EXPLICIT mip (textureLod, from the pre-branch derivatives; every 1K paint) -- textureGrad aliased on his phone (a pixel dither in contour rings round her); GRAD = the old path, for A/B */
 vec4 gTex(sampler2D s, vec2 uv, vec2 dx, vec2 dy) { if (uGLod > .5) return textureLod(s, uv, max(.5 * log2(max(dot(dx, dx), dot(dy, dy)) * 1048576.), 0.)); return textureGrad(s, uv, dx, dy); }
-` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS + '\n  diffuseColor.rgb *= 1. - .22 * uWet;').replace('#include <roughnessmap_fragment>', WETROUGH).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
+` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS).replace('#include <roughnessmap_fragment>', WETROUGH).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
 ground.material.customProgramCacheKey = () => 'gpaint4';
 function gpaintSet(on) { GPAINT.on = on; GU.uGOn.value = on ? 1 : 0; try { localStorage.setItem('jax.gpaint', on ? '1' : '0'); } catch (e) {} if (gpaintSet.lbl) gpaintSet.lbl(); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); gpaintSet.lbl = () => b.textContent = 'GROUND PAINT ' + (GPAINT.on ? 'ON' : 'OFF'); gpaintSet.lbl();
@@ -281,7 +281,15 @@ const gritFS = (qx, qy, lanes) => `
 `;
 const GRITROUGH = '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + .28 - aWear * .3 - aOil * .35 + aCrk * .15, .18, 1.);\n  roughnessFactor = mix(roughnessFactor, .14, uWet * .8); diffuseColor.rgb *= 1. - .18 * uWet;';
 // (weather) WET: rain drops the roughness toward a slick (the env + the neon reflect), a touch darker; WETU.uWet eases in / dries off (10b)
-const WETROUGH = '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .2, uWet * .75);';
+// (build 543, his 538: "why is the ground so reflective, shouldn't it be rough?") the open ground's roughness is NOISY at three scales (concrete
+// blotches, dirt grain, pitting -- procedural, no samplers) so the sun breaks into a scattered sheen; WET only slicks the low PUDDLE patches, the rest
+// stays >= .55 and just darkens. (Was: the whole surface pulled to ~.37 = a mirror pool of sun under her.)
+const WETROUGH = `#include <roughnessmap_fragment>
+  { vec2 q = vGW; float blot = gNoise(q * .33), grain = gNoise(q * 2.7), pit = gNoise(q * 6.3 + 1.7);
+    roughnessFactor = clamp(.72 + .2 * blot + .1 * grain + .1 * smoothstep(.62, .8, pit), .6, 1.);   /* dry: rough, never smooth (avg ~.86) */
+    float pud = smoothstep(.6, .74, gNoise(q * .085 + 3.1) * .7 + gNoise(q * .31 + 9.7) * .3) * (.75 + .25 * grain);   /* puddles in the low patches (~15-20 %) */
+    roughnessFactor = mix(roughnessFactor, mix(max(.55, roughnessFactor - .25), .16 + .12 * grain, pud), uWet);
+    diffuseColor.rgb *= 1. - uWet * (.22 + .3 * pud); }`;
 const STREETM = {};
 function gritFlat(m) { m.onBeforeCompile = sh => { sh.uniforms.uWet = WETU.uWet; sh.vertexShader = 'varying vec2 vAW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vAW = (modelMatrix * vec4(transformed, 1.)).xz;');
   sh.fragmentShader = 'varying vec2 vAW;\n' + GRITH + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vAW.x', 'vAW.y', 0)).replace('#include <roughnessmap_fragment>', GRITROUGH); };
