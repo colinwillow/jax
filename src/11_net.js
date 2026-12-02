@@ -64,7 +64,7 @@ function netEvent(P, m) { const e = m.e;
   if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } if (netIsHost()) netCoopSync(m.id); return; }
   if (e === 'pg') { netEv('po', { to: m.id, t: m.t }); if (m.jt != null) { P.jt = m.jt; P.cr = m.cr; } return; }
   if (e === 'po') { const r = performance.now() - m.t; NET.ping = NET.ping ? Math.round(NET.ping * .6 + r * .4) : Math.round(r); return; }
-  if (e === 'sh') { netLater(() => netGhostShot(P, m)); return; }
+  if (e === 'sh') { netLater(() => { netGhostShot(P, m); mapPing({ x: m.a[0], z: m.a[2] }, mapPeerCol(P.id)); }); return; }
   if (e === 'bm') { netLater(() => netBoomFx(m)); return; }
   if (typeof netEvent2 === 'function') netEvent2(P, m); }
 function netDrop(id) { const P = NET.peers[id]; if (!P) return; if (P.model) scene.remove(P.model); if (P.tag) scene.remove(P.tag); for (const g of P.ghosts.values()) scene.remove(g); delete NET.peers[id]; }
@@ -91,7 +91,7 @@ function netSendPose() { if (!model) return;
     a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], ...netShieldOut(), P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
   NET.kicks.length = 0; }
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
-function netShot(from, dir, GN) { if (!NET.on || NET.myId == null || NET.replay) return; let g = 'pistol'; for (const k in GUNS) if (GUNS[k] === GN) g = k;
+function netShot(from, dir, GN) { mapPing(from, from.distanceTo(player.pos) < 2.5 ? MAP.col.me : MAP.col.ping); if (!NET.on || NET.myId == null || NET.replay) return; let g = 'pistol'; for (const k in GUNS) if (GUNS[k] === GN) g = k;
   netEv('sh', { a: [r4(from.x), r4(from.y), r4(from.z)], d: [r4(dir.x), r4(dir.y), r4(dir.z)], g }); }
 function netBoom(p, R, w, s) { if (!NET.on || NET.myId == null || NET.replay) return; netEv('bm', { p: [r4(p.x), r4(p.y), r4(p.z)], R, w, s }); if (NET.vs) netBlastHit(p, R); }
 function netKick(k) { if (!NET.on || NET.myId == null || NET.replay || selecting) return; if (NET.kicks.length < 24) NET.kicks.push(k.map(v => typeof v === 'number' ? r4(v) : v)); }
@@ -167,7 +167,7 @@ function netDraw(dt, now) { const rt = now - NET.delay * 1000;
     if (P.head) { M.updateMatrixWorld(true); P.head.getWorldPosition(P.tag.position); P.tag.position.y += .5; } else P.tag.position.copy(M.position).y += 2.1; } }
 
 // ---- THE LOOP (10_update, after the rockets)
-function netStep(dt) { if (NET.koHid && !player.down) netKoShow(); netBotShields(dt); if (NET.urlQuick && model) { const mo = NET.urlQuick; NET.urlQuick = ''; netQuick(mo); } netQmStep(); if (!NET.on && NET.autoRoom && model) { if (NET.urlMode) netMode(NET.urlMode, false); netJoin(NET.autoRoom, 0); NET.autoRoom = ''; }
+function netStep(dt) { try { mapStep(dt); } catch (e) { MAP.err = String(e && e.message || e); } if (NET.koHid && !player.down) netKoShow(); netBotShields(dt); if (NET.urlQuick && model) { const mo = NET.urlQuick; NET.urlQuick = ''; netQuick(mo); } netQmStep(); if (!NET.on && NET.autoRoom && model) { if (NET.urlMode) netMode(NET.urlMode, false); netJoin(NET.autoRoom, 0); NET.autoRoom = ''; }
   netGhostTick(dt); const now = performance.now(); if (now - (NET.chipT || 0) > 250) { NET.chipT = now; netChip(); }
   if (!NET.on) return; if (now - NET.rxT > 1000) { NET.rx = NET.rxN; NET.rxN = 0; NET.rxT = now; }
   if (NET.myId != null && !selecting && model && now - NET.sendT >= 1000 / NET.hz) { NET.sendT = now; netSendPose(); }

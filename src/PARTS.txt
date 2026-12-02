@@ -29,5 +29,6 @@
 10_update
 10b_weather
 11_net
+11b_map
 12_bots
 12b_hitfx
