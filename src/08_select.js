@@ -13,7 +13,7 @@ for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById
 // (build 364) START on the title opens the PLAY menu (MM, below); a scripted press (JAX.play(), the test tools) still goes straight in
 document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted || e.mmShot) mmOpen('main'); else selGo(); });
 function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
-  if (!model || !selecting) return; mmClose(true); if (model) model.position.set(0, 0, 0); /* (build 411) the title's feet-on-the-pad lift is the stage's alone */
+  if (!model || !selecting) return; mmClose(true); if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); } /* (build 411) the title's feet-on-the-pad lift is the stage's alone; (493) so is its per-hero scale */
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
@@ -95,7 +95,7 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (selecting && TAIM.up)); /* (build 436) on the title she raises it at the cursor (466: a held flag, no flicker) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || selecting); /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
   const holdUp = !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
@@ -378,16 +378,18 @@ function mmNav(a) {
 // need to look like they're actually STANDING on it"). Every frame on the title her SOLE -- the lowest foot / toe bone, less that hero's sole depth
 // under it -- is put on the stage floor (selRoot's y), whatever the hero, the clip or the rest offsets do. The sole depth is measured ONCE per hero
 // from the posed skinned mesh itself (three r180 skins every vertex for the box), so a hero whose bones and mesh disagree still lands right.
-const SELG = { k: {}, bones: {}, y: 0, at: '' };
+const SELG = { k: {}, bones: {}, y: 0, at: '', s: {}, hipRef: .97 }; // (build 493) s: each hero's title scale -- hips SELG.hipRef m over her soles (CYANIDE stood ~7% taller than the others)
 function selGround() { if (!model || !selecting) return; const id = charId; let L = SELG.bones[id];
   if (!L) { L = SELG.bones[id] = []; model.traverse(o => { if (o.isBone && /foot|toe/i.test(o.name)) L.push(o); }); }
-  if (SELG.at !== id) { SELG.at = id; model.position.set(0, 0, 0); SELG.y = null; }
-  const y0 = model.position.y; model.position.y = 0; model.updateMatrixWorld(true);
+  if (SELG.at !== id) { if (SELG.prevModel && SELG.prevModel !== model) SELG.prevModel.scale.setScalar(1); SELG.prevModel = model; SELG.at = id; model.position.set(0, 0, 0); SELG.y = null; }
+  const sc = SELG.s[id] || 1; model.scale.setScalar(sc); const y0 = model.position.y; model.position.y = 0; model.updateMatrixWorld(true);
   let mb = Infinity; const v = new THREE.Vector3(); for (const b of L) mb = Math.min(mb, b.getWorldPosition(v).y);
   if (SELG.k[id] == null) { let mg = Infinity; const bx = new THREE.Box3(); // the posed mesh's lowest point, once
     model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } });
     SELG.k[id] = isFinite(mb) && isFinite(mg) ? mb - mg : 0; }
-  const floor = selRoot.getWorldPosition(v).y, sole = isFinite(mb) ? mb - SELG.k[id] : floor, want = floor - sole;
+  const floor = selRoot.getWorldPosition(v).y, sole = isFinite(mb) ? mb - SELG.k[id] * sc : floor, want = floor - sole;
+  if (!SELG.s[id] && isFinite(mb)) { let hip = null; model.traverse(o => { if (!hip && o.isBone && /hips$/i.test(o.name)) hip = o; }); // once per hero, at scale 1: her hips over her soles -> her title scale
+    if (hip) SELG.s[id] = clamp(SELG.hipRef / Math.max(.3, hip.getWorldPosition(new THREE.Vector3()).y - sole), .85, 1.15); }
   if (!SELG.shadow) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
     gr.addColorStop(0, 'rgba(8,0,16,.85)'); gr.addColorStop(.55, 'rgba(8,0,16,.4)'); gr.addColorStop(1, 'rgba(8,0,16,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; // (build 419) a soft CONTACT SHADOW on the floor under her feet: flat, so it foreshortens with the deck
@@ -522,6 +524,11 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELW[k] = Math.round(clamp(SELW[k] + d * st, lo, hi) * 100) / 100; save(); show(); }); r.appendChild(b); }
     r.insertBefore(t, r.firstChild); row.insertBefore(r, row.firstChild); } }, 0);
 { const d0 = SELG.dbg; SELG.dbg = () => { const o = d0(); const f = selRoot.getWorldPosition(new THREE.Vector3()); let hip = null; model && model.traverse(b => { if (!hip && b.isBone && /hips$/i.test(b.name)) hip = b; });
+  { const bx = new THREE.Box3(); model.updateMatrixWorld(true); model.traverse(m => { if (m.isSkinnedMesh) { m.computeBoundingBox(); bx.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
+    let head = null, sp = null; model.traverse(b => { if (b.isBone && !head && /head$/i.test(b.name)) head = b; if (b.isBone && !sp && /spine2$|spine1$/i.test(b.name)) sp = b; });
+    const hv = head ? head.getWorldPosition(new THREE.Vector3()) : null, hd = head ? new THREE.Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion())) : null;
+    o.char = charId; o.meshTop = +(bx.max.y - f.y).toFixed(2); o.meshMinY = +(bx.min.y - f.y).toFixed(2); o.scale = model.scale.toArray().map(v => +v.toFixed(3)); o.modelY = +model.position.y.toFixed(3);
+    o.headY = hv ? +(hv.y - f.y).toFixed(2) : null; o.headFwdY = hd ? +hd.y.toFixed(2) : null; o.headFwdZ = hd ? +hd.z.toFixed(2) : null; }
   o.eyeOverFloor = +(camera.position.y - f.y).toFixed(2); o.hipsOverFloor = hip ? +(hip.getWorldPosition(new THREE.Vector3()).y - f.y).toFixed(2) : null; o.lookUpDeg = +(Math.asin(camera.getWorldDirection(new THREE.Vector3()).y) * 57.3).toFixed(1); return o; }; }
 
 // ---------------------------------------------------------------- THE PERF PANEL IN SECTIONS (build 488, his: "clean up the debug menu: put things inside menus ... sometimes I
