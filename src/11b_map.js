@@ -73,10 +73,44 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Rp = S / 2,
     g.beginPath(); g.moveTo(Rp + X * 6, Rp + Y * 6); g.lineTo(Rp - X * 4 - Y * 4, Rp - Y * 4 + X * 4); g.lineTo(Rp - X * 2, Rp - Y * 2); g.lineTo(Rp - X * 4 + Y * 4, Rp - Y * 4 - X * 4); g.closePath();
     g.fillStyle = NET.on && NET.match && NET.match.teams ? netTeamCol(NET.myId) : MAP.col.me; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke(); }
   g.restore(); g.beginPath(); g.arc(Rp, Rp, Rp - 1, 0, 6.2832); g.lineWidth = 1.2; g.strokeStyle = MAP.col.rim; g.stroke(); }
+
+// ---------------------------------------------------------------- WAYPOINT BEACONS (his, after the map: "a partner marker in the world: a tall thin
+// light beam over the partner, plus an edge-of-screen arrow when they're off-screen, with the distance. Tasteful: no glow balls"). For every
+// partner -- co-op: every other player; team modes: your team-mates; FFA / 1v1: nobody: a hair-thin beam rising from them in their colour, brightest
+// at the body and fading out ~30 m up, fading away entirely when they are close (< BEACON.near m) so it never sits in a fight. Off-screen (or
+// behind you): a small chevron on the screen's edge pointing at them, with the distance. Perf panel ONLINE: BEACONS ON / OFF (jax.beacons).
+const BEACON = { on: (() => { try { return localStorage.getItem('jax.beacons') !== '0'; } catch (e) { return true; } })(),
+  h: 32, r: .07, near: 7, far: 16, edge: 26, L: new Map(), geo: null, v: new THREE.Vector3() };
+function beaconMake(col) { if (!BEACON.geo) { BEACON.geo = new THREE.CylinderGeometry(BEACON.r, BEACON.r * .4, BEACON.h, 6, 1, true); BEACON.geo.translate(0, BEACON.h / 2, 0); }
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { col: { value: new THREE.Color(col) }, a: { value: 0 } },
+    vertexShader: 'varying float vy; void main(){ vy = position.y / ' + BEACON.h.toFixed(1) + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 col; uniform float a; varying float vy; void main(){ float f = (1.0 - smoothstep(0.0, 1.0, vy)) * smoothstep(0.0, 0.04, vy); gl_FragColor = vec4(col * f * a, 1.0); }' });
+  const m = new THREE.Mesh(BEACON.geo, mat); m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
+  const el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;font:800 10px/1 ui-monospace,monospace;text-align:center;text-shadow:0 0 3px #000,0 0 2px #000;';
+  el.innerHTML = '<div style="width:0;height:0;margin:0 auto 2px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid currentColor;filter:drop-shadow(0 0 2px rgba(0,0,0,.9))"></div><span></span>';
+  document.body.appendChild(el); return { m, el, ar: el.firstChild, tx: el.lastChild, col }; }
+function beaconDrop(id) { const B = BEACON.L.get(id); if (!B) return; scene.remove(B.m); B.m.material.dispose(); B.el.remove(); BEACON.L.delete(id); }
+function beaconWho(id) { if (String(id).includes(':b')) return false; return NET.vs ? netMate(id) : true; }
+function beaconStep() { const live = new Set();
+  if (BEACON.on && NET.on && model && !selecting) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model || Q.down || Q.dn || !beaconWho(id)) continue;
+    const col = netTeamCol(id); let B = BEACON.L.get(id); if (B && B.col !== col) { beaconDrop(id); B = null; } if (!B) { B = beaconMake(col); BEACON.L.set(id, B); }
+    live.add(id); const M = Q.model.position, d = Math.hypot(M.x - player.pos.x, M.y - player.pos.y, M.z - player.pos.z);
+    B.m.position.set(M.x, M.y + 1.9, M.z); B.m.visible = Q.model.visible; B.m.material.uniforms.a.value = clamp((d - BEACON.near) / (BEACON.far - BEACON.near), 0, 1) * .85;
+    // the edge arrow: only when off-screen
+    const v = BEACON.v.set(M.x, M.y + 1.1, M.z).project(camera), behind = v.z > 1, W = innerWidth, H = innerHeight;
+    if (!behind && Math.abs(v.x) < .96 && Math.abs(v.y) < .92) { B.el.style.display = 'none'; continue; }
+    let x = v.x, y = v.y; if (behind) { x = -x; y = -y; } const L = Math.hypot(x, y) || 1; x /= L; y /= L;
+    const ex = W / 2 - BEACON.edge, ey = H / 2 - BEACON.edge - 10, k = Math.min(Math.abs(x) > 1e-4 ? ex / Math.abs(x) : 1e9, Math.abs(y) > 1e-4 ? ey / Math.abs(y) : 1e9);
+    const px = W / 2 + x * k, py = H / 2 - y * k, ang = Math.atan2(x, y);
+    B.el.style.display = 'block'; B.el.style.color = col; B.el.style.transform = 'translate(' + Math.round(px - 14) + 'px,' + Math.round(py - 12) + 'px)'; B.el.style.width = '28px';
+    B.ar.style.transform = 'rotate(' + ang.toFixed(3) + 'rad)'; B.tx.textContent = Math.round(d) + 'm'; }
+  for (const id of [...BEACON.L.keys()]) if (!live.has(id)) beaconDrop(id); }
 // perf panel ONLINE: the two switches
 { const b = document.createElement('button'), lb = () => b.textContent = 'ONLINE MINIMAP ' + (MAP.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.on = !MAP.on; try { localStorage.setItem('jax.minimap', MAP.on ? '1' : '0'); } catch (er) {} lb(); if (!MAP.on && MAP.el) MAP.el.style.display = 'none'; });
   const b2 = document.createElement('button'), lb2 = () => b2.textContent = 'ONLINE MINIMAP ENEMIES ' + (MAP.en ? 'ON' : 'OFF'); lb2();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.en = !MAP.en; try { localStorage.setItem('jax.minimapen', MAP.en ? '1' : '0'); } catch (er) {} lb2(); });
-  perfRow('ONLINE', b); perfRow('ONLINE', b2); }
-if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw });
+  const b3 = document.createElement('button'), lb3 = () => b3.textContent = 'ONLINE BEACONS ' + (BEACON.on ? 'ON' : 'OFF'); lb3();
+  b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BEACON.on = !BEACON.on; try { localStorage.setItem('jax.beacons', BEACON.on ? '1' : '0'); } catch (er) {} lb3(); });
+  perfRow('ONLINE', b); perfRow('ONLINE', b2); perfRow('ONLINE', b3); }
+if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON });
