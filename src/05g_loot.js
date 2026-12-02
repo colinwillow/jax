@@ -300,6 +300,10 @@ function lootDrop(type, p, sub = null, u = Math.random()) {
   drops.push({ m, type, sub, v: new THREE.Vector3(Math.sin(a) * sp, rand(5, 7.5), Math.cos(a) * sp), t: 0, rest: false, spin: rand(3, 6) * (Math.random() < .5 ? -1 : 1), floor: 0, pull: false });
   const D = drops[drops.length - 1]; if (type === 'power') { rimPatchAll(m.userData.body); D.rim = m.userData.body.userData.rim; } /* (build 403) the gold rim near her */
   return D; }
+// (build 518) a BLAST tosses the drops in reach (explode, 03): away + up, then they fall and settle like any drop -- never parked in the air
+function lootBlast(p, R) { const r2 = (R * 1.7) * (R * 1.7);
+  for (const D of drops) { if (D.pull) continue; const m = D.m, dx = m.position.x - p.x, dy = m.position.y - p.y, dz = m.position.z - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue;
+    const d = Math.sqrt(d2) || .01, k = (1 - d / (R * 1.7)) * (D.type === 'weapon' ? 5 : 7); D.rest = false; D.v.set(dx / d * k, 3 + k * .8, dz / d * k); D.spin = (D.spin || 4) * 1.5; } }
 function lootFloor(x, y, z) { let f = groundUnder(x, z, y + .2);
   const i = Math.floor(x / CELL), k = Math.floor(z / CELL); for (let j = Math.floor((y + .1) / CELL); j >= Math.max(0, Math.floor(f / CELL)); j--) if (cells.has(key(i, j, k))) { f = Math.max(f, (j + 1) * CELL); break; }
   return f; }
@@ -343,7 +347,11 @@ function lootTick(dt) {
       if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && D.type === 'weapon') { gunCatch(D); continue; } if (PFL.on && D.type === 'power') { pickFlyDrop(D); continue; } lootTake(D); scene.remove(m); continue; } }
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
       if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
-    else m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
+    else { m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
+      /* (build 518, his: "guns shouldn't be floating in the air"): a resting drop RE-CHECKS what holds it (~4x a second, staggered): its crate / block /
+         deck broken or the building rebuilt under it -> it falls again (and bounces + settles); something built up under it -> it rides up */
+      if ((D.chk = (D.chk ?? i * .037) - dt) <= 0) { D.chk = .25; const f = lootFloor(m.position.x, D.floor + .05, m.position.z) + .25;
+        if (f < D.floor - .04) { D.rest = false; D.v.set(0, 0, 0); m.position.y = D.floor; } else if (f > D.floor + .04) D.floor = f; } }
     if (D.rim && D.type === 'power') D.rim.uRim.value = d < LOOT.magnet + 1.5 ? .6 + .3 * Math.sin(clock * 7) : .12; /* (build 403) gold as she nears it */
     const B = m.userData.body; B.rotation.y += D.spin * dt; if (!D.rest && !D.pull) B.rotation.x += D.spin * .6 * dt; else B.rotation.x = damp(B.rotation.x, 0, 6, dt);
     if (D.t > LOOT.life && !wg) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
@@ -514,6 +522,7 @@ function worldGunModel(g) { /* a copy of the real gun at its in-hand world size 
   const src = g === 'pistol' || g === 'dual' ? pistol : g === 'rpg' || g === 'homing' ? launcher : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
   const s = new THREE.Vector3(); src.getWorldScale(s); const c = src.clone(true); c.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.blending === THREE.AdditiveBlending) o.visible = false; }); /* no muzzle flash */
   c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.copy(s); const w = new THREE.Group(); w.add(c);
+  { w.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(c), sz = bx.getSize(new THREE.Vector3()); if (sz.y > Math.max(sz.x, sz.z) * 1.2) c.rotation.z = Math.PI / 2; } /* (build 518) a gun always LIES on the ground: if its long axis came out vertical, lay it down */
   if (g === 'dual') { /* (build 402, his: "the dual pistols on the ground look like a RIFLE ... end to end, face to butt") TWO pistols SIDE BY SIDE: find the gun's
        long (barrel) axis from its own geometry box, set the pair apart across it (~10 cm), barrels the same way, fanned a little, one a touch ahead */
     w.updateMatrixWorld(true); const b0 = new THREE.Box3(), tb = new THREE.Box3(); c.traverse(o => { if (o.isMesh && o.visible && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b0.union(tb); } });
