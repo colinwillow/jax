@@ -480,13 +480,13 @@ function stickTo(G, p, v, hit) { // p: the last free point. The normal = away fr
   if (G.m.userData.core) G.m.quaternion.setFromUnitVectors(_stP.set(0, 1, 0), G.stuck.n); /* sat flush: its up out of the surface */
   if (!G.drop && !G.kind) G.fuse = STICK.fuse; else if (G.kind && G.kind !== 'bomblet') G.fuse = Math.max(G.fuse, .5);
   sfxClink(); if (hit && hit.G && hit.G.vel) hit.G.vel.addScaledVector(v, .05); /* a jolt as it lands on one */ }
-function stickTick(G, dt) { const U = G.m.userData, S = G.stuck; if (!U.core) return;
-  for (const r of U.rings) { r.rotation.x += r.userData.w.x * dt; r.rotation.y += r.userData.w.y * dt; r.rotation.z += r.userData.w.z * dt; }
+function stickTick(G, dt) { const U = G.m.userData, S = G.stuck; if (!U.core || !U.coreM) return; /* (his 600 frame error: 'r of U.rings' undefined froze the world -- a core without rings) */
+  for (const r of (U.rings || [])) { r.rotation.x += r.userData.w.x * dt; r.rotation.y += r.userData.w.y * dt; r.rotation.z += r.userData.w.z * dt; }
   if (!S) { U.coreM.color.setHex(STICK.cols[0]).multiplyScalar(1.2 + .3 * Math.sin(clock * 20)); return; }
   S.t += dt; let k = -1; for (let i = 0; i < 3; i++) if (S.t >= STICK.at[i]) k = i;
   if (k !== S.k && k >= 0) { S.k = k; S.fl = STICK.flash; sfxSet('ui', .5 + k * .12, STICK.beep[k], STICK.beep[k] * 1.03); for (let q = 0; q < 6; q++) puff(G.m.position.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5)).addScaledVector(S.n, 1.6), .28, .05, .01, facH(0xffffff), STICK.cols[k], true, 1, 3); }
   S.fl = Math.max(0, (S.fl || 0) - dt); const f = S.fl / STICK.flash, c = STICK.cols[Math.max(0, S.k)];
-  U.coreM.color.setHex(c).multiplyScalar(1 + 5 * f * f); U.core.scale.setScalar(1 + .9 * f); for (const r of U.rings) { r.material.color.setHex(c).multiplyScalar(1.2 + 2 * f); r.scale.setScalar(r.scale.x); } }
+  U.coreM.color.setHex(c).multiplyScalar(1 + 5 * f * f); U.core.scale.setScalar(1 + .9 * f); for (const r of (U.rings || [])) { r.material.color.setHex(c).multiplyScalar(1.2 + 2 * f); r.scale.setScalar(r.scale.x); } }
 function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in a gravity frame -- p is world, v in that frame; it flies + bounces there
   let m, led = null;
   if (kind && kind !== 'bomblet') { m = makeOrb(kind); m.scale.setScalar(.55); } // a POWER ORB flies as itself
