@@ -463,7 +463,7 @@ const JFB = { fps: 22, cols: 8, rows: 4, boot: null, pack: null, w: { boot: .3, 
      and back DOWN (row 3 -> row 4), so in ART the frame IS the THRUST: frame round(t * 15) (or its mirror 31 - f on the way-down rows), flickering
      a frame either side at JFB.fps. Alpha-blended (premultiplied), not additive: his dark violet smoke has to read dark. BURST = his 4 x 4 ignition
      sheet, one-shot at 30 fps on every boot kick (jump / double / dash / catch) and when the jetpack lights. Both on the panel: LOOK > JET ART / JET BURST */
-  art: true, burstOn: true, la: { boot: .62, pack: 1.05 }, wa: { boot: .45, pack: .65 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: 1.1 } };
+  art: true, burstOn: true, la: { boot: .42, pack: 1.05 }, wa: { boot: .3, pack: .65 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: 1.1 } };
 try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (localStorage.getItem('jax.jetburst') === '0') JFB.burstOn = false; } catch (e) {}
 { const tl = new THREE.TextureLoader();
   const mk = (name, n, cols = 8, rows = 4, alpha = false) => { const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
@@ -500,6 +500,18 @@ function jfbPut(S, p, d, len, wid, k, frame) { if (S.i >= S.n || len < .01) retu
   _jfM.makeBasis(_jfS.multiplyScalar(wid), _jfY.multiplyScalar(len), _jfN).setPosition(p); S.m.setMatrixAt(i, _jfM);
   S.fr.array[i] = frame !== undefined ? frame : (S.start[i] + clock * JFB.fps) % (JFB.cols * JFB.rows); S.kk.array[i] = k; }
 const _jfP = new THREE.Vector3(), _jfD = new THREE.Vector3();
+/* (build 641, his: "the jet sprite needs to be SMALLER and LOWER, like a cylinder on the bottom of the foot with the jet a little below it -- not out of the
+   centre of the foot -- and ANGLED: it should rotate with the foot when she kicks in the air"): each foot learns, while she stands still on the ground, its
+   own SOLE DOWN in the foot bone's frame (world down taken into the bone) and its ankle height; in the air the jet leaves the middle of the SOLE (ankle ->
+   toe, a third along, down by the ankle height + a little) and points along that sole-down turned with the bone -- so a kick tilts the jet with the foot */
+const _jsQ = new THREE.Quaternion(), _jsT = new THREE.Vector3(), _jsA = new THREE.Vector3();
+function jfbSole(f, down) { const P = player, u = f.userData;
+  if (!u.toe) u.toe = f.children.find(c => c.isBone) || null;
+  f.getWorldPosition(_jsA); f.getWorldQuaternion(_jsQ);
+  if (P.grounded && Math.hypot(P.vel.x, P.vel.z) < .4) { const ld = down.clone().applyQuaternion(_jsQ.clone().invert()); u.solD = u.solD ? u.solD.lerp(ld, .2).normalize() : ld; u.ankH = clamp(_jsA.clone().sub(P.pos).dot(down.clone().negate()), .03, .16); }
+  const d = u.solD ? u.solD.clone().applyQuaternion(_jsQ).normalize() : down.clone(), p = _jsA.clone();
+  if (u.toe) { u.toe.getWorldPosition(_jsT); p.lerp(_jsT, .35); }
+  p.addScaledVector(d, (u.ankH ?? .08) + .03); return { p, d }; }
 function jfbTick(dt) { const P = player, rec = RECS[charId], art = JFB.art, B = art ? JFB.boot2 : JFB.boot, K = art ? JFB.pack2 : JFB.pack, U = JFB.burst;
   for (const S of [JFB.boot, JFB.pack, JFB.boot2, JFB.pack2, U]) S.i = 0;
   const bdK = P.bd ? 1 - P.bd.t / BOOST.T : 0; /* (build 552) the ground BOOT DASH lights the boot jets too */
@@ -507,7 +519,7 @@ function jfbTick(dt) { const P = player, rec = RECS[charId], art = JFB.art, B = 
   const jetNow = !!(JETPK.root && JETPK.root.visible && JET.on), lit = jetNow && !JFB.jet0; JFB.jet0 = jetNow;
   if (rec && rec.feetB && !selecting && (!P.grounded || bdK > 0 || kicked)) { const dash = Math.max(P.jd && P.jd.t < JD.T ? 1 - P.jd.t / JD.T : 0, bdK), kick = Math.max(0, kickNow) / .35, hov = P.hoverK || 0;
     const k = Math.max(hov, kick, dash); if (k > .04) { const down = gravVis(_jfD.set(0, -1, 0)).clone();
-      for (const f of rec.feetB) { f.getWorldPosition(_jfP); _jfP.addScaledVector(down, .05); const d = down.clone(); if (dash > 0) { const J = P.bd || P.jd; d.addScaledVector(new THREE.Vector3(-J.x, 0, -J.z), 1.4 * dash).normalize(); }
+      for (const f of rec.feetB) { const sole = jfbSole(f, down); _jfP.copy(sole.p); const d = sole.d.clone(); if (dash > 0) { const J = P.bd || P.jd; d.addScaledVector(new THREE.Vector3(-J.x, 0, -J.z), 1.4 * dash).normalize(); }
         const fl = .82 + .25 * Math.random();
         if (art) { const t = Math.min(1, .22 + .38 * hov + .7 * kick + .9 * dash); jfbPut(B, _jfP, d, JFB.la.boot * (1 + .35 * dash) * (.94 + .12 * fl), JFB.wa.boot, Math.min(1.15, .55 + .6 * k), jfbFrame(B, B.i, t)); }
         else { const len = JFB.l.boot * (.55 + .45 * hov + .5 * kick + 1.3 * dash) * fl; jfbPut(B, _jfP, d, len, JFB.w.boot * (1 + .5 * dash) * (.9 + .2 * fl), Math.min(1.2, .5 + .7 * k)); } } } }
