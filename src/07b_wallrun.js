@@ -387,6 +387,24 @@ function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.afli
 // boot-jet flipbook burst (05g)
 const JD = { dist: 3.4, T: .32, max: 3, cd: .35, lean: .3, leanRate: 14, mode: 'DASH' };
 try { const v = localStorage.getItem('jax.airdodge3'); if (v === 'FLIP' || v === 'DASH' || v === 'AUTO') JD.mode = v; } catch (e) {}
+// (build 497, his: "the in-air left stick swipe -- I like when you're shooting she stays as though she's doing a STRAFE ... that's exactly how I want it to
+// operate ... even if you're not shooting ... Right now it turns the player, but I don't think it should"): AIR DODGE FACING. STRAFE (default): in the
+// air an air flip / side flip / jet dash never turns her -- through it, and while floating (held-jump hover), her facing holds (the aim, or her
+// heading); the move goes the swipe's way against that facing (flipStart / the evade / the dash already work in her frame). A swipe's own frames do not
+// turn her either: in the air the stick only turns her once it has been held one way for AIRFACE.hold s (a flick is gone well inside that), so ordinary
+// air steering still turns her. TURN: the old turn-to-the-stick. The ground (rolls, running) is untouched. Perf panel PLAYER & MOVES.
+const AIRFACE = { mode: 'STRAFE', hold: .2 };
+try { if (localStorage.getItem('jax.airface') === 'TURN') AIRFACE.mode = 'TURN'; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'); const lbl = () => b.textContent = 'AIR DODGE FACING ' + AIRFACE.mode; lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRFACE.mode = AIRFACE.mode === 'STRAFE' ? 'TURN' : 'STRAFE'; try { localStorage.setItem('jax.airface', AIRFACE.mode); } catch (er) {} lbl(); });
+  perfRow('PLAYER & MOVES', b); }, 0);
+// may the stick turn her this frame? (10's facing; called once per frame before it)
+function airTurnOK(P, wish, dt) {
+  if (P.grounded || P.wr || AIRFACE.mode === 'TURN') { P.airStickT = 0; P.airStickA = null; return true; }
+  if (wish.lengthSq() < .01) { P.airStickT = 0; P.airStickA = null; }
+  else { const a = Math.atan2(wish.x, wish.z); if (P.airStickA == null || Math.abs(Math.atan2(Math.sin(a - P.airStickA), Math.cos(a - P.airStickA))) > 1) { P.airStickT = 0; P.airStickA = a; } /* a new direction: a swipe, not a hold */
+    P.airStickT += dt; }
+  return !P.aflip && !P.jd && !P.hoverOn && P.airStickT > AIRFACE.hold; }
 function jdTry(P) {
   if (JD.mode === 'FLIP' || P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
   const d = new THREE.Vector3(), r = input.rollDir;
