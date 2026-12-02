@@ -13,7 +13,7 @@ for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById
 // (build 364) START on the title opens the PLAY menu (MM, below); a scripted press (JAX.play(), the test tools) still goes straight in
 document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted || e.mmShot) mmOpen('main'); else selGo(); });
 function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
-  if (!model || !selecting) return; mmClose(true); if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); const L = SELG.legs[charId]; if (L && L.set && L.hips.position.equals(L.set)) L.hips.position.copy(L.was); if (L) L.set = null; } /* (build 411) the title's feet-on-the-pad lift is the stage's alone; (493) so is its per-hero scale */
+  if (!model || !selecting) return; mmClose(true); if (model) { model.visible = true; model.position.set(0, 0, 0); model.scale.setScalar(1); const L = SELG.legs[charId]; if (L && L.set && L.hips.position.equals(L.set)) L.hips.position.copy(L.was); if (L) L.set = null; } /* (build 411) the title's feet-on-the-pad lift is the stage's alone; (493) so is its per-hero scale */
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
@@ -393,7 +393,7 @@ function legIK(up, kn, ft, drop) { const K = _lk; up.getWorldPosition(K.h); kn.g
   // 2) the hip: swing the leg so the ankle lands on the target
   ft.getWorldPosition(K.a); const q = new THREE.Quaternion().setFromUnitVectors(K.u.subVectors(K.a, K.h).normalize(), K.w.subVectors(K.t, K.h).normalize());
   up.getWorldQuaternion(K.q); setWorldQ(up, q.multiply(K.q)); setWorldQ(ft, K.fq); } // the foot keeps its angle
-function plantFeet() { const L = SELG.legs[charId] || (SELG.legs[charId] = (() => { const by = {}; let hips = null; model.traverse(o => { if (o.isBone) { if (!hips && /Hips$/.test(o.name)) hips = o; const m = o.name.match(/(Left|Right)(UpLeg|Leg|Foot|ToeBase)$/); if (m) (by[m[1]] = by[m[1]] || {})[m[2]] = o; } });
+function plantFeet() { if (tartActive()) return; /* (532) her painting stands in for her */ const L = SELG.legs[charId] || (SELG.legs[charId] = (() => { const by = {}; let hips = null; model.traverse(o => { if (o.isBone) { if (!hips && /Hips$/.test(o.name)) hips = o; const m = o.name.match(/(Left|Right)(UpLeg|Leg|Foot|ToeBase)$/); if (m) (by[m[1]] = by[m[1]] || {})[m[2]] = o; } });
     const g = ['Left', 'Right'].map(s => by[s]).filter(g => g && g.UpLeg && g.Leg && g.Foot && g.ToeBase); g.hips = hips; return g; })()); if (L.length !== 2 || !L.hips) return;
   if (L.set && L.hips.position.equals(L.set)) L.hips.position.copy(L.was); L.set = null; // (502) the clip does not rewrite the hips' position: undo last frame's drop first, or it compounds
   model.updateMatrixWorld(true); const v = new THREE.Vector3(), ty = L.map(g => g.ToeBase.getWorldPosition(v).y), lo = Math.min(...ty), hi = ty[0] > ty[1] ? 0 : 1, ex = ty[hi] - lo;
@@ -482,7 +482,7 @@ const _tiL = new THREE.Vector3(); // the barrel in the weapon joint's own frame 
 function titleBarrel(wr, out) { wr = B.RightHand || wr; wr.getWorldQuaternion(_titw); return out.copy(_tiL).applyQuaternion(_titw).normalize(); }
 function titleBarrelInit(wr) { const g = new THREE.Vector3(); (B.RightHand || wr).getWorldQuaternion(_titw); /* the grip's barrel rides the HAND (the gun is placed from the hand's grip frame later in the frame) */
   if (typeof gripPis === 'function' && gripPis() && gripBarrel('Right', g)) _tiL.copy(g.normalize()).applyQuaternion(_titw.clone().invert()); else _tiL.set(-1, 0, 0); }
-function titleAim(dt) { const rec = RECS[charId], wr = typeof handBone === 'function' && handBone(); if (TAIM.noFix || !selecting || !TAIM.up || TAIM.k < .002 || !rec || !rec.spine || !rec.spine1 || !spine2 || !wr) return;
+function titleAim(dt) { const rec = RECS[charId], wr = typeof handBone === 'function' && handBone(); if (tartActive() || TAIM.noFix || !selecting || !TAIM.up || TAIM.k < .002 || !rec || !rec.spine || !rec.spine1 || !spine2 || !wr) return;
   model.updateMatrixWorld(true); titleBarrelInit(wr);
   for (let pass = 0; pass < 2; pass++) { // two passes: the second takes up what the hand's lever arm left over
     model.updateMatrixWorld(true); titleBarrel(wr, _tita); wr.getWorldPosition(_titb); const want = _titb.subVectors(TAIM.tgtS, _titb).normalize();
@@ -626,3 +626,18 @@ SELG.feet = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), out
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'HUD ART ' + HUDART.cur.toUpperCase() + ' (tap = switch)'; lbl(); // (build 511) his v3 repaint / the v2 art (+ HUD TINT)
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HUDART.cur = HUDART.cur === 'v3' ? 'v2' : 'v3'; try { localStorage.setItem('jax.hudart', HUDART.cur); } catch (er) {} hudArtApply(); lbl(); });
   perfRow('LOOK', b); setTimeout(hudArtApply, 0); }
+
+// ---------------------------------------------------------------- TITLE ART (build 532, his: "image 1 for the START SCREEN instead of the 3D model for now ... FLAG the
+// 3D aim thing for her character"): when the hero is CYANIDE ('cyber') and TITLE ART is on (perf LOOK, jax.titleart, default ON), his painting stands on
+// the pad in place of her 3-D model: placed every frame from the stand (its bottom on the deck point, her height x TART.k), a CSS breathe / glow idle.
+// Her 3-D model is hidden and the cursor aim (titleAim) + foot plant (plantFeet) skip her; the other heroes are untouched; PLAY shows the 3-D her again.
+const TART = { on: (() => { try { return localStorage.getItem('jax.titleart') !== '0'; } catch (e) { return true; } })(), el: document.getElementById('selart'), k: 1.16, ar: 786 / 1200, H: 1.72 };
+function tartActive() { return TART.on && selecting && charId === 'cyber'; }
+(function tartLoop() { requestAnimationFrame(tartLoop); try {
+  const act = tartActive(); if (model && charId === 'cyber') model.visible = !act || !selecting; if (!act) { if (TART.el.style.display !== 'none') TART.el.style.display = 'none'; return; }
+  const f = selRoot.getWorldPosition(new THREE.Vector3()), top = f.clone(); top.y += TART.H; f.project(camera); top.project(camera);
+  const fx = (f.x + 1) / 2 * innerWidth, fy = (1 - f.y) / 2 * innerHeight, ty = (1 - top.y) / 2 * innerHeight, h = (fy - ty) * TART.k, w = h * TART.ar, S = TART.el.style;
+  S.display = 'block'; S.height = h.toFixed(1) + 'px'; S.width = w.toFixed(1) + 'px'; S.left = (fx - w * .51).toFixed(1) + 'px'; S.top = (fy - h * .985).toFixed(1) + 'px';
+} catch (e) {} })();
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE ART (CYANIDE) ' + (TART.on ? 'ON' : 'OFF (3-D model)'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TART.on = !TART.on; try { localStorage.setItem('jax.titleart', TART.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
