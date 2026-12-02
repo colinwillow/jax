@@ -186,11 +186,12 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   const u = H.gen ? (H.t * .55) % 1 /* power pumping up to its conduit */ : H.st === 'idle' ? (near ? clamp(1 - H.cd / Math.max(.1, H.cdMax), 0, 1) : .15) : H.st === 'open' ? 1 : 0;
   H.ring.position.y = .85 + u * (HUB_TOP - 1.0); H.ring.scale.setScalar(1 + (u > .97 ? .08 * Math.sin(H.t * 20) : 0));
   H.emb.visible = H.st !== 'close'; H.emb.scale.setScalar(.25 + .75 * u); H.emb.rotation.y += dt * (1 + 5 * u); H.emb.position.y = 1.85 + (H.st === 'open' ? open * 1.3 : 0); }
-function hiveTick(dt) { if (selecting) return;
+function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + caps */ if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, clear: (x, z, r = 2) => hiveClear(x, 0, z, r, 3), hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, ENG, eng: () => { const P = player, rad = { walker: 18, robot: 30, kasa: 28, wasp: 30, flyer: 30 }, L = golems.filter(G => G.alive && !G.centi), old = L.filter(G => Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < rad[engKind(G)]);
+      return { engaged: ENG.n, peak: ENG.peak, kinds: [...ENG.live], alive: L.length, oldRuleSees: old.length, oldKinds: [...new Set(old.map(engKind))] }; }, clear: (x, z, r = 2) => hiveClear(x, 0, z, r, 3), hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
@@ -698,3 +699,33 @@ function fbWreck(S, top, quiet) { const c = S.c; S.blown = true; S.B.alive = fal
   for (const m of S.hull) m.material = HVM.wreck; for (const n of S.neon) n.visible = false; for (const T of S.thr) { T.plume.visible = T.ring.visible = false; for (const m of T.parts) m.material = HVM.wreck; } for (const h of S.iris) h.visible = false;
   S.wreckP = S.fg.position.clone(); S.fireT = quiet ? 0 : 6; S.bg = new THREE.Group(); S.bg.position.set(S.wreckP.x, top - 1.3, S.wreckP.z); S.root.add(S.bg); S.bg.add(S.gem);
   S.gem.position.set(0, quiet ? 3.1 : 2.2, 0); S.gem.quaternion.identity(); S.gem.visible = !S.M.taken; S.gemT = 0; S.bst = S.M.taken ? 'clear' : 'open'; hiveCoreBar(S); }
+// ================================================================ NO MORE SWARMS (build 581; his, after the full world: "absolute mayhem... I shouldn't be getting
+// swarmed by 13 wasps and 13 flyers and 13 ground walkers. They need range. Maybe two types at once, definitely not more than two, most of the time one,
+// because you go to a base and those enemies are around THEIR base: they have a PERIMETER. They don't walk from every angle of the map to come find you").
+// Every enemy has a HOME (its base; a world enemy: its own spawn spot) and a LEASH: it engages only while she is within ENG.leash m of its home
+// (flyers ENG.leashF) and gives up ENG.chase m past that -- then it goes back and idles round its home. On top, two caps, decided once a frame here:
+//  * at most ENG.kinds enemy KINDS engage at once (the nearest homes first; a kind already fighting her keeps its slot while it can);
+//  * at most ENG.max attackers at once (the nearest); the rest hold back at home.
+// Each AI reads G.eng (04 golems / robot / kasas / wasps, 04b flyers): false = it behaves as if it cannot see her. Flat world only (the cube's own
+// enemies keep their face rules). Perf panel: ENEMY LEASH and MAX KINDS ENGAGED sliders; MAX ATTACKERS.
+const ENG = { leash: 35, leashF: 45, chase: 18, kinds: 2, max: 7, live: new Set(), n: 0, peak: 0 };
+try { const o = JSON.parse(localStorage.getItem('jax.eng') || 'null'); if (o) Object.assign(ENG, { leash: +o.leash || ENG.leash, kinds: +o.kinds || ENG.kinds, max: +o.max || ENG.max }); } catch (e) {}
+const engKind = G => G.robot ? 'robot' : G.kasa ? 'kasa' : G.wasp ? 'wasp' : G.flyer ? 'flyer' : G.centi ? null : 'walker';
+function engHome(G) { const X = G.robot || G.kasa || G.wasp || G.flyer; const h = (X && X.home) || G.hiveHome || G.home; if (h) return h;
+  return G._home || (G._home = [G.pos.x, G.pos.z]); }
+function engTick() { const P = player; if (typeof GF !== 'undefined' && GF.kind !== 'flat') { for (const G of golems) G.eng = true; return; }
+  const cand = new Map(), list = [];
+  for (const G of golems) { if (!G.alive) continue; const k = engKind(G); if (!k) continue; const h = engHome(G), dh = Math.hypot(P.pos.x - h[0], P.pos.z - h[1]), L = (k === 'flyer' ? ENG.leashF : ENG.leash) * ENG.leash / 35;
+    const inR = dh < L || (G.eng && dh < L + ENG.chase); G._dh = dh; G._k = k; if (!inR || selecting || P.down) { G.eng = false; continue; }
+    list.push(G); const c = cand.get(k); if (c === undefined || dh < c) cand.set(k, dh); }
+  // the kinds: the ones already engaged keep their slot, then the nearest homes
+  const kinds = [...cand.keys()].sort((a, b) => (ENG.live.has(b) - ENG.live.has(a)) || cand.get(a) - cand.get(b)).slice(0, ENG.kinds), ok = new Set(kinds);
+  ENG.live = ok; let n = 0; list.sort((a, b) => a.pos.distanceToSquared(P.pos) - b.pos.distanceToSquared(P.pos));
+  for (const G of list) { G.eng = ok.has(G._k) && n < ENG.max; if (G.eng) n++; }
+  ENG.n = n; ENG.peak = Math.max(ENG.peak, n); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.eng', JSON.stringify({ leash: ENG.leash, kinds: ENG.kinds, max: ENG.max })); } catch (e) {} };
+  for (const [n, k, lo, hi, st] of [['ENEMY LEASH (m)', 'leash', 15, 80, 1], ['MAX KINDS ENGAGED', 'kinds', 1, 5, 1], ['MAX ATTACKERS', 'max', 2, 20, 1]]) {
+    const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = st; i.value = ENG[k]; i.style.flex = '1';
+    const lb = () => t.textContent = n + ' ' + ENG[k]; lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+    i.addEventListener('input', () => { ENG[k] = +i.value; lb(); save(); }); r.append(t, i); perfRow('ENEMIES', r); } }, 0);

@@ -675,7 +675,7 @@ function updateRobots(dt) {
           for (let i = 0; i < pa.count; i += st) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const wy = e[1] * x + e[5] * y + e[9] * z + e[13]; if (wy < lo) lo = wy; } });
         if (isFinite(lo)) rp.y = damp(rp.y, rp.y - (lo - groundUnder(rp.x, rp.z, rp.y + 2)), 8, dt); } // (build 120) the body SETTLES on the floor -- it never hovers
       if (u > Math.min(2.6, dd * .85)) robotDie(R, new THREE.Vector3(0, 0, 1)); continue; }
-    const dx = P.pos.x - rp.x, dz = P.pos.z - rp.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), see = d < ROBOT.see && !selecting && !P.kd;
+    const dx = P.pos.x - rp.x, dz = P.pos.z - rp.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), see = d < ROBOT.see && !selecting && !P.kd && R.G.eng !== false;
     const armL = !R.sec.wrL.off && !R.sec.elL.off && !R.sec.shL.off, armR = !R.sec.wrR.off && !R.sec.elR.off && !R.sec.shR.off, head = !R.sec.head.off;
     if (R.detour) { R.detour.t -= dt; if (R.detour.t <= 0) R.detour = null; }
     let dy = (R.detour ? R.detour.yaw : see ? want : R.yaw) - R.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yaw += clamp(dy, -ROBOT.turn * dt, ROBOT.turn * dt) * (R.act === 'jump' ? .3 : 1);
@@ -953,7 +953,7 @@ function updateKasas(dt) {
   for (let i = kasas.length - 1; i >= 0; i--) { const K = kasas[i];
     if (!K.alive) { K.deadT += dt; if (K.deadT > .5) { kasas.splice(i, 1); const h = K.home; if (HIVE.endless) setTimeout(() => { if (!selecting) spawnKasa(h[0], h[1]); }, KASA.respawn * 1000); } continue; }
     K.t += dt; K.U.t.value = K.t; const r = K.root.position, S = KASA.S;
-    const dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < KASA.see && !selecting;
+    const dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < KASA.see && !selecting && K.G.eng !== false;
     // drift: close in to `far`, back off inside `near`, circle a little in between; float at `hover` over the ground, bobbing
     const want = new THREE.Vector3(); if (see) { const ux = dx / (d || 1), uz = dz / (d || 1); const radial = d > KASA.far ? 1 : d < KASA.near ? -1 : 0;
       want.set(ux * radial - uz * .45, 0, uz * radial + ux * .45).multiplyScalar(KASA.speed); }
@@ -1109,7 +1109,7 @@ function updateWasps(dt) {
   }
   buzzTick(near, angry, idle, dt);
   function waspStep(W) {
-    W.t += dt; W.st_t += dt; const r = W.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < 30 && !selecting; { const d3 = Math.hypot(dx, dz, P.pos.y - r.y); if (W.st === 'wind' || W.st === 'dive') near = Math.min(near, d3); else idle = Math.min(idle, d3); } /* (build 327) only an attacker buzzes */
+    W.t += dt; W.st_t += dt; const r = W.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < 30 && !selecting && W.G.eng !== false; { const d3 = Math.hypot(dx, dz, P.pos.y - r.y); if (W.st === 'wind' || W.st === 'dive') near = Math.min(near, d3); else idle = Math.min(idle, d3); } /* (build 327) only an attacker buzzes */
     const gy = groundUnder(r.x, r.z, r.y + 1); let want = new THREE.Vector3(), curl = 0, flapK = 1, face = Math.atan2(dx, dz);
     if (W.st === 'circle') { // orbit her at its own radius + height, weaving
       if (see) { W.ang += dt * .7 * (W.rad < 7.5 ? 1 : -1); const tx = P.pos.x + Math.sin(W.ang) * W.rad, tz = P.pos.z + Math.cos(W.ang) * W.rad;

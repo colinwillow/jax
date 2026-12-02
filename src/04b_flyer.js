@@ -127,7 +127,7 @@ function updateFlyers(dt) {
   const step = F => {
     const r = F.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz);
     if (d > FLYER.sleep) { F.root.visible = d < FLYER.sleep * 1.6; F.G.pos.set(r.x, r.y, r.z); return; } // SLEEP far off: no AI, no rig
-    F.root.visible = true; F.t += dt; F.st_t += dt; const see = d < FLYER.see && !selecting && !P.down;
+    F.root.visible = true; F.t += dt; F.st_t += dt; const see = d < FLYER.see && !selecting && !P.down && F.G.eng !== false; /* (build 581) the leash (05d engTick) */
     // (build 421, his: "I flew up with the jetpack and they just kept flying HIGHER than me, my bullets went under them... they shouldn't always just go
     // above you") THE BAND: they cruise FLYER.alt over the ground under them -- or over the last thing she STOOD on (a roof she is fighting from), never
     // over where she is in the air. She jetpacks up level with / above them = they hold the band (capped), strafe faster and DIP away: shootable at eye

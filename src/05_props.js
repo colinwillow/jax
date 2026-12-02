@@ -65,10 +65,10 @@ function updateGolems(dt) {
       continue;
     }
     const dx = P.pos.x - G.pos.x, dz = P.pos.z - G.pos.z, d = Math.hypot(dx, dz);
-    G.state = d < GOLEM.see && !selecting ? 'chase' : 'wander';
+    G.state = d < GOLEM.see && !selecting && G.eng !== false ? 'chase' : 'wander'; /* (build 581) the leash (05d engTick) */
     let want = 0, wyaw = G.yaw;
     if (G.state === 'chase') { wyaw = Math.atan2(dx, dz); want = d > GOLEM.reach * .8 ? GOLEM.speed : 0; }
-    else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } wyaw = G.wdir; want = G.idle ? 0 : GOLEM.speed * .4; }
+    else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; const h = engHome(G); if (Math.hypot(h[0] - G.pos.x, h[1] - G.pos.z) > 7) { G.wdir = Math.atan2(h[0] - G.pos.x, h[1] - G.pos.z); G.idle = false; } } wyaw = G.wdir; want = G.idle ? 0 : GOLEM.speed * .4; } /* (build 581) far from home: walk back */
     if (G.mech) { const q = mechQuirk(G, dt); want *= q.k * (G.gait || 1); wyaw += q.yaw; if (G.side) { G.side.t -= dt; wyaw += G.side.a; if (G.side.t <= 0) G.side = null; } } /* (04 MLIFE) quirks, its own pace, the side step */
     let dy = wyaw - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += G.mech ? clamp(dy * (1 - Math.exp(-4 * dt)), -2.6 * dt, 2.6 * dt) : dy * (1 - Math.exp(-6 * dt)); /* a mech turns smoothly, capped: no snap flips */
     if (G.grounded) { const vk = G.mech ? 5 : 8; G.vel.x = damp(G.vel.x, Math.sin(G.yaw) * want, vk, dt); G.vel.z = damp(G.vel.z, Math.cos(G.yaw) * want, vk, dt); }
