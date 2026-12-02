@@ -208,28 +208,53 @@ const wswapEl = document.getElementById('wswap');
 //   ground TAP (< GBTN.tap s) = the quick throw at the aim (quickNade, the gun stays out) | HOLD = the aim arc to the aim point (QN.held, as the pad's RB),
 //   RELEASE = throw | drag GBTN.off px off the button while holding = cancel | AIR TAP = a short-fuse grenade dropped straight down under her: the blast
 //   itself does the BOMB JUMP (03_fx explode: her own grenade under her feet launches her straight up, never a knockdown / damage)
-const GBTN = { tap: .2, off: 44, dropV: -7, dropFuse: .75 };
+const GBTN = { tap: .2, R: 115, dead: .2, minD: 3, maxD: 22, dropV: -7, dropFuse: .75, inset: 46 };
+// (build 416, his: "when you press and hold, the grenade button FOLDS OUT into its own little JOYSTICK: holding = AIMING your throw, let go and she throws";
+// and "while holding, her ARM should be UP ready to throw and she should be STRAFING ... as soon as you release, she throws her arm forward"):
+//   HOLD (past GBTN.tap, or a drag) = a ring of GBTN.R px unfolds round the button with a knob under the thumb: the knob's direction (screen up = the
+//   camera's forward) aims, its reach = the distance (GBTN.minD .. maxD m) -> TPS.tgt, which the existing quick-throw arc + landing marker follow live
+//   (05 grenadeAim's QN path); she STRAFES facing it (input.aiming, the guns' aim-strafe) with the throw clip held at its wind-up (08 animate: cocked);
+//   RELEASE = throw there; back inside the centre dead zone + release = cancel; a hold that never left the centre throws at the aim point.
 const bombBtn = document.createElement('div'); bombBtn.id = 'bombbtn';
 bombBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="11" cy="14" r="7" fill="#ffd0ee"/><path d="M15 8l3-3M17 3l1 2M20 4l-2 1M20 7l-2-1" stroke="#ffd0ee" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg><span></span>';
-bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 16px);width:50px;height:50px;border-radius:25px;display:none;align-items:center;justify-content:center;background:rgba(10,14,10,.3);border:1px solid rgba(255,255,255,.3);z-index:6;touch-action:none';
+bombBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px);width:50px;height:50px;border-radius:25px;display:none;align-items:center;justify-content:center;background:rgba(10,14,10,.3);border:1px solid rgba(255,255,255,.3);z-index:6;touch-action:none';
 bombBtn.lastChild.style.cssText = 'position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;border-radius:8px;font:800 10px/15px system-ui;color:#101018;text-align:center;pointer-events:none';
 document.body.appendChild(bombBtn); let gb = null, bombPlaced = '';
+// the folding stick (SVG; transform-only animation, no filters)
+const gStick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); { const D = GBTN.R * 2 + 40, c = D / 2;
+  gStick.setAttribute('width', D); gStick.setAttribute('height', D); gStick.setAttribute('viewBox', '0 0 ' + D + ' ' + D); gStick.style.cssText = 'width:' + D + 'px;height:' + D + 'px;position:fixed;z-index:7;pointer-events:none;display:none;transform:scale(.35);opacity:0;transition:transform .12s ease-out,opacity .12s;overflow:visible';
+  gStick.innerHTML = `<circle cx="${c}" cy="${c}" r="${GBTN.R}" fill="rgba(20,8,36,.28)" stroke="rgba(255,90,200,.75)" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="${GBTN.R * GBTN.dead}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" stroke-dasharray="4 4"/>`
+    + `<line x1="${c}" y1="${c}" x2="${c}" y2="${c}" stroke="rgba(255,150,230,.7)" stroke-width="3" stroke-linecap="round"/><circle cx="${c}" cy="${c}" r="27" fill="rgba(255,60,170,.55)" stroke="#fff" stroke-width="2"/>`;
+  document.body.appendChild(gStick); GBTN.c = c; }
+function gsShow(on) { if (on) { const r = bombBtn.getBoundingClientRect(), D = GBTN.R * 2 + 40; gStick.style.left = (r.left + r.width / 2 - D / 2) + 'px'; gStick.style.top = (r.top + r.height / 2 - D / 2) + 'px'; gStick.style.display = 'block';
+    requestAnimationFrame(() => { gStick.style.transform = 'scale(1)'; gStick.style.opacity = '1'; }); } else { gStick.style.transform = 'scale(.35)'; gStick.style.opacity = '0'; setTimeout(() => { if (!gb || !gb.stick) gStick.style.display = 'none'; }, 130); } }
+function gsKnob(kx, ky) { const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
+function gbOpen() { if (!gb || gb.stick) return; gb.stick = true; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (selecting || gb) return; try { bombBtn.setPointerCapture(e.pointerId); } catch (er) {}
-  gb = { id: e.pointerId, t0: performance.now(), x: e.clientX, y: e.clientY, air: !player.grounded, cancel: false }; });
-bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id || gb.cancel) return; const r = bombBtn.getBoundingClientRect();
-  if (e.clientX < r.left - GBTN.off || e.clientX > r.right + GBTN.off || e.clientY < r.top - GBTN.off || e.clientY > r.bottom + GBTN.off) { gb.cancel = true; QN.held = false; sfxSet('ui', .3, .7, .75); } });
-function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); e.stopPropagation(); const G = gb; gb = null; const held = QN.held; QN.held = false;
-  if (G.cancel || e.type === 'pointercancel' || selecting || !model) return;
-  if (held) { if (!TPS.on) tpsTarget(); quickNade(); return; } // the aimed throw
-  if ((performance.now() - G.t0) / 1000 < GBTN.tap * 2) { if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } }
+  const r = bombBtn.getBoundingClientRect(); gb = { id: e.pointerId, t0: performance.now(), cx: r.left + r.width / 2, cy: r.top + r.height / 2, kx: 0, ky: 0, stick: false, out: false }; });
+bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); let dx = e.clientX - gb.cx, dy = e.clientY - gb.cy; const l = Math.hypot(dx, dy);
+  if (l > GBTN.R) { dx *= GBTN.R / l; dy *= GBTN.R / l; } gb.kx = dx; gb.ky = dy; if (!gb.stick && l > 14) gbOpen(); if (gb.stick) { if (l > GBTN.R * GBTN.dead) gb.out = true; gsKnob(dx, dy); } });
+function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); e.stopPropagation(); const G = gb; gb = null; QN.held = false; if (G.stick) gsShow(false);
+  if (e.type === 'pointercancel' || selecting || !model) return;
+  if (G.stick) { const k = Math.hypot(G.kx, G.ky) / GBTN.R; if (G.out && k < GBTN.dead) { sfxSet('ui', .3, .7, .75); return; } // back to the centre = cancel
+    if (!G.out) { if (!TPS.on) tpsTarget(); } else gbTarget(G); quickNade(); return; } // the aimed throw (release: the arm whips through from the wind-up)
+  if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } // a TAP: the quick throw / the air drop
 bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointercancel', gbEnd);
+// the stick's aim: screen up = the camera's forward; reach = distance. -> TPS.tgt (what the QN arc, the marker and quickNade use)
+function gbTarget(G) { const P = player, k = clamp((Math.hypot(G.kx, G.ky) / GBTN.R - GBTN.dead) / (1 - GBTN.dead), 0, 1), dist = GBTN.minD + Math.pow(k, 1.25) * (GBTN.maxD - GBTN.minD);
+  const fx = Math.sin(camYaw), fz = Math.cos(camYaw), l = Math.hypot(G.kx, G.ky) || 1, ax = G.kx / l, ay = -G.ky / l; // camR = (-fz, fx)
+  const x = P.pos.x + (-fz * ax + fx * ay) * dist, z = P.pos.z + (fx * ax + fz * ay) * dist; const T = TPS.tgt || (TPS.tgt = new THREE.Vector3());
+  T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
+// readInput's tail: while the stick is out she aims (strafes) toward it, never fires
+function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; input.aiming = true;
+  if (gb.out && Math.hypot(gb.kx, gb.ky) > GBTN.R * GBTN.dead) { const l = Math.hypot(gb.kx, gb.ky); input.aim.set(gb.kx / l, -gb.ky / l); gbTarget(gb); } else { input.aim.set(0, 1); if (!TPS.on) tpsTarget(); } }
 function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // straight down under her, a short fuse: the bomb jump / a bomb on whoever is below
   throwGrenade(new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25, GBTN.dropV, P.vel.z * .25), CHARGES.shift() || null); grenades.at(-1).fuse = GBTN.dropFuse; nadeHud(); sfxWhoosh(); }
 function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth;
   if (k !== bombPlaced && r.height > 0) { bombPlaced = k; // just BELOW the rail (portrait: under its foot; landscape: under the row's right end)
-    bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; bombBtn.style.right = row ? Math.round(innerWidth - r.right) + 'px' : 'calc(env(safe-area-inset-right) + 16px)'; }
+    bombBtn.style.bottom = 'auto'; bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; bombBtn.style.right = row ? Math.max(GBTN.inset, Math.round(innerWidth - r.right)) + 'px' : 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; }
   const want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
-  if (gb && !gb.cancel) { if (!TPS.on) tpsTarget(); if (!QN.held && (performance.now() - gb.t0) / 1000 > GBTN.tap) QN.held = true; } // held past a tap: the aim arc (to the aim point)
+  if (gb && !gb.stick && (performance.now() - gb.t0) / 1000 > GBTN.tap) gbOpen(); // held past a tap: the stick folds out
   const bg = QN.held && gb ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg;
   const q = document.getElementById('nadeq'), b = bombBtn.lastChild; if (q && (b.textContent !== q.textContent || b.style.background !== q.style.background)) { b.textContent = q.textContent; b.style.background = q.style.background; } }
 function swapTo(i) {
@@ -418,6 +443,7 @@ function readInput() {
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
   }
+  gbAimInput(); /* (build 416) the grenade stick aims */
   TPS.on = TPS.lock || TPS.pad; xhair.classList.toggle('on', TPS.on && !selecting);
 }
 
