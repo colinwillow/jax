@@ -49,7 +49,7 @@ function rphSpawn(x, y, z, vx, vy, vz, color, sx, life, spin = 6, fam = null, sy
   const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, y, z).setLinvel(vx, vy, vz).setAngvel({ x: rand(-sp, sp), y: rand(-sp, sp), z: rand(-sp, sp) })
     .setLinearDamping(.05).setAngularDamping(.4).setCcdEnabled(fast).setRotation({ x: 0, y: 0, z: 0, w: 1 }));
   W.createCollider(R.ColliderDesc.cuboid(Math.max(.02, sx * .48), Math.max(.02, sy * .48), Math.max(.02, sz * .48)).setDensity(1.2).setFriction(.75).setRestitution(.18), body);
-  const d = { body, sx, sy, sz, color, life: clamp(life * 1.3, 4, 6), age: 0, fm: famDeb(fam), fam, rph: true, size: Math.max(sx, sy, sz) };
+  const d = { body, sx, sy, sz, color, life: clamp(life * 1.3, 4, 6), age: 0, fm: null, fam, rph: true, size: Math.max(sx, sy, sz) };
   B.push(d); RPH.dirty = true; return d;
 }
 // back to 03_fx's own debris (same pose, velocity, remaining life) and out of the world
@@ -116,13 +116,37 @@ function rphStep(dt) {
   if (RPH.acc >= 1 / 60) RPH.acc = 0; /* a slow frame drops the rest, never a spiral */
   const ms = performance.now() - t0; RPH.ms += (ms - RPH.ms) * .1; RPH.msPeak = Math.max(RPH.msPeak * .995, ms);
 }
-// write the bodies into 03_fx's debris instanced meshes after the own pieces; returns the flat mesh's new count
+// THE LOOK (build 476, his: "instead of being textured and shaped like cubes they turn into SPHERES ... they go completely GREEN instead of textured
+// ... at least colour-coordinated to the thing they came out of"): the bodies draw in their OWN instanced meshes, one per source material --
+//   * the SHAPE is a broken BRICK (RBRICK: 03_fx's chipped box cut shallow -- corners a few cm, edges dipped), matching the cuboid collider it
+//     tumbles as; 03_fx's CHIPGEO cuts its corners in up to a quarter, which at Rapier's whole-cell sizes read as a faceted ball;
+//   * the MATERIAL is the source's: a painted kit / PJ / crate family draws with that family's own material and UVs (instance colour WHITE, so its
+//     texture shows as it is, as the standing block does); a flat-coloured block / set piece / prop draws in 03_fx's painted debris material
+//     (blockPaint: the atlas tile picked from its colour) with ITS colour per instance; a piece with no usable colour takes its family's FAMCOL
+//     or rubble grey. Every instance's colour is written every frame -- no slot ever keeps a stale or default colour.
+// A mesh draws only while it has pieces (hidden at 0).
+const RBRICK = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), P = g.attributes.position, h = (x, y, z) => { const v = Math.sin(x * 91.3 + y * 247.1 + z * 53.9) * 43758.5453; return v - Math.floor(v); };
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = (Math.abs(x) > .49) + (Math.abs(y) > .49) + (Math.abs(z) > .49);
+    if (n < 2) continue; const k = n === 3 ? .035 + .05 * h(x, y, z) : .01 + .025 * h(x, y, z);
+    P.setXYZ(i, x * (1 - k * 2 * (Math.abs(x) > .49)), y * (1 - k * 2 * (Math.abs(y) > .49)), z * (1 - k * 2 * (Math.abs(z) > .49))); }
+  const q = g.toNonIndexed(); q.computeVertexNormals(); return bevTag(q); })();
+const RMESH = new Map(), _phC = new THREE.Color();
+function rphMesh(fam) { const key = fam && fam !== 'base' && famMesh(fam) ? fam : 'flat'; let m = RMESH.get(key); if (m) return m;
+  const src = key === 'flat' ? null : famMesh(key), crate = key.startsWith('crate'), cap = Math.max(RPH.cap, 200);
+  m = new THREE.InstancedMesh(crate ? src.geometry : RBRICK, src ? src.material : debMat, cap); m.name = 'rapier debris ' + key;
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.userData.k = crate ? 1 / (CELL * .985) : 1; m.userData.flat = !src; m.userData.n = 0;
+  scene.add(m); RMESH.set(key, m); return m; }
+function rphCol(d) { const c = d.color; return (typeof c === 'number' && isFinite(c) && c > 0) ? c : (d.fam && FAMCOL[d.fam]) || 0x5b5162; }
+// write the bodies' poses into their meshes (03_fx updateDebris calls this after its own pieces; n = its flat count, passed through)
 function rphDraw(n) {
+  for (const m of RMESH.values()) m.userData.n = 0;
   for (const d of RPH.bodies) { const b = d.body; if (!b) continue; const t = b.translation(), r = b.rotation(), fade = Math.min(1, (d.life - d.age) / .6);
-    _phP.set(t.x, t.y, t.z); _phQ.set(r.x, r.y, r.z, r.w); _phS.set(d.sx * fade, d.sy * fade, d.sz * fade);
-    if (d.fm) { const F = d.fm, k = F.userData.n; if (k < 400) { _phS.multiplyScalar(F.userData.k); _phM.compose(_phP, _phQ, _phS); F.setMatrixAt(k, _phM); F.userData.n++; } continue; }
-    if (n >= MAXDEB) continue; _phM.compose(_phP, _phQ, _phS); debMesh.setMatrixAt(n, _phM); _c.setHex(d.color); debMesh.setColorAt(n, _c); n++; }
+    const m = d.rm || (d.rm = rphMesh(d.fam)), k = m.userData.n; if (k >= m.instanceMatrix.count) continue;
+    _phP.set(t.x, t.y, t.z); _phQ.set(r.x, r.y, r.z, r.w); _phS.set(d.sx * fade, d.sy * fade, d.sz * fade).multiplyScalar(m.userData.k);
+    _phM.compose(_phP, _phQ, _phS); m.setMatrixAt(k, _phM); m.setColorAt(k, m.userData.flat ? _phC.setHex(rphCol(d)) : _phC.setRGB(1, 1, 1)); m.userData.n++; }
+  for (const m of RMESH.values()) { const c = m.userData.n; m.count = c; m.visible = c > 0; if (c) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
   return n;
 }
 function rphPerf() { if (!RPH.ready || !RPH.on) return ''; return `<br><b>RAPIER</b> ${RPH.bodies.length}/${RPH.cap} bodies &nbsp; ${RPH.statics.size + RPH.cellCols.size} statics<br>step ${RPH.ms.toFixed(2)} ms (peak ${RPH.msPeak.toFixed(1)}) &nbsp; ${RPH.kb ? RPH.kb + ' KB ' : ''}init ${RPH.initMs} ms`; }
-window.RPHDBG = { RPH, set: rphSet, pads: () => SL.pads, box: debrisBox, boom: (x, y, z, R = 2.3, pw = 1) => explode(new THREE.Vector3(x, y, z), R, pw) }; /* (debug) headless: RPHDBG.set(true); VOXDBG.boom(x, y, z) */
+window.RPHDBG = { RPH, set: rphSet, fams: (nx, nz, r = 1e9) => { const o = {}; for (const c of cells.values()) { if (nx !== undefined && Math.hypot(c.i * CELL - nx, c.k * CELL - nz) > r) continue; const f = c.fam || "base"; if (!o[f]) o[f] = { n: 0, at: [c.i * CELL, c.j * CELL, c.k * CELL], col: c.color }; o[f].n++; } return o; }, pads: () => SL.pads, box: debrisBox, boom: (x, y, z, R = 2.3, pw = 1) => explode(new THREE.Vector3(x, y, z), R, pw) }; /* (debug) headless: RPHDBG.set(true); VOXDBG.boom(x, y, z) */
