@@ -1,0 +1,28 @@
+# HIVES -- enemy bases (Colin, Dec 2 2026)
+
+Every enemy kind gets its OWN style of base, with its own way to kill it.
+
+## Shared rules (all bases)
+- **Roster cap:** a base keeps N of its enemies alive (flyers ~3-4; each kind its own number). Kill one and the base spits out a
+  replacement. Fighting the guys alone is endless -- you have to kill the base.
+- **You see every spawn** come out of the base.
+- **Coloured lines** show the system: conduits run from a base to its generators in the base's colour. They are not always next
+  to it -- they run off, turn, turn again, elbow DOWN into the ground. You follow the lines to find what powers it.
+- Destroyed base = that kind never comes from it again (sector memory, online host authority).
+
+## Base styles (spitballed -- one built and refined at a time)
+1. **WALKER base (ground)** -- an armoured shell with a DOOR. The door opens, a walker steps out, the door shuts.
+   The shell can't be hurt. While the door is open you can see a PLASMA CORE / target at the back: throw a grenade in, or
+   put enough shots / rockets inside, and it blows. Timing the door is the skill. No generators needed.
+2. **FLYER base (air)** -- floats in the air (hovering, maybe on thrusters). Its own kill method, TBD.
+3. **ROOFTOP base** -- sits on a building; shoot out the building's blocks and the base falls and smashes on the ground.
+4. **BURIED generator** -- follow a base's conduit line to an elbow going into the ground: a FALSE FLOOR of blocks. Jump above
+   it, shoot the blocks out, and the generator is underneath; destroy it.
+5. **Generator-shielded base** (built, 574): a spawn pipe with a ring shield, one ring per generator.
+
+## Build order
+1. Roster cap for all bases (replace on death).
+2. WALKER base (door + core).
+3. Conduit routing with turns / elbows + a buried generator under breakable false-floor blocks.
+4. ROOFTOP base that falls when its building is shot out.
+5. FLYER floating base.
