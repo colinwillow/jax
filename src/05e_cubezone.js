@@ -171,6 +171,7 @@ function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vecto
   GF.orb = { bodies: ORB.bodies, ws: [], own: 'world', y0: 0, ceil: 26, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
   window.ORB = ORB; }
 function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.ring.rotation.z += dt * 2;
+  if (P.grounded) JET.fuel = Math.min(JET.max, JET.fuel + dt * 2.5); /* (build 6xx) the sandbox has no fuel pickups: the jetpack (escape / hop) refills while she stands, on the ground or a cube */
   if (GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - ORB.pad[0], P.pos.z - ORB.pad[1]) < 1.3 && P.pos.y < ORB.padH) {   /* THE LAUNCHER: up + toward the cube */
     const c = GF.cube.c, dx = c.x + ORB.h + 3.5 - P.pos.x, dz = c.z - P.pos.z, t = ORB.padV / GRAV; P.vel.set(dx / (2 * t), ORB.padV, dz / (2 * t)); P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0;
     sfxLaunch(); for (let q = 0; q < 14; q++) puff(new THREE.Vector3(P.pos.x + rand(-.5, .5), .1, P.pos.z + rand(-.5, .5)), new THREE.Vector3(rand(-1, 1), rand(4, 9), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5); } }
