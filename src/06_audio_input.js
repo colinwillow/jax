@@ -437,6 +437,7 @@ function onUp(e) {
   { const h = HUDFWD.get(e.pointerId); if (h) { HUDFWD.delete(e.pointerId); if (e.target !== h && !h.contains(e.target)) h.dispatchEvent(new PointerEvent(e.type, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   for (const [side, p] of Object.entries(pads)) {
     if (p.id !== e.pointerId) continue;
+    if (e.type === 'pointercancel') { TDBG.cancel = (TDBG.cancel || 0) + 1; p.id = null; p.x = p.y = 0; p.pend = null; p.el.style.display = 'none'; continue; } /* (build 628) a cancelled touch (iOS took it) is never a tap or a flick */
     const dt = performance.now() - p.t0;
     const now = performance.now();
     if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
@@ -489,6 +490,11 @@ addEventListener('mousemove', e => { if (!TPS.lock) return; camYaw -= e.movement
 addEventListener('pointerdown', e => { if (TPS.lock && e.pointerType === 'mouse' && e.button === 2) mouse.aim = true; });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 2) mouse.aim = false; });
 cv.addEventListener('touchstart', () => { TPS.pad = false; }, { passive: true });
+/* (build 628, his: "this weird artifact of GLASS still shows up when I press too many times" + "my jet feet won't fire unless I tap three or four times"): the
+   glass pill is iOS's own touch-and-hold LOUPE / selection gesture. While iOS runs one of its gestures it CANCELS the page's pointer (pointercancel), so a
+   held thumb was let go mid-hold -- the held jump died, and a cancel inside 220 ms even read as a tap. The canvas and the sticks now swallow the raw touch
+   events (non-passive preventDefault): no loupe, no callout, no double-tap zoom, no stolen holds; the pointer events the game reads are untouched */
+for (const el of [cv, ...['pads', 'bombbtn', 'wswap', 'cam'].map(i => document.getElementById(i))]) if (el) for (const ev of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 function readPad() {
   const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads0) if (p && p.connected) { g = p; break; }
   if (!g) return null;
