@@ -155,19 +155,20 @@ window.CZ = CZ; // (debug) CZ.sw.forEach(czLight) from the console powers the cu
 // above it, with its own pull (00b gravOrbit). A LAUNCHER PAD beside it throws her up into its influence; the cube captures her and she turns onto it;
 // jetpack down off its bottom (or fall from its lower sides) into the world's pull and she turns back upright and lands. The same painted rounded body
 // as the cube zone (czRoundBox / czPaint), 14 m. Numbers on ORB / GF.orb.
-const ORB = { on: /[?&]sb=orbit\b/.test(location.search), h: 7, r: 1.5, at: [0, 40, -78], pad: [12, -78], padV: 40, padH: 2.5, built: false };
+const ORB = { on: /[?&]sb=orbit\b/.test(location.search), h: 7, r: 1.5, at: [0, 40, -78], cubes: [[0, 40, -78], [17, 63, -78]], /* (step 2) A, and B up + across: their nearest faces ~10 m apart */ pad: [12, -78], padV: 40, padH: 2.5, built: false };
 function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vector3(...ORB.at);
   if (!ORB.built) { ORB.built = true;
     const mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: czPaint(f), roughness: .85, metalness: .05, emissive: new THREE.Color(f.base), emissiveIntensity: .25 }));
     mats.forEach(m => m.map.repeat.set(1.75, 1.75));
-    const body = new THREE.Mesh(czRoundBox(ORB.h, ORB.r), mats); body.position.copy(c); body.castShadow = body.receiveShadow = true; scene.add(body); ORB.body = body;
-    STATIC.push({ min: c.clone().subScalar(ORB.h), max: c.clone().addScalar(ORB.h), m: null, cz: 1 });   /* bullets / rockets / enemies stop on it; she skips it while it owns her */
+    const geo = czRoundBox(ORB.h, ORB.r); ORB.bodies = ORB.cubes.map(a => { const cc = new THREE.Vector3(...a), body = new THREE.Mesh(geo, mats); body.position.copy(cc); body.castShadow = body.receiveShadow = true; scene.add(body);
+      STATIC.push({ min: cc.clone().subScalar(ORB.h), max: cc.clone().addScalar(ORB.h), m: null, cz: 1, czI: ORB.cubes.indexOf(a) });   /* bullets / rockets / enemies stop on it; she skips it while it owns her */
+      return { c: cc, h: ORB.h, r: ORB.r, mesh: body }; });
     const pad = new THREE.Group(); pad.position.set(ORB.pad[0], .02, ORB.pad[1]); scene.add(pad); ORB.padG = pad;
     const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.4, 2.8), toneMapped: false });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, .08, 8, 40), ringM); ring.rotation.x = Math.PI / 2; pad.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32), new THREE.MeshBasicMaterial({ color: 0xff3ab0, transparent: true, opacity: .35, toneMapped: false })); disc.rotation.x = -Math.PI / 2; pad.add(disc); ORB.ring = ring; }
   GF.cube.c.copy(c); GF.cube.h = ORB.h; GF.cube.r = ORB.r; GF.hs = ORB.h; czFloat(CZ.float); GF.g = CZ.g;
-  GF.orb = { own: 'world', y0: 0, ceil: 26, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
+  GF.orb = { bodies: ORB.bodies, ws: [], own: 'world', y0: 0, ceil: 26, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
   window.ORB = ORB; }
 function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.ring.rotation.z += dt * 2;
   if (GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - ORB.pad[0], P.pos.z - ORB.pad[1]) < 1.3 && P.pos.y < ORB.padH) {   /* THE LAUNCHER: up + toward the cube */
