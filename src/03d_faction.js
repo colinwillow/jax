@@ -44,7 +44,7 @@ function facSweep() { const deep = (root, side, hue) => root && root.traverse &&
   if (typeof HVM !== 'undefined') for (const k in HVM) facPatch(HVM[k], 'enemy', FAC.kindHue.hive);
   if (typeof HVK !== 'undefined') for (const k in HVK) for (const n in HVK[k]) { const v = HVK[k][n]; if (v && v.isMaterial) facPatch(v, 'enemy', FAC.kindHue.hive); }
   if (typeof fbombs !== 'undefined') for (const B of fbombs) deep(B.m || B.g, 'enemy', FAC.kindHue.bomb);
-  if (typeof robots !== 'undefined') for (const R of robots) { if (R.beam) facPatch(R.beam.material, 'enemy', FAC.kindHue.robot); if (R.aim) facPatch(R.aim.material, 'enemy', FAC.kindHue.robot); }   /* (build 601) their beams */
+  if (typeof robots !== 'undefined') for (const R of robots) { if (R.beam) facPatch(R.beam.material, 'enemy', FAC.kindHue.robot); if (R.aim) facPatch(R.aim.material, 'enemy', FAC.kindHue.robot); }   /* (build 602) their beams */
   /* HER side: only what is cyan today turns magenta */
   if (typeof bulMat !== 'undefined') facPatch(bulMat, 'hero', FAC.magenta);
   if (typeof grenades !== 'undefined') for (const N of grenades) deep(N.m, 'hero', FAC.magenta);
@@ -54,12 +54,12 @@ function facSet(m) { if (!FAC.modes.includes(m)) return; const was = FAC.mode; F
   try { localStorage.setItem('jax.faction', m); } catch (e) {} facHive(on);
   if (typeof heroHueSet === 'function' && typeof HUE !== 'undefined') { if (on) { if (HUE.mode !== 'MAGENTA') { FAC.hueWas = HUE.mode; heroHueSet('MAGENTA'); } } else if (was === 'CVM' && FAC.hueWas) { heroHueSet(FAC.hueWas); FAC.hueWas = null; } }
   document.body.classList.toggle('fac', on); if (facSet.lbl) facSet.lbl();
-  scene.traverse(o => { const m = o.material; if (m && m.userData && m.userData.facBase !== undefined && m.uniforms && m.uniforms.col) m.uniforms.col.value.set(facH(m.userData.facBase)); }); }   /* (build 601) the waypoint beacon */
+  scene.traverse(o => { const m = o.material; if (m && m.userData && m.userData.facBase !== undefined && m.uniforms && m.uniforms.col) m.uniforms.col.value.set(facH(m.userData.facBase)); }); }   /* (build 602) the waypoint beacon */
 setTimeout(() => { facSweep(); facSet(FAC.mode); setInterval(facSweep, 1000);
   const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); facSet.lbl = () => b.textContent = 'FACTION ' + FAC.label[FAC.mode]; facSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); facSet(FAC.modes[(FAC.modes.indexOf(FAC.mode) + 1) % FAC.modes.length]); }); row.appendChild(b);
   if (window.JAX) window.JAX.fac = { FAC, set: facSet, sweep: facSweep }; }, 0);
-// (build 601) the per-call FX colours: spark rgb arrays, puff / ring hexes, CSS strings, THREE.Colors. facE = the enemy side (every saturated colour ->
+// (build 602) the per-call FX colours: spark rgb arrays, puff / ring hexes, CSS strings, THREE.Colors. facE = the enemy side (every saturated colour ->
 // cyan), facH = her side (only what is cyan -> magenta). Both return their input untouched in TYPES, so a call site wrapped in them is unchanged by default.
 const _fcC = new THREE.Color(), _fcH = {};
 function facCol(x, side) { if (x == null) return x; let r, g, b, M = 1, kind = typeof x;
