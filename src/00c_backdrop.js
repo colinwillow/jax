@@ -85,7 +85,7 @@ function cybLights(P) { const g = new THREE.BufferGeometry(), ph = new Float32Ar
       for (const g of part) { g.rotateY(bear + Math.PI); g.translate(x0, 84, z0); F.push(g); } }
     const fl = new THREE.Mesh(mergeGeometries(F), cybMat(.1, 200)); fl.frustumCulled = false; fl.renderOrder = -3; CYB.float = fl;
     cybL[2].add(ring, band, fl); } }
-function cybTick(dt) { if (BACKDROP !== 'CYBER') return; CYB.t += dt; CYBU.uT.value = CYB.t;
+function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); if (BACKDROP !== 'CYBER') return;
   cybL.forEach((g, i) => { const s = CYB.par[i], cl = CYB.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); });
   if (CYB.ring) { CYB.ring.rotation.z = .18 + CYB.t * .012; /* a slow turn about its own axis (~9 min a revolution) */ CYB.band.rotation.z = CYB.ring.rotation.z; CYB.float.position.y = Math.sin(CYB.t * .12) * 3; } }
@@ -119,3 +119,50 @@ setTimeout(() => { if (BACKDROP !== 'CYBER' || !CYB.ring) return; // (after the 
     const m = new THREE.Mesh(e.geo, cybTexMat(e.map, CYB.haze[2], CYB.y0, 170)); m.scale.setScalar(k); m.position.copy(R.position); m.rotation.copy(R.rotation);
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; R.parent.add(m); R.visible = false; CYB.ring = m; CYB.ringModel = e;
     CYB.band.scale.setScalar(Math.min(e.size.x, e.size.y) * k * .5 * .86 / 72); }); }, 0);
+
+// ---------------------------------------------------------------- CLOUD CARDS (build 502, his: "I thought we could use these just as images"): his painted
+// cloud sheet (images/sky/clouds_magenta.webp, 2000x667, one atlas) as upright camera-facing CARDS in three drifting depth layers, composed with the
+// sky (framing the ring and the skyline, gaps where the moon / nebula show): BIG cumulus far out near the horizon, MEDIUM / SMALL higher up, the
+// soft MIST clouds low at the foot of the backdrop. One InstancedBufferGeometry (one draw), premultiplied alpha (no dark fringes), unfogged but
+// lightly hazed; tinted by the time of day and kept magenta / violet at night with a gentle glow. Perf panel LOOK: CLOUDS NORMAL / DENSE / SPARSE / OFF.
+const CLD = { W: 2000, H: 667, par: [.012, .03, .05], parMax: [5, 10, 14], spin: [.0035, .006, .0025], mode: (() => { try { const v = localStorage.getItem('jax.clouds'); return ['NORMAL', 'DENSE', 'SPARSE', 'OFF'].includes(v) ? v : 'NORMAL'; } catch (e) { return 'NORMAL'; } })(),
+  // atlas rects [x0, y0, x1, y1] (px, measured from the sheet's alpha): big cumulus, medium, the small one, the mist
+  R: { B1: [16, 8, 908, 316], B2: [548, 224, 1460, 480], B3: [1256, 60, 1984, 296], M1: [772, 16, 1048, 116], M2: [1012, 40, 1384, 172], M3: [56, 320, 504, 456], M4: [1496, 316, 1940, 424],
+       S1: [564, 68, 708, 112], F1: [20, 440, 800, 664], F2: [790, 504, 1240, 646], F3: [1252, 416, 1988, 664] },
+  // [rect, bearing, dist, y (centre), width m, layer] -- priority order: the first ones stay on SPARSE
+  list: [['B1', -.3, 330, 46, 190, 0], ['B3', 1.05, 325, 52, 170, 0], ['F1', .55, 215, 9, 120, 2], ['M2', -1.0, 260, 120, 80, 1], ['B2', 2.35, 320, 44, 200, 0], ['F3', -1.6, 215, 8, 125, 2],
+         ['M1', .2, 255, 150, 54, 1], ['M3', 1.75, 262, 108, 72, 1], ['B1', -2.25, 328, 50, 185, 0], ['F2', 2.0, 212, 7, 90, 2], ['M4', -2.8, 258, 128, 66, 1], ['S1', -.65, 250, 168, 32, 1],
+         ['B3', 3.0, 322, 48, 175, 0], ['F1', -2.6, 214, 9, 115, 2], ['M2', 2.85, 262, 136, 76, 1], ['F2', -.9, 210, 6, 85, 2], ['S1', 1.35, 252, 160, 30, 1], ['M3', -1.95, 260, 100, 70, 1]] };
+CLD.n = { DENSE: CLD.list.length, NORMAL: 13, SPARSE: 7, OFF: 0 };
+const cldU = { uMap: { value: null }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() }, uOff2: { value: new THREE.Vector3() } };
+const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = P.index; g.setAttribute('position', P.attributes.position);
+  const n = CLD.list.length, aP = new Float32Array(n * 4), aS = new Float32Array(n * 2), aR = new Float32Array(n * 4);
+  CLD.list.forEach(([k, b, d, y, w, L], i) => { const r = CLD.R[k], h = w * (r[3] - r[1]) / (r[2] - r[0]);
+    aP.set([b, d, y, L], i * 4); aS.set([w, h], i * 2); aR.set([r[0] / CLD.W, 1 - r[3] / CLD.H, r[2] / CLD.W, 1 - r[1] / CLD.H], i * 4); });
+  g.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(aS, 2)); g.setAttribute('aR', new THREE.InstancedBufferAttribute(aR, 4));
+  g.instanceCount = CLD.n[CLD.mode];
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: cldU, transparent: true, depthWrite: false, fog: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec4 aP, aR; attribute vec2 aS; uniform float uT; uniform vec3 uOff0, uOff1, uOff2; varying vec2 vU; varying float vHz;
+      void main() { float L = aP.w, b = aP.x + uT * (L < .5 ? ${CLD.spin[0]} : L < 1.5 ? ${CLD.spin[1]} : ${CLD.spin[2]});
+        vec3 c = vec3(sin(b) * aP.y, aP.z, cos(b) * aP.y) + (L < .5 ? uOff0 : L < 1.5 ? uOff1 : uOff2);
+        vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));   // upright: faces the camera, stays level
+        vec3 wp = c + right * position.x * aS.x + vec3(0., 1., 0.) * position.y * aS.y;
+        vU = mix(aR.xy, aR.zw, position.xy + .5); vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve; varying vec2 vU; varying float vHz;
+      void main() { vec4 t = texture2D(uMap, vU); if (t.a < .004) discard;
+        vec3 tint = mix(mix(vec3(1.), vec3(1.06, .86, .92), uEve), vec3(.8, .72, 1.05), uNight);
+        vec3 c = mix(t.rgb * tint * (1. + .3 * uNight), uFog, vHz * (1. - .6 * uNight));   // a little haze by day; at night they keep their magenta and glow
+        gl_FragColor = vec4(c * t.a, t.a);   // premultiplied: no dark fringe
+        #include <colorspace_fragment>
+      }` }));
+  m.frustumCulled = false; m.renderOrder = -2; m.visible = CLD.mode !== 'OFF'; scene.add(m); return m; })();
+new THREE.TextureLoader().load('./images/sky/clouds_magenta.webp?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; cldU.uMap.value = t; });
+function cldTick() { if (!cldMesh.visible || !cldU.uMap.value) { cldMesh.visible = CLD.mode !== 'OFF' && !!cldU.uMap.value; return; }
+  [cldU.uOff0, cldU.uOff1, cldU.uOff2].forEach((u, i) => { const s = CLD.par[i], cl = CLD.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
+    u.value.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
+setTimeout(() => { const b = document.createElement('button'), lbl = () => { b.textContent = 'CLOUDS: ' + CLD.mode + ' (tap = next)'; }; lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = ['NORMAL', 'DENSE', 'SPARSE', 'OFF']; CLD.mode = M[(M.indexOf(CLD.mode) + 1) % M.length];
+    try { localStorage.setItem('jax.clouds', CLD.mode); } catch (e) {} cldMesh.geometry.instanceCount = CLD.n[CLD.mode]; cldMesh.visible = CLD.mode !== 'OFF'; lbl(); });
+  perfRow('LOOK', b); }, 0);
