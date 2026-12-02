@@ -182,13 +182,13 @@ const CHARS = [
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
 // per-key map: Lt = (Rtp^-1 * Rsp) * Ls * (Rs^-1 * Rt) (p = parent). No per-frame sampling. Only rotations carry over (the source's bone
 // translations / scales are HER proportions); the hips' path is scaled by the ratio of the two rest hip offsets, so the feet keep their stride.
-function retargetClips(srcScene, anims, tgtScene) {
+function retargetClips(srcScene, anims, tgtScene, cache) {
   const restW = sc => { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), m = new Map(); sc.traverse(o => { if (o.isBone || /^root$/.test(o.name)) m.set(o.name, { o, w: qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())) }); }); return m; };
-  const S = restW(srcScene), T = restW(tgtScene), map = new Map(), id = new THREE.Quaternion();
-  for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
+  const map = cache && cache.map || new Map(), id = new THREE.Quaternion(); if (cache && !cache.map) cache.map = map;
+  if (!map.size) { const S = restW(srcScene), T = restW(tgtScene); for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
     const tp = T.get(t.o.parent && t.o.parent.name), sp = S.get(s.o.parent && s.o.parent.name);
     const A = tp && sp ? tp.w.clone().invert().multiply(sp.w) : id.clone(), B = s.w.clone().invert().multiply(t.w);
-    map.set(n, { A, B, k: n.endsWith('Hips') ? t.o.position.length() / Math.max(1e-6, s.o.position.length()) : 0 }); }
+    map.set(n, { A, B, k: n.endsWith('Hips') ? t.o.position.length() / Math.max(1e-6, s.o.position.length()) : 0 }); } }
   const q = new THREE.Quaternion();
   return anims.map(c => { const tracks = [];
     for (const tr of c.tracks) { const i = tr.name.lastIndexOf('.'), bn = tr.name.slice(0, i), prop = tr.name.slice(i + 1), M = map.get(bn); if (!M) continue;
@@ -208,7 +208,8 @@ function weaponJoints(srcScene, tgtScene) {
     const sw = find(srcScene, new RegExp(w + '$')), sh = find(srcScene, new RegExp('mixamorig_?' + side + 'Hand$')), th = find(tgtScene, new RegExp('mixamorig_?' + side + 'Hand$'));
     if (!sw || !sh || !th || find(tgtScene, new RegExp(w + '$'))) continue;
     const k = (len(tgtScene, side) / Math.max(1e-6, len(srcScene, side))) * sh.getWorldScale(new THREE.Vector3()).x / th.getWorldScale(new THREE.Vector3()).x;
-    const cp = (s, parent) => { const b = new THREE.Bone(); b.name = s.name; b.quaternion.copy(s.quaternion); b.position.copy(s.position).multiplyScalar(parent === th ? k : 1); parent.add(b);
+    const hs = 1 / th.getWorldScale(new THREE.Vector3()).x; // (build 639) the joint at WORLD scale 1, as hers: every gun is authored for a unit-scale joint -- under his 0.0178 armature it drew 1/56 size (his: 'no gun in game')
+    const cp = (s, parent) => { const b = new THREE.Bone(); b.name = s.name; b.quaternion.copy(s.quaternion); b.position.copy(s.position).multiplyScalar(parent === th ? k : 1); if (parent === th) b.scale.setScalar(hs); parent.add(b);
       for (const c of s.children) if (c.isBone || /weapon/.test(c.name)) cp(c, b); return b; };
     cp(sw, th); }
 }
@@ -407,7 +408,7 @@ function loadChar1(def, srcRec) {
       if (def.headY) { let h = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; });
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
-      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene);
+      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = {}); // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
@@ -513,6 +514,7 @@ function loadChar1(def, srcRec) {
     const done = () => { xrayChar(rec); RECS[def.id] = rec; ok(rec); };
     if (!def.poses) { done(); return; }
     gltfLoader.load(def.poses, pg => {
+      if (srcRec) pg.animations = retargetClips(srcRec.srcScene, pg.animations, rec.scene, gltf.rtCache); // (build 639, his: 'when you press fire he SHRINKS, really flat'): her stance poses carry HER bones' translations -- on his cm-unit bones every bone collapsed to ~1/50; retargeted like the clips (rotations only)
       for (const c of pg.animations) {
         c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name) && !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.')))); /* (build 628) only bones this rig has (ROBOTHEAD wears her poses: no ribbons) */
         const half = (keep, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
