@@ -128,7 +128,7 @@ function czFaces() { if (CZ.bare) return; /* ?sb=puzzles: bare faces for the puz
 // called at the end of buildLevel's cells (recording on, so they regrow), and once more for the body
 function cubeZoneBuild() { if (!CZ.on) return; if (!CZ.built) { CZ.built = true; czBody(); } czFaces(); hiveCubeRegrow(); /* (build 328) a level restart regrows the cube's hives (05d) */ }
 // PLAY: she arrives on the top face (her own portal stays back home), the field turns CUBE
-function cubeZoneEnter() { if (!CZ.on) return; const P = player;
+function cubeZoneEnter() { orbEnter(); if (!CZ.on) return; const P = player;
   P.pos.copy(CZ.c).add(new THREE.Vector3(-4, CZ.h, 2)); P.vel.set(0, 0, 0); P.yaw = Math.PI;
   gravSet('cube', { c: CZ.c, h: CZ.h, g: CZ.g, r: CZ.r }, P.pos); // (build 244) the planet's gravity: CZ.g of the flat world's camLook.set(P.pos.x, P.pos.y + 1, P.pos.z); camPos.copy(camLook);
   for (let q = 0; q < CZ.flyers; q++) { const a = q / CZ.flyers * 6.283, x = CZ.c.x + Math.sin(a) * 9, z = CZ.c.z + Math.cos(a) * 9; czFlyer(x, z); } }
@@ -144,9 +144,32 @@ function czLight(s) { if (s.lit) return; s.lit = true; s.t = 0; CZ.lit++;
   CZ.count.textContent = CZ.lit === 6 ? 'ALL CUBE SWITCHES LIT' : `CUBE SWITCHES ${CZ.lit} / 6`;
   if (CZ.lit === 6) { CZ.powered = true; CZ.pT = 0; sfxSet('powerup', 1, .5, .55); sfxSet('boom', .5, .6, .7); shake = Math.max(shake, .35); CZ.banner.style.opacity = 1; setTimeout(() => CZ.banner.style.opacity = 0, 3500); window.CUBE_POWERED = true; } }
 function czHud(show) { const d = show ? '' : 'none'; for (const el of [CZ.count]) if (el && el.style.display !== d) el.style.display = d; } /* (build 311, his: "what is this FLOAT MID button just floating on the screen" -- it showed over the title) */
-function cubeZoneTick(dt) { czHud(!!(CZ.on && CZ.built && !selecting)); if (!CZ.on || !CZ.built) return; const now = clock;
+function cubeZoneTick(dt) { orbTick(dt); czHud(!!(CZ.on && CZ.built && !selecting)); if (!CZ.on || !CZ.built) return; const now = clock;
   for (const s of CZ.sw) { s.spin.rotation.y += dt * (s.lit ? 2.4 : .9); s.r2.rotation.x = Math.sin(now * 1.3 + s.f) * .6; s.spin.position.y = Math.sin(now * 2 + s.f) * .12;
     if (s.lit) { s.t += dt; s.core.scale.setScalar(1 + 2 * Math.exp(-s.t * 3)); } else s.coreM.color.copy(s.OFF).multiplyScalar(.5 + .4 * Math.sin(now * 5 + s.f)); }
   if (CZ.powered) { CZ.pT += dt; const t = CZ.pT, k = Math.min(1, t / 1.5); CZ.halo.material.opacity = k * (.4 + .1 * Math.sin(t * 3));
     for (const m of CZ.mats) m.emissiveIntensity = .06 + k * (.35 + .1 * Math.sin(t * 4)); CZ.edges.material.color.setRGB(.6 + k * 2, 2.2 + k * 1.2, 2.6 + k); } }
 window.CZ = CZ; // (debug) CZ.sw.forEach(czLight) from the console powers the cube
+
+// ---------------------------------------------------------------- (build 3xx) GRAVITY BODIES, step 1: ?sb=orbit -- the flat world + ONE small cube floating
+// above it, with its own pull (00b gravOrbit). A LAUNCHER PAD beside it throws her up into its influence; the cube captures her and she turns onto it;
+// jetpack down off its bottom (or fall from its lower sides) into the world's pull and she turns back upright and lands. The same painted rounded body
+// as the cube zone (czRoundBox / czPaint), 14 m. Numbers on ORB / GF.orb.
+const ORB = { on: /[?&]sb=orbit\b/.test(location.search), h: 7, r: 1.5, at: [0, 40, -78], pad: [12, -78], padV: 40, padH: 2.5, built: false };
+function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vector3(...ORB.at);
+  if (!ORB.built) { ORB.built = true;
+    const mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: czPaint(f), roughness: .85, metalness: .05, emissive: new THREE.Color(f.base), emissiveIntensity: .25 }));
+    mats.forEach(m => m.map.repeat.set(1.75, 1.75));
+    const body = new THREE.Mesh(czRoundBox(ORB.h, ORB.r), mats); body.position.copy(c); body.castShadow = body.receiveShadow = true; scene.add(body); ORB.body = body;
+    STATIC.push({ min: c.clone().subScalar(ORB.h), max: c.clone().addScalar(ORB.h), m: null, cz: 1 });   /* bullets / rockets / enemies stop on it; she skips it while it owns her */
+    const pad = new THREE.Group(); pad.position.set(ORB.pad[0], .02, ORB.pad[1]); scene.add(pad); ORB.padG = pad;
+    const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.4, 2.8), toneMapped: false });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, .08, 8, 40), ringM); ring.rotation.x = Math.PI / 2; pad.add(ring);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32), new THREE.MeshBasicMaterial({ color: 0xff3ab0, transparent: true, opacity: .35, toneMapped: false })); disc.rotation.x = -Math.PI / 2; pad.add(disc); ORB.ring = ring; }
+  GF.cube.c.copy(c); GF.cube.h = ORB.h; GF.cube.r = ORB.r; GF.hs = ORB.h; czFloat(CZ.float); GF.g = CZ.g;
+  GF.orb = { own: 'world', y0: 0, ceil: 26, band: 12, R: 14, B: 7, gC: 2, hyst: 1.25, drift: .12, turn: 3.2, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
+  window.ORB = ORB; }
+function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.ring.rotation.z += dt * 2;
+  if (GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - ORB.pad[0], P.pos.z - ORB.pad[1]) < 1.3 && P.pos.y < ORB.padH) {   /* THE LAUNCHER: up + toward the cube */
+    const c = GF.cube.c, dx = c.x + ORB.h + 3.5 - P.pos.x, dz = c.z - P.pos.z, t = ORB.padV / GRAV; P.vel.set(dx / (2 * t), ORB.padV, dz / (2 * t)); P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0;
+    sfxLaunch(); for (let q = 0; q < 14; q++) puff(new THREE.Vector3(P.pos.x + rand(-.5, .5), .1, P.pos.z + rand(-.5, .5)), new THREE.Vector3(rand(-1, 1), rand(4, 9), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5); } }
