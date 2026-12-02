@@ -21,11 +21,15 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 543; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 544; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: true }); // (stencil: the x-ray silhouette, build 127)
+// (frame-rate pass) the CANVAS is not multisampled on phones: with the glow look (the default) the scene is drawn into its own target -- which carries the AA
+// setting's MSAA -- and the canvas only ever receives ONE full-screen composite quad, so a 4x canvas was pure cost (its samples stored + resolved every frame).
+// Desktop keeps it (the PLAIN look draws straight to the canvas). ?canvasaa=0 / 1 forces it (A/B).
+const CANVAS_AA = /[?&]canvasaa=1/.test(location.search) || (!/[?&]canvasaa=0/.test(location.search) && !matchMedia('(pointer: coarse)').matches);
+const renderer = new THREE.WebGLRenderer({ antialias: CANVAS_AA, powerPreference: 'high-performance', stencil: true }); // (stencil: the x-ray silhouette, build 127)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;

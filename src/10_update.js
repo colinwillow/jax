@@ -584,7 +584,8 @@ const BENCH = { on: false }; let benchStart = () => {};
 // every OTHER display refresh -- 30 FPS, as KORAJIN's default -- so the GPU does half the work and the phone runs cooler; the game steps once
 // per rendered frame with the real elapsed time (it is dt-based already). A switch on the perf panel: FRAME CAP 30 / 60 / OFF (60 = for 120 Hz screens).
 const FCAP = { mode: matchMedia('(pointer: coarse)').matches ? 30 : 0, last: 0 };
-const DRES = { auto: true, r: 1.25, min: .9, max: 1.6, step: .125, every: 1.5, slow: 21, fast: 14.5, t: 0, n: 0, ms: 0 };
+// (frame-rate pass) phones: AUTO may go down to .75 (it sat pinned at the old .9 floor at 18 fps, with nowhere left to go)
+const DRES = { auto: true, r: 1.25, min: matchMedia('(pointer: coarse)').matches ? .75 : .9, max: 1.6, step: .125, every: 1.5, slow: 21, fast: 14.5, t: 0, n: 0, ms: 0 };
 function dresTick(ms) {
   if (!DRES.auto || BENCH.on || selecting) { DRES.t = DRES.n = DRES.ms = 0; return; }
   DRES.t += ms; DRES.n++; DRES.ms += ms; DRES.hold = Math.max(0, (DRES.hold || 0) - ms);
@@ -602,6 +603,10 @@ function dresTick(ms) {
   if (fast && !DRES.hold && DRES.r >= DRES.max && typeof gscatGrow === 'function') gscatGrow();   /* ...and comes back once the resolution is full */
   const down = avg > slow || creep, to = down ? Math.max(DRES.min, DRES.r - DRES.step) : fast && !DRES.hold ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
   if (down && to < DRES.r) { const now = performance.now(); DRES.holdLen = now - (DRES.lastDown || -1e9) < 180000 ? Math.min(240000, (DRES.holdLen || 60000) * 2) : 60000; DRES.hold = DRES.holdLen; DRES.lastDown = now; DRES.good = 0; }
+  // AA UNDER LOAD (frame-rate pass): MSAA into the half-float target is the frame's biggest single GPU cost (headless: ~45 % of the frame). With RES AUTO at
+  // its floor and the frame still slow, MSAA steps down to FXAA (DRES.aaDown) until the resolution has climbed back off the floor; his choice is restored then.
+  if (down && to <= DRES.min && DRES.r <= DRES.min && (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && !DRES.aaDown) { DRES.aaDown = KL.aa; KL.aa = 'FXAA'; }
+  else if (DRES.aaDown && to > DRES.min + .01) { KL.aa = DRES.aaDown; DRES.aaDown = null; }
   if (to !== DRES.r && Math.min(devicePixelRatio, to) !== renderer.getPixelRatio()) { DRES.r = to; renderer.setPixelRatio(Math.min(devicePixelRatio, to)); renderer.setSize(innerWidth, innerHeight); } else DRES.r = to;
 }
 renderer.info.autoReset = false;
@@ -677,7 +682,7 @@ renderer.info.autoReset = false;
     ['GI STRENGTH', 'giK', 0, 5, .1], ['GI HEIGHT', 'giH', .4, 5, .1], ['RES AUTO MAX', 'dmax', 1, 2, .125]];
   const LDEF = { aa: 'MSAA', sharpen: .8, bloomK: .7, bloomT: 2.5, sat: 1.06, exposure: .5, vig: 1, giK: 2.5, giH: 5, dmax: 1.6 }; /* (build 340, his: "set all this as the standards" -- his tuned look from his phone; RESET LOOK returns here) */
   const LT = Object.assign({}, LDEF, (() => { try { return JSON.parse(localStorage.getItem('jax.look2') || '{}'); } catch (e) { return {}; } })());
-  const lApply = () => { KL.aa = LT.aa; KL.sharpen = LT.sharpen; KL.bloomK = LT.bloomK; KL.bloomT = LT.bloomT; KL.sat = LT.sat; KL.exposure = LT.exposure; KL.vig = LT.vig;
+  const lApply = () => { KL.aa = LT.aa; DRES.aaDown = null; /* his pick wins over AA-under-load */ KL.sharpen = LT.sharpen; KL.bloomK = LT.bloomK; KL.bloomT = LT.bloomT; KL.sat = LT.sat; KL.exposure = LT.exposure; KL.vig = LT.vig;
     GI.K = LT.giK; if (GI.on) GI.U.uGiK.value = GI.K; GI.U.uGiH.value = LT.giH; DRES.max = LT.dmax;
     try { localStorage.setItem('jax.look2', JSON.stringify(LT)); } catch (e) {} lDraw(); };
   const tune = box.querySelector('#tune');
@@ -749,7 +754,7 @@ function perfTick(ms, cpu) {
   if (PERF.hold > 0) { PERF.hold -= ms; return; }
   PERF.n++; PERF.t += ms; PERF.cpu += cpu; PERF.worst = Math.max(PERF.worst, ms);
   if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
-      PERF.el.innerHTML = (DRES.auto ? '' : `<span style="color:#ffb030"><b>RES FIXED ${renderer.getPixelRatio().toFixed(2)}</b></span> &middot; `) + `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + rphPerf() + gravTpPerf() + perfSplit(); }
+      PERF.el.innerHTML = (DRES.auto ? '' : `<span style="color:#ffb030"><b>RES FIXED ${renderer.getPixelRatio().toFixed(2)}</b></span> &middot; `) + `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x${DRES.aaDown ? ' AA&darr;FXAA' : ''} &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + rphPerf() + gravTpPerf() + perfSplit(); }
     { const i = renderer.info; fpsChip(Math.round(PERF.n * 1000 / PERF.t), PERF.worst, i.render.calls + ' draws · ' + (i.render.triangles / 1000).toFixed(0) + 'k tris · ' + renderer.getPixelRatio().toFixed(2) + 'x · cpu ' + (PERF.cpu / Math.max(1, PERF.n)).toFixed(0) + ' ms'); } /* (his: 'I can't see the draws and tris anymore') the HUD chip carries them too */ /* (488) FPS ON HUD (08) */ PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
 }
 let last = performance.now();
