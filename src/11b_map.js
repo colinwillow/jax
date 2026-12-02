@@ -20,7 +20,10 @@ MAP.fr = { ar: 1.06, cx: .553, cy: .433 }; MAP.mask = new Image(); MAP.mask.onlo
 MAP.qr2 = 12; MAP.shape = (() => { try { return localStorage.getItem('jax.mapshape') || 'quarter'; } catch (e) { return 'quarter'; } })(); MAP.qr = 22;
 function mapEl() { if (MAP.el) return MAP.el; const c = MAP.el = document.createElement('canvas'); c.id = 'minimap';
   c.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 4px);top:calc(env(safe-area-inset-top) + 4px);z-index:6;pointer-events:auto;touch-action:none;display:none;transform-origin:100% 0;transition:transform .15s ease-out,opacity .15s';
-  c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapMini(true); }); /* (564, his: "tap the map to minimize it into a little pill") */
+  /* (BIG MAP) a TAP still folds it (564); a LONG PRESS (MAP.lpMs) opens the big map; so does the small expand button on its top edge */
+  c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.lpF = 0; clearTimeout(MAP.lpT); MAP.lpT = setTimeout(() => { MAP.lpF = 1; bigOpen(); }, MAP.lpMs); });
+  c.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); clearTimeout(MAP.lpT); if (!MAP.lpF) mapMini(true); MAP.lpF = 0; });
+  c.addEventListener('pointercancel', () => { clearTimeout(MAP.lpT); }); /* (564, his: "tap the map to minimize it into a little pill") */
   document.body.appendChild(c); MAP.cx = c.getContext('2d');
   // (568) HIS OUTLINE ART hook: images/ui/map_frame.webp (when he sends it) laid over the quarter map at the canvas's size; absent = just the drawn rim
   const fr = MAP.frame = document.createElement('img'); fr.id = 'mapframe'; fr.alt = ''; fr.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 4px);z-index:7;pointer-events:none;display:none';
@@ -162,6 +165,110 @@ function beaconStep() { const live = new Set();
     B.el.style.display = 'block'; B.el.style.color = col; B.el.style.transform = 'translate(' + Math.round(px - 14) + 'px,' + Math.round(py - 12) + 'px)'; B.el.style.width = '28px';
     B.ar.style.transform = 'rotate(' + ang.toFixed(3) + 'rad)'; B.tx.textContent = Math.round(d) + 'm'; }
   for (const id of [...BEACON.L.keys()]) if (!live.has(id)) beaconDrop(id); }
+
+// ---------------------------------------------------------------- THE BIG MAP + THE WAYPOINT (his: "make the map so you can click it to make it
+// BIGGER and really look, and PLACE A WAYPOINT, and it shows in-game in 3D, like a hologram, so you can just go to it").
+// OPEN: a long press on the minimap, the small expand button on its top edge, M (desktop), the pad's Back / View button. Most of the screen,
+// semi-transparent, NORTH-UP (the minimap's view with the camera turned to 0), the same revealed tiles bigger, the bases, her, partners, bots.
+// Drag = pan, pinch / wheel = zoom, a TAP = place the ONE waypoint (tap it again = clear). Close: the X, a tap outside, M / Esc / Back again.
+// THE WAYPOINT (local; sharing it can come later): a cyan diamond on both maps (the minimap clamps it to the rim), and in the world a hologram: a
+// thin light column + a slowly turning ring and a chevron at head height, the distance under it when far, an edge arrow when off-screen. It clears
+// when she gets within MAP.wpR m, with a little chime.
+MAP.lpMs = 420; MAP.wp = null; MAP.wpR = 4; MAP.wpCol = '#5affe0';
+const BIG = { open: 0, el: null, cv: null, g: null, cx: 0, cz: 0, k: 3, ptr: new Map(), pinch: 0, moved: 0, t0: 0, padPrev: false };
+function bigEl() { if (BIG.el) return BIG.el; const o = BIG.el = document.createElement('div'); o.id = 'bigmap';
+  o.style.cssText = 'position:fixed;inset:0;z-index:40;display:none;background:rgba(2,8,12,.45);touch-action:none;';
+  const cv = BIG.cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:4%;top:5%;width:92%;height:90%;border-radius:16px;border:1px solid rgba(90,255,224,.45);background:rgba(6,14,20,.74);touch-action:none;';
+  const x = document.createElement('button'); x.textContent = '✕'; x.style.cssText = 'position:absolute;right:calc(4% + 8px);top:calc(5% + 8px);width:40px;height:40px;border-radius:20px;border:1px solid rgba(90,255,224,.6);background:rgba(6,14,20,.8);color:#5affe0;font:800 18px system-ui;z-index:2;';
+  const hint = document.createElement('div'); hint.style.cssText = 'position:absolute;left:calc(4% + 14px);bottom:calc(5% + 10px);font:700 11px system-ui;color:rgba(200,255,245,.75);pointer-events:none;text-shadow:0 0 3px #000';
+  hint.textContent = 'drag = pan · pinch / wheel = zoom · tap = waypoint (tap it again = clear)';
+  o.append(cv, x, hint); document.body.appendChild(o); BIG.g = cv.getContext('2d');
+  x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bigClose(); });
+  o.addEventListener('pointerdown', e => { if (e.target === o) { e.preventDefault(); bigClose(); } }); /* a tap outside the map */
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cv.setPointerCapture(e.pointerId); BIG.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (BIG.ptr.size === 1) { BIG.moved = 0; BIG.t0 = performance.now(); BIG.sx = e.clientX; BIG.sy = e.clientY; } BIG.pinch = BIG.ptr.size >= 2 ? bigSpan() : 0; });
+  cv.addEventListener('pointermove', e => { const q = BIG.ptr.get(e.pointerId); if (!q) return; e.preventDefault();
+    if (BIG.ptr.size >= 2) { q.x = e.clientX; q.y = e.clientY; const sp = bigSpan(); if (BIG.pinch > 0 && sp > 0) bigZoom(sp / BIG.pinch); BIG.pinch = sp; BIG.moved = 1; return; }
+    const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; if (Math.hypot(e.clientX - BIG.sx, e.clientY - BIG.sy) > 8) BIG.moved = 1;
+    BIG.cx += dx / BIG.k; BIG.cz += dy / BIG.k; /* screen x = -k (x - cx): drag right -> the world moves right */ });
+  const up = e => { const had = BIG.ptr.delete(e.pointerId); if (!had) return; e.preventDefault(); if (BIG.ptr.size === 0 && !BIG.moved && performance.now() - BIG.t0 < 450) bigTap(e); BIG.pinch = BIG.ptr.size >= 2 ? bigSpan() : 0; if (BIG.ptr.size) BIG.moved = 1; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { BIG.ptr.delete(e.pointerId); BIG.moved = 1; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); bigZoom(Math.exp(-e.deltaY * .0015)); }, { passive: false });
+  return o; }
+function bigSpan() { const v = [...BIG.ptr.values()]; return v.length < 2 ? 0 : Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); }
+function bigZoom(f) { BIG.k = clamp(BIG.k * f, .6, 14); }
+/* screen (css px, relative to the canvas) <-> world (north-up: +z up, -x right, as the minimap with the camera at 0) */
+function bigW2S(x, z) { const r = BIG.cv.getBoundingClientRect(); return [r.width / 2 - (x - BIG.cx) * BIG.k, r.height / 2 - (z - BIG.cz) * BIG.k]; }
+function bigS2W(px, py) { const r = BIG.cv.getBoundingClientRect(); return [BIG.cx - (px - r.width / 2) / BIG.k, BIG.cz - (py - r.height / 2) / BIG.k]; }
+function bigTap(e) { const r = BIG.cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (MAP.wp) { const [wx, wy] = bigW2S(MAP.wp.x, MAP.wp.z); if (Math.hypot(wx - px, wy - py) < 22) { wpSet(null); return; } }
+  const [x, z] = bigS2W(px, py); wpSet({ x, z }); }
+function bigOpen() { if (selecting || !model) return; bigEl(); BIG.open = 1; BIG.el.style.display = 'block'; BIG.cx = player.pos.x; BIG.cz = player.pos.z;
+  const r = BIG.cv.getBoundingClientRect(); BIG.k = clamp(Math.min(r.width, r.height) / 200, .8, 6); /* ~200 m across */ bigDraw(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
+function bigClose() { if (!BIG.open) return; BIG.open = 0; BIG.ptr.clear(); if (BIG.el) BIG.el.style.display = 'none'; try { sfxSet('ui', .35, .9, 1); } catch (e) {} }
+function bigToggle() { if (BIG.open) bigClose(); else bigOpen(); }
+function bigDraw() { const cv = BIG.cv, g = BIG.g, r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * d), H = Math.round(r.height * d);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const k = BIG.k, e = r.width / 2 + BIG.cx * k, f = r.height / 2 + BIG.cz * k, sx = (x, z) => -k * x + e, sy = (x, z) => -k * z + f;
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  g.setTransform(-k * d, 0, 0, -k * d, e * d, f * d); const cs = CH.size, rd = GRID.road, wk = GRID.road + GRID.side * 2, hx = r.width / 2 / k + cs, hz = r.height / 2 / k + cs;
+  const vis = T => Math.abs(T.x0 + cs / 2 - BIG.cx) < hx && Math.abs(T.z0 + cs / 2 - BIG.cz) < hz;
+  for (const T of MAP.tiles.values()) { if (!vis(T)) continue; if (T.w) { g.fillStyle = MAP.col.walk; g.fillRect(T.x0 - wk / 2, T.z0, wk, cs); g.fillStyle = MAP.col.road; g.fillRect(T.x0 - rd / 2, T.z0, rd, cs); }
+    if (T.s) { g.fillStyle = MAP.col.walk; g.fillRect(T.x0, T.z0 - wk / 2, cs, wk); g.fillStyle = MAP.col.road; g.fillRect(T.x0, T.z0 - rd / 2, cs, rd); } }
+  for (const T of MAP.tiles.values()) if (T.cv && vis(T)) g.drawImage(T.cv, T.x0, T.z0, cs, cs);
+  g.setTransform(d, 0, 0, d, 0, 0); const sc = 1.5;
+  mapMarks(g, sx, sy, 0, 0, 0, sc);
+  const dot = (x, z, col, rr) => { g.beginPath(); g.arc(sx(x, z), sy(x, z), rr, 0, 6.2832); g.fillStyle = col; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.75)'; g.stroke(); };
+  if (MAP.en) for (const G of golems) if (G.alive && G.pos) dot(G.pos.x, G.pos.z, MAP.col.en, 2.4);
+  try { for (const B of BOT.list) if (!B.down && B.pos && !(B.root && !B.root.visible)) dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 4.5); } catch (er) {}
+  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model || !Q.model.visible || Q.down || Q.dn) continue; const M = Q.model.position; dot(M.x, M.z, mapPeerCol(id), 5); }
+  { const P = player.pos, X0 = sx(P.x, P.z), Y0 = sy(P.x, P.z), fx = -Math.sin(player.yaw), fy = -Math.cos(player.yaw); /* her facing on the north-up map */
+    g.beginPath(); g.moveTo(X0 + fx * 10, Y0 + fy * 10); g.lineTo(X0 - fx * 6 - fy * 6, Y0 - fy * 6 + fx * 6); g.lineTo(X0 - fx * 3, Y0 - fy * 3); g.lineTo(X0 - fx * 6 + fy * 6, Y0 - fy * 6 - fx * 6); g.closePath();
+    g.fillStyle = NET.on && NET.match && NET.match.teams ? netTeamCol(NET.myId) : MAP.col.me; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.stroke(); }
+  g.fillStyle = 'rgba(200,255,245,.8)'; g.font = '800 11px system-ui'; g.textAlign = 'left'; g.fillText(Math.round(r.width / k) + ' m across', 14, 22); }
+/* the waypoint's mark on a map (called from mapMarks): a cyan diamond; on the minimap clamped to the rim */
+function mapWpMark(g, X, Y, Cx, Cy, Rp, sc) { const W = MAP.wp; if (!W) return; let x = X(W.x, W.z), y = Y(W.x, W.z), out = 0;
+  if (Rp) { const dx = x - Cx, dy = y - Cy, L = Math.hypot(dx, dy), M = Rp - 7; if (L > M) { x = Cx + dx / L * M; y = Cy + dy / L * M; out = 1; } }
+  const r = (out ? 3.6 : 4.8) * sc; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath();
+  g.fillStyle = MAP.wpCol; g.globalAlpha = out ? .75 : 1; g.fill(); g.globalAlpha = 1; g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.stroke(); }
+// the 3D hologram
+const WPH = { B: null, ring: null, chev: null, y: 0 };
+function wpHolo() { if (WPH.B) return; WPH.B = beaconMake(MAP.wpCol); const c = new THREE.Color(MAP.wpCol).multiplyScalar(1.6);
+  const mat = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  WPH.ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .025, 6, 40), mat); WPH.ring.rotation.x = Math.PI / 2;
+  const sh = new THREE.Shape(); sh.moveTo(-.34, .22); sh.lineTo(0, -.16); sh.lineTo(.34, .22); sh.lineTo(.34, .08); sh.lineTo(0, -.3); sh.lineTo(-.34, .08); sh.closePath();
+  WPH.chev = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat); for (const m of [WPH.ring, WPH.chev]) { m.frustumCulled = false; m.renderOrder = 5; scene.add(m); } }
+function wpDrop() { if (!WPH.B) return; scene.remove(WPH.B.m); WPH.B.m.material.dispose(); WPH.B.el.remove(); for (const m of [WPH.ring, WPH.chev]) { scene.remove(m); m.geometry.dispose(); } WPH.ring.material.dispose(); WPH.B = WPH.ring = WPH.chev = null; }
+function wpSet(w) { MAP.wp = w; if (!w) { wpDrop(); try { sfxSet('ui', .3, .8, .9); } catch (e) {} return; }
+  let y = 0; try { y = Math.max(0, staticTopAt(w.x, w.z)); } catch (e) {} w.y = y; try { sfxBeep(660, .18); } catch (e) {} }
+/* an edge arrow for a 3D mark (the 561 partner-beacon code): off-screen -> on the edge pointing at it; on-screen + far -> just the distance under it */
+function beaconEdge(B, x, y, z, d, col, label) { const v = BEACON.v.set(x, y, z).project(camera), behind = v.z > 1, W = innerWidth, H = innerHeight;
+  if (!behind && Math.abs(v.x) < .96 && Math.abs(v.y) < .92) { if (!label) { B.el.style.display = 'none'; return; }
+    B.el.style.display = 'block'; B.el.style.color = col; B.ar.style.display = 'none'; B.el.style.width = '40px'; B.el.style.transform = 'translate(' + Math.round((v.x + 1) / 2 * W - 20) + 'px,' + Math.round((1 - v.y) / 2 * H + 10) + 'px)'; B.tx.textContent = label; return; }
+  B.ar.style.display = ''; let px = v.x, py = v.y; if (behind) { px = -px; py = -py; } const L = Math.hypot(px, py) || 1; px /= L; py /= L;
+  const ex = W / 2 - BEACON.edge, ey = H / 2 - BEACON.edge - 10, k = Math.min(Math.abs(px) > 1e-4 ? ex / Math.abs(px) : 1e9, Math.abs(py) > 1e-4 ? ey / Math.abs(py) : 1e9);
+  B.el.style.display = 'block'; B.el.style.color = col; B.el.style.width = '28px'; B.el.style.transform = 'translate(' + Math.round(W / 2 + px * k - 14) + 'px,' + Math.round(H / 2 - py * k - 12) + 'px)';
+  B.ar.style.transform = 'rotate(' + Math.atan2(px, py).toFixed(3) + 'rad)'; B.tx.textContent = Math.round(d) + 'm'; }
+function wpStep(dt) { const W = MAP.wp; if (!W || selecting || !model) { if (WPH.B && (!W || selecting)) { WPH.B.el.style.display = 'none'; } if (!W) wpDrop(); return; }
+  wpHolo(); const P = player.pos, dh = Math.hypot(W.x - P.x, W.z - P.z), d = Math.hypot(dh, W.y - P.y), t = performance.now() / 1000;
+  if (dh < MAP.wpR) { wpSet(null); try { sfxBeep(880, .22); setTimeout(() => { try { sfxBeep(1320, .2); } catch (e) {} }, 110); } catch (e) {} return; } /* reached: the chime */
+  const B = WPH.B; B.m.position.set(W.x, W.y, W.z); B.m.material.uniforms.a.value = clamp((dh - MAP.wpR) / 6, .25, 1) * .9;
+  const hy = W.y + 1.7 + Math.sin(t * 2) * .08; WPH.ring.position.set(W.x, hy, W.z); WPH.ring.rotation.z = t * .9; WPH.ring.material.opacity = .55 + .2 * Math.sin(t * 3);
+  WPH.chev.position.set(W.x, hy + .55, W.z); WPH.chev.rotation.y = t * 1.2;
+  const s = clamp(dh / 25, 1, 3); WPH.ring.scale.setScalar(s); WPH.chev.scale.setScalar(s); /* stays readable far off */
+  beaconEdge(B, W.x, hy, W.z, d, MAP.wpCol, dh > 12 ? Math.round(d) + 'm' : ''); }
+/* M (desktop), Esc closes; the pad's Back / View (button 8) */
+addEventListener('keydown', e => { if (e.repeat || selecting || !model) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
+  if (e.code === 'KeyM') { e.preventDefault(); bigToggle(); } else if (e.code === 'Escape' && BIG.open) { e.preventDefault(); bigClose(); } });
+function bigPad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of ps) if (p && p.connected) { g = p; break; } if (!g) { BIG.padPrev = false; return; }
+  const b = g.buttons[8], on = !!(b && (b.pressed || b.value > .5)); if (on && !BIG.padPrev && !selecting && model) bigToggle(); BIG.padPrev = on; }
+function bigStep(dt) { bigPad(); wpStep(dt); if (BIG.open) { if (selecting) bigClose(); else bigDraw(); } }
+/* the small expand button on the minimap's top edge (left end) */
+const mapXBtn = document.createElement('button'); mapXBtn.id = 'mapexpand'; mapXBtn.setAttribute('aria-label', 'open the big map');
+mapXBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" fill="none" stroke="#5affe0" stroke-width="2.2" stroke-linecap="round"/></svg>';
+mapXBtn.style.cssText = 'position:fixed;z-index:8;display:none;width:26px;height:26px;padding:0;border-radius:13px;border:1px solid rgba(90,255,224,.55);background:rgba(6,14,20,.7);align-items:center;justify-content:center;touch-action:none;';
+document.body.appendChild(mapXBtn); mapXBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bigOpen(); });
+function mapXPlace() { const now = performance.now(); if (now - (MAP.xT || 0) < 200) return; MAP.xT = now; const c = MAP.el, show = c && c.style.display !== 'none' && !MAP.mini && MAP.on && !selecting; const want = show ? 'flex' : 'none'; if (mapXBtn.style.display !== want) mapXBtn.style.display = want; if (!show) return;
+  const r = c.getBoundingClientRect(); mapXBtn.style.left = Math.round(r.left + 8) + 'px'; mapXBtn.style.top = Math.round(r.top + 8) + 'px'; }
 // perf panel ONLINE: the two switches
 { const b = document.createElement('button'), lb = () => b.textContent = 'ONLINE MINIMAP ' + (MAP.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.on = !MAP.on; try { localStorage.setItem('jax.minimap', MAP.on ? '1' : '0'); } catch (er) {} lb(); if (!MAP.on && MAP.el) MAP.el.style.display = 'none'; });
@@ -170,4 +277,4 @@ function beaconStep() { const live = new Set();
   const b3 = document.createElement('button'), lb3 = () => b3.textContent = 'ONLINE BEACONS ' + (BEACON.on ? 'ON' : 'OFF'); lb3();
   b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BEACON.on = !BEACON.on; try { localStorage.setItem('jax.beacons', BEACON.on ? '1' : '0'); } catch (er) {} lb3(); });
   perfRow('ONLINE', b); perfRow('ONLINE', b2); perfRow('ONLINE', b3); }
-if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON, mapBaseScan });
+if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON, mapBaseScan, BIG, bigOpen, bigClose, wpSet, WPH });
