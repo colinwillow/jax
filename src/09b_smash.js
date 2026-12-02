@@ -70,13 +70,33 @@ function smAssist(h, tS, R) { const P = player, cone = SMAS.ang * Math.PI / 180;
 function smashSet(on) { SMASH.on = !!on; try { localStorage.setItem('jax.smash', SMASH.on ? '1' : '0'); } catch (e) {} }
 
 // a flick: start the next attack now, or buffer it while the current one is still in its hit window
+// CHAIN DIRECTIONS (his: "if melee is contained to just SWIPE UP on the right stick, it frees the other directions ... once you're already in a melee and
+// stringing attacks, if you swipe a DIFFERENT direction, she does the attack in THAT direction"). OUTSIDE a chain only a right flick UP (within SMCH.up rad
+// of straight up) starts SMASH; any other flick is eaten (no pickaxe, no attack -- free for later uses). INSIDE a chain (an attack playing, or SMASH.win s
+// after one) ANY flick continues it, and its direction, camera-relative, is the next attack's heading (up = along the camera, left = 90 deg left, down =
+// behind her); she eases round (SMAS.face) and the aim assist looks around THAT heading. A flick buffered mid-attack keeps its direction (P.smQh).
+// Button strikes (F / right mouse / pad X): in a chain the heading comes from the pad's RIGHT stick if pushed (input.swingAim), else the move keys / stick.
+// SMASH CHAIN CAMERA: FOLLOW (default) eases the camera yaw SMCH.k of the way to her new heading over ~.35 s; STAY leaves it (jax.smChainCam / jax.smChainK).
+const SMCH = { up: .7, cam: 'FOLLOW', k: .6, t: 0, tgt: 0 };
+try { const a = localStorage.getItem('jax.smChainCam'), b = parseFloat(localStorage.getItem('jax.smChainK')); if (a === 'FOLLOW' || a === 'STAY') SMCH.cam = a; if (isFinite(b)) SMCH.k = b; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'SMASH CHAIN CAMERA: ' + SMCH.cam; }; draw();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMCH.cam = SMCH.cam === 'FOLLOW' ? 'STAY' : 'FOLLOW'; try { localStorage.setItem('jax.smChainCam', SMCH.cam); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b); smNumRow('SMASH CHAIN CAMERA STRENGTH', () => SMCH.k, v => { SMCH.k = +v.toFixed(2); }, 0, 1, .05, v => v.toFixed(2), 'jax.smChainK'); }, 0);
 function smashGo(flick, aimNow) {
-  const P = player, rec = RECS[charId], m = P.mel;
-  if (m && m.sm) { if (m.tc >= m.sm.a1) { smashEnd(m, false); } else { P.smQ = true; return true; } }
+  const P = player, rec = RECS[charId], m = P.mel, inChain = !!(m && m.sm) || (P.smIx !== undefined && clock - (P.smEndT || -9) < SMASH.win);
+  const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, fl = Math.hypot(fx, fy) > .3;
+  if (fl && !inChain && !(fy > 0 && Math.atan2(Math.abs(fx), fy) < SMCH.up)) return true; /* outside a chain: only UP starts it (the flick is eaten) */
+  let hReq = P.smHnext ?? null; P.smHnext = null;
+  if (inChain && hReq === null) { const sa = input.swingAim;
+    if (fl) hReq = Math.atan2(camR.x * fx + camF.x * fy, camR.z * fx + camF.z * fy);
+    else if (sa && sa.lengthSq() > .25) hReq = Math.atan2(camR.x * sa.x + camF.x * sa.y, camR.z * sa.x + camF.z * sa.y);
+    else if (wish.lengthSq() > .04) hReq = Math.atan2(wish.x, wish.z); }
+  if (input.swingAim) input.swingAim.set(0, 0);
+  if (m && m.sm) { if (m.tc >= m.sm.a1) { smashEnd(m, false); } else { P.smQ = true; P.smQh = hReq; return true; } }
   else if (m) return true; /* a CURRENT-style strike still playing (the switch flipped mid-swing): let it finish */
   const ix = P.smIx !== undefined && clock - (P.smEndT || -9) < SMASH.win ? (P.smIx + 1) % SMASH.atk.length : 0, A = SMASH.atk[ix];
   if (!rec || !rec.full || !rec.full[A.clip]) return false;
-  let h = aimNow && P.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z);
+  let h = hReq !== null ? hReq : aimNow && P.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z);
   const k = Math.max(.2, SMASH.spd), T0 = ROLLT / k, B = (A.hit - A.t0) / A.pre + (A.end - A.hit) / A.post, hold = A.hold / k, r = B / Math.max(.1, ROLLREF.move / k - hold), tS = (A.hit - A.t0) / (A.pre * r) + .02;
   const DM = ROLLREF.D * SMASH.dist; let D = DM, tgt = null, tgtG = null, dyT = 0, L = null;
   if (!GF.local) { const R = DM * SMAS.reach + SMASH.arrive; L = smAssist(h, tS, R); if (L) { const tA = clamp(Math.max(tS + .04, DODGE.v * (Math.max(0, L.d - SMASH.arrive) / ROLLREF.D) * T0 / 24), .15, T0) + .04; L = smAssist(h, tA, R) || L; } /* lead to where it will be when she ARRIVES */ if (L) { h = L.h; D = clamp(L.d - SMASH.arrive, 0, DM * SMAS.reach); tgt = L.p; tgtG = L.G; dyT = L.dy; } } /* the AIM ASSIST */
@@ -85,6 +105,7 @@ function smashGo(flick, aimNow) {
   P.mel = { sm: A, ix, clip: A.clip, len: rec.full[A.clip].duration, dur: 1, span0: 0, span: 1, t: 0, tc: A.t0, u: A.t0 / rec.full[A.clip].duration, h, hold: 0, struck: false,
     D, T, k, r, tS, kc, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k * kc, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, tgtG, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
   if (L && Math.abs(dyT) > .6) { const g = GRAV * gravMul(1); if (dyT > 0) { P.vel.y = clamp(dyT / tS + .5 * g * tS, 0, 13); P.grounded = false; } else if (!P.grounded) P.vel.y = clamp(dyT / tS, -9, 0); } /* 3-D: meet a target above / below */
+  if (inChain && hReq !== null && SMCH.cam === 'FOLLOW' && SMCH.k > 0 && !GF.local) { const d = Math.atan2(Math.sin(P.mel.h - camYaw), Math.cos(P.mel.h - camYaw)); if (Math.abs(d) > .44) { SMCH.tgt = camYaw + d * SMCH.k; SMCH.t = .5; } } /* the chain CAMERA: ease round toward her new heading */
   P.smIx = ix; P.smQ = false; P.swingT = 9; P.melOut = null; P.aflip = null;
   smashWhoosh(ix, 0); sfxMeleeVoice(ix === SMASH.atk.length - 1 ? 'fin' : 'kiai'); /* (build 564) her kiai (06) */ smFx.limbsPrev = null; smashStage(P.mel); warpMelee(gravPt(P.pos).clone(), null, true, false, true); /* GRID WARP (03b): the lunge's take-off */ return true;
 }
@@ -99,7 +120,7 @@ function smashTick(m, dt) {
   smearSample(m, dt);
   if (m.tc >= A.a0 && (m.tc <= A.a1 + .02 || (m.lock && !m.any && m.t < m.T + .08))) melSweep(m); /* (assist) a locked lunge still travelling keeps its hit open till she arrives */
   // the recovery: the next flick (buffered or new) cuts in once past the hit window; a move / jump / dodge breaks out; else it ends at `end`
-  if (m.tc >= A.a1) { if (P.smQ && !P.kd) { P.smQ = false; smashEnd(m, false); smashGo(null, false); return; } /* (build 474) straight into the next SMASH attack (meleeGo fell to the CURRENT style when the switch is off: the unarmed trigger chain) */
+  if (m.tc >= A.a1) { if (P.smQ && !P.kd) { P.smQ = false; P.smHnext = P.smQh ?? null; P.smQh = null; smashEnd(m, false); smashGo(null, false); return; } /* (build 474) straight into the next SMASH attack (meleeGo fell to the CURRENT style when the switch is off: the unarmed trigger chain) */
     if (wish.lengthSq() > .04 && m.t > m.T || P.jumpBuf > 0 || input.jump || input.roll) { smashEnd(m, true); return; } }
   if (m.tc >= A.end || P.kd) smashEnd(m, true);
 }
@@ -256,6 +277,7 @@ function smashStage(m) { const A = m.sm, v2 = SMSTY.sheets === 'V2', sn = smSwip
   const R = SMSHEET.ring2; if (v2 && m.ix > 0 && R.ok) smashSheet('ring2', player.pos, { fps: R.fps, delay: m.tS - (R.peak + .5) / R.fps, follow: smFollow(m, 1.1, .9, true) }); }
 // every frame (the camera code in 10, real time -- the flare keeps animating through the hit-stop, as in the arcade): the kick, the ribbon, the flares
 function smashCam() { const rn = performance.now() / 1000, rdt = DBG.dt || Math.min(.05, rn - (smFx.last || rn)); smFx.last = rn; const now = smFx.clk += rdt; /* DBG.dt: a fixed step for frame captures */
+  if (SMCH.t > 0) { SMCH.t -= rdt; camYaw += Math.atan2(Math.sin(SMCH.tgt - camYaw), Math.cos(SMCH.tgt - camYaw)) * (1 - Math.exp(-9 * rdt)); }
   if (SMK.v.lengthSq() > 1e-6) { camera.position.add(SMK.v); SMK.v.multiplyScalar(Math.exp(-16 * rdt)); }
   const S = smFx.segs; while (S.length && now - S[0].ta > smFx.life) S.shift();
   smFx.mesh.visible = S.length > 0 && !SMSHEET[smSwipe()].ok; /* his painted swipe replaces the ribbon */ smashCards(rdt);

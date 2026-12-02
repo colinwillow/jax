@@ -202,7 +202,7 @@ function sfxClink() { sfxSet('ping', .3, 1.1, 1.3); }
 function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punch + the motor roar (was a noise sweep) */
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
-const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2() };
+const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2(), swingAim: new THREE.Vector2() /* (SMASH chain) the pad's right stick at an X press */ };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
 const WEAPONS = ['pistol', 'dual', 'rifle', 'rifle_auto', 'rpg', 'homing', 'grenade']; /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
 let wpn = 0; /* (his: "an idle pose with the pistol instead") the select stage shows her relaxed pistol idle */
@@ -530,7 +530,7 @@ function readInput() {
     if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
     // (his: "you're supposed to be able to melee in the air; on gamepad it just slams down to the ground. To slam you have to push DOWN + melee")
     // X in the air = the air attack; only the left stick held DOWN (toward the camera) + X = the slam
-    if (g.hit(2)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); } }
+    if (g.hit(2)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); } }
     { const up = g.ry < -.8; if (up && !GP.ryUp && ((player.wr && (player.wr.kind === 'up' || player.wr.kind === 'cling')) || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
     if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
