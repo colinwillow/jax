@@ -119,7 +119,7 @@ function centiKill(s, push, at) {
   for (let q = 0; q < (head ? 7 : 3); q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.4, .8), .2, .8, 0x5a5048, 0x2c2a28, false, .6, 1.6, .3);
   if (head) { explodeSmall(c); sfxSet('boom', .55, 1.1, 1.3); shake = Math.max(shake, .22); } else { sfxSet('boom', .3, 1.6, 1.9); shake = Math.max(shake, .08); }
   // THE BLOCK it leaves (the voxel it is nearest): a real 1 m cube of cells -- an obstacle for every centipede, she can shoot it out
-  const node = C.trail[C.f < .5 ? k + 1 : k]; if (node) cenBlock(node.p);
+  const node = C.trail[C.f < .5 ? k + 1 : k]; if (node) cenBlock(node.p, node.u, head ? CEN.headCol : s.col);
   // SPLIT: front = segs[0..k-1] keeps going; back = segs[k+1..] reversed (its tail becomes a head, retracing the path the other way)
   const n = C.segs.length, front = C.segs.slice(0, k), back = C.segs.slice(k + 1);
   if (k === 0) { // the head: the rest keeps going, the next segment grows a head
@@ -129,10 +129,16 @@ function centiKill(s, push, at) {
       for (const t of B.segs) t.C = B; cenHead(B.segs[0]); centis.push(B); flyBeep(c, 700, .12); } }
   if (!C.segs.length) C.alive = false; }
 function cenHead(s) { if (s.head) return; s.head = true; s.hp = Math.max(s.hp, CEN.headHp); s.flash = .2; }
-function cenBlock(v) { const P = player; if (cenS(v)) return; _cnA.set(v.x + .5, v.y + .5, v.z + .5); gravUp(_cnA, _cnB);
+function cenBlock(v, u, col) { const P = player; if (cenS(v)) return; _cnA.set(v.x + .5, v.y + .5, v.z + .5); gravUp(_cnA, _cnB);
   if (_cnC.copy(P.pos).addScaledVector(_cnB, .9).distanceTo(_cnA) < 1.3) return; // never inside her
   const sid = nextSid++, M = { v: v.clone(), hp: CEN.blockHp, keys: [], sid };
-  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) { const i = v.x * 2 + a, j = v.y * 2 + b, k = v.z * 2 + d; addCell(i, j, k, FAMCOL[CEN.blockFam], sid, CEN.blockFam); const cl = cells.get(key(i, j, k)); if (cl) { cl.anchored = true; M.keys.push(cl.K); } }
+  /* (build 430, his: "when you shoot a segment it turns into bricks") its 8 bricks BREAK LOOSE: the top course (away from the face it walked on) mostly
+     flies off as brick-size debris in its colour; the rest SETTLE as level bricks -- the shootable block (the mushroom) */
+  const dc = col ? new THREE.Color(col[0] * .3 + .08, col[1] * .3 + .08, col[2] * .3 + .08).getHex() : FAMCOL[CEN.blockFam];
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) { const i = v.x * 2 + a, j = v.y * 2 + b, k = v.z * 2 + d;
+    if (u && (a - .5) * u.x + (b - .5) * u.y + (d - .5) * u.z > 0 && Math.random() < .65) { const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
+      spawnDebris(x, y, z, (x - _cnA.x) * rand(5, 10) + u.x * rand(3, 6), (y - _cnA.y) * rand(5, 10) + u.y * rand(3, 6) + rand(1, 3), (z - _cnA.z) * rand(5, 10) + u.z * rand(3, 6), dc, CELL * .82, rand(1.6, 2.6), 8, CEN.blockFam); continue; }
+    addCell(i, j, k, FAMCOL[CEN.blockFam], sid, CEN.blockFam); const cl = cells.get(key(i, j, k)); if (cl) { cl.anchored = true; M.keys.push(cl.K); } }
   if (M.keys.length) cenBlocks.set(cenVK(v), M); }
 // ---- per frame (WORLD space: called after gravOut)
 function updateCentipedes(dt) {
@@ -192,6 +198,10 @@ setTimeout(() => {
       return spawnCentipede(at || P.pos.clone().addScaledVector(gravDir(f), 6).addScaledVector(_cnX, .5), n); },
     info: () => centis.map(C => ({ id: C.id, n: C.segs.length, head: C.trail[0].p.toArray(), d: C.trail[0].d.toArray(), u: C.trail[0].u.toArray(), hp: C.segs.map(s => s.hp), gulps: C.gulps.length })),
     feed(ci = 0) { const C = centis[ci]; if (C) C.gulps.push(0); }, food: () => cenFood.map(F => F.w.toArray().map(Math.round)),
+    aimTest(t = 0) { const P = player; gravUp(P.pos, _cnX); const fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))); /* (debug) the touch assist's pick for a level shot from her muzzle: the shot's slope */
+      const from = P.pos.clone().addScaledVector(_cnX, 1.4), dir = fw.clone(); gravLocalDo(() => aimY(from, dir)); return +dir.dot(_cnX).toFixed(3); },
+    block(dist = 4) { const P = player; gravUp(P.pos, _cnX); const fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))), c = P.pos.clone().addScaledVector(fw, dist).addScaledVector(_cnX, .5);
+      const v = new THREE.Vector3(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z)); cenBlock(v); return v.toArray(); },
     blocks: () => [...cenBlocks.values()].map(M => ({ v: M.v, hp: M.hp })),
     step(n = 1) { for (let q = 0; q < n; q++) for (const C of [...centis]) if (C.alive) cenStep(C); }, /* (debug) march every head n steps at once */
     kill(ci = 0, k = 0) { const C = centis[ci]; if (C && C.segs[k]) centiKill(C.segs[k], new THREE.Vector3(), null); }, on: cenSetOn };

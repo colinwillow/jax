@@ -879,42 +879,41 @@ function safeMuzzle(m, dir, side = 1) { const P = player, fx = Math.sin(P.yaw), 
   const d = TPS.on && TPS.tgt ? new THREE.Vector3().subVectors(gravPt(TPS.tgt.clone()), base).normalize() : dir.clone().normalize();
   const off = _ls.subVectors(m, base); if (off.length() > MUZ.far || off.dot(d) < -.05) m.copy(base).addScaledVector(d, MUZ.out); return m; }
 function aimY(from, dir) {
-  if (GF.local) { const lf = gfL(from, new THREE.Vector3()), ld = dir.clone().applyQuaternion(_gqi.copy(GF.Qd).invert()); aimYL(lf, ld); dir.copy(ld).applyQuaternion(GF.Qd); return; } // (build 238) her frame
-  const P = player; let best = null, bd = Infinity;
-  const wall = rayHitD(from, dir, PISTOL.assistR); /* the level shot meets something solid first: that wins */
-  const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(from, _v.set(pos.x, y, pos.z));
-  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const G = G0.c ? { pos: G0.c, lift: 0 } : G0; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : G.lift ?? .75), d)) { bd = d + off * 8; best = G; } }
-  // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
-  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : best.lift ?? .75) : 0; // (build 110) the robot: its chest + arms, where things break
-  for (const b of barrels) { if (!b.alive) continue; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
-  /* (his: "I'm shooting at the yellow crate and the bullets just pass OVER it -- it's short ... if you shoot those boxes they should just explode"): with no
-     enemy / barrel in the cone, a breakable PROP (crates, his set pieces) is the target -- aimed at its centre, so the shot drops onto a low box up close */
-  if (!best) for (const R of PROPS) { if (!R.alive || !R.c) continue; const dx = R.c.x - P.pos.x, dz = R.c.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist * 1.3 && d + off * 8 < bd && d < wall + .9 && losClear(from, R.c)) { bd = d + off * 8; best = { pos: R.c }; ty = R.c.y; } }
-  if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
-}
-function aimYL(from, dir) { // (build 238) aimY in her local frame: every target's position mapped in (gfL)
-  const _lp = o => gfL(o.pos, new THREE.Vector3());
-  const P = player; let best = null, bd = Infinity;
-  const fW = gfW(from, new THREE.Vector3()), dW = dir.clone().applyQuaternion(GF.Qd), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first -> no assist */
-  const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(fW, gfW(_v.set(pos.x, y, pos.z), new THREE.Vector3())); /* not under her horizon, in clear view */
-  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const G = { pos: _lp(G0.c ? { pos: G0.c } : G0), robot: G0.robot, lift: G0.c ? 0 : undefined }; /* (build 329) a centipede segment: its centre */ const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd && seen(G.pos, G.pos.y + (G.robot ? ROBOT.S * .66 : G.lift ?? .75), d)) { bd = d + off * 8; best = G; } }
-  // (his, build 64: "my bullets still go over the exploding barrels") barrels count too, aimed at their middle
-  let ty = best ? best.pos.y + (best.robot ? ROBOT.S * .66 : best.lift ?? .75) : 0; // (build 110) the robot: its chest + arms, where things break
-  for (const b0 of barrels) { if (!b0.alive) continue; const b = { pos: _lp(b0) }; const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist && d + off * 8 < bd && seen(b.pos, b.pos.y, d)) { bd = d + off * 8; best = b; ty = b.pos.y; } }
-  if (!best) for (const R0 of PROPS) { if (!R0.alive || !R0.c) continue; const c = gfL(R0.c, new THREE.Vector3()), dx = c.x - P.pos.x, dz = c.z - P.pos.z, d = Math.hypot(dx, dz); /* a breakable prop (see aimY) */
-    if (d < .5 || d > PISTOL.assistR) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    if (off < PISTOL.assist * 1.3 && d + off * 8 < bd && d < wall + .9 && losClear(fW, R0.c)) { bd = d + off * 8; best = { pos: c }; ty = c.y; } }
-  if (best) { const dd = Math.hypot(best.pos.x - from.x, best.pos.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
+  if (GF.local) { const lf = gfL(from, new THREE.Vector3()), ld = dir.clone().applyQuaternion(_gqi.copy(GF.Qd).invert()); aimPri(lf, ld, true); dir.copy(ld).applyQuaternion(GF.Qd); return; } // (build 238) her frame
+  aimPri(from, dir, false); }
+function aimYL(from, dir) { aimPri(from, dir, true); }
+// (build 430, his: "a HIERARCHY of priorities: always ENEMIES (and players) first; under that, things with POWER-UPS in them (barrels, loot crates);
+// last, if you're shooting just above a BRICK, aim down and shoot the bricks -- it would be really bad if it accidentally aimed down at the bricks
+// while you were shooting at enemies"). THE TOUCH AIM ASSIST, one ladder (up / down only, the heading is always hers):
+//   TIER 1  enemies / bots (golems: every enemy proxy; a centipede segment at its centre)        -- inside PISTOL.assist, seen, not under her horizon
+//   TIER 2  barrels + breakable PROPS (crates, his set pieces) -- loot / power-ups inside          -- only when tier 1 found nothing
+//   TIER 3  a LOW BRICK: a level cell up to AIMPRI.drop m under her shot line, AIMPRI.near..far m ahead along her heading, nearer than whatever the
+//           level shot meets -- only when tiers 1 and 2 found nothing (a crate cell wins over a plain brick). It never steals from tier 1, however close.
+// loc: from / dir / her position are in her local frame (off the flat world); every world test maps out with gfW.
+const AIMPRI = { drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 };
+function aimPri(from, dir, loc) {
+  const P = player, L = w => loc ? gfL(w, new THREE.Vector3()) : w.clone(), W = l => loc ? gfW(l, new THREE.Vector3()) : l.clone();
+  const fW = W(from), dW = loc ? dir.clone().applyQuaternion(GF.Qd) : dir.clone(), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first */
+  const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(fW, W(_v.set(pos.x, y, pos.z)));
+  const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < .5 || d > PISTOL.assistR) return null;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); return off < PISTOL.assist * k ? d + off * 8 : null; };
+  let best = null, bd = Infinity, ty = 0;
+  // TIER 1: enemies
+  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const pos = L(G0.c || G0.pos), lift = G0.robot ? ROBOT.S * .66 : G0.c ? 0 : .75, sc = cone(pos);
+    if (sc !== null && sc < bd && seen(pos, pos.y + lift, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { bd = sc; best = pos; ty = pos.y + lift; } }
+  // TIER 2: barrels, breakable props (what has loot / power-ups in it)
+  if (!best) { for (const b0 of barrels) { if (!b0.alive) continue; const pos = L(b0.pos), sc = cone(pos);
+      if (sc !== null && sc < bd && seen(pos, pos.y, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { bd = sc; best = pos; ty = pos.y; } }
+    for (const R of PROPS) { if (!R.alive || !R.c) continue; const pos = L(R.c), sc = cone(pos, 1.3), d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z);
+      if (sc !== null && sc < bd && d < wall + .9 && losClear(fW, R.c)) { bd = sc; best = pos; ty = pos.y; } } }
+  // TIER 3: a low brick just under her shot line
+  if (!best) { const h = Math.hypot(dir.x, dir.z) || 1, hx = dir.x / h, hz = dir.z / h; let crate = null, brick = null;
+    for (let t = AIMPRI.near; t <= AIMPRI.far && t < wall && !crate; t += AIMPRI.step) for (let dr = AIMPRI.dstep; dr <= AIMPRI.drop; dr += AIMPRI.dstep) {
+      const w = W(_v.set(from.x + hx * t, from.y + (dir.y / h) * t - dr, from.z + hz * t)), cl = cells.get(key(Math.floor(w.x / CELL), Math.floor(w.y / CELL), Math.floor(w.z / CELL)));
+      if (!cl) continue; const cw = new THREE.Vector3((cl.i + .5) * CELL, (cl.j + .5) * CELL, (cl.k + .5) * CELL);
+      if (!losClear(fW, cw)) break; const c = L(cw); if (cl.fam && cl.fam.startsWith('crate')) crate = c; else if (!brick) brick = c; break; }
+    const c = crate || brick; if (c) { best = c; ty = c.y; } }
+  if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
