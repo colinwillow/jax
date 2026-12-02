@@ -81,7 +81,7 @@ function flyMerge(F) { const R = FLYGLB.rig, bones = [F.torso]; for (const s of 
 function flyGive(F, quiet) { // a fresh bomb pops into its claws
   const B = makeFBomb(); B.owner = F; F.bomb = B; F.model.add(B.g); B.g.position.copy(FLYGLB.rig.P.bomb); B.pop = quiet ? 1 : 0;
   if (!quiet) { const c = F.root.localToWorld(FLYGLB.rig.P.bomb.clone().multiplyScalar(FLYER.S));
-    for (let q = 0; q < 10; q++) spark(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.2, .35), rand(.12, .22), 8 + Math.floor(rand(0, 4)), [2, .5, 1.6], { drag: 3 });
+    for (let q = 0; q < 10; q++) spark(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.2, .35), rand(.12, .22), 8 + Math.floor(rand(0, 4)), facE([2, .5, 1.6]), { drag: 3 });
     sfxSet('ping', .2, 1.4, 1.6); } }
 function flyBeep(at, f = 1500, vol = .12) { if (!AC) return; const d = at.distanceTo(player.pos), v = vol * clamp(1.2 - d / 30, 0, 1); if (v <= .005) return;
   sfxBeep(f, v); } /* (build 331) a recorded beep at the old pitch (was a square-wave blip) */
@@ -111,8 +111,8 @@ function flyerDie(F, push, how) {
   for (const geo of R.G.bodyPieces) fling(mk(geo, F.torso.matrixWorld));
   for (const s of ['L', 'R']) for (const [j, g] of [['sh', 'up'], ['el', 'lo'], ['wr', 'hd']]) fling(mk(R.G[g + s], F.J[j + s].o.matrixWorld));
   while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
-  for (let q = 0; q < 16; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(0, 6), rand(-6, 6)), rand(.3, .55), rand(.2, .4), 8 + Math.floor(rand(0, 4)), q % 3 ? [2, .45, 1.6] : [.5, 1.7, 2.3], { drag: 2, rise: -6 });
-  for (let q = 0; q < 6; q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(.5, 2.5), rand(-2, 2)), rand(.6, 1), .2, .9, 0x5a5048, 0x2c2a28, false, .6, 1.6, .5);
+  for (let q = 0; q < 16; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(0, 6), rand(-6, 6)), rand(.3, .55), rand(.2, .4), 8 + Math.floor(rand(0, 4)), q % 3 ? facE([2, .45, 1.6]) : facE([.5, 1.7, 2.3]), { drag: 2, rise: -6 });
+  for (let q = 0; q < 6; q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(.5, 2.5), rand(-2, 2)), rand(.6, 1), .2, .9, facE(0x5a5048), facE(0x2c2a28), false, .6, 1.6, .5);
   explodeSmall(c); sfxSet('boom', .5, 1.25, 1.45); sfxSet('imp_metal', .55, .8, 1); shake = Math.max(shake, .14);
   scene.remove(F.root); F.deadT = 0;
 }

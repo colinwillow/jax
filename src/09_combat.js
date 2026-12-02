@@ -136,7 +136,7 @@ function slamImpact(p, h = 1) {
   // the burst column + the core flash-ball of plasma (big slams only)
   const nc = Math.round(k * 14); for (let q = 0; q < nc; q++) puff(g, new THREE.Vector3(rand(-1.2, 1.2), rand(5, 12) * (.5 + k * .7), rand(-1.2, 1.2)), rand(.35, .7), .6, 1.6 + k * 1.4, F.core, F.hot, true, .85, 2.5);
   // sparks
-  const ns = 10 + Math.round(k * 22); for (let q = 0; q < ns; q++) puff(g, new THREE.Vector3(rand(-1, 1), rand(.4, 1.6), rand(-1, 1)).multiplyScalar(rand(7, 15) * (.7 + k * .6)), rand(.25, .55), .15, .04, 0xffffff, F.edge, true, 1, 1.5, -14);
+  const ns = 10 + Math.round(k * 22); for (let q = 0; q < ns; q++) puff(g, new THREE.Vector3(rand(-1, 1), rand(.4, 1.6), rand(-1, 1)).multiplyScalar(rand(7, 15) * (.7 + k * .6)), rand(.25, .55), .15, .04, facH(0xffffff), F.edge, true, 1, 1.5, -14);
   // rock chunks
   const nr = 10 + Math.round(k * 14); for (let q = 0; q < nr; q++) spawnDebris(p.x + rand(-.6, .6), p.y + .1, p.z + rand(-.6, .6), rand(-5, 5) * (1 + k), rand(5, 9) * (1 + k * .6), rand(-5, 5) * (1 + k), jitter(0x5f4a30, .08), rand(.1, .25) * (1 + k * .6), rand(1.5, 3), 12);
   flash.color.setHex(F.edge); flash.position.copy(p).y += .8; flash.intensity = 25 + k * 90;
@@ -163,8 +163,8 @@ function pickHit(sweep) {
   for (const G of golems) if (G.alive && Math.hypot(G.pos.x - c.x, G.pos.z - c.z) < 1.2 && Math.abs(G.pos.y + .6 - c.y) < 1.2) { hurtGolem(G, 1, gravDir(P.swingDir.clone())); n++; }
   let hard = false; for (const b of STATIC) if (c.x > b.min.x - .3 && c.x < b.max.x + .3 && c.y > b.min.y && c.y < b.max.y + .3 && c.z > b.min.z - .3 && c.z < b.max.z + .3) hard = true;
   if (n || hard) {
-    for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, 0xffffd0, 0xffa040, true, 1, 1, -10);
-    puff(c, new THREE.Vector3(0, .5, 0), .8, .3, 1, 0xbdb3a3, 0x8a8174, false, .6, 2);
+    for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, facH(0xffffd0), facH(0xffa040), true, 1, 1, -10);
+    puff(c, new THREE.Vector3(0, .5, 0), .8, .3, 1, facH(0xbdb3a3), facH(0x8a8174), false, .6, 2);
     shake = Math.max(shake, n ? .18 : .1); if (!sfxSet('mhit', .55, .9, 1.1)) sfxClink(); if (n) sfxSet('stone', .45, .9, 1.1);
     P.swingT = Math.max(P.swingT - .04, 0); // a tiny hit-stop: the swing hangs on the impact
   }
@@ -385,7 +385,7 @@ function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selec
       const age = p1.age + (p2.age - p1.age) * u, a = Math.max(0, 1 - age / .16) * (1 - f / (T.n - 1)); A[r * 2] = A[r * 2 + 1] = a * .9; } }
   T.geo.attributes.position.needsUpdate = T.geo.attributes.aA.needsUpdate = true;
   // sparks shed off a fast blade
-  if (onS && sp > 10 && Math.random() < .6) { const u = rand(.3, 1); spark(_sbB.clone().lerp(_sbT, u), new THREE.Vector3(rand(-1, 1), rand(-.5, 1.5), rand(-1, 1)), rand(.2, .35), rand(.12, .22), Math.floor(rand(0, 4)), [1.8, .6, 1.5], { drag: 3 }); }
+  if (onS && sp > 10 && Math.random() < .6) { const u = rand(.3, 1); spark(_sbB.clone().lerp(_sbT, u), new THREE.Vector3(rand(-1, 1), rand(-.5, 1.5), rand(-1, 1)), rand(.2, .35), rand(.12, .22), Math.floor(rand(0, 4)), facH([1.8, .6, 1.5]), { drag: 3 }); }
   // the hum + the swing VWOOM
   if (AC) { if (!saberHum) { const lp = AC.createBiquadFilter(), g = AC.createGain(); lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; lp.connect(g);
       const src = sndLoop('loop_hum', lp); if (src) { g.connect(OUT()); saberHum = { src, lp, g }; } } /* (build 331) a recorded hum loop (was two detuned saws); none until it decodes */
@@ -401,9 +401,9 @@ function sfxSaberHit(fin) { if (!AC) return; const t = AC.currentTime, n = AC.cr
   const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200; const g = AC.createGain(); g.gain.value = fin ? .32 : .22; n.connect(f); f.connect(g); g.connect(OUT()); n.start(t);
   const o = AC.createOscillator(), og = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(fin ? 220 : 320, t); o.frequency.exponentialRampToValueAtTime(60, t + .18); og.gain.setValueAtTime(.12, t); og.gain.exponentialRampToValueAtTime(.0001, t + .2); o.connect(og); og.connect(OUT()); o.start(t); o.stop(t + .22); }
 function saberHitFx(at, dir, fin) { const n = fin ? 30 : 18;
-  for (let q = 0; q < n; q++) spark(at, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(4, 11)), rand(.25, .45), rand(.15, .3), q % 3 ? Math.floor(rand(0, 4)) : 8 + Math.floor(rand(0, 4)), q % 2 ? [1.9, .55, 1.5] : [.6, 1.6, 2.2], { drag: 3, rise: -8 });
-  for (const s of [1.6, 2.6]) spark(at, new THREE.Vector3(), .16, s * (fin ? 1.4 : 1), 0, [2.4, 1.4, 2.4], { spin: 0, drag: 0 }); // the white-pink slash flash
-  for (let q = 0; q < 3; q++) spark(at, dir.clone().multiplyScalar(rand(2, 4)).add(new THREE.Vector3(0, rand(0, 1), 0)), .35, rand(.6, 1), 12 + q, [1.6, .5, 1.4], { drag: 2 }); }
+  for (let q = 0; q < n; q++) spark(at, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(4, 11)), rand(.25, .45), rand(.15, .3), q % 3 ? Math.floor(rand(0, 4)) : 8 + Math.floor(rand(0, 4)), q % 2 ? facH([1.9, .55, 1.5]) : facH([.6, 1.6, 2.2]), { drag: 3, rise: -8 });
+  for (const s of [1.6, 2.6]) spark(at, new THREE.Vector3(), .16, s * (fin ? 1.4 : 1), 0, facH([2.4, 1.4, 2.4]), { spin: 0, drag: 0 }); // the white-pink slash flash
+  for (let q = 0; q < 3; q++) spark(at, dir.clone().multiplyScalar(rand(2, 4)).add(new THREE.Vector3(0, rand(0, 1), 0)), .35, rand(.6, 1), 12 + q, facH([1.6, .5, 1.4]), { drag: 2 }); }
 // BEATS: the right hand's speed off the hips through the clip (Korajin strikeSplit / handSpeed): peaks (> .45 of the top, >= .38 s apart) = beats
 function melPeaks(rec, name) {
   rec.melPk = rec.melPk || {}; if (rec.melPk[name]) return rec.melPk[name];
@@ -539,8 +539,8 @@ function melMat(G) { return G.wasp ? 'flesh' : G.kasa ? 'stone' : 'robot'; }
 function propAt(p, pad = 0) { for (const R of PROPS) if (R.alive && p.x > R.st.min.x - pad && p.x < R.st.max.x + pad && p.y > R.st.min.y - pad && p.y < R.st.max.y + pad && p.z > R.st.min.z - pad && p.z < R.st.max.z + pad) return R; return null; }
 function hurtProp(R, dmg, push, at) { if (!R.alive) return; if (NET.coop && netCoopProp(R, 'h', dmg, push)) return; /* ONLINE CO-OP (11_net) */ R.hp -= dmg; sfxSet(R.kind === 'set' ? 'stone' : 'imp_wood', .55, .85, 1.1);
   if (R.dcol !== undefined) { const p = at || R.c; for (let q = 0; q < 4; q++) spawnDebris(p.x, p.y, p.z, rand(-2.5, 2.5) - (push ? push.x : 0) * 2, rand(1.5, 4), rand(-2.5, 2.5) - (push ? push.z : 0) * 2, q % 2 ? R.dcol : 0x8a8292, rand(.05, .1), rand(.8, 1.4), 10); /* (build 382) every hit CHIPS it, in its colour */
-    for (let q = 0; q < 3; q++) puff(p.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(.5, 2), rand(-1.5, 1.5)), rand(.3, .5), .08, .3, R.dcol, 0x6a6470, false, .7, 2); }
-  else for (let q = 0; q < 4; q++) puff(R.c.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.3, .5), .1, .25, 0xd8b98a, 0x8a6a40, false, .6, 2);
+    for (let q = 0; q < 3; q++) puff(p.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(.5, 2), rand(-1.5, 1.5)), rand(.3, .5), .08, .3, R.dcol, facH(0x6a6470), false, .7, 2); }
+  else for (let q = 0; q < 4; q++) puff(R.c.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.3, .5), .1, .25, facH(0xd8b98a), facH(0x8a6a40), false, .6, 2);
   R.g.rotation.z = rand(-.06, .06); setTimeout(() => { if (R.alive) R.g.rotation.z = 0; }, 90);
   if (R.hp <= 0) smashProp(R, push); }
 function smashProp(R, push, fall) { /* (build 383) fall: a set piece that lost its support -- it drops whole as one rigid chunk (09b) */
@@ -549,14 +549,14 @@ function smashProp(R, push, fall) { /* (build 383) fall: a set piece that lost i
   { const col = R.dcol !== undefined ? R.dcol : R.id === 'tank' ? 0xa0204c : 0x9a6a38;
     if (fall) { /* (build 386) a set piece that lost its support drops WHOLE as one chunk (OWN: 09b, RAPIER: 02c), then what it held follows */
       debrisBox(R.st.min, R.st.max, col, null, { n: 1, burst: 0, soft: true, shrink: R.id === 'arch' ? .8 : .95 }); sfxSet('stone', .35, .7, .9);
-      for (let q = 0; q < 2; q++) puff(R.c.clone(), new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1)), rand(.5, .8), .2, .8, 0xb8aec0, 0x6a6470, false, .4, 2);
+      for (let q = 0; q < 2; q++) puff(R.c.clone(), new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1)), rand(.5, .8), .2, .8, facH(0xb8aec0), facH(0x6a6470), false, .4, 2);
       setTimeout(() => { if (!selecting && PROPS.includes(R)) { R.alive = true; R.hp = R.hp0 || 2; R.g.visible = true; STATIC.push(...(R.cols || [R.st])); } }, 45000); chkCollapse(R); return; } }
   let chunked = false; { const L = R.cols && R.cols.length ? R.cols : [R.st], pal = R.dcol !== undefined ? [R.dcol, R.dcol, 0x4a4250, 0x6a6070] : R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056];
     for (const b of L) chunked = debrisBox(b.min, b.max, pal, pv, { n: Math.max(2, Math.floor(16 / L.length)), shrink: R.id === 'arch' ? .7 : .88 }) || chunked; } /* (build 383 RAPIER / 386 OWN) the piece breaks into real chunks (02c debrisBox) */
   for (let q = 0; q < (chunked ? 6 : R.id === 'crates' ? 22 : 14); q++) spawnDebris(R.st.min.x + Math.random() * s.x, R.st.min.y + Math.random() * s.y, R.st.min.z + Math.random() * s.z,
     pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, R.dcol !== undefined ? [R.dcol, R.dcol, 0x4a4250, 0x6a6070] : R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056]), rand(.08, .22), rand(2.5, 4.5), 12);
   if (R.id === 'tank') { explode(R.c.clone(), 2.8, 1.2, 1, false, 'plasma'); sfxSet('clang', .7, .7, .85); } // (build 155) a tank goes up in a plasma blast
-  for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, 0xd8c4a0, 0x8a7a5a, false, .5, 2);
+  for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, facH(0xd8c4a0), facH(0x8a7a5a), false, .5, 2);
   sfxSet('imp_wood', .8, .7, .85); sfxSet('stone', .4, .8, 1); shake = Math.max(shake, .1);
   if (R.kind === 'set') chkCollapse(R); /* (build 383) what it held up falls */
   if (R.kind !== 'set') lootBreak(R); /* (build 379: a wall / arch stone drops no loot) (build 246) THE LOOT: a weighted roll (volts / ammo / health / a power orb / a gun) + the break's hit-stop and burst (05g) */
@@ -655,7 +655,7 @@ function updateJet(dt) {
     if (Math.hypot(P.pos.x - J.m.position.x, P.pos.z - J.m.position.z) < 1.1 && Math.abs(P.pos.y + .9 - J.m.position.y) < 1.4) {
       J.taken = 20; J.m.visible = J.ring.visible = false; if (pickJet(J)) continue; /* (build 344) THE PICKUP FLOURISH (05g): it flies up, flips, lands on her back; the fuel comes when it attaches */
       JET.fuel = JET.max; sfxPickup();
-      for (let i = 0; i < 14; i++) puff(J.m.position, new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), .5, .25, .05, 0xc8f4ff, 0x40a0ff, true, 1, 2);
+      for (let i = 0; i < 14; i++) puff(J.m.position, new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), .5, .25, .05, facH(0xc8f4ff), facH(0x40a0ff), true, 1, 2);
     }
   }
   const has = JET.fuel > 0;
@@ -685,15 +685,15 @@ function jetFlame(dt) {
   if (JETPK.root && JETPK.root.visible && JETPK.B.noz && JETPK.B.noz.length) { jetNozFlame(JETPK.B.noz); return; } /* (build 348) out of the real nozzle mouths (05g) */
   if (JETPK.root && JETPK.root.visible && JETPK.B.tipL) { for (const [j, t] of [[JETPK.B.main_jet_l, JETPK.B.tipL], [JETPK.B.main_jet_r, JETPK.B.tipR]]) { if (!t) continue;
       t.getWorldPosition(_noz); const d = _noz.clone().sub(j.getWorldPosition(new THREE.Vector3())).normalize();
-      puff(_noz, d.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.4, .4), 0, rand(-.4, .4))), rand(.1, .16), .14, .03, 0xffffff, 0x80ffd0, true, 1, 3); // the white-hot core
+      puff(_noz, d.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.4, .4), 0, rand(-.4, .4))), rand(.1, .16), .14, .03, facH(0xffffff), facH(0x80ffd0), true, 1, 3); // the white-hot core
       { const q = _noz.clone().addScaledVector(d, .12); fireEmit(q.x, q.y, q.z, .45, d.clone().multiplyScalar(rand(4, 7))); } // the flipbook flame
-      if (Math.random() < .4) spark(_noz, d.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))), rand(.2, .35), rand(.1, .18), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
-      if (Math.random() < .35) puff(_noz, d.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } return; }
+      if (Math.random() < .4) spark(_noz, d.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))), rand(.2, .35), rand(.1, .18), Math.floor(rand(0, 4)), facH([.6, 1.9, 1.2]), { drag: 2 });
+      if (Math.random() < .35) puff(_noz, d.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), .2, .8, facH(0xcfc8be), facH(0x8a857e), false, .45, 2, .8); } return; }
   if (!backJet.visible) return;
   for (const x of [-.11, .11]) {
     _noz.set(x, -.36, 0); backJet.localToWorld(_noz);
-    puff(_noz, gravVis(new THREE.Vector3(rand(-.4, .4), -rand(5, 8), rand(-.4, .4))), rand(.12, .22), .2, .05, 0xfff2b0, 0xff5a10, true, 1, 3);
-    if (Math.random() < .35) puff(_noz, gravVis(new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6))), rand(.6, 1), .2, .8, 0xcfc8be, 0x8a857e, false, .45, 2, .8);
+    puff(_noz, gravVis(new THREE.Vector3(rand(-.4, .4), -rand(5, 8), rand(-.4, .4))), rand(.12, .22), .2, .05, facH(0xfff2b0), facH(0xff5a10), true, 1, 3);
+    if (Math.random() < .35) puff(_noz, gravVis(new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6))), rand(.6, 1), .2, .8, facH(0xcfc8be), facH(0x8a857e), false, .45, 2, .8);
   }
 }
 
@@ -1292,9 +1292,9 @@ function enemyHitFx(G, dmg, dir, p, killed, o = {}) {
   if (o.blast) return;
   const back = dir.clone().multiplyScalar(-1), v = Math.max(.15, 1 - p.distanceTo(player.pos) / 30), N = killed ? 22 : Math.round(5 + dmg * 4);
   for (let q = 0; q < N; q++) { const sp = back.clone().multiplyScalar(rand(1.5, killed ? 7 : 5)).add(new THREE.Vector3(rand(-2.5, 2.5), rand(-.5, 3), rand(-2.5, 2.5)));
-    spark(p, sp, rand(.18, killed ? .5 : .32), rand(.12, killed ? .38 : .26), q % 3 ? 8 + Math.floor(rand(0, 4)) : Math.floor(rand(0, 4)), q % 5 === 4 ? [2, .5, 1.7] : [.5, 1.7, 2.3], { drag: 3.5, rise: -5 }); }
-  puff(p.clone(), back.clone().multiplyScalar(.6), .12, .05, killed ? .55 : .28, 0xe8ffff, 0x30d8ff, true, .9, 4); // the white-cyan pop at the point
-  puff(p.clone(), back.clone().multiplyScalar(1.2).add(new THREE.Vector3(0, .5, 0)), rand(.35, .55), .08, .3, 0xb8c4c8, 0x6a7478, false, .4, 2.5); // a little grit
+    spark(p, sp, rand(.18, killed ? .5 : .32), rand(.12, killed ? .38 : .26), q % 3 ? 8 + Math.floor(rand(0, 4)) : Math.floor(rand(0, 4)), q % 5 === 4 ? facH([2, .5, 1.7]) : facH([.5, 1.7, 2.3]), { drag: 3.5, rise: -5 }); }
+  puff(p.clone(), back.clone().multiplyScalar(.6), .12, .05, killed ? .55 : .28, facH(0xe8ffff), facH(0x30d8ff), true, .9, 4); // the white-cyan pop at the point
+  puff(p.clone(), back.clone().multiplyScalar(1.2).add(new THREE.Vector3(0, .5, 0)), rand(.35, .55), .08, .3, facH(0xb8c4c8), facH(0x6a7478), false, .4, 2.5); // a little grit
   if (dmg >= 1) HST.t = Math.max(HST.t, Math.min(.05, .012 + .014 * dmg)); shake = Math.max(shake, Math.min(.2, .05 + .035 * dmg)); haptic(killed ? 30 : 8);
   sfxSet('mhit', (killed ? .55 : .32) * v, killed ? .8 : 1.2, killed ? .9 : 1.4);
   if (killed) sfxSet('plasmaHit', .45 * v, 1.1, 1.3);
@@ -1304,21 +1304,21 @@ function impactFx(p, dir, what) {
   warpHit(p, dir, what); /* GRID WARP (03b) */
   const d = p.distanceTo(player.pos), v = Math.max(.12, 1 - d / 30);
   if (what === 'robot') { // METAL: hot sparks, a bang + a tin ring
-    for (let q = 0; q < 9; q++) puff(p.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .05, .01, 0xffffd0, 0xffa030, true, 1, 1, -12);
+    for (let q = 0; q < 9; q++) puff(p.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .05, .01, facH(0xffffd0), facH(0xffa030), true, 1, 1, -12);
     sfxSet('imp_metal', .6 * v, .9, 1.15); if (Math.random() < .5) sfxBullet('metal', d); return; } /* (build 334) + a plate ping / ricochet off the shared metal set */
-  if (what === 'golem') { sfxSet('imp_knock', .45 * v, .85, 1.05); for (let q = 0; q < 4; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, 0xd8d0c0, 0x8a8174, false, .7, 2);
+  if (what === 'golem') { sfxSet('imp_knock', .45 * v, .85, 1.05); for (let q = 0; q < 4; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.25, .45), .12, .04, facH(0xd8d0c0), facH(0x8a8174), false, .7, 2);
     sfxSet('stone', .2 * v, 1.1, 1.3); return; } // (build 180) the clean hit + the flash are enemyHitFx's
   const mat = what === 'barrel' ? 'metal' : what === 'stone' ? 'rock' : String(what).startsWith('block_') ? what.slice(6) : 'ground';
   sfxBullet(mat, d); /* (build 334) the bullet impact by MATERIAL, quieter with distance, voice-capped (06) */
   /* ...and its chips by the same tag: metal throws hot SPARKS, stone grey DUST + grit, wood brown SPLINTERS, glass cyan glints, the ground a dirt puff */
   const back = dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(0, .6, 0));
-  if (mat === 'metal') { for (let q = 0; q < 7; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .22), .04, .01, 0xffffe0, 0xffa040, true, 1, 1, -10); }
-  else if (mat === 'wood') { for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(1, 4), rand(-2.5, 2.5)).addScaledVector(dir, -2.5), rand(.3, .5), .06, .03, 0xc89058, 0x6a4424, false, .9, 1, -12);
-    puff(p.clone(), back, rand(.4, .6), .1, .3, 0xb89a78, 0x7a6450, false, .45, 2); }
-  else if (mat === 'glass') { for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3.5), rand(-3, 3)).addScaledVector(dir, -2.5), rand(.2, .35), .04, .015, 0xe0ffff, 0x40e8ff, true, 1, 1, -12); }
-  else { const g = mat === 'ground'; for (let q = 0; q < 4; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(1, 4), rand(-2.5, 2.5)).addScaledVector(dir, -2.5), rand(.3, .5), .05, .025, g ? 0x9a8a70 : 0xb8b0a8, g ? 0x5a4c3a : 0x6e665e, false, .9, 1, -12);
-    if (!g) for (let q = 0; q < 2; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(.5, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.08, .14), .03, .01, 0xffffe0, 0xffb060, true, 1, 1, -10); /* a stone strike still flashes a spark or two */
-    puff(p.clone(), back, rand(.5, .8), .12, .45, g ? 0xa89878 : 0xbdb3a3, g ? 0x6a5a44 : 0x8a8174, false, .55, 2.2); }
+  if (mat === 'metal') { for (let q = 0; q < 7; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir, -3), rand(.1, .22), .04, .01, facH(0xffffe0), facH(0xffa040), true, 1, 1, -10); }
+  else if (mat === 'wood') { for (let q = 0; q < 5; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(1, 4), rand(-2.5, 2.5)).addScaledVector(dir, -2.5), rand(.3, .5), .06, .03, facH(0xc89058), facH(0x6a4424), false, .9, 1, -12);
+    puff(p.clone(), back, rand(.4, .6), .1, .3, facH(0xb89a78), facH(0x7a6450), false, .45, 2); }
+  else if (mat === 'glass') { for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3.5), rand(-3, 3)).addScaledVector(dir, -2.5), rand(.2, .35), .04, .015, facH(0xe0ffff), facH(0x40e8ff), true, 1, 1, -12); }
+  else { const g = mat === 'ground'; for (let q = 0; q < 4; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(1, 4), rand(-2.5, 2.5)).addScaledVector(dir, -2.5), rand(.3, .5), .05, .025, g ? facH(0x9a8a70) : facH(0xb8b0a8), g ? facH(0x5a4c3a) : facH(0x6e665e), false, .9, 1, -12);
+    if (!g) for (let q = 0; q < 2; q++) puff(p.clone(), new THREE.Vector3(rand(-2, 2), rand(.5, 3), rand(-2, 2)).addScaledVector(dir, -2), rand(.08, .14), .03, .01, facH(0xffffe0), facH(0xffb060), true, 1, 1, -10); /* a stone strike still flashes a spark or two */
+    puff(p.clone(), back, rand(.5, .8), .12, .45, g ? facH(0xa89878) : facH(0xbdb3a3), g ? facH(0x6a5a44) : facH(0x8a8174), false, .55, 2.2); }
 }
 // TRUE THIRD PERSON (build 187, his on gamepad / desktop: "the bullets don't go where my crosshair is... the rocket shoots where she faces, not
 // where the camera faces... her torso doesn't tilt up or down"). With a gamepad or a locked mouse (TPS.on):
@@ -1362,7 +1362,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   bullets.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: PISTOL.life * Math.min(1, 1.2 / BSPD.mult) }); lootShot(weapon(), bullets[bullets.length - 1], GN); /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
-  puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
+  puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
   if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05);
   netShot(from, dir, GN); /* ONLINE (11_net): the others see this shot (visual only) */
 }
@@ -1466,7 +1466,7 @@ function homingTick(dt) { const P = player;
     const dir = fw.clone().addScaledVector(side, Math.cos(a) * HOMING.spread).addScaledVector(up, .13 + Math.sin(a) * HOMING.spread * .6).normalize(); /* down the aim line, a small fan */
     const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, homingMat), new THREE.Mesh(noseGeo, noseMat)); m.scale.setScalar(.6); m.position.copy(from); m.up.copy(up); m.lookAt(from.clone().add(dir)); scene.add(m);
     rockets.push({ m, v: dir.multiplyScalar(HOMING.v0), age: 0, launch: .4, hm: true, tgt: Q.tgt, aim: fw.clone(), ph: rand(0, 6.28), kind: 'homing' });
-    puff(from, fw.clone().multiplyScalar(2), .1, .25, .45, 0xffe9a0, 0xff7020, true); sfxSet('whoosh', .3, 1.3, 1.5); }
+    puff(from, fw.clone().multiplyScalar(2), .1, .25, .45, facH(0xffe9a0), facH(0xff7020), true); sfxSet('whoosh', .3, 1.3, 1.5); }
   /* the LOCK rings: while she aims the seekers, a ring on each target the next volley would lock */
   const aiming = weapon() === 'homing' && !selecting && (P.aimNow || input.tpsAim || input.firing); let T = [];
   if (aiming) { const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); T = homingTargets(o, d).slice(0, HOMING.n); }

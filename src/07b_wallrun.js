@@ -181,8 +181,8 @@ function wrCling(P, W, dt, away) {
   { const a = Math.atan2(W.nx, W.nz), d = Math.atan2(Math.sin(a - P.yaw), Math.cos(a - P.yaw)); P.yaw += d * (1 - Math.exp(-WR.perchTurn * dt)); } /* (build 359) she turns round: back to the wall */
   if (W.ph === 'slide') { W.fx -= dt; if (W.fx <= 0) { W.fx = .06; const k = Math.min(1, -P.vel.y / WR.slideV); // friction off her feet and her hand
     gravFx(() => { for (const hy of [.15, 1.45]) { const p = new THREE.Vector3(P.pos.x - W.nx * HALF, P.pos.y + hy, P.pos.z - W.nz * HALF);
-      puff(p, new THREE.Vector3(W.nx * rand(.3, 1) + rand(-.4, .4), rand(.2, 1), W.nz * rand(.3, 1) + rand(-.4, .4)), rand(.3, .5), .06, .22 * k + .1, 0xcfc4b0, 0x8a8174, false, .5, 2.5);
-      if (Math.random() < .5 * k) puff(p.clone(), new THREE.Vector3(W.nx * rand(1, 3) + rand(-1, 1), rand(.5, 2.5), W.nz * rand(1, 3) + rand(-1, 1)), rand(.15, .3), .05, .01, 0xffe9a0, 0xff7a20, true, 1, 1.5); } });
+      puff(p, new THREE.Vector3(W.nx * rand(.3, 1) + rand(-.4, .4), rand(.2, 1), W.nz * rand(.3, 1) + rand(-.4, .4)), rand(.3, .5), .06, .22 * k + .1, facH(0xcfc4b0), facH(0x8a8174), false, .5, 2.5);
+      if (Math.random() < .5 * k) puff(p.clone(), new THREE.Vector3(W.nx * rand(1, 3) + rand(-1, 1), rand(.5, 2.5), W.nz * rand(1, 3) + rand(-1, 1)), rand(.15, .3), .05, .01, facH(0xffe9a0), facH(0xff7a20), true, 1, 1.5); } });
     if ((W.snd = (W.snd || 0) - 1) <= 0) { W.snd = 3; sfxSet('imp_rock', .12 * k + .05, 1.5, 1.8); } } }
   return true; }
 // THE WALL-RUN POSE (build 355, his: "it looks like we're facing straight up, rather than the hips bending at about 45 deg, which makes it look like you're
@@ -362,7 +362,7 @@ function hlStart(P, k) { P.hlT = HLAND.dur; P.hlK = k; P.frollT = 0;
   shake = Math.max(shake, .16 + k * .26); sfxThud(); sfxSet('land', .9, .62 - k * .1, .72 - k * .1); sfxSet('mhit', .25 + .2 * k, .5, .62);
   gravFx(() => { if ((P.lastVy || 0) > HARD.at + .5 * (HARD.big - HARD.at)) groundFx(P.pos, 'land', .75 + .25 * k, 2.3 + k); /* (a faster one already got it from HARD, 10) */
     const g = P.pos.clone().setY(P.pos.y + .1), n = 18 + Math.round(k * 10);
-    for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.08, .08), sp = rand(6, 9) * (1 + k * .5); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .3), Math.cos(a) * sp), rand(.3, .45), .3, 1 + k * .6, 0xe0fbff, 0x30d8ff, true, .85, 2.4); } /* the impact ring */
+    for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.08, .08), sp = rand(6, 9) * (1 + k * .5); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .3), Math.cos(a) * sp), rand(.3, .45), .3, 1 + k * .6, facH(0xe0fbff), facH(0x30d8ff), true, .85, 2.4); } /* the impact ring */
     for (let q = 0; q < 5 + Math.round(k * 5); q++) { const a = rand(0, 6.283), sp = rand(2, 5); spawnDebris(g.x + Math.sin(a) * .3, g.y, g.z + Math.cos(a) * .3, Math.sin(a) * sp, rand(3, 6), Math.cos(a) * sp, 0x8a8174, CELL * rand(.15, .3), rand(.8, 1.4)); } }); }
 function hlTick(P, dt) { if (!(P.hlT > 0)) return false; P.hlT -= dt;
   if (input.jump || input.roll || input.slide || !P.grounded || P.kd) { P.hlT = 0; return false; } // a jump / roll / slide cancels the recovery at once
@@ -407,7 +407,7 @@ function bdTry(P, d) { const r = input.rollDir; if (BOOST.mode !== 'BOOST' || !P
   const fwd = r.lengthSq() > .01 ? r.y > .5 && r.y > Math.abs(r.x) * 1.2 : false; if (!fwd) return false; // only a flick UP the stick
   d.setY(0).normalize(); P.bd = { t: 0, x: d.x, z: d.z }; P.sprintK = 1; P.sprintBoost = true; P.yaw = Math.atan2(d.x, d.z); P.bootKick = .35;
   sfxSet('whoosh', .5, 1.35, 1.55); sfxSet('slide_start', .3, 1.6, 1.8); sfxFootJet(1, 0);
-  gravFx(() => { const back = new THREE.Vector3(-d.x, 0, -d.z), p = P.pos.clone().setY(P.pos.y + .12); for (let q = 0; q < 10; q++) puff(p, back.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), rand(.2, 1.2), rand(-1, 1))), rand(.18, .3), .25, .7, 0xe0fbff, q % 2 ? 0x30d8ff : 0xff3ab0, true, .9, 3); });
+  gravFx(() => { const back = new THREE.Vector3(-d.x, 0, -d.z), p = P.pos.clone().setY(P.pos.y + .12); for (let q = 0; q < 10; q++) puff(p, back.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), rand(.2, 1.2), rand(-1, 1))), rand(.18, .3), .25, .7, facH(0xe0fbff), q % 2 ? facH(0x30d8ff) : facH(0xff3ab0), true, .9, 3); });
   return true; }
 // the dash's motion (10, before the velocity step): a burst easing into sprint speed -- exactly BOOST.dist m; then the sprint factor
 function bdTick(P, dt) { const B = P.bd; if (!B) return false; B.t += dt; const u = B.t / BOOST.T, vS = RUN * BOOST.sprint;
@@ -421,7 +421,7 @@ function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
   if (P.sprintBoost && !(P.bd || (P.grounded && wish.length() > BOOST.hold))) P.sprintBoost = false; /* BOOST mode's sprint after its dash (552) */
   const on = held || P.sprintBoost || !!P.bd; P.sprintK = clamp((P.sprintK || 0) + (on ? dt / SPRINT.inT : -dt / SPRINT.outT), 0, 1);
   if (P.sprintK > .5 && P.grounded && (P.sprFx = (P.sprFx || 0) - dt) <= 0) { P.sprFx = .07; /* the light foot-jet trail */
-    gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); puff(p, new THREE.Vector3(-P.vel.x * .25 + rand(-.3, .3), rand(.3, .9), -P.vel.z * .25 + rand(-.3, .3)), rand(.18, .28), .12, .35, 0xe0fbff, Math.random() < .5 ? 0x30d8ff : 0xff3ab0, true, .7, 2.5); }); }
+    gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); puff(p, new THREE.Vector3(-P.vel.x * .25 + rand(-.3, .3), rand(.3, .9), -P.vel.z * .25 + rand(-.3, .3)), rand(.18, .28), .12, .35, facH(0xe0fbff), Math.random() < .5 ? facH(0x30d8ff) : facH(0xff3ab0), true, .7, 2.5); }); }
   const e = P.sprintK; return e * e * (3 - 2 * e); }
 
 // ---------------------------------------------------------------- JUMP FEEL (build 583, his: "the second jump, the double jump, doesn't take you very high ... the double jump
@@ -491,7 +491,7 @@ function dgCard(p, ax, len, wid, life, k = 1) { const S = DGFX.S; if (!S) return
 function dodgeFx(kind, d) { const P = player; P.dgT = kind === 'air' ? .3 : .4; P.dgAcc = 0; P.dgGnd = kind !== 'air';
   if (kind !== 'air' && P.grounded) dgDust(P, d, .8); }
 function dgDust(P, d, k) { gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); for (let q = 0; q < 6 + 4 * k; q++) { const a = q / (6 + 4 * k) * 6.283;
-  puff(p, new THREE.Vector3(Math.sin(a) * rand(1.2, 2.4) - (d ? d.x * 1.5 : 0), rand(.2, .6), Math.cos(a) * rand(1.2, 2.4) - (d ? d.z * 1.5 : 0)), rand(.3, .5), .15, .55 * k + .2, 0xcfc4b0, 0x8a8174, false, .45, 3); } }); }
+  puff(p, new THREE.Vector3(Math.sin(a) * rand(1.2, 2.4) - (d ? d.x * 1.5 : 0), rand(.2, .6), Math.cos(a) * rand(1.2, 2.4) - (d ? d.z * 1.5 : 0)), rand(.3, .5), .15, .55 * k + .2, facH(0xcfc4b0), facH(0x8a8174), false, .45, 3); } }); }
 function dgTick(dt) { const P = player, S = DGFX.S; if (!S) return;
   if (P.dgT > 0) { P.dgT -= dt; const sp = Math.hypot(P.vel.x, P.vel.y, P.vel.z);
     if (sp > 2.5 && (P.dgAcc = (P.dgAcc || 0) - dt) <= 0) { P.dgAcc = DGFX.every; const pw = gravPt(P.pos).clone(), ax = gravDir(_dgA.set(P.vel.x / sp, P.vel.y / sp, P.vel.z / sp)).normalize();

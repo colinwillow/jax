@@ -142,9 +142,10 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.sha
 const BEACON = { on: (() => { try { return localStorage.getItem('jax.beacons') !== '0'; } catch (e) { return true; } })(),
   h: 32, r: .07, near: 7, far: 16, edge: 26, L: new Map(), geo: null, v: new THREE.Vector3() };
 function beaconMake(col) { if (!BEACON.geo) { BEACON.geo = new THREE.CylinderGeometry(BEACON.r, BEACON.r * .4, BEACON.h, 6, 1, true); BEACON.geo.translate(0, BEACON.h / 2, 0); }
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { col: { value: new THREE.Color(col) }, a: { value: 0 } },
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { col: { value: new THREE.Color(facH(col)) }, a: { value: 0 } },
     vertexShader: 'varying float vy; void main(){ vy = position.y / ' + BEACON.h.toFixed(1) + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform vec3 col; uniform float a; varying float vy; void main(){ float f = (1.0 - smoothstep(0.0, 1.0, vy)) * smoothstep(0.0, 0.04, vy); gl_FragColor = vec4(col * f * a, 1.0); }' });
+  if (col === MAP.wpCol) mat.userData.facBase = col;   /* (FACTION, 03d) the waypoint re-tints live; team beacons keep their team colour */
   const m = new THREE.Mesh(BEACON.geo, mat); m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
   const el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;font:800 10px/1 ui-monospace,monospace;text-align:center;text-shadow:0 0 3px #000,0 0 2px #000;';
   el.innerHTML = '<div style="width:0;height:0;margin:0 auto 2px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid currentColor;filter:drop-shadow(0 0 2px rgba(0,0,0,.9))"></div><span></span>';
@@ -229,10 +230,10 @@ function bigDraw() { const cv = BIG.cv, g = BIG.g, r = cv.getBoundingClientRect(
 function mapWpMark(g, X, Y, Cx, Cy, Rp, sc) { const W = MAP.wp; if (!W) return; let x = X(W.x, W.z), y = Y(W.x, W.z), out = 0;
   if (Rp) { const dx = x - Cx, dy = y - Cy, L = Math.hypot(dx, dy), M = Rp - 7; if (L > M) { x = Cx + dx / L * M; y = Cy + dy / L * M; out = 1; } }
   const r = (out ? 3.6 : 4.8) * sc; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath();
-  g.fillStyle = MAP.wpCol; g.globalAlpha = out ? .75 : 1; g.fill(); g.globalAlpha = 1; g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.stroke(); }
+  g.fillStyle = facH(MAP.wpCol); g.globalAlpha = out ? .75 : 1; g.fill(); g.globalAlpha = 1; g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.stroke(); }
 // the 3D hologram
 const WPH = { B: null, ring: null, chev: null, y: 0 };
-function wpHolo() { if (WPH.B) return; WPH.B = beaconMake(MAP.wpCol); const c = new THREE.Color(MAP.wpCol).multiplyScalar(1.6);
+function wpHolo() { if (WPH.B) return; WPH.B = beaconMake(MAP.wpCol); const c = new THREE.Color(facH(MAP.wpCol)).multiplyScalar(1.6);
   const mat = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   WPH.ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .025, 6, 40), mat); WPH.ring.rotation.x = Math.PI / 2;
   const sh = new THREE.Shape(); sh.moveTo(-.34, .22); sh.lineTo(0, -.16); sh.lineTo(.34, .22); sh.lineTo(.34, .08); sh.lineTo(0, -.3); sh.lineTo(-.34, .08); sh.closePath();
@@ -255,7 +256,7 @@ function wpStep(dt) { const W = MAP.wp; if (!W || selecting || !model) { if (WPH
   const hy = W.y + 1.7 + Math.sin(t * 2) * .08; WPH.ring.position.set(W.x, hy, W.z); WPH.ring.rotation.z = t * .9; WPH.ring.material.opacity = .55 + .2 * Math.sin(t * 3);
   WPH.chev.position.set(W.x, hy + .55, W.z); WPH.chev.rotation.y = t * 1.2;
   const s = clamp(dh / 25, 1, 3); WPH.ring.scale.setScalar(s); WPH.chev.scale.setScalar(s); /* stays readable far off */
-  beaconEdge(B, W.x, hy, W.z, d, MAP.wpCol, dh > 12 ? Math.round(d) + 'm' : ''); }
+  beaconEdge(B, W.x, hy, W.z, d, facH(MAP.wpCol), dh > 12 ? Math.round(d) + 'm' : ''); }
 /* M (desktop), Esc closes; the pad's Back / View (button 8) */
 addEventListener('keydown', e => { if (e.repeat || selecting || !model) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
   if (e.code === 'KeyM') { e.preventDefault(); bigToggle(); } else if (e.code === 'Escape' && BIG.open) { e.preventDefault(); bigClose(); } });

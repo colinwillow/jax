@@ -176,32 +176,32 @@ function groundFx(p, kind, power = 1, R = 2.3) {
   const gy = groundUnder(p.x, p.z, p.y + .5); if (p.y - gy > R + 1) return;
   const g = new THREE.Vector3(p.x, gy + .15, p.z), V = (a, sp, up) => new THREE.Vector3(Math.sin(a) * sp, up, Math.cos(a) * sp);
   if (kind === 'blast') {
-    const n = Math.round(12 + power * 6); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.15, .15); puff(g, V(a, rand(6, 10) * (.6 + R * .15), rand(0, .6)), rand(.3, .5), .4, R * .55, 0xffe0a0, 0xff3a08, true, .9, 3.2); }
-    for (let q = 0; q < n; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(3, 6) * (.6 + R * .15), rand(.2, .8)), rand(1, 1.8), R * .3, R * .8, 0x4a423c, 0x262422, false, .55, 2, .5); }
-    for (let q = 0; q < 10; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(8, 14), rand(1, 3)), rand(.4, .7), .1, .03, 0xffd890, 0xff5010, true, 1, 1, -16); }
+    const n = Math.round(12 + power * 6); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.15, .15); puff(g, V(a, rand(6, 10) * (.6 + R * .15), rand(0, .6)), rand(.3, .5), .4, R * .55, facH(0xffe0a0), facH(0xff3a08), true, .9, 3.2); }
+    for (let q = 0; q < n; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(3, 6) * (.6 + R * .15), rand(.2, .8)), rand(1, 1.8), R * .3, R * .8, facH(0x4a423c), facH(0x262422), false, .55, 2, .5); }
+    for (let q = 0; q < 10; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(8, 14), rand(1, 3)), rand(.4, .7), .1, .03, facH(0xffd890), facH(0xff5010), true, 1, 1, -16); }
   } else if (kind === 'plasma') {
-    for (const [n, sp, c1, life] of [[22, 10, 0xb060ff, .45], [16, 5.5, 0x40e8ff, .7]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.06, .06); puff(g, V(a, sp * rand(.9, 1.1) * (.7 + R * .12), rand(0, .5)), life, .45, 1.3, 0xf0e8ff, c1, true, .9, 2.4); }
+    for (const [n, sp, c1, life] of [[22, 10, 0xb060ff, .45], [16, 5.5, 0x40e8ff, .7]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.06, .06); puff(g, V(a, sp * rand(.9, 1.1) * (.7 + R * .12), rand(0, .5)), life, .45, 1.3, facH(0xf0e8ff), c1, true, .9, 2.4); }
   } else if (kind === 'pop') {
-    const c = pickOf(Math.random, [0xff60c0, 0x60f0ff, 0xfff060, 0x80ff80]); for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283; puff(g, V(a, rand(5, 7), rand(.5, 1.5)), rand(.3, .45), .18, .05, 0xffffff, c, true, 1, 2, -6); }
+    const c = pickOf(Math.random, [0xff60c0, 0x60f0ff, 0xfff060, 0x80ff80]); for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283; puff(g, V(a, rand(5, 7), rand(.5, 1.5)), rand(.3, .45), .18, .05, facH(0xffffff), c, true, 1, 2, -6); }
   } else if (kind === 'vortex') {
-    for (let q = 0; q < 26; q++) { const a = q / 26 * 6.283, sp = rand(3, 6); const v = new THREE.Vector3(Math.sin(a) * sp + Math.cos(a) * sp * 1.3, rand(.2, 1), Math.cos(a) * sp - Math.sin(a) * sp * 1.3); puff(g, v, rand(.6, 1), .3, 1.1, 0xe8d0ff, 0x7040ff, true, .85, 1.6); }
+    for (let q = 0; q < 26; q++) { const a = q / 26 * 6.283, sp = rand(3, 6); const v = new THREE.Vector3(Math.sin(a) * sp + Math.cos(a) * sp * 1.3, rand(.2, 1), Math.cos(a) * sp - Math.sin(a) * sp * 1.3); puff(g, v, rand(.6, 1), .3, 1.1, facH(0xe8d0ff), facH(0x7040ff), true, .85, 1.6); }
   } else if (kind === 'robot') {
-    for (const [n, sp, life, s1] of [[22, 9, .9, 2.4], [16, 4.5, 1.4, 3]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.1, .1); puff(g, V(a, sp * rand(.85, 1.15), rand(.5, 2)), life * rand(.85, 1.2), .6, s1, 0xd0c2a8, 0x7a6e60, false, .7, 2.2, .4); }
-    for (let q = 0; q < 16; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(9, 16), rand(2, 6)), rand(.3, .6), .14, .04, 0xfff0c0, 0xff6a10, true, 1, 1, -18); }
+    for (const [n, sp, life, s1] of [[22, 9, .9, 2.4], [16, 4.5, 1.4, 3]]) for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.1, .1); puff(g, V(a, sp * rand(.85, 1.15), rand(.5, 2)), life * rand(.85, 1.2), .6, s1, facH(0xd0c2a8), facH(0x7a6e60), false, .7, 2.2, .4); }
+    for (let q = 0; q < 16; q++) { const a = rand(0, 6.283); puff(g, V(a, rand(9, 16), rand(2, 6)), rand(.3, .6), .14, .04, facH(0xfff0c0), facH(0xff6a10), true, 1, 1, -18); }
     for (let q = 0; q < 12; q++) { const a = rand(0, 6.283), sp = rand(3, 7); spawnDebris(g.x, g.y, g.z, Math.sin(a) * sp, rand(5, 10), Math.cos(a) * sp, jitter(0x5f4a30, .1), rand(.15, .32), rand(1.5, 3), 12); }
   } else if (kind === 'land') {
-    const n = Math.round(8 + power * 10); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.2, .2); puff(g, V(a, rand(3, 5) * (.6 + power * .6), rand(.1, .5)), rand(.45, .7), .2, .6 + power * .5, 0xcfc4b0, 0x8a8174, false, .5, 3); }
+    const n = Math.round(8 + power * 10); for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.2, .2); puff(g, V(a, rand(3, 5) * (.6 + power * .6), rand(.1, .5)), rand(.45, .7), .2, .6 + power * .5, facH(0xcfc4b0), facH(0x8a8174), false, .5, 3); }
   }
 }
 function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) {
   for (const SP of [...skyPads]) if (!SP.broken && SP.g.position.distanceTo(p) < R + SKYP.r) padHurt(SP, 3); // (build 171) a blast breaks pads
   const nh = NET.noHurt; /* ONLINE (11_net): a blast replayed from another phone carves + shows, but hurts / pushes nothing here */ if (!nh) { craneBlast(p, R); hiveBlast(p, R); if (BOT.list.length) botBlast(p, R, power); /* BOT PLAYERS (12_bots) */ } voxBlast(p, R, power); /* (build 250) the voxel sandbox (02b) */ puzzleBlast(p, R); /* the puzzle kit: boxes, keyed doors, cracks (05h) */ warpBlast(p, R, power, fx, snd, launch); /* GRID WARP (03b) */ // (build 202) and crane parts (05c), (build 216) the hive (05d)
-  if (fx !== 'pop' && R >= 1.5) ringFx(p.clone(), { kind: 'shock', r: R * 1.35, T: .5, normal: gravDir(new THREE.Vector3(0, 1, 0)), tint: [1.6, .95, .55], sparks: 12 }); /* (build 449) a ground SHOCKWAVE (03c ring) */
+  if (fx !== 'pop' && R >= 1.5) ringFx(p.clone(), { kind: 'shock', r: R * 1.35, T: .5, normal: gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([1.6, .95, .55]), sparks: 12 }); /* (build 449) a ground SHOCKWAVE (03c ring) */
   try { lootBlast(p, R); } catch (e) {} /* (build 518) a blast tosses loot / world guns: they fall back and settle (05g) */
   // fireball + smoke + sparks
-  for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, 0xffe9a0, 0xff4a10, true, 1, 3.5);
-  for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, 0x5a5048, 0x2c2a28, false, .75, 1.6, 1.2);
-  for (let i = 0; i < 18; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, 0xffffd0, 0xff8020, true, 1, 1.5, -12);
+  for (let i = 0; i < 16; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, facH(0xffe9a0), facH(0xff4a10), true, 1, 3.5);
+  for (let i = 0; i < 14; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, facH(0x5a5048), facH(0x2c2a28), false, .75, 1.6, 1.2);
+  for (let i = 0; i < 18; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, facH(0xffffd0), facH(0xff8020), true, 1, 1.5, -12);
   flash.color.setHex(0xffa040); flash.position.copy(p).y += .6; flash.intensity = 60 * power;
   groundFx(p, fx || (snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast'), power, R);
   const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);

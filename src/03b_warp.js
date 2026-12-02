@@ -118,7 +118,7 @@ const WARPFS = `
     if (xq.x > 0. && xq.x < 1. && xq.y > 0. && xq.y < 1.) { vec4 xf = texture2D(uWxT, xq); float xr = xf.b * smoothstep(uWsC.z, uWsC.w, length(vWfW.xz - uWsC.xy));
       if (xr > .004) { vec2 xg = vWfW.xz - (xf.rg - .5) * 4., xw = max(fwidth(xg), vec2(1e-4)), xd = abs(fract(xg + .5) - .5);
         vec2 xl = (1. - smoothstep(vec2(0.), xw * 1.2 + .02, xd)) * (1. - smoothstep(.3, .7, xw));
-        totalEmissiveRadiance += mix(vec3(.2, .95, 1.), vec3(1., .18, .75), smoothstep(.1, .7, xf.a)) * max(xl.x, xl.y) * xr * 1.6; } } }
+        totalEmissiveRadiance += mix(mix(vec3(.2, .95, 1.), vec3(.62, .6, .72), uWfFac), vec3(1., .18, .75), smoothstep(.1, .7, xf.a)) * max(xl.x, xl.y) * xr * 1.6; } } }
   if (uWfOn > .5 || uWbOn * uWfG > .5) { vec2 wd = vec2(0.); float we = 0., wh = 0., fade = 0., wka = 0.; vec3 wkc = vec3(0.);
     if (uWfOn > .5) { vec2 fq = (vWfW.xz - uWfO.xy) * uWfO.z;
       if (fq.x > 0. && fq.x < 1. && fq.y > 0. && fq.y < 1.) { vec2 tq = (.5 + fq * (uWfO.w - 1.)) / uWfO.w; tq.y *= .5; vec4 wf = texture2D(uWfT, tq); vec2 fe = min(fq, 1. - fq); fade = smoothstep(0., .1, min(fe.x, fe.y));
@@ -130,7 +130,7 @@ const WARPFS = `
     vec3 g = wp * mix(2., 1., uWfG), fw = max(fwidth(g), vec3(1e-4)), an = abs(vWfN), dl = abs(fract(g + .5) - .5);   /* the cell edges (0.5 m; 1 m lines on the ground), bent by the field */
     vec3 ln = (1. - smoothstep(vec3(0.), fw * (1.2 + we * 1.5) + .02 + we * .05, dl)) * (1. - an) * (1. - smoothstep(.3, .7, fw));
     float L = max(ln.x, max(ln.y, ln.z)) * (uWsC.w > 0. ? smoothstep(uWsC.z, uWsC.w, length(vWfW.xz - uWsC.xy)) : 1.);   /* SHEET: the real line sheet draws the grid here */
-    vec3 col = mix(mix(vec3(.2, .95, 1.), vec3(1., .18, .75), smoothstep(.1, .7, we)), wkc * 1.3, min(wka * 1.4, .9));
+    vec3 col = mix(mix(mix(vec3(.2, .95, 1.), vec3(.62, .6, .72), uWfFac), vec3(1., .18, .75), smoothstep(.1, .7, we)), wkc * 1.3, min(wka * 1.4, .9));
     float rest = uWfG * mix(uWfRest * fade, 1., uWbOn);
     if (uWbOn * uWfG > .5) {   /* THE NEON BOARD: a dark glassy board, the grid glowing on it, a deeper grid seen THROUGH it (2 m down: the translucency) */
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.014, .012, .035), .93);
@@ -143,14 +143,14 @@ function warpPatch(m, ground) { if (!m || !m.isMaterial || m.userData.wfP || !(m
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, gU = { value: ground ? 1 : 0 };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
     if (sh.vertexShader.indexOf('#include <begin_vertex>') < 0 || sh.fragmentShader.indexOf('#include <emissivemap_fragment>') < 0) return;
-    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest', 'uWbOn', 'uWsC', 'uWxT', 'uWxO']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU;
+    const U = warpU(); for (const k of ['uWfOn', 'uWfT', 'uWfO', 'uWfA', 'uWfH', 'uWfRest', 'uWbOn', 'uWsC', 'uWxT', 'uWxO']) sh.uniforms[k] = U[k]; sh.uniforms.uWfG = gU; sh.uniforms.uWfFac = FACU.uFacOn;   /* (FACTION, 03d) CYAN vs MAGENTA: the resting ramp goes neutral (her warps paint magenta, the enemies' cyan) */
     sh.vertexShader = 'varying vec3 vWfW; varying vec3 vWfN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec4 wfp = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         wfp = instanceMatrix * wfp;
       #endif
       vWfW = (modelMatrix * wfp).xyz; vWfN = normalize(mat3(modelMatrix) * objectNormal); }`);
-    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn; uniform sampler2D uWfT, uWxT; uniform vec4 uWfO, uWsC, uWxO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
+    sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn, uWfFac; uniform sampler2D uWfT, uWxT; uniform vec4 uWfO, uWsC, uWxO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
     if (ground) { sh.uniforms.uWsF = U.uWsF;   /* SHEET (build 298, his: "a ground UNDER the grid... only have one"): inside the sheet's footprint the flat ground / street IS NOT DRAWN -- the sheet's own filled surface is the ground there. (Was a gl_FragDepth push: that cost early-z on the ground in every mode) */
       sh.fragmentShader = 'uniform vec4 uWsF;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && vWfW.y < .05 && length(vWfW.xz - uWsF.xy) < uWsF.z) discard;'); } };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wf2' + (ground ? 'g8' : ''); };   /* g5: only the open-ground level is cut (build 300) */ m.needsUpdate = true; }
@@ -424,13 +424,13 @@ function slK(k) { return SLFX.master * (k === 'master' ? 1 : SLFX[k]); }
 function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) { if (WARP.slide) power *= slK('warp'); if (NET.noWarp) return; netKick(['b', p.x, p.y, p.z, R, power, fx || '', snd || '', launch]); /* ONLINE (11_net) */ if (WARP.mode === 'OFF') return; const pw = Math.min(2, Math.max(.5, power)) * warpPow(null) * WARP.gain;
   if (wAir()) { const sl = WARP.slide, rs = sl ? slK('ring') / Math.max(.05, slK('warp')) : 1; WRINGS.push({ p: p.clone(), t: 0, life: .7, str: 2.4 * Math.min(1.6, pw) * rs, v: 14, w: .9, ch: sl ? slK('chroma') / Math.max(.05, slK('ring')) : 1 }); if (WRINGS.length > 16) WRINGS.shift(); }   /* (the slide's power already carries x warp: undone for the ring) */
   const kind0 = fx === 'vortex' ? 'vortex' : fx === 'robot' ? 'robot' : (fx === 'pop' || snd === 'pop') ? 'pop' : (fx === 'plasma' || snd === 'plasma') ? 'plasma' : launch > 1.3 || R >= 2.9 ? 'crater' : 'rocket';
-  if (wSheet()) { WARP.last = kind0; const c = hexRGB(WKCOL[kind0] || WKCOL.rocket), reach = (R * 2 + 1.5) * 16;   /* ROBITS sheet powers: rocket 12, bomb / barrel ~9, arrow 7, nuke 16, grenade 3.5 */
+  if (wSheet()) { WARP.last = kind0; const c = hexRGB(facWarp(WKCOL[kind0] || WKCOL.rocket, kind0)), reach = (R * 2 + 1.5) * 16;   /* ROBITS sheet powers: rocket 12, bomb / barrel ~9, arrow 7, nuke 16, grenade 3.5 */
     const P = { rocket: 12, crater: 9, plasma: 7, vortex: 5, robot: 16, pop: 3 }[kind0] * pw; const ek = Math.min(1.3, Math.max(.7, pw)); wsBlast(p, P, reach, c, { rv: { rocket: 4, crater: 3.5, plasma: 3, vortex: 3, robot: 4.5, pop: 2 }[kind0] * ek, carry: { rocket: 12, crater: 10, plasma: 9, vortex: 8, robot: 14, pop: 4 }[kind0] * ek });
     if (kind0 === 'vortex') for (let q = 0; q < 3; q++) wsSwirl(p, _wsV.set(Math.cos(q * 2.1), 0, Math.sin(q * 2.1)), 2, R * 40, q * 2, c);
     if (kind0 === 'crater' || kind0 === 'robot') for (let q = 0; q < 4; q++) { const a = q * 1.57 + .4; wsBlast(_wsP.set(p.x + Math.cos(a) * R * .6, p.y, p.z + Math.sin(a) * R * .6), P * .45, reach * .6, c); }   /* ROBITS bomb: a ring of smaller blasts round it */
     if (warpOn('SHEET')) return; }
   const F = warpF(); if (!F) return; const H = R * 2 + 1.5, kind = fx === 'vortex' ? 'vortex' : fx === 'robot' ? 'robot' : (fx === 'pop' || snd === 'pop') ? 'pop' : (fx === 'plasma' || snd === 'plasma') ? 'plasma' : launch > 1.3 || R >= 2.9 ? 'crater' : 'rocket';
-  WARP.last = kind; const col = wcol(WKCOL[kind] || WKCOL.rocket); F.paint(p, R * 2.4, col, WARP.slide ? Math.min(1, slK('warp')) : 1, H);   /* the slide's colour wash goes with SLIDE WARP */
+  WARP.last = kind; const col = wcol(facWarp(WKCOL[kind] || WKCOL.rocket, kind)); F.paint(p, R * 2.4, col, WARP.slide ? Math.min(1, slK('warp')) : 1, H);   /* the slide's colour wash goes with SLIDE WARP */
   const S0 = F.shock.bind(F); F.shock = (p, str, life, v, H, dl = 0) => S0(p, str, life, v, H, dl, col);   /* every ring of this blast carries its colour */
   if (kind === 'rocket') { F.push(p, R * 2.2, 5 * pw, -7 * pw, H, .5); F.shock(p, 6 * pw, 1.2, 10, H); F.shock(p, 2.5 * pw, 1, 6, H, .12); }
   else if (kind === 'crater') { F.push(p, R * 1.9, -6 * pw, -14 * pw, H, .35); F.shock(p, 3.4 * pw, 1.1, 9, H); F.shock(p, 2 * pw, 1, 7, H, .22); }   // the suck + the dip, then a late ring: the rebound wobble

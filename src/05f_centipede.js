@@ -115,8 +115,8 @@ function centiKill(s, push, at) {
   const c = s.pos.clone(), head = s.head;
   // THE POP (the head's is bigger)
   powerBurst(c, head ? POWER.per.kasa / 2 : POWER.per.wasp);
-  const N = head ? 26 : 12; for (let q = 0; q < N; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(-2, 6), rand(-6, 6)), rand(.25, .5), rand(.18, .34), 8 + Math.floor(rand(0, 4)), q % 2 ? s.col : head ? CEN.headCol : [2, 2, 2], { drag: 2.5 });
-  for (let q = 0; q < (head ? 7 : 3); q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.4, .8), .2, .8, 0x5a5048, 0x2c2a28, false, .6, 1.6, .3);
+  const N = head ? 26 : 12; for (let q = 0; q < N; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(-2, 6), rand(-6, 6)), rand(.25, .5), rand(.18, .34), 8 + Math.floor(rand(0, 4)), q % 2 ? s.col : head ? CEN.headCol : facE([2, 2, 2]), { drag: 2.5 });
+  for (let q = 0; q < (head ? 7 : 3); q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.4, .8), .2, .8, facE(0x5a5048), facE(0x2c2a28), false, .6, 1.6, .3);
   if (head) { explodeSmall(c); sfxSet('boom', .55, 1.1, 1.3); shake = Math.max(shake, .22); } else { sfxSet('boom', .3, 1.6, 1.9); shake = Math.max(shake, .08); }
   // THE BLOCK it leaves (the voxel it is nearest): a real 1 m cube of cells -- an obstacle for every centipede, she can shoot it out
   const node = C.trail[C.f < .5 ? k + 1 : k]; if (node) cenBlock(node.p, node.u, head ? CEN.headCol : s.col);
@@ -221,13 +221,13 @@ function cenEat(C) { const s = C.segs[0]; if (!s || !s.head) return; const h = s
   for (const G of [...golems]) { if (!G.alive || G.centi || G.robot || G.kasa) continue; _cnA.copy(G.pos); _cnA.y += G.cy || .5;
     if (_cnA.distanceTo(h) < CEN.eatR) { cenSwallow(G); cenGulp(C, _cnA); } } }
 function cenGulp(C, at) { if (C.segs.length + C.gulps.length >= CEN.cap) return; C.gulps.push(0); C.turnT = .35;
-  for (let q = 0; q < 10; q++) spark(at, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.2, .4), rand(.15, .28), 8 + Math.floor(rand(0, 4)), [.5, 2.6, .8], { drag: 3 });
+  for (let q = 0; q < 10; q++) spark(at, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.2, .4), rand(.15, .28), 8 + Math.floor(rand(0, 4)), facE([.5, 2.6, .8]), { drag: 3 });
   sfxSet('imp_knock', .5, .55, .65); flyBeep(at, 300, .12); }
 function cenSwallow(G) { // eaten whole: out of the world, no reward; the flyers / wasps come back on their own respawn
   G.alive = false; const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
   const O = G.flyer || G.wasp; if (O) { O.alive = false; O.deadT = 0; scene.remove(O.root); if (O.bomb) { scene.remove(O.bomb.g); scene.remove(O.bomb.ring); O.bomb = null; } }
   else if (G.m) scene.remove(G.m);
-  puff(G.pos.clone(), new THREE.Vector3(0, 1, 0), .4, .3, 1, 0x80ff90, 0x206030, true, .8, 2); }
+  puff(G.pos.clone(), new THREE.Vector3(0, 1, 0), .4, .3, 1, facE(0x80ff90), facE(0x206030), true, .8, 2); }
 function cenGrow(C) { if (C.segs.length >= CEN.cap || !C.segs.length) return; const L = C.trail[C.trail.length - 1];
   C.trail.push(cenNode(L.p, L.d, L.u)); const s = cenSeg(C, false, C.segs.length); s.flash = .25; C.segs.push(s); }
 function cenFoodTick(dt) { if (!CZ.on || !cenStarted) return;
@@ -255,15 +255,15 @@ function centiShot(p, dmg = 1) { if (!cenBlocks.size) return false;
   const M = cenBlocks.get(Math.floor(p.x) + ',' + Math.floor(p.y) + ',' + Math.floor(p.z)); if (!M) return false;
   M.hp -= dmg; const k = Math.max(.25, M.hp / CEN.blockHp);
   for (const K of M.keys) { const c = cells.get(K); if (c && c.idx >= 0 && c.m) { const v = (.35 + .65 * k); c.m.setColorAt(c.idx, _cnCol.setRGB(v, v * .8, v)); if (c.m.instanceColor) c.m.instanceColor.needsUpdate = true; } }
-  for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.15, .3), rand(.12, .22), 8 + Math.floor(rand(0, 4)), [2.2, .5, 1.6], { drag: 3 });
+  for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.15, .3), rand(.12, .22), 8 + Math.floor(rand(0, 4)), facE([2.2, .5, 1.6]), { drag: 3 });
   if (M.hp <= 0) cenBlockBreak(M, p); else sfxSet('imp_metal', .4, .8 + k * .3, .9 + k * .3);
   return true; }
 function cenBlockBreak(M, at) { cenBlocks.delete(cenVK(M.v)); const c0 = new THREE.Vector3(M.v.x + .5, M.v.y + .5, M.v.z + .5);
   for (const K of M.keys) { const c = cells.get(K); if (!c) continue; const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL;
     for (let q = 0; q < 3; q++) spawnDebris(x, y, z, (x - c0.x) * rand(4, 9) + rand(-1.5, 1.5), rand(2, 5), (z - c0.z) * rand(4, 9) + rand(-1.5, 1.5), c.color, CELL * rand(.2, .4), rand(1.5, 3), 10, c.fam);
     removeCell(c); }
-  cellsDirty(); for (let q = 0; q < 12; q++) spark(c0, new THREE.Vector3(rand(-5, 5), rand(-2, 5), rand(-5, 5)), rand(.25, .45), rand(.2, .32), 8 + Math.floor(rand(0, 4)), [2.4, .5, 1.7], { drag: 2.5 });
-  puff(c0, new THREE.Vector3(0, 1, 0), .5, .4, 1.1, 0x9a7aa0, 0x3a2c40, false, .6, 2);
+  cellsDirty(); for (let q = 0; q < 12; q++) spark(c0, new THREE.Vector3(rand(-5, 5), rand(-2, 5), rand(-5, 5)), rand(.25, .45), rand(.2, .32), 8 + Math.floor(rand(0, 4)), facE([2.4, .5, 1.7]), { drag: 2.5 });
+  puff(c0, new THREE.Vector3(0, 1, 0), .5, .4, 1.1, facE(0x9a7aa0), facE(0x3a2c40), false, .6, 2);
   if (!sfxSet('stone', .6, .9, 1.05)) sfxThud(); sfxSet('imp_metal', .45, .7, .8); shake = Math.max(shake, .08); }
 function cenBlockTick() { if (!cenBlocks.size) return; for (const M of [...cenBlocks.values()]) { let gone = 0; for (const K of M.keys) if (!cells.has(K)) gone++;
   if (gone === M.keys.length) cenBlocks.delete(cenVK(M.v)); else if (gone) cenBlockBreak(M); } }

@@ -42,7 +42,7 @@ function updateSky(dt) { const Pl = player;
     if (P.gem && !P.claimed) P.gem.rotation.y += dt * 1.3;
     // the jets (only near her)
     if (p.distanceTo(Pl.pos) < 34) for (const nz of P.noz) { if (Math.random() < .5) { nz.getWorldPosition(_sk); _sk.y -= .2;
-        puff(_sk, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.14, .24), .12, .03, 0xd8f8ff, 0x30a0ff, true, 1, 3); } }
+        puff(_sk, new THREE.Vector3(rand(-.3, .3), -rand(3, 6), rand(-.3, .3)), rand(.14, .24), .12, .03, facH(0xd8f8ff), facH(0x30a0ff), true, 1, 3); } }
   } }
 // (build 171, his: "these platforms should be destructible"): every pad has SKYP.hp; shots chip it, a blast in reach takes 3; at 0 it BREAKS --
 // gold + dark chunks, a plasma burst, its jets cut out -- and drops out of the route (she falls with it). It is rebuilt SKYP.back s later.
@@ -62,7 +62,7 @@ function updateGolems(dt) {
     if (G.drop > 0) { // falling in from the sky
       G.drop -= dt; const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y);
       G.pos.y = Math.max(floor, G.pos.y - dt * 24);
-      if (G.pos.y <= floor + .01 && G.drop > 0) { G.drop = 0; shake = Math.max(shake, .08); puff(G.pos.clone(), new THREE.Vector3(0, .5, 0), .7, .4, 1.4, 0xcfc4b0, 0x9a907f, false, .5, 2); }
+      if (G.pos.y <= floor + .01 && G.drop > 0) { G.drop = 0; shake = Math.max(shake, .08); puff(G.pos.clone(), new THREE.Vector3(0, .5, 0), .7, .4, 1.4, facH(0xcfc4b0), facH(0x9a907f), false, .5, 2); }
       continue;
     }
     const dx = P.pos.x - G.pos.x, dz = P.pos.z - G.pos.z, d = Math.hypot(dx, dz);
@@ -91,7 +91,7 @@ function updateGolems(dt) {
       G.cd = GOLEM.cd; G.lunge = .25;
       P.vel.x += dx / (d || 1) * GOLEM.shove; P.vel.z += dz / (d || 1) * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
       shake = Math.max(shake, .2); sfxThud(); P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1);
-      if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), [1.6, .6, 2], { drag: 3 }); sfxSet('plasmaHit', .6, 1, 1.2); } // the PLASMA PUNCH
+      if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), facH([1.6, .6, 2]), { drag: 3 }); sfxSet('plasmaHit', .6, 1, 1.2); } // the PLASMA PUNCH
     }
     // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
     const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
@@ -166,8 +166,8 @@ function updateNightLights(dt) {
     // BURNING BARRELS at night: a flame on top (pooled puffs) and a flickering light
     for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(P.pos); if (d2 > 900) continue;
       const fl = .8 + .2 * Math.sin(clock * 17 + b.pos.x) * Math.sin(clock * 11 + b.pos.z);
-      if (Math.random() < dt * 22 * f) puff(_v.set(b.pos.x + rand(-.15, .15), b.pos.y + .6, b.pos.z + rand(-.15, .15)), new THREE.Vector3(rand(-.2, .2), rand(1.2, 2.2), rand(-.2, .2)), rand(.35, .6), .32, .08, 0xffe080, 0xff4010, true, 1, 1.2, 1.5);
-      if (Math.random() < dt * 5 * f) puff(_v.set(b.pos.x, b.pos.y + 1.1, b.pos.z), new THREE.Vector3(rand(-.3, .3), rand(1, 1.6), rand(-.3, .3)), rand(1.4, 2.2), .25, 1.1, 0x5a5048, 0x2c2a28, false, .45, .6, .4);
+      if (Math.random() < dt * 22 * f) puff(_v.set(b.pos.x + rand(-.15, .15), b.pos.y + .6, b.pos.z + rand(-.15, .15)), new THREE.Vector3(rand(-.2, .2), rand(1.2, 2.2), rand(-.2, .2)), rand(.35, .6), .32, .08, facH(0xffe080), facH(0xff4010), true, 1, 1.2, 1.5);
+      if (Math.random() < dt * 5 * f) puff(_v.set(b.pos.x, b.pos.y + 1.1, b.pos.z), new THREE.Vector3(rand(-.3, .3), rand(1, 1.6), rand(-.3, .3)), rand(1.4, 2.2), .25, 1.1, facH(0x5a5048), facH(0x2c2a28), false, .45, .6, .4);
       _nlc.push([d2, b.pos.clone().setY(b.pos.y + .9), 0xff7a28, NL.fireI * fl]); }
     _nlc.sort((a, b) => a[0] - b[0]);
   }
@@ -226,8 +226,8 @@ function fireRocket(from, dir, launch = 1, extra = false) { if (!extra) lootShot
   m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   rockets.push({ m, v: dir.clone().multiplyScalar(26), age: 0, launch });
   // back-blast + muzzle
-  for (let i = 0; i < 6; i++) puff(from.clone().addScaledVector(dir, -1.2), dir.clone().multiplyScalar(-rand(3, 7)).add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), rand(.5, .9), .3, 1.1, 0xbdb6aa, 0x777068, false, .6, 2.5, .8);
-  puff(from, dir.clone().multiplyScalar(2), .12, .35, .6, 0xffe9a0, 0xff7020, true);
+  for (let i = 0; i < 6; i++) puff(from.clone().addScaledVector(dir, -1.2), dir.clone().multiplyScalar(-rand(3, 7)).add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), rand(.5, .9), .3, 1.1, facH(0xbdb6aa), facH(0x777068), false, .6, 2.5, .8);
+  puff(from, dir.clone().multiplyScalar(2), .12, .35, .6, facH(0xffe9a0), facH(0xff7020), true);
   sfxLaunch();
 }
 function solidAt(p) {
@@ -253,8 +253,8 @@ function updateRockets(dt) {
       R.m.position.add(_step);
       if (solidAt(R.m.position) || (NET.vs && netPupAt(R.m.position, .2))) { R.m.position.sub(_step); hit = true; } /* ONLINE VERSUS: their puppet stops it too (11_net) */
     }
-    if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1) * (R.hm ? .8 : 1), R.hm ? .1 : .18, R.hm ? .42 : .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6);
-    puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true);
+    if (Math.random() < .9) puff(R.m.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1) * (R.hm ? .8 : 1), R.hm ? .1 : .18, R.hm ? .42 : .7, facH(0xddd6cc), facH(0x8a857e), false, .55, 1.5, .6);
+    puff(R.m.position.clone(), new THREE.Vector3(), .06, .22, .1, facH(0xfff0a0), facH(0xff6010), true);
     if (hit || R.boom || R.age > (R.hm ? HOMING.life : 3)) { netBoom(R.m.position, R.hm ? HOMING.R : 2.3, R.hm ? HOMING.power : 1, 'boom'); /* ONLINE (11_net): the others see it go off */
       if (R.hm) explode(R.m.position.clone(), HOMING.R, HOMING.power, .4); else explode(R.m.position.clone(), 2.3, 1, R.launch);
       scene.remove(R.m); rockets.splice(r, 1);
@@ -484,7 +484,7 @@ function stickTick(G, dt) { const U = G.m.userData, S = G.stuck; if (!U.core) re
   for (const r of U.rings) { r.rotation.x += r.userData.w.x * dt; r.rotation.y += r.userData.w.y * dt; r.rotation.z += r.userData.w.z * dt; }
   if (!S) { U.coreM.color.setHex(STICK.cols[0]).multiplyScalar(1.2 + .3 * Math.sin(clock * 20)); return; }
   S.t += dt; let k = -1; for (let i = 0; i < 3; i++) if (S.t >= STICK.at[i]) k = i;
-  if (k !== S.k && k >= 0) { S.k = k; S.fl = STICK.flash; sfxSet('ui', .5 + k * .12, STICK.beep[k], STICK.beep[k] * 1.03); for (let q = 0; q < 6; q++) puff(G.m.position.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5)).addScaledVector(S.n, 1.6), .28, .05, .01, 0xffffff, STICK.cols[k], true, 1, 3); }
+  if (k !== S.k && k >= 0) { S.k = k; S.fl = STICK.flash; sfxSet('ui', .5 + k * .12, STICK.beep[k], STICK.beep[k] * 1.03); for (let q = 0; q < 6; q++) puff(G.m.position.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5)).addScaledVector(S.n, 1.6), .28, .05, .01, facH(0xffffff), STICK.cols[k], true, 1, 3); }
   S.fl = Math.max(0, (S.fl || 0) - dt); const f = S.fl / STICK.flash, c = STICK.cols[Math.max(0, S.k)];
   U.coreM.color.setHex(c).multiplyScalar(1 + 5 * f * f); U.core.scale.setScalar(1 + .9 * f); for (const r of U.rings) { r.material.color.setHex(c).multiplyScalar(1.2 + 2 * f); r.scale.setScalar(r.scale.x); } }
 function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in a gravity frame -- p is world, v in that frame; it flies + bounces there
@@ -544,7 +544,7 @@ function updateGrenades(dt) {
           for (let j = 0; j < 6; j++) { const m = a.clone().lerp(b, .5); if (stickHit(m)) b.copy(m); else a.copy(m); } p.copy(a); } }
         if (hit) { const v0 = G.v.clone(); stickTo(G, p, v0, hit); p.addScaledVector(G.stuck.n, STICK.nudge); if (G.stuck.off) G.stuck.off.addScaledVector(G.stuck.n, STICK.nudge); }
         if (G.Q && GF.kind !== 'flat') flyOut(p);
-        if (!G.stuck) { G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt; if (Math.random() < .5) puff(p.clone(), new THREE.Vector3(0, 0, 0), .28, .05, .008, 0xffffff, G.kind ? 0xffd04a : STICK.cols[0], true, .45, 3); } /* the faint trail */ }
+        if (!G.stuck) { G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt; if (Math.random() < .5) puff(p.clone(), new THREE.Vector3(0, 0, 0), .28, .05, .008, facH(0xffffff), G.kind ? facH(0xffd04a) : STICK.cols[0], true, .45, 3); } /* the faint trail */ }
     } else {
     if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); // (build 238) in its throw's frame: falls toward that face
     G.v.y -= NADE_G * dt;
@@ -564,7 +564,7 @@ function updateGrenades(dt) {
         for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(G.Q ? q.clone().add(_gw.set(0, .3, 0).applyQuaternion(G.Q)) : q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet', G.Q); } }
       else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
       else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
-      else { explode(q, 3.0, 1.2, 1.7); if (G.m.userData.core) { for (let d = 0; d < 10; d++) spawnDebris(q.x, q.y, q.z, rand(-6, 6), rand(3, 8), rand(-6, 6), d & 1 ? 0x3affe8 : 0xff3ad2, rand(.05, .11), rand(.8, 1.4), 10); ringFx(q.clone(), { kind: 'shock', r: 2.2, T: .3, normal: G.stuck ? G.stuck.n.clone() : gravDir(new THREE.Vector3(0, 1, 0)), tint: [2.2, .5, .4], sparks: 10 }); } } /* (568) the sticky: + plasma chips + a red ring off its surface */
+      else { explode(q, 3.0, 1.2, 1.7); if (G.m.userData.core) { for (let d = 0; d < 10; d++) spawnDebris(q.x, q.y, q.z, rand(-6, 6), rand(3, 8), rand(-6, 6), d & 1 ? 0x3affe8 : 0xff3ad2, rand(.05, .11), rand(.8, 1.4), 10); ringFx(q.clone(), { kind: 'shock', r: 2.2, T: .3, normal: G.stuck ? G.stuck.n.clone() : gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([2.2, .5, .4]), sparks: 10 }); } } /* (568) the sticky: + plasma chips + a red ring off its surface */
       scene.remove(G.m); grenades.splice(i, 1);
     }
   }
@@ -603,7 +603,7 @@ function portalArrive() { const P = PORTAL, pl = player;
   const c = P.disc.position, fw = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   for (let q = 0; q < 26; q++) { const a = rand(0, 6.283), rr = P.r * P.S * rand(.3, 1);
     puff(new THREE.Vector3(c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr, c.z), fw.clone().multiplyScalar(rand(4, 10)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 2), rand(-1.5, 1.5))),
-      rand(.35, .7), .09, .02, q % 2 ? 0x9ff8ff : 0xff8ae8, q % 2 ? 0x30c0ff : 0xc020a0, true, 1, 2.5); }
+      rand(.35, .7), .09, .02, q % 2 ? facH(0x9ff8ff) : facH(0xff8ae8), q % 2 ? facH(0x30c0ff) : facH(0xc020a0), true, 1, 2.5); }
   shake = Math.max(shake, .12); sfxSet('powerup', .8, .7, .8) || sfxSet('boom', .4, 1.4, 1.6); }
 function portalTick(dt) { const P = PORTAL; if (!P.g) return; P.U.uT.value += dt; P.flare = Math.max(0, P.flare - dt * .9); P.U.uF.value = P.flare * P.flare;
   if (P.ring.visible) { const k = 1 - P.flare; P.ring.scale.setScalar(P.r * P.S * (1 + k * 2.6)); P.ring.position.z = P.disc.position.z + Math.cos(P.yaw) * k * 6;

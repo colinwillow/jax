@@ -44,6 +44,7 @@ function facSweep() { const deep = (root, side, hue) => root && root.traverse &&
   if (typeof HVM !== 'undefined') for (const k in HVM) facPatch(HVM[k], 'enemy', FAC.kindHue.hive);
   if (typeof HVK !== 'undefined') for (const k in HVK) for (const n in HVK[k]) { const v = HVK[k][n]; if (v && v.isMaterial) facPatch(v, 'enemy', FAC.kindHue.hive); }
   if (typeof fbombs !== 'undefined') for (const B of fbombs) deep(B.m || B.g, 'enemy', FAC.kindHue.bomb);
+  if (typeof robots !== 'undefined') for (const R of robots) { if (R.beam) facPatch(R.beam.material, 'enemy', FAC.kindHue.robot); if (R.aim) facPatch(R.aim.material, 'enemy', FAC.kindHue.robot); }   /* (build 601) their beams */
   /* HER side: only what is cyan today turns magenta */
   if (typeof bulMat !== 'undefined') facPatch(bulMat, 'hero', FAC.magenta);
   if (typeof grenades !== 'undefined') for (const N of grenades) deep(N.m, 'hero', FAC.magenta);
@@ -52,8 +53,24 @@ function facSweep() { const deep = (root, side, hue) => root && root.traverse &&
 function facSet(m) { if (!FAC.modes.includes(m)) return; const was = FAC.mode; FAC.mode = m; const on = m === 'CVM'; FACU.uFacOn.value = on ? 1 : 0;
   try { localStorage.setItem('jax.faction', m); } catch (e) {} facHive(on);
   if (typeof heroHueSet === 'function' && typeof HUE !== 'undefined') { if (on) { if (HUE.mode !== 'MAGENTA') { FAC.hueWas = HUE.mode; heroHueSet('MAGENTA'); } } else if (was === 'CVM' && FAC.hueWas) { heroHueSet(FAC.hueWas); FAC.hueWas = null; } }
-  document.body.classList.toggle('fac', on); if (facSet.lbl) facSet.lbl(); }
+  document.body.classList.toggle('fac', on); if (facSet.lbl) facSet.lbl();
+  scene.traverse(o => { const m = o.material; if (m && m.userData && m.userData.facBase !== undefined && m.uniforms && m.uniforms.col) m.uniforms.col.value.set(facH(m.userData.facBase)); }); }   /* (build 601) the waypoint beacon */
 setTimeout(() => { facSweep(); facSet(FAC.mode); setInterval(facSweep, 1000);
   const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); facSet.lbl = () => b.textContent = 'FACTION ' + FAC.label[FAC.mode]; facSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); facSet(FAC.modes[(FAC.modes.indexOf(FAC.mode) + 1) % FAC.modes.length]); }); row.appendChild(b);
   if (window.JAX) window.JAX.fac = { FAC, set: facSet, sweep: facSweep }; }, 0);
+// (build 601) the per-call FX colours: spark rgb arrays, puff / ring hexes, CSS strings, THREE.Colors. facE = the enemy side (every saturated colour ->
+// cyan), facH = her side (only what is cyan -> magenta). Both return their input untouched in TYPES, so a call site wrapped in them is unchanged by default.
+const _fcC = new THREE.Color(), _fcH = {};
+function facCol(x, side) { if (x == null) return x; let r, g, b, M = 1, kind = typeof x;
+  if (kind === 'number') { _fcC.setHex(x); r = _fcC.r; g = _fcC.g; b = _fcC.b; } else if (kind === 'string') { if (x[0] !== '#') return x; _fcC.set(x); r = _fcC.r; g = _fcC.g; b = _fcC.b; }
+  else if (Array.isArray(x)) { if (x.length < 3) return x; [r, g, b] = x; } else if (x.isColor) { r = x.r; g = x.g; b = x.b; } else return x;
+  M = Math.max(r, g, b); if (M < 1e-4) return x; _fcC.setRGB(r / M, g / M, b / M); _fcC.getHSL(_fcH); const s = (M - Math.min(r, g, b)) / M; if (s < .25) return x;
+  if (side === 'hero') { const d = Math.abs(((_fcH.h - .52 + 1.5) % 1) - .5); if (d > .11) return x; }
+  _fcC.setHSL(side === 'hero' ? FAC.magenta : FAC.cyan, _fcH.s, _fcH.l); const o = [_fcC.r * M, _fcC.g * M, _fcC.b * M];
+  if (kind === 'number') return _fcC.setRGB(o[0], o[1], o[2]).getHex(); if (kind === 'string') return '#' + _fcC.setRGB(o[0], o[1], o[2]).getHexString();
+  if (Array.isArray(x)) return x.length > 3 ? [...o, ...x.slice(3)] : o; return new THREE.Color(o[0], o[1], o[2]); }
+function facE(x) { return FAC.mode === 'CVM' ? facCol(x, 'enemy') : x; }
+function facH(x) { return FAC.mode === 'CVM' ? facCol(x, 'hero') : x; }
+// the grid warp's paint colour per cause (03b WKCOL): in CVM her warps paint magenta, the enemies' cyan (the resting ramp goes neutral there, uWfFac)
+function facWarp(hex, kind) { return FAC.mode !== 'CVM' ? hex : kind === 'robot' ? 0x30e0ff : 0xff3ad2; }
