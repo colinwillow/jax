@@ -424,6 +424,19 @@ function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
     gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); puff(p, new THREE.Vector3(-P.vel.x * .25 + rand(-.3, .3), rand(.3, .9), -P.vel.z * .25 + rand(-.3, .3)), rand(.18, .28), .12, .35, 0xe0fbff, Math.random() < .5 ? 0x30d8ff : 0xff3ab0, true, .7, 2.5); }); }
   const e = P.sprintK; return e * e * (3 - 2 * e); }
 
+// ---------------------------------------------------------------- JUMP FEEL (build 583, his: "the second jump, the double jump, doesn't take you very high ... the double jump
+// needs a fair bit of lift"): DJ.k scales the double jump's impulse (FLIPV 11.6 m/s): 1.35 = 15.7 m/s, its own rise 2.40 -> 4.38 m, jump + double 4.81 ->
+// 6.78 m. HCATCH.delay: how long a held jump press in the air waits before the boots catch her (06). Both on the perf panel (PLAYER & MOVES), remembered.
+const DJ = { k: 1.35 }, HCATCH = { delay: .06 };
+try { const a = parseFloat(localStorage.getItem('jax.djk')), b = parseFloat(localStorage.getItem('jax.hcatch')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; } catch (e) {}
+function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
+  row.innerHTML = '<span style="flex:1;font-size:10px">' + label + '</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
+  const v = row.querySelector('b'), show = () => v.textContent = fmt(get()); show();
+  for (const b of row.querySelectorAll('button')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(clamp(+(get() + step * +b.dataset.d).toFixed(3), lo, hi)); show(); });
+  perfRow('PLAYER & MOVES', row); }
+setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; try { localStorage.setItem('jax.djk', x); } catch (e) {} }, .05, 1, 1.8, x => 'x' + x.toFixed(2));
+  perfStep('HOVER CATCH DELAY', () => HCATCH.delay, x => { HCATCH.delay = x; try { localStorage.setItem('jax.hcatch', x); } catch (e) {} }, .02, 0, .2, x => Math.round(x * 1000) + ' ms'); }, 0);
+
 // ---------------------------------------------------------------- DODGE FX (build 565, his: light 'action' FX on the left-stick dodges -- the side roll, the backflip
 // dodge, the forward roll; the air flips too). A short motion SMEAR along her path (axial cards at waist height, stretched by her speed, tinted by her hero
 // hue), a few thin speed lines, a soft dust puff at take-off and at landing. Not attack-level: small, quick, additive, one draw. THE SHEET: drop

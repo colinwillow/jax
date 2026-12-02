@@ -346,6 +346,12 @@ const JETHOLD = 130; // ms -- a tap shorter than this is still the double jump
 // AND ONLY THE STICK THAT STARTED THE JUMP (his, build 16): jumped with the right -> only a right hold flies; jumped with the left ->
 // only a left hold, so steering with the left after a right-stick jump never lights it by accident.
 const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance.now() - padA.t0 > JETHOLD; // (build 187) the gamepad's A, held past JETHOLD
+// (build 583, his: "when you press and hold jump after pressing it, she falls down a little before her jets kick in"): the held-jump HOVER (no jetpack
+// fuel) no longer waits JETHOLD (130 ms of free fall): a touch begun in the air on the jump's pad catches her after HCATCH.delay (perf HOVER CATCH DELAY,
+// default 60 ms); and if her double jump is still unused, that hold IS the double jump (fired the moment the hold is read) -- so "double jump and hold"
+// rises, then the boots catch her at the top with no dip. A quick tap is still the plain double jump on release. With jetpack fuel: unchanged (JETHOLD).
+const hoverHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && !p.pend && p.trav < .35 && performance.now() - p.t0 > HCATCH.delay * 1000; };
+const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
 const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
@@ -375,7 +381,7 @@ function onDown(e) {
   if (e.pointerType === 'mouse') return;
   const side = e.clientX < innerWidth / 2 ? 'L' : 'R', p = pads[side];
   if (p.id !== null) return;
-  p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
+  p.djDone = false; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -408,6 +414,7 @@ function onUp(e) {
     else if (side === 'R' && weapon() === 'grenade' && nadeShown && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
+    else if (p.djDone) {} /* (build 583) the hold already fired the double jump */
     else if (dt < (p.air && JET.fuel > 0 ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
   }
@@ -470,6 +477,8 @@ function readInput() {
   if (input.move.length() > 1) input.move.normalize();
   const rl = Math.hypot(pads.R.x, pads.R.y);
   const now = performance.now();
+  { const p = pads[player.jumpSide]; /* (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
+    if (p && !p.djDone && hoverHeldNow() && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
