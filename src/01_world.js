@@ -923,7 +923,13 @@ function newSid() { const sid = nextSid++; CUR.sids.push(sid); return sid; }
 // gather on paths' scuffed borders and in dust, tufts along patch / path edges, crystals in rare clusters. Never on lots, pads, streets, blocks or
 // statics. Rebuilt only when she has moved 4 m (a few hundred hash checks), faded out by distance (22..30 m). 4 draws, no shadows, no lights.
 // Follows GROUND VARIETY ON / OFF.
-const GSCAT = { R: 30, step: 2, at: null, max: { peb: 520, scrap: 160, tuft: 640, crys: 140 }, n: {} };
+const GSCAT = { R: 30, RB: 35, step: 2, at: null, max: { peb: 740, scrap: 230, tuft: 900, crys: 200 }, n: {},
+  /* (build 534, his: "they just POP in... can we have them FADE in -- GROWING out of the ground... put it on a slider, or AUTO") every piece GROWS out of the ground in the vertex shader:
+     a distance band (fully up inside R-9, sunk at R-1, a little overshoot on the way) + density thinning (a per-piece priority aGsP: the smallest first, the far ones before the
+     near); placement reaches RB = R+5 so nothing is ever added where it shows. DENSITY: AUTO / 100 / 75 / 50 / 25 / OFF (perf panel), eased slowly -- the ground breathes.
+     AUTO rides RES AUTO's controller (10_update dresTick): the scatter sheds BEFORE the resolution drops, and the resolution comes back first */
+  modes: ['AUTO', 1, .75, .5, .25, 0], mode: 'AUTO', autoK: 1, den: 0, U: { uGsP: { value: new THREE.Vector3() }, uGsR: { value: 30 }, uGsD: { value: 0 } } };
+try { const v = localStorage.getItem('jax.gscat2'); if (v !== null) GSCAT.mode = v === 'AUTO' ? 'AUTO' : +v; } catch (e) {}
 const f32 = Math.fround;
 function gHashJS(x, y) { let a = f32(x * .1031), b = f32(y * .1031), c = f32(x * .1031); a -= Math.floor(a); b -= Math.floor(b); c -= Math.floor(c);   /* the shader's gHash in float32, so the pads agree */
   const d = f32(f32(f32(a * f32(b + 33.33)) + f32(b * f32(c + 33.33))) + f32(c * f32(a + 33.33))); a = f32(a + d); b = f32(b + d); c = f32(c + d);
@@ -944,34 +950,53 @@ function gScatMk() { if (GSCAT.mk) return; GSCAT.mk = 1; const ms = [];
     scrap: new THREE.MeshStandardMaterial({ color: 0x6a4a52, roughness: .55, metalness: .6, flatShading: true }),
     tuft: new THREE.MeshStandardMaterial({ color: 0x1d4a66, emissive: new THREE.Color(.02, .12, .2), roughness: .9, flatShading: true }),
     crys: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }) };
-  for (const [k, g] of [['peb', peb], ['scrap', scrap], ['tuft', tuft], ['crys', crys]]) { const m = new THREE.InstancedMesh(g, M[k], GSCAT.max[k]); m.count = 0; m.frustumCulled = false; m.receiveShadow = k !== 'crys'; m.name = 'gscat_' + k;
+  for (const k in M) { const prev = M[k].onBeforeCompile; M[k].onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GSCAT.U);
+      sh.vertexShader = 'attribute float aGsP; uniform vec3 uGsP; uniform float uGsR, uGsD;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec3 ip = instanceMatrix[3].xyz; float d = length(ip.xz - uGsP.xz), kd = 1. - smoothstep(uGsR - 9., uGsR - 1., d);   /* GROW: the distance band */
+        float den = uGsD * (1.12 - .3 * d / uGsR), kp = 1. - smoothstep(den - .07, den + .01, aGsP);   /* thinning: the smallest + farthest pieces go first */
+        float k = clamp(kd * kp, 0., 1.), ko = k * (1. + .22 * sin(3.14159 * k));   /* a little overshoot as it rises */
+        transformed *= max(ko, 1e-4); transformed.y -= (1. - k) * .3; }`); };
+    M[k].customProgramCacheKey = () => 'gsgrow1' + k; }
+  for (const [k, g] of [['peb', peb], ['scrap', scrap], ['tuft', tuft], ['crys', crys]]) { g.setAttribute('aGsP', new THREE.InstancedBufferAttribute(new Float32Array(GSCAT.max[k]), 1));
+    const m = new THREE.InstancedMesh(g, M[k], GSCAT.max[k]); m.count = 0; m.frustumCulled = false; m.receiveShadow = k !== 'crys'; m.name = 'gscat_' + k;
     if (k !== 'peb') m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(GSCAT.max[k] * 3), 3);
     if (typeof wsCutPatch === 'function') wsCutPatch(M[k]); scene.add(m); GSCAT[k] = m; } }
 const _gsO = new THREE.Object3D(), _gsC = new THREE.Color();
-function gscatBuild(px, pz) { gScatMk(); const S = GSCAT, st = S.step, R = S.R, n = { peb: 0, scrap: 0, tuft: 0, crys: 0 };
-  const put = (k, x, y, z, s, sy, ry, rx = 0, col = null) => { if (n[k] >= S.max[k]) return; _gsO.position.set(x, y, z); _gsO.rotation.set(rx, ry, 0); _gsO.scale.set(s, sy, s); _gsO.updateMatrix(); S[k].setMatrixAt(n[k], _gsO.matrix); if (col) S[k].setColorAt(n[k], col); n[k]++; };
+function gscatBuild(px, pz) { gScatMk(); const S = GSCAT, st = S.step, R = S.RB, n = { peb: 0, scrap: 0, tuft: 0, crys: 0 };
+  const put = (k, x, y, z, s, sy, ry, rx = 0, col = null, pr = .5) => { if (n[k] >= S.max[k]) return; _gsO.position.set(x, y, z); _gsO.rotation.set(rx, ry, 0); _gsO.scale.set(s, sy, s); _gsO.updateMatrix(); S[k].setMatrixAt(n[k], _gsO.matrix); if (col) S[k].setColorAt(n[k], col); S[k].geometry.attributes.aGsP.array[n[k]] = pr; n[k]++; };
   const blocked = (x, z) => gHome(x, z) || cells.has(key(Math.floor(x / CELL), 0, Math.floor(z / CELL))) || STATIC.some(b => b.min.y < .6 && x > b.min.x - .2 && x < b.max.x + .2 && z > b.min.z - .2 && z < b.max.z + .2)
     || STREETS.some(S2 => S2.pts.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 7));
   const x0 = Math.floor((px - R) / st) * st, z0 = Math.floor((pz - R) / st) * st;
   for (let gx = x0; gx <= px + R; gx += st) for (let gz = z0; gz <= pz + R; gz += st) {
     const h1 = hash01(gx * 1.37 + gz * 7.91), h2 = hash01(gx * 3.11 - gz * 1.73 + 9.2), x = gx + h1 * st, z = gz + h2 * st, d = Math.hypot(x - px, z - pz); if (d > R) continue;
-    const fade = 1 - Math.max(0, Math.min(1, (d - 22) / 8)); if (fade <= 0) continue;
+    const fade = 1;   /* (build 534) the distance fade lives in the shader now (it grows) */
     const lot = gLotAt(x, z); if (lot < 0) continue;
     const g = gmac(x, z, 1), gw = Math.hypot(gmac(x + .5, z, 1) - gmac(x - .5, z, 1), gmac(x, z + .5, 1) - gmac(x, z - .5, 1)), dm = Math.abs(g - .5) / Math.max(gw, .004), onPath = gw > .004 && dm < 1.2, border = gw > .004 && dm > 1.2 && dm < 3.2;
     const dust = Math.max(0, Math.min(1, (gmac(x, z, 3) - .7) / .14)), zone = gmac(x, z, 0), h3 = hash01(gx * 5.3 + gz * 2.9 + 1.7), h4 = hash01(gx * 0.71 + gz * 4.3 + 3.3);
     if (onPath && h3 > .25) continue;   /* a path stays mostly clear */
     if (blocked(x, z)) continue;
     const pPeb = .1 + (border ? .4 : 0) + dust * .3 + (lot === 3 ? .3 : 0), pScrap = .015 + (border ? .08 : 0) + (lot === 1 ? .1 : 0), pTuft = lot === 1 ? 0 : .08 + (border ? .3 : 0) + (dust > .05 && dust < .6 ? .35 : 0) + (lot === 4 ? .25 : 0);
-    if (h3 < pPeb) for (let q = 0, c = 1 + Math.floor(h4 * 3); q < c; q++) { const a = (h4 * 9 + q * 2.1) * 6.28, r = q * .35, s = (.1 + hash01(gx + gz * 3 + q) * .22) * fade; put('peb', x + Math.cos(a) * r, s * .25, z + Math.sin(a) * r, s, s, a); }
-    if (h4 < pScrap) { _gsC.setHSL(.95 + h1 * .1, .3, .42 + h2 * .18); const s = (.35 + h2 * .4) * fade; put('scrap', x + .6, .04, z - .4, s, s, h1 * 6.28, (h3 - .5) * .3, _gsC); }
+    if (h3 < pPeb) for (let q = 0, c = 1 + Math.floor(h4 * 3); q < c; q++) { const a = (h4 * 9 + q * 2.1) * 6.28, r = q * .35, hs = hash01(gx + gz * 3 + q), s = (.1 + hs * .22) * fade; put('peb', x + Math.cos(a) * r, s * .25, z + Math.sin(a) * r, s, s, a, 0, null, .5 * hash01(gx * 7 + q) + .5 * (1 - hs)); }
+    if (h4 < pScrap) { _gsC.setHSL(.95 + h1 * .1, .3, .42 + h2 * .18); const s = (.35 + h2 * .4) * fade; put('scrap', x + .6, .04, z - .4, s, s, h1 * 6.28, (h3 - .5) * .3, _gsC, .3 + .5 * h3); }
     const h5 = hash01(gx * 2.17 + gz * 0.37 + 5.5);
     if (h5 < pTuft) for (let q = 0, c = 1 + Math.floor(hash01(gx - gz + 2.2) * 3); q < c; q++) { const a = (h5 * 17 + q * 2.4) * 6.28, r = .3 + q * .4, s = (.7 + hash01(gx * 2 + q) * .7) * fade;
-      _gsC.setRGB(.55 + zone * .5, .75 - zone * .25, 1); put('tuft', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, s, s * (.8 + h2 * .6), a, 0, _gsC); }
+      _gsC.setRGB(.55 + zone * .5, .75 - zone * .25, 1); put('tuft', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, s, s * (.8 + h2 * .6), a, 0, _gsC, .15 + .6 * hash01(gx * 3 + gz + q * 5) + (q ? .2 : 0)); }
     const cc = hash01(Math.floor(x / 10) * 13.7 + Math.floor(z / 10) * 3.1);   /* CRYSTALS: a few 10 m cells hold a cluster near their centre */
     if (cc < .07 && lot !== 1) { const ccx = Math.floor(x / 10) * 10 + 5, ccz = Math.floor(z / 10) * 10 + 5, dc = Math.hypot(x - ccx, z - ccz);
       if (dc < 2.4) for (let q = 0, c = 2 + Math.floor(h4 * 3); q < c; q++) { const a = (h3 * 7 + q * 1.9) * 6.28, r = q * .25, s = (.18 + hash01(gx + q * 7) * .22) * fade;
-        if (cc < .035) _gsC.setRGB(.35, 2.2, 2.8); else _gsC.setRGB(2.6, .4, 2); put('crys', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, s, s * (1 + q * .25), a, (hash01(q + gx) - .5) * .5, _gsC); } } }
-  for (const k in n) { S[k].count = n[k]; S[k].instanceMatrix.needsUpdate = true; if (S[k].instanceColor) S[k].instanceColor.needsUpdate = true; } S.n = n; S.at = [px, pz]; }
-function gscatSync() { const on = GVAR.on && GPAINT.on; if (!GSCAT.mk && !on) return; gScatMk(); for (const k of ['peb', 'scrap', 'tuft', 'crys']) GSCAT[k].visible = on; if (on) GSCAT.at = null; }
+        if (cc < .035) _gsC.setRGB(.35, 2.2, 2.8); else _gsC.setRGB(2.6, .4, 2); put('crys', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, s, s * (1 + q * .25), a, (hash01(q + gx) - .5) * .5, _gsC, .1 + .4 * hash01(gx * 5 + q)); } } }
+  for (const k in n) { S[k].count = n[k]; S[k].instanceMatrix.needsUpdate = true; if (S[k].instanceColor) S[k].instanceColor.needsUpdate = true; S[k].geometry.attributes.aGsP.needsUpdate = true; } S.n = n; S.at = [px, pz]; }
+function gscatSync() { const on = GVAR.on && GPAINT.on; if (!GSCAT.mk && !on) return; gScatMk(); if (on) GSCAT.at = null; }
+function gscatTarget() { return !(GVAR.on && GPAINT.on) ? 0 : GSCAT.mode === 'AUTO' ? GSCAT.autoK : GSCAT.mode; }
+/* (build 534) AUTO, called from RES AUTO's controller: shed a step of scatter before the resolution drops (true = handled); grow back only once the resolution is full */
+function gscatShed() { if (GSCAT.mode !== 'AUTO' || GSCAT.autoK <= 0 || !(GVAR.on && GPAINT.on)) return false; GSCAT.autoK = Math.max(0, +(GSCAT.autoK - .25).toFixed(2)); return true; }
+function gscatGrow() { if (GSCAT.mode === 'AUTO' && GSCAT.autoK < 1) GSCAT.autoK = Math.min(1, +(GSCAT.autoK + .25).toFixed(2)); }
+setInterval(() => { if (!GSCAT.mk || typeof player === 'undefined') return; const tg = gscatTarget(); GSCAT.den += (tg - GSCAT.den) * .06;   /* ~1.5 s to settle: the ground breathes */
+  if (Math.abs(tg - GSCAT.den) < .002) GSCAT.den = tg; GSCAT.U.uGsD.value = GSCAT.den * 1.05; GSCAT.U.uGsP.value.copy(player.pos); GSCAT.U.uGsR.value = GSCAT.R;
+  const vis = GSCAT.den > .004 && ground.visible; for (const k of ['peb', 'scrap', 'tuft', 'crys']) GSCAT[k].visible = vis; if (gscatSet.lbl) gscatSet.lbl(); }, 50);
+function gscatSet(m) { GSCAT.mode = m; try { localStorage.setItem('jax.gscat2', String(m)); } catch (e) {} if (gscatSet.lbl) gscatSet.lbl(); }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button');
+  gscatSet.lbl = () => { const t = 'GROUND SCATTER ' + (GSCAT.mode === 'AUTO' ? 'AUTO ' + Math.round(GSCAT.autoK * 100) + '%' : GSCAT.mode ? Math.round(GSCAT.mode * 100) + '%' : 'OFF'); if (b.textContent !== t) b.textContent = t; }; gscatSet.lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = GSCAT.modes; gscatSet(M[(M.indexOf(GSCAT.mode) + 1) % M.length]); }); row.appendChild(b); }, 0);
 setInterval(() => { if (!GVAR.on || !GPAINT.on || typeof player === 'undefined' || !ground.visible) return; const P = player.pos; if (Math.abs(P.y) > 40) return;
   if (!GSCAT.at || Math.hypot(P.x - GSCAT.at[0], P.z - GSCAT.at[1]) > 4) { gscatSync(); gscatBuild(P.x, P.z); } }, 250);

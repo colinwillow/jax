@@ -595,6 +595,8 @@ function dresTick(ms) {
   // capped, a frame that keeps up reads exactly the cap's interval (33 ms at 30), so 'slow' = missing it, and 'fast' (step up) = holding it for 4 checks running
   const T = FCAP.mode ? 1000 / FCAP.mode : 0, slow = T ? T * 1.12 : DRES.slow; DRES.good = T && avg < T * 1.04 ? (DRES.good || 0) + 1 : 0;
   const fast = T ? DRES.good >= 4 : avg < DRES.fast; if (fast && T) DRES.good = 0;
+  if ((avg > slow || creep) && typeof gscatShed === 'function' && gscatShed()) { DRES.good = 0; return; }   /* (build 534) the GROUND SCATTER sheds before the resolution drops (01_world) */
+  if (fast && !DRES.hold && DRES.r >= DRES.max && typeof gscatGrow === 'function') gscatGrow();   /* ...and comes back once the resolution is full */
   const down = avg > slow || creep, to = down ? Math.max(DRES.min, DRES.r - DRES.step) : fast && !DRES.hold ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
   if (down && to < DRES.r) { const now = performance.now(); DRES.holdLen = now - (DRES.lastDown || -1e9) < 180000 ? Math.min(240000, (DRES.holdLen || 60000) * 2) : 60000; DRES.hold = DRES.holdLen; DRES.lastDown = now; DRES.good = 0; }
   if (to !== DRES.r && Math.min(devicePixelRatio, to) !== renderer.getPixelRatio()) { DRES.r = to; renderer.setPixelRatio(Math.min(devicePixelRatio, to)); renderer.setSize(innerWidth, innerHeight); } else DRES.r = to;
