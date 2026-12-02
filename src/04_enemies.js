@@ -321,13 +321,40 @@ const CORES = [];
 // a longer grace. The Power of Green refills it all. HUD: a segmented bar under the JET bar (red when low, flashing on a hit).
 const HP = { max: 10, iframes: .9, downT: 2.2, respawnGrace: 2.5, safeEvery: .5, safeR: 8 };
 const hpEl = document.createElement('div'); hpEl.id = 'hp';
-hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:none;gap:2px;z-index:20;pointer-events:none';
-const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createElement('div'); d.style.cssText = 'width:min(3.2vw,24px);height:7px;border-radius:2px;background:#5dff9a;box-shadow:0 0 0 1px rgba(0,0,0,.45);transition:background .15s'; hpEl.appendChild(d); hpSegs.push(d); }
+// (build 453, his: "make the health bar more obvious, bigger, CHUNKY ... when you get hit the green chunks could actually BREAK and FALL OFF ... and down in
+// the RED, an OUTLINE around the whole thing PULSING"): a framed bar of HP.max bevelled, slanted chunks (bigger on desktop too), green -> amber -> red by
+// what is left. A lost chunk flashes white, cracks off its slot and FALLS (spin, gravity, fade) with a few shards; a heal pops chunks back in; every
+// hit shakes the bar; at <= HPBAR.low a red outline round the whole bar beats like a heart (paced with the low-HP heartbeat). DOM + Web Animations
+// (transform / opacity only, no filters).
+const HPBAR = { low: .3, col: [['#5dff9a', '#c9ffdd', '#1f8a4c'], ['#ffc23a', '#ffe9a8', '#a8650a'], ['#ff4a5a', '#ffc0c6', '#8e1020']], shown: -1 };
+hpEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);transform:translateX(-50%);display:none;gap:3px;z-index:20;pointer-events:none;padding:5px 7px;border-radius:7px;background:linear-gradient(180deg,rgba(30,18,52,.88),rgba(8,4,18,.9));border:2px solid rgba(255,255,255,.28);box-shadow:0 2px 6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)';
+const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createElement('div'); d.style.cssText = 'width:clamp(15px,3.6vw,32px);height:clamp(13px,2.1vh,20px);border-radius:3px;transform:skewX(-14deg);border:1px solid rgba(0,0,0,.65);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.35)'; hpEl.appendChild(d); hpSegs.push(d); }
+const hpRing = document.createElement('div'); hpRing.style.cssText = 'position:absolute;inset:-6px;border:3px solid #ff2a44;border-radius:10px;opacity:0;pointer-events:none;box-shadow:0 0 10px #ff2a44,inset 0 0 8px rgba(255,42,68,.6)'; hpEl.appendChild(hpRing);
+let hpRingA = null;
 document.body.appendChild(hpEl);
 const hpVeil = document.createElement('div'); hpVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:19;background:radial-gradient(ellipse at center, rgba(255,0,40,0) 45%, rgba(255,0,40,.55) 100%);opacity:0;transition:opacity .25s';
 document.body.appendChild(hpVeil);
-function hpDraw(flash) { const P = player, low = P.hp <= HP.max * .3, mid = P.hp <= HP.max * .6; /* (12b) green -> AMBER -> red */
-  hpSegs.forEach((d, i) => { d.style.background = i < P.hp ? (flash ? '#ffffff' : low ? '#ff4a5a' : mid ? '#ffb43a' : '#5dff9a') : 'rgba(20,20,30,.55)'; }); }
+function hpCol(hp) { const f = hp / HP.max; return HPBAR.col[f > .6 ? 0 : f > HPBAR.low ? 1 : 2]; }
+function hpPaint(d, c, flash) { d.style.background = flash ? 'linear-gradient(180deg,#fff,#fff)' : c ? `linear-gradient(180deg,${c[1]} 0%,${c[0]} 42%,${c[2]} 100%)` : 'linear-gradient(180deg,rgba(0,0,0,.55),rgba(40,30,60,.5))';
+  d.style.opacity = c || flash ? '1' : '.85'; }
+function hpChunkFall(d, c) { const r = d.getBoundingClientRect(); if (!r.width) return; const side = Math.random() < .5 ? -1 : 1;
+  const f = document.createElement('div'); f.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:3px;z-index:21;pointer-events:none;border:1px solid rgba(0,0,0,.65);background:linear-gradient(180deg,${c[1]},${c[0]} 42%,${c[2]})`;
+  document.body.appendChild(f);
+  f.animate([{ transform: 'skewX(-14deg) translate(0,0) rotate(0)', background: '#fff', offset: 0 }, { transform: 'skewX(-14deg) translate(0,-4px) rotate(0) scale(1.15)', background: '#fff', offset: .12 },
+    { transform: `skewX(-14deg) translate(${side * 6}px,-2px) rotate(${side * 8}deg)`, offset: .25 }, { transform: `translate(${side * (18 + Math.random() * 26)}px,${70 + Math.random() * 50}px) rotate(${side * (90 + Math.random() * 140)}deg) scale(.8)`, opacity: 0 }],
+    { duration: 820, easing: 'cubic-bezier(.45,0,.9,.55)', fill: 'forwards' }).onfinish = () => f.remove();
+  for (let k = 0; k < 4; k++) { const s = document.createElement('div'), sz = 3 + Math.random() * 5, a = (Math.random() - .5) * Math.PI;
+    s.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:${sz}px;height:${sz}px;z-index:21;pointer-events:none;background:${k % 2 ? '#fff' : c[0]};clip-path:polygon(50% 0,100% 100%,0 70%)`;
+    document.body.appendChild(s); s.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${Math.sin(a) * 40}px,${-Math.cos(a) * 26 + 40}px) rotate(${Math.random() * 400}deg)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.6,.6,1)', fill: 'forwards' }).onfinish = () => s.remove(); } }
+function hpDraw(flash) { const P = player, hp = Math.max(0, Math.min(HP.max, Math.round(P.hp ?? HP.max))), c = hpCol(hp), was = HPBAR.shown < 0 ? hp : HPBAR.shown;
+  if (hp < was) { for (let i = hp; i < was; i++) hpChunkFall(hpSegs[i], hpCol(was)); hpEl.animate([{ translate: '0 0' }, { translate: '-5px 2px' }, { translate: '4px -2px' }, { translate: '-2px 1px' }, { translate: '0 0' }], { duration: 240 }); }
+  hpSegs.forEach((d, i) => hpPaint(d, i < hp ? c : null));
+  if (hp > was) for (let i = was; i < hp; i++) hpSegs[i].animate([{ scale: '.2', opacity: 0 }, { scale: '1.25', opacity: 1, offset: .6 }, { scale: '1' }], { duration: 300, delay: (i - was) * 45, easing: 'ease-out', fill: 'backwards' });
+  HPBAR.shown = hp;
+  const low = hp > 0 && hp <= HP.max * HPBAR.low; // the beating outline
+  if (low && !hpRingA) { hpRingA = hpRing.animate([{ opacity: .25, scale: '1' }, { opacity: 1, scale: '1.04', offset: .12 }, { opacity: .35, scale: '1', offset: .3 }, { opacity: .9, scale: '1.03', offset: .42 }, { opacity: .25, scale: '1', offset: .7 }, { opacity: .25, scale: '1' }],
+    { duration: 950 - 350 * (1 - hp / (HP.max * HPBAR.low)), iterations: Infinity }); }
+  else if (!low && hpRingA) { hpRingA.cancel(); hpRingA = null; hpRing.style.opacity = '0'; } }
 function hpHeal(n = HP.max) { const P = player; P.hp = Math.min(HP.max, (P.hp ?? HP.max) + n); hpDraw(); }
 // THE SHIELD (build 172, his: "the blinking is dumb -- a pulse where you get hit, like a small shield"): a fresnel energy shell round her,
 // invisible until a hit: then it FLASHES with a ripple spreading from the side the blow came from (the knock-back points away from it), sparks
@@ -386,7 +413,7 @@ function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'fle
 // under the HP bar pulses, a soft chime, her glow flashes). What POWER buys is still his call -- for now it is the score the loop grows on.
 const POWER = { n: 0, motes: [], per: { fodder: 3, wasp: 2, kasa: 12, robot: 60 } };
 const powEl = document.createElement('div');
-powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:800 12px/1 system-ui,sans-serif;letter-spacing:.12em;color:#ff7ad0;text-shadow:0 0 6px #ff2aa8,0 1px 2px #000;transition:transform .12s';
+powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;font:900 clamp(13px,1.9vh,17px)/1 system-ui,sans-serif;letter-spacing:.12em;white-space:nowrap;color:#ff9ade;text-shadow:0 0 6px #ff2aa8,0 1px 2px #000;padding:5px 10px 4px;border-radius:6px;background:linear-gradient(180deg,rgba(40,14,48,.88),rgba(12,4,20,.9));border:2px solid rgba(255,90,200,.6);box-shadow:0 2px 6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .12s';
 document.body.appendChild(powEl);
 function powDraw(kick) { powEl.textContent = '⚡ POWER ' + POWER.n; if (kick) { powEl.style.transform = 'translateX(-50%) scale(1.25)'; setTimeout(() => { powEl.style.transform = 'translateX(-50%)'; }, 110); } }
 function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill gives bigger motes)
