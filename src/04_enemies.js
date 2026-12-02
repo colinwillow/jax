@@ -42,6 +42,7 @@ const eyeGeo = new THREE.PlaneGeometry(.12, .09); const eyeMat = new THREE.MeshB
 const MECH2 = { file: './models/mech_02_w.glb', S: 1.6, glb: null, piv: null, shot: { min: 4.5, max: 14, cd: [2.8, 4.6], wind: .6, v: 15, r: .75, push: 7, life: 2 } };
 const mshots = [];
 function addGolem(x, z, drop = 0) {
+  try { const c = golemClearSpot(x, z); x = c[0]; z = c[1]; } catch (e) {} /* (MLIFE) never inside a barrel / prop / block: the nearest clear spot */
   const y = groundUnder(x, z, 40);
   const m = new THREE.Group(), rig = {}, P = GOLEMRIG.piv;
   for (const k of ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) { const g = new THREE.Group(); const me = new THREE.Mesh(golemParts[k].stone, golemMat); me.castShadow = true; me.userData.shKeep = 1; g.add(me);
@@ -52,7 +53,8 @@ function addGolem(x, z, drop = 0) {
   const body = rig.torso;
   m.position.set(x, y + (drop > 0 ? 16 : 0), z); scene.add(m);
   const G = { m, body, rig, pos: m.position, vel: new THREE.Vector3(), yaw: rand(0, 6.28), hp: GOLEM.hp, alive: true, cd: rand(0, 1), state: 'wander',
-    wander: rand(1, 3), wdir: rand(0, 6.28), t: rand(0, 9), drop, flash: 0, grounded: true };
+    wander: rand(1, 3), wdir: rand(0, 6.28), t: rand(0, 9), drop, flash: 0, grounded: true,
+    gait: rand(.88, 1.12), wph: rand(0, 6.283), sway: rand(0, 6.283), qT: rand(1, 6) }; /* (MLIFE) its OWN stride / speed + phase: no lock-step */
   golems.push(G); if (CUR) CUR.golems.push(G); if (MECH2.glb) mechSkin(G);
   return G;
 }
@@ -69,7 +71,7 @@ function hurtGolem(G, dmg, push, at) {
   push.y = 0; if (push.lengthSq() > .01) push.normalize();
   if (G.mech) G.vel.addScaledVector(push, 2.5); // (build 144, his: "the bouncy thing") a mech staggers, it does not pop up
   else { G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false; }
-  if (G.hp > 0) { sfxThud(); return; }
+  if (G.hp > 0) { sfxThud(); if (G.mech && !NET.guest) mechStray(G); /* the arm jerks off + fires a stray (MLIFE) */ return; }
   // SHATTER: the golem comes apart into its own stone blocks
   if (G.mech) { G.alive = false; powerBurst(G.pos.clone().setY(G.pos.y + .9), POWER.per.fodder); mechBlowApart(G, push); scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
     if (G.cid) HIVE.gone.add(G.cid); /* (build 553) a chunk's golem, killed = never generated again */ if (G.home && HIVE.endless) setTimeout(() => { if (!selecting) { const N = addGolem(G.home[0], G.home[1], 1.5); N.home = G.home; } }, GOLEM.respawn * 1000); return; }
@@ -789,7 +791,7 @@ function robotFistTick(R, dt) {
 // THE WALK (build 121): the phase runs with the distance it covers (so the feet never skate): legs swing from the hips, the torso bobs on each step and
 // twists against them, the arms counter-swing, the head nods; standing, it breathes; attacking, both fists SLAM forward
 function golemPose(G, sp, dt) {
-  const R = G.rig; if (!R) return; G.wph = (G.wph || 0) + sp * dt * 2.6; G.wk = damp(G.wk || 0, Math.min(1, sp / 1.6), 8, dt);
+  const R = G.rig; if (!R) return; G.wph = (G.wph || 0) + sp * dt * 2.6 / (G.gait || 1); G.wk = damp(G.wk || 0, Math.min(1, sp / 1.6), 8, dt);
   const ph = G.wph, w = G.wk, s = Math.sin(ph), c = Math.cos(ph), P = G.piv || GOLEMRIG.piv, L = clamp((G.lunge || 0) / .25, 0, 1) * .7, mk = G.mech ? .3 : 1; // (build 172) a mech walks heavy + level: no cute rocking
   R.legL.rotation.x = s * .62 * w; R.legR.rotation.x = -s * .62 * w;
   R.legL.position.y = P.legL[1] + Math.max(0, -c) * .05 * w; R.legR.position.y = P.legR[1] + Math.max(0, c) * .05 * w; // each foot lifts on its swing
@@ -797,12 +799,55 @@ function golemPose(G, sp, dt) {
   R.torso.rotation.set(.08 * w + L * .5, s * .16 * w * mk, -s * .06 * w * mk);
   R.armL.rotation.set(-s * .55 * w - L * 2.4, 0, .06); R.armR.rotation.set(s * .55 * w - L * 2.4, 0, -.06);
   R.head.rotation.set(Math.abs(c) * .06 * w * mk - L * .2, -s * .1 * w * mk, 0);
+  if (G.mech) { const iw = 1 - w, sw = G.t * .9 + (G.sway || 0); R.torso.rotation.y += Math.sin(sw) * .05 * iw + (G.qTorso || 0); R.torso.rotation.z += Math.sin(sw * .7) * .02 * iw;   /* (MLIFE) an idle sway + the quirk's hip swivel */
+    R.head.rotation.y += G.qHead || 0; R.head.rotation.z += G.qTilt || 0; R.torso.rotation.x += G.qPitch || 0; }
   if (G.mech || G.wind > 0 || G.aimU) mechArm(G, R, dt); /* (MECH-02) the plasma arm comes up and aims -- EASED (MARM), never a snap */
 }
+// ---- MECH LIFE (MLIFE; his: "they all have the EXACT same cadence... they need randomness: stop, pause, swivel at the hips, look around, do dumb stuff, maybe shoot
+// other enemies by accident... a robot 'oopsie' noise; when you shoot them their arm goes off and shoots in a different direction... they get stuck a lot").
+// QUIRKS every few seconds (weighted): LOOK (stops, swivels at the hips + turns its head side to side), SCAN (a torso sweep as it walks), STUMBLE (a trip:
+// pitched forward, slowed), DRIFT (wanders a few metres off its line). FRIENDLY FIRE: its bolt hits another enemy in its way (a flyer too) -> an OOPSIE
+// (a beep-boop + a head tilt). HIT: a flinch + the arm jerks and fires a STRAY bolt off in a random direction (now and then). UNSTICK: no progress for
+// 1.5 s while trying to walk = a side step round it; inside something = nudged out to the nearest clear spot.
+const MLIFE = { quirk: [3.5, 8], w: { look: 3, scan: 2, stumble: 1.2, drift: 2.5, none: 2 }, stray: .35, stuckT: 1.5, stuckD: .35 };
+function golemClearSpot(x, z) { if (!golemBlocked(x, groundUnder(x, z, 40), z)) return [x, z];
+  for (let r = .8; r <= 4.8; r += .8) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + r, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (!golemBlocked(px, groundUnder(px, pz, 40), pz)) return [px, pz]; }
+  return [x, z]; }
+// a quirk's effect on the walk this frame: { k: speed x, yaw: heading offset }
+function mechQuirk(G, dt) { G.qT = (G.qT ?? 3) - dt; let k = 1, yaw = 0;
+  if (G.qT <= 0 && !G.q && !(G.wind > 0)) { G.qT = rand(...MLIFE.quirk); let tot = 0; for (const n in MLIFE.w) tot += MLIFE.w[n]; let r = Math.random() * tot, pick = 'none';
+    for (const n in MLIFE.w) { r -= MLIFE.w[n]; if (r <= 0) { pick = n; break; } }
+    if (pick !== 'none') G.q = { k: pick, t: 0, T: pick === 'look' ? rand(1.2, 2.4) : pick === 'scan' ? rand(1.5, 2.5) : pick === 'stumble' ? .55 : rand(1.4, 2.6), dir: Math.random() < .5 ? -1 : 1 }; }
+  const Q = G.q; let tor = 0, hd = 0, pit = 0;
+  if (Q) { Q.t += dt; const u = Q.t / Q.T, env = Math.sin(Math.min(1, u) * Math.PI);
+    if (Q.k === 'look') { k = 0; tor = Math.sin(Q.t * 2.2) * .55 * env * Q.dir; hd = Math.sin(Q.t * 2.2 + .6) * .45 * env * Q.dir; }
+    else if (Q.k === 'scan') { k = .55; tor = Math.sin(Q.t * 3) * .45 * env; }
+    else if (Q.k === 'stumble') { k = .25; pit = Math.sin(Math.min(1, u) * Math.PI) * .45; }
+    else if (Q.k === 'drift') { yaw = .9 * Q.dir * env; k = .7; }
+    if (Q.t >= Q.T) G.q = null; }
+  if (G.oops > 0) { G.oops -= dt; k = 0; G.qTilt = damp(G.qTilt || 0, .35, 10, dt); } else G.qTilt = damp(G.qTilt || 0, 0, 6, dt);
+  G.qTorso = damp(G.qTorso || 0, tor, 8, dt); G.qHead = damp(G.qHead || 0, hd, 8, dt); G.qPitch = damp(G.qPitch || 0, pit, 10, dt);
+  return { k, yaw }; }
+// OOPSIE: its bolt hit a friend -- a beep-boop, the head tilts, it stands a beat
+function mechOops(G) { if (!G || !G.alive || G.oops > 0) return; G.oops = 1.1; G.q = null;
+  const A = typeof AC !== 'undefined' && AC; if (!A || G.pos.distanceTo(player.pos) > 30) return;
+  try { const t = A.currentTime, v = .1 * clamp(1 - G.pos.distanceTo(player.pos) / 30, .2, 1);
+    for (const [f0, f1, at, d] of [[880, 1180, 0, .09], [700, 520, .12, .14]]) { const o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d);
+      g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(v, t + at + .005); g.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(g); g.connect(OUT()); o.start(t + at); o.stop(t + at + d + .05); } } catch (e) {} }
+// HIT: the arm jerks up and lets a STRAY bolt go somewhere it was not aiming
+function mechStray(G) { if (!G.rig || Math.random() > MLIFE.stray || G.wind > 0) return; G.aimHold = .5; G.aimKick = 1;
+  setTimeout(() => { if (!G.alive || !G.rig) return; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25)), a = rand(0, 6.283);
+    mshots.push({ p: f, v: new THREE.Vector3(Math.sin(a), rand(-.05, .35), Math.cos(a)).normalize().multiplyScalar(MECH2.shot.v), t: 0, by: G }); sfxSet('plasmaHit', .35, 1.4, 1.6); }, 140); }
+// UNSTICK: trying to walk, getting nowhere for MLIFE.stuckT s -> a side step for a moment; inside a solid -> out to the nearest clear spot
+function mechUnstick(G, dt, want) { if (golemBlocked(G.pos.x, G.pos.y, G.pos.z)) { const c = golemClearSpot(G.pos.x, G.pos.z); G.pos.x = damp(G.pos.x, c[0], 6, dt); G.pos.z = damp(G.pos.z, c[1], 6, dt); }
+  if (want < .3 || G.wind > 0) { G.prT = 0; G.prP = null; return; }
+  if (!G.prP) { G.prP = G.pos.clone(); G.prT = 0; } G.prT += dt;
+  if (G.prT >= MLIFE.stuckT) { if (Math.hypot(G.pos.x - G.prP.x, G.pos.z - G.prP.z) < MLIFE.stuckD) G.side = { a: (Math.random() < .5 ? 1 : -1) * rand(1.2, 1.9), t: rand(.8, 1.4) }; G.prP.copy(G.pos); G.prT = 0; } }
+
 // THE AIM ARM, eased (his: "when they aim their arm up there's no ease or tween -- straight up when they shoot, then straight down"): the arm RISES over
 // MARM.up s with an ease-out + a little overshoot (the 'about to fire' tell), TRACKS her pitch with damping, KICKS on the shot, HOLDS MARM.hold s, then
 // LOWERS over MARM.down s with an ease-in-out back into the walk's swing (the pose is a blend of the walk arm and the aim arm by that weight).
-const MARM = { up: .22, down: .3, hold: .3, x: -1.45, z: -.15, over: 1.7, kick: .32, pitchK: 9 };
+const MARM = { up: .35, down: .42, hold: .45, x: -1.45, z: -.15, over: 1.2, kick: .32, pitchK: 7 }; /* (MLIFE, his: "technically blended but it doesn't look like it") a slower, deliberate raise + lower */
 function mechArm(G, R, dt) { const want = G.wind > 0 || (G.aimHold || 0) > 0; G.aimHold = Math.max(0, (G.aimHold || 0) - dt);
   if (want) { if (!G.aimRise) { G.aimRise = true; G.aimFrom = G.aimU || 0; G.aimT = 0; } G.aimT += dt; }
   else { if (G.aimRise) { G.aimRise = false; G.aimFrom = G.aimU || 0; G.aimT = 0; } G.aimT = (G.aimT || 0) + dt; }
@@ -1209,7 +1254,7 @@ function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm u
   const SH = MECH2.shot;
   if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
     if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), [1.6, .6, 2], { drag: 4 });
-    if (G.wind <= 0) { const aim = player.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(f).normalize(); mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0 }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
+    if (G.wind <= 0) { const aim = player.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(f).normalize(); mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0, by: G }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
     return; }
   G.scd -= dt; if (G.scd <= 0 && d > SH.min && d < SH.max && G.state === 'chase') { G.wind = SH.wind; sfxSet('whoosh', .3, .6, .7); }
 }
@@ -1217,6 +1262,9 @@ function updateMechShots(dt) { const P = player;
   for (let i = mshots.length - 1; i >= 0; i--) { const B = mshots[i]; B.t += dt; B.p.addScaledVector(B.v, dt);
     spark(B.p, B.v.clone().multiplyScalar(-.05), rand(.2, .35), rand(.35, .55), 12 + Math.floor(rand(0, 4)), [1.5, .55, 1.9], { drag: 3, spin: rand(-6, 6) });
     if (Math.random() < .5) spark(B.p, new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)), .25, .25, Math.floor(rand(0, 4)), [1.2, 1.6, 2], { drag: 2 });
+    if (B.by && B.t > .08) { let ff = null; for (const G2 of golems) { if (G2 === B.by || !G2.alive || G2.drop > 0 || !G2.pos) continue; const cy = G2.pos.y + (G2.cy || (G2.h || 1.4) * .55);
+        if (Math.hypot(B.p.x - G2.pos.x, B.p.z - G2.pos.z) < (G2.r || .55) + .2 && Math.abs(B.p.y - cy) < (G2.h || 1.4) * .6) { ff = G2; break; } }
+      if (ff) { hurtGolem(ff, 1, B.v.clone().setY(0).normalize(), B.p.clone()); try { enemyHitFx(ff, 1, B.v.clone().normalize(), B.p.clone(), !ff.alive, { blast: true }); } catch (e) {} mechOops(B.by); B.dead = true; } } /* FRIENDLY FIRE (MLIFE) */
     const hitP = B.p.distanceTo(_v.copy(P.pos).setY(P.pos.y + .9)) < MECH2.shot.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .05;
     if (hitP || gnd || B.t > MECH2.shot.life || B.dead) {
       for (let q = 0; q < 12; q++) spark(B.p, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .5), 8 + Math.floor(rand(0, 8)), [1.6, .6, 2], { drag: 2.5 });

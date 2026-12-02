@@ -69,20 +69,21 @@ function updateGolems(dt) {
     let want = 0, wyaw = G.yaw;
     if (G.state === 'chase') { wyaw = Math.atan2(dx, dz); want = d > GOLEM.reach * .8 ? GOLEM.speed : 0; }
     else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } wyaw = G.wdir; want = G.idle ? 0 : GOLEM.speed * .4; }
-    let dy = wyaw - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += dy * (1 - Math.exp(-6 * dt));
-    if (G.grounded) { G.vel.x = damp(G.vel.x, Math.sin(G.yaw) * want, 8, dt); G.vel.z = damp(G.vel.z, Math.cos(G.yaw) * want, 8, dt); }
+    if (G.mech) { const q = mechQuirk(G, dt); want *= q.k * (G.gait || 1); wyaw += q.yaw; if (G.side) { G.side.t -= dt; wyaw += G.side.a; if (G.side.t <= 0) G.side = null; } } /* (04 MLIFE) quirks, its own pace, the side step */
+    let dy = wyaw - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += G.mech ? clamp(dy * (1 - Math.exp(-4 * dt)), -2.6 * dt, 2.6 * dt) : dy * (1 - Math.exp(-6 * dt)); /* a mech turns smoothly, capped: no snap flips */
+    if (G.grounded) { const vk = G.mech ? 5 : 8; G.vel.x = damp(G.vel.x, Math.sin(G.yaw) * want, vk, dt); G.vel.z = damp(G.vel.z, Math.cos(G.yaw) * want, vk, dt); }
     G.vel.y -= 24 * dt;
     // move, sliding on walls; a low block is hopped
     const nx = G.pos.x + G.vel.x * dt, nz = G.pos.z + G.vel.z * dt;
     const hop = G.mech ? 0 : 6; // (build 144) mechs do not hop: blocked = they turn and go round
-    if (!golemBlocked(nx, G.pos.y, G.pos.z)) G.pos.x = nx; else if (hop && G.grounded && !golemBlocked(nx, G.pos.y + .6, G.pos.z)) G.vel.y = hop; else { G.vel.x = 0; G.wdir += 2; }
-    if (!golemBlocked(G.pos.x, G.pos.y, nz)) G.pos.z = nz; else if (hop && G.grounded && !golemBlocked(G.pos.x, G.pos.y + .6, nz)) G.vel.y = hop; else { G.vel.z = 0; G.wdir += 2; }
+    if (!golemBlocked(nx, G.pos.y, G.pos.z)) G.pos.x = nx; else if (hop && G.grounded && !golemBlocked(nx, G.pos.y + .6, G.pos.z)) G.vel.y = hop; else { G.vel.x = 0; if (!G.mech) G.wdir += 2; } /* a mech slides along it (MLIFE unstick handles the rest: no flip-flop jitter) */
+    if (!golemBlocked(G.pos.x, G.pos.y, nz)) G.pos.z = nz; else if (hop && G.grounded && !golemBlocked(G.pos.x, G.pos.y + .6, nz)) G.vel.y = hop; else { G.vel.z = 0; if (!G.mech) G.wdir += 2; }
     G.pos.y += G.vel.y * dt;
     const floor = groundUnder(G.pos.x, G.pos.z, G.pos.y + .3);
     let top = floor; overlaps(G.pos.x - GOLEM.half, G.pos.y, G.pos.z - GOLEM.half, G.pos.x + GOLEM.half, G.pos.y + .5, G.pos.z + GOLEM.half, GOV);
     for (let o = 0; o < GOV.length; o += 6) if (GOV[o + 4] <= G.pos.y + .55) top = Math.max(top, GOV[o + 4]);
     if (G.pos.y <= top) { G.pos.y = top; G.vel.y = 0; G.grounded = true; } else G.grounded = false;
-    if (G.mech) mechThink(G, dt, d, dx, dz);
+    if (G.mech) { mechThink(G, dt, d, dx, dz); mechUnstick(G, dt, want); }
     // the shove
     G.cd -= dt;
     if (G.state === 'chase' && d < GOLEM.reach && Math.abs(P.pos.y - G.pos.y) < 1.2 && G.cd <= 0 && !P.kd) {
