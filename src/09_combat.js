@@ -1485,3 +1485,24 @@ function gripPanel(box) { const d = document.createElement('div'); d.className =
   d.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const k = b.dataset.g, t = gripTune();
     if (k === 'on') GRIP.on = !GRIP.on; else if (k === 'reset') Object.assign(t, { x: 0, y: 0, z: 0, rot: 0 }); else { const r = rows.find(r => r[1] === k); t[k] = Math.round((t[k] + +b.dataset.d * r[2]) * 1000) / 1000; }
     gripSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); draw(); }
+
+// THE SPINE STABILISER (his: "holding the grenade, about-to-throw pose ... her torso is locked, so she does this HINGE where she's kind of wobbling, because
+// her upper spine joints aren't GYROSCOPIC ... Same thing with the RIFLE poses: holding the rifle while she runs, she BOBS and is kind of hunched down, her
+// head and spine facing down, bobbing, because it's just a pose from the torso up"). After the mixer, whenever an UPPER-BODY pose is layered over her run
+// (a gun held up: rifle / SMG / launcher / pistol aim; the grenade wind-up / hold / throw): (1) the CHEST (Spine2's up axis: Spine2 -> Neck) is turned back
+// toward upright in her frame -- STAB.w of the run's pitch / roll / bob cancelled, spread over Spine / Spine1 / Spine2 -- the hips and legs run free;
+// (2) the HEAD / Neck are levelled the same way (no nodding down); (3) the aim pitch (tpsPitch / aimChest) is applied AFTER, so aiming up / down still
+// works; (4) 1 - STAB.w of the motion is kept, so she is not a statue. Every hero (bone names), bots / puppets that share the pose code too.
+const STAB = { on: true, w: .85, head: .8, split: [.3, .35, .35], rate: 10 };
+const _stU = new THREE.Vector3(), _stA = new THREE.Vector3(), _stB = new THREE.Vector3(), _stQ = new THREE.Quaternion(), _stI = new THREE.Quaternion();
+function stabRot(b, q) { b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(q.clone().multiply(_wq))); b.updateMatrixWorld(true); }
+function spineStab(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.spine || !rc.spine1 || !rc.spine2) return;
+  const nade = weapon() === 'grenade' || (typeof nadeQuick === 'function' && nadeQuick()), want = STAB.on && !P.kd && !P.mel && !P.aflip && P.rollT <= 0 && P.slideT <= 0 && (P.holdUp || (nade && ((P.cockT || 0) > 0 || P.throwT < THROW.end))) ? 1 : 0;
+  P.stabK = damp(P.stabK || 0, want, STAB.rate, dt); const k = P.stabK; if (k < .01) return;
+  if (!rc.neckB) rc.scene.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) rc.neckB = o; if (o.isBone && /Head$/.test(o.name)) rc.headB = o; });
+  const up = _stU.set(0, 1, 0); /* her frame's up (the pose window is her local frame off the flat world) */
+  /* (1) the chest: Spine2 -> Neck, back toward upright */
+  if (rc.neckB) { rc.spine2.getWorldPosition(_stA); rc.neckB.getWorldPosition(_stB); const cu = _stB.sub(_stA).normalize(); _stQ.setFromUnitVectors(cu, up);
+    [rc.spine, rc.spine1, rc.spine2].forEach((b, i) => stabRot(b, _stI.identity().slerp(_stQ, STAB.w * k * STAB.split[i]))); }
+  /* (2) the head: Neck -> Head end, level */
+  if (rc.neckB && rc.headB) { rc.neckB.getWorldPosition(_stA); rc.headB.getWorldPosition(_stB); const hu = _stB.sub(_stA).normalize(); _stQ.setFromUnitVectors(hu, up); stabRot(rc.neckB, _stI.identity().slerp(_stQ, STAB.head * k)); } }
