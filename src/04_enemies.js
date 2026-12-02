@@ -562,6 +562,9 @@ function updateRobotBits(dt) {
         if (b.pt <= 0) { b.pt = .04; puff(pos.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .3), .05, .01, 0xffffd0, 0xff8020, true, 1, 1, -6); } if (k <= 0) { puff(pos.clone(), new THREE.Vector3(0, .6, 0), .5, .2, .6, 0x8a8078, 0x3a3530, false, .5, 2); b.gone = 1; } }
       else { const k = Math.max(0, 1 - b.f / 1.8); o.scale.setScalar(b.s0 * k); pos.x += dt * 1.1; pos.z += dt * .5; pos.y += dt * .35;
         if (b.pt <= 0) { b.pt = .07; puff(pos.clone(), new THREE.Vector3(1.4 + rand(-.3, .3), rand(.2, .6), .6 + rand(-.3, .3)), rand(.6, 1.1), .12, .45, 0xb8a890, 0x6a6050, false, .55, .6); } if (k <= 0) b.gone = 1; } }
+    // (frame-rate pass) off the flat world (the cube planet) the 'ground' under a piece is the city 300 m below, so it fell straight through the cube,
+    // drawing all the way: a piece that has dropped 25 m below where it began is inside the cube body -- gone (on the flat world nothing falls that far)
+    if (b.y0 === undefined) b.y0 = b.o.position.y; if (b.o.position.y < b.y0 - 25) b.gone = 1;
     if (b.gone || b.t > 30) { scene.remove(b.o); robotBits.splice(i, 1); } }
 }
 const ROV = [];
