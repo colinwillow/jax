@@ -334,18 +334,31 @@ const HUDWIN = { health: [.1826, .3627, .9151, .6655], power: [.3966, .366, .913
 const HUDCH = { core: [.293, .188, .801, .752] };
 // (build 495, his v2 art: "so they can sit in the upper LEFT corner ... the ends meet up, a nice slant"): ONE image of his whole stack (images/ui/hud_stack.webp,
 // tools/hud_art.py), top-left in the safe area; the health chunks / POWER / VOLTS values sit UNDER it in its see-through windows (HUDWIN2: fractions of the stack)
-const HUDWIN2 = { health: [.2083, .1925, .9048, .3151], power: [.3356, .5659, .7229, .6464], volts: [.257, .8285, .5118, .895] };
+// (build 511) HUD ART sets: v3 (his repaint, the default, untinted) / v2 (+ the HUD TINT copies). win = the see-through windows (fractions of the stack),
+// back = each window's slanted black backing (% polygons), ar = the stack's aspect -- all measured from the art's alpha (tools/hud_art.py)
+const HUDART = { cur: (() => { try { return localStorage.getItem('jax.hudart') || 'v3'; } catch (e) { return 'v3'; } })(), sets: {
+  v3: { ar: 1763 / 830, win: { health: [.2087, .1783, .9421, .3301], power: [.2836, .5783, .7419, .6687], volts: [.2201, .847, .5179, .9145] },
+    back: { health: [[21.16, 17.59], [94.44, 17.59], [89.96, 33.25], [20.7, 33.25]], power: [[31.08, 57.59], [74.42, 57.59], [72.09, 67.11], [28.19, 67.11]], volts: [[23.82, 84.46], [52.01, 84.46], [50.31, 91.69], [21.84, 91.69]] }, ring: [19, 15, 77, 20] },
+  v2: { ar: 1743 / 857, win: { health: [.2083, .1925, .9048, .3151], power: [.3356, .5659, .7229, .6464], volts: [.257, .8285, .5118, .895] },
+    back: { health: [[22.2, 19], [93.1, 19], [88.9, 31.8], [20.8, 31.8]], power: [[34.5, 56.3], [73.8, 56.3], [71.6, 64.9], [32, 64.9]], volts: [[26.2, 82.6], [52.4, 82.6], [50.5, 89.8], [24.2, 89.8]] }, ring: [19, 16, 76, 18] } } };
+if (!HUDART.sets[HUDART.cur]) HUDART.cur = 'v3';
+const HUDWIN2 = HUDART.sets[HUDART.cur].win;
 const hudStack = document.createElement('div'); hudStack.id = 'hudstack'; const hudStackImg = document.createElement('img'); hudStackImg.alt = '';
 // (build 507, his: "tint those outlines so they fit the game aesthetic a little more"): pre-tinted copies of his stack (tools/hud_art.py: only the pink
 // frame metal is recoloured; the windows and cyan lights stay) -- ORIGINAL / VIOLET (default) / CYAN / STEEL, perf panel LOOK > HUD TINT (jax.hudtint)
 const HUDTINT = { opts: ['violet', 'cyan', 'steel', 'original'], cur: (() => { try { return localStorage.getItem('jax.hudtint') || 'violet'; } catch (e) { return 'violet'; } })() };
-function hudTintSrc() { return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
+function hudTintSrc() { if (HUDART.cur === 'v3') return './images/ui/hud_stack_v3.webp?v=' + BUILD; /* (511) v3 as he painted it: HUD TINT is for v2 only */ return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
 hudStackImg.src = hudTintSrc(); hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
 // (build 500, his: "this should have a transparent background, you shouldn't have to be removing the middle ... it looks horrible"): his art's windows are
 // see-through, and he designs it on BLACK -- in the game the live world showed through them, hollow. Each window now gets a near-black backing (shaped to its
 // slanted end, HUDBACK: % of the stack, measured from the art's alpha) under the chunks / values, so it reads exactly as he drew it.
 const HUDBACK = { health: [[22.2, 19], [93.1, 19], [88.9, 31.8], [20.8, 31.8]], power: [[34.5, 56.3], [73.8, 56.3], [71.6, 64.9], [32, 64.9]], volts: [[26.2, 82.6], [52.4, 82.6], [50.5, 89.8], [24.2, 89.8]] };
-for (const k in HUDBACK) { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:rgba(5,3,12,.94);clip-path:polygon(' + HUDBACK[k].map(([x, y]) => x + '% ' + y + '%').join(',') + ')'; hudStack.insertBefore(d, hudStack.firstChild); }
+const hudBacks = {}; for (const k in HUDBACK) { const d = hudBacks[k] = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:rgba(5,3,12,.94)'; hudStack.insertBefore(d, hudStack.firstChild); }
+function hudArtApply() { const A = HUDART.sets[HUDART.cur]; for (const k in A.win) HUDWIN2[k] = A.win[k]; // (511) swap the art: image, aspect, windows, backings, ring
+  hudStackImg.src = hudTintSrc(); hudStack.style.aspectRatio = String(A.ar); document.documentElement.style.setProperty('--stackar', String(1 / A.ar));
+  for (const k in hudBacks) hudBacks[k].style.clipPath = 'polygon(' + A.back[k].map(([x, y]) => x + '% ' + y + '%').join(',') + ')';
+  for (const [el, k] of [[hpEl, 'health'], [powEl, 'power'], [voltsEl, 'volts']]) if (typeof el !== 'undefined' && el && el.parentNode === hudStack) hudPlace(el, k);
+  if (typeof hpRing !== 'undefined') Object.assign(hpRing.style, { left: A.ring[0] + '%', top: A.ring[1] + '%', width: A.ring[2] + '%', height: A.ring[3] + '%' }); }
 function hudPlace(el, kind) { const w = HUDWIN2[kind]; Object.assign(el.style, { position: 'absolute', left: w[0] * 100 + '%', top: w[1] * 100 + '%', width: (w[2] - w[0]) * 100 + '%', height: (w[3] - w[1]) * 100 + '%', right: 'auto', bottom: 'auto', transform: 'none', margin: '0' });
   if (el.parentNode !== hudStack) hudStack.insertBefore(el, hudStackImg); } // the chunk's solid shape inside its (glow-padded) image
 const hudArt = n => './images/ui/' + n + '.webp?v=' + BUILD;

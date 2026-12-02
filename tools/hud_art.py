@@ -39,3 +39,8 @@ for name, (hue, sk, vk) in TINTS.items():
     rgb = np.array(Image.fromarray(h.astype(np.uint8), 'HSV').convert('RGB'))
     Image.fromarray(np.dstack([rgb, A[:, :, 3]]), 'RGBA').save(f'images/ui/hud_stack_{name}.webp', 'WEBP', quality=88, method=6)
 print('tints', list(TINTS))
+# ---- (build 511) his v3 stack (images/ui_src/hud_stack_topleft_v3.webp: muted violet-steel, lime / pink / yellow windows): shipped as drawn, untinted.
+# Windows + their slanted backings measured from its alpha -> 04_enemies.js HUDART.v3 (win = fractions, back = % polygons)
+v3 = Image.open('images/ui_src/hud_stack_topleft_v3.webp').convert('RGBA'); b3 = v3.getbbox(); t3 = v3.crop(b3)
+t3.resize((900, round(t3.height * 900 / t3.width)), Image.LANCZOS).save('images/ui/hud_stack_v3.webp', 'WEBP', quality=88, method=6)
+print('v3', b3, 'win: health (346,176,1631,302) power (533,508,1300,583) volts (412,731,907,787) -- re-measure if repainted')

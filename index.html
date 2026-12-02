@@ -79,7 +79,7 @@
   /* (build 478, his: "I wanted it bigger on DESKTOP, and it is; it's too big on MOBILE"): the bar + badges sizes -- PHONES (default: touch / small
      screens, portrait + landscape) ~65% of build 465; a DESKTOP (a fine pointer, 900 px+) keeps 465's size exactly */
   :root { --hudw: clamp(180px, 56vw, 250px); --hudsw: calc(var(--hudw) * .49); --hudvf: clamp(10px, 1.6vh, 13px); --hstack: 2px; --hline: 4px;
-    --stackw: clamp(170px, 50vw, 215px); --below: calc(env(safe-area-inset-top) + 10px + var(--stackw) * .4917); } /* (495) his top-left stack's width; --below: just under it */ /* (481) his frame art: the HEALTH frame's width, the POWER / VOLTS frames' width, their numbers */
+    --stackw: clamp(170px, 50vw, 215px); --below: calc(env(safe-area-inset-top) + 10px + var(--stackw) * var(--stackar, .4917)); } /* (495) his top-left stack's width; --below: just under it */ /* (481) his frame art: the HEALTH frame's width, the POWER / VOLTS frames' width, their numbers */
   @media (pointer: fine) and (min-width: 900px) { :root { --hudw: clamp(300px, 27vw, 420px); --hudvf: clamp(14px, 2vh, 19px); --hstack: 4px; --stackw: clamp(320px, 24vw, 440px); } }
   /* (495) HIS TOP-LEFT STACK (04_enemies.js hudStack): health / power / volts in one image, the values under its windows; BUILD, the FPS chip and the
      power-up chips step down under it; the zone row (cube switches...) sits under them on a phone, top-centre on a wide screen */
@@ -295,7 +295,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 530</div>
+<div id="build">BUILD 531</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -365,7 +365,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=530', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
+const V = 'v=531', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: enemies, MELEE STYLE (smash),

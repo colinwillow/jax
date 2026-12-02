@@ -26,6 +26,6 @@ const { chromium, devices } = require('playwright');
       return { n: items.map(x => x[0]).join(','), hits };
     });
     bad += res.hits.length; console.log(tag, dn, zone, res.hits.length ? 'OVERLAP: ' + res.hits.join('; ') : 'ok', '|', res.n, errs.length ? 'ERR ' + errs[0] : '');
-    await p.screenshot({ path: `lay_${tag}_${dn}_${zone}.png` }); await ctx.close(); }
+    await p.screenshot({ path: `lay_${tag}_${dn}_${zone}.png`, timeout: 120000 }); await ctx.close(); }
   console.log(tag, 'total overlaps', bad); await b.close();
 })();
