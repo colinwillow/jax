@@ -160,7 +160,7 @@ function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0, kind = 'stone') {
 // (build 607, THE PLUS: his "think of this game from the stance of four players... one of four start spots... the ring platform in the centre is the
 // focal point") the old sandbox's parkour statics (the stepped jump tower + summit, its bridges, the hop pads, the cover blocks) are retired: the HUB
 // is authored now -- a centre dais under the arrival platform, four avenues (the plus), a loop road between the arms. HUB holds its numbers.
-const HUB = { x: 0, z: 0, R: 10.5, ave: 110, aveIn: 11, loopR: 55, pads: 13.5 };
+const HUB = { x: 0, z: 0, R: 10.5, ave: 110, aveIn: 11, loopR: 55, pads: 13.5, pull: 10 }; // (build 619) pull: the N + E arms come 10 m in (the plaza's edge -> an arm ~34 m, like the Gate's)
 // SLICE 1, THE ARCH GATE (slice_arch.js, built from kit.js): its skin is merged meshes, its colliders plain boxes in STATIC (no mesh)
 const SL = buildSlice(); scene.add(SL.group);
 // (build 607) THE HUB's JUMP PADS: four of the kit's pads on the plaza's diagonals at the dais's foot -- SLICE.padV throws her up through the arrival
@@ -257,17 +257,15 @@ const SW = { h: .09 };
 const STREETS = []; // (build 610) the old neon_ave (the slice's spawn round to the sandbox) is retired: the Gate's way in is the S avenue now
 // (build 607) THE PLUS: four avenues from the dais's foot out to the hub's edge (N +z, E +x, S -z, W -x), and the LOOP between the arms -- four arcs at
 // HUB.loopR that stop at the avenues' outer sidewalk edges. (build 610) The S avenue is in two runs: the hub to the Gate's tower front, and from behind its entry plaza out to the edge.
-STREETS.push({ id: 'ave_n', pts: [[HUB.x, HUB.z + HUB.aveIn], [HUB.x, HUB.z + 57]], road: 6, side: 2.4, lampEvery: 11 },   /* (build 613) up to the Spire's front */
-  { id: 'ave_n2', pts: [[HUB.x, HUB.z + 82], [HUB.x, HUB.z + HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
-STREETS.push({ id: 'ave_e', pts: [[HUB.x + HUB.aveIn, HUB.z], [HUB.x + 60, HUB.z]], road: 6, side: 2.4, lampEvery: 11 },   /* (build 616) up to the Sump's rim tunnel */
-  { id: 'ave_e2', pts: [[HUB.x + 96, HUB.z], [HUB.x + HUB.ave, HUB.z]], road: 6, side: 2.4, lampEvery: 11 });
+STREETS.push({ id: 'ave_n', pts: [[HUB.x, HUB.z + HUB.aveIn], [HUB.x, HUB.z + 57 - HUB.pull]], road: 6, side: 2.4, lampEvery: 11 },   /* (build 613) up to the Spire's front */
+  { id: 'ave_n2', pts: [[HUB.x, HUB.z + 82 - HUB.pull], [HUB.x, HUB.z + HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
+STREETS.push({ id: 'ave_e', pts: [[HUB.x + HUB.aveIn, HUB.z], [HUB.x + 60 - HUB.pull, HUB.z]], road: 6, side: 2.4, lampEvery: 11 },   /* (build 616) up to the Sump's rim tunnel */
+  { id: 'ave_e2', pts: [[HUB.x + 96 - HUB.pull, HUB.z], [HUB.x + HUB.ave, HUB.z]], road: 6, side: 2.4, lampEvery: 11 });
 for (const [dx, dz, id] of [[-1, 0, 'ave_w']])
   STREETS.push({ id, pts: [[HUB.x + dx * HUB.aveIn, HUB.z + dz * HUB.aveIn], [HUB.x + dx * HUB.ave, HUB.z + dz * HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
 STREETS.push({ id: 'ave_s', pts: [[HUB.x, HUB.z - HUB.aveIn], [SLICE.x, -19 + SLICE.dz]], road: 6, side: 2.4, lampEvery: 11 },        /* up to the tower's foot */
   { id: 'ave_s2', pts: [[SLICE.x, -47 + SLICE.dz], [HUB.x, HUB.z - HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });                      /* from behind the entry plaza */
-{ const cut = Math.asin((3 + 2.4 + 2.5 + 1.6) / HUB.loopR); for (let q = 0; q < 4; q++) { const a0 = q * Math.PI / 2 + cut, a1 = (q + 1) * Math.PI / 2 - cut, pts = [];
-    for (let i = 0; i <= 12; i++) { const a = a0 + (a1 - a0) * i / 12; pts.push([HUB.x + Math.cos(a) * HUB.loopR, HUB.z + Math.sin(a) * HUB.loopR]); }
-    STREETS.push({ id: 'loop' + q, pts, road: 5, side: 1.6, lampEvery: 14 }); } }
+// (build 619) the LOOP road is gone: the quadrants' own city street grid (along x / z = +-16, +-48, +-80) links the arms now
 const STREETTEX = { asphalt: painted('asphalt'), walk: painted('sidewalk') };
 // (build 160) the builder is split: streetGeo(S, acc) adds a street's pieces (world-space geometry) to per-material lists, streetMeshes(acc,
 // width, centre) merges each list into ONE mesh -- so a chunk's whole street grid costs the same few draws as one street.
@@ -385,7 +383,11 @@ const GRID = { road: 5, side: 1.6, lampEvery: 14, y: .04 };
 const THEME_W = { megablock: 4, megaplex: 4, megaport: 3, industrial: 2.5, outpost: .5, town: .4, ruins: .25, forest: .2 };
 function themePick(R) { const ks = Object.keys(THEMES); let t = 0; for (const k of ks) t += THEME_W[k] ?? 1; let r = R() * t; for (const k of ks) { r -= THEME_W[k] ?? 1; if (r <= 0) return k; } return ks[ks.length - 1]; }
 function themeOf(cx, cz) { return themePick(rng(cx, cz)); }
-const cityAt = (a, b) => !!THEMES[themeOf(a, b)].mega && Math.max(Math.abs(a), Math.abs(b)) > CH.home;
+// (build 619, his: "the world is now so spread apart, with all this DEAD ZONE between regions... it feels really dead") THE PLUS keeps only its CROSS
+// authored -- the centre chunk and the chunk-wide strips the avenues + arms run down (cx 0 or cz 0, out to CH.home); the four QUADRANTS between them
+// are the ordinary generated city again, as dense as anywhere, their street grid edging the avenue strips (x / z = +-16)
+const hubStrip = (cx, cz) => (cx === 0 || cz === 0) && Math.max(Math.abs(cx), Math.abs(cz)) <= CH.home;
+const cityAt = (a, b) => !!THEMES[themeOf(a, b)].mega && !hubStrip(a, b) && Math.max(Math.abs(a), Math.abs(b)) > 0;
 function kitQuad(acc, k, xa, za, xb, zb, y, uvS = 0) { const g = new THREE.PlaneGeometry(Math.abs(xb - xa), Math.abs(zb - za)); g.rotateX(-Math.PI / 2); g.translate((xa + xb) / 2, y, (za + zb) / 2);
   if (uvS) { const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, pa.getX(i) / uvS, pa.getZ(i) / uvS); } (acc[k] = acc[k] || []).push(g.toNonIndexed()); }
 function kitKerb(acc, x0, z0, x1, z1, out) { // a kerb face from (x0,z0) to (x1,z1) facing `out` (the road side), + its glowing lip on top
@@ -836,7 +838,7 @@ let hubBuilt = false, sumpBuilt = false;
 // grade -- from the rim you look DOWN into it, in it you're 4 m under everyone on the rim. A glowing NEON POOL in the middle under a LIGHT COLUMN (the
 // landmark down the E avenue); the avenue runs in through a TUNNEL in the rim's west side and out the east; cantilevered STAIRS down the inner walls;
 // breakable cover in the plaza, a breakable parapet (gaps to shoot through) along the rim's inner lip, a conduit + reactor canister on the north wall.
-function hubSump() { const X = HUB.x, Z = HUB.z, x0 = 61, x1 = 95, z0 = -17, z1 = 17, i0 = 69, i1 = 87, k0 = -9, k1 = 9, H = 4;
+function hubSump() { const X = HUB.x - HUB.pull, Z = HUB.z, x0 = 61, x1 = 95, z0 = -16, z1 = 16, i0 = 69, i1 = 87, k0 = -9, k1 = 9, H = 4;
   const box = (ax, ay, az, bx, by, bz, sid, famAt) => { for (let x = ax; x < bx - 1e-6; x += CELL) for (let y = ay; y < by - 1e-6; y += CELL) for (let z = az; z < bz - 1e-6; z += CELL) {
     const f = famAt(x - ax, y - ay, z - az); if (f) addCell(Math.floor((X + x + .01) / CELL), Math.floor((y + .01) / CELL), Math.floor((Z + z + .01) / CELL), FAMCOL[f] ?? 0x5b5162, sid, f); } };
   if (!sumpBuilt) { sumpBuilt = true; const C = 0x5a4f70, S = (ax, ay, az, bx, by, bz) => addStatic(X + (ax + bx) / 2, (ay + by) / 2, Z + (az + bz) / 2, bx - ax, by - ay, bz - az, C);
@@ -865,7 +867,7 @@ function hubSump() { const X = HUB.x, Z = HUB.z, x0 = 61, x1 = 95, z0 = -17, z1 
   // the STAIRS: eight treads down each long inner wall (north: rising east, south: rising west), each overlapping the next by a cell
   for (let k = 0; k < 8; k++) { box(70 + k, k * .5, k1 - 1.5, 71.5 + k, k * .5 + .5, k1, st, () => k % 3 === 2 ? 'pj3' : 'pj6'); box(86 - k - 1.5, k * .5, k0, 86 - k, k * .5 + .5, k0 + 1.5, st, () => k % 3 === 2 ? 'pj3' : 'pj6'); }
 }
-function hubSpire() { const Z = HUB.z, X = HUB.x;
+function hubSpire() { const Z = HUB.z - HUB.pull, X = HUB.x;
   const box = (x0, y0, z0, x1, y1, z1, sid, famAt) => { for (let x = x0; x < x1 - 1e-6; x += CELL) for (let y = y0; y < y1 - 1e-6; y += CELL) for (let z = z0; z < z1 - 1e-6; z += CELL) {
     const f = famAt(x - x0, y - y0, z - z0, x1 - x0, y1 - y0, z1 - z0); if (f) addCell(Math.floor((X + x + .01) / CELL), Math.floor((y + .01) / CELL), Math.floor((Z + z + .01) / CELL), FAMCOL[f] ?? 0x5b5162, sid, f); } };
   const deck = nextSid++, tower = nextSid++, spire = nextSid++, E = .26;
@@ -955,7 +957,7 @@ function updateChunks() {
   let best = null, bd = 1e9;
   for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
     const cx = pcx + dx, cz = pcz + dz;
-    if (Math.max(Math.abs(cx), Math.abs(cz)) <= CH.home) continue;
+    if (hubStrip(cx, cz)) continue;   /* (build 619) only the plus's cross is authored */
     if (chunks.has(cx + ',' + cz)) continue;
     const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z);
     if (d < CH.load && d < bd) { bd = d; best = [cx, cz]; }
