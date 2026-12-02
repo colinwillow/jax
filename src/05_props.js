@@ -503,7 +503,7 @@ function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in
 const CHARGES = [];
 const STARCOLS = [[0xffc23a, 0xff3a7a, 0xffffff], [0x3affd0, 0x3a8aff, 0xffffff], [0xff5a2a, 0xffe03a], [0xc23aff, 0xff3ad2, 0xffffff], [0x7dff3a, 0x3affd0]];
 // [kind, x, z, floor y] -- the floor given where it is breakable cells (groundUnder sees only solid boxes): the tier top 2 m, the lookout 8 m
-const ORB_HOME = [['plasma', -4, -32], ['cluster', 5.5, -25.2, 2], ['vortex', 0, -22.5, 8], ['plasma', 8, -6], ['cluster', -10, 2]];
+const ORB_HOME = [['plasma', -4, -32 + SLICE.dz], ['cluster', 5.5, -25.2 + SLICE.dz, 2], ['vortex', 0, -22.5 + SLICE.dz, 8], ['plasma', 8, -6], ['cluster', -10, 2]];
 const ORBS = ORB_HOME.map(([kind, x, z, fy]) => { const g = makeOrb(kind); const y = (fy ?? groundUnder(x, z, 40)) + .9; g.position.set(x, y, z); scene.add(g); return { g, kind, t: -1 }; });
 const PULLS = [];
 function setCharges(kind) { CHARGES.length = 0; for (let i = 0; i < ORB_KINDS[kind].charges; i++) CHARGES.push(kind); nadeHud(); }
@@ -578,7 +578,7 @@ function nadeStep(G, i, dt) {
 // spawn, facing the way she runs. Its opening holds a live VORTEX (a spiral shader on a disc: two arms turning, cyan into magenta, a dark
 // eye -- shaped, moving light, no glow ball). When START is pressed she steps OUT of it: the vortex flares, a ring of light shoots outward
 // along the gate's axis, sparks spray forward, a whoosh. The two side posts collide; the opening does not.
-const PORTAL = { on: false /* (his, Dec 1: "get it out of there" -- removed from the start until the HQ portal hub; the model + vortex stay for later) */, file: './models/environment/portal.glb', S: 6, at: [0, -.3, -43.2], yaw: 0, eye: [0, .335, 0], r: .205, flare: 0, g: null, disc: null, ring: null };
+const PORTAL = { on: false /* (his, Dec 1: "get it out of there" -- removed from the start until the HQ portal hub; the model + vortex stay for later) */, file: './models/environment/portal.glb', S: 6, at: [0, -.3, -43.2 + SLICE.dz], yaw: 0, /* (build 610) the Gate moved: she still arrives on its entry plaza */ eye: [0, .335, 0], r: .205, flare: 0, g: null, disc: null, ring: null };
 { const U = { uT: { value: 0 }, uF: { value: 0 } };
   const discMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',

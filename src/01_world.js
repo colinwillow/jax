@@ -173,7 +173,7 @@ for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, x = HUB.x
 // Static set dressing (not cells yet). Lights would recompile every shader: the tip is an unlit HDR mesh that blinks by colour only.
 const ROOFP = { tip: null };
 { const met = new THREE.MeshStandardMaterial({ color: 0x8a8796, roughness: .5, metalness: .4 }), dark = new THREE.MeshStandardMaterial({ color: 0x3a3844, roughness: .6, metalness: .3 });
-  const yel = new THREE.MeshStandardMaterial({ color: 0xd9a01e, roughness: .6 }), G = new THREE.Group(); G.position.set(0, 8, -22.5);
+  const yel = new THREE.MeshStandardMaterial({ color: 0xd9a01e, roughness: .6 }), G = new THREE.Group(); G.position.set(0, 8, -22.5 + SLICE.dz);
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; G.add(m); return m; };
   // the dish: a yellow base block, a short post, a tilted bowl with a feed arm
   add(new THREE.BoxGeometry(.5, .25, .5), yel, -.85, .125, .85); add(new THREE.CylinderGeometry(.05, .07, .55, 8), dark, -.85, .5, .85);
@@ -220,15 +220,15 @@ const PIPEMAT = { body: new THREE.MeshStandardMaterial({ color: 0x6a3f8c, roughn
   dark: new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: .7, metalness: .2 }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .45, 1.9), toneMapped: false }) };
 // OUTPOST CAPS (build 90): chunky chamfered caps on the outpost's corner pillars -- grey at the foot and mid height, yellow under the roof
 // rim -- standing proud of the cells (static set dressing, one merged draw per colour; cbox = the kit's chamfered box).
-{ const grey = [], yel = [], cap = (x, y, z, Y) => { const g = cbox(.62, .42, .62, .07).clone(); g.translate(x, y, z); (Y ? yel : grey).push(g.index ? g.toNonIndexed() : g); };
+{ const grey = [], yel = [], cap = (x, y, z, Y) => { const g = cbox(.62, .42, .62, .07).clone(); g.translate(x, y, z + SLICE.dz); (Y ? yel : grey).push(g.index ? g.toNonIndexed() : g); };
   for (const [x, z] of [[-11.5, -23.5], [-5.5, -23.5], [-11.5, -17.5], [-5.5, -17.5]]) { const X = x - Math.sign(x + 8.5) * .25, Z = z - Math.sign(z + 20.5) * .25;   // the corner, caps poking out .06
     cap(X, .25, Z, 0); cap(X, 1.75, Z, 0); cap(X, 3.3, Z, 1); }
   for (const [x, z] of [[-8.5, -20.5], [-5.5, -20.5], [-8.5, -17.5], [-5.5, -17.5]]) { const X = x - Math.sign(x + 7) * .25, Z = z - Math.sign(z + 19) * .25; cap(X, 4.25, Z, 0); cap(X, 6.3, Z, 1); }
   const clean = l => l.map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; });
   for (const [l, m] of [[grey, new THREE.MeshStandardMaterial({ color: 0x8a8696, roughness: .55, metalness: .25 })], [yel, PIPEMAT.gold]]) { const me = new THREE.Mesh(mergeGeometries(clean(l)), m); me.castShadow = me.receiveShadow = true; scene.add(me); } }
 // the tower's conduit: from a reactor canister on the ground at its right side, up the +x face, across, and into the roof band
-scene.add(pipeRun([[2.45, 1.1, -21.75], [2.45, 1.9, -21.75], [1.72, 1.9, -21.75], [1.72, 6.5, -21.75], [1.72, 6.5, -23.2], [1.72, 7.35, -23.2], [1.45, 7.35, -23.2]],
-  { r: .14, out: new THREE.Vector3(1, 0, 0), wall: new THREE.Vector3(-1, 0, 0), gap: .22, can: [2.45, 0, -21.75] }));
+scene.add(pipeRun([[2.45, 1.1, -21.75 + SLICE.dz], [2.45, 1.9, -21.75 + SLICE.dz], [1.72, 1.9, -21.75 + SLICE.dz], [1.72, 6.5, -21.75 + SLICE.dz], [1.72, 6.5, -23.2 + SLICE.dz], [1.72, 7.35, -23.2 + SLICE.dz], [1.45, 7.35, -23.2 + SLICE.dz]],
+  { r: .14, out: new THREE.Vector3(1, 0, 0), wall: new THREE.Vector3(-1, 0, 0), gap: .22, can: [2.45, 0, -21.75 + SLICE.dz] }));
 for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null });
 // LOOT CRATES (build 116, his: "crates that don't break... they look like they'd break -- loot boxes, power-ups"): every kit crate / crate stack in the
 // slice is its own prop with its own collider; a shot, a blow, a blast or the slam SMASHES it into planks with a crack and it drops a POWER ORB
@@ -254,12 +254,13 @@ console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL
 //         lights: a light-count change recompiles every shader). Textures from gpt-image-2 (tools/street_tex_prompt.json). Everything merges per
 //         material (a handful of draws per street).
 const SW = { h: .09 };
-const STREETS = [
-  { id: 'neon_ave', pts: [[-3.5, -44], [-11, -44.5], [-16.5, -40.5], [-17.5, -32], [-17, -22], [-16.5, -12], [-14, -3]], road: 6, side: 2.4, lampEvery: 11 } ];
+const STREETS = []; // (build 610) the old neon_ave (the slice's spawn round to the sandbox) is retired: the Gate's way in is the S avenue now
 // (build 607) THE PLUS: four avenues from the dais's foot out to the hub's edge (N +z, E +x, S -z, W -x), and the LOOP between the arms -- four arcs at
-// HUB.loopR that stop at the avenues' outer sidewalk edges. (The old neon_ave from the slice's spawn ends at the plaza now; it re-routes when the Gate moves.)
-for (const [dx, dz, id] of [[0, 1, 'ave_n'], [1, 0, 'ave_e'], [0, -1, 'ave_s'], [-1, 0, 'ave_w']]) if (id !== 'ave_s')
+// HUB.loopR that stop at the avenues' outer sidewalk edges. (build 610) The S avenue is in two runs: the hub to the Gate's tower front, and from behind its entry plaza out to the edge.
+for (const [dx, dz, id] of [[0, 1, 'ave_n'], [1, 0, 'ave_e'], [-1, 0, 'ave_w']])
   STREETS.push({ id, pts: [[HUB.x + dx * HUB.aveIn, HUB.z + dz * HUB.aveIn], [HUB.x + dx * HUB.ave, HUB.z + dz * HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });
+STREETS.push({ id: 'ave_s', pts: [[HUB.x, HUB.z - HUB.aveIn], [SLICE.x, -19 + SLICE.dz]], road: 6, side: 2.4, lampEvery: 11 },        /* up to the tower's foot */
+  { id: 'ave_s2', pts: [[SLICE.x, -47 + SLICE.dz], [HUB.x, HUB.z - HUB.ave]], road: 6, side: 2.4, lampEvery: 11 });                      /* from behind the entry plaza */
 { const cut = Math.asin((3 + 2.4 + 2.5 + 1.6) / HUB.loopR); for (let q = 0; q < 4; q++) { const a0 = q * Math.PI / 2 + cut, a1 = (q + 1) * Math.PI / 2 - cut, pts = [];
     for (let i = 0; i <= 12; i++) { const a = a0 + (a1 - a0) * i / 12; pts.push([HUB.x + Math.cos(a) * HUB.loopR, HUB.z + Math.sin(a) * HUB.loopR]); }
     STREETS.push({ id: 'loop' + q, pts, road: 5, side: 1.6, lampEvery: 14 }); } }
@@ -835,7 +836,7 @@ function buildLevel() {
   cellsDirty();
   // barrels
   for (const [x, z] of [[15, -6.5], [15.8, -7.3], [-6.5, 15], [-15, 6.8], [6.8, -15.2]]) addBarrel(HUB.x + x, HUB.z + z);   /* (build 607) round the plaza */
-  addBarrel(6, -27.6, 2); // on the slice's tier
+  addBarrel(6, -27.6 + SLICE.dz, 2); // on the slice's tier
   for (const G of [...golems]) removeGolem(G);
   for (const [x, z] of GOLEM_HOME) { if (quietAt(x, z)) continue; const G = addGolem(x, z, 0); G.home = [x, z]; }
   for (const L of [...LAMPS]) if (L.home) removeLamp(L);

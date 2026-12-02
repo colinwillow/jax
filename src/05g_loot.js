@@ -500,7 +500,7 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
 // -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
 // once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
 const LOAD = { mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
-  start: [['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['dual', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]] };
+  start: [['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['dual', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]].map(([g, x, z]) => [g, x, z + SLICE.dz]) };
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
 function loadoutPick(i) { /* (06 swapTo) a step onto a gun she does not carry walks on to the next one she does */

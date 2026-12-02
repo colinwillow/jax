@@ -560,8 +560,8 @@ function giFill(F) {
   for (const b of barrels) if (b.alive) F.emit(b.pos.x, b.pos.z, .6, _gc.setRGB(1, .45, .12), 2.4); // (build 126) the barrel fires
   for (const C of CRYSTALS) F.emit(C.pos.x, C.pos.z, .7, _gc.setHex(C.col), 1.5);
   for (const O of ORBS) if (O.g.visible) F.emit(O.g.position.x, O.g.position.z, .5, _gc.setHex(ORB_KINDS[O.kind].a), 1.6);
-  F.emit(2.45, -21.75, .45, _gc.setRGB(1, .2, .8), 2.5);   // the reactor canister
-  F.emit(0, -24.7, 1, _gc.setRGB(.2, .95, 1), 1.4);        // the waterfall pool
+  F.emit(2.45, -21.75 + SLICE.dz, .45, _gc.setRGB(1, .2, .8), 2.5);   // the reactor canister
+  F.emit(0, -24.7 + SLICE.dz, 1, _gc.setRGB(.2, .95, 1), 1.4);        // the waterfall pool
   F.end();
 }
 function giMap(dt) {

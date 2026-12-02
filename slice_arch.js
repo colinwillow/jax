@@ -10,15 +10,18 @@ import * as THREE from 'three';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { KIT, kitBuild, kitMats } from './kit.js?v=63';
 
-export const SLICE = { x: 0, z: -46, spawn: [0, 0, -44.5], padV: 20 };
+// (build 610, THE PLUS: his "it's gonna be lopsided; move it out to match") the whole slice -- the Gate arm -- sits SLICE.dz further south than it was
+// built: every placement, cell, collider and the waterfall go through DZ; its tower faces the hub across the S avenue, its spawn ~72 m out
+const DZ = -28;
+export const SLICE = { x: 0, z: -46 + DZ, spawn: [0, 0, -44.5 + DZ], padV: 20, dz: DZ };
 // [id, x, y, z, rotY (quarter turns), extra]  -- world metres; +Z is "forward" (toward the tower)
 const R = 1; // a quarter turn
 function layout() {
   const L = [];
-  const p = (id, x, y, z, r = 0, o = {}) => L.push([id, x, y, z, r, o]);
+  const p = (id, x, y, z, r = 0, o = {}) => L.push([id, x, y, z + DZ, r, o]);
   // C: a BREAKABLE box of .5 m cells (family fam, structure grp), centred x / z, floor y, size w x h x d metres
   const C = (fam, x, y, z, w, h, d, grp) => { for (let a = 0; a < w * 2; a++) for (let b = 0; b < h * 2; b++) for (let c = 0; c < d * 2; c++)
-    { const f = typeof fam === 'function' ? fam(a, b, c) : fam; if (f) CELLS.push([Math.round((x - w / 2) * 2) + a, Math.round(y * 2) + b, Math.round((z - d / 2) * 2) + c, f, grp]); } }; // a null family = no cell (rooms, doorways)
+    { const f = typeof fam === 'function' ? fam(a, b, c) : fam; if (f) CELLS.push([Math.round((x - w / 2) * 2) + a, Math.round(y * 2) + b, Math.round((z + DZ - d / 2) * 2) + c, f, grp]); } }; // a null family = no cell (rooms, doorways)
   // 1. ENTRY PLAZA: 6 x 4 trim tiles
   for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) p('floor_trim', -2.5 + i, 0, -45.5 + k);
   // 2. THE GATE: the arch at z -40, flanked by 2-high walls of mixed modules, end pillars with banners
@@ -210,8 +213,8 @@ export function buildSlice() {
     sets.push(S);
   }
   // the tier + terrace + tower as clean masses (the visible pieces above are the skin; these are what he stands on)
-  colliders.push([-8.5, 0, -30, -5, 1, -24], [-.5, 0, -23, .5, 7, -22]); // the terrace, the tower core (build 387: the tier's lower metre is cells now)
-  const wf = waterfall(7.6, 2.3, -24.02, 1.4); live.add(wf);
+  colliders.push([-8.5, 0, -30 + DZ, -5, 1, -24 + DZ], [-.5, 0, -23 + DZ, .5, 7, -22 + DZ]); // the terrace, the tower core (build 387: the tier's lower metre is cells now)
+  const wf = waterfall(7.6, 2.3, -24.02 + DZ, 1.4); live.add(wf);
   // merge the static skin by material: one draw per material for the whole slice; each set piece remembers its vertex ranges
   stat.updateMatrixWorld(true);
   const byMat = new Map(), unitOf = c => { for (let n = c; n && n !== stat; n = n.parent) if (n.userData.unit !== undefined) return n.userData.unit; return -1; };
