@@ -970,7 +970,7 @@ function aimPri(from, dir, loc) {
 // the shot will go -- the auto-aim's pick (aimPri, previewed every few frames) or her shot line 12 m out -- so he sees what will be hit. The old
 // always-on #xhair stays as the hit marker's anchor but is never drawn. CROSSHAIR: SHOOTING / ALWAYS / OFF on the perf panel (PLAYER & MOVES).
 const XH = { mode: 'SHOOTING', hold: .6, k: 0, last: -1e9, tgt: null, pt: new THREE.Vector3(), n: 0, el: null };
-try { const v = localStorage.getItem('jax.xhair'); if (v === 'ALWAYS' || v === 'OFF' || v === 'SHOOTING') XH.mode = v; else if (matchMedia('(pointer: fine)').matches) XH.mode = 'ALWAYS'; /* (build 5XX) desktop: always */ } catch (e) {}
+try { const v = localStorage.getItem('jax.xhair'); if (v === 'ALWAYS' || v === 'OFF' || v === 'SHOOTING') XH.mode = v; else if (matchMedia('(pointer: fine)').matches) XH.mode = 'ALWAYS'; /* (build 559) desktop: always */ } catch (e) {}
 function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) return; const P = player, now = performance.now(), dt = Math.min(.1, (now - (XH.t0 || now)) / 1000); XH.t0 = now;
   xhair.style.visibility = 'hidden';
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
@@ -992,7 +992,7 @@ setTimeout(() => { const el = XH.el = document.createElement('div'); el.id = 'xh
   const b = document.createElement('button'); const lbl = () => b.textContent = 'CROSSHAIR: ' + XH.mode; lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); XH.mode = { SHOOTING: 'ALWAYS', ALWAYS: 'OFF', OFF: 'SHOOTING' }[XH.mode]; try { localStorage.setItem('jax.xhair', XH.mode); } catch (er) {} lbl(); });
   perfRow('PLAYER & MOVES', b); }, 0);
-// (build 5XX, his: "on gamepad / desktop, a SMART CROSSHAIR: wide like Call of Duty, and when you hold L (aim) it NARROWS in. It already makes bullets more
+// (build 559, his: "on gamepad / desktop, a SMART CROSSHAIR: wide like Call of Duty, and when you hold L (aim) it NARROWS in. It already makes bullets more
 // accurate, but add a subtle AUTO-AIM: if something is in your crosshair when you pull aim, the crosshair centres on it.") MOUSE / GAMEPAD (TPS) only;
 // touch keeps its assist (aimPri + the touch crosshair above).
 //  * THE SPREAD (XS.cur, radians) is REAL: each TPS shot leaves inside it (xsShot). Per gun a base, + moving, + in the air, + BLOOM (each shot opens it,
