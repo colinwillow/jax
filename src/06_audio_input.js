@@ -363,9 +363,15 @@ const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance
 /* (build 621, his: "if you just HOLD, it's looking for a THIRD press"): a touch hold in the air LATCHES -- once the press has passed its wait with the thumb still,
    it stays the held jump for as long as the finger is down (a resting thumb rolls / drifts: 601's 23 px travel limit dropped the hold mid-hover, and the
    hold-double's 16 px limit could miss the double, so the next press seemed to be needed); only a real stick move (> .8 of the pad) or a flick lets it go */
-const hoverHeldNow = () => { const p = pads[player.jumpSide]; if (!p || p.id === null || !p.air || !(p.t0 > player.jumpAt)) return false;
+/* (build 626, his: "if I jump and hold on the stick, she doesn't do the jet feet"): EITHER stick counts -- only pads[jumpSide] (the thumb that tapped the
+   jump) used to, so a hold on the other thumb never lit the boots. A pad's press counts once it began in the air after the jump and has passed its wait
+   with the thumb still; a stick held since before the jump (steering) never does, and a real stick move / flick lets go */
+function padHold(p, other) { if (!p || p.id === null || !(p.t0 > player.jumpAt - 120) || player.grounded) return false; /* (626) a press that began up to 120 ms before the jump was PROCESSED counts (the tap jumps on release; the update that lifts her runs a frame later -- a quick second press began 'on the ground' and was dead) */
   if (p.holdOK) return p.trav < .8;
-  const ok = !p.pend && p.trav < .4 && performance.now() - p.t0 > (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.djHold) : HCATCH.delay) * 1000; if (ok) p.holdOK = true; return ok; };
+  const w = (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.djHold) : HCATCH.delay) + (other ? HCATCH.otherWait : 0); /* the other thumb (usually the steering one) must sit still a little longer: a thumb landing to steer is not a hold */
+  const ok = !p.pend && p.trav < (other ? .3 : .4) && performance.now() - p.t0 > w * 1000; if (ok) p.holdOK = true; return ok; }
+const hoverPad = () => { const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
+const hoverHeldNow = () => !!hoverPad();
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
 const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
@@ -395,7 +401,7 @@ function onDown(e) {
   audio();
   if (selecting) return;
   if (e.pointerType !== 'mouse' && e.isTrusted) { const h = hudAt(e.clientX, e.clientY);
-    if (h) { TDBG.hud++; HUDFWD.set(e.pointerId, h); h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
+    if (h) { TDBG.hud++; TDBG.last = 'HUD ' + (h.id || h.className); HUDFWD.set(e.pointerId, h); h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   if (e.pointerType === 'mouse') return;
   /* (build 601, his: "half the time I press up to shoot and the screen just didn't register") two drops found here: (1) a FIRST finger (isPrimary:
      no other touch is down) found a stick still marked held -- its pointerup was lost -- and was thrown away; every touch on that half then died
@@ -404,8 +410,8 @@ function onDown(e) {
   if (e.isPrimary) for (const q of Object.values(pads)) if (q.id !== null && q.id !== e.pointerId) { TDBG.stale++; q.id = null; q.x = q.y = 0; q.pend = null; q.el.style.display = 'none'; }
   let side = e.clientX < innerWidth / 2 ? 'L' : 'R'; if (pads[side].id !== null) { const o = side === 'L' ? 'R' : 'L'; if (pads[o].id === null) { side = o; TDBG.cross++; } }
   const p = pads[side];
-  if (p.id !== null) { TDBG.drop++; return; }
-  TDBG.down++;
+  if (p.id !== null) { TDBG.drop++; TDBG.last = 'DROPPED (both sticks busy)'; return; }
+  TDBG.down++; TDBG.last = 'stick ' + side + (e.isPrimary ? ' (primary)' : '');
   p.djDone = false; p.holdOK = false; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
@@ -503,7 +509,7 @@ function readInput() {
   if (input.move.length() > 1) input.move.normalize();
   const rl = Math.hypot(pads.R.x, pads.R.y);
   const now = performance.now();
-  { const p = pads[player.jumpSide]; /* (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
+  { const p = hoverPad(); /* (build 626: either stick) (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
     if (p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();

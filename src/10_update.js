@@ -216,7 +216,8 @@ function update(dt) {
      double-jump flip (forward, at HCATCH.finRate), and only then do the boots catch her -- the small dip is back; the hold = the double jump on touch stays */
   /* (build 601, his: "I was WRONG; that's bad"): 594's wait-for-the-flip is gone -- the held jump catches AT ONCE (HCATCH.delay 0) and the flip plays out
      on top, finished forward (09 flipFinish, which now always completes at least one whole turn), then the HOVER LIFT (07b hoverLift) */
-  const holdJ = !P.grounded && JET.fuel <= 0 && !P.bjSpent /* (build 607) SUBTLE boots die out (07b bootTick) */ && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
+  const holdRaw = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); bootRepress(P, holdRaw); /* (build 626) a new hold after the boots died out (07b) */
+  const holdJ = holdRaw && !P.bjSpent /* (build 607) SUBTLE boots die out (07b bootTick) */; /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
   { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || !!P.mel || holdJ) /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
@@ -225,7 +226,7 @@ function update(dt) {
     P.hoverOn = want;
     /* (build 614) the shooting hang's cap (not the held jump's boots, 07b bootTick): eased in at HOVER.grip, never a hard vel = -fall */
     if (want && !holdJ && P.vel.y < 0) P.vel.y += (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-8 * dt)); /* (build 616) the SHOOTING hang: her gravity eased out (07b bootTick, P.bgm) and her fall drawn to -HOVER.fall -- a rise is never cut; on release gravity eases back in */
-    P.hoverHoldT = 0; bootTick(P, holdJ, want, dt); } /* (build 614) the held jump's boots: lift, LEVEL hold, sink, die-out -- all eased (07b bootTick) */
+    P.hoverHoldT = 0; bootTick(P, holdJ, want, dt); hovDbg(P, holdRaw, holdJ, want, dt); } /* (build 614) the held jump's boots: lift, LEVEL hold, sink, die-out -- all eased (07b bootTick) */
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;

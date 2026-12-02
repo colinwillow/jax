@@ -434,7 +434,10 @@ function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
 // like a jetpack"): the catch is instant again (delay 0, no waiting on the flip -- the flip plays out on top), and a held jump now LIFTS her: the boot
 // jets push her up HCATCH.lift m over HCATCH.liftT s (from the top of the rise, or at once when falling), then the LEVEL hold, then the slow sink;
 // one lift per press, HCATCH.liftN per airtime. djHold: how long a touch held in the air waits (thumb still) before it is the double jump.
-const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08 };
+const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08, either: true, otherWait: .1, again: true };
+/* (build 626) HCATCH.either: a hold on EITHER stick lights the boots (the other thumb waits otherWait s longer, still); HCATCH.again: a NEW press after the
+   boots died out (SUBTLE spent) gives the slow fall again (no lift: the lift count still holds) -- never "nothing happens". Both perf switches (PLAYER & MOVES) */
+try { HCATCH.dbg = localStorage.getItem('jax.hdbg') === '1'; if (localStorage.getItem('jax.heither') === '0') HCATCH.either = false; if (localStorage.getItem('jax.hagain') === '0') HCATCH.again = false; } catch (e) {}
 // BOOT JETS (build 607, his: "if the boots can do that, there's no point getting the jetpack ... a LITTLE SUBTLE boost that DIES OUT pretty fast. When you
 // GET the jetpack, you can actually fly around"): the held-jump boots (no jetpack fuel) come in two strengths, a perf switch. SUBTLE (default): one small
 // puff per airtime (lift m over T s), a short level hold, a gentle sink at `fall` m/s for sinkT s, then the boots quit and normal gravity has her.
@@ -456,6 +459,8 @@ setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; tr
   { const b = document.createElement('button'), l = () => b.textContent = 'BOOT JETS ' + BOOTJ.mode + (BOOTJ.mode === 'SUBTLE' ? ' (a small puff that dies out)' : ' (601: lift x2, long hover)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOTJ.mode = BOOTJ.mode === 'SUBTLE' ? 'STRONG' : 'SUBTLE'; try { localStorage.setItem('jax.bootj', BOOTJ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   perfStep('HOVER LIFT', () => bj().lift, x => { bj().lift = x; try { localStorage.setItem(BOOTJ.mode === 'SUBTLE' ? 'jax.hliftS' : 'jax.hlift', x); } catch (e) {} }, .1, 0, 2.5, x => x.toFixed(1) + ' m');
+  for (const [k, key, lb] of [['dbg', 'jax.hdbg', 'HOVER DEBUG (on-screen readout) '], ['either', 'jax.heither', 'HOLD JUMP: EITHER STICK '], ['again', 'jax.hagain', 'HOLD AGAIN AFTER THE BOOTS DIE: SLOW FALL ']]) { const b = document.createElement('button'), l = () => b.textContent = lb + (HCATCH[k] ? 'ON' : 'OFF'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH[k] = !HCATCH[k]; try { localStorage.setItem(key, HCATCH[k] ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   perfStep('HOVER CATCH DELAY', () => HCATCH.delay, x => { HCATCH.delay = x; try { localStorage.setItem('jax.hcatch0', x); } catch (e) {} }, .02, 0, .2, x => Math.round(x * 1000) + ' ms'); }, 0);
 // HOVER LIFT (build 601): called each frame from the hover block (10) with holdJ (the jump held in the air) and want (the boots on). A fresh hold arms a
 // lift (HCATCH.liftN per airtime); it fires once her rise has slowed under half the lift speed -- at once if she is falling -- and floors her vertical speed
@@ -680,3 +685,15 @@ function sqPose(P) { if (P.kd || P.wr || P.slideT > 0 || P.rollT > 0) return; le
   if (!P.grounded && P.jumps === 1 && P.jumpT < SQ.jump.T) dy += SQ.jump.d * Math.sin(Math.PI * P.jumpT / SQ.jump.T);
   /* the landing's give: 10_update's P.dip (now eased in) */
   if (dy) model.position.y -= dy; }
+
+// (build 626) a fresh hold after the SUBTLE boots died out: they come back for one more slow fall (straight to the sink -- no lift, no level hold)
+function bootRepress(P, raw) { if (P.grounded) { P.hrWas = false; return; } if (raw && !P.hrWas && P.bjSpent && HCATCH.again) { P.bjSpent = false; P.bht = (HCATCH.hold === 'LEVEL' ? bj().hold : 0) + .001; P.hlArm = false; } P.hrWas = raw; }
+
+// HOVER DEBUG (build 626, perf PLAYER & MOVES): a live line top-centre -- why a held jump does or does not light the boots, for a phone report
+const HDBG = { el: null, t: 0 };
+function hovDbg(P, raw, holdJ, want, dt) { if (!HCATCH.dbg) { if (HDBG.el) HDBG.el.style.display = 'none'; return; }
+  if (!HDBG.el) { HDBG.el = document.createElement('div'); HDBG.el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 4px);transform:translateX(-50%);z-index:40;pointer-events:none;font:700 10px/1.3 ui-monospace,monospace;color:#cff;background:rgba(0,0,0,.55);padding:3px 6px;border-radius:6px;white-space:pre;text-align:left'; document.body.appendChild(HDBG.el); }
+  HDBG.el.style.display = 'block'; if ((HDBG.t -= dt) > 0) return; HDBG.t = .08;
+  const f = p => !p || p.id === null ? '-' : 'down ' + ((performance.now() - p.t0) / 1000).toFixed(2) + 's afterJump ' + (p.t0 > P.jumpAt - 120 ? 1 : 0) + ' trav ' + p.trav.toFixed(2) + ' flick ' + (p.pend ? 1 : 0) + ' latched ' + (p.holdOK ? 1 : 0);
+  HDBG.el.textContent = 'air ' + (!P.grounded ? 1 : 0) + ' jumps ' + P.jumps + ' side ' + P.jumpSide + ' fuel ' + JET.fuel.toFixed(1) + ' | HELD ' + (raw ? 1 : 0) + ' boots ' + (holdJ ? 1 : 0) + ' want ' + (want ? 1 : 0) + ' spent ' + (P.bjSpent ? 1 : 0) + ' lifts ' + (P.hlN || 0) + ' budget ' + (P.hoverB ?? 0).toFixed(1) + ' vy ' + P.vel.y.toFixed(1)
+    + '\nL ' + f(pads.L) + '\nR ' + f(pads.R) + '\nlast touch: ' + (TDBG.last || '-') + ' | downs ' + TDBG.down + ' drops ' + TDBG.drop + ' stale ' + TDBG.stale + ' hud ' + TDBG.hud + ' | ' + BOOTJ.mode; }
