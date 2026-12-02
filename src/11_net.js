@@ -52,7 +52,7 @@ function netMsg(m) {
   if (m.id == null || String(m.id) === String(NET.myId)) return;
   if (m.to != null && String(m.to) !== String(NET.myId) && !(String(m.to).startsWith(String(NET.myId) + ':'))) return;     /* `me:b0` = one of MY bots (a hit on it) */
   if (m.type === 'event') { const P = netPeer(m.id); P.lastT = performance.now(); netEvent(P, m); return; }
-  if (m.type === 'state') { NET.rxN++; const P = netPeer(m.bid ? m.id + ':' + m.bid : m.id); if (m.bid) { P.nm = m.nm; P.bot = 1; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.hid = m.hid ? 1 : 0; if (P.gw !== m.gw) { P.gw = m.gw; P.gwDirty = 1; } if (m.hid) { P.lastT = performance.now(); return; } } P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.pw = m.pw || null; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
+  if (m.type === 'state') { NET.rxN++; const P = netPeer(m.bid ? m.id + ':' + m.bid : m.id); if (m.bid) { P.nm = m.nm; P.bot = 1; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.hid = m.hid ? 1 : 0; if (P.gw !== m.gw) { P.gw = m.gw; P.gwDirty = 1; } if (m.hid) { P.lastT = performance.now(); return; } } P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; P.dn = m.dn ? 1 : 0; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.pw = m.pw || null; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
     if (m.hp != null && m.hp !== P.hp) { P.hp = m.hp; P.tagDirty = 1; }
     const raw = atob(m.B), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const q = new Int16Array(u8.buffer), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767;
     if (m.nb && P.bones && P.mc === m.c && P.bones.length !== m.nb) NET.err = 'bones ' + m.nb + '/' + P.bones.length + ' (' + m.c + ')';
@@ -87,7 +87,7 @@ function netSendPose() { if (!model) return;
   for (const k of rockets) { if (R.length >= 12) break; if (!k.nid) k.nid = ++NET.pid || (NET.pid = 1); R.push([k.nid, k.hm ? 'h' : 'r', r4(k.m.position.x), r4(k.m.position.y), r4(k.m.position.z), r4(k.v.x), r4(k.v.y), r4(k.v.z)]); }
   for (const g of grenades) { if (R.length >= 16) break; if (!g.nid) g.nid = ++NET.pid || (NET.pid = 1); R.push([g.nid, 'g', r4(g.m.position.x), r4(g.m.position.y), r4(g.m.position.z), 0, 0, 0]); }
   const P = player, a = TPS.tgt && TPS.on ? TPS.tgt : null;
-  netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, nb: B.length, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp,
+  netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, nb: B.length, dn: NET.koHid ? 1 : 0, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp,
     a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], ...netShieldOut(), P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
   NET.kicks.length = 0; }
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
@@ -137,7 +137,7 @@ function netGhostMesh(k) { if (k === 'g') return new THREE.Mesh(NGEO.gren, NGEO.
 function netDraw(dt, now) { const rt = now - NET.delay * 1000;
   for (const id in NET.peers) { const P = NET.peers[id], bf = P.buf; if (now - P.lastT > 8000) { netDrop(id); continue; }
     if (P.c && P.mc !== P.c) netPuppet(P); if (!P.model) continue;
-    P.model.visible = bf.length > 0 && !P.hid; if (P.tag) P.tag.visible = P.model.visible; if (!P.model.visible) continue; if (P.gwDirty) netBotGun(P);
+    P.model.visible = bf.length > 0 && !P.hid && !P.dn && !(now - (P.dnT || 0) < 600); if (P.tag) P.tag.visible = P.model.visible; if (!P.model.visible) continue; if (P.gwDirty) netBotGun(P);
     let a = bf[0], b = bf[bf.length - 1], u = 1; for (let i = 0; i < bf.length - 1; i++) if (bf[i].t <= rt && bf[i + 1].t >= rt) { a = bf[i]; b = bf[i + 1]; u = (rt - a.t) / Math.max(1, b.t - a.t); break; }
     if (rt < bf[0].t) { a = b = bf[0]; u = 0; }
     const A = a.P, Bp = b.P, M = P.model; M.position.set(A[0] + (Bp[0] - A[0]) * u, A[1] + (Bp[1] - A[1]) * u, A[2] + (Bp[2] - A[2]) * u);
@@ -167,7 +167,7 @@ function netDraw(dt, now) { const rt = now - NET.delay * 1000;
     if (P.head) { M.updateMatrixWorld(true); P.head.getWorldPosition(P.tag.position); P.tag.position.y += .5; } else P.tag.position.copy(M.position).y += 2.1; } }
 
 // ---- THE LOOP (10_update, after the rockets)
-function netStep(dt) { netBotShields(dt); if (NET.urlQuick && model) { const mo = NET.urlQuick; NET.urlQuick = ''; netQuick(mo); } netQmStep(); if (!NET.on && NET.autoRoom && model) { if (NET.urlMode) netMode(NET.urlMode, false); netJoin(NET.autoRoom, 0); NET.autoRoom = ''; }
+function netStep(dt) { if (NET.koHid && !player.down) netKoShow(); netBotShields(dt); if (NET.urlQuick && model) { const mo = NET.urlQuick; NET.urlQuick = ''; netQuick(mo); } netQmStep(); if (!NET.on && NET.autoRoom && model) { if (NET.urlMode) netMode(NET.urlMode, false); netJoin(NET.autoRoom, 0); NET.autoRoom = ''; }
   netGhostTick(dt); const now = performance.now(); if (now - (NET.chipT || 0) > 250) { NET.chipT = now; netChip(); }
   if (!NET.on) return; if (now - NET.rxT > 1000) { NET.rx = NET.rxN; NET.rxN = 0; NET.rxT = now; }
   if (NET.myId != null && !selecting && model && now - NET.sendT >= 1000 / NET.hz) { NET.sendT = now; netSendPose(); }
@@ -204,7 +204,7 @@ function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (
   P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, m.dmg || 1); P.netHit = 1; NET.lastBy = m.by || m.id; NET.lastByT = performance.now();
   { const S = NET.peers[String(m.by || m.id)] || NET.peers[String(m.id)]; if (S && S.model) { P.hitFrom = (P.hitFrom || new THREE.Vector3()).copy(S.model.position); P.hitFrom.y += 1.1; P.hitFromT = performance.now(); } } /* (12b 454) the damage arc points at the real shooter: their puppet (or the host bot's) */ }
 // (04 hpTick) her HP hit 0: online versus = a KO for whoever hit her last, down NETVS.downT s, then up at the spawn point furthest from the others
-function netKO() { if (!NET.on || !NET.vs) return; const P = player; P.down = NETVS.downT; NET.deaths++;
+function netKO() { if (!NET.on || !NET.vs) return; const P = player; P.down = NETVS.downT; netKoBurstMe(); /* her body bursts apart here; the others see the same from their copy (the 'ko' event) */ NET.deaths++;
   let by = NET.lastBy != null && performance.now() - NET.lastByT < 6000 ? String(NET.lastBy) : null; if (BOT.lastBy && BOT.list.includes(BOT.lastBy) && performance.now() - BOT.lastByT < 6000 && BOT.lastByT > (NET.lastByT || 0)) by = netBotKey(BOT.lastBy); netEv('ko', { by }); if (NET.match && netIsHost()) netMatchKO(String(NET.myId), by); NET.lastBy = null; P.safe = netSpawnPick(); }
 function netSpawnPick() { const S = SLICE.spawn, t = netTeam(NET.myId), teams = NET.match && NET.match.teams; let best = null, bd = -1;
   for (let i = 0; i < 8; i++) { const a = teams && t >= 0 ? (t ? Math.PI / 2 : -Math.PI / 2) + (Math.random() - .5) * 1.2 : i / 8 * Math.PI * 2 + Math.random() * .5, R = teams ? NETVS.spawnR * 1.6 : NETVS.spawnR;
@@ -218,7 +218,7 @@ function netMode(mo, tell) { if (!NETMODES.includes(mo)) return; NET.mode = mo; 
   try { localStorage.setItem('jax.netmode', mo); } catch (e) {} if (tell) netEv('mode', { mo }); netUi(); }
 function netEvent2(P, m) {
   if (m.e === 'hit') { if (String(m.to) !== String(NET.myId)) { netBotHit(m); return; } netHurt(m); return; }
-  if (m.e === 'ko') { if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
+  if (m.e === 'ko') { { const V = NET.peers[String(m.id)]; if (V && V.model && V.model.visible) { V.dnT = performance.now(); netLater(() => netBodyBurst(V.model, false)); } } if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
   if (m.e === 'mt') { if (String(m.id) === netHostId()) netMatchIn(m.ms); return; }
   if (m.e === 'mode') { if (netIsHost() || String(m.id) === netHostId()) netMode(m.mo, false); return; }
   if (typeof netEvent3 === 'function') netEvent3(P, m); }
@@ -432,6 +432,25 @@ function netBotShields(dt) { for (const B of BOT.list) { if (!B.shStr) { B.shStr
 function netBotShieldHit(B, dir) { const l = Math.hypot(dir.x, dir.z) || 1; B.shP = [r4(B.pos.x - dir.x / l * .3), r4(B.pos.y + 1.1), r4(B.pos.z - dir.z / l * .3)]; B.shHitP = B.shP; B.shN = (B.shN || 0) + 1; }
 const NETTR = {};
 function netTracerMat(pw) { const k = pw && pw.length && PWD[pw[0]] ? pw[0] : null; if (!k) return bulMat; return NETTR[k] || (NETTR[k] = Object.assign(bulMat.clone(), { color: new THREE.Color(PWD[k].c).multiplyScalar(1.6) })); }
+
+// ---------------------------------------------------------------- KILLS EXPLODE (his first match: "when a player is killed their body should burst into pieces")
+// A KO online: the body BURSTS -- chunks torn off her posed, skinned mesh (sampled vertices, each piece in that mesh's colour) fly out from the blow with a
+// spray of sparks, a flash, a beat of hit-stop and a camera kick when near -- then she is gone until she respawns (as now). On her phone it is her own
+// model (its meshes hidden while down, `dn` in her packets); on every other phone the same burst comes off her copy (the `ko` event, NET.delay late
+// so it lands with the copy) and the copy stays hidden while her packets say down.
+const NETKO = { pieces: 46, size: [.05, .13], life: [1.6, 2.6], push: 5, beat: .09 };
+function netBodyBurst(root, mine) { if (!root) return; root.updateMatrixWorld(true); const c = root.getWorldPosition(new THREE.Vector3()); c.y += 1;
+  const src = []; root.traverse(o => { if (o.isSkinnedMesh && o.visible && !o.userData.xray && !o.userData.shl && o.geometry && o.geometry.attributes.position) src.push(o); }); if (!src.length) return;
+  const per = Math.max(4, Math.round(NETKO.pieces / src.length)), _p = new THREE.Vector3();
+  for (const m of src) { const n = m.geometry.attributes.position.count, mat = [].concat(m.material)[0], col = mat && mat.color ? mat.color.getHex() : 0x8a8a96;
+    for (let q = 0; q < per; q++) { m.getVertexPosition(Math.floor(Math.random() * n), _p); _p.applyMatrix4(m.matrixWorld); const out = _p.clone().sub(c); out.y = Math.max(out.y, -.2); out.normalize();
+      spawnDebris(_p.x, _p.y, _p.z, out.x * rand(2, NETKO.push + 3), rand(3, 8), out.z * rand(2, NETKO.push + 3), jitter(col, .12), rand(...NETKO.size), rand(...NETKO.life), 9); } }
+  for (let q = 0; q < 22; q++) spark(c.clone(), new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.3, .6), rand(.2, .4), 8 + (q % 4), q % 3 ? [1.6, .5, .9] : [.5, 1.6, 2.2], { drag: 2 });
+  for (let q = 0; q < 8; q++) puff(c.clone(), new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), rand(.5, .9), .3, 1, 0xd8d0c0, 0x6a645c, false, .6, 2);
+  flash.color.setHex(0xff7a9a); flash.position.copy(c); flash.intensity = 30;
+  const d = c.distanceTo(player.pos), v = clamp(1 - d / 40, 0, 1); if (v > 0) { shake = Math.max(shake, mine ? .45 : .3 * v); if (mine || d < 14) HST.t = Math.max(HST.t, NETKO.beat); sfxSet('slam', .6 * v + (mine ? .3 : 0), .75, .85); sfxSet('imp_metal', .45 * v, .8, .95); } }
+function netKoBurstMe() { if (!model) return; netBodyBurst(model, true); const L = NET.koHid = []; model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.visible = false; L.push(o); } }); }
+function netKoShow() { for (const o of NET.koHid || []) o.visible = true; NET.koHid = null; }
 
 // ---------------------------------------------------------------- QUICK MATCH (MULTIPLAYER.md step 4, option A: his relay as it is, no server change). One well-known LOBBY room per
 // mode (`CY-QM-2V2` ...). The host of a quick match keeps a second, light connection in its mode's lobby and ANNOUNCES the match every NETQ.every s
