@@ -328,6 +328,7 @@ function collapse(sids) {
     spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6, c.fam);
     removeCell(c); }
   REMOVED.length = 0;
+  archLantern();
 }
 
 function markHit(sids) { for (const sid of sids) { SIDHIT.set(sid, clock); rebuildQ.delete(sid); } }

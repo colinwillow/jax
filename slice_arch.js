@@ -22,7 +22,15 @@ function layout() {
   // 1. ENTRY PLAZA: 6 x 4 trim tiles
   for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) p('floor_trim', -2.5 + i, 0, -45.5 + k);
   // 2. THE GATE: the arch at z -40, flanked by 2-high walls of mixed modules, end pillars with banners
-  p('arch', 0, 0, -40);
+  // (build 603, his: "you shoot it and particles appear... but it's one solid piece... then the whole thing disappears at once. It needs to be made of
+  // individual blocks"): THE ARCH IS CELLS now, the gate walls' own breakable .5 m blocks (structure 'gateA'): two pillars (moss / stone courses, an
+  // orange cap course), a stepped ring, an orange keystone. Each block breaks on its own; what loses its way to the ground falls (02 collapse); it regrows.
+  C((a, b) => { const x = -1.25 + a * .5, ax = Math.abs(x);
+    if (b <= 2) return ax >= 1 ? (b === 1 ? 'stone' : 'moss') : null;        // the pillars, 1.5 m, the doorway between
+    if (b === 3) return ax >= 1 ? 'orange' : null;                            // the gold cap course
+    if (b === 4) return ax >= .5 ? 'stone' : null;                            // the ring's shoulders
+    return ax >= 1 ? null : ax < .5 ? 'orange' : 'stone'; },                  // the crown: rounded corners, the keystone
+    0, 0, -40, 3, 3, 1, 'gateA');
   const mods = [['wall', 'wall_panel'], ['wall_vent', 'wall'], ['wall', 'window'], ['wall_pipe', 'wall_panel'], ['wall_tech', 'wall'], ['wall', 'stone_moss']];
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
     const x = s * (2 + i), [lo, hi] = mods[s < 0 ? i : (i + 3) % 6], side = s < 0 ? 'gateL' : 'gateR';
@@ -191,13 +199,6 @@ export function buildSlice() {
       const f = [[0, -1], [-1, 0], [0, 1], [1, 0]][r % 4];
       for (let i = 0; i < 5; i++) { const d = -.8 + i * .4, px = x + f[0] * d, pz = z + f[1] * d, top = y + Math.min(1, .25 * (i + 1));
         cols.push([px - (f[0] ? .2 : .5), y, pz - (f[1] ? .2 : .5), px + (f[0] ? .2 : .5), top, pz + (f[1] ? .2 : .5)]); }
-    } else if (id === 'arch') { // (build 379) the arch breaks STONE BY STONE: each pillar block, cap and voussoir its own piece, its own box
-      const parts = []; g.traverse(c => { if (c.isMesh) parts.push(c); });
-      // (build 383) its SUPPORT CHAIN (parts: left blocks 0-2 + cap 3, right 4-6 + cap 7, then the voussoirs 8..16 from the right foot over to the left):
-      // each stone rests on the one below it in the chain; the keystone (12) on either neighbour. Knock out a foot and that side comes down stone by stone.
-      const u0 = sets.length, HOLD = [[], [0], [1], [2], [], [4], [5], [6], [7], [8], [9], [10], [11, 13], [14], [15], [16], [3]];
-      parts.forEach((c, k) => { const bx = boxOf(c); c.userData.unit = u0 + k; sets.push({ id: 'arch', box: bx, cols: [bx], col: colOf(c.material), hold: (HOLD[k] || []).map(h => u0 + h) }); });
-      continue;
     } else if (id === 'pad') pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22 });
     const solid = P.tags.includes('solid') || P.tags.includes('walk');
     if (brk) { breakables.push({ id, g, box: [x - hx, y, z - hz, x + hx, y + sy, z + hz] }); continue; }
