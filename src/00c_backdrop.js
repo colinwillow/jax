@@ -85,7 +85,7 @@ function cybLights(P) { const g = new THREE.BufferGeometry(), ph = new Float32Ar
       for (const g of part) { g.rotateY(bear + Math.PI); g.translate(x0, 84, z0); F.push(g); } }
     const fl = new THREE.Mesh(mergeGeometries(F), cybMat(.1, 200)); fl.frustumCulled = false; fl.renderOrder = -3; CYB.float = fl;
     cybL[2].add(ring, band, fl); } }
-function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); if (BACKDROP !== 'CYBER') return;
+function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick(); if (BACKDROP !== 'CYBER') return;
   cybL.forEach((g, i) => { const s = CYB.par[i], cl = CYB.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); });
   if (CYB.ring) { CYB.ring.rotation.z = .18 + CYB.t * .012; /* a slow turn about its own axis (~9 min a revolution) */ CYB.band.rotation.z = CYB.ring.rotation.z; CYB.float.position.y = Math.sin(CYB.t * .12) * 3; } }
@@ -166,3 +166,49 @@ setTimeout(() => { const b = document.createElement('button'), lbl = () => { b.t
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = ['NORMAL', 'DENSE', 'SPARSE', 'OFF']; CLD.mode = M[(M.indexOf(CLD.mode) + 1) % M.length];
     try { localStorage.setItem('jax.clouds', CLD.mode); } catch (e) {} cldMesh.geometry.instanceCount = CLD.n[CLD.mode]; cldMesh.visible = CLD.mode !== 'OFF'; lbl(); });
   perfRow('LOOK', b); }, 0);
+
+// ---------------------------------------------------------------- ROCK BLUFFS (build 505, his: "here are some rock bluffs as well"): his Tripo bluff strip
+// (models/environment/rock_bluffs_1k.glb: his mesh untouched, 828 tris, the 2K JPEG albedo re-encoded to a 1K webp, 929 KB -> 142 KB) as big layered rock
+// ridges round the city's far edge. Two pinned-parallax rings like the rest of the backdrop (far + unreachable, so visual only, no collision):
+//   0  ~145-165 m  low broken ridges in the open ground past the fog, between the city and the towers
+//   1  ~222-236 m  taller bluff groups behind the towers, standing on the MIST cloud cards (they share the mist's parallax so the mist stays at their feet)
+// Every piece is yawed / stretched / flipped differently so repeats don't read. One InstancedMesh (one draw); its open base (the only open edges) sits
+// below the horizon. Graded in the shader: soft violet day, dark at night with the magenta crystals warm and the cyan cracks glowing, hazed at the feet.
+const BLF = { par: [.085, CLD.par[2]], parMax: [26, CLD.parMax[2]] };
+const blfU = { ...CYBU, uMap: { value: null }, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() } };
+let blfMesh = null;
+setTimeout(() => { if (BACKDROP !== 'CYBER') return;
+  libLoad('rock_bluffs_1k', e => { const R = cybRng(5150), P = [];   // [bearing, dist, width, height, depth, yaw jitter, layer]
+    for (const b of [.55, -1.6, 2.0, -2.6, -.9, 1.3, -.25, 2.75]) { const n = 2 + (R() < .6), d0 = 224 + R() * 10;   // far groups: mostly on the mist bearings
+      for (let i = 0; i < n; i++) { const k = i ? .55 + R() * .3 : 1; P.push([b + (i ? (i & 1 ? 1 : -1) * (.09 + R() * .1) : (R() - .5) * .05), d0 + (i ? (R() - .3) * 16 : 0), (95 + R() * 60) * k, (40 + R() * 16) * (i ? .62 + R() * .25 : 1), 30 + R() * 22, (R() - .5) * .7, 1]); } }
+    for (const b of [.2, 1.0, 1.85, 2.45, -2.2, -1.25, -.6, 3.05, -2.85]) P.push([b + (R() - .5) * .15, 145 + R() * 20, 55 + R() * 45, 24 + R() * 9, 22 + R() * 14, (R() - .5) * .8, 0]);   // the near low ridges
+    const g = e.geo.clone(), aL = new Float32Array(P.length);
+    const mat = new THREE.ShaderMaterial({ fog: false, side: THREE.DoubleSide, uniforms: { ...blfU, uY0: { value: CYB.y0 }, uH: { value: 70 } },
+      vertexShader: `attribute float aL; uniform vec3 uOff0, uOff1; varying vec3 vN, vW; varying vec2 vU; varying float vL;
+        void main() { vU = uv; vL = aL; vN = normalize(mat3(instanceMatrix) * normal); vec4 w = instanceMatrix * vec4(position, 1.); w.xyz += aL < .5 ? uOff0 : uOff1;
+          vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uT, uY0, uH; varying vec3 vN, vW; varying vec2 vU; varying float vL;
+        void main() { vec3 t = texture2D(uMap, vU).rgb, n = normalize(vN);
+          float lit = .5 + .5 * max(dot(n, normalize(vec3(-.3, .8, -.5))), 0.) + .15 * max(n.y, 0.);
+          float lum = dot(t, vec3(.3, .5, .2));
+          vec3 rock = mix(t, vec3(lum) * vec3(.75, .62, 1.), .35);                                                  // pull his saturated purple toward the backdrop's violet steel
+          vec3 c = rock * lit * mix(mix(vec3(.62, .56, .74), vec3(.8, .55, .66), uEve), vec3(.2, .18, .36), uNight);
+          float cy = smoothstep(.06, .25, t.b - t.r) * smoothstep(.2, .5, t.g);                                     // the cyan cracks
+          float mg = smoothstep(.55, .85, t.r) * smoothstep(.35, .6, t.b) * (1. - cy);                               // the bright magenta crystal faces
+          float pulse = .75 + .25 * sin(uT * .9 + vW.x * .03 + vW.y * .2);
+          c += t * (cy * (.25 + 1.8 * uNight) * pulse + mg * (.08 + .45 * uNight));
+          float h = clamp((vW.y - uY0) / uH, 0., 1.), hz = clamp((vL < .5 ? .1 : .2) + pow(1. - h, 2.) * .6 - h * .1, 0., .9);
+          gl_FragColor = vec4(mix(c, uFog, hz), 1.);
+          #include <colorspace_fragment>
+        }` });
+    const m = new THREE.InstancedMesh(g, mat, P.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+    P.forEach(([b, d, w, h, dp, j, L], i) => { aL[i] = L; const flip = R() < .5 ? Math.PI : 0;
+      q.setFromAxisAngle(Y, b + Math.PI / 2 + j + flip);                                       // long side roughly across the line of sight
+      s.set(w / e.size.x, h / e.size.y, dp / e.size.z); p.set(Math.sin(b) * d, CYB.y0 + h * .5 - 2, Math.cos(b) * d);   // base a little under the backdrop floor
+      m.setMatrixAt(i, M.compose(p, q, s)); });
+    g.setAttribute('aL', new THREE.InstancedBufferAttribute(aL, 1));
+    blfU.uMap.value = e.map; mat.uniforms.uMap = blfU.uMap;
+    m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; scene.add(m); blfMesh = m; }); }, 0);
+function blfTick() { if (!blfMesh) return; blfMesh.visible = BACKDROP === 'CYBER';
+  [blfU.uOff0, blfU.uOff1].forEach((u, i) => { const s = BLF.par[i], cl = BLF.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
+    u.value.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
