@@ -6,27 +6,32 @@
 // all keep working. Each flick plays the NEXT of three attacks, a chain that restarts after SMASH.win s idle:
 //   1 FLYING KICK (flying_kick), 2 JUMP PUNCH (melee_01 from the foot PLANT -- its run-in clipped), 3 FLIP KICK (melee_05).
 // Per attack, in CLIP seconds (measured on her rig, 30 fps: work/fine.mjs): t0 = where it starts (the wind-up cut), hit = the strike pose, a0..a1 =
-// the hit window, end = the recovery cut. Clip time runs at `pre` x up to the strike, freezes `hold` s there (the arcade POSE HOLD), then `post` x.
-// The LUNGE: D m along the stick (or the camera), front-loaded (v = peak x (1 - s^2)), snapped to the nearest enemy inside lock.reach / cone
+// the hit window, end = the recovery cut. Clip time runs at `pre` x up to the strike, freezes `hold` s there (the arcade POSE HOLD), then `post` x
+// -- all scaled by one factor per attack so the move lasts one ROLL (see ROLLREF below).
+// The LUNGE: one roll's travel along the stick (or the camera) on the roll's own speed curve, snapped to the nearest enemy inside lock.reach / cone
 // (then she stops `arrive` short of it). Past a1 the next flick cuts straight in; a flick before that is buffered (one).
 // THE HIT: SMASH.dmg-scale damage, a launch (kb / up m/s), the mesh flash, ~70 ms hit-stop, a camera KICK + shake, a meaty impact layered on the
 // material sound. RETRO FX (shaped, additive, short): a SMEAR ribbon behind every fast limb (white core, cyan / magenta edges, .12 s), and on
 // impact a jagged STARBURST flare (white spikes over a colored back star) + a ring + detached speed lines, animated in stepped 30 fps frames.
-const SMASH = { on: false, win: .6, blend: 40, out: 18, lock: { reach: 4.5, cone: .9 }, arrive: 1.05, vmax: 30, carry: 2.5, hs: .07, finHs: .1,
+const SMASH = { on: false, win: .6, blend: 40, out: 18, lock: { reach: 4.5, cone: .9 }, arrive: 1.05, hs: .07, finHs: .1,
   atk: [
-    { name: 'KICK', clip: 'flying_kick', t0: .22, hit: .45, a0: .28, a1: .64, end: .95, pre: 1.6, post: 1.9, hold: .05, D: 6.5, dmg: 3, kb: 14, up: 6 },
-    { name: 'PUNCH', clip: 'melee_01', t0: .53, hit: 1.36, a0: 1.18, a1: 1.47, end: 1.62, pre: 2.3, post: 1.8, hold: .05, D: 7, dmg: 3, kb: 16, up: 5 },
-    { name: 'FLIP', clip: 'melee_05', t0: .10, hit: .87, a0: .72, a1: 1.0, end: 1.12, pre: 2.1, post: 1.6, hold: .06, D: 6, dmg: 4.5, kb: 20, up: 9 } ] };
+    { name: 'KICK', clip: 'flying_kick', t0: .22, hit: .45, a0: .28, a1: .64, end: .95, pre: 1.6, post: 1.9, hold: .05, dmg: 3, kb: 14, up: 6 },
+    { name: 'PUNCH', clip: 'melee_01', t0: .53, hit: 1.36, a0: 1.18, a1: 1.47, end: 1.62, pre: 2.3, post: 1.8, hold: .05, dmg: 3, kb: 16, up: 5 },
+    { name: 'FLIP', clip: 'melee_05', t0: .10, hit: .87, a0: .72, a1: 1.0, end: 1.12, pre: 2.1, post: 1.6, hold: .06, dmg: 4.5, kb: 20, up: 9 } ] };
 try { SMASH.on = localStorage.getItem('jax.smash') === '1'; } catch (e) {}
-// LUNGE TUNING (his: "make the launch forward a little bit slower -- either slower or not as far, or both"): SMASH LUNGE SPEED scales how fast the lunge
-// covers its ground (the lunge time / speed), SMASH LUNGE DISTANCE scales how far (every attack's D and the lock-on reach she closes). Perf panel
-// PLAYER & MOVES, remembered (jax.smashSpd / jax.smashDist); defaults 80% / 75% of build 383's.
-SMASH.lspd = .8; SMASH.ldist = .75;
-try { const a = parseFloat(localStorage.getItem('jax.smashSpd')), b = parseFloat(localStorage.getItem('jax.smashDist')); if (isFinite(a)) SMASH.lspd = a; if (isFinite(b)) SMASH.ldist = b; } catch (e) {}
-setTimeout(() => { for (const [n, k, lo, hi, key] of [['SMASH LUNGE SPEED', 'lspd', .3, 1.5, 'jax.smashSpd'], ['SMASH LUNGE DISTANCE', 'ldist', .2, 1.5, 'jax.smashDist']]) {
+// THE ROLL IS THE YARDSTICK (his: "the Smash melee attacks are TOO FAST ... the DODGE ROLL plays at a good speed. Match the melee to that speed ... it might
+// also be a good DISTANCE reference"). The left-stick roll, measured headless (work/roll.mjs, 1/60 step, from a stand): ROLLT .5 s, peak 14.3 m/s, 5.26 m
+// inside the roll, 5.82 m by the stop at ~.67 s. Every SMASH attack now moves like one roll: the SAME velocity curve (DODGE.v x max(floor, 1 - t/T),
+// eased in at the roll's rate, then its stop), scaled to cover ROLLREF.D x DISTANCE in ROLLT / SPEED; and its CLIP slows (one uniform factor per attack on
+// its pre / post rates + the pose hold) so the whole move t0 -> end lasts ROLLREF.move / SPEED -- the animation and the travel agree.
+// Perf panel PLAYER & MOVES: SMASH SPEED (1.00 = the roll) and SMASH DISTANCE (1.00 = one roll), remembered (jax.smashSpd2 / jax.smashDist2).
+const ROLLREF = { D: 5.82, move: .6 };
+SMASH.spd = 1; SMASH.dist = 1;
+try { const a = parseFloat(localStorage.getItem('jax.smashSpd2')), b = parseFloat(localStorage.getItem('jax.smashDist2')); if (isFinite(a)) SMASH.spd = a; if (isFinite(b)) SMASH.dist = b; } catch (e) {}
+setTimeout(() => { for (const [n, k, lo, hi, key] of [['SMASH SPEED (x ROLL)', 'spd', .4, 2, 'jax.smashSpd2'], ['SMASH DISTANCE (x ROLL)', 'dist', .2, 2, 'jax.smashDist2']]) {
     const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
     row.innerHTML = `<span style="flex:1;font-size:10px">${n}</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>`;
-    const val = row.querySelector('b'), draw = () => { val.textContent = Math.round(SMASH[k] * 100) + '%'; }; draw();
+    const val = row.querySelector('b'), draw = () => { val.textContent = SMASH[k].toFixed(2); }; draw();
     row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
       SMASH[k] = clamp(Math.round((SMASH[k] + +b.dataset.d * .05) * 20) / 20, lo, hi); try { localStorage.setItem(key, String(SMASH[k])); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
     perfRow('PLAYER & MOVES', row); } }, 0);
@@ -40,11 +45,11 @@ function smashGo(flick, aimNow) {
   const ix = P.smIx !== undefined && clock - (P.smEndT || -9) < SMASH.win ? (P.smIx + 1) % SMASH.atk.length : 0, A = SMASH.atk[ix];
   if (!rec || !rec.full || !rec.full[A.clip]) return false;
   let h = aimNow && P.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z);
-  const L = melLock(h, SMASH.lock.reach, SMASH.lock.cone), DM = A.D * SMASH.ldist; let D = DM, tgt = null;
-  if (L) { h = L.h; D = clamp((L.d - SMASH.arrive) * Math.min(1, SMASH.ldist / .75), 0, DM); let bd = 1e9; for (const T of melTargets()) { const dd = Math.abs(Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z) - L.d); if (dd < bd) { bd = dd; tgt = T.p; } } }
-  const pre = (A.hit - A.t0) / A.pre, T = Math.max(pre + .1, 1.5 * Math.max(D, .5) / SMASH.vmax) / Math.max(.2, SMASH.lspd);
+  const L = melLock(h, SMASH.lock.reach, SMASH.lock.cone), DM = ROLLREF.D * SMASH.dist; let D = DM, tgt = null;
+  if (L) { h = L.h; D = clamp(L.d - SMASH.arrive, 0, DM); let bd = 1e9; for (const T of melTargets()) { const dd = Math.abs(Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z) - L.d); if (dd < bd) { bd = dd; tgt = T.p; } } }
+  const k = Math.max(.2, SMASH.spd), T = ROLLT / k, B = (A.hit - A.t0) / A.pre + (A.end - A.hit) / A.post, hold = A.hold / k, r = B / Math.max(.1, ROLLREF.move / k - hold); /* r: the clip's rate factor so t0 -> end lasts one roll */
   P.mel = { sm: A, ix, clip: A.clip, len: rec.full[A.clip].duration, dur: 1, span0: 0, span: 1, t: 0, tc: A.t0, u: A.t0 / rec.full[A.clip].duration, h, hold: 0, struck: false,
-    D, T, vpk: 1.5 * D / T, tgt, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
+    D, T, k, r, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
   P.smIx = ix; P.smQ = false; P.yaw = h; P.swingT = 9; P.melOut = null; P.aflip = null;
   smashWhoosh(ix, 0); smFx.limbsPrev = null; return true;
 }
@@ -52,8 +57,8 @@ function smashEnd(m, blend) { const P = player; P.mel = null; P.smEndT = clock; 
 function smashTick(m, dt) {
   const P = player, A = m.sm; m.t += dt;
   if (m.hold > 0) m.hold -= dt;
-  else { m.tc += dt * (m.tc < A.hit ? A.pre : A.post);
-    if (!m.struck && m.tc >= A.hit) { m.tc = A.hit; m.hold = A.hold; m.struck = true; smashSwipe(m); if (A.name === 'FLIP') smashWhoosh(m.ix, 1); if (!m.any) smashGlint(); } }
+  else { m.tc += dt * (m.tc < A.hit ? A.pre : A.post) * m.r;
+    if (!m.struck && m.tc >= A.hit) { m.tc = A.hit; m.hold = m.hold0; m.struck = true; smashSwipe(m); if (A.name === 'FLIP') smashWhoosh(m.ix, 1); if (!m.any) smashGlint(); } }
   m.u = m.tc / m.len;
   smearSample(m, dt);
   if (m.tc >= A.a0 && m.tc <= A.a1 + .02) melSweep(m);
@@ -63,8 +68,9 @@ function smashTick(m, dt) {
   if (m.tc >= A.end || P.kd) smashEnd(m, true);
 }
 function smashVel(dt, m) {
-  const P = player; let v = 0; const s = m.t / m.T;
-  if (s < 1) v = m.vpk * (1 - s * s); else v = SMASH.carry * Math.max(0, 1 - (s - 1) * 3);
+  const P = player; /* the ROLL's curve (10: rollT -> target, damped at 30): a fast ease-in, a falling push down to its floor, then the roll's stop */
+  if (m.t < m.T) m.v = damp(m.v, m.vt * Math.max(DODGE.floor, 1 - m.t / m.T), 30 * m.k, dt); else m.v = Math.max(0, m.v - 55 * m.k * dt);
+  let v = m.v;
   if (m.tgt && Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z) < SMASH.arrive) v = Math.min(v, 1); // ...never THROUGH the one she is hitting
   P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
   if (!P.grounded && P.vel.y < -1.5) P.vel.y = -1.5; // in the air the strike HANGS her (the boots catch her: 10 HOVER) -- she drops slowly through it
