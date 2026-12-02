@@ -440,7 +440,7 @@ const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2,
 // puff per airtime (lift m over T s), a short level hold, a gentle sink at `fall` m/s for sinkT s, then the boots quit and normal gravity has her.
 // STRONG: 601's (1.2 m over .4 s, twice per airtime, the .6 s hold, the 1.6 m/s sink until the hover budget runs out). The jetpack is untouched.
 // HOVER LIFT edits the lift of the strength in use (each remembered); HOVER HOLD LEVEL / SINK applies to both.
-const BOOTJ = { mode: 'SUBTLE', SUBTLE: { lift: .5, T: .25, N: 1, hold: .25, fall: 2.5, sinkT: .6 }, STRONG: { lift: 1.2, T: .4, N: 2, hold: .6, fall: 1.6, sinkT: 1e9 } };
+const BOOTJ = { mode: 'SUBTLE', SUBTLE: { lift: .5, T: .25, N: 1, hold: .25, fall: 2.5, sinkT: .8 }, STRONG: { lift: 1.2, T: .4, N: 2, hold: .6, fall: 1.6, sinkT: 1e9 } };
 try { if (localStorage.getItem('jax.bootj') === 'STRONG') BOOTJ.mode = 'STRONG'; const s = parseFloat(localStorage.getItem('jax.hliftS')); if (s >= 0 && s <= 2.5) BOOTJ.SUBTLE.lift = s; } catch (e) {}
 const bj = () => BOOTJ[BOOTJ.mode];
 try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; } catch (e) {}
@@ -479,15 +479,17 @@ function bootTick(P, holdJ, want, dt) {
   if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; P.bht = 0; P.bjSpent = false; P.bgm = 1; return; }
   const B = bj(), on = holdJ && want && !P.bjSpent; let gT = 1;
   if (holdJ && !P.hlWas && (P.hlN || 0) < B.N && B.lift > .01) P.hlArm = true; P.hlWas = holdJ;
-  if (!on) { P.hlArm = false; P.hlT = -1; }
+  if (!on) { P.hlArm = false; P.hlT = -1; if (want && !holdJ) gT = .05; /* (616) the shooting hang (10_update) */ }
   else {
     if (P.hlArm && P.vel.y < 1) { P.hlArm = false; P.hlN = (P.hlN || 0) + 1; P.hlT = 0; P.bht = 0; sfxSet('whoosh', .32, 1.5, 1.7); }
     if (P.hlT >= 0 && P.hlT < B.T) { P.vel.y += liftA0(B.lift, B.T) * Math.sin(Math.PI * P.hlT / B.T) * dt; P.hlT += dt; P.bootKick = Math.max(P.bootKick || 0, .3); }
     else if (P.vel.y <= .3) { P.bht = (P.bht || 0) + dt; const hold = HCATCH.hold === 'LEVEL' ? B.hold : 0;
       if (P.bht < hold) { gT = .04; P.vel.y *= Math.exp(-7 * dt); }
-      else { gT = .18; const vt = -B.fall + (P.bgm ?? 1) * GRAV * MV.fallK / 9; if (P.vel.y < vt) P.vel.y += (vt - P.vel.y) * (1 - Math.exp(-9 * dt)); if (P.bht > hold + B.sinkT) P.bjSpent = true; } }
+      else { gT = .03; P.vel.y += (-B.fall - P.vel.y) * (1 - Math.exp(-8 * dt)); /* (build 616) the sink HOLDS her at -fall m/s (reached in ~.25 s, eased), gravity all but off -- 614's
+        18 % gravity + a drag only below a moving target crept from 0 to ~-2 m/s and quit before it ever read as a hover (his: "not even slowing my fall rate") */
+        if (P.bht > hold + B.sinkT) P.bjSpent = true; } }
   }
-  const g0 = P.bgm ?? 1; P.bgm = gT + (g0 - gT) * Math.exp(-(gT < g0 ? 14 : 4.5) * dt);
+  const g0 = P.bgm ?? 1; P.bgm = gT + (g0 - gT) * Math.exp(-(gT < g0 ? 14 : 3.5) * dt); /* back up over ~.35 s: the die-out */
 }
 
 // ---------------------------------------------------------------- DODGE FX (build 565, his: light 'action' FX on the left-stick dodges -- the side roll, the backflip

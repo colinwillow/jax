@@ -224,7 +224,7 @@ function update(dt) {
     if (holdJ && want && P.aflip) flipFinish(); /* (build 411) a held-jump hover ends any flip -- (build 436) FINISHED forward, never unwound (09 flipFinish) */
     P.hoverOn = want;
     /* (build 614) the shooting hang's cap (not the held jump's boots, 07b bootTick): eased in at HOVER.grip, never a hard vel = -fall */
-    { const vt = -HOVER.fall + GRAV * MV.fallK / 14; /* a drag that exactly holds gravity at -fall */ if (P.hoverK > .02 && P.vel.y < -HOVER.fall && !(holdJ && want)) P.vel.y += (vt - P.vel.y) * P.hoverK * (1 - Math.exp(-14 * dt)); } /* weighted by hoverK (eased in at 9/s) both ways */
+    if (want && !holdJ && P.vel.y < 0) P.vel.y += (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-8 * dt)); /* (build 616) the SHOOTING hang: her gravity eased out (07b bootTick, P.bgm) and her fall drawn to -HOVER.fall -- a rise is never cut; on release gravity eases back in */
     P.hoverHoldT = 0; bootTick(P, holdJ, want, dt); } /* (build 614) the held jump's boots: lift, LEVEL hold, sink, die-out -- all eased (07b bootTick) */
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
