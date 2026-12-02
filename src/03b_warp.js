@@ -440,12 +440,22 @@ function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) {
   else { F.push(p, R * 1.4, 2.5 * pw, -3 * pw, H); F.shock(p, 1.8 * pw, .7, 8, H); }
   delete F.shock; }
 // HER GROUND SLAM (his: called out by name) -- ROBITS slam: str * 4.5, rad min(56, 38 + str * 20); here by her height factor k (0..1, 09 slamImpact), bigger
+// (build 517, his: "when I slam down the grid isn't really warping as much as I wanted, and the melee doesn't really work the grid either... it's mostly
+// the SLAM and the MELEE that should be more affected"): WKM = their strengths (perf panel GRID: SLAM WARP / MELEE WARP, 0..2, jax.wkm). Bullets untouched.
+const WKM = { slam: 1, melee: 1 }; try { Object.assign(WKM, JSON.parse(localStorage.getItem('jax.wkm') || '{}')); } catch (e) {}
+// a MELEE hit: a sharp local punch-in at the hit point, driven along the swing (sm = a SMASH attack, fin = the finisher, lunge = the smash's take-off)
+function warpMelee(p, dir, sm = false, fin = false, lunge = false) { if (WARP.mode === 'OFF' || !wSheet()) return; const K = WKM.melee * WARP.gain; if (K <= 0) return;
+  const pw = (lunge ? 2 : sm ? 6 : 4.5) * (fin ? 1.6 : 1) * K, c = hexRGB(sm ? 0xff5ac8 : 0x6ff7ff);
+  wsBlast(p, pw, 40, c, { rad: (lunge ? 22 : 30) * (fin ? 1.3 : 1), shockMul: .5, rv: (lunge ? 1.5 : 2.4) * (fin ? 1.3 : 1), carry: (lunge ? 2 : 3.5) * (fin ? 1.4 : 1) * Math.min(1.6, K) });
+  if (dir && !lunge) for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(p); if (Math.abs(L.y) > 40 * S.uk || Math.abs(L.x) > S.hw || Math.abs(L.z) > S.hd) continue;
+    const D = _wsV.copy(dir).applyQuaternion(_wsQ.copy(S.group.quaternion).invert()); S.swell(L.x, L.z, D.x, D.z, 26, 9 * K * (fin ? 1.5 : 1), 1.5 * K); }   /* the drive along the swing */
+  if (wAir() && fin) WRINGS.push({ p: p.clone(), t: 0, life: .4, str: .9 * K, v: 9, w: .5 }); }
 function warpSlam(p, k = 0) { if (WARP.mode === 'OFF') return; if (!wSheet()) { warpBlast(p, 2.5 + k * 2, 1 + k, null, 'boom', 1.6); return; } const c = hexRGB(0x6ff7ff);   /* hot cyan: a violet slam vanished into the cube's violet top face */
-  wsBlast(p, 4.5 * (1 + 2 * k) * WARP.gain, 60, c, { rad: Math.min(56, 38 + (1 + 2 * k) * 20) * (1 + k * .6), rv: 2.5 + k, carry: 7 + 3 * k });
-  if (wAir()) WRINGS.push({ p: p.clone(), t: 0, life: .8, str: 2 * (1 + k), v: 12 + 6 * k, w: 1 });
+  const SK = WKM.slam; wsBlast(p, 7.5 * (1 + 2 * k) * SK * WARP.gain, 60, c, { rad: Math.min(64, 40 + (1 + 2 * k) * 20) * (1 + k * .7), rv: (3 + 2 * k) * Math.min(1.5, SK), carry: (11 + 11 * k) * SK });   /* (517) a BIG ground shockwave by height: was 4.5 x, carry 7-10 */
+  if (wAir()) WRINGS.push({ p: p.clone(), t: 0, life: .8, str: 2 * (1 + k) * Math.min(1.5, SK), v: 12 + 6 * k, w: 1 });
   const F = warpF(); if (F) { const col = wcol(0x6ff7ff); F.paint(p, 3 + 2 * k, col, 1, 4); F.shock(p, 3 * (1 + k), 1, 9, 4, 0, col); } }   /* ROBITS: str 1..3 by her height; 22 tore a 4.5 m hole in a cube face */
 // a hard landing (03 groundFx 'land', k .5..1) -- ROBITS landing: 6 x impact, reach 95
-function warpLand(p, k = 1) { if (!wSheet()) return; const q = GF.local ? gfW(p, new THREE.Vector3()) : p; wsBlast(q, 6 * k * WARP.gain, 95, null, { rad: 40 + k * 16, rv: 1.5 + k, carry: 2.5 + 2 * k });
+function warpLand(p, k = 1) { if (!wSheet()) return; const q = GF.local ? gfW(p, new THREE.Vector3()) : p; wsBlast(q, 8 * k * WKM.slam * WARP.gain, 95, null, { rad: 40 + k * 20, rv: 1.8 + 1.4 * k, carry: (3 + 5 * k) * WKM.slam });   /* (517) a hard landing from height rolls out too (SLAM WARP) */
   if (wAir() && k > .7) WRINGS.push({ p: q.clone(), t: 0, life: .45, str: 1.2 * k, v: 9, w: .6 }); }
 function warpSuck(p, R = 4, k = 3) { const F = warpF(); if (F) F.push(p, R, -k, -k); }   // ROBITS suck: an implode (black holes, a pull) -- free for any part to call
 let warpSw = 0;
@@ -494,5 +504,10 @@ setTimeout(() => {
     const sb = document.createElement('button'); sb.textContent = 'SLIDE FX: SOFT (chroma + warp .4)'; const set = o => { Object.assign(SLFX, o); for (const [k, i, lb] of ins) { i.value = SLFX[k]; lb(); } save(); };
     sb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set({ chroma: .4, warp: .4 }); sfxSet('ui', .5, 1.1, 1.2); });
     const rb2 = document.createElement('button'); rb2.textContent = 'SLIDE FX: FULL (all 1)'; rb2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set({ master: 1, warp: 1, chroma: 1, part: 1, ring: 1 }); sfxSet('ui', .5, 1.1, 1.2); });
-    box.append(sb, rb2); if (typeof perfRow === 'function') perfRow('GRID', box); else if (prow0) prow0.appendChild(box); }
-  if (window.JAX) window.JAX.warp = { SLFX, slfx: o => Object.assign(SLFX, o), rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), WARP, WSH, slam: (x, y, z, k) => warpSlam(new THREE.Vector3(x, y, z), k), set: warpSet, board: boardSet, NBOARD, WGF, get WCF() { return WCF; }, hit: (x, y, z) => warpHit(new THREE.Vector3(x, y, z)), blast: (x, y, z, R, pw, fx, snd, launch) => warpBlast(new THREE.Vector3(x, y, z), R, pw, fx, snd, launch), suck: (x, y, z, R, k) => warpSuck(new THREE.Vector3(x, y, z), R, k) }; }, 0);
+    box.append(sb, rb2);
+    { const h = document.createElement('b'); h.style.fontSize = '11px'; h.style.marginTop = '4px'; h.textContent = 'SLAM / MELEE WARP'; box.appendChild(h);
+      for (const [k, n] of [['slam', 'SLAM WARP'], ['melee', 'MELEE WARP']]) { const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px' }); const t = document.createElement('span'), i = document.createElement('input');
+        t.style.minWidth = '118px'; i.type = 'range'; i.min = 0; i.max = 2; i.step = .05; i.value = WKM[k]; i.style.flex = '1'; const lb = () => t.textContent = n + ' ' + (+WKM[k]).toFixed(2); lb();
+        for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation()); i.addEventListener('input', () => { WKM[k] = +i.value; lb(); try { localStorage.setItem('jax.wkm', JSON.stringify(WKM)); } catch (e) {} }); r.append(t, i); box.appendChild(r); } }
+    if (typeof perfRow === 'function') perfRow('GRID', box); else if (prow0) prow0.appendChild(box); }
+  if (window.JAX) window.JAX.warp = { WKM, melee: (x, y, z, dx, dz, sm, fin) => warpMelee(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, 0, dz).normalize(), sm, fin), SLFX, slfx: o => Object.assign(SLFX, o), rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), WARP, WSH, slam: (x, y, z, k) => warpSlam(new THREE.Vector3(x, y, z), k), set: warpSet, board: boardSet, NBOARD, WGF, get WCF() { return WCF; }, hit: (x, y, z) => warpHit(new THREE.Vector3(x, y, z)), blast: (x, y, z, R, pw, fx, snd, launch) => warpBlast(new THREE.Vector3(x, y, z), R, pw, fx, snd, launch), suck: (x, y, z, R, k) => warpSuck(new THREE.Vector3(x, y, z), R, k) }; }, 0);

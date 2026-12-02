@@ -51,7 +51,7 @@ function smashGo(flick, aimNow) {
   P.mel = { sm: A, ix, clip: A.clip, len: rec.full[A.clip].duration, dur: 1, span0: 0, span: 1, t: 0, tc: A.t0, u: A.t0 / rec.full[A.clip].duration, h, hold: 0, struck: false,
     D, T, k, r, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
   P.smIx = ix; P.smQ = false; P.yaw = h; P.swingT = 9; P.melOut = null; P.aflip = null;
-  smashWhoosh(ix, 0); smFx.limbsPrev = null; smashStage(P.mel); return true;
+  smashWhoosh(ix, 0); smFx.limbsPrev = null; smashStage(P.mel); warpMelee(gravPt(P.pos).clone(), null, true, false, true); /* GRID WARP (03b): the lunge's take-off */ return true;
 }
 function smashEnd(m, blend) { const P = player; P.mel = null; P.smEndT = clock; P.melChain = 0; if (blend) P.melOut = { k: SMASH.out, t: .2 }; }
 function smashTick(m, dt) {

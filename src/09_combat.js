@@ -515,6 +515,7 @@ function melSweep(m) {
         touched.add(cl.sid); spawnDebris(x, y, z, push.x * rand(2, 5) + rand(-1.5, 1.5), rand(2, 5), push.z * rand(2, 5) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); } }
     if (cut < (sword ? 6 : m.sm ? 4 : 2)) { const vn = voxMelee(b, sword ? .6 : .45, null, 4); if (vn) { cut += vn; cutRub += vn; at.copy(b); } } } /* (build 252) the blade digs the voxel sandbox (02b) */
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  if (hit || cut) warpMelee(at.clone(), push, !!m.sm, !!m.fin); /* GRID WARP (03b, build 517): the melee punches the grid */
   if ((hit || cut) && m.sm) smashHit(m, at, push, hit, cut, hm, kill, smG);
   else if (hit || cut) {
     const hot = sword ? [0xd8ffff, 0x40e8ff] : [0xffffd0, 0xffa040];
