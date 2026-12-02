@@ -469,7 +469,7 @@ function meleeTick(dt) {
   if (m.u >= 1 || cut || out || P.kd) { P.mel = null; P.melChain = MEL.window; const q = P.melQ; if (q && !P.kd) { P.melQn--; meleeGo(q === 'side' ? { x: 1, y: 0 } : q === 'down' ? { x: 0, y: -1 } : { x: 0, y: 1 }, false); } }
 }
 function meleeVel(dt) {
-  const P = player, m = P.mel; if (m.sm) { smashVel(dt, m); return; } let v = 0;
+  const P = player, m = P.mel; if (m.sm) { smashVel(dt, m); melDrive(m, dt); return; } let v = 0;
   if (m.air) { v = m.v; P.vel.y = -MEL.air.drop; }
   else if (m.win) { // (build 111, his: "they stop her momentum... it needs to carry forward and end on forward momentum")
     const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e);
@@ -483,8 +483,31 @@ function meleeVel(dt) {
     const wl = wish.length(); if (EXIT.on && wl > .2 && (wish.x * Math.sin(m.h) + wish.z * Math.cos(m.h)) / wl > .5 && !(m.lock && m.tgt && Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z) < MEL.arrive))
       v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, RUN)) * Math.min(1, wl)); }
   if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
-  P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h;
+  P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h; melDrive(m, dt);
 }
+// MELEE SMASHES BLOCKS (build 641, his: "the MELEE should basically be similar to the swipe-down-on-the-right-stick SLIDE, in that it just absolutely
+// DEMOLISHES through stuff"): the slide's carve (blockCarve) on every melee -- the SMASH chain (its lunge + each of the 3 hits) and the plain / air melee.
+//  * THE DRIVE: while a strike carries her forward (> MSB.drive.minV m/s), every frame the box ahead of her body (her whole height x her width x the step
+//    ahead, growing with her speed) breaks: walls never stop a lunge. Each block costs SLT.loss of this strike's speed (to MSB.lossMax), applied to the
+//    velocity the strike set THIS frame (never compounding).
+//  * THE BITE: each attack, at its first hit frame, breaks the blocks in its reach in front of her (MSB.bite: a finisher reaches further and wider, and kicks harder).
+// The slide's per-block effects (debris, loot, collapse, regrowth, crunch, the front warp) and its 'tn' online sync; STATIC boxes still stop her.
+// MELEE SMASHES BLOCKS ON / OFF on the perf panel (PLAYER & MOVES), remembered (jax.melsmash); OFF = the old sweep that knocks out a few blocks.
+const MSB = { on: true, lossMax: .35, drive: { from: .25, ahead: .9, minV: 2, w: [-.45, -.15, .15, .45], h: 1.75 },
+  bite: { reach: 1.5, fin: 2.4, w: [-.5, -.25, 0, .25, .5], finW: [-.85, -.55, -.25, 0, .25, .55, .85], h: 1.75 }, st: {} };
+try { if (localStorage.getItem('jax.melsmash') === '0') MSB.on = false; } catch (e) {}
+const _mbU = new THREE.Vector3(), _mbR = new THREE.Vector3();
+function melFrame(m) { const P = player, pw = gravPt(P.pos).clone(), dir = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))).normalize(), up = (GF.kind === 'flat' ? _mbU.set(0, 1, 0) : gravUp(pw, _mbU)).clone();
+  return { pw, dir, up, right: _mbR.crossVectors(dir, up).normalize().clone() }; }
+function melDrive(m, dt) { if (!MSB.on || !m) return; const P = player, spd = Math.hypot(P.vel.x, P.vel.z); if (spd < MSB.drive.minV) return;
+  const F = melFrame(m), D = MSB.drive, broke = blockCarve(F.pw, F.dir, F.up, F.right, D.from, D.ahead + spd * dt * 1.5, D.w, D.h, dt, MSB.st);
+  if (broke) m.bloss = Math.min(MSB.lossMax, (m.bloss || 0) + broke * SLT.loss);
+  if (m.bloss) { P.vel.x *= 1 - m.bloss; P.vel.z *= 1 - m.bloss; } } /* on the velocity the strike just set this frame: a fixed fraction, not a running scrub */
+function melBite(m) { if (!MSB.on) return; const F = melFrame(m), B = MSB.bite, fin = !!m.fin;
+  blockCarve(F.pw, F.dir, F.up, F.right, .3, fin ? B.fin : B.reach, fin ? B.finW : B.w, B.h, 1, MSB.st, fin ? 1.4 : 1); }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); row.appendChild(b);
+  const lbl = () => b.textContent = 'MELEE SMASHES BLOCKS ' + (MSB.on ? 'ON (drives through walls)' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MSB.on = !MSB.on; try { localStorage.setItem('jax.melsmash', MSB.on ? '1' : '0'); } catch (er) {} lbl(); }); }, 0);
 // THE HIT: the blade (tip + middle) or her hands / feet sweep as segments since last frame
 const _mp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 function melPoints() { const rec = RECS[charId], out = [];
@@ -495,6 +518,7 @@ function melPoints() { const rec = RECS[charId], out = [];
   return out; }
 function segDist(p, a, b) { const ab = _t.copy(b).sub(a), l2 = ab.lengthSq(), t = l2 > 1e-8 ? clamp(_k.copy(p).sub(a).dot(ab) / l2, 0, 1) : 0; return _cc.copy(a).addScaledVector(ab, t).distanceTo(p); }
 function melSweep(m) {
+  if (!m.bit) { m.bit = true; melBite(m); } /* (build 641) the strike's bite: once per attack, at its first hit frame */
   const P = player; model.updateMatrixWorld(true); const pts = melPoints(), last = m.last || pts; m.last = pts.map(v => v.clone());
   const sword = MEL.style === 'SWORD' && !m.sm, smG = [], push = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))); // (build 230) her bones are world points: the push too
   let hit = 0, cut = 0, hm = null, kill = false, cutMetal = 0, cutRub = 0; const touched = new Set(), at = new THREE.Vector3();
@@ -1591,6 +1615,23 @@ function slideSpike(at, up, out, dir, h) { const pk = typeof slK === 'function' 
   const ax = up.clone().multiplyScalar(Math.cos(rand(.45, .85))).addScaledVector(out, rand(.5, .8)).addScaledVector(dir, -rand(.05, .3)).normalize();
   SLT.spk.push({ p: at.clone(), ax, out: out.clone(), q: new THREE.Quaternion().setFromUnitVectors(_sA.set(0, 1, 0), ax).multiply(new THREE.Quaternion().setFromAxisAngle(_sA.set(0, 1, 0), rand(0, 6.28))),
     h: h * rand(.7, 1.15), w: rand(.16, .26), t: 0, life: SLT.life * rand(.85, 1.2) }); }
+// THE BLOCK CARVE (build 617 for the slide; build 641 shared with the MELEE): every block in a box ahead of her breaks -- `from`..`reach` m along dir,
+// at each offset in `ws` (m along right), from .15 m up to `h` m (her whole collision height 1.7 in 07, or a strike's bite). Each break takes the block
+// path (bulletHit: debris, loot, the collapse of what it held up, regrowth); props + the voxel world too; the carved cells go online as one 'tn' event
+// (11 netTunnel). The feel: the material crunch, a shake, a plasma warp kick at the front (every st.frontEvery s while breaking). STATIC boxes are not
+// touched (they still stop her). Returns the number broken.
+function blockCarve(pw, dir, up, right, from, reach, ws, h0, dt, st, big = 1) {
+  let broke = 0, mat = null; const gone = [];
+  for (let f = from; f <= reach + 1e-6; f += CELL * .7) for (const sx of ws) for (let h = .15; h <= h0 + 1e-6; h += CELL * .8) {
+    _sP.copy(pw).addScaledVector(dir, f).addScaledVector(right, sx).addScaledVector(up, h);
+    const ci = Math.floor(_sP.x / CELL), cj = Math.floor(_sP.y / CELL), ck = Math.floor(_sP.z / CELL);
+    if (cells.get(key(ci, cj, ck))) { const r = bulletHit(_sP, dir, 3); if (r) { broke++; gone.push(ci, cj, ck); if (!mat) mat = r; if (broke < 4) impactFx(_sP.clone(), dir.clone(), r); } } }
+  for (let f = Math.max(.6, from); f <= reach + .2; f += .5) for (const hh of [.35, .9, 1.45]) { if (hh > h0 + .2) continue; _sP.copy(pw).addScaledVector(dir, f).addScaledVector(up, hh); const R = typeof propAt === 'function' && propAt(_sP, .1); if (R && R.alive) { hurtProp(R, 6, dir.clone().multiplyScalar(2)); impactFx(_sP.clone(), dir.clone(), 'block_wood'); broke++; } }
+  if (typeof voxCarve === 'function' && typeof VOX !== 'undefined' && VOX && VOX.on) for (const hh of [.6, 1.3]) if (hh < h0 + .3) broke += voxCarve(_sP.copy(pw).addScaledVector(dir, (from + reach) / 2).addScaledVector(up, hh), .8 * big, dir.clone(), 24) ? 1 : 0;
+  if (gone.length && typeof netTunnel === 'function') netTunnel(gone);
+  if (broke) { shake = Math.max(shake, .22 * slK('master') * big); if (SLSND.on) { const m = String(mat || 'block_rock').replace('block_', ''); sfxImpact(m === 'metal' ? 'metal' : m === 'wood' ? 'wood' : 'stone', broke >= 4); } else sfxSet('crash', .5, .9, 1.1); /* (build 388) the material smash (throttled in 06) */
+    st.front = (st.front || 0) - dt; if (st.front <= 0 && typeof warpBlast === 'function') { st.front = SLT.frontEvery; WARP.slide = true; warpBlast(_sP.copy(pw).addScaledVector(dir, Math.min(reach, 1)).addScaledVector(up, .8), 1.4 * big, .6 * big, 'plasma', '', 1); WARP.slide = false; } }
+  return broke; }
 function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits + the FX, in the world */
   const pw = gravPt(P.pos).clone(), dir = gravDir(P.slideDir.clone()).normalize(), up = (GF.kind === 'flat' ? _sU.set(0, 1, 0) : gravUp(pw, _sU)).clone();
   if (!SLT.on) { for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - pw.x, G.pos.z - pw.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, dir.clone()); G.vel.y = 6; } return; }
@@ -1607,17 +1648,8 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
      reach grows with her speed, so a long frame can't skip a layer). Blocks never stop her: each one costs SLT.loss of the slide's speed (to SLT.lossMax),
      so it crunches heavy but punches through as many layers as the slide lasts. Each break: the block path (bulletHit: debris, loot, the collapse of what
      it held up, regrowth), a crunch, a warp kick at the front; online the carved cells go out as one 'tn' event. STATIC boxes (cover, parkour) still stop her. */
-  const T = SLT.tunnel, spd = Math.hypot(P.vel.x, P.vel.z), reach = T.to + spd * dt * 1.5; let broke = 0, slMat = null; const gone = [];
-  for (let f = T.from; f <= reach + 1e-6; f += CELL * .7) for (const sx of T.w) for (let h = .15; h <= T.h + 1e-6; h += CELL * .8) {
-    _sP.copy(pw).addScaledVector(dir, f).addScaledVector(right, sx).addScaledVector(up, h);
-    const ci = Math.floor(_sP.x / CELL), cj = Math.floor(_sP.y / CELL), ck = Math.floor(_sP.z / CELL);
-    if (cells.get(key(ci, cj, ck))) { const r = bulletHit(_sP, dir, 3); if (r) { broke++; gone.push(ci, cj, ck); if (!slMat) slMat = r; if (broke < 4) impactFx(_sP.clone(), dir.clone(), r); } } }
-  for (const f of [.6, 1.1]) for (const h of [.35, .9, 1.45]) { _sP.copy(pw).addScaledVector(dir, f).addScaledVector(up, h); const R = typeof propAt === 'function' && propAt(_sP, .1); if (R && R.alive) { hurtProp(R, 6, dir.clone().multiplyScalar(2)); impactFx(_sP.clone(), dir.clone(), 'block_wood'); broke++; } }
-  if (typeof voxCarve === 'function' && typeof VOX !== 'undefined' && VOX && VOX.on) for (const h of [.6, 1.3]) broke += voxCarve(_sP.copy(pw).addScaledVector(dir, .9).addScaledVector(up, h), .8, dir.clone(), 24) ? 1 : 0;
-  if (gone.length && typeof netTunnel === 'function') netTunnel(gone);
-  if (broke) { P.slideLoss = Math.min(SLT.lossMax, (P.slideLoss || 0) + broke * SLT.loss); /* (10 reads it: the slide's target speed) -- never a per-frame velocity scrub */
-    shake = Math.max(shake, .22 * slK('master')); if (SLSND.on) { const m = String(slMat || 'block_rock').replace('block_', ''); sfxImpact(m === 'metal' ? 'metal' : m === 'wood' ? 'wood' : 'stone', broke >= 4); } else sfxSet('crash', .5, .9, 1.1); /* (build 388) NEW: the material smash (throttled in 06) */
-    SLT.front = (SLT.front || 0) - dt; if (SLT.front <= 0 && typeof warpBlast === 'function') { SLT.front = SLT.frontEvery; WARP.slide = true; warpBlast(_sP.copy(pw).addScaledVector(dir, 1).addScaledVector(up, .8), 1.4, .6, 'plasma', '', 1); WARP.slide = false; } }
+  const T = SLT.tunnel, broke = blockCarve(pw, dir, up, right, T.from, T.to + Math.hypot(P.vel.x, P.vel.z) * dt * 1.5, T.w, T.h, dt, SLT);
+  if (broke) P.slideLoss = Math.min(SLT.lossMax, (P.slideLoss || 0) + broke * SLT.loss); /* (10 reads it: the slide's target speed) -- never a per-frame velocity scrub */
   /* THE CRYSTALS: pairs at her feet, leaning out; ground chunks at her heel */
   SLT.acc += dt; while (SLT.acc >= SLT.every) { SLT.acc -= SLT.every; const h = (.55 + .65 * k) * rand(.8, 1.1);
     for (const sg of [-1, 1]) { const o = right.clone().multiplyScalar(sg); slideSpike(_sP.copy(pw).addScaledVector(o, rand(.28, .42)).addScaledVector(dir, rand(-.15, .2)).addScaledVector(up, -.05), up, o, dir, h); } }
@@ -1728,6 +1760,6 @@ function headHeading(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.s
     const d = clamp(P.aimWant * AIMUP.head - hp, 0, .7) * k; if (d > .01) { _stQ.setFromAxisAngle(_stU.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)), d); stabRot(rc.neckB, _stQ); } }
   if (AIMLIM.on) neckLimit(rc, 1); }
 /* (build 617, debug) a solid test wall of painted blocks for the slide tunnel: SLIDEDBG.wall(x, z, dx, dz, depth, halfWidth, rows) -- the face starts 2 m along (dx, dz) */
-window.SLIDEDBG = { SLT, wall(x, z, dx, dz, depth = 6, hw = 3, rows = 6) { const sid = nextSid++, i0 = Math.floor(x / CELL), k0 = Math.floor(z / CELL);
+window.SLIDEDBG = { SLT, MSB, SMAS: () => SMAS, smash: h => { player.smHnext = h; return smashGo(null, false); }, wall(x, z, dx, dz, depth = 6, hw = 3, rows = 6) { const sid = nextSid++, i0 = Math.floor(x / CELL), k0 = Math.floor(z / CELL);
   for (let s = 4; s < 4 + depth; s++) for (let t = -hw; t <= hw; t++) for (let j = 0; j < rows; j++) { const i = i0 + dx * s + dz * t, k = k0 + dz * s + dx * t; if (!cells.has(key(i, j, k))) addCell(i, j, k, FAMCOL.pj0, sid, 'pj0'); }
   cellsDirty(); return sid; } };
