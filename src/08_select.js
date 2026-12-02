@@ -391,3 +391,21 @@ function selGround() { if (!model || !selecting) return; const id = charId; let 
     m.rotation.x = -Math.PI / 2; m.position.y = .006; m.renderOrder = 2; selRoot.add(m); }
   SELG.y = SELG.y == null ? want : SELG.y + (want - SELG.y) * .35; model.position.y = isFinite(SELG.y) ? SELG.y : y0; SELG.last = { id, lift: +want.toFixed(3), k: +SELG.k[id].toFixed(3) }; }
 window.SELG = SELG; // (debug: the last lift per hero)
+
+// ---------------------------------------------------------------- THE TOP HUD STACK (build 429, his: "the UI in the upper middle and upper right is overlapping ... nothing
+// should be overlapping with the bars"). One slot each: top-left = BUILD, top-right = MENU / REBUILD, and ONE centred stack for the rest -- the HEALTH
+// bar, then POWER + VOLTS on one line, then a ZONE row (cube switches, the combo, later the match score / timers), never on the bars. Portrait: the stack
+// sits under the BUILD / MENU row (a phone is too narrow for both on one line); wide: between them. The time-of-day pill leaves the play HUD
+// (OPTIONS > TIME has it). Each part keeps its own show / hide / kick code: it is re-parented into the stack, in a holder that cancels its
+// translateX(-50%) so its own scale kicks still work.
+const HUDT = { el: null, line: null, zone: null };
+function hudHold(elm, parent) { if (!elm) return; if (elm.parentNode && elm.parentNode.dataset && elm.parentNode.dataset.hw) { if (elm.parentNode.parentNode !== parent) parent.appendChild(elm.parentNode); return; }
+  const w = document.createElement('div'); w.dataset.hw = '1'; w.style.cssText = 'transform:translateX(50%);display:flex;justify-content:flex-start';
+  elm.style.position = 'relative'; elm.style.left = '0'; elm.style.top = '0'; elm.style.right = 'auto'; elm.style.bottom = 'auto'; elm.style.margin = '0';
+  parent.appendChild(w); w.appendChild(elm); }
+function hudLayout() { if (!HUDT.el) { const d = t => Object.assign(document.createElement('div'), { id: t });
+    HUDT.el = d('hudtop'); HUDT.line = d('hudline'); HUDT.zone = d('hudzone'); document.body.appendChild(HUDT.el); }
+  const E = HUDT.el; hudHold(hpEl, E); if (HUDT.line.parentNode !== E) E.appendChild(HUDT.line); hudHold(powEl, HUDT.line); hudHold(voltsEl, HUDT.line);
+  if (HUDT.zone.parentNode !== E) E.appendChild(HUDT.zone); hudHold(comboEl, HUDT.zone); if (typeof CZ !== 'undefined' && CZ.count) hudHold(CZ.count, HUDT.zone);
+  E.style.display = selecting ? 'none' : 'flex'; }
+(function hudLoop() { requestAnimationFrame(hudLoop); try { hudLayout(); } catch (e) {} })();
