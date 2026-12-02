@@ -16,10 +16,11 @@ function painted(name, rx = 1, ry = rx) { const t = texL.load('./textures/' + na
 const GPAINT = { on: true, scale: { plate: 8, cem: 6, turf: 3.5, dirt: 5 } }; try { GPAINT.on = localStorage.getItem('jax.gpaint') !== '0'; } catch (e) {}
 const GTEX = { plate: painted('ground/plating'), cem: painted('ground/concrete'), turf: painted('ground/turf'), dirt: painted('ground/dirt') };
 const GLOT = { N: 16, data: new Uint8Array(16 * 16 * 4) };
-GLOT.tex = new THREE.DataTexture(GLOT.data, GLOT.N, GLOT.N); GLOT.tex.magFilter = GLOT.tex.minFilter = THREE.NearestFilter; GLOT.tex.needsUpdate = true;
+/* (build 486) no texture of its own any more: glotSet copies it into GMAC's 16 extra rows (one texture unit freed on the ground -- iOS allows 16) */
 const GLOTK = { asphalt: 1, paving: 2, sand: 3, dirt: 3, moss: 4 };
 function glotSet(cx, cz, kind, hx = 0, hz = 0, seed = 0) { const N = GLOT.N, i = (((cx % N) + N) % N + (((cz % N) + N) % N) * N) * 4;
-  GLOT.data[i] = kind; GLOT.data[i + 1] = Math.round(clamp(hx / 16, 0, 1) * 255); GLOT.data[i + 2] = Math.round(clamp(hz / 16, 0, 1) * 255); GLOT.data[i + 3] = seed; GLOT.tex.needsUpdate = true; }
+  GLOT.data[i] = kind; GLOT.data[i + 1] = Math.round(clamp(hx / 16, 0, 1) * 255); GLOT.data[i + 2] = Math.round(clamp(hz / 16, 0, 1) * 255); GLOT.data[i + 3] = seed;
+  if (GMAC.tex) { const ci = ((cx % N) + N) % N, cj = ((cz % N) + N) % N, o = ((GMAC.N + cj) * GMAC.N + ci) * 4; for (let k = 0; k < 4; k++) GMAC.d[o + k] = GLOT.data[i + k]; GMAC.tex.needsUpdate = true; } }
 // GROUND VARIETY (build 425, his: "can we add VARIATION? plots of dirt or cement, variations in pattern / colour... MARBLING... more grey dirt / dust...
 // the SCATTER, the IRREGULAR PATHS"): the big-scale fields are BAKED once into GMAC, a 256 x 256 tileable map over 512 m (2 m a texel; linear
 // filtering keeps every contour smooth), so the shader pays ONE extra read for all of them instead of a dozen noise calls:
@@ -27,7 +28,7 @@ function glotSet(cx, cz, kind, hx = 0, hz = 0, seed = 0) { const N = GLOT.N, i =
 //   contour winds through the world as packed-dirt / worn-concrete paths), B = the MARBLE field (domain-warped, banded in the shader), A = dust / damp.
 // The scatter (rubble, scrap, tufts, crystals) reads the same fields in JS (gmac), so it clusters on paths, patch edges and dust.
 const GMAC = { N: 256, M: 512, d: null };
-{ const N = GMAC.N, d = GMAC.d = new Uint8Array(N * N * 4);
+{ const N = GMAC.N, d = GMAC.d = new Uint8Array(N * (N + 16) * 4);   /* (build 486) + 16 rows: the GLOT lot map, read with texelFetch */
   const hh = (i, j, s) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
   const pn = (x, y, P, s) => { const i = Math.floor(x), j = Math.floor(y); let fx = x - i, fy = y - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);   /* periodic value noise: lattice P per tile */
     const m = k => ((k % P) + P) % P, a = hh(m(i), m(j), s), b = hh(m(i + 1), m(j), s), c = hh(m(i), m(j + 1), s), e = hh(m(i + 1), m(j + 1), s);
@@ -40,19 +41,19 @@ const GMAC = { N: 256, M: 512, d: null };
     const a = fb(u, v, 24, 53, 3);
     const st = x => Math.max(0, Math.min(255, Math.round((.5 + (x - .5) * 1.9) * 255)));   /* contrast-stretched (fbm bunches round .5) */
     d[o] = st(r); d[o + 1] = Math.round(g * 255); d[o + 2] = Math.round(b * 255); d[o + 3] = st(a); } }
-GMAC.tex = new THREE.DataTexture(GMAC.d, GMAC.N, GMAC.N); GMAC.tex.wrapS = GMAC.tex.wrapT = THREE.RepeatWrapping; GMAC.tex.magFilter = GMAC.tex.minFilter = THREE.LinearFilter; GMAC.tex.needsUpdate = true;
+GMAC.tex = new THREE.DataTexture(GMAC.d, GMAC.N, GMAC.N + 16); GMAC.tex.wrapS = THREE.RepeatWrapping; GMAC.tex.wrapT = THREE.ClampToEdgeWrapping; GMAC.tex.magFilter = GMAC.tex.minFilter = THREE.LinearFilter; GMAC.tex.needsUpdate = true;
 function gmac(x, z, c) { const N = GMAC.N, fx = ((x / GMAC.M * N - .5) % N + N) % N, fz = ((z / GMAC.M * N - .5) % N + N) % N, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;   /* the same bilinear read as the shader */
   const at = (a, b) => GMAC.d[(((b % N) * N) + (a % N)) * 4 + c] / 255; return (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - tz) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * tz; }
 const GVAR = { on: true }; try { GVAR.on = localStorage.getItem('jax.gvar') !== '0'; } catch (e) {}
-const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGLot: { value: GLOT.tex }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt }, uGM: { value: GMAC.tex }, uGV: { value: GVAR.on ? 1 : 0 } };
+const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt }, uGM: { value: GMAC.tex }, uGV: { value: GVAR.on ? 1 : 0 } };
 const GROUNDFS = `
   vec3 gGlow = vec3(0.);
   { vec2 p = vGW, dpx = dFdx(p), dpy = dFdy(p);
     float nA = gNoise(p * .11) * .65 + gNoise(p * .37 + 7.3) * .35, nB = gNoise(p * .05 + 3.1);
-    vec4 M = texture2D(uGM, p / 512.); float fray = gNoise(mat2(.8, -.6, .6, .8) * p * 1.1) * .6 + gNoise(mat2(.6, .8, -.8, .6) * p * 2.7 + 5.) * .4 - .5, fv = uGV * uGOn;   /* GMAC: the baked big-scale fields; fray: the fine ragged edge */
+    vec4 M = texture2D(uGM, vec2(p.x / 512., clamp(fract(p.y / 512.) * 256., .5, 255.5) / 272.));   /* (build 486) rows 0..255 = the fields (v wraps by hand: the last 16 rows are the lot map) */ float fray = gNoise(mat2(.8, -.6, .6, .8) * p * 1.1) * .6 + gNoise(mat2(.6, .8, -.8, .6) * p * 2.7 + 5.) * .4 - .5, fv = uGV * uGOn;   /* GMAC: the baked big-scale fields; fray: the fine ragged edge */
     float wD = smoothstep(.56, .68, nA) * (1. - smoothstep(.0, .15, nB - .7)), wC = 0., wP = 0., outl = 0., open = 1., pathK = 0., scuff = 0., dec = 0.; vec3 decC = vec3(0.);
     if (uGOn > .5) {
-      vec2 cc = floor(p / 32. + .5), lc = p - cc * 32.; vec4 lot = texture2D(uGLot, (mod(cc, 16.) + .5) / 16.); float kind = floor(lot.r * 255. + .5);
+      vec2 cc = floor(p / 32. + .5), lc = p - cc * 32.; vec4 lot = texelFetch(uGM, ivec2(int(mod(cc.x, 16.)), 256 + int(mod(cc.y, 16.))), 0);   /* the lot map lives in GMAC's last 16 rows (build 486) */ float kind = floor(lot.r * 255. + .5);
       if (kind < .5) {   /* HOME: pads on an 8 m grid */
         vec2 cel = floor(p / 8.), q = p - cel * 8. - 4.; float h = gHash(cel), hs = gHash(cel + 17.3);
         vec2 hx = h < .2 ? vec2(2.5 + floor(hs * 2.) * .5, 2.5 + floor(fract(hs * 7.) * 2.) * .5) : h < .3 ? vec2(2.) : vec2(-1.);
@@ -112,7 +113,7 @@ const GROUNDFS = `
 `;const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: GTEX.turf, roughness: .92, metalness: .05 }));
 ground.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, GU); sh.uniforms.uGT = GLOWU.uGT;
   sh.vertexShader = 'varying vec2 vGW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.)).xz;');
-  sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT, uGV; uniform sampler2D uGLot, uGP, uGC, uGD, uGM;
+  sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT, uGV; uniform sampler2D uGP, uGC, uGD, uGM;
 float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gHash(i), gHash(i + vec2(1., 0.)), f.x), mix(gHash(i + vec2(0., 1.)), gHash(i + 1.), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
