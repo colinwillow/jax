@@ -172,7 +172,47 @@ const CHARS = [
   // bake's rest alignment put every clip's arms ~40 deg off), the shared clip set + stances baked on, weapon joints derived (no authored ones; the
   // STANDARD GRIP places the guns from her palm anyway). hue: her own HERO HUE band (the yellow-orange armour, not her brown skin)
   { id: 'cyber4', name: 'YELLOW', file: './models/characters/cybergirl4.glb?v=' + BUILD, poses: './models/characters/cybergirl4_poses.glb?v=' + BUILD, ownIdle: true, hue: 'yellow', kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (build 628) ROBOTHEAD GUY (his TRIPO model, already on a MIXAMO skeleton in a T: every bone's rest = CYANIDE's, measured -- only the size
+  // differs, 1 m tall at a 0.01 armature). No baked clips in his file: CYANIDE's whole set (+ her stance poses) is RETARGETED onto him at load
+  // (retargetClips: rest-delta per bone, the hips' path scaled to his legs), sized so his head bone sits at hers (1.517 m), weapon joints
+  // derived from her hold (weaponJoints). clipsFrom: the hero whose clips he wears.
+  { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
+// RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
+// the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
+// per-key map: Lt = (Rtp^-1 * Rsp) * Ls * (Rs^-1 * Rt) (p = parent). No per-frame sampling. Only rotations carry over (the source's bone
+// translations / scales are HER proportions); the hips' path is scaled by the ratio of the two rest hip offsets, so the feet keep their stride.
+function retargetClips(srcScene, anims, tgtScene) {
+  const restW = sc => { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), m = new Map(); sc.traverse(o => { if (o.isBone || /^root$/.test(o.name)) m.set(o.name, { o, w: qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())) }); }); return m; };
+  const S = restW(srcScene), T = restW(tgtScene), map = new Map(), id = new THREE.Quaternion();
+  for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
+    const tp = T.get(t.o.parent && t.o.parent.name), sp = S.get(s.o.parent && s.o.parent.name);
+    const A = tp && sp ? tp.w.clone().invert().multiply(sp.w) : id.clone(), B = s.w.clone().invert().multiply(t.w);
+    map.set(n, { A, B, k: n.endsWith('Hips') ? t.o.position.length() / Math.max(1e-6, s.o.position.length()) : 0 }); }
+  const q = new THREE.Quaternion();
+  return anims.map(c => { const tracks = [];
+    for (const tr of c.tracks) { const i = tr.name.lastIndexOf('.'), bn = tr.name.slice(0, i), prop = tr.name.slice(i + 1), M = map.get(bn); if (!M) continue;
+      if (prop === 'quaternion') { const v = new Float32Array(tr.values.length);
+        for (let j = 0; j < v.length; j += 4) { q.fromArray(tr.values, j); q.premultiply(M.A).multiply(M.B).normalize().toArray(v, j); }
+        tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, tr.times.slice(), v)); }
+      else if (prop === 'position' && M.k) tracks.push(new THREE.VectorKeyframeTrack(tr.name, tr.times.slice(), tr.values.map(x => x * M.k))); }
+    return new THREE.AnimationClip(c.name, c.duration, tracks); });
+}
+// his weapon joints for a rig that has none: the source hero's weapon_root_* (+ tips) copied onto the same hands -- the hands' rests match, so the
+// local rotation is hers; the offset scales with the forearm length (and the hand bone's own world scale)
+function weaponJoints(srcScene, tgtScene) {
+  srcScene.updateMatrixWorld(true); tgtScene.updateMatrixWorld(true);
+  const find = (sc, re) => { let r = null; sc.traverse(o => { if (!r && re.test(o.name)) r = o; }); return r; };
+  const len = (sc, s) => { const a = find(sc, new RegExp(s + 'ForeArm$')), h = find(sc, new RegExp(s + 'Hand$')); return a && h ? a.getWorldPosition(new THREE.Vector3()).distanceTo(h.getWorldPosition(new THREE.Vector3())) : 0; };
+  for (const [side, w] of [['Right', 'weapon_root_right'], ['Left', 'weapon_root_left']]) {
+    const sw = find(srcScene, new RegExp(w + '$')), sh = find(srcScene, new RegExp('mixamorig_?' + side + 'Hand$')), th = find(tgtScene, new RegExp('mixamorig_?' + side + 'Hand$'));
+    if (!sw || !sh || !th || find(tgtScene, new RegExp(w + '$'))) continue;
+    const k = (len(tgtScene, side) / Math.max(1e-6, len(srcScene, side))) * sh.getWorldScale(new THREE.Vector3()).x / th.getWorldScale(new THREE.Vector3()).x;
+    const cp = (s, parent) => { const b = new THREE.Bone(); b.name = s.name; b.quaternion.copy(s.quaternion); b.position.copy(s.position).multiplyScalar(parent === th ? k : 1); parent.add(b);
+      for (const c of s.children) if (c.isBone || /weapon/.test(c.name)) cp(c, b); return b; };
+    cp(sw, th); }
+}
+const LOADP = {}; // one load per hero: the select screen's first pick, the background loads and a hero that borrows another's clips share it
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
 // the katana clips are retargeted from a right-handed swordswoman; each is MIRRORED once at load. Per frame (30 fps) the clip is played on a
@@ -207,7 +247,7 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
 // 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
 // the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
-const TEXCAP = { max: 1024, keep: /models\/(jax|gillie|cybergirl)/, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
+const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
 function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
   if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
   if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
@@ -357,8 +397,20 @@ function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMesh
           totalEmissiveRadiance += c * m * uHGK[i].w * pul * uHGNight; } }`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hglow' + n; }; m.needsUpdate = true; }
 function loadChar(def) {
+  if (LOADP[def.id]) return LOADP[def.id];
+  const src = def.clipsFrom && CHARS.find(c => c.id === def.clipsFrom);
+  const p = LOADP[def.id] = (src ? loadChar(src) : Promise.resolve(null)).then(srcRec => loadChar1(def, srcRec)); p.catch(() => { delete LOADP[def.id]; }); return p;
+}
+function loadChar1(def, srcRec) {
   return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
+    if (srcRec) { // (build 628) a hero wearing another's clips: sized to her head height, then her clips retargeted, her weapon joints derived
+      if (def.headY) { let h = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; });
+        const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
+        if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
+      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene);
+      weaponJoints(srcRec.srcScene, gltf.scene); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
+    if (CHARS.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
     rec.scene.traverse(o => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.userData.shKeep = 1; }
       if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
@@ -460,7 +512,7 @@ function loadChar(def) {
     if (!def.poses) { done(); return; }
     gltfLoader.load(def.poses, pg => {
       for (const c of pg.animations) {
-        c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name));
+        c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name) && !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.')))); /* (build 628) only bones this rig has (ROBOTHEAD wears her poses: no ribbons) */
         const half = (keep, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
         const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
         for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }
