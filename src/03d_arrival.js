@@ -10,7 +10,8 @@
 // ring_platform.glb (ROBITS' walkable annulus, no clip) is on the switch too: perf panel LOOK, ARRIVAL PIECE PLATFORM / RING / OFF (jax.arrival).
 // 2 draws (fill + wire), no textures.
 const ARR = { look: 'CYANIDE', looks: ['CYANIDE', 'DARK', 'ROBITS'], mode: 'PLATFORM', modes: ['PLATFORM', 'RING', 'OFF'], files: { PLATFORM: 'platform_02', RING: 'ring_platform' }, W: { PLATFORM: 30, RING: 26 },
-  warpR: 3.4, warpK: 260, warpS: 14, warpD: 4.2, up: 5, back: 66, side: -5, cell: .75, hz: 15, K: 30, damp: 4, amp: .9, cur: null, loading: null, hf: null, ms: 0 };
+  wk: .45, warpR: 3.4, warpK: 260, warpS: 18, warpD: 6, up: 5, back: 66, side: -5, cell: .75, hz: 15, K: 36, damp: 6, amp: .55,   /* (589, his: "the grid deforming on it is way too much") ~45% of 588 (ARR.wk), settling quicker */ cur: null, loading: null, hf: null, ms: 0 };
+try { const w = parseFloat(localStorage.getItem('jax.arrwk')); if (w >= 0 && w <= 1.5) ARR.wk = w * .45; } catch (e) {}
 try { const m = localStorage.getItem('jax.arrival'); if (ARR.modes.includes(m)) ARR.mode = m; const l = localStorage.getItem('jax.arrlook'); if (ARR.looks.includes(l)) ARR.look = l; } catch (e) {}
 function arrLook(l) { ARR.look = l; try { localStorage.setItem('jax.arrlook', l); } catch (e) {} const A = ARR.cur; if (A) arrShow(A); if (arrLook.lbl) arrLook.lbl(); }
 // (build 573, his: "the lines were the PROPER lines -- the actual geometry... now the mapping is completely ARBITRARY... just COLOUR them differently. And
@@ -112,7 +113,13 @@ function arrOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { const H = ARR.hf
   for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const t = H.top[k * H.nx + i]; if (t < -1e8 || maxy <= t - .6 || miny >= t || up || (ARR.lastY != null ? ARR.lastY < t - .12 : miny < t - .3)) continue;   /* solid only if her feet were on / above it at the end of the last frame (a big frame step can't skip it) */ out.push(H.x0 + i * c, t - .6, H.z0 + k * c, H.x0 + (i + 1) * c, t, H.z0 + (k + 1) * c); } }
 function arrGround(x, z, y) { if (GF.local) return -1e9; const t = arrTopAt(x, z); return t <= y + .3 ? t : -1e9; }
 // the warp's kicks (03b wsBlast / wsWake): a punch along the normals + a ring that runs across the piece; p world, power in the sheet's units
-function arrKick(p, power, R, ring = true) { const A = ARR.cur; if (!A || !(power > 0)) return; const H = ARR.hf; if (H && (p.x < H.x0 - R || p.z < H.z0 - R || p.x > H.x0 + H.nx * ARR.cell + R || p.z > H.z0 + H.nz * ARR.cell + R)) return;
+// THE PASS-THROUGH SOUND (build 589, his: "I don't like that noise"): a soft electric shimmer -- our own whoosh slowed + low-passed, a faint foot-jet
+// pfft an octave up on top; short, low-mid, no seal sound
+function arrPassSfx() { if (!AC) return; const now = AC.currentTime, out = OUT();
+  for (const [set, v, rate, f] of [['whoosh', .32, .62, 1400], ['fj_pfft', .14, 1.6, 3200]]) { const L = SNDS[set], buf = sndGet(L[Math.floor(Math.random() * L.length)]); if (!buf) continue;
+    const src = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = buf; src.playbackRate.value = rate * rand(.95, 1.05); lp.type = 'lowpass'; lp.frequency.value = f; lp.Q.value = 2.2;
+    g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(.001, now + .45); src.connect(lp); lp.connect(g); g.connect(out); src.start(now); src.stop(now + .5); } }
+function arrKick(p, power, R, ring = true) { const A = ARR.cur; power *= ARR.wk; if (!A || !(power > 0)) return; const H = ARR.hf; if (H && (p.x < H.x0 - R || p.z < H.z0 - R || p.x > H.x0 + H.nx * ARR.cell + R || p.z > H.z0 + H.nz * ARR.cell + R)) return;
   const W = A.W, vk = power * .12, R2 = R * R; let hit = false;
   for (let i = 0; i < A.n; i++) { const dx = W[i * 3] - p.x, dy = W[i * 3 + 1] - p.y, dz = W[i * 3 + 2] - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R2) continue; A.vd[i] -= vk * (1 - Math.sqrt(d2) / R); hit = true; }
   if (hit && ring) { A.shocks.push({ p: p.clone(), r: 0, str: power * .06, life: 1 }); if (A.shocks.length > 8) A.shocks.shift(); } }
@@ -134,9 +141,11 @@ function arrTick(dt) { const t0 = performance.now();
   // closes behind (their springs pull them home), the opened lines flash; a plasma 'wah' on the break-through (throttled), a softer one as it seals
   { const Pl = player, pc = _arV.set(Pl.pos.x, Pl.pos.y + .9, Pl.pos.z), R = ARR.warpR; let hit = 0;
     if (!Pl.grounded && !GF.local && !A.ride) for (let i = 0; i < A.n; i++) { const o = i * 3, hx = W[o] - pc.x, hz = W[o + 2] - pc.z, hy = W[o + 1] - pc.y; if (hy < -2.2) continue; const d3 = Math.hypot(hx, hy, hz); if (d3 >= R) continue;
-      const fo = 1 - d3 / R, hd = Math.hypot(hx, hz) || .01, k = fo * fo * ARR.warpK * dt; A.vx[i] += hx / hd * k; A.vz[i] += hz / hd * k; A.fl[i] = Math.max(A.fl[i], Math.min(1, fo * 1.6)); hit++; }
-    const now = performance.now(); if (hit > 6 && !A.phasing) { A.phasing = true; if (now > (A.sndT || 0)) { A.sndT = now + 420; sfxSet('phase', .85, .92, 1.08) || sfxSet('plasmaHit', .5, 1.3, 1.5); } arrKick(pc, 3, 2.2); }
-    if (hit <= 6 && A.phasing) { A.phasing = false; if (now > (A.sndT || 0) - 200) sfxSet('phase', .35, .7, .8); } }
+      const fo = 1 - d3 / R, hd = Math.hypot(hx, hz) || .01, k = fo * fo * ARR.warpK * ARR.wk * dt; A.vx[i] += hx / hd * k; A.vz[i] += hz / hd * k; A.fl[i] = Math.max(A.fl[i], Math.min(1, fo * 1.6)); hit++; }
+    if (hit > 6 && !A.phasing) { A.phasing = true; A.passSnd = false; A.passY0 = Pl.pos.y; A.passTop = arrTopAt(Pl.pos.x, Pl.pos.z); arrKick(pc, 3, 2.2); }
+    /* (build 589, his: "ONLY if you jump from the BOTTOM up through it"): the moment her feet come up out of the top, having started a body-length below it */
+    if (A.phasing && !A.passSnd && A.passTop > -1e8 && A.passY0 < A.passTop - .9 && Pl.pos.y >= A.passTop - .15 && Pl.vel.y > 0) { const now = performance.now(); A.passSnd = true; if (now > (A.sndT || 0)) { A.sndT = now + 600; arrPassSfx(); } }
+    if (hit <= 6 && A.phasing) A.phasing = false; }
   const kp = ARR.warpS, dp = Math.exp(-ARR.warpD * dt), FL = A.fl;
   for (let i = 0; i < A.n; i++) { vd[i] = (vd[i] - d[i] * K * dt) * dm; d[i] = Math.max(-amp, Math.min(amp, d[i] + vd[i] * dt)); const o = i * 3, dd = d[i];
     A.vx[i] = (A.vx[i] - A.px[i] * kp * dt) * dp; A.vz[i] = (A.vz[i] - A.pz[i] * kp * dt) * dp; A.px[i] += A.vx[i] * dt; A.pz[i] += A.vz[i] * dt; FL[i] *= Math.exp(-2.5 * dt);
@@ -161,7 +170,11 @@ function arrTick(dt) { const t0 = performance.now();
   ARR.ms += (performance.now() - t0 - ARR.ms) * .05; }
 setTimeout(() => { const lb = document.createElement('button'); arrLook.lbl = () => lb.textContent = 'ARRIVAL LOOK ' + ARR.look; arrLook.lbl();
   lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrLook(ARR.looks[(ARR.looks.indexOf(ARR.look) + 1) % ARR.looks.length]); sfxSet('ui', .5, 1.1, 1.2); });
-  if (typeof perfRow === 'function') perfRow('LOOK', lb); }, 0);
+  if (typeof perfRow === 'function') perfRow('LOOK', lb);
+  { const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif' }); const t = document.createElement('span'), i = document.createElement('input');
+    t.style.minWidth = '118px'; i.type = 'range'; i.min = 0; i.max = 1.5; i.step = .05; i.value = ARR.wk / .45; i.style.flex = '1'; const l = () => t.textContent = 'ARRIVAL WARP ' + (ARR.wk / .45).toFixed(2); l();
+    for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation()); i.addEventListener('input', () => { ARR.wk = +i.value * .45; l(); try { localStorage.setItem('jax.arrwk', i.value); } catch (e) {} }); r.append(t, i);
+    if (typeof perfRow === 'function') perfRow('LOOK', r); } }, 0);
 setTimeout(() => { const b = document.createElement('button'); arrSet.lbl = () => b.textContent = 'ARRIVAL PIECE ' + ARR.mode; arrSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrSet(ARR.modes[(ARR.modes.indexOf(ARR.mode) + 1) % ARR.modes.length]); sfxSet('ui', .5, 1.1, 1.2); });
   if (typeof perfRow === 'function') perfRow('LOOK', b); else { const row = document.querySelector('#perf .prow'); if (row) row.appendChild(b); }
