@@ -87,7 +87,7 @@ function gravDir(d) { if (GF.kind !== 'flat') d.applyQuaternion(GF.Qd); return d
 function gravDirV(v) { return GF.kind === 'flat' ? v : _gw2.copy(v).applyQuaternion(GF.Qv); } // a world offset that should follow her up (the sun)
 function snapQ(q) { _gm.makeRotationFromQuaternion(q); const e = _gm.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] = Math.round(e[i]); return q.setFromRotationMatrix(_gm); }
 // the world queries, local while GF.local: a box / point / column goes out to the world and the answer comes back
-function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody = GF.kind === 'cube' && !(GF.orb && GF.orb.own === 'world'); GF.noBodyI = GF.orb ? GF.orb.own : undefined; // (build 265) her own planet's body is not a box to her: its face is her floor (y = 0)
+function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody = GF.kind === 'cube' && !(GF.orb && GF.orb.own === 'world'); GF.noBodyI = GF.orb ? 'all' : undefined; /* (orbit) no cube's BOX is solid to her in her frame (a turned frame inflated the other cube's box: a 3.8 m shove); their real rounded shape takes her over instead (gravOrbit: TOUCH) */ // (build 265) her own planet's body is not a box to her: its face is her floor (y = 0)
   gravBoxMap(a, b, c, d, e, f, gfW); /* (build 297) all 8 corners: over a rounded edge the frame is turned off the axes (exact on a face) */
   fn(_gbx[0], _gbx[1], _gbx[2], _gbx[3], _gbx[4], _gbx[5], out);
   const rd = v => Math.round(v * 1e6) / 1e6; // (build 265) exact: a turned frame left ~1e-14 slivers -- a box 'overlapping' her by nothing
@@ -196,7 +196,8 @@ function gravOrbit(dt, P) { const O = GF.orb, bad = v => !isFinite(v.x + v.y + v
   if (bad(P.pos) || bad(P.vel)) { P.pos.copy(P.safe && !bad(P.safe) ? P.safe : O.home); P.vel.set(0, 0, 0); orbFlat(true); gravTpNote(0, 'RESCUE NaN (orbit)'); return; }
   const ws = O.bodies.map((B, i) => orbW(P.pos, i)), ww = orbW(P.pos, 'world'), wOf = k => k === 'world' ? ww : ws[k]; O.ww = ww; O.ws = ws; O.wc = O.own === 'world' ? Math.max(0, ...ws) : ws[O.own];
   if (!P.grounded) { let cand = null, cw = 0; for (const k of ['world', ...ws.keys()]) if (k !== O.own && wOf(k) > cw) { cw = wOf(k); cand = k; }   /* the strongest OTHER body */
-    if (cand !== null && cw > O.hyst * wOf(O.own) && cw > .05) orbTake(cand, P); }
+    if (cand !== null && cw > O.hyst * wOf(O.own) && cw > .05) orbTake(cand, P);
+    else O.bodies.forEach((B, k) => { if (k !== O.own && O.own !== k && orbDist(B, P.pos) < O.touch) orbTake(k, P); }); }   /* TOUCH: within O.touch m of a cube that does not own her, it does -- she can never pass into one */
   O.wOwn = Math.max(O.drift, Math.min(1, O.own === 'world' ? ww : ws[O.own] / O.gC));
   if (O.own === 'world' && GF.kind === 'cube') { const a = q => 2 * Math.acos(Math.min(1, Math.abs(q.w)));     /* the escape turn done: back to flat */
     if (a(GF.Qd) < .01 && a(GF.Qv) < .01 && a(GF.Qc) < .01) orbFlat(false); } }

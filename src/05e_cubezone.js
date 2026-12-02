@@ -155,7 +155,7 @@ window.CZ = CZ; // (debug) CZ.sw.forEach(czLight) from the console powers the cu
 // above it, with its own pull (00b gravOrbit). A LAUNCHER PAD beside it throws her up into its influence; the cube captures her and she turns onto it;
 // jetpack down off its bottom (or fall from its lower sides) into the world's pull and she turns back upright and lands. The same painted rounded body
 // as the cube zone (czRoundBox / czPaint), 14 m. Numbers on ORB / GF.orb.
-const ORB = { on: /[?&]sb=orbit\b/.test(location.search), g: .95, h: 7, r: 1.5, at: [0, 40, -78], cubes: [[0, 40, -78], [17, 63, -78]], /* (step 2) A, and B up + across: their nearest faces ~10 m apart */ pad: [12, -78], padV: 40, padH: 2.5, built: false };
+const ORB = { on: /[?&]sb=orbit\b/.test(location.search), g: .95, h: 7, r: 1.5, at: [0, 40, -78], cubes: [[0, 40, -78], [15, 60, -78]], /* (step 2) A, and B up + across: their nearest faces ~10 m apart */ pad: [12, -78], padV: 40, padH: 2.5, built: false };
 function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vector3(...ORB.at);
   if (!ORB.built) { ORB.built = true;
     const mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: czPaint(f), roughness: .85, metalness: .05, emissive: new THREE.Color(f.base), emissiveIntensity: .25 }));
@@ -168,9 +168,10 @@ function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vecto
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, .08, 8, 40), ringM); ring.rotation.x = Math.PI / 2; pad.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32), new THREE.MeshBasicMaterial({ color: 0xff3ab0, transparent: true, opacity: .35, toneMapped: false })); disc.rotation.x = -Math.PI / 2; pad.add(disc); ORB.ring = ring; }
   GF.cube.c.copy(c); GF.cube.h = ORB.h; GF.cube.r = ORB.r; GF.hs = ORB.h; GF.g = ORB.g; GF.rc.lift = 0; /* (build 6xx, his: 'particularly floaty') the small cubes: near-world gravity, no edge lift -- not the cube zone's FLOAT */
-  GF.orb = { bodies: ORB.bodies, ws: [], own: 'world', y0: 0, ceil: 26, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
+  GF.orb = { bodies: ORB.bodies, ws: [], own: 'world', y0: 0, ceil: 26, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
   window.ORB = ORB; }
 function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.ring.rotation.z += dt * 2;
+  if (P.grounded) JET.fuel = Math.min(JET.max, JET.fuel + dt * 2.5); /* (build 6xx) the sandbox has no fuel pickups: the jetpack (escape / hop) refills while she stands, on the ground or a cube */
   if (GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - ORB.pad[0], P.pos.z - ORB.pad[1]) < 1.3 && P.pos.y < ORB.padH) {   /* THE LAUNCHER: up + toward the cube */
     const c = GF.cube.c, dx = c.x + ORB.h + 3.5 - P.pos.x, dz = c.z - P.pos.z, t = ORB.padV / GRAV; P.vel.set(dx / (2 * t), ORB.padV, dz / (2 * t)); P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0;
     sfxLaunch(); for (let q = 0; q < 14; q++) puff(new THREE.Vector3(P.pos.x + rand(-.5, .5), .1, P.pos.z + rand(-.5, .5)), new THREE.Vector3(rand(-1, 1), rand(4, 9), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5); } }
