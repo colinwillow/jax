@@ -62,6 +62,14 @@ function arrMake(g, mode) {
           float L = max(l.x, l.y) * (1. - smoothstep(.25, .6, max(fw.x, fw.y))), f = clamp(abs(vDsp) / .3, 0., 1.);
           totalEmissiveRadiance += mix(vec3(.2, 1.5, 2.2), vec3(2.4, .35, 1.9), f) * L * (.55 + 2.2 * f) + vec3(1.2, .25, 1.) * f * f * .35; }`); };
     m.customProgramCacheKey = () => 'arrpj1';
+    // (build 569, his: "add the accent painted patches to the platform") the accent layer (03c), the world blocks' pj family, read from the REST pose
+    // (aRest / aRestN) so the patches ride the animation instead of sliding over it
+    bg.setAttribute('aRest', new THREE.BufferAttribute(Float32Array.from(W), 3)); bg.setAttribute('aRestN', new THREE.BufferAttribute(Float32Array.from(N), 3));
+    if (!ACCENT.arr) ACCENT.arr = Object.assign({}, ACCENT.pj, { d: .95, s: 1.1, g: .26 });
+    accentPatch(m, 'arr'); { const p2 = m.onBeforeCompile, k2 = m.customProgramCacheKey;
+      m.onBeforeCompile = function (sh, r) { p2.call(this, sh, r); const mk = 'vAcN = uAc0.w < 0. ? objectNormal : mat3(modelMatrix) * acNo; }';
+        if (sh.vertexShader.indexOf(mk) >= 0) sh.vertexShader = 'attribute vec3 aRest; attribute vec3 aRestN;\n' + sh.vertexShader.replace(mk, mk + ' vAcW = aRest; vAcN = aRestN;'); };
+      m.customProgramCacheKey = function () { return k2.call(this) + '|arrRest'; }; }
     A.body = new THREE.Mesh(bg, m); A.body.castShadow = false; A.body.receiveShadow = true; A.nrm = nr; A.dsp = ds;
     // the trims: boundary edges + creases sharper than ~45 degrees
     const ei = []; for (const e of E.values()) { if (e.t.length === 1) ei.push(e.u, e.v); else if (e.t.length === 2) { const p = e.t[0] * 3, q = e.t[1] * 3; if (nrm[p] * nrm[q] + nrm[p + 1] * nrm[q + 1] + nrm[p + 2] * nrm[q + 2] < .7) ei.push(e.u, e.v); } }
