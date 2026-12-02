@@ -44,7 +44,10 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // (build 389, his: "more of a CASINO thing -- the cha-ching, the cash... dopamine hits") THE VOLTS PAYOUT: coin + bell ching, a streak payout, a tally
   cv: ['cv_1', 'cv_2', 'cv_3', 'cv_4'], cv_big: ['cv_big_1', 'cv_big_2'], cv_tally: ['cv_tally_1', 'cv_tally_2'],
   // (build 446) HIT FEEDBACK (12b hitSound, was synth): the marker tick, a body thud, the kill confirm (the metal ping is bh_metal)
-  hm_tick: ['hm_tick_1', 'hm_tick_2', 'hm_tick_3', 'hm_tick_4'], hm_body: ['hm_body_1', 'hm_body_2', 'hm_body_3'], hm_kill: ['hm_kill_1', 'hm_kill_2'] };
+  hm_tick: ['hm_tick_1', 'hm_tick_2', 'hm_tick_3', 'hm_tick_4'], hm_body: ['hm_body_1', 'hm_body_2', 'hm_body_3'], hm_kill: ['hm_kill_1', 'hm_kill_2'],
+  // (build 449) HER HURT SET (one recorded voice): light / heavy grunts, the K.O. groan, the low-HP heartbeat loop, the READY... GO! sting (no voice)
+  hurt_light: ['hurt_light_1', 'hurt_light_2', 'hurt_light_3'], hurt_heavy: ['hurt_heavy_1', 'hurt_heavy_2', 'hurt_heavy_3'], hurt_down: ['hurt_down_1'],
+  loop_heart: ['loop_heart'], ready_go: ['ready_go_1'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -126,6 +129,20 @@ function sfxSlideTick(k, dt) { if (!SLSND.src) return; const t = AC.currentTime;
   if (Math.random() < dt * SLSND.spit * (.4 + k)) sfxSet('imp_metal', .1 + .08 * k, 1.8, 2.4); /* a spark spits off the blade */ }
 function sfxSlideEnd(quiet) { if (!SLSND.src) return; const t = AC.currentTime, g = SLSND.g, src = SLSND.src; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .08);
   try { src.stop(t + .1); } catch (e) {} SLSND.src = null; if (!quiet) sfxPick('slide_end', .6, .97, 1.04, .1); }
+// HER HURT SET (build 449) -- for the damage / K.O. / respawn flow to call:
+//  sfxHurt(amount)   a grunt: LIGHT under HURTSND.big damage, a sharper pained HEAVY one at / over it; one per HURTSND.gap s (a burst of hits = one grunt)
+//  sfxLowHp(on, k)   the HEARTBEAT loop: on = true starts it (fades in), false stops it (fades out); k 0..1 = how close to death (faster + louder), call again to update
+//  sfxDown()         her K.O.: the long groan + a body-fall thud (stops the heartbeat)
+//  sfxReadyGo()      the READY... GO! sting: an electric charge rises, the HIT lands ~1.0 s in (HURTSND.goAt); returns its length in s (0 if not loaded yet)
+const HURTSND = { big: 3, gap: .35, t: -9, goAt: 1.0, hb: null };
+function sfxHurt(amount = 1) { if (!AC) return; const now = AC.currentTime; if (now - HURTSND.t < HURTSND.gap) return; HURTSND.t = now;
+  const heavy = amount >= HURTSND.big; sfxPick(heavy ? 'hurt_heavy' : 'hurt_light', heavy ? .85 : .65, .97, 1.04, .05); }
+function sfxLowHp(on = true, k = .5) { if (!AC) return; const H = HURTSND.hb, t = AC.currentTime;
+  if (!on) { if (H) { H.g.gain.cancelScheduledValues(t); H.g.gain.setValueAtTime(H.g.gain.value, t); H.g.gain.linearRampToValueAtTime(0, t + .4); try { H.src.stop(t + .45); } catch (e) {} HURTSND.hb = null; } return; }
+  if (!H) { const g = AC.createGain(); g.gain.value = 0; const src = sndLoop('loop_heart', g); if (!src) return; g.connect(OUT()); HURTSND.hb = { src, g }; }
+  const B = HURTSND.hb; B.g.gain.setTargetAtTime(.35 + .35 * k, t, .15); B.src.playbackRate.setTargetAtTime(1 + .45 * k, t, .2); }
+function sfxDown() { sfxLowHp(false); sfxPick('hurt_down', .9, .99, 1.01, 0); }
+function sfxReadyGo() { if (!AC) return 0; const buf = sndGet(SNDS.ready_go[0]); if (!buf) return 0; sfxPick('ready_go', .8, 1, 1, 0); return buf.duration; }
 function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);

@@ -209,9 +209,23 @@ SETS.update({
     [T(R + 'x_sword_clash_-_starninjas_0/sword_clash.2.ogg', -2, 1.35, 0, 'highpass=f=1500', 0, .45), T('bell_ding2.wav', -9, 2.0, 10, 'highpass=f=1000', 0, .4), T(R + 'crush.wav', -2, .75, 0, LOW), T(CC + '17.wav', -4, 1.0, 0, '', 0, .08)],
   ],
 })
+# (build 449) HER HURT SET: one voice throughout -- AuraVoice's CC0 "female hurt grunts / groans" (dl4/grunts.ogg) cut into its 7 takes, by length:
+# the short ones are LIGHT hits, the longer ones HEAVY, the longest the K.O. groan (over a body-fall thud). Plus the READY... GO! sting (no voice).
+GR = 'grunts.ogg'
+SETS.update({
+  'hurt_light': [[T(GR, 0, 1.0, 0, 'highpass=f=90', a, b - a)] for a, b in ((3.71, 4.13), (2.09, 2.71), (.33, 1.15))],
+  'hurt_heavy': [[T(GR, 0, 1.0, 0, 'highpass=f=90', a, b - a), T('../dl/thud3.wav', -10, .9, 0, LOW)] for a, b in ((7.32, 8.10), (9.31, 10.29), (11.68, 12.57))],
+  'hurt_down': [[T(GR, 0, .96, 0, 'highpass=f=90', 4.91, 1.19), T('../dl/crush.wav', -6, .7, 650, LOW), T('../dl/x_sfx_breaking_and_falling/bfh1_hit_07.ogg', -8, .8, 700, LOW)]],
+  # READY... GO!: an electric charge RISES, then the HIT -- a low boom + a blade shing + a bell
+  'ready_go': [[T('../dl3/charge.wav', -2, 1.0, 0, 'highpass=f=150', 0, 1.0), T('../dl/whoosh2.wav', -6, 1.3, 400, 'highpass=f=400', .15, .6),
+                T('../dl/explosion_dull.flac', 0, .75, 1000, LOW), T('../dl/x_sword_clash_-_starninjas_0/sword_clash.5.ogg', -3, 1.2, 1000, 'highpass=f=1200', 0, .5),
+                T('../dl2/bell_ding3.wav', -8, 1.5, 1010, 'highpass=f=800', 0, .6)]],
+})
+# the HEARTBEAT (low HP) is the CC0 "heartbeat sounds" slow loop as it is (already seamless): levelled + encoded by hand --
+#   ffmpeg -i dl4/heartbeat_slow_0.wav -af loudnorm=I=-18:TP=-1.5 -ac 1 -ar 44100 -b:a 96k audio/loop_heart.mp3
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
-MAXLEN = {'hm_tick': .12, 'hm_body': .3, 'hm_kill': .55, 'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN = {'hurt_light': .9, 'hurt_heavy': 1.1, 'hurt_down': 1.7, 'ready_go': 1.7, 'hm_tick': .12, 'hm_body': .3, 'hm_kill': .55, 'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):

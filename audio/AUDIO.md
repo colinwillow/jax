@@ -150,3 +150,14 @@ Sources (all **CC0**, OpenGameArt):
 | hm_kill_1..2 | a kill confirm | a blade SHING + a bell glint over a low thump |
 One per 45 ms (voice cap), slight pan + pitch jitter.
 Sources (all **CC0**, OpenGameArt): "87 clickety clips" https://opengameart.org/content/87-clickety-clips (click1/2/4/17), plus the sword clashes, bell dings, metal / hit / thud / dull-explosion packs listed above.
+
+## Her hurt set (build 449): `hurt_*`, `loop_heart`, `ready_go_1`. Functions in 06 for the damage / K.O. / respawn flow
+| call | plays |
+|---|---|
+| `sfxHurt(amount)` | `hurt_light_1..3` under 3 damage, `hurt_heavy_1..3` (a sharper pained grunt + a soft thud) at 3+, one per 0.35 s |
+| `sfxLowHp(on, k)` | `loop_heart`, a seamless heartbeat loop. It fades in / out; k 0..1 makes it faster + louder |
+| `sfxDown()` | `hurt_down_1`: her long groan + a body-fall thud (stops the heartbeat) |
+| `sfxReadyGo()` | `ready_go_1`: an electric charge rises, then the hit (a low boom + a blade shing + a bell) lands ~1.0 s in. No voice. Returns its length |
+The voice is ONE performer throughout: "Female hurt grunts / groans" by AuraVoice, https://opengameart.org/content/female-hurt-grunts-groans (CC0), cut into its 7 takes (the 3 shortest light, 3 longer heavy, the longest the K.O.).
+The heartbeat is "Heartbeat sounds" (slow, looping), https://opengameart.org/content/heartbeat-sounds (CC0), levelled. The sting is built from the electricity pack's charge + whoosh / dull explosion / sword clash / bell listed above.
+A HURT SOUNDS (test) button on the perf panel steps through them all.

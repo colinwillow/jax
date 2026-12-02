@@ -20,7 +20,7 @@ const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0';
 const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, delay: .13, keep: 10, on: 0, room: '', ws: null, myId: null, peers: {}, sendT: 0, seq: 0, rx: 0, rxN: 0, rxT: 0, st: 'off', jt: 0, creator: 0, replay: 0, noWarp: 0, kicks: [], ping: 0, kills: 0, deaths: 0, vs: 0, coop: 0 };
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 448; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 449; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene

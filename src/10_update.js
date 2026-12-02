@@ -829,3 +829,9 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 { const row = document.querySelector('#perf .prow');
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'VOLT SOUND ' + (VSND.on ? 'NEW (casino payout)' : 'OLD (coin ping)'); lbl(); row.appendChild(b);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSND.on = !VSND.on; try { localStorage.setItem('jax.vsnd', VSND.on ? '1' : '0'); } catch (er) {} lbl(); audio(); sfxVolt(); }); } }
+
+// HURT SOUNDS audition (perf panel, build 449): each tap plays the next -- light grunt, heavy grunt, K.O., READY GO, heartbeat on / off
+{ const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const L = ['light grunt', 'heavy grunt', 'K.O.', 'READY GO', 'heartbeat ON', 'heartbeat OFF']; let i = 0; b.textContent = 'HURT SOUNDS (test): ' + L[0]; row.appendChild(b);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); HURTSND.t = -9;
+      [() => sfxHurt(1), () => sfxHurt(5), () => sfxDown(), () => sfxReadyGo(), () => sfxLowHp(true, .8), () => sfxLowHp(false)][i](); i = (i + 1) % L.length; b.textContent = 'HURT SOUNDS (test): ' + L[i]; }); } }
