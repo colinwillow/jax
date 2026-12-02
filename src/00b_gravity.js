@@ -276,7 +276,7 @@ function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c 
 // a planet floats), GF.launch the boost of her outward speed at an edge + the beat before gravity grabs her (graceT). gravMul(k): the multiplier
 // the game's own gravity line uses (FLAT: exactly k -- unchanged).
 GF.fallK = 1.05; GF.launch = { on: true, boost: 1.15, grace: .12, min: 1 }; // (build 263, his: "way too exaggerated": 1.6 / .3 -> 1.15 / .12)
-function gravMul(k) { if (GF.kind === 'flat') return GF.orb ? k * GF.orb.wOwn : k; if (GF.graceT > 0) return 0; if (GF.orb) return (GF.orb.own === 'world' ? k : GF.g * (k > 1 ? GF.fallK : 1)) * GF.orb.wOwn; return GF.g * (k > 1 ? GF.fallK : 1); }
+function gravMul(k) { if (GF.kind === 'flat') return GF.orb ? k * GF.orb.wOwn : k; if (GF.graceT > 0) return 0; if (GF.orb) return (GF.orb.own === 'world' ? k : GF.g * k) * GF.orb.wOwn; /* (build 6xx, his: 'the gravity is particularly floaty') the orbit cubes fall like the world (its fall weighting k), at GF.g */ return GF.g * (k > 1 ? GF.fallK : 1); }
 // (build 245, his: "a very smooth, slow transition on the camera") THE CAMERA'S FRAME, GF.Qc: its own, slower than her body's (GF.Qv). At a face hand-over
 // it rolls from wherever it is to the new face over GF.cam.time s, eased in and out (smootherstep) -- no snap, no lurch; and near an edge it LEADS
 // her: within GF.cam.leadR m of the edge she is heading for, it already leans up to GF.cam.lead of the way toward the next face.

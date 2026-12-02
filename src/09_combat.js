@@ -908,11 +908,12 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 // go into the ground"): a candidate counts only with a clear LINE OF SIGHT from the muzzle (no block, set piece or the cube's BODY between), not more than
 // ASSIST.below rad under her (local) horizon, and only when the level shot itself does not meet something solid first (a breakable block / box in front
 // of her wins: no assist then). All tests in the WORLD (wSolid), the candidates mapped from her frame with gfW.
-const ASSIST = { below: .3, step: .35, near: .8 };
+const ASSIST = { below: .3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
 function wSolid(p) { const l = GF.local; GF.local = false; try {
-  if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
-  if (GF.kind === 'flat' && p.y <= 0) return true; if (cellAt(p.x, p.y, p.z)) return true;
-  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
+  if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
+  else if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
+  if ((GF.kind === 'flat' || (GF.orb && GF.orb.own === 'world')) && p.y <= 0) return true; if (cellAt(p.x, p.y, p.z)) return true;
+  for (const b of STATIC) if (!(GF.orb && b.czI !== undefined) && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
 const _ls = new THREE.Vector3();
 function losClear(a, b) { const d = a.distanceTo(b) - ASSIST.near; for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
 function rayHitD(a, dir, maxD) { for (let t = .3; t < maxD; t += ASSIST.step) { _ls.copy(a).addScaledVector(dir, t); if (wSolid(_ls)) return t; } return Infinity; }
@@ -941,7 +942,10 @@ const AIMPRI = { drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 };
 function aimPri(from, dir, loc) {
   const P = player, L = w => loc ? gfL(w, new THREE.Vector3()) : w.clone(), W = l => loc ? gfW(l, new THREE.Vector3()) : l.clone();
   const fW = W(from), dW = loc ? dir.clone().applyQuaternion(GF.Qd) : dir.clone(), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first */
-  const seen = (pos, y, d) => d < wall && (y - from.y) / Math.max(1, d) > -ASSIST.below && losClear(fW, W(_v.set(pos.x, y, pos.z)));
+  /* (build 6xx, his: "her auto aim is not shooting enemies that are in the air") the 'nearer than where the level shot stops' rule (a block right in front of
+     her wins) only holds near her level line: a drone ABOVE a building the level shot meets is judged by its own line of sight (the cast through blocks and
+     the cube bodies), so she can shoot up; one below her horizon still never counts (the far side of a cube) */
+  const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || climb > ASSIST.over) && climb > -ASSIST.below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < .5 || d > PISTOL.assistR) return null;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); cone.off = off; cone.d = d; return off < PISTOL.assist * k ? d + off * 8 : null; };
   let best = null, bd = Infinity, ty = 0, b1off = 9, b1d = 0;
