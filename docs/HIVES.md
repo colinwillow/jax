@@ -45,3 +45,12 @@ Every enemy kind gets its OWN style of base, with its own way to kill it.
 3. Conduit routing with turns / elbows + a buried generator under breakable false-floor blocks.
 4. ROOFTOP base that falls when its building is shot out.
 5. FLYER floating base.
+
+## Enemy ideas (Colin, Dec 2 evening) -- queued, one at a time
+- **Spider walker** (his model, build 582): 6 legs (4 if simpler; he may make a lower-poly model).
+  1. Ground gait (in progress).
+  2. **Walks up walls / buildings** (feet plant on any surface normal, body follows).
+  3. **Shot off a wall:** it falls, **curls into a ball**, rolls (at her), **unfolds** and shoots -- droideka-style.
+     May become its own enemy rather than this one.
+  4. **Jumping spider:** hops, then a brief **jet burst** from ONE jet on its underside pointing straight down
+     (a few seconds of hovering hop, steering a little), then lands. Not flying -- a jetpack hop.
