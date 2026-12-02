@@ -69,7 +69,10 @@ function flipStart(d, P = player) { // d: a world direction on the ground (null 
 // at no less than its own rate (never the 411 ease the shorter way, which unwound an early flip), the tuck held through it; then the flip ends and the
 // upright float / jetpack pose takes over (08 animate). A flip already within a hair of upright just completes.
 function flipFinish(P = player) { const F = P.aflip; if (!F || F.finish) return;
-  const T = 6.2832, sg = Math.sign(F.w || 1); let tgt = F.settle && !F.fast && Math.sign(F.tgt - F.th) !== -sg ? F.tgt : (sg > 0 ? Math.ceil(F.th / T - .005) : Math.floor(F.th / T + .005)) * T;
+  /* (build 601, his: "half the time the double jump doesn't do a flip"): a flip finished in its first frames (a jump HELD through the double -- the touch
+     hold-double, Space, the pad's A) rounded to 0 turns and ended upright at once; it now always completes at least one whole turn */
+  const T = 6.2832, sg = Math.sign(F.w || 1); let n = sg > 0 ? Math.ceil(F.th / T - .005) : Math.floor(F.th / T + .005); if (n * sg < 1) n = sg;
+  let tgt = F.settle && !F.fast && Math.sign(F.tgt - F.th) !== -sg && Math.abs(F.tgt) >= T * .99 ? F.tgt : n * T;
   F.tgt = tgt; F.settle = 1; F.fast = 0; F.finish = Math.max(Math.abs(F.w), AFLIP.rate); }
 function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, ground AND blocks
   let top = groundUnder(x, z, y);

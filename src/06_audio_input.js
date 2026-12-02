@@ -350,7 +350,7 @@ const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance
 // fuel) no longer waits JETHOLD (130 ms of free fall): a touch begun in the air on the jump's pad catches her after HCATCH.delay (perf HOVER CATCH DELAY,
 // default 60 ms); and if her double jump is still unused, that hold IS the double jump (fired the moment the hold is read) -- so "double jump and hold"
 // rises, then the boots catch her at the top with no dip. A quick tap is still the plain double jump on release. With jetpack fuel: unchanged (JETHOLD).
-const hoverHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && !p.pend && p.trav < .35 && performance.now() - p.t0 > HCATCH.delay * 1000; };
+const hoverHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && !p.pend && p.trav < .35 && performance.now() - p.t0 > (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.djHold) : HCATCH.delay) * 1000; }; /* (601) before the double: djHold (it becomes the double) */
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
 const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
@@ -370,6 +370,9 @@ const cv = renderer.domElement;
 // HUD FIRST (build 291, his: "anywhere I click the game thinks it's a JOYSTICK -- can't switch weapons, can't click the perf panel, can't change
 // the time"): a touch that reaches the canvas while it lies inside a VISIBLE HUD control's box is handed to that control instead of making a
 // stick -- whatever lies over or under it (iOS can shift fixed elements' hit areas off their drawn place after a form control took focus)
+/* (build 601) a touch handed to a HUD control gets its own pointerup too: the minimap's long press (11b) waited for a pointerup on itself that went to
+   the canvas, so a quick tap reaching the canvas over the map opened the BIG map 420 ms later and it then took the next touches; TDBG counts the sticks' touches */
+const HUDFWD = new Map(), TDBG = { down: 0, drop: 0, cross: 0, stale: 0, hud: 0 };
 const HUDSEL = '#minimap, #mappill, .hpill, #railfold, #hudstack, #hud button, #wswap, #time .t, #build, #perf.on button, #cam, #ctrl, #look, #inv, #bombbtn';
 function hudAt(x, y) { for (const el of document.querySelectorAll(HUDSEL)) { const r = el.getBoundingClientRect();
     if (r.width && r.height && x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2 && getComputedStyle(el).visibility !== 'hidden') return el; } return null; }
@@ -377,10 +380,17 @@ function onDown(e) {
   audio();
   if (selecting) return;
   if (e.pointerType !== 'mouse' && e.isTrusted) { const h = hudAt(e.clientX, e.clientY);
-    if (h) { h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
+    if (h) { TDBG.hud++; HUDFWD.set(e.pointerId, h); h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   if (e.pointerType === 'mouse') return;
-  const side = e.clientX < innerWidth / 2 ? 'L' : 'R', p = pads[side];
-  if (p.id !== null) return;
+  /* (build 601, his: "half the time I press up to shoot and the screen just didn't register") two drops found here: (1) a FIRST finger (isPrimary:
+     no other touch is down) found a stick still marked held -- its pointerup was lost -- and was thrown away; every touch on that half then died
+     until the app lost focus. A primary touch now frees any stale stick. (2) a thumb landing just over the middle line on a half whose stick is
+     already held (the right thumb pressing at x 47 % while the left one steers) was dropped; it now takes the other, free stick */
+  if (e.isPrimary) for (const q of Object.values(pads)) if (q.id !== null && q.id !== e.pointerId) { TDBG.stale++; q.id = null; q.x = q.y = 0; q.pend = null; q.el.style.display = 'none'; }
+  let side = e.clientX < innerWidth / 2 ? 'L' : 'R'; if (pads[side].id !== null) { const o = side === 'L' ? 'R' : 'L'; if (pads[o].id === null) { side = o; TDBG.cross++; } }
+  const p = pads[side];
+  if (p.id !== null) { TDBG.drop++; return; }
+  TDBG.down++;
   p.djDone = false; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
@@ -403,6 +413,7 @@ function onMove(e) {
   }
 }
 function onUp(e) {
+  { const h = HUDFWD.get(e.pointerId); if (h) { HUDFWD.delete(e.pointerId); if (e.target !== h && !h.contains(e.target)) h.dispatchEvent(new PointerEvent(e.type, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   for (const [side, p] of Object.entries(pads)) {
     if (p.id !== e.pointerId) continue;
     const dt = performance.now() - p.t0;
@@ -478,7 +489,7 @@ function readInput() {
   const rl = Math.hypot(pads.R.x, pads.R.y);
   const now = performance.now();
   { const p = pads[player.jumpSide]; /* (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
-    if (p && !p.djDone && hoverHeldNow() && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
+    if (p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && p.trav < .25 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();

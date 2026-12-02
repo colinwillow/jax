@@ -430,9 +430,13 @@ function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
 // (build 594, his: "the extra jump is nice but maybe too much ... the initial jump and the double jump to have the SAME upward trajectory"): DJ.k back to 1.0
 // (2.40 m each, 4.76 m together), remembered under a new key; HCATCH.finRate: how fast a held jump finishes the double's flip before the boots catch her;
 // HCATCH.hold: LEVEL (584's .6 s altitude hold once the jets are on) / SINK (the old slow sink straight away).
-const DJ = { k: 1 }, HCATCH = { delay: .06, finRate: 14, hold: 'LEVEL' };
+// (build 601, his: "I reversed the jet feet so she falls a little. I was WRONG" + "pressing and holding, I want to go UP a little bit every time I press it,
+// like a jetpack"): the catch is instant again (delay 0, no waiting on the flip -- the flip plays out on top), and a held jump now LIFTS her: the boot
+// jets push her up HCATCH.lift m over HCATCH.liftT s (from the top of the rise, or at once when falling), then the LEVEL hold, then the slow sink;
+// one lift per press, HCATCH.liftN per airtime. djHold: how long a touch held in the air waits (thumb still) before it is the double jump.
+const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08 };
 try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; } catch (e) {}
-try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; } catch (e) {}
+try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) HCATCH.lift = c; } catch (e) {}
 function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
   row.innerHTML = '<span style="flex:1;font-size:10px">' + label + '</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
   const v = row.querySelector('b'), show = () => v.textContent = fmt(get()); show();
@@ -441,7 +445,19 @@ function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.cre
 setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; try { localStorage.setItem('jax.djk2', x); } catch (e) {} }, .05, 1, 1.8, x => 'x' + x.toFixed(2));
   { const b = document.createElement('button'), l = () => b.textContent = 'HOVER HOLD ' + HCATCH.hold; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH.hold = HCATCH.hold === 'LEVEL' ? 'SINK' : 'LEVEL'; try { localStorage.setItem('jax.hoverhold', HCATCH.hold); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
-  perfStep('HOVER CATCH DELAY', () => HCATCH.delay, x => { HCATCH.delay = x; try { localStorage.setItem('jax.hcatch', x); } catch (e) {} }, .02, 0, .2, x => Math.round(x * 1000) + ' ms'); }, 0);
+  perfStep('HOVER LIFT', () => HCATCH.lift, x => { HCATCH.lift = x; try { localStorage.setItem('jax.hlift', x); } catch (e) {} }, .1, 0, 2.5, x => x.toFixed(1) + ' m');
+  perfStep('HOVER CATCH DELAY', () => HCATCH.delay, x => { HCATCH.delay = x; try { localStorage.setItem('jax.hcatch0', x); } catch (e) {} }, .02, 0, .2, x => Math.round(x * 1000) + ' ms'); }, 0);
+// HOVER LIFT (build 601): called each frame from the hover block (10) with holdJ (the jump held in the air) and want (the boots on). A fresh hold arms a
+// lift (HCATCH.liftN per airtime); it fires once her rise has slowed under half the lift speed -- at once if she is falling -- and floors her vertical speed
+// on a line from v0 = 2 * lift / liftT down to 0 over liftT, which rises her `lift` m; the flare (bootKick) and the hiss (04 bootFx reads vel.y) ride it
+function hoverLift(P, holdJ, want, dt) {
+  if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; return; }
+  if (holdJ && !P.hlWas && (P.hlN || 0) < HCATCH.liftN && HCATCH.lift > .01) P.hlArm = true;
+  P.hlWas = holdJ; if (!holdJ || !want) { P.hlArm = false; P.hlT = -1; return; }
+  const T = HCATCH.liftT, v0 = 2 * HCATCH.lift / T;
+  if (P.hlArm && P.vel.y < v0 * .5) { P.hlArm = false; P.hlN = (P.hlN || 0) + 1; P.hlT = 0; P.hoverHoldT = 0; sfxSet('whoosh', .32, 1.5, 1.7); }
+  if (P.hlT >= 0 && P.hlT < T) { P.vel.y = Math.max(P.vel.y, v0 * (1 - P.hlT / T)); P.hlT += dt; P.bootKick = Math.max(P.bootKick || 0, .3); P.hoverHoldT = 0; }
+}
 
 // ---------------------------------------------------------------- DODGE FX (build 565, his: light 'action' FX on the left-stick dodges -- the side roll, the backflip
 // dodge, the forward roll; the air flips too). A short motion SMEAR along her path (axial cards at waist height, stretched by her speed, tinted by her hero
