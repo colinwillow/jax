@@ -176,7 +176,7 @@ const CHARS = [
   // differs, 1 m tall at a 0.01 armature). No baked clips in his file: CYANIDE's whole set (+ her stance poses) is RETARGETED onto him at load
   // (retargetClips: rest-delta per bone, the hips' path scaled to his legs), sized so his head bone sits at hers (1.517 m), weapon joints
   // derived from her hold (weaponJoints). clipsFrom: the hero whose clips he wears.
-  { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleHead: .85, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -410,6 +410,7 @@ function loadChar1(def, srcRec) {
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene);
       weaponJoints(srcRec.srcScene, gltf.scene); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
+    { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
     if (CHARS.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
     rec.scene.traverse(o => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.userData.shKeep = 1; }
@@ -490,6 +491,7 @@ function loadChar1(def, srcRec) {
     rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
     if (/^cyber/.test(def.id)) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroHuePatch(m, def.hue || 'pink'); }); // HERO HUE: every heroine (her own band: def.hue)
     { rec.scene.updateMatrixWorld(true); const qi = rec.scene.getWorldQuaternion(new THREE.Quaternion()).invert(); rec.restMQ = new Map(); rec.scene.traverse(o => { if (o.isBone) rec.restMQ.set(o.name, qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()))); }); } // (build 189) bind pose, model space
+    rec.headRest = []; rec.scene.traverse(o => { if (o.isBone && /(Neck|Head)$/.test(o.name)) rec.headRest.push([o, o.quaternion.clone()]); }); // (build 629) the title idle's head, lifted toward rest (08 TQ.head)
     rec.mixer = new THREE.AnimationMixer(rec.scene);
     for (const name of CLIPS) {
       const c = gltf.animations.find(a => a.name === name);
@@ -550,6 +552,7 @@ stage.environment = scene.environment; stage.environmentIntensity = .35;
 stage.fog = new THREE.Fog(0x241032, 40, 160); // (build 169) NIGHT, like the loading art
 const selRoot = new THREE.Group(); stage.add(selRoot);
 const stageAnim = [];
+const STAGEL = { game: [], key: null }; // (build 629) the stage's own lights, for the TITLE LIGHT switch (08_select TQ)
 // POWER JACKED (his title, build 75): the stage is the game's own NIGHT-CYBER world -- an indigo sky with a magenta horizon, drifting cyan /
 // magenta aurora and stars; floating islands of the kit's purple stone with glowing cells and orange caps; a glowing cyan waterfall; a
 // huge neon ring turning behind her; cyan / magenta motes. Lit like a poster: a cool key, a hard cyan rim, a magenta fill.
@@ -572,12 +575,12 @@ const stageAnim = [];
         c += vec3(st);
         gl_FragColor = vec4(c, 1.); }` }));
   stage.add(sky); stageSky = sky; stageAnim.push(t => { skyU.uT.value = t; sky.position.copy(camera.position); }); // (build 169) centred on the camera, so its horizon IS the horizon
-  stage.add(new THREE.HemisphereLight(0x8a6cff, 0x1a0820, .45));
+  const hemi = new THREE.HemisphereLight(0x8a6cff, 0x1a0820, .45); stage.add(hemi);
   const key = new THREE.DirectionalLight(0xffd0f0, 1.9); key.position.set(-3, 6, 5); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 20 }); key.shadow.bias = -.0005;
   const rim = new THREE.DirectionalLight(0x6ff4ff, 2.6); rim.position.set(3, 4, -5);
   const fill = new THREE.DirectionalLight(0xff3ad2, .8); fill.position.set(4, 1, 3);
-  stage.add(key, rim, fill);
+  stage.add(key, rim, fill); STAGEL.game = [[hemi, .45], [key, 1.9], [rim, 2.6], [fill, .8]]; STAGEL.key = key; // (build 629) the TITLE LIGHT switch (08 TQ) fades these against the studio rig
   // islands: the kit's stone (purple-grey caps, darker below), some cells glowing, orange corner caps
   const cube = new THREE.BoxGeometry(1, 1, 1);
   const vox = new THREE.InstancedMesh(bevTag(cube.clone()), new THREE.MeshStandardMaterial({ roughness: .85 }), 6000);

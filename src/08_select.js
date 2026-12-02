@@ -96,7 +96,7 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || selecting); /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (selecting && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
   const holdUp = !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
@@ -459,7 +459,7 @@ addEventListener('pointerdown', e => { TAIM.has = true; TAIM.touch = e.pointerTy
 document.addEventListener('mouseleave', () => { TAIM.has = false; });
 const _tZ = new THREE.Vector3(0, 0, 1), _tR = new THREE.Raycaster(), _tN = new THREE.Vector2(), _tP = new THREE.Vector3(), _tC = new THREE.Vector3(), _tPl = new THREE.Plane();
 function taimYaw(base, dt) { // called from the title camera block (10_update): her ROOT yaw (TAIM.rootK of the turn; the spine takes the rest in titleAim)
-  const now = performance.now(), F = TAIM.force, live = !!F || (TAIM.has && (!TAIM.touch || now - TAIM.t < TAIM.touchHold * 1000));
+  const now = performance.now(), F = TAIM.force, live = !tqIdle() && (!!F || (TAIM.has && (!TAIM.touch || now - TAIM.t < TAIM.touchHold * 1000))); /* (629) TITLE POSE IDLE: no cursor aim */
   TAIM.k += ((live ? 1 : 0) - TAIM.k) * (1 - Math.exp(-dt * TAIM.rate)); if (live) TAIM.up = true; else if (TAIM.k < .03) TAIM.up = false; // (466) held while live: no pop
   TAIM.live = live;
   const s = 1 - Math.exp(-dt * (F ? 22 : TAIM.rate)); TAIM.tgtS.lerp(TAIM.tgt, s); // ONE damped target point
@@ -482,7 +482,7 @@ const _tiL = new THREE.Vector3(); // the barrel in the weapon joint's own frame 
 function titleBarrel(wr, out) { wr = B.RightHand || wr; wr.getWorldQuaternion(_titw); return out.copy(_tiL).applyQuaternion(_titw).normalize(); }
 function titleBarrelInit(wr) { const g = new THREE.Vector3(); (B.RightHand || wr).getWorldQuaternion(_titw); /* the grip's barrel rides the HAND (the gun is placed from the hand's grip frame later in the frame) */
   if (typeof gripPis === 'function' && gripPis() && gripBarrel('Right', g)) _tiL.copy(g.normalize()).applyQuaternion(_titw.clone().invert()); else _tiL.set(-1, 0, 0); }
-function titleAim(dt) { const rec = RECS[charId], wr = typeof handBone === 'function' && handBone(); if (tartActive() || TAIM.noFix || !selecting || !TAIM.up || TAIM.k < .002 || !rec || !rec.spine || !rec.spine1 || !spine2 || !wr) return;
+function titleAim(dt) { const rec = RECS[charId], wr = typeof handBone === 'function' && handBone(); if (tqIdle() || tartActive() || TAIM.noFix || !selecting || !TAIM.up || TAIM.k < .002 || !rec || !rec.spine || !rec.spine1 || !spine2 || !wr) return;
   model.updateMatrixWorld(true); titleBarrelInit(wr);
   for (let pass = 0; pass < 2; pass++) { // two passes: the second takes up what the hand's lever arm left over
     model.updateMatrixWorld(true); titleBarrel(wr, _tita); wr.getWorldPosition(_titb); const want = _titb.subVectors(TAIM.tgtS, _titb).normalize();
@@ -680,3 +680,58 @@ function hpillTick(force) { const play = !selecting, R = document.documentElemen
   for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px;text-align:center';
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); op = Math.round(clamp(op + d * .05, .4, 1) * 100) / 100; document.documentElement.style.setProperty('--hudop', op); try { localStorage.setItem('jax.hudop', String(op)); } catch (er) {} show(); }); r.appendChild(b); }
   r.insertBefore(t, r.firstChild); perfRow('LOOK', r); }
+// ---------------------------------------------------------------- TITLE QUALITY (build 629, his: "the title screen render looks low quality ... TRIPO's viewer is
+// surely just three.js, no reason ours can't look that good"). What was degrading the 3-D hero on the title, measured in the code:
+//   RES: the title drew at the GAME's ratio -- AUTO starts at 1.25 and tops out at 1.6 (a 3x phone: ~42 % of its pixels, then upscaled = soft);
+//   POST: his game grade -- sharpen .8 (fizzes fine texture), exposure .5 into ACES, a full vignette, sat 1.06; LIGHT: a pink key (with its own
+//   self-shadow), a 2.6 cyan rim, a magenta fill and a purple hemi -- every texture recoloured; TEXTURES: anisotropy 1 (07 now sets 8 on the heroes'
+//   maps), and since 627 the heroes' 2K maps were cut to 1K (07 TEXCAP, fixed in 628).
+// Each lever is a switch (perf panel, LOOK): TITLE RES FULL / AUTO, TITLE LIGHT STUDIO / GAME, TITLE POST CLEAN / GAME, TITLE BG ON / OFF, TITLE POSE IDLE / AIM.
+//   FULL = the device's own ratio (capped at TQ.cap) on the title only -- the game keeps AUTO. STUDIO = a soft neutral rig (a grey room's light + a
+//   gentle key, a cool fill, a subtle rim, no shadow) -- the textures carry the look, as TRIPO's viewer. CLEAN = Khronos PBR NEUTRAL tone mapping
+//   (keeps base colours), no sharpen, a light vignette, the glow only above a high threshold, MSAA. BG OFF = a plain charcoal radial gradient
+//   (TRIPO's), the stage's dressing hidden. IDLE = the hero stands in her own idle (calm: the action idle, one leg back), no gun, no cursor aim.
+const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'ON', pose: 'IDLE' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq') || '{}'); } catch (e) { return {}; } })());
+TQ.cap = 3; TQ.head = .5; TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
+function tqSave() { try { localStorage.setItem('jax.tq', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose })); } catch (e) {} }
+function tqIdle() { return selecting && TQ.pose === 'IDLE'; } // read by animate (pisDown) and the title aim
+// the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
+function titleRes() { const g = DRES.auto ? DRES.r : (DRES.fixed || DRES.r), want = Math.min(devicePixelRatio || 1, selecting && TQ.res === 'FULL' ? TQ.cap : g);
+  if (Math.abs(renderer.getPixelRatio() - want) > 1e-3) { renderer.setPixelRatio(want); renderer.setSize(innerWidth, innerHeight); } }
+function tqStudio() { if (TQ.studio) return TQ.studio;
+  const e = new THREE.Scene(), room = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: 0x3c3c3e, side: THREE.BackSide })); e.add(room);
+  for (const [x, y, z, k] of [[-3, 3, 3, 3], [3, 1, 2, 1.2], [0, 2, -4, 1.5]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k) })); p.position.set(x, y, z); p.lookAt(0, 1, 0); e.add(p); }
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(e, .04).texture; pm.dispose();
+  const key = new THREE.DirectionalLight(0xfff6ee, 0), fill = new THREE.DirectionalLight(0xdfe8ff, 0), rim = new THREE.DirectionalLight(0xffffff, 0), hemi = new THREE.HemisphereLight(0xffffff, 0x4a4a4a, 0);
+  key.position.set(-2, 3.2, 3.5); fill.position.set(3, 1.2, 2.5); rim.position.set(1.2, 2.6, -3.5); stage.add(key, fill, rim, hemi);
+  return TQ.studio = { env, L: [[key, 1.25], [fill, .45], [rim, .85], [hemi, .3]], gameEnv: stage.environment, gameEnvK: stage.environmentIntensity }; }
+function tqGrad() { if (TQ.grad) return TQ.grad; const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d');
+  const g = x.createRadialGradient(256, 440, 0, 256, 440, 640); g.addColorStop(0, '#4b4c50'); g.addColorStop(.55, '#2c2d30'); g.addColorStop(1, '#18191b'); x.fillStyle = g; x.fillRect(0, 0, 512, 1024);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return TQ.grad = t; }
+// the title's frame: replaces 10's `updateStage + lookRender(stage)` while selecting
+function titleRender(dt) {
+  updateStage(dt);
+  // LIGHT: the studio rig and the game's stage lights cross-fade (TQ.k), the environment swaps at the half-way point
+  const S = tqStudio(); TQ.k = damp(TQ.k, TQ.light === 'STUDIO' ? 1 : 0, 8, dt);
+  for (const [L, k] of S.L) L.intensity = k * TQ.k; for (const [L, k] of STAGEL.game) L.intensity = k * (1 - TQ.k);
+  if (STAGEL.key) STAGEL.key.castShadow = TQ.k < .5;
+  if (TQ.k >= .5) { stage.environment = S.env; stage.environmentIntensity = 1; } else { stage.environment = S.gameEnv; stage.environmentIntensity = S.gameEnvK; }
+  // BG: the stage dressing hidden behind a plain gradient
+  if (TQ.bg === 'OFF') { if (!TQ.hid) { TQ.hid = []; for (const c of stage.children) if (c !== selRoot && !c.isLight && c.visible) { c.visible = false; TQ.hid.push(c); } } stage.background = tqGrad(); }
+  else if (TQ.hid) { for (const c of TQ.hid) c.visible = true; TQ.hid = null; stage.background = STAGEBG.on && STAGEBG.tex ? STAGEBG.tex : null; }
+  // POSE: no gun in the idle
+  if (tqIdle()) { if (!TQ.gunHid) TQ.gunHid = new Set(); for (const g of [pistol, typeof pistolL !== 'undefined' ? pistolL : null, launcher, typeof longGun !== 'undefined' ? longGun : null]) if (g && g.visible) { g.visible = false; TQ.gunHid.add(g); } }
+  // HEAD UP: the idle (calm) bows her head -- on a deep TV head that read as 'pitched at the camera'; on the title the neck + head ease back toward their rest
+  { const rc = RECS[charId]; if (tqIdle() && rc && rc.headRest) { const k = rc.def.titleHead != null ? rc.def.titleHead : TQ.head; for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k); } }
+  // POST: the clean grade, for this draw only
+  if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
+    Object.assign(KL, { aa: 'MSAA', sharpen: 0, vig: .22, sat: 1, exposure: 1, bloomK: .35, bloomT: 1.6, warm: TQ.w1 || (TQ.w1 = new THREE.Vector3(1, 1, 1)) });
+    renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
+    try { lookRender(stage, dt); } finally { Object.assign(KL, { aa: keep.aa, sharpen: keep.sharpen, vig: keep.vig, sat: keep.sat, exposure: keep.exposure, bloomK: keep.bloomK, bloomT: keep.bloomT, warm: keep.warm }); renderer.toneMapping = keep.tm; renderer.toneMappingExposure = keep.tme; } }
+  else lookRender(stage, dt);
+}
+// out of the title: whatever the switches hid comes back once (the guns are the game's to show)
+function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = true; TQ.gunHid = null; } }
+{ const mk = (lbl, key, opts) => { const b = document.createElement('button'); const draw = () => b.textContent = lbl + ' ' + TQ[key]; draw();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TQ[key] = opts[(opts.indexOf(TQ[key]) + 1) % opts.length]; tqSave(); draw(); }); perfRow('LOOK', b); };
+  mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['ON', 'OFF']); mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
