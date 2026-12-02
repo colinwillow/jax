@@ -21,7 +21,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 535; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 536; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -35,6 +35,10 @@ renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
+// NEW OBJECTS (frame-rate pass, his: "you get the jetpack... there's a hitch"): every object added anywhere is noted here, so the frame it is first drawn
+// the material patches (look / GI / enemy hit / accent) are applied to it FIRST (10 lookRender, newObjPatch) -- each material then compiles once with its
+// final shader, instead of once bare and again for every patch the half-second sweeps add later (2-3 compiles = 2-3 hitches per new thing)
+const NEWOBJ = []; { const add0 = THREE.Object3D.prototype.add; THREE.Object3D.prototype.add = function (...o) { const r = add0.apply(this, o); for (const c of o) if (c && c.isObject3D && NEWOBJ.length < 20000) NEWOBJ.push(c); return r; }; }
 scene.background = new THREE.Color(0xc8dcf8);
 scene.fog = new THREE.Fog(0xbcd4ec, 45, 110); // CREAMY's aerial blue
 // WEATHER (10b_weather): shared early so the fog, the ground / street shaders and the clouds can read it. fogK thickens the fog, dark = the storm's

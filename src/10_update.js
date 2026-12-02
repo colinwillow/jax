@@ -558,8 +558,11 @@ function warmAll() {
   const showAll = root => root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
   showAll(scene); showAll(stage);
   const dc = debMesh.count, rc = rainMesh.count; debMesh.count = Math.max(1, dc); rainMesh.count = Math.max(1, rc);
-  warpSweep(); /* GRID WARP (03b): patched before the compile */ kSweep(scene); kSweep(stage);
+  warpSweep(); /* GRID WARP (03b): patched before the compile */ kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
+  // (frame-rate pass) un-culled for this one frame: everything off screen / outside the shadow box compiles its program AND its shadow-depth program too
+  const culled = []; for (const root of [scene, stage]) root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   try { postDraw(renderer, scene, camera); renderer.render(scene, camera); postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm', e); }
+  for (const o of culled) o.frustumCulled = true;
   for (const o of shown) o.visible = false;
   debMesh.count = dc; rainMesh.count = rc; scene.remove(tmp);
   console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
@@ -711,6 +714,16 @@ function samplerAudit() { const gl = renderer.getContext(), T = new Set([gl.SAMP
     out.push({ n, name: (p.name || p.type || '?') + ' #' + p.id, names }); }
   return out.sort((a, b) => b.n - a.n); }
 setTimeout(() => { if (window.JAX) window.JAX.samplerAudit = samplerAudit; }, 0); /* (JAX is made further down this part) */
+// LATE COMPILES (frame-rate pass, his: "you get the jetpack, or the rocket launcher... and there's a hitch"): a shader program compiled after the boot
+// warm-up stalls that frame. Once the game has been running LATE.settle s, every new program is logged with the frame's time and what drew it (the
+// first scene object using it); DRAW REPORT shows the count + the latest, JAX.late lists them all (the headless warm-up check reads it).
+const LATE = { settle: 6, t: 0, n0: -1, list: [] };
+function lateTick(dt, frameMs) { const P = renderer.info.programs; if (!P) return; const now = performance.now(); if (selecting) { LATE.t = 0; LATE.n0 = -1; return; }
+  if (!LATE.t) LATE.t = now; if (now - LATE.t < LATE.settle * 1000) return; /* wall-clock seconds in play */ if (LATE.n0 < 0) { LATE.n0 = P.length; LATE.seen = new Set(P); return; }
+  if (P.length === LATE.seen.size) return; for (const p of P) if (!LATE.seen.has(p)) { LATE.seen.add(p); let by = '?';
+    scene.traverse(o => { if (by !== '?' || !o.material) return; for (const m of [].concat(o.material)) if (renderer.properties.get(m).currentProgram === p) { let tp = o; while (tp.parent && tp.parent !== scene && tp.parent.parent) tp = tp.parent; by = (tp !== o ? (tp.name || tp.type) + (tp.userData && Object.keys(tp.userData).length ? '{' + Object.keys(tp.userData).slice(0, 2).join(',') + '}' : '') + '>' : '') + (o.name || o.type) + '/' + (m.name || m.type) + (m.color ? ' #' + m.color.getHexString() : '') + (m.map ? ' map' : '') + (o.isSkinnedMesh ? ' skin' : '') + (o.isInstancedMesh ? ' inst' : ''); break; } });
+    LATE.list.push({ t: +clock.toFixed(1), prog: (p.name || p.type || '?') + ' #' + p.id, by, ms: Math.round(frameMs) }); if (LATE.list.length > 60) LATE.list.shift(); } }
+setTimeout(() => { if (window.JAX) window.JAX.late = LATE; }, 0);
 function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBufferDirect;
   const fold = x => String(x).replace(/_?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|_[0-9a-f]{8,}/g, '').replace(/[0-9]+/g, '#');
   const lab = o => { let n = o; while (n.parent && n.parent !== scene && n.parent.parent) n = n.parent; const top = n === o ? '' : (n.name || (n.type + (n.children.length > 1 ? n.children.length : ''))) + '>';
@@ -722,7 +735,8 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
   requestAnimationFrame(() => requestAnimationFrame(() => { R.renderBufferDirect = orig; let D = 0; for (const r of rows.values()) D += r.d;
     const sa = samplerAudit(), bad = sa.filter(x => x.n > SAMPLERS.warn), w = sa[0];
     const sl = w ? `<span style="color:${bad.length ? '#ffb030' : 'inherit'}">SAMPLERS max ${w.n}${bad.length ? ' -- ' + bad.length + ' program(s) over ' + SAMPLERS.warn + ': ' + bad.slice(0, 3).map(x => x.name + ' ' + x.n).join(', ') : ''}</span><br>` : '';
-    PERF.el.innerHTML = '<b>DRAW REPORT</b> ' + D + ' draws<br>' + sl + [...rows].sort((a, b) => b[1].d - a[1].d).slice(0, 16).map(([k, r]) => r.d + ' &nbsp;' + (r.t / 1000).toFixed(0) + 'k &nbsp;' + k.slice(0, 46).replace(/</g, '&lt;')).join('<br>'); PERF.hold = 15000; })); }
+    const ll = LATE.list.length ? `<span style="color:#ffb030">LATE COMPILES ${LATE.list.length}: ${LATE.list.slice(-3).map(x => x.by + ' ' + x.ms + 'ms').join(', ').replace(/</g, '&lt;')}</span><br>` : 'LATE COMPILES 0<br>';
+    PERF.el.innerHTML = '<b>DRAW REPORT</b> ' + D + ' draws<br>' + sl + ll + [...rows].sort((a, b) => b[1].d - a[1].d).slice(0, 16).map(([k, r]) => r.d + ' &nbsp;' + (r.t / 1000).toFixed(0) + 'k &nbsp;' + k.slice(0, 46).replace(/</g, '&lt;')).join('<br>'); PERF.hold = 15000; })); }
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 // the CPU split (frame-rate pass, his: "when the wasps come out it starts getting slow"): per frame, averaged since the last readout -- the whole game
 // update, the enemies in it, the WASPS alone (and how many are alive), the bullets, and the render submit (draw calls + post). cpu >> their sum = the rest
@@ -756,7 +770,7 @@ renderer.setAnimationLoop(() => {
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (DBG.camHook) DBG.camHook(camera, player);
   if (selecting) { updateStage(dt); lookRender(stage, dt); } else { shardFaces(camera); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
-  PERF.lastCpu = performance.now() - now;
+  PERF.lastCpu = performance.now() - now; lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
 // ---------------------------------------------------------------- THE LOOK: KORAJIN's render as the base (look.js). The star button is the
@@ -775,7 +789,12 @@ function lookSet(m) {
 }
 lookBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); lookSet(LOOK.mode === 'korajin' ? 'plain' : 'korajin'); });
 let lookSweep = 0;
+// the new objects' patches, before their first draw (00 NEWOBJ): look + GI on each new subtree; the enemy-hit patch on new enemies; the accents when an enemy came
+function newObjPatch(sc) { const L = NEWOBJ.splice(0); let enemy = false; const roots = new Set(); for (const G of golems) if (G.m) roots.add(G.m);
+  for (const o of L) { if (!o.parent) continue; kSweep(o); if (sc === scene) giSweep(o); if (roots.has(o)) enemy = true; }
+  if (L.length) { try { ehitSweep(); warpSweep(); } catch (e) {} } /* + the grid-warp patch: a new street chunk's materials (03b) */ if (enemy || L.length > 4) { try { accentSweep(true); } catch (e) {} } }
 function lookRender(sc, dt) {
+  if (NEWOBJ.length) newObjPatch(sc);
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
   // (heat pass) the GI field lies on the ground (its light fades with height over ~1.6 m): with her far above it -- the cube planet, 300 m up -- nothing
   // it lights is in view, so it is neither refilled nor sampled (uGiK 0 = every patched material skips its two texture reads); back down, it resumes
