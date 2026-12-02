@@ -60,6 +60,7 @@ function update(dt) {
   gravLock(wish, input.move); // (build 265) a stick held through a cube edge wrap keeps its meaning (00b). FLAT: returns at once
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
   if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); // (build 188) she slows a little down the sights
+  if (hlTick(P, dt)) wish.set(0, 0, 0); /* (build 438) the HARD LANDING's recovery: the stick held for HLAND.dur s (07b) */
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
   if (TPS.on && !selecting) tpsTarget(); // (build 187) where the crosshair really points: a ray from the camera into the world
@@ -217,6 +218,7 @@ function update(dt) {
   if (P.grounded && P.slam) { const sh = P.slam.h; P.slam = false; slamImpact(P.pos.clone(), sh); /* (build 238) from her frame: slamImpact digs along her down */
     if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
+  else if (P.grounded && !wasGrounded && !P.kd && (((P.dropPeak || 0) >= HLAND.h && (P.lastVy || 0) < HLAND.vMin) || (P.lastVy || 0) < HLAND.v)) hlStart(P, clamp(((P.dropPeak || 0) - HLAND.h) / (HLAND.hiH - HLAND.h), 0, 1)); /* (build 438) a BIG drop: the superhero impact (07b) -- not the fall roll */
   else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
   if (P.grounded && !wasGrounded && !P.kd && (P.lastVy || 0) < HARD.at) { // a HARD LANDING: dust thrown out, a shake, a ground thud, scaled by the drop

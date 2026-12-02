@@ -307,7 +307,7 @@ function wrLimb(up, mid, end, target, pole, k) {
 const _wrIkW = (v, out) => out.copy(v).applyMatrix4(GFROOT.matrixWorld); // her local frame -> the world (identity in FLAT)
 const _wrIkD = (v, out) => out.copy(v).transformDirection(GFROOT.matrixWorld);
 const _wrPt = new THREE.Vector3(), _wrPl = new THREE.Vector3(), _wrTw = new THREE.Vector3(), _wrPw = new THREE.Vector3();
-function wrIK(dt) { wrMantleIK(dt); const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip;
+function wrIK(dt) { wrMantleIK(dt); hlIK(); /* (build 438) the hard landing's crouch */ const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip;
   P.wrPerchK = clamp((P.wrPerchK || 0) + (on ? dt : -dt) / WR.perchInT, 0, 1); const e = P.wrPerchK, k = e * e * (3 - 2 * e);
   if (on) { P.wrPerchN = [W.nx, W.nz]; P.wrPerchS = W.ph === 'slide' ? Math.min(1, (P.wrPerchS || 0) + dt / .3) : Math.max(0, (P.wrPerchS || 0) - dt / .3); }
   if (k < .002 || !model || !P.wrPerchN) return; const B = wrBones(); if (!B) return;
@@ -327,6 +327,38 @@ function wrIK(dt) { wrMantleIK(dt); const P = player, W = P.wr, on = !!(W && W.k
     // the hands back on the wall behind her, out to her sides (on the slide, up the face: the grip); elbows out to the side
     _wrPt.set(fX + nx * .03 + rx * sd * WR.perchHandW * H, hy + (WR.perchHand + WR.slideHand * sl) * H, fZ + nz * .03 + rz * sd * WR.perchHandW * H); _wrIkW(_wrPt, _wrTw);
     _wrPl.set(rx * sd, -.3, rz * sd); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], _wrTw, _wrPw, k); } }
+
+// ---------------------------------------------------------------- THE HARD LANDING (build 438, his: "If you land from a really high distance you should SLAM
+// down to the ground; the ground should have a reaction, the screen should shake a little, it should play a noise, very brief, but you shouldn't just land
+// and keep running"). A landing from HLAND.h m+ above the floor (P.dropPeak) or faster than HLAND.v m/s -- never a plain jump / double jump (4.8 m,
+// ~19 m/s) -- is a superhero IMPACT: she drops into a deep crouch, front foot planted, back knee down, her right hand to the ground, chest over her knee
+// (procedural, solved after the clips with the perch's two-bone IK: hips down HLAND.drop x hip, in over HLAND.inT, held, then up by HLAND.dur); a
+// ground ring + dust + the grid ripple (groundFx 'land'), a few rock chips, a shake by the height, a heavy thud. For HLAND.dur s the stick is held
+// (she does not run off), a jump / roll / slide cancels it at once; the stick then picks up where it is. The slam keeps its own impact.
+const HLAND = { h: 6.5, vMin: -12 /* a slow hover / jet descent from up high lands normally */, v: -22, hiH: 20, dur: .32, inT: .05, hold: .13, drop: .44, lean: .6, foot: .3, back: .34, w: .13, hand: .34, handW: .3 };
+function hlStart(P, k) { P.hlT = HLAND.dur; P.hlK = k; P.frollT = 0;
+  shake = Math.max(shake, .16 + k * .26); sfxThud(); sfxSet('land', .9, .62 - k * .1, .72 - k * .1); sfxSet('mhit', .25 + .2 * k, .5, .62);
+  gravFx(() => { if ((P.lastVy || 0) > HARD.at + .5 * (HARD.big - HARD.at)) groundFx(P.pos, 'land', .75 + .25 * k, 2.3 + k); /* (a faster one already got it from HARD, 10) */
+    const g = P.pos.clone().setY(P.pos.y + .1), n = 18 + Math.round(k * 10);
+    for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.08, .08), sp = rand(6, 9) * (1 + k * .5); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .3), Math.cos(a) * sp), rand(.3, .45), .3, 1 + k * .6, 0xe0fbff, 0x30d8ff, true, .85, 2.4); } /* the impact ring */
+    for (let q = 0; q < 5 + Math.round(k * 5); q++) { const a = rand(0, 6.283), sp = rand(2, 5); spawnDebris(g.x + Math.sin(a) * .3, g.y, g.z + Math.cos(a) * .3, Math.sin(a) * sp, rand(3, 6), Math.cos(a) * sp, 0x8a8174, CELL * rand(.15, .3), rand(.8, 1.4)); } }); }
+function hlTick(P, dt) { if (!(P.hlT > 0)) return false; P.hlT -= dt;
+  if (input.jump || input.roll || input.slide || !P.grounded || P.kd) { P.hlT = 0; return false; } // a jump / roll / slide cancels the recovery at once
+  return true; }
+function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
+  const t = HLAND.dur - P.hlT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const k = t < HLAND.inT ? sm(t / HLAND.inT) : t < HLAND.inT + HLAND.hold ? 1 : 1 - sm((t - HLAND.inT - HLAND.hold) / (HLAND.dur - HLAND.inT - HLAND.hold));
+  if (k < .002) return; const H = WR.hip * (.8 + .2 * (P.hlK || 0)), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx; // her right
+  model.position.y -= HLAND.drop * H * k; model.updateMatrixWorld(true);
+  if (B.Spine) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -HLAND.lean * k); // the chest over her front knee
+    B.Spine.getWorldQuaternion(_ik.wq); B.Spine.parent.getWorldQuaternion(_ik.pq).invert(); B.Spine.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); B.Spine.updateMatrixWorld(true); }
+  const x = P.pos.x, y = P.pos.y, z = P.pos.z;
+  for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) { // the LEFT foot planted out in front, the RIGHT knee down behind her
+    const along = sd < 0 ? HLAND.foot * H : -HLAND.back * H; _wrPt.set(x + fx * along + rx * sd * HLAND.w * H, y + .09, z + fz * along + rz * sd * HLAND.w * H); _wrIkW(_wrPt, _wrTw);
+    _wrPl.set(fx + rx * sd * .25, sd < 0 ? .3 : -.6, fz + rz * sd * .25); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k); }
+  // the right hand to the ground beside her front foot, the elbow out
+  _wrPt.set(x + fx * HLAND.hand * H + rx * HLAND.handW * H, y + .08, z + fz * HLAND.hand * H + rz * HLAND.handW * H); _wrIkW(_wrPt, _wrTw);
+  _wrPl.set(rx - fx * .4, 0, rz - fz * .4); _wrIkD(_wrPl, _wrPw); wrLimb(B.RightArm, B.RightForeArm, B.RightHand, _wrTw, _wrPw, k); }
 
 // ---------------------------------------------------------------- THE JET DASH (build 406, his: "when you're shooting in the air, using your jet-boot floaters,
 // you're in STRAFE. FLICK the LEFT stick left / right / forward / back and she does an IN-AIR SLIDE: her jet boots zip her over in that direction, a
