@@ -77,9 +77,9 @@ function postQuad(R) {
   const m = new THREE.ShaderMaterial({
     uniforms: { tD: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uFx: { value: 1 }, uSh: { value: 0 }, uBk: { value: 0 }, uVig: { value: 0 },
       uAsp: { value: 1 }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uExp: { value: 1 }, uWp: { value: new THREE.Vector4(.5, .5, 0, 0) },
-      uWn: { value: 0 }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, /* GRID WARP LOCAL (src/03b_warp.js, KL.wsrc) */
+      uWn: { value: 0 }, uWc: { value: new THREE.Vector3() }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, /* GRID WARP LOCAL (src/03b_warp.js, KL.wsrc) */
     depthTest: false, depthWrite: false, vertexShader: VS,
-    fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; uniform vec4 uWp; uniform float uWn; uniform vec4 uWa[8], uWb[8]; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; uniform vec4 uWp; uniform float uWn; uniform vec3 uWc; uniform vec4 uWa[8], uWb[8]; varying vec2 vUv;
       float L(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
       vec3 nzC(vec3 c) { return clamp((any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : c, vec3(0.0), vec3(64.0)); }   /* (build 512) the clamp too: iOS fast-math can compile isnan() away, and max / min still drop a NaN */
       vec3 T(vec2 u) { return nzC(texture2D(tD, u).rgb); }   /* every scene tap guarded: one NaN pixel (FXAA / sharpen neighbours) smeared a 3 px BLACK blot, a row of them a black line */
@@ -95,11 +95,12 @@ function postQuad(R) {
           c = max(c + clamp(cM - 0.25 * s4, -0.12, 0.12) * uSh, c * 0.75); }   /* (build 233, his: "rings... somehow there's an outline being drawn"): a thin HDR-bright line (the sky's neon rings, x2.2) made cM - its neighbours hugely NEGATIVE beside it, so the sharpen crushed those pixels to BLACK -- dashed black rings. The difference is clamped and a pixel can never drop below 75% of itself */   // (build 100) the sharpen without FXAA (AA OFF / MSAA)
         if (uWp.z > 0.002) { vec2 dq = (vUv - uWp.xy) * vec2(uAsp, 1.0); float d = length(dq), x = (d - uWp.w) * 14.0, w = exp(-x * x) * uWp.z;   /* (build 248) the COMBO ripple (05g, KL.warp): a ring pushing outward, split red / blue */
           if (w > 0.002) { vec2 o = dq / max(d, 1e-4) / vec2(uAsp, 1.0) * w * 0.012; c = vec3(T(vUv + o * 1.7).r, T(vUv + o).g, T(vUv + o * 0.3).b) * (1.0 + w * 0.18); } }
-        if (uWn > 0.5) { vec2 ap = vec2(uAsp, 1.0), p = vUv * ap, off = vec2(0.0);   /* GRID WARP LOCAL (03b, KL.wsrc): tracers part the air round their path, impacts / blasts throw a ring */
+        if (uWn > 0.5) { vec2 ap = vec2(uAsp, 1.0), p = vUv * ap, off = vec2(0.0), offC = vec2(0.0);   /* GRID WARP LOCAL (03b, KL.wsrc): tracers part the air round their path, impacts / blasts throw a ring */
           for (int i = 0; i < 8; i++) { if (float(i) >= uWn) break; vec4 A = uWa[i], B = uWb[i]; vec2 a = A.xy * ap;
-            if (B.z < 0.5) { vec2 ab = A.zw * ap - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-7), 0.0, 1.0); vec2 q = p - a - ab * t; float d = length(q), x = d / B.x; off += q / max(d, 1e-5) * x * exp(-x * x) * B.y * (0.25 + 0.75 * t); }
-            else { vec2 q = p - a; float d = length(q), x = (d - B.w) / B.x; off += q / max(d, 1e-5) * exp(-x * x) * B.y; } }
-          float m = length(off); if (m > 1e-4) { off /= ap; c = vec3(T(vUv - off * 1.3).r, T(vUv - off).g, T(vUv - off * 0.7).b) * (1.0 + min(m * 25.0, 0.3)); } }
+            if (B.z < 0.5) { vec2 ab = A.zw * ap - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-7), 0.0, 1.0); vec2 q = p - a - ab * t; float d = length(q), x = d / B.x; vec2 o1 = q / max(d, 1e-5) * x * exp(-x * x) * B.y * (0.25 + 0.75 * t); off += o1; offC += o1; }
+            else { vec2 q = p - a; float d = length(q), x = (d - B.w) / B.x; vec2 o1 = q / max(d, 1e-5) * exp(-x * x) * B.y; off += o1; offC += o1 * A.z; } }   /* A.z: the ring's chroma share (03b SLFX) */
+          offC *= mix(1.0, smoothstep(0.08, 0.34, length((vUv - uWc.xy) * ap)), uWc.z);   /* (build 511) during a slide the colour split clears round her */
+          float m = length(off); if (m > 1e-4 || length(offC) > 1e-4) { off /= ap; offC /= ap; c = vec3(T(vUv - off - offC * 0.3).r, T(vUv - off).g, T(vUv - off + offC * 0.3).b) * (1.0 + min(m * 25.0, 0.3)); } }
         if (uBk > 0.0) c += texture2D(tB, vUv).rgb * uBk;
         c *= uWarm; if (uSat != 1.0) { float sl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(sl), c, uSat), 0.0); }
         if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); q *= 1.1 / length(vec2(uAsp, 1.0)); /* (his, 497: 'in widescreen it is so dark on the sides') the falloff is scaled by the screen DIAGONAL, so landscape matches portrait (unchanged at a phone's portrait aspect) */ c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
@@ -135,6 +136,6 @@ export function postDraw(R, S, cam) {
   const U = q.m.uniforms; q.me.material = q.m;
   U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = KL.aa === 'FXAA' || KL.aa === 'MSAA+FXAA' ? 1 : 0; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
   U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure; if (KL.warp) U.uWp.value.copy(KL.warp); else U.uWp.value.z = 0;
-  { const S = KL.wsrc; U.uWn.value = S ? S.n : 0; if (S) for (let i = 0; i < S.n; i++) { U.uWa.value[i].copy(S.a[i]); U.uWb.value[i].copy(S.b[i]); } } /* GRID WARP LOCAL (03b) */
+  { const S = KL.wsrc; U.uWn.value = S ? S.n : 0; if (S && S.c) U.uWc.value.copy(S.c); else U.uWc.value.z = 0; if (S) for (let i = 0; i < S.n; i++) { U.uWa.value[i].copy(S.a[i]); U.uWb.value[i].copy(S.b[i]); } } /* GRID WARP LOCAL (03b) */
   R.setRenderTarget(prevT); R.render(q.s, q.cam);
 }

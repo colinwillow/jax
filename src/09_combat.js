@@ -1502,7 +1502,7 @@ const slideV = () => SLT.on ? SLT.v : SLIDE.v; /* (10) the burst + the slide's o
   SLT.trail = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   SLT.trail.visible = false; SLT.trail.frustumCulled = false; scene.add(SLT.trail); SLT.pts = []; }
 const _sP = new THREE.Vector3(), _sU = new THREE.Vector3(), _sR = new THREE.Vector3(), _sQ = new THREE.Quaternion(), _sM = new THREE.Matrix4(), _sS = new THREE.Vector3(), _sA = new THREE.Vector3();
-function slideSpike(at, up, out, dir, h) { if (SLT.spk.length >= SLT.max) SLT.spk.shift();
+function slideSpike(at, up, out, dir, h) { const pk = typeof slK === 'function' ? slK('part') : 1; if (pk <= 0 || (pk < 1 && Math.random() > pk)) return; if (pk > 1) h *= pk; /* (build 511) SLIDE PARTICLES */ if (SLT.spk.length >= SLT.max) SLT.spk.shift();
   /* leaning OUT (and a little back): the shard's axis = up tilted toward `out` */
   const ax = up.clone().multiplyScalar(Math.cos(rand(.45, .85))).addScaledVector(out, rand(.5, .8)).addScaledVector(dir, -rand(.05, .3)).normalize();
   SLT.spk.push({ p: at.clone(), ax, out: out.clone(), q: new THREE.Quaternion().setFromUnitVectors(_sA.set(0, 1, 0), ax).multiply(new THREE.Quaternion().setFromAxisAngle(_sA.set(0, 1, 0), rand(0, 6.28))),
@@ -1515,7 +1515,7 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
   for (const G of golems) { if (!G.alive || P.slideHit.has(G) || G.drop > 0) continue; if (G.pos.distanceTo(pw) > SLT.reach + (G.r || .5) * .5) continue;
     P.slideHit.add(G); hurtGolem(G, SLT.dmg, dir.clone().multiplyScalar(2.2)); G.vel.y = Math.max(G.vel.y || 0, SLT.knock); if (G.vel) G.vel.addScaledVector(dir, 4);
     const hp = G.pos.clone().addScaledVector(up, .6); if (typeof enemyHitFx === 'function') enemyHitFx(G, SLT.dmg, dir, hp, !G.alive);
-    if (typeof warpBlast === 'function') warpBlast(hp, 1.6, 1, 'plasma', '', 1); sfxSet('mhit', .6, .8, .95); if (SLSND.on) sfxImpact(melMat(G), !G.alive); /* (build 388) + the material smash */ shake = Math.max(shake, .3); HST.t = Math.max(HST.t, SLT.hs); if (typeof haptic === 'function') haptic(25);
+    if (typeof warpBlast === 'function') { WARP.slide = true; warpBlast(hp, 1.6, 1, 'plasma', '', 1); WARP.slide = false; } sfxSet('mhit', .6, .8, .95); if (SLSND.on) sfxImpact(melMat(G), !G.alive); /* (build 388) + the material smash */ shake = Math.max(shake, .3 * slK('master')); HST.t = Math.max(HST.t, SLT.hs); if (typeof haptic === 'function') haptic(25);
     for (let q = 0; q < 6; q++) slideSpike(hp.clone().addScaledVector(up, -.6).addScaledVector(right, rand(-.5, .5)), up, right.clone().multiplyScalar(q % 2 ? 1 : -1), dir, rand(.9, 1.4)); }
   /* THE TUNNEL: every block in a slide-height box ahead of her breaks (the block path: bulletHit); props too; the voxel world carves */
   const T = SLT.tunnel; let broke = 0, slMat = null;
@@ -1524,17 +1524,17 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
     if (cells.get(key(Math.floor(_sP.x / CELL), Math.floor(_sP.y / CELL), Math.floor(_sP.z / CELL)))) { const r = bulletHit(_sP, dir, 3); if (r) { broke++; if (!slMat) slMat = r; if (broke < 4) impactFx(_sP.clone(), dir.clone(), r); } } }
   for (const f of [.6, 1.1]) for (const h of [.35, .9]) { _sP.copy(pw).addScaledVector(dir, f).addScaledVector(up, h); const R = typeof propAt === 'function' && propAt(_sP, .1); if (R && R.alive) { hurtProp(R, 6, dir.clone().multiplyScalar(2)); impactFx(_sP.clone(), dir.clone(), 'block_wood'); broke++; } }
   if (typeof voxCarve === 'function' && typeof VOX !== 'undefined' && VOX && VOX.on) broke += voxCarve(_sP.copy(pw).addScaledVector(dir, .9).addScaledVector(up, .6), .8, dir.clone(), 24) ? 1 : 0;
-  if (broke) { P.vel.x *= Math.pow(SLT.slow, Math.min(broke, 6)); P.vel.z *= Math.pow(SLT.slow, Math.min(broke, 6)); shake = Math.max(shake, .22); if (SLSND.on) { const m = String(slMat || 'block_rock').replace('block_', ''); sfxImpact(m === 'metal' ? 'metal' : m === 'wood' ? 'wood' : 'stone', broke >= 4); } else sfxSet('crash', .5, .9, 1.1); } /* (build 388) NEW: the material smash (throttled in 06) */
+  if (broke) { P.vel.x *= Math.pow(SLT.slow, Math.min(broke, 6)); P.vel.z *= Math.pow(SLT.slow, Math.min(broke, 6)); shake = Math.max(shake, .22 * slK('master')); if (SLSND.on) { const m = String(slMat || 'block_rock').replace('block_', ''); sfxImpact(m === 'metal' ? 'metal' : m === 'wood' ? 'wood' : 'stone', broke >= 4); } else sfxSet('crash', .5, .9, 1.1); } /* (build 388) NEW: the material smash (throttled in 06) */
   /* THE CRYSTALS: pairs at her feet, leaning out; ground chunks at her heel */
   SLT.acc += dt; while (SLT.acc >= SLT.every) { SLT.acc -= SLT.every; const h = (.55 + .65 * k) * rand(.8, 1.1);
     for (const sg of [-1, 1]) { const o = right.clone().multiplyScalar(sg); slideSpike(_sP.copy(pw).addScaledVector(o, rand(.28, .42)).addScaledVector(dir, rand(-.15, .2)).addScaledVector(up, -.05), up, o, dir, h); } }
-  if (Math.random() < dt * 30) { const o = right.clone().multiplyScalar(Math.random() < .5 ? -1 : 1); _sP.copy(pw).addScaledVector(o, .3);
+  if (Math.random() < dt * 30 * slK('part')) { const o = right.clone().multiplyScalar(Math.random() < .5 ? -1 : 1); _sP.copy(pw).addScaledVector(o, .3);
     spawnDebris(_sP.x, _sP.y + .05, _sP.z, (o.x * rand(2, 4) - dir.x * rand(1, 3)) + up.x * rand(3, 6), up.y * rand(3, 6) + o.y * 2, (o.z * rand(2, 4) - dir.z * rand(1, 3)) + up.z * rand(3, 6), Math.random() < .5 ? 0x3a3346 : 0x5a4f66, rand(.08, .16), rand(.5, .9), 10); }
-  for (let q = 0; q < 2; q++) spark(_sP.copy(pw).addScaledVector(dir, -.2).addScaledVector(up, .05), dir.clone().multiplyScalar(-rand(2, 5)).addScaledVector(up, rand(1.5, 4)).addScaledVector(right, rand(-1.5, 1.5)), rand(.2, .35), rand(.15, .3), 12 + Math.floor(rand(0, 4)), Math.random() < .5 ? SLT.col : SLT.col2, { drag: 3 });
+  for (let q = 0; q < 2; q++) if (Math.random() < slK('part')) spark(_sP.copy(pw).addScaledVector(dir, -.2).addScaledVector(up, .05), dir.clone().multiplyScalar(-rand(2, 5)).addScaledVector(up, rand(1.5, 4)).addScaledVector(right, rand(-1.5, 1.5)), rand(.2, .35), rand(.15, .3), 12 + Math.floor(rand(0, 4)), Math.random() < .5 ? SLT.col : SLT.col2, { drag: 3 });
   /* the gouge + the grid furrow */
   SLT.pts.unshift({ p: pw.clone().addScaledVector(up, .02), r: right.clone(), t: 0 }); if (SLT.pts.length > SLT.n) SLT.pts.length = SLT.n;
-  if (typeof wsWake === 'function' && typeof wSheet === 'function' && wSheet()) { wsWake(pw, 3.5 * k + 1.2, hexRGB(0x36e8ff), 16, .7); for (const sg of [-1, 1]) wsWake(_sP.copy(pw).addScaledVector(right, sg * .9).addScaledVector(dir, -.6), 2 * k + .6, hexRGB(0xff3ad2), 10, .5); }
-  SLT.kick -= dt; if (SLT.kick <= 0 && typeof warpBlast === 'function') { SLT.kick = SLT.kickEvery; warpBlast(_sP.copy(pw).addScaledVector(dir, -.4), 1.1, .45 * k + .2, 'plasma', '', 1); }
+  if (typeof wsWake === 'function' && typeof wSheet === 'function' && wSheet()) { const wk = slK('warp'); wsWake(pw, (3.5 * k + 1.2) * wk, hexRGB(0x36e8ff), 16, .7 * Math.min(1, wk)); for (const sg of [-1, 1]) wsWake(_sP.copy(pw).addScaledVector(right, sg * .9).addScaledVector(dir, -.6), (2 * k + .6) * wk, hexRGB(0xff3ad2), 10, .5 * Math.min(1, wk)); }
+  SLT.kick -= dt; if (SLT.kick <= 0 && typeof warpBlast === 'function') { SLT.kick = SLT.kickEvery; WARP.slide = true; warpBlast(_sP.copy(pw).addScaledVector(dir, -.4), 1.1, .45 * k + .2, 'plasma', '', 1); WARP.slide = false; }
   if (!SLSND.on && Math.random() < dt * 10) sfxSet('imp_metal', .1, 1.6, 2.1); /* the crackle (OLD; NEW: 06 sfxSlideTick) */ }
 function slideFxTick(dt) { /* (10, every frame) the crystals grow / crack / sink; the gouge cools */
   const L = SLT.spk; let n = 0;
