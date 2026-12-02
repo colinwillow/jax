@@ -287,7 +287,7 @@ function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect()
     // landscape: UP the right edge, just under the weapon row -- as high as the folding ring (GBTN.R) still fits on screen -- out of the pad's reach
     if (row) { const m = GBTN.R + 32, cy = clamp(Math.max(r.bottom + 14 + 25, GBTN.R + 22), 25, innerHeight - m); // (build 418) landscape: where the WHOLE ring fits on screen -- mid-height, its ring's reach in from the right edge
       bombBtn.style.top = Math.round(cy - 25) + 'px'; bombBtn.style.right = Math.round(m - 25) + 'px'; }
-    else { bombBtn.style.top = Math.round(Math.max(r.top - 60, 110)) + 'px'; /* (build 499) portrait: ABOVE the rail, out of the dynamic pad's travel (it was under the rail's foot, ~2/3 down) */ bombBtn.style.right = 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; } }
+    else { bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; /* (his, 506: 'on vertical it's way up there, I can't push it with my thumb') portrait is back under the rail's foot, in thumb reach -- his 497 note was about LANDSCAPE only */ bombBtn.style.right = 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; } }
   const want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
   if (gb && !gb.stick && (performance.now() - gb.t0) / 1000 > GBTN.tap) gbOpen(); // held past a tap: the stick folds out
   const bg = QN.held && gb ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg;
