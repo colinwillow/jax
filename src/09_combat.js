@@ -1246,9 +1246,13 @@ function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on &
   P.tpsPitch = damp(P.tpsPitch || 0, want, 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;
   const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); /* her right: leaning BACK about it raises the aim */
   for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
+// BULLET SPEED (build 465, his: "Make bullets faster; they seem kind of slow."): every bullet gun's speed x BSPD.mult (perf panel BULLET SPEED x1 / x1.5 / x2;
+// default x1.8). The life shrinks to match, so the reach grows only a little (x1.2 at most) -- the hits stay reliable: the .2 m substeps scale with speed.
+const BSPD = { mult: 1.8, opts: [1, 1.5, 1.8, 2] };
+try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BSPD.mult = v; } catch (e) {}
 function fireBullet(from, dir, GN = GUNS.pistol) {
-  const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
-  bullets.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg }); lootShot(weapon(), bullets[bullets.length - 1], GN); /* (build 246) ammo + (247) the bullet power-ups (05g) */
+  const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
+  bullets.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: PISTOL.life * Math.min(1, 1.2 / BSPD.mult) }); lootShot(weapon(), bullets[bullets.length - 1], GN); /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5); // a wisp of smoke
@@ -1307,7 +1311,7 @@ function updateBullets(dt) { streakTick(dt);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir, U.dmg); }
     if (hit) { U.m.position.sub(_step); impactFx(U.m.position, dir, hit); if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
-    if (hit || U.age > PISTOL.life) { scene.remove(U.m); bullets.splice(i, 1); }
+    if (hit || U.age > (U.life || PISTOL.life)) { scene.remove(U.m); bullets.splice(i, 1); }
   }
 }
 
