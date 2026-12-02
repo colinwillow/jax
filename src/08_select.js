@@ -384,5 +384,10 @@ function selGround() { if (!model || !selecting) return; const id = charId; let 
     model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } });
     SELG.k[id] = isFinite(mb) && isFinite(mg) ? mb - mg : 0; }
   const floor = selRoot.getWorldPosition(v).y, sole = isFinite(mb) ? mb - SELG.k[id] : floor, want = floor - sole;
+  if (!SELG.shadow) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(8,0,16,.85)'); gr.addColorStop(.55, 'rgba(8,0,16,.4)'); gr.addColorStop(1, 'rgba(8,0,16,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; // (build 419) a soft CONTACT SHADOW on the floor under her feet: flat, so it foreshortens with the deck
+    const m = SELG.shadow = new THREE.Mesh(new THREE.PlaneGeometry(.95, .95), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = .006; m.renderOrder = 2; selRoot.add(m); }
   SELG.y = SELG.y == null ? want : SELG.y + (want - SELG.y) * .35; model.position.y = isFinite(SELG.y) ? SELG.y : y0; SELG.last = { id, lift: +want.toFixed(3), k: +SELG.k[id].toFixed(3) }; }
 window.SELG = SELG; // (debug: the last lift per hero)

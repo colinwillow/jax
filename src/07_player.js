@@ -552,7 +552,7 @@ function stageBgTick() { if (!STAGEBG.on) return;
     // little behind her so she draws in front of it; it replaces the old 3-D pedestal + floor rings
     const pt = texL.load('./images/title_pedestal.webp?v=' + BUILD); pt.colorSpace = THREE.SRGBColorSpace;
     const W = STAGEBG.pedW, H = W / 3.97, pm = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-    pm.geometry.translate(0, -(.5 - .236) * H, 0); pm.renderOrder = -1; stage.add(pm); STAGEBG.ped = pm; }
+    pm.geometry.translate(0, -(.5 - .268) * H, 0); /* (build 419) the deck oval's centre measured at 26.8 % down the art (inner ring 461..935 x 61..128 px) */ pm.renderOrder = -1; stage.add(pm); STAGEBG.ped = pm; }
   if (STAGEBG.ped) { // (build 411: every orientation; his "SHRINK the PAD ... they all need to look like they're actually STANDING on it") // (build 208, his: "on desktop the ground pad is tilted and she doesn't look like she's standing on it"): on wide
     // screens the card lies FLAT TO THE SCREEN (the camera's own turn, so the off-centre view no longer shears it) and its deck oval sits on the
     // line from the camera through her feet, .45 m past them -- the painted deck lands exactly under her feet, drawn behind her

@@ -44,7 +44,10 @@ const wish = new THREE.Vector3(), aimW = new THREE.Vector3(0, 0, 1), moveLocal =
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new THREE.Quaternion();
-const SELW = { back: 4.8, camY: 1.35, lookY: .95, x: -.5, pBack: 5.3, pLookY: .55 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
+// (build 419, his: "the camera's perspective isn't LOW enough, their feet don't look like they're standing on the IMAGE of the platform"): the painted pad's
+// deck oval is 474 x 67 px -- height / width .14 = sin(~8 deg): the art looks at its deck from ~8 deg above. The title camera now sees her feet from
+// that same angle (its height over the floor = distance x tan 8 deg), so the 3-D floor under her foreshortens like the drawn deck.
+const SELW = { back: 4.8, x: -.5, pBack: 5.3, pitch: 8 * Math.PI / 180, lookY: .9, pLookY: .62 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
 function update(dt) {
   readInput();
   if (selecting || player.kd) { input.move.set(0, 0); input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
@@ -439,7 +442,7 @@ function update(dt) {
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = Math.atan2(cx, back) + SEL.turn; selRoot.rotation.y = P.yaw; selGround();
-    camera.position.set(cx, sy + (portraitS ? 1.25 : SELW.camY), back);
+    camera.position.set(cx, sy + Math.hypot(cx, back) * Math.tan(SELW.pitch), back); // eye height: the pad art's ~8 deg view of the deck
     if (portraitS) camera.lookAt(0, sy + SELW.pLookY, 0); // (build 411) a touch further back + lower aim: her feet and the smaller pad sit above the name plate
     else { // (build 208) WIDE: pulled back so she stands whole on her pad, aimed so she sits at SELW.x across the screen (the logo + buttons take the right)
       const a = Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
