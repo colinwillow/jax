@@ -462,11 +462,7 @@ warpU().uWbOn.value = NBOARD.on ? 1 : 0;
 function warpSet(m) { if (!WARP.modes.includes(m)) return; WARP.mode = m; for (const S of WSH.list) { S._full = true; S._atRest = false; S._dirty = true; } try { localStorage.setItem('jax.gwarp3', m); } catch (e) {} WGF.clear(); if (WCF) WCF.clear(); WRINGS.length = 0; KL.wsrc.n = 0;
   if (warpSet.lbl) warpSet.lbl(); }
 setTimeout(() => {
-  // (build 478) the grid's switches live under a collapsed GRID section: a stray tap while scrolling the panel can't flip the world's look
-  const prow = document.querySelector('#perf .prow'); let row = null;
-  if (prow) { row = document.createElement('div'); Object.assign(row.style, { display: 'none', flexDirection: 'column', gap: '5px', paddingLeft: '8px' }); row.appendChild(document.createElement('span'));
-    const gt = document.createElement('button'); gt.textContent = 'GRID \u25b8'; gt.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const on = row.style.display === 'none'; row.style.display = on ? 'flex' : 'none'; gt.textContent = 'GRID ' + (on ? '\u25be' : '\u25b8'); });
-    prow.insertBefore(row, prow.firstChild); prow.insertBefore(gt, row); }
+  const row = document.querySelector('#perf .prow');   /* (build 479) flat again: the menus worker sections the whole panel */
   if (row) { const b = document.createElement('button'); warpSet.lbl = () => b.textContent = 'GRID WARP ' + WARP.label[WARP.mode] + (WARP.mode !== 'OFF' ? ' ' + WARP.msAvg.toFixed(2) + ' ms' : ''); warpSet.lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); warpSet(WARP.modes[(WARP.modes.indexOf(WARP.mode) + 1) % WARP.modes.length]); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild);
     setInterval(() => { if (WARP.mode !== 'OFF') warpSet.lbl(); }, 1000);
