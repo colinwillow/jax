@@ -13,7 +13,10 @@
 //  * perf SPIDER LEGS 6 / 4 (default 6): 4 = legs 0-3 on the 4-leg sockets, 4 + 5 hidden, diagonal pairs
 const SPIDER = { file: './models/enemies/spider_walker.glb', glb: null, scale: 1.45, legs: 6, stride: .3, strideRun: .22, stepT: .2, stepTRun: .12, lift: .16, lead: .26,
   bob: .025, hover: 1, tilt: .8, lean: .12, twitch: [2.5, 6], clawAbs: null, skitter: 3.2,
-  cy: .45, probe: .32, turn: 4.5, speedK: 1.1 };   // cy: the body centre over its surface point; probe: the crawl probes' height (x scale); turn: rad/s the up may turn
+  cy: .45, probe: .32, turn: 4.5, speedK: 1.1,
+  // JET HOP (his: "little JUMPING spiders: walking on the ground, then a little JUMP and a JETPACK for a few seconds -- one jet on the underside pointing
+  // straight down, maybe it moves around -- and land. Not flying; literally jetpacking around briefly"): crouch -> jump -> the belly jet -> land
+  hop: { crouch: .38, up: 5, alt: 1.4, jet: [1.5, 3], steer: 3.2, drift: .9, cd: [4, 7.5], ledge: 1.2, near: 4.5, far: 11, chance: .35 } };   // cy: the body centre over its surface point; probe: the crawl probes' height (x scale); turn: rad/s the up may turn
 try { const v = +localStorage.getItem('jax.spiderlegs'); if (v === 4 || v === 6) SPIDER.legs = v; } catch (e) {}
 setTimeout(() => gltfLoader.load(SPIDER.file + '?v=' + BUILD, g => { /* (deferred: gltfLoader is a const of 07_player, a later part) */ SPIDER.glb = g.scene; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.shKeep = 1; if (o.material) hitPatch(o.material); } }); spiderRest(); }));
 // the REST, measured once off the file: per leg the link lengths + rest angles in the leg's plane (u = out along the hip's -X, v = up +Y)
@@ -30,7 +33,7 @@ function spiderSkin(G) { if (!SPIDER.glb || !G || G.spider) return false;
   for (const ch of [...G.m.children]) G.m.remove(ch); G.mech = false; G.rig = {};
   const R = SPIDER.glb.clone(true); R.scale.setScalar(SPIDER.scale); const C = new THREE.Group(); C.add(R); G.m.add(C);
   const by = n => R.getObjectByName(n), S = { R, crawl: C, root: by('body_root'), body: by('body'), legs: [], feet: [], t: 0, twT: rand(...SPIDER.twitch), ph: rand(0, 9), lean: 0, n: 0,
-    P: G.pos.clone(), U: new THREE.Vector3(0, 1, 0), Ut: new THREE.Vector3(0, 1, 0), F: new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)), lastF: null, vel: new THREE.Vector3(), air: false, wall: 0 };
+    P: G.pos.clone(), U: new THREE.Vector3(0, 1, 0), Ut: new THREE.Vector3(0, 1, 0), F: new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)), lastF: null, vel: new THREE.Vector3(), air: false, wall: 0, hop: null, hopCd: rand(1.5, 4), jet: 0, crouch: 0, plume: null };
   S.lastF = S.F.clone();
   for (let i = 0; i < 6; i++) S.legs.push({ hip: by('leg' + i + '_hip'), knee: by('leg' + i + '_knee'), claw: by('leg' + i + '_claw'), q0: [by('leg' + i + '_knee').quaternion.clone(), by('leg' + i + '_claw').quaternion.clone()] });
   G.spider = S; G.body = S.body; G.cy = .7; G.c = new THREE.Vector3(); spiderPlace(G); spiderLayout(G, SPIDER.legs); return true; }
@@ -85,10 +88,27 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   dir.addScaledVector(S.U, -dir.dot(S.U)); if (dir.lengthSq() > 1e-4) S.F.lerp(dir.normalize(), 1 - Math.exp(-5 * dt));
   S.F.addScaledVector(S.U, -S.F.dot(S.U)).normalize();
   const h = SPIDER.probe * sc; let moved = 0;
-  if (S.air) { S.vel.y -= 24 * dt; const v = S.vel.length(), hit = v > 1e-3 ? worldRay(S.P, _spD.copy(S.vel).divideScalar(v), v * dt + .05) : null;
-    if (hit && hit.n.dot(S.vel) < 0) { S.P.copy(hit.p); S.Ut.copy(hit.n); S.air = false; S.vel.set(0, 0, 0); sfxThud(); } else { S.P.addScaledVector(S.vel, dt); S.Ut.set(0, 1, 0); }
+  if (S.air) { S.vel.y -= 24 * dt;
+    if (S.jet > 0) { S.jet -= dt; const H = SPIDER.hop; S.vel.y += 24 * dt;   // the belly jet: cancels gravity, then eases it toward a hover height
+      const alt = Math.max(S.hopY + H.alt, tgt.y - .6 + 1), vy = Math.max(-1.2, Math.min(1.8, (alt - S.P.y) * 1.6)) + Math.sin(S.t * 3.1 + S.ph) * .35;
+      S.vel.y = damp(S.vel.y, vy, 2.6, dt);
+      const tx = tgt.x - S.P.x, tz = tgt.z - S.P.z, th = Math.hypot(tx, tz) || 1, wob = Math.sin(S.t * 2.3 + S.ph) * H.drift;   // small drifting steers toward her
+      S.vel.x = damp(S.vel.x, tx / th * Math.min(H.steer, th) + Math.cos(S.t * 1.7) * wob, 2.2, dt); S.vel.z = damp(S.vel.z, tz / th * Math.min(H.steer, th) + Math.sin(S.t * 1.9) * wob, 2.2, dt);
+      spiderJetFx(G, dt); if (S.jet <= 0) spiderJetFx(G, 0, true); }
+    const v = S.vel.length(), hit = v > 1e-3 ? worldRay(S.P, _spD.copy(S.vel).divideScalar(v), v * dt + .05) : null;
+    if (hit && hit.n.dot(S.vel) < 0 && hit.n.y > -.5) { S.P.copy(hit.p); S.Ut.copy(hit.n); S.air = false; S.jet = 0; spiderJetFx(G, 0, true); S.vel.set(0, 0, 0); sfxThud();
+      const pd = player.pos.distanceTo(S.P); if (pd < 12) shake = Math.max(shake, .06 * (1 - pd / 12)); for (let q = 0; q < 5; q++) puff(S.P.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(.2, .8), rand(-1.5, 1.5)), .5, .2, .7, 0xbdb3c3, 0x6a6478, false, .5, 2); }
+    else if (hit && hit.n.y <= -.5) { S.vel.y = Math.min(S.vel.y, 0); }   // a ceiling: a bonk, not a landing
+    else { S.P.addScaledVector(S.vel, dt); S.Ut.set(0, 1, 0); }
     if (S.P.y < -20) { removeGolem(G); return; } }
   else {
+    // THE JET HOP: on open ground, chasing -- she is up a ledge, or a hop would close the distance -> crouch, then jump + the belly jet
+    S.hopCd -= dt; const H = SPIDER.hop, hd = Math.hypot(tgt.x - S.P.x, tgt.z - S.P.z), above = tgt.y - .6 - S.P.y;
+    if (!S.hop && chase && S.hopCd <= 0 && S.U.y > .85 && ((above > H.ledge && hd < 9) || (hd > H.near && hd < H.far && Math.random() < H.chance * dt * 3))) { S.hop = { t: 0 }; }
+    if (S.hop) { S.hop.t += dt; want = 0; S.crouch = Math.min(1, S.hop.t / H.crouch);
+      if (S.hop.t >= H.crouch) { S.hop = null; S.crouch = 0; S.hopCd = rand(...H.cd); S.air = true; S.jet = rand(...H.jet);
+        S.vel.set(tgt.x - S.P.x, 0, tgt.z - S.P.z).normalize().multiplyScalar(Math.min(4, hd / 1.2)); S.vel.y = H.up; S.hopY = S.P.y; S.P.addScaledVector(S.U, .05);
+        spiderJetFx(G, 0, false, true); } }
     let step = want * dt, wall = null;
     const fw = worldRay(_spO.copy(S.P).addScaledVector(S.U, h), S.F, h * .9 + step + .1 * sc);
     if (fw && fw.n.dot(S.U) < .7) { wall = fw; step = Math.min(step, Math.max(0, fw.t - h * .6)); S.Ut.copy(fw.n); }
@@ -109,6 +129,10 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); G.flash = Math.max(0, G.flash - dt); G.body.scale.setScalar(1 + G.flash * .8);
   spiderPlace(G); spiderTick(G, moved / Math.max(dt, 1e-4), dt); }
 function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; const L = S.n, run = Math.min(1, sp / SPIDER.skitter);
+  if (S.air) { // in the air (the jet hop, a fall): the legs hang, a little spread, swinging -- no steps
+    for (let i = 0; i < L; i++) { const h = SPIDER.home[L][i], w = S.crawl.localToWorld(_spH.set(h.x * SPIDER.scale * .85, (-.1 + Math.sin(S.t * 6 + i) * .03) * SPIDER.scale, h.z * SPIDER.scale * .85));
+      S.feet[i].p.lerp(w, 1 - Math.exp(-10 * dt)); S.feet[i].t = 1; } }
+  else {
   // ---- the steps: a foot too far from its home steps there (plus a lead along the velocity), its group at a time
   const stride = SPIDER.stride + (SPIDER.strideRun - SPIDER.stride) * run, T = SPIDER.stepT + (SPIDER.stepTRun - SPIDER.stepT) * run;
   const lead = _spU.copy(S.vel).multiplyScalar(SPIDER.lead * T * 2.2);
@@ -120,12 +144,13 @@ function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; 
   S.twT -= dt; if (sp < .2 && S.twT <= 0) { S.twT = rand(...SPIDER.twitch); const i = Math.floor(Math.random() * L), F = S.feet[i]; if (F.t >= 1) { F.from.copy(F.p); F.to.copy(spiderHomeWorld(G, i)).add(new THREE.Vector3(rand(-.05, .05), 0, rand(-.05, .05))); F.t = 0; F.T = .32; F.tw = 1; } }
   for (let i = 0; i < L; i++) { const F = S.feet[i]; if (F.t >= 1) continue; F.t = Math.min(1, F.t + dt / F.T); const e = F.t * F.t * (3 - 2 * F.t);
     F.p.lerpVectors(F.from, F.to, e); F.p.y += Math.sin(Math.PI * F.t) * SPIDER.lift * SPIDER.scale * (F.tw ? 1.4 : 1 - .35 * run); if (F.t >= 1) { F.tw = 0; } }
+  }
   // ---- the body: hover + bob, tilt to its feet, lean into turns, the flinch drop
   const dyaw = Math.asin(Math.max(-1, Math.min(1, _spX.crossVectors(S.lastF, S.F).dot(S.U)))); S.lastF.copy(S.F); S.lean = damp(S.lean, -dyaw / Math.max(dt, 1e-3) * SPIDER.lean * (.3 + run), 6, dt);
   let fy = 0, px = 0, pz = 0; const inv = _spM.copy(S.crawl.matrixWorld).invert();
   for (let i = 0; i < L; i++) { const f = S.feet[i].p.clone().applyMatrix4(inv); fy += f.y; const h = SPIDER.home[L][i]; px += f.y * h.z; pz += f.y * h.x; }
   fy /= L; const fl = G.flinch || 0;
-  S.root.position.y = SPIDER.lift0 + fy / SPIDER.scale + Math.sin(S.t * (5 + sp * 3)) * SPIDER.bob * (.4 + run) - fl * .08;
+  S.root.position.y = SPIDER.lift0 + fy / SPIDER.scale + Math.sin(S.t * (5 + sp * 3)) * SPIDER.bob * (.4 + run) - fl * .08 - (S.crouch || 0) * .1;
   const pitch = Math.atan(px / L * SPIDER.tilt * 4) , roll = -Math.atan(pz / L * SPIDER.tilt * 4);
   S.root.rotation.set(Math.max(-.5, Math.min(.5, -pitch)) + run * .08, 0, Math.max(-.5, Math.min(.5, roll)) + S.lean);
   // ---- the IK: per leg, the foot into its socket's frame
@@ -154,3 +179,15 @@ function spiderLegsSet(n) { SPIDER.legs = n; try { localStorage.setItem('jax.spi
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (row) { const b = document.createElement('button'); spiderLegsSet.lbl = () => b.textContent = 'SPIDER LEGS ' + SPIDER.legs; spiderLegsSet.lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); spiderLegsSet(SPIDER.legs === 6 ? 4 : 6); sfxSet('ui', .5, 1.1, 1.2); }); row.appendChild(b); }
   if (window.JAX) window.JAX.spider = { SPIDER, spawn: (x, z, y) => { const G = addGolem(x, z, 0); if (G) { if (y !== undefined) G.pos.y = y; spiderSkin(G); G.hiveHome = null; } return G; }, legs: spiderLegsSet, kill: (G, k = 99) => hurtGolem(G, k, new THREE.Vector3(1, 0, .3)) }; });
+
+// THE BELLY JET: a plume straight down from under its body (additive, flickering), puffs off the nozzle, the foot-jet's pfft + a soft hiss of pffts
+const SPJET = { geo: new THREE.ConeGeometry(.12, 1, 10, 1, true).rotateX(Math.PI).translate(0, -.5, 0), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 1.9, 2.4), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }) };
+function spiderJetFx(G, dt, off, ignite) { const S = G.spider, sc = SPIDER.scale;
+  if (!S.plume) { S.plume = new THREE.Mesh(SPJET.geo, SPJET.mat); S.plume.position.set(0, SPIDER.lift0 * sc * .95, -.02 * sc); S.plume.renderOrder = 6; S.plume.frustumCulled = false; S.plume.visible = false; S.crawl.add(S.plume); }
+  const near = Math.max(0, 1 - player.pos.distanceTo(S.P) / 26);
+  if (ignite) { S.plume.visible = true; if (near > 0) sfxPick('fj_pfft', .45 * near, .8, .95, .1); for (let q = 0; q < 8; q++) puff(S.P.clone(), new THREE.Vector3(rand(-2, 2), rand(.3, 1.2), rand(-2, 2)), .55, .25, .9, 0xe6f4ff, 0x7c86a0, false, .55, 2); return; }
+  if (off) { if (S.plume) S.plume.visible = false; return; }
+  S.plume.scale.set(1 + Math.sin(S.t * 41) * .12, (.85 + Math.random() * .35) * sc, 1 + Math.cos(S.t * 37) * .12);
+  S.jetPuff = (S.jetPuff || 0) - dt; if (S.jetPuff <= 0) { S.jetPuff = .045; const n = S.crawl.localToWorld(_spH.set(0, SPIDER.lift0 * sc * .9 - .5 * sc, 0)).clone();
+    puff(n, new THREE.Vector3(rand(-.4, .4), -rand(2, 3.5), rand(-.4, .4)), rand(.3, .45), .12, .45, 0xbfefff, 0x5a7ad0, true, .5, 3); }
+  S.jetSnd = (S.jetSnd || 0) - dt; if (S.jetSnd <= 0 && near > 0) { S.jetSnd = rand(.28, .4); sfxPick('fj_pfft', .16 * near, .9, 1.15, .05); } }
