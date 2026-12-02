@@ -854,3 +854,62 @@ function cellSphere(cx, cy, cz, r, colorFn, sid, squash = 1) {
 function newSid() { const sid = nextSid++; CUR.sids.push(sid); return sid; }
 
 // ---------------- the pieces (x, z = the centre of an 8 m slot; R = the chunk's seeded random)
+
+// ---------------------------------------------------------------- GROUND SCATTER (build 426, his: "people who design environments well: the ground, the
+// SCATTER, the plants..."): four instanced meshes round her -- RUBBLE pebbles, SCRAP bits, cyber-grass TUFTS, glowing CRYSTAL clusters -- placed on a
+// 2 m world grid by hash (the same spot always gets the same thing) and thinned / thickened by the ground's own fields (gmac): pebbles + scrap
+// gather on paths' scuffed borders and in dust, tufts along patch / path edges, crystals in rare clusters. Never on lots, pads, streets, blocks or
+// statics. Rebuilt only when she has moved 4 m (a few hundred hash checks), faded out by distance (22..30 m). 4 draws, no shadows, no lights.
+// Follows GROUND VARIETY ON / OFF.
+const GSCAT = { R: 30, step: 2, at: null, max: { peb: 520, scrap: 160, tuft: 640, crys: 140 }, n: {} };
+const f32 = Math.fround;
+function gHashJS(x, y) { let a = f32(x * .1031), b = f32(y * .1031), c = f32(x * .1031); a -= Math.floor(a); b -= Math.floor(b); c -= Math.floor(c);   /* the shader's gHash in float32, so the pads agree */
+  const d = f32(f32(f32(a * f32(b + 33.33)) + f32(b * f32(c + 33.33))) + f32(c * f32(a + 33.33))); a = f32(a + d); b = f32(b + d); c = f32(c + d);
+  const r = f32(f32(a + b) * c); return r - Math.floor(r); }
+function gHome(x, z) { const cx = Math.floor(x / 8), cz = Math.floor(z / 8), h = gHashJS(cx, cz); if (h >= .3) return false;   /* on a home pad? */
+  const hs = gHashJS(cx + 17.3, cz + 17.3), qx = x - cx * 8 - 4, qz = z - cz * 8 - 4, hx = h < .2 ? 2.5 + Math.floor(hs * 2) * .5 : 2, hz = h < .2 ? 2.5 + Math.floor((hs * 7 % 1) * 2) * .5 : 2;
+  return Math.abs(qx) < hx + .3 && Math.abs(qz) < hz + .3; }
+function gLotAt(x, z) { const cs = 32, cx = Math.round(x / cs), cz = Math.round(z / cs), N = GLOT.N, i = (((cx % N) + N) % N + (((cz % N) + N) % N) * N) * 4, k = GLOT.data[i];
+  if (!k) return 0; const lx = x - cx * cs, lz = z - cz * cs, e = Math.min(16 - Math.abs(lx), 16 - Math.abs(lz));
+  if (e < 7.5) return -1;   /* the street / apron band of a generated chunk */
+  return (Math.abs(lx) < GLOT.data[i + 1] / 255 * 16 + .5 && Math.abs(lz) < GLOT.data[i + 2] / 255 * 16 + .5 && k <= 2) ? -1 : k; }
+function gScatMk() { if (GSCAT.mk) return; GSCAT.mk = 1; const ms = [];
+  const peb = new THREE.IcosahedronGeometry(1, 0); peb.scale(1, .55, 1);
+  const scrap = new THREE.BoxGeometry(1, .12, .35);
+  const tuft = mergeGeometries([0, 1, 2, 3, 4].map(i => { const g = new THREE.ConeGeometry(.05, .5 + (i % 3) * .14, 3, 1); g.translate(0, .25 + (i % 3) * .07, 0); g.rotateZ((i - 2) * .22); g.rotateY(i * 1.3); g.translate(Math.cos(i * 2.4) * .08, 0, Math.sin(i * 2.4) * .08); return g.toNonIndexed(); }));
+  const crys = new THREE.OctahedronGeometry(1, 0); crys.scale(.35, 1, .35); crys.translate(0, .6, 0);
+  const M = { peb: new THREE.MeshStandardMaterial({ color: 0x8a7f9e, roughness: .8, flatShading: true }),
+    scrap: new THREE.MeshStandardMaterial({ color: 0x6a4a52, roughness: .55, metalness: .6, flatShading: true }),
+    tuft: new THREE.MeshStandardMaterial({ color: 0x1d4a66, emissive: new THREE.Color(.02, .12, .2), roughness: .9, flatShading: true }),
+    crys: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }) };
+  for (const [k, g] of [['peb', peb], ['scrap', scrap], ['tuft', tuft], ['crys', crys]]) { const m = new THREE.InstancedMesh(g, M[k], GSCAT.max[k]); m.count = 0; m.frustumCulled = false; m.receiveShadow = k !== 'crys'; m.name = 'gscat_' + k;
+    if (k !== 'peb') m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(GSCAT.max[k] * 3), 3);
+    if (typeof wsCutPatch === 'function') wsCutPatch(M[k]); scene.add(m); GSCAT[k] = m; } }
+const _gsO = new THREE.Object3D(), _gsC = new THREE.Color();
+function gscatBuild(px, pz) { gScatMk(); const S = GSCAT, st = S.step, R = S.R, n = { peb: 0, scrap: 0, tuft: 0, crys: 0 };
+  const put = (k, x, y, z, s, sy, ry, rx = 0, col = null) => { if (n[k] >= S.max[k]) return; _gsO.position.set(x, y, z); _gsO.rotation.set(rx, ry, 0); _gsO.scale.set(s, sy, s); _gsO.updateMatrix(); S[k].setMatrixAt(n[k], _gsO.matrix); if (col) S[k].setColorAt(n[k], col); n[k]++; };
+  const blocked = (x, z) => gHome(x, z) || cells.has(key(Math.floor(x / CELL), 0, Math.floor(z / CELL))) || STATIC.some(b => b.min.y < .6 && x > b.min.x - .2 && x < b.max.x + .2 && z > b.min.z - .2 && z < b.max.z + .2)
+    || STREETS.some(S2 => S2.pts.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 7));
+  const x0 = Math.floor((px - R) / st) * st, z0 = Math.floor((pz - R) / st) * st;
+  for (let gx = x0; gx <= px + R; gx += st) for (let gz = z0; gz <= pz + R; gz += st) {
+    const h1 = hash01(gx * 1.37 + gz * 7.91), h2 = hash01(gx * 3.11 - gz * 1.73 + 9.2), x = gx + h1 * st, z = gz + h2 * st, d = Math.hypot(x - px, z - pz); if (d > R) continue;
+    const fade = 1 - Math.max(0, Math.min(1, (d - 22) / 8)); if (fade <= 0) continue;
+    const lot = gLotAt(x, z); if (lot < 0) continue;
+    const g = gmac(x, z, 1), gw = Math.hypot(gmac(x + .5, z, 1) - gmac(x - .5, z, 1), gmac(x, z + .5, 1) - gmac(x, z - .5, 1)), dm = Math.abs(g - .5) / Math.max(gw, .004), onPath = gw > .004 && dm < 1.2, border = gw > .004 && dm > 1.2 && dm < 3.2;
+    const dust = Math.max(0, Math.min(1, (gmac(x, z, 3) - .7) / .14)), zone = gmac(x, z, 0), h3 = hash01(gx * 5.3 + gz * 2.9 + 1.7), h4 = hash01(gx * 0.71 + gz * 4.3 + 3.3);
+    if (onPath && h3 > .25) continue;   /* a path stays mostly clear */
+    if (blocked(x, z)) continue;
+    const pPeb = .1 + (border ? .4 : 0) + dust * .3 + (lot === 3 ? .3 : 0), pScrap = .015 + (border ? .08 : 0) + (lot === 1 ? .1 : 0), pTuft = lot === 1 ? 0 : .08 + (border ? .3 : 0) + (dust > .05 && dust < .6 ? .35 : 0) + (lot === 4 ? .25 : 0);
+    if (h3 < pPeb) for (let q = 0, c = 1 + Math.floor(h4 * 3); q < c; q++) { const a = (h4 * 9 + q * 2.1) * 6.28, r = q * .35, s = (.1 + hash01(gx + gz * 3 + q) * .22) * fade; put('peb', x + Math.cos(a) * r, s * .25, z + Math.sin(a) * r, s, s, a); }
+    if (h4 < pScrap) { _gsC.setHSL(.95 + h1 * .1, .3, .42 + h2 * .18); const s = (.35 + h2 * .4) * fade; put('scrap', x + .6, .04, z - .4, s, s, h1 * 6.28, (h3 - .5) * .3, _gsC); }
+    const h5 = hash01(gx * 2.17 + gz * 0.37 + 5.5);
+    if (h5 < pTuft) for (let q = 0, c = 1 + Math.floor(hash01(gx - gz + 2.2) * 3); q < c; q++) { const a = (h5 * 17 + q * 2.4) * 6.28, r = .3 + q * .4, s = (.7 + hash01(gx * 2 + q) * .7) * fade;
+      _gsC.setRGB(.55 + zone * .5, .75 - zone * .25, 1); put('tuft', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, s, s * (.8 + h2 * .6), a, 0, _gsC); }
+    const cc = hash01(Math.floor(x / 10) * 13.7 + Math.floor(z / 10) * 3.1);   /* CRYSTALS: a few 10 m cells hold a cluster near their centre */
+    if (cc < .07 && lot !== 1) { const ccx = Math.floor(x / 10) * 10 + 5, ccz = Math.floor(z / 10) * 10 + 5, dc = Math.hypot(x - ccx, z - ccz);
+      if (dc < 2.4) for (let q = 0, c = 2 + Math.floor(h4 * 3); q < c; q++) { const a = (h3 * 7 + q * 1.9) * 6.28, r = q * .25, s = (.18 + hash01(gx + q * 7) * .22) * fade;
+        if (cc < .035) _gsC.setRGB(.35, 2.2, 2.8); else _gsC.setRGB(2.6, .4, 2); put('crys', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, s, s * (1 + q * .25), a, (hash01(q + gx) - .5) * .5, _gsC); } } }
+  for (const k in n) { S[k].count = n[k]; S[k].instanceMatrix.needsUpdate = true; if (S[k].instanceColor) S[k].instanceColor.needsUpdate = true; } S.n = n; S.at = [px, pz]; }
+function gscatSync() { const on = GVAR.on && GPAINT.on; if (!GSCAT.mk && !on) return; gScatMk(); for (const k of ['peb', 'scrap', 'tuft', 'crys']) GSCAT[k].visible = on; if (on) GSCAT.at = null; }
+setInterval(() => { if (!GVAR.on || !GPAINT.on || typeof player === 'undefined' || !ground.visible) return; const P = player.pos; if (Math.abs(P.y) > 40) return;
+  if (!GSCAT.at || Math.hypot(P.x - GSCAT.at[0], P.z - GSCAT.at[1]) > 4) { gscatSync(); gscatBuild(P.x, P.z); } }, 250);
