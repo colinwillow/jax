@@ -125,7 +125,7 @@ function hiveHurt(H, dmg, p) { if (H.beacon) { H.hurt(dmg, p); return; } if (!H.
 function hiveBlast(p, R) { for (const S of HIVE.live) { if (!S.awake) continue;
     for (const H of S.hubs) if (H.alive && H.c.distanceTo(p) < R + 1.4) hiveHurt(H, 8, H.c.clone().lerp(p, .3));
     if (S.beaconBlast) S.beaconBlast(p, R); } }
-function hubDie(H) { netCoopHubDie(H); /* ONLINE CO-OP: the host tells the guests (11_net) */ const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).dead.includes(H.i) || hiveMem(S.D.id).dead.push(H.i);
+function hubDie(H) { netCoopHubDie(H); /* ONLINE CO-OP: the host tells the guests (11_net) */ if (H.beacon) { coreBlow(H.S); return; } /* (build 557) the beacon's core */ const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).dead.includes(H.i) || hiveMem(S.D.id).dead.push(H.i);
   // its parts fly off (body, fins, collar, petals) as the game's robot bits, then the wreck stays
   const fling = m => { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); scene.add(o); const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .4; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(4, 8)).add(new THREE.Vector3(0, rand(3, 6), 0)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); };
@@ -157,7 +157,7 @@ function hiveTick(dt) { if (selecting) return;
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
   const P = player;
@@ -193,74 +193,116 @@ function conduitTick(S, H, dt) { const C = H.cond; if (!C) return; const clear =
   for (let k = 0; k < C.pulses.length; k++) { const m = C.pulses[k]; m.visible = true; let s = (S.t * HIVE.pulseV + k * C.L / C.pulses.length) % C.L; if (clear) s = C.L - s; // live: in to the beacon; cleared: back out
     conduitAt(C, s, m.position); m.scale.setScalar(1 + .35 * Math.sin(S.t * 9 + k)); } }
 function conduitLight(H, mat) { if (H.cond) for (const g of H.cond.segs) g.core.material = mat; if (H.cond) for (const m of H.cond.pulses) m.material = mat === HVM.friend ? HVM.pulseF : HVM.pulse; }
-// ---- THE BEACON (stand-in): a drum base, a housing sealed by six armour PANELS, a crown ringed with one STATUS SEGMENT per hub (lit = that hub
-// lives), a spire, big cable bundles arching down to the ground; inside, a glowing core column and the POWER CRYSTAL
-const HVB = { base: new THREE.CylinderGeometry(3.1, 3.5, 1.6, 12).translate(0, .8, 0), house: new THREE.CylinderGeometry(1.9, 2.1, 5.6, 12).translate(0, 4.4, 0),
-  core: new THREE.CylinderGeometry(.9, .9, 5.2, 10, 1, true).translate(0, 4.4, 0), panel: new THREE.BoxGeometry(1.95, 4.8, .3), seam: new THREE.BoxGeometry(.08, 4.6, .08),
-  crown: new THREE.CylinderGeometry(2.7, 2.3, .7, 12).translate(0, 7.55, 0), spire: new THREE.ConeGeometry(.55, 3.2, 8).translate(0, 9.5, 0), seg: new THREE.BoxGeometry(.9, .3, .16),
-  gem: (() => { const g = coreGemGeo(); g.scale(2.2, 2.6, 2.2); return g; })(), port: new THREE.BoxGeometry(.7, .7, .5) };
-function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE.Group(), n = S.hubs.length, c = S.c; scene.add(R); B.position.copy(c); R.add(B); S.bg = B;
-  const mk = (geo, mat, par = B) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; par.add(m); return m; };
-  mk(HVB.base, HVM.metal); S.house = mk(HVB.house, HVM.trim); S.inner = mk(HVB.core, HVM.hot); S.inner.visible = false; S.inner.castShadow = false;
-  S.panels = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, p = mk(HVB.panel, HVM.metal); p.position.set(Math.sin(a) * 2.15, 4.3, Math.cos(a) * 2.15); p.rotation.y = a; S.panels.push(p);
-    const sm = mk(HVB.seam, HVM.hot); const b2 = a + Math.PI / 6; sm.position.set(Math.sin(b2) * 2.22, 4.3, Math.cos(b2) * 2.22); sm.castShadow = false; S.panels.push(sm); }
-  mk(HVB.crown, HVM.trim); mk(HVB.spire, HVM.metal);
-  S.segs = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, m = mk(HVB.seg, HVM.hot); m.position.set(Math.sin(a) * 2.55, 7.55, Math.cos(a) * 2.55); m.rotation.y = a; m.castShadow = false; S.segs.push(m); }
-  // the hub ports on the drum, where each conduit plugs in
-  for (const H of S.hubs) { const dx = H.D.p[0] - c.x, dz = H.D.p[2] - c.z, a = Math.atan2(dx, dz), p = mk(HVB.port, HVM.metal); p.position.set(Math.sin(a) * (HIVE.beaconR - .1), HIVE.portY, Math.cos(a) * (HIVE.beaconR - .1)); p.rotation.y = a; }
-  // the big wires: four heavy cable bundles arching off the crown down into the ground
-  for (let k = 0; k < 4; k++) { const a = (k + .5) / 4 * Math.PI * 2, s = Math.sin(a), co = Math.cos(a);
-    const cv = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 2.3, 7.3, co * 2.3), new THREE.Vector3(s * 4.6, 6.4, co * 4.6), new THREE.Vector3(s * 6.2, 2.4, co * 6.2), new THREE.Vector3(s * 6.6, -.2, co * 6.6)]);
-    const tg = new THREE.TubeGeometry(cv, 20, .3, 7), tl = new THREE.TubeGeometry(cv, 20, .1, 5); tg.userData.own = tl.userData.own = 1; /* the sector's own: freed when its chunk unloads */ mk(tg, HVM.cable); const ln = mk(tl, HVM.hot); ln.castShadow = false; ln.scale.set(1.04, 1.04, 1.04); S.wires = (S.wires || []).concat(ln); }
-  S.gem = mk(HVB.gem, HVM.gem); S.gem.position.y = 4.4; S.gem.visible = false; S.gem.castShadow = false;
-  S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem); S.gemShell.scale.setScalar(1.35); S.gemShell.castShadow = false;
-  S.col = { min: new THREE.Vector3(c.x - 2.4, c.y, c.z - 2.4), max: new THREE.Vector3(c.x + 2.4, c.y + 7.9, c.z + 2.4) }; STATIC.push(S.col);
+// ---- THE CENTRIFUGE BEACON (build 557; his: "a spinning CENTRIFUGE with multiple rings of different lengths, articulated, like the time-machine core,
+// housing the POWER CRYSTAL. The spinning rings are a FORCE SHIELD: you shoot it and the bullets just whizz off. It has a base holding it up, and from the
+// base, conduits jut out to the generators... Kill the hives and the central hub OPENS, so you can shoot through it, and it explodes dramatically in fire
+// and you get the crystal"). Stand-in shapes, shared materials (painted metal + neon edges, no glow balls):
+//  * THE BASE: the drum (a conduit PORT for each hub on its side, one STATUS LIGHT per hub on its rim: lit = that hub lives), a pedestal, the SPINDLE up
+//    through the middle with a cradle under the crystal and a cap + spire over it.
+//  * THE RINGS: four nested GIMBAL rings (HVC.ring radii), each turning on its own axis at its own speed inside the one around it (Y, then X, Z, Y) --
+//    a painted band, a neon inner edge, bead carriages riding it. Four ARTICULATED ARMS (strut, elbow, strut) rise off the drum and hold the STATOR
+//    (a flat outer ring in four arcs, one per arm) the outer ring turns in.
+//  * SEALED (any hub lives): a shot that reaches the rings' sphere DEFLECTS -- ricochet sparks out along the surface + a ping, the ring neon flashes.
+//  * OPENING (all hubs dead): the rings SPIN DOWN, settle flat and FOLD DOWN round the pedestal into a stacked collar; the arms swing out like petals,
+//    each taking its stator arc. EXPOSED: the crystal core is open -- shoot it (HIVE.coreHp; it sparks and jolts). At 0 a FIRE EXPLOSION (the game's
+//    explode at robot-death scale + two after-blasts, flames, debris, the spindle flung, a big shake); the crystal drops to hang over the drum: walk into it.
+// Online: a guest's hits on the core go to the host as intents (hub index -1), the host's core death comes back as the hub-death event (11_net).
+const HVC = { cy: 5.2, ring: [3.05, 2.55, 2.05, 1.55], spd: [1.1, 1.7, 2.4, 3.2], shield: 3.35, coreR: 1.05, arm: 2.85, stator: 3.5, fold: 1.6, foldT: 1.4, open: 3.3 };
+HIVE.coreHp = 14; HIVE.portY = 1.1; HIVE.beaconR = 3.35;
+const HVB = { base: new THREE.CylinderGeometry(3.1, 3.5, 1.6, 16).translate(0, .8, 0), ped: new THREE.CylinderGeometry(1.25, 1.7, 1.2, 12).translate(0, 2.2, 0),
+  pedBand: new THREE.CylinderGeometry(1.5, 1.5, .1, 12, 1, true).translate(0, 2.25, 0), spLo: new THREE.CylinderGeometry(.2, .26, HVC.cy - 1.45 - 2.8, 8).translate(0, (2.8 + HVC.cy - 1.45) / 2, 0),
+  spHi: new THREE.CylinderGeometry(.18, .2, 2.4, 8).translate(0, HVC.cy + 1.45 + 1.2, 0), cradle: new THREE.CylinderGeometry(.55, .9, .35, 10).translate(0, HVC.cy - 1.3, 0),
+  cap: new THREE.CylinderGeometry(.9, .55, .35, 10).translate(0, HVC.cy + 1.3, 0), spire: new THREE.ConeGeometry(.4, 1.6, 8).translate(0, HVC.cy + 3.4, 0),
+  seg: new THREE.BoxGeometry(.55, .2, .2), port: new THREE.BoxGeometry(.7, .7, .5), bead: new THREE.BoxGeometry(.3, .3, .3),
+  strutLo: new THREE.BoxGeometry(.22, 1, .22).translate(0, .5, 0), strutHi: new THREE.BoxGeometry(.18, 1, .18).translate(0, .5, 0), elbow: new THREE.BoxGeometry(.38, .38, .38),
+  band: HVC.ring.map(r => new THREE.TorusGeometry(r, .13, 6, 44)), edge: HVC.ring.map(r => new THREE.TorusGeometry(r - .13, .04, 4, 44)),
+  gem: (() => { const g = coreGemGeo(); g.scale(2.2, 2.6, 2.2); return g; })() };
+{ const a = 1.25, g = new THREE.TorusGeometry(HVC.stator, .16, 6, 14, a).rotateX(-Math.PI / 2), m = a / 2; g.rotateY(-Math.atan2(Math.cos(m), -Math.sin(m))); HVB.arc = g; /* a quarter of the stator, centred on +Z */
+  const e = new THREE.TorusGeometry(HVC.stator - .16, .045, 4, 14, a).rotateX(-Math.PI / 2); e.rotateY(-Math.atan2(Math.cos(m), -Math.sin(m))); HVB.arcEdge = e; }
+const _hq = new THREE.Quaternion(), _hflat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE.Group(), n = S.hubs.length, c = S.c, cy = HVC.cy; scene.add(R); B.position.copy(c); R.add(B); S.bg = B;
+  const mk = (geo, mat, par = B, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; par.add(m); return m; };
+  mk(HVB.base, HVM.metal); S.core = [mk(HVB.ped, HVM.trim), mk(HVB.pedBand, HVM.hot, B, false), mk(HVB.spLo, HVM.metal), mk(HVB.spHi, HVM.metal), mk(HVB.cradle, HVM.trim), mk(HVB.cap, HVM.trim), mk(HVB.spire, HVM.metal)];
+  S.segs = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, m = mk(HVB.seg, HVM.hot, B, false); m.position.set(Math.sin(a) * 2.95, 1.62, Math.cos(a) * 2.95); m.rotation.y = a; S.segs.push(m); }
+  for (const H of S.hubs) { const a = Math.atan2(H.D.p[0] - c.x, H.D.p[2] - c.z), p = mk(HVB.port, HVM.metal); p.position.set(Math.sin(a) * (HIVE.beaconR - .15), HIVE.portY, Math.cos(a) * (HIVE.beaconR - .15)); p.rotation.y = a; }
+  // the gimbal: each ring's pivot inside the one around it
+  S.gim = []; S.rings = []; S.edges = []; let par = B; const axes = ['y', 'x', 'z', 'y'];
+  HVC.ring.forEach((r, k) => { const g = new THREE.Group(); if (k === 0) g.position.y = cy; par.add(g); par = g;
+    const ring = new THREE.Group(); g.add(ring); if (k === 2) ring.rotation.x = Math.PI / 2; /* its plane holds the axis it turns on, so it sweeps a sphere */
+    mk(HVB.band[k], HVM.trim, ring); S.edges.push(mk(HVB.edge[k], HVM.hot, ring, false)); for (let q = 0; q < 3; q++) { const b = mk(HVB.bead, HVM.metal, ring), t = q / 3 * Math.PI * 2 + k; b.position.set(Math.cos(t) * r, Math.sin(t) * r, 0); }
+    S.gim.push({ g, ax: axes[k], v: HVC.spd[k] * (k % 2 ? -1 : 1) }); S.rings.push(ring); });
+  // the arms: strut, elbow, strut, each holding an arc of the stator; pivots on the drum rim, swing out to open
+  S.arms = []; for (let k = 0; k < 4; k++) { const a = (k + .5) / 4 * Math.PI * 2, A = new THREE.Group(); A.position.set(Math.sin(a) * HVC.arm, 1.6, Math.cos(a) * HVC.arm); A.rotation.y = a; B.add(A);
+    const lo = mk(HVB.strutLo, HVM.metal, A); lo.scale.y = 2.1; lo.rotation.x = .42; const el = mk(HVB.elbow, HVM.trim, A); el.position.set(0, 2.1 * Math.cos(.42), 2.1 * Math.sin(.42));
+    const hi = mk(HVB.strutHi, HVM.metal, A); hi.position.copy(el.position); const top = new THREE.Vector3(0, cy - 1.6, HVC.stator - HVC.arm); const d = top.clone().sub(el.position);
+    hi.scale.y = d.length(); hi.rotation.x = Math.atan2(d.z, d.y);
+    const arc = new THREE.Group(); arc.position.set(0, cy - 1.6, -HVC.arm); A.add(arc); mk(HVB.arc, HVM.trim, arc); S.edges.push(mk(HVB.arcEdge, HVM.hot, arc, false)); S.arms.push(A); }
+  // the big wires: four heavy bundles off the drum's rim arching into the ground
+  S.wires = []; for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2, s = Math.sin(a), co = Math.cos(a);
+    const cv = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 2.7, 1.5, co * 2.7), new THREE.Vector3(s * 4.2, 2.3, co * 4.2), new THREE.Vector3(s * 5.6, 1.1, co * 5.6), new THREE.Vector3(s * 6.2, -.2, co * 6.2)]);
+    const tg = new THREE.TubeGeometry(cv, 16, .28, 7), tl = new THREE.TubeGeometry(cv, 16, .09, 5); tg.userData.own = tl.userData.own = 1; /* the sector's own: freed when its chunk unloads */
+    mk(tg, HVM.cable); const ln = mk(tl, HVM.hot, B, false); ln.scale.setScalar(1.05); S.wires.push(ln); }
+  S.gem = mk(HVB.gem, HVM.gem, B, false); S.gem.position.y = cy; S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem, false); S.gemShell.scale.setScalar(1.35);
+  S.col = { min: new THREE.Vector3(c.x - 1.4, c.y, c.z - 1.4), max: new THREE.Vector3(c.x + 1.4, c.y + cy + 1.5, c.z + 1.4) }; STATIC.push(S.col); // the pedestal + spindle
   S.colBase = { min: new THREE.Vector3(c.x - 3.1, c.y, c.z - 3.1), max: new THREE.Vector3(c.x + 3.1, c.y + 1.6, c.z + 3.1) }; STATIC.push(S.colBase);
   for (const H of S.hubs) conduitMake(S, H);
-  S.bst = S.M.open ? 'open' : 'sealed';
-  S.B = { beacon: true, S, hurt: (dmg, p) => beaconHurt(S, dmg, p) };
-  S.beaconAt = (p, pad) => { const dx = p.x - c.x, dz = p.z - c.z; return p.y > c.y - pad && p.y < c.y + 11 + pad && Math.hypot(dx, dz) < (p.y - c.y < 1.6 ? 3.5 : 2.7) + pad ? S.B : null; };
+  S.spin = 1; S.bst = 'sealed';
+  S.B = { beacon: true, S, i: -1, alive: !S.M.open, hurt: (dmg, p) => beaconHurt(S, dmg, p) };
+  S.beaconAt = (p, pad) => { const q = _hw.subVectors(p, c), rad = Math.hypot(q.x, q.z); if (q.y < 1.6 + pad && q.y > -pad && rad < 3.5 + pad) return S.B;
+    if (S.bst === 'clear' || S.bst === 'open') return null; const d = Math.hypot(q.x, q.y - cy, q.z);
+    if (S.bst === 'sealed' || (S.bst === 'opening' && S.ot < HVC.fold)) return d < HVC.shield + pad ? S.B : null;
+    return d < HVC.coreR + pad || (rad < .4 + pad && q.y < cy + 3.4) ? S.B : null; };
   S.onHubDead = H => { conduitLight(H, HVM.dead); hiveSegs(S); };
+  S.onHubBack = H => { conduitLight(H, HVM.hot); hiveSegs(S); };
   S.tick = dt => beaconTick(S, dt);
   for (const H of S.hubs) if (!H.alive) conduitLight(H, HVM.dead); hiveSegs(S);
-  if (S.M.open) beaconOpened(S, true);
-  // compile everything the sector will show, once, now (the crystal + the friendly neon included)
-  try { S.gem.visible = S.inner.visible = true; const m0 = S.segs[0].material; S.segs[0].material = HVM.friend; warmObj(R); S.segs[0].material = m0; S.gem.visible = S.inner.visible = !!S.M.open && !S.M.taken; } catch (e) {} }
+  try { const m0 = S.segs[0].material; S.segs[0].material = HVM.friend; warmObj(R); S.segs[0].material = m0; } catch (e) {} // compile everything it will show, now
+  if (S.M.open) beaconOpened(S, true); else if (S.hubs.every(H => !H.alive)) { beaconFold(S, 1); S.bst = 'exposed'; S.coreHp = HIVE.coreHp; } }
 function hiveSegs(S) { const clear = S.bst === 'open' || S.bst === 'clear'; S.hubs.forEach((H, k) => { S.segs[k].material = clear ? HVM.friend : H.alive ? HVM.hot : HVM.dead; }); }
-function beaconHurt(S, dmg, p) { // sealed: shots ping off (a white glint, a ping); any other time it just rings
-  for (let q = 0; q < 4; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), rand(.2, .35), q, S.bst === 'sealed' ? [2.4, 2.4, 2.6] : [2, 1.3, .5], { drag: 3 });
-  if (S.bst === 'sealed') { if (!sfxSet('ping', .35, 1.2, 1.5)) sfxSet('imp_metal', .3, 1.3, 1.5); S.pingT = .25; } else sfxSet('imp_metal', .35, .7, .9); }
+// the rings fold down (u 0..1): each eases from its gimbal pose to lying flat, stacked round the pedestal; the arms swing out
+function beaconFold(S, u) { const e = u * u * (3 - 2 * u);
+  if (!S.folded) { S.folded = []; for (let k = 0; k < S.rings.length; k++) { const r = S.rings[k]; S.bg.attach(r); S.folded.push({ q: r.quaternion.clone(), p: r.position.clone() }); } }
+  S.rings.forEach((r, k) => { const f = S.folded[k]; r.quaternion.slerpQuaternions(f.q, _hflat, e); r.position.lerpVectors(f.p, _hv.set(0, 2.95 + k * .17, 0), e); });
+  for (const A of S.arms) A.rotation.x = e * .95; }
+function beaconHurt(S, dmg, p) { const c = S.c, q = _hv.subVectors(p, c);
+  if (q.y < 1.6 && Math.hypot(q.x, q.z) < 3.6) { for (let k = 0; k < 3; k++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), rand(.2, .35), k, [2, 1.3, .5], { drag: 3 }); sfxSet('imp_metal', .3, .8, 1); return; } // the drum rings as metal
+  if (S.bst === 'sealed' || S.bst === 'opening') { // the FORCE SHIELD: it whizzes off -- sparks out along the sphere, a ping, the ring neon flashes
+    const n = _hw.set(q.x, q.y - HVC.cy, q.z).normalize();
+    for (let k = 0; k < 7; k++) { const t = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).cross(n).multiplyScalar(rand(3, 7)); spark(p, t.addScaledVector(n, rand(4, 9)), rand(.15, .3), rand(.2, .4), k % 4, [2.6, 2.4, 2.8], { drag: 2.5 }); }
+    if (!sfxSet('ping', .4, 1.3, 1.7)) sfxSet('imp_metal', .3, 1.4, 1.6); if (Math.random() < .3) sfxSet('whoosh', .15, 1.8, 2.1); S.pingT = .12; return; }
+  if (S.bst !== 'exposed') return;
+  for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.25, .45), rand(.3, .5), 8 + (k % 4), [.8, 2.6, 2.6], { drag: 2.5 });
+  S.gemJolt = .18; sfxSet('imp_glass', .45, .9, 1.1);
+  if (NET.coop && netCoopHive(S.B, dmg, p)) return; /* ONLINE CO-OP: the host's core (11_net) */
+  S.coreHp -= dmg; if (S.coreHp <= 0 && S.B.alive) hubDie(S.B); }
 function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
-  // the seams + live segments breathe; a ping flashes the seams white
-  if (S.pingT > 0) S.pingT -= dt;
-  const live = S.hubs.filter(H => H.alive).length, seamMat = S.bst === 'burst' && !S.blown ? (Math.random() < .5 ? HVM.flash : HVM.hot) : S.bst === 'sealed' ? (S.pingT > 0 ? HVM.flash : live ? HVM.hot : HVM.flash) : HVM.friend;
-  for (let k = 1; k < S.panels.length; k += 2) S.panels[k].material = seamMat;
-  if (S.bst === 'sealed' && live === 0 && typeof beaconBurst === 'function') beaconBurst(S);
-  if (S.burstTick) S.burstTick(dt); else if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
-function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; for (let k = 0; k < S.panels.length; k += 2) S.panels[k].visible = false; S.inner.visible = true; S.inner.material = HVM.friend;
-  S.house.visible = false; for (const w of S.wires || []) w.material = HVM.friend; for (const H of S.hubs) conduitLight(H, HVM.friend); hiveSegs(S); S.col.max.y = S.c.y + 1.6; }
-// ---- THE BURST: all hubs dead -> a beat (rumble, a growing shake, the panels rattle, sparks leak out of the seams), then the panels BLOW OFF
-// (flung as robot bits, debris, smoke, a cyan flash), the core lights friendly and the POWER CRYSTAL rises out of it
-function beaconBurst(S) { S.bst = 'burst'; S.bt = 0; S.blown = false; sfxSet('rumble', .8, .8, .9); flyBeep(S.c, 300, .15);
-  S.burstTick = dt => { S.bt += dt; const u = Math.min(1, S.bt / HIVE.burst), c = S.c;
-    if (!S.blown) { shake = Math.max(shake, .08 + .35 * u); if (S.bt > HIVE.burst * .5 && !S.rumble2) { S.rumble2 = 1; sfxSet('rumble', .9, .65, .75); }
-      for (let k = 0; k < S.panels.length; k += 2) { const p = S.panels[k], a = k / 2 / 6 * Math.PI * 2, r = 2.15 + rand(0, .06) * u; p.position.set(Math.sin(a) * r, 4.3 + rand(-.03, .03) * u, Math.cos(a) * r); }
-      if (Math.random() < dt * (6 + 30 * u)) { const k = 1 + 2 * Math.floor(rand(0, 6)), sm = S.panels[k]; sm.getWorldPosition(_hv); _hv.y += rand(-2, 2); _hw.set(_hv.x - c.x, 0, _hv.z - c.z).normalize();
-        for (let q = 0; q < 5; q++) spark(_hv, new THREE.Vector3(_hw.x * rand(3, 7) + rand(-1, 1), rand(-1, 3), _hw.z * rand(3, 7) + rand(-1, 1)), rand(.25, .45), rand(.25, .45), 8 + Math.floor(rand(0, 4)), [.8, 2.6, 2.4], { drag: 2 }); }
-      if (S.bt >= HIVE.burst) beaconBlow(S); }
-    else if (S.gem.visible) crystalTick(S, dt); }; }
-function beaconBlow(S) { S.blown = true; const c = S.c, mid = c.clone().setY(c.y + 4.3); S.M.open = true;
-  for (let k = 0; k < S.panels.length; k += 2) { const p = S.panels[k], o = p.clone(); p.getWorldPosition(o.position); p.getWorldQuaternion(o.quaternion); scene.add(o);
-    const d = o.position.clone().sub(mid).setY(0).normalize(); robotBits.push({ o, v: d.multiplyScalar(rand(7, 11)).add(new THREE.Vector3(0, rand(5, 9), 0)), w: new THREE.Vector3(rand(-6, 6), rand(-4, 4), rand(-6, 6)), t: 0 }); }
+  const live = S.hubs.filter(H => H.alive).length; if (S.pingT > 0) S.pingT -= dt;
+  if (S.bst === 'sealed' && live === 0) { S.bst = 'opening'; S.ot = 0; sfxSet('rumble', .7, .8, .9); flyBeep(S.c, 260, .15); }
+  if (S.bst === 'opening') { S.ot += dt; S.spin = Math.exp(-S.ot * 1.5); shake = Math.max(shake, .06 * S.spin);
+    if (S.ot > HVC.fold) { beaconFold(S, Math.min(1, (S.ot - HVC.fold) / HVC.foldT)); if (!S.clank && S.ot > HVC.fold + HVC.foldT * .8) { S.clank = 1; sfxSet('clang', .6, .7, .8); sfxSet('imp_metal', .6, .6, .7); shake = Math.max(shake, .25); } }
+    if (S.ot > HVC.open) { S.bst = 'exposed'; S.coreHp = HIVE.coreHp; sfxSet('powerup', .45, .55, .6); for (let q = 0; q < 16; q++) spark(S.gem.getWorldPosition(_hv), new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), [.8, 2.6, 2.6], { drag: 2 }); } }
+  if (!S.folded && S.spin > .002) for (const G of S.gim) G.g.rotation[G.ax] += G.v * S.spin * dt;
+  const edgeMat = S.bst === 'open' || S.bst === 'clear' ? HVM.friend : S.pingT > 0 ? HVM.flash : S.bst === 'exposed' ? HVM.dead : HVM.hot; for (const e of S.edges) e.material = edgeMat;
+  if (S.bst === 'exposed' || S.bst === 'sealed' || S.bst === 'opening') { const g = S.gem; g.rotation.y += dt * (S.bst === 'exposed' ? 2.2 : .8); S.gemJolt = Math.max(0, (S.gemJolt || 0) - dt);
+    g.position.set(rand(-1, 1) * S.gemJolt * .6, HVC.cy + Math.sin(S.t * 2) * .06, rand(-1, 1) * S.gemJolt * .6); S.gemShell.scale.setScalar(1.35 + .12 * Math.sin(S.t * (S.bst === 'exposed' ? 9 : 3))); }
+  if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 4; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-1.6, 1.6), S.c.y + 1.6, S.c.z + rand(-1.6, 1.6), 1 + k); }
+  if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
+// the core goes: a FIRE EXPLOSION, the spindle and caps flung, the crystal drops to hang over the drum
+function coreBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; const c = S.c, mid = c.clone().setY(c.y + HVC.cy);
+  for (const m of S.core) { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); o.position.add(new THREE.Vector3(0, 0, 0)); scene.add(o); const d = new THREE.Vector3(rand(-1, 1), rand(.3, 1), rand(-1, 1)).normalize();
+    robotBits.push({ o, v: d.multiplyScalar(rand(6, 11)).add(new THREE.Vector3(0, rand(3, 7), 0)), w: new THREE.Vector3(rand(-6, 6), rand(-4, 4), rand(-6, 6)), t: 0 }); }
   while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
-  beaconOpened(S);
-  for (let q = 0; q < 26; q++) { const a = rand(0, 6.28), y = c.y + rand(2, 7); spawnDebris(c.x + Math.sin(a) * 2, y, c.z + Math.cos(a) * 2, Math.sin(a) * rand(4, 9), rand(2, 8), Math.cos(a) * rand(4, 9), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10); }
-  for (const y of [2.5, 4.5, 6.5]) explodeSmall(c.clone().setY(c.y + y));
-  for (let q = 0; q < 40; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [.7, 2.6, 2.4] : [2.6, 2.4, 2], { drag: 1.5, rise: -5 });
-  for (let q = 0; q < 10; q++) puff(mid, new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(1.2, 2), 1, 3, 0x5a5048, 0x2c2a28, false, .7, 1.4, .8);
-  flash.color.setHex(0x80fff0); flash.position.copy(mid); flash.intensity = 90; shake = Math.max(shake, .9); haptic(60);
-  if (!sfxSet('boom', 1, .7, .8)) sfxBoom(1.5, player.pos.distanceTo(mid)); sfxSet('imp_metal', .8, .55, .65); sfxSet('crash', .6, .8, .9);
-  S.gem.visible = true; S.gem.position.y = 1.4; S.gemT = 0; }
+  explode(mid, 4.5, 1.8, .5, false, 'boom', 'robot');
+  setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 1), rand(-1.5, 1.5))), 3, 1.2, .3, false), 220);
+  setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-2, 2), 2, rand(-2, 2))), 3, 1.1, .3, false), 480);
+  for (let q = 0; q < 40; q++) fireEmit(mid.x + rand(-1.5, 1.5), mid.y + rand(-2.5, 1.5), mid.z + rand(-1.5, 1.5), rand(1.4, 2.2));
+  for (let q = 0; q < 30; q++) { const a = rand(0, 6.28); spawnDebris(c.x + Math.sin(a) * 1.5, c.y + rand(2, 7), c.z + Math.cos(a) * 1.5, Math.sin(a) * rand(4, 10), rand(3, 9), Math.cos(a) * rand(4, 10), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10); }
+  for (let q = 0; q < 40; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : [.7, 2.6, 2.4], { drag: 1.5, rise: -5 });
+  flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9); sfxSet('imp_metal', .8, .5, .6);
+  S.fireT = 4; beaconOpened(S); S.gem.position.set(0, HVC.cy, 0); S.gemT = 0; }
+function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; S.blown = true; S.B.alive = false; if (quiet) beaconFold(S, 1);
+  for (const m of S.core) m.visible = false; for (const w of S.wires) w.material = HVM.friend; for (const H of S.hubs) conduitLight(H, HVM.friend); hiveSegs(S);
+  S.col.max.y = S.c.y + 1.6; S.gem.visible = !S.M.taken; if (quiet) S.gem.position.set(0, 3.1, 0); }
 // ---- THE POWER CRYSTAL: it rises out of the core and hangs over the drum (she climbs the drum and walks into it); taking it = a HOLD-UP
 // BEAT (the game's hit-stop, long: the world freezes), the crystal lifts over her head, a jingle, then it bursts into her as power
 function crystalTick(S, dt) { const g = S.gem, c = S.c, P = player; S.gemT += dt;
