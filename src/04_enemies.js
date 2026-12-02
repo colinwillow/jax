@@ -337,6 +337,11 @@ const HUDCH = { core: [.293, .188, .801, .752] };
 const HUDWIN2 = { health: [.2083, .1925, .9048, .3151], power: [.3356, .5659, .7229, .6464], volts: [.257, .8285, .5118, .895] };
 const hudStack = document.createElement('div'); hudStack.id = 'hudstack'; const hudStackImg = document.createElement('img'); hudStackImg.alt = '';
 hudStackImg.src = './images/ui/hud_stack.webp?v=' + BUILD; hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
+// (build 500, his: "this should have a transparent background, you shouldn't have to be removing the middle ... it looks horrible"): his art's windows are
+// see-through, and he designs it on BLACK -- in the game the live world showed through them, hollow. Each window now gets a near-black backing (shaped to its
+// slanted end, HUDBACK: % of the stack, measured from the art's alpha) under the chunks / values, so it reads exactly as he drew it.
+const HUDBACK = { health: [[22.2, 19], [93.1, 19], [88.9, 31.8], [20.8, 31.8]], power: [[34.5, 56.3], [73.8, 56.3], [71.6, 64.9], [32, 64.9]], volts: [[26.2, 82.6], [52.4, 82.6], [50.5, 89.8], [24.2, 89.8]] };
+for (const k in HUDBACK) { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:rgba(5,3,12,.94);clip-path:polygon(' + HUDBACK[k].map(([x, y]) => x + '% ' + y + '%').join(',') + ')'; hudStack.insertBefore(d, hudStack.firstChild); }
 function hudPlace(el, kind) { const w = HUDWIN2[kind]; Object.assign(el.style, { position: 'absolute', left: w[0] * 100 + '%', top: w[1] * 100 + '%', width: (w[2] - w[0]) * 100 + '%', height: (w[3] - w[1]) * 100 + '%', right: 'auto', bottom: 'auto', transform: 'none', margin: '0' });
   if (el.parentNode !== hudStack) hudStack.insertBefore(el, hudStackImg); } // the chunk's solid shape inside its (glow-padded) image
 const hudArt = n => './images/ui/' + n + '.webp?v=' + BUILD;
