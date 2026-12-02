@@ -797,7 +797,7 @@ function aimDown(wr, dt) {
   P.downK = damp(P.downK || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt);
   if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) return;
   if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); }
-  const el = Math.asin(clamp(_a.y, -1, 1)), dlt = (-Math.PI / 2 - el) * P.downK;
+  const el = Math.asin(clamp(_a.y, -1, 1)); let dlt = (-Math.PI / 2 - el) * P.downK; if (isTube() && AIMLIM.on) dlt = Math.max(dlt, -AIMLIM.downTube * P.downK); /* (build 503) the launcher's down shot (the rocket leaves from her body, straight down): a bow, not a fold */
   const ax = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); // her right
   for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
     b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
@@ -1245,7 +1245,7 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
   return T.copy(_tr); }
 function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
 function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
-  let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); }
+  let want = 0; if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, 1.0); if (TPS.forceP != null) want = TPS.forceP; /* (debug: a forced aim pitch for the sheets) */ if (isTube() && AIMLIM.on) want = Math.max(want, -AIMLIM.tube); /* (build 503) the launcher: the spine bends only so far down */ }
   P.tpsPitch = damp(P.tpsPitch || 0, want, 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;
   const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); /* her right: leaning BACK about it raises the aim */
   for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
@@ -1542,6 +1542,9 @@ function headFwd(rc) { if (rc.headFw !== undefined) return rc.headFw; rc.headFw 
   const hd = BW(/Head$/), hp = BW(/Hips$/), ra = BW(/RightArm$/), la = BW(/LeftArm$/); if (!hd || !hp || !ra || !la) return null;
   const up = hd.clone().sub(hp).normalize(), rt = ra.clone().sub(la); rt.addScaledVector(up, -rt.dot(up)).normalize(); const hq = new THREE.Quaternion();
   new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(rc.headB)]).invert().decompose(new THREE.Vector3(), hq, new THREE.Vector3()); return rc.headFw = new THREE.Vector3().crossVectors(up, rt).applyQuaternion(hq.invert()); }
+function poseProbe() { const rc = RECS[charId]; if (!rc || !rc.neckB || !rc.headB) return null; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
+  rc.spine.getWorldPosition(a); rc.neckB.getWorldPosition(b); rc.headB.getWorldPosition(c); const ch = b.clone().sub(a).normalize(); const f = headFwd(rc); rc.headB.getWorldQuaternion(_wq); d.copy(f).applyQuaternion(_wq);
+  const dg = x => +(x * 57.3).toFixed(0); return { chest: dg(Math.acos(clamp(ch.y, -1, 1))), headDown: dg(Math.asin(clamp(-d.y, -1, 1))), neckBend: dg(Math.acos(clamp(ch.dot(c.clone().sub(b).normalize()), -1, 1))), tpsP: dg(player.tpsPitch || 0), downK: +(player.downK || 0).toFixed(2) }; }
 function headYawOff(rc, yaw) { if (!rc) return 0; if (!rc.headB) rc.scene.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) rc.neckB = o; if (o.isBone && /Head$/.test(o.name)) rc.headB = o; }); const f = headFwd(rc); if (!f || !rc.headB) return 0; rc.headB.getWorldQuaternion(_wq); const F = _stA.copy(f).applyQuaternion(_wq); /* her head's flat heading vs hers */
   let d = Math.atan2(F.x, F.z) - yaw; return Math.atan2(Math.sin(d), Math.cos(d)); }
 const _stU = new THREE.Vector3(), _stA = new THREE.Vector3(), _stB = new THREE.Vector3(), _stQ = new THREE.Quaternion(), _stI = new THREE.Quaternion();
@@ -1558,7 +1561,19 @@ function spineStab(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.spi
   if (rc.neckB && rc.headB) { rc.neckB.getWorldPosition(_stA); rc.headB.getWorldPosition(_stB); const hu = _stB.sub(_stA).normalize(); _stQ.setFromUnitVectors(hu, up); stabRot(rc.neckB, _stI.identity().slerp(_stQ, STAB.head * k)); } }
 // (5) runs AFTER aimChest (which turns the chest so the barrel points down her heading -- the rifle across her body swung the head right with it) + tpsPitch:
 // the neck turns back about up, STAB.yaw of the head's yaw off her heading, while a gun is held up / the grenade wound (its own fade, not STAB.on).
+// THE AIM LIMITS (build 503, his: "when she shoots the rocket launcher down... I don't know if it's her whole body or just her head, but something looks abnormally
+// bent down, in a really weird contorted way"). Measured headless: aimed -60..-85 deg / the air down shot, her neck bent 105-129 deg off the chest line (the head folded
+// INTO the chest): the head-heading yaw (472) spun the neck once the head pointed near straight down, on top of an unclamped spine bend. Now: the launcher's spine
+// bend stops at AIMLIM.tube (aim) / downTube (the down shot) -- the rockets fly from the aim, not the barrel -- the yaw fix fades out as the head tips down, and
+// the neck never bends more than AIMLIM.neck off her chest line (her head looks along the aim as far as a neck can).
+const AIMLIM = { on: true, tube: .6, downTube: .75, neck: 38 * Math.PI / 180, yawMax: .7 }; /* on: false = the old behaviour (the before / after sheets) */
+const _nlA = new THREE.Vector3(), _nlB = new THREE.Vector3(), _nlC = new THREE.Vector3(), _nlX = new THREE.Vector3();
+function neckLimit(rc, k) { if (!rc.neckB || !rc.headB) return; rc.spine.getWorldPosition(_nlA); rc.neckB.getWorldPosition(_nlB); rc.headB.getWorldPosition(_nlC);
+  const ch = _nlB.sub(_nlA).normalize(), hd = _nlC.sub(rc.neckB.getWorldPosition(_nlA)).normalize(), a = Math.acos(clamp(ch.dot(hd), -1, 1)); if (a <= AIMLIM.neck) return;
+  _nlX.crossVectors(hd, ch); if (_nlX.lengthSq() < 1e-8) return; _nlX.normalize(); _stQ.setFromAxisAngle(_nlX, (a - AIMLIM.neck) * k); stabRot(rc.neckB, _stQ); }
 function headHeading(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.spine) return;
   const nade = weapon() === 'grenade' || (typeof nadeQuick === 'function' && nadeQuick()), want = !P.kd && !P.mel && !P.aflip && P.rollT <= 0 && P.slideT <= 0 && (P.holdUp || (nade && ((P.cockT || 0) > 0 || P.throwT < THROW.end))) ? 1 : 0;
   P.hhK = damp(P.hhK || 0, want, STAB.rate, dt); const k = P.hhK; if (k < .01) return;
-  const yo = headYawOff(rc, P.yaw); if (!rc.neckB || Math.abs(yo) < .01) return; _stU.set(0, 1, 0); _stQ.setFromAxisAngle(_stU, -yo * STAB.yaw * k); stabRot(rc.neckB, _stQ); }
+  if (!rc.neckB) return; const f = headFwd(rc); let fl = 1; if (f && rc.headB) { rc.headB.getWorldQuaternion(_wq); const F = _stB.copy(f).applyQuaternion(_wq); fl = AIMLIM.on ? clamp((Math.hypot(F.x, F.z) - .45) / .35, 0, 1) : 1; } /* the flat heading means nothing once the head looks near straight down */
+  const yo = AIMLIM.on ? clamp(headYawOff(rc, P.yaw), -AIMLIM.yawMax, AIMLIM.yawMax) : headYawOff(rc, P.yaw); if (Math.abs(yo) > .01 && fl > 0) { _stU.set(0, 1, 0); _stQ.setFromAxisAngle(_stU, -yo * STAB.yaw * k * fl); stabRot(rc.neckB, _stQ); }
+  if (AIMLIM.on) neckLimit(rc, 1); }
