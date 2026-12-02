@@ -435,8 +435,16 @@ function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
 // jets push her up HCATCH.lift m over HCATCH.liftT s (from the top of the rise, or at once when falling), then the LEVEL hold, then the slow sink;
 // one lift per press, HCATCH.liftN per airtime. djHold: how long a touch held in the air waits (thumb still) before it is the double jump.
 const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08 };
+// BOOT JETS (build 607, his: "if the boots can do that, there's no point getting the jetpack ... a LITTLE SUBTLE boost that DIES OUT pretty fast. When you
+// GET the jetpack, you can actually fly around"): the held-jump boots (no jetpack fuel) come in two strengths, a perf switch. SUBTLE (default): one small
+// puff per airtime (lift m over T s), a short level hold, a gentle sink at `fall` m/s for sinkT s, then the boots quit and normal gravity has her.
+// STRONG: 601's (1.2 m over .4 s, twice per airtime, the .6 s hold, the 1.6 m/s sink until the hover budget runs out). The jetpack is untouched.
+// HOVER LIFT edits the lift of the strength in use (each remembered); HOVER HOLD LEVEL / SINK applies to both.
+const BOOTJ = { mode: 'SUBTLE', SUBTLE: { lift: .5, T: .25, N: 1, hold: .25, fall: 2.5, sinkT: .6 }, STRONG: { lift: 1.2, T: .4, N: 2, hold: .6, fall: 1.6, sinkT: 1e9 } };
+try { if (localStorage.getItem('jax.bootj') === 'STRONG') BOOTJ.mode = 'STRONG'; const s = parseFloat(localStorage.getItem('jax.hliftS')); if (s >= 0 && s <= 2.5) BOOTJ.SUBTLE.lift = s; } catch (e) {}
+const bj = () => BOOTJ[BOOTJ.mode];
 try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; } catch (e) {}
-try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) HCATCH.lift = c; } catch (e) {}
+try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) BOOTJ.STRONG.lift = c; } catch (e) {}
 function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
   row.innerHTML = '<span style="flex:1;font-size:10px">' + label + '</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
   const v = row.querySelector('b'), show = () => v.textContent = fmt(get()); show();
@@ -445,16 +453,18 @@ function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.cre
 setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; try { localStorage.setItem('jax.djk2', x); } catch (e) {} }, .05, 1, 1.8, x => 'x' + x.toFixed(2));
   { const b = document.createElement('button'), l = () => b.textContent = 'HOVER HOLD ' + HCATCH.hold; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH.hold = HCATCH.hold === 'LEVEL' ? 'SINK' : 'LEVEL'; try { localStorage.setItem('jax.hoverhold', HCATCH.hold); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
-  perfStep('HOVER LIFT', () => HCATCH.lift, x => { HCATCH.lift = x; try { localStorage.setItem('jax.hlift', x); } catch (e) {} }, .1, 0, 2.5, x => x.toFixed(1) + ' m');
+  { const b = document.createElement('button'), l = () => b.textContent = 'BOOT JETS ' + BOOTJ.mode + (BOOTJ.mode === 'SUBTLE' ? ' (a small puff that dies out)' : ' (601: lift x2, long hover)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOTJ.mode = BOOTJ.mode === 'SUBTLE' ? 'STRONG' : 'SUBTLE'; try { localStorage.setItem('jax.bootj', BOOTJ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  perfStep('HOVER LIFT', () => bj().lift, x => { bj().lift = x; try { localStorage.setItem(BOOTJ.mode === 'SUBTLE' ? 'jax.hliftS' : 'jax.hlift', x); } catch (e) {} }, .1, 0, 2.5, x => x.toFixed(1) + ' m');
   perfStep('HOVER CATCH DELAY', () => HCATCH.delay, x => { HCATCH.delay = x; try { localStorage.setItem('jax.hcatch0', x); } catch (e) {} }, .02, 0, .2, x => Math.round(x * 1000) + ' ms'); }, 0);
 // HOVER LIFT (build 601): called each frame from the hover block (10) with holdJ (the jump held in the air) and want (the boots on). A fresh hold arms a
 // lift (HCATCH.liftN per airtime); it fires once her rise has slowed under half the lift speed -- at once if she is falling -- and floors her vertical speed
 // on a line from v0 = 2 * lift / liftT down to 0 over liftT, which rises her `lift` m; the flare (bootKick) and the hiss (04 bootFx reads vel.y) ride it
 function hoverLift(P, holdJ, want, dt) {
-  if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; return; }
-  if (holdJ && !P.hlWas && (P.hlN || 0) < HCATCH.liftN && HCATCH.lift > .01) P.hlArm = true;
+  if (P.grounded) { P.hlN = 0; P.hlArm = false; P.hlT = -1; P.hlWas = false; P.bjT = 0; P.bjSpent = false; return; }
+  const B = bj(); if (holdJ && !P.hlWas && (P.hlN || 0) < B.N && B.lift > .01) P.hlArm = true;
   P.hlWas = holdJ; if (!holdJ || !want) { P.hlArm = false; P.hlT = -1; return; }
-  const T = HCATCH.liftT, v0 = 2 * HCATCH.lift / T;
+  const T = B.T, v0 = 2 * B.lift / T;
   if (P.hlArm && P.vel.y < v0 * .5) { P.hlArm = false; P.hlN = (P.hlN || 0) + 1; P.hlT = 0; P.hoverHoldT = 0; sfxSet('whoosh', .32, 1.5, 1.7); }
   if (P.hlT >= 0 && P.hlT < T) { P.vel.y = Math.max(P.vel.y, v0 * (1 - P.hlT / T)); P.hlT += dt; P.bootKick = Math.max(P.bootKick || 0, .3); P.hoverHoldT = 0; }
 }
@@ -636,3 +646,9 @@ function wrMantleIK(dt) { const P = player, M = P.mantle; if (!M) return;
     if (sd > 0 || push > .35) { // the leading knee comes up over the edge first, then the other
       _wrPt.set(P.pos.x + fx * MANT.footIn + rx * sd * .12, M.y - (1 - push) * MANT.kneeUp + .02, P.pos.z + fz * MANT.footIn + rz * sd * .12); _wrIkW(_wrPt, _wrTw);
       _wrPl.set(fx, .6, fz); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k * (sd > 0 ? 1 : clamp((push - .35) / .3, 0, 1))); } } }
+
+// (build 607) SUBTLE boots die out: the time the held-jump boots have been working this airtime (from the lift, or once she is no longer rising) -- past
+// lift + hold + sink they are spent until she lands
+function bootSpent(P, holdJ, dt) { if (P.grounded) { P.bjT = 0; P.bjSpent = false; return false; } const B = bj();
+  if (holdJ && !P.bjSpent && ((P.hlT ?? -1) >= 0 || P.vel.y <= 0)) { P.bjT = (P.bjT || 0) + dt; if (P.bjT > B.T + B.hold + B.sinkT) P.bjSpent = true; }
+  return !!P.bjSpent; }

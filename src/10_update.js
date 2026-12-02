@@ -216,20 +216,21 @@ function update(dt) {
      double-jump flip (forward, at HCATCH.finRate), and only then do the boots catch her -- the small dip is back; the hold = the double jump on touch stays */
   /* (build 601, his: "I was WRONG; that's bad"): 594's wait-for-the-flip is gone -- the held jump catches AT ONCE (HCATCH.delay 0) and the flip plays out
      on top, finished forward (09 flipFinish, which now always completes at least one whole turn), then the HOVER LIFT (07b hoverLift) */
-  const holdJ = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
+  const holdJ = !P.grounded && JET.fuel <= 0 && !bootSpent(P, true, 0) /* (build 607) SUBTLE boots die out (07b) */ && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
   { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || !!P.mel || holdJ) /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; if (holdJ) sfxSet('whoosh', .3, 1.6, 1.85); } /* (build 583) + the catch's jet kick */ // the boots CATCH her: the fall stops, then the slow sink
     if (holdJ && want && P.aflip) flipFinish(); /* (build 411) a held-jump hover ends any flip -- (build 436) FINISHED forward, never unwound (09 flipFinish) */
     P.hoverOn = want;
-    if (P.hoverK > .02 && P.vel.y < -HOVER.fall) P.vel.y = want ? -HOVER.fall : P.vel.y + (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt));
+    const hFall = holdJ ? bj().fall : HOVER.fall; bootSpent(P, holdJ && want, dt); /* (build 607) the boots' sink speed + their clock */
+    if (P.hoverK > .02 && P.vel.y < -hFall) P.vel.y = want ? -hFall : P.vel.y + (-hFall - P.vel.y) * P.hoverK * (1 - Math.exp(-HOVER.grip * dt));
     /* (build 584, his: "if you jump, double jump and are HOLDING jump, your momentum shouldn't drop"): a HELD jump's jets hold her ALTITUDE first -- the rise is never
        cut, and once it would turn to a fall her vertical speed is held at 0 for HOVER.hold s (then the slow sink); the physics never waits for the flip, which
        plays out on top (flipFinish) */
     P.hoverHoldT = P.grounded ? 0 : holdJ && want ? (P.hoverHoldT || 0) + (P.vel.y <= 0 ? dt : 0) : P.hoverHoldT || 0;
     hoverLift(P, holdJ, want, dt);
-    if (HCATCH.hold === 'LEVEL' && holdJ && want && P.vel.y < 0 && P.hoverHoldT < HOVER.hold) P.vel.y = 0; } /* (build 594) HOVER HOLD: LEVEL / SINK */
+    if (HCATCH.hold === 'LEVEL' && holdJ && want && P.vel.y < 0 && P.hoverHoldT < bj().hold) P.vel.y = 0; } /* (build 594) HOVER HOLD: LEVEL / SINK */
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
