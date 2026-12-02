@@ -944,7 +944,7 @@ function aimPri(from, dir, loc) {
   // TIER 1: enemies
   for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const pos = L(G0.c || G0.pos), lift = G0.robot ? ROBOT.S * .66 : G0.c ? 0 : .75, sc = cone(pos);
     if (sc !== null && sc < bd && seen(pos, pos.y + lift, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { bd = sc; best = pos; ty = pos.y + lift; b1off = cone.off; b1d = cone.d; } }
-  // TIER 2: barrels, breakable props. (build 5XX, his: "shooting a flaming barrel with the semi-auto rifle, it shot OVER it no matter the distance") an enemy
+  // TIER 2: barrels, breakable props. (build 515, his: "shooting a flaming barrel with the semi-auto rifle, it shot OVER it no matter the distance") an enemy
   // 45 m beyond (a flyer up in the 6 deg cone) took the shot from a barrel 20 m in front of it. So tier 2 also wins when she is CLEARLY on it: the
   // barrel / prop is both NEARER than the tier-1 pick and nearer her heading. Any doubt (an enemy more centred, or nearer) stays enemies-first.
   { let b2 = null, b2d = Infinity, t2 = 0, o2 = 9, d2 = 0;
@@ -960,10 +960,10 @@ function aimPri(from, dir, loc) {
       if (!cl) continue; const cw = new THREE.Vector3((cl.i + .5) * CELL, (cl.j + .5) * CELL, (cl.k + .5) * CELL);
       if (!losClear(fW, cw)) break; const c = L(cw); if (cl.fam && cl.fam.startsWith('crate')) crate = c; else if (!brick) brick = c; break; }
     const c = crate || brick; if (c) { best = c; ty = c.y; } }
-  XH.tgt = best ? W(new THREE.Vector3(best.x, ty, best.z)) : null; /* (build 5XX) the crosshair sits on what the assist picked */
+  XH.tgt = best ? W(new THREE.Vector3(best.x, ty, best.z)) : null; /* (build 515) the crosshair sits on what the assist picked */
   if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
 }
-// (build 5XX, his: "a little crosshair on screen when you're shooting, so you can aim -- subtle. On desktop I don't want it there all the time, only when
+// (build 515, his: "a little crosshair on screen when you're shooting, so you can aim -- subtle. On desktop I don't want it there all the time, only when
 // you're shooting") THE SHOOTING CROSSHAIR: thin cyan ticks with a dark outline (no glow ball), faded in while she fires / aims (trigger held, the touch
 // aim stick, ADS, the gun held up) and out XH.hold s after the last of it. Mouse / gamepad: at the screen centre (the camera's aim). Touch: ON the point
 // the shot will go -- the auto-aim's pick (aimPri, previewed every few frames) or her shot line 12 m out -- so he sees what will be hit. The old
@@ -1275,7 +1275,7 @@ function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position);
     { const w = GF.local ? gfW(_tr, _tw) : _tr; /* (cube) the golems live in the world */ if (GF.kind === 'cube' && GF.local && wSolid(w)) { T.copy(_tr); return T; }
       for (const G of golems) if (G.alive && w.distanceTo(G.c ? G.c : _tw2.copy(G.pos).addScaledVector(GF.kind === 'flat' ? _tu.set(0, 1, 0) : gravUp(G.pos, _tu), (G.h || 1.6) * .5)) < Math.max(G.r || .6, (G.h || 1.6) * .55)) { T.copy(_tr); return T; } } }
   return T.copy(_tr); }
-/* (build 5XX) the crosshair ray stops ON a barrel (it went through to the ground behind: from 20 m the shot passed beside / over it) */
+/* (build 515) the crosshair ray stops ON a barrel (it went through to the ground behind: from 20 m the shot passed beside / over it) */
 function barrelAt(p) { for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .62) return b; return null; }
 function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
 function tpsPitch(dt) { const P = player, rc = RECS[charId]; const on = TPS.on && TPS.tgt && (P.aimNow || input.firing || input.tpsAim) && rc && rc.spine && !P.kd;
