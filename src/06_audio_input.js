@@ -472,13 +472,20 @@ function readInput() {
     if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
-    if (g.hit(15) || g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    LOAD.padHold = g.held(4); /* (build 401) LB HELD = the equip hold on the world gun in reach (05g) */
+    // (build 473, his: "Y = PICK UP / EQUIP weapons, plus swapping"): Y HELD by a world gun = the equip hold (the ring, 401); a Y TAP with none in reach = the next
+    // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (LB still equips too.)
+    if (g.hit(3)) { GP.yT = performance.now(); GP.yN = 0; GP.yNear = !!LOAD.near; } if (GP.yT && g.held(3)) GP.yN++; if (GP.yT && !g.held(3)) { if (!GP.yNear && !LOAD.near && (performance.now() - GP.yT < 350 || GP.yN <= 2)) { HOL.on = false; swapTo(wpn + 1); } GP.yT = 0; }
+    if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
+    LOAD.padHold = g.held(4) || g.held(3); /* (build 401) LB HELD = the equip hold on the world gun in reach (05g) */
     if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
   }
   gbAimInput(); /* (build 416) the grenade stick aims */
+  // UNARMED (build 474, his: "we have those crazy unarmed flip-punch animations (the SMASH melee chain): you could just play those on the TRIGGER when unarmed"):
+  // with no weapon out the fire input -- RT, the left click, the right pad's fire hold -- is input.fist: held, the SMASH chain plays on (10_update)
+  input.fist = weapon() === 'none' && !selecting && !!((CTRL.mode === 'orbit' ? pads.R.outT2 && now - pads.R.outT2 > FIRE.wait : rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait)
+    || (mouse.down && (TPS.lock || (mouse.active && pads.R.id === null))) || (g && TPS.pad && !menuOpen() && g.rt > .4));
   TPS.on = TPS.lock || TPS.pad; xhair.classList.toggle('on', TPS.on && !selecting);
 }
 

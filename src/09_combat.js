@@ -1530,7 +1530,17 @@ function gripPanel(box) { const d = document.createElement('div'); d.className =
 // toward upright in her frame -- STAB.w of the run's pitch / roll / bob cancelled, spread over Spine / Spine1 / Spine2 -- the hips and legs run free;
 // (2) the HEAD / Neck are levelled the same way (no nodding down); (3) the aim pitch (tpsPitch / aimChest) is applied AFTER, so aiming up / down still
 // works; (4) 1 - STAB.w of the motion is kept, so she is not a statue. Every hero (bone names), bots / puppets that share the pose code too.
-const STAB = { on: true, w: .85, head: .8, split: [.3, .35, .35], rate: 10 };
+const STAB = { on: true, w: .85, head: .45, yaw: .85, split: [.3, .35, .35], rate: 10 }; // (build 472) head .8 -> .45 + the head YAW (below)
+// (5) THE HEAD'S HEADING (build 472, his: "When she runs, because we tilted the body up, her head is just looking off to her RIGHT. She looks kind of crazy,
+// not looking where she's going. Bring that back a little."): the gun poses turn her shoulders (the stock at the cheek), and the head rode along. Her head's
+// forward (from the BIND pose: shoulders -> right, hips -> head -> up) is turned about up toward her heading (P.yaw: the run, or the aim while aiming), STAB.yaw of it.
+function headFwd(rc) { if (rc.headFw !== undefined) return rc.headFw; rc.headFw = null; let sk = null; rc.scene.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton.bones.includes(rc.headB)) sk = o.skeleton; }); if (!sk) return null;
+  const BW = re => { const b = sk.bones.find(o => re.test(o.name)); return b ? new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[sk.bones.indexOf(b)].clone().invert()) : null; };
+  const hd = BW(/Head$/), hp = BW(/Hips$/), ra = BW(/RightArm$/), la = BW(/LeftArm$/); if (!hd || !hp || !ra || !la) return null;
+  const up = hd.clone().sub(hp).normalize(), rt = ra.clone().sub(la); rt.addScaledVector(up, -rt.dot(up)).normalize(); const hq = new THREE.Quaternion();
+  new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(rc.headB)]).invert().decompose(new THREE.Vector3(), hq, new THREE.Vector3()); return rc.headFw = new THREE.Vector3().crossVectors(up, rt).applyQuaternion(hq.invert()); }
+function headYawOff(rc, yaw) { if (!rc) return 0; if (!rc.headB) rc.scene.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) rc.neckB = o; if (o.isBone && /Head$/.test(o.name)) rc.headB = o; }); const f = headFwd(rc); if (!f || !rc.headB) return 0; rc.headB.getWorldQuaternion(_wq); const F = _stA.copy(f).applyQuaternion(_wq); /* her head's flat heading vs hers */
+  let d = Math.atan2(F.x, F.z) - yaw; return Math.atan2(Math.sin(d), Math.cos(d)); }
 const _stU = new THREE.Vector3(), _stA = new THREE.Vector3(), _stB = new THREE.Vector3(), _stQ = new THREE.Quaternion(), _stI = new THREE.Quaternion();
 function stabRot(b, q) { b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(q.clone().multiply(_wq))); b.updateMatrixWorld(true); }
 function spineStab(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.spine || !rc.spine1 || !rc.spine2) return;
@@ -1543,3 +1553,9 @@ function spineStab(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.spi
     [rc.spine, rc.spine1, rc.spine2].forEach((b, i) => stabRot(b, _stI.identity().slerp(_stQ, STAB.w * k * STAB.split[i]))); }
   /* (2) the head: Neck -> Head end, level */
   if (rc.neckB && rc.headB) { rc.neckB.getWorldPosition(_stA); rc.headB.getWorldPosition(_stB); const hu = _stB.sub(_stA).normalize(); _stQ.setFromUnitVectors(hu, up); stabRot(rc.neckB, _stI.identity().slerp(_stQ, STAB.head * k)); } }
+// (5) runs AFTER aimChest (which turns the chest so the barrel points down her heading -- the rifle across her body swung the head right with it) + tpsPitch:
+// the neck turns back about up, STAB.yaw of the head's yaw off her heading, while a gun is held up / the grenade wound (its own fade, not STAB.on).
+function headHeading(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.spine) return;
+  const nade = weapon() === 'grenade' || (typeof nadeQuick === 'function' && nadeQuick()), want = !P.kd && !P.mel && !P.aflip && P.rollT <= 0 && P.slideT <= 0 && (P.holdUp || (nade && ((P.cockT || 0) > 0 || P.throwT < THROW.end))) ? 1 : 0;
+  P.hhK = damp(P.hhK || 0, want, STAB.rate, dt); const k = P.hhK; if (k < .01) return;
+  const yo = headYawOff(rc, P.yaw); if (!rc.neckB || Math.abs(yo) < .01) return; _stU.set(0, 1, 0); _stQ.setFromAxisAngle(_stU, -yo * STAB.yaw * k); stabRot(rc.neckB, _stQ); }

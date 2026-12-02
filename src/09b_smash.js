@@ -46,7 +46,7 @@ function smashTick(m, dt) {
   smearSample(m, dt);
   if (m.tc >= A.a0 && m.tc <= A.a1 + .02) melSweep(m);
   // the recovery: the next flick (buffered or new) cuts in once past the hit window; a move / jump / dodge breaks out; else it ends at `end`
-  if (m.tc >= A.a1) { if (P.smQ && !P.kd) { P.smQ = false; smashEnd(m, false); meleeGo(null, false); return; }
+  if (m.tc >= A.a1) { if (P.smQ && !P.kd) { P.smQ = false; smashEnd(m, false); smashGo(null, false); return; } /* (build 474) straight into the next SMASH attack (meleeGo fell to the CURRENT style when the switch is off: the unarmed trigger chain) */
     if (wish.lengthSq() > .04 && m.t > m.T || P.jumpBuf > 0 || input.jump || input.roll) { smashEnd(m, true); return; } }
   if (m.tc >= A.end || P.kd) smashEnd(m, true);
 }

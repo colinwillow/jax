@@ -274,7 +274,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 475</div>
+<div id="build">BUILD 476</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -324,7 +324,9 @@
   <div class="r"><span>VOLUME</span><input id="setvol" type="range" min="0" max="1" step="0.05"></div>
   <div class="r" style="display:block;font:600 11px/1.5 system-ui;opacity:.85;text-align:left"><b>KEYS + MOUSE</b> (click the game to lock the mouse)<br>
     MOVE W A S D · LOOK mouse · SHOOT left click · MELEE right click (held: aim down sights) · JUMP Space (hold: jet) · DODGE Shift / Q<br>
-    SLIDE C · SLAM V (air) · DOWN SHOT X (air) · MELEE F · GRENADE G (tap: quick throw, hold: aim) · WEAPONS 1-7, next E · REBUILD R</div>
+    SLIDE C · SLAM V (air) · DOWN SHOT X (air) · MELEE F · GRENADE G (tap: quick throw, hold: aim) · WEAPONS 1-7, next E · REBUILD R<br>
+    <b>GAMEPAD</b> MOVE left stick · LOOK right stick · SHOOT RT · AIM LT · JUMP A (hold: jet) · DODGE B · MELEE X (air + stick down: slam) · PICK UP / EQUIP Y (hold; tap: next weapon)<br>
+    WEAPONS d-pad left / right · UNARMED d-pad down (trigger: punches + kicks) · GRENADE RB (hold: aim, release: throw) · SLIDE click a stick</div>
 </div></div>
 </div>
 <div id="err"></div>
@@ -342,7 +344,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=475', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
+const V = 'v=476', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {
