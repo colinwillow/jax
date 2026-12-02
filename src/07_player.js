@@ -40,7 +40,11 @@ function moveAxis(ax, d, P = player) { /* (BOTS, 12_bots) any body: the player b
   if (ax !== 'y') {
     // step up onto anything low enough
     let top = 0; for (let o = 0; o < OV.length; o += 6) top = Math.max(top, OV[o + 4]);
-    if (top - p.y <= STEP && top - p.y > 0) {
+    /* (build 528, his: "she starts to do a flip and then RE-GRABS onto the tip of the edge of the wall"): no step-up while the LIP POP rises -- it set her
+       grounded mid-flip (the pop + the flip ended, the face un-spent) and the next frame a fresh wall run caught her on the same face. She clears the
+       top in the air and the pop carries her in over it (07b) */
+    const popUp = P === player && P.wrVault && P.vel.y > -.5; if (popUp && top - p.y <= STEP && top - p.y > 0 && !P.wrVault.blk) { P.wrVault.blk = 1; lipStat(null, 're-grab blocked'); } /* counted once per pop */
+    if (!popUp && top - p.y <= STEP && top - p.y > 0) {
       const y0 = p.y; p.y = top + 1e-3;
       overlaps(...box(p), OV);
       /* (build 453, his: "I'm just STANDING, nobody shooting me, and my character briefly and repeatedly FALLS about half a foot to a foot DOWN through the

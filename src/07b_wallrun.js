@@ -44,7 +44,7 @@ const WR = { on: true,
   // yawMax rad/s, eased (yawRate) -- physics + aim stay exact, only the mesh glides round; a step / lip lift (moveAxis' step-up) is drawn as a visual
   // offset that decays at liftRate, so the mesh and the camera glide up it; the camera's spring layer is on through both.
   smoothT: .4, yawRate: 12, yawMax: 11, liftRate: 11,
-  swipeK: 1.35, swipeIn: 1.3, crestIn: 4.5, crestOver: .55, crestMaxT: 1.6, crestCone: .8,
+  swipeK: 1.35, swipeIn: 1.3, crestIn: 4.5, popOut: 1.4, popOutT: .1, crestOver: .55, crestMaxT: 1.6, crestCone: .8,
   // (build 289, his: "jump off the side of a ledge, it goes, then SNAPS to the ground"): never a run on a face whose top is not above the floor she
   // last stood on (+floorClear) -- the ledge she just left; a sideways BRUSH needs the face beside her for brushT s, her not drifting off it
   // (awayV), and it never cuts a jump's rise (a rise above sidePop + riseKeep decays with the world's gravity, then the skim)
@@ -141,9 +141,9 @@ function wrTick(dt) {
     const past = (P.pos.x - V.x0) * V.fx + (P.pos.z - V.z0) * V.fz; /* how far in past where she left the face */
     if (V.t > WR.crestMaxT) P.wrVault = null;
     else if (P.pos.y > V.top + .1 && past < WR.crestOver + HALF) { const vin = WR.crestIn * V.inK; P.vel.x = V.fx * vin; P.vel.z = V.fz * vin; } /* above the top: in over it */
-    else if (P.pos.y <= V.top + .1 && past < .05) { P.vel.x = V.fx * .3; P.vel.z = V.fz * .3; } /* still rising up the face: held to it, not in through it */ }
+    else if (P.pos.y <= V.top + .1) { const o = V.t < WR.popOutT ? -WR.popOut : 0; P.vel.x = V.fx * o; P.vel.z = V.fz * o; } /* (build 528) still rising: a small push OFF the face for popOutT s (KORAJIN), then straight up -- never into it, so the collider never re-touches the face on the way up */ }
   const K = P.wrKick; if (K && !P.wr) { if (WR.time - K.t < WR.chainT && !P.kd) { P.vel.x = K.vx; P.vel.z = K.vz; } } /* the kick CARRIES its chainT (no air drag / stick) */
-  if (!P.wr && WR.on && !P.kd && !P.slam && P.air > .08) wrBrush(P);
+  if (!P.wr && !P.wrVault && WR.on && !P.kd && !P.slam && P.air > .08) wrBrush(P); /* (build 528) never a brush run off the pop */
   const W = P.wr; if (!W) return false;
   if (!WR.on || P.kd || P.slam) { P.wr = null; return false; }
   W.t += dt;
@@ -221,9 +221,10 @@ function wrTop(P, nx, nz) {
 // window is KORAJIN's .55 s; a jump TAP at the lip pops too. With the grenade out a right swipe on a wall was the quick toss (06): on a wall it is the
 // flick. The pad's right stick up counts on a run, a perch and in the lip window. LIPST counts what happened (perf panel PLAYER & MOVES).
 const LIPST = { fired: 0, refused: 0, why: '-', btn: null };
-function lipStat(ok, why) { if (ok) LIPST.fired++; else LIPST.refused++; LIPST.why = why; if (LIPST.btn) LIPST.btn.textContent = 'LIP POP ' + LIPST.fired + ' fired / ' + LIPST.refused + ' not (' + LIPST.why + ')'; }
+function lipStat(ok, why) { if (ok === null) LIPST.blocked = (LIPST.blocked || 0) + 1; else { if (ok) LIPST.fired++; else LIPST.refused++; LIPST.why = why; }
+  if (LIPST.btn) LIPST.btn.textContent = 'LIP POP ' + LIPST.fired + ' fired / ' + LIPST.refused + ' not (' + LIPST.why + ')' + (LIPST.blocked ? ' / re-grab blocked ' + LIPST.blocked : ''); }
 setTimeout(() => { const b = document.createElement('button'); LIPST.btn = b; b.textContent = 'LIP POP 0 fired / 0 not (-)';
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LIPST.fired = LIPST.refused = 0; LIPST.why = '-'; b.textContent = 'LIP POP 0 fired / 0 not (-)'; });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LIPST.fired = LIPST.refused = LIPST.blocked = 0; LIPST.why = '-'; b.textContent = 'LIP POP 0 fired / 0 not (-)'; });
   perfRow('PLAYER & MOVES', b); }, 0);
 // why the top is not in reach right now (for LIPST): too far for the run's rise, or no walkable top at all within lipMax
 function wrLipWhy(P, nx, nz) { const vy = P.vel.y; P.vel.y = 99; const t = wrTop(P, nx, nz); P.vel.y = vy; return t === null ? 'no walkable top' : 'top ' + (t - P.pos.y).toFixed(1) + ' m up, out of reach: boosted'; }
