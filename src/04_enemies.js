@@ -466,7 +466,7 @@ function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill g
   const n = Math.min(14, amt), each = amt / n;
   for (let i = 0; i < n; i++) POWER.motes.push({ p: p.clone().add(new THREE.Vector3(rand(-.4, .4), rand(0, .8), rand(-.4, .4))), v: new THREE.Vector3(rand(-4, 4), rand(2, 6), rand(-4, 4)), t: -i * .03, amt: each, big: amt > 20 });
 }
-const HOVER = { fall: 1.6, budget: 2.6, grip: 10 }; // (build 171: "it's not really working") a hard cap once it is in, longer, and the boots catch her
+const HOVER = { fall: 1.6, budget: 2.6, grip: 10, hold: .6 /* (build 584) a held jump holds her altitude this long before the sink */ }; // (build 171: "it's not really working") a hard cap once it is in, longer, and the boots catch her
 const _bf = new THREE.Vector3();
 function bootFx(dt) { // the BOOT JETS: a little flame + sparks out of each sole, down, while she hangs or right after a jump
   const P = player, rec = RECS[charId]; if (!rec || selecting) return; P.bootKick = Math.max(0, (P.bootKick || 0) - dt);
