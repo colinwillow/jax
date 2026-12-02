@@ -166,7 +166,7 @@ function shellShatter() { const up = gravDir(_shV.set(0, 1, 0)).clone(); _lootA.
   sfxSet('imp_glass', .5, 1.1, 1.3); shake = Math.max(shake, .12); }
 // the HUD chips (left, under the time buttons)
 const pwHud = document.createElement('div');
-pwHud.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left) + 12px);top:calc(var(--below, 60px) + 46px);z-index:20;pointer-events:none;display:flex;flex-direction:column;gap:5px';
+pwHud.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left) + 12px);top:calc(var(--below, 60px) + 96px);z-index:20;pointer-events:none;display:flex;flex-direction:column;gap:5px';
 document.body.appendChild(pwHud);
 const pwChips = {};
 function pwChip(k) { let C = pwChips[k]; if (C) return C; const D = PWD[k], col = '#' + new THREE.Color(D.c).getHexString(), el = document.createElement('div');

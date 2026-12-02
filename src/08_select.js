@@ -646,3 +646,37 @@ function tartActive() { return TART.on && selecting && charId === 'cyber'; }
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE ART (CYANIDE) ' + (TART.on ? 'ON' : 'OFF (3-D model)'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TART.on = !TART.on; try { localStorage.setItem('jax.titleart', TART.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
 { const b = document.createElement('button'); b.textContent = 'REBUILD THE LEVEL (or the R key)'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); buildLevel(); }); perfRow('DEBUG', b); } // (564) off the HUD
+
+// ---------------------------------------------------------------- TAP-TO-PILL (build 568, his: "in KORAJIN everything could be tapped into little SEMI-TRANSPARENT PILLS,
+// minimise and open them, so you could clean up the HUD"). The STACK (health / power / volts): tap it = a pill with a heart + her HP; tap the pill =
+// the stack again. The WEAPON RAIL: its little ⌄ tab folds it (tapping the rail itself picks weapons) into a pill with the held weapon; tap = open.
+// The map folds on its own tap (11b). Each remembered (jax.pill.*). All taps stop at the HUD (06's HUD-first list). HUD OPACITY: perf LOOK (jax.hudop).
+const HPILL = { st: (() => { try { return JSON.parse(localStorage.getItem('jax.pill') || '{}'); } catch (e) { return {}; } })() };
+function hpillSave() { try { localStorage.setItem('jax.pill', JSON.stringify(HPILL.st)); } catch (e) {} }
+function hpillMake(id, html, onTap) { const p = document.createElement('div'); p.className = 'hpill'; p.id = id; p.innerHTML = html; document.body.appendChild(p);
+  p.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); onTap(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} }); return p; }
+// the STACK
+const stackPill = hpillMake('stackpill', '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#6dff8a"/></svg><b></b>', () => stackFold(false));
+stackPill.style.left = 'calc(env(safe-area-inset-left) + 8px)'; stackPill.style.top = 'calc(env(safe-area-inset-top) + 8px)';
+hudStackImg.style.pointerEvents = 'auto'; hudStack.style.pointerEvents = 'auto'; hudStack.style.touchAction = 'none';
+hudStack.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); stackFold(true); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} });
+function stackFold(on) { HPILL.st.stack = on ? 1 : 0; hpillSave(); hpillTick(true); }
+// the RAIL: a fold tab on it + a pill showing the held weapon
+const railTab = document.createElement('div'); railTab.id = 'railfold'; railTab.textContent = '–'; document.getElementById('wswap').appendChild(railTab);
+railTab.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HPILL.st.rail = 1; hpillSave(); hpillTick(true); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} }, true);
+const railPill = hpillMake('railpill', '<span></span>', () => { HPILL.st.rail = 0; hpillSave(); hpillTick(true); });
+function hpillTick(force) { const play = !selecting, R = document.documentElement.style;
+  const sf = play && HPILL.st.stack; if (force || hpillTick.sf !== sf) { hpillTick.sf = sf; hudStack.style.visibility = sf ? 'hidden' : ''; stackPill.style.display = sf ? 'flex' : 'none';
+    R.setProperty('--stackfold', sf ? '1' : '0'); document.body.classList.toggle('stackfold', !!sf); }
+  if (sf) { const t = String(Math.max(0, Math.round(player.hp ?? 0))); if (stackPill.lastChild.textContent !== t) stackPill.lastChild.textContent = t; }
+  const ws = document.getElementById('wswap'), rf = play && HPILL.st.rail;
+  if (force || hpillTick.rf !== rf) { hpillTick.rf = rf; if (rf) { const r = ws.getBoundingClientRect(); if (r.width) { railPill.style.left = 'auto'; railPill.style.right = Math.round(innerWidth - r.right) + 'px'; railPill.style.top = Math.round(r.top) + 'px'; } }
+    ws.style.visibility = rf ? 'hidden' : ''; railPill.style.display = rf ? 'flex' : 'none'; }
+  if (rf) { const on = ws.querySelector('.slot.on svg'); const k = on ? on.outerHTML : ''; if (railPill.dataset.k !== k) { railPill.dataset.k = k; railPill.firstChild.innerHTML = k; const sv = railPill.querySelector('svg'); if (sv) { sv.style.width = '28px'; sv.style.height = '17px'; sv.style.fill = '#fff'; } } } }
+(function hpLoop() { requestAnimationFrame(hpLoop); try { hpillTick(); } catch (e) {} })();
+// HUD OPACITY (perf LOOK): .4 .. 1, default .85
+{ let op = .85; try { const v = parseFloat(localStorage.getItem('jax.hudop')); if (v >= .4 && v <= 1) op = v; } catch (e) {} document.documentElement.style.setProperty('--hudop', op);
+  const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:5px'; const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:10px'; const show = () => t.textContent = 'HUD OPACITY ' + op.toFixed(2); show();
+  for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px;text-align:center';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); op = Math.round(clamp(op + d * .05, .4, 1) * 100) / 100; document.documentElement.style.setProperty('--hudop', op); try { localStorage.setItem('jax.hudop', String(op)); } catch (er) {} show(); }); r.appendChild(b); }
+  r.insertBefore(t, r.firstChild); perfRow('LOOK', r); }

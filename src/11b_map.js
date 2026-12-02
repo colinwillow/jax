@@ -14,11 +14,15 @@ const MAP = { on: (() => { try { return localStorage.getItem('jax.minimap') !== 
 // the map sits IN the top-right corner (inside the safe area); MAP.shape QUARTER (default: a quarter disc round the screen corner, that corner rounded
 // MAP.qr px, the arc facing the screen centre; she sits at its centre of mass) or ROUND (the disc pushed up into the corner). MENU sits left of it (CSS
 // var --mapw), the FPS pill under MENU, the landscape weapon row under the map (--maph). Perf ONLINE: MAP SHAPE (jax.mapshape).
-MAP.shape = (() => { try { return localStorage.getItem('jax.mapshape') || 'quarter'; } catch (e) { return 'quarter'; } })(); MAP.qr = 22;
+MAP.qr2 = 12; MAP.shape = (() => { try { return localStorage.getItem('jax.mapshape') || 'quarter'; } catch (e) { return 'quarter'; } })(); MAP.qr = 22;
 function mapEl() { if (MAP.el) return MAP.el; const c = MAP.el = document.createElement('canvas'); c.id = 'minimap';
   c.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 4px);top:calc(env(safe-area-inset-top) + 4px);z-index:6;pointer-events:auto;touch-action:none;display:none;transform-origin:100% 0;transition:transform .15s ease-out,opacity .15s';
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapMini(true); }); /* (564, his: "tap the map to minimize it into a little pill") */
-  document.body.appendChild(c); MAP.cx = c.getContext('2d'); mapSize(); return c; }
+  document.body.appendChild(c); MAP.cx = c.getContext('2d');
+  // (568) HIS OUTLINE ART hook: images/ui/map_frame.webp (when he sends it) laid over the quarter map at the canvas's size; absent = just the drawn rim
+  const fr = MAP.frame = document.createElement('img'); fr.id = 'mapframe'; fr.alt = ''; fr.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 4px);z-index:7;pointer-events:none;display:none';
+  fr.onload = () => { MAP.frameOK = 1; }; fr.onerror = () => { MAP.frameOK = 0; }; fr.src = './images/ui/map_frame.webp?v=' + BUILD; document.body.appendChild(fr);
+  mapSize(); return c; }
 MAP.mini = (() => { try { return localStorage.getItem('jax.mapmini') === '1'; } catch (e) { return false; } })();
 const mapPill = document.createElement('div'); mapPill.id = 'mappill'; mapPill.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="#5affe0" stroke-width="1.8" stroke-linejoin="round"/></svg><i></i>';
 mapPill.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 6px);z-index:6;width:44px;height:30px;border-radius:15px;display:none;align-items:center;justify-content:center;background:rgba(6,14,20,.62);border:1px solid rgba(90,255,224,.45);touch-action:none;transition:transform .15s';
@@ -26,6 +30,7 @@ mapPill.lastChild.style.cssText = 'position:absolute;right:5px;top:4px;width:6px
 document.body.appendChild(mapPill); mapPill.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapMini(false); });
 function mapMini(on) { MAP.mini = on; try { localStorage.setItem('jax.mapmini', on ? '1' : '0'); } catch (e) {} const c = MAP.el; if (c) { if (!on) c.style.visibility = 'visible'; requestAnimationFrame(() => { c.style.transform = on ? 'scale(.25)' : 'scale(1)'; c.style.opacity = on ? '0' : '1'; }); clearTimeout(MAP.vT); if (on) MAP.vT = setTimeout(() => { if (MAP.mini) c.style.visibility = 'hidden'; }, 170); } /* folded: fully hidden (no invisible tap target in the corner) */ mapSize(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
 function mapSize() { if (!MAP.el) return; MAP.size = matchMedia('(pointer: fine) and (min-width: 900px)').matches ? 200 : (MAP.shape === 'quarter' ? 150 : 128); const c = MAP.el, d = MAP.dpr = Math.min(2, window.devicePixelRatio || 1), s = MAP.size;
+  if (MAP.frame) { MAP.frame.style.width = MAP.frame.style.height = s + 'px'; }
   const R = document.documentElement.style, m = MAP.mini; R.setProperty('--mapw', (m ? 56 : s + 10) + 'px'); R.setProperty('--maph', (m ? 40 : s + 8) + 'px'); document.body.classList.toggle('mapq', MAP.shape === 'quarter' && !m); c.width = c.height = Math.round(s * d); c.style.width = c.style.height = s + 'px'; }
 function mapPlace() {} /* (564) fixed in the corner by CSS; MENU / FPS / the weapon row make room for it (--mapw / --maph) */
 // one chunk -> its tile (buildings + boxes, shaded by height) and its street strips
@@ -53,6 +58,7 @@ function mapStep(dt) { const show = MAP.on && model && !selecting; const c = MAP
   const pw = show && MAP.mini ? 'flex' : 'none'; if (mapPill.style.display !== pw) mapPill.style.display = pw;
   if (!show) { if (c.style.display !== 'none') c.style.display = 'none'; return; }
   if (c.style.display === 'none') { c.style.display = 'block'; mapSize(); if (MAP.mini) { c.style.transform = 'scale(.25)'; c.style.opacity = '0'; c.style.visibility = 'hidden'; } }
+  if (MAP.frame) { const fd = MAP.frameOK && !MAP.mini && MAP.shape === 'quarter' ? 'block' : 'none'; if (MAP.frame.style.display !== fd) MAP.frame.style.display = fd; }
   if (MAP.mini) { c.style.pointerEvents = 'none'; return; } c.style.pointerEvents = 'auto';
   mapReveal(); const now = performance.now();
   if (now - MAP.posT > 500) { MAP.posT = now; mapPlace(); if (Math.min(2, window.devicePixelRatio || 1) !== MAP.dpr) mapSize(); }
@@ -62,7 +68,9 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.sha
   const a = -cY * k, b = -sY * k, cc = sY * k, dd = -cY * k, e = Cx - (a * P.x + cc * P.z), f = Cy - (b * P.x + dd * P.z);
   const sx = (x, z) => a * x + cc * z + e, sy = (x, z) => b * x + dd * z + f;
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, S);
-  const shape = () => { g.beginPath(); if (Q) { const r = MAP.qr; g.moveTo(1, 1); g.lineTo(S - r, 1); g.arcTo(S - 1, 1, S - 1, r, r - 1); g.lineTo(S - 1, S - 1); g.arc(S, 0, S - 1, Math.PI / 2, Math.PI); g.closePath(); } else g.arc(Rp, Rp, Rp - 1, 0, 6.2832); };
+  const shape = () => { g.beginPath(); if (Q) { const r = MAP.qr, r2 = MAP.qr2, R = S - 1, dl = r2 / R; // (568) the two arc ends rounded too (MAP.qr2)
+    g.moveTo(1 + r2, 1); g.lineTo(S - r, 1); g.arcTo(S - 1, 1, S - 1, r, r - 1); g.lineTo(S - 1, S - 1 - r2);
+    g.quadraticCurveTo(S - 1, S - 1, S - R * Math.sin(dl), R * Math.cos(dl)); g.arc(S, 0, R, Math.PI / 2 + dl, Math.PI - dl); g.quadraticCurveTo(1, 1, 1 + r2, 1); g.closePath(); } else g.arc(Rp, Rp, Rp - 1, 0, 6.2832); };
   g.save(); shape(); g.fillStyle = MAP.col.bg; g.fill(); g.clip();
   // the revealed world, in world units
   g.setTransform(a * d, b * d, cc * d, dd * d, e * d, f * d); const cs = CH.size, reach = MAP.R * 1.5 + cs, rd = GRID.road, wk = GRID.road + GRID.side * 2;
