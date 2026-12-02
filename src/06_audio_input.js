@@ -283,9 +283,11 @@ function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // s
 function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth;
   if (k !== bombPlaced && r.height > 0) { bombPlaced = k; // just BELOW the rail (portrait: under its foot; landscape: under the row's right end)
     bombBtn.style.bottom = 'auto';
-    if (row) { const m = GBTN.R + 32, cy = clamp(innerHeight * .52, m, innerHeight - m); // (build 418) landscape: where the WHOLE ring fits on screen -- mid-height, its ring's reach in from the right edge
+    // (build 499, his: "the grenade button sits just above-left of the right move / aim pad, and his thumb almost touches it while dragging the pads around"):
+    // landscape: UP the right edge, just under the weapon row -- as high as the folding ring (GBTN.R) still fits on screen -- out of the pad's reach
+    if (row) { const m = GBTN.R + 32, cy = clamp(Math.max(r.bottom + 14 + 25, GBTN.R + 22), 25, innerHeight - m); // (build 418) landscape: where the WHOLE ring fits on screen -- mid-height, its ring's reach in from the right edge
       bombBtn.style.top = Math.round(cy - 25) + 'px'; bombBtn.style.right = Math.round(m - 25) + 'px'; }
-    else { bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; bombBtn.style.right = 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; } }
+    else { bombBtn.style.top = Math.round(Math.max(r.top - 60, 110)) + 'px'; /* (build 499) portrait: ABOVE the rail, out of the dynamic pad's travel (it was under the rail's foot, ~2/3 down) */ bombBtn.style.right = 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; } }
   const want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
   if (gb && !gb.stick && (performance.now() - gb.t0) / 1000 > GBTN.tap) gbOpen(); // held past a tap: the stick folds out
   const bg = QN.held && gb ? 'rgba(255,60,170,.55)' : 'rgba(10,14,10,.3)'; if (bombBtn.style.background !== bg) bombBtn.style.background = bg;

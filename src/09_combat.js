@@ -307,8 +307,11 @@ function armSaberPlace() { const F = gripFrame(ARMS.hand); if (!F || !ARMS.root)
   _amB.makeBasis(F.up, e, fl).multiply(ARMS.localInv); const q = new THREE.Quaternion().setFromRotationMatrix(_amB);
   const base = F.palm.clone().addScaledVector(F.up, ARMS.base); ARMS.root.matrix.compose(base, q, new THREE.Vector3(1, 1, 1)); ARMS.root.matrixWorldNeedsUpdate = true; ARMS.root.updateMatrixWorld(true); return true; }
 function armSaberTick(dt) { const P = player, has = armSaberMount(RECS[charId]) && (ARMS.mode === 'COVER' || armSaberPlace()); if (!ARMS.root) return false;
-  ARMS.root.visible = has && !selecting;
   const want = has && MEL.style === 'SWORD' && !!P.mel && !P.mel.sm && !selecting ? 1 : 0; ARMS.k += (want - ARMS.k) * (1 - Math.exp(-(want ? ARMS.out : ARMS.in) * dt)); if (ARMS.k < .002) ARMS.k = 0;
+  // (build 499, his: "I think it's because we corrected it for one character, which made it incorrect for a different character. Either correct it for all
+  // characters in their own unique way, or just remove it."): the COVER (the forearm piece -- the base poking out at her side / hip with the guns) now shows
+  // ONLY while the saber is drawn (a sword swing), on every hero; out of a swing nothing of the arm saber is on her
+  ARMS.root.visible = has && !selecting && ARMS.k > .01;
   const k = ARMS.k, e = k * k * (3 - 2 * k); ARMS.blade.visible = k > .01; ARMS.blade.scale.copy(ARMS.bladeS).multiplyScalar(Math.max(1e-4, e * ARMS.size));
   for (const m of ARMS.bladeMats) m.opacity = Math.min(1, e * 1.4) * (.9 + .1 * Math.sin(clock * 37));
   return has; }
