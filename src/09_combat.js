@@ -970,15 +970,16 @@ function aimPri(from, dir, loc) {
 // the shot will go -- the auto-aim's pick (aimPri, previewed every few frames) or her shot line 12 m out -- so he sees what will be hit. The old
 // always-on #xhair stays as the hit marker's anchor but is never drawn. CROSSHAIR: SHOOTING / ALWAYS / OFF on the perf panel (PLAYER & MOVES).
 const XH = { mode: 'SHOOTING', hold: .6, k: 0, last: -1e9, tgt: null, pt: new THREE.Vector3(), n: 0, el: null };
-try { const v = localStorage.getItem('jax.xhair'); if (v === 'ALWAYS' || v === 'OFF') XH.mode = v; } catch (e) {}
+try { const v = localStorage.getItem('jax.xhair'); if (v === 'ALWAYS' || v === 'OFF' || v === 'SHOOTING') XH.mode = v; else if (matchMedia('(pointer: fine)').matches) XH.mode = 'ALWAYS'; /* (build 5XX) desktop: always */ } catch (e) {}
 function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) return; const P = player, now = performance.now(), dt = Math.min(.1, (now - (XH.t0 || now)) / 1000); XH.t0 = now;
   xhair.style.visibility = 'hidden';
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp)) XH.last = now;
   const want = !gun || XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
-  XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
+  XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
+  xsDraw(dt, TPS.on ? XH.k : 0); if (TPS.on) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
   let x = innerWidth / 2, y = innerHeight / 2;
-  if (!TPS.on) { if (XH.n++ % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
+  { if (XH.n++ % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
       const from = P.pos.clone().addScaledVector(up, MUZ.up), dir = fw.clone(); XH.tgt = null; try { gravLocalDo(() => aimY(from, dir)); } catch (e) {}
       XH.pt.copy(XH.tgt || from.addScaledVector(dir, 12)); }
     const v = XH.pt.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { el.style.opacity = '0'; return; }
@@ -991,6 +992,60 @@ setTimeout(() => { const el = XH.el = document.createElement('div'); el.id = 'xh
   const b = document.createElement('button'); const lbl = () => b.textContent = 'CROSSHAIR: ' + XH.mode; lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); XH.mode = { SHOOTING: 'ALWAYS', ALWAYS: 'OFF', OFF: 'SHOOTING' }[XH.mode]; try { localStorage.setItem('jax.xhair', XH.mode); } catch (er) {} lbl(); });
   perfRow('PLAYER & MOVES', b); }, 0);
+// (build 5XX, his: "on gamepad / desktop, a SMART CROSSHAIR: wide like Call of Duty, and when you hold L (aim) it NARROWS in. It already makes bullets more
+// accurate, but add a subtle AUTO-AIM: if something is in your crosshair when you pull aim, the crosshair centres on it.") MOUSE / GAMEPAD (TPS) only;
+// touch keeps its assist (aimPri + the touch crosshair above).
+//  * THE SPREAD (XS.cur, radians) is REAL: each TPS shot leaves inside it (xsShot). Per gun a base, + moving, + in the air, + BLOOM (each shot opens it,
+//    it closes back ~5/s); ADS scales it by ADS.spread as ADS.k eases in (~.15 s). The reticle's four ticks sit at that angle on screen (camera fov).
+//  * AIM SNAP on ADS (pulling L / right mouse): an enemy inside the reticle's gap (else a barrel / prop: aimPri's order), in clear view, is eased to the
+//    centre over ~.12 s (camYaw / TPS.pitch nudged by its screen offset; a centring, not a lock). GAMEPAD only, after it: STICKY -- look speed slowed
+//    while the reticle is on it, plus slight tracking. Mouse: the snap only. AIM SNAP ON / OFF + STRENGTH (LOW / MED / HIGH) on PLAYER & MOVES.
+const XS = { cur: .02, bloom: 0, base: { pistol: .02, dual: .028, rifle: .016, rifle_auto: .036, rpg: .016, homing: .024 }, kick: { pistol: .008, dual: .007, rifle: .016, rifle_auto: .005 },
+  move: .022, air: .016, bloomMax: .035, ads0: false, snapT: 0, tgt: null, on: true, str: 'MED', K: { LOW: .55, MED: .8, HIGH: 1 }, padX: 0, padY: 0, els: null };
+try { if (localStorage.getItem('jax.aimsnap') === 'OFF') XS.on = false; const v = localStorage.getItem('jax.aimsnapk'); if (XS.K[v]) XS.str = v; } catch (e) {}
+function xsShot(dir) { const w = weapon(), r = XS.cur * Math.sqrt(Math.random()), a = Math.random() * 6.283; /* a uniform point in the cone */
+  const s1 = new THREE.Vector3().crossVectors(dir, Math.abs(dir.y) < .9 ? _v.set(0, 1, 0) : _v.set(1, 0, 0)).normalize(), s2 = new THREE.Vector3().crossVectors(dir, s1);
+  dir.addScaledVector(s1, Math.cos(a) * r).addScaledVector(s2, Math.sin(a) * r).normalize(); XS.bloom = Math.min(XS.bloomMax, XS.bloom + (XS.kick[w] || .006)); }
+const xsGap = () => { const t = Math.tan(camera.fov * Math.PI / 360); return Math.tan(XS.cur) / t * innerHeight / 2; }; /* the spread as pixels from the centre */
+function xsTick(dt, gun) { const P = player, w = weapon(); XS.bloom *= Math.exp(-dt * 5);
+  const sp = Math.hypot(P.vel.x, P.vel.y, P.vel.z), want = ((XS.base[w] ?? .012) + XS.move * clamp(sp / 7, 0, 1) + (P.grounded ? 0 : XS.air) + XS.bloom) * (1 - (1 - ADS.spread) * ADS.k);
+  XS.cur += (want - XS.cur) * (1 - Math.exp(-dt * 18));
+  // AIM SNAP: the press of ADS
+  const pad = TPS.pad && !TPS.lock, ads = TPS.on && ADS.on && gun;
+  if (ads && !XS.ads0 && XS.on) { XS.tgt = xsPick(Math.max(xsGap(), 16)); XS.snapT = XS.tgt ? .3 : 0; /* eased in ~.12 s, held through the ADS zoom */ }
+  if (!ads) XS.tgt = null; XS.ads0 = ads;
+  let sticky = false;
+  if (XS.tgt && XS.on) { const T = XS.tgt; if (T.G && !T.G.alive || T.b && !T.b.alive) XS.tgt = null; else {
+    const p = T.p(), v = p.clone().project(camera), K = XS.K[XS.str]; if (v.z > 1) { XS.tgt = null; } else {
+      const ty = Math.tan(camera.fov * Math.PI / 360), tx = ty * camera.aspect, ex = Math.atan(v.x * tx), ey = Math.atan(v.y * ty), px = Math.hypot(v.x * innerWidth / 2, v.y * innerHeight / 2);
+      let k = 0; if (XS.snapT > 0) { XS.snapT -= dt; k = (1 - Math.exp(-dt / .035)) * K; } /* the snap: ~.12 s */
+      else if (pad && px < Math.max(xsGap() * 1.6, 22)) { k = (1 - Math.exp(-dt * 3.5)) * K; sticky = true; } /* gamepad: slight tracking while on it */
+      else if (!pad) XS.tgt = null; /* mouse: the snap only */
+      if (k) { camYaw -= ex * k; TPS.pitch = clamp(TPS.pitch - ey * k, -.55, 1.15); } } } }
+  // STICKY (gamepad): slower look while on target
+  if (!XS.padX) { XS.padX = TPS.padX; XS.padY = TPS.padY; }
+  const sk = sticky ? 1 - .45 * XS.K[XS.str] : 1; TPS.padX = XS.padX * sk; TPS.padY = XS.padY * sk; }
+function xsPick(gapPx) { /* aimPri's order on screen: enemies, then barrels / props; inside the gap, in clear view, the most centred */
+  const cam = camera.position, cands = [], eye = player.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(player.pos, _v), MUZ.up); /* line of sight from her muzzle, not the camera (it sits back among the set) */
+  for (const G of golems) if (G.alive && !(G.drop > 0)) cands.push({ t: 1, G, p: () => G.c ? G.c.clone() : G.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(G.pos, _v), G.robot ? ROBOT.S * .66 : .75) });
+  for (const b of barrels) if (b.alive) cands.push({ t: 2, b, p: () => b.pos.clone() });
+  for (const R of PROPS) if (R.alive && R.c) cands.push({ t: 2, b: R, p: () => R.c.clone() });
+  let best = null, bs = Infinity;
+  for (const C of cands) { const p = C.p(), d = p.distanceTo(cam); if (d > PISTOL.assistR) continue; const v = p.clone().project(camera); if (v.z > 1) continue;
+    const px = Math.hypot(v.x * innerWidth / 2, v.y * innerHeight / 2); if (px > gapPx) continue; const sc = C.t * 1e4 + px;
+    if (sc < bs && losClear(eye, p)) { bs = sc; best = C; } }
+  return best; }
+function xsDraw(dt, k) { if (!XS.els) { const box = document.createElement('div'); Object.assign(box.style, { position: 'fixed', left: '50%', top: '50%', width: '0', height: '0', pointerEvents: 'none', zIndex: 4, opacity: '0' });
+    const tick = (w, h) => { const t = document.createElement('div'); Object.assign(t.style, { position: 'absolute', width: w + 'px', height: h + 'px', marginLeft: -w / 2 + 'px', marginTop: -h / 2 + 'px', background: '#5ff3ff', borderRadius: '1px', boxShadow: '0 0 0 1px rgba(6,16,24,.75)' }); box.appendChild(t); return t; };
+    XS.els = { box, t: [tick(2, 7), tick(2, 7), tick(7, 2), tick(7, 2)], dot: tick(2, 2) }; document.body.appendChild(box); }
+  const E = XS.els; E.box.style.opacity = (k * .9).toFixed(2); if (k < .01) return;
+  const g = Math.max(3, xsGap()) + 3.5, on = XS.tgt ? 1 : 0;
+  E.t[0].style.transform = `translate(0, ${-g}px)`; E.t[1].style.transform = `translate(0, ${g}px)`; E.t[2].style.transform = `translate(${-g}px, 0)`; E.t[3].style.transform = `translate(${g}px, 0)`;
+  const c = on ? '#ffffff' : '#5ff3ff'; for (const t of E.t) if (t.style.background !== c) t.style.background = c; }
+setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
+  mk(() => 'AIM SNAP: ' + (XS.on ? 'ON' : 'OFF'), () => { XS.on = !XS.on; try { localStorage.setItem('jax.aimsnap', XS.on ? 'ON' : 'OFF'); } catch (e) {} });
+  mk(() => 'AIM SNAP STRENGTH: ' + XS.str, () => { XS.str = { LOW: 'MED', MED: 'HIGH', HIGH: 'LOW' }[XS.str]; try { localStorage.setItem('jax.aimsnapk', XS.str); } catch (e) {} });
+  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; } }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,

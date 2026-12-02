@@ -290,7 +290,7 @@ function update(dt) {
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
     if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else aimY(muzzle, dir); // (build 187) gamepad / mouse: straight at the crosshair's point
-    if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
+    if (TPS.on && TPS.tgt) xsShot(dir); /* (build 5XX) mouse / gamepad: the spread reticle's real spread + its bloom (09 XS) */ else if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
     { const keepR = flashT; fireBullet(muzzle, dir, GN); if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
     if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
   } else if (input.firing && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (a press mid-draw waits for it: the trigger is held) */ homingFire(P); /* (09) a volley of heat-seekers */
