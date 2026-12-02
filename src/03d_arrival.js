@@ -9,12 +9,14 @@
 // player's box tests (07 overlaps) and groundUnder (03); standing on it she rides the surface under her feet.
 // ring_platform.glb (ROBITS' walkable annulus, no clip) is on the switch too: perf panel LOOK, ARRIVAL PIECE PLATFORM / RING / OFF (jax.arrival).
 // 2 draws (fill + wire), no textures.
-const ARR = { mode: 'PLATFORM', modes: ['PLATFORM', 'RING', 'OFF'], files: { PLATFORM: 'platform_02', RING: 'ring_platform' }, W: { PLATFORM: 30, RING: 26 },
+const ARR = { look: 'CYANIDE', looks: ['CYANIDE', 'ROBITS'], mode: 'PLATFORM', modes: ['PLATFORM', 'RING', 'OFF'], files: { PLATFORM: 'platform_02', RING: 'ring_platform' }, W: { PLATFORM: 30, RING: 26 },
   up: 5, back: 66, side: -5, cell: .75, hz: 15, K: 30, damp: 4, amp: .9, cur: null, loading: null, hf: null, ms: 0 };
-try { const m = localStorage.getItem('jax.arrival'); if (ARR.modes.includes(m)) ARR.mode = m; } catch (e) {}
+try { const m = localStorage.getItem('jax.arrival'); if (ARR.modes.includes(m)) ARR.mode = m; const l = localStorage.getItem('jax.arrlook'); if (ARR.looks.includes(l)) ARR.look = l; } catch (e) {}
+function arrLook(l) { ARR.look = l; try { localStorage.setItem('jax.arrlook', l); } catch (e) {} const A = ARR.cur; if (A) arrShow(A); if (arrLook.lbl) arrLook.lbl(); }
+function arrShow(A) { const c = ARR.look === 'CYANIDE'; A.fill.visible = A.wire.visible = !c; A.body.visible = A.edge.visible = c; }
 const _arV = new THREE.Vector3(), _arM = new THREE.Matrix4();
 function arrSet(m) { if (!ARR.modes.includes(m)) return; ARR.mode = m; try { localStorage.setItem('jax.arrival', m); } catch (e) {} arrDrop(); if (arrSet.lbl) arrSet.lbl(); }
-function arrDrop() { const A = ARR.cur; if (!A) return; scene.remove(A.fill, A.wire, A.holder); A.fill.geometry.dispose(); A.wire.geometry.dispose(); ARR.cur = null; ARR.hf = null; }
+function arrDrop() { const A = ARR.cur; if (!A) return; scene.remove(A.fill, A.wire, A.body, A.edge, A.holder); for (const o of [A.fill, A.wire, A.body, A.edge]) o.geometry.dispose(); ARR.cur = null; ARR.hf = null; }
 function arrLoad(mode) { if (ARR.loading === mode) return; ARR.loading = mode;
   gltfLoader.load('./models/environment/' + ARR.files[mode] + '.glb?v=' + BUILD, g => { ARR.loading = null; if (ARR.mode !== mode || ARR.cur) return; arrMake(g, mode); }, undefined, e => { ARR.loading = null; console.warn('arrival piece', e); }); }
 function arrMake(g, mode) {
@@ -43,7 +45,31 @@ function arrMake(g, mode) {
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', pos); wg.setAttribute('color', col); wg.setIndex(wi);
   A.wire = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: .95, fog: false }));
   for (const o of [A.fill, A.wire]) { o.frustumCulled = false; o.userData.noLook = true; scene.add(o); }
-  A.pos = pos; A.col = col; ARR.cur = A; arrNormals(A); arrHF(A); }
+  // THE CYANIDE LOOK (build 567, his: "it doesn't fit our game aesthetic... texture it and make its grid look like OUR grid -- metal, or stone, or lasers"):
+  // the world blocks' own painted plating (01 pjMat, a tech panel style) on the skinned surface, box-mapped from the REST pose so the paint rides the
+  // animation; our grid as a thin cyan neon INLAY (every 2 m) that flares magenta where the surface is hit (aDsp); and glowing neon EDGE trims on its rims
+  // and creases (cyan, magenta on the lower lips) -- the kerb / tower trims. The ripple still bends it all.
+  { const uv = new Float32Array(n * 2), nr = new THREE.BufferAttribute(new Float32Array(n * 3), 3), ds = new THREE.BufferAttribute(new Float32Array(n), 1); nr.setUsage(THREE.DynamicDrawUsage); ds.setUsage(THREE.DynamicDrawUsage);
+    arrNormals(A); const W = A.W, N = A.N;
+    for (let i = 0; i < n; i++) { const ax = Math.abs(N[i * 3]), ay = Math.abs(N[i * 3 + 1]), az = Math.abs(N[i * 3 + 2]), x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2];
+      const [u, v] = ay >= ax && ay >= az ? [x, z] : ax >= az ? [z, y] : [x, y]; uv[i * 2] = u; uv[i * 2 + 1] = v; }   /* one painted panel per metre (the inlay every 2) */
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', pos); bg.setAttribute('normal', nr); bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bg.setAttribute('aDsp', ds); bg.setIndex(Array.from(idx));
+    const m = pjMat(0), prev = m.onBeforeCompile; m.side = THREE.DoubleSide; m.color.setRGB(1.7, 1.65, 1.8); m.metalness = .35; m.roughness = .5;   /* the plating a shade brighter + a little metal sheen: it hangs in the sky, lit from below by the city */
+    m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r);
+      sh.vertexShader = 'attribute float aDsp; varying float vDsp; varying vec2 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vDsp = aDsp; vAuv = uv;');
+      sh.fragmentShader = 'varying float vDsp; varying vec2 vAuv;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec2 g = vAuv * .5, fw = max(fwidth(g), vec2(1e-4)), dl = abs(fract(g + .5) - .5); vec2 l = 1. - smoothstep(vec2(0.), fw * 1.4 + .012, dl);   /* OUR grid: a neon inlay on the panel seams */
+          float L = max(l.x, l.y) * (1. - smoothstep(.25, .6, max(fw.x, fw.y))), f = clamp(abs(vDsp) / .3, 0., 1.);
+          totalEmissiveRadiance += mix(vec3(.2, 1.5, 2.2), vec3(2.4, .35, 1.9), f) * L * (.55 + 2.2 * f) + vec3(1.2, .25, 1.) * f * f * .35; }`); };
+    m.customProgramCacheKey = () => 'arrpj1';
+    A.body = new THREE.Mesh(bg, m); A.body.castShadow = false; A.body.receiveShadow = true; A.nrm = nr; A.dsp = ds;
+    // the trims: boundary edges + creases sharper than ~45 degrees
+    const ei = []; for (const e of E.values()) { if (e.t.length === 1) ei.push(e.u, e.v); else if (e.t.length === 2) { const p = e.t[0] * 3, q = e.t[1] * 3; if (nrm[p] * nrm[q] + nrm[p + 1] * nrm[q + 1] + nrm[p + 2] * nrm[q + 2] < .7) ei.push(e.u, e.v); } }
+    const ec = new THREE.BufferAttribute(new Float32Array(n * 3), 3); ec.setUsage(THREE.DynamicDrawUsage); let ymid = 0; for (let i = 0; i < n; i++) ymid += W[i * 3 + 1]; A.ymid = ymid / n;
+    const eg = new THREE.BufferGeometry(); eg.setAttribute('position', pos); eg.setAttribute('color', ec); eg.setIndex(ei);
+    A.edge = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false, fog: false })); A.ecol = ec;
+    for (const o of [A.body, A.edge]) { o.frustumCulled = false; scene.add(o); } A.edge.userData.noLook = true; }
+  A.pos = pos; A.col = col; ARR.cur = A; arrShow(A); arrNormals(A); arrHF(A); }
 // skin every vertex into the world (three's own skinning maths, on the CPU)
 function arrSkin(A) { const sm = A.sm, P = sm.geometry.attributes.position, W = A.W, sk = sm.isSkinnedMesh;
   for (let i = 0; i < A.n; i++) { _arV.fromBufferAttribute(P, i); if (sk) sm.applyBoneTransform(i, _arV); _arV.applyMatrix4(sm.matrixWorld); W[i * 3] = _arV.x; W[i * 3 + 1] = _arV.y; W[i * 3 + 2] = _arV.z; } }
@@ -62,6 +88,12 @@ function arrHF(A) { const W = A.W, I = A.idx, c = ARR.cell; let x0 = 1e9, x1 = -
     for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const px = x0 + (i + .5) * c - ax, pz = z0 + (k + .5) * c - az, s = (px * vz - pz * vx) / den, r = (ux * pz - uz * px) / den;
       if (s < -.08 || r < -.08 || s + r > 1.08) continue; const y = ay + uy * s + vy * r, q = k * nx + i; if (y > top[q]) top[q] = y; } }
   ARR.hf = { x0, z0, nx, nz, top }; }
+// the up-facing triangle under (x, z) whose surface is highest at or just below y (+.5): its index, barycentrics and the point
+function arrTri(W, I, x, z, y) { let best = null;
+  for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ax = W[a], az = W[a + 2], ux = W[b] - ax, uz = W[b + 2] - az, vx = W[c] - ax, vz = W[c + 2] - az, den = ux * vz - uz * vx;
+    if (Math.abs(den) < 1e-9) continue; const px = x - ax, pz = z - az, s = (px * vz - pz * vx) / den, r = (ux * pz - uz * px) / den; if (s < -.001 || r < -.001 || s + r > 1.001) continue;
+    const uy = W[b + 1] - W[a + 1], vy = W[c + 1] - W[a + 1], Ny = ux * vz - uz * vx, Nl = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, Ny) || 1; if (Math.abs(Ny) / Nl < .55) continue;
+    const yy = W[a + 1] + uy * s + vy * r; if (yy <= y + .5 && (!best || yy > best.y)) best = { t, s, r, x, y: yy, z }; } return best; }
 function arrTopAt(x, z) { const H = ARR.hf; if (!H) return -1e9; const i = Math.floor((x - H.x0) / ARR.cell), k = Math.floor((z - H.z0) / ARR.cell); if (i < 0 || k < 0 || i >= H.nx || k >= H.nz) return -1e9; return H.top[k * H.nx + i]; }
 // the collision hooks (07 overlaps, 03 groundUnder): a cell's top is a slab .6 m thick
 function arrOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { const H = ARR.hf; if (!H || GF.local) return; const c = ARR.cell;
@@ -78,7 +110,7 @@ function arrTick(dt) { const t0 = performance.now();
   if (!ARR.cur || ARR.cur.mode !== ARR.mode) { if (ARR.cur) arrDrop(); arrLoad(ARR.mode); return; }
   const A = ARR.cur; A.t += dt; A.mixer.update(dt); A.sm.parent && A.holder.updateMatrixWorld(true);
   A.Wp.set(A.W); arrSkin(A);
-  if ((A.hfT -= dt) <= 0) { A.hfT = 1 / ARR.hz; arrNormals(A); arrHF(A); }
+  arrHF(A); if ((A.hfT -= dt) <= 0) { A.hfT = 1 / ARR.hz; arrNormals(A); }   /* (build 567) the collider every frame: it matches the pose she stands on exactly */
   // the springs along the normals + the rings
   const W = A.W, N = A.N, d = A.d, vd = A.vd, dm = Math.exp(-ARR.damp * dt), K = ARR.K, amp = ARR.amp;
   for (let s = A.shocks.length - 1; s >= 0; s--) { const S = A.shocks[s]; S.r += 14 * dt; S.life -= dt * 1.1; if (S.life <= 0) { A.shocks.splice(s, 1); continue; }
@@ -91,12 +123,23 @@ function arrTick(dt) { const t0 = performance.now();
     const tt = Math.min(1, Math.abs(dd) / .35), u = tt * tt, rim = .55 + .45 * tt;   /* cyan at rest, magenta when displaced (HDR: it blooms) */
     C[o] = (.25 + (1.9 - .25) * u) * 1.6 * rim; C[o + 1] = (1.5 - 1.25 * u) * 1.6 * rim; C[o + 2] = (1.9 - .4 * u) * 1.6 * rim; }
   A.pos.needsUpdate = true; A.col.needsUpdate = true;
-  // she RIDES it: grounded on its surface, carry her with the vertex under her feet
-  const Pl = player; if (Pl.grounded && !GF.local) { const top = arrTopAt(Pl.pos.x, Pl.pos.z); if (top > -1e8 && Math.abs(Pl.pos.y - top) < .25) { let bi = -1, bd = 2.25;
-      for (let i = 0; i < A.n; i++) { const dx = A.Wp[i * 3] - Pl.pos.x, dz = A.Wp[i * 3 + 2] - Pl.pos.z, dy = A.Wp[i * 3 + 1] - Pl.pos.y; if (Math.abs(dy) > .6) continue; const q = dx * dx + dz * dz; if (q < bd) { bd = q; bi = i; } }
-      if (bi >= 0) { Pl.pos.x += W[bi * 3] - A.Wp[bi * 3]; Pl.pos.z += W[bi * 3 + 2] - A.Wp[bi * 3 + 2]; } Pl.pos.y = Math.max(Pl.pos.y, top); } }
+  if (ARR.look === 'CYANIDE') { const D = A.dsp.array, E = A.ecol.array, NR = A.nrm.array; for (let i = 0; i < A.n; i++) { D[i] = d[i]; const o = i * 3, f = Math.min(1, Math.abs(d[i]) / .3), lo = W[o + 1] < A.ymid ? 1 : 0;
+      E[o] = (lo ? 2.4 : .25 + 2.1 * f) * 1.5; E[o + 1] = (lo ? .4 : 1.6 - 1.2 * f) * 1.5; E[o + 2] = (lo ? 1.9 : 2.3 - .4 * f) * 1.5; }
+    A.dsp.needsUpdate = true; A.ecol.needsUpdate = true; if (A.hfT === 1 / ARR.hz || A.nrmT !== A.hfT) { NR.set(A.N); A.nrm.needsUpdate = true; A.nrmT = A.hfT; } }
+  // she RIDES it (build 567, his: "when it's moving up she's glitching up with it -- not smooth"): the moving-platform way. The triangle under her feet in
+  // LAST frame's pose, the same barycentric point in THIS pose -> she moves by exactly that delta (x, y, z), and her feet sit on the surface; she stays
+  // grounded (no fall / land flicker as it rises). Physics ran earlier this frame against last frame's collider; this carries her into the new one.
+  const Pl = player; A.ride = false;
+  if (!GF.local && (Pl.grounded || A.wasOn) && Pl.vel.y <= .5) { const T = arrTri(A.Wp, A.idx, Pl.pos.x, Pl.pos.z, Pl.pos.y);
+    if (T && Math.abs(Pl.pos.y - T.y) < .3) { const I = A.idx, a = I[T.t] * 3, b = I[T.t + 1] * 3, c = I[T.t + 2] * 3, w0 = 1 - T.s - T.r;
+      const nx = W[a] * w0 + W[b] * T.s + W[c] * T.r, ny = W[a + 1] * w0 + W[b + 1] * T.s + W[c + 1] * T.r, nz = W[a + 2] * w0 + W[b + 2] * T.s + W[c + 2] * T.r;
+      const dy = ny - T.y; Pl.pos.x += nx - T.x; Pl.pos.z += nz - T.z; Pl.pos.y = ny; Pl.grounded = true; if (Pl.vel.y < 0) Pl.vel.y = 0; A.ride = true; A.vy = dy / Math.max(dt, 1e-4); } }
+  A.wasOn = A.ride;
   ARR.ms += (performance.now() - t0 - ARR.ms) * .05; }
+setTimeout(() => { const lb = document.createElement('button'); arrLook.lbl = () => lb.textContent = 'ARRIVAL LOOK ' + ARR.look; arrLook.lbl();
+  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrLook(ARR.look === 'CYANIDE' ? 'ROBITS' : 'CYANIDE'); sfxSet('ui', .5, 1.1, 1.2); });
+  if (typeof perfRow === 'function') perfRow('LOOK', lb); }, 0);
 setTimeout(() => { const b = document.createElement('button'); arrSet.lbl = () => b.textContent = 'ARRIVAL PIECE ' + ARR.mode; arrSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrSet(ARR.modes[(ARR.modes.indexOf(ARR.mode) + 1) % ARR.modes.length]); sfxSet('ui', .5, 1.1, 1.2); });
   if (typeof perfRow === 'function') perfRow('LOOK', b); else { const row = document.querySelector('#perf .prow'); if (row) row.appendChild(b); }
-  if (window.JAX) window.JAX.arrival = { ARR, set: arrSet, kick: (x, y, z, pw, R) => arrKick(new THREE.Vector3(x, y, z), pw, R) }; }, 0);
+  if (window.JAX) window.JAX.arrival = { ARR, look: arrLook, set: arrSet, kick: (x, y, z, pw, R) => arrKick(new THREE.Vector3(x, y, z), pw, R) }; }, 0);
