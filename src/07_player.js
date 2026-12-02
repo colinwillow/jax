@@ -289,10 +289,45 @@ const HERO_GLOW = {
     { hue: [168, 174, 192, 198], sat: [.5, .62], val: [.6, .7], k: 2.4, pulse: .3 },   // (her cyan-blue HAIR is ~200 deg and darker: it stays unlit)
     { hue: [268, 275, 292, 298], sat: [.5, .62], val: [.72, .84], k: 1.0, pulse: .25 },
     { hue: [332, 338, 356, 360], sat: [.55, .68], val: [.78, .88], k: 1.2, pulse: .35 } ],
-  cyber4: [   // YELLOW: pale cyan lights, the magenta rings, gold glints on the brightest armour
-    { hue: [150, 160, 205, 215], sat: [.16, .26], val: [.56, .68], k: 2.6, pulse: .3 },
-    { hue: [298, 306, 340, 348], sat: [.4, .52], val: [.45, .58], k: 2.0, pulse: .35, tint: [1, .25, .85] },
+  cyber4: [   // YELLOW: pale cyan lights, the magenta rings, gold glints on the brightest armour + (his: "no SHINE") her armour's own glow, like CYANIDE's pink band
+    { hue: [150, 160, 205, 215], sat: [.16, .26], val: [.5, .62], k: 3.2, pulse: .3 },
+    { hue: [298, 306, 340, 348], sat: [.36, .48], val: [.4, .52], k: 2.6, pulse: .35, tint: [1, .25, .85] },
+    { hue: [24, 29, 58, 66], sat: [.55, .68], val: [.5, .62], k: .32, pulse: .12 },
     { hue: [28, 34, 50, 56], sat: [.78, .88], val: [.95, .99], k: .35, pulse: .4, tint: [1, .78, .3] } ] };
+// HERO PAINT (his, on YELLOW: "a lot of the others got this nice tinting and PAINTING of certain areas, and she doesn't have that or any glow"). The
+// original CYANIDE's painted look is her TEXTURE: pink camouflage patches over suit + skin that her pink-band glow lights (and HERO HUE rolls -- lime on
+// YELLOW). YELLOW's atlas has no patches, so hers are made: blotches of 3D noise on her REST-pose body (they stick to her as she moves; her atlas is too
+// fragmented to paint in), only on her armour band, in her palette -- mostly pale gold, a few cyan / magenta flecks -- the texture's detail kept under
+// them, glowing softly (x night, under the bloom threshold). Inside her HERO HUE band, so they roll with it like CYANIDE's.
+//   { band: [hue in0, in1, out0, out1], sv: [sat a, b, val a, b], freq (per m), cover (0..1), cols: [[r,g,b,share]...], k (glow), tint (albedo mix) }
+const HERO_PAINT = {
+  cyber4: { band: [24, 29, 58, 66], sv: [.5, .62, .35, .48], freq: 6, cover: .42, k: .7, tint: .88,   // cream / pale gold reads on her yellow (gold on gold did not)
+    cols: [[1, .96, .78, .66], [.35, 1, 1, .18], [1, .3, .85, .16]] } };
+function heroPaintPatch(m, P) { if (!m || m.userData.hpP || !P || !m.isMeshStandardMaterial) return; m.userData.hpP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  const own = { uHPBand: { value: new THREE.Vector4(...P.band) }, uHPSV: { value: new THREE.Vector4(...P.sv) }, uHPF: { value: new THREE.Vector4(P.freq, P.cover, P.k, P.tint) },
+    uHPC: { value: P.cols.map(c => new THREE.Vector4(...c)) } };
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU);
+    sh.vertexShader = 'varying vec3 vHPPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHPPos = position;   // the REST pose: the patches ride the body');
+    const hdr = /uniform float uHGNight\b/.test(sh.fragmentShader) ? '' : 'uniform float uHGNight;';
+    sh.fragmentShader = `varying vec3 vHPPos; uniform vec4 uHPBand, uHPSV, uHPF, uHPC[${P.cols.length}]; ${hdr}
+float hpH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float hpN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hpH(i), hpH(i + vec3(1, 0, 0)), f.x), mix(hpH(i + vec3(0, 1, 0)), hpH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hpH(i + vec3(0, 0, 1)), hpH(i + vec3(1, 0, 1)), f.x), mix(hpH(i + vec3(0, 1, 1)), hpH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float hpF(vec3 p) { return .55 * hpN(p) + .3 * hpN(p * 2.07 + 7.3) + .15 * hpN(p * 4.3 + 1.7); }\n` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 hpE = vec3(0.);
+      { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), d = mx - mn, sat = d / max(mx, 1e-3);
+        float hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
+        float arm = smoothstep(uHPBand.x, uHPBand.y, hue) * (1. - smoothstep(uHPBand.z, uHPBand.w, hue)) * smoothstep(uHPSV.x, uHPSV.y, sat) * smoothstep(uHPSV.z, uHPSV.w, mx);
+        vec3 q = vHPPos * uHPF.x; float n = hpF(q), blot = smoothstep(1. - uHPF.y - .04, 1. - uHPF.y + .04, n) * arm;
+        if (blot > .001) { float pick = hpN(q * .7 + 13.1), acc = 0.; vec3 pc = uHPC[0].rgb;
+          for (int i = 0; i < ${P.cols.length}; i++) { acc += uHPC[i].w; if (pick <= acc) { pc = uHPC[i].rgb; break; } }
+          float lum = dot(diffuseColor.rgb, vec3(.3, .55, .15)) / max(mx * mx, 1e-3);
+          diffuseColor.rgb = mix(diffuseColor.rgb, pc * pc * (.55 + .45 * clamp(lum, 0., 1.)), blot * uHPF.w);   // the paint (linear), the texture's shading kept
+          hpE = pc * pc * blot * uHPF.z; } }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += hpE * uHGNight;'); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hpaint' + P.cols.length; }; m.needsUpdate = true; }
 const HGU = { uHGNight: { get value() { return .65 + .55 * (TIME.f || 0); } } };
 function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMeshStandardMaterial) return; m.userData.hgP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   const n = Math.min(6, keys.length), V4 = a => new THREE.Vector4(...a), own = {
@@ -300,7 +335,8 @@ function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMesh
     uHGK: { value: keys.slice(0, n).map(k => V4([...(k.tint || [0, 0, 0]), k.k])) }, uHGP: { value: keys.slice(0, n).map((k, i) => V4([k.pulse || 0, i * 1.7, k.tint ? .5 : 0, 0])) } };
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU, { uGT: GLOWU.uGT });
     const gt = /uniform float uGT\b/.test(sh.fragmentShader) ? '' : 'uniform float uGT;';   // (01 glowPatch, when it ran first, already declared it: twice = no shader at all)
-    sh.fragmentShader = `uniform vec4 uHGHue[${n}], uHGSV[${n}], uHGK[${n}], uHGP[${n}]; uniform float uHGNight; ${gt}\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    const nt = /uniform float uHGNight\b/.test(sh.fragmentShader) ? '' : 'uniform float uHGNight;';   // (HERO PAINT, when it ran first, declared it)
+    sh.fragmentShader = `uniform vec4 uHGHue[${n}], uHGSV[${n}], uHGK[${n}], uHGP[${n}]; ${nt} ${gt}\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), d = mx - mn, sat = d / max(mx, 1e-3);
         float hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
         vec3 bright = diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-3);   // her own colour at full value
@@ -393,6 +429,7 @@ function loadChar(def) {
     rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     if (def.id === 'cyber2' || def.id === 'cyber3' || def.id === 'cyber4') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the base lift (her armour's soft pink + the brightest lights) -- kept under the accents
+    if (HERO_PAINT[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroPaintPatch(m, HERO_PAINT[def.id]); }); // HERO PAINT: YELLOW's painted patches
     if (HERO_GLOW[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroGlowPatch(m, HERO_GLOW[def.id]); }); // HERO GLOW: her accent keys, on top
     rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
     if (/^cyber/.test(def.id)) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroHuePatch(m, def.hue || 'pink'); }); // HERO HUE: every heroine (her own band: def.hue)
