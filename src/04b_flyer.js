@@ -54,6 +54,7 @@ function spawnFlyer(x, z, home) {
     for (const [k, o] of [['sh', sh], ['el', el], ['wr', wr]]) J[k + s] = { o, x: 0, z: 0, wx: 0, wz: 0 }; }
   const alt = rand(...FLYER.alt), F = { root, model, torso, J, hp: FLYER.hp, alive: true, home: home || [x, z], vel: new THREE.Vector3(), pv: new THREE.Vector3(), acc: new THREE.Vector3(),
     t: rand(0, 9), alt, ang: rand(0, 6.28), rad: rand(...FLYER.ring), dir: Math.random() < .5 ? 1 : -1, cd: rand(...FLYER.cd), st: 'ring', st_t: 0, yaw: rand(0, 6.28), lean: new THREE.Vector2(), bomb: null, fetch: 0 };
+  flyMerge(F); /* (frame-rate pass) body + arms = one skinned draw */
   flyGive(F, true);
   root.position.set(x, groundUnder(x, z, 40) + alt, z); scene.add(root);
   F.G = { flyer: F, pos: new THREE.Vector3(x, root.position.y, z), alive: true, drop: 0, hp: 1, r: .4 * FLYER.S, h: 1.0 * FLYER.S, cy: .55 * FLYER.S, vel: new THREE.Vector3(), yaw: 0, m: root };
@@ -61,6 +62,22 @@ function spawnFlyer(x, z, home) {
   if (!FLYER.warm) { FLYER.warm = 1; try { ehitPatch(R.mat); } catch (e) {} const B = F.bomb; B.band.material = fbLedOn; B.ring.visible = true; warmObj(root); warmObj(B.ring); B.band.material = fbLedOff; B.ring.visible = false; } // compile now, not on first sight
   return F;
 }
+// ONE DRAW FOR THE FLYER'S BODY (frame-rate pass, his cube at 804 draws): a flyer was 7 meshes (torso + upper arm / forearm / claw each side) + its bomb,
+// 9 draws and 9 more in the shadow pass. The 7 become ONE skinned mesh whose bones ARE the joint groups (torso, sh / el / wr each side): the arm code
+// turns those groups exactly as before. The merged geometry is made once (every fresh flyer is in the same pose); the death burst builds its pieces
+// from the rig's own geometries, so it is untouched. The bomb stays its own 2 draws (it leaves the claws).
+function flyMerge(F) { const R = FLYGLB.rig, bones = [F.torso]; for (const s of ['L', 'R']) for (const k of ['sh', 'el', 'wr']) bones.push(F.J[k + s].o);
+  F.model.updateMatrixWorld(true); const list = []; bones.forEach((b, bi) => { for (const c of b.children) if (c.isMesh) list.push([c, bi]); });
+  if (!R.skinGeo) { const inv = F.model.matrixWorld.clone().invert(), uvAll = list.every(([m]) => m.geometry.attributes.uv);
+    const gs = list.map(([m, bi]) => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', ...(uvAll ? ['uv'] : [])].includes(k)) g.deleteAttribute(k);
+      g.applyMatrix4(inv.clone().multiply(m.matrixWorld)); const n = g.attributes.position.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4);
+      for (let v = 0; v < n; v++) { I[v * 4] = bi; W[v * 4] = 1; } g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); return g; });
+    R.skinGeo = mergeGeometries(gs); gs.forEach(g => g.dispose()); R.skinGeo.computeBoundingSphere(); R.skinSphere = R.skinGeo.boundingSphere.clone(); R.skinSphere.radius *= 1.6; }
+  const sm = new THREE.SkinnedMesh(R.skinGeo, R.mat); sm.castShadow = true; sm.userData.shKeep = 1; F.model.add(sm); F.model.updateMatrixWorld(true);
+  sm.bind(new THREE.Skeleton(bones, bones.map(b => b.matrixWorld.clone().invert())), sm.matrixWorld.clone());
+  sm.boundingSphere = R.skinSphere.clone(); /* bind space; 1.6 x the rest pose's bounds for the arms' swing -- so it still frustum-culls */
+  for (const [m] of list) m.parent.remove(m); F.skin = sm; }
 function flyGive(F, quiet) { // a fresh bomb pops into its claws
   const B = makeFBomb(); B.owner = F; F.bomb = B; F.model.add(B.g); B.g.position.copy(FLYGLB.rig.P.bomb); B.pop = quiet ? 1 : 0;
   if (!quiet) { const c = F.root.localToWorld(FLYGLB.rig.P.bomb.clone().multiplyScalar(FLYER.S));
