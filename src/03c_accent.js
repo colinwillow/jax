@@ -22,6 +22,9 @@ const ACCENT = {
   /* props + pads: sparse, mostly paint */
   prop:  { d: .55, s: .6, g: .12, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0x3fe6ff, obj: 1 },
   crate: { d: .5, s: .6, g: .15, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0x3fe6ff },   /* instanced cells: world space, or every crate would wear the same splat */
+  /* (build 471) the GROUND, very sparse: the odd faded paint daub, chevron or stencilled number on the floor, and a rare glowing floor ring / panel light */
+  ground: { d: .14, s: 2.4, g: .3, p: .35, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xd7c8ff], gc: 0x3fe6ff, gk: .7 },
+  walk:   { d: .14, s: 1.6, g: .2, p: .3, cols: [0xf5b6d2, 0x8fe9ff, 0xffc45e, 0xff4fae], gc: 0xff52c8, gk: .7 },
   pad:   { d: .6, s: .8, g: .3, p: .4, cols: [0xf5b6d2, 0x8fe9ff, 0xff4fae, 0xffc45e], gc: 0x3fe6ff, obj: 1 },
 };
 const ACC = { on: true, k: 1, ks: [.5, 1, 1.5] }; try { ACC.on = localStorage.getItem('jax.acc') !== '0'; const k = +localStorage.getItem('jax.acck'); if (ACC.ks.includes(k)) ACC.k = k; } catch (e) {}
@@ -40,7 +43,7 @@ const ACCFS = `
     float S = uAc1.x; vec2 qs = q / S, qx = dFdx(qs), qy = dFdy(qs), c = floor(qs), f = qs - c;
     float h = acH(c + ax * 17.31), h2 = acH(c + 3.7 + ax), h3 = acH(c + 9.1 - ax), h4 = acH(c * 1.7 + 5.5), h5 = acH(c * 2.3 - 1.9);
     float obj = step(uAc0.w, -.5), clus = acN(qs * .27 + ax * 3.1) * .7 + acN(qs * .61 - ax) * .3; clus = mix(clus, .45 + clus * .5, obj);   /* a small body is not left all-plain by one cluster */
-    float wallK = 1. - smoothstep(.6, .95, an.y) * .7, baseK = 1. + 1.3 * (1. - smoothstep(.3, 2.8, vAcW.y)) * (1. - obj);
+    float wallK = 1. - smoothstep(.6, .95, an.y) * .8, baseK = 1. + 1.3 * (1. - smoothstep(.3, 2.8, vAcW.y)) * (1. - obj);
     float want = uAc0.x * uAcK * smoothstep(.38, .72, clus) * wallK * baseK;
     if (h < want) { bool g = h2 < uAc0.y; float idx = g ? 12. + floor(h3 * 4.) : floor(h3 * 12.), a = h4 * 6.2832, sc = .72 + h5 * .45;
       mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 u = R * ((f - .5 - (vec2(h3, h4) - .5) * .22) / sc) + .5;
@@ -71,6 +74,7 @@ function accentPatch(m, fam) { const A = ACCENT[fam]; if (!A || !m || !m.isMater
 function accentSweep(all) { accentPatch(cellMat, 'block');
   for (const k in FAM) { const M = FAM[k]; if (!M || !M.material) continue; for (const m of [].concat(M.material)) accentPatch(m, k.startsWith('pj') ? 'pj' : k.startsWith('crate') ? null : 'block'); }
   SL.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) for (const m of [].concat(o.material)) accentPatch(m, 'set'); });
+  accentPatch(ground.material, 'ground'); for (const w in STREETM) accentPatch(STREETM[w].walk, 'walk');
   if (!all) return;   /* the later parts (04 enemies, 05 props / hive / centipede) are not declared yet at load: reading them would be a TDZ blank page */
   /* (build 470) the enemies (every kind sits in golems), the hives, the props, the sky pads */
   const deep = (root, fam) => root && root.traverse && root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) accentPatch(m, fam); });
