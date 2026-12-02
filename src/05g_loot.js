@@ -481,9 +481,10 @@ function jfbPut(S, p, d, len, wid, k) { if (S.i >= S.n || len < .01) return; con
   S.fr.array[i] = (S.start[i] + clock * JFB.fps) % (JFB.cols * JFB.rows); S.kk.array[i] = k; }
 const _jfP = new THREE.Vector3(), _jfD = new THREE.Vector3();
 function jfbTick(dt) { const P = player, rec = RECS[charId], B = JFB.boot, K = JFB.pack; B.i = 0; K.i = 0;
-  if (rec && rec.feetB && !selecting && !P.grounded) { const dash = P.jd && P.jd.t < JD.T ? 1 - P.jd.t / JD.T : 0, kick = Math.max(0, P.bootKick || 0) / .35, hov = P.hoverK || 0;
+  const bdK = P.bd ? 1 - P.bd.t / BOOST.T : 0; /* (build 552) the ground BOOT DASH lights the boot jets too */
+  if (rec && rec.feetB && !selecting && (!P.grounded || bdK > 0)) { const dash = Math.max(P.jd && P.jd.t < JD.T ? 1 - P.jd.t / JD.T : 0, bdK), kick = Math.max(0, P.bootKick || 0) / .35, hov = P.hoverK || 0;
     const k = Math.max(hov, kick, dash); if (k > .04) { const down = gravVis(_jfD.set(0, -1, 0)).clone();
-      for (const f of rec.feetB) { f.getWorldPosition(_jfP); _jfP.addScaledVector(down, .05); const d = down.clone(); if (dash > 0) d.addScaledVector(new THREE.Vector3(-P.jd.x, 0, -P.jd.z), 1.4 * dash).normalize();
+      for (const f of rec.feetB) { f.getWorldPosition(_jfP); _jfP.addScaledVector(down, .05); const d = down.clone(); if (dash > 0) { const J = P.bd || P.jd; d.addScaledVector(new THREE.Vector3(-J.x, 0, -J.z), 1.4 * dash).normalize(); }
         const fl = .82 + .25 * Math.random(), len = JFB.l.boot * (.55 + .45 * hov + .5 * kick + 1.3 * dash) * fl; jfbPut(B, _jfP, d, len, JFB.w.boot * (1 + .5 * dash) * (.9 + .2 * fl), Math.min(1.2, .5 + .7 * k)); } } }
   if (JETPK.root && JETPK.root.visible && JETPK.B.noz && JETPK.k > .03) for (const N of JETPK.B.noz) { const M = N.bone.matrixWorld; _jfP.copy(N.local).applyMatrix4(M); _jfD.copy(N.dir).transformDirection(M);
     const fl = .88 + .2 * Math.random(); jfbPut(K, _jfP.addScaledVector(_jfD, -N.r * .3), _jfD, JFB.l.pack * JETPK.k * fl, Math.max(.34, N.r * 5) * JFB.w.pack, JETPK.k); }

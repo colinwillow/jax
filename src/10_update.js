@@ -141,7 +141,8 @@ function update(dt) {
     let d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y);
     else if (wish.lengthSq() > .01) d.copy(wish); else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false; sfxSet('whoosh', .45, .95, 1.1);
+    if (bdTry(P, d.clone())) { input.roll = false; } else { /* (build 552) the forward flick on the ground = the BOOT DASH (07b) */
+    P.rollDir.copy(d.normalize()); P.rollT = ROLLT; input.roll = false; sfxSet('whoosh', .45, .95, 1.1); }
   }
   // THE SLAM (his, build 64: "the slam from Korajin on the right stick when you swipe down in the air"): she drives straight down, the
   // pickaxe raised over her head; on touchdown a shockwave -- golems in SLAM.R take 2 and are thrown, barrels light, a crater opens in
@@ -170,12 +171,18 @@ function update(dt) {
   input.jump = false; input.rollQ -= dt; if (input.rollQ <= 0) input.roll = false; // a flick during a dash waits a moment instead of vanishing
 
   // horizontal velocity
-  const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN);
+  const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN * (1 + (BOOST.sprint - 1) * sprintK(P, wish, dt))); /* (build 552) the SPRINT after a boot dash (07b) */
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   // the left-flick DODGE (his, build 133: "it's kind of short, hard to really get out of the way"): ~3.5 m -> ~5.4 m. Same .5 s roll, so the
   // clip timing holds: a harder push (`v`) that also keeps more of its speed at the end (`floor`).
   if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); }
-  if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * slideV() * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * slideV() * k, 20, dt); }
+  /* (build 552, his: "she slides and then has to finish the animation, and it slows her progression. Clip the end of the animation and blend back into
+     running so she doesn't stop"): with the stick held, the slide ENDS the moment its travel falls to run speed -- the recovery tail is cut, she
+     carries the speed she has (never under RUN) straight into the run, the clip cross-fading to the run (08's blend); no stick: the tail plays as before */
+  if (P.slideT > 0 && P.grounded && wish.lengthSq() > .16 && slideV() * Math.max(.15, P.slideT / SLIDE.dur) <= RUN * 1.02) { const sp = Math.max(RUN, Math.hypot(P.vel.x, P.vel.z));
+    P.slideT = 0; sfxSlideEnd(); const w = wish.clone().setY(0).normalize(), d = P.slideDir.clone().lerp(w, .5).normalize(); P.vel.x = d.x * sp; P.vel.z = d.z * sp; P.pushT = MV.pushT; }
+  if (bdTick(P, dt)) {} /* (build 552) the BOOT DASH owns her velocity for its .3 s (07b) */
+  else if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur); P.vel.x = damp(P.vel.x, P.slideDir.x * slideV() * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * slideV() * k, 20, dt); }
   else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
   else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; const k = Math.max(.75, P.evadeT / EVADE.t); P.vel.x = damp(P.vel.x, P.evadeDir.x * EVADE.h * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * EVADE.h * k, 25, dt); } // (build 167) the evade carries
   else {

@@ -382,6 +382,35 @@ function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.afli
   _wrPt.set(x + fx * HLAND.hand * H + rx * HLAND.handW * H, y + .08, z + fz * HLAND.hand * H + rz * HLAND.handW * H); _wrIkW(_wrPt, _wrTw);
   _wrPl.set(rx - fx * .4, 0, rz - fz * .4); _wrIkD(_wrPl, _wrPw); wrLimb(B.RightArm, B.RightForeArm, B.RightHand, _wrTw, _wrPw, k); }
 
+// ---------------------------------------------------------------- THE BOOT DASH + SPRINT (build 552, his: "swiping forward on the left stick -- instead of the flip,
+// she BOOSTS forward with her boots. There's nowhere to really run in this game ... a little boost and then a bit of extra speed / momentum"). On the
+// ground a left flick FORWARD (stick up; the pad: B with the stick pushed forward) is a BOOT DASH: BOOST.dist m over BOOST.T s along the flick
+// (a burst that eases down into sprint speed, her boot jets throwing back, a pfft + a whoosh), then a SPRINT: RUN x BOOST.sprint for as long as the
+// stick stays pushed (steerable), easing back to the run within BOOST.decay s of letting off. Aiming / shooting keeps the flick a flip (10); the air
+// keeps 421 / 497's rules; left / right / back flicks are unchanged. Perf panel PLAYER & MOVES: FORWARD FLICK BOOST / FLIP, SPRINT SPEED.
+const BOOST = { mode: 'BOOST', dist: 4.6, T: .3, sprint: 1.35, decay: .6, hold: .7 };
+try { if (localStorage.getItem('jax.fwdflick') === 'FLIP') BOOST.mode = 'FLIP'; const v = +localStorage.getItem('jax.sprint'); if (v >= 1 && v <= 2) BOOST.sprint = v; } catch (e) {}
+setTimeout(() => { const a = document.createElement('button'), lA = () => a.textContent = 'FORWARD FLICK ' + BOOST.mode; lA();
+  a.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOST.mode = BOOST.mode === 'BOOST' ? 'FLIP' : 'BOOST'; try { localStorage.setItem('jax.fwdflick', BOOST.mode); } catch (er) {} lA(); });
+  const b = document.createElement('button'), lB = () => b.textContent = 'SPRINT SPEED x' + BOOST.sprint.toFixed(2); lB(); const SP = [1.2, 1.35, 1.5, 1.7];
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOST.sprint = SP[(SP.indexOf(BOOST.sprint) + 1) % SP.length] || 1.35; try { localStorage.setItem('jax.sprint', BOOST.sprint); } catch (er) {} lB(); });
+  perfRow('PLAYER & MOVES', a); perfRow('PLAYER & MOVES', b); }, 0);
+// the flick (10's ground roll branch): true = it was the forward boost
+function bdTry(P, d) { const r = input.rollDir; if (BOOST.mode !== 'BOOST' || !P.grounded || P.kd || P.slideT > 0) return false;
+  const fwd = r.lengthSq() > .01 ? r.y > .5 && r.y > Math.abs(r.x) * 1.2 : false; if (!fwd) return false; // only a flick UP the stick
+  d.setY(0).normalize(); P.bd = { t: 0, x: d.x, z: d.z }; P.sprintK = 1; P.yaw = Math.atan2(d.x, d.z); P.bootKick = .35;
+  sfxSet('whoosh', .5, 1.35, 1.55); sfxSet('slide_start', .3, 1.6, 1.8); sfxFootJet(1, 0);
+  gravFx(() => { const back = new THREE.Vector3(-d.x, 0, -d.z), p = P.pos.clone().setY(P.pos.y + .12); for (let q = 0; q < 10; q++) puff(p, back.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-1, 1), rand(.2, 1.2), rand(-1, 1))), rand(.18, .3), .25, .7, 0xe0fbff, q % 2 ? 0x30d8ff : 0xff3ab0, true, .9, 3); });
+  return true; }
+// the dash's motion (10, before the velocity step): a burst easing into sprint speed -- exactly BOOST.dist m; then the sprint factor
+function bdTick(P, dt) { const B = P.bd; if (!B) return false; B.t += dt; const u = B.t / BOOST.T, vS = RUN * BOOST.sprint;
+  if (u >= 1 || !P.grounded || P.kd || P.slideT > 0 || P.rollT > 0) { P.bd = null; return false; }
+  const v0 = vS + (BOOST.dist / BOOST.T - vS) * 3, v = vS + (v0 - vS) * (1 - u) * (1 - u); /* integral over T = BOOST.dist */
+  P.vel.x = damp(P.vel.x, B.x * v, 40, dt); P.vel.z = damp(P.vel.z, B.z * v, 40, dt); return true; }
+function sprintK(P, wish, dt) { if (!(P.sprintK > 0)) return 0;
+  if (!(P.grounded && wish.length() > BOOST.hold) || P.bd) { if (!P.bd) P.sprintK = Math.max(0, P.sprintK - dt / BOOST.decay); } else if (P.grounded) P.sprintK = 1;
+  return P.sprintK; }
+
 // ---------------------------------------------------------------- THE JET DASH (build 406, his: "when you're shooting in the air, using your jet-boot floaters,
 // you're in STRAFE. FLICK the LEFT stick left / right / forward / back and she does an IN-AIR SLIDE: her jet boots zip her over in that direction, a
 // little burst from her shoes, in a STRAIGHT LINE ... keep the flip when you're just falling"). While the float is on (the shooting hang or the held-
