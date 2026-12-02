@@ -13,8 +13,8 @@
 // Perf panel: BOTS 0 / 1 / 3 (offline, free-for-all against you). In an online match the netcode sets the count: botMatch(n, opts) (BOTS.md).
 const BOTX = { names: ['VEX', 'NOVA', 'RAZOR', 'JINX', 'KILO', 'ROOK', 'ECHO', 'HEX'], r: .45, tall: 1.8, eye: 1.45, downT: 3.2, grace: 1.2, spawnR: [10, 20],
   push: { bullet: 3, melee: 9, blast: 12 }, dmgMul: 1, tagH: .5,
-  LO: ['idle', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'jump', 'fall', 'flip', 'hitback', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
-  UP: ['idle', 'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr', 'pose_rifle', 'run_f', 'jump', 'fall', 'flip', 'hitback', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
+  LO: ['idle', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
+  UP: ['idle', 'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr', 'pose_rifle', 'run_f', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
   ONCE: ['jump', 'flip', 'hitback', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'] };
 try { const n = +localStorage.getItem('jax.bots'); if (n === 1 || n === 3) BOT.n = n; } catch (e) {}
 const _bV = new THREE.Vector3(), _bV2 = new THREE.Vector3(), _bV3 = new THREE.Vector3(), _bQ = new THREE.Quaternion(), _bQ2 = new THREE.Quaternion(), _bQ3 = new THREE.Quaternion();
@@ -57,7 +57,7 @@ function botSpawn(B) { const S = SLICE.spawn; let best = null, bd = -1; const ow
     if (d > bd) { bd = d; best = [x, y, z]; } }
   if (!best) best = [S[0] + rand(-3, 3), S[1], S[2] + rand(-3, 3)];
   B.pos.set(best[0], best[1] + .05, best[2]); B.vel.set(0, 0, 0); B.hp = HP.max; B.down = 0; B.grace = BOTX.grace; B.fuel = JET.max; B.jumps = 0; B.once = null; B.tagDirty = 1;
-  B.m.rotation.set(0, 0, 0); B.m.position.set(0, 0, 0); B.root.visible = true; B.brain = {}; B.I.camYaw = B.yaw; B.I.aimPitch = 0; B.w = 'pistol'; B.ammo = { rifle: 20, rifle_auto: 80 }; }
+  B.m.rotation.set(0, 0, 0); B.m.position.set(0, 0, 0); B.root.visible = true; B.root.scale.setScalar(1); B.goneFx = 0; B.brain = {}; B.I.camYaw = B.yaw; B.I.aimPitch = 0; B.w = 'pistol'; B.ammo = { rifle: 20, rifle_auto: 80 }; }
 
 // ---- THE CONTROLLER: the input frame -> the body (the player's feel, numbers from 07 / 10)
 function botStep(B, dt) { const I = B.I, V = B.vel;
@@ -94,6 +94,16 @@ function botStep(B, dt) { const I = B.I, V = B.vel;
   if (B.grounded) { if (!wasG && B.air > .35 && !B.down) B.dip = Math.min(.12, B.air * .1); B.air = 0; B.jumps = 0; } else B.air += dt;
   if (B.pos.y < -30) botSpawn(B); }
 
+// DOWN, ON the floor (his: "she goes INTO the ground instead of lying on it"): every frame while it is down, the lowest posed bones are found (world)
+// and the body is lifted / let down so the lowest rests REST.pad above the floor under THAT point (05g lootFloor: ground, blocks, roofs -- a slope or a
+// step under part of the body counts). Eased, so the settle has no snap. Then it shrinks away in a puff before it respawns (no pop).
+const REST = { pad: .07, n: 5 };
+function botRest(B, dt) { const bl = B.allBones || (B.allBones = (() => { const a = []; B.m.traverse(o => { if (o.isBone && !/(Top_End|_end|ribbon)/i.test(o.name)) a.push(o); }); return a; })());
+  B.root.position.copy(B.pos); B.root.rotation.y = B.yaw; B.root.updateMatrixWorld(true); const pts = [];
+  for (const b of bl) { b.getWorldPosition(_bV); if (pts.length < REST.n || _bV.y < pts[pts.length - 1].y) { pts.push(_bV.clone()); pts.sort((a, c) => a.y - c.y); if (pts.length > REST.n) pts.pop(); } }
+  let lift = -1e9; for (const p of pts) lift = Math.max(lift, lootFloor(p.x, B.pos.y + 1.2, p.z) + REST.pad - p.y);
+  if (lift > -1e8) B.m.position.y = damp(B.m.position.y, B.m.position.y + lift, 22, dt); }
+
 // THE WALL RUN (HARD / REALLY HARD; 07b's numbers): hitting a tall face at speed it runs UP it -- the lift from its hit speed (WR.kN / hRun / cap),
 // WR.g gravity while its feet are on the face, pressed into it; at the top it carries on over the lip; falling faster than WR.endV it drops off; a jump on
 // the face is the KICK-OFF (out along the normal and up). Faces here are the city's walls (axis-aligned): the normal is the blocked axis.
@@ -119,7 +129,8 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), f = (V.x * fx + V.z * fz) / RUN, r = (V.x * -fz + V.z * fx) / RUN, s = Math.min(1, Math.hypot(f, r) * 1.4);
   const put = (n, k, w) => { if (A[n] && A[n][k]) T[n + k] = (T[n + k] || 0) + w; };
   B.onceT -= dt; const once = B.once && B.onceT > 0 ? B.once : null; if (!once) B.once = null;
-  if (B.down) { put('hitback', 'lo', 1); put('hitback', 'up', 1); }
+  if (B.down) { const lie = A.up_back && (BOTX.downT - B.down > .3 || !A.hitback), n = lie ? 'up_back' : 'hitback'; put(n, 'lo', 1); put(n, 'up', 1);
+    if (lie) { const t = (B.rec.def.kd && B.rec.def.kd.backFrom) || .2; for (const k of ['lo', 'up']) if (A.up_back[k]) { A.up_back[k].timeScale = 0; A.up_back[k].time = t; } } }
   else if (B.wr) { put(A.legs_f ? 'legs_f' : 'idle', 'lo', 1); if (!B.gun) put(A.run_f && A.run_f.up ? 'run_f' : 'idle', 'up', 1); }
   else if (once) { put(once, 'lo', 1); if (once !== 'jump' || !B.gun) put(once, 'up', 1); }
   else if (!B.grounded) { put(A.fall ? 'fall' : 'idle', 'lo', 1); if (!B.gun) put(A.fall ? 'fall' : 'idle', 'up', 1); }
@@ -144,7 +155,7 @@ function botAnim(B, dt) { const A = B.A, Wt = B.Wt, T = {}, V = B.vel;
   if (B.rec.wFix && B.bones.wR) { B.bones.wR.quaternion.copy(B.rec.wFix.q); B.bones.wR.position.copy(B.rec.wFix.p); }
   // the body: placed, turned, a little lean into its speed, a dip on landings, tipped back and sinking when down
   B.root.position.copy(B.pos); B.root.rotation.y = B.yaw; B.dip = damp(B.dip || 0, 0, 9, dt);
-  if (B.down) { B.m.rotation.x = damp(B.m.rotation.x, -1.35, 5, dt); B.m.position.y = damp(B.m.position.y, -.15, 3, dt); }
+  if (B.down) { B.m.rotation.x = damp(B.m.rotation.x, B.A.up_back ? 0 : -1.35, 5, dt); botRest(B, dt); }
   else { B.lean = damp(B.lean || 0, B.wr ? -.65 : B.grounded ? clamp(f * .08, -.08, .1) : 0, B.wr ? 12 : 8, dt); B.m.rotation.set(B.lean, 0, 0); B.m.position.set(0, -B.dip, 0); }
   // the chest turned onto the aim: the rest of the yaw the legs have not caught up + the pitch, over Spine1 / Spine2
   if (!B.down && (B.I.aim || B.I.fire) && B.bones.Spine2) { B.root.updateMatrixWorld(true);
@@ -379,7 +390,8 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; const live = !selecting && GF
   if (BOT.list.length < want) { const B = botMake(BOT.list.length); if (B) { BOT.list.push(B); botTeams(); } }
   if (BOT.list.length !== BOT.teamN) { BOT.teamN = BOT.list.length; botTeams(); }
   for (const B of BOT.list) {
-    if (B.down) { B.down -= dt; if (B.down < .6) B.root.visible = false; if (B.down <= 0) botSpawn(B); }
+    if (B.down) { B.down -= dt; if (B.down < .5) { if (!B.goneFx) { B.goneFx = 1; for (let q = 0; q < 14; q++) puff(_bV.set(B.pos.x, B.pos.y + .4, B.pos.z).clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(.5, 2.5), rand(-1.5, 1.5)), rand(.3, .6), .15, .5, 0xffd0f0, 0xff3aa0, true, 1, 2); }
+      B.root.scale.setScalar(Math.max(.001, B.down / .5)); } if (B.down <= 0) botSpawn(B); }
     B.grace = Math.max(0, B.grace - dt); B.flashT = Math.max(0, B.flashT - dt);
     if (B.gunKind !== (B.w === 'pistol' ? (PISTOL.glb ? 'pistol' : null) : LONG[B.w] ? B.w : null)) botGunSet(B, B.w);
     if (B.remote) continue; /* its frames come from outside: whoever owns it calls bodyStep */
