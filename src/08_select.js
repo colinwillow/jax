@@ -95,7 +95,7 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (selecting && TAIM.k > .05)); /* (build 436) on the title she raises it at the cursor */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (selecting && TAIM.up)); /* (build 436) on the title she raises it at the cursor (466: a held flag, no flicker) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const holdUp = !P.kd && !swapping && !nade && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
@@ -202,9 +202,6 @@ function animate(dt, moveLocal, speed01) {
       rec.spine.updateMatrixWorld(true);
     }
   }
-  if (selecting && TAIM.k > .01 && rec && rec.spine && rec.spine1) { // (build 436) the title aim's pitch: a calm lean of the chest up / down at the cursor
-    const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); for (const b of [rec.spine, rec.spine1]) { _dq.setFromAxisAngle(ax, -TAIM.pitch * TAIM.k * .45); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
-      b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
   if (rec && rec.rib) ribbonSim(rec, dt);
 }
 const _up = new THREE.Vector3(0, 1, 0);
@@ -423,21 +420,50 @@ function hudLayout() { if (!HUDT.el) { const d = t => Object.assign(document.cre
 //   (TAIM.rate), and back to her idle when the pointer leaves.
 //   SHOTS: a press on START, the menu row or a PLAY-menu tile is held: she snaps her aim at it, a muzzle flash + tracer + her pistol's shot, the button
 //   jolts, sparks and throws shards (bigger for START), then the press goes through MSHOT.delay s later. Pad presses too. OPTIONS > MENU SHOTS ON / OFF.
-const TAIM = { has: false, x: 0, y: 0, t: 0, touch: false, k: 0, yaw: 0, pitch: 0, depth: 2.2, yawMax: .75, pitchMax: .5, rate: 7, touchHold: 3, force: null };
+const TAIM = { has: false, x: 0, y: 0, t: 0, touch: false, k: 0, up: false, yaw: 0, pitch: 0, depth: 2.4, yawMax: 1.05, rootK: .35, rate: 7, touchHold: 3, force: null, tgt: new THREE.Vector3(), tgtS: new THREE.Vector3(), err: 0, dbg: null };
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; TAIM.has = true; TAIM.touch = false; TAIM.x = e.clientX; TAIM.y = e.clientY; TAIM.t = performance.now(); }, { passive: true });
 addEventListener('pointerdown', e => { TAIM.has = true; TAIM.touch = e.pointerType !== 'mouse'; TAIM.x = e.clientX; TAIM.y = e.clientY; TAIM.t = performance.now(); }, { capture: true, passive: true });
 document.addEventListener('mouseleave', () => { TAIM.has = false; });
-const _tR = new THREE.Raycaster(), _tN = new THREE.Vector2(), _tP = new THREE.Vector3(), _tC = new THREE.Vector3(), _tPl = new THREE.Plane();
-function taimYaw(base, dt) { // called from the title camera block (10_update): her yaw with the aim blended in
-  const now = performance.now(), F = TAIM.force, live = F || (TAIM.has && (!TAIM.touch || now - TAIM.t < TAIM.touchHold * 1000));
-  TAIM.k += ((live ? 1 : 0) - TAIM.k) * (1 - Math.exp(-dt * TAIM.rate));
-  if (live) { const x = F ? F.x : TAIM.x, y = F ? F.y : TAIM.y; selRoot.getWorldPosition(_tC); _tC.y += 1.3;
-    _tN.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); _tR.setFromCamera(_tN, camera);
-    _tPl.setFromNormalAndCoplanarPoint(_tP.set(0, 0, 1), _tP.set(0, 0, _tC.z + TAIM.depth)); // a screen-facing plane in front of her
-    if (_tR.ray.intersectPlane(_tPl, _tP)) { const dx = _tP.x - _tC.x, dz = _tP.z - _tC.z, dy = _tP.y - _tC.y;
-      const want = clamp(Math.atan2(Math.sin(Math.atan2(dx, dz) - base), Math.cos(Math.atan2(dx, dz) - base)), -TAIM.yawMax, TAIM.yawMax), wp = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -TAIM.pitchMax, TAIM.pitchMax);
-      const a = 1 - Math.exp(-dt * (F ? 22 : TAIM.rate)); TAIM.yaw += (want - TAIM.yaw) * a; TAIM.pitch += (wp - TAIM.pitch) * a; } }
-  return base + SEL.turn * (1 - TAIM.k) + TAIM.yaw * TAIM.k; }
+const _tZ = new THREE.Vector3(0, 0, 1), _tR = new THREE.Raycaster(), _tN = new THREE.Vector2(), _tP = new THREE.Vector3(), _tC = new THREE.Vector3(), _tPl = new THREE.Plane();
+function taimYaw(base, dt) { // called from the title camera block (10_update): her ROOT yaw (TAIM.rootK of the turn; the spine takes the rest in titleAim)
+  const now = performance.now(), F = TAIM.force, live = !!F || (TAIM.has && (!TAIM.touch || now - TAIM.t < TAIM.touchHold * 1000));
+  TAIM.k += ((live ? 1 : 0) - TAIM.k) * (1 - Math.exp(-dt * TAIM.rate)); if (live) TAIM.up = true; else if (TAIM.k < .03) TAIM.up = false; // (466) held while live: no pop
+  TAIM.live = live;
+  const s = 1 - Math.exp(-dt * (F ? 22 : TAIM.rate)); TAIM.tgtS.lerp(TAIM.tgt, s); // ONE damped target point
+  TAIM.rootYaw = (TAIM.rootYaw || 0) + (TAIM.yaw * TAIM.rootK - (TAIM.rootYaw || 0)) * s;
+  return base + SEL.turn * (1 - TAIM.k) + TAIM.rootYaw * TAIM.k; }
+// (466) the cursor's 3-D point, cast from the TITLE camera -- called after the title camera block has placed it (436 cast it from the in-game camera,
+// still wherever the game left it, so the point never landed in front of her: the "very subtle movement")
+function taimTarget(base) { TAIM.base = base;
+  if (TAIM.live) { const F = TAIM.force, x = F ? F.x : TAIM.x, y = F ? F.y : TAIM.y; selRoot.getWorldPosition(_tC); _tC.y += 1.35;
+    _tN.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); camera.updateMatrixWorld(); _tR.setFromCamera(_tN, camera);
+    _tPl.setFromNormalAndCoplanarPoint(_tZ, _tP.set(0, 0, _tC.z + TAIM.depth)); /* (466) its own normal: 436 passed the same vector as normal AND point, so the plane was garbage and she barely aimed */ // a screen-facing plane between her and the camera
+    if (_tR.ray.intersectPlane(_tPl, _tP)) { TAIM.tgt.copy(_tP); const a = Math.atan2(_tP.x - _tC.x, _tP.z - _tC.z);
+      TAIM.yaw = clamp(Math.atan2(Math.sin(a - TAIM.base), Math.cos(a - TAIM.base)), -TAIM.yawMax, TAIM.yawMax); } }
+}
+// (build 466, his: "she's not aiming at the cursor ... calculate a 3D vector and rotate her about her spine"): after the pose and aimChest, the held gun's
+// BARREL (09 gripBarrel / the weapon joint's -X) is turned onto the damped cursor point: the rotation barrel -> (point - hand) is clamped to TAIM.yawMax,
+// scaled by TAIM.k and spread over Spine / Spine1 / Spine2 a third each, so both hands keep the grip. TAIM.err: the barrel's miss in degrees (debug).
+const _tita = new THREE.Vector3(), _titb = new THREE.Vector3(), _titq = new THREE.Quaternion(), _titq3 = new THREE.Quaternion(), _titw = new THREE.Quaternion(), _titpw = new THREE.Quaternion();
+const _tiL = new THREE.Vector3(); // the barrel in the weapon joint's own frame (gripBarrel's frame is computed once a frame, so it cannot see the spine turns below)
+function titleBarrel(wr, out) { wr = B.RightHand || wr; wr.getWorldQuaternion(_titw); return out.copy(_tiL).applyQuaternion(_titw).normalize(); }
+function titleBarrelInit(wr) { const g = new THREE.Vector3(); (B.RightHand || wr).getWorldQuaternion(_titw); /* the grip's barrel rides the HAND (the gun is placed from the hand's grip frame later in the frame) */
+  if (typeof gripPis === 'function' && gripPis() && gripBarrel('Right', g)) _tiL.copy(g.normalize()).applyQuaternion(_titw.clone().invert()); else _tiL.set(-1, 0, 0); }
+function titleAim(dt) { const rec = RECS[charId], wr = typeof handBone === 'function' && handBone(); if (TAIM.noFix || !selecting || !TAIM.up || TAIM.k < .002 || !rec || !rec.spine || !rec.spine1 || !spine2 || !wr) return;
+  model.updateMatrixWorld(true); titleBarrelInit(wr);
+  for (let pass = 0; pass < 2; pass++) { // two passes: the second takes up what the hand's lever arm left over
+    model.updateMatrixWorld(true); titleBarrel(wr, _tita); wr.getWorldPosition(_titb); const want = _titb.subVectors(TAIM.tgtS, _titb).normalize();
+    const full = new THREE.Quaternion().setFromUnitVectors(_tita, want), ang = 2 * Math.acos(clamp(full.w, -1, 1)); /* (slerpQuaternions(a, b) on b itself returns a: separate quaternions) */
+    _titq.slerpQuaternions(_ID, full, TAIM.k * (ang > TAIM.yawMax ? TAIM.yawMax / ang : 1)); _titq3.slerpQuaternions(_ID, _titq, 1 / 3);
+    for (const b of [rec.spine, rec.spine1, spine2]) { b.getWorldQuaternion(_titw); b.parent.getWorldQuaternion(_titpw); b.quaternion.copy(_titpw.invert().multiply(_titq3.clone().multiply(_titw))); b.updateMatrixWorld(true); } }
+  model.updateMatrixWorld(true); titleBarrel(wr, _tita); wr.getWorldPosition(_titb); const want = _titb.clone().subVectors(TAIM.tgtS, _titb).normalize(); TAIM.err = +(Math.acos(clamp(_tita.dot(want), -1, 1)) * 57.3).toFixed(1);
+  if (TAIM.dbgOn) { if (!TAIM.dbg) { TAIM.dbg = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffff00, depthTest: false })); TAIM.dbg.renderOrder = 99; stage.add(TAIM.dbg); }
+    const pa = TAIM.dbg.geometry.attributes.position; pa.setXYZ(0, _titb.x, _titb.y, _titb.z); _tita.multiplyScalar(_titb.distanceTo(TAIM.tgtS)).add(_titb); pa.setXYZ(1, _tita.x, _tita.y, _tita.z); pa.needsUpdate = true; } }
+TAIM.probe = () => { const wr = handBone(), q = new THREE.Quaternion(), f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), out = {}; model.updateMatrixWorld(true); wr.getWorldQuaternion(q);
+  for (const [k, v] of [['+X', [1, 0, 0]], ['-X', [-1, 0, 0]], ['+Y', [0, 1, 0]], ['-Y', [0, -1, 0]], ['+Z', [0, 0, 1]], ['-Z', [0, 0, -1]]]) out['wr' + k] = +new THREE.Vector3(...v).applyQuaternion(q).dot(f).toFixed(2);
+  const g = new THREE.Vector3(); if (typeof gripPis === 'function' && gripPis() && gripBarrel('Right', g)) out.grip = +g.normalize().dot(f).toFixed(2); out.gripPis = typeof gripPis === 'function' && gripPis();
+  out.pistolParent = pistol.parent && (pistol.parent.name || pistol.parent.type); out.pistolVis = pistol.visible; out.wrName = wr.name; out.weapon = weapon(); return out; }; // (debug)
+window.TAIM = TAIM; // (debug: TAIM.err = the barrel's miss in degrees; TAIM.dbgOn = true draws the barrel line)
 // ---- the shot
 const MSHOT = { slow: 1, on: (() => { try { return localStorage.getItem('jax.mshot') !== '0'; } catch (e) { return true; } })(), aim: .11, delay: .2, busy: false };
 const shotFx = document.createElement('div'); shotFx.id = 'shotfx'; shotFx.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden'; document.body.appendChild(shotFx);
@@ -470,12 +496,17 @@ document.addEventListener('pointerdown', e => { if (!e.isTrusted || !selecting |
 window.MSHOT = MSHOT; // (debug: timings)
 function mshotSet(on) { MSHOT.on = on; try { localStorage.setItem('jax.mshot', on ? '1' : '0'); } catch (e) {} }
 // ---- THE ROBOT'S SIZE (his: "the little robot is small compared to her on desktop vs. mobile portrait"): one ratio to HER on-screen height, beside her head
-const SBOT = { el: document.getElementById('selbot'), k: .45, t: 0, head: {} };
-function selBotTick() { const now = performance.now(); if (!selecting || !model || now - SBOT.t < 250) return; SBOT.t = now;
-  let h = SBOT.head[charId]; if (h === undefined) { h = null; model.traverse(o => { if (!h && o.isBone && /head$/i.test(o.name)) h = o; }); SBOT.head[charId] = h; } if (!h) return;
-  const v = new THREE.Vector3(), f = selRoot.getWorldPosition(new THREE.Vector3()); h.getWorldPosition(v).y += .14; v.project(camera); f.project(camera);
-  const hx = (v.x + 1) / 2 * innerWidth, hy = (1 - v.y) / 2 * innerHeight, fy = (1 - f.y) / 2 * innerHeight, H = Math.max(40, fy - hy), bh = H * SBOT.k, bw = bh * 479 / 520;
-  const S = SBOT.el.style; S.width = Math.round(bw) + 'px'; S.right = 'auto'; S.left = Math.round(clamp(hx + H * .22, 4, innerWidth - bw - 4)) + 'px'; S.top = Math.round(clamp(hy - bh * .15, 4, innerHeight - bh - 4)) + 'px'; }
+const SBOT = { el: document.getElementById('selbot'), k: .45, Hm: {}, cur: null, t: 0 };
+// (build 466, his: "the little robot was glitching, popping to the side by a few pixels"): no more head-bone snapping every 250 ms -- the anchor is
+// her ROOT plus her standing height (measured once per hero from the head bone), projected EVERY frame and damped, so it glides with the camera's sway
+function selBotTick() { if (!selecting || !model) return; const now = performance.now(), dt = Math.min(.1, (now - (SBOT.t || now)) / 1000); SBOT.t = now;
+  let Hm = SBOT.Hm[charId]; if (!Hm) { let h = null; model.traverse(o => { if (!h && o.isBone && /head$/i.test(o.name)) h = o; }); if (!h) return; const f = selRoot.getWorldPosition(new THREE.Vector3());
+    Hm = SBOT.Hm[charId] = Math.max(1, h.getWorldPosition(new THREE.Vector3()).y + .14 - f.y); }
+  const f = selRoot.getWorldPosition(new THREE.Vector3()), top = f.clone(); top.y += Hm; f.project(camera); top.project(camera);
+  const hx = (top.x + 1) / 2 * innerWidth, hy = (1 - top.y) / 2 * innerHeight, fy = (1 - f.y) / 2 * innerHeight, H = Math.max(40, fy - hy), bh = H * SBOT.k, bw = bh * 479 / 520;
+  const want = [clamp(hx + H * .22, 4, innerWidth - bw - 4), clamp(hy - bh * .15, 4, innerHeight - bh - 4), bw];
+  if (!SBOT.cur || Math.abs(SBOT.cur[2] - bw) > bw * .5) SBOT.cur = want.slice(); else { const a = 1 - Math.exp(-dt * 6); for (let q = 0; q < 3; q++) SBOT.cur[q] += (want[q] - SBOT.cur[q]) * a; }
+  const S = SBOT.el.style; S.right = 'auto'; S.width = SBOT.cur[2].toFixed(1) + 'px'; S.left = SBOT.cur[0].toFixed(1) + 'px'; S.top = SBOT.cur[1].toFixed(1) + 'px'; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
 SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
   const pd = STAGEBG.ped; let oval = null; if (pd) { const o = new THREE.Vector3(0, 0, 0); pd.localToWorld(o); oval = sc(o); }

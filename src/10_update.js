@@ -50,7 +50,7 @@ const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new 
 // (build 445, his: "in portrait she looks like she's FLOATING above it, the perspective is looking DOWN on her"): portrait's angle to her feet was already 8 deg, but a
 // 50 deg lens on a tall screen stretches whatever sits low in the frame (the whole pad, its front face) into a top-down look. The portrait title now uses
 // a long lens (pFov) from further back (pBack: the same size on screen) and aims so her feet sit at pFeet of the screen height, still seen from 8 deg.
-const SELW = { back: 4.8, x: -.5, pBack: 8.1, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
+const SELW = { wFov: 40, back: 4.8, x: -.5, pBack: 8.1, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
 function update(dt) {
   readInput();
   if (selecting || player.kd || player.readyT > 0) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
@@ -383,7 +383,7 @@ function update(dt) {
     swordGlow(dt);
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
-    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); tpsPitch(dt); if (weapon() !== 'dual') flourishArm(); dualTick(); gripCurl(dt); /* (09) the fists close round the pistols */
+    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); titleAim(dt); /* (build 466) on the title: the barrel onto the cursor (08) */ tpsPitch(dt); if (weapon() !== 'dual') flourishArm(); dualTick(); gripCurl(dt); /* (09) the fists close round the pistols */
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
@@ -441,7 +441,7 @@ function update(dt) {
   const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight);
   const portrait = innerHeight >= innerWidth;
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
-  const fov = selecting && portrait ? SELW.pFov : (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
+  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z;
@@ -469,6 +469,7 @@ function update(dt) {
     else { // (build 208) WIDE: pulled back so she stands whole on her pad, aimed so she sits at SELW.x across the screen (the logo + buttons take the right)
       const a = Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       camera.lookAt(cx + back * Math.tan(a), sy + SELW.lookY, 0); }
+    taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
   gravOut(P); // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
