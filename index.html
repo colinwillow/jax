@@ -266,7 +266,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 416</div>
+<div id="build">BUILD 417</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -330,7 +330,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=416', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots'];
+const V = 'v=417', PARTS = ['00_core', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '04_enemies', '04b_flyer', '05_props', '05b_crane_look', '05c_crane_play', '05d_hive', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '10_update', '11_net', '12_bots'];
 const base = new URL('./', location.href).href;
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {

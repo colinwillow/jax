@@ -229,25 +229,36 @@ const gStick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); { 
 function gsShow(on) { if (on) { const r = bombBtn.getBoundingClientRect(), D = GBTN.R * 2 + 40; gStick.style.left = (r.left + r.width / 2 - D / 2) + 'px'; gStick.style.top = (r.top + r.height / 2 - D / 2) + 'px'; gStick.style.display = 'block';
     requestAnimationFrame(() => { gStick.style.transform = 'scale(1)'; gStick.style.opacity = '1'; }); } else { gStick.style.transform = 'scale(.35)'; gStick.style.opacity = '0'; setTimeout(() => { if (!gb || !gb.stick) gStick.style.display = 'none'; }, 130); } }
 function gsKnob(kx, ky) { const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
-function gbOpen() { if (!gb || gb.stick) return; gb.stick = true; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
+function gbOpen() { if (!gb || gb.stick) return; gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (selecting || gb) return; try { bombBtn.setPointerCapture(e.pointerId); } catch (er) {}
   const r = bombBtn.getBoundingClientRect(); gb = { id: e.pointerId, t0: performance.now(), cx: r.left + r.width / 2, cy: r.top + r.height / 2, kx: 0, ky: 0, stick: false, out: false }; });
 bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); let dx = e.clientX - gb.cx, dy = e.clientY - gb.cy; const l = Math.hypot(dx, dy);
   if (l > GBTN.R) { dx *= GBTN.R / l; dy *= GBTN.R / l; } gb.kx = dx; gb.ky = dy; if (!gb.stick && l > 14) gbOpen(); if (gb.stick) { if (l > GBTN.R * GBTN.dead) gb.out = true; gsKnob(dx, dy); } });
 function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); e.stopPropagation(); const G = gb; gb = null; QN.held = false; if (G.stick) gsShow(false);
   if (e.type === 'pointercancel' || selecting || !model) return;
-  if (G.stick) { const k = Math.hypot(G.kx, G.ky) / GBTN.R; if (G.out && k < GBTN.dead) { sfxSet('ui', .3, .7, .75); return; } // back to the centre = cancel
-    if (!G.out) { if (!TPS.on) tpsTarget(); } else gbTarget(G); quickNade(); return; } // the aimed throw (release: the arm whips through from the wind-up)
+  if (G.stick) { gbTarget(G); quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
   if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } // a TAP: the quick throw / the air drop
 bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointercancel', gbEnd);
-// the stick's aim: screen up = the camera's forward; reach = distance. -> TPS.tgt (what the QN arc, the marker and quickNade use)
-function gbTarget(G) { const P = player, k = clamp((Math.hypot(G.kx, G.ky) / GBTN.R - GBTN.dead) / (1 - GBTN.dead), 0, 1), dist = GBTN.minD + Math.pow(k, 1.25) * (GBTN.maxD - GBTN.minD);
-  const fx = Math.sin(camYaw), fz = Math.cos(camYaw), l = Math.hypot(G.kx, G.ky) || 1, ax = G.kx / l, ay = -G.ky / l; // camR = (-fz, fx)
-  const x = P.pos.x + (-fz * ax + fx * ay) * dist, z = P.pos.z + (fx * ax + fz * ay) * dist; const T = TPS.tgt || (TPS.tgt = new THREE.Vector3());
+// (build 417, his: "you can still turn the camera LEFT and RIGHT, but FORWARD / BACKWARD -- the DISTANCE of the arc -- is mapped to a LIMITED range ...
+// instead of reducing sensitivity you just have a range"): the stick's SIDEWAYS = the camera turn (the right stick's own turn curve + rate; she strafes
+// facing the camera's forward), its UP / DOWN = the throw distance, full back .. full forward -> GREN.min .. GREN.max (centre = the middle), damped
+// GREN.damp s. The arc always runs straight down the camera's forward: thumb wobble never swings it sideways.
+const GREN = { min: 4, max: 16, damp: .08, turnDead: .15, d: 10 };
+try { const g = JSON.parse(localStorage.getItem('jax.gren') || '{}'); if (g.min > 0) GREN.min = g.min; if (g.max > 0) GREN.max = g.max; } catch (e) {}
+function gbTarget(G, dt = 0) { const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), want = GREN.min + (v + 1) / 2 * (GREN.max - GREN.min);
+  GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want;
+  const fx = Math.sin(camYaw), fz = Math.cos(camYaw), x = P.pos.x + fx * GREN.d, z = P.pos.z + fz * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3());
   T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
-// readInput's tail: while the stick is out she aims (strafes) toward it, never fires
-function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; input.aiming = true;
-  if (gb.out && Math.hypot(gb.kx, gb.ky) > GBTN.R * GBTN.dead) { const l = Math.hypot(gb.kx, gb.ky); input.aim.set(gb.kx / l, -gb.ky / l); gbTarget(gb); } else { input.aim.set(0, 1); if (!TPS.on) tpsTarget(); } }
+// readInput's tail: while the stick is out she aims (strafes) down the camera, the stick's sideways turns it, never fires
+function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; input.aiming = true; input.aim.set(0, 1);
+  const h = clamp(gb.kx / GBTN.R, -1, 1), a = Math.abs(h); input.turn = a > GREN.turnDead ? Math.sign(h) * Math.pow((a - GREN.turnDead) / (1 - GREN.turnDead), CTRL.curve) : 0;
+  gbTarget(gb, player.dtLast || .016); }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; // perf panel: GREN MIN / MAX (remembered: jax.gren)
+  for (const [k, lab] of [['max', 'GREN MAX'], ['min', 'GREN MIN']]) { const b = document.createElement('button'); const lbl = () => b.textContent = lab + ' ' + GREN[k] + ' m (tap +1, long-press -1)'; lbl();
+    let t0 = 0; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); t0 = performance.now(); });
+    b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); GREN[k] = clamp(GREN[k] + (performance.now() - t0 > 450 ? -1 : 1), 1, 40); if (GREN.min > GREN.max - 1) GREN[k === 'min' ? 'max' : 'min'] = k === 'min' ? GREN.min + 1 : GREN.max - 1;
+      try { localStorage.setItem('jax.gren', JSON.stringify({ min: GREN.min, max: GREN.max })); } catch (er) {} lbl(); row.querySelectorAll('button').forEach(x => { if (x !== b && x.textContent.startsWith('GREN')) x.textContent = x.textContent.replace(/\d+ m/, GREN[x.textContent.startsWith('GREN MAX') ? 'max' : 'min'] + ' m'); }); });
+    row.insertBefore(b, row.firstChild); } }, 0);
 function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // straight down under her, a short fuse: the bomb jump / a bomb on whoever is below
   throwGrenade(new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25, GBTN.dropV, P.vel.z * .25), CHARGES.shift() || null); grenades.at(-1).fuse = GBTN.dropFuse; nadeHud(); sfxWhoosh(); }
 function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth;
