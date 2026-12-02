@@ -20,7 +20,7 @@ const _gv = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gm = new THREE.M
 // the field's own up at pos (unsmoothed)
 function gravUp(pos, out = new THREE.Vector3()) {
   switch (GF.kind) {
-    case 'cube': { if (GF.cube.r > 0) { gravRC(pos, out); return out; } const d = _gv.subVectors(pos, GF.cube.c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
+    case 'cube': { if (GF.orb && orbOwnerAt(pos) === 'world') return out.set(0, 1, 0); if (GF.cube.r > 0) { gravRC(pos, out); return out; } const d = _gv.subVectors(pos, GF.cube.c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
       if (ax >= ay && ax >= az) return out.set(Math.sign(d.x) || 1, 0, 0); if (ay >= az) return out.set(0, Math.sign(d.y) || 1, 0); return out.set(0, 0, Math.sign(d.z) || 1); }
     case 'sphere': { out.subVectors(pos, GF.sphere.c); return out.lengthSq() > 1e-8 ? out.normalize() : out.set(0, 1, 0); }
     case 'planes': { const P = GF.planes, v = pos.getComponent(P.axis), s = v - P.a < P.b - v ? 1 : -1; return out.set(0, 0, 0).setComponent(P.axis, s); }
@@ -87,7 +87,7 @@ function gravDir(d) { if (GF.kind !== 'flat') d.applyQuaternion(GF.Qd); return d
 function gravDirV(v) { return GF.kind === 'flat' ? v : _gw2.copy(v).applyQuaternion(GF.Qv); } // a world offset that should follow her up (the sun)
 function snapQ(q) { _gm.makeRotationFromQuaternion(q); const e = _gm.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] = Math.round(e[i]); return q.setFromRotationMatrix(_gm); }
 // the world queries, local while GF.local: a box / point / column goes out to the world and the answer comes back
-function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody = GF.kind === 'cube'; // (build 265) her own planet's body is not a box to her: its face is her floor (y = 0)
+function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody = GF.kind === 'cube' && !(GF.orb && GF.orb.own === 'world'); // (build 265) her own planet's body is not a box to her: its face is her floor (y = 0)
   gravBoxMap(a, b, c, d, e, f, gfW); /* (build 297) all 8 corners: over a rounded edge the frame is turned off the axes (exact on a face) */
   fn(_gbx[0], _gbx[1], _gbx[2], _gbx[3], _gbx[4], _gbx[5], out);
   const rd = v => Math.round(v * 1e6) / 1e6; // (build 265) exact: a turned frame left ~1e-14 slivers -- a box 'overlapping' her by nothing
@@ -107,6 +107,7 @@ GF.hyst = .35;
 function gravSwitchOk(pos, want, cur) { if (GF.kind !== 'cube') return true; const d = _gw.subVectors(pos, GF.cube.c); return Math.abs(d.dot(want)) > Math.abs(d.dot(cur)) + GF.hyst; }
 // top of update(): her (world) state into the local frame of the face she is over
 function gravTick(dt, P) {
+  if (GF.orb) gravOrbit(dt, P);           // (build 3xx) ?sb=orbit: which body owns her (the flat world or a cube); capture / escape
   if (GF.kind === 'flat') return;
   gravRescue(P, dt);                       // (build 290) the safety net: NaN / far off the planet / lost in the air -> back on her last safe spot
   gravTpCheck(P.pos, 'between frames');   // (build 262) something outside her own movement moved her
@@ -147,13 +148,19 @@ function gravEdgeLift(P) { const was = GF.wasG; GF.wasG = P.grounded; if (P.grou
   const sp = P.vel.length(); if (n >= 2 && sp > GF.rc.liftMin) { gravRC(P.pos, _gw2); P.vel.addScaledVector(_gw2, GF.rc.lift * sp); /* (build 315) gravRC RETURNS the plane offset and writes UP into its 2nd arg: 301 added the number as a vector -> NaN (the wasp NaN, the white screen) */ GF.liftN = (GF.liftN || 0) + 1; } }
 const _gtq = new THREE.Quaternion(), _gtx = new THREE.Vector3(), _gta = new THREE.Vector3();
 function gravTickRound(dt, P) {
-  gravEdgeLift(P); /* (build 298) world velocity, before the frame turns */
-  const s = gravRC(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
-  if (GF.want.dot(_gv) < 1 - 1e-12) { _gq.setFromUnitVectors(_gv, GF.want); GF.Qd.premultiply(_gq).normalize(); }
-  if (gravAxisUp(GF.want)) { _gtx.set(1, 0, 0).applyQuaternion(GF.Qd); const ax = Math.abs(_gtx.x), ay = Math.abs(_gtx.y), az = Math.abs(_gtx.z);
+  const O = GF.orb, onWorld = O && O.own === 'world';
+  if (!onWorld) gravEdgeLift(P); /* (build 298) world velocity, before the frame turns */
+  if (onWorld) GF.want.set(0, 1, 0); else gravRC(P.pos, GF.want); _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
+  if (GF.want.dot(_gv) < 1 - 1e-12) { _gq.setFromUnitVectors(_gv, GF.want);
+    if (O) { const a = Math.acos(Math.max(-1, Math.min(1, GF.want.dot(_gv)))); O.angV = Math.min(O.turn, Math.max(O.angV || 0, a > .35 ? 0 : a / dt) + O.turnAcc * dt); /* (orbit) a CAPTURE turn eases in (angular acceleration O.turnAcc) and is capped at O.turn rad/s */
+      const mx = O.angV * dt; if (a > mx) _gq.slerp(_gtq.identity(), 1 - mx / a); else O.angV = Math.min(O.angV, a / dt); }
+    GF.Qd.premultiply(_gq).normalize(); }
+  _gv.set(0, 1, 0).applyQuaternion(GF.Qd);
+  if (gravAxisUp(_gv)) { _gtx.set(1, 0, 0).applyQuaternion(GF.Qd); const ax = Math.abs(_gtx.x), ay = Math.abs(_gtx.y), az = Math.abs(_gtx.z);
     _gta.set(0, 0, 0); if (ax >= ay && ax >= az) _gta.x = Math.sign(_gtx.x); else if (ay >= az) _gta.y = Math.sign(_gtx.y); else _gta.z = Math.sign(_gtx.z);
-    if (_gtx.dot(_gta) < 1 - 1e-9) gravTwist(P, _gtq.setFromUnitVectors(_gtx, _gta)); snapQ(GF.Qd); }
-  GF.hs = s; GF.up.copy(GF.want);
+    if (onWorld && _gv.y > .5) _gta.set(1, 0, 0); /* (orbit) escaping: back onto the WORLD's own axes, so the frame can become the identity (flat) */
+    if (_gtx.dot(_gta) < -1 + 1e-6) gravTwist(P, _gtq.setFromAxisAngle(_gv, Math.PI)); else if (_gtx.dot(_gta) < 1 - 1e-9) gravTwist(P, _gtq.setFromUnitVectors(_gtx, _gta)); snapQ(GF.Qd); }
+  GF.hs = gravPlane(P.pos); GF.up.set(0, 1, 0).applyQuaternion(GF.Qd);
   const L0 = _gw.copy(GF.L);
   gfL(P.pos, P.pos); P.vel.applyQuaternion(_gqi.copy(GF.Qd).invert());
   const shift = _gw.subVectors(P.pos, L0);
@@ -161,6 +168,44 @@ function gravTickRound(dt, P) {
   camera.position.copy(GF.camP).add(shift); camera.quaternion.copy(GF.camQ); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
   GF.Qv.slerp(GF.Qd, 1 - Math.exp(-GF.rc.body * dt)); GF.Qc.slerp(GF.Qd, 1 - Math.exp(-GF.rc.cam * dt)); GF.camT = 9; GF.edgeK = 0;
   GF.local = true; }
+// THE PLANE UNDER HER, in her frame: her local y = U.(p - c) - hs must be her HEIGHT above the body that owns her (U = her frame's up). On a cube with
+// her frame on its field this is gravRC's offset; during an orbit capture / escape turn (U lagging the field) it still gives her true height.
+function gravPlane(p) { const U = _gpU.set(0, 1, 0).applyQuaternion(GF.Qd), d = _gpD.subVectors(p, GF.cube.c), up = _gpV;
+  const h = GF.orb && GF.orb.own === 'world' ? p.y - GF.orb.y0 : (gravRC(p, up), GF.rcH); return U.dot(d) - h; }
+const _gpU = new THREE.Vector3(), _gpD = new THREE.Vector3(), _gpV = new THREE.Vector3();
+// ---- (build 3xx, his: "little cubes IN THE REGULAR WORLD... a sphere of INFLUENCE: get into its orbit, you're pulled toward it and ROTATE onto it; jetpack
+// out of its influence to get off; with the flat world and one cube above it you never really escape the cube unless you jetpack close enough to the flat
+// world, then its gravity overtakes you") GRAVITY BODIES -- step 1, ?sb=orbit (05e): the FLAT WORLD and ONE rounded cube.
+//   * each body pulls with w = strength x smoothstep over its influence: the world full below O.ceil, none above O.ceil + O.band; the cube full within
+//     O.R - O.B m of its surface, none beyond O.R.
+//   * ONE OWNER: the body pulling hardest; another takes over only when it pulls O.hyst x harder (no flicker at a boundary), and never while she stands.
+//     Nobody pulling (above the ceiling, out of the cube's reach) = the last owner's weak pull (O.drift), so nobody is ever lost.
+//   * while the WORLD owns her GF.kind is 'flat': the whole game exactly as ever. CAPTURE: the kind turns 'cube' with her frame still upright, then
+//     the frame turns onto the cube at O.turn rad/s (gravTickRound, rate-limited): the same parallel transport as an edge -- her momentum, heading,
+//     held stick and camera all carry. ESCAPE: the world owns her again; her frame turns back upright the same way, and once frame, body and camera
+//     are all upright the kind goes back to 'flat' (nothing to see: they already are).
+GF.orb = null;
+function orbW(p, who) { const O = GF.orb; if (who === 'world') { const y = p.y - O.y0; return y <= O.ceil ? 1 : y >= O.ceil + O.band ? 0 : 1 - gravSS((y - O.ceil) / O.band); }
+  gravRC(p, _gpV); const d = GF.rcH; return O.gC * (d <= O.R - O.B ? 1 : d >= O.R ? 0 : 1 - gravSS((d - (O.R - O.B)) / O.B)); }
+const gravSS = t => t * t * (3 - 2 * t);
+function orbOwnerAt(p) { return orbW(p, 'cube') > orbW(p, 'world') ? 'cube' : 'world'; }
+function gravOrbit(dt, P) { const O = GF.orb, bad = v => !isFinite(v.x + v.y + v.z);
+  if (bad(P.pos) || bad(P.vel)) { P.pos.copy(P.safe && !bad(P.safe) ? P.safe : O.home); P.vel.set(0, 0, 0); orbFlat(true); gravTpNote(0, 'RESCUE NaN (orbit)'); return; }
+  const ww = orbW(P.pos, 'world'), wc = orbW(P.pos, 'cube'); O.ww = ww; O.wc = wc;
+  if (!P.grounded) { if (O.own === 'world' && wc > O.hyst * ww && wc > .05) orbTake('cube', P); else if (O.own === 'cube' && ww > O.hyst * wc && ww > .05) orbTake('world', P); }
+  O.wOwn = Math.max(O.drift, Math.min(1, O.own === 'world' ? ww : wc / O.gC));
+  if (O.own === 'world' && GF.kind === 'cube') { const a = q => 2 * Math.acos(Math.min(1, Math.abs(q.w)));     /* the escape turn done: back to flat */
+    if (a(GF.Qd) < .01 && a(GF.Qv) < .01 && a(GF.Qc) < .01) orbFlat(false); } }
+function orbTake(who, P) { const O = GF.orb; O.own = who; O.switches = (O.switches || 0) + 1; O.log.push((who === 'cube' ? 'CAPTURE' : 'ESCAPE') + ' y ' + P.pos.y.toFixed(1)); if (O.log.length > 12) O.log.shift();
+  if (who === 'cube' && GF.kind === 'flat') { GF.kind = 'cube'; GF.Qd.identity(); GF.Qv.identity(); GF.Qc.identity(); GF.hs = gravPlane(P.pos);   /* her frame still upright */
+    const t = _gw.set(0, -GF.hs, 0).sub(GF.cube.c);                       /* flat world coords -> this frame: a pure translation (Qd = I) */
+    for (const v of [camLook, camPos, TPS.look, typeof WRC !== 'undefined' && WRC.look, typeof WRC !== 'undefined' && WRC.pos]) if (v && v.isVector3) v.add(t);
+    gfL(P.pos, GF.L); gfL(camera.position, GF.camP); GF.camQ.copy(camera.quaternion); GF.lastW.set(0, 0, 0); GF.camT = 9; GF.ccK = 0; GF.ccHas = false; } }
+function orbFlat(hard) { const O = GF.orb; if (GF.kind === 'cube') { const t = _gw.set(0, GF.hs, 0).add(GF.cube.c);   /* this frame's coords -> flat world coords */
+    for (const v of [camLook, camPos, TPS.look, typeof WRC !== 'undefined' && WRC.look, typeof WRC !== 'undefined' && WRC.pos]) if (v && v.isVector3) v.add(t); }
+  GF.kind = 'flat'; O.own = 'world'; GF.Qd.identity(); GF.Qv.identity(); GF.Qc.identity(); GF.up.set(0, 1, 0); GF.local = false; GF.hs = GF.cube.h;
+  GFROOT.matrix.identity(); GFROOT.matrixWorldNeedsUpdate = true; GFROOT.updateMatrixWorld(true); camera.up.set(0, 1, 0);
+  if (hard) { camLook.copy(player.pos); camPos.copy(player.pos); } }
 // (build 297) a turn R (world, about her up) of her frame that changes NOTHING you see: every local thing turns back by the same amount
 const _gtl = new THREE.Quaternion(), _gti = new THREE.Quaternion(), _gtv = new THREE.Vector3();
 function gravTwist(P, R) { _gtl.copy(GF.Qd).invert().multiply(R).multiply(GF.Qd); _gti.copy(_gtl).invert();   // the same turn in her local frame, and its undo
@@ -214,7 +259,7 @@ function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c 
 // a planet floats), GF.launch the boost of her outward speed at an edge + the beat before gravity grabs her (graceT). gravMul(k): the multiplier
 // the game's own gravity line uses (FLAT: exactly k -- unchanged).
 GF.fallK = 1.05; GF.launch = { on: true, boost: 1.15, grace: .12, min: 1 }; // (build 263, his: "way too exaggerated": 1.6 / .3 -> 1.15 / .12)
-function gravMul(k) { if (GF.kind === 'flat') return k; if (GF.graceT > 0) return 0; return GF.g * (k > 1 ? GF.fallK : 1); }
+function gravMul(k) { if (GF.kind === 'flat') return GF.orb ? k * GF.orb.wOwn : k; if (GF.graceT > 0) return 0; if (GF.orb) return (GF.orb.own === 'world' ? k : GF.g * (k > 1 ? GF.fallK : 1)) * GF.orb.wOwn; return GF.g * (k > 1 ? GF.fallK : 1); }
 // (build 245, his: "a very smooth, slow transition on the camera") THE CAMERA'S FRAME, GF.Qc: its own, slower than her body's (GF.Qv). At a face hand-over
 // it rolls from wherever it is to the new face over GF.cam.time s, eased in and out (smootherstep) -- no snap, no lurch; and near an edge it LEADS
 // her: within GF.cam.leadR m of the edge she is heading for, it already leans up to GF.cam.lead of the way toward the next face.
@@ -308,7 +353,7 @@ function gravLock(wish, mv) { if (GF.kind === 'flat') return;
 // with zero velocity and a fresh frame: logged 'RESCUE <cause>' in the TELEPORTS line.
 GF.net = { far: 2, airT: 4, lost: 1.6 };
 const _gnS = new THREE.Vector3();
-function gravRescue(P, dt) { if (GF.kind !== 'cube') return; const c = GF.cube.c, h = GF.cube.h;
+function gravRescue(P, dt) { if (GF.kind !== 'cube' || GF.orb) return; const c = GF.cube.c, h = GF.cube.h;
   const bad = v => !isFinite(v.x) || !isFinite(v.y) || !isFinite(v.z), d = bad(P.pos) ? Infinity : Math.max(Math.abs(P.pos.x - c.x), Math.abs(P.pos.y - c.y), Math.abs(P.pos.z - c.z));
   GF.airT = P.grounded ? 0 : (GF.airT || 0) + dt;
   const why = bad(P.pos) || bad(P.vel) || !isFinite(GF.Qd.w) ? 'NaN' : d > GF.net.far * h ? 'off the planet' : GF.airT > GF.net.airT && d > GF.net.lost * h ? 'lost in the air' : null;
