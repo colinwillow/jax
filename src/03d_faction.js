@@ -1,0 +1,59 @@
+// ---------------------------------------------------------------- FACTION COLOURS (build 598, his: "CYAN is the enemy's colour -- the power source the machines
+// run on; the heroes are the opposite, pink-magenta; CYANIDE = the poison the machines made, turned against them; the world stays neutral"). A look switch
+// on the perf panel: FACTION TYPES (today: each enemy kind its own colour) / CYAN vs MAGENTA (remembered, jax.faction). ONE mechanism, live (no reload):
+// facPatch adds a hue turn to a material's shader -- its glow (the emissive, after every other patch has written it) and, for unlit glow materials, the
+// whole colour -- driven by global uniforms, so flipping the switch is instant and TYPES restores everything exactly.
+//   ENEMY side: every saturated glow -> cyan (a tiny per-kind offset keeps a hint of type; the silhouettes stay the type cue). The wasp's yellow paint too.
+//   HERO side: only what is CYAN today (a hue window) -> magenta: her tracers, rockets, grenades, her own cyan glow lights; HERO HUE forced to MAGENTA.
+// The sweep (every second, like the accent's) reaches every enemy (all kinds sit in golems), the centipede, the hives (+ HIVE_COLORS: the minimap / bars /
+// puffs read it), the flyer bombs, and her side. The world (blocks, ground, loot, barrels) is never touched. The HUD art stays his.
+const FAC = { mode: 'TYPES', modes: ['TYPES', 'CVM'], label: { TYPES: 'TYPES', CVM: 'CYAN vs MAGENTA' }, cyan: .525, magenta: .885,
+  kindHue: { robot: .52, golem: .50, kasa: .54, wasp: .535, flyer: .51, walker: .495, centi: .53, hive: .525, bomb: .52 } };
+try { const v = localStorage.getItem('jax.faction'); if (FAC.modes.includes(v)) FAC.mode = v; } catch (e) {}
+const FACU = { uFacOn: { value: FAC.mode === 'CVM' ? 1 : 0 } };
+const FACFN = `uniform float uFacOn, uFacHue, uFacWin, uFacPaint;
+vec3 facHsv(vec3 c) { vec4 K = vec4(0., -1. / 3., 2. / 3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+  float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6. * d + 1e-10)), d / (q.x + 1e-10), q.x); }
+vec3 facRgb(vec3 c) { vec3 p = abs(fract(c.xxx + vec3(1., 2. / 3., 1. / 3.)) * 6. - 3.); return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y); }
+vec3 facHue(vec3 c) { if (uFacOn < .5) return c; float M = max(c.r, max(c.g, c.b)); if (M < 1e-4) return c; vec3 h = facHsv(c / M);
+  float w = smoothstep(.22, .4, h.y) * (uFacWin > .5 ? 1. - smoothstep(.06, .11, abs(fract(h.x - .52 + .5) - .5)) : 1.);   /* hero: only the cyans; enemy: every saturated hue */
+  return w <= 0. ? c : mix(c, facRgb(vec3(uFacHue, h.y, 1.)) * M, w); }
+`;
+function facPatch(m, side, hue) { if (!m || !m.isMaterial || m.userData.facP || m.isShaderMaterial) return; const lit = m.isMeshStandardMaterial || m.isMeshPhysicalMaterial, basic = m.isMeshBasicMaterial;
+  if (!lit && !basic) return; m.userData.facP = side;
+  const U = { uFacHue: { value: hue }, uFacWin: { value: side === 'hero' ? 1 : 0 }, uFacPaint: { value: side === 'paint' ? 1 : 0 } }; m.userData.facU = U;
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, FACU, U);
+    if (lit && sh.fragmentShader.indexOf('#include <lights_physical_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <lights_physical_fragment>',
+      'totalEmissiveRadiance = facHue(totalEmissiveRadiance); if (uFacPaint > .5) diffuseColor.rgb = facHue(diffuseColor.rgb);   /* FACTION (after every emissive patch) */\n#include <lights_physical_fragment>');
+    else if (basic && sh.fragmentShader.indexOf('#include <opaque_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = facHue(outgoingLight);\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|fac1'; }; m.needsUpdate = true; }
+// HIVE_COLORS (05d: the minimap markers, the bars, the puffs + each kind's shared neon material): cyan in CVM, restored in TYPES
+function facHive(on) { if (typeof HIVE_COLORS === 'undefined') return; const C = HIVE_COLORS;
+  if (!FAC.hiveOrig) { FAC.hiveOrig = {}; for (const k of ['flyer', 'wasp', 'golem']) FAC.hiveOrig[k] = { hex: C[k].hex, rgb: C[k].rgb.slice(), neon: C[k].neon ? C[k].neon.color.clone() : null, krgb: typeof HVK !== 'undefined' && HVK[k] && HVK[k].rgb ? HVK[k].rgb.slice() : null }; }
+  const CY = { flyer: ['#38e4ff', [.5, 2.2, 2.9]], wasp: ['#4ff0ff', [.6, 2.5, 2.8]], golem: ['#30d8ff', [.4, 2.0, 2.9]] };
+  for (const k of ['flyer', 'wasp', 'golem']) { const O = FAC.hiveOrig[k], c = C[k];
+    if (on) { c.hex = CY[k][0]; c.rgb.splice(0, 3, ...CY[k][1]); if (c.neon) c.neon.color.setRGB(...CY[k][1]); }
+    else { c.hex = O.hex; c.rgb.splice(0, 3, ...O.rgb); if (c.neon && O.neon) c.neon.color.copy(O.neon); }
+    if (O.krgb && HVK[k].rgb !== c.rgb) HVK[k].rgb.splice(0, 3, ...(on ? CY[k][1] : O.krgb)); }   /* the minimap reads HVK[kind].rgb ... */
+  if (typeof MAPKC !== 'undefined') for (const k in MAPKC) delete MAPKC[k]; }   /* ... and caches it: re-read */
+function facSweep() { const deep = (root, side, hue) => root && root.traverse && root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) for (const m of [].concat(o.material)) facPatch(m, side, hue); });
+  if (typeof golems !== 'undefined') for (const G of golems) { if (!G) continue; const kind = G.robot ? 'robot' : G.wasp ? 'wasp' : G.flyer ? 'flyer' : G.kasa ? 'kasa' : G.centi ? 'centi' : G.walker || G.spider ? 'walker' : 'golem';
+    if (G.centi) continue; deep(G.m || (G.flyer && (G.flyer.root || G.flyer.g)) || (G.robot && G.robot.root) || (G.wasp && G.wasp.root), kind === 'wasp' ? 'paint' : 'enemy', FAC.kindHue[kind]); }
+  if (typeof cenShellMat !== 'undefined') { facPatch(cenShellMat, 'enemy', FAC.kindHue.centi); facPatch(cenBandMat, 'enemy', FAC.kindHue.centi); facPatch(cenEyeMat, 'enemy', FAC.kindHue.centi); }
+  if (typeof HVM !== 'undefined') for (const k in HVM) facPatch(HVM[k], 'enemy', FAC.kindHue.hive);
+  if (typeof HVK !== 'undefined') for (const k in HVK) for (const n in HVK[k]) { const v = HVK[k][n]; if (v && v.isMaterial) facPatch(v, 'enemy', FAC.kindHue.hive); }
+  if (typeof fbombs !== 'undefined') for (const B of fbombs) deep(B.m || B.g, 'enemy', FAC.kindHue.bomb);
+  /* HER side: only what is cyan today turns magenta */
+  if (typeof bulMat !== 'undefined') facPatch(bulMat, 'hero', FAC.magenta);
+  if (typeof grenades !== 'undefined') for (const N of grenades) deep(N.m, 'hero', FAC.magenta);
+  if (typeof rockets !== 'undefined') for (const R of rockets) deep(R.m, 'hero', FAC.magenta);
+  if (window.JAX && window.JAX.model) deep(window.JAX.model, 'hero', FAC.magenta); }
+function facSet(m) { if (!FAC.modes.includes(m)) return; const was = FAC.mode; FAC.mode = m; const on = m === 'CVM'; FACU.uFacOn.value = on ? 1 : 0;
+  try { localStorage.setItem('jax.faction', m); } catch (e) {} facHive(on);
+  if (typeof heroHueSet === 'function' && typeof HUE !== 'undefined') { if (on) { if (HUE.mode !== 'MAGENTA') { FAC.hueWas = HUE.mode; heroHueSet('MAGENTA'); } } else if (was === 'CVM' && FAC.hueWas) { heroHueSet(FAC.hueWas); FAC.hueWas = null; } }
+  document.body.classList.toggle('fac', on); if (facSet.lbl) facSet.lbl(); }
+setTimeout(() => { facSweep(); facSet(FAC.mode); setInterval(facSweep, 1000);
+  const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); facSet.lbl = () => b.textContent = 'FACTION ' + FAC.label[FAC.mode]; facSet.lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); facSet(FAC.modes[(FAC.modes.indexOf(FAC.mode) + 1) % FAC.modes.length]); }); row.appendChild(b);
+  if (window.JAX) window.JAX.fac = { FAC, set: facSet, sweep: facSweep }; }, 0);
