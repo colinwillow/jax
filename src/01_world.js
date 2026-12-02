@@ -20,12 +20,37 @@ GLOT.tex = new THREE.DataTexture(GLOT.data, GLOT.N, GLOT.N); GLOT.tex.magFilter 
 const GLOTK = { asphalt: 1, paving: 2, sand: 3, dirt: 3, moss: 4 };
 function glotSet(cx, cz, kind, hx = 0, hz = 0, seed = 0) { const N = GLOT.N, i = (((cx % N) + N) % N + (((cz % N) + N) % N) * N) * 4;
   GLOT.data[i] = kind; GLOT.data[i + 1] = Math.round(clamp(hx / 16, 0, 1) * 255); GLOT.data[i + 2] = Math.round(clamp(hz / 16, 0, 1) * 255); GLOT.data[i + 3] = seed; GLOT.tex.needsUpdate = true; }
-const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGLot: { value: GLOT.tex }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt } };
+// GROUND VARIETY (build 425, his: "can we add VARIATION? plots of dirt or cement, variations in pattern / colour... MARBLING... more grey dirt / dust...
+// the SCATTER, the IRREGULAR PATHS"): the big-scale fields are BAKED once into GMAC, a 256 x 256 tileable map over 512 m (2 m a texel; linear
+// filtering keeps every contour smooth), so the shader pays ONE extra read for all of them instead of a dozen noise calls:
+//   R = the macro zone field (3 octaves: cooler / deeper violet / greyer patches across tens of metres), G = the PATH field (domain-warped: its .5
+//   contour winds through the world as packed-dirt / worn-concrete paths), B = the MARBLE field (domain-warped, banded in the shader), A = dust / damp.
+// The scatter (rubble, scrap, tufts, crystals) reads the same fields in JS (gmac), so it clusters on paths, patch edges and dust.
+const GMAC = { N: 256, M: 512, d: null };
+{ const N = GMAC.N, d = GMAC.d = new Uint8Array(N * N * 4);
+  const hh = (i, j, s) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
+  const pn = (x, y, P, s) => { const i = Math.floor(x), j = Math.floor(y); let fx = x - i, fy = y - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);   /* periodic value noise: lattice P per tile */
+    const m = k => ((k % P) + P) % P, a = hh(m(i), m(j), s), b = hh(m(i + 1), m(j), s), c = hh(m(i), m(j + 1), s), e = hh(m(i + 1), m(j + 1), s);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy; };
+  const fb = (u, v, P, s, o = 3) => { let t = 0, w = .5, n = 0; for (let k = 0; k < o; k++) { t += pn(u * P * (1 << k), v * P * (1 << k), P * (1 << k), s + k) * w; n += w; w *= .5; } return t / n; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i / N, v = j / N, o = (j * N + i) * 4;
+    const r = fb(u, v, 16, 1);
+    const wx = fb(u, v, 8, 11, 2) - .5, wy = fb(u, v, 8, 17, 2) - .5, g = fb(u + wx * .13, v + wy * .13, 12, 23, 2);
+    const mx = fb(u, v, 10, 31, 2) - .5, my = fb(u, v, 10, 37, 2) - .5, b = fb(u + mx * .15, v + my * .15, 10, 41, 2);
+    const a = fb(u, v, 24, 53, 3);
+    const st = x => Math.max(0, Math.min(255, Math.round((.5 + (x - .5) * 1.9) * 255)));   /* contrast-stretched (fbm bunches round .5) */
+    d[o] = st(r); d[o + 1] = Math.round(g * 255); d[o + 2] = Math.round(b * 255); d[o + 3] = st(a); } }
+GMAC.tex = new THREE.DataTexture(GMAC.d, GMAC.N, GMAC.N); GMAC.tex.wrapS = GMAC.tex.wrapT = THREE.RepeatWrapping; GMAC.tex.magFilter = GMAC.tex.minFilter = THREE.LinearFilter; GMAC.tex.needsUpdate = true;
+function gmac(x, z, c) { const N = GMAC.N, fx = ((x / GMAC.M * N - .5) % N + N) % N, fz = ((z / GMAC.M * N - .5) % N + N) % N, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;   /* the same bilinear read as the shader */
+  const at = (a, b) => GMAC.d[(((b % N) * N) + (a % N)) * 4 + c] / 255; return (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - tz) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * tz; }
+const GVAR = { on: true }; try { GVAR.on = localStorage.getItem('jax.gvar') !== '0'; } catch (e) {}
+const GU = { uGOn: { value: GPAINT.on ? 1 : 0 }, uGLot: { value: GLOT.tex }, uGP: { value: GTEX.plate }, uGC: { value: GTEX.cem }, uGD: { value: GTEX.dirt }, uGM: { value: GMAC.tex }, uGV: { value: GVAR.on ? 1 : 0 } };
 const GROUNDFS = `
   vec3 gGlow = vec3(0.);
   { vec2 p = vGW, dpx = dFdx(p), dpy = dFdy(p);
     float nA = gNoise(p * .11) * .65 + gNoise(p * .37 + 7.3) * .35, nB = gNoise(p * .05 + 3.1);
-    float wD = smoothstep(.56, .68, nA) * (1. - smoothstep(.0, .15, nB - .7)), wC = 0., wP = 0., outl = 0.;
+    vec4 M = texture2D(uGM, p / 512.); float fray = gNoise(mat2(.8, -.6, .6, .8) * p * 1.1) * .6 + gNoise(mat2(.6, .8, -.8, .6) * p * 2.7 + 5.) * .4 - .5, fv = uGV * uGOn;   /* GMAC: the baked big-scale fields; fray: the fine ragged edge */
+    float wD = smoothstep(.56, .68, nA) * (1. - smoothstep(.0, .15, nB - .7)), wC = 0., wP = 0., outl = 0., open = 1., pathK = 0., scuff = 0., dec = 0.; vec3 decC = vec3(0.);
     if (uGOn > .5) {
       vec2 cc = floor(p / 32. + .5), lc = p - cc * 32.; vec4 lot = texture2D(uGLot, (mod(cc, 16.) + .5) / 16.); float kind = floor(lot.r * 255. + .5);
       if (kind < .5) {   /* HOME: pads on an 8 m grid */
@@ -33,11 +58,14 @@ const GROUNDFS = `
         vec2 hx = h < .2 ? vec2(2.5 + floor(hs * 2.) * .5, 2.5 + floor(fract(hs * 7.) * 2.) * .5) : h < .3 ? vec2(2.) : vec2(-1.);
         float sd = max(abs(q.x) - hx.x, abs(q.y) - hx.y), fw = (length(dpx) + length(dpy)) * .5 + .02;   /* (derivatives from before the branch) */
         float pad = hx.x > 0. ? 1. - smoothstep(-fw, fw, sd) : 0.; outl = hx.x > 0. ? (1. - smoothstep(0., .12 + fw, abs(sd + .06))) * .55 : 0.;
-        if (h < .2) wC = pad; else wP = pad;
+        if (h < .2) wC = pad; else wP = pad; open = 1. - pad;
+        if (hs > .5 && pad > 0.) { float band = smoothstep(-.95, -.85, sd) * (1. - smoothstep(-.35, -.25, sd)), st = step(.5, fract((q.x + q.y) * .8));   /* a painted HAZARD band inside some pads */
+          dec = band * st * pad * fv * (.65 + .35 * smoothstep(-.2, .2, fray)); decC = hs > .75 ? vec3(1., .22, .7) : vec3(.15, .9, 1.); }
       } else {
         vec2 hl = vec2(lot.g, lot.b) * 16., qq = abs(lc) - hl; float sd = length(max(qq, 0.)) + min(max(qq.x, qq.y), 0.) + (nA - .5) * 3.;
         float inLot = 1. - smoothstep(-.8, .8, sd), edgeD = min(16. - abs(lc.x), 16. - abs(lc.y));
         float apron = (1. - smoothstep(6., 7.5, edgeD + (nB - .5) * 2.)) * (1. - inLot);
+        open = kind < 2.5 ? (1. - inLot) * (1. - apron) : 1. - apron;
         if (kind < 1.5) { float rim = smoothstep(-2.4, -1.6, sd); wP = inLot * (1. - rim); wC = max(apron, inLot * rim); wD *= .35;
           vec2 cel = floor(p / 8.), q = p - cel * 8. - 4.; float h = gHash(cel + 41.7), fw = (length(dpx) + length(dpy)) * .5 + .02;   /* city lot variety on an 8 m grid: a CONCRETE pad, or a pocket of torn-up plating (rubble) */
           if (h < .14) { float sq = max(abs(q.x), abs(q.y)) - 3.; float pad = 1. - smoothstep(-fw, fw, sq); wC = max(wC, pad * wP); outl = (1. - smoothstep(0., .12 + fw, abs(sq + .06))) * .5 * wP; wP *= 1. - pad; }
@@ -46,27 +74,55 @@ const GROUNDFS = `
         else if (kind < 3.5) { wD = max(wD, inLot * (1. - smoothstep(.62, .74, nA * .7 + gNoise(p * .9) * .3))); wC = apron; }
         else { wD = max(wD * .5, inLot * (1. - smoothstep(.04, .09, abs(gNoise(p * .06 + 9.) - .5))) * .85); wC = apron; } } }   /* forest: turf, winding dirt paths */
     else wD = 0.;
+    if (fv > .5) {   /* VARIETY on the open ground: winding PATHS (the GMAC.g .5 contour, frayed), their scuffed borders, worn CEMENT plots */
+      vec2 sg = vec2(dFdx(M.g), dFdy(M.g)); float det = dpx.x * dpy.y - dpx.y * dpy.x;   /* the field's WORLD gradient (screen gradient through the inverse Jacobian), so the path width is in metres */
+      float gw = abs(det) > 1e-9 ? length(vec2(dpy.y * sg.x - dpx.y * sg.y, -dpy.x * sg.x + dpx.x * sg.y) / det) : .01;
+      float dm = abs(M.g - .5) / max(gw, .004) + fray * 1.1;   /* metres from the path's centre line, frayed */
+      float plateau = smoothstep(.003, .006, gw);   /* where the field lies flat there is no line to follow: no path (it used to spread into a clearing) */
+      pathK = (1. - smoothstep(1., 1.5, dm)) * open * plateau; scuff = (1. - smoothstep(1.5, 2.8, dm)) * open * plateau * (1. - pathK);
+      float cz = smoothstep(.6, .66, M.r + fray * .1);   /* a path runs packed dirt, turning worn concrete in places */
+      wD = max(wD, max(pathK * (1. - cz), scuff * smoothstep(.45, .75, gNoise(p * .7 + 2.)) * .75)); wC = max(wC, pathK * cz * .9);
+      float plot = smoothstep(.75, .78, gNoise(p * .085 + 31.) + fray * .14) * open * (1. - pathK); wC = max(wC, plot * .92); outl = max(outl, plot * (1. - smoothstep(.0, .5, abs(gNoise(p * .085 + 31.) + fray * .14 - .765) * 30.)) * .3); }
     float vT = (1. - wD) * (1. - wC) * (1. - wP), vD = wD * (1. - wC) * (1. - wP), vC = wC * (1. - wP);
-    vec3 col = vec3(0.);
-    if (vT > .003) { vec4 t = textureGrad(map, p / ${GPAINT.scale.turf.toFixed(1)}, dpx / ${GPAINT.scale.turf.toFixed(1)}, dpy / ${GPAINT.scale.turf.toFixed(1)}); vec3 tc = mix(vec3(dot(t.rgb, vec3(.3, .5, .2))), t.rgb, .62) * vec3(.62, .78, .8); col += tc * vT; gGlow += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * .55 * vT; }   /* the turf calmed: less saturated, deeper teal; its flecks still glow */
+    vec3 col = vec3(0.), tg = vec3(0.);
+    float k = fv > .5 ? smoothstep(.42, .58, gNoise(p * .07 + 3.7)) : 0.;   /* ANTI-TILING: the turf read twice in different frames (rotated, rescaled, offset), blended by noise -- one read except on the blend */
+    if (vT * (1. - k) > .003) { vec4 t = textureGrad(map, p / ${GPAINT.scale.turf.toFixed(1)}, dpx / ${GPAINT.scale.turf.toFixed(1)}, dpy / ${GPAINT.scale.turf.toFixed(1)}); col += t.rgb * vT * (1. - k); tg += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * vT * (1. - k); }
+    if (vT * k > .003) { mat2 R = mat2(.8, -.6, .6, .8); vec4 t = textureGrad(map, R * p / (${GPAINT.scale.turf.toFixed(1)} * .87) + .37, R * dpx / (${GPAINT.scale.turf.toFixed(1)} * .87), R * dpy / (${GPAINT.scale.turf.toFixed(1)} * .87)); col += t.rgb * vT * k; tg += t.rgb * smoothstep(.6, .95, max(t.r, max(t.g, t.b))) * vT * k; }
+    if (vT > .003) { vec3 tc = col / max(vT, .001); col = mix(vec3(dot(tc, vec3(.3, .5, .2))), tc, .62) * vec3(.62, .78, .8) * vT; }   /* the turf calmed: less saturated, deeper teal */
     if (vD > .003) col += textureGrad(uGD, p / ${GPAINT.scale.dirt.toFixed(1)}, dpx / ${GPAINT.scale.dirt.toFixed(1)}, dpy / ${GPAINT.scale.dirt.toFixed(1)}).rgb * vD;
     if (vC > .003) col += textureGrad(uGC, p / ${GPAINT.scale.cem.toFixed(1)}, dpx / ${GPAINT.scale.cem.toFixed(1)}, dpy / ${GPAINT.scale.cem.toFixed(1)}).rgb * .82 * vC;
     if (wP > .003) { vec4 t = textureGrad(uGP, p / ${GPAINT.scale.plate.toFixed(1)}, dpx / ${GPAINT.scale.plate.toFixed(1)}, dpy / ${GPAINT.scale.plate.toFixed(1)}); col += t.rgb * mix(.72, 1.15, gHash(floor(p * .5) + 5.1)) * wP;   /* each 2 m panel its own wear */
       gGlow += vec3(.2, .9, 1.2) * smoothstep(.12, .35, (t.g + t.b) * .5 - t.r) * (.75 + .25 * sin(uGT * 1.6 + p.x * .2 + p.y * .13)) * wP * .9; }
     col *= (.82 + .3 * nB) * (1. - outl);   /* a big soft value wash (painterly), and the pads' painted outline */
+    float dust = 0.;
+    if (fv > .5) {   /* MACRO COLOUR across tens of metres: cooler zones, deeper violet zones, grey DUST drifts, dark DAMP patches, a rare MARBLED swirl */
+      float z = M.r + fray * .06; vec3 lum = vec3(dot(col, vec3(.3, .5, .2)));
+      col = mix(col, col * vec3(.7, 1.08, 1.25), smoothstep(.58, .82, z));
+      col = mix(col, col * vec3(1.35, .72, 1.4), smoothstep(.42, .18, z));
+      dust = smoothstep(.73, .88, M.a + fray * .16) * open * (1. - wP);
+      col = mix(col, lum * vec3(1.05, 1.03, 1.12) * 1.6 + vec3(.04, .035, .05), dust * .55);
+      col = mix(col, vec3(dot(col, vec3(.33))) * vec3(1.5, 1.32, 1.6) + vec3(.07, .055, .08), pathK * .9);   /* a PATH reads as packed, trodden, lighter */
+      float damp = smoothstep(.3, .14, M.a + fray * .12) * open; col *= 1. - damp * .38; col = mix(col, col * vec3(.9, .85, 1.15), damp * .5);
+      float mz = smoothstep(.66, .76, gNoise(p * .012 + 17.)) * open * (1. - pathK), mv = 1. - smoothstep(.0, .4, abs(fract(M.b * 7. + fray * .04) - .5) * 2.);
+      col = mix(col, col * vec3(1.5, .82, 1.6) + vec3(.045, .01, .065), mv * mz * .75); gGlow += vec3(.55, .1, .7) * mv * mz * .05;
+      col *= 1. - scuff * .42;
+      col = mix(col, decC * .55, dec * .85); gGlow += decC * dec * .08; }
+    gGlow += tg * .55 * (1. - dust * .85) * (1. - pathK);   /* the turf's flecks glow -- dimmed under dust, gone on a path */
     diffuseColor.rgb *= col; }
-`;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: GTEX.turf, roughness: .92, metalness: .05 }));
+`;const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2, WORLD * 2), new THREE.MeshStandardMaterial({ map: GTEX.turf, roughness: .92, metalness: .05 }));
 ground.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, GU); sh.uniforms.uGT = GLOWU.uGT;
   sh.vertexShader = 'varying vec2 vGW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.)).xz;');
-  sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT; uniform sampler2D uGLot, uGP, uGC, uGD;
+  sh.fragmentShader = `varying vec2 vGW; uniform float uGOn, uGT, uGV; uniform sampler2D uGLot, uGP, uGC, uGD, uGM;
 float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gHash(i), gHash(i + vec2(1., 0.)), f.x), mix(gHash(i + vec2(0., 1.)), gHash(i + 1.), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <map_fragment>', GROUNDFS).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gGlow * (.35 + .65 * uGOn);'); };
-ground.material.customProgramCacheKey = () => 'gpaint1';
+ground.material.customProgramCacheKey = () => 'gpaint2';
 function gpaintSet(on) { GPAINT.on = on; GU.uGOn.value = on ? 1 : 0; try { localStorage.setItem('jax.gpaint', on ? '1' : '0'); } catch (e) {} if (gpaintSet.lbl) gpaintSet.lbl(); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); gpaintSet.lbl = () => b.textContent = 'GROUND PAINT ' + (GPAINT.on ? 'ON' : 'OFF'); gpaintSet.lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gpaintSet(!GPAINT.on); }); row.appendChild(b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gpaintSet(!GPAINT.on); }); row.appendChild(b);
+  const v = document.createElement('button'); gvarSet.lbl = () => v.textContent = 'GROUND VARIETY ' + (GVAR.on ? 'ON' : 'OFF'); gvarSet.lbl();
+  v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gvarSet(!GVAR.on); }); row.appendChild(v); }, 0);
+function gvarSet(on) { GVAR.on = on; GU.uGV.value = on ? 1 : 0; try { localStorage.setItem('jax.gvar', on ? '1' : '0'); } catch (e) {} if (gvarSet.lbl) gvarSet.lbl(); if (typeof gscatSync === 'function') gscatSync(); }
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const STATIC = []; // unbreakable boxes {min, max}
