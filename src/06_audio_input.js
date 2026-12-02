@@ -53,7 +53,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // (build 531) THE FOOT JETS: a soft plasma-hiss loop (wobbled live) + a tiny 'pfft' ignition
   loop_footjet: ['loop_footjet'], fj_pfft: ['fj_pfft_1', 'fj_pfft_2'],
   // (build 564) HER MELEE EFFORT VOICE (never the hurt grunts): kiai shouts + light efforts, one CC0 voice (Cici Fyre's RPG Voice Starter Pack, Type 2)
-  mv_kiai: ['mv_kiai_1', 'mv_kiai_2', 'mv_kiai_3'], mv_light: ['mv_light_1', 'mv_light_2', 'mv_light_3'] };
+  mv_kiai: ['mv_kiai_1', 'mv_kiai_2', 'mv_kiai_3'], mv_light: ['mv_light_1', 'mv_light_2', 'mv_light_3'],
+  // (build 574) THE PLASMA WARP through the arrival platform: his ROBITS phase_warp_01 (his own game's)
+  phase: ['phase_warp_1'] };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];

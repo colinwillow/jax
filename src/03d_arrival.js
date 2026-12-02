@@ -10,7 +10,7 @@
 // ring_platform.glb (ROBITS' walkable annulus, no clip) is on the switch too: perf panel LOOK, ARRIVAL PIECE PLATFORM / RING / OFF (jax.arrival).
 // 2 draws (fill + wire), no textures.
 const ARR = { look: 'CYANIDE', looks: ['CYANIDE', 'DARK', 'ROBITS'], mode: 'PLATFORM', modes: ['PLATFORM', 'RING', 'OFF'], files: { PLATFORM: 'platform_02', RING: 'ring_platform' }, W: { PLATFORM: 30, RING: 26 },
-  up: 5, back: 66, side: -5, cell: .75, hz: 15, K: 30, damp: 4, amp: .9, cur: null, loading: null, hf: null, ms: 0 };
+  warpR: 3.4, warpK: 260, warpS: 14, warpD: 4.2, up: 5, back: 66, side: -5, cell: .75, hz: 15, K: 30, damp: 4, amp: .9, cur: null, loading: null, hf: null, ms: 0 };
 try { const m = localStorage.getItem('jax.arrival'); if (ARR.modes.includes(m)) ARR.mode = m; const l = localStorage.getItem('jax.arrlook'); if (ARR.looks.includes(l)) ARR.look = l; } catch (e) {}
 function arrLook(l) { ARR.look = l; try { localStorage.setItem('jax.arrlook', l); } catch (e) {} const A = ARR.cur; if (A) arrShow(A); if (arrLook.lbl) arrLook.lbl(); }
 // (build 573, his: "the lines were the PROPER lines -- the actual geometry... now the mapping is completely ARBITRARY... just COLOUR them differently. And
@@ -28,7 +28,7 @@ function arrMake(g, mode) {
   const holder = new THREE.Group(); holder.add(g.scene); holder.visible = true; sm.visible = false; sm.frustumCulled = false; scene.add(holder);   /* the bones live here; the source mesh never draws */
   const geo = sm.geometry, BP = geo.attributes.position, n = BP.count, idx = geo.index ? geo.index.array : Array.from({ length: n }, (_, i) => i);
   const mixer = new THREE.AnimationMixer(g.scene), clip = g.animations.find(c => c.name === 'level_move') || null; if (clip) mixer.clipAction(clip).play();
-  const A = { mode, holder, sm, mixer, n, idx, W: new Float32Array(n * 3), Wp: new Float32Array(n * 3), N: new Float32Array(n * 3), d: new Float32Array(n), vd: new Float32Array(n), shocks: [], hfT: 0, t: 0 };
+  const A = { mode, holder, sm, mixer, n, idx, W: new Float32Array(n * 3), Wp: new Float32Array(n * 3), N: new Float32Array(n * 3), d: new Float32Array(n), vd: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n), vx: new Float32Array(n), vz: new Float32Array(n), fl: new Float32Array(n), shocks: [], hfT: 0, t: 0 };
   // size + place: skin once at rest, measure, scale to a landmark, float it over the arrival, set back up the view (she arrives facing +Z)
   g.scene.updateMatrixWorld(true); arrSkin(A); let x0 = 1e9, x1 = -1e9, y0 = 1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < n; i++) { const x = A.W[i * 3], y = A.W[i * 3 + 1], z = A.W[i * 3 + 2]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -108,7 +108,8 @@ function arrTopAt(x, z) { const H = ARR.hf; if (!H) return -1e9; const i = Math.
 // the collision hooks (07 overlaps, 03 groundUnder): a cell's top is a slab .6 m thick
 function arrOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { const H = ARR.hf; if (!H || GF.local) return; const c = ARR.cell;
   const i0 = Math.max(0, Math.floor((minx - H.x0) / c)), i1 = Math.min(H.nx - 1, Math.floor((maxx - H.x0) / c)), k0 = Math.max(0, Math.floor((minz - H.z0) / c)), k1 = Math.min(H.nz - 1, Math.floor((maxz - H.z0) / c));
-  for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const t = H.top[k * H.nx + i]; if (t < -1e8 || maxy <= t - .6 || miny >= t) continue; out.push(H.x0 + i * c, t - .6, H.z0 + k * c, H.x0 + (i + 1) * c, t, H.z0 + (k + 1) * c); } }
+  const up = player.vel.y > .05;   /* (build 574) ONE-WAY (ROBITS Platform: "jump through from below, land on top"): rising, she passes through; a slab only holds feet already on / above it */
+  for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const t = H.top[k * H.nx + i]; if (t < -1e8 || maxy <= t - .6 || miny >= t || up || (ARR.lastY != null ? ARR.lastY < t - .12 : miny < t - .3)) continue;   /* solid only if her feet were on / above it at the end of the last frame (a big frame step can't skip it) */ out.push(H.x0 + i * c, t - .6, H.z0 + k * c, H.x0 + (i + 1) * c, t, H.z0 + (k + 1) * c); } }
 function arrGround(x, z, y) { if (GF.local) return -1e9; const t = arrTopAt(x, z); return t <= y + .3 ? t : -1e9; }
 // the warp's kicks (03b wsBlast / wsWake): a punch along the normals + a ring that runs across the piece; p world, power in the sheet's units
 function arrKick(p, power, R, ring = true) { const A = ARR.cur; if (!A || !(power > 0)) return; const H = ARR.hf; if (H && (p.x < H.x0 - R || p.z < H.z0 - R || p.x > H.x0 + H.nx * ARR.cell + R || p.z > H.z0 + H.nz * ARR.cell + R)) return;
@@ -128,9 +129,19 @@ function arrTick(dt) { const t0 = performance.now();
     for (let i = 0; i < A.n; i++) { const dx = W[i * 3] - S.p.x, dy = W[i * 3 + 1] - S.p.y, dz = W[i * 3 + 2] - S.p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R2) continue; const r = Math.sqrt(d2); if (r <= Ri) continue;
       vd[i] += Math.sin(i * 1.9 + S.r * 2) * (1 - Math.abs(r - S.r) / band) * f0; } }
   const P = A.pos.array, C = A.col.array, ourCol = ARR.look !== 'ROBITS';
+  // THE PLASMA WARP (build 574, his: "jump UP THROUGH THE BOTTOM of the platform, and the platform would PLASMA WARP around you: the lines would PART"; ROBITS
+  // _platDeformFeed): airborne inside the slab's band, the verts around her body AT / ABOVE her are peeled away horizontally -- a hole opens round her and
+  // closes behind (their springs pull them home), the opened lines flash; a plasma 'wah' on the break-through (throttled), a softer one as it seals
+  { const Pl = player, pc = _arV.set(Pl.pos.x, Pl.pos.y + .9, Pl.pos.z), R = ARR.warpR; let hit = 0;
+    if (!Pl.grounded && !GF.local && !A.ride) for (let i = 0; i < A.n; i++) { const o = i * 3, hx = W[o] - pc.x, hz = W[o + 2] - pc.z, hy = W[o + 1] - pc.y; if (hy < -2.2) continue; const d3 = Math.hypot(hx, hy, hz); if (d3 >= R) continue;
+      const fo = 1 - d3 / R, hd = Math.hypot(hx, hz) || .01, k = fo * fo * ARR.warpK * dt; A.vx[i] += hx / hd * k; A.vz[i] += hz / hd * k; A.fl[i] = Math.max(A.fl[i], Math.min(1, fo * 1.6)); hit++; }
+    const now = performance.now(); if (hit > 6 && !A.phasing) { A.phasing = true; if (now > (A.sndT || 0)) { A.sndT = now + 420; sfxSet('phase', .85, .92, 1.08) || sfxSet('plasmaHit', .5, 1.3, 1.5); } arrKick(pc, 3, 2.2); }
+    if (hit <= 6 && A.phasing) { A.phasing = false; if (now > (A.sndT || 0) - 200) sfxSet('phase', .35, .7, .8); } }
+  const kp = ARR.warpS, dp = Math.exp(-ARR.warpD * dt), FL = A.fl;
   for (let i = 0; i < A.n; i++) { vd[i] = (vd[i] - d[i] * K * dt) * dm; d[i] = Math.max(-amp, Math.min(amp, d[i] + vd[i] * dt)); const o = i * 3, dd = d[i];
-    P[o] = W[o] + N[o] * dd; P[o + 1] = W[o + 1] + N[o + 1] * dd; P[o + 2] = W[o + 2] + N[o + 2] * dd;
-    const tt = Math.min(1, Math.abs(dd) / .35), u = tt * tt, rim = .55 + .45 * tt;   /* cyan at rest, magenta when displaced (HDR: it blooms) */
+    A.vx[i] = (A.vx[i] - A.px[i] * kp * dt) * dp; A.vz[i] = (A.vz[i] - A.pz[i] * kp * dt) * dp; A.px[i] += A.vx[i] * dt; A.pz[i] += A.vz[i] * dt; FL[i] *= Math.exp(-2.5 * dt);
+    P[o] = W[o] + N[o] * dd + A.px[i]; P[o + 1] = W[o + 1] + N[o + 1] * dd; P[o + 2] = W[o + 2] + N[o + 2] * dd + A.pz[i];
+    const tt = Math.min(1, Math.max(Math.abs(dd) / .35, Math.hypot(A.px[i], A.pz[i]) / .8, FL[i])), u = tt * tt, rim = .55 + .45 * tt;   /* cyan at rest, magenta when displaced (HDR: it blooms) */
     if (ourCol) { const P4 = WSHPAL.cube, sg = tt * 3, si = Math.min(2, sg | 0), f = sg - si, a = P4[si], b = P4[si + 1], k = WSH.bright * (WSH.restA + WSH.defA * tt) * 1.6 / 255;   /* OUR grid: the sheet's ramp + brightness */
       C[o] = (a[0] + (b[0] - a[0]) * f) * k; C[o + 1] = (a[1] + (b[1] - a[1]) * f) * k; C[o + 2] = (a[2] + (b[2] - a[2]) * f) * k; }
     else { C[o] = (.25 + (1.9 - .25) * u) * 1.6 * rim; C[o + 1] = (1.5 - 1.25 * u) * 1.6 * rim; C[o + 2] = (1.9 - .4 * u) * 1.6 * rim; } }
@@ -146,7 +157,7 @@ function arrTick(dt) { const t0 = performance.now();
     if (T && Math.abs(Pl.pos.y - T.y) < .3) { const I = A.idx, a = I[T.t] * 3, b = I[T.t + 1] * 3, c = I[T.t + 2] * 3, w0 = 1 - T.s - T.r;
       const nx = W[a] * w0 + W[b] * T.s + W[c] * T.r, ny = W[a + 1] * w0 + W[b + 1] * T.s + W[c + 1] * T.r, nz = W[a + 2] * w0 + W[b + 2] * T.s + W[c + 2] * T.r;
       const dy = ny - T.y; Pl.pos.x += nx - T.x; Pl.pos.z += nz - T.z; Pl.pos.y = ny; Pl.grounded = true; if (Pl.vel.y < 0) Pl.vel.y = 0; A.ride = true; A.vy = dy / Math.max(dt, 1e-4); } }
-  A.wasOn = A.ride;
+  A.wasOn = A.ride; ARR.lastY = Pl.pos.y;
   ARR.ms += (performance.now() - t0 - ARR.ms) * .05; }
 setTimeout(() => { const lb = document.createElement('button'); arrLook.lbl = () => lb.textContent = 'ARRIVAL LOOK ' + ARR.look; arrLook.lbl();
   lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrLook(ARR.looks[(ARR.looks.indexOf(ARR.look) + 1) % ARR.looks.length]); sfxSet('ui', .5, 1.1, 1.2); });
