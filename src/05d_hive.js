@@ -156,10 +156,8 @@ function hiveBlast(p, R) { for (const S of HIVE.live) { if (!S.awake) continue;
     if (S.beaconBlast) S.beaconBlast(p, R); } }
 function hubDie(H) { netCoopHubDie(H); /* ONLINE CO-OP: the host tells the guests (11_net) */ if (H.thr) { thrDead(H); return; } /* (build 580) a flyer base's thruster */ if (H.beacon) { coreBlow(H.S); return; } /* (build 557) the beacon's core */ const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).dead.includes(H.i) || hiveMem(S.D.id).dead.push(H.i);
   // its parts fly off (body, fins, collar, petals) as the game's robot bits, then the wreck stays
-  const fling = m => { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); scene.add(o); const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .4; d.normalize();
-    robotBits.push({ o, v: d.multiplyScalar(rand(4, 8)).add(new THREE.Vector3(0, rand(3, 6), 0)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); };
-  for (const m of H.parts) if (m.visible && m !== H.ring && m !== H.emb) fling(m); for (const h of H.petals) fling(h.children[0]); if (H.skin) fling(H.skin);
-  while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
+  // (build 587, his: "the cylinder just lands as a whole piece and sticks, like it's floating -- it needs to break into many pieces") it SHATTERS
+  for (const m of H.parts) if (m.visible && m !== H.ring && m !== H.emb) hiveShatter(m, c, 1); for (const h of H.petals) hiveShatter(h.children[0], c, 1); if (H.skin) hiveShatter(H.skin, c, 1.2);
   hubWreck(H);
   explode(c, 3, 1.2, 1, false); // (its own blast can't hit it again: it is already dead)
   for (let q = 0; q < 14; q++) spawnDebris(c.x, c.y + rand(-.5, 1), c.z, rand(-5, 5), rand(2, 7), rand(-5, 5), q % 3 ? 0x2a2833 : 0x5b5866, rand(.15, .4), rand(2.5, 5), 10);
@@ -378,9 +376,7 @@ function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
   if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
 // the core goes: a FIRE EXPLOSION, the spindle and caps flung, the crystal drops to hang over the drum
 function coreBlow(S) { if (S.style === 'walker') return walkerBlow(S); if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; const c = S.c, mid = c.clone().setY(c.y + 3);
-  for (const m of S.core) { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); o.position.add(new THREE.Vector3(0, 0, 0)); scene.add(o); const d = new THREE.Vector3(rand(-1, 1), rand(.3, 1), rand(-1, 1)).normalize();
-    robotBits.push({ o, v: d.multiplyScalar(rand(6, 11)).add(new THREE.Vector3(0, rand(3, 7), 0)), w: new THREE.Vector3(rand(-6, 6), rand(-4, 4), rand(-6, 6)), t: 0 }); }
-  while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
+  for (const m of S.core) hiveShatter(m, mid, 1.6); /* (build 587) the pipe shatters into many pieces */
   explode(mid, 4.5, 1.8, .5, false, 'boom', 'robot');
   setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 1), rand(-1.5, 1.5))), 3, 1.2, .3, false), 220);
   setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-2, 2), 2, rand(-2, 2))), 3, 1.1, .3, false), 480);
@@ -581,8 +577,7 @@ function walkerOut(S) { const fw = new THREE.Vector3(0, 0, 1).applyAxisAngle(_hY
   for (let q = 0; q < 10; q++) spark(p.clone().setY(S.c.y + 1), fw.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1))), rand(.3, .5), rand(.25, .4), 8 + (q % 4), S.KV.rgb, { drag: 2.5 }); sfxSet('pop', .4, .7, .8); }
 function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; S.bst = 'open'; const mid = S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.4);
   explode(mid, 4.5, 1.8, .4, false, 'boom', 'robot'); setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1))), 3.2, 1.3, .3, false), 240); setTimeout(() => explode(mid.clone().setY(S.c.y + HWB.h), 3, 1.1, .3, false), 520);
-  const fling = (m, k = 1) => { const o = m.clone(); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); m.getWorldScale(o.scale); scene.add(o); m.visible = false; const dd = o.position.clone().sub(mid); dd.y = Math.max(dd.y, 0) + .6; dd.normalize();
-    robotBits.push({ o, v: dd.multiplyScalar(rand(6, 11) * k).add(new THREE.Vector3(0, rand(4, 8), 0)), w: new THREE.Vector3(rand(-5, 5), rand(-4, 4), rand(-5, 5)), t: 0 }); };
+  const fling = (m, k = 1) => hiveShatter(m, mid, 1.4 * k); /* (build 587) door + roof shatter */
   for (const m of S.doors) fling(m, 1.2); for (const m of [...S.roof.children]) fling(m, .8); for (const m of S.neon) m.visible = false; S.coreG.visible = false;
   while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
   for (let q = 0; q < 40; q++) fireEmit(mid.x + rand(-1.8, 1.8), S.c.y + rand(.3, 3), mid.z + rand(-1.8, 1.8), rand(1.4, 2.2));
@@ -729,3 +724,15 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
     const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = st; i.value = ENG[k]; i.style.flex = '1';
     const lb = () => t.textContent = n + ' ' + ENG[k]; lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
     i.addEventListener('input', () => { ENG[k] = +i.value; lb(); save(); }); r.append(t, i); perfRow('ENEMIES', r); } }, 0);
+
+// (build 587) A PART SHATTERS: its world box broken into the game's own rigid CHUNKS (09b chunkSpawn: they tumble, land on the ground / static tops, bounce,
+// rest, sink away) in its own colour, plus small debris bits; a thin / small part only throws bits. Nothing is flung whole any more. It hides.
+const _hsB = new THREE.Box3(), _hsC = new THREE.Color();
+function hiveShatter(m, from, k = 1) { if (!m) return; m.updateWorldMatrix(true, true); _hsB.setFromObject(m); m.visible = false; if (_hsB.isEmpty()) return;
+  const sz = _hsB.getSize(new THREE.Vector3()), ctr = _hsB.getCenter(new THREE.Vector3()), mat = Array.isArray(m.material) ? m.material[0] : m.material;
+  if (mat && mat.color) _hsC.copy(mat.color); else _hsC.set(0x2a2833); const r = Math.max(_hsC.r, _hsC.g, _hsC.b); if (r > 1) _hsC.multiplyScalar(1 / r); const col = _hsC.getHex();
+  const push = ctr.clone().sub(from).setY(0); if (push.lengthSq() < .01) push.set(rand(-1, 1), 0, rand(-1, 1)); push.normalize().multiplyScalar(rand(3, 6) * k).setY(rand(2, 5) * k);
+  const glass = mat && mat.transparent, vol = sz.x * sz.y * sz.z, big = !glass && vol > .12 && Math.min(sz.x, sz.y, sz.z) > .12;
+  if (glass) { for (let q = 0; q < 14; q++) spark(new THREE.Vector3(ctr.x + rand(-sz.x, sz.x) * .4, ctr.y + rand(-sz.y, sz.y) * .4, ctr.z + rand(-sz.z, sz.z) * .4), new THREE.Vector3(push.x + rand(-4, 4), push.y + rand(0, 4), push.z + rand(-4, 4)), rand(.4, .8), rand(.2, .4), 8 + Math.floor(rand(0, 4)), [2, 1.4, 2.2], { drag: 2, rise: -9 }); sfxSet('imp_glass', .35, .9, 1.1); } /* glass: SHARDS */
+  if (big && typeof chunkSpawn === 'function') chunkSpawn(_hsB.min.clone(), _hsB.max.clone(), col, push, vol > 1.5 ? 8 : vol > .5 ? 6 : 4, .85);
+  for (let q = 0, n = big ? 4 : 3; q < n; q++) spawnDebris(ctr.x + rand(-sz.x, sz.x) * .4, ctr.y + rand(-sz.y, sz.y) * .4, ctr.z + rand(-sz.z, sz.z) * .4, push.x * rand(.6, 1.4) + rand(-2, 2), push.y + rand(0, 3), push.z * rand(.6, 1.4) + rand(-2, 2), col, rand(.1, .22), rand(2.5, 4.5), 10); }
