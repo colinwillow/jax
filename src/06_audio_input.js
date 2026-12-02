@@ -7,6 +7,8 @@ function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webk
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
+  // HER VOICE (12b; CC0: AuraVoice "Female Hurt Grunts & Groans" + Kenney "Voiceover Pack", audio/CREDITS.txt): hurt grunts, the KO groan, READY / GO
+  vo_hurt: ['vo_hurt_1', 'vo_hurt_2', 'vo_hurt_3', 'vo_hurt_4', 'vo_hurt_5'], vo_down: ['vo_down_1', 'vo_down_2'], vo_ready: ['vo_ready'], vo_go: ['vo_go'],
   // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
   slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
   // (build 106, his: "when you shoot rocks or metal or a robot you need bangs, clangs, tins") IMPACTS by surface -- the CC0 "75 breaking / falling / hit

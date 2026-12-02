@@ -19,3 +19,6 @@ step_grass_* -- "footsteps on different surfaces" by congusbongus, CC-BY 3.0 (de
 step_metal_* -- "footsteps on different surfaces" by congusbongus, CC-BY 3.0 (derived from "boots on aluminum ladder 01" by Eelke, freesound 462598, CC-BY 3.0). CREDIT REQUIRED.
 stone_break_a/b -- "75 CC0 breaking / falling / hit sfx" (rock_breaking), CC0; stone_crack_b -- "Breaking rock" (rock_break), CC0 https://opengameart.org/content/breaking-rock; stone_rumble -- "Cave in" by StarNinjas (first 1.6 s), CC0 https://opengameart.org/content/cave-in (via Korajin audio/stone, build 125)
 (build 326 on: see audio/AUDIO.md)
+vo_hurt_1..5.mp3, vo_down_1..2.mp3 -- her hurt grunts + KO groans, cut from "Female Hurt Grunts & Groans" by AuraVoice (Nocturnal_Vanguard), CC0,
+         https://opengameart.org/content/female-hurt-grunts-groans (split at the silences, faded, levelled; build 452+)
+vo_ready.mp3, vo_go.mp3 -- "ready" / "go" (female) from Kenney's "Voiceover Pack", CC0, https://opengameart.org/content/voiceover-pack-40-lines

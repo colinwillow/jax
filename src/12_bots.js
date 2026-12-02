@@ -214,7 +214,7 @@ function botDie(B, by) { B.hp = 0; B.down = BOTX.downT; B.d++; B.tagDirty = 1; B
 function botHurtPlayer(B, dmg, dir, kind) { const P = player; if (P.down || selecting) return; const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3;
   P.vel.x += dir.x / l * k; P.vel.z += dir.z / l * k; if (kind !== 'bullet') { P.vel.y = Math.max(P.vel.y, kind === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
   P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, Math.max(1, Math.round(dmg))); P.netHit = 1; /* lands through GOD mode, like a VERSUS hit (04 hpTick) */
-  BOT.lastBy = B; BOT.lastByT = performance.now(); B.hits++; }
+  BOT.lastBy = B; BOT.lastByT = performance.now(); B.hits++; P.hitFrom = B.pos.clone(); P.hitFromT = performance.now(); /* the damage arc points at it (12b) */ }
 // (04 hpTick) her HP hit 0: the bot that hit her last (within 6 s) scores
 function botKO() { if (!BOT.list.length) return; BOT.youD++; const by = BOT.lastBy; if (by && BOT.list.includes(by) && performance.now() - BOT.lastByT < 6000) by.k++; BOT.lastBy = null; }
 
@@ -383,7 +383,7 @@ function botMeleeTick(B, dt) { B.melT = (B.melT || 0) - dt; const I = B.I;
 
 // ---- THE LOOP (10_update, after netStep): count, brains, bodies, looks, guns, bullets, tags
 function botWant() { if (BOT.match != null) return BOT.match; return NET.on ? 0 : BOT.n; }
-function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; const live = !selecting && GF.kind === 'flat' && !!model;
+function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; hfxTick(dt); const live = !selecting && GF.kind === 'flat' && !!model;
   if (!live) { for (const B of BOT.list) { B.root.visible = false; if (B.tag) B.tag.visible = false; } return; }
   const want = botWant(); if (input.firing && BOT.t - (BOT.youNoiseT || 0) > .3) { BOT.youNoiseT = BOT.t; botNoise(player.pos, BOT.you); }
   while (BOT.list.length > want) botFree(BOT.list.pop());
@@ -399,7 +399,7 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; const live = !selecting && GF
     if (B.jetOn && B.bones.Spine2) { B.bones.Spine2.getWorldPosition(_bV); _bV2.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)); _bV.addScaledVector(_bV2, .25).y -= .25;
       puff(_bV.clone(), new THREE.Vector3(rand(-.4, .4), -rand(4, 7), rand(-.4, .4)), rand(.15, .3), .12, .02, 0xbff4ff, 0x3a8cff, true, 1, 2); }
     botTag(B); }
-  botBullets(dt); hfxTick(dt); }
+  botBullets(dt); }
 // the name tag: its name + an HP bar, red = hostile to her, cyan = her side; hidden by walls (depth-tested: no wallhack)
 function botTag(B) { if (!B.tag) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; B.cv = cv;
     B.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, toneMapped: false, depthWrite: false })); B.tag.scale.set(1.2, .3, 1); B.tag.renderOrder = 70; scene.add(B.tag); }

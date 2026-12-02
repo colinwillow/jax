@@ -326,8 +326,8 @@ const hpSegs = []; for (let i = 0; i < HP.max; i++) { const d = document.createE
 document.body.appendChild(hpEl);
 const hpVeil = document.createElement('div'); hpVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:19;background:radial-gradient(ellipse at center, rgba(255,0,40,0) 45%, rgba(255,0,40,.55) 100%);opacity:0;transition:opacity .25s';
 document.body.appendChild(hpVeil);
-function hpDraw(flash) { const P = player, low = P.hp <= HP.max * .3;
-  hpSegs.forEach((d, i) => { d.style.background = i < P.hp ? (flash ? '#ffffff' : low ? '#ff4a5a' : '#5dff9a') : 'rgba(20,20,30,.55)'; }); }
+function hpDraw(flash) { const P = player, low = P.hp <= HP.max * .3, mid = P.hp <= HP.max * .6; /* (12b) green -> AMBER -> red */
+  hpSegs.forEach((d, i) => { d.style.background = i < P.hp ? (flash ? '#ffffff' : low ? '#ff4a5a' : mid ? '#ffb43a' : '#5dff9a') : 'rgba(20,20,30,.55)'; }); }
 function hpHeal(n = HP.max) { const P = player; P.hp = Math.min(HP.max, (P.hp ?? HP.max) + n); hpDraw(); }
 // THE SHIELD (build 172, his: "the blinking is dumb -- a pulse where you get hit, like a small shield"): a fresnel energy shell round her,
 // invisible until a hit: then it FLASHES with a ripple spreading from the side the blow came from (the knock-back points away from it), sparks

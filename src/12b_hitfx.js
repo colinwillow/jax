@@ -51,7 +51,7 @@ function hfxNum(ref, at, dmg, killed) { let N = HFX.list.find(n => n.ref === ref
   const v = N.dmg, txt = v >= 10 || Math.abs(v - Math.round(v)) < .05 ? String(Math.round(v)) : v.toFixed(1); N.el.textContent = txt;
   N.el.style.color = killed ? '#ffd34a' : v >= 3 ? '#ffe08a' : '#ffffff'; N.el.style.fontSize = (killed ? 24 : Math.min(22, 14 + v * 1.5)) + 'px'; }
 const _hfxS = { x: 0, y: 0 };
-function hfxTick(dt) {
+function hfxTick(dt) { try { pfbTick(dt); } catch (e) { BOT.err = 'pfb ' + e.message; } /* her side (below) */
   const M = HFX.mk; if (M.t > 0) { M.t -= dt; const u = Math.max(0, M.t / M.d), s = (M.kill ? 1.45 : 1) * (1 + .35 * u);
     hfxMark.style.opacity = Math.min(1, u * 2.2); hfxMark.style.transform = `translate(${M.x}px,${M.y}px) scale(${s})`;
     if (hfxMark._k !== M.kill) { hfxMark._k = M.kill; for (const b of hfxMark.children) b.style.background = M.kill ? '#ff3a4a' : '#fff'; } } else if (hfxMark.style.opacity !== '0') hfxMark.style.opacity = 0;
@@ -66,6 +66,60 @@ function hfxFlinch(B, dt) { const fx = B.flX || 0, fz = B.flZ || 0; if (Math.abs
 // ---- the heroes' materials take 09's EHIT term (the mesh flash on bots + puppets: their clones share these materials) -- once each, as they load
 function hfxPatch() { for (const id in RECS) { const R = RECS[id]; if (R._hfx) continue; R._hfx = 1; R.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) ehitPatch(m); }); } }
 setInterval(hfxPatch, 1000);
+
+// ---------------------------------------------------------------- HER SIDE (his: "It needs to be OBVIOUS that you're getting shot: she needs to make NOISES, and the screen...
+// I kept thinking the game reset; I was actually dying without noticing. After you die there should be a reset that says READY... GO.")
+// Watched, not hooked: every new hit on her (P.hitN -- so a hit shows even in GOD mode, where it does no damage) and every drop of her HP.
+//  * A HIT: a hurt GRUNT (5 recorded variants, one per .5 s at most), a red VIGNETTE pulse at the screen edges, a red ARC toward whoever hit her (a bot /
+//    player that says where it is -- P.hitFrom -- else the way the blow pushed her), a small camera shake, the HP bar SHAKES (green -> amber -> red).
+//  * LOW (25% or less): a HEARTBEAT, the picture drains of colour, the edges breathe red.
+//  * DOWN: a dramatic beat -- slow motion (~.45 s at .3x), a groan, the screen dims, a centred K.O. card.
+//  * BACK UP: READY... GO! (her voice + a sting); control returns on GO (P.readyT holds the sticks, 10 update).
+const PFB = { seen: null, hp: null, wasDown: false, voiceT: 0, beatT: 0, low: 0, pvx: 0, pvz: 0, arcs: [], cardT: 0, phase: '' };
+const pfbLayer = document.createElement('div'); pfbLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:18;overflow:hidden'; document.body.appendChild(pfbLayer);
+const pfbDesat = document.createElement('div'); pfbDesat.style.cssText = 'position:absolute;inset:0;background:#808080;mix-blend-mode:saturation;opacity:0'; pfbLayer.appendChild(pfbDesat);
+const pfbVig = document.createElement('div'); pfbVig.style.cssText = 'position:absolute;inset:0;background:radial-gradient(ellipse at center, rgba(255,0,30,0) 50%, rgba(255,10,40,.75) 100%);opacity:0'; pfbLayer.appendChild(pfbVig);
+const pfbDim = document.createElement('div'); pfbDim.style.cssText = 'position:absolute;inset:0;background:#05000a;opacity:0;transition:opacity .5s'; pfbLayer.appendChild(pfbDim);
+for (let i = 0; i < 3; i++) { const a = document.createElement('div'); a.style.cssText = 'position:absolute;left:50%;top:50%;width:min(62vw,62vh);height:min(62vw,62vh);border-radius:50%;border-top:7px solid rgba(255,40,60,.95);filter:drop-shadow(0 0 6px rgba(255,0,40,.9));opacity:0;will-change:transform,opacity';
+  pfbLayer.appendChild(a); PFB.arcs.push({ el: a, t: 0, ang: 0 }); }
+const pfbCard = document.createElement('div'); pfbCard.style.cssText = 'position:fixed;left:50%;top:42%;z-index:40;pointer-events:none;font:900 min(17vw,92px)/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;opacity:0;white-space:nowrap;will-change:transform,opacity';
+document.body.appendChild(pfbCard);
+function pfbCardShow(txt, col, glow) { pfbCard.textContent = txt; pfbCard.style.color = col; pfbCard.style.textShadow = `0 0 18px ${glow}, 0 0 4px #000, 0 3px 0 rgba(0,0,0,.6)`; PFB.cardT = 0; }
+function pfbTone(f0, f1, dur, vol, type = 'sine', at = 0) { const A = typeof AC !== 'undefined' && AC; if (!A) return; try { const t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + dur + .05); } catch (e) {} }
+function pfbHurt(P, dmg) { const now = performance.now();
+  if (now - PFB.voiceT > 500) { PFB.voiceT = now; sfxSet('vo_hurt', .75, .96, 1.06); }
+  PFB.vig = Math.min(1, .55 + dmg * .12); shake = Math.max(shake, .1 + Math.min(.15, dmg * .04));
+  try { hpEl.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 5px))' }, { transform: 'translateX(calc(-50% + 5px))' }, { transform: 'translateX(calc(-50% - 3px))' }, { transform: 'translateX(-50%)' }], { duration: 260 }); } catch (e) {}
+  // where it came from: the shooter (bots / players say), else against the push the blow gave her
+  let fx = 0, fz = 0; if (P.hitFrom && now - (P.hitFromT || 0) < 400) { fx = P.hitFrom.x - P.pos.x; fz = P.hitFrom.z - P.pos.z; }
+  else { fx = -(P.vel.x - PFB.pvx); fz = -(P.vel.z - PFB.pvz); if (Math.hypot(fx, fz) < 1) return; }
+  camera.getWorldDirection(_hfxV); const cf = Math.atan2(_hfxV.x, _hfxV.z), hf = Math.atan2(fx, fz), ang = -(hf - cf);   /* 0 = in front (the top of the screen) */
+  const A = PFB.arcs.reduce((a, b) => a.t < b.t ? a : b); A.t = 1; A.ang = ang; }
+function pfbDeath() { SLOW.t = .45; sfxSet('vo_down', .9, .97, 1.03); pfbTone(140, 45, .7, .3, 'sine'); pfbDim.style.opacity = .5; PFB.phase = 'ko'; pfbCardShow('K.O.', '#ffffff', 'rgba(255,30,60,.95)'); }
+function pfbRespawn(P) { pfbDim.style.opacity = 0; P.readyT = .85; PFB.phase = 'ready'; PFB.readyAt = performance.now(); pfbCardShow('READY...', '#bff8ff', 'rgba(40,220,255,.9)'); sfxSet('vo_ready', .95, 1, 1); }
+function pfbTick(dt) { const P = player, now = performance.now();
+  if (selecting) { if (PFB.phase) { PFB.phase = ''; pfbCard.style.opacity = 0; pfbDim.style.opacity = 0; } pfbVig.style.opacity = 0; pfbDesat.style.opacity = 0; PFB.seen = null; return; }
+  const n = P.hitN || 0; if (PFB.seen == null) PFB.seen = n; const hp = P.hp ?? HP.max;
+  if (n > PFB.seen && !P.down) pfbHurt(P, Math.max(0, (PFB.hp ?? hp) - hp)); PFB.seen = n;
+  const isDown = P.down > 0; if (isDown && !PFB.wasDown) pfbDeath(); if (!isDown && PFB.wasDown) pfbRespawn(P); PFB.wasDown = isDown;
+  PFB.hp = hp; PFB.pvx = P.vel.x; PFB.pvz = P.vel.z;
+  // READY... GO!
+  if (P.readyT > 0) { P.readyT -= dt; if (P.readyT <= 0 && PFB.phase === 'ready') { PFB.phase = 'go'; pfbCardShow('GO!', '#ffe14a', 'rgba(255,170,0,.95)'); sfxSet('vo_go', 1, 1, 1);
+      pfbTone(523, 523, .35, .14, 'square'); pfbTone(659, 659, .35, .12, 'square', .07); pfbTone(784, 784, .5, .12, 'square', .14); } }
+  if (PFB.phase) { PFB.cardT += dt; const u = PFB.cardT, life = PFB.phase === 'go' ? .7 : PFB.phase === 'ko' ? 99 : 9, inK = Math.min(1, u / .12);
+    const s = (PFB.phase === 'go' ? 1 + .6 * Math.max(0, .15 - u) * 6 : 1.35 - .35 * inK);
+    pfbCard.style.opacity = Math.min(inK, Math.max(0, (life - u) / .25)); pfbCard.style.transform = `translate(-50%,-50%) scale(${s})`;
+    if (PFB.phase === 'go' && u > life) { PFB.phase = ''; pfbCard.style.opacity = 0; } }
+  // the vignette pulse, the arcs, LOW health (heartbeat + the colour drains + the edges breathe)
+  const low = !isDown && hp > 0 && hp <= HP.max * .25; PFB.low = damp(PFB.low, low ? 1 : 0, 3, dt);
+  if (low) { PFB.beatT -= dt; if (PFB.beatT <= 0) { PFB.beatT = .82; pfbTone(70, 42, .16, .32); pfbTone(64, 40, .14, .22, 'sine', .2); PFB.vig = Math.max(PFB.vig || 0, .38); } }
+  PFB.vig = Math.max(0, (PFB.vig || 0) - dt * 2.2); pfbVig.style.opacity = Math.min(1, PFB.vig + PFB.low * (.18 + .1 * Math.sin(now / 130)) + (isDown ? .45 : 0));
+  pfbDesat.style.opacity = (PFB.low * .75).toFixed(3);
+  for (const A of PFB.arcs) { if (A.t <= 0) { if (A.el.style.opacity !== '0') A.el.style.opacity = 0; continue; } A.t = Math.max(0, A.t - dt * 1.3);
+    A.el.style.opacity = Math.min(1, A.t * 1.6); A.el.style.transform = `translate(-50%,-50%) rotate(${A.ang}rad) scale(${1 + (1 - A.t) * .08})`; } }
+
 // ---- THE PERF PANEL (last)
 { const row = document.querySelector('#perf .prow');
   if (row) for (const [k, key, name] of [['marker', 'jax.hitmark', 'HIT MARKER'], ['nums', 'jax.dmgnum', 'DMG NUMBERS']]) { const b = document.createElement('button'); const lbl = () => b.textContent = name + ' ' + (HFX[k] ? 'ON' : 'OFF'); lbl(); row.appendChild(b);
