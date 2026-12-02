@@ -204,7 +204,39 @@ const THEMES = {
 // Collision is final from the first frame (he is never near a chunk when it appears).
 // staggered (his, build 34: "so it doesn't look so uniform"): each STRUCTURE starts at its own moment, and every block gets its own
 // drop height, fall time, delay and tumble; still roughly bottom-up within a structure
-const APPEAR = { hMin: 7, hMax: 26, fMin: .35, fMax: 1.05, perCourse: .03, jitter: 1.1, perStruct: 1.4, spin: 5, props: .9 };
+const APPEAR = { hMin: 7, hMax: 26, fMin: .35, fMax: 1.05, perCourse: .03, jitter: 1.1, perStruct: 1.4, spin: 5, props: .9, street: .5 };
+// (build 489, his: "the street just comes out in one big sheet, it doesn't even fall down... it looks really cheesy... lay down a segment at a time"):
+// THE STREET LAYS ITSELF. While its chunk appears, each street mesh wears a per-chunk CLONE of its material (same shader program, so no new
+// compile) with a LAY front: a circle growing from the chunk corner nearest her at LAY.v m/s. Ahead of the front nothing is drawn; in the front's
+// LAY.band m the road / walks / kerbs / lamps drop the last LAY.drop m into place, so each street lays down along its length in a curved wave.
+// LAY.lag m behind it a second front DRAWS THE LINES: the neon edges, dashes and lips light up behind a bright pen-stroke head. The blocks rain
+// onto the laid streets (APPEAR.street s later). Done -> the shared materials go back: no extra draws, no extra samplers.
+const LAY = { v: 36, band: 3, drop: 2.4, lag: 12 };
+function layMat(m0, U) {
+  const m = m0.clone(), prev = m0.onBeforeCompile, k0 = m0.customProgramCacheKey ? m0.customProgramCacheKey() : m0.type;
+  const VD = 'uniform vec4 uLay; varying float vLay; varying float vLine;\n';
+  const VC = `{ vec4 lw = modelMatrix * vec4(transformed, 1.); float ld = distance(lw.xz, uLay.xy), a = clamp((uLay.z - ld) / ${LAY.band.toFixed(1)}, 0., 1.);
+    vLay = a; vLine = clamp((uLay.w - ld) / 1.5, 0., 1.); transformed.y += (1. - a) * (1. - a) * ${LAY.drop.toFixed(1)}; }\n`;
+  if (m0.isShaderMaterial) { m.uniforms = { ...m0.uniforms, uLay: U };
+    m.vertexShader = VD + m0.vertexShader.replace('void main() {', 'void main() { vec3 transformed = position;\n' + VC).replace(/vec4\(position, 1\.0?\)/g, 'vec4(transformed, 1.)');
+    m.fragmentShader = 'varying float vLay; varying float vLine;\n' + m0.fragmentShader.replace('void main() {', 'void main() { if (vLay < .02) discard;')
+      .replace(/gl_FragColor = vec4\(([^;]*)\);/, 'gl_FragColor = vec4($1); gl_FragColor.rgb *= vLine;'); return m; }
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uLay = U;
+    sh.vertexShader = VD + sh.vertexShader.replace('#include <project_vertex>', VC + '#include <project_vertex>');
+    sh.fragmentShader = 'varying float vLay; varying float vLine;\n' + sh.fragmentShader.replace('void main() {', 'void main() { if (vLay < .02) discard;')
+      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n  totalEmissiveRadiance *= vLine * (1. + (1. - vLine) * 4.);')   /* the lines draw on, a bright head */
+      .replace('#include <opaque_fragment>', m0.isMeshBasicMaterial ? 'outgoingLight *= vLine * (1. + (1. - vLine) * 3.);\n#include <opaque_fragment>' : '#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => k0 + '|lay1'; return m; }
+function layStreets(ch, T) {
+  const S = ch.decor.filter(m => m.userData.street); if (!S.length) return true;
+  if (!ch.lay) { const cs = CH.size, P = player.pos; let ox = 0, oz = 0, bd = 1e9;   // the corner nearest her: the streets run out from there
+      for (const a of [-.5, .5]) for (const b of [-.5, .5]) { const x = (ch.cx + a) * cs, z = (ch.cz + b) * cs, d = Math.hypot(x - P.x, z - P.z); if (d < bd) { bd = d; ox = x; oz = z; } }
+    ch.lay = { U: { value: new THREE.Vector4(ox, oz, 0, -LAY.lag) }, end: (Math.hypot(cs, cs) + LAY.lag + LAY.band) / LAY.v + .2, on: true };
+    for (const m of S) { m.userData.mat0 = m.material; m.material = layMat(m.material, ch.lay.U); } }
+  const L = ch.lay; if (!L.on) return true;
+  const R = T * LAY.v; L.U.value.z = R; L.U.value.w = R - LAY.lag;
+  if (T < L.end) return false;
+  for (const m of S) { if (m.userData.mat0) { m.material.dispose(); m.material = m.userData.mat0; m.userData.mat0 = null; } } L.on = false; return true; }
 const appearing = [];
 const hash01 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
 function appearStep(ch, dt) {
@@ -213,7 +245,7 @@ function appearStep(ch, dt) {
   for (const K of ch.keys) {
     const c = cells.get(K); if (!c) continue;
     const r1 = hash01(K % 100003), r2 = hash01((K % 99991) + 7.3), r3 = hash01((K % 99989) + 19.1), rs = hash01(c.sid * 3.7 + .5);
-    const delay = rs * APPEAR.perStruct + c.j * APPEAR.perCourse + r1 * APPEAR.jitter;
+    const delay = APPEAR.street + rs * APPEAR.perStruct + c.j * APPEAR.perCourse + r1 * APPEAR.jitter;   /* (build 489) after the streets start laying */
     const fall = APPEAR.fMin + r2 * (APPEAR.fMax - APPEAR.fMin), h = APPEAR.hMin + r3 * (APPEAR.hMax - APPEAR.hMin);
     const { u, off } = fallOf(delay, fall, h);
     const sp = (1 - u) * APPEAR.spin * (r1 - .5), sc = .3 + .7 * u;
@@ -225,7 +257,8 @@ function appearStep(ch, dt) {
   ch.statics.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps + hash01(i + 3.1) * 1.2, .5 + hash01(i + 9.7) * .5, 12 + hash01(i) * 10).off; });
   ch.barrels.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.pos.y; b.pos.y = b.y0 + fallOf(tProps + .3 + hash01(i + 5.5) * 1.4, .4 + hash01(i + 2.2) * .5, 10 + hash01(i + 8) * 12).off; });
   for (const J of ch.pickups) { J.m.visible = fallOf(tProps + 1.6).u >= 1 && J.taken < 0; }
-  for (const m of ch.decor) m.scale.setScalar(Math.max(.001, clamp(T / .6, 0, 1)));
+  for (const m of ch.decor) if (!m.userData.street) m.scale.setScalar(Math.max(.001, clamp(T / .6, 0, 1)));
+  if (!layStreets(ch, T)) done = false;
   cellsDirty();
   return done;
 }

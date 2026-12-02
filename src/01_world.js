@@ -125,7 +125,7 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gpaintSet(!GPAINT.on); }); row.appendChild(b);
   const v = document.createElement('button'); gvarSet.lbl = () => v.textContent = 'GROUND VARIETY ' + (GVAR.on ? 'ON' : 'OFF'); gvarSet.lbl();
   v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gvarSet(!GVAR.on); }); row.appendChild(v);
-  const lb = document.createElement('button'), ll = () => lb.textContent = 'GROUND MIPS ' + (GU.uGLod.value ? 'LOD' : 'GRAD'); ll();   /* (build 487) A/B: the old textureGrad path */
+  const lb = document.createElement('button'), ll = () => lb.textContent = 'GROUND MIPS ' + (GU.uGLod.value ? 'LOD' : 'GRAD'); ll();   /* (build 489) A/B: the old textureGrad path */
   lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GU.uGLod.value = GU.uGLod.value ? 0 : 1; ll(); }); row.appendChild(lb); }, 0);
 function gvarSet(on) { GVAR.on = on; GU.uGV.value = on ? 1 : 0; try { localStorage.setItem('jax.gvar', on ? '1' : '0'); } catch (e) {} if (gvarSet.lbl) gvarSet.lbl(); if (typeof gscatSync === 'function') gscatSync(); }
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -256,7 +256,7 @@ const gritFS = (qx, qy, lanes) => `
   float aWear = 0., aOil = 0., aCrk = 0.;
   { vec2 q = vec2(${qx}, ${qy}); vec3 c = diffuseColor.rgb;
     c *= .82 + .34 * (aN(q * vec2(.15, .05)) * .6 + aN(q * .4 + 3.) * .4);
-    float g1 = aH(floor(q * 22.)), g2 = aH(floor(q * 9.) + 7.), gf = fwidth(q.x) + fwidth(q.y), k1 = 1. - smoothstep(.02, .045, gf), k2 = 1. - smoothstep(.05, .11, gf);   /* (build 487) the grain fades once a stone is smaller than a pixel -- it aliased into speckle + moire */
+    float g1 = aH(floor(q * 22.)), g2 = aH(floor(q * 9.) + 7.), gf = fwidth(q.x) + fwidth(q.y), k1 = 1. - smoothstep(.02, .045, gf), k2 = 1. - smoothstep(.05, .11, gf);   /* (build 489) the grain fades once a stone is smaller than a pixel -- it aliased into speckle + moire */
     c *= 1. + (step(.93, g1) * .5 + (g1 - .5) * .14) * k1 - step(.9, g2) * .2 * k2;
     ${lanes ? `float lw = ${lanes}, lx = mod(q.x, lw) - lw * .5; aWear = smoothstep(.42, .14, abs(abs(lx) - .8)); c *= 1. - aWear * .16;` : 'float lx = 9.;'}
     vec2 pz = vec2(2.4, 5.), pc = floor(q / pz); if (aH(pc + 13.) < .12) { vec2 pq = q - (pc + .5) * pz, hs = vec2(.5 + aH(pc + 1.) * .6, .9 + aH(pc + 2.) * 1.3);
@@ -420,7 +420,7 @@ function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz
     hwStatic(ch, x0 - H, y0 + Hh - .5, z0 - H, x0 + H, y0 + Hh, z0 + H);
     for (const s2 of [-1, 1]) hwStatic(ch, x0 - H, y0 + Hh - .5, z0 + s2 * H - (s2 > 0 ? .25 : 0), x0 + H, y0 + Hh + .9 + SW.h, z0 + s2 * H + (s2 < 0 ? .25 : 0)); }
   let piece = ''; if (arms.N || arms.S || arms.E || arms.W) { piece = kitNode(acc, x0, z0, arms); n++; }
-  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { scene.add(m); CUR.decor.push(m); } return piece || n; }
+  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { m.userData.street = 1; scene.add(m); CUR.decor.push(m); } /* (build 489) a street LAYS ITSELF in (02_mega layStreets) */ return piece || n; }
 for (const S of STREETS) streetBuild(S);
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
