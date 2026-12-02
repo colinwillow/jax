@@ -212,7 +212,11 @@ function update(dt) {
   // (build 404, his: "if you press and HOLD the jump, she should do that thing where her JETS come out of her FEET ... she floats down"): the jump
   // HELD in the air -- the same holds the jetpack reads (a touch press begun in the air held past JETHOLD, Space, the pad's A held) -- is the same
   // hang when there is no jetpack fuel to burn (with fuel the held jump is still the jetpack); it shares the shooting hang's budget
-  const holdJ = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
+  /* (build 594, his: "when you hold, it should do the dip it did, where the jet feet kick in AFTER the flip has concluded"): a held jump first FINISHES the
+     double-jump flip (forward, at HCATCH.finRate), and only then do the boots catch her -- the small dip is back; the hold = the double jump on touch stays */
+  const holdReq = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3));
+  if (holdReq && P.aflip) { flipFinish(); if (P.aflip && P.aflip.finish) P.aflip.finish = Math.max(P.aflip.finish, HCATCH.finRate); }
+  const holdJ = holdReq && !P.aflip && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
   { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || !!P.mel || holdJ) /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
@@ -224,7 +228,7 @@ function update(dt) {
        cut, and once it would turn to a fall her vertical speed is held at 0 for HOVER.hold s (then the slow sink); the physics never waits for the flip, which
        plays out on top (flipFinish) */
     P.hoverHoldT = P.grounded ? 0 : holdJ && want ? (P.hoverHoldT || 0) + (P.vel.y <= 0 ? dt : 0) : P.hoverHoldT || 0;
-    if (holdJ && want && P.vel.y < 0 && P.hoverHoldT < HOVER.hold) P.vel.y = 0; }
+    if (HCATCH.hold === 'LEVEL' && holdJ && want && P.vel.y < 0 && P.hoverHoldT < HOVER.hold) P.vel.y = 0; } /* (build 594) HOVER HOLD: LEVEL / SINK */
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
   const jetOn = (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
@@ -252,7 +256,10 @@ function update(dt) {
     const k = clamp(((P.lastVy || 0) - HARD.at) / (HARD.big - HARD.at), 0, 1);
     gravFx(() => { /* (build 235) her local frame -> the world */
     for (let q = 0; q < 8 + k * 10; q++) { const a = q / (8 + k * 10) * 6.283; puff(P.pos.clone().setY(P.pos.y + .1), new THREE.Vector3(Math.sin(a) * rand(2.5, 5) * (.6 + k), rand(.2, .8), Math.cos(a) * rand(2.5, 5) * (.6 + k)), rand(.45, .75), .2, .7 + k * .5, 0xcfc4b0, 0x8a8174, false, .55, 3); }
-    shake = Math.max(shake, .12 + k * .3); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) groundFx(P.pos, 'land', k); });
+    /* (build 594, his: "when you jump and fall to the ground, the camera JOLTS at the ground ... right as you're about to hit the ground"): EVERY landing faster than
+       HARD.at (11 m/s) shook the camera -- a plain jump lands at ~13.5 m/s (shake .18), a double at ~19 (shake .3): a random jolt on every touchdown. Now the
+       shake is only for a BIG drop (6 m+ above the floor, P.dropPeak), and subtle; the dust + thud stay */
+    if ((P.dropPeak || 0) >= CAMDROP.high) shake = Math.max(shake, .05 + k * .12); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); if (k > .5) groundFx(P.pos, 'land', k); });
   }
   if (!P.grounded) P.lastVy = P.vel.y;
   gravSnapCheck(P, snapY0, snapV0, dt); // (build 285, his: "jump off a ledge, it goes, then SNAPS to the ground") a drop faster than her fall: logged with what she was doing
@@ -448,8 +455,8 @@ function update(dt) {
      the sim and is worse -- she visibly speeds down the screen over the last 7 m. Small jumps never use the drop camera (unchanged) */
   const dropK = P.bigDrop ? P.dropEase : 0;
   camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.pos.y + (P.visDy || 0) + CAM.look, 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt));
+  if (P.bigDrop) camLook.y = Math.min(camLook.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* (build 594) a big drop's trail cap lives IN the damped look point now -- capping only the output (camL) let it spring back up the frame she landed */
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
-  if (P.bigDrop) camL.y = Math.min(camL.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* a big drop: never trails her by more than CAMDROP.lag (relaxed near the ground) */
   P.camDrop = damp(P.camDrop || 0, dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
   if (!selecting) camL.y += P.camRaise || 0; /* (build 503) the SAFE FRAME: lifted when her head nears the top (below, after lookAt) */
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
