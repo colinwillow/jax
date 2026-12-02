@@ -434,7 +434,10 @@ function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
 // like a jetpack"): the catch is instant again (delay 0, no waiting on the flip -- the flip plays out on top), and a held jump now LIFTS her: the boot
 // jets push her up HCATCH.lift m over HCATCH.liftT s (from the top of the rise, or at once when falling), then the LEVEL hold, then the slow sink;
 // one lift per press, HCATCH.liftN per airtime. djHold: how long a touch held in the air waits (thumb still) before it is the double jump.
-const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08, either: true, otherWait: .1, again: true };
+/* (build 630, his: "tap = jump; tap again = double jump; press and HOLD -- after the single jump OR after the double -- = the JET FEET, end of story"): the
+   hold no longer spends the double jump first (583's hold-double is HOLD AFTER 1ST JUMP: DOUBLE JUMP on the panel, off). A press in the air held past
+   tapMax with the thumb still = the boots; shorter = a tap (the double jump on release). The double jump hands the boots a fresh puff (10_update) */
+const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08, holdDJ: false, tapMax: .15, either: true, otherWait: .1, again: true };
 /* (build 626) HCATCH.either: a hold on EITHER stick lights the boots (the other thumb waits otherWait s longer, still); HCATCH.again: a NEW press after the
    boots died out (SUBTLE spent) gives the slow fall again (no lift: the lift count still holds) -- never "nothing happens". Both perf switches (PLAYER & MOVES) */
 try { HCATCH.dbg = localStorage.getItem('jax.hdbg') === '1'; if (localStorage.getItem('jax.heither') === '0') HCATCH.either = false; if (localStorage.getItem('jax.hagain') === '0') HCATCH.again = false; } catch (e) {}
@@ -446,7 +449,7 @@ try { HCATCH.dbg = localStorage.getItem('jax.hdbg') === '1'; if (localStorage.ge
 const BOOTJ = { mode: 'SUBTLE', SUBTLE: { lift: .5, T: .25, N: 1, hold: .25, fall: 2.5, sinkT: .8 }, STRONG: { lift: 1.2, T: .4, N: 2, hold: .6, fall: 1.6, sinkT: 1e9 } };
 try { if (localStorage.getItem('jax.bootj') === 'STRONG') BOOTJ.mode = 'STRONG'; const s = parseFloat(localStorage.getItem('jax.hliftS')); if (s >= 0 && s <= 2.5) BOOTJ.SUBTLE.lift = s; } catch (e) {}
 const bj = () => BOOTJ[BOOTJ.mode];
-try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; } catch (e) {}
+try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; if (localStorage.getItem('jax.holddj') === '1') HCATCH.holdDJ = true; } catch (e) {}
 try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) BOOTJ.STRONG.lift = c; } catch (e) {}
 function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
   row.innerHTML = '<span style="flex:1;font-size:10px">' + label + '</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
@@ -461,6 +464,8 @@ setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; tr
   perfStep('HOVER LIFT', () => bj().lift, x => { bj().lift = x; try { localStorage.setItem(BOOTJ.mode === 'SUBTLE' ? 'jax.hliftS' : 'jax.hlift', x); } catch (e) {} }, .1, 0, 2.5, x => x.toFixed(1) + ' m');
   for (const [k, key, lb] of [['dbg', 'jax.hdbg', 'HOVER DEBUG (on-screen readout) '], ['either', 'jax.heither', 'HOLD JUMP: EITHER STICK '], ['again', 'jax.hagain', 'HOLD AGAIN AFTER THE BOOTS DIE: SLOW FALL ']]) { const b = document.createElement('button'), l = () => b.textContent = lb + (HCATCH[k] ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH[k] = !HCATCH[k]; try { localStorage.setItem(key, HCATCH[k] ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'HOLD AFTER 1ST JUMP: ' + (HCATCH.holdDJ ? 'DOUBLE JUMP, then the jet feet (583)' : 'JET FEET'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH.holdDJ = !HCATCH.holdDJ; try { localStorage.setItem('jax.holddj', HCATCH.holdDJ ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   perfStep('HOVER CATCH DELAY', () => HCATCH.delay, x => { HCATCH.delay = x; try { localStorage.setItem('jax.hcatch0', x); } catch (e) {} }, .02, 0, .2, x => Math.round(x * 1000) + ' ms'); }, 0);
 // HOVER LIFT (build 601): called each frame from the hover block (10) with holdJ (the jump held in the air) and want (the boots on). A fresh hold arms a
 // lift (HCATCH.liftN per airtime); it fires once her rise has slowed under half the lift speed -- at once if she is falling -- and floors her vertical speed

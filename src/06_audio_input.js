@@ -368,8 +368,8 @@ const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance
    with the thumb still; a stick held since before the jump (steering) never does, and a real stick move / flick lets go */
 function padHold(p, other) { if (!p || p.id === null || !(p.t0 > player.jumpAt - 120) || player.grounded) return false; /* (626) a press that began up to 120 ms before the jump was PROCESSED counts (the tap jumps on release; the update that lifts her runs a frame later -- a quick second press began 'on the ground' and was dead) */
   if (p.holdOK) return p.trav < .8;
-  const w = (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.djHold) : HCATCH.delay) + (other ? HCATCH.otherWait : 0); /* the other thumb (usually the steering one) must sit still a little longer: a thumb landing to steer is not a hold */
-  const ok = !p.pend && p.trav < (other ? .3 : .4) && performance.now() - p.t0 > w * 1000; if (ok) p.holdOK = true; return ok; }
+  const w = (player.jumps < 2 && JET.fuel <= 0 ? Math.max(HCATCH.delay, HCATCH.holdDJ ? HCATCH.djHold : HCATCH.tapMax) : HCATCH.delay) + (other ? HCATCH.otherWait : 0); /* the other thumb (usually the steering one) must sit still a little longer: a thumb landing to steer is not a hold */
+  const ok = !p.pend && p.trav < (other ? .3 : .4) && performance.now() - p.t0 > w * 1000; if (ok) { p.holdOK = true; if (!HCATCH.holdDJ) p.djDone = true; /* (build 630) a HOLD is the jet feet, so letting go is never a jump */ } return ok; }
 const hoverPad = () => { const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
 const hoverHeldNow = () => !!hoverPad();
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
@@ -516,7 +516,7 @@ function readInput() {
   const rl = Math.hypot(pads.R.x, pads.R.y);
   const now = performance.now();
   { const p = hoverPad(); /* (build 626: either stick) (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
-    if (p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
+    if (HCATCH.holdDJ && p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
