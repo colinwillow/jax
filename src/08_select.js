@@ -22,7 +22,17 @@ function selGo() { // into the world (PLAY STORY, and every online path once it 
 }
 document.body.classList.add('selecting');
 loadChar(CHARS[selIdx]).then(() => {
-  selShow(selIdx); warmAll(); { const L = document.getElementById('load'); window.LOADDONE = true; setTimeout(() => { L.classList.add('out'); setTimeout(() => L.remove(), 500); }, 350); }
+  selShow(selIdx); warmAll(); { const L = document.getElementById('load'); window.LOADDONE = true; const go = () => { L.classList.add('out'); setTimeout(() => L.remove(), 500); };
+    /* (build 754, his: "when it's done loading there's a START button -- that way you can cue the music on that click; right now on the main screen you click and it doesn't make a noise"):
+       the loaded screen waits for a tap on TAP TO START (the tap unlocks audio + starts the music, then fades into the title). Perf DEBUG: LOAD SCREEN START: TAP / AUTO (jax.loadtap); automation (webdriver) skips it */
+    let tap = true; try { tap = localStorage.getItem('jax.loadtap') !== '0'; } catch (e) {} if (navigator.webdriver) tap = false;
+    if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
+      const b = document.createElement('button'); b.id = 'lstart'; b.textContent = 'TAP TO START'; L.appendChild(b);
+      const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 67.6%; transform: translate(-50%, -50%); padding: 14px 34px; border-radius: 30px; cursor: pointer;
+        font: 900 20px/1 system-ui, sans-serif; letter-spacing: .16em; color: #fff; background: rgba(14,6,30,.72); border: 2px solid #ff3ad0; box-shadow: 0 0 18px rgba(255,58,208,.55), inset 0 0 12px rgba(54,244,255,.25);
+        text-shadow: 0 0 8px #36f4ff; animation: lstartP 1.6s ease-in-out infinite; touch-action: manipulation; } @keyframes lstartP { 50% { box-shadow: 0 0 30px rgba(255,58,208,.9), inset 0 0 16px rgba(54,244,255,.45); } }`;
+      document.head.appendChild(st);
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSet('ui', .6, 1.05, 1.15); } catch (er) {} b.style.pointerEvents = 'none'; go(); }, { once: true }); }, 350); }
   for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
 }, err => { document.getElementById('lmsg').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
@@ -816,6 +826,8 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
     #hudpill::after { content: ''; position: absolute; inset: -12px; } /* a finger-sized hit area round the small dot */
     body.hudclean:not(.selecting) #hudpill { display: block; }`; document.head.appendChild(st);
   const b = HUDC.btn = document.createElement('button'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hudCleanSet(!HUDC.on); }); perfRow('DEBUG', b);
+  { const t = document.createElement('button'); const on = () => { try { return localStorage.getItem('jax.loadtap') !== '0'; } catch (e) { return true; } }; const lbl = () => t.textContent = 'LOAD SCREEN START: ' + (on() ? 'TAP' : 'AUTO'); lbl();
+    t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.loadtap', on() ? '0' : '1'); } catch (er) {} lbl(); }); perfRow('DEBUG', t); } /* (build 754) */
   hudCleanSet(HUDC.on); }
 
 // ---------------------------------------------------------------- SKIN PICKER (build 722, 07 skinApply): a small ◀ SKIN NAME ▶ row just above the hero's name, only for a hero
