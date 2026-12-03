@@ -211,6 +211,58 @@ for (const k in PWD) { BLOOK.core[k] = blAdd(new THREE.Color(PWD[k].c).lerp(new 
 BLOOK.fire = blAdd(COMBO.blue, 2, .7); BLOOK.fireIn = blAdd(0xbfe4ff, 2, .9); BLOOK.tip = new THREE.OctahedronGeometry(.045, 0); BLOOK.tipM = blAdd(0xffb040, 2.6, 1);
 BLOOK.core.explosive = blAdd(0xffd090, 2.6, 1);
 KL.warp = new THREE.Vector4(.5, .5, 0, 0);
+// ---- PISTOL TYPES (his: "a few variations of the pistol, which could then become dual pistols ... this game feels like it should have more plasma
+// bullets, lasers, ray guns ... plasma pistol, railgun pistol, laser pistol, whatever -- with different sounds and bullet styles"). PTYPE.k = the base
+// pistol's type (the duals use the same): CLASSIC (today) / PLASMA (slower shaped glowing bolts, a wobble + short trail, a splashy fizz) / LASER
+// (instant thin beam ~60 ms, fast, a hot dot + sparks) / RAIL (slow, charged, a straight line that PIERCES enemies + blocks, a lingering spiral, big kick) /
+// RAY (a wavy retro ray + rings, short range). Hitscan types zero the spawned bullet and trace the line through bulletHit themselves. All FX pooled
+// (PTYPE.pool beams, the shared ring pool). Sounds: sfxGun(type, 'fire' | 'hit') when the sound worker's sets exist, else today's gunshot.
+// Perf panel: PISTOL TYPE. Debug: JAX.loot.PTYPE.
+const PTYPE = { k: 'classic', keys: ['classic', 'plasma', 'laser', 'rail', 'ray'], pool: [],
+  D: { classic: null,
+    plasma: { cd: .2, dmg: 1.4, speed: .55, col: 0xff3ad0, core: 0xffd0f4 },
+    laser: { cd: .07, dmg: .45, range: 42, life: .06, w: .018, col: 0xff4ae0 },
+    rail: { cd: .75, dmg: 4, range: 48, pierce: 6, life: .55, w: .05, col: 0xd04aff, shake: .3 },
+    ray: { cd: .11, dmg: .6, range: 15, life: .1, w: .03, col: 0x7affd8 } } };
+try { const v = localStorage.getItem('jax.ptype'); if (PTYPE.keys.includes(v)) PTYPE.k = v; } catch (e) {}
+{ const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, .5); /* a beam: z 0..1, scaled to its length */
+  const helix = []; for (let i = 0; i <= 240; i++) { const u = i / 240, a = u * 6.283 * 14; helix.push(new THREE.Vector3(Math.cos(a), Math.sin(a), u)); }
+  const wave = []; for (let i = 0; i <= 160; i++) { const u = i / 160; wave.push(new THREE.Vector3(Math.sin(u * 6.283 * 9), 0, u)); }
+  PTYPE.geo = { beam: unit, helix: new THREE.BufferGeometry().setFromPoints(helix), wave: new THREE.BufferGeometry().setFromPoints(wave), bolt: new THREE.OctahedronGeometry(1, 0) };
+  const mk = (geo, line) => { const mat = (line ? new THREE.LineBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+      : new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); const m = line ? new THREE.Line(geo, mat) : new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t: 0, T: 1, kind: line ? 'line' : 'mesh' }; };
+  for (let i = 0; i < 14; i++) PTYPE.pool.push(mk(unit, false)); for (let i = 0; i < 8; i++) PTYPE.pool.push(Object.assign(mk(PTYPE.geo.helix, true), { g: 'helix' })); for (let i = 0; i < 10; i++) PTYPE.pool.push(Object.assign(mk(PTYPE.geo.wave, true), { g: 'wave' }));
+  PTYPE.boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(PTYPE.D.plasma.core).multiplyScalar(2.4), toneMapped: false }); PTYPE.boltTr = blAdd(PTYPE.D.plasma.col, 2, .75); }
+function ptBeam(kind, a, b, w, col, T, k = 1, roll = 0) { const S = PTYPE.pool.find(s => !s.m.visible && (kind === 'beam' ? s.kind === 'mesh' : s.g === kind)); if (!S) return null;
+  const L = a.distanceTo(b); S.m.position.copy(a); S.m.lookAt(b); S.m.rotateZ(roll); S.m.scale.set(w, w, Math.max(.01, L)); S.m.material.color.set(col).multiplyScalar(2.2 * k); S.m.material.opacity = 1; S.m.visible = true; S.t = 0; S.T = T; S.k = k; return S; }
+function ptypeTick(dt) { for (const S of PTYPE.pool) { if (!S.m.visible) continue; S.t += dt; const u = S.t / S.T; if (u >= 1) { S.m.visible = false; continue; } S.m.material.opacity = Math.pow(1 - u, S.g === 'helix' ? 1.4 : .8);
+    if (S.g === 'helix') { S.m.scale.x *= 1 + dt * 1.6; S.m.scale.y = S.m.scale.x; S.m.rotateZ(dt * 3); } else if (S.g === 'wave') S.m.rotateZ(dt * 25); }
+  for (const U of bullets) if (U.pt === 'plasma' && U.m.visible) { U.age2 = (U.age2 || 0) + dt; U.m.rotation.z += dt * 18; const s = 1 + .18 * Math.sin(U.age2 * 40); U.m.scale.x = U.m.scale.y = U.bs * s; } }
+function ptSnd(k, what) { if (typeof sfxGun === 'function') { try { sfxGun(k, what); return true; } catch (e) {} } return false; }
+// a hitscan line: steps through bulletHit, impact FX at each hit; pierce = enemies / blocks it passes through before it stops
+function ptTrace(from, dir, R, dmg, pierce, onHit) { const p = from.clone(), st = dir.clone().multiplyScalar(.2); let n = Math.ceil(R / .2), left = pierce;
+  for (let s = 0; s < n; s++) { p.add(st); const h = bulletHit(p, dir, dmg); if (!h) continue; impactFx(p.clone(), dir, h); onHit(p.clone(), h);
+    if (left > 0 && h !== 'ground' && h !== 'stone') { left--; p.addScaledVector(dir, .8); s += 4; continue; } return p; }
+  return p; }
+function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D || (GN !== GUNS.pistol && GN !== GUNS.dual)) return false;
+  U.pt = k; player.fireCd = D.cd * (GN === GUNS.dual ? .75 : 1) * (PW.on.rapid ? PW.rapidK : 1); const dmg = D.dmg * (PW.on.power ? PW.dmgK : 1);
+  if (k === 'plasma') { U.v.multiplyScalar(D.speed); U.dmg = dmg; U.life = (U.life || PISTOL.life) / D.speed * .9; U.m.geometry = PTYPE.geo.bolt; U.m.material = PTYPE.boltMat; U.bs = .045; U.m.scale.set(U.bs, U.bs, .2);
+    for (const c of [...U.m.children]) U.m.remove(c); const t = new THREE.Mesh(BLOOK.trail, PTYPE.boltTr); t.scale.set(.035 / (.06 * U.bs), .035 / (.06 * U.bs), 2.6); U.m.add(t); return true; } /* a ~3.5 cm x 0.5 m wake, in the bolt's own (tiny) scale */
+  U.v.set(0, 0, 0); U.life = -1; U.m.visible = false; /* hitscan: the trace does the work */
+  const col = new THREE.Color(D.col), hits = [];
+  const end = ptTrace(from, dir, D.range, dmg, k === 'rail' ? D.pierce : 0, (p, h) => { hits.push(p); ptSnd(k, 'hit');
+    if (k === 'laser') { spark(p, new THREE.Vector3(0, 0, 0), .12, .32, 8, [2.6, 2.4, 2.6], { drag: 1 }); for (let q = 0; q < 5; q++) spark(p, dir.clone().multiplyScalar(-2).add(new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(.15, .3), rand(.06, .1), 8 + q % 4, [2.4, .5, 2], { drag: 2, rise: -6 }); }
+    else if (k === 'rail') { ringFx(p, { kind: 'impact', r: .55, tint: [1.4, .7, 1.8] }); for (let q = 0; q < 8; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)), rand(.2, .35), rand(.08, .14), 8 + q % 4, [1.6, .5, 2.4], { drag: 3 }); }
+    else if (k === 'ray') { ringFx(p, { kind: 'impact', r: .4, tint: [.6, 1.6, 1.3] }); for (let q = 0; q < 4; q++) spark(p, new THREE.Vector3(rand(-2, 2), rand(0, 2.5), rand(-2, 2)), rand(.2, .3), rand(.08, .12), q % 4, [.5, 2.2, 1.7], { drag: 2 }); } });
+  if (k === 'laser') { ptBeam('beam', from, end, D.w, col, D.life, 1.2); ptBeam('beam', from, end, D.w * .4, 0xffffff, D.life, 1); }
+  else if (k === 'rail') { ptBeam('beam', from, end, D.w, col, D.life * .5, 1.3); ptBeam('beam', from, end, D.w * .35, 0xffffff, D.life * .4, 1); ptBeam('helix', from, end, .07, col, D.life * 1.6, .9, rand(0, 6.28));
+    shake = Math.max(shake, D.shake); player.recoil = Math.max(player.recoil || 0, 1.4); ringFx(from.clone().addScaledVector(dir, .25), { kind: 'impact', r: .35, normal: dir, tint: [1.3, .6, 1.8] }); }
+  else if (k === 'ray') { const L = from.distanceTo(end); for (const r of [0, Math.PI / 2]) ptBeam('wave', from, end, .07, col, D.life, 1, r); ptBeam('beam', from, end, D.w * .5, 0xd8fff4, D.life * .8, .8);
+    for (let q = 1; q <= 3; q++) ringFx(from.clone().addScaledVector(dir, Math.min(L, 1.2) * q / 3 + .2), { kind: 'impact', r: .18 + q * .06, T: .16, normal: dir, tint: [.5, 1.6, 1.3] }); }
+  return true; }
+function ptypeHit(U, dir, hit) { if (U.pt !== 'plasma') return; ptSnd('plasma', 'hit'); const p = U.m.position;
+  ringFx(p, { kind: 'impact', r: .5, tint: [1.8, .5, 1.6] }); for (let q = 0; q < 9; q++) spark(p, dir.clone().multiplyScalar(-2.5).add(new THREE.Vector3(rand(-3, 3), rand(0, 3.5), rand(-3, 3))), rand(.2, .4), rand(.08, .16), 8 + q % 4, q % 3 ? [2.4, .45, 2] : [2.6, 2.4, 2.6], { drag: 2.5, rise: -5 });
+  puff(p.clone(), new THREE.Vector3(rand(-.3, .3), rand(.6, 1.2), rand(-.3, .3)), .45, .12, .35, 0x6a4a70, 0x2a2030, false, .4, 2); /* the fizz */ }
 function pwBullet(U, GN) { const on = PW.on, ks = Object.keys(on), lv = comboLv(); if (!ks.length && lv < 1) return;
   U.pw = 1; U.col = ks.length ? PWD[ks[0]].c : COMBO.blue;
   if (on.power) { U.dmg *= PW.dmgK; U.m.scale.set(2.4, 2.4, 1.3); } if (on.fast) { U.v.multiplyScalar(PW.fastK); U.m.scale.z *= 1.9; }
@@ -335,7 +387,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -702,6 +754,8 @@ function gunCatchArm() { /* (10, after the swap flourish) the catch pose: an IK 
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
+  if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'PISTOL TYPE: ' + PTYPE.k.toUpperCase(); lb(); /* (pistol types) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PTYPE.k = PTYPE.keys[(PTYPE.keys.indexOf(PTYPE.k) + 1) % PTYPE.keys.length]; try { localStorage.setItem('jax.ptype', PTYPE.k); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); lootToast(PTYPE.k.toUpperCase() + ' PISTOL', 0xff3ad0); }); row.insertBefore(b, row.firstChild); }
   if (row) { const t = document.createElement('button'); t.textContent = 'LOOT TEST (a ring of crates)';
     t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!selecting) lootRing(); }); row.insertBefore(t, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'LOADOUT: ' + (LOAD.mode === 'two' ? 'TWO' : 'ALL'); lb();
@@ -717,5 +771,5 @@ setTimeout(() => {
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB,
+  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
