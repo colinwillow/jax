@@ -151,8 +151,8 @@ function update(dt) {
   // 'slam') is compressed so its blow lands on the predicted touchdown, then plays its follow-through on the ground
   if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) {
     const h = Math.max(.3, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)), tf = (-SLAM.v + Math.sqrt(SLAM.v * SLAM.v + 2 * GRAV * h)) / GRAV;
-    P.slam = { t: 0, T: SLAM.hang + tf, h }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the air slam: a light effort */ } }
-  if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); }
+    P.slam = { t: 0, T: SLAM.hang + tf, h, y0: P.pos.y }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the air slam: a light effort */ } }
+  if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); slamCarve(P, dt); } /* (build 675) SLAM BREAKS BLOCKS: the column under her breaks (09) */
   P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
   if (input.fist && !selecting && weapon() === 'none' && model && !P.kd && P.rollT <= 0 && P.slideT <= 0 && !(P.mel && !P.mel.sm)) smashGo(null, aimNow); /* (build 474) UNARMED: the trigger = the SMASH chain (06 input.fist) */
@@ -251,7 +251,7 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || (P.pos.y < .12 && !voxDeep())) { P.grounded = true; } }
-  if (P.grounded && P.slam) { const sh = P.slam.h; P.slam = false; slamImpact(P.pos.clone(), sh); /* (build 238) from her frame: slamImpact digs along her down */
+  if (P.grounded && P.slam) { const sh = Math.max(P.slam.h, (P.slam.y0 ?? P.pos.y) - P.pos.y); P.slam = false; slamCarveEnd(); /* (build 675) the real drop (a crush-down through a building counts it all) */ slamImpact(P.pos.clone(), sh); /* (build 238) from her frame: slamImpact digs along her down */
     if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
   else if (P.grounded && !wasGrounded && !P.kd && (((P.dropPeak || 0) >= HLAND.h && (P.lastVy || 0) < HLAND.vMin) || (P.lastVy || 0) < HLAND.v)) hlStart(P, clamp(((P.dropPeak || 0) - HLAND.h) / (HLAND.hiH - HLAND.h), 0, 1)); /* (build 438) a BIG drop: the superhero impact (07b) -- not the fall roll */

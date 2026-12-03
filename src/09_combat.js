@@ -108,6 +108,36 @@ const SLAM = { lowH: 2.5, highH: 16, v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: 
 // It scales the reach, the crater, the damage, the shake, the sound, and the PLASMA: a low ground ripple of glowing plasma running out in
 // two waves, a burst column, sparks, rock chunks and a flash -- the 2-D ring is gone. `SLAMFX` holds the colours (a future custom-slam slot).
 const SLAMFX = { core: 0xe0fbff, edge: 0x30d8ff, hot: 0xff5ad8, dust: [0xcfc4b0, 0x8a8174] };
+// SLAM BREAKS BLOCKS (build 675, his: "then you could go through the top of the building and just literally crush all the way down to the bottom of the
+// building"): while the air slam drives her down, the column under her (her body width: SLB.w offsets each way, from her knees to the step ahead along
+// her fall, which grows with her speed) breaks every frame, so she never lands on a block -- she crushes down until the ground / a STATIC floor / the
+// street, then the slam lands with its height measured from where she started (a 20 m smash-down = the full earth-shattering slam). Per block: 1 debris
+// piece (2 now and then: the debris caps hold -- 03 MAXDEB ring, Rapier's cap), the material crunch (throttled), a plasma kick + dust round her
+// every SLB.kick s, the 'tn' online sync, markHit (regrowth waits). What the shaft leaves unsupported falls: ONE collapse() flood on landing (a
+// flood per frame over a whole building cost up to ~15 ms; a shaft leaves nothing above her unsupported until she lands). SLAM BREAKS BLOCKS ON / OFF on the perf panel, remembered (jax.slamblk). Not in her local gravity.
+const SLB = { on: true, w: [-.3, 0, .3], kick: .1, sids: new Set(), colT: 0, kickT: 0, n: 0, ms: 0, msMax: 0, deb: 0 };
+try { if (localStorage.getItem('jax.slamblk') === '0') SLB.on = false; } catch (e) {}
+function slamCarve(P, dt) {
+  if (!SLB.on || GF.local || !P.slam || P.slam.t < SLAM.hang || P.vel.y > -1) return;
+  const t0 = performance.now(), x = P.pos.x, z = P.pos.z, yTop = P.pos.y + .45, yBot = P.pos.y + P.vel.y * dt * 1.5 - .35, gone = [], hit = new Set(); let mat = null, n = 0;
+  for (let y = yTop; y >= yBot; y -= CELL * .7) for (const sx of SLB.w) for (const sz of SLB.w) {
+    const ci = Math.floor((x + sx) / CELL), cj = Math.floor(y / CELL), ck = Math.floor((z + sz) / CELL); if (cj < 0) continue;
+    const cl = cells.get(key(ci, cj, ck)); if (!cl) continue;
+    const cx = (ci + .5) * CELL, cy = (cj + .5) * CELL, cz = (ck + .5) * CELL;
+    for (let q = Math.random() < .3 ? 2 : 1; q > 0; q--) { spawnDebris(cx, cy, cz, (cx - x) * rand(4, 8) + rand(-1.5, 1.5), rand(1.5, 5), (cz - z) * rand(4, 8) + rand(-1.5, 1.5), cl.color, CELL * rand(.35, .65), rand(1.5, 3), 10, cl.fam); SLB.deb++; }
+    if (!mat) mat = cellSurf(cl); lootCell(cl, cx, cy, cz); hit.add(cl.sid); SLB.sids.add(cl.sid); gone.push(ci, cj, ck); removeCell(cl); n++; }
+  { const R = typeof propAt === 'function' && propAt(_sP.set(x, P.pos.y - .2, z), .2); if (R && R.alive) { smashProp(R, new THREE.Vector3(0, -1, 0)); n++; } }
+  if (typeof voxCarve === 'function' && typeof VOX !== 'undefined' && VOX && VOX.on && voxCarve(_sP.set(x, P.pos.y - .4, z), .7, new THREE.Vector3(0, -1, 0), 16)) n++;
+  if (n) { SLB.n += n; markHit(hit); cellsDirty(); if (gone.length && typeof netTunnel === 'function') netTunnel(gone);
+    if (SLSND.on) sfxImpact(mat === 'metal' ? 'metal' : mat === 'wood' ? 'wood' : 'stone', n >= 6); else sfxSet('crash', .5, .9, 1.1); /* (06 throttles it) */
+    shake = Math.max(shake, .25); SLB.kickT -= dt;
+    if (SLB.kickT <= 0) { SLB.kickT = SLB.kick; if (typeof warpBlast === 'function') { WARP.slide = true; warpBlast(_sP.set(x, P.pos.y - .3, z), 1.3, .5, 'plasma', '', 1); WARP.slide = false; }
+      for (let q = 0; q < 6; q++) { const a = rand(0, 6.283); puff(_sP.set(x, P.pos.y, z), new THREE.Vector3(Math.sin(a) * rand(2, 4), rand(0, 1.5), Math.cos(a) * rand(2, 4)), rand(.4, .7), .25, .9, SLAMFX.dust[0], SLAMFX.dust[1], false, .55, 3); } } }
+  const ms = performance.now() - t0; SLB.ms += ms; SLB.msMax = Math.max(SLB.msMax, ms); }
+function slamCarveEnd() { const t0 = performance.now(); if (SLB.sids.size) { collapse(new Set(SLB.sids)); SLB.sids.clear(); } SLB.colT = 0; SLB.endMs = performance.now() - t0; }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); row.appendChild(b);
+  const lbl = () => b.textContent = 'SLAM BREAKS BLOCKS ' + (SLB.on ? 'ON (crush down through buildings)' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLB.on = !SLB.on; try { localStorage.setItem('jax.slamblk', SLB.on ? '1' : '0'); } catch (er) {} lbl(); }); }, 0);
 function slamImpact(p, h = 1) {
   const pl = GF.local ? p.clone() : null; if (pl) gfW(p, p); // (build 238) called from her local frame: the crater digs along HER down (pl), everything else at the world point p
   const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
@@ -1846,6 +1876,6 @@ function headHeading(dt) { const P = player, rc = RECS[charId]; if (!rc || !rc.s
     const d = clamp(P.aimWant * AIMUP.head - hp, 0, .7) * k; if (d > .01) { _stQ.setFromAxisAngle(_stU.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)), d); stabRot(rc.neckB, _stQ); } }
   if (AIMLIM.on) neckLimit(rc, 1); }
 /* (build 617, debug) a solid test wall of painted blocks for the slide tunnel: SLIDEDBG.wall(x, z, dx, dz, depth, halfWidth, rows) -- the face starts 2 m along (dx, dz) */
-window.SLIDEDBG = { SLT, MSB, SMAS: () => SMAS, smash: h => { player.smHnext = h; return smashGo(null, false); }, wall(x, z, dx, dz, depth = 6, hw = 3, rows = 6) { const sid = nextSid++, i0 = Math.floor(x / CELL), k0 = Math.floor(z / CELL);
+window.SLIDEDBG = { SLT, MSB, SLB, W: () => ({ cells, collapse, removeCell, key, structs }), live: () => debris.reduce((a, d) => a + (d ? 1 : 0), 0) + (RPH.on ? RPH.bodies.length : 0), SMAS: () => SMAS, smash: h => { player.smHnext = h; return smashGo(null, false); }, wall(x, z, dx, dz, depth = 6, hw = 3, rows = 6) { const sid = nextSid++, i0 = Math.floor(x / CELL), k0 = Math.floor(z / CELL);
   for (let s = 4; s < 4 + depth; s++) for (let t = -hw; t <= hw; t++) for (let j = 0; j < rows; j++) { const i = i0 + dx * s + dz * t, k = k0 + dz * s + dx * t; if (!cells.has(key(i, j, k))) addCell(i, j, k, FAMCOL.pj0, sid, 'pj0'); }
   cellsDirty(); return sid; } };
