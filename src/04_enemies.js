@@ -342,15 +342,22 @@ const HUDCH = { core: [.293, .188, .801, .752] };
 const HUDART = { cur: (() => { try { return localStorage.getItem('jax.hudart') || 'v3'; } catch (e) { return 'v3'; } })(), sets: {
   v3: { ar: 1763 / 830, win: { health: [.2087, .1783, .9421, .3301], power: [.2836, .5783, .7419, .6687], volts: [.2201, .847, .5179, .9145] },
     back: { health: [[21.16, 17.59], [94.44, 17.59], [89.96, 33.25], [20.7, 33.25]], power: [[31.08, 57.59], [74.42, 57.59], [72.09, 67.11], [28.19, 67.11]], volts: [[23.82, 84.46], [52.01, 84.46], [50.31, 91.69], [21.84, 91.69]] }, ring: [19, 15, 77, 20] },
+  /* (778) HIS TOP HUD (images/reference/hud -> images/ui/hud_top_open / _closed, cropped to the art): the whole top bar as ONE frame -- health / POWER /
+     VOLTS + MENU, and the minimap window (open) or the MENU + MAP buttons (closed). Windows measured from his alpha (the open health slot is a see-through
+     hole, so it gets a backing); the closed slots are painted opaque. Chosen by 11b_map's THUD, not by the HUD ART switch. */
+  t4o: { src: './images/ui/hud_top_open.webp', ar: 1200 / 387, win: { health: [.1477, .1727, .5639, .2818], power: [.2392, .3964, .5381, .4945], volts: [.2157, .5964, .5410, .6927] },
+    back: { health: [[14.8, 17.3], [56.4, 17.3], [53.6, 28.2], [14.8, 28.2]], power: [[0, 0], [0, 0], [0, 0]], volts: [[0, 0], [0, 0], [0, 0]] }, ring: [12, 14, 48, 17] },
+  t4c: { src: './images/ui/hud_top_closed.webp', ar: 1200 / 308, win: { health: [.1869, .164, .6309, .352], power: [.27, .486, .5924, .614], volts: [.25, .754, .595, .882] },
+    back: { health: [[0, 0], [0, 0], [0, 0]], power: [[0, 0], [0, 0], [0, 0]], volts: [[0, 0], [0, 0], [0, 0]] }, ring: [16, 13, 48, 23] },
   v2: { ar: 1743 / 857, win: { health: [.2083, .1925, .9048, .3151], power: [.3356, .5659, .7229, .6464], volts: [.257, .8285, .5118, .895] },
     back: { health: [[22.2, 19], [93.1, 19], [88.9, 31.8], [20.8, 31.8]], power: [[34.5, 56.3], [73.8, 56.3], [71.6, 64.9], [32, 64.9]], volts: [[26.2, 82.6], [52.4, 82.6], [50.5, 89.8], [24.2, 89.8]] }, ring: [19, 16, 76, 18] } } };
-if (!HUDART.sets[HUDART.cur]) HUDART.cur = 'v3';
+if (!HUDART.sets[HUDART.cur] || HUDART.sets[HUDART.cur].src) HUDART.cur = 'v3';
 const HUDWIN2 = HUDART.sets[HUDART.cur].win;
 const hudStack = document.createElement('div'); hudStack.id = 'hudstack'; const hudStackImg = document.createElement('img'); hudStackImg.alt = '';
 // (build 507, his: "tint those outlines so they fit the game aesthetic a little more"): pre-tinted copies of his stack (tools/hud_art.py: only the pink
 // frame metal is recoloured; the windows and cyan lights stay) -- ORIGINAL / VIOLET (default) / CYAN / STEEL, perf panel LOOK > HUD TINT (jax.hudtint)
 const HUDTINT = { opts: ['violet', 'cyan', 'steel', 'original'], cur: (() => { try { return localStorage.getItem('jax.hudtint') || 'violet'; } catch (e) { return 'violet'; } })() };
-function hudTintSrc() { if (HUDART.cur === 'v3') return './images/ui/hud_stack_v3.webp?v=' + BUILD; /* (511) v3 as he painted it: HUD TINT is for v2 only */ return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
+function hudTintSrc() { { const A = HUDART.sets[HUDART.cur]; if (A && A.src) return A.src + '?v=' + BUILD; } if (HUDART.cur === 'v3') return './images/ui/hud_stack_v3.webp?v=' + BUILD; /* (511) v3 as he painted it: HUD TINT is for v2 only */ return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
 hudStackImg.src = hudTintSrc(); hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
 // (build 500, his: "this should have a transparent background, you shouldn't have to be removing the middle ... it looks horrible"): his art's windows are
 // see-through, and he designs it on BLACK -- in the game the live world showed through them, hollow. Each window now gets a near-black backing (shaped to its

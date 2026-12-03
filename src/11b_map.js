@@ -22,7 +22,7 @@ function mapEl() { if (MAP.el) return MAP.el; const c = MAP.el = document.create
   c.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 4px);top:calc(env(safe-area-inset-top) + 4px);z-index:6;pointer-events:auto;touch-action:none;display:none;transform-origin:100% 0;transition:transform .15s ease-out,opacity .15s';
   /* (BIG MAP) a TAP still folds it (564); a LONG PRESS (MAP.lpMs) opens the big map; so does the small expand button on its top edge */
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.lpF = 0; clearTimeout(MAP.lpT); MAP.lpT = setTimeout(() => { MAP.lpF = 1; bigOpen(); }, MAP.lpMs); });
-  c.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); clearTimeout(MAP.lpT); if (!MAP.lpF) mapMini(true); MAP.lpF = 0; });
+  c.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); clearTimeout(MAP.lpT); if (!MAP.lpF) { if (typeof THUD !== 'undefined' && THUD.on) bigOpen(); else mapMini(true); } MAP.lpF = 0; }); /* (778) in his top HUD a tap on the map opens it big (his expand button folds it) */
   c.addEventListener('pointercancel', () => { clearTimeout(MAP.lpT); }); /* (564, his: "tap the map to minimize it into a little pill") */
   document.body.appendChild(c); MAP.cx = c.getContext('2d');
   // (568) HIS OUTLINE ART hook: images/ui/map_frame.webp (when he sends it) laid over the quarter map at the canvas's size; absent = just the drawn rim
@@ -34,8 +34,9 @@ const mapPill = document.createElement('div'); mapPill.id = 'mappill'; mapPill.i
 mapPill.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 6px);z-index:6;width:44px;height:30px;border-radius:15px;display:none;align-items:center;justify-content:center;background:rgba(6,14,20,.62);border:1px solid rgba(90,255,224,.45);touch-action:none;transition:transform .15s';
 mapPill.lastChild.style.cssText = 'position:absolute;right:5px;top:4px;width:6px;height:6px;border-radius:3px;background:#ffd27a;opacity:0;transition:opacity .4s';
 document.body.appendChild(mapPill); mapPill.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapMini(false); });
-function mapMini(on) { MAP.mini = on; try { localStorage.setItem('jax.mapmini', on ? '1' : '0'); } catch (e) {} const c = MAP.el; if (c) { if (!on) c.style.visibility = 'visible'; requestAnimationFrame(() => { c.style.transform = on ? 'scale(.25)' : 'scale(1)'; c.style.opacity = on ? '0' : '1'; }); clearTimeout(MAP.vT); if (on) MAP.vT = setTimeout(() => { if (MAP.mini) c.style.visibility = 'hidden'; }, 170); } /* folded: fully hidden (no invisible tap target in the corner) */ mapSize(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
-function mapSize() { if (!MAP.el) return; MAP.size = matchMedia('(pointer: fine) and (min-width: 900px)').matches ? 200 : (MAP.shape === 'quarter' ? 150 : 128); const c = MAP.el, d = MAP.dpr = Math.min(2, window.devicePixelRatio || 1), s = MAP.size, hq = MAP.shape === 'quarter' ? Math.round(s * MAP.fr.ar) : s; MAP.h = hq;
+function mapMini(on) { if (typeof THUD !== 'undefined' && THUD.on) { thudMap(!on); return; } /* (778) in his top HUD a fold = the CLOSED state */ MAP.mini = on; try { localStorage.setItem('jax.mapmini', on ? '1' : '0'); } catch (e) {} const c = MAP.el; if (c) { if (!on) c.style.visibility = 'visible'; requestAnimationFrame(() => { c.style.transform = on ? 'scale(.25)' : 'scale(1)'; c.style.opacity = on ? '0' : '1'; }); clearTimeout(MAP.vT); if (on) MAP.vT = setTimeout(() => { if (MAP.mini) c.style.visibility = 'hidden'; }, 170); } /* folded: fully hidden (no invisible tap target in the corner) */ mapSize(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
+function mapSize() { if (!MAP.el) return; MAP.size = MAP.rect ? MAP.rect.w : matchMedia('(pointer: fine) and (min-width: 900px)').matches ? 200 : (MAP.shape === 'quarter' ? 150 : 128); const c = MAP.el, d = MAP.dpr = Math.min(2, window.devicePixelRatio || 1), s = MAP.size, hq = MAP.rect ? MAP.rect.h : MAP.shape === 'quarter' ? Math.round(s * MAP.fr.ar) : s; MAP.h = hq;
+  if (MAP.rect) { c.width = Math.round(s * d); c.height = Math.round(hq * d); c.style.width = s + 'px'; c.style.height = hq + 'px'; return; } /* (778) inside his top HUD's map window (THUD) */
   if (MAP.frame) { MAP.frame.style.width = s + 'px'; MAP.frame.style.height = hq + 'px'; }
   const R = document.documentElement.style, m = MAP.mini; R.setProperty('--mapw', (m ? 56 : s + 10) + 'px'); R.setProperty('--maph', (m ? 40 : hq + 8) + 'px'); document.body.classList.toggle('mapq', MAP.shape === 'quarter' && !m); c.width = Math.round(s * d); c.height = Math.round(hq * d); c.style.width = s + 'px'; c.style.height = hq + 'px'; }
 function mapPlace() {} /* (564) fixed in the corner by CSS; MENU / FPS / the weapon row make room for it (--mapw / --maph) */
@@ -61,6 +62,7 @@ function mapReveal() { let n = 0; for (const [k, ch] of chunks) { if (MAP.tiles.
 function mapPing(p, col) { if (!p || !MAP.on) return; if (MAP.mini) { const d = mapPill.lastChild; d.style.background = col || MAP.col.ping; d.style.opacity = '1'; clearTimeout(MAP.pT); MAP.pT = setTimeout(() => d.style.opacity = '0', 700); } if (MAP.pings.length > 40) MAP.pings.shift(); MAP.pings.push({ x: p.x, z: p.z, t: performance.now(), col: col || MAP.col.ping }); }
 function mapPeerCol(id) { if (NET.match && NET.match.teams) return netTeamCol(id); return MAP.col.ffa; }
 function mapStep(dt) { const show = MAP.on && model && !selecting; const c = MAP.el || (show ? mapEl() : null); if (!c) return;
+  if (typeof THUD !== 'undefined' && THUD.on) { /* (778) his top HUD places + shows it (thudApply); closed = hidden; a hidden HUD (selecting) = hidden */ const want = show && THUD.open ? 'block' : 'none'; if (c.style.display !== want) c.style.setProperty('display', want, 'important'); if (want === 'none') return; }
   const pw = show && MAP.mini ? 'flex' : 'none'; if (mapPill.style.display !== pw) mapPill.style.display = pw;
   if (!show) { if (c.style.display !== 'none') c.style.display = 'none'; return; }
   if (c.style.display === 'none') { c.style.display = 'block'; mapSize(); if (MAP.mini) { c.style.transform = 'scale(.25)'; c.style.opacity = '0'; c.style.visibility = 'hidden'; } }
@@ -100,14 +102,14 @@ function mapMarks(g, sx, sy, Cx, Cy, Rp, sc) {
     const r = 4.2 * sc; g.fillStyle = col; g.fillRect(bx - r, by - r, 2 * r, 2 * r); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeRect(bx - r, by - r, 2 * r, 2 * r);
     g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(bx - r * .35, by - r * .35, r * .7, r * .7); }
   if (typeof mapWpMark === 'function') mapWpMark(g, X, Y, Cx, Cy, Rp, sc); }
-function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.shape === 'quarter', H = MAP.h || S, FM = Q && MAP.maskOK, Rp = Q ? S * .44 : S / 2, Cx = Q ? S * (FM ? MAP.fr.cx : .58) : S / 2, Cy = Q ? H * (FM ? MAP.fr.cy : .42) : S / 2, k = (Rp - 3) / MAP.R, P = player.pos, cY = Math.cos(camYaw), sY = Math.sin(camYaw);
+function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, RC = !!MAP.rect, Q = MAP.shape === 'quarter' && !RC, H = MAP.h || S, FM = Q && MAP.maskOK, Rp = Q ? S * .44 : RC ? Math.min(S, H) * .62 : S / 2, Cx = Q ? S * (FM ? MAP.fr.cx : .58) : S / 2, Cy = Q ? H * (FM ? MAP.fr.cy : .42) : RC ? H * .55 : S / 2, k = (Rp - 3) / MAP.R, P = player.pos, cY = Math.cos(camYaw), sY = Math.sin(camYaw);
   // world (x, z) -> screen: forward (camF) up, camR right
   const a = -cY * k, b = -sY * k, cc = sY * k, dd = -cY * k, e = Cx - (a * P.x + cc * P.z), f = Cy - (b * P.x + dd * P.z);
   const sx = (x, z) => a * x + cc * z + e, sy = (x, z) => b * x + dd * z + f;
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, H);
   const shape = () => { g.beginPath(); if (Q) { const r = MAP.qr, r2 = MAP.qr2, R = S - 1, dl = r2 / R; // (568) the two arc ends rounded too (MAP.qr2)
     g.moveTo(1 + r2, 1); g.lineTo(S - r, 1); g.arcTo(S - 1, 1, S - 1, r, r - 1); g.lineTo(S - 1, S - 1 - r2);
-    g.quadraticCurveTo(S - 1, S - 1, S - R * Math.sin(dl), R * Math.cos(dl)); g.arc(S, 0, R, Math.PI / 2 + dl, Math.PI - dl); g.quadraticCurveTo(1, 1, 1 + r2, 1); g.closePath(); } else g.arc(Rp, Rp, Rp - 1, 0, 6.2832); };
+    g.quadraticCurveTo(S - 1, S - 1, S - R * Math.sin(dl), R * Math.cos(dl)); g.arc(S, 0, R, Math.PI / 2 + dl, Math.PI - dl); g.quadraticCurveTo(1, 1, 1 + r2, 1); g.closePath(); } else if (RC) g.rect(0, 0, S, H); else g.arc(Rp, Rp, Rp - 1, 0, 6.2832); };
   g.save(); if (FM) { g.beginPath(); g.rect(0, 0, S, H); } else shape(); g.fillStyle = MAP.col.bg; g.fill(); g.clip();
   // the revealed world, in world units
   g.setTransform(a * d, b * d, cc * d, dd * d, e * d, f * d); const cs = CH.size, reach = MAP.R * 1.5 + cs, rd = GRID.road, wk = GRID.road + GRID.side * 2;
@@ -130,7 +132,7 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, Q = MAP.sha
   { const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), ux = a * fx + cc * fz, uy = b * fx + dd * fz, L = Math.hypot(ux, uy) || 1, X = ux / L, Y = uy / L;
     g.beginPath(); g.moveTo(Cx + X * 6, Cy + Y * 6); g.lineTo(Cx - X * 4 - Y * 4, Cy - Y * 4 + X * 4); g.lineTo(Cx - X * 2, Cy - Y * 2); g.lineTo(Cx - X * 4 + Y * 4, Cy - Y * 4 - X * 4); g.closePath();
     g.fillStyle = NET.on && NET.match && NET.match.teams ? netTeamCol(NET.myId) : MAP.col.me; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke(); }
-  g.restore(); if (FM) { g.globalCompositeOperation = 'destination-in'; g.drawImage(MAP.mask, 0, 0, S, H); g.globalCompositeOperation = 'source-over'; } /* his frame's opening */ else { shape(); g.lineWidth = 1.2; g.strokeStyle = MAP.col.rim; g.stroke(); } }
+  g.restore(); if (FM) { g.globalCompositeOperation = 'destination-in'; g.drawImage(MAP.mask, 0, 0, S, H); g.globalCompositeOperation = 'source-over'; } /* his frame's opening */ else if (!RC) { shape(); g.lineWidth = 1.2; g.strokeStyle = MAP.col.rim; g.stroke(); } }
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'MAP SHAPE ' + MAP.shape.toUpperCase() + ' (tap = switch)'; lbl(); // (564)
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.shape = MAP.shape === 'quarter' ? 'round' : 'quarter'; try { localStorage.setItem('jax.mapshape', MAP.shape); } catch (er) {} if (MAP.el) mapSize(); lbl(); }); perfRow('ONLINE', b); }
 
@@ -279,3 +281,39 @@ function mapXPlace() { const now = performance.now(); if (now - (MAP.xT || 0) < 
   b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BEACON.on = !BEACON.on; try { localStorage.setItem('jax.beacons', BEACON.on ? '1' : '0'); } catch (er) {} lb3(); });
   perfRow('ONLINE', b); perfRow('ONLINE', b2); perfRow('ONLINE', b3); }
 if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON, mapBaseScan, BIG, bigOpen, bigClose, wpSet, WPH });
+
+// ---------------------------------------------------------------- (778) HIS TOP HUD (his art: images/reference/hud; runtime copies images/ui/hud_top_*)
+// The whole top bar is ONE frame, anchored top-left (safe area), ~94 vw on a portrait phone: health / POWER / VOLTS live in its slots (the 04 hudStack
+// with art set t4o / t4c), MENU is a transparent hit area over his MENU, and the map is either OPEN (the live minimap in his map window, his expand
+// button = close) or CLOSED (his MENU + MAP buttons; MAP = open). The state is remembered (jax.thudmap, default OPEN); a long press on the map still opens
+// the big map. No CSS filter / shadow (iOS repaint): his art carries its glow. Perf DEBUG: TOP HUD NEW / OLD (jax.tophud) for the A/B.
+const THUD = { on: (() => { try { return localStorage.getItem('jax.tophud') !== 'old'; } catch (e) { return true; } })(), open: (() => { try { return localStorage.getItem('jax.thudmap') !== '0'; } catch (e) { return true; } })(),
+  map: [.6096, .0891, .9707, .9145], hit: { t4o: { menu: [.116, .747, .418, .993], tog: [.623, .084, .699, .307] }, t4c: { menu: [.646, .258, .8465, .858], tog: [.859, .308, .977, .728] } }, els: {} };
+function thudHit(name, fn) { const b = document.createElement('div'); b.className = 'thudhit'; b.style.cssText = 'position:absolute;z-index:3;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(e); }); THUD.els[name] = b; return b; }
+function thudPlace(el, r) { Object.assign(el.style, { left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: (r[2] - r[0]) * 100 + '%', height: (r[3] - r[1]) * 100 + '%' }); }
+function thudMap(open) { THUD.open = !!open; try { localStorage.setItem('jax.thudmap', open ? '1' : '0'); } catch (e) {} thudApply(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
+function thudApply() { const on = THUD.on, R = document.documentElement.style; document.body.classList.toggle('thud', on);
+  for (const n in THUD.els) THUD.els[n].style.display = on ? '' : 'none';
+  if (!on) { try { HUDART.cur = (() => { try { return localStorage.getItem('jax.hudart') || 'v3'; } catch (e) { return 'v3'; } })(); if (!HUDART.sets[HUDART.cur] || HUDART.sets[HUDART.cur].src) HUDART.cur = 'v3'; hudArtApply(); } catch (e) {}
+    R.removeProperty('--stackw'); R.removeProperty('--hudvf'); hudStackImg.style.zIndex = ''; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = ''; if (MAP.rect) { MAP.rect = null; const c = MAP.el; if (c) { c.style.cssText = THUD.cssMap0 || c.style.cssText; document.body.appendChild(c); mapSize(); } } try { voltsVal.style.color = '#fff'; } catch (e) {} return; }
+  const k = THUD.open ? 't4o' : 't4c'; HUDART.cur = k; hudArtApply(); try { HPILL.st.stack = 0; hpillTick(true); } catch (e) {}
+  R.setProperty('--stackw', 'min(94vw, 470px, 95vh)'); /* phone portrait ~94 vw; landscape ~a third of the height */
+  hudStackImg.style.zIndex = '1'; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = '2'; /* his closed slots are painted opaque: the values ride on top of the frame */ R.setProperty('--hudvf', 'calc(var(--stackw) * .042)'); try { voltsVal.style.color = '#ffd84a'; } catch (e) {}
+  if (THUD.els.menu.parentNode !== hudStack) for (const n in THUD.els) hudStack.appendChild(THUD.els[n]);
+  thudPlace(THUD.els.menu, THUD.hit[k].menu); thudPlace(THUD.els.tog, THUD.hit[k].tog);
+  const c = mapEl(); if (THUD.cssMap0 === undefined) THUD.cssMap0 = c.style.cssText;
+  if (THUD.open) { const W = hudStack.getBoundingClientRect().width || 360, A = HUDART.sets.t4o, m = THUD.map; MAP.rect = { w: Math.max(40, Math.round(W * (m[2] - m[0]))), h: Math.max(30, Math.round(W / A.ar * (m[3] - m[1]))) };
+    if (c.parentNode !== hudStack) hudStack.insertBefore(c, hudStackImg);
+    c.style.cssText = 'position:absolute;z-index:0;pointer-events:auto;touch-action:none;display:block;visibility:visible;opacity:1;transform:none;transition:none;'
+      + `left:${m[0] * 100}%;top:${m[1] * 100}%;clip-path:polygon(0 30%,13% 0,100% 0,100% 90%,93% 100%,30% 100%,0 55%)`;
+    for (const p of ['top', 'right', 'left']) c.style.setProperty(p, p === 'right' ? 'auto' : c.style.getPropertyValue(p), 'important');
+    MAP.mini = false; mapSize(); }
+  else { c.style.setProperty('display', 'none', 'important'); }
+  R.setProperty('--mapw', '10px'); R.setProperty('--maph', 'calc(var(--stackw) * ' + (1 / HUDART.sets[k].ar).toFixed(4) + ' + 6px)'); }
+thudHit('menu', () => { const m = document.getElementById('menu'); if (m) m.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); });
+thudHit('tog', () => thudMap(!THUD.open));
+setTimeout(() => { thudApply(); addEventListener('resize', () => { if (THUD.on) setTimeout(thudApply, 60); });
+  const b = document.createElement('button'), lbl = () => b.textContent = 'TOP HUD: ' + (THUD.on ? 'NEW' : 'OLD'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); THUD.on = !THUD.on; try { localStorage.setItem('jax.tophud', THUD.on ? 'new' : 'old'); } catch (er) {} thudApply(); lbl(); });
+  try { perfRow('DEBUG', b); } catch (e) {} if (window.JAX) window.JAX.THUD = THUD; }, 0);

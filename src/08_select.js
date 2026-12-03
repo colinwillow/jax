@@ -730,7 +730,7 @@ const stackPill = hpillMake('stackpill', '<svg viewBox="0 0 24 24"><path d="M12 
 stackPill.style.left = 'calc(env(safe-area-inset-left) + 8px)'; stackPill.style.top = 'calc(env(safe-area-inset-top) + 8px)';
 hudStackImg.style.pointerEvents = 'auto'; hudStack.style.pointerEvents = 'auto'; hudStack.style.touchAction = 'none';
 hudStack.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); stackFold(true); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} });
-function stackFold(on) { HPILL.st.stack = on ? 1 : 0; hpillSave(); hpillTick(true); }
+function stackFold(on) { if (on && typeof THUD !== 'undefined' && THUD.on) return; /* (778) his top HUD doesn't fold: its taps are its buttons */ HPILL.st.stack = on ? 1 : 0; hpillSave(); hpillTick(true); }
 // the RAIL: a fold tab on it + a pill showing the held weapon
 const railTab = document.createElement('div'); railTab.id = 'railfold'; railTab.textContent = '–'; document.getElementById('wswap').appendChild(railTab);
 railTab.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HPILL.st.rail = 1; hpillSave(); hpillTick(true); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} }, true);
