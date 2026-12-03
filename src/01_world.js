@@ -1001,7 +1001,7 @@ function updateChunks() {
   }
   if (best) genChunk(best[0], best[1]);
 }
-function unloadChunk(ch) {
+function unloadChunk(ch) { try { gbUnload(ch); } catch (e) {} /* GUN BEACONS (05k) */
   for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); }
   REMOVED.length = 0; // (an unloaded chunk is not a collapse)
   for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }

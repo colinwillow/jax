@@ -23,6 +23,7 @@
 05e_cubezone
 05f_centipede
 05g_loot
+05k_beacon
 05h_puzzle
 05m_bike
 06_audio_input

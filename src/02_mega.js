@@ -317,6 +317,7 @@ function genChunk(cx, cz) {
   if (T.mega ? R() < .8 : R() < .35) { const [a, c] = slots[(n + 5) % 16]; skyRoute(x0 + S0 + a * SP, z0 + S0 + c * SP, R); } // (build 165) a SKY ROUTE of jet platforms
   recording = false; CUR = null;
   hiveChunk(ch); /* (build 553) a HIVE SECTOR, its own seeded roll (05d) */
+  try { gunBeaconChunk(ch); } catch (e) { (window.__gbq = window.__gbq || []).push(ch); } /* GUN BEACONS: its own seeded roll (05k); a chunk made before 05k has run is queued */
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
   cellsDirty();
 }
