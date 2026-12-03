@@ -139,7 +139,7 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   if (!S.air) { let n = 0; for (const O of golems) { if (O === G || !O.alive || !O.spider || O.spider.air) continue; const v = _spSep.subVectors(S.P, O.spider.P), d = v.length(), sp = SPIDER.space * sc;
       if (d >= sp) continue; if (d < 1e-3) v.set(rand(-1, 1), 0, rand(-1, 1)); v.addScaledVector(S.U, -v.dot(S.U)); if (v.lengthSq() < 1e-6) continue;
       S.P.addScaledVector(v.normalize(), Math.min((sp - d) * .5, SPIDER.sepV * dt)); if (++n >= 4) break; } }
-  if (S.ball) { if (S.ball.ph !== 'unfold') S.curl = Math.min(1, S.curl + dt * 5); S.spin += S.ball.ph === 'fall' ? 9 * dt : S.ball.ph === 'roll' ? moved / (SPIDER.ball.r) : 0;
+  if (S.ball) { if (S.ball.ph !== 'unfold') S.curl = Math.min(1, S.curl + dt * 5); S.spin += S.ball.ph === 'fall' ? 9 * dt : S.ball.ph === 'roll' ? moved / spiderBallC(G).rw : 0; /* (759) the measured radius: rolls, not slides */
     if (S.ball.ph === 'unfold') S.spin = damp(S.spin, Math.round(S.spin / 6.2832) * 6.2832, 9, dt);
     if (S.ball.ph === 'roll' && moved > 0) { S.rollSnd = (S.rollSnd || 0) - dt; if (S.rollSnd <= 0) { S.rollSnd = .16; const pd = P.pos.distanceTo(S.P); if (pd < 18 && Math.random() < .5) puff(S.P.clone(), new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4)), .4, .12, .35, 0xbdb3c3, 0x6a6478, false, .4, 2); } } }
   // the up: rounded, never a snap
@@ -195,7 +195,25 @@ function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; 
     for (let i = 0; i < L; i++) { const lg = S.legs[i];
       lg.hip.quaternion.slerp(_spQ.setFromAxisAngle(_spZ, BL.hip), e); lg.knee.quaternion.slerp(_spQ.copy(lg.q0[0]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.knee)), e);
       lg.claw.quaternion.slerp(_spQ.copy(lg.q0[1]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.claw)), e); }
-    S.root.position.y += (BL.r / SPIDER.scale - S.root.position.y) * e; S.root.quaternion.slerp(_spQ.setFromAxisAngle(_spXa, S.spin), e); } }
+    /* (build 759, his: 'they don't roll about their centre of mass... a lopsided wheel') THE PIVOT: the curled ball spins about its own CENTRE (its curled
+       bounds, measured once per leg count: spiderBallC), held at its radius over the surface -- not about body_root's origin, which sits forward of it */
+    const BC = spiderBallC(G); S.root.quaternion.slerp(_spQ.setFromAxisAngle(_spXa, S.spin), e);
+    const T = _spBT.copy(BC.c).applyQuaternion(S.root.quaternion).negate(); T.y += BC.r;
+    S.root.position.x = T.x * e; S.root.position.z = T.z * e; S.root.position.y += (T.y - S.root.position.y) * e; } else { S.root.position.x = 0; S.root.position.z = 0; } }
+// the curled ball's centre + radius in body_root's frame (model units), and its radius in metres (BC.rw: a roll of angle a covers a * rw -- no sliding)
+const _spBT = new THREE.Vector3(), SP_BALLC = {};
+function spiderBallC(G) { const S = G.spider, BL = SPIDER.ball; if (SP_BALLC[S.n]) return SP_BALLC[S.n];
+  const keep = S.legs.map(lg => [lg.hip.quaternion.clone(), lg.knee.quaternion.clone(), lg.claw.quaternion.clone()]), rp = S.root.position.clone(), rq = S.root.quaternion.clone();
+  for (let i = 0; i < S.n; i++) { const lg = S.legs[i]; lg.hip.quaternion.setFromAxisAngle(_spZ, BL.hip); lg.knee.quaternion.copy(lg.q0[0]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.knee)); lg.claw.quaternion.copy(lg.q0[1]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.claw)); }
+  const bs = G.body.scale.x; G.body.scale.setScalar(1); S.root.position.set(0, 0, 0); S.root.quaternion.identity(); S.root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(S.root.matrixWorld).invert(), box = new THREE.Box3(), v = new THREE.Vector3();
+  S.root.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry) return; let vis = true; for (let p = o; p && p !== S.root; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) return;
+    const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    for (let k = 0; k < 8; k++) box.expandByPoint(v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(m)); });
+  S.legs.forEach((lg, i) => { lg.hip.quaternion.copy(keep[i][0]); lg.knee.quaternion.copy(keep[i][1]); lg.claw.quaternion.copy(keep[i][2]); }); S.root.position.copy(rp); S.root.quaternion.copy(rq); G.body.scale.setScalar(bs); S.root.updateMatrixWorld(true);
+  if (box.isEmpty()) return { c: new THREE.Vector3(), r: BL.r / SPIDER.scale, rw: BL.r };
+  const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), r = (sz.y + sz.z) / 4, ws = S.root.parent.getWorldScale(new THREE.Vector3()).y / (G.m.getWorldScale(new THREE.Vector3()).y || 1);
+  return (SP_BALLC[S.n] = { c, r, rw: r * ws }); }
 // DEATH: the legs fly off as debris (each part its own piece, flung out from the body), the body bursts
 function spiderDie(G, push) { const S = G.spider; G.m.updateMatrixWorld(true); const c = G.pos.clone().setY(G.pos.y + .5 * SPIDER.scale);
   const fling = (m, k) => { if (!m || !m.visible) return; const o = new THREE.Mesh(m.geometry, m.material); m.getWorldPosition(o.position); m.getWorldQuaternion(o.quaternion); m.getWorldScale(o.scale); o.castShadow = true; scene.add(o);
@@ -228,3 +246,8 @@ function spiderJetFx(G, dt, off, ignite) { const S = G.spider, sc = SPIDER.scale
   S.jetPuff = (S.jetPuff || 0) - dt; if (S.jetPuff <= 0) { S.jetPuff = .045; const n = S.crawl.localToWorld(_spH.set(0, SPIDER.lift0 * sc * .9 - .5 * sc, 0)).clone();
     puff(n, new THREE.Vector3(rand(-.4, .4), -rand(2, 3.5), rand(-.4, .4)), rand(.3, .45), .12, .45, 0xbfefff, 0x5a7ad0, true, .5, 3); }
   S.jetSnd = (S.jetSnd || 0) - dt; if (S.jetSnd <= 0 && near > 0) { S.jetSnd = rand(.28, .4); sfxPick('fj_pfft', .16 * near, .9, 1.15, .05); } }
+// (759, debug: JAX.hive.roll(i) -- start spider i rolling / read its ball centre's height over its surface point + its spin)
+function spiderRollDbg(i, go) { const G = golems.filter(g => g.alive && g.spider)[i]; if (!G) return null; const S = G.spider;
+  if (go) { S.ball = { ph: 'roll', t: 0, roll: 99 }; S.curl = 1; S.air = false; return true; }
+  const BC = spiderBallC(G); G.m.updateMatrixWorld(true); const w = S.root.localToWorld(BC.c.clone());
+  return { h: +(w.y - S.P.y).toFixed(3), spin: +S.spin.toFixed(2), x: +S.P.x.toFixed(2), z: +S.P.z.toFixed(2), rw: +BC.rw.toFixed(3), curl: +S.curl.toFixed(2) }; }
