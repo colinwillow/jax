@@ -715,7 +715,7 @@ function lootRing(n = 10, r = 4.5) { const P = player, c = gravPt(P.pos.clone())
   for (const R of LTC.ring) { R.alive = false; scene.remove(R.g); const i = PROPS.indexOf(R); if (i >= 0) PROPS.splice(i, 1); const j = STATIC.indexOf(R.st); if (j >= 0) STATIC.splice(j, 1); } LTC.ring.length = 0;
   for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r, y = groundUnder(x, z, c.y + 2);
     if (i % 5 === 4) { addBarrel(x, z, y); continue; }
-    const g = lootCrate(x, y, z), st = { min: new THREE.Vector3(x - .45, y, z - .45), max: new THREE.Vector3(x + .45, y + .9, z + .45), m: null, surf: 'metal' }; STATIC.push(st); /* (build 806) a banded tech crate: metal underfoot */
+    const g = lootCrate(x, y, z), st = { min: new THREE.Vector3(x - .45, y, z - .45), max: new THREE.Vector3(x + .45, y + .9, z + .45), m: null, surf: 'metal' }; STATIC.push(st); /* (build 807) a banded tech crate: metal underfoot */
     const R = { g, st, hp: 2, id: 'crate', alive: true, c: new THREE.Vector3(x, y + .45, z), home: g.position.clone(), test: 1 }; PROPS.push(R); LTC.ring.push(R); }
   sfxSet('pop', .5, .8, .9); lootToast('LOOT TEST', 0xffb040); return LTC.ring.length; }
 // ---- PICKUP PRE-WARM (build 340, his: "there's a hitch whenever I grab the jet pack for the first time -- pre-warm it"): the pack on her back is

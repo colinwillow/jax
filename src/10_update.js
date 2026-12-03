@@ -268,7 +268,7 @@ function update(dt) {
     /* (build 594, his: "when you jump and fall to the ground, the camera JOLTS at the ground ... right as you're about to hit the ground"): EVERY landing faster than
        HARD.at (11 m/s) shook the camera -- a plain jump lands at ~13.5 m/s (shake .18), a double at ~19 (shake .3): a random jolt on every touchdown. Now the
        shake is only for a BIG drop (6 m+ above the floor, P.dropPeak), and subtle; the dust + thud stay */
-    if ((P.dropPeak || 0) >= CAMDROP.high) shake = Math.max(shake, .05 + k * .12); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); try { sfxStep(P.pos.x, P.pos.y, P.pos.z, .6 + k * .5, true); } catch (e) {} /* (build 806) + the surface's own plant (05 sfxStep) */ if (k > .5) groundFx(P.pos, 'land', k); });
+    if ((P.dropPeak || 0) >= CAMDROP.high) shake = Math.max(shake, .05 + k * .12); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); try { sfxStep(P.pos.x, P.pos.y, P.pos.z, .6 + k * .5, true); } catch (e) {} /* (build 807) + the surface's own plant (05 sfxStep) */ if (k > .5) groundFx(P.pos, 'land', k); });
   }
   if (!P.grounded) P.lastVy = P.vel.y;
   gravSnapCheck(P, snapY0, snapV0, dt); // (build 285, his: "jump off a ledge, it goes, then SNAPS to the ground") a drop faster than her fall: logged with what she was doing
@@ -1428,7 +1428,7 @@ setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('butto
       if (!robotSfx(ev, null, { force: true })) setTimeout(() => robotSfx(ev, null, { force: true }), 400); }); } /* a set's first tap may still be loading: one retry */
   perfRow('AUDIO', d); }
 
-// SURFACE STEPS (perf panel > AUDIO, build 806): ON = her footsteps + landings sound like what is under her (05 surfAt / sfxStep); OFF = the old four sets.
+// SURFACE STEPS (perf panel > AUDIO, build 807): ON = her footsteps + landings sound like what is under her (05 surfAt / sfxStep); OFF = the old four sets.
 // STEP VOLUME (0-2, jax.stepvol) and a LIVE readout of the surface tag under her feet (and where it came from: block / tag / box / street / ground / high).
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'SURFACE STEPS: ' + (SURFSND.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SURFSND.on = !SURFSND.on; try { localStorage.setItem('jax.surfsnd', SURFSND.on ? '1' : '0'); } catch (er) {} lbl(); });

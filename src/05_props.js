@@ -460,7 +460,7 @@ const handNade = new THREE.Mesh(nadeGeo, nadeMat); handNade.castShadow = true; h
 // FOOT CONTACT: each toe's height above her feet, per frame -- a toe that was LIFTED (STEPS.up) and comes DOWN (STEPS.down) is a footfall:
 // the sound of the surface under it (a block by its family, a set piece = stone, the ground = grass), louder the faster she goes
 const STEPS = { up: .11, down: .055, gap: .16, vol: .42, feet: null, st: [1, 1], t: [0, 0] };
-// SURFACE FOOTSTEPS (build 806, his: "tag different materials as metal, asphalt, dirt, grass, maybe wood for crates... the footsteps should make different
+// SURFACE FOOTSTEPS (build 807, his: "tag different materials as metal, asphalt, dirt, grass, maybe wood for crates... the footsteps should make different
 // noises depending on what you're walking on"). surfAt(x, y, z) -> 'asphalt' | 'concrete' | 'metal' | 'wood' | 'grass' | 'dirt' | 'glass' | 'water', from the
 // first that answers: (1) a BLOCK under the foot (09 cellSurf: metal / wood / glass, else concrete); (2) the highest STATIC box whose top is at her feet --
 // its own surf tag (kit pieces via slice_arch KITSURF: floor_trim / grate / platform / pad = metal, crates = wood, stone / tile / slab = concrete; the hive,

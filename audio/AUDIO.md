@@ -267,7 +267,7 @@ Used by: the giant ROBOT (04 robot loop: alert / chatter / windup / step / hurt 
 | OLD | ROBOTHEAD's square-wave synth chirps; robot enemies silent | before build 801 |
 Files load lazily (the chosen set ~4 s after boot; another set when picked). 102 files, ~740 KB total, 64 kbps mono mp3.
 
-## Build 806 — surface footsteps (05_props surfAt / sfxStep; AUDIO > SURFACE STEPS, STEP VOLUME, SURFACE readout)
+## Build 807 — surface footsteps (05_props surfAt / sfxStep; AUDIO > SURFACE STEPS, STEP VOLUME, SURFACE readout)
 | surface | steps | landing |
 |---|---|---|
 | asphalt | st_asphalt_1..4: Fantozzi stone steps, darker + a gravel grit tick | ld_asphalt |

@@ -417,7 +417,7 @@ SETS.update({
 MAXLEN.update({'gn_plasma': .55, 'gn_plasma_hit': .6, 'gn_laser': .32, 'gn_laser_hit': .3, 'gn_rail_charge': 1.15, 'gn_rail': 1.3, 'gn_rail_hit': .8, 'gn_ray': .5, 'gn_ray_hit': .55})
 NOFADE = {'gn_rail_charge'}
 
-# (build 806) SURFACE FOOTSTEPS (his: "tag different materials as metal, asphalt, dirt, grass, maybe wood for crates... the footsteps should make different
+# (build 807) SURFACE FOOTSTEPS (his: "tag different materials as metal, asphalt, dirt, grass, maybe wood for crates... the footsteps should make different
 # noises depending on what you're walking on"). New step sets (concrete / metal / wood / grass keep the build-114 step_stone / _metal / _wood / _grass):
 #   st_asphalt: qubodup's Fantozzi STONE steps (CC0, outdoor hard ground), a touch darker + a grit layer;  st_dirt: Fantozzi SAND steps + tinyworlds' mud / gravel
 #   (CC0);  st_glass: the concrete step, brightened, + a tiny glass tick (our imp_glass);  st_water: the concrete step muffled + a short splash (peludo, CC0).

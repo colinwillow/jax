@@ -141,8 +141,8 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
    road in triangle-shaped patches. The ground is now drawn pushed back in depth (polygon offset), so anything lying on it -- roads, decals, pads -- wins */
 for (const m of [].concat(ground.material)) { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; }
 
-const STATIC = []; // unbreakable boxes {min, max} (+ surf: what her feet hear on its top, build 806 -- 05_props surfAt)
-const SURFM = []; // (build 806) the street meshes her step probe ray-casts (road = asphalt, sidewalk / kerb = concrete)
+const STATIC = []; // unbreakable boxes {min, max} (+ surf: what her feet hear on its top, build 807 -- 05_props surfAt)
+const SURFM = []; // (build 807) the street meshes her step probe ray-casts (road = asphalt, sidewalk / kerb = concrete)
 const concreteTex = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#8d8a83'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rand(60, 200)},${rand(60, 190)},${rand(60, 180)},.12)`; g.fillRect(rand(0, w), rand(0, h), rand(1, 6), rand(1, 6)); }
@@ -269,7 +269,7 @@ const PIPEMAT = { body: new THREE.MeshStandardMaterial({ color: 0x6a3f8c, roughn
 // the tower's conduit: from a reactor canister on the ground at its right side, up the +x face, across, and into the roof band
 scene.add(pipeRun([[2.45, 1.1, -21.75 + SLICE.dz], [2.45, 1.9, -21.75 + SLICE.dz], [1.72, 1.9, -21.75 + SLICE.dz], [1.72, 6.5, -21.75 + SLICE.dz], [1.72, 6.5, -23.2 + SLICE.dz], [1.72, 7.35, -23.2 + SLICE.dz], [1.45, 7.35, -23.2 + SLICE.dz]],
   { r: .14, out: new THREE.Vector3(1, 0, 0), wall: new THREE.Vector3(-1, 0, 0), gap: .22, can: [2.45, 0, -21.75 + SLICE.dz] }));
-for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null, surf: c[6] }); /* (build 806) the kit piece's surface */
+for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null, surf: c[6] }); /* (build 807) the kit piece's surface */
 // LOOT CRATES (build 116, his: "crates that don't break... they look like they'd break -- loot boxes, power-ups"): every kit crate / crate stack in the
 // slice is its own prop with its own collider; a shot, a blow, a blast or the slam SMASHES it into planks with a crack and it drops a POWER ORB
 const PROPS = SL.breakables.map(B => { const st = { min: new THREE.Vector3(B.box[0], B.box[1], B.box[2]), max: new THREE.Vector3(B.box[3], B.box[4], B.box[5]), m: null, surf: B.surf || 'wood' }; STATIC.push(st);
@@ -347,7 +347,7 @@ const WETROUGH = `#include <roughnessmap_fragment>
 const STREETM = {};
 function gritFlat(m) { m.onBeforeCompile = sh => { sh.uniforms.uWet = WETU.uWet; sh.vertexShader = 'varying vec2 vAW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vAW = (modelMatrix * vec4(transformed, 1.)).xz;');
   sh.fragmentShader = 'varying vec2 vAW;\n' + GRITH + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vAW.x', 'vAW.y', 0)).replace('#include <roughnessmap_fragment>', GRITROUGH)
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35;'); }; /* (build 806) the same self-tint as the road (neonroad2) */
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35;'); }; /* (build 807) the same self-tint as the road (neonroad2) */
   m.customProgramCacheKey = () => 'gritflat2'; return m; }
 function streetMats(w) { if (STREETM[w]) return STREETM[w];
   const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
@@ -365,7 +365,7 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
   return (STREETM[w] = { road: roadM, walk: new THREE.MeshStandardMaterial({ map: STREETTEX.walk, roughness: .8 }),
     kerb: new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide }),
     lip: new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.6, 2.3), toneMapped: false }),
-    flat: gritFlat(new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 })), /* (build 806) no flat violet emissive: the road's own tint, below */ // node asphalt: no markings (build 427: gritty, in world metres)
+    flat: gritFlat(new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 })), /* (build 807) no flat violet emissive: the road's own tint, below */ // node asphalt: no markings (build 427: gritty, in world metres)
     para: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0xc4bcd4, roughness: .85, side: THREE.DoubleSide }), paraLow: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0x6a6280, roughness: .95, side: THREE.DoubleSide }),
     zebra: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 1.6, 2), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     edge: new THREE.MeshBasicMaterial({ color: new THREE.Color(.32, 2.4, 3.5), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), dash: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, .45, 2.4), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), /* (build 495) the road markings carried through the kit pieces */
@@ -412,7 +412,7 @@ function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [
   if (!M._po) { M._po = 1; for (const k in M) { const m = M[k]; if (!m || !m.isMaterial || k === 'road') continue; const over = m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial; m.polygonOffset = true; m.polygonOffsetFactor = over ? -2 : -1; m.polygonOffsetUnits = over ? -4 : -2; } }
   for (const k in acc) { if (!acc[k].length) continue; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); return g; }));
     geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m);
-    const sf = { road: 'asphalt', walk: 'concrete', kerb: 'concrete' }[k]; if (sf) { m.userData.surf = sf; SURFM.push(m); } } /* (build 806) her step probe casts down onto these */
+    const sf = { road: 'asphalt', walk: 'concrete', kerb: 'concrete' }[k]; if (sf) { m.userData.surf = sf; SURFM.push(m); } } /* (build 807) her step probe casts down onto these */
   return out; }
 function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
 // THE STREET KIT (build 163, his: "where two streets come together it's a cluster -- design a street kit: T joint, + joint, curves... every spot is
@@ -448,7 +448,7 @@ function kitCorner(acc, X, Z, m) {
     if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
     const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pa.getX(i) + X) / uvS, (pa.getZ(i) + Z) / uvS); put(g, k); };
   const cx = H, cz = H; // the inside corner (local, arms N +z and E +x)
-  // (build 806, his: "this little elbow of the street is still discoloured compared to the street attached to it on either end"): the curve was the
+  // (build 807, his: "this little elbow of the street is still discoloured compared to the street attached to it on either end"): the curve was the
   // node asphalt ('flat': a flat violet emissive ~6x the road's own tint) -- now it IS the road: the same material, its uvs laid the road's way
   // (u across the 5 m width, v = arc length in 6 m units), so the colour, the grit, the neon edge lines and the dashed centre come from one shader.
   { const NA = 24, P = [], U = [], v = (r, b) => [cx + Math.cos(b) * r, GRID.y, cz + Math.sin(b) * r], Lm = (R1 + R2) / 2;
@@ -466,7 +466,7 @@ function kitCorner(acc, X, Z, m) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
     if (g.attributes.normal.getY(0) < 0) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) for (let j = 0; j < 3; j++) { const t = a[i + 3 + j]; a[i + 3 + j] = a[i + 6 + j]; a[i + 6 + j] = t; } g.computeVertexNormals(); }
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); put(g, k); };
-  void arcStrip; // (build 806) the road shader draws the curve's edge lines + dashes now
+  void arcStrip; // (build 807) the road shader draws the curve's edge lines + dashes now
 
   for (const [R0, face] of [[R2, -1], [R1, 1]]) for (let q = 0; q < 12; q++) { const a0 = Math.PI + q / 12 * Math.PI / 2, a1 = Math.PI + (q + 1) / 12 * Math.PI / 2;
     const x0 = cx + Math.cos(a0) * R0, z0 = cz + Math.sin(a0) * R0, x1 = cx + Math.cos(a1) * R0, z1 = cz + Math.sin(a1) * R0, L = Math.hypot(x1 - x0, z1 - z0), am = (a0 + a1) / 2;

@@ -184,7 +184,7 @@ const _bb = new THREE.Box3();
 const PAINTC = { stone: 0x5b5162 }; // (build 383) a painted kit material's base colour is white (its colour lives in its map): use the stone tone for chunks / chips
 const colOf = m => { if (!m || !m.color) return PAINTC.stone; const c = m.color; return c.r * .3 + c.g * .59 + c.b * .11 > .8 ? PAINTC.stone : c.getHex(); };
 const boxOf = o => { _bb.setFromObject(o); return [_bb.min.x, _bb.min.y, _bb.min.z, _bb.max.x, _bb.max.y, _bb.max.z]; };
-/* (build 806) SURFACE TAGS for her footsteps (05_props surfAt): each kit piece's walkable top -> a surface; a collider carries it as its 7th number slot */
+/* (build 807) SURFACE TAGS for her footsteps (05_props surfAt): each kit piece's walkable top -> a surface; a collider carries it as its 7th number slot */
 const KITSURF = { stone: 'concrete', stone_moss: 'concrete', tile: 'concrete', stone_big: 'concrete', slab: 'concrete', floor: 'concrete', stairs: 'concrete', ramp: 'concrete', wall: 'concrete', wall_arch: 'concrete', arch: 'concrete', pillar: 'concrete',
   metal: 'metal', industrial: 'metal', tech: 'metal', energy: 'metal', grate: 'metal', floor_trim: 'metal', floor_grate: 'metal', platform: 'metal', pad: 'metal', conveyor: 'metal', hazard: 'metal', bridge: 'metal', truss: 'metal',
   cover: 'metal', wall_panel: 'metal', wall_tech: 'metal', wall_vent: 'metal', wall_pipe: 'metal', terminal: 'metal', tank: 'metal', window: 'glass', crate: 'wood', crates: 'wood' };
@@ -210,7 +210,7 @@ export function buildSlice() {
     const solid = P.tags.includes('solid') || P.tags.includes('walk');
     if (brk) { breakables.push({ id, g, box: [x - hx, y, z - hz, x + hx, y + sy, z + hz], surf: KITSURF[id] }); continue; }
     if (solid && id !== 'stairs' && !NOCOL.includes(id)) cols.push([x - hx, y, z - hz, x + hx, y + sy, z + hz]);
-    if (KITSURF[id]) for (const c of cols) c[6] = KITSURF[id]; /* (build 806) every collider of the piece (its stairs' steps too) */
+    if (KITSURF[id]) for (const c of cols) c[6] = KITSURF[id]; /* (build 807) every collider of the piece (its stairs' steps too) */
     if (GROUND.has(id)) { colliders.push(...cols); continue; }
     let col = 0x5b5162; g.traverse(c => { if (c.isMesh && !c.material.transparent) col = colOf(c.material); });
     const S = { id, box: boxOf(g), cols, col, surf: KITSURF[id] };
