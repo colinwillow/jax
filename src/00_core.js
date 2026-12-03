@@ -21,7 +21,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 719; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 720; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -201,12 +201,12 @@ const MTN = { file: 'models/environment/mountains/', par: [.08, .045, .02, .11],
   // (build 706, his Korajin horizon: "so much of the screen is made up of that stuff, figuring out how to build the horizon line is crucial") HORIZON:
   // the same kit, COLOSSAL, all the way round -- a near range of dark sharp cliffs (~190 m, 75-100 m tall), a mid range of ridges (~250 m, 150-190 m),
   // a far range of hazy peaks (~320 m, 240-290 m) -- merged per range + model (5 draws), parallax as MOUNTAINS, mist at the feet
-  hnear: [150, 195, 245, 88], hrows: (() => { const r = [], J = i => Math.sin(i * 12.9898) * .5;
+  hnear: [138, 195, 245, 78],   /* (build 718, his camera stays: the near + medium ranges come CLOSER and TALLER so they rise higher in the default frame) */ hrows: (() => { const r = [], J = i => Math.sin(i * 12.9898) * .5;
     // (build 712, his: "some shorter MEDIUM ones, also unreachable, that break up the line") the MEDIUM range (layer 3): mesas + cliffs at ~105-135 m, 28-58 m
     // tall at irregular heights + gaps, overlapping -- just past the loaded city; its tops break the fog line the tall ranges sit behind
     for (let i = 0; i < 11; i++) { const b = i / 11 * 6.283 + .35 + J(i + 23) * .3; if (Math.abs(Math.sin(b * 2)) < .12) continue;   /* (keep the four avenue axes open: the far peaks end them) */
-      r.push(['cliff_mesa_A', i % 3 ? 'mtn_mesa_A' : 'mtn_cliff_A', b, 118 + J(i + 29) * 16, 43 + J(i + 31) * 30, i * 1.3, 3]); }
-    for (let i = 0; i < 9; i++) r.push(['cliff_mesa_A', i & 1 ? 'mtn_mesa_A' : 'mtn_cliff_A', i / 9 * 6.283 + .2 + J(i) * .25, 188 + J(i + 3) * 10, 82 + J(i + 7) * 30, i * 1.7, 0]);
+      r.push(['cliff_mesa_A', i % 3 ? 'mtn_mesa_A' : 'mtn_cliff_A', b, 100 + J(i + 29) * 14, 55 + J(i + 31) * 40, i * 1.3, 3]); }
+    for (let i = 0; i < 9; i++) r.push(['cliff_mesa_A', i & 1 ? 'mtn_mesa_A' : 'mtn_cliff_A', i / 9 * 6.283 + .2 + J(i) * .25, 165 + J(i + 3) * 10, 105 + J(i + 7) * 40, i * 1.7, 0]);
     for (let i = 0; i < 8; i++) r.push([i & 1 ? 'peak_ridge_B' : 'peak_ridge_A', i & 1 ? 'mtn_ridge_B' : 'mtn_ridge_A', i / 8 * 6.283 + .55 + J(i + 11) * .2, 250 + J(i + 5) * 12, 170 + J(i + 2) * 40, i * 2.3, 1]);
     for (let i = 0; i < 8; i++) r.push([i & 1 ? 'peak_ridge_B' : 'peak_ridge_A', i & 1 ? 'mtn_peak_B' : 'mtn_peak_A', i / 8 * 6.283 + (i & 1 ? J(i + 17) * .2 : .05), 322 + J(i + 9) * 10, (i & 1 ? 240 : 290) + J(i + 4) * 30, i * 2.9, 2]);   /* (build 711) the even ones stand on the four AVENUE axes: each long street ends on a peak */
     return r; })() };
