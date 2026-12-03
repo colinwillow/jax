@@ -143,7 +143,7 @@ function hiveBuild(D) { const M = hiveMem(D.id), S = { D, M, hubs: [], c: new TH
   HIVE.live.push(S); if (S.hubs.length) try { const seen = new Set(); for (const H of S.hubs) if (!seen.has(H.kind)) { seen.add(H.kind); warmObj(H.g); } } catch (e) {} // compile the hive's materials now, not on first sight
   return S; }
 // ---- hits: a world point inside a live hub (its cylinder); the beacon adds its own
-function hiveAt(p, pad = 0) { for (const S of HIVE.live) { if (!S.awake) continue;
+function hiveAt(p, pad = 0) { if (GF.local) p = gfW(p, _hLw); /* (build 8xx, his: 'the doors are closed and they don't open' on the cube hive) a shot / melee in a gravity body's frame arrives in her LOCAL coords: to the world first */ for (const S of HIVE.live) { if (!S.awake) continue;
     for (const H of S.hubs) { if (!H.alive) continue; _hv.subVectors(p, H.b0); const h = _hv.dot(H.up); if (h < -pad || h > HUB_H * H.k + pad) continue; /* along its own axis (any face) */
       if (_hv.addScaledVector(H.up, -h).length() < HUB_R * H.k + pad) return H; }
     if (S.beaconAt) { const B = S.beaconAt(p, pad); if (B) return B; } } return null; }
@@ -503,7 +503,7 @@ function hiveCoreBar(S) { let el = HIVE.coreEl; const cub = S.style === 'cubehiv
     el.style.top = Math.round(Math.max(y + 10, 12)) + 'px'; }
   const fb = S.style === 'flyerbase', nP = cub ? CHV.port.filter(o => o.st !== 'blown').length : 0, f = cub ? nP / CHV.port.length : fb ? S.thr.reduce((a, T) => a + Math.max(0, T.alive ? T.hp : 0), 0) / (HFB.hp * HFB.n) : S.coreHp / (S.coreMax || HIVE.coreHp);
   { const hx = (HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex; const bar = el.firstElementChild.firstElementChild; bar.style.background = 'linear-gradient(90deg,' + hx + ',#fff)'; el.style.color = hx; el.style.textShadow = '0 0 6px ' + hx + ',0 1px 2px #000'; }
-  el.firstChild.textContent = cub ? 'PORTS ' + nP + ' / ' + CHV.port.length : fb ? 'THRUSTERS ' + S.thr.filter(T => T.alive).length + ' / ' + HFB.n : 'POWER CORE'; el.firstElementChild.firstElementChild.style.width = Math.max(0, f * 100) + '%';
+  el.firstChild.textContent = cub ? (CHV.port.some(o => o.st === 'armour') ? 'SHOOT THE HATCHES  ' : CHV.port.some(o => o.st === 'open') ? 'GRENADE IN  ' : '') + 'PORTS ' + nP + ' / ' + CHV.port.length : fb ? 'THRUSTERS ' + S.thr.filter(T => T.alive).length + ' / ' + HFB.n : 'POWER CORE'; el.firstElementChild.firstElementChild.style.width = Math.max(0, f * 100) + '%';
   /* (799, his: "it says its thing for a second or two, then fades out, so it doesn't stay on so long"): shown when it appears or changes (a hit), held HCB.hold s, then fades;
      every hit brings it back. Perf HUD: BASE BAR FADE ON / OFF */
   { const now = performance.now() / 1000, key = S.D.id + ':' + Math.round(f * 1000) + ':' + (HIVE.coreBarS ? 1 : 0); if (HCB.key !== key) { HCB.key = key; HCB.t = now; }
@@ -935,7 +935,7 @@ function nestCue(S, dt) { if (S.style) return; const X = S.bst === 'exposed' && 
     nestSwallow(top, NEST.holeR * H.k, top.y - .5 * H.k, top.y + 1.1 * H.k, q => { explode(q, 4.2, 1.6, 1.3, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 4.5, T: .5 }); /* OVERLOAD */
       for (let k = 0; k < 20; k++) spark(q, H.up.clone().multiplyScalar(rand(4, 11)).add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))), rand(.4, .8), rand(.3, .6), 8 + (k % 4), H.KV.rgb, { drag: 1.5 }); if (H.alive) hiveHurt(H, 999, q); }); }
   nestArrow(); }
-const _hNs = new THREE.Vector3();
+const _hNs = new THREE.Vector3(), _hLw = new THREE.Vector3(), _hCol = new THREE.Color();
 // a grenade inside the volume (within r of p's axis, between y0 and y1) drops IN: it vanishes, a muffled thump inside, then boom(p) bursts out
 function nestSwallow(p, r, y0, y1, boom) { for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i], q = G.m.position; if (G.kind === 'vortex' || q.y < y0 || q.y > y1 || Math.hypot(q.x - p.x, q.z - p.z) > r) continue;
     scene.remove(G.m); grenades.splice(i, 1); const at = p.clone(); sfxThud(); sfxSet('imp_knock', .6, .45, .55); sfxSet('clang', .3, .4, .5); puff(at.clone(), new THREE.Vector3(0, 2, 0), .6, .4, 1.2, 0x333333, 0x111111, false, .6, 2);
@@ -977,8 +977,8 @@ function nestDbg(c, i = 0) { const S = HIVE.live.find(s => !s.style); if (!S) re
 //  * THE FINALE: the last port -> CHV.charge s of build-up (the paint glows hot and flickers, alarms, shakes, sparks off the edges) -> it EXPLODES (a flash,
 //    shock rings, chunks flung under gravity), the field switches OFF (she's let go: her frame turns upright as she falls), loot rains, CUBE HIVE DESTROYED.
 //  * Perf ENEMIES: CUBE SIZE, CUBE HEIGHT, CUBE PORTS, CUBE GRAVITY (applied on the next load), CUBE CENTIPEDE ON / OFF.
-const CHV = { on: /[?&]sb=cubehive\b/.test(location.search), at: [40, -24], /* (a scan of the hub: the open patch -- roofs within 11 m <= 3 m) */ h: 9, r: 1.5, lift: 32, g: .95, ports: 3, cent: true, portHp: 10, lod: 85, charge: 2.6, built: false, t: 0 };
-try { const o = JSON.parse(localStorage.getItem('jax.chv') || 'null'); if (o) for (const k of ['h', 'lift', 'ports', 'g', 'cent']) if (o[k] != null) CHV[k] = o[k]; } catch (e) {}
+const CHV = { on: /[?&]sb=cubehive\b/.test(location.search), at: [40, -24], /* (a scan of the hub: the open patch -- roofs within 11 m <= 3 m) */ h: 9, r: 1.5, lift: 32, g: .95, ports: 3, cent: true, portHp: 8, pull: 10, lod: 85, charge: 2.6, built: false, t: 0 };
+try { const o = JSON.parse(localStorage.getItem('jax.chv') || 'null'); if (o) for (const k of ['h', 'lift', 'ports', 'g', 'cent', 'pull']) if (o[k] != null) CHV[k] = o[k]; } catch (e) {}
 const CHVF = [[0, 1, 0], [1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, 0, 1], [0, -1, 0]];
 const CHVG = { plate: new THREE.BoxGeometry(1.15, .32, 2.3), ring: new THREE.TorusGeometry(1.05, .16, 6, 20).rotateX(Math.PI / 2), hole: new THREE.CircleGeometry(.86, 20).rotateX(-Math.PI / 2), well: new THREE.CylinderGeometry(.86, .86, .5, 16, 1, true).translate(0, -.25, 0), bolt: new THREE.CylinderGeometry(.09, .09, .1, 6) };
 function chvTopAt(x, z, r) { let t = 0; /* the tallest ROOF in the footprint: block cells + static boxes (not the sky pads, not its own body) */
@@ -999,13 +999,14 @@ function chvBuild() { const [x, z] = CHV.at, h = Math.round(CHV.h), P = player; 
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1.2, bottom - gy, 12, 1, true).translate(0, (bottom - gy) / 2, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, .2, .6), transparent: true, opacity: .12, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); pad.add(beam); CHV.beam = beam;
   // the gravity: the world + this one body (the orbit sandbox's numbers, its capture band just under the cube)
   GF.cube.c.copy(c); GF.cube.h = h; GF.cube.r = CHV.r; GF.hs = h; GF.g = CHV.g; if (GF.rc) GF.rc.lift = 0;
-  GF.orb = { bodies: [B], ws: [], own: 'world', y0: 0, ceil: bottom - 14, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: new THREE.Vector3(x + 6, gy, z + 8) };
+  GF.orb = { bodies: [B], ws: [], own: 'world', y0: 0, ceil: 1e4, band: 12, R: CHV.pull, B: CHV.pull / 2, /* (8xx) the world pulls at full strength at ANY height: the cube wins within ~.7 R of its skin (a pad shot or a jetpack climb is caught), and jetting ~.8 R off it breaks free (she falls to the city) */ gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: new THREE.Vector3(x + 6, gy, z + 8) };
   // the PORTS
   CHV.port = []; for (let i = 0; i < Math.max(1, Math.min(6, CHV.ports)); i++) { const n = new THREE.Vector3(...CHVF[i]), pc = c.clone().addScaledVector(n, h), g = new THREE.Group(); g.position.copy(pc); g.quaternion.setFromUnitVectors(_hY, n); scene.add(g);
     const neon = HVK.flyer.neon.clone(), mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
     mk(CHVG.ring, HVM.metal); const hole = mk(CHVG.hole, neon); hole.position.y = .05; hole.visible = false; /* the glowing HOLE shows when the plates come off */
     const plates = [-1, 1].map(s => { const m = mk(CHVG.plate, HVM.trim); m.position.set(s * .58, .16, 0); return m; });
-    const Pt = { i, n, pc, g, neon, plates, hole, st: 'armour', hp: CHV.portHp, t: rand(0, 6) }; Pt.T = { beacon: true, S: null, alive: true, port: Pt, hurt: (d, p) => chvPortHurt(Pt, d, p) }; CHV.port.push(Pt); }
+    const plM = HVM.trim.clone(); for (const m of plates) m.material = plM; /* its own: the plates glow hotter as they're shot */
+    const Pt = { i, n, pc, g, neon, plates, plM, plC: plM.color.clone(), hole, st: 'armour', hp: CHV.portHp, t: rand(0, 6) }; Pt.T = { beacon: true, S: null, alive: true, port: Pt, hurt: (d, p) => chvPortHurt(Pt, d, p) }; CHV.port.push(Pt); }
   const S = CHV.S = { D: { id: 'cubehive', kind: 'flyer', style: 'cubehive' }, M: { open: false }, style: 'cubehive', hubs: [], c, awake: true, t: 0, bst: 'sealed', blown: false,
     beaconAt: (p, pad) => { for (const Pt of CHV.port) { if (Pt.st === 'blown') continue; const q = _hv.subVectors(p, Pt.pc), hn = q.dot(Pt.n); if (hn < -.7 - pad || hn > .9 + pad) continue; if (q.addScaledVector(Pt.n, -hn).length() < 1.4 + pad) return Pt.T; } return null; },
     beaconBlast: (p, R) => { for (const Pt of CHV.port) { const d = p.distanceTo(Pt.pc); if (Pt.st === 'open' && d < R * .6 + 1.3) chvPortBlow(Pt); else if (Pt.st === 'armour' && d < R + 1.2) chvPortHurt(Pt, 5, Pt.pc.clone().lerp(p, .4)); } },
@@ -1014,9 +1015,11 @@ function chvBuild() { const [x, z] = CHV.at, h = Math.round(CHV.h), P = player; 
   try { warmObj(body); for (const Pt of CHV.port) warmObj(Pt.g); } catch (e) {} }
 function chvFit() { const B = CHV.B; if (!B || CHV.dead) return; const top = chvTopAt(B.c.x, B.c.z, B.h + 2), want = Math.round(Math.max(CHV.lift, top + 10) + B.h); if (want <= B.c.y) return; /* a tall roof loaded under it: lift it clear */
   const dy = want - B.c.y; B.c.y = want; CHV.mesh.position.y += dy; CHV.lo.position.y += dy; CHV.st.min.y += dy; CHV.st.max.y += dy; for (const Pt of CHV.port) { Pt.pc.y += dy; Pt.g.position.y += dy; }
-  if (GF.orb && GF.orb.own === 'world') { GF.cube.c.copy(B.c); GF.orb.ceil = B.c.y - B.h - 14; } const b = CHV.beam; b.geometry.dispose(); b.geometry = new THREE.CylinderGeometry(.5, 1.2, B.c.y - B.h - CHV.padY, 12, 1, true).translate(0, (B.c.y - B.h - CHV.padY) / 2, 0); }
+  if (GF.orb && GF.orb.own === 'world') GF.cube.c.copy(B.c); const b = CHV.beam; b.geometry.dispose(); b.geometry = new THREE.CylinderGeometry(.5, 1.2, B.c.y - B.h - CHV.padY, 12, 1, true).translate(0, (B.c.y - B.h - CHV.padY) / 2, 0); }
 function chvPortHurt(Pt, dmg, p) { if (Pt.st !== 'armour') { if (Pt.st === 'open') { for (let q = 0; q < 3; q++) spark(p, new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .3), rand(.2, .3), q, [2.6, .7, 1.9], { drag: 3 }); sfxSet('ping', .25, 1.2, 1.5); } return; }
-  Pt.hp -= dmg; Pt.jolt = .15; for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), rand(.25, .4), q % 4, [2.6, 1.6, .5], { drag: 3 }); sfxSet('imp_metal', .5, .8, 1); if (Math.random() < .4) sfxSet('clang', .3, 1, 1.2);
+  p = Pt.pc.clone().addScaledVector(Pt.n, .4).add(new THREE.Vector3(rand(-.5, .5), rand(-.5, .5), rand(-.5, .5))); /* sparks on the hatch (the hit point may be in her local frame) */
+  Pt.hp -= dmg; Pt.jolt = .15; CHV.S.hit = clock; { const k = 1 - Math.max(0, Pt.hp) / CHV.portHp; Pt.plM.color.copy(Pt.plC).lerp(_hCol.setRGB(2.4, .7, .2), k * .8); if (Pt.plM.emissive) Pt.plM.emissive.setRGB(k * 1.6, k * .45, k * .1); } /* the DAMAGE STAGE: it glows hotter */
+  for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), rand(.25, .4), q % 4, [2.6, 1.6, .5], { drag: 3 }); sfxSet('imp_metal', .5, .8, 1); if (Math.random() < .4) sfxSet('clang', .3, 1, 1.2);
   if (Pt.hp <= 0) { Pt.st = 'open'; Pt.hole.visible = true; const from = Pt.pc.clone().addScaledVector(Pt.n, -1); for (const m of Pt.plates) hiveShatter(m, from, 1.2); sfxSet('crash', .45, .9, 1); sfxSet('powerup', .35, .8, .9); shake = Math.max(shake, .15);
     for (let q = 0; q < 16; q++) spark(Pt.pc, Pt.n.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), rand(.3, .6), rand(.3, .5), 8 + (q % 4), [2.6, .6, 1.9], { drag: 2 }); } }
 function chvPortBlow(Pt) { if (Pt.st === 'blown') return; Pt.st = 'blown'; Pt.T.alive = false; const q = Pt.pc.clone().addScaledVector(Pt.n, .6);
@@ -1037,6 +1040,7 @@ function chvTick(dt) { const P = player, S = CHV.S, B = CHV.B; CHV.t += dt; S.t 
     for (let q = 0; q < 16; q++) puff(new THREE.Vector3(P.pos.x + rand(-.6, .6), CHV.padY + .1, P.pos.z + rand(-.6, .6)), new THREE.Vector3(rand(-1, 1), rand(4, 9), rand(-1, 1)), rand(.2, .4), .08, .02, 0xffe6f6, 0xff3ab0, true, 1, 1.5); }
   const on = !!(GF.orb && GF.orb.own === 0); if (on && !CHV.wasOn && CHV.cent && !CHV.dead && !(CHV.cen && CHV.cen.alive) && typeof spawnCentipede === 'function' && CEN.on) { /* its keeper wakes */
     const a = rand(0, 6.28), C = spawnCentipede(new THREE.Vector3(B.c.x + Math.sin(a) * (B.h - 3), B.c.y + B.h, B.c.z + Math.cos(a) * (B.h - 3)), 10); if (C) { C.chv = true; CHV.cen = C; } }
+  if (on && !CHV.wasOn) JET.fuel = Math.max(JET.fuel, JET.max); if (on && P.grounded) JET.fuel = Math.min(JET.max, JET.fuel + dt * 3); /* (8xx, his: 'I can't get off') on the cube she always has a jetpack: jet away from it to break free */
   CHV.wasOn = on; if (on) CHV.landT = 0;
   // the ports: idle twitch, the open ones glow + swallow grenades
   for (const Pt of CHV.port) { Pt.t += dt; if (Pt.jolt > 0) { Pt.jolt -= dt; Pt.g.position.copy(Pt.pc).addScaledVector(Pt.n, Math.sin(Pt.jolt * 90) * Pt.jolt * .3); }
@@ -1070,8 +1074,8 @@ BANNER.msg['CUBE HIVE DESTROYED'] = ['CUBE HIVE', 'DESTROYED'];
 // its hook in the hive loop: built once the city is there, ticked with the hives (its S lives in HIVE.live: hits / blasts / melee reach the ports)
 function chvLoop(dt) { if (!CHV.on || selecting) return; if (!CHV.built) { CHV.wait = (CHV.wait || 0) + dt; if (CHV.wait > 1.2) { try { chvBuild(); } catch (e) { CHV.err = String(e && e.stack || e).slice(0, 300); CHV.on = false; console.warn('cubehive', e); } } return; } chvTick(dt); } /* ticked here, near or far (the LOD + the pad) */
 setTimeout(() => aimRegister(2, 'cubehive', add => { if (!CHV.built || CHV.dead) return; for (const Pt of CHV.port) if (Pt.st !== 'blown') add(() => Pt.pc.clone().addScaledVector(Pt.n, .4), 1.3, Pt.T); }), 0);
-setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.chv', JSON.stringify({ h: CHV.h, lift: CHV.lift, ports: CHV.ports, g: CHV.g, cent: CHV.cent })); } catch (e) {} };
-  for (const [n, k, lo, hi, st] of [['CUBE SIZE (half m)', 'h', 6, 12, 1], ['CUBE HEIGHT m', 'lift', 20, 50, 1], ['CUBE PORTS', 'ports', 1, 6, 1], ['CUBE GRAVITY', 'g', .5, 1.5, .05]]) {
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.chv', JSON.stringify({ h: CHV.h, lift: CHV.lift, ports: CHV.ports, g: CHV.g, cent: CHV.cent, pull: CHV.pull })); } catch (e) {} };
+  for (const [n, k, lo, hi, st] of [['CUBE SIZE (half m)', 'h', 6, 12, 1], ['CUBE HEIGHT m', 'lift', 20, 50, 1], ['CUBE PORTS', 'ports', 1, 6, 1], ['CUBE GRAVITY', 'g', .5, 1.5, .05], ['CUBE PULL RANGE m', 'pull', 6, 18, 1]]) {
     const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
     const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = st; i.value = CHV[k]; i.style.flex = '1';
     const lb = () => t.textContent = n + ' ' + CHV[k] + ' (reload)'; lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
@@ -1080,6 +1084,9 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
 // (debug) JAX.hive.cube('info' | 'pad' (put her on the pad) | 'open', i | 'blow', i | 'nade', i (a grenade dropped onto port i) | 'all' (blow every port))
 function chvDbg(c, i = 0) { if (!CHV.built) return { on: CHV.on, wait: CHV.wait, err: CHV.err }; const Pt = CHV.port[i], P = player;
   if (c === 'pad') { P.pos.set(CHV.pad.position.x, CHV.padY + .05, CHV.pad.position.z); P.vel.set(0, 0, 0); return true; }
+  if (c === 'shootL' && Pt) { if (GF.kind === 'flat') return 'not on the cube'; const w = Pt.pc.clone().addScaledVector(Pt.n, .3), l = gfL(w, new THREE.Vector3()), was = GF.local; GF.local = true; let T; try { T = hiveAt(l, .15); if (T) hiveHurt(T, 1, l.clone()); } finally { GF.local = was; } return [!!T, Pt.hp, Pt.st]; }
+  if (c === 'away') { const B = CHV.B, d = P.pos.clone().sub(B.c).normalize(); P.pos.copy(B.c).addScaledVector(d, B.h * 1.8 + i); P.vel.copy(d).multiplyScalar(2); return P.pos.toArray().map(v => +v.toFixed(1)); }
+  if (c === 'shoot' && Pt) { const T = hiveAt(Pt.pc.clone().addScaledVector(Pt.n, .3), .15); if (T) hiveHurt(T, 1, Pt.pc.clone()); return [!!T, Pt.hp, Pt.st]; }
   if (c === 'open' && Pt) { chvPortHurt(Pt, 999, Pt.pc.clone()); return Pt.st; } if (c === 'blow' && Pt) { if (Pt.st === 'armour') chvPortHurt(Pt, 999, Pt.pc.clone()); chvPortBlow(Pt); return CHV.S.bst; }
   if (c === 'all') { for (const o of CHV.port) chvDbg('blow', o.i); return CHV.S.bst; }
   if (c === 'scan') { const out = [], [x0, z0] = i || [0, 0]; for (let x = x0 - 64; x <= x0 + 64; x += 8) for (let z = z0 - 64; z <= z0 + 64; z += 8) { if (!chunks.has(Math.floor((x + 16) / 32) + ',' + Math.floor((z + 16) / 32)) && !chunks.has(Math.round(x / 32) + ',' + Math.round(z / 32))) continue; out.push([x, z, +chvTopAt(x, z, 11).toFixed(1), +hiveTop(x, z).toFixed(1)]); } out.sort((a, b) => a[2] - b[2]); return { n: out.length, best: out.slice(0, 15), keys: [...chunks.keys()].slice(0, 30) }; }
