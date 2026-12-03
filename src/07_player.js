@@ -243,11 +243,81 @@ function weaponJoints(srcScene, tgtScene, cache) {
 // (build 662) ROACH's back TUBES, RIGID: every vertex of the primitive drawn with material `matName` is re-bound to Spine2 alone (weight 1) and takes the
 // body's own material (one Tripo texture -- the white was only his marker). TUBES.mode: RIGID | HIDDEN (perf panel ROACH TUBES); LIVE (a chain pinned at both
 // ends) is the next pass
-const TUBES = { mode: (() => { try { return localStorage.getItem('jax.tubes') || 'RIGID'; } catch (e) { return 'RIGID'; } })(), meshes: [] };
+const TUBES = { mode: (() => { try { const v = localStorage.getItem('jax.tubes2'); return v === 'RIGID' || v === 'HIDDEN' ? v : 'LIVE'; } catch (e) { return 'LIVE'; } })(), meshes: [], n: 10, slack: .03, damp: 2.2, grav: 9.8, iters: 8 }; // (686) LIVE by default (a fresh key)
 function tubesRigid(sc, matName) { let body = null, tubes = []; sc.traverse(o => { if (!o.isSkinnedMesh) return; if (o.material && o.material.name === matName) tubes.push(o); else body = body || o; });
   for (const t of tubes) { const sk = t.skeleton, si = sk.bones.findIndex(b => /Spine2$/.test(b.name)); if (si < 0) continue; const I = t.geometry.attributes.skinIndex, W = t.geometry.attributes.skinWeight;
     for (let i = 0; i < I.count; i++) { I.setXYZW(i, si, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0); } I.needsUpdate = W.needsUpdate = true;
-    if (body) t.material = body.material; t.userData.tube = 1; t.visible = TUBES.mode !== 'HIDDEN'; TUBES.meshes.push(t); } }
+    if (body) t.material = body.material; t.userData.tube = 1; t.visible = TUBES.mode === 'RIGID'; TUBES.meshes.push(t); } }
+// (build 686) THE LIVE TUBES (his: "four tubes on its back need dynamic rigging ... a joint chain attached at two points"): built at load from the tube
+// primitive itself -- its verts welded and split into connected TUBES; each tube's top end = its highest vertex, its other end = the vertex farthest along
+// the mesh (graph distance), its arc-length s(v) = that distance / the tube's length; the rest centreline sampled at TUBES.n points. Each end is PINNED to
+// the body bone whose segment (bone -> its child) lies nearest it at rest (measured: the tops on Spine2, the bottoms on a shin / foot), carried in that
+// bone's frame. Every frame (tubesTick): verlet in WORLD space (inertia from his motion, gravity, damping exp(-k dt)), segment lengths + TUBES.slack, the
+// interior pushed out of capsules round his spine + legs (each capsule's radius = the tubes' own rest clearance from it, so the rest pose is never inside);
+// then every vertex rides the chain: centre at its s + its rest cross-section offset turned by its segment's turn off rest (in the model's frame).
+function tubesBuild(sc, matName) {
+  sc.updateMatrixWorld(true); const src = []; sc.traverse(o => { if (o.isSkinnedMesh && o.material && o.material.name === matName) src.push(o); }); if (!src.length) return null;
+  const toL = new THREE.Matrix4().copy(sc.matrixWorld).invert(), bones = []; sc.traverse(o => { if (o.isBone && /mixamorig/.test(o.name)) bones.push(o); });
+  const segDist = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+  const bw = b => b.getWorldPosition(new THREE.Vector3()), kid = b => b.children.find(c => c.isBone);
+  const pinOf = p => { let best = null, bd = 1e9; for (const b of bones) { const k = kid(b); if (!k || /Hand|Finger|Thumb|Index|Middle|Ring|Pinky|Head|Toe_End/.test(b.name)) continue; const d = segDist(p, bw(b), bw(k)); if (d < bd) { bd = d; best = b; } }
+    return { bone: best, off: best.worldToLocal(p.clone()) }; };
+  const out = [];
+  for (const m of src) { const geo = m.geometry, P = geo.attributes.position, n = P.count, W = [], v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); W.push(v.clone().applyMatrix4(m.matrixWorld)); }
+    const key = p => p.toArray().map(x => Math.round(x * 4000)).join(','), wid = new Map(), weld = new Int32Array(n); for (let i = 0; i < n; i++) { const k = key(W[i]); if (!wid.has(k)) wid.set(k, wid.size); weld[i] = wid.get(k); }
+    const par = Array.from({ length: wid.size }, (_, i) => i), f = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; }, idx = geo.index ? geo.index.array : Array.from({ length: n }, (_, i) => i);
+    for (let t = 0; t < idx.length; t += 3) { const a0 = weld[idx[t]]; par[f(weld[idx[t + 1]])] = f(a0); par[f(weld[idx[t + 2]])] = f(a0); }
+    const adj = new Map(), wpos = new Map(); for (let i = 0; i < n; i++) wpos.set(weld[i], W[i]);
+    for (let t = 0; t < idx.length; t += 3) { const a0 = weld[idx[t]], b0 = weld[idx[t + 1]], c0 = weld[idx[t + 2]]; for (const [x, y] of [[a0, b0], [b0, c0], [c0, a0]]) { (adj.get(x) || adj.set(x, []).get(x)).push(y); (adj.get(y) || adj.set(y, []).get(y)).push(x); } }
+    const comps = new Map(); for (let i = 0; i < n; i++) { const r = f(weld[i]); (comps.get(r) || comps.set(r, []).get(r)).push(i); }
+    const S = new Float32Array(n), T = new Int8Array(n), tubes = [];
+    for (const [r, vs] of comps) { const ti = tubes.length; let top = vs[0]; for (const i of vs) if (W[i].y > W[top].y) top = i;
+      const D = new Map([[weld[top], 0]]), q = [weld[top]]; while (q.length) { let bi = 0; for (let j = 1; j < q.length; j++) if (D.get(q[j]) < D.get(q[bi])) bi = j; const x = q.splice(bi, 1)[0];
+        for (const y of adj.get(x) || []) { const nd = D.get(x) + wpos.get(x).distanceTo(wpos.get(y)); if (!D.has(y) || nd < D.get(y)) { D.set(y, nd); q.push(y); } } }
+      let far = weld[top]; for (const [k, d] of D) if (d > D.get(far)) far = k; const tot = Math.max(1e-6, D.get(far));
+      for (const i of vs) { S[i] = (D.get(weld[i]) || 0) / tot; T[i] = ti; }
+      const N = TUBES.n, rest = []; for (let b = 0; b < N; b++) { const s0 = b / (N - 1), sel = vs.filter(i => Math.abs(S[i] - s0) < .5 / (N - 1) + 1e-6); const c = new THREE.Vector3(); sel.forEach(i => c.add(W[i])); rest.push(sel.length ? c.multiplyScalar(1 / sel.length) : W[top].clone()); }
+      rest[0] = W[top].clone(); rest[N - 1] = wpos.get(far).clone();
+      tubes.push({ rest, len: rest.slice(1).map((p, i) => p.distanceTo(rest[i])), pinA: pinOf(rest[0]), pinB: pinOf(rest[N - 1]), p: null, o: null }); }
+    // the rest centre + tangent of every vertex, its cross-section offset (model frame)
+    const restL = tubes.map(t => t.rest.map(p => p.clone().applyMatrix4(toL))), off = new Float32Array(n * 3), seg = new Uint8Array(n), sf = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const R = restL[T[i]], N = R.length, x = S[i] * (N - 1), k = Math.min(N - 2, Math.floor(x)), u = x - k; seg[i] = k; sf[i] = u;
+      const c = R[k].clone().lerp(R[k + 1], u), wl = W[i].clone().applyMatrix4(toL); wl.sub(c).toArray(off, i * 3); }
+    const nrm = geo.attributes.normal ? geo.attributes.normal.array.slice() : null;
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); if (nrm) g2.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); if (geo.attributes.uv) g2.setAttribute('uv', geo.attributes.uv); if (geo.index) g2.setIndex(geo.index);
+    // the rest normals, in the model frame (the bind is a pure scale + turn: its rotation applies)
+    const rq = new THREE.Quaternion(); new THREE.Matrix4().multiplyMatrices(toL, m.matrixWorld).decompose(new THREE.Vector3(), rq, new THREE.Vector3());
+    const nr = nrm ? new Float32Array(n * 3) : null; if (nr) for (let i = 0; i < n; i++) v.fromArray(nrm, i * 3).applyQuaternion(rq).normalize().toArray(nr, i * 3);
+    const live = new THREE.Mesh(g2, m.material); live.frustumCulled = false; live.castShadow = true; live.visible = false; live.userData.tubeLive = 1;
+    out.push({ src: m, live, tubes, restL, T, S, seg, sf, off, nr, restTan: restL.map(R => R.slice(1).map((p, i) => p.clone().sub(R[i]).normalize())) }); }
+  return out; }
+const _ubV = new THREE.Vector3(), _ubW = new THREE.Vector3(), _ubQ = new THREE.Quaternion(), _ubM = new THREE.Matrix4(), _ubC = new THREE.Vector3();
+function tubesTick(rec, dt) { if (!rec || !rec.tubes || !rec.scene.parent) return; const live = TUBES.mode === 'LIVE';
+  for (const T of rec.tubes) { T.live.visible = live && rec.scene.visible; T.src.visible = TUBES.mode === 'RIGID'; }
+  if (!live) return; dt = Math.min(.05, Math.max(1e-4, dt)); const sc = rec.scene; sc.updateMatrixWorld(true); _ubM.copy(sc.matrixWorld).invert();
+  const B = n => { let b = null; sc.traverse(o => { if (!b && o.isBone && o.name.endsWith(n)) b = o; }); return b; };
+  if (!rec.tubeCaps) rec.tubeCaps = [['Hips', 'Neck'], ['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot']].map(([a, b]) => ({ a: B(a), b: B(b), r: null })).filter(c => c.a && c.b);
+  const caps = rec.tubeCaps.map(c => ({ c, a: c.a.getWorldPosition(new THREE.Vector3()), b: c.b.getWorldPosition(new THREE.Vector3()) }));
+  const damp = Math.exp(-TUBES.damp * dt), g = TUBES.grav * dt * dt, ws = sc.getWorldScale(_ubW).x;
+  for (const M of rec.tubes) { for (const t of M.tubes) { const N = t.rest.length, A = t.pinA.bone.localToWorld(t.pinA.off.clone()), Z = t.pinB.bone.localToWorld(t.pinB.off.clone());
+      if (!t.p || t.p[0].distanceTo(A) > 1.5) { t.p = t.rest.map(p => p.clone().applyMatrix4(sc.matrixWorld)); t.o = t.p.map(p => p.clone()); } // first frame / a teleport: from the rest shape
+      for (let i = 1; i < N - 1; i++) { const p = t.p[i], o = t.o[i]; _ubV.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_ubV); p.y -= g; }
+      t.p[0].copy(A); t.p[N - 1].copy(Z); t.o[0].copy(A); t.o[N - 1].copy(Z);
+      for (let it = 0; it < TUBES.iters; it++) {
+        for (let i = 0; i < N - 1; i++) { const a = t.p[i], b = t.p[i + 1], L = t.len[i] * ws * (1 + TUBES.slack); _ubV.subVectors(b, a); const d = _ubV.length() || 1e-6, k = (d - L) / d;
+          const wa = i === 0 ? 0 : .5, wb = i + 1 === N - 1 ? 0 : .5, s = wa + wb; if (!s) continue; a.addScaledVector(_ubV, k * wa / s); b.addScaledVector(_ubV, -k * wb / s); }
+        for (let i = 2; i < N - 2; i++) for (const C of caps) { // the body: out of each capsule (radius measured once, from the rest shape's clearance)
+          if (C.c.r == null) { let r = 1; for (const p of t.rest.slice(2, -2)) { const q = p.clone().applyMatrix4(sc.matrixWorld), ab = C.b.clone().sub(C.a), u = Math.max(0, Math.min(1, q.clone().sub(C.a).dot(ab) / ab.lengthSq())); r = Math.min(r, q.distanceTo(C.a.clone().addScaledVector(ab, u))); } C.c.r = Math.min(.14, r * .9) / ws; }
+          const p = t.p[i], ab = _ubC.subVectors(C.b, C.a), u = Math.max(0, Math.min(1, _ubV.subVectors(p, C.a).dot(ab) / Math.max(1e-9, ab.lengthSq()))), cp = C.a.clone().addScaledVector(ab, u), d = p.distanceTo(cp), R = C.c.r * ws;
+          if (d < R && d > 1e-6) p.lerp(cp, 1 - R / d); } } }
+    // skin: every vertex on its segment (model frame)
+    const pos = M.live.geometry.attributes.position, nrm = M.live.geometry.attributes.normal, L = M.tubes.map(t => t.p.map(p => p.clone().applyMatrix4(_ubM)));
+    const Q = M.tubes.map((t, ti) => L[ti].slice(1).map((p, i) => new THREE.Quaternion().setFromUnitVectors(M.restTan[ti][i], _ubV.subVectors(p, L[ti][i]).normalize())));
+    for (let i = 0; i < pos.count; i++) { const ti = M.T[i], k = M.seg[i], u = M.sf[i], P = L[ti], q = _ubQ.copy(Q[ti][k]); if (k + 1 < Q[ti].length && u > .5) q.slerp(Q[ti][k + 1], u - .5); else if (k > 0 && u < .5) q.slerp(Q[ti][k - 1], .5 - u);
+      _ubC.copy(P[k]).lerp(P[k + 1], u).add(_ubV.fromArray(M.off, i * 3).applyQuaternion(q)); pos.setXYZ(i, _ubC.x, _ubC.y, _ubC.z);
+      if (nrm && M.nr) { _ubV.fromArray(M.nr, i * 3).applyQuaternion(q); nrm.setXYZ(i, _ubV.x, _ubV.y, _ubV.z); } }
+    pos.needsUpdate = true; if (nrm) nrm.needsUpdate = true; } }
 const LOADP = {}; // one load per hero: the select screen's first pick, the background loads and a hero that borrows another's clips share it
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
@@ -444,7 +514,7 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = {});
-      if (def.tubes) tubesRigid(gltf.scene, def.tubes); // (rtCache: the rest map, kept for her stance poses below)
+      if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
@@ -547,7 +617,7 @@ function loadChar1(def, srcRec) {
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
-    const done = () => { xrayChar(rec); RECS[def.id] = rec; ok(rec); };
+    const done = () => { xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) rec.scene.add(T.live); } RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
     if (!def.poses) { done(); return; }
     // (build 660) HIS OWN STANCE CLIPS (def.stance: { pose_pistol: url, ... }): Mixamo clips made on HER body (his FBX, converted once by work/rh/conv.mjs with
     // retargetClips onto her rig -> a three AnimationClip JSON), in place of CYANIDE's retargeted pose; they LOOP (rec.loopPose)

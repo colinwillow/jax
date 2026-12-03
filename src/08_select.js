@@ -776,8 +776,8 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
 { const mk = (lbl, key, opts) => { const b = document.createElement('button'); const draw = () => b.textContent = lbl + ' ' + TQ[key]; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TQ[key] = opts[(opts.indexOf(TQ[key]) + 1) % opts.length]; tqSave(); draw(); }); perfRow('LOOK', b); };
   mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['MOON', 'ON', 'OFF']); mk('TITLE DIM', 'dim', ['ON', 'OFF']);
-  { const b = document.createElement('button'); const lbl = () => b.textContent = 'ROACH TUBES ' + TUBES.mode; lbl(); /* (build 662) his back tubes: RIGID (on Spine2) / HIDDEN */
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TUBES.mode = TUBES.mode === 'RIGID' ? 'HIDDEN' : 'RIGID'; try { localStorage.setItem('jax.tubes', TUBES.mode); } catch (er) {} for (const t of TUBES.meshes) t.visible = TUBES.mode !== 'HIDDEN'; lbl(); }); perfRow('LOOK', b); } mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'ROACH TUBES ' + TUBES.mode; lbl(); /* (build 686) his back tubes: LIVE (the pinned chain) / RIGID (on Spine2) / HIDDEN */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TUBES.mode = { LIVE: 'RIGID', RIGID: 'HIDDEN', HIDDEN: 'LIVE' }[TUBES.mode]; try { localStorage.setItem('jax.tubes2', TUBES.mode); } catch (er) {} for (const t of TUBES.meshes) t.visible = TUBES.mode === 'RIGID'; lbl(); }); perfRow('LOOK', b); } mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
 
 /* (build 665, his: "the title screen is still not centered and the start button is also not centered") -- iOS Safari keeps a running CSS animation's
    translateX(-50%) resolved against the element's width WHEN THE ANIMATION STARTED; the logo + START animate (logoFloat / startPulse) and tqmoon (or a
