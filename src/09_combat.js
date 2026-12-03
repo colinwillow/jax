@@ -1078,7 +1078,7 @@ function xhDown(P) { const up = gravUp(P.pos, _xhu), from = _xhd.copy(P.pos).add
 // there). AIR GRENADE: DROP / THROW (the old aimed throw) on PLAYER & MOVES. Grenade physics untouched.
 const AIRNADE = { hov: true, mode: 'DROP', hold: .18, R: 3.2, on: false, btn: null, t0: 0, sx: 0, sy: 0, off: new THREE.Vector2(), land: new THREE.Vector3(), dv: new THREE.Vector3(), ok: false, ring: null };
 try { if (localStorage.getItem('jax.airnade') === 'THROW') AIRNADE.mode = 'THROW'; if (localStorage.getItem('jax.airbombhov') === '0') AIRNADE.hov = false; } catch (e) {}
-// (build 7XX, his: "if you're in the air and press and HOLD the bomb button, she should use her jet feet the same way as when she's shooting, so we can actually
+// (build 715, his: "if you're in the air and press and HOLD the bomb button, she should use her jet feet the same way as when she's shooting, so we can actually
 // place the bomb") while the DROP AIM is on she rides her JET FEET exactly as when shooting: no jetpack fuel = the SHOOTING HANG (10's want: gravity eased
 // out, a slow sink, the boots' flames + hiss); with jetpack fuel = the jet-shoot HOVER (10 jetHov: fall eased to 0, none burnt); the stick still drifts her until release / landing; a tap never reaches the aim, so no
 // hover. AIR BOMB HOVER: ON / OFF on PLAYER & MOVES.
