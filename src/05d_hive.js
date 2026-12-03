@@ -623,27 +623,29 @@ function hiveBuriedVia(R, gp, c, turns) { const py = c.y + HIVE.portY, top = gp[
 // All dead = it FALLS: tumbles, smashes into the ground / a roof -- a big fire explosion, after-blasts, debris, flames, a shake; whatever is under it
 // is hurt (enemies by the blast, her if she is under it) -- and the POWER CRYSTAL pops out of the wreck. No more flyers. Online: the host owns it; a
 // thruster's death syncs as a hub death (index -2 - t), a late joiner gets the dead ones.
-const HFB = { h: 12, n: 4, r: 2.75, hp: 8, sink: 1.6, list: .2, blast: 6, fall: 18 };
-const HFG = { hull: new THREE.SphereGeometry(1, 20, 14).scale(2.3, 1.35, 2.3), dome: new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.3, .8, 1.3).translate(0, 1.0, 0),
+const HFB = { hole: 1.1, h: 12, n: 4, r: 2.75, hp: 8, sink: 1.6, list: .2, blast: 6, fall: 18 };
+const HFG = { hull: new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, .55, Math.PI - .55).scale(2.3, 1.35, 2.3), /* (build 653) OPEN at the top: drop a grenade in */ dome: new THREE.TorusGeometry(Math.sin(.55) * 2.3, .14, 6, 26).rotateX(Math.PI / 2).translate(0, Math.cos(.55) * 1.35, 0),
   belt: new THREE.TorusGeometry(2.32, .09, 6, 36).rotateX(Math.PI / 2), mouthRim: new THREE.TorusGeometry(.85, .16, 6, 20).rotateX(Math.PI / 2).translate(0, -1.3, 0),
   petal: new THREE.BoxGeometry(.8, .08, .85).translate(0, 0, .42), nacelle: new THREE.CylinderGeometry(.45, .55, 1.1, 10), nozzle: new THREE.CylinderGeometry(.5, .32, .45, 10).translate(0, -.75, 0),
   strut: new THREE.BoxGeometry(.25, .22, 1), plume: new THREE.ConeGeometry(.42, 2.2, 12, 1, true).rotateX(Math.PI).translate(0, -2.0, 0), ringOk: new THREE.TorusGeometry(.72, .035, 4, 24).rotateX(Math.PI / 2) };
-const HFM = { plume: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .6, 1.8), toneMapped: false, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }) };
+const HFM = { inner: new THREE.MeshStandardMaterial({ color: 0x141318, roughness: .7, metalness: .4, side: THREE.BackSide }), plume: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .6, 1.8), toneMapped: false, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }) };
 function hiveFlyerMake(S) { const R = S.root = new THREE.Group(), F = new THREE.Group(), c = S.c, KV = HVK.flyer; S.KV = KV; scene.add(R); R.add(F); S.fg = F; S.style = 'flyerbase';
   const mk = (geo, mat, par = F, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; par.add(m); return m; };
-  S.hull = [mk(HFG.hull, HVM.metal), mk(HFG.dome, HVM.trim), mk(HFG.mouthRim, HVM.trim)]; S.neon = [mk(HFG.belt, KV.neon, F, false)]; { const b2 = mk(HFG.belt, KV.neon, F, false); b2.position.y = .55; b2.scale.setScalar(.86); S.neon.push(b2); }
+  S.hull = [mk(HFG.hull, HVM.metal), mk(HFG.dome, HVM.trim), mk(HFG.mouthRim, HVM.trim), mk(HFG.hull, HFM.inner, F, false)]; S.neon = [mk(HFG.belt, KV.neon, F, false)]; { const b2 = mk(HFG.belt, KV.neon, F, false); b2.position.y = .55; b2.scale.setScalar(.86); S.neon.push(b2); }
   S.iris = []; for (let q = 0; q < 4; q++) { const h = new THREE.Group(); h.rotation.y = q * Math.PI / 2; h.position.y = -1.38; F.add(h); const hinge = new THREE.Group(); hinge.position.z = -.82; h.add(hinge); mk(HFG.petal, HVM.metal, hinge); S.iris.push(hinge); }
   S.thr = []; const M = S.M; M.thr = M.thr || [];
   for (let t = 0; t < HFB.n; t++) { const a = (t + .5) / HFB.n * Math.PI * 2, g = new THREE.Group(); g.position.set(Math.sin(a) * HFB.r, -.2, Math.cos(a) * HFB.r); F.add(g);
     const st = mk(HFG.strut, HVM.trim, F); st.position.set(Math.sin(a) * (HFB.r - .7), -.15, Math.cos(a) * (HFB.r - .7)); st.rotation.y = a;
     const parts = [mk(HFG.nacelle, HVM.trim, g), mk(HFG.nozzle, HVM.metal, g)], plume = mk(HFG.plume, HFM.plume, g, false), ring = mk(HFG.ringOk, KV.neon, g, false); ring.position.y = .2;
     const T = { beacon: true, thr: true, S, t, i: -2 - t, g, parts, plume, ring, hp: HFB.hp, alive: !M.thr.includes(t), flashT: 0, hurt: (dmg, p) => thrHurt(T, dmg, p) }; S.thr.push(T); if (!T.alive) thrDead(T, true); }
-  S.gem = mk(HVB.gem, HVM.gem, F, false); S.gem.visible = false; S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem, false); S.gemShell.scale.setScalar(1.35);
+  S.gem = mk(HVB.gem, HVM.gem, F, false); S.gem.position.y = -.1; S.gem.scale.setScalar(.6); S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem, false); S.gemShell.scale.setScalar(1.35); /* (build 653) the crystal glows INSIDE, seen through the open top: the target */
   S.home = Object.assign([c.x, c.z], { hive: true }); S.cd = HIVE.first; S.sp = 'idle'; S.spT = 0; S.h = HFB.h; S.yaw = 0; S.tilt = new THREE.Quaternion(); S.bst = 'hover';
   S.B = { beacon: true, S, i: -1, alive: !M.open, hurt: (dmg, p) => fbHullHurt(S, dmg, p) };
   S.beaconAt = (p, pad) => { if (S.blown || S.falling) return null; const q = F.worldToLocal(_hY0.copy(p)); for (const T of S.thr) if (T.alive && q.distanceTo(T.g.position) < .9 + pad) return T;
+    if (Math.hypot(q.x, q.z) < HFB.hole && q.y > -.35) return null; /* the OPEN TOP: shots + grenades fall in */
     return (q.x / (2.3 + pad)) ** 2 + (q.y / (1.5 + pad)) ** 2 + (q.z / (2.3 + pad)) ** 2 < 1 ? S.B : null; };
-  S.beaconBlast = (p, R2) => { if (S.blown || S.falling) return; for (const T of S.thr) if (T.alive && T.g.getWorldPosition(_hw).distanceTo(p) < R2 + .9) thrHurt(T, HFB.blast, p.clone()); };
+  S.beaconBlast = (p, R2) => { if (S.blown || S.falling) return; { const q = F.worldToLocal(_hY0.copy(p)); if (Math.hypot(q.x, q.z) < HFB.hole + .3 && q.y > -1.1 && q.y < 1.9) { /* (build 653, his: 'the top is OPEN: fly over it and drop a GRENADE into it') a blast INSIDE the pod: every thruster goes */
+      hiveToast('DIRECT HIT', 'FLYER BASE GOING DOWN'); for (const T of S.thr) if (T.alive) thrHurt(T, 999, T.g.getWorldPosition(new THREE.Vector3())); return; } } for (const T of S.thr) if (T.alive && T.g.getWorldPosition(_hw).distanceTo(p) < R2 + .9) thrHurt(T, HFB.blast, p.clone()); };
   S.tick = dt => fbTick(S, dt); fbPose(S, 0);
   try { warmObj(R); } catch (e) {}
   if (M.open) fbWreck(S, null, true); }
@@ -698,7 +700,7 @@ function fbWreck(S, top, quiet) { const c = S.c; S.blown = true; S.B.alive = fal
   if (quiet) { S.fg.position.set(c.x, top + .9, c.z); S.fg.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, .4).normalize(), .5); } else S.fg.position.y = top + .9;
   for (const m of S.hull) m.material = HVM.wreck; for (const n of S.neon) n.visible = false; for (const T of S.thr) { T.plume.visible = T.ring.visible = false; for (const m of T.parts) m.material = HVM.wreck; } for (const h of S.iris) h.visible = false;
   S.wreckP = S.fg.position.clone(); S.fireT = quiet ? 0 : 6; S.bg = new THREE.Group(); S.bg.position.set(S.wreckP.x, top - 1.3, S.wreckP.z); S.root.add(S.bg); S.bg.add(S.gem);
-  S.gem.position.set(0, quiet ? 3.1 : 2.2, 0); S.gem.quaternion.identity(); S.gem.visible = !S.M.taken; S.gemT = 0; S.bst = S.M.taken ? 'clear' : 'open'; hiveCoreBar(S); }
+  S.gem.position.set(0, quiet ? 3.1 : 2.2, 0); S.gem.quaternion.identity(); S.gem.scale.setScalar(1); S.gem.visible = !S.M.taken; S.gemT = 0; S.bst = S.M.taken ? 'clear' : 'open'; hiveCoreBar(S); }
 // ================================================================ NO MORE SWARMS (build 581; his, after the full world: "absolute mayhem... I shouldn't be getting
 // swarmed by 13 wasps and 13 flyers and 13 ground walkers. They need range. Maybe two types at once, definitely not more than two, most of the time one,
 // because you go to a base and those enemies are around THEIR base: they have a PERIMETER. They don't walk from every angle of the map to come find you").
@@ -760,3 +762,6 @@ function waspYellow(m) { if (!m || m.userData.waspY) return; m.userData.waspY = 
       { float em = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)); totalEmissiveRadiance = vec3(1., .8, .1) * em; /* its painted emissive (the pink specks) glows yellow */
         float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); totalEmissiveRadiance += vec3(1., .8, .1) * wyA * smoothstep(.55, .85, l) * 1.4; }`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|waspY'; }; m.needsUpdate = true; }
+
+// (build 653) the flyer base's hull is SOLID to grenades / rockets (05 solidAt): they bounce off it or stick to it -- its open top lets them fall in
+function hiveSolid(p) { for (const S of HIVE.live) if (S.style === 'flyerbase' && S.awake && !S.blown && !S.falling && Math.abs(p.x - S.fg.position.x) < 3.5 && Math.abs(p.z - S.fg.position.z) < 3.5 && S.beaconAt(p, 0) === S.B) return true; return false; }

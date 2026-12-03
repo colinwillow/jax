@@ -4,7 +4,7 @@
 // (flames + sparks out of the nozzles, a cyan ring underneath) and bobs; every other one SLIDES back and forth and carries her. The TOP one holds
 // a POWER CACHE (a spinning crystal): land on it = a burst of power + bomb charges. Colliders are live STATIC boxes moved each frame; a route
 // avoids the chunk's blocks (a platform that would sit in a building is raised until it is clear).
-const SKYP = { hp: 4, back: 25, r: 1.6, th: .4, first: 3, step: [3.5, 5], rise: [2.4, 3.3], n: [4, 6], slide: 2.4, period: 7 };
+const SKYP = { hp: 4, back: 25, r: 2.2, th: .4, first: 3, step: [4.4, 6], wallGap: 1.2, /* (hive worker, his: 'the yellow platforms are too small to hop between on mobile' + 'a platform in the side of the wall I was wall-running up'): wider, and kept wallGap m off any wall */ rise: [2.4, 3.3], n: [4, 6], slide: 2.4, period: 7 };
 const skyPads = [];
 const SKYM = { deck: new THREE.MeshStandardMaterial({ color: 0x3a3646, roughness: .45, metalness: .5 }), rim: new THREE.MeshStandardMaterial({ color: 0xd49a2a, roughness: .35, metalness: .7, emissive: new THREE.Color(.25, .14, 0) }),
   ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.8, 2.4), toneMapped: false }), noz: new THREE.MeshStandardMaterial({ color: 0x22202a, roughness: .4, metalness: .8 }) };
@@ -14,7 +14,7 @@ function skyRoute(x, z, R) {
   const n = SKYP.n[0] + Math.floor(R() * (SKYP.n[1] - SKYP.n[0] + 1)); let a = R() * 6.28, px = x, pz = z, py = SKYP.first; const made = [];
   for (let q = 0; q < n; q++) {
     if (q) { a += between(R, -.9, .9); const d = between(R, ...SKYP.step); px += Math.cos(a) * d; pz += Math.sin(a) * d; py += between(R, ...SKYP.rise); }
-    { const clear = (x, y, zz) => { overlaps(x - SKYP.r, y - .6, zz - SKYP.r, x + SKYP.r, y + 2.4, zz + SKYP.r, GOV); return !GOV.length; };
+    { const clear = (x, y, zz) => { const w = SKYP.r + SKYP.wallGap; overlaps(x - w, y - .6, zz - w, x + w, y + 2.4, zz + w, GOV); return !GOV.length; };
       let ok = clear(px, py, pz); // blocked: slide sideways first (keeps the climb reachable), only then rise
       for (let t = 1; !ok && t <= 8; t++) { const aa = a + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * .8, d = 2 + Math.ceil(t / 2) * 1.5, nx = px + Math.cos(aa) * d, nz = pz + Math.sin(aa) * d; if (clear(nx, py, nz)) { px = nx; pz = nz; ok = true; } }
       for (let t = 0; !ok && t < 6; t++) { py += 2.5; ok = clear(px, py, pz); } }
@@ -34,7 +34,7 @@ function updateSky(dt) { const Pl = player;
     const t = clock + P.ph; P.g.position.copy(P.home); P.g.position.y += Math.sin(t * .9) * .22;
     if (P.slide) P.g.position.addScaledVector(P.slide, Math.sin(t * 6.283 / SKYP.period) * SKYP.slide);
     P.g.rotation.y += dt * .15;
-    const p = P.g.position; P.st.min.set(p.x - SKYP.r * .9, p.y - SKYP.th / 2, p.z - SKYP.r * .9); P.st.max.set(p.x + SKYP.r * .9, p.y + SKYP.th / 2, p.z + SKYP.r * .9);
+    const p = P.g.position; P.st.min.set(p.x - SKYP.r * .9, p.y - SKYP.th / 2, p.z - SKYP.r * .9); P.st.max.set(p.x + SKYP.r * .9, p.y + SKYP.th / 2 + .05, p.z + SKYP.r * .9); /* (hive worker) the top = the yellow rim's top: she stands on it and her landing marker shows over it (it sat inside the rim) */
     // she rides it: standing on top, take its motion
     const on = Pl.grounded && Math.abs(Pl.pos.y - P.st.max.y) < .15 && Pl.pos.x > P.st.min.x && Pl.pos.x < P.st.max.x && Pl.pos.z > P.st.min.z && Pl.pos.z < P.st.max.z;
     if (on) { Pl.pos.x += p.x - P.prev.x; Pl.pos.z += p.z - P.prev.z; Pl.pos.y = P.st.max.y;
@@ -237,6 +237,7 @@ function solidAt(p) {
   if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; } /* the cube planet's BODY stops rockets / grenades */
   if (cellAt(p.x, p.y, p.z)) return true;
   if (craneAt(p)) return true; // (build 202) the crane's parts stop rockets / grenades (05c)
+  if (hiveSolid(p)) return true; /* (hive worker) the flyer base's hull stops grenades (its open top lets them in) */
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return true; }
   return false;
