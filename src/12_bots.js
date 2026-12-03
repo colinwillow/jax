@@ -469,3 +469,5 @@ function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.lis
       try { localStorage.setItem('jax.bots', String(BOT.n)); } catch (er) {} lbl(); });
     setInterval(() => { const t = botStatus(); chip.style.display = t ? 'block' : 'none'; if (chip.textContent !== t) chip.textContent = t; }, 500); } }
 if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies, bodyStep, botFrame, botRemote, botHurt }); /* debug handles */
+/* (build 7XX) the AIM TARGETS (09 aimRegister): hostile bot players are tier 1, like the enemies */
+setTimeout(() => aimRegister(1, 'bots', add => { for (const B of BOT.list) if (!B.down && B.root.visible && botHostile(BOT.you, B)) add(() => new THREE.Vector3(B.pos.x, B.pos.y + .9, B.pos.z), .5, B); }), 0);

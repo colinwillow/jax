@@ -224,3 +224,7 @@ function craneDropStep(ch, dt) { ch.drop += dt; const u = Math.min(1, ch.drop / 
 function craneRain(C, dt) { C.t -= dt; if (C.t <= 0 && C.queue.length) { craneChunkRain(C.queue.shift()); C.t = CR.rain.gap; }
   let busy = C.queue.length > 0; for (const ch of C.chunks) if (ch.drop >= 0) { craneDropStep(ch, dt); busy = true; }
   if (!busy) { C.state = 'run'; for (const T of C.tiles) if (!T.ch) craneTileOn(T, true); if (C.gem) { C.gem.visible = true; C.gemT = 0; } C.leg = -1; craneNextLeg(C); } }
+// (build 7XX) the AIM TARGETS (09 aimRegister): a running crane's breakable parts are objectives
+setTimeout(() => aimRegister(2, 'crane', add => { for (const C of cranes) { if (!C.awake || C.state !== 'run') continue;
+  for (const ch of C.chunks) { if (ch.dead || ch.drop >= 0 || !ch.m.visible) continue; const sz = ch.box.getSize(new THREE.Vector3());
+    add(() => ch.box.getCenter(new THREE.Vector3()).applyMatrix4(ch.m.matrixWorld), Math.min(1.5, Math.max(sz.x, sz.y, sz.z) * .5), ch); } } }), 0);

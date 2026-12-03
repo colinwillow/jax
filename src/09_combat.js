@@ -968,7 +968,7 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 // go into the ground"): a candidate counts only with a clear LINE OF SIGHT from the muzzle (no block, set piece or the cube's BODY between), not more than
 // ASSIST.below rad under her (local) horizon, and only when the level shot itself does not meet something solid first (a breakable block / box in front
 // of her wins: no assist then). All tests in the WORLD (wSolid), the candidates mapped from her frame with gfW.
-const ASSIST = { below: .3, belowAir: 1.3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
+const ASSIST = { below: .9 /* (build 7XX) was .3: standing on a pile above a generator; the line-of-sight cast (cube bodies included) already drops the far side of a cube */, belowAir: 1.3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
 function wSolid(p) { const l = GF.local; GF.local = false; try {
   if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
   else if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
@@ -999,6 +999,20 @@ function aimYL(from, dir) { aimPri(from, dir, true); }
 //           level shot meets -- only when tiers 1 and 2 found nothing (a crate cell wins over a plain brick). It never steals from tier 1, however close.
 // loc: from / dir / her position are in her local frame (off the flat world); every world test maps out with gfW.
 const AIMPRI = { drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 };
+// THE AIM TARGET REGISTRY (build 7XX): aimRegister(tier, name, list) -- list(add) calls add(pt, r, ref) for each live shootable: pt() its aim point
+// (world, fresh), r its radius (its own body never blocks its line of sight), ref its record (gone when ref.alive === false / ref.down / ref.dead).
+// The touch assist (aimPri), the desktop / pad ADS snap (xsPick) read the same list. Tier 1 enemies, 2 objectives, 3 barrels / props.
+// AIM TARGETS: ALL / ENEMIES ONLY on PLAYER & MOVES (ENEMIES ONLY = tier 1, no brick scan).
+var AIMSRC; const AIMT = { mode: 'ALL' }; try { if (localStorage.getItem('jax.aimtgt') === 'ENEMIES') AIMT.mode = 'ENEMIES'; } catch (e) {}
+function aimRegister(tier, name, list) { (AIMSRC || (AIMSRC = [])).push({ tier, name, list }); }
+function aimCands() { const out = [], only1 = AIMT.mode === 'ENEMIES';
+  for (const S of AIMSRC || []) { if (only1 && S.tier > 1) continue; try { S.list((pt, r = .6, ref = null) => out.push({ pt, r, ref, tier: S.tier, name: S.name })); } catch (e) {} } return out; }
+const aimGone = C => !!C.ref && (C.ref.alive === false || !!C.ref.down || !!C.ref.dead);
+function losClearR(a, b, r) { const d = a.distanceTo(b) - Math.max(ASSIST.near, r + .25); for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
+setTimeout(() => { /* this file's own: the enemies, the barrels, the breakable props */
+  aimRegister(1, 'enemies', add => { for (const G of golems) if (G.alive && !(G.drop > 0)) add(() => G.c ? G.c.clone() : G.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(G.pos, _v), G.robot ? ROBOT.S * .66 : .75), Math.min(.8, G.r || .6), G); });
+  aimRegister(3, 'barrels', add => { for (const b of barrels) if (b.alive) add(() => b.pos.clone(), .5, b); });
+  aimRegister(3, 'props', add => { for (const R of PROPS) if (R.alive && R.c) add(() => R.c.clone(), .8, R); }); }, 0);
 function aimPri(from, dir, loc) {
   const P = player, L = w => loc ? gfL(w, new THREE.Vector3()) : w.clone(), W = l => loc ? gfW(l, new THREE.Vector3()) : l.clone();
   const fW = W(from), dW = loc ? dir.clone().applyQuaternion(GF.Qd) : dir.clone(), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first */
@@ -1013,19 +1027,17 @@ function aimPri(from, dir, loc) {
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < .5 || d > PISTOL.assistR) return null;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); cone.off = off; cone.d = d; return off < PISTOL.assist * k ? d + off * 8 : null; };
-  let best = null, bd = Infinity, ty = 0, b1off = 9, b1d = 0;
-  // TIER 1: enemies
-  for (const G0 of golems) { if (!G0.alive || G0.drop > 0) continue; const pos = L(G0.c || G0.pos), lift = G0.robot ? ROBOT.S * .66 : G0.c ? 0 : .75, sc = cone(pos);
-    if (sc !== null && sc < bd && seen(pos, pos.y + lift, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { bd = sc; best = pos; ty = pos.y + lift; b1off = cone.off; b1d = cone.d; } }
-  // TIER 2: barrels, breakable props. (build 515, his: "shooting a flaming barrel with the semi-auto rifle, it shot OVER it no matter the distance") an enemy
-  // 45 m beyond (a flyer up in the 6 deg cone) took the shot from a barrel 20 m in front of it. So tier 2 also wins when she is CLEARLY on it: the
-  // barrel / prop is both NEARER than the tier-1 pick and nearer her heading. Any doubt (an enemy more centred, or nearer) stays enemies-first.
-  { let b2 = null, b2d = Infinity, t2 = 0, o2 = 9, d2 = 0;
-    for (const b0 of barrels) { if (!b0.alive) continue; const pos = L(b0.pos), sc = cone(pos);
-      if (sc !== null && sc < b2d && seen(pos, pos.y, Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z))) { b2d = sc; b2 = pos; t2 = pos.y; o2 = cone.off; d2 = cone.d; } }
-    for (const R of PROPS) { if (!R.alive || !R.c) continue; const pos = L(R.c), sc = cone(pos, 1.3), d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z);
-      if (sc !== null && sc < b2d && d < wall + .9 && losClear(fW, R.c)) { b2d = sc; b2 = pos; t2 = pos.y; o2 = cone.off; d2 = cone.d; } }
-    if (b2 && (!best || (d2 < b1d && o2 < b1off))) { best = b2; ty = t2; } }
+  // (build 7XX, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
+  // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
+  // REGISTRY (aimRegister / aimCands, below): every system adds its own shootables once -- enemies + bots (tier 1), objectives (hive generators, the
+  // flyer base's thrusters, crane parts, puzzle / cube switches: tier 2), barrels + props (tier 3). The best of each tier inside the cone and in view;
+  // the highest tier wins, unless a lower tier's pick is both NEARER and more CENTRED (she is clearly on it: build 515). Then the low-brick scan.
+  let best = null, ty = 0; const pick = [];
+  const seenR = (pos, d, r) => { const climb = (pos.y - from.y) / Math.max(1, d); return (d < wall + r + .3 || Math.abs(climb) > ASSIST.over) && climb > -below && losClearR(fW, W(pos), r); };
+  for (const C of aimCands()) { const pos = L(C.pt()), sc = cone(pos, C.tier > 1 ? 1.3 : 1); if (sc === null) continue; const d = cone.d, off = cone.off;
+    if (pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) pick[C.tier] = { pos, sc, d, off }; }
+  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } }
+  if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }
   // TIER 3: a low brick just under her shot line
   if (!best) { const h = Math.hypot(dir.x, dir.z) || 1, hx = dir.x / h, hz = dir.z / h; let crate = null, brick = null;
     for (let t = AIMPRI.near; t <= AIMPRI.far && t < wall && !crate; t += AIMPRI.step) for (let dr = AIMPRI.dstep; dr <= AIMPRI.drop; dr += AIMPRI.dstep) {
@@ -1145,7 +1157,7 @@ function xsTick(dt, gun) { const P = player, w = weapon(); XS.bloom *= Math.exp(
   if (ads && !XS.ads0 && XS.on) { XS.tgt = xsPick(Math.max(xsGap(), 16)); XS.snapT = XS.tgt ? .3 : 0; /* eased in ~.12 s, held through the ADS zoom */ }
   if (!ads) XS.tgt = null; XS.ads0 = ads;
   let sticky = false;
-  if (XS.tgt && XS.on) { const T = XS.tgt; if (T.G && !T.G.alive || T.b && !T.b.alive) XS.tgt = null; else {
+  if (XS.tgt && XS.on) { const T = XS.tgt; if (aimGone(T.C)) XS.tgt = null; else {
     const p = T.p(), v = p.clone().project(camera), K = XS.K[XS.str]; if (v.z > 1) { XS.tgt = null; } else {
       const ty = Math.tan(camera.fov * Math.PI / 360), tx = ty * camera.aspect, ex = Math.atan(v.x * tx), ey = Math.atan(v.y * ty), px = Math.hypot(v.x * innerWidth / 2, v.y * innerHeight / 2);
       let k = 0; if (XS.snapT > 0) { XS.snapT -= dt; k = (1 - Math.exp(-dt / .035)) * K; } /* the snap: ~.12 s */
@@ -1155,15 +1167,12 @@ function xsTick(dt, gun) { const P = player, w = weapon(); XS.bloom *= Math.exp(
   // STICKY (gamepad): slower look while on target
   if (!XS.padX) { XS.padX = TPS.padX; XS.padY = TPS.padY; }
   const sk = sticky ? 1 - .45 * XS.K[XS.str] : 1; TPS.padX = XS.padX * sk; TPS.padY = XS.padY * sk; }
-function xsPick(gapPx) { /* aimPri's order on screen: enemies, then barrels / props; inside the gap, in clear view, the most centred */
-  const cam = camera.position, cands = [], eye = player.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(player.pos, _v), MUZ.up); /* line of sight from her muzzle, not the camera (it sits back among the set) */
-  for (const G of golems) if (G.alive && !(G.drop > 0)) cands.push({ t: 1, G, p: () => G.c ? G.c.clone() : G.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(G.pos, _v), G.robot ? ROBOT.S * .66 : .75) });
-  for (const b of barrels) if (b.alive) cands.push({ t: 2, b, p: () => b.pos.clone() });
-  for (const R of PROPS) if (R.alive && R.c) cands.push({ t: 2, b: R, p: () => R.c.clone() });
+function xsPick(gapPx) { /* the registry in its tier order, on screen: inside the gap, in clear view from her muzzle, the most centred */
+  const eye = player.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(player.pos, _v), MUZ.up); /* line of sight from her muzzle, not the camera (it sits back among the set) */
   let best = null, bs = Infinity;
-  for (const C of cands) { const p = C.p(), d = p.distanceTo(cam); if (d > PISTOL.assistR) continue; const v = p.clone().project(camera); if (v.z > 1) continue;
-    const px = Math.hypot(v.x * innerWidth / 2, v.y * innerHeight / 2); if (px > gapPx) continue; const sc = C.t * 1e4 + px;
-    if (sc < bs && losClear(eye, p)) { bs = sc; best = C; } }
+  for (const C of aimCands()) { const p = C.pt(), d = p.distanceTo(camera.position); if (d > PISTOL.assistR) continue; const v = p.clone().project(camera); if (v.z > 1) continue;
+    const px = Math.hypot(v.x * innerWidth / 2, v.y * innerHeight / 2); if (px > gapPx) continue; const sc = C.tier * 1e4 + px;
+    if (sc < bs && losClearR(eye, p, C.r)) { bs = sc; best = { t: C.tier, C, p: C.pt }; } }
   return best; }
 function xsDraw(dt, k) { if (!XS.els) { const box = document.createElement('div'); Object.assign(box.style, { position: 'fixed', left: '50%', top: '50%', width: '0', height: '0', pointerEvents: 'none', zIndex: 4, opacity: '0' });
     const tick = (w, h) => { const t = document.createElement('div'); Object.assign(t.style, { position: 'absolute', width: w + 'px', height: h + 'px', marginLeft: -w / 2 + 'px', marginTop: -h / 2 + 'px', background: '#5ff3ff', borderRadius: '1px', boxShadow: '0 0 0 1px rgba(6,16,24,.75)' }); box.appendChild(t); return t; };
@@ -1175,9 +1184,10 @@ function xsDraw(dt, k) { if (!XS.els) { const box = document.createElement('div'
 setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
   mk(() => 'AIM SNAP: ' + (XS.on ? 'ON' : 'OFF'), () => { XS.on = !XS.on; try { localStorage.setItem('jax.aimsnap', XS.on ? 'ON' : 'OFF'); } catch (e) {} });
   mk(() => 'AIM SNAP STRENGTH: ' + XS.str, () => { XS.str = { LOW: 'MED', MED: 'HIGH', HIGH: 'LOW' }[XS.str]; try { localStorage.setItem('jax.aimsnapk', XS.str); } catch (e) {} });
+  mk(() => 'AIM TARGETS: ' + (AIMT.mode === 'ALL' ? 'ALL' : 'ENEMIES ONLY'), () => { AIMT.mode = AIMT.mode === 'ALL' ? 'ENEMIES' : 'ALL'; try { localStorage.setItem('jax.aimtgt', AIMT.mode); } catch (e) {} });
   mk(() => 'AIR BOMB HOVER: ' + (AIRNADE.hov ? 'ON' : 'OFF'), () => { AIRNADE.hov = !AIRNADE.hov; try { localStorage.setItem('jax.airbombhov', AIRNADE.hov ? '1' : '0'); } catch (e) {} });
   mk(() => 'AIR GRENADE: ' + AIRNADE.mode, () => { AIRNADE.mode = AIRNADE.mode === 'DROP' ? 'THROW' : 'DROP'; try { localStorage.setItem('jax.airnade', AIRNADE.mode); } catch (e) {} });
-  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.AIRNADE = AIRNADE; } }, 0);
+  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; } }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,

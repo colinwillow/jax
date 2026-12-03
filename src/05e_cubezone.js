@@ -175,3 +175,5 @@ function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.
   if (GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - ORB.pad[0], P.pos.z - ORB.pad[1]) < 1.3 && P.pos.y < ORB.padH) {   /* THE LAUNCHER: up + toward the cube */
     const c = GF.cube.c, dx = c.x + ORB.h + 3.5 - P.pos.x, dz = c.z - P.pos.z, t = ORB.padV / GRAV; P.vel.set(dx / (2 * t), ORB.padV, dz / (2 * t)); P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0;
     sfxLaunch(); for (let q = 0; q < 14; q++) puff(new THREE.Vector3(P.pos.x + rand(-.5, .5), .1, P.pos.z + rand(-.5, .5)), new THREE.Vector3(rand(-1, 1), rand(4, 9), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5); } }
+// (build 7XX) the AIM TARGETS (09 aimRegister): an unlit cube switch is an objective
+setTimeout(() => aimRegister(2, 'cubeswitch', add => { if (!CZ.on || !CZ.built) return; for (const s of CZ.sw) if (!s.lit) add(() => s.g.position.clone(), 1, null); }), 0);

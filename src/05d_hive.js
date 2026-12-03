@@ -846,3 +846,7 @@ function fbColsOff(S) { for (const b of S.cols || []) { const i = STATIC.indexOf
 // holds its refill ENG.repMin..repMax s (randomised per kill), and it never spawns twice within ENG.stagger s -- a wave's refill trickles out. Caps unchanged.
 function hiveGate(o, n, cap) { if (o._n != null && n < o._n) o.refillAt = Math.max(o.refillAt || 0, clock + rand(Math.min(ENG.repMin, ENG.repMax), Math.max(ENG.repMin, ENG.repMax)));
   o._n = n; if (n >= cap || clock < (o.refillAt || 0) || clock - (o.lastSp ?? -99) < ENG.stagger) return false; o.lastSp = clock; o._n = n + 1; return true; }
+// (build 7XX) the AIM TARGETS (09 aimRegister): the generators (hubs) and the flyer base's thrusters are objectives -- the touch assist and the ADS snap pick them
+setTimeout(() => aimRegister(2, 'hive', add => { for (const S of HIVE.live) { if (!S.awake) continue;
+  for (const H of S.hubs) if (H.alive) add(() => H.b0.clone().addScaledVector(H.up, HUB_H * H.k * .55), HUB_R * H.k, H);
+  if (S.thr && !S.blown && !S.falling) for (const T of S.thr) if (T.alive) add(() => T.g.getWorldPosition(new THREE.Vector3()), .9, T); } }), 0);
