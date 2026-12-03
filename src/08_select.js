@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
-const SEL = { yaw: -.5, turn: -.2 }; // (build 411) turn: radians off facing the camera (~11 deg, for shape; yaw is no longer used on the title) // (build 83: the OTHER way -- the launcher off to her far side, her face toward the camera) // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
+const SEL = { yaw: -.5, turn: .45 }; try { const v = parseFloat(localStorage.getItem('jax.tturn')); if (isFinite(v)) SEL.turn = v; } catch (e) {} /* (build 734, his: "they're facing 45 deg to the LEFT, closed off -- turn them the OTHER way, open to the camera"): turn flipped -.2 -> +.45 rad (~26 deg the other way); perf LOOK > TITLE TURN */ // (build 411) turn: radians off facing the camera (~11 deg, for shape; yaw is no longer used on the title) // (build 83: the OTHER way -- the launcher off to her far side, her face toward the camera) // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 let selIdx = 0;
 try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
@@ -558,6 +558,12 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
     for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px;text-align:center';
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELW[k] = Math.round(clamp(SELW[k] + d * st, lo, hi) * 100) / 100; save(); show(); }); r.appendChild(b); }
     r.insertBefore(t, r.firstChild); row.insertBefore(r, row.firstChild); } }, 0);
+/* (build 734) TITLE TURN: his dial for which way the heroes face on the title (SEL.turn, 5 deg a press, + = the way he asked for), remembered (jax.tturn) */
+setTimeout(() => { const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:5px'; const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:10px';
+  const show = () => t.textContent = 'TITLE TURN ' + Math.round(SEL.turn * 180 / Math.PI) + ' deg'; show(); r.appendChild(t);
+  for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px;text-align:center';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SEL.turn = clamp(SEL.turn + d * 5 * Math.PI / 180, -Math.PI / 2, Math.PI / 2); try { localStorage.setItem('jax.tturn', String(SEL.turn)); } catch (e) {} show(); }); r.appendChild(b); }
+  if (typeof perfRow === 'function') perfRow('LOOK', r); }, 0);
 { const d0 = SELG.dbg; SELG.dbg = () => { const o = d0(); const f = selRoot.getWorldPosition(new THREE.Vector3()); let hip = null; model && model.traverse(b => { if (!hip && b.isBone && /hips$/i.test(b.name)) hip = b; });
   { const bx = new THREE.Box3(); model.updateMatrixWorld(true); model.traverse(m => { if (m.isSkinnedMesh) { m.computeBoundingBox(); bx.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
     let head = null, sp = null; model.traverse(b => { if (b.isBone && !head && /head$/i.test(b.name)) head = b; if (b.isBone && !sp && /spine2$|spine1$/i.test(b.name)) sp = b; });
