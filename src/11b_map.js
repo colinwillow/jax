@@ -282,38 +282,72 @@ function mapXPlace() { const now = performance.now(); if (now - (MAP.xT || 0) < 
   perfRow('ONLINE', b); perfRow('ONLINE', b2); perfRow('ONLINE', b3); }
 if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON, mapBaseScan, BIG, bigOpen, bigClose, wpSet, WPH });
 
-// ---------------------------------------------------------------- (778) HIS TOP HUD (his art: images/reference/hud; runtime copies images/ui/hud_top_*)
-// The whole top bar is ONE frame, anchored top-left (safe area), ~94 vw on a portrait phone: health / POWER / VOLTS live in its slots (the 04 hudStack
-// with art set t4o / t4c), MENU is a transparent hit area over his MENU, and the map is either OPEN (the live minimap in his map window, his expand
-// button = close) or CLOSED (his MENU + MAP buttons; MAP = open). The state is remembered (jax.thudmap, default OPEN); a long press on the map still opens
-// the big map. No CSS filter / shadow (iOS repaint): his art carries its glow. Perf DEBUG: TOP HUD NEW / OLD (jax.tophud) for the A/B.
-const THUD = { on: (() => { try { return localStorage.getItem('jax.tophud') !== 'old'; } catch (e) { return true; } })(), open: (() => { try { return localStorage.getItem('jax.thudmap') !== '0'; } catch (e) { return true; } })(),
-  map: [.6096, .0891, .9707, .9145], hit: { t4o: { menu: [.116, .747, .418, .993], tog: [.623, .084, .699, .307] }, t4c: { menu: [.646, .258, .8465, .858], tog: [.859, .308, .977, .728] } }, els: {} };
+// ---------------------------------------------------------------- (778) HIS TOP HUD (his art: images/reference/hud; runtime copies images/ui/hud_*)
+// (782) SPLIT (default): his BARS piece top-left (the 04 hudStack with art set bsl SLANT / bsq SQUARE / bst STRIP = minimized) and his MAP FRAME alone
+// top-right (hud_wide_map, the live minimap clipped inside; his expand button collapses it to his EXPAND badge, map_expand_btn). Tap the bars anywhere
+// but the menu tab = full <-> STRIP (jax.thudmini); the menu tab always opens the menu; tap the map = the big map. COMBINED = the 781 one-frame bar
+// (t4o / t4c: bars + MENU + map window or MENU + MAP buttons). Both pieces share one height and scale down together to fit side by side (390 px portrait).
+// Remembered: jax.thudmap (default OPEN), jax.thudstyle, jax.thudmini. No CSS filter / shadow (iOS repaint): his art carries its glow.
+// Perf DEBUG: TOP HUD NEW / OLD (jax.tophud) and BARS SLANT / SQUARE / STRIP / COMBINED.
+const thudLS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+const thudSS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const THUD = { on: thudLS('jax.tophud', 'new') !== 'old', open: thudLS('jax.thudmap', '1') !== '0', style: thudLS('jax.thudstyle', 'slant'), mini: thudLS('jax.thudmini', '0') === '1',
+  map: [.6096, .0891, .9707, .9145], hit: { t4o: { menu: [.116, .747, .418, .993], tog: [.623, .084, .699, .307] }, t4c: { menu: [.646, .258, .8465, .858], tog: [.859, .308, .977, .728] },
+    bsl: { menu: [.15, .745, .48, .96] }, bsq: { menu: [.25, .765, .64, .97] }, bst: { menu: [.065, .2, .215, .78] } }, els: {},
+  far: 848 / 578, fmap: [.100, .102, .919, .893], fexp: [.118, .087, .283, .311], /* the map frame piece: aspect, window, expand button */
+  vf: { bsl: .052, bsq: .066, bst: .05 } }; /* the number size per bars art (x the stack width) */
+if (!['slant', 'square', 'combined'].includes(THUD.style)) THUD.style = 'slant';
+const thudW = document.createElement('div'); thudW.id = 'thudmap'; thudW.style.cssText = 'position:fixed;z-index:6;display:none;pointer-events:none;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 6px)';
+const thudWImg = document.createElement('img'); thudWImg.alt = ''; thudWImg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none'; thudW.appendChild(thudWImg);
+document.body.appendChild(thudW);
 function thudHit(name, fn) { const b = document.createElement('div'); b.className = 'thudhit'; b.style.cssText = 'position:absolute;z-index:3;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(e); }); THUD.els[name] = b; return b; }
 function thudPlace(el, r) { Object.assign(el.style, { left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: (r[2] - r[0]) * 100 + '%', height: (r[3] - r[1]) * 100 + '%' }); }
-function thudMap(open) { THUD.open = !!open; try { localStorage.setItem('jax.thudmap', open ? '1' : '0'); } catch (e) {} thudApply(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
+function thudMap(open) { THUD.open = !!open; thudSS('jax.thudmap', open ? '1' : '0'); thudApply(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
+function thudMini(on) { THUD.mini = !!on; thudSS('jax.thudmini', on ? '1' : '0'); thudApply(); if (THUD.lbl2) THUD.lbl2(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
 function thudApply() { const on = THUD.on, R = document.documentElement.style; document.body.classList.toggle('thud', on);
   for (const n in THUD.els) THUD.els[n].style.display = on ? '' : 'none';
-  if (!on) { try { HUDART.cur = (() => { try { return localStorage.getItem('jax.hudart') || 'v3'; } catch (e) { return 'v3'; } })(); if (!HUDART.sets[HUDART.cur] || HUDART.sets[HUDART.cur].src) HUDART.cur = 'v3'; hudArtApply(); } catch (e) {}
+  if (!on) { thudW.style.display = 'none'; try { HUDART.cur = thudLS('jax.hudart', 'v3'); if (!HUDART.sets[HUDART.cur] || HUDART.sets[HUDART.cur].src) HUDART.cur = 'v3'; hudArtApply(); } catch (e) {}
     R.removeProperty('--stackw'); R.removeProperty('--hudvf'); hudStackImg.style.zIndex = ''; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = ''; if (MAP.rect) { MAP.rect = null; const c = MAP.el; if (c) { c.style.cssText = THUD.cssMap0 || c.style.cssText; document.body.appendChild(c); mapSize(); } } try { voltsVal.style.color = '#fff'; } catch (e) {} return; }
-  const k = THUD.open ? 't4o' : 't4c'; HUDART.cur = k; hudArtApply(); try { HPILL.st.stack = 0; hpillTick(true); } catch (e) {}
-  R.setProperty('--stackw', 'min(94vw, 470px, 95vh)'); /* phone portrait ~94 vw; landscape ~a third of the height */
-  hudStackImg.style.zIndex = '1'; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = '2'; /* his closed slots are painted opaque: the values ride on top of the frame */ R.setProperty('--hudvf', 'calc(var(--stackw) * .042)'); try { voltsVal.style.color = '#ffd84a'; } catch (e) {}
-  if (THUD.els.menu.parentNode !== hudStack) for (const n in THUD.els) hudStack.appendChild(THUD.els[n]);
-  thudPlace(THUD.els.menu, THUD.hit[k].menu); thudPlace(THUD.els.tog, THUD.hit[k].tog);
+  const SPL = THUD.style !== 'combined', k = !SPL ? (THUD.open ? 't4o' : 't4c') : THUD.mini ? 'bst' : THUD.style === 'square' ? 'bsq' : 'bsl', A = HUDART.sets[k];
+  HUDART.cur = k; hudArtApply(); try { HPILL.st.stack = 0; hpillTick(true); } catch (e) {}
+  /* sizes: SPLIT = one shared height h for the full bars + the map frame, so both fit side by side (scaled down together on a narrow portrait phone) */
+  const VW = innerWidth, VH = innerHeight, G = 18; let sw, fh = 0, fw = 0;
+  if (SPL) { const full = THUD.style === 'square' ? HUDART.sets.bsq.ar : HUDART.sets.bsl.ar;
+    const h = Math.max(60, Math.min(130, VH * .3, THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
+    if (THUD.open) { fh = Math.round(h); fw = Math.round(h * THUD.far); }
+    sw = k === 'bst' ? Math.min(h * .5 * A.ar, VW - G - (THUD.open ? fw : 60)) : h * A.ar; }
+  else sw = Math.min(VW * .94, 470, VH * .95);
+  R.setProperty('--stackw', Math.round(sw) + 'px');
+  hudStackImg.style.zIndex = '1'; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = '2'; /* his slots are painted opaque: the values ride on top of the frame */
+  R.setProperty('--hudvf', Math.round(sw * (THUD.vf[k] || .042) * 10) / 10 + 'px'); try { voltsVal.style.color = '#ffd84a'; } catch (e) {}
+  if (THUD.els.menu.parentNode !== hudStack) { hudStack.appendChild(THUD.els.bars); hudStack.appendChild(THUD.els.menu); hudStack.appendChild(THUD.els.tog); thudW.appendChild(THUD.els.wtog); }
+  thudPlace(THUD.els.menu, THUD.hit[k].menu); thudPlace(THUD.els.bars, [0, 0, 1, 1]); THUD.els.bars.style.zIndex = '3'; THUD.els.bars.style.display = SPL ? '' : 'none';
+  if (!SPL) thudPlace(THUD.els.tog, THUD.hit[k].tog); THUD.els.tog.style.display = SPL ? 'none' : '';
   const c = mapEl(); if (THUD.cssMap0 === undefined) THUD.cssMap0 = c.style.cssText;
-  if (THUD.open) { const W = hudStack.getBoundingClientRect().width || 360, A = HUDART.sets.t4o, m = THUD.map; MAP.rect = { w: Math.max(40, Math.round(W * (m[2] - m[0]))), h: Math.max(30, Math.round(W / A.ar * (m[3] - m[1]))) };
-    if (c.parentNode !== hudStack) hudStack.insertBefore(c, hudStackImg);
+  if (SPL) { thudW.style.display = 'block';
+    if (THUD.open) { thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = './images/ui/hud_wide_map.webp?v=' + BUILD; thudPlace(THUD.els.wtog, THUD.fexp); }
+    else { const b = 54; fw = b; fh = Math.round(b * 160 / 159); thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = './images/ui/map_expand_btn.webp?v=' + BUILD; /* his EXPAND badge, camera / goggles size */ thudPlace(THUD.els.wtog, [0, 0, 1, 1]); } }
+  else thudW.style.display = 'none';
+  if (THUD.open) { const m = SPL ? THUD.fmap : THUD.map, host = SPL ? thudW : hudStack, img = SPL ? thudWImg : hudStackImg;
+    const Wd = SPL ? fw : sw, Hd = SPL ? fh : sw / HUDART.sets.t4o.ar;
+    MAP.rect = { w: Math.max(40, Math.round(Wd * (m[2] - m[0]))), h: Math.max(30, Math.round(Hd * (m[3] - m[1]))) };
+    if (c.parentNode !== host || c.nextSibling !== img) host.insertBefore(c, img);
     c.style.cssText = 'position:absolute;z-index:0;pointer-events:auto;touch-action:none;display:block;visibility:visible;opacity:1;transform:none;transition:none;'
-      + `left:${m[0] * 100}%;top:${m[1] * 100}%;clip-path:polygon(0 30%,13% 0,100% 0,100% 90%,93% 100%,30% 100%,0 55%)`;
+      + `left:${m[0] * 100}%;top:${m[1] * 100}%;clip-path:` + (SPL ? 'polygon(0 0,100% 0,100% 85%,88% 100%,12% 100%,0 85%)' : 'polygon(0 30%,13% 0,100% 0,100% 90%,93% 100%,30% 100%,0 55%)');
     for (const p of ['top', 'right', 'left']) c.style.setProperty(p, p === 'right' ? 'auto' : c.style.getPropertyValue(p), 'important');
     MAP.mini = false; mapSize(); }
   else { c.style.setProperty('display', 'none', 'important'); }
-  R.setProperty('--mapw', '10px'); R.setProperty('--maph', 'calc(var(--stackw) * ' + (1 / HUDART.sets[k].ar).toFixed(4) + ' + 6px)'); }
+  R.setProperty('--mapw', '10px'); /* the landscape weapon row sits under the right-hand map (split) or under the one frame (combined) */
+  R.setProperty('--maph', (SPL ? fh + 6 : Math.round(sw / A.ar)) + 6 + 'px'); /* split: a little air between the map frame and the weapon row / bomb */ }
+thudHit('bars', () => thudMini(!THUD.mini)); /* under the menu tab hit: tap the bars = full <-> STRIP */
 thudHit('menu', () => { const m = document.getElementById('menu'); if (m) m.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); });
-thudHit('tog', () => thudMap(!THUD.open));
+thudHit('tog', () => thudMap(!THUD.open)); thudHit('wtog', () => thudMap(!THUD.open));
 setTimeout(() => { thudApply(); addEventListener('resize', () => { if (THUD.on) setTimeout(thudApply, 60); });
   const b = document.createElement('button'), lbl = () => b.textContent = 'TOP HUD: ' + (THUD.on ? 'NEW' : 'OLD'); lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); THUD.on = !THUD.on; try { localStorage.setItem('jax.tophud', THUD.on ? 'new' : 'old'); } catch (er) {} thudApply(); lbl(); });
-  try { perfRow('DEBUG', b); } catch (e) {} if (window.JAX) window.JAX.THUD = THUD; }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); THUD.on = !THUD.on; thudSS('jax.tophud', THUD.on ? 'new' : 'old'); thudApply(); lbl(); });
+  const ST = ['SLANT', 'SQUARE', 'STRIP', 'COMBINED'], cur = () => THUD.style === 'combined' ? 'COMBINED' : THUD.mini ? 'STRIP' : THUD.style.toUpperCase();
+  const b2 = document.createElement('button'), lbl2 = () => b2.textContent = 'BARS: ' + cur(); lbl2();
+  b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const n = ST[(ST.indexOf(cur()) + 1) % ST.length];
+    if (n === 'STRIP') THUD.mini = true; else { THUD.mini = false; THUD.style = n.toLowerCase(); thudSS('jax.thudstyle', THUD.style); } thudSS('jax.thudmini', THUD.mini ? '1' : '0'); thudApply(); lbl2(); });
+  try { perfRow('DEBUG', b); perfRow('DEBUG', b2); } catch (e) {} if (window.JAX) window.JAX.THUD = THUD; THUD.lbl2 = lbl2; }, 0);

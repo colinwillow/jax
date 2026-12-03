@@ -349,6 +349,11 @@ const HUDART = { cur: (() => { try { return localStorage.getItem('jax.hudart') |
     back: { health: [[14.8, 17.3], [56.4, 17.3], [53.6, 28.2], [14.8, 28.2]], power: [[0, 0], [0, 0], [0, 0]], volts: [[0, 0], [0, 0], [0, 0]] }, ring: [12, 14, 48, 17] },
   t4c: { src: './images/ui/hud_top_closed.webp', ar: 1200 / 308, win: { health: [.1869, .164, .6309, .352], power: [.27, .486, .5924, .614], volts: [.25, .754, .595, .882] },
     back: { health: [[0, 0], [0, 0], [0, 0]], power: [[0, 0], [0, 0], [0, 0]], volts: [[0, 0], [0, 0], [0, 0]] }, ring: [16, 13, 48, 23] },
+  /* (782) his SPLIT bars (images/reference/hud/bars_*): the bars piece top-left, the map frame its own piece top-right (11b THUD). Slots are painted
+     opaque, no POWER / VOLTS words: the numbers carry it. SLANT (default) / SQUARE full; STRIP = the minimized one-line version (chips + short slots). */
+  bsl: { src: './images/ui/hud_bars_slant.webp', ar: 1505 / 840, win: { health: [.31, .185, .88, .29], power: [.30, .39, .80, .50], volts: [.25, .59, .72, .69] }, back: { health: [[0, 0], [0, 0], [0, 0]], power: [[0, 0], [0, 0], [0, 0]], volts: [[0, 0], [0, 0], [0, 0]] }, ring: [9, 8, 22, 26] },
+  bsq: { src: './images/ui/hud_bars_square.webp', ar: 1022 / 729, win: { health: [.40, .15, .91, .28], power: [.36, .37, .87, .49], volts: [.35, .585, .87, .70] }, back: { health: [[0, 0], [0, 0], [0, 0]], power: [[0, 0], [0, 0], [0, 0]], volts: [[0, 0], [0, 0], [0, 0]] }, ring: [10, 7, 27, 24] },
+  bst: { src: './images/ui/hud_bars_strip.webp', ar: 1772 / 453, win: { health: [.325, .38, .425, .66], power: [.55, .38, .65, .66], volts: [.78, .38, .88, .66] }, back: { health: [[0, 0], [0, 0], [0, 0]], power: [[0, 0], [0, 0], [0, 0]], volts: [[0, 0], [0, 0], [0, 0]] }, ring: [22, 32, 10, 40] },
   v2: { ar: 1743 / 857, win: { health: [.2083, .1925, .9048, .3151], power: [.3356, .5659, .7229, .6464], volts: [.257, .8285, .5118, .895] },
     back: { health: [[22.2, 19], [93.1, 19], [88.9, 31.8], [20.8, 31.8]], power: [[34.5, 56.3], [73.8, 56.3], [71.6, 64.9], [32, 64.9]], volts: [[26.2, 82.6], [52.4, 82.6], [50.5, 89.8], [24.2, 89.8]] }, ring: [19, 16, 76, 18] } } };
 if (!HUDART.sets[HUDART.cur] || HUDART.sets[HUDART.cur].src) HUDART.cur = 'v3';
