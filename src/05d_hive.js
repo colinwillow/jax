@@ -574,7 +574,11 @@ function walkerTick(S, dt) { if (S.blown) { if (S.fireT > 0) { S.fireT -= dt; co
   hiveCoreBar(S); }
 // a walker steps out of the chamber, through the door
 function walkerOut(S) { const fw = new THREE.Vector3(0, 0, 1).applyAxisAngle(_hY, S.face), p = S.c.clone().addScaledVector(fw, HWB.d / 2 - 1.3);
-  const G = addGolem(p.x, p.z, 0); if (!G) return; spiderSkin(G); /* (the walker base's walker is the SPIDER now: its own body + gait, the golem AI kept -- 05j) */ G.hiveHome = S.home; G.pos.set(p.x, S.c.y + .2, p.z); G.vel.copy(fw).multiplyScalar(4.5); G.yaw = Math.atan2(fw.x, fw.z);
+  const G = addGolem(p.x, p.z, 0); if (!G) return; G.hiveHome = S.home; G.pos.set(p.x, S.c.y + .2, p.z); G.vel.copy(fw).multiplyScalar(4.5); G.yaw = Math.atan2(fw.x, fw.z);
+  G.homePt = [S.c.x + fw.x * (HWB.d / 2 + 4), S.c.z + fw.z * (HWB.d / 2 + 4)]; /* its perimeter: in front of the door, not inside the bunker */
+  /* (his: "they weren't coming out of the home, they were spawning on top of it") the spider takes its surface point when it is skinned -- addGolem had put it on the bunker's ROOF collider:
+     now it is skinned on the chamber FLOOR, faces the door and WALKS OUT through it (S.exitT) before its AI takes over */
+  if (spiderSkin(G) !== false && G.spider) { const Sp = G.spider; Sp.P.set(p.x, S.c.y + .2, p.z); Sp.U.set(0, 1, 0); Sp.Ut.set(0, 1, 0); Sp.F.copy(fw); Sp.exitT = 1.6; Sp.exitDir = fw.clone(); Sp.air = false; spiderPlace(G); }
   for (let q = 0; q < 10; q++) spark(p.clone().setY(S.c.y + 1), fw.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1))), rand(.3, .5), rand(.25, .4), 8 + (q % 4), S.KV.rgb, { drag: 2.5 }); sfxSet('pop', .4, .7, .8); }
 function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; S.bst = 'open'; const mid = S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.4);
   explode(mid, 4.5, 1.8, .4, false, 'boom', 'robot'); setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1))), 3.2, 1.3, .3, false), 240); setTimeout(() => explode(mid.clone().setY(S.c.y + HWB.h), 3, 1.1, .3, false), 520);
@@ -707,7 +711,7 @@ function fbWreck(S, top, quiet) { const c = S.c; S.blown = true; S.B.alive = fal
 const ENG = { leash: 35, leashF: 45, chase: 18, kinds: 2, max: 7, live: new Set(), n: 0, peak: 0 };
 try { const o = JSON.parse(localStorage.getItem('jax.eng') || 'null'); if (o) Object.assign(ENG, { leash: +o.leash || ENG.leash, kinds: +o.kinds || ENG.kinds, max: +o.max || ENG.max }); } catch (e) {}
 const engKind = G => G.robot ? 'robot' : G.kasa ? 'kasa' : G.wasp ? 'wasp' : G.flyer ? 'flyer' : G.centi ? null : 'walker';
-function engHome(G) { const X = G.robot || G.kasa || G.wasp || G.flyer; const h = (X && X.home) || G.hiveHome || G.home; if (h) return h;
+function engHome(G) { if (G.homePt) return G.homePt; const X = G.robot || G.kasa || G.wasp || G.flyer; const h = (X && X.home) || G.hiveHome || G.home; if (h) return h;
   return G._home || (G._home = [G.pos.x, G.pos.z]); }
 function engTick() { const P = player; if (typeof GF !== 'undefined' && GF.kind !== 'flat') { for (const G of golems) G.eng = true; return; }
   const cand = new Map(), list = [];

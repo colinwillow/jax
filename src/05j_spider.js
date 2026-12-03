@@ -88,7 +88,8 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   const tgt = _spT.copy(P.pos); tgt.y += .6; const dd = tgt.distanceTo(G.c), chase = dd < GOLEM.see && !selecting && G.eng !== false; /* (the leash, 05d engTick) */
   let want; const dir = _spA;
   if (chase || S.ball) { dir.subVectors(tgt, S.P); want = dd > GOLEM.reach * .8 + .3 ? GOLEM.speed * SPIDER.speedK : 0; }
-  else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } dir.set(Math.sin(G.wdir), 0, Math.cos(G.wdir)); want = G.idle ? 0 : GOLEM.speed * .4; }
+  else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; const hm = engHome(G); if (Math.hypot(hm[0] - S.P.x, hm[1] - S.P.z) > 7) { G.wdir = Math.atan2(hm[0] - S.P.x, hm[1] - S.P.z); G.idle = false; } } dir.set(Math.sin(G.wdir), 0, Math.cos(G.wdir)); want = G.idle ? 0 : GOLEM.speed * .4; } /* (hive worker) far from home: back to its perimeter */
+  if (S.exitT > 0) { S.exitT -= dt; dir.copy(S.exitDir); want = GOLEM.speed * SPIDER.speedK; } /* (hive worker) fresh out of the walker base: it walks out through the door first */
   dir.addScaledVector(S.U, -dir.dot(S.U)); if (dir.lengthSq() > 1e-4) S.F.lerp(dir.normalize(), 1 - Math.exp(-5 * dt));
   S.F.addScaledVector(S.U, -S.F.dot(S.U)).normalize();
   const h = SPIDER.probe * sc; let moved = 0;
