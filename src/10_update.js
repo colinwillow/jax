@@ -218,7 +218,7 @@ function update(dt) {
      on top, finished forward (09 flipFinish, which now always completes at least one whole turn), then the HOVER LIFT (07b hoverLift) */
   const holdRaw = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); bootRepress(P, holdRaw); /* (build 626) a new hold after the boots died out (07b) */
   const holdJ = holdRaw && !P.bjSpent /* (build 607) SUBTLE boots die out (07b bootTick) */; /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
-  { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || !!P.mel || holdJ) /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
+  { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || (!!P.mel && !P.mel.dive && !(P.mel.vyAim < 0)) || holdJ) /* (ONE MELEE AIM) a strike DIVING onto a target below is not held up */ /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; if (holdJ) sfxSet('whoosh', .3, 1.6, 1.85); } /* (build 583) + the catch's jet kick */ // the boots CATCH her: the fall stops, then the slow sink

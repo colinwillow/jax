@@ -468,13 +468,13 @@ function meleeGo(flick, aimNow) {
   const dur = air ? (key === 'side' ? MEL.air.spinDur : MEL.air.dur) : C.beat || clamp(len / MEL.rate, MEL.beatMin, MEL.beatMax), at = C.at || (fists ? pk[0] : MEL.at[Math.min(ix, 2)]);
   // heading: where she is aiming / running / facing -- then the magnet
   let h = aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw;
-  let tgtP = null; const maxD = C.max || 2.2, L = air ? melLock(h, MEL.air.max + MEL.arrive, .9) : melLock(h, Math.max(maxD, MEL.lock.reach) + MEL.arrive, MEL.lock.cone); if (L) h = L.h;
+  let tgtP = null; const maxD = C.max || 2.2, L = melAim(h, dur * (air ? .35 : at)); if (L) h = L.h; /* ONE MELEE AIM (09b melAim): the old per-style locks retired */
   const win = fists ? MEL.fistWin[clip] : null, spend = win ? (win[1] - win[0]) * dur : dur * .725 * (L ? MEL.lock.front : 1);
   const want = L ? clamp(L.d - MEL.arrive, 0, Math.max(maxD, MEL.lock.reach)) : win && win[2] ? 3.2 : MEL.free;
   const span0 = air && key === 'side' ? MEL.air.spinFrom : 0, span = air ? (key === 'side' ? MEL.air.spinTo - MEL.air.spinFrom : MEL.air.end) : 1;
   const vAir = Math.max(L ? clamp((L.d - MEL.arrive) / (dur * .725), 0, MEL.maxV) : 0, MEL.air.v);
   P.mel = { clip, len, dur, span0, span, t: 0, u: 0, h, ix, key, at: air ? .35 : at, v: air ? vAir : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win: air ? null : win, pk: air ? [] : pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
-    fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)] };
+    fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)], vyAim: air && L && L.dy !== undefined && Math.abs(L.dy) > .35 ? clamp(L.dy / (dur * .35), -12, 6) : null, aimY: L && L.dy !== undefined ? P.pos.y + L.dy : null };
   if (L) { let bd = 1e9; for (const T of melTargets()) { const dd = Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z); if (Math.abs(dd - L.d) < bd) { bd = Math.abs(dd - L.d); tgtP = T.p; } } P.mel.tgt = tgtP; }
   P.mel.v0 = Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)); if (fists && !air) P.mel.segI = 0; // (build 111) FLOW: her speed in, along the strike
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
@@ -486,7 +486,7 @@ function meleeTick(dt) {
   const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); smTrack(dt); const m = P.mel; if (!m) return; if (m.sm) { smashTick(m, dt); return; }
   m.t += dt; m.u = m.t / m.dur;
   // a LURCH before every later beat: re-aim at the nearest target and close on it
-  if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melLock(m.h, MEL.seg.reach, MEL.seg.cone); if (L) m.h = L.h;
+  if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melAim(m.h, MEL.seg.lead); if (L) m.h = L.h;
     const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : m.win ? MEL.flow.beat : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
   if (m.u >= m.at * MEL.from) melSweep(m);
   // (his: "you can press it so fast that it CUTS IT OFF EARLY. There should be a certain PACE to how fast you can do them"): an AIR kick plays at least
@@ -500,7 +500,7 @@ function meleeTick(dt) {
 }
 function meleeVel(dt) {
   const P = player, m = P.mel; if (m.sm) { smashVel(dt, m); melDrive(m, dt); return; } let v = 0;
-  if (m.air) { v = m.v; P.vel.y = -MEL.air.drop; }
+  if (m.air) { v = m.v; P.vel.y = m.vyAim !== null && m.vyAim !== undefined && (m.vyAim < 0 ? P.pos.y > m.aimY : P.pos.y < m.aimY) ? m.vyAim : -MEL.air.drop; } /* (ONE MELEE AIM) the air kick dives / climbs to the target's chest first */
   else if (m.win) { // (build 111, his: "they stop her momentum... it needs to carry forward and end on forward momentum")
     const [a, b] = m.win, e = .12; if (m.u > a && m.u < b) v = m.v * Math.min(1, (m.u - a) / e, (b - m.u) / e);
     v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, MEL.flow.carryMax)) * (1 - MEL.flow.bleed * m.u)); // the momentum she came in with, bleeding a little, never to a stop
@@ -553,9 +553,9 @@ function melSweep(m) {
   const sword = MEL.style === 'SWORD' && !m.sm, smG = [], push = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))); // (build 230) her bones are world points: the push too
   let hit = 0, cut = 0, hm = null, kill = false, cutMetal = 0, cutRub = 0; const touched = new Set(), at = new THREE.Vector3();
   for (let i = 0; i < pts.length; i++) { const a = last[i], b = pts[i];
-    for (const T of melTargets(true)) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b;
+    for (const T of melTargets(true)) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b; if (T.G && !T.G.c) c.y = clamp((a.y + b.y) / 2, T.p.y + .25, T.p.y + Math.max(.5, (T.G.h || 1.8) - .2)); /* (ONE MELEE AIM) a body is a CAPSULE base -> its height: a high kick into a mech's chest lands (it was a ball at .8 m) */
       if (segDist(c, a, b) > (T.G ? (T.G.r || .6) + .25 : .65)) continue; const lt = m.hitT.get(id); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(id, m.t);
-      if (T.G) { hurtGolem(T.G, m.sm ? m.sm.dmg : (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); hm = melMat(T.G); if (m.sm) { smashLaunch(T.G, push, m); smG.push(T.G); }
+      if (T.G) { hurtGolem(T.G, m.sm ? m.sm.dmg : (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); hm = melMat(T.G); player.melTgt = T.G; player.melTgtT = clock; /* the COMBO target (09b melAim) */ if (m.sm) { smashLaunch(T.G, push, m); smG.push(T.G); }
         if (!T.G.alive || (T.G.robot && T.G.robot.dying)) kill = true; } else { if (T.b.fuse < 0) T.b.fuse = .35; hm = 'metal'; }
       at.copy(c); hit++; }
     if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */

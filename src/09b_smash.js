@@ -52,8 +52,33 @@ function smNumRow(label, get, set, lo, hi, step, fmt, key) { const row = documen
   row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
     set(clamp(Math.round((get() + +b.dataset.d * step) / step) * step, lo, hi)); try { localStorage.setItem(key, String(get())); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
   perfRow('PLAYER & MOVES', row); }
-setTimeout(() => { smNumRow('MELEE ASSIST ANGLE', () => SMAS.ang, v => { SMAS.ang = v; }, 0, 35, 1, v => Math.round(v) + '°', 'jax.mAssistAng');
-  smNumRow('MELEE ASSIST REACH', () => SMAS.reach, v => { SMAS.reach = +v.toFixed(2); }, 1, 1.6, .05, v => v.toFixed(2) + 'x', 'jax.mAssistReach'); }, 0);
+// ONE MELEE AIM (his, after 538: "the other assist we pulled from KORAJIN was maybe better: it already auto-targeted and you could do more of a swipe combo ...
+// I jump in the air and swipe to melee-kick a guy and he's literally right in front of me and I still miss ... maybe it's not working vertically AND
+// horizontally"). Measured (work/matrix.mjs): the 538 assist rejected a target steeply BELOW her (its elevation limit), and once locked she could not
+// DESCEND to it (the strike's hover cap held her fall at 1.5 m/s -- smashVel + 10 HOVER), so air kicks at anything below sailed over. Now ONE path aims
+// every melee (SMASH, the old CURRENT style's lock + its mid-strike lurches): melAim, Korajin-style -- the NEAREST enemy within MAIM.r x STRENGTH m in
+// 3-D (from her chest; vertical weighted MAIM.vy), in front of the swipe line (+-MAIM.cone, any yaw when it is nearly straight above /
+// below her), led to where it will be; barrels / props only when no enemy. STRINGING: the last enemy she HIT stays the combo target for MAIM.combo s --
+// follow-up swipes keep it (a bonus, 1.3x reach) unless the swipe points more than MAIM.swing off it. She is steered, not teleported: SMASH bends its
+// lunge at it (stopping short), and in the air she now DIVES / rises to meet its chest. Perf PLAYER & MOVES: MELEE ASSIST ON / OFF (jax.mAim) and
+// MELEE ASSIST STRENGTH .25-2 (jax.mAimK: the radius and the cone both scale with it).
+const MAIM = { on: true, k: 1, r: 3.5, vy: .7, cone: .6, coneK: .45, near: .8, combo: 1.4, swing: 1.3 };
+try { const a = localStorage.getItem('jax.mAim'), b = parseFloat(localStorage.getItem('jax.mAimK')); if (a === '0') MAIM.on = false; if (isFinite(b)) MAIM.k = b; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'MELEE ASSIST: ' + (MAIM.on ? 'ON' : 'OFF'); }; draw();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAIM.on = !MAIM.on; try { localStorage.setItem('jax.mAim', MAIM.on ? '1' : '0'); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b); smNumRow('MELEE ASSIST STRENGTH', () => MAIM.k, v => { MAIM.k = +v.toFixed(2); }, .25, 2, .05, v => v.toFixed(2) + ' (' + (MAIM.r * v).toFixed(1) + ' m)', 'jax.mAimK'); }, 0);
+function melAim(h, tL = 0) { if (!MAIM.on || MAIM.k <= 0) return null;
+  if (GF.local) return melLock(h, MAIM.r * MAIM.k + 1, MEL.lock.cone); /* off the flat world: the old lock, in her frame */
+  const P = player, R = MAIM.r * MAIM.k, cone = clamp(MAIM.cone + MAIM.coneK * MAIM.k, .4, 1.45), cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z, ct = P.melTgt && P.melTgt.alive && clock - (P.melTgtT || -9) < MAIM.combo ? P.melTgt : null;
+  let best = null, bs = Infinity;
+  const consider = (pos, yo, v, G, tier) => { const px = pos.x + (v ? v.x * tL : 0), pz = pos.z + (v ? v.z * tL : 0), py = pos.y + yo + (v ? clamp(v.y * tL, -2, 2) : 0);
+    const dx = px - cx, dz = pz - cz, dy = py - cy, d = Math.hypot(dx, dz), d3 = Math.hypot(d, dy * MAIM.vy), combo = !!G && G === ct;
+    if (d3 > R * (combo ? 1.3 : 1) || d3 < .05) return;
+    const a = Math.atan2(dx, dz), off = d < MAIM.near ? 0 : Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))); if (off > (combo ? MAIM.swing : cone)) return;
+    const sc = tier * 1000 + d3 + off * 1.5 - (combo ? 1.5 : 0); if (sc < bs) { bs = sc; best = { p: new THREE.Vector3(px, py, pz), d, d3, dy, h: d < .05 ? h : a, G }; } };
+  for (const G of golems) if (G.alive && !(G.drop > 0)) consider(G.c || G.pos, G.c ? 0 : G.robot ? ROBOT.S * .55 : (G.cy || .8), G._smT && G._smT.v, G, 0);
+  if (!best) { for (const b of barrels) if (b.alive) consider(b.pos, .5, null, null, 1); for (const Rp of PROPS) if (Rp.alive && Rp.c) consider(Rp.c, 0, null, null, 1); }
+  return best; }
 // every frame (meleeTick): each enemy's smoothed velocity, for the lead
 function smTrack(dt) { if (dt < 1e-4) return; for (const G of golems) { if (!G.alive) continue; const p = G.c || G.pos, e = G._smT;
   if (!e) { G._smT = { p: p.clone(), v: new THREE.Vector3() }; continue; }
@@ -99,12 +124,12 @@ function smashGo(flick, aimNow) {
   let h = hReq !== null ? hReq : aimNow && P.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z);
   const k = Math.max(.2, SMASH.spd), T0 = ROLLT / k, B = (A.hit - A.t0) / A.pre + (A.end - A.hit) / A.post, hold = A.hold / k, r = B / Math.max(.1, ROLLREF.move / k - hold), tS = (A.hit - A.t0) / (A.pre * r) + .02;
   const DM = ROLLREF.D * SMASH.dist; let D = DM, tgt = null, tgtG = null, dyT = 0, L = null;
-  if (!GF.local) { const R = DM * SMAS.reach + SMASH.arrive; L = smAssist(h, tS, R); if (L) { const tA = clamp(Math.max(tS + .04, DODGE.v * (Math.max(0, L.d - SMASH.arrive) / ROLLREF.D) * T0 / 24), .15, T0) + .04; L = smAssist(h, tA, R) || L; } /* lead to where it will be when she ARRIVES */ if (L) { h = L.h; D = clamp(L.d - SMASH.arrive, 0, DM * SMAS.reach); tgt = L.p; tgtG = L.G; dyT = L.dy; } } /* the AIM ASSIST */
+  if (!GF.local) { L = melAim(h, tS); if (L) { const tA = clamp(Math.max(tS + .04, DODGE.v * (Math.max(0, L.d - SMASH.arrive) / ROLLREF.D) * T0 / 24), .15, T0) + .04; L = melAim(h, tA) || L; } /* ONE MELEE AIM, led to where it will be when she ARRIVES */ if (L) { h = L.h; D = clamp(L.d - SMASH.arrive, 0, Math.max(DM, L.d)); tgt = L.p; tgtG = L.G; dyT = L.dy; } } /* the AIM ASSIST */
   else { L = melLock(h, SMASH.lock.reach, SMASH.lock.cone); if (L) { h = L.h; D = clamp(L.d - SMASH.arrive, 0, DM); let bd = 1e9; for (const Tg of melTargets()) { const dd = Math.abs(Math.hypot(Tg.p.x - P.pos.x, Tg.p.z - P.pos.z) - L.d); if (dd < bd) { bd = dd; tgt = Tg.p; } } } }
   const T = L ? clamp(Math.max(tS + .04, DODGE.v * (D / ROLLREF.D) * T0 / 24), .15, T0) : T0, kc = T0 / T; /* (assist) the lunge never tops ~24 m/s: a far lock arrives a beat after the strike, inside the hit window */ /* (523) LOCKED: the roll curve compressed so she ARRIVES on the strike frame (the kick's strike comes at .2 s, a roll takes .5); free = the roll's pace */ /* r: the clip's rate factor so t0 -> end lasts one roll */
   P.mel = { sm: A, ix, clip: A.clip, len: rec.full[A.clip].duration, dur: 1, span0: 0, span: 1, t: 0, tc: A.t0, u: A.t0 / rec.full[A.clip].duration, h, hold: 0, struck: false,
     D, T, k, r, tS, kc, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k * kc, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, tgtG, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
-  if (L && Math.abs(dyT) > .6) { const g = GRAV * gravMul(1); if (dyT > 0) { P.vel.y = clamp(dyT / tS + .5 * g * tS, 0, 13); P.grounded = false; } else if (!P.grounded) P.vel.y = clamp(dyT / tS, -9, 0); } /* 3-D: meet a target above / below */
+  if (L && Math.abs(dyT) > .35) { const g = GRAV * gravMul(1); if (dyT > 0) { P.vel.y = clamp(dyT / tS + .5 * g * tS, 0, 13); P.grounded = false; } else if (!P.grounded) { P.mel.dive = clamp(dyT / tS, -12, -1.5); P.mel.diveY = P.pos.y + dyT; P.vel.y = P.mel.dive; } } /* 3-D: meet a target above (a hop) / below (a DIVE -- the hover lets go) */
   if (inChain && hReq !== null && SMCH.cam === 'FOLLOW' && SMCH.k > 0 && !GF.local) { const d = Math.atan2(Math.sin(P.mel.h - camYaw), Math.cos(P.mel.h - camYaw)); if (Math.abs(d) > .44) { SMCH.tgt = camYaw + d * SMCH.k; SMCH.t = .5; } } /* the chain CAMERA: ease round toward her new heading */
   P.smIx = ix; P.smQ = false; P.swingT = 9; P.melOut = null; P.aflip = null;
   smashWhoosh(ix, 0); sfxMeleeVoice(ix === SMASH.atk.length - 1 ? 'fin' : 'kiai'); /* (build 564) her kiai (06) */ smFx.limbsPrev = null; smashStage(P.mel); warpMelee(gravPt(P.pos).clone(), null, true, false, true); /* GRID WARP (03b): the lunge's take-off */ return true;
@@ -130,14 +155,15 @@ function smashVel(dt, m) {
   let v = m.v;
   { const tp = m.tgtG && m.tgtG.alive ? (m.tgtG.c || m.tgtG.pos) : m.tgt; if (tp && Math.hypot(tp.x - P.pos.x, tp.z - P.pos.z) < SMASH.arrive) v = Math.min(v, 1); } // ...never THROUGH the one she is hitting
   P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; { const dw = Math.atan2(Math.sin(m.h - P.yaw), Math.cos(m.h - P.yaw)); P.yaw += dw * (1 - Math.exp(-SMAS.face * dt)); } /* a short EASE onto the heading (no snap) */
-  if (!P.grounded && P.vel.y < -1.5) P.vel.y = -1.5; // in the air the strike HANGS her (the boots catch her: 10 HOVER) -- she drops slowly through it
+  if (m.dive && !P.grounded && P.pos.y > m.diveY) P.vel.y = m.dive; /* DIVING onto a target below: down to its chest height */
+  else if (!P.grounded && P.vel.y < -1.5) P.vel.y = -1.5; // in the air the strike HANGS her (the boots catch her: 10 HOVER) -- she drops slowly through it
 }
 // the hit on a target (called from melSweep for an `sm` strike): the LAUNCH -- light enemies fly, a mech staggers, the robots take it in damage
 function smashLaunch(G, push, m) { const A = m.sm; if (!G || !G.vel || G.robot || G.kasa) return;
   const k = G.mech ? .25 : 1; G.vel.x += push.x * A.kb * k; G.vel.z += push.z * A.kb * k; if (!G.mech) { G.vel.y = Math.max(G.vel.y, A.up); G.grounded = false; } }
 // the impact feel, once per frame that connected (melSweep): hit-stop, camera kick, flash, the flare, the sound
 function smashHit(m, at, push, hit, cut, hm, kill, Gs) {
-  const fin = m.fin; m.any = true;
+  const fin = m.fin; m.any = true; if (Gs && Gs[0]) { player.melTgt = Gs[0]; player.melTgtT = clock; } /* the COMBO target */
   if (hit) { HST.t = Math.max(HST.t, fin || kill ? SMASH.finHs : SMASH.hs); shake = Math.max(shake, fin || kill ? .4 : .28); haptic(fin ? 40 : 26);
     SMK.v.copy(push).multiplyScalar(fin ? .5 : .35).add(_smV.set(0, -.12, 0));
     for (const G of Gs) if (G && G.m) enemyHitFx(G, 3, push, at, false, { blast: true }); /* the mesh FLASH only (09 EHIT) -- the flare is ours */
