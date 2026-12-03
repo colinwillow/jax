@@ -477,7 +477,7 @@ function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'fle
   P.safeT = (P.safeT || 0) - dt; if (P.safeT <= 0 && P.grounded && !P.down && P.pos.y > -5) { P.safeT = HP.safeEvery; let near = false;
     if (GF.kind === 'flat') for (const G of golems) if (G.alive && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < HP.safeR) { near = true; break; } if (!near) P.safe.copy(P.pos); } // (build 237) off the flat world the safe spot always follows her (a cube is all 'near': it stayed on an old face and a knock-out sent her back there)
   const n = (P.hitN || 0) - P.hitSeen; P.hitSeen = P.hitN || 0;
-  if (n > 0 && !P.down) { const dmg = P.grace > 0 || (GOD.on && !P.netHit) ? 0 : Math.max(1, P.hitDmg || 1); /* GOD MODE: no damage (offline only: a VERSUS hit lands anyway, 11_net) */ P.hitDmg = 0; P.netHit = 0;
+  if (n > 0 && !P.down) { const dmg = P.grace > 0 || (GOD.on && !P.netHit) ? 0 : Math.max(1, P.hitDmg || 1); if (dmg > 0 && typeof comboHurt === 'function') comboHurt(); /* (09d) a hit on her drops / halves the COMBO */ /* GOD MODE: no damage (offline only: a VERSUS hit lands anyway, 11_net) */ P.hitDmg = 0; P.netHit = 0;
     if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.grace = HP.iframes; hpDraw(true); shieldHit(dmg); setTimeout(() => hpDraw(), 120); hpVeil.style.opacity = .7; setTimeout(() => { if (!P.down) hpVeil.style.opacity = 0; }, 120);
       if (P.hp <= 0) { P.down = HP.downT; netKO(); /* ONLINE VERSUS: KO, then a spawn point (11_net) */ botKO(); /* BOT PLAYERS: the bot that downed her scores (12_bots) */ hpVeil.style.opacity = 1; /* the K.O. sound: 12b pfbDeath -> 06 sfxDown */
         if (!P.kd) { P.kd = { ph: 'fly', t: 0, back: true }; P.vel.y = Math.max(P.vel.y, KD.lift); P.grounded = false; } } } }

@@ -1,0 +1,88 @@
+// ---------------------------------------------------------------- COMBOS + STYLE (his: "Do we have combos? ... melee and shot combos, because this game is a super combo
+// game ... an old-school arcade thing"). Pass 1. Every LANDED hit counts: melee swings, the SMASH chain, shots (one per verb per CMBX.dedupe s, so a shotgun's
+// pellets are one), grenades / blasts, the slam, the wall-launch smash -- on any enemy proxy (04 hurtGolem) or a bot she hits (12 botHurt). The CHAIN lives
+// CMBX.win s, refreshed by each hit (a draining bar); taking damage DROPS it (or HALVES it -- perf). A STYLE score rises with every hit and faster with VARIETY:
+// a verb switch (melee -> shot -> blast -> slam ...) x1.5, a verb not used in the last four +5; the same verb again decays (x .72 per repeat); in the air x1.4; on
+// a target that's airborne (a juggle) x1.3; it bleeds CMBX.decay /s. RANK from the score: D C B A S SS SSS (thresholds x RANK SPEED); a rank-up = a stinger, the
+// letter slams in, hudPulse('big'). PAYOFF: POWER motes + VOLTS picked up during a chain are x the rank (x1 D .. x3 SSS, x MULTIPLIER); a chain of 3+ that runs
+// out pays POWER (hits x (rank + 1) x CMBX.pay) with a tally pop ("42 HITS . S . +120 POWER"). HUD: a white-glass readout on the RIGHT under the map -- the hit
+// count big, the rank letter, the window bar; it lights in the rank colour on a rank-up, fades back to glass when idle, hidden at 0. (The old 248 kill combo still
+// counts underneath -- its warp keeps working -- but its 'COMBO xn' is hidden while this is on.) Perf section COMBO.
+const CMBX = { on: true, win: 2, dropMode: 'DROP', th: 1, mulK: 1, pay: .5, decay: 14, dedupe: .07,
+  ranks: ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'], at: [0, 40, 100, 180, 280, 400, 550], mul: [1, 1.25, 1.5, 1.75, 2, 2.5, 3],
+  cols: ['#b8c4cc', '#8ab8ff', '#5ae0ff', '#6aff9a', '#ffd84a', '#ff9a4a', '#ff4ad2'],
+  n: 0, t: 0, s: 0, r: 0, last: null, rep: 0, recent: [], seen: {}, lastHitT: -9, vacc: 0, src: '' };
+try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
+const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK })); } catch (e) {} };
+// ---- the HUD
+const cmbEl = document.createElement('div');
+cmbEl.style.cssText = 'position:fixed;right:12px;top:150px;z-index:21;pointer-events:none;display:none;min-width:92px;padding:7px 11px 8px;border-radius:12px;'
+  + 'background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.38);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);'
+  + 'box-shadow:0 2px 14px rgba(0,0,0,.25);font:900 12px/1 system-ui,sans-serif;color:#fff;text-align:right;transition:opacity .35s,box-shadow .35s,border-color .35s';
+cmbEl.innerHTML = '<div style="display:flex;align-items:flex-end;justify-content:flex-end;gap:8px"><div><div data-n style="font-size:30px;letter-spacing:.02em;text-shadow:0 1px 3px rgba(0,0,0,.45)">0</div>'
+  + '<div style="font-size:9px;letter-spacing:.3em;opacity:.8;margin-top:2px">HITS</div></div><div data-r style="font-size:34px;font-style:italic;min-width:30px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.45)">D</div></div>'
+  + '<div style="margin-top:6px;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden"><div data-b style="height:100%;width:100%;background:#fff"></div></div>';
+document.body.appendChild(cmbEl);
+const cmbN = cmbEl.querySelector('[data-n]'), cmbR = cmbEl.querySelector('[data-r]'), cmbB = cmbEl.querySelector('[data-b]');
+const cmbPop = document.createElement('div'); cmbPop.style.cssText = 'position:fixed;right:12px;top:230px;z-index:21;pointer-events:none;display:none;font:900 13px/1.2 system-ui,sans-serif;letter-spacing:.12em;color:#fff;text-align:right;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 10px rgba(255,255,255,.35)';
+document.body.appendChild(cmbPop);
+let cmbPlaceT = 0;
+function cmbPlace() { const mf = ['mapframe', 'minimap'].map(id => document.getElementById(id)).find(e => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none');
+  let top = 150, right = 12; if (mf) { const r = mf.getBoundingClientRect(); top = Math.round(r.bottom + 10); right = Math.max(8, Math.round(innerWidth - r.right)); }
+  cmbEl.style.top = top + 'px'; cmbEl.style.right = right + 'px'; cmbPop.style.top = (top + 78) + 'px'; cmbPop.style.right = right + 'px'; }
+// ---- the score
+function cmbMul() { return CMBX.on && CMBX.n > 0 ? 1 + (CMBX.mul[CMBX.r] - 1) * CMBX.mulK : 1; }
+function cmbRankOf(s) { let r = 0; for (let i = 0; i < CMBX.at.length; i++) if (s >= CMBX.at[i] * CMBX.th) r = i; return r; }
+function comboHit(verb, G) { if (!CMBX.on || selecting) return; verb = verb || 'hit'; const now = clock;
+  if (now - (CMBX.seen[verb] ?? -9) < CMBX.dedupe) return; CMBX.seen[verb] = now; /* one per verb per beat: a shotgun's pellets, a blast's victims */
+  const P = player; let v = 10;
+  if (verb === CMBX.last) { CMBX.rep++; v *= Math.max(.15, Math.pow(.72, CMBX.rep)); } else { if (CMBX.last) v *= 1.5; CMBX.rep = 0; if (!CMBX.recent.includes(verb)) v += 5; }
+  if (!P.grounded) v *= 1.4; if (G && !G.wasp && !G.flyer && (G.grounded === false || (G.vel && G.vel.y > 1.5))) v *= 1.3; /* a juggle */
+  CMBX.last = verb; CMBX.recent.push(verb); if (CMBX.recent.length > 4) CMBX.recent.shift();
+  CMBX.n++; CMBX.t = CMBX.win; CMBX.s += v; CMBX.lastHitT = now;
+  const r = cmbRankOf(CMBX.s); if (r > CMBX.r) cmbRankUp(r); /* down only through the bleed (cmbTick) */
+  cmbDraw(true); }
+function cmbRankUp(r) { CMBX.r = r; const col = CMBX.cols[r];
+  sfxSet('powerup', .3 + r * .05, .92 + r * .06, .94 + r * .06); sfxSet('ui', .35, 1.5 + r * .1, 1.55 + r * .1); if (typeof hudPulse === 'function') { try { hudPulse('big', .45 + r * .08); } catch (e) {} }
+  cmbR.animate([{ transform: 'scale(2.1) rotate(-8deg)', opacity: .2 }, { transform: 'scale(.92) rotate(0)', opacity: 1, offset: .55 }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+  cmbEl.style.borderColor = col; cmbEl.style.boxShadow = `0 0 16px ${col}aa, 0 2px 14px rgba(0,0,0,.25)`; }
+function cmbDraw(hit) { cmbN.textContent = CMBX.n; cmbR.textContent = CMBX.ranks[CMBX.r]; const col = CMBX.cols[CMBX.r]; cmbR.style.color = col; cmbB.style.background = col;
+  if (hit) cmbN.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 120 }); }
+function cmbEnd(dropped) { const n = CMBX.n, r = CMBX.r;
+  if (!dropped && n >= 3) { const bonus = Math.round(n * (r + 1) * CMBX.pay * CMBX.mulK); if (bonus > 0 && typeof POWER !== 'undefined') { POWER.n += bonus; if (typeof powDraw === 'function') powDraw(true); }
+    cmbTally(`${n} HITS · ${CMBX.ranks[r]} · +${bonus} POWER`, CMBX.cols[r]); sfxSet('vt', .45, 1 + r * .05, 1.02 + r * .05); }
+  else if (dropped && n >= 3) cmbTally(`${n} HITS · DROPPED`, '#ff6a6a');
+  CMBX.n = 0; CMBX.t = 0; CMBX.s = 0; CMBX.r = 0; CMBX.last = null; CMBX.rep = 0; CMBX.recent.length = 0; }
+function cmbTally(txt, col) { cmbPop.textContent = txt; cmbPop.style.color = col; cmbPop.style.display = '';
+  cmbPop.animate([{ opacity: 0, transform: 'translateY(6px) scale(.9)' }, { opacity: 1, transform: 'translateY(0) scale(1.06)', offset: .15 }, { opacity: 1, transform: 'scale(1)', offset: .75 }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 1900, easing: 'ease-out' }).onfinish = () => { cmbPop.style.display = 'none'; }; }
+function comboHurt() { if (!CMBX.on || CMBX.n === 0) return; if (CMBX.dropMode === 'HALF') { CMBX.n = Math.ceil(CMBX.n / 2); CMBX.s *= .5; CMBX.r = cmbRankOf(CMBX.s); cmbDraw(false); } else cmbEnd(true); }
+// VOLTS picked up during a chain (05g): x the rank, whole volts paid as they add up
+function cmbVolts() { CMBX.vacc += cmbMul(); const w = Math.floor(CMBX.vacc + 1e-6); CMBX.vacc -= w; return w; }
+function cmbTick(dt) { const show = CMBX.on && CMBX.n > 0 && !selecting;
+  if (CMBX.n > 0) { CMBX.t -= dt; CMBX.s = Math.max(0, CMBX.s - CMBX.decay * dt); const r = cmbRankOf(CMBX.s); if (r < CMBX.r) { CMBX.r = r; cmbDraw(false); } if (CMBX.t <= 0) cmbEnd(false); }
+  if ((cmbEl.style.display !== 'none') !== show) cmbEl.style.display = show ? '' : 'none';
+  if (!show) return; cmbPlaceT -= dt; if (cmbPlaceT <= 0) { cmbPlaceT = .5; cmbPlace(); }
+  cmbB.style.width = (100 * clamp(CMBX.t / CMBX.win, 0, 1)).toFixed(1) + '%';
+  const idle = clock - CMBX.lastHitT > .9; cmbEl.style.opacity = idle ? '.78' : '1'; if (idle) { cmbEl.style.borderColor = 'rgba(255,255,255,.38)'; cmbEl.style.boxShadow = '0 2px 14px rgba(0,0,0,.25)'; } }
+// ---- the sources: which verb is landing (wrappers set CMBX.src around the hit paths; the counters are hurtGolem + botHurt)
+const cmbWrap = (fn, verb) => function (...a) { const s0 = CMBX.src; CMBX.src = typeof verb === 'function' ? verb(...a) : verb; try { return fn.apply(this, a); } finally { CMBX.src = s0; } };
+explode = cmbWrap(explode, 'blast'); bulletHit = cmbWrap(bulletHit, 'shot'); slamImpact = cmbWrap(slamImpact, 'slam'); wlsTick = cmbWrap(wlsTick, 'wall');
+melSweep = cmbWrap(melSweep, m => m && m.sm ? 'smash' : m && m.air ? 'air' : 'melee');
+{ const hg = hurtGolem; hurtGolem = function (G, ...a) { if (G && G.alive && !(G.drop > 0)) comboHit(CMBX.src || 'hit', G); return hg.call(this, G, ...a); }; }
+{ const bh = botHurt; botHurt = function (B, dmg, dir, by, kind, ...a) { const r = bh.call(this, B, dmg, dir, by, kind, ...a); if (r !== false && by === BOT.you) comboHit(CMBX.src || (kind === 'melee' ? 'melee' : kind === 'blast' ? 'blast' : 'shot'), B); return r; }; }
+{ const pb = powerBurst; powerBurst = function (p, amt) { return pb.call(this, p, amt > 0 ? Math.max(1, Math.round(amt * cmbMul())) : amt); }; } /* POWER x the rank */
+// ---- the perf section COMBO
+setTimeout(() => { const sec = 'COMBO';
+  const btn = (lbl, get, flip) => { const b = document.createElement('button'), draw = () => { b.textContent = lbl + ': ' + get(); }; draw();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); flip(); cmbSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); perfRow(sec, b); };
+  const num = (lbl, get, set, lo, hi, step, fmt) => { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
+    row.innerHTML = `<span style="flex:1;font-size:10px">${lbl}</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>`;
+    const val = row.querySelector('b'), draw = () => { val.textContent = fmt(get()); }; draw();
+    row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); set(+clamp(Math.round((get() + +b.dataset.d * step) / step) * step, lo, hi).toFixed(2)); cmbSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); });
+    perfRow(sec, row); };
+  btn('COMBO', () => CMBX.on ? 'ON' : 'OFF', () => { CMBX.on = !CMBX.on; if (!CMBX.on) cmbEnd(true); });
+  num('COMBO WINDOW', () => CMBX.win, v => { CMBX.win = v; }, 1, 4, .1, v => v.toFixed(1) + ' s');
+  btn('COMBO ON HIT', () => CMBX.dropMode, () => { CMBX.dropMode = CMBX.dropMode === 'DROP' ? 'HALF' : 'DROP'; });
+  num('RANK SPEED (thresholds x)', () => CMBX.th, v => { CMBX.th = v; }, .4, 2, .1, v => v.toFixed(1) + 'x');
+  num('COMBO MULTIPLIER', () => CMBX.mulK, v => { CMBX.mulK = v; }, 0, 2, .1, v => 'x1..x' + (1 + 2 * v).toFixed(1)); }, 0);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CMBX, comboHit, comboHurt, cmbEnd }); }, 0);

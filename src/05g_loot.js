@@ -534,7 +534,7 @@ function comboKill(p) { COMBO.n = COMBO.t > 0 ? COMBO.n + 1 : 1; COMBO.t = COMBO
 function comboWarp(p, k) { if (!COMBO.warp) return; _lootA.copy(p).project(camera); if (_lootA.z > 1 || Math.abs(_lootA.x) > 1.2 || Math.abs(_lootA.y) > 1.2) return;
   const W = KL.warp; if (W.z > k * .6 && W.w < .25) return; W.set((_lootA.x + 1) / 2, (_lootA.y + 1) / 2, Math.min(1.2, k), 0); }
 function comboTick(dt) { if (COMBO.t > 0) { COMBO.t -= dt; if (COMBO.t <= 0) { COMBO.n = 0; } }
-  const show = COMBO.n >= 2 && !selecting; if (comboEl.style.display !== (show ? '' : 'none')) comboEl.style.display = show ? '' : 'none';
+  const show = COMBO.n >= 2 && !selecting && !CMBX.on; /* (09d) the HIT combo replaces this readout */ if (comboEl.style.display !== (show ? '' : 'none')) comboEl.style.display = show ? '' : 'none';
   if (show) comboBar.style.width = (100 * COMBO.t / COMBO.win).toFixed(1) + '%';
   const W = KL.warp; if (W.z > 0) { W.w += dt * .75; W.z *= Math.exp(-3.2 * dt); if (W.z < .003 || !COMBO.warp) W.z = 0; }
   const fl = .55 + .25 * Math.sin(clock * 37) + .2 * Math.sin(clock * 23); BLOOK.fire.opacity = .45 + .35 * fl; }
@@ -589,7 +589,7 @@ function lootFloor(x, y, z) { let f = groundUnder(x, z, y + .2);
   return f; }
 // ---- taking one
 function lootTake(D) { const P = player; let txt = '', c = LOOT.col[D.sub || D.type] || 0xffffff;
-  if (D.type === 'volts') { LOOT.volts += 1; vbZap(D); sfxVolt(); /* (build 375) the coin ladder */ if (toastT <= 0 || toastEl.textContent.indexOf('VOLT') >= 0) { D.chain = (lootTake.vn = (toastT > 0 ? (lootTake.vn || 0) : 0) + 1); txt = '+' + D.chain + ' VOLTS'; } }
+  if (D.type === 'volts') { LOOT.volts += cmbVolts(); /* (09d) x the COMBO rank */ vbZap(D); sfxVolt(); /* (build 375) the coin ladder */ if (toastT <= 0 || toastEl.textContent.indexOf('VOLT') >= 0) { D.chain = (lootTake.vn = (toastT > 0 ? (lootTake.vn || 0) : 0) + 1); txt = '+' + D.chain + ' VOLTS'; } }
   else if (D.type === 'health') { hpHeal(3); txt = '+ HEALTH'; sfxPickup(); }
   else if (D.type === 'ammo') { const g = D.sub, n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g]); AMMO[g] += n; txt = '+' + n + ' ' + AMMO_NAME[g] + ' AMMO'; sfxAmmo(); } /* (build 375) a clip-in click + shimmer */
   else if (D.type === 'weapon') { const g = D.sub; if (g in AMMO) AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = (AMMO_NAME[g] || g.toUpperCase()) + '!'; sfxEquip(g); sfxSet('powerup', .3, 1.15, 1.25); /* (build 375) the gun's own rack + a bright lift */
