@@ -503,7 +503,15 @@ function hiveCoreBar(S) { let el = HIVE.coreEl; const show = (S.bst === 'exposed
     el.style.top = Math.round(Math.max(y + 10, 12)) + 'px'; }
   const fb = S.style === 'flyerbase', f = fb ? S.thr.reduce((a, T) => a + Math.max(0, T.alive ? T.hp : 0), 0) / (HFB.hp * HFB.n) : S.coreHp / (S.coreMax || HIVE.coreHp);
   { const hx = (HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex; const bar = el.firstElementChild.firstElementChild; bar.style.background = 'linear-gradient(90deg,' + hx + ',#fff)'; el.style.color = hx; el.style.textShadow = '0 0 6px ' + hx + ',0 1px 2px #000'; }
-  el.firstChild.textContent = fb ? 'THRUSTERS ' + S.thr.filter(T => T.alive).length + ' / ' + HFB.n : 'POWER CORE'; el.firstElementChild.firstElementChild.style.width = Math.max(0, f * 100) + '%'; }
+  el.firstChild.textContent = fb ? 'THRUSTERS ' + S.thr.filter(T => T.alive).length + ' / ' + HFB.n : 'POWER CORE'; el.firstElementChild.firstElementChild.style.width = Math.max(0, f * 100) + '%';
+  /* (799, his: "it says its thing for a second or two, then fades out, so it doesn't stay on so long"): shown when it appears or changes (a hit), held HCB.hold s, then fades;
+     every hit brings it back. Perf HUD: BASE BAR FADE ON / OFF */
+  { const now = performance.now() / 1000, key = S.D.id + ':' + Math.round(f * 1000) + ':' + (HIVE.coreBarS ? 1 : 0); if (HCB.key !== key) { HCB.key = key; HCB.t = now; }
+    const age = now - HCB.t, o = !HCB.on ? 1 : age < HCB.hold ? 1 : Math.max(0, 1 - (age - HCB.hold) / HCB.fade); el.style.opacity = o.toFixed(3); } }
+const HCB = { on: true, hold: 2, fade: .7, key: '', t: 0 };
+try { HCB.on = localStorage.getItem('jax.basebarfade') !== '0'; } catch (e) {}
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BASE BAR FADE: ' + (HCB.on ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCB.on = !HCB.on; try { localStorage.setItem('jax.basebarfade', HCB.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
 
 // (build 571) THE BASE SPAWNS (his: "the enemies need to come out of something -- there's a number of GENERATORS per BASE, and the BASE is what spits out
 // the enemies... a TUBE that spits them out, think Mario with the pipes"): while the base stands and she is within HIVE.wake, its PIPE builds the next one
