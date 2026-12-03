@@ -493,7 +493,7 @@ function update(dt) {
     { const dd = TPS.dist * (1 - (1 - ADS.dist) * ADS.k); _k.copy(_t).addScaledVector(camF, -dd * cp).add(_cc.set(0, dd * sp, 0)); } // ADS: the camera eases in
     camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
   }
-  dsCamPre(P, dt); /* (build 669) the DOWN-SHOT CAM: the camera rides a stick on her spine's bend (below, before the one write) */
+  dsCamPre(P, dt); smartCam(P, dt); /* (build 670) SMART CAM: pulled in front of buildings / blocks (below) */ /* (build 669) the DOWN-SHOT CAM: the camera rides a stick on her spine's bend (below, before the one write) */
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
@@ -1007,3 +1007,54 @@ function dsCamPre(P, dt) { const D = DSCAM;
   D.q.setFromAxisAngle(D.ax, D.a); /* + about the camera's right: the camera rises over her, the look point tips down */ D.o.copy(camPos).sub(D.piv).applyQuaternion(D.q);
   camPos.copy(D.piv).add(D.o); if (camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; }
 function dsCamLook(v) { const D = DSCAM; if (!D.live) return; D.o.copy(v).sub(D.piv).applyQuaternion(D.q); v.copy(D.piv).add(D.o); }
+
+// SMART CAM (build 670, his: "the camera often runs into things -- the telephone poles ... take up the whole frame -- and buildings often get between you and
+// her"). Two halves, alongside the x-ray (which still shows her through whatever is left):
+//  BIG occluders (the block grid + the STATIC boxes wider than SMC.thin): one cast per frame from her head (pivot) to where the camera wants to be, with a
+//    SMC.r m radius; a hit pulls the camera in to the hit minus the radius AT ONCE (never a clipped frame) and it eases back out over ~.5 s (SMC.out) so it
+//    never pumps; never nearer than SMC.minD; hits within SMC.skip of her head are ignored (what she stands on / leans on)
+//  THIN occluders (lamp / telephone posts, sign posts, thin pillars, any mesh with a footprint under SMC.thin and taller than 1.5 m, + the street posts):
+//    never a pull-in -- their material dithers them out near the camera (within ~1.6 m) and along the camera -> her line (nfPatch), back when clear
+// Perf PLAYER & MOVES: SMART CAM ON / OFF. Off on the cube / orbit frames (their own camera). SMC.ms = the cast's cost, shown on the button.
+const SMC = { on: true, r: .3, minD: 1.2, skip: .45, out: 4.5, thin: .6, d: -1, ms: 0, btn: null, piv: new THREE.Vector3(), dir: new THREE.Vector3(), sweepT: 0 };
+const NFU = { uNfHero: { value: new THREE.Vector3(0, -999, 0) }, uNfOn: { value: 1 } };
+try { if (localStorage.getItem('jax.smartcam') === 'OFF') SMC.on = false; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'); SMC.btn = b; const l = () => b.textContent = 'SMART CAM: ' + (SMC.on ? 'ON' : 'OFF') + (SMC.on ? ' (' + SMC.ms.toFixed(3) + ' ms)' : ''); l(); SMC.lbl = l;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMC.on = !SMC.on; NFU.uNfOn.value = SMC.on ? 1 : 0; try { localStorage.setItem('jax.smartcam', SMC.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  NFU.uNfOn.value = SMC.on ? 1 : 0; }, 0);
+// the first hit along pivot + dir * t (t in [t0, t1]) against the block grid (a .2 m march) and the wide STATIC boxes (slab test, grown by r); Infinity if none
+function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
+  for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || mx.x - mn.x < SMC.thin || mx.z - mn.z < SMC.thin) continue; /* thin: faded, not a pull-in */
+    let lo = t0, hi = Math.min(t1, best), ok = true;
+    for (const [o, d, a, c] of [[px, dx, mn.x - r, mx.x + r], [py, dy, mn.y - r, mx.y + r], [pz, dz, mn.z - r, mx.z + r]]) {
+      if (Math.abs(d) < 1e-6) { if (o < a || o > c) { ok = false; break; } continue; }
+      let ta = (a - o) / d, tb = (c - o) / d; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) { ok = false; break; } }
+    if (ok && lo >= t0 && lo < best) best = lo; }
+  if (cells.size) for (let t = t0; t < Math.min(t1, best); t += .2) { const x = px + dx * t, y = py + dy * t, z = pz + dz * t;
+    if (cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)))) { best = Math.max(t0, t - .1); break; } }
+  return best; }
+function smartCam(P, dt) { const S = SMC; NFU.uNfHero.value.set(P.pos.x, P.pos.y + 1.2, P.pos.z);
+  if ((S.sweepT -= dt) <= 0) { S.sweepT = 2.5; nfSweep(); }
+  if (!S.on || selecting || GF.local || GF.kind !== 'flat') { S.d = -1; return; }
+  const t0 = performance.now(); S.piv.set(P.pos.x, P.pos.y + 1.55, P.pos.z); S.dir.copy(camPos).sub(S.piv); const len = S.dir.length(); if (len < .01) return; S.dir.multiplyScalar(1 / len);
+  const hit = smcCast(S.piv.x, S.piv.y, S.piv.z, S.dir.x, S.dir.y, S.dir.z, S.skip, len, S.r);
+  const want = hit < len ? Math.max(S.minD, hit - S.r) : len;
+  if (S.d < 0 || want < S.d) S.d = want; /* in: at once */ else S.d = Math.min(len, want + (S.d - want) * Math.exp(-S.out * dt)); /* out: eased */
+  if (S.d < len - .001) camPos.copy(S.piv).addScaledVector(S.dir, S.d);
+  S.ms = S.ms * .95 + (performance.now() - t0) * .05; if (S.btn && (S.lblT = (S.lblT || 0) - dt) <= 0) { S.lblT = 1; S.lbl(); } }
+// the thin-occluder fade: a dither by distance to the camera and to the camera -> her line, injected into a material once (chains its own onBeforeCompile)
+function nfPatch(m) { if (!m || m.userData.nf || m.isShaderMaterial || m.isRawShaderMaterial) return; m.userData.nf = 1; const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (ob) ob.call(this, sh, r); sh.uniforms.uNfHero = NFU.uNfHero; sh.uniforms.uNfOn = NFU.uNfOn;
+    sh.vertexShader = 'varying vec3 vNfW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 nfw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n nfw = instanceMatrix * nfw;\n#endif\n vNfW = (modelMatrix * nfw).xyz; }');
+    sh.fragmentShader = 'varying vec3 vNfW; uniform vec3 uNfHero; uniform float uNfOn;\n' + sh.fragmentShader.replace(/void main\(\) \{/, `void main() {
+  if (uNfOn > .5) { float f = smoothstep(.6, 1.6, distance(vNfW, cameraPosition)); vec3 ab = uNfHero - cameraPosition; float L = length(ab);
+    if (L > .5) { vec3 u = ab / L; float t = dot(vNfW - cameraPosition, u); if (t > 0. && t < L - .8) f = min(f, mix(.12, 1., smoothstep(.35, .9, distance(vNfW, cameraPosition + u * t)))); }
+    if (f < .999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > f) discard; }`); };
+  m.customProgramCacheKey = function () { return (ck ? ck.call(this) : '') + '|nf'; }; m.needsUpdate = true; }
+// every 2.5 s: new thin meshes (footprint under SMC.thin, taller than 1.5 m) + the street posts get the fade; each mesh checked once
+const _nfS = new THREE.Vector3();
+function nfSweep() { scene.traverse(o => { if (!o.isMesh || o.userData.nfChk || o.isSkinnedMesh || o.userData.xray) return; o.userData.nfChk = 1;
+  const g = o.geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; if (!bb) return; const s = o.getWorldScale(_nfS);
+  const fx = (bb.max.x - bb.min.x) * Math.abs(s.x), fz = (bb.max.z - bb.min.z) * Math.abs(s.z), fy = (bb.max.y - bb.min.y) * Math.abs(s.y);
+  if (Math.min(fx, fz) < SMC.thin && Math.max(fx, fz) < 1.2 && fy > 1.5) for (const m of [].concat(o.material)) nfPatch(m); });
+  for (const w in STREETM) nfPatch(STREETM[w].post); }
