@@ -1003,7 +1003,7 @@ function chvBuild() { const [x, z] = CHV.at, h = Math.round(CHV.h), P = player; 
   // the PORTS
   CHV.port = []; for (let i = 0; i < Math.max(1, Math.min(6, CHV.ports)); i++) { const n = new THREE.Vector3(...CHVF[i]), pc = c.clone().addScaledVector(n, h), g = new THREE.Group(); g.position.copy(pc); g.quaternion.setFromUnitVectors(_hY, n); scene.add(g);
     const neon = HVK.flyer.neon.clone(), mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
-    mk(CHVG.ring, HVM.metal); const hole = mk(CHVG.hole, neon); hole.position.y = -.45; mk(CHVG.well, HVM.cable);
+    mk(CHVG.ring, HVM.metal); const hole = mk(CHVG.hole, neon); hole.position.y = .05; hole.visible = false; /* the glowing HOLE shows when the plates come off */
     const plates = [-1, 1].map(s => { const m = mk(CHVG.plate, HVM.trim); m.position.set(s * .58, .16, 0); return m; });
     const Pt = { i, n, pc, g, neon, plates, hole, st: 'armour', hp: CHV.portHp, t: rand(0, 6) }; Pt.T = { beacon: true, S: null, alive: true, port: Pt, hurt: (d, p) => chvPortHurt(Pt, d, p) }; CHV.port.push(Pt); }
   const S = CHV.S = { D: { id: 'cubehive', kind: 'flyer', style: 'cubehive' }, M: { open: false }, style: 'cubehive', hubs: [], c, awake: true, t: 0, bst: 'sealed', blown: false,
@@ -1017,7 +1017,7 @@ function chvFit() { const B = CHV.B; if (!B || CHV.dead) return; const top = chv
   if (GF.orb && GF.orb.own === 'world') { GF.cube.c.copy(B.c); GF.orb.ceil = B.c.y - B.h - 14; } const b = CHV.beam; b.geometry.dispose(); b.geometry = new THREE.CylinderGeometry(.5, 1.2, B.c.y - B.h - CHV.padY, 12, 1, true).translate(0, (B.c.y - B.h - CHV.padY) / 2, 0); }
 function chvPortHurt(Pt, dmg, p) { if (Pt.st !== 'armour') { if (Pt.st === 'open') { for (let q = 0; q < 3; q++) spark(p, new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .3), rand(.2, .3), q, [2.6, .7, 1.9], { drag: 3 }); sfxSet('ping', .25, 1.2, 1.5); } return; }
   Pt.hp -= dmg; Pt.jolt = .15; for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), rand(.25, .4), q % 4, [2.6, 1.6, .5], { drag: 3 }); sfxSet('imp_metal', .5, .8, 1); if (Math.random() < .4) sfxSet('clang', .3, 1, 1.2);
-  if (Pt.hp <= 0) { Pt.st = 'open'; const from = Pt.pc.clone().addScaledVector(Pt.n, -1); for (const m of Pt.plates) hiveShatter(m, from, 1.2); sfxSet('crash', .45, .9, 1); sfxSet('powerup', .35, .8, .9); shake = Math.max(shake, .15);
+  if (Pt.hp <= 0) { Pt.st = 'open'; Pt.hole.visible = true; const from = Pt.pc.clone().addScaledVector(Pt.n, -1); for (const m of Pt.plates) hiveShatter(m, from, 1.2); sfxSet('crash', .45, .9, 1); sfxSet('powerup', .35, .8, .9); shake = Math.max(shake, .15);
     for (let q = 0; q < 16; q++) spark(Pt.pc, Pt.n.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), rand(.3, .6), rand(.3, .5), 8 + (q % 4), [2.6, .6, 1.9], { drag: 2 }); } }
 function chvPortBlow(Pt) { if (Pt.st === 'blown') return; Pt.st = 'blown'; Pt.T.alive = false; const q = Pt.pc.clone().addScaledVector(Pt.n, .6);
   explode(q, 4, 1.5, 1, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 5, T: .5, normal: Pt.n }); ringFx(q.clone(), { kind: 'shock', r: 3, T: .35 }); shake = Math.max(shake, .5); haptic(50);
