@@ -1007,6 +1007,7 @@ renderer.setAnimationLoop(() => {
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (DBG.camHook) DBG.camHook(camera, player);
+  try { clothTick(RECS[charId], dt); } catch (e) { if (!WRIB.cerr) { WRIB.cerr = 1; console.warn('cloth', e); } } /* (07, build 759) his own cloth chains */
   try { ribbonTick(RECS[charId], dt); } catch (e) { if (!WRIB.err) { WRIB.err = 1; console.warn('ribbons', e); } } /* (07, build 739) her waist ribbons */
   try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
   titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */

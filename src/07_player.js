@@ -163,6 +163,8 @@ const CHARS = [
   // measured on her, the pistol on the code arm until her own clip, CYANIDE's voice, her spot glow keys. No lean fix: her torso leans back 5.4 deg (PEACHES 6.4).
   // Her waist RIBBONS (front + back, in the body mesh, weighted to the thighs / hips) go dynamic in the next build.
   { id: 'cyan', name: 'CYANIDE', file: './models/characters/cyanide.glb?v=' + BUILD, clipsFrom: 'cyber', ribbons: true, leanFix: 9, /* (752, his: 'now the NEWEST girl is doing the leaning') measured on the title: her bones lean 6.5 deg forward (PEACHES 4.0, ULTRA -2.9) -- her rig's own spine rest */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (build 759) CYANIDE BASE: his newer CYANIDE with his OWN cloth rig (cyanide_base.glb: front + back chains, thigh colliders) -- the borrowed-clip path like CYANIDE
+  { id: 'cyanb', name: 'CYANIDE BASE', file: './models/characters/cyanide_base.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 9, /* measured 6.8 deg forward on the title, as CYANIDE */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   { id: 'cyber', name: 'CYANIDE CLASSIC', /* (738) renamed: the new main model took CYANIDE; id kept -- every borrowed hero's clipsFrom */ file: './models/characters/cybergirl.glb?v=' + BUILD, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, titleLift: 30, /* (build 648, his: 'on the start screen she's kind of LOOKING DOWN, like she got bent' -- she alone; the others look appropriately up): her own calm idle bows her head, so on the title her neck + head are turned UP by titleLift degrees */ ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
   // weapon stances yet (his C4D takes are on the first rig's bones), so she holds guns with the Mixamo gun clips.
@@ -368,7 +370,7 @@ function skinSet(id, i) { const rec = RECS[id]; if (!rec || !rec.def.skins) retu
 // world space (her motion's inertia, gravity, a little wind, damping), the first pinned to the belt; pushed out of capsules round her thighs + shins (radius:
 // the cloth's own rest clearance, so rest is never inside); each chain bone turned so its rest direction lies on its segment. WRIB.mode LIVE / STIFF, WRIB.swing.
 const WRIB = { mode: (() => { try { const v = localStorage.getItem('jax.ribbons3'); return v === 'STIFF' || v === 'OFF' ? v : 'LIVE'; } catch (e) { return 'LIVE'; } /* (746) the redo: LIVE again by default, a fresh key */ })() /* (build 744, his: 'horrendous... hanging very low, her butt caught in it, stretching') -- OFF (her original skin, no cut) is the default until the redo */, swing: (() => { try { const v = parseFloat(localStorage.getItem('jax.ribswing')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
-  n: 5, seedX: .035, boxX: .075, sat: .64, edge: .22, hops: 8, k: 9, maxOff: .045, dry: (() => { try { return localStorage.getItem('jax.ribdry') === '1'; } catch (e) { return false; } })(), belt: .985, damp: 2.6, grav: 9.8, wind: .35, iters: 6 };
+  n: 5, maxOffCloth: .035, seedX: .035, boxX: .075, sat: .64, edge: .22, hops: 8, k: 9, maxOff: .045, dry: (() => { try { return localStorage.getItem('jax.ribdry') === '1'; } catch (e) { return false; } })(), belt: .985, damp: 2.6, grav: 9.8, wind: .35, iters: 6 };
 function ribbonBuild(sc) {
   sc.updateMatrixWorld(true); let sk = null; sc.traverse(o => { if (!sk && o.isSkinnedMesh) sk = o; }); if (!sk) return null;
   const hips = sk.skeleton.bones.find(b => /Hips$/.test(b.name)), lup = sk.skeleton.bones.find(b => /LeftUpLeg$/.test(b.name)); if (!hips || !lup) return null;
@@ -446,7 +448,7 @@ function ribStat() { const rec = RECS[charId], RB = rec && rec.ribbons; if (!RB)
   const SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, base = sk.skeleton.bones.length - RB.R.reduce((t, R) => t + R.bones.length, 0), info = i => { let c = 0; for (let j = 0; j < 4; j++) if (SI.getComponent(i, j) >= base) c += SW.getComponent(i, j); const v = new THREE.Vector3().fromBufferAttribute(sk.geometry.attributes.position, i).applyMatrix4(sk.bindMatrix); return { chain: +c.toFixed(2), bindY: +v.y.toFixed(3), bindZ: +v.z.toFixed(3), bindX: +v.x.toFixed(3), top: [0, 1, 2, 3].map(j => sk.skeleton.bones[SI.getComponent(i, j)].name.replace('mixamorig_', '') + ':' + SW.getComponent(i, j).toFixed(2)).join(' ') }; };
   const wi = RB.wE; return { worstStretch: +worst.toFixed(3), edges: n, a: wi != null ? info(RB.edges[wi]) : null, b: wi != null ? info(RB.edges[wi + 1]) : null, rest: wi != null ? +RB.edges[wi + 2].toFixed(4) : null }; }
 const _rbA = new THREE.Vector3(), _rbB = new THREE.Vector3(), _rbQ = new THREE.Quaternion(), _rbP = new THREE.Quaternion(), _rbD = new THREE.Vector3();
-function ribbonTick(rec, dt) { const RB = rec && rec.ribbons; if (!RB || RB.dry || !rec.scene.parent) return; const sc = rec.scene; dt = Math.min(.05, Math.max(1e-4, dt));
+function ribbonTick(rec, dt) { const RB = rec && rec.ribbons; if (!RB || RB.dry || RB.cloth || !rec.scene.parent) return; const sc = rec.scene; dt = Math.min(.05, Math.max(1e-4, dt));
   const sk = RB.mesh, hips = RB.R[0].bones[0].parent, ws = sc.getWorldScale(new THREE.Vector3()).x || 1; sc.updateMatrixWorld(true);
   const hq = hips.getWorldQuaternion(new THREE.Quaternion()), stiff = WRIB.mode === 'STIFF' || WRIB.swing <= 0;
   // the animated TARGET of a chain point: its vertex skinned by its ORIGINAL weights (three's own formula: bindInv * sum w (bone * boneInverse) * bind * p, then the mesh)
@@ -470,6 +472,52 @@ function ribbonTick(rec, dt) { const RB = rec && rec.ribbons; if (!RB || RB.dry 
     R.bones[0].position.copy(hips.worldToLocal(R.p[0].clone())); R.bones[0].updateMatrixWorld(true);
     for (let k = 0; k < N - 1; k++) { const b = R.bones[k]; _rbA.copy(R.restDir[k]).applyQuaternion(hq); _rbB.subVectors(R.p[k + 1], R.p[k]).normalize();
       _rbQ.setFromUnitVectors(_rbA, _rbB).multiply(hq); b.parent.getWorldQuaternion(_rbP); b.quaternion.copy(_rbP.invert().multiply(_rbQ)); b.updateMatrixWorld(true); } } }
+// (build 759) HIS OWN CLOTH RIG (his models/characters/cyanide_base.glb: 'joint chains called cloth base, then cloth 0, 1, 2 ... one front, one back -- I forgot to parent
+// them to the hips -- colliders parented to the left / right UpLeg, make them invisible'). At load: each chain root (/cloth_base/) is moved under Hips keeping its
+// world rest (the skin's binds are untouched: a bind is the bone's own bind-time world, whoever its parent); his collider meshes are hidden and measured as
+// capsules on their UpLegs (their local box: the long axis, radius = the mean of the other half-extents), + the shins. Every frame (clothTick): the chain is put
+// to his REST pose under the animated hips (the target), verlet points swing round it (her inertia, gravity, a little wind, capped offset, segment lengths), the
+// root pinned; then each bone, top-down, turned so its segment points at the sim. WRIB.mode / swing as the ribbons. No cutting -- his mesh is weighted to them.
+function clothBuild(sc) {
+  sc.updateMatrixWorld(true); let hips = null; const roots = [], cols = []; sc.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hips) hips = o; if (/^cloth_base/.test(o.name)) roots.push(o); if (/^collider/i.test(o.name)) cols.push(o); });
+  if (!hips || !roots.length) return null;
+  const chains = roots.map(r => { hips.attach(r); const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone || /^cloth/.test(c.name)); } return { bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null }; });
+  const caps = []; for (const c of cols) { c.visible = false; c.traverse(o => { o.visible = false; }); const m = c.isMesh ? c : null, up = c.parent; if (!m || !up) continue; m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, h = bb.getSize(new THREE.Vector3()).multiplyScalar(.5), ctr = bb.getCenter(new THREE.Vector3());
+    const ax = h.y >= h.x && h.y >= h.z ? 'y' : h.x >= h.z ? 'x' : 'z', r = ax === 'y' ? (h.x + h.z) / 2 : ax === 'x' ? (h.y + h.z) / 2 : (h.x + h.y) / 2, L = Math.max(0, h[ax] - r);
+    const ea = ctr.clone(), eb = ctr.clone(); ea[ax] -= L; eb[ax] += L; m.updateMatrix(); caps.push({ bone: up, a: ea.applyMatrix4(m.matrix), b: eb.applyMatrix4(m.matrix), rLocal: r * m.scale.x, his: 1 }); }
+  // the shins too (his colliders are thigh-only): radius measured from the cloth's own rest clearance in the tick
+  const B = n => { let b = null; sc.traverse(o => { if (!b && o.isBone && o.name.endsWith(n)) b = o; }); return b; };
+  for (const [a, b] of [['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']]) { const A = B(a), Bb = B(b); if (A && Bb) caps.push({ bone: A, a: new THREE.Vector3(), b: Bb.position.clone(), rLocal: null }); }
+  // the stretch metric's rest edges: triangles touching a vertex weighted to a cloth bone
+  let sk = null; sc.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; }); let edges = [];
+  if (sk) { const cb = new Set(chains.flatMap(c => c.bones).map(b => sk.skeleton.bones.indexOf(b)).filter(i => i >= 0)), SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, n = SI.count, on = new Uint8Array(n), W = [], v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { for (let j = 0; j < 4; j++) if (cb.has(SI.getComponent(i, j)) && SW.getComponent(i, j) > .05) on[i] = 1; }
+    const idx = sk.geometry.index ? sk.geometry.index.array : []; const need = new Set(); for (let t = 0; t < idx.length; t += 3) if (on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]]) { need.add(idx[t]); need.add(idx[t + 1]); need.add(idx[t + 2]); }
+    const wp = new Map(); for (const i of need) { sk.getVertexPosition(i, v); wp.set(i, v.clone().applyMatrix4(sk.matrixWorld)); }
+    for (let t = 0; t < idx.length; t += 3) { if (!(on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]])) continue; for (let j = 0; j < 3; j++) { const a0 = idx[t + j], b0 = idx[t + (j + 1) % 3]; edges.push(a0, b0, wp.get(a0).distanceTo(wp.get(b0))); } } }
+  return { hips, chains, caps, mesh: sk, edges, R: [], cloth: 1 }; }
+const _clA = new THREE.Vector3(), _clB = new THREE.Vector3(), _clQ = new THREE.Quaternion(), _clP = new THREE.Quaternion();
+function clothTick(rec, dt) { const C = rec && rec.cloth; if (!C || !rec.scene.parent) return; dt = Math.min(.05, Math.max(1e-4, dt)); const sc = rec.scene, ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
+  for (const ch of C.chains) ch.bones.forEach((b, k) => { b.quaternion.copy(ch.restQ[k]); b.position.copy(ch.restP[k]); }); C.hips.updateMatrixWorld(true);
+  if (WRIB.mode !== 'LIVE' || WRIB.swing <= 0) { for (const ch of C.chains) ch.p = null; return; }   // STIFF / OFF: his modelled pose, riding the hips
+  const caps = C.caps.map(c => ({ c, a: c.bone.localToWorld(c.a.clone()), b: c.bone.localToWorld(c.b.clone()), rs: c.bone.getWorldScale(new THREE.Vector3()).x }));
+  const sw = WRIB.swing, damp = Math.exp(-WRIB.damp * dt), pull = 1 - Math.exp(-dt * WRIB.k / Math.max(.25, sw)), g = WRIB.grav * dt * dt * ws * .3 * sw, t = performance.now() / 1000;
+  for (const ch of C.chains) { const N = ch.bones.length, T = ch.bones.map(b => b.getWorldPosition(new THREE.Vector3())), L = T.slice(1).map((p, k) => p.distanceTo(T[k]));
+    if (!ch.p || ch.p[0].distanceTo(T[0]) > 1.5 * ws) { ch.p = T.map(p => p.clone()); ch.o = T.map(p => p.clone()); }
+    ch.p[0].copy(T[0]); ch.o[0].copy(T[0]); const wind = WRIB.wind * sw * ws * dt * dt;
+    for (let k = 1; k < N; k++) { const p = ch.p[k], o = ch.o[k]; _clA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_clA); p.y -= g; p.lerp(T[k], pull);
+      p.x += wind * Math.sin(t * 1.7 + k); p.z += wind * .6 * Math.sin(t * 1.3 + k * .7);
+      const mx = WRIB.maxOffCloth * sw * ws * k / (N - 1); _clA.subVectors(p, T[k]); if (_clA.length() > mx) p.copy(T[k]).addScaledVector(_clA.normalize(), mx); }
+    for (let it = 0; it < WRIB.iters; it++) {
+      for (let k = 0; k < N - 1; k++) { const a = ch.p[k], b = ch.p[k + 1]; _clA.subVectors(b, a); const d = _clA.length() || 1e-6, f = (d - L[k]) / d; if (k === 0) b.addScaledVector(_clA, -f); else { a.addScaledVector(_clA, f * .5); b.addScaledVector(_clA, -f * .5); } }
+      for (let k = 1; k < N; k++) for (const Cp of caps) { const ab = _clB.subVectors(Cp.b, Cp.a), p = ch.p[k];
+        if (Cp.c.rLocal == null) { let r = .2 / Cp.rs; for (const q of T.slice(1)) { const u = Math.max(0, Math.min(1, q.clone().sub(Cp.a).dot(ab) / ab.lengthSq())); r = Math.min(r, q.distanceTo(Cp.a.clone().addScaledVector(ab, u)) / Cp.rs); } Cp.c.rLocal = r * .85; }
+        const u = Math.max(0, Math.min(1, p.clone().sub(Cp.a).dot(ab) / Math.max(1e-9, ab.lengthSq()))), cp = Cp.a.clone().addScaledVector(ab, u), d = p.distanceTo(cp), R = Cp.c.rLocal * Cp.rs;
+        if (d < R && d > 1e-6) p.lerp(cp, 1 - R / d); } }
+    // the bones onto the sim, top-down
+    for (let k = 0; k < N - 1; k++) { const b = ch.bones[k], c = ch.bones[k + 1]; b.updateMatrixWorld(true); const a0 = b.getWorldPosition(new THREE.Vector3()), c0 = c.getWorldPosition(new THREE.Vector3());
+      _clA.subVectors(c0, a0).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); _clQ.setFromUnitVectors(_clA, _clB);
+      b.getWorldQuaternion(_clP); _clQ.multiply(_clP); b.parent.getWorldQuaternion(_clP); b.quaternion.copy(_clP.invert().multiply(_clQ)); b.updateMatrixWorld(true); } } }
 const LOADP = {}; // one load per hero: the select screen's first pick, the background loads and a hero that borrows another's clips share it
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
@@ -505,7 +553,7 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
 // 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
 // the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
-const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches|roach|cyber_suit|cyanide)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
+const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches|roach|cyber_suit|cyanide|cyanide_base)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
 function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
   if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
   if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
@@ -584,6 +632,9 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 // The original CYANIDE keeps her own (01 glowPatch). Shared materials: the select stage + online puppets glow the same. Max 6 keys.
 //   key: { hue: [in0, in1, out0, out1] deg (ramps in, ramps out; inside 0..360), sat: [a, b], val: [a, b], k, pulse: 0..1, tint: [r, g, b] (optional, mixed .5) }
 const HERO_GLOW = {
+  cyanb: [    // (759) as CYANIDE: her cyan lights + brightest magenta
+    { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
+    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: .9, pulse: .25 } ],
   cyan: [     // (build 738) the new CYANIDE: her cyan lights (boots, helmet discs, arm slits; her teal hair stays below the floors) + her brightest magenta armour lights
     { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
     { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: .9, pulse: .25 } ],
@@ -684,7 +735,8 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
-      if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene); // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
+      if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
+      if (def.cloth) gltf.cloth = clothBuild(gltf.scene); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
@@ -796,7 +848,7 @@ function loadChar1(def, srcRec) {
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
-    const done = () => { if (gltf.ribbons) rec.ribbons = gltf.ribbons; if (def.skins) skinApply(rec, skinIdx(def.id)); /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { /* (752) the live tubes share the BODY's own material (its whole patch chain: map, glow, hue, look) -- a clone lost the chain and drew grey; the
+    const done = () => { if (gltf.cloth) { rec.cloth = gltf.cloth; rec.ribbons = gltf.cloth; /* (ribStat reads its edges) */ } if (gltf.ribbons) rec.ribbons = gltf.ribbons; if (def.skins) skinApply(rec, skinIdx(def.id)); /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { /* (752) the live tubes share the BODY's own material (its whole patch chain: map, glow, hue, look) -- a clone lost the chain and drew grey; the
       pulse rides that material, gated per vertex (aT: the tube index on the tubes, -1 on the body) */ const bm = T.src.material; rec.scene.traverse(o => { if (o.isMesh && o.material === bm && !o.geometry.attributes.aT) { const nn = o.geometry.attributes.position.count; o.geometry.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(nn).fill(-1), 1)); o.geometry.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(nn), 1)); } });
       if (!bm.userData.tubeP) { bm.userData.tubeP = 1; tubePulsePatch(bm); } T.live.material = bm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
     if (!def.poses) { done(); return; }
