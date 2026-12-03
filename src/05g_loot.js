@@ -1012,6 +1012,14 @@ function rimPatch(m, U) { if (!(m.isMeshStandardMaterial || m.isMeshPhysicalMate
 // YOUR THUMB ALREADY RESTS ... you just tap it"): while a world gun is in reach, a GOLD ring (the gun's outline colour) with that gun's icon sits where the
 // right thumb rests -- the right pad's last touch-down point, or its default spot before the first touch. It takes no touches itself (pointer-events none):
 // a PRESS AND HOLD on the right pad (still, no swipe) fills a gold clock ring round the thumb and equips when full (build 401); swipes keep their verbs. Gamepad: hold LB.
+/* (808, his on b807: "it's not really where my thumb rests naturally... it's up and to the right... I would bring it in and down a little bit... solely on the wide
+   screen"): LANDSCAPE ONLY, the prompt sits at (.8 + EQOFF.x, .72 + EQOFF.y) of the screen (x < 0 = toward the centre, y > 0 = down). Perf PLAYER & MOVES: PICKUP X / PICKUP Y. */
+const EQOFF = (() => { try { const o = JSON.parse(localStorage.getItem('jax.eqoff') || 'null'); if (o && isFinite(o.x) && isFinite(o.y)) return o; } catch (e) {} return { x: -.06, y: -.06 }; })(); /* default: (.74 W, .66 H) -- in and down from where b807 showed it (~.80 W, .49 H) */
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  for (const [n, k] of [['PICKUP X', 'x'], ['PICKUP Y', 'y']]) { const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = -.3; i.max = .3; i.step = .01; i.value = EQOFF[k]; i.style.flex = '1';
+    const lb = () => t.textContent = n + (k === 'x' ? ' (- = in) ' : ' (+ = down) ') + (+EQOFF[k]).toFixed(2); lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+    i.addEventListener('input', () => { EQOFF[k] = +i.value; lb(); try { localStorage.setItem('jax.eqoff', JSON.stringify(EQOFF)); } catch (e) {} }); r.append(t, i); perfRow('PLAYER & MOVES', r); } }, 0);
 const eqP = document.createElement('div'); eqP.id = 'equipprompt';
 eqP.style.cssText = 'position:fixed;left:0;top:0;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:42px;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:25;border:3px solid #ffc23a;background:rgba(30,20,4,.3)';
 /* (build 401, his: "PRESS AND HOLD, with a quick little CLOCK-STYLE RING that fills from empty all the way around, 360 degrees ... an OUTER rim fills around your thumb")
@@ -1019,7 +1027,11 @@ eqP.style.cssText = 'position:fixed;left:0;top:0;width:84px;height:84px;margin:-
 eqP.innerHTML = '<svg class="hr" width="150" height="150" viewBox="0 0 150 150" style="position:absolute;left:-36px;top:-36px;overflow:visible"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,194,58,.28)" stroke-width="7"/><circle class="hf" cx="75" cy="75" r="64" fill="none" stroke="#ffd34a" stroke-width="9" stroke-linecap="round" transform="rotate(-90 75 75)" stroke-dasharray="402.1" stroke-dashoffset="402.1"/></svg><div class="ic" style="width:46px;height:24px;fill:#ffd770"></div><span class="pb" style="position:absolute;bottom:-8px;right:-6px;display:none;font:900 10px/16px system-ui;color:#201400;background:#ffc23a;border-radius:8px;padding:0 5px">LB</span>';
 document.body.appendChild(eqP); let eqIcon = ''; const eqRing = eqP.querySelector('.hf'), eqIc = eqP.querySelector('.ic'), eqPb = eqP.querySelector('.pb');
 function eqPromptTick(best) { const show = !!best && !selecting; if (eqP.style.display !== (show ? 'flex' : 'none')) eqP.style.display = show ? 'flex' : 'none'; if (!show) return;
-  const R = pads.R, x = R.ox > 0 ? R.ox : innerWidth * .8, y = R.oy > 0 ? R.oy : innerHeight * .72; eqP.style.left = x + 'px'; eqP.style.top = y + 'px';
+  const R = pads.R, L = innerWidth > innerHeight; let x = R.ox > 0 ? R.ox : innerWidth * .8, y = R.oy > 0 ? R.oy : innerHeight * .72;
+  if (L) { x = clamp(innerWidth * (.8 + EQOFF.x), 50, innerWidth - 50); y = clamp(innerHeight * (.72 + EQOFF.y), 50, innerHeight - 50); }
+  /* (808) landscape: a FIXED spot (the default thumb spot + PICKUP X / Y), not the last touch-down -- that sat up and right of where his thumb rests, and an
+     offset from the last touch would creep each press. The hold still works anywhere on the right pad. */
+  eqP.style.left = x + 'px'; eqP.style.top = y + 'px';
   const u = clamp(LOAD.hold / LOAD.holdT, 0, 1); if (eqP._u !== u) { eqP._u = u; eqRing.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); }
   eqP.style.borderColor = u > 0 ? '#ffe27a' : '#ffc23a';
   if (eqIcon !== best.sub) { eqIcon = best.sub; const sv = document.querySelector(`#wswap [data-w="${best.sub}"] svg`); eqIc.innerHTML = sv ? sv.outerHTML : ''; const s2 = eqIc.firstChild; if (s2) { s2.style.width = '46px'; s2.style.height = '24px'; s2.style.fill = '#ffd770'; } }
