@@ -1042,7 +1042,7 @@ function waspMerge(W) {
   body.geometry = WASPGLB.merged; body.bind(new THREE.Skeleton(bones, inv), body.bindMatrix);
   /* (frame-rate pass) culled again: the merged body's rest-pose bounds x1.6 (the wing flap, the dive curl) in bind space -- a wasp behind her or off screen no longer draws */
   if (!WASPGLB.sphere) { WASPGLB.merged.computeBoundingSphere(); WASPGLB.sphere = WASPGLB.merged.boundingSphere.clone(); WASPGLB.sphere.radius *= 1.6; }
-  body.boundingSphere = WASPGLB.sphere.clone(); body.frustumCulled = true;
+  body.boundingSphere = WASPGLB.sphere.clone(); body.frustumCulled = true; body.userData.shKeep = 1; /* a character: its shadow stays in SHADOWS CHARACTERS */
   for (const n in W.P) W.P[n].mat = body.material; /* the burst's pieces wear the body's own (patched, compiled) material */
   // the burst draws them UNSKINNED -- a second program of that material. The first wasp carries a speck (1 mm, inside its head) drawn unskinned with it,
   // so that program compiles at load with everything else instead of on the first kill (a hitch mid-fight)

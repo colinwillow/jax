@@ -786,6 +786,10 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
     const sl = w ? `<span style="color:${bad.length ? '#ffb030' : 'inherit'}">SAMPLERS max ${w.n}${bad.length ? ' -- ' + bad.length + ' program(s) over ' + SAMPLERS.warn + ': ' + bad.slice(0, 3).map(x => x.name + ' ' + x.n).join(', ') : ''}</span><br>` : '';
     const ll = LATE.list.length ? `<span style="color:#ffb030">LATE COMPILES ${LATE.list.length}: ${LATE.list.slice(-3).map(x => x.by + ' ' + x.ms + 'ms').join(', ').replace(/</g, '&lt;')}</span><br>` : 'LATE COMPILES 0<br>';
     PERF.el.innerHTML = '<b>DRAW REPORT</b> ' + D + ' draws<br>' + sl + ll + [...rows].sort((a, b) => b[1].d - a[1].d).slice(0, 16).map(([k, r]) => r.d + ' &nbsp;' + (r.t / 1000).toFixed(0) + 'k &nbsp;' + k.slice(0, 46).replace(/</g, '&lt;')).join('<br>'); PERF.hold = 15000; })); }
+/* (optimization pass) SHADOWS CHARACTERS leaked: the sweep ran once, at load, so everything made later -- every city shard streamed in, street lamps, sky
+   pads, props -- kept casting (near a hive base the shadow pass drew 82 draws / 226k tris, MORE than the picture: 117 / 206k). Every second, a mesh
+   the sweep hasn't seen gets the mode's rule (a character's own meshes, userData.shKeep, are left alone). */
+setInterval(() => { if (!SHMODE.chars || !renderer.shadowMap.enabled) return; scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 !== undefined || u.shKeep) return; u.cs0 = o.castShadow; o.castShadow = false; }); }, 1000);
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 // the CPU split (frame-rate pass, his: "when the wasps come out it starts getting slow"): per frame, averaged since the last readout -- the whole game
 // update, the enemies in it, the WASPS alone (and how many are alive), the bullets, and the render submit (draw calls + post). cpu >> their sum = the rest
