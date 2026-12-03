@@ -168,7 +168,28 @@ const SL = buildSlice(); scene.add(SL.group);
 for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, x = HUB.x + Math.cos(a) * HUB.pads, z = HUB.z + Math.sin(a) * HUB.pads, g = kitBuild('pad');
   g.position.set(x, 0, z); g.rotation.y = -a; (SL.hubPads || (SL.hubPads = [])).push(g); g.traverse(c => { if (c.isMesh) c.castShadow = c.receiveShadow = true; }); scene.add(g);
   SL.pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: .22 }); STATIC.push({ min: new THREE.Vector3(x - .5, 0, z - .5), max: new THREE.Vector3(x + .5, .22, z + .5), m: null }); }
-{ const T = SL.tick; SL.tick = (t, dt) => { T(t, dt); for (const g of SL.hubPads) kitTick(g, t, dt); padInst(); }; }
+{ const T = SL.tick; SL.tick = (t, dt) => { T(t, dt); for (const g of SL.hubPads) kitTick(g, t, dt); padInst(); slMirror(); }; }
+/* (optimization pass) THE GATE'S PROPS AS INSTANCES: the slice's live pieces (8 crates, 2 stacks, 2 tanks, 6 banners, 3 lanterns, 2 vents, 2 glass pipes)
+   were ~75 draws, one per part per piece. Pieces of the same kit + scale share one InstancedMesh per part; every frame each instance copies its source
+   mesh's WORLD matrix (so the ticks' swings, a hit's shake, a fall all show) and a hidden piece / part (smashed, regrowing) leaves the list. The sources
+   stay in the scene on a layer no camera draws (layer 31), so their own .visible is still the game's. A kit whose ticks DEFORM vertices (a waving
+   banner) is found by the geometry's version changing and goes back to its own meshes for good. */
+const SLM = { kits: null, _m: new THREE.Matrix4() };
+function slMirror() { if (SLM.kits === null) { SLM.kits = []; const live = SL.group.children.find(c => c.isGroup); if (!live) return; const by = new Map();
+    for (const g of live.children) { const k = g.userData.kit; if (!k) continue; const key = k + '|' + g.scale.toArray().join(); (by.get(key) || by.set(key, []).get(key)).push(g); }
+    for (const [key, G] of by) { if (G.length < 2) continue; const parts = G.map(g => { const a = []; g.traverse(c => { if (c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material)) a.push(c); }); return a; });
+      const n0 = parts[0].length; if (!n0 || parts.some(a => a.length !== n0 || a.some((c, j) => c.material !== parts[0][j].material || c.geometry.attributes.position.count !== parts[0][j].geometry.attributes.position.count))) continue;
+      const K = { key, G, parts, ver: parts.map(a => a.map(c => c.geometry.attributes.position.version)), ms: parts[0].map(c => { const m = new THREE.InstancedMesh(c.geometry, c.material, G.length); m.castShadow = c.castShadow; m.receiveShadow = c.receiveShadow; m.count = 0; m.name = 'slm ' + key; scene.add(m); return m; }) };
+      for (const a of parts) for (const c of a) c.layers.set(31);
+      SLM.kits.push(K); } }
+  for (const K of SLM.kits) { if (K.off) continue; const cnt = K.ms.map(() => 0);
+    for (let i = 0; i < K.G.length; i++) { const g = K.G[i]; let vis = true; for (let o = g; o; o = o.parent) if (!o.visible) { vis = false; break; } if (!vis || !g.parent) continue;
+      g.updateMatrixWorld(true); const a = K.parts[i];
+      for (let j = 0; j < a.length; j++) { const c = a[j]; if (c.geometry.attributes.position.version !== K.ver[i][j]) { slmOff(K); break; } if (!c.visible) continue; K.ms[j].setMatrixAt(cnt[j]++, c.matrixWorld); }
+      if (K.off) break; }
+    if (K.off) continue;
+    K.ms.forEach((m, j) => { m.count = cnt[j]; m.instanceMatrix.needsUpdate = true; if (!m.userData.bs && cnt[j]) { m.computeBoundingSphere(); m.boundingSphere.radius += 2; m.userData.bs = 1; } }); } }
+function slmOff(K) { K.off = true; for (const m of K.ms) { scene.remove(m); m.dispose(); } for (const a of K.parts) for (const c of a) c.layers.set(0); }
 /* (optimization pass) THE HUB PADS DRAWN AS INSTANCES: 8 jump pads x 6 meshes (base, 2 bars, plate, 2 chevrons) were ~44 draws from the spawn view. Every
    pad is the same kit piece and its chevrons pulse off the shared clock, so each PART is one InstancedMesh over all the pads (5-6 draws for the lot). The
    pads keep their groups (ticked, hidden by HUBDEP, their colliders) -- only their own meshes stop drawing; a hidden pad leaves the instance list. */
