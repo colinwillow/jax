@@ -753,7 +753,7 @@ function titleRender(dt) {
   // BG: the stage dressing hidden behind a plain gradient
   if (TQ.bg === 'OFF' || TQ.bg === 'MOON') { if (!TQ.hid) { TQ.hid = []; for (const c of stage.children) if (c !== selRoot && !c.isLight && c.visible) { c.visible = false; TQ.hid.push(c); } } stage.background = TQ.bg === 'MOON' ? tqMoon() || tqGrad() : tqGrad(); }
   else if (TQ.hid) { for (const c of TQ.hid) c.visible = true; TQ.hid = null; stage.background = STAGEBG.on && STAGEBG.tex ? STAGEBG.tex : null; }
-  { const m = TQ.bg === 'MOON'; if (m !== TQ.moonCls) { TQ.moonCls = m; document.body.classList.toggle('tqmoon', m); } } // (652) the title layout for his backdrop (index.html body.tqmoon)
+  { const m = TQ.bg === 'MOON'; if (m !== TQ.moonCls) { TQ.moonCls = m; document.body.classList.toggle('tqmoon', m); titleAnimRestart(); } } // (652) the title layout for his backdrop (index.html body.tqmoon)
   // (652) the studio rim + fill pick up his backdrop's pink moon and cyan neon
   { const m = TQ.bg === 'MOON'; if (S.L[2][0].userData.moon !== m) { S.L[2][0].userData.moon = m; S.L[2][0].color.setHex(m ? 0xff7ad8 : 0xffffff); S.L[1][0].color.setHex(m ? 0xa8f0ff : 0xdfe8ff); S.L[2][1] = m ? 1.25 : .85; } }
   // POSE: no gun in the idle
@@ -776,3 +776,9 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
 { const mk = (lbl, key, opts) => { const b = document.createElement('button'); const draw = () => b.textContent = lbl + ' ' + TQ[key]; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TQ[key] = opts[(opts.indexOf(TQ[key]) + 1) % opts.length]; tqSave(); draw(); }); perfRow('LOOK', b); };
   mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['MOON', 'ON', 'OFF']); mk('TITLE DIM', 'dim', ['ON', 'OFF']); mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
+
+/* (build 665, his: "the title screen is still not centered and the start button is also not centered") -- iOS Safari keeps a running CSS animation's
+   translateX(-50%) resolved against the element's width WHEN THE ANIMATION STARTED; the logo + START animate (logoFloat / startPulse) and tqmoon (or a
+   rotate) shrinks them after, so on his phone they sat ~40 px left. The menu row (no animation) stayed centred. Restart both animations on every change */
+function titleAnimRestart() { for (const id of ['logo', 'selplay']) { const e = document.getElementById(id); if (!e) continue; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } }
+addEventListener('resize', () => setTimeout(titleAnimRestart, 60));
