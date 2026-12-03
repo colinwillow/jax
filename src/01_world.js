@@ -703,6 +703,9 @@ function famMesh(name) {
 // what is saturated CYAN / TEAL (bright enough) or very bright MAGENTA becomes emissive -- her gem lights, the guns' light strips -- so the
 // glow sits exactly on the painted details. Kit cells (instanced) also get a glowing inset slit on ~GLOW.cellP of them.
 const GLOWU = { uGT: { value: 0 } };
+// (build 708, his: the heroes' neon PAINT 'looks cool in game but on the title it reads a little messy'): the pink-band glow (glowPatch kP) and HERO PAINT's blotches
+// scale by uHPaint -- perf LOOK HERO PAINT: OFF (default) / ON, uniforms only. Paint jobs become a CUSTOMIZE feature later.
+const HPAINT = { uHPaint: { value: (() => { try { return localStorage.getItem('jax.heropaint') === '1' ? 1 : 0; } catch (e) { return 0; } })() } };
 const GLOW = { cellK: 0 };
 // THE BLOCK LOOK (build 86, his on 85: "so messy... everything is the same... build the crate with lines that glow"). Plain kit cells
 // keep their own painted families with darker grout at each cell's edges; the glow lives on GLOW CRATES (CRATE below): real little
@@ -725,13 +728,13 @@ function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}`;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, o.kP ? HPAINT : {}); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse;
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGUv = uv; vGSeed = -2.; vGTop = 0.; // -2 = not a block cell (the slice's merged set pieces share the material)
       #ifdef USE_INSTANCING
         vGSeed = 0.;
       #endif`);
-    sh.fragmentShader = 'uniform float uGT;' + (o.pulse ? 'uniform float uGlowPulse;' : '') + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform float uGT;' + (o.kP && !/uniform float uHPaint\b/.test(sh.fragmentShader) ? 'uniform float uHPaint;' : '') + (o.pulse ? 'uniform float uGlowPulse;' : '') + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${o.cells ? `vec3 gGlow = vec3(0.); if (vGSeed > -1.5) { float e = min(min(vGUv.x, 1. - vGUv.x), min(vGUv.y, 1. - vGUv.y)); diffuseColor.rgb *= .72 + .28 * smoothstep(.0, .08, e); }` : ''}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
         float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
@@ -739,7 +742,7 @@ function glowPatch(m, o) {
         totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)}${o.pulse ? ' * uGlowPulse' : ''} + mg * ${(o.kM || 0).toFixed(2)});
         ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
           float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
-          totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)}; }` : ''} }
+          totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)} * uHPaint; }` : ''} }
       ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }

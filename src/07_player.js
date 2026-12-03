@@ -444,6 +444,12 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 // The original CYANIDE keeps her own (01 glowPatch). Shared materials: the select stage + online puppets glow the same. Max 6 keys.
 //   key: { hue: [in0, in1, out0, out1] deg (ramps in, ramps out; inside 0..360), sat: [a, b], val: [a, b], k, pulse: 0..1, tint: [r, g, b] (optional, mixed .5) }
 const HERO_GLOW = {
+  // (build 708, his: 'the regular character with their own certain colours glowing -- a certain hue of their ARMOUR glowing'): spot keys, measured off each atlas
+  peaches: [  // her hot pink is everywhere (hair too): only the most saturated, brightest pink lights (boot / arm lights, headphones ~ .6 %), + her boots' teal bits
+    { hue: [324, 330, 350, 356], sat: [.7, .8], val: [.86, .94], k: 1.6, pulse: .3 },
+    { hue: [165, 172, 200, 208], sat: [.35, .5], val: [.5, .62], k: 2.4, pulse: .25 } ],
+  robot: [    // his cyan wrist bands (an orange key for the lens lit his whole hoodie: its texels are as bright as the lens -- his face spotlight is the lens' light)
+    { hue: [168, 175, 196, 203], sat: [.38, .52], val: [.6, .72], k: 2.6, pulse: .3 } ],
   roach: [    // (build 706, his: "Roach hasn't got any glow anywhere ... I liked how the original girl had some glow") -- measured: his atlas is all magenta (310-335 deg);
               // the brightest texels (~1.6 %) are his lights -> they glow in their own colour, pulsing; the saturated mid armour a faint glow like CYANIDE's pink band.
               // The cyan inner energy is in his TUBES (tubePulsePatch): a pulse travelling down each one
@@ -473,10 +479,10 @@ const HERO_PAINT = {
 function heroPaintPatch(m, P) { if (!m || m.userData.hpP || !P || !m.isMeshStandardMaterial) return; m.userData.hpP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   const own = { uHPBand: { value: new THREE.Vector4(...P.band) }, uHPSV: { value: new THREE.Vector4(...P.sv) }, uHPF: { value: new THREE.Vector4(P.freq, P.cover, P.k, P.tint) },
     uHPC: { value: P.cols.map(c => new THREE.Vector4(...c)) } };
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU);
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU, HPAINT);
     sh.vertexShader = 'varying vec3 vHPPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHPPos = position;   // the REST pose: the patches ride the body');
     const hdr = /uniform float uHGNight\b/.test(sh.fragmentShader) ? '' : 'uniform float uHGNight;';
-    sh.fragmentShader = `varying vec3 vHPPos; uniform vec4 uHPBand, uHPSV, uHPF, uHPC[${P.cols.length}]; ${hdr}
+    sh.fragmentShader = `varying vec3 vHPPos; uniform vec4 uHPBand, uHPSV, uHPF, uHPC[${P.cols.length}]; ${hdr} ${/uniform float uHPaint\b/.test(sh.fragmentShader) ? '' : 'uniform float uHPaint;'}
 float hpH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float hpN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(hpH(i), hpH(i + vec3(1, 0, 0)), f.x), mix(hpH(i + vec3(0, 1, 0)), hpH(i + vec3(1, 1, 0)), f.x), f.y),
@@ -487,7 +493,7 @@ float hpF(vec3 p) { return .55 * hpN(p) + .3 * hpN(p * 2.07 + 7.3) + .15 * hpN(p
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), d = mx - mn, sat = d / max(mx, 1e-3);
         float hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
         float arm = smoothstep(uHPBand.x, uHPBand.y, hue) * (1. - smoothstep(uHPBand.z, uHPBand.w, hue)) * smoothstep(uHPSV.x, uHPSV.y, sat) * smoothstep(uHPSV.z, uHPSV.w, mx);
-        vec3 q = vHPPos * uHPF.x; float n = hpF(q), blot = smoothstep(1. - uHPF.y - .04, 1. - uHPF.y + .04, n) * arm;
+        vec3 q = vHPPos * uHPF.x; float n = hpF(q), blot = smoothstep(1. - uHPF.y - .04, 1. - uHPF.y + .04, n) * arm * uHPaint;   /* (708) HERO PAINT switch */
         if (blot > .001) { float pick = hpN(q * .7 + 13.1), acc = 0.; vec3 pc = uHPC[0].rgb;
           for (int i = 0; i < ${P.cols.length}; i++) { acc += uHPC[i].w; if (pick <= acc) { pc = uHPC[i].rgb; break; } }
           float lum = dot(diffuseColor.rgb, vec3(.3, .55, .15)) / max(mx * mx, 1e-3);
