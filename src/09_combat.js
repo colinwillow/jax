@@ -1158,7 +1158,7 @@ function gripCurl(dt) { for (const side of ['Right', 'Left']) { const want = gri
 const DUALPOSE = { low: .6, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09 }; /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
-  if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = P.dualK;
+  if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = DUALPOSE.ease ? P.dualK * P.dualK * (3 - 2 * P.dualK) : P.dualK; /* (build 660) the one-hand pistol eases in / out (smoothstep) */
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
   if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else { const ap = P.aimWant ?? P.tpsPitch ?? 0; _dA.set(fx * Math.cos(ap), Math.sin(ap), fz * Math.cos(ap)); } /* (612) the FULL aim (the spine's lean is capped; the arms reach the rest) */
   { const hl = Math.hypot(_dA.x, _dA.z); if (hl > .25 && (_dA.x * fx + _dA.z * fz) / hl < .4) { const el = Math.asin(clamp(_dA.y, -1, 1)); _dA.set(fx * Math.cos(el), Math.sin(el), fz * Math.cos(el)); } } /* never behind / beside her (the body turns, the arms point forward) -- (build 509) judged on the FLAT heading, so a steep down aim stays down (it snapped flat) */
@@ -1178,7 +1178,30 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
 // pistol stance (pose_pistol) is side-on, a two-handed grip at the centre of her face -- on ROBOTHEAD's wide shoulders and deep TV head that read as
 // the gun up at his LEFT shoulder. A hero with def.pisOneHand holds the single pistol like the duals' right gun: the right arm out forward on HIS
 // right side by IK (dualAim), the barrel onto the crosshair; the left arm keeps its own clip
-function pisOneHandTick(dt) { const rec = RECS[charId]; if (!rec || !rec.def.pisOneHand || selecting || !model || weapon() !== 'pistol' || !pistol.visible || pisHome !== handBone()) return; dualAim(dt); }
+// (build 660, his on 656: "the gun is slightly tilted ... doesn't really look like he's holding a pistol" + "from hands down to drawing his pistol and back it
+// just TELEPORTS"; PEACHES the same): every hero who borrows CYANIDE's clips (def.clipsFrom, or def.pisOneHand) holds the single pistol this way.
+//  - WEIGHT: the arm override has its own eased weight (P.dualK, damped at OH.rate ~ .25 s, smoothstep) -- in on the draw, out on the holster, and it keeps
+//    running while it eases OUT after the gun has left the hand, so the arm slides back to the clip instead of popping
+//  - AIM: after the arm IK, the HAND is turned so the real pistol's barrel (its -X) lies exactly on the aim line, then rolled about that line so the gun
+//    stands upright (its +Y toward the world's up): no yaw, no roll (OH.err = the barrel's miss in degrees, debug)
+const OH = { rate: 9, err: 0, roll: 0 }; const _ohB = new THREE.Vector3(), _ohU = new THREE.Vector3(), _ohW = new THREE.Vector3(), _ohQ = new THREE.Quaternion(), _ohR = new THREE.Quaternion();
+function pisOneHandOn(def) { return !!def && (def.pisOneHand || (!!def.clipsFrom && !(def.stance && def.stance.pose_pistol))); } /* a hero with HIS pistol clip (def.stance) holds it as animated */
+function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || !pisOneHandOn(rec.def) || selecting || !model || !B.RightHand) return;
+  const held = weapon() === 'pistol' && pistol.visible && pisHome === handBone();
+  if (!held && (P.dualK || 0) < .002) { P.dualK = 0; return; }
+  const r = DUALPOSE.rate; DUALPOSE.rate = OH.rate; DUALPOSE.ease = true; const hu = P.holdUp; if (!held) P.holdUp = false;
+  try { dualAim(dt); } finally { DUALPOSE.rate = r; DUALPOSE.ease = false; P.holdUp = hu; }
+  const k = P.dualK * P.dualK * (3 - 2 * P.dualK); if (!held || k < .002) return;
+  model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); const want = _dT.clone().normalize(); // dualAim leaves the barrel's target in _dT
+  _ohQ.setFromUnitVectors(_ohB, want);                                                    // the barrel onto the aim line
+  _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld).applyQuaternion(_ohQ);           // the gun's up, after that
+  _ohW.set(0, 1, 0).addScaledVector(want, -want.y).normalize();                             // the world's up, square to the barrel
+  const ang = Math.atan2(_ohU.clone().cross(_ohW).dot(want), _ohU.dot(_ohW)); _ohR.setFromAxisAngle(want, ang); _ohQ.premultiply(_ohR);
+  _ohQ.slerp(_dI.identity(), 1 - k);                                                        // weighted with the draw
+  B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq); B.RightHand.quaternion.copy(_pq.invert().multiply(_ohQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true);
+  model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); OH.err = +(Math.acos(clamp(_ohB.dot(want), -1, 1)) * 57.3).toFixed(1);
+  _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld); OH.roll = +(Math.asin(clamp(_ohU.dot(_ohW.clone().cross(want).normalize()), -1, 1)) * 57.3).toFixed(1); }
+window.OH = OH; // (debug)
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
   pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }

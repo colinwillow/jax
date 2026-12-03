@@ -179,7 +179,7 @@ const CHARS = [
   { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleHead: .85, aimHead: 1, pisOneHand: true, faceLamp: { fwd: .24, up: .078, pitch: .12, w: 1.1, len: 6, I: 22 }, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 647) PEACHES (his TRIPO model, models/characters/peaches.glb): the same path as ROBOTHEAD -- CYANIDE's clips + stance poses retargeted at load, sized
   // to her head height, weapon joints derived. Her rig rests in an A-POSE: retargetClips turns each limb's rest onto CYANIDE's T first (the C map)
-  { id: 'peaches', name: 'PEACHES', file: './models/characters/peaches.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, /* (build 648) her idle is CYANIDE's calm: the same bow, the same lift */ ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'peaches', name: 'PEACHES', file: './models/characters/peaches.glb?v=' + BUILD, clipsFrom: 'cyber', stance: { pose_pistol: './models/characters/peaches_pistol.json?v=' + BUILD }, /* (build 660) his Mixamo pistol idle on HER body */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, /* (build 648) her idle is CYANIDE's calm: the same bow, the same lift */ ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -532,8 +532,12 @@ function loadChar1(def, srcRec) {
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
     const done = () => { xrayChar(rec); RECS[def.id] = rec; ok(rec); };
     if (!def.poses) { done(); return; }
-    gltfLoader.load(def.poses, pg => {
-      if (srcRec) pg.animations = retargetClips(srcRec.srcScene, pg.animations, rec.scene, gltf.rtCache); // (build 639, his: 'when you press fire he SHRINKS, really flat'): her stance poses carry HER bones' translations -- on his cm-unit bones every bone collapsed to ~1/50; retargeted like the clips (rotations only)
+    // (build 660) HIS OWN STANCE CLIPS (def.stance: { pose_pistol: url, ... }): Mixamo clips made on HER body (his FBX, converted once by work/rh/conv.mjs with
+    // retargetClips onto her rig -> a three AnimationClip JSON), in place of CYANIDE's retargeted pose; they LOOP (rec.loopPose)
+    const stance = def.stance ? Promise.all(Object.entries(def.stance).map(([n, u]) => fetch(u).then(r => r.json()).then(j => { const c = THREE.AnimationClip.parse(j); c.name = n; return c; }).catch(() => null))) : Promise.resolve([]);
+    gltfLoader.load(def.poses, pg => stance.then(own => {
+      if (srcRec) pg.animations = retargetClips(srcRec.srcScene, pg.animations, rec.scene, gltf.rtCache);
+      for (const c of own) if (c) { pg.animations = pg.animations.filter(a => a.name !== c.name).concat(seamBlend(c, BLEND.seamIdle)); (rec.loopPose = rec.loopPose || {})[c.name] = true; } // (build 639, his: 'when you press fire he SHRINKS, really flat'): her stance poses carry HER bones' translations -- on his cm-unit bones every bone collapsed to ~1/50; retargeted like the clips (rotations only)
       for (const c of pg.animations) {
         c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name) && !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.')))); /* (build 628) only bones this rig has (ROBOTHEAD wears her poses: no ribbons) */
         const half = (keep, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
@@ -546,7 +550,7 @@ function loadChar1(def, srcRec) {
         const ac = THREE.AnimationUtils.makeClipAdditive(A.up.getClip().clone(), 0); ac.name = n + '|add';
         const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0; }
       done();
-    }, undefined, () => done());
+    }), undefined, () => done());
   }, undefined, fail));
 }
 let charId = null;
