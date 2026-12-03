@@ -618,6 +618,14 @@ function loadChar1(def, srcRec) {
       const kn = rec.upR.children.find(c => c.isBone && /RightLeg$/.test(c.name));
       const hip = rec.upR.getWorldPosition(new THREE.Vector3()), knee = kn ? kn.getWorldPosition(new THREE.Vector3()) : hip.clone().setY(hip.y - .42);
       const at = hip.clone().lerp(knee, HOLSTER.down).add(new THREE.Vector3(-HOLSTER.out, 0, HOLSTER.fwd)); // her right is -X in the bind pose
+      // (build 723, every hero: 'placed per rig from measured thigh bone + skin bounds so it sits on the leg surface'): at the holster's height, the outermost
+      // skin of the RIGHT thigh (rest-pose vertices bound mostly to RightUpLeg) -- the mount sits HOLSTER.gap outside it, and at the thigh's own front-back middle
+      { let minX = Infinity, zs = 0, zn = 0; const v = new THREE.Vector3(), y0 = at.y;
+        rec.scene.traverse(o => { if (!o.isSkinnedMesh || o.userData.xray || o.userData.tube) return; const sk = o.skeleton, bi = sk.bones.indexOf(rec.upR); if (bi < 0) return;
+          const I = o.geometry.attributes.skinIndex, Wt = o.geometry.attributes.skinWeight, n = I.count, step = Math.max(1, Math.floor(n / 40000));
+          for (let i = 0; i < n; i += step) { let w = 0; for (let j = 0; j < 4; j++) if (I.getComponent(i, j) === bi) w += Wt.getComponent(i, j); if (w < .5) continue;
+            o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); if (Math.abs(v.y - y0) > .035 || v.x > hip.x) continue; if (v.x < minX) minX = v.x; zs += v.z; zn++; } });
+        if (isFinite(minX) && zn > 4) { at.x = minX - HOLSTER.gap; at.z = zs / zn + HOLSTER.fwd; rec.holsterFit = { surf: +(hip.x - minX).toFixed(3), n: zn }; } }
       const wq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, .26, .97).normalize(), new THREE.Vector3(0, -.97, .26).normalize()));
       const ws = rec.upR.getWorldScale(new THREE.Vector3());
       const anchor = new THREE.Object3D(); rec.upR.add(anchor);

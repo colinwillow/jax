@@ -798,7 +798,7 @@ function rpgHold(right, fwd) {
 // ---------------------------------------------------------------- THE PISTOL (his, build 50: the starting gun; it sits in a mount on her thigh and she
 // pulls it off her leg). Her pistol pack drives the upper body (PISMAP); a swap to or from it is a REACH DOWN to the holster -- two-bone IK
 // on the right arm, out and back to the thigh and up again over the swap's ~.6 s, the gun changing hands at the bottom.
-const HOLSTER = { down: .3, out: .11, fwd: -.03 }; // at her thigh strap -- (his, build 390: "the gun on her HIP needs to come out toward the EDGE a little more; it's intersecting her thigh"): out .045 -> .11, back .01 -> .03
+const HOLSTER = { down: .3, out: .11, fwd: -.03, gap: .028 }; /* (build 723) gap: the mount this far outside the measured thigh skin (every hero) */ // at her thigh strap -- (his, build 390: "the gun on her HIP needs to come out toward the EDGE a little more; it's intersecting her thigh"): out .045 -> .11, back .01 -> .03
 const PISTOL = { fwd: new THREE.Vector3(0, 0, 1), glb: false, cd: .15, speed: 70, life: .6, dmg: 1, assist: 6 * Math.PI / 180, range: 30, assistR: 60, // (build 93, his: far away the shots and rockets went over the barrels -- the vertical assist stopped at 30 m)
   muzzle: new THREE.Vector3(0, .055, .2),
   grip: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0))) };
