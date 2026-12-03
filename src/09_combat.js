@@ -874,6 +874,7 @@ const GUNS = {
   dual: { cd: .1, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .5, kick: .3 }, // (build 189) one shot per gun, alternating
   rifle: { cd: .34, dmg: 2, speed: 95, spread: 0, snd: 'rifle', vol: .6, kick: .6 },
   rifle_auto: { cd: .085, dmg: .5, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25 },
+  shotgun: { cd: .9, dmg: .7, speed: 70, spread: 0, snd: 'rifle', vol: .75, kick: 1.3 }, /* (shotgun) ~1.1 shots/s, 8 pellets (05g SG) */
   mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32 }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };
 const longGun = new THREE.Group(); longGun.visible = false; const LONG = {};
@@ -883,6 +884,7 @@ for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
   const w = new THREE.Group(); w.add(sc); w.rotation.y = LONGFIX[n]; w.updateMatrixWorld(true);
   const bx = new THREE.Box3().setFromObject(w); w.visible = false; longGun.add(w);
   LONG[n] = { obj: w, muzzle: new THREE.Vector3(bx.min.x, THREE.MathUtils.lerp(bx.min.y, bx.max.y, .55), (bx.min.z + bx.max.z) / 2) };
+  if (n === 'rifle') try { sgModel(sc); } catch (e) { console.warn('shotgun model', e); } /* (shotgun) the rifle, cut down + recoloured (05g) */
   if (n === 'rifle_auto') try { mgModel(sc); } catch (e) { console.warn('mg model', e); } /* (mg) the big gun: the auto rifle's model, bigger, its own materials (05g) */
 });
 // THE GUN LIGHT (his, build 70: "spotlights on the guns that shine forward, like police lights"): one spot light made at boot (never added

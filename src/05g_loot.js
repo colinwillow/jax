@@ -14,7 +14,7 @@ const LOOT = { on: true, life: 30, magnet: 3.4, take: .75, grav: 20, volts: 0,
     tank: [['volts', 26], ['ammo', 26], ['health', 10], ['power', 18], ['orb', 10], ['weapon', 10]],
     barrel: [['none', 36], ['volts', 28], ['ammo', 14], ['health', 9], ['power', 9], ['weapon', 4]],
     cell: [['none', 88], ['volts', 9], ['ammo', 2], ['health', 1]] },
-  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, mg: 0xff7a20, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
+  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, mg: 0xff7a20, shotgun: 0xff5a2a, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
 const AMMO = { rifle: 20, rifle_auto: 80, rpg: 4, homing: 4 }; /* homing: one per VOLLEY (09 HOMING) */ // what she starts with (his guns stay testable; they run out now)
 const AMMO_MAX = { rifle: 60, rifle_auto: 300, rpg: 16, homing: 12 }, AMMO_GIVE = { rifle: 8, rifle_auto: 40, rpg: 2, homing: 2 };
 const AMMO_NAME = { rifle: 'RIFLE', rifle_auto: 'AUTO', rpg: 'RPG', homing: 'SEEKER' };
@@ -29,7 +29,7 @@ const LGEO = { coin: new THREE.CylinderGeometry(.13, .13, .035, 14).rotateX(Math
   gun: new THREE.BoxGeometry(.62, .12, .1), grip: new THREE.BoxGeometry(.08, .16, .08), barrel: new THREE.CylinderGeometry(.03, .03, .32, 8).rotateZ(Math.PI / 2) };
 const LMAT = { volts: lootAdd(LOOT.col.volts, 1.5), voltsIn: lootAdd(0xffffff, 1.8), health: lootAdd(LOOT.col.health, 1.05), healthIn: lootAdd(0xffffff, 1.4),
   shell: new THREE.MeshStandardMaterial({ color: 0x2a2c36, roughness: .45, metalness: .6 }), band: {} };
-for (const g of ['rifle', 'rifle_auto', 'mg', 'rpg', 'homing', 'pistol', 'dual']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
+for (const g of ['rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'pistol', 'dual']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
 // VOLT BOLTS (build 404, his: "these little coin things that say VOLTS -- maybe they're supposed to be BOLTS"): each volt is a chunky bevelled yellow
 // LIGHTNING BOLT (painted, a hot white core through it), spinning + bobbing; ALL of them are two InstancedMeshes (one draw each) filled from the drops
 // every frame -- the drop itself is an empty group. A tiny crackle arc flicks off a resting one now and then (all arcs: one LineSegments). On pickup:
@@ -411,7 +411,27 @@ function mgHud(on) { if (!MG.hud) { const d = document.createElement('div'); d.s
     d.innerHTML = '<div style="height:100%;width:0;background:linear-gradient(90deg,#ffd040,#ff7a20,#ff2a10)"></div>'; document.body.appendChild(d); MG.hud = d; MG.hudIn = d.firstChild; }
   const show = on && !selecting && (MG.heat > .02 || MG.over); if ((MG.hud.style.display !== 'none') !== show) MG.hud.style.display = show ? '' : 'none'; if (!show) return;
   MG.hudIn.style.width = (MG.heat * 100).toFixed(0) + '%'; MG.hud.style.borderColor = MG.over ? (clock % .3 < .15 ? '#ff3a20' : 'rgba(255,255,255,.25)') : 'rgba(255,255,255,.25)'; }
-setTimeout(() => { try { if (typeof FLOUR !== 'undefined' && FLOUR.K.rifle_auto) FLOUR.K.mg = FLOUR.K.rifle_auto; if (typeof WPRO !== 'undefined') WPRO.mg = WPRO.rifle_auto; if (typeof XS !== 'undefined') { XS.base.mg = .05; XS.kick.mg = .004; } } catch (e) { console.warn('mg tables', e); } }, 0);
+setTimeout(() => { try { if (typeof FLOUR !== 'undefined' && FLOUR.K.rifle_auto) FLOUR.K.mg = FLOUR.K.rifle_auto; if (typeof WPRO !== 'undefined') WPRO.mg = WPRO.rifle_auto; if (typeof XS !== 'undefined') { XS.base.mg = .05; XS.kick.mg = .004; XS.base.shotgun = .03; XS.kick.shotgun = .02; } if (typeof FLOUR !== 'undefined' && FLOUR.K.rifle) FLOUR.K.shotgun = FLOUR.K.rifle; if (typeof WPRO !== 'undefined') WPRO.shotgun = WPRO.rifle; } catch (e) { console.warn('mg tables', e); } }, 0);
+// ---- THE SHOTGUN (his: "add a SHOTGUN to the gun beacons too"): weapon 'shotgun' (06 WEAPONS, 09 GUNS.shotgun, the rack slot): the rifle cut down (shorter,
+// fatter) on its own darkened materials with a hot orange band, the rifle hold. One trigger = SG.n pellets (the fired bullet + SG.n - 1 more) in a SG.cone
+// cone through the normal bullet path; each pellet's damage falls off with distance (full to SG.near m, SG.floor x by SG.far m) -- ~1.1 shots/s, a big
+// low BOOM + the fire flash (MGF) wide, a camera kick, then the PUMP: the gun jolts back and forward with a click-clack.
+const SG = { n: 8, cone: .085, near: 4, far: 15, floor: .2, pump: .38, mats: [] };
+function sgModel(sc) { const c = sc.clone(true); c.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (o.material.color) o.material.color.multiplyScalar(.55).lerp(new THREE.Color(.55, .22, .08), .25); o.material.emissive = new THREE.Color(.12, .04, 0); SG.mats.push(o.material); } });
+  const w = new THREE.Group(), wi = new THREE.Group(); wi.add(c); w.add(wi); w.rotation.y = LONGFIX.rifle; wi.scale.set(.8, 1.35, 1.35); w.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(w); w.visible = false; longGun.add(w);
+  LONG.shotgun = { obj: w, inner: wi, muzzle: new THREE.Vector3(bx.min.x, THREE.MathUtils.lerp(bx.min.y, bx.max.y, .55), (bx.min.z + bx.max.z) / 2) }; }
+const _sgD = new THREE.Vector3(), _sgA = new THREE.Vector3(), _sgB = new THREE.Vector3();
+function sgShot(U, GN) { if (!U) return; const d = _sgD.copy(U.v).normalize(), sp = U.v.length(); U.sg = 1; U.dmg0 = U.dmg;
+  _sgA.crossVectors(d, Math.abs(d.y) < .9 ? _sgB.set(0, 1, 0) : _sgB.set(1, 0, 0)).normalize(); _sgB.crossVectors(d, _sgA);
+  for (let i = 1; i < SG.n; i++) { const a = Math.random() * 6.283, r = SG.cone * Math.sqrt(Math.random()), v = d.clone().addScaledVector(_sgA, Math.cos(a) * r).addScaledVector(_sgB, Math.sin(a) * r).normalize();
+    const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(U.o); m.lookAt(U.o.clone().add(v)); m.scale.z = .7; scene.add(m);
+    bullets.push({ m, o: U.o.clone(), v: v.multiplyScalar(sp * rand(.92, 1.05)), age: 0, dmg: U.dmg, dmg0: U.dmg, sg: 1, life: U.life }); }
+  const k = MG.flashK; MG.flashK = 1.55; mgFlash(U.o, d); MG.flashK = k; flashLight.color.copy(_mgC); flashT = FLASH.t * 1.6;
+  shake = Math.max(shake, .3); player.recoil = Math.max(player.recoil || 0, 1.3); sfxSet('boom', .35, 1.55, 1.75); haptic(18);
+  puff(U.o.clone().addScaledVector(d, .4), d.clone().multiplyScalar(2).add(new THREE.Vector3(0, .5, 0)), .5, .12, .5, 0xcfc8be, 0x7a756e, false, .45, 2);
+  SG.pumpT = 0; setTimeout(() => sfxSet('eq_rifle', .45, 1.25, 1.35), SG.pump * 1000 * .35); setTimeout(() => sfxSet('eq_rifle', .4, 1.45, 1.55), SG.pump * 1000 * .75); }
+function sgTick(dt) { for (const U of bullets) if (U.sg) { const dist = U.age * U.v.length(); U.dmg = U.dmg0 * (dist < SG.near ? 1 : Math.max(SG.floor, 1 - (dist - SG.near) / (SG.far - SG.near) * (1 - SG.floor))); }
+  const L = LONG.shotgun; if (L && SG.pumpT != null) { SG.pumpT += dt; const u = SG.pumpT / SG.pump; L.inner.position.x = u < 1 ? Math.sin(Math.PI * Math.min(1, u * 1.4)) * .07 : 0; if (u >= 1) SG.pumpT = null; } } /* the pump: back and forward */
 var IMPMUTE = 0; /* (pistol types) while set, impactFx's surface sounds are silent (06 sfxSet / sfxBullet): the type's sfxGun 'hit' plays instead */
 const PTYPE = { k: 'classic', keys: ['classic', 'plasma', 'laser', 'rail', 'ray'], pool: [],
   D: { classic: null,
@@ -538,7 +558,7 @@ function lootRoll(p, src = 'crate') { if (!LOOT.on) return; const k = lootPick(s
   const at = p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z);
   if (k === 'volts') { const n = src === 'cell' ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) lootDrop('volts', at, null, i / n); }
   else if (k === 'ammo') lootDrop('ammo', at, lootAmmoGun());
-  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'mg', 'rpg', 'homing']));
+  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing']));
   else if (k === 'power') lootDrop('power', at, pickOf(Math.random, Object.keys(PWD)));
   else if (k === 'orb') { const kind = pickOf(Math.random, ['plasma', 'cluster', 'vortex', 'plasma', 'cluster']), g = makeOrb(kind); g.position.copy(at).setY(at.y + .4); scene.add(g); ORBS.push({ g, kind, t: -1, drop: 1 }); }
   else lootDrop(k, at);
@@ -581,13 +601,14 @@ function lootCell(cl, x, y, z) { if (cl && cl.fam && cl.fam.startsWith('crate'))
 // ---- a shot spends ammo (pistol / dual: free); the last one locks the trigger until the swap back to the pistol
 function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
   if (w === 'mg') mgShot(U, GN); /* (mg) heat + the fire flash + brass */
+  if (w === 'shotgun') sgShot(U, GN); /* (shotgun) the pellets, the boom, the pump */
   if (PW.on.rapid) player.fireCd *= PW.rapidK;
   if (U) pwBullet(U, GN); else if (from && PW.on.spread) for (const s of [-1, 1]) fireRocket(from, _lootRot(dir.clone(), s * PW.spreadA), launch, true);
   if (!(w in AMMO) || GOD.on) return; AMMO[w] = Math.max(0, AMMO[w] - 1); /* GOD MODE: infinite ammo */ ammoHud(); if (AMMO[w] <= 0) { player.fireCd = Math.max(player.fireCd, 1); lootToast(AMMO_NAME[w] + ' EMPTY', 0xff6060); } }
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); sgTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -1062,5 +1083,5 @@ setTimeout(() => {
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
+  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
