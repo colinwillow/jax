@@ -1036,15 +1036,31 @@ function dsCamLook(v) { const D = DSCAM; if (!D.live) return; D.o.copy(v).sub(D.
 //  THIN occluders (lamp / telephone posts, sign posts, thin pillars, any mesh with a footprint under SMC.thin and taller than 1.5 m, + the street posts):
 //    never a pull-in -- their material dithers them out near the camera (within ~1.6 m) and along the camera -> her line (nfPatch), back when clear
 // Perf PLAYER & MOVES: SMART CAM ON / OFF. Off on the cube / orbit frames (their own camera). SMC.ms = the cast's cost, shown on the button.
-const SMC = { on: true, r: .3, minD: 1.2, skip: .45, out: 4.5, thin: .6, d: -1, ms: 0, btn: null, piv: new THREE.Vector3(), dir: new THREE.Vector3(), sweepT: 0 };
+/* (build 687, his: "when I crush through the outside of a building I like it showing from the OUTSIDE and you can just see your x-ray ... but there are times
+   you're inside and you DO want to be inside. Maybe a delay"): MODE SMART (default) -- (1) during a destruction move (slide, air slam, melee, roll / boot
+   dash / jet dash) and SMC.hold s after, never a pull-in (the x-ray shows her); (2) otherwise a blocker must persist SMC.delay s before the camera comes in
+   (eased in at SMC.inR, not a pop), EXCEPT when she is genuinely INSIDE (a solid ceiling within 4 m over her head and >= 3 of 4 sides closed within 5 m,
+   sampled at 4 Hz): then at once; out again eased as before; (3) pulled in nearer than 2 m: her x-ray silhouette is off (it filled the frame);
+   (4) never INTO a solid: if the pulled-in spot is inside a block / box, the camera stays out and the x-ray shows her. ALWAYS = 670's (instant, always). */
+const SMC = { mode: 'SMART', on: true, r: .3, minD: 1.2, skip: .45, out: 4.5, inR: 12, thin: .6, delay: .7, hold: 1.2, d: -1, ms: 0, btn: null, piv: new THREE.Vector3(), dir: new THREE.Vector3(), sweepT: 0, blockT: 0, holdT: 0, encT: 0, enc: false };
 const NFU = { uNfHero: { value: new THREE.Vector3(0, -999, 0) }, uNfOn: { value: 1 } };
-try { if (localStorage.getItem('jax.smartcam') === 'OFF') SMC.on = false; } catch (e) {}
-setTimeout(() => { const b = document.createElement('button'); SMC.btn = b; const l = () => b.textContent = 'SMART CAM: ' + (SMC.on ? 'ON' : 'OFF') + (SMC.on ? ' (' + SMC.ms.toFixed(3) + ' ms)' : ''); l(); SMC.lbl = l;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMC.on = !SMC.on; NFU.uNfOn.value = SMC.on ? 1 : 0; try { localStorage.setItem('jax.smartcam', SMC.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+try { const v = localStorage.getItem('jax.smartcam'); if (v === 'OFF' || v === 'ALWAYS') SMC.mode = v; const d = parseFloat(localStorage.getItem('jax.smartcamd')); if (d >= 0 && d <= 3) SMC.delay = d; } catch (e) {}
+SMC.on = SMC.mode !== 'OFF';
+setTimeout(() => { const b = document.createElement('button'); SMC.btn = b; const l = () => b.textContent = 'SMART CAM: ' + SMC.mode + (SMC.on ? ' (' + SMC.ms.toFixed(3) + ' ms' + (SMC.enc ? ', inside' : '') + ')' : ''); l(); SMC.lbl = l;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMC.mode = { SMART: 'ALWAYS', ALWAYS: 'OFF', OFF: 'SMART' }[SMC.mode]; SMC.on = SMC.mode !== 'OFF'; NFU.uNfOn.value = SMC.on ? 1 : 0; try { localStorage.setItem('jax.smartcam', SMC.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('SMART CAM DELAY', () => SMC.delay, x => { SMC.delay = x; try { localStorage.setItem('jax.smartcamd', x); } catch (e) {} }, .1, 0, 3, x => x.toFixed(1) + ' s');
   NFU.uNfOn.value = SMC.on ? 1 : 0; }, 0);
+// a destruction move is on (the camera must not come in for the wall she is breaking)
+const smcBreaking = P => P.slideT > 0 || !!P.slam || (P.slamAfter || 0) > 0 || !!P.mel || P.rollT > 0 || !!P.bd || !!P.jd;
+// is this point inside a solid (a wide STATIC box or a block cell)?
+function smcSolid(x, y, z) { for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) return true; }
+  return cells.size > 0 && cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))); }
+// genuinely INSIDE: a ceiling within 4 m over her head and >= 3 of 4 sides closed within 5 m
+function smcEnclosed(px, py, pz) { if (smcSolid(px, py, pz) || !(smcCast(px, py, pz, 0, 1, 0, .2, 4, 0) < 4)) return false; /* inside the wall itself (smashing through it) is not 'inside a room' */ let n = 0;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (smcCast(px, py, pz, dx, 0, dz, .3, 5, 0) < 5) n++; return n >= 3; }
 // the first hit along pivot + dir * t (t in [t0, t1]) against the block grid (a .2 m march) and the wide STATIC boxes (slab test, grown by r); Infinity if none
 function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
-  for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || mx.x - mn.x < SMC.thin || mx.z - mn.z < SMC.thin) continue; /* thin: faded, not a pull-in */
+  for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* thin: faded, not a pull-in */
     let lo = t0, hi = Math.min(t1, best), ok = true;
     for (const [o, d, a, c] of [[px, dx, mn.x - r, mx.x + r], [py, dy, mn.y - r, mx.y + r], [pz, dz, mn.z - r, mx.z + r]]) {
       if (Math.abs(d) < 1e-6) { if (o < a || o > c) { ok = false; break; } continue; }
@@ -1055,12 +1071,19 @@ function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
   return best; }
 function smartCam(P, dt) { const S = SMC; NFU.uNfHero.value.set(P.pos.x, P.pos.y + 1.2, P.pos.z);
   if ((S.sweepT -= dt) <= 0) { S.sweepT = 2.5; nfSweep(); }
-  if (!S.on || selecting || GF.local || GF.kind !== 'flat') { S.d = -1; return; }
+  if (!S.on || selecting || GF.local || GF.kind !== 'flat') { S.d = -1; const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = true; return; }
   const t0 = performance.now(); S.piv.set(P.pos.x, P.pos.y + 1.55, P.pos.z); S.dir.copy(camPos).sub(S.piv); const len = S.dir.length(); if (len < .01) return; S.dir.multiplyScalar(1 / len);
   const hit = smcCast(S.piv.x, S.piv.y, S.piv.z, S.dir.x, S.dir.y, S.dir.z, S.skip, len, S.r);
-  const want = hit < len ? Math.max(S.minD, hit - S.r) : len;
-  if (S.d < 0 || want < S.d) S.d = want; /* in: at once */ else S.d = Math.min(len, want + (S.d - want) * Math.exp(-S.out * dt)); /* out: eased */
+  let want = hit < len ? Math.max(S.minD, hit - S.r) : len, fast = true;
+  if (S.mode === 'SMART') { if ((S.encT -= dt) <= 0) { S.encT = .25; S.enc = smcEnclosed(S.piv.x, S.piv.y, S.piv.z); } /* 4 Hz */
+    S.holdT = smcBreaking(P) ? S.hold : Math.max(0, S.holdT - dt); S.blockT = hit < len ? S.blockT + dt : 0;
+    if (want < len && (S.holdT > 0 || (!S.enc && S.blockT < S.delay))) want = Math.max(want, Math.min(len, S.d < 0 ? len : S.d)); /* not yet: hold where it is */
+    if (want < len && smcSolid(S.piv.x + S.dir.x * want, S.piv.y + S.dir.y * want, S.piv.z + S.dir.z * want)) want = len; /* never INTO a solid: stay out, the x-ray shows her */
+    fast = S.enc; }
+  if (S.d < 0) S.d = len;
+  if (want < S.d) S.d = fast ? want : want + (S.d - want) * Math.exp(-S.inR * dt); /* in: at once (ALWAYS / inside), else quick but eased */ else S.d = Math.min(len, want + (S.d - want) * Math.exp(-S.out * dt)); /* out: eased */
   if (S.d < len - .001) camPos.copy(S.piv).addScaledVector(S.dir, S.d);
+  { const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = !(S.d < 2 && S.d < len - .3); } /* (687) pulled in close: no x-ray ghost over the frame */
   S.ms = S.ms * .95 + (performance.now() - t0) * .05; if (S.btn && (S.lblT = (S.lblT || 0) - dt) <= 0) { S.lblT = 1; S.lbl(); } }
 // the thin-occluder fade: a dither by distance to the camera and to the camera -> her line, injected into a material once (chains its own onBeforeCompile)
 function nfPatch(m) { if (!m || m.userData.nf || m.isShaderMaterial || m.isRawShaderMaterial) return; m.userData.nf = 1; const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
