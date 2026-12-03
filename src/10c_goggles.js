@@ -229,8 +229,12 @@ Object.assign(gogBtn.style, { position: 'fixed', left: 'calc(env(safe-area-inset
 { const st = document.createElement('style'); st.textContent = '#gog svg { width: 24px; height: 24px; fill: rgba(255,255,255,.6); } #gog.on { background: rgba(54,244,255,.28) !important; border-color: rgba(54,244,255,.8) !important; } #gog.on svg { fill: #bff; } body.selecting #gog { display: none !important; }'; document.head.appendChild(st); }
 document.body.appendChild(gogBtn);
 { /* (780) his goggles badge art: pink frame off, cyan frame on */ const st = document.createElement('style');
-  st.textContent = '#gog { width: 54px !important; height: 54px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: url(images/ui/gog_off.webp) center/contain no-repeat !important; } #gog.on { background: url(images/ui/gog_on.webp) center/contain no-repeat !important; } #gog svg { display: none; }';
+  st.textContent = 'body.badgeart #gog { width: 54px !important; height: 54px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: url(images/ui/gog_off.webp) center/contain no-repeat !important; } body.badgeart #gog.on { background: url(images/ui/gog_on.webp) center/contain no-repeat !important; } body.badgeart #gog svg { display: none; }';
   document.head.appendChild(st); const pre = new Image(); pre.src = 'images/ui/gog_on.webp'; }
+{ /* (785, his: "I like the old glass icons better") SIDE BUTTONS: GLASS (default) / ART -- his badge art on the camera + goggles buttons */
+  let art = false; try { art = localStorage.getItem('jax.badgeart') === '1'; } catch (e) {} document.body.classList.toggle('badgeart', art);
+  setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); const lb = () => b.textContent = 'SIDE BUTTONS: ' + (art ? 'ART' : 'GLASS'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); art = !art; document.body.classList.toggle('badgeart', art); try { localStorage.setItem('jax.badgeart', art ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0); }
 gogBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); gogSet(!GOG.on); });
 for (const ev of ['touchstart', 'touchmove', 'touchend']) gogBtn.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !selecting) gogSet(!GOG.on); });
