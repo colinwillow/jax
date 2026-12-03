@@ -1120,11 +1120,11 @@ try { if (localStorage.getItem('jax.airnade') === 'THROW') AIRNADE.mode = 'THROW
 // place the bomb") while the DROP AIM is on she rides her JET FEET exactly as when shooting: no jetpack fuel = the SHOOTING HANG (10's want: gravity eased
 // out, a slow sink, the boots' flames + hiss); with jetpack fuel = the jet-shoot HOVER (10 jetHov: fall eased to 0, none burnt); the stick still drifts her until release / landing; a tap never reaches the aim, so no
 // hover. AIR BOMB HOVER: ON / OFF on PLAYER & MOVES.
-function airNadeHang() { const P = player; return AIRNADE.hov && AIRNADE.on && !P.grounded && !P.kd && P.rollT <= 0; } /* no jetpack: the SHOOTING HANG on her jet feet (10's want: gravity eased out, a slow sink, the boots) */
+function airNadeHang() { const P = player; return AIRNADE.hov && (AIRNADE.on || airArcHeld()) && !P.grounded && !P.kd && P.rollT <= 0; } /* (09c) + the ARC+DOWN air aim */ /* no jetpack: the SHOOTING HANG on her jet feet (10's want: gravity eased out, a slow sink, the boots) */
 function airNadeHov() { return airNadeHang() && JET.fuel > 0; } /* with jetpack fuel: the jet-shoot HOVER (fall stopped, none burnt) */
 function airNadeOK() { return AIRNADE.mode === 'DROP' && !player.grounded && GF.kind === 'flat' && !selecting && !!model && !player.kd; }
 function airNadeDown(btn) { AIRNADE.btn = btn; AIRNADE.t0 = performance.now(); }                       /* pad / key: pressed in the air */
-function airNadeUp() { const A = AIRNADE; A.btn = null; if (A.on) airNadeRelease(); else gbDrop(); }  /* released: aimed, or a tap */
+function airNadeUp() { const A = AIRNADE; A.btn = null; if (A.on) airNadeRelease(); else if (A.arc) { A.arc = false; airArcRelease(); QN.held = false; quickNade(); } else gbDrop(); } /* (09c) the ARC+DOWN air aim throws along its arc */  /* released: aimed, or a tap */
 function airNadeAim() { const A = AIRNADE; if (A.on) return; A.on = true; A.off.set(0, 0); sfxSet('ui', .35, .8, .9); }
 function airNadeRelease() { const A = AIRNADE; if (!A.on) return; A.on = false; player.dropBend = 0; if (nadeCd > 0 || player.grounded) { if (A.ring) A.ring.visible = false; return; }
   const P = player; airNadeLand(); nadeCd = .45;
@@ -1142,8 +1142,8 @@ function airNadeLand() { const A = AIRNADE; const t0 = airNadeSim(0, 0), base = 
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw), ox = A.off.x * fz + A.off.y * fx, oz = -A.off.x * fx + A.off.y * fz; /* off: x = camera right, y = camera forward (m) */
   const T = Math.max(.15, t0); A.dv.set(ox / T, 0, oz / T); A.tF = airNadeSim(A.dv.x, A.dv.z); A.land.copy(_anP); if (!isFinite(A.land.x)) A.land.copy(base); }
 function airNadeTick(dt) { const A = AIRNADE, P = player, now = performance.now();
-  if (A.btn && !A.on && now - A.t0 > A.hold * 1000) { if (airNadeOK()) airNadeAim(); else A.btn = null; }
-  if (typeof gb !== 'undefined' && gb && !gb.stick && !gb.air && !A.on && airNadeOK() && now - gb.t0 > A.hold * 1000) { gb.air = true; airNadeAim(); }
+  if (A.btn && !A.on && !A.arc && now - A.t0 > A.hold * 1000) { if (airNadeOK()) { if (AIRG.mode === 'ARC+DOWN') { A.arc = true; QN.held = true; } else airNadeAim(); } else A.btn = null; } /* (09c) ARC+DOWN: the held pad / key opens the throw arc (the crosshair's point) */
+  if (typeof gb !== 'undefined' && gb && !gb.stick && !gb.air && !A.on && airNadeOK() && now - gb.t0 > A.hold * 1000) { if (AIRG.mode === 'ARC+DOWN') gbOpen(); else { gb.air = true; airNadeAim(); } }
   if (A.on && (P.grounded || selecting)) { A.on = false; A.btn = null; if (typeof gb !== 'undefined' && gb) gb.air = false; } /* landed while aiming: back to normal */
   P.dropBend = damp(P.dropBend || 0, A.on ? -1.1 : 0, 10, dt); /* the full down-shot tip (DSCAM.max): the landing ring well in view */
   if (!A.ring) { A.ring = new THREE.Mesh(fbRingGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), toneMapped: false, transparent: true, opacity: .85, depthWrite: false })); A.ring.renderOrder = 2; A.ring.visible = false; scene.add(A.ring); }

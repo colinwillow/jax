@@ -34,13 +34,14 @@ function thPhase() { const P = player;
   if ((P.cockT || 0) > 0) return thEase(clamp(P.cockT / (TH2.holdIn * THROW.windup), 0, 1));
   return 0; }
 // every frame after the clips (10, with the other post-pose passes): keep THROW's release / end times in step with the mode, then lay the pose on
-function throwPose(dt) { const P = player;
+function throwPose(dt) { const P = player; airArcTick();
   if (P.throwT < TH2.last) TH2.fromCock = (P.cockT || 0) > .45; /* a new throw: from a held wind-up, or a quick tap */ TH2.last = P.throwT;
   if (TH2.on) { if (TH2.fromCock) { THROW.relT = TH2.hRel; THROW.end = TH2.hEnd; } else { THROW.relT = TH2.qRel; THROW.end = TH2.quick; } } else { THROW.relT = THROW0.relT; THROW.end = THROW0.end; }
   if (!TH2.on || !model || P.kd || selecting || P.rollT > 0 || P.aflip) return; const B = wrBones(), rc = RECS[charId]; if (!B || !rc) return;
   const s = thPhase(); if (s <= 0 || s >= 2) return;
   const K = TH2.keys; let i = 1; while (i < K.length - 1 && K[i][0] < s) i++; const a = K[i - 1], b = K[i], u = thEase(clamp((s - a[0]) / (b[0] - a[0]), 0, 1));
-  const k = !a[1] ? u : !b[1] ? 1 - u : 1; /* weight: in from REST, out to REST */ const A = a[1] ? a : b, Bk = b[1] ? b : a; const uu = !a[1] || !b[1] ? 1 : u;
+  const kArc = 1 - (airArcHeld() ? AIRG.u : P.throwT < THROW.end ? AIRG.uRel : 0); /* (ARC+DOWN) pulled in = the drop pose instead */
+  const k = (!a[1] ? u : !b[1] ? 1 - u : 1) * kArc; /* weight: in from REST, out to REST */ const A = a[1] ? a : b, Bk = b[1] ? b : a; const uu = !a[1] || !b[1] ? 1 : u;
   const L = (j, n) => A[j][n] + (Bk[j][n] - A[j][n]) * uu, S = j => A[j] + (Bk[j] - A[j]) * uu;
   const yaw = P.throwYaw != null && P.throwT < THROW.end + .2 ? P.throwYaw : P.yaw;
   gravDir(_thF.set(Math.sin(yaw), 0, Math.cos(yaw))); gravDir(_thU.set(0, 1, 0)); _thR.crossVectors(_thF, _thU); /* right = f x up (camR / handPos convention) */ TH2.F = _thF; TH2.R = _thR;
@@ -73,10 +74,10 @@ function adSettleFlip() { const F = player.aflip; if (F && !F.finish && !F.fast)
 function adRelease(quick, fire) { if (!AD.on || !model || player.grounded) return fire(null);
   AD.ft = 0; AD.quick = quick; if (quick) { adSettleFlip(); AD.pend = fire; } else fire(adHand(_adV)); }
 function airDropPose(dt) { const P = player, aim = typeof AIRNADE !== 'undefined' && AIRNADE.on;
-  if (aim && !AD.was) adSettleFlip(); AD.was = aim;
+  { const hold = aim || airArcHeld(); if (hold && !AD.was) adSettleFlip(); AD.was = hold; } /* the drop ring or the ARC+DOWN aim: any flip settles */
   if (AD.ft >= 0) { AD.ft += dt; if (AD.pend && AD.ft >= AD.qRel) { const f = AD.pend; AD.pend = null; f(adHand(_adV)); } if (AD.ft > (AD.quick ? .3 : AD.flick + .1)) AD.ft = -1; }
-  const want = AD.on && !P.grounded && !P.kd && !selecting && (aim || (AD.ft >= 0 && (!AD.quick || AD.ft < .16)));
-  AD.k = damp(AD.k, want ? 1 : 0, want ? (AD.quick ? AD.qIn : AD.rateIn) : AD.rateOut, dt); if (P.grounded) AD.k = 0;
+  const arcU = airArcHeld() ? AIRG.u : 0, want = AD.on && !P.grounded && !P.kd && !selecting && (aim || arcU > .02 || (AD.ft >= 0 && (!AD.quick || AD.ft < .16)));
+  AD.k = damp(AD.k, want ? (aim || AD.ft >= 0 ? 1 : arcU) : 0, want ? (AD.quick ? AD.qIn : AD.rateIn) : AD.rateOut, dt); if (P.grounded) AD.k = 0;
   if (AD.k < .005 || !model || P.aflip || P.mel) return; const B = wrBones(), rc = RECS[charId]; if (!B || !rc) return;
   const k = thEase(clamp(AD.k, 0, 1)), sw = Math.sin(clock * 8.2) * .03 * (aim ? 1 : 0); /* the hover sway */
   gravDir(_thF.set(Math.sin(P.yaw), 0, Math.cos(P.yaw))); gravDir(_thU.set(0, 1, 0)); _thR.crossVectors(_thF, _thU);
@@ -147,3 +148,25 @@ function cookOver() { const P = player;
   P.vel.x += back.x * 7; P.vel.z += back.z * 7; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, 1);
   shake = Math.max(shake, .35); haptic(45); }
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { COOK, cookTick }); }, 0);
+// ---------------------------------------------------------------- AIR GRENADE AIM: ARC+DOWN (his: "you press and hold on the grenade, so you can still throw the grenade
+// normally ... she still does the flying float and the little arc comes out and you can move it around -- but if you bring your thumb to the down position, the arc
+// will come closer and then go to the straight-down position. So you can do both"). In the air (AIRNADE.mode DROP), a HELD grenade opens the ground throw's own
+// aim instead of the drop ring: the touch button's drag (06 gbOpen / gbTarget -- up = out to GREN.max, neutral = the middle, full DOWN = 0 m: straight down
+// under her) or a held RB / G (the crosshair's point, AIRNADE.arc). She hangs on her jet feet the whole time (09 airNadeHang), and her pose blends from the
+// cocked throw to the hunched AIR DROP pose by how far the arc is pulled in (AIRG.u: 1 at 0 m .. 0 at GREN.min); a release throws along the arc with the
+// cooked fuse (a pulled-in one with the drop flick). The quick tap stays the instant bomb-jump drop. Perf PLAYER & MOVES: AIR GRENADE AIM ARC+DOWN /
+// DOWN ONLY (jax.airGren; DOWN ONLY = the build-677 drop ring).
+const AIRG = { mode: 'ARC+DOWN', u: 0, uRel: 0 };
+try { if (localStorage.getItem('jax.airGren') === 'DOWN ONLY') AIRG.mode = 'DOWN ONLY'; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'AIR GRENADE AIM: ' + AIRG.mode; }; draw();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRG.mode = AIRG.mode === 'ARC+DOWN' ? 'DOWN ONLY' : 'ARC+DOWN'; try { localStorage.setItem('jax.airGren', AIRG.mode); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b); }, 0);
+function airArcOn() { const P = player; return AIRG.mode === 'ARC+DOWN' && !P.grounded && GF.kind === 'flat' && typeof AIRNADE !== 'undefined' && AIRNADE.mode === 'DROP'; }
+function airArcHeld() { return airArcOn() && QN.held && ((typeof gb !== 'undefined' && gb && gb.stick) || !!AIRNADE.arc); }
+// how far the arc is pulled in (from the aim point she will throw to), every frame
+function airArcTick() { const P = player; if (!airArcHeld()) { AIRG.u = damp(AIRG.u, 0, 8, player.dtLast || .016); return; }
+  const T = TPS.tgt; const d = T ? Math.hypot(T.x - P.pos.x, T.z - P.pos.z) : GREN.min; AIRG.u = clamp(1 - d / GREN.min, 0, 1); }
+function airArcRelease() { AIRG.uRel = airArcHeld() ? AIRG.u : 0; if (AIRG.uRel > .5 && typeof AD !== 'undefined' && AD.on) { AD.ft = 0; AD.quick = false; } }
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { AIRG, airArcHeld }); }, 0);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { gbTest: { open(ky) { gb = { id: -7, t0: performance.now() - 1000, cx: 0, cy: 0, kx: 0, ky, stick: false, out: false }; gbOpen(); }, set(ky) { if (gb) gb.ky = ky; },
+  end() { gbEnd({ pointerId: -7, type: 'pointerup', preventDefault() {}, stopPropagation() {} }); } } }); }, 0); /* debug: the touch grenade button */

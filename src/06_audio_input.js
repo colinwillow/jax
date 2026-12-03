@@ -374,7 +374,7 @@ function gsSize(k) { GBTN.k = k; GBTN.R = Math.round(GBTN.pad * k); try { localS
 function gsShow(on) { if (on) { const r = bombBtn.getBoundingClientRect(), D = GBTN.R * 2 + 40; gStick.style.left = (r.left + r.width / 2 - D / 2) + 'px'; gStick.style.top = (r.top + r.height / 2 - D / 2) + 'px'; gStick.style.display = 'block';
     requestAnimationFrame(() => { gStick.style.transform = 'scale(1)'; gStick.style.opacity = '1'; }); } else { gStick.style.transform = 'scale(.35)'; gStick.style.opacity = '0'; setTimeout(() => { if (!gb || !gb.stick) gStick.style.display = 'none'; }, 130); } }
 function gsKnob(kx, ky) { const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
-function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK()) { gb.air = true; airNadeAim(); return; } /* (build 677) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
+function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK() && AIRG.mode !== 'ARC+DOWN') { gb.air = true; airNadeAim(); return; } /* (build 677) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (selecting || gb) return; try { bombBtn.setPointerCapture(e.pointerId); } catch (er) {}
   const r = bombBtn.getBoundingClientRect(); gb = { id: e.pointerId, t0: performance.now(), cx: r.left + r.width / 2, cy: r.top + r.height / 2, kx: 0, ky: 0, stick: false, out: false }; });
 bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); let dx = e.clientX - gb.cx, dy = e.clientY - gb.cy; const l = Math.hypot(dx, dy);
@@ -382,7 +382,7 @@ bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id)
 function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); e.stopPropagation(); const G = gb; gb = null; QN.held = false; if (G.stick) gsShow(false);
   if (e.type === 'pointercancel' || selecting || !model) return;
   if (G.air) { airNadeRelease(); return; } /* (build 677) the aimed air drop */
-  if (G.stick) { gbTarget(G); quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
+  if (G.stick) { gbTarget(G); airArcRelease(); quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
   if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } // a TAP: the quick throw / the air drop
 bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointercancel', gbEnd);
 // (build 417, his: "you can still turn the camera LEFT and RIGHT, but FORWARD / BACKWARD -- the DISTANCE of the arc -- is mapped to a LIMITED range ...
@@ -391,7 +391,7 @@ bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointerc
 // GREN.damp s. The arc always runs straight down the camera's forward: thumb wobble never swings it sideways.
 const GREN = { min: 4, max: 16, damp: .08, turnDead: .15, d: 10 };
 try { const g = JSON.parse(localStorage.getItem('jax.gren') || '{}'); if (g.min > 0) GREN.min = g.min; if (g.max > 0) GREN.max = g.max; } catch (e) {}
-function gbTarget(G, dt = 0) { const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), want = GREN.min + (v + 1) / 2 * (GREN.max - GREN.min);
+function gbTarget(G, dt = 0) { const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), air = airArcOn(), mid = (GREN.min + GREN.max) / 2, want = air ? (v >= 0 ? mid + v * (GREN.max - mid) : mid * (1 + v)) : GREN.min + (v + 1) / 2 * (GREN.max - GREN.min); /* (09c ARC+DOWN) in the air: neutral = mid, up = out, full DOWN = 0 (straight down) */
   GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want;
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw), x = P.pos.x + fx * GREN.d, z = P.pos.z + fz * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3());
   T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
