@@ -993,7 +993,7 @@ function rayHitD(a, dir, maxD) { for (let t = .3; t < maxD; t += ASSIST.step) { 
 // shoulder and IN FRONT of her along the aim; otherwise the shot leaves from a point in front of that shoulder. The DIRECTION is never the weapon's
 // pose -- the callers aim from this point at the crosshair's target (or level + the assist on touch). Works in her frame off the flat world (gravPt).
 const MUZ = { up: 1.4, side: .22, far: .9, out: .45 };
-function safeMuzzle(m, dir, side = 1) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); /* side: +1 her right shoulder, -1 her LEFT (the dual's left gun) */
+function safeMuzzle(m, dir, side = 1) { if (AFT.active) return m; /* (build 8XX) mid-flip the real gun is aimed (flipArmAim): its own muzzle */ const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); /* side: +1 her right shoulder, -1 her LEFT (the dual's left gun) */
   const base = gravPt(new THREE.Vector3(P.pos.x - fz * MUZ.side * side, P.pos.y + MUZ.up, P.pos.z + fx * MUZ.side * side)).clone(); /* her right = (-fz, 0, fx) */
   const d = TPS.on && TPS.tgt ? new THREE.Vector3().subVectors(gravPt(TPS.tgt.clone()), base).normalize() : dir.clone().normalize();
   const off = _ls.subVectors(m, base); if (off.length() > MUZ.far || off.dot(d) < -.05) m.copy(base).addScaledVector(d, MUZ.out); return m; }
@@ -1345,6 +1345,45 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); OH.err = +(Math.acos(clamp(_ohB.dot(want), -1, 1)) * 57.3).toFixed(1);
   _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld); OH.roll = +(Math.asin(clamp(_ohU.dot(_ohW.clone().cross(want).normalize()), -1, 1)) * 57.3).toFixed(1); }
 window.OH = OH; // (debug)
+// (build 8XX, his: "when you're shooting and then flick left or right on the left stick she does a side flip ... but she's shooting, and in the flip pose her
+// arms are not outstretched, so the guns don't look like they're aiming forward. Make sure her arms are always pointing forward even when she's flipping, if
+// she's shooting ... with dual wield you'd have both") AIM THROUGH FLIPS: while she FIRES in any air flip (P.aflip: the side-flip roll, the backflip / evade
+// dodge, the double-jump flips, the jet-feet barrel rolls), after the flip has turned her body and every other pose layer has run (the last step of the pose
+// window, 10), each gun arm is solved in WORLD space onto the aim line -- the shoulder's two-bone IK (ik2) reaching along it, then the hand turned so the real
+// barrel lies on it -- so the arms counter-rotate while the body spins round them (the John Woo roll). Both arms with the duals (the left gun follows its
+// re-aimed hand); a rifle / long gun takes it part way (AFT.longK) so the support hand stays near it. CLEARANCE: the hand target is pushed out of a
+// AFT.clr m radius round her spine line (hips -> chest) so nothing passes through the body (AFT.minClr: the least hand / elbow distance seen, debug).
+// Eased in / out over ~.08 s (AFT.rate). Mid-flip the shot leaves the REAL gun's muzzle (safeMuzzle trusts it while AFT.active). AIM THROUGH FLIPS: ON / OFF.
+const AFT = { on: true, k: 0, rate: 30, active: false, clr: .24, longK: .6, minClr: 9 }; try { if (localStorage.getItem('jax.aft') === '0') AFT.on = false; } catch (e) {}
+const _afS = new THREE.Vector3(), _afE = new THREE.Vector3(), _afH = new THREE.Vector3(), _afA = new THREE.Vector3(), _afT = new THREE.Vector3(), _afP = new THREE.Vector3(), _afC = new THREE.Vector3(), _afU = new THREE.Vector3(), _afQ = new THREE.Quaternion(), _afM = new THREE.Matrix4(), _afM2 = new THREE.Matrix4();
+const _afD1 = new THREE.Vector3(), _afD2 = new THREE.Vector3();
+function afSegDist(p, a, b, out) { const ab = _afD1.subVectors(b, a), t = clamp(_afD2.subVectors(p, a).dot(ab) / Math.max(1e-6, ab.lengthSq()), 0, 1); out.copy(a).addScaledVector(ab, t); return p.distanceTo(out); } /* own temps: p may be any of the _af vectors */
+function flipArmAim(dt) { const P = player, rc = RECS[charId];
+  const gunHeld = isGun() && !isTube() && (isPis() ? pistol.visible : isLong());
+  const want = AFT.on && gunHeld && !!P.aflip && !P.grounded && !P.kd && !(P.downT > 0) && !selecting && (input.firing || P.fireCd > -.25) ? 1 : 0;
+  AFT.k = damp(AFT.k, want, AFT.rate, dt); AFT.active = AFT.k > .02; if (!AFT.active || !model || !B.RightArm || !B.RightForeArm || !B.RightHand || !rc) return;
+  model.updateMatrixWorld(true); if (!rc.hipsB) rc.scene.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) rc.hipsB = o; });
+  const hips = rc.hipsB ? rc.hipsB.getWorldPosition(new THREE.Vector3()) : P.pos.clone().setY(P.pos.y + 1), chest = spine2 ? spine2.getWorldPosition(new THREE.Vector3()) : hips.clone().setY(hips.y + .5);
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), long = isLong(), sides = [['Right', 1]]; if (weapon() === 'dual' && pistolL.visible && B.LeftArm && B.LeftForeArm && B.LeftHand) sides.push(['Left', -1]);
+  for (const [sd, sg] of sides) { const UA = B[sd + 'Arm'], FA = B[sd + 'ForeArm'], HA = B[sd + 'Hand'];
+    UA.getWorldPosition(_afS); FA.getWorldPosition(_afE); HA.getWorldPosition(_afH);
+    if (TPS.on && TPS.tgt) _afA.subVectors(TPS.tgt, _afS).normalize(); else { const ap = P.aimWant ?? P.tpsPitch ?? 0; _afA.set(fx * Math.cos(ap), Math.sin(ap), fz * Math.cos(ap)); } /* the aim line (her frame = the world in the pose window) */
+    const L = _afS.distanceTo(_afE) + _afE.distanceTo(_afH), k = AFT.k * (long ? AFT.longK : 1);
+    _afT.copy(_afS).addScaledVector(_afA, L * .93).addScaledVector(_afC.set(-fz, 0, fx), sg * .06); /* out along the line, a touch to its own side */
+    { const d = afSegDist(_afT, hips, chest, _afC); if (d < AFT.clr) { const o = _afP.subVectors(_afT, _afC); if (o.lengthSq() < 1e-6) o.subVectors(_afS, _afC); _afT.copy(_afC).addScaledVector(o.normalize(), AFT.clr); } } /* never through her body */
+    const tgt = _afH.clone().lerp(_afT, k), out = _afP.subVectors(_afS, chest).normalize(), bu = _afU.subVectors(chest, hips).normalize(), pole = out.clone().addScaledVector(bu, -.7);
+    const LM0 = sd === 'Left' ? _afM.copy(HA.matrixWorld) : null;
+    ik2(UA, FA, HA, tgt, pole); model.updateMatrixWorld(true);
+    // the barrel onto the line (the grip's barrel when the grip is on; else the hand's -X: his guns' joint frame)
+    let bar = null; if (sd === 'Right') { if ((gripPis() || gripDual()) && gripBarrel('Right', _afC)) bar = _afC; else { const wr = handBone(); wr.getWorldQuaternion(_wq); bar = _afC.set(-1, 0, 0).applyQuaternion(_wq); } }
+    else bar = _afC.set(-1, 0, 0).transformDirection(_afM2.copy(LM0).invert().premultiply(HA.matrixWorld).multiply(pistolL.matrix));
+    _afQ.setFromUnitVectors(bar.normalize(), _afA); _afQ.slerp(_dI.identity(), 1 - AFT.k * (long ? .75 : 1)); HA.getWorldQuaternion(_wq); HA.parent.getWorldQuaternion(_pq);
+    HA.quaternion.copy(_pq.invert().multiply(_afQ.multiply(_wq))); HA.updateMatrixWorld(true);
+    if (sd === 'Left') { _afM2.copy(LM0).invert().premultiply(HA.matrixWorld); pistolL.matrix.premultiply(_afM2); } /* the reflected left gun rides its re-aimed hand */
+    // clearance (debug): the hand + the elbow to her spine line
+    if (AFT.k > .9) { HA.getWorldPosition(_afH); FA.getWorldPosition(_afE); const dh = afSegDist(_afH, hips, chest, _afT), de = afSegDist(_afE, hips, chest, _afT); if (Math.min(dh, de) < AFT.minClr) { AFT.minClr = Math.min(dh, de); AFT.minWho = dh < de ? 'hand' : 'elbow'; } } } }
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'AIM THROUGH FLIPS: ' + (AFT.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AFT.on = !AFT.on; try { localStorage.setItem('jax.aft', AFT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) { window.JAX.AFT = AFT; window.JAX.flipStart = flipStart; window.JAX.pistol = pistol; window.JAX.pistolL = pistolL; window.JAX.setWeapon = setWeapon; window.JAX.WEAPONS = WEAPONS; } }, 0);
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
   pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
