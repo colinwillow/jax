@@ -494,7 +494,7 @@ function update(dt) {
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
-  camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
+  camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, Math.max(1.5, hgt + (selecting || GF.local ? 0 : CAMRIG.dh * z)), 0)); /* (build 789) CAM HEIGHT: the follow rig translated down / up (below) */
   TPS.k = damp(TPS.k || 0, TPS.on && !selecting ? 1 : 0, 6, dt);
   if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
     const cp = Math.cos(TPS.pitch), sp = Math.sin(TPS.pitch);
@@ -502,11 +502,11 @@ function update(dt) {
     { const dd = TPS.dist * (1 - (1 - ADS.dist) * ADS.k); _k.copy(_t).addScaledVector(camF, -dd * cp).add(_cc.set(0, dd * sp, 0)); } // ADS: the camera eases in
     camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
   }
-  dsCamPre(P, dt); smartCam(P, dt); /* (build 670) SMART CAM: pulled in front of buildings / blocks (below) */ /* (build 669) the DOWN-SHOT CAM: the camera rides a stick on her spine's bend (below, before the one write) */
+  dsCamPre(P, dt); smartCam(P, dt); camFloor(); /* (build 789) never under the floor / a roof top (the lower rig) */ /* (build 670) SMART CAM: pulled in front of buildings / blocks (below) */ /* (build 669) the DOWN-SHOT CAM: the camera rides a stick on her spine's bend (below, before the one write) */
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camPitch(); /* (build 789) CAM PITCH */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -1337,13 +1337,13 @@ try { const m = localStorage.getItem('jax.pcam'); if (PFRAME.modes.includes(m)) 
 function pfLow() { const F = PFRAME; return F.lw; } /* eased drop, set in pFrame (used next frame: the camera height above) */
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'PORTRAIT CAM: ' + PFRAME.names[PFRAME.mode]; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = PFRAME.modes; PFRAME.mode = M[(M.indexOf(PFRAME.mode) + 1) % M.length];
-    try { localStorage.setItem('jax.pcam', PFRAME.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+    try { localStorage.setItem('jax.pcam', PFRAME.mode); } catch (er) {} l(); }); perfRow('CAMERA', b);
   if (typeof perfStep === 'function') perfStep('PORTRAIT CAM AMOUNT (this style)', () => PFRAME.k[PFRAME.mode], x => { if (PFRAME.mode === 'TODAY') return; PFRAME.k[PFRAME.mode] = x;
-    try { localStorage.setItem('jax.pcamk.' + PFRAME.mode, x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %');
+    try { localStorage.setItem('jax.pcamk.' + PFRAME.mode, x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %', 'CAMERA');
   /* (build 708) LANDSCAPE CAM: his "in horizontal she feels really close to the bottom" (feet ~95 %, head ~55 %): the same lens shift, her middle to 63 % */
   const lb = document.createElement('button'), ll = () => lb.textContent = 'LANDSCAPE CAM: ' + (PFRAME.land ? 'SHIFT (she sits higher)' : 'TODAY'); ll();
-  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFRAME.land = !PFRAME.land; try { localStorage.setItem('jax.lcam', PFRAME.land ? 'ON' : 'OFF'); } catch (er) {} ll(); }); perfRow('PLAYER & MOVES', lb);
-  if (typeof perfStep === 'function') perfStep('LANDSCAPE CAM AMOUNT', () => PFRAME.lk, x => { PFRAME.lk = x; try { localStorage.setItem('jax.lcamk', x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %'); }, 0);
+  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFRAME.land = !PFRAME.land; try { localStorage.setItem('jax.lcam', PFRAME.land ? 'ON' : 'OFF'); } catch (er) {} ll(); }); perfRow('CAMERA', lb);
+  if (typeof perfStep === 'function') perfStep('LANDSCAPE CAM AMOUNT', () => PFRAME.lk, x => { PFRAME.lk = x; try { localStorage.setItem('jax.lcamk', x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %', 'CAMERA'); }, 0);
 function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0; let ts = 0, ta = 0, tl = 0;
   if (portrait && !selecting && TPS.k < .5 && m !== 'TODAY' && k > 0) { tl = (F.low[m] || 0) * k;
     camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); /* the plain lookAt this frame (the shift is cleared above) */
@@ -1372,3 +1372,24 @@ function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0
       sfxMG(k, 'start'); const t0 = performance.now(), iv = setInterval(() => { if (MGSND.v && MGSND.v.k !== k) { clearInterval(iv); return; }
         if (performance.now() - t0 > MGSND.K[k].lead * 1000 + 2000) { clearInterval(iv); sfxMG(k, 'stop'); } else sfxMG(k, 'loop'); }, 100); }); }
   perfRow('AUDIO', d); }
+
+// CAM RIG (build 788, his: "bringing the camera down, physically translating it down, and then angled up slightly, so you're a little more behind the player
+// and can see more distance"). Two dials on the follow camera, remembered, in perf CAMERA:
+//  CAM HEIGHT  CAMRIG.dh metres added to the rig's height (CAM.hgt 15 above her look point; landscape scales it like the rest). 0 = the old camera.
+//  CAM PITCH   CAMRIG.pitch degrees added DOWN after the lookAt (negative = looks up more, toward the horizon). 0 = the old aim.
+//  CAM LOWER   the preset: ON = dh -5.5 (about 37 % lower) + pitch -4 (a little up); OFF = 0 / 0, the old camera.
+// Everything that rides on top still blends from this base: TPS, the down-shot cam (rotates camPos + the look point), the wall-run look, the smart cam
+// pull-in (casts her head -> the camera at its new spot), then camFloor keeps it 1 m over whatever floor / block top is under it (slopes, roofs).
+// The portrait / landscape lens shift (pFrame) measures after the pitch, so she stays at its target height and aim matches the drawn frame.
+const CAMRIG = { lower: true, dh: -5.5, pitch: -4, pre: { on: [-5.5, -4], off: [0, 0] } };
+try { const v = localStorage.getItem('jax.camrig'); if (v) { const o = JSON.parse(v); if (typeof o.dh === 'number') CAMRIG.dh = clamp(o.dh, -12, 8); if (typeof o.pitch === 'number') CAMRIG.pitch = clamp(o.pitch, -20, 20); CAMRIG.lower = !!o.lower; } } catch (e) {}
+function camRigSave() { try { localStorage.setItem('jax.camrig', JSON.stringify({ dh: CAMRIG.dh, pitch: CAMRIG.pitch, lower: CAMRIG.lower })); } catch (e) {} }
+function camPitch() { if (selecting || GF.local || !CAMRIG.pitch || TPS.k >= .999) return; camera.rotateX(-CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k)); camera.updateMatrixWorld(); }
+function camFloor() { if (selecting || GF.local) return; let f = floorBelow(camPos.x, camPos.z, camPos.y + .5); if (typeof arrGround === 'function') f = Math.max(f, arrGround(camPos.x, camPos.z, camPos.y));
+  if (camPos.y < f + 1) camPos.y = f + 1; }
+setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('button'), l = () => b.textContent = 'CAM LOWER: ' + (CAMRIG.lower ? 'ON (down 5.5 m, aimed up 4 deg)' : 'OFF (the old camera)'); l();
+  const steps = [];
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CAMRIG.lower = !CAMRIG.lower; [CAMRIG.dh, CAMRIG.pitch] = CAMRIG.pre[CAMRIG.lower ? 'on' : 'off']; camRigSave(); l(); for (const r of steps) if (r) r(); }); perfRow(sec, b);
+  if (typeof perfStep === 'function') {
+    steps.push(perfStep('CAM HEIGHT', () => CAMRIG.dh, x => { CAMRIG.dh = x; camRigSave(); }, .5, -12, 8, x => (x > 0 ? '+' : '') + x.toFixed(1) + ' m', 'CAMERA'));
+    steps.push(perfStep('CAM PITCH (- = look up)', () => CAMRIG.pitch, x => { CAMRIG.pitch = x; camRigSave(); }, 1, -20, 20, x => (x > 0 ? '+' : '') + x.toFixed(0) + ' deg', 'CAMERA')); } }, 0);

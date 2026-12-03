@@ -492,11 +492,11 @@ try { { const m = localStorage.getItem('jax.bootj2'); if (m === 'STRONG' || m ==
 const bj = () => BOOTJ[BOOTJ.mode === 'JET' ? 'SUBTLE' : BOOTJ.mode]; /* (JET has no lift: HOVER LIFT edits SUBTLE's) */
 try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; if (localStorage.getItem('jax.holddj') === '1') HCATCH.holdDJ = true; if (localStorage.getItem('jax.jetin') === '0') HCATCH.jetIn = false; } catch (e) {}
 try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) BOOTJ.STRONG.lift = c; } catch (e) {}
-function perfStep(label, get, set, step, lo, hi, fmt) { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
+function perfStep(label, get, set, step, lo, hi, fmt, sec) { /* (789) sec: the perf section, default PLAYER & MOVES */ const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
   row.innerHTML = '<span style="flex:1;font-size:10px">' + label + '</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
   const v = row.querySelector('b'), show = () => v.textContent = fmt(get()); show();
   for (const b of row.querySelectorAll('button')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(clamp(+(get() + step * +b.dataset.d).toFixed(3), lo, hi)); show(); });
-  perfRow('PLAYER & MOVES', row); }
+  perfRow(sec || 'PLAYER & MOVES', row); return show; }
 setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; try { localStorage.setItem('jax.djk2', x); } catch (e) {} }, .05, 1, 1.8, x => 'x' + x.toFixed(2));
   { const b = document.createElement('button'), l = () => b.textContent = 'HOVER HOLD ' + HCATCH.hold; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH.hold = HCATCH.hold === 'LEVEL' ? 'SINK' : 'LEVEL'; try { localStorage.setItem('jax.hoverhold', HCATCH.hold); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
