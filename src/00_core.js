@@ -21,7 +21,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 716; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 717; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -189,7 +189,7 @@ const farMats = [];
 // Each layer: its own aerial perspective (hazes toward the fog colour, more at the feet), a moonlit form term, tinted for day / evening / night;
 // a MIST band at each layer's feet. PARALLAX: each layer trails the camera at its own rate (the near bluffs lag most), so walking slides them
 // against each other; standing still they settle. ~12 draws.
-const MTN = { file: 'models/environment/mountains/', par: [.08, .045, .02], parMax: [26, 16, 8], near: [135, 170, 205],
+const MTN = { file: 'models/environment/mountains/', par: [.08, .045, .02, .11], parMax: [26, 16, 8, 30], near: [135, 170, 205, 80],
   rows: [ // [file, node, bearing (rad, 0 = +Z ahead of the start), distance, height, yaw, layer]
     ['peak_ridge_A', 'mtn_peak_A', 0, 268, 175, 0, 2],
     ['peak_ridge_B', 'mtn_peak_B', 2.4, 262, 150, .6, 2], ['peak_ridge_B', 'mtn_peak_B', -2.2, 266, 140, -.8, 2],
@@ -197,16 +197,20 @@ const MTN = { file: 'models/environment/mountains/', par: [.08, .045, .02], parM
     ['peak_ridge_B', 'mtn_ridge_B', 3.0, 230, 100, 2.4, 1], ['peak_ridge_A', 'mtn_ridge_A', -1.6, 224, 92, -1, 1],
     ['cliff_mesa_A', 'mtn_cliff_A', -.32, 178, 62, .25, 0], ['cliff_mesa_A', 'mtn_cliff_A', .34, 184, 66, -.25, 0], ['cliff_mesa_A', 'mtn_mesa_A', -1.05, 172, 48, .5, 0],
     ['cliff_mesa_A', 'mtn_mesa_A', 1.1, 176, 52, -.4, 0], ['cliff_mesa_A', 'mtn_cliff_A', 2.0, 180, 58, 1.6, 0], ['cliff_mesa_A', 'mtn_mesa_A', -2.6, 174, 50, -2.2, 0] ],
-  layers: [{ haze: .28, tint: [.62, .6, .7] }, { haze: .5, tint: [.58, .62, .76] }, { haze: .66, tint: [.6, .66, .8] }], y0: -14,
+  layers: [{ haze: .28, tint: [.62, .6, .7] }, { haze: .5, tint: [.58, .62, .76] }, { haze: .66, tint: [.6, .66, .8] }, { haze: .1, tint: [.56, .54, .66] }], y0: -14,
   // (build 706, his Korajin horizon: "so much of the screen is made up of that stuff, figuring out how to build the horizon line is crucial") HORIZON:
   // the same kit, COLOSSAL, all the way round -- a near range of dark sharp cliffs (~190 m, 75-100 m tall), a mid range of ridges (~250 m, 150-190 m),
   // a far range of hazy peaks (~320 m, 240-290 m) -- merged per range + model (5 draws), parallax as MOUNTAINS, mist at the feet
-  hnear: [150, 195, 245], hrows: (() => { const r = [], J = i => Math.sin(i * 12.9898) * .5;
+  hnear: [150, 195, 245, 88], hrows: (() => { const r = [], J = i => Math.sin(i * 12.9898) * .5;
+    // (build 712, his: "some shorter MEDIUM ones, also unreachable, that break up the line") the MEDIUM range (layer 3): mesas + cliffs at ~105-135 m, 28-58 m
+    // tall at irregular heights + gaps, overlapping -- just past the loaded city; its tops break the fog line the tall ranges sit behind
+    for (let i = 0; i < 11; i++) { const b = i / 11 * 6.283 + .35 + J(i + 23) * .3; if (Math.abs(Math.sin(b * 2)) < .12) continue;   /* (keep the four avenue axes open: the far peaks end them) */
+      r.push(['cliff_mesa_A', i % 3 ? 'mtn_mesa_A' : 'mtn_cliff_A', b, 118 + J(i + 29) * 16, 43 + J(i + 31) * 30, i * 1.3, 3]); }
     for (let i = 0; i < 9; i++) r.push(['cliff_mesa_A', i & 1 ? 'mtn_mesa_A' : 'mtn_cliff_A', i / 9 * 6.283 + .2 + J(i) * .25, 188 + J(i + 3) * 10, 82 + J(i + 7) * 30, i * 1.7, 0]);
     for (let i = 0; i < 8; i++) r.push([i & 1 ? 'peak_ridge_B' : 'peak_ridge_A', i & 1 ? 'mtn_ridge_B' : 'mtn_ridge_A', i / 8 * 6.283 + .55 + J(i + 11) * .2, 250 + J(i + 5) * 12, 170 + J(i + 2) * 40, i * 2.3, 1]);
     for (let i = 0; i < 8; i++) r.push([i & 1 ? 'peak_ridge_B' : 'peak_ridge_A', i & 1 ? 'mtn_peak_B' : 'mtn_peak_A', i / 8 * 6.283 + (i & 1 ? J(i + 17) * .2 : .05), 322 + J(i + 9) * 10, (i & 1 ? 240 : 290) + J(i + 4) * 30, i * 2.9, 2]);   /* (build 711) the even ones stand on the four AVENUE axes: each long street ends on a peak */
     return r; })() };
-const mtnL = [0, 1, 2].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), MTNU = { uFog: { value: new THREE.Color() }, uNight: { value: 0 }, uEve: { value: 0 } };
+const mtnL = [0, 1, 2, 3].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), MTNU = { uFog: { value: new THREE.Color() }, uNight: { value: 0 }, uEve: { value: 0 } };
 function mtnMat(map, L) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...MTNU, uMap: { value: map }, uHaze: { value: L.haze }, uFeet: { value: .45 }, uTint: { value: new THREE.Color(...L.tint) }, uY0: { value: MTN.y0 }, uH: { value: 100 } },
   vertexShader: 'varying vec2 vU; varying vec3 vN; varying float vY; void main() { vU = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uTint; uniform float uHaze, uFeet, uNight, uEve, uY0, uH; varying vec2 vU; varying vec3 vN; varying float vY;
@@ -223,7 +227,13 @@ function mtnSimplify(g, cell) { const P = g.attributes.position.array, U = g.att
   for (let t = 0; t < P.length; t += 9) { const q = []; for (let k = 0; k < 9; k++) q.push(s(P[t + k]));
     if ((q[0] === q[3] && q[1] === q[4] && q[2] === q[5]) || (q[0] === q[6] && q[1] === q[7] && q[2] === q[8]) || (q[3] === q[6] && q[4] === q[7] && q[5] === q[8])) continue;
     op.push(...q); if (U) { const u = t / 9 * 6; ou.push(U[u], U[u + 1], U[u + 2], U[u + 3], U[u + 4], U[u + 5]); } }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(op, 3)); if (U) o.setAttribute('uv', new THREE.Float32BufferAttribute(ou, 2)); o.computeVertexNormals(); return o; }
+  // (build 712, his: "they look like boxes, not organic peaks") SMOOTH normals: every corner sharing a snapped point shares one area-weighted normal
+  const acc = new Map(), on = new Float32Array(op.length);
+  for (let t = 0; t < op.length; t += 9) { const ax = op[t + 3] - op[t], ay = op[t + 4] - op[t + 1], az = op[t + 5] - op[t + 2], bx = op[t + 6] - op[t], by = op[t + 7] - op[t + 1], bz = op[t + 8] - op[t + 2];
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    for (let k = 0; k < 9; k += 3) { const K = op[t + k] + ',' + op[t + k + 1] + ',' + op[t + k + 2], a = acc.get(K); if (a) { a[0] += nx; a[1] += ny; a[2] += nz; } else acc.set(K, [nx, ny, nz]); } }
+  for (let v = 0; v < op.length; v += 3) { const a = acc.get(op[v] + ',' + op[v + 1] + ',' + op[v + 2]), l = Math.hypot(a[0], a[1], a[2]) || 1; on[v] = a[0] / l; on[v + 1] = a[1] / l; on[v + 2] = a[2] / l; }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(op, 3)); if (U) o.setAttribute('uv', new THREE.Float32BufferAttribute(ou, 2)); o.setAttribute('normal', new THREE.BufferAttribute(on, 3)); return o; }
 setTimeout(() => { if (BACKDROP !== 'MOUNTAINS' && BACKDROP !== 'HORIZON') return; const HZ = BACKDROP === 'HORIZON', ROWS = HZ ? MTN.hrows : MTN.rows, NEAR = HZ ? MTN.hnear : MTN.near, merge = {}; const files = {}; for (const r of ROWS) files[r[0]] = 1; // (after the module has run: gltfLoader is declared in a later part)
   for (const f in files) gltfLoader.load(MTN.file + f + '.glb?v=' + BUILD, g => { g.scene.updateMatrixWorld(true);
     for (const [ff, node, bear, dist, ht, yaw, li] of ROWS) { if (ff !== f) continue; const src = g.scene.getObjectByName(node); if (!src) continue; let mesh = null; src.traverse(o => { if (!mesh && o.isMesh) mesh = o; }); if (!mesh) continue;
@@ -233,11 +243,11 @@ setTimeout(() => { if (BACKDROP !== 'MOUNTAINS' && BACKDROP !== 'HORIZON') retur
       const k = ht / sz.y, kxz = Math.min(k, 2 * Math.max(20, dist - NEAR[li]) / Math.max(sz.x, sz.z)); geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(kxz, k, kxz); geo.computeVertexNormals();
       const mat = mtnMat(mesh.material.map, MTN.layers[li]); mat.uniforms.uH.value = ht + 14;
       if (HZ) { /* one mesh per range + model: bake the placement into the geometry and merge */ geo.rotateY(yaw + bear + Math.PI); geo.translate(Math.sin(bear) * dist, MTN.y0, Math.cos(bear) * dist);
-        for (const a of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(a)) geo.deleteAttribute(a); const g2 = mtnSimplify(geo.index ? geo.toNonIndexed() : geo, [4, 7, 10][li]);
+        for (const a of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(a)) geo.deleteAttribute(a); const g2 = mtnSimplify(geo.index ? geo.toNonIndexed() : geo, [3, 5, 7, 2.5][li]);
         const K = li + '|' + f, M = merge[K] || (merge[K] = { list: [], li, map: mesh.material.map, h: 0 }); M.list.push(g2); M.h = Math.max(M.h, ht); continue; }
       const m = new THREE.Mesh(geo, mat); m.position.set(Math.sin(bear) * dist, MTN.y0, Math.cos(bear) * dist); m.rotation.y = yaw + bear + Math.PI; m.frustumCulled = false; m.renderOrder = -3; mtnL[li].add(m); }
     if (HZ) for (const K in merge) { const M = merge[K]; if (!K.endsWith('|' + f)) continue; const mat = mtnMat(M.map, MTN.layers[M.li]); mat.uniforms.uH.value = M.h + 14;
-      mat.uniforms.uHaze.value = [.12, .32, .5][M.li]; mat.uniforms.uFeet.value = .22;   /* (build 711) dark silhouettes rising out of the low mist, not a fogged wall */
+      mat.uniforms.uHaze.value = [.12, .32, .5, .06][M.li]; mat.uniforms.uFeet.value = M.li === 3 ? .5 : .22;   /* the medium range: darkest, its feet in the fog */   /* (build 711) dark silhouettes rising out of the low mist, not a fogged wall */
       const m = new THREE.Mesh(mergeGeometries(M.list), mat); m.frustumCulled = false; m.renderOrder = -3; mtnL[M.li].add(m); M.list.length = 0; } },
     undefined, e => console.warn('mountains', e)); }, 0);
 { // the MIST at each layer's feet

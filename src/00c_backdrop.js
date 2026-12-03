@@ -9,7 +9,7 @@
 // ~8 draws. Hazes into the fog colour at the feet, clear and dark higher up; seams and windows glow more at night. BACKDROP switch (perf panel):
 // CYBER (default) / MOUNTAINS (the old mesas + ridges, 00_core).
 const CYB = { par: [.07, .04, .015], parMax: [22, 14, 6], y0: -14, haze: [.08, .16, .24], t: 0 };
-const cybL = [0, 1, 2].map((_, i) => { const g = new THREE.Group(); g.visible = BACKDROP === 'CYBER' || (BACKDROP === 'HORIZON' && i > 0); scene.add(g); return g; });   /* (build 706) HORIZON keeps the far spires + the ring, not the near towers */
+const cybL = [0, 1, 2].map((_, i) => { const g = new THREE.Group(); g.visible = BACKDROP === 'CYBER' || BACKDROP === 'HORIZON'; if (BACKDROP === 'HORIZON' && !i) g.scale.setScalar(.68); scene.add(g); return g; });   /* (build 712) HORIZON: the squat megastructures too, drawn in to ~125 m -- the MEDIUM layer's cyber tops */
 const CYBU = { uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uT: { value: 0 } };
 function cybMat(haze, H) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...CYBU, uHaze: { value: haze }, uY0: { value: CYB.y0 }, uH: { value: H } },
   vertexShader: 'attribute float aS; varying vec3 vN, vW; varying float vS; void main() { vS = aS; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -130,10 +130,15 @@ const CLD = { W: 2000, H: 667, par: [.012, .03, .05], parMax: [5, 10, 14], spin:
   R: { B1: [16, 8, 908, 316], B2: [548, 224, 1460, 480], B3: [1256, 60, 1984, 296], M1: [772, 16, 1048, 116], M2: [1012, 40, 1384, 172], M3: [56, 320, 504, 456], M4: [1496, 316, 1940, 424],
        S1: [564, 68, 708, 112], F1: [20, 440, 800, 664], F2: [790, 504, 1240, 646], F3: [1252, 416, 1988, 664] },
   // [rect, bearing, dist, y (centre), width m, layer] -- priority order: the first ones stay on SPARSE
+  // (build 712, his: "we don't have any NEAR clouds -- all the clouds are behind the mountains... primary, close, medium, far"): in HORIZON, low BANKS
+  // drift between the ranges (in front of the near cliffs + the mid ridges) and a few WISPS hang 45-75 m up over the city, ~80 m out (CLD.nearRows)
   list: [['B1', -.3, 330, 46, 190, 0], ['B3', 1.05, 325, 52, 170, 0], ['F1', .55, 215, 9, 120, 2], ['M2', -1.0, 260, 120, 80, 1], ['B2', 2.35, 320, 44, 200, 0], ['F3', -1.6, 215, 8, 125, 2],
          ['M1', .2, 255, 150, 54, 1], ['M3', 1.75, 262, 108, 72, 1], ['B1', -2.25, 328, 50, 185, 0], ['F2', 2.0, 212, 7, 90, 2], ['M4', -2.8, 258, 128, 66, 1], ['S1', -.65, 250, 168, 32, 1],
          ['B3', 3.0, 322, 48, 175, 0], ['F1', -2.6, 214, 9, 115, 2], ['M2', 2.85, 262, 136, 76, 1], ['F2', -.9, 210, 6, 85, 2], ['S1', 1.35, 252, 160, 30, 1], ['M3', -1.95, 260, 100, 70, 1]] };
-CLD.n = { DENSE: CLD.list.length, NORMAL: 13, SPARSE: 7, OFF: 0 };
+if (BACKDROP === 'HORIZON') { const near = [['F1', .9, 168, 16, 150, 2], ['M2', -.5, 84, 58, 46, 2], ['F3', -1.25, 165, 13, 140, 2], ['S1', .4, 78, 72, 26, 2], ['F2', 2.5, 232, 24, 120, 2],
+    ['M4', 2.2, 88, 50, 40, 2], ['F1', -2.3, 170, 18, 150, 2], ['M1', -2.75, 80, 64, 34, 2], ['F2', 1.6, 236, 26, 110, 2], ['M3', 1.15, 90, 46, 44, 2], ['F3', -.05, 230, 22, 130, 2]];
+  CLD.list.splice(2, 0, ...near); CLD.nearN = near.length; }
+CLD.n = { DENSE: CLD.list.length, NORMAL: 13 + (CLD.nearN || 0), SPARSE: 7 + Math.min(4, CLD.nearN || 0), OFF: 0 };
 const cldU = { uMap: { value: null }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() }, uOff2: { value: new THREE.Vector3() }, uStorm: WETU.uStorm, uFlash: WETU.uFlash };
 const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = P.index; g.setAttribute('position', P.attributes.position);
   const n = CLD.list.length, aP = new Float32Array(n * 4), aS = new Float32Array(n * 2), aR = new Float32Array(n * 4);
