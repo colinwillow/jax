@@ -481,7 +481,7 @@ function surfAt(x, y, z) {
   if (y > .6) { SURFSND.why = 'high'; return 'concrete'; }
   const k = typeof gLotAt === 'function' ? gLotAt(x, z) : 0; SURFSND.why = 'ground';
   return k === 1 ? 'asphalt' : k === 2 || k === -1 ? 'concrete' : k === 3 ? 'dirt' : 'grass'; }
-// (build 808, his: "Let's do it!") PUDDLES: when it rains (WETU.uWet), a foot plant on the OPEN GROUND answers WATER where the ground shader paints a puddle --
+// (build 810, his: "Let's do it!") PUDDLES: when it rains (WETU.uWet), a foot plant on the OPEN GROUND answers WATER where the ground shader paints a puddle --
 // the same field as 01 WETROUGH's 'pud' term (gHash / gNoise ported 1:1 to JS, float32-rounded like the GPU), weighted by uWet so a dry day never splashes.
 // (The road's wet shader is one even slick, no puddle pattern, so only the open ground puddles.) PUDDLE.at = the threshold on uWet * pud.
 const PUDDLE = { at: .3, wetMin: .3 }, _f = Math.fround;
