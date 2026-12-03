@@ -1069,8 +1069,8 @@ try { const v = localStorage.getItem('jax.xhair'); if (v === 'ALWAYS' || v === '
 function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) return; const P = player, now = performance.now(), dt = Math.min(.1, (now - (XH.t0 || now)) / 1000); XH.t0 = now;
   xhair.style.visibility = 'hidden';
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
-  if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp)) XH.last = now;
-  airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
+  if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp || RF.hold)) XH.last = now;
+  rfTick(dt); /* (build 8XX) the release reticle + zoom */   airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
   const ds = (gun && !P.grounded && (input.downShot || P.downT > 0)) || an; /* (build 673) the DOWN-SHOT crosshair */
   const want = ds ? 1 : !gun ? 0 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
@@ -1345,6 +1345,51 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); OH.err = +(Math.acos(clamp(_ohB.dot(want), -1, 1)) * 57.3).toFixed(1);
   _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld); OH.roll = +(Math.asin(clamp(_ohU.dot(_ohW.clone().cross(want).normalize()), -1, 1)) * 57.3).toFixed(1); }
 window.OH = OH; // (debug)
+// (build 8XX, his: "it just shoots on repeat while you're holding up on the right: bang bang bang bang. When people watch gameplay there's a satisfaction
+// when they're moving really fast, then lock in aim and shoot, and it's a perfect hit ... press UP to lock onto a character, release to fire. A subtle camera
+// push-in, with a little 3-leg reticle that closes in on the target. Except automatic rifles / machine guns stay rapid fire.") HOLD TO AIM, RELEASE TO FIRE,
+// on the TOUCH right pad (gamepad / mouse unchanged): a SEMI gun (rifle, shotgun -- SEMI FIRE: RELEASE) or the PISTOL / DUALS (PISTOL: RELEASE, default
+// REPEAT while he decides) no longer repeats while held. HOLD = aim: the touch assist's pick (aimPri over the aim registry; the crosshair preview) gets a
+// 3-LEG RETICLE that closes wide -> tight over RF.tight s; the camera pushes in a few degrees (AIM ZOOM); she keeps moving. LIFT = ONE shot (the duals:
+// one from each gun): a punchy report, a camera kick, a short hit-stop on a hit. Its quality is the hold: a quick tap = more spread, 85% damage; fully
+// closed = a PERFECT shot (+35% damage, a ping + the reticle flash). Sliding the thumb back down while still touching = cancel, no shot. Automatics
+// (uzi, auto rifle, MG) spray as before. Perf PLAYER & MOVES: SEMI FIRE, PISTOL, RETICLE TIGHTEN TIME, AIM ZOOM.
+const RF = { semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
+try { const g = k => localStorage.getItem(k); if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
+  const t = parseFloat(g('jax.rftight')); if (RF.tights.includes(t)) RF.tight = t; const z = parseFloat(g('jax.rfzoom')); if (RF.zooms.includes(z)) RF.zoom = z; } catch (e) {}
+const RF_SEMI = ['rifle', 'shotgun'], RF_PIS = ['pistol', 'dual'];
+function relOn() { const w = weapon(); return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
+function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dtLast || .016;
+  if (RF.pend > 0) { RF.pendT -= dt; if (P.fireCd > RF.cd0 + .001 || RF.pendT <= 0) { if (RF.pendT <= 0) RF.shotQ = -1; RF.pend--; RF.pendT = .35; } RF.cd0 = P.fireCd; if (RF.pend > 0) return true; }
+  if (!relOn() || !isGun()) { RF.hold = false; RF.t = 0; return held; }
+  if (held && (touch || RF.hold)) { if (!RF.hold) { RF.hold = true; RF.t = 0; } RF.t += dt; RF.q = Math.min(1, RF.t / (weapon() === 'rifle' ? RF.tight * .75 : RF.tight)); input.aiming = true; return false; }
+  if (RF.hold) { RF.hold = false; const lifted = !touch;                     /* the thumb came off: fire; slid back down while touching: cancel */
+    if (lifted) { RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; return true; }
+    RF.t = 0; RF.q = 0; } return held; }
+function relShot(dir, GN) { RF.nShot = (RF.nShot || 0) + 1; if (!(RF.shotQ >= 0)) return GN; const q = RF.shotQ, perfect = q >= .999; if (RF.pend <= 1) RF.shotQ = -1;
+  if (q < .3) { const s = .05 * (1 - q / .3); dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(s)).normalize(); }
+  const k = perfect ? 1.35 : q < .3 ? .85 : 1;
+  sfxSet(weapon() === 'shotgun' ? 'rifle' : 'rifle', perfect ? .5 : .32, perfect ? .78 : .9, perfect ? .84 : .98); shake = Math.max(shake, perfect ? .16 : .1);
+  if (perfect) { sfxSet('ping', .45, 1.5, 1.6); RF.perfT = .3; }
+  return Object.assign({}, GN, { dmg: GN.dmg * k, rf: perfect ? 2 : 1 }); }
+function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.hold ? 10 : 7, dt); RF.hitT = Math.max(0, RF.hitT - dt); RF.perfT = Math.max(0, RF.perfT - dt);
+  if (!RF.el) { const box = document.createElement('div'); Object.assign(box.style, { position: 'fixed', left: '0', top: '0', width: '0', height: '0', pointerEvents: 'none', zIndex: 4, opacity: '0' });
+    RF.legs = [0, 1, 2].map(i => { const l = document.createElement('div'); Object.assign(l.style, { position: 'absolute', width: '2px', height: '9px', marginLeft: '-1px', marginTop: '-4.5px', background: '#5ff3ff', borderRadius: '1px', boxShadow: '0 0 0 1px rgba(6,16,24,.75)' }); box.appendChild(l); return l; });
+    document.body.appendChild(box); RF.el = box; }
+  const show = (RF.hold || RF.perfT > 0) && !selecting; if (!show) { if (RF.el.style.opacity !== '0') RF.el.style.opacity = '0'; return; }
+  if (RF.hold && !TPS.on && (RF.n = (RF.n || 0) + 1) % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))); /* its own preview of the assist's pick (the crosshair may be OFF) */
+    const from = P.pos.clone().addScaledVector(up, MUZ.up), dir = fw.clone(); XH.tgt = null; try { gravLocalDo(() => aimY(from, dir)); } catch (e) {} XH.pt.copy(XH.tgt || from.addScaledVector(dir, 12)); }
+  const pt = XH.tgt || XH.pt; const v = pt.clone().project(camera); if (v.z > 1) { RF.el.style.opacity = '0'; return; }
+  const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, q = RF.hold ? RF.q : 1, r = 46 - 34 * (q * q * (3 - 2 * q)), c = RF.perfT > 0 ? '#ffffff' : q >= .999 ? '#e9fdff' : '#5ff3ff';
+  RF.el.style.opacity = '1'; RF.el.style.transform = `translate(${x}px, ${y}px)`;
+  RF.legs.forEach((l, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; l.style.transform = `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) rotate(${a * 57.3 + 90}deg)`; if (l.style.background !== c) l.style.background = c; }); }
+setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
+  const sv = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+  mk(() => 'SEMI FIRE: ' + (RF.semi === 'RELEASE' ? 'RELEASE' : 'HOLD-REPEAT'), () => { RF.semi = RF.semi === 'RELEASE' ? 'REPEAT' : 'RELEASE'; sv('jax.rfsemi', RF.semi); });
+  mk(() => 'PISTOL: ' + RF.pis, () => { RF.pis = RF.pis === 'RELEASE' ? 'REPEAT' : 'RELEASE'; sv('jax.rfpis', RF.pis); });
+  mk(() => 'RETICLE TIGHTEN TIME ' + RF.tight + ' s', () => { RF.tight = RF.tights[(RF.tights.indexOf(RF.tight) + 1) % RF.tights.length]; sv('jax.rftight', RF.tight); });
+  mk(() => 'AIM ZOOM ' + Math.round(RF.zoom * 100) + '%', () => { RF.zoom = RF.zooms[(RF.zooms.indexOf(RF.zoom) + 1) % RF.zooms.length]; sv('jax.rfzoom', RF.zoom); });
+  if (window.JAX) window.JAX.RF = RF; }, 0);
 // (build 818, his: "when you're shooting and then flick left or right on the left stick she does a side flip ... but she's shooting, and in the flip pose her
 // arms are not outstretched, so the guns don't look like they're aiming forward. Make sure her arms are always pointing forward even when she's flipping, if
 // she's shooting ... with dual wield you'd have both") AIM THROUGH FLIPS: while she FIRES in any air flip (P.aflip: the side-flip roll, the backflip / evade
@@ -1607,7 +1652,7 @@ const BSPD = { mult: 1.8, opts: [1, 1.5, 1.8, 2] };
 try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BSPD.mult = v; } catch (e) {}
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
-  bullets.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: PISTOL.life * Math.min(1, 1.2 / BSPD.mult) }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
+  bullets.push({ m, rf: GN.rf || 0, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: PISTOL.life * Math.min(1, 1.2 / BSPD.mult) }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
@@ -1665,7 +1710,7 @@ function updateBullets(dt) { streakTick(dt);
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir, U.dmg); }
-    if (hit) { U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
+    if (hit) { if (U.rf && (hit === 'golem' || hit === 'robot')) { HST.t = Math.max(HST.t, U.rf > 1 ? .085 : .05); RF.hitT = .25; } /* (build 8XX) a release shot that hits: a short hit-stop */ U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit || U.age > (U.life || PISTOL.life)) { scene.remove(U.m); bullets.splice(i, 1); }
   }
 }

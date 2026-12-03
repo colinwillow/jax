@@ -322,7 +322,7 @@ function update(dt) {
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
     if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (build 187) gamepad / mouse: straight at the crosshair's point
     if (TPS.on && TPS.tgt) xsShot(dir); /* (build 559) mouse / gamepad: the spread reticle's real spread + its bloom (09 XS) */ else if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
-    { const keepR = flashT; fireBullet(muzzle, dir, GN); if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
+    { const keepR = flashT; fireBullet(muzzle, dir, relShot(dir, GN)); /* (build 8XX) a release shot: its hold's accuracy + damage (09 RF) */ if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
     if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
   } else if (input.firing && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (a press mid-draw waits for it: the trigger is held) */ homingFire(P); /* (09) a volley of heat-seekers */
   } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
@@ -491,7 +491,7 @@ function update(dt) {
   const portrait = innerHeight >= innerWidth;
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
   if (!selecting && camera.view && camera.view.enabled) camera.clearViewOffset(); // (474) the title's lens shift stays on the title
-  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
+  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 8XX) the hold-to-aim push-in (09 RF) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
