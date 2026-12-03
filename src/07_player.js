@@ -181,7 +181,7 @@ const CHARS = [
   // to her head height, weapon joints derived. Her rig rests in an A-POSE: retargetClips turns each limb's rest onto CYANIDE's T first (the C map)
   // (build 714) CYANIDE X (placeholder name -- his newer CYANIDE variant after 03: models/characters/cyber_suit.glb): the borrowed-clip path like PEACHES (her A-pose rest
   // corrected), the title lift, weapon joints derived, the pistol on the code arm until her own clip comes, CYANIDE's voice, her own spot glow keys (HERO_GLOW.cyberx)
-  { id: 'cyberx', name: 'CYANIDE X', file: './models/characters/cyber_suit.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyberx', name: 'CYANIDE X', file: './models/characters/cyber_suit.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', skins: [{ name: 'DEFAULT' }, { name: 'ULTIMATE', map: './images/skins/cyber_suit_skin_01.jpg' }], ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 662) ROACH (his TRIPO model, models/characters/roach.glb): CYANIDE's clips retargeted like PEACHES (his rest is a POSE: the limb rest correction),
   // the voice 'robot' (a faceless insectoid mech). His four back TUBES (the white 'Mat' primitive) are re-skinned whole to Spine2 and given his body's
   // material (TUBES.mode RIGID / HIDDEN; the perf panel's ROACH TUBES) -- they were skinned to his arms + legs and smeared through him in every clip
@@ -333,6 +333,20 @@ function tubesTick(rec, dt) { if (!rec || !rec.tubes || !rec.scene.parent) retur
       _ubC.copy(P[k]).lerp(P[k + 1], u).add(_ubV.fromArray(M.off, i * 3).applyQuaternion(q)); pos.setXYZ(i, _ubC.x, _ubC.y, _ubC.z);
       if (nrm && M.nr) { _ubV.fromArray(M.nr, i * 3).applyQuaternion(q); nrm.setXYZ(i, _ubV.x, _ubV.y, _ubV.z); } }
     pos.needsUpdate = true; if (nrm) nrm.needsUpdate = true; } }
+// (build 722) SKINS (his: an 'ULTIMATE skin' for CYANIDE X -- "I'll probably do more"): def.skins = [{ name: 'DEFAULT' }, { name, map: url }, ...] -- the same UVs as the
+// model's own atlas. The chosen skin (per hero, jax.skin.<id>) swaps the body material's MAP for that texture with the original's settings (flip / offset /
+// colour space / wrap / channel -- the same shader, nothing recompiles); each skin texture is uploaded to the GPU as soon as it loads (renderer.initTexture),
+// so a swap never hitches. The spot glow keys read the texture's own colour per pixel, so they follow the new skin.
+const SKINT = {};
+function skinIdx(id) { try { return Math.max(0, parseInt(localStorage.getItem('jax.skin.' + id) || '0', 10) || 0); } catch (e) { return 0; } }
+function skinApply(rec, i) { const def = rec.def, S = def.skins; if (!S || !S.length) return; i = ((i % S.length) + S.length) % S.length; rec.skin = i;
+  if (!rec.skinMats) { rec.skinMats = []; rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) if (m && m.map && !rec.skinMats.some(e => e.m === m)) rec.skinMats.push({ m, map0: m.map }); }); }
+  const put = t => { if (rec.skin !== i) return; for (const e of rec.skinMats) { const o = e.map0; e.m.map = t; } }; // (no re-upload: flip + colour space were set before its one upload)
+  const url = S[i].map; if (!url) { put(rec.skinMats[0] ? rec.skinMats[0].map0 : null); return; }
+  if (SKINT[url] && SKINT[url].ready) { put(SKINT[url].t); return; }
+  if (!SKINT[url]) { SKINT[url] = { t: null, ready: false, wait: [] }; texL.load(url + '?v=' + BUILD, t => { const o = rec.skinMats[0] && rec.skinMats[0].map0; if (o) { t.flipY = o.flipY; t.colorSpace = o.colorSpace; t.wrapS = o.wrapS; t.wrapT = o.wrapT; t.minFilter = o.minFilter; t.magFilter = o.magFilter; t.generateMipmaps = o.generateMipmaps; t.anisotropy = o.anisotropy; t.offset.copy(o.offset); t.repeat.copy(o.repeat); t.rotation = o.rotation; t.center.copy(o.center); t.channel = o.channel; } /* every sampler setting BEFORE its one upload (a wrap changed after it stayed clamp: stripes) */ try { renderer.initTexture(t); } catch (e) {} SKINT[url].t = t; SKINT[url].ready = true; for (const f of SKINT[url].wait.splice(0)) f(t); }); }
+  SKINT[url].wait.push(put); }
+function skinSet(id, i) { const rec = RECS[id]; if (!rec || !rec.def.skins) return; const n = rec.def.skins.length; i = ((i % n) + n) % n; try { localStorage.setItem('jax.skin.' + id, String(i)); } catch (e) {} skinApply(rec, i); }
 const LOADP = {}; // one load per hero: the select screen's first pick, the background loads and a hero that borrows another's clips share it
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
@@ -647,7 +661,7 @@ function loadChar1(def, srcRec) {
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
-    const done = () => { xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { const tm = T.src.material.clone(); tm.userData = {}; if (HERO_GLOW[def.id]) heroGlowPatch(tm, HERO_GLOW[def.id]); tubePulsePatch(tm); T.live.material = tm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
+    const done = () => { if (def.skins) skinApply(rec, skinIdx(def.id)); /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { const tm = T.src.material.clone(); tm.userData = {}; if (HERO_GLOW[def.id]) heroGlowPatch(tm, HERO_GLOW[def.id]); tubePulsePatch(tm); T.live.material = tm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
     if (!def.poses) { done(); return; }
     // (build 660) HIS OWN STANCE CLIPS (def.stance: { pose_pistol: url, ... }): Mixamo clips made on HER body (his FBX, converted once by work/rh/conv.mjs with
     // retargetClips onto her rig -> a three AnimationClip JSON), in place of CYANIDE's retargeted pose; they LOOP (rec.loopPose)

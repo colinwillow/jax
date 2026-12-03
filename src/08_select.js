@@ -805,3 +805,17 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
     body.hudclean:not(.selecting) #hudpill { display: block; }`; document.head.appendChild(st);
   const b = HUDC.btn = document.createElement('button'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hudCleanSet(!HUDC.on); }); perfRow('DEBUG', b);
   hudCleanSet(HUDC.on); }
+
+// ---------------------------------------------------------------- SKIN PICKER (build 722, 07 skinApply): a small ◀ SKIN NAME ▶ row just above the hero's name, only for a hero
+// with more than one skin; the choice is saved per hero
+{ const row = document.querySelector('#select .row'), el = document.createElement('div'); el.id = 'selskin';
+  el.innerHTML = '<button data-d="-1" aria-label="previous skin">&#9664;</button><span></span><button data-d="1" aria-label="next skin">&#9654;</button>'; row.appendChild(el);
+  const st = document.createElement('style'); st.textContent = `#selskin { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); display: none; align-items: center; gap: 8px; white-space: nowrap; }
+    #selskin span { font: 800 11px/1 system-ui, sans-serif; letter-spacing: .2em; color: #ffd6f6; text-shadow: 0 0 6px rgba(255,58,210,.8); min-width: 90px; text-align: center; }
+    #selskin button { width: 26px; height: 22px; border-radius: 11px; border: 1.5px solid #ff3ad2; background: rgba(12,6,30,.55); color: #ff8be6; font-size: 10px; padding: 0; }`; document.head.appendChild(st);
+  let shown = '';
+  const draw = () => { const rec = RECS[charId], S = rec && rec.def.skins, k = S && S.length > 1 ? charId + ':' + rec.skin : ''; if (k === shown) return; shown = k;
+    el.style.display = k ? 'flex' : 'none'; if (k) el.querySelector('span').textContent = 'SKIN: ' + S[rec.skin || 0].name; };
+  el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const rec = RECS[charId]; if (!rec || !rec.def.skins) return;
+    skinSet(charId, (rec.skin || 0) + +b.dataset.d); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} draw(); });
+  (function loop() { requestAnimationFrame(loop); if (selecting) try { draw(); } catch (e) {} })(); }
