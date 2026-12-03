@@ -1223,15 +1223,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
 // Measured each frame from the plain lookAt (no feedback), eased (rate 3). Every on-screen pick (touch aim's setFromCamera, the HUD's project(),
 // CAMSAFE) reads the final camera, so what is drawn is what is hit.
 const PFRAME = { mode: 'SHIFT', modes: ['TODAY', 'SHIFT', 'LOWUP', 'BLEND'], names: { TODAY: 'TODAY', SHIFT: 'SHIFT (lens, she sits higher)', LOWUP: 'LOW+UP (camera down, aimed up)', BLEND: 'BLEND (half each)' },
-  k: { TODAY: 0, SHIFT: 1, LOWUP: 1, BLEND: 1 }, tgt: .57, low: { LOWUP: .45, BLEND: .25 }, s: 0, a: 0, lw: 0, max: .3, maxA: .35, v: new THREE.Vector3() };
+  k: { TODAY: 0, SHIFT: 1, LOWUP: 1, BLEND: 1 }, tgt: .57, land: true, lk: 1, ltgt: .63, low: { LOWUP: .45, BLEND: .25 }, s: 0, a: 0, lw: 0, max: .3, maxA: .35, v: new THREE.Vector3() };
 try { const m = localStorage.getItem('jax.pcam'); if (PFRAME.modes.includes(m)) PFRAME.mode = m;
+  if (localStorage.getItem('jax.lcam') === 'OFF') PFRAME.land = false; { const k = parseFloat(localStorage.getItem('jax.lcamk')); if (k >= 0 && k <= 1.5) PFRAME.lk = k; }
   for (const m of PFRAME.modes) { const k = parseFloat(localStorage.getItem('jax.pcamk.' + m)); if (k >= 0 && k <= 1.5) PFRAME.k[m] = k; } } catch (e) {}
 function pfLow() { const F = PFRAME; return F.lw; } /* eased drop, set in pFrame (used next frame: the camera height above) */
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'PORTRAIT CAM: ' + PFRAME.names[PFRAME.mode]; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = PFRAME.modes; PFRAME.mode = M[(M.indexOf(PFRAME.mode) + 1) % M.length];
     try { localStorage.setItem('jax.pcam', PFRAME.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('PORTRAIT CAM AMOUNT (this style)', () => PFRAME.k[PFRAME.mode], x => { if (PFRAME.mode === 'TODAY') return; PFRAME.k[PFRAME.mode] = x;
-    try { localStorage.setItem('jax.pcamk.' + PFRAME.mode, x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %'); }, 0);
+    try { localStorage.setItem('jax.pcamk.' + PFRAME.mode, x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %');
+  /* (build 708) LANDSCAPE CAM: his "in horizontal she feels really close to the bottom" (feet ~95 %, head ~55 %): the same lens shift, her middle to 63 % */
+  const lb = document.createElement('button'), ll = () => lb.textContent = 'LANDSCAPE CAM: ' + (PFRAME.land ? 'SHIFT (she sits higher)' : 'TODAY'); ll();
+  lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFRAME.land = !PFRAME.land; try { localStorage.setItem('jax.lcam', PFRAME.land ? 'ON' : 'OFF'); } catch (er) {} ll(); }); perfRow('PLAYER & MOVES', lb);
+  if (typeof perfStep === 'function') perfStep('LANDSCAPE CAM AMOUNT', () => PFRAME.lk, x => { PFRAME.lk = x; try { localStorage.setItem('jax.lcamk', x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %'); }, 0);
 function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0; let ts = 0, ta = 0, tl = 0;
   if (portrait && !selecting && TPS.k < .5 && m !== 'TODAY' && k > 0) { tl = (F.low[m] || 0) * k;
     camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); /* the plain lookAt this frame (the shift is cleared above) */
@@ -1239,6 +1244,9 @@ function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0
       if (m !== 'SHIFT') ta = clamp((th - tht) * (m === 'BLEND' ? .5 : 1), -F.maxA, F.maxA);   /* re-aim: she moves to th - a */
       const y2 = Math.tan(th - ta) / tH, f = (1 - y2) / 2; if (m !== 'LOWUP') ts = clamp((f - F.tgt) * (m === 'SHIFT' ? k : 1), 0, F.max); }
     else { ts = F.s; ta = F.a; } }
+  else if (!portrait && !selecting && TPS.k < .5 && F.land && F.lk > 0) {   /* (build 708) LANDSCAPE CAM: lens shift only, her middle to F.ltgt */
+    camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera);
+    if (isFinite(F.v.y) && F.v.z < 1) ts = clamp(((1 - F.v.y) / 2 - F.ltgt) * F.lk, 0, F.max); else ts = F.s; }
   const e = 1 - Math.exp(-3 * dt); F.s += (ts - F.s) * e; F.a += (ta - F.a) * e; F.lw += (tl - F.lw) * e;
   if (Math.abs(F.a) > .0005) { camera.rotateX(F.a); camera.updateMatrixWorld(); }
   if (F.s > .002) { const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, 0, Math.round(F.s * H), W, H); } }
