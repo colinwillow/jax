@@ -121,9 +121,7 @@ function updateGolems(dt) {
 // ---------------------------------------------------------------- NIGHT LIGHTS: lamp posts, burning barrels, the gun light, glowing eyes.
 // A POOL of real PointLights made at boot (intensity 0 by day -- adding a light later recompiles every material: Korajin's torch rule), handed each
 // frame to the light sources nearest him. The lamps' glass and the flames are HDR emissive so the bloom picks them up.
-const NL = { pool: 4, dist: 13, lampI: 10, fireI: 12, gunI: 5, all: (() => { try { return localStorage.getItem('jax.lamp4') === '1'; } catch (e) { return false; } })() };
-setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'LAMP LIGHTS ' + (NL.all ? 'ALL 4' : 'NEAREST 2'); lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NL.all = !NL.all; try { localStorage.setItem('jax.lamp4', NL.all ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
+const NL = { pool: 4, dist: 13, lampI: 10, fireI: 12, gunI: 5 };
 const NLIGHTS = []; for (let i = 0; i < NL.pool; i++) { const L = new THREE.PointLight(0xffb060, 0, NL.dist, 1.8); scene.add(L); NLIGHTS.push(L); }
 const LAMPS = [];
 const LAMP_HOME = [[11.7, 11.7], [-11.7, 11.7], [11.7, -11.7], [-11.7, -11.7]]; // (build 607) the plaza's four corners (the avenues + loop bring their own neon lamps)
@@ -175,12 +173,8 @@ function updateNightLights(dt) {
       _nlc.push([d2, b.pos.clone().setY(b.pos.y + .9), 0xff7a28, NL.fireI * fl]); }
     _nlc.sort((a, b) => a[0] - b[0]);
   }
-  /* (optimization pass) LAMP LIGHTS: each pool light is one more light in every lit pixel's shader. NEAREST 2 (default) keeps only the 2 nearest lamps /
-     crystals / burning barrels lit; ALL 4 as before. By day (f <= .03, every pool light dark) the pool leaves the light list. A change of the count
-     recompiles once (dusk / dawn, or the switch), never per frame. Perf panel LAMP LIGHTS NEAREST 2 / ALL 4 (jax.lamp4). */
-  const nOn = f > .03 ? (NL.all ? NLIGHTS.length : 2) : 0;
-  for (let i = 0; i < NLIGHTS.length; i++) { const L = NLIGHTS[i], c = _nlc[i], v = i < nOn; if (L.visible !== v) L.visible = v;
-    if (c && v) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * f; } else L.intensity = 0; }
+  for (let i = 0; i < NLIGHTS.length; i++) { const L = NLIGHTS[i], c = _nlc[i];
+    if (c) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * f; } else L.intensity = 0; }
 }
 
 // ---------------------------------------------------------------- FLYING SAUCERS: drifting overhead, wobbling, a ring of blinking lights under
