@@ -10,9 +10,59 @@
 // 05d), routed like a buried cable: down into the ground beside the generator, along the city's STREET grid (the chunk-edge streets, x / z = 32k - 16),
 // up into the beacon. One merged ribbon mesh (flat runs underground, crossed quads on the risers), through walls, energy PULSES flowing toward what it
 // powers; a dead generator's line goes DARK. Rebuilt only when that set changes (a hive loads / unloads, a generator dies).
-const GOG = { on: false, k: 0, t: 0, ease: .3, range: 120, max: 200, btn: true, n: 0, pad: false };
-try { const r = parseFloat(localStorage.getItem('jax.gogR')); if (r >= 40 && r <= 240) GOG.range = r; GOG.btn = localStorage.getItem('jax.gogBtn') !== '0'; } catch (e) {}
-const GOGU = { uK: { value: 0 }, uT: { value: 0 }, uScan: { value: -1 }, uRange: { value: GOG.range }, uCam: { value: new THREE.Vector3() } };
+// (build 751, his: "the buildings could be a PULSE... as your pulse goes out it hits them and you see them, then they fade; then your pulse goes out again
+// ... but you can ALWAYS see the light") THE ECHO-SCAN: while the goggles are up the opaque WORLD (blocks, static boxes, streets, the ground, props --
+// not her, the enemies, effects or the backdrop) wears ONE shared echo material (GOGE.mat): dark, lit only where her PULSE has just passed -- a ring
+// expanding from her every GOG.rate s out to the range, the surfaces it crosses flashing as cyan CONTOUR lines / a GRID / a DEPTH ramp (GOGGLES STYLE)
+// and fading behind it; a sonar ping at each pulse. The swap is a material reference per mesh (restored when the goggles drop), no lights, no
+// defines: its variants (plain / instanced / skinned) are compiled at boot. The heat glows + wires stay on top, always.
+const GOG = { on: false, k: 0, t: 0, ease: .3, range: 120, max: 200, btn: true, n: 0, pad: false, rate: 1.8, speed: 70, style: 'CONTOUR', styles: ['CONTOUR', 'GRID', 'DEPTH'] };
+try { const r = parseFloat(localStorage.getItem('jax.gogR')); if (r >= 40 && r <= 240) GOG.range = r; GOG.btn = localStorage.getItem('jax.gogBtn') !== '0';
+  const p = parseFloat(localStorage.getItem('jax.gogP')); if (p >= .8 && p <= 4) GOG.rate = p; const s = localStorage.getItem('jax.gogS'); if (GOG.styles.includes(s)) GOG.style = s; } catch (e) {}
+const GOGU = { uK: { value: 0 }, uT: { value: 0 }, uScan: { value: -1 }, uRange: { value: GOG.range }, uCam: { value: new THREE.Vector3() },
+  uO: { value: new THREE.Vector3() }, uR: { value: -1e4 }, uFade: { value: 40 }, uStyle: { value: 0 } };
+const GOGE = { mats: new Map(), hid: new Map(), sweepT: 0, last: -9, mat: new THREE.ShaderMaterial({ uniforms: GOGU, fog: false, toneMapped: false,
+  vertexShader: `#include <common>
+    #include <skinning_pars_vertex>
+    varying vec3 vW;
+    void main() {
+      #include <skinbase_vertex>
+      #include <begin_vertex>
+      #include <skinning_vertex>
+      vec4 wp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        wp = instanceMatrix * wp;
+      #endif
+      wp = modelMatrix * wp; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `uniform vec3 uO; uniform float uR, uFade, uRange, uStyle, uT; varying vec3 vW;
+    float ln(float v, float w) { float f = fract(v); return smoothstep(w, 0., min(f, 1. - f)); }
+    void main() { float d = distance(vW.xz, uO.xz), ahead = d - uR;
+      float front = exp(-ahead * ahead * .06), trail = ahead < 0. ? exp(ahead / uFade) : 0.;   /* uFade: ~1 s of echo behind the front */                       /* the wave front, the fading echo behind it */
+      float lit = max(front, trail * .6) * (1. - smoothstep(uRange * .8, uRange, d));
+      float pat;
+      if (uStyle < .5) pat = max(ln(vW.y * 1., .06), ln(vW.y * .25, .03) * 1.4) + .06;                             /* CONTOUR: height lines every 1 m, bolder every 4 */
+      else if (uStyle < 1.5) pat = max(max(ln(vW.x * .5, .05), ln(vW.z * .5, .05)), ln(vW.y * .5, .05)) + .05;        /* GRID: a 2 m lattice */
+      else pat = (1. - clamp(d / uRange, 0., 1.)) * .35 + ln(d * .2, .04) * .8;                                       /* DEPTH: nearer = brighter, rings every 5 m */
+      vec3 c = mix(vec3(.05, .62, .72), vec3(.75, 1., 1.), front * .7) * pat * lit * 1.4 + vec3(.006, .012, .022);
+      gl_FragColor = vec4(c, 1.); }` }) };
+GOGE.mat.color = new THREE.Color(); GOGE.mat.emissive = new THREE.Color(); GOGE.mat.emissiveIntensity = 1; GOGE.mat.map = null; GOGE.mat.userData.echo = 1;   /* stand-ins: code poking a swapped mesh's colour hits these */
+const gogSkipRoots = () => [typeof model !== 'undefined' ? model : null, gogGlow, gogWire, gogTint, gogScan].filter(Boolean);
+function gogSwap() { const skip = new Set(gogSkipRoots());
+  scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || GOGE.mats.has(o) || !o.visible) return; const m = o.material; if (!m) return; const ms = Array.isArray(m) ? m : [m];
+    if (ms.some(x => !x || x.transparent || x.isShaderMaterial || x.userData.echo || x.depthTest === false || x.blending !== THREE.NormalBlending)) return;
+    for (let p = o; p; p = p.parent) { if (skip.has(p)) return; if (p.userData && p.userData.noEcho) return; }
+    if (typeof golems !== 'undefined') for (let p = o; p; p = p.parent) if (p.userData && p.userData.enemy) return;
+    GOGE.mats.set(o, m); o.material = Array.isArray(m) ? ms.map(() => GOGE.mat) : GOGE.mat; });
+  // the big see-through world layers (the ground's neon grid sheets, glow decals, mist bands, clouds) would wash the dark echo flat: hidden while it's up
+  // (their visibility only -- other code writes their uniforms every frame); the sky dome (custom-blended) stays
+  scene.traverse(o => { if (!o.isMesh || GOGE.hid.has(o) || skip.has(o)) return; const m = [].concat(o.material)[0]; if (!m || !m.transparent || m.blending === THREE.CustomBlending) return;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const r = g.boundingSphere ? g.boundingSphere.radius * Math.max(o.scale.x, o.scale.z) : 0; if (r < 60) return;
+    GOGE.hid.set(o, o.visible); o.visible = false; }); }
+function gogUnswap() { for (const [o, m] of GOGE.mats) if (o.material === GOGE.mat || (Array.isArray(o.material) && o.material[0] === GOGE.mat)) o.material = m; GOGE.mats.clear(); for (const [o, v] of GOGE.hid) o.visible = v; GOGE.hid.clear(); }
+function gogPing() { try { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), o2 = AC.createOscillator(), g2 = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(1180, t); o.frequency.exponentialRampToValueAtTime(620, t + .5); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.11, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + .9);
+  o2.type = 'triangle'; o2.frequency.setValueAtTime(590, t); o2.frequency.exponentialRampToValueAtTime(310, t + .6); g2.gain.setValueAtTime(.0001, t); g2.gain.exponentialRampToValueAtTime(.05, t + .02); g2.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
+  o.connect(g); o2.connect(g2); g.connect(OUT()); g2.connect(OUT()); o.start(t); o2.start(t); o.stop(t + 1); o2.stop(t + 1.2); } catch (e) {} }
 // the tint: dst * tint (multiply), clip-space quad, drawn after everything else in the world
 const gogTint = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: GOGU, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false,
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
@@ -69,7 +119,9 @@ const gogGlow = (() => { const N = GOG.max, P = new THREE.PlaneGeometry(1, 1), g
         vec3 c = mix(vC.rgb, vec3(1.), core * .55);                                                              /* white-hot at the centre */
         gl_FragColor = vec4(c * (core + halo + ring) * pulse * vF * uK, 1.); }` }));
   m.frustumCulled = false; m.visible = false; m.renderOrder = 9995; m.userData.noLook = true; scene.add(m); return m; })();
-setTimeout(() => { try { for (const m of [gogTint, gogScan, gogGlow, gogWire]) { m.visible = true; renderer.compile(m, camera); m.visible = false; } } catch (e) { console.warn('goggles warm', e); } }, 0);   /* compiled at boot: the first tap never stalls */
+setTimeout(() => { try { for (const m of [gogTint, gogScan, gogGlow, gogWire]) { m.visible = true; renderer.compile(m, camera); m.visible = false; }
+  const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(bx, GOGE.mat, 1), pm = new THREE.Mesh(bx, GOGE.mat); W.add(im, pm); scene.add(W); renderer.compile(W, camera); scene.remove(W); }
+  catch (e) { console.warn('goggles warm', e); } }, 0);   /* compiled at boot: the first tap never stalls */   /* compiled at boot: the first tap never stalls */
 const GOGC = { gen: [.25, 1.6, 1.9], beacon: [.5, 1.9, 2.1], pick: [.3, 1.4, 1.6], enemy: [1.4, .38, .22] };
 function gogFill() { const A = gogGlow.geometry.attributes, P = A.aP.array, C = A.aC.array, cp = camera.position, R = GOG.range; let n = 0;
   const put = (x, y, z, s, col, ph) => { if (n >= GOG.max) return; if ((x - cp.x) ** 2 + (z - cp.z) ** 2 > R * R) return; const i = n * 4; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = s; C[i] = col[0]; C[i + 1] = col[1]; C[i + 2] = col[2]; C[i + 3] = ph; n++; };
@@ -82,13 +134,18 @@ function gogFill() { const A = gogGlow.geometry.attributes, P = A.aP.array, C = 
   for (const D of typeof drops !== 'undefined' ? drops : []) if (D.m && D.m.parent) put(D.m.position.x, D.m.position.y, D.m.position.z, 1.6, GOGC.pick, .9);
   for (const G of typeof golems !== 'undefined' ? golems : []) if (G.alive && G.pos) put(G.pos.x, G.pos.y + 1, G.pos.z, 1.4 * (G.mech ? 1.6 : 1), GOGC.enemy, (G.pos.x * .13) % 1);
   gogGlow.geometry.instanceCount = GOG.n = n; A.aP.needsUpdate = true; A.aC.needsUpdate = true; }
-function gogSet(on) { if (on === GOG.on || selecting) return; GOG.on = on; GOG.t = 0; if (on) GOGU.uScan.value = 1.05; gogBtn.classList.toggle('on', on); try { sfxSet('ui', .55, on ? .7 : .55, on ? .8 : .65); } catch (e) {} }
+function gogSet(on) { if (on === GOG.on || selecting) return; GOG.on = on; GOG.t = 0; if (on) { GOGU.uScan.value = 1.05; GOGE.last = -99; GOGE.sweepT = 0; } gogBtn.classList.toggle('on', on); try { sfxSet('ui', .55, on ? .7 : .55, on ? .8 : .65); } catch (e) {} }
 function gogTick(dt) { GOGU.uT.value += dt; const want = GOG.on && !selecting ? 1 : 0;
   GOG.k += (want - GOG.k) * Math.min(1, dt / GOG.ease * 2.2); if (Math.abs(want - GOG.k) < .004) GOG.k = want;
   const vis = GOG.k > 0; gogTint.visible = gogGlow.visible = gogWire.visible = vis;
   if (GOGU.uScan.value > -1) { GOGU.uScan.value -= dt * 3.2; gogScan.visible = true; if (GOGU.uScan.value < -.1) GOGU.uScan.value = -1; } else gogScan.visible = vis;
   GOGU.uK.value = GOG.k;
-  if (!vis) return; GOGU.uCam.value.copy(camera.position); GOGU.uRange.value = GOG.range; gogFill(); gogWires(); }
+  if (GOG.on && GOG.k > .05) { if ((GOGE.sweepT -= dt) <= 0) { GOGE.sweepT = .5; gogSwap(); } } else if (!GOG.on && GOGE.mats.size) gogUnswap();
+  if (GOG.on) for (const o of GOGE.hid.keys()) o.visible = false;   /* (kept hidden: some reassert their own visibility each frame) */
+  if (!vis) return; GOGU.uCam.value.copy(camera.position); GOGU.uRange.value = GOG.range; gogFill(); gogWires();
+  // the PULSE: a new one every GOG.rate s from where she stands, its front racing out at GOG.speed m/s
+  const t = GOGU.uT.value; if (GOG.on && t - GOGE.last >= GOG.rate) { GOGE.last = t; GOGU.uO.value.copy(player.pos); gogPing(); }
+  GOGU.uR.value = (t - GOGE.last) * GOG.speed; GOGU.uFade.value = GOG.speed * .35; GOGU.uStyle.value = GOG.styles.indexOf(GOG.style); }
 WX.gtick = gogTick;
 // the button: under the camera button, the same pill
 const gogBtn = document.createElement('div'); gogBtn.id = 'gog'; gogBtn.setAttribute('aria-label', 'goggles');
@@ -112,5 +169,14 @@ setTimeout(() => { const b = document.createElement('button'), lbl = () => b.tex
   const lb = () => t.textContent = 'GOGGLES RANGE ' + GOG.range + ' m'; lb();
   for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
   i.addEventListener('input', () => { GOG.range = +i.value; lb(); try { localStorage.setItem('jax.gogR', i.value); } catch (er) {} });
-  r.append(t, i); perfRow('LOOK', r); }, 0);
-window.JAX && (window.JAX.gog = { GOG, GOGW, set: gogSet, glow: gogGlow, wire: gogWire });
+  r.append(t, i); perfRow('LOOK', r);
+  const r2 = document.createElement('label'); Object.assign(r2.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+  const t2 = document.createElement('span'), i2 = document.createElement('input'); t2.style.minWidth = '118px'; i2.type = 'range'; i2.min = .8; i2.max = 4; i2.step = .1; i2.value = GOG.rate; i2.style.flex = '1';
+  const lb2 = () => t2.textContent = 'GOGGLES PULSE RATE ' + GOG.rate.toFixed(1) + ' s'; lb2();
+  for (const ev of ['pointerdown', 'touchstart']) i2.addEventListener(ev, e => e.stopPropagation());
+  i2.addEventListener('input', () => { GOG.rate = +i2.value; lb2(); try { localStorage.setItem('jax.gogP', i2.value); } catch (er) {} });
+  r2.append(t2, i2); perfRow('LOOK', r2);
+  const sb = document.createElement('button'), sl = () => sb.textContent = 'GOGGLES STYLE ' + GOG.style; sl();
+  sb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GOG.style = GOG.styles[(GOG.styles.indexOf(GOG.style) + 1) % GOG.styles.length]; try { localStorage.setItem('jax.gogS', GOG.style); } catch (er) {} sl(); });
+  perfRow('LOOK', sb); }, 0);
+window.JAX && (window.JAX.gog = { GOG, GOGW, GOGE, set: gogSet, glow: gogGlow, wire: gogWire });
