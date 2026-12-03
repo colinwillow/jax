@@ -463,7 +463,7 @@ const JFB = { fps: 22, cols: 8, rows: 4, boot: null, pack: null, w: { boot: .3, 
      and back DOWN (row 3 -> row 4), so in ART the frame IS the THRUST: frame round(t * 15) (or its mirror 31 - f on the way-down rows), flickering
      a frame either side at JFB.fps. Alpha-blended (premultiplied), not additive: his dark violet smoke has to read dark. BURST = his 4 x 4 ignition
      sheet, one-shot at 30 fps on every boot kick (jump / double / dash / catch) and when the jetpack lights. Both on the panel: LOOK > JET ART / JET BURST */
-  art: true, burstOn: true, la: { boot: .42, pack: .7 }, wa: { boot: .3, pack: .42 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: .6 } };
+  art: true, burstOn: true, la: { boot: .42, pack: .7 }, wa: { boot: .3, pack: .42 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: .6 }, soleGap: .015 };
 try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (localStorage.getItem('jax.jetburst') === '0') JFB.burstOn = false; } catch (e) {}
 { const tl = new THREE.TextureLoader();
   const mk = (name, n, cols = 8, rows = 4, alpha = false) => { const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
@@ -508,10 +508,19 @@ const _jsQ = new THREE.Quaternion(), _jsT = new THREE.Vector3(), _jsA = new THRE
 function jfbSole(f, down) { const P = player, u = f.userData;
   if (!u.toe) u.toe = f.children.find(c => c.isBone) || null;
   f.getWorldPosition(_jsA); f.getWorldQuaternion(_jsQ);
-  if (P.grounded && Math.hypot(P.vel.x, P.vel.z) < .4) { const ld = down.clone().applyQuaternion(_jsQ.clone().invert()); u.solD = u.solD ? u.solD.lerp(ld, .2).normalize() : ld; u.ankH = clamp(_jsA.clone().sub(P.pos).dot(down.clone().negate()), .03, .16); }
-  const d = u.solD ? u.solD.clone().applyQuaternion(_jsQ).normalize() : down.clone(), p = _jsA.clone();
-  if (u.toe) { u.toe.getWorldPosition(_jsT); p.lerp(_jsT, .35); }
-  p.addScaledVector(d, (u.ankH ?? .08) + .03); return { p, d }; }
+  /* (build 662, his: "the rotation of the feet jets still does not match the rotation of the feet and it still doesn't seem lowered"): measured
+     headless -- her platform boots point the foot bone ~40 deg toe-down even standing, so "ankle->toe a third along, then down by the ankle height"
+     left the mouth 5-10 cm off the boot and drifting as the foot turned. Now, standing still, each foot learns the REAL SOLE POINT (the ground under
+     the ball of the foot) in its own bone frame; in the air that point rides the bone rigidly, so the jet sits ON the sole and turns exactly with it */
+  if (P.grounded && Math.hypot(P.vel.x, P.vel.z) < .4) { const qi = _jsQ.clone().invert(), ld = down.clone().applyQuaternion(qi);
+    u.solD = u.solD ? u.solD.lerp(ld, .2).normalize() : ld;
+    const g = _jsA.clone(); if (u.toe) { u.toe.getWorldPosition(_jsT); g.lerp(_jsT, .45); }
+    g.addScaledVector(down, -g.clone().sub(P.pos).dot(down)); /* straight down onto her ground */
+    const lp = f.worldToLocal(g); u.solP = u.solP ? u.solP.lerp(lp, .2) : lp; }
+  const d = u.solD ? u.solD.clone().applyQuaternion(_jsQ).normalize() : down.clone();
+  let p; if (u.solP) p = f.localToWorld(u.solP.clone());
+  else { p = _jsA.clone(); if (u.toe) { u.toe.getWorldPosition(_jsT); p.lerp(_jsT, .45); } p.addScaledVector(d, .1); }
+  p.addScaledVector(d, JFB.soleGap); return { p, d }; }
 function jfbTick(dt) { const P = player, rec = RECS[charId], art = JFB.art, B = art ? JFB.boot2 : JFB.boot, K = art ? JFB.pack2 : JFB.pack, U = JFB.burst;
   for (const S of [JFB.boot, JFB.pack, JFB.boot2, JFB.pack2, U]) S.i = 0;
   const bdK = P.bd ? 1 - P.bd.t / BOOST.T : 0; /* (build 552) the ground BOOT DASH lights the boot jets too */
