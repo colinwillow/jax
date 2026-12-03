@@ -22,12 +22,13 @@ const key = (i, j, k) => ((i + 32768) * 4096 + j) * 65536 + (k + 32768);
 function addStatic(cx, cy, cz, sx, sy, sz) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz)); STATIC.push({ min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m }); }
 function addCell(i, j, k, color, sid, fam) { cells.set(key(i, j, k), { i, j, k, K: key(i, j, k), color, sid, fam }); }
 function removeCell(c) { cells.delete(c.K); } function cellsDirty() {}
-const LOG = { debris: 0, hurt: 0, sfx: [] };
+const LOG = { debris: 0, hurt: 0, sfx: [], toast: [] };
 function spawnDebris() { LOG.debris++; } function puff() {} function facE(x) { return x; }
 function sfxSet(n) { LOG.sfx.push(n); return true; } function sfxImpact(n) { LOG.sfx.push('imp:' + n); return true; } function sfxThud() {}
 function addGolem(x, z) { const G = { pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), alive: true, drop: 0, hp: 2, m: new THREE.Group() }; golems.push(G); return G; }
 function hurtGolem(G, dmg) { LOG.hurt++; G.hp -= dmg; if (G.hp <= 0) { G.alive = false; golems.splice(golems.indexOf(G), 1); } }
 function enemyHitFx() {}
+function spark() { LOG.sparks = (LOG.sparks || 0) + 1; } function hiveToast(a, b) { LOG.toast.push(a); }
 function floorBelow() { return 0; } function solidAt() { return false; }
 const HOL = { on: false }, LOAD = { near: null }, GF = { local: false }, pads = { R: { id: null } }, keys = {}, DBG = {};
 const input = { move: new THREE.Vector2(), jump: false }, throwReq = new THREE.Vector3(), player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, grounded: true };
@@ -51,6 +52,30 @@ B.pos.set(cx, 0, cz); B.yaw = B.camYaw = 0; B.v.set(0, 0, 18); B.speed = 18; B.a
 let dmax = 0, dr = false; for (let i = 0; i < 40; i++) { bikePhys(1 / 30, -1, .3, false); bikePost(new THREE.PerspectiveCamera(), player, 1 / 30); dmax = Math.max(dmax, B.dot); dr = dr || B.drift; }
 out.turnLeft = { yawRate: +B.yawRate.toFixed(2), bank: +B.bank.toFixed(2), upDotLeft: +dmax.toFixed(2), drifted: dr };
 bikeOff(true); out.off = { ride: B.ride, hol: HOL.on, p: player.pos.toArray().map(v => +v.toFixed(1)) };
+// ---- (pass 2) TRICKS
+const reset = (lx, lz, yaw, sp) => { if (!B.ride) { player.kd = null; bikeOnRide(player); } B.crash = null; B.pos.set(cx + lx, 0, cz + lz); B.yaw = B.camYaw = yaw; B.v.set(Math.sin(yaw) * sp, 0, Math.cos(yaw) * sp); B.speed = sp; B.air = false; B.fx = B.rl = B.fwx = B.rwz = B.wh = B.whv = 0; B.boostCd = 0; B.boostT = 0; };
+const N = { fl: null, hx: 0, hy: 0 }, fr = (n, mx, my, T = N, boost = false) => { let first = true; for (let i = 0; i < n; i++) { bikePhys(1 / 30, mx, my, boost && first, i === 0 ? T : { ...T, fl: null }); first = false; if (!isFinite(B.pos.x + B.pos.y + B.fx + B.rl)) throw new Error('NaN trick'); } };
+// WHEELIE: gas + the right stick held down halfway: it should sit up near the balance angle and not loop out
+reset(28, -6, -Math.PI / 2, 6); let whMax = 0; for (let i = 0; i < 60; i++) { fr(1, 0, 1, { fl: null, hx: 0, hy: .7 }); whMax = Math.max(whMax, B.wh); }
+out.wheelie = { held: +B.wh.toFixed(2), max: +whMax.toFixed(2), ride: B.ride, wipes: B.wipes };
+fr(30, 0, 1); out.wheelie.afterLetGo = +B.wh.toFixed(2);
+// LOOP-OUT: held all the way down + a boost while up
+reset(28, -6, -Math.PI / 2, 6); for (let i = 0; i < 25; i++) fr(1, 0, 1, { fl: null, hx: 0, hy: 1 }); fr(1, 0, 1, { fl: null, hx: 0, hy: 1 }, true); for (let i = 0; i < 40 && B.ride; i++) fr(1, 0, 1, { fl: null, hx: 0, hy: 1 });
+out.loopOut = { ride: B.ride, crash: !!B.crash, kd: !!player.kd, toast: LOG.toast.slice(-1)[0] };
+// BIG KICKER + a BACKFLIP flick at the lip, the stick held down a moment, then let go to land
+reset(30, 15, -Math.PI / 2, 24); let t0 = -1, air = 0, flicked = false;
+for (let i = 0; i < 150; i++) { const T = B.air && !flicked ? (flicked = true, { fl: 'D', hx: 0, hy: 0 }) : B.air && air < 10 ? { fl: null, hx: 0, hy: 1 } : N; bikePhys(1 / 30, 0, 1, false, T); if (B.air) air++; if (flicked && !B.air && B.lastLand) break; }
+out.backflip = { airFrames: air, land: B.lastLand, ride: B.ride, tricks: B.tricks, toast: LOG.toast.slice(-1)[0] };
+// a HALF flip (too little spin): must crash
+reset(30, 15, -Math.PI / 2, 24); flicked = false; B.lastLand = null; const w0 = B.wipes;
+for (let i = 0; i < 150; i++) { const T = B.air && !flicked ? (flicked = true, { fl: 'U', hx: 0, hy: 0 }) : N; bikePhys(1 / 30, 0, 1, false, T); if (flicked && B.lastLand) break; }
+out.halfFlip = { land: B.lastLand, crashed: B.wipes > w0, kd: !!player.kd };
+for (let i = 0; i < 70; i++) bikePhys(1 / 30, 0, 0, false); out.halfFlip.rightedAfter = !B.crash;
+// a BARREL ROLL left
+reset(30, 15, -Math.PI / 2, 24); flicked = false; B.lastLand = null; let rl = 0;
+for (let i = 0; i < 150; i++) { const T = B.air && !flicked ? (flicked = true, { fl: 'L', hx: 0, hy: 0 }) : B.air && rl++ < 6 ? { fl: null, hx: -1, hy: 0 } : N; bikePhys(1 / 30, 0, 1, false, T); if (flicked && B.lastLand) break; }
+out.roll = { land: B.lastLand, ride: B.ride, toast: LOG.toast.slice(-1)[0] };
+out.sparks = LOG.sparks;
 out.sfx = [...new Set(LOG.sfx)];
 return out;`;
 const names = Object.keys(env);
