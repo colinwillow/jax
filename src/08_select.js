@@ -3,7 +3,7 @@ let selecting = true;
 const SEL = { yaw: -.5, turn: .45 }; try { const v = parseFloat(localStorage.getItem('jax.tturn')); if (isFinite(v)) SEL.turn = v; } catch (e) {} /* (build 734, his: "they're facing 45 deg to the LEFT, closed off -- turn them the OTHER way, open to the camera"): turn flipped -.2 -> +.45 rad (~26 deg the other way); perf LOOK > TITLE TURN */ // (build 411) turn: radians off facing the camera (~11 deg, for shape; yaw is no longer used on the title) // (build 83: the OTHER way -- the launcher off to her far side, her face toward the camera) // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 let selIdx = 0;
-try { const saved = localStorage.getItem('jax.char'); const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
+try { const MOVED = { cyan: 'cyanb', cyber2: 'cyanb', cyber3: 'cyanb', jax: 'cyanb', gillie: 'cyanb' }; /* heroes out of the roster -> THE CYANIDE */ let saved = localStorage.getItem('jax.char'); if (MOVED[saved]) { saved = MOVED[saved]; localStorage.setItem('jax.char', saved); } const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
 function selShow(i) {
   selIdx = (i + CHARS.length) % CHARS.length; const def = CHARS[selIdx];
   if (RECS[def.id]) useChar(def.id);
