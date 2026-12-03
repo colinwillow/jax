@@ -977,7 +977,7 @@ function nestDbg(c, i = 0) { const S = HIVE.live.find(s => !s.style); if (!S) re
 //  * THE FINALE: the last port -> CHV.charge s of build-up (the paint glows hot and flickers, alarms, shakes, sparks off the edges) -> it EXPLODES (a flash,
 //    shock rings, chunks flung under gravity), the field switches OFF (she's let go: her frame turns upright as she falls), loot rains, CUBE HIVE DESTROYED.
 //  * Perf ENEMIES: CUBE SIZE, CUBE HEIGHT, CUBE PORTS, CUBE GRAVITY (applied on the next load), CUBE CENTIPEDE ON / OFF.
-const CHV = { on: /[?&]sb=cubehive\b/.test(location.search), at: [16, -80], h: 9, r: 1.5, lift: 32, g: .95, ports: 3, cent: true, portHp: 10, lod: 85, charge: 2.6, built: false, t: 0 };
+const CHV = { on: /[?&]sb=cubehive\b/.test(location.search), at: [40, -24], /* (a scan of the hub: the open patch -- roofs within 11 m <= 3 m) */ h: 9, r: 1.5, lift: 32, g: .95, ports: 3, cent: true, portHp: 10, lod: 85, charge: 2.6, built: false, t: 0 };
 try { const o = JSON.parse(localStorage.getItem('jax.chv') || 'null'); if (o) for (const k of ['h', 'lift', 'ports', 'g', 'cent']) if (o[k] != null) CHV[k] = o[k]; } catch (e) {}
 const CHVF = [[0, 1, 0], [1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, 0, 1], [0, -1, 0]];
 const CHVG = { plate: new THREE.BoxGeometry(1.15, .32, 2.3), ring: new THREE.TorusGeometry(1.05, .16, 6, 20).rotateX(Math.PI / 2), hole: new THREE.CircleGeometry(.86, 20).rotateX(-Math.PI / 2), well: new THREE.CylinderGeometry(.86, .86, .5, 16, 1, true).translate(0, -.25, 0), bolt: new THREE.CylinderGeometry(.09, .09, .1, 6) };
@@ -1026,7 +1026,7 @@ function chvSwallow(Pt) { for (let i = grenades.length - 1; i >= 0; i--) { const
     setTimeout(() => { if (Pt.st === 'eating') { Pt.st = 'open'; chvPortBlow(Pt); } }, NEST.swallow * 1000); return; } }
 function chvTick(dt) { const P = player, S = CHV.S, B = CHV.B; CHV.t += dt; S.t += dt; S.awake = true;
   if (CHV.t < 12 && Math.floor(CHV.t) !== Math.floor(CHV.t - dt)) chvFit();
-  CHV.ring.rotation.z += dt * 2; CHV.beam.material.opacity = CHV.dead ? 0 : .1 + .05 * Math.sin(CHV.t * 3);
+  CHV.ring.rotation.z += dt * 2; CHV.beam.material.opacity = CHV.dead || (GF.orb && GF.orb.own === 0) ? 0 : .1 + .05 * Math.sin(CHV.t * 3); /* (it hides while she's on the cube) */
   const far = camera.position.distanceTo(B.c) > CHV.lod && !CHV.dead, hd = !!CHV.hideDbg; CHV.mesh.visible = !far && !CHV.dead && !hd; CHV.lo.visible = far && !hd; for (const Pt of CHV.port) Pt.g.visible = !CHV.dead && !hd; CHV.pad.visible = !hd;
   // THE PAD: up into the capture band (a straight-up shot: she lands on the underside)
   if (!CHV.dead && GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - CHV.pad.position.x, P.pos.z - CHV.pad.position.z) < 1.5 && Math.abs(P.pos.y - CHV.padY) < 1.5) {
@@ -1079,6 +1079,7 @@ function chvDbg(c, i = 0) { if (!CHV.built) return null; const Pt = CHV.port[i],
   if (c === 'pad') { P.pos.set(CHV.pad.position.x, CHV.padY + .05, CHV.pad.position.z); P.vel.set(0, 0, 0); return true; }
   if (c === 'open' && Pt) { chvPortHurt(Pt, 999, Pt.pc.clone()); return Pt.st; } if (c === 'blow' && Pt) { if (Pt.st === 'armour') chvPortHurt(Pt, 999, Pt.pc.clone()); chvPortBlow(Pt); return CHV.S.bst; }
   if (c === 'all') { for (const o of CHV.port) chvDbg('blow', o.i); return CHV.S.bst; }
+  if (c === 'scan') { const out = [], [x0, z0] = i || [0, 0]; for (let x = x0 - 64; x <= x0 + 64; x += 8) for (let z = z0 - 64; z <= z0 + 64; z += 8) { if (!chunks.has(Math.floor((x + 16) / 32) + ',' + Math.floor((z + 16) / 32)) && !chunks.has(Math.round(x / 32) + ',' + Math.round(z / 32))) continue; out.push([x, z, +chvTopAt(x, z, 11).toFixed(1), +hiveTop(x, z).toFixed(1)]); } out.sort((a, b) => a[2] - b[2]); return { n: out.length, best: out.slice(0, 15), keys: [...chunks.keys()].slice(0, 30) }; }
   if (c === 'perf') { const r = renderer.info.render; return { calls: r.calls, tris: r.triangles, hidden: !!CHV.hideDbg, far: CHV.lo.visible }; } if (c === 'hide') { CHV.hideDbg = !!i; return CHV.hideDbg; }
   if (c === 'nade' && Pt) { throwGrenade(Pt.pc.clone().addScaledVector(Pt.n, 1.4), Pt.n.clone().multiplyScalar(-2)); return Pt.st; }
   return { c: CHV.B.c.toArray(), h: CHV.B.h, own: GF.orb && GF.orb.own, kind: GF.kind, bst: CHV.S.bst, ports: CHV.port.map(o => o.st), pos: P.pos.toArray().map(v => +v.toFixed(1)), cen: !!(CHV.cen && CHV.cen.alive), padY: CHV.padY }; }
