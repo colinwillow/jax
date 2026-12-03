@@ -1101,3 +1101,11 @@ function nfSweep() { scene.traverse(o => { if (!o.isMesh || o.userData.nfChk || 
   const fx = (bb.max.x - bb.min.x) * Math.abs(s.x), fz = (bb.max.z - bb.min.z) * Math.abs(s.z), fy = (bb.max.y - bb.min.y) * Math.abs(s.y);
   if (Math.min(fx, fz) < SMC.thin && Math.max(fx, fz) < 1.2 && fy > 1.5) for (const m of [].concat(o.material)) nfPatch(m); });
   for (const w in STREETM) nfPatch(STREETM[w].post); }
+
+// GUN SOUNDS preview (perf panel > AUDIO, build 687): tap a type to hear it -- its fire, then (RAIL: the charge first) its hit .35 s later. (06 sfxGun)
+{ const d = document.createElement('div'); d.textContent = 'GUN SOUND: '; d.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center';
+  for (const ty of ['classic', 'plasma', 'laser', 'rail', 'ray']) { const b = document.createElement('button'); b.textContent = ty.toUpperCase(); d.appendChild(b);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); let w = 0;
+      if (ty === 'rail') { sfxGun('rail', 'charge', { dur: .7 }); w = 700; }
+      setTimeout(() => { sfxGun(ty, 'fire'); setTimeout(() => sfxGun(ty, 'hit', { mat: 'rock', d: 4 }), 350); }, w); }); }
+  perfRow('AUDIO', d); }
