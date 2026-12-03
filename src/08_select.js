@@ -31,7 +31,18 @@ loadChar(CHARS[selIdx]).then(() => {
       const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 67.6%; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; width: min(86vw, 560px); touch-action: manipulation;
         animation: lstartP 1.8s ease-in-out infinite; } #lstart img { display: block; width: 100%; height: auto; pointer-events: none; } #lstart .lpress { width: 62%; margin: 0 auto -2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } } @keyframes lstartP { 50% { opacity: .78; transform: translate(-50%, -50%) scale(1.03); } }`;
       document.head.appendChild(st);
-      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSet('ui', .6, 1.05, 1.15); } catch (er) {} b.style.pointerEvents = 'none'; go(); }, { once: true }); }, 350); }
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSet('ui', .6, 1.05, 1.15); } catch (er) {} b.style.pointerEvents = 'none'; startFlip(b, go); }, { once: true }); }, 350); }
+    /* (build 768, his: "use this as a flip book -- when they press start it plays this animation"): images/ui/start_flip.webp, a 4 x 4 sheet of 16 frames (START bursting apart
+       to a line); on the tap the START art is swapped for a canvas that steps the sheet at FLIP.fps, PRESS fades, then the screen fades into the title */
+    const FLIP = { fps: 24, img: new Image() }; FLIP.img.src = './images/ui/start_flip.webp?v=' + BUILD;
+    function startFlip(b, done) { const I = FLIP.img, st = b.querySelector('img:not(.lpress)'), pr = b.querySelector('.lpress');
+      if (!I.complete || !I.naturalWidth || !st) { done(); return; }
+      if (pr) { pr.style.animation = 'none'; pr.style.transition = 'opacity .2s'; pr.style.opacity = '0'; }
+      const cw = I.naturalWidth / 4, ch = I.naturalHeight / 4, cv = document.createElement('canvas'), k = Math.min(3, (window.devicePixelRatio || 1) * st.clientWidth / cw);
+      cv.width = Math.round(cw * k); cv.height = Math.round(ch * k); cv.style.cssText = 'display:block;width:' + st.clientWidth + 'px;height:auto;margin:0 auto;pointer-events:none';
+      b.style.animation = 'none'; b.style.transform = 'translate(-50%, -50%)'; st.replaceWith(cv); const g = cv.getContext('2d'); const t0 = performance.now();
+      (function step(now) { const f = Math.floor((now - t0) / 1000 * FLIP.fps); if (f >= 16) { setTimeout(done, 90); return; }
+        g.clearRect(0, 0, cv.width, cv.height); g.drawImage(I, (f % 4) * cw, Math.floor(f / 4) * ch, cw, ch, 0, 0, cv.width, cv.height); requestAnimationFrame(step); })(t0); }
   for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
 }, err => { document.getElementById('lmsg').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
