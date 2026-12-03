@@ -162,7 +162,7 @@ const CHARS = [
   // path like ULTRA -- CYANIDE CLASSIC's clips + stance retargeted at load (her rest corrected), head 1.517 m, the title lift, weapon joints + the thigh holster
   // measured on her, the pistol on the code arm until her own clip, CYANIDE's voice, her spot glow keys. No lean fix: her torso leans back 5.4 deg (PEACHES 6.4).
   // Her waist RIBBONS (front + back, in the body mesh, weighted to the thighs / hips) go dynamic in the next build.
-  { id: 'cyan', name: 'CYANIDE', file: './models/characters/cyanide.glb?v=' + BUILD, clipsFrom: 'cyber', ribbons: true, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyan', name: 'CYANIDE', file: './models/characters/cyanide.glb?v=' + BUILD, clipsFrom: 'cyber', ribbons: true, leanFix: 9, /* (752, his: 'now the NEWEST girl is doing the leaning') measured on the title: her bones lean 6.5 deg forward (PEACHES 4.0, ULTRA -2.9) -- her rig's own spine rest */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   { id: 'cyber', name: 'CYANIDE CLASSIC', /* (738) renamed: the new main model took CYANIDE; id kept -- every borrowed hero's clipsFrom */ file: './models/characters/cybergirl.glb?v=' + BUILD, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, titleLift: 30, /* (build 648, his: 'on the start screen she's kind of LOOKING DOWN, like she got bent' -- she alone; the others look appropriately up): her own calm idle bows her head, so on the title her neck + head are turned UP by titleLift degrees */ ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
   // weapon stances yet (his C4D takes are on the first rig's bones), so she holds guns with the Mixamo gun clips.
@@ -312,12 +312,17 @@ function tubePulsePatch(m) { const prev = m.onBeforeCompile, pk = m.customProgra
     sh.vertexShader = 'attribute float aS; attribute float aT; varying float vTS; varying float vTT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTS = aS; vTT = aT;');
     const gt = /uniform float uGT\b/.test(sh.fragmentShader) ? '' : 'uniform float uGT;', nt = /uniform float uHGNight\b/.test(sh.fragmentShader) ? '' : 'uniform float uHGNight;';
     sh.fragmentShader = `varying float vTS; varying float vTT; uniform float uTubeK; ${gt} ${nt}\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float w = fract(vTS * 1.4 - uGT * .42 + vTT * .27), p = smoothstep(0., .05, w) * (1. - smoothstep(.05, .32, w));
-        totalEmissiveRadiance += vec3(.22, .9, 1.) * (.09 + 2.3 * p) * uTubeK * uHGNight; }`); };
+      { float w = fract(vTS * 1.1 - uGT * .38 + vTT * .27), p = smoothstep(0., .02, w) * (1. - smoothstep(.02, .1, w));   /* (752) a THIN travelling band (a wide one over the pink read as grey: 'not textured') */
+        totalEmissiveRadiance += vec3(.22, .9, 1.) * 1.4 * p * uTubeK * uHGNight * step(-.5, vTT); }   /* (752) only the tubes: the body's verts carry aT = -1 */`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|tubeglow'; }; m.needsUpdate = true; }
 const _ubV = new THREE.Vector3(), _ubW = new THREE.Vector3(), _ubQ = new THREE.Quaternion(), _ubM = new THREE.Matrix4(), _ubC = new THREE.Vector3();
 function tubesTick(rec, dt) { if (!rec || !rec.tubes || !rec.scene.parent) return; const live = TUBES.mode === 'LIVE';
-  for (const T of rec.tubes) { T.live.visible = live && rec.scene.visible; T.src.visible = TUBES.mode === 'RIGID'; }
+  for (const T of rec.tubes) { T.live.visible = live && rec.scene.visible; T.src.visible = TUBES.mode === 'RIGID';
+    // (build 752, his: 'ROACH's tubes aren't textured'): they were -- but the HIDDEN rigid tubes' X-RAY twins (01 xrayChar: drawn where something is in front of
+    // them) were drawn over them, pale cyan, since the live tubes sit right in front of the rigid ones. The twin follows its source; the live tube writes the stencil
+    if (T.twin === undefined) { T.twin = null; T.src.parent && T.src.parent.traverse(o => { if (o.userData.xray && o.geometry === T.src.geometry) T.twin = o; });
+      for (const m of [].concat(T.live.material)) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; } }
+    if (T.twin) T.twin.visible = T.src.visible; }
   if (!live) return; dt = Math.min(.05, Math.max(1e-4, dt)); const sc = rec.scene; sc.updateMatrixWorld(true); _ubM.copy(sc.matrixWorld).invert();
   const B = n => { let b = null; sc.traverse(o => { if (!b && o.isBone && o.name.endsWith(n)) b = o; }); return b; };
   if (!rec.tubeCaps) rec.tubeCaps = [['Hips', 'Neck'], ['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot']].map(([a, b]) => ({ a: B(a), b: B(b), r: null })).filter(c => c.a && c.b);
@@ -791,7 +796,9 @@ function loadChar1(def, srcRec) {
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
-    const done = () => { if (gltf.ribbons) rec.ribbons = gltf.ribbons; if (def.skins) skinApply(rec, skinIdx(def.id)); /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { const tm = T.src.material.clone(); tm.userData = {}; if (HERO_GLOW[def.id]) heroGlowPatch(tm, HERO_GLOW[def.id]); tubePulsePatch(tm); T.live.material = tm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
+    const done = () => { if (gltf.ribbons) rec.ribbons = gltf.ribbons; if (def.skins) skinApply(rec, skinIdx(def.id)); /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { /* (752) the live tubes share the BODY's own material (its whole patch chain: map, glow, hue, look) -- a clone lost the chain and drew grey; the
+      pulse rides that material, gated per vertex (aT: the tube index on the tubes, -1 on the body) */ const bm = T.src.material; rec.scene.traverse(o => { if (o.isMesh && o.material === bm && !o.geometry.attributes.aT) { const nn = o.geometry.attributes.position.count; o.geometry.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(nn).fill(-1), 1)); o.geometry.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(nn), 1)); } });
+      if (!bm.userData.tubeP) { bm.userData.tubeP = 1; tubePulsePatch(bm); } T.live.material = bm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
     if (!def.poses) { done(); return; }
     // (build 660) HIS OWN STANCE CLIPS (def.stance: { pose_pistol: url, ... }): Mixamo clips made on HER body (his FBX, converted once by work/rh/conv.mjs with
     // retargetClips onto her rig -> a three AnimationClip JSON), in place of CYANIDE's retargeted pose; they LOOP (rec.loopPose)
