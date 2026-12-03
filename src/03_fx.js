@@ -36,6 +36,7 @@ function groundUnder(x, z, y) { // highest solid top at or below y (static boxes
   let top = 0;
   for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);
   top = Math.max(top, arrGround(x, z, y)); /* the ARRIVAL PIECE (03d) */
+  top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */
   return top;
 }
 // RUBBLE THAT PILES (his, build 66: "when this building falls all of the cubes go through each other"): no rigid bodies -- two cheap rules.

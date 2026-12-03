@@ -286,6 +286,7 @@ function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
   const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
   chunks.set(cx + ',' + cz, ch);
+  if (bkChunkSkip(cx, cz)) { ch.skip = 1; return ch; }   /* (05m) the bike's track zone (?sb=bike) stays clear */
   CUR = ch; recording = true;
   const themeName = themePick(R), T = THEMES[themeName]; // (build 200) weighted: mostly city
   groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);

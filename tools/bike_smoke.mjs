@@ -43,6 +43,7 @@ bikeBuild(); const B = BIKE, [cx, cz] = B.C, out = { cleared: B.cleared, crates:
 bikeOnRide(player); if (!B.ride) throw new Error('no ride');
 const step = (mx, my, n, boost) => { let maxY = 0, air = 0; for (let i = 0; i < n; i++) { bikePhys(1 / 30, mx, my, boost && i === 0); bikePost(new THREE.PerspectiveCamera(), player, 1 / 30);
   if (!isFinite(B.pos.x + B.pos.y + B.pos.z)) throw new Error('NaN at ' + i); maxY = Math.max(maxY, B.pos.y); if (B.air) air++; } return { maxY: +maxY.toFixed(2), airFrames: air }; };
+B.pos.set(cx + 24, 0, cz); B.yaw = B.camYaw = -Math.PI / 2; B.v.set(0, 0, 0); B.speed = 0;   /* the infield lane: main ramp, crate wall, the wall */
 out.start = B.pos.toArray().map(v => +v.toFixed(2));
 out.ramp = step(0, 1, 90, false);             // straight down the lane (-x): boost, up the main ramp, off its lip
 out.afterRamp = { x: +(B.pos.x - cx).toFixed(1), z: +(B.pos.z - cz).toFixed(1), speed: +B.speed.toFixed(1), crates: B.crates, rams: B.rams, hits: B.hits };
@@ -80,6 +81,19 @@ reset(30, 15, -Math.PI / 2, 24); flicked = false; B.lastLand = null; let rl = 0;
 for (let i = 0; i < 150; i++) { const T = B.air && !flicked ? (flicked = true, { fl: 'L', hx: 0, hy: 0 }) : B.air && rl++ < 6 ? { fl: null, hx: -1, hy: 0 } : N; bikePhys(1 / 30, 0, 1, false, T); if (flicked && B.lastLand) break; }
 out.roll = { land: B.lastLand, ride: B.ride, toast: LOG.toast.slice(-1)[0] };
 out.sparks = LOG.sparks;
+// ---- (track pass) THE LOOP, fast: from the start line, boost -> all the way round; slow: no gas, 15 m/s in -> rolls back / falls
+const loopRun = (v0, gas, boost) => { reset(-6, BKL.z, Math.PI / 2, v0); const L0 = B.loops, w0 = B.wipes; let maxY = 0, inLoop = 0, maxPhi = 0;
+  for (let i = 0; i < 150; i++) { bikePhys(1 / 30, 0, gas, boost && i === 0); if (B.loop) { inLoop++; maxPhi = Math.max(maxPhi, B.loop.phi); } maxY = Math.max(maxY, B.pos.y); if (!B.ride) break; if (!B.loop && inLoop && !B.air && i > 5 && B.loops > L0) break; }
+  return { looped: B.loops > L0, entered: inLoop > 0, maxPhiDeg: Math.round(maxPhi * 57.3), maxY: +maxY.toFixed(1), wiped: B.wipes > w0, endX: +(B.pos.x - cx).toFixed(1), endZ: +(B.pos.z - cz).toFixed(1), toast: LOG.toast.slice(-1)[0] }; };
+out.loopFast = loopRun(26, 1, true); out.loopSlow = loopRun(15, 0, false); out.loopMid = loopRun(21, 0, false);
+// ---- the PIPE: on the north straight, heading straight out (+z) at 14 m/s -> up the quarter-pipe, a lip air, turns round, rides back down onto the track
+reset(0, 26, 0, 14); const lip0 = B.lips; let pmax = 0, pair = 0; for (let i = 0; i < 120; i++) { bikePhys(1 / 30, 0, i < 10 ? 1 : 0, false); pmax = Math.max(pmax, B.pos.y); if (B.air) pair++; }
+out.pipe = { lips: B.lips - lip0, maxY: +pmax.toFixed(1), airFrames: pair, endZ: +(B.pos.z - cz).toFixed(1), headingBackIn: Math.cos(B.yaw) < 0, ride: B.ride };
+// ---- a BANKED TURN: full gas round the east turn holding left: stays on the track, banked up
+const bankRun = st => { reset(40, -30, Math.PI / 2, 20); let bmax = 0, U = {}, umax = -99; for (let i = 0; i < 150; i++) { bikePhys(1 / 30, st, 1, false); bmax = Math.max(bmax, B.pos.y); const q = bkTrackU(B.pos.x, B.pos.z, U); if (q) umax = Math.max(umax, q.u); } return { maxY: +bmax.toFixed(2), maxU: +umax.toFixed(1), railU: +BKRAIL.u.toFixed(1), end: [+(B.pos.x - cx).toFixed(0), +(B.pos.z - cz).toFixed(0)], ride: B.ride }; };
+out.bank = { half: bankRun(-.55), full: bankRun(-1) };
+
+out.groundHook = { onBankOuter: +bkGroundAt(cx + 55 + 36.9, cz, 10).toFixed(2), infield: bkGroundAt(cx, cz, 10), deck: +bkGroundAt(cx, cz + 30 + 7 + 3.5, 10).toFixed(2) };
 // ---- (pass 3) DRIVE-BY: a golem ahead-left, one behind: fire for 1 s -> the shots go at the one ahead (inside the cone), the pistol comes out, off on dismount
 reset(0, 0, -Math.PI / 2, 0); golems.length = 0; const Ga = addGolem(cx - 15, cz + 6), Gb = addGolem(cx + 12, cz); scene.add(muzzleFlash); muzzleFlash.position.set(cx, 1.2, cz);
 bkDriveSet(true); out.driveBy = { on: B.db, pistolOut: WEAPONS[wpn] === 'pistol', hol: HOL.on };
