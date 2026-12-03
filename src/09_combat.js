@@ -837,6 +837,7 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 // THE MUZZLE POINTS WHERE THE SHOTS GO (his, build 51: running, she aimed 45 deg left while the shots went straight): after the pose, measure
 // the held gun's barrel (his guns: weapon_root_right's -X) and turn the chest (spine2) back by the heading error, smoothed. Pistol in hand,
 // or his RPG pose; runs before the launcher is placed so the tube follows the hand.
+function aimDbg() { const P = player, wr = handBone(); let tr = ''; if (0) try { aimChest(); tr = 'ok downK ' + P.downK + ' bend ' + P.downBend + ' spine ' + !!(RECS[charId] && RECS[charId].spine) + ' spine1 ' + !!(RECS[charId] && RECS[charId].spine1); } catch (e) { tr = 'THROW ' + e.message; } return { tr, holdUp: P.holdUp, downT: P.downT, swap: P.swapT < SWAP.half * 2, spine2: !!spine2, wr: wr && wr.name, weapon: weapon(), glb: !!PISTOL.glb, pick: pick.visible, posedRpg: P.posedRpg, isLong: isLong(), posed: P.posed }; } // (742, debug: JAX.aimDbg)
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
@@ -860,6 +861,11 @@ function aimDown(wr, dt) {
   P.downBend = dlt; /* (build 669) the whole bend, read by the DOWN-SHOT CAM (10_update) */
   for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
     b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
+  // (build 742) the last of it at the WRIST: the bend leaves the barrel 13-17 deg off the shot (its heading); the hand turns it onto straight down (the bullet's own
+  // line, 10 fire), weighted by downK -- so the gun and its muzzle flash point where the shot goes, on every hero (not the launcher: it is placed down by 10)
+  if (!isTube() && B.RightHand) { model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); }
+    _dq.setFromUnitVectors(_a.normalize(), _cc.set(0, -1, 0)); _dq.slerp(_dI.identity(), 1 - P.downK); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
+    B.RightHand.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
 }
 // THE BULLET GUNS (his, build 58): per gun the rate, damage, speed, spread and sound. The rifles are his models in his rifle stance
 // (pose_rifle, the same for both), drawn over the shoulder like the RPG, held as he aligned them on weapon_root_right.
@@ -1317,9 +1323,13 @@ function pisOneHandOn(def) { return !!def && (def.pisOneHand || (!!def.clipsFrom
 function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || !pisOneHandOn(rec.def) || selecting || !model || !B.RightHand) return;
   const held = weapon() === 'pistol' && pistol.visible && pisHome === handBone();
   if (!held && (P.dualK || 0) < .002) { P.dualK = 0; return; }
-  const r = DUALPOSE.rate; DUALPOSE.rate = OH.rate; DUALPOSE.ease = true; const hu = P.holdUp; if (!held) P.holdUp = false;
+  // (build 742, his: in the AIR DOWN-SHOT 'her gun was pointing backwards ... the arm was pointing down and backwards'): the down shot belongs to aimDown -- it bends
+  // her over until the CLIP arm's barrel points straight down (measured, every plain-clip hero ~13 deg off the shot); this arm IK ran AFTER that bend and re-aimed
+  // the arm in the bent body's frame (26-30 deg off headless, worse on the move). During a down shot the code arm eases OUT, the bend owns the aim
+  const down = P.downT > 0 && !P.grounded;
+  const r = DUALPOSE.rate; DUALPOSE.rate = OH.rate; DUALPOSE.ease = true; const hu = P.holdUp; if (!held || down) P.holdUp = false;
   try { dualAim(dt); } finally { DUALPOSE.rate = r; DUALPOSE.ease = false; P.holdUp = hu; }
-  const k = P.dualK * P.dualK * (3 - 2 * P.dualK); if (!held || k < .002) return;
+  const k = P.dualK * P.dualK * (3 - 2 * P.dualK); if (!held || down || k < .002) return;
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); const want = _dT.clone().normalize(); // dualAim leaves the barrel's target in _dT
   _ohQ.setFromUnitVectors(_ohB, want);                                                    // the barrel onto the aim line
   _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld).applyQuaternion(_ohQ);           // the gun's up, after that
