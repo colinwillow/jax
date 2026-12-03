@@ -790,6 +790,12 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
    pads, props -- kept casting (near a hive base the shadow pass drew 82 draws / 226k tris, MORE than the picture: 117 / 206k). Every second, a mesh
    the sweep hasn't seen gets the mode's rule (a character's own meshes, userData.shKeep, are left alone). */
 setInterval(() => { if (!SHMODE.chars || !renderer.shadowMap.enabled) return; scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 !== undefined || u.shKeep) return; u.cs0 = o.castShadow; o.castShadow = false; }); }, 1000);
+/* (optimization pass) EMPTY INSTANCE POOLS skip the draw: an InstancedMesh with count 0 (a pool waiting for use: sparks, rings, splash and loot
+   batches...) still went through the renderer each frame -- program, uniforms, a draw of nothing; 5-8 of them in a street view. The list is rebuilt
+   every second; each frame an empty one's layer mask is 0 (no camera, no shadow camera sees it) and back to what it was once it holds something. */
+const IM0 = { list: [] };
+setInterval(() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) { if (o.userData.lm0 === undefined) o.userData.lm0 = o.layers.mask; L.push(o); } }); IM0.list = L; }, 1000);
+function im0Tick() { for (const m of IM0.list) { const want = m.count > 0 ? m.userData.lm0 : 0; if (m.layers.mask !== want) m.layers.mask = want; } }
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 // the CPU split (frame-rate pass, his: "when the wasps come out it starts getting slow"): per frame, averaged since the last readout -- the whole game
 // update, the enemies in it, the WASPS alone (and how many are alive), the bullets, and the render submit (draw calls + post). cpu >> their sum = the rest
@@ -830,7 +836,7 @@ renderer.setAnimationLoop(() => {
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (DBG.camHook) DBG.camHook(camera, player);
-  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
+  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
