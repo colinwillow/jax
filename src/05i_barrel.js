@@ -12,6 +12,7 @@
 // BARREL MODEL: NEW / OLD on the perf panel (remembered: jax.barrel); OLD = the cylinder + band groups as before.
 const BARREL = { file: './models/props/barrel_red.glb', S: 1.1, H: .55, soft: 70, hard: 100, life: [3.6, 5.2], burn: 1.4,
   mat: null, mesh: null, cap: 0, batch: null, geo: [], off: [], half: [], pieces: [], loadMs: 0 };
+const _brF = new THREE.Frustum(), _brPM = new THREE.Matrix4(), _brSp = new THREE.Sphere(new THREE.Vector3(), 2.6); /* the barrels' view cull (barrelTick) */
 const _brM = new THREE.Matrix4(), _brQ = new THREE.Quaternion(), _brP = new THREE.Vector3(), _brS = new THREE.Vector3(), _brV = new THREE.Vector3(), _brY = new THREE.Vector3(0, 1, 0), _brE = new THREE.Euler();
 function barrelMesh(cap) { /* the intact instances: (re)made at double size when the world holds more barrels */
   const old = BARREL.mesh; BARREL.cap = cap;
@@ -67,7 +68,11 @@ function barrelTick(dt) {
   if (!BRL.ready) return;
   const M = BARREL.mesh;
   if (BRL.mode === 'new') { let n = 0; if (barrels.length > BARREL.cap) barrelMesh(barrels.length * 2);
-    for (const b of barrels) { if (!b.alive) continue; _brQ.setFromAxisAngle(_brY, b.ry || 0); _brM.compose(b.pos, _brQ, _brS.set(1, 1, 1)); BARREL.mesh.setMatrixAt(n++, _brM); }
+    /* (optimization pass) only the barrels the camera can see -- or near enough to throw a shadow into view -- go in the instance list: 31 barrels x ~4k
+       tris were ALL drawn every frame, main + shadow pass (250k of the street view's 860k tris), wherever they stood. Same look: an off-screen barrel
+       drew nothing visible. */
+    const cm = camera; _brPM.multiplyMatrices(cm.projectionMatrix, cm.matrixWorldInverse); _brF.setFromProjectionMatrix(_brPM); const PP = player.pos;
+    for (const b of barrels) { if (!b.alive) continue; _brSp.center.copy(b.pos); _brSp.center.y += .6; if (b.pos.distanceToSquared(PP) > 144 && !_brF.intersectsSphere(_brSp)) continue; _brQ.setFromAxisAngle(_brY, b.ry || 0); _brM.compose(b.pos, _brQ, _brS.set(1, 1, 1)); BARREL.mesh.setMatrixAt(n++, _brM); }
     BARREL.mesh.count = n; BARREL.mesh.visible = n > 0; if (n) BARREL.mesh.instanceMatrix.needsUpdate = true; }
   else if (M.visible) M.visible = false;
   const L = BARREL.pieces, B = BARREL.batch;
