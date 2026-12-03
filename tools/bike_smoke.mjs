@@ -9,9 +9,9 @@ const bgu = join(tmpdir(), 'jax_bgu_' + process.pid + '.mjs');
 writeFileSync(bgu, readFileSync(new URL('../vendor/BufferGeometryUtils.js', import.meta.url), 'utf8').replace(/from 'three'/g, "from '" + new URL('../vendor/three.module.min.js', import.meta.url).href + "'"));
 const { mergeGeometries } = await import(bgu);
 const src = readFileSync(new URL('../src/05m_bike.js', import.meta.url), 'utf8');
-const el = () => { const e = { style: {}, dataset: {}, children: [], appendChild() {}, addEventListener() {}, setAttribute() {}, querySelector: () => el(), getContext: () => new Proxy({}, { get: () => () => {} }) }; Object.defineProperty(e, 'innerHTML', { set() {}, get: () => '' }); return e; };
+const el = () => { const e = { style: {}, dataset: {}, children: [], classList: { toggle() {} }, appendChild() {}, addEventListener() {}, setAttribute() {}, querySelector: () => el(), getContext: () => new Proxy({}, { get: () => () => {} }) }; Object.defineProperty(e, 'innerHTML', { set() {}, get: () => '' }); return e; };
 const env = {
-  THREE, mergeGeometries, document: { createElement: el, body: { appendChild() {} } }, localStorage: { getItem: () => null, setItem() {} }, location: { search: '?sb=bike' },
+  THREE, mergeGeometries, document: { createElement: el, body: { appendChild() {} }, head: { appendChild() {} } }, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} }, location: { search: '?sb=bike' },
   setTimeout: () => 0, setInterval: () => 0, performance, innerWidth: 400, innerHeight: 700, console,
   clamp: (x, a, b) => Math.max(a, Math.min(b, x)), damp: (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), rand: (a, b) => a + Math.random() * (b - a),
 };
@@ -22,12 +22,16 @@ const key = (i, j, k) => ((i + 32768) * 4096 + j) * 65536 + (k + 32768);
 function addStatic(cx, cy, cz, sx, sy, sz) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz)); STATIC.push({ min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m }); }
 function addCell(i, j, k, color, sid, fam) { cells.set(key(i, j, k), { i, j, k, K: key(i, j, k), color, sid, fam }); }
 function removeCell(c) { cells.delete(c.K); } function cellsDirty() {}
-const LOG = { debris: 0, hurt: 0, sfx: [], toast: [] };
+const LOG = { debris: 0, hurt: 0, sfx: [], toast: [], shots: [] };
 function spawnDebris() { LOG.debris++; } function puff() {} function facE(x) { return x; }
 function sfxSet(n) { LOG.sfx.push(n); return true; } function sfxImpact(n) { LOG.sfx.push('imp:' + n); return true; } function sfxThud() {}
 function addGolem(x, z) { const G = { pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), alive: true, drop: 0, hp: 2, m: new THREE.Group() }; golems.push(G); return G; }
 function hurtGolem(G, dmg) { LOG.hurt++; G.hp -= dmg; if (G.hp <= 0) { G.alive = false; golems.splice(golems.indexOf(G), 1); } }
 function enemyHitFx() {}
+let wpn = 3; const WEAPONS = ['pistol', 'dual', 'rifle', 'rifle_auto'], PISTOL = { cd: .15 }, GUNS = { pistol: {} }, muzzleFlash = new THREE.Object3D(), pistol = new THREE.Object3D();
+function swapTo(i) { wpn = i; } function aimGone(C) { return C.ref && C.ref.alive === false; } function losClearR() { return true; }
+function aimCands() { return golems.filter(G => G.alive).map(G => ({ pt: () => G.pos.clone().setY(G.pos.y + .75), r: .6, ref: G, tier: 1 })); }
+function fireBullet(from, dir) { LOG.shots.push(dir.clone()); }
 function spark() { LOG.sparks = (LOG.sparks || 0) + 1; } function hiveToast(a, b) { LOG.toast.push(a); }
 function floorBelow() { return 0; } function solidAt() { return false; }
 const HOL = { on: false }, LOAD = { near: null }, GF = { local: false }, pads = { R: { id: null } }, keys = {}, DBG = {};
@@ -76,6 +80,13 @@ reset(30, 15, -Math.PI / 2, 24); flicked = false; B.lastLand = null; let rl = 0;
 for (let i = 0; i < 150; i++) { const T = B.air && !flicked ? (flicked = true, { fl: 'L', hx: 0, hy: 0 }) : B.air && rl++ < 6 ? { fl: null, hx: -1, hy: 0 } : N; bikePhys(1 / 30, 0, 1, false, T); if (flicked && B.lastLand) break; }
 out.roll = { land: B.lastLand, ride: B.ride, toast: LOG.toast.slice(-1)[0] };
 out.sparks = LOG.sparks;
+// ---- (pass 3) DRIVE-BY: a golem ahead-left, one behind: fire for 1 s -> the shots go at the one ahead (inside the cone), the pistol comes out, off on dismount
+reset(0, 0, -Math.PI / 2, 0); golems.length = 0; const Ga = addGolem(cx - 15, cz + 6), Gb = addGolem(cx + 12, cz); scene.add(muzzleFlash); muzzleFlash.position.set(cx, 1.2, cz);
+bkDriveSet(true); out.driveBy = { on: B.db, pistolOut: WEAPONS[wpn] === 'pistol', hol: HOL.on };
+for (let i = 0; i < 30; i++) { bikePhys(1 / 30, 0, 0, false); muzzleFlash.position.set(B.pos.x, 1.2, B.pos.z); muzzleFlash.updateMatrixWorld(); bkDriveBy(B, 1 / 30, true, null); }
+const tA = Ga.pos.clone().setY(.75).sub(muzzleFlash.position).normalize(); out.driveBy.shots = LOG.shots.length; out.driveBy.atAheadTarget = LOG.shots.every(d => d.dot(tA) > .95); out.driveBy.target = B.dbTgt ? (B.dbTgt.x < cx ? 'the one AHEAD' : 'the one BEHIND') : null;
+out.driveBy.dbg = { bike: [B.pos.x - cx, B.pos.z - cz, B.yaw].map(v => +v.toFixed(2)), ga: [Ga.pos.x - cx, Ga.pos.z - cz, Ga.alive], cands: aimCands().length, pick: !!bkPick(B, null) };
+bikeOff(true); out.driveBy.offAfterDismount = !B.db; out.driveBy.weaponRestored = WEAPONS[wpn];
 out.sfx = [...new Set(LOG.sfx)];
 return out;`;
 const names = Object.keys(env);

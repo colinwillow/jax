@@ -1,0 +1,141 @@
+{
+ "cleared": 0,
+ "crates": 160,
+ "golems": 4,
+ "start": [
+  -56,
+  0,
+  0
+ ],
+ "ramp": {
+  "maxY": 2.41,
+  "airFrames": 23
+ },
+ "afterRamp": {
+  "x": -18.4,
+  "z": 0,
+  "speed": 19.4,
+  "crates": 4,
+  "rams": 0,
+  "hits": 0
+ },
+ "wall": {
+  "maxY": 0,
+  "airFrames": 0
+ },
+ "afterWall": {
+  "x": -27.62,
+  "speed": 0,
+  "hits": 2,
+  "crates": 4,
+  "debris": 32
+ },
+ "ram": {
+  "rams": 0,
+  "hurt": 0,
+  "golemAlive": true
+ },
+ "turnLeft": {
+  "yawRate": 1.55,
+  "bank": 0.8,
+  "upDotLeft": 0.72,
+  "drifted": true
+ },
+ "off": {
+  "ride": false,
+  "hol": false,
+  "p": [
+   -67.8,
+   0,
+   13.9
+  ]
+ },
+ "wheelie": {
+  "held": 0.58,
+  "max": 0.67,
+  "ride": true,
+  "wipes": 0,
+  "afterLetGo": 0
+ },
+ "loopOut": {
+  "ride": false,
+  "crash": true,
+  "kd": true,
+  "toast": "LOOPED OUT"
+ },
+ "backflip": {
+  "airFrames": 36,
+  "land": {
+   "deg": 4.7,
+   "flips": -1,
+   "rolls": 0
+  },
+  "ride": true,
+  "tricks": 1,
+  "toast": "BACKFLIP!"
+ },
+ "halfFlip": {
+  "land": {
+   "deg": 70.8,
+   "flips": 1,
+   "rolls": 0
+  },
+  "crashed": true,
+  "kd": true,
+  "rightedAfter": true
+ },
+ "roll": {
+  "land": {
+   "deg": 2,
+   "flips": 0,
+   "rolls": 1
+  },
+  "ride": true,
+  "toast": "BARREL ROLL!"
+ },
+ "sparks": 117,
+ "driveBy": {
+  "on": true,
+  "pistolOut": true,
+  "hol": false,
+  "shots": 6,
+  "atAheadTarget": true,
+  "target": "the one AHEAD",
+  "dbg": {
+   "bike": [
+    0,
+    0,
+    -1.57
+   ],
+   "ga": [
+    -15,
+    6,
+    true
+   ],
+   "cands": 2,
+   "pick": true
+  },
+  "offAfterDismount": true,
+  "weaponRestored": "rifle_auto"
+ },
+ "sfx": [
+  "clang",
+  "land",
+  "imp:wood",
+  "imp:metal",
+  "imp:robot",
+  "imp_knock",
+  "whoosh"
+ ]
+}
+ok   heading 0.00: stick LEFT  -> turns left (true), up.left = 0.717 (> 0: left side down)
+ok   heading 0.00: stick RIGHT -> turns right (true), up.left = -0.717 (< 0: right side down)
+ok   heading 1.10: stick LEFT  -> turns left (true), up.left = 0.717 (> 0: left side down)
+ok   heading 1.10: stick RIGHT -> turns right (true), up.left = -0.717 (< 0: right side down)
+ok   heading -2.40: stick LEFT  -> turns left (true), up.left = 0.717 (> 0: left side down)
+ok   heading -2.40: stick RIGHT -> turns right (true), up.left = -0.717 (< 0: right side down)
+ok   heading 3.14: stick LEFT  -> turns left (true), up.left = 0.717 (> 0: left side down)
+ok   heading 3.14: stick RIGHT -> turns right (true), up.left = -0.717 (< 0: right side down)
+ok   on the ramp (front ground higher) the nose points UP: forward.y = 0.273
+ok   parked on the kickstand it leans LEFT (+x at heading 0): up.x = 0.159
+all ok
