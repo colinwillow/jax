@@ -627,6 +627,7 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const iv = setInterval(() => { p += (Math.min(want, .97) - p) * .15; fill.style.width = (p * 58.2).toFixed(2) + '%'; }, 50);
   const t0 = performance.now(), p0 = renderer.info.programs.length, frame = () => new Promise(r => requestAnimationFrame(() => r())), wait = ms => new Promise(r => setTimeout(r, ms));
   (async () => {
+    const shown = [], culled = [];
     try { await frame(); await frame();
       /* (hitch hunt, his 707: "immediately when the enemies show up there's a hitch... maybe an enemy type I haven't seen") the boot-time spawns (robot
          1.5 s, kasas 2.2, wasps 2.6, flyers 3 s) land BEFORE the warm-up, and every lazily loaded enemy / drop model is fetched now and kept where its
@@ -664,7 +665,6 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       scene.add(zoo); PLOAD.zoo = zoo; zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) try { renderer.initTexture(t); } catch (e) {} } });
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
       setP(.25);
-      const shown = [], culled = [];
       giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
       for (const root of [scene, stage]) root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
       setP(.35);
@@ -673,14 +673,22 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       const offL = []; for (const root of [scene, stage]) root.traverse(o => { if (o.isLight && !o.visible && o.parent) offL.push([o, o.parent]); }); for (const [o, p] of offL) p.remove(o);
       /* (Dec 3 fix) three's compileAsync polls each material's program on a timer; a material with no currentProgram throws INSIDE that timer ('isReady'),
          the poll dies and its promise never settles -- the loader hung on ENTERING THE CITY. Each call is raced against a 6 s cap so play always starts. */
-      const capT = p => Promise.race([p.catch(e => console.warn('[pload] compileAsync', e)), new Promise(r => setTimeout(r, 6000))]);
-      try { if (renderer.compileAsync) { await capT(renderer.compileAsync(scene, camera)); setP(.6); await capT(renderer.compileAsync(stage, camera)); } } catch (e) { console.warn('[pload] compileAsync', e); }
+      /* (fix, the 718 'isReady' hang) three's compileAsync polls properties.get(material).currentProgram.isReady() on a timer for EVERY scene material;
+         one disposed mid-poll -- a chunk's street LAY material is disposed the moment its lay ends; the game runs under the loader -- has no program, the
+         timer throws, the promise never settles. Our own poll: renderer.compile (programs requested, parallel where KHR_parallel_shader_compile is),
+         then wait for readiness, dropping any material with no program; capped at 6 s. */
+      const compileSafe = async (sc) => { let set; try { set = renderer.compile(sc, camera); } catch (e) { console.warn('[pload] compile', e); return; }
+        const P = renderer.properties, t0 = performance.now();
+        while (set.size && performance.now() - t0 < 6000) { await wait(10); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (!pr || !pr.isReady || pr.isReady()) set.delete(m); } } };
+      await compileSafe(scene); setP(.6); await compileSafe(stage);
       for (const [o, p] of offL) p.add(o);
-      for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false;
+      for (const o of culled.splice(0)) o.frustumCulled = true; for (const o of shown.splice(0)) o.visible = false;
       setP(.7); await frame(); warmAll(); setP(.8);
       await wait(1200); newObjPatch(scene); warmAll(); setP(.95); await frame(); await frame();
       if (PLOAD.zoo) { scene.remove(PLOAD.zoo); PLOAD.zoo = null; }
     } catch (e) { console.warn('[pload]', e); }
+    finally { /* whatever threw, the warm state never outlives the loader: everything put back, the zoo gone, and play fades in */
+      for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); PLOAD.zoo = null; } }
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
