@@ -193,6 +193,72 @@ function pwTick(dt) { const P = player;
   for (const m of SHL.list) m.visible = sh && m.userData.src.visible;
   if (SHL.was && !sh && !selecting) shellShatter(); SHL.was = sh;
   pwHitSeen = P.hitN || 0; }
+// ---- THE POWER-UP INVENTORY (his: "power-ups, when you get them, you don't automatically use them. They go onto a little side menu on the left of the
+// screen ... when you click one it flips off the 2-D screen and materializes into a little canister that hits your guy ... your guy charges, a glow around
+// his mesh shows it, maybe it says the name ... two of the same = a little '2' next to it ... little glass icons the same way we have the camera button").
+// POWERUPS = the table (id, name, colour, duration, icon, apply / remove), seeded from PWD (explosive first: the heavy MG's crazy rounds). Walking through a
+// token STORES it (INV.n[id]++, a chime, its glyph flies to the rail). THE RAIL (#pwrail): one movable column of glass buttons (POWER RAIL: LEFT / RIGHT),
+// a count badge from 2, scrolls when it overflows; the icon is images/ui/pw_<id>.webp when present, else its glyph. TAP one: it flips off the screen as a
+// card, a 3-D CANISTER (powerupModel) materializes at that screen point and arcs into her chest (pickFly) -> the splash, its NAME in the banner, the effect
+// on (pwOn), and a CHARGE SHELL on her own mesh (CHG: a fresnel copy of her skinned meshes in its colour, like the shield's) for as long as it lasts.
+// POWER DROPS (perf): how often power tokens roll (x INV.dropK; 3 for now, so he can play with it).
+const POWERUPS = {}; for (const k of ['explosive', 'rapid', 'power', 'spread', 'pierce', 'fast', 'shield']) { const D = PWD[k]; POWERUPS[k] = { id: k, name: D.name, c: D.c, col: '#' + new THREE.Color(D.c).getHexString(), dur: D.dur, glyph: D.glyph, icon: './images/ui/pw_' + k + '.webp', apply: () => pwOn(k), remove: () => pwOff(k) }; }
+const INV = { n: {}, side: 'left', dropK: 3, el: null, btn: {} };
+try { const s = localStorage.getItem('jax.pwrail'), d = +localStorage.getItem('jax.pwdrops'); if (s === 'right') INV.side = 'right'; if (d >= 0 && localStorage.getItem('jax.pwdrops') !== null) INV.dropK = d; } catch (e) {}
+function invRail() { if (INV.el) return INV.el; const el = document.createElement('div'); el.id = 'pwrail';
+  el.style.cssText = 'position:fixed;z-index:7;top:38%;max-height:24%;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;padding:2px;touch-action:pan-y;scrollbar-width:none';
+  document.body.appendChild(el); INV.el = el; invSide(); return el; }
+function invSide() { const el = INV.el; if (!el) return; if (INV.side === 'right') { el.style.left = ''; el.style.right = 'calc(env(safe-area-inset-right) + 14px)'; } else { el.style.right = ''; el.style.left = 'calc(env(safe-area-inset-left) + 14px)'; } }
+function pwrBtn(id) { let b = INV.btn[id]; if (b) return b; const U = POWERUPS[id]; b = document.createElement('div');
+  b.style.cssText = 'position:relative;flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,14,10,.22);border:1px solid rgba(255,255,255,.22);touch-action:none;color:' + U.col + ';font:900 20px/1 system-ui,sans-serif';
+  b.innerHTML = '<span class="g">' + U.glyph + '</span><div style="position:absolute;inset:3px;border-radius:50%;border:2px solid ' + U.col + ';opacity:.55"></div><span class="n" style="position:absolute;right:-3px;bottom:-3px;min-width:17px;height:17px;border-radius:9px;background:' + U.col + ';color:#0b0b12;font:900 11px/17px system-ui,sans-serif;text-align:center;display:none"></span>';
+  const img = new Image(); img.onload = () => { const g = b.querySelector('.g'); g.textContent = ''; img.style.cssText = 'width:34px;height:34px;border-radius:50%;pointer-events:none'; g.appendChild(img); }; img.src = U.icon; /* his art when it exists */
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); invUse(id, b); });
+  invRail().appendChild(b); return INV.btn[id] = b; }
+function invDraw() { for (const id in POWERUPS) { const n = INV.n[id] || 0; if (!n && !INV.btn[id]) continue; const b = pwrBtn(id); b.style.display = n ? 'flex' : 'none'; const c = b.querySelector('.n'); c.style.display = n > 1 ? '' : 'none'; c.textContent = n; } }
+function invAdd(id, at) { if (!POWERUPS[id]) return; INV.n[id] = (INV.n[id] || 0) + 1; invDraw(); const b = INV.btn[id];
+  if (at && b) { _vbV.copy(at).project(camera); const r = b.getBoundingClientRect(); if (_vbV.z < 1) { const x = (_vbV.x + 1) / 2 * innerWidth, y = (1 - _vbV.y) / 2 * innerHeight, f = document.createElement('div');
+      f.textContent = POWERUPS[id].glyph; f.style.cssText = 'position:fixed;left:0;top:0;z-index:30;pointer-events:none;font:900 22px/1 system-ui,sans-serif;color:' + POWERUPS[id].col + ';transition:transform .42s cubic-bezier(.45,0,.85,.6),opacity .42s;transform:translate(' + (x - 10) + 'px,' + (y - 11) + 'px) scale(1.5)';
+      document.body.appendChild(f); void f.offsetWidth; f.style.transform = 'translate(' + (r.left + 13) + 'px,' + (r.top + 12) + 'px) scale(.9)'; f.style.opacity = .7;
+      setTimeout(() => { f.remove(); b.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 200 }); }, 420); } } }
+function invUse(id, b) { if (!(INV.n[id] > 0) || selecting) return; INV.n[id]--; const U = POWERUPS[id], r = b.getBoundingClientRect(); invDraw();
+  /* the CARD: a copy of the icon flips off the screen */
+  const card = b.cloneNode(true); card.style.position = 'fixed'; card.style.left = r.left + 'px'; card.style.top = r.top + 'px'; card.style.zIndex = 31; card.style.pointerEvents = 'none'; document.body.appendChild(card);
+  card.animate([{ transform: 'perspective(300px) rotateY(0deg) scale(1)', opacity: 1 }, { transform: 'perspective(300px) rotateY(90deg) scale(1.25)', opacity: .2 }], { duration: 200, easing: 'ease-in' }).onfinish = () => card.remove();
+  sfxSet('ui', .55, 1.15, 1.25);
+  /* the CANISTER: materializes at that screen point, ~1.1 m in front of the camera, and arcs into her chest */
+  setTimeout(() => { const x = (r.left + r.width / 2) / innerWidth * 2 - 1, y = -((r.top + r.height / 2) / innerHeight * 2 - 1), d = new THREE.Vector3(x, y, .5).unproject(camera).sub(camera.position).normalize();
+    const g = new THREE.Group(), m = powerupModel(id); g.add(m); g.position.copy(camera.position).addScaledVector(d, 1.1); g.scale.setScalar(.75); scene.add(g);
+    ringFx(g.position, { kind: 'impact', r: .1, tint: [new THREE.Color(U.c).r * 1.6 + .3, new THREE.Color(U.c).g * 1.6 + .3, new THREE.Color(U.c).b * 1.6 + .3] });
+    pickFly(g, pfSock.chest, () => { U.apply(); CHG.c.set(U.c); CHG.t = 1; lootToast(U.name + '!', U.c); if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); haptic(20); }, { T: .55, h: .5, flips: 1, col: U.c, shrink: .7 }); }, 160); }
+// THE CHARGE SHELL: her own skinned meshes again, a little proud, a fresnel rim in the power's colour (+ a quick bright charge-up when it lands)
+const CHG = { list: [], root: null, k: 0, t: 0, c: new THREE.Color(1, .5, .2) };
+CHG.mat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, uniforms: { uC: { value: CHG.c }, uK: { value: 0 }, uT: { value: 0 } },
+  vertexShader: `#include <common>
+#include <skinning_pars_vertex>
+varying vec3 vN, vV, vW;
+void main() {
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+  vec4 wp = modelMatrix * vec4(transformed, 1.); vec3 wn = normalize(mat3(modelMatrix) * objectNormal); wp.xyz += wn * .018; vW = wp.xyz; vN = wn; vV = cameraPosition - wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `uniform vec3 uC; uniform float uK, uT; varying vec3 vN, vV, vW;
+void main() { float fr = 1. - abs(dot(normalize(vN), normalize(vV))), rim = pow(fr, 2.2); float flow = .6 + .4 * sin(vW.y * 9. - uT * 6.);
+  gl_FragColor = vec4(uC * 1.8 * (rim * (.9 + .5 * flow) + .02) * uK, 1.);
+  #include <colorspace_fragment>
+}` });
+function chgBuild(root) { for (const m of CHG.list) if (m.parent) m.parent.remove(m); CHG.list = []; CHG.root = root; if (!root) return;
+  const src = []; root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry && o.geometry.attributes.normal) src.push(o); });
+  for (const o of src) { const m = new THREE.SkinnedMesh(o.geometry, CHG.mat); m.bind(o.skeleton, o.bindMatrix); m.bindMode = o.bindMode; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+    m.frustumCulled = false; m.renderOrder = 6; m.userData.src = o; o.parent.add(m); CHG.list.push(m); }
+  for (const m of CHG.list) { try { pickWarm(m); } catch (e) {} m.visible = false; } }
+function chgTick(dt) { CHG.mat.uniforms.uT.value = clock; const on = Object.keys(PW.on).some(k => k !== 'shield') && !selecting; /* the shield has its own shell */
+  CHG.t = Math.max(0, CHG.t - dt * 2.5); const want = on ? .75 + 1.4 * CHG.t : 0; CHG.k += (want - CHG.k) * Math.min(1, dt * (on ? 8 : 3)); CHG.mat.uniforms.uK.value = CHG.k;
+  if (CHG.k > .01 && model && CHG.root !== model) chgBuild(model);
+  for (const m of CHG.list) m.visible = CHG.k > .01 && m.userData.src.visible;
+  if (INV.el) { const want = selecting ? 'none' : 'flex'; if (INV.el.style.display !== want) INV.el.style.display = want; } }
 const _lootUp = new THREE.Vector3(0, 1, 0);
 function _lootRot(v, a) { return v.applyAxisAngle(Math.abs(v.y) > .9 ? _lootA.set(1, 0, 0) : _lootUp, a); }
 // ---------------------------------------------------------------- THE LOOK OF BULLETS + THE COMBO (build 248, his: "Geometry Wars: when you start getting
@@ -416,7 +482,7 @@ function ammoHud() { const k = AMMO.rifle + ',' + AMMO.rifle_auto + ',' + AMMO.r
     let b = el.querySelector('.ammo'); if (!b) { b = document.createElement('span'); b.className = 'ammo'; b.style.cssText = 'position:absolute;right:2px;bottom:0;font:800 9px/1 system-ui;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none'; el.style.position = 'relative'; el.appendChild(b); }
     b.textContent = AMMO[w]; el.style.opacity = AMMO[w] > 0 ? '' : '.35'; } }
 // ---- rolling + dropping
-function lootPick(src) { const T = LOOT.tables[src] || LOOT.tables.crate; let s = 0; for (const [, w] of T) s += w; let r = Math.random() * s; for (const [k, w] of T) { r -= w; if (r <= 0) return k; } return 'none'; }
+function lootPick(src) { const T = LOOT.tables[src] || LOOT.tables.crate, W = (k, w) => k === 'power' ? w * INV.dropK : w; let s = 0; for (const [k, w] of T) s += W(k, w); let r = Math.random() * s; for (const [k, w] of T) { r -= W(k, w); if (r <= 0) return k; } return 'none'; } /* (inventory) POWER DROPS: the power weight x INV.dropK */
 function lootRoll(p, src = 'crate') { if (!LOOT.on) return; const k = lootPick(src); if (k === 'none') return;
   const at = p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z);
   if (k === 'volts') { const n = src === 'cell' ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) lootDrop('volts', at, null, i / n); }
@@ -448,7 +514,7 @@ function lootTake(D) { const P = player; let txt = '', c = LOOT.col[D.sub || D.t
   else if (D.type === 'ammo') { const g = D.sub, n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g]); AMMO[g] += n; txt = '+' + n + ' ' + AMMO_NAME[g] + ' AMMO'; sfxAmmo(); } /* (build 375) a clip-in click + shimmer */
   else if (D.type === 'weapon') { const g = D.sub; if (g in AMMO) AMMO[g] = Math.min(AMMO_MAX[g], AMMO[g] + AMMO_GIVE[g] * 2); txt = (AMMO_NAME[g] || g.toUpperCase()) + '!'; sfxEquip(g); sfxSet('powerup', .3, 1.15, 1.25); /* (build 375) the gun's own rack + a bright lift */
     if (LOAD.mode === 'two') loadEquip(g, D, !!D.caught); else if (D.caught) { const i = WEAPONS.indexOf(g); if (i >= 0 && !selecting) { HOL.on = false; setWeapon(i); player.swapTo = i; player.swapT = Math.max(player.swapT, SWAP.half * 2 + .01); } } else { const i = WEAPONS.indexOf(g); if (i >= 0 && weapon() !== g && !selecting) swapTo(i); } }
-  else if (D.type === 'power') { pwOn(D.sub); txt = PWD[D.sub].name + '!'; if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); }
+  else if (D.type === 'power') { invAdd(D.sub, D.m.position); txt = '+ ' + PWD[D.sub].name; sfxSet('ping', .4, 1.5, 1.7); sfxSet('ui', .45, 1.3, 1.4); } /* (inventory) STORED on the rail, not applied: a get-chime */
   if (txt) lootToast(txt, c);
   if (D.type !== 'volts') for (let q = 0; q < 12; q++) puff(D.m.position.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(.5, 3.5), rand(-2.5, 2.5)), rand(.2, .45), .08, .01, 0xffffff, c, true, 1, 2.5);
   haptic(D.type === 'volts' ? 4 : 14); ammoShown = ''; }
@@ -470,7 +536,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); pwTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -479,7 +545,7 @@ function lootTick(dt) {
     const wg = D.type === 'weapon' && LOAD.mode === 'two'; /* (build 362) a WORLD GUN: no magnet, no expiry -- press-and-hold / slide (loadTick) */
     if (D.t > .45 && d < LOOT.magnet && !wg) D.pull = true;
     if (D.pull) { const k = 10 + 30 * D.t; _lootA.subVectors(_lootP, m.position).normalize(); D.v.lerp(_lootA.multiplyScalar(Math.max(6, 14 - d * 2)), Math.min(1, k * dt * .3)); m.position.addScaledVector(D.v, dt);
-      if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && D.type === 'weapon') { gunCatch(D); continue; } if (PFL.on && D.type === 'power') { pickFlyDrop(D); continue; } lootTake(D); scene.remove(m); continue; } }
+      if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && D.type === 'weapon') { gunCatch(D); continue; } /* (inventory) a power token is STORED (lootTake -> invAdd), never flown in + applied */ lootTake(D); scene.remove(m); continue; } }
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
       if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
     else { m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
@@ -871,6 +937,12 @@ setTimeout(() => {
     const up = e => { const P = PTM.p; if (!P || e.pointerId !== P.id) return; if (PTM.open) { e.stopImmediatePropagation(); e.preventDefault(); hover(e.clientX, e.clientY); const s = PTM.sel; close(); if (s) pick(s.dataset.k); else sfxSet('ui', .4, .8, .85); } else close(); };
     wb.addEventListener('pointerup', up, true); wb.addEventListener('pointercancel', up, true);
     PTYPE.menu = { open: () => PTM, show: (el) => { PTM.p = { id: -1, x: 0, y: 0, t0: 0, el: el || wb.querySelector('[data-w="pistol"]') }; openMenu(); }, close }; } }
+  if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'POWER RAIL: ' + INV.side.toUpperCase(); lb(); /* (inventory) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); INV.side = INV.side === 'left' ? 'right' : 'left'; try { localStorage.setItem('jax.pwrail', INV.side); } catch (er) {} invRail(); invSide(); lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  if (row) { const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
+    const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 6; r.step = .5; r.value = INV.dropK; r.style.width = '90px'; const lt = () => t.textContent = 'POWER DROPS x' + INV.dropK; lt();
+    for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    r.addEventListener('input', () => { INV.dropK = +r.value; lt(); try { localStorage.setItem('jax.pwdrops', r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
   for (const [lab, key, ls, lo, hi, st] of [['MG FLASH SIZE', 'flashK', 'jax.mgflash', .5, 2.5, .1], ['MG RATE', 'rateK', 'jax.mgrate', .5, 1.6, .05]]) if (row) { /* (mg) the two sliders */
     const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = st; r.value = MG[key]; r.style.width = '90px';
@@ -894,5 +966,5 @@ setTimeout(() => {
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
+  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
