@@ -227,7 +227,8 @@ function update(dt) {
     P.hoverOn = want;
     /* (build 614) the shooting hang's cap (not the held jump's boots, 07b bootTick): eased in at HOVER.grip, never a hard vel = -fall */
     if (want && !holdJ && !P.jetHov && P.vel.y < 0) P.vel.y += (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-8 * dt)); /* (build 616) the SHOOTING hang: her gravity eased out (07b bootTick, P.bgm) and her fall drawn to -HOVER.fall -- a rise is never cut; on release gravity eases back in */
-    if (want && airNadeHang() && !P.jetHov && P.vel.y > 0) P.vel.y *= Math.exp(-7 * dt); /* (build 730) the held AIR BOMB after a double jump kept RISING (gravity eased out, the rise never cut, 3.4 -> 10 m): its upward speed now bleeds off so she settles into the hang */
+    if (want && airNadeHang() && !P.jetHov && P.vel.y > 0) P.vel.y *= Math.exp(-7 * dt);
+    else if (want && !holdJ && !P.jetHov && !JET.on && P.vel.y > 0) P.vel.y *= Math.exp(-4.5 * dt); /* (build 773) the SHOOTING hang only HOLDS her: with her gravity eased out a jump's rise never ended -- anything that kept the hang on (771: the MG's pinned fireCd) floated her up at +6 m/s for good. Her upward speed now bleeds off (half-life ~.15 s): a jump while shooting still lifts a little, then she hangs */ /* (build 730) the held AIR BOMB after a double jump kept RISING (gravity eased out, the rise never cut, 3.4 -> 10 m): its upward speed now bleeds off so she settles into the hang */
     P.hoverHoldT = 0; bootTick(P, holdJ, want, dt); hovDbg(P, holdRaw, holdJ, want, dt); } /* (build 614) the held jump's boots: lift, LEVEL hold, sink, die-out -- all eased (07b bootTick) */
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
