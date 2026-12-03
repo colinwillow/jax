@@ -716,25 +716,31 @@ function tqGrad() { if (TQ.grad) return TQ.grad; const c = document.createElemen
 // HIS MOON BACKDROP (build 652, images/title_bg_moon.webp, 941 x 1672 portrait: the pink moon top right, a skull-circle landing pad as the floor at TQM.padY
 // down the art). Drawn into a canvas at the SCREEN's aspect: portrait = cover (cropped at the sides); landscape = the whole picture kept (moon AND pad) as
 // a tall panel behind the hero (her x: SELW.x), the rest of the screen the same art stretched + darkened + blurred. The hero's feet go on the pad (tqFeet).
-const TQM = { src: './images/title_bg_moon.webp?v=' + BUILD, padY: .733, img: null, tex: null, asp: 0 };
-function tqMoon() { if (!TQM.img) { TQM.img = new Image(); TQM.img.src = TQM.src; } const im = TQM.img; if (!im.complete || !im.naturalWidth) return null;
-  const W = innerWidth, H = innerHeight, a = W / H; if (TQM.tex && Math.abs(a - TQM.asp) < 1e-3 && TQM.dimAt === TQ.dim) return TQM.tex; TQM.asp = a; TQM.dimAt = TQ.dim;
-  const ch = Math.min(2048, Math.max(1024, im.naturalHeight)), cw = Math.round(ch * a), cv = TQM.cv || (TQM.cv = document.createElement('canvas')); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
-  const ia = im.naturalWidth / im.naturalHeight;
-  if (a <= ia) { const dw = ch * ia; g.drawImage(im, (cw - dw) / 2, 0, dw, ch); } // portrait: cover (image height = screen height)
-  else { g.filter = 'blur(24px) brightness(.55)'; g.drawImage(im, -cw * .05, -ch * .05, cw * 1.1, ch * 1.1); g.filter = 'none'; // the side fill
-    const dw = ch * ia, cx = (.5 + SELW.x * .5) * cw; g.drawImage(im, Math.max(0, Math.min(cw - dw, cx - dw / 2)), 0, dw, ch); } // landscape: the whole picture, centred on her
-  // (build 654, his: 'dimming the background ... and adding like a lighting effect'): TITLE DIM -- the art dimmed, and a soft pool of light on the pad round
-  // the hero (her feet at TQM.padY, at her x), so she reads first and the backdrop sits behind her
-  if (TQ.dim === 'ON') { const hx = a <= ia ? cw / 2 : (.5 + SELW.x * .5) * cw, hy = TQM.padY * ch, r = Math.max(cw, ch) * .55;
+// (build 656) HIS WIDE ART too (images/title_bg_moon_wide.webp, 1672 x 941: the pad + skull circle bottom centre, the moon upper right of centre): the art whose
+// aspect is nearer the screen's is drawn, COVER-fit (no more tall panel + blurred sides). Each art knows its skull circle's centre (padX / padY, measured);
+// after the crop that becomes the hero's feet on screen (TQM.feet: y down, x across) -- 10's title camera puts her there
+const TQM = { arts: { tall: { src: './images/title_bg_moon.webp?v=' + BUILD, padX: .51, padY: .733 }, wide: { src: './images/title_bg_moon_wide.webp?v=' + BUILD, padX: .505, padY: .845 } }, tex: null, asp: 0, feet: null };
+function tqMoon() { const W = innerWidth, H = innerHeight, a = W / H, key = a > 1 ? 'wide' : 'tall', A = TQM.arts[key];
+  if (!A.img) { A.img = new Image(); A.img.src = A.src; } const im = A.img; if (!im.complete || !im.naturalWidth) return null;
+  if (TQM.tex && Math.abs(a - TQM.asp) < 1e-3 && TQM.dimAt === TQ.dim && TQM.key === key) return TQM.tex; TQM.asp = a; TQM.dimAt = TQ.dim; TQM.key = key;
+  const ch = Math.min(2048, Math.max(1024, Math.round(im.naturalHeight * Math.max(1, a / (im.naturalWidth / im.naturalHeight))))), cw = Math.round(ch * a), cv = TQM.cv || (TQM.cv = document.createElement('canvas')); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
+  const ia = im.naturalWidth / im.naturalHeight; let dw, dh, ox, oy;
+  if (a <= ia) { dh = ch; dw = ch * ia; ox = (cw - dw) / 2; oy = 0; } // the screen narrower than the art: full height, the sides trimmed
+  else { dw = cw; dh = cw / ia; ox = 0; oy = Math.min(0, Math.max(ch - dh, ch * .9 - A.padY * dh)); } // wider: full width, trimmed top / bottom -- the pad kept no lower than 90 % (an iPhone's 2.16:1 can't hold all of the moon AND the pad)
+  g.drawImage(im, ox, oy, dw, dh);
+  const hx = ox + A.padX * dw, hy = oy + A.padY * dh; TQM.feet = [hy / ch, hx / cw];
+  // (build 654, his: 'dimming the background ... and adding like a lighting effect'): TITLE DIM -- the art dimmed, a soft pink light behind the hero, a cyan pool
+  // on the pad at her feet and a vignette, so she reads first
+  if (TQ.dim === 'ON') { const r = Math.max(cw, ch) * .55;
     g.fillStyle = 'rgba(6,2,16,.42)'; g.fillRect(0, 0, cw, ch);
     const gl = g.createRadialGradient(hx, hy - ch * .16, 0, hx, hy - ch * .16, r); gl.addColorStop(0, 'rgba(255,150,230,.20)'); gl.addColorStop(.45, 'rgba(255,120,220,.07)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
     g.globalCompositeOperation = 'lighter'; g.fillStyle = gl; g.fillRect(0, 0, cw, ch);
-    const pool = g.createRadialGradient(hx, hy, 0, hx, hy, cw * .38); pool.addColorStop(0, 'rgba(120,240,255,.22)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
+    const pool = g.createRadialGradient(hx, hy, 0, hx, hy, Math.min(cw, ch * 1.2) * .38); pool.addColorStop(0, 'rgba(120,240,255,.22)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
     g.setTransform(1, 0, 0, .28, 0, hy * (1 - .28)); g.fillStyle = pool; g.fillRect(0, 0, cw, ch / .28); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
     const vg = g.createRadialGradient(hx, ch * .5, Math.min(cw, ch) * .35, hx, ch * .5, Math.max(cw, ch) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ch); }
   if (!TQM.tex) { TQM.tex = new THREE.CanvasTexture(cv); TQM.tex.colorSpace = THREE.SRGBColorSpace; } TQM.tex.image = cv; TQM.tex.needsUpdate = true; return TQM.tex; }
-function tqFeet() { return selecting && TQ.bg === 'MOON' ? [TQM.padY, TQM.padY] : null; } // (10's title camera) her feet on his pad
+function tqFeet() { return selecting && TQ.bg === 'MOON' && TQM.feet ? [TQM.feet[0], TQM.feet[0]] : null; } // (10's title camera) her feet on his pad (y down the screen)
+function tqX() { return selecting && TQ.bg === 'MOON' && TQM.feet && innerWidth > innerHeight ? TQM.feet[1] * 2 - 1 : null; } // (10, wide) her place across the screen (ndc): the pad's
 // the title's frame: replaces 10's `updateStage + lookRender(stage)` while selecting
 function titleRender(dt) {
   updateStage(dt);

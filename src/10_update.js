@@ -516,7 +516,7 @@ function update(dt) {
     // SELW.camH above her floor (her hips / waist), the view pitched SELW.camP deg UP -- never down -- and the picture slid (a lens shift, setViewOffset:
     // it moves the frame, not the angle) so her feet sit SELW.feet[portrait|wide] down the screen. Both dialled on the phone: perf panel TITLE CAM.
     camera.position.set(cx, sy + SELW.camH, back);
-    const tx = portraitS ? 0 : cx + back * Math.tan(Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))); // wide: she sits at SELW.x across
+    const tx = portraitS ? 0 : cx + back * Math.tan(Math.atan2(-cx, back) + Math.atan(-((typeof tqX === 'function' && tqX()) ?? SELW.x) * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))); // wide: she sits at SELW.x across
     const dd = Math.hypot(tx - cx, back); camera.clearViewOffset(); camera.lookAt(tx, camera.position.y + dd * Math.tan(SELW.camP * Math.PI / 180), 0); camera.updateMatrixWorld();
     { const v = selRoot.getWorldPosition(_v).project(camera), FT = (typeof tqFeet === 'function' && tqFeet()) || SELW.feet, want = 1 - 2 * (portraitS ? FT[0] : FT[1]), W = innerWidth, H = innerHeight;
       if (isFinite(v.y)) camera.setViewOffset(W, H, 0, Math.round((want - v.y) / 2 * H), W, H); /* a window lower in the picture = she rides up */ }
