@@ -415,7 +415,11 @@ const HITU = { uHitK: { value: 0 }, uHitP: { value: new THREE.Vector3(0, -999, 0
 // her own albedo, HLUM.lum, brighter at night) + a soft FRESNEL RIM in the hero's accent (HLUM.acc), both far below her spot-glow keys (k ~2.5 over a 2.5
 // bloom threshold). And a GROUND GLOW: an additive painted pool of her accent on whatever is under her, fading with height, brighter at night (a decal, not a
 // light: the light count never changes). Perf LOOK: HERO LUMINOSITY / HERO RIM / HERO GROUND GLOW (remembered).
-const HLUM = { lum: .4, rim: .5, ground: .7, def: '#ff5ac8', acc: { cyber: '#ff3ab0', cyber2: '#36f4ff', cyber3: '#36f4ff', cyber4: '#c070ff', peaches: '#ff9a6a', robot: '#36f4ff', roach: '#7dff3a', jax: '#36f4ff', gillie: '#7dff3a' } };
+/* (his, 734: "a weird artifact on some materials from my character glow light... a plane conflict" -- striped bands on the road round her) the ground
+   glow sat at floor + .04, and on a street the floor under her is the ground (0) while the road surface is at GRID.y = .04: the glow was COPLANAR with
+   the road and z-fought it (additive, depth-tested: alternating lit / unlit scanlines). It now sits HLUM.lift = .06 above the floor and is drawn with a
+   polygon offset toward the camera, so it wins against whatever surface it lies on. */
+const HLUM = { lift: .06, lum: .4, rim: .5, ground: .7, def: '#ff5ac8', acc: { cyber: '#ff3ab0', cyber2: '#36f4ff', cyber3: '#36f4ff', cyber4: '#c070ff', peaches: '#ff9a6a', robot: '#36f4ff', roach: '#7dff3a', jax: '#36f4ff', gillie: '#7dff3a' } };
 try { const o = JSON.parse(localStorage.getItem('jax.hlum') || 'null'); if (o) for (const k of ['lum', 'rim', 'ground']) if (o[k] != null) HLUM[k] = +o[k]; } catch (e) {}
 const HLU = { uHLum: { get value() { return HLUM.lum * .45 * (.6 + .7 * (TIME.f || 0)); } }, uHLRimK: { get value() { return HLUM.rim * (.35 + .65 * (TIME.f || 0)); } }, uHLRim: { value: new THREE.Color(HLUM.def) } };
 function hitPatch(m) { if (!m || m.userData.hitP) return; m.userData.hitP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
@@ -1295,7 +1299,7 @@ function updateMechShots(dt) { const P = player;
 }
 
 // HERO GROUND GLOW (HLUM.ground): a soft additive pool of her accent under her, painted falloff (a ragged, uneven edge), fading as she rises
-const HLGROUND = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(HLUM.def) }, uK: { value: 0 }, uT: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+const HLGROUND = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(HLUM.def) }, uK: { value: 0 }, uT: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform vec3 uC; uniform float uK; uniform float uT; varying vec2 vU; void main() { vec2 q = vU - .5; float r = length(q) * 2., a = atan(q.y, q.x);
       float edge = .78 + .12 * sin(a * 5. + uT * .7) + .08 * sin(a * 11. - uT * 1.1); float f = 1. - smoothstep(0., edge, r); f = f * f * (.85 + .15 * sin(r * 14. - uT * 2.));
@@ -1304,7 +1308,7 @@ const HLGROUND = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 
 function hlumTick() { const P = player, acc = HLUM.acc[charId] || HLUM.def; if (HLU.uHLRim.value._id !== acc) { HLU.uHLRim.value.set(acc); HLU.uHLRim.value._id = acc; HLGROUND.material.uniforms.uC.value.set(acc); }
   const on = HLUM.ground > 0 && !selecting && !P.kd && (typeof GF === 'undefined' || GF.kind === 'flat'); HLGROUND.visible = on; if (!on) return;
   const top = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), h = P.pos.y - top, U = HLGROUND.material.uniforms; U.uT.value = clock;
-  HLGROUND.position.set(P.pos.x, top + .04, P.pos.z); U.uK.value = HLUM.ground * .55 * clamp(1 - h / 5, 0, 1) * (.4 + .6 * (TIME.f || 0)); HLGROUND.scale.setScalar(1 + Math.min(h, 4) * .12); }
+  HLGROUND.position.set(P.pos.x, top + HLUM.lift, P.pos.z); U.uK.value = HLUM.ground * .55 * clamp(1 - h / 5, 0, 1) * (.4 + .6 * (TIME.f || 0)); HLGROUND.scale.setScalar(1 + Math.min(h, 4) * .12); }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   for (const [n, k, hi] of [['HERO LUMINOSITY %', 'lum', 1.5], ['HERO RIM %', 'rim', 1.5], ['HERO GROUND GLOW %', 'ground', 1.5]]) {
     const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
