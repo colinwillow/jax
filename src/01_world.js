@@ -168,7 +168,20 @@ const SL = buildSlice(); scene.add(SL.group);
 for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, x = HUB.x + Math.cos(a) * HUB.pads, z = HUB.z + Math.sin(a) * HUB.pads, g = kitBuild('pad');
   g.position.set(x, 0, z); g.rotation.y = -a; (SL.hubPads || (SL.hubPads = [])).push(g); g.traverse(c => { if (c.isMesh) c.castShadow = c.receiveShadow = true; }); scene.add(g);
   SL.pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: .22 }); STATIC.push({ min: new THREE.Vector3(x - .5, 0, z - .5), max: new THREE.Vector3(x + .5, .22, z + .5), m: null }); }
-{ const T = SL.tick; SL.tick = (t, dt) => { T(t, dt); for (const g of SL.hubPads) kitTick(g, t, dt); }; }
+{ const T = SL.tick; SL.tick = (t, dt) => { T(t, dt); for (const g of SL.hubPads) kitTick(g, t, dt); padInst(); }; }
+/* (optimization pass) THE HUB PADS DRAWN AS INSTANCES: 8 jump pads x 6 meshes (base, 2 bars, plate, 2 chevrons) were ~44 draws from the spawn view. Every
+   pad is the same kit piece and its chevrons pulse off the shared clock, so each PART is one InstancedMesh over all the pads (5-6 draws for the lot). The
+   pads keep their groups (ticked, hidden by HUBDEP, their colliders) -- only their own meshes stop drawing; a hidden pad leaves the instance list. */
+const PADI = { ms: null, parts: null, _m: new THREE.Matrix4() };
+function padInst() { const L = SL.hubPads; if (!L || !L.length) return;
+  if (!PADI.ms) { PADI.parts = L.map(g => { const a = []; g.traverse(c => { if (c.isMesh) a.push(c); }); return a; }); const n0 = PADI.parts[0].length;
+    if (PADI.parts.some(a => a.length !== n0 || a.some(c => !L.includes(c.parent)))) { PADI.ms = []; return; }   /* (parts must sit straight in the pad's group) */
+    PADI.ms = PADI.parts[0].map(c => { const m = new THREE.InstancedMesh(c.geometry, c.material, L.length); m.castShadow = c.castShadow; m.receiveShadow = c.receiveShadow; m.count = 0; scene.add(m); return m; });
+    for (const a of PADI.parts) for (const c of a) c.visible = false; PADI.bs = false; }
+  if (!PADI.ms.length) return; let n = 0;
+  for (let i = 0; i < L.length; i++) { const g = L[i]; if (!g.visible || !g.parent) continue; g.updateMatrixWorld();
+    const a = PADI.parts[i]; for (let j = 0; j < a.length; j++) { const c = a[j]; c.updateMatrix(); PADI._m.multiplyMatrices(g.matrixWorld, c.matrix); PADI.ms[j].setMatrixAt(n, PADI._m); } n++; }
+  for (const m of PADI.ms) { m.count = n; m.instanceMatrix.needsUpdate = true; if (!PADI.bs && n) { m.computeBoundingSphere(); m.boundingSphere.radius += 1; } } PADI.bs = PADI.bs || n > 0; }
 // TOWER ROOF PROPS (build 88, his modular sheet): a satellite dish and an antenna mast with a blinking magenta tip on the tower's deck (y 8).
 // Static set dressing (not cells yet). Lights would recompile every shader: the tip is an unlit HDR mesh that blinks by colour only.
 const ROOFP = { tip: null };
