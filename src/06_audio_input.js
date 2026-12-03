@@ -64,7 +64,7 @@ function sndGet(n) {
 }
 // play one of a set (never the same one twice running), a little pitch variety; false if none is decoded yet
 const SLAST = {};
-function sfxSet(set, vol, r0 = .94, r1 = 1.06) {
+function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE) return null; /* (pistol types, 05g) */
   if (!AC) return false; const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
   const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
@@ -92,7 +92,7 @@ function sfxBeep(f, vol) { if (!AC) return; const buf = sndGet(SNDS.beep[0]); if
 // at once, and one per material per BHSND.gap s. Metal rings a RICOCHET now and then.
 const BHSND = { far: 45, cap: 4, gap: .045, rico: .22, live: 0, last: {},
   set: { rock: ['bh_stone', .75, .9, 1.12], metal: ['bh_metal', .6, .9, 1.15], wood: ['bh_wood', .7, .9, 1.12], glass: ['imp_glass', .45, .95, 1.2], ground: ['bh_dirt', .6, .9, 1.12] } };
-function sfxBullet(mat, d) { if (!AC) return; const S = BHSND.set[mat] || BHSND.set.rock, k = clamp(1 - d / BHSND.far, 0, 1), v = S[1] * (.15 + .85 * k * k); if (k <= 0) return;
+function sfxBullet(mat, d) { if (!AC || IMPMUTE) return; const S = BHSND.set[mat] || BHSND.set.rock, k = clamp(1 - d / BHSND.far, 0, 1), v = S[1] * (.15 + .85 * k * k); if (k <= 0) return;
   const now = AC.currentTime; if (BHSND.live >= BHSND.cap || now - (BHSND.last[mat] || -1) < BHSND.gap) return; BHSND.last[mat] = now;
   const play = (set, vol, r0, r1) => { const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i; const buf = sndGet(L[i]); if (!buf) return;
     const g = AC.createGain(); g.gain.value = vol * rand(.8, 1); g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(g);

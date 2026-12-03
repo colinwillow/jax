@@ -1518,7 +1518,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
   if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
-  netShot(from, dir, GN); /* ONLINE (11_net): the others see this shot (visual only) */
+  netShot(from, dir, GN, ptk); /* ONLINE (11_net): the others see this shot (visual only); (pistol types) + its type */
 }
 const _mc = new THREE.Color(), _hsl = {};
 // THE SURFACE TAG (build 334, his: "tag different materials -- wood, metal, concrete / stone"): what a block is MADE OF -- one tag the bullets (impactFx ->
@@ -1571,7 +1571,7 @@ function updateBullets(dt) { streakTick(dt);
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); hit = bulletHit(U.m.position, dir, U.dmg); }
-    if (hit) { U.m.position.sub(_step); impactFx(U.m.position, dir, hit); if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
+    if (hit) { U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit || U.age > (U.life || PISTOL.life)) { scene.remove(U.m); bullets.splice(i, 1); }
   }
 }

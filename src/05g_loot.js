@@ -218,6 +218,7 @@ KL.warp = new THREE.Vector4(.5, .5, 0, 0);
 // RAY (a wavy retro ray + rings, short range). Hitscan types zero the spawned bullet and trace the line through bulletHit themselves. All FX pooled
 // (PTYPE.pool beams, the shared ring pool). Sounds: sfxGun(type, 'fire' | 'hit') when the sound worker's sets exist, else today's gunshot.
 // Perf panel: PISTOL TYPE. Debug: JAX.loot.PTYPE.
+var IMPMUTE = 0; /* (pistol types) while set, impactFx's surface sounds are silent (06 sfxSet / sfxBullet): the type's sfxGun 'hit' plays instead */
 const PTYPE = { k: 'classic', keys: ['classic', 'plasma', 'laser', 'rail', 'ray'], pool: [],
   D: { classic: null,
     plasma: { cd: .2, dmg: 1.4, speed: .55, col: 0xff3ad0, core: 0xffd0f4 },
@@ -235,16 +236,20 @@ try { const v = localStorage.getItem('jax.ptype'); if (PTYPE.keys.includes(v)) P
   PTYPE.boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(PTYPE.D.plasma.core).multiplyScalar(2.4), toneMapped: false }); PTYPE.boltTr = blAdd(PTYPE.D.plasma.col, 2, .75); }
 function ptBeam(kind, a, b, w, col, T, k = 1, roll = 0) { const S = PTYPE.pool.find(s => !s.m.visible && (kind === 'beam' ? s.kind === 'mesh' : s.g === kind)); if (!S) return null;
   const L = a.distanceTo(b); S.m.position.copy(a); S.m.lookAt(b); S.m.rotateZ(roll); S.m.scale.set(w, w, Math.max(.01, L)); S.m.material.color.set(col).multiplyScalar(2.2 * k); S.m.material.opacity = 1; S.m.visible = true; S.t = 0; S.T = T; S.k = k; return S; }
-function ptypeTick(dt) { for (const S of PTYPE.pool) { if (!S.m.visible) continue; S.t += dt; const u = S.t / S.T; if (u >= 1) { S.m.visible = false; continue; } S.m.material.opacity = Math.pow(1 - u, S.g === 'helix' ? 1.4 : .8);
+function ptypeTick(dt) { /* (2) the RAIL CHARGE: a wind-up while the trigger is held on the rail pistol; the shot ends it (sfxGun's fire stops it), a let-go cancels it */
+  { const want = PTYPE.k === 'rail' && typeof sfxGun === 'function' && input.firing && !selecting && (weapon() === 'pistol' || weapon() === 'dual');
+    if (want && !PTYPE.ch) { try { PTYPE.ch = sfxGun('rail', 'charge', { dur: Math.max(.2, player.fireCd > 0 ? player.fireCd : PTYPE.D.rail.cd) }) || { stop() {} }; } catch (e) { PTYPE.ch = { stop() {} }; } }
+    else if (!want && PTYPE.ch) { try { PTYPE.ch.stop(); sfxGun('rail', 'cancel'); } catch (e) {} PTYPE.ch = null; } } for (const S of PTYPE.pool) { if (!S.m.visible) continue; S.t += dt; const u = S.t / S.T; if (u >= 1) { S.m.visible = false; continue; } S.m.material.opacity = Math.pow(1 - u, S.g === 'helix' ? 1.4 : .8);
     if (S.g === 'helix') { S.m.scale.x *= 1 + dt * 1.6; S.m.scale.y = S.m.scale.x; S.m.rotateZ(dt * 3); } else if (S.g === 'wave') S.m.rotateZ(dt * 25); }
   for (const U of bullets) if (U.pt === 'plasma' && U.m.visible) { U.age2 = (U.age2 || 0) + dt; U.m.rotation.z += dt * 18; const s = 1 + .18 * Math.sin(U.age2 * 40); U.m.scale.x = U.m.scale.y = U.bs * s; } }
 function ptSnd(k, what, p = null, h = null) { if (typeof sfxGun === 'function') { try { sfxGun(k, what, p ? { d: p.distanceTo(player.pos), mat: typeof h === 'string' ? h.replace(/^block_/, '') : undefined } : undefined); return true; } catch (e) {} } return false; }
 // a hitscan line: steps through bulletHit, impact FX at each hit; pierce = enemies / blocks it passes through before it stops
 function ptTrace(from, dir, R, dmg, pierce, onHit) { const p = from.clone(), st = dir.clone().multiplyScalar(.2); let n = Math.ceil(R / .2), left = pierce;
-  for (let s = 0; s < n; s++) { p.add(st); const h = bulletHit(p, dir, dmg); if (!h) continue; impactFx(p.clone(), dir, h); onHit(p.clone(), h);
+  for (let s = 0; s < n; s++) { p.add(st); const h = bulletHit(p, dir, dmg); if (!h) continue; IMPMUTE = typeof sfxGun === 'function' ? 1 : 0; try { impactFx(p.clone(), dir, h); } finally { IMPMUTE = 0; } onHit(p.clone(), h);
     if (left > 0 && h !== 'ground' && h !== 'stone') { left--; p.addScaledVector(dir, .8); s += 4; continue; } return p; }
   return p; }
 function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D || (GN !== GUNS.pistol && GN !== GUNS.dual)) return false;
+  if (k === 'rail' && PTYPE.ch) PTYPE.ch = null; /* the fire sound stops the charge; the next hold winds a new one */
   U.pt = k; player.fireCd = D.cd * (GN === GUNS.dual ? .75 : 1) * (PW.on.rapid ? PW.rapidK : 1); const dmg = D.dmg * (PW.on.power ? PW.dmgK : 1);
   if (k === 'plasma') { U.v.multiplyScalar(D.speed); U.dmg = dmg; U.life = (U.life || PISTOL.life) / D.speed * .9; U.m.geometry = PTYPE.geo.bolt; U.m.material = PTYPE.boltMat; U.bs = .045; U.m.scale.set(U.bs, U.bs, .2);
     for (const c of [...U.m.children]) U.m.remove(c); const t = new THREE.Mesh(BLOOK.trail, PTYPE.boltTr); t.scale.set(.035 / (.06 * U.bs), .035 / (.06 * U.bs), 2.6); U.m.add(t); return true; } /* a ~3.5 cm x 0.5 m wake, in the bolt's own (tiny) scale */

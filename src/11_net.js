@@ -91,8 +91,8 @@ function netSendPose() { if (!model) return;
     a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], ...netShieldOut(), P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
   NET.kicks.length = 0; }
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
-function netShot(from, dir, GN) { mapPing(from, from.distanceTo(player.pos) < 2.5 ? MAP.col.me : MAP.col.ping); if (!NET.on || NET.myId == null || NET.replay) return; let g = 'pistol'; for (const k in GUNS) if (GUNS[k] === GN) g = k;
-  netEv('sh', { a: [r4(from.x), r4(from.y), r4(from.z)], d: [r4(dir.x), r4(dir.y), r4(dir.z)], g }); }
+function netShot(from, dir, GN, t = null) { mapPing(from, from.distanceTo(player.pos) < 2.5 ? MAP.col.me : MAP.col.ping); if (!NET.on || NET.myId == null || NET.replay) return; let g = 'pistol'; for (const k in GUNS) if (GUNS[k] === GN) g = k;
+  const ev = { a: [r4(from.x), r4(from.y), r4(from.z)], d: [r4(dir.x), r4(dir.y), r4(dir.z)], g }; if (t && t !== 'classic') ev.t = t; netEv('sh', ev); }
 // (build 617) THE SLIDE TUNNEL online: the cells a slide broke (i, j, k triplets), sent as one event per frame of breaking; the others break the same cells
 // (debris, the collapse of what they held up) -- no damage, no loot roll
 function netTunnel(L) { if (!NET.on || NET.myId == null || NET.replay) return; netEv('tn', { c: L.slice(0, 300) }); }
@@ -110,7 +110,7 @@ const NGB = [];
 function netGhostShot(P, m) { const GN = GUNS[m.g] || GUNS.pistol, a = new THREE.Vector3(...m.a), d = new THREE.Vector3(...m.d).normalize();
   const b = new THREE.Mesh(bulGeo, netTracerMat(P.pw)); b.position.copy(a); b.lookAt(a.clone().add(d)); scene.add(b); NGB.push({ m: b, o: a.clone(), v: d.clone().multiplyScalar(GN.speed), age: 0 });
   puff(a, d.clone().multiplyScalar(2), .08, .22, .05, 0xfff0c0, 0xffa040, true); puff(a, d.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5);
-  const dist = a.distanceTo(player.pos), v = clamp(1 - dist / 45, 0, 1); if (v > .05) { if (GN === GUNS.pistol && dist < 20) sfxPistol(); else sfxSet(GN.snd, GN.vol * v, .96, 1.05); } }
+  const dist = a.distanceTo(player.pos), v = clamp(1 - dist / 45, 0, 1); if (v > .05) { if (m.t && typeof sfxGun === 'function') sfxGun(m.t, 'fire', { d: dist }); else if (GN === GUNS.pistol && dist < 20) sfxPistol(); else sfxSet(GN.snd, GN.vol * v, .96, 1.05); } } /* (pistol types) the shooter's type */
 function netGhostTick(dt) { for (let i = NGB.length - 1; i >= 0; i--) { const U = NGB[i]; U.age += dt; const n = Math.ceil(U.v.length() * dt / .25); _nV.copy(U.v).multiplyScalar(dt / n); let hit = false;
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_nV); if (solidAt(U.m.position)) hit = true; }
     if (hit) { U.m.position.sub(_nV); NET.noWarp = 1; try { impactFx(U.m.position.clone(), _nV2.copy(U.v).normalize(), 'stone'); } finally { NET.noWarp = 0; } if (U.age < .06) streak(U.o, U.m.position); }
