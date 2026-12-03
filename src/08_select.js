@@ -605,7 +605,7 @@ FPSC.el.id = 'fpschip'; document.body.appendChild(FPSC.el);
 try { FPSC.mini = localStorage.getItem('jax.fpsmini') === '1'; } catch (e) { FPSC.mini = false; }
 FPSC.el.style.pointerEvents = 'auto'; FPSC.el.style.cursor = 'pointer';
 FPSC.el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FPSC.mini = !FPSC.mini; try { localStorage.setItem('jax.fpsmini', FPSC.mini ? '1' : '0'); } catch (er) {} if (FPSC.last) fpsChip(...FPSC.last); });
-function fpsChip(fps, worst, more) { FPSC.last = [fps, worst, more]; if (FPSC.on && !selecting && FPSC.mini) { FPSC.el.style.display = 'block'; { const h = document.getElementById('hud'), r = h && h.getBoundingClientRect(); if (r && r.height) FPSC.el.style.top = Math.round(r.bottom + 6) + 'px'; } FPSC.el.textContent = fps + ''; FPSC.el.style.borderRadius = '999px'; FPSC.el.style.padding = '3px 8px'; return; } FPSC.el.style.borderRadius = ''; FPSC.el.style.padding = ''; const show = FPSC.on && !selecting; { const h = document.getElementById('hud'), r = h && h.getBoundingClientRect(); if (r && r.height) FPSC.el.style.top = Math.round(r.bottom + 6) + 'px'; } FPSC.el.style.display = show ? 'block' : 'none'; if (show) { FPSC.el.textContent = fps + ' FPS · ' + Math.round(worst) + ' ms' + (more ? '\n' + more : ''); FPSC.el.style.whiteSpace = 'pre'; } }
+function fpsChip(fps, worst, more) { FPSC.last = [fps, worst, more]; if (FPSC.on && !selecting && (FPSC.mini || (typeof HUDC !== 'undefined' && HUDC.on))) { FPSC.el.style.display = 'block'; { const h = document.getElementById('hud'), r = h && h.getBoundingClientRect(); if (r && r.height) FPSC.el.style.top = Math.round(r.bottom + 6) + 'px'; } FPSC.el.textContent = fps + ''; FPSC.el.style.borderRadius = '999px'; FPSC.el.style.padding = '3px 8px'; return; } FPSC.el.style.borderRadius = ''; FPSC.el.style.padding = ''; const show = FPSC.on && !selecting; { const h = document.getElementById('hud'), r = h && h.getBoundingClientRect(); if (r && r.height) FPSC.el.style.top = Math.round(r.bottom + 6) + 'px'; } FPSC.el.style.display = show ? 'block' : 'none'; if (show) { FPSC.el.textContent = fps + ' FPS · ' + Math.round(worst) + ' ms' + (more ? '\n' + more : ''); FPSC.el.style.whiteSpace = 'pre'; } }
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'FPS ON HUD ' + (FPSC.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FPSC.on = !FPSC.on; try { localStorage.setItem('jax.fpschip', FPSC.on ? '1' : '0'); } catch (er) {} lbl(); if (!FPSC.on) FPSC.el.style.display = 'none'; });
   perfRow('PERFORMANCE', b); }
@@ -784,3 +784,19 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
    rotate) shrinks them after, so on his phone they sat ~40 px left. The menu row (no animation) stayed centred. Restart both animations on every change */
 function titleAnimRestart() { for (const id of ['logo', 'selplay']) { const e = document.getElementById(id); if (!e) continue; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } }
 addEventListener('resize', () => setTimeout(titleAnimRestart, 60));
+
+// ---------------------------------------------------------------- CLEAN HUD (build 703, his: recording footage -- "in my other game one button collapsed all the debug stuff
+// into one small pill"): perf panel HUD: FULL / CLEAN (jax.hudclean). CLEAN hides the BUILD badge and the MENU / REBUILD buttons in play (body.hudclean), keeps the
+// FPS readout to its single number, and leaves ONE small pill in BUILD's corner (#hudpill) -- a tap = the full HUD back. The gameplay HUD stays.
+// HOOK for his menu art later: #hudpill is a plain element; put an <img> in it (or style #hudpill.art) and it stays the way back.
+var HUDC = { on: (() => { try { return localStorage.getItem('jax.hudclean') === '1'; } catch (e) { return false; } })(), pill: null };
+function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclean', on ? '1' : '0'); } catch (e) {} document.body.classList.toggle('hudclean', on); if (HUDC.btn) HUDC.btn.textContent = 'HUD: ' + (on ? 'CLEAN' : 'FULL'); if (FPSC.last) fpsChip(...FPSC.last); }
+{ const p = HUDC.pill = document.createElement('div'); p.id = 'hudpill'; p.setAttribute('aria-label', 'show the full HUD'); document.body.appendChild(p);
+  p.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hudCleanSet(false); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} });
+  const st = document.createElement('style'); st.textContent = `body.hudclean:not(.selecting) #build, body.hudclean:not(.selecting) #hud { visibility: hidden !important; pointer-events: none !important; }
+    #hudpill { position: fixed; left: calc(env(safe-area-inset-left) + 10px); top: var(--below, calc(env(safe-area-inset-top) + 8px)); width: 18px; height: 18px; border-radius: 9px; z-index: 30;
+      display: none; background: rgba(12,6,30,.5); border: 1.5px solid rgba(54,244,255,.7); box-shadow: 0 0 6px rgba(54,244,255,.45); pointer-events: auto; touch-action: none; }
+    #hudpill::after { content: ''; position: absolute; inset: -12px; } /* a finger-sized hit area round the small dot */
+    body.hudclean:not(.selecting) #hudpill { display: block; }`; document.head.appendChild(st);
+  const b = HUDC.btn = document.createElement('button'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hudCleanSet(!HUDC.on); }); perfRow('DEBUG', b);
+  hudCleanSet(HUDC.on); }
