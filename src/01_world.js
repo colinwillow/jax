@@ -136,6 +136,10 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
   fb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GU.uGFx.value = GU.uGFx.value ? 0 : 1; fl(); }); row.appendChild(fb); }, 0);
 function gvarSet(on) { GVAR.on = on; GU.uGV.value = on ? 1 : 0; try { localStorage.setItem('jax.gvar', on ? '1' : '0'); } catch (e) {} if (gvarSet.lbl) gvarSet.lbl(); if (typeof gscatSync === 'function') gscatSync(); }
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+/* (his, 737: "this big light spot... making it render rough and flat" -- a flat lighter rectangle on the road, straight edges across the curve) the hub
+   avenues lie 2 cm above this ground plane: at street distances a phone's depth buffer can't hold them apart and the plain ground showed THROUGH the
+   road in triangle-shaped patches. The ground is now drawn pushed back in depth (polygon offset), so anything lying on it -- roads, decals, pads -- wins */
+for (const m of [].concat(ground.material)) { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; }
 
 const STATIC = []; // unbreakable boxes {min, max}
 const concreteTex = canvasTex(256, 256, (g, w, h) => {
@@ -400,6 +404,9 @@ function streetGeo(S, acc) {
     const gl = new THREE.PlaneGeometry(3.2, 3.2); gl.rotateX(-Math.PI / 2); acc.glow.push(m4(gl, 0, SW.h + .012, 1.1)); }
   return acc; }
 function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [];
+  /* ...and the street's own layers: the road stays as it is, every layer drawn ON it (sidewalk, lane lines, the neon lane glow, decals) is pulled toward
+     the camera in depth -- they sat .6-1.2 cm above it, close enough to fight on a phone */
+  if (!M._po) { M._po = 1; for (const k in M) { const m = M[k]; if (!m || !m.isMaterial || k === 'road') continue; const over = m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial; m.polygonOffset = true; m.polygonOffsetFactor = over ? -2 : -1; m.polygonOffsetUnits = over ? -4 : -2; } }
   for (const k in acc) { if (!acc[k].length) continue; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); return g; }));
     geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m); }
   return out; }
