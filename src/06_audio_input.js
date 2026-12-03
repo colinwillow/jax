@@ -14,6 +14,8 @@ for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, ()
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
+  // (build 760) the MACHINE-GUN candidates (sfxMG): start / seamless loop / tail per kind, tools/sfx_mg.py
+  ...Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].flatMap(k => ['start', 'loop', 'tail'].map(p => ['mg_' + k + '_' + p, ['mg_' + k + '_' + p]]))),
   // (build 730) the PISTOL TYPES (sfxGun): layered recorded one-shots, tools/sfx_impacts.py
   ...Object.fromEntries(['plasma', 'plasma_hit', 'laser', 'laser_hit', 'rail', 'rail_hit', 'ray', 'ray_hit'].map(k => ['gn_' + k, [1, 2, 3].map(n => 'gn_' + k + '_' + n)])), gn_rail_charge: ['gn_rail_charge_1'],
   // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
@@ -269,6 +271,40 @@ function sfxGun(type = 'classic', ev = 'fire', o = {}) { if (!AC) return null; t
   if (t - (GUNSND.last[key] || -9) < GUNSND.gap) return null; GUNSND.last[key] = t;
   if (ev === 'fire' && type === 'rail' && GUNSND.chg) GUNSND.chg.stop(.02);
   gunPlay(set, (GUNSND.lvl[sub] || .5) * att, rand(.95, 1.05), key); return null; }
+// MACHINE-GUN SOUND candidates (build 760, his: "that very specific signature machine gun sound -- it's kind of almost SOFT... can we PREVIEW some
+// machine gun noises? ... that nice satisfying 'brrrrr'"). sfxMG(kind, ev, o): kind 'a'..'f' (or its name: minigun / lmg / plasma / chain / deep /
+// rotary; omitted = MGSND.pick, persisted in jax.mgsnd); ev 'start' (the spin-up / first kick, then the loop takes over by itself), 'loop' (keep firing:
+// idempotent, call it every frame or every shot -- it starts the loop if needed and feeds the WATCHDOG), 'stop' (the loop fades in 40 ms + the TAIL:
+// the last round's real echo + the barrel wind-down). o (optional): { d: metres from the player (quieter with distance, silent past 60 m), vol }.
+// If no start / loop call arrives for MGSND.dog s the loop stops by itself (with its tail). One gun voice at a time (a new start replaces the old).
+// Files: audio/mg_<k>_start / _loop / _tail.mp3, built by tools/sfx_mg.py from REAL full-auto recordings (The Free Firearm Sound Library, CC0):
+// shots sliced from PPSh / AK-47 / Carl Gustav bursts, re-sequenced at each kind's cyclic rate with per-shot pitch / gain / timing jitter, looped
+// seamlessly (the loop plays [MGSND.pad, MGSND.pad + len]).
+const MGSND = { pad: .1, dog: .35, vol: .8, v: null,
+  pick: (() => { try { return localStorage.getItem('jax.mgsnd') || 'f'; } catch (e) { return 'f'; } })(),
+  K: { a: { name: 'MINIGUN', lead: .51, len: 1.4 }, b: { name: 'LMG', lead: .3, len: 1.6 }, c: { name: 'PLASMA CHAINGUN', lead: .255, len: 1.615 },
+       d: { name: 'CHAIN-GUN', lead: .825, len: 1.575 }, e: { name: 'DEEP BRRRT', lead: .0501, len: 1.4028 }, f: { name: 'HEAVY ROTARY', lead: .399, len: 1.386 } },
+  alias: { minigun: 'a', lmg: 'b', plasma: 'c', chain: 'd', chaingun: 'd', deep: 'e', brrrt: 'e', rotary: 'f' } };
+function mgKind(k) { k = String(k || MGSND.pick).toLowerCase(); k = MGSND.alias[k] || k; return MGSND.K[k] ? k : 'f'; }
+function mgBuf(k, part) { const L = SNDS['mg_' + k + '_' + part]; return L ? sndGet(L[0]) : null; }
+function mgStopNow(V, t, tail) { if (!V || V.done) return; V.done = true; clearTimeout(V.dogT);
+  try { V.g.gain.cancelScheduledValues(t); V.g.gain.setValueAtTime(V.g.gain.value, t); V.g.gain.linearRampToValueAtTime(0, t + .04); } catch (e) {}
+  for (const s of V.srcs) { try { s.stop(t + .06); } catch (e) {} }
+  if (tail) { const b = mgBuf(V.k, 'tail'); if (b) { const g = AC.createGain(), s = AC.createBufferSource(); g.gain.value = V.v; g.connect(OUT()); s.buffer = b; s.playbackRate.value = V.rate; s.connect(g); s.start(t); } }
+  if (MGSND.v === V) MGSND.v = null; }
+function mgDog(V) { clearTimeout(V.dogT); V.dogT = setTimeout(() => { if (!V.done && AC) mgStopNow(V, AC.currentTime, true); }, MGSND.dog * 1000); }
+function mgLoopSrc(V, when) { const b = mgBuf(V.k, 'loop'); if (!b) return; const K = MGSND.K[V.k], s = AC.createBufferSource(); s.buffer = b; s.loop = true;
+  s.loopStart = MGSND.pad; s.loopEnd = MGSND.pad + K.len; s.playbackRate.value = V.rate; s.connect(V.g); s.start(when, MGSND.pad); V.srcs.push(s); V.looping = true; }
+function sfxMG(kind, ev = 'start', o = {}) { if (!AC) return null; const k = mgKind(kind), t = AC.currentTime, V0 = MGSND.v;
+  if (ev === 'stop') { if (V0) mgStopNow(V0, t, true); return null; }
+  const near = clamp(1 - (o.d || 0) / 60, 0, 1), vol = MGSND.vol * (o.vol || 1) * (.15 + .85 * near * near);
+  if (ev === 'loop' && V0 && V0.k === k && !V0.done) { V0.v = vol; V0.g.gain.setTargetAtTime(vol, t, .05); mgDog(V0); return V0; }
+  if (V0) mgStopNow(V0, t, false);
+  const g = AC.createGain(); g.gain.value = vol; g.connect(OUT()); const V = { k, g, v: vol, srcs: [], done: false, looping: false, rate: rand(.985, 1.015) }; MGSND.v = V;
+  const sb = ev === 'start' ? mgBuf(k, 'start') : null;
+  if (sb) { const s = AC.createBufferSource(); s.buffer = sb; s.playbackRate.value = V.rate; s.connect(g); s.start(t); V.srcs.push(s); mgLoopSrc(V, t + MGSND.K[k].lead / V.rate); }
+  else mgLoopSrc(V, t);
+  mgDog(V); return V; }
 // (build 329) the EXPLOSION, the THROW and the WHOOSH are recorded now (xboom / throw / whoosh sets); before the files decode they are silent, no synth
 function sfxBoom(power, dist) { if (!AC) return; const vol = clamp(1.2 - dist / 40, .15, 1) * .95 * Math.min(1.3, power), lo = power > 1.2 ? .78 : power < .6 ? 1.05 : .88;
   sfxSet('xboom', vol, lo, lo + .14); }

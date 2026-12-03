@@ -28,3 +28,9 @@ Pistol type sounds, build 730 (audio/gn_*.mp3: layered by tools/sfx_impacts.py)
 - "Electricity sound effects" by bmaczero, CC0: https://opengameart.org/content/electricity-sound-effects-0 (spark, continuousspark)
 - The game's own pistol_shot_1..4 (CZ 9 mm, Vincent Sevedge, CC-BY 3.0, credited above), sw_metal_* and bh_metal_* (earlier CC0 builds)
 - loop_footjet (build 731): Kenney Sci-Fi Sounds thrusterFire / spaceEngine / engineCircular (CC0, above) + rocket_l.mp3 (already credited)
+
+Machine-gun candidates, build 760 (audio/mg_<a..f>_start / _loop / _tail.mp3: built by tools/sfx_mg.py)
+- "The Free Firearm Sound Library", CC0: https://opengameart.org/content/the-free-firearm-sound-library
+  (real full-auto recordings: PPSh P_16P/P_18P/P_22P/P_34P, AK-47 C_27P/C_29P/C_34P/C_36P, Carl Gustav M45 G_22P/G_24P/G_33P/G_35P) -- the shots, the last-round echo tails
+- Kenney "Sci-Fi Sounds", CC0 (engineCircular / spaceEngineSmall: the spin-up + wind-down whirs; laserLarge: the plasma chaingun's body)
+- "Dull explosion", CC0 (the sub thump under each shot); "Electricity sound effects" spark, CC0; "Click Clips", CC0 (the chain-gun's mechanism clack) -- pages listed above / in AUDIO.md

@@ -240,3 +240,15 @@ Sources + licences: audio/CREDITS.txt (build 730 block). All CC0, except the CC-
 ## Build 731 — foot jets, take 2 (loop_footjet)
 | loop_footjet | the boots' thruster while they fire (seamless 3 s loop; a lowpass opens + pitch rises with thrust, quieter in the hover hang, gentle shimmer) | Kenney Sci-Fi Sounds thrusterFire_001 (lowpassed roar bed) + spaceEngine_000 (low warmth) + rocket_l.mp3's steady burn, top end only (airy hiss; already credited above) + engineCircular_000 bandpassed (faint shimmer) |
 Kenney Sci-Fi Sounds: CC0, https://opengameart.org/content/sci-fi-sounds (see audio/CREDITS.txt).
+
+## Build 760 — machine-gun candidates (sfxMG, AUDIO > MG SOUND preview)
+Each kind = mg_<k>_start (spin-up / first kick), mg_<k>_loop (seamless; the game loops [0.1 s, 0.1 s + len]), mg_<k>_tail (the last round's real echo + wind-down).
+Shots are sliced from real full-auto bursts (The Free Firearm Sound Library, CC0) by onset detection, then re-sequenced at the kind's rate with per-shot pitch / gain / timing jitter. Built by tools/sfx_mg.py.
+| kind | name | source shots | rate | extras |
+|---|---|---|---|---|
+| a | MINIGUN | PPSh, pitched 0.72x, lowpass 2.8 kHz, fast decay | 50 shots/s | sub thump; motor spin-up / wind-down (Kenney engineCircular) |
+| b | LMG | AK-47, 0.8x, lowpass 4.2 kHz | 10/s | a fat sub thump per shot |
+| c | PLASMA CHAINGUN | Carl Gustav M45, 0.85x, lowpass 2.6 kHz | ~12/s | a soft pitched-down laser body + a spark per shot |
+| d | CHAIN-GUN | AK-47, 0.86x | ~13/s | a mechanism clack per shot; heavy motor spin-up / wind-down (Kenney spaceEngineSmall) |
+| e | DEEP BRRRT | PPSh, 0.6x, lowpass 1.3 kHz | 60/s | a long echoing tail |
+| f | HEAVY ROTARY | AK-47, 0.7x, lowpass 2.4 kHz | 30/s | sub thump; light whir spin-up / wind-down |

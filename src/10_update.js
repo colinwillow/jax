@@ -1360,3 +1360,13 @@ function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'PAD UNDER RING: ' + (PADRING.on ? 'CLEARS IT' : 'PLAIN'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PADRING.on = !PADRING.on; try { localStorage.setItem('jax.padring', PADRING.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('PLAYER & MOVES', b); }
+
+// MG SOUND preview (perf panel > AUDIO, build 760): each button plays that machine-gun candidate -- START -> ~2 s of the LOOP -> STOP (its tail) --
+// and makes it MGSND.pick (jax.mgsnd), the kind the heavy rifle uses when it calls sfxMG() without one. (06 sfxMG)
+{ const d = document.createElement('div'); d.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center'; const lab = document.createElement('span'); d.appendChild(lab);
+  const lbl = () => lab.textContent = 'MG SOUND (preview) -- pick: ' + mgKind().toUpperCase() + ' ' + MGSND.K[mgKind()].name + ' '; lbl();
+  for (const k of Object.keys(MGSND.K)) { const b = document.createElement('button'); b.textContent = 'MG ' + k.toUpperCase() + ' ' + MGSND.K[k].name; d.appendChild(b);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); MGSND.pick = k; try { localStorage.setItem('jax.mgsnd', k); } catch (er) {} lbl();
+      sfxMG(k, 'start'); const t0 = performance.now(), iv = setInterval(() => { if (MGSND.v && MGSND.v.k !== k) { clearInterval(iv); return; }
+        if (performance.now() - t0 > MGSND.K[k].lead * 1000 + 2000) { clearInterval(iv); sfxMG(k, 'stop'); } else sfxMG(k, 'loop'); }, 100); }); }
+  perfRow('AUDIO', d); }
