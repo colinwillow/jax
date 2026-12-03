@@ -188,7 +188,7 @@ function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + cap
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, spider: (i = 0, hop) => { const G = golems.filter(g => g.alive && g.spider)[i]; if (G && hop) { G.spider.hop = { t: 0 }; G.spider.hopCd = 9; G.spider.hopTgt = G.spider.P.clone().addScaledVector(G.spider.F, 4); } window.__SP = G; return !!G; }, walkers: (n = 6) => { const S = HIVE.live.find(s => s.style === 'walker'); if (S) for (let q = 0; q < n; q++) walkerOut(S); return !!S; }, spiders: () => { const L = golems.filter(G => G.alive && G.spider).map(G => G.spider.P); let m = 99; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) m = Math.min(m, L[a].distanceTo(L[b])); return { n: L.length, minGap: +m.toFixed(2) }; }, ENG, eng: () => { const P = player, rad = { walker: 18, robot: 30, kasa: 28, wasp: 30, flyer: 30 }, L = golems.filter(G => G.alive && !G.centi), old = L.filter(G => Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < rad[engKind(G)]);
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, near: () => hiveNear(), gone: HIVE.gone, aware: () => golems.filter(G => G.alive && !G.centi && G._k !== 'flyer' && G._k !== 'wasp' && G.pos.distanceTo(player.pos) < 30).map(G => ({ k: G._k, d: +G.pos.distanceTo(player.pos).toFixed(1), los: G._los, eng: G.eng, st: G.state, wind: +(G.wind || 0).toFixed(2), seen: G._seenAt != null ? +(clock - G._seenAt).toFixed(1) : null, lt: G._losT != null ? +(G._losT - clock).toFixed(2) : null, spider: !!G.spider })), spider: (i = 0, hop) => { const G = golems.filter(g => g.alive && g.spider)[i]; if (G && hop) { G.spider.hop = { t: 0 }; G.spider.hopCd = 9; G.spider.hopTgt = G.spider.P.clone().addScaledVector(G.spider.F, 4); } window.__SP = G; return !!G; }, walkers: (n = 6) => { const S = HIVE.live.find(s => s.style === 'walker'); if (S) for (let q = 0; q < n; q++) walkerOut(S); return !!S; }, spiders: () => { const L = golems.filter(G => G.alive && G.spider).map(G => G.spider.P); let m = 99; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) m = Math.min(m, L[a].distanceTo(L[b])); return { n: L.length, minGap: +m.toFixed(2) }; }, ENG, eng: () => { const P = player, rad = { walker: 18, robot: 30, kasa: 28, wasp: 30, flyer: 30 }, L = golems.filter(G => G.alive && !G.centi), old = L.filter(G => Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < rad[engKind(G)]);
       return { engaged: ENG.n, peak: ENG.peak, kinds: [...ENG.live], alive: L.length, oldRuleSees: old.length, oldKinds: [...new Set(old.map(engKind))] }; }, clear: (x, z, r = 2) => hiveClear(x, 0, z, r, 3), hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
@@ -713,6 +713,22 @@ function fbWreck(S, top, quiet) { const c = S.c; S.blown = true; S.B.alive = fal
 // enemies keep their face rules). Perf panel: ENEMY LEASH and MAX KINDS ENGAGED sliders; MAX ATTACKERS.
 const ENG = { leash: 35, leashF: 45, chase: 18, kinds: 2, max: 7, live: new Set(), n: 0, peak: 0 };
 try { const o = JSON.parse(localStorage.getItem('jax.eng') || 'null'); if (o) Object.assign(ENG, { leash: +o.leash || ENG.leash, kinds: +o.kinds || ENG.kinds, max: +o.max || ENG.max }); } catch (e) {}
+// (build 659, his: "I'm way up on top of a building and the little robots on the ground are shooting me THROUGH the building. They shouldn't know I'm there.
+// Their awareness should be capped at a distance, THREE-DIMENSIONAL, so they go wander and do something else") AWARENESS: a GROUND enemy (walker / mech /
+// robot / kasa) notices her only within ENG.aware m in 3D (height counts; flyers / wasps keep their leash) AND with LINE OF SIGHT: a ray from its eye to her
+// chest against the blocks + the solid boxes, rechecked ENG.losHz times a second per enemy (staggered). It remembers her for ENG.mem s after it loses sight,
+// then goes back to wandering. Its shots: fired only with sight, and they stop on blocks / walls (04 mechThink / updateMechShots).
+Object.assign(ENG, { aware: 24, los: true, losHz: 3, mem: 1.5 });
+try { const o = JSON.parse(localStorage.getItem('jax.eng2') || 'null'); if (o) { ENG.aware = +o.aware || ENG.aware; ENG.los = o.los !== false; } } catch (e) {}
+const _lA = new THREE.Vector3(), _lB = new THREE.Vector3();
+function engLos(a, b) { const d = a.distanceTo(b), n = Math.ceil(d / .45); for (let i = 1; i < n; i++) { _lB.lerpVectors(a, b, i / n); if (_lB.y <= 0 || cellAt(_lB.x, _lB.y, _lB.z)) return false;
+    for (const S of STATIC) if (!S.sky && _lB.x > S.min.x && _lB.x < S.max.x && _lB.y > S.min.y && _lB.y < S.max.y && _lB.z > S.min.z && _lB.z < S.max.z) return false; } return true; }
+function engEye(G) { const X = G.robot || G.kasa; if (X && X.root) return _lA.copy(X.root.position).setY(X.root.position.y + (G.robot ? 3 : 0)); return _lA.set(G.pos.x, G.pos.y + (G.cy || .8) + .3, G.pos.z); }
+function engAware(G, k) { if (k === 'flyer' || k === 'wasp') return true; const P = player, e = engEye(G), d3 = Math.hypot(P.pos.x - e.x, P.pos.y + 1.1 - e.y, P.pos.z - e.z);
+  if (d3 > ENG.aware) { G._seen = 99; G._los = false; return false; }
+  if (!ENG.los) { G._los = true; return true; }
+  const now = clock; if (!G._losT || now >= G._losT) { G._losT = now + (1 + Math.random() * .3) / ENG.losHz; G._los = engLos(e, _lB.set(P.pos.x, P.pos.y + 1.1, P.pos.z).clone()); if (G._los) G._seenAt = now; }
+  return G._los || (G._seenAt != null && now - G._seenAt < ENG.mem); }
 const engKind = G => G.robot ? 'robot' : G.kasa ? 'kasa' : G.wasp ? 'wasp' : G.flyer ? 'flyer' : G.centi ? null : 'walker';
 function engHome(G) { if (G.homePt) return G.homePt; const X = G.robot || G.kasa || G.wasp || G.flyer; const h = (X && X.home) || G.hiveHome || G.home; if (h) return h;
   return G._home || (G._home = [G.pos.x, G.pos.z]); }
@@ -720,6 +736,7 @@ function engTick() { const P = player; if (typeof GF !== 'undefined' && GF.kind 
   const cand = new Map(), list = [];
   for (const G of golems) { if (!G.alive) continue; const k = engKind(G); if (!k) continue; const h = engHome(G), dh = Math.hypot(P.pos.x - h[0], P.pos.z - h[1]), L = (k === 'flyer' ? ENG.leashF : ENG.leash) * ENG.leash / 35;
     const inR = dh < L || (G.eng && dh < L + ENG.chase); G._dh = dh; G._k = k; if (!inR || selecting || P.down) { G.eng = false; continue; }
+    if (!engAware(G, k)) { G.eng = false; continue; } /* (build 659) a 3D awareness cap + line of sight */
     list.push(G); const c = cand.get(k); if (c === undefined || dh < c) cand.set(k, dh); }
   // the kinds: the ones already engaged keep their slot, then the nearest homes
   const kinds = [...cand.keys()].sort((a, b) => (ENG.live.has(b) - ENG.live.has(a)) || cand.get(a) - cand.get(b)).slice(0, ENG.kinds), ok = new Set(kinds);
@@ -727,11 +744,13 @@ function engTick() { const P = player; if (typeof GF !== 'undefined' && GF.kind 
   for (const G of list) { G.eng = ok.has(G._k) && n < ENG.max; if (G.eng) n++; }
   ENG.n = n; ENG.peak = Math.max(ENG.peak, n); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.eng', JSON.stringify({ leash: ENG.leash, kinds: ENG.kinds, max: ENG.max })); } catch (e) {} };
-  for (const [n, k, lo, hi, st] of [['ENEMY LEASH (m)', 'leash', 15, 80, 1], ['MAX KINDS ENGAGED', 'kinds', 1, 5, 1], ['MAX ATTACKERS', 'max', 2, 20, 1]]) {
+  { const sv2 = () => { try { localStorage.setItem('jax.eng2', JSON.stringify({ aware: ENG.aware, los: ENG.los })); } catch (e) {} }, b = document.createElement('button'), lb = () => b.textContent = 'ENEMY LOS ' + (ENG.los ? 'ON' : 'OFF'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ENG.los = !ENG.los; lb(); sv2(); }); perfRow('ENEMIES', b); ENG._sv2 = sv2; }
+  for (const [n, k, lo, hi, st] of [['ENEMY LEASH (m)', 'leash', 15, 80, 1], ['MAX KINDS ENGAGED', 'kinds', 1, 5, 1], ['MAX ATTACKERS', 'max', 2, 20, 1], ['AWARE 3D (m)', 'aware', 8, 60, 1]]) {
     const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
     const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = st; i.value = ENG[k]; i.style.flex = '1';
     const lb = () => t.textContent = n + ' ' + ENG[k]; lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
-    i.addEventListener('input', () => { ENG[k] = +i.value; lb(); save(); }); r.append(t, i); perfRow('ENEMIES', r); } }, 0);
+    i.addEventListener('input', () => { ENG[k] = +i.value; lb(); save(); if (ENG._sv2) ENG._sv2(); }); r.append(t, i); perfRow('ENEMIES', r); } }, 0);
 
 // (build 587) A PART SHATTERS: its world box broken into the game's own rigid CHUNKS (09b chunkSpawn: they tumble, land on the ground / static tops, bounce,
 // rest, sink away) in its own colour, plus small debris bits; a thin / small part only throws bits. Nothing is flung whole any more. It hides.
