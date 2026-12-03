@@ -812,6 +812,18 @@ renderer.info.autoReset = false;
     if (k === 'drawrep') { drawReport(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
   badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
+  /* (build 753, his: "I don't need to see the build number while I'm playing -- footage -- just on the first screen, and in the debug menu in case I need to check"):
+     in PLAY the BUILD badge hides (it shows on the title, and while the debug panel is open so it can close it); the panel opens from MENU > DEBUG MENU: OPEN.
+     Perf DEBUG: BUILD IN PLAY: HIDDEN / SHOWN (jax.buildplay) */
+  { let show = false; try { show = localStorage.getItem('jax.buildplay') === '1'; } catch (e) {}
+    const css = document.createElement('style'); css.textContent = 'body.buildhide:not(.selecting):not(.perfopen) #build { visibility: hidden !important; pointer-events: none !important; }'; document.head.appendChild(css);
+    const sync = () => { document.body.classList.toggle('buildhide', !show); document.body.classList.toggle('perfopen', !!PERF.on); }; sync();
+    badge.addEventListener('pointerdown', () => setTimeout(sync, 0));
+    const dbg = document.getElementById('setdebug'); if (dbg) dbg.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const sc = document.getElementById('settings'); if (sc) sc.classList.remove('on');
+      if (!PERF.on) { PERF.on = true; box.classList.add('on'); st.open = 1; save(); } sync(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} });
+    const b = document.createElement('button'); const lbl = () => b.textContent = 'BUILD IN PLAY: ' + (show ? 'SHOWN' : 'HIDDEN'); lbl();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); show = !show; try { localStorage.setItem('jax.buildplay', show ? '1' : '0'); } catch (er) {} lbl(); sync(); });
+    setTimeout(() => { if (typeof perfRow === 'function') perfRow('DEBUG', b); }, 0); }
   { /* (his, 499: 'I have no way to put away the debug menu after it's open -- it's drawn over the button that opens it') a CLOSE bar pinned to the top of the panel */
     const cx = document.createElement('button'); cx.id = 'perfclose'; cx.textContent = 'CLOSE \u2715';
     cx.style.cssText = 'position:sticky;top:0;z-index:2;display:block;width:100%;margin:0 0 6px;padding:12px 10px;font:900 13px system-ui,sans-serif;letter-spacing:.16em;color:#fff;background:rgba(150,20,90,.92);border:1px solid #ff4fb8;border-radius:8px';
