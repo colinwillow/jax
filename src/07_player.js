@@ -179,6 +179,10 @@ const CHARS = [
   { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleHead: .85, aimHead: 1, stance: { pose_pistol: './models/characters/robothead_pistol.json?v=' + BUILD }, /* (build 661) his Mixamo pistol idle on HIS body (replaces the one-hand code arm) */ faceLamp: { fwd: .24, up: .078, pitch: .12, w: 1.1, len: 6, I: 22 }, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 647) PEACHES (his TRIPO model, models/characters/peaches.glb): the same path as ROBOTHEAD -- CYANIDE's clips + stance poses retargeted at load, sized
   // to her head height, weapon joints derived. Her rig rests in an A-POSE: retargetClips turns each limb's rest onto CYANIDE's T first (the C map)
+  // (build 662) ROACH (his TRIPO model, models/characters/roach.glb): CYANIDE's clips retargeted like PEACHES (his rest is a POSE: the limb rest correction),
+  // the voice 'robot' (a faceless insectoid mech). His four back TUBES (the white 'Mat' primitive) are re-skinned whole to Spine2 and given his body's
+  // material (TUBES.mode RIGID / HIDDEN; the perf panel's ROACH TUBES) -- they were skinned to his arms + legs and smeared through him in every clip
+  { id: 'roach', name: 'ROACH', file: './models/characters/roach.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'robot', tubes: 'Mat', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   { id: 'peaches', name: 'PEACHES', file: './models/characters/peaches.glb?v=' + BUILD, clipsFrom: 'cyber', stance: { pose_pistol: './models/characters/peaches_pistol.json?v=' + BUILD }, /* (build 660) his Mixamo pistol idle on HER body */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, /* (build 648) her idle is CYANIDE's calm: the same bow, the same lift */ ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
@@ -203,7 +207,10 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
     const vr = (n, w) => C.has(n) ? C.get(n).clone().multiply(w) : w.clone(); // the target's rest, as if posed like the source's
     for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
     const tp = T.get(t.o.parent && t.o.parent.name), sp = S.get(s.o.parent && s.o.parent.name);
-    const A = tp && sp ? vr(t.o.parent.name, tp.w).invert().multiply(sp.w) : id.clone(), B = s.w.clone().invert().multiply(vr(n, t.w));
+    // (build 662, ROACH: his hips hang straight off the Armature, no 'root' node -- the axis turn sits on the hips instead): a parent that is no bone still
+    // has a frame -- its model-space rotation -- so A is never left as the identity for a hips whose parents differ
+    const pw = (M, sc, o) => { const e = o.parent && M.get(o.parent.name); if (e) return e.w; sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(); return o.parent ? qi.multiply(o.parent.getWorldQuaternion(new THREE.Quaternion())) : new THREE.Quaternion(); };
+    const A = tp ? vr(t.o.parent.name, tp.w).invert().multiply(pw(S, srcScene, s.o)) : pw(T, tgtScene, t.o).invert().multiply(pw(S, srcScene, s.o)), B = s.w.clone().invert().multiply(vr(n, t.w));
     map.set(n, { A, B, k: n.endsWith('Hips') ? t.o.position.length() / Math.max(1e-6, s.o.position.length()) : 0 }); } }
   const q = new THREE.Quaternion();
   return anims.map(c => { const tracks = [];
@@ -211,7 +218,8 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
       if (prop === 'quaternion') { const v = new Float32Array(tr.values.length);
         for (let j = 0; j < v.length; j += 4) { q.fromArray(tr.values, j); q.premultiply(M.A).multiply(M.B).normalize().toArray(v, j); }
         tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, tr.times.slice(), v)); }
-      else if (prop === 'position' && M.k) tracks.push(new THREE.VectorKeyframeTrack(tr.name, tr.times.slice(), tr.values.map(x => x * M.k))); }
+      else if (prop === 'position' && M.k) { const v = new Float32Array(tr.values.length), p = new THREE.Vector3(); // the hips' path: into the target parent's frame (A), scaled to its legs
+        for (let j = 0; j < v.length; j += 3) p.fromArray(tr.values, j).applyQuaternion(M.A).multiplyScalar(M.k).toArray(v, j); tracks.push(new THREE.VectorKeyframeTrack(tr.name, tr.times.slice(), v)); } }
     return new THREE.AnimationClip(c.name, c.duration, tracks); });
 }
 // his weapon joints for a rig that has none: the source hero's weapon_root_* (+ tips) copied onto the same hands -- the hands' rests match, so the
@@ -232,6 +240,14 @@ function weaponJoints(srcScene, tgtScene, cache) {
       for (const c of s.children) if (c.isBone || /weapon/.test(c.name)) cp(c, b); return b; };
     cp(sw, th); }
 }
+// (build 662) ROACH's back TUBES, RIGID: every vertex of the primitive drawn with material `matName` is re-bound to Spine2 alone (weight 1) and takes the
+// body's own material (one Tripo texture -- the white was only his marker). TUBES.mode: RIGID | HIDDEN (perf panel ROACH TUBES); LIVE (a chain pinned at both
+// ends) is the next pass
+const TUBES = { mode: (() => { try { return localStorage.getItem('jax.tubes') || 'RIGID'; } catch (e) { return 'RIGID'; } })(), meshes: [] };
+function tubesRigid(sc, matName) { let body = null, tubes = []; sc.traverse(o => { if (!o.isSkinnedMesh) return; if (o.material && o.material.name === matName) tubes.push(o); else body = body || o; });
+  for (const t of tubes) { const sk = t.skeleton, si = sk.bones.findIndex(b => /Spine2$/.test(b.name)); if (si < 0) continue; const I = t.geometry.attributes.skinIndex, W = t.geometry.attributes.skinWeight;
+    for (let i = 0; i < I.count; i++) { I.setXYZW(i, si, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0); } I.needsUpdate = W.needsUpdate = true;
+    if (body) t.material = body.material; t.userData.tube = 1; t.visible = TUBES.mode !== 'HIDDEN'; TUBES.meshes.push(t); } }
 const LOADP = {}; // one load per hero: the select screen's first pick, the background loads and a hero that borrows another's clips share it
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
@@ -267,7 +283,7 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
 // 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
 // the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
-const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
+const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches|roach)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
 function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
   if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
   if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
@@ -427,7 +443,8 @@ function loadChar1(def, srcRec) {
       if (def.headY) { let h = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; });
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
-      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = {}); // (rtCache: the rest map, kept for her stance poses below)
+      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = {});
+      if (def.tubes) tubesRigid(gltf.scene, def.tubes); // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
