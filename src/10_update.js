@@ -1007,7 +1007,7 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSCAM.on = !DSCAM.on; try { localStorage.setItem('jax.dscam', DSCAM.on ? 'SPINE' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('DOWN-SHOT CAM STRENGTH', () => DSCAM.k, x => { DSCAM.k = x; try { localStorage.setItem('jax.dscamk', x); } catch (e) {} }, .1, 0, 2, x => 'x' + x.toFixed(1)); }, 0);
 function dsCamPre(P, dt) { const D = DSCAM;
-  const tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-Math.min(P.downBend || 0, P.dropBend || 0) * D.k, 0, D.max) : 0; /* (build 6XX) the air grenade's drop aim tips the camera the same way (09 AIRNADE) */ /* forward bend, radians */
+  const tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-Math.min(P.downBend || 0, P.dropBend || 0) * D.k, 0, D.max) : 0; /* (build 677) the air grenade's drop aim tips the camera the same way (09 AIRNADE) */ /* forward bend, radians */
   D.a1 = damp(D.a1, tgt, D.rate, dt); D.a = damp(D.a, D.a1, D.rate, dt); if (!isFinite(D.a)) D.a = D.a1 = 0;
   if (D.a < .002) { D.live = false; return; } D.live = true;
   const rec = RECS[charId]; if (rec && rec.spine && model) rec.spine.getWorldPosition(D.piv); else D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);

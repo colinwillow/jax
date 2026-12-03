@@ -334,14 +334,14 @@ function gsSize(k) { GBTN.k = k; GBTN.R = Math.round(GBTN.pad * k); try { localS
 function gsShow(on) { if (on) { const r = bombBtn.getBoundingClientRect(), D = GBTN.R * 2 + 40; gStick.style.left = (r.left + r.width / 2 - D / 2) + 'px'; gStick.style.top = (r.top + r.height / 2 - D / 2) + 'px'; gStick.style.display = 'block';
     requestAnimationFrame(() => { gStick.style.transform = 'scale(1)'; gStick.style.opacity = '1'; }); } else { gStick.style.transform = 'scale(.35)'; gStick.style.opacity = '0'; setTimeout(() => { if (!gb || !gb.stick) gStick.style.display = 'none'; }, 130); } }
 function gsKnob(kx, ky) { const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
-function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK()) { gb.air = true; airNadeAim(); return; } /* (build 6XX) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
+function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK()) { gb.air = true; airNadeAim(); return; } /* (build 677) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (selecting || gb) return; try { bombBtn.setPointerCapture(e.pointerId); } catch (er) {}
   const r = bombBtn.getBoundingClientRect(); gb = { id: e.pointerId, t0: performance.now(), cx: r.left + r.width / 2, cy: r.top + r.height / 2, kx: 0, ky: 0, stick: false, out: false }; });
 bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); let dx = e.clientX - gb.cx, dy = e.clientY - gb.cy; const l = Math.hypot(dx, dy);
   if (l > GBTN.R) { dx *= GBTN.R / l; dy *= GBTN.R / l; } gb.kx = dx; gb.ky = dy; if (!gb.stick && l > 14) gbOpen(); if (gb.stick) { if (l > GBTN.R * GBTN.dead) gb.out = true; gsKnob(dx, dy); } });
 function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); e.stopPropagation(); const G = gb; gb = null; QN.held = false; if (G.stick) gsShow(false);
   if (e.type === 'pointercancel' || selecting || !model) return;
-  if (G.air) { airNadeRelease(); return; } /* (build 6XX) the aimed air drop */
+  if (G.air) { airNadeRelease(); return; } /* (build 677) the aimed air drop */
   if (G.stick) { gbTarget(G); quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
   if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } // a TAP: the quick throw / the air drop
 bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointercancel', gbEnd);
@@ -595,7 +595,7 @@ function readInput() {
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
-    AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15); } /* (build 6XX) the right stick moves the air drop's landing point instead */
+    AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15); } /* (build 677) the right stick moves the air drop's landing point instead */
     /* (his: "LEFT CLICK doesn't shoot a gun"): with a pad plugged in, this line used to overwrite the mouse every frame -- the mouse (locked) now adds in */
     const mL = TPS.lock && mouse.down, mR = TPS.lock && mouse.aim;
     input.tpsAim = g.lt > .3 || g.rt > .3 || mL || mR; if (isGun()) input.firing = g.rt > .4 || mL; ADS.on = (g.lt > .3 || mR) && !HOL.on;
@@ -616,7 +616,7 @@ function readInput() {
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
     input.sprintPad = g.held(4) && !LOAD.near; /* (build 565) LB held while moving = the SPRINT (07b) -- LB is the equip hold only with a gun in reach */
     LOAD.padHold = g.held(4) || g.held(3); /* (build 401) LB HELD = the equip hold on the world gun in reach (05g) */
-    if (g.hit(5) && airNadeOK()) airNadeDown('pad'); else if (AIRNADE.btn === 'pad' && !g.held(5)) airNadeUp(); /* (build 6XX) in the air: tap = drop, hold = drop aim */
+    if (g.hit(5) && airNadeOK()) airNadeDown('pad'); else if (AIRNADE.btn === 'pad' && !g.held(5)) airNadeUp(); /* (build 677) in the air: tap = drop, hold = drop aim */
     else if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);

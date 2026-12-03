@@ -1017,7 +1017,7 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   xhair.style.visibility = 'hidden';
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp)) XH.last = now;
-  airNadeTick(dt); const an = AIRNADE.on; /* (build 6XX) the air grenade's drop aim */
+  airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
   const ds = (gun && !P.grounded && (input.downShot || P.downT > 0)) || an; /* (build 673) the DOWN-SHOT crosshair */
   const want = ds ? 1 : !gun ? 0 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
@@ -1039,7 +1039,7 @@ function xhDown(P) { const up = gravUp(P.pos, _xhu), from = _xhd.copy(P.pos).add
   for (const G of golems) { if (!G.alive) continue; const c = G.c || G.pos, o = _v.subVectors(c, from), along = -o.dot(up), lat = o.addScaledVector(up, along).length();
     if (along > 0 && lat < (G.r || .6) && along < t) t = Math.max(.3, along - (G.c ? .5 : (G.h || 1.6))); /* its top (a golem's pos is its feet; a centipede segment's is its centre) */ }
   return from.clone().addScaledVector(up, -(isFinite(t) ? t : 30)); }
-// (build 6XX, his: "if you press and hold the grenade button while you're in the air, the camera goes up and your little crosshair goes down [like the
+// (build 677, his: "if you press and hold the grenade button while you're in the air, the camera goes up and your little crosshair goes down [like the
 // down shot], and then you release ... TAPPING = a quick drop, press-and-hold = you aim below") THE AIR GRENADE, airborne on the flat world only
 // (the ground, the cube: as before). TAP = the quick drop (06 gbDrop, unchanged). HOLD (AIRNADE.hold s, or a drag on the touch button) = the DROP AIM:
 // the camera tips down through the down-shot cam's own ease (P.dropBend -> 10 dsCamPre, one writer), the crosshair + a landing RING sit at the
