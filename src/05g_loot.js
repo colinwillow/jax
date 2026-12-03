@@ -281,7 +281,7 @@ function mgTick(dt) { const w = weapon(), P = player; MG.snd = typeof sfxMG === 
   const held = w === 'mg' && input.firing && !selecting && !MG.over && P.swapT >= SWAP.half * 2;
   MG.spin = held ? Math.min(1, MG.spin + dt / MG.spinUp) : Math.max(0, MG.spin - dt / MG.spinDown);
   MG.holdT = held ? MG.holdT + dt : 0;
-  if (w === 'mg') { if (!held || MG.spin < .999) P.fireCd = Math.max(P.fireCd, .02); /* the spin-up: no rounds until it is up to speed (and none while overheated) */
+  if (w === 'mg') { if (input.firing && (MG.over || MG.spin < .999)) P.fireCd = Math.max(P.fireCd, .02); /* the spin-up: no rounds until it is up to speed (and none while overheated). ONLY while the trigger is held (build 771): pinned always, the shooting hang (10, fireCd > -.3) never let go of her -- a tap = she floated up and up */
     if (typeof XS !== 'undefined') XS.base.mg = .05 - .034 * Math.min(1, MG.holdT / 1.2); /* wide at first, tightening while held */
     if (held && MG.spin > .5 && P.grounded) { const k = Math.max(0, 1 - dt * 2.6); P.vel.x *= k; P.vel.z *= k; } /* heavy: she slows while it fires */ }
   if (held && !MG.sndOn) { MG.sndOn = mgSnd('start'); MG.looped = false; } if (held && MG.sndOn && !MG.looped && MG.spin >= 1) { mgSnd('loop'); MG.looped = true; }
