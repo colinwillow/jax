@@ -518,7 +518,7 @@ function update(dt) {
     camera.position.set(cx, sy + SELW.camH, back);
     const tx = portraitS ? 0 : cx + back * Math.tan(Math.atan2(-cx, back) + Math.atan(-SELW.x * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))); // wide: she sits at SELW.x across
     const dd = Math.hypot(tx - cx, back); camera.clearViewOffset(); camera.lookAt(tx, camera.position.y + dd * Math.tan(SELW.camP * Math.PI / 180), 0); camera.updateMatrixWorld();
-    { const v = selRoot.getWorldPosition(_v).project(camera), want = 1 - 2 * (portraitS ? SELW.feet[0] : SELW.feet[1]), W = innerWidth, H = innerHeight;
+    { const v = selRoot.getWorldPosition(_v).project(camera), FT = (typeof tqFeet === 'function' && tqFeet()) || SELW.feet, want = 1 - 2 * (portraitS ? FT[0] : FT[1]), W = innerWidth, H = innerHeight;
       if (isFinite(v.y)) camera.setViewOffset(W, H, 0, Math.round((want - v.y) / 2 * H), W, H); /* a window lower in the picture = she rides up */ }
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);

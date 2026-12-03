@@ -696,9 +696,9 @@ function hpillTick(force) { const play = !selecting, R = document.documentElemen
 //   (keeps base colours), no sharpen, a light vignette, the glow only above a high threshold, MSAA. BG OFF = a plain charcoal radial gradient
 //   (TRIPO's), the stage's dressing hidden. IDLE = the hero stands in her own idle (calm: the action idle, one leg back), no gun, no cursor aim.
 /* (build 633, his: the title look = his approved render -- NO background (TITLE BG OFF by default, the switch stays; a new backdrop later), every hero in the plain IDLE; a fresh key (jax.tq2) so every phone starts on it) */
-const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'OFF', pose: 'IDLE' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq2') || '{}'); } catch (e) { return {}; } })());
+const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'MOON', pose: 'IDLE' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq3') || '{}'); } /* (build 652) jax.tq3: every phone starts on his MOON backdrop */ catch (e) { return {}; } })());
 TQ.cap = 3; TQ.head = 0; /* (build 648, his: 'you made them all look DOWN') no ease toward rest unless a hero asks (def.titleHead: ROBOTHEAD's TV head) -- their rest sits BELOW where their idle holds the head */ TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
-function tqSave() { try { localStorage.setItem('jax.tq2', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose })); } catch (e) {} }
+function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose })); } catch (e) {} }
 function tqIdle() { return selecting && TQ.pose === 'IDLE'; } // read by animate (pisDown) and the title aim
 // the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
 function titleRes() { const g = DRES.auto ? DRES.r : (DRES.fixed || DRES.r), want = Math.min(devicePixelRatio || 1, selecting && TQ.res === 'FULL' ? TQ.cap : g);
@@ -713,6 +713,19 @@ function tqStudio() { if (TQ.studio) return TQ.studio;
 function tqGrad() { if (TQ.grad) return TQ.grad; const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d');
   const g = x.createRadialGradient(256, 440, 0, 256, 440, 640); g.addColorStop(0, '#4b4c50'); g.addColorStop(.55, '#2c2d30'); g.addColorStop(1, '#18191b'); x.fillStyle = g; x.fillRect(0, 0, 512, 1024);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return TQ.grad = t; }
+// HIS MOON BACKDROP (build 652, images/title_bg_moon.webp, 941 x 1672 portrait: the pink moon top right, a skull-circle landing pad as the floor at TQM.padY
+// down the art). Drawn into a canvas at the SCREEN's aspect: portrait = cover (cropped at the sides); landscape = the whole picture kept (moon AND pad) as
+// a tall panel behind the hero (her x: SELW.x), the rest of the screen the same art stretched + darkened + blurred. The hero's feet go on the pad (tqFeet).
+const TQM = { src: './images/title_bg_moon.webp?v=' + BUILD, padY: .733, img: null, tex: null, asp: 0 };
+function tqMoon() { if (!TQM.img) { TQM.img = new Image(); TQM.img.src = TQM.src; } const im = TQM.img; if (!im.complete || !im.naturalWidth) return null;
+  const W = innerWidth, H = innerHeight, a = W / H; if (TQM.tex && Math.abs(a - TQM.asp) < 1e-3) return TQM.tex; TQM.asp = a;
+  const ch = Math.min(2048, Math.max(1024, im.naturalHeight)), cw = Math.round(ch * a), cv = TQM.cv || (TQM.cv = document.createElement('canvas')); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
+  const ia = im.naturalWidth / im.naturalHeight;
+  if (a <= ia) { const dw = ch * ia; g.drawImage(im, (cw - dw) / 2, 0, dw, ch); } // portrait: cover (image height = screen height)
+  else { g.filter = 'blur(24px) brightness(.55)'; g.drawImage(im, -cw * .05, -ch * .05, cw * 1.1, ch * 1.1); g.filter = 'none'; // the side fill
+    const dw = ch * ia, cx = (.5 + SELW.x * .5) * cw; g.drawImage(im, Math.max(0, Math.min(cw - dw, cx - dw / 2)), 0, dw, ch); } // landscape: the whole picture, centred on her
+  if (!TQM.tex) { TQM.tex = new THREE.CanvasTexture(cv); TQM.tex.colorSpace = THREE.SRGBColorSpace; } TQM.tex.image = cv; TQM.tex.needsUpdate = true; return TQM.tex; }
+function tqFeet() { return selecting && TQ.bg === 'MOON' ? [TQM.padY, TQM.padY] : null; } // (10's title camera) her feet on his pad
 // the title's frame: replaces 10's `updateStage + lookRender(stage)` while selecting
 function titleRender(dt) {
   updateStage(dt);
@@ -722,8 +735,11 @@ function titleRender(dt) {
   if (STAGEL.key) STAGEL.key.castShadow = TQ.k < .5;
   if (TQ.k >= .5) { stage.environment = S.env; stage.environmentIntensity = 1; } else { stage.environment = S.gameEnv; stage.environmentIntensity = S.gameEnvK; }
   // BG: the stage dressing hidden behind a plain gradient
-  if (TQ.bg === 'OFF') { if (!TQ.hid) { TQ.hid = []; for (const c of stage.children) if (c !== selRoot && !c.isLight && c.visible) { c.visible = false; TQ.hid.push(c); } } stage.background = tqGrad(); }
+  if (TQ.bg === 'OFF' || TQ.bg === 'MOON') { if (!TQ.hid) { TQ.hid = []; for (const c of stage.children) if (c !== selRoot && !c.isLight && c.visible) { c.visible = false; TQ.hid.push(c); } } stage.background = TQ.bg === 'MOON' ? tqMoon() || tqGrad() : tqGrad(); }
   else if (TQ.hid) { for (const c of TQ.hid) c.visible = true; TQ.hid = null; stage.background = STAGEBG.on && STAGEBG.tex ? STAGEBG.tex : null; }
+  { const m = TQ.bg === 'MOON'; if (m !== TQ.moonCls) { TQ.moonCls = m; document.body.classList.toggle('tqmoon', m); } } // (652) the title layout for his backdrop (index.html body.tqmoon)
+  // (652) the studio rim + fill pick up his backdrop's pink moon and cyan neon
+  { const m = TQ.bg === 'MOON'; if (S.L[2][0].userData.moon !== m) { S.L[2][0].userData.moon = m; S.L[2][0].color.setHex(m ? 0xff7ad8 : 0xffffff); S.L[1][0].color.setHex(m ? 0xa8f0ff : 0xdfe8ff); S.L[2][1] = m ? 1.25 : .85; } }
   // POSE: no gun in the idle
   if (tqIdle()) { if (!TQ.gunHid) TQ.gunHid = new Set(); for (const g of [pistol, typeof pistolL !== 'undefined' ? pistolL : null, launcher, typeof longGun !== 'undefined' ? longGun : null]) if (g && g.visible) { g.visible = false; TQ.gunHid.add(g); } }
   // HEAD UP: the idle (calm) bows her head -- on a deep TV head that read as 'pitched at the camera'; on the title the neck + head ease back toward their rest
@@ -743,4 +759,4 @@ function titleRender(dt) {
 function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = true; TQ.gunHid = null; } }
 { const mk = (lbl, key, opts) => { const b = document.createElement('button'); const draw = () => b.textContent = lbl + ' ' + TQ[key]; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TQ[key] = opts[(opts.indexOf(TQ[key]) + 1) % opts.length]; tqSave(); draw(); }); perfRow('LOOK', b); };
-  mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['ON', 'OFF']); mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
+  mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['MOON', 'ON', 'OFF']); mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
