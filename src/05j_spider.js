@@ -90,7 +90,7 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   if (chase || S.ball) { dir.subVectors(tgt, S.P); want = dd > GOLEM.reach * .8 + .3 ? GOLEM.speed * SPIDER.speedK : 0; }
   else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .3; const hm = engHome(G), far = Math.hypot(hm[0] - S.P.x, hm[1] - S.P.z) > 16;
       if (far && S.U.y > .85) { G.wdir = Math.atan2(hm[0] - S.P.x, hm[1] - S.P.z); G.idle = false; }   /* (hive worker) far from home: back to its perimeter */
-      else if (S.U.y > .85 && Math.random() < .6) { /* (build 747, his: 'I want to see spiders walking on buildings') a patrol SEEKS A WALL: the nearest building face within 10 m */
+      else if (S.U.y > .85 && Math.random() < .6) { /* (build 748, his: 'I want to see spiders walking on buildings') a patrol SEEKS A WALL: the nearest building face within 10 m */
         let best = null; for (let q = 0; q < 8; q++) { const a = q / 8 * 6.283, h2 = worldRay(_spO.copy(S.P).addScaledVector(S.U, .4), _spZ2.set(Math.sin(a), 0, Math.cos(a)), 10); if (h2 && h2.n.y < .5 && (!best || h2.t < best.t)) best = { t: h2.t, a }; }
         if (best) { G.wdir = best.a; G.idle = false; G.wander = rand(4, 7); } } }
     if (S.U.y < .6 && !G.idle) { dir.set(Math.sin(G.wdir) * .35, 1, Math.cos(G.wdir) * .35); want = GOLEM.speed * .5; }   /* ON A WALL it climbs (up, drifting sideways) to the roof */
