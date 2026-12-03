@@ -439,8 +439,37 @@ const UZI = { m: null, sc: null, life: .55, mag: new THREE.MeshStandardMaterial(
 function uziTick() { if (!PISTOL.glb) return; if (!UZI.m) { UZI.sc = pistol.children.find(c => c !== muzzleFlash && c.type !== 'Mesh' && c.children.length); if (!UZI.sc) return;
     const g = new THREE.Group(), c = UZI.sc.clone(true); c.scale.copy(UZI.sc.scale).multiply(new THREE.Vector3(1.28, 1.05, 1.1)); c.position.copy(UZI.sc.position); c.quaternion.copy(UZI.sc.quaternion); g.add(c);
     const mag = new THREE.Mesh(bevTag(new THREE.BoxGeometry(.045, .16, .032)), UZI.mag); mag.position.set(.035, -.11, 0); mag.rotation.z = -.18; mag.castShadow = true; g.add(mag);
-    const sh = new THREE.Mesh(bevTag(new THREE.BoxGeometry(.1, .035, .04)), UZI.mag); sh.position.set(-.27, .09, 0); g.add(sh); g.visible = false; pistol.add(g); UZI.m = g; }
-  const uz = weapon() === 'uzi'; if (UZI.m.visible !== uz) { UZI.m.visible = uz; UZI.sc.visible = !uz; PISTOL.muzzle.x = uz ? -.33 : -.245; muzzleFlash.position.x = uz ? -.37 : -.3; } }
+    const sh = new THREE.Mesh(bevTag(new THREE.BoxGeometry(.1, .035, .04)), UZI.mag); sh.position.set(-.27, .09, 0); g.add(sh); g.visible = false; g.userData.uziM = 1; UZI.sc.userData.pisM = 1; pistol.add(g); UZI.m = g; }
+  const w = weapon(), uz = w === 'uzi' || (w === 'dual' && DBP.kR === 'uzi'), uzL = w === 'dual' && DBP.kL === 'uzi';
+  if (UZI.m.visible !== uz) { UZI.m.visible = uz; UZI.sc.visible = !uz; PISTOL.muzzle.x = uz ? -.33 : -.245; muzzleFlash.position.x = uz ? -.37 : -.3; }
+  /* (dual by pickup) the LEFT gun (pistolL: clones of the pistol's children) shows its own kind */
+  if (pistolL.children.length) { if (!pistolL.children.some(c => c.userData.uziM)) { const c = UZI.m.clone(true); c.userData.uziM = 1; pistolL.add(c); }
+    if (UZI.uzL !== uzL) { UZI.uzL = uzL; for (const c of pistolL.children) { if (c.userData.uziM) c.visible = uzL; else if (c.userData.pisM) c.visible = !uzL; } } }
+  dbpIcon(); }
+// ---- DUAL BY PICKUP (his: "instead of a separate 'dual' pickup, maybe you dual-wield every time you get an additional one: you always have a pistol, so
+// picking up a pistol = dual pistols. A second Uzi = dual Uzis. Maybe you can dual-wield an Uzi and a pistol"). The 'dual' weapon now carries a KIND per hand
+// (DBP.kR / kL: 'pistol' | 'uzi'). A ONE-HANDED pickup (pistol / Uzi) fills the off hand (loadEquip -> dbpEquip): pistol + pistol = dual pistols; Uzi in
+// hand + Uzi = dual Uzis; pistol in hand + an Uzi with no free slot = mixed; a second gun upgrades a dual's pistol hand. Two-handed guns replace both hands
+// as before; back to the pistol slot = the dual pair, off hand kept. Each shot takes ITS hand's damage / reach / rate / sound / model. The separate 'dual'
+// pickup no longer drops (beacons + starters give a pistol). The rack's dual slot shows both hands' icons. Perf: DUAL BY PICKUP ON / OFF.
+const DBP = { on: true, kR: 'pistol', kL: 'pistol', K: { pistol: { dmg: 1, life: 1, cd: .1 }, uzi: { dmg: .38, life: .55, cd: .04 } }, icon: '' };
+var DUALSND = '';
+try { if (localStorage.getItem('jax.dbp') === '0') DBP.on = false; } catch (e) {}
+function dbpShot(U) { const hand = DUAL.side === 'L' || (DUAL.side === 'A' && DUAL.next === 'L') ? 'L' : 'R', k = hand === 'L' ? DBP.kL : DBP.kR, K = DBP.K[k];
+  DUALSND = k; if (U) { U.dmg = K.dmg; U.life = (U.life || PISTOL.life) * K.life; } player.fireCd = K.cd * (PW.on.rapid ? PW.rapidK : 1); }
+function dbpEquip(g, put) { const S = LOAD.slots, w = weapon(), slot = (a, b) => { const i = S.indexOf(a); if (i < 0) return false; S[i] = b; return true; };
+  if (g === 'pistol') { if (S.includes('dual')) {} else if (S.includes('uzi') && w === 'uzi') { slot('uzi', 'dual'); DBP.kR = 'uzi'; DBP.kL = 'pistol'; }
+    else { if (!slot('pistol', 'dual')) { const i = S.indexOf(null); if (i < 0) return false; S[i] = 'dual'; } DBP.kR = DBP.kL = 'pistol'; } }
+  else if (g === 'uzi') { if (S.includes('uzi')) { slot('uzi', 'dual'); DBP.kR = DBP.kL = 'uzi'; }
+    else if (S.includes('dual')) { if (DBP.kL === 'pistol') DBP.kL = 'uzi'; else if (DBP.kR === 'pistol') DBP.kR = 'uzi'; }
+    else if (S.includes(null)) return false; /* the first Uzi takes a free slot as a gun of its own */
+    else if (w === 'pistol') { slot('pistol', 'dual'); DBP.kR = 'pistol'; DBP.kL = 'uzi'; }
+    else return false; }
+  else return false;
+  rackSync(); put(WEAPONS.indexOf('dual')); sfxSet('eq_pistol', .5, 1.05, 1.15); lootToast(DBP.kR === DBP.kL ? 'DUAL ' + DBP.kR.toUpperCase() + 'S!' : 'DUAL UZI + PISTOL!', 0xff7ad0); return true; }
+function dbpIcon() { const k = DBP.kR + DBP.kL; if (k === DBP.icon) return; const el = document.querySelector('#wswap [data-w="dual"] svg'), pa = document.querySelector('#wswap [data-w="pistol"] svg'), ua = document.querySelector('#wswap [data-w="uzi"] svg');
+  if (!el || !pa || !ua) return; DBP.icon = k; const ic = q => (q === 'uzi' ? ua : pa).innerHTML;
+  el.innerHTML = '<g transform="translate(0,5) scale(.52)">' + ic(DBP.kL) + '</g><g transform="translate(24,5) scale(.52)">' + ic(DBP.kR) + '</g>'; }
 var IMPMUTE = 0; /* (pistol types) while set, impactFx's surface sounds are silent (06 sfxSet / sfxBullet): the type's sfxGun 'hit' plays instead */
 const PTYPE = { k: 'classic', keys: ['classic', 'plasma', 'laser', 'rail', 'ray'], pool: [],
   D: { classic: null,
@@ -471,7 +500,7 @@ function ptTrace(from, dir, R, dmg, pierce, onHit) { const p = from.clone(), st 
   for (let s = 0; s < n; s++) { p.add(st); const h = bulletHit(p, dir, dmg); if (!h) continue; IMPMUTE = typeof sfxGun === 'function' ? 1 : 0; try { impactFx(p.clone(), dir, h); } finally { IMPMUTE = 0; } onHit(p.clone(), h);
     if (left > 0 && h !== 'ground' && h !== 'stone') { left--; p.addScaledVector(dir, .8); s += 4; continue; } return p; }
   return p; }
-function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D || (GN !== GUNS.pistol && GN !== GUNS.dual)) return false;
+function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D || (GN !== GUNS.pistol && GN !== GUNS.dual) || (GN === GUNS.dual && DUALSND === 'uzi')) return false;
   if (k === 'rail' && PTYPE.ch) PTYPE.ch = null; /* the fire sound stops the charge; the next hold winds a new one */
   U.pt = k; player.fireCd = D.cd * (GN === GUNS.dual ? .75 : 1) * (PW.on.rapid ? PW.rapidK : 1); const dmg = D.dmg * (PW.on.power ? PW.dmgK : 1);
   if (k === 'plasma') { U.v.multiplyScalar(D.speed); U.dmg = dmg; U.life = (U.life || PISTOL.life) / D.speed * .9; U.m.geometry = PTYPE.geo.bolt; U.m.material = PTYPE.boltMat; U.bs = .045; U.m.scale.set(U.bs, U.bs, .2);
@@ -612,6 +641,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
   if (w === 'mg') mgShot(U, GN); /* (mg) heat + the fire flash + brass */
   if (w === 'shotgun') sgShot(U, GN); /* (shotgun) the pellets, the boom, the pump */
   if (w === 'uzi' && U) U.life = (U.life || PISTOL.life) * UZI.life; /* (uzi) a short reach */
+  if (w === 'dual') dbpShot(U); /* (dual by pickup) this hand's kind */
   if (PW.on.rapid) player.fireCd *= PW.rapidK;
   if (U) pwBullet(U, GN); else if (from && PW.on.spread) for (const s of [-1, 1]) fireRocket(from, _lootRot(dir.clone(), s * PW.spreadA), launch, true);
   if (!(w in AMMO) || GOD.on) return; AMMO[w] = Math.max(0, AMMO[w] - 1); /* GOD MODE: infinite ammo */ ammoHud(); if (AMMO[w] <= 0) { player.fireCd = Math.max(player.fireCd, 1); lootToast(AMMO_NAME[w] + ' EMPTY', 0xff6060); } }
@@ -876,7 +906,7 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
 // -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
 // once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
 const LOAD = { mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
-  start: [['mg', -1.3, -38.6], ['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['dual', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]].map(([g, x, z]) => [g, x, z + SLICE.dz]) };
+  start: [['mg', -1.3, -38.6], ['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['pistol', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]].map(([g, x, z]) => [g, x, z + SLICE.dz]) };
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
 function loadoutPick(i) { /* (06 swapTo) a step onto a gun she does not carry walks on to the next one she does */
@@ -887,6 +917,7 @@ function rackSync() { const k = LOAD.mode + LOAD.slots.join(); if (k === loadSho
   for (const el of document.querySelectorAll('#wswap [data-w]')) el.style.display = loadHas(el.dataset.w) ? '' : 'none'; }
 function loadEquip(g, D, caught = false) { /* lootTake (a world gun arrived in her hand): into a free slot, or in place of the gun she holds (that one drops) */
   const put = i => { if (selecting || i < 0) return; HOL.on = false; if (caught) { setWeapon(i); player.swapTo = i; player.swapT = Math.max(player.swapT, SWAP.half * 2 + .01); } else swapTo(i); }; /* caught: straight into her hand, no over-the-shoulder reach */
+  if (g === 'dual') { DBP.kR = DBP.kL = 'pistol'; } else if (DBP.on && LOAD.mode === 'two' && (g === 'pistol' || g === 'uzi') && dbpEquip(g, put)) return; /* (dual by pickup) */
   if (LOAD.slots.includes(g)) { const i = WEAPONS.indexOf(g); if (weapon() !== g) put(i); return; }
   let k = LOAD.slots.indexOf(null);
   if (k < 0) { k = LOAD.slots.indexOf(weapon()); if (k < 0) k = 1; const old = LOAD.slots[k]; if (old) loadDrop(old); }
@@ -1059,6 +1090,8 @@ setTimeout(() => {
     PTYPE.menu = { open: () => PTM, show: (el) => { PTM.p = { id: -1, x: 0, y: 0, t0: 0, el: el || wb.querySelector('[data-w="pistol"]') }; openMenu(); }, close }; } }
   if (row) { const b = document.createElement('button'); const N = { '': 'COLOUR', _p: 'PINK', _l: 'LABELLED', _g: 'GLASS' }; const lb = () => b.textContent = 'POWER ICONS: ' + N[INV.sty]; lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); INV.sty = INV.sty === '' ? '_p' : INV.sty === '_p' ? '_l' : INV.sty === '_l' ? '_g' : ''; try { localStorage.setItem('jax.pwsty', INV.sty); } catch (er) {} for (const k in INV.btn) { INV.btn[k].remove(); delete INV.btn[k]; } invDraw(); lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'DUAL BY PICKUP: ' + (DBP.on ? 'ON' : 'OFF'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DBP.on = !DBP.on; try { localStorage.setItem('jax.dbp', DBP.on ? '1' : '0'); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'POWER RAIL: ' + INV.side.toUpperCase(); lb(); /* (inventory) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); INV.side = INV.side === 'left' ? 'right' : 'left'; try { localStorage.setItem('jax.pwrail', INV.side); } catch (er) {} invRail(); invSide(); lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   if (row) { const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
@@ -1093,5 +1126,5 @@ setTimeout(() => {
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, UZI, pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
+  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, UZI, DBP, loadEquip: (g) => loadEquip(g, null, true), pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);

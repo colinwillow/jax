@@ -1572,7 +1572,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
-  if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.uzi) sfxSet('auto', GN.vol, 1.24, 1.38); /* (uzi) the auto rifle's crack, pitched up + light */ else if (GN === GUNS.mg && MG.snd) {} /* (mg) its own start / loop / stop (05g) */ else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
+  if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.uzi || (GN === GUNS.dual && DUALSND === 'uzi')) sfxSet('auto', GUNS.uzi.vol, 1.24, 1.38); /* (uzi) the auto rifle's crack, pitched up + light */ else if (GN === GUNS.mg && MG.snd) {} /* (mg) its own start / loop / stop (05g) */ else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
   netShot(from, dir, GN, ptk); /* ONLINE (11_net): the others see this shot (visual only); (pistol types) + its type */
 }
 const _mc = new THREE.Color(), _hsl = {};
