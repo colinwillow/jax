@@ -154,9 +154,12 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   spiderPlace(G); spiderTick(G, moved / Math.max(dt, 1e-4), dt); }
 function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; const L = S.n, run = Math.min(1, sp / SPIDER.skitter);
   if (S.air || S.ball) { // in the air (the jet hop, a fall): the legs hang, a little spread, swinging -- no steps
-    for (let i = 0; i < L; i++) { const h = SPIDER.home[L][i], w = S.crawl.localToWorld(_spH.set(h.x * SPIDER.scale * .85, (-.1 + Math.sin(S.t * 6 + i) * .03) * SPIDER.scale, h.z * SPIDER.scale * .85));
-      S.feet[i].p.lerp(w, 1 - Math.exp(-10 * dt)); S.feet[i].t = 1; } }
-  else {
+    /* (build 759, his: 'when they fly... a piece of the leg is MISSING, the legs look like they're floating') the feet used to lerp in WORLD space at 10/s:
+       on take-off (5 m/s up) they lagged far below, out of reach, so every leg hung straight down under the belly -- its hip piece hidden by the body and
+       the long segments reading as detached. Now the air pose is held in the BODY's frame (no lag): the ground stance, splayed a touch wider, swaying */
+    for (let i = 0; i < L; i++) { const h = SPIDER.home[L][i], sw = Math.sin(S.t * 6 + i * 1.7) * .035, w = S.crawl.localToWorld(_spH.set(h.x * SPIDER.scale * 1.05, (.04 + sw) * SPIDER.scale, h.z * SPIDER.scale * 1.05));
+      if (S.feet[i].air !== true) { S.feet[i].air = true; S.feet[i].p.lerp(w, .5); } else S.feet[i].p.lerp(w, 1 - Math.exp(-30 * dt)); S.feet[i].t = 1; } }
+  else { for (let i = 0; i < L; i++) S.feet[i].air = false;
   // ---- the steps: a foot too far from its home steps there (plus a lead along the velocity), its group at a time
   const stride = SPIDER.stride + (SPIDER.strideRun - SPIDER.stride) * run, T = SPIDER.stepT + (SPIDER.stepTRun - SPIDER.stepT) * run;
   const lead = _spU.copy(S.vel).multiplyScalar(SPIDER.lead * T * 2.2);
