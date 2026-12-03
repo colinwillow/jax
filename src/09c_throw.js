@@ -53,3 +53,43 @@ function throwPose(dt) { const P = player;
   B.LeftArm.getWorldPosition(_thS); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, put(_thT, _thS, 3), pole(4), k);
 }
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { TH2, throwTest: { far() { const P = player; TPS.tgt = (TPS.tgt || new THREE.Vector3()).set(P.pos.x + Math.sin(P.yaw) * 20, P.pos.y, P.pos.z + Math.cos(P.yaw) * 20); }, quick() { nadeCd = 0; this.far(); quickNade(); }, hold(on) { if (on) QN.held = true; else { QN.held = false; nadeCd = 0; this.far(); quickNade(); } } } }); }, 0); /* debug handles */
+// ---------------------------------------------------------------- AIR DROP POSE (his: "holding a bomb in the air to drop it, she needs to EASE into a holding-bomb
+// pose, maybe bending over a little like she's going to drop it. Right now if you're doing a flip she just keeps flipping; if you're just in the air and hold the
+// bomb button she just floats"). While the air drop aim is held (09 AIRNADE.on): any flip settles upright fast (the aim-hold settle, F.fast, ~.12 s), then
+// over ~.25 s (AD.rateIn) she eases into DROP-READY over her hover: bent forward from the hips + spine (AD.bend), head down at the landing ring, the throwing
+// hand low in front of / under her chest over the drop, the off arm out for balance, knees tucked a little (the jet feet keep firing), a small hover sway.
+// RELEASE: a short downward FLICK of the hand (AD.flick s), the grenade leaving the ACTUAL hand at that frame on the aimed arc, then she eases back out
+// (AD.rateOut). QUICK TAP in the air (06 gbDrop): the same flick fast -- in, flick at AD.qRel s (the grenade goes then), out. Perf PLAYER & MOVES:
+// AIR DROP POSE ON / OFF (jax.airDropPose).
+const AD = { on: true, k: 0, ft: -1, quick: false, pend: null, was: false, rateIn: 12, rateOut: 7, qIn: 28, qRel: .08, flick: .14, bend: .52, hip: .18, head: .35, thigh: .5, shin: -.85 };
+try { if (localStorage.getItem('jax.airDropPose') === '0') AD.on = false; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'AIR DROP POSE: ' + (AD.on ? 'ON' : 'OFF'); }; draw();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AD.on = !AD.on; try { localStorage.setItem('jax.airDropPose', AD.on ? '1' : '0'); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b); }, 0);
+const _adV = new THREE.Vector3();
+function adHand(out) { const hb = handBone(); if (!AD.on || !hb || !model) return null; model.updateMatrixWorld(true); return hb.getWorldPosition(out); }
+function adSettleFlip() { const F = player.aflip; if (F && !F.finish && !F.fast) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; } }
+// a drop was let go: held (aimed -- the caller throws now, from the hand) or quick (fire(start) runs at the flick frame)
+function adRelease(quick, fire) { if (!AD.on || !model || player.grounded) return fire(null);
+  AD.ft = 0; AD.quick = quick; if (quick) { adSettleFlip(); AD.pend = fire; } else fire(adHand(_adV)); }
+function airDropPose(dt) { const P = player, aim = typeof AIRNADE !== 'undefined' && AIRNADE.on;
+  if (aim && !AD.was) adSettleFlip(); AD.was = aim;
+  if (AD.ft >= 0) { AD.ft += dt; if (AD.pend && AD.ft >= AD.qRel) { const f = AD.pend; AD.pend = null; f(adHand(_adV)); } if (AD.ft > (AD.quick ? .3 : AD.flick + .1)) AD.ft = -1; }
+  const want = AD.on && !P.grounded && !P.kd && !selecting && (aim || (AD.ft >= 0 && (!AD.quick || AD.ft < .16)));
+  AD.k = damp(AD.k, want ? 1 : 0, want ? (AD.quick ? AD.qIn : AD.rateIn) : AD.rateOut, dt); if (P.grounded) AD.k = 0;
+  if (AD.k < .005 || !model || P.aflip || P.mel) return; const B = wrBones(), rc = RECS[charId]; if (!B || !rc) return;
+  const k = thEase(clamp(AD.k, 0, 1)), sw = Math.sin(clock * 8.2) * .03 * (aim ? 1 : 0); /* the hover sway */
+  gravDir(_thF.set(Math.sin(P.yaw), 0, Math.cos(P.yaw))); gravDir(_thU.set(0, 1, 0)); _thR.crossVectors(_thF, _thU);
+  model.updateMatrixWorld(true);
+  /* the flick: 0 -> .35 of AD.flick a little lift, then the hand snaps down + forward */ const fl = AD.ft < 0 ? 0 : AD.ft < AD.flick * .35 ? -.4 * AD.ft / (AD.flick * .35) : AD.ft < AD.flick ? -.4 + 1.4 * (AD.ft - AD.flick * .35) / (AD.flick * .65) : 1;
+  for (const [n, s] of [['LeftUpLeg', 1], ['RightUpLeg', 1]]) thRotW(B[n], _thR, AD.thigh * k * (n[0] === 'L' ? 1 : .8)); /* knees up a little */
+  for (const n of ['LeftLeg', 'RightLeg']) thRotW(B[n], _thR, AD.shin * k);
+  thRotW(B.Hips, _thR, -AD.hip * k);
+  for (const bn of [rc.spine, rc.spine1, spine2]) thRotW(bn, _thR, -(AD.bend + sw) * k / 3); /* bent over */
+  if (rc.head) thRotW(rc.head, _thR, -AD.head * k);
+  const put = (sh, f, r, u) => _thT.copy(sh).addScaledVector(_thF, f).addScaledVector(_thR, r).addScaledVector(_thU, u);
+  const pole = (f, r, u) => _thP.set(0, 0, 0).addScaledVector(_thF, f).addScaledVector(_thR, r).addScaledVector(_thU, u).normalize();
+  B.RightArm.getWorldPosition(_thS); wrLimb(B.RightArm, B.RightForeArm, B.RightHand, put(_thS, .3 + .18 * Math.max(0, fl), -.06, -.5 - .2 * fl + sw), pole(-.35, .65, .2), k);
+  B.LeftArm.getWorldPosition(_thS); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, put(_thS, .08, -.55, -.18 - sw), pole(-.4, -.2, -.85), k);
+}
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { AD, adTest: { down() { airNadeDown('key'); AIRNADE.t0 -= 1000; }, up() { airNadeUp(); }, tap() { nadeCd = 0; gbDrop(); } } }); }, 0); /* debug handles */

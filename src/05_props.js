@@ -476,7 +476,7 @@ function updateThrow(dt) {
   const P = player;
   const before = P.throwT; P.throwT += dt;
   const hb = handBone();
-  const show = (weapon() === 'grenade' || nadeQuick()) && !!hb && (nadeShown || QN.held || (P.throwT < THROW.relT));
+  const show = ((weapon() === 'grenade' || nadeQuick()) && !!hb && (nadeShown || QN.held || (P.throwT < THROW.relT))) || (!!hb && AD.on && AD.k > .3 && (AIRNADE.on || !!AD.pend)); /* (09c) the AIR DROP pose holds a grenade */
   handNade.visible = show && !selecting;
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {

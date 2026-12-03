@@ -1090,8 +1090,9 @@ function airNadeUp() { const A = AIRNADE; A.btn = null; if (A.on) airNadeRelease
 function airNadeAim() { const A = AIRNADE; if (A.on) return; A.on = true; A.off.set(0, 0); sfxSet('ui', .35, .8, .9); }
 function airNadeRelease() { const A = AIRNADE; if (!A.on) return; A.on = false; player.dropBend = 0; if (nadeCd > 0 || player.grounded) { if (A.ring) A.ring.visible = false; return; }
   const P = player; airNadeLand(); nadeCd = .45;
-  throwGrenade(new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25 + A.dv.x, GBTN.dropV, P.vel.z * .25 + A.dv.z), CHARGES.shift() || null);
-  grenades.at(-1).fuse = Math.max(GBTN.dropFuse, A.tF + .25); grenades.at(-1).drop = true; nadeHud(); sfxWhoosh(); if (A.ring) A.ring.visible = false; }
+  adRelease(false, st => { const s0 = new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), s = st ? st.clone() : s0, T = Math.max(.15, A.tF || .5); /* (09c AIR DROP POSE) from her HAND, the sideways speed trimmed so it still lands on the ring */
+  throwGrenade(s, new THREE.Vector3(P.vel.x * .25 + A.dv.x - (s.x - s0.x) / T, GBTN.dropV, P.vel.z * .25 + A.dv.z - (s.z - s0.z) / T), CHARGES.shift() || null);
+  grenades.at(-1).fuse = Math.max(GBTN.dropFuse, A.tF + .25); grenades.at(-1).drop = true; nadeHud(); sfxWhoosh(); }); if (A.ring) A.ring.visible = false; }
 const _anP = new THREE.Vector3(), _anV = new THREE.Vector3();
 function airNadeSim(dvx, dvz) { /* the grenade's own flight from the drop: NADE_G, solidAt, enemies -> landing point + time */
   const P = player; _anP.set(P.pos.x, P.pos.y + .35, P.pos.z); _anV.set(P.vel.x * .25 + dvx, GBTN.dropV, P.vel.z * .25 + dvz); let t = 0;

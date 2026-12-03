@@ -451,7 +451,8 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
       try { localStorage.setItem('jax.gren', JSON.stringify({ min: GREN.min, max: GREN.max })); } catch (er) {} lbl(); document.querySelectorAll('#perf button').forEach(x => { if (x !== b && x.textContent.startsWith('GREN')) x.textContent = x.textContent.replace(/\d+ m/, GREN[x.textContent.startsWith('GREN MAX') ? 'max' : 'min'] + ' m'); }); });
     row.insertBefore(b, row.firstChild); } }, 0);
 function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // straight down under her, a short fuse: the bomb jump / a bomb on whoever is below
-  throwGrenade(new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25, GBTN.dropV, P.vel.z * .25), CHARGES.shift() || null); grenades.at(-1).fuse = GBTN.dropFuse; grenades.at(-1).drop = true; /* (568) sticky: keeps its short fuse (the bomb jump) */ nadeHud(); sfxWhoosh(); }
+  adRelease(true, st => { /* (09c AIR DROP POSE) the quick flick: the grenade leaves her hand at the flick frame */
+  throwGrenade(st ? st.clone() : new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25, GBTN.dropV, P.vel.z * .25), CHARGES.shift() || null); grenades.at(-1).fuse = GBTN.dropFuse; grenades.at(-1).drop = true; /* (568) sticky: keeps its short fuse (the bomb jump) */ nadeHud(); sfxWhoosh(); }); }
 function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), mf = document.getElementById('mapframe'), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth + ':' + (mf ? Math.round(mf.getBoundingClientRect().left) : 0); /* (605) + the map: the button sits left of it */
   if (k !== bombPlaced && r.height > 0) { bombPlaced = k; // just BELOW the rail (portrait: under its foot; landscape: under the row's right end)
     bombBtn.style.bottom = 'auto';
