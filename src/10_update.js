@@ -591,7 +591,7 @@ function warmAll() {
   const r = new THREE.Group(); r.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat)); tmp.add(r);
   const nd = new THREE.Mesh(nadeGeo, nadeMat); nd.position.x = 1; tmp.add(nd, new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed));
   scene.add(tmp);
-  const showAll = root => root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
+  const showAll = root => root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } });   /* never a hidden LIGHT: that compiled every material once more for a light set play never uses */
   showAll(scene); showAll(stage);
   const dc = debMesh.count, rc = rainMesh.count; debMesh.count = Math.max(1, dc); rainMesh.count = Math.max(1, rc);
   warpSweep(); /* GRID WARP (03b): patched before the compile */ kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
@@ -619,9 +619,13 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
     try { await frame(); await frame(); newObjPatch(scene); setP(.25);
       const shown = [], culled = [];
       giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
-      for (const root of [scene, stage]) root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+      for (const root of [scene, stage]) root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
       setP(.35);
+      /* three's compile() gathers lights with a plain traverse (hidden ones too): the hidden lights step out of the scene for it, so it compiles the
+         light set play really renders with */
+      const offL = []; for (const root of [scene, stage]) root.traverse(o => { if (o.isLight && !o.visible && o.parent) offL.push([o, o.parent]); }); for (const [o, p] of offL) p.remove(o);
       try { if (renderer.compileAsync) { await renderer.compileAsync(scene, camera); setP(.6); await renderer.compileAsync(stage, camera); } } catch (e) { console.warn('[pload] compileAsync', e); }
+      for (const [o, p] of offL) p.add(o);
       for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false;
       setP(.7); await frame(); warmAll(); setP(.8);
       await wait(1200); newObjPatch(scene); warmAll(); setP(.95); await frame(); await frame();
@@ -819,7 +823,39 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
    every second; each frame an empty one's layer mask is 0 (no camera, no shadow camera sees it) and back to what it was once it holds something. */
 const IM0 = { list: [] };
 setInterval(() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) { if (o.userData.lm0 === undefined) o.userData.lm0 = o.layers.mask; L.push(o); } }); IM0.list = L; }, 1000);
-function im0Tick() { for (const m of IM0.list) { const want = m.count > 0 ? m.userData.lm0 : 0; if (m.layers.mask !== want) m.layers.mask = want; } }
+/* FOG CULL (optimization pass, his street: ~500k tris, half of it city blocks): a block shard (one per chunk square) lying wholly beyond the fog's far
+   distance (x FOGC.k) is drawn as pure fog colour -- skip it (+10 % margin). Default ON; perf panel FOG CULL ON / OFF (jax.fogcull). */
+const FOGC = { on: (() => { try { return localStorage.getItem('jax.fogcull') !== '0'; } catch (e) { return true; } })(), k: 1.1, n: 0 };
+function im0Tick() { const F = scene.fog, cp = camera.position, lim = FOGC.on && F && F.far ? F.far * FOGC.k : 0; FOGC.n = 0;
+  for (const m of IM0.list) { let want = m.count > 0 ? m.userData.lm0 : 0;
+    if (want && lim && m.userData.sk !== undefined && m.boundingSphere) { m.updateMatrixWorld(); const bs = m.boundingSphere, d = cp.distanceTo(_imC.copy(bs.center).applyMatrix4(m.matrixWorld)) - bs.radius; if (d > lim) { want = 0; FOGC.n++; } }
+    if (m.layers.mask !== want) m.layers.mask = want; } }
+const _imC = new THREE.Vector3();
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'FOG CULL ' + (FOGC.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FOGC.on = !FOGC.on; try { localStorage.setItem('jax.fogcull', FOGC.on ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
+/* LIGHTS LEAN (optimization pass, his phone: 0.75x RES floor, GPU-bound at 213-500k tris -- the cost is per PIXEL): every lit pixel ran 14 lights,
+   7 of them dark in normal play -- the select stage's 3 directionals (faded to 0 once he plays) and the 4 flash point lights (explosion / pickup /
+   gun / muzzle: 0 between shots). three keeps a light in every shader while it is visible, whatever its intensity. ON: the select lights leave
+   the scene's light list once faded (one recompile at that moment, not per frame); the 4 flash lights stay as the systems' handles but never light --
+   ONE shared point light copies whichever of them is brightest each frame (so two flashes at once show only the stronger). 14 -> 9 lights per pixel.
+   Perf panel: LIGHTS LEAN ON / OFF (jax.lean). */
+const LLEAN = { on: (() => { try { return localStorage.getItem('jax.lean') !== '0'; } catch (e) { return true; } })(), fx: null, src: null };
+function lightLean() { const sel = [selKey, selRim, selFill];
+  if (!LLEAN.src) { LLEAN.src = [flash, PICKLIGHT, gunLight, flashLight].filter(l => l && l.isPointLight); LLEAN.fx = new THREE.PointLight(0xffffff, 0, 10, 1.6); scene.add(LLEAN.fx); }
+  /* (fix) the light COUNT must not change mid-play: every change recompiles every lit material (~300 programs, seconds on a phone; 692-694 hit it at
+     play start, at the select fade and at dusk / dawn). The flash set is lean from the first frame (title too); the select lights leave the moment play
+     starts -- selGo's warm-up (warmAll) then compiles the final set during the transition -- so their ~1 s fade-out became a cut. */
+  /* (re-land after the 696 freeze) the select lights are NEVER taken out: they stay in the list (dark in play), so the title, the play loader and play
+     share ONE light set -- one compiled program per material, no recompile at START */
+  for (const l of LLEAN.src) if (l.visible === LLEAN.on) l.visible = !LLEAN.on;
+  const F = LLEAN.fx; if (F.visible !== LLEAN.on) F.visible = LLEAN.on; if (!LLEAN.on) return;
+  let best = null; for (const l of LLEAN.src) if (l.intensity > (best ? best.intensity : 1e-3)) best = l;
+  if (!best) { F.intensity = 0; return; } best.updateMatrixWorld(); F.position.setFromMatrixPosition(best.matrixWorld); F.color.copy(best.color); F.intensity = best.intensity; F.distance = best.distance; F.decay = best.decay; }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'LIGHTS LEAN ' + (LLEAN.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LLEAN.on = !LLEAN.on; try { localStorage.setItem('jax.lean', LLEAN.on ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
+{ try { KL.msaaLow = localStorage.getItem('jax.msaalow') !== '0'; } catch (e) {} }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'MSAA AT LOW RES ' + (KL.msaaLow ? '2x' : '4x'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); KL.msaaLow = !KL.msaaLow; try { localStorage.setItem('jax.msaalow', KL.msaaLow ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 // the CPU split (frame-rate pass, his: "when the wasps come out it starts getting slow"): per frame, averaged since the last readout -- the whole game
 // update, the enemies in it, the WASPS alone (and how many are alive), the bullets, and the render submit (draw calls + post). cpu >> their sum = the rest
@@ -842,7 +878,10 @@ function perfTick(ms, cpu) {
   if (PERF.t >= 500) { if (PERF.on) { const i = renderer.info;
       PERF.el.innerHTML = (DRES.auto ? '' : `<span style="color:#ffb030"><b>RES FIXED ${renderer.getPixelRatio().toFixed(2)}</b></span> &middot; `) + `<b>${Math.round(PERF.n * 1000 / PERF.t)}</b> FPS &nbsp; worst ${Math.round(PERF.worst)} ms<br>${i.render.calls} draws &nbsp; ${(i.render.triangles / 1000).toFixed(0)}k tris<br>${i.programs ? i.programs.length : 0} shaders &nbsp; ${renderer.getPixelRatio().toFixed(2)}x &nbsp; cpu ${(PERF.cpu / PERF.n).toFixed(0)} ms` + voxPerf() + rphPerf() + barrelPerf() + gravTpPerf() + perfSplit(); }
     { const i = renderer.info; fpsChip(Math.round(PERF.n * 1000 / PERF.t), PERF.worst, i.render.calls + ' draws · ' + (i.render.triangles / 1000).toFixed(0) + 'k tris · ' + renderer.getPixelRatio().toFixed(2) + 'x · cpu ' + (PERF.cpu / Math.max(1, PERF.n)).toFixed(0) + ' ms' + (PERF.on ? '' : (sysTop(PERF.n), '')) + (SYS.top ? ' · top ' + SYS.top : '')); } /* (his: 'I can't see the draws and tris anymore') the HUD chip carries them too */ /* (488) FPS ON HUD (08) */ PERF.n = 0; PERF.t = 0; PERF.cpu = 0; PERF.worst = 0; }
-}
+}/* (re-land) the lean light set is in place BEFORE the boot warm-up compiles anything: a material keeps every program variant it has ever compiled, so a
+   boot compile with the old 14-light set left ~100 programs nobody uses (435 steady vs ~335) */
+try { lightLean(); NLIGHTS.forEach((l, i) => { l.visible = NL.all || i < 2; }); } catch (e) { console.warn('[lean] init', e); }
+
 let last = performance.now();
 // (build 316) the NaN must not STICK: his phone showed CAM NaN x532 with her position finite -- a camera / frame quaternion in GF had gone NaN and
 // every later frame inherited it (slerp of NaN stays NaN). Any non-finite GF quaternion / vector is reset from a finite sibling (or identity).
@@ -861,7 +900,7 @@ renderer.setAnimationLoop(() => {
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (DBG.camHook) DBG.camHook(camera, player);
   try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
-  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
+  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
