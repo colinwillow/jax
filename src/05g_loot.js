@@ -759,6 +759,40 @@ function gunCatchArm() { /* (10, after the swap flourish) the catch pose: an IK 
 // ---- debug (after every part has run)
 setTimeout(() => {
   const row = document.querySelector('#perf .prow');
+  /* THE PISTOL TYPE MENU (his: "put a long press on the pistol weapon button to pull up a sub menu to select them"): hold the PISTOL (or DUAL) slot on the
+     weapon rack PTM.hold s (a fill ring on the slot) -> a fan of the five types opens round it toward the screen centre; slide onto one + let go = that type
+     (ui tick + its fire sound, softly; the toast; out comes the pistol); let go on nothing = cancel. A quick tap / a slide off the slot is the rack's own
+     (06) as before -- the press only becomes the menu once the hold completes, and then the rack's drag is dropped so it neither swaps nor fires. */
+  { const wb = document.getElementById('wswap'); if (wb) {
+    const PTM = { hold: .4, move: 14, p: null, open: false, sel: null, chips: [] },
+      COL = { classic: '#9effe0', plasma: '#ff3ad0', laser: '#ff4ae0', rail: '#d04aff', ray: '#7affd8' }, ICO = { classic: '●', plasma: '◆', laser: '│', rail: '≡', ray: '∿' };
+    const ring = document.createElement('div'); ring.style.cssText = 'position:fixed;z-index:40;pointer-events:none;display:none;width:56px;height:56px';
+    ring.innerHTML = '<svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle class="f" cx="28" cy="28" r="24" fill="none" stroke="#ff3ad0" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8" transform="rotate(-90 28 28)"/></svg>';
+    document.body.appendChild(ring); const rf = ring.querySelector('.f');
+    const menu = document.createElement('div'); menu.style.cssText = 'position:fixed;inset:0;z-index:41;pointer-events:none;display:none'; document.body.appendChild(menu);
+    for (const k of PTYPE.keys) { const c = document.createElement('div'); c.dataset.k = k;
+      c.style.cssText = 'position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(14,10,24,.92);border:2px solid ' + COL[k] + ';color:' + COL[k] + ';display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 20px/1 system-ui,sans-serif;transition:transform .08s';
+      c.innerHTML = '<span>' + ICO[k] + '</span><span style="font:800 8px/1 system-ui,sans-serif;letter-spacing:.08em;margin-top:3px;color:#fff">' + k.toUpperCase() + '</span>'; menu.appendChild(c); PTM.chips.push(c); }
+    const slotEl = (x, y) => { const i = wslot(wrow() ? x : y), w = WEAPONS[i]; return w === 'pistol' || w === 'dual' ? wb.querySelector('[data-w="' + w + '"]') : null; };
+    const close = () => { PTM.p = null; PTM.open = false; PTM.sel = null; ring.style.display = 'none'; menu.style.display = 'none'; };
+    function openMenu() { const P = PTM.p; PTM.open = true; ring.style.display = 'none'; if (typeof wsl !== 'undefined') { wsl = null; wb.classList.remove('drag'); wshow(-1); } /* the rack's press is ours now */
+      const r = P.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, a0 = Math.atan2(innerHeight / 2 - cy, innerWidth / 2 - cx), R = 112, n = PTM.chips.length;
+      PTM.chips.forEach((c, i) => { const a = a0 + (i - (n - 1) / 2) * .6; let x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R; x = Math.min(innerWidth - 32, Math.max(32, x)); y = Math.min(innerHeight - 32, Math.max(32, y));
+        c.style.left = x + 'px'; c.style.top = y + 'px'; c.style.transform = c.dataset.k === PTYPE.k ? 'scale(1.08)' : 'scale(1)'; c.style.background = c.dataset.k === PTYPE.k ? 'rgba(60,20,70,.95)' : 'rgba(14,10,24,.92)'; });
+      menu.style.display = ''; sfxSet('ui', .6, 1.3, 1.4); haptic(12); }
+    function hover(x, y) { let best = null, bd = 40 * 40; for (const c of PTM.chips) { const dx = parseFloat(c.style.left) - x, dy = parseFloat(c.style.top) - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
+      if (best !== PTM.sel) { if (PTM.sel) PTM.sel.style.transform = 'scale(1)'; PTM.sel = best; if (best) { best.style.transform = 'scale(1.25)'; sfxSet('ui', .45, 1.1, 1.2); } } }
+    function pick(k) { PTYPE.k = k; try { localStorage.setItem('jax.ptype', k); } catch (e) {} sfxSet('ui', .6, 1.2, 1.3); if (typeof sfxGun === 'function') { try { sfxGun(k, 'fire', { vol: .35 }); } catch (e) {} }
+      lootToast(k.toUpperCase() + ' PISTOL', parseInt(COL[k].slice(1), 16)); const w = weapon(); if (w !== 'pistol' && w !== 'dual' && !selecting) swapTo(WEAPONS.indexOf(LOAD.slots.includes('dual') && !LOAD.slots.includes('pistol') ? 'dual' : 'pistol')); }
+    wb.addEventListener('pointerdown', e => { const el = slotEl(e.clientX, e.clientY); if (!el) return; PTM.p = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now(), el }; PTM.open = false;
+      const r = el.getBoundingClientRect(); ring.style.left = (r.left + r.width / 2 - 28) + 'px'; ring.style.top = (r.top + r.height / 2 - 28) + 'px'; rf.setAttribute('stroke-dashoffset', '150.8'); ring.style.display = '';
+      const tick = () => { const P = PTM.p; if (!P || PTM.open) return; const u = (performance.now() - P.t0) / 1000 / PTM.hold; rf.setAttribute('stroke-dashoffset', (150.8 * (1 - Math.min(1, u))).toFixed(1)); if (u >= 1) openMenu(); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick); }, true);
+    wb.addEventListener('pointermove', e => { const P = PTM.p; if (!P || e.pointerId !== P.id) return; if (PTM.open) { e.stopImmediatePropagation(); hover(e.clientX, e.clientY); return; }
+      if (Math.hypot(e.clientX - P.x, e.clientY - P.y) > PTM.move) close(); /* a slide: the rack's */ }, true);
+    const up = e => { const P = PTM.p; if (!P || e.pointerId !== P.id) return; if (PTM.open) { e.stopImmediatePropagation(); e.preventDefault(); hover(e.clientX, e.clientY); const s = PTM.sel; close(); if (s) pick(s.dataset.k); else sfxSet('ui', .4, .8, .85); } else close(); };
+    wb.addEventListener('pointerup', up, true); wb.addEventListener('pointercancel', up, true);
+    PTYPE.menu = { open: () => PTM, show: (el) => { PTM.p = { id: -1, x: 0, y: 0, t0: 0, el: el || wb.querySelector('[data-w="pistol"]') }; openMenu(); }, close }; } }
   if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'PISTOL TYPE: ' + PTYPE.k.toUpperCase(); lb(); /* (pistol types) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PTYPE.k = PTYPE.keys[(PTYPE.keys.indexOf(PTYPE.k) + 1) % PTYPE.keys.length]; try { localStorage.setItem('jax.ptype', PTYPE.k); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); lootToast(PTYPE.k.toUpperCase() + ' PISTOL', 0xff3ad0); }); /* (Dec 3, his: 'what sub menu? the menu is a million things') TOP of PLAYER & MOVES */ b.style.cssText += ';border-color:#ff3ad0'; if (typeof perfRow === 'function') { perfRow('PLAYER & MOVES', b); const up = () => { const p = b.parentNode; if (p) p.insertBefore(b, p.firstChild); else setTimeout(up, 100); }; setTimeout(up, 120); } else row.insertBefore(b, row.firstChild); }
   if (row) { const t = document.createElement('button'); t.textContent = 'LOOT TEST (a ring of crates)';
