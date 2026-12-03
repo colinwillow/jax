@@ -78,30 +78,46 @@ const gogScan = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMa
       gl_FragColor = vec4(vec3(.25, .95, 1.) * (band * .9 + lines), 1.); }` }));
 for (const m of [gogTint, gogScan]) { m.frustumCulled = false; m.visible = false; m.userData.noLook = true; scene.add(m); }
 const gogWire = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ uniforms: GOGU, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false, blending: THREE.AdditiveBlending,
-  vertexShader: `attribute float aS, aOn; uniform vec3 uCam; uniform float uRange; varying float vS, vOn, vF, vX; attribute float aX;
-    void main() { vS = aS; vOn = aOn; vX = aX; vec4 w = modelMatrix * vec4(position, 1.); vF = 1. - smoothstep(uRange * .6, uRange, distance(w.xyz, uCam)); gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform float uK, uT; varying float vS, vOn, vF, vX;
-    void main() { float edge = 1. - abs(vX); edge = edge * edge;                                                    /* a soft core across the ribbon */
-      float pulse = pow(fract(vS * .09 - uT * .55), 6.) * 1.6;                                                     /* energy flowing toward the heart */
-      vec3 live = vec3(.25, 1.4, 1.7) * (.35 + pulse), dead = vec3(.12, .09, .16);
-      gl_FragColor = vec4(mix(dead, live, vOn) * edge * vF * uK, 1.); }` }));
+  vertexShader: `attribute float aS, aOn; attribute vec3 aCol; uniform vec3 uCam; uniform float uRange; varying float vS, vOn, vF, vX; varying vec3 vCol; attribute float aX;
+    void main() { vS = aS; vOn = aOn; vX = aX; vCol = aCol; vec4 w = modelMatrix * vec4(position, 1.); vF = 1. - smoothstep(uRange * .6, uRange, distance(w.xyz, uCam)); gl_Position = projectionMatrix * viewMatrix * w; }`,
+  /* (build 761, his: "you can see the pulse going down the line in ONE direction, showing you which way") CHEVRONS: arrow-shaped pulses (the tip on the
+     centre line, ahead of the arms) racing toward what the line powers, bright at the head, a tail fading behind; a faint steady core between them */
+  fragmentShader: `uniform float uK, uT; varying float vS, vOn, vF, vX; varying vec3 vCol;
+    void main() { float ax = abs(vX), core = smoothstep(.35, 0., ax) * .3;
+      float ph = fract(vS * .16 - uT * 1.15 + ax * .55);                                                        /* one chevron every ~6 m, pointing + moving toward the heart */
+      float head = smoothstep(.86, .97, ph) * (1. - smoothstep(.97, 1., ph)), tail = smoothstep(.45, .97, ph) * .35;
+      float chev = (head * 1.9 + tail) * (1. - smoothstep(.82, 1., ax));
+      vec3 live = vCol * (core + chev), dead = vec3(.1, .08, .13) * (core + .15);
+      gl_FragColor = vec4(mix(dead, live, vOn) * vF * uK, 1.); }` }));
 gogWire.frustumCulled = false; gogWire.visible = false; gogWire.renderOrder = 9993; gogWire.userData.noLook = true; scene.add(gogWire);
-const GOGW = { sig: '', W: .6, depth: 1.4, grid: 32 };
+const GOGW = { sig: '', W: 1.1, depth: 1.4, grid: 32 };
+// (build 761, his: "big gates or stuff you need to open... you follow the path in x-ray... long lines across the entire map... colour-coordinated") THE LINK
+// TABLE: any powered thing gets a wire by registering ONE row -- gogLink(id, from, to, colour, on): from / to are [x, y, z] or functions returning one,
+// on a boolean or a function (false = the line goes dark), colour one of GOGL.pal. Routed along the street grid however far apart. The hives register
+// their generator -> heart lines themselves each rebuild. (No gates / puzzles yet: the plumbing only.)
+const GOGL = { rows: new Map(), ver: 0, pal: { cyan: [.25, 1.5, 1.8], blue: [.3, .6, 2.1], red: [2.1, .3, .25], green: [.35, 1.9, .5], yellow: [1.9, 1.55, .3] } };
+function gogLink(id, from, to, colour = 'cyan', on = true) { GOGL.rows.set(id, { from, to, colour, on }); GOGL.ver++; }
+function gogUnlink(id) { if (GOGL.rows.delete(id)) GOGL.ver++; }
 // one link's path: down beside the generator, along the nearest street line, across on the heart's street line, up into it
 function gogRoute(a, b) { const g = GOGW.grid, line = v => Math.round((v + g / 2) / g) * g - g / 2, y = -GOGW.depth, xa = line(a.x), zb = line(b.z);
   return [[a.x, a.y, a.z], [a.x, y, a.z], [xa, y, a.z], [xa, y, zb], [b.x, y, zb], [b.x, y, b.z], [b.x, b.y, b.z]]; }
-function gogWires() { if (typeof HIVE === 'undefined') return; let sig = ''; for (const S of HIVE.live) { sig += S.D.id + ':'; for (const H of S.hubs) sig += H.alive ? 1 : 0; sig += ';'; }
+function gogHiveLinks() { if (typeof HIVE === 'undefined') return; const keep = new Set();
+  for (const S of HIVE.live) { const heart = () => [S.c.x, S.c.y + (S.D.style ? 2 : 5), S.c.z];
+    S.hubs.forEach((H, i) => { if (!H.b0) return; const id = 'hive:' + S.D.id + ':' + i; keep.add(id); if (!GOGL.rows.has(id)) gogLink(id, () => [H.b0.x, H.b0.y, H.b0.z], heart, 'cyan', () => H.alive); }); }
+  for (const id of [...GOGL.rows.keys()]) if (id.startsWith('hive:') && !keep.has(id)) gogUnlink(id); }
+const _gfv = v => typeof v === "function" ? v() : v;
+function gogWires() { gogHiveLinks(); let sig = GOGL.ver + '|'; for (const R of GOGL.rows.values()) sig += _gfv(R.on) ? 1 : 0;
   if (sig === GOGW.sig) return; GOGW.sig = sig;
-  const P = [], AS = [], AO = [], AX = [], I = [], W = GOGW.W / 2;
-  const quad = (p0, p1, s0, s1, on, side) => { const b = P.length / 3; for (const [p, s] of [[p0, s0], [p1, s1]]) for (const x of [-1, 1]) { P.push(p[0] + side[0] * x * W, p[1] + side[1] * x * W, p[2] + side[2] * x * W); AS.push(s); AO.push(on); AX.push(x); } I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); };
-  for (const S of HIVE.live) { const heart = [S.c.x, S.c.y + (S.D.style ? 2 : 5), S.c.z];
-    for (const H of S.hubs) { if (!H.b0) continue; const pts = gogRoute(H.b0, { x: heart[0], y: heart[1], z: heart[2] }), on = H.alive ? 1 : 0; let s = 0;
-      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (L < .01) continue;
-        if (Math.abs(b[1] - a[1]) > .01) { quad(a, b, s, s + L, on, [1, 0, 0]); quad(a, b, s, s + L, on, [0, 0, 1]); }   /* a riser: crossed quads */
-        else { const dx = (b[0] - a[0]) / L, dz = (b[2] - a[2]) / L; quad(a, b, s, s + L, on, [-dz, 0, dx]); }          /* a run: flat */
-        s += L; } } }
+  const P = [], AS = [], AO = [], AX = [], AC = [], I = [], W = GOGW.W / 2;
+  const quad = (p0, p1, s0, s1, on, side, col) => { const b = P.length / 3; for (const [p, s] of [[p0, s0], [p1, s1]]) for (const x of [-1, 1]) { P.push(p[0] + side[0] * x * W, p[1] + side[1] * x * W, p[2] + side[2] * x * W); AS.push(s); AO.push(on); AX.push(x); AC.push(...col); } I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); };
+  for (const R of GOGL.rows.values()) { const a0 = _gfv(R.from), b0 = _gfv(R.to); if (!a0 || !b0) continue; const col = GOGL.pal[R.colour] || GOGL.pal.cyan, on = _gfv(R.on) ? 1 : 0;
+    const pts = gogRoute({ x: a0[0], y: a0[1], z: a0[2] }, { x: b0[0], y: b0[1], z: b0[2] }); let s = 0;
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (L < .01) continue;
+      if (Math.abs(b[1] - a[1]) > .01) { quad(a, b, s, s + L, on, [1, 0, 0], col); quad(a, b, s, s + L, on, [0, 0, 1], col); }   /* a riser: crossed quads */
+      else { const dx = (b[0] - a[0]) / L, dz = (b[2] - a[2]) / L; quad(a, b, s, s + L, on, [-dz, 0, dx], col); }          /* a run: flat */
+      s += L; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(AS, 1)); g.setAttribute('aOn', new THREE.Float32BufferAttribute(AO, 1));
-  g.setAttribute('aX', new THREE.Float32BufferAttribute(AX, 1)); g.setIndex(I); gogWire.geometry.dispose(); gogWire.geometry = g; GOGW.n = I.length / 6; }
+  g.setAttribute('aX', new THREE.Float32BufferAttribute(AX, 1)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(AC, 3)); g.setIndex(I); gogWire.geometry.dispose(); gogWire.geometry = g; GOGW.n = I.length / 6; }
 gogTint.renderOrder = 9990; gogScan.renderOrder = 9992;
 // the HEAT GLOWS: billboards (world xyz + size, colour + kind), additive, through everything
 const gogGlow = (() => { const N = GOG.max, P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = P.index; g.setAttribute('position', P.attributes.position); g.setAttribute('uv', P.attributes.uv);
@@ -122,18 +138,68 @@ const gogGlow = (() => { const N = GOG.max, P = new THREE.PlaneGeometry(1, 1), g
 setTimeout(() => { try { for (const m of [gogTint, gogScan, gogGlow, gogWire]) { m.visible = true; renderer.compile(m, camera); m.visible = false; }
   const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(bx, GOGE.mat, 1), pm = new THREE.Mesh(bx, GOGE.mat); W.add(im, pm); scene.add(W); renderer.compile(W, camera); scene.remove(W); }
   catch (e) { console.warn('goggles warm', e); } }, 0);   /* compiled at boot: the first tap never stalls */   /* compiled at boot: the first tap never stalls */
-const GOGC = { gen: [.25, 1.6, 1.9], beacon: [.5, 1.9, 2.1], pick: [.3, 1.4, 1.6], enemy: [1.4, .38, .22] };
+const GOGC = { gen: [.1, .65, .8], beacon: [.3, 1.1, 1.3], pick: [.12, .55, .65], enemy: [.6, .16, .1] };   /* (build 761) faint halos now: the X-RAY MODELS carry the read */
+const gogHidden = o => !!(o && ((o.userData && o.userData.goggleHide) || o.goggleHide));   /* (build 761) a thing can shield itself from the goggles (unused yet: everything shows) */
 function gogFill() { const A = gogGlow.geometry.attributes, P = A.aP.array, C = A.aC.array, cp = camera.position, R = GOG.range; let n = 0;
-  const put = (x, y, z, s, col, ph) => { if (n >= GOG.max) return; if ((x - cp.x) ** 2 + (z - cp.z) ** 2 > R * R) return; const i = n * 4; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = s; C[i] = col[0]; C[i + 1] = col[1]; C[i + 2] = col[2]; C[i + 3] = ph; n++; };
+  const put = (x, y, z, s, col, ph, o) => { if (n >= GOG.max || gogHidden(o)) return; if ((x - cp.x) ** 2 + (z - cp.z) ** 2 > R * R) return; const i = n * 4; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = s; C[i] = col[0]; C[i + 1] = col[1]; C[i + 2] = col[2]; C[i + 3] = ph; n++; };
   if (typeof HIVE !== 'undefined') for (const S of HIVE.live) { let k = 0;
     for (const H of S.hubs) { k++; if (H.alive && H.c) put(H.c.x, H.c.y, H.c.z, 3 * (H.k || 1), GOGC.gen, k * .21); }                     /* the generators */
-    if (S.B && S.B.alive !== false) put(S.c.x, S.c.y + (S.D.style ? 3 : 7), S.c.z, S.D.style ? 6 : 5, GOGC.beacon, .5); }              /* the beacon / the base's heart */
+    if (S.B && S.B.alive !== false) put(S.c.x, S.c.y + (S.D.style ? 3 : 7), S.c.z, S.D.style ? 6 : 5, GOGC.beacon, .5);               /* the beacon / the base's heart */
+    if (S.cache && S.cache.parent) put(S.cache.position.x, S.cache.position.y + .5, S.cache.position.z, 2.2, GOGC.pick, .4, S.cache); }   /* (761) the buried treasure under a base: everything with energy shows */
   for (const O of typeof ORBS !== 'undefined' ? ORBS : []) if (O.g && O.g.visible) put(O.g.position.x, O.g.position.y, O.g.position.z, 1.8, GOGC.pick, .1);
   for (const C2 of typeof CORES !== 'undefined' ? CORES : []) if (C2.g && C2.g.parent) put(C2.g.position.x, C2.g.position.y, C2.g.position.z, 2.4, GOGC.pick, .3);
   for (const J of typeof jetPickups !== 'undefined' ? jetPickups : []) if (J.m && J.m.visible) put(J.m.position.x, J.m.position.y, J.m.position.z, 2.2, GOGC.pick, .7);
   for (const D of typeof drops !== 'undefined' ? drops : []) if (D.m && D.m.parent) put(D.m.position.x, D.m.position.y, D.m.position.z, 1.6, GOGC.pick, .9);
   for (const G of typeof golems !== 'undefined' ? golems : []) if (G.alive && G.pos) put(G.pos.x, G.pos.y + 1, G.pos.z, 1.4 * (G.mech ? 1.6 : 1), GOGC.enemy, (G.pos.x * .13) % 1);
   gogGlow.geometry.instanceCount = GOG.n = n; A.aP.needsUpdate = true; A.aC.needsUpdate = true; }
+// ---- X-RAY MODELS (build 761, his: "it looks like the power-ups are just glowing spheres. Can we show an x-ray version of the power-ups -- the actual
+// model -- and the same for enemies"): the nearest XRC.max energy things in range get TWINS of their real meshes (the same geometry, skinned ones bound
+// to the same skeleton, like her see-through-wall twin) in an x-ray material -- a fresnel rim + a faint fill, through walls, pulsing: pickups cyan,
+// enemies hostile red-orange, objectives (generators, beacons / base hearts) bright cyan. Twins are made once per thing (on first sight), shown only
+// while the goggles are up; the three materials (plain + skinned) are compiled at boot. The heat glows stay as a faint halo behind them.
+const XRC = { max: 24, meshes: 90, t: 0, roots: new Set() };   /* nearest first, at most `meshes` twin draws in all */
+function xrMat(c) { const m = new THREE.ShaderMaterial({ uniforms: { uK: GOGU.uK, uT: GOGU.uT, uCol: { value: new THREE.Vector3(...c) } }, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false, blending: THREE.AdditiveBlending,
+  vertexShader: `#include <common>
+    #include <skinning_pars_vertex>
+    varying vec3 vN, vV;
+    void main() {
+      #include <beginnormal_vertex>
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <begin_vertex>
+      #include <skinning_vertex>
+      vec4 mv = modelViewMatrix * vec4(transformed, 1.0); vN = normalMatrix * objectNormal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uK, uT; uniform vec3 uCol; varying vec3 vN, vV;
+    void main() { vec3 n = vN / max(length(vN), 1e-4), v = vV / max(length(vV), 1e-4); float f = clamp(1. - abs(dot(n, v)), 0., 1.), rim = f * f * 1.6;
+      float scan = .75 + .25 * sin(uT * 4.2 - vV.y * 2.);                                                       /* a pulse rolling through it */
+      gl_FragColor = vec4(uCol * (rim + .12) * scan * uK, 1.); }` });
+  m.color = new THREE.Color(); m.emissive = new THREE.Color(); m.emissiveIntensity = 1; m.map = null; m.userData.xr = 1; return m; }   /* stand-ins: code flashing a model's colours hits these */
+const XRM = { pick: xrMat([.3, 1.7, 2]), enemy: xrMat([2, .5, .28]), obj: xrMat([.6, 2.3, 2.5]) };
+function xrTwins(root, mat) { if (root.userData.xrT) return root.userData.xrT; const T = [], L = [];
+  root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.xr && !o.userData.xray && o.geometry && o.geometry.attributes.position && o.geometry.attributes.normal) L.push(o); });
+  for (const o of L) { const t = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat) : new THREE.Mesh(o.geometry, mat);
+    if (o.isSkinnedMesh) { t.bind(o.skeleton, o.bindMatrix); o.parent.add(t); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); } else o.add(t);
+    t.userData.xr = 1; t.userData.noLook = true; t.renderOrder = 9994; t.frustumCulled = false; t.castShadow = t.receiveShadow = false; t.visible = false; t.raycast = () => {}; T.push(t); }
+  root.userData.xrT = T; XRC.roots.add(root); return T; }
+const _xw = new THREE.Vector3();
+function xrUpdate(dt, vis) { if (!vis) { if (XRC.on) { for (const r of XRC.roots) for (const t of r.userData.xrT) t.visible = false; XRC.on = false; } return; }
+  XRC.on = true; if ((XRC.t -= dt) > 0) return; XRC.t = .25; const cp = camera.position, R2 = GOG.range * GOG.range, C = [];
+  const add = (root, mat) => { if (!root || !root.parent || gogHidden(root)) return; root.getWorldPosition(_xw); const d = _xw.distanceToSquared(cp); if (d < R2) C.push([d, root, mat]); };
+  for (const O of typeof ORBS !== 'undefined' ? ORBS : []) if (O.g && O.g.visible) add(O.g, XRM.pick);
+  for (const C2 of typeof CORES !== 'undefined' ? CORES : []) add(C2.g, XRM.pick);
+  for (const J of typeof jetPickups !== 'undefined' ? jetPickups : []) if (J.m && J.m.visible) add(J.m, XRM.pick);
+  for (const D of typeof drops !== 'undefined' ? drops : []) add(D.m, XRM.pick);
+  for (const G of typeof golems !== 'undefined' ? golems : []) if (G.alive) add(G.m, XRM.enemy);
+  if (typeof HIVE !== 'undefined') for (const S of HIVE.live) { for (const H of S.hubs) if (H.alive) add(H.g, XRM.obj); if (S.B && S.B.alive !== false) add(S.bg || S.root, XRM.obj); if (S.cache) add(S.cache, XRM.pick); }
+  C.sort((a, b) => a[0] - b[0]); const want = new Set();
+  let nm = 0; for (let i = 0; i < Math.min(XRC.max, C.length); i++) { const [, root, mat] = C[i], T = xrTwins(root, mat); if (nm + T.length > XRC.meshes && want.size) break; nm += T.length; want.add(root); for (const t of T) t.visible = true; }
+  XRC.draws = nm;
+  for (const r of XRC.roots) if (!want.has(r)) { for (const t of r.userData.xrT) t.visible = false; if (!r.parent) XRC.roots.delete(r); }
+  XRC.n = want.size; }
+setTimeout(() => { try { const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), n = bx.attributes.position.count;   /* the x-ray variants, plain + skinned, compiled at boot */
+    const sg = bx.clone(); sg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4)); sg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => i % 4 ? 0 : 1), 4));
+    const bone = new THREE.Bone(); for (const m of Object.values(XRM)) { const sm = new THREE.SkinnedMesh(sg, m); sm.add(bone.clone()); sm.bind(new THREE.Skeleton([sm.children[0]])); W.add(new THREE.Mesh(bx, m), sm); }
+    scene.add(W); renderer.compile(W, camera); scene.remove(W); } catch (e) { console.warn('xray warm', e); } }, 0);
 function gogSet(on) { if (on === GOG.on || selecting) return; GOG.on = on; GOG.t = 0; if (on) { GOGU.uScan.value = 1.05; GOGE.last = -99; GOGE.sweepT = 0; } gogBtn.classList.toggle('on', on); try { sfxSet('ui', .55, on ? .7 : .55, on ? .8 : .65); } catch (e) {} }
 function gogTick(dt) { GOGU.uT.value += dt; const want = GOG.on && !selecting ? 1 : 0;
   GOG.k += (want - GOG.k) * Math.min(1, dt / GOG.ease * 2.2); if (Math.abs(want - GOG.k) < .004) GOG.k = want;
@@ -142,6 +208,7 @@ function gogTick(dt) { GOGU.uT.value += dt; const want = GOG.on && !selecting ? 
   GOGU.uK.value = GOG.k;
   if (GOG.on && GOG.k > .05) { if ((GOGE.sweepT -= dt) <= 0) { GOGE.sweepT = .5; gogSwap(); } } else if (!GOG.on && GOGE.mats.size) gogUnswap();
   if (GOG.on) for (const o of GOGE.hid.keys()) o.visible = false;   /* (kept hidden: some reassert their own visibility each frame) */
+  xrUpdate(dt, vis && GOG.on);
   if (!vis) return; GOGU.uCam.value.copy(camera.position); GOGU.uRange.value = GOG.range; gogFill(); gogWires();
   // the PULSE: a new one every GOG.rate s from where she stands, its front racing out at GOG.speed m/s
   const t = GOGU.uT.value; if (GOG.on && t - GOGE.last >= GOG.rate) { GOGE.last = t; GOGU.uO.value.copy(player.pos); gogPing(); }
@@ -179,4 +246,4 @@ setTimeout(() => { const b = document.createElement('button'), lbl = () => b.tex
   const sb = document.createElement('button'), sl = () => sb.textContent = 'GOGGLES STYLE ' + GOG.style; sl();
   sb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GOG.style = GOG.styles[(GOG.styles.indexOf(GOG.style) + 1) % GOG.styles.length]; try { localStorage.setItem('jax.gogS', GOG.style); } catch (er) {} sl(); });
   perfRow('LOOK', sb); }, 0);
-window.JAX && (window.JAX.gog = { GOG, GOGW, GOGE, set: gogSet, glow: gogGlow, wire: gogWire });
+window.JAX && (window.JAX.gog = { GOG, GOGW, GOGE, GOGL, XRC, link: gogLink, unlink: gogUnlink, set: gogSet, glow: gogGlow, wire: gogWire });
