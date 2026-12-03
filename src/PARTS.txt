@@ -19,6 +19,7 @@
 05b_crane_look
 05c_crane_play
 05d_hive
+05k_shaft
 05e_cubezone
 05f_centipede
 05g_loot

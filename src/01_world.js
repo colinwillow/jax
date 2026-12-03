@@ -199,6 +199,7 @@ function slmOff(K) { K.off = true; for (const m of K.ms) { scene.remove(m); m.di
    pads keep their groups (ticked, hidden by HUBDEP, their colliders) -- only their own meshes stop drawing; a hidden pad leaves the instance list. */
 const PADI = { ms: null, parts: null, _m: new THREE.Matrix4() };
 function padInst() { const L = SL.hubPads; if (!L || !L.length) return;
+  if (PADI.ms && PADI.parts.length !== L.length) { for (const m of PADI.ms) { scene.remove(m); m.dispose(); } for (const a of PADI.parts) for (const c of a) c.visible = true; PADI.ms = null; } /* (build 767) a pad added later (?sb=shaft): rebuild the instances */
   if (!PADI.ms) { PADI.parts = L.map(g => { const a = []; g.traverse(c => { if (c.isMesh) a.push(c); }); return a; }); const n0 = PADI.parts[0].length;
     if (PADI.parts.some(a => a.length !== n0 || a.some(c => !L.includes(c.parent)))) { PADI.ms = []; return; }   /* (parts must sit straight in the pad's group) */
     PADI.ms = PADI.parts[0].map(c => { const m = new THREE.InstancedMesh(c.geometry, c.material, L.length); m.castShadow = c.castShadow; m.receiveShadow = c.receiveShadow; m.count = 0; scene.add(m); return m; });
