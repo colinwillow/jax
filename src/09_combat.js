@@ -993,7 +993,7 @@ function rayHitD(a, dir, maxD) { for (let t = .3; t < maxD; t += ASSIST.step) { 
 // shoulder and IN FRONT of her along the aim; otherwise the shot leaves from a point in front of that shoulder. The DIRECTION is never the weapon's
 // pose -- the callers aim from this point at the crosshair's target (or level + the assist on touch). Works in her frame off the flat world (gravPt).
 const MUZ = { up: 1.4, side: .22, far: .9, out: .45 };
-function safeMuzzle(m, dir, side = 1) { if (AFT.active) return m; /* (build 8XX) mid-flip the real gun is aimed (flipArmAim): its own muzzle */ const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); /* side: +1 her right shoulder, -1 her LEFT (the dual's left gun) */
+function safeMuzzle(m, dir, side = 1) { if (AFT.active) return m; /* (build 818) mid-flip the real gun is aimed (flipArmAim): its own muzzle */ const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); /* side: +1 her right shoulder, -1 her LEFT (the dual's left gun) */
   const base = gravPt(new THREE.Vector3(P.pos.x - fz * MUZ.side * side, P.pos.y + MUZ.up, P.pos.z + fx * MUZ.side * side)).clone(); /* her right = (-fz, 0, fx) */
   const d = TPS.on && TPS.tgt ? new THREE.Vector3().subVectors(gravPt(TPS.tgt.clone()), base).normalize() : dir.clone().normalize();
   const off = _ls.subVectors(m, base); if (off.length() > MUZ.far || off.dot(d) < -.05) m.copy(base).addScaledVector(d, MUZ.out); return m; }
@@ -1345,7 +1345,7 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); OH.err = +(Math.acos(clamp(_ohB.dot(want), -1, 1)) * 57.3).toFixed(1);
   _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld); OH.roll = +(Math.asin(clamp(_ohU.dot(_ohW.clone().cross(want).normalize()), -1, 1)) * 57.3).toFixed(1); }
 window.OH = OH; // (debug)
-// (build 8XX, his: "when you're shooting and then flick left or right on the left stick she does a side flip ... but she's shooting, and in the flip pose her
+// (build 818, his: "when you're shooting and then flick left or right on the left stick she does a side flip ... but she's shooting, and in the flip pose her
 // arms are not outstretched, so the guns don't look like they're aiming forward. Make sure her arms are always pointing forward even when she's flipping, if
 // she's shooting ... with dual wield you'd have both") AIM THROUGH FLIPS: while she FIRES in any air flip (P.aflip: the side-flip roll, the backflip / evade
 // dodge, the double-jump flips, the jet-feet barrel rolls), after the flip has turned her body and every other pose layer has run (the last step of the pose
