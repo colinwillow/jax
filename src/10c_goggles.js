@@ -138,13 +138,13 @@ const gogGlow = (() => { const N = GOG.max, P = new THREE.PlaneGeometry(1, 1), g
 setTimeout(() => { try { for (const m of [gogTint, gogScan, gogGlow, gogWire]) { m.visible = true; renderer.compile(m, camera); m.visible = false; }
   const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(bx, GOGE.mat, 1), pm = new THREE.Mesh(bx, GOGE.mat); W.add(im, pm); scene.add(W); renderer.compile(W, camera); scene.remove(W); }
   catch (e) { console.warn('goggles warm', e); } }, 0);   /* compiled at boot: the first tap never stalls */   /* compiled at boot: the first tap never stalls */
-const GOGC = { gen: [.1, .65, .8], beacon: [.3, 1.1, 1.3], pick: [.12, .55, .65], enemy: [.6, .16, .1] };   /* (build 761) faint halos now: the X-RAY MODELS carry the read */
+const GOGC = { gen: [.1, .65, .8], beacon: [.3, 1.1, 1.3], pick: [.12, .55, .65], enemy: [.6, .16, .1], hot: [1.6, 1.3, .5] };   /* (build 761) faint halos now: the X-RAY MODELS carry the read; (763) hot = an exposed nest heart */
 const gogHidden = o => !!(o && ((o.userData && o.userData.goggleHide) || o.goggleHide));   /* (build 761) a thing can shield itself from the goggles (unused yet: everything shows) */
 function gogFill() { const A = gogGlow.geometry.attributes, P = A.aP.array, C = A.aC.array, cp = camera.position, R = GOG.range; let n = 0;
   const put = (x, y, z, s, col, ph, o) => { if (n >= GOG.max || gogHidden(o)) return; if ((x - cp.x) ** 2 + (z - cp.z) ** 2 > R * R) return; const i = n * 4; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = s; C[i] = col[0]; C[i + 1] = col[1]; C[i + 2] = col[2]; C[i + 3] = ph; n++; };
   if (typeof HIVE !== 'undefined') for (const S of HIVE.live) { let k = 0;
     for (const H of S.hubs) { k++; if (H.alive && H.c) put(H.c.x, H.c.y, H.c.z, 3 * (H.k || 1), GOGC.gen, k * .21); }                     /* the generators */
-    if (S.B && S.B.alive !== false) put(S.c.x, S.c.y + (S.D.style ? 3 : 7), S.c.z, S.D.style ? 6 : 5, GOGC.beacon, .5);               /* the beacon / the base's heart */
+    if (S.B && S.B.alive !== false) { const ex = !S.D.style && S.bst === 'exposed'; put(S.c.x, S.c.y + (S.D.style ? 3 : ex ? 4.4 : 7), S.c.z, S.D.style ? 6 : ex ? 10 : 5, ex ? GOGC.hot : GOGC.beacon, ex ? (GOGU.uT.value * 2.2) % 1 : .5); }   /* the beacon / the base's heart; (763) an EXPOSED nest heart: big, hot, pulsing fast */
     if (S.cache && S.cache.parent) put(S.cache.position.x, S.cache.position.y + .5, S.cache.position.z, 2.2, GOGC.pick, .4, S.cache); }   /* (761) the buried treasure under a base: everything with energy shows */
   for (const O of typeof ORBS !== 'undefined' ? ORBS : []) if (O.g && O.g.visible) put(O.g.position.x, O.g.position.y, O.g.position.z, 1.8, GOGC.pick, .1);
   for (const C2 of typeof CORES !== 'undefined' ? CORES : []) if (C2.g && C2.g.parent) put(C2.g.position.x, C2.g.position.y, C2.g.position.z, 2.4, GOGC.pick, .3);

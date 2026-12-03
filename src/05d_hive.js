@@ -176,7 +176,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2.5 });
       puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffffff, parseInt((HIVE_COLORS[H.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = H.cdMax = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }
-  for (const h of H.petals) h.rotation.x = -open * 1.15;
+  for (const h of H.petals) h.rotation.x = H.gen && NEST.holes ? -(.36 + .05 * Math.sin(H.t * 3.1 + h.rotation.y)) : -open * 1.15; /* (763) a generator's lid stands VENTED: its glowing heart shows -- drop a grenade in */
   // the neon breathes; a hit / a spawn flashes it
   const fl = H.flashT > 0 || (H.st === 'open' && (H.st_t * 10) % 1 < .5), nm = H.KV.neon; H.eye.material = fl ? HVM.flash : nm; for (const b of H.neon) b.material = H.flashT > 0 ? HVM.flash : nm;
   H.collar.rotation.z = Math.sin(H.t * 1.7) * .04;
@@ -188,7 +188,7 @@ function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + cap
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, bar: S => hiveCoreBar(S), /* (703, debug: the core / thrusters banner) */ near: () => hiveNear(), climb: (n, c) => hiveClimbDbg(n, c), roll: (i, go) => spiderRollDbg(i, go), /* (748, debug: n spiders at the foot of the nearest wall to a spider base, on patrol) */ gone: HIVE.gone, aware: () => golems.filter(G => G.alive && !G.centi && G._k !== 'flyer' && G._k !== 'wasp' && G.pos.distanceTo(player.pos) < 30).map(G => ({ k: G._k, d: +G.pos.distanceTo(player.pos).toFixed(1), los: G._los, eng: G.eng, st: G.state, wind: +(G.wind || 0).toFixed(2), seen: G._seenAt != null ? +(clock - G._seenAt).toFixed(1) : null, lt: G._losT != null ? +(G._losT - clock).toFixed(2) : null, spider: !!G.spider })), spider: (i = 0, hop) => { const G = golems.filter(g => g.alive && g.spider)[i]; if (G && hop) { G.spider.hop = { t: 0 }; G.spider.hopCd = 9; G.spider.hopTgt = G.spider.P.clone().addScaledVector(G.spider.F, 4); } window.__SP = G; return !!G; }, walkers: (n = 6) => { const S = HIVE.live.find(s => s.style === 'walker'); if (S) for (let q = 0; q < n; q++) walkerOut(S); return !!S; }, spiders: () => { const L = golems.filter(G => G.alive && G.spider).map(G => G.spider.P); let m = 99; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) m = Math.min(m, L[a].distanceTo(L[b])); return { n: L.length, minGap: +m.toFixed(2) }; }, ENG, eng: () => { const P = player, rad = { walker: 18, robot: 30, kasa: 28, wasp: 30, flyer: 30 }, L = golems.filter(G => G.alive && !G.centi), old = L.filter(G => Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < rad[engKind(G)]);
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, bar: S => hiveCoreBar(S), /* (703, debug: the core / thrusters banner) */ near: () => hiveNear(), climb: (n, c) => hiveClimbDbg(n, c), nest: (c, i) => nestDbg(c, i), roll: (i, go) => spiderRollDbg(i, go), /* (748, debug: n spiders at the foot of the nearest wall to a spider base, on patrol) */ gone: HIVE.gone, aware: () => golems.filter(G => G.alive && !G.centi && G._k !== 'flyer' && G._k !== 'wasp' && G.pos.distanceTo(player.pos) < 30).map(G => ({ k: G._k, d: +G.pos.distanceTo(player.pos).toFixed(1), los: G._los, eng: G.eng, st: G.state, wind: +(G.wind || 0).toFixed(2), seen: G._seenAt != null ? +(clock - G._seenAt).toFixed(1) : null, lt: G._losT != null ? +(G._losT - clock).toFixed(2) : null, spider: !!G.spider })), spider: (i = 0, hop) => { const G = golems.filter(g => g.alive && g.spider)[i]; if (G && hop) { G.spider.hop = { t: 0 }; G.spider.hopCd = 9; G.spider.hopTgt = G.spider.P.clone().addScaledVector(G.spider.F, 4); } window.__SP = G; return !!G; }, walkers: (n = 6) => { const S = HIVE.live.find(s => s.style === 'walker'); if (S) for (let q = 0; q < n; q++) walkerOut(S); return !!S; }, spiders: () => { const L = golems.filter(G => G.alive && G.spider).map(G => G.spider.P); let m = 99; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) m = Math.min(m, L[a].distanceTo(L[b])); return { n: L.length, minGap: +m.toFixed(2) }; }, ENG, eng: () => { const P = player, rad = { walker: 18, robot: 30, kasa: 28, wasp: 30, flyer: 30 }, L = golems.filter(G => G.alive && !G.centi), old = L.filter(G => Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < rad[engKind(G)]);
       return { engaged: ENG.n, peak: ENG.peak, kinds: [...ENG.live], alive: L.length, oldRuleSees: old.length, oldKinds: [...new Set(old.map(engKind))] }; }, clear: (x, z, r = 2) => hiveClear(x, 0, z, r, 3), hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
@@ -365,12 +365,12 @@ function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
         const at = ctr.clone().addScaledVector(q, HVC.shield); for (let k = 0; k < 14; k++) spark(at, q.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3))), rand(.2, .4), rand(.25, .45), k % 4, [.6, 2.2, 2.8], { drag: 3 }); } } }
   if (S.bst === 'opening') { S.ot += dt;
     beaconFold(S, Math.min(1, S.ot / HVC.foldT)); if (!S.clank && S.ot > HVC.foldT * .8) { S.clank = 1; sfxSet('clang', .6, .6, .7); shake = Math.max(shake, .25); }
-    if (S.ot > HVC.foldT + .3) { S.bst = 'exposed'; S.coreHp = HIVE.coreHp; sfxSet('powerup', .45, .55, .6); for (let q = 0; q < 16; q++) spark(S.gem.getWorldPosition(_hv), new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), [.8, 2.6, 2.6], { drag: 2 }); } }
+    if (S.ot > HVC.foldT + .3) { S.bst = 'exposed'; S.coreHp = HIVE.coreHp; nestFlip(S); sfxSet('powerup', .45, .55, .6); for (let q = 0; q < 16; q++) spark(S.gem.getWorldPosition(_hv), new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), [.8, 2.6, 2.6], { drag: 2 }); } }
   const edgeMat = S.bst === 'open' || S.bst === 'clear' ? HVM.friend : S.pingT > 0 ? HVM.flash : S.bst === 'exposed' ? HVM.dead : HVM.hot; for (const e of S.edges) e.material = edgeMat;
   if (false) { const g = S.gem; g.rotation.y += dt * (S.bst === 'exposed' ? 2.2 : .8); S.gemJolt = Math.max(0, (S.gemJolt || 0) - dt);
     g.position.set(rand(-1, 1) * S.gemJolt * .6, HVC.cy + Math.sin(S.t * 2) * .06, rand(-1, 1) * S.gemJolt * .6); S.gemShell.scale.setScalar(1.35 + .12 * Math.sin(S.t * (S.bst === 'exposed' ? 9 : 3))); }
   if (S.coreFlash > 0) S.coreFlash -= dt; if (!S.blown) for (const b of S.pipeNeon) b.material = S.coreFlash > 0 || (S.sp === 'open' && (S.spT * 10) % 1 < .5) ? HVM.flash : S.KV.neon;
-  if (!S.blown) baseSpawnTick(S, dt);
+  if (!S.blown) baseSpawnTick(S, dt); nestCue(S, dt); /* (build 763) the nest's SHOOT-ME cue, the jammed lid, the grenade holes */
   hiveCoreBar(S);
   if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 4; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-1.6, 1.6), S.c.y + 1.6, S.c.z + rand(-1.6, 1.6), 1 + k); }
   if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
@@ -888,3 +888,68 @@ function hiveClimbDbg(n = 5, clean) { const S = HIVE.live.find(s => s.style === 
     Sp.P.copy(W.p).addScaledVector(W.n, .35).addScaledVector(side, (q - (n - 1) / 2) * 1.4); Sp.P.y = 0; Sp.U.set(0, 1, 0); Sp.Ut.set(0, 1, 0); Sp.F.copy(W.n).negate(); Sp.air = false; spiderPlace(G);
     G.wdir = Math.atan2(-W.n.x, -W.n.z); G.wander = 30; G.idle = false; G.homePt = [W.p.x, W.p.z]; out.push(G); }
   return { wall: [+W.p.x.toFixed(1), +W.p.z.toFixed(1)], n: [W.n.x, W.n.z], top: hiveTop(W.p.x - W.n.x * .3, W.p.z - W.n.z * .3), spiders: out.length }; }
+
+// ================================================================ (build 763) THE NEST, READABLE. His: "you blow up all the generators, and then there needs
+// to be something that makes it evident that you still need to kill the hive -- the main piece... the middle thing should PULSE... the lid that opens to let
+// the wasps out stays STUCK OPEN, so you can just drop a grenade in there. And the generators... holes in the lid... throw grenades inside them."
+//  * THE FLIP (nestFlip): the last generator down -> the shield drops with a beat (a hit-stop, a shock ring, a jolt, a heavy clang + a power-down / power-up).
+//  * THE CUE (nestCue, while exposed): the pipe CRACKS open in light (emissive fissures up its skin) and its bands + throat PULSE in a wave that climbs it;
+//    an amber edge ARROW points at it while it is off-screen (within NEST.arrowR). Shielded, it already sparks + pings off the field (the contrast).
+//  * THE LID JAMS OPEN: the wasp hatch hangs open, twitching, trying to shut (a clank, sparks) -- a grenade that lands in it is SWALLOWED: a muffled thump
+//    inside, then the blast bursts out of the hatch and the core goes (one shot).
+//  * THE GENERATOR HOLES: every generator's lid stands vented, its heart glowing through; a grenade that drops in = an OVERLOAD (a bigger blast, a kill).
+//  * Aim targets (the exposed core + its hatch); the goggles show the exposed heart big + bright. Perf ENEMIES: HIVE CORE CUE, GRENADE INTO HOLES.
+const NEST = { cue: true, holes: true, arrowR: 80, hatchR: 1.15, holeR: .78, swallow: .38 };
+try { const o = JSON.parse(localStorage.getItem('jax.nest') || 'null'); if (o) { NEST.cue = o.cue !== false; NEST.holes = o.holes !== false; } } catch (e) {}
+const NESTG = { crack: new THREE.BoxGeometry(.05, .62, .03) };
+function nestFlip(S) { if (!NEST.cue) return; const m = S.mouth.clone(); HST.t = Math.max(HST.t, .22); shake = Math.max(shake, .45); haptic(60);
+  sfxSet('clang', .7, .45, .55); sfxSet('crash', .45, .6, .7); setTimeout(() => sfxSet('powerup', .55, .5, .6), 180);
+  ringFx(m.clone().setY(S.c.y + 2.6), { kind: 'shock', r: 6, T: .55, tint: S.KV.rgb.map(v => v / 2.6) }); ringFx(m, { kind: 'shock', r: 3.5, T: .4 });
+  for (let q = 0; q < 30; q++) spark(m, new THREE.Vector3(rand(-6, 6), rand(1, 8), rand(-6, 6)), rand(.4, .8), rand(.3, .55), 8 + (q % 4), S.KV.rgb, { drag: 2 }); }
+function nestFx(S) { if (S.nfx) return S.nfx; const B = S.bg, KV = S.KV, mats = [0, 1, 2].map(() => KV.neon.clone()), cracks = [];
+  for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283 + rand(-.15, .15), y = 1.9 + (q * 7 % 11) / 11 * (HVC.pipeTop - 2.3), r = 1.15 - (y - 1.6) / (HVC.pipeTop - 1.6) * .15 + .02, band = Math.min(2, Math.floor((y - 1.6) / (HVC.pipeTop - 1.6) * 3));
+    for (let z = 0; z < 3; z++) { const m = new THREE.Mesh(NESTG.crack, mats[band]); m.position.set(Math.sin(a + z * .05) * r, y + z * .5, Math.cos(a + z * .05) * r); m.rotation.set(0, a, (z % 2 ? .5 : -.45) + rand(-.2, .2)); m.visible = false; B.add(m); cracks.push(m); } }
+  return (S.nfx = { mats, cracks, base: KV.neon.color.clone(), jam: 0, tryT: rand(1, 2), t: 0 }); }
+function nestCue(S, dt) { if (S.style) return; const X = S.bst === 'exposed' && !S.blown, F = X || S.nfx ? nestFx(S) : null;
+  if (F) { F.t += dt; const on = X && NEST.cue; for (const m of F.cracks) m.visible = on;
+    if (on) { F.mats.forEach((M, k) => { const w = .5 + .5 * Math.sin(F.t * 5.5 - k * 1.3); M.color.copy(F.base).multiplyScalar(.45 + 1.6 * w * w); }); /* the wave climbs the pipe */
+      for (let k = 0; k < S.pipeNeon.length; k++) S.pipeNeon[k].material = S.coreFlash > 0 ? HVM.flash : F.mats[k % 3]; S.core[2].material = F.mats[2]; }
+    else if (S.core[2].material !== HVM.cable && !S.blown) S.core[2].material = HVM.cable;
+    if (X) { /* THE LID JAMS OPEN: hangs open, twitches, and now and then tries to shut -- a clank, sparks, it springs back */
+      F.tryT -= dt; let o = .98 + Math.sin(F.t * 31) * .025; if (F.tryT < 0) { const u = -F.tryT / .45; o -= Math.sin(Math.min(1, u) * Math.PI) * .45; if (u >= 1) { F.tryT = rand(1.2, 2.6); sfxSet('imp_metal', .35, .7, .9);
+          for (let q = 0; q < 8; q++) spark(S.mouth, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.2, .4), rand(.25, .4), q % 4, [2.6, 1.6, .5], { drag: 3 }); } }
+      for (const h of S.iris) h.rotation.x = -o * 1.25; if (Math.random() < dt * 3) spark(S.mouth, new THREE.Vector3(rand(-1, 1), rand(1, 3), rand(-1, 1)), rand(.2, .4), rand(.2, .35), 8, S.KV.rgb, { drag: 2 });
+      if (NEST.holes && !netGuest()) nestSwallow(S.mouth, NEST.hatchR, HVC.pipeTop - .6 + S.c.y, HVC.pipeTop + 1.3 + S.c.y, q => { /* the blast bursts out of the hatch, the core goes */
+        explode(q, 4, 1.6, 1.2, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 4, T: .45 }); for (let k = 0; k < 24; k++) spark(q, new THREE.Vector3(rand(-3, 3), rand(5, 13), rand(-3, 3)), rand(.4, .8), rand(.3, .6), 8 + (k % 4), [2.6, 1.6, .5], { drag: 1.5 });
+        if (S.B.alive && S.bst === 'exposed') beaconHurt(S, (S.coreHp || HIVE.coreHp) + 1, q); }); } }
+  if (NEST.holes && !netGuest()) for (const H of S.hubs) if (H.alive && H.gen) { const top = _hNs.copy(H.b0).addScaledVector(H.up, (HUB_TOP + .1) * H.k);
+    if (Math.random() < dt * 2.5) spark(top, H.up.clone().multiplyScalar(rand(1, 2.5)).add(new THREE.Vector3(rand(-.5, .5), 0, rand(-.5, .5))), rand(.15, .3), rand(.3, .5), 8, H.KV.rgb, { drag: 1.5 }); /* its heart breathes out of the vent */
+    nestSwallow(top, NEST.holeR * H.k, top.y - .5 * H.k, top.y + 1.1 * H.k, q => { explode(q, 4.2, 1.6, 1.3, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 4.5, T: .5 }); /* OVERLOAD */
+      for (let k = 0; k < 20; k++) spark(q, H.up.clone().multiplyScalar(rand(4, 11)).add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))), rand(.4, .8), rand(.3, .6), 8 + (k % 4), H.KV.rgb, { drag: 1.5 }); if (H.alive) hiveHurt(H, 999, q); }); }
+  nestArrow(); }
+const _hNs = new THREE.Vector3();
+// a grenade inside the volume (within r of p's axis, between y0 and y1) drops IN: it vanishes, a muffled thump inside, then boom(p) bursts out
+function nestSwallow(p, r, y0, y1, boom) { for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i], q = G.m.position; if (G.kind === 'vortex' || q.y < y0 || q.y > y1 || Math.hypot(q.x - p.x, q.z - p.z) > r) continue;
+    scene.remove(G.m); grenades.splice(i, 1); const at = p.clone(); sfxSet('thud', .7, .45, .55) || sfxThud(); sfxSet('clang', .3, .4, .5); puff(at.clone(), new THREE.Vector3(0, 2, 0), .6, .4, 1.2, 0x333333, 0x111111, false, .6, 2);
+    setTimeout(() => { if (!selecting) boom(at); }, NEST.swallow * 1000); } }
+// the off-screen ARROW: the nearest exposed core within NEST.arrowR, while it is off the screen
+function nestArrow() { let el = NEST.el, best = null, bd = NEST.arrowR; if (NEST.cue) for (const S of HIVE.live) if (!S.style && S.bst === 'exposed' && !S.blown) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } }
+  if (!best) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = NEST.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:20;pointer-events:none;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:30px solid #ffc83a;filter:drop-shadow(0 0 8px #ffb000) drop-shadow(0 0 16px #ff8a00);margin:-15px 0 0 -16px'; document.body.appendChild(el); }
+  const v = _hNs.copy(best.mouth).project(camera), behind = v.z > 1, W = innerWidth, Hh = innerHeight;
+  if (!behind && Math.abs(v.x) < .9 && Math.abs(v.y) < .88) { el.style.display = 'none'; return; }
+  let x = v.x, y = v.y; if (behind) { x = -x; y = -y; } const a = Math.atan2(-y, x), m = 46, cx = W / 2, cy = Hh / 2, k = Math.min((cx - m) / Math.max(1e-3, Math.abs(Math.cos(a))), (cy - m) / Math.max(1e-3, Math.abs(Math.sin(a))));
+  const pu = .55 + .45 * Math.sin(performance.now() / 150);
+  el.style.display = 'block'; el.style.transform = 'translate(' + (cx + Math.cos(a) * k) + 'px,' + (cy + Math.sin(a) * k) + 'px) rotate(' + (a + Math.PI / 2) + 'rad) scale(' + (.85 + .3 * pu) + ')'; el.style.opacity = .5 + .5 * pu; }
+setTimeout(() => aimRegister(2, 'nest', add => { for (const S of HIVE.live) if (!S.style && S.awake && S.bst === 'exposed' && !S.blown) add(() => S.mouth.clone().setY(S.c.y + HVC.pipeTop - .2), 1.3, S.B); }), 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  for (const [n, k] of [['HIVE CORE CUE', 'cue'], ['GRENADE INTO HOLES', 'holes']]) { const b = document.createElement('button');
+    const lb = () => b.textContent = n + ' ' + (NEST[k] ? 'ON' : 'OFF'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NEST[k] = !NEST[k]; lb(); try { localStorage.setItem('jax.nest', JSON.stringify({ cue: NEST.cue, holes: NEST.holes })); } catch (e) {} }); perfRow('ENEMIES', b); } }, 0);
+// (763, debug: JAX.hive.nest('gens') kills the pipe nest's live generators but one (or all, with i = 'all'); 'hub', i drops a grenade onto generator i's vent;
+// 'hatch' drops one into the nest's hatch; 'cam' returns the nest's centre + its generators' tops)
+function nestDbg(c, i = 0) { const S = HIVE.live.find(s => !s.style); if (!S) return null; const live = S.hubs.filter(H => H.alive);
+  if (c === 'gens') { const L = i === 'all' ? live : live.slice(1); for (const H of L) hiveHurt(H, 999, H.c.clone()); return S.hubs.filter(H => H.alive).length; }
+  if (c === 'hub') { const H = live[i]; if (!H) return null; const t = H.b0.clone().addScaledVector(H.up, (HUB_TOP + 1.4) * H.k); throwGrenade(t, new THREE.Vector3(0, -1, 0)); return t.toArray(); }
+  if (c === 'hatch') { const t = S.mouth.clone(); t.y += 1.5; throwGrenade(t, new THREE.Vector3(0, -1, 0)); return S.bst; }
+  return { c: S.c.toArray(), bst: S.bst, hp: S.coreHp, hubs: S.hubs.map(H => [H.alive, H.gen, ...H.b0.toArray().map(v => +v.toFixed(1))]) }; }
