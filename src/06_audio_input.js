@@ -14,7 +14,7 @@ for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, ()
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
-  // (build 688) the PISTOL TYPES (sfxGun): layered recorded one-shots, tools/sfx_impacts.py
+  // (build 730) the PISTOL TYPES (sfxGun): layered recorded one-shots, tools/sfx_impacts.py
   ...Object.fromEntries(['plasma', 'plasma_hit', 'laser', 'laser_hit', 'rail', 'rail_hit', 'ray', 'ray_hit'].map(k => ['gn_' + k, [1, 2, 3].map(n => 'gn_' + k + '_' + n)])), gn_rail_charge: ['gn_rail_charge_1'],
   // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
   slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
@@ -238,7 +238,7 @@ function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four sho
   sfxSet('shot', .55, .95, 1.05);
 }
 function noiseBuf(sec) { const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
-// PISTOL TYPES (build 687; RECORDED since build 688 -- his, on the 687 synths: "really stupid... did you pull those from our sound library or just make
+// PISTOL TYPES (build 687; RECORDED since build 730 -- his, on the 687 synths: "really stupid... did you pull those from our sound library or just make
 // them with like 10-bit whatever?"). sfxGun(type, ev, o) -- type 'classic' | 'plasma' | 'laser' | 'rail' | 'ray'; ev 'fire' | 'hit' | 'charge' (rail:
 // returns a handle {stop()}) | 'cancel'. o (optional): { d: metres from the player (quieter with distance, silent past 45 m), mat: the surface for
 // classic hits (sfxBullet), dur: the rail charge time s, vol }. classic = the recorded 9 mm (sfxPistol) + the material bullet impacts (sfxBullet).

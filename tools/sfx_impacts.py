@@ -344,7 +344,7 @@ SETS.update({
 })
 MAXLEN.update({'slide_start': .55, 'slide_end': .6})
 
-# (build 688) THE PISTOL TYPES (his, on the build-687 synths: "really stupid... did you pull those from our sound library or just make them with like
+# (build 730) THE PISTOL TYPES (his, on the build-687 synths: "really stupid... did you pull those from our sound library or just make them with like
 # 10-bit whatever?") -- RECORDED + LAYERED now, like the impacts: a transient (a real 9 mm shot, filtered) + a designed sci-fi body + an electric tail.
 # Sources (all CC0 unless noted, see audio/CREDITS.txt): Kenney "Sci-Fi Sounds" (KS), rubberduck/Kenney packs not used; the Electricity game sound
 # pack + Electricity sound effects (EL: spark, continuousspark, snaploop, groundhit, charge, chargestart); Zane Little "Theremin Laser SFX" (TH: real
