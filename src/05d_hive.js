@@ -930,7 +930,7 @@ function nestCue(S, dt) { if (S.style) return; const X = S.bst === 'exposed' && 
 const _hNs = new THREE.Vector3();
 // a grenade inside the volume (within r of p's axis, between y0 and y1) drops IN: it vanishes, a muffled thump inside, then boom(p) bursts out
 function nestSwallow(p, r, y0, y1, boom) { for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i], q = G.m.position; if (G.kind === 'vortex' || q.y < y0 || q.y > y1 || Math.hypot(q.x - p.x, q.z - p.z) > r) continue;
-    scene.remove(G.m); grenades.splice(i, 1); const at = p.clone(); sfxSet('thud', .7, .45, .55) || sfxThud(); sfxSet('clang', .3, .4, .5); puff(at.clone(), new THREE.Vector3(0, 2, 0), .6, .4, 1.2, 0x333333, 0x111111, false, .6, 2);
+    scene.remove(G.m); grenades.splice(i, 1); const at = p.clone(); sfxThud(); sfxSet('imp_knock', .6, .45, .55); sfxSet('clang', .3, .4, .5); puff(at.clone(), new THREE.Vector3(0, 2, 0), .6, .4, 1.2, 0x333333, 0x111111, false, .6, 2);
     setTimeout(() => { if (!selecting) boom(at); }, NEST.swallow * 1000); } }
 // the off-screen ARROW: the nearest exposed core within NEST.arrowR, while it is off the screen
 function nestArrow() { let el = NEST.el, best = null, bd = NEST.arrowR; if (NEST.cue) for (const S of HIVE.live) if (!S.style && S.bst === 'exposed' && !S.blown) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } }
