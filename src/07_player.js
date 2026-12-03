@@ -362,7 +362,7 @@ function skinSet(id, i) { const rec = RECS[id]; if (!rec || !rec.def.skins) retu
 // from the belt blends from its own weights (t ~ 0, sewn to the belt) onto the two nearest chain bones (smoothstep). Each frame (ribbonTick): verlet points in
 // world space (her motion's inertia, gravity, a little wind, damping), the first pinned to the belt; pushed out of capsules round her thighs + shins (radius:
 // the cloth's own rest clearance, so rest is never inside); each chain bone turned so its rest direction lies on its segment. WRIB.mode LIVE / STIFF, WRIB.swing.
-const WRIB = { mode: (() => { try { return localStorage.getItem('jax.ribbons') === 'STIFF' ? 'STIFF' : 'LIVE'; } catch (e) { return 'LIVE'; } })(), swing: (() => { try { const v = parseFloat(localStorage.getItem('jax.ribswing')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
+const WRIB = { mode: (() => { try { const v = localStorage.getItem('jax.ribbons2'); return v === 'STIFF' || v === 'LIVE' ? v : 'OFF'; } catch (e) { return 'OFF'; } })() /* (build 744, his: 'horrendous... hanging very low, her butt caught in it, stretching') -- OFF (her original skin, no cut) is the default until the redo */, swing: (() => { try { const v = parseFloat(localStorage.getItem('jax.ribswing')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
   n: 5, seedX: .035, boxX: .1, belt: .985, damp: 2.6, grav: 9.8, wind: .35, iters: 6 };
 function ribbonBuild(sc) {
   sc.updateMatrixWorld(true); let sk = null; sc.traverse(o => { if (!sk && o.isSkinnedMesh) sk = o; }); if (!sk) return null;
@@ -654,7 +654,7 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
-      if (def.ribbons) gltf.ribbons = ribbonBuild(gltf.scene); // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
+      if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene); // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
