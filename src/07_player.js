@@ -177,6 +177,9 @@ const CHARS = [
   // (retargetClips: rest-delta per bone, the hips' path scaled to his legs), sized so his head bone sits at hers (1.517 m), weapon joints
   // derived from her hold (weaponJoints). clipsFrom: the hero whose clips he wears.
   { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleHead: .85, aimHead: 1, pisOneHand: true, faceLamp: { fwd: .24, up: .078, pitch: .12, w: 1.1, len: 6, I: 22 }, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (build 647) PEACHES (his TRIPO model, models/characters/peaches.glb): the same path as ROBOTHEAD -- CYANIDE's clips + stance poses retargeted at load, sized
+  // to her head height, weapon joints derived. Her rig rests in an A-POSE: retargetClips turns each limb's rest onto CYANIDE's T first (the C map)
+  { id: 'peaches', name: 'PEACHES', file: './models/characters/peaches.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -185,9 +188,22 @@ const CHARS = [
 function retargetClips(srcScene, anims, tgtScene, cache) {
   const restW = sc => { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), m = new Map(); sc.traverse(o => { if (o.isBone || /^root$/.test(o.name)) m.set(o.name, { o, w: qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())) }); }); return m; };
   const map = cache && cache.map || new Map(), id = new THREE.Quaternion(); if (cache && !cache.map) cache.map = map;
-  if (!map.size) { const S = restW(srcScene), T = restW(tgtScene); for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
+  if (!map.size) { const S = restW(srcScene), T = restW(tgtScene);
+    // (build 647, PEACHES: her rig rests in an A-POSE, arms ~45 deg down, where CYANIDE's rests in a T): a rest-delta alone carries that offset into every clip
+    // (her hands sank into her hips). Each LIMB bone's rest is first turned onto the source's -- C: the turn taking the target bone's rest direction (bone ->
+    // child) onto the source's, in model space; a bone with no shared child (hand, foot, fingers) takes its parent's C; spine / neck / head / hips keep theirs.
+    // The target then reads as resting in the source's pose: Wt = Ws * Rs^-1 * (C * Rt). Identical rests (ROBOTHEAD) give C = identity.
+    const C = new Map(), LIMB = /(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase|Toe_End|Thumb\d|Index\d|Middle\d|Ring\d|Pinky\d)$/;
+    const wp = (M, o) => o.getWorldPosition(new THREE.Vector3()), walk = o => { const n = o.name, t = T.get(n), sb = S.get(n);
+      if (t && sb && LIMB.test(n)) { const kid = o.children.find(c => c.isBone && S.has(c.name)); let c = null;
+        if (kid) { const dt = wp(T, kid).sub(wp(T, o)), ds = wp(S, S.get(kid.name).o).sub(wp(S, sb.o)); if (dt.lengthSq() > 1e-12 && ds.lengthSq() > 1e-12) c = new THREE.Quaternion().setFromUnitVectors(dt.normalize(), ds.normalize()); }
+        C.set(n, c || (o.parent && C.get(o.parent.name)) || id.clone()); }
+      for (const ch of o.children) walk(ch); };
+    walk(tgtScene);
+    const vr = (n, w) => C.has(n) ? C.get(n).clone().multiply(w) : w.clone(); // the target's rest, as if posed like the source's
+    for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
     const tp = T.get(t.o.parent && t.o.parent.name), sp = S.get(s.o.parent && s.o.parent.name);
-    const A = tp && sp ? tp.w.clone().invert().multiply(sp.w) : id.clone(), B = s.w.clone().invert().multiply(t.w);
+    const A = tp && sp ? vr(t.o.parent.name, tp.w).invert().multiply(sp.w) : id.clone(), B = s.w.clone().invert().multiply(vr(n, t.w));
     map.set(n, { A, B, k: n.endsWith('Hips') ? t.o.position.length() / Math.max(1e-6, s.o.position.length()) : 0 }); } }
   const q = new THREE.Quaternion();
   return anims.map(c => { const tracks = [];
@@ -200,7 +216,7 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
 }
 // his weapon joints for a rig that has none: the source hero's weapon_root_* (+ tips) copied onto the same hands -- the hands' rests match, so the
 // local rotation is hers; the offset scales with the forearm length (and the hand bone's own world scale)
-function weaponJoints(srcScene, tgtScene) {
+function weaponJoints(srcScene, tgtScene, cache) {
   srcScene.updateMatrixWorld(true); tgtScene.updateMatrixWorld(true);
   const find = (sc, re) => { let r = null; sc.traverse(o => { if (!r && re.test(o.name)) r = o; }); return r; };
   const len = (sc, s) => { const a = find(sc, new RegExp(s + 'ForeArm$')), h = find(sc, new RegExp(s + 'Hand$')); return a && h ? a.getWorldPosition(new THREE.Vector3()).distanceTo(h.getWorldPosition(new THREE.Vector3())) : 0; };
@@ -209,7 +225,10 @@ function weaponJoints(srcScene, tgtScene) {
     if (!sw || !sh || !th || find(tgtScene, new RegExp(w + '$'))) continue;
     const k = (len(tgtScene, side) / Math.max(1e-6, len(srcScene, side))) * sh.getWorldScale(new THREE.Vector3()).x / th.getWorldScale(new THREE.Vector3()).x;
     const hs = 1 / th.getWorldScale(new THREE.Vector3()).x; // (build 639) the joint at WORLD scale 1, as hers: every gun is authored for a unit-scale joint -- under his 0.0178 armature it drew 1/56 size (his: 'no gun in game')
-    const cp = (s, parent) => { const b = new THREE.Bone(); b.name = s.name; b.quaternion.copy(s.quaternion); b.position.copy(s.position).multiplyScalar(parent === th ? k : 1); if (parent === th) b.scale.setScalar(hs); parent.add(b);
+    // (build 647) on a rig whose hand RESTS differently (PEACHES: an A-pose), the retarget holds her hand at Ws * B (B = Rs^-1 * C * Rt, retargetClips' map):
+    // the joint takes B^-1 * hers, so the gun keeps its place in HER hand's frame (identity for ROBOTHEAD)
+    const Bi = cache && cache.map && cache.map.get(th.name) ? cache.map.get(th.name).B.clone().invert() : new THREE.Quaternion();
+    const cp = (s, parent) => { const b = new THREE.Bone(); b.name = s.name; const top = parent === th; b.quaternion.copy(s.quaternion); b.position.copy(s.position); if (top) { b.quaternion.premultiply(Bi); b.position.applyQuaternion(Bi).multiplyScalar(k); b.scale.setScalar(hs); } parent.add(b);
       for (const c of s.children) if (c.isBone || /weapon/.test(c.name)) cp(c, b); return b; };
     cp(sw, th); }
 }
@@ -248,7 +267,7 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
 // 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
 // the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
-const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
+const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
 function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
   if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
   if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
@@ -409,7 +428,7 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = {}); // (rtCache: the rest map, kept for her stance poses below)
-      weaponJoints(srcRec.srcScene, gltf.scene); }
+      weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
     if (CHARS.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
