@@ -622,6 +622,14 @@ const BENCH = { on: false }; let benchStart = () => {};
 const FCAP = { mode: matchMedia('(pointer: coarse)').matches ? 30 : 0, last: 0 };
 // (frame-rate pass) phones: AUTO may go down to .75 (it sat pinned at the old .9 floor at 18 fps, with nowhere left to go)
 const DRES = { auto: true, r: 1.25, min: matchMedia('(pointer: coarse)').matches ? .75 : .9, max: 1.6, step: .125, every: 1.5, slow: 21, fast: 14.5, t: 0, n: 0, ms: 0 };
+/* HEAT SAVER (optimization pass, his: "15 fps sometimes and the phone's getting so hot"): under a FRAME CAP a frame that keeps up always reads the cap's
+   interval, so AUTO kept stepping the resolution UP to its ceiling (his look's dmax: 2.0 -- ~1.3 M pixels x 4 MSAA samples) and held the GPU at the edge
+   of the budget: full power, all the time -- the hottest way to run. ON (phones' default): with a cap, AUTO's ceiling is HEAT.max (1.5, ~56 % of the
+   pixels of 2.0). OFF = his dmax as before. Perf panel: HEAT SAVER ON / OFF (jax.heatsave). */
+const HEAT = { on: (() => { try { const v = localStorage.getItem('jax.heatsave'); return v === null ? matchMedia('(pointer: coarse)').matches : v === '1'; } catch (e) { return true; } })(), max: 1.5 };
+const heatMax = () => HEAT.on && FCAP.mode ? Math.min(DRES.max, HEAT.max) : DRES.max;
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'HEAT SAVER ' + (HEAT.on ? 'ON (RES MAX ' + HEAT.max + ')' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HEAT.on = !HEAT.on; try { localStorage.setItem('jax.heatsave', HEAT.on ? '1' : '0'); } catch (er) {} DRES.good = 0; lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
 function dresTick(ms) {
   if (!DRES.auto || BENCH.on || selecting) { DRES.t = DRES.n = DRES.ms = 0; return; }
   DRES.t += ms; DRES.n++; DRES.ms += ms; DRES.hold = Math.max(0, (DRES.hold || 0) - ms);
@@ -636,8 +644,9 @@ function dresTick(ms) {
   const T = FCAP.mode ? 1000 / FCAP.mode : 0, slow = T ? T * 1.12 : DRES.slow; DRES.good = T && avg < T * 1.04 ? (DRES.good || 0) + 1 : 0;
   const fast = T ? DRES.good >= 4 : avg < DRES.fast; if (fast && T) DRES.good = 0;
   if ((avg > slow || creep) && typeof gscatShed === 'function' && gscatShed()) { DRES.good = 0; return; }   /* (build 534) the GROUND SCATTER sheds before the resolution drops (01_world) */
-  if (fast && !DRES.hold && DRES.r >= DRES.max && typeof gscatGrow === 'function') gscatGrow();   /* ...and comes back once the resolution is full */
-  const down = avg > slow || creep, to = down ? Math.max(DRES.min, DRES.r - DRES.step) : fast && !DRES.hold ? Math.min(DRES.max, DRES.r + DRES.step) : DRES.r;
+  const MX = heatMax(); if (DRES.r > MX + 1e-6) { DRES.r = MX; renderer.setPixelRatio(Math.min(devicePixelRatio, MX)); renderer.setSize(innerWidth, innerHeight); return; }   /* HEAT SAVER switched on: down to its ceiling at once */
+  if (fast && !DRES.hold && DRES.r >= MX && typeof gscatGrow === 'function') gscatGrow();   /* ...and comes back once the resolution is full */
+  const down = avg > slow || creep, to = down ? Math.max(DRES.min, DRES.r - DRES.step) : fast && !DRES.hold ? Math.min(MX, DRES.r + DRES.step) : DRES.r;
   if (down && to < DRES.r) { const now = performance.now(); DRES.holdLen = now - (DRES.lastDown || -1e9) < 180000 ? Math.min(240000, (DRES.holdLen || 60000) * 2) : 60000; DRES.hold = DRES.holdLen; DRES.lastDown = now; DRES.good = 0; }
   // (build 544's 'AA under load' -- MSAA -> FXAA at the floor -- is gone: on his iPhone MSAA is the FASTEST (56 fps) and FXAA / OFF slower (a tile GPU resolves
   // MSAA on-tile almost free; FXAA is one more full-screen pass), so stepping down made it worse)
