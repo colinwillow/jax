@@ -141,7 +141,8 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
    road in triangle-shaped patches. The ground is now drawn pushed back in depth (polygon offset), so anything lying on it -- roads, decals, pads -- wins */
 for (const m of [].concat(ground.material)) { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; }
 
-const STATIC = []; // unbreakable boxes {min, max}
+const STATIC = []; // unbreakable boxes {min, max} (+ surf: what her feet hear on its top, build 806 -- 05_props surfAt)
+const SURFM = []; // (build 806) the street meshes her step probe ray-casts (road = asphalt, sidewalk / kerb = concrete)
 const concreteTex = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#8d8a83'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rand(60, 200)},${rand(60, 190)},${rand(60, 180)},.12)`; g.fillRect(rand(0, w), rand(0, h), rand(1, 6), rand(1, 6)); }
@@ -171,7 +172,7 @@ const SL = buildSlice(); scene.add(SL.group);
 // platform's one-way underside (03d) and onto it
 for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, x = HUB.x + Math.cos(a) * HUB.pads, z = HUB.z + Math.sin(a) * HUB.pads, g = kitBuild('pad');
   g.position.set(x, 0, z); g.rotation.y = -a; (SL.hubPads || (SL.hubPads = [])).push(g); g.traverse(c => { if (c.isMesh) c.castShadow = c.receiveShadow = true; }); scene.add(g);
-  SL.pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: .22 }); STATIC.push({ min: new THREE.Vector3(x - .5, 0, z - .5), max: new THREE.Vector3(x + .5, .22, z + .5), m: null }); }
+  SL.pads.push({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: .22 }); STATIC.push({ min: new THREE.Vector3(x - .5, 0, z - .5), max: new THREE.Vector3(x + .5, .22, z + .5), m: null, surf: 'metal' }); }
 { const T = SL.tick; SL.tick = (t, dt) => { T(t, dt); for (const g of SL.hubPads) kitTick(g, t, dt); padInst(); slMirror(); }; }
 /* (optimization pass) THE GATE'S PROPS AS INSTANCES: the slice's live pieces (8 crates, 2 stacks, 2 tanks, 6 banners, 3 lanterns, 2 vents, 2 glass pipes)
    were ~75 draws, one per part per piece. Pieces of the same kit + scale share one InstancedMesh per part; every frame each instance copies its source
@@ -268,15 +269,15 @@ const PIPEMAT = { body: new THREE.MeshStandardMaterial({ color: 0x6a3f8c, roughn
 // the tower's conduit: from a reactor canister on the ground at its right side, up the +x face, across, and into the roof band
 scene.add(pipeRun([[2.45, 1.1, -21.75 + SLICE.dz], [2.45, 1.9, -21.75 + SLICE.dz], [1.72, 1.9, -21.75 + SLICE.dz], [1.72, 6.5, -21.75 + SLICE.dz], [1.72, 6.5, -23.2 + SLICE.dz], [1.72, 7.35, -23.2 + SLICE.dz], [1.45, 7.35, -23.2 + SLICE.dz]],
   { r: .14, out: new THREE.Vector3(1, 0, 0), wall: new THREE.Vector3(-1, 0, 0), gap: .22, can: [2.45, 0, -21.75 + SLICE.dz] }));
-for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null });
+for (const c of SL.colliders) STATIC.push({ min: new THREE.Vector3(c[0], c[1], c[2]), max: new THREE.Vector3(c[3], c[4], c[5]), m: null, surf: c[6] }); /* (build 806) the kit piece's surface */
 // LOOT CRATES (build 116, his: "crates that don't break... they look like they'd break -- loot boxes, power-ups"): every kit crate / crate stack in the
 // slice is its own prop with its own collider; a shot, a blow, a blast or the slam SMASHES it into planks with a crack and it drops a POWER ORB
-const PROPS = SL.breakables.map(B => { const st = { min: new THREE.Vector3(B.box[0], B.box[1], B.box[2]), max: new THREE.Vector3(B.box[3], B.box[4], B.box[5]), m: null }; STATIC.push(st);
+const PROPS = SL.breakables.map(B => { const st = { min: new THREE.Vector3(B.box[0], B.box[1], B.box[2]), max: new THREE.Vector3(B.box[3], B.box[4], B.box[5]), m: null, surf: B.surf || 'wood' }; STATIC.push(st);
   return { g: B.g, st, hp: B.id === 'crates' ? 3 : 2, id: B.id, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: B.g.position.clone() }; });
 // (build 379, his: "the ARCH, and some of the bricks and blocks next to it, don't break"): every other set piece of the slice joins PROPS too, kind 'set' --
 // its own hit box, its colliders (in STATIC while standing), stone debris in its colour, no loot; it regrows like a crate
 const SETP = []; for (const S of SL.sets) { const v = b => ({ min: new THREE.Vector3(b[0], b[1], b[2]), max: new THREE.Vector3(b[3], b[4], b[5]), m: null }), st = v(S.box), cols = S.cols.map(v);
-  for (const b of cols) { b.set = 1; STATIC.push(b); } const big = (S.box[3] - S.box[0]) * (S.box[4] - S.box[1]) * (S.box[5] - S.box[2]) > 1.2;
+  for (const b of cols) { b.set = 1; if (S.surf) b.surf = S.surf; STATIC.push(b); } const big = (S.box[3] - S.box[0]) * (S.box[4] - S.box[1]) * (S.box[5] - S.box[2]) > 1.2;
   SETP.push({ g: S.g, st, cols, hold: S.hold, hp: big ? 3 : 2, hp0: big ? 3 : 2, /* (build 382, his: 'I kept shooting it and nothing happened'): a stone breaks in 2-3 shots */ id: S.id, kind: 'set', dcol: S.col, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: new THREE.Vector3() }); }
 for (const R of SETP) { if (R.hold) R.holdBy = R.hold.map(i => SETP[i]); PROPS.push(R); } // (build 383) the arch's support chain, resolved to its props
 // (build 603) the arch is cells now (slice_arch 'gateA'): its LANTERN hangs from the keystone course -- once those blocks are gone it drops (02 collapse)
@@ -410,7 +411,8 @@ function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [
      the camera in depth -- they sat .6-1.2 cm above it, close enough to fight on a phone */
   if (!M._po) { M._po = 1; for (const k in M) { const m = M[k]; if (!m || !m.isMaterial || k === 'road') continue; const over = m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial; m.polygonOffset = true; m.polygonOffsetFactor = over ? -2 : -1; m.polygonOffsetUnits = over ? -4 : -2; } }
   for (const k in acc) { if (!acc[k].length) continue; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); return g; }));
-    geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m); }
+    geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m);
+    const sf = { road: 'asphalt', walk: 'concrete', kerb: 'concrete' }[k]; if (sf) { m.userData.surf = sf; SURFM.push(m); } } /* (build 806) her step probe casts down onto these */
   return out; }
 function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
 // THE STREET KIT (build 163, his: "where two streets come together it's a cluster -- design a street kit: T joint, + joint, curves... every spot is
@@ -500,7 +502,7 @@ const hwRow = cz => Math.abs(cz) > CH.home + 1 && hash01(((cz * 7919) % 100003 +
 const segE = (cx, cz) => cityAt(cx, cz) || cityAt(cx, cz - 1); // the x-segment on chunk (cx, cz)'s south edge exists
 function hwKind(cx, cz) { if (!segE(cx, cz)) return null; if (!hwRow(cz)) return 'grade'; const L = segE(cx - 1, cz), R = segE(cx + 1, cz);
   return L && R ? 'deck' : L ? 'down' : R ? 'up' : 'grade'; } // 'up' rises west -> east, 'down' falls west -> east
-function hwStatic(ch, minx, miny, minz, maxx, maxy, maxz) { const st = { min: new THREE.Vector3(minx, miny, minz), max: new THREE.Vector3(maxx, maxy, maxz), m: null, hw: 1 }; STATIC.push(st); (ch.hw = ch.hw || []).push(st); }
+function hwStatic(ch, minx, miny, minz, maxx, maxy, maxz) { const st = { min: new THREE.Vector3(minx, miny, minz), max: new THREE.Vector3(maxx, maxy, maxz), m: null, hw: 1, surf: 'asphalt' }; STATIC.push(st); (ch.hw = ch.hw || []).push(st); }
 function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, acc = {}, H = GRID.road / 2 + GRID.side; let n = 0;
   const kE = hwKind(cx, cz), kW = hwKind(cx - 1, cz), hwN = (k, end) => k === 'grade' || (k === 'up' && end === 'lo') || (k === 'down' && end === 'hi');
   // ground arms: E / W only where that segment meets this node AT GRADE (a ramp's low end, or a grade road)
@@ -882,7 +884,7 @@ function addBarrel(x, z, y = 0) {
 // and brings them back when the blocks regrow -- nothing floats.
 const HUBDEP = [], HUBPADS = [];
 function hubPad(x, y, z, to) { const g = kitBuild('pad'); g.position.set(x, y, z); g.traverse(c => { if (c.isMesh) c.castShadow = c.receiveShadow = true; }); scene.add(g);
-  const pd = { x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22, to: to ? [to[0], to[1], to[2]] : null }, st = { min: new THREE.Vector3(x - .5, y, z - .5), max: new THREE.Vector3(x + .5, y + .22, z + .5), m: null };
+  const pd = { x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: y + .22, to: to ? [to[0], to[1], to[2]] : null }, st = { min: new THREE.Vector3(x - .5, y, z - .5), max: new THREE.Vector3(x + .5, y + .22, z + .5), m: null, surf: 'metal' };
   SL.pads.push(pd); STATIC.push(st); (SL.hubPads || (SL.hubPads = [])).push(g);
   if (y > .1) HUBDEP.push({ g, pd, st, on: true, keys: [key(Math.floor(x / CELL), Math.floor((y - .25) / CELL), Math.floor(z / CELL)), key(Math.floor((x - .5) / CELL), Math.floor((y - .25) / CELL), Math.floor(z / CELL))] }); }
 function hubDeps() { for (const D of HUBDEP) { const on = D.keys.some(K => cells.has(K)); if (on === D.on) continue; D.on = on; D.g.visible = on;

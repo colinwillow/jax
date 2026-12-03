@@ -266,3 +266,16 @@ Used by: the giant ROBOT (04 robot loop: alert / chatter / windup / step / hurt 
 | MIXED | no own files: CHIRPY + DROID idle, CHIRPY alert, GLITCH + CHIRPY windup / hurt, DEEP death + steps | variety |
 | OLD | ROBOTHEAD's square-wave synth chirps; robot enemies silent | before build 801 |
 Files load lazily (the chosen set ~4 s after boot; another set when picked). 102 files, ~740 KB total, 64 kbps mono mp3.
+
+## Build 806 — surface footsteps (05_props surfAt / sfxStep; AUDIO > SURFACE STEPS, STEP VOLUME, SURFACE readout)
+| surface | steps | landing |
+|---|---|---|
+| asphalt | st_asphalt_1..4: Fantozzi stone steps, darker + a gravel grit tick | ld_asphalt |
+| concrete | step_stone (Kenney concrete, build 114) | ld_concrete |
+| metal | step_metal (boots on aluminium, build 114) | ld_metal |
+| wood | step_wood (Kenney wood, build 114) | ld_wood |
+| grass | step_grass (build 114) | ld_grass |
+| dirt | st_dirt_1..4: Fantozzi sand steps + a mud squelch | ld_dirt |
+| glass | st_glass_1..4: the concrete step brightened + a tiny glass tick | ld_glass |
+| water | st_water_1..4: a muffled step + a short splash | ld_water |
+Landings = the k_ground thump lowpassed + that surface's step pitched down (one heavy plant), layered on the existing landing thud.

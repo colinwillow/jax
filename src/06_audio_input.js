@@ -27,6 +27,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
+  // (build 806) SURFACE FOOTSTEPS: the new surfaces' steps + every surface's landing (05 sfxStep)
+  ...Object.fromEntries(['asphalt', 'dirt', 'glass', 'water'].map(k => ['st_' + k, [1, 2, 3, 4].map(n => `st_${k}_${n}`)])),
+  ...Object.fromEntries(['asphalt', 'concrete', 'metal', 'wood', 'grass', 'dirt', 'glass', 'water'].map(k => ['ld_' + k, [1, 2].map(n => `ld_${k}_${n}`)])),
   step_wood: ['step_wood_1', 'step_wood_2', 'step_wood_3', 'step_wood_4'], step_metal: ['step_metal_1', 'step_metal_2', 'step_metal_3', 'step_metal_4', 'step_metal_5', 'step_metal_6'],
   crash: ['stone_break_a', 'stone_break_b', 'stone_crack_b'], rumble: ['stone_rumble'], // (build 125) the robot smashing through a wall
   clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)

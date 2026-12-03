@@ -44,3 +44,9 @@ Robot sound sets, build 801 (audio/robot/rb_<set>_<event>_<n>.mp3: built by tool
 - "Droid speech, 37 phrases (Fire Madness)" (eugeneloza), CC0: https://opengameart.org/content/droid-speech-37-phrases-fire-madness
 - "Machine shutting down" (cough-e), CC0: https://opengameart.org/content/machine-shutting-down (the power-down in the deaths)
 - "Click Clips", CC0 (servo clicks; listed above)
+
+Surface footsteps, build 806 (audio/st_<surface>_N.mp3 + ld_<surface>_N.mp3: built by tools/sfx_impacts.py)
+- "Fantozzi's footsteps (grass / sand / stone)" (qubodup), CC0: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone (Stone -> asphalt, Sand -> dirt)
+- "Different steps on wood, stone, leaves, gravel and mud" (tinyworlds), CC0: https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud (gravel grit, mud)
+- "Water splash and sand footsteps" (peludo), CC0: https://opengameart.org/content/water-splash-and-sand-footsteps (splash1 / splash2 -> water)
+- concrete / metal / wood / grass reuse step_stone / _metal / _wood / _grass (credited above); glass adds our imp_glass; landings add our k_ground thump

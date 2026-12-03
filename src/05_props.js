@@ -460,8 +460,33 @@ const handNade = new THREE.Mesh(nadeGeo, nadeMat); handNade.castShadow = true; h
 // FOOT CONTACT: each toe's height above her feet, per frame -- a toe that was LIFTED (STEPS.up) and comes DOWN (STEPS.down) is a footfall:
 // the sound of the surface under it (a block by its family, a set piece = stone, the ground = grass), louder the faster she goes
 const STEPS = { up: .11, down: .055, gap: .16, vol: .42, feet: null, st: [1, 1], t: [0, 0] };
-function stepSurf(x, y, z) { const cl = cellAt(x, y - .15, z); if (cl) { const m = cellSurf(cl); return m === 'metal' ? 'metal' : m === 'wood' ? 'wood' : 'stone'; }
-  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && Math.abs(b.max.y - y) < .3) return 'stone'; return y > .05 ? 'stone' : 'grass'; }
+// SURFACE FOOTSTEPS (build 806, his: "tag different materials as metal, asphalt, dirt, grass, maybe wood for crates... the footsteps should make different
+// noises depending on what you're walking on"). surfAt(x, y, z) -> 'asphalt' | 'concrete' | 'metal' | 'wood' | 'grass' | 'dirt' | 'glass' | 'water', from the
+// first that answers: (1) a BLOCK under the foot (09 cellSurf: metal / wood / glass, else concrete); (2) the highest STATIC box whose top is at her feet --
+// its own surf tag (kit pieces via slice_arch KITSURF: floor_trim / grate / platform / pad = metal, crates = wood, stone / tile / slab = concrete; the hive,
+// loot crates, pads = metal; the skyway deck = asphalt) or by its flags (sky pads, the cube zone, puzzle pieces = metal), else concrete; (3) on the ground:
+// a short ray down onto the STREET meshes (01 SURFM: road = asphalt, sidewalk / kerb = concrete); (4) the painted ground's lot under her (01 gLotAt:
+// city lot = asphalt, paving = concrete, sand / dirt = dirt, moss = grass; the street / apron band = concrete; the home turf = grass). SURFSND.cur = the last one.
+const SURFSND = { on: (() => { try { return localStorage.getItem('jax.surfsnd') !== '0'; } catch (e) { return true; } })(),
+  vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.stepvol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(), cur: '-', why: '',
+  set: { asphalt: 'st_asphalt', concrete: 'step_stone', metal: 'step_metal', wood: 'step_wood', grass: 'step_grass', dirt: 'st_dirt', glass: 'st_glass', water: 'st_water' },
+  gain: { asphalt: .36, concrete: 1, metal: 1, wood: 1, grass: 1.1, dirt: .4, glass: .32, water: .38 }, land: .42 };
+const _sfRay = new THREE.Raycaster(), _sfO = new THREE.Vector3(), _sfD = new THREE.Vector3(0, -1, 0);
+function surfAt(x, y, z) {
+  const cl = cellAt(x, y - .15, z); if (cl) { const m = cellSurf(cl); SURFSND.why = 'block'; return m === 'metal' || m === 'wood' || m === 'glass' ? m : 'concrete'; }
+  let best = null; for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && Math.abs(b.max.y - y) < .3 && (!best || b.max.y > best.max.y)) best = b;
+  if (best) { SURFSND.why = best.surf ? 'tag' : 'box'; return best.surf || (best.sky || best.cz || best.pz ? 'metal' : 'concrete'); }
+  if (y < .6 && SURFM.length) { _sfO.set(x, y + .5, z); _sfRay.set(_sfO, _sfD); _sfRay.far = 1.2; const live = SURFM.filter(m => m.parent); if (live.length !== SURFM.length) { SURFM.length = 0; SURFM.push(...live); }
+    const h = _sfRay.intersectObjects(SURFM, false)[0]; if (h && h.object.userData.surf) { SURFSND.why = 'street'; return h.object.userData.surf; } }
+  if (y > .6) { SURFSND.why = 'high'; return 'concrete'; }
+  const k = typeof gLotAt === 'function' ? gLotAt(x, z) : 0; SURFSND.why = 'ground';
+  return k === 1 ? 'asphalt' : k === 2 || k === -1 ? 'concrete' : k === 3 ? 'dirt' : 'grass'; }
+function stepSurf(x, y, z) { const s = surfAt(x, y, z); SURFSND.cur = s; return s; }
+// a footfall / a landing on the surface under (x, y, z): v = the old loudness (the step sets were balanced at 1); OFF = the build-114 four sets (grass / stone / wood / metal)
+function sfxStep(x, y, z, v, land = false) { const s = stepSurf(x, y, z), V = v * SURFSND.vol;
+  if (!SURFSND.on) { const o = s === 'metal' ? 'metal' : s === 'wood' ? 'wood' : s === 'grass' || s === 'dirt' ? 'grass' : 'stone'; if (!land) sfxSet('step_' + o, V, .92, 1.08); return s; }
+  if (land) { sfxSet('ld_' + s, V * SURFSND.land, .94, 1.06); return s; }
+  sfxSet(SURFSND.set[s], V * SURFSND.gain[s], .92, 1.08); return s; }
 function updateSteps(dt) {
   const P = player, rec = RECS[charId]; if (!rec || !model || selecting) return;
   if (!rec.toes) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)ToeBase$/.test(o.name)) rec.toes.push(o); }); if (rec.toes.length < 2) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.toes.push(o); }); } }
@@ -469,7 +494,7 @@ function updateSteps(dt) {
   rec.toes.forEach((b, i) => { STEPS.t[i] += dt; const y = b.getWorldPosition(_t).y - P.pos.y;
     if (y > STEPS.up) STEPS.st[i] = 1;
     else if (y < STEPS.down && STEPS.st[i] && on && STEPS.t[i] > STEPS.gap) { STEPS.st[i] = 0; STEPS.t[i] = 0; STEPS.n = (STEPS.n || 0) + 1;
-      sfxSet('step_' + stepSurf(_t.x, P.pos.y, _t.z), STEPS.vol * clamp(.35 + sp / RUN * .8, .35, 1.1), .92, 1.08); }
+      sfxStep(_t.x, P.pos.y, _t.z, STEPS.vol * clamp(.35 + sp / RUN * .8, .35, 1.1)); }
     else if (y < STEPS.down) STEPS.st[i] = 0; });
 }
 function updateThrow(dt) {

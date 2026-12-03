@@ -416,6 +416,25 @@ SETS.update({
 })
 MAXLEN.update({'gn_plasma': .55, 'gn_plasma_hit': .6, 'gn_laser': .32, 'gn_laser_hit': .3, 'gn_rail_charge': 1.15, 'gn_rail': 1.3, 'gn_rail_hit': .8, 'gn_ray': .5, 'gn_ray_hit': .55})
 NOFADE = {'gn_rail_charge'}
+
+# (build 806) SURFACE FOOTSTEPS (his: "tag different materials as metal, asphalt, dirt, grass, maybe wood for crates... the footsteps should make different
+# noises depending on what you're walking on"). New step sets (concrete / metal / wood / grass keep the build-114 step_stone / _metal / _wood / _grass):
+#   st_asphalt: qubodup's Fantozzi STONE steps (CC0, outdoor hard ground), a touch darker + a grit layer;  st_dirt: Fantozzi SAND steps + tinyworlds' mud / gravel
+#   (CC0);  st_glass: the concrete step, brightened, + a tiny glass tick (our imp_glass);  st_water: the concrete step muffled + a short splash (peludo, CC0).
+# LANDINGS ld_<surf>: the ground thump (k_ground) + that surface's step pitched down, louder (one heavy plant).
+FZ, DS = '../dl10/x_fant/Fantozzi-footsteps/flac/Fantozzi-', '../dl10/x_ds/'
+SETS.update({
+  'st_asphalt': [[T(FZ + f'Stone{lr}{i}.flac', 0, .92, 0, 'lowpass=f=5200'), T(DS + 'gravel.ogg', -15, 1.1, 0, 'highpass=f=1500', .17, .06)] for lr, i in (('L', 1), ('R', 1), ('L', 2), ('R', 3))],
+  'st_dirt': [[T(FZ + f'Sand{lr}{i}.flac', 0, .9, 0, 'lowpass=f=4500'), T(DS + 'mud02.ogg', -9, 1.0, 0, '', ss, .06)] for (lr, i), ss in zip((('L', 1), ('R', 2), ('L', 3), ('R', 1)), (0, .1, .16, .22))],
+  'st_glass': [[T(AU + f'step_stone_{i}.mp3', -1, 1.08, 0, 'highpass=f=250'), T(AU + f'imp_glass_hit_0{1 + i % 2}.mp3', -17, 1.5, 6, 'highpass=f=2500')] for i in (1, 2, 3, 4)],
+  'st_water': [[T(AU + f'step_stone_{i}.mp3', -4, .9, 0, 'lowpass=f=1800'), T(f'../dl10/splash{1 + i % 2}_0.wav', -3, 1.25, 0, 'highpass=f=400', .6 + .05 * i, .3)] for i in (1, 2, 3, 4)],
+})
+for sf, src in (('asphalt', FZ + 'StoneL2.flac'), ('concrete', AU + 'step_stone_2.mp3'), ('metal', AU + 'step_metal_3.mp3'), ('wood', AU + 'step_wood_2.mp3'), ('grass', AU + 'step_grass_2.mp3'),
+                ('dirt', FZ + 'SandR3.flac'), ('glass', AU + 'step_stone_3.mp3'), ('water', '../dl10/splash2_0.wav')):
+    ss, du = ((.62, .45) if sf == 'water' else (0, 0))
+    SETS['ld_' + sf] = [[T(AU + f'k_ground_{k}.mp3', -3, .85, 0, 'lowpass=f=900'), T(src, 0, r, 0, '', ss, du)] + ([T(AU + 'imp_glass_hit_01.mp3', -12, 1.3, 8, 'highpass=f=2000')] if sf == 'glass' else [])
+                        for k, r in ((1, .82), (2, .76))]
+MAXLEN.update({'st_asphalt': .35, 'st_dirt': .38, 'st_glass': .35, 'st_water': .42, **{'ld_' + k: .6 for k in ('asphalt', 'concrete', 'metal', 'wood', 'grass', 'dirt', 'glass', 'water')}})
 ONLY = sys.argv[3:]  # optional: just these sets
 for set_, vs in SETS.items():
     if ONLY and set_ not in ONLY: continue

@@ -108,7 +108,7 @@ function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p, up = n
   scene.add(g);
   const H = { S, i, D, g, base, parts, neon, collar, eye, petals, ring, emb, KV, kind, gen: !!D.gen, hp: HIVE.hubHp, alive: true, cd: HIVE.first + i * .8, cdMax: HIVE.first + i * .8, st: 'idle', st_t: 0, jolt: 0, flashT: 0,
     home: Object.assign([x, z], { hive: true }), up, k, b0: g.position.clone(), mouth: g.position.clone().addScaledVector(up, (HUB_TOP + .4) * k), c: g.position.clone().addScaledVector(up, 1.8 * k), t: rand(0, 9) };
-  H.col = { min: new THREE.Vector3(), max: new THREE.Vector3() }; hubCol(H, HUB_TOP); STATIC.push(H.col); // she can't walk through it (or stand on it)
+  H.col = { min: new THREE.Vector3(), max: new THREE.Vector3() }; hubCol(H, HUB_TOP); H.col.surf = 'metal'; STATIC.push(H.col); // she can't walk through it (or stand on it)
   hubSkin(H); return H; }
 // his model for this kind, when HIVE.glb names one: loaded once, every hive of that kind wears it (the stand-in body hides; the hits / timing stay)
 function hubSkin(H) { const f = HIVE.glb[H.kind]; if (!f) return; const L = HIVE.skins || (HIVE.skins = {});
@@ -307,8 +307,8 @@ function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE
     const tg = new THREE.TubeGeometry(cv, 16, .28, 7), tl = new THREE.TubeGeometry(cv, 16, .09, 5); tg.userData.own = tl.userData.own = 1; /* the sector's own: freed when its chunk unloads */
     mk(tg, HVM.cable); const ln = mk(tl, HVM.hot, B, false); ln.scale.setScalar(1.05); S.wires.push(ln); }
   S.gem = mk(HVB.gem, HVM.gem, B, false); S.gem.position.y = 3; S.gem.visible = false; S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem, false); S.gemShell.scale.setScalar(1.35); /* the crystal sits in the pipe: seen when it blows */
-  S.col = { min: new THREE.Vector3(c.x - 1.2, c.y, c.z - 1.2), max: new THREE.Vector3(c.x + 1.2, c.y + HVC.pipeTop, c.z + 1.2) }; STATIC.push(S.col); // the pipe
-  S.colBase = { min: new THREE.Vector3(c.x - 3.1, c.y, c.z - 3.1), max: new THREE.Vector3(c.x + 3.1, c.y + 1.6, c.z + 3.1) }; STATIC.push(S.colBase);
+  S.col = { min: new THREE.Vector3(c.x - 1.2, c.y, c.z - 1.2), max: new THREE.Vector3(c.x + 1.2, c.y + HVC.pipeTop, c.z + 1.2), surf: 'metal' }; STATIC.push(S.col); // the pipe
+  S.colBase = { min: new THREE.Vector3(c.x - 3.1, c.y, c.z - 3.1), max: new THREE.Vector3(c.x + 3.1, c.y + 1.6, c.z + 3.1), surf: 'metal' }; STATIC.push(S.colBase);
   for (const H of S.hubs) conduitMake(S, H);
   S.spin = 1; S.bst = 'sealed';
   S.B = { beacon: true, S, i: -1, alive: !S.M.open, hurt: (dmg, p) => beaconHurt(S, dmg, p) };
@@ -563,7 +563,7 @@ function hiveWalkerMake(S) { const R = S.root = new THREE.Group(), B = new THREE
   const lb = (x0, y0, z0, x1, y1, z1) => { const a = new THREE.Vector3(x0, y0, z0).applyAxisAngle(_hY, face).add(c), b = new THREE.Vector3(x1, y1, z1).applyAxisAngle(_hY, face).add(c);
     return { min: a.clone().min(b), max: a.clone().max(b) }; };
   S.cols = [lb(-w / 2, 0, -d / 2, w / 2, h + .4, -d / 2 + t), lb(-w / 2, 0, -d / 2, -w / 2 + t, h + .4, d / 2), lb(w / 2 - t, 0, -d / 2, w / 2, h + .4, d / 2), lb(-w / 2, 0, d / 2 - t, -dw / 2, h + .4, d / 2), lb(dw / 2, 0, d / 2 - t, w / 2, h + .4, d / 2),
-    lb(-dw / 2, dh, d / 2 - t, dw / 2, h + .4, d / 2), lb(-w / 2, h, -d / 2, w / 2, h + .4, d / 2)]; for (const b of S.cols) STATIC.push(b);
+    lb(-dw / 2, dh, d / 2 - t, dw / 2, h + .4, d / 2), lb(-w / 2, h, -d / 2, w / 2, h + .4, d / 2)]; for (const b of S.cols) { b.surf = 'metal'; STATIC.push(b); }
   S.doorCol = lb(-dw / 2, 0, d / 2 - t, dw / 2, dh, d / 2); STATIC.push(S.doorCol); S.col = null; S.colBase = null;
   S.home = Object.assign([c.x, c.z], { hive: true }); S.door = 0; S.wst = 'shut'; S.wt = rand(1.5, 3); S.coreHp = S.coreMax = SPB.hp; /* (build 748, his: 'their bases are super easy to kill') */ S.bst = S.M.open ? 'open' : 'walker';
   S.B = { beacon: true, S, i: -1, alive: !S.M.open, hurt: (dmg, p) => walkerHurt(S, dmg, p) };
