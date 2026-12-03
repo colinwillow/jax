@@ -671,7 +671,10 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       /* three's compile() gathers lights with a plain traverse (hidden ones too): the hidden lights step out of the scene for it, so it compiles the
          light set play really renders with */
       const offL = []; for (const root of [scene, stage]) root.traverse(o => { if (o.isLight && !o.visible && o.parent) offL.push([o, o.parent]); }); for (const [o, p] of offL) p.remove(o);
-      try { if (renderer.compileAsync) { await renderer.compileAsync(scene, camera); setP(.6); await renderer.compileAsync(stage, camera); } } catch (e) { console.warn('[pload] compileAsync', e); }
+      /* (Dec 3 fix) three's compileAsync polls each material's program on a timer; a material with no currentProgram throws INSIDE that timer ('isReady'),
+         the poll dies and its promise never settles -- the loader hung on ENTERING THE CITY. Each call is raced against a 6 s cap so play always starts. */
+      const capT = p => Promise.race([p.catch(e => console.warn('[pload] compileAsync', e)), new Promise(r => setTimeout(r, 6000))]);
+      try { if (renderer.compileAsync) { await capT(renderer.compileAsync(scene, camera)); setP(.6); await capT(renderer.compileAsync(stage, camera)); } } catch (e) { console.warn('[pload] compileAsync', e); }
       for (const [o, p] of offL) p.add(o);
       for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false;
       setP(.7); await frame(); warmAll(); setP(.8);
