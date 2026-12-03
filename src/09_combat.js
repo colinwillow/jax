@@ -810,7 +810,7 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
-  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; return; }
+  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; P.downBend = 0; return; }
   model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); } /* the gun's barrel (the standard grip's, for pistols) */
   const h = Math.atan2(_a.x, _a.z), hl = Math.hypot(_a.x, _a.z), err = hl < .3 ? 0 : Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw)) * Math.min(1, (hl - .3) / .3); /* (build 520) a barrel near vertical (aiming steeply up / down) has no heading: no twist, rather than a +-180 flip */
   P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); if (!isFinite(P.aimFix)) P.aimFix = 0;
@@ -823,10 +823,11 @@ function aimChest() {
 function aimDown(wr, dt) {
   const P = player, rec = RECS[charId];
   P.downK = damp(P.downK || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt);
-  if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) return;
+  if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) { P.downBend = 0; return; }
   if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(isTube() ? 0 : -1, isTube() ? 1 : 0, 0).applyQuaternion(_wq); } /* (build 509) the launcher's barrel is the hand's +Y */
   const el = Math.asin(clamp(_a.y, -1, 1)); let dlt = (-Math.PI / 2 - el) * P.downK; if (isTube() && AIMLIM.on) dlt = Math.max(dlt, -AIMLIM.downTube * P.downK); /* (build 503) the launcher's down shot (the rocket leaves from her body, straight down): a bow, not a fold */
   const ax = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); // her right
+  P.downBend = dlt; /* (build 669) the whole bend, read by the DOWN-SHOT CAM (10_update) */
   for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
     b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
 }

@@ -493,10 +493,11 @@ function update(dt) {
     { const dd = TPS.dist * (1 - (1 - ADS.dist) * ADS.k); _k.copy(_t).addScaledVector(camF, -dd * cp).add(_cc.set(0, dd * sp, 0)); } // ADS: the camera eases in
     camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
   }
+  dsCamPre(P, dt); /* (build 669) the DOWN-SHOT CAM: the camera rides a stick on her spine's bend (below, before the one write) */
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v);
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -984,3 +985,25 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VOICE.force = VOICE.modes[(VOICE.modes.indexOf(VOICE.force) + 1) % VOICE.modes.length];
     try { localStorage.setItem('jax.voice', VOICE.force); } catch (er) {} lbl(); audio(); voicePlay('kiai', .5); });
   perfRow('AUDIO', b); setInterval(() => { if (VOICE.force === 'auto') lbl(); }, 2000); }
+
+// DOWN-SHOT CAM (build 669, his: "in the air when you shoot down you can't see what you're shooting at ... her SPINE bends forward, so the camera could mimic
+// as if there was a stick drawn straight out from that spine joint to where the camera is ... eases to where it would be ... and then eases back. Not jerky"):
+// the spine's bend (09 aimDown: P.downBend, the whole forward pitch about her right axis, 0 when not bending) x DSCAM.k, eased through TWO damped stages
+// (rate DSCAM.rate each: no velocity / acceleration step in or out), turns the camera's offset from her lower spine about that same axis -- the stick --
+// and the look point with it, so the view tips down over her toward where she shoots. Clamped to DSCAM.max; the camera never goes below the pivot
+// (it rises over her); the over-the-shoulder view keeps its own pitch. It only edits camPos / the look point before the one camera write. Perf: DOWN-SHOT CAM.
+const DSCAM = { on: true, k: 1, rate: 7, max: 1.1, a1: 0, a: 0, piv: new THREE.Vector3(), ax: new THREE.Vector3(), q: new THREE.Quaternion(), o: new THREE.Vector3() };
+try { if (localStorage.getItem('jax.dscam') === 'OFF') DSCAM.on = false; const k = parseFloat(localStorage.getItem('jax.dscamk')); if (k >= 0 && k <= 2) DSCAM.k = k; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'DOWN-SHOT CAM: ' + (DSCAM.on ? 'SPINE (the camera tips down with her bend)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSCAM.on = !DSCAM.on; try { localStorage.setItem('jax.dscam', DSCAM.on ? 'SPINE' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('DOWN-SHOT CAM STRENGTH', () => DSCAM.k, x => { DSCAM.k = x; try { localStorage.setItem('jax.dscamk', x); } catch (e) {} }, .1, 0, 2, x => 'x' + x.toFixed(1)); }, 0);
+function dsCamPre(P, dt) { const D = DSCAM;
+  const tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-(P.downBend || 0) * D.k, 0, D.max) : 0; /* forward bend, radians */
+  D.a1 = damp(D.a1, tgt, D.rate, dt); D.a = damp(D.a, D.a1, D.rate, dt); if (!isFinite(D.a)) D.a = D.a1 = 0;
+  if (D.a < .002) { D.live = false; return; } D.live = true;
+  const rec = RECS[charId]; if (rec && rec.spine && model) rec.spine.getWorldPosition(D.piv); else D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
+  if (!isFinite(D.piv.x + D.piv.y + D.piv.z)) D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
+  D.ax.set(camF.z, 0, -camF.x).normalize(); /* the camera's right: the stick tips about it, over her toward the shot */
+  D.q.setFromAxisAngle(D.ax, D.a); /* + about the camera's right: the camera rises over her, the look point tips down */ D.o.copy(camPos).sub(D.piv).applyQuaternion(D.q);
+  camPos.copy(D.piv).add(D.o); if (camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; }
+function dsCamLook(v) { const D = DSCAM; if (!D.live) return; D.o.copy(v).sub(D.piv).applyQuaternion(D.q); v.copy(D.piv).add(D.o); }
