@@ -624,7 +624,7 @@ function hiveBuriedVia(R, gp, c, turns) { const py = c.y + HIVE.portY, top = gp[
 // All dead = it FALLS: tumbles, smashes into the ground / a roof -- a big fire explosion, after-blasts, debris, flames, a shake; whatever is under it
 // is hurt (enemies by the blast, her if she is under it) -- and the POWER CRYSTAL pops out of the wreck. No more flyers. Online: the host owns it; a
 // thruster's death syncs as a hub death (index -2 - t), a late joiner gets the dead ones.
-const HFB = { hole: 1.1, h: 12, n: 4, r: 2.75, hp: 8, sink: 1.6, list: .2, blast: 6, fall: 18 };
+const HFB = { seg: 12, hole: 1.1, h: 12, n: 4, r: 2.75, hp: 8, sink: 1.6, list: .2, blast: 6, fall: 18 };
 const HFG = { hull: new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, .55, Math.PI - .55).scale(2.3, 1.35, 2.3), /* (build 653) OPEN at the top: drop a grenade in */ dome: new THREE.TorusGeometry(Math.sin(.55) * 2.3, .14, 6, 26).rotateX(Math.PI / 2).translate(0, Math.cos(.55) * 1.35, 0),
   belt: new THREE.TorusGeometry(2.32, .09, 6, 36).rotateX(Math.PI / 2), mouthRim: new THREE.TorusGeometry(.85, .16, 6, 20).rotateX(Math.PI / 2).translate(0, -1.3, 0),
   petal: new THREE.BoxGeometry(.8, .08, .85).translate(0, 0, .42), nacelle: new THREE.CylinderGeometry(.45, .55, 1.1, 10), nozzle: new THREE.CylinderGeometry(.5, .32, .45, 10).translate(0, -.75, 0),
@@ -647,7 +647,14 @@ function hiveFlyerMake(S) { const R = S.root = new THREE.Group(), F = new THREE.
     return (q.x / (2.3 + pad)) ** 2 + (q.y / (1.5 + pad)) ** 2 + (q.z / (2.3 + pad)) ** 2 < 1 ? S.B : null; };
   S.beaconBlast = (p, R2) => { if (S.blown || S.falling) return; { const q = F.worldToLocal(_hY0.copy(p)); if (Math.hypot(q.x, q.z) < HFB.hole + .3 && q.y > -1.1 && q.y < 1.9) { /* (build 653, his: 'the top is OPEN: fly over it and drop a GRENADE into it') a blast INSIDE the pod: every thruster goes */
       hiveToast('DIRECT HIT', 'FLYER BASE GOING DOWN'); for (const T of S.thr) if (T.alive) thrHurt(T, 999, T.g.getWorldPosition(new THREE.Vector3())); return; } } for (const T of S.thr) if (T.alive && T.g.getWorldPosition(_hw).distanceTo(p) < R2 + .9) thrHurt(T, HFB.blast, p.clone()); };
-  S.tick = dt => fbTick(S, dt); fbPose(S, 0);
+  // (build 675, his: "you can't land on the flying base, you just go through it -- you should be able to LAND on it or drop INTO it") COLLISION: a ring of
+  // HFB.seg boxes round the open top (from the belly up to the rim: the rim walkable, the sides solid) + a FLOOR inside the hole; live STATIC boxes that
+  // follow the pod each frame (fbCols); standing on one she is CARRIED with the pod's drift, bob and turn. Gone once it falls.
+  S.cols = []; S.colL = [];
+  for (let k = 0; k < HFB.seg; k++) { const a = k / HFB.seg * Math.PI * 2, r = (HFB.hole + 2.2) / 2; S.colL.push({ c: new THREE.Vector3(Math.sin(a) * r, .05, Math.cos(a) * r), h: [.52, 1.1, .52] }); }
+  S.colL.push({ c: new THREE.Vector3(0, -.55, 0), h: [HFB.hole * .85, .18, HFB.hole * .85] });
+  for (const L of S.colL) { const b = { min: new THREE.Vector3(), max: new THREE.Vector3(), sky: 1 }; S.cols.push(b); STATIC.push(b); }
+  S.tick = dt => fbTick(S, dt); fbPose(S, 0); fbCols(S);
   try { warmObj(R); } catch (e) {}
   if (M.open) fbWreck(S, null, true); }
 function fbPose(S, dt) { const c = S.c, t = S.t || 0, dead = S.thr.filter(T => !T.alive), lean = new THREE.Vector3();
@@ -672,12 +679,12 @@ function fbTick(S, dt) { const P = player;
   if (S.falling) { S.vel.y -= HFB.fall * dt; S.fg.position.addScaledVector(S.vel, dt); S.fg.quaternion.premultiply(_hq.setFromAxisAngle(S.spinAx, S.spinV * dt)); S.fg.updateMatrixWorld(true);
     const f = S.fg.position, top = Math.max(groundUnder(f.x, f.z, f.y + 1), hiveTop(f.x, f.z) <= f.y ? hiveTop(f.x, f.z) : 0); if (Math.random() < .6) fireEmit(f.x + rand(-1, 1), f.y + 1, f.z + rand(-1, 1), 1.6);
     if (f.y - 1.3 <= top) fbCrash(S, top); return; }
-  fbPose(S, dt);
+  const ride = fbRiding(S); fbPose(S, dt); fbCols(S, ride);
   for (const T of S.thr) { if (!T.alive) continue; T.flashT -= dt; const fl = T.flashT > 0; T.ring.material = fl ? HVM.flash : S.KV.neon; for (const m of T.parts) m.material = fl ? HVM.flash : m.geometry === HFG.nozzle ? HVM.metal : HVM.trim;
     T.plume.scale.set(1 + rand(-.08, .08), 1 + rand(-.2, .25), 1 + rand(-.08, .08)); if (Math.random() < .35) { T.g.getWorldPosition(_hv); fireEmit(_hv.x, _hv.y - 1.1, _hv.z, .9, new THREE.Vector3(rand(-.3, .3), -3, rand(-.3, .3))); } }
   S.humT = (S.humT || 0) - dt; if (S.humT <= 0 && S.c.distanceTo(P.pos) < 30) { S.humT = 1.6; sfxSet('whoosh', .12, .35, .42); }
   fbSpawnTick(S, dt);
-  if (S.thr.every(T => !T.alive)) { S.falling = true; S.vel = new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1)); S.spinAx = new THREE.Vector3(rand(-1, 1), rand(-.3, .3), rand(-1, 1)).normalize(); S.spinV = rand(1.2, 2.2);
+  if (S.thr.every(T => !T.alive)) { fbColsOff(S); S.falling = true; S.vel = new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1)); S.spinAx = new THREE.Vector3(rand(-1, 1), rand(-.3, .3), rand(-1, 1)).normalize(); S.spinV = rand(1.2, 2.2);
     sfxSet('whoosh', .6, .5, .6); sfxSet('rumble', .6, .9, 1); for (const n of S.neon) n.material = HVM.flash; }
   hiveCoreBar(S); }
 function fbSpawnTick(S, dt) { const P = player, K = HIVE_KINDS.flyer; let open = 0; S.spT += dt;
@@ -697,7 +704,7 @@ function fbCrash(S, top) { const f = S.fg.position, p = new THREE.Vector3(f.x, t
   for (let q = 0; q < 40; q++) spark(p, new THREE.Vector3(rand(-10, 10), rand(0, 10), rand(-10, 10)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : S.KV.rgb, { drag: 1.5, rise: -5 });
   flash.color.setHex(0xff8030); flash.position.copy(p); flash.intensity = 140; shake = Math.max(shake, 1.2); haptic(80); sfxSet('crash', .8, .7, .8);
   powerBurst(p, HIVE.power.hub * 2); hiveLootBurst(p.clone().setY(p.y + 1)); hiveToast('FLYER BASE DOWN', 'NO MORE FLYERS'); S.M.open = true; S.B.alive = false; fbWreck(S, top, false); }
-function fbWreck(S, top, quiet) { const c = S.c; S.blown = true; S.B.alive = false; if (top == null) top = Math.max(groundUnder(c.x, c.z, 60), hiveTop(c.x, c.z));
+function fbWreck(S, top, quiet) { fbColsOff(S); const c = S.c; S.blown = true; S.B.alive = false; if (top == null) top = Math.max(groundUnder(c.x, c.z, 60), hiveTop(c.x, c.z));
   if (quiet) { S.fg.position.set(c.x, top + .9, c.z); S.fg.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, .4).normalize(), .5); } else S.fg.position.y = top + .9;
   for (const m of S.hull) m.material = HVM.wreck; for (const n of S.neon) n.visible = false; for (const T of S.thr) { T.plume.visible = T.ring.visible = false; for (const m of T.parts) m.material = HVM.wreck; } for (const h of S.iris) h.visible = false;
   S.wreckP = S.fg.position.clone(); S.fireT = quiet ? 0 : 6; S.bg = new THREE.Group(); S.bg.position.set(S.wreckP.x, top - 1.3, S.wreckP.z); S.root.add(S.bg); S.bg.add(S.gem);
@@ -805,3 +812,14 @@ function hiveCacheTick(S, dt) { const g = S.cache; if (!g || S.M.loot) return; g
     for (let q = 0; q < HLOOT.rolls; q++) setTimeout(() => lootRoll(p, 'tank'), q * 120); powerBurst(p, 25); hiveToast('TREASURE', 'BASE LOOTED'); if (!sfxSet('powerup', .8, 1.05, 1.15)) sfxPickup(); shake = Math.max(shake, .15);
     for (let q = 0; q < 26; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.5, .9), rand(.3, .6), 8 + Math.floor(rand(0, 4)), [2.6, 2.1, .4], { drag: 2, rise: -6 }); } }
 function hiveLootBurst(p, n = HLOOT.base) { for (let q = 0; q < n; q++) setTimeout(() => lootRoll(p.clone(), 'tank'), 300 + q * 140); }
+
+// (build 675) the pod's colliders: each box centred where its local point now is (the tilt is small: boxes stay square to the world)
+const _fbM = new THREE.Matrix4(), _fbV = new THREE.Vector3();
+function fbCols(S, ride) { if (!S.cols || S.falling || S.blown) return; S.fg.updateMatrixWorld(true);
+  S.colL.forEach((L, i) => { const b = S.cols[i]; S.fg.localToWorld(_fbV.copy(L.c)); const [hx, hy, hz] = L.h; b.min.set(_fbV.x - hx, _fbV.y - hy, _fbV.z - hz); b.max.set(_fbV.x + hx, _fbV.y + hy, _fbV.z + hz); });
+  if (ride) { const P = player; S.fg.localToWorld(_fbV.copy(ride)); P.pos.x = _fbV.x; P.pos.z = _fbV.z; P.pos.y = _fbV.y; } }
+// she stands on one of the pod's boxes: remember her point in the pod's frame (before it moves) to carry her after
+function fbRiding(S) { const P = player; if (!S.cols || !P.grounded) return null;
+  for (const b of S.cols) if (Math.abs(P.pos.y - b.max.y) < .2 && P.pos.x > b.min.x - .2 && P.pos.x < b.max.x + .2 && P.pos.z > b.min.z - .2 && P.pos.z < b.max.z + .2) { S.fg.updateMatrixWorld(true); return S.fg.worldToLocal(P.pos.clone()); }
+  return null; }
+function fbColsOff(S) { for (const b of S.cols || []) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } S.cols = []; S.colL = []; }
