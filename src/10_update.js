@@ -791,7 +791,16 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
    every second; each frame an empty one's layer mask is 0 (no camera, no shadow camera sees it) and back to what it was once it holds something. */
 const IM0 = { list: [] };
 setInterval(() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) { if (o.userData.lm0 === undefined) o.userData.lm0 = o.layers.mask; L.push(o); } }); IM0.list = L; }, 1000);
-function im0Tick() { for (const m of IM0.list) { const want = m.count > 0 ? m.userData.lm0 : 0; if (m.layers.mask !== want) m.layers.mask = want; } }
+/* FOG CULL (optimization pass, his street: ~500k tris, half of it city blocks): a block shard (one per chunk square) lying wholly beyond the fog's far
+   distance (x FOGC.k) is drawn as pure fog colour -- skip it (+10 % margin). Default ON; perf panel FOG CULL ON / OFF (jax.fogcull). */
+const FOGC = { on: (() => { try { return localStorage.getItem('jax.fogcull') !== '0'; } catch (e) { return true; } })(), k: 1.1, n: 0 };
+function im0Tick() { const F = scene.fog, cp = camera.position, lim = FOGC.on && F && F.far ? F.far * FOGC.k : 0; FOGC.n = 0;
+  for (const m of IM0.list) { let want = m.count > 0 ? m.userData.lm0 : 0;
+    if (want && lim && m.userData.sk !== undefined && m.boundingSphere) { m.updateMatrixWorld(); const bs = m.boundingSphere, d = cp.distanceTo(_imC.copy(bs.center).applyMatrix4(m.matrixWorld)) - bs.radius; if (d > lim) { want = 0; FOGC.n++; } }
+    if (m.layers.mask !== want) m.layers.mask = want; } }
+const _imC = new THREE.Vector3();
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'FOG CULL ' + (FOGC.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FOGC.on = !FOGC.on; try { localStorage.setItem('jax.fogcull', FOGC.on ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
 /* LIGHTS LEAN (optimization pass, his phone: 0.75x RES floor, GPU-bound at 213-500k tris -- the cost is per PIXEL): every lit pixel ran 14 lights,
    7 of them dark in normal play -- the select stage's 3 directionals (faded to 0 once he plays) and the 4 flash point lights (explosion / pickup /
    gun / muzzle: 0 between shots). three keeps a light in every shader while it is visible, whatever its intensity. ON: the select lights leave
