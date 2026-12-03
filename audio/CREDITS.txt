@@ -19,3 +19,11 @@ step_grass_* -- "footsteps on different surfaces" by congusbongus, CC-BY 3.0 (de
 step_metal_* -- "footsteps on different surfaces" by congusbongus, CC-BY 3.0 (derived from "boots on aluminum ladder 01" by Eelke, freesound 462598, CC-BY 3.0). CREDIT REQUIRED.
 stone_break_a/b -- "75 CC0 breaking / falling / hit sfx" (rock_breaking), CC0; stone_crack_b -- "Breaking rock" (rock_break), CC0 https://opengameart.org/content/breaking-rock; stone_rumble -- "Cave in" by StarNinjas (first 1.6 s), CC0 https://opengameart.org/content/cave-in (via Korajin audio/stone, build 125)
 (build 326 on: see audio/AUDIO.md)
+
+Pistol type sounds, build 688 (audio/gn_*.mp3: layered by tools/sfx_impacts.py)
+- "Sci-Fi Sounds" by Kenney (www.kenney.nl), CC0: https://opengameart.org/content/sci-fi-sounds
+  (laserLarge, laserSmall, slime, impactMetal, explosionCrunch, lowFrequency_explosion, forceField)
+- "Theremin Laser SFX" by Zane Little Music, CC0: https://opengameart.org/content/theremin-laser-sfx (real theremin takes: the RAY)
+- "Electricity game sound pack", CC0: https://opengameart.org/content/electricity-game-sound-pack (snaploop, groundhit, charge, chargestart)
+- "Electricity sound effects" by bmaczero, CC0: https://opengameart.org/content/electricity-sound-effects-0 (spark, continuousspark)
+- The game's own pistol_shot_1..4 (CZ 9 mm, Vincent Sevedge, CC-BY 3.0, credited above), sw_metal_* and bh_metal_* (earlier CC0 builds)

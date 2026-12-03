@@ -216,8 +216,23 @@ The profile comes from, in order:
 Each heroine is a different performer. The RPG Voice Starter Pack is https://opengameart.org/content/female-rpg-voice-starter-pack (**CC0**).
 Perf panel > AUDIO > VOICE: AUTO / CYANIDE / PEACHES / YELLOW / MALE / ROBOT / OFF. Each tap plays a sample kiai.
 
-## Build 687 — pistol type sounds (sfxGun)
-No new files. PLASMA / LASER / RAIL / RAY are synthesized at runtime in WebAudio (src/06_audio_input.js, sfxGun): oscillators + filtered noise, no samples.
+## Build 687 — pistol type sounds (sfxGun) — REPLACED in build 688 (see below)
+(687: no new files. PLASMA / LASER / RAIL / RAY are synthesized at runtime in WebAudio (src/06_audio_input.js, sfxGun): oscillators + filtered noise, no samples.
 The RAIL fire also layers two existing CC0 sets already listed above: `xboom` (pitched down ~0.72x) and `ping` (metal_ping_01).
-CLASSIC = the existing `shot` set (pistol_shot_1..4) and the `bh_*` bullet impacts.
+CLASSIC = the existing `shot` set (pistol_shot_1..4) and the `bh_*` bullet impacts.)
+
+## Build 688 — pistol type sounds, RECORDED (gn_*)
+| set | used for | layers |
+|---|---|---|
+| gn_plasma_1..3 | PLASMA fire | the 9 mm shot lowpassed + pitched down (thump) + Kenney laserLarge pitched down (body) + a recorded spark (zap) + spark crackle (sizzle) |
+| gn_plasma_hit_1..3 | PLASMA hit | Kenney slime (splash) + spark burst + crackle tail + a dull metal knock |
+| gn_laser_1..3 | LASER fire | Kenney laserLarge sped up + the 9 mm's top end (crack) + Kenney laserSmall |
+| gn_laser_hit_1..3 | LASER hit | spark crackle + electric ground hit + a tiny metal tick |
+| gn_rail_charge_1 | RAIL charge | the last 1.15 s of a recorded electric charge-up + charge-start crackle (rate-fitted so the peak lands on the shot) |
+| gn_rail_1..3 | RAIL fire | the 9 mm pitched down + Kenney explosionCrunch + Kenney low-frequency explosion + our sw_metal ring + laserLarge pitched way down (air tear) |
+| gn_rail_hit_1..3 | RAIL hit | explosionCrunch + Kenney impactMetal + our bh_metal ring |
+| gn_ray_1..3 | RAY fire | two real theremin takes (Zane Little), offset + detuned (warble) + bandpassed electric crackle + Kenney forceField hum |
+| gn_ray_hit_1..3 | RAY hit | spark crackle + forceField sped up + a theremin chirp pitched down + a spark |
+Sources + licences: audio/CREDITS.txt (build 688 block). All CC0, except the CC-BY 3.0 9 mm already credited.
+
 - audio/music/chopped_classical_funk.mp3 -- "Chopped Classical Funk", Colin's own song (Dec 3 2026), the game's music.

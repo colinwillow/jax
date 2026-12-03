@@ -281,7 +281,8 @@ def build(name, layers, out):
         chains.append(c + f'[l{i}]')
     L = MAXLEN.get(re.sub(r'_\d+$', '', name), 1.25)
     mix = ''.join(f'[l{i}]' for i in range(len(layers))) + f'amix=inputs={len(layers)}:normalize=0:duration=longest,'
-    mix += f'acompressor=threshold=-14dB:ratio=3:attack=2:release=120,atrim=0:{L},afade=t=out:st={L - min(.35, L * .4):.2f}:d={min(.35, L * .4):.2f}[m]'
+    fd = .03 if re.sub(r'_\d+$', '', name) in globals().get('NOFADE', ()) else min(.35, L * .4)
+    mix += f'acompressor=threshold=-14dB:ratio=3:attack=2:release=120,atrim=0:{L},afade=t=out:st={L - fd:.2f}:d={fd:.2f}[m]'
     tmp = out + '.wav'
     r = run(args + ['-filter_complex', ';'.join(chains + [mix]), '-map', '[m]', tmp])
     if r.returncode: sys.exit(name + ': ' + r.stderr)
@@ -342,6 +343,74 @@ SETS.update({
   ],
 })
 MAXLEN.update({'slide_start': .55, 'slide_end': .6})
+
+# (build 688) THE PISTOL TYPES (his, on the build-687 synths: "really stupid... did you pull those from our sound library or just make them with like
+# 10-bit whatever?") -- RECORDED + LAYERED now, like the impacts: a transient (a real 9 mm shot, filtered) + a designed sci-fi body + an electric tail.
+# Sources (all CC0 unless noted, see audio/CREDITS.txt): Kenney "Sci-Fi Sounds" (KS), rubberduck/Kenney packs not used; the Electricity game sound
+# pack + Electricity sound effects (EL: spark, continuousspark, snaploop, groundhit, charge, chargestart); Zane Little "Theremin Laser SFX" (TH: real
+# theremin takes); the game's own pistol_shot_* (CZ 9 mm, Vincent Sevedge, CC-BY 3.0), sw_metal_* and bh_metal_* (our earlier CC0 builds).
+KS, EL = '../dl6/sci-fi_sounds/Audio/', '../dl3/'
+TH = "../dl7/x_theremin_lasers/Zane's Theremin Lasers/Short/"
+AU = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'audio') + '/'
+SNAP = 'highpass=f=2200'
+SETS.update({
+  # PLASMA: a heavy energy blaster -- the shot's low THUMP (lowpassed, pitched down) + a big laser body pitched down (weight) + a spark ZAP + a sizzle
+  'gn_plasma': [
+    [T(AU + 'pistol_shot_1.mp3', -5, .62, 0, 'lowpass=f=900'), T(KS + 'laserLarge_000.ogg', 0, .72), T(EL + 'spark.wav', -5, .9, 8), T(EL + 'snaploop.wav', -12, 1.0, 55, SNAP, 2.0, .4)],
+    [T(AU + 'pistol_shot_2.mp3', -5, .6, 0, 'lowpass=f=900'), T(KS + 'laserLarge_002.ogg', 0, .68), T(EL + 'continuousspark.wav', -6, .95, 8), T(EL + 'snaploop.wav', -12, 1.0, 55, SNAP, 3.0, .4)],
+    [T(AU + 'pistol_shot_3.mp3', -5, .64, 0, 'lowpass=f=900'), T(KS + 'laserLarge_004.ogg', 0, .75), T(EL + 'spark.wav', -5, .8, 8), T(EL + 'snaploop.wav', -12, 1.0, 55, SNAP, 1.2, .4)],
+  ],
+  # its HIT: a wet splash + a spark burst + the crackle fizzing out + a dull knock under it
+  'gn_plasma_hit': [
+    [T(KS + 'slime_000.ogg', -3, .9), T(EL + 'spark.wav', -2, .85), T(EL + 'snaploop.wav', -9, 1, 30, SNAP, .5, .45), T(KS + 'impactMetal_001.ogg', -8, .8, 0, 'lowpass=f=500')],
+    [T(KS + 'slime_000.ogg', -3, .8), T(EL + 'continuousspark.wav', -2, .9), T(EL + 'snaploop.wav', -9, 1, 30, SNAP, 2.6, .45), T(KS + 'impactMetal_002.ogg', -8, .8, 0, 'lowpass=f=500')],
+    [T(KS + 'slime_000.ogg', -3, 1.0), T(EL + 'spark.wav', -2, .75), T(EL + 'snaploop.wav', -9, 1, 30, SNAP, 3.8, .45), T(KS + 'impactMetal_000.ogg', -8, .8, 0, 'lowpass=f=500')],
+  ],
+  # LASER: a tight modern rifle crack -- a big laser body sped up + the shot's top end (the CRACK) + a small laser for the bright edge
+  'gn_laser': [
+    [T(KS + 'laserLarge_001.ogg', 0, 1.15), T(AU + 'pistol_shot_2.mp3', -9, 1.15, 0, 'highpass=f=1800'), T(KS + 'laserSmall_003.ogg', -5, .9)],
+    [T(KS + 'laserLarge_003.ogg', 0, 1.2), T(AU + 'pistol_shot_3.mp3', -9, 1.15, 0, 'highpass=f=1800'), T(KS + 'laserSmall_000.ogg', -5, .95)],
+    [T(KS + 'laserLarge_000.ogg', 0, 1.1), T(AU + 'pistol_shot_4.mp3', -9, 1.15, 0, 'highpass=f=1800'), T(KS + 'laserSmall_003.ogg', -5, 1.05)],
+  ],
+  # its HIT: a hot spark crackle + an electric ground hit + a tiny tick of metal
+  'gn_laser_hit': [
+    [T(EL + 'continuousspark.wav', 0, 1.0), T(EL + 'groundhit.wav', -4, 1.0), T(KS + 'impactMetal_004.ogg', -10, 1.2, 0, 'highpass=f=300')],
+    [T(EL + 'spark.wav', 0, 1.1), T(EL + 'groundhit.wav', -4, .9), T(KS + 'impactMetal_002.ogg', -10, 1.3, 0, 'highpass=f=300')],
+    [T(EL + 'continuousspark.wav', 0, .9), T(EL + 'groundhit.wav', -4, 1.1), T(KS + 'impactMetal_000.ogg', -10, 1.25, 0, 'highpass=f=300')],
+  ],
+  # RAIL CHARGE: the last 1.15 s of a recorded electric charge-up (rising to its peak) + the charge-start crackle on top; no fade (NOFADE)
+  'gn_rail_charge': [
+    [T(EL + 'charge.wav', 0, 1.0, 0, 'highpass=f=150', 2.55, 1.15), T(EL + 'chargestart.wav', -9, 1.0, 0, 'highpass=f=2000', .3, 1.15)],
+  ],
+  # RAIL FIRE: a massive crack-boom -- the 9 mm pitched down (the crack) + an explosion crunch + a sub explosion + a struck-metal RING + a big laser
+  # pitched way down (the air TEAR)
+  'gn_rail': [
+    [T(AU + 'pistol_shot_1.mp3', -2, .78), T(KS + 'explosionCrunch_000.ogg', -2, .8), T(KS + 'lowFrequency_explosion_001.ogg', -3, 1.0), T(AU + 'sw_metal_1.mp3', -7, 1.0, 15), T(KS + 'laserLarge_002.ogg', -6, .55)],
+    [T(AU + 'pistol_shot_2.mp3', -2, .75), T(KS + 'explosionCrunch_003.ogg', -2, .75), T(KS + 'lowFrequency_explosion_000.ogg', -3, 1.0, 0, '', 0, 1.0), T(AU + 'sw_metal_3.mp3', -7, 1.0, 15), T(KS + 'laserLarge_000.ogg', -6, .52)],
+    [T(AU + 'pistol_shot_4.mp3', -2, .8), T(KS + 'explosionCrunch_001.ogg', -2, .82), T(KS + 'lowFrequency_explosion_001.ogg', -3, .9), T(AU + 'sw_metal_5.mp3', -7, 1.05, 15), T(KS + 'laserLarge_004.ogg', -6, .58)],
+  ],
+  # its HIT: a heavy crunch + a metal impact + a bullet-on-metal ring
+  'gn_rail_hit': [
+    [T(KS + 'explosionCrunch_002.ogg', 0, .85), T(KS + 'impactMetal_003.ogg', -2, .9), T(AU + 'bh_metal_2.mp3', -5, .9, 10)],
+    [T(KS + 'explosionCrunch_000.ogg', 0, .9), T(KS + 'impactMetal_000.ogg', -2, .85), T(AU + 'bh_metal_4.mp3', -5, .9, 10)],
+    [T(KS + 'explosionCrunch_004.ogg', 0, .8, 0, '', 0, .7), T(KS + 'impactMetal_001.ogg', -2, 1.0), T(AU + 'bh_metal_1.mp3', -5, .95, 10)],
+  ],
+  # RAY: a pulsing alien ray gun -- a real THEREMIN swoop (pitched down a touch) + a second theremin take an octave-ish up, offset (the warble
+  # beats between them) + an electric crackle texture (bandpassed) + a force-field hum under it
+  'gn_ray': [
+    [T(TH + 'Space 4.wav', 0, .85), T(TH + 'Space 9.wav', -6, 1.12, 20), T(EL + 'snaploop.wav', -14, 1, 0, 'bandpass=f=3000:w=2500', 1.6, .4), T(KS + 'forceField_000.ogg', -8, 1.2, 0, 'lowpass=f=1200')],
+    [T(TH + 'Space 5.wav', 0, .82), T(TH + 'Hyper 1.wav', -7, 1.0, 25), T(EL + 'snaploop.wav', -14, 1, 0, 'bandpass=f=3000:w=2500', 2.4, .4), T(KS + 'forceField_003.ogg', -8, 1.25, 0, 'lowpass=f=1200')],
+    [T(TH + 'Smooth 14.wav', 0, .9), T(TH + 'Space 10.wav', -6, 1.08, 20), T(EL + 'snaploop.wav', -14, 1, 0, 'bandpass=f=3000:w=2500', 4.0, .4), T(KS + 'forceField_001.ogg', -8, 1.15, 0, 'lowpass=f=1200')],
+  ],
+  # its HIT: a crackling disintegration fizz -- the spark crackle + a force-field burst sped up + a theremin chirp pitched down + a spark
+  'gn_ray_hit': [
+    [T(EL + 'snaploop.wav', 0, 1, 0, 'highpass=f=800', .9, .5), T(KS + 'forceField_002.ogg', -4, 1.4), T(TH + 'Hyper 3.wav', -6, .7), T(EL + 'spark.wav', -5, .9)],
+    [T(EL + 'snaploop.wav', 0, 1, 0, 'highpass=f=800', 3.3, .5), T(KS + 'forceField_004.ogg', -4, 1.5), T(TH + 'Hyper 5.wav', -6, .72), T(EL + 'continuousspark.wav', -5, .9)],
+    [T(EL + 'snaploop.wav', 0, 1, 0, 'highpass=f=800', 4.2, .5), T(KS + 'forceField_000.ogg', -4, 1.45), T(TH + 'Hyper 7.wav', -6, .68), T(EL + 'spark.wav', -5, 1.1)],
+  ],
+})
+MAXLEN.update({'gn_plasma': .55, 'gn_plasma_hit': .6, 'gn_laser': .32, 'gn_laser_hit': .3, 'gn_rail_charge': 1.15, 'gn_rail': 1.3, 'gn_rail_hit': .8, 'gn_ray': .5, 'gn_ray_hit': .55})
+NOFADE = {'gn_rail_charge'}
 ONLY = sys.argv[3:]  # optional: just these sets
 for set_, vs in SETS.items():
     if ONLY and set_ not in ONLY: continue

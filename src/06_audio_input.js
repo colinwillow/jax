@@ -14,6 +14,8 @@ for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, ()
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
+  // (build 688) the PISTOL TYPES (sfxGun): layered recorded one-shots, tools/sfx_impacts.py
+  ...Object.fromEntries(['plasma', 'plasma_hit', 'laser', 'laser_hit', 'rail', 'rail_hit', 'ray', 'ray_hit'].map(k => ['gn_' + k, [1, 2, 3].map(n => 'gn_' + k + '_' + n)])), gn_rail_charge: ['gn_rail_charge_1'],
   // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
   slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
   // (build 106, his: "when you shoot rocks or metal or a robot you need bangs, clangs, tins") IMPACTS by surface -- the CC0 "75 breaking / falling / hit
@@ -236,82 +238,34 @@ function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four sho
   sfxSet('shot', .55, .95, 1.05);
 }
 function noiseBuf(sec) { const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
-// PISTOL TYPES (build 687, his: the pistol is "very urban, a real gunshot"; the game "feels like it would have more plasma bullets, lasers, ray guns"):
-// sfxGun(type, ev, o) -- type 'classic' | 'plasma' | 'laser' | 'rail' | 'ray'; ev 'fire' | 'hit' | 'charge' (rail; returns a handle {stop()}) | 'cancel'.
-// o (optional): { d: metres from the player (quieter with distance), mat: the surface for classic hits (sfxBullet), dur: the rail charge time s, vol }.
-// classic = the recorded 9 mm (sfxPistol) + the material bullet impacts (sfxBullet). The four energy guns are SYNTHESIZED in WebAudio (no files):
-//   plasma: a sine 'thwomp' dropping 520->130 Hz + a bandpassed saw 'zip' sweeping up + a crackling noise fizzle tail; hit = a wet noise splash + plop + fizz.
-//   laser : a crisp 'pew' (square 1900->330 Hz through a lowpass, a sine an octave up), ~.12 s; hit = a tiny bright zap.
-//   rail  : charge = a rising saw+sine whine with a vibrato that tightens; fire = a noise CRACK + a sub boom (sine 150->42 Hz + the recorded xboom pitched
-//           down) + an inharmonic metallic RING (1 : 2.76 : 5.4) + the recorded metal ping; hit = a heavy thump + short ring.
-//   ray   : a warbly theremin 'woo-woo' (sine, two swoops, 8.5 Hz vibrato, a soft octave triangle); hit = a falling 'bwowow' wobble.
-// Every shot: pitch +-6% (no machine-gun sameness), a 3 kHz-ish lowpass ceiling + soft attacks (phone speakers), and VOICE LIMITS: GUNSND.cap concurrent
-// shots per type (the oldest is faded out fast), at most one per GUNSND.gap s per type+event. GUNSND.vol = the energy guns' master level.
-const GUNSND = { vol: .9, cap: 3, gap: .035, live: {}, last: {}, chg: null, nb: null };
-function gunNoise() { if (!GUNSND.nb) GUNSND.nb = noiseBuf(1.5); return GUNSND.nb; }
-function gunBus(key, len, v) { const L = GUNSND.live[key] || (GUNSND.live[key] = []), t = AC.currentTime;
-  for (let i = L.length - 1; i >= 0; i--) if (L[i].end < t) L.splice(i, 1);
-  while (L.length >= GUNSND.cap) { const o = L.shift(); try { o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, .015); } catch (e) {} }
-  const g = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000; g.gain.value = v; g.connect(lp); lp.connect(OUT());
-  L.push({ g, end: t + len }); return g; }
-function gOsc(dst, t, type, f0, f1, d, v, at = .004, curve = 'exp') { const o = AC.createOscillator(), g = AC.createGain(); o.type = type;
-  o.frequency.setValueAtTime(f0, t); if (curve === 'exp') o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); else o.frequency.linearRampToValueAtTime(f1, t + d);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.setTargetAtTime(0, t + at, Math.max(.01, (d - at) / 3.5));
-  o.connect(g); g.connect(dst); o.start(t); o.stop(t + d * 1.6 + .05); return o; }
-function gNoise(dst, t, ftype, f0, f1, q, d, v, at = .002) { const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = gunNoise(); s.playbackRate.value = rand(.9, 1.1); f.type = ftype; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + d);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.setTargetAtTime(0, t + at, Math.max(.008, (d - at) / 3.5));
-  s.connect(f); f.connect(g); g.connect(dst); s.start(t, rand(0, .8)); s.stop(t + d * 1.6 + .05); return g; }
-function gCrackle(dst, t, d, rate) { /* a fizzle: square-wave chopping of the noise layer, rate Hz, so it crackles instead of hissing */
-  const lfo = AC.createOscillator(), lg = AC.createGain(), cg = AC.createGain(); lfo.type = 'square'; lfo.frequency.setValueAtTime(rate, t); lfo.frequency.linearRampToValueAtTime(rate * .45, t + d);
-  lg.gain.value = .5; cg.gain.value = .5; lfo.connect(lg); lg.connect(cg.gain); cg.connect(dst); lfo.start(t); lfo.stop(t + d * 1.6 + .05); return cg; }
-function gVib(o, t, d, hz, depth) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = hz; lg.gain.value = depth; l.connect(lg); lg.connect(o.detune); l.start(t); l.stop(t + d + .1); return l; }
+// PISTOL TYPES (build 687; RECORDED since build 688 -- his, on the 687 synths: "really stupid... did you pull those from our sound library or just make
+// them with like 10-bit whatever?"). sfxGun(type, ev, o) -- type 'classic' | 'plasma' | 'laser' | 'rail' | 'ray'; ev 'fire' | 'hit' | 'charge' (rail:
+// returns a handle {stop()}) | 'cancel'. o (optional): { d: metres from the player (quieter with distance, silent past 45 m), mat: the surface for
+// classic hits (sfxBullet), dur: the rail charge time s, vol }. classic = the recorded 9 mm (sfxPistol) + the material bullet impacts (sfxBullet).
+// The others play the gn_* sets: LAYERED recorded one-shots built offline by tools/sfx_impacts.py (a filtered real 9 mm transient + a Kenney sci-fi body
+// + recorded electricity; the RAY's core is a real theremin; the RAIL adds an explosion crunch, a sub boom and a struck-metal ring), 3 variations each
+// (no immediate repeat) + pitch +-5%. VOICE LIMITS: GUNSND.cap concurrent per type+event (the oldest fades out in ~40 ms), at most one per GUNSND.gap s.
+// All are levelled to the same loudness (mean -17 dB) as the other recorded sets; GUNSND.lvl trims each.
+const GUNSND = { vol: 1, cap: 3, gap: .035, live: {}, last: {}, chg: null,
+  lvl: { plasma: .6, plasma_hit: .55, laser: .5, laser_hit: .45, rail: .8, rail_hit: .65, rail_charge: .45, ray: .55, ray_hit: .5 } };
+function gunPlay(set, vol, rate, key, when = 0) { const L = SNDS[set]; if (!L) return null; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set] && L.length > 1) i = (i + 1) % L.length; SLAST[set] = i;
+  const buf = sndGet(L[i]); if (!buf) return null; const t = AC.currentTime, Q = GUNSND.live[key] || (GUNSND.live[key] = []);
+  for (let k = Q.length - 1; k >= 0; k--) if (Q[k].end < t) Q.splice(k, 1);
+  while (Q.length >= GUNSND.cap) { const o = Q.shift(); try { o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, .012); o.s.stop(t + .08); } catch (e) {} }
+  const g = AC.createGain(), s = AC.createBufferSource(); g.gain.value = vol; g.connect(OUT()); s.buffer = buf; s.playbackRate.value = rate; s.connect(g); s.start(Math.max(t, when));
+  const V = { g, s, end: Math.max(t, when) + buf.duration / rate }; Q.push(V); return V; }
 function sfxGun(type = 'classic', ev = 'fire', o = {}) { if (!AC) return null; type = String(type || 'classic').toLowerCase();
   if (ev === 'cancel') { if (GUNSND.chg) GUNSND.chg.stop(.06); return null; }
-  const dist = o.d || 0; if (type === 'classic') { if (ev === 'fire') sfxPistol(); else if (ev === 'hit') sfxBullet(o.mat || 'rock', dist); return null; }
+  const dist = o.d || 0; if (type === 'classic' || !SNDS['gn_' + type]) { if (ev === 'fire') sfxPistol(); else if (ev === 'hit') sfxBullet(o.mat || 'rock', dist); return null; }
   const near = clamp(1 - dist / 45, 0, 1); if (near <= 0) return null; const att = (.2 + .8 * near * near) * (o.vol || 1) * GUNSND.vol;
-  const t0 = AC.currentTime, key = type + ev; if (ev !== 'charge' && t0 - (GUNSND.last[key] || -9) < GUNSND.gap) return null; GUNSND.last[key] = t0;
-  const t = t0 + .003, p = rand(.94, 1.06);
-  if (type === 'plasma') {
-    if (ev === 'fire') { const B = gunBus(key, .45, att);
-      gOsc(B, t, 'sine', 520 * p, 130 * p, .13, .55, .003); gOsc(B, t, 'triangle', 1040 * p, 260 * p, .09, .16, .003); /* the thwomp */
-      const z = AC.createBiquadFilter(); z.type = 'bandpass'; z.Q.value = 4; z.frequency.setValueAtTime(900 * p, t); z.frequency.exponentialRampToValueAtTime(3400 * p, t + .09); z.connect(B);
-      gOsc(z, t + .01, 'sawtooth', 300 * p, 1300 * p, .1, .3, .006); /* the zip */
-      const c = gCrackle(B, t + .05, .3, 55); gNoise(c, t + .05, 'bandpass', 5200, 2600, 1.2, .3, .16, .02); /* the fizzle tail */ }
-    else if (ev === 'hit') { const B = gunBus(key, .55, att);
-      gNoise(B, t, 'bandpass', 1800 * p, 420, 1.1, .32, .5, .003); gOsc(B, t, 'sine', 340 * p, 85, .12, .45, .003); /* splash + plop */
-      const c = gCrackle(B, t + .04, .42, 38); gNoise(c, t + .04, 'highpass', 3600, 2200, .7, .42, .2, .03); /* fizz */ } }
-  else if (type === 'laser') {
-    if (ev === 'fire') { const B = gunBus(key, .2, att), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.connect(B);
-      gOsc(lp, t, 'square', 1900 * p, 330 * p, .12, .26, .002); gOsc(B, t, 'sine', 3800 * p, 660 * p, .1, .14, .002); gNoise(B, t, 'highpass', 6000, 4000, .7, .02, .08, .001); }
-    else if (ev === 'hit') { const B = gunBus(key, .15, att * .8);
-      gNoise(B, t, 'bandpass', 3200 * p, 1400, 1.5, .06, .35, .001); gOsc(B, t, 'triangle', 1400 * p, 380, .06, .3, .002); } }
-  else if (type === 'rail') {
-    if (ev === 'charge') { if (GUNSND.chg) GUNSND.chg.stop(.03); const d = o.dur || .8, B = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3;
-      lp.frequency.setValueAtTime(600, t); lp.frequency.exponentialRampToValueAtTime(5000, t + d); B.gain.setValueAtTime(0, t); B.gain.linearRampToValueAtTime(att * .5, t + d); lp.connect(B); B.connect(OUT());
-      const os = [AC.createOscillator(), AC.createOscillator()]; os[0].type = 'sawtooth'; os[1].type = 'sine'; const og = AC.createGain(); og.gain.value = .45;
-      os.forEach((q, i) => { q.frequency.setValueAtTime((i ? 400 : 200) * p, t); q.frequency.exponentialRampToValueAtTime((i ? 3200 : 1600) * p, t + d); q.connect(i ? lp : og); });
-      og.connect(lp); const v = gVib(os[1], t, 30, 7, 40); v.frequency.linearRampToValueAtTime(26, t + d);
-      os.forEach(q => q.start(t)); const H = { done: false, stop(rel = .05) { if (H.done) return; H.done = true; const n = AC.currentTime; B.gain.cancelScheduledValues(n); B.gain.setValueAtTime(B.gain.value, n); B.gain.setTargetAtTime(0, n, rel / 3);
-        os.forEach(q => { try { q.stop(n + rel + .1); } catch (e) {} }); try { v.stop(n + rel + .1); } catch (e) {} if (GUNSND.chg === H) GUNSND.chg = null; } };
-      GUNSND.chg = H; setTimeout(() => H.stop(.15), (d + 1.2) * 1000); /* watchdog: never whines forever */ return H; }
-    if (ev === 'fire') { if (GUNSND.chg) GUNSND.chg.stop(.02); const B = gunBus(key, 1.3, att);
-      gNoise(B, t, 'highpass', 2200, 900, .8, .05, .55, .001); gNoise(B, t, 'lowpass', 1600, 200, .7, .3, .5, .002); /* the crack + its body */
-      gOsc(B, t, 'sine', 150 * p, 42, .5, .7, .004); gOsc(B, t, 'triangle', 300 * p, 70, .25, .25, .003); /* the boom */
-      const rg = AC.createGain(); rg.gain.value = .5; rg.connect(B); [1, 2.76, 5.4].forEach((m, i) => gOsc(rg, t + .005, 'sine', 1180 * m * p, 1150 * m * p, 1.1 - i * .3, [.16, .09, .05][i], .002)); /* the ring */
-      const r = rand(.68, .76); sfxSet('xboom', .32 * att, r, r + .02); sfxSet('ping', .22 * att, .9 * p, .92 * p); }
-    else if (ev === 'hit') { const B = gunBus(key, .7, att);
-      gOsc(B, t, 'sine', 200 * p, 55, .3, .6, .003); gNoise(B, t, 'lowpass', 2400, 300, .7, .2, .5, .002);
-      [1, 2.76].forEach((m, i) => gOsc(B, t, 'sine', 900 * m * p, 880 * m * p, .5 - i * .2, [.1, .05][i], .002)); } }
-  else if (type === 'ray') {
-    if (ev === 'fire') { const B = gunBus(key, .45, att), d = .34, f = 760 * p, o1 = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), g2 = AC.createGain();
-      o1.type = 'sine'; o2.type = 'triangle'; [[o1, 1], [o2, 2]].forEach(([q, m]) => { q.frequency.setValueAtTime(f * m, t); q.frequency.exponentialRampToValueAtTime(f * 1.45 * m, t + .08);
-        q.frequency.exponentialRampToValueAtTime(f * .9 * m, t + .17); q.frequency.exponentialRampToValueAtTime(f * 1.35 * m, t + .25); q.frequency.exponentialRampToValueAtTime(f * .62 * m, t + d); });
-      gVib(o1, t, d, 8.5, 55); gVib(o2, t, d, 8.5, 55); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.42, t + .015); g.gain.setValueAtTime(.42, t + d * .7); g.gain.linearRampToValueAtTime(0, t + d);
-      g2.gain.value = .12; o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(B); o1.start(t); o2.start(t); o1.stop(t + d + .05); o2.stop(t + d + .05); }
-    else if (ev === 'hit') { const B = gunBus(key, .35, att), o1 = gOsc(B, t, 'sine', 950 * p, 210, .28, .38, .004); gVib(o1, t, .3, 17, 90);
-      gNoise(B, t, 'bandpass', 1500, 700, 2, .12, .12, .003); } }
-  return null; }
+  const t = AC.currentTime, key = type + ev, sub = ev === 'fire' ? type : type + '_' + ev, set = 'gn_' + sub; if (!SNDS[set]) return null;
+  if (ev === 'charge') { if (GUNSND.chg) GUNSND.chg.stop(.03); const d = o.dur || 1, len = 1.15, rate = clamp(len / d, .75, 1.35), late = Math.max(0, d - len / rate);
+    const V = gunPlay(set, GUNSND.lvl[sub] * att, rate, key, t + late); if (!V) return null; /* the charge PEAKS at its end: timed so the peak lands on the shot */
+    const H = { done: false, stop(rel = .05) { if (H.done) return; H.done = true; const n = AC.currentTime; try { V.g.gain.cancelScheduledValues(n); V.g.gain.setTargetAtTime(0, n, rel / 3); V.s.stop(n + rel + .05); } catch (e) {} if (GUNSND.chg === H) GUNSND.chg = null; } };
+    GUNSND.chg = H; return H; }
+  if (t - (GUNSND.last[key] || -9) < GUNSND.gap) return null; GUNSND.last[key] = t;
+  if (ev === 'fire' && type === 'rail' && GUNSND.chg) GUNSND.chg.stop(.02);
+  gunPlay(set, (GUNSND.lvl[sub] || .5) * att, rand(.95, 1.05), key); return null; }
 // (build 329) the EXPLOSION, the THROW and the WHOOSH are recorded now (xboom / throw / whoosh sets); before the files decode they are silent, no synth
 function sfxBoom(power, dist) { if (!AC) return; const vol = clamp(1.2 - dist / 40, .15, 1) * .95 * Math.min(1.3, power), lo = power > 1.2 ? .78 : power < .6 ? 1.05 : .88;
   sfxSet('xboom', vol, lo, lo + .14); }
