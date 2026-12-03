@@ -235,6 +235,43 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
         for (let j = 0; j < v.length; j += 3) p.fromArray(tr.values, j).applyQuaternion(M.A).multiplyScalar(M.k).toArray(v, j); tracks.push(new THREE.VectorKeyframeTrack(tr.name, tr.times.slice(), v)); } }
     return new THREE.AnimationClip(c.name, c.duration, tracks); });
 }
+// (build 769, his: "on the title screen they'll be dancing ... and when you destroy a base, the words come on screen, a quick little jig") HIS DANCES: Mixamo takes
+// made on ROBOTHEAD's rig (animations/dance_01.fbx), converted once by work/rh/dconv.mjs into a compact clip + that rig's REST (models/characters/dance_*.json:
+// int16 bone turns at 30 fps; the FBX root's own motion folded into the hips -- its drop is the bounce that keeps the feet on the floor). Every hero retargets
+// it at load through retargetClips from that rest (her leanFix applied; the hips path scaled to her legs), as rec.act.dance. DANCE.bpm: the take's bounce,
+// measured (hips height autocorrelation); DANCE.song: chopped_classical_funk.mp3's tempo, measured (spectral flux) -- the title plays the dance at song / bpm.
+const DANCE = { url: './models/characters/dance_01.json?v=' + BUILD, name: 'dance', bpm: 82.5, song: 90, p: null };
+function danceSrc() { return DANCE.p || (DANCE.p = fetch(DANCE.url).then(r => r.json()).then(J => {
+  const g = new THREE.Group(), bs = J.rig.map(r => { const b = new THREE.Bone(); b.name = r[0]; b.position.set(r[2], r[3], r[4]); b.quaternion.set(r[5], r[6], r[7], r[8]); b.scale.set(r[9], r[10], r[11]); return b; });
+  J.rig.forEach((r, i) => (r[1] >= 0 ? bs[r[1]] : g).add(bs[i])); g.updateMatrixWorld(true);
+  const un = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+  const times = new Float32Array(J.n); for (let i = 0; i < J.n; i++) times[i] = i / J.fps; const tracks = [];
+  for (const [bn, s] of Object.entries(J.q)) { const a = new Int16Array(un(s)), v = new Float32Array(a.length); for (let i = 0; i < a.length; i++) v[i] = a[i] / 32767; tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', times, v)); }
+  const hips = J.rig.find(r => /Hips$/.test(r[0])); if (hips && J.hp) tracks.push(new THREE.VectorKeyframeTrack(hips[0] + '.position', times, new Float32Array(un(J.hp))));
+  return { rig: g, clip: new THREE.AnimationClip(DANCE.name, J.dur, tracks) }; }).catch(e => { console.warn('dance', e); return null; })); }
+danceSrc(); // (fetched once, at boot)
+// FEET ON THE FLOOR: the hips path is scaled by the hips' rest height, but a rig whose legs / feet rest differently (every heroine: measured 1.0 - 3.8 cm
+// up, the whole take; ROBOTHEAD 0) floats. Sampled once at load on her own rig: the mean lowest-foot height over the take vs her rest, taken off the hips track
+function danceGround(rec, c) { const hp = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!hp) return; const sc = rec.scene, find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
+  const hips = find(/Hips$/), feet = [/LeftToeBase$/, /RightToeBase$/, /LeftFoot$/, /RightFoot$/].map(find).filter(Boolean); if (!hips || !feet.length || !hips.parent) return;
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]), back = () => { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); sc.updateMatrixWorld(true); };
+  const v = new THREE.Vector3(), low = () => { sc.updateMatrixWorld(true); return Math.min(...feet.map(f => f.getWorldPosition(v).y)); };
+  for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } const rest = low();
+  const mx = new THREE.AnimationMixer(sc), a = mx.clipAction(c); a.play(); let sum = 0, n = 0;
+  for (let t = 0; t < c.duration; t += c.duration / 48) { mx.setTime(t); sum += low() - rest; n++; }
+  a.stop(); mx.uncacheRoot(sc); back(); const dy = sum / n; rec.danceDy = +dy.toFixed(4); if (Math.abs(dy) < .002) return;
+  const m = hips.parent.matrixWorld.clone().invert(), o = new THREE.Vector3(0, 0, 0).applyMatrix4(hips.parent.matrixWorld), d = o.clone().add(new THREE.Vector3(0, -dy, 0)).applyMatrix4(m).sub(o.clone().applyMatrix4(m));
+  for (let i = 0; i < hp.values.length; i += 3) { hp.values[i] += d.x; hp.values[i + 1] += d.y; hp.values[i + 2] += d.z; } }
+function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || rec.act.dance) return;
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
+  let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
+  c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
+  danceGround(rec, c);
+  const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
+  const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
+  for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }
+  rec.act.dance = pair; rec.W.dance = { lo: 0, up: 0 }; (rec.full || (rec.full = {})).dance = c;
+  if (charId === rec.def.id && model === rec.scene) { act.dance = pair; W.dance = rec.W.dance; } }); }
 // his weapon joints for a rig that has none: the source hero's weapon_root_* (+ tips) copied onto the same hands -- the hands' rests match, so the
 // local rotation is hers; the offset scales with the forearm length (and the hand bone's own world scale)
 function weaponJoints(srcScene, tgtScene, cache) {
@@ -821,7 +858,7 @@ function loadChar1(def, srcRec) {
     // arms into the T-pose (and before that, with no reset, the code's chest twists piled onto an unwritten spine: the spin). Now each
     // frame starts from the pose the CLIPS produced last frame (saved right after the mixer): if the mixer writes, its values win; if it
     // skips, the right pose is already there. Procedural twists can never accumulate, nothing can fall to rest.
-    rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); });
+    rec.spineRest = []; rec.scene.traverse(o => { if (o.isBone) rec.spineRest.push([o, o.quaternion.clone(), o.position.clone()]); }); rec.restLocal = rec.spineRest.map(e => [e[0], e[1].clone(), e[2].clone()]); /* (769) her rest, for the dance's retarget (danceAttach) */
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     if (def.id === 'cyber2' || def.id === 'cyber3' || def.id === 'cyber4') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the base lift (her armour's soft pink + the brightest lights) -- kept under the accents
     if (HERO_PAINT[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroPaintPatch(m, HERO_PAINT[def.id]); }); // HERO PAINT: YELLOW's painted patches
@@ -850,7 +887,7 @@ function loadChar1(def, srcRec) {
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
     const done = () => { if (gltf.cloth) { rec.cloth = gltf.cloth; rec.ribbons = gltf.cloth; /* (ribStat reads its edges) */ } if (gltf.ribbons) rec.ribbons = gltf.ribbons; if (def.skins) skinApply(rec, skinIdx(def.id)); /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { /* (752) the live tubes share the BODY's own material (its whole patch chain: map, glow, hue, look) -- a clone lost the chain and drew grey; the
       pulse rides that material, gated per vertex (aT: the tube index on the tubes, -1 on the body) */ const bm = T.src.material; rec.scene.traverse(o => { if (o.isMesh && o.material === bm && !o.geometry.attributes.aT) { const nn = o.geometry.attributes.position.count; o.geometry.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(nn).fill(-1), 1)); o.geometry.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(nn), 1)); } });
-      if (!bm.userData.tubeP) { bm.userData.tubeP = 1; tubePulsePatch(bm); } T.live.material = bm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
+      if (!bm.userData.tubeP) { bm.userData.tubeP = 1; tubePulsePatch(bm); } T.live.material = bm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; danceAttach(rec); ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
     if (!def.poses) { done(); return; }
     // (build 660) HIS OWN STANCE CLIPS (def.stance: { pose_pistol: url, ... }): Mixamo clips made on HER body (his FBX, converted once by work/rh/conv.mjs with
     // retargetClips onto her rig -> a three AnimationClip JSON), in place of CYANIDE's retargeted pose; they LOOP (rec.loopPose)

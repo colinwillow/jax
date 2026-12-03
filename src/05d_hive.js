@@ -375,7 +375,7 @@ function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
   if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 4; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-1.6, 1.6), S.c.y + 1.6, S.c.z + rand(-1.6, 1.6), 1 + k); }
   if (S.bst === 'open' && S.gem.visible) crystalTick(S, dt); }
 // the core goes: a FIRE EXPLOSION, the spindle and caps flung, the crystal drops to hang over the drum
-function coreBlow(S) { if (S.style === 'walker') return walkerBlow(S); if (S.blown) return; S.blown = true; S.B.alive = false; S.M.open = true; const c = S.c, mid = c.clone().setY(c.y + 3);
+function coreBlow(S) { if (S.style === 'walker') return walkerBlow(S); if (S.blown) return; S.blown = true; if (typeof jigCue === 'function') jigCue('core'); S.B.alive = false; S.M.open = true; const c = S.c, mid = c.clone().setY(c.y + 3);
   for (const m of S.core) hiveShatter(m, mid, 1.6); /* (build 587) the pipe shatters into many pieces */
   explode(mid, 4.5, 1.8, .5, false, 'boom', 'robot');
   setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 1), rand(-1.5, 1.5))), 3, 1.2, .3, false), 220);
@@ -417,7 +417,7 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
   const t = document.createElement('span'), i = document.createElement('input'); i.type = 'range'; i.min = 30; i.max = 150; i.step = 5; i.value = Math.round(BANNER.k * 100); const lbl = () => t.textContent = 'BANNER SIZE ' + i.value + '%'; lbl();
   i.addEventListener('input', () => { BANNER.k = i.value / 100; lbl(); try { localStorage.setItem('jax.bannerk', BANNER.k); } catch (e) {} hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); });
   box.append(t, i); row.appendChild(box); }, 0);
-function hiveToast(a, b) { let el = HIVE.toastEl; if (!el) { el = HIVE.toastEl = document.createElement('div');
+function hiveToast(a, b) { if (/DESTROYED|BASE DOWN|CRYSTAL/.test(a) && typeof jigCue === 'function') jigCue(a); /* (769) a big kill: her VICTORY JIG (08 JIG) */ let el = HIVE.toastEl; if (!el) { el = HIVE.toastEl = document.createElement('div');
     el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 15%);transform:translate(-50%,0) scale(.9);z-index:21;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s;color:#9ffcf0;white-space:nowrap';
     document.body.appendChild(el); }
   const [pre, word] = BANNER.msg[a] || ['', a], k = BANNER.k, img = bannerImg(word), sh = 'text-shadow:0 0 10px #20e0d0,0 0 22px #1a8aff,0 2px 3px #000';

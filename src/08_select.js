@@ -65,6 +65,29 @@ const LEAN = { acc: .006, run: .06, bank: .07, max: .2, rate: 8, dip: .012, dipM
 const THROW = { cock: .70, rel: .86, done: 1.15, speed: 1.35, windup: 1.6 };
 THROW.end = (THROW.done - THROW.cock) / THROW.speed; THROW.relT = (THROW.rel - THROW.cock) / THROW.speed;
 const LOCO = { on0: .015, on1: .06, minMove: .2 }; // moveW ramps fully on between on0..on1 of top speed; the slowest move is minMove x RUN (~1.4 m/s, a walk)
+// (build 769) THE DANCE + VICTORY JIGS (his: "when you kill certain things -- you destroy a base, the words come on screen -- we'll have them do a little dance,
+// a quick little jig. Maybe a few jigs"). JIGS: slices of his dance clips (07 DANCE), one picked at random per big-kill banner (05d hiveToast / coreBlow call
+// jigCue). Picked from dance_01 by measured motion (summed bone turn speed over 1.6 s windows, the top non-overlapping ones). A new Mixamo jig = one more row
+// ({ clip, from, to }; clip = an act name). She jigs only grounded, standing, with no enemy within JIG.safeR m; ANY input (move / shoot / aim / jump / roll)
+// cuts it with a quick blend (JIG.cut). DANCEB: the title dance's blend in / out (damp rate) and its rate (07 DANCE.song / bpm: on the song's beat).
+const JIGS = [{ clip: 'dance', from: 2.5, to: 4.1 }, { clip: 'dance', from: 7.4, to: 9.0 }, { clip: 'dance', from: 12.8, to: 14.4 }, { clip: 'dance', from: 10.4, to: 12.0 }];
+const JIG = { on: (() => { try { return localStorage.getItem('jax.jig') !== 'OFF'; } catch (e) { return true; } })(), cur: null, want: null, wait: 2.5, safeR: 6, cut: 16, inR: 9, outR: 7, last: -1, cutT: 0, n: 0 };
+const DANCEB = { blend: 4.5, rate: () => DANCE.song / DANCE.bpm };
+function jigCue(why) { if (!JIG.on || selecting) return; JIG.want = clock; JIG.why = why; }
+function jigThreat() { const P = player, r2 = JIG.safeR * JIG.safeR, near = p => p && (p.x - P.pos.x) ** 2 + (p.y - P.pos.y) ** 2 + (p.z - P.pos.z) ** 2 < r2;
+  const lists = [typeof golems !== 'undefined' && golems, typeof robots !== 'undefined' && robots, typeof wasps !== 'undefined' && wasps];
+  for (const L of lists) if (L) for (const e of L) if (e && e.alive !== false && !(e.dead) && near(e.pos || (e.g && e.g.position) || (e.mesh && e.mesh.position))) return true;
+  if (typeof centis !== 'undefined') for (const C of centis) if (C.alive && C.trail && C.trail[0] && near(C.trail[0].p)) return true;
+  return false; }
+function jigInput(speed01) { const P = player; return speed01 > .12 || input.move.lengthSq() > .02 || input.firing || input.aiming || P.aimNow || input.jump || input.roll || input.swing || P.rollT > 0 || P.swingT < SWING.dur || !!P.mel || P.throwT < THROW.end || (typeof QN !== 'undefined' && QN.held); }
+// per frame, from animate: starts a cued jig when it is safe, ends it on input / danger / its last frame; returns the jig playing (or null)
+function jigTick(dt, speed01) { const P = player;
+  if (JIG.cutT > 0) JIG.cutT -= dt;
+  if (JIG.want != null && !JIG.cur) { if (!JIG.on || clock - JIG.want > JIG.wait || selecting) JIG.want = null;
+    else if (P.grounded && !P.kd && !jigInput(speed01) && !jigThreat()) { const ok = JIGS.filter(j => act[j.clip]); if (ok.length) { let i = Math.floor(Math.random() * ok.length); if (ok.length > 1 && i === JIG.last) i = (i + 1) % ok.length; JIG.last = i; JIG.cur = Object.assign({ t: 0 }, ok[i]); JIG.n++; } JIG.want = null; } }
+  if (JIG.cur) { const J = JIG.cur; J.t += dt; const stop = !JIG.on || selecting || !P.grounded || P.kd || P.hitT > 0 || jigInput(speed01) || jigThreat();
+    if (stop || J.from + J.t * DANCEB.rate() >= J.to) { JIG.cutT = stop ? .35 : 0; JIG.cur = null; } }
+  return JIG.cur; }
 const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 13, tuck: 16, seamIdle: .6, seamLoop: .1 };
 const COMBAT = { hold: 1.4 };
 // (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
@@ -111,6 +134,10 @@ function animate(dt, moveLocal, speed01) {
   else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
   // (build: the AIRBORNE RULE) off the ground the base layer is ALWAYS an air clip -- never the idle / run / stand (a slide's recovery, a short hop, a step off)
   if (!over && !P.grounded && !P.wr && (P.air > .04 || P.vel.y > 1)) { over = P.jumpT < AIR.jumpFor ? 'jump' : 'float'; if (over === 'jump') overT = P.jumpT + .05; }
+  // (769) THE DANCE: the title's (TITLE POSE DANCE), or a victory jig's slice -- whole body, no gun hold
+  const jig = selecting ? null : jigTick(dt, speed01);
+  if (!over && act.dance && selecting && tqDance()) over = 'dance';
+  else if (!over && jig && act[jig.clip]) { over = jig.clip; overT = jig.from + jig.t * DANCEB.rate(); }
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
   // he is aiming or has just shot
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
@@ -123,7 +150,7 @@ function animate(dt, moveLocal, speed01) {
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
   const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (selecting && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
-  const holdUp = !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const holdUp = over !== 'dance' && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   if (over) lo[over] = 1;
   else {
     // 8-way around the facing: the plain leg runs carry the legs
@@ -169,7 +196,8 @@ function animate(dt, moveLocal, speed01) {
     : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
   if (P.slideJump && (P.grounded || P.jumpT > .2)) P.slideJump = false; const rateJ = P.slideJump ? 26 : (over === 'jump' || over === 'float') && P.jumpT < .25 && P.jumps === 1 ? 16 : 0; /* (614) the takeoff: run -> jump in ~.15 s, not a smear */ /* slide -> jump: a ~.1 s crossfade */
   let sl = 0, su = 0; if (P.melOut) { P.melOut.t -= dt; if (P.melOut.t <= 0 || P.mel) P.melOut = null; }
-  const rateX = Math.max(rateJ, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
+  const rateD = over === 'dance' ? (jig ? JIG.inR : DANCEB.blend) : JIG.cutT > 0 ? JIG.cut : W.dance && W.dance.lo > .02 ? (selecting ? DANCEB.blend : JIG.outR) : 0; /* (769) the dance eases in / out; a cut jig leaves fast */
+  const rateX = rateD || Math.max(rateJ, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rateX, dt); W[n].up = damp(W[n].up, up[n] || 0, rateX, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
@@ -185,6 +213,7 @@ function animate(dt, moveLocal, speed01) {
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
     // the gun idles (the breathing layer under his poses, and the title screen) PING-PONG with eased turns -- no wrap, so no wrap hitch
     // (his, build 58: "still a hitch on the title screen"; measured 11 mm/frame jumps on each wrap even after the loop crossfade)
+    else if (n === 'dance') t = (t + dt * DANCEB.rate()) % d; /* (769) the title dance: on its own clock, at the song's tempo (a jig sets its slice above) */
     else if (n === 'idle' || n === 'p_idle') t = d * (.5 - .5 * Math.cos(Math.PI * clock / d));
     else if (n === 'calm' || n === 'idle2') t = (t + dt) % d;
     else if (rc && rc.loopPose && rc.loopPose[n]) t = (t + dt) % d; /* (build 660) his own stance clips loop */
@@ -734,9 +763,11 @@ function hpillTick(force) { const play = !selecting, R = document.documentElemen
 //   (TRIPO's), the stage's dressing hidden. IDLE = the hero stands in her own idle (calm: the action idle, one leg back), no gun, no cursor aim.
 /* (build 633, his: the title look = his approved render -- NO background (TITLE BG OFF by default, the switch stays; a new backdrop later), every hero in the plain IDLE; a fresh key (jax.tq2) so every phone starts on it) */
 const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'MOON', pose: 'IDLE', dim: 'ON' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq3') || '{}'); } /* (build 652) jax.tq3: every phone starts on his MOON backdrop */ catch (e) { return {}; } })());
+TQ.pose = (() => { try { const v = localStorage.getItem('jax.tqpose'); return v === 'IDLE' || v === 'AIM' ? v : 'DANCE'; } catch (e) { return 'DANCE'; } })(); /* (769) TITLE POSE DANCE by default: its own key, so every phone starts dancing */
 TQ.cap = 3; TQ.head = 0; /* (build 648, his: 'you made them all look DOWN') no ease toward rest unless a hero asks (def.titleHead: ROBOTHEAD's TV head) -- their rest sits BELOW where their idle holds the head */ TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
-function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose, dim: TQ.dim })); } catch (e) {} }
-function tqIdle() { return selecting && TQ.pose === 'IDLE'; } // read by animate (pisDown) and the title aim
+function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose, dim: TQ.dim })); localStorage.setItem('jax.tqpose', TQ.pose); } catch (e) {} }
+function tqIdle() { return selecting && TQ.pose !== 'AIM'; } /* (769) DANCE too: no gun, no cursor aim */
+function tqDance() { return selecting && TQ.pose === 'DANCE'; } // read by animate (pisDown) and the title aim
 // the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
 function titleRes() { const g = DRES.auto ? DRES.r : (DRES.fixed || DRES.r), want = Math.min(devicePixelRatio || 1, selecting && TQ.res === 'FULL' ? TQ.cap : g);
   if (Math.abs(renderer.getPixelRatio() - want) > 1e-3) { renderer.setPixelRatio(want); renderer.setSize(innerWidth, innerHeight); } }
@@ -795,10 +826,10 @@ function titleRender(dt) {
   // POSE: no gun in the idle
   if (tqIdle()) { if (!TQ.gunHid) TQ.gunHid = new Set(); for (const g of [pistol, typeof pistolL !== 'undefined' ? pistolL : null, launcher, typeof longGun !== 'undefined' ? longGun : null]) if (g && g.visible) { g.visible = false; TQ.gunHid.add(g); } }
   // HEAD UP: the idle (calm) bows her head -- on a deep TV head that read as 'pitched at the camera'; on the title the neck + head ease back toward their rest
-  { const rc = RECS[charId]; if (tqIdle() && rc && rc.headRest) { const k = rc.def.titleHead != null ? rc.def.titleHead : TQ.head; if (k > 0) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k);
+  { const rc = RECS[charId], dW = 1 - clamp(W.dance ? W.dance.lo : 0, 0, 1); /* (769) the dance keeps its own head */ if (tqIdle() && rc && rc.headRest && dW > .01) { const k = (rc.def.titleHead != null ? rc.def.titleHead : TQ.head) * dW; if (k > 0) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k);
     // (build 648) TITLE LIFT: a hero whose idle bows the head (CYANIDE) gets it turned UP by def.titleLift degrees, split over neck + head, about her own right axis
     if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
-      dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
+      dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * dW * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
       for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
   // POST: the clean grade, for this draw only
   if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
@@ -824,7 +855,9 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     const apply = () => { b.textContent = 'ROACH GLOW ' + (on ? 'ON' : 'OFF'); TUBEGLOW.k.value = on ? 1 : 0; const R = RECS.roach; if (R) R.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (m.userData.hgU) m.userData.hgU.uHGK.value.forEach((v, i) => { v.w = on ? m.userData.hgK[i] : 0; }); }); };
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; try { localStorage.setItem('jax.roachglow', on ? '1' : '0'); } catch (er) {} apply(); }); perfRow('LOOK', b); apply(); TUBEGLOW.apply = apply; }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'ROACH TUBES ' + TUBES.mode; lbl(); /* (build 686) his back tubes: LIVE (the pinned chain) / RIGID (on Spine2) / HIDDEN */
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TUBES.mode = { LIVE: 'RIGID', RIGID: 'HIDDEN', HIDDEN: 'LIVE' }[TUBES.mode]; try { localStorage.setItem('jax.tubes2', TUBES.mode); } catch (er) {} for (const t of TUBES.meshes) t.visible = TUBES.mode === 'RIGID'; lbl(); }); perfRow('LOOK', b); } mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TUBES.mode = { LIVE: 'RIGID', RIGID: 'HIDDEN', HIDDEN: 'LIVE' }[TUBES.mode]; try { localStorage.setItem('jax.tubes2', TUBES.mode); } catch (er) {} for (const t of TUBES.meshes) t.visible = TUBES.mode === 'RIGID'; lbl(); }); perfRow('LOOK', b); } mk('TITLE POSE', 'pose', ['DANCE', 'IDLE', 'AIM']);
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'VICTORY JIG ' + (JIG.on ? 'ON' : 'OFF'); lbl(); /* (769) the jig after a big-kill banner */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JIG.on = !JIG.on; try { localStorage.setItem('jax.jig', JIG.on ? 'ON' : 'OFF'); } catch (er) {} lbl(); }); perfRow('LOOK', b); } }
 
 /* (build 665, his: "the title screen is still not centered and the start button is also not centered") -- iOS Safari keeps a running CSS animation's
    translateX(-50%) resolved against the element's width WHEN THE ANIMATION STARTED; the logo + START animate (logoFloat / startPulse) and tqmoon (or a
