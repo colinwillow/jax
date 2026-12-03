@@ -292,10 +292,11 @@ if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON, mapBa
 const thudLS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
 const thudSS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const THUD = { on: thudLS('jax.tophud', 'new') !== 'old', open: thudLS('jax.thudmap', '1') !== '0', style: thudLS('jax.thudstyle', 'slant'), mini: thudLS('jax.thudmini', '0') === '1', rim: thudLS('jax.thudrim', 'new') === 'old', /* (784) MAP FRAME: NEW / OLD RIM */
+  k: +thudLS('jax.thudsize', '.74') || .74, op: +thudLS('jax.thudop', '.7') || .7, /* (785, his: "too big ... add opacity ... the screen still felt bare"): TOP HUD SIZE / OPACITY */
   map: [.6096, .0891, .9707, .9145], hit: { t4o: { menu: [.116, .747, .418, .993], tog: [.623, .084, .699, .307] }, t4c: { menu: [.646, .258, .8465, .858], tog: [.859, .308, .977, .728] },
     bsl: { menu: [.15, .745, .48, .96] }, bsq: { menu: [.25, .765, .64, .97] }, bst: { menu: [.065, .2, .215, .78] } }, els: {},
   far: 848 / 578, fmap: [.100, .102, .919, .893], fexp: [.118, .087, .283, .311], /* the map frame piece: aspect, window, expand button */
-  vf: { bsl: .052, bsq: .066, bst: .05 } }; /* the number size per bars art (x the stack width) */
+  vf: { bsl: .055, bsq: .07, bst: .058 } }; /* the number size per bars art (x the stack width) */
 if (!['slant', 'square', 'combined'].includes(THUD.style)) THUD.style = 'slant';
 /* (784, his: "what happened to the old rim for the map?") OLD RIM: the split bars stay on the left, the map is the old #mapframe rim (11b's own
    place / fold / expand) in the top-right; THUD then doesn't own the map. COMBINED always owns it (its map lives in the frame). */
@@ -321,21 +322,22 @@ function thudApply() { const on = THUD.on, R = document.documentElement.style; d
   if (SPL) { const full = THUD.style === 'square' ? HUDART.sets.bsq.ar : HUDART.sets.bsl.ar;
     const RIM = !thudOwns(); if (RIM) { if (THUD.cssMap0 === undefined) THUD.cssMap0 = mapEl().style.cssText; thudRelease(); }
     const rimW = RIM ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mapw')) || 160) : 0; /* the old rim's width (+10) */
-    const h = Math.max(60, Math.min(130, VH * .3, RIM ? (VW - G - rimW) / full : THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
+    const h = Math.max(40, Math.min(130 * THUD.k, VH * .3 * THUD.k, RIM ? (VW - G - rimW) / full : THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
     if (THUD.open && !RIM) { fh = Math.round(h); fw = Math.round(h * THUD.far); }
     sw = k === 'bst' ? Math.min(h * .5 * A.ar, VW - G - (RIM ? rimW : THUD.open ? fw : 60)) : h * A.ar; }
-  else sw = Math.min(VW * .94, 470, VH * .95);
+  else sw = Math.min(VW * .94, 470, VH * .95) * THUD.k;
+  R.setProperty('--thudop', String(THUD.op));
   R.setProperty('--stackw', Math.round(sw) + 'px');
   hudStackImg.style.zIndex = '1'; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = '2'; /* his slots are painted opaque: the values ride on top of the frame */
   R.setProperty('--hudvf', Math.round(sw * (THUD.vf[k] || .042) * 10) / 10 + 'px'); try { voltsVal.style.color = '#ffd84a'; } catch (e) {}
   if (THUD.els.menu.parentNode !== hudStack) { hudStack.appendChild(THUD.els.bars); hudStack.appendChild(THUD.els.menu); hudStack.appendChild(THUD.els.tog); thudW.appendChild(THUD.els.wtog); }
   thudPlace(THUD.els.menu, THUD.hit[k].menu); thudPlace(THUD.els.bars, [0, 0, 1, 1]); THUD.els.bars.style.zIndex = '3'; THUD.els.bars.style.display = SPL ? '' : 'none';
   if (!SPL) thudPlace(THUD.els.tog, THUD.hit[k].tog); THUD.els.tog.style.display = SPL ? 'none' : '';
-  if (!thudOwns()) { thudW.style.display = 'none'; return; } /* OLD RIM: 11b's own map (mapSize set --mapw / --maph) */
+  if (!thudOwns()) { thudW.style.display = 'none'; thudLitSync(); return; } /* OLD RIM: 11b's own map (mapSize set --mapw / --maph) */
   const c = mapEl(); if (THUD.cssMap0 === undefined) THUD.cssMap0 = c.style.cssText; THUD.owned = true;
   if (SPL) { thudW.style.display = 'block';
-    if (THUD.open) { thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = './images/ui/hud_wide_map.webp?v=' + BUILD; thudPlace(THUD.els.wtog, THUD.fexp); }
-    else { const b = 54; fw = b; fh = Math.round(b * 160 / 159); thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = './images/ui/map_expand_btn.webp?v=' + BUILD; /* his EXPAND badge, camera / goggles size */ thudPlace(THUD.els.wtog, [0, 0, 1, 1]); } }
+    if (THUD.open) { thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = hudNeu('./images/ui/hud_wide_map.webp') + '?v=' + BUILD; thudPlace(THUD.els.wtog, THUD.fexp); }
+    else { const b = 54; fw = b; fh = Math.round(b * 160 / 159); thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = hudNeu('./images/ui/map_expand_btn.webp') + '?v=' + BUILD; /* his EXPAND badge, camera / goggles size */ thudPlace(THUD.els.wtog, [0, 0, 1, 1]); } }
   else thudW.style.display = 'none';
   if (THUD.open) { const m = SPL ? THUD.fmap : THUD.map, host = SPL ? thudW : hudStack, img = SPL ? thudWImg : hudStackImg;
     const Wd = SPL ? fw : sw, Hd = SPL ? fh : sw / HUDART.sets.t4o.ar;
@@ -347,7 +349,7 @@ function thudApply() { const on = THUD.on, R = document.documentElement.style; d
     MAP.mini = false; mapSize(); }
   else { c.style.setProperty('display', 'none', 'important'); }
   R.setProperty('--mapw', '10px'); /* the landscape weapon row sits under the right-hand map (split) or under the one frame (combined) */
-  R.setProperty('--maph', (SPL ? fh + 6 : Math.round(sw / A.ar)) + 6 + 'px'); /* split: a little air between the map frame and the weapon row / bomb */ }
+  R.setProperty('--maph', (SPL ? fh + 6 : Math.round(sw / A.ar)) + 6 + 'px'); /* split: a little air between the map frame and the weapon row / bomb */ thudLitSync(); }
 thudHit('bars', () => thudMini(!THUD.mini)); /* under the menu tab hit: tap the bars = full <-> STRIP */
 thudHit('menu', () => { const m = document.getElementById('menu'); if (m) m.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); });
 thudHit('tog', () => thudMap(!THUD.open)); thudHit('wtog', () => thudMap(!THUD.open));
@@ -360,4 +362,47 @@ setTimeout(() => { thudApply(); addEventListener('resize', () => { if (THUD.on) 
     if (n === 'STRIP') THUD.mini = true; else { THUD.mini = false; THUD.style = n.toLowerCase(); thudSS('jax.thudstyle', THUD.style); } thudSS('jax.thudmini', THUD.mini ? '1' : '0'); thudApply(); lbl2(); });
   const b3 = document.createElement('button'), lbl3 = () => b3.textContent = 'MAP FRAME: ' + (THUD.rim ? 'OLD RIM' : 'NEW'); lbl3();
   b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); THUD.rim = !THUD.rim; thudSS('jax.thudrim', THUD.rim ? 'old' : 'new'); thudApply(); lbl3(); });
-  try { perfRow('DEBUG', b); perfRow('DEBUG', b2); perfRow('DEBUG', b3); } catch (e) {} if (window.JAX) window.JAX.THUD = THUD; THUD.lbl2 = lbl2; }, 0);
+  const TT = ['white', 'neutral', 'pink'], b4 = document.createElement('button'), lbl4 = () => b4.textContent = 'TOP HUD TINT: ' + HUDNEU.t.toUpperCase(); lbl4();
+  b4.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HUDNEU.t = TT[(TT.indexOf(HUDNEU.t) + 1) % 3]; thudSS('jax.thudtint', HUDNEU.t); thudApply(); lbl4(); });
+  const b5 = document.createElement('button'), lbl5 = () => b5.textContent = 'HUD PULSES: ' + (LIT.on ? 'ON' : 'OFF'); lbl5();
+  b5.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LIT.on = !LIT.on; thudSS('jax.hudpulse', LIT.on ? 'on' : 'off'); if (LIT.on) hudPulse('powerup'); lbl5(); });
+  const sl = (n, key, lo, hi, ls) => { const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = .02; i.value = THUD[key]; i.style.flex = '1';
+    const lb = () => t.textContent = n + ' ' + (+THUD[key]).toFixed(2); lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+    i.addEventListener('input', () => { THUD[key] = +i.value; lb(); thudSS(ls, String(THUD[key])); if (key === 'op') document.documentElement.style.setProperty('--thudop', String(THUD.op)); else thudApply(); }); r.append(t, i); return r; };
+  try { perfRow('DEBUG', b); perfRow('DEBUG', b2); perfRow('DEBUG', b3); perfRow('DEBUG', b4); perfRow('DEBUG', b5); perfRow('DEBUG', sl('TOP HUD SIZE', 'k', .6, 1.2, 'jax.thudsize')); perfRow('DEBUG', sl('TOP HUD OPACITY', 'op', .2, 1, 'jax.thudop')); } catch (e) {} if (window.JAX) Object.assign(window.JAX, { THUD, hudPulse }); THUD.lbl2 = lbl2; }, 0);
+
+// ---------------------------------------------------------------- (785) HUD PULSES: the top HUD rests as WHITE glass; events light his NEON (the LIT layer =
+// his art as painted, stacked exactly on top at opacity 0) and puff it, then it settles back in ~0.6-1 s. Opacity + a small scale / translate only -- no CSS
+// filter (iOS repaint). hudPulse(kind, strength, el): 'hit' (health row lights, a red flash on the fill, a puff), 'power' / 'volts' (that row lights + a light
+// WAVE sweeps left -> right), 'powerup' (the whole bars light + puff, the rail icon el / powerup id pulses), 'big' (a wave across the bars, then the map).
+// Stack-safe: a new pulse of the same kind restarts from the current brightness, never stacks. Perf DEBUG: HUD PULSES ON / OFF (jax.hudpulse).
+const LIT = { on: thudLS('jax.hudpulse', 'on') !== 'off', a: {}, wv: {} };
+function litImg() { const i = document.createElement('img'); i.alt = ''; i.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0'; return i; }
+function litWave() { const c = document.createElement('div'); c.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;-webkit-mask-size:100% 100%;mask-size:100% 100%';
+  const b = document.createElement('div'); b.style.cssText = 'position:absolute;top:0;bottom:0;left:0;width:35%;transform:translateX(-110%);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.8),rgba(255,255,255,0))'; c.appendChild(b); return c; }
+for (const k of ['all', 'health', 'power', 'volts']) { LIT[k] = litImg(); LIT.wv[k] = litWave(); }
+LIT.red = document.createElement('div'); LIT.red.style.cssText = 'position:absolute;z-index:2;pointer-events:none;opacity:0;border-radius:3px;background:rgba(255,40,64,.6)';
+LIT.map = litImg(); LIT.wv.map = litWave();
+function thudLitSync() { const on = THUD.on; if (!on) { for (const k of ['all', 'health', 'power', 'volts']) { LIT[k].remove(); LIT.wv[k].remove(); } LIT.red.remove(); LIT.map.remove(); LIT.wv.map.remove(); return; }
+  const A = HUDART.sets[HUDART.cur], src = A.src + '?v=' + BUILD, m = 'url("' + src + '")';
+  for (const k of ['all', 'health', 'power', 'volts']) { const im = LIT[k], wv = LIT.wv[k]; if (im.parentNode !== hudStack) hudStack.insertBefore(im, hudStackImg.nextSibling); if (wv.parentNode !== hudStack) hudStack.appendChild(wv);
+    if (im.getAttribute('src') !== src) im.src = src; wv.style.webkitMaskImage = wv.style.maskImage = m;
+    const w = A.win[k], clip = w ? `inset(${Math.max(0, w[1] - .07) * 100}% 0 ${Math.max(0, 1 - w[3] - .07) * 100}% 0)` : 'none'; im.style.clipPath = clip; wv.style.clipPath = clip; }
+  if (LIT.red.parentNode !== hudStack) hudStack.appendChild(LIT.red); thudPlace(LIT.red, A.win.health);
+  hudStack.style.transformOrigin = '0 0'; thudW.style.transformOrigin = '100% 0';
+  if (THUD.style === 'combined' || !thudOwns()) { LIT.map.remove(); LIT.wv.map.remove(); }
+  else { const ms = (THUD.open ? './images/ui/hud_wide_map.webp' : './images/ui/map_expand_btn.webp') + '?v=' + BUILD;
+    if (LIT.map.parentNode !== thudW) thudW.insertBefore(LIT.map, thudWImg.nextSibling); if (LIT.wv.map.parentNode !== thudW) thudW.appendChild(LIT.wv.map);
+    if (LIT.map.getAttribute('src') !== ms) LIT.map.src = ms; LIT.wv.map.style.webkitMaskImage = LIT.wv.map.style.maskImage = 'url("' + ms + '")'; } }
+function hudPulse(kind, s = 1, el) { if (!LIT.on || !THUD.on || !LIT.all.parentNode) return; s = Math.max(.2, Math.min(1, +s || 1));
+  const an = (key, e, kf, o) => { const old = LIT.a[key]; if (old) old.cancel(); LIT.a[key] = e.animate(kf, o); };
+  const fade = (e, key, peak, dur, delay = 0) => { const from = Math.min(peak, +getComputedStyle(e).opacity || 0); /* refresh from where it is: no stacking, no flicker */
+    an(key, e, [{ opacity: from }, { opacity: peak, offset: .15 }, { opacity: peak * .8, offset: .45 }, { opacity: 0 }], { duration: dur, delay, easing: 'ease-out', fill: 'backwards' }); };
+  const puff = (e, key, amt, dur = 350) => an(key, e, [{ scale: '1' }, { scale: String(1 + amt), offset: .35 }, { scale: '1' }], { duration: dur, easing: 'ease-out' });
+  const wave = (key, dur, delay = 0) => an('w' + key, LIT.wv[key].firstChild, [{ transform: 'translateX(-110%)' }, { transform: 'translateX(300%)' }], { duration: dur, delay, easing: 'ease-in-out', fill: 'both' });
+  const map = !!LIT.map.parentNode && thudW.style.display !== 'none';
+  if (kind === 'hit') { fade(LIT.health, 'lh', .95 * s, 800); fade(LIT.red, 'red', .75 * s, 450); puff(hudStack, 'puff', .06 * s); }
+  else if (kind === 'power' || kind === 'volts') { fade(LIT[kind], 'l' + kind, s, 900); wave(kind, 400); }
+  else if (kind === 'powerup') { fade(LIT.all, 'la', s, 1000); puff(hudStack, 'puff', .06 * s); const b = typeof el === 'string' ? INV.btn[el] : el; if (b && b.animate) puff(b, 'rail', .25, 420); }
+  else if (kind === 'big') { fade(LIT.all, 'la', .75 * s, 900); wave('all', 450); if (map) { fade(LIT.map, 'lm', .9 * s, 900, 250); wave('map', 400, 250); } } }

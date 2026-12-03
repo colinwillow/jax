@@ -501,7 +501,7 @@ document.body.appendChild(toastEl);
 let toastT = 0;
 function lootToast(txt, c) { toastEl.textContent = txt; toastEl.style.color = '#' + new THREE.Color(c).getHexString(); toastEl.style.transition = 'none'; toastEl.style.opacity = 1; toastEl.style.transform = 'translate(-50%,0) scale(1.25)';
   void toastEl.offsetWidth; toastEl.style.transition = 'opacity .35s, transform .2s'; toastEl.style.transform = 'translate(-50%,0) scale(1)'; toastT = 1.1; }
-function voltsDraw(kick) { voltsVal.textContent = LOOT.volts; if (kick) { voltsEl.style.transform = 'scale(1.2)'; setTimeout(() => { voltsEl.style.transform = 'none'; }, 110); } }
+function voltsDraw(kick) { voltsVal.textContent = LOOT.volts; if (kick && typeof hudPulse === 'function') hudPulse('volts'); /* (785) */ if (kick) { voltsEl.style.transform = 'scale(1.2)'; setTimeout(() => { voltsEl.style.transform = 'none'; }, 110); } }
 voltsDraw();
 let ammoShown = '';
 function ammoHud() { const k = AMMO.rifle + ',' + AMMO.rifle_auto + ',' + AMMO.rpg + ',' + AMMO.homing; if (k === ammoShown) return; ammoShown = k;

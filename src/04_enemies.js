@@ -362,7 +362,11 @@ const hudStack = document.createElement('div'); hudStack.id = 'hudstack'; const 
 // (build 507, his: "tint those outlines so they fit the game aesthetic a little more"): pre-tinted copies of his stack (tools/hud_art.py: only the pink
 // frame metal is recoloured; the windows and cyan lights stay) -- ORIGINAL / VIOLET (default) / CYAN / STEEL, perf panel LOOK > HUD TINT (jax.hudtint)
 const HUDTINT = { opts: ['violet', 'cyan', 'steel', 'original'], cur: (() => { try { return localStorage.getItem('jax.hudtint') || 'violet'; } catch (e) { return 'violet'; } })() };
-function hudTintSrc() { { const A = HUDART.sets[HUDART.cur]; if (A && A.src) return A.src + '?v=' + BUILD; } if (HUDART.cur === 'v3') return './images/ui/hud_stack_v3.webp?v=' + BUILD; /* (511) v3 as he painted it: HUD TINT is for v2 only */ return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
+/* (785, his: "the pink is annoying" -> "remake all the UI elements in WHITE, then waves of stuff light up when you hit things / get hit / power up") TOP HUD
+   TINT: WHITE (default; frosted glass, his art baked offline to *_w.webp) / NEUTRAL (gunmetal, *_n.webp) / PINK (his neon as painted = the LIT layer, 11b hudPulse) */
+const HUDNEU = { t: (() => { try { const v = localStorage.getItem('jax.thudtint'); return ['white', 'neutral', 'pink'].includes(v) ? v : 'white'; } catch (e) { return 'white'; } })() };
+const hudNeu = src => HUDNEU.t === 'pink' ? src : src.replace(/\.webp$/, HUDNEU.t === 'white' ? '_w.webp' : '_n.webp');
+function hudTintSrc() { { const A = HUDART.sets[HUDART.cur]; if (A && A.src) return hudNeu(A.src) + '?v=' + BUILD; } if (HUDART.cur === 'v3') return './images/ui/hud_stack_v3.webp?v=' + BUILD; /* (511) v3 as he painted it: HUD TINT is for v2 only */ return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
 hudStackImg.src = hudTintSrc(); hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
 // (build 500, his: "this should have a transparent background, you shouldn't have to be removing the middle ... it looks horrible"): his art's windows are
 // see-through, and he designs it on BLACK -- in the game the live world showed through them, hollow. Each window now gets a near-black backing (shaped to its
@@ -406,6 +410,7 @@ function hudFrame(el, kind, glow) { el.textContent = ''; hudPlace(el, kind); // 
     + `font:900 italic var(--hudvf)/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 0 6px ${glow},0 0 2px ${glow},0 1px 2px #000;white-space:nowrap`;
   el.appendChild(v); return v; }
 function hpDraw(flash) { const P = player, hp = Math.max(0, Math.min(HP.max, Math.round(P.hp ?? HP.max))), c = hpCol(hp), was = HPBAR.shown < 0 ? hp : HPBAR.shown;
+  if (hp < was && typeof hudPulse === 'function') hudPulse('hit', Math.min(1, .55 + (was - hp) * .15)); /* (785) */
   if (hp < was) { for (let i = hp; i < was; i++) hpChunkFall(hpSegs[i], hpCol(was)); hpEl.animate([{ translate: '0 0' }, { translate: '-5px 2px' }, { translate: '4px -2px' }, { translate: '-2px 1px' }, { translate: '0 0' }], { duration: 240 }); }
   hpSegs.forEach((d, i) => hpPaint(d, i < hp ? c : null));
   if (hp > was) for (let i = was; i < hp; i++) hpSegs[i].animate([{ scale: '.2', opacity: 0 }, { scale: '1.25', opacity: 1, offset: .6 }, { scale: '1' }], { duration: 300, delay: (i - was) * 45, easing: 'ease-out', fill: 'backwards' });
@@ -489,7 +494,7 @@ const powEl = document.createElement('div');
 powEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36px);transform:translateX(-50%);z-index:20;pointer-events:none;display:none;transition:transform .12s';
 const powVal = hudFrame(powEl, 'power', '#ff2aa8'); // (build 481) his POWER frame
 document.body.appendChild(powEl);
-function powDraw(kick) { powVal.textContent = POWER.n; if (kick) { powEl.style.transform = 'scale(1.2)'; setTimeout(() => { powEl.style.transform = 'none'; }, 110); } }
+function powDraw(kick) { powVal.textContent = POWER.n; if (kick && typeof hudPulse === 'function') hudPulse('power'); /* (785) */ if (kick) { powEl.style.transform = 'scale(1.2)'; setTimeout(() => { powEl.style.transform = 'none'; }, 110); } }
 function powerBurst(p, amt) { // amt motes of 1 power each (capped; a big kill gives bigger motes)
   if (amt > 1) comboKill(p); /* (build 248) a kill feeds the COMBO (05g) */
   const n = Math.min(14, amt), each = amt / n;
