@@ -20,7 +20,7 @@ const SPIDER = { space: .95, sepV: 2.6, /* (hive worker) the pack spreads out: m
   // SHOT OFF A WALL (his: "you shoot them, they fall off the wall, CURL INTO A BALL and roll toward her a few seconds, unfold and fire"): any hit that
   // leaves it alive while it is on a wall / ceiling (or mid-jet) knocks it off; it tumbles down curled, rolls at her, opens up and fires one bolt
   ball: { r: .3, speed: 4.6, roll: [2, 3.4], near: 2.2, unfold: .45, aim: .3, hip: 1.25, knee: 1.6, claw: 1.2, hp: 3 },
-  hop: { crouch: .38, up: 5, alt: 1.4, jet: [1.5, 3], steer: 3.2, drift: .9, cd: [4, 7.5], ledge: 1.2, near: 4.5, far: 11, chance: .35 } };   // cy: the body centre over its surface point; probe: the crawl probes' height (x scale); turn: rad/s the up may turn
+  hop: { crouch: .38, up: 5, alt: 1.4, jet: [1.5, 3], steer: 3.2, drift: .9, cd: [4, 7.5], ledge: 1.2, near: 4.5, far: 11, chance: .6, idle: .07 } };   // cy: the body centre over its surface point; probe: the crawl probes' height (x scale); turn: rad/s the up may turn
 try { const v = +localStorage.getItem('jax.spiderlegs'); if (v === 4 || v === 6) SPIDER.legs = v; } catch (e) {}
 setTimeout(() => gltfLoader.load(SPIDER.file + '?v=' + BUILD, g => { /* (deferred: gltfLoader is a const of 07_player, a later part) */ SPIDER.glb = g.scene; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.shKeep = 1; if (o.material) hitPatch(o.material); } }); spiderRest(); }));
 // the REST, measured once off the file: per leg the link lengths + rest angles in the leg's plane (u = out along the hip's -X, v = up +Y)
@@ -95,13 +95,13 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
   const h = SPIDER.probe * sc; let moved = 0;
   if (S.air) { S.vel.y -= 24 * dt;
     if (S.jet > 0) { S.jet -= dt; const H = SPIDER.hop; S.vel.y += 24 * dt;   // the belly jet: cancels gravity, then eases it toward a hover height
-      const alt = Math.max(S.hopY + H.alt, tgt.y - .6 + 1), vy = Math.max(-1.2, Math.min(1.8, (alt - S.P.y) * 1.6)) + Math.sin(S.t * 3.1 + S.ph) * .35;
+      const alt = S.hopTgt ? S.hopY + H.alt : Math.max(S.hopY + H.alt, tgt.y - .6 + 1), vy = Math.max(-1.2, Math.min(1.8, (alt - S.P.y) * 1.6)) + Math.sin(S.t * 3.1 + S.ph) * .35;
       S.vel.y = damp(S.vel.y, vy, 2.6, dt);
-      const tx = tgt.x - S.P.x, tz = tgt.z - S.P.z, th = Math.hypot(tx, tz) || 1, wob = Math.sin(S.t * 2.3 + S.ph) * H.drift;   // small drifting steers toward her
+      const ht = S.hopTgt || tgt, tx = ht.x - S.P.x, tz = ht.z - S.P.z, th = Math.hypot(tx, tz) || 1, wob = Math.sin(S.t * 2.3 + S.ph) * H.drift;   // small drifting steers toward her
       S.vel.x = damp(S.vel.x, tx / th * Math.min(H.steer, th) + Math.cos(S.t * 1.7) * wob, 2.2, dt); S.vel.z = damp(S.vel.z, tz / th * Math.min(H.steer, th) + Math.sin(S.t * 1.9) * wob, 2.2, dt);
       spiderJetFx(G, dt); if (S.jet <= 0) spiderJetFx(G, 0, true); }
     const v = S.vel.length(), hit = v > 1e-3 ? worldRay(S.P, _spD.copy(S.vel).divideScalar(v), v * dt + .05) : null;
-    if (hit && hit.n.dot(S.vel) < 0 && hit.n.y > -.5) { S.P.copy(hit.p); S.Ut.copy(hit.n); S.air = false; S.jet = 0; spiderJetFx(G, 0, true); S.vel.set(0, 0, 0); sfxThud(); if (S.ball && S.ball.ph === 'fall') { S.ball.ph = 'roll'; }
+    if (hit && hit.n.dot(S.vel) < 0 && hit.n.y > -.5) { S.P.copy(hit.p); S.Ut.copy(hit.n); S.air = false; S.jet = 0; S.hopTgt = null; spiderJetFx(G, 0, true); S.vel.set(0, 0, 0); sfxThud(); if (S.ball && S.ball.ph === 'fall') { S.ball.ph = 'roll'; }
       const pd = player.pos.distanceTo(S.P); if (pd < 12) shake = Math.max(shake, .06 * (1 - pd / 12)); for (let q = 0; q < 5; q++) puff(S.P.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(.2, .8), rand(-1.5, 1.5)), .5, .2, .7, 0xbdb3c3, 0x6a6478, false, .5, 2); }
     else if (hit && hit.n.y <= -.5) { S.vel.y = Math.min(S.vel.y, 0); }   // a ceiling: a bonk, not a landing
     else { S.P.addScaledVector(S.vel, dt); S.Ut.set(0, 1, 0); }
@@ -113,10 +113,10 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
       else if (B.ph === 'unfold') { want = 0; S.curl = Math.max(0, 1 - B.t / BL.unfold); if (B.t > BL.unfold + BL.aim) { spiderFire(G); S.ball = null; S.curl = 0; S.spin = 0; } }
       else { want = 0; B.ph = 'roll'; } }
     S.hopCd -= dt; const H = SPIDER.hop, hd = Math.hypot(tgt.x - S.P.x, tgt.z - S.P.z), above = tgt.y - .6 - S.P.y;
-    if (!S.hop && !S.ball && chase && S.hopCd <= 0 && S.U.y > .85 && ((above > H.ledge && hd < 9) || (hd > H.near && hd < H.far && Math.random() < H.chance * dt * 3))) { S.hop = { t: 0 }; }
+    if (!S.hop && !S.ball && S.hopCd <= 0 && S.U.y > .85 && !S.exitT && ((chase && ((above > H.ledge && hd < 9) || (hd > H.near && hd < H.far && Math.random() < H.chance * dt * 3))) || (!chase && Math.random() < H.idle * dt))) { S.hop = { t: 0 }; S.hopTgt = chase ? null : S.P.clone().addScaledVector(S.F, rand(3, 5)); } /* (hive worker, his: 'a little jump and then rocket hover and then landing'): also now and then while it patrols */
     if (S.hop) { S.hop.t += dt; want = 0; S.crouch = Math.min(1, S.hop.t / H.crouch);
       if (S.hop.t >= H.crouch) { S.hop = null; S.crouch = 0; S.hopCd = rand(...H.cd); S.air = true; S.jet = rand(...H.jet);
-        S.vel.set(tgt.x - S.P.x, 0, tgt.z - S.P.z).normalize().multiplyScalar(Math.min(4, hd / 1.2)); S.vel.y = H.up; S.hopY = S.P.y; S.P.addScaledVector(S.U, .05);
+        const ht = S.hopTgt || tgt, hh = Math.hypot(ht.x - S.P.x, ht.z - S.P.z); S.vel.set(ht.x - S.P.x, 0, ht.z - S.P.z).normalize().multiplyScalar(Math.min(4, hh / 1.2)); S.vel.y = H.up; S.hopY = S.P.y; S.P.addScaledVector(S.U, .05);
         spiderJetFx(G, 0, false, true); } }
     let step = want * dt, wall = null;
     const fw = worldRay(_spO.copy(S.P).addScaledVector(S.U, h), S.F, h * .9 + step + .1 * sc);
