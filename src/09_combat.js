@@ -1017,10 +1017,11 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   xhair.style.visibility = 'hidden';
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp)) XH.last = now;
-  const ds = gun && !P.grounded && (input.downShot || P.downT > 0); /* (build 673) the DOWN-SHOT crosshair */
-  const want = !gun ? 0 : ds ? 1 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
+  airNadeTick(dt); const an = AIRNADE.on; /* (build 6XX) the air grenade's drop aim */
+  const ds = (gun && !P.grounded && (input.downShot || P.downT > 0)) || an; /* (build 673) the DOWN-SHOT crosshair */
+  const want = ds ? 1 : !gun ? 0 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
-  if (ds) { xsDraw(dt, 0); const v = xhDown(P).project(camera); /* (build 673, his: "when you're shooting down, the crosshair should come out so you know where you're targeting") */
+  if (ds) { xsDraw(dt, 0); const v = (an ? AIRNADE.land.clone() : xhDown(P)).project(camera); /* (build 673, his: "when you're shooting down, the crosshair should come out so you know where you're targeting") */
     if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.opacity = '0'; return; }
     el.style.opacity = (XH.k * .95).toFixed(2); el.style.transform = `translate(${(v.x + 1) / 2 * innerWidth - 11}px, ${(1 - v.y) / 2 * innerHeight - 11}px) scale(1.15)`; return; }
   xsDraw(dt, TPS.on ? XH.k : 0); if (TPS.on) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
@@ -1038,6 +1039,45 @@ function xhDown(P) { const up = gravUp(P.pos, _xhu), from = _xhd.copy(P.pos).add
   for (const G of golems) { if (!G.alive) continue; const c = G.c || G.pos, o = _v.subVectors(c, from), along = -o.dot(up), lat = o.addScaledVector(up, along).length();
     if (along > 0 && lat < (G.r || .6) && along < t) t = Math.max(.3, along - (G.c ? .5 : (G.h || 1.6))); /* its top (a golem's pos is its feet; a centipede segment's is its centre) */ }
   return from.clone().addScaledVector(up, -(isFinite(t) ? t : 30)); }
+// (build 6XX, his: "if you press and hold the grenade button while you're in the air, the camera goes up and your little crosshair goes down [like the
+// down shot], and then you release ... TAPPING = a quick drop, press-and-hold = you aim below") THE AIR GRENADE, airborne on the flat world only
+// (the ground, the cube: as before). TAP = the quick drop (06 gbDrop, unchanged). HOLD (AIRNADE.hold s, or a drag on the touch button) = the DROP AIM:
+// the camera tips down through the down-shot cam's own ease (P.dropBend -> 10 dsCamPre, one writer), the crosshair + a landing RING sit at the
+// grenade's PREDICTED landing point -- its real flight (the drop's velocity, NADE_G, solidAt) to the first solid / enemy; the touch button's drag or the
+// right stick moves it up to AIRNADE.R m around below her; RELEASE = it drops on that arc (gbDrop's own velocity + the sideways speed that lands it
+// there). AIR GRENADE: DROP / THROW (the old aimed throw) on PLAYER & MOVES. Grenade physics untouched.
+const AIRNADE = { mode: 'DROP', hold: .18, R: 3.2, on: false, btn: null, t0: 0, sx: 0, sy: 0, off: new THREE.Vector2(), land: new THREE.Vector3(), dv: new THREE.Vector3(), ok: false, ring: null };
+try { if (localStorage.getItem('jax.airnade') === 'THROW') AIRNADE.mode = 'THROW'; } catch (e) {}
+function airNadeOK() { return AIRNADE.mode === 'DROP' && !player.grounded && GF.kind === 'flat' && !selecting && !!model && !player.kd; }
+function airNadeDown(btn) { AIRNADE.btn = btn; AIRNADE.t0 = performance.now(); }                       /* pad / key: pressed in the air */
+function airNadeUp() { const A = AIRNADE; A.btn = null; if (A.on) airNadeRelease(); else gbDrop(); }  /* released: aimed, or a tap */
+function airNadeAim() { const A = AIRNADE; if (A.on) return; A.on = true; A.off.set(0, 0); sfxSet('ui', .35, .8, .9); }
+function airNadeRelease() { const A = AIRNADE; if (!A.on) return; A.on = false; player.dropBend = 0; if (nadeCd > 0 || player.grounded) { if (A.ring) A.ring.visible = false; return; }
+  const P = player; airNadeLand(); nadeCd = .45;
+  throwGrenade(new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25 + A.dv.x, GBTN.dropV, P.vel.z * .25 + A.dv.z), CHARGES.shift() || null);
+  grenades.at(-1).fuse = Math.max(GBTN.dropFuse, A.tF + .25); grenades.at(-1).drop = true; nadeHud(); sfxWhoosh(); if (A.ring) A.ring.visible = false; }
+const _anP = new THREE.Vector3(), _anV = new THREE.Vector3();
+function airNadeSim(dvx, dvz) { /* the grenade's own flight from the drop: NADE_G, solidAt, enemies -> landing point + time */
+  const P = player; _anP.set(P.pos.x, P.pos.y + .35, P.pos.z); _anV.set(P.vel.x * .25 + dvx, GBTN.dropV, P.vel.z * .25 + dvz); let t = 0;
+  for (; t < 4; t += .02) { _anV.y -= NADE_G * .02; _anP.addScaledVector(_anV, .02);
+    if (solidAt(_anP) || _anP.y <= groundUnder(_anP.x, _anP.z, _anP.y + .5)) break;
+    let hit = false; for (const G of golems) if (G.alive && _anP.distanceTo(G.c || _v.copy(G.pos).setY(G.pos.y + (G.h || 1.6) * .5)) < (G.r || .6) + .2) { hit = true; break; } if (hit) break; }
+  return t; }
+function airNadeLand() { const A = AIRNADE; const t0 = airNadeSim(0, 0), base = _anP.clone();
+  const fx = Math.sin(camYaw), fz = Math.cos(camYaw), ox = A.off.x * fz + A.off.y * fx, oz = -A.off.x * fx + A.off.y * fz; /* off: x = camera right, y = camera forward (m) */
+  const T = Math.max(.15, t0); A.dv.set(ox / T, 0, oz / T); A.tF = airNadeSim(A.dv.x, A.dv.z); A.land.copy(_anP); if (!isFinite(A.land.x)) A.land.copy(base); }
+function airNadeTick(dt) { const A = AIRNADE, P = player, now = performance.now();
+  if (A.btn && !A.on && now - A.t0 > A.hold * 1000) { if (airNadeOK()) airNadeAim(); else A.btn = null; }
+  if (typeof gb !== 'undefined' && gb && !gb.stick && !gb.air && !A.on && airNadeOK() && now - gb.t0 > A.hold * 1000) { gb.air = true; airNadeAim(); }
+  if (A.on && (P.grounded || selecting)) { A.on = false; A.btn = null; if (typeof gb !== 'undefined' && gb) gb.air = false; } /* landed while aiming: back to normal */
+  P.dropBend = damp(P.dropBend || 0, A.on ? -1.1 : 0, 10, dt); /* the full down-shot tip (DSCAM.max): the landing ring well in view */
+  if (!A.ring) { A.ring = new THREE.Mesh(fbRingGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), toneMapped: false, transparent: true, opacity: .85, depthWrite: false })); A.ring.renderOrder = 2; A.ring.visible = false; scene.add(A.ring); }
+  if (!A.on) { A.ring.visible = false; return; }
+  // the nudge: touch = the button's drag, pad = the right stick (camera right / forward), eased
+  let nx = 0, ny = 0; if (typeof gb !== 'undefined' && gb && gb.air) { nx = gb.kx / GBTN.R; ny = -gb.ky / GBTN.R; } else if (A.btn === 'pad') { nx = A.sx; ny = -A.sy; }
+  const L = Math.hypot(nx, ny); if (L > 1) { nx /= L; ny /= L; }
+  A.off.x += (nx * A.R - A.off.x) * (1 - Math.exp(-dt * 10)); A.off.y += (ny * A.R - A.off.y) * (1 - Math.exp(-dt * 10));
+  airNadeLand(); A.ring.visible = true; A.ring.position.copy(A.land); A.ring.position.y += .06; A.ring.scale.setScalar(3 * (.9 + .1 * Math.sin(clock * 9))); /* the blast radius (3 m) */ }
 setTimeout(() => { const el = XH.el = document.createElement('div'); el.id = 'xh2';
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><g stroke-linecap='round'><path d='M11 2v5M11 15v5M2 11h5M15 11h5' stroke='#061018' stroke-opacity='.75' stroke-width='3.4'/><path d='M11 2v5M11 15v5M2 11h5M15 11h5' stroke='#5ff3ff' stroke-width='1.4'/></g><circle cx='11' cy='11' r='1.1' fill='#5ff3ff' stroke='#061018' stroke-opacity='.6' stroke-width='.8'/></svg>`;
   Object.assign(el.style, { position: 'fixed', left: '0', top: '0', width: '22px', height: '22px', pointerEvents: 'none', zIndex: 4, opacity: '0', backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, willChange: 'transform, opacity' });
@@ -1098,7 +1138,8 @@ function xsDraw(dt, k) { if (!XS.els) { const box = document.createElement('div'
 setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
   mk(() => 'AIM SNAP: ' + (XS.on ? 'ON' : 'OFF'), () => { XS.on = !XS.on; try { localStorage.setItem('jax.aimsnap', XS.on ? 'ON' : 'OFF'); } catch (e) {} });
   mk(() => 'AIM SNAP STRENGTH: ' + XS.str, () => { XS.str = { LOW: 'MED', MED: 'HIGH', HIGH: 'LOW' }[XS.str]; try { localStorage.setItem('jax.aimsnapk', XS.str); } catch (e) {} });
-  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; } }, 0);
+  mk(() => 'AIR GRENADE: ' + AIRNADE.mode, () => { AIRNADE.mode = AIRNADE.mode === 'DROP' ? 'THROW' : 'DROP'; try { localStorage.setItem('jax.airnade', AIRNADE.mode); } catch (e) {} });
+  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.AIRNADE = AIRNADE; } }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,
