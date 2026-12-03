@@ -108,6 +108,7 @@
   /* QUARTER map: MENU tucks into the empty bottom-left corner of the map's square (outside the arc); ROUND map: MENU left of it */
   #hud { right: calc(env(safe-area-inset-right) + var(--mapw, 10px)) !important; top: calc(env(safe-area-inset-top) + 4px) !important; }
   #hud button { padding: 5px 9px !important; font-size: 11px !important; }
+  /* (his MENU art, 773) */ #hud #menu { width: 112px; height: 30px; padding: 0 !important; font-size: 0 !important; color: transparent; background: url(images/ui/menu_btn.webp) center/contain no-repeat !important; border: 0 !important; box-shadow: none !important; }
   #fpschip { right: calc(env(safe-area-inset-right) + 6px) !important; top: calc(env(safe-area-inset-top) + var(--maph, 46px) + 2px) !important; max-width: 46vw; white-space: normal; }
   /* (build 708) the 578 landscape rule (left 118px + right:auto !important) fought the 540 rule below (left:auto !important): left AND right both auto, so the chip fell to its static spot off-screen. Gone: landscape uses the portrait spot (top-right, under the map). */
   @media (orientation: portrait) { #hudtop { left: calc(env(safe-area-inset-left) + 10px) !important; transform: none !important; align-items: flex-start !important; } } /* the zone row under the stack, clear of the map */
@@ -361,7 +362,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<div id="build">BUILD 772</div>
+<div id="build">BUILD 773</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -434,7 +435,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=772', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
+const V = 'v=773', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05h_puzzle', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)
