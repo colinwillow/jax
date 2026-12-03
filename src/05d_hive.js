@@ -662,10 +662,16 @@ function fbPose(S, dt) { const c = S.c, t = S.t || 0, dead = S.thr.filter(T => !
   S.tilt.slerp(want, 1 - Math.exp(-1.5 * dt)); S.h = damp(S.h, HFB.h - dead.length * HFB.sink, 1, dt); S.yaw += dt * .15;
   S.fg.position.set(c.x + Math.sin(t * .23) * 2, c.y + S.h + Math.sin(t * 1.1) * .35, c.z + Math.cos(t * .19) * 2);
   S.fg.quaternion.setFromAxisAngle(_hY, S.yaw).premultiply(S.tilt); S.fg.updateMatrixWorld(true); }
-function thrHurt(T, dmg, p) { const S = T.S; if (!T.alive || S.blown) return; T.flashT = .1;
-  for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-3, 3), rand(-2, 3), rand(-3, 3)), rand(.2, .4), rand(.25, .45), 8 + (k % 4), [2.6, 2, 1], { drag: 2.5 }); sfxSet('imp_metal', .45, 1, 1.2);
+function thrHurt(T, dmg, p) { const S = T.S; if (!T.alive || S.blown) return; T.flashT = .16; T.jolt = .18;
+  // (build 676, his: "I couldn't tell if I was affecting it -- the little jets need to be FLASHING and have HIT MARKERS") every hit: a white-hot flash + a jolt,
+  // a hot spark burst, a clang, the game's HIT MARKER on the reticle (12b onHit, a kill marker when it blows), the HP ring shrinks; and DAMAGE STAGES (fbTick):
+  // below 2/3 it SMOKES, below 1/3 its plume SPUTTERS with flame licks
+  for (let k = 0; k < 10; k++) spark(p, new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.2, .45), rand(.3, .5), 8 + (k % 4), [2.8, 2.4, 1.4], { drag: 2.5 });
+  sfxSet('imp_metal', .55, 1, 1.2); sfxSet('clang', .3, 1.3, 1.5);
   if (NET.coop && netCoopHive(T, dmg, p)) return; /* ONLINE CO-OP: the host's (11_net) */
-  T.hp -= dmg; fbRing(T); if (T.hp <= 0) hubDie(T); }
+  T.hp -= dmg; fbRing(T); const kill = T.hp <= 0;
+  try { const tp = T.g.getWorldPosition(new THREE.Vector3()); onHit({ type: 'enemy', ref: T.hitRef || (T.hitRef = { pos: tp, h: 1, alive: true }) }, dmg, tp.clone().sub(player.pos).normalize(), 'bullet', p.clone(), { mine: true, killed: kill }); } catch (e) {}
+  if (kill) hubDie(T); }
 function fbRing(T) { const f = Math.max(0, T.hp / HFB.hp); if (T.ring.geometry !== HFG.ringOk) T.ring.geometry.dispose(); T.ring.geometry = f >= 1 ? HFG.ringOk : new THREE.TorusGeometry(.72, .035, 4, 24, Math.max(.05, f) * Math.PI * 2).rotateX(Math.PI / 2); }
 function fbHullHurt(S, dmg, p) { const n = _hv.subVectors(p, S.fg.position).normalize(); for (let k = 0; k < 5; k++) spark(p, n.clone().multiplyScalar(rand(3, 7)).add(new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2))), rand(.15, .3), rand(.2, .35), k % 4, [2.6, 2.4, 2], { drag: 3 });
   if (!sfxSet('bh_rico', .45, .9, 1.15)) sfxSet('ping', .3, 1.3, 1.6); }
@@ -681,7 +687,11 @@ function fbTick(S, dt) { const P = player;
     if (f.y - 1.3 <= top) fbCrash(S, top); return; }
   const ride = fbRiding(S); fbPose(S, dt); fbCols(S, ride);
   for (const T of S.thr) { if (!T.alive) continue; T.flashT -= dt; const fl = T.flashT > 0; T.ring.material = fl ? HVM.flash : S.KV.neon; for (const m of T.parts) m.material = fl ? HVM.flash : m.geometry === HFG.nozzle ? HVM.metal : HVM.trim;
-    T.plume.scale.set(1 + rand(-.08, .08), 1 + rand(-.2, .25), 1 + rand(-.08, .08)); if (Math.random() < .35) { T.g.getWorldPosition(_hv); fireEmit(_hv.x, _hv.y - 1.1, _hv.z, .9, new THREE.Vector3(rand(-.3, .3), -3, rand(-.3, .3))); } }
+    const hf = T.hp / HFB.hp, sput = hf < .34 && (S.t * 9 + T.t) % 1 < .35; T.plume.visible = !sput; T.plume.scale.set(1 + rand(-.08, .08), (1 + rand(-.2, .25)) * (hf < .34 ? .6 : 1), 1 + rand(-.08, .08));
+    if (Math.random() < .35) { T.g.getWorldPosition(_hv); fireEmit(_hv.x, _hv.y - 1.1, _hv.z, .9, new THREE.Vector3(rand(-.3, .3), -3, rand(-.3, .3))); }
+    if (hf < .67 && Math.random() < (hf < .34 ? .5 : .25)) { T.g.getWorldPosition(_hv); puff(_hv.clone().setY(_hv.y + .2), new THREE.Vector3(rand(-.4, .4), rand(1, 2), rand(-.4, .4)), rand(.8, 1.4), .3, 1.2, 0x5a5048, 0x2c2a28, false, .6, 1.4, .6); } /* damaged: SMOKE */
+    if (hf < .34 && Math.random() < .3) { T.g.getWorldPosition(_hv); fireEmit(_hv.x + rand(-.3, .3), _hv.y + .1, _hv.z + rand(-.3, .3), 1.1); spark(_hv, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), .3, .25, 8 + Math.floor(rand(0, 4)), [2.6, 1.2, .4], { drag: 3 }); } /* critical: flame licks + sparks */
+    if (T.jolt > 0) { T.jolt = Math.max(0, T.jolt - dt); T.g.position.y = -.2 + Math.sin(T.jolt * 80) * T.jolt * .6; } }
   S.humT = (S.humT || 0) - dt; if (S.humT <= 0 && S.c.distanceTo(P.pos) < 30) { S.humT = 1.6; sfxSet('whoosh', .12, .35, .42); }
   fbSpawnTick(S, dt);
   if (S.thr.every(T => !T.alive)) { fbColsOff(S); S.falling = true; S.vel = new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1)); S.spinAx = new THREE.Vector3(rand(-1, 1), rand(-.3, .3), rand(-1, 1)).normalize(); S.spinV = rand(1.2, 2.2);
