@@ -326,6 +326,11 @@ def build_mixloop(layers, du, out, xf=.3):
 # The 'wawawa' wobble is added live (an LFO on its filter + gain, 06 sfxFootJet). Plus a tiny 'pfft' ignition. Sources in dl3.
 MIXLOOPS['loop_footjet'] = ([('turbo.wav', 0, 1.0, 2.0, 'highpass=f=1200,lowpass=f=6500'), ('shieldloop.wav', -14, 1.0, 0.0, 'lowpass=f=1100'),
                              ('snaploop.wav', -15, 1.2, 0.0, 'highpass=f=2500')], 2.0)
+# (build 731, his: "I want a cooler plasma thing, something more sexy on the ears") THE FOOT JETS, take 2: a smooth, warm plasma THRUSTER -- Kenney's
+# thrusterFire (a soft roar, lowpassed: the bed) + spaceEngine (low warmth) + the rocket's steady burn top end only (an airy hiss) + engineCircular
+# bandpassed high and quiet (a shimmer). No crackle / buzz layers. Seamless 3 s loop (0.4 s crossfade). Kenney Sci-Fi Sounds = CC0 (dl6).
+MIXLOOPS['loop_footjet'] = ([('../dl6/sci-fi_sounds/Audio/thrusterFire_001.ogg', 0, 1.0, 1.3, 'lowpass=f=2600'), ('../dl6/sci-fi_sounds/Audio/spaceEngine_000.ogg', -5, 1.0, 1.3, 'lowpass=f=900'),
+                             ('rocket_l.mp3', -11, 1.0, 1.5, 'highpass=f=2500,lowpass=f=8000'), ('../dl6/sci-fi_sounds/Audio/engineCircular_000.ogg', -16, 1.0, 1.0, 'bandpass=f=4800:w=2500')], 3.0)
 SETS.update({
   'fj_pfft': [[T('spark.wav', -3, 1.3, 0, 'highpass=f=1500', 0, .15), T('../dl/whoosh2.wav', 0, 2.2, 0, 'highpass=f=900', .3, .25)],
               [T('continuousspark.wav', -3, 1.2, 0, 'highpass=f=1500', 0, .15), T('../dl/whoosh2.wav', 0, 2.5, 0, 'highpass=f=900', 1.4, .25)]],
@@ -421,4 +426,4 @@ for nm, (f, ss, du, flt) in LOOPS.items():
     o = os.path.join(OUT, nm + '.mp3'); build_loop(nm, f, ss, du, flt, o); print(o, os.path.getsize(o))
 for nm, (layers, du) in MIXLOOPS.items():
     if ONLY and nm not in ONLY: continue
-    o = os.path.join(OUT, nm + '.mp3'); build_mixloop(layers, du, o); print(o, os.path.getsize(o))
+    o = os.path.join(OUT, nm + '.mp3'); build_mixloop(layers, du, o, .4 if nm == 'loop_footjet' else .3); print(o, os.path.getsize(o))

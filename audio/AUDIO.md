@@ -236,3 +236,7 @@ CLASSIC = the existing `shot` set (pistol_shot_1..4) and the `bh_*` bullet impac
 Sources + licences: audio/CREDITS.txt (build 730 block). All CC0, except the CC-BY 3.0 9 mm already credited.
 
 - audio/music/chopped_classical_funk.mp3 -- "Chopped Classical Funk", Colin's own song (Dec 3 2026), the game's music.
+
+## Build 731 — foot jets, take 2 (loop_footjet)
+| loop_footjet | the boots' thruster while they fire (seamless 3 s loop; a lowpass opens + pitch rises with thrust, quieter in the hover hang, gentle shimmer) | Kenney Sci-Fi Sounds thrusterFire_001 (lowpassed roar bed) + spaceEngine_000 (low warmth) + rocket_l.mp3's steady burn, top end only (airy hiss; already credited above) + engineCircular_000 bandpassed (faint shimmer) |
+Kenney Sci-Fi Sounds: CC0, https://opengameart.org/content/sci-fi-sounds (see audio/CREDITS.txt).

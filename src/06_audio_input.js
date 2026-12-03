@@ -210,17 +210,20 @@ function sfxBuildIn(x, y, z) { if (!AC || !BISND.on) return; const now = AC.curr
 // plasma-hiss loop through a bandpass + gain that a slow LFO (FJSND.lfo Hz) wobbles ('wawawa'); fades in over ~.1 s, out over ~.2 s; pitch rises a
 // little with thrust / upward speed; FJSND.vol ~ 40% of the jetpack's; a tiny 'pfft' as it lights. WATCHDOG: every tick re-arms a fade-out .25 s ahead,
 // so if the boots stop calling (enemies frozen, a menu, anything) it fades by itself. FJSND.on = AUDIO > FOOT JET SOUND (jax.fjsnd).
-const FJSND = { on: (() => { try { return localStorage.getItem('jax.fjsnd') !== '0'; } catch (e) { return true; } })(), vol: .32, lfo: 5, v: null, lit: false };
+const FJSND = { on: (() => { try { return localStorage.getItem('jax.fjsnd') !== '0'; } catch (e) { return true; } })(), vol: .36, lfo: 1.6, v: null, lit: false };
+// (build 731, his: "I want a cooler plasma thing, something more sexy on the ears"): the loop is now a smooth, warm recorded THRUSTER (a soft roar bed +
+// an airy hiss + a faint shimmer, no crackle). The bandpass + 'wawawa' are gone: a LOWPASS that opens with thrust (warm in the hover hang, brighter in a
+// dash), a slow, shallow shimmer (FJSND.lfo Hz, +-6% level) instead of the wobble, softer fades (in ~.15 s, out ~.3 s), quieter in the hover hang.
 function sfxFootJet(k = 1, up = 0) { if (!AC) return; const t = AC.currentTime, want = FJSND.on ? clamp(k, 0, 1) : 0;
-  if (want < .05) { if (FJSND.v) { const g = FJSND.v.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .07); } FJSND.lit = false; return; }
-  if (!FJSND.v) { const f = AC.createBiquadFilter(), g = AC.createGain(), lfo = AC.createOscillator(), lf = AC.createGain(), lg = AC.createGain(); f.type = 'bandpass'; f.Q.value = .9; f.frequency.value = 2600; g.gain.value = 0;
+  if (want < .05) { if (FJSND.v) { const g = FJSND.v.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .1); } FJSND.lit = false; return; }
+  if (!FJSND.v) { const f = AC.createBiquadFilter(), g = AC.createGain(), lfo = AC.createOscillator(), lf = AC.createGain(), lg = AC.createGain(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = 2400; g.gain.value = 0;
     const w = AC.createGain(); w.gain.value = 1; f.connect(g); g.connect(w); const src = sndLoop('loop_footjet', f); if (!src) return; w.connect(OUT());
-    lfo.frequency.value = FJSND.lfo; lf.gain.value = 900; lg.gain.value = .22; lfo.connect(lf); lf.connect(f.frequency); lfo.connect(lg); lg.connect(w.gain); lfo.start(); /* the 'wawawa': the LFO only moves the filter + a SECOND gain stage (1 +- .22) after the main one, so main 0 = true silence */
+    lfo.frequency.value = FJSND.lfo; lf.gain.value = 250; lg.gain.value = .06; lfo.connect(lf); lf.connect(f.frequency); lfo.connect(lg); lg.connect(w.gain); lfo.start(); /* a gentle shimmer on a SECOND gain stage, so main 0 = true silence */
     FJSND.v = { src, f, g, lfo }; }
-  if (!FJSND.lit) { FJSND.lit = true; sfxPick('fj_pfft', .35, .95, 1.1, .1); }
+  if (!FJSND.lit) { FJSND.lit = true; sfxPick('fj_pfft', .2, .85, .95, .1); }
   const V = FJSND.v, lift = clamp(up / 6, 0, 1), g = V.g.gain;
-  g.cancelScheduledValues(t); g.setTargetAtTime(FJSND.vol * (.55 + .45 * want), t, .035); g.setTargetAtTime(0, t + .25, .07); /* in ~.1 s; the watchdog fade (~.2 s) if no tick follows */
-  V.src.playbackRate.setTargetAtTime(.92 + .14 * want + .1 * lift, t, .08); V.f.frequency.setTargetAtTime(2200 + 1400 * want + 800 * lift, t, .08); V.lfo.frequency.setTargetAtTime(FJSND.lfo + 1.2 * want, t, .2); }
+  g.cancelScheduledValues(t); g.setTargetAtTime(FJSND.vol * (.45 + .55 * want), t, .05); g.setTargetAtTime(0, t + .25, .1); /* in ~.15 s; the watchdog fade (~.3 s) if no tick follows */
+  V.src.playbackRate.setTargetAtTime(.9 + .16 * want + .08 * lift, t, .1); V.f.frequency.setTargetAtTime(1500 + 3500 * want + 1000 * lift, t, .1); V.lfo.frequency.setTargetAtTime(FJSND.lfo + .8 * want, t, .3); }
 // HER MELEE VOICE (build 564, his: "little noises for her when she does a melee -- action noises, like she's doing karate... NOT those hurt noises"):
 // sfxMeleeVoice(kind) -- 'kiai' (a SMASH launch: the kick / punch), 'fin' (the smash FINISHER: always, a sharper, louder kiai), 'swing' (a sword / regular
 // melee swing: a kiai or a light effort), 'light' (the air slam, the slide tackle start, the lip pop: a light effort / breath). Never on every move:

@@ -1140,9 +1140,15 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BISND.on = !BISND.on; try { localStorage.setItem('jax.bisnd', BISND.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('AUDIO', b); }
 
-// FOOT JET SOUND (perf panel > AUDIO, build 531): ON = the boots' soft plasma-hiss loop while they fire (06 sfxFootJet); OFF = silent. (jax.fjsnd)
+// FOOT JET SOUND (perf panel > AUDIO, build 531; a warm thruster loop since 731): ON = the boots' loop while they fire (06 sfxFootJet); OFF = silent. (jax.fjsnd)
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'FOOT JET SOUND: ' + (FJSND.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FJSND.on = !FJSND.on; try { localStorage.setItem('jax.fjsnd', FJSND.on ? '1' : '0'); } catch (er) {} lbl(); if (!FJSND.on) sfxFootJet(0); });
+  perfRow('AUDIO', b); }
+// FOOT JET preview (perf panel > AUDIO, build 731): ~2.4 s of the boots -- a hover hang (low thrust), a ramp up to a dash, then the cut-off fade
+{ const b = document.createElement('button'); b.textContent = 'FOOT JET SOUND (preview)';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const on = FJSND.on; FJSND.on = true; const t0 = performance.now();
+    const iv = setInterval(() => { const u = (performance.now() - t0) / 1000; if (u > 2.4) { clearInterval(iv); sfxFootJet(0); FJSND.on = on; return; }
+      sfxFootJet(u < 1 ? .3 : Math.min(1, .3 + (u - 1) * 1.2), u > 1.3 && u < 2 ? 5 : 0); }, 33); });
   perfRow('AUDIO', b); }
 
 // MELEE VOICE (perf panel > AUDIO, build 564): ON = her kiai / effort voice on smash attacks, swings, the slam, the slide, the lip pop (06 sfxMeleeVoice); OFF = silent. (jax.mvsnd)
