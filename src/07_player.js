@@ -179,6 +179,9 @@ const CHARS = [
   { id: 'robot', name: 'ROBOTHEAD', file: './models/characters/robothead_guy.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleHead: .85, aimHead: 1, stance: { pose_pistol: './models/characters/robothead_pistol.json?v=' + BUILD }, /* (build 661) his Mixamo pistol idle on HIS body (replaces the one-hand code arm) */ faceLamp: { fwd: .24, up: .078, pitch: .12, w: 1.1, len: 6, I: 22 }, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 647) PEACHES (his TRIPO model, models/characters/peaches.glb): the same path as ROBOTHEAD -- CYANIDE's clips + stance poses retargeted at load, sized
   // to her head height, weapon joints derived. Her rig rests in an A-POSE: retargetClips turns each limb's rest onto CYANIDE's T first (the C map)
+  // (build 714) CYANIDE X (placeholder name -- his newer CYANIDE variant after 03: models/characters/cyber_suit.glb): the borrowed-clip path like PEACHES (her A-pose rest
+  // corrected), the title lift, weapon joints derived, the pistol on the code arm until her own clip comes, CYANIDE's voice, her own spot glow keys (HERO_GLOW.cyberx)
+  { id: 'cyberx', name: 'CYANIDE X', file: './models/characters/cyber_suit.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 662) ROACH (his TRIPO model, models/characters/roach.glb): CYANIDE's clips retargeted like PEACHES (his rest is a POSE: the limb rest correction),
   // the voice 'robot' (a faceless insectoid mech). His four back TUBES (the white 'Mat' primitive) are re-skinned whole to Spine2 and given his body's
   // material (TUBES.mode RIGID / HIDDEN; the perf panel's ROACH TUBES) -- they were skinned to his arms + legs and smeared through him in every clip
@@ -365,7 +368,7 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
 // 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
 // the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
-const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches|roach)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
+const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches|roach|cyber_suit)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
 function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
   if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
   if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
@@ -444,6 +447,9 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 // The original CYANIDE keeps her own (01 glowPatch). Shared materials: the select stage + online puppets glow the same. Max 6 keys.
 //   key: { hue: [in0, in1, out0, out1] deg (ramps in, ramps out; inside 0..360), sat: [a, b], val: [a, b], k, pulse: 0..1, tint: [r, g, b] (optional, mixed .5) }
 const HERO_GLOW = {
+  cyberx: [   // (build 714) CYANIDE X: her small cyan lights (chest gem, thigh / shin slits -- her teal HAIR sits below these sat / val floors) + her brightest magenta lights
+    { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
+    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: 1.0, pulse: .25 } ],
   // (build 708, his: 'the regular character with their own certain colours glowing -- a certain hue of their ARMOUR glowing'): spot keys, measured off each atlas
   peaches: [  // her hot pink is everywhere (hair too): only the most saturated, brightest pink lights (boot / arm lights, headphones ~ .6 %), + her boots' teal bits
     { hue: [324, 330, 350, 356], sat: [.7, .8], val: [.86, .94], k: 1.6, pulse: .3 },
