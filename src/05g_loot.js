@@ -211,21 +211,45 @@ function invRail() { if (INV.el) return INV.el; const el = document.createElemen
   el.style.cssText = 'position:fixed;z-index:7;top:38%;max-height:24%;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;padding:2px;touch-action:pan-y;scrollbar-width:none';
   document.body.appendChild(el); INV.el = el; invSide(); return el; }
 function invSide() { const el = INV.el; if (!el) return; if (INV.side === 'right') { el.style.left = ''; el.style.right = 'calc(env(safe-area-inset-right) + 14px)'; } else { el.style.right = ''; el.style.left = 'calc(env(safe-area-inset-left) + 14px)'; } }
-function pwrBtn(id) { let b = INV.btn[id]; if (b) return b; const U = POWERUPS[id]; b = document.createElement('div');
-  b.style.cssText = 'position:relative;flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,14,10,.22);border:1px solid rgba(255,255,255,.22);touch-action:none;color:' + U.col + ';font:900 20px/1 system-ui,sans-serif';
-  b.innerHTML = '<span class="g">' + U.glyph + '</span><div style="position:absolute;inset:3px;border-radius:50%;border:2px solid ' + U.col + ';opacity:.55"></div><span class="n" style="position:absolute;right:-3px;bottom:-3px;min-width:17px;height:17px;border-radius:9px;background:' + U.col + ';color:#0b0b12;font:900 11px/17px system-ui,sans-serif;text-align:center;display:none"></span>';
-  const img = new Image(); img.onload = () => { const g = b.querySelector('.g'); g.textContent = ''; img.style.cssText = 'width:40px;height:40px;object-fit:contain;pointer-events:none;display:block'; g.appendChild(img); /* (his badge art, 778: shown whole, no glass circle / ring) */ b.style.width = b.style.height = '40px'; b.style.background = 'none'; b.style.border = '0'; b.style.borderRadius = '0'; const r = b.querySelector('div'); if (r) r.remove(); }; b._img = img; if (INV.sty !== '_g') img.src = pwIcon(id); b.style.opacity = INV.op; /* his art when it exists */
+// (786, his: "a bold colour version that SLAMS or SPINS into place when it's acquired, and then shrivels to its glass equivalent, and then when you click it,
+// it pops into colour again, jumps off the UI and slams into the hero"): each icon = two stacked images, COLOUR (his art in the POWER ICONS set) + GLASS
+// (pw_<id>_w.webp, baked by tools/pw_glass.py) -- states by opacity / transform only, no CSS filter. ACQUIRE: colour, slam in (1.7 -> .92 -> 1, a spin, a
+// rail shake), hold INV.hold s, SHRIVEL to glass. REST: glass, 40 px, quiet. TAP: pop to colour, then the flip-off -> canister -> her chest. ACTIVE: stays
+// colour with a thin timer ring draining (its colour); at the end back to glass (or gone if none left). hudPulse('powerup') on acquire + use when it exists.
+INV.hold = .8;
+function pwrBtn(id) { let b = INV.btn[id]; if (b) return b; const U = POWERUPS[id]; b = document.createElement('div'); b.dataset.id = id;
+  b.style.cssText = 'position:relative;flex:none;width:40px;height:40px;touch-action:none';
+  const glyph = INV.sty === '_g';
+  b.innerHTML = (glyph ? '<div class="c" style="position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,14,10,.35);border:2px solid ' + U.col + ';color:' + U.col + ';font:900 19px/1 system-ui,sans-serif;opacity:0;transition:opacity .22s">' + U.glyph + '</div>'
+      : '<img class="c" src="' + pwIcon(id) + '" style="position:absolute;inset:0;width:40px;height:40px;object-fit:contain;pointer-events:none;opacity:0;transition:opacity .22s">')
+    + '<img class="w" src="./images/ui/pw_' + id + '_w.webp" style="position:absolute;inset:0;width:40px;height:40px;object-fit:contain;pointer-events:none;opacity:1;transition:opacity .22s">'
+    + '<svg class="t" width="48" height="48" viewBox="0 0 48 48" style="position:absolute;left:-4px;top:-4px;pointer-events:none;display:none"><circle cx="24" cy="24" r="22" fill="none" stroke="' + U.col + '" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="0" transform="rotate(-90 24 24)"/></svg>'
+    + '<span class="n" style="position:absolute;right:-4px;bottom:-4px;min-width:16px;height:16px;border-radius:8px;background:rgba(240,246,255,.85);color:#0b0b12;font:900 10px/16px system-ui,sans-serif;text-align:center;display:none"></span>';
+  b._c = b.querySelector('.c'); b._w = b.querySelector('.w'); b._t = b.querySelector('.t'); b._tc = b._t.querySelector('circle'); b._hold = 0;
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); invUse(id, b); });
   invRail().appendChild(b); return INV.btn[id] = b; }
-function invDraw() { for (const id in POWERUPS) { const n = INV.n[id] || 0; if (!n && !INV.btn[id]) continue; const b = pwrBtn(id); b.style.display = n ? 'flex' : 'none'; const c = b.querySelector('.n'); c.style.display = n > 1 ? '' : 'none'; c.textContent = n; } }
-function invAdd(id, at) { if (!POWERUPS[id]) return; INV.n[id] = (INV.n[id] || 0) + 1; invDraw(); const b = INV.btn[id];
+function pwrLook(b, colour) { if (b._col === colour) return; b._col = colour; b._c.style.opacity = colour ? 1 : 0; b._w.style.opacity = colour ? 0 : 1; }
+function pwrSlam(b) { pwrLook(b, true); b._hold = INV.hold; b.animate([{ transform: 'scale(1.7) rotate(-35deg)' }, { transform: 'scale(.92) rotate(8deg)', offset: .55 }, { transform: 'scale(1) rotate(0deg)' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+  if (INV.el) INV.el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 170 }); }
+function pwrShrivel(b) { b.animate([{ transform: 'scale(1)' }, { transform: 'scale(.78)', offset: .45 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); pwrLook(b, false); }
+function hudPulseSafe(k) { try { if (typeof hudPulse === 'function') hudPulse(k); } catch (e) {} }
+function invDraw() { for (const id in POWERUPS) { const n = INV.n[id] || 0, act = !!PW.on[id]; if (!n && !act && !INV.btn[id]) continue; const b = pwrBtn(id); b.style.display = n || act || b._hold > 0 ? 'block' : 'none'; const c = b.querySelector('.n'); c.style.display = n > 1 ? '' : 'none'; c.textContent = n; } }
+function invTick(dt) { for (const id in INV.btn) { const b = INV.btn[id], A = PW.on[id];
+    if (A) { pwrLook(b, true); b._t.style.display = ''; b._tc.setAttribute('stroke-dashoffset', (138.2 * (1 - clamp(A.t / POWERUPS[id].dur, 0, 1))).toFixed(1)); b._was = true; continue; }
+    if (b._t.style.display !== 'none') b._t.style.display = 'none';
+    if (b._hold > 0) { b._hold -= dt; if (b._hold <= 0) { pwrShrivel(b); invDraw(); } continue; }
+    if (b._was) { b._was = false; pwrShrivel(b); invDraw(); } } }
+function invAdd(id, at) { if (!POWERUPS[id]) return; INV.n[id] = (INV.n[id] || 0) + 1; invDraw(); const b = INV.btn[id]; hudPulseSafe('powerup');
+  const land = () => { pwrSlam(b); invDraw(); };
   if (at && b) { _vbV.copy(at).project(camera); const r = b.getBoundingClientRect(); if (_vbV.z < 1) { const x = (_vbV.x + 1) / 2 * innerWidth, y = (1 - _vbV.y) / 2 * innerHeight, f = document.createElement('div');
       f.textContent = POWERUPS[id].glyph; f.style.cssText = 'position:fixed;left:0;top:0;z-index:30;pointer-events:none;font:900 22px/1 system-ui,sans-serif;color:' + POWERUPS[id].col + ';transition:transform .42s cubic-bezier(.45,0,.85,.6),opacity .42s;transform:translate(' + (x - 10) + 'px,' + (y - 11) + 'px) scale(1.5)';
-      document.body.appendChild(f); void f.offsetWidth; f.style.transform = 'translate(' + (r.left + 13) + 'px,' + (r.top + 12) + 'px) scale(.9)'; f.style.opacity = .7;
-      setTimeout(() => { f.remove(); b.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 200 }); }, 420); } } }
-function invUse(id, b) { if (!(INV.n[id] > 0) || selecting) return; INV.n[id]--; const U = POWERUPS[id], r = b.getBoundingClientRect(); invDraw();
+      document.body.appendChild(f); void f.offsetWidth; f.style.transform = 'translate(' + (r.left + 10) + 'px,' + (r.top + 9) + 'px) scale(.9)'; f.style.opacity = .7;
+      setTimeout(() => { f.remove(); land(); }, 420); return; } }
+  if (b) land(); }
+function invUse(id, b) { if (!(INV.n[id] > 0) || selecting) return; INV.n[id]--; const U = POWERUPS[id], r = b.getBoundingClientRect(); b._hold = .9; invDraw(); hudPulseSafe('powerup');
+  pwrLook(b, true); b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)', offset: .5 }, { transform: 'scale(1)' }], { duration: 170 }); /* (786) it pops back into COLOUR before it jumps off */
   /* the CARD: a copy of the icon flips off the screen */
-  const card = b.cloneNode(true); card.style.position = 'fixed'; card.style.left = r.left + 'px'; card.style.top = r.top + 'px'; card.style.zIndex = 31; card.style.pointerEvents = 'none'; document.body.appendChild(card);
+  const card = b.cloneNode(true); for (const el of card.querySelectorAll('.w, .t, .n')) el.remove(); { const c = card.querySelector('.c'); if (c) c.style.opacity = 1; } card.style.position = 'fixed'; card.style.left = r.left + 'px'; card.style.top = r.top + 'px'; card.style.zIndex = 31; card.style.pointerEvents = 'none'; document.body.appendChild(card);
   card.animate([{ transform: 'perspective(300px) rotateY(0deg) scale(1)', opacity: 1 }, { transform: 'perspective(300px) rotateY(90deg) scale(1.25)', opacity: .2 }], { duration: 200, easing: 'ease-in' }).onfinish = () => card.remove();
   sfxSet('ui', .55, 1.15, 1.25);
   /* the CANISTER: materializes at that screen point, ~1.1 m in front of the camera, and arcs into her chest */
@@ -260,6 +284,7 @@ function chgTick(dt) { CHG.mat.uniforms.uT.value = clock; const on = Object.keys
   CHG.t = Math.max(0, CHG.t - dt * 2.5); const want = on ? .75 + 1.4 * CHG.t : 0; CHG.k += (want - CHG.k) * Math.min(1, dt * (on ? 8 : 3)); CHG.mat.uniforms.uK.value = CHG.k;
   if (CHG.k > .01 && model && CHG.root !== model) chgBuild(model);
   for (const m of CHG.list) m.visible = CHG.k > .01 && m.userData.src.visible;
+  invTick(dt);
   if (INV.el) { const want = selecting ? 'none' : 'flex'; if (INV.el.style.display !== want) INV.el.style.display = want; } }
 const _lootUp = new THREE.Vector3(0, 1, 0);
 function _lootRot(v, a) { return v.applyAxisAngle(Math.abs(v.y) > .9 ? _lootA.set(1, 0, 0) : _lootUp, a); }
