@@ -481,9 +481,9 @@ function updateThrow(dt) {
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
     if (GF.kind !== 'flat') { gravLocalDo(() => handPos(_hand)); const v = throwVel(_hand, P.nadePend, new THREE.Vector3()); // (build 238) off the flat world: the lob in her frame
-      throwGrenade(gfW(_hand, new THREE.Vector3()), v, CHARGES.shift() || null, GF.Qd.clone()); P.nadePend = null; nadeHud(); }
+      throwGrenade(gfW(_hand, new THREE.Vector3()), v, CHARGES.shift() || null, GF.Qd.clone()); cookApply(grenades.at(-1), true); P.nadePend = null; nadeHud(); }
     else { if (TH2.on && hb) hb.getWorldPosition(_hand); else handPos(_hand); /* (09c NEW) from the ACTUAL hand at the release frame -- the aimed velocity is solved from there */ // from the guide's own start point, so it flies the arc that was shown
-    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); P.nadePend = null; nadeHud(); }
+    throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); cookApply(grenades.at(-1), true); /* (09c) the COOKED fuse */ P.nadePend = null; nadeHud(); }
   }
 }
 // PLASMA STICKY GRENADES (build 568, his: "make our grenades sticky, and have them flash before they're about to explode -- plasma sticky grenades. You throw them,

@@ -1092,7 +1092,7 @@ function airNadeRelease() { const A = AIRNADE; if (!A.on) return; A.on = false; 
   const P = player; airNadeLand(); nadeCd = .45;
   adRelease(false, st => { const s0 = new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), s = st ? st.clone() : s0, T = Math.max(.15, A.tF || .5); /* (09c AIR DROP POSE) from her HAND, the sideways speed trimmed so it still lands on the ring */
   throwGrenade(s, new THREE.Vector3(P.vel.x * .25 + A.dv.x - (s.x - s0.x) / T, GBTN.dropV, P.vel.z * .25 + A.dv.z - (s.z - s0.z) / T), CHARGES.shift() || null);
-  grenades.at(-1).fuse = Math.max(GBTN.dropFuse, A.tF + .25); grenades.at(-1).drop = true; nadeHud(); sfxWhoosh(); }); if (A.ring) A.ring.visible = false; }
+  grenades.at(-1).fuse = Math.max(GBTN.dropFuse, A.tF + .25); grenades.at(-1).drop = true; cookApply(grenades.at(-1), false); /* (09c) a COOKED drop bursts on its read */ nadeHud(); sfxWhoosh(); }); if (A.ring) A.ring.visible = false; }
 const _anP = new THREE.Vector3(), _anV = new THREE.Vector3();
 function airNadeSim(dvx, dvz) { /* the grenade's own flight from the drop: NADE_G, solidAt, enemies -> landing point + time */
   const P = player; _anP.set(P.pos.x, P.pos.y + .35, P.pos.z); _anV.set(P.vel.x * .25 + dvx, GBTN.dropV, P.vel.z * .25 + dvz); let t = 0;

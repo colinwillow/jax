@@ -93,3 +93,57 @@ function airDropPose(dt) { const P = player, aim = typeof AIRNADE !== 'undefined
   B.LeftArm.getWorldPosition(_thS); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, put(_thS, .08, -.55, -.18 - sw), pole(-.4, -.2, -.85), k);
 }
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { AD, adTest: { down() { airNadeDown('key'); AIRNADE.t0 -= 1000; }, up() { airNadeUp(); }, tap() { nadeCd = 0; gbDrop(); } } }); }, 0); /* debug handles */
+// ---------------------------------------------------------------- COOKED FUSE (his: "press and hold the button to initiate a bomb, and while you're holding it, it should
+// start blinking -- three stages ... get it closest to red and let go ... if you're high up you can time it so when you let go it falls and explodes right on a guy
+// ... a guy flying in the air: if you drop a grenade on him it just bounces off him"). A HOLD of the grenade (RB / G held, the touch button's drag aim, the grenade
+// weapon's own aim, the air drop aim) lights the fuse: COOK.t runs from the hold's start, through the release, until the grenade leaves her hand -- it flies
+// with what is LEFT (COOK.F - t), so a well-read release bursts in mid-air. A quick tap starts it at the release with the full COOK.F (the air quick drop keeps
+// its short bomb-jump fuse). Three stages by COOK.t / F: GREEN -> YELLOW -> RED -- a band of light round the grenade in her hand that blinks faster and a short
+// arc spinning round it, the aim ring (the ground reticle / the air landing ring) in the stage colour, pulsing quicker, the thrown grenade's LED in it, and a
+// tick that speeds up. Held to the end (COOK OVERCOOK): HURT -- it goes off in her hand (a small blast, a hit on her, a knockback); SAFE THROW -- she lets go
+// on her own COOK.safe s before the end. Perf PLAYER & MOVES: FUSE TIME (jax.cookFuse), COOK OVERCOOK (jax.cookOver). STICKY / power-orb grenades: untouched.
+const COOK = { F: 2.8, over: 'HURT', safe: .3, t: 0, armed: false, held: false, tick: 0, cols: [0x3aff7a, 0xffd23a, 0xff2a20], beep: [880, 1100, 1450] };
+try { const a = parseFloat(localStorage.getItem('jax.cookFuse')), b = localStorage.getItem('jax.cookOver'); if (isFinite(a)) COOK.F = a; if (b === 'HURT' || b === 'SAFE THROW') COOK.over = b; } catch (e) {}
+setTimeout(() => { smNumRow('FUSE TIME', () => COOK.F, v => { COOK.F = +v.toFixed(2); }, 1.5, 5, .1, v => v.toFixed(1) + ' s', 'jax.cookFuse');
+  const b = document.createElement('button'), draw = () => { b.textContent = 'COOK OVERCOOK: ' + COOK.over; }; draw();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COOK.over = COOK.over === 'HURT' ? 'SAFE THROW' : 'HURT'; try { localStorage.setItem('jax.cookOver', COOK.over); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b); }, 0);
+const cookStage = f => f < 1 / 3 ? 0 : f < 2 / 3 ? 1 : 2;
+// the light on the grenade in her hand: a band round its waist + a short arc spinning round it (both shaped, additive)
+const COOKFX = (() => { const g = new THREE.Group(), mk = (geo, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COOK.cols[0], transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const band = mk(new THREE.TorusGeometry(.145, .02, 6, 36), 1), arc = mk(new THREE.TorusGeometry(.2, .022, 5, 18, 1.4), .95); band.rotation.x = Math.PI / 2; arc.rotation.x = Math.PI / 2;
+  g.add(band, arc); g.visible = false; handNade.add(g); return { g, band, arc }; })();
+// called where a cooked-able grenade is made: quickFull = a throw (a tap = the full fuse)
+function cookApply(G, quickFull) { if (!G || G.sticky || G.kind) { COOK.armed = false; COOK.t = 0; return; }
+  if (COOK.armed) G.fuse = Math.max(.05, COOK.F - COOK.t); else if (quickFull) G.fuse = COOK.F; else { COOK.t = 0; return; }
+  G.cookF = COOK.F; if (G.led) G.led.material = G.led.material.clone(); COOK.armed = false; COOK.t = 0; }
+function cookHeld() { return !!(QN.held || (typeof gb !== 'undefined' && gb && (gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || (typeof AIRNADE !== 'undefined' && AIRNADE.on)); }
+function cookTick(dt) { const P = player, held = cookHeld() && !selecting && !P.kd && STICK.mode !== 'STICKY' && !CHARGES[0];
+  if (held && !COOK.held) { COOK.t = 0; COOK.armed = true; COOK.tick = 0; } COOK.held = held;
+  if (COOK.armed) { COOK.t += dt; if (!held && !P.nadePend && !(typeof AD !== 'undefined' && AD.pend) && COOK.t > COOK.F + .5) { COOK.armed = false; COOK.t = 0; } } /* a hold let go without a throw: out */
+  const f = COOK.armed ? clamp(COOK.t / COOK.F, 0, 1) : 0, st = cookStage(f), col = COOK.cols[st];
+  // the hold: the light, the ring, the tick
+  COOKFX.g.visible = COOK.armed && held && handNade.visible;
+  if (COOK.armed && held) { const rate = 2.2 + 16 * f * f, on = Math.sin(clock * rate * 6.283) > -.2;
+    COOKFX.band.material.color.setHex(col).multiplyScalar(on ? 1.3 : .25); COOKFX.arc.material.color.setHex(col).multiplyScalar(1.2); /* (not over ~1.3: a yellow bloomed to white) */ COOKFX.arc.rotation.z += dt * (6 + 30 * f);
+    NG.col.setHex(col); if (typeof AIRNADE !== 'undefined' && AIRNADE.ring) { AIRNADE.ring.material.color.setHex(col).multiplyScalar(on ? 1.4 : .8); AIRNADE.ring.scale.multiplyScalar(1 + .12 * (on ? 1 : 0) * f); }
+    COOK.tick -= dt; if (COOK.tick <= 0) { COOK.tick = .44 - .36 * Math.pow(f, 1.3); sfxBeep(COOK.beep[st], .5 + .3 * f); }
+    if (COOK.t >= COOK.F - (COOK.over === 'SAFE THROW' ? COOK.safe : 0)) cookOver(); }
+  else if (COOK.wasRing) { const k = CHARGES[0]; NG.col.set(k ? ORB_KINDS[k].a : 0x7dffd8); if (typeof AIRNADE !== 'undefined' && AIRNADE.ring) AIRNADE.ring.material.color.setRGB(.4, 2.2, 2.6); }
+  COOK.wasRing = COOK.armed && held;
+  // the thrown ones: the LED in the stage of what is left
+  for (const G of grenades) if (G.cookF && G.led) G.led.material.color.setHex(COOK.cols[cookStage(1 - G.fuse / G.cookF)]).multiplyScalar(1.6);
+}
+// the end of the fuse while still held
+function cookOver() { const P = player;
+  if (COOK.over === 'SAFE THROW') { /* she lets go herself: the same release the button would give */
+    if (typeof AIRNADE !== 'undefined' && AIRNADE.on) { AIRNADE.btn = null; if (typeof gb !== 'undefined' && gb) gb.air = false; airNadeRelease(); }
+    else { if (typeof gb !== 'undefined' && gb && gb.stick) { gbTarget(gb); gb.stick = false; gsShow(false); } QN.held = false; quickNade(); }
+    return; }
+  /* HURT: it goes off in her hand */ const hb = handBone(), at = hb ? hb.getWorldPosition(new THREE.Vector3()) : P.pos.clone().setY(P.pos.y + 1.2);
+  COOK.armed = false; COOK.t = 0; QN.held = false; QN.key = false; if (typeof AIRNADE !== 'undefined') { AIRNADE.on = false; AIRNADE.btn = null; if (AIRNADE.ring) AIRNADE.ring.visible = false; }
+  if (typeof gb !== 'undefined' && gb) { if (gb.stick) gsShow(false); gb = null; } nadeCd = .9; P.nadePend = null;
+  explode(at, 1.7, .55, .6, false, 'boom'); const back = gravDir(new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)));
+  P.vel.x += back.x * 7; P.vel.z += back.z * 7; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, 1);
+  shake = Math.max(shake, .35); haptic(45); }
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { COOK, cookTick }); }, 0);
