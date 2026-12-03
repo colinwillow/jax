@@ -1074,7 +1074,7 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
     const v = XH.pt.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { el.style.opacity = '0'; return; }
     x = (v.x + 1) / 2 * innerWidth; y = (1 - v.y) / 2 * innerHeight; }
   el.style.opacity = (XH.k * .9).toFixed(2); el.style.transform = `translate(${x - 11}px, ${y - 11}px) scale(${ADS.k > .5 ? .7 : XH.tgt && !TPS.on ? .85 : 1})`; }
-// (build 7XX, his: "flying above some enemies trying to shoot down at them ... I think I clipped it once or twice in 30 seconds of trying. Almost useless")
+// (build 743, his: "flying above some enemies trying to shoot down at them ... I think I clipped it once or twice in 30 seconds of trying. Almost useless")
 // THE DOWN-SHOT ASSIST: a magnet, not a lock. A target from the aim registry (aimCands: enemies first, then objectives, barrels) inside DSA.cone of her
 // straight-down line, or within DSA.r m of where that line lands, in view from the muzzle -- the nearest to the line wins, tier first. Its aim point is
 // LED by its velocity x the bullet's travel time (wasps, flyers, crawlers), and the shot is bent toward it by DOWN ASSIST % (the rest stays her own
@@ -1099,7 +1099,7 @@ function xhDown(P) { const up = gravUp(P.pos, _xhu), from = _xhd.copy(P.pos).add
   for (const G of golems) { if (!G.alive) continue; const c = G.c || G.pos, o = _v.subVectors(c, from), along = -o.dot(up), lat = o.addScaledVector(up, along).length();
     if (along > 0 && lat < (G.r || .6) && along < t) t = Math.max(.3, along - (G.c ? .5 : (G.h || 1.6))); /* its top (a golem's pos is its feet; a centipede segment's is its centre) */ }
   const pt = from.clone().addScaledVector(up, -(isFinite(t) ? t : 30));
-  if (DSA.on) { const q = dsPick(from, up.clone().negate(), 70); if (q) pt.lerp(q, DSA.k * .6); } /* (build 7XX) the reticle drifts toward the down-shot assist's pick */
+  if (DSA.on) { const q = dsPick(from, up.clone().negate(), 70); if (q) pt.lerp(q, DSA.k * .6); } /* (build 743) the reticle drifts toward the down-shot assist's pick */
   return pt; }
 // (build 677, his: "if you press and hold the grenade button while you're in the air, the camera goes up and your little crosshair goes down [like the
 // down shot], and then you release ... TAPPING = a quick drop, press-and-hold = you aim below") THE AIR GRENADE, airborne on the flat world only
