@@ -384,7 +384,7 @@ function coreBlow(S) { if (S.style === 'walker') return walkerBlow(S); if (S.blo
   for (let q = 0; q < 30; q++) { const a = rand(0, 6.28); spawnDebris(c.x + Math.sin(a) * 1.5, c.y + rand(2, 7), c.z + Math.cos(a) * 1.5, Math.sin(a) * rand(4, 10), rand(3, 9), Math.cos(a) * rand(4, 10), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10); }
   for (let q = 0; q < 40; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : [.7, 2.6, 2.4], { drag: 1.5, rise: -5 });
   flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9); sfxSet('imp_metal', .8, .5, .6);
-  S.fireT = 4; beaconOpened(S); S.gem.position.set(0, 2.4, 0); S.gemT = 0; }
+  S.fireT = 4; beaconOpened(S); S.gem.position.set(0, 2.4, 0); S.gemT = 0; hiveLootBurst(c.clone().setY(c.y + 2)); } /* (build 654) loot with the crystal */
 function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; S.blown = true; S.B.alive = false; if (quiet) beaconFold(S, 1); S.fieldU.uK.value = 0; for (const R of S.rk) R.edge.material = HVM.friend;
   for (const m of S.core) m.visible = false; for (const w of S.wires) w.material = HVM.friend; for (const H of S.hubs) conduitLight(H, HVM.friend); hiveSegs(S);
   S.col.max.y = S.c.y + 1.6; S.gem.visible = !S.M.taken; if (quiet) S.gem.position.set(0, 3.1, 0); }
@@ -463,9 +463,9 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R
   for (const h of hubs) h.kind = kind; /* its generators wear its colour */
   for (const h of hubs) if (h.p[1] < .3 && R() < .5 && hiveClear(h.p[0], 0, h.p[2], HBUR.n * CELL + .4, 3)) { h.buried = 1; h.turns = 1 + Math.floor(R() * 3); h.via = hiveBuriedVia(R, h.p, new THREE.Vector3(bx, 0, bz), h.turns); } /* (build 577) half the ground ones BURIED under a false floor */
   if (kind === 'flyer') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'flyerbase', beacon: [bx, 0, bz], hubs: [], chunk: 1 }); return; } /* (build 580) flyers come from a FLYER BASE in the air */
-  if (kind === 'golem') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'walker', face: Math.floor(R() * 4) * Math.PI / 2, beacon: [bx, 0, bz], hubs: [], chunk: 1 }); return; } /* (build 575) walkers come from a WALKER BASE: no generators */
+  if (kind === 'golem') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'walker', face: Math.floor(R() * 4) * Math.PI / 2, beacon: [bx, 0, bz], hubs: [], chunk: ch.cx + ',' + ch.cz }); return; } /* (build 575) walkers come from a WALKER BASE: no generators */
   const S = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, beacon: [bx, 0, bz], hubs, chunk: ch.cx + ',' + ch.cz }); ch.hive = S; }
-function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
+function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; if (S.cache) { scene.remove(S.cache); S.cache = null; } const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
   for (const H of S.hubs) { scene.remove(H.g); const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
   for (const b of [S.col, S.colBase, S.doorCol, ...(S.cols || [])]) { if (!b) continue; const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
   if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }
@@ -544,8 +544,8 @@ const _hY0 = new THREE.Vector3();
 function walkerLocal(S, p) { return _hY0.subVectors(p, S.c).applyAxisAngle(_hY, -S.face); }
 function walkerInDoor(q) { return Math.abs(q.x) < HWB.dw / 2 && q.y < HWB.dh && q.z > HWB.d / 2 - HWB.t - .05; }
 function walkerInside(q, m = 0) { const { w, d, h, t } = HWB; return Math.abs(q.x) < w / 2 - t + m && q.y > -m && q.y < h + m && q.z > -d / 2 + t - m && q.z < d / 2 - t + m; }
-function walkerHurt(S, dmg, p) { if (S.blown) return; const q = walkerLocal(S, p).clone();
-  if (walkerInside(q, .05) && S.door > .3) { // INSIDE the chamber through the open door: the core takes it
+function walkerHurt(S, dmg, p, blast) { if (S.blown) return; const q = walkerLocal(S, p).clone();
+  if (walkerInside(q, .05) && (S.door > .3 || blast)) { /* (build 654) a BLAST inside counts with the door shut too (a grenade the door closed on) */ // INSIDE the chamber through the open door: the core takes it
     S.coreFlash = .1; S.gemJolt = .18; for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.25, .45), rand(.3, .5), 8 + (k % 4), S.KV.rgb, { drag: 2.5 });
     sfxSet('imp_metal', .45, .8, 1); sfxSet('clang', .25, 1.2, 1.4); if (NET.coop && netCoopHive(S.B, dmg, p)) return; /* ONLINE CO-OP: the host's core (11_net) */
     S.coreHp -= dmg; if (S.coreHp <= 0 && S.B.alive) hubDie(S.B); return; }
@@ -554,10 +554,10 @@ function walkerHurt(S, dmg, p) { if (S.blown) return; const q = walkerLocal(S, p
   for (let k = 0; k < 5; k++) spark(p, n.clone().multiplyScalar(rand(3, 7)).add(new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(.15, .3), rand(.2, .35), k % 4, [2.6, 2.4, 2], { drag: 3 });
   if (!sfxSet('bh_rico', .45, .9, 1.15)) sfxSet('ping', .3, 1.3, 1.6); S.pingT = .1; }
 function walkerBlast(S, p, R) { if (S.blown) return; const q = walkerLocal(S, p).clone();
-  if (walkerInside(q, .2)) { walkerHurt(S, HWB.blast, S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.2)); return; } /* a grenade / rocket INSIDE: the core takes the blast */
+  if (walkerInside(q, .2)) { walkerHurt(S, HWB.blast, S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.2), true); return; } /* a grenade / rocket INSIDE: the core takes the blast */
   if (S.door > .3 && Math.hypot(q.x, q.y - 1, q.z - HWB.d / 2) < R + .6) { walkerHurt(S, HWB.blast / 2, S.coreG.getWorldPosition(new THREE.Vector3()).setY(S.c.y + 1.2)); return; } /* at the open doorway */
   sfxSet('bh_rico', .4, .7, .9); }
-function walkerTick(S, dt) { if (S.blown) { if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 5; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-2, 2), S.c.y + .4, S.c.z + rand(-2, 2), 1 + k); } return; }
+function walkerTick(S, dt) { if (S.blown) { hiveCacheTick(S, dt); if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 5; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-2, 2), S.c.y + .4, S.c.z + rand(-2, 2), 1 + k); } return; }
   const P = player, near = P.pos.distanceTo(S.c) < HIVE.wake && !P.down; S.wt -= dt; if (S.pingT > 0) S.pingT -= dt;
   if (S.wst === 'shut') { S.door = Math.max(0, S.door - dt / HWB.slide); if (S.wt <= 0 && near) { S.wst = 'tell'; S.wt = HWB.tell; sfxSet('whoosh', .35, .45, .55); flyBeep(S.c, 880, .12); } }
   else if (S.wst === 'tell') { const on = (S.wt * 8) % 1 < .5; for (const l of S.lamps) l.material = on ? HVK.wasp.neon : HVM.dead; if (on !== S.lampOn) { S.lampOn = on; if (on) flyBeep(S.c, 1150, .07); }
@@ -589,9 +589,10 @@ function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false;
   for (let q = 0; q < 28; q++) spawnDebris(mid.x, mid.y + rand(0, 2), mid.z, rand(-8, 8), rand(3, 10), rand(-8, 8), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10);
   for (let q = 0; q < 36; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : S.KV.rgb, { drag: 1.5, rise: -5 });
   flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9);
-  powerBurst(mid, HIVE.power.crystal); hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); walkerWreck(S, false); S.fireT = 5; }
+  powerBurst(mid, HIVE.power.crystal); hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); walkerWreck(S, false); S.fireT = 5;
+  setTimeout(() => { if (!S.M.loot && !S.cache && HIVE.live.includes(S)) hiveHeap(S, S.c.x, S.c.y, S.c.z); }, 900); } /* (build 654) the TREASURE, buried under a heap of blocks: after the after-blasts */
 function walkerWreck(S, quiet) { S.blown = true; S.B.alive = false; for (const w of S.walls) w.material = HVM.wreck; for (const m of S.neon) m.visible = false; for (const l of S.lamps) l.material = HVM.dead; S.coreG.visible = false;
-  if (quiet) { S.roof.visible = false; for (const m of S.doors) m.visible = false; } for (const b of [S.doorCol, S.cols[S.cols.length - 1], S.cols[S.cols.length - 2]]) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } hiveCoreBar(S); }
+  if (quiet) { S.roof.visible = false; for (const m of S.doors) m.visible = false; if (!S.M.loot) hiveHeap(S, S.c.x, S.c.y, S.c.z); } for (const b of [S.doorCol, S.cols[S.cols.length - 1], S.cols[S.cols.length - 2]]) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } hiveCoreBar(S); }
 
 // ================================================================ BURIED GENERATORS + ROUTED LINES (build 577; docs/HIVES.md step 3, his: "coloured lines show the
 // system... they run off, turn, turn again, elbow DOWN into the ground. You follow the lines... a FALSE FLOOR of blocks: jump above it, shoot the blocks
@@ -695,7 +696,7 @@ function fbCrash(S, top) { const f = S.fg.position, p = new THREE.Vector3(f.x, t
   for (let q = 0; q < 34; q++) spawnDebris(p.x, p.y + rand(0, 2), p.z, rand(-10, 10), rand(3, 11), rand(-10, 10), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .55), rand(3, 6), 10);
   for (let q = 0; q < 40; q++) spark(p, new THREE.Vector3(rand(-10, 10), rand(0, 10), rand(-10, 10)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : S.KV.rgb, { drag: 1.5, rise: -5 });
   flash.color.setHex(0xff8030); flash.position.copy(p); flash.intensity = 140; shake = Math.max(shake, 1.2); haptic(80); sfxSet('crash', .8, .7, .8);
-  powerBurst(p, HIVE.power.hub * 2); hiveToast('FLYER BASE DOWN', 'NO MORE FLYERS'); S.M.open = true; S.B.alive = false; fbWreck(S, top, false); }
+  powerBurst(p, HIVE.power.hub * 2); hiveLootBurst(p.clone().setY(p.y + 1)); hiveToast('FLYER BASE DOWN', 'NO MORE FLYERS'); S.M.open = true; S.B.alive = false; fbWreck(S, top, false); }
 function fbWreck(S, top, quiet) { const c = S.c; S.blown = true; S.B.alive = false; if (top == null) top = Math.max(groundUnder(c.x, c.z, 60), hiveTop(c.x, c.z));
   if (quiet) { S.fg.position.set(c.x, top + .9, c.z); S.fg.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, .4).normalize(), .5); } else S.fg.position.y = top + .9;
   for (const m of S.hull) m.material = HVM.wreck; for (const n of S.neon) n.visible = false; for (const T of S.thr) { T.plume.visible = T.ring.visible = false; for (const m of T.parts) m.material = HVM.wreck; } for (const h of S.iris) h.visible = false;
@@ -765,3 +766,23 @@ function waspYellow(m) { if (!m || m.userData.waspY) return; m.userData.waspY = 
 
 // (build 653) the flyer base's hull is SOLID to grenades / rockets (05 solidAt): they bounce off it or stick to it -- its open top lets them fall in
 function hiveSolid(p) { for (const S of HIVE.live) if (S.style === 'flyerbase' && S.awake && !S.blown && !S.falling && Math.abs(p.x - S.fg.position.x) < 3.5 && Math.abs(p.z - S.fg.position.z) < 3.5 && S.beaconAt(p, 0) === S.B) return true; return false; }
+// ================================================================ LOOT IN THE BASES (build 654; his: "pretty much every base should have some kind of loot in it... the
+// crawler base: after it blows up there's a hole; the loot is NOT revealed straight away -- the ground under it is the breakable blocks you can shoot / smash,
+// and the treasure is underneath"). The ground can't be dug, so the WALKER BASE leaves a HEAP of the game's own breakable blocks in its wreck (HLOOT) with a
+// TREASURE CACHE (the loot crate, a glow halo) buried in its hollow middle: shoot / smash / blast in, walk into it = a burst of loot rolls from the tank table
+// (volts, ammo, power-ups, orbs, sometimes a gun) + power, TREASURE. The pipe base and the flyer base pop loot with their crystal. Taken = remembered.
+const HLOOT = { n: 3, h: 4, rolls: 5, base: 3 };
+function hiveHeap(S, x, y, z) { const ci = Math.floor(x / CELL), ck = Math.floor(z / CELL), j0 = Math.round(y / CELL), sid = nextSid++, keys = [];
+  for (let a = -HLOOT.n; a <= HLOOT.n; a++) for (let b = -HLOOT.n; b <= HLOOT.n; b++) for (let j = 0; j < HLOOT.h; j++) {
+    if (Math.abs(a) <= 1 && Math.abs(b) <= 1 && j < HLOOT.h - 1) continue; /* the hollow the cache sits in */
+    if (j === HLOOT.h - 1 && (Math.abs(a) === HLOOT.n || Math.abs(b) === HLOOT.n) && Math.random() < .5) continue; /* a ragged top: rubble */
+    const fam = j === HLOOT.h - 1 ? 'pj5' : pickOf(Math.random, ['pj0', 'pj6', 'pj0']); addCell(ci + a, j0 + j, ck + b, FAMCOL[fam] ?? 0x56525e, sid, fam); const K = key(ci + a, j0 + j, ck + b), c = cells.get(K); if (c) { c.anchored = true; keys.push(K); } }
+  cellsDirty(); if (S.D.chunk && S.D.chunk !== 1) { const ch = chunks.get(S.D.chunk); if (ch) { ch.keys.push(...keys); ch.sids.push(sid); } }
+  const g = lootCrate((ci + .5) * CELL, j0 * CELL, (ck + .5) * CELL); g.scale.setScalar(1.15); const halo = new THREE.Mesh(HVG.buildRing, HVK.wasp.neon); halo.position.y = .2; halo.scale.setScalar(1.3); g.add(halo);
+  S.cache = g; S.cacheP = g.position.clone(); }
+function hiveCacheTick(S, dt) { const g = S.cache; if (!g || S.M.loot) return; g.rotation.y += dt * .8; g.children[g.children.length - 1].rotation.z += dt * 2;
+  if (Math.random() < .2) spark(S.cacheP.clone().add(new THREE.Vector3(rand(-.4, .4), rand(.2, .9), rand(-.4, .4))), new THREE.Vector3(0, rand(.4, 1), 0), rand(.5, .9), rand(.15, .3), 4 + Math.floor(rand(0, 4)), [2.6, 2.1, .4], { drag: .5, tw: 20 });
+  if (player.pos.distanceTo(_hv.copy(S.cacheP).setY(S.cacheP.y - .2)) < 1.7) { S.M.loot = true; scene.remove(g); S.cache = null; const p = S.cacheP.clone().setY(S.cacheP.y + .6);
+    for (let q = 0; q < HLOOT.rolls; q++) setTimeout(() => lootRoll(p, 'tank'), q * 120); powerBurst(p, 25); hiveToast('TREASURE', 'BASE LOOTED'); if (!sfxSet('powerup', .8, 1.05, 1.15)) sfxPickup(); shake = Math.max(shake, .15);
+    for (let q = 0; q < 26; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.5, .9), rand(.3, .6), 8 + Math.floor(rand(0, 4)), [2.6, 2.1, .4], { drag: 2, rise: -6 }); } }
+function hiveLootBurst(p, n = HLOOT.base) { for (let q = 0; q < n; q++) setTimeout(() => lootRoll(p.clone(), 'tank'), 300 + q * 140); }
