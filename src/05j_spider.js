@@ -250,7 +250,7 @@ function spiderJetFx(G, dt, off, ignite) { const S = G.spider, sc = SPIDER.scale
   S.jetSnd = (S.jetSnd || 0) - dt; if (S.jetSnd <= 0 && near > 0) { S.jetSnd = rand(.28, .4); sfxPick('fj_pfft', .16 * near, .9, 1.15, .05); } }
 // (759, debug: JAX.hive.roll(i) -- start spider i rolling / read its ball centre's height over its surface point + its spin)
 function spiderRollDbg(i, go) { const G = golems.filter(g => g.alive && g.spider)[i]; if (!G) return null; const S = G.spider;
-  if (go) { S.ball = { ph: 'roll', t: 0, roll: 99 }; S.curl = 1; S.air = false; return true; }
+  if (go && go !== 'dbg') { S.ball = { ph: 'roll', t: 0, roll: 99 }; S.curl = 1; S.air = false; return true; }
   const BC = spiderBallC(G); G.m.updateMatrixWorld(true); const w = S.root.localToWorld(BC.c.clone());
   let lo = 1e9; S.root.traverse(o => { if (/tip|claw/.test(o.name) && o.parent.visible !== false) lo = Math.min(lo, o.getWorldPosition(_spBT).y); }); const bw = G.body.getWorldPosition(_spBT).y;
   if (go === 'dbg') { const inv = new THREE.Matrix4().copy(S.root.matrixWorld).invert(), bb = new THREE.Box3(); G.body.updateMatrixWorld(true); G.body.traverse(o => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
