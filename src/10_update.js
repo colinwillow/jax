@@ -616,9 +616,13 @@ function warmAll() {
    play scene and the stage (KHR_parallel_shader_compile where the GPU has it: the compiles run off the main thread), then warmAll's real renders
    (post chain, shadow-depth programs, the debris / rain / rocket / grenade pools), then ~1.2 s of play under the cover (enemies + pickups that spawn
    at the start compile there) and one more patch + warm pass. Then it fades. PLOAD logs the program count at the fade and 20 s later. */
-const PLOAD = { on: false };
+const PLOAD = { on: false, art: './images/ui/loading_play.webp', artWide: './images/ui/loading_play_wide.webp' };
 function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const el = document.createElement('div'); el.id = 'load'; el.innerHTML = '<div id="lbuild">BUILD ' + BUILD + '</div><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg">ENTERING THE CITY</div></div>';
+  /* (his, 702: the health / power / volts bars showed ON TOP of it) above EVERY gameplay HUD element until it fades; and its OWN art (his: "we'll need to
+     make a different one"): PLOAD.art / PLOAD.artWide -- drop his images there; until they exist the boot art shows through underneath as the fallback */
+  { const wide = matchMedia('(min-aspect-ratio: 1/1)').matches, art = wide ? PLOAD.artWide : PLOAD.art, boot = wide ? './images/ui/loading_cyanide_wide.webp' : './images/ui/loading_cyanide.webp', pos = wide ? '45% 40%' : '50% 30%';
+    Object.assign(el.style, { zIndex: '2147483000', background: `url(${art}) ${pos} / cover no-repeat, url(${boot}) ${pos} / cover no-repeat, #0f0d19` }); }
   document.body.appendChild(el); const fill = el.querySelector('#lfill'); let p = 0, want = .15; const setP = v => { want = Math.max(want, v); };
   const iv = setInterval(() => { p += (Math.min(want, .97) - p) * .15; fill.style.width = (p * 58.2).toFixed(2) + '%'; }, 50);
   const t0 = performance.now(), p0 = renderer.info.programs.length, frame = () => new Promise(r => requestAnimationFrame(() => r())), wait = ms => new Promise(r => setTimeout(r, ms));
