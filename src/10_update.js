@@ -103,8 +103,8 @@ function update(dt) {
   if (input.jump) P.jumpBuf = MV.buffer;
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
-    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { if (P.slideT > 0) { P.slideT = 0; P.slideJump = true; } /* (his: "press JUMP before the slide's over ... she's STUCK in a STANDING pose in the air"): the slide ENDS here, its speed carried into the jump */ P.jumpBuf = 0; P.vel.y = JUMPV * AIRHANG.jc; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k * AIRHANG.jc; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; CAMAUTO.jumped = true; P.bootKick = .28; P.hlN = 0; P.bjSpent = false; P.bht = 0; P.bjT = 0; P.hoverB = HOVER.budget; /* (build 630) the double jump hands the jet feet a fresh puff */ if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
+    if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { if (P.slideT > 0) { P.slideT = 0; P.slideJump = true; } /* (his: "press JUMP before the slide's over ... she's STUCK in a STANDING pose in the air"): the slide ENDS here, its speed carried into the jump */ P.jumpBuf = 0; P.vel.y = JUMPV * AIRHANG.jc; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); sfxVoiceJump(); /* (build 648) now and then the hero's light effort (06) */ } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k * AIRHANG.jc; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; sfxVoiceJump(); /* (build 648) */ CAMAUTO.jumped = true; P.bootKick = .28; P.hlN = 0; P.bjSpent = false; P.bht = 0; P.bjT = 0; P.hoverB = HOVER.budget; /* (build 630) the double jump hands the jet feet a fresh puff */ if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -969,3 +969,10 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'MELEE VOICE: ' + (MVSND.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MVSND.on = !MVSND.on; try { localStorage.setItem('jax.mvsnd', MVSND.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('AUDIO', b); }
+
+// VOICE (perf panel > AUDIO, build 648): whose voice the hero uses -- AUTO (per hero: CYANIDE / PEACHES / YELLOW / MALE / ROBOT chirps, 06 heroVoice) or forced
+// to one profile to audition it, or OFF (no voice lines at all). Each tap plays a sample kiai in the voice it lands on. (jax.voice)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'VOICE: ' + VOICE.force.toUpperCase() + (VOICE.force === 'auto' ? ' (' + heroVoice().toUpperCase() + ')' : ''); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VOICE.force = VOICE.modes[(VOICE.modes.indexOf(VOICE.force) + 1) % VOICE.modes.length];
+    try { localStorage.setItem('jax.voice', VOICE.force); } catch (er) {} lbl(); audio(); voicePlay('kiai', .5); });
+  perfRow('AUDIO', b); setInterval(() => { if (VOICE.force === 'auto') lbl(); }, 2000); }

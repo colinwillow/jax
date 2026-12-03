@@ -195,3 +195,23 @@ Source: Cici Fyre's "RPG Voice Starter Pack" (three female voices), https://open
 - its attack1-3 shouts (pitched 0.94) are the kiai
 - its jump1-3 efforts (pitched 0.97) are the light ones
 Trimmed, highpassed, levelled.
+
+## Per-hero voices (build 648): `pv_*`, `yv_*`, `xv_*` + ROBOTHEAD's live chirps
+Every voice line goes through `voicePlay(slot)` (06): hurt light / heavy, K.O., melee kiai / finisher / light effort, and a light effort on ~30% of jumps. It plays the CURRENT HERO's profile.
+
+The profile comes from, in order:
+1. the perf panel VOICE override
+2. the hero def's `voice` field
+3. `VOICE_OF[charId]`
+4. 'cyanide'
+
+| profile | heroes | source |
+|---|---|---|
+| cyanide | CYANIDE (+ SUIT, 03) | hurt / K.O.: AuraVoice's female hurt grunts; kiai / efforts: Cici Fyre's RPG Voice Starter Pack, TYPE 2 (mv_*) |
+| peaches | PEACHES | the same RPG pack, TYPE 1 (the cutesy voice): attack1-3 = kiai, jump1-3 = efforts, damaged1-3 = hurts (heavy: pitched down + a thud), K.O. = damaged2 lowered + a body fall (pv_*) |
+| yellow | YELLOW (and GILLIE, hidden) | the same pack, TYPE 3 (the mature / tomboyish voice), the same layout (yv_*) |
+| male | JAX (hidden), any future man | "Voice clip pack: male adventurer (RPG)", https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg (**CC0**): attack0-4 = kiai, attackbig0-2 = finisher shouts, jump0-1 + attack5 = efforts, hurt3/6/8/9 = light, hurt0/1/2 = heavy, death1 = K.O. (xv_*) |
+| robot | ROBOTHEAD | no human voice: robotVoice builds pentatonic chirps live. Kiai = a quick 3-note arpeggio up; finisher = 4 up + a slide; effort / jump = a rising bloop; light hurt = 'bip-boop' down; heavy hurt = a tumble down into a short buzz; K.O. = a power-down sweep + three Morse dits |
+
+Each heroine is a different performer. The RPG Voice Starter Pack is https://opengameart.org/content/female-rpg-voice-starter-pack (**CC0**).
+Perf panel > AUDIO > VOICE: AUTO / CYANIDE / PEACHES / YELLOW / MALE / ROBOT / OFF. Each tap plays a sample kiai.

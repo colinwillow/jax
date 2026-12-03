@@ -229,6 +229,28 @@ SETS.update({
   'mv_kiai': [[T(RV + 'attack%d.wav' % n, 0, .94, 0, 'highpass=f=110')] for n in (1, 2, 3)],
   'mv_light': [[T(RV + 'jump%d.wav' % n, 0, .97, 0, 'highpass=f=110')] for n in (1, 2, 3)],
 })
+# (build 648, his: "ROBOTHEAD plays the girls' voice clips, which makes no sense... every girl gets her OWN voice... male heroes need a male set") PER-HERO VOICES.
+# Run with SRC = dl4. Each heroine is a DIFFERENT performer: Cici Fyre's CC0 RPG Voice Starter Pack has three -- TYPE 2 is CYANIDE's kiai (mv_*, above; her hurt
+# grunts are AuraVoice), TYPE 1 (the cutesy voice) is PEACHES (pv_*), TYPE 3 (the mature / tomboyish voice) is YELLOW (yv_*). The MALE set (xv_*) is the CC0
+# "Voice clip pack: male adventurer (RPG)" (dl5). ROBOTHEAD has no recorded voice: his chirps are built live in 06 (robotVoice).
+MA = '../dl5/x_madv/RPG Male Adventurer/'
+def fem(t, pre):
+    D = 'x_rpgv/RPG Voice Starter Pack/Type %d/' % t; HP = 'highpass=f=110'
+    return {pre + '_kiai': [[T(D + 'attack%d.wav' % n, 0, 1.0, 0, HP)] for n in (1, 2, 3)],
+            pre + '_light': [[T(D + 'jump%d.wav' % n, 0, 1.0, 0, HP)] for n in (1, 2, 3)],
+            pre + '_hurtl': [[T(D + 'damaged%d.wav' % n, 0, 1.03, 0, HP)] for n in (1, 2, 3)],
+            pre + '_hurth': [[T(D + 'damaged%d.wav' % n, 0, .94, 0, HP), T('../dl/thud3.wav', -10, .9, 0, LOW)] for n in (1, 2, 3)],
+            pre + '_down': [[T(D + 'damaged2.wav', 0, .84, 0, HP), T('../dl/crush.wav', -6, .7, 380, LOW), T('../dl/x_sfx_breaking_and_falling/bfh1_hit_07.ogg', -8, .8, 420, LOW)]]}
+SETS.update(fem(1, 'pv')); SETS.update(fem(3, 'yv'))
+SETS.update({
+  'xv_kiai': [[T(MA + 'attack%d.wav' % n, 0, 1.0, 0, 'highpass=f=80')] for n in (0, 1, 2, 3, 4)],
+  'xv_big': [[T(MA + 'attackbig%d.wav' % n, 0, 1.0, 0, 'highpass=f=80', 0, .8)] for n in (0, 1, 2)],
+  'xv_light': [[T(MA + f, 0, 1.0, 0, 'highpass=f=80')] for f in ('jump0.wav', 'jump1.wav', 'attack5.wav')],
+  'xv_hurtl': [[T(MA + 'hurt%d.wav' % n, 0, 1.0, 0, 'highpass=f=80')] for n in (3, 6, 8, 9)],
+  'xv_hurth': [[T(MA + 'hurt%d.wav' % n, 0, 1.0, 0, 'highpass=f=80', 0, .9), T('../dl/thud3.wav', -10, .85, 0, LOW)] for n in (0, 2, 1)],
+  'xv_down': [[T(MA + 'death1.wav', 0, 1.0, 0, 'highpass=f=80'), T('../dl/crush.wav', -6, .7, 900, LOW)]],
+})
+VMAXLEN = ({k: v for p in ('pv', 'yv', 'xv') for k, v in ((p + '_kiai', .6), (p + '_light', .45), (p + '_hurtl', .55), (p + '_hurth', .75), (p + '_down', 1.9))}); VMAXLEN['xv_big'] = .85
 # the HEARTBEAT (low HP) is the CC0 "heartbeat sounds" slow loop as it is (already seamless): levelled + encoded by hand --
 #   ffmpeg -i dl4/heartbeat_slow_0.wav -af loudnorm=I=-18:TP=-1.5 -ac 1 -ar 44100 -b:a 96k audio/loop_heart.mp3
 # (build 524, his: "this little tink-ting noise when the blocks are falling out of the sky -- I don't like the metal") BUILD-IN: a block settling into place
@@ -245,6 +267,7 @@ SETS.update({
 # the LOOPS (jetpack roar, sword hum): a steady stretch of a long source, its tail crossfaded into its head so it repeats without a seam
 LOOPS = { 'loop_jet': ('rocket_l.mp3', 2.0, 2.4, 'highpass=f=60'), 'loop_hum': ('drone55.wav', 30.0, 2.4, 'lowpass=f=1400') }
 MAXLEN = {'mv_kiai': .5, 'mv_light': .4, 'fj_pfft': .25, 'build_in': .35, 'hurt_light': .9, 'hurt_heavy': 1.1, 'hurt_down': 1.7, 'ready_go': 1.7, 'hm_tick': .12, 'hm_body': .3, 'hm_kill': .55, 'cv': .45, 'cv_big': 1.3, 'cv_tally': 1.2, 'rl_pistol': 1.7, 'rl_rifle': 1.7, 'rl_auto': 1.7, 'rl_heavy': 1.8, 'eq_pistol': .6, 'eq_rifle': .75, 'eq_heavy': 1.0, 'am': .45, 'vt': .55, 'crate_open': .8, 'bh_stone': .55, 'bh_metal': .45, 'bh_rico': .6, 'bh_wood': .45, 'bh_dirt': .5, 'beep': .22, 'jingle': 1.3, 'sw_break_stone': 1.9, 'sw_break_metal': 1.9, 'xboom': 2.4, 'launch': 1.2, 'swing': .45, 'throw': .3}
+MAXLEN.update(VMAXLEN)  # (build 648) the per-hero voices' lengths
 
 def run(a): return subprocess.run(a, capture_output=True, text=not any(x == 'f32le' for x in a) or a[-1] != '-')
 def build(name, layers, out):
