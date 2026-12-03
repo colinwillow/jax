@@ -170,3 +170,43 @@ function airArcRelease() { AIRG.uRel = airArcHeld() ? AIRG.u : 0; if (AIRG.uRel 
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { AIRG, airArcHeld }); }, 0);
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { gbTest: { open(ky) { gb = { id: -7, t0: performance.now() - 1000, cx: 0, cy: 0, kx: 0, ky, stick: false, out: false }; gbOpen(); }, set(ky) { if (gb) gb.ky = ky; },
   end() { gbEnd({ pointerId: -7, type: 'pointerup', preventDefault() {}, stopPropagation() {} }); } } }); }, 0); /* debug: the touch grenade button */
+// ---------------------------------------------------------------- WALL LAUNCH SMASH (his: "when you're running up a wall and you do the swipe-up that launches you, you flip
+// and land on top -- sometimes there's a LIP. Make the swipe-up like the melee smashes: if there's something blocking your vertical travel, you'll actually break
+// through it"). The lip pop (07b wrPop) calls wlsStart; while she RISES (P.wrVault, vel up) each frame a cylinder WLS.r m round her, from her chest to just over her
+// head (a little ahead of her climb), is carved like the melee's blade: debris, the collapse of what hangs on it, the stone / metal impact, a shake. Only what is IN
+// THE WAY: blocks above the roof's surface (a parapet, a cornice), or blocks below it that stick out over her (an overhang, on her side of the face) -- never the
+// roof slab she lands on, never the wall she ran up. The launch gets an upward slash (the smash swipe sheet, turned up) and the hit flare where it breaks.
+// Perf PLAYER & MOVES: WALL LAUNCH SMASH ON / OFF (jax.wlSmash).
+const WLS = { on: true, r: 1, cap: 28, act: null };
+try { if (localStorage.getItem('jax.wlSmash') === '0') WLS.on = false; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'WALL LAUNCH SMASH: ' + (WLS.on ? 'ON' : 'OFF'); }; draw();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WLS.on = !WLS.on; try { localStorage.setItem('jax.wlSmash', WLS.on ? '1' : '0'); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b); }, 0);
+function wlsStart(P, L) { if (!WLS.on) return; WLS.act = { t: 0, top: L.top, nx: L.nx, nz: L.nz, x: P.pos.x, z: P.pos.z, n: 0, hit: false };
+  const up = gravDir(new THREE.Vector3(0, 1, 0)); smashSheet(smSwipe(), P.pos.clone().addScaledVector(up, 1.6), { dir: up, mode: 'bill', size: 2.2, fps: 34 }); /* the upward slash */ }
+function wlsTick(dt) { const A = WLS.act, P = player; if (!A) return; A.t += dt;
+  if (!WLS.on || !P.wrVault || A.t > 1.2 || P.vel.y <= 0 || P.grounded || GF.kind !== 'flat') { WLS.act = null; return; }
+  const y0 = P.pos.y + .9, y1 = P.pos.y + HEIGHT + .35 + Math.max(0, P.vel.y) * .06, R = WLS.r, fx = -A.nx, fz = -A.nz; /* fx, fz: into the wall */
+  const touched = new Set(), at = new THREE.Vector3(); let cut = 0, metal = 0;
+  for (let jj = Math.floor(y0 / CELL); jj <= Math.floor(y1 / CELL); jj++) for (let ii = Math.floor((P.pos.x - R) / CELL); ii <= Math.floor((P.pos.x + R) / CELL); ii++) for (let kk = Math.floor((P.pos.z - R) / CELL); kk <= Math.floor((P.pos.z + R) / CELL); kk++) {
+    if (cut >= WLS.cap) break; const cl = cells.get(key(ii, jj, kk)); if (!cl) continue;
+    const x = (ii + .5) * CELL, y = (jj + .5) * CELL, z = (kk + .5) * CELL; if (Math.hypot(x - P.pos.x, z - P.pos.z) > R + CELL * .3) continue;
+    const s = (x - P.pos.x) * fx + (z - P.pos.z) * fz; /* how far into the wall the cell sits from her */
+    if (!(y > A.top + .02 || s < HALF - CELL * .3)) continue; /* the roof slab + the wall itself stay: only a parapet / cornice above the top, or an overhang over her */
+    touched.add(cl.sid); if (cellSurf(cl) === 'metal') metal++;
+    spawnDebris(x, y, z, (x - P.pos.x) * rand(3, 6) + rand(-1.5, 1.5), rand(4, 8), (z - P.pos.z) * rand(3, 6) + rand(-1.5, 1.5), cl.color, CELL * rand(.3, .55), rand(2, 4), 6, cl.fam); removeCell(cl); cut++; at.set(x, y, z); }
+  if (cut < WLS.cap) { const vn = voxMelee(new THREE.Vector3(P.pos.x, P.pos.y + HEIGHT + .2, P.pos.z), R * .8, null, 8); if (vn) { cut += vn; at.set(P.pos.x, P.pos.y + HEIGHT + .2, P.pos.z); } }
+  if (window.WLOGON) (window.WLOG = window.WLOG || []).push([+A.t.toFixed(3), +P.pos.y.toFixed(2), +y0.toFixed(2), +y1.toFixed(2), cut]);
+  if (!cut) return; if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
+  A.n += cut; shake = Math.max(shake, A.hit ? .18 : .3); haptic(A.hit ? 12 : 26); sfxImpact(metal * 2 > cut ? 'metal' : 'stone', !A.hit || cut >= 4, 1);
+  if (!A.hit) { A.hit = true; smashSheet(smHit(), at.clone(), { size: SMSHEET[smHit()].size * .9 }); HST.t = Math.max(HST.t, .05); } }
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { WLS }); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.wlsTest = { build() { const P = player, i0 = Math.floor(P.pos.x / CELL), k0 = Math.floor(P.pos.z / CELL), sid = nextSid++, S = { wall: [], over: [], para: [] };
+    P.pos.x = (i0 + .5) * CELL; P.pos.z = (k0 + 1) * CELL - HALF - .03; P.pos.y = 0; P.vel.set(0, 0, 0); P.yaw = 0; /* flush at the face, as on a wall run */
+    for (let i = i0 - 3; i <= i0 + 3; i++) { for (let k = k0 + 1; k <= k0 + 6; k++) for (let j = 0; j < 8; j++) { addCell(i, j, k, 0x8a7a9a, sid); S.wall.push([i, j, k]); }
+      for (const j of [6, 7]) { addCell(i, j, k0, 0x7a6a8a, sid); S.over.push([i, j, k0]); }
+      for (const j of [8, 9]) for (const k of [k0 + 1, k0 + 2]) { addCell(i, j, k, 0x9a6a6a, sid); S.para.push([i, j, k]); } }
+    cellsDirty(); this.S = S; this.i0 = i0; this.k0 = k0; return { top: 8 * CELL, cells: S.wall.length + S.over.length + S.para.length }; },
+  launch() { const P = player; P.grounded = false; P.vel.set(0, 0, 0); return wrPop(P, { nx: 0, nz: -1, t: WR.time, top: 8 * CELL }, false); },
+  gone() { const P = player, i0 = Math.floor(P.pos.x / CELL); const g = a => a.filter(([i, j, k]) => !cells.has(key(i, j, k))).map(([i, j, k]) => [i - this.i0, j, k - this.k0].join(',')).join(' '); return { wall: g(this.S.wall), over: g(this.S.over), para: g(this.S.para) }; },
+  count() { const c = a => a.filter(([i, j, k]) => cells.has(key(i, j, k))).length; return { wall: c(this.S.wall) + '/' + this.S.wall.length, overhang: c(this.S.over) + '/' + this.S.over.length, parapet: c(this.S.para) + '/' + this.S.para.length }; } }; }, 0);

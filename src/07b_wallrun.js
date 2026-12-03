@@ -289,7 +289,7 @@ function wrPop(P, L, tap = false) { sfxMeleeVoice('light'); /* (build 564) the l
       const ry = Math.max(0, R.y - P.pos.y) + WR.lipClear; P.vel.y = Math.max(P.vel.y, Math.sqrt(2 * g * ry) * (tap ? 1 : 1.1)); /* (657) clears the ROOF's real height */
       wvRing(true, P.pos.x + fx * (HALF + R.d), R.y, P.pos.z + fz * (HALF + R.d)); } else WVST.last = 'no walkable roof: old pop'; }
   P.jumps = 2; P.jumpT = 9; P.air = Math.max(P.air, .1); CAMAUTO.jumped = true; P.bootKick = .3;
-  flipStart(new THREE.Vector3(fx, 0, fz)); /* the FRONT FLIP */ return true; }
+  flipStart(new THREE.Vector3(fx, 0, fz)); /* the FRONT FLIP */ if (typeof wlsStart === 'function') wlsStart(P, L); /* (09c) WALL LAUNCH SMASH: what blocks the climb breaks */ return true; }
 // ---------------------------------------------------------------- THE WALL-RUN CAMERA (build 280, his: "even if you go over the lip the camera still POPS around and
 // doesn't ease"). The game's follow is an exponential damp on a target that can JUMP: the wall run's sudden velocities swing the lead, the right
 // flick UP (the lip pop) is an AIM in ORBIT controls so the lead flips to the aim for a frame, the over-the-shoulder view rides her feet rigidly
