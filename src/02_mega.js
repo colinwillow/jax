@@ -239,19 +239,25 @@ function layStreets(ch, T) {
   for (const m of S) { if (m.userData.mat0) { m.material.dispose(); m.material = m.userData.mat0; m.userData.mat0 = null; } } L.on = false; return true; }
 const appearing = [];
 const hash01 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
+const _apM = new Set();
 function appearStep(ch, dt) {
   ch.appear += dt; const T = ch.appear; let done = true;
   const fallOf = (d, fall = .55, h = 14) => { const u = clamp((T - d) / fall, 0, 1); if (u < 1) done = false; return { u, off: h * (1 - u) * (1 - u) }; };
-  for (const K of ch.keys) {
-    const c = cells.get(K); if (!c) continue;
-    const r1 = hash01(K % 100003), r2 = hash01((K % 99991) + 7.3), r3 = hash01((K % 99989) + 19.1), rs = hash01(c.sid * 3.7 + .5);
-    const delay = APPEAR.street + rs * APPEAR.perStruct + c.j * APPEAR.perCourse + r1 * APPEAR.jitter;   /* (build 489) after the streets start laying */
+  /* (optimization pass) the per-frame loop ran over ALL ~4-5k blocks of every building-in chunk until the last one landed (1.7 ms a frame headless, with
+     6 chunks building in). Now each block's start time is worked out once (ch.apK); a block still WAITING keeps the pose it was given at the start (written
+     once), a LANDED one is written once more at rest and leaves the list -- only the falling ones cost anything. */
+  const AK = ch.apK || (ch.apK = ch.keys.map(K => { const c = cells.get(K); return { K, c, i: -2, m: null, d: c ? APPEAR.street + hash01(c.sid * 3.7 + .5) * APPEAR.perStruct + c.j * APPEAR.perCourse + hash01(K % 100003) * APPEAR.jitter : 0, w: 0 }; }));
+  for (let ai = AK.length - 1; ai >= 0; ai--) { const A = AK[ai], K = A.K, delay = A.d;
+    if (T < delay && A.w && A.c.idx === A.i && A.c.m === A.m) { done = false; continue; }   /* waiting, its start pose already written (in the same slot) */
+    const c = cells.get(K); if (!c) { AK[ai] = AK[AK.length - 1]; AK.pop(); continue; }
+    const r1 = hash01(K % 100003), r2 = hash01((K % 99991) + 7.3), r3 = hash01((K % 99989) + 19.1);
     const fall = APPEAR.fMin + r2 * (APPEAR.fMax - APPEAR.fMin), h = APPEAR.hMin + r3 * (APPEAR.hMax - APPEAR.hMin);
     const { u, off } = fallOf(delay, fall, h);
     const sp = (1 - u) * APPEAR.spin * (r1 - .5), sc = .3 + .7 * u;
     _q.setFromEuler(_e.set(sp, sp * (r2 - .5) * 2, sp * (r3 - .5) * 2));
     _m.compose(_v.set((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL), _q, _s.set(sc, sc, sc));
-    if (c.idx >= 0) c.m.setMatrixAt(c.idx, _m);
+    if (c.idx >= 0) { c.m.setMatrixAt(c.idx, _m); _apM.add(c.m); } A.w = 1; A.c = c; A.i = c.idx; A.m = c.m;
+    if (u >= 1) { AK[ai] = AK[AK.length - 1]; AK.pop(); }
   }
   const tProps = APPEAR.props;
   ch.statics.forEach((b, i) => { if (b.y0 === undefined) b.y0 = b.m.position.y; b.m.position.y = b.y0 + fallOf(tProps + hash01(i + 3.1) * 1.2, .5 + hash01(i + 9.7) * .5, 12 + hash01(i) * 10).off; });
@@ -259,7 +265,9 @@ function appearStep(ch, dt) {
   for (const J of ch.pickups) { J.m.visible = fallOf(tProps + 1.6).u >= 1 && J.taken < 0; }
   for (const m of ch.decor) if (!m.userData.street) m.scale.setScalar(Math.max(.001, clamp(T / .6, 0, 1)));
   if (!layStreets(ch, T)) done = false;
-  cellsDirty();
+  /* (optimization pass) only the shards this chunk's blocks sit in re-upload their matrices -- cellsDirty() here re-sent EVERY shard's matrices AND
+     colours to the GPU every frame a chunk was building in (all the time while running through the city) */
+  for (const M of _apM) M.instanceMatrix.needsUpdate = true; _apM.clear();
   return done;
 }
 function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) { const ch = appearing[i], done = appearStep(ch, dt); if (done || !chunks.has(ch.cx + ',' + ch.cz)) { if (done) { cullKeys(ch.keys); cellsDirty(); } appearing.splice(i, 1); } } }
