@@ -1076,8 +1076,14 @@ function xhDown(P) { const up = gravUp(P.pos, _xhu), from = _xhd.copy(P.pos).add
 // grenade's PREDICTED landing point -- its real flight (the drop's velocity, NADE_G, solidAt) to the first solid / enemy; the touch button's drag or the
 // right stick moves it up to AIRNADE.R m around below her; RELEASE = it drops on that arc (gbDrop's own velocity + the sideways speed that lands it
 // there). AIR GRENADE: DROP / THROW (the old aimed throw) on PLAYER & MOVES. Grenade physics untouched.
-const AIRNADE = { mode: 'DROP', hold: .18, R: 3.2, on: false, btn: null, t0: 0, sx: 0, sy: 0, off: new THREE.Vector2(), land: new THREE.Vector3(), dv: new THREE.Vector3(), ok: false, ring: null };
-try { if (localStorage.getItem('jax.airnade') === 'THROW') AIRNADE.mode = 'THROW'; } catch (e) {}
+const AIRNADE = { hov: true, mode: 'DROP', hold: .18, R: 3.2, on: false, btn: null, t0: 0, sx: 0, sy: 0, off: new THREE.Vector2(), land: new THREE.Vector3(), dv: new THREE.Vector3(), ok: false, ring: null };
+try { if (localStorage.getItem('jax.airnade') === 'THROW') AIRNADE.mode = 'THROW'; if (localStorage.getItem('jax.airbombhov') === '0') AIRNADE.hov = false; } catch (e) {}
+// (build 7XX, his: "if you're in the air and press and HOLD the bomb button, she should use her jet feet the same way as when she's shooting, so we can actually
+// place the bomb") while the DROP AIM is on she rides her JET FEET exactly as when shooting: no jetpack fuel = the SHOOTING HANG (10's want: gravity eased
+// out, a slow sink, the boots' flames + hiss); with jetpack fuel = the jet-shoot HOVER (10 jetHov: fall eased to 0, none burnt); the stick still drifts her until release / landing; a tap never reaches the aim, so no
+// hover. AIR BOMB HOVER: ON / OFF on PLAYER & MOVES.
+function airNadeHang() { const P = player; return AIRNADE.hov && AIRNADE.on && !P.grounded && !P.kd && P.rollT <= 0; } /* no jetpack: the SHOOTING HANG on her jet feet (10's want: gravity eased out, a slow sink, the boots) */
+function airNadeHov() { return airNadeHang() && JET.fuel > 0; } /* with jetpack fuel: the jet-shoot HOVER (fall stopped, none burnt) */
 function airNadeOK() { return AIRNADE.mode === 'DROP' && !player.grounded && GF.kind === 'flat' && !selecting && !!model && !player.kd; }
 function airNadeDown(btn) { AIRNADE.btn = btn; AIRNADE.t0 = performance.now(); }                       /* pad / key: pressed in the air */
 function airNadeUp() { const A = AIRNADE; A.btn = null; if (A.on) airNadeRelease(); else gbDrop(); }  /* released: aimed, or a tap */
@@ -1168,6 +1174,7 @@ function xsDraw(dt, k) { if (!XS.els) { const box = document.createElement('div'
 setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
   mk(() => 'AIM SNAP: ' + (XS.on ? 'ON' : 'OFF'), () => { XS.on = !XS.on; try { localStorage.setItem('jax.aimsnap', XS.on ? 'ON' : 'OFF'); } catch (e) {} });
   mk(() => 'AIM SNAP STRENGTH: ' + XS.str, () => { XS.str = { LOW: 'MED', MED: 'HIGH', HIGH: 'LOW' }[XS.str]; try { localStorage.setItem('jax.aimsnapk', XS.str); } catch (e) {} });
+  mk(() => 'AIR BOMB HOVER: ' + (AIRNADE.hov ? 'ON' : 'OFF'), () => { AIRNADE.hov = !AIRNADE.hov; try { localStorage.setItem('jax.airbombhov', AIRNADE.hov ? '1' : '0'); } catch (e) {} });
   mk(() => 'AIR GRENADE: ' + AIRNADE.mode, () => { AIRNADE.mode = AIRNADE.mode === 'DROP' ? 'THROW' : 'DROP'; try { localStorage.setItem('jax.airnade', AIRNADE.mode); } catch (e) {} });
   if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.AIRNADE = AIRNADE; } }, 0);
 let pisHome = null;

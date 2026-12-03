@@ -219,7 +219,7 @@ function update(dt) {
      on top, finished forward (09 flipFinish, which now always completes at least one whole turn), then the HOVER LIFT (07b hoverLift) */
   const holdRaw = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); bootRepress(P, holdRaw); /* (build 626) a new hold after the boots died out (07b) */
   const holdJ = holdRaw && !P.bjSpent /* (build 607) SUBTLE boots die out (07b bootTick) */; /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
-  { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || (input.aiming && !TPS.on) || (!!P.mel && !P.mel.dive && !(P.mel.vyAim < 0)) || holdJ) /* (ONE MELEE AIM) a strike DIVING onto a target below is not held up */ /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
+  { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || airNadeHang() /* (build 7XX) the held AIR BOMB: the shooting hang on her jet feet (09) */ || (input.aiming && !TPS.on) || (!!P.mel && !P.mel.dive && !(P.mel.vyAim < 0)) || holdJ) /* (ONE MELEE AIM) a strike DIVING onto a target below is not held up */ /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; if (holdJ) sfxSet('whoosh', .3, 1.6, 1.85); } /* (build 583) + the catch's jet kick */ // the boots CATCH her: the fall stops, then the slow sink
@@ -234,7 +234,7 @@ function update(dt) {
   /* (build 648, his: "with the JETPACK you can't shoot in the air without jetpacking"): JETSHOOT (07b, perf switch): holding the jetpack while SHOOTING / aiming
      (the thumb off centre) she stops climbing and HOVERS where she is on her JET FEET -- no fuel burnt, the boots' flames, gravity off; thumb back to centre
      (still held) = the jetpack climbs again. Only with fuel, so the jet feet on their own (no jetpack) are untouched */
-  const jetHov = JETSHOOT.on && jetHold && (input.firing || input.aiming || input.tpsAim || input.downShot || P.fireCd > -.15);
+  const jetHov = (JETSHOOT.on && jetHold && (input.firing || input.aiming || input.tpsAim || input.downShot || P.fireCd > -.15)) || airNadeHov(); /* (build 7XX) + the AIR BOMB's held drop aim: the same hover (09 AIRNADE) */
   const jetOn = jetHold && !jetHov;
   if (jetHov) { P.vel.y += (0 - P.vel.y) * (1 - Math.exp(-JETSHOOT.rate * dt)); P.bgm = 0; P.bootKick = Math.max(P.bootKick || 0, .2); P.air = Math.max(P.air, .2); if (P.aflip) flipFinish(); }
   P.jetHov = jetHov;
