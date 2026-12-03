@@ -129,52 +129,58 @@ const gogGlow = (() => { const N = GOG.max, P = new THREE.PlaneGeometry(1, 1), g
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 w = aP.xyz + (right * position.x + up * position.y) * aP.w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
     fragmentShader: `uniform float uK, uT; varying vec2 vU; varying vec4 vC; varying float vF;
-      void main() { float r = length(vU - .5) * 2.; if (r > 1.) discard;
-        float core = exp(-r * r * 6.), halo = exp(-r * r * 1.6) * .45, ring = smoothstep(.06, 0., abs(r - (.55 + .35 * fract(uT * .6 + vC.w)))) * .5;   /* a hot core, a soft heat halo, a ring pulsing out */
-        float pulse = .8 + .2 * sin(uT * 3. + vC.w * 6.283);
-        vec3 c = mix(vC.rgb, vec3(1.), core * .55);                                                              /* white-hot at the centre */
-        gl_FragColor = vec4(c * (core + halo + ring) * pulse * vF * uK, 1.); }` }));
+      void main() { vec2 q = abs(vU - .5) * 2.; float e = max(q.x, q.y);                                         /* (build 776, his: NO GLOW BALLS) a thin corner BRACKET, */
+        if (e < .84 || e > 1. || min(q.x, q.y) < .55) discard;                                                   /* only for a target with no model to x-ray */
+        float pulse = .75 + .25 * sin(uT * 3. + vC.w * 6.283);
+        gl_FragColor = vec4(vC.rgb * 2.2 * pulse * vF * uK, 1.); }` }));
   m.frustumCulled = false; m.visible = false; m.renderOrder = 9995; m.userData.noLook = true; scene.add(m); return m; })();
 setTimeout(() => { try { for (const m of [gogTint, gogScan, gogGlow, gogWire]) { m.visible = true; renderer.compile(m, camera); m.visible = false; }
   const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(bx, GOGE.mat, 1), pm = new THREE.Mesh(bx, GOGE.mat); W.add(im, pm); scene.add(W); renderer.compile(W, camera); scene.remove(W); }
   catch (e) { console.warn('goggles warm', e); } }, 0);   /* compiled at boot: the first tap never stalls */   /* compiled at boot: the first tap never stalls */
-const GOGC = { gen: [.1, .65, .8], beacon: [.3, 1.1, 1.3], pick: [.12, .55, .65], enemy: [.6, .16, .1], hot: [1.6, 1.3, .5] };   /* (build 761) faint halos now: the X-RAY MODELS carry the read; (763) hot = an exposed nest heart */
+const GOGC = { gen: [.25, 1.1, 1.3], beacon: [.3, 1.1, 1.3], pick: [.2, .9, 1.05], enemy: [1.1, .3, .2], hot: [1.6, 1.3, .5] };   /* (776) bracket colours */   /* (build 761) faint halos now: the X-RAY MODELS carry the read; (763) hot = an exposed nest heart */
 const gogHidden = o => !!(o && ((o.userData && o.userData.goggleHide) || o.goggleHide));   /* (build 761) a thing can shield itself from the goggles (unused yet: everything shows) */
 function gogFill() { const A = gogGlow.geometry.attributes, P = A.aP.array, C = A.aC.array, cp = camera.position, R = GOG.range; let n = 0;
-  const put = (x, y, z, s, col, ph, o) => { if (n >= GOG.max || gogHidden(o)) return; if ((x - cp.x) ** 2 + (z - cp.z) ** 2 > R * R) return; const i = n * 4; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = s; C[i] = col[0]; C[i + 1] = col[1]; C[i + 2] = col[2]; C[i + 3] = ph; n++; };
+  const put = (x, y, z, s, col, ph, o) => { if (n >= GOG.max || gogHidden(o) || !o || !o.userData.xrT || o.userData.xrT.length) return;   /* (776) NO BALLS: a bracket only where the x-ray has no model to draw (twins built, none came out) */
+    if ((x - cp.x) ** 2 + (z - cp.z) ** 2 > R * R) return; const i = n * 4; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = s; C[i] = col[0]; C[i + 1] = col[1]; C[i + 2] = col[2]; C[i + 3] = ph; n++; };
   if (typeof HIVE !== 'undefined') for (const S of HIVE.live) { let k = 0;
-    for (const H of S.hubs) { k++; if (H.alive && H.c) put(H.c.x, H.c.y, H.c.z, 3 * (H.k || 1), GOGC.gen, k * .21); }                     /* the generators */
-    if (S.B && S.B.alive !== false) { const ex = !S.D.style && S.bst === 'exposed'; put(S.c.x, S.c.y + (S.D.style ? 3 : ex ? 4.4 : 7), S.c.z, S.D.style ? 6 : ex ? 10 : 5, ex ? GOGC.hot : GOGC.beacon, ex ? (GOGU.uT.value * 2.2) % 1 : .5); }   /* the beacon / the base's heart; (763) an EXPOSED nest heart: big, hot, pulsing fast */
+    for (const H of S.hubs) { k++; if (H.alive && H.c) put(H.c.x, H.c.y + 1, H.c.z, 2.4 * (H.k || 1), GOGC.gen, k * .21, H.g); }                     /* the generators */
+    if (S.B && S.B.alive !== false) { const ex = !S.D.style && S.bst === 'exposed'; put(S.c.x, S.c.y + (S.D.style ? 3 : ex ? 4.4 : 7), S.c.z, S.D.style ? 6 : ex ? 10 : 5, ex ? GOGC.hot : GOGC.beacon, ex ? (GOGU.uT.value * 2.2) % 1 : .5, S.bg || S.root); }   /* the beacon / the base's heart; (763) an EXPOSED nest heart: big, hot, pulsing fast */
     if (S.cache && S.cache.parent) put(S.cache.position.x, S.cache.position.y + .5, S.cache.position.z, 2.2, GOGC.pick, .4, S.cache); }   /* (761) the buried treasure under a base: everything with energy shows */
-  for (const O of typeof ORBS !== 'undefined' ? ORBS : []) if (O.g && O.g.visible) put(O.g.position.x, O.g.position.y, O.g.position.z, 1.8, GOGC.pick, .1);
-  for (const C2 of typeof CORES !== 'undefined' ? CORES : []) if (C2.g && C2.g.parent) put(C2.g.position.x, C2.g.position.y, C2.g.position.z, 2.4, GOGC.pick, .3);
-  for (const J of typeof jetPickups !== 'undefined' ? jetPickups : []) if (J.m && J.m.visible) put(J.m.position.x, J.m.position.y, J.m.position.z, 2.2, GOGC.pick, .7);
-  for (const D of typeof drops !== 'undefined' ? drops : []) if (D.m && D.m.parent) put(D.m.position.x, D.m.position.y, D.m.position.z, 1.6, GOGC.pick, .9);
-  for (const G of typeof golems !== 'undefined' ? golems : []) if (G.alive && G.pos) put(G.pos.x, G.pos.y + 1, G.pos.z, 1.4 * (G.mech ? 1.6 : 1), GOGC.enemy, (G.pos.x * .13) % 1);
+  for (const O of typeof ORBS !== 'undefined' ? ORBS : []) if (O.g && O.g.visible) put(O.g.position.x, O.g.position.y, O.g.position.z, 1.2, GOGC.pick, .1, O.g);
+  for (const C2 of typeof CORES !== 'undefined' ? CORES : []) if (C2.g && C2.g.parent) put(C2.g.position.x, C2.g.position.y, C2.g.position.z, 1.4, GOGC.pick, .3, C2.g);
+  for (const J of typeof jetPickups !== 'undefined' ? jetPickups : []) if (J.m && J.m.visible) put(J.m.position.x, J.m.position.y, J.m.position.z, 1.4, GOGC.pick, .7, J.m);
+  for (const D of typeof drops !== 'undefined' ? drops : []) if (D.m && D.m.parent) put(D.m.position.x, D.m.position.y, D.m.position.z, 1.2, GOGC.pick, .9, D.m);
+  for (const G of typeof golems !== 'undefined' ? golems : []) if (G.alive && G.pos) put(G.pos.x, G.pos.y + 1, G.pos.z, 1.6 * (G.mech ? 1.6 : 1), GOGC.enemy, (G.pos.x * .13) % 1, G.m);
   gogGlow.geometry.instanceCount = GOG.n = n; A.aP.needsUpdate = true; A.aC.needsUpdate = true; }
 // ---- X-RAY MODELS (build 761, his: "it looks like the power-ups are just glowing spheres. Can we show an x-ray version of the power-ups -- the actual
 // model -- and the same for enemies"): the nearest XRC.max energy things in range get TWINS of their real meshes (the same geometry, skinned ones bound
 // to the same skeleton, like her see-through-wall twin) in an x-ray material -- a fresnel rim + a faint fill, through walls, pulsing: pickups cyan,
 // enemies hostile red-orange, objectives (generators, beacons / base hearts) bright cyan. Twins are made once per thing (on first sight), shown only
-// while the goggles are up; the three materials (plain + skinned) are compiled at boot. The heat glows stay as a faint halo behind them.
+// while the goggles are up; the three materials (plain + skinned) are compiled at boot. (776) NO GLOW BALLS: the twins carry the glow on their own surface; a
+// target with no model gets a small corner bracket instead.
 const XRC = { max: 24, meshes: 90, t: 0, roots: new Set() };   /* nearest first, at most `meshes` twin draws in all */
-function xrMat(c) { const m = new THREE.ShaderMaterial({ uniforms: { uK: GOGU.uK, uT: GOGU.uT, uCol: { value: new THREE.Vector3(...c) } }, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false, blending: THREE.AdditiveBlending,
+function xrMat(c, e = 0) { const m = new THREE.ShaderMaterial({ uniforms: { uK: GOGU.uK, uT: GOGU.uT, uCol: { value: new THREE.Vector3(...c) }, uE: { value: e } }, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false, blending: THREE.AdditiveBlending,
   vertexShader: `#include <common>
     #include <skinning_pars_vertex>
-    varying vec3 vN, vV;
+    varying vec3 vN, vV, vW;
     void main() {
       #include <beginnormal_vertex>
       #include <skinbase_vertex>
       #include <skinnormal_vertex>
       #include <begin_vertex>
       #include <skinning_vertex>
-      vec4 mv = modelViewMatrix * vec4(transformed, 1.0); vN = normalMatrix * objectNormal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uK, uT; uniform vec3 uCol; varying vec3 vN, vV;
-    void main() { vec3 n = vN / max(length(vN), 1e-4), v = vV / max(length(vV), 1e-4); float f = clamp(1. - abs(dot(n, v)), 0., 1.), rim = f * f * 1.6;
-      float scan = .75 + .25 * sin(uT * 4.2 - vV.y * 2.);                                                       /* a pulse rolling through it */
-      gl_FragColor = vec4(uCol * (rim + .12) * scan * uK, 1.); }` });
+      vec4 mv = modelViewMatrix * vec4(transformed, 1.0); vW = (modelMatrix * vec4(transformed, 1.0)).xyz; vN = normalMatrix * objectNormal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uK, uT, uE; uniform vec3 uCol; varying vec3 vN, vV, vW;
+    void main() { vec3 n = vN / max(length(vN), 1e-4), v = vV / max(length(vV), 1e-4); float f = clamp(1. - abs(dot(n, v)), 0., 1.), rim = f * f * 1.4;
+      /* (build 776, his: "the models can glow on their own... a stylized surface-texture thing") the glow lives ON the silhouette: topographic BANDS
+         climbing the surface in world height, fine SCAN lines across it, a brighter crest sweeping up -- no geometry round it */
+      float h = vW.y * 3.2 - uT * 1.1, band = smoothstep(.1, 0., abs(fract(h) - .5) - .38);                    /* thin contour lines, scrolling up */
+      float scan = .55 + .45 * step(.5, fract(gl_FragCoord.y * .25));                                          /* screen scanlines */
+      float crest = smoothstep(.85, 1., fract(vW.y * .35 - uT * (.6 + uE * .9)));                              /* a bright front climbing it */
+      float pulse = 1. + uE * (.6 + .6 * sin(uT * 5.));                                                        /* energy sources: the surface pulses */
+      gl_FragColor = vec4(uCol * (rim + .06 + band * .55 + crest * .5) * scan * pulse * uK, 1.); }` });
   m.color = new THREE.Color(); m.emissive = new THREE.Color(); m.emissiveIntensity = 1; m.map = null; m.userData.xr = 1; return m; }   /* stand-ins: code flashing a model's colours hits these */
-const XRM = { pick: xrMat([.3, 1.7, 2]), enemy: xrMat([2, .5, .28]), obj: xrMat([.6, 2.3, 2.5]) };
+const XRM = { pick: xrMat([.3, 1.7, 2], .5), enemy: xrMat([2, .5, .28]), obj: xrMat([.6, 2.3, 2.5], 1) };   /* (776) pickups + objectives carry energy: they pulse */
 function xrTwins(root, mat) { if (root.userData.xrT) return root.userData.xrT; const T = [], L = [];
   root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.xr && !o.userData.xray && o.geometry && o.geometry.attributes.position && o.geometry.attributes.normal) L.push(o); });
   for (const o of L) { const t = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat) : new THREE.Mesh(o.geometry, mat);
