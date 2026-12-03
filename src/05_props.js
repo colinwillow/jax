@@ -460,8 +460,8 @@ function updateThrow(dt) {
 // the first contact -- ground, block, wall, prop, the hive's hubs / core / generators, a sky pad, an enemy, a bot -- it sits FLUSH there (backed out along the
 // measured surface normal), riding an enemy / bot that carries it. Then STICK.fuse s: three pulses at STICK.at, cyan -> magenta -> RED, each a flash of the core
 // + a rising tick, then the blast (the shared explode: everything in reach, the hive core included). Orbs stick too (their own fuse); cluster bomblets still bounce.
-const STICK = { mode: 'STICKY', fuse: 1.6, at: [0, .7, 1.2], cols: [0x3affe8, 0xff3ad2, 0xff2a20], beep: [1.3, 1.6, 2.05], flash: .16, step: .12, nudge: .05, maxFlight: 4 };
-try { const m = localStorage.getItem('jax.nadeMode'); if (m === 'STICKY' || m === 'BOUNCE') STICK.mode = m; } catch (e) {}
+const STICK = { mode: 'BOUNCE', /* (hive worker, his: 'the standard grenade should be a regular grenade (bounces, rolls, fuse)'): the default; STICKY stays on the perf panel */ fuse: 1.6, at: [0, .7, 1.2], cols: [0x3affe8, 0xff3ad2, 0xff2a20], beep: [1.3, 1.6, 2.05], flash: .16, step: .12, nudge: .05, maxFlight: 4 };
+try { const m = localStorage.getItem('jax.nadeMode2'); if (m === 'STICKY' || m === 'BOUNCE') STICK.mode = m; } catch (e) {} /* (a new key: an old saved STICKY no longer overrides the regular default) */
 const stickCoreGeo = new THREE.SphereGeometry(.075, 14, 10), stickRingGeo = new THREE.TorusGeometry(.14, .0055, 5, 40), stickShellGeo = new THREE.SphereGeometry(.1, 14, 10);
 function makeSticky() { const m = new THREE.Group();
   const shell = new THREE.Mesh(stickShellGeo, new THREE.MeshStandardMaterial({ color: 0x1c1830, roughness: .35, metalness: .7, transparent: true, opacity: .55 })); shell.castShadow = true;

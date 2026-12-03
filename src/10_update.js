@@ -690,7 +690,7 @@ renderer.info.autoReset = false;
     if (k === 'airdodge') { JD.mode = JD.mode === 'AUTO' ? 'DASH' : JD.mode === 'DASH' ? 'FLIP' : 'AUTO'; try { localStorage.setItem('jax.airdodge3', JD.mode); } catch (e) {} } /* (build 415) AUTO = his rule; DASH / FLIP = debug overrides */ /* (build 414) the float's left flick: the jet dash or the side flip */
     if (k === 'slidetk') { SLT.on = !SLT.on; try { localStorage.setItem('jax.slidetk', SLT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'flourish') { FLOUR.on = !FLOUR.on; try { localStorage.setItem('jax.flourish', FLOUR.on ? '1' : '0'); } catch (e) {} }
-    if (k === 'nademode') { STICK.mode = STICK.mode === 'STICKY' ? 'BOUNCE' : 'STICKY'; try { localStorage.setItem('jax.nadeMode', STICK.mode); } catch (e) {} }
+    if (k === 'nademode') { STICK.mode = STICK.mode === 'STICKY' ? 'BOUNCE' : 'STICKY'; try { localStorage.setItem('jax.nadeMode2', STICK.mode); } catch (e) {} }
     if (k === 'bspd') { BSPD.mult = BSPD.opts[(BSPD.opts.indexOf(BSPD.mult) + 1) % BSPD.opts.length]; try { localStorage.setItem('jax.bspd', String(BSPD.mult)); } catch (e) {} }
     if (k === 'melexit') { EXIT.on = !EXIT.on; try { localStorage.setItem('jax.melexit', EXIT.on ? '1' : '0'); } catch (e) {} }
     if (k === 'tune') { box.querySelector('#tune').classList.toggle('on'); return; }
