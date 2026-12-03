@@ -35,7 +35,7 @@ Machine-gun candidates, build 760 (audio/mg_<a..f>_start / _loop / _tail.mp3: bu
 - Kenney "Sci-Fi Sounds", CC0 (engineCircular / spaceEngineSmall: the spin-up + wind-down whirs; laserLarge: the plasma chaingun's body)
 - "Dull explosion", CC0 (the sub thump under each shot); "Electricity sound effects" spark, CC0; "Click Clips", CC0 (the chain-gun's mechanism clack) -- pages listed above / in AUDIO.md
 
-Robot sound sets, build 800 (audio/robot/rb_<set>_<event>_<n>.mp3: built by tools/sfx_robot.py; all CC0)
+Robot sound sets, build 801 (audio/robot/rb_<set>_<event>_<n>.mp3: built by tools/sfx_robot.py; all CC0)
 - "UI Soundpack by m1chiboi - bleeps and clicks" (m1chiboi), CC0: https://opengameart.org/content/ui-soundpack-by-m1chiboi-bleeps-and-clicks (the bleep units)
 - "50 CC0 retro synth SFX" (rubberduck), CC0: https://opengameart.org/content/50-cc0-retro-synth-sfx (synth_beep_01..03, retro_die_01)
 - Kenney "Digital SFX" set, CC0: https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc (pepSound, twoTone, threeTone, zap, phaser, highUp/Down, lowDown, lowThreeTone)

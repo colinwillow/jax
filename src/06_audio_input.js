@@ -173,7 +173,7 @@ function heroVoice() { if (VOICE.force !== 'auto') return VOICE.force; let d = n
 // play a voice slot for the current hero: 'kiai' | 'big' (a finisher; falls back to a louder kiai) | 'light' | 'hurtl' | 'hurth' | 'down'
 function voicePlay(slot, vol, r0 = .97, r1 = 1.03) { const p = heroVoice(); if (p === 'off') return; const V = VOICES[p] || VOICES.cyanide;
   if (V.synth) { robotVoice(slot, vol); return; } let set = V[slot]; if (!set && slot === 'big') { set = V.kiai; vol *= 1.25; } if (set) sfxPick(set, vol, r0, r1, .05); }
-// ROBOT SOUNDS (build 800, his: "right now it's like those things you blow through as a kid and they spin and go BRRR / vrrrr; that's what I DON'T
+// ROBOT SOUNDS (build 801, his: "right now it's like those things you blow through as a kid and they spin and go BRRR / vrrrr; that's what I DON'T
 // want. I want more ROBOTIC sounds: beep beep boo-boo, but stylish, cool ones"). What played before (= the OLD option): ROBOTHEAD's voice was the
 // square-wave synth (rbNote: buzzy, kazoo-like) and the robot enemies made no voice sounds at all (only impacts / thuds, a square-wave 'oops' beep
 // from the mechs). Now: robotSfx(ev, pos, o) -- ev 'idle' (quiet chatter) | 'alert' (spotted you) | 'windup' (attack wind-up) | 'hurt' | 'death' |
@@ -210,7 +210,7 @@ function rbNote(t, f, d, v, f1 = f, type = 'square') { const o = AC.createOscill
   o.type = type; o2.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d); o2.frequency.setValueAtTime(f * 2, t); o2.frequency.exponentialRampToValueAtTime(Math.max(60, f1 * 2), t + d);
   lp.type = 'lowpass'; lp.frequency.value = 3200; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.setTargetAtTime(0, t + d * .6, d * .25);
   const g2 = AC.createGain(); g2.gain.value = .35; o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(OUT()); o.start(t); o2.start(t); o.stop(t + d + .15); o2.stop(t + d + .15); }
-function robotVoice(slot, vol = 1) { if (!AC) return; if (ROBOTSND.set !== 'old' && robotSfx(RB_SLOT[slot] || 'idle', null, { vol: Math.min(1.4, vol / .6 || 1) * (slot === 'hurth' ? 1.2 : 1), who: 'hero', force: true })) return; /* (build 800) the chosen recorded set; the synth below = OLD (or until the set has loaded) */ const t = AC.currentTime + .005, v = RBV.vol * Math.min(1.4, vol / .6 || 1), sh = RBV.pent[Math.floor(Math.random() * 4)];
+function robotVoice(slot, vol = 1) { if (!AC) return; if (ROBOTSND.set !== 'old' && robotSfx(RB_SLOT[slot] || 'idle', null, { vol: Math.min(1.4, vol / .6 || 1) * (slot === 'hurth' ? 1.2 : 1), who: 'hero', force: true })) return; /* (build 801) the chosen recorded set; the synth below = OLD (or until the set has loaded) */ const t = AC.currentTime + .005, v = RBV.vol * Math.min(1.4, vol / .6 || 1), sh = RBV.pent[Math.floor(Math.random() * 4)];
   const n = i => RBV.base * Math.pow(2, (RBV.pent[Math.min(RBV.pent.length - 1, i)] + sh - 12) / 12);
   if (slot === 'kiai') { [2, 4, 6].forEach((k, i) => rbNote(t + i * .055, n(k), .05, v)); }
   else if (slot === 'big') { [2, 4, 6, 8].forEach((k, i) => rbNote(t + i * .05, n(k), .045, v)); rbNote(t + .21, n(8), .16, v, n(10) * 1.06, 'triangle'); }

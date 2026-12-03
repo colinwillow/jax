@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# tools/sfx_robot.py SRC_ROOT OUT_DIR -- builds the ROBOT SOUND candidate sets (build 800, his: "right now it's like those things you blow through as a
+# tools/sfx_robot.py SRC_ROOT OUT_DIR -- builds the ROBOT SOUND candidate sets (build 801, his: "right now it's like those things you blow through as a
 # kid and they spin and go BRRR / vrrrr; that's what I DON'T want. I want more ROBOTIC sounds: beep beep boo-boo, but stylish, cool ones").
 # Every set covers the same EVENTS: idle (quiet chatter), alert (spotted you), windup (attack wind-up), hurt, death, step (a footstep servo).
 # All RECORDED CC0 units, re-sequenced into phrases (pentatonic intervals, so the chatter is musical, never a buzz):

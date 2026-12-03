@@ -71,7 +71,7 @@ function hurtGolem(G, dmg, push, at) {
   push.y = 0; if (push.lengthSq() > .01) push.normalize();
   if (G.mech) G.vel.addScaledVector(push, 2.5); // (build 144, his: "the bouncy thing") a mech staggers, it does not pop up
   else { G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false; }
-  if (G.mech) robotSfx(G.hp > 0 ? 'hurt' : 'death', G.pos, { who: 'M', force: G.hp <= 0 }); /* (build 800) ROBOT SOUND (06) */
+  if (G.mech) robotSfx(G.hp > 0 ? 'hurt' : 'death', G.pos, { who: 'M', force: G.hp <= 0 }); /* (build 801) ROBOT SOUND (06) */
   if (G.hp > 0) { sfxThud(); if (G.spider) spiderHit(G, push); /* (05j) knocked off a wall: the ball */ if (G.mech && !NET.guest) mechStray(G); /* the arm jerks off + fires a stray (MLIFE) */ return; }
   // SHATTER: the golem comes apart into its own stone blocks
   if (G.spider) { G.alive = false; powerBurst(G.pos.clone().setY(G.pos.y + .6), POWER.per.fodder); spiderDie(G, push); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); if (G.cid) HIVE.gone.add(G.cid); sfxThud(); shake = Math.max(shake, .15); return; } /* the spider walker: its legs fly off (05j) */
@@ -211,7 +211,7 @@ function spawnRobot(x, z) {
   golems.push(R.G); robots.push(R); return R;
 }
 function robotHurt(R, dmg, push, at) {
-  if (!R.alive || R.dying) return; robotSfx('hurt', R.root.position, { who: 'R' }); /* (build 800) ROBOT SOUND (06) */
+  if (!R.alive || R.dying) return; robotSfx('hurt', R.root.position, { who: 'R' }); /* (build 801) ROBOT SOUND (06) */
   at = at || R.root.position.clone().setY(R.root.position.y + ROBOT.S * .6);
   // the nearest thing to the hit: a live armour PIECE, or an EXPOSED FRAME
   let best = null, bs = null, bd = Infinity, frameSec = null; const wc = new THREE.Vector3();
@@ -713,7 +713,7 @@ function updateRobots(dt) {
     if (R.detour) { R.detour.t -= dt; if (R.detour.t <= 0) R.detour = null; }
     let dy = (R.detour ? R.detour.yaw : see ? want : R.yaw) - R.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yaw += clamp(dy, -ROBOT.turn * dt, ROBOT.turn * dt) * (R.act === 'jump' ? .3 : 1);
     let speed = 0;
-    { if (see && !R.sndSeen) robotSfx('alert', rp, { who: 'R', rate: .9 }); if (see) R.sndSeen = true; else if (d > ROBOT.see + 6) R.sndSeen = false; R.chatT = (R.chatT ?? rand(3, 7)) - dt; if (R.chatT <= 0) { R.chatT = rand(4, 9); robotSfx('idle', rp, { who: 'R', rate: .9 }); } } /* (build 800) ROBOT SOUND: spotted / quiet chatter */
+    { if (see && !R.sndSeen) robotSfx('alert', rp, { who: 'R', rate: .9 }); if (see) R.sndSeen = true; else if (d > ROBOT.see + 6) R.sndSeen = false; R.chatT = (R.chatT ?? rand(3, 7)) - dt; if (R.chatT <= 0) { R.chatT = rand(4, 9); robotSfx('idle', rp, { who: 'R', rate: .9 }); } } /* (build 801) ROBOT SOUND: spotted / quiet chatter */
     const act0 = R.act;
     if (!R.act) {
       if (see && d < ROBOT.punchR && (armL || armR) && R.cdP <= 0 && Math.abs(dy) < .7) { R.act = R.nextSwipe ? 'swipe' : 'punch'; R.nextSwipe = !R.nextSwipe; R.cdP = ROBOT.cdPunch * .5; robotPlay(R, R.act); }
@@ -723,7 +723,7 @@ function updateRobots(dt) {
       else if (see && d > ROBOT.punchR * .75) { speed = ROBOT.speed; robotPlay(R, 'run'); }
       else robotPlay(R, 'idle', .25);
     }
-    if (R.act && !act0) robotSfx('windup', rp, { who: 'R', rate: .9 }); /* (build 800) a punch / swipe / jump / laser / fist starts: the wind-up call */
+    if (R.act && !act0) robotSfx('windup', rp, { who: 'R', rate: .9 }); /* (build 801) a punch / swipe / jump / laser / fist starts: the wind-up call */
     R.cdJ = (R.cdJ || 0) - dt;
     // MOVE: it runs, and anything made of blocks in its way is CRUSHED (the slice's set pieces + hard boxes still turn it)
     const px0 = rp.x, pz0 = rp.z;
@@ -866,7 +866,7 @@ function mechQuirk(G, dt) { G.qT = (G.qT ?? 3) - dt; let k = 1, yaw = 0;
   return { k, yaw }; }
 // OOPSIE: its bolt hit a friend -- a beep-boop, the head tilts, it stands a beat
 function mechOops(G) { if (!G || !G.alive || G.oops > 0) return; G.oops = 1.1; G.q = null;
-  const A = typeof AC !== 'undefined' && AC; if (!A || G.pos.distanceTo(player.pos) > 30) return; if (robotSfx('idle', G.pos, { vol: 1.6, force: true })) return; /* (build 800) the chosen ROBOT SOUND set; the square beep-boop below = OLD */
+  const A = typeof AC !== 'undefined' && AC; if (!A || G.pos.distanceTo(player.pos) > 30) return; if (robotSfx('idle', G.pos, { vol: 1.6, force: true })) return; /* (build 801) the chosen ROBOT SOUND set; the square beep-boop below = OLD */
   try { const t = A.currentTime, v = .1 * clamp(1 - G.pos.distanceTo(player.pos) / 30, .2, 1);
     for (const [f0, f1, at, d] of [[880, 1180, 0, .09], [700, 520, .12, .14]]) { const o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d);
       g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(v, t + at + .005); g.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(g); g.connect(OUT()); o.start(t + at); o.stop(t + at + d + .05); } } catch (e) {} }
@@ -1298,7 +1298,7 @@ function mechBlowApart(G, push) { // every piece flies off on its own
 }
 function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm up, plasma gathering in the fist), then a straight bolt
   const SH = MECH2.shot;
-  { const ch = G.state === 'chase'; if (ch && !G.sndSeen) robotSfx('alert', G.pos, { who: 'M' }); G.sndSeen = ch; G.chatT = (G.chatT ?? rand(2, 8)) - dt; if (G.chatT <= 0) { G.chatT = rand(5, 11); robotSfx('idle', G.pos, { who: 'M' }); } } /* (build 800) ROBOT SOUND: spotted / quiet chatter */
+  { const ch = G.state === 'chase'; if (ch && !G.sndSeen) robotSfx('alert', G.pos, { who: 'M' }); G.sndSeen = ch; G.chatT = (G.chatT ?? rand(2, 8)) - dt; if (G.chatT <= 0) { G.chatT = rand(5, 11); robotSfx('idle', G.pos, { who: 'M' }); } } /* (build 801) ROBOT SOUND: spotted / quiet chatter */
   if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
     if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), facE([1.6, .6, 2]), { drag: 4 });
     if (G.wind <= 0 && G._los === false) { G.scd = rand(...SH.cd) * .5; return; } /* (build 659) lost sight during the wind-up: no shot */
