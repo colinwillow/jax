@@ -125,7 +125,7 @@ function animate(dt, moveLocal, speed01) {
   // GRENADE: holding the stick up = the arm comes up and back and HOLDS (Throw's wind-up); letting go = the throw plays through
   const throwing = P.throwT < THROW.end, cocked = (nade && (nadeShown || throwing) || QN.held || (QN.thr && throwing)) && over !== 'roll' && over !== 'flip'; // (build 416) the grenade button's hold = the wind-up held, its release = the throw through, whatever gun she carries
   P.cockT = cocked ? Math.min(THROW.cock, (P.cockT || 0) + dt * THROW.windup) : 0;
-  if (cocked) { for (const k in up) up[k] = 0; up.throw = 1; }
+  if (cocked && !TH2.on) { for (const k in up) up[k] = 0; up.throw = 1; } /* (09c THROW ANIM NEW: her body plays on, the throw is laid over it) */
   if (swapping && !P.swapPis && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   // HIS POSE owns the gun hold: standing, the whole stance (legs too); moving, the upper body only, the clip's motion laid on as ADDITIVE
   const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'dual' ? null : isPis() ? !oneHand && rc.poses.pistol && 'pose_pistol' : isTube() ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);

@@ -421,7 +421,7 @@ function update(dt) {
     swordGlow(dt);
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
-    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); titleAim(dt); /* (build 466) on the title: the barrel onto the cursor (08) */ tpsPitch(dt); gunArmAim(dt); /* (09, build 509 / 612) the launcher's arms take the rest of the pitch */ headHeading(dt); /* (09, build 472) the head along her heading */ if (weapon() !== 'dual') flourishArm(); dualTick(); pisOneHandTick(dt); /* (09, build 645) ROBOTHEAD's one-hand pistol */ gripCurl(dt); /* (09) the fists close round the pistols */
+    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); titleAim(dt); /* (build 466) on the title: the barrel onto the cursor (08) */ tpsPitch(dt); gunArmAim(dt); throwPose(dt); /* (09c) the full-body THROW over the clips */ /* (09, build 509 / 612) the launcher's arms take the rest of the pitch */ headHeading(dt); /* (09, build 472) the head along her heading */ if (weapon() !== 'dual') flourishArm(); dualTick(); pisOneHandTick(dt); /* (09, build 645) ROBOTHEAD's one-hand pistol */ gripCurl(dt); /* (09) the fists close round the pistols */
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {

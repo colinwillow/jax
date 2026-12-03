@@ -30,6 +30,7 @@
 09_combat
 09b_smash
 09b_chunks
+09c_throw
 10_update
 10b_weather
 11_net

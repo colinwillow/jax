@@ -482,7 +482,7 @@ function updateThrow(dt) {
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
     if (GF.kind !== 'flat') { gravLocalDo(() => handPos(_hand)); const v = throwVel(_hand, P.nadePend, new THREE.Vector3()); // (build 238) off the flat world: the lob in her frame
       throwGrenade(gfW(_hand, new THREE.Vector3()), v, CHARGES.shift() || null, GF.Qd.clone()); P.nadePend = null; nadeHud(); }
-    else { handPos(_hand); // from the guide's own start point, so it flies the arc that was shown
+    else { if (TH2.on && hb) hb.getWorldPosition(_hand); else handPos(_hand); /* (09c NEW) from the ACTUAL hand at the release frame -- the aimed velocity is solved from there */ // from the guide's own start point, so it flies the arc that was shown
     throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); P.nadePend = null; nadeHud(); }
   }
 }
