@@ -782,6 +782,12 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
 { const mk = (lbl, key, opts) => { const b = document.createElement('button'); const draw = () => b.textContent = lbl + ' ' + TQ[key]; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TQ[key] = opts[(opts.indexOf(TQ[key]) + 1) % opts.length]; tqSave(); draw(); }); perfRow('LOOK', b); };
   mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['MOON', 'ON', 'OFF']); mk('TITLE DIM', 'dim', ['ON', 'OFF']);
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'RIBBONS ' + WRIB.mode; lbl(); /* (build 739) CYANIDE's waist ribbons */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WRIB.mode = WRIB.mode === 'LIVE' ? 'STIFF' : 'LIVE'; try { localStorage.setItem('jax.ribbons', WRIB.mode); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  { const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:5px'; const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:10px'; const show = () => t.textContent = 'RIBBON SWING ' + Math.round(WRIB.swing * 100) + '%'; show();
+    for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WRIB.swing = Math.round(clamp(WRIB.swing + d * .25, 0, 2) * 100) / 100; try { localStorage.setItem('jax.ribswing', String(WRIB.swing)); } catch (er) {} show(); }); r.appendChild(b); }
+    r.insertBefore(t, r.firstChild); perfRow('LOOK', r); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'HERO PAINT ' + (HPAINT.uHPaint.value ? 'ON' : 'OFF'); lbl(); /* (build 708) the paint splatter: OFF by default (a CUSTOMIZE feature later) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HPAINT.uHPaint.value = HPAINT.uHPaint.value ? 0 : 1; try { localStorage.setItem('jax.heropaint', HPAINT.uHPaint.value ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); let on = (() => { try { return localStorage.getItem('jax.roachglow') !== '0'; } catch (e) { return true; } })(); /* (build 706) ROACH GLOW: his accent keys + the tube pulse */
