@@ -38,6 +38,11 @@ Every enemy kind gets its OWN style of base, with its own way to kill it.
   blasts / stuck grenades hurt it) -- shot out, it bursts and the base lists toward it and sinks 1.6 m. All four out = it tumbles down and crashes
   (big fire explosion + after-blasts, debris, flames; hurts her if she is under it), the crystal pops out of the wreck. A THRUSTERS n / 4 bar while near.
   Sandbox: over the plaza south-west of the pipe base; world: every flyer-kind sector (instead of the pipe).
+- **SPIDERS = FODDER** (build 747, Colin: "you can have these guys spawning like crazy... it's the WASPS that are annoying"): spider (walker) bases
+  are ~35% of sectors plus a spider-only roll on chunks without a sector (SPB.extra .3); the core has SPB.hp 30 (~3 grenades inside). The door only
+  starts its cycle when the base has room (SPB.cap 6 alive) and an open door ALWAYS releases one (no refill delay; wasps keep theirs); shut 1.6-2.8 s.
+  Spiders on patrol seek the nearest building face within 10 m and climb it to the roof; the jump-hover now fires (exitT bug) and idles more often.
+  Perf ENEMIES: SPIDER BASES x (new chunks), SPIDER SPAWN x. Debug: JAX.hive.climb(n).
 
 ## Build order
 1. Roster cap for all bases (replace on death).

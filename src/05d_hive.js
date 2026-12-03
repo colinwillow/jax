@@ -188,7 +188,7 @@ function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + cap
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
-  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, bar: S => hiveCoreBar(S), /* (703, debug: the core / thrusters banner) */ near: () => hiveNear(), gone: HIVE.gone, aware: () => golems.filter(G => G.alive && !G.centi && G._k !== 'flyer' && G._k !== 'wasp' && G.pos.distanceTo(player.pos) < 30).map(G => ({ k: G._k, d: +G.pos.distanceTo(player.pos).toFixed(1), los: G._los, eng: G.eng, st: G.state, wind: +(G.wind || 0).toFixed(2), seen: G._seenAt != null ? +(clock - G._seenAt).toFixed(1) : null, lt: G._losT != null ? +(G._losT - clock).toFixed(2) : null, spider: !!G.spider })), spider: (i = 0, hop) => { const G = golems.filter(g => g.alive && g.spider)[i]; if (G && hop) { G.spider.hop = { t: 0 }; G.spider.hopCd = 9; G.spider.hopTgt = G.spider.P.clone().addScaledVector(G.spider.F, 4); } window.__SP = G; return !!G; }, walkers: (n = 6) => { const S = HIVE.live.find(s => s.style === 'walker'); if (S) for (let q = 0; q < n; q++) walkerOut(S); return !!S; }, spiders: () => { const L = golems.filter(G => G.alive && G.spider).map(G => G.spider.P); let m = 99; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) m = Math.min(m, L[a].distanceTo(L[b])); return { n: L.length, minGap: +m.toFixed(2) }; }, ENG, eng: () => { const P = player, rad = { walker: 18, robot: 30, kasa: 28, wasp: 30, flyer: 30 }, L = golems.filter(G => G.alive && !G.centi), old = L.filter(G => Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < rad[engKind(G)]);
+  if (window.JAX && !window.JAX.hive) window.JAX.hive = { S: HIVE.live, HIVE, K: HIVE_KINDS, bar: S => hiveCoreBar(S), /* (703, debug: the core / thrusters banner) */ near: () => hiveNear(), climb: n => hiveClimbDbg(n), /* (747, debug: n spiders at the foot of the nearest wall to a spider base, on patrol) */ gone: HIVE.gone, aware: () => golems.filter(G => G.alive && !G.centi && G._k !== 'flyer' && G._k !== 'wasp' && G.pos.distanceTo(player.pos) < 30).map(G => ({ k: G._k, d: +G.pos.distanceTo(player.pos).toFixed(1), los: G._los, eng: G.eng, st: G.state, wind: +(G.wind || 0).toFixed(2), seen: G._seenAt != null ? +(clock - G._seenAt).toFixed(1) : null, lt: G._losT != null ? +(G._losT - clock).toFixed(2) : null, spider: !!G.spider })), spider: (i = 0, hop) => { const G = golems.filter(g => g.alive && g.spider)[i]; if (G && hop) { G.spider.hop = { t: 0 }; G.spider.hopCd = 9; G.spider.hopTgt = G.spider.P.clone().addScaledVector(G.spider.F, 4); } window.__SP = G; return !!G; }, walkers: (n = 6) => { const S = HIVE.live.find(s => s.style === 'walker'); if (S) for (let q = 0; q < n; q++) walkerOut(S); return !!S; }, spiders: () => { const L = golems.filter(G => G.alive && G.spider).map(G => G.spider.P); let m = 99; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) m = Math.min(m, L[a].distanceTo(L[b])); return { n: L.length, minGap: +m.toFixed(2) }; }, ENG, eng: () => { const P = player, rad = { walker: 18, robot: 30, kasa: 28, wasp: 30, flyer: 30 }, L = golems.filter(G => G.alive && !G.centi), old = L.filter(G => Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < rad[engKind(G)]);
       return { engaged: ENG.n, peak: ENG.peak, kinds: [...ENG.live], alive: L.length, oldRuleSees: old.length, oldKinds: [...new Set(old.map(engKind))] }; }, clear: (x, z, r = 2) => hiveClear(x, 0, z, r, 3), hit: (x, y, z, d = 3) => { const p = new THREE.Vector3(x, y, z), H = hiveAt(p, .15); if (H) hiveHurt(H, d, p); return !!H; }, blast: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 1, false), core: (d = 5) => { const S = hiveNear(); if (S && S.B) hiveHurt(S.B, d, S.c.clone().setY(S.c.y + HVC.cy)); }, info: () => HIVE.live.map(S => ({ id: S.D.id, d: Math.round(S.c.distanceTo(player.pos)), kinds: S.hubs.map(H => H.kind[0]).join(''), awake: S.awake, hubs: S.hubs.map(H => H.alive ? H.hp + ':' + H.st : 'x').join(' '), beacon: S.bst, flyers: flyers.filter(f => f.alive && f.home.hive).length })),
     kill: i => { const H = hiveNear()?.hubs[i]; if (H && H.alive) hiveHurt(H, 999, H.c.clone()); }, hurt: (i, d = 5) => { const H = hiveNear()?.hubs[i]; if (H) hiveHurt(H, d, H.c.clone()); },
     tp: w => { const S = hiveNear(); if (!S) return; const P = player, p = Array.isArray(w) ? new THREE.Vector3(...w) : w === 'beacon' ? S.c.clone().add(new THREE.Vector3(0, 0, 7)) : w === 'drum' ? S.c.clone().add(new THREE.Vector3(0, 1.65, .6)) : S.hubs[w].g.position.clone().add(new THREE.Vector3(2.2, .1, 0)); P.pos.copy(p); P.vel.set(0, 0, 0); }, look: (x, z) => { const P = player; camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); } };
@@ -436,7 +436,7 @@ function hiveCubeRegrow() { for (const S of HIVE.live) if (S.D.id === 'cube') fo
 //    Its id is the chunk's ('c<cx>,<cz>'), so HIVE.mem keeps it: a dead hub stays dead, a cleared sector stays cleared, across unload / reload.
 //  * ONLINE: the same seeded roll on every phone = the same sectors, hub ids line up; the host's hubs spawn (11_net routes hits / deaths).
 HIVE.endless = false; HIVE.gone = new Set(); HIVE.chunkP = .38;
-const HIVEW = { kinds: [['flyer', .55], ['wasp', .25], ['golem', .2]], hubs: [1, 2, 3, 3, 4, 4], r: [10, 12, 8, 14], edge: 15, clearR: 4.5, clearH: 9 };
+const HIVEW = { kinds: [['flyer', .45], ['wasp', .2], ['golem', .35]], /* (build 747) more spider bases */ hubs: [1, 2, 3, 3, 4, 4], r: [10, 12, 8, 14], edge: 15, clearR: 4.5, clearH: 9 };
 function hiveTop(x, z) { // the highest surface at (x, z): the static tops and the block cells (a roof); y of the top
   let top = groundUnder(x, z, 80); for (let j = Math.floor(60 / CELL); j >= 0; j--) if (cellAt(x, j * CELL + CELL / 2, z)) { top = Math.max(top, (j + 1) * CELL); break; } return top; }
 function hiveClear(x, y0, z, r, h) { // nothing solid in a box round (x, z) from y0 + .25 to y0 + h: blocks, statics, barrels
@@ -445,7 +445,8 @@ function hiveClear(x, y0, z, r, h) { // nothing solid in a box round (x, z) from
   for (const B of barrels) if (B.alive && Math.hypot(B.pos.x - x, B.pos.z - z) < r) return false;
   return true; }
 function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R = rng(ch.cx, ch.cz, 553), cs = CH.size, cx = ch.cx * cs, cz = ch.cz * cs;
-  if (R() > HIVE.chunkP || quietAt(cx, cz)) return;
+  const roll = R(); if (quietAt(cx, cz)) return; let spiderOnly = false; /* (build 747, his: 'we need MORE of their bases around') a chunk without a sector can roll a SPIDER BASE on its own */
+  if (roll > HIVE.chunkP) { if (roll < HIVE.chunkP + SPB.extra * SPB.bases) spiderOnly = true; else return; }
   // the beacon: the first clear patch of ground near the middle
   let bx = null, bz = 0; const offs = []; for (const a of [-8, -4, 0, 4, 8]) for (const b of [-8, -4, 0, 4, 8]) offs.push([a, b]); offs.sort(() => R() - .5);
   for (const [a, b] of offs) { const x = cx + a, z = cz + b; if (hiveTop(x, z) > .3) continue; if (hiveClear(x, 0, z, HIVEW.clearR, HIVEW.clearH)) { bx = x; bz = z; break; } }
@@ -458,8 +459,8 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R
       // the conduit leaves a roof at its edge: how far out (toward the beacon) the surface stays this high
       const ux = (bx - x) / r, uz = (bz - z) / r; let out = 1.4; if (y > .3) { let d = 1; while (d < 12 && hiveTop(x + ux * d, z + uz * d) > y - .4) d += .5; out = Math.max(1.4, d - .9 + .6); }
       hubs.push({ p: [x, y, z], gen: 1, out }); break; } }
-  if (!hubs.length) return;
-  let kind = 'flyer'; { let u = R(); for (const [kk, w] of HIVEW.kinds) { if ((u -= w) <= 0) { kind = kk; break; } } } /* (build 571) the BASE's kind: what its pipe spawns */
+  let kind = 'flyer'; { const W = HIVEW.kinds.map(([kk, w]) => [kk, kk === 'golem' ? w * SPB.bases : w]); let u = R() * W.reduce((a, b) => a + b[1], 0); for (const [kk, w] of W) { if ((u -= w) <= 0) { kind = kk; break; } } } if (spiderOnly) kind = 'golem';
+  if (!hubs.length && kind !== 'golem') return; /* (build 747) a spider base needs no generators */ /* (build 571) the BASE's kind: what its pipe spawns */
   for (const h of hubs) h.kind = kind; /* its generators wear its colour */
   for (const h of hubs) if (h.p[1] < .3 && R() < .5 && hiveClear(h.p[0], 0, h.p[2], HBUR.n * CELL + .4, 3)) { h.buried = 1; h.turns = 1 + Math.floor(R() * 3); h.via = hiveBuriedVia(R, h.p, new THREE.Vector3(bx, 0, bz), h.turns); } /* (build 577) half the ground ones BURIED under a false floor */
   if (kind === 'flyer') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'flyerbase', beacon: [bx, 0, bz], hubs: [], chunk: 1 }); return; } /* (build 580) flyers come from a FLYER BASE in the air */
@@ -483,7 +484,7 @@ function hiveCoreBar(S) { let el = HIVE.coreEl; const show = (S.bst === 'exposed
     for (const id of ['hudstack', 'minimap', 'mapframe', 'mappill', 'hud', 'build', 'fpschip', 'stackpill', 'railpill', 'hudpill']) { const e = document.getElementById(id); if (!e || e.offsetParent === null && getComputedStyle(e).position !== 'fixed') continue;
       const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = e.getBoundingClientRect(); if (!r.width || r.top > innerHeight * .4 || r.right < x0 || r.left > x1) continue; y = Math.max(y, r.bottom); }
     el.style.top = Math.round(Math.max(y + 10, 12)) + 'px'; }
-  const fb = S.style === 'flyerbase', f = fb ? S.thr.reduce((a, T) => a + Math.max(0, T.alive ? T.hp : 0), 0) / (HFB.hp * HFB.n) : S.coreHp / HIVE.coreHp;
+  const fb = S.style === 'flyerbase', f = fb ? S.thr.reduce((a, T) => a + Math.max(0, T.alive ? T.hp : 0), 0) / (HFB.hp * HFB.n) : S.coreHp / (S.coreMax || HIVE.coreHp);
   { const hx = (HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex; const bar = el.firstElementChild.firstElementChild; bar.style.background = 'linear-gradient(90deg,' + hx + ',#fff)'; el.style.color = hx; el.style.textShadow = '0 0 6px ' + hx + ',0 1px 2px #000'; }
   el.firstChild.textContent = fb ? 'THRUSTERS ' + S.thr.filter(T => T.alive).length + ' / ' + HFB.n : 'POWER CORE'; el.firstElementChild.firstElementChild.style.width = Math.max(0, f * 100) + '%'; }
 
@@ -516,7 +517,7 @@ function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'fl
 //    the chamber (bullets / melee through the open door) damages it; a BLAST inside the chamber (a grenade thrown or stuck in there, a rocket through the
 //    door) takes HWB.blast -- that is a grenade's kill; a blast at the doorway takes half. HP HIVE.coreHp; the core bar shows while it is in reach.
 //  * DEAD: a big fire explosion inside, the door + roof flung, the walls left dark and burning, a big burst of power; no more walkers, ever (sector memory).
-const HWB = { w: 5.2, d: 4.6, h: 3.6, t: .35, dw: 2.1, dh: 2.6, shut: [4, 6], tell: 1.1, open: 1.9, slide: .45, blast: 14, door: 7 };
+const HWB = { w: 5.2, d: 4.6, h: 3.6, t: .35, dw: 2.1, dh: 2.6, shut: [1.6, 2.8], tell: 1.1, open: 1.9, slide: .45, blast: 14, door: 7 };
 const HWG = { box: new THREE.BoxGeometry(1, 1, 1), col: new THREE.CylinderGeometry(.42, .42, 1.8, 12, 1, true).translate(0, .9, 0), colBase: new THREE.CylinderGeometry(.6, .75, .4, 10).translate(0, .2, 0),
   colRing: new THREE.TorusGeometry(.52, .05, 5, 18).rotateX(Math.PI / 2), shell: new THREE.CylinderGeometry(.58, .58, 1.8, 12, 1, true).translate(0, .9, 0) };
 function hiveWalkerMake(S) { const R = S.root = new THREE.Group(), B = new THREE.Group(), c = S.c, KV = HVK[S.D.kind] || HVK.golem; S.KV = KV; scene.add(R); R.add(B); S.bg = B;
@@ -539,7 +540,7 @@ function hiveWalkerMake(S) { const R = S.root = new THREE.Group(), B = new THREE
   S.cols = [lb(-w / 2, 0, -d / 2, w / 2, h + .4, -d / 2 + t), lb(-w / 2, 0, -d / 2, -w / 2 + t, h + .4, d / 2), lb(w / 2 - t, 0, -d / 2, w / 2, h + .4, d / 2), lb(-w / 2, 0, d / 2 - t, -dw / 2, h + .4, d / 2), lb(dw / 2, 0, d / 2 - t, w / 2, h + .4, d / 2),
     lb(-dw / 2, dh, d / 2 - t, dw / 2, h + .4, d / 2), lb(-w / 2, h, -d / 2, w / 2, h + .4, d / 2)]; for (const b of S.cols) STATIC.push(b);
   S.doorCol = lb(-dw / 2, 0, d / 2 - t, dw / 2, dh, d / 2); STATIC.push(S.doorCol); S.col = null; S.colBase = null;
-  S.home = Object.assign([c.x, c.z], { hive: true }); S.door = 0; S.wst = 'shut'; S.wt = rand(1.5, 3); S.coreHp = HIVE.coreHp; S.bst = S.M.open ? 'open' : 'walker';
+  S.home = Object.assign([c.x, c.z], { hive: true }); S.door = 0; S.wst = 'shut'; S.wt = rand(1.5, 3); S.coreHp = S.coreMax = SPB.hp; /* (build 747, his: 'their bases are super easy to kill') */ S.bst = S.M.open ? 'open' : 'walker';
   S.B = { beacon: true, S, i: -1, alive: !S.M.open, hurt: (dmg, p) => walkerHurt(S, dmg, p) };
   S.beaconAt = (p, pad) => { if (S.blown) return null; const q = walkerLocal(S, p); const ins = Math.abs(q.x) < w / 2 + pad && q.y > -pad && q.y < h + .6 + pad && Math.abs(q.z) < d / 2 + pad; if (!ins) return null;
     if (walkerInDoor(q) && S.door > .55) return null; /* the open doorway: let it through, into the chamber */ return S.B; };
@@ -566,13 +567,13 @@ function walkerBlast(S, p, R) { if (S.blown) return; const q = walkerLocal(S, p)
   sfxSet('bh_rico', .4, .7, .9); }
 function walkerTick(S, dt) { if (S.blown) { hiveCacheTick(S, dt); if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 5; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-2, 2), S.c.y + .4, S.c.z + rand(-2, 2), 1 + k); } return; }
   const P = player, near = P.pos.distanceTo(S.c) < HIVE.wake && !P.down; S.wt -= dt; if (S.pingT > 0) S.pingT -= dt;
-  if (S.wst === 'shut') { S.door = Math.max(0, S.door - dt / HWB.slide); if (S.wt <= 0 && near) { S.wst = 'tell'; S.wt = HWB.tell; sfxSet('whoosh', .35, .45, .55); flyBeep(S.c, 880, .12); } }
+  if (S.wst === 'shut') { S.door = Math.max(0, S.door - dt / HWB.slide); const Kw = HIVE_KINDS[S.D.kind || 'golem'], room = netGuest() || !Kw || Kw.mine(S.home) < SPB.cap; if (S.wt <= 0 && !room) S.wt = .4; /* (build 747) full: the door stays shut until one dies */ if (S.wt <= 0 && near && room) { S.wst = 'tell'; S.wt = HWB.tell; sfxSet('whoosh', .35, .45, .55); flyBeep(S.c, 880, .12); } }
   else if (S.wst === 'tell') { const on = (S.wt * 8) % 1 < .5; for (const l of S.lamps) l.material = on ? HVK.wasp.neon : HVM.dead; if (on !== S.lampOn) { S.lampOn = on; if (on) flyBeep(S.c, 1150, .07); }
     if (S.wt <= 0) { S.wst = 'open'; S.wt = HWB.open; S.walked = false; const i = STATIC.indexOf(S.doorCol); if (i >= 0) STATIC.splice(i, 1); sfxSet('whoosh', .45, .7, .8); sfxSet('imp_metal', .3, .5, .6);
       for (let q = 0; q < 8; q++) puff(new THREE.Vector3(0, .3, HWB.d / 2).applyAxisAngle(_hY, S.face).add(S.c), new THREE.Vector3(rand(-2, 2), rand(0, 1), rand(1, 3)).applyAxisAngle(_hY, S.face), rand(.5, .9), .3, 1.4, 0xd8d4e0, 0x8a8494, false, .6, 2); } }
   else if (S.wst === 'open') { S.door = Math.min(1, S.door + dt / HWB.slide); for (const l of S.lamps) l.material = HVK.wasp.neon;
-    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && hiveGate(S, K.mine(S.home), HIVE.roster[S.D.kind] || 3)) walkerOut(S); }
-    if (S.wt <= 0) { S.wst = 'shut'; S.wt = rand(...HWB.shut); if (STATIC.indexOf(S.doorCol) < 0) STATIC.push(S.doorCol); for (const l of S.lamps) l.material = HVM.dead; sfxSet('imp_metal', .45, .45, .55); sfxSet('clang', .3, .5, .6); } }
+    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && K.mine(S.home) < SPB.cap) walkerOut(S); } /* (build 747, his: 'the door opened, nothing came out'): an open door ALWAYS releases one -- no refill delay for spiders, they're the fodder */
+    if (S.wt <= 0) { S.wst = 'shut'; S.wt = rand(...HWB.shut) / SPB.rate; if (STATIC.indexOf(S.doorCol) < 0) STATIC.push(S.doorCol); for (const l of S.lamps) l.material = HVM.dead; sfxSet('imp_metal', .45, .45, .55); sfxSet('clang', .3, .5, .6); } }
   // the door halves slide into the walls; the core pulses, its rings turn; a hit flashes it
   const o = S.door * HWB.dw / 2; S.doors[0].position.x = -HWB.dw / 4 - o; S.doors[1].position.x = HWB.dw / 4 + o;
   S.coreRings[0].rotation.y += dt * 2; S.coreRings[1].rotation.y -= dt * 3; S.plasma.scale.set(1 + .1 * Math.sin(S.t * 9), 1, 1 + .1 * Math.sin(S.t * 9));
@@ -850,3 +851,22 @@ function hiveGate(o, n, cap) { if (o._n != null && n < o._n) o.refillAt = Math.m
 setTimeout(() => aimRegister(2, 'hive', add => { for (const S of HIVE.live) { if (!S.awake) continue;
   for (const H of S.hubs) if (H.alive) add(() => H.b0.clone().addScaledVector(H.up, HUB_H * H.k * .55), HUB_R * H.k, H);
   if (S.thr && !S.blown && !S.falling) for (const T of S.thr) if (T.alive) add(() => T.g.getWorldPosition(new THREE.Vector3()), .9, T); } }), 0);
+
+// (build 747, his: "you can have these guys spawning like crazy -- they're super easy. It's the WASPS that are the annoying ones") SPIDERS ARE THE FODDER:
+// more spider bases (HIVEW.kinds + a spider-only roll on chunks without a sector), each keeps SPB.cap alive through a fast door that always releases one
+// (the wasps keep their refill delay), and a tougher core (SPB.hp, ~3 grenades inside). Perf ENEMIES: SPIDER BASES x (new chunks), SPIDER SPAWN x. Remembered.
+const SPB = { cap: 6, hp: 30, extra: .3, bases: 1, rate: 1 };
+try { const o = JSON.parse(localStorage.getItem('jax.spb') || 'null'); if (o) { if (o.bases != null) SPB.bases = +o.bases; if (o.rate != null) SPB.rate = Math.max(.25, +o.rate); } } catch (e) {}
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  for (const [n, k, lo, hi] of [['SPIDER BASES x', 'bases', 0, 3], ['SPIDER SPAWN x', 'rate', .25, 4]]) {
+    const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = .25; i.value = SPB[k]; i.style.flex = '1';
+    const lb = () => t.textContent = n + ' ' + SPB[k]; lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+    i.addEventListener('input', () => { SPB[k] = +i.value; lb(); try { localStorage.setItem('jax.spb', JSON.stringify({ bases: SPB.bases, rate: SPB.rate })); } catch (e) {} }); r.append(t, i); perfRow('ENEMIES', r); } }, 0);
+function hiveClimbDbg(n = 5) { const S = HIVE.live.find(s => s.style === 'walker'); if (!S) return null; let best = null;
+  for (let q = 0; q < 24; q++) { const a = q / 24 * 6.283, d = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), o = S.c.clone().addScaledVector(d, 6); o.y = .5; const h = worldRay(o, d, 30); if (h && h.n.y < .5 && hiveTop(h.p.x - h.n.x * .3, h.p.z - h.n.z * .3) > 6 && (!best || h.t < best.t)) best = { t: h.t, h, a }; }
+  if (!best) return null; const W = best.h, side = new THREE.Vector3(-W.n.z, 0, W.n.x), out = [];
+  for (let q = 0; q < n; q++) { walkerOut(S); const G = golems[golems.length - 1]; if (!G || !G.spider) continue; const Sp = G.spider; Sp.exitT = 0;
+    Sp.P.copy(W.p).addScaledVector(W.n, .35).addScaledVector(side, (q - (n - 1) / 2) * 1.4); Sp.P.y = 0; Sp.U.set(0, 1, 0); Sp.Ut.set(0, 1, 0); Sp.F.copy(W.n).negate(); Sp.air = false; spiderPlace(G);
+    G.wdir = Math.atan2(-W.n.x, -W.n.z); G.wander = 30; G.idle = false; G.homePt = [W.p.x, W.p.z]; out.push(G); }
+  return { wall: [+W.p.x.toFixed(1), +W.p.z.toFixed(1)], n: [W.n.x, W.n.z], top: hiveTop(W.p.x - W.n.x * .3, W.p.z - W.n.z * .3), spiders: out.length }; }
