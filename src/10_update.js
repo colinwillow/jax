@@ -853,7 +853,7 @@ setInterval(() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) {
 const FOGC = { on: (() => { try { return localStorage.getItem('jax.fogcull') !== '0'; } catch (e) { return true; } })(), k: 1.1, n: 0 };
 function im0Tick() { const F = scene.fog, cp = camera.position, lim = FOGC.on && F && F.far ? F.far * FOGC.k : 0; FOGC.n = 0;
   for (const m of IM0.list) { let want = m.count > 0 ? m.userData.lm0 : 0;
-    if (want && lim && m.userData.sk !== undefined && m.boundingSphere) { m.updateMatrixWorld(); const bs = m.boundingSphere, d = cp.distanceTo(_imC.copy(bs.center).applyMatrix4(m.matrixWorld)) - bs.radius; if (d > lim) { want = 0; FOGC.n++; } }
+    if (want && lim && m.userData.sk !== undefined && m.boundingSphere) { m.updateMatrixWorld(); const bs = m.boundingSphere, d = cp.distanceTo(_imC.copy(bs.center).applyMatrix4(m.matrixWorld)) - bs.radius; if (d > lim && _imC.y + bs.radius < HFOG.y0 + 6) { want = 0; FOGC.n++; } }   /* (build 711) HEIGHT FOG: a shard whose top rises out of the fog stays */
     if (m.layers.mask !== want) m.layers.mask = want; } }
 const _imC = new THREE.Vector3();
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'FOG CULL ' + (FOGC.on ? 'ON' : 'OFF'); lbl();

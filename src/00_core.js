@@ -45,6 +45,16 @@ const scene = new THREE.Scene();
 const NEWOBJ = []; { const add0 = THREE.Object3D.prototype.add; THREE.Object3D.prototype.add = function (...o) { const r = add0.apply(this, o); for (const c of o) if (c && c.isObject3D && NEWOBJ.length < 20000) NEWOBJ.push(c); return r; }; }
 scene.background = new THREE.Color(0xc8dcf8);
 scene.fog = new THREE.Fog(0xbcd4ec, 45, 110); // CREAMY's aerial blue
+// (build 711, his frame avoid_flat_horizon_b707: "the street ends in a FLAT grey-purple fog WALL at eye level... buildings cut off by it, nothing rising
+// behind it") HEIGHT FOG: the distance fog is FULL near the ground and THINS with world height (HFOG.y0 -> y1, down to 1 - k), so the tops of far
+// towers read through and the street's end grades into the sky instead of a flat band. Every built-in fog user (and 03's puffs) gets it from the
+// chunks: the world height comes from the view matrix (mvPosition, no extra attribute). 10_update's FOG CULL only drops a shard whose TOP is fogged out.
+const HFOG = { y0: 9, y1: 75, k: .62 };
+THREE.ShaderChunk.fog_pars_vertex = THREE.ShaderChunk.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogY;');
+THREE.ShaderChunk.fog_vertex = THREE.ShaderChunk.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogY = dot(viewMatrix[1].xyz, mvPosition.xyz - viewMatrix[3].xyz);');
+THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogY;');
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix(', `fogFactor *= 1.0 - ${HFOG.k.toFixed(2)} * smoothstep(${HFOG.y0.toFixed(1)}, ${HFOG.y1.toFixed(1)}, vFogY);
+	gl_FragColor.rgb = mix(`);
 // WEATHER (10b_weather): shared early so the fog, the ground / street shaders and the clouds can read it. fogK thickens the fog, dark = the storm's
 // gloom, flash = a lightning flash (0..1); WETU: uWet (ground sheen), uStorm, uFlash for the shaders. tick is set by 10b.
 const WX = { fogK: 1, dark: 0, flash: 0, fc: new THREE.Color(.72, .68, 1), tick: null }, WETU = { uWet: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 } };
@@ -194,16 +204,16 @@ const MTN = { file: 'models/environment/mountains/', par: [.08, .045, .02], parM
   hnear: [150, 195, 245], hrows: (() => { const r = [], J = i => Math.sin(i * 12.9898) * .5;
     for (let i = 0; i < 9; i++) r.push(['cliff_mesa_A', i & 1 ? 'mtn_mesa_A' : 'mtn_cliff_A', i / 9 * 6.283 + .2 + J(i) * .25, 188 + J(i + 3) * 10, 82 + J(i + 7) * 30, i * 1.7, 0]);
     for (let i = 0; i < 8; i++) r.push([i & 1 ? 'peak_ridge_B' : 'peak_ridge_A', i & 1 ? 'mtn_ridge_B' : 'mtn_ridge_A', i / 8 * 6.283 + .55 + J(i + 11) * .2, 250 + J(i + 5) * 12, 170 + J(i + 2) * 40, i * 2.3, 1]);
-    for (let i = 0; i < 7; i++) r.push([i & 1 ? 'peak_ridge_B' : 'peak_ridge_A', i & 1 ? 'mtn_peak_B' : 'mtn_peak_A', i / 7 * 6.283 + J(i + 17) * .2, 322 + J(i + 9) * 10, 265 + J(i + 4) * 50, i * 2.9, 2]);
+    for (let i = 0; i < 8; i++) r.push([i & 1 ? 'peak_ridge_B' : 'peak_ridge_A', i & 1 ? 'mtn_peak_B' : 'mtn_peak_A', i / 8 * 6.283 + (i & 1 ? J(i + 17) * .2 : .05), 322 + J(i + 9) * 10, (i & 1 ? 240 : 290) + J(i + 4) * 30, i * 2.9, 2]);   /* (build 711) the even ones stand on the four AVENUE axes: each long street ends on a peak */
     return r; })() };
 const mtnL = [0, 1, 2].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), MTNU = { uFog: { value: new THREE.Color() }, uNight: { value: 0 }, uEve: { value: 0 } };
-function mtnMat(map, L) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...MTNU, uMap: { value: map }, uHaze: { value: L.haze }, uTint: { value: new THREE.Color(...L.tint) }, uY0: { value: MTN.y0 }, uH: { value: 100 } },
+function mtnMat(map, L) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...MTNU, uMap: { value: map }, uHaze: { value: L.haze }, uFeet: { value: .45 }, uTint: { value: new THREE.Color(...L.tint) }, uY0: { value: MTN.y0 }, uH: { value: 100 } },
   vertexShader: 'varying vec2 vU; varying vec3 vN; varying float vY; void main() { vU = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uTint; uniform float uHaze, uNight, uEve, uY0, uH; varying vec2 vU; varying vec3 vN; varying float vY;
+  fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uTint; uniform float uHaze, uFeet, uNight, uEve, uY0, uH; varying vec2 vU; varying vec3 vN; varying float vY;
     void main() { vec3 t = texture2D(uMap, vU).rgb; vec3 L = normalize(vec3(-.4, .55, -.6)); float lam = .45 + .55 * max(dot(normalize(vN), L), 0.);
       vec3 day = t * uTint * 1.25 * lam, night = t * vec3(.16, .2, .38) * (.55 + .7 * lam), eve = t * vec3(.85, .5, .6) * lam;
       vec3 c = mix(mix(day, eve, uEve), night, uNight);
-      float h = clamp((vY - uY0) / uH, 0., 1.), hz = clamp(uHaze + (1. - h) * .45, 0., .94);
+      float h = clamp((vY - uY0) / uH, 0., 1.), hz = clamp(uHaze + (1. - h) * uFeet, 0., .94);
       c = mix(c, uFog, hz); gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }` }); }
@@ -227,10 +237,11 @@ setTimeout(() => { if (BACKDROP !== 'MOUNTAINS' && BACKDROP !== 'HORIZON') retur
         const K = li + '|' + f, M = merge[K] || (merge[K] = { list: [], li, map: mesh.material.map, h: 0 }); M.list.push(g2); M.h = Math.max(M.h, ht); continue; }
       const m = new THREE.Mesh(geo, mat); m.position.set(Math.sin(bear) * dist, MTN.y0, Math.cos(bear) * dist); m.rotation.y = yaw + bear + Math.PI; m.frustumCulled = false; m.renderOrder = -3; mtnL[li].add(m); }
     if (HZ) for (const K in merge) { const M = merge[K]; if (!K.endsWith('|' + f)) continue; const mat = mtnMat(M.map, MTN.layers[M.li]); mat.uniforms.uH.value = M.h + 14;
+      mat.uniforms.uHaze.value = [.12, .32, .5][M.li]; mat.uniforms.uFeet.value = .22;   /* (build 711) dark silhouettes rising out of the low mist, not a fogged wall */
       const m = new THREE.Mesh(mergeGeometries(M.list), mat); m.frustumCulled = false; m.renderOrder = -3; mtnL[M.li].add(m); M.list.length = 0; } },
     undefined, e => console.warn('mountains', e)); }, 0);
 { // the MIST at each layer's feet
-  for (const [r, h, a] of [[200, 34, .75], [248, 46, .7], [285, 60, .65]]) { const mist = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+  for (const [r, h, a] of BACKDROP === 'HORIZON' ? [[200, 14, .6], [248, 20, .55], [285, 26, .5]] : [[200, 34, .75], [248, 46, .7], [285, 60, .65]]) {   /* (build 711) HORIZON: a LOW mist at the ranges' feet -- the tall bands were the flat fog wall across the street's end */ const mist = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
       uniforms: { uFog: MTNU.uFog, uA: { value: a } }, vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform vec3 uFog; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uFog, pow(max(1.0 - vY, 0.0), 1.6) * uA);\n#include <colorspace_fragment>\n}' }));
     mist.position.y = MTN.y0 + h / 2 + 2; mist.renderOrder = -2; mist.frustumCulled = false; farG.add(mist); } }
