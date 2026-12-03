@@ -252,4 +252,5 @@ function spiderJetFx(G, dt, off, ignite) { const S = G.spider, sc = SPIDER.scale
 function spiderRollDbg(i, go) { const G = golems.filter(g => g.alive && g.spider)[i]; if (!G) return null; const S = G.spider;
   if (go) { S.ball = { ph: 'roll', t: 0, roll: 99 }; S.curl = 1; S.air = false; return true; }
   const BC = spiderBallC(G); G.m.updateMatrixWorld(true); const w = S.root.localToWorld(BC.c.clone());
-  return { h: +(w.y - S.P.y).toFixed(3), spin: +S.spin.toFixed(2), x: +S.P.x.toFixed(2), z: +S.P.z.toFixed(2), rw: +BC.rw.toFixed(3), curl: +S.curl.toFixed(2) }; }
+  let lo = 1e9; S.root.traverse(o => { if (/tip|claw/.test(o.name) && o.parent.visible !== false) lo = Math.min(lo, o.getWorldPosition(_spBT).y); }); const bw = G.body.getWorldPosition(_spBT).y;
+  return { lo: +(lo - S.P.y).toFixed(3), body: +(bw - S.P.y).toFixed(3), h: +(w.y - S.P.y).toFixed(3), spin: +S.spin.toFixed(2), x: +S.P.x.toFixed(2), z: +S.P.z.toFixed(2), rw: +BC.rw.toFixed(3), curl: +S.curl.toFixed(2) }; }
