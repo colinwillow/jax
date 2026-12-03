@@ -27,6 +27,7 @@ runs the result from a blob URL -- no build step. **Order matters**: a `const`/`
 | `03_fx` | debris, particles, explosions, ground fx |
 | `04_enemies` | golems, the robot boss, KASA, wasps, MECH-02 |
 | `05_props` | sky pads, night lights, saucers, rockets, fire flipbook, grenades, power orbs |
+| `05m_bike` | THE BIKE: a blocky cyber motorcycle, ride / drift / jump / ram, its design sandbox `?sb=bike` (bank proof: `node tools/bike_bank_test.mjs`) |
 | `06_audio_input` | audio, touch pads / keyboard / gamepad |
 | `07_player` | player state, character loading, cast, mirrored melee clips, select stage |
 | `08_select` | character select screen |

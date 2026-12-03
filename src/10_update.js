@@ -58,6 +58,7 @@ function update(dt) {
   readInput();
   if (selecting || player.kd || player.readyT > 0) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player; P.dtLast = dt;
+  if (BIKE.on) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
   gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
   camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
@@ -1007,6 +1008,7 @@ renderer.setAnimationLoop(() => {
   { const c = camera, q = c.quaternion, o = c.position; /* (build 314) NaN CAMERA GUARD (his: "went over an edge and the whole screen went white, still making noises"): a non-finite camera renders a blank / white frame forever -- restore the last good camera and count it (perf panel: CAM NaN n) */
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
+  if (BIKE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
   if (DBG.camHook) DBG.camHook(camera, player); else if (SHAFT.on) { try { shaftCam(camera, player, dt); } catch (e) { if (!SHAFT.err) { SHAFT.err = 1; console.warn('shaft', e); } } } /* (05k, build 767) ?sb=shaft: top-down inside + the dark */
   try { clothTick(RECS[charId], dt); } catch (e) { if (!WRIB.cerr) { WRIB.cerr = 1; console.warn('cloth', e); } } /* (07, build 759) his own cloth chains */
   try { ribbonTick(RECS[charId], dt); } catch (e) { if (!WRIB.err) { WRIB.err = 1; console.warn('ribbons', e); } } /* (07, build 739) her waist ribbons */

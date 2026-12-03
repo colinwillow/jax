@@ -636,7 +636,7 @@ setTimeout(() => { const r = document.createElement('div'); r.style.cssText = 'd
 // default closed): LOOK / GRID / PERFORMANCE / PLAYER & MOVES / ENEMIES & BOTS / ONLINE / AUDIO / DEBUG / MISC. New rows: perfRow('SECTION', el).
 // Old code that still appends to `#perf .prow` keeps working: that first .prow is a hidden STAGING row, swept every PSEC.every ms -- each row is moved
 // into its section by its label (PSEC.rules) or its data-p key; an empty status chip follows the row beside it; anything unknown lands in MISC.
-const PSEC = { names: ['LOOK', 'GRID', 'PERFORMANCE', 'PLAYER & MOVES', 'CAMERA', 'ENEMIES & BOTS', 'ONLINE', 'AUDIO', 'DEBUG', 'MISC'], el: {}, every: 400, wait: 1500,
+const PSEC = { names: ['LOOK', 'GRID', 'PERFORMANCE', 'PLAYER & MOVES', 'CAMERA', 'BIKE', 'ENEMIES & BOTS', 'ONLINE', 'AUDIO', 'DEBUG', 'MISC'], el: {}, every: 400, wait: 1500,
   st: (() => { try { return JSON.parse(localStorage.getItem('jax.perfsec') || '{}'); } catch (e) { return {}; } })(),
   keys: { shadow: 'PERFORMANCE', res: 'PERFORMANCE', fcap: 'PERFORMANCE', bloomres: 'PERFORMANCE', gi: 'PERFORMANCE', bench: 'PERFORMANCE', drawrep: 'PERFORMANCE', look: 'LOOK', tune: 'LOOK',
     melee: 'PLAYER & MOVES', smash: 'PLAYER & MOVES', flourish: 'PLAYER & MOVES', slidetk: 'PLAYER & MOVES', airdodge: 'PLAYER & MOVES', saber: 'PLAYER & MOVES', melexit: 'PLAYER & MOVES', bspd: 'PLAYER & MOVES' },

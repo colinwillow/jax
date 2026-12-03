@@ -24,6 +24,7 @@
 05f_centipede
 05g_loot
 05h_puzzle
+05m_bike
 06_audio_input
 07_player
 07b_wallrun
