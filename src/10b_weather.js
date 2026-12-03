@@ -10,7 +10,17 @@
 const WXC = { mode: (() => { try { const v = localStorage.getItem('jax.weather'); return ['CLEAR', 'RAIN', 'STORM'].includes(v) ? v : 'CLEAR'; } catch (e) { return 'CLEAR'; } })(),
   box: new THREE.Vector3(34, 22, 34), drops: { RAIN: 1500, STORM: 2600 }, fall: { RAIN: 15, STORM: 21 }, wind: { RAIN: 3, STORM: 8 }, splash: 110,
   fogK: { CLEAR: 1, RAIN: .72, STORM: .58 }, fk: 1, k: 0, wet: 0, storm: 0, windA: .7, next: 4, strike: -1, t: 0 };
-const WXS = { life: .6, rate: 170, r: 8, i: 0, acc: 0 };   /* the splashes' ring buffer */
+const WXS = { life: .6, rate: 170, r: 8, i: 0, acc: 0, ms: 0, roof: 0 };
+// (build 663, his: "the rain should interact with buildings like it does the ground -- hit and drop splashes on the buildings, the blocks") WHERE A DROP
+// LANDS: the TOP of its column, looked down from above the camera (the rain box's top) -- the highest static top / block top / arrival-piece top
+// under it -- not the floor at her feet. A column with something solid at the rain's top (a tower, a roof over her) is SHELTERED: no splash.
+// A cheap column lookup per splash (the STATIC boxes + a walk down the cell grid), never a raycast; ~170 a second.
+function wxTop(x, z, yTop) { let top = 0;
+  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) { if (b.max.y <= yTop) { if (b.max.y > top) top = b.max.y; } else if (b.min.y < yTop) return NaN; }
+  if (typeof arrGround === 'function') { const a = arrGround(x, z, yTop); if (a > top) top = a; }
+  const j0 = Math.floor(yTop / CELL); if (cellAt(x, (j0 + .5) * CELL, z)) return NaN;
+  for (let j = j0 - 1; j >= 0 && (j + 1) * CELL > top; j--) if (cellAt(x, (j + .5) * CELL, z)) return (j + 1) * CELL;
+  return top; }   /* the splashes' ring buffer */
 const WXU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uB: { value: WXC.box }, uVel: { value: new THREE.Vector3(0, -15, 0) }, uNight: { value: 0 }, uK: { value: 0 },
   uP: { value: new THREE.Vector3() }, uFlash: WETU.uFlash, uSz: { value: new THREE.Vector2(1, 1) } };
 // (build 555, his: "make a slider for the rain size -- smaller, THINNER"): the streaks are half as wide and a bit shorter by default; perf LOOK sliders
@@ -87,7 +97,8 @@ WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
     wxSplash.visible = GF.kind === 'flat';
     if (wxSplash.visible) { const P = player, A = wxSplash.geometry.attributes.aW, w = A.array, N = WXC.splash; WXS.acc += WXS.rate * WXC.k * dt;   /* spawn round her NOW, keep them where they land */
       for (let n = Math.min(Math.floor(WXS.acc), 24); n > 0; n--) { const r = WXS.r * Math.sqrt(Math.random()), t = Math.random() * 6.2832, x = P.pos.x + Math.cos(t) * r, z = P.pos.z + Math.sin(t) * r;
-        let y = NaN; try { y = floorBelow(x, z, P.pos.y + 1.5); } catch (e) {} const i = WXS.i * 4; WXS.i = (WXS.i + 1) % N;
+        let y = NaN; const t0 = performance.now(); try { y = wxTop(x, z, Math.max(P.pos.y + 1.5, camera.position.y) + 10); } catch (e) {} WXS.ms += performance.now() - t0; const i = WXS.i * 4; WXS.i = (WXS.i + 1) % N;
+        if (y > P.pos.y + .6) WXS.roof++;   /* (count: splashes landing above her feet -- roofs, ledges) */
         if (Number.isFinite(y) && y > P.pos.y - 12) { w[i] = x; w[i + 1] = y; w[i + 2] = z; w[i + 3] = WXC.t + Math.random() * .05; } else w[i + 3] = -1e4; }
       WXS.acc -= Math.floor(WXS.acc); if (WXS.acc > 24) WXS.acc = 0; A.needsUpdate = true; } }
   // lightning
@@ -112,4 +123,4 @@ setTimeout(() => { const b = document.createElement('button'), lbl = () => { b.t
     for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
     i.addEventListener('input', () => { WXU.uSz.value[c] = +i.value; lb(); try { localStorage.setItem(key, i.value); } catch (e) {} });
     r.append(t, i); perfRow('LOOK', r); } }, 0);
-window.JAX && (window.JAX.wx = WXC, window.JAX.wxM = { rain: wxRain, splash: wxSplash, bolt: wxBolt, U: WXU });
+window.JAX && (window.JAX.wx = WXC, window.JAX.wxM = { rain: wxRain, splash: wxSplash, bolt: wxBolt, U: WXU, S: WXS, top: wxTop });
