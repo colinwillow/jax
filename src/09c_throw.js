@@ -156,7 +156,7 @@ setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { COOK, cookTick })
 // cocked throw to the hunched AIR DROP pose by how far the arc is pulled in (AIRG.u: 1 at 0 m .. 0 at GREN.min); a release throws along the arc with the
 // cooked fuse (a pulled-in one with the drop flick). The quick tap stays the instant bomb-jump drop. Perf PLAYER & MOVES: AIR GRENADE AIM ARC+DOWN /
 // DOWN ONLY (jax.airGren; DOWN ONLY = the build-677 drop ring).
-const AIRG = { mode: 'ARC+DOWN', u: 0, uRel: 0 };
+const AIRG = { mode: 'ARC+DOWN', u: 0, uRel: 0, cu: 0 }; /* cu: the CAMERA's pull-in (0 at the neutral arc .. 1 at straight down): 10 eases the down-shot tip by it (P.dropBend) */
 try { if (localStorage.getItem('jax.airGren') === 'DOWN ONLY') AIRG.mode = 'DOWN ONLY'; } catch (e) {}
 setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'AIR GRENADE AIM: ' + AIRG.mode; }; draw();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRG.mode = AIRG.mode === 'ARC+DOWN' ? 'DOWN ONLY' : 'ARC+DOWN'; try { localStorage.setItem('jax.airGren', AIRG.mode); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
@@ -164,8 +164,8 @@ setTimeout(() => { const b = document.createElement('button'), draw = () => { b.
 function airArcOn() { const P = player; return AIRG.mode === 'ARC+DOWN' && !P.grounded && GF.kind === 'flat' && typeof AIRNADE !== 'undefined' && AIRNADE.mode === 'DROP'; }
 function airArcHeld() { return airArcOn() && QN.held && ((typeof gb !== 'undefined' && gb && gb.stick) || !!AIRNADE.arc); }
 // how far the arc is pulled in (from the aim point she will throw to), every frame
-function airArcTick() { const P = player; if (!airArcHeld()) { AIRG.u = damp(AIRG.u, 0, 8, player.dtLast || .016); return; }
-  const T = TPS.tgt; const d = T ? Math.hypot(T.x - P.pos.x, T.z - P.pos.z) : GREN.min; AIRG.u = clamp(1 - d / GREN.min, 0, 1); }
+function airArcTick() { const P = player; if (!airArcHeld()) { AIRG.u = damp(AIRG.u, 0, 8, player.dtLast || .016); AIRG.cu = 0; return; }
+  const T = TPS.tgt; const d = T ? Math.hypot(T.x - P.pos.x, T.z - P.pos.z) : GREN.min; AIRG.u = clamp(1 - d / GREN.min, 0, 1); { const c = clamp(1 - d / ((GREN.min + GREN.max) / 2), 0, 1); AIRG.cu = c * c * (3 - 2 * c); } }
 function airArcRelease() { AIRG.uRel = airArcHeld() ? AIRG.u : 0; if (AIRG.uRel > .5 && typeof AD !== 'undefined' && AD.on) { AD.ft = 0; AD.quick = false; } }
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { AIRG, airArcHeld }); }, 0);
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { gbTest: { open(ky) { gb = { id: -7, t0: performance.now() - 1000, cx: 0, cy: 0, kx: 0, ky, stick: false, out: false }; gbOpen(); }, set(ky) { if (gb) gb.ky = ky; },

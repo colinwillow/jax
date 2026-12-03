@@ -1145,7 +1145,7 @@ function airNadeTick(dt) { const A = AIRNADE, P = player, now = performance.now(
   if (A.btn && !A.on && !A.arc && now - A.t0 > A.hold * 1000) { if (airNadeOK()) { if (AIRG.mode === 'ARC+DOWN') { A.arc = true; QN.held = true; } else airNadeAim(); } else A.btn = null; } /* (09c) ARC+DOWN: the held pad / key opens the throw arc (the crosshair's point) */
   if (typeof gb !== 'undefined' && gb && !gb.stick && !gb.air && !A.on && airNadeOK() && now - gb.t0 > A.hold * 1000) { if (AIRG.mode === 'ARC+DOWN') gbOpen(); else { gb.air = true; airNadeAim(); } }
   if (A.on && (P.grounded || selecting)) { A.on = false; A.btn = null; if (typeof gb !== 'undefined' && gb) gb.air = false; } /* landed while aiming: back to normal */
-  P.dropBend = damp(P.dropBend || 0, A.on ? -1.1 : 0, 10, dt); /* the full down-shot tip (DSCAM.max): the landing ring well in view */
+  P.dropBend = damp(P.dropBend || 0, A.on ? -1.1 : typeof AIRG !== 'undefined' && airArcHeld() ? -1.1 * AIRG.cu : 0, 10, dt); /* (09c ARC+DOWN) tips over by how far the arc is pulled in */ /* the full down-shot tip (DSCAM.max): the landing ring well in view */
   if (!A.ring) { A.ring = new THREE.Mesh(fbRingGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), toneMapped: false, transparent: true, opacity: .85, depthWrite: false })); A.ring.renderOrder = 2; A.ring.visible = false; scene.add(A.ring); }
   if (!A.on) { A.ring.visible = false; return; }
   // the nudge: touch = the button's drag, pad = the right stick (camera right / forward), eased
