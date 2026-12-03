@@ -792,6 +792,22 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
 const IM0 = { list: [] };
 setInterval(() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) { if (o.userData.lm0 === undefined) o.userData.lm0 = o.layers.mask; L.push(o); } }); IM0.list = L; }, 1000);
 function im0Tick() { for (const m of IM0.list) { const want = m.count > 0 ? m.userData.lm0 : 0; if (m.layers.mask !== want) m.layers.mask = want; } }
+/* LIGHTS LEAN (optimization pass, his phone: 0.75x RES floor, GPU-bound at 213-500k tris -- the cost is per PIXEL): every lit pixel ran 14 lights,
+   7 of them dark in normal play -- the select stage's 3 directionals (faded to 0 once he plays) and the 4 flash point lights (explosion / pickup /
+   gun / muzzle: 0 between shots). three keeps a light in every shader while it is visible, whatever its intensity. ON: the select lights leave
+   the scene's light list once faded (one recompile at that moment, not per frame); the 4 flash lights stay as the systems' handles but never light --
+   ONE shared point light copies whichever of them is brightest each frame (so two flashes at once show only the stronger). 14 -> 9 lights per pixel.
+   Perf panel: LIGHTS LEAN ON / OFF (jax.lean). */
+const LLEAN = { on: (() => { try { return localStorage.getItem('jax.lean') !== '0'; } catch (e) { return true; } })(), fx: null, src: null };
+function lightLean() { const sel = [selKey, selRim, selFill];
+  if (!LLEAN.src) { LLEAN.src = [flash, PICKLIGHT, gunLight, flashLight].filter(l => l && l.isPointLight); LLEAN.fx = new THREE.PointLight(0xffffff, 0, 10, 1.6); scene.add(LLEAN.fx); }
+  const selOn = !LLEAN.on || selK > .01; for (const l of sel) if (l.visible !== selOn) l.visible = selOn;
+  for (const l of LLEAN.src) if (l.visible === LLEAN.on) l.visible = !LLEAN.on;
+  const F = LLEAN.fx; if (F.visible !== LLEAN.on) F.visible = LLEAN.on; if (!LLEAN.on) return;
+  let best = null; for (const l of LLEAN.src) if (l.intensity > (best ? best.intensity : 1e-3)) best = l;
+  if (!best) { F.intensity = 0; return; } best.updateMatrixWorld(); F.position.setFromMatrixPosition(best.matrixWorld); F.color.copy(best.color); F.intensity = best.intensity; F.distance = best.distance; F.decay = best.decay; }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'LIGHTS LEAN ' + (LLEAN.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LLEAN.on = !LLEAN.on; try { localStorage.setItem('jax.lean', LLEAN.on ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
 // the CPU split (frame-rate pass, his: "when the wasps come out it starts getting slow"): per frame, averaged since the last readout -- the whole game
 // update, the enemies in it, the WASPS alone (and how many are alive), the bullets, and the render submit (draw calls + post). cpu >> their sum = the rest
@@ -833,7 +849,7 @@ renderer.setAnimationLoop(() => {
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (DBG.camHook) DBG.camHook(camera, player);
   try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
-  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
+  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lightLean(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
