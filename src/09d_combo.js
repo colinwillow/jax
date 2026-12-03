@@ -8,12 +8,12 @@
 // out pays POWER (hits x (rank + 1) x CMBX.pay) with a tally pop ("42 HITS . S . +120 POWER"). HUD: a white-glass readout on the RIGHT under the map -- the hit
 // count big, the rank letter, the window bar; it lights in the rank colour on a rank-up, fades back to glass when idle, hidden at 0. (The old 248 kill combo still
 // counts underneath -- its warp keeps working -- but its 'COMBO xn' is hidden while this is on.) Perf section COMBO.
-const CMBX = { on: true, win: 2, dropMode: 'DROP', th: 1, mulK: 1, pay: .5, decay: 14, dedupe: .07,
+const CMBX = { style: 'ARCADE', size: 1, on: true, win: 2, dropMode: 'DROP', th: 1, mulK: 1, pay: .5, decay: 14, dedupe: .07,
   ranks: ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'], at: [0, 40, 100, 180, 280, 400, 550], mul: [1, 1.25, 1.5, 1.75, 2, 2.5, 3],
   cols: ['#b8c4cc', '#8ab8ff', '#5ae0ff', '#6aff9a', '#ffd84a', '#ff9a4a', '#ff4ad2'],
   n: 0, t: 0, s: 0, r: 0, last: null, rep: 0, recent: [], seen: {}, lastHitT: -9, vacc: 0, src: '' };
-try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
-const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK })); } catch (e) {} };
+try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK', 'style', 'size']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
+const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK, style: CMBX.style, size: CMBX.size })); } catch (e) {} };
 // ---- the HUD
 const cmbEl = document.createElement('div');
 cmbEl.style.cssText = 'position:fixed;right:12px;top:150px;z-index:21;pointer-events:none;display:none;min-width:92px;padding:7px 11px 8px;border-radius:12px;'
@@ -24,8 +24,32 @@ cmbEl.innerHTML = '<div style="display:flex;align-items:flex-end;justify-content
   + '<div style="margin-top:6px;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden"><div data-b style="height:100%;width:100%;background:#fff"></div></div>';
 document.body.appendChild(cmbEl);
 const cmbN = cmbEl.querySelector('[data-n]'), cmbR = cmbEl.querySelector('[data-r]'), cmbB = cmbEl.querySelector('[data-b]');
-const cmbPop = document.createElement('div'); cmbPop.style.cssText = 'position:fixed;right:12px;top:230px;z-index:21;pointer-events:none;display:none;font:900 13px/1.2 system-ui,sans-serif;letter-spacing:.12em;color:#fff;text-align:right;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 10px rgba(255,255,255,.35)';
+const cmbPop = document.createElement('div'); cmbPop.style.cssText = 'position:fixed;right:12px;top:230px;z-index:21;pointer-events:none;display:none;font:900 13px/1.2 system-ui,sans-serif;letter-spacing:.12em;color:#fff;text-align:right;padding:4px 9px;border-radius:9px;background:rgba(14,8,32,.62)'; /* (807) no text-shadow / filter on the HUD */
 document.body.appendChild(cmbPop);
+// ARCADE counter (his, 807: "on horizontal it's over in the right, I didn't even really see it ... a sprite sheet of old arcade, almost Street Fighter writing ... 2X 3X 4X,
+// not huge, in the upper middle of the screen"): the hit count as 'nX' in baked sprite lettering (images/ui/combo_digits.webp: 8 x 2 cells of 128 x 160 --
+// 0-9, X, D C B A S; gradient, outline + glow baked in, NO css filter / shadow on it), centred at the TOP MIDDLE (clear of the bars top-left + the map
+// top-right), the rank letter small beside it; a slam-in pop on every hit, a shake on a rank-up, a slim window bar under. Perf COMBO: COUNTER STYLE ARCADE /
+// OLD CARD, COUNTER SIZE.
+const ARC = { ch: '0123456789XDCBAS', h: 52 };
+{ const im = new Image(); im.src = './images/ui/combo_digits.webp?v=' + BUILD; ARC.img = im; } /* preloaded: the first combo never pops in blank */
+const arcEl = document.createElement('div');
+arcEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + max(58px, 9vh));z-index:21;pointer-events:none;display:none;transform:translateX(-50%);text-align:center;will-change:transform';
+arcEl.innerHTML = '<div data-row style="display:flex;align-items:flex-end;justify-content:center"></div><div style="margin:2px auto 0;width:64%;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden"><div data-ab style="height:100%;width:100%;background:#ff4ad2"></div></div>';
+document.body.appendChild(arcEl);
+const arcRow = arcEl.querySelector('[data-row]'), arcBar = arcEl.querySelector('[data-ab]'), arcG = [], arcRk = [];
+const arcMk = () => { const d = document.createElement('div'); d.style.cssText = 'background-repeat:no-repeat;flex:none'; arcRow.appendChild(d); return d; };
+function arcSet(d, c, k, gap = 0) { const i = ARC.ch.indexOf(c), h = ARC.h * CMBX.size * k, w = h * .8, col = i % 8, row = Math.floor(i / 8);
+  d.style.display = ''; d.style.backgroundImage = "url('./images/ui/combo_digits.webp?v=" + BUILD + "')"; d.style.width = w + 'px'; d.style.height = h + 'px';
+  d.style.backgroundSize = (w * 8) + 'px ' + (h * 2) + 'px'; d.style.backgroundPosition = (-col * w) + 'px ' + (-row * h) + 'px'; d.style.marginLeft = (gap || -w * .16) + 'px'; }
+function arcDraw(hit, up) { const txt = String(CMBX.n) + 'X', rk = CMBX.ranks[CMBX.r];
+  while (arcG.length < txt.length) arcG.push(arcMk()); while (arcRk.length < 3) arcRk.push(arcMk()); /* the rank letters stay after the count's glyphs */
+  for (const d of arcRk) arcRow.appendChild(d);
+  for (let g = 0; g < arcG.length; g++) { if (g < txt.length) arcSet(arcG[g], txt[g], txt[g] === 'X' ? .78 : 1); else arcG[g].style.display = 'none'; }
+  for (let g = 0; g < arcRk.length; g++) { if (g < rk.length) arcSet(arcRk[g], rk[g], .48, g === 0 ? ARC.h * CMBX.size * .12 : 0); else arcRk[g].style.display = 'none'; }
+  arcBar.style.background = CMBX.cols[CMBX.r];
+  if (up) arcEl.animate([{ transform: 'translateX(-50%) scale(1.5)' }, { transform: 'translateX(calc(-50% - 7px)) scale(1)', offset: .3 }, { transform: 'translateX(calc(-50% + 6px))', offset: .45 }, { transform: 'translateX(calc(-50% - 4px))', offset: .6 }, { transform: 'translateX(calc(-50% + 2px))', offset: .75 }, { transform: 'translateX(-50%)' }], { duration: 420, easing: 'ease-out' });
+  else if (hit) arcEl.animate([{ transform: 'translateX(-50%) scale(1.32)' }, { transform: 'translateX(-50%) scale(.96)', offset: .55 }, { transform: 'translateX(-50%) scale(1)' }], { duration: 170, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
 let cmbPlaceT = 0;
 function cmbPlace() { const mf = ['mapframe', 'minimap'].map(id => document.getElementById(id)).find(e => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none');
   let top = 150, right = 12; if (mf) { const r = mf.getBoundingClientRect(); top = Math.round(r.bottom + 10); right = Math.max(8, Math.round(innerWidth - r.right)); }
@@ -42,11 +66,11 @@ function comboHit(verb, G) { if (!CMBX.on || selecting) return; verb = verb || '
   CMBX.n++; CMBX.t = CMBX.win; CMBX.s += v; CMBX.lastHitT = now;
   const r = cmbRankOf(CMBX.s); if (r > CMBX.r) cmbRankUp(r); /* down only through the bleed (cmbTick) */
   cmbDraw(true); }
-function cmbRankUp(r) { CMBX.r = r; const col = CMBX.cols[r];
+function cmbRankUp(r) { CMBX.r = r; const col = CMBX.cols[r]; CMBX.upNow = true;
   sfxSet('powerup', .3 + r * .05, .92 + r * .06, .94 + r * .06); sfxSet('ui', .35, 1.5 + r * .1, 1.55 + r * .1); if (typeof hudPulse === 'function') { try { hudPulse('big', .45 + r * .08); } catch (e) {} }
   cmbR.animate([{ transform: 'scale(2.1) rotate(-8deg)', opacity: .2 }, { transform: 'scale(.92) rotate(0)', opacity: 1, offset: .55 }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
   cmbEl.style.borderColor = col; cmbEl.style.boxShadow = `0 0 16px ${col}aa, 0 2px 14px rgba(0,0,0,.25)`; }
-function cmbDraw(hit) { cmbN.textContent = CMBX.n; cmbR.textContent = CMBX.ranks[CMBX.r]; const col = CMBX.cols[CMBX.r]; cmbR.style.color = col; cmbB.style.background = col;
+function cmbDraw(hit) { if (CMBX.style === 'ARCADE') { arcDraw(hit, CMBX.upNow); CMBX.upNow = false; } cmbN.textContent = CMBX.n; cmbR.textContent = CMBX.ranks[CMBX.r]; const col = CMBX.cols[CMBX.r]; cmbR.style.color = col; cmbB.style.background = col;
   if (hit) cmbN.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 120 }); }
 function cmbEnd(dropped) { const n = CMBX.n, r = CMBX.r;
   if (!dropped && n >= 3) { const bonus = Math.round(n * (r + 1) * CMBX.pay * CMBX.mulK); if (bonus > 0 && typeof POWER !== 'undefined') { POWER.n += bonus; if (typeof powDraw === 'function') powDraw(true); }
@@ -54,14 +78,18 @@ function cmbEnd(dropped) { const n = CMBX.n, r = CMBX.r;
   else if (dropped && n >= 3) cmbTally(`${n} HITS · DROPPED`, '#ff6a6a');
   CMBX.n = 0; CMBX.t = 0; CMBX.s = 0; CMBX.r = 0; CMBX.last = null; CMBX.rep = 0; CMBX.recent.length = 0; }
 function cmbTally(txt, col) { cmbPop.textContent = txt; cmbPop.style.color = col; cmbPop.style.display = '';
-  cmbPop.animate([{ opacity: 0, transform: 'translateY(6px) scale(.9)' }, { opacity: 1, transform: 'translateY(0) scale(1.06)', offset: .15 }, { opacity: 1, transform: 'scale(1)', offset: .75 }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 1900, easing: 'ease-out' }).onfinish = () => { cmbPop.style.display = 'none'; }; }
+  cmbPop.animate([{ opacity: 0, translate: '0 6px', scale: '.9' }, { opacity: 1, translate: '0 0', scale: '1.06', offset: .15 }, { opacity: 1, scale: '1', offset: .75 }, { opacity: 0, translate: '0 -8px' }], { duration: 1900, easing: 'ease-out' }).onfinish = () => { cmbPop.style.display = 'none'; }; }
 function comboHurt() { if (!CMBX.on || CMBX.n === 0) return; if (CMBX.dropMode === 'HALF') { CMBX.n = Math.ceil(CMBX.n / 2); CMBX.s *= .5; CMBX.r = cmbRankOf(CMBX.s); cmbDraw(false); } else cmbEnd(true); }
 // VOLTS picked up during a chain (05g): x the rank, whole volts paid as they add up
 function cmbVolts() { CMBX.vacc += cmbMul(); const w = Math.floor(CMBX.vacc + 1e-6); CMBX.vacc -= w; return w; }
 function cmbTick(dt) { const show = CMBX.on && CMBX.n > 0 && !selecting;
   if (CMBX.n > 0) { CMBX.t -= dt; CMBX.s = Math.max(0, CMBX.s - CMBX.decay * dt); const r = cmbRankOf(CMBX.s); if (r < CMBX.r) { CMBX.r = r; cmbDraw(false); } if (CMBX.t <= 0) cmbEnd(false); }
-  if ((cmbEl.style.display !== 'none') !== show) cmbEl.style.display = show ? '' : 'none';
-  if (!show) return; cmbPlaceT -= dt; if (cmbPlaceT <= 0) { cmbPlaceT = .5; cmbPlace(); }
+  const arc = CMBX.style === 'ARCADE', showC = show && !arc, showA = show && arc;
+  if ((cmbEl.style.display !== 'none') !== showC) cmbEl.style.display = showC ? '' : 'none';
+  if ((arcEl.style.display !== 'none') !== showA) { arcEl.style.display = showA ? '' : 'none'; if (showA) arcDraw(false, false); }
+  if (showA) { arcBar.style.width = (100 * clamp(CMBX.t / CMBX.win, 0, 1)).toFixed(1) + '%'; arcEl.style.opacity = clock - CMBX.lastHitT > .9 ? '.72' : '1';
+    const r = arcEl.getBoundingClientRect(); if (r.height) { cmbPop.style.top = Math.round(r.bottom + 6) + 'px'; cmbPop.style.right = 'auto'; cmbPop.style.left = '50%'; cmbPop.style.transform = 'translateX(-50%)'; cmbPop.style.textAlign = 'center'; } return; }
+  if (!show) return; cmbPop.style.left = 'auto'; cmbPop.style.transform = 'none'; cmbPop.style.textAlign = 'right'; cmbPlaceT -= dt; if (cmbPlaceT <= 0) { cmbPlaceT = .5; cmbPlace(); }
   cmbB.style.width = (100 * clamp(CMBX.t / CMBX.win, 0, 1)).toFixed(1) + '%';
   const idle = clock - CMBX.lastHitT > .9; cmbEl.style.opacity = idle ? '.78' : '1'; if (idle) { cmbEl.style.borderColor = 'rgba(255,255,255,.38)'; cmbEl.style.boxShadow = '0 2px 14px rgba(0,0,0,.25)'; } }
 // ---- the sources: which verb is landing (wrappers set CMBX.src around the hit paths; the counters are hurtGolem + botHurt)
@@ -80,6 +108,8 @@ setTimeout(() => { const sec = 'COMBO';
     const val = row.querySelector('b'), draw = () => { val.textContent = fmt(get()); }; draw();
     row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); set(+clamp(Math.round((get() + +b.dataset.d * step) / step) * step, lo, hi).toFixed(2)); cmbSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); });
     perfRow(sec, row); };
+  btn('COUNTER STYLE', () => CMBX.style === 'ARCADE' ? 'ARCADE' : 'OLD CARD', () => { CMBX.style = CMBX.style === 'ARCADE' ? 'CARD' : 'ARCADE'; if (CMBX.n) cmbDraw(false); });
+  num('COUNTER SIZE', () => CMBX.size, v => { CMBX.size = v; if (CMBX.n) cmbDraw(false); }, .6, 1.6, .05, v => v.toFixed(2) + 'x');
   btn('COMBO', () => CMBX.on ? 'ON' : 'OFF', () => { CMBX.on = !CMBX.on; if (!CMBX.on) cmbEnd(true); });
   num('COMBO WINDOW', () => CMBX.win, v => { CMBX.win = v; }, 1, 4, .1, v => v.toFixed(1) + ' s');
   btn('COMBO ON HIT', () => CMBX.dropMode, () => { CMBX.dropMode = CMBX.dropMode === 'DROP' ? 'HALF' : 'DROP'; });
