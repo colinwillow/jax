@@ -316,6 +316,9 @@ function genChunk(cx, cz) {
 // structure that was hit, so anything RESTING ON another structure (a crate on a crate, the outpost's glass tower on its roof) hung in the
 // air when what held it went. Now the check floods every block TOUCHING the hit area, whatever structure it belongs to, from the hit
 // structures' blocks and the neighbours of every block removed since the last check (REMOVED); what no longer reaches the ground falls.
+const COLL = { cap: 260, full: (() => { try { return localStorage.getItem('jax.collfull') === '1'; } catch (e) { return false; } })() };
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'COLLAPSE DEBRIS ' + (COLL.full ? 'FULL' : 'CHUNKED'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COLL.full = !COLL.full; try { localStorage.setItem('jax.collfull', COLL.full ? '1' : '0'); } catch (er) {} lbl(); }); row.appendChild(b); }, 0);
 function collapse(sids) {
   const seeds = [];
   for (const sid of sids) { const set = structs.get(sid); if (set) for (const K of set) { const c = cells.get(K); if (c) seeds.push(c); } }
@@ -329,12 +332,22 @@ function collapse(sids) {
   for (const K of region) { const c = cells.get(K); if (c.anchored) { held.add(K); stack.push(c); } }
   while (stack.length) { const c = stack.pop();
     for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; held.add(K); stack.push(cells.get(K)); } }
-  const drift = new Map();
-  for (const K of region) { if (held.has(K)) continue; const c = cells.get(K); if (!c) continue;
+  const drift = new Map(), loose = [];
+  for (const K of region) { if (held.has(K)) continue; const c = cells.get(K); if (c) loose.push(c); }
+  // (optimization pass) COLLAPSE CHUNKS: one debris piece per loose block let a felled tower spawn the whole 1400-piece ring in one frame (a 2745-block
+  // building: 32 ms headless, 1400 pieces then simulated for 5-8 s). Over COLL.cap loose blocks they fall as CHUNKS -- the blocks binned into b x b x b
+  // groups (b the smallest of 2..5 that fits the cap), one piece per group at its centre, b x the size, the group's first block's colour + family. The
+  // mass still comes down; it's coarser. Perf panel: COLLAPSE DEBRIS CHUNKED / FULL (jax.collfull).
+  let bs = 1; if (!COLL.full && loose.length > COLL.cap) { for (bs = 2; bs < 5; bs++) { const S = new Set(); for (const c of loose) S.add(key(Math.floor(c.i / bs), Math.floor(c.j / bs), Math.floor(c.k / bs))); if (S.size <= COLL.cap) break; } }
+  const bins = new Map();
+  for (const c of loose) { const bk = bs === 1 ? c.K : key(Math.floor(c.i / bs), Math.floor(c.j / bs), Math.floor(c.k / bs)); let B = bins.get(bk); if (!B) bins.set(bk, B = { c, n: 0, x: 0, y: 0, z: 0 }); B.n++; B.x += c.i; B.y += c.j; B.z += c.k; }
+  for (const B of bins.values()) { const c = B.c;
     let dv = drift.get(c.sid); if (!dv) drift.set(c.sid, dv = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)));   // a loose block falls as debris that keeps its structure's shared drift + a little spin
-    _c.setHex(c.color);
-    spawnDebris((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98, rand(5, 8), .6, c.fam);
-    removeCell(c); }
+    _c.setHex(c.color); const sz = bs === 1 ? 1 : Math.max(1, Math.cbrt(B.n));
+    spawnDebris((B.x / B.n + .5) * CELL, (B.y / B.n + .5) * CELL, (B.z / B.n + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98 * sz, rand(5, 8), .6, c.fam); }
+  /* removeCell per block re-showed each block's covered neighbours -- mostly blocks about to go too: all leave first, then the survivors they uncover show */
+  for (const c of loose) { hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); }
+  for (const c of loose) for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n && n.idx < 0) showCell(n); }
   REMOVED.length = 0;
   archLantern();
 }
