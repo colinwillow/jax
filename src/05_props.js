@@ -176,9 +176,9 @@ function updateNightLights(dt) {
     _nlc.sort((a, b) => a[0] - b[0]);
   }
   /* (optimization pass) LAMP LIGHTS: each pool light is one more light in every lit pixel's shader. NEAREST 2 (default) keeps only the 2 nearest lamps /
-     crystals / burning barrels lit; ALL 4 as before. The count never changes with the time of day (a change recompiles every lit material);
-     only the switch changes it. Perf panel LAMP LIGHTS NEAREST 2 / ALL 4 (jax.lamp4). */
-  const nOn = NL.all ? NLIGHTS.length : 2;   /* a fixed count, day and night (dark by day): a count change recompiles every lit material */
+     crystals / burning barrels lit; ALL 4 as before. By day (f <= .03, every pool light dark) the pool leaves the light list. A change of the count
+     recompiles once (dusk / dawn, or the switch), never per frame. Perf panel LAMP LIGHTS NEAREST 2 / ALL 4 (jax.lamp4). */
+  const nOn = f > .03 ? (NL.all ? NLIGHTS.length : 2) : 0;
   for (let i = 0; i < NLIGHTS.length; i++) { const L = NLIGHTS[i], c = _nlc[i], v = i < nOn; if (L.visible !== v) L.visible = v;
     if (c && v) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * f; } else L.intensity = 0; }
 }
