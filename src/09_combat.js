@@ -874,6 +874,7 @@ const GUNS = {
   dual: { cd: .1, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .5, kick: .3 }, // (build 189) one shot per gun, alternating
   rifle: { cd: .34, dmg: 2, speed: 95, spread: 0, snd: 'rifle', vol: .6, kick: .6 },
   rifle_auto: { cd: .085, dmg: .5, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25 },
+  uzi: { cd: .077, dmg: .38, speed: 70, spread: .045, snd: 'auto', vol: .3, kick: .14 }, /* (uzi) ~13 rps, one-handed (05g UZI) */
   shotgun: { cd: .9, dmg: .7, speed: 70, spread: 0, snd: 'rifle', vol: .75, kick: 1.3 }, /* (shotgun) ~1.1 shots/s, 8 pellets (05g SG) */
   mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32 }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };
@@ -1571,7 +1572,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
-  if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.mg && MG.snd) {} /* (mg) its own start / loop / stop (05g) */ else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
+  if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.uzi) sfxSet('auto', GN.vol, 1.24, 1.38); /* (uzi) the auto rifle's crack, pitched up + light */ else if (GN === GUNS.mg && MG.snd) {} /* (mg) its own start / loop / stop (05g) */ else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
   netShot(from, dir, GN, ptk); /* ONLINE (11_net): the others see this shot (visual only); (pistol types) + its type */
 }
 const _mc = new THREE.Color(), _hsl = {};

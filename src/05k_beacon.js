@@ -9,7 +9,7 @@
 // Enemies that die drop a gun now and then (GUN DROPS). Cheap: the pedestals / cradles / beams are 3 InstancedMeshes; beacons past GB.sleep m don't update.
 // Perf: GUN BEACONS ON / OFF, BEACON DENSITY, GUN DROPS, BEACON RESPAWN s. Minimap: a small gold mark per live beacon. Debug: JAX.gb.
 const GB = { on: true, density: 1, dropP: .12, respawn: 45, sleep: 60, N: 96, list: [], byChunk: new Map(),
-  w: { mg: 3, rifle_auto: 3, rifle: 3, shotgun: 3, dual: 2, rpg: 2, homing: 1 }, wHive: { rpg: 4, homing: 3, mg: 2, rifle_auto: 1 }, seen: new WeakSet(), stats: {} };
+  w: { mg: 3, rifle_auto: 3, rifle: 3, shotgun: 3, uzi: 3, dual: 2, rpg: 2, homing: 1 }, wHive: { rpg: 4, homing: 3, mg: 2, rifle_auto: 1 }, seen: new WeakSet(), stats: {} };
 try { const g = k => localStorage.getItem('jax.gb.' + k); if (g('on') === '0') GB.on = false; for (const k of ['density', 'dropP', 'respawn']) { const v = g(k); if (v !== null && +v >= 0) GB[k] = +v; } } catch (e) {}
 { const ped = new THREE.CylinderGeometry(.34, .42, .9, 8).translate(0, .45, 0), cra = new THREE.TorusGeometry(.38, .03, 6, 28).rotateX(Math.PI / 2), beam = new THREE.CylinderGeometry(.16, .26, 16, 12, 1, true).translate(0, 8, 0);
   const pedM = new THREE.MeshStandardMaterial({ color: 0x2c2e3a, roughness: .5, metalness: .55, emissive: 0x1a1020 }), craM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, .45), toneMapped: false });

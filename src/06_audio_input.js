@@ -115,7 +115,7 @@ function sfxPick(set, vol, r0 = 1, r1 = r0, pan = .2) { if (!AC) return false; c
   if (AC.createStereoPanner) { const P = AC.createStereoPanner(); P.pan.value = rand(-pan, pan); g.connect(P); out = P; } out.connect(OUT());
   const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(g); src.start(); return true; }
 // GUN EQUIP: each gun its own handling -- the pistol's SLIDE RACK, the rifle's MAG + CHARGING HANDLE, the launchers a PROPANE TANK clunk + hiss + latch
-const EQSND = { pistol: 'eq_pistol', dual: 'eq_pistol', rifle: 'eq_rifle', rifle_auto: 'eq_rifle', mg: 'eq_heavy', shotgun: 'eq_rifle', rpg: 'eq_heavy', homing: 'eq_heavy', grenade: 'am', last: '', t: -9 };
+const EQSND = { pistol: 'eq_pistol', dual: 'eq_pistol', uzi: 'eq_pistol', rifle: 'eq_rifle', rifle_auto: 'eq_rifle', mg: 'eq_heavy', shotgun: 'eq_rifle', rpg: 'eq_heavy', homing: 'eq_heavy', grenade: 'am', last: '', t: -9 };
 function sfxEquip(w) { if (!AC) return; const set = EQSND[w]; if (!set) return; const now = AC.currentTime; if (w === EQSND.last && now - EQSND.t < .6) return; EQSND.last = w; EQSND.t = now; /* a pickup that swaps in racks ONCE */
   sfxPick(set, set === 'eq_heavy' ? .85 : .75, w === 'dual' ? 1.06 : w === 'rifle_auto' ? 1.05 : w === 'homing' ? 1.04 : .97, w === 'dual' ? 1.1 : w === 'rifle_auto' ? 1.09 : w === 'homing' ? 1.08 : 1.02); }
 function sfxAmmo() { sfxPick('am', .75, .96, 1.06); }
@@ -133,7 +133,7 @@ function sfxVolt(k = 1, big = false) { if (!AC) return; const now = AC.currentTi
   clearTimeout(VSND.tid); const n = VLAD.n; if (n >= VSND.tallyAt) VSND.tid = setTimeout(() => { if (VLAD.n === n) sfxPick('cv_tally', .7, .98, 1.03, .15); }, VLAD.reset * 1000 + 60); }
 // RELOAD (build 377): sfxReload(gun) -> the gun class's full reload (~1.0-1.8 s: mag out, mag in, slide / charging handle; the launcher: latch, tank clunk
 // on a chain, gas hiss, breech latch). Returns its length in seconds, so a reload mechanic can time itself to it. The perf panel's RELOAD SOUND button auditions it.
-const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', mg: 'rl_auto', shotgun: 'rl_rifle', rpg: 'rl_heavy', homing: 'rl_heavy' };
+const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', uzi: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', mg: 'rl_auto', shotgun: 'rl_rifle', rpg: 'rl_heavy', homing: 'rl_heavy' };
 function sfxReload(w) { const set = RLSND[w]; if (!set || !AC) return 0; const L = SNDS[set], i = Math.floor(Math.random() * L.length), buf = sndGet(L[i]); if (!buf) return 0;
   const g = AC.createGain(); g.gain.value = .8; g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.98, 1.02); src.connect(g); src.start(); return buf.duration; }
 // THE PLASMA GRIND (build 388): sfxSlideStart on the slide (the ignite + bite, then the LOOP fades in: electric blade hum + spark crackle + sizzle + a block
@@ -321,7 +321,7 @@ function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punc
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
 const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2(), swingAim: new THREE.Vector2() /* (SMASH chain) the pad's right stick at an X press */ };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
-const WEAPONS = ['pistol', 'dual', 'rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'grenade']; /* (shotgun, 05g SG) */ /* (mg) the heavy machine gun (05g MG) */ /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
+const WEAPONS = ['pistol', 'dual', 'uzi', 'rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'grenade']; /* (shotgun, 05g SG) */ /* (mg) the heavy machine gun (05g MG) */ /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
 let wpn = 0; /* (his: "an idle pose with the pistol instead") the select stage shows her relaxed pistol idle */
 // (build 188) HOLSTER: d-pad DOWN puts every weapon away (weapon() = 'none': no gun shows or fires, melee still works); any swap draws again
 const HOL = { on: false };
@@ -329,7 +329,7 @@ const HOL = { on: false };
 // k eases 0..1 while LT (or the right mouse button) is held; read by the camera (fov + distance), the crosshair, move speed and gun spread
 const ADS = { on: false, k: 0, fov: .72, dist: .62, move: .7, spread: .25 };
 const weapon = () => HOL.on ? 'none' : WEAPONS[wpn];
-const isPis = () => weapon() === 'pistol' || weapon() === 'dual'; // (build 189) DUAL pistols ride every pistol rule
+const isPis = () => weapon() === 'pistol' || weapon() === 'dual' || weapon() === 'uzi'; /* (uzi) one-handed: the pistol's hold + gun (05g UZI swaps its model) */ // (build 189) DUAL pistols ride every pistol rule
 const DUAL = { side: 'A', next: 'R' };
 const isTube = () => weapon() === 'rpg' || weapon() === 'homing'; /* the launcher weapons */
 const isGun = () => isTube() || weapon() in GUNS;
