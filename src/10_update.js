@@ -507,7 +507,7 @@ function update(dt) {
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camPitch(); /* (build 789) CAM PITCH */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camPitch(P, dt, portrait); /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -1367,13 +1367,13 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
   if (typeof perfStep === 'function') perfStep('LANDSCAPE CAM AMOUNT', () => PFRAME.lk, x => { PFRAME.lk = x; try { localStorage.setItem('jax.lcamk', x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %', 'CAMERA'); }, 0);
 function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0; let ts = 0, ta = 0, tl = 0;
   if (portrait && !selecting && TPS.k < .5 && m !== 'TODAY' && k > 0) { tl = (F.low[m] || 0) * k;
-    camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); /* the plain lookAt this frame (the shift is cleared above) */
+    camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); /* the plain lookAt this frame (the shift is cleared above) */ lkUndo(F.v);
     if (isFinite(F.v.y) && F.v.z < 1) { const tH = Math.tan(camera.fov * Math.PI / 360), th = Math.atan(F.v.y * tH), tht = Math.atan((1 - 2 * F.tgt) * tH);
       if (m !== 'SHIFT') ta = clamp((th - tht) * (m === 'BLEND' ? .5 : 1), -F.maxA, F.maxA);   /* re-aim: she moves to th - a */
       const y2 = Math.tan(th - ta) / tH, f = (1 - y2) / 2; if (m !== 'LOWUP') ts = clamp((f - F.tgt) * (m === 'SHIFT' ? k : 1), 0, F.max); }
     else { ts = F.s; ta = F.a; } }
   else if (!portrait && !selecting && TPS.k < .5 && F.land && F.lk > 0) {   /* (build 708) LANDSCAPE CAM: lens shift only, her middle to F.ltgt */
-    camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera);
+    camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); lkUndo(F.v);
     if (isFinite(F.v.y) && F.v.z < 1) ts = clamp(((1 - F.v.y) / 2 - F.ltgt) * F.lk, 0, F.max); else ts = F.s; }
   const e = 1 - Math.exp(-3 * dt); F.s += (ts - F.s) * e; F.a += (ta - F.a) * e; F.lw += (tl - F.lw) * e;
   if (Math.abs(F.a) > .0005) { camera.rotateX(F.a); camera.updateMatrixWorld(); }
@@ -1405,7 +1405,33 @@ function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0
 const CAMRIG = { lower: true, dh: -5.5, pitch: -4, pre: { on: [-5.5, -4], off: [0, 0] } };
 try { const v = localStorage.getItem('jax.camrig'); if (v) { const o = JSON.parse(v); if (typeof o.dh === 'number') CAMRIG.dh = clamp(o.dh, -12, 8); if (typeof o.pitch === 'number') CAMRIG.pitch = clamp(o.pitch, -20, 20); CAMRIG.lower = !!o.lower; } } catch (e) {}
 function camRigSave() { try { localStorage.setItem('jax.camrig', JSON.stringify({ dh: CAMRIG.dh, pitch: CAMRIG.pitch, lower: CAMRIG.lower })); } catch (e) {} }
-function camPitch() { if (selecting || GF.local || !CAMRIG.pitch || TPS.k >= .999) return; camera.rotateX(-CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k)); camera.updateMatrixWorld(); }
+// LOOK-UP (build 808, his, landscape: flying enemies overhead are out of frame, "you just see the bottoms of their feet"; he would rather the camera
+// react than tilt the whole camera up). Both fold into camPitch, the one pitch writer (after the lookAt, before the lens shift):
+//  ON SHOTS  while one of HER projectiles (bullets / rockets) climbs at more than ~9 deg and is under CAMLK.life (1.5 s) old, the view eases up
+//            by up to CAMLK.amt deg (more for a steeper shot); it holds until the shot hits / expires (it leaves the list) or the 1.5 s cap, then eases back.
+//  FLYERS    a flyer / wasp / kasa alive within CAMLK.near m, ahead of the camera and near the top edge or above it (NDC y > .62), biases the
+//            pitch up just enough to bring it to that line, capped at CAMLK.flyMax deg.
+//  The player's own camera wins: any look-stick turn or the over-the-shoulder view drops the target to 0 for CAMLK.yield s and it decays.
+//  Eased in at 3 / out at 2 (no snaps). The lens shift (pFrame) measures her as if no look-up (lkUndo), so it never fights it: she simply
+//  sits a little lower while the view looks up. Per orientation (perf CAMERA): landscape both ON; portrait both OFF (its tall frame + shift already show the sky).
+const CAMLK = { shots: 'LAND', fly: 'LAND', amt: 8, flyMax: 7, life: 1.5, near: 45, yield: .8, a: 0, dragT: 0, v: new THREE.Vector3() };
+try { const o = JSON.parse(localStorage.getItem('jax.camlk') || 'null'); if (o) { if (['OFF', 'LAND', 'BOTH'].includes(o.shots)) CAMLK.shots = o.shots; if (['OFF', 'LAND', 'BOTH'].includes(o.fly)) CAMLK.fly = o.fly; if (o.amt >= 0 && o.amt <= 20) CAMLK.amt = o.amt; } } catch (e) {}
+function camLkSave() { try { localStorage.setItem('jax.camlk', JSON.stringify({ shots: CAMLK.shots, fly: CAMLK.fly, amt: CAMLK.amt })); } catch (e) {} }
+const lkOn = (m, portrait) => m === 'BOTH' || (m === 'LAND' && !portrait);
+function lkTarget(P, portrait) { const L = CAMLK; let t = 0;
+  if (lkOn(L.shots, portrait) && L.amt > 0) for (const list of [bullets, rockets]) for (const b of list) { const v = b.v; if (!v || b.by || !(b.age < L.life)) continue;
+    const sp = v.length(); if (sp < .01) continue; const up = v.y / sp; if (up > .15) t = Math.max(t, L.amt * Math.min(1, (up - .15) / .35)); }
+  if (lkOn(L.fly, portrait) && typeof golems !== 'undefined') { const tH = Math.tan(camera.fov * Math.PI / 360);
+    for (const G of golems) { if (!G || !G.alive || !(G.flyer || G.wasp || G.kasa)) continue; const p = G.c || G.pos; if (!p || p.distanceTo(P.pos) > L.near || p.y < P.pos.y + 2) continue;
+      L.v.copy(p).project(camera); if (!(L.v.z < 1) || Math.abs(L.v.x) > 1.3) continue; if (L.v.y <= .62) continue;
+      const need = (Math.atan(L.v.y * tH) - Math.atan(.62 * tH)) * 180 / Math.PI; t = Math.max(t, Math.min(L.flyMax, need)); } }
+  return Math.min(t, 14); }
+function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = 0; return; } const L = CAMLK;
+  if (Math.abs(input.turn || 0) > .05 || TPS.k > .5) L.dragT = L.yield; else L.dragT = Math.max(0, L.dragT - dt);
+  camera.updateMatrixWorld(); const tgt = L.dragT > 0 ? 0 : lkTarget(P, portrait) * Math.PI / 180;
+  L.a += (tgt - L.a) * (1 - Math.exp(-(tgt > L.a ? 3 : 2) * dt)); if (L.a < 1e-4) L.a = 0;
+  const pitch = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k) + L.a; if (Math.abs(pitch) < 1e-5) return; camera.rotateX(pitch); camera.updateMatrixWorld(); }
+function lkUndo(v) { const a = CAMLK.a; if (!a || !isFinite(v.y)) return; const tH = Math.tan(camera.fov * Math.PI / 360); v.y = Math.tan(Math.atan(v.y * tH) + a) / tH; } /* her NDC as if the view had not looked up */
 function camFloor() { if (selecting || GF.local) return; let f = floorBelow(camPos.x, camPos.z, camPos.y + .5); if (typeof arrGround === 'function') f = Math.max(f, arrGround(camPos.x, camPos.z, camPos.y));
   if (camPos.y < f + 1) camPos.y = f + 1; }
 setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('button'), l = () => b.textContent = 'CAM LOWER: ' + (CAMRIG.lower ? 'ON (down 5.5 m, aimed up 4 deg)' : 'OFF (the old camera)'); l();
@@ -1414,6 +1440,10 @@ setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('butto
   if (typeof perfStep === 'function') {
     steps.push(perfStep('CAM HEIGHT', () => CAMRIG.dh, x => { CAMRIG.dh = x; camRigSave(); }, .5, -12, 8, x => (x > 0 ? '+' : '') + x.toFixed(1) + ' m', 'CAMERA'));
     steps.push(perfStep('CAM PITCH (- = look up)', () => CAMRIG.pitch, x => { CAMRIG.pitch = x; camRigSave(); }, 1, -20, 20, x => (x > 0 ? '+' : '') + x.toFixed(0) + ' deg', 'CAMERA')); } }, 0);
+setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 'OFF' : m === 'LAND' ? 'ON (landscape)' : 'ON (both)';
+    for (const [key, lab] of [['shots', 'LOOK-UP ON SHOTS'], ['fly', 'FLYER FRAMING']]) { const x = document.createElement('button'), xl = () => x.textContent = lab + ': ' + nm(CAMLK[key]); xl();
+      x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CAMLK[key] = cyc[(cyc.indexOf(CAMLK[key]) + 1) % 3]; camLkSave(); xl(); }); perfRow('CAMERA', x); }
+    perfStep('LOOK-UP AMOUNT', () => CAMLK.amt, x => { CAMLK.amt = x; camLkSave(); }, 1, 0, 20, x => x.toFixed(0) + ' deg', 'CAMERA'); }, 0);
 
 // ROBOT SOUND (perf panel > AUDIO, build 801): cycles the robot sets (CHIRPY / GLITCH / DEEP SERVO / DROID / CUTE BLOOP / MIXED / OLD; jax.robotsnd) --
 // the robot enemies + mechs + ROBOTHEAD's voice -- and a PREVIEW row: one button per event (idle / alert / windup / hurt / death / step). (06 robotSfx)
