@@ -289,9 +289,21 @@ function tubesBuild(sc, matName) {
     // the rest normals, in the model frame (the bind is a pure scale + turn: its rotation applies)
     const rq = new THREE.Quaternion(); new THREE.Matrix4().multiplyMatrices(toL, m.matrixWorld).decompose(new THREE.Vector3(), rq, new THREE.Vector3());
     const nr = nrm ? new Float32Array(n * 3) : null; if (nr) for (let i = 0; i < n; i++) v.fromArray(nrm, i * 3).applyQuaternion(rq).normalize().toArray(nr, i * 3);
+    { const aT = new Float32Array(n); for (let i = 0; i < n; i++) aT[i] = T[i]; g2.setAttribute('aS', new THREE.BufferAttribute(S.slice(), 1)); g2.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); } // (706) arc length + tube index: the glow pulse
     const live = new THREE.Mesh(g2, m.material); live.frustumCulled = false; live.castShadow = true; live.visible = false; live.userData.tubeLive = 1;
     out.push({ src: m, live, tubes, restL, T, S, seg, sf, off, nr, restTan: restL.map(R => R.slice(1).map((p, i) => p.clone().sub(R[i]).normalize())) }); }
   return out; }
+// (build 706) ROACH's TUBE GLOW: his live tubes get their own copy of the body material (+ his HERO GLOW keys) with a CYAN pulse travelling down each tube
+// along its arc length (aS; each tube its own phase, aT) over a faint steady inner glow, brighter at night (uHGNight); TUBEGLOW.k = the ROACH GLOW switch
+const TUBEGLOW = { k: { value: 1 }, apply: null };
+function tubePulsePatch(m) { const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, { uTubeK: TUBEGLOW.k, uGT: GLOWU.uGT }, HGU);
+    sh.vertexShader = 'attribute float aS; attribute float aT; varying float vTS; varying float vTT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTS = aS; vTT = aT;');
+    const gt = /uniform float uGT\b/.test(sh.fragmentShader) ? '' : 'uniform float uGT;', nt = /uniform float uHGNight\b/.test(sh.fragmentShader) ? '' : 'uniform float uHGNight;';
+    sh.fragmentShader = `varying float vTS; varying float vTT; uniform float uTubeK; ${gt} ${nt}\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float w = fract(vTS * 1.4 - uGT * .42 + vTT * .27), p = smoothstep(0., .05, w) * (1. - smoothstep(.05, .32, w));
+        totalEmissiveRadiance += vec3(.22, .9, 1.) * (.09 + 2.3 * p) * uTubeK * uHGNight; }`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|tubeglow'; }; m.needsUpdate = true; }
 const _ubV = new THREE.Vector3(), _ubW = new THREE.Vector3(), _ubQ = new THREE.Quaternion(), _ubM = new THREE.Matrix4(), _ubC = new THREE.Vector3();
 function tubesTick(rec, dt) { if (!rec || !rec.tubes || !rec.scene.parent) return; const live = TUBES.mode === 'LIVE';
   for (const T of rec.tubes) { T.live.visible = live && rec.scene.visible; T.src.visible = TUBES.mode === 'RIGID'; }
@@ -432,6 +444,11 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 // The original CYANIDE keeps her own (01 glowPatch). Shared materials: the select stage + online puppets glow the same. Max 6 keys.
 //   key: { hue: [in0, in1, out0, out1] deg (ramps in, ramps out; inside 0..360), sat: [a, b], val: [a, b], k, pulse: 0..1, tint: [r, g, b] (optional, mixed .5) }
 const HERO_GLOW = {
+  roach: [    // (build 706, his: "Roach hasn't got any glow anywhere ... I liked how the original girl had some glow") -- measured: his atlas is all magenta (310-335 deg);
+              // the brightest texels (~1.6 %) are his lights -> they glow in their own colour, pulsing; the saturated mid armour a faint glow like CYANIDE's pink band.
+              // The cyan inner energy is in his TUBES (tubePulsePatch): a pulse travelling down each one
+    { hue: [298, 306, 342, 350], sat: [.28, .42], val: [.84, .92], k: 2.6, pulse: .35 },
+    { hue: [304, 311, 338, 346], sat: [.55, .68], val: [.6, .72], k: .38, pulse: .15 } ],
   cyber2: [   // the SUIT: pale cyan lights, the brightest magenta highlights
     { hue: [150, 158, 188, 196], sat: [.3, .4], val: [.6, .72], k: 2.4, pulse: .3 },   // (sat floor: her pale blue-grey HAIR stays unlit)
     { hue: [298, 305, 330, 338], sat: [.55, .7], val: [.86, .94], k: .55, pulse: .2 } ],
@@ -483,6 +500,7 @@ function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMesh
   const n = Math.min(6, keys.length), V4 = a => new THREE.Vector4(...a), own = {
     uHGHue: { value: keys.slice(0, n).map(k => V4(k.hue)) }, uHGSV: { value: keys.slice(0, n).map(k => V4([...k.sat, ...k.val])) },
     uHGK: { value: keys.slice(0, n).map(k => V4([...(k.tint || [0, 0, 0]), k.k])) }, uHGP: { value: keys.slice(0, n).map((k, i) => V4([k.pulse || 0, i * 1.7, k.tint ? .5 : 0, 0])) } };
+  m.userData.hgU = own; m.userData.hgK = keys.slice(0, n).map(k => k.k); // (706) kept for a per-hero glow switch (ROACH GLOW)
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU, { uGT: GLOWU.uGT });
     const gt = /uniform float uGT\b/.test(sh.fragmentShader) ? '' : 'uniform float uGT;';   // (01 glowPatch, when it ran first, already declared it: twice = no shader at all)
     const nt = /uniform float uHGNight\b/.test(sh.fragmentShader) ? '' : 'uniform float uHGNight;';   // (HERO PAINT, when it ran first, declared it)
@@ -617,7 +635,7 @@ function loadChar1(def, srcRec) {
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
-    const done = () => { xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) rec.scene.add(T.live); } RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
+    const done = () => { xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { const tm = T.src.material.clone(); tm.userData = {}; if (HERO_GLOW[def.id]) heroGlowPatch(tm, HERO_GLOW[def.id]); tubePulsePatch(tm); T.live.material = tm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
     if (!def.poses) { done(); return; }
     // (build 660) HIS OWN STANCE CLIPS (def.stance: { pose_pistol: url, ... }): Mixamo clips made on HER body (his FBX, converted once by work/rh/conv.mjs with
     // retargetClips onto her rig -> a three AnimationClip JSON), in place of CYANIDE's retargeted pose; they LOOP (rec.loopPose)
