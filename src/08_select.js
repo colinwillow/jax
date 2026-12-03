@@ -25,24 +25,28 @@ loadChar(CHARS[selIdx]).then(() => {
   selShow(selIdx); warmAll(); { const L = document.getElementById('load'); window.LOADDONE = true; const go = () => { L.classList.add('out'); setTimeout(() => L.remove(), 500); };
     /* (build 754, his: "when it's done loading there's a START button -- that way you can cue the music on that click; right now on the main screen you click and it doesn't make a noise"):
        the loaded screen waits for a tap on TAP TO START (the tap unlocks audio + starts the music, then fades into the title). Perf DEBUG: LOAD SCREEN START: TAP / AUTO (jax.loadtap); automation (webdriver) skips it */
-    let tap = true; try { tap = localStorage.getItem('jax.loadtap') !== '0'; } catch (e) {} if (navigator.webdriver) tap = false;
+    let tap = true; try { tap = localStorage.getItem('jax.loadtap') !== '0'; } catch (e) {} if (navigator.webdriver && !/[?&]tapstart/.test(location.search)) tap = false;
+    /* (build 769, his: "not lined up -- you press start, the whole thing moves up, you have to press it again, and the animation doesn't play in the right spot... only one tap"):
+       ONE fixed box: PRESS (blinking) above a canvas the size of one flipbook frame, showing frame 0 (pulsing); ONE tap anywhere on the screen plays frames 0..15
+       IN THAT SAME canvas (nothing is swapped, nothing moves), then the screen fades into the title. ?tapstart forces it under automation (for a check) */
+    const FLIPS = { fps: 24, img: new Image() }; FLIPS.img.src = './images/ui/start_flip.webp?v=' + BUILD;
     if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
-      const b = document.createElement('button'); b.id = 'lstart'; b.setAttribute('aria-label', 'start'); b.innerHTML = '<img class="lpress" src="./images/ui/press_loaded.webp?v=' + BUILD + '" alt="PRESS"><img src="./images/ui/start_loaded.webp?v=' + BUILD + '" alt="START">'; /* (build 764) his PRESS art above START, blinking */ L.appendChild(b); /* (build 763) his START art */
-      const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 67.6%; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; width: min(86vw, 560px); touch-action: manipulation;
-        animation: lstartP 1.8s ease-in-out infinite; } #lstart img { display: block; width: 100%; height: auto; pointer-events: none; } #lstart .lpress { width: 62%; margin: 0 auto -2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } } @keyframes lstartP { 50% { opacity: .78; transform: translate(-50%, -50%) scale(1.03); } }`;
+      const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: min(86vw, 560px); pointer-events: none; }
+        #lstart img { display: block; width: 58%; height: auto; margin: 0 auto 2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } }
+        #lstart canvas { display: block; width: 100%; height: auto; } #lstart canvas.idle { animation: lstartP 1.8s ease-in-out infinite; } @keyframes lstartP { 50% { opacity: .72; } }`;
       document.head.appendChild(st);
-      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSet('ui', .6, 1.05, 1.15); } catch (er) {} b.style.pointerEvents = 'none'; startFlip(b, go); }, { once: true }); }, 350); }
-    /* (build 768, his: "use this as a flip book -- when they press start it plays this animation"): images/ui/start_flip.webp, a 4 x 4 sheet of 16 frames (START bursting apart
-       to a line); on the tap the START art is swapped for a canvas that steps the sheet at FLIP.fps, PRESS fades, then the screen fades into the title */
-    const FLIP = { fps: 24, img: new Image() }; FLIP.img.src = './images/ui/start_flip.webp?v=' + BUILD;
-    function startFlip(b, done) { const I = FLIP.img, st = b.querySelector('img:not(.lpress)'), pr = b.querySelector('.lpress');
-      if (!I.complete || !I.naturalWidth || !st) { done(); return; }
-      if (pr) { pr.style.animation = 'none'; pr.style.transition = 'opacity .2s'; pr.style.opacity = '0'; }
-      const cw = I.naturalWidth / 4, ch = I.naturalHeight / 4, cv = document.createElement('canvas'), k = Math.min(3, (window.devicePixelRatio || 1) * st.clientWidth / cw);
-      cv.width = Math.round(cw * k); cv.height = Math.round(ch * k); cv.style.cssText = 'display:block;width:' + st.clientWidth + 'px;height:auto;margin:0 auto;pointer-events:none';
-      b.style.animation = 'none'; b.style.transform = 'translate(-50%, -50%)'; st.replaceWith(cv); const g = cv.getContext('2d'); const t0 = performance.now();
-      (function step(now) { const f = Math.floor((now - t0) / 1000 * FLIP.fps); if (f >= 16) { setTimeout(done, 90); return; }
-        g.clearRect(0, 0, cv.width, cv.height); g.drawImage(I, (f % 4) * cw, Math.floor(f / 4) * ch, cw, ch, 0, 0, cv.width, cv.height); requestAnimationFrame(step); })(t0); }
+      const box = document.createElement('div'); box.id = 'lstart'; const pr = document.createElement('img'); pr.src = './images/ui/press_loaded.webp?v=' + BUILD; pr.alt = 'PRESS';
+      const cv = document.createElement('canvas'); cv.className = 'idle'; box.appendChild(pr); box.appendChild(cv); L.appendChild(box); const g = cv.getContext('2d');
+      const I = FLIPS.img; let cw = 0, ch = 0;
+      const frame = f => { if (!cw) return; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(I, (f % 4) * cw, Math.floor(f / 4) * ch, cw, ch, 0, 0, cv.width, cv.height); };
+      const ready = () => { cw = I.naturalWidth / 4; ch = I.naturalHeight / 4; const k = Math.min(3, (window.devicePixelRatio || 1) * box.clientWidth / cw); cv.width = Math.round(cw * k); cv.height = Math.round(ch * k); frame(0); };
+      if (I.complete && I.naturalWidth) ready(); else I.addEventListener('load', ready, { once: true });
+      let fired = false; const fire = e => { if (fired) return; fired = true; if (e) { e.preventDefault(); e.stopPropagation(); }
+        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSet('ui', .6, 1.05, 1.15); } catch (er) {}
+        pr.style.animation = 'none'; pr.style.transition = 'opacity .2s'; pr.style.opacity = '0'; cv.className = '';
+        if (!cw) { go(); return; } const t0 = performance.now();
+        (function step(now) { const f = Math.floor((now - t0) / 1000 * FLIPS.fps); if (f >= 16) { setTimeout(go, 90); return; } frame(f); requestAnimationFrame(step); })(t0); };
+      L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', fire); L.addEventListener('touchstart', fire, { passive: false }); window.__lstartFire = fire; }, 350); }
   for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
 }, err => { document.getElementById('lmsg').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
