@@ -9,7 +9,7 @@
 // ~8 draws. Hazes into the fog colour at the feet, clear and dark higher up; seams and windows glow more at night. BACKDROP switch (perf panel):
 // CYBER (default) / MOUNTAINS (the old mesas + ridges, 00_core).
 const CYB = { par: [.07, .04, .015], parMax: [22, 14, 6], y0: -14, haze: [.08, .16, .24], t: 0 };
-const cybL = [0, 1, 2].map(() => { const g = new THREE.Group(); g.visible = BACKDROP === 'CYBER'; scene.add(g); return g; });
+const cybL = [0, 1, 2].map((_, i) => { const g = new THREE.Group(); g.visible = BACKDROP === 'CYBER' || (BACKDROP === 'HORIZON' && i > 0); scene.add(g); return g; });   /* (build 706) HORIZON keeps the far spires + the ring, not the near towers */
 const CYBU = { uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uT: { value: 0 } };
 function cybMat(haze, H) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...CYBU, uHaze: { value: haze }, uY0: { value: CYB.y0 }, uH: { value: H } },
   vertexShader: 'attribute float aS; varying vec3 vN, vW; varying float vS; void main() { vS = aS; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -85,7 +85,7 @@ function cybLights(P) { const g = new THREE.BufferGeometry(), ph = new Float32Ar
       for (const g of part) { g.rotateY(bear + Math.PI); g.translate(x0, 84, z0); F.push(g); } }
     const fl = new THREE.Mesh(mergeGeometries(F), cybMat(.1, 200)); fl.frustumCulled = false; fl.renderOrder = -3; CYB.float = fl;
     cybL[2].add(ring, band, fl); } }
-function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick(); if (WX.tick) WX.tick(dt); if (BACKDROP !== 'CYBER') return;
+function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick(); if (WX.tick) WX.tick(dt); if (BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON') return;
   cybL.forEach((g, i) => { const s = CYB.par[i], cl = CYB.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); });
   if (CYB.ring) { CYB.ring.rotation.z = .18 + CYB.t * .012; /* a slow turn about its own axis (~9 min a revolution) */ CYB.band.rotation.z = CYB.ring.rotation.z; CYB.float.position.y = Math.sin(CYB.t * .12) * 3; } }
@@ -114,7 +114,7 @@ function cybTexMat(map, haze, Y0, H) { return new THREE.ShaderMaterial({ fog: fa
       gl_FragColor = vec4(mix(c, uFog, hz), 1.);
       #include <colorspace_fragment>
     }` }); }
-setTimeout(() => { if (BACKDROP !== 'CYBER' || !CYB.ring) return; // (after the module has run: gltfLoader is declared in a later part)
+setTimeout(() => { if ((BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON') || !CYB.ring) return; // (after the module has run: gltfLoader is declared in a later part)
   libLoad('cyber_ring', e => { const R = CYB.ring, k = 168 / Math.max(e.size.x, e.size.y);          // colossal: ~168 m across, where the procedural ring stood
     const m = new THREE.Mesh(e.geo, cybTexMat(e.map, CYB.haze[2], CYB.y0, 170)); m.scale.setScalar(k); m.position.copy(R.position); m.rotation.copy(R.rotation);
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; R.parent.add(m); R.visible = false; CYB.ring = m; CYB.ringModel = e;
@@ -178,7 +178,7 @@ setTimeout(() => { const b = document.createElement('button'), lbl = () => { b.t
 const BLF = { par: [.085, CLD.par[2]], parMax: [26, CLD.parMax[2]] };
 const blfU = { ...CYBU, uMap: { value: null }, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() } };
 let blfMesh = null;
-setTimeout(() => { if (BACKDROP !== 'CYBER') return;
+setTimeout(() => { if (BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON') return;
   libLoad('rock_bluffs_1k', e => { const R = cybRng(5150), P = [];   // [bearing, dist, width, height, depth, yaw jitter, layer]
     for (const b of [.55, -1.6, 2.0, -2.6, -.9, 1.3, -.25, 2.75]) { const n = 2 + (R() < .6), d0 = 224 + R() * 10;   // far groups: mostly on the mist bearings
       for (let i = 0; i < n; i++) { const k = i ? .55 + R() * .3 : 1; P.push([b + (i ? (i & 1 ? 1 : -1) * (.09 + R() * .1) : (R() - .5) * .05), d0 + (i ? (R() - .3) * 16 : 0), (95 + R() * 60) * k, (40 + R() * 16) * (i ? .62 + R() * .25 : 1), 30 + R() * 22, (R() - .5) * .7, 1]); } }
@@ -210,6 +210,6 @@ setTimeout(() => { if (BACKDROP !== 'CYBER') return;
     g.setAttribute('aL', new THREE.InstancedBufferAttribute(aL, 1));
     blfU.uMap.value = e.map; mat.uniforms.uMap = blfU.uMap;
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; scene.add(m); blfMesh = m; }); }, 0);
-function blfTick() { if (!blfMesh) return; blfMesh.visible = BACKDROP === 'CYBER';
+function blfTick() { if (!blfMesh) return; blfMesh.visible = BACKDROP === 'CYBER' || BACKDROP === 'HORIZON';
   [blfU.uOff0, blfU.uOff1].forEach((u, i) => { const s = BLF.par[i], cl = BLF.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     u.value.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
