@@ -10,17 +10,19 @@
 const WXC = { mode: (() => { try { const v = localStorage.getItem('jax.weather'); return ['CLEAR', 'RAIN', 'STORM'].includes(v) ? v : 'CLEAR'; } catch (e) { return 'CLEAR'; } })(),
   box: new THREE.Vector3(34, 22, 34), drops: { RAIN: 1500, STORM: 2600 }, fall: { RAIN: 15, STORM: 21 }, wind: { RAIN: 3, STORM: 8 }, splash: 110,
   fogK: { CLEAR: 1, RAIN: .72, STORM: .58 }, fk: 1, k: 0, wet: 0, storm: 0, windA: .7, next: 4, strike: -1, t: 0 };
-const WXS = { life: .6, rate: 170, r: 8, i: 0, acc: 0, ms: 0, roof: 0 };
+const WXS = { life: .6, rate: 170, r: 8, i: 0, acc: 0, ms: 0, roof: 0, ref: [], rides: 0 };
 // (build 663, his: "the rain should interact with buildings like it does the ground -- hit and drop splashes on the buildings, the blocks") WHERE A DROP
 // LANDS: the TOP of its column, looked down from above the camera (the rain box's top) -- the highest static top / block top / arrival-piece top
 // under it -- not the floor at her feet. A column with something solid at the rain's top (a tower, a roof over her) is SHELTERED: no splash.
 // A cheap column lookup per splash (the STATIC boxes + a walk down the cell grid), never a raycast; ~170 a second.
-function wxTop(x, z, yTop) { let top = 0;
-  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) { if (b.max.y <= yTop) { if (b.max.y > top) top = b.max.y; } else if (b.min.y < yTop) return NaN; }
-  if (typeof arrGround === 'function') { const a = arrGround(x, z, yTop); if (a > top) top = a; }
+// (build 665, his: "when rain hits a platform that's moving... the drops should stay with the platform") wxTop.hit = WHAT it landed on: the STATIC box
+// (sky pads, crane tiles... every mover is a live STATIC box moved in place), 'arr' (the arrival piece), or null (ground / a block)
+function wxTop(x, z, yTop) { let top = 0, hit = null; wxTop.hit = null;
+  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) { if (b.max.y <= yTop) { if (b.max.y > top) { top = b.max.y; hit = b; } } else if (b.min.y < yTop) return NaN; }
+  if (typeof arrGround === 'function') { const a = arrGround(x, z, yTop); if (a > top) { top = a; hit = 'arr'; } }
   const j0 = Math.floor(yTop / CELL); if (cellAt(x, (j0 + .5) * CELL, z)) return NaN;
   for (let j = j0 - 1; j >= 0 && (j + 1) * CELL > top; j--) if (cellAt(x, (j + .5) * CELL, z)) return (j + 1) * CELL;
-  return top; }   /* the splashes' ring buffer */
+  wxTop.hit = hit; return top; }   /* the splashes' ring buffer */
 const WXU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uB: { value: WXC.box }, uVel: { value: new THREE.Vector3(0, -15, 0) }, uNight: { value: 0 }, uK: { value: 0 },
   uP: { value: new THREE.Vector3() }, uFlash: WETU.uFlash, uSz: { value: new THREE.Vector2(1, 1) } };
 // (build 555, his: "make a slider for the rain size -- smaller, THINNER"): the streaks are half as wide and a bit shorter by default; perf LOOK sliders
@@ -99,7 +101,15 @@ WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
       for (let n = Math.min(Math.floor(WXS.acc), 24); n > 0; n--) { const r = WXS.r * Math.sqrt(Math.random()), t = Math.random() * 6.2832, x = P.pos.x + Math.cos(t) * r, z = P.pos.z + Math.sin(t) * r;
         let y = NaN; const t0 = performance.now(); try { y = wxTop(x, z, Math.max(P.pos.y + 1.5, camera.position.y) + 10); } catch (e) {} WXS.ms += performance.now() - t0; const i = WXS.i * 4; WXS.i = (WXS.i + 1) % N;
         if (y > P.pos.y + .6) WXS.roof++;   /* (count: splashes landing above her feet -- roofs, ledges) */
-        if (Number.isFinite(y) && y > P.pos.y - 12) { w[i] = x; w[i + 1] = y; w[i + 2] = z; w[i + 3] = WXC.t + Math.random() * .05; } else w[i + 3] = -1e4; }
+        if (Number.isFinite(y) && y > P.pos.y - 12) { w[i] = x; w[i + 1] = y; w[i + 2] = z; w[i + 3] = WXC.t + Math.random() * .05;
+          const h = wxTop.hit; WXS.ref[i >> 2] = h === 'arr' ? { arr: 1 } : h ? { b: h, ox: x - h.min.x, oz: z - h.min.z, x0: h.min.x, y0: h.max.y, z0: h.min.z } : null; }
+        else { w[i + 3] = -1e4; WXS.ref[i >> 2] = null; } }
+      // RIDERS: a splash on a box that has moved since it landed follows it (its offset from the box's corner, on its top); one on the arrival piece
+      // keeps to its surface's height; a box that's gone (unloaded / smashed) takes its splashes with it
+      WXS.rides = 0; for (let s = 0; s < N; s++) { const R = WXS.ref[s]; if (!R) continue; const i = s * 4; if (WXC.t - w[i + 3] > WXS.life) { WXS.ref[s] = null; continue; }
+        if (R.arr) { const a = arrTopAt(w[i], w[i + 2]); if (a > -1e8) w[i + 1] = a; continue; }
+        const b = R.b; if (b.min.x !== R.x0 || b.max.y !== R.y0 || b.min.z !== R.z0) { if (STATIC.indexOf(b) < 0) { w[i + 3] = -1e4; WXS.ref[s] = null; continue; }
+          w[i] = b.min.x + R.ox; w[i + 1] = b.max.y; w[i + 2] = b.min.z + R.oz; R.x0 = b.min.x; R.y0 = b.max.y; R.z0 = b.min.z; WXS.rides++; } }
       WXS.acc -= Math.floor(WXS.acc); if (WXS.acc > 24) WXS.acc = 0; A.needsUpdate = true; } }
   // lightning
   let fl = 0;
