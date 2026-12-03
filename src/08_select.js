@@ -697,7 +697,7 @@ function hpillTick(force) { const play = !selecting, R = document.documentElemen
 //   (TRIPO's), the stage's dressing hidden. IDLE = the hero stands in her own idle (calm: the action idle, one leg back), no gun, no cursor aim.
 /* (build 633, his: the title look = his approved render -- NO background (TITLE BG OFF by default, the switch stays; a new backdrop later), every hero in the plain IDLE; a fresh key (jax.tq2) so every phone starts on it) */
 const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'OFF', pose: 'IDLE' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq2') || '{}'); } catch (e) { return {}; } })());
-TQ.cap = 3; TQ.head = .5; TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
+TQ.cap = 3; TQ.head = 0; /* (build 648, his: 'you made them all look DOWN') no ease toward rest unless a hero asks (def.titleHead: ROBOTHEAD's TV head) -- their rest sits BELOW where their idle holds the head */ TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
 function tqSave() { try { localStorage.setItem('jax.tq2', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose })); } catch (e) {} }
 function tqIdle() { return selecting && TQ.pose === 'IDLE'; } // read by animate (pisDown) and the title aim
 // the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
@@ -727,7 +727,11 @@ function titleRender(dt) {
   // POSE: no gun in the idle
   if (tqIdle()) { if (!TQ.gunHid) TQ.gunHid = new Set(); for (const g of [pistol, typeof pistolL !== 'undefined' ? pistolL : null, launcher, typeof longGun !== 'undefined' ? longGun : null]) if (g && g.visible) { g.visible = false; TQ.gunHid.add(g); } }
   // HEAD UP: the idle (calm) bows her head -- on a deep TV head that read as 'pitched at the camera'; on the title the neck + head ease back toward their rest
-  { const rc = RECS[charId]; if (tqIdle() && rc && rc.headRest) { const k = rc.def.titleHead != null ? rc.def.titleHead : TQ.head; for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k); } }
+  { const rc = RECS[charId]; if (tqIdle() && rc && rc.headRest) { const k = rc.def.titleHead != null ? rc.def.titleHead : TQ.head; if (k > 0) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k);
+    // (build 648) TITLE LIFT: a hero whose idle bows the head (CYANIDE) gets it turned UP by def.titleLift degrees, split over neck + head, about her own right axis
+    if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
+      dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
+      for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
   // POST: the clean grade, for this draw only
   if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
     Object.assign(KL, { aa: 'MSAA', sharpen: 0, vig: .22, sat: 1, exposure: 1, bloomK: .35, bloomT: 1.6, warm: TQ.w1 || (TQ.w1 = new THREE.Vector3(1, 1, 1)) });
