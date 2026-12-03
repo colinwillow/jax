@@ -1413,3 +1413,16 @@ setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('butto
   if (typeof perfStep === 'function') {
     steps.push(perfStep('CAM HEIGHT', () => CAMRIG.dh, x => { CAMRIG.dh = x; camRigSave(); }, .5, -12, 8, x => (x > 0 ? '+' : '') + x.toFixed(1) + ' m', 'CAMERA'));
     steps.push(perfStep('CAM PITCH (- = look up)', () => CAMRIG.pitch, x => { CAMRIG.pitch = x; camRigSave(); }, 1, -20, 20, x => (x > 0 ? '+' : '') + x.toFixed(0) + ' deg', 'CAMERA')); } }, 0);
+
+// ROBOT SOUND (perf panel > AUDIO, build 800): cycles the robot sets (CHIRPY / GLITCH / DEEP SERVO / DROID / CUTE BLOOP / MIXED / OLD; jax.robotsnd) --
+// the robot enemies + mechs + ROBOTHEAD's voice -- and a PREVIEW row: one button per event (idle / alert / windup / hurt / death / step). (06 robotSfx)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'ROBOT SOUND: ' + ROBOTSND.name[ROBOTSND.set]; lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const L = ROBOTSND.sets; ROBOTSND.set = L[(L.indexOf(ROBOTSND.set) + 1) % L.length];
+    try { localStorage.setItem('jax.robotsnd', ROBOTSND.set); } catch (er) {} rbLoad(ROBOTSND.set); lbl(); setTimeout(() => robotSfx('alert', null, { force: true }), 350); });
+  perfRow('AUDIO', b);
+  const d = document.createElement('div'); d.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center'; const lab = document.createElement('span'); lab.textContent = 'ROBOT PREVIEW: '; d.appendChild(lab);
+  for (const ev of ROBOTSND.ev) { const q = document.createElement('button'); q.textContent = ev.toUpperCase(); d.appendChild(q);
+    q.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); rbLoad(ROBOTSND.set);
+      if (ROBOTSND.set === 'old') { robotVoice({ idle: 'light', alert: 'kiai', windup: 'big', hurt: 'hurtl', death: 'down', step: 'light' }[ev]); return; } /* OLD: the synth voice (enemies were silent) */
+      if (!robotSfx(ev, null, { force: true })) setTimeout(() => robotSfx(ev, null, { force: true }), 400); }); } /* a set's first tap may still be loading: one retry */
+  perfRow('AUDIO', d); }

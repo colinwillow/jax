@@ -173,6 +173,34 @@ function heroVoice() { if (VOICE.force !== 'auto') return VOICE.force; let d = n
 // play a voice slot for the current hero: 'kiai' | 'big' (a finisher; falls back to a louder kiai) | 'light' | 'hurtl' | 'hurth' | 'down'
 function voicePlay(slot, vol, r0 = .97, r1 = 1.03) { const p = heroVoice(); if (p === 'off') return; const V = VOICES[p] || VOICES.cyanide;
   if (V.synth) { robotVoice(slot, vol); return; } let set = V[slot]; if (!set && slot === 'big') { set = V.kiai; vol *= 1.25; } if (set) sfxPick(set, vol, r0, r1, .05); }
+// ROBOT SOUNDS (build 800, his: "right now it's like those things you blow through as a kid and they spin and go BRRR / vrrrr; that's what I DON'T
+// want. I want more ROBOTIC sounds: beep beep boo-boo, but stylish, cool ones"). What played before (= the OLD option): ROBOTHEAD's voice was the
+// square-wave synth (rbNote: buzzy, kazoo-like) and the robot enemies made no voice sounds at all (only impacts / thuds, a square-wave 'oops' beep
+// from the mechs). Now: robotSfx(ev, pos, o) -- ev 'idle' (quiet chatter) | 'alert' (spotted you) | 'windup' (attack wind-up) | 'hurt' | 'death' |
+// 'step' (a footstep servo) -- from the chosen RECORDED set (ROBOTSND.set, AUDIO > ROBOT SOUND, jax.robotsnd): CHIRPY / GLITCH / DEEP SERVO / DROID /
+// CUTE BLOOP / MIXED / OLD. Built by tools/sfx_robot.py from CC0 libraries (audio/CREDITS.txt). LAZY: a set's files load the first time it is used
+// (audio/robot/rb_<set>_<ev>_<n>.mp3). pos: a world position (quieter with distance, silent past ROBOTSND.far); o.vol scales. Per-event throttles
+// keep spam down; every play is pitched +-4% and never repeats the last file.
+const ROBOTSND = { far: 40, vol: .7, ev: ['idle', 'alert', 'windup', 'hurt', 'death', 'step'],
+  sets: ['chirpy', 'glitch', 'deep', 'droid', 'bloop', 'mixed', 'old'], name: { chirpy: 'CHIRPY', glitch: 'GLITCH', deep: 'DEEP SERVO', droid: 'DROID', bloop: 'CUTE BLOOP', mixed: 'MIXED', old: 'OLD' },
+  n: { idle: 5, alert: 3, windup: 3, hurt: 3, death: 2, step: 4 }, nx: { droid: { idle: 6, hurt: 4 } },
+  mix: { idle: ['chirpy', 'droid'], alert: ['chirpy'], windup: ['glitch', 'chirpy'], hurt: ['glitch', 'chirpy'], death: ['deep'], step: ['deep'] },
+  gap: { idle: .9, alert: .6, windup: .3, hurt: .25, death: .5, step: .09 }, lvl: { idle: .45, alert: .9, windup: .85, hurt: .9, death: 1, step: .5 },
+  set: (() => { try { const s = localStorage.getItem('jax.robotsnd'); return s || 'chirpy'; } catch (e) { return 'chirpy'; } })(), t: {}, loaded: {}, last: {} };
+function rbFiles(s) { const out = []; for (const ev of ROBOTSND.ev) { const k = (ROBOTSND.nx[s] && ROBOTSND.nx[s][ev]) || ROBOTSND.n[ev]; for (let i = 1; i <= k; i++) out.push(`robot/rb_${s}_${ev}_${i}`); } return out; }
+function rbLoad(s) { if (s === 'old' || ROBOTSND.loaded[s]) return; if (s === 'mixed') { new Set(Object.values(ROBOTSND.mix).flat()).forEach(rbLoad); ROBOTSND.loaded.mixed = true; return; }
+  ROBOTSND.loaded[s] = true; for (const n of rbFiles(s)) if (!SND[n] && !SNDRAW[n]) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; if (AC) sndGet(n); }).catch(() => {}); }
+setTimeout(() => rbLoad(ROBOTSND.set), 4000); /* the chosen set loads a few seconds after boot (out of the way of the level) */
+function robotSfx(ev, pos = null, o = {}) { if (!AC) return false; let s = o.set || ROBOTSND.set; if (s === 'old') return false; rbLoad(s);
+  if (s === 'mixed') { const L = ROBOTSND.mix[ev] || ['chirpy']; s = L[Math.floor(Math.random() * L.length)]; }
+  const now = AC.currentTime, key = (o.who || '') + ev; if (!o.force && now - (ROBOTSND.t[key] || -9) < ROBOTSND.gap[ev]) return false;
+  let k = 1; if (pos) { const P = player.pos, d = Math.hypot(pos.x - P.x, pos.y - P.y, pos.z - P.z); if (!(d < ROBOTSND.far)) return false; k = 1 - d / ROBOTSND.far; k *= k; }
+  const cnt = (ROBOTSND.nx[s] && ROBOTSND.nx[s][ev]) || ROBOTSND.n[ev]; let i = 1 + Math.floor(Math.random() * cnt); const lk = s + ev; if (i === ROBOTSND.last[lk] && cnt > 1) i = i % cnt + 1;
+  const buf = sndGet(`robot/rb_${s}_${ev}_${i}`); if (!buf) return false; ROBOTSND.last[lk] = i; ROBOTSND.t[key] = now;
+  const g = AC.createGain(); g.gain.value = ROBOTSND.vol * ROBOTSND.lvl[ev] * (o.vol || 1) * (.15 + .85 * k); g.connect(OUT());
+  const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.96, 1.04) * (o.rate || 1); src.connect(g); src.start(); return true; }
+// ROBOTHEAD's voice slots -> the set's events (OLD = the synth chirps below)
+const RB_SLOT = { kiai: 'alert', big: 'windup', light: 'idle', hurtl: 'hurt', hurth: 'hurt', down: 'death' };
 // ROBOTHEAD (no human voice): little chirps / bloops / Morse-ish blips on a PENTATONIC scale -- bright, cute, casino-sweet. A square core softened by a
 // lowpass + a sine an octave up, a 4 ms attack, each pattern transposed a random step so it never repeats exactly. Per slot: the kiai = a quick 3-note
 // arpeggio up, the finisher = 4 notes up + a slide, a light effort / jump = one rising bloop, a light hurt = 'bip-boop' down, a heavy hurt = notes
@@ -182,7 +210,7 @@ function rbNote(t, f, d, v, f1 = f, type = 'square') { const o = AC.createOscill
   o.type = type; o2.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d); o2.frequency.setValueAtTime(f * 2, t); o2.frequency.exponentialRampToValueAtTime(Math.max(60, f1 * 2), t + d);
   lp.type = 'lowpass'; lp.frequency.value = 3200; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.setTargetAtTime(0, t + d * .6, d * .25);
   const g2 = AC.createGain(); g2.gain.value = .35; o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(OUT()); o.start(t); o2.start(t); o.stop(t + d + .15); o2.stop(t + d + .15); }
-function robotVoice(slot, vol = 1) { if (!AC) return; const t = AC.currentTime + .005, v = RBV.vol * Math.min(1.4, vol / .6 || 1), sh = RBV.pent[Math.floor(Math.random() * 4)];
+function robotVoice(slot, vol = 1) { if (!AC) return; if (ROBOTSND.set !== 'old' && robotSfx(RB_SLOT[slot] || 'idle', null, { vol: Math.min(1.4, vol / .6 || 1) * (slot === 'hurth' ? 1.2 : 1), who: 'hero', force: true })) return; /* (build 800) the chosen recorded set; the synth below = OLD (or until the set has loaded) */ const t = AC.currentTime + .005, v = RBV.vol * Math.min(1.4, vol / .6 || 1), sh = RBV.pent[Math.floor(Math.random() * 4)];
   const n = i => RBV.base * Math.pow(2, (RBV.pent[Math.min(RBV.pent.length - 1, i)] + sh - 12) / 12);
   if (slot === 'kiai') { [2, 4, 6].forEach((k, i) => rbNote(t + i * .055, n(k), .05, v)); }
   else if (slot === 'big') { [2, 4, 6, 8].forEach((k, i) => rbNote(t + i * .05, n(k), .045, v)); rbNote(t + .21, n(8), .16, v, n(10) * 1.06, 'triangle'); }

@@ -252,3 +252,17 @@ Shots are sliced from real full-auto bursts (The Free Firearm Sound Library, CC0
 | d | CHAIN-GUN | AK-47, 0.86x | ~13/s | a mechanism clack per shot; heavy motor spin-up / wind-down (Kenney spaceEngineSmall) |
 | e | DEEP BRRRT | PPSh, 0.6x, lowpass 1.3 kHz | 60/s | a long echoing tail |
 | f | HEAVY ROTARY | AK-47, 0.7x, lowpass 2.4 kHz | 30/s | sub thump; light whir spin-up / wind-down |
+
+## Build 800 — robot sound sets (robotSfx, AUDIO > ROBOT SOUND + ROBOT PREVIEW)
+Events per set: idle (quiet chatter, random every 4-11 s), alert (spotted her), windup (punch / jump / laser / fist / plasma bolt starts), hurt, death, step (servo, on the giant robot's stomps).
+Used by: the giant ROBOT (04 robot loop: alert / chatter / windup / step / hurt / death), the MECHS (alert on chase, chatter, bolt windup, hurt, death; their 'oops' beep), ROBOTHEAD's voice (kiai -> alert, finisher -> windup, light -> idle, hurt -> hurt, K.O. -> death).
+| set | units | character |
+|---|---|---|
+| CHIRPY (default) | m1chiboi bleeps + rubberduck synth beeps, sequenced in pentatonic phrases; Kenney highUp / phaserUp / zap accents; servo-zip steps; power-down death | crisp melodic "beep beep boo-boo" |
+| GLITCH | Kenney computer-noise data warbles stuttered (2-5 repeats), bleeps stuttered, zaps; all bitcrushed (6-bit) | a corrupted, twitchy machine |
+| DEEP SERVO | the bleeps an octave down + warm; blacklodge a_robo voices pitched down; slow servo whine + clunk steps | a big heavy machine |
+| DROID | eugeneloza's droid speech phrases trimmed + pitched up; bleep accents | voice-like droid chatter |
+| CUTE BLOOP | Kenney digital pep sounds, two / three-tone calls, phasers | round, friendly, toy-like |
+| MIXED | no own files: CHIRPY + DROID idle, CHIRPY alert, GLITCH + CHIRPY windup / hurt, DEEP death + steps | variety |
+| OLD | ROBOTHEAD's square-wave synth chirps; robot enemies silent | before build 800 |
+Files load lazily (the chosen set ~4 s after boot; another set when picked). 102 files, ~740 KB total, 64 kbps mono mp3.

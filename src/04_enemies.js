@@ -71,6 +71,7 @@ function hurtGolem(G, dmg, push, at) {
   push.y = 0; if (push.lengthSq() > .01) push.normalize();
   if (G.mech) G.vel.addScaledVector(push, 2.5); // (build 144, his: "the bouncy thing") a mech staggers, it does not pop up
   else { G.vel.addScaledVector(push, 6); G.vel.y = Math.max(G.vel.y, 4); G.grounded = false; }
+  if (G.mech) robotSfx(G.hp > 0 ? 'hurt' : 'death', G.pos, { who: 'M', force: G.hp <= 0 }); /* (build 800) ROBOT SOUND (06) */
   if (G.hp > 0) { sfxThud(); if (G.spider) spiderHit(G, push); /* (05j) knocked off a wall: the ball */ if (G.mech && !NET.guest) mechStray(G); /* the arm jerks off + fires a stray (MLIFE) */ return; }
   // SHATTER: the golem comes apart into its own stone blocks
   if (G.spider) { G.alive = false; powerBurst(G.pos.clone().setY(G.pos.y + .6), POWER.per.fodder); spiderDie(G, push); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); if (G.cid) HIVE.gone.add(G.cid); sfxThud(); shake = Math.max(shake, .15); return; } /* the spider walker: its legs fly off (05j) */
@@ -210,7 +211,7 @@ function spawnRobot(x, z) {
   golems.push(R.G); robots.push(R); return R;
 }
 function robotHurt(R, dmg, push, at) {
-  if (!R.alive || R.dying) return;
+  if (!R.alive || R.dying) return; robotSfx('hurt', R.root.position, { who: 'R' }); /* (build 800) ROBOT SOUND (06) */
   at = at || R.root.position.clone().setY(R.root.position.y + ROBOT.S * .6);
   // the nearest thing to the hit: a live armour PIECE, or an EXPOSED FRAME
   let best = null, bs = null, bd = Infinity, frameSec = null; const wc = new THREE.Vector3();
@@ -234,7 +235,7 @@ function robotHurt(R, dmg, push, at) {
     for (const pc of S1.parts) if (pc.alive) robotPiece(R, bs, pc, push); sfxSet('clang', .6, .6, .75); }
 }
 // THE DEATH (build 112): the chest frame gives -- the legs buckle, it slumps forward over ~1.3 s with sparks, then it blows apart
-function robotFall(R) { if (R.dying) return; R.dying = .001; R.act = null; R.beam.visible = R.aim.visible = false; sfxSet('boom', .6, .6, .7); robotPlay(R, 'die', .1); }
+function robotFall(R) { if (R.dying) return; R.dying = .001; R.act = null; R.beam.visible = R.aim.visible = false; sfxSet('boom', .6, .6, .7); robotSfx('death', R.root.position, { force: true, rate: .9 }); robotPlay(R, 'die', .1); }
 // THE INSIDES (build 113, his: "make the inner frame look like real pistons and cables"): built per section in its joint's frame, merged per material
 // (4 draws a section, only once exposed). Arms: a motor hub at the joint, a main piston (dark sleeve + chrome rod) and a slimmer twin, two looping
 // cables with hot collars. Fist: a palm hub + chrome finger rods. Head: a neck piston to a sensor block with a glowing eye. Chest: a stacked spine,
@@ -694,7 +695,7 @@ function updateRobots(dt) {
     R.animT += dt; R.clipT = (R.clipT || 0) + dt; if (!ROBOT.stepped || R.animT >= 1 / ROBOT.fps) { R.mx.update(R.animT); R.animT = 0; } // (build 120: smooth by default; MENU > ROBOT MOTION: STEPPED = the stop-motion)
     // FOOTFALLS: a foot that lifts and comes down = a stomp: the body DROPS and springs back (recoil + rebound), a thud, the camera feels it near
     R.feet.forEach((f, i) => { if (!f) return; const y = f.getWorldPosition(_t).y - rp.y; if (y > .55) R.fst[i] = 1; else if (y < .32 && R.fst[i]) { R.fst[i] = 0;
-      if (R.cur === 'run' || R.cur === 'jump') { R.bv = -2.4; const near = 1 - clamp(Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) / 30, 0, 1); if (near > 0) { shake = Math.max(shake, .1 * near); sfxSet('land', .45 * near, .4, .55); } } } });
+      if (R.cur === 'run' || R.cur === 'jump') { R.bv = -2.4; const near = 1 - clamp(Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) / 30, 0, 1); if (near > 0) { shake = Math.max(shake, .1 * near); sfxSet('land', .45 * near, .4, .55); } robotSfx('step', rp, { who: 'R', vol: 1.4, rate: .85 }); } } });
     R.bv += (-R.by * 140 - R.bv * 11) * dt; R.by += R.bv * dt; R.rs.position.y = R.by;
     if (R.dying) { R.dying += dt; const u = R.dying, dd = ROBOANIM.clips.die.duration;
       if (Math.random() < .5) { const p = R.J.chest.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(rand(-1, 1), rand(-.5, 1), rand(-1, 1))); for (let q = 0; q < 5; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .35), .07, .01, facE(0xffffd0), facE(0xff8020), true, 1, 1, -12); }
@@ -712,6 +713,8 @@ function updateRobots(dt) {
     if (R.detour) { R.detour.t -= dt; if (R.detour.t <= 0) R.detour = null; }
     let dy = (R.detour ? R.detour.yaw : see ? want : R.yaw) - R.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yaw += clamp(dy, -ROBOT.turn * dt, ROBOT.turn * dt) * (R.act === 'jump' ? .3 : 1);
     let speed = 0;
+    { if (see && !R.sndSeen) robotSfx('alert', rp, { who: 'R', rate: .9 }); if (see) R.sndSeen = true; else if (d > ROBOT.see + 6) R.sndSeen = false; R.chatT = (R.chatT ?? rand(3, 7)) - dt; if (R.chatT <= 0) { R.chatT = rand(4, 9); robotSfx('idle', rp, { who: 'R', rate: .9 }); } } /* (build 800) ROBOT SOUND: spotted / quiet chatter */
+    const act0 = R.act;
     if (!R.act) {
       if (see && d < ROBOT.punchR && (armL || armR) && R.cdP <= 0 && Math.abs(dy) < .7) { R.act = R.nextSwipe ? 'swipe' : 'punch'; R.nextSwipe = !R.nextSwipe; R.cdP = ROBOT.cdPunch * .5; robotPlay(R, R.act); }
       else if (see && d > ROBOT.jumpMin && d < ROBOT.jumpMax && (R.cdJ || 0) <= 0 && Math.abs(dy) < .5) { R.act = 'jump'; R.cdJ = ROBOT.cdJump + rand(0, 2); R.jFrom = rp.clone(); R.jTo = P.pos.clone().addScaledVector(P.vel, .5); robotPlay(R, 'jump', .1); }
@@ -720,6 +723,7 @@ function updateRobots(dt) {
       else if (see && d > ROBOT.punchR * .75) { speed = ROBOT.speed; robotPlay(R, 'run'); }
       else robotPlay(R, 'idle', .25);
     }
+    if (R.act && !act0) robotSfx('windup', rp, { who: 'R', rate: .9 }); /* (build 800) a punch / swipe / jump / laser / fist starts: the wind-up call */
     R.cdJ = (R.cdJ || 0) - dt;
     // MOVE: it runs, and anything made of blocks in its way is CRUSHED (the slice's set pieces + hard boxes still turn it)
     const px0 = rp.x, pz0 = rp.z;
@@ -862,7 +866,7 @@ function mechQuirk(G, dt) { G.qT = (G.qT ?? 3) - dt; let k = 1, yaw = 0;
   return { k, yaw }; }
 // OOPSIE: its bolt hit a friend -- a beep-boop, the head tilts, it stands a beat
 function mechOops(G) { if (!G || !G.alive || G.oops > 0) return; G.oops = 1.1; G.q = null;
-  const A = typeof AC !== 'undefined' && AC; if (!A || G.pos.distanceTo(player.pos) > 30) return;
+  const A = typeof AC !== 'undefined' && AC; if (!A || G.pos.distanceTo(player.pos) > 30) return; if (robotSfx('idle', G.pos, { vol: 1.6, force: true })) return; /* (build 800) the chosen ROBOT SOUND set; the square beep-boop below = OLD */
   try { const t = A.currentTime, v = .1 * clamp(1 - G.pos.distanceTo(player.pos) / 30, .2, 1);
     for (const [f0, f1, at, d] of [[880, 1180, 0, .09], [700, 520, .12, .14]]) { const o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d);
       g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(v, t + at + .005); g.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(g); g.connect(OUT()); o.start(t + at); o.stop(t + at + d + .05); } } catch (e) {} }
@@ -1294,12 +1298,13 @@ function mechBlowApart(G, push) { // every piece flies off on its own
 }
 function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm up, plasma gathering in the fist), then a straight bolt
   const SH = MECH2.shot;
+  { const ch = G.state === 'chase'; if (ch && !G.sndSeen) robotSfx('alert', G.pos, { who: 'M' }); G.sndSeen = ch; G.chatT = (G.chatT ?? rand(2, 8)) - dt; if (G.chatT <= 0) { G.chatT = rand(5, 11); robotSfx('idle', G.pos, { who: 'M' }); } } /* (build 800) ROBOT SOUND: spotted / quiet chatter */
   if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
     if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), facE([1.6, .6, 2]), { drag: 4 });
     if (G.wind <= 0 && G._los === false) { G.scd = rand(...SH.cd) * .5; return; } /* (build 659) lost sight during the wind-up: no shot */
     if (G.wind <= 0) { const aim = player.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(f).normalize(); mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0, by: G }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
     return; }
-  G.scd -= dt; if (G.scd <= 0 && d > SH.min && d < SH.max && G.state === 'chase' && G._los !== false) { G.wind = SH.wind; /* (build 659) only with line of sight (05d engAware) */ sfxSet('whoosh', .3, .6, .7); }
+  G.scd -= dt; if (G.scd <= 0 && d > SH.min && d < SH.max && G.state === 'chase' && G._los !== false) { G.wind = SH.wind; /* (build 659) only with line of sight (05d engAware) */ sfxSet('whoosh', .3, .6, .7); robotSfx('windup', G.pos, { who: 'M' }); }
 }
 function updateMechShots(dt) { const P = player;
   for (let i = mshots.length - 1; i >= 0; i--) { const B = mshots[i]; B.t += dt; B.p.addScaledVector(B.v, dt);
