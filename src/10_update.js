@@ -801,7 +801,10 @@ function im0Tick() { for (const m of IM0.list) { const want = m.count > 0 ? m.us
 const LLEAN = { on: (() => { try { return localStorage.getItem('jax.lean') !== '0'; } catch (e) { return true; } })(), fx: null, src: null };
 function lightLean() { const sel = [selKey, selRim, selFill];
   if (!LLEAN.src) { LLEAN.src = [flash, PICKLIGHT, gunLight, flashLight].filter(l => l && l.isPointLight); LLEAN.fx = new THREE.PointLight(0xffffff, 0, 10, 1.6); scene.add(LLEAN.fx); }
-  const selOn = !LLEAN.on || selK > .01; for (const l of sel) if (l.visible !== selOn) l.visible = selOn;
+  /* (fix) the light COUNT must not change mid-play: every change recompiles every lit material (~300 programs, seconds on a phone; 692-694 hit it at
+     play start, at the select fade and at dusk / dawn). The flash set is lean from the first frame (title too); the select lights leave the moment play
+     starts -- selGo's warm-up (warmAll) then compiles the final set during the transition -- so their ~1 s fade-out became a cut. */
+  const selOn = !LLEAN.on || selecting; for (const l of sel) if (l.visible !== selOn) l.visible = selOn;
   for (const l of LLEAN.src) if (l.visible === LLEAN.on) l.visible = !LLEAN.on;
   const F = LLEAN.fx; if (F.visible !== LLEAN.on) F.visible = LLEAN.on; if (!LLEAN.on) return;
   let best = null; for (const l of LLEAN.src) if (l.intensity > (best ? best.intensity : 1e-3)) best = l;
@@ -852,7 +855,7 @@ renderer.setAnimationLoop(() => {
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (DBG.camHook) DBG.camHook(camera, player);
   try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
-  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lightLean(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
+  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
