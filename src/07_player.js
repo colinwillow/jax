@@ -165,7 +165,7 @@ const CHARS = [
   // (build 303) THE NEW HERO (his cyber_girl_outfit_03 -> tools/mixamo/pack.sh): his mixamorig rig scaled to CYANIDE's height with the scale APPLIED,
   // every clip + his three stance poses baked on (for now retargeted from CYANIDE -- the Mixamo set fitted to HER body replaces them: mixamo_set.js
   // then pack.sh), her weapon joints set to the original's hold in the file itself (measured 14.6 deg / ~8 cm off as authored; tools/mixamo/weaponframe.mjs)
-  { id: 'cyber3', name: 'CYANIDE 03', file: './models/characters/cybergirl3.glb?v=' + BUILD, poses: './models/characters/cybergirl3_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyber3', name: 'CYANIDE 03', hidden: 1, /* (his, Dec 3: hide CYANIDE 03 -- kept in the repo) */ file: './models/characters/cybergirl3.glb?v=' + BUILD, poses: './models/characters/cybergirl3_poses.glb?v=' + BUILD, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 408) YELLOW (placeholder name -- his cyber girl in yellow, the second heroine; colour-coded factions). Bound in an A-POSE in his file (his
   // 45 deg T raise in C4D did not reach the export: rest = stored pose = arms 46 deg down) -> tools/mixamo/pack.sh: to_tpose.py made the T her rest
   // (arms level, palms down, same weights), hero_prep re-aimed her arm / finger bone tails at their children (they still pointed along the old A: the
