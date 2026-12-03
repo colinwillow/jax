@@ -225,11 +225,18 @@ function update(dt) {
     if (holdJ && want && P.aflip) flipFinish(); /* (build 411) a held-jump hover ends any flip -- (build 436) FINISHED forward, never unwound (09 flipFinish) */
     P.hoverOn = want;
     /* (build 614) the shooting hang's cap (not the held jump's boots, 07b bootTick): eased in at HOVER.grip, never a hard vel = -fall */
-    if (want && !holdJ && P.vel.y < 0) P.vel.y += (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-8 * dt)); /* (build 616) the SHOOTING hang: her gravity eased out (07b bootTick, P.bgm) and her fall drawn to -HOVER.fall -- a rise is never cut; on release gravity eases back in */
+    if (want && !holdJ && !P.jetHov && P.vel.y < 0) P.vel.y += (-HOVER.fall - P.vel.y) * P.hoverK * (1 - Math.exp(-8 * dt)); /* (build 616) the SHOOTING hang: her gravity eased out (07b bootTick, P.bgm) and her fall drawn to -HOVER.fall -- a rise is never cut; on release gravity eases back in */
     P.hoverHoldT = 0; bootTick(P, holdJ, want, dt); hovDbg(P, holdRaw, holdJ, want, dt); } /* (build 614) the held jump's boots: lift, LEVEL hold, sink, die-out -- all eased (07b bootTick) */
   // JETPACK: hold the JET button (or Space in the air) -- thrust while there is fuel
   // never while KNOCKED DOWN: a thumb held through the blast read as a jet hold and burnt the whole tank mid-flight (build 45)
-  const jetOn = (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
+  const jetHold = (jetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padJetHeld() && P.air > .3)) && !P.grounded && !P.kd && JET.fuel > 0 && P.rollT <= 0;
+  /* (build 648, his: "with the JETPACK you can't shoot in the air without jetpacking"): JETSHOOT (07b, perf switch): holding the jetpack while SHOOTING / aiming
+     (the thumb off centre) she stops climbing and HOVERS where she is on her JET FEET -- no fuel burnt, the boots' flames, gravity off; thumb back to centre
+     (still held) = the jetpack climbs again. Only with fuel, so the jet feet on their own (no jetpack) are untouched */
+  const jetHov = JETSHOOT.on && jetHold && (input.firing || input.aiming || input.tpsAim || input.downShot || P.fireCd > -.15);
+  const jetOn = jetHold && !jetHov;
+  if (jetHov) { P.vel.y += (0 - P.vel.y) * (1 - Math.exp(-JETSHOOT.rate * dt)); P.bgm = 0; P.bootKick = Math.max(P.bootKick || 0, .2); P.air = Math.max(P.air, .2); if (P.aflip) flipFinish(); }
+  P.jetHov = jetHov;
   if (jetOn) { if (P.aflip) flipFinish(); /* (build 436) the jetpack: always on her feet -- a flip in progress finishes forward first (09) */
     P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
     JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);

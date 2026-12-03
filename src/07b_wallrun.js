@@ -450,6 +450,10 @@ try { HCATCH.dbg = localStorage.getItem('jax.hdbg3') === '1'; /* (build 640) off
    gravity on, she kept dropping (-2 -> -3 m/s), a .25 s hold, .8 s of sink, then SPENT -- barely anything, and nothing at all if the puff went on a tap)
    JET (the new default): the boots work like a small JETPACK -- while the hold lasts (up to `time` s per airtime, refilled by the double jump) gravity is
    OFF at once and her vertical speed eases to +`up` m/s (a fall is caught and turned into a gentle rise); then a `sinkT` s slow sink at -`fall`, then out */
+// JETSHOOT (build 648): jetpack held + shooting = hover in place on the jet feet (10_update); OFF = the old behaviour (the held stick is all jetpack)
+const JETSHOOT = { on: true, rate: 8 }; try { if (localStorage.getItem('jax.jetshoot') === '0') JETSHOOT.on = false; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'JETPACK + SHOOT = HOVER ON JET FEET: ' + (JETSHOOT.on ? 'ON' : 'OFF (old: the hold is all jetpack)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JETSHOOT.on = !JETSHOOT.on; try { localStorage.setItem('jax.jetshoot', JETSHOOT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 const BOOTJ = { mode: 'JET', JET: { time: 1.1, up: 1.2, rate: 7, fall: 2.5, sinkT: .6 }, SUBTLE: { lift: .5, T: .25, N: 1, hold: .25, fall: 2.5, sinkT: .8 }, STRONG: { lift: 1.2, T: .4, N: 2, hold: .6, fall: 1.6, sinkT: 1e9 } };
 try { { const m = localStorage.getItem('jax.bootj2'); if (m === 'STRONG' || m === 'SUBTLE') BOOTJ.mode = m; } const s = parseFloat(localStorage.getItem('jax.hliftS')); if (s >= 0 && s <= 2.5) BOOTJ.SUBTLE.lift = s; } catch (e) {}
 const bj = () => BOOTJ[BOOTJ.mode === 'JET' ? 'SUBTLE' : BOOTJ.mode]; /* (JET has no lift: HOVER LIFT edits SUBTLE's) */
