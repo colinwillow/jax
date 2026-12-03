@@ -345,8 +345,9 @@ const WETROUGH = `#include <roughnessmap_fragment>
     diffuseColor.rgb *= 1. - uWet * (.22 + .3 * pud); }`;
 const STREETM = {};
 function gritFlat(m) { m.onBeforeCompile = sh => { sh.uniforms.uWet = WETU.uWet; sh.vertexShader = 'varying vec2 vAW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vAW = (modelMatrix * vec4(transformed, 1.)).xz;');
-  sh.fragmentShader = 'varying vec2 vAW;\n' + GRITH + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vAW.x', 'vAW.y', 0)).replace('#include <roughnessmap_fragment>', GRITROUGH); };
-  m.customProgramCacheKey = () => 'gritflat1'; return m; }
+  sh.fragmentShader = 'varying vec2 vAW;\n' + GRITH + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vAW.x', 'vAW.y', 0)).replace('#include <roughnessmap_fragment>', GRITROUGH)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35;'); }; /* (build 806) the same self-tint as the road (neonroad2) */
+  m.customProgramCacheKey = () => 'gritflat2'; return m; }
 function streetMats(w) { if (STREETM[w]) return STREETM[w];
   const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
   roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uWet = WETU.uWet;
@@ -363,7 +364,7 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
   return (STREETM[w] = { road: roadM, walk: new THREE.MeshStandardMaterial({ map: STREETTEX.walk, roughness: .8 }),
     kerb: new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide }),
     lip: new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.6, 2.3), toneMapped: false }),
-    flat: gritFlat(new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15, emissive: new THREE.Color(.05, .02, .09) })), // node asphalt: no markings (build 427: gritty, in world metres)
+    flat: gritFlat(new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 })), /* (build 806) no flat violet emissive: the road's own tint, below */ // node asphalt: no markings (build 427: gritty, in world metres)
     para: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0xc4bcd4, roughness: .85, side: THREE.DoubleSide }), paraLow: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0x6a6280, roughness: .95, side: THREE.DoubleSide }),
     zebra: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 1.6, 2), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     edge: new THREE.MeshBasicMaterial({ color: new THREE.Color(.32, 2.4, 3.5), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), dash: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, .45, 2.4), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), /* (build 495) the road markings carried through the kit pieces */
@@ -445,7 +446,15 @@ function kitCorner(acc, X, Z, m) {
     if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
     const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pa.getX(i) + X) / uvS, (pa.getZ(i) + Z) / uvS); put(g, k); };
   const cx = H, cz = H; // the inside corner (local, arms N +z and E +x)
-  const road = new THREE.Shape(); road.absarc(cx, cz, R2, Math.PI, Math.PI * 1.5, false); road.absarc(cx, cz, R1, Math.PI * 1.5, Math.PI, true); flat(road, GRID.y, 'flat', 6);
+  // (build 806, his: "this little elbow of the street is still discoloured compared to the street attached to it on either end"): the curve was the
+  // node asphalt ('flat': a flat violet emissive ~6x the road's own tint) -- now it IS the road: the same material, its uvs laid the road's way
+  // (u across the 5 m width, v = arc length in 6 m units), so the colour, the grit, the neon edge lines and the dashed centre come from one shader.
+  { const NA = 24, P = [], U = [], v = (r, b) => [cx + Math.cos(b) * r, GRID.y, cz + Math.sin(b) * r], Lm = (R1 + R2) / 2;
+    for (let q = 0; q < NA; q++) { const b0 = Math.PI + q / NA * Math.PI / 2, b1 = Math.PI + (q + 1) / NA * Math.PI / 2, s0 = (b0 - Math.PI) * Lm / 6, s1 = (b1 - Math.PI) * Lm / 6;
+      const A = v(R1, b0), B = v(R2, b0), C = v(R2, b1), D = v(R1, b1); P.push(...A, ...C, ...B, ...A, ...D, ...C); U.push(0, s0, 1, s1, 1, s0, 0, s0, 0, s1, 1, s1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) { const a = g.attributes.position.array, u = g.attributes.uv.array; for (let i = 0; i < a.length / 3; i += 3) { for (let j = 0; j < 3; j++) { const t = a[(i + 1) * 3 + j]; a[(i + 1) * 3 + j] = a[(i + 2) * 3 + j]; a[(i + 2) * 3 + j] = t; } for (let j = 0; j < 2; j++) { const t = u[(i + 1) * 2 + j]; u[(i + 1) * 2 + j] = u[(i + 2) * 2 + j]; u[(i + 2) * 2 + j] = t; } } g.computeVertexNormals(); }
+    put(g, 'road'); }
   const out = new THREE.Shape(); out.moveTo(-H, -H); out.lineTo(H, -H); out.lineTo(H, cz - R2); out.absarc(cx, cz, R2, Math.PI * 1.5, Math.PI, true); out.lineTo(-H, H); out.lineTo(-H, -H); flat(out, SW.h, 'walk', sd * 2);
   const ins = new THREE.Shape(); ins.moveTo(cx, cz); ins.lineTo(cx - R1, cz); ins.absarc(cx, cz, R1, Math.PI, Math.PI * 1.5, false); ins.lineTo(cx, cz); flat(ins, SW.h, 'walk', sd * 2);
   // (build 495, his: "the road just got covered up with some random cement patch"): the curve was bare asphalt -- the street's neon EDGE lines and
@@ -455,8 +464,8 @@ function kitCorner(acc, X, Z, m) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
     if (g.attributes.normal.getY(0) < 0) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) for (let j = 0; j < 3; j++) { const t = a[i + 3 + j]; a[i + 3 + j] = a[i + 6 + j]; a[i + 6 + j] = t; } g.computeVertexNormals(); }
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); put(g, k); };
-  arcStrip('edge', R1 + .35, .1, Math.PI, Math.PI * 1.5, 16); arcStrip('edge', R2 - .35, .1, Math.PI, Math.PI * 1.5, 20);
-  { const Rm = (R1 + R2) / 2, L = Rm * Math.PI / 2, per = 3, on = .55 * per; for (let d = .6; d + on <= L - .2; d += per) arcStrip('dash', Rm, .09, Math.PI + d / Rm, Math.PI + (d + on) / Rm, 4); }
+  void arcStrip; // (build 806) the road shader draws the curve's edge lines + dashes now
+
   for (const [R0, face] of [[R2, -1], [R1, 1]]) for (let q = 0; q < 12; q++) { const a0 = Math.PI + q / 12 * Math.PI / 2, a1 = Math.PI + (q + 1) / 12 * Math.PI / 2;
     const x0 = cx + Math.cos(a0) * R0, z0 = cz + Math.sin(a0) * R0, x1 = cx + Math.cos(a1) * R0, z1 = cz + Math.sin(a1) * R0, L = Math.hypot(x1 - x0, z1 - z0), am = (a0 + a1) / 2;
     const nx = Math.cos(am) * face, nz = Math.sin(am) * face; // the face looks at the road
