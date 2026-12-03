@@ -207,7 +207,9 @@ function spiderBallC(G) { const S = G.spider, BL = SPIDER.ball; if (SP_BALLC[S.n
   for (let i = 0; i < S.n; i++) { const lg = S.legs[i]; lg.hip.quaternion.setFromAxisAngle(_spZ, BL.hip); lg.knee.quaternion.copy(lg.q0[0]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.knee)); lg.claw.quaternion.copy(lg.q0[1]).multiply(_spQ2.setFromAxisAngle(_spZ, BL.claw)); }
   const bs = G.body.scale.x; G.body.scale.setScalar(1); S.root.position.set(0, 0, 0); S.root.quaternion.identity(); S.root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(S.root.matrixWorld).invert(), box = new THREE.Box3(), v = new THREE.Vector3();
-  S.root.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry) return; let vis = true; for (let p = o; p && p !== S.root; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) return;
+  S.root.traverse(o => { let vis = true; for (let p = o; p && p !== S.root; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) return;
+    if (o.isBone || /hip|knee|claw|tip/i.test(o.name)) { box.expandByPoint(v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv)); return; } /* the legs' joints in their CURLED pose (the shared leg mesh is skinned: its bounds are the bind pose) */
+    if (!o.isMesh || o.isSkinnedMesh || !o.visible || !o.geometry) return; for (let p = o; p && p !== S.root; p = p.parent) if (!p.visible) { vis = false; break; } if (!vis) return;
     const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     for (let k = 0; k < 8; k++) box.expandByPoint(v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(m)); });
   S.legs.forEach((lg, i) => { lg.hip.quaternion.copy(keep[i][0]); lg.knee.quaternion.copy(keep[i][1]); lg.claw.quaternion.copy(keep[i][2]); }); S.root.position.copy(rp); S.root.quaternion.copy(rq); G.body.scale.setScalar(bs); S.root.updateMatrixWorld(true);
