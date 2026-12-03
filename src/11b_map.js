@@ -22,7 +22,7 @@ function mapEl() { if (MAP.el) return MAP.el; const c = MAP.el = document.create
   c.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 4px);top:calc(env(safe-area-inset-top) + 4px);z-index:6;pointer-events:auto;touch-action:none;display:none;transform-origin:100% 0;transition:transform .15s ease-out,opacity .15s';
   /* (BIG MAP) a TAP still folds it (564); a LONG PRESS (MAP.lpMs) opens the big map; so does the small expand button on its top edge */
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAP.lpF = 0; clearTimeout(MAP.lpT); MAP.lpT = setTimeout(() => { MAP.lpF = 1; bigOpen(); }, MAP.lpMs); });
-  c.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); clearTimeout(MAP.lpT); if (!MAP.lpF) { if (typeof THUD !== 'undefined' && THUD.on) bigOpen(); else mapMini(true); } MAP.lpF = 0; }); /* (778) in his top HUD a tap on the map opens it big (his expand button folds it) */
+  c.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); clearTimeout(MAP.lpT); if (!MAP.lpF) { if (typeof THUD !== 'undefined' && thudOwns()) bigOpen(); else mapMini(true); } MAP.lpF = 0; }); /* (778) in his top HUD a tap on the map opens it big (his expand button folds it) */
   c.addEventListener('pointercancel', () => { clearTimeout(MAP.lpT); }); /* (564, his: "tap the map to minimize it into a little pill") */
   document.body.appendChild(c); MAP.cx = c.getContext('2d');
   // (568) HIS OUTLINE ART hook: images/ui/map_frame.webp (when he sends it) laid over the quarter map at the canvas's size; absent = just the drawn rim
@@ -34,7 +34,7 @@ const mapPill = document.createElement('div'); mapPill.id = 'mappill'; mapPill.i
 mapPill.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 6px);z-index:6;width:44px;height:30px;border-radius:15px;display:none;align-items:center;justify-content:center;background:rgba(6,14,20,.62);border:1px solid rgba(90,255,224,.45);touch-action:none;transition:transform .15s';
 mapPill.lastChild.style.cssText = 'position:absolute;right:5px;top:4px;width:6px;height:6px;border-radius:3px;background:#ffd27a;opacity:0;transition:opacity .4s';
 document.body.appendChild(mapPill); mapPill.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapMini(false); });
-function mapMini(on) { if (typeof THUD !== 'undefined' && THUD.on) { thudMap(!on); return; } /* (778) in his top HUD a fold = the CLOSED state */ MAP.mini = on; try { localStorage.setItem('jax.mapmini', on ? '1' : '0'); } catch (e) {} const c = MAP.el; if (c) { if (!on) c.style.visibility = 'visible'; requestAnimationFrame(() => { c.style.transform = on ? 'scale(.25)' : 'scale(1)'; c.style.opacity = on ? '0' : '1'; }); clearTimeout(MAP.vT); if (on) MAP.vT = setTimeout(() => { if (MAP.mini) c.style.visibility = 'hidden'; }, 170); } /* folded: fully hidden (no invisible tap target in the corner) */ mapSize(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
+function mapMini(on) { if (typeof THUD !== 'undefined' && thudOwns()) { thudMap(!on); return; } /* (778) in his top HUD a fold = the CLOSED state */ MAP.mini = on; try { localStorage.setItem('jax.mapmini', on ? '1' : '0'); } catch (e) {} const c = MAP.el; if (c) { if (!on) c.style.visibility = 'visible'; requestAnimationFrame(() => { c.style.transform = on ? 'scale(.25)' : 'scale(1)'; c.style.opacity = on ? '0' : '1'; }); clearTimeout(MAP.vT); if (on) MAP.vT = setTimeout(() => { if (MAP.mini) c.style.visibility = 'hidden'; }, 170); } /* folded: fully hidden (no invisible tap target in the corner) */ mapSize(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
 function mapSize() { if (!MAP.el) return; MAP.size = MAP.rect ? MAP.rect.w : matchMedia('(pointer: fine) and (min-width: 900px)').matches ? 200 : (MAP.shape === 'quarter' ? 150 : 128); const c = MAP.el, d = MAP.dpr = Math.min(2, window.devicePixelRatio || 1), s = MAP.size, hq = MAP.rect ? MAP.rect.h : MAP.shape === 'quarter' ? Math.round(s * MAP.fr.ar) : s; MAP.h = hq;
   if (MAP.rect) { c.width = Math.round(s * d); c.height = Math.round(hq * d); c.style.width = s + 'px'; c.style.height = hq + 'px'; return; } /* (778) inside his top HUD's map window (THUD) */
   if (MAP.frame) { MAP.frame.style.width = s + 'px'; MAP.frame.style.height = hq + 'px'; }
@@ -62,7 +62,7 @@ function mapReveal() { let n = 0; for (const [k, ch] of chunks) { if (MAP.tiles.
 function mapPing(p, col) { if (!p || !MAP.on) return; if (MAP.mini) { const d = mapPill.lastChild; d.style.background = col || MAP.col.ping; d.style.opacity = '1'; clearTimeout(MAP.pT); MAP.pT = setTimeout(() => d.style.opacity = '0', 700); } if (MAP.pings.length > 40) MAP.pings.shift(); MAP.pings.push({ x: p.x, z: p.z, t: performance.now(), col: col || MAP.col.ping }); }
 function mapPeerCol(id) { if (NET.match && NET.match.teams) return netTeamCol(id); return MAP.col.ffa; }
 function mapStep(dt) { const show = MAP.on && model && !selecting; const c = MAP.el || (show ? mapEl() : null); if (!c) return;
-  if (typeof THUD !== 'undefined' && THUD.on) { /* (778) his top HUD places + shows it (thudApply); closed = hidden; a hidden HUD (selecting) = hidden */ const want = show && THUD.open ? 'block' : 'none'; if (c.style.display !== want) c.style.setProperty('display', want, 'important'); if (want === 'none') return; }
+  if (typeof THUD !== 'undefined' && thudOwns()) { /* (778) his top HUD places + shows it (thudApply); closed = hidden; a hidden HUD (selecting) = hidden */ const want = show && THUD.open ? 'block' : 'none'; if (c.style.display !== want) c.style.setProperty('display', want, 'important'); if (want === 'none') return; }
   const pw = show && MAP.mini ? 'flex' : 'none'; if (mapPill.style.display !== pw) mapPill.style.display = pw;
   if (!show) { if (c.style.display !== 'none') c.style.display = 'none'; return; }
   if (c.style.display === 'none') { c.style.display = 'block'; mapSize(); if (MAP.mini) { c.style.transform = 'scale(.25)'; c.style.opacity = '0'; c.style.visibility = 'hidden'; } }
@@ -291,12 +291,17 @@ if (window.JAX) Object.assign(window.JAX, { MAP, mapPing, mapDraw, BEACON, mapBa
 // Perf DEBUG: TOP HUD NEW / OLD (jax.tophud) and BARS SLANT / SQUARE / STRIP / COMBINED.
 const thudLS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
 const thudSS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const THUD = { on: thudLS('jax.tophud', 'new') !== 'old', open: thudLS('jax.thudmap', '1') !== '0', style: thudLS('jax.thudstyle', 'slant'), mini: thudLS('jax.thudmini', '0') === '1',
+const THUD = { on: thudLS('jax.tophud', 'new') !== 'old', open: thudLS('jax.thudmap', '1') !== '0', style: thudLS('jax.thudstyle', 'slant'), mini: thudLS('jax.thudmini', '0') === '1', rim: thudLS('jax.thudrim', 'new') === 'old', /* (784) MAP FRAME: NEW / OLD RIM */
   map: [.6096, .0891, .9707, .9145], hit: { t4o: { menu: [.116, .747, .418, .993], tog: [.623, .084, .699, .307] }, t4c: { menu: [.646, .258, .8465, .858], tog: [.859, .308, .977, .728] },
     bsl: { menu: [.15, .745, .48, .96] }, bsq: { menu: [.25, .765, .64, .97] }, bst: { menu: [.065, .2, .215, .78] } }, els: {},
   far: 848 / 578, fmap: [.100, .102, .919, .893], fexp: [.118, .087, .283, .311], /* the map frame piece: aspect, window, expand button */
   vf: { bsl: .052, bsq: .066, bst: .05 } }; /* the number size per bars art (x the stack width) */
 if (!['slant', 'square', 'combined'].includes(THUD.style)) THUD.style = 'slant';
+/* (784, his: "what happened to the old rim for the map?") OLD RIM: the split bars stay on the left, the map is the old #mapframe rim (11b's own
+   place / fold / expand) in the top-right; THUD then doesn't own the map. COMBINED always owns it (its map lives in the frame). */
+function thudOwns() { return THUD.on && !(THUD.rim && THUD.style !== 'combined'); }
+function thudRelease() { const c = MAP.el; if (!c || THUD.cssMap0 === undefined) return; if (MAP.rect || THUD.owned) { MAP.rect = null; c.style.cssText = THUD.cssMap0; document.body.appendChild(c);
+  MAP.mini = thudLS('jax.mapmini', '0') === '1'; c.style.transform = MAP.mini ? 'scale(.25)' : 'scale(1)'; c.style.opacity = MAP.mini ? '0' : '1'; c.style.visibility = MAP.mini ? 'hidden' : 'visible'; } THUD.owned = false; mapSize(); }
 const thudW = document.createElement('div'); thudW.id = 'thudmap'; thudW.style.cssText = 'position:fixed;z-index:6;display:none;pointer-events:none;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 6px)';
 const thudWImg = document.createElement('img'); thudWImg.alt = ''; thudWImg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none'; thudW.appendChild(thudWImg);
 document.body.appendChild(thudW);
@@ -305,18 +310,20 @@ function thudHit(name, fn) { const b = document.createElement('div'); b.classNam
 function thudPlace(el, r) { Object.assign(el.style, { left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: (r[2] - r[0]) * 100 + '%', height: (r[3] - r[1]) * 100 + '%' }); }
 function thudMap(open) { THUD.open = !!open; thudSS('jax.thudmap', open ? '1' : '0'); thudApply(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
 function thudMini(on) { THUD.mini = !!on; thudSS('jax.thudmini', on ? '1' : '0'); thudApply(); if (THUD.lbl2) THUD.lbl2(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} }
-function thudApply() { const on = THUD.on, R = document.documentElement.style; document.body.classList.toggle('thud', on);
+function thudApply() { const on = THUD.on, R = document.documentElement.style; document.body.classList.toggle('thud', on); document.body.classList.toggle('thudrim', on && !thudOwns());
   for (const n in THUD.els) THUD.els[n].style.display = on ? '' : 'none';
   if (!on) { thudW.style.display = 'none'; try { HUDART.cur = thudLS('jax.hudart', 'v3'); if (!HUDART.sets[HUDART.cur] || HUDART.sets[HUDART.cur].src) HUDART.cur = 'v3'; hudArtApply(); } catch (e) {}
-    R.removeProperty('--stackw'); R.removeProperty('--hudvf'); hudStackImg.style.zIndex = ''; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = ''; if (MAP.rect) { MAP.rect = null; const c = MAP.el; if (c) { c.style.cssText = THUD.cssMap0 || c.style.cssText; document.body.appendChild(c); mapSize(); } } try { voltsVal.style.color = '#fff'; } catch (e) {} return; }
+    R.removeProperty('--stackw'); R.removeProperty('--hudvf'); hudStackImg.style.zIndex = ''; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = ''; thudRelease(); try { voltsVal.style.color = '#fff'; } catch (e) {} return; }
   const SPL = THUD.style !== 'combined', k = !SPL ? (THUD.open ? 't4o' : 't4c') : THUD.mini ? 'bst' : THUD.style === 'square' ? 'bsq' : 'bsl', A = HUDART.sets[k];
   HUDART.cur = k; hudArtApply(); try { HPILL.st.stack = 0; hpillTick(true); } catch (e) {}
   /* sizes: SPLIT = one shared height h for the full bars + the map frame, so both fit side by side (scaled down together on a narrow portrait phone) */
   const VW = innerWidth, VH = innerHeight, G = 18; let sw, fh = 0, fw = 0;
   if (SPL) { const full = THUD.style === 'square' ? HUDART.sets.bsq.ar : HUDART.sets.bsl.ar;
-    const h = Math.max(60, Math.min(130, VH * .3, THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
-    if (THUD.open) { fh = Math.round(h); fw = Math.round(h * THUD.far); }
-    sw = k === 'bst' ? Math.min(h * .5 * A.ar, VW - G - (THUD.open ? fw : 60)) : h * A.ar; }
+    const RIM = !thudOwns(); if (RIM) { if (THUD.cssMap0 === undefined) THUD.cssMap0 = mapEl().style.cssText; thudRelease(); }
+    const rimW = RIM ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mapw')) || 160) : 0; /* the old rim's width (+10) */
+    const h = Math.max(60, Math.min(130, VH * .3, RIM ? (VW - G - rimW) / full : THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
+    if (THUD.open && !RIM) { fh = Math.round(h); fw = Math.round(h * THUD.far); }
+    sw = k === 'bst' ? Math.min(h * .5 * A.ar, VW - G - (RIM ? rimW : THUD.open ? fw : 60)) : h * A.ar; }
   else sw = Math.min(VW * .94, 470, VH * .95);
   R.setProperty('--stackw', Math.round(sw) + 'px');
   hudStackImg.style.zIndex = '1'; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = '2'; /* his slots are painted opaque: the values ride on top of the frame */
@@ -324,7 +331,8 @@ function thudApply() { const on = THUD.on, R = document.documentElement.style; d
   if (THUD.els.menu.parentNode !== hudStack) { hudStack.appendChild(THUD.els.bars); hudStack.appendChild(THUD.els.menu); hudStack.appendChild(THUD.els.tog); thudW.appendChild(THUD.els.wtog); }
   thudPlace(THUD.els.menu, THUD.hit[k].menu); thudPlace(THUD.els.bars, [0, 0, 1, 1]); THUD.els.bars.style.zIndex = '3'; THUD.els.bars.style.display = SPL ? '' : 'none';
   if (!SPL) thudPlace(THUD.els.tog, THUD.hit[k].tog); THUD.els.tog.style.display = SPL ? 'none' : '';
-  const c = mapEl(); if (THUD.cssMap0 === undefined) THUD.cssMap0 = c.style.cssText;
+  if (!thudOwns()) { thudW.style.display = 'none'; return; } /* OLD RIM: 11b's own map (mapSize set --mapw / --maph) */
+  const c = mapEl(); if (THUD.cssMap0 === undefined) THUD.cssMap0 = c.style.cssText; THUD.owned = true;
   if (SPL) { thudW.style.display = 'block';
     if (THUD.open) { thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = './images/ui/hud_wide_map.webp?v=' + BUILD; thudPlace(THUD.els.wtog, THUD.fexp); }
     else { const b = 54; fw = b; fh = Math.round(b * 160 / 159); thudW.style.width = fw + 'px'; thudW.style.height = fh + 'px'; thudWImg.src = './images/ui/map_expand_btn.webp?v=' + BUILD; /* his EXPAND badge, camera / goggles size */ thudPlace(THUD.els.wtog, [0, 0, 1, 1]); } }
@@ -350,4 +358,6 @@ setTimeout(() => { thudApply(); addEventListener('resize', () => { if (THUD.on) 
   const b2 = document.createElement('button'), lbl2 = () => b2.textContent = 'BARS: ' + cur(); lbl2();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const n = ST[(ST.indexOf(cur()) + 1) % ST.length];
     if (n === 'STRIP') THUD.mini = true; else { THUD.mini = false; THUD.style = n.toLowerCase(); thudSS('jax.thudstyle', THUD.style); } thudSS('jax.thudmini', THUD.mini ? '1' : '0'); thudApply(); lbl2(); });
-  try { perfRow('DEBUG', b); perfRow('DEBUG', b2); } catch (e) {} if (window.JAX) window.JAX.THUD = THUD; THUD.lbl2 = lbl2; }, 0);
+  const b3 = document.createElement('button'), lbl3 = () => b3.textContent = 'MAP FRAME: ' + (THUD.rim ? 'OLD RIM' : 'NEW'); lbl3();
+  b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); THUD.rim = !THUD.rim; thudSS('jax.thudrim', THUD.rim ? 'old' : 'new'); thudApply(); lbl3(); });
+  try { perfRow('DEBUG', b); perfRow('DEBUG', b2); perfRow('DEBUG', b3); } catch (e) {} if (window.JAX) window.JAX.THUD = THUD; THUD.lbl2 = lbl2; }, 0);
