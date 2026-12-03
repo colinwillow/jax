@@ -892,16 +892,7 @@ function hubSpire() { const Z = HUB.z - HUB.pull, X = HUB.x;
   hubPad(X - 8, 0, Z + 59.8, [X - 8, 6, Z + 64.5]); hubPad(X + 8, 0, Z + 59.8, [X + 8, 6, Z + 64.5]);   // ground -> the deck (through the parapet's gaps)
   hubPad(X + 9, 6, Z + 74, [X + 3.5, 12, Z + 74.5]);                                                    // the deck -> the tower roof (the sniper deck)
   hubPad(X - 4.6, 12, Z + 70, [X, 18, Z + 75]);                                                          // the roof -> the spire top, under the crown
-  // THE CROWN: two neon rings + four fins + a mast with a blinking tip, unlit HDR (the bloom carries it down the avenue)
-  { const G = new THREE.Group(), cy = new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.4, 2.6), toneMapped: false }), mg = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .4, 2), toneMapped: false }),
-      dk = new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: .6, metalness: .4 });
-    const add = (geo, m, x, y, z, rx = 0, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); G.add(o); return o; };
-    add(new THREE.TorusGeometry(2.6, .11, 6, 40), cy, 0, .9, 0, Math.PI / 2); add(new THREE.TorusGeometry(1.8, .1, 6, 32), mg, 0, 2.1, 0, Math.PI / 2);
-    for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + Math.PI / 4; add(new THREE.BoxGeometry(.12, 2.6, .5), q % 2 ? mg : cy, Math.cos(a) * 2.2, 1.3, Math.sin(a) * 2.2, 0, -a); }
-    add(new THREE.CylinderGeometry(.06, .1, 5, 6), dk, 0, 2.5, 0); const tip = add(new THREE.SphereGeometry(.16, 10, 8), mg, 0, 5.1, 0);
-    G.position.set(X, 18, Z + 75); scene.add(G); G.userData.tip = tip;
-    const ks = []; for (let x = -2.75; x < 3; x += .5) for (let z = 72.25; z < 78; z += .5) ks.push(key(Math.floor((X + x) / CELL), Math.floor(17.75 / CELL), Math.floor((Z + z) / CELL)));
-    HUBDEP.push({ g: G, keys: ks, on: true }); }
+  // (build 668, his: 'I would remove it') THE CROWN (neon rings, fins, a mast with a glow-ball tip) is gone: it looked interactive and did nothing
 }
 function buildLevel() {
   // clear
