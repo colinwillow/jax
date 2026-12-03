@@ -136,10 +136,11 @@ function wrKick() {
 // each frame, in place of gravity while she is on a face (update calls it where gravity applies): true = it did the vertical
 function wrTick(dt) {
   const P = player; WR.time += dt; jdTick(P, dt); /* (build 406) the jet dash */
-  if (P.grounded) { P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.wrPopWant = null; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
+  if (P.grounded) { if (P.wrVault && P.wrVault.tgt != null) { WVST.n = (WVST.n || 0) + 1; WVST.miss = Math.hypot(P.pos.x - (P.wrVault.x0 + P.wrVault.fx * (HALF + P.wrVault.tgt)), P.pos.z - (P.wrVault.z0 + P.wrVault.fz * (HALF + P.wrVault.tgt))); } wvRing(false); P.wrUsed = null; P.wrKick = null; P.wrVault = null; P.wrLip = null; P.wrPrime = false; P.wrPopWant = null; P.gndY = P.pos.y; if (P.wr) P.wr = null; return false; }
   const V = P.wrVault; if (V) { V.t += dt; /* the pop carries her in over the lip (the face would stop her) until lipLand m past it, then she drops onto the top */
     const past = (P.pos.x - V.x0) * V.fx + (P.pos.z - V.z0) * V.fz; /* how far in past where she left the face */
-    if (V.t > WR.crestMaxT) P.wrVault = null;
+    if (V.tgt != null && V.t <= 3) { if (!wvSteer(P, V) && P.pos.y <= V.top + .1) { const o = V.t < WR.popOutT ? -WR.popOut : 0; P.vel.x = V.fx * o; P.vel.z = V.fz * o; } } /* (657) WALL TOP VAULT: steered onto the roof spot */
+    else if (V.t > WR.crestMaxT) P.wrVault = null;
     else if (P.pos.y > V.top + .1 && past < WR.crestOver + HALF) { const vin = WR.crestIn * V.inK; P.vel.x = V.fx * vin; P.vel.z = V.fz * vin; } /* above the top: in over it */
     else if (P.pos.y <= V.top + .1) { const o = V.t < WR.popOutT ? -WR.popOut : 0; P.vel.x = V.fx * o; P.vel.z = V.fz * o; } /* (build 528) still rising: a small push OFF the face for popOutT s (KORAJIN), then straight up -- never into it, so the collider never re-touches the face on the way up */ }
   const K = P.wrKick; if (K && !P.wr) { if (WR.time - K.t < WR.chainT && !P.kd) { P.vel.x = K.vx; P.vel.z = K.vz; } } /* the kick CARRIES its chainT (no air drag / stick) */
@@ -238,6 +239,9 @@ function wrLip() {
   const W = P.wr;
   if (!wrLipOpen(P)) { // no top in reach: on a run UP (or clinging), EVERY right flick UP re-boosts the climb -- (build 408, his: "let her run up walls
     // INFINITELY ... the second swipe she JUMPS OFF the side of the wall -- that shouldn't be there"): no count, no budget; only a jump tap kicks off
+    if (WVAULT.mode === 'ASSIST' && W && (W.kind === 'up' || W.kind === 'cling') && ((input.swing && wrFlickUp(W)) || (input.jump && wish.x * W.nx + wish.z * W.nz <= .3))) { /* (657) a roof within lipMax: the pop reaches it */
+      const vy0 = P.vel.y; P.vel.y = 99; const top = wrTop(P, W.nx, W.nz); P.vel.y = vy0;
+      if (top !== null && wvRoof(P.pos.x, P.pos.z, -W.nx, -W.nz, top)) { const tap = !!input.jump; input.swing = false; input.jump = false; P.jumpBuf = 0; lipStat(true, 'vault assist: roof ' + (top - P.pos.y).toFixed(1) + ' m up'); return wrPop(P, { nx: W.nx, nz: W.nz, t: WR.time, top }, tap); } }
     if (!W || (W.kind !== 'up' && W.kind !== 'cling') || !input.swing || !wrFlickUp(W)) return false;
     lipStat(false, wrLipWhy(P, W.nx, W.nz)); P.wrPopWant = WR.time; /* (build 513) buffered: pops when the lip comes in reach */
     input.swing = false; if (W.kind === 'cling') { W.kind = 'up'; W.t = 0; W.idle = 0; }
@@ -251,10 +255,39 @@ function wrLip() {
 const wrPopDue = P => { const ok = P.wrPopWant != null && WR.time - P.wrPopWant <= WR.popBuf; if (ok) P.wrPopWant = null; return ok; };
 function wrFlickUp(F) { const d = input.swingDir; if (d.lengthSq() < .01 || d.y > Math.abs(d.x) * WR.crestCone) return true; /* KORAJIN's cone: -dy > |dx| x .8 */
   const wx = camR.x * d.x + camF.x * d.y, wz = camR.z * d.x + camF.z * d.y; return -(wx * F.nx + wz * F.nz) > .3 * Math.hypot(wx, wz); }
+// WALL TOP VAULT (build 657, his: "when you're running up the side of a building and you swipe up to flip off the top, I want him to LAND ON THE TOP ... a lot of
+// the buildings are narrow, so you kind of miss them"): ASSIST (default) -- the lip pop (flick UP, or a jump with the stick toward the wall / neutral) finds
+// the roof with down-probes against the real colliders (walkable: solid under her feet within .3 m of the lip's height, standing room above), picks a spot
+// inD m in from the lip (the middle of a roof narrower than 2 x inD), and steers the flip there: straight up the face as before, then once above the top
+// her in-travel is re-aimed every frame so she touches down ON the spot (a ring marks it). On a run up with no top in the run's reach, a roof within
+// lipMax still takes the pop under ASSIST (the pop's own launch reaches it). No roof found: today's pop. OFF = today's behaviour everywhere.
+const WVST = { last: '-' }; const WVAULT = { mode: 'ASSIST', inD: 1.5, maxD: 14, step: .2, vMax: 11, ring: null };
+try { if (localStorage.getItem('jax.wvault') === 'OFF') WVAULT.mode = 'OFF'; } catch (e) {}
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'WALL TOP VAULT: ' + (WVAULT.mode === 'ASSIST' ? 'ASSIST (flip lands on the roof)' : 'OFF (old pop)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WVAULT.mode = WVAULT.mode === 'ASSIST' ? 'OFF' : 'ASSIST'; try { localStorage.setItem('jax.wvault', WVAULT.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+// the roof past the lip along (fx, fz) from the face (x0, z0 = her position on it): { d (m in from the face to the spot), y (the roof's height), depth } or null
+function wvRoof(x0, z0, fx, fz, top) { const W = WVAULT; let d0 = -1, d1 = -1, y = null;
+  for (let d = W.step; d <= W.maxD; d += W.step) { const cx = x0 + fx * (HALF + d), cz = z0 + fz * (HALF + d);
+    overlaps(cx - .1, top - .5, cz - .1, cx + .1, top + .35, cz + .1, WROV); let sy = null; for (let k = 4; k < WROV.length; k += 6) sy = Math.max(sy ?? -1e9, WROV[k]);
+    let ok = sy !== null && Math.abs(sy - top) < .45; if (ok) { overlaps(cx - .22, sy + .05, cz - .22, cx + .22, sy + HEIGHT, cz + .22, WROV); ok = !WROV.length; }
+    if (ok) { if (d0 < 0) { d0 = d; y = sy; } d1 = d; } else if (d0 >= 0) break; else if (d > 1.2) return null; /* the roof must start at the lip */ }
+  if (d0 < 0) return null; const depth = d1 - d0 + W.step; return { d: d0 + Math.min(W.inD, Math.max(0, depth / 2 - W.step / 2)), y, depth }; }
+// each frame of an assisted vault (wrTick): above the top, the in-travel that touches down on the spot (re-aimed every frame); true = it set her velocity
+function wvSteer(P, V) { if (V.tgt == null) return false;
+  const past = (P.pos.x - V.x0) * V.fx + (P.pos.z - V.z0) * V.fz, rem = HALF + V.tgt - past;
+  if (P.pos.y <= V.ty + .1 && P.vel.y > 0 && past < HALF + .05) return false; /* still rising beside the face: today's straight-up (+ the pop-out) */
+  const g = GRAV * gravMul(1) * MV.fallK, dy = Math.max(0, P.pos.y - V.ty), vy = P.vel.y, t = Math.max(.06, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * dy))) / g);
+  const v = rem > .03 ? clamp(rem / t, 0, WVAULT.vMax) : 0; P.vel.x = V.fx * v; P.vel.z = V.fz * v; return true; }
+function wvRing(on, x, y, z) { if (typeof scene === 'undefined') return; let R = WVAULT.ring;
+  if (!R && on) { R = WVAULT.ring = new THREE.Mesh(new THREE.TorusGeometry(.45, .05, 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), transparent: true, opacity: .8, toneMapped: false, depthWrite: false })); R.rotation.x = Math.PI / 2; scene.add(R); }
+  if (!R) return; R.visible = on; if (on) R.position.set(x, y + .04, z); }
 function wrPop(P, L, tap = false) { sfxMeleeVoice('light'); /* (build 564) the lip pop: a light breath / effort (06) */
   const fx = -L.nx, fz = -L.nz, g = GRAV * gravMul(1), kS = tap ? 1 : WR.swipeK, vy = Math.max(Math.max(0, P.vel.y), Math.sqrt(2 * g * Math.max(.3, L.top - P.pos.y + WR.lipClear))) * kS;
   P.wr = null; P.wrLip = null; P.vel.set(0, vy, 0); P.yaw = Math.atan2(fx, fz); /* KORAJIN: straight up; wrTick carries her in once she clears the top */
   P.wrVault = { t: 0, fx, fz, x0: P.pos.x, z0: P.pos.z, top: L.top, inK: tap ? 1 : WR.swipeIn }; P.wrPrime = true;
+  if (WVAULT.mode === 'ASSIST') { const R = wvRoof(P.pos.x, P.pos.z, fx, fz, L.top); if (R) { const V = P.wrVault; V.tgt = R.d; V.ty = R.y; V.depth = R.depth; WVST.last = 'roof ' + R.depth.toFixed(1) + ' m deep, spot ' + R.d.toFixed(1) + ' m in';
+      const ry = Math.max(0, R.y - P.pos.y) + WR.lipClear; P.vel.y = Math.max(P.vel.y, Math.sqrt(2 * g * ry) * (tap ? 1 : 1.1)); /* (657) clears the ROOF's real height */
+      wvRing(true, P.pos.x + fx * (HALF + R.d), R.y, P.pos.z + fz * (HALF + R.d)); } else WVST.last = 'no walkable roof: old pop'; }
   P.jumps = 2; P.jumpT = 9; P.air = Math.max(P.air, .1); CAMAUTO.jumped = true; P.bootKick = .3;
   flipStart(new THREE.Vector3(fx, 0, fz)); /* the FRONT FLIP */ return true; }
 // ---------------------------------------------------------------- THE WALL-RUN CAMERA (build 280, his: "even if you go over the lip the camera still POPS around and
