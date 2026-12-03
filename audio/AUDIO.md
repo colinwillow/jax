@@ -279,3 +279,9 @@ Files load lazily (the chosen set ~4 s after boot; another set when picked). 102
 | glass | st_glass_1..4: the concrete step brightened + a tiny glass tick | ld_glass |
 | water | st_water_1..4: a muffled step + a short splash | ld_water |
 Landings = the k_ground thump lowpassed + that surface's step pitched down (one heavy plant), layered on the existing landing thud.
+
+## Build 811 — slides by surface (06 SLS / slsTick; AUDIO > SLIDE SURFACE)
+A surface bed LAYERED UNDER the plasma grind (the grind is unchanged): sl_asphalt (cinder-block scrapes, darker, + sand grit), sl_concrete (the scrapes), sl_metal
+(metal filing: screech / ring), sl_wood (scrapes pitched down + muffled: a rub), sl_grass (cloth + leaves: a swish), sl_dirt (sand), sl_glass (filing up + thin: a squeak),
+sl_water (splash grains: spray). Each a seamless 2 s granular loop (0.25-0.35 s Hann grains from the loud parts, circular overlap-add, +0.1 s wrap padding).
+Surface re-read every 0.2 s (puddles included), 0.15 s crossfade on a change; level / brightness / pitch follow her speed.

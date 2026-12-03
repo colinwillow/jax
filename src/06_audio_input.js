@@ -27,6 +27,8 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
+  // (build 811) SLIDE SURFACE beds (sfxSlideTick -> slsTick)
+  ...Object.fromEntries(['asphalt', 'concrete', 'metal', 'wood', 'grass', 'dirt', 'glass', 'water'].map(k => ['sl_' + k, ['sl_' + k]])),
   // (build 807) SURFACE FOOTSTEPS: the new surfaces' steps + every surface's landing (05 sfxStep)
   ...Object.fromEntries(['asphalt', 'dirt', 'glass', 'water'].map(k => ['st_' + k, [1, 2, 3, 4].map(n => `st_${k}_${n}`)])),
   ...Object.fromEntries(['asphalt', 'concrete', 'metal', 'wood', 'grass', 'dirt', 'glass', 'water'].map(k => ['ld_' + k, [1, 2].map(n => `ld_${k}_${n}`)])),
@@ -144,13 +146,28 @@ function sfxReload(w) { const set = RLSND[w]; if (!set || !AC) return 0; const L
 // power-down tail). The loop is hard-stopped SLSND.cap s after its start whatever happens (a pause mid-slide can't leave it grinding).
 // SLSND.on = the perf panel's SLIDE SOUND NEW / OLD (jax.slsnd); OLD = the whoosh + metal crackle it had.
 const SLSND = { on: (() => { try { return localStorage.getItem('jax.slsnd') !== '0'; } catch (e) { return true; } })(), src: null, g: null, f: null, cap: 2.5, spit: 7 };
-function sfxSlideStart() { if (!AC || !SLSND.on) return false; sfxSlideEnd(true); const f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.value = 5000; g.gain.value = 0; f.connect(g);
+// (build 811, his "Let's do it!") SLIDES BY SURFACE: a surface bed LAYERED UNDER the plasma grind (the grind stays: he liked it): asphalt grit, concrete scrape,
+// metal screech / ring, wood rub, grass / dirt swish, glass squeak, water spray -- seamless 2 s granular loops of real CC0 scrapes (tools/sfx_slidesurf.py,
+// audio/sl_<surface>.mp3, looped [SLS.pad, SLS.pad + SLS.len]). The surface is re-read every SLS.every s (05 stepSurf at her feet, puddles included); a change
+// CROSSFADES (old out / new in over SLS.xf s). Loudness + brightness follow her speed. SLS.on = AUDIO > SLIDE SURFACE (jax.slsurf). Works with the grind OFF too.
+const SLS = { on: (() => { try { return localStorage.getItem('jax.slsurf') !== '0'; } catch (e) { return true; } })(), pad: .1, len: 2.0, every: .2, xf: .15, vol: .55,
+  lvl: { asphalt: .9, concrete: .85, metal: .7, wood: .8, grass: .75, dirt: .85, glass: .55, water: .9 }, cur: null, v: null, t: 0 };
+function slsVoice(s) { const L = SNDS['sl_' + s], buf = L && sndGet(L[0]); if (!buf) return null; const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = buf; src.loop = true; src.loopStart = SLS.pad; src.loopEnd = SLS.pad + SLS.len; f.type = 'lowpass'; f.frequency.value = 6000; g.gain.value = 0;
+  src.connect(f); f.connect(g); g.connect(OUT()); src.start(0, SLS.pad + Math.random() * SLS.len); return { src, f, g, s }; }
+function slsKill(V, t, d) { if (!V) return; try { V.g.gain.cancelScheduledValues(t); V.g.gain.setValueAtTime(V.g.gain.value, t); V.g.gain.linearRampToValueAtTime(0, t + d); V.src.stop(t + d + .05); } catch (e) {} }
+function slsTick(k, dt) { if (!AC) return; const t = AC.currentTime; if (!SLS.on) { if (SLS.v) { slsKill(SLS.v, t, .1); SLS.v = null; } return; }
+  SLS.t -= dt; if (SLS.t <= 0 || !SLS.v) { SLS.t = SLS.every; let s = 'concrete'; try { const P = player; s = stepSurf(P.pos.x, P.pos.y, P.pos.z); } catch (e) {}
+    if (!SLS.v || SLS.v.s !== s) { const N = slsVoice(s); if (N) { slsKill(SLS.v, t, SLS.xf); SLS.v = N; N.g.gain.setValueAtTime(0, t); N.g.gain.linearRampToValueAtTime(SLS.vol * (SLS.lvl[s] || .8) * (.5 + .5 * k), t + SLS.xf); } } }
+  const V = SLS.v; if (!V) return; V.g.gain.setTargetAtTime(SLS.vol * (SLS.lvl[V.s] || .8) * (.5 + .5 * k), t + SLS.xf, .06); V.f.frequency.setTargetAtTime(2500 + 5500 * k, t, .06); V.src.playbackRate.setTargetAtTime(.9 + .2 * k, t, .06); }
+function slsEnd() { if (SLS.v && AC) { slsKill(SLS.v, AC.currentTime, .12); SLS.v = null; } SLS.t = 0; }
+function sfxSlideStart() { if (AC) { slsEnd(); SLS.t = 0; slsTick(1, 0); } /* (build 811) the surface bed starts at once */ if (!AC || !SLSND.on) return false; sfxSlideEnd(true); const f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.value = 5000; g.gain.value = 0; f.connect(g);
   const src = sndLoop('loop_slide', f); sfxPick('slide_start', .85, .96, 1.04, .1); if (!src) return true; g.connect(OUT()); const t = AC.currentTime;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.7, t + .05); src.stop(t + SLSND.cap); SLSND.src = src; SLSND.g = g; SLSND.f = f; return true; }
-function sfxSlideTick(k, dt) { if (!SLSND.src) return; const t = AC.currentTime; /* k: 0..1, her speed over the slide's */
+function sfxSlideTick(k, dt) { slsTick(k, dt); if (!SLSND.src) return; const t = AC.currentTime; /* k: 0..1, her speed over the slide's */
   SLSND.src.playbackRate.setTargetAtTime(.9 + .22 * k, t, .04); SLSND.f.frequency.setTargetAtTime(2200 + 6000 * k, t, .05); SLSND.g.gain.setTargetAtTime(.45 + .3 * k, t, .05);
   if (Math.random() < dt * SLSND.spit * (.4 + k)) sfxSet('imp_metal', .1 + .08 * k, 1.8, 2.4); /* a spark spits off the blade */ }
-function sfxSlideEnd(quiet) { if (!SLSND.src) return; const t = AC.currentTime, g = SLSND.g, src = SLSND.src; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .08);
+function sfxSlideEnd(quiet) { if (quiet !== true) slsEnd(); /* (build 811) the start's own reset (quiet) keeps the fresh surface bed */ if (!SLSND.src) return; const t = AC.currentTime, g = SLSND.g, src = SLSND.src; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .08);
   try { src.stop(t + .1); } catch (e) {} SLSND.src = null; if (!quiet) sfxPick('slide_end', .6, .97, 1.04, .1); }
 // HER HURT SET (build 449) -- for the damage / K.O. / respawn flow to call:
 //  sfxHurt(amount)   a grunt: LIGHT under HURTSND.big damage, a sharper pained HEAVY one at / over it; one per HURTSND.gap s (a burst of hits = one grunt)

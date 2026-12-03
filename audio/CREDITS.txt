@@ -50,3 +50,9 @@ Surface footsteps, build 807 (audio/st_<surface>_N.mp3 + ld_<surface>_N.mp3: bui
 - "Different steps on wood, stone, leaves, gravel and mud" (tinyworlds), CC0: https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud (gravel grit, mud)
 - "Water splash and sand footsteps" (peludo), CC0: https://opengameart.org/content/water-splash-and-sand-footsteps (splash1 / splash2 -> water)
 - concrete / metal / wood / grass reuse step_stone / _metal / _wood / _grass (credited above); glass adds our imp_glass; landings add our k_ground thump
+
+Slide surface beds, build 811 (audio/sl_<surface>.mp3: granular loops built by tools/sfx_slidesurf.py; all CC0)
+- "Scrapes", CC0: https://opengameart.org/content/scrapes (asphalt / concrete / wood)
+- "31 pings and metal filing sounds", CC0: https://opengameart.org/content/31-pings-and-metal-filing-sounds (metal / glass)
+- "202 more sound effects" (Cloth), CC0: https://opengameart.org/content/202-more-sound-effects + tinyworlds' leaves (grass)
+- peludo's sand footsteps + splashes, CC0 (dirt / water; listed above)

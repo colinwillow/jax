@@ -117,7 +117,7 @@ function update(dt) {
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
     slideTackle(P, dt); if (P.slideT <= 0) sfxSlideEnd(); else sfxSlideTick(clamp(Math.hypot(P.vel.x, P.vel.z) / Math.max(1, slideV()), 0, 1), dt); }
-  else if (SLSND.src) sfxSlideEnd(); /* (build 388) the grind stops the frame the slide does */ /* (09) THE PLASMA SLIDE: the hits + the bow wave / streak / sparks / grid wake (build 230: in the world) */
+  else if (SLSND.src || SLS.v) sfxSlideEnd(); /* (build 811) or the surface bed alone (grind OFF) */ /* (build 388) the grind stops the frame the slide does */ /* (09) THE PLASMA SLIDE: the hits + the bow wave / streak / sparks / grid wake (build 230: in the world) */
   P.frollT = Math.max(0, P.frollT - dt * (1 + Math.min(1, wish.length()) * FROLL.hurry)); P.hitT = Math.max(0, P.hitT - dt); // pushing on: the roll plays faster
   if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
@@ -1470,3 +1470,9 @@ setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 
   d.append(l, r); perfRow('AUDIO', d);
   const o = document.createElement('div'); o.textContent = 'SURFACE: -'; perfRow('AUDIO', o);
   setInterval(() => { if (!o.offsetParent) return; try { const P = player; o.textContent = 'SURFACE: ' + (P.grounded ? stepSurf(P.pos.x, P.pos.y, P.pos.z).toUpperCase() + ' (' + SURFSND.why + ')' : 'in the air (last ' + SURFSND.cur + ')'); } catch (e) {} }, 300); }
+
+// SLIDE SURFACE (perf panel > AUDIO, build 811): ON = a surface scrape bed under the plasma grind while she slides (asphalt grit / concrete scrape / metal
+// screech / wood rub / grass + dirt swish / glass squeak / water spray; 06 slsTick); OFF = the grind alone. (jax.slsurf)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'SLIDE SURFACE: ' + (SLS.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLS.on = !SLS.on; try { localStorage.setItem('jax.slsurf', SLS.on ? '1' : '0'); } catch (er) {} lbl(); });
+  perfRow('AUDIO', b); }
