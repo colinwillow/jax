@@ -551,7 +551,7 @@ function update(dt) {
   { const t0 = performance.now(); if (ENEMY.on) { if (!NET.freeze) { updateGolems(dt); updateRobots(dt); updateKasas(dt); const tw = performance.now(); updateWasps(dt); PERF.tw += performance.now() - tw; updateFlyers(dt); } /* ONLINE CO-OP: a guest whose host dropped holds every enemy still (11_net) */ } else { enemyHide(); buzzTick(99, false); /* (build 326, his: "I paused the enemies and that wasp noise goes nonstop") paused = silent */ } PERF.te += performance.now() - t0; } /* timed for the perf panel */ /* ENEMIES OFF: frozen + hidden */ updateGreens(dt); updateSky(dt); portalTick(dt); craneTick(dt); if (ENEMY.on && !NET.freeze) hiveTick(dt); updateMechShots(dt); updateSparks(dt); hpTick(dt); powerTick(dt); bootFx(dt); landTick(); bombBtnTick(); updateSteps(dt); updateFire(dt); { const k = .8 + .35 * Math.sin(clock * 2.6); golemGlow.color.setRGB(.25 * k, 1.9 * k, 2.2 * k); }
   updateNightLights(dt);
   updateSaucers(dt);
-  cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ if (ENEMY.on) updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ try { netCoopAfter(dt); } catch (e) { NET.err = 'coop ' + e.message; } /* ONLINE CO-OP: the guest's enemies put where the host's are (11_net) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
+  cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ if (ENEMY.on) updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ rubikTick(dt); /* the RUBIK CUBE sandbox (05n) */ try { netCoopAfter(dt); } catch (e) { NET.err = 'coop ' + e.message; } /* ONLINE CO-OP: the guest's enemies put where the host's are (11_net) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
   updateChunks();
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
@@ -1064,6 +1064,7 @@ const SANDBOXES = [
   { q: 'sb=crane', name: 'CRANE', d: 'the tower crane + sky bridge' },
   { q: 'sb=orbit', name: 'GRAVITY ORBIT', d: 'the flat world + floating cubes with their own gravity' },
   { q: 'sb=cubehive', name: 'CUBE HIVE', d: 'the centipede\'s floating cube hive over the city: pad, ports, finale' },
+  { q: 'sb=rubik', name: 'RUBIK CUBE', d: 'a floating 3x3 cube: shoot stickers to recolour, lock a face, bomb its port' },
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },

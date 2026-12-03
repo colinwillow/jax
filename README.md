@@ -28,6 +28,7 @@ runs the result from a blob URL -- no build step. **Order matters**: a `const`/`
 | `04_enemies` | golems, the robot boss, KASA, wasps, MECH-02 |
 | `05_props` | sky pads, night lights, saucers, rockets, fire flipbook, grenades, power orbs |
 | `05m_bike` | THE BIKE: a blocky cyber motorcycle, ride / drift / jump / ram, its design sandbox `?sb=bike` (bank proof: `node tools/bike_bank_test.mjs`) |
+| `05n_rubik` | THE RUBIK CUBE sandbox `?sb=rubik`: a floating 3x3 gravity cube (26 cubies + 54 painted stickers, each cubie a quaternion so layers can turn); shoot stickers to recolour, a one-colour face locks + opens a port, a grenade in blows it, all six = the finale (`JAX.rubik('info')`) |
 | `06_audio_input` | audio, touch pads / keyboard / gamepad |
 | `07_player` | player state, character loading, cast, mirrored melee clips, select stage |
 | `08_select` | character select screen |

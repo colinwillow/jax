@@ -1,0 +1,221 @@
+// ================================================================ THE RUBIK CUBE (sandbox ?sb=rubik, "RUBIK CUBE"). His: "picture a literal Rubik's cube, each face
+// a 3x3. You jump in the air and shoot down, and when you shoot the blocks they change colour, and you've got to get all one side blue, all one side yellow...
+// once they're lined up that opens a port hole and you drop a bomb in and it explodes." -- STEP 1: the cube + the colour faces (the layer TURNS are step 2).
+// Built on the cube hive's recipe (05d CHV): ONE rounded gravity body over the street (00b GF.orb), a PAD under it that shoots her up into its capture band.
+//  * THE BODY: RB.h half size (a 3 x 3 of RB.s = 2h/3 m cubies). The PHYSICS is one rounded box (her floor, the gravity field: continuous over edges + corners);
+//    the LOOK is 26 dark plastic cubies (one InstancedMesh) + 54 painted, bevelled STICKER tiles (one InstancedMesh, colour per instance).
+//  * EVERY CUBIE carries a quaternion Q (its position = Q x its home position, about the centre): a sticker's pose = its cubie's Q x its home pose. Step 2
+//    turns a layer by turning its cubies' Q -- the stickers ride along, as on a real cube.
+//  * SHOOT A STICKER (a bullet, a melee hit): it FLIPS (a half turn + a pop, the colour swaps at the half-way) to the next of the RB.n colours, a blip.
+//  * A FACE ALL ONE COLOUR LOCKS: it pulses, its rim lights, a chime, and a PORT HOLE opens where its centre sticker was. A grenade dropped in (or a blast
+//    at it) BLOWS the face: the tiles fly off as shards, a blast, a shock ring, shake. A locked / blown face ignores shots.
+//  * ALL SIX BLOWN = THE FINALE: a charge-up, then the cube bursts (the cubies fly), the gravity lets go, loot rains on the pad.
+//  * HUD: a chip per face (its leading colour, n / 9, OPEN, X); the face she stands on is outlined. Perf MISC: RUBIK COLOURS 6 / 4 / 3, SCRAMBLE.
+const RB = { on: /[?&]sb=rubik\b/.test(location.search), at: [40, -24], h: 6, r: .8, lift: 30, g: .95, n: 6, charge: 2.4, built: false, t: 0, dead: false };
+try { const o = JSON.parse(localStorage.getItem('jax.rubik') || 'null'); if (o && [3, 4, 6].includes(o.n)) RB.n = o.n; } catch (e) {}
+RB.s = 2 * RB.h / 3;
+const RBCOL = [{ n: 'RED', hex: '#ff2448' }, { n: 'BLUE', hex: '#2b72ff' }, { n: 'YELLOW', hex: '#ffd21a' }, { n: 'GREEN', hex: '#22e86a' }, { n: 'WHITE', hex: '#eef3ff' }, { n: 'ORANGE', hex: '#ff7514' }].map(c => ({ ...c, c: new THREE.Color(c.hex) }));
+// the six faces (top, +x, -z, -x, +z, bottom) and a tangent pair on each
+const RBF = [[0, 1, 0], [1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, 0, 1], [0, -1, 0]].map(a => { const n = new THREE.Vector3(...a), u = Math.abs(n.y) > .5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0); return { n, u, v: new THREE.Vector3().crossVectors(n, u) }; });
+const RBNAME = ['TOP', 'EAST', 'NORTH', 'WEST', 'SOUTH', 'BOTTOM'];
+const _rkV = new THREE.Vector3(), _rkV2 = new THREE.Vector3(), _rkQ = new THREE.Quaternion(), _rkQ2 = new THREE.Quaternion(), _rkM = new THREE.Matrix4(), _rkS = new THREE.Vector3(), _rkC = new THREE.Color(), _rkX = new THREE.Vector3(1, 0, 0), _rkZ = new THREE.Vector3(0, 0, 1), _rkY = new THREE.Vector3(0, 1, 0);
+// a light rounded box (czRoundBox's shape, few segments: 26 of them)
+function rbRoundBox(H, r, K = 3) { const hi = H - r, vals = [];
+  for (let i = K; i >= 1; i--) vals.push(-hi - r * Math.tan(Math.PI / 4 * i / K)); vals.push(-hi, hi); for (let i = 1; i <= K; i++) vals.push(hi + r * Math.tan(Math.PI / 4 * i / K));
+  const N = vals.length - 1, g = new THREE.BoxGeometry(2 * H, 2 * H, 2 * H, N, N, N), p = g.attributes.position, nn = g.attributes.normal, v = new THREE.Vector3(), q = new THREE.Vector3();
+  const m = x => vals[Math.round((x + H) / (2 * H) * N)];
+  for (let i = 0; i < p.count; i++) { v.set(m(p.getX(i)), m(p.getY(i)), m(p.getZ(i))); q.set(Math.max(-hi, Math.min(hi, v.x)), Math.max(-hi, Math.min(hi, v.y)), Math.max(-hi, Math.min(hi, v.z)));
+    const d = v.sub(q); if (d.lengthSq() < 1e-12) d.set(nn.getX(i), nn.getY(i), nn.getZ(i)); d.normalize(); nn.setXYZ(i, d.x, d.y, d.z); d.multiplyScalar(r).add(q); p.setXYZ(i, d.x, d.y, d.z); }
+  g.clearGroups(); p.needsUpdate = nn.needsUpdate = true; g.computeBoundingSphere(); return g; }
+// THE STICKER: a bevelled rounded-square tile (extruded along +Z from z = 0), painted in grey so its instance colour tints it
+function rbStickerGeo(half) { const r = half * .22, w = half - .1, sh = new THREE.Shape(); sh.moveTo(-w + r, -w); sh.lineTo(w - r, -w); sh.quadraticCurveTo(w, -w, w, -w + r); sh.lineTo(w, w - r); sh.quadraticCurveTo(w, w, w - r, w);
+  sh.lineTo(-w + r, w); sh.quadraticCurveTo(-w, w, -w, w - r); sh.lineTo(-w, -w + r); sh.quadraticCurveTo(-w, -w, -w + r, -w);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: .02, bevelEnabled: true, bevelThickness: .03, bevelSize: .1, bevelSegments: 2, curveSegments: 4 }); g.translate(0, 0, .03); g.computeVertexNormals(); return g; }
+function rbStickerTex() { return canvasTex(256, 256, (g, W) => { const R = Math.random;
+  g.fillStyle = '#c9c9cf'; g.fillRect(0, 0, W, W);
+  const gr = g.createLinearGradient(0, 0, W, W); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = gr; g.fillRect(0, 0, W, W); /* lit top-left */
+  for (let k = 0; k < 220; k++) { g.globalAlpha = .05 + R() * .1; g.fillStyle = R() < .5 ? '#ffffff' : '#6a6a74'; g.beginPath(); g.ellipse(R() * W, R() * W, 8 + R() * 26, 2 + R() * 5, (R() - .5) * .8, 0, 6.283); g.fill(); } /* brush strokes */
+  g.globalAlpha = .55; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(30, 30, W - 60, W - 60);                     /* an inset line */
+  g.globalAlpha = .28; g.strokeStyle = '#3a3a44'; g.lineWidth = 2; for (const [a, b, c, d] of [[60, 128, 110, 128], [110, 128, 128, 100], [128, 100, 196, 100], [146, 156, 196, 156], [128, 196, 128, 156], [128, 156, 146, 156]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } /* a circuit trace */
+  g.globalAlpha = .4; g.fillStyle = '#ffffff'; for (const [x, y] of [[60, 128], [196, 100], [196, 156], [128, 196]]) { g.beginPath(); g.arc(x, y, 5, 0, 6.283); g.fill(); }
+  g.globalAlpha = .22; g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W * .55, 0); g.lineTo(0, W * .55); g.closePath(); g.fill(); /* the gloss */
+  g.globalAlpha = 1; }); }
+function rbBuild() { const [x, z] = RB.at, h = RB.h, s = RB.s, P = player; RB.built = true;
+  const gy = hiveTop(x, z), bottom = Math.max(RB.lift, chvTopAt(x, z, h + 2) + 10), c = new THREE.Vector3(x, Math.round(bottom + h), z);
+  const root = RB.root = new THREE.Group(); root.position.copy(c); scene.add(root);
+  // the cubies
+  const cg = rbRoundBox(s / 2 - .04, .42), cm = new THREE.MeshStandardMaterial({ color: 0x17141f, roughness: .32, metalness: .25, emissive: new THREE.Color(0x2a1240), emissiveIntensity: .25 }); RB.cubM = cm;
+  RB.cub = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) if (i || j || k) RB.cub.push({ home: new THREE.Vector3(i * s, j * s, k * s), idx: [i, j, k], Q: new THREE.Quaternion() });
+  const cubes = RB.cubes = new THREE.InstancedMesh(cg, cm, RB.cub.length); cubes.castShadow = cubes.receiveShadow = true; cubes.frustumCulled = false; root.add(cubes);
+  // the stickers
+  const half = s / 2 * .86, sg = RB.stG = rbStickerGeo(half), tex = rbStickerTex(); tex.repeat.set(1 / (2 * half), 1 / (2 * half)); tex.offset.set(.5, .5);
+  const sm = RB.stM = new THREE.MeshStandardMaterial({ map: tex, roughness: .3, metalness: .08, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .32 });
+  sm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined( USE_INSTANCING_COLOR ) || defined( USE_COLOR )\n totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
+  sm.customProgramCacheKey = () => 'rubik-sticker'; /* (the emissive takes the instance colour too: the tiles read at night) */
+  RB.st = []; RB.cub.forEach((C, ci) => { for (let a = 0; a < 3; a++) if (C.idx[a]) { const N = new THREE.Vector3().setComponent(a, C.idx[a]);
+      const base = new THREE.Quaternion().setFromUnitVectors(_rkZ, N), pos = C.home.clone().addScaledVector(N, s / 2 - .05);
+      const S = { ci, N, base, pos, col: 0, from: 0, ft: 1, cd: 0, flash: 0, gone: false, i: RB.st.length }; S.T = { beacon: true, alive: true, S: null, hurt: (d, p) => rbHit(S, p) }; RB.st.push(S); } });
+  const stk = RB.stk = new THREE.InstancedMesh(sg, sm, RB.st.length); stk.castShadow = false; stk.receiveShadow = true; stk.frustumCulled = false; root.add(stk);
+  for (const S of RB.st) stk.setColorAt(S.i, RBCOL[0].c); stk.instanceColor.needsUpdate = true;
+  // the ports (one per face: hidden until it locks) + its rim bars
+  const rimM = RBF.map(() => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  RB.face = RBF.map((F, f) => { const g = new THREE.Group(); g.position.copy(F.n).multiplyScalar(h + .02); g.quaternion.setFromUnitVectors(_rkY, F.n); root.add(g); g.visible = false;
+    const port = new THREE.Group(); port.scale.setScalar(1.55); g.add(port); const neon = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const ring = new THREE.Mesh(CHVG.ring, HVM.metal), hole = new THREE.Mesh(CHVG.hole, neon), well = new THREE.Mesh(CHVG.well, HVM.dead); hole.position.y = .03; port.add(ring, hole, well);
+    const L = 3 * s - .5, rim = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([a, b]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a ? .14 : L, .05, a ? L : .14), rimM[f]); m.position.set(a * (1.5 * s - .22), .02, b * (1.5 * s - .22)); g.add(m); return m; });
+    return { f, g, port, ring, hole, neon, rim, rimM: rimM[f], st: 'open', col: -1, t: 0, T: { beacon: true, alive: true, S: null, hurt: () => {} } }; });
+  // the physics body + the gravity (the cube hive's numbers, scaled to the smaller cube)
+  RB.B = { c, h, r: RB.r, mesh: cubes }; RB.stc = { min: c.clone().subScalar(h), max: c.clone().addScalar(h), m: null, cz: 1, czI: 0 }; STATIC.push(RB.stc);
+  RB.bottom = bottom; GF.cube.c.copy(c); GF.cube.h = h; GF.cube.r = RB.r; GF.hs = h; GF.g = RB.g; if (GF.rc) GF.rc.lift = 0;
+  GF.orb = { bodies: [RB.B], ws: [], own: 'world', y0: 0, ceil: 1e4, band: 12, R: 10, B: 5, /* (the cube hive's 815 lesson) the world pulls at any height: the cube wins near its skin, jetting off it breaks free */ gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: new THREE.Vector3(x + 6, gy, z + 8) };
+  // the PAD on the street under it
+  const pad = new THREE.Group(); pad.position.set(x, gy + .02, z); scene.add(pad); RB.pad = pad; RB.padY = gy;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, .09, 8, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2, .4), toneMapped: false })); ring.rotation.x = Math.PI / 2; pad.add(ring); RB.ring = ring;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.35, 32), new THREE.MeshBasicMaterial({ color: 0xffd21a, transparent: true, opacity: .3, toneMapped: false })); disc.rotation.x = -Math.PI / 2; pad.add(disc);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1.2, bottom - gy, 12, 1, true).translate(0, (bottom - gy) / 2, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(.8, .6, .15), transparent: true, opacity: .12, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); pad.add(beam); RB.beam = beam;
+  // its hook into the hits (05d hiveAt / hiveBlast: bullets, melee, blasts)
+  const S = RB.S = { D: { id: 'rubik', kind: 'flyer', style: 'rubik' }, M: { open: false }, style: 'rubik', hubs: [], c, awake: true, t: 0, bst: 'sealed', blown: false,
+    beaconAt: (p, pad) => rbAt(p, pad), beaconBlast: (p, R) => rbBlast(p, R), tick: null }; S.B = { alive: true }; for (const T of RB.st) T.T.S = S; for (const F of RB.face) F.T.S = S; HIVE.live.push(S);
+  rbScramble(); rbPose(0);
+  if (!RB.placed) { RB.placed = true; P.pos.set(x, gy, z + 9); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); }
+  try { warmObj(root); } catch (e) {} }
+// a sticker's current world-facing normal (its cubie's turn applied)
+const rbN = (S, out = _rkV) => out.copy(S.N).applyQuaternion(RB.cub[S.ci].Q);
+function rbFaceOf(S) { const n = rbN(S, _rkV2); for (let f = 0; f < 6; f++) if (n.dot(RBF[f].n) > .9) return f; return -1; }
+const rbOnFace = f => RB.st.filter(S => rbFaceOf(S) === f);
+// THE SCRAMBLE: a balanced bag (each of the RB.n colours as often as the others), shuffled; no face starts solved
+function rbScramble() { const n = RB.n, bag = []; for (let i = 0; i < RB.st.length; i++) bag.push(i % n);
+  for (let tries = 0; tries < 50; tries++) { for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+    RB.st.forEach((S, i) => { S.col = S.from = bag[i]; S.ft = 1; S.gone = false; }); if (RB.face.every((F, f) => !rbSolid(f))) break; }
+  for (const F of RB.face) { F.st = 'open'; F.col = -1; F.g.visible = false; F.port.visible = true; F.hole.material = F.neon; }
+  RB.fin = null; }
+function rbSolid(f) { const L = rbOnFace(f); return L.length === 9 && L.every(S => S.col === L[0].col); }
+// HITS: a point at a face's skin -> the nearest sticker on that face (a locked / blown face: its port, or nothing)
+function rbAt(p, pad = 0) { if (!RB.built || RB.dead) return null; const B = RB.B, d = _rkV.subVectors(p, B.c), h = B.h, ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z), m = Math.max(ax, ay, az);
+  if (m < h - 1.6 - pad || m > h + .7 + pad || ax > h + .7 + pad || ay > h + .7 + pad || az > h + .7 + pad) return null;
+  const a = ax === m ? 'x' : ay === m ? 'y' : 'z', n = _rkV2.set(0, 0, 0); n[a] = Math.sign(d[a]); const f = RBF.findIndex(F => F.n.dot(n) > .9), F = RB.face[f];
+  if (F.st !== 'open') return F.st === 'locked' ? F.T : null;
+  let best = null, bd = 1e9; for (const S of RB.st) { if (S.gone || rbFaceOf(S) !== f) continue; const q = _rkQ.copy(RB.cub[S.ci].Q), w = _rkS.copy(S.pos).applyQuaternion(q).add(B.c), dd = w.distanceToSquared(p); if (dd < bd) { bd = dd; best = S; } }
+  return best && bd < RB.s * RB.s ? best.T : null; }
+function rbHit(S, p) { if (RB.dead || S.gone || S.cd > 0) return; const f = rbFaceOf(S); if (f < 0 || RB.face[f].st !== 'open') return;
+  S.cd = .09; S.from = S.ft < .5 ? S.from : S.col; S.col = (S.col + 1) % RB.n; S.ft = 0; S.flash = .12;
+  const n = rbN(S, new THREE.Vector3()), c = RBCOL[S.col].c; p = S.pos.clone().applyQuaternion(RB.cub[S.ci].Q).add(RB.B.c).addScaledVector(n, .15); /* sparks on the tile (a hit from her frame arrives in local coords) */ for (let q = 0; q < 5; q++) spark(p, n.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), rand(.15, .3), rand(.2, .32), q % 4, [c.r * 2.4, c.g * 2.4, c.b * 2.4], { drag: 3 });
+  sfxSet('ui', .32, .85 + S.col * .09, .9 + S.col * .09); rbBlip(520 + 90 * S.col, .06);
+  if (rbSolid(f)) rbLock(f); }
+// a tiny synth blip / the chime (pure tones: they ring over the gunfire)
+function rbBlip(f, vol, t0 = 0, dur = .12, type = 'triangle') { if (!AC) return; try { const t = AC.currentTime + t0, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + dur * .6);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0005, t + dur); o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + dur + .02); } catch (e) {} }
+function rbChime() { [784, 988, 1175, 1568].forEach((f, i) => rbBlip(f, .09, i * .085, .55, 'sine')); }
+// A FACE LOCKS: the port opens in its centre (the centre sticker sinks away), its rim lights, a chime
+function rbLock(f) { const F = RB.face[f], L = rbOnFace(f); F.st = 'locked'; F.col = L[0].col; F.t = 0; F.g.visible = true; F.port.visible = true; F.hole.material = F.neon;
+  const cc = RBCOL[F.col].c; F.rimM.color.copy(cc).multiplyScalar(2.2); F.neon.color.copy(cc).multiplyScalar(2);
+  for (const S of L) if (RB.cub[S.ci].idx.filter(v => v).length === 1) { S.gone = true; S.sink = 0; } /* the centre cubie's sticker: the port takes its place */
+  rbChime(); sfxSet('powerup', .4, .9, 1); shake = Math.max(shake, .12); haptic(25);
+  const c = RB.B.c.clone().addScaledVector(RBF[f].n, RB.h + .3); for (let q = 0; q < 24; q++) spark(c, RBF[f].n.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4))), rand(.3, .6), rand(.25, .45), 8 + (q % 4), [cc.r * 2.6, cc.g * 2.6, cc.b * 2.6], { drag: 2 });
+  hiveToast(RBNAME[f] + ' FACE LOCKED', 'DROP A GRENADE IN'); }
+// a grenade in an open port: swallowed (a thump), then the face blows
+function rbSwallow(F) { const n = RBF[F.f].n, pc = _rkV.copy(RB.B.c).addScaledVector(n, RB.h); for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i], q = _rkV2.subVectors(G.m.position, pc), hn = q.dot(n);
+    if (G.kind === 'vortex' || hn < -1 || hn > 2) continue; if (q.addScaledVector(n, -hn).length() > 1.5) continue;
+    scene.remove(G.m); grenades.splice(i, 1); sfxThud(); sfxSet('imp_knock', .6, .45, .55); F.st = 'eating'; setTimeout(() => { if (F.st === 'eating') rbBlow(F); }, 550); return; } }
+function rbBlast(p, R) { if (!RB.built || RB.dead) return; for (const F of RB.face) { if (F.st !== 'locked') continue; const pc = _rkV.copy(RB.B.c).addScaledVector(RBF[F.f].n, RB.h); if (p.distanceTo(pc) < R * .6 + 1.6) { F.st = 'eating'; setTimeout(() => rbBlow(F), 30); } } }
+// A FACE BLOWS: its tiles fly off as shards, a blast at the port, a shock ring, shake
+function rbBlow(F) { if (F.st === 'blown' || RB.dead) return; F.st = 'blown'; const n = RBF[F.f].n, c = RB.B.c, q = c.clone().addScaledVector(n, RB.h + .5);
+  for (const S of rbOnFace(F.f)) { if (!S.gone) { const w = S.pos.clone().applyQuaternion(RB.cub[S.ci].Q).add(c), qq = RB.cub[S.ci].Q.clone().multiply(S.base);
+      rbShard(RB.stG, rbShardMat(S.col), w, qq, n.clone().multiplyScalar(rand(6, 12)).add(w.clone().sub(q).multiplyScalar(1.2)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), 1.6, 0); } S.gone = true; }
+  explode(q, 4, 1.5, 1, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 6, T: .5, normal: n }); ringFx(q.clone(), { kind: 'shock', r: 3.5, T: .35 }); shake = Math.max(shake, .6); haptic(55);
+  const cc = RBCOL[Math.max(0, F.col)].c; for (let k = 0; k < 34; k++) spark(q, n.clone().multiplyScalar(rand(5, 13)).add(new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4))), rand(.4, .8), rand(.3, .6), 8 + (k % 4), k % 2 ? [2.6, 1.6, .5] : [cc.r * 2.6, cc.g * 2.6, cc.b * 2.6], { drag: 1.5 });
+  F.hole.material = HVM.dead; F.rimM.color.setRGB(.25, .1, .05); RB.fire = (RB.fire || []).concat([{ p: q.clone(), t: 3 }]);
+  if (RB.face.every(o => o.st === 'blown')) { RB.fin = 0; sfxSet('powerup', .8, .4, .45); } else hiveToast(RBNAME[F.f] + ' FACE BLOWN', RB.face.filter(o => o.st === 'blown').length + ' / 6'); }
+// shards: tiles / cubies that fly and fade (their own little list; g = world gravity, else they drift out and shrink)
+RB.fly = []; const RBSHM = {};
+function rbShardMat(col) { return RBSHM[col] || (RBSHM[col] = new THREE.MeshStandardMaterial({ color: RBCOL[col].c, emissive: RBCOL[col].c, emissiveIntensity: .5, roughness: .35 })); }
+function rbShard(geo, mat, p, q, v, T, g) { const m = new THREE.Mesh(geo, mat); m.position.copy(p); m.quaternion.copy(q); scene.add(m);
+  RB.fly.push({ m, v, w: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), t: 0, T, g, s0: 1 }); }
+function rbFlyTick(dt) { for (let i = RB.fly.length - 1; i >= 0; i--) { const D = RB.fly[i]; D.t += dt; if (D.t > D.T) { scene.remove(D.m); RB.fly.splice(i, 1); continue; }
+    if (D.g) D.v.y -= D.g * dt; else D.v.multiplyScalar(Math.exp(-1.6 * dt)); D.m.position.addScaledVector(D.v, dt);
+    _rkQ.setFromEuler(new THREE.Euler(D.w.x * dt, D.w.y * dt, D.w.z * dt)); D.m.quaternion.multiply(_rkQ); const k = D.t / D.T; D.m.scale.setScalar(k < .7 ? 1 : 1 - (k - .7) / .3); } }
+// THE POSE: every cubie + sticker instance from its cubie's Q (+ the flip / sink / glow animations)
+function rbPose(dt) { const s = RB.s, cubes = RB.cubes, stk = RB.stk, t = RB.t;
+  RB.cub.forEach((C, i) => { _rkV.copy(C.home).applyQuaternion(C.Q); _rkM.compose(_rkV, C.Q, _rkS.set(1, 1, 1)); cubes.setMatrixAt(i, _rkM); }); cubes.instanceMatrix.needsUpdate = true;
+  for (const S of RB.st) { const C = RB.cub[S.ci]; if (S.cd > 0) S.cd -= dt; if (S.flash > 0) S.flash -= dt;
+    if (S.ft < 1) S.ft = Math.min(1, S.ft + dt / .26);
+    if (S.gone && !(S.sink != null && S.sink < 1)) { _rkM.makeScale(0, 0, 0); stk.setMatrixAt(S.i, _rkM); continue; }
+    const e = S.ft, flip = Math.sin(Math.PI * e), lift = .35 * flip + (S.sink != null ? -.4 * S.sink : 0), sc = (1 + .22 * flip) * (S.sink != null ? 1 - S.sink : 1);
+    if (S.sink != null && S.sink < 1) S.sink = Math.min(1, S.sink + dt / .35);
+    _rkQ.copy(C.Q).multiply(S.base).multiply(_rkQ2.setFromAxisAngle(_rkX, Math.PI * e)); _rkV.copy(S.pos).addScaledVector(S.N, lift).applyQuaternion(C.Q);
+    _rkM.compose(_rkV, _rkQ, _rkS.set(sc, sc, sc)); stk.setMatrixAt(S.i, _rkM);
+    const f = rbFaceOf(S), F = f >= 0 ? RB.face[f] : null, col = e < .5 ? S.from : S.col; let k = 1;
+    if (F && F.st === 'locked') k = 1.35 + .55 * (.5 + .5 * Math.sin(t * 6)); if (S.flash > 0) k += 1.5 * S.flash / .12; if (RB.fin != null) k += 2 * Math.min(1, RB.fin / RB.charge) * (.5 + .5 * Math.sin(t * 30));
+    stk.setColorAt(S.i, _rkC.copy(RBCOL[col].c).multiplyScalar(k)); }
+  stk.instanceMatrix.needsUpdate = true; stk.instanceColor.needsUpdate = true; }
+function rbTick(dt) { const P = player, B = RB.B; RB.t += dt; RB.S.awake = true; RB.S.t += dt;
+  if (RB.t < 12 && Math.floor(RB.t) !== Math.floor(RB.t - dt)) rbFit();
+  RB.ring.rotation.z += dt * 2; const onIt = !!(GF.orb && GF.orb.own === 0); RB.beam.material.opacity = RB.dead || onIt ? 0 : .1 + .05 * Math.sin(RB.t * 3);
+  if (onIt && !RB.wasOn) JET.fuel = Math.max(JET.fuel, JET.max); if (onIt && P.grounded) JET.fuel = Math.min(JET.max, JET.fuel + dt * 3); RB.wasOn = onIt; /* (as the cube hive) on the cube she always has a jetpack: jet away to break free */
+  // THE PAD: up into the capture band
+  if (!RB.dead && GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - RB.pad.position.x, P.pos.z - RB.pad.position.z) < 1.5 && Math.abs(P.pos.y - RB.padY) < 1.5) {
+    const up = B.c.y - B.h - RB.padY + 2; P.vel.set(0, Math.sqrt(2 * GRAV * up), 0); P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; sfxLaunch();
+    for (let q = 0; q < 16; q++) puff(new THREE.Vector3(P.pos.x + rand(-.6, .6), RB.padY + .1, P.pos.z + rand(-.6, .6)), new THREE.Vector3(rand(-1, 1), rand(4, 9), rand(-1, 1)), rand(.2, .4), .08, .02, 0xfff6d0, 0xffd21a, true, 1, 1.5); }
+  if (!RB.dead) { rbPose(dt);
+    for (const F of RB.face) { F.t += dt; if (F.st === 'locked' || F.st === 'eating') { const w = .5 + .5 * Math.sin(F.t * 6); F.neon.color.copy(RBCOL[F.col].c).multiplyScalar(1 + 1.6 * w); F.rimM.opacity = .55 + .4 * w; if (F.st === 'locked') rbSwallow(F);
+        if (Math.random() < dt * 3) { const pc = B.c.clone().addScaledVector(RBF[F.f].n, B.h); spark(pc, RBF[F.f].n.clone().multiplyScalar(rand(1, 3)), rand(.2, .4), rand(.25, .4), 8, [2.4, 2.4, 2.4], { drag: 1.5 }); } } } }
+  for (const Fp of RB.fire || []) if (Fp.t > 0) { Fp.t -= dt; if (Math.random() < .6) fireEmit(Fp.p.x + rand(-.6, .6), Fp.p.y, Fp.p.z + rand(-.6, .6), 1 + Fp.t / 3); }
+  // THE FINALE: all six faces blown -> the charge -> it bursts
+  if (RB.fin != null && !RB.dead) { RB.fin += dt; const k = Math.min(1, RB.fin / RB.charge); shake = Math.max(shake, .1 + .3 * k); RB.cubM.emissiveIntensity = .25 + k * 2.4 * (.6 + .4 * Math.sin(RB.t * (14 + 20 * k)));
+    if (Math.floor(RB.fin * 4) !== Math.floor((RB.fin - dt) * 4)) flyBeep(B.c, Math.floor(RB.fin * 4) % 2 ? 660 : 990, .25);
+    if (RB.fin >= RB.charge) rbBoom(); }
+  rbFlyTick(dt); rbHud(); }
+function rbBoom() { const B = RB.B, P = player, c = B.c.clone(); RB.dead = true; RB.S.blown = true; RB.S.B.alive = false; RB.landT = 0; RB.fin = null; RB.cubM.emissiveIntensity = .25;
+  if (GF.orb) { if (GF.orb.own === 0) orbTake('world', P); GF.orb.bodies.length = 0; GF.orb.ceil = 1e4; } const j = STATIC.indexOf(RB.stc); if (j >= 0) STATIC.splice(j, 1);
+  RB.root.visible = false;
+  for (const C of RB.cub) { const w = C.home.clone().applyQuaternion(C.Q).add(c), v = w.clone().sub(c).normalize().multiplyScalar(rand(8, 18)); v.y += rand(2, 8); rbShard(RB.cubes.geometry, RB.cubM, w, C.Q, v, 3.2, 14); }
+  flash.color.setHex(0xffe080); flash.position.copy(c); flash.intensity = 200; shake = Math.max(shake, 1.2); haptic(90); HST.t = Math.max(HST.t, .25);
+  explode(c, 6, 2, .5, false, 'boom', 'robot'); sfxSet('crash', .9, .6, .7); sfxSet('boom', .8, .5, .6);
+  for (let k = 0; k < 4; k++) setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-B.h, B.h), rand(-B.h, B.h), rand(-B.h, B.h))), 4, 1.3, .3, false), 120 + k * 160);
+  ringFx(c.clone(), { kind: 'shock', r: B.h * 2.6, T: .7 }); ringFx(c.clone(), { kind: 'shock', r: B.h * 1.6, T: .5, normal: new THREE.Vector3(1, 0, 0) }); ringFx(c.clone(), { kind: 'shock', r: B.h * 1.6, T: .5, normal: new THREE.Vector3(0, 0, 1) });
+  for (let q = 0; q < 60; q++) { const cc = RBCOL[q % 6].c; spark(c, new THREE.Vector3().randomDirection().multiplyScalar(rand(8, 22)), rand(.6, 1.2), rand(.5, .9), 8 + (q % 4), [cc.r * 2.6, cc.g * 2.6, cc.b * 2.6], { drag: 1.2, rise: -6 }); }
+  const g = new THREE.Vector3(c.x, RB.padY + 1, c.z); setTimeout(() => { hiveLootBurst(g.clone(), 14); powerBurst(g.clone().setY(g.y + 2), HIVE.power.crystal); }, 900);
+  hiveToast('RUBIK CUBE DESTROYED', 'SCRAMBLE (perf) FOR ANOTHER'); }
+BANNER.msg['RUBIK CUBE DESTROYED'] = ['RUBIK CUBE', 'DESTROYED'];
+for (const n of RBNAME) { BANNER.msg[n + ' FACE LOCKED'] = [n + ' FACE', 'LOCKED']; BANNER.msg[n + ' FACE BLOWN'] = [n + ' FACE', 'BLOWN']; }
+// SCRAMBLE (perf): new colours; after the finale it also brings the cube back (body, gravity)
+function rbReset() { if (!RB.built) return; for (const C of RB.cub) C.Q.identity(); for (const S of RB.st) { S.sink = null; S.gone = false; }
+  if (RB.dead) { RB.dead = false; RB.S.blown = false; RB.S.B.alive = true; RB.root.visible = true; if (!STATIC.includes(RB.stc)) STATIC.push(RB.stc); if (GF.orb) { GF.orb.bodies.length = 0; GF.orb.bodies.push(RB.B); } }
+  RB.fire = []; rbScramble(); rbPose(0); sfxSet('ui', .5, .8, .9); }
+function rbFit() { const B = RB.B; if (!B || RB.dead) return; const top = chvTopAt(B.c.x, B.c.z, B.h + 2), want = Math.round(Math.max(RB.lift, top + 10) + B.h); if (want <= B.c.y) return; /* a tall roof loaded under it: lift it clear */
+  const dy = want - B.c.y; B.c.y = want; RB.root.position.y += dy; RB.stc.min.y += dy; RB.stc.max.y += dy;
+  if (GF.orb && GF.orb.own === 'world') GF.cube.c.copy(B.c); const b = RB.beam; b.geometry.dispose(); b.geometry = new THREE.CylinderGeometry(.5, 1.2, B.c.y - B.h - RB.padY, 12, 1, true).translate(0, (B.c.y - B.h - RB.padY) / 2, 0); }
+// THE HUD CHIP: one cell per face -- its leading colour + n / 9, OPEN (locked: drop a grenade), X (blown); her face outlined
+function rbHud() { const P = player, B = RB.B; let el = RB.hudEl; const show = !selecting && !RB.dead && P.pos.distanceTo(B.c) < B.h + 34;
+  if (!el) { if (!show) return; el = RB.hudEl = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:21;pointer-events:none;display:flex;gap:4px;align-items:center;font:800 10px/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 1px 2px #000';
+    el.innerHTML = '<span style="margin-right:3px;letter-spacing:.2em;color:#ffe680">RUBIK</span>' + RBF.map(() => '<span style="display:flex;align-items:center;gap:3px;padding:3px 5px;border-radius:7px;background:rgba(0,0,0,.55);border:1.5px solid transparent"><i style="display:inline-block;width:9px;height:9px;border-radius:2px"></i><b></b></span>').join(''); document.body.appendChild(el); RB.hudKey = ''; }
+  el.style.display = show ? 'flex' : 'none'; if (!show) return;
+  { const r0 = el.getBoundingClientRect(), x0 = innerWidth / 2 - r0.width / 2 - 6, x1 = innerWidth / 2 + r0.width / 2 + 6; let y = 0; /* below whatever top HUD shares its column (as the base bar) */
+    for (const id of ['hudstack', 'minimap', 'mapframe', 'mappill', 'hud', 'build', 'fpschip', 'stackpill', 'railpill', 'hudpill']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = e.getBoundingClientRect(); if (!r.width || r.top > innerHeight * .4 || r.right < x0 || r.left > x1) continue; y = Math.max(y, r.bottom); }
+    if (HIVE.coreEl && HIVE.coreEl.style.display !== 'none') { const r = HIVE.coreEl.getBoundingClientRect(); if (r.width) y = Math.max(y, r.bottom); }
+    el.style.top = Math.round(Math.max(y + 8, 12)) + 'px'; }
+  const mine = GF.orb && GF.orb.own === 0 ? (() => { const d = _rkV.subVectors(P.pos, B.c); let best = 0, bv = -1e9; RBF.forEach((F, f) => { const v = d.dot(F.n); if (v > bv) { bv = v; best = f; } }); return best; })() : -1;
+  const cells = RBF.map((F0, f) => { const F = RB.face[f]; if (F.st === 'blown') return [f, '#333', 'X']; if (F.st !== 'open') return [f, RBCOL[F.col].hex, 'OPEN'];
+    const L = rbOnFace(f), cnt = new Array(6).fill(0); for (const S of L) cnt[S.col]++; let b = 0; for (let k = 1; k < 6; k++) if (cnt[k] > cnt[b]) b = k; return [f, RBCOL[b].hex, cnt[b] + '/9']; });
+  const key = mine + '|' + cells.map(c => c.join(',')).join(';') + '|' + Math.floor(RB.t * 3) % 2; if (key === RB.hudKey) return; RB.hudKey = key; const blink = Math.floor(RB.t * 3) % 2;
+  cells.forEach(([f, hx, txt], i) => { const c = el.children[i + 1]; c.firstChild.style.background = hx; c.lastChild.textContent = txt; c.style.borderColor = f === mine ? '#ffe680' : 'transparent';
+    c.style.color = txt === 'OPEN' ? (blink ? hx : '#fff') : txt === 'X' ? '#777' : '#fff'; }); }
+// the loop hook (10_update, every frame: near or far)
+function rubikTick(dt) { if (!RB.on || selecting) return; if (!RB.built) { RB.wait = (RB.wait || 0) + dt; if (RB.wait > 1.2) { try { rbBuild(); } catch (e) { RB.err = String(e && e.stack || e).slice(0, 300); RB.on = false; console.warn('rubik', e); } } return; }
+  try { rbTick(dt); } catch (e) { RB.err = String(e && e.stack || e).slice(0, 300); } }
+setTimeout(() => aimRegister(2, 'rubik', add => { if (!RB.built || RB.dead) return; for (const F of RB.face) if (F.st === 'locked') add(() => RB.B.c.clone().addScaledVector(RBF[F.f].n, RB.h + .3), 1.3, F.T); }), 0);
+setTimeout(() => { if (!RB.on || typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.rubik', JSON.stringify({ n: RB.n })); } catch (e) {} };
+  const mk = (lb, fn) => { const b = document.createElement('button'); const draw = () => b.textContent = lb(); draw(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); draw(); }); perfRow('MISC', b); };
+  mk(() => 'RUBIK COLOURS ' + RB.n, () => { RB.n = RB.n === 6 ? 4 : RB.n === 4 ? 3 : 6; save(); rbReset(); });
+  mk(() => 'RUBIK SCRAMBLE', () => rbReset()); }, 0);
+// (debug) JAX.rubik('info' | 'solve', f (paint face f one colour: it locks) | 'nade', f (a grenade dropped into face f's port) | 'blow', f | 'all' | 'hit', f, k (shoot sticker k of face f) | 'on' (put her on top))
+function rbDbg(c, f = 0, k = 0) { if (!RB.built) return { on: RB.on, wait: RB.wait, err: RB.err }; const P = player, B = RB.B, F = RB.face[f];
+  if (c === 'solve') { for (const S of rbOnFace(f)) S.col = S.from = 0; if (rbSolid(f)) rbLock(f); return F.st; }
+  if (c === 'nade') { const n = RBF[f].n; throwGrenade(B.c.clone().addScaledVector(n, B.h + 1.4), n.clone().multiplyScalar(-2)); return F.st; }
+  if (c === 'blow') { if (F.st === 'open') rbDbg('solve', f); rbBlow(F); return RB.face.map(o => o.st); }
+  if (c === 'all') { for (let i = 0; i < 6; i++) rbDbg('blow', i); return RB.fin; }
+  if (c === 'hit') { const S = rbOnFace(f)[k]; if (!S) return null; const w = S.pos.clone().applyQuaternion(RB.cub[S.ci].Q).add(B.c); const T = rbAt(w, .1); if (T) hiveHurt(T, 1, w); return [S.col, T === S.T]; }
+  if (c === 'on') { P.pos.copy(B.c).setY(B.c.y + B.h + 2); P.vel.set(0, 0, 0); return true; }
+  return { c: B.c.toArray(), h: B.h, n: RB.n, own: GF.orb && GF.orb.own, kind: GF.kind, dead: RB.dead, fin: RB.fin, err: RB.err, faces: RB.face.map((o, i) => o.st + ':' + rbOnFace(i).map(S => S.gone ? '-' : S.col).join('')), fly: RB.fly.length }; }
+setTimeout(() => { if (window.JAX) window.JAX.rubik = rbDbg; }, 0);
