@@ -637,15 +637,33 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
         ['kasa', () => KASAGLB, g => { KASAGLB = g; }, KASA.file], ['green', () => GREENGLB, g => { GREENGLB = g; }, GREENP.file]];
       await Promise.all(want.map(async ([n, has, put, f]) => { if (has()) return; const g = await get(f); if (g && !has()) { try { put(g); } catch (e) { console.warn('[pload] keep', n, e); } } }));
       const zoo = new THREE.Group(); zoo.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
-      for (const [, has] of want) { const g = has(); if (!g || !g.scene) continue; try { const c = skClone(g.scene); c.scale.setScalar(.2); zoo.add(c); } catch (e) {} }
+      for (const [n, has] of want) { const g = has(); if (!g || !g.scene) continue; try { const c = skClone(g.scene); c.scale.setScalar(.2); if (n !== 'green') c.userData.zooEnemy = 1; zoo.add(c); } catch (e) {} }
       if (typeof SPIDER !== 'undefined' && SPIDER.glb && SPIDER.glb.scene) try { const c = skClone(SPIDER.glb.scene); c.scale.setScalar(.2); zoo.add(c); } catch (e) {}
       /* the street pieces' LAYING variant (02 layMat: every new chunk's streets lay themselves in) compiled once per street material the first time a
          chunk laid it -- in play, right after entering and as new areas streamed in. Each street material's lay variant gets a tiny proxy here. */
       { const U = { value: new THREE.Vector4(0, 0, 1e5, 1e5) }, seen = new Set();
         scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
-          try { const p = new THREE.Mesh(o.geometry, layMat(m0, U)); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size; }
+          try { const p = new THREE.Mesh(o.geometry, layMat(m0, U)); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size;
+        /* ...and the EARLY lay variant: the first chunks lay before the shared street materials are patched, so their lay clone is built from the RAW
+           material (key raw|lay|look|gi, not raw|look|gi|lay): fresh raw street materials per road width (the cache put back after), each with its lay
+           variant, patched below like any new object */
+        if (typeof STREETM !== 'undefined') for (const w of Object.keys(STREETM)) { const keep = STREETM[w]; delete STREETM[w]; let fresh = null; try { fresh = streetMats(+w); } catch (e) {} STREETM[w] = keep;
+          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && o.isMesh && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
+            try { const p = new THREE.Mesh(geo || new THREE.BoxGeometry(1, 1, 1), layMat(m, U)); p.scale.setScalar(.02); zoo.add(p); PLOAD.lay++; } catch (e) {} } } }
+      /* the GOLEM's shared stone + glow (every golem / robot-kind body wears them) and every shared HIVE / BASE material (bunker, generator line,
+         drum, pipes, the flyer base, the field) -- compiled the first time one came into view in play */
+      const enemyP = [];
+      try { for (const [geo, mat] of [[golemParts.torso.stone, golemMat], [golemParts.torso.glow, golemGlow]]) if (geo && mat) { const p = new THREE.Mesh(geo, mat); p.scale.setScalar(.2); zoo.add(p); enemyP.push(p); } } catch (e) {}
+      try { const box = new THREE.BoxGeometry(.1, .1, .1), mats = new Set(); const add = m => { if (m && m.isMaterial) mats.add(m); };
+        for (const k in HVM) add(HVM[k]); for (const k in HVK) { add(HVK[k].neon); add(HVK[k].glassM); } for (const k in HFM) add(HFM[k]); add(HIVEFIELD.mat);
+        for (const m of mats) zoo.add(new THREE.Mesh(box, m)); PLOAD.hive = mats.size; } catch (e) { console.warn('[pload] hive', e); }
+      for (const c of zoo.children) if (c.isGroup || c.isObject3D) { const isEnemy = c.userData.zooEnemy; if (isEnemy) enemyP.push(c); }
+      /* an enemy's DEATH pieces are plain meshes wearing its skinned body's material (04 waspDie fling): the first kill compiled that material's
+         non-skinned variant -- a plain proxy per skinned material */
+      { const box = new THREE.BoxGeometry(.1, .1, .1), seenM = new Set(); for (const c of [...zoo.children]) if (c.userData.zooEnemy) c.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seenM.has(m)) { seenM.add(m); const p = new THREE.Mesh(box, m); zoo.add(p); enemyP.push(p); } }); }
       scene.add(zoo); PLOAD.zoo = zoo; zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) try { renderer.initTexture(t); } catch (e) {} } });
-      newObjPatch(scene); setP(.25);
+      newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
+      setP(.25);
       const shown = [], culled = [];
       giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
       for (const root of [scene, stage]) root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
