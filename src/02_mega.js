@@ -270,7 +270,17 @@ function appearStep(ch, dt) {
   for (const M of _apM) M.instanceMatrix.needsUpdate = true; _apM.clear();
   return done;
 }
-function updateAppear(dt) { for (let i = appearing.length - 1; i >= 0; i--) { const ch = appearing[i], done = appearStep(ch, dt); if (done || !chunks.has(ch.cx + ',' + ch.cz)) { if (done) { cullKeys(ch.keys); cellsDirty(); } appearing.splice(i, 1); } } }
+/* (hitch hunt 5) BUILD-IN ON A BUDGET: with several chunks building in at once (a new area) the step ran ~8-22 ms in a frame. Chunks are now stepped in
+   rotation until APB.ms (6 ms) of the frame is spent; a chunk skipped this frame keeps its time (ch._pd) and catches up next frame, so the drop-in
+   keeps its pace. And a finished chunk no longer calls cellsDirty() -- that re-sent EVERY shard's matrices + colours; the cells its cull hides mark
+   their own shard already. */
+const APB = { ms: 6, i: 0 };
+function updateAppear(dt) { const n = appearing.length; if (!n) return; const t0 = performance.now(), fin = []; let k = 0;
+  for (const ch of appearing) ch._pd = (ch._pd || 0) + dt;
+  for (; k < n; k++) { if (k > 0 && performance.now() - t0 > APB.ms) break; const ch = appearing[(APB.i + k) % n], done = appearStep(ch, ch._pd); ch._pd = 0;
+    if (done || !chunks.has(ch.cx + ',' + ch.cz)) fin.push([ch, done]); }
+  APB.i = (APB.i + k) % n;
+  for (const [ch, done] of fin) { if (done) cullKeys(ch.keys); const j = appearing.indexOf(ch); if (j >= 0) appearing.splice(j, 1); } }
 
 function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
