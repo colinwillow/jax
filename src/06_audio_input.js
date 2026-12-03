@@ -281,7 +281,7 @@ function sfxGun(type = 'classic', ev = 'fire', o = {}) { if (!AC) return null; t
 // shots sliced from PPSh / AK-47 / Carl Gustav bursts, re-sequenced at each kind's cyclic rate with per-shot pitch / gain / timing jitter, looped
 // seamlessly (the loop plays [MGSND.pad, MGSND.pad + len]).
 const MGSND = { pad: .1, dog: .35, vol: .8, v: null,
-  pick: (() => { try { return localStorage.getItem('jax.mgsnd') || 'f'; } catch (e) { return 'f'; } })(),
+  pick: (() => { try { return localStorage.getItem('jax.mgsnd') || 'a'; } catch (e) { return 'a'; } })(), /* (build 775, his: MINIGUN is the one) the default when no preview pick is saved */
   K: { a: { name: 'MINIGUN', lead: .51, len: 1.4 }, b: { name: 'LMG', lead: .3, len: 1.6 }, c: { name: 'PLASMA CHAINGUN', lead: .255, len: 1.615 },
        d: { name: 'CHAIN-GUN', lead: .825, len: 1.575 }, e: { name: 'DEEP BRRRT', lead: .0501, len: 1.4028 }, f: { name: 'HEAVY ROTARY', lead: .399, len: 1.386 } },
   alias: { minigun: 'a', lmg: 'b', plasma: 'c', chain: 'd', chaingun: 'd', deep: 'e', brrrt: 'e', rotary: 'f' } };
