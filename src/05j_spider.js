@@ -11,7 +11,8 @@
 //  * the BODY hovers + bobs, tilts to the plane of its feet, leans into turns; an idle TWITCH (a leg lifts and taps), a hit FLINCH (the golem's rock +
 //    a drop + every foot jolts), DEATH: the legs fly off as debris, the body bursts (spiderDie, from hurtGolem)
 //  * perf SPIDER LEGS 6 / 4 (default 6): 4 = legs 0-3 on the 4-leg sockets, 4 + 5 hidden, diagonal pairs
-const SPIDER = { file: './models/enemies/spider_walker.glb', glb: null, scale: 1.45, legs: 6, stride: .3, strideRun: .22, stepT: .2, stepTRun: .12, lift: .16, lead: .26,
+const _spSep = new THREE.Vector3();
+const SPIDER = { space: .95, sepV: 2.6, /* (hive worker) the pack spreads out: min distance (x scale), push speed */ file: './models/enemies/spider_walker.glb', glb: null, scale: 1.45, legs: 6, stride: .3, strideRun: .22, stepT: .2, stepTRun: .12, lift: .16, lead: .26,
   bob: .025, hover: 1, tilt: .8, lean: .12, twitch: [2.5, 6], clawAbs: null, skitter: 3.2,
   cy: .45, probe: .32, turn: 4.5, speedK: 1.1,
   // JET HOP (his: "little JUMPING spiders: walking on the ground, then a little JUMP and a JETPACK for a few seconds -- one jet on the underside pointing
@@ -84,7 +85,7 @@ const _spX = new THREE.Vector3(), _spZ2 = new THREE.Vector3(), _spH = new THREE.
 // into the building's face and climbs it.
 function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale; G.t += dt;
   if (GF.local) { spiderPlace(G); spiderTick(G, 0, dt); return; } /* (a gravity world: it holds still -- its crawl reads the flat world's boxes) */
-  const tgt = _spT.copy(P.pos); tgt.y += .6; const dd = tgt.distanceTo(G.c), chase = dd < GOLEM.see && !selecting;
+  const tgt = _spT.copy(P.pos); tgt.y += .6; const dd = tgt.distanceTo(G.c), chase = dd < GOLEM.see && !selecting && G.eng !== false; /* (the leash, 05d engTick) */
   let want; const dir = _spA;
   if (chase || S.ball) { dir.subVectors(tgt, S.P); want = dd > GOLEM.reach * .8 + .3 ? GOLEM.speed * SPIDER.speedK : 0; }
   else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; } dir.set(Math.sin(G.wdir), 0, Math.cos(G.wdir)); want = G.idle ? 0 : GOLEM.speed * .4; }
@@ -126,6 +127,11 @@ function spiderUpdate(G, dt) { const S = G.spider, P = player, sc = SPIDER.scale
     else { const wr = worldRay(_spO.copy(S.P).addScaledVector(S.U, -.22 * sc).addScaledVector(S.F, .05 * sc), _spD.copy(S.F).negate(), .7 * sc);   // round the edge
       if (wr && !S.ball) { S.P.copy(wr.p); S.Ut.copy(wr.n); } else { if (S.ball) S.ball.ph = 'fall'; S.air = true; S.vel.copy(S.F).multiplyScalar(want).addScaledVector(S.U, 1.5); } } }
   if (!S.air) S.vel.copy(S.F).multiplyScalar(moved / Math.max(dt, 1e-4));   // (falling keeps its own velocity)
+  // (hive worker, his: "a lot of them were overlapping each other... they need to push apart") SEPARATION: a spider closer than SPIDER.space to another
+  // grounded spider slides away from it along its own surface, half the overlap each (the other does the same on its turn), soft (SPIDER.sepV m/s at most)
+  if (!S.air) { let n = 0; for (const O of golems) { if (O === G || !O.alive || !O.spider || O.spider.air) continue; const v = _spSep.subVectors(S.P, O.spider.P), d = v.length(), sp = SPIDER.space * sc;
+      if (d >= sp) continue; if (d < 1e-3) v.set(rand(-1, 1), 0, rand(-1, 1)); v.addScaledVector(S.U, -v.dot(S.U)); if (v.lengthSq() < 1e-6) continue;
+      S.P.addScaledVector(v.normalize(), Math.min((sp - d) * .5, SPIDER.sepV * dt)); if (++n >= 4) break; } }
   if (S.ball) { if (S.ball.ph !== 'unfold') S.curl = Math.min(1, S.curl + dt * 5); S.spin += S.ball.ph === 'fall' ? 9 * dt : S.ball.ph === 'roll' ? moved / (SPIDER.ball.r) : 0;
     if (S.ball.ph === 'unfold') S.spin = damp(S.spin, Math.round(S.spin / 6.2832) * 6.2832, 9, dt);
     if (S.ball.ph === 'roll' && moved > 0) { S.rollSnd = (S.rollSnd || 0) - dt; if (S.rollSnd <= 0) { S.rollSnd = .16; const pd = P.pos.distanceTo(S.P); if (pd < 18 && Math.random() < .5) puff(S.P.clone(), new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4)), .4, .12, .35, 0xbdb3c3, 0x6a6478, false, .4, 2); } } }
