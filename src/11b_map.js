@@ -349,7 +349,7 @@ function thudApply() { const on = THUD.on, R = document.documentElement.style; d
     MAP.mini = false; mapSize(); }
   else { c.style.setProperty('display', 'none', 'important'); }
   R.setProperty('--mapw', '10px'); /* the landscape weapon row sits under the right-hand map (split) or under the one frame (combined) */
-  R.setProperty('--maph', (SPL ? fh + 6 : Math.round(sw / A.ar)) + 6 + 'px'); /* split: a little air between the map frame and the weapon row / bomb */ thudLitSync(); }
+  R.setProperty('--maph', (SPL ? fh + 6 : Math.round(sw / A.ar)) + 6 + 'px'); /* split: a little air between the map frame and the weapon row / bomb */ thudLitSync(); setTimeout(() => { try { lcolApply(); } catch (e) {} }, 0); }
 thudHit('bars', () => thudMini(!THUD.mini)); /* under the menu tab hit: tap the bars = full <-> STRIP */
 thudHit('menu', () => { const m = document.getElementById('menu'); if (m) m.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); });
 thudHit('tog', () => thudMap(!THUD.open)); thudHit('wtog', () => thudMap(!THUD.open));
@@ -406,3 +406,49 @@ function hudPulse(kind, s = 1, el) { if (!LIT.on || !THUD.on || !LIT.all.parentN
   else if (kind === 'power' || kind === 'volts') { fade(LIT[kind], 'l' + kind, s, 900); wave(kind, 400); }
   else if (kind === 'powerup') { fade(LIT.all, 'la', s, 1000); puff(hudStack, 'puff', .06 * s); const b = typeof el === 'string' ? INV.btn[el] : el; if (b && b.animate) puff(b, 'rail', .25, 420); }
   else if (kind === 'big') { fade(LIT.all, 'la', .75 * s, 900); wave('all', 450); if (map) { fade(LIT.map, 'lm', .9 * s, 900, 250); wave('map', 400, 250); } } }
+
+// ---------------------------------------------------------------- (810) THE LEFT COLUMN IN LANDSCAPE (his b807 frames: "really stretching my thumb... so low and
+// off to the side"). LANDSCAPE only (portrait untouched): the power-ups sit in a slotted glass FRAME right under the top-left bars, the goggles under that,
+// the camera (if shown) under the goggles -- all up where the thumb reaches. POWER-UP LAYOUT (perf LOOK, jax.pwlay): RAIL (the old loose column, moved up) /
+// GRID 3x2 (default) / STEPS 3-2-1 (left-aligned stairs). The frame is a placeholder (glass + ghost slot rings; no CSS filter) until his drawn one lands.
+// CAMERA BUTTON (perf CAMERA + SETTINGS row, jax.cambtn): AUTO (default: MENU ONLY in landscape, SHOW in portrait) / SHOW / MENU ONLY -- MENU ONLY hides the
+// button; the view stays in the SETTINGS menu's CAMERA row (FAR / CLOSE / AUTO).
+const LCOL = { lay: thudLS('jax.pwlay', 'grid'), cam: thudLS('jax.cambtn', 'auto'), cell: 40, gap: 6, pad: 6, base: null, vis: '' };
+if (!['rail', 'grid', 'steps'].includes(LCOL.lay)) LCOL.lay = 'grid'; if (!['auto', 'show', 'menu'].includes(LCOL.cam)) LCOL.cam = 'auto';
+{ const st = document.createElement('style'); st.textContent = 'body.camhide #cam { display: none !important; }'
+  + ' #pwrail.lgrid { box-sizing: border-box; background-color: rgba(12,16,24,.22); border: 1px solid rgba(255,255,255,.2); border-radius: 12px;'
+  + ' background-image: radial-gradient(circle at 20px 20px, rgba(255,255,255,0) 17px, rgba(255,255,255,.16) 18px, rgba(255,255,255,.16) 19px, rgba(255,255,255,0) 20px);'
+  + ' background-size: 46px 46px; background-origin: content-box; background-clip: padding-box; }'; document.head.appendChild(st); }
+function lcolCamHidden() { const L = innerWidth > innerHeight; return LCOL.cam === 'menu' || (LCOL.cam === 'auto' && L); }
+function lcolApply() { const L = innerWidth > innerHeight, el = typeof invRail === 'function' ? invRail() : null, gog = document.getElementById('gog'), cam = document.getElementById('cam');
+  document.body.classList.toggle('camhide', lcolCamHidden());
+  if (!el) return; if (LCOL.base === null) LCOL.base = el.style.cssText;
+  const left = INV.side !== 'right';
+  if (!L || !left) { /* portrait (or the rail on the right): exactly as before */ if (el.classList.contains('lgrid') || el.dataset.lcol) { el.style.cssText = LCOL.base; el.classList.remove('lgrid'); delete el.dataset.lcol; INV.disp = 'flex'; invSide(); for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } }
+    if (gog && gog.dataset.lcol) { gog.style.top = ''; gog.style.bottom = 'calc(env(safe-area-inset-bottom) + 34% - 50px)'; delete gog.dataset.lcol; }
+    if (cam && cam.dataset.lcol) { cam.style.top = ''; cam.style.bottom = ''; delete cam.dataset.lcol; } return; }
+  const sr = hudStack.getBoundingClientRect(), top0 = Math.round((sr.height > 0 ? sr.bottom : innerHeight * .25) + 10), C = LCOL.cell, G = LCOL.gap, P = LCOL.pad;
+  el.dataset.lcol = '1'; el.style.top = top0 + 'px'; el.style.left = 'calc(env(safe-area-inset-left) + 14px)'; el.style.right = ''; let bottom;
+  if (LCOL.lay === 'rail') { el.classList.remove('lgrid'); INV.disp = 'flex'; el.style.display = 'flex'; el.style.maxHeight = '24%'; el.style.padding = '2px'; el.style.width = ''; el.style.height = ''; el.style.clipPath = ''; el.style.overflowY = 'auto'; el.style.overflowX = 'hidden'; el.style.gap = '8px'; el.style.flexDirection = 'column'; el.style.minHeight = ''; el.style.gridTemplateColumns = '';
+    for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } bottom = top0 + innerHeight * .24; }
+  else { const rows = LCOL.lay === 'steps' ? 3 : 2, w = 3 * C + 2 * G + 2 * P + 2, h = rows * C + (rows - 1) * G + 2 * P + 2;
+    el.classList.add('lgrid'); INV.disp = 'grid'; el.style.display = 'grid'; el.style.gridTemplateColumns = `repeat(3, ${C}px)`; el.style.gridAutoRows = C + 'px'; el.style.gap = G + 'px'; el.style.padding = P + 'px';
+    el.style.maxHeight = 'none'; el.style.overflow = 'visible'; el.style.width = w + 'px'; el.style.minHeight = h + 'px'; el.style.height = 'auto'; el.style.flexDirection = '';
+    /* STEPS: the frame cut as stairs (3, 2, 1 cells) */ const c1 = P + 1 + C + G / 2, c2 = P + 1 + 2 * C + G * 1.5, r1 = P + 1 + C + G / 2, r2 = P + 1 + 2 * C + G * 1.5;
+    el.style.clipPath = LCOL.lay === 'steps' ? `polygon(0 0,100% 0,100% ${r1}px,${c2}px ${r1}px,${c2}px ${r2}px,${c1}px ${r2}px,${c1}px 100%,0 100%)` : '';
+    LCOL.vis = ''; lcolSlots(); bottom = top0 + h; }
+  if (gog) { gog.dataset.lcol = '1'; gog.style.bottom = 'auto'; gog.style.top = Math.round(bottom + 8) + 'px'; }
+  if (cam) { cam.dataset.lcol = '1'; cam.style.bottom = 'auto'; cam.style.top = Math.round(bottom + 8 + 62) + 'px'; } }
+function lcolSlots() { /* the visible buttons -> cells (STEPS: row 1 x3, row 2 x2, row 3 x1; then auto) */ const el = INV.el; if (!el || !el.classList.contains('lgrid')) return;
+  const vis = [...el.children].filter(b => b.style.display !== 'none'), key = LCOL.lay + vis.map(b => b.id || b.dataset.id || vis.indexOf(b)).join(',') + vis.length; if (key === LCOL.vis) return; LCOL.vis = key;
+  const SP = [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [3, 1]];
+  vis.forEach((b, i) => { const p = LCOL.lay === 'steps' && i < 6 ? SP[i] : null; b.style.gridRow = p ? String(p[0]) : ''; b.style.gridColumn = p ? String(p[1]) : ''; }); }
+setInterval(() => { if (INV.el && INV.el.classList.contains('lgrid')) lcolSlots(); }, 300);
+addEventListener('resize', () => setTimeout(lcolApply, 120));
+setTimeout(() => { lcolApply();
+  const LL = { rail: 'RAIL', grid: 'GRID 3x2', steps: 'STEPS 3-2-1' }, K = Object.keys(LL), b = document.createElement('button'), lb = () => b.textContent = 'POWER-UP LAYOUT: ' + LL[LCOL.lay]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LCOL.lay = K[(K.indexOf(LCOL.lay) + 1) % 3]; thudSS('jax.pwlay', LCOL.lay); lcolApply(); lb(); });
+  const CL = { auto: 'AUTO (MENU ONLY in landscape)', show: 'SHOW', menu: 'MENU ONLY' }, CK = Object.keys(CL), b2 = document.createElement('button'), lb2 = () => b2.textContent = 'CAMERA BUTTON: ' + CL[LCOL.cam]; lb2();
+  b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LCOL.cam = CK[(CK.indexOf(LCOL.cam) + 1) % 3]; thudSS('jax.cambtn', LCOL.cam); lcolApply(); lb2(); });
+  try { perfRow('LOOK', b); perfRow('CAMERA', b2); } catch (e) {}
+  if (window.JAX) window.JAX.LCOL = LCOL; }, 0);

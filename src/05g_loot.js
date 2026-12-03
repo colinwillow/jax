@@ -343,7 +343,7 @@ function chgTick(dt) { CHG.mat.uniforms.uT.value = clock; const on = Object.keys
   if (CHG.k > .01 && model && CHG.root !== model) chgBuild(model);
   for (const m of CHG.list) m.visible = CHG.k > .01 && m.userData.src.visible;
   invTick(dt); pwTileTick(dt);
-  if (INV.el) { const want = selecting ? 'none' : 'flex'; if (INV.el.style.display !== want) INV.el.style.display = want; } }
+  if (INV.el) { const want = selecting ? 'none' : (INV.disp || 'flex'); /* (810) the landscape slot frame is a grid (11b LCOL) */ if (INV.el.style.display !== want) INV.el.style.display = want; } }
 const _lootUp = new THREE.Vector3(0, 1, 0);
 function _lootRot(v, a) { return v.applyAxisAngle(Math.abs(v.y) > .9 ? _lootA.set(1, 0, 0) : _lootUp, a); }
 // ---------------------------------------------------------------- THE LOOK OF BULLETS + THE COMBO (build 248, his: "Geometry Wars: when you start getting
