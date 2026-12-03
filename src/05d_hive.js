@@ -981,7 +981,10 @@ const CHV = { on: /[?&]sb=cubehive\b/.test(location.search), at: [40, -24], /* (
 try { const o = JSON.parse(localStorage.getItem('jax.chv') || 'null'); if (o) for (const k of ['h', 'lift', 'ports', 'g', 'cent']) if (o[k] != null) CHV[k] = o[k]; } catch (e) {}
 const CHVF = [[0, 1, 0], [1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, 0, 1], [0, -1, 0]];
 const CHVG = { plate: new THREE.BoxGeometry(1.15, .32, 2.3), ring: new THREE.TorusGeometry(1.05, .16, 6, 20).rotateX(Math.PI / 2), hole: new THREE.CircleGeometry(.86, 20).rotateX(-Math.PI / 2), well: new THREE.CylinderGeometry(.86, .86, .5, 16, 1, true).translate(0, -.25, 0), bolt: new THREE.CylinderGeometry(.09, .09, .1, 6) };
-function chvTopAt(x, z, r) { let t = 0; for (let a = -r; a <= r; a += 2) for (let b = -r; b <= r; b += 2) t = Math.max(t, hiveTop(x + a, z + b)); return t; }
+function chvTopAt(x, z, r) { let t = 0; /* the tallest ROOF in the footprint: block cells + static boxes (not the sky pads, not its own body) */
+  for (const B of STATIC) if (B !== CHV.st && !B.sky && !B.cz && B.max.x > x - r && B.min.x < x + r && B.max.z > z - r && B.min.z < z + r && B.max.y < 120) t = Math.max(t, B.max.y);
+  for (let a = -r; a <= r; a += 1) for (let b = -r; b <= r; b += 1) for (let j = Math.floor(90 / CELL); j > t / CELL; j--) if (cellAt(x + a, j * CELL + CELL / 2, z + b)) { t = Math.max(t, (j + 1) * CELL); break; }
+  return t; }
 function chvBuild() { const [x, z] = CHV.at, h = Math.round(CHV.h), P = player; CHV.h = h; CHV.built = true;
   const gy = hiveTop(x, z), bottom = Math.max(CHV.lift, chvTopAt(x, z, h + 2) + 10), c = new THREE.Vector3(x, Math.round(bottom + h), z);
   const mats = CZFACES.map(f => new THREE.MeshStandardMaterial({ map: czPaint(f), roughness: .85, metalness: .05, emissive: new THREE.Color(f.base), emissiveIntensity: .25 }));
@@ -1065,7 +1068,7 @@ function chvBoom() { const S = CHV.S, B = CHV.B, P = player, c = B.c.clone(); S.
   hiveToast('CUBE HIVE DESTROYED', 'THE GRAVITY IS GONE'); }
 BANNER.msg['CUBE HIVE DESTROYED'] = ['CUBE HIVE', 'DESTROYED'];
 // its hook in the hive loop: built once the city is there, ticked with the hives (its S lives in HIVE.live: hits / blasts / melee reach the ports)
-function chvLoop(dt) { if (!CHV.on || selecting) return; if (!CHV.built) { CHV.wait = (CHV.wait || 0) + dt; if (CHV.wait > 1.2) chvBuild(); return; } chvTick(dt); } /* ticked here, near or far (the LOD + the pad) */
+function chvLoop(dt) { if (!CHV.on || selecting) return; if (!CHV.built) { CHV.wait = (CHV.wait || 0) + dt; if (CHV.wait > 1.2) { try { chvBuild(); } catch (e) { CHV.err = String(e && e.stack || e).slice(0, 300); CHV.on = false; console.warn('cubehive', e); } } return; } chvTick(dt); } /* ticked here, near or far (the LOD + the pad) */
 setTimeout(() => aimRegister(2, 'cubehive', add => { if (!CHV.built || CHV.dead) return; for (const Pt of CHV.port) if (Pt.st !== 'blown') add(() => Pt.pc.clone().addScaledVector(Pt.n, .4), 1.3, Pt.T); }), 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.chv', JSON.stringify({ h: CHV.h, lift: CHV.lift, ports: CHV.ports, g: CHV.g, cent: CHV.cent })); } catch (e) {} };
   for (const [n, k, lo, hi, st] of [['CUBE SIZE (half m)', 'h', 6, 12, 1], ['CUBE HEIGHT m', 'lift', 20, 50, 1], ['CUBE PORTS', 'ports', 1, 6, 1], ['CUBE GRAVITY', 'g', .5, 1.5, .05]]) {
@@ -1075,7 +1078,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
     i.addEventListener('input', () => { CHV[k] = +i.value; lb(); save(); }); r.append(t, i); perfRow('ENEMIES', r); }
   const b = document.createElement('button'), lb = () => b.textContent = 'CUBE CENTIPEDE ' + (CHV.cent ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CHV.cent = !CHV.cent; lb(); save(); }); perfRow('ENEMIES', b); }, 0);
 // (debug) JAX.hive.cube('info' | 'pad' (put her on the pad) | 'open', i | 'blow', i | 'nade', i (a grenade dropped onto port i) | 'all' (blow every port))
-function chvDbg(c, i = 0) { if (!CHV.built) return null; const Pt = CHV.port[i], P = player;
+function chvDbg(c, i = 0) { if (!CHV.built) return { on: CHV.on, wait: CHV.wait, err: CHV.err }; const Pt = CHV.port[i], P = player;
   if (c === 'pad') { P.pos.set(CHV.pad.position.x, CHV.padY + .05, CHV.pad.position.z); P.vel.set(0, 0, 0); return true; }
   if (c === 'open' && Pt) { chvPortHurt(Pt, 999, Pt.pc.clone()); return Pt.st; } if (c === 'blow' && Pt) { if (Pt.st === 'armour') chvPortHurt(Pt, 999, Pt.pc.clone()); chvPortBlow(Pt); return CHV.S.bst; }
   if (c === 'all') { for (const o of CHV.port) chvDbg('blow', o.i); return CHV.S.bst; }
