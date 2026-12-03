@@ -975,7 +975,7 @@ function aimPri(from, dir, loc) {
   /* (build 6xx, his: "her auto aim is not shooting enemies that are in the air") the 'nearer than where the level shot stops' rule (a block right in front of
      her wins) only holds near her level line: a drone ABOVE a building the level shot meets is judged by its own line of sight (the cast through blocks and
      the cube bodies), so she can shoot up; one below her horizon still never counts (the far side of a cube) */
-  /* (build 6XX, his: "when I jump or jetpack up and fly at guys in front of me but a little BELOW me ... the vertical aim assist isn't targeting things below
+  /* (build 673, his: "when I jump or jetpack up and fly at guys in front of me but a little BELOW me ... the vertical aim assist isn't targeting things below
      you") IN THE AIR a target may sit ASSIST.belowAir under her line (was the ground's .3: anything steeper than ~17 deg was dropped), and a target
      clearly BELOW (or above) is judged by its own line of sight, not by where the LEVEL shot stops (high up, the level line meets a building the
      down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
@@ -1017,10 +1017,10 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   xhair.style.visibility = 'hidden';
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp)) XH.last = now;
-  const ds = gun && !P.grounded && (input.downShot || P.downT > 0); /* (build 6XX) the DOWN-SHOT crosshair */
+  const ds = gun && !P.grounded && (input.downShot || P.downT > 0); /* (build 673) the DOWN-SHOT crosshair */
   const want = !gun ? 0 : ds ? 1 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
-  if (ds) { xsDraw(dt, 0); const v = xhDown(P).project(camera); /* (build 6XX, his: "when you're shooting down, the crosshair should come out so you know where you're targeting") */
+  if (ds) { xsDraw(dt, 0); const v = xhDown(P).project(camera); /* (build 673, his: "when you're shooting down, the crosshair should come out so you know where you're targeting") */
     if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.opacity = '0'; return; }
     el.style.opacity = (XH.k * .95).toFixed(2); el.style.transform = `translate(${(v.x + 1) / 2 * innerWidth - 11}px, ${(1 - v.y) / 2 * innerHeight - 11}px) scale(1.15)`; return; }
   xsDraw(dt, TPS.on ? XH.k : 0); if (TPS.on) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
