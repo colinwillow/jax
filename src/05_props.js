@@ -572,7 +572,7 @@ function updateGrenades(dt) { // (build 605) each grenade on its own: one bad on
 function nadeStep(G, i, dt) {
   { const p = G.m.position;
     G.fuse -= dt;
-    if (G.led) G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0;
+    if (G.led && !(G.cookF && COOK.after)) G.led.visible = Math.sin(G.fuse * (G.fuse < .6 ? 60 : 22)) > 0; /* (09c) a cooked one blinks on the cook's curve */
     if (G.sticky) { stickTick(G, dt); // (build 568) STICKY: ride the carrier, or fly swept until the first contact
       const S = G.stuck;
       if (S) { if (S.G) { if (!S.G.alive) S.G = null; else p.copy(S.G.pos).add(S.off); } else if (S.B) p.copy(S.B.root.position).add(S.off); }

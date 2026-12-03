@@ -103,12 +103,16 @@ setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { AD, adTest: { dow
 // arc spinning round it, the aim ring (the ground reticle / the air landing ring) in the stage colour, pulsing quicker, the thrown grenade's LED in it, and a
 // tick that speeds up. Held to the end (COOK OVERCOOK): HURT -- it goes off in her hand (a small blast, a hit on her, a knockback); SAFE THROW -- she lets go
 // on her own COOK.safe s before the end. Perf PLAYER & MOVES: FUSE TIME (jax.cookFuse), COOK OVERCOOK (jax.cookOver). STICKY / power-orb grenades: untouched.
-const COOK = { F: 2.8, over: 'HURT', safe: .3, t: 0, armed: false, held: false, tick: 0, cols: [0x3aff7a, 0xffd23a, 0xff2a20], beep: [880, 1100, 1450] };
+const COOK = { after: true, F: 2.8, over: 'HURT', safe: .3, t: 0, armed: false, held: false, tick: 0, cols: [0x3aff7a, 0xffd23a, 0xff2a20], beep: [880, 1100, 1450] };
+try { if (localStorage.getItem('jax.cookAfter') === '0') COOK.after = false; } catch (e) {}
 try { const a = parseFloat(localStorage.getItem('jax.cookFuse')), b = localStorage.getItem('jax.cookOver'); if (isFinite(a)) COOK.F = a; if (b === 'HURT' || b === 'SAFE THROW') COOK.over = b; } catch (e) {}
 setTimeout(() => { smNumRow('FUSE TIME', () => COOK.F, v => { COOK.F = +v.toFixed(2); }, 1.5, 5, .1, v => v.toFixed(1) + ' s', 'jax.cookFuse');
   const b = document.createElement('button'), draw = () => { b.textContent = 'COOK OVERCOOK: ' + COOK.over; }; draw();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COOK.over = COOK.over === 'HURT' ? 'SAFE THROW' : 'HURT'; try { localStorage.setItem('jax.cookOver', COOK.over); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
-  perfRow('PLAYER & MOVES', b); }, 0);
+  perfRow('PLAYER & MOVES', b);
+  const b2 = document.createElement('button'), draw2 = () => { b2.textContent = 'FUSE TICK AFTER THROW: ' + (COOK.after ? 'ON' : 'OFF'); }; draw2();
+  b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COOK.after = !COOK.after; try { localStorage.setItem('jax.cookAfter', COOK.after ? '1' : '0'); } catch (er) {} draw2(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b2); }, 0);
 const cookStage = f => f < 1 / 3 ? 0 : f < 2 / 3 ? 1 : 2;
 // the light on the grenade in her hand: a band round its waist + a short arc spinning round it (both shaped, additive)
 const COOKFX = (() => { const g = new THREE.Group(), mk = (geo, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COOK.cols[0], transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -133,7 +137,15 @@ function cookTick(dt) { const P = player, held = cookHeld() && !selecting && !P.
   else if (COOK.wasRing) { const k = CHARGES[0]; NG.col.set(k ? ORB_KINDS[k].a : 0x7dffd8); if (typeof AIRNADE !== 'undefined' && AIRNADE.ring) AIRNADE.ring.material.color.setRGB(.4, 2.2, 2.6); }
   COOK.wasRing = COOK.armed && held;
   // the thrown ones: the LED in the stage of what is left
-  for (const G of grenades) if (G.cookF && G.led) G.led.material.color.setHex(COOK.cols[cookStage(1 - G.fuse / G.cookF)]).multiplyScalar(1.6);
+  // (his: "when you let go, they stop. Wouldn't they just keep going until they explode?") FUSE TICK AFTER THROW: the thrown one keeps the cook -- its band + LED
+  // blink in the stage of its REMAINING fuse on the same speeding-up curve, and the tick sounds from it (the same interval curve + per-stage pitch, quieter with
+  // distance), timed off its real fuse to the burst
+  for (const G of grenades) { if (!G.cookF || !G.led) continue; const g = clamp(1 - G.fuse / G.cookF, 0, 1), gs = cookStage(g), gc = COOK.cols[gs];
+    if (!COOK.after) { G.led.material.color.setHex(gc).multiplyScalar(1.6); if (G.cband) G.cband.visible = false; continue; }
+    const on = Math.sin(clock * (2.2 + 16 * g * g) * 6.283) > -.2; G.led.visible = on; G.led.material.color.setHex(gc).multiplyScalar(on ? 1.8 : .4);
+    if (!G.cband) { G.cband = new THREE.Mesh(COOKFX.band.geometry, COOKFX.band.material.clone()); G.cband.rotation.x = Math.PI / 2; G.m.add(G.cband); }
+    G.cband.visible = true; G.cband.material.color.setHex(gc).multiplyScalar(on ? 1.3 : .25);
+    G.ctk = (G.ctk ?? 0) - dt; if (G.ctk <= 0) { G.ctk = .44 - .36 * Math.pow(g, 1.3); const d = G.m.position.distanceTo(P.pos), k = Math.pow(clamp(1 - d / 32, 0, 1), 2); if (k > .02) sfxBeep(COOK.beep[gs], (.5 + .3 * g) * k); if (window.CKLOG) window.CKLOG.push([+G.fuse.toFixed(3), gs]); } }
 }
 // the end of the fuse while still held
 function cookOver() { const P = player;
