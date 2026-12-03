@@ -1074,13 +1074,33 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
     const v = XH.pt.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { el.style.opacity = '0'; return; }
     x = (v.x + 1) / 2 * innerWidth; y = (1 - v.y) / 2 * innerHeight; }
   el.style.opacity = (XH.k * .9).toFixed(2); el.style.transform = `translate(${x - 11}px, ${y - 11}px) scale(${ADS.k > .5 ? .7 : XH.tgt && !TPS.on ? .85 : 1})`; }
+// (build 7XX, his: "flying above some enemies trying to shoot down at them ... I think I clipped it once or twice in 30 seconds of trying. Almost useless")
+// THE DOWN-SHOT ASSIST: a magnet, not a lock. A target from the aim registry (aimCands: enemies first, then objectives, barrels) inside DSA.cone of her
+// straight-down line, or within DSA.r m of where that line lands, in view from the muzzle -- the nearest to the line wins, tier first. Its aim point is
+// LED by its velocity x the bullet's travel time (wasps, flyers, crawlers), and the shot is bent toward it by DOWN ASSIST % (the rest stays her own
+// line, so her drift still steers); the down reticle drifts the same way. DOWN-SHOT ASSIST: ON / OFF + DOWN ASSIST % on PLAYER & MOVES.
+const DSA = { on: true, k: .75, ks: [.25, .5, .75, 1], cone: 9 * Math.PI / 180, r: 2.5, n: 0, tgt: null, pt: new THREE.Vector3() };
+try { if (localStorage.getItem('jax.dsa') === '0') DSA.on = false; const v = parseFloat(localStorage.getItem('jax.dsak')); if (DSA.ks.includes(v)) DSA.k = v; } catch (e) {}
+function dsPick(from, down, speed) { /* world: from (the muzzle), down (unit): the led aim point or null */
+  let best = null, bs = Infinity;
+  for (const C of aimCands()) { const p = C.pt(), rel = _v.subVectors(p, from), along = rel.dot(down); if (along < 1) continue;
+    const lat = rel.addScaledVector(down, -along).length(), ang = Math.atan2(lat, along); if (ang > DSA.cone && lat > DSA.r) continue;
+    const sc = C.tier * 1e3 + ang; if (sc >= bs || !losClearR(from, p, C.r)) continue;
+    const v = C.ref && C.ref.vel && C.ref.vel.isVector3 ? C.ref.vel : null, t = p.distanceTo(from) / (speed || 70);
+    bs = sc; best = v ? p.addScaledVector(v, t) : p; }
+  return best; }
+function dsAssist(muzzle, dir, GN) { DSA.n++; if (!DSA.on) return dir; const from = muzzle, down = gravDir(new THREE.Vector3(0, -1, 0)).normalize();
+  const p = dsPick(from, down, GN && GN.speed); DSA.tgt = p; if (!p) return dir; const to = p.clone().sub(from).normalize();
+  return dir.clone().lerp(to, DSA.k).normalize(); }
 // the DOWN SHOT's target: straight down her up axis (the shot's own line, 10 fire: gravDir(0, -1, 0)) to the first solid thing or enemy under her.
 // There is no lock on the down shot: it is the point it will hit.
 const _xhd = new THREE.Vector3(), _xhu = new THREE.Vector3();
 function xhDown(P) { const up = gravUp(P.pos, _xhu), from = _xhd.copy(P.pos).addScaledVector(up, .9); let t = rayHitD(from, up.clone().negate(), 80);
   for (const G of golems) { if (!G.alive) continue; const c = G.c || G.pos, o = _v.subVectors(c, from), along = -o.dot(up), lat = o.addScaledVector(up, along).length();
     if (along > 0 && lat < (G.r || .6) && along < t) t = Math.max(.3, along - (G.c ? .5 : (G.h || 1.6))); /* its top (a golem's pos is its feet; a centipede segment's is its centre) */ }
-  return from.clone().addScaledVector(up, -(isFinite(t) ? t : 30)); }
+  const pt = from.clone().addScaledVector(up, -(isFinite(t) ? t : 30));
+  if (DSA.on) { const q = dsPick(from, up.clone().negate(), 70); if (q) pt.lerp(q, DSA.k * .6); } /* (build 7XX) the reticle drifts toward the down-shot assist's pick */
+  return pt; }
 // (build 677, his: "if you press and hold the grenade button while you're in the air, the camera goes up and your little crosshair goes down [like the
 // down shot], and then you release ... TAPPING = a quick drop, press-and-hold = you aim below") THE AIR GRENADE, airborne on the flat world only
 // (the ground, the cube: as before). TAP = the quick drop (06 gbDrop, unchanged). HOLD (AIRNADE.hold s, or a drag on the touch button) = the DROP AIM:
@@ -1184,10 +1204,12 @@ function xsDraw(dt, k) { if (!XS.els) { const box = document.createElement('div'
 setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
   mk(() => 'AIM SNAP: ' + (XS.on ? 'ON' : 'OFF'), () => { XS.on = !XS.on; try { localStorage.setItem('jax.aimsnap', XS.on ? 'ON' : 'OFF'); } catch (e) {} });
   mk(() => 'AIM SNAP STRENGTH: ' + XS.str, () => { XS.str = { LOW: 'MED', MED: 'HIGH', HIGH: 'LOW' }[XS.str]; try { localStorage.setItem('jax.aimsnapk', XS.str); } catch (e) {} });
+  mk(() => 'DOWN-SHOT ASSIST: ' + (DSA.on ? 'ON' : 'OFF'), () => { DSA.on = !DSA.on; try { localStorage.setItem('jax.dsa', DSA.on ? '1' : '0'); } catch (e) {} });
+  mk(() => 'DOWN ASSIST ' + Math.round(DSA.k * 100) + '%', () => { DSA.k = DSA.ks[(DSA.ks.indexOf(DSA.k) + 1) % DSA.ks.length]; try { localStorage.setItem('jax.dsak', String(DSA.k)); } catch (e) {} });
   mk(() => 'AIM TARGETS: ' + (AIMT.mode === 'ALL' ? 'ALL' : 'ENEMIES ONLY'), () => { AIMT.mode = AIMT.mode === 'ALL' ? 'ENEMIES' : 'ALL'; try { localStorage.setItem('jax.aimtgt', AIMT.mode); } catch (e) {} });
   mk(() => 'AIR BOMB HOVER: ' + (AIRNADE.hov ? 'ON' : 'OFF'), () => { AIRNADE.hov = !AIRNADE.hov; try { localStorage.setItem('jax.airbombhov', AIRNADE.hov ? '1' : '0'); } catch (e) {} });
   mk(() => 'AIR GRENADE: ' + AIRNADE.mode, () => { AIRNADE.mode = AIRNADE.mode === 'DROP' ? 'THROW' : 'DROP'; try { localStorage.setItem('jax.airnade', AIRNADE.mode); } catch (e) {} });
-  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; } }, 0);
+  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; window.JAX.DSA = DSA; } }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,
