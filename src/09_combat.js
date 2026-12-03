@@ -938,7 +938,7 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 // go into the ground"): a candidate counts only with a clear LINE OF SIGHT from the muzzle (no block, set piece or the cube's BODY between), not more than
 // ASSIST.below rad under her (local) horizon, and only when the level shot itself does not meet something solid first (a breakable block / box in front
 // of her wins: no assist then). All tests in the WORLD (wSolid), the candidates mapped from her frame with gfW.
-const ASSIST = { below: .3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
+const ASSIST = { below: .3, belowAir: 1.3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
 function wSolid(p) { const l = GF.local; GF.local = false; try {
   if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
   else if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
@@ -975,7 +975,12 @@ function aimPri(from, dir, loc) {
   /* (build 6xx, his: "her auto aim is not shooting enemies that are in the air") the 'nearer than where the level shot stops' rule (a block right in front of
      her wins) only holds near her level line: a drone ABOVE a building the level shot meets is judged by its own line of sight (the cast through blocks and
      the cube bodies), so she can shoot up; one below her horizon still never counts (the far side of a cube) */
-  const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || climb > ASSIST.over) && climb > -ASSIST.below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
+  /* (build 6XX, his: "when I jump or jetpack up and fly at guys in front of me but a little BELOW me ... the vertical aim assist isn't targeting things below
+     you") IN THE AIR a target may sit ASSIST.belowAir under her line (was the ground's .3: anything steeper than ~17 deg was dropped), and a target
+     clearly BELOW (or above) is judged by its own line of sight, not by where the LEVEL shot stops (high up, the level line meets a building the
+     down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
+  const below = player.grounded ? ASSIST.below : ASSIST.belowAir;
+  const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < .5 || d > PISTOL.assistR) return null;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); cone.off = off; cone.d = d; return off < PISTOL.assist * k ? d + off * 8 : null; };
   let best = null, bd = Infinity, ty = 0, b1off = 9, b1d = 0;
@@ -1012,8 +1017,12 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   xhair.style.visibility = 'hidden';
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp)) XH.last = now;
-  const want = !gun || XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
+  const ds = gun && !P.grounded && (input.downShot || P.downT > 0); /* (build 6XX) the DOWN-SHOT crosshair */
+  const want = !gun ? 0 : ds ? 1 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
+  if (ds) { xsDraw(dt, 0); const v = xhDown(P).project(camera); /* (build 6XX, his: "when you're shooting down, the crosshair should come out so you know where you're targeting") */
+    if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.opacity = '0'; return; }
+    el.style.opacity = (XH.k * .95).toFixed(2); el.style.transform = `translate(${(v.x + 1) / 2 * innerWidth - 11}px, ${(1 - v.y) / 2 * innerHeight - 11}px) scale(1.15)`; return; }
   xsDraw(dt, TPS.on ? XH.k : 0); if (TPS.on) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
   let x = innerWidth / 2, y = innerHeight / 2;
   { if (XH.n++ % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
@@ -1022,6 +1031,13 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
     const v = XH.pt.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { el.style.opacity = '0'; return; }
     x = (v.x + 1) / 2 * innerWidth; y = (1 - v.y) / 2 * innerHeight; }
   el.style.opacity = (XH.k * .9).toFixed(2); el.style.transform = `translate(${x - 11}px, ${y - 11}px) scale(${ADS.k > .5 ? .7 : XH.tgt && !TPS.on ? .85 : 1})`; }
+// the DOWN SHOT's target: straight down her up axis (the shot's own line, 10 fire: gravDir(0, -1, 0)) to the first solid thing or enemy under her.
+// There is no lock on the down shot: it is the point it will hit.
+const _xhd = new THREE.Vector3(), _xhu = new THREE.Vector3();
+function xhDown(P) { const up = gravUp(P.pos, _xhu), from = _xhd.copy(P.pos).addScaledVector(up, .9); let t = rayHitD(from, up.clone().negate(), 80);
+  for (const G of golems) { if (!G.alive) continue; const c = G.c || G.pos, o = _v.subVectors(c, from), along = -o.dot(up), lat = o.addScaledVector(up, along).length();
+    if (along > 0 && lat < (G.r || .6) && along < t) t = Math.max(.3, along - (G.c ? .5 : (G.h || 1.6))); /* its top (a golem's pos is its feet; a centipede segment's is its centre) */ }
+  return from.clone().addScaledVector(up, -(isFinite(t) ? t : 30)); }
 setTimeout(() => { const el = XH.el = document.createElement('div'); el.id = 'xh2';
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><g stroke-linecap='round'><path d='M11 2v5M11 15v5M2 11h5M15 11h5' stroke='#061018' stroke-opacity='.75' stroke-width='3.4'/><path d='M11 2v5M11 15v5M2 11h5M15 11h5' stroke='#5ff3ff' stroke-width='1.4'/></g><circle cx='11' cy='11' r='1.1' fill='#5ff3ff' stroke='#061018' stroke-opacity='.6' stroke-width='.8'/></svg>`;
   Object.assign(el.style, { position: 'fixed', left: '0', top: '0', width: '22px', height: '22px', pointerEvents: 'none', zIndex: 4, opacity: '0', backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, willChange: 'transform, opacity' });
