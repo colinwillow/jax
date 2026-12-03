@@ -243,20 +243,26 @@ function invAdd(id, at) { if (!POWERUPS[id]) return; INV.n[id] = (INV.n[id] || 0
   const land = () => { pwrSlam(b); invDraw(); };
   if (at && b) { _vbV.copy(at).project(camera); const r = b.getBoundingClientRect(); if (_vbV.z < 1) { const x = (_vbV.x + 1) / 2 * innerWidth, y = (1 - _vbV.y) / 2 * innerHeight, f = document.createElement('div');
       f.textContent = POWERUPS[id].glyph; f.style.cssText = 'position:fixed;left:0;top:0;z-index:30;pointer-events:none;font:900 22px/1 system-ui,sans-serif;color:' + POWERUPS[id].col + ';transition:transform .42s cubic-bezier(.45,0,.85,.6),opacity .42s;transform:translate(' + (x - 10) + 'px,' + (y - 11) + 'px) scale(1.5)';
-      document.body.appendChild(f); void f.offsetWidth; f.style.transform = 'translate(' + (r.left + 10) + 'px,' + (r.top + 9) + 'px) scale(.9)'; f.style.opacity = .7;
-      setTimeout(() => { f.remove(); land(); }, 420); return; } }
+      f.style.transition = 'none'; document.body.appendChild(f); /* (792, his: "a little bit more of an ARC"): up and over on a curve, easing into the slot */
+      const x1 = r.left + 10, y1 = r.top + 9, cx = (x + x1) / 2, cy = Math.min(y, y1) - Math.max(90, Math.abs(x - x1) * .45), K = [];
+      for (let q = 0; q <= 12; q++) { const t = q / 12, a = (1 - t) * (1 - t), b2 = 2 * t * (1 - t), c2 = t * t; K.push({ transform: 'translate(' + (a * (x - 10) + b2 * cx + c2 * x1).toFixed(1) + 'px,' + (a * (y - 11) + b2 * cy + c2 * y1).toFixed(1) + 'px) scale(' + (1.5 - .6 * t).toFixed(2) + ')', opacity: 1 - .3 * t }); }
+      f.animate(K, { duration: 560, easing: 'cubic-bezier(.3,.1,.5,1)' }).onfinish = () => { f.remove(); land(); }; return; } }
   if (b) land(); }
-function invUse(id, b) { if (!(INV.n[id] > 0) || selecting) return; INV.n[id]--; const U = POWERUPS[id], r = b.getBoundingClientRect(); b._hold = .9; invDraw(); hudPulseSafe('powerup');
-  pwrLook(b, true); b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)', offset: .5 }, { transform: 'scale(1)' }], { duration: 170 }); /* (786) it pops back into COLOUR before it jumps off */
-  /* the CARD: a copy of the icon flips off the screen */
-  const card = b.cloneNode(true); for (const el of card.querySelectorAll('.w, .t, .n')) el.remove(); { const c = card.querySelector('.c'); if (c) c.style.opacity = 1; } card.style.position = 'fixed'; card.style.left = r.left + 'px'; card.style.top = r.top + 'px'; card.style.zIndex = 31; card.style.pointerEvents = 'none'; document.body.appendChild(card);
-  card.animate([{ transform: 'perspective(300px) rotateY(0deg) scale(1)', opacity: 1 }, { transform: 'perspective(300px) rotateY(90deg) scale(1.25)', opacity: .2 }], { duration: 200, easing: 'ease-in' }).onfinish = () => card.remove();
-  sfxSet('ui', .55, 1.15, 1.25);
-  /* the CANISTER: materializes at that screen point, ~1.1 m in front of the camera, and arcs into her chest */
-  setTimeout(() => { const x = (r.left + r.width / 2) / innerWidth * 2 - 1, y = -((r.top + r.height / 2) / innerHeight * 2 - 1), d = new THREE.Vector3(x, y, .5).unproject(camera).sub(camera.position).normalize();
-    const g = new THREE.Group(), m = powerupModel(id); g.add(m); g.position.copy(camera.position).addScaledVector(d, 1.1); g.scale.setScalar(.75); scene.add(g);
-    ringFx(g.position, { kind: 'impact', r: .1, tint: [new THREE.Color(U.c).r * 1.6 + .3, new THREE.Color(U.c).g * 1.6 + .3, new THREE.Color(U.c).b * 1.6 + .3] });
-    pickFly(g, pfSock.chest, () => { U.apply(); CHG.c.set(U.c); CHG.t = 1; lootToast(U.name + '!', U.c); if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); haptic(20); }, { T: .55, h: .5, flips: 1, col: U.c, shrink: .7 }); }, 160); }
+function invUse(id, b) { if (!(INV.n[id] > 0) || selecting || b._busy) return; INV.n[id]--; const U = POWERUPS[id]; b._hold = 1.4; b._busy = true; invDraw(); hudPulseSafe('powerup');
+  /* (792, his: "you click the glass button, it turns into the power-up, does a little RING CHARGE thing, then literally LIFTS OFF from that position on the
+     screen, does an ARC, and hits your character"): pop to COLOUR -> a ring CHARGES round the icon (INV.charge s) -> the icon itself LEAVES: a canister appears
+     exactly where it was (unprojected from its pixel at a near depth, sized to it) and arcs through the air into her chest. No card. */
+  pwrLook(b, true); b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)', offset: .5 }, { transform: 'scale(1)' }], { duration: 170 }); sfxSet('ui', .55, 1.15, 1.25);
+  b._t.style.display = ''; b._tc.animate([{ strokeDashoffset: 138.2 }, { strokeDashoffset: 0 }], { duration: INV.charge * 1000, easing: 'ease-in', fill: 'forwards' }); sfxSet('powerup', .25, 1.6, 1.8);
+  setTimeout(() => { const r = b.getBoundingClientRect(); b._busy = false; b._t.style.display = 'none'; b._tc.getAnimations().forEach(a => a.cancel());
+    b.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.4)', opacity: 0, offset: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520 }); /* the icon leaves (and refills, if more remain) */
+    const D = .55, x = (r.left + r.width / 2) / innerWidth * 2 - 1, y = -((r.top + r.height / 2) / innerHeight * 2 - 1), dir = new THREE.Vector3(x, y, .5).unproject(camera).sub(camera.position).normalize();
+    const g = new THREE.Group(), m = powerupModel(id); g.add(m); g.position.copy(camera.position).addScaledVector(dir, D);
+    const px = 2 * D * Math.tan(camera.fov * Math.PI / 360) / innerHeight; g.scale.setScalar(Math.max(.05, r.width * px / .36)); /* the canister ~ the icon's size on screen */
+    g.quaternion.copy(camera.quaternion); scene.add(g); ringFx(g.position, { kind: 'impact', r: r.width * px * .9, tint: [new THREE.Color(U.c).r * 1.6 + .3, new THREE.Color(U.c).g * 1.6 + .3, new THREE.Color(U.c).b * 1.6 + .3] });
+    const F = pickFly(g, pfSock.chest, () => { U.apply(); CHG.c.set(U.c); CHG.t = 1; lootToast(U.name + '!', U.c); if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); haptic(20); },
+      { T: .75, h: .9, flips: 1, col: U.c, shrink: 1 }); F.s1 = .75; /* it grows from icon size to a real canister as it flies (the arc is up and over: pfArc) */ }, INV.charge * 1000); }
+INV.charge = .3;
 // THE CHARGE SHELL: her own skinned meshes again, a little proud, a fresnel rim in the power's colour (+ a quick bright charge-up when it lands)
 const CHG = { list: [], root: null, k: 0, t: 0, c: new THREE.Color(1, .5, .2) };
 CHG.mat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, uniforms: { uC: { value: CHG.c }, uK: { value: 0 }, uT: { value: 0 } },
@@ -638,6 +644,7 @@ function pickFly(obj, sock, done, o = {}) {
 const pfEase = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 function pickFlyTick(dt) {
   for (let i = PFL.list.length - 1; i >= 0; i--) { const F = PFL.list[i], o = F.obj; F.t += dt; const u = Math.min(1, F.t / F.T);
+    if (F.seek) { if (jflyStep(F, dt)) { PFL.list.splice(i, 1); scene.remove(o); pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } continue; } /* (792) the jetpack flies itself in */
     F.sock(_pfA);
     { const s = 1 - Math.pow(1 - u, 1.7); /* (build 420) the arc, easing into the socket */ pfArc(o.position, F.p0, _pfA, s, F.h);
       const e = Math.max(0, (u - .5) / .5); o.scale.setScalar(F.s0 + (F.s1 - F.s0) * e * e); }
@@ -654,7 +661,31 @@ function pickSplash(p, col = 0x40e8ff) { const c = new THREE.Color(col), cs = [c
   sfxSet('clang', .32, 1.5, 1.7); sfxSet('ping', .3, 1.7, 1.9); shake = Math.max(shake, .12); haptic(22); }
 function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel on arrival)
   if (!PFL.on) return false; const m = skClone(J.m); m.position.copy(J.m.position); m.rotation.copy(J.m.rotation); m.scale.copy(J.m.scale); m.visible = true; scene.add(m);
-  pickFly(m, pfSock.back, () => { JET.fuel = JET.max; sfxPickup(); }, { shrink: .6 }); return true; }
+  const F = pickFly(m, pfSock.back, () => { JET.fuel = JET.max; sfxPickup(); sfxSet('clang', .3, .7, .8); shake = Math.max(shake, .1); }, { shrink: .6 }); /* (792) + a settle thunk */
+  F.seek = true; F.v = new THREE.Vector3(0, 0, 0); F.T = 9; return true; }
+// (792, his: "it goes kinda high and then spins really fast and slams into you; I want it more GRACEFUL ... like a smart agent: a BOIDS seek behaviour; it flies up,
+// flies over, then attaches ... like rockets that land themselves"): the jetpack's pickup is a STEERING flight -- velocity + a capped acceleration toward a
+// moving goal (her back socket, re-read every frame): LIFT (straight up, thrusters lit) -> OVER (seek a point JFLY.arc m above-behind her) -> ARRIVE (seek the
+// socket itself, its speed scaled down inside JFLY.slow m) -> LAND (the last ~.3 s it turns to her heading and settles on; a thunk). One slow roll, no flips.
+// Exhaust: shaped sparks down its thrust line. Perf: JET FLY SPEED / ACCEL / ARC.
+const JFLY = { vMax: 10, aMax: 34, arc: 1.4, lift: .28, slow: 1.6, tMax: 1.9 };
+try { for (const k of ['vMax', 'aMax', 'arc']) { const v = +localStorage.getItem('jax.jfly.' + k); if (v > 0) JFLY[k] = v; } } catch (e) {}
+const _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
+function jflyStep(F, dt) { const o = F.obj, P = player, up = gravDir(_pfB.set(0, 1, 0)).clone(), back = gravDir(_jfD2.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))).clone();
+  F.sock(_pfA); const d = o.position.distanceTo(_pfA);
+  if (F.t < JFLY.lift) _jfG.copy(o.position).addScaledVector(up, 3); /* LIFT: straight up */
+  else if (d > JFLY.slow * 1.1 && !F.arrive) _jfG.copy(_pfA).addScaledVector(up, JFLY.arc).addScaledVector(back, .8); /* OVER: above + behind her */
+  else { F.arrive = true; _jfG.copy(_pfA); }
+  const want = _jfG.clone().sub(o.position), dl = want.length(); want.normalize().multiplyScalar(F.arrive ? JFLY.vMax * Math.min(1, dl / JFLY.slow) : JFLY.vMax);
+  const acc = want.sub(F.v), al = acc.length(), amax = JFLY.aMax * (F.arrive ? 1.6 : 1); if (al > amax * dt) acc.multiplyScalar(amax * dt / al); F.v.add(acc); o.position.addScaledVector(F.v, dt);
+  /* orientation: nose along its velocity (tilted, like a craft), one slow roll over the flight; the last ~.9 m it turns to her heading for the landing */
+  const u = Math.min(1, F.t / 1.2), roll = 6.283 * (u * u * (3 - 2 * u));
+  if (F.v.lengthSq() > .05) { _jfE.set(clamp(-F.v.dot(up) * .08, -.6, .6), Math.atan2(F.v.x, F.v.z), roll); _jfQ.setFromEuler(_jfE); } else _jfQ.copy(o.quaternion);
+  const land = F.arrive ? clamp(1 - d / .9, 0, 1) : 0; _jfQ2.setFromEuler(_jfE.set(0, P.yaw, 0)); o.quaternion.copy(_jfQ).slerp(_jfQ2, land);
+  const e = clamp(1 - d / 3, 0, 1); o.scale.setScalar(F.s0 + (F.s1 - F.s0) * e * e);
+  /* exhaust: shaped sparks out of its thrust line (its local down) */
+  if (Math.random() < .8) { const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion); spark(o.position.clone().addScaledVector(dn, .25), dn.multiplyScalar(rand(3, 6)).addScaledVector(F.v, .3), rand(.12, .22), rand(.08, .14), 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
+  return d < .06 || F.t > JFLY.tMax; }
 function pickFlyDrop(D) { // a loot gun -> her hand, a power token -> her chest; lootTake applies it on arrival
   D.m.userData.body.rotation.set(0, 0, 0);
   pickFly(D.m, D.type === 'weapon' ? pfSock.hand : pfSock.chest, () => lootTake(D), D.type === 'weapon' ? { col: 0x40e8ff } : { T: PFL.Tsmall, h: 1.2, flips: 1, col: PWD[D.sub].c, shrink: .5 }); }
@@ -972,6 +1003,11 @@ setTimeout(() => {
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 6; r.step = .5; r.value = INV.dropK; r.style.width = '90px'; const lt = () => t.textContent = 'POWER DROPS x' + INV.dropK; lt();
     for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     r.addEventListener('input', () => { INV.dropK = +r.value; lt(); try { localStorage.setItem('jax.pwdrops', r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
+  for (const [lab, key, lo, hi, st] of [['JET FLY SPEED', 'vMax', 3, 16, .5], ['JET FLY ACCEL', 'aMax', 8, 60, 1], ['JET FLY ARC', 'arc', 0, 3.5, .1]]) if (row) { /* (792) the jetpack's self-landing flight */
+    const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
+    const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = st; r.value = JFLY[key]; r.style.width = '90px'; const lt = () => t.textContent = lab + ' ' + JFLY[key]; lt();
+    for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    r.addEventListener('input', () => { JFLY[key] = +r.value; lt(); try { localStorage.setItem('jax.jfly.' + key, r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
   for (const [lab, key, ls, lo, hi, st] of [['MG FLASH SIZE', 'flashK', 'jax.mgflash', .5, 2.5, .1], ['MG RATE', 'rateK', 'jax.mgrate', .5, 1.6, .05]]) if (row) { /* (mg) the two sliders */
     const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = st; r.value = MG[key]; r.style.width = '90px';
@@ -995,5 +1031,5 @@ setTimeout(() => {
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
+  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
