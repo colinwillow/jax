@@ -17,7 +17,7 @@ function selGo() { // into the world (PLAY STORY, and every online path once it 
   selecting = false; setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
-  setTimeout(() => { try { newObjPatch(scene); warmAll(); } catch (e) { console.warn('play warm', e); } }, 60); /* (frame-rate pass) the enemies / pickups that spawned behind the select screen compile now, in the step-in, not on their first frame in play (10 warmAll) */
+  playLoad(); /* (his: 'maybe we need a second loading screen') the PLAY LOADER covers the screen while every program play needs compiles (10) */ /* (frame-rate pass) the enemies / pickups that spawned behind the select screen compile now, in the step-in, not on their first frame in play (10 warmAll) */
   cubeZoneEnter(); voxEnter(); /* (build 248) ?sb=voxel (02b) */ // (build 229) ?zone=cube: onto the cube planet instead, the gravity field turned CUBE (05e)
 }
 document.body.classList.add('selecting');

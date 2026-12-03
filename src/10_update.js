@@ -603,6 +603,34 @@ function warmAll() {
   debMesh.count = dc; rainMesh.count = rc; scene.remove(tmp);
   console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
 }
+/* THE PLAY LOADER (his, 696: "after START it took very long, showed the first frame, then froze ~1 minute with the phone heating, then ran with
+   stutter... maybe we need a second loading screen"): START now raises the loading screen again (the same #load art + bar, rebuilt -- its CSS stays
+   in the page) and, behind it, compiles every program play will need: everything shown + un-culled (as warmAll), then renderer.compileAsync on the
+   play scene and the stage (KHR_parallel_shader_compile where the GPU has it: the compiles run off the main thread), then warmAll's real renders
+   (post chain, shadow-depth programs, the debris / rain / rocket / grenade pools), then ~1.2 s of play under the cover (enemies + pickups that spawn
+   at the start compile there) and one more patch + warm pass. Then it fades. PLOAD logs the program count at the fade and 20 s later. */
+const PLOAD = { on: false };
+function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
+  const el = document.createElement('div'); el.id = 'load'; el.innerHTML = '<div id="lbuild">BUILD ' + BUILD + '</div><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg">ENTERING THE CITY</div></div>';
+  document.body.appendChild(el); const fill = el.querySelector('#lfill'); let p = 0, want = .15; const setP = v => { want = Math.max(want, v); };
+  const iv = setInterval(() => { p += (Math.min(want, .97) - p) * .15; fill.style.width = (p * 58.2).toFixed(2) + '%'; }, 50);
+  const t0 = performance.now(), p0 = renderer.info.programs.length, frame = () => new Promise(r => requestAnimationFrame(() => r())), wait = ms => new Promise(r => setTimeout(r, ms));
+  (async () => {
+    try { await frame(); await frame(); newObjPatch(scene); setP(.25);
+      const shown = [], culled = [];
+      giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
+      for (const root of [scene, stage]) root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+      setP(.35);
+      try { if (renderer.compileAsync) { await renderer.compileAsync(scene, camera); setP(.6); await renderer.compileAsync(stage, camera); } } catch (e) { console.warn('[pload] compileAsync', e); }
+      for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false;
+      setP(.7); await frame(); warmAll(); setP(.8);
+      await wait(1200); newObjPatch(scene); warmAll(); setP(.95); await frame(); await frame();
+    } catch (e) { console.warn('[pload]', e); }
+    setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
+    const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
+    setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
+    el.classList.add('out'); setTimeout(() => { el.remove(); PLOAD.on = false; }, 500);
+  })(); }
 setTimeout(() => spawnRobot(...ROBOT.spawn), 1500); // (build 104) the robot
 setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200);
 setTimeout(warmPickups, 1200); // (build 141) compile the pickups' shaders at boot, not mid-fight
