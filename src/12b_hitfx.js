@@ -95,7 +95,7 @@ for (let i = 0; i < 3; i++) { const a = document.createElement('div'); a.style.c
   pfbLayer.appendChild(a); PFB.arcs.push({ el: a, t: 0, ang: 0 }); }
 const pfbCard = document.createElement('div'); pfbCard.style.cssText = 'position:fixed;left:50%;top:42%;z-index:40;pointer-events:none;font:900 min(17vw,92px)/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;opacity:0;white-space:nowrap;will-change:transform,opacity';
 document.body.appendChild(pfbCard);
-function pfbCardShow(txt, col, glow) { pfbCard.textContent = txt; pfbCard.style.color = col; pfbCard.style.textShadow = `0 0 18px ${glow}, 0 0 4px #000, 0 3px 0 rgba(0,0,0,.6)`; PFB.cardT = 0; }
+function pfbCardShow(txt, col, glow) { const img = typeof bannerImg === 'function' ? bannerImg(txt.replace(/[^A-Za-z]/g, '')) : null; /* (760) its WORD as an image when images/ui/banner_<ko|ready|go>.webp exists */ if (img) pfbCard.innerHTML = `<img src="${img}" alt="${txt}" style="height:min(17vw,92px);width:auto;display:block">`; else pfbCard.textContent = txt; pfbCard.style.color = col; pfbCard.style.textShadow = `0 0 18px ${glow}, 0 0 4px #000, 0 3px 0 rgba(0,0,0,.6)`; PFB.cardT = 0; }
 function pfbHurt(P, dmg) { const now = performance.now();
   sfxHurt(Math.max(1, dmg)); /* her grunt: the sound session's hurt set (06, build 449; it throttles itself) */
   PFB.vig = Math.min(.9, .6 + dmg * .1); shake = Math.max(shake, .1 + Math.min(.15, dmg * .04));

@@ -403,11 +403,28 @@ function crystalTick(S, dt) { const g = S.gem, c = S.c, P = player; S.gemT += dt
 function crystalTake(S) { S.takeT0 = performance.now(); S.M.taken = true; HST.t = Math.max(HST.t, .9); haptic(50); hiveJingle(); shake = Math.max(shake, .2);
   S.gem.getWorldPosition(_hv); for (let q = 0; q < 6; q++) spark(_hv, new THREE.Vector3(0, 0, 0), .5, 2 + q * .5, q % 4, [1, 2.4, 2.6], { spin: 0 }); }
 function hiveJingle() { if (!AC) return; sfxSet('jingle', .75, .98, 1.02); sfxSet('powerup', .6, 1.25, 1.3); } /* (build 331) a recorded fanfare (was a synth arpeggio + chord) */
+/* THE BANNERS (his, 760: "these words that come on screen, I think they're a little big... maybe make custom images for each of them... one that says
+   DESTROYED, and whatever ones we need"): the centre announcements are one short WORD (bold) with a small line above it ("WALKER BASE" / DESTROYED) and
+   the small subtitle under, high on the screen, at BANNER.k of the base size (default .55; perf slider BANNER SIZE %, jax.bannerk). Each WORD can be an
+   IMAGE: images/ui/banner_<word>.webp (transparent background), used when it exists, the text otherwise. BANNER.words lists every word the game shows. */
+const BANNER = { k: (() => { try { const v = parseFloat(localStorage.getItem('jax.bannerk')); return v >= .3 && v <= 1.5 ? v : .55; } catch (e) { return .55; } })(), img: {},
+  words: ['DESTROYED', 'DOWN', 'DIRECT HIT', 'CRYSTAL', 'TREASURE', 'KO', 'READY', 'GO'],
+  msg: { 'WALKER BASE DESTROYED': ['WALKER BASE', 'DESTROYED'], 'FLYER BASE DOWN': ['FLYER BASE', 'DOWN'], 'POWER CRYSTAL': ['POWER', 'CRYSTAL'], 'DIRECT HIT': ['', 'DIRECT HIT'], 'TREASURE': ['', 'TREASURE'] } };
+const bannerSlug = w => String(w).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+function bannerImg(word) { const s = bannerSlug(word); if (!s) return null; if (BANNER.img[s] === undefined) { BANNER.img[s] = null; const im = new Image(); im.onload = () => { BANNER.img[s] = im.src; }; im.onerror = () => { BANNER.img[s] = false; }; im.src = './images/ui/banner_' + s + '.webp?v=' + BUILD; } return BANNER.img[s] || null; }
+setTimeout(() => { for (const w of BANNER.words) bannerImg(w); }, 0);
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const box = document.createElement('label'); Object.assign(box.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif' });
+  const t = document.createElement('span'), i = document.createElement('input'); i.type = 'range'; i.min = 30; i.max = 150; i.step = 5; i.value = Math.round(BANNER.k * 100); const lbl = () => t.textContent = 'BANNER SIZE ' + i.value + '%'; lbl();
+  i.addEventListener('input', () => { BANNER.k = i.value / 100; lbl(); try { localStorage.setItem('jax.bannerk', BANNER.k); } catch (e) {} hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); });
+  box.append(t, i); row.appendChild(box); }, 0);
 function hiveToast(a, b) { let el = HIVE.toastEl; if (!el) { el = HIVE.toastEl = document.createElement('div');
-    el.style.cssText = 'position:fixed;left:50%;top:28%;transform:translate(-50%,-50%) scale(.9);z-index:21;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s;font:900 26px/1.15 system-ui,sans-serif;letter-spacing:.16em;color:#9ffcf0;text-shadow:0 0 10px #20e0c8,0 2px 3px #000';
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 15%);transform:translate(-50%,0) scale(.9);z-index:21;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s;color:#9ffcf0;white-space:nowrap';
     document.body.appendChild(el); }
-  el.innerHTML = a + '<div style="font-size:13px;letter-spacing:.3em;color:#ff9ad8;text-shadow:0 0 8px #ff2aa8,0 1px 2px #000;margin-top:6px">' + b + '</div>';
-  el.style.opacity = 1; el.style.transform = 'translate(-50%,-50%) scale(1)'; clearTimeout(HIVE.toastT); HIVE.toastT = setTimeout(() => { el.style.opacity = 0; el.style.transform = 'translate(-50%,-50%) scale(.9)'; }, 2600); }
+  const [pre, word] = BANNER.msg[a] || ['', a], k = BANNER.k, img = bannerImg(word), sh = 'text-shadow:0 0 10px #20e0d0,0 0 22px #1a8aff,0 2px 3px #000';
+  el.innerHTML = (pre ? `<div style="font:900 ${Math.max(9, Math.round(20 * k))}px/1.1 system-ui,sans-serif;letter-spacing:.22em;opacity:.9;${sh}">${pre}</div>` : '')
+    + (img ? `<img src="${img}" alt="${word}" style="display:block;margin:2px auto 0;height:${Math.round(64 * k)}px;width:auto">` : `<div style="font:900 ${Math.round(48 * k)}px/1.05 system-ui,sans-serif;letter-spacing:.12em;${sh}">${word}</div>`)
+    + (b ? `<div style="font:800 ${Math.max(9, Math.round(22 * k))}px/1.2 system-ui,sans-serif;letter-spacing:.3em;color:#ff9ad8;text-shadow:0 0 8px #ff2aa8,0 1px 2px #000;margin-top:${Math.round(6 * k)}px">${b}</div>` : '');
+  el.style.opacity = 1; el.style.transform = 'translate(-50%,0) scale(1)'; clearTimeout(HIVE.toastT); HIVE.toastT = setTimeout(() => { el.style.opacity = 0; el.style.transform = 'translate(-50%,0) scale(.9)'; }, 2600); }
 // ---- (build 328) HIVES ON THE CUBE (his: "you can't stop them because you can't kill them -- you kill them and they're still there. I thought we were
 // gonna have bases and you destroy the bases"): the cube's wasps come ONLY from its hives (the world's wasp swarms are not spawned in the cube zone).
 // Two hives, each on its own face (the top, where she lands, and a side), on a clear patch of the face (no blocks in its footprint, away from her
