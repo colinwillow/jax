@@ -695,7 +695,7 @@ function updateRobots(dt) {
     R.animT += dt; R.clipT = (R.clipT || 0) + dt; if (!ROBOT.stepped || R.animT >= 1 / ROBOT.fps) { R.mx.update(R.animT); R.animT = 0; } // (build 120: smooth by default; MENU > ROBOT MOTION: STEPPED = the stop-motion)
     // FOOTFALLS: a foot that lifts and comes down = a stomp: the body DROPS and springs back (recoil + rebound), a thud, the camera feels it near
     R.feet.forEach((f, i) => { if (!f) return; const y = f.getWorldPosition(_t).y - rp.y; if (y > .55) R.fst[i] = 1; else if (y < .32 && R.fst[i]) { R.fst[i] = 0;
-      if (R.cur === 'run' || R.cur === 'jump') { R.bv = -2.4; const near = 1 - clamp(Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) / 30, 0, 1); if (near > 0) { shake = Math.max(shake, .1 * near); sfxSet('land', .45 * near, .4, .55); } robotSfx('step', rp, { who: 'R', vol: 1.4, rate: .85 }); } } });
+      if (R.cur === 'run' || R.cur === 'jump') { R.bv = -2.4; const near = 1 - clamp(Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) / 30, 0, 1); if (near > 0) { shake = Math.max(shake, .1 * near); sfxSet('land', .45 * near, .4, .55); } robotSfx('step', rp, { who: 'R', vol: 1.4, rate: .85 }); try { enemyStep(rp.x, rp.y, rp.z, ESTEP.kind.robot.size); } catch (e) {} /* (build 812) its foot on the surface */ } } });
     R.bv += (-R.by * 140 - R.bv * 11) * dt; R.by += R.bv * dt; R.rs.position.y = R.by;
     if (R.dying) { R.dying += dt; const u = R.dying, dd = ROBOANIM.clips.die.duration;
       if (Math.random() < .5) { const p = R.J.chest.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(rand(-1, 1), rand(-.5, 1), rand(-1, 1))); for (let q = 0; q < 5; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .35), .07, .01, facE(0xffffd0), facE(0xff8020), true, 1, 1, -12); }

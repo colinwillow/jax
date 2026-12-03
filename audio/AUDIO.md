@@ -285,3 +285,6 @@ A surface bed LAYERED UNDER the plasma grind (the grind is unchanged): sl_asphal
 (metal filing: screech / ring), sl_wood (scrapes pitched down + muffled: a rub), sl_grass (cloth + leaves: a swish), sl_dirt (sand), sl_glass (filing up + thin: a squeak),
 sl_water (splash grains: spray). Each a seamless 2 s granular loop (0.25-0.35 s Hann grains from the loud parts, circular overlap-add, +0.1 s wrap padding).
 Surface re-read every 0.2 s (puddles included), 0.15 s crossfade on a change; level / brightness / pitch follow her speed.
+
+## Build 812 — enemy steps by surface (05 enemyStep / enemyStride; AUDIO > ENEMY STEPS + volume)
+No new files: enemies use her surface sets (+ the k_ground thump under the big ones), pitched down by body size (golem 1.0, mech 1.35, spider 0.6, robot 2.6).

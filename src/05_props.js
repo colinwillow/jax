@@ -86,6 +86,7 @@ function updateGolems(dt) {
   const P = player;
   for (const G of [...golems]) {
     if (!G.alive || G.robot || G.kasa || G.wasp || G.flyer || G.centi) continue;
+    try { enemyStride(G, G.spider ? 'spider' : G.mech ? 'mech' : 'golem'); } catch (e) {} /* (build 812) its footsteps, by distance covered */
     if (G.spider) { spiderUpdate(G, dt); continue; } // (the spider walker crawls on any surface: its own AI + movement, 05j)
     G.t += dt;
     if (G.drop > 0) { // falling in from the sky
@@ -499,6 +500,23 @@ function sfxStep(x, y, z, v, land = false) { const s = stepSurf(x, y, z), V = v 
   if (!SURFSND.on) { const o = s === 'metal' ? 'metal' : s === 'wood' ? 'wood' : s === 'grass' || s === 'dirt' ? 'grass' : 'stone'; if (!land) sfxSet('step_' + o, V, .92, 1.08); return s; }
   if (land) { sfxSet('ld_' + s, V * SURFSND.land, .94, 1.06); return s; }
   sfxSet(SURFSND.set[s], V * SURFSND.gain[s], .92, 1.08); return s; }
+// (build 812, his "Let's do it!") ENEMIES USE SURFACES: enemyStep(x, y, z, size) = a surface-aware footstep for a walker (the same surfAt + puddles as hers),
+// HEAVIER + LOWER by body size (rate ~1.05 - .18 x size; a sub thump under the big ones), quieter with distance (squared, silent past ESTEP.far), and CAPPED:
+// at most ESTEP.cap enemy steps sounding at once + one per ESTEP.gap s overall, so a crowd never floods the mix. Golems / mechs / spiders have no foot contact:
+// enemyStride steps them by the DISTANCE they cover (one plant per stride length of their kind); the giant ROBOT steps on its real stomps (04).
+// ESTEP.on = AUDIO > ENEMY STEPS (jax.estep), ESTEP.vol = its slider (jax.estepvol).
+const ESTEP = { on: (() => { try { return localStorage.getItem('jax.estep') !== '0'; } catch (e) { return true; } })(),
+  vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.estepvol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(), far: 30, cap: 4, gap: .045, live: [], t: -9,
+  kind: { golem: { stride: 1.0, size: 1.0 }, mech: { stride: 1.15, size: 1.35 }, spider: { stride: .55, size: .6 }, robot: { size: 2.6 } } };
+function enemyStep(x, y, z, size = 1) { if (typeof AC === 'undefined' || !AC || !ESTEP.on) return false; const P = player, d = Math.hypot(x - P.pos.x, y - P.pos.y, z - P.pos.z);
+  if (!(d < ESTEP.far)) return false; const now = AC.currentTime; if (now - ESTEP.t < ESTEP.gap) return false; for (let i = ESTEP.live.length - 1; i >= 0; i--) if (ESTEP.live[i] < now) ESTEP.live.splice(i, 1);
+  if (ESTEP.live.length >= ESTEP.cap) return false; let k = 1 - d / ESTEP.far; k *= k;
+  const why = SURFSND.why; let s = surfAt(x, y, z); if (SURFSND.why === 'ground' && puddleAt(x, z) > PUDDLE.at) s = 'water'; SURFSND.why = why;   /* (her readout untouched) */
+  const r = clamp(1.05 - .18 * size, .55, 1.05), v = ESTEP.vol * k * (.3 + .28 * size) * (SURFSND.on ? SURFSND.gain[s] : 1), set = SURFSND.on ? SURFSND.set[s] : 'step_' + (s === 'metal' || s === 'wood' || s === 'grass' ? s : 'stone');
+  sfxSet(set, v, r * .95, r * 1.05); if (size >= 1.3) sfxSet('land', Math.min(.5, .1 * size) * k * ESTEP.vol, .55 / Math.sqrt(size), .65 / Math.sqrt(size)); /* the weight under a big one */
+  ESTEP.t = now; ESTEP.live.push(now + .3 + .1 * size); return true; }
+function enemyStride(G, kind) { const K = ESTEP.kind[kind]; if (!K || !G.pos) return; const p = G.pos, o = G._sp || (G._sp = { x: p.x, z: p.z }), d = Math.hypot(p.x - o.x, p.z - o.z); o.x = p.x; o.z = p.z;
+  if (d > 2 || (kind !== 'spider' && G.grounded === false)) return; G._sd = (G._sd || 0) + d; if (G._sd >= K.stride) { G._sd -= K.stride; enemyStep(p.x, p.y, p.z, K.size); } }
 function updateSteps(dt) {
   const P = player, rec = RECS[charId]; if (!rec || !model || selecting) return;
   if (!rec.toes) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)ToeBase$/.test(o.name)) rec.toes.push(o); }); if (rec.toes.length < 2) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.toes.push(o); }); } }

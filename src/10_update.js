@@ -1476,3 +1476,14 @@ setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'SLIDE SURFACE: ' + (SLS.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLS.on = !SLS.on; try { localStorage.setItem('jax.slsurf', SLS.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('AUDIO', b); }
+
+// ENEMY STEPS (perf panel > AUDIO, build 812): ON = golems / mechs / spiders / the giant robot step on what is under them (05 enemyStep: heavier by size, distance
+// falloff, max 4 at once); a volume slider 0-200%. (jax.estep, jax.estepvol)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'ENEMY STEPS: ' + (ESTEP.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ESTEP.on = !ESTEP.on; try { localStorage.setItem('jax.estep', ESTEP.on ? '1' : '0'); } catch (er) {} lbl(); });
+  perfRow('AUDIO', b);
+  const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:6px;align-items:center'; const l = document.createElement('span'), r = document.createElement('input');
+  r.type = 'range'; r.min = '0'; r.max = '2'; r.step = '.05'; r.value = String(ESTEP.vol); r.style.width = '120px'; const lv = () => l.textContent = 'ENEMY STEP VOLUME ' + Math.round(ESTEP.vol * 100) + '%'; lv();
+  r.addEventListener('input', () => { ESTEP.vol = parseFloat(r.value) || 0; try { localStorage.setItem('jax.estepvol', String(ESTEP.vol)); } catch (er) {} lv(); });
+  for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  d.append(l, r); perfRow('AUDIO', d); }
