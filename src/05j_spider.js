@@ -253,4 +253,7 @@ function spiderRollDbg(i, go) { const G = golems.filter(g => g.alive && g.spider
   if (go) { S.ball = { ph: 'roll', t: 0, roll: 99 }; S.curl = 1; S.air = false; return true; }
   const BC = spiderBallC(G); G.m.updateMatrixWorld(true); const w = S.root.localToWorld(BC.c.clone());
   let lo = 1e9; S.root.traverse(o => { if (/tip|claw/.test(o.name) && o.parent.visible !== false) lo = Math.min(lo, o.getWorldPosition(_spBT).y); }); const bw = G.body.getWorldPosition(_spBT).y;
+  if (go === 'dbg') { const inv = new THREE.Matrix4().copy(S.root.matrixWorld).invert(), bb = new THREE.Box3(); G.body.updateMatrixWorld(true); G.body.traverse(o => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
+    const j = []; S.root.traverse(o => { if (/hip|knee|claw|tip/.test(o.name)) { let v = true; for (let p = o; p && p !== S.root; p = p.parent) if (!p.visible) v = false; if (v) j.push(o.name + ':' + o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).toArray().map(a => a.toFixed(2)).join(',')); } });
+    return { c: BC.c.toArray().map(a => +a.toFixed(3)), r: +BC.r.toFixed(3), body: [bb.min.toArray().map(a => +a.toFixed(2)), bb.max.toArray().map(a => +a.toFixed(2))], j, scale: SPIDER.scale }; }
   return { lo: +(lo - S.P.y).toFixed(3), body: +(bw - S.P.y).toFixed(3), h: +(w.y - S.P.y).toFixed(3), spin: +S.spin.toFixed(2), x: +S.P.x.toFixed(2), z: +S.P.z.toFixed(2), rw: +BC.rw.toFixed(3), curl: +S.curl.toFixed(2) }; }
