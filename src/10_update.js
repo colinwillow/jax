@@ -484,7 +484,7 @@ function update(dt) {
   const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k); // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
-  const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && PFRAME.on && !selecting ? 1 - PFRAME.lower * Math.min(1, PFRAME.k) : 1); /* (build 701) PORTRAIT FRAMING: a little lower -> a flatter view, the far street stays up the screen */
+  const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
   camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, hgt, 0));
   TPS.k = damp(TPS.k || 0, TPS.on && !selecting ? 1 : 0, 6, dt);
   if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
@@ -497,7 +497,7 @@ function update(dt) {
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); pFrame(P, portrait, dt); /* (build 701) PORTRAIT FRAMING: the picture slid so she sits higher (below) */
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -1200,19 +1200,34 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!MUSIC.el) { MUSIC.on = true; musicStart(); return; } musicLoad(MUSIC.i + 1); if (MUSIC.on) MUSIC.el.play().catch(() => {}); });
   perfRow('AUDIO', b); }
 
-// PORTRAIT FRAMING (build 701, his: "the guy ... more centered vertically on screen ... the controls are overlapping him. He's so low down there" -- in portrait her
-// feet sat ~85 % down, under the thumbs). Two parts, portrait only (landscape and the over-the-shoulder view untouched):
-//  * the camera sits PFRAME.lower lower (a flatter view: the far street climbs the screen toward her, so lifting her keeps the distance in frame)
-//  * a LENS SHIFT (camera.setViewOffset: a window lower in the same picture, the look direction unchanged) slides the image up until her middle sits at
-//    PFRAME.tgt of the screen height (.57 = 57 % down), x PFRAME.k (the slider; 0 = today, both parts scale with it), eased (rate 3) so she does not ride a fixed pixel.
-// Every on-screen pick (touch aim's setFromCamera, the HUD's project()) uses the same shifted projection, so what is drawn is what is hit.
-const PFRAME = { on: true, k: 1, tgt: .57, lower: .2, s: 0, max: .3, v: new THREE.Vector3() };
-try { if (localStorage.getItem('jax.pframe') === 'OFF') PFRAME.on = false; const k = parseFloat(localStorage.getItem('jax.pframek')); if (k >= 0 && k <= 1.5) PFRAME.k = k; } catch (e) {}
-setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'PORTRAIT FRAMING: ' + (PFRAME.on ? 'ON (she sits higher, the thumbs off her)' : 'OFF'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFRAME.on = !PFRAME.on; try { localStorage.setItem('jax.pframe', PFRAME.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
-  if (typeof perfStep === 'function') perfStep('PORTRAIT FRAMING (her height)', () => PFRAME.k, x => { PFRAME.k = x; try { localStorage.setItem('jax.pframek', x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %'); }, 0);
-function pFrame(P, portrait, dt) { const F = PFRAME; let tgt = 0;
-  if (F.on && portrait && !selecting && TPS.k < .5 && F.k > 0) { camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); /* unshifted this frame (cleared above) */
-    if (isFinite(F.v.y) && F.v.z < 1) { const f = (1 - F.v.y) / 2; tgt = clamp((f - F.tgt) * F.k, 0, F.max); } else tgt = F.s; }
-  F.s = damp(F.s, tgt, 3, dt); if (F.s < .002) return;
-  const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, 0, Math.round(F.s * H), W, H); }
+// PORTRAIT CAM (builds 701-702, his: "the guy ... more centered vertically on screen ... the controls are overlapping him. He's so low down there"; then:
+// "don't pull the camera farther away", "bring the camera down a bit and angle it up", "a few camera styles and swipe through them"). Portrait only;
+// landscape, the title and the over-the-shoulder view untouched. The distance back is the same in every style. Cycle in perf PLAYER & MOVES:
+//  TODAY   as before 701.
+//  SHIFT   a LENS SHIFT (camera.setViewOffset: a window lower in the same picture, the look direction unchanged) slides the image up until her middle
+//          sits at PFRAME.tgt (.57 = 57 % down the screen) x the slider.
+//  LOW+UP  the camera lower (PFRAME.low x the slider of its height; the slider here is the DROP), then re-aimed so her middle lands at tgt: the
+//          flatter camera looks out further, so the far street climbs into frame and she sits higher with nothing shifted.
+//  BLEND   half of each: a smaller drop, half the re-aim, the rest by lens shift.
+// Measured each frame from the plain lookAt (no feedback), eased (rate 3). Every on-screen pick (touch aim's setFromCamera, the HUD's project(),
+// CAMSAFE) reads the final camera, so what is drawn is what is hit.
+const PFRAME = { mode: 'SHIFT', modes: ['TODAY', 'SHIFT', 'LOWUP', 'BLEND'], names: { TODAY: 'TODAY', SHIFT: 'SHIFT (lens, she sits higher)', LOWUP: 'LOW+UP (camera down, aimed up)', BLEND: 'BLEND (half each)' },
+  k: { TODAY: 0, SHIFT: 1, LOWUP: 1, BLEND: 1 }, tgt: .57, low: { LOWUP: .45, BLEND: .25 }, s: 0, a: 0, lw: 0, max: .3, maxA: .35, v: new THREE.Vector3() };
+try { const m = localStorage.getItem('jax.pcam'); if (PFRAME.modes.includes(m)) PFRAME.mode = m;
+  for (const m of PFRAME.modes) { const k = parseFloat(localStorage.getItem('jax.pcamk.' + m)); if (k >= 0 && k <= 1.5) PFRAME.k[m] = k; } } catch (e) {}
+function pfLow() { const F = PFRAME; return F.lw; } /* eased drop, set in pFrame (used next frame: the camera height above) */
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'PORTRAIT CAM: ' + PFRAME.names[PFRAME.mode]; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = PFRAME.modes; PFRAME.mode = M[(M.indexOf(PFRAME.mode) + 1) % M.length];
+    try { localStorage.setItem('jax.pcam', PFRAME.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('PORTRAIT CAM AMOUNT (this style)', () => PFRAME.k[PFRAME.mode], x => { if (PFRAME.mode === 'TODAY') return; PFRAME.k[PFRAME.mode] = x;
+    try { localStorage.setItem('jax.pcamk.' + PFRAME.mode, x); } catch (e) {} }, .05, 0, 1.5, x => Math.round(x * 100) + ' %'); }, 0);
+function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0; let ts = 0, ta = 0, tl = 0;
+  if (portrait && !selecting && TPS.k < .5 && m !== 'TODAY' && k > 0) { tl = (F.low[m] || 0) * k;
+    camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); /* the plain lookAt this frame (the shift is cleared above) */
+    if (isFinite(F.v.y) && F.v.z < 1) { const tH = Math.tan(camera.fov * Math.PI / 360), th = Math.atan(F.v.y * tH), tht = Math.atan((1 - 2 * F.tgt) * tH);
+      if (m !== 'SHIFT') ta = clamp((th - tht) * (m === 'BLEND' ? .5 : 1), -F.maxA, F.maxA);   /* re-aim: she moves to th - a */
+      const y2 = Math.tan(th - ta) / tH, f = (1 - y2) / 2; if (m !== 'LOWUP') ts = clamp((f - F.tgt) * (m === 'SHIFT' ? k : 1), 0, F.max); }
+    else { ts = F.s; ta = F.a; } }
+  const e = 1 - Math.exp(-3 * dt); F.s += (ts - F.s) * e; F.a += (ta - F.a) * e; F.lw += (tl - F.lw) * e;
+  if (Math.abs(F.a) > .0005) { camera.rotateX(F.a); camera.updateMatrixWorld(); }
+  if (F.s > .002) { const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, 0, Math.round(F.s * H), W, H); } }
