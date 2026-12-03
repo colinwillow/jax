@@ -27,10 +27,9 @@ loadChar(CHARS[selIdx]).then(() => {
        the loaded screen waits for a tap on TAP TO START (the tap unlocks audio + starts the music, then fades into the title). Perf DEBUG: LOAD SCREEN START: TAP / AUTO (jax.loadtap); automation (webdriver) skips it */
     let tap = true; try { tap = localStorage.getItem('jax.loadtap') !== '0'; } catch (e) {} if (navigator.webdriver) tap = false;
     if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
-      const b = document.createElement('button'); b.id = 'lstart'; b.textContent = 'TAP TO START'; L.appendChild(b);
-      const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 67.6%; transform: translate(-50%, -50%); padding: 14px 34px; border-radius: 30px; cursor: pointer;
-        font: 900 20px/1 system-ui, sans-serif; letter-spacing: .16em; color: #fff; background: rgba(14,6,30,.72); border: 2px solid #ff3ad0; box-shadow: 0 0 18px rgba(255,58,208,.55), inset 0 0 12px rgba(54,244,255,.25);
-        text-shadow: 0 0 8px #36f4ff; animation: lstartP 1.6s ease-in-out infinite; touch-action: manipulation; } @keyframes lstartP { 50% { box-shadow: 0 0 30px rgba(255,58,208,.9), inset 0 0 16px rgba(54,244,255,.45); } }`;
+      const b = document.createElement('button'); b.id = 'lstart'; b.setAttribute('aria-label', 'start'); b.innerHTML = '<img src="./images/ui/start_loaded.webp?v=' + BUILD + '" alt="START">'; L.appendChild(b); /* (build 763) his START art */
+      const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 67.6%; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; width: min(86vw, 560px); touch-action: manipulation;
+        animation: lstartP 1.8s ease-in-out infinite; } #lstart img { display: block; width: 100%; height: auto; pointer-events: none; } @keyframes lstartP { 50% { opacity: .78; transform: translate(-50%, -50%) scale(1.03); } }`;
       document.head.appendChild(st);
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSet('ui', .6, 1.05, 1.15); } catch (er) {} b.style.pointerEvents = 'none'; go(); }, { once: true }); }, 350); }
   for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
