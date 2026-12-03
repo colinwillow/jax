@@ -9,7 +9,7 @@
 //  - CREAMY's numbers for the grade and the lights (hemi sky / ground, the warm sun, the cool fill, the aerial blue).
 import * as THREE from 'three';
 
-export const KL = { msaaLow: true, bloomDiv: 2, /* (heat pass) the bloom chain's resolution: 2 = half (as before), 4 = quarter (1/16 the pixels; the blur step scales so the glow keeps its size) */
+export const KL = { bloomDiv: 2, /* (heat pass) the bloom chain's resolution: 2 = half (as before), 4 = quarter (1/16 the pixels; the blur step scales so the glow keeps its size) */
   // CREAMY (korajin): bloomK .32 / bloomT 1.05, vig .5, sat 1.18, warm (1.035, 1, .965), ACES at exposure 1, sharpen .28
   bloomK: .42, bloomT: 1.0, vig: .5, sat: 1.18, warm: new THREE.Vector3(1.035, 1.0, .965), sharpen: .28, exposure: 1.0,
   shade: { sky: 0xb4cbff, gnd: 0x7d8aa0, sun: 0xffdcae, fill: 0x9fc0ff }, fogCol: 0xbcd4ec,
@@ -121,9 +121,7 @@ function postQuad(R) {
 }
 export function postDraw(R, S, cam) {
   const q = postQuad(R); R.getDrawingBufferSize(q.sz); const W = q.sz.x, H = q.sz.y, ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
-  /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
-     samples, not 4 (KL.msaaLow, default on; perf panel MSAA AT LOW RES 2x / 4x) */
-  const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
+  const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? 4 : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
   if (!q.rt || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); }
   const bd = KL.bloomDiv === 4 ? 2 : 1, bw = W >> bd, bh = H >> bd; /* bloom target size */
