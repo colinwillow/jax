@@ -164,7 +164,7 @@ const CHARS = [
   { id: 'cyber2', name: 'CYANIDE SUIT', file: './models/characters/cybergirl2.glb?v=' + BUILD, poses: './models/characters/cybergirl2_poses.glb?v=' + BUILD, wRoll: Math.PI, ownIdle: true, /* (build 149) her hand-posed stances retargeted onto the suit rig (bake.py) */ kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 714; named by him in 727) CYANIDE ULTRA (his newer CYANIDE variant after 03, a candidate replacement for the SUIT -- right after it in the order: models/characters/cyber_suit.glb): the borrowed-clip path like PEACHES (her A-pose rest
   // corrected), the title lift, weapon joints derived, the pistol on the code arm until her own clip comes, CYANIDE's voice, her own spot glow keys (HERO_GLOW.cyberx)
-  { id: 'cyberx', name: 'CYANIDE ULTRA', file: './models/characters/cyber_suit.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', skins: [{ name: 'DEFAULT' }, { name: 'ULTIMATE', map: './images/skins/cyber_suit_skin_01.jpg' }], ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyberx', name: 'CYANIDE ULTRA', file: './models/characters/cyber_suit.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, /* (735, his: 'she's like leaning ... shifted her weight to her front leg') her mesh's forward lean, corrected */ voice: 'cyanide', skins: [{ name: 'DEFAULT' }, { name: 'ULTIMATE', map: './images/skins/cyber_suit_skin_01.jpg' }], ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 303) THE NEW HERO (his cyber_girl_outfit_03 -> tools/mixamo/pack.sh): his mixamorig rig scaled to CYANIDE's height with the scale APPLIED,
   // every clip + his three stance poses baked on (for now retargeted from CYANIDE -- the Mixamo set fitted to HER body replaces them: mixamo_set.js
   // then pack.sh), her weapon joints set to the original's hold in the file itself (measured 14.6 deg / ~8 cm off as authored; tools/mixamo/weaponframe.mjs)
@@ -207,6 +207,9 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
         C.set(n, c || (o.parent && C.get(o.parent.name)) || id.clone()); }
       for (const ch of o.children) walk(ch); };
     walk(tgtScene);
+    // (build 735) a rig whose MESH leans (CYANIDE ULTRA: her modelled torso pitches 8.5 deg forward over her pelvis -- CYANIDE's leans back 7.5, PEACHES' 6.4, measured --
+    // so the same bone pose read 'leaning, weight on her front leg'): cache.lean (deg, def.leanFix) turns her spine / neck / head chain BACK as a rest correction, in every clip
+    if (cache && cache.lean) { const lq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -cache.lean * Math.PI / 180); for (const [n] of T) if (/(Spine|Spine1|Spine2|Neck|Head)$/.test(n)) C.set(n, lq.clone()); }
     const vr = (n, w) => C.has(n) ? C.get(n).clone().multiply(w) : w.clone(); // the target's rest, as if posed like the source's
     for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
     const tp = T.get(t.o.parent && t.o.parent.name), sp = S.get(s.o.parent && s.o.parent.name);
@@ -557,7 +560,7 @@ function loadChar1(def, srcRec) {
       if (def.headY) { let h = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; });
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
-      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = {});
+      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
