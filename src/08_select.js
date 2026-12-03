@@ -533,15 +533,15 @@ document.addEventListener('pointerdown', e => { if (!e.isTrusted || !selecting |
 window.MSHOT = MSHOT; // (debug: timings)
 function mshotSet(on) { MSHOT.on = on; try { localStorage.setItem('jax.mshot', on ? '1' : '0'); } catch (e) {} }
 // ---- THE ROBOT'S SIZE (his: "the little robot is small compared to her on desktop vs. mobile portrait"): one ratio to HER on-screen height, beside her head
-const SBOT = { el: document.getElementById('selbot'), k: .45, Hm: {}, cur: null, t: 0 };
+const SBOT = { el: document.getElementById('selbot'), k: .45, kMoon: .28, upMoon: 1.1, Hm: {}, cur: null, t: 0 };
 // (build 466, his: "the little robot was glitching, popping to the side by a few pixels"): no more head-bone snapping every 250 ms -- the anchor is
 // her ROOT plus her standing height (measured once per hero from the head bone), projected EVERY frame and damped, so it glides with the camera's sway
 function selBotTick() { if (!selecting || !model) return; const now = performance.now(), dt = Math.min(.1, (now - (SBOT.t || now)) / 1000); SBOT.t = now;
   let Hm = SBOT.Hm[charId]; if (!Hm) { let h = null; model.traverse(o => { if (!h && o.isBone && /head$/i.test(o.name)) h = o; }); if (!h) return; const f = selRoot.getWorldPosition(new THREE.Vector3());
     Hm = SBOT.Hm[charId] = Math.max(1, h.getWorldPosition(new THREE.Vector3()).y + .14 - f.y); }
   const f = selRoot.getWorldPosition(new THREE.Vector3()), top = f.clone(); top.y += Hm; f.project(camera); top.project(camera);
-  const hx = (top.x + 1) / 2 * innerWidth, hy = (1 - top.y) / 2 * innerHeight, fy = (1 - f.y) / 2 * innerHeight, H = Math.max(40, fy - hy), bh = H * SBOT.k, bw = bh * 479 / 520;
-  const want = [clamp(hx + H * .22, 4, innerWidth - bw - 4), clamp(hy - bh * .15, 4, innerHeight - bh - 4), bw];
+  const hx = (top.x + 1) / 2 * innerWidth, hy = (1 - top.y) / 2 * innerHeight, fy = (1 - f.y) / 2 * innerHeight, mo = document.body.classList.contains('tqmoon'), H = Math.max(40, fy - hy), bh = H * (mo ? SBOT.kMoon : SBOT.k), bw = bh * 479 / 520; /* (build 654, his: 'the little flying robot ... smaller and up higher') on his moon title */
+  const want = [clamp(hx + H * .22, 4, innerWidth - bw - 4), clamp(hy - bh * (mo ? SBOT.upMoon : .15), 4, innerHeight - bh - 4), bw];
   if (!SBOT.cur || Math.abs(SBOT.cur[2] - bw) > bw * .5) SBOT.cur = want.slice(); else { const a = 1 - Math.exp(-dt * 6); for (let q = 0; q < 3; q++) SBOT.cur[q] += (want[q] - SBOT.cur[q]) * a; }
   const S = SBOT.el.style; S.right = 'auto'; S.width = SBOT.cur[2].toFixed(1) + 'px'; S.left = SBOT.cur[0].toFixed(1) + 'px'; S.top = SBOT.cur[1].toFixed(1) + 'px'; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
@@ -696,9 +696,9 @@ function hpillTick(force) { const play = !selecting, R = document.documentElemen
 //   (keeps base colours), no sharpen, a light vignette, the glow only above a high threshold, MSAA. BG OFF = a plain charcoal radial gradient
 //   (TRIPO's), the stage's dressing hidden. IDLE = the hero stands in her own idle (calm: the action idle, one leg back), no gun, no cursor aim.
 /* (build 633, his: the title look = his approved render -- NO background (TITLE BG OFF by default, the switch stays; a new backdrop later), every hero in the plain IDLE; a fresh key (jax.tq2) so every phone starts on it) */
-const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'MOON', pose: 'IDLE' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq3') || '{}'); } /* (build 652) jax.tq3: every phone starts on his MOON backdrop */ catch (e) { return {}; } })());
+const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'MOON', pose: 'IDLE', dim: 'ON' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq3') || '{}'); } /* (build 652) jax.tq3: every phone starts on his MOON backdrop */ catch (e) { return {}; } })());
 TQ.cap = 3; TQ.head = 0; /* (build 648, his: 'you made them all look DOWN') no ease toward rest unless a hero asks (def.titleHead: ROBOTHEAD's TV head) -- their rest sits BELOW where their idle holds the head */ TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
-function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose })); } catch (e) {} }
+function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose, dim: TQ.dim })); } catch (e) {} }
 function tqIdle() { return selecting && TQ.pose === 'IDLE'; } // read by animate (pisDown) and the title aim
 // the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
 function titleRes() { const g = DRES.auto ? DRES.r : (DRES.fixed || DRES.r), want = Math.min(devicePixelRatio || 1, selecting && TQ.res === 'FULL' ? TQ.cap : g);
@@ -718,12 +718,21 @@ function tqGrad() { if (TQ.grad) return TQ.grad; const c = document.createElemen
 // a tall panel behind the hero (her x: SELW.x), the rest of the screen the same art stretched + darkened + blurred. The hero's feet go on the pad (tqFeet).
 const TQM = { src: './images/title_bg_moon.webp?v=' + BUILD, padY: .733, img: null, tex: null, asp: 0 };
 function tqMoon() { if (!TQM.img) { TQM.img = new Image(); TQM.img.src = TQM.src; } const im = TQM.img; if (!im.complete || !im.naturalWidth) return null;
-  const W = innerWidth, H = innerHeight, a = W / H; if (TQM.tex && Math.abs(a - TQM.asp) < 1e-3) return TQM.tex; TQM.asp = a;
+  const W = innerWidth, H = innerHeight, a = W / H; if (TQM.tex && Math.abs(a - TQM.asp) < 1e-3 && TQM.dimAt === TQ.dim) return TQM.tex; TQM.asp = a; TQM.dimAt = TQ.dim;
   const ch = Math.min(2048, Math.max(1024, im.naturalHeight)), cw = Math.round(ch * a), cv = TQM.cv || (TQM.cv = document.createElement('canvas')); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
   const ia = im.naturalWidth / im.naturalHeight;
   if (a <= ia) { const dw = ch * ia; g.drawImage(im, (cw - dw) / 2, 0, dw, ch); } // portrait: cover (image height = screen height)
   else { g.filter = 'blur(24px) brightness(.55)'; g.drawImage(im, -cw * .05, -ch * .05, cw * 1.1, ch * 1.1); g.filter = 'none'; // the side fill
     const dw = ch * ia, cx = (.5 + SELW.x * .5) * cw; g.drawImage(im, Math.max(0, Math.min(cw - dw, cx - dw / 2)), 0, dw, ch); } // landscape: the whole picture, centred on her
+  // (build 654, his: 'dimming the background ... and adding like a lighting effect'): TITLE DIM -- the art dimmed, and a soft pool of light on the pad round
+  // the hero (her feet at TQM.padY, at her x), so she reads first and the backdrop sits behind her
+  if (TQ.dim === 'ON') { const hx = a <= ia ? cw / 2 : (.5 + SELW.x * .5) * cw, hy = TQM.padY * ch, r = Math.max(cw, ch) * .55;
+    g.fillStyle = 'rgba(6,2,16,.42)'; g.fillRect(0, 0, cw, ch);
+    const gl = g.createRadialGradient(hx, hy - ch * .16, 0, hx, hy - ch * .16, r); gl.addColorStop(0, 'rgba(255,150,230,.20)'); gl.addColorStop(.45, 'rgba(255,120,220,.07)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gl; g.fillRect(0, 0, cw, ch);
+    const pool = g.createRadialGradient(hx, hy, 0, hx, hy, cw * .38); pool.addColorStop(0, 'rgba(120,240,255,.22)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
+    g.setTransform(1, 0, 0, .28, 0, hy * (1 - .28)); g.fillStyle = pool; g.fillRect(0, 0, cw, ch / .28); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
+    const vg = g.createRadialGradient(hx, ch * .5, Math.min(cw, ch) * .35, hx, ch * .5, Math.max(cw, ch) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ch); }
   if (!TQM.tex) { TQM.tex = new THREE.CanvasTexture(cv); TQM.tex.colorSpace = THREE.SRGBColorSpace; } TQM.tex.image = cv; TQM.tex.needsUpdate = true; return TQM.tex; }
 function tqFeet() { return selecting && TQ.bg === 'MOON' ? [TQM.padY, TQM.padY] : null; } // (10's title camera) her feet on his pad
 // the title's frame: replaces 10's `updateStage + lookRender(stage)` while selecting
@@ -759,4 +768,4 @@ function titleRender(dt) {
 function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = true; TQ.gunHid = null; } }
 { const mk = (lbl, key, opts) => { const b = document.createElement('button'); const draw = () => b.textContent = lbl + ' ' + TQ[key]; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TQ[key] = opts[(opts.indexOf(TQ[key]) + 1) % opts.length]; tqSave(); draw(); }); perfRow('LOOK', b); };
-  mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['MOON', 'ON', 'OFF']); mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
+  mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['MOON', 'ON', 'OFF']); mk('TITLE DIM', 'dim', ['ON', 'OFF']); mk('TITLE POSE', 'pose', ['IDLE', 'AIM']); }
