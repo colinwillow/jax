@@ -238,7 +238,7 @@ function ptBeam(kind, a, b, w, col, T, k = 1, roll = 0) { const S = PTYPE.pool.f
 function ptypeTick(dt) { for (const S of PTYPE.pool) { if (!S.m.visible) continue; S.t += dt; const u = S.t / S.T; if (u >= 1) { S.m.visible = false; continue; } S.m.material.opacity = Math.pow(1 - u, S.g === 'helix' ? 1.4 : .8);
     if (S.g === 'helix') { S.m.scale.x *= 1 + dt * 1.6; S.m.scale.y = S.m.scale.x; S.m.rotateZ(dt * 3); } else if (S.g === 'wave') S.m.rotateZ(dt * 25); }
   for (const U of bullets) if (U.pt === 'plasma' && U.m.visible) { U.age2 = (U.age2 || 0) + dt; U.m.rotation.z += dt * 18; const s = 1 + .18 * Math.sin(U.age2 * 40); U.m.scale.x = U.m.scale.y = U.bs * s; } }
-function ptSnd(k, what) { if (typeof sfxGun === 'function') { try { sfxGun(k, what); return true; } catch (e) {} } return false; }
+function ptSnd(k, what, p = null, h = null) { if (typeof sfxGun === 'function') { try { sfxGun(k, what, p ? { d: p.distanceTo(player.pos), mat: typeof h === 'string' ? h.replace(/^block_/, '') : undefined } : undefined); return true; } catch (e) {} } return false; }
 // a hitscan line: steps through bulletHit, impact FX at each hit; pierce = enemies / blocks it passes through before it stops
 function ptTrace(from, dir, R, dmg, pierce, onHit) { const p = from.clone(), st = dir.clone().multiplyScalar(.2); let n = Math.ceil(R / .2), left = pierce;
   for (let s = 0; s < n; s++) { p.add(st); const h = bulletHit(p, dir, dmg); if (!h) continue; impactFx(p.clone(), dir, h); onHit(p.clone(), h);
@@ -250,7 +250,7 @@ function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D
     for (const c of [...U.m.children]) U.m.remove(c); const t = new THREE.Mesh(BLOOK.trail, PTYPE.boltTr); t.scale.set(.035 / (.06 * U.bs), .035 / (.06 * U.bs), 2.6); U.m.add(t); return true; } /* a ~3.5 cm x 0.5 m wake, in the bolt's own (tiny) scale */
   U.v.set(0, 0, 0); U.life = -1; U.m.visible = false; /* hitscan: the trace does the work */
   const col = new THREE.Color(D.col), hits = [];
-  const end = ptTrace(from, dir, D.range, dmg, k === 'rail' ? D.pierce : 0, (p, h) => { hits.push(p); ptSnd(k, 'hit');
+  const end = ptTrace(from, dir, D.range, dmg, k === 'rail' ? D.pierce : 0, (p, h) => { hits.push(p); ptSnd(k, 'hit', p, h);
     if (k === 'laser') { spark(p, new THREE.Vector3(0, 0, 0), .12, .32, 8, [2.6, 2.4, 2.6], { drag: 1 }); for (let q = 0; q < 5; q++) spark(p, dir.clone().multiplyScalar(-2).add(new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(.15, .3), rand(.06, .1), 8 + q % 4, [2.4, .5, 2], { drag: 2, rise: -6 }); }
     else if (k === 'rail') { ringFx(p, { kind: 'impact', r: .55, tint: [1.4, .7, 1.8] }); for (let q = 0; q < 8; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)), rand(.2, .35), rand(.08, .14), 8 + q % 4, [1.6, .5, 2.4], { drag: 3 }); }
     else if (k === 'ray') { ringFx(p, { kind: 'impact', r: .4, tint: [.6, 1.6, 1.3] }); for (let q = 0; q < 4; q++) spark(p, new THREE.Vector3(rand(-2, 2), rand(0, 2.5), rand(-2, 2)), rand(.2, .3), rand(.08, .12), q % 4, [.5, 2.2, 1.7], { drag: 2 }); } });
@@ -260,7 +260,7 @@ function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D
   else if (k === 'ray') { const L = from.distanceTo(end); for (const r of [0, Math.PI / 2]) ptBeam('wave', from, end, .07, col, D.life, 1, r); ptBeam('beam', from, end, D.w * .5, 0xd8fff4, D.life * .8, .8);
     for (let q = 1; q <= 3; q++) ringFx(from.clone().addScaledVector(dir, Math.min(L, 1.2) * q / 3 + .2), { kind: 'impact', r: .18 + q * .06, T: .16, normal: dir, tint: [.5, 1.6, 1.3] }); }
   return true; }
-function ptypeHit(U, dir, hit) { if (U.pt !== 'plasma') return; ptSnd('plasma', 'hit'); const p = U.m.position;
+function ptypeHit(U, dir, hit) { if (U.pt !== 'plasma') return; const p = U.m.position; ptSnd('plasma', 'hit', p, hit);
   ringFx(p, { kind: 'impact', r: .5, tint: [1.8, .5, 1.6] }); for (let q = 0; q < 9; q++) spark(p, dir.clone().multiplyScalar(-2.5).add(new THREE.Vector3(rand(-3, 3), rand(0, 3.5), rand(-3, 3))), rand(.2, .4), rand(.08, .16), 8 + q % 4, q % 3 ? [2.4, .45, 2] : [2.6, 2.4, 2.6], { drag: 2.5, rise: -5 });
   puff(p.clone(), new THREE.Vector3(rand(-.3, .3), rand(.6, 1.2), rand(-.3, .3)), .45, .12, .35, 0x6a4a70, 0x2a2030, false, .4, 2); /* the fizz */ }
 function pwBullet(U, GN) { const on = PW.on, ks = Object.keys(on), lv = comboLv(); if (!ks.length && lv < 1) return;
