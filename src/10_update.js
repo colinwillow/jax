@@ -52,7 +52,7 @@ const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new 
 // (build 445, his: "in portrait she looks like she's FLOATING above it, the perspective is looking DOWN on her"): portrait's angle to her feet was already 8 deg, but a
 // 50 deg lens on a tall screen stretches whatever sits low in the frame (the whole pad, its front face) into a top-down look. The portrait title now uses
 // a long lens (pFov) from further back (pBack: the same size on screen) and aims so her feet sit at pFeet of the screen height, still seen from 8 deg.
-const SELW = { camH: .95, camP: 2, feet: [.64, .8], wFov: 40, back: 4.8, x: -.5, pBack: 7.9, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
+const SELW = { zoom: (() => { try { const v = parseFloat(localStorage.getItem('jax.tzoom')); return isFinite(v) ? v : 1.25; } catch (e) { return 1.25; } })() /* (build 767, his: 'make the characters on the start screen bigger -- a lot of negative space above her head'): 1.25x closer, perf LOOK > TITLE HERO SIZE */, camH: .95, camP: 2, feet: [.64, .8], wFov: 40, back: 4.8, x: -.5, pBack: 7.9, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
 try { const t = JSON.parse(localStorage.getItem('jax.tcam') || '{}'); if (isFinite(t.h)) SELW.camH = t.h; if (isFinite(t.p)) SELW.camP = t.p; } catch (e) {} // (474) his own dial (perf panel TITLE CAM)
 function update(dt) {
   readInput();
@@ -517,7 +517,7 @@ function update(dt) {
     else if (_t.y < CAMSAFE.rel || P.grounded) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt); }
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
-    const portraitS = innerHeight >= innerWidth, back = portraitS ? SELW.pBack : SELW.back, t = clock * .15;
+    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) /* (build 767) TITLE HERO SIZE */, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw; selGround(); // (build 436) + her aim at the cursor

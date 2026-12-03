@@ -567,6 +567,12 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
     for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px;text-align:center';
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELW[k] = Math.round(clamp(SELW[k] + d * st, lo, hi) * 100) / 100; save(); show(); }); r.appendChild(b); }
     r.insertBefore(t, r.firstChild); row.insertBefore(r, row.firstChild); } }, 0);
+/* (build 767) TITLE HERO SIZE: SELW.zoom (camera distance divided by it; her feet stay where they are on screen), 5% a press, remembered (jax.tzoom) */
+setTimeout(() => { const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:5px'; const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:10px';
+  const show = () => t.textContent = 'TITLE HERO SIZE ' + Math.round(SELW.zoom * 100) + '%'; show(); r.appendChild(t);
+  for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.style.cssText = 'padding:4px 12px;font-size:14px;text-align:center';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELW.zoom = Math.round(clamp(SELW.zoom + d * .05, .7, 2) * 100) / 100; try { localStorage.setItem('jax.tzoom', String(SELW.zoom)); } catch (e) {} show(); }); r.appendChild(b); }
+  if (typeof perfRow === 'function') perfRow('LOOK', r); }, 0);
 /* (build 734) TITLE TURN: his dial for which way the heroes face on the title (SEL.turn, 5 deg a press, + = the way he asked for), remembered (jax.tturn) */
 setTimeout(() => { const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:5px'; const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:10px';
   const show = () => t.textContent = 'TITLE TURN ' + Math.round(SEL.turn * 180 / Math.PI) + ' deg'; show(); r.appendChild(t);
