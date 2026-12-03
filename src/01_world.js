@@ -759,6 +759,7 @@ const rebuildQ = new Map();  // structure id -> bricks still to drop, lowest fir
 const inFlight = new Set();  // keys of bricks falling right now
 const rain = [];             // { c, t }
 let recording = false, clock = 0;
+const ANCHSID = new Set(); // (build 701) structures whose cells are held where they are (a block sky pad floats: a hit takes ONE block, the rest stay)
 const REB = { delay: 6, rate: 22, fall: .45, height: .3 }; /* (build 456, his: 'I can see it FROZEN in the air above where it's going to land'): no more rain from 16 m -- a brick MATERIALISES in its slot (02_mega: a cyan scan shell, it grows up out of its slot) and settles .3 m */
 
 function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
@@ -773,7 +774,7 @@ function addCell(i, j, k, color, sid, fam = 'base') {
   const M = famMesh(fam), cap = fam === 'base' ? MAXCELLS : fam.startsWith('crate') ? 3000 : 14000;
   if (cells.has(K) || M.count >= cap) return;
   const x = (i + .5) * CELL, y = (j + .5) * CELL, z = (k + .5) * CELL;
-  const anchored = j === 0 || Math.abs(staticTopAt(x, z) - j * CELL) < 1e-3;
+  const anchored = j === 0 || ANCHSID.has(sid) || Math.abs(staticTopAt(x, z) - j * CELL) < 1e-3;   /* (build 701) ANCHSID: a floating structure held in the air (the block sky pads) */
   const c = { i, j, k, K, idx: -1, color, sid, anchored, fam, m: M };
   cells.set(K, c); showCell(c);
   if (!structs.has(sid)) structs.set(sid, new Set());
