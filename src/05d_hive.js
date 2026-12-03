@@ -1004,7 +1004,7 @@ function chvBuild() { const [x, z] = CHV.at, h = Math.round(CHV.h), P = player; 
   CHV.port = []; for (let i = 0; i < Math.max(1, Math.min(6, CHV.ports)); i++) { const n = new THREE.Vector3(...CHVF[i]), pc = c.clone().addScaledVector(n, h), g = new THREE.Group(); g.position.copy(pc); g.quaternion.setFromUnitVectors(_hY, n); scene.add(g);
     const neon = HVK.flyer.neon.clone(), mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
     mk(CHVG.ring, HVM.metal); const hole = mk(CHVG.hole, neon); hole.position.y = -.45; mk(CHVG.well, HVM.cable);
-    const plates = [-1, 1].map(s => { const m = mk(CHVG.plate, HVM.trim); m.position.set(s * .58, .16, 0); for (const bz of [-.9, .9]) { const b = new THREE.Mesh(CHVG.bolt, HVM.metal); b.position.set(0, .18, bz); m.add(b); } return m; });
+    const plates = [-1, 1].map(s => { const m = mk(CHVG.plate, HVM.trim); m.position.set(s * .58, .16, 0); return m; });
     const Pt = { i, n, pc, g, neon, plates, hole, st: 'armour', hp: CHV.portHp, t: rand(0, 6) }; Pt.T = { beacon: true, S: null, alive: true, port: Pt, hurt: (d, p) => chvPortHurt(Pt, d, p) }; CHV.port.push(Pt); }
   const S = CHV.S = { D: { id: 'cubehive', kind: 'flyer', style: 'cubehive' }, M: { open: false }, style: 'cubehive', hubs: [], c, awake: true, t: 0, bst: 'sealed', blown: false,
     beaconAt: (p, pad) => { for (const Pt of CHV.port) { if (Pt.st === 'blown') continue; const q = _hv.subVectors(p, Pt.pc), hn = q.dot(Pt.n); if (hn < -.7 - pad || hn > .9 + pad) continue; if (q.addScaledVector(Pt.n, -hn).length() < 1.4 + pad) return Pt.T; } return null; },
@@ -1054,7 +1054,7 @@ function chvTick(dt) { const P = player, S = CHV.S, B = CHV.B; CHV.t += dt; S.t 
   hiveCoreBar(S); }
 function chvBoom() { const S = CHV.S, B = CHV.B, P = player, c = B.c.clone(); S.bst = 'open'; S.blown = true; S.B.alive = false; CHV.dead = true; CHV.landT = 0;
   // the gravity lets go: she is the world's again (her frame turns upright as she falls), the body leaves every list
-  if (GF.orb) { if (GF.orb.own === 0) orbTake('world', P); GF.orb.bodies.length = 0; } const j = STATIC.indexOf(CHV.st); if (j >= 0) STATIC.splice(j, 1);
+  if (GF.orb) { if (GF.orb.own === 0) orbTake('world', P); GF.orb.bodies.length = 0; GF.orb.ceil = 1e4; } /* the world's pull, full strength at any height: she falls */ const j = STATIC.indexOf(CHV.st); if (j >= 0) STATIC.splice(j, 1);
   for (const C of centis) if (C.chv) { for (const s of C.segs) { s.G.alive = false; const i = golems.indexOf(s.G); if (i >= 0) golems.splice(i, 1); } C.alive = false; }
   CHV.mesh.visible = false; CHV.lo.visible = false; for (const Pt of CHV.port) Pt.g.visible = false;
   flash.color.setHex(0xff60d0); flash.position.copy(c); flash.intensity = 200; shake = Math.max(shake, 1.2); haptic(90); HST.t = Math.max(HST.t, .25);
