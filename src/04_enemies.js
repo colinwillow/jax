@@ -409,15 +409,25 @@ function hpHeal(n = HP.max) { const P = player; P.hp = Math.min(HP.max, (P.hp ??
 // THE HIT FLASH ON HER BODY (build 175, his: "a flash on the MESH of the body, not a sphere around it"): every material of a playable character
 // gets a hit term -- a bright rim (fresnel) over her whole body + a hot spot that blooms out from the WORLD point the blow landed on and fades.
 const HITU = { uHitK: { value: 0 }, uHitP: { value: new THREE.Vector3(0, -999, 0) }, uHitR: { value: 0 } };
+// HERO LUMINOSITY (hive worker, his: "add some general luminosity to all the characters -- but not so much it catches up with the parts that should always glow
+// brighter (the spot glows)... look at the little robot on the title art, he looks illuminated... in KORAJIN the hero has a fair bit of glow on the ground").
+// Every playable character's materials carry the hit term below (hitPatch, at load: no new program at play); it now also adds a SELF-ILLUMINATION (a share of
+// her own albedo, HLUM.lum, brighter at night) + a soft FRESNEL RIM in the hero's accent (HLUM.acc), both far below her spot-glow keys (k ~2.5 over a 2.5
+// bloom threshold). And a GROUND GLOW: an additive painted pool of her accent on whatever is under her, fading with height, brighter at night (a decal, not a
+// light: the light count never changes). Perf LOOK: HERO LUMINOSITY / HERO RIM / HERO GROUND GLOW (remembered).
+const HLUM = { lum: .4, rim: .5, ground: .7, def: '#ff5ac8', acc: { cyber: '#ff3ab0', cyber2: '#36f4ff', cyber3: '#36f4ff', cyber4: '#c070ff', peaches: '#ff9a6a', robot: '#36f4ff', roach: '#7dff3a', jax: '#36f4ff', gillie: '#7dff3a' } };
+try { const o = JSON.parse(localStorage.getItem('jax.hlum') || 'null'); if (o) for (const k of ['lum', 'rim', 'ground']) if (o[k] != null) HLUM[k] = +o[k]; } catch (e) {}
+const HLU = { uHLum: { get value() { return HLUM.lum * .45 * (.6 + .7 * (TIME.f || 0)); } }, uHLRimK: { get value() { return HLUM.rim * (.35 + .65 * (TIME.f || 0)); } }, uHLRim: { value: new THREE.Color(HLUM.def) } };
 function hitPatch(m) { if (!m || m.userData.hitP) return; m.userData.hitP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HITU);
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HITU, HLU);
     sh.vertexShader = 'varying vec3 vHW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vHW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
-    sh.fragmentShader = 'uniform float uHitK; uniform vec3 uHitP; uniform float uHitR; varying vec3 vHW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+    sh.fragmentShader = 'uniform float uHitK; uniform vec3 uHitP; uniform float uHitR; uniform float uHLum; uniform float uHLRimK; uniform vec3 uHLRim; varying vec3 vHW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
       { float rim = pow(max(0., 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)))), 2.);
+        outgoingLight += diffuseColor.rgb * uHLum + uHLRim * rim * rim * uHLRimK * .5; /* HERO LUMINOSITY: self-illumination + an accent rim */
         float d = distance(vHW, uHitP), spot = exp(-d * d / max(uHitR * uHitR, .001)) ;
         outgoingLight += (vec3(1.8, 2.4, 2.6) * spot * 1.5 + vec3(1.6, .5, 1.5) * rim * .8 * exp(-d * d / 2.6)) * uHitK; } /* (bots / puppets share her materials: the rim stays round the hit, on HER) */
       #include <opaque_fragment>`); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hit1'; }; m.needsUpdate = true; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hit2'; }; m.needsUpdate = true; }
 const SHIELD = (() => { const U = { uT: { value: 9 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uK: { value: 0 }, uG: { value: 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vL; void main() { vL = normalize(position); vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -489,7 +499,7 @@ const LANDM = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6
       float rr = .62 + .3 * (1. - uK); float ring = smoothstep(.05, .0, abs(r - rr)) ;
       vec3 c = mix(vec3(0.), vec3(.3, 1.6, 2.2), ring); gl_FragColor = vec4(c, max(blob, ring * (.35 + .55 * uK))); }` }));
   m.geometry.rotateX(-Math.PI / 2); m.renderOrder = 4; m.frustumCulled = false; scene.add(m); return m; })();
-function landTick() { const P = player, air = !P.grounded && !selecting && !P.kd; LANDM.visible = air; if (!air) return;
+function landTick() { hlumTick(); const P = player, air = !P.grounded && !selecting && !P.kd; LANDM.visible = air; if (!air) return;
   if (GF.kind !== 'flat') { const L = GF.L, q0 = LANDM.userData.q0 || (LANDM.userData.q0 = LANDM.quaternion.clone()); GF.local = true; // (build 235) on the face under her, in her frame
     const top = floorBelow(L.x, L.z, L.y + .05), h = L.y - top; gfW(_v.set(L.x, top + .03, L.z), LANDM.position); GF.local = false; LANDM.quaternion.copy(GF.Qd).multiply(q0);
     LANDM.material.uniforms.uK.value = clamp(1 - h / 6, 0, 1); LANDM.scale.setScalar(.8 + Math.min(h, 8) * .06); return; }
@@ -1283,3 +1293,21 @@ function updateMechShots(dt) { const P = player;
       if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * MECH2.shot.push; P.vel.z += k.z * MECH2.shot.push; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shake = Math.max(shake, .25); sfxSet('plasmaHit', .7, .9, 1.1); }
       mshots.splice(i, 1); } }
 }
+
+// HERO GROUND GLOW (HLUM.ground): a soft additive pool of her accent under her, painted falloff (a ragged, uneven edge), fading as she rises
+const HLGROUND = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(HLUM.def) }, uK: { value: 0 }, uT: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 uC; uniform float uK; uniform float uT; varying vec2 vU; void main() { vec2 q = vU - .5; float r = length(q) * 2., a = atan(q.y, q.x);
+      float edge = .78 + .12 * sin(a * 5. + uT * .7) + .08 * sin(a * 11. - uT * 1.1); float f = 1. - smoothstep(0., edge, r); f = f * f * (.85 + .15 * sin(r * 14. - uT * 2.));
+      gl_FragColor = vec4(uC * f * uK, 1.); }` }));
+  m.geometry.rotateX(-Math.PI / 2); m.renderOrder = 3; m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
+function hlumTick() { const P = player, acc = HLUM.acc[charId] || HLUM.def; if (HLU.uHLRim.value._id !== acc) { HLU.uHLRim.value.set(acc); HLU.uHLRim.value._id = acc; HLGROUND.material.uniforms.uC.value.set(acc); }
+  const on = HLUM.ground > 0 && !selecting && !P.kd && (typeof GF === 'undefined' || GF.kind === 'flat'); HLGROUND.visible = on; if (!on) return;
+  const top = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), h = P.pos.y - top, U = HLGROUND.material.uniforms; U.uT.value = clock;
+  HLGROUND.position.set(P.pos.x, top + .04, P.pos.z); U.uK.value = HLUM.ground * .55 * clamp(1 - h / 5, 0, 1) * (.4 + .6 * (TIME.f || 0)); HLGROUND.scale.setScalar(1 + Math.min(h, 4) * .12); }
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  for (const [n, k, hi] of [['HERO LUMINOSITY %', 'lum', 1.5], ['HERO RIM %', 'rim', 1.5], ['HERO GROUND GLOW %', 'ground', 1.5]]) {
+    const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = 0; i.max = hi; i.step = .05; i.value = HLUM[k]; i.style.flex = '1';
+    const lb = () => t.textContent = n + ' ' + Math.round(HLUM[k] * 100); lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+    i.addEventListener('input', () => { HLUM[k] = +i.value; lb(); try { localStorage.setItem('jax.hlum', JSON.stringify({ lum: HLUM.lum, rim: HLUM.rim, ground: HLUM.ground })); } catch (e) {} }); r.append(t, i); perfRow('LOOK', r); } }, 0);
