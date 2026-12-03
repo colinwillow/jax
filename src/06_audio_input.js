@@ -3,7 +3,14 @@ let AC = null;
 let MASTER = null, VOL = (() => { try { const v = parseFloat(localStorage.getItem('jax.vol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })();
 function OUT() { if (!MASTER) { MASTER = AC.createGain(); MASTER.gain.value = VOL; MASTER.connect(AC.destination); } return MASTER; }
 function setVol(v) { VOL = v; if (MASTER) MASTER.gain.value = v; try { localStorage.setItem('jax.vol', v); } catch (e) {} }
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } return AC; }
+/* (Dec 3, his: "if I leave the game for one second and go back, all the sounds are just off permanently") iOS puts the AudioContext in 'interrupted'
+   (not 'suspended') when the app goes to the background, and the old check only resumed 'suspended'. Now any non-running state resumes -- on coming
+   back (visibility / focus / pageshow) and on EVERY touch (iOS only allows resume inside a gesture), and the music element is restarted with it. */
+function audioWake() { if (!AC || document.hidden) return; audio(); try { if (typeof MUSIC !== 'undefined' && MUSIC.on && MUSIC.started && MUSIC.el && MUSIC.el.paused) MUSIC.el.play().catch(() => {}); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) audioWake(); });
+addEventListener('focus', audioWake); addEventListener('pageshow', audioWake);
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (AC && AC.state !== 'running') audioWake(); }, true);
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
