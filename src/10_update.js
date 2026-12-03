@@ -639,6 +639,11 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       const zoo = new THREE.Group(); zoo.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
       for (const [, has] of want) { const g = has(); if (!g || !g.scene) continue; try { const c = skClone(g.scene); c.scale.setScalar(.2); zoo.add(c); } catch (e) {} }
       if (typeof SPIDER !== 'undefined' && SPIDER.glb && SPIDER.glb.scene) try { const c = skClone(SPIDER.glb.scene); c.scale.setScalar(.2); zoo.add(c); } catch (e) {}
+      /* the street pieces' LAYING variant (02 layMat: every new chunk's streets lay themselves in) compiled once per street material the first time a
+         chunk laid it -- in play, right after entering and as new areas streamed in. Each street material's lay variant gets a tiny proxy here. */
+      { const U = { value: new THREE.Vector4(0, 0, 1e5, 1e5) }, seen = new Set();
+        scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
+          try { const p = new THREE.Mesh(o.geometry, layMat(m0, U)); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size; }
       scene.add(zoo); PLOAD.zoo = zoo; zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) try { renderer.initTexture(t); } catch (e) {} } });
       newObjPatch(scene); setP(.25);
       const shown = [], culled = [];
