@@ -1055,13 +1055,31 @@ lookSet(LOOK.mode);
 
 // THE TITLE MENU ROW (his concept, build 82): LOAD (nothing to load yet -- says so), SETTINGS (one card for the toggles that used to sit
 // round the HUD: camera, right stick, invert, time, glow look, volume), EXTRAS (the building-kit gallery)
+/* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
+   SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
+const SANDBOXES = [
+  { q: 'sb=bike', name: 'MOTORCYCLE', d: 'the bike arena: ramp, kicker, crate wall, golems to ram' },
+  { q: 'sb=hive', name: 'HIVE BASE', d: 'a wasp base: generators, the core, the lid' },
+  { q: 'sb=shaft', name: 'SHAFT', d: 'the pitch-black shaft down to a buried generator (goggles)' },
+  { q: 'sb=crane', name: 'CRANE', d: 'the tower crane + sky bridge' },
+  { q: 'sb=orbit', name: 'GRAVITY ORBIT', d: 'the flat world + floating cubes with their own gravity' },
+  { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
+  { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
+  { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
+];
+function sbOpen() { const box = document.getElementById('sandboxes'), list = document.getElementById('sblist'); if (!box) return;
+  if (!list.childElementCount) for (const S of SANDBOXES) { const b = document.createElement('button'); b.className = 'sbx'; b.innerHTML = S.name + '<small>' + S.d + '</small>';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} location.href = './index.html?' + S.q; }); list.appendChild(b); }
+  box.classList.add('on'); }
+{ const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'); if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); box.classList.remove('on'); });
+  if (box) box.addEventListener('pointerdown', e => { if (e.target === box) box.classList.remove('on'); }); }
 { const toast = document.getElementById('toast'); let tT = 0;
   const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toast.classList.remove('on'), 1600); };
   const card = document.getElementById('settings'), vol = document.getElementById('setvol');
   const sync = () => { const cur = { mshot: MSHOT.on ? '1' : '0', wallrun: WR.on ? '1' : '0', rstep: ROBOT.stepped ? '1' : '0', sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
     for (const b of card.querySelectorAll('[data-s]')) b.classList.toggle('on', cur[b.dataset.s] === b.dataset.v); vol.value = VOL; };
   for (const b of document.querySelectorAll('#selmenu [data-m]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2);
-    const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'cube') location.href = './index.html?zone=cube'; /* (build 193) the cube planet prototype */ else if (m === 'extras') location.href = './kit.html'; });
+    const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'cube') location.href = './index.html?zone=cube'; /* (build 193) the cube planet prototype */ else if (m === 'extras') location.href = './kit.html'; else if (m === 'sandbox') sbOpen(); });
   for (const b of card.querySelectorAll('[data-s]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.05, 1.15);
     const v = b.dataset.v; ({ mshot: () => mshotSet(v === '1'), wallrun: () => wrSetOn(v === '1'), rstep: () => { ROBOT.stepped = v === '1'; try { localStorage.setItem('jax.rstep', v); } catch (e) {} }, sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
   vol.addEventListener('input', () => setVol(+vol.value));
