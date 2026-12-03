@@ -176,7 +176,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2.5 });
       puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffffff, parseInt((HIVE_COLORS[H.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = H.cdMax = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }
-  for (const h of H.petals) h.rotation.x = H.gen && NEST.holes ? -(.36 + .05 * Math.sin(H.t * 3.1 + h.rotation.y)) : -open * 1.15; /* (763) a generator's lid stands VENTED: its glowing heart shows -- drop a grenade in */
+  for (const h of H.petals) h.rotation.x = H.gen && !H.D.buried && NEST.holes ? -(.36 + .05 * Math.sin(H.t * 3.1 + h.rotation.y)) : -open * 1.15; /* (763) a generator's lid stands VENTED: its glowing heart shows -- drop a grenade in */
   // the neon breathes; a hit / a spawn flashes it
   const fl = H.flashT > 0 || (H.st === 'open' && (H.st_t * 10) % 1 < .5), nm = H.KV.neon; H.eye.material = fl ? HVM.flash : nm; for (const b of H.neon) b.material = H.flashT > 0 ? HVM.flash : nm;
   H.collar.rotation.z = Math.sin(H.t * 1.7) * .04;
@@ -922,7 +922,7 @@ function nestCue(S, dt) { if (S.style) return; const X = S.bst === 'exposed' && 
       if (NEST.holes && !netGuest()) nestSwallow(S.mouth, NEST.hatchR, HVC.pipeTop - .6 + S.c.y, HVC.pipeTop + 1.3 + S.c.y, q => { /* the blast bursts out of the hatch, the core goes */
         explode(q, 4, 1.6, 1.2, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 4, T: .45 }); for (let k = 0; k < 24; k++) spark(q, new THREE.Vector3(rand(-3, 3), rand(5, 13), rand(-3, 3)), rand(.4, .8), rand(.3, .6), 8 + (k % 4), [2.6, 1.6, .5], { drag: 1.5 });
         if (S.B.alive && S.bst === 'exposed') beaconHurt(S, (S.coreHp || HIVE.coreHp) + 1, q); }); } }
-  if (NEST.holes && !netGuest()) for (const H of S.hubs) if (H.alive && H.gen) { const top = _hNs.copy(H.b0).addScaledVector(H.up, (HUB_TOP + .1) * H.k);
+  if (NEST.holes && !netGuest()) for (const H of S.hubs) if (H.alive && H.gen && !H.D.buried) { const top = _hNs.copy(H.b0).addScaledVector(H.up, (HUB_TOP + .1) * H.k);
     if (Math.random() < dt * 2.5) spark(top, H.up.clone().multiplyScalar(rand(1, 2.5)).add(new THREE.Vector3(rand(-.5, .5), 0, rand(-.5, .5))), rand(.15, .3), rand(.3, .5), 8, H.KV.rgb, { drag: 1.5 }); /* its heart breathes out of the vent */
     nestSwallow(top, NEST.holeR * H.k, top.y - .5 * H.k, top.y + 1.1 * H.k, q => { explode(q, 4.2, 1.6, 1.3, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 4.5, T: .5 }); /* OVERLOAD */
       for (let k = 0; k < 20; k++) spark(q, H.up.clone().multiplyScalar(rand(4, 11)).add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))), rand(.4, .8), rand(.3, .6), 8 + (k % 4), H.KV.rgb, { drag: 1.5 }); if (H.alive) hiveHurt(H, 999, q); }); }
