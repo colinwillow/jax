@@ -170,7 +170,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   if (H.flashT > 0) H.flashT -= dt;
   // the spawn cycle: idle (count down) -> open (the iris opens, the eye flashes) -> launch -> close
   const K = H.gen ? null : HIVE_KINDS[H.kind]; let open = 0; /* (build 571) a GENERATOR spawns nothing: it powers its base */
-  if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (K.mine(H.home) < (K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = H.cdMax = 1; } } }
+  if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (hiveGate(H, K.mine(H.home), K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = H.cdMax = 1; } } }
   else if (H.st === 'open') { H.st_t += dt; open = Math.min(1, H.st_t / HIVE.open);
     if (H.st_t >= HIVE.open) { const e = netGuest() ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = H.cdMax = rand(...HIVE.cd); H.flashT = .18;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2.5 });
@@ -487,7 +487,7 @@ function hiveCoreBar(S) { let el = HIVE.coreEl; const show = (S.bst === 'exposed
 HIVE.baseCap = 4; HIVE.baseCd = [2.2, 3.4]; /* (build 575) the build time of a replacement */
 HIVE.roster = { flyer: 3, wasp: 4, golem: 3 }; /* (build 575, docs/HIVES.md) the ROSTER CAP: a base keeps this many of its own alive -- kill one, it sends another; only killing the base ends it */
 function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'flyer']; if (!K) return; let open = 0; S.spT += dt;
-  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (K.mine(S.home) < (HIVE.roster[S.D.kind] || HIVE.baseCap)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); flyBeep(S.mouth, 520, .12); } else S.cd = 1; } } }
+  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster[S.D.kind] || HIVE.baseCap)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); flyBeep(S.mouth, 520, .12); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
     if (S.spT >= .55) { const out = S.c.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).setY(0).normalize().multiplyScalar(4.3)); /* a walker lands beside the drum */
       const e = netGuest() ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) });
@@ -564,7 +564,7 @@ function walkerTick(S, dt) { if (S.blown) { hiveCacheTick(S, dt); if (S.fireT > 
     if (S.wt <= 0) { S.wst = 'open'; S.wt = HWB.open; S.walked = false; const i = STATIC.indexOf(S.doorCol); if (i >= 0) STATIC.splice(i, 1); sfxSet('whoosh', .45, .7, .8); sfxSet('imp_metal', .3, .5, .6);
       for (let q = 0; q < 8; q++) puff(new THREE.Vector3(0, .3, HWB.d / 2).applyAxisAngle(_hY, S.face).add(S.c), new THREE.Vector3(rand(-2, 2), rand(0, 1), rand(1, 3)).applyAxisAngle(_hY, S.face), rand(.5, .9), .3, 1.4, 0xd8d4e0, 0x8a8494, false, .6, 2); } }
   else if (S.wst === 'open') { S.door = Math.min(1, S.door + dt / HWB.slide); for (const l of S.lamps) l.material = HVK.wasp.neon;
-    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && K.mine(S.home) < (HIVE.roster[S.D.kind] || 3)) walkerOut(S); }
+    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && hiveGate(S, K.mine(S.home), HIVE.roster[S.D.kind] || 3)) walkerOut(S); }
     if (S.wt <= 0) { S.wst = 'shut'; S.wt = rand(...HWB.shut); if (STATIC.indexOf(S.doorCol) < 0) STATIC.push(S.doorCol); for (const l of S.lamps) l.material = HVM.dead; sfxSet('imp_metal', .45, .45, .55); sfxSet('clang', .3, .5, .6); } }
   // the door halves slide into the walls; the core pulses, its rings turn; a hit flashes it
   const o = S.door * HWB.dw / 2; S.doors[0].position.x = -HWB.dw / 4 - o; S.doors[1].position.x = HWB.dw / 4 + o;
@@ -698,7 +698,7 @@ function fbTick(S, dt) { const P = player;
     sfxSet('whoosh', .6, .5, .6); sfxSet('rumble', .6, .9, 1); for (const n of S.neon) n.material = HVM.flash; }
   hiveCoreBar(S); }
 function fbSpawnTick(S, dt) { const P = player, K = HIVE_KINDS.flyer; let open = 0; S.spT += dt;
-  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake + HFB.h && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (K.mine(S.home) < (HIVE.roster.flyer || 3)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); } else S.cd = 1; } } }
+  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake + HFB.h && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster.flyer || 3)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
     if (S.spT >= .55) { const m = S.fg.localToWorld(new THREE.Vector3(0, -1.9, 0)), F = netGuest() ? null : K.spawn(m.x, m.y, m.z, S.home); if (F) { F.vel.set(rand(-1, 1), -5, rand(-1, 1)); }
       S.sp = 'close'; S.spT = 0; S.cd = F || netGuest() ? rand(...HIVE.baseCd) : 1.5;
@@ -735,8 +735,8 @@ try { const o = JSON.parse(localStorage.getItem('jax.eng') || 'null'); if (o) Ob
 // robot / kasa) notices her only within ENG.aware m in 3D (height counts; flyers / wasps keep their leash) AND with LINE OF SIGHT: a ray from its eye to her
 // chest against the blocks + the solid boxes, rechecked ENG.losHz times a second per enemy (staggered). It remembers her for ENG.mem s after it loses sight,
 // then goes back to wandering. Its shots: fired only with sight, and they stop on blocks / walls (04 mechThink / updateMechShots).
-Object.assign(ENG, { aware: 24, los: true, losHz: 3, mem: 1.5 });
-try { const o = JSON.parse(localStorage.getItem('jax.eng2') || 'null'); if (o) { ENG.aware = +o.aware || ENG.aware; ENG.los = o.los !== false; } } catch (e) {}
+Object.assign(ENG, { aware: 24, los: true, losHz: 3, mem: 1.5, repMin: 6, repMax: 12, stagger: 3 });
+try { const o = JSON.parse(localStorage.getItem('jax.eng2') || 'null'); if (o) { ENG.aware = +o.aware || ENG.aware; ENG.los = o.los !== false; if (o.repMin != null) ENG.repMin = +o.repMin; if (o.repMax != null) ENG.repMax = +o.repMax; } } catch (e) {}
 const _lA = new THREE.Vector3(), _lB = new THREE.Vector3();
 function engLos(a, b) { const d = a.distanceTo(b), n = Math.ceil(d / .45); for (let i = 1; i < n; i++) { _lB.lerpVectors(a, b, i / n); if (_lB.y <= 0 || cellAt(_lB.x, _lB.y, _lB.z)) return false;
     for (const S of STATIC) if (!S.sky && _lB.x > S.min.x && _lB.x < S.max.x && _lB.y > S.min.y && _lB.y < S.max.y && _lB.z > S.min.z && _lB.z < S.max.z) return false; } return true; }
@@ -761,9 +761,9 @@ function engTick() { const P = player; if (typeof GF !== 'undefined' && GF.kind 
   for (const G of list) { G.eng = ok.has(G._k) && n < ENG.max; if (G.eng) n++; }
   ENG.n = n; ENG.peak = Math.max(ENG.peak, n); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.eng', JSON.stringify({ leash: ENG.leash, kinds: ENG.kinds, max: ENG.max })); } catch (e) {} };
-  { const sv2 = () => { try { localStorage.setItem('jax.eng2', JSON.stringify({ aware: ENG.aware, los: ENG.los })); } catch (e) {} }, b = document.createElement('button'), lb = () => b.textContent = 'ENEMY LOS ' + (ENG.los ? 'ON' : 'OFF'); lb();
+  { const sv2 = () => { try { localStorage.setItem('jax.eng2', JSON.stringify({ aware: ENG.aware, los: ENG.los, repMin: ENG.repMin, repMax: ENG.repMax })); } catch (e) {} }, b = document.createElement('button'), lb = () => b.textContent = 'ENEMY LOS ' + (ENG.los ? 'ON' : 'OFF'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ENG.los = !ENG.los; lb(); sv2(); }); perfRow('ENEMIES', b); ENG._sv2 = sv2; }
-  for (const [n, k, lo, hi, st] of [['ENEMY LEASH (m)', 'leash', 15, 80, 1], ['MAX KINDS ENGAGED', 'kinds', 1, 5, 1], ['MAX ATTACKERS', 'max', 2, 20, 1], ['AWARE 3D (m)', 'aware', 8, 60, 1]]) {
+  for (const [n, k, lo, hi, st] of [['ENEMY LEASH (m)', 'leash', 15, 80, 1], ['MAX KINDS ENGAGED', 'kinds', 1, 5, 1], ['MAX ATTACKERS', 'max', 2, 20, 1], ['AWARE 3D (m)', 'aware', 8, 60, 1], ['RESPAWN DELAY MIN (s)', 'repMin', 0, 30, .5], ['RESPAWN DELAY MAX (s)', 'repMax', 0, 40, .5]]) {
     const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
     const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = st; i.value = ENG[k]; i.style.flex = '1';
     const lb = () => t.textContent = n + ' ' + ENG[k]; lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
@@ -833,3 +833,9 @@ function fbRiding(S) { const P = player; if (!S.cols || !P.grounded) return null
   for (const b of S.cols) if (Math.abs(P.pos.y - b.max.y) < .2 && P.pos.x > b.min.x - .2 && P.pos.x < b.max.x + .2 && P.pos.z > b.min.z - .2 && P.pos.z < b.max.z + .2) { S.fg.updateMatrixWorld(true); return S.fg.worldToLocal(P.pos.clone()); }
   return null; }
 function fbColsOff(S) { for (const b of S.cols || []) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } S.cols = []; S.colL = []; }
+
+// (build 680, his: "the rate bases produce extra guys -- after you kill a guy it produces another one -- should NOT be immediate. Somewhat delayed, somewhat
+// staggered... wait at least 5-10 seconds") THE REFILL GATE for every base / hive (o = its sector or hub): a kill of one of its own (its alive count drops)
+// holds its refill ENG.repMin..repMax s (randomised per kill), and it never spawns twice within ENG.stagger s -- a wave's refill trickles out. Caps unchanged.
+function hiveGate(o, n, cap) { if (o._n != null && n < o._n) o.refillAt = Math.max(o.refillAt || 0, clock + rand(Math.min(ENG.repMin, ENG.repMax), Math.max(ENG.repMin, ENG.repMax)));
+  o._n = n; if (n >= cap || clock < (o.refillAt || 0) || clock - (o.lastSp ?? -99) < ENG.stagger) return false; o.lastSp = clock; o._n = n + 1; return true; }
