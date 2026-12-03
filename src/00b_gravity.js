@@ -35,7 +35,12 @@ function gravUp(pos, out = new THREE.Vector3()) {
 // gravRC(pos, up) -> s, the offset of the TANGENT PLANE under her from the centre (the plane her local frame's y = 0 sits on: s = UP.q + r).
 // The old axis field (gravUpAxis) is kept for the r = 0 kinds (the voxel planet) and for the flyers, who fly in whole face frames.
 const _grc = new THREE.Vector3();
-function gravRC(pos, up) { const c = GF.cube.c, hi = GF.cube.h - GF.cube.r, d = _grc.subVectors(pos, c);
+// (rubik, 05n) A TURNING LAYER: while GF.turn.on, the half-space past the seam plane (T.L x (p - c)[T.ax] > T.lim -- a turn about that axis never changes it)
+// is the static field TURNED by the layer's angle T.q: her floor there IS the turning tiles' surface (up and height rotate with it), one continuous rule.
+GF.turn = null; const _grt = new THREE.Vector3();
+function gravRC(pos, up) { const T = GF.turn; if (T && T.on) { const d = _grt.subVectors(pos, T.c); if (T.L * d.getComponent(T.ax) > T.lim) { d.applyQuaternion(T.qi).add(T.c); const s = gravRC0(d, up); up.applyQuaternion(T.q); return s; } }
+  return gravRC0(pos, up); }
+function gravRC0(pos, up) { const c = GF.cube.c, hi = GF.cube.h - GF.cube.r, d = _grc.subVectors(pos, c);
   const qx = Math.max(-hi, Math.min(hi, d.x)), qy = Math.max(-hi, Math.min(hi, d.y)), qz = Math.max(-hi, Math.min(hi, d.z));
   up.set(d.x - qx, d.y - qy, d.z - qz); const L = up.length();
   if (L < 1e-6) { const ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z); /* deep inside the inner box: the nearest face */
@@ -107,6 +112,7 @@ GF.hyst = .35;
 function gravSwitchOk(pos, want, cur) { if (GF.kind !== 'cube') return true; const d = _gw.subVectors(pos, GF.cube.c); return Math.abs(d.dot(want)) > Math.abs(d.dot(cur)) + GF.hyst; }
 // top of update(): her (world) state into the local frame of the face she is over
 function gravTick(dt, P) {
+  if (GF.mover) GF.mover(dt, P);     // (rubik, 05n) a moving body under her: it carries her (pos, velocity, frame) here, the one place her frame is written, before the field reads it
   if (GF.orb) gravOrbit(dt, P);           // (build 3xx) ?sb=orbit: which body owns her (the flat world or a cube); capture / escape
   if (GF.kind === 'flat') return;
   gravRescue(P, dt);                       // (build 290) the safety net: NaN / far off the planet / lost in the air -> back on her last safe spot

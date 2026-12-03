@@ -1,6 +1,6 @@
 // ================================================================ THE RUBIK CUBE (sandbox ?sb=rubik, "RUBIK CUBE"). His: "picture a literal Rubik's cube, each face
 // a 3x3. You jump in the air and shoot down, and when you shoot the blocks they change colour, and you've got to get all one side blue, all one side yellow...
-// once they're lined up that opens a port hole and you drop a bomb in and it explodes." -- STEP 1: the cube + the colour faces (the layer TURNS are step 2).
+// once they're lined up that opens a port hole and you drop a bomb in and it explodes." -- STEP 1: the cube + the colour faces; STEP 2 (below rbFit): the LAYER TURNS, "every five or ten seconds one of the layers literally rotates, and if you're on that side you rotate with it".
 // Built on the cube hive's recipe (05d CHV): ONE rounded gravity body over the street (00b GF.orb), a PAD under it that shoots her up into its capture band.
 //  * THE BODY: RB.h half size (a 3 x 3 of RB.s = 2h/3 m cubies). The PHYSICS is one rounded box (her floor, the gravity field: continuous over edges + corners);
 //    the LOOK is 26 dark plastic cubies (one InstancedMesh) + 54 painted, bevelled STICKER tiles (one InstancedMesh, colour per instance).
@@ -11,8 +11,8 @@
 //    at it) BLOWS the face: the tiles fly off as shards, a blast, a shock ring, shake. A locked / blown face ignores shots.
 //  * ALL SIX BLOWN = THE FINALE: a charge-up, then the cube bursts (the cubies fly), the gravity lets go, loot rains on the pad.
 //  * HUD: a chip per face (its leading colour, n / 9, OPEN, X); the face she stands on is outlined. Perf MISC: RUBIK COLOURS 6 / 4 / 3, SCRAMBLE.
-const RB = { on: /[?&]sb=rubik\b/.test(location.search), at: [40, -24], h: 6, r: .8, lift: 30, g: .95, n: 6, charge: 2.4, built: false, t: 0, dead: false };
-try { const o = JSON.parse(localStorage.getItem('jax.rubik') || 'null'); if (o && [3, 4, 6].includes(o.n)) RB.n = o.n; } catch (e) {}
+const RB = { on: /[?&]sb=rubik\b/.test(location.search), at: [40, -24], h: 6, r: .8, lift: 30, g: .95, n: 6, charge: 2.4, built: false, t: 0, dead: false, tOn: true, every: 8, tdur: 1.2, warn: 1 };
+try { const o = JSON.parse(localStorage.getItem('jax.rubik') || 'null'); if (o && [3, 4, 6].includes(o.n)) RB.n = o.n; if (o && o.tOn != null) RB.tOn = !!o.tOn; if (o && o.every >= 3 && o.every <= 20) RB.every = o.every; if (o && o.tdur >= .5 && o.tdur <= 3) RB.tdur = o.tdur; } catch (e) {}
 RB.s = 2 * RB.h / 3;
 const RBCOL = [{ n: 'RED', hex: '#ff2448' }, { n: 'BLUE', hex: '#2b72ff' }, { n: 'YELLOW', hex: '#ffd21a' }, { n: 'GREEN', hex: '#22e86a' }, { n: 'WHITE', hex: '#eef3ff' }, { n: 'ORANGE', hex: '#ff7514' }].map(c => ({ ...c, c: new THREE.Color(c.hex) }));
 // the six faces (top, +x, -z, -x, +z, bottom) and a tangent pair on each
@@ -76,6 +76,8 @@ function rbBuild() { const [x, z] = RB.at, h = RB.h, s = RB.s, P = player; RB.bu
   // its hook into the hits (05d hiveAt / hiveBlast: bullets, melee, blasts)
   const S = RB.S = { D: { id: 'rubik', kind: 'flyer', style: 'rubik' }, M: { open: false }, style: 'rubik', hubs: [], c, awake: true, t: 0, bst: 'sealed', blown: false,
     beaconAt: (p, pad) => rbAt(p, pad), beaconBlast: (p, R) => rbBlast(p, R), tick: null }; S.B = { alive: true }; for (const T of RB.st) T.T.S = S; for (const F of RB.face) F.T.S = S; HIVE.live.push(S);
+  for (const F of RB.face) F.qb = F.g.quaternion.clone();
+  rbWarnMake(); RB.tq = { st: 'idle', t: RB.every }; GF.turn = { on: false, c, ax: 0, L: 1, lim: s / 2, q: new THREE.Quaternion(), qi: new THREE.Quaternion() }; GF.mover = rbMover;
   rbScramble(); rbPose(0);
   if (!RB.placed) { RB.placed = true; P.pos.set(x, gy, z + 9); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); }
   try { warmObj(root); } catch (e) {} }
@@ -165,7 +167,7 @@ function rbTick(dt) { const P = player, B = RB.B; RB.t += dt; RB.S.awake = true;
     if (Math.floor(RB.fin * 4) !== Math.floor((RB.fin - dt) * 4)) flyBeep(B.c, Math.floor(RB.fin * 4) % 2 ? 660 : 990, .25);
     if (RB.fin >= RB.charge) rbBoom(); }
   rbFlyTick(dt); rbHud(); }
-function rbBoom() { const B = RB.B, P = player, c = B.c.clone(); RB.dead = true; RB.S.blown = true; RB.S.B.alive = false; RB.landT = 0; RB.fin = null; RB.cubM.emissiveIntensity = .25;
+function rbBoom() { const B = RB.B, P = player, c = B.c.clone(); rbTurnStop(); RB.dead = true; RB.S.blown = true; RB.S.B.alive = false; RB.landT = 0; RB.fin = null; RB.cubM.emissiveIntensity = .25;
   if (GF.orb) { if (GF.orb.own === 0) orbTake('world', P); GF.orb.bodies.length = 0; GF.orb.ceil = 1e4; } const j = STATIC.indexOf(RB.stc); if (j >= 0) STATIC.splice(j, 1);
   RB.root.visible = false;
   for (const C of RB.cub) { const w = C.home.clone().applyQuaternion(C.Q).add(c), v = w.clone().sub(c).normalize().multiplyScalar(rand(8, 18)); v.y += rand(2, 8); rbShard(RB.cubes.geometry, RB.cubM, w, C.Q, v, 3.2, 14); }
@@ -179,7 +181,7 @@ function rbBoom() { const B = RB.B, P = player, c = B.c.clone(); RB.dead = true;
 BANNER.msg['RUBIK CUBE DESTROYED'] = ['RUBIK CUBE', 'DESTROYED'];
 for (const n of RBNAME) { BANNER.msg[n + ' FACE LOCKED'] = [n + ' FACE', 'LOCKED']; BANNER.msg[n + ' FACE BLOWN'] = [n + ' FACE', 'BLOWN']; }
 // SCRAMBLE (perf): new colours; after the finale it also brings the cube back (body, gravity)
-function rbReset() { if (!RB.built) return; for (const C of RB.cub) C.Q.identity(); for (const S of RB.st) { S.sink = null; S.gone = false; }
+function rbReset() { if (!RB.built) return; rbTurnStop(); for (const C of RB.cub) C.Q.identity(); for (const S of RB.st) { S.sink = null; S.gone = false; }
   if (RB.dead) { RB.dead = false; RB.S.blown = false; RB.S.B.alive = true; RB.root.visible = true; if (!STATIC.includes(RB.stc)) STATIC.push(RB.stc); if (GF.orb) { GF.orb.bodies.length = 0; GF.orb.bodies.push(RB.B); } }
   RB.fire = []; rbScramble(); rbPose(0); sfxSet('ui', .5, .8, .9); }
 function rbFit() { const B = RB.B; if (!B || RB.dead) return; const top = chvTopAt(B.c.x, B.c.z, B.h + 2), want = Math.round(Math.max(RB.lift, top + 10) + B.h); if (want <= B.c.y) return; /* a tall roof loaded under it: lift it clear */
@@ -201,14 +203,77 @@ function rbHud() { const P = player, B = RB.B; let el = RB.hudEl; const show = !
   const key = mine + '|' + cells.map(c => c.join(',')).join(';') + '|' + Math.floor(RB.t * 3) % 2; if (key === RB.hudKey) return; RB.hudKey = key; const blink = Math.floor(RB.t * 3) % 2;
   cells.forEach(([f, hx, txt], i) => { const c = el.children[i + 1]; c.firstChild.style.background = hx; c.lastChild.textContent = txt; c.style.borderColor = f === mine ? '#ffe680' : 'transparent';
     c.style.color = txt === 'OPEN' ? (blink ? hx : '#fff') : txt === 'X' ? '#777' : '#fff'; }); }
+// ---- STEP 2: THE LAYER TURNS. Every RB.every s one OUTER layer (an axis, a side) turns 90 deg over RB.tdur s (smoothstep), RB.warn s after its warning
+// (the layer's edge lights flash amber + a rumble). The cubies' Q turn, so their stickers ride round to the next faces, exactly as a real cube.
+//  * HER: the turning slab is a half-space (past the seam plane); the gravity field there is the static field turned with it (00b gravRC + GF.turn), so
+//    her floor is the turning tiles. If she's on it (in the slab, grounded or within 1 m of its skin) rbMover CARRIES her: position, velocity and her whole
+//    frame (Qd / Qv / Qc) by the same small turn, at the top of her frame (00b gravTick -> GF.mover: the one writer), so the field already agrees with her --
+//    no re-expression, no snap, nothing to fall through. In the air she is not carried: the cube turns under her.
+//  * grenades resting / rolling on the slab ride along too (their position, and their throw frame or velocity).
+//  * a layer only turns if none of its 4 side faces is LOCKED or BLOWN (it would tear a solved face apart): a locked face holds its layers still. The
+//    turning face itself may be anything (it only spins in place). After a turn every open face is checked: a turn can complete a face.
+//  * Perf MISC: RUBIK TURNS ON / OFF, RUBIK TURN EVERY s, RUBIK TURN SPEED s/turn.
+const RBAX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], _rkDR = new THREE.Quaternion(), _rkT = new THREE.Vector3();
+function rbPickLayer() { const opts = []; for (let ax = 0; ax < 3; ax++) for (const L of [-1, 1]) {
+    if (!RB.face.every((F, f) => Math.abs(RBF[f].n.getComponent(ax)) > .5 || F.st === 'open')) continue; if (RB.tq.last === ax + ',' + L && Math.random() < .7) continue; opts.push({ ax, L }); }
+  if (!opts.length) return null; const o = opts[Math.floor(Math.random() * opts.length)]; o.dir = Math.random() < .5 ? 1 : -1; return o; }
+function rbWarnMake() { const m = RB.warnM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.5, .25), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), geo = new THREE.BoxGeometry(1, 1, 1);
+  const seam = RB.wSeam = new THREE.Group(), out = RB.wOut = new THREE.Group(); RB.root.add(seam, out); seam.visible = out.visible = false;
+  for (let i = 0; i < 4; i++) { seam.add(new THREE.Mesh(geo, m)); out.add(new THREE.Mesh(geo, m)); } }
+function rbWarnShow(T) { const h = RB.h, s = RB.s, A = RBAX[T.ax], len = 2 * h - 2 * RB.r, sides = RBF.filter(F => Math.abs(F.n.getComponent(T.ax)) < .5).map(F => F.n);
+  sides.forEach((n, i) => { const w = _rkT.crossVectors(n, A).normalize();
+    const put = (mesh, at) => { _rkM.makeBasis(w, n, A); mesh.quaternion.setFromRotationMatrix(_rkM); mesh.position.copy(at); mesh.scale.set(len, .06, .16); };
+    put(RB.wSeam.children[i], n.clone().multiplyScalar(h + .06).addScaledVector(A, T.L * s / 2));                    /* the seam ring: where the layer meets the middle */
+    put(RB.wOut.children[i], n.clone().multiplyScalar(h - .45).addScaledVector(A, T.L * (h + .06))); });             /* the turning face's rim: it turns with the layer */
+  RB.wOut.quaternion.identity(); RB.wSeam.visible = RB.wOut.visible = true; RB.warnM.opacity = 1; RB.wFade = 0; }
+// the rumble: two low saws through a low-pass, swelling over the warning, held through the turn
+function rbRumble(T) { if (!AC) return; try { const d = player.pos.distanceTo(RB.B.c), v = .32 * clamp(1.3 - d / 45, 0, 1); if (v <= .01) return; const t = AC.currentTime, lp = AC.createBiquadFilter(), g = AC.createGain(); lp.type = 'lowpass'; lp.frequency.value = 170;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + RB.warn); g.gain.setValueAtTime(v, t + T - .15); g.gain.linearRampToValueAtTime(0, t + T + .25); lp.connect(g); g.connect(OUT());
+  for (const f of [38, 57]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + T); o.connect(lp); o.start(t); o.stop(t + T + .3); } } catch (e) {} }
+function rbTurnStop() { const T = RB.tq; if (!T) return; if (T.st === 'turn') T.lay.forEach((C, i) => C.Q.copy(T.Q0[i])); T.st = 'idle'; T.t = RB.every; if (GF.turn) GF.turn.on = false; if (RB.wSeam) RB.wSeam.visible = RB.wOut.visible = false;
+  for (const F of RB.face || []) if (F.qb) F.g.quaternion.copy(F.qb); }
+// the small turn dR (about the layer's axis, through the centre) applied to whatever is on the slab
+function rbOnSlab(p, T) { return T.L * (p.getComponent(T.ax) - RB.B.c.getComponent(T.ax)) > RB.s / 2; }
+function rbCarry(P, T, dR) { const c = RB.B.c;
+  if (GF.kind === 'cube' && GF.orb && GF.orb.own === 0 && rbOnSlab(P.pos, T)) { gravRC(P.pos, _rkT); if (P.grounded || GF.rcH < 1) {   /* (GF.turn still at the last angle: her height on the slab as it was) */
+      P.pos.sub(c).applyQuaternion(dR).add(c); P.vel.applyQuaternion(dR); GF.Qd.premultiply(dR).normalize(); GF.Qv.premultiply(dR).normalize(); GF.Qc.premultiply(dR).normalize();
+      if (GF.lastW.lengthSq() > 0) GF.lastW.sub(c).applyQuaternion(dR).add(c); RB.carryN = (RB.carryN || 0) + 1; } }
+  for (const G of grenades) { const p = G.m.position; if (!rbOnSlab(p, T) || orbDist(RB.B, p) > 1.2) continue; p.sub(c).applyQuaternion(dR).add(c); G.m.quaternion.premultiply(dR); if (G.Q) G.Q.premultiply(dR); else if (G.v) G.v.applyQuaternion(dR); } }
+// THE MOVER (00b gravTick, top of every frame, her position still world): the turn clock, the cubies, the field, the carry
+function rbMover(dt, P) { const T = RB.tq; if (!RB.built || RB.dead || !T || selecting) return; const onIt = !!(GF.orb && GF.orb.own === 0);
+  if (RB.wFade > 0) { RB.wFade -= dt; RB.warnM.opacity = Math.max(0, RB.wFade / .4); if (RB.wFade <= 0) RB.wSeam.visible = RB.wOut.visible = false; }
+  if (T.st === 'idle') { if (!RB.tOn) { T.t = Math.max(T.t, RB.warn + .5); return; } T.t -= dt; if (T.t > RB.warn) return;
+    const o = rbPickLayer(); if (!o) { T.t = RB.every; return; } Object.assign(T, o, { st: 'warn', w: 0 }); rbWarnShow(T); rbRumble(RB.warn + RB.tdur); return; }
+  if (T.st === 'warn') { T.w += dt; RB.warnM.opacity = Math.sin(T.w * 26) > 0 ? 1 : .2; if (onIt) shake = Math.max(shake, .04 + .05 * T.w / RB.warn);
+    if (T.w < RB.warn) return;
+    T.st = 'turn'; T.k = 0; T.th = 0; T.lay = RB.cub.filter(C => Math.round(_rkT.copy(C.home).applyQuaternion(C.Q).getComponent(T.ax) / RB.s) === T.L); T.Q0 = T.lay.map(C => C.Q.clone());
+    T.tf = RBF.findIndex(F => F.n.getComponent(T.ax) === T.L);
+    Object.assign(GF.turn, { on: true, ax: T.ax, L: T.L, lim: RB.s / 2 }); GF.turn.c.copy(RB.B.c); GF.turn.q.identity(); GF.turn.qi.identity(); RB.warnM.opacity = .9; return; }
+  if (T.st !== 'turn') return;
+  T.k = Math.min(1, T.k + dt / RB.tdur); const e = T.k * T.k * (3 - 2 * T.k), th = T.dir * Math.PI / 2 * e, A = RBAX[T.ax];
+  _rkDR.setFromAxisAngle(A, th - T.th); T.th = th; rbCarry(P, T, _rkDR);                  /* carried by this frame's step, measured on the slab as it was */
+  GF.turn.q.setFromAxisAngle(A, th); GF.turn.qi.copy(GF.turn.q).invert();                   /* then the field takes the new angle: she and it agree */
+  T.lay.forEach((C, i) => C.Q.copy(GF.turn.q).multiply(T.Q0[i])); RB.wOut.quaternion.copy(GF.turn.q); if (T.tf >= 0) RB.face[T.tf].g.quaternion.copy(GF.turn.q).multiply(RB.face[T.tf].qb);
+  if (onIt) shake = Math.max(shake, .07);
+  if (T.k < 1) return;
+  T.lay.forEach(C => { snapQ(C.Q); C.Q.normalize(); }); if (T.tf >= 0) RB.face[T.tf].g.quaternion.copy(RB.face[T.tf].qb); GF.turn.on = false;
+  T.st = 'idle'; T.t = RB.every; T.last = T.ax + ',' + T.L; RB.wFade = .4; RB.turnN = (RB.turnN || 0) + 1;
+  sfxSet('clang', .45, .55, .65); sfxSet('imp_metal', .45, .6, .7); if (onIt) { shake = Math.max(shake, .25); haptic(30); }
+  for (let f = 0; f < 6; f++) if (RB.face[f].st === 'open' && rbSolid(f)) rbLock(f); }
 // the loop hook (10_update, every frame: near or far)
 function rubikTick(dt) { if (!RB.on || selecting) return; if (!RB.built) { RB.wait = (RB.wait || 0) + dt; if (RB.wait > 1.2) { try { rbBuild(); } catch (e) { RB.err = String(e && e.stack || e).slice(0, 300); RB.on = false; console.warn('rubik', e); } } return; }
   try { rbTick(dt); } catch (e) { RB.err = String(e && e.stack || e).slice(0, 300); } }
 setTimeout(() => aimRegister(2, 'rubik', add => { if (!RB.built || RB.dead) return; for (const F of RB.face) if (F.st === 'locked') add(() => RB.B.c.clone().addScaledVector(RBF[F.f].n, RB.h + .3), 1.3, F.T); }), 0);
-setTimeout(() => { if (!RB.on || typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.rubik', JSON.stringify({ n: RB.n })); } catch (e) {} };
+setTimeout(() => { if (!RB.on || typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.rubik', JSON.stringify({ n: RB.n, tOn: RB.tOn, every: RB.every, tdur: RB.tdur })); } catch (e) {} };
   const mk = (lb, fn) => { const b = document.createElement('button'); const draw = () => b.textContent = lb(); draw(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); draw(); }); perfRow('MISC', b); };
   mk(() => 'RUBIK COLOURS ' + RB.n, () => { RB.n = RB.n === 6 ? 4 : RB.n === 4 ? 3 : 6; save(); rbReset(); });
-  mk(() => 'RUBIK SCRAMBLE', () => rbReset()); }, 0);
+  mk(() => 'RUBIK SCRAMBLE', () => rbReset());
+  mk(() => 'RUBIK TURNS ' + (RB.tOn ? 'ON' : 'OFF'), () => { RB.tOn = !RB.tOn; save(); });
+  for (const [n, k, lo, hi, st] of [['RUBIK TURN EVERY s', 'every', 3, 20, 1], ['RUBIK TURN SPEED s/turn', 'tdur', .5, 3, .1]]) {
+    const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = lo; i.max = hi; i.step = st; i.value = RB[k]; i.style.flex = '1';
+    const lb = () => t.textContent = n + ' ' + RB[k]; lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+    i.addEventListener('input', () => { RB[k] = +i.value; lb(); save(); }); r.append(t, i); perfRow('MISC', r); } }, 0);
 // (debug) JAX.rubik('info' | 'solve', f (paint face f one colour: it locks) | 'nade', f (a grenade dropped into face f's port) | 'blow', f | 'all' | 'hit', f, k (shoot sticker k of face f) | 'on' (put her on top))
 function rbDbg(c, f = 0, k = 0) { if (!RB.built) return { on: RB.on, wait: RB.wait, err: RB.err }; const P = player, B = RB.B, F = RB.face[f];
   if (c === 'solve') { for (const S of rbOnFace(f)) S.col = S.from = 0; if (rbSolid(f)) rbLock(f); return F.st; }
@@ -216,6 +281,7 @@ function rbDbg(c, f = 0, k = 0) { if (!RB.built) return { on: RB.on, wait: RB.wa
   if (c === 'blow') { if (F.st === 'open') rbDbg('solve', f); rbBlow(F); return RB.face.map(o => o.st); }
   if (c === 'all') { for (let i = 0; i < 6; i++) rbDbg('blow', i); return RB.fin; }
   if (c === 'hit') { const S = rbOnFace(f)[k]; if (!S) return null; const w = S.pos.clone().applyQuaternion(RB.cub[S.ci].Q).add(B.c); const T = rbAt(w, .1); if (T) hiveHurt(T, 1, w); return [S.col, T === S.T]; }
+  if (c === 'turn') { rbTurnStop(); Object.assign(RB.tq, { st: 'warn', w: 0, ax: f, L: k || 1, dir: 1 }); rbWarnShow(RB.tq); rbRumble(RB.warn + RB.tdur); return RB.tq; }
   if (c === 'on') { P.pos.copy(B.c).setY(B.c.y + B.h + 2); P.vel.set(0, 0, 0); return true; }
-  return { c: B.c.toArray(), h: B.h, n: RB.n, own: GF.orb && GF.orb.own, kind: GF.kind, dead: RB.dead, fin: RB.fin, err: RB.err, faces: RB.face.map((o, i) => o.st + ':' + rbOnFace(i).map(S => S.gone ? '-' : S.col).join('')), fly: RB.fly.length }; }
+  return { c: B.c.toArray(), h: B.h, n: RB.n, own: GF.orb && GF.orb.own, kind: GF.kind, dead: RB.dead, fin: RB.fin, err: RB.err, faces: RB.face.map((o, i) => o.st + ':' + rbOnFace(i).map(S => S.gone ? '-' : S.col).join('')), fly: RB.fly.length, turn: RB.tq && { st: RB.tq.st, ax: RB.tq.ax, L: RB.tq.L, k: RB.tq.k, t: RB.tq.t }, carried: RB.carryN || 0 }; }
 setTimeout(() => { if (window.JAX) window.JAX.rubik = rbDbg; }, 0);
