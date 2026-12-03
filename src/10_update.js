@@ -818,7 +818,7 @@ renderer.info.autoReset = false;
      Perf DEBUG: BUILD IN PLAY: HIDDEN / SHOWN (jax.buildplay) */
   { let show = false; try { show = localStorage.getItem('jax.buildplay') === '1'; } catch (e) {}
     const css = document.createElement('style'); css.textContent = 'body.buildhide:not(.selecting):not(.perfopen) #build { visibility: hidden !important; pointer-events: none !important; }'; document.head.appendChild(css);
-    const sync = () => { document.body.classList.toggle('buildhide', !show); document.body.classList.toggle('perfopen', !!PERF.on); }; sync();
+    const sync = () => { document.body.classList.toggle('buildhide', !show); document.body.classList.toggle('perfopen', !!PERF.on); }; sync(); try { new MutationObserver(sync).observe(box, { attributes: true, attributeFilter: ['class'] }); } catch (e) {} /* (776) any close path -- the CLOSE bar, the badge -- re-hides the badge */
     badge.addEventListener('pointerdown', () => setTimeout(sync, 0));
     const dbg = document.getElementById('setdebug'); if (dbg) dbg.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const sc = document.getElementById('settings'); if (sc) sc.classList.remove('on');
       if (!PERF.on) { PERF.on = true; box.classList.add('on'); st.open = 1; save(); } sync(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (er) {} });
