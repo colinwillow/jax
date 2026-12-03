@@ -23,7 +23,9 @@ function skyRoute(x, z, R) {
     for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(SKYG.noz, SKYM.noz), aa = k / 3 * 6.283; m.position.set(Math.cos(aa) * SKYP.r * .55, -SKYP.th / 2 - .15, Math.sin(aa) * SKYP.r * .55); g.add(m); noz.push(m); }
     deck.castShadow = true; deck.receiveShadow = true; g.position.set(px, py, pz); scene.add(g);
     const st = { min: new THREE.Vector3(), max: new THREE.Vector3(), m: null, sky: 1 }; STATIC.push(st);
-    const P = { g, st, noz, home: new THREE.Vector3(px, py, pz), ph: R() * 6.28, slide: q % 2 === 1 ? new THREE.Vector3(Math.cos(a + 1.57), 0, Math.sin(a + 1.57)) : null, ch: CUR, top: q === n - 1, prev: new THREE.Vector3(px, py, pz) };
+    let sl = q % 2 === 1 ? new THREE.Vector3(Math.cos(a + 1.57), 0, Math.sin(a + 1.57)) : null;
+    if (sl) { const w = SKYP.r + SKYP.wallGap; for (const sg of [-1, 1]) { const x = px + sl.x * SKYP.slide * sg, zz = pz + sl.z * SKYP.slide * sg; overlaps(x - w, py - .6, zz - w, x + w, py + 2.4, zz + w, GOV); if (GOV.length) sl = null; } } /* (hive worker) a sliding pad whose slide would bring it within wallGap of a wall stays put */
+    const P = { g, st, noz, home: new THREE.Vector3(px, py, pz), ph: R() * 6.28, slide: sl, ch: CUR, top: q === n - 1, prev: new THREE.Vector3(px, py, pz) };
     if (P.top) { const gem = new THREE.Mesh(coreGemGeo(), new THREE.ShaderMaterial({ uniforms: { uT: GLOWU.uGT, uGlow: { value: .7 } }, vertexShader: CRYSTAL_VS, fragmentShader: CRYSTAL_FS, toneMapped: false }));
       gem.scale.setScalar(1.3); gem.position.y = SKYP.th / 2 + 1.1; g.add(gem); P.gem = gem; }
     skyPads.push(P); made.push(P); (CUR.skies = CUR.skies || []).push(P); }
