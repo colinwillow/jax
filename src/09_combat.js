@@ -874,6 +874,7 @@ const GUNS = {
   dual: { cd: .1, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .5, kick: .3 }, // (build 189) one shot per gun, alternating
   rifle: { cd: .34, dmg: 2, speed: 95, spread: 0, snd: 'rifle', vol: .6, kick: .6 },
   rifle_auto: { cd: .085, dmg: .5, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25 },
+  mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32 }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };
 const longGun = new THREE.Group(); longGun.visible = false; const LONG = {};
 // the auto rifle came out of his file a quarter turn off the joint (barrel along +Z where the others run along -X): turned back here
@@ -882,6 +883,7 @@ for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
   const w = new THREE.Group(); w.add(sc); w.rotation.y = LONGFIX[n]; w.updateMatrixWorld(true);
   const bx = new THREE.Box3().setFromObject(w); w.visible = false; longGun.add(w);
   LONG[n] = { obj: w, muzzle: new THREE.Vector3(bx.min.x, THREE.MathUtils.lerp(bx.min.y, bx.max.y, .55), (bx.min.z + bx.max.z) / 2) };
+  if (n === 'rifle_auto') try { mgModel(sc); } catch (e) { console.warn('mg model', e); } /* (mg) the big gun: the auto rifle's model, bigger, its own materials (05g) */
 });
 // THE GUN LIGHT (his, build 70: "spotlights on the guns that shine forward, like police lights"): one spot light made at boot (never added
 // later -- a new light recompiles every shader), carried on whichever gun is out, plus a faint additive BEAM cone so the light reads in
@@ -1567,7 +1569,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
-  if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
+  if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.mg && MG.snd) {} /* (mg) its own start / loop / stop (05g) */ else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
   netShot(from, dir, GN, ptk); /* ONLINE (11_net): the others see this shot (visual only); (pistol types) + its type */
 }
 const _mc = new THREE.Color(), _hsl = {};
