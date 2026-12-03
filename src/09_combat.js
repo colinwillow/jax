@@ -968,7 +968,7 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 // go into the ground"): a candidate counts only with a clear LINE OF SIGHT from the muzzle (no block, set piece or the cube's BODY between), not more than
 // ASSIST.below rad under her (local) horizon, and only when the level shot itself does not meet something solid first (a breakable block / box in front
 // of her wins: no assist then). All tests in the WORLD (wSolid), the candidates mapped from her frame with gfW.
-const ASSIST = { below: .9 /* (build 7XX) was .3: standing on a pile above a generator; the line-of-sight cast (cube bodies included) already drops the far side of a cube */, belowAir: 1.3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
+const ASSIST = { below: .9 /* (build 742) was .3: standing on a pile above a generator; the line-of-sight cast (cube bodies included) already drops the far side of a cube */, belowAir: 1.3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
 function wSolid(p) { const l = GF.local; GF.local = false; try {
   if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
   else if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
@@ -999,7 +999,7 @@ function aimYL(from, dir) { aimPri(from, dir, true); }
 //           level shot meets -- only when tiers 1 and 2 found nothing (a crate cell wins over a plain brick). It never steals from tier 1, however close.
 // loc: from / dir / her position are in her local frame (off the flat world); every world test maps out with gfW.
 const AIMPRI = { drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 };
-// THE AIM TARGET REGISTRY (build 7XX): aimRegister(tier, name, list) -- list(add) calls add(pt, r, ref) for each live shootable: pt() its aim point
+// THE AIM TARGET REGISTRY (build 742): aimRegister(tier, name, list) -- list(add) calls add(pt, r, ref) for each live shootable: pt() its aim point
 // (world, fresh), r its radius (its own body never blocks its line of sight), ref its record (gone when ref.alive === false / ref.down / ref.dead).
 // The touch assist (aimPri), the desktop / pad ADS snap (xsPick) read the same list. Tier 1 enemies, 2 objectives, 3 barrels / props.
 // AIM TARGETS: ALL / ENEMIES ONLY on PLAYER & MOVES (ENEMIES ONLY = tier 1, no brick scan).
@@ -1027,7 +1027,7 @@ function aimPri(from, dir, loc) {
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < .5 || d > PISTOL.assistR) return null;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); cone.off = off; cone.d = d; return off < PISTOL.assist * k ? d + off * 8 : null; };
-  // (build 7XX, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
+  // (build 742, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
   // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
   // REGISTRY (aimRegister / aimCands, below): every system adds its own shootables once -- enemies + bots (tier 1), objectives (hive generators, the
   // flyer base's thrusters, crane parts, puzzle / cube switches: tier 2), barrels + props (tier 3). The best of each tier inside the cone and in view;
