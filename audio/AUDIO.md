@@ -220,3 +220,4 @@ Perf panel > AUDIO > VOICE: AUTO / CYANIDE / PEACHES / YELLOW / MALE / ROBOT / O
 No new files. PLASMA / LASER / RAIL / RAY are synthesized at runtime in WebAudio (src/06_audio_input.js, sfxGun): oscillators + filtered noise, no samples.
 The RAIL fire also layers two existing CC0 sets already listed above: `xboom` (pitched down ~0.72x) and `ping` (metal_ping_01).
 CLASSIC = the existing `shot` set (pistol_shot_1..4) and the `bh_*` bullet impacts.
+- audio/music/chopped_classical_funk.mp3 -- "Chopped Classical Funk", Colin's own song (Dec 3 2026), the game's music.

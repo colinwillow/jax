@@ -1172,3 +1172,30 @@ function nfSweep() { scene.traverse(o => { if (!o.isMesh || o.userData.nfChk || 
       if (ty === 'rail') { sfxGun('rail', 'charge', { dur: .7 }); w = 700; }
       setTimeout(() => { sfxGun(ty, 'fire'); setTimeout(() => sfxGun(ty, 'hit', { mat: 'rock', d: 4 }), 350); }, w); }); }
   perfRow('AUDIO', d); }
+
+// MUSIC (his songs, Dec 3: "one song for the game, I'll make more"): audio/music/*.mp3 streamed by an <audio> element through the AudioContext (a gain node,
+// since iOS ignores <audio>.volume), the playlist looping in order. Starts on the first touch once the audio is unlocked; pauses when the page hides.
+// Perf AUDIO: MUSIC ON / OFF (jax.music), MUSIC VOLUME (jax.musicv), NEXT SONG. New songs: drop the file in audio/music/ and add it to MUSIC.list.
+const MUSIC = { list: ['audio/music/chopped_classical_funk.mp3'], i: 0, on: true, vol: .45, el: null, g: null, started: false };
+{ try { const s = localStorage.getItem('jax.music'); if (s) MUSIC.on = s === '1'; const v = localStorage.getItem('jax.musicv'); if (v != null) MUSIC.vol = +v; } catch (e) {} }
+function musicLoad(i) { const m = MUSIC; m.i = (i + m.list.length) % m.list.length; m.el.src = m.list[m.i] + '?v=' + BUILD; m.el.load(); }
+function musicStart() { const m = MUSIC; if (!m.on) return; const ac = audio(); if (!ac) return;
+  if (!m.el) { m.el = new Audio(); m.el.preload = 'auto'; m.el.playsInline = true; m.el.setAttribute('playsinline', '');
+    m.el.addEventListener('ended', () => { musicLoad(m.i + 1); m.el.play().catch(() => {}); });
+    try { m.g = ac.createGain(); m.g.gain.value = m.vol; ac.createMediaElementSource(m.el).connect(m.g); m.g.connect(ac.destination); } catch (e) { m.g = null; m.el.volume = m.vol; }
+    musicLoad(0); }
+  m.el.play().then(() => { m.started = true; }).catch(() => {}); }
+function musicStop() { if (MUSIC.el) MUSIC.el.pause(); }
+function musicVol() { if (MUSIC.g) MUSIC.g.gain.value = MUSIC.vol; else if (MUSIC.el) MUSIC.el.volume = MUSIC.vol; }
+addEventListener('pointerdown', () => { if (MUSIC.on && !MUSIC.started) musicStart(); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) musicStop(); else if (MUSIC.on && MUSIC.started) musicStart(); });
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'MUSIC: ' + (MUSIC.on ? 'ON' : 'OFF'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MUSIC.on = !MUSIC.on; try { localStorage.setItem('jax.music', MUSIC.on ? '1' : '0'); } catch (er) {} lbl(); if (MUSIC.on) musicStart(); else musicStop(); });
+  perfRow('AUDIO', b); }
+{ const r = document.createElement('div'), t = document.createElement('span'), i = document.createElement('input'); r.style.cssText = 'display:flex;gap:6px;align-items:center';
+  i.type = 'range'; i.min = 0; i.max = 1; i.step = .05; i.value = MUSIC.vol; const lb = () => t.textContent = 'MUSIC VOLUME ' + Math.round(MUSIC.vol * 100) + '%'; lb();
+  i.addEventListener('input', () => { MUSIC.vol = +i.value; lb(); musicVol(); try { localStorage.setItem('jax.musicv', String(MUSIC.vol)); } catch (er) {} });
+  i.addEventListener('pointerdown', e => e.stopPropagation()); r.append(t, i); perfRow('AUDIO', r); }
+{ const b = document.createElement('button'); b.textContent = 'NEXT SONG';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!MUSIC.el) { MUSIC.on = true; musicStart(); return; } musicLoad(MUSIC.i + 1); if (MUSIC.on) MUSIC.el.play().catch(() => {}); });
+  perfRow('AUDIO', b); }
