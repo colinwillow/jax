@@ -216,7 +216,7 @@ function invSide() { const el = INV.el; if (!el) return; if (INV.side === 'right
 // (pw_<id>_w.webp, baked by tools/pw_glass.py) -- states by opacity / transform only, no CSS filter. ACQUIRE: colour, slam in (1.7 -> .92 -> 1, a spin, a
 // rail shake), hold INV.hold s, SHRIVEL to glass. REST: glass, 40 px, quiet. TAP: pop to colour, then the flip-off -> canister -> her chest. ACTIVE: stays
 // colour with a thin timer ring draining (its colour); at the end back to glass (or gone if none left). hudPulse('powerup') on acquire + use when it exists.
-INV.hold = .8;
+INV.hold = .75;
 function pwrBtn(id) { let b = INV.btn[id]; if (b) return b; const U = POWERUPS[id]; b = document.createElement('div'); b.dataset.id = id;
   b.style.cssText = 'position:relative;flex:none;width:40px;height:40px;touch-action:none';
   const glyph = INV.sty === '_g';
@@ -229,7 +229,14 @@ function pwrBtn(id) { let b = INV.btn[id]; if (b) return b; const U = POWERUPS[i
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); invUse(id, b); });
   invRail().appendChild(b); return INV.btn[id] = b; }
 function pwrLook(b, colour) { if (b._col === colour) return; b._col = colour; b._c.style.opacity = colour ? 1 : 0; b._w.style.opacity = colour ? 0 : 1; }
-function pwrSlam(b) { pwrLook(b, true); b._hold = INV.hold; b.animate([{ transform: 'scale(1.7) rotate(-35deg)' }, { transform: 'scale(.92) rotate(8deg)', offset: .55 }, { transform: 'scale(1) rotate(0deg)' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+function pwrSlam(b) { pwrLook(b, true); b._hold = INV.hold; b._holdT = performance.now() + INV.hold * 1000; /* (803) real time: a hitch / slow frame can't eat the hold */
+  b._slamA = b.animate([{ transform: 'scale(1.7) rotate(-35deg)' }, { transform: 'scale(.92) rotate(8deg)', offset: .3 }, { transform: 'scale(1.14) rotate(0deg)', offset: .48 }, { transform: 'scale(1.14) rotate(0deg)', offset: .82 }, { transform: 'scale(1) rotate(0deg)' }], { duration: INV.hold * 1000, easing: 'ease-out' });
+  /* (803, his: "light it up in full colour"): a bright disc of its colour behind it + two colour rings bursting out, held ~.7 s, then it shrivels to glass */
+  const U = POWERUPS[b.dataset.id], col = U ? U.col : '#fff', g = document.createElement('div');
+  g.style.cssText = 'position:absolute;inset:-8px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,' + col + ' 0%,' + col + 'aa 38%,transparent 70%);mix-blend-mode:screen';
+  b.insertBefore(g, b.firstChild); g.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.25)', offset: .12 }, { opacity: .85, transform: 'scale(1.1)', offset: .75 }, { opacity: 0, transform: 'scale(1)' }], { duration: INV.hold * 1000 + 150, easing: 'ease-out' }).onfinish = () => g.remove();
+  for (let k = 0; k < 2; k++) { const R = document.createElement('div'); R.style.cssText = 'position:absolute;inset:-4px;border-radius:50%;pointer-events:none;border:3px solid ' + col + ';box-shadow:0 0 12px ' + col + ',inset 0 0 8px ' + col; b.appendChild(R);
+    R.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(.9)', offset: .15 }, { opacity: 0, transform: 'scale(2.1)' }], { duration: 520, delay: 90 + k * 230, easing: 'ease-out', fill: 'backwards' }).onfinish = () => R.remove(); }
   if (INV.el) INV.el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 170 }); }
 function pwrShrivel(b) { b.animate([{ transform: 'scale(1)' }, { transform: 'scale(.78)', offset: .45 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); pwrLook(b, false); }
 function hudPulseSafe(k) { try { if (typeof hudPulse === 'function') hudPulse(k); } catch (e) {} }
@@ -237,7 +244,7 @@ function invDraw() { for (const id in POWERUPS) { const n = INV.n[id] || 0, act 
 function invTick(dt) { for (const id in INV.btn) { const b = INV.btn[id], A = PW.on[id];
     if (A) { pwrLook(b, true); b._t.style.display = ''; b._tc.setAttribute('stroke-dashoffset', (138.2 * (1 - clamp(A.t / POWERUPS[id].dur, 0, 1))).toFixed(1)); b._was = true; continue; }
     if (b._t.style.display !== 'none') b._t.style.display = 'none';
-    if (b._hold > 0) { b._hold -= dt; if (b._hold <= 0) { pwrShrivel(b); invDraw(); } continue; }
+    if (b._hold > 0) { b._hold -= dt; if (b._holdT && performance.now() < b._holdT) b._hold = Math.max(b._hold, .01); if (b._hold <= 0) { b._holdT = 0; pwrShrivel(b); invDraw(); } continue; }
     if (b._was) { b._was = false; pwrShrivel(b); invDraw(); } } }
 function invAdd(id, at) { if (!POWERUPS[id]) return; INV.n[id] = (INV.n[id] || 0) + 1; invDraw(); const b = INV.btn[id]; hudPulseSafe('powerup');
   const land = () => { pwrSlam(b); invDraw(); };
@@ -248,6 +255,23 @@ function invAdd(id, at) { if (!POWERUPS[id]) return; INV.n[id] = (INV.n[id] || 0
       for (let q = 0; q <= 12; q++) { const t = q / 12, a = (1 - t) * (1 - t), b2 = 2 * t * (1 - t), c2 = t * t; K.push({ transform: 'translate(' + (a * (x - 10) + b2 * cx + c2 * x1).toFixed(1) + 'px,' + (a * (y - 11) + b2 * cy + c2 * y1).toFixed(1) + 'px) scale(' + (1.5 - .6 * t).toFixed(2) + ')', opacity: 1 - .3 * t }); }
       f.animate(K, { duration: 560, easing: 'cubic-bezier(.3,.1,.5,1)' }).onfinish = () => { f.remove(); land(); }; return; } }
   if (b) land(); }
+// (803, his: "grenades / bombs should fly to the BOMB BUTTON"): every orb / pad / crane / core charge pickup -> a glowing orb of its colour arcs from her
+// chest up and over into #bombbtn (the rail's arc), the button SLAMS (1.6 -> .92 -> 1 + a twist), a colour disc + two rings burst off it, and only then
+// does its count badge flip to the new number (with a pop). The charges are hers at once -- just the badge waits for the orb.
+function chargeFly(kind, was) { const B = document.getElementById('bombbtn'), q = document.getElementById('nadeq'); if (!B || B.style.display === 'none') return;
+  const r = B.getBoundingClientRect(); if (!r.width) return; const K = ORB_KINDS[kind], ca = '#' + new THREE.Color(K.a).getHexString(), cb = '#' + new THREE.Color(K.b != null ? K.b : K.a).getHexString();
+  pfSock.chest(_vbV); _vbV.project(camera); const ok = _vbV.z < 1 && Math.abs(_vbV.x) < 1.2 && Math.abs(_vbV.y) < 1.2, x = ok ? (_vbV.x + 1) / 2 * innerWidth : innerWidth / 2, y = ok ? (1 - _vbV.y) / 2 * innerHeight : innerHeight * .55;
+  if (q && was) { q.textContent = was[0]; q.style.background = was[1]; } /* the badge waits for the orb */
+  const f = document.createElement('div'); f.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;z-index:30;pointer-events:none;background:radial-gradient(circle at 38% 35%,#fff 0%,' + ca + ' 38%,' + cb + ' 80%,transparent 100%);box-shadow:0 0 14px ' + ca + ',0 0 4px #fff';
+  document.body.appendChild(f); const x1 = r.left + r.width / 2, y1 = r.top + r.height / 2, cx = (x + x1) / 2 + (x1 - x) * .1, cy = Math.min(y, y1) - Math.max(110, Math.abs(x - x1) * .5), KF = [];
+  for (let i = 0; i <= 14; i++) { const t = i / 14, a = (1 - t) * (1 - t), b2 = 2 * t * (1 - t), c2 = t * t; KF.push({ transform: 'translate(' + (a * x + b2 * cx + c2 * x1).toFixed(1) + 'px,' + (a * y + b2 * cy + c2 * y1).toFixed(1) + 'px) scale(' + (1.7 - .9 * t + .5 * Math.sin(Math.PI * t)).toFixed(2) + ')' }); }
+  f.animate(KF, { duration: 620, easing: 'cubic-bezier(.3,.1,.5,1)' }).onfinish = () => { f.remove(); nadeHud(); haptic(15); sfxSet('ui', .5, .8, .9);
+    B.animate([{ transform: 'scale(1.6) rotate(-30deg)' }, { transform: 'scale(.92) rotate(8deg)', offset: .5 }, { transform: 'scale(1) rotate(0deg)' }], { duration: 400, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    const g = document.createElement('div'); g.style.cssText = 'position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,' + ca + ' 0%,' + ca + 'aa 40%,transparent 72%);mix-blend-mode:screen'; B.insertBefore(g, B.firstChild);
+    g.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.3)', offset: .15 }, { opacity: .8, transform: 'scale(1.1)', offset: .65 }, { opacity: 0, transform: 'scale(1)' }], { duration: 750, easing: 'ease-out' }).onfinish = () => g.remove();
+    for (let k = 0; k < 2; k++) { const R = document.createElement('div'); R.style.cssText = 'position:absolute;inset:-3px;border-radius:50%;pointer-events:none;border:3px solid ' + ca + ';box-shadow:0 0 12px ' + ca; B.appendChild(R);
+      R.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(.9)', offset: .15 }, { opacity: 0, transform: 'scale(2.2)' }], { duration: 520, delay: 40 + k * 220, easing: 'ease-out', fill: 'backwards' }).onfinish = () => R.remove(); }
+    const n = B.querySelector('span'); if (n) { requestAnimationFrame(() => { if (q) { n.textContent = q.textContent; n.style.background = q.style.background; } n.animate([{ transform: 'scale(2)' }, { transform: 'scale(.85)', offset: .6 }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' }); }); } }; }
 function invUse(id, b) { if (!(INV.n[id] > 0) || selecting || b._busy) return; INV.n[id]--; const U = POWERUPS[id]; b._hold = 1.4; b._busy = true; invDraw(); hudPulseSafe('powerup');
   /* (792) pop to COLOUR -> a ring CHARGES round the icon -> (797, his: "it's really small, I can't even tell it's coming off the wall") the icon becomes a
      3-D TILE (pwTile: a bevel-edged card, his art front + back, its colour on the edges) that pops out over the button at the icon's on-screen size, grows,
@@ -267,16 +291,26 @@ const _ptA = new THREE.Vector3(), _ptB = new THREE.Vector3();
 function pwTileLaunch(id, r, done) { const U = POWERUPS[id], D = .6, x = (r.left + r.width / 2) / innerWidth * 2 - 1, y = -((r.top + r.height / 2) / innerHeight * 2 - 1), dir = new THREE.Vector3(x, y, .5).unproject(camera).sub(camera.position).normalize();
   const m = new THREE.Mesh(PWT.geo, pwTileMats(id)); m.position.copy(camera.position).addScaledVector(dir, D); m.quaternion.copy(camera.quaternion); m.renderOrder = 8;
   const px = 2 * D * Math.tan(camera.fov * Math.PI / 360) / innerHeight, s0 = r.width * px / .35; m.scale.setScalar(s0); scene.add(m);
-  const camR = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), camF = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), up = gravDir(new THREE.Vector3(0, 1, 0)).clone(), side = r.left < innerWidth / 2 ? 1 : -1;
-  /* a different arc every time: the apex height, how far past her it swings (to the far side of the screen), its depth, the tumble axis + turns, the time */
-  const T = rand(.9, 1.2), c1 = m.position.clone().addScaledVector(up, rand(2.2, 3.6)).addScaledVector(camF, rand(1.5, 3.5)).addScaledVector(camR, side * rand(-.5, .8));
-  const over = { r: side * rand(1.6, 3), u: rand(1.4, 2.8), f: rand(-1.2, 1.5) }, ax = new THREE.Vector3(rand(-.4, .4), 1, rand(-.3, .3)).normalize(), turns = rand(1, 1.6) * (Math.random() < .5 ? 1 : -1);
-  PWT.live.push({ m, t: 0, T, p0: m.position.clone(), c1, over, camR, camF, up, ax, turns, q0: m.quaternion.clone(), s0, col: U.c, done });
+  const up = gravDir(new THREE.Vector3(0, 1, 0)).clone(); pfSock.chest(_ptA);
+  /* (803, his: "wrap AROUND her, all ON SCREEN"): an ORBIT round her chest -- it peels off the button, spirals out to radius R (1.5-2.5 m), sweeps ~3/4 of a
+     loop round her (left or right, with a height bump), then spirals in to her chest. Randomized each time; before launch the path is sampled through the
+     camera and R / the bump / the sweep shrink (or the direction flips) until every point past the peel-off sits within PWO.edge of the frame edges */
+  const off0 = m.position.clone().sub(_ptA), h0 = off0.dot(up), hz = off0.clone().addScaledVector(up, -h0), r0 = Math.max(.3, hz.length()), X = hz.normalize(), Z = new THREE.Vector3().crossVectors(up, X);
+  let L = null, best = null;
+  for (let k = 0; k < 14; k++) { const sh = Math.pow(.88, k >> 1), cand = { m, t: 0, T: rand(1.15, 1.45), off0, h0, r0, X, Z, up, R: rand(PWO.rMin, PWO.rMax) * sh, bump: rand(.4, 1.1) * sh, sweep: rand(1.35, 1.65) * Math.PI * (k & 1 ? -1 : 1) * (best ? best.dir : (Math.random() < .5 ? 1 : -1)),
+      ax: new THREE.Vector3(rand(-.4, .4), 1, rand(-.3, .3)).normalize(), turns: rand(1, 1.6) * (Math.random() < .5 ? 1 : -1), q0: m.quaternion.clone(), s0, col: U.c, done };
+    if (!best) best = { dir: Math.sign(cand.sweep) }; let worst = 0; for (let j = 4; j <= 24; j++) { pwOrbit(cand, j / 24, _ptA, _ptB); const cd = _ptB.distanceTo(camera.position); _ptB.project(camera); worst = Math.max(worst, Math.abs(_ptB.x), Math.abs(_ptB.y), _ptB.z > 1 || cd < .9 ? 9 : 0); }
+    cand.worst = worst; if (!L || worst < L.worst) L = cand; if (worst <= PWO.edge) break; }
+  PWT.live.push(L); PWO.last = { R: +L.R.toFixed(2), sweep: +(L.sweep / Math.PI).toFixed(2), worst: +L.worst.toFixed(2) };
   ringFx(m.position, { kind: 'impact', r: r.width * px * .8, tint: [new THREE.Color(U.c).r * 1.6 + .3, new THREE.Color(U.c).g * 1.6 + .3, new THREE.Color(U.c).b * 1.6 + .3] }); sfxSet('whoosh', .4, 1.1, 1.3); }
+const PWO = { rMin: 1.5, rMax: 2.5, edge: .85, last: null };
+function pwSm(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+function pwOrbit(L, u, C, out) { /* the orbit at u (0..1) round the chest C */
+  const e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, th = L.sweep * e, rho = u < .3 ? L.r0 + (L.R - L.r0) * pwSm(u / .3) : u < .68 ? L.R : L.R * (1 - pwSm((u - .68) / .32));
+  const h = L.h0 * (1 - pwSm(u / .4)) + L.bump * Math.sin(Math.PI * u);
+  return out.copy(C).addScaledVector(L.X, rho * Math.cos(th)).addScaledVector(L.Z, rho * Math.sin(th)).addScaledVector(L.up, h); }
 function pwTileTick(dt) { for (let i = PWT.live.length - 1; i >= 0; i--) { const L = PWT.live[i], m = L.m; L.t += dt; const u = Math.min(1, L.t / L.T);
-    pfSock.chest(_ptA); const c2 = _ptB.copy(_ptA).addScaledVector(L.camR, L.over.r).addScaledVector(L.up, L.over.u).addScaledVector(L.camF, L.over.f); /* past her, up, then back in */
-    const e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, a = 1 - e; /* a cubic bezier, eased */
-    m.position.set(0, 0, 0).addScaledVector(L.p0, a * a * a).addScaledVector(L.c1, 3 * a * a * e).addScaledVector(c2, 3 * a * e * e).addScaledVector(_ptA, e * e * e);
+    pfSock.chest(_ptA); pwOrbit(L, u, _ptA, m.position); const e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
     m.quaternion.copy(L.q0).multiply(_jfQ.setFromAxisAngle(L.ax, 6.283 * L.turns * e)); m.scale.setScalar(L.s0 + (Math.min(1.25, 1.6 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + .35) - L.s0) * Math.min(1, u * 4));
     if (Math.random() < .9) { const c = new THREE.Color(L.col); spark(m.position, new THREE.Vector3(rand(-.4, .4), rand(-.2, .4), rand(-.4, .4)), rand(.25, .4), rand(.1, .17), 8 + Math.floor(rand(0, 4)), [c.r * 2.2, c.g * 2.2, c.b * 2.2], { drag: 4 }); } /* the trail */
     if (u >= 1) { PWT.live.splice(i, 1); scene.remove(m); pickSplash(_ptA, L.col); try { L.done(); } catch (e) { console.warn('pwTile', e); } } } }
@@ -754,10 +788,26 @@ function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel o
 // moving goal (her back socket, re-read every frame): LIFT (straight up, thrusters lit) -> OVER (seek a point JFLY.arc m above-behind her) -> ARRIVE (seek the
 // socket itself, its speed scaled down inside JFLY.slow m) -> LAND (the last ~.3 s it turns to her heading and settles on; a thunk). One slow roll, no flips.
 // Exhaust: shaped sparks down its thrust line. Perf: JET FLY SPEED / ACCEL / ARC.
-const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15 }; /* (797) ~1.5x faster: the whole flight ~1 s */
+const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2 }; /* (797) ~1.5x faster: the whole flight ~1 s */
 try { for (const k of ['vMax', 'aMax', 'arc']) { const v = +localStorage.getItem('jax.jfly2.' + k); if (v > 0) JFLY[k] = v; } } catch (e) {}
-const _jfT = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
+const _jfG2 = new THREE.Vector3(), _jfT = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
 function jflyStep(F, dt) { const o = F.obj, P = player, up = gravDir(_pfB.set(0, 1, 0)).clone(), back = gravDir(_jfD2.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))).clone();
+  if (F.mount) { JETPK.root.updateWorldMatrix(true, false); JETPK.root.matrixWorld.decompose(_jfT.p, _jfT.q, _jfT.s); /* (803) read fresh: her pose this frame */
+    /* (803, his: "it goes INTO her body"): the pack's origin is her spine joint, INSIDE her -- so it never steers at it: it flies to a GATE JFLY.gate m behind her
+       back, then the last JFLY.fin s it slides straight in along her back's outward normal onto the mounted pack's exact transform */
+    const gate = _jfG2.copy(_jfT.p).addScaledVector(back, JFLY.gate).addScaledVector(up, .05);
+    if (F.fin) { F.ft += dt; const k0 = Math.min(1, F.ft / JFLY.fin), k = k0 * k0 * (3 - 2 * k0); o.position.copy(F.fs).lerp(_jfT.p, k); o.quaternion.copy(F.fq).slerp(_jfT.q, k); o.scale.copy(F.fsc).lerp(_jfT.s, k);
+      if (k0 >= 1) { o.position.copy(_jfT.p); o.quaternion.copy(_jfT.q); o.scale.copy(_jfT.s); F.sock(_pfA); return true; } return false; }
+    const dg = o.position.distanceTo(gate);
+    if (F.t >= JFLY.lift && dg < .2) { F.fin = true; F.ft = 0; F.fs = o.position.clone(); F.fq = o.quaternion.clone(); F.fsc = o.scale.clone(); F.sock(_pfA); return false; }
+    if (F.t < JFLY.lift) _jfG.copy(o.position).addScaledVector(up, 3); else if (dg > JFLY.slow * 1.1 && !F.arrive) _jfG.copy(gate).addScaledVector(up, JFLY.arc).addScaledVector(back, .5); else { F.arrive = true; _jfG.copy(gate); }
+    const want = _jfG.clone().sub(o.position), dl = want.length(); want.normalize().multiplyScalar(F.arrive ? JFLY.vMax * Math.min(1, dl / JFLY.slow) : JFLY.vMax);
+    const acc = want.sub(F.v), al = acc.length(), amax = JFLY.aMax * (F.arrive ? 1.6 : 1); if (al > amax * dt) acc.multiplyScalar(amax * dt / al); F.v.add(acc); o.position.addScaledVector(F.v, dt);
+    const u = Math.min(1, F.t / 1.0), roll = 6.283 * (u * u * (3 - 2 * u)) * (1 - (F.arrive ? clamp(1 - dg / 1.2, 0, 1) : 0)), hd = F.v.lengthSq() > .05 ? Math.atan2(F.v.x, F.v.z) - P.yaw : 0, near = F.arrive ? clamp(1 - dg / 1.2, 0, 1) : 0;
+    o.quaternion.copy(_jfT.q).premultiply(_jfQ2.setFromAxisAngle(up, hd * (1 - near))).premultiply(_jfQ.setFromAxisAngle(F.v.lengthSq() > .05 ? _jfD2.copy(F.v).normalize() : up, roll));
+    o.scale.copy(F.ts0).lerp(_jfT.s, clamp(1 - dg / 2.5, 0, 1));
+    if (Math.random() < .8) { const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion); spark(o.position.clone().addScaledVector(dn, .25), dn.multiplyScalar(rand(3, 6)).addScaledVector(F.v, .3), rand(.12, .22), rand(.08, .14), 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
+    if (F.t > JFLY.tMax && !F.fin) { F.fin = true; F.ft = 0; F.fs = o.position.clone(); F.fq = o.quaternion.clone(); F.fsc = o.scale.clone(); } F.sock(_pfA); return false; }
   F.sock(_pfA); const d = o.position.distanceTo(_pfA);
   if (F.t < JFLY.lift) _jfG.copy(o.position).addScaledVector(up, 3); /* LIFT: straight up */
   else if (d > JFLY.slow * 1.1 && !F.arrive) _jfG.copy(_pfA).addScaledVector(up, JFLY.arc).addScaledVector(back, .8); /* OVER: above + behind her */
@@ -1127,4 +1177,5 @@ setTimeout(() => {
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, UZI, DBP, loadEquip: (g) => loadEquip(g, null, true), pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
+  PWO, PWT, chargeFly, setCharges: (k = 'plasma') => setCharges(k),
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);

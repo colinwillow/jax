@@ -542,7 +542,7 @@ const STARCOLS = [[0xffc23a, 0xff3a7a, 0xffffff], [0x3affd0, 0x3a8aff, 0xffffff]
 const ORB_HOME = [['plasma', -4, -32 + SLICE.dz], ['cluster', 5.5, -25.2 + SLICE.dz, 2], ['vortex', 0, -22.5 + SLICE.dz, 8], ['plasma', 8, -6], ['cluster', -10, 2]];
 const ORBS = ORB_HOME.map(([kind, x, z, fy]) => { const g = makeOrb(kind); const y = (fy ?? groundUnder(x, z, 40)) + .9; g.position.set(x, y, z); scene.add(g); return { g, kind, t: -1 }; });
 const PULLS = [];
-function setCharges(kind) { CHARGES.length = 0; for (let i = 0; i < ORB_KINDS[kind].charges; i++) CHARGES.push(kind); nadeHud(); }
+function setCharges(kind) { const q = document.getElementById('nadeq'), was = q ? [q.textContent, q.style.background] : null; CHARGES.length = 0; for (let i = 0; i < ORB_KINDS[kind].charges; i++) CHARGES.push(kind); nadeHud(); if (typeof chargeFly === 'function') try { chargeFly(kind, was); } catch (e) { console.warn('chargeFly', e); nadeHud(); } }
 function nadeHud() {
   const el = document.getElementById('nadeq'); if (!el) return;
   const k = CHARGES[0]; el.textContent = k ? CHARGES.length : ''; el.style.background = k ? '#' + new THREE.Color(ORB_KINDS[k].a).getHexString() : 'transparent';
