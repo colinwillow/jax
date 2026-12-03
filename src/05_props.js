@@ -481,9 +481,21 @@ function surfAt(x, y, z) {
   if (y > .6) { SURFSND.why = 'high'; return 'concrete'; }
   const k = typeof gLotAt === 'function' ? gLotAt(x, z) : 0; SURFSND.why = 'ground';
   return k === 1 ? 'asphalt' : k === 2 || k === -1 ? 'concrete' : k === 3 ? 'dirt' : 'grass'; }
-function stepSurf(x, y, z) { const s = surfAt(x, y, z); SURFSND.cur = s; return s; }
+// (build 808, his: "Let's do it!") PUDDLES: when it rains (WETU.uWet), a foot plant on the OPEN GROUND answers WATER where the ground shader paints a puddle --
+// the same field as 01 WETROUGH's 'pud' term (gHash / gNoise ported 1:1 to JS, float32-rounded like the GPU), weighted by uWet so a dry day never splashes.
+// (The road's wet shader is one even slick, no puddle pattern, so only the open ground puddles.) PUDDLE.at = the threshold on uWet * pud.
+const PUDDLE = { at: .3, wetMin: .3 }, _f = Math.fround;
+function gHashJ(x, y) { const fr = v => _f(v - Math.floor(v)), m = _f(.1031); let a = fr(_f(x * m)), b = fr(_f(y * m)), c = a;
+  const d = _f(_f(_f(a * _f(b + 33.33)) + _f(b * _f(c + 33.33))) + _f(c * _f(a + 33.33))); a = _f(a + d); b = _f(b + d); c = _f(c + d); return fr(_f(_f(a + b) * c)); }
+function gNoiseJ(x, y) { x = _f(x); y = _f(y); const ix = Math.floor(x), iy = Math.floor(y); let fx = _f(x - ix), fy = _f(y - iy); fx = _f(fx * fx * (3 - 2 * fx)); fy = _f(fy * fy * (3 - 2 * fy));
+  const a = gHashJ(ix, iy), b = gHashJ(ix + 1, iy), c = gHashJ(ix, iy + 1), d = gHashJ(ix + 1, iy + 1), u = a + (b - a) * fx, v = c + (d - c) * fx; return u + (v - u) * fy; }
+function puddleAt(x, z) { const w = WETU.uWet.value; if (!(w > PUDDLE.wetMin)) return 0; const ss = (e0, e1, v) => { const t = clamp((v - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+  x = _f(x); z = _f(z); const S = (k, o) => [_f(_f(x * k) + o), _f(_f(z * k) + o)];   /* q * k + o in float32, as the shader does */
+  const grain = gNoiseJ(...S(_f(2.7), 0)), pud = ss(.6, .74, gNoiseJ(...S(_f(.085), _f(3.1))) * .7 + gNoiseJ(...S(_f(.31), _f(9.7))) * .3) * (.75 + .25 * grain); return pud * w; }
+function stepSurf(x, y, z) { let s = surfAt(x, y, z); if (SURFSND.why === 'ground' && puddleAt(x, z) > PUDDLE.at) { s = 'water'; SURFSND.why = 'puddle'; } SURFSND.cur = s; return s; }
 // a footfall / a landing on the surface under (x, y, z): v = the old loudness (the step sets were balanced at 1); OFF = the build-114 four sets (grass / stone / wood / metal)
 function sfxStep(x, y, z, v, land = false) { const s = stepSurf(x, y, z), V = v * SURFSND.vol;
+  if (s === 'water' && SURFSND.why === 'puddle') try { const n = land ? 9 : 4; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = rand(.8, 2.2) * (land ? 1.4 : 1); puff(new THREE.Vector3(x, y + .03, z), new THREE.Vector3(Math.cos(a) * r, rand(1.6, 3.2), Math.sin(a) * r), rand(.25, .4), .05, .02, 0xcfe6ff, 0x8fb0d8, false, .55, 1, -9); } } catch (e) {} /* a little splash of droplets */
   if (!SURFSND.on) { const o = s === 'metal' ? 'metal' : s === 'wood' ? 'wood' : s === 'grass' || s === 'dirt' ? 'grass' : 'stone'; if (!land) sfxSet('step_' + o, V, .92, 1.08); return s; }
   if (land) { sfxSet('ld_' + s, V * SURFSND.land, .94, 1.06); return s; }
   sfxSet(SURFSND.set[s], V * SURFSND.gain[s], .92, 1.08); return s; }
