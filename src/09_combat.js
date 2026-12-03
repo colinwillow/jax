@@ -1174,6 +1174,11 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
   model.updateMatrixWorld(true); if (!(gripDual() && gripBarrel('Right', _b))) { wr.getWorldQuaternion(_wq); _b.set(-1, 0, 0).applyQuaternion(_wq); } /* the barrel now (the GRIP's, measured off the hand) */
   if (k < .01) return; _dQ.setFromUnitVectors(_b.normalize(), _dT); _dQ.slerp(_dI.identity(), 1 - k); /* (build 400) only while aiming: free = the gun rides her hand as it is */ B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
   B.RightHand.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
+// (build 645, his: "when he aims the pistol, his right arm goes all the way over to where the left arm is; he's like shooting from the LEFT side"): her
+// pistol stance (pose_pistol) is side-on, a two-handed grip at the centre of her face -- on ROBOTHEAD's wide shoulders and deep TV head that read as
+// the gun up at his LEFT shoulder. A hero with def.pisOneHand holds the single pistol like the duals' right gun: the right arm out forward on HIS
+// right side by IK (dualAim), the barrel onto the crosshair; the left arm keeps its own clip
+function pisOneHandTick(dt) { const rec = RECS[charId]; if (!rec || !rec.def.pisOneHand || selecting || !model || weapon() !== 'pistol' || !pistol.visible || pisHome !== handBone()) return; dualAim(dt); }
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
   pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
