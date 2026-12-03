@@ -1,3 +1,4 @@
+var PADRING = { on: true }; try { if (localStorage.getItem('jax.padring') === '0') PADRING.on = false; } catch (e) {} // (Dec 3) the jump pad under the arrival ring clears its deck (the pad loop below)
 // ---------------------------------------------------------------- update
 let camYaw = 0; // the camera's heading (+Z at 0); turned by the right stick in ORBIT controls
 // CONTROLS: 'orbit' = Korajin's right stick (sideways turns the camera, up aims + fires down it); 'twin' = the right stick aims anywhere
@@ -277,7 +278,13 @@ function update(dt) {
       P.vel.x = (T[0] - P.pos.x) * f; P.vel.z = (T[2] - P.pos.z) * f; P.padTo = null; } }
   // the slice's JUMP PAD: standing on it throws him up beside the tower (onto the 8 m lookout)
   for (const pd of SL.pads) if (!pd.off && P.grounded && !P.kd && P.pos.x > pd.x0 && P.pos.x < pd.x1 && P.pos.z > pd.z0 && P.pos.z < pd.z1 && Math.abs(P.pos.y - pd.top) < .2) {
-    P.vel.y = SLICE.padV; P.padTo = null; if (pd.to) { P.vel.y = Math.sqrt(2 * GRAV * Math.max(1, pd.to[1] - pd.top + 1.4)); P.vel.x = P.vel.z = 0; P.padTo = pd.to; }   /* (build 613) an AIMED pad (the hub's): straight up to clear the next top by 1.4 m, then (below) across onto it */
+    P.vel.y = SLICE.padV; P.padTo = null;
+    /* (Dec 3, his: "the jump pad under the rotating ring shoots you up just barely, not quite high enough -- you go back down through it") a pad under the
+       ARRIVAL platform throws her to clear its top by 1.6 m: straight up when the deck is right above, else aimed across onto the nearest deck cell within 3 m */
+    if (!pd.to && PADRING.on && typeof arrTopAt === 'function' && ARR.hf) { let best = null, bd = 1e9; const t0 = arrTopAt(P.pos.x, P.pos.z);
+      if (t0 > pd.top + 1) best = [P.pos.x, t0, P.pos.z]; else for (let r = .75; r <= 3; r += .75) for (let a = 0; a < 16; a++) { const x = P.pos.x + Math.cos(a * Math.PI / 8) * r, z = P.pos.z + Math.sin(a * Math.PI / 8) * r, t = arrTopAt(x, z); if (t > pd.top + 1 && r < bd) { bd = r; best = [x, t, z]; } }
+      if (best) { P.vel.y = Math.max(SLICE.padV, Math.sqrt(2 * GRAV * (best[1] - pd.top + 1.6))); if (best[0] !== P.pos.x || best[2] !== P.pos.z) { P.vel.x = P.vel.z = 0; P.padTo = best; } } }
+    if (pd.to) { P.vel.y = Math.sqrt(2 * GRAV * Math.max(1, pd.to[1] - pd.top + 1.4)); P.vel.x = P.vel.z = 0; P.padTo = pd.to; }   /* (build 613) an AIMED pad (the hub's): straight up to clear the next top by 1.4 m, then (below) across onto it */
     P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0; P.flipT = 0; sfxSet('whoosh', .7, .7, .8); /* (build 329) the pad: an air rush, not the rocket */
     for (let q = 0; q < 10; q++) puff(new THREE.Vector3(P.pos.x + rand(-.4, .4), pd.top + .05, P.pos.z + rand(-.4, .4)), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.2, .4), .08, .02, 0xeafff6, 0x50ffc0, true, 1, 1.5);
   }
@@ -1231,3 +1238,8 @@ function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0
   const e = 1 - Math.exp(-3 * dt); F.s += (ts - F.s) * e; F.a += (ta - F.a) * e; F.lw += (tl - F.lw) * e;
   if (Math.abs(F.a) > .0005) { camera.rotateX(F.a); camera.updateMatrixWorld(); }
   if (F.s > .002) { const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, 0, Math.round(F.s * H), W, H); } }
+
+// PAD > RING (perf PLAYER & MOVES, Dec 3): ON = a jump pad under the arrival platform throws her high enough to land on its deck (10 update, the pad loop); OFF = the plain padV throw. (jax.padring)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'PAD UNDER RING: ' + (PADRING.on ? 'CLEARS IT' : 'PLAIN'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PADRING.on = !PADRING.on; try { localStorage.setItem('jax.padring', PADRING.on ? '1' : '0'); } catch (er) {} lbl(); });
+  perfRow('PLAYER & MOVES', b); }
