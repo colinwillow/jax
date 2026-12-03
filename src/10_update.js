@@ -628,6 +628,7 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const t0 = performance.now(), p0 = renderer.info.programs.length, frame = () => new Promise(r => requestAnimationFrame(() => r())), wait = ms => new Promise(r => setTimeout(r, ms));
   (async () => {
     const shown = [], culled = [];
+    try { for (const n in SNDRAW) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play */
     try { await frame(); await frame();
       /* (hitch hunt, his 707: "immediately when the enemies show up there's a hitch... maybe an enemy type I haven't seen") the boot-time spawns (robot
          1.5 s, kasas 2.2, wasps 2.6, flyers 3 s) land BEFORE the warm-up, and every lazily loaded enemy / drop model is fetched now and kept where its
@@ -684,10 +685,23 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       for (const [o, p] of offL) p.add(o);
       for (const o of culled.splice(0)) o.frustumCulled = true; for (const o of shown.splice(0)) o.visible = false;
       setP(.7); await frame(); warmAll(); setP(.8);
-      await wait(1200); newObjPatch(scene); warmAll(); setP(.95); await frame(); await frame();
+      await wait(1200); newObjPatch(scene); warmAll(); setP(.9); await frame(); await frame();
+      /* (hitch hunt 4, his 720: "a hitch right before the little flying robots show up, and during the fight") the proxies can't reproduce every
+         variant a LIVE enemy builds (the wasp's merged skinned body + its hit flash, its death pieces, the grenade's fx): so under the cover, sound muted,
+         ONE real wasp + ONE real flyer spawn 7 m ahead, a small real blast goes off above them, a warm render, then both die (death pieces, power burst,
+         drops) and another warm render. */
+      { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
+        let W = null, F = null; const d = camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const ax = camera.position.x + d.x * 7, az = camera.position.z + d.z * 7;
+        try { W = spawnWasp(ax, az); } catch (e) {} try { F = spawnFlyer(ax + 1.5, az); } catch (e) {}
+        try { explode(new THREE.Vector3(ax, camera.position.y + 4, az), 1.6, .3, 0, false, 'boom'); } catch (e) {}
+        await frame(); await frame(); newObjPatch(scene); warmAll();
+        try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
+        await wait(700); newObjPatch(scene); warmAll(); await frame(); }
+      setP(.95);
       if (PLOAD.zoo) { scene.remove(PLOAD.zoo); PLOAD.zoo = null; }
     } catch (e) { console.warn('[pload]', e); }
-    finally { /* whatever threw, the warm state never outlives the loader: everything put back, the zoo gone, and play fades in */
+    finally { if (PLOAD.mute) { try { PLOAD.mute[0].gain.value = PLOAD.mute[1]; } catch (e) {} PLOAD.mute = null; } /* the sound back */
+      /* whatever threw, the warm state never outlives the loader: everything put back, the zoo gone, and play fades in */
       for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); PLOAD.zoo = null; } }
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
@@ -922,8 +936,13 @@ function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = 
 /* PER-SYSTEM TIMES (optimization pass, his: "15 fps sometimes and the phone's getting so hot"): every system the frame calls is timed (its own
    wall time, children included), averaged over the readout's half second; the perf panel lists the TOP 6, the FPS pill names the top one -- so a
    screenshot from his phone says where the frame goes. 2 performance.now() a call, ~60 calls a frame. */
-const SYS = { t: new Map(), top: '' };
-function sysW(k, f) { if (typeof f !== 'function') return f; return function (a, b, c, d) { const t0 = performance.now(), r = f.call(this, a, b, c, d); SYS.t.set(k, (SYS.t.get(k) || 0) + performance.now() - t0); return r; }; }
+const SYS = { t: new Map(), top: '', f: new Map(), wMs: 0, w: '', spikes: [], c0: 0, n: 0 };
+/* THE SPIKE (hitch hunt, his 720: "a hitch right before the little flying robots show up, and during the fight"): per frame, the same timers fill SYS.f;
+   a frame whose CPU time beats the window's worst keeps its top 3 systems + the compiles / uploads made inside it -> perf panel 'spike: ...' (the
+   window restarts every ~5 s); frames over 50 ms go to JAX.SYS.spikes (last 30) for the headless runs. */
+function sysFrameEnd(cpu) { const cu = CUPL.c + CUPL.u - SYS.c0; if (cpu > SYS.wMs || cpu > 50) { const L = [...SYS.f].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, v]) => k.replace(/^update/, '').replace(/Tick$/, '') + ' ' + v.toFixed(0)).join(', ');
+    const d = Math.round(cpu) + ' ms = ' + L + (cu ? ' (+' + cu + ' compiles/uploads: ' + CUPL.last.slice(0, 40) + ')' : ''); if (cpu > SYS.wMs) { SYS.wMs = cpu; SYS.w = d; } if (cpu > 50) { SYS.spikes.length >= 30 && SYS.spikes.shift(); SYS.spikes.push([Math.round(performance.now()), d]); } } }
+function sysW(k, f) { if (typeof f !== 'function') return f; return function (a, b, c, d) { const t0 = performance.now(), r = f.call(this, a, b, c, d), dt = performance.now() - t0; SYS.t.set(k, (SYS.t.get(k) || 0) + dt); SYS.f.set(k, (SYS.f.get(k) || 0) + dt); return r; }; }
 setTimeout(() => { try { wrTick = sysW('wrTick', wrTick); wrCamTick = sysW('wrCamTick', wrCamTick); warpTick = sysW('warpTick', warpTick); voxTick = sysW('voxTick', voxTick); updateWasps = sysW('updateWasps', updateWasps); updateThrow = sysW('updateThrow', updateThrow); updateSteps = sysW('updateSteps', updateSteps); updateSparks = sysW('updateSparks', updateSparks); updateSky = sysW('updateSky', updateSky); updateSaucers = sysW('updateSaucers', updateSaucers); updateRockets = sysW('updateRockets', updateRockets); updateRobots = sysW('updateRobots', updateRobots); updateRebuild = sysW('updateRebuild', updateRebuild); updateParts = sysW('updateParts', updateParts); updateOrbs = sysW('updateOrbs', updateOrbs); updateNightLights = sysW('updateNightLights', updateNightLights); updateMechShots = sysW('updateMechShots', updateMechShots); updateKasas = sysW('updateKasas', updateKasas); updateJet = sysW('updateJet', updateJet); updateGrenades = sysW('updateGrenades', updateGrenades); updateGreens = sysW('updateGreens', updateGreens); updateGolems = sysW('updateGolems', updateGolems); updateFlyers = sysW('updateFlyers', updateFlyers); updateFlash = sysW('updateFlash', updateFlash); updateFire = sysW('updateFire', updateFire); updateDebris = sysW('updateDebris', updateDebris); updateChunks = sysW('updateChunks', updateChunks); updateCentipedes = sysW('updateCentipedes', updateCentipedes); updateBullets = sysW('updateBullets', updateBullets); updateAppear = sysW('updateAppear', updateAppear); timeTick = sysW('timeTick', timeTick); slideFxTick = sysW('slideFxTick', slideFxTick); ringTick = sysW('ringTick', ringTick); puzzleTick = sysW('puzzleTick', puzzleTick); powerTick = sysW('powerTick', powerTick); portalTick = sysW('portalTick', portalTick); meleeTick = sysW('meleeTick', meleeTick); lootTick = sysW('lootTick', lootTick); landTick = sysW('landTick', landTick); hpTick = sysW('hpTick', hpTick); homingTick = sysW('homingTick', homingTick); hiveTick = sysW('hiveTick', hiveTick); gravTick = sysW('gravTick', gravTick); cubeZoneTick = sysW('cubeZoneTick', cubeZoneTick); craneTick = sysW('craneTick', craneTick); chunkTick = sysW('chunkTick', chunkTick); buzzTick = sysW('buzzTick', buzzTick); botsTick = sysW('botsTick', botsTick); bootTick = sysW('bootTick', bootTick); barrelTick = sysW('barrelTick', barrelTick); armSaberTick = sysW('armSaberTick', armSaberTick); lookRender = sysW('lookRender', lookRender); shardFaces = sysW('shardFaces', shardFaces); if (typeof WX !== 'undefined' && WX.tick) WX.tick = sysW('weather', WX.tick); if (window.JAX) { window.JAX.SYS = SYS; window.JAX.CUPL = CUPL; } } catch (e) { console.warn('[sys]', e); } }, 0);
 /* COMPILES / UPLOADS (hitch hunt, his 707: hitches entering the level, when enemies show up, in a new area / after a kill): every NEW shader program
    made during a draw and every texture first UPLOADED (texStorage / texImage / compressed -- not the per-frame sub-image refreshes) is counted and
@@ -936,7 +955,7 @@ const CUPL = { c: 0, u: 0, last: '', log: [], cur: '' };
     gl[f] = function () { CUPL.u++; CUPL.last = 'tex ' + CUPL.cur; CUPL.log.length >= 200 && CUPL.log.shift(); CUPL.log.push([Math.round(performance.now()), R.info.render.frame, 'tex', CUPL.cur]); return o.apply(this, arguments); }; } }
 function sysTop(n) { const k = Math.max(1, n), L = [...SYS.t].map(([s, v]) => [s.replace(/^update/, '').replace(/Tick$/, ''), v / k]).sort((x, y) => y[1] - x[1]); SYS.t.clear();
   SYS.top = L.length ? L[0][0] + ' ' + L[0][1].toFixed(1) : ''; return L.slice(0, 6).filter(e => e[1] >= .05).map(e => e[0] + ' ' + e[1].toFixed(1)).join(' &middot; '); }
-function perfSplit() { const n = Math.max(1, PERF.fn), f = v => (v / n).toFixed(1); const o = `<br>upd ${f(PERF.tu)} &middot; enemies ${f(PERF.te)} &middot; WASPS ${(PERF.tw / n).toFixed(2)} (${wasps.filter(w => w.alive).length}) &middot; bullets ${f(PERF.tb)} &middot; draw ${f(PERF.tr)} ms<br>top: ${sysTop(n)} ms<br>compiles / uploads ${CUPL.c} / ${CUPL.u}, last: ${CUPL.last.slice(0, 60)}`;
+function perfSplit() { const n = Math.max(1, PERF.fn), f = v => (v / n).toFixed(1); const o = `<br>upd ${f(PERF.tu)} &middot; enemies ${f(PERF.te)} &middot; WASPS ${(PERF.tw / n).toFixed(2)} (${wasps.filter(w => w.alive).length}) &middot; bullets ${f(PERF.tb)} &middot; draw ${f(PERF.tr)} ms<br>top: ${sysTop(n)} ms<br>compiles / uploads ${CUPL.c} / ${CUPL.u}, last: ${CUPL.last.slice(0, 60)}<br>spike: ${SYS.w || '-'}`; if (++SYS.n % 10 === 0) { SYS.wMs = 0; SYS.w = ''; }
   PERF.fn = PERF.tu = PERF.te = PERF.tw = PERF.tb = PERF.tr = 0; return o; }
 function perfTick(ms, cpu) {
   dresTick(ms);
@@ -961,7 +980,7 @@ function gfHeal() { if (typeof GF === 'undefined') return; const fin = q => q &&
   if (GF.camT !== undefined && !isFinite(GF.camT)) GF.camT = 9; }
 const LOOPERR = { n: 0 }, CAMGOOD = { p: new THREE.Vector3(), q: new THREE.Quaternion(), ok: false, n: 0 };
 renderer.setAnimationLoop(() => {
-  const now = performance.now(); if (FCAP.mode && now - last < 1000 / FCAP.mode - 4) return; /* FRAME CAP: skip this refresh (the -4 ms absorbs rAF jitter) */ const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
+  const now = performance.now(); SYS.f.clear(); SYS.c0 = CUPL.c + CUPL.u; if (FCAP.mode && now - last < 1000 / FCAP.mode - 4) return; /* FRAME CAP: skip this refresh (the -4 ms absorbs rAF jitter) */ const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; renderer.info.reset();
   const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); try { update(DBG.dt || (hs ? dt * .05 : SLOW.t > 0 ? (SLOW.t -= dt, dt * SLOW.k) : dt)); /* SLOW: the death beat (12b) */ } catch (e) { LOOPERR.n++; if (LOOPERR.n < 4) { console.error('[frame]', e); const el = document.getElementById('err'); if (el) el.textContent = 'frame error (game kept running): ' + (e && e.message) + ' ' + ((e && e.stack || '').split('\n')[1] || ''); } } /* (build 303) one bad system must never freeze the game */ const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
   { const c = camera, q = c.quaternion, o = c.position; /* (build 314) NaN CAMERA GUARD (his: "went over an edge and the whole screen went white, still making noises"): a non-finite camera renders a blank / white frame forever -- restore the last good camera and count it (perf panel: CAM NaN n) */
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
@@ -969,7 +988,7 @@ renderer.setAnimationLoop(() => {
   if (DBG.camHook) DBG.camHook(camera, player);
   try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
   titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
-  PERF.lastCpu = performance.now() - now; lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
+  PERF.lastCpu = performance.now() - now; try { sysFrameEnd(PERF.lastCpu); } catch (e) {} lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
 // ---------------------------------------------------------------- THE LOOK: KORAJIN's render as the base (look.js). The star button is the
