@@ -1063,6 +1063,7 @@ const SANDBOXES = [
   { q: 'sb=shaft', name: 'SHAFT', d: 'the pitch-black shaft down to a buried generator (goggles)' },
   { q: 'sb=crane', name: 'CRANE', d: 'the tower crane + sky bridge' },
   { q: 'sb=orbit', name: 'GRAVITY ORBIT', d: 'the flat world + floating cubes with their own gravity' },
+  { q: 'sb=cubehive', name: 'CUBE HIVE', d: 'the centipede\'s floating cube hive over the city: pad, ports, finale' },
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },

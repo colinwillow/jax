@@ -25,6 +25,7 @@ const _cnA = new THREE.Vector3(), _cnB = new THREE.Vector3(), _cnC = new THREE.V
 // ---- the voxel lattice (1 m) over the cells (0.5 m) + the cube body
 function cenSolid(x, y, z) {
   if (CZ.on) { const c = CZ.c, h = CZ.h; if (x >= c.x - h && x < c.x + h && y >= c.y - h && y < c.y + h && z >= c.z - h && z < c.z + h) return true; }
+  if (CHV.B && !CHV.dead) { const c = CHV.B.c, h = CHV.B.h; if (x >= c.x - h && x < c.x + h && y >= c.y - h && y < c.y + h && z >= c.z - h && z < c.z + h) return true; } /* (8xx) the cube hive's body (05d) */
   const i = x * 2, j = y * 2, k = z * 2;
   for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (cells.has(key(i + a, j + b, k + d))) return true;
   return false; }
@@ -212,7 +213,7 @@ setTimeout(() => {
 // Halves grow on their own, so a split left alive is a real risk.
 const cenFood = []; let cenFoodM = null;
 const cenFoodMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.6, .8), toneMapped: false });
-function cenTarget(C, at) { const P = player; if (C.goal) { const g = C.goal(C, at); if (g) return g; } /* (puzzle kit) a puzzle's centipede patrols its stage (05h) */ if (at.distanceTo(P.pos) < CEN.herR) return P.pos;
+function cenTarget(C, at) { const P = player; if (C.goal) { const g = C.goal(C, at); if (g) return g; } /* (puzzle kit) a puzzle's centipede patrols its stage (05h) */ if (C.chv) { if (GF.orb && GF.orb.own === 0 && at.distanceTo(P.pos) < CEN.herR * 2.5) return P.pos; return C.wander || (C.wander = new THREE.Vector3().randomDirection().multiplyScalar(40).add(CHV.B.c)); } /* (8xx) the cube hive's keeper: only while the cube owns her */ if (at.distanceTo(P.pos) < CEN.herR) return P.pos;
   let best = null, bd = CEN.seek * CEN.seek; for (const F of cenFood) { const d = F.w.distanceToSquared(at); if (d < bd) { bd = d; best = F.w; } }
   for (const G of golems) if (G.alive && !G.centi && !G.robot && !G.kasa) { const d = G.pos.distanceToSquared(at); if (d < bd) { bd = d; best = G.pos; } }
   return best || (C.wander || (C.wander = new THREE.Vector3().randomDirection().multiplyScalar(60).add(CZ.c))); }
