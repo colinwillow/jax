@@ -164,6 +164,9 @@ const CHARS = [
   // path like ULTRA -- CYANIDE CLASSIC's clips + stance retargeted at load (her rest corrected), head 1.517 m, the title lift, weapon joints + the thigh holster
   // measured on her, the pistol on the code arm until her own clip, CYANIDE's voice, her spot glow keys. No lean fix: her torso leans back 5.4 deg (PEACHES 6.4).
   // Her waist RIBBONS (front + back, in the body mesh, weighted to the thighs / hips) go dynamic in the next build.
+  // (CYANIDE ROBE) his cyanide_skin_02, 'her second skin' -- a SEPARATE hero for now: Auto-Rig Pro (voxel bind) + tools/cyanrobe_prep.py: weapon bones, 20 cloth
+  // chains (7 round the robe, the sash, the pendant, belt / chest / ear tassels) + thigh colliders, all through clothBuild / clothTick as CYANIDE's own
+  { id: 'cyanrobe', name: 'CYANIDE ROBE', danceArm: [34, 20], armOut: [32, 32], /* (measured: forearm + hand vs her torso surface, every frame of every clip -- her puffed sleeves need it) */ file: './models/characters/cyanide_robe.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 9, /* (as CYANIDE: her calm reads 2 deg more forward, but 11 sinks her rifle forearm into her belly) */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   { id: 'cyan', name: 'CYANIDE (old)', hidden: 1, /* (775+, his: 'CYANIDE BASE can now replace the original CYANIDE') out of the roster -- kept in the repo; a saved pick of her opens CYANIDE BASE (08) */ file: './models/characters/cyanide.glb?v=' + BUILD, clipsFrom: 'cyber', ribbons: true, leanFix: 9, /* (752, his: 'now the NEWEST girl is doing the leaning') measured on the title: her bones lean 6.5 deg forward (PEACHES 4.0, ULTRA -2.9) -- her rig's own spine rest */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   { id: 'cyber', name: 'CYANIDE CLASSIC', danceArm: [8, 7.5], /* (dance arms: armfit.mjs) */ /* (738) renamed: the new main model took CYANIDE; id kept -- every borrowed hero's clipsFrom */ file: './models/characters/cybergirl.glb?v=' + BUILD, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, titleLift: 30, /* (build 648, his: 'on the start screen she's kind of LOOKING DOWN, like she got bent' -- she alone; the others look appropriately up): her own calm idle bows her head, so on the title her neck + head are turned UP by titleLift degrees */ ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
@@ -260,6 +263,18 @@ function danceArms(rec, c, deg) { rec.scene.updateMatrixWorld(true); const qi = 
     const pw = qi.clone().multiply(arm.parent.getWorldQuaternion(new THREE.Quaternion())), restPw = rec.restMQ && rec.restMQ.get(arm.parent.name) || pw; // the shoulder's REST, model space
     const ax = new THREE.Vector3(0, 0, 1).applyQuaternion(restPw.clone().invert()).normalize(), r = new THREE.Quaternion().setFromAxisAngle(ax, (side === 'Left' ? 1 : -1) * th), q = new THREE.Quaternion();
     for (let j = 0; j < tr.values.length; j += 4) { q.fromArray(tr.values, j); q.premultiply(r).normalize().toArray(tr.values, j); } } }
+// (CYANIDE ROBE) ARM SPREAD IN EVERY CLIP: def.armOut [left, right] (deg) -- a hero whose sleeves / cuffs are bulkier than the clips' owner clips her
+// forearms into her belt; each upper arm is turned OUT as danceArms does (about the shoulder's rest forward axis), faded by how far the arm HANGS
+// (full when it points down, none once it is level -- so an aim / a raised strike is not rolled). Applied once at load to the retargeted clips, in her rest.
+// Measured per hero: forearm + hand vertices vs the torso surface, every frame of every clip (the CYANIDE ROBE build note).
+function armSpread(sc, clips, deg) { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert();
+  for (const [i, side] of [[0, 'Left'], [1, 'Right']]) { const th = (deg[i] || 0) * Math.PI / 180; if (!th) continue; let arm = null; sc.traverse(o => { if (!arm && o.isBone && new RegExp(side + 'Arm$').test(o.name)) arm = o; }); if (!arm || !arm.parent) continue;
+    const fore = arm.children.find(c => c.isBone && /ForeArm$/.test(c.name)); if (!fore) continue;
+    const restPw = qi.clone().multiply(arm.parent.getWorldQuaternion(new THREE.Quaternion())), dirL = fore.position.clone().normalize(); // the shoulder's rest (model space); the upper arm's own axis
+    const ax = new THREE.Vector3(0, 0, 1).applyQuaternion(restPw.clone().invert()).normalize(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), d = new THREE.Vector3();
+    for (const c of clips) { const tr = c.tracks.find(t => t.name === arm.name + '.quaternion'); if (!tr) continue;
+      for (let j = 0; j < tr.values.length; j += 4) { q.fromArray(tr.values, j); d.copy(dirL).applyQuaternion(q).applyQuaternion(restPw); const k = Math.max(0, Math.min(1, (-d.y - .15) / .55)); if (k <= 0) continue;
+        r.setFromAxisAngle(ax, (side === 'Left' ? 1 : -1) * th * k * k * (3 - 2 * k)); q.premultiply(r).normalize().toArray(tr.values, j); } } } }
 // FEET ON THE FLOOR: the hips path is scaled by the hips' rest height, but a rig whose legs / feet rest differently (every heroine: measured 1.0 - 3.8 cm
 // up, the whole take; ROBOTHEAD 0) floats. Sampled once at load on her own rig: the mean lowest-foot height over the take vs her rest, taken off the hips track
 function danceGround(rec, c) { const hp = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!hp) return; const sc = rec.scene, find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
@@ -291,13 +306,16 @@ function weaponJoints(srcScene, tgtScene, cache) {
   const len = (sc, s) => { const a = find(sc, new RegExp(s + 'ForeArm$')), h = find(sc, new RegExp(s + 'Hand$')); return a && h ? a.getWorldPosition(new THREE.Vector3()).distanceTo(h.getWorldPosition(new THREE.Vector3())) : 0; };
   for (const [side, w] of [['Right', 'weapon_root_right'], ['Left', 'weapon_root_left']]) {
     const sw = find(srcScene, new RegExp(w + '$')), sh = find(srcScene, new RegExp('mixamorig_?' + side + 'Hand$')), th = find(tgtScene, new RegExp('mixamorig_?' + side + 'Hand$'));
-    if (!sw || !sh || !th || find(tgtScene, new RegExp(w + '$'))) continue;
+    if (!sw || !sh || !th) continue;
+    // (CYANIDE ROBE) a rig that carries its OWN weapon joints (Auto-Rig Pro + arp_prep's convention): they are re-seated below with the same derived frame, so a
+    // gun sits in her fist as on every borrowed hero (her own joint's roll was 180 deg off the clips' owner's)
+    const own = find(tgtScene, new RegExp(w + '$')); if (own && own.parent !== th) continue;
     const k = (len(tgtScene, side) / Math.max(1e-6, len(srcScene, side))) * sh.getWorldScale(new THREE.Vector3()).x / th.getWorldScale(new THREE.Vector3()).x;
     const hs = 1 / th.getWorldScale(new THREE.Vector3()).x; // (build 639) the joint at WORLD scale 1, as hers: every gun is authored for a unit-scale joint -- under his 0.0178 armature it drew 1/56 size (his: 'no gun in game')
     // (build 647) on a rig whose hand RESTS differently (PEACHES: an A-pose), the retarget holds her hand at Ws * B (B = Rs^-1 * C * Rt, retargetClips' map):
     // the joint takes B^-1 * hers, so the gun keeps its place in HER hand's frame (identity for ROBOTHEAD)
     const Bi = cache && cache.map && cache.map.get(th.name) ? cache.map.get(th.name).B.clone().invert() : new THREE.Quaternion();
-    const cp = (s, parent) => { const b = new THREE.Bone(); b.name = s.name; const top = parent === th; b.quaternion.copy(s.quaternion); b.position.copy(s.position); if (top) { b.quaternion.premultiply(Bi); b.position.applyQuaternion(Bi).multiplyScalar(k); b.scale.setScalar(hs); } parent.add(b);
+    const cp = (s, parent) => { const b = (parent === th ? own : parent.children.find(c => c.name === s.name)) || new THREE.Bone(); b.name = s.name; const top = parent === th; b.quaternion.copy(s.quaternion); b.position.copy(s.position); if (top) { b.quaternion.premultiply(Bi); b.position.applyQuaternion(Bi).multiplyScalar(k); b.scale.setScalar(hs); } else b.scale.setScalar(1); if (b.parent !== parent) parent.add(b);
       for (const c of s.children) if (c.isBone || /weapon/.test(c.name)) cp(c, b); return b; };
     cp(sw, th); }
 }
@@ -529,7 +547,7 @@ function ribbonTick(rec, dt) { const RB = rec && rec.ribbons; if (!RB || RB.dry 
 function clothBuild(sc) {
   sc.updateMatrixWorld(true); let hips = null; const roots = [], cols = []; sc.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hips) hips = o; if (/^cloth_base/.test(o.name)) roots.push(o); if (/^collider/i.test(o.name)) cols.push(o); });
   if (!hips || !roots.length) return null;
-  const chains = roots.map(r => { hips.attach(r); const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone || /^cloth/.test(c.name)); } return { bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null }; });
+  const chains = roots.map(r => { if (!/(Spine\d?|Neck|Head)$/.test(r.parent && r.parent.name || '')) hips.attach(r); /* (CYANIDE ROBE) a chain hung off the chest / ears keeps its Spine2 / Head parent */  const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone || /^cloth/.test(c.name)); } return { bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null }; });
   const caps = []; for (const c of cols) { c.visible = false; c.traverse(o => { o.visible = false; }); const m = c.isMesh ? c : null, up = c.parent; if (!m || !up) continue; m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, h = bb.getSize(new THREE.Vector3()).multiplyScalar(.5), ctr = bb.getCenter(new THREE.Vector3());
     const ax = h.y >= h.x && h.y >= h.z ? 'y' : h.x >= h.z ? 'x' : 'z', r = ax === 'y' ? (h.x + h.z) / 2 : ax === 'x' ? (h.y + h.z) / 2 : (h.x + h.y) / 2, L = Math.max(0, h[ax] - r);
     const ea = ctr.clone(), eb = ctr.clone(); ea[ax] -= L; eb[ax] += L; m.updateMatrix(); caps.push({ bone: up, a: ea.applyMatrix4(m.matrix), b: eb.applyMatrix4(m.matrix), rLocal: r * m.scale.x, his: 1 }); }
@@ -794,6 +812,8 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
+      for (const c of gltf.animations) c.tracks = c.tracks.filter(t => !/^weapon_/.test(t.name)); // (CYANIDE ROBE) her own weapon joints are seated by weaponJoints below, never driven by the owner's tracks
+      if (def.armOut) armSpread(gltf.scene, gltf.animations, def.armOut); // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip
       if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
       if (def.cloth) gltf.cloth = clothBuild(gltf.scene); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
