@@ -1009,7 +1009,7 @@ function aimYL(from, dir) { aimPri(from, dir, true); }
 //   TIER 3  a LOW BRICK: a level cell up to AIMPRI.drop m under her shot line, AIMPRI.near..far m ahead along her heading, nearer than whatever the
 //           level shot meets -- only when tiers 1 and 2 found nothing (a crate cell wins over a plain brick). It never steals from tier 1, however close.
 // loc: from / dir / her position are in her local frame (off the flat world); every world test maps out with gfW.
-const AIMPRI = { lat: 1, latD: 14, drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 };
+const AIMPRI = { lat: .45, latD: 3, drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 };
 // THE AIM TARGET REGISTRY (build 742): aimRegister(tier, name, list) -- list(add) calls add(pt, r, ref) for each live shootable: pt() its aim point
 // (world, fresh), r its radius (its own body never blocks its line of sight), ref its record (gone when ref.alive === false / ref.down / ref.dead).
 // The touch assist (aimPri), the desktop / pad ADS snap (xsPick) read the same list. Tier 1 enemies, 2 objectives, 3 barrels / props.
@@ -1041,7 +1041,7 @@ function aimPri(from, dir, loc) {
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy);
     const off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    const okA = d >= .5 && off < PISTOL.assist * k, okL = fwd > -.3 && lat < AIMPRI.lat * k && d < AIMPRI.latD; if (!okA && !okL) return null;
+    const okA = d >= .5 && off < RF.hdeg * Math.PI / 180, okL = fwd > -.3 && lat < AIMPRI.lat && d < AIMPRI.latD; if (!okA && !okL) return null; /* (build 8XX) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
     cone.off = okA ? off : Math.atan2(lat, Math.max(d, 1)); cone.d = d; return d + cone.off * 8; };
   // (build 742, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
   // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
@@ -1225,7 +1225,7 @@ setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement
   mk(() => 'AIM TARGETS: ' + (AIMT.mode === 'ALL' ? 'ALL' : 'ENEMIES ONLY'), () => { AIMT.mode = AIMT.mode === 'ALL' ? 'ENEMIES' : 'ALL'; try { localStorage.setItem('jax.aimtgt', AIMT.mode); } catch (e) {} });
   mk(() => 'AIR BOMB HOVER: ' + (AIRNADE.hov ? 'ON' : 'OFF'), () => { AIRNADE.hov = !AIRNADE.hov; try { localStorage.setItem('jax.airbombhov', AIRNADE.hov ? '1' : '0'); } catch (e) {} });
   mk(() => 'AIR GRENADE: ' + AIRNADE.mode, () => { AIRNADE.mode = AIRNADE.mode === 'DROP' ? 'THROW' : 'DROP'; try { localStorage.setItem('jax.airnade', AIRNADE.mode); } catch (e) {} });
-  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.relOn = relOn; window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; window.JAX.DSA = DSA; } }, 0);
+  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.relOn = relOn; window.JAX.hConeOK = p => hConeOK(p); window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; window.JAX.DSA = DSA; } }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,
@@ -1359,8 +1359,8 @@ window.OH = OH; // (debug)
 // one from each gun): a punchy report, a camera kick, a short hit-stop on a hit. Its quality is the hold: a quick tap = more spread, 85% damage; fully
 // closed = a PERFECT shot (+35% damage, a ping + the reticle flash). Sliding the thumb back down while still touching = cancel, no shot. Automatics
 // (uzi, auto rifle, MG) spray as before. Perf PLAYER & MOVES: SEMI FIRE, PISTOL, RETICLE TIGHTEN TIME, AIM ZOOM.
-const RF = { nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
-try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.nudge = false; if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
+const RF = { hdeg: 3, hdegs: [0, 1.5, 3, 4.5, 6], nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
+try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.nudge = false; { const h = parseFloat(g('jax.rfhdeg')); if (RF.hdegs.includes(h)) RF.hdeg = h; } if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
   const t = parseFloat(g('jax.rftight')); if (RF.tights.includes(t)) RF.tight = t; const z = parseFloat(g('jax.rfzoom')); if (RF.zooms.includes(z)) RF.zoom = z; } catch (e) {}
 const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
 function relOn() { const w = weapon(); return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
@@ -1372,21 +1372,30 @@ function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dt
      (out of the up zone) / back UP steps it to the next candidate that way on screen (rfStep; hysteresis .25 / .45); only a slide FAR down (past the
      pad's bottom, y > RF.cancelY) cancels; anywhere else on the pad keeps the hold, and the lift fires at the current lock */
   const up = -pads.R.y, farDown = touch && pads.R.y > RF.cancelY;
-  if ((held && touch) || (RF.hold && touch && !farDown)) { if (!RF.hold) { RF.hold = true; RF.t = 0; RF.holdC = XH.tgt ? XH.tgtC : null; RF.zone = 'up'; RF.free.set(0, 0); }
+  if ((held && touch) || (RF.hold && touch && !farDown)) { if (!RF.hold) { RF.hold = true; RF.t = 0; RF.holdC = XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null; RF.zone = 'up'; RF.free.set(0, 0); RF.n = 2; /* the reticle's preview runs on the next frame */ }
     RF.t += dt; RF.q = Math.min(1, RF.t / (weapon() === 'rifle' ? RF.tight * .75 : RF.tight)); input.aiming = true;
-    if (RF.holdC && aimGone(RF.holdC)) RF.holdC = null; if (!RF.holdC && XH.tgt && XH.tgtC) RF.holdC = XH.tgtC; /* gone: re-acquire from the reticle's pick */
+    if (RF.holdC && (aimGone(RF.holdC) || !hConeOK(RF.holdC.pt()))) RF.holdC = null; if (!RF.holdC && XH.tgt && XH.tgtC && !aimGone(XH.tgtC) && hConeOK(XH.tgtC.pt())) RF.holdC = XH.tgtC; /* (build 8XX) never sticky sideways: out of the narrow cone = dropped, re-picked from what is in front of her */
+    if (RF.holdC) { const tp = RF.holdC.pt(), e = rfEye(), h = Math.hypot(tp.x - e.x, tp.z - e.z); player.shotPitch = Math.atan2(tp.y - e.y, Math.max(h, .5)); player.shotT = clock; } /* her spine + arms tilt onto the lock's height (09 tpsPitch) */
     if (RF.nudge) { const z = up > .45 ? 'up' : up < .25 ? 'mid' : RF.zone; if (z !== RF.zone) { rfStep(z === 'mid' ? 1 : -1); RF.zone = z; } }
     return false; }
   if (RF.hold) { RF.hold = false; const lifted = !touch;                     /* the thumb came off: fire; slid FAR down while touching: cancel */
-    if (lifted) { RF.lockC = RF.holdC || (XH.tgt ? XH.tgtC : null); RF.lockFree = RF.lockC ? 0 : RF.free.y; RF.holdC = null; /* (build 821) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; return true; }
+    if (lifted) { RF.relVolley = true; RF.lockC = RF.holdC || (XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null); RF.lockFree = RF.lockC ? 0 : RF.free.y; RF.holdC = null; /* (build 821) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; return true; }
     RF.t = 0; RF.q = 0; RF.holdC = null; sfxSet('ui', .3, .7, .75); } return held; }
 // the thumb's step: the next candidate on screen that way (sy +1 = lower, -1 = higher), in view from the muzzle; none that way = a small free aim that way
 function rfStep(sy) { const P = player, cur = RF.holdC, p0 = cur ? cur.pt().project(camera) : (XH.tgt || XH.pt).clone().project(camera), eye = P.pos.clone().addScaledVector(gravUp(P.pos, _v), MUZ.up);
-  let best = null, bs = Infinity; for (const C of aimCands()) { if (cur && C.ref && C.ref === cur.ref) continue; const p = C.pt(); if (p.distanceTo(P.pos) > PISTOL.assistR) continue; const v = p.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue;
+  let best = null, bs = Infinity; for (const C of aimCands()) { if (cur && C.ref && C.ref === cur.ref) continue; const p = C.pt(); if (p.distanceTo(P.pos) > PISTOL.assistR || !hConeOK(p)) continue; /* (build 8XX) stacked targets in front of her only */ const v = p.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue;
     const dx = (v.x - p0.x) * innerWidth / 2, dy = -(v.y - p0.y) * innerHeight / 2, along = dy * sy; if (along < 18) continue; const sc = along + 2.2 * Math.abs(dx) + C.tier * 40; if (sc < bs && losClearR(eye, p, C.r)) { bs = sc; best = C; } }
   if (best) { RF.holdC = best; RF.free.set(0, 0); sfxSet('ui', .35, 1.25 + (sy > 0 ? -.15 : .15), 1.3 + (sy > 0 ? -.15 : .15)); } else { RF.free.y = clamp(RF.free.y + sy, -1, 1); sfxSet('ui', .2, .9, .95); } }
+// (build 8XX) the narrow horizontal cone, for a WORLD point: in front of her within RF.hdeg deg of her heading (her local frame off the flat world), or the tiny close-in zone
+function hConeOK(pW) { const P = player, flat = GF.kind === 'flat', p = flat ? pW : gfL(pW, new THREE.Vector3()), o = flat ? P.pos : GF.L, dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+  const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy), off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
+  return (d >= .5 && off < RF.hdeg * Math.PI / 180 && fwd > 0) || (fwd > -.3 && lat < AIMPRI.lat && d < AIMPRI.latD); }
+const rfEye = () => player.pos.clone().addScaledVector(gravUp(player.pos, _v), MUZ.up);
 function relAim(dir, muzzle, kind) { /* the rocket: a release shot flies at the lock (no lead: it accelerates) */ const C = RF.lockC; if (!C || aimGone(C)) return; dir.copy(C.pt()).sub(muzzle).normalize(); if (RF.pend <= 1) RF.lockC = null; }
-function relHoming(T) { const C = RF.lockC; if (!C || !C.ref || aimGone(C)) return T; if (RF.pend <= 1) RF.lockC = null; const i = T.indexOf(C.ref); if (i > 0) { T.splice(i, 1); T.unshift(C.ref); } else if (i < 0) T.unshift(C.ref); return T; }
+function relHoming(T) { if (!RF.relVolley) return T; RF.relVolley = false; const C = RF.lockC; if (RF.pend <= 1) RF.lockC = null; HOMING.relNow = true;
+  if (!C || aimGone(C)) return []; /* (build 8XX) no lock: straight down the aim line (each seeker acquires the nearest ahead after a beat, 05 homingSteer) */
+  const ref = { get alive() { return !aimGone(C); }, drop: 0, cy: 1e-6, get pos() { return C.pt(); } }; /* its own aim point: a barrel / prop / any registered target */
+  return Array.from({ length: HOMING.n }, () => ({ ref, p: C.pt(), s: 0 })); } /* every seeker on the reticle's target */
 function relShot(dir, GN, muzzle) { RF.nShot = (RF.nShot || 0) + 1; if (!(RF.shotQ >= 0)) return GN; const q = RF.shotQ, perfect = q >= .999, C = RF.lockC; if (RF.pend <= 1) { RF.shotQ = -1; RF.lockC = null; }
   /* (build 821, his: "the crosshair goes onto them, I release, the gun shoots and it MISSES. Over and over") MEASURED: the release shot went down HER HEADING
      with only its pitch bent onto the target (the touch assist is up / down only) -- a flyer anywhere off that line inside the 6 deg cone (or sweeping
@@ -1413,7 +1422,10 @@ function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.
     const from = P.pos.clone().addScaledVector(up, MUZ.up), dir = fw.clone(); XH.tgt = null; try { gravLocalDo(() => aimY(from, dir)); } catch (e) {} XH.pt.copy(XH.tgt || from.addScaledVector(dir, 12)); }
   /* (build 822, his: "it jitters by about 10 pixels while moving") the point is LIVE (the held lock's own aim point, else the preview) and this runs off the FINAL
      camera of the frame (10, after gravOut) -- it ran in its own animation frame before the camera moved; the screen spot then follows damped */
-  const pt = RF.hold && RF.holdC && !aimGone(RF.holdC) ? RF.holdC.pt() : (XH.tgt || XH.pt).clone(); if (RF.hold && !RF.holdC && RF.free.y) pt.addScaledVector(gravUp(P.pos, _v), -RF.free.y * .06 * pt.distanceTo(P.pos));
+  /* (build 8XX, his: "strictly up and down ... my reticle stays locked onto it even though another target is DIRECTLY IN FRONT of me") the reticle sits ON HER AIM
+     LINE horizontally -- never slides sideways -- at the lock's distance, riding up / down to its height; unlocked, on the plain line 12 m out */
+  const E = rfEye(), up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))), L = RF.hold && RF.holdC && !aimGone(RF.holdC) ? RF.holdC : null;
+  const pt = E.clone(); if (L) { const tp = L.pt().sub(E), hu = tp.dot(up), hd = Math.max(1, tp.addScaledVector(up, -hu).length()); pt.addScaledVector(fw, hd).addScaledVector(up, hu); } else { pt.addScaledVector(fw, 12); if (RF.free.y) pt.addScaledVector(up, -RF.free.y * .06 * 12); }
   const v = pt.project(camera); if (v.z > 1) { RF.el.style.opacity = '0'; return; }
   const tx = (v.x + 1) / 2 * innerWidth, ty = (1 - v.y) / 2 * innerHeight; if (RF.sx < 0 || RF.el.style.opacity === '0') { RF.sx = tx; RF.sy = ty; } else { const a = 1 - Math.exp(-dt * 28); RF.sx += (tx - RF.sx) * a; RF.sy += (ty - RF.sy) * a; }
   const x = RF.sx, y = RF.sy, q = RF.hold ? RF.q : 1, r = 46 - 34 * (q * q * (3 - 2 * q)), c = RF.perfT > 0 ? '#ffffff' : q >= .999 ? '#e9fdff' : '#5ff3ff';
@@ -1421,6 +1433,7 @@ function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.
   RF.legs.forEach((l, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; l.style.transform = `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) rotate(${a * 57.3 + 90}deg)`; if (l.style.background !== c) l.style.background = c; }); }
 setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
   const sv = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+  mk(() => 'H ASSIST ' + RF.hdeg + ' deg', () => { RF.hdeg = RF.hdegs[(RF.hdegs.indexOf(RF.hdeg) + 1) % RF.hdegs.length]; sv('jax.rfhdeg', RF.hdeg); });
   mk(() => 'NUDGE LOCK: ' + (RF.nudge ? 'ON' : 'OFF'), () => { RF.nudge = !RF.nudge; sv('jax.rfnudge', RF.nudge ? '1' : '0'); });
   mk(() => 'SEMI FIRE: ' + (RF.semi === 'RELEASE' ? 'RELEASE' : 'HOLD-REPEAT'), () => { RF.semi = RF.semi === 'RELEASE' ? 'REPEAT' : 'RELEASE'; sv('jax.rfsemi', RF.semi); });
   mk(() => 'PISTOL: ' + RF.pis, () => { RF.pis = RF.pis === 'RELEASE' ? 'REPEAT' : 'RELEASE'; sv('jax.rfpis', RF.pis); });
@@ -1789,7 +1802,7 @@ const homingPos = t => { const r = t.ref, b = r.g ? r.g.position : r.pos, k = r.
 const homingLive = t => t && t.ref && t.ref.alive && !(t.ref.drop > 0);
 function homingFire(P) { P.fireCd = HOMING.cd; P.recoil = 1; tpsSnap(P); lootShot('homing'); /* one ammo per volley (05g) */
   const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); const T = relHoming(homingTargets(o, d)).slice(0, HOMING.n); /* (build 822) a release volley: the reticle's lock first */
-  for (let i = 0; i < HOMING.n; i++) HOMING.queue.push({ t: i * HOMING.gap, i, tgt: T.length ? T[i % T.length] : null }); sfxLaunch(); }
+  const rel = !!HOMING.relNow; HOMING.relNow = false; for (let i = 0; i < HOMING.n; i++) HOMING.queue.push({ t: i * HOMING.gap, i, rel, tgt: T.length ? T[i % T.length] : null }); sfxLaunch(); }
 function homingTick(dt) { const P = player;
   for (let q = HOMING.queue.length - 1; q >= 0; q--) { const Q = HOMING.queue[q]; Q.t -= dt; if (Q.t > 0) continue; HOMING.queue.splice(q, 1); if (!launcher.visible) continue;
     launcher.updateMatrixWorld(true); const from = safeMuzzle(new THREE.Vector3(0, .17, .45).applyMatrix4(launcher.matrixWorld), gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)))); /* the launcher hangs in the WORLD (under GFROOT's last view) */
@@ -1797,15 +1810,17 @@ function homingTick(dt) { const P = player;
     const side = new THREE.Vector3().crossVectors(fw, up); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); const a = (Q.i / HOMING.n) * Math.PI * 2 + .4;
     const dir = fw.clone().addScaledVector(side, Math.cos(a) * HOMING.spread).addScaledVector(up, .13 + Math.sin(a) * HOMING.spread * .6).normalize(); /* down the aim line, a small fan */
     const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, homingMat), new THREE.Mesh(noseGeo, noseMat)); m.scale.setScalar(.6); m.position.copy(from); m.up.copy(up); m.lookAt(from.clone().add(dir)); scene.add(m);
-    rockets.push({ m, v: dir.multiplyScalar(HOMING.v0), age: 0, launch: .4, hm: true, tgt: Q.tgt, aim: fw.clone(), ph: rand(0, 6.28), kind: 'homing' });
+    rockets.push({ m, v: dir.multiplyScalar(HOMING.v0), age: 0, launch: .4, hm: true, tgt: Q.tgt, rel: !!Q.rel, aim: fw.clone(), ph: rand(0, 6.28), kind: 'homing' });
     puff(from, fw.clone().multiplyScalar(2), .1, .25, .45, facH(0xffe9a0), facH(0xff7020), true); sfxSet('whoosh', .3, 1.3, 1.5); }
   /* the LOCK rings: while she aims the seekers, a ring on each target the next volley would lock */
   const aiming = weapon() === 'homing' && !selecting && (P.aimNow || input.tpsAim || input.firing); let T = [];
-  if (aiming) { const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); T = homingTargets(o, d).slice(0, HOMING.n); }
+  if (aiming && RF.hold && relOn()) T = RF.holdC && !aimGone(RF.holdC) ? [{ p: RF.holdC.pt() }] : []; /* (build 8XX) release aim: the ring shows only what they will hit */
+  else if (aiming) { const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); T = homingTargets(o, d).slice(0, HOMING.n); }
   HOMING.rings.forEach((r, i) => { const t = T[i]; r.visible = !!t; if (!t) return; r.position.copy(t.p); r.quaternion.copy(camera.quaternion); if (GF.local) r.quaternion.premultiply(GF.Qd); /* the camera is local while she updates */ r.scale.setScalar(.5 * (1 + .12 * Math.sin(clock * 9 + i))); r.rotation.z += 0; }); }
 function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; bend toward the lock at a modest capped rate; a fading corkscrew; leashed to the aim line early */
   const sp = Math.min(HOMING.vMax, R.v.length() + HOMING.acc * dt), dir = R.v.clone().normalize(), p = R.m.position;
-  if (R.tgt && !homingLive(R.tgt)) { const T = homingTargets(p, dir, .6, 30); R.tgt = T[0] || null; } /* its target died: the nearest AHEAD of it, else straight */
+  if (R.tgt && !homingLive(R.tgt)) { const T = homingTargets(p, dir, .6, 30); R.tgt = T[0] || null; }
+  if (R.rel && !R.tgt && !R.acq && R.age > .35) { R.acq = 1; const T = homingTargets(p, dir, .5, 30); R.tgt = T[0] || null; } /* (build 8XX) a release seeker with no lock: straight first, then the nearest ahead */ /* its target died: the nearest AHEAD of it, else straight */
   if (R.tgt && R.age > .1) { const tp = homingPos(R.tgt); if (tp.distanceTo(p) < HOMING.prox) { R.boom = true; return; }
     const want = tp.sub(p).normalize(), ang = Math.acos(clamp(dir.dot(want), -1, 1));
     const turn = Math.min(HOMING.turnMax, HOMING.turn0 + HOMING.turnK * R.age) * dt; if (ang > 1e-4) { const ax = new THREE.Vector3().crossVectors(dir, want); if (ax.lengthSq() < 1e-8) ax.copy(homingUp(p)); dir.applyAxisAngle(ax.normalize(), Math.min(ang, turn)); }
