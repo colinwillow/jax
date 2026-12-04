@@ -693,6 +693,22 @@ function tbotBlow() { const R = TBOT.root, H = TBOT.h; TBOT.blowT = 0; R.updateM
     const v = new THREE.Vector3(Math.random() - .5, Math.random() - .2, Math.random() - .5).normalize().multiplyScalar(H * (3 + Math.random() * 4)); sp.lookAt(c.clone().add(v));
     add(sp, .5 + Math.random() * .3, (o, u, dt) => { v.y -= 9.8 * H * dt; o.position.addScaledVector(v, dt); o.material.opacity = 1 - u; }); }
   if (TBOT.light) { const fl = new THREE.PointLight(0xffb070, 0, H * 8, 2); add(fl, .3, (o, u) => { o.intensity = (1 - u) * 30; }); } }
+// (843, his: "the little robot is BEHIND the title -- he should be IN FRONT, so when she reaches up to shoot it, it looks better"): the CYANIDE logo was a DOM
+// image ABOVE the 3-D canvas, so nothing 3-D could pass in front of it. TITLE LOGO 3D (default ON): the logo is drawn IN the title scene instead -- a
+// camera-facing quad TLOGO.d m out (behind her and the robot, in front of the backdrop), every frame copying the DOM logo's on-screen rect + rotation (the DOM
+// image stays, invisible, for the layout + its float animation), so the robot, the shot's blast and her raised arm all draw over it. OFF: the DOM logo
+const TLOGO = { on: (() => { try { return localStorage.getItem('jax.tlogo3d') !== '0'; } catch (e) { return true; } })(), d: 30, q: null, el: null };
+function tlogoTick() { const el = TLOGO.el || (TLOGO.el = document.getElementById('logo')); if (!el) return; const want = TLOGO.on && selecting;
+  if (!TLOGO.q && want) { const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false }); const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); q.visible = false; q.renderOrder = -5; q.frustumCulled = false; stage.add(q); TLOGO.q = q;
+    new THREE.TextureLoader().load(el.currentSrc || el.src, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.needsUpdate = true; TLOGO.ready = true; }); }
+  const ok = want && TLOGO.ready && el.offsetWidth > 0; el.style.opacity = ok ? '0' : ''; if (!TLOGO.q) return; TLOGO.q.visible = ok; if (!ok) return;
+  const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, w = el.offsetWidth, h = el.offsetHeight, tf = getComputedStyle(el).transform, mm = tf && tf !== 'none' ? tf.match(/matrix\(([^)]+)\)/) : null;
+  let rot = 0; if (mm) { const v = mm[1].split(',').map(Number); rot = Math.atan2(v[1], v[0]); }
+  const D = TLOGO.d, Q = TLOGO.q; camera.updateMatrixWorld(); camera.updateProjectionMatrix(); // through the camera's REAL projection (its zoom / view offset): each screen point onto the plane D m out
+  const at = (x, y) => { const v = new THREE.Vector3(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1, .5).unproject(camera).sub(camera.position).applyQuaternion(camera.quaternion.clone().invert()); return v.multiplyScalar(-D / v.z); };
+  const C = at(cx, cy), px = at(cx + 50, cy).sub(C).length() / 50, py = at(cx, cy + 50).sub(C).length() / 50;
+  Q.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -rot)); Q.scale.set(w * px, h * py, 1);
+  Q.position.copy(C).applyMatrix4(camera.matrixWorld); }
 function tbotBack() { TBOT.blowT = -1; for (const P of TBOT.parts) { P.m.position.copy(P.rest); P.m.rotation.set(0, 0, 0); P.m.scale.setScalar(1); } TBOT.inT = 0; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
 SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
@@ -927,6 +943,7 @@ function titleRender(dt) {
     if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
       dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * dW * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
       for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
+  try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
   try { titleGunArm(dt); } catch (e) { if (!TGA.err) { TGA.err = 1; console.warn('title gun arm', e); } } /* (841) her gun arm, over the pose */
   // POST: the clean grade, for this draw only
@@ -964,6 +981,8 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TUBES.mode = { LIVE: 'RIGID', RIGID: 'HIDDEN', HIDDEN: 'LIVE' }[TUBES.mode]; try { localStorage.setItem('jax.tubes2', TUBES.mode); } catch (er) {} for (const t of TUBES.meshes) t.visible = TUBES.mode === 'RIGID'; lbl(); }); perfRow('LOOK', b); } mk('TITLE POSE', 'pose', ['DANCE', 'IDLE', 'AIM']);
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE GUN ARM ' + (TGA.on ? 'ON' : 'OFF'); lbl(); /* (841) the raised gun arm + START shoots the robot */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TGA.on = !TGA.on; try { localStorage.setItem('jax.tgarm', TGA.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE LOGO 3D ' + (TLOGO.on ? 'ON' : 'OFF'); lbl(); /* (843) the logo in the scene: the robot flies IN FRONT of it */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TLOGO.on = !TLOGO.on; try { localStorage.setItem('jax.tlogo3d', TLOGO.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE GUN HAND ' + TGA.side.toUpperCase(); lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TGA.side = TGA.side === 'Left' ? 'Right' : 'Left'; try { localStorage.setItem('jax.tgside', TGA.side.toUpperCase()); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'VICTORY JIG ' + (JIG.on ? 'ON' : 'OFF'); lbl(); /* (769) the jig after a big-kill banner */
