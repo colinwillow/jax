@@ -419,7 +419,7 @@ function mgFlashTick(dt) { const A = MGF.m.geometry.attributes; let n = 0;
   if (n === 0 && clock < 6) { MGF.m.setMatrixAt(0, _mgM.makeTranslation(0, -200, 0)); n = 1; }
   MGF.m.count = n; MGF.m.instanceMatrix.needsUpdate = true; for (const k of ['aU', 'aSeed', 'aKind']) A[k].needsUpdate = true; }
 const _mgM2 = new THREE.Matrix4(), _mgM3 = new THREE.Matrix4(), _mgC = new THREE.Color(1, .55, .2), _mgW = new THREE.Color(1, 1, 1);
-function mgSnd(ev) { if (typeof sfxMG !== 'function') return false; try { sfxMG(typeof MGSND !== 'undefined' ? MGSND.pick : undefined, ev, {}); return true; } catch (e) { return false; } }
+function mgSnd(ev) { if (typeof sfxMG !== 'function') return false; try { sfxMG(typeof GSYN !== 'undefined' && GSYN.on ? 's' : typeof MGSND !== 'undefined' ? MGSND.pick : undefined, ev, {}); /* (build 827) SYNTH = its synth MG */ return true; } catch (e) { return false; } }
 function mgShot(U, GN) { if (!U) return; MG.heat = Math.min(1, MG.heat + MG.heatPer); const p = U.o || U.m.position, dir = _mgV.copy(U.v).normalize().clone();
   mgFlash(p, dir); flashLight.color.copy(_mgC); flashT = FLASH.t * 1.3; shake = Math.max(shake, .07 + .05 * MG.flashK);
   puff(p.clone().addScaledVector(dir, .3), dir.clone().multiplyScalar(1.5).add(new THREE.Vector3(0, .5, 0)), .35, .08, .3, 0xcfc8be, 0x7a756e, false, .35, 2.2); /* a smoke wisp */

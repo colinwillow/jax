@@ -1715,7 +1715,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
-  if (ptk && ptSnd(ptk, 'fire')) {} else if (GN === GUNS.uzi || (GN === GUNS.dual && DUALSND === 'uzi')) sfxSet('auto', GUNS.uzi.vol, 1.24, 1.38); /* (uzi) the auto rifle's crack, pitched up + light */ else if (GN === GUNS.mg && MG.snd) {} /* (mg) its own start / loop / stop (05g) */ else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
+  if (ptk && ptSnd(ptk, 'fire')) {} else if (!(GN === GUNS.mg && MG.snd) && gsynFire(GN)) {} /* (build 827) GUN SOUNDS: SYNTH (06) */ else if (GN === GUNS.uzi || (GN === GUNS.dual && DUALSND === 'uzi')) sfxSet('auto', GUNS.uzi.vol, 1.24, 1.38); /* (uzi) the auto rifle's crack, pitched up + light */ else if (GN === GUNS.mg && MG.snd) {} /* (mg) its own start / loop / stop (05g) */ else if (GN === GUNS.pistol) sfxPistol(); else sfxSet(GN.snd, GN.vol, .96, 1.05); /* (pistol types) sfxGun(type, 'fire') once the sound sets exist */
   netShot(from, dir, GN, ptk); /* ONLINE (11_net): the others see this shot (visual only); (pistol types) + its type */
 }
 const _mc = new THREE.Color(), _hsl = {};
@@ -1819,7 +1819,7 @@ function homingTick(dt) { const P = player;
     const dir = fw.clone().addScaledVector(side, Math.cos(a) * HOMING.spread).addScaledVector(up, .13 + Math.sin(a) * HOMING.spread * .6).normalize(); /* down the aim line, a small fan */
     const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, homingMat), new THREE.Mesh(noseGeo, noseMat)); m.scale.setScalar(.6); m.position.copy(from); m.up.copy(up); m.lookAt(from.clone().add(dir)); scene.add(m);
     rockets.push({ m, v: dir.multiplyScalar(HOMING.v0), age: 0, launch: .4, hm: true, tgt: Q.tgt, rel: !!Q.rel, aim: fw.clone(), ph: rand(0, 6.28), kind: 'homing' });
-    puff(from, fw.clone().multiplyScalar(2), .1, .25, .45, facH(0xffe9a0), facH(0xff7020), true); sfxSet('whoosh', .3, 1.3, 1.5); }
+    puff(from, fw.clone().multiplyScalar(2), .1, .25, .45, facH(0xffe9a0), facH(0xff7020), true); if (!(Q.i === 0 && gsyn('gs_seek', .55, .96, 1.04)) && !(GSYN.on && Q.i > 0)) sfxSet('whoosh', .3, 1.3, 1.5); } /* (build 827) SYNTH: one whoosh + lock beeps per volley */
   /* the LOCK rings: while she aims the seekers, a ring on each target the next volley would lock */
   const aiming = weapon() === 'homing' && !selecting && (P.aimNow || input.tpsAim || input.firing); let T = [];
   if (aiming && RF.hold && relOn()) T = RF.holdC && !aimGone(RF.holdC) ? [{ p: RF.holdC.pt() }] : []; /* (build 823) release aim: the ring shows only what they will hit */

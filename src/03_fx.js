@@ -207,7 +207,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   groundFx(p, fx || (snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast'), power, R);
   const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);
   { const v = clamp(1.15 - dCam / 45, .2, 1) * Math.min(1.2, power); // the recorded blast by kind (plasma / zap / pop), the synth only until it decodes
-    if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > .75) sfxBoom(power * (power > 1 ? .8 : .55), dCam); } /* (build 329) the recorded blast's weight (crack + sub + rolling tail) under every real explosion */
+    if (snd === 'boom' && typeof gsyn === 'function' && gsyn('gs_boom', .9 * v, power > 1.2 ? .85 : .95, power > 1.2 ? .93 : 1.06)) {} /* (build 827) GUN SOUNDS: SYNTH */ else if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > .75) sfxBoom(power * (power > 1 ? .8 : .55), dCam); } /* (build 329) the recorded blast's weight (crack + sub + rolling tail) under every real explosion */
 
   // carve the voxels
   const touched = new Set(); let spawned = 0;

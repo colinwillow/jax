@@ -27,6 +27,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
+  // (build 827) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
+  ...Object.fromEntries([['pistol', 4], ['uzi', 4], ['auto', 4], ['rifle', 3], ['shotgun', 3], ['rocket', 2], ['seek', 2], ['boom', 3], ['throw', 2]].map(([k, n]) => ['gs_' + k, Array.from({ length: n }, (_, q) => `gs_${k}_${q + 1}`)])),
+  mg_s_start: ['mg_s_start'], mg_s_loop: ['mg_s_loop'], mg_s_tail: ['mg_s_tail'],
   // (build 811) SLIDE SURFACE beds (sfxSlideTick -> slsTick)
   ...Object.fromEntries(['asphalt', 'concrete', 'metal', 'wood', 'grass', 'dirt', 'glass', 'water'].map(k => ['sl_' + k, ['sl_' + k]])),
   // (build 807) SURFACE FOOTSTEPS: the new surfaces' steps + every surface's landing (05 sfxStep)
@@ -319,6 +322,19 @@ function sfxGun(type = 'classic', ev = 'fire', o = {}) { if (!AC) return null; t
   if (t - (GUNSND.last[key] || -9) < GUNSND.gap) return null; GUNSND.last[key] = t;
   if (ev === 'fire' && type === 'rail' && GUNSND.chg) GUNSND.chg.stop(.02);
   gunPlay(set, (GUNSND.lvl[sub] || .5) * att, rand(.95, 1.05), key); return null; }
+// GUN SOUNDS: CLASSIC / SYNTH (build 827, his: "flip a switch and make all of the gun noises sound kind of like Geometry Wars weapons... cool sci-fi
+// SYNTHWAVE CYBER weapons"). GSYN.on (AUDIO > GUN SOUNDS, jax.gunsyn; default SYNTH) swaps every gun's shot for the gs_* set synthesised OFFLINE by
+// tools/sfx_synthguns.py (no runtime synthesis): pistol / dual (the pistol set, lighter + higher) / uzi / auto rifle / rifle (the big release 'pew-THOOM') /
+// shotgun (a chunky burst) / the MG (its own synth start / loop / tail, sfxMG kind 's') / rocket launch / the seekers (whoosh + lock beeps) / the
+// explosion / the grenade throw. Levelled to the classic sets (GSYN.g trims the rest); +-pitch per shot. Bots + other players' shots follow the switch.
+const GSYN = { on: (() => { try { return localStorage.getItem('jax.gunsyn') !== '0'; } catch (e) { return true; } })(),
+  g: { gs_pistol: 1.7, gs_uzi: 1.3, gs_auto: 1.4, gs_rifle: 1.55, gs_shotgun: 1.4, gs_rocket: 1.35, gs_seek: 1.35, gs_boom: 1.45, gs_throw: 1.25 } };
+function gsyn(set, vol, r0, r1) { if (!GSYN.on) return false; return !!sfxSet(set, vol * (GSYN.g[set] || 1), r0, r1); }
+// a gun's shot in SYNTH (v = the distance factor for others' shots); false = CLASSIC (or the file not decoded yet) -> the caller plays its own
+function gsynFire(GN, v = 1) { if (!GSYN.on || typeof GUNS === 'undefined' || !GN) return false;
+  const W = GUNS, s = GN === W.pistol ? ['gs_pistol', 1, .94, 1.06] : GN === W.dual ? ['gs_pistol', .85, 1.06, 1.18] : GN === W.uzi ? ['gs_uzi', 1, .93, 1.08] : GN === W.rifle_auto ? ['gs_auto', 1, .94, 1.06]
+    : GN === W.rifle ? ['gs_rifle', 1, .96, 1.04] : GN === W.shotgun ? ['gs_shotgun', 1, .95, 1.05] : GN === W.mg ? ['gs_auto', .9, .9, .98] : null;
+  if (!s) return false; return gsyn(s[0], (GN.vol || .5) * s[1] * v, s[2], s[3]); }
 // MACHINE-GUN SOUND candidates (build 760, his: "that very specific signature machine gun sound -- it's kind of almost SOFT... can we PREVIEW some
 // machine gun noises? ... that nice satisfying 'brrrrr'"). sfxMG(kind, ev, o): kind 'a'..'f' (or its name: minigun / lmg / plasma / chain / deep /
 // rotary; omitted = MGSND.pick, persisted in jax.mgsnd); ev 'start' (the spin-up / first kick, then the loop takes over by itself), 'loop' (keep firing:
@@ -331,7 +347,7 @@ function sfxGun(type = 'classic', ev = 'fire', o = {}) { if (!AC) return null; t
 const MGSND = { pad: .1, dog: .35, vol: .8, v: null,
   pick: (() => { try { return localStorage.getItem('jax.mgsnd') || 'a'; } catch (e) { return 'a'; } })(), /* (build 775, his: MINIGUN is the one) the default when no preview pick is saved */
   K: { a: { name: 'MINIGUN', lead: .51, len: 1.4 }, b: { name: 'LMG', lead: .3, len: 1.6 }, c: { name: 'PLASMA CHAINGUN', lead: .255, len: 1.615 },
-       d: { name: 'CHAIN-GUN', lead: .825, len: 1.575 }, e: { name: 'DEEP BRRRT', lead: .0501, len: 1.4028 }, f: { name: 'HEAVY ROTARY', lead: .399, len: 1.386 } },
+       d: { name: 'CHAIN-GUN', lead: .825, len: 1.575 }, e: { name: 'DEEP BRRRT', lead: .0501, len: 1.4028 }, f: { name: 'HEAVY ROTARY', lead: .399, len: 1.386 }, s: { name: 'SYNTH', lead: .47, len: 1.4 } }, /* (build 827) s = the SYNTH gun set's MG */
   alias: { minigun: 'a', lmg: 'b', plasma: 'c', chain: 'd', chaingun: 'd', deep: 'e', brrrt: 'e', rotary: 'f' } };
 function mgKind(k) { k = String(k || MGSND.pick).toLowerCase(); k = MGSND.alias[k] || k; return MGSND.K[k] ? k : 'f'; }
 function mgBuf(k, part) { const L = SNDS['mg_' + k + '_' + part]; return L ? sndGet(L[0]) : null; }
@@ -356,7 +372,7 @@ function sfxMG(kind, ev = 'start', o = {}) { if (!AC) return null; const k = mgK
 // (build 329) the EXPLOSION, the THROW and the WHOOSH are recorded now (xboom / throw / whoosh sets); before the files decode they are silent, no synth
 function sfxBoom(power, dist) { if (!AC) return; const vol = clamp(1.2 - dist / 40, .15, 1) * .95 * Math.min(1.3, power), lo = power > 1.2 ? .78 : power < .6 ? 1.05 : .88;
   sfxSet('xboom', vol, lo, lo + .14); }
-function sfxThrow() { sfxSet('throw', .5, .9, 1.1); }
+function sfxThrow() { if (gsyn('gs_throw', .5, .92, 1.08)) return; sfxSet('throw', .5, .9, 1.1); }
 function sfxWhoosh() { sfxSet('whoosh', .45, .9, 1.1); }
 // (build 174, his: "standard AI-made noises -- replace them"): every little helper plays a RECORDED CC0 set (audio/); (build 329) the synth
 // fallbacks are gone -- before the files decode they are silent. thud -> ground / knock hits, pickup -> the Korajin power-up, tick -> a stone chip, clink -> a metal ping.

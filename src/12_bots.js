@@ -185,7 +185,7 @@ function botFire(B, dt) { B.fireCd -= dt; const I = B.I; if (!I.fire || B.fireCd
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   BOT.bul.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg * BOTX.dmgMul, by: B });
   puff(from, dir.clone().multiplyScalar(2), .08, .22, .05, 0xfff0c0, 0xffa040, true); puff(from, dir.clone().multiplyScalar(2.5).add(_bV2.set(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5);
-  netShot(from, dir, GN); /* ONLINE (11_net): the other phones see this shot */ BOT.shots = (BOT.shots || 0) + 1; B.shots++; botNoise(from, B); const dist = from.distanceTo(player.pos), v = clamp(1 - dist / 45, 0, 1); if (v > .05) { if (GN === GUNS.pistol && dist < 16) sfxPistol(); else sfxSet(GN.snd, GN.vol * v, .96, 1.05); } }
+  netShot(from, dir, GN); /* ONLINE (11_net): the other phones see this shot */ BOT.shots = (BOT.shots || 0) + 1; B.shots++; botNoise(from, B); const dist = from.distanceTo(player.pos), v = clamp(1 - dist / 45, 0, 1); if (v > .05) { if (typeof gsynFire === 'function' && gsynFire(GN, v)) {} /* (build 827) SYNTH */ else if (GN === GUNS.pistol && dist < 16) sfxPistol(); else sfxSet(GN.snd, GN.vol * v, .96, 1.05); } }
 // its bullets: the player's body (if it is hostile to her), then everything a bullet of hers can hit (other bots, enemies, blocks) -- never its own body
 function botBullets(dt) { const P = player;
   for (let i = BOT.bul.length - 1; i >= 0; i--) { const U = BOT.bul[i]; U.age += dt; const n = Math.ceil(U.v.length() * dt / .2); _bV3.copy(U.v).multiplyScalar(dt / n); const dir = _bV2.copy(U.v).normalize();
