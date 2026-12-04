@@ -140,7 +140,7 @@ function animate(dt, moveLocal, speed01) {
   else if (!over && jig && act[jig.clip]) { over = jig.clip; overT = jig.from + jig.t * DANCEB.rate(); }
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
   // he is aiming or has just shot
-  const shooting = P.aimNow || input.firing || P.fireCd > -.4;
+  const shooting = P.aimNow || input.firing || P.fireCd > -.4 || P.downT > 0; /* (build 844, his: "wearing the JETPACK, shooting the ROCKET LAUNCHER downward, she doesn't BEND DOWN when you're aiming"): a held DOWN aim (09 relDown keeps P.downT up) is shooting too -- in the air past .12 s the clip is 'float', which only takes the gun hold (so 09 aimChest / aimDown's bend) while shooting */
   const nade = weapon() === 'grenade' || nadeQuick(); /* (RB quick grenade from any weapon: the throw clip too) */
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
   const pis1 = weapon() === 'pistol' || weapon() === 'uzi' /* (build 824) the UZI is held as the pistol: its clips, its aim */, oneHand = RECS[charId] && pisOneHandOn(RECS[charId].def) && pis1; /* (build 645) ROBOTHEAD: the single pistol held like the duals' right gun -- plain clips, the right arm raised by code (09 pisOneHandTick) */
