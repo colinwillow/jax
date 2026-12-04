@@ -116,3 +116,26 @@ setTimeout(() => { const sec = 'COMBO';
   num('RANK SPEED (thresholds x)', () => CMBX.th, v => { CMBX.th = v; }, .4, 2, .1, v => v.toFixed(1) + 'x');
   num('COMBO MULTIPLIER', () => CMBX.mulK, v => { CMBX.mulK = v; }, 0, 2, .1, v => 'x1..x' + (1 + 2 * v).toFixed(1)); }, 0);
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CMBX, comboHit, comboHurt, cmbEnd }); }, 0);
+// ---- debug: a per-hit PROFILER (window.PROF = {} to start: ms + calls per function) + every hit-stop arm (window.HSTLOG = [])
+{ const prof = (name, fn) => function (...a) { const P = window.PROF; if (!P) return fn.apply(this, a); const t0 = performance.now(); try { return fn.apply(this, a); } finally { const e = P[name] || (P[name] = { ms: 0, n: 0 }); e.ms += performance.now() - t0; e.n++; } };
+  bulletHit = prof('bulletHit', bulletHit); hurtGolem = prof('hurtGolem', hurtGolem); enemyHitFx = prof('enemyHitFx', enemyHitFx); robotHurt = prof('robotHurt', robotHurt); comboHit = prof('comboHit', comboHit); update = prof('update', update);
+}
+// THE HIT-STOP GOVERNOR (his, on 834: "I had to shoot him 111 times ... it was so SLOW the entire time ... in slow mode the entire time until he was dead"). MEASURED
+// (work/robo.mjs, the giant robot, pistol every .15 s): every bullet hit re-armed enemyHitFx's hit-stop (.012 + .014 x dmg, the WHOLE game at 5% speed) -- 23 arms
+// in 26 shots, ~15 % of real time frozen with the pistol, ~25-36 % with build 820's release shots (.05 / .085 per hit) -- a constant stutter-freeze; the per-hit CPU
+// (bulletHit / hurtGolem / robotHurt / enemyHitFx / comboHit) was ~4 ms for 24 hits, not the cause. So every write to HST.t now passes one governor (HITSTOP):
+//   SMART (default): a scripted beat (>= HITSTOP.beat s: the crystal, the nest, a KO) always; a gun's CHIP hit (CMBX.src 'shot', < HITSTOP.chip s) never; any other
+//     hit-stop only if HITSTOP.cool real s have passed since the last one taken, and only while the last second's total stays under HITSTOP.budget s;
+//   FULL: every arm as before; OFF: only the scripted beats. Perf PLAYER & MOVES: HIT STOP (jax.hitstop). window.HSTLOG = [] logs [clock, s, source, taken].
+const HITSTOP = { mode: 'SMART', beat: .2, chip: .04, cool: .25, budget: .18, last: -9, win: [] };
+try { const m = localStorage.getItem('jax.hitstop'); if (['SMART', 'FULL', 'OFF'].includes(m)) HITSTOP.mode = m; } catch (e) {}
+{ let ht = HST.t; Object.defineProperty(HST, 't', { get() { return ht; }, set(v) { if (!(v > ht + 1e-4 && v > 0)) { ht = v; return; } /* a decrement / no-op: through */
+    const H = HITSTOP, now = performance.now() / 1000, add = v - Math.max(0, ht), beat = v >= H.beat;
+    let ok = beat || H.mode === 'FULL';
+    if (!ok && H.mode === 'SMART' && !(CMBX.src === 'shot' && v < H.chip) && now - H.last >= H.cool) { while (H.win.length && now - H.win[0][0] > 1) H.win.shift(); ok = H.win.reduce((a, w) => a + w[1], 0) + add <= H.budget; }
+    if (window.HSTLOG) window.HSTLOG.push([+clock.toFixed(3), +v.toFixed(3), new Error().stack.split('\n')[2].trim().slice(0, 60), ok]);
+    if (!ok) return; if (!beat) { H.last = now; H.win.push([now, add]); } ht = v; } }); }
+setTimeout(() => { const b = document.createElement('button'), L = ['SMART', 'FULL', 'OFF'], draw = () => { b.textContent = 'HIT STOP: ' + HITSTOP.mode; }; draw();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HITSTOP.mode = L[(L.indexOf(HITSTOP.mode) + 1) % L.length]; try { localStorage.setItem('jax.hitstop', HITSTOP.mode); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
+  perfRow('PLAYER & MOVES', b); }, 0);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { HST, HITSTOP, spawnRobotD: (x, z) => spawnRobot(x, z) }); }, 0);
