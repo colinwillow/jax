@@ -1287,18 +1287,24 @@ function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
 function smartCam(P, dt) { const S = SMC; NFU.uNfHero.value.set(P.pos.x, P.pos.y + 1.2, P.pos.z);
   if ((S.sweepT -= dt) <= 0) { S.sweepT = 2.5; nfSweep(); }
   if (!S.on || selecting || GF.local || GF.kind !== 'flat') { S.d = -1; const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = true; return; }
-  const t0 = performance.now(); S.piv.set(P.pos.x, P.pos.y + 1.55, P.pos.z); S.dir.copy(camPos).sub(S.piv); const len = S.dir.length(); if (len < .01) return; S.dir.multiplyScalar(1 / len);
+  const t0 = performance.now(); S.piv.set(P.pos.x, P.pos.y + 1.55, P.pos.z);
+  const O = OCC, inside = S.mode === 'SMART' && (S.enc || smcSolid(S.piv.x, S.piv.y, S.piv.z) || !!P.slam || (P.slamAfter || 0) > 0); /* (836) INSIDE / smashing through: the x-ray case */
+  occSwing(P, dt, inside); /* (836) the swing offset (outdoors): the boom turned / raised to a clear line, applied to camPos here */
+  S.dir.copy(camPos).sub(S.piv); const len = S.dir.length(); if (len < .01) return; S.dir.multiplyScalar(1 / len);
   const hit = smcCast(S.piv.x, S.piv.y, S.piv.z, S.dir.x, S.dir.y, S.dir.z, S.skip, len, S.r);
   let want = hit < len ? Math.max(S.minD, hit - S.r) : len, fast = true;
   if (S.mode === 'SMART') { if ((S.encT -= dt) <= 0) { S.encT = .25; S.enc = smcEnclosed(S.piv.x, S.piv.y, S.piv.z); } /* 4 Hz */
     S.holdT = smcBreaking(P) ? S.hold : Math.max(0, S.holdT - dt); S.blockT = hit < len ? S.blockT + dt : 0;
-    if (want < len && (S.holdT > 0 || (!S.enc && S.blockT < S.delay))) want = Math.max(want, Math.min(len, S.d < 0 ? len : S.d)); /* not yet: hold where it is */
-    if (want < len && smcSolid(S.piv.x + S.dir.x * want, S.piv.y + S.dir.y * want, S.piv.z + S.dir.z * want)) want = len; /* never INTO a solid: stay out, the x-ray shows her */
+    if (inside) { /* INSIDE / smashing through (his favourite): as before -- the hold + the delay, the x-ray shows her */
+      if (want < len && (S.holdT > 0 || (!S.enc && S.blockT < S.delay))) want = Math.max(want, Math.min(len, S.d < 0 ? len : S.d)); /* not yet: hold where it is */
+      if (want < len && smcSolid(S.piv.x + S.dir.x * want, S.piv.y + S.dir.y * want, S.piv.z + S.dir.z * want)) want = len; /* never INTO a solid: stay out, the x-ray shows her */
+    } else if (O.mode === 'SWING') want = len; /* (836) outdoors, SWING only: no pull-in */
+    /* (836) OUTDOORS: no delay, no hold -- the camera goes to the nearest clear distance along the boom at once (eased in at inR, out at out) */
     fast = S.enc; }
   if (S.d < 0) S.d = len;
   if (want < S.d) S.d = fast ? want : want + (S.d - want) * Math.exp(-S.inR * dt); /* in: at once (ALWAYS / inside), else quick but eased */ else S.d = Math.min(len, want + (S.d - want) * Math.exp(-S.out * dt)); /* out: eased */
   if (S.d < len - .001) camPos.copy(S.piv).addScaledVector(S.dir, S.d);
-  { const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = !(S.d < 2 && S.d < len - .3); } /* (687) pulled in close: no x-ray ghost over the frame */
+  { const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = O.xrayIn && S.mode === 'SMART' ? inside : !(S.d < 2 && S.d < len - .3); } /* (687) pulled in close: no x-ray ghost over the frame; (836) X-RAY ONLY INSIDE: just inside / smashing */
   S.ms = S.ms * .95 + (performance.now() - t0) * .05; if (S.btn && (S.lblT = (S.lblT || 0) - dt) <= 0) { S.lblT = 1; S.lbl(); } }
 // the thin-occluder fade: a dither by distance to the camera and to the camera -> her line, injected into a material once (chains its own onBeforeCompile)
 function nfPatch(m) { if (!m || m.userData.nf || m.isShaderMaterial || m.isRawShaderMaterial) return; m.userData.nf = 1; const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
@@ -1427,7 +1433,7 @@ function camRigSave() { try { localStorage.setItem('jax.camrig', JSON.stringify(
 //  The player's own camera wins: any look-stick turn or the over-the-shoulder view drops the target to 0 for CAMLK.yield s and it decays.
 //  Eased in at 3 / out at 2 (no snaps). The lens shift (pFrame) measures her as if no look-up (lkUndo), so it never fights it: she simply
 //  sits a little lower while the view looks up. Per orientation (perf CAMERA): landscape both ON; portrait both OFF (its tall frame + shift already show the sky).
-const CAMLK = { lock: 'BOTH', zoom: 35, lockTop: .7, df: 0, lockA: 0, lockF: 0, shots: 'LAND', fly: 'LAND', amt: 8, flyMax: 7, life: 1.5, near: 45, yield: .8, a: 0, dragT: 0, v: new THREE.Vector3() };
+const CAMLK = { linger: 1.3, lock: 'BOTH', zoom: 35, lockTop: .7, df: 0, lockA: 0, lockF: 0, shots: 'LAND', fly: 'LAND', amt: 8, flyMax: 7, life: 1.5, near: 45, yield: .8, a: 0, dragT: 0, v: new THREE.Vector3() };
 try { const o = JSON.parse(localStorage.getItem('jax.camlk') || 'null'); if (o) { if (['OFF', 'LAND', 'BOTH'].includes(o.shots)) CAMLK.shots = o.shots; if (['OFF', 'LAND', 'BOTH'].includes(o.fly)) CAMLK.fly = o.fly; if (o.amt >= 0 && o.amt <= 20) CAMLK.amt = o.amt; if (['OFF', 'LAND', 'BOTH'].includes(o.lock)) CAMLK.lock = o.lock; if (o.zoom >= 0 && o.zoom <= 100) CAMLK.zoom = o.zoom; } } catch (e) {}
 function camLkSave() { try { localStorage.setItem('jax.camlk', JSON.stringify({ shots: CAMLK.shots, fly: CAMLK.fly, amt: CAMLK.amt, lock: CAMLK.lock, zoom: CAMLK.zoom })); } catch (e) {} }
 const lkOn = (m, portrait) => m === 'BOTH' || (m === 'LAND' && !portrait);
@@ -1455,7 +1461,8 @@ function lkTarget(P, portrait) { const L = CAMLK; let t = 0; const tH = Math.tan
 function lkDownOwns(P) { const L = CAMLK; if (P.grounded) { L.downT = 0; return false; }
   let d = (P.downT > 0) || (P.downK || 0) > .05 || (P.downBend || 0) < -.05 || (P.dropBend || 0) < -.05 /* (833) the bend itself, not DSCAM.a: the fallback look-down must not hold itself on */;
   if (!d) for (const list of [bullets, rockets]) { for (const b of list) { const v = b.v; if (!v || b.by || !(b.age < .3)) continue; const sp = v.length(); if (sp > .01 && v.y / sp < -.5) { d = true; break; } } if (d) break; }
-  if (d) L.downT = .6; else L.downT = Math.max(0, (L.downT || 0) - (P.dtLast || .016)); return L.downT > 0; }
+  let rel = false; if (typeof RF !== 'undefined' && RF.downRelT) { const t = RF.downRelT, age = t > 1e5 ? (performance.now() - t) / 1000 : (typeof clock === 'number' ? clock - t : 9); rel = age >= 0 && age < L.linger; } /* (836) the aim's released down-shot (09 RF.downRelT: ms or game s) */
+  if (d || rel) L.downT = Math.max(L.downT || 0, d ? L.linger : .05); else L.downT = Math.max(0, (L.downT || 0) - (P.dtLast || .016)); return L.downT > 0; } /* (836) held L.linger (1.3 s) after the last down-shot: he sees it land; a new one re-arms it (no bob) */
 function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!lkOn(L.lock, portrait) || !(L.shotT > 0)) return;
   const c = [typeof RF !== 'undefined' && (RF.lockC || RF.holdC), typeof XH !== 'undefined' && XH.tgt && XH.tgtC].find(C => C && !aimGone(C)); if (!c) return;
   const pt = c.pt(); if (!pt || pt.distanceTo(P.pos) > 90) return; L.v.copy(pt).project(camera); if (!(L.v.z < 1) || Math.abs(L.v.x) > 1.6) return;
@@ -1554,3 +1561,40 @@ setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'RATTLE SOUNDS: ' + (RATTLE.on ? 'NEW' : 'OLD'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); RATTLE.on = !RATTLE.on; try { localStorage.setItem('jax.rattle', RATTLE.on ? '1' : '0'); } catch (er) {} lbl(); sfxSet('powerup', .8); });
   perfRow('AUDIO', b); }
+
+// OCCLUDER AVOID (build 835, his: "when I'm running around the city taking footage, every time I have a great run going, buildings get between me and the
+// camera, my whole camera is covered by a building ... I want the camera to MOVE so that doesn't happen. The x-ray at least works, but it looks bad").
+// WHY the smart cam failed in the city (read from 687's code; not measured live): OUTDOORS it waited SMC.delay (.7 s) of continuous block before it pulled
+// in (and one clear frame -- a gap between two buildings -- restarted the count), and every 'breaking' move (roll, slide, dash, jet dash, melee, slam)
+// froze it for SMC.hold (1.2 s) -- a parkour run is a chain of those, so the camera sat behind the building with the x-ray on. It never swung either.
+// Now, while she is OUTSIDE (not enclosed, not inside a solid, not slamming / carving):
+//  PULL-IN  the boom shortens at once to the nearest clear distance (the same cast: the block grid + the wide STATIC boxes; thin posts / props are skipped
+//           and faded), eased in quick (inR) and back out slower (out).
+//  SWING    blocked for more than OCC.after s: probe 10 candidate booms (turned +-.3 / .6 / .9 rad about her, and raised 4 / 8 m) and ease to the clear one
+//           nearest the current one (rate 2.5); back to 0 once the plain boom has been clear for 1 s. Only the CAMERA swings: camYaw (her controls) is untouched.
+//  BOTH     (default) the swing finds a clear line, the pull-in covers the frames until it gets there.
+// X-RAY ONLY INSIDE (default ON): the see-through ghost shows only inside / smashing through; outdoors the camera moves instead.
+const OCC = { mode: 'BOTH', xrayIn: true, after: .25, yo: 0, ho: 0, tyo: 0, tho: 0, blk: 0, clr: 0, probeT: 0, base: new THREE.Vector3(), c: new THREE.Vector3() };
+try { const m = localStorage.getItem('jax.occmode'); if (['PULL-IN', 'SWING', 'BOTH'].includes(m)) OCC.mode = m; if (localStorage.getItem('jax.occxray') === 'OFF') OCC.xrayIn = false; } catch (e) {}
+function occCand(yo, ho, out) { const S = SMC, dx = OCC.base.x - S.piv.x, dz = OCC.base.z - S.piv.z, c = Math.cos(yo), s = Math.sin(yo);
+  return out.set(S.piv.x + dx * c + dz * s, OCC.base.y + ho, S.piv.z - dx * s + dz * c); }
+function occClear(p) { const S = SMC, dx = p.x - S.piv.x, dy = p.y - S.piv.y, dz = p.z - S.piv.z, L = Math.hypot(dx, dy, dz); if (L < .01) return true;
+  return !(smcCast(S.piv.x, S.piv.y, S.piv.z, dx / L, dy / L, dz / L, S.skip, L, S.r) < L); }
+function occSwing(P, dt, inside) { const O = OCC; O.base.copy(camPos);
+  const swing = SMC.mode === 'SMART' && !inside && (O.mode === 'SWING' || O.mode === 'BOTH') && TPS.k < .5;
+  if (swing && (O.probeT -= dt) <= 0) { O.probeT = .2; /* 5 Hz */
+    const cur = occClear(occCand(O.yo, O.ho, O.c)), base = O.yo === 0 && O.ho === 0 ? cur : occClear(O.base);
+    O.blk = cur ? 0 : O.blk + .2; O.clr = base ? O.clr + .2 : 0;
+    if (O.blk > O.after) { let best = null, bd = 1e9;
+      for (const ho of [0, 4, 8]) for (const yo of [0, .3, -.3, .6, -.6, .9, -.9]) { if (!ho && !yo) continue; const d = Math.abs(yo - O.yo) + Math.abs(ho - O.ho) * .08;
+        if (d < bd && occClear(occCand(yo, ho, O.c))) { bd = d; best = [yo, ho]; } }
+      if (best) { O.tyo = best[0]; O.tho = best[1]; O.blk = 0; } }
+    if (O.clr >= 1) { O.tyo = 0; O.tho = 0; } }
+  if (!swing) { O.tyo = 0; O.tho = 0; }
+  const e = 1 - Math.exp(-(swing ? 2.5 : 4) * dt); O.yo += (O.tyo - O.yo) * e; O.ho += (O.tho - O.ho) * e;
+  if (Math.abs(O.yo) < 1e-3 && Math.abs(O.ho) < 1e-2) { O.yo = 0; O.ho = 0; return; }
+  occCand(O.yo, O.ho, camPos); }
+setTimeout(() => { const M = ['BOTH', 'PULL-IN', 'SWING'], b = document.createElement('button'), l = () => b.textContent = 'OCCLUDER AVOID: ' + OCC.mode; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.mode = M[(M.indexOf(OCC.mode) + 1) % 3]; try { localStorage.setItem('jax.occmode', OCC.mode); } catch (er) {} l(); }); perfRow('CAMERA', b);
+  const x = document.createElement('button'), xl = () => x.textContent = 'X-RAY ONLY INSIDE: ' + (OCC.xrayIn ? 'ON' : 'OFF'); xl();
+  x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.xrayIn = !OCC.xrayIn; try { localStorage.setItem('jax.occxray', OCC.xrayIn ? 'ON' : 'OFF'); } catch (er) {} xl(); }); perfRow('CAMERA', x); }, 0);
