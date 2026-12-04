@@ -1041,7 +1041,7 @@ function aimPri(from, dir, loc) {
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy);
     const off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist * k : RF.hdeg * Math.PI / 180), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 8XX) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
+    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist * k : RF.hdeg * Math.PI / 180), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 825) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
     cone.off = okA ? off : Math.atan2(lat, Math.max(d, 1)); cone.d = d; return d + cone.off * 8; };
   // (build 742, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
   // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
@@ -1387,7 +1387,7 @@ function rfStep(sy) { const P = player, cur = RF.holdC, p0 = cur ? cur.pt().proj
     const dx = (v.x - p0.x) * innerWidth / 2, dy = -(v.y - p0.y) * innerHeight / 2, along = dy * sy; if (along < 18) continue; const sc = along + 2.2 * Math.abs(dx) + C.tier * 40; if (sc < bs && losClearR(eye, p, C.r)) { bs = sc; best = C; } }
   if (best) { RF.holdC = best; RF.free.set(0, 0); sfxSet('ui', .35, 1.25 + (sy > 0 ? -.15 : .15), 1.3 + (sy > 0 ? -.15 : .15)); } else { RF.free.y = clamp(RF.free.y + sy, -1, 1); sfxSet('ui', .2, .9, .95); } }
 // (build 823) the narrow horizontal cone, for a WORLD point: in front of her within RF.hdeg deg of her heading (her local frame off the flat world), or the tiny close-in zone
-function hConeOK(pW) { if (RF.mode === 'EASY') return true; /* (build 8XX) EASY: the lock follows its target sideways */ const P = player, flat = GF.kind === 'flat', p = flat ? pW : gfL(pW, new THREE.Vector3()), o = flat ? P.pos : GF.L, dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+function hConeOK(pW) { if (RF.mode === 'EASY') return true; /* (build 825) EASY: the lock follows its target sideways */ const P = player, flat = GF.kind === 'flat', p = flat ? pW : gfL(pW, new THREE.Vector3()), o = flat ? P.pos : GF.L, dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy), off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
   return (d >= .5 && off < RF.hdeg * Math.PI / 180 && fwd > 0) || (fwd > -.3 && lat < AIMPRI.lat && d < AIMPRI.latD); }
 const rfEye = () => player.pos.clone().addScaledVector(gravUp(player.pos, _v), MUZ.up);
@@ -1420,7 +1420,7 @@ function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.
   if (!RF.el) { const box = document.createElement('div'); Object.assign(box.style, { position: 'fixed', left: '0', top: '0', width: '0', height: '0', pointerEvents: 'none', zIndex: 4, opacity: '0' });
     RF.legs = [0, 1, 2].map(i => { const l = document.createElement('div'); Object.assign(l.style, { position: 'absolute', width: '2px', height: '9px', marginLeft: '-1px', marginTop: '-4.5px', background: '#5ff3ff', borderRadius: '1px', boxShadow: '0 0 0 1px rgba(6,16,24,.75)' }); box.appendChild(l); return l; });
     document.body.appendChild(box); RF.el = box; }
-  /* (build 8XX, his: "the RETICLE on when you're shooting ... pretty much any weapon, but only when you're actually shooting -- the automatic ones, it just pops up
+  /* (build 825, his: "the RETICLE on when you're shooting ... pretty much any weapon, but only when you're actually shooting -- the automatic ones, it just pops up
      while you're shooting it") on touch it also shows while she FIRES any gun (and RF.fireHold s after), closed tight, on the same aim line / pick */
   if (input.firing && isGun() && !TPS.on && !input.downShot) RF.fireT = RF.fireHold; RF.fireT = Math.max(0, (RF.fireT || 0) - dt); const firing = RF.fireT > 0 && RF.fireOn;
   const show = (RF.hold || RF.perfT > 0 || firing) && !selecting && !TPS.on; if (!show) { if (RF.el.style.opacity !== '0') RF.el.style.opacity = '0'; return; }
