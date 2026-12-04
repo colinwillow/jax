@@ -1036,7 +1036,7 @@ function aimPri(from, dir, loc) {
      down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
   const below = player.grounded ? ASSIST.below : ASSIST.belowAir;
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
-  /* (build 8XX, his: "the little flying guys are ABOVE me ... I release, it MISSES") the cone was a flat ANGLE: a target close in or nearly overhead (under .5 m
+  /* (build 821, his: "the little flying guys are ABOVE me ... I release, it MISSES") the cone was a flat ANGLE: a target close in or nearly overhead (under .5 m
      out, or a metre to the side at 3 m) never locked. It also counts now when it is in front of her within AIMPRI.lat m of her line (out to AIMPRI.latD m) */
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy);
@@ -1052,7 +1052,7 @@ function aimPri(from, dir, loc) {
   const seenR = (pos, d, r) => { const climb = (pos.y - from.y) / Math.max(1, d); return (d < wall + r + .3 || Math.abs(climb) > ASSIST.over) && climb > -below && losClearR(fW, W(pos), r); };
   for (const C of aimCands()) { const pos = L(C.pt()), sc = cone(pos, C.tier > 1 ? 1.3 : 1); if (sc === null) continue; const d = cone.d, off = cone.off;
     if (pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) pick[C.tier] = { pos, sc, d, off, C }; }
-  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; /* (build 8XX) the pick itself: the release shot's lock */ }
+  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }
   // TIER 3: a low brick just under her shot line
   if (!best) { const h = Math.hypot(dir.x, dir.z) || 1, hx = dir.x / h, hz = dir.z / h; let crate = null, brick = null;
@@ -1369,10 +1369,10 @@ function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dt
   if (!relOn() || !isGun()) { RF.hold = false; RF.t = 0; return held; }
   if (held && (touch || RF.hold)) { if (!RF.hold) { RF.hold = true; RF.t = 0; } RF.t += dt; RF.q = Math.min(1, RF.t / (weapon() === 'rifle' ? RF.tight * .75 : RF.tight)); input.aiming = true; return false; }
   if (RF.hold) { RF.hold = false; const lifted = !touch;                     /* the thumb came off: fire; slid back down while touching: cancel */
-    if (lifted) { RF.lockC = XH.tgt ? XH.tgtC : null; /* (build 8XX) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; return true; }
+    if (lifted) { RF.lockC = XH.tgt ? XH.tgtC : null; /* (build 821) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; return true; }
     RF.t = 0; RF.q = 0; } return held; }
 function relShot(dir, GN, muzzle) { RF.nShot = (RF.nShot || 0) + 1; if (!(RF.shotQ >= 0)) return GN; const q = RF.shotQ, perfect = q >= .999, C = RF.lockC; if (RF.pend <= 1) { RF.shotQ = -1; RF.lockC = null; }
-  /* (build 8XX, his: "the crosshair goes onto them, I release, the gun shoots and it MISSES. Over and over") MEASURED: the release shot went down HER HEADING
+  /* (build 821, his: "the crosshair goes onto them, I release, the gun shoots and it MISSES. Over and over") MEASURED: the release shot went down HER HEADING
      with only its pitch bent onto the target (the touch assist is up / down only) -- a flyer anywhere off that line inside the 6 deg cone (or sweeping
      across it) was missed sideways, and nothing LED it. Now a release shot with a lock is fired at the LOCKED target itself: its aim point at the lift,
      led for its velocity at the bullet's speed (the intercept), in 3-D. RF.lockOn = false: the old line (debug A/B). */
@@ -1404,7 +1404,7 @@ setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement
   mk(() => 'PISTOL: ' + RF.pis, () => { RF.pis = RF.pis === 'RELEASE' ? 'REPEAT' : 'RELEASE'; sv('jax.rfpis', RF.pis); });
   mk(() => 'RETICLE TIGHTEN TIME ' + RF.tight + ' s', () => { RF.tight = RF.tights[(RF.tights.indexOf(RF.tight) + 1) % RF.tights.length]; sv('jax.rftight', RF.tight); });
   mk(() => 'AIM ZOOM ' + Math.round(RF.zoom * 100) + '%', () => { RF.zoom = RF.zooms[(RF.zooms.indexOf(RF.zoom) + 1) % RF.zooms.length]; sv('jax.rfzoom', RF.zoom); });
-  { const c = RF.chip = document.createElement('button'); c.textContent = 'LAST SHOT: -'; c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); }); perfRow('PLAYER & MOVES', c); } /* (build 8XX) the readout */
+  { const c = RF.chip = document.createElement('button'); c.textContent = 'LAST SHOT: -'; c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); }); perfRow('PLAYER & MOVES', c); } /* (build 821) the readout */
   if (window.JAX) window.JAX.RF = RF; }, 0);
 // (build 818, his: "when you're shooting and then flick left or right on the left stick she does a side flip ... but she's shooting, and in the flip pose her
 // arms are not outstretched, so the guns don't look like they're aiming forward. Make sure her arms are always pointing forward even when she's flipping, if
@@ -1726,7 +1726,7 @@ function updateBullets(dt) { streakTick(dt);
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, U.dmg); }
-    if (U.rf && !U.rfDone && RF.last && (hit || U.age > (U.life || PISTOL.life))) { RF.last.res = (hit === 'golem' || hit === 'robot') && (!U.rfC || U.rfMin < (U.rfC.r || .6) + .6) ? 'HIT' : (hit === 'golem' || hit === 'robot') ? 'hit ANOTHER enemy (lock missed by ' + U.rfMin.toFixed(1) + ' m)' : !U.rfC ? 'miss (no lock: ' + (hit || 'nothing') + ')' : 'miss by ' + (U.rfMin < 1e8 ? U.rfMin.toFixed(1) : '?') + ' m' + (hit ? ' (stopped by ' + hit + ')' : ''); RF.last.min = U.rfMin; U.rfDone = 1; rfChip(); } /* (build 8XX) LAST SHOT */
+    if (U.rf && !U.rfDone && RF.last && (hit || U.age > (U.life || PISTOL.life))) { RF.last.res = (hit === 'golem' || hit === 'robot') && (!U.rfC || U.rfMin < (U.rfC.r || .6) + .6) ? 'HIT' : (hit === 'golem' || hit === 'robot') ? 'hit ANOTHER enemy (lock missed by ' + U.rfMin.toFixed(1) + ' m)' : !U.rfC ? 'miss (no lock: ' + (hit || 'nothing') + ')' : 'miss by ' + (U.rfMin < 1e8 ? U.rfMin.toFixed(1) : '?') + ' m' + (hit ? ' (stopped by ' + hit + ')' : ''); RF.last.min = U.rfMin; U.rfDone = 1; rfChip(); } /* (build 821) LAST SHOT */
     if (hit) { if (U.rf && (hit === 'golem' || hit === 'robot')) { HST.t = Math.max(HST.t, U.rf > 1 ? .085 : .05); RF.hitT = .25; } /* (build 820) a release shot that hits: a short hit-stop */ U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit || U.age > (U.life || PISTOL.life)) { scene.remove(U.m); bullets.splice(i, 1); }
   }
