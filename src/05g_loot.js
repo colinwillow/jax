@@ -698,7 +698,7 @@ function lootTick(dt) {
     else { m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
       /* (build 518, his: "guns shouldn't be floating in the air"): a resting drop RE-CHECKS what holds it (~4x a second, staggered): its crate / block /
          deck broken or the building rebuilt under it -> it falls again (and bounces + settles); something built up under it -> it rides up */
-      if ((D.chk = (D.chk ?? i * .037) - dt) <= 0) { D.chk = .25; const f = lootFloor(m.position.x, D.floor + .05, m.position.z) + .25;
+      if (!D.hold && (D.chk = (D.chk ?? i * .037) - dt) <= 0) { /* (847) a holo plinth's gun HOVERS: not re-checked */ D.chk = .25; const f = lootFloor(m.position.x, D.floor + .05, m.position.z) + .25;
         if (f < D.floor - .04) { D.rest = false; D.v.set(0, 0, 0); m.position.y = D.floor; } else if (f > D.floor + .04) D.floor = f; } }
     if (D.rim && D.type === 'power') D.rim.uRim.value = d < LOOT.magnet + 1.5 ? .6 + .3 * Math.sin(clock * 7) : .12; /* (build 403) gold as she nears it */
     const B = m.userData.body; B.rotation.y += D.spin * dt; if (!D.rest && !D.pull) B.rotation.x += D.spin * .6 * dt; else B.rotation.x = damp(B.rotation.x, 0, 6, dt);
