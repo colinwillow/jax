@@ -564,9 +564,16 @@ function muzzleXY() { const hb = typeof handBone === 'function' && handBone(); c
   return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
 function menuShot(el, then) { if (!MSHOT.on || !selecting || !el || MSHOT.busy || !model) { then(); return; }
   if (el.id === 'selplay' && TGA.on && !TGA.dead && TQ.pose !== 'AIM' && !tartActive()) { robotShot(then); return; } /* (841 / 842) START: she aims up and shoots the ROBOT */
-  const r = el.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height / 2, big = el.id === 'selplay'; MSHOT.busy = true; TAIM.force = { x: hx, y: hy };
-  setTimeout(() => { // she has snapped round: the shot
-    const [mx, my] = muzzleXY(), L = Math.hypot(hx - mx, hy - my), ang = Math.atan2(hy - my, hx - mx) * 180 / Math.PI; try { sfxPistol(); } catch (e) {}
+  const r = el.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height / 2, big = el.id === 'selplay';
+  // (854, his: "a bullet comes out of her RIGHT hand, which doesn't have a gun in it ... it should be with her GUN HAND"): with the title gun on, EVERY menu shot is the
+  // gun hand's -- the arm (up already, or whipped up the same way) swings onto the pressed button by the same IK, the gun in it, the shot from ITS muzzle
+  if (TGA.on && TQ.pose !== 'AIM' && !tartActive()) { MSHOT.busy = true; const tok = ++TGA.tok, up = TGA.act && TGA.k > .6; TGA.aimXY = [hx, hy]; TGA.act = true; if (!up) TGA.t0 = performance.now();
+    setTimeout(() => { const [mx, my] = tgaMuzzleXY(); menuHit(el, r, hx, hy, big, mx, my);
+      setTimeout(() => { MSHOT.busy = false; then(); }, MSHOT.delay * 1000 * TGA.slow); setTimeout(() => { if (TGA.tok === tok) { TGA.act = false; TGA.aimXY = null; } }, 700 * TGA.slow); }, ((up ? TGA.swing : TGA.whip) * 1000 + 40) * TGA.slow); return; }
+  MSHOT.busy = true; TAIM.force = { x: hx, y: hy }; /* (TITLE GUN ARM off) the old way: her own aim */
+  setTimeout(() => { const [mx, my] = muzzleXY(); menuHit(el, r, hx, hy, big, mx, my); setTimeout(() => { TAIM.force = null; MSHOT.busy = false; then(); }, MSHOT.delay * 1000); }, MSHOT.aim * 1000); }
+// the shot at a menu button: the flash at (mx, my), the tracer, the pistol's sound, the button's jolt, sparks + shards in its colours
+function menuHit(el, r, hx, hy, big, mx, my) { const L = Math.hypot(hx - mx, hy - my), ang = Math.atan2(hy - my, hx - mx) * 180 / Math.PI; try { sfxPistol(); } catch (e) {}
     fxBit('width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,#ffe27a 40%,rgba(255,140,40,.6) 60%,rgba(255,80,20,0) 72%)', `translate(${mx}px,${my}px) scale(.4)`, `translate(${mx}px,${my}px) scale(1.6)`, 90);
     fxBit(`width:${L}px;height:4px;margin-top:-2px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,240,180,0),#fff 40%,#7ffcff);border-radius:2px`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(.2)`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(1)`, 140, 'linear');
     // the hit: a jolt, sparks (thin streaks), shards cut from the button's own colours
@@ -578,8 +585,7 @@ function menuShot(el, then) { if (!MSHOT.on || !selecting || !el || MSHOT.busy |
       const pts = [0, 1, 2].map(() => (Math.random() * 100).toFixed(0) + '% ' + (Math.random() * 100).toFixed(0) + '%').join(',');
       fxBit(`width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;background:linear-gradient(135deg,#fff 0 18%,${i % 2 ? c1 : c2} 30%);clip-path:polygon(${pts})`, `translate(${x0}px,${y0}px) rotate(0deg)`, `translate(${x0 + Math.cos(a) * d}px,${y0 + Math.sin(a) * d + 30 * R}px) rotate(${(Math.random() - .5) * 720}deg) scale(.6)`, 380 + Math.random() * 220, 'cubic-bezier(.15,.6,.4,1)'); }
     if (big) document.getElementById('select').animate([{ translate: '0 0' }, { translate: '5px -4px' }, { translate: '-4px 3px' }, { translate: '0 0' }], { duration: 220 * MSHOT.slow });
-    setTimeout(() => { TAIM.force = null; MSHOT.busy = false; then(); }, MSHOT.delay * 1000);
-  }, MSHOT.aim * 1000); }
+}
 // presses on the title's buttons are held for the shot, then go through (marked mmShot)
 document.addEventListener('pointerdown', e => { if (!e.isTrusted || !selecting || !MSHOT.on || e.mmShot) return;
   const b = e.target.closest && e.target.closest('#selplay, #selmenu button, #mm .tile:not(.mmslots)'); if (!b || b.dataset.noshot) return;
@@ -607,33 +613,40 @@ function selBotTick() { if (!selecting || !model) return; const now = performanc
 // (a flash, sparks, shards of his drawing's colours, smoke; the crash + metal hits), the press goes through; the robot flies back in TGA.back s later.
 // Perf LOOK: TITLE GUN ARM ON / OFF (jax.tgarm), TITLE GUN HAND LEFT / RIGHT (jax.tgside). TGA.stat (debug): the arm's clearance from her head
 const TGA = { on: (() => { try { return localStorage.getItem('jax.tgarm') !== '0'; } catch (e) { return true; } })(), side: (() => { try { return localStorage.getItem('jax.tgside') === 'RIGHT' ? 'Right' : 'Left'; } catch (e) { return 'Left'; } })(),
-  k: 0, rate: 5, slow: 1, /* (debug: slow motion for a capture) */ act: false, t0: 0, whip: .22, over: .35, headR: .19, reach: .84, fwd: .35, pole: [0, -1, -.35], out: .6, gun: null, dead: false, back: 2.6, B: {}, tgt: new THREE.Vector3(), stat: null };
+  k: 0, rate: 5, tok: 0, btnS: .7, btnReach: .97, swing: .16, aimXY: null, aimP: new THREE.Vector3(), slow: 1, /* (debug: slow motion for a capture) */ act: false, t0: 0, whip: .22, over: .35, headR: .19, reach: .84, fwd: .35, pole: [0, -1, -.35], out: .6, gun: null, dead: false, back: 2.6, B: {}, tgt: new THREE.Vector3(), stat: null };
 const _tgaX = new THREE.Vector3(), _tgbX = new THREE.Vector3(), _tgcX = new THREE.Vector3(), _tgdX = new THREE.Vector3(), _tgqX = new THREE.Quaternion(), _tgq2X = new THREE.Quaternion(), _tgM2X = new THREE.Matrix4(), _tgPlX = new THREE.Plane(), _tgRcX = new THREE.Raycaster();
 function tgaBones(side) { const key = charId + side; if (TGA.B[key]) return TGA.B[key]; const f = n => { let r = null; model.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + n)) r = o; }); return r; };
   const b = { arm: f('Arm'), fore: f('ForeArm'), hand: f('Hand') }; let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); b.head = h; return TGA.B[key] = b.arm && b.fore && b.hand ? b : null; }
-function tgaRobot(out) { if (TBOT.root && TBOT.ok) { out.copy(TBOT.eye); out.y += (TGA.ov || 0) * TBOT.h; return out; } const c = SBOT.cur; if (!c) return null; const x = c[0] + c[2] / 2, y = c[1] + c[2] * 520 / 479 * .5;
+function tgaRobot(out) { if (TGA.aimXY) { const [x, y] = TGA.aimXY, B = tgaBones(TGA.side); if (!B) return null; /* (854) a pressed button: the on-screen direction from her shoulder to it, in the camera's plane, + a little toward the viewer -- the arm reads side-on, not foreshortened at the lens */
+    const S = B.arm.getWorldPosition(new THREE.Vector3()), sp = S.clone().project(camera), sx = (sp.x + 1) / 2 * innerWidth, sy = (1 - sp.y) / 2 * innerHeight, dx = x - sx, dy = y - sy, L = Math.hypot(dx, dy) || 1;
+    camera.updateMatrixWorld(); const R = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), U = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), toCam = camera.position.clone().sub(S).normalize();
+    return out.copy(S).add(R.multiplyScalar(dx / L * TGA.btnS).addScaledVector(U, -dy / L * TGA.btnS).addScaledVector(toCam, 1).normalize().multiplyScalar(2)); }
+  if (TBOT.root && TBOT.ok) { out.copy(TBOT.eye); out.y += (TGA.ov || 0) * TBOT.h; return out; } const c = SBOT.cur; if (!c) return null; const x = c[0] + c[2] / 2, y = c[1] + c[2] * 520 / 479 * .5;
   _tgRcX.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera); selRoot.getWorldPosition(_tgaX); camera.getWorldDirection(_tgbX);
   _tgPlX.setFromNormalAndCoplanarPoint(_tgbX.negate(), _tgaX.addScaledVector(_tgbX, TGA.fwd)); return _tgRcX.ray.intersectPlane(_tgPlX, out); }
 function tgaAim(bone, child, dir, k) { bone.updateMatrixWorld(true); bone.getWorldPosition(_tgaX); child.getWorldPosition(_tgbX); _tgcX.subVectors(_tgbX, _tgaX).normalize(); _tgqX.setFromUnitVectors(_tgcX, dir);
   bone.getWorldQuaternion(_tgq2X); _tgqX.multiply(_tgq2X); bone.parent.getWorldQuaternion(_tgq2X); _tgqX.premultiply(_tgq2X.invert()); bone.quaternion.slerp(_tgqX, k); bone.updateMatrixWorld(true); }
 function tgaGun() { if (TGA.gun) return TGA.gun; if (typeof pistol === 'undefined' || pistol.children.length < 2) return null; const g = new THREE.Group(); g.matrixAutoUpdate = false; g.visible = false;
-  for (const c of pistol.children) if (c !== muzzleFlash) g.add(c.clone(true)); stage.add(g); return TGA.gun = g; }
+  for (const c of pistol.children) if (c !== muzzleFlash) g.add(c.clone(true));
+  g.traverse(o => { if (!o.isMesh) return; o.material = [].concat(o.material).map(m => { const c = m.clone(); c.stencilWrite = true; c.stencilRef = 1; c.stencilFunc = THREE.AlwaysStencilFunc; c.stencilZPass = THREE.ReplaceStencilOp; return c; }); if (o.material.length === 1) o.material = o.material[0]; }); /* (854) it counts as HER for the x-ray (07 xraySweep): her arm behind it no longer shows through as a cyan blob */
+  stage.add(g); return TGA.gun = g; }
 function titleGunArm(dt) { const want = TGA.on && TGA.act && selecting && !!model && !tartActive(); /* (842, his: 'hands DOWN while she's dancing, then when you press START she AIMS UP and shoots') only during the START shot */
   if (want) { const u = (performance.now() - TGA.t0) / 1000 / (TGA.whip * TGA.slow); TGA.k = u >= 1 ? 1 : 1 - Math.pow(1 - u, 3); TGA.ov = u < 1.6 ? Math.sin(Math.PI * clamp(u / 1.6, 0, 1)) * TGA.over : 0; } /* the whip: ~.22 s, eased out, the aim overshooting up then settling */
   else TGA.k += (0 - TGA.k) * (1 - Math.exp(-dt * TGA.rate));
   const g = tgaGun(); if (TGA.k < .01 || !model) { if (g) g.visible = false; return; }
   const B = tgaBones(TGA.side); if (!B || !tgaRobot(TGA.tgt)) { if (g) g.visible = false; return; }
+  if (TGA.k < .3 || !TGA.aimOk) TGA.aimP.copy(TGA.tgt); else TGA.aimP.lerp(TGA.tgt, 1 - Math.exp(-dt * 24 / TGA.slow)); TGA.aimOk = TGA.k >= .3; /* (854) the aim point SWINGS between targets (robot -> a button) */
   const k = clamp(TGA.k, 0, 1), sg = TGA.side === 'Left' ? 1 : -1; model.updateMatrixWorld(true);
-  const S = B.arm.getWorldPosition(new THREE.Vector3()), Lu = S.distanceTo(B.fore.getWorldPosition(_tgdX)), Lf = B.fore.getWorldPosition(_tgdX).distanceTo(B.hand.getWorldPosition(_tgcX)), d = TGA.tgt.clone().sub(S).normalize();
+  const S = B.arm.getWorldPosition(new THREE.Vector3()), Lu = S.distanceTo(B.fore.getWorldPosition(_tgdX)), Lf = B.fore.getWorldPosition(_tgdX).distanceTo(B.hand.getWorldPosition(_tgcX)), d = TGA.aimP.clone().sub(S).normalize();
   { const hb = B.head; if (hb) { const hc = hb.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .08, 0)), fw = new THREE.Vector3(0, 0, 1).applyQuaternion(model.getWorldQuaternion(_tgq2X)); /* (the RIGHT hand reaches across her face: keep the arm TGA.headR off her head, pushed toward the camera side) */
     for (let it = 0; it < 6; it++) { const H0 = S.clone().addScaledVector(d, (Lu + Lf) * TGA.reach), ab = H0.clone().sub(S), u = clamp(hc.clone().sub(S).dot(ab) / ab.lengthSq(), 0, 1), q = S.clone().addScaledVector(ab, u), dd = q.distanceTo(hc); if (dd >= TGA.headR) break;
       d.copy(H0.addScaledVector(fw, (TGA.headR - dd) * 1.3 + .02).sub(S)).normalize(); } } }
-  const r = (Lu + Lf) * TGA.reach, H = S.clone().addScaledVector(d, r), a = Math.acos(clamp((Lu * Lu + r * r - Lf * Lf) / (2 * Lu * r), -1, 1));
-  const side = new THREE.Vector3(sg, 0, 0).applyQuaternion(model.getWorldQuaternion(_tgq2X)), pole = new THREE.Vector3(TGA.pole[0], TGA.pole[1], TGA.pole[2]).applyQuaternion(_tgq2X).addScaledVector(side, TGA.out);
+  const r = (Lu + Lf) * (TGA.aimXY ? TGA.btnReach : TGA.reach), H = S.clone().addScaledVector(d, r), a = Math.acos(clamp((Lu * Lu + r * r - Lf * Lf) / (2 * Lu * r), -1, 1));
+  const side = new THREE.Vector3(sg, 0, 0).applyQuaternion(model.getWorldQuaternion(_tgq2X)), pole = (TGA.aimXY ? new THREE.Vector3(0, -.3, .25).applyQuaternion(_tgq2X).addScaledVector(side, 1) : new THREE.Vector3(TGA.pole[0], TGA.pole[1], TGA.pole[2]).applyQuaternion(_tgq2X).addScaledVector(side, TGA.out)); /* (854) a button aim (down): the elbow OUT to her side + a little forward -- down + back put it behind her, the forearm back through her hip */
   pole.addScaledVector(d, -pole.dot(d)).normalize(); const E = S.clone().addScaledVector(d.clone().multiplyScalar(Math.cos(a)).addScaledVector(pole, Math.sin(a)), Lu);
   tgaAim(B.arm, B.fore, E.clone().sub(S).normalize(), k); B.fore.getWorldPosition(_tgdX); tgaAim(B.fore, B.hand, H.clone().sub(_tgdX).normalize(), k);
   // the hand: the barrel onto the robot, then rolled so the gun's top is up
-  const bar = new THREE.Vector3(); if (gripBarrel(TGA.side, bar)) { B.hand.getWorldPosition(_tgaX); const w = TGA.tgt.clone().sub(_tgaX).normalize(); _tgqX.setFromUnitVectors(bar.normalize(), w);
+  const bar = new THREE.Vector3(); if (gripBarrel(TGA.side, bar)) { B.hand.getWorldPosition(_tgaX); const w = TGA.aimP.clone().sub(_tgaX).normalize(); _tgqX.setFromUnitVectors(bar.normalize(), w);
     B.hand.getWorldQuaternion(_tgq2X); const tq = _tgqX.clone().multiply(_tgq2X); const F0 = gripFrame(TGA.side); if (F0) { const up = F0.up.clone().applyQuaternion(_tgqX), wu = new THREE.Vector3(0, 1, 0).addScaledVector(w, -w.y).normalize(); up.addScaledVector(w, -up.dot(w)).normalize();
       const ang = Math.atan2(new THREE.Vector3().crossVectors(up, wu).dot(w), up.dot(wu)); tq.premultiply(new THREE.Quaternion().setFromAxisAngle(w, ang)); }
     B.hand.parent.getWorldQuaternion(_tgq2X); B.hand.quaternion.slerp(tq.premultiply(_tgq2X.invert()), k); B.hand.updateMatrixWorld(true); }
@@ -643,7 +656,7 @@ function titleGunArm(dt) { const want = TGA.on && TGA.act && selecting && !!mode
     TGA.stat = { head: +Math.min(seg(B.arm.getWorldPosition(new THREE.Vector3()), B.fore.getWorldPosition(new THREE.Vector3())), seg(B.fore.getWorldPosition(new THREE.Vector3()), B.hand.getWorldPosition(new THREE.Vector3()))).toFixed(3), k: +k.toFixed(2) }; } }
 function tgaMuzzleXY() { const g = TGA.gun; if (!g || !g.visible) return muzzleXY(); const v = new THREE.Vector3(-.3, .09, 0).applyMatrix4(g.matrixWorld).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
 // START: the shot at the robot, the blast, then the press
-function robotShot(then) { if (TGA.dead) { then(); return; } MSHOT.busy = true; TGA.act = true; TGA.t0 = performance.now();
+function robotShot(then) { if (TGA.dead) { then(); return; } MSHOT.busy = true; const tok = ++TGA.tok, up = TGA.act && TGA.k > .6; TGA.aimXY = null; TGA.act = true; if (!up) TGA.t0 = performance.now();
   setTimeout(() => { // the whip is up: the shot
     const tp = TBOT.ok ? TBOT.eye.clone().project(camera) : null, c = SBOT.cur, hx = tp ? (tp.x + 1) / 2 * innerWidth : c[0] + c[2] / 2, hy = tp ? (1 - tp.y) / 2 * innerHeight : c[1] + c[2] * 520 / 479 * .5;
     const [mx, my] = tgaMuzzleXY(), L = Math.hypot(hx - mx, hy - my), ang = Math.atan2(hy - my, hx - mx) * 180 / Math.PI; try { sfxPistol(); } catch (e) {}
@@ -652,7 +665,7 @@ function robotShot(then) { if (TGA.dead) { then(); return; } MSHOT.busy = true; 
     setTimeout(() => { TGA.dead = true; try { sfxSet('crash', .75, .8, .9); sfxSet('imp_metal', .8, .5, .6); sfxSet('boom', .6, .9, 1); } catch (e) {} if (typeof haptic === 'function') haptic(60);
       if (TBOT.ok) tbotBlow(); else SBOT.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
       document.getElementById('select').animate([{ translate: '0 0' }, { translate: '6px -5px' }, { translate: '-5px 4px' }, { translate: '0 0' }], { duration: 240 });
-      setTimeout(() => { MSHOT.busy = false; then(); }, 420 * TGA.slow); setTimeout(() => { TGA.act = false; }, 650 * TGA.slow);
+      setTimeout(() => { MSHOT.busy = false; then(); }, 420 * TGA.slow); setTimeout(() => { if (TGA.tok === tok) TGA.act = false; }, 650 * TGA.slow);
       setTimeout(() => { TGA.dead = false; if (TBOT.ok) tbotBack(); else SBOT.el.getAnimations().forEach(a => a.cancel()); }, TGA.back * 1000 * TGA.slow);
     }, 90 * TGA.slow);
   }, (TGA.whip * 1000 + 40) * TGA.slow); }
