@@ -330,7 +330,7 @@ function update(dt) {
     tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld); safeMuzzle(muzzle, dir); /* (his: "shoots at the ground" when fired mid-draw) */
     if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
-    relAim(dir, muzzle, 'rpg'); /* (build 8XX) a release shot flies at the reticle's lock (09 RF) */ fireRocket(muzzle, dir);
+    relAim(dir, muzzle, 'rpg'); /* (build 822) a release shot flies at the reticle's lock (09 RF) */ fireRocket(muzzle, dir);
     P.vel.addScaledVector(dir, -1.5);
   }
   P.recoil = damp(P.recoil, 0, 10, dt);
@@ -534,7 +534,7 @@ function update(dt) {
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
-  gravOut(P); rfTick(dt); /* (build 8XX) the release reticle, drawn off the final camera (09 RF) */ // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
+  gravOut(P); rfTick(dt); /* (build 822) the release reticle, drawn off the final camera (09 RF) */ // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
   timeTick(dt);
   sun.position.copy(P.pos).add(gravDirV(TIME.sunOff)); sun.target.position.copy(P.pos);
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);

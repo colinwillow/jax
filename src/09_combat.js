@@ -1021,7 +1021,7 @@ function aimCands() { const out = [], only1 = AIMT.mode === 'ENEMIES';
 const aimGone = C => !!C.ref && (C.ref.alive === false || !!C.ref.down || !!C.ref.dead);
 function losClearR(a, b, r) { const d = a.distanceTo(b) - Math.max(ASSIST.near, r + .25); for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
 setTimeout(() => { /* this file's own: the enemies, the barrels, the breakable props */
-  aimRegister(1, 'enemies', add => { for (const G of golems) if (G.alive && !(G.drop > 0)) add(() => G.c ? G.c.clone() : G.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(G.pos, _v), G.cy ?? (G.robot ? ROBOT.S * .66 : .75)) /* (build 8XX) its own body centre (cy) */, Math.min(.8, G.r || .6), G); });
+  aimRegister(1, 'enemies', add => { for (const G of golems) if (G.alive && !(G.drop > 0)) add(() => G.c ? G.c.clone() : G.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(G.pos, _v), G.cy ?? (G.robot ? ROBOT.S * .66 : .75)) /* (build 822) its own body centre (cy) */, Math.min(.8, G.r || .6), G); });
   aimRegister(3, 'barrels', add => { for (const b of barrels) if (b.alive) add(() => b.pos.clone(), .5, b); });
   aimRegister(3, 'props', add => { for (const R of PROPS) if (R.alive && R.c) add(() => R.c.clone(), .8, R); }); }, 0);
 function aimPri(from, dir, loc) {
@@ -1362,12 +1362,12 @@ window.OH = OH; // (debug)
 const RF = { nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
 try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.nudge = false; if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
   const t = parseFloat(g('jax.rftight')); if (RF.tights.includes(t)) RF.tight = t; const z = parseFloat(g('jax.rfzoom')); if (RF.zooms.includes(z)) RF.zoom = z; } catch (e) {}
-const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 8XX) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
+const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
 function relOn() { const w = weapon(); return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
 function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dtLast || .016;
   if (RF.pend > 0) { RF.pendT -= dt; if (P.fireCd > RF.cd0 + .001 || RF.pendT <= 0) { if (RF.pendT <= 0) RF.shotQ = -1; RF.pend--; RF.pendT = .35; } RF.cd0 = P.fireCd; if (RF.pend > 0) return true; }
   if (!relOn() || !isGun()) { RF.hold = false; RF.t = 0; return held; }
-  /* (build 8XX, his: "locked on the one above me ... I bring my thumb down, the crosshair should go down, then I release. Right now bringing it down to the
+  /* (build 822, his: "locked on the one above me ... I bring my thumb down, the crosshair should go down, then I release. Right now bringing it down to the
      centre without releasing, she just doesn't fire") while held the lock is HERS (RF.holdC, taken from the reticle at the press): the thumb moving DOWN
      (out of the up zone) / back UP steps it to the next candidate that way on screen (rfStep; hysteresis .25 / .45); only a slide FAR down (past the
      pad's bottom, y > RF.cancelY) cancels; anywhere else on the pad keeps the hold, and the lift fires at the current lock */
@@ -1401,7 +1401,7 @@ function relShot(dir, GN, muzzle) { RF.nShot = (RF.nShot || 0) + 1; if (!(RF.sho
   const k = perfect ? 1.35 : q < .3 ? .85 : 1;
   sfxSet(weapon() === 'shotgun' ? 'rifle' : 'rifle', perfect ? .5 : .32, perfect ? .78 : .9, perfect ? .84 : .98); shake = Math.max(shake, perfect ? .16 : .1);
   if (perfect) { sfxSet('ping', .45, 1.5, 1.6); RF.perfT = .3; }
-  const life = RF.lockD ? Math.max(PISTOL.life, RF.lockD / ((GN.speed || 70) * BSPD.mult) + .2) : 0; /* (build 8XX) a far lock: the bullet lives long enough to get there (the pistol's .6 s is 42 m) */
+  const life = RF.lockD ? Math.max(PISTOL.life, RF.lockD / ((GN.speed || 70) * BSPD.mult) + .2) : 0; /* (build 822) a far lock: the bullet lives long enough to get there (the pistol's .6 s is 42 m) */
   return Object.assign({}, GN, { dmg: GN.dmg * k, rf: perfect ? 2 : 1, rfC: C || null, life }); }
 function rfChip() { const L = RF.last; if (!RF.chip || !L) return; RF.chip.textContent = 'LAST SHOT: ' + L.tgt + ' / ' + L.res + (L.led ? ' / led ' + L.led + ' m' : '') + ' / hold ' + Math.round(L.q * 100) + '%'; }
 function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.hold ? 10 : 7, dt); RF.hitT = Math.max(0, RF.hitT - dt); RF.perfT = Math.max(0, RF.perfT - dt);
@@ -1411,7 +1411,7 @@ function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.
   const show = (RF.hold || RF.perfT > 0) && !selecting; if (!show) { if (RF.el.style.opacity !== '0') RF.el.style.opacity = '0'; return; }
   if (RF.hold && !TPS.on && (RF.n = (RF.n || 0) + 1) % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))); /* its own preview of the assist's pick (the crosshair may be OFF) */
     const from = P.pos.clone().addScaledVector(up, MUZ.up), dir = fw.clone(); XH.tgt = null; try { gravLocalDo(() => aimY(from, dir)); } catch (e) {} XH.pt.copy(XH.tgt || from.addScaledVector(dir, 12)); }
-  /* (build 8XX, his: "it jitters by about 10 pixels while moving") the point is LIVE (the held lock's own aim point, else the preview) and this runs off the FINAL
+  /* (build 822, his: "it jitters by about 10 pixels while moving") the point is LIVE (the held lock's own aim point, else the preview) and this runs off the FINAL
      camera of the frame (10, after gravOut) -- it ran in its own animation frame before the camera moved; the screen spot then follows damped */
   const pt = RF.hold && RF.holdC && !aimGone(RF.holdC) ? RF.holdC.pt() : (XH.tgt || XH.pt).clone(); if (RF.hold && !RF.holdC && RF.free.y) pt.addScaledVector(gravUp(P.pos, _v), -RF.free.y * .06 * pt.distanceTo(P.pos));
   const v = pt.project(camera); if (v.z > 1) { RF.el.style.opacity = '0'; return; }
@@ -1690,7 +1690,7 @@ const BSPD = { mult: 1.8, opts: [1, 1.5, 1.8, 2] };
 try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BSPD.mult = v; } catch (e) {}
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
-  bullets.push({ m, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 8XX) a release shot carries far enough for its lock */ }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
+  bullets.push({ m, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
@@ -1788,7 +1788,7 @@ function homingTargets(o, d, cone = HOMING.cone, range = HOMING.range) { const o
 const homingPos = t => { const r = t.ref, b = r.g ? r.g.position : r.pos, k = r.g ? 1 : (r.cy || (r.h || 1.4) * .55); return b.clone().addScaledVector(homingUp(b), k); };
 const homingLive = t => t && t.ref && t.ref.alive && !(t.ref.drop > 0);
 function homingFire(P) { P.fireCd = HOMING.cd; P.recoil = 1; tpsSnap(P); lootShot('homing'); /* one ammo per volley (05g) */
-  const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); const T = relHoming(homingTargets(o, d)).slice(0, HOMING.n); /* (build 8XX) a release volley: the reticle's lock first */
+  const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); const T = relHoming(homingTargets(o, d)).slice(0, HOMING.n); /* (build 822) a release volley: the reticle's lock first */
   for (let i = 0; i < HOMING.n; i++) HOMING.queue.push({ t: i * HOMING.gap, i, tgt: T.length ? T[i % T.length] : null }); sfxLaunch(); }
 function homingTick(dt) { const P = player;
   for (let q = HOMING.queue.length - 1; q >= 0; q--) { const Q = HOMING.queue[q]; Q.t -= dt; if (Q.t > 0) continue; HOMING.queue.splice(q, 1); if (!launcher.visible) continue;
