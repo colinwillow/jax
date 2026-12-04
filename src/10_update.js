@@ -1222,13 +1222,18 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 // (rate DSCAM.rate each: no velocity / acceleration step in or out), turns the camera's offset from her lower spine about that same axis -- the stick --
 // and the look point with it, so the view tips down over her toward where she shoots. Clamped to DSCAM.max; the camera never goes below the pivot
 // (it rises over her); the over-the-shoulder view keeps its own pitch. It only edits camPos / the look point before the one camera write. Perf: DOWN-SHOT CAM.
-const DSCAM = { on: true, k: 1, rate: 7, max: 1.1, a1: 0, a: 0, piv: new THREE.Vector3(), ax: new THREE.Vector3(), q: new THREE.Quaternion(), o: new THREE.Vector3() };
+const DSCAM = { fb: .7, on: true, k: 1, rate: 7, max: 1.1, a1: 0, a: 0, piv: new THREE.Vector3(), ax: new THREE.Vector3(), q: new THREE.Quaternion(), o: new THREE.Vector3() };
 try { if (localStorage.getItem('jax.dscam') === 'OFF') DSCAM.on = false; const k = parseFloat(localStorage.getItem('jax.dscamk')); if (k >= 0 && k <= 2) DSCAM.k = k; } catch (e) {}
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'DOWN-SHOT CAM: ' + (DSCAM.on ? 'SPINE (the camera tips down with her bend)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSCAM.on = !DSCAM.on; try { localStorage.setItem('jax.dscam', DSCAM.on ? 'SPINE' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('DOWN-SHOT CAM STRENGTH', () => DSCAM.k, x => { DSCAM.k = x; try { localStorage.setItem('jax.dscamk', x); } catch (e) {} }, .1, 0, 2, x => 'x' + x.toFixed(1)); }, 0);
 function dsCamPre(P, dt) { const D = DSCAM;
-  const tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-Math.min(P.downBend || 0, P.dropBend || 0) * D.k, 0, D.max) : 0; /* (build 677) the air grenade's drop aim tips the camera the same way (09 AIRNADE) */ /* forward bend, radians */
+  let tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-Math.min(P.downBend || 0, P.dropBend || 0) * D.k, 0, D.max) : 0;
+  /* (build 833, his on 832: "the downward camera shooting worked for a second, and then as soon as I got the JETPACK it no longer worked") the look-down
+     followed ONLY her spine's measured bend (09 aimDown -> P.downBend), which needs the gun pose + a live down-shot timer; any path that fires her shots down
+     without that pose (the jetpack's hover / its pose layer, a release shot aimed down) left the camera level. Now when a down-shot owns the view
+     (lkDownOwns: the down-aim, the bend, or one of her shots heading steeply down in the air, held .6 s) the look-down is at least DSCAM.fb x k */
+  if (D.on && !selecting && !P.grounded && TPS.k < .5 && (CAMLK.downT || 0) > 0) tgt = Math.max(tgt, clamp(D.fb * D.k, 0, D.max)); /* (build 677) the air grenade's drop aim tips the camera the same way (09 AIRNADE) */ /* forward bend, radians */
   D.a1 = damp(D.a1, tgt, D.rate, dt); D.a = damp(D.a, D.a1, D.rate, dt); if (!isFinite(D.a)) D.a = D.a1 = 0;
   if (D.a < .002) { D.live = false; return; } D.live = true;
   const rec = RECS[charId]; if (rec && rec.spine && model) rec.spine.getWorldPosition(D.piv); else D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
@@ -1448,7 +1453,7 @@ function lkTarget(P, portrait) { const L = CAMLK; let t = 0; const tH = Math.tan
 // Now a down-shot OWNS the pitch: the down-aim (P.downT / the bend P.downK), the down-shot camera live (DSCAM), or one of her shots heading steeply down
 // in the air in the last .6 s -> no look-ups, no widen (eased out at 6), no rising guard. DSCAM itself is untouched.
 function lkDownOwns(P) { const L = CAMLK; if (P.grounded) { L.downT = 0; return false; }
-  let d = (P.downT > 0) || (P.downK || 0) > .05 || (typeof DSCAM !== 'undefined' && DSCAM.a > .02);
+  let d = (P.downT > 0) || (P.downK || 0) > .05 || (P.downBend || 0) < -.05 || (P.dropBend || 0) < -.05 /* (833) the bend itself, not DSCAM.a: the fallback look-down must not hold itself on */;
   if (!d) for (const list of [bullets, rockets]) { for (const b of list) { const v = b.v; if (!v || b.by || !(b.age < .3)) continue; const sp = v.length(); if (sp > .01 && v.y / sp < -.5) { d = true; break; } } if (d) break; }
   if (d) L.downT = .6; else L.downT = Math.max(0, (L.downT || 0) - (P.dtLast || .016)); return L.downT > 0; }
 function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!lkOn(L.lock, portrait) || !(L.shotT > 0)) return;
