@@ -13,7 +13,7 @@ const CMBX = { style: 'ARCADE', size: 1, on: true, win: 2, dropMode: 'DROP', th:
   cols: ['#b8c4cc', '#8ab8ff', '#5ae0ff', '#6aff9a', '#ffd84a', '#ff9a4a', '#ff4ad2'],
   n: 0, t: 0, s: 0, r: 0, last: null, rep: 0, recent: [], seen: {}, lastHitT: -9, vacc: 0, src: '' };
 try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK', 'style', 'size', 'spot', 'ph']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
-if (CMBX.spot !== 'CENTER') CMBX.spot = 'TOP GAP'; if (!(CMBX.ph >= .08 && CMBX.ph <= .5)) CMBX.ph = .17; /* (854) COMBO HEIGHT (portrait) */ /* (852) COMBO SPOT: TOP GAP (default) / CENTER */
+if (CMBX.spot !== 'CENTER') CMBX.spot = 'TOP GAP'; if (!(CMBX.ph >= .08 && CMBX.ph <= .5)) CMBX.ph = .2; /* (854) COMBO HEIGHT (portrait) */ /* (852) COMBO SPOT: TOP GAP (default) / CENTER */
 const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK, style: CMBX.style, size: CMBX.size, spot: CMBX.spot, ph: CMBX.ph })); } catch (e) {} };
 // ---- the HUD
 const cmbEl = document.createElement('div');
@@ -65,7 +65,7 @@ function cmbGap() { const vis = e => e && e.getBoundingClientRect().width > 0 &&
   return { x: (left + right) / 2, w: Math.max(30, right - left), top, h: Math.max(40, bot - top) }; }
 function cmbGapPlace(el, ow, oh) { const G = cmbGap(); let k = Math.min(.8, G.w / Math.max(1, ow), G.h / Math.max(1, oh)), top = G.top, x = G.x; /* .8: 'shrink a little' even where it would fit */
   if (innerHeight > innerWidth) { /* (854, his on 853: "portrait combo is a little too high and a little too small ... not BOLD enough") PORTRAIT: full size, centred,
-     its centre at COMBO HEIGHT (default 17 % of the screen), never up into the top HUD row or the zone row */
+     its centre at COMBO HEIGHT (default 20 % of the screen; 855: a bit lower than his X), never up into the top HUD row or the zone row */
     k = Math.min(1, (innerWidth - 20) / Math.max(1, ow)); x = innerWidth / 2; top = Math.round(innerHeight * CMBX.ph - oh * k / 2);
     top = Math.max(top, Math.round(G.top + G.h + 6)); const zr = document.getElementById('hudtop'), zb = zr && zr.getBoundingClientRect();
     if (zb && zb.height > 0 && zb.width > 0 && top < zb.bottom && top + oh * k > zb.top) top = Math.round(zb.bottom + 6);
