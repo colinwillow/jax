@@ -1521,7 +1521,7 @@ setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 
 // GUN SOUNDS (perf panel > AUDIO, build 827): SYNTH = the synthwave / arcade gun set (06 GSYN; default) / CLASSIC = the recorded guns. Tap = switch + a sample shot.
 // A preview row: one button per SYNTH sound (pistol / uzi / auto / rifle / shotgun / MG / rocket / seekers / boom / throw). (jax.gunsyn)
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'GUN SOUNDS: ' + (GSYN.on ? 'SYNTH' : 'CLASSIC'); lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); GSYN.on = !GSYN.on; try { localStorage.setItem('jax.gunsyn', GSYN.on ? '1' : '0'); } catch (er) {} lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); GSYN.on = !GSYN.on; try { localStorage.setItem('jax.gunsyn2', GSYN.on ? '1' : '0'); } catch (er) {} lbl();
     if (!gsynFire(GUNS.pistol)) sfxPistol(); });
   perfRow('AUDIO', b);
   const d = document.createElement('div'); d.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center'; const lab = document.createElement('span'); lab.textContent = 'SYNTH PREVIEW: '; d.appendChild(lab);

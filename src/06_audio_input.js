@@ -327,7 +327,7 @@ function sfxGun(type = 'classic', ev = 'fire', o = {}) { if (!AC) return null; t
 // tools/sfx_synthguns.py (no runtime synthesis): pistol / dual (the pistol set, lighter + higher) / uzi / auto rifle / rifle (the big release 'pew-THOOM') /
 // shotgun (a chunky burst) / the MG (its own synth start / loop / tail, sfxMG kind 's') / rocket launch / the seekers (whoosh + lock beeps) / the
 // explosion / the grenade throw. Levelled to the classic sets (GSYN.g trims the rest); +-pitch per shot. Bots + other players' shots follow the switch.
-const GSYN = { on: (() => { try { return localStorage.getItem('jax.gunsyn') !== '0'; } catch (e) { return true; } })(),
+const GSYN = { on: (() => { try { return localStorage.getItem('jax.gunsyn2') === '1'; } catch (e) { return false; } })(), /* (build 830, his: 'I don't like the new sound... switched to classic and it still doesn't change') CLASSIC is the default again, under a fresh key so every phone resets to it */
   g: { gs_pistol: 1.7, gs_uzi: 1.3, gs_auto: 1.4, gs_rifle: 1.55, gs_shotgun: 1.4, gs_rocket: 1.35, gs_seek: 1.35, gs_boom: 1.45, gs_throw: 1.25 } };
 function gsyn(set, vol, r0, r1) { if (!GSYN.on) return false; return !!sfxSet(set, vol * (GSYN.g[set] || 1), r0, r1); }
 // a gun's shot in SYNTH (v = the distance factor for others' shots); false = CLASSIC (or the file not decoded yet) -> the caller plays its own
