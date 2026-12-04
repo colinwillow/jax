@@ -301,7 +301,7 @@ function update(dt) {
     P.fireCd = GD.cd; P.recoil = GD.kick; P.downT = DOWN.pose; gdo.updateMatrixWorld(true);
     muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gdo.matrixWorld);
     if (gdo !== pistolL && muzzleFlash.parent !== gdo) gdo.add(muzzleFlash);
-    fireBullet(muzzle, dsAssist(muzzle, gravDir(new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize()), GD), GD); /* (build 743) the DOWN-SHOT ASSIST: bent toward a target under her (09 DSA) */ pads.R.pend = null; if (RF.dsPend > 0) { RF.dsPend = 0; RF.downRelT = clock; } /* (build 835) one released down-shot */
+    fireBullet(muzzle, dsAssist(muzzle, gravDir(new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize()), GD), GD); /* (build 743) the DOWN-SHOT ASSIST: bent toward a target under her (09 DSA) */ pads.R.pend = null; if (RF.dsPend > 0) { RF.dsPend = 0; RF.downRelT = clock; } /* (build 837) one released down-shot */
   } else if (input.downShot && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
     P.fireCd = DOWN.cd; P.recoil = 1; P.downT = DOWN.pose;
     muzzle.set(P.pos.x + Math.sin(P.yaw) * .2, P.pos.y + .5, P.pos.z + Math.cos(P.yaw) * .2);

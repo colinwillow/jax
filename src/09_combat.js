@@ -1381,7 +1381,7 @@ function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dt
   if (RF.hold) { RF.hold = false; const lifted = !touch;                     /* the thumb came off: fire; slid FAR down while touching: cancel */
     if (lifted) { RF.relVolley = true; RF.lockC = RF.holdC || (XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null); RF.lockFree = RF.lockC ? 0 : RF.free.y; RF.holdC = null; /* (build 821) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; return true; }
     RF.t = 0; RF.q = 0; RF.holdC = null; sfxSet('ui', .3, .7, .75); } return held; }
-/* (build 835, his on 834: "Guns that are supposed to be press-and-release, when you're aiming down in the air, start shooting automatically") the touch
+/* (build 837, his on 834: "Guns that are supposed to be press-and-release, when you're aiming down in the air, start shooting automatically") the touch
    AIR DOWN-SHOT follows RF too: for a release gun (relOn: rifle / shotgun / rpg / homing, the pistol + dual on PISTOL = RELEASE) the held-down stick only
    AIMS down (the down reticle + the bend over the gun + the jet hover, RF.dsHold); the LIFT fires ONE down-shot (RF.dsPend: held open .35 s for the gun's
    cooldown, cleared by 10's down-shot branch when it fires, which stamps RF.downRelT = clock for the camera's look-down linger). Sliding off the down zone
