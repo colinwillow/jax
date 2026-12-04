@@ -61,7 +61,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   // (build 388, his: "a PLASMA GRIND -- almost like a plasma sword cutting through metal or cement") THE SLIDE: an ignite + bite, a grinding LOOP, a tail
   loop_slide: ['loop_slide'], slide_start: ['slide_start_1', 'slide_start_2'], slide_end: ['slide_end_1', 'slide_end_2'],
   // (build 389, his: "more of a CASINO thing -- the cha-ching, the cash... dopamine hits") THE VOLTS PAYOUT: coin + bell ching, a streak payout, a tally
-  cv: ['cv_1', 'cv_2', 'cv_3', 'cv_4'], loot_land: ['loot_land_1', 'loot_land_2', 'loot_land_3'], cv_big: ['cv_big_1', 'cv_big_2'], cv_tally: ['cv_tally_1', 'cv_tally_2'],
+  cv: ['cv_1', 'cv_2', 'cv_3', 'cv_4'], cv_big: ['cv_big_1', 'cv_big_2'], cv_tally: ['cv_tally_1', 'cv_tally_2'],
   // (build 446) HIT FEEDBACK (12b hitSound, was synth): the marker tick, a body thud, the kill confirm (the metal ping is bh_metal)
   hm_tick: ['hm_tick_1', 'hm_tick_2', 'hm_tick_3', 'hm_tick_4'], hm_body: ['hm_body_1', 'hm_body_2', 'hm_body_3'], hm_kill: ['hm_kill_1', 'hm_kill_2'],
   // (build 449) HER HURT SET (one recorded voice): light / heavy grunts, the K.O. groan, the low-HP heartbeat loop, the READY... GO! sting (no voice)
