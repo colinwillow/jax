@@ -487,7 +487,8 @@ function update(dt) {
        the wall-run look layer (07b wrCamLook) is a spring LED by her velocity -- on the launch up off the top it overshot ABOVE her, so the camera pitched up and
        she sank to the bottom edge. Rising in the air, the look point is now held at or a touch under her middle (eased in / out, no snap): level or a slight
        look-down, her whole body in frame */
-    const up = !selecting && !GF.local && !P.grounded && P.vel.y > 1.5; P.upK = damp(P.upK || 0, up ? 1 : 0, up ? 10 : 4, dt);
+    const dn = !selecting && !GF.local && lkDownOwns(P); /* (831) a down-shot owns the view (once per frame; camPitch reads CAMLK.downT) */
+    const up = !selecting && !GF.local && !P.grounded && P.vel.y > 1.5 && !dn; P.upK = damp(P.upK || 0, up ? 1 : 0, up ? 10 : 4, dt);
     if (P.upK > .001) { const hy = P.pos.y + (P.visDy || 0) + CAM.look - .2; if (camL.y > hy) camL.y += (hy - camL.y) * P.upK; } }
   if (!selecting) camL.y += P.camRaise || 0; /* (build 503) the SAFE FRAME: lifted when her head nears the top (below, after lookAt) */
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
@@ -1440,6 +1441,16 @@ function lkTarget(P, portrait) { const L = CAMLK; let t = 0; const tH = Math.tan
 // hold pick, else the crosshair's pick) while she is firing at it (and 1.5 s after the last shot): a small pitch-up AND a small fov widen, solved together so
 // the target sits under CAMLK.lockTop of the SHOWN frame (lens shift included). LOOK-UP ZOOM % of the job goes to the widen, the rest to the tilt, each
 // capped (12 deg tilt, +10 deg fov; half that in portrait), and never so far that her feet leave the bottom (-.9). In at rate 4, out slowly (1.2, ~1.5 s).
+// (build 831, his on 830: "the downward camera, when you're flying in the air and you shoot your guns down and the camera looks down so you can see where
+// you're shooting, doesn't work anymore"). MEASURED (a three.js check of the down-shot frame): once DSCAM tips the view down over her, anything at her altitude
+// -- every flyer, and the aim's lock / pick -- projects 2-3 screen-heights ABOVE the top, so 827's flyer framing (7 deg) and LOCK FRAMING (12 deg + 10 deg of
+// fov) both sat at their caps pulling the view back UP against the down-look, and the rising guard held the look point on her while the jetpack climbs.
+// Now a down-shot OWNS the pitch: the down-aim (P.downT / the bend P.downK), the down-shot camera live (DSCAM), or one of her shots heading steeply down
+// in the air in the last .6 s -> no look-ups, no widen (eased out at 6), no rising guard. DSCAM itself is untouched.
+function lkDownOwns(P) { const L = CAMLK; if (P.grounded) { L.downT = 0; return false; }
+  let d = (P.downT > 0) || (P.downK || 0) > .05 || (typeof DSCAM !== 'undefined' && DSCAM.a > .02);
+  if (!d) for (const list of [bullets, rockets]) { for (const b of list) { const v = b.v; if (!v || b.by || !(b.age < .3)) continue; const sp = v.length(); if (sp > .01 && v.y / sp < -.5) { d = true; break; } } if (d) break; }
+  if (d) L.downT = .6; else L.downT = Math.max(0, (L.downT || 0) - (P.dtLast || .016)); return L.downT > 0; }
 function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!lkOn(L.lock, portrait) || !(L.shotT > 0)) return;
   const c = [typeof RF !== 'undefined' && (RF.lockC || RF.holdC), typeof XH !== 'undefined' && XH.tgt && XH.tgtC].find(C => C && !aimGone(C)); if (!c) return;
   const pt = c.pt(); if (!pt || pt.distanceTo(P.pos) > 90) return; L.v.copy(pt).project(camera); if (!(L.v.z < 1) || Math.abs(L.v.x) > 1.6) return;
@@ -1454,11 +1465,12 @@ function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!l
 function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = CAMLK.df = 0; return; } const L = CAMLK;
   if (Math.abs(input.turn || 0) > .05 || TPS.k > .5) L.dragT = L.yield; else L.dragT = Math.max(0, L.dragT - dt);
   const ns = typeof RF !== 'undefined' ? RF.nShot || 0 : 0; if (input.firing || (typeof RF !== 'undefined' && RF.hold) || ns !== L.ns0) L.shotT = 1.5; else L.shotT = Math.max(0, (L.shotT || 0) - dt); L.ns0 = ns;
-  camera.updateMatrixWorld(); let ta = 0, tf = 0;
-  if (L.dragT <= 0) { ta = lkTarget(P, portrait); lkLock(P, portrait);
+  camera.updateMatrixWorld(); let ta = 0, tf = 0; const down = L.downT > 0;
+  if (L.dragT <= 0 && !down) { ta = lkTarget(P, portrait); lkLock(P, portrait);
     if (L.lockA > 0 || L.lockF > 0) { L.holdT = .25; L.hA = L.lockA; L.hF = L.lockF; } else if ((L.holdT = Math.max(0, (L.holdT || 0) - dt)) > 0) { L.lockA = L.hA; L.lockF = L.hF; }
     ta = Math.max(ta, L.lockA); tf = L.lockF; }
-  const ea = 1 - Math.exp(-(ta > L.a ? 4 : 1.2) * dt), ef = 1 - Math.exp(-(tf > L.df ? 4 : 1.2) * dt); L.a += (ta - L.a) * ea; L.df += (tf - L.df) * ef; if (L.a < 1e-4) L.a = 0; if (L.df < .01) L.df = 0;
+  if (down) L.holdT = 0; const out = down ? 6 : 1.2; /* (831) a down-shot clears the look-ups quickly */
+  const ea = 1 - Math.exp(-(ta > L.a ? 4 : out) * dt), ef = 1 - Math.exp(-(tf > L.df ? 4 : out) * dt); L.a += (ta - L.a) * ea; L.df += (tf - L.df) * ef; if (L.a < 1e-4) L.a = 0; if (L.df < .01) L.df = 0;
   const pitch = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k) + L.a; if (Math.abs(pitch) < 1e-5) return; camera.rotateX(pitch); camera.updateMatrixWorld(); }
 function lkUndo(v) { const a = CAMLK.a; if (!a || !isFinite(v.y)) return; const tH = Math.tan(camera.fov * Math.PI / 360); v.y = Math.tan(Math.atan(v.y * tH) + a) / tH; } /* her NDC as if the view had not looked up */
 function camFloor() { if (selecting || GF.local) return; let f = floorBelow(camPos.x, camPos.z, camPos.y + .5); if (typeof arrGround === 'function') f = Math.max(f, arrGround(camPos.x, camPos.z, camPos.y));
