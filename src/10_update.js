@@ -483,6 +483,12 @@ function update(dt) {
   P.camYL = camLook.y;
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
   P.camDrop = damp(P.camDrop || 0, dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
+  { /* (build 827, his: "running up a building, I swiped to flip off the top ... the camera almost tilted UP and she was so low on screen her legs were almost cut off"):
+       the wall-run look layer (07b wrCamLook) is a spring LED by her velocity -- on the launch up off the top it overshot ABOVE her, so the camera pitched up and
+       she sank to the bottom edge. Rising in the air, the look point is now held at or a touch under her middle (eased in / out, no snap): level or a slight
+       look-down, her whole body in frame */
+    const up = !selecting && !GF.local && !P.grounded && P.vel.y > 1.5; P.upK = damp(P.upK || 0, up ? 1 : 0, up ? 10 : 4, dt);
+    if (P.upK > .001) { const hy = P.pos.y + (P.visDy || 0) + CAM.look - .2; if (camL.y > hy) camL.y += (hy - camL.y) * P.upK; } }
   if (!selecting) camL.y += P.camRaise || 0; /* (build 503) the SAFE FRAME: lifted when her head nears the top (below, after lookAt) */
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
@@ -491,7 +497,7 @@ function update(dt) {
   const portrait = innerHeight >= innerWidth;
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
   if (!selecting && camera.view && camera.view.enabled) camera.clearViewOffset(); // (474) the title's lens shift stays on the title
-  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
+  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */ + CAMLK.df /* (build 827) + LOCK FRAMING's small widen (camPitch, below) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
@@ -1415,22 +1421,44 @@ function camRigSave() { try { localStorage.setItem('jax.camrig', JSON.stringify(
 //  The player's own camera wins: any look-stick turn or the over-the-shoulder view drops the target to 0 for CAMLK.yield s and it decays.
 //  Eased in at 3 / out at 2 (no snaps). The lens shift (pFrame) measures her as if no look-up (lkUndo), so it never fights it: she simply
 //  sits a little lower while the view looks up. Per orientation (perf CAMERA): landscape both ON; portrait both OFF (its tall frame + shift already show the sky).
-const CAMLK = { shots: 'LAND', fly: 'LAND', amt: 8, flyMax: 7, life: 1.5, near: 45, yield: .8, a: 0, dragT: 0, v: new THREE.Vector3() };
-try { const o = JSON.parse(localStorage.getItem('jax.camlk') || 'null'); if (o) { if (['OFF', 'LAND', 'BOTH'].includes(o.shots)) CAMLK.shots = o.shots; if (['OFF', 'LAND', 'BOTH'].includes(o.fly)) CAMLK.fly = o.fly; if (o.amt >= 0 && o.amt <= 20) CAMLK.amt = o.amt; } } catch (e) {}
-function camLkSave() { try { localStorage.setItem('jax.camlk', JSON.stringify({ shots: CAMLK.shots, fly: CAMLK.fly, amt: CAMLK.amt })); } catch (e) {} }
+const CAMLK = { lock: 'BOTH', zoom: 35, lockTop: .7, df: 0, lockA: 0, lockF: 0, shots: 'LAND', fly: 'LAND', amt: 8, flyMax: 7, life: 1.5, near: 45, yield: .8, a: 0, dragT: 0, v: new THREE.Vector3() };
+try { const o = JSON.parse(localStorage.getItem('jax.camlk') || 'null'); if (o) { if (['OFF', 'LAND', 'BOTH'].includes(o.shots)) CAMLK.shots = o.shots; if (['OFF', 'LAND', 'BOTH'].includes(o.fly)) CAMLK.fly = o.fly; if (o.amt >= 0 && o.amt <= 20) CAMLK.amt = o.amt; if (['OFF', 'LAND', 'BOTH'].includes(o.lock)) CAMLK.lock = o.lock; if (o.zoom >= 0 && o.zoom <= 100) CAMLK.zoom = o.zoom; } } catch (e) {}
+function camLkSave() { try { localStorage.setItem('jax.camlk', JSON.stringify({ shots: CAMLK.shots, fly: CAMLK.fly, amt: CAMLK.amt, lock: CAMLK.lock, zoom: CAMLK.zoom })); } catch (e) {} }
 const lkOn = (m, portrait) => m === 'BOTH' || (m === 'LAND' && !portrait);
-function lkTarget(P, portrait) { const L = CAMLK; let t = 0;
-  if (lkOn(L.shots, portrait) && L.amt > 0) for (const list of [bullets, rockets]) for (const b of list) { const v = b.v; if (!v || b.by || !(b.age < L.life)) continue;
+function lkTarget(P, portrait) { const L = CAMLK; let t = 0; const tH = Math.tan(camera.fov * Math.PI / 360), r = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k), sh = 2 * (PFRAME.s || 0);
+  const airUp = !P.grounded && P.vel.y > 2.5; /* (827) rising (a wall-run flip / launch): no look-up from shots or flyers there */
+  if (!airUp && lkOn(L.shots, portrait) && L.amt > 0) for (const list of [bullets, rockets]) for (const b of list) { const v = b.v; if (!v || b.by || !(b.age < L.life)) continue;
     const sp = v.length(); if (sp < .01) continue; const up = v.y / sp; if (up > .15) t = Math.max(t, L.amt * Math.min(1, (up - .15) / .35)); }
-  if (lkOn(L.fly, portrait) && typeof golems !== 'undefined') { const tH = Math.tan(camera.fov * Math.PI / 360);
+  if (!airUp && lkOn(L.fly, portrait) && typeof golems !== 'undefined')
     for (const G of golems) { if (!G || !G.alive || !(G.flyer || G.wasp || G.kasa)) continue; const p = G.c || G.pos; if (!p || p.distanceTo(P.pos) > L.near || p.y < P.pos.y + 2) continue;
-      L.v.copy(p).project(camera); if (!(L.v.z < 1) || Math.abs(L.v.x) > 1.3) continue; if (L.v.y <= .62) continue;
-      const need = (Math.atan(L.v.y * tH) - Math.atan(.62 * tH)) * 180 / Math.PI; t = Math.max(t, Math.min(L.flyMax, need)); } }
-  return Math.min(t, 14); }
-function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = 0; return; } const L = CAMLK;
+      L.v.copy(p).project(camera); if (!(L.v.z < 1) || Math.abs(L.v.x) > 1.3) continue;
+      if (L.v.y + sh <= .62) continue; const top = .62 - sh; /* (827) judged in the SHOWN frame: the lens shift lifts everything by 2 s in NDC (808 judged the unshifted one) */
+      const need = (Math.atan(L.v.y * tH) - r - Math.atan(top * tH)) * 180 / Math.PI; t = Math.max(t, Math.min(L.flyMax, need)); }
+  return Math.min(t, 14) * Math.PI / 180; }
+// LOCK FRAMING (build 827, his: "little flyers over me, I was shooting them with the pistol and it would lock on them, but they'd be so high they were literally
+// ABOVE my screen ... a very subtle zoom out or a very subtle tilt, or both, neither very much, working together"). The aim's LOCK (the release-fire lock /
+// hold pick, else the crosshair's pick) while she is firing at it (and 1.5 s after the last shot): a small pitch-up AND a small fov widen, solved together so
+// the target sits under CAMLK.lockTop of the SHOWN frame (lens shift included). LOOK-UP ZOOM % of the job goes to the widen, the rest to the tilt, each
+// capped (12 deg tilt, +10 deg fov; half that in portrait), and never so far that her feet leave the bottom (-.9). In at rate 4, out slowly (1.2, ~1.5 s).
+function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!lkOn(L.lock, portrait) || !(L.shotT > 0)) return;
+  const c = [typeof RF !== 'undefined' && (RF.lockC || RF.holdC), typeof XH !== 'undefined' && XH.tgt && XH.tgtC].find(C => C && !aimGone(C)); if (!c) return;
+  const pt = c.pt(); if (!pt || pt.distanceTo(P.pos) > 90) return; L.v.copy(pt).project(camera); if (!(L.v.z < 1) || Math.abs(L.v.x) > 1.6) return;
+  const k = portrait ? .5 : 1, maxA = 12 * k * Math.PI / 180, maxF = 10 * k, base = camera.fov - L.df, tHc = Math.tan(camera.fov * Math.PI / 360), tH0 = Math.tan(base * Math.PI / 360);
+  const r = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k), sh = 2 * (PFRAME.s || 0), top = L.lockTop - sh, th = Math.atan(L.v.y * tHc);
+  const a0 = th - r - Math.atan(top * tH0); if (a0 <= 0) return;
+  L.v.set(P.pos.x, P.pos.y + .05, P.pos.z).project(camera); const ph = Math.atan(L.v.y * tHc); /* her feet */
+  let a = Math.min(maxA, a0 * (1 - L.zoom / 100)), f = 0;
+  for (let n = 0; n < 6; n++) { const tH1 = Math.max(tH0, Math.tan(th - r - a) / Math.max(.05, top)); f = Math.min(maxF, Math.max(0, 2 * Math.atan(tH1) * 180 / Math.PI - base));
+    const tHf = Math.tan((base + f) * Math.PI / 360); if (Math.tan(ph - r - a) / tHf + sh >= -.9 || a < .002) break; a *= .7; }
+  L.lockA = a; L.lockF = f; }
+function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = CAMLK.df = 0; return; } const L = CAMLK;
   if (Math.abs(input.turn || 0) > .05 || TPS.k > .5) L.dragT = L.yield; else L.dragT = Math.max(0, L.dragT - dt);
-  camera.updateMatrixWorld(); const tgt = L.dragT > 0 ? 0 : lkTarget(P, portrait) * Math.PI / 180;
-  L.a += (tgt - L.a) * (1 - Math.exp(-(tgt > L.a ? 3 : 2) * dt)); if (L.a < 1e-4) L.a = 0;
+  const ns = typeof RF !== 'undefined' ? RF.nShot || 0 : 0; if (input.firing || (typeof RF !== 'undefined' && RF.hold) || ns !== L.ns0) L.shotT = 1.5; else L.shotT = Math.max(0, (L.shotT || 0) - dt); L.ns0 = ns;
+  camera.updateMatrixWorld(); let ta = 0, tf = 0;
+  if (L.dragT <= 0) { ta = lkTarget(P, portrait); lkLock(P, portrait);
+    if (L.lockA > 0 || L.lockF > 0) { L.holdT = .25; L.hA = L.lockA; L.hF = L.lockF; } else if ((L.holdT = Math.max(0, (L.holdT || 0) - dt)) > 0) { L.lockA = L.hA; L.lockF = L.hF; }
+    ta = Math.max(ta, L.lockA); tf = L.lockF; }
+  const ea = 1 - Math.exp(-(ta > L.a ? 4 : 1.2) * dt), ef = 1 - Math.exp(-(tf > L.df ? 4 : 1.2) * dt); L.a += (ta - L.a) * ea; L.df += (tf - L.df) * ef; if (L.a < 1e-4) L.a = 0; if (L.df < .01) L.df = 0;
   const pitch = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k) + L.a; if (Math.abs(pitch) < 1e-5) return; camera.rotateX(pitch); camera.updateMatrixWorld(); }
 function lkUndo(v) { const a = CAMLK.a; if (!a || !isFinite(v.y)) return; const tH = Math.tan(camera.fov * Math.PI / 360); v.y = Math.tan(Math.atan(v.y * tH) + a) / tH; } /* her NDC as if the view had not looked up */
 function camFloor() { if (selecting || GF.local) return; let f = floorBelow(camPos.x, camPos.z, camPos.y + .5); if (typeof arrGround === 'function') f = Math.max(f, arrGround(camPos.x, camPos.z, camPos.y));
@@ -1442,9 +1470,10 @@ setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('butto
     steps.push(perfStep('CAM HEIGHT', () => CAMRIG.dh, x => { CAMRIG.dh = x; camRigSave(); }, .5, -12, 8, x => (x > 0 ? '+' : '') + x.toFixed(1) + ' m', 'CAMERA'));
     steps.push(perfStep('CAM PITCH (- = look up)', () => CAMRIG.pitch, x => { CAMRIG.pitch = x; camRigSave(); }, 1, -20, 20, x => (x > 0 ? '+' : '') + x.toFixed(0) + ' deg', 'CAMERA')); } }, 0);
 setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 'OFF' : m === 'LAND' ? 'ON (landscape)' : 'ON (both)';
-    for (const [key, lab] of [['shots', 'LOOK-UP ON SHOTS'], ['fly', 'FLYER FRAMING']]) { const x = document.createElement('button'), xl = () => x.textContent = lab + ': ' + nm(CAMLK[key]); xl();
+    for (const [key, lab] of [['lock', 'LOCK FRAMING'], ['shots', 'LOOK-UP ON SHOTS'], ['fly', 'FLYER FRAMING']]) { const x = document.createElement('button'), xl = () => x.textContent = lab + ': ' + nm(CAMLK[key]); xl();
       x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CAMLK[key] = cyc[(cyc.indexOf(CAMLK[key]) + 1) % 3]; camLkSave(); xl(); }); perfRow('CAMERA', x); }
-    perfStep('LOOK-UP AMOUNT', () => CAMLK.amt, x => { CAMLK.amt = x; camLkSave(); }, 1, 0, 20, x => x.toFixed(0) + ' deg', 'CAMERA'); }, 0);
+    perfStep('LOOK-UP AMOUNT', () => CAMLK.amt, x => { CAMLK.amt = x; camLkSave(); }, 1, 0, 20, x => x.toFixed(0) + ' deg', 'CAMERA');
+    perfStep('LOOK-UP ZOOM %', () => CAMLK.zoom, x => { CAMLK.zoom = x; camLkSave(); }, 5, 0, 100, x => x.toFixed(0) + ' %', 'CAMERA'); }, 0);
 
 // ROBOT SOUND (perf panel > AUDIO, build 801): cycles the robot sets (CHIRPY / GLITCH / DEEP SERVO / DROID / CUTE BLOOP / MIXED / OLD; jax.robotsnd) --
 // the robot enemies + mechs + ROBOTHEAD's voice -- and a PREVIEW row: one button per event (idle / alert / windup / hurt / death / step). (06 robotSfx)
