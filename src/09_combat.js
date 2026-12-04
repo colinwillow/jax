@@ -1041,7 +1041,7 @@ function aimPri(from, dir, loc) {
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy);
     const off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    const okA = d >= .5 && off < RF.hdeg * Math.PI / 180, okL = fwd > -.3 && lat < AIMPRI.lat && d < AIMPRI.latD; if (!okA && !okL) return null; /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
+    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist * k : RF.hdeg * Math.PI / 180), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 8XX) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
     cone.off = okA ? off : Math.atan2(lat, Math.max(d, 1)); cone.d = d; return d + cone.off * 8; };
   // (build 742, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
   // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
@@ -1225,7 +1225,7 @@ setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement
   mk(() => 'AIM TARGETS: ' + (AIMT.mode === 'ALL' ? 'ALL' : 'ENEMIES ONLY'), () => { AIMT.mode = AIMT.mode === 'ALL' ? 'ENEMIES' : 'ALL'; try { localStorage.setItem('jax.aimtgt', AIMT.mode); } catch (e) {} });
   mk(() => 'AIR BOMB HOVER: ' + (AIRNADE.hov ? 'ON' : 'OFF'), () => { AIRNADE.hov = !AIRNADE.hov; try { localStorage.setItem('jax.airbombhov', AIRNADE.hov ? '1' : '0'); } catch (e) {} });
   mk(() => 'AIR GRENADE: ' + AIRNADE.mode, () => { AIRNADE.mode = AIRNADE.mode === 'DROP' ? 'THROW' : 'DROP'; try { localStorage.setItem('jax.airnade', AIRNADE.mode); } catch (e) {} });
-  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.relOn = relOn; window.JAX.hConeOK = p => hConeOK(p); window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; window.JAX.DSA = DSA; } }, 0);
+  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.relOn = relOn; window.JAX.hConeOK = p => hConeOK(p); window.JAX.relShotT = (d, g, m) => relShot(d, g, m); window.JAX.GUNS = GUNS; window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; window.JAX.DSA = DSA; } }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,
@@ -1359,8 +1359,8 @@ window.OH = OH; // (debug)
 // one from each gun): a punchy report, a camera kick, a short hit-stop on a hit. Its quality is the hold: a quick tap = more spread, 85% damage; fully
 // closed = a PERFECT shot (+35% damage, a ping + the reticle flash). Sliding the thumb back down while still touching = cancel, no shot. Automatics
 // (uzi, auto rifle, MG) spray as before. Perf PLAYER & MOVES: SEMI FIRE, PISTOL, RETICLE TIGHTEN TIME, AIM ZOOM.
-const RF = { hdeg: 3, hdegs: [0, 1.5, 3, 4.5, 6], nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
-try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.nudge = false; { const h = parseFloat(g('jax.rfhdeg')); if (RF.hdegs.includes(h)) RF.hdeg = h; } if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
+const RF = { mode: 'STRICT', fireOn: true, fireHold: .35, hdeg: 3, hdegs: [0, 1.5, 3, 4.5, 6], nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
+try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.nudge = false; if (g('jax.aimease') === 'EASY') RF.mode = 'EASY'; if (g('jax.rffire') === '0') RF.fireOn = false; { const h = parseFloat(g('jax.rfhdeg')); if (RF.hdegs.includes(h)) RF.hdeg = h; } if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
   const t = parseFloat(g('jax.rftight')); if (RF.tights.includes(t)) RF.tight = t; const z = parseFloat(g('jax.rfzoom')); if (RF.zooms.includes(z)) RF.zoom = z; } catch (e) {}
 const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
 function relOn() { const w = weapon(); return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
@@ -1387,7 +1387,7 @@ function rfStep(sy) { const P = player, cur = RF.holdC, p0 = cur ? cur.pt().proj
     const dx = (v.x - p0.x) * innerWidth / 2, dy = -(v.y - p0.y) * innerHeight / 2, along = dy * sy; if (along < 18) continue; const sc = along + 2.2 * Math.abs(dx) + C.tier * 40; if (sc < bs && losClearR(eye, p, C.r)) { bs = sc; best = C; } }
   if (best) { RF.holdC = best; RF.free.set(0, 0); sfxSet('ui', .35, 1.25 + (sy > 0 ? -.15 : .15), 1.3 + (sy > 0 ? -.15 : .15)); } else { RF.free.y = clamp(RF.free.y + sy, -1, 1); sfxSet('ui', .2, .9, .95); } }
 // (build 823) the narrow horizontal cone, for a WORLD point: in front of her within RF.hdeg deg of her heading (her local frame off the flat world), or the tiny close-in zone
-function hConeOK(pW) { const P = player, flat = GF.kind === 'flat', p = flat ? pW : gfL(pW, new THREE.Vector3()), o = flat ? P.pos : GF.L, dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+function hConeOK(pW) { if (RF.mode === 'EASY') return true; /* (build 8XX) EASY: the lock follows its target sideways */ const P = player, flat = GF.kind === 'flat', p = flat ? pW : gfL(pW, new THREE.Vector3()), o = flat ? P.pos : GF.L, dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy), off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
   return (d >= .5 && off < RF.hdeg * Math.PI / 180 && fwd > 0) || (fwd > -.3 && lat < AIMPRI.lat && d < AIMPRI.latD); }
 const rfEye = () => player.pos.clone().addScaledVector(gravUp(player.pos, _v), MUZ.up);
@@ -1396,7 +1396,10 @@ function relHoming(T) { if (!RF.relVolley) return T; RF.relVolley = false; const
   if (!C || aimGone(C)) return []; /* (build 823) no lock: straight down the aim line (each seeker acquires the nearest ahead after a beat, 05 homingSteer) */
   const ref = { get alive() { return !aimGone(C); }, drop: 0, cy: 1e-6, get pos() { return C.pt(); } }; /* its own aim point: a barrel / prop / any registered target */
   return Array.from({ length: HOMING.n }, () => ({ ref, p: C.pt(), s: 0 })); } /* every seeker on the reticle's target */
-function relShot(dir, GN, muzzle) { RF.nShot = (RF.nShot || 0) + 1; if (!(RF.shotQ >= 0)) return GN; const q = RF.shotQ, perfect = q >= .999, C = RF.lockC; if (RF.pend <= 1) { RF.shotQ = -1; RF.lockC = null; }
+function relShot(dir, GN, muzzle) { RF.nShot = (RF.nShot || 0) + 1;
+  if (!(RF.shotQ >= 0)) { if (RF.mode === 'EASY' && muzzle && !TPS.on && XH.tgt && XH.tgtC && !aimGone(XH.tgtC)) { const C = XH.tgtC, p = C.pt(), R = C.ref, v = (R && R.flyer && R.flyer.vel) || (R && R.wasp && R.wasp.vel) || (R && R.vel && R.vel.isVector3 ? R.vel : null), s = (GN.speed || 70) * BSPD.mult;
+      let t = p.distanceTo(muzzle) / s; if (v) { for (let k = 0; k < 3; k++) t = _ls.copy(p).addScaledVector(v, t).distanceTo(muzzle) / s; p.addScaledVector(v, t); }
+      dir.copy(p.sub(muzzle).normalize()); if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize(); /* EASY: at the pick, the gun's own spread around it */ } return GN; } const q = RF.shotQ, perfect = q >= .999, C = RF.lockC; if (RF.pend <= 1) { RF.shotQ = -1; RF.lockC = null; }
   /* (build 821, his: "the crosshair goes onto them, I release, the gun shoots and it MISSES. Over and over") MEASURED: the release shot went down HER HEADING
      with only its pitch bent onto the target (the touch assist is up / down only) -- a flyer anywhere off that line inside the 6 deg cone (or sweeping
      across it) was missed sideways, and nothing LED it. Now a release shot with a lock is fired at the LOCKED target itself: its aim point at the lift,
@@ -1417,15 +1420,18 @@ function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.
   if (!RF.el) { const box = document.createElement('div'); Object.assign(box.style, { position: 'fixed', left: '0', top: '0', width: '0', height: '0', pointerEvents: 'none', zIndex: 4, opacity: '0' });
     RF.legs = [0, 1, 2].map(i => { const l = document.createElement('div'); Object.assign(l.style, { position: 'absolute', width: '2px', height: '9px', marginLeft: '-1px', marginTop: '-4.5px', background: '#5ff3ff', borderRadius: '1px', boxShadow: '0 0 0 1px rgba(6,16,24,.75)' }); box.appendChild(l); return l; });
     document.body.appendChild(box); RF.el = box; }
-  const show = (RF.hold || RF.perfT > 0) && !selecting; if (!show) { if (RF.el.style.opacity !== '0') RF.el.style.opacity = '0'; return; }
-  if (RF.hold && !TPS.on && (RF.n = (RF.n || 0) + 1) % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))); /* its own preview of the assist's pick (the crosshair may be OFF) */
+  /* (build 8XX, his: "the RETICLE on when you're shooting ... pretty much any weapon, but only when you're actually shooting -- the automatic ones, it just pops up
+     while you're shooting it") on touch it also shows while she FIRES any gun (and RF.fireHold s after), closed tight, on the same aim line / pick */
+  if (input.firing && isGun() && !TPS.on && !input.downShot) RF.fireT = RF.fireHold; RF.fireT = Math.max(0, (RF.fireT || 0) - dt); const firing = RF.fireT > 0 && RF.fireOn;
+  const show = (RF.hold || RF.perfT > 0 || firing) && !selecting && !TPS.on; if (!show) { if (RF.el.style.opacity !== '0') RF.el.style.opacity = '0'; return; }
+  if ((RF.hold || firing) && !TPS.on && (RF.n = (RF.n || 0) + 1) % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))); /* its own preview of the assist's pick (the crosshair may be OFF) */
     const from = P.pos.clone().addScaledVector(up, MUZ.up), dir = fw.clone(); XH.tgt = null; try { gravLocalDo(() => aimY(from, dir)); } catch (e) {} XH.pt.copy(XH.tgt || from.addScaledVector(dir, 12)); }
   /* (build 822, his: "it jitters by about 10 pixels while moving") the point is LIVE (the held lock's own aim point, else the preview) and this runs off the FINAL
      camera of the frame (10, after gravOut) -- it ran in its own animation frame before the camera moved; the screen spot then follows damped */
   /* (build 823, his: "strictly up and down ... my reticle stays locked onto it even though another target is DIRECTLY IN FRONT of me") the reticle sits ON HER AIM
      LINE horizontally -- never slides sideways -- at the lock's distance, riding up / down to its height; unlocked, on the plain line 12 m out */
-  const E = rfEye(), up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))), L = RF.hold && RF.holdC && !aimGone(RF.holdC) ? RF.holdC : null;
-  const pt = E.clone(); if (L) { const tp = L.pt().sub(E), hu = tp.dot(up), hd = Math.max(1, tp.addScaledVector(up, -hu).length()); pt.addScaledVector(fw, hd).addScaledVector(up, hu); } else { pt.addScaledVector(fw, 12); if (RF.free.y) pt.addScaledVector(up, -RF.free.y * .06 * 12); }
+  const E = rfEye(), up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))), L = RF.hold && RF.holdC && !aimGone(RF.holdC) ? RF.holdC : (!RF.hold && firing && XH.tgt && XH.tgtC && !aimGone(XH.tgtC) ? XH.tgtC : null);
+  const pt = E.clone(); if (L && RF.mode === 'EASY') pt.copy(L.pt()); /* EASY: on the target itself */ else if (L) { const tp = L.pt().sub(E), hu = tp.dot(up), hd = Math.max(1, tp.addScaledVector(up, -hu).length()); pt.addScaledVector(fw, hd).addScaledVector(up, hu); } else { pt.addScaledVector(fw, 12); if (RF.free.y) pt.addScaledVector(up, -RF.free.y * .06 * 12); }
   const v = pt.project(camera); if (v.z > 1) { RF.el.style.opacity = '0'; return; }
   const tx = (v.x + 1) / 2 * innerWidth, ty = (1 - v.y) / 2 * innerHeight; if (RF.sx < 0 || RF.el.style.opacity === '0') { RF.sx = tx; RF.sy = ty; } else { const a = 1 - Math.exp(-dt * 28); RF.sx += (tx - RF.sx) * a; RF.sy += (ty - RF.sy) * a; }
   const x = RF.sx, y = RF.sy, q = RF.hold ? RF.q : 1, r = 46 - 34 * (q * q * (3 - 2 * q)), c = RF.perfT > 0 ? '#ffffff' : q >= .999 ? '#e9fdff' : '#5ff3ff';
@@ -1433,6 +1439,8 @@ function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.
   RF.legs.forEach((l, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; l.style.transform = `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) rotate(${a * 57.3 + 90}deg)`; if (l.style.background !== c) l.style.background = c; }); }
 setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
   const sv = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+  mk(() => 'AIM ASSIST: ' + (RF.mode === 'EASY' ? 'EASY (lock-on)' : 'STRICT (up / down)'), () => { RF.mode = RF.mode === 'EASY' ? 'STRICT' : 'EASY'; sv('jax.aimease', RF.mode); });
+  mk(() => 'RETICLE WHILE FIRING: ' + (RF.fireOn ? 'ON' : 'OFF'), () => { RF.fireOn = !RF.fireOn; sv('jax.rffire', RF.fireOn ? '1' : '0'); });
   mk(() => 'H ASSIST ' + RF.hdeg + ' deg', () => { RF.hdeg = RF.hdegs[(RF.hdegs.indexOf(RF.hdeg) + 1) % RF.hdegs.length]; sv('jax.rfhdeg', RF.hdeg); });
   mk(() => 'NUDGE LOCK: ' + (RF.nudge ? 'ON' : 'OFF'), () => { RF.nudge = !RF.nudge; sv('jax.rfnudge', RF.nudge ? '1' : '0'); });
   mk(() => 'SEMI FIRE: ' + (RF.semi === 'RELEASE' ? 'RELEASE' : 'HOLD-REPEAT'), () => { RF.semi = RF.semi === 'RELEASE' ? 'REPEAT' : 'RELEASE'; sv('jax.rfsemi', RF.semi); });
