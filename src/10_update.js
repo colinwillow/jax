@@ -1433,7 +1433,7 @@ function camRigSave() { try { localStorage.setItem('jax.camrig', JSON.stringify(
 //  The player's own camera wins: any look-stick turn or the over-the-shoulder view drops the target to 0 for CAMLK.yield s and it decays.
 //  Eased in at 3 / out at 2 (no snaps). The lens shift (pFrame) measures her as if no look-up (lkUndo), so it never fights it: she simply
 //  sits a little lower while the view looks up. Per orientation (perf CAMERA): landscape both ON; portrait both OFF (its tall frame + shift already show the sky).
-const CAMLK = { linger: 1.3, lock: 'BOTH', zoom: 35, lockTop: .7, df: 0, lockA: 0, lockF: 0, shots: 'LAND', fly: 'LAND', amt: 8, flyMax: 7, life: 1.5, near: 45, yield: .8, a: 0, dragT: 0, v: new THREE.Vector3() };
+const CAMLK = { capL: 40, capP: 25, fovL: 24, fovP: 8, linger: 1.3, lock: 'BOTH', zoom: 15 /* (843) was 35: widening is the weak tool once the lens shift lowers the top line */, lockTop: .4 /* (843) 70 % up the screen (was .7 = 85 %) */, df: 0, lockA: 0, lockF: 0, shots: 'LAND', fly: 'LAND', amt: 8, flyMax: 7, life: 1.5, near: 45, yield: .8, a: 0, dragT: 0, v: new THREE.Vector3() };
 try { const o = JSON.parse(localStorage.getItem('jax.camlk') || 'null'); if (o) { if (['OFF', 'LAND', 'BOTH'].includes(o.shots)) CAMLK.shots = o.shots; if (['OFF', 'LAND', 'BOTH'].includes(o.fly)) CAMLK.fly = o.fly; if (o.amt >= 0 && o.amt <= 20) CAMLK.amt = o.amt; if (['OFF', 'LAND', 'BOTH'].includes(o.lock)) CAMLK.lock = o.lock; if (o.zoom >= 0 && o.zoom <= 100) CAMLK.zoom = o.zoom; } } catch (e) {}
 function camLkSave() { try { localStorage.setItem('jax.camlk', JSON.stringify({ shots: CAMLK.shots, fly: CAMLK.fly, amt: CAMLK.amt, lock: CAMLK.lock, zoom: CAMLK.zoom })); } catch (e) {} }
 const lkOn = (m, portrait) => m === 'BOTH' || (m === 'LAND' && !portrait);
@@ -1466,13 +1466,13 @@ function lkDownOwns(P) { const L = CAMLK; if (P.grounded) { L.downT = 0; return 
 function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!lkOn(L.lock, portrait) || !(L.shotT > 0)) return;
   const c = [typeof RF !== 'undefined' && (RF.lockC || RF.holdC), typeof XH !== 'undefined' && XH.tgt && XH.tgtC].find(C => C && !aimGone(C)); if (!c) return;
   const pt = c.pt(); if (!pt || pt.distanceTo(P.pos) > 90) return; L.v.copy(pt).project(camera); if (!(L.v.z < 1) || Math.abs(L.v.x) > 1.6) return;
-  const k = portrait ? .5 : 1, maxA = 12 * k * Math.PI / 180, maxF = 10 * k, base = camera.fov - L.df, tHc = Math.tan(camera.fov * Math.PI / 360), tH0 = Math.tan(base * Math.PI / 360);
+  const maxA = (portrait ? L.capP : L.capL) * Math.PI / 180, maxF = portrait ? L.fovP : L.fovL, /* (843) caps raised: 12 / +10 deg left a high lock above the landscape frame */ base = camera.fov - L.df, tHc = Math.tan(camera.fov * Math.PI / 360), tH0 = Math.tan(base * Math.PI / 360);
   const r = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k), sh = 2 * (PFRAME.s || 0), top = L.lockTop - sh, th = Math.atan(L.v.y * tHc);
   const a0 = th - r - Math.atan(top * tH0); if (a0 <= 0) return;
-  L.v.set(P.pos.x, P.pos.y + .05, P.pos.z).project(camera); const ph = Math.atan(L.v.y * tHc); /* her feet */
+  L.v.set(P.pos.x, P.pos.y + 1.7, P.pos.z).project(camera); const ph = Math.atan(L.v.y * tHc); /* (843) her HEAD (was her feet): while she shoots a lock high up, the target wins over her legs, never over her */
   let a = Math.min(maxA, a0 * (1 - L.zoom / 100)), f = 0;
   for (let n = 0; n < 6; n++) { const tH1 = Math.max(tH0, Math.tan(th - r - a) / Math.max(.05, top)); f = Math.min(maxF, Math.max(0, 2 * Math.atan(tH1) * 180 / Math.PI - base));
-    const tHf = Math.tan((base + f) * Math.PI / 360); if (Math.tan(ph - r - a) / tHf + sh >= -.9 || a < .002) break; a *= .7; }
+    const tHf = Math.tan((base + f) * Math.PI / 360); if (Math.tan(ph - r - a) / tHf + sh >= -.92 || a < .002) break; a *= .85; }
   L.lockA = a; L.lockF = f; }
 function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = CAMLK.df = 0; return; } const L = CAMLK;
   if (Math.abs(input.turn || 0) > .05 || TPS.k > .5) L.dragT = L.yield; else L.dragT = Math.max(0, L.dragT - dt);
