@@ -961,7 +961,7 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
 // Near one (LOAD.near) it gets a GOLD RIM (build 372); TAP (the EQUIP button that appears by the right thumb / G / gamepad LB) for LOAD.holdT s and the ring fills
 // -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
 // once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
-const LOAD = { walkR: .85, walkGap: .5, mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
+const LOAD = { mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
   start: [['mg', -1.3, -38.6], ['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['pistol', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]].map(([g, x, z]) => [g, x, z + SLICE.dz]) };
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
@@ -1069,11 +1069,7 @@ function loadTick(dt) { rackSync();
       const d = Math.hypot(D.m.position.x - _pfA.x, D.m.position.z - _pfA.z); if (d < sd && Math.abs(D.m.position.y - _pfA.y) < 1.6) { sd = d; sb = D; } }
     if (sb) { LOAD.slid = true; loadTake(sb); return; } }
   if (P.slideT <= 0) LOAD.slid = false;
-  /* (844, his: "hard to walk over and quickly get"): RUN OVER a world gun = take it. Flat reach LOAD.walkR round her feet, within 1.3 m height, not one she
-     just dropped (D.cool), one per LOAD.walkGap s. The hold / slide pickups stay as they were */
-  if (two && !selecting && (LOAD.walkT = (LOAD.walkT || 0) - dt) <= 0) { let wb = null, wd = LOAD.walkR; for (const D of drops) { if (D.type !== 'weapon' || D.cool > 0 || D.pull) continue;
-      const d = Math.hypot(D.m.position.x - _pfA.x, D.m.position.z - _pfA.z); if (d < wd && Math.abs(D.m.position.y - _pfA.y) < 1.3) { wd = d; wb = D; } }
-    if (wb) { LOAD.walkT = LOAD.walkGap; LOAD.walkN = (LOAD.walkN || 0) + 1; loadTake(wb); return; } }
+  /* (853, his: "I still want you to CHOOSE"): no run-over pickup (844's is gone) -- HOLD the right thumb or SLIDE through it */
   OUTL.mat.uniforms.uK.value = 1.3 + .5 * Math.sin(clock * 7); OUTL.mat.uniforms.uOut.value = OUTL.w * (1 + .15 * Math.sin(clock * 7));
   for (const D of drops) if (D.hull) { const on = D === best; if (D.hull[0] && D.hull[0].visible !== on) for (const h of D.hull) h.visible = on; }
   for (const D of drops) if (D.rim) D.rim.uRim.value = D === best ? .6 + .3 * Math.sin(clock * 7) : .1 + .05 * Math.sin(clock * 1.3 + D.t); /* gold in reach, a faint slow rim otherwise */
