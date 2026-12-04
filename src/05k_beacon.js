@@ -11,7 +11,7 @@
 const GB = { on: true, density: 1, dropP: .12, respawn: 45, sleep: 60, N: 96, list: [], byChunk: new Map(),
   w: { mg: 3, rifle_auto: 3, rifle: 3, shotgun: 3, uzi: 3, pistol: 2, rpg: 2, homing: 1 }, /* (dual by pickup) no separate 'dual': a pistol, which becomes the second gun */ wHive: { rpg: 4, homing: 3, mg: 2, rifle_auto: 1 }, seen: new WeakSet(), stats: {} };
 try { const g = k => localStorage.getItem('jax.gb.' + k); if (g('on') === '0') GB.on = false; for (const k of ['density', 'dropP', 'respawn']) { const v = g(k); if (v !== null && +v >= 0) GB[k] = +v; } } catch (e) {}
-{ const ped = new THREE.CylinderGeometry(.34, .42, .9, 8).translate(0, .45, 0), cra = new THREE.TorusGeometry(.38, .03, 6, 28).rotateX(Math.PI / 2), beam = new THREE.CylinderGeometry(.16, .26, 16, 12, 1, true).translate(0, 8, 0);
+{ const ped = new THREE.CylinderGeometry(.5, .56, .05, 16).translate(0, .025, 0) /* (844, his: "guns on little PLINTHS ... hard to walk over and quickly get"): no plinth -- a flat floor disc, walk-through */, cra = new THREE.TorusGeometry(.38, .03, 6, 28).rotateX(Math.PI / 2), beam = new THREE.CylinderGeometry(.16, .26, 16, 12, 1, true).translate(0, 8, 0);
   const pedM = new THREE.MeshStandardMaterial({ color: 0x2c2e3a, roughness: .5, metalness: .55, emissive: 0x1a1020 }), craM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, .45), toneMapped: false });
   const beamM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, uniforms: { uT: { value: 0 } },
     vertexShader: `varying float vY; varying vec3 vN, vV; void main() { vY = position.y / 16.; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -26,9 +26,9 @@ const _gbM = new THREE.Matrix4(), _gbQ = new THREE.Quaternion(), _gbS = new THRE
 function gbPick(R, w) { let s = 0; for (const k in w) s += w[k]; let r = R() * s; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return Object.keys(w)[0]; }
 function gbAdd(ch, x, y, z, kind, R, w = GB.w) { if (!GB.on || GB.list.length >= GB.N) return null;
   const B = { ch, kind, p: new THREE.Vector3(x, y, z), gun: gbPick(R, w), D: null, t: 0, spin: R() * 6.28 };
-  B.col = { min: new THREE.Vector3(x - .38, y, z - .38), max: new THREE.Vector3(x + .38, y + .9, z + .38), m: null }; STATIC.push(B.col); /* the gun rests on it; she can stand on it */
+  B.col = null; /* (844) no collider: the gun lies on the floor, run over it to take it */
   GB.list.push(B); (GB.byChunk.get(ch) || GB.byChunk.set(ch, []).get(ch)).push(B); GB.stats[kind] = (GB.stats[kind] || 0) + 1; gbSpawn(B); return B; }
-function gbSpawn(B) { try { B.D = worldGun(B.gun, new THREE.Vector3(B.p.x, B.p.y + 1.35, B.p.z)); B.D.v.set(0, 0, 0); B.D.beacon = B; } catch (e) { console.warn('beacon gun', e); B.D = null; } }
+function gbSpawn(B) { try { B.D = worldGun(B.gun, new THREE.Vector3(B.p.x, B.p.y + .45, B.p.z)); B.D.v.set(0, 0, 0); B.D.beacon = B; } catch (e) { console.warn('beacon gun', e); B.D = null; } }
 /* the chunk's roll (02 genChunk, after hiveChunk): seeded on the chunk, scaled by BEACON DENSITY */
 function gunBeaconChunk(ch) { if (!GB.on || (typeof CZ !== 'undefined' && CZ.on)) return; const R = rng(ch.cx, ch.cz, 911), cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2, k = GB.density;
   const clearAt = (x, y, z) => { const i = Math.floor(x / CELL), kk = Math.floor(z / CELL); for (let j = Math.floor((y + .3) / CELL); j <= Math.floor((y + 2.2) / CELL); j++) if (cells.has(key(i, j, kk))) return false;
@@ -54,8 +54,8 @@ function gbTick(dt) { GB.beamM.uniforms.uT.value = clock; const P = player.pos, 
     if (!B.D && B.t > 0) { B.t -= dt; if (B.t <= 0) { B.gun = gbPick(Math.random, B.kind === 'hive' ? GB.wHive : GB.w); gbSpawn(B); if (!far) { sfxSet('powerup', .2, 1.4, 1.5); ringFx(_gbP.copy(B.p).setY(B.p.y + 1.2), { kind: 'shock', r: .9, normal: new THREE.Vector3(0, 1, 0), sparks: 6 }); } } }
     if (n >= GB.N) continue; B.spin += dt * (far ? 0 : .8);
     _gbM.compose(B.p, _gbQ.identity(), _gbS.set(1, 1, 1)); I.ped.setMatrixAt(n, _gbM);
-    _gbM.compose(_gbP.set(B.p.x, B.p.y + 1.05 + Math.sin(clock * 2 + B.spin) * .04, B.p.z), _gbQ.setFromAxisAngle(_gbS.set(0, 1, 0), B.spin), _gbS.setScalar(B.D ? 1 : .6)); I.cra.setMatrixAt(n, _gbM);
-    _gbM.compose(_gbP.set(B.p.x, B.p.y + .95, B.p.z), _gbQ.identity(), _gbS.setScalar(far || !B.D ? (far ? 1 : .35) : 1)); I.beam.setMatrixAt(n, _gbM); n++; }
+    _gbM.compose(_gbP.set(B.p.x, B.p.y + .12 + Math.sin(clock * 2 + B.spin) * .03, B.p.z), _gbQ.setFromAxisAngle(_gbS.set(0, 1, 0), B.spin), _gbS.setScalar(B.D ? 1 : .6)); I.cra.setMatrixAt(n, _gbM);
+    _gbM.compose(_gbP.set(B.p.x, B.p.y + .05, B.p.z), _gbQ.identity(), _gbS.setScalar(far || !B.D ? (far ? 1 : .35) : 1)); I.beam.setMatrixAt(n, _gbM); n++; }
   for (const k in I) { I[k].count = n; if (upd || n < 8) I[k].instanceMatrix.needsUpdate = true; } }
 /* (GUN DROPS) an enemy that dies drops a gun now and then */
 function gbKills() { if (!GB.on || GB.dropP <= 0) return; for (const G of golems) { if (G.alive || GB.seen.has(G)) continue; GB.seen.add(G); if (Math.random() < GB.dropP && G.pos) { try { const D = worldGun(gbPick(Math.random, GB.w), G.pos.clone().setY(G.pos.y + 1)); D.v.set(Math.random() - .5, 4, Math.random() - .5); } catch (e) {} } }
