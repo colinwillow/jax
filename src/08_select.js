@@ -563,7 +563,7 @@ function fxBit(css, from, to, ms, ease = 'cubic-bezier(.2,.7,.3,1)') { ms *= MSH
 function muzzleXY() { const hb = typeof handBone === 'function' && handBone(); const v = new THREE.Vector3(); if (hb) hb.getWorldPosition(v); else selRoot.getWorldPosition(v).y += 1.2; v.project(camera);
   return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
 function menuShot(el, then) { if (!MSHOT.on || !selecting || !el || MSHOT.busy || !model) { then(); return; }
-  if (el.id === 'selplay' && TGA.k > .5 && !TGA.dead) { robotShot(then); return; } /* (841) START with the title gun arm up: she shoots the ROBOT */
+  if (el.id === 'selplay' && TGA.on && !TGA.dead && TQ.pose !== 'AIM' && !tartActive()) { robotShot(then); return; } /* (841 / 842) START: she aims up and shoots the ROBOT */
   const r = el.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height / 2, big = el.id === 'selplay'; MSHOT.busy = true; TAIM.force = { x: hx, y: hy };
   setTimeout(() => { // she has snapped round: the shot
     const [mx, my] = muzzleXY(), L = Math.hypot(hx - mx, hy - my), ang = Math.atan2(hy - my, hx - mx) * 180 / Math.PI; try { sfxPistol(); } catch (e) {}
@@ -607,18 +607,20 @@ function selBotTick() { if (!selecting || !model) return; const now = performanc
 // (a flash, sparks, shards of his drawing's colours, smoke; the crash + metal hits), the press goes through; the robot flies back in TGA.back s later.
 // Perf LOOK: TITLE GUN ARM ON / OFF (jax.tgarm), TITLE GUN HAND LEFT / RIGHT (jax.tgside). TGA.stat (debug): the arm's clearance from her head
 const TGA = { on: (() => { try { return localStorage.getItem('jax.tgarm') !== '0'; } catch (e) { return true; } })(), side: (() => { try { return localStorage.getItem('jax.tgside') === 'RIGHT' ? 'Right' : 'Left'; } catch (e) { return 'Left'; } })(),
-  k: 0, rate: 5, headR: .19, reach: .84, fwd: .35, pole: [0, -1, -.35], out: .6, gun: null, dead: false, back: 2.6, B: {}, tgt: new THREE.Vector3(), stat: null };
+  k: 0, rate: 5, slow: 1, /* (debug: slow motion for a capture) */ act: false, t0: 0, whip: .22, over: .35, headR: .19, reach: .84, fwd: .35, pole: [0, -1, -.35], out: .6, gun: null, dead: false, back: 2.6, B: {}, tgt: new THREE.Vector3(), stat: null };
 const _tgaX = new THREE.Vector3(), _tgbX = new THREE.Vector3(), _tgcX = new THREE.Vector3(), _tgdX = new THREE.Vector3(), _tgqX = new THREE.Quaternion(), _tgq2X = new THREE.Quaternion(), _tgM2X = new THREE.Matrix4(), _tgPlX = new THREE.Plane(), _tgRcX = new THREE.Raycaster();
 function tgaBones(side) { const key = charId + side; if (TGA.B[key]) return TGA.B[key]; const f = n => { let r = null; model.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + n)) r = o; }); return r; };
   const b = { arm: f('Arm'), fore: f('ForeArm'), hand: f('Hand') }; let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); b.head = h; return TGA.B[key] = b.arm && b.fore && b.hand ? b : null; }
-function tgaRobot(out) { const c = SBOT.cur; if (!c || TGA.dead) return null; const x = c[0] + c[2] / 2, y = c[1] + c[2] * 520 / 479 * .5;
+function tgaRobot(out) { if (TBOT.root && TBOT.ok) { out.copy(TBOT.eye); out.y += (TGA.ov || 0) * TBOT.h; return out; } const c = SBOT.cur; if (!c) return null; const x = c[0] + c[2] / 2, y = c[1] + c[2] * 520 / 479 * .5;
   _tgRcX.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera); selRoot.getWorldPosition(_tgaX); camera.getWorldDirection(_tgbX);
   _tgPlX.setFromNormalAndCoplanarPoint(_tgbX.negate(), _tgaX.addScaledVector(_tgbX, TGA.fwd)); return _tgRcX.ray.intersectPlane(_tgPlX, out); }
 function tgaAim(bone, child, dir, k) { bone.updateMatrixWorld(true); bone.getWorldPosition(_tgaX); child.getWorldPosition(_tgbX); _tgcX.subVectors(_tgbX, _tgaX).normalize(); _tgqX.setFromUnitVectors(_tgcX, dir);
   bone.getWorldQuaternion(_tgq2X); _tgqX.multiply(_tgq2X); bone.parent.getWorldQuaternion(_tgq2X); _tgqX.premultiply(_tgq2X.invert()); bone.quaternion.slerp(_tgqX, k); bone.updateMatrixWorld(true); }
 function tgaGun() { if (TGA.gun) return TGA.gun; if (typeof pistol === 'undefined' || pistol.children.length < 2) return null; const g = new THREE.Group(); g.matrixAutoUpdate = false; g.visible = false;
   for (const c of pistol.children) if (c !== muzzleFlash) g.add(c.clone(true)); stage.add(g); return TGA.gun = g; }
-function titleGunArm(dt) { const want = TGA.on && selecting && TQ.pose !== 'AIM' && !!model && !TGA.dead && !tartActive(); TGA.k += ((want ? 1 : 0) - TGA.k) * (1 - Math.exp(-dt * TGA.rate));
+function titleGunArm(dt) { const want = TGA.on && TGA.act && selecting && !!model && !tartActive(); /* (842, his: 'hands DOWN while she's dancing, then when you press START she AIMS UP and shoots') only during the START shot */
+  if (want) { const u = (performance.now() - TGA.t0) / 1000 / (TGA.whip * TGA.slow); TGA.k = u >= 1 ? 1 : 1 - Math.pow(1 - u, 3); TGA.ov = u < 1.6 ? Math.sin(Math.PI * clamp(u / 1.6, 0, 1)) * TGA.over : 0; } /* the whip: ~.22 s, eased out, the aim overshooting up then settling */
+  else TGA.k += (0 - TGA.k) * (1 - Math.exp(-dt * TGA.rate));
   const g = tgaGun(); if (TGA.k < .01 || !model) { if (g) g.visible = false; return; }
   const B = tgaBones(TGA.side); if (!B || !tgaRobot(TGA.tgt)) { if (g) g.visible = false; return; }
   const k = clamp(TGA.k, 0, 1), sg = TGA.side === 'Left' ? 1 : -1; model.updateMatrixWorld(true);
@@ -641,23 +643,57 @@ function titleGunArm(dt) { const want = TGA.on && selecting && TQ.pose !== 'AIM'
     TGA.stat = { head: +Math.min(seg(B.arm.getWorldPosition(new THREE.Vector3()), B.fore.getWorldPosition(new THREE.Vector3())), seg(B.fore.getWorldPosition(new THREE.Vector3()), B.hand.getWorldPosition(new THREE.Vector3()))).toFixed(3), k: +k.toFixed(2) }; } }
 function tgaMuzzleXY() { const g = TGA.gun; if (!g || !g.visible) return muzzleXY(); const v = new THREE.Vector3(-.3, .09, 0).applyMatrix4(g.matrixWorld).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
 // START: the shot at the robot, the blast, then the press
-function robotShot(then) { const c = SBOT.cur, el = SBOT.el; if (!c || TGA.dead) { then(); return; } MSHOT.busy = true;
-  const hx = c[0] + c[2] / 2, hy = c[1] + c[2] * 520 / 479 * .5, [mx, my] = tgaMuzzleXY(), L = Math.hypot(hx - mx, hy - my), ang = Math.atan2(hy - my, hx - mx) * 180 / Math.PI; try { sfxPistol(); } catch (e) {}
-  fxBit('width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,#ffe27a 40%,rgba(255,140,40,.6) 60%,rgba(255,80,20,0) 72%)', `translate(${mx}px,${my}px) scale(.4)`, `translate(${mx}px,${my}px) scale(1.6)`, 90);
-  fxBit(`width:${L}px;height:4px;margin-top:-2px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,240,180,0),#fff 40%,#7ffcff);border-radius:2px`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(.2)`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(1)`, 140, 'linear');
-  setTimeout(() => { TGA.dead = true; const R = c[2] / 100; try { sfxSet('crash', .75, .8, .9); sfxSet('imp_metal', .8, .5, .6); sfxSet('boom', .6, .9, 1); } catch (e) {} if (typeof haptic === 'function') haptic(60);
-    const dA = el.animate([{ opacity: 1, transform: 'scale(1)', filter: 'brightness(1)' }, { opacity: 1, transform: 'scale(1.18)', filter: 'brightness(3)', offset: .25 }, { opacity: 0, transform: 'scale(.4) rotate(40deg)', filter: 'brightness(4)' }], { duration: 260, fill: 'forwards' });
-    fxBit(`width:${140 * R}px;height:${140 * R}px;margin:${-70 * R}px 0 0 ${-70 * R}px;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#ffe27a 32%,#ff6a2a 50%,rgba(255,40,140,.5) 64%,rgba(255,40,140,0) 72%)`, `translate(${hx}px,${hy}px) scale(.2)`, `translate(${hx}px,${hy}px) scale(1.5)`, 340);
-    fxBit(`width:${180 * R}px;height:${180 * R}px;margin:${-90 * R}px 0 0 ${-90 * R}px;border-radius:50%;border:${5 * R}px solid rgba(127,252,255,.9)`, `translate(${hx}px,${hy}px) scale(.1)`, `translate(${hx}px,${hy}px) scale(1.6)`, 420);
-    for (let i = 0; i < 18; i++) { const a = Math.random() * Math.PI * 2, d = (60 + Math.random() * 90) * R, len = 10 + Math.random() * 16, deg = a * 180 / Math.PI;
-      fxBit(`width:${len}px;height:2px;background:linear-gradient(90deg,#fff,#ffd060);border-radius:1px;transform-origin:0 50%`, `translate(${hx}px,${hy}px) rotate(${deg}deg)`, `translate(${hx + Math.cos(a) * d}px,${hy + Math.sin(a) * d}px) rotate(${deg}deg) scaleX(.3)`, 260 + Math.random() * 160); }
-    for (let i = 0; i < 20; i++) { const a = Math.random() * Math.PI * 2, d = (40 + Math.random() * 120) * R, sz = (8 + Math.random() * 16) * R * 1.2, pts = [0, 1, 2, 3].map(() => (Math.random() * 100).toFixed(0) + '% ' + (Math.random() * 100).toFixed(0) + '%').join(',');
-      fxBit(`width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;background:linear-gradient(135deg,#fff 0 12%,${['#ff3ad2', '#36f4ff', '#3b2a55', '#e9e3f5'][i % 4]} 30%);clip-path:polygon(${pts})`, `translate(${hx}px,${hy}px) rotate(0deg)`, `translate(${hx + Math.cos(a) * d}px,${hy + Math.sin(a) * d + 70 * R}px) rotate(${(Math.random() - .5) * 900}deg) scale(.5)`, 520 + Math.random() * 300, 'cubic-bezier(.15,.6,.4,1)'); }
-    for (let i = 0; i < 6; i++) { const sz = (40 + Math.random() * 40) * R, ox = (Math.random() - .5) * 50 * R; fxBit(`width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;background:radial-gradient(circle,rgba(70,60,90,.55),rgba(40,30,60,0) 70%)`, `translate(${hx + ox}px,${hy}px) scale(.5)`, `translate(${hx + ox * 1.6}px,${hy - (30 + Math.random() * 40) * R}px) scale(1.6)`, 900 + Math.random() * 400, 'ease-out'); }
-    document.getElementById('select').animate([{ translate: '0 0' }, { translate: '6px -5px' }, { translate: '-5px 4px' }, { translate: '0 0' }], { duration: 240 });
-    setTimeout(() => { MSHOT.busy = false; then(); }, 380);
-    setTimeout(() => { TGA.dead = false; dA.cancel(); const bA = el.animate([{ opacity: 0, transform: 'translate(60px,-80px) scale(.5)' }, { opacity: 1, transform: 'translate(0,0) scale(1)' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.3,1)' }); bA.onfinish = () => bA.cancel(); /* back to his CSS bob */ }, TGA.back * 1000);
-  }, 110); }
+function robotShot(then) { if (TGA.dead) { then(); return; } MSHOT.busy = true; TGA.act = true; TGA.t0 = performance.now();
+  setTimeout(() => { // the whip is up: the shot
+    const tp = TBOT.ok ? TBOT.eye.clone().project(camera) : null, c = SBOT.cur, hx = tp ? (tp.x + 1) / 2 * innerWidth : c[0] + c[2] / 2, hy = tp ? (1 - tp.y) / 2 * innerHeight : c[1] + c[2] * 520 / 479 * .5;
+    const [mx, my] = tgaMuzzleXY(), L = Math.hypot(hx - mx, hy - my), ang = Math.atan2(hy - my, hx - mx) * 180 / Math.PI; try { sfxPistol(); } catch (e) {}
+    fxBit('width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,#ffe27a 40%,rgba(255,140,40,.6) 60%,rgba(255,80,20,0) 72%)', `translate(${mx}px,${my}px) scale(.4)`, `translate(${mx}px,${my}px) scale(1.6)`, 90);
+    fxBit(`width:${L}px;height:4px;margin-top:-2px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,240,180,0),#fff 40%,#7ffcff);border-radius:2px`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(.2)`, `translate(${mx}px,${my}px) rotate(${ang}deg) scaleX(1)`, 140, 'linear');
+    setTimeout(() => { TGA.dead = true; try { sfxSet('crash', .75, .8, .9); sfxSet('imp_metal', .8, .5, .6); sfxSet('boom', .6, .9, 1); } catch (e) {} if (typeof haptic === 'function') haptic(60);
+      if (TBOT.ok) tbotBlow(); else SBOT.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+      document.getElementById('select').animate([{ translate: '0 0' }, { translate: '6px -5px' }, { translate: '-5px 4px' }, { translate: '0 0' }], { duration: 240 });
+      setTimeout(() => { MSHOT.busy = false; then(); }, 420 * TGA.slow); setTimeout(() => { TGA.act = false; }, 650 * TGA.slow);
+      setTimeout(() => { TGA.dead = false; if (TBOT.ok) tbotBack(); else SBOT.el.getAnimations().forEach(a => a.cancel()); }, TGA.back * 1000 * TGA.slow);
+    }, 90 * TGA.slow);
+  }, (TGA.whip * 1000 + 40) * TGA.slow); }
+// ---- (842, his: "the robot is just a little image -- we need the actual 3D MODEL") THE TITLE ROBOT, 3-D: the in-game FLYER (models/enemies/flyer_01.glb -- the
+// drawing is of him: the pink orb, cyan eyes, the spike, the two claw arms), its 9 Tripo parts on the game's flyer material (glowPatch: the eyes glow), in the
+// title scene where the drawing was (SBOT.cur: its screen spot + size, cast onto a plane TBOT.back m behind her and sized to the drawing's height). Alive: a hover
+// bob, a slow sway toward the camera, the arms swinging a little, a cyan eye light that flickers. Shot: every part flies apart (spin, gravity), a flash, a shock
+// ring, sparks; it flies back in TGA.back s later. The drawing stays as the fallback until the model is in.
+const TBOT = { root: null, ok: false, parts: [], back: .7, h: .6, eye: new THREE.Vector3(), t: 0, light: null, fx: [], blowT: -1, inT: -1, ctr: new THREE.Vector3() };
+function tbotLoad() { if (TBOT.loading) return; TBOT.loading = true; gltfLoader.load(FLYER.file + '?v=' + BUILD, g => { g.scene.updateMatrixWorld(true); const root = new THREE.Group(), body = new THREE.Group(); root.add(body); let mat = null;
+    const bb = new THREE.Box3().setFromObject(g.scene), c = bb.getCenter(new THREE.Vector3()); TBOT.hRaw = bb.max.y - bb.min.y;
+    g.scene.traverse(o => { if (!o.isMesh) return; if (!mat) { mat = o.material.clone(); glowPatch(mat, { kC: 2.2, vC: .45 }); } const geo = o.geometry.clone().applyMatrix4(o.matrixWorld).translate(-c.x, -c.y, -c.z); geo.computeBoundingBox();
+      const pc = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-pc.x, -pc.y, -pc.z); const m = new THREE.Mesh(geo, mat); m.position.copy(pc); body.add(m);
+      TBOT.parts.push({ m, rest: pc.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), arm: /tripo_part_[13568]$/.test(o.name) ? (/[138]$/.test(o.name) ? -1 : 1) : 0 }); });
+    const L = new THREE.PointLight(0x5ff8ff, 0, .9, 2); L.position.set(0, .05, .62); body.add(L); TBOT.light = L; // the eyes' glow on the shell
+    root.visible = false; stage.add(root); TBOT.root = root; TBOT.body = body; TBOT.ok = true; if (SBOT.el) SBOT.el.style.visibility = 'hidden';
+  }, undefined, e => { console.warn('title robot', e); TBOT.loading = false; }); }
+function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { tbotLoad(); return; } const R = TBOT.root, c = SBOT.cur; TBOT.t += dt; if (!c || !model) { R.visible = false; return; }
+  // the drawing's spot: its centre cast onto a plane TBOT.back m behind her; sized to the drawing's height there
+  const x = c[0] + c[2] / 2, y = c[1] + c[2] * 520 / 479 * .5, hpx = c[2] * 520 / 479; _tgRcX.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  selRoot.getWorldPosition(_tgaX); camera.getWorldDirection(_tgbX); _tgPlX.setFromNormalAndCoplanarPoint(_tgbX.clone().negate(), _tgaX.addScaledVector(_tgbX, TBOT.back)); if (!_tgRcX.ray.intersectPlane(_tgPlX, _tgcX)) return;
+  const D = camera.position.distanceTo(_tgcX), H = hpx / innerHeight * 2 * D * Math.tan(camera.fov * Math.PI / 360); TBOT.h = H; R.scale.setScalar(H / TBOT.hRaw * .92);
+  let off = 0; if (TBOT.inT >= 0) { TBOT.inT += dt; const u = Math.min(1, TBOT.inT / .7); off = Math.pow(1 - u, 3); if (u >= 1) TBOT.inT = -1; }
+  R.position.copy(_tgcX).add(new THREE.Vector3(1.4 * off * H * 2, (Math.sin(TBOT.t * 2) * .06 + 1.8 * off) * H, 0)); // his bob (the drawing's CSS bob), + the fly-in
+  R.lookAt(camera.position); R.rotateY(Math.sin(TBOT.t * .55) * .38 - .25); R.rotateX(Math.sin(TBOT.t * .8) * .06 + .08); // a slow sway, mostly facing her camera
+  for (const P of TBOT.parts) if (P.arm && TBOT.blowT < 0) P.m.rotation.z = Math.sin(TBOT.t * 2 + .6) * .12 * P.arm; // the claws swing with the bob
+  if (TBOT.light) TBOT.light.intensity = TBOT.blowT >= 0 ? 0 : (.9 + .3 * Math.sin(TBOT.t * 9) * Math.sin(TBOT.t * 2.3) + (Math.random() < .015 ? -.7 : 0)) * .22; // a flicker
+  R.visible = true; R.updateMatrixWorld(true); TBOT.eye.copy(new THREE.Vector3(0, .05, .2)).applyMatrix4(TBOT.body.matrixWorld);
+  if (TBOT.blowT >= 0) { TBOT.blowT += dt; const g = 9.8 * H; for (const P of TBOT.parts) { P.v.y -= g * dt; P.m.position.addScaledVector(P.v, dt / R.scale.x); P.m.rotation.x += P.w.x * dt; P.m.rotation.y += P.w.y * dt; P.m.rotation.z += P.w.z * dt; const s = Math.max(0, 1 - Math.max(0, TBOT.blowT - .9) / .5); P.m.scale.setScalar(s); } }
+  for (let i = TBOT.fx.length - 1; i >= 0; i--) { const F = TBOT.fx[i]; F.t += dt; const u = F.t / F.T; if (u >= 1) { stage.remove(F.o); TBOT.fx.splice(i, 1); continue; } F.f(F.o, u, dt); } }
+function tbotBlow() { const R = TBOT.root, H = TBOT.h; TBOT.blowT = 0; R.updateMatrixWorld(true); const c = TBOT.eye.clone();
+  for (const P of TBOT.parts) { const w = P.m.getWorldPosition(new THREE.Vector3()), d = w.sub(c); d.y += H * .25; d.normalize(); P.v.copy(d.multiplyScalar(H * (2.2 + Math.random() * 1.8))); P.v.y += H * 1.5; P.w.set((Math.random() - .5) * 14, (Math.random() - .5) * 14, (Math.random() - .5) * 14); }
+  const add = (o, T, f) => { o.position.copy(c); stage.add(o); TBOT.fx.push({ o, t: 0, T, f }); };
+  add(new THREE.Mesh(new THREE.SphereGeometry(H * .3, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, .7), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), .35, (o, u) => { o.scale.setScalar(.3 + u * 1.5); o.material.opacity = .8 * (1 - u) * (1 - u); });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(H * .5, H * .03, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 3, 3.2), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); ring.lookAt(camera.position);
+  add(ring, .45, (o, u) => { o.scale.setScalar(.2 + u * 2.4); o.material.opacity = 1 - u; });
+  for (let i = 0; i < 26; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(H * .025, H * .025, H * .16), new THREE.MeshBasicMaterial({ color: i % 3 ? new THREE.Color(3, 2.2, .6) : new THREE.Color(3, .5, 2.4), toneMapped: false, transparent: true, depthWrite: false }));
+    const v = new THREE.Vector3(Math.random() - .5, Math.random() - .2, Math.random() - .5).normalize().multiplyScalar(H * (3 + Math.random() * 4)); sp.lookAt(c.clone().add(v));
+    add(sp, .5 + Math.random() * .3, (o, u, dt) => { v.y -= 9.8 * H * dt; o.position.addScaledVector(v, dt); o.material.opacity = 1 - u; }); }
+  if (TBOT.light) { const fl = new THREE.PointLight(0xffb070, 0, H * 8, 2); add(fl, .3, (o, u) => { o.intensity = (1 - u) * 30; }); } }
+function tbotBack() { TBOT.blowT = -1; for (const P of TBOT.parts) { P.m.position.copy(P.rest); P.m.rotation.set(0, 0, 0); P.m.scale.setScalar(1); } TBOT.inT = 0; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
 SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
   const pd = STAGEBG.ped; let oval = null; if (pd) { const o = new THREE.Vector3(0, 0, 0); pd.localToWorld(o); oval = sc(o); }
@@ -891,6 +927,7 @@ function titleRender(dt) {
     if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
       dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * dW * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
       for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
+  try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
   try { titleGunArm(dt); } catch (e) { if (!TGA.err) { TGA.err = 1; console.warn('title gun arm', e); } } /* (841) her gun arm, over the pose */
   // POST: the clean grade, for this draw only
   if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
