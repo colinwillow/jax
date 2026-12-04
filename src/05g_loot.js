@@ -688,6 +688,7 @@ function lootTick(dt) {
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
   for (let i = drops.length - 1; i >= 0; i--) { const D = drops[i], m = D.m; D.t += dt;
     const d = m.position.distanceTo(_lootP);
+    if (D.type === 'weapon' && (D.sub === 'pistol' || D.sub === 'uzi') && (D.pairT = (D.pairT || 0) - dt) <= 0) { D.pairT = .25; dbpPairSync(D); } /* (build 8XX) shown as the PAIR it will give her */
     const wg = D.type === 'weapon' && LOAD.mode === 'two'; /* (build 362) a WORLD GUN: no magnet, no expiry -- press-and-hold / slide (loadTick) */
     if (D.t > .45 && d < LOOT.magnet && !wg) D.pull = true;
     if (D.pull) { const k = 10 + 30 * D.t; _lootA.subVectors(_lootP, m.position).normalize(); D.v.lerp(_lootA.multiplyScalar(Math.max(6, 14 - d * 2)), Math.min(1, k * dt * .3)); m.position.addScaledVector(D.v, dt);
@@ -1075,6 +1076,19 @@ function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.spli
 // forward; dual pistols: both arms); it lands on the weapon bone with a cyan snap, becomes the gun in her hand at once (no over-the-shoulder reach), and
 // TWIRLS there (gunTwirl, the shared in-hand spin in 09 -- the same one the swap flourish uses) while the arm eases back down into her hold.
 // ~0.95 s; arms only, so she keeps running / jumping. GCAT.T = the flight, GCAT.twirl = the spin; PICKUP FLOURISH OFF = the instant equip.
+// (build 8XX, his: "if you're holding a pistol, every pistol on the ground will look like TWO pistols to you ... any Uzi on the ground, if you're holding an Uzi,
+// will look like two Uzis, and when you pick it up you flip two guns as if you're dual wielding now") DUAL BY PICKUP, SHOWN: a world pistol / Uzi is drawn as
+// the PAIR whenever picking it up would put that gun in BOTH hands (dbpEquip's own outcome: a pistol unless she is already dual; an Uzi when she has one),
+// two copies of its own model side by side like the old dual pickup; re-checked every .25 s, so it turns back to one gun when that changes. The catch then
+// flies TWO guns, one flipping into each hand (gunCatch).
+function dbpPairWant(g) { if (!DBP.on || LOAD.mode !== 'two') return false; const S = LOAD.slots; return g === 'pistol' ? !S.includes('dual') : g === 'uzi' ? S.includes('uzi') : false; }
+function dbpPairSync(D) { const want = dbpPairWant(D.sub); if (!!D.pair === want) return; const body = D.m.userData.body; if (!body) return;
+  if (!D.single) { if (body.children.length !== 1) return; D.single = body.children[0]; }
+  body.clear(); if (!want) { body.add(D.single); D.pair = false; return; }
+  const m = D.single; m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m), sz = bx.getSize(new THREE.Vector3()), longX = sz.x >= sz.z;
+  const across = longX ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), along = longX ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), up = new THREE.Vector3(0, 1, 0);
+  const w = new THREE.Group(), a = m.clone(true), b = m.clone(true); a.position.addScaledVector(across, -.065).addScaledVector(along, -.015); b.position.addScaledVector(across, .065).addScaledVector(along, .015);
+  a.rotateOnWorldAxis(up, .09); b.rotateOnWorldAxis(up, -.09); w.add(a, b); body.add(w); D.pair = true; }
 const GCAT = { T: .5, twirl: .45, rise: .18, down: .4, h: 1.2, live: null, arm: { up: .34, out: .24, fwd: .2 },
   /* (build 575, his: "when you get the double guns ... both guns go to the RIGHT hand ... make them go up to EACH hand"): a DUAL kind flies TWO guns, one
      into each hand (the right to weapon_root_right, the left GCAT.stagger s later to weapon_root_left), each flipping its own way; one-gun model per kind */
@@ -1084,10 +1098,10 @@ function gunCatch(D) { const o = D.m; o.userData.body.rotation.set(0, 0, 0); if 
   /* the tumble axis: the model's SHORT horizontal axis, so it flips end over end along its length */
   const bx = new THREE.Box3().setFromObject(o.userData.body), sz = bx.getSize(new THREE.Vector3()); const along = sz.x >= sz.z ? 'x' : 'z';
   const ax = along === 'x' ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
-  GCAT.live = { D, o, t: 0, p0: o.position.clone(), q0: o.quaternion.clone(), ax, flips: 2, s0: o.scale.x, dual: D.sub === 'dual', caught: false, tc: 0 };
-  const one = GCAT.dual[D.sub]; if (one) { /* TWO flyers: split the pair, one per hand */
+  GCAT.live = { D, o, t: 0, p0: o.position.clone(), q0: o.quaternion.clone(), ax, flips: 2, s0: o.scale.x, dual: D.sub === 'dual' || !!D.pair, caught: false, tc: 0 };
+  const one = GCAT.dual[D.sub] || (D.pair ? D.sub : null); if (one) { /* (build 8XX) a PAIR (dual by pickup) flies as two guns, one into each hand */ /* TWO flyers: split the pair, one per hand */
     const right = new THREE.Vector3(-Math.cos(player.yaw), 0, Math.sin(player.yaw)), parts = [];
-    for (const [s, dl] of [[1, 0], [-1, GCAT.stagger]]) { let m = null; try { m = worldGunModel(one); } catch (e) {} if (!m) continue; const g = new THREE.Group(); g.add(m);
+    for (const [s, dl] of [[1, 0], [-1, GCAT.stagger]]) { let m = null; try { m = D.single ? D.single.clone(true) : worldGunModel(one); } catch (e) {} if (!m) continue; const g = new THREE.Group(); g.add(m);
       g.position.copy(o.position).addScaledVector(right, .08 * s); g.quaternion.copy(o.quaternion); scene.add(g);
       const b2 = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); parts.push({ o: g, s, dl, p0: g.position.clone(), q0: g.quaternion.clone(), ax: b2.x >= b2.z ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), sock: s > 0 ? pfSock.hand : pfSock.handL, done: false }); }
     if (parts.length === 2) { GCAT.live.parts = parts; scene.remove(o); } else for (const p of parts) scene.remove(p.o); }
