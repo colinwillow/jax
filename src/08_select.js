@@ -143,8 +143,8 @@ function animate(dt, moveLocal, speed01) {
   const shooting = P.aimNow || input.firing || P.fireCd > -.4;
   const nade = weapon() === 'grenade' || nadeQuick(); /* (RB quick grenade from any weapon: the throw clip too) */
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
-  const oneHand = RECS[charId] && pisOneHandOn(RECS[charId].def) && weapon() === 'pistol'; /* (build 645) ROBOTHEAD: the single pistol held like the duals' right gun -- plain clips, the right arm raised by code (09 pisOneHandTick) */
-  const pis = n => weapon() === 'pistol' && !oneHand && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it (DUAL: the plain clips -- arms down, code raises them)
+  const pis1 = weapon() === 'pistol' || weapon() === 'uzi' /* (build 8XX) the UZI is held as the pistol: its clips, its aim */, oneHand = RECS[charId] && pisOneHandOn(RECS[charId].def) && pis1; /* (build 645) ROBOTHEAD: the single pistol held like the duals' right gun -- plain clips, the right arm raised by code (09 pisOneHandTick) */
+  const pis = n => pis1 && !oneHand && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it (DUAL: the plain clips -- arms down, code raises them)
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time

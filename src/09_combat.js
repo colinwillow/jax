@@ -840,7 +840,7 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 function aimDbg() { const P = player, wr = handBone(); let tr = ''; if (0) try { aimChest(); tr = 'ok downK ' + P.downK + ' bend ' + P.downBend + ' spine ' + !!(RECS[charId] && RECS[charId].spine) + ' spine1 ' + !!(RECS[charId] && RECS[charId].spine1); } catch (e) { tr = 'THROW ' + e.message; } return { tr, holdUp: P.holdUp, downT: P.downT, swap: P.swapT < SWAP.half * 2, spine2: !!spine2, wr: wr && wr.name, weapon: weapon(), glb: !!PISTOL.glb, pick: pick.visible, posedRpg: P.posedRpg, isLong: isLong(), posed: P.posed }; } // (742, debug: JAX.aimDbg)
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
-  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && ((weapon() === 'pistol' && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
+  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi') /* (build 8XX) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; P.downBend = 0; return; }
   model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); } /* the gun's barrel (the standard grip's, for pistols) */
   const h = Math.atan2(_a.x, _a.z), hl = Math.hypot(_a.x, _a.z), err = hl < .3 ? 0 : Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw)) * Math.min(1, (hl - .3) / .3); /* (build 520) a barrel near vertical (aiming steeply up / down) has no heading: no twist, rather than a +-180 flip */
@@ -1331,7 +1331,7 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
 const OH = { rate: 9, err: 0, roll: 0 }; const _ohB = new THREE.Vector3(), _ohU = new THREE.Vector3(), _ohW = new THREE.Vector3(), _ohQ = new THREE.Quaternion(), _ohR = new THREE.Quaternion();
 function pisOneHandOn(def) { return !!def && (def.pisOneHand || (!!def.clipsFrom && !(def.stance && def.stance.pose_pistol))); } /* a hero with HIS pistol clip (def.stance) holds it as animated */
 function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || !pisOneHandOn(rec.def) || selecting || !model || !B.RightHand) return;
-  const held = weapon() === 'pistol' && pistol.visible && pisHome === handBone();
+  const held = (weapon() === 'pistol' || weapon() === 'uzi') && pistol.visible && pisHome === handBone();
   if (!held && (P.dualK || 0) < .002) { P.dualK = 0; return; }
   // (build 742, his: in the AIR DOWN-SHOT 'her gun was pointing backwards ... the arm was pointing down and backwards'): the down shot belongs to aimDown -- it bends
   // her over until the CLIP arm's barrel points straight down (measured, every plain-clip hero ~13 deg off the shot); this arm IK ran AFTER that bend and re-aimed
