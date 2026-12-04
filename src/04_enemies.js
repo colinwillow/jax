@@ -665,7 +665,7 @@ function updateRobotBits(dt) {
   for (let i = robotBits.length - 1; i >= 0; i--) { const b = robotBits[i]; b.t += dt; const fl = groundUnder(b.o.position.x, b.o.position.z, b.o.position.y + 1) + .25;
     const sinking = b.mode === 'sink' && b.t > b.die;
     if (!sinking && (b.o.position.y > fl || b.v.y > 0)) { b.v.y -= 24 * dt; b.o.position.addScaledVector(b.v, dt); b.o.rotateX(b.w.x * dt); b.o.rotateY(b.w.y * dt); b.o.rotateZ(b.w.z * dt); }
-    if (!sinking && b.o.position.y < fl && b.v.y < 0) { b.o.position.y = fl; if (b.v.y < -3) { sfxThud(); puff(b.o.position.clone(), new THREE.Vector3(0, .5, 0), .5, .3, 1, facE(0xcfc4b0), facE(0x9a907f), false, .5, 2); } b.v.y *= -.25; b.v.x *= .5; b.v.z *= .5; b.w.multiplyScalar(.4); }
+    if (!sinking && b.o.position.y < fl && b.v.y < 0) { b.o.position.y = fl; if (b.v.y < -3) { sfxDebris(b.o.position); /* (build 834) was sfxThud() per bounce: the rattle */ puff(b.o.position.clone(), new THREE.Vector3(0, .5, 0), .5, .3, 1, facE(0xcfc4b0), facE(0x9a907f), false, .5, 2); } b.v.y *= -.25; b.v.x *= .5; b.v.z *= .5; b.w.multiplyScalar(.4); }
     // (build 122, his: "the parts just sit there and then pop out of existence all at once") each piece goes at its OWN time, its own way:
     // SINK into the ground smoking, FIZZLE away in sparks, or crumble to DUST that the wind carries off
     if (b.die === undefined) { b.die = rand(3, 9) * (b.small ? 1 : 1.3); b.mode = pickOf(Math.random, ['sink', 'sink', 'fizzle', 'dust']); b.s0 = b.o.scale.x; b.f = 0; b.pt = 0; }

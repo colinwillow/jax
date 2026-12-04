@@ -27,6 +27,8 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
+  // (build 834) the RATTLE fix: the power-up chime + the plating tok (tools/sfx_chime.py)
+  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
   // (build 828) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
   ...Object.fromEntries([['pistol', 4], ['uzi', 4], ['auto', 4], ['rifle', 3], ['shotgun', 3], ['rocket', 2], ['seek', 2], ['boom', 3], ['throw', 2]].map(([k, n]) => ['gs_' + k, Array.from({ length: n }, (_, q) => `gs_${k}_${q + 1}`)])),
   mg_s_start: ['mg_s_start'], mg_s_loop: ['mg_s_loop'], mg_s_tail: ['mg_s_tail'],
@@ -83,12 +85,21 @@ function sndGet(n) {
 }
 // play one of a set (never the same one twice running), a little pitch variety; false if none is decoded yet
 const SLAST = {};
-function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE) return null; /* (pistol types, 05g) */
+// THE RATTLE (build 834, his: "that snake rattle... a weird MAGNET RATTLE thing... every single time you start the level, and then pretty often, like when
+// you get a power-up"). MEASURED (a headless boot logging every buffer start): (1) at level start a flyer's bomb shatters the giant robot's plating and
+// every falling plate played the stone-knock set on each bounce, UNTHROTTLED -- ~30 knocks in ~4 s = a clatter of smooth stones; (2) every power-up
+// played 'powerup' = k_powerup, itself 18 clicks ~72 ms apart (a rattle). RATTLE.on (AUDIO > RATTLE SOUNDS: NEW / OLD, jax.rattle): NEW = the power-up
+// is pu_chime (a clean synth chime) and a landing plate is one soft synth 'tok' (sfxDebris: one per RATTLE.gap s, distance falloff). OLD = as before.
+const RATTLE = { on: (() => { try { return localStorage.getItem('jax.rattle') !== '0'; } catch (e) { return true; } })(), gap: .18, far: 35, t: -9 };
+function sfxDebris(p) { if (!RATTLE.on) { sfxThud(); return; } if (!AC) return; const now = AC.currentTime; if (now - RATTLE.t < RATTLE.gap) return;
+  let k = 1; if (p) { const P = player.pos, d = Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z); if (!(d < RATTLE.far)) return; k = 1 - d / RATTLE.far; k *= k; }
+  RATTLE.t = now; sfxSet('deb_tok', .35 * (.25 + .75 * k), .9, 1.1); }
+function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE) return null; if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; /* (build 834) the rattle fix */ /* (pistol types, 05g) */
   if (!AC) return false; const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
   const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
 }
-// (build 832) sfxSure: like sfxSet, but if nothing of the set is decoded yet (the very first tap: the AudioContext was just made), it waits for the
+// (build 834) sfxSure: like sfxSet, but if nothing of the set is decoded yet (the very first tap: the AudioContext was just made), it waits for the
 // decode and plays then (up to 1.5 s) -- the START tap used to be silent because its sound was not decoded on the tap that unlocked audio
 function sfxSure(set, vol, r0, r1) { if (sfxSet(set, vol, r0, r1)) return; const t0 = performance.now(); const iv = setInterval(() => { for (const n of SNDS[set]) sndGet(n);
   if (sfxSet(set, vol, r0, r1) || performance.now() - t0 > 1500) clearInterval(iv); }, 40); }

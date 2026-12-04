@@ -1548,3 +1548,9 @@ setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 
   for (const k in P) { const q = document.createElement('button'); q.textContent = k; d.appendChild(q);
     q.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const on = GSYN.on; GSYN.on = true; try { P[k](); } catch (er) {} GSYN.on = on; }); }
   perfRow('AUDIO', d); }
+
+// RATTLE SOUNDS (perf panel > AUDIO, build 832): NEW = the power-up chime + one soft throttled 'tok' per landing robot plate; OLD = k_powerup + the
+// unthrottled stone knocks (the 'snake rattle'). Each tap previews the power-up sound of the chosen side. (jax.rattle, 06 RATTLE)
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'RATTLE SOUNDS: ' + (RATTLE.on ? 'NEW' : 'OLD'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); RATTLE.on = !RATTLE.on; try { localStorage.setItem('jax.rattle', RATTLE.on ? '1' : '0'); } catch (er) {} lbl(); sfxSet('powerup', .8); });
+  perfRow('AUDIO', b); }

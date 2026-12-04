@@ -59,3 +59,5 @@ Slide surface beds, build 811 (audio/sl_<surface>.mp3: granular loops built by t
 
 SYNTH gun set, build 828 (audio/gs_*.mp3, mg_s_*.mp3): synthesised offline by tools/sfx_synthguns.py (oscillators, FM, filtered noise, sub, bitcrush, echo) --
 original to this project, no samples, no third-party sources.
+
+Rattle fix, build 834 (audio/pu_chime_1..3.mp3, deb_tok_1..3.mp3): synthesised offline by tools/sfx_chime.py -- original to this project, no samples.

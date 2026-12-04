@@ -294,3 +294,6 @@ All synthesised offline (tools/sfx_synthguns.py), levelled to the classic set ea
 gs_uzi (tiny bright square blips), gs_auto (FM 'tchew' + sub), gs_rifle (the big release: FM zap + sub THOOM + noise blast + echo), gs_shotgun (5 detuned zaps + a noise blast + sub),
 gs_rocket (ignition thump + rising saw + whoosh), gs_seek (whoosh + 3 rising lock beeps), gs_boom (sweeping noise blast + sub + bitcrushed crackle + echo), gs_throw (rising chirp + whoosh),
 mg_s_start / _loop / _tail (a 25 shots/s synth brrrt: seamless loop, rising-whine start, falling-whine tail).
+
+## Build 834 — THE RATTLE (measured): robot plating bouncing = unthrottled stone knocks (~30 in 4 s at level start, after a flyer bomb hits the robot) + k_powerup (18 clicks at 72 ms) on every power-up.
+pu_chime_1..3 (a rising 3-4 note FM-bell arpeggio + shimmer, ~0.7 s) replaces 'powerup'; deb_tok_1..3 (a soft low sine drop + felt click) is the plating landing, max one per 0.18 s, silent past 35 m. AUDIO > RATTLE SOUNDS: NEW / OLD.
