@@ -647,6 +647,13 @@ function lootDrop(type, p, sub = null, u = Math.random()) {
 function lootBlast(p, R) { const r2 = (R * 1.7) * (R * 1.7);
   for (const D of drops) { if (D.pull) continue; const m = D.m, dx = m.position.x - p.x, dy = m.position.y - p.y, dz = m.position.z - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue;
     const d = Math.sqrt(d2) || .01, k = (1 - d / (R * 1.7)) * (D.type === 'weapon' ? 5 : 7); D.rest = false; D.v.set(dx / d * k, 3 + k * .8, dz / d * k); D.spin = (D.spin || 4) * 1.5; } }
+/* (build 829, his: "smooth rocks / Mancala / dice / snake rattle" at every level start + power-up) the bounce used to play a pitched-up stone chip on EVERY
+   bounce of EVERY drop. Now a drop's FIRST landing plays one casino chip laid on felt (Kenney Casino chip-lay, CC0, over a soft low thud), quieter
+   with distance, and the world plays at most one every 0.11 s, so a shower of drops reads as a few soft "tocks", never a rattle. */
+const LLSND = { gap: .11, far: 30, vol: .38, t: -9 };
+function lootLandSnd(spd, p) { if (typeof AC === 'undefined' || !AC) return; const now = AC.currentTime; if (now - LLSND.t < LLSND.gap) return;
+  const k = clamp(1 - p.distanceTo(_lootP) / LLSND.far, 0, 1); if (k <= 0) return; LLSND.t = now;
+  sfxPick('loot_land', LLSND.vol * (.35 + .65 * k * k) * clamp(spd / 6, .5, 1), .94, 1.06, .15); }
 function lootFloor(x, y, z) { let f = groundUnder(x, z, y + .2);
   const i = Math.floor(x / CELL), k = Math.floor(z / CELL); for (let j = Math.floor((y + .1) / CELL); j >= Math.max(0, Math.floor(f / CELL)); j--) if (cells.has(key(i, j, k))) { f = Math.max(f, (j + 1) * CELL); break; }
   return f; }
@@ -694,7 +701,7 @@ function lootTick(dt) {
     if (D.pull) { const k = 10 + 30 * D.t; _lootA.subVectors(_lootP, m.position).normalize(); D.v.lerp(_lootA.multiplyScalar(Math.max(6, 14 - d * 2)), Math.min(1, k * dt * .3)); m.position.addScaledVector(D.v, dt);
       if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && D.type === 'weapon') { gunCatch(D); continue; } /* (inventory) a power token is STORED (lootTake -> invAdd), never flown in + applied */ lootTake(D); scene.remove(m); continue; } }
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
-      if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
+      if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { if (D.type !== 'volts' && !D.landed) lootLandSnd(-D.v.y, m.position); D.landed = true; D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
     else { m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
       /* (build 518, his: "guns shouldn't be floating in the air"): a resting drop RE-CHECKS what holds it (~4x a second, staggered): its crate / block /
          deck broken or the building rebuilt under it -> it falls again (and bounces + settles); something built up under it -> it rides up */

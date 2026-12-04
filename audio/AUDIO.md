@@ -294,3 +294,9 @@ All synthesised offline (tools/sfx_synthguns.py), levelled to the classic set ea
 gs_uzi (tiny bright square blips), gs_auto (FM 'tchew' + sub), gs_rifle (the big release: FM zap + sub THOOM + noise blast + echo), gs_shotgun (5 detuned zaps + a noise blast + sub),
 gs_rocket (ignition thump + rising saw + whoosh), gs_seek (whoosh + 3 rising lock beeps), gs_boom (sweeping noise blast + sub + bitcrushed crackle + echo), gs_throw (rising chirp + whoosh),
 mg_s_start / _loop / _tail (a 25 shots/s synth brrrt: seamless loop, rising-whine start, falling-whine tail).
+
+## Loot landing (build 829): `loot_land_1..3`
+His note: "smooth rocks / Mancala / dice / snake rattle" at every level start and whenever a power-up dropped. That was the loot bounce: a stone chip pitched up 1.3-1.6x on EVERY bounce of EVERY drop (`sfxSet('stone')`, 05g), so a level's opening loot rattled. Now a drop's FIRST landing plays one casino chip laid on felt, and its later bounces are silent. It's quieter with distance (silent past 30 m) and plays at most once every 0.11 s across the world (`LLSND`, 05g `lootLandSnd`).
+| file | what | made from |
+|---|---|---|
+| loot_land_1..3 | one chip laid down + a soft low felt thud | Kenney Casino Audio chip-lay-1..3 (CC0, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips; highpassed) + our stone_knock_a/b pitched 0.7x and lowpassed 700 Hz, loudness-normalised |
