@@ -1384,7 +1384,7 @@ function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dt
 /* (build 837, his on 834: "Guns that are supposed to be press-and-release, when you're aiming down in the air, start shooting automatically") the touch
    AIR DOWN-SHOT follows RF too: for a release gun (relOn: rifle / shotgun / rpg / homing, the pistol + dual on PISTOL = RELEASE) the held-down stick only
    AIMS down (the down reticle + the bend over the gun + the jet hover, RF.dsHold); the LIFT fires ONE down-shot (RF.dsPend: held open .35 s for the gun's
-   cooldown, cleared by 10's down-shot branch when it fires, which stamps RF.downRelT = clock for the camera's look-down linger). Sliding off the down zone
+   cooldown, cleared by 10's down-shot branch when it fires, which stamps RF.downRelT = performance.now() ms for the camera's look-down linger). Sliding off the down zone
    or landing while held cancels. Automatics (and the keyboard X / gamepad paths) still spray. */
 function relDown(ds) { const P = player, touch = pads.R.id !== null, dt = P.dtLast || .016;
   if (RF.dsPend > 0) { RF.dsPend -= dt; if (RF.dsPend > 0 && !P.grounded && isGun()) return true; RF.dsPend = 0; }
