@@ -355,12 +355,12 @@ const ribbonMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: fals
       float bead = smoothstep(0., .18, f) * (1. - smoothstep(.45, .7, f));                           // a soft pill every beadLen m, flowing
       float a = edge * (.28 + .72 * bead) * smoothstep(0., .12, vUv.x) * (1. - smoothstep(.9, 1., vUv.x) * .6);
       gl_FragColor = vec4(uC * (1.2 + bead * .8), a); }` });
-const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide,
   uniforms: {}, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: 'varying vec2 vUv; void main(){ float a = (1. - smoothstep(.2, 1., abs(vUv.y))) * smoothstep(0., .15, vUv.x) * .38; gl_FragColor = vec4(.02, .04, .08, a); }' });
 const ribbon = new THREE.Mesh(stripGeo(NG.n), ribbonMat), ribShadow = new THREE.Mesh(stripGeo(NG.n), shadowMat);
 for (const m of [ribbon, ribShadow]) { m.frustumCulled = false; m.visible = false; scene.add(m); } ribbon.renderOrder = 6; ribShadow.renderOrder = 4;
-const reticleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+const reticleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, /* (his: the ground ring z-fought) */ blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
   uniforms: { uT: { value: 0 }, uC: { value: NG.col } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `uniform float uT; uniform vec3 uC; varying vec2 vUv;
@@ -387,7 +387,7 @@ function drawGuide(from, vel, T, dt) {
     _rt.subVectors(q, o).normalize(); _rs.subVectors(_rc, p).cross(_rt).normalize();
     const w = NG.w * (.45 + .9 * Math.sin(Math.PI * Math.min(1, u * 1.15))); // thin at the hand, fullest near the apex
     pr.setXYZ(i * 2, p.x - _rs.x * w, p.y - _rs.y * w, p.z - _rs.z * w); pr.setXYZ(i * 2 + 1, p.x + _rs.x * w, p.y + _rs.y * w, p.z + _rs.z * w);
-    const gy = groundUnder(p.x, p.z, p.y) + .035, sx = -_rt.z, sz = _rt.x, sl = Math.hypot(sx, sz) || 1, sw = .07 + .05 * u;
+    const gy = groundUnder(p.x, p.z, p.y) + .08, sx = -_rt.z, sz = _rt.x, sl = Math.hypot(sx, sz) || 1, sw = .07 + .05 * u;
     ps.setXYZ(i * 2, p.x - sx / sl * sw, gy, p.z - sz / sl * sw); ps.setXYZ(i * 2 + 1, p.x + sx / sl * sw, gy, p.z + sz / sl * sw);
   }
   pr.needsUpdate = ps.needsUpdate = true; ribbonMat.uniforms.uLen.value = len; ribbonMat.uniforms.uT.value += dt; reticleMat.uniforms.uT.value += dt;
@@ -431,7 +431,7 @@ function grenadeAim(dt, aimNow) {
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
     drawGuide(_hand, _tv, .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055, dt);
     ribbon.visible = ribShadow.visible = true;
-    mark.position.set(nadeTarget.x, nadeTarget.y + .04, nadeTarget.z); mark.visible = true;
+    mark.position.set(nadeTarget.x, nadeTarget.y + .1, nadeTarget.z); mark.visible = true;
   } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
   const wasShown = nadeShown; nadeShown = showPad;
   if (throwReq.z) {
