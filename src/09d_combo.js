@@ -12,9 +12,9 @@ const CMBX = { style: 'ARCADE', size: 1, on: true, win: 2, dropMode: 'DROP', th:
   ranks: ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'], at: [0, 40, 100, 180, 280, 400, 550], mul: [1, 1.25, 1.5, 1.75, 2, 2.5, 3],
   cols: ['#b8c4cc', '#8ab8ff', '#5ae0ff', '#6aff9a', '#ffd84a', '#ff9a4a', '#ff4ad2'],
   n: 0, t: 0, s: 0, r: 0, last: null, rep: 0, recent: [], seen: {}, lastHitT: -9, vacc: 0, src: '' };
-try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK', 'style', 'size', 'spot']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
-if (CMBX.spot !== 'CENTER') CMBX.spot = 'TOP GAP'; /* (852) COMBO SPOT: TOP GAP (default) / CENTER */
-const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK, style: CMBX.style, size: CMBX.size, spot: CMBX.spot })); } catch (e) {} };
+try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK', 'style', 'size', 'spot', 'ph']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
+if (CMBX.spot !== 'CENTER') CMBX.spot = 'TOP GAP'; if (!(CMBX.ph >= .08 && CMBX.ph <= .5)) CMBX.ph = .17; /* (854) COMBO HEIGHT (portrait) */ /* (852) COMBO SPOT: TOP GAP (default) / CENTER */
+const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK, style: CMBX.style, size: CMBX.size, spot: CMBX.spot, ph: CMBX.ph })); } catch (e) {} };
 // ---- the HUD
 const cmbEl = document.createElement('div');
 cmbEl.style.cssText = 'position:fixed;right:12px;top:150px;z-index:21;pointer-events:none;display:none;min-width:92px;padding:7px 11px 8px;border-radius:12px;'
@@ -64,6 +64,12 @@ function cmbGap() { const vis = e => e && e.getBoundingClientRect().width > 0 &&
   const bot = Math.max(lr ? lr.bottom : top + 80, rr ? rr.bottom : top + 80);
   return { x: (left + right) / 2, w: Math.max(30, right - left), top, h: Math.max(40, bot - top) }; }
 function cmbGapPlace(el, ow, oh) { const G = cmbGap(); let k = Math.min(.8, G.w / Math.max(1, ow), G.h / Math.max(1, oh)), top = G.top, x = G.x; /* .8: 'shrink a little' even where it would fit */
+  if (innerHeight > innerWidth) { /* (854, his on 853: "portrait combo is a little too high and a little too small ... not BOLD enough") PORTRAIT: full size, centred,
+     its centre at COMBO HEIGHT (default 17 % of the screen), never up into the top HUD row or the zone row */
+    k = Math.min(1, (innerWidth - 20) / Math.max(1, ow)); x = innerWidth / 2; top = Math.round(innerHeight * CMBX.ph - oh * k / 2);
+    top = Math.max(top, Math.round(G.top + G.h + 6)); const zr = document.getElementById('hudtop'), zb = zr && zr.getBoundingClientRect();
+    if (zb && zb.height > 0 && zb.width > 0 && top < zb.bottom && top + oh * k > zb.top) top = Math.round(zb.bottom + 6);
+    el.style.left = Math.round(x - ow / 2 * (1 - k)) + 'px'; el.style.top = top + 'px'; el.style.right = 'auto'; el.style.transform = 'translateX(-50%)'; el.style.transformOrigin = '50% 0'; el.style.scale = k.toFixed(3); return; }
   if (k < .5) { /* too narrow to read (a portrait phone: ~50 px between the bars and the map): just UNDER the gap instead, centred, still clear of both */
     k = Math.min(.7, (innerWidth - 20) / Math.max(1, ow)); top = Math.round(G.top + G.h + 6); x = innerWidth / 2; }
   /* the fit is the 'scale' property about (50%, 0); 'transform: translateX(-50%)' runs inside it, so shift left by (1 - k) half-widths to stay centred */
@@ -135,7 +141,7 @@ function cmbTick(dt) { const show = CMBX.on && CMBX.n > 0 && !selecting;
   const arc = CMBX.style === 'ARCADE', showC = show && !arc, showA = show && arc;
   if ((cmbEl.style.display !== 'none') !== showC) cmbEl.style.display = showC ? '' : 'none';
   if ((arcEl.style.display !== 'none') !== showA) { arcEl.style.display = showA ? '' : 'none'; if (showA) arcDraw(false, false); }
-  if (showA) { arcBar.style.width = (100 * clamp(CMBX.t / CMBX.win, 0, 1)).toFixed(1) + '%'; arcEl.style.opacity = clock - CMBX.lastHitT > .9 ? '.72' : '1';
+  if (showA) { arcBar.style.width = (100 * clamp(CMBX.t / CMBX.win, 0, 1)).toFixed(1) + '%'; arcEl.style.opacity = clock - CMBX.lastHitT > .9 ? (innerHeight > innerWidth ? '.9' : '.72') : '1'; /* (854) portrait stays bold */
     if (CMBX.spot === 'TOP GAP') { cmbGapT -= dt; if (cmbGapT <= 0) { cmbGapT = .25; cmbGapPlace(arcEl, arcEl.offsetWidth, arcEl.offsetHeight); } return; } /* (852) up in the top gap */
     const r = arcEl.getBoundingClientRect(); if (r.height) { cmbPop.style.top = Math.round(r.bottom + 6) + 'px'; cmbPop.style.right = 'auto'; cmbPop.style.left = '50%'; cmbPop.style.transform = 'translateX(-50%)'; cmbPop.style.textAlign = 'center'; } return; }
   if (!show) return; cmbPop.style.left = 'auto'; cmbPop.style.transform = 'none'; cmbPop.style.textAlign = 'right'; cmbPlaceT -= dt; if (cmbPlaceT <= 0) { cmbPlaceT = .5; cmbPlace(); }
@@ -159,6 +165,7 @@ setTimeout(() => { const sec = 'COMBO';
     perfRow(sec, row); };
   btn('COUNTER STYLE', () => CMBX.style === 'ARCADE' ? 'ARCADE' : 'OLD CARD', () => { CMBX.style = CMBX.style === 'ARCADE' ? 'CARD' : 'ARCADE'; if (CMBX.n) cmbDraw(false); });
   num('COUNTER SIZE', () => CMBX.size, v => { CMBX.size = v; if (CMBX.n) cmbDraw(false); }, .6, 1.6, .05, v => v.toFixed(2) + 'x');
+  num('COMBO HEIGHT (portrait)', () => CMBX.ph, v => { CMBX.ph = v; cmbGapT = 0; }, .08, .5, .01, v => Math.round(v * 100) + ' %');
   btn('COMBO SPOT', () => CMBX.spot, () => { CMBX.spot = CMBX.spot === 'TOP GAP' ? 'CENTER' : 'TOP GAP'; cmbSpotApply(); });
   btn('COMBO', () => CMBX.on ? 'ON' : 'OFF', () => { CMBX.on = !CMBX.on; if (!CMBX.on) cmbEnd(true); });
   num('COMBO WINDOW', () => CMBX.win, v => { CMBX.win = v; }, 1, 4, .1, v => v.toFixed(1) + ' s');
