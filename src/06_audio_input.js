@@ -88,6 +88,10 @@ function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE) return null; /* (p
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
   const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
 }
+// (build 832) sfxSure: like sfxSet, but if nothing of the set is decoded yet (the very first tap: the AudioContext was just made), it waits for the
+// decode and plays then (up to 1.5 s) -- the START tap used to be silent because its sound was not decoded on the tap that unlocked audio
+function sfxSure(set, vol, r0, r1) { if (sfxSet(set, vol, r0, r1)) return; const t0 = performance.now(); const iv = setInterval(() => { for (const n of SNDS[set]) sndGet(n);
+  if (sfxSet(set, vol, r0, r1) || performance.now() - t0 > 1500) clearInterval(iv); }, 40); }
 // SWORD IMPACTS (build 326): sfxImpact(material, big) -- 'stone' | 'metal' | 'rubble' | 'robot' | 'flesh' | 'wood'; big = a kill / a finisher / a block
 // that breaks through: the COLLAPSE / WRECK layer goes on top. Pitch + volume wander per hit, never the same file twice running (sfxSet). SWSND.on is the
 // perf panel's A/B (SWORD SOUND NEW / OLD), remembered on the phone (jax.swsnd).

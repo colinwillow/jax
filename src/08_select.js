@@ -42,7 +42,7 @@ loadChar(CHARS[selIdx]).then(() => {
       const ready = () => { cw = I.naturalWidth / 4; ch = I.naturalHeight / 4; const k = Math.min(3, (window.devicePixelRatio || 1) * box.clientWidth / cw); cv.width = Math.round(cw * k); cv.height = Math.round(ch * k); frame(0); };
       if (I.complete && I.naturalWidth) ready(); else I.addEventListener('load', ready, { once: true });
       let fired = false; const fire = e => { if (fired) return; fired = true; if (e) { e.preventDefault(); e.stopPropagation(); }
-        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSet('ui', .6, 1.05, 1.15); } catch (er) {}
+        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSure('cv_big', .75, .98, 1.02); sfxSure('ui', .5, 1.05, 1.15); } catch (er) {} /* (build 832, his: 'when you press start it needs to make a noise -- coins, a cash register, something satisfying') the volts payout cha-ching, waiting for its decode */
         pr.style.animation = 'none'; pr.style.transition = 'opacity .2s'; pr.style.opacity = '0'; cv.className = '';
         if (!cw) { go(); return; } const t0 = performance.now();
         (function step(now) { const f = Math.floor((now - t0) / 1000 * FLIPS.fps); if (f >= 16) { setTimeout(go, 90); return; } frame(f); requestAnimationFrame(step); })(t0); };
