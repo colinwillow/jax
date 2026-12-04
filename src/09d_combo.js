@@ -74,11 +74,39 @@ function cmbDraw(hit) { if (CMBX.style === 'ARCADE') { arcDraw(hit, CMBX.upNow);
   if (hit) cmbN.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 120 }); }
 function cmbEnd(dropped) { const n = CMBX.n, r = CMBX.r;
   if (!dropped && n >= 3) { const bonus = Math.round(n * (r + 1) * CMBX.pay * CMBX.mulK); if (bonus > 0 && typeof POWER !== 'undefined') { POWER.n += bonus; if (typeof powDraw === 'function') powDraw(true); }
-    cmbTally(`${n} HITS · ${CMBX.ranks[r]} · +${bonus} POWER`, CMBX.cols[r]); sfxSet('vt', .45, 1 + r * .05, 1.02 + r * .05); }
-  else if (dropped && n >= 3) cmbTally(`${n} HITS · DROPPED`, '#ff6a6a');
+    cmbTally(`${n} HITS · ${CMBX.ranks[r]} · +${bonus} POWER`, CMBX.cols[r], { n, rank: CMBX.ranks[r], col: CMBX.cols[r], bonus }); sfxSet('vt', .45, 1 + r * .05, 1.02 + r * .05); }
+  else if (dropped && n >= 3) cmbTally(`${n} HITS · DROPPED`, '#ff6a6a', { n, dropped: true });
   CMBX.n = 0; CMBX.t = 0; CMBX.s = 0; CMBX.r = 0; CMBX.last = null; CMBX.rep = 0; CMBX.recent.length = 0; }
-function cmbTally(txt, col) { cmbPop.textContent = txt; cmbPop.style.color = col; cmbPop.style.display = '';
-  cmbPop.animate([{ opacity: 0, translate: '0 6px', scale: '.9' }, { opacity: 1, translate: '0 0', scale: '1.06', offset: .15 }, { opacity: 1, scale: '1', offset: .75 }, { opacity: 0, translate: '0 -8px' }], { duration: 1900, easing: 'ease-out' }).onfinish = () => { cmbPop.style.display = 'none'; }; }
+// (844, his: "the hits are nice and colorful, and then the listing of the combo is like 'glass'") THE TALLY in the ARCADE family: drawn ONCE per tally into a
+// canvas (no CSS filter / shadow; the glow is the canvas's own, baked): '<n> HITS' in the counter's cyan -> pink heavy italic with its navy outline + pink glow,
+// the RANK letter big in its rank colour, then '+<bonus> POWER' popping in under it; a dropped combo = 'DROPPED' in red. Slam-in like the counter, then up + out.
+// The OLD CARD counter style keeps its glass pill (that one matches the glass card).
+const TLY = { el: null, c1: null, c2: null, bg: cmbPop.style.background, pad: cmbPop.style.padding, bd: cmbPop.style.border };
+function tlyWord(x, t, X, Y, sz, top, bot, glow, it = true) { x.font = `${it ? 'italic ' : ''}900 ${sz}px system-ui, -apple-system, 'Segoe UI', sans-serif`; x.lineJoin = 'round'; x.miterLimit = 2;
+  x.shadowColor = glow; x.shadowBlur = sz * .45; x.strokeStyle = '#150a2e'; x.lineWidth = sz * .2; x.strokeText(t, X, Y); x.shadowBlur = 0; x.shadowColor = 'transparent';
+  const g = x.createLinearGradient(0, Y - sz * .8, 0, Y + sz * .05); g.addColorStop(0, top); g.addColorStop(1, bot); x.fillStyle = g; x.fillText(t, X, Y); return x.measureText(t).width; }
+function tlyCanvas(c, items, h) { /* items: [text, size, top, bottom, glow, gap] on one baseline */ const d = Math.min(2, devicePixelRatio || 1), x = c.getContext('2d'); let w = 0;
+  for (const it of items) { x.font = `italic 900 ${it[1]}px system-ui, -apple-system, 'Segoe UI', sans-serif`; w += x.measureText(it[0]).width + (it[5] || 0); }
+  const pad = h * .5; c.width = Math.ceil((w + pad * 2) * d); c.height = Math.ceil(h * 1.7 * d); c.style.width = (w + pad * 2) + 'px'; c.style.height = (h * 1.7) + 'px';
+  x.setTransform(d, 0, 0, d, 0, 0); x.textBaseline = 'alphabetic'; let X = pad; const Y = h * 1.22;
+  for (const it of items) { X += it[5] || 0; X += tlyWord(x, it[0], X, Y, it[1], it[2], it[3], it[4]); } }
+function cmbTally(txt, col, info) { const arc = CMBX.style === 'ARCADE' && info;
+  if (!arc) { /* OLD CARD: the glass pill */ cmbPop.textContent = txt; cmbPop.style.color = col; cmbPop.style.display = ''; cmbPop.style.background = TLY.bg; cmbPop.style.padding = TLY.pad; cmbPop.style.border = TLY.bd;
+    cmbPop.animate([{ opacity: 0, translate: '0 6px', scale: '.9' }, { opacity: 1, translate: '0 0', scale: '1.06', offset: .15 }, { opacity: 1, scale: '1', offset: .75 }, { opacity: 0, translate: '0 -8px' }], { duration: 1900, easing: 'ease-out' }).onfinish = () => { cmbPop.style.display = 'none'; }; return; }
+  if (!TLY.el) { TLY.el = document.createElement('div'); TLY.el.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:0';
+    TLY.c1 = document.createElement('canvas'); TLY.c2 = document.createElement('canvas'); for (const c of [TLY.c1, TLY.c2]) { c.style.display = 'block'; c.style.marginTop = '-6px'; } TLY.el.append(TLY.c1, TLY.c2); }
+  const K = CMBX.size || 1, CY = '#86f6ff', PK = '#ff4ad2', GL = 'rgba(255,60,200,.75)';
+  tlyCanvas(TLY.c1, info.dropped
+    ? [[String(info.n), 34 * K, CY, PK, GL], [' HITS', 20 * K, CY, PK, GL]]
+    : [[String(info.n), 34 * K, CY, PK, GL], [' HITS', 20 * K, CY, PK, GL], [info.rank, 44 * K, '#ffffff', info.col, info.col, 10 * K]], 34 * K);
+  tlyCanvas(TLY.c2, info.dropped ? [['DROPPED', 24 * K, '#ffd0d0', '#ff2a48', 'rgba(255,40,72,.8)']] : [['+' + info.bonus, 26 * K, '#ffffff', info.col, info.col], [' POWER', 18 * K, '#ffffff', info.col, info.col]], 26 * K);
+  cmbPop.textContent = ''; cmbPop.appendChild(TLY.el); cmbPop.style.background = 'none'; cmbPop.style.padding = '0'; cmbPop.style.border = '0'; cmbPop.style.color = col; cmbPop.style.display = '';
+  for (const a of cmbPop.getAnimations()) a.cancel(); for (const c of [TLY.c1, TLY.c2]) for (const a of c.getAnimations()) a.cancel();
+  /* the counter's slam: big -> small -> shake; the POWER line pops in after it; then up + out */
+  TLY.c1.animate([{ scale: '1.6', opacity: 0 }, { scale: '.94', opacity: 1, offset: .5 }, { scale: '1' }], { duration: 240, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+  TLY.c1.animate([{ translate: '0 0' }, { translate: '-6px 0', offset: .2 }, { translate: '5px 0', offset: .4 }, { translate: '-3px 0', offset: .6 }, { translate: '0 0' }], { duration: 300, delay: 220 });
+  TLY.c2.animate([{ scale: '.2', opacity: 0 }, { scale: '1.3', opacity: 1, offset: .55 }, { scale: '1', opacity: 1 }], { duration: 300, delay: 320, easing: 'cubic-bezier(.2,1.5,.4,1)', fill: 'backwards' });
+  cmbPop.animate([{ opacity: 1, translate: '0 0' }, { opacity: 1, translate: '0 0', offset: .8 }, { opacity: 0, translate: '0 -14px' }], { duration: 2200, easing: 'ease-in' }).onfinish = () => { cmbPop.style.display = 'none'; }; }
 function comboHurt() { if (!CMBX.on || CMBX.n === 0) return; if (CMBX.dropMode === 'HALF') { CMBX.n = Math.ceil(CMBX.n / 2); CMBX.s *= .5; CMBX.r = cmbRankOf(CMBX.s); cmbDraw(false); } else cmbEnd(true); }
 // VOLTS picked up during a chain (05g): x the rank, whole volts paid as they add up
 function cmbVolts() { CMBX.vacc += cmbMul(); const w = Math.floor(CMBX.vacc + 1e-6); CMBX.vacc -= w; return w; }
