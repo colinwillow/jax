@@ -21,8 +21,9 @@ const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=u
   mp4: 'video/mp4', webm: 'video/webm', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', exr: 'application/octet-stream' };
 const GZ = /\.(html|js|mjs|css|json|webmanifest|txt|svg|gltf|glb|bin|wasm|hdr)$/i;
 const FRESH = /\.(html|js|mjs|css|json|webmanifest)$/i;     // the page + code revalidate every load; assets are cache-busted by ?v= in their URLs
-// NOT shipped: docs, tools, screenshots, reference art, dot / underscore paths
-const SKIP = p => /\.md$/i.test(p) || /^(tools|server|shots|images\/reference)\//.test(p) || p.split('/').some(s => s.startsWith('.') || s.startsWith('_'));
+// NOT shipped: docs, tools, screenshots, reference art, the iOS app shell (ios-app/, see docs/IOS_APP.md), dot / underscore paths
+// (tools/app_stage.mjs mirrors this SKIP for the app's bundled copy: keep the two in step)
+const SKIP = p => /\.md$/i.test(p) || /^(tools|server|shots|images\/reference|ios-app)\//.test(p) || p.split('/').some(s => s.startsWith('.') || s.startsWith('_'));
 const curlJ = cmd => { try { return JSON.parse(sh(cmd)); } catch (e) { return null; } };
 const put = (key, file, headers) => new Promise((res, rej) => {
   const h = Object.entries(headers).map(([k, v]) => `-H '${k}: ${v}'`).join(' ');

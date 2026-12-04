@@ -1,0 +1,20 @@
+{
+  "name": "cyanide-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "CYANIDE as an iOS app: a Capacitor shell that BUNDLES the web game (see docs/IOS_APP.md)",
+  "scripts": {
+    "stage": "node ../tools/app_stage.mjs",
+    "sync": "npm run stage && npx cap sync ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "appId": "com.cyanidegame.game",
+  "appName": "CYANIDE",
+  "webDir": "www",
+  "backgroundColor": "#14081f",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "backgroundColor": "#14081f",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#14081f",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    },
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK"
+    }
+  }
+}
