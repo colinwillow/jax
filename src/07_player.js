@@ -544,24 +544,35 @@ function clothBuild(sc) {
     const wp = new Map(); for (const i of need) { sk.getVertexPosition(i, v); wp.set(i, v.clone().applyMatrix4(sk.matrixWorld)); }
     for (let t = 0; t < idx.length; t += 3) { if (!(on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]])) continue; for (let j = 0; j < 3; j++) { const a0 = idx[t + j], b0 = idx[t + (j + 1) % 3]; edges.push(a0, b0, wp.get(a0).distanceTo(wp.get(b0))); } } }
   return { hips, chains, caps, mesh: sk, edges, R: [], cloth: 1 }; }
+// (build 840, his: "I rigged her front cloth and her back cloth to be dynamic ... I don't see her cloth moving at all, neither the front nor the back, or on the
+// home screen"). Measured: the chains WERE found (2, 13 bones), simulated every frame (title + game) and written to the skinned bones -- but the sim's offset
+// was capped at WRIB.maxOffCloth = 3.5 cm at the hem (~5 deg on her ~35 cm panels: it rode the hips like a board), and it ran off the RIBBONS switch (STIFF / OFF
+// froze it). Now its own: CLOTH.mode LIVE / OFF (jax.cloth), CLOTH.swing 0-2 (jax.clothswing); a softer spring to the rest shape (stiffer at the root), the
+// hem's offset capped at CLOTH.cap of the chain's length, gravity + inertia in world space (she runs: it trails; jumps: it lags, floats on the fall); his thigh
+// colliders + the shins keep it out of her legs. CLOTH.stat: chains / bones / the swing (deg, sim vs rest, max over the last readout) -- perf LOOK
+const CLOTH = { mode: (() => { try { return localStorage.getItem('jax.cloth') === 'OFF' ? 'OFF' : 'LIVE'; } catch (e) { return 'LIVE'; } })(), swing: (() => { try { const v = parseFloat(localStorage.getItem('jax.clothswing')); return v >= 0 && v <= 2 ? v : 1; } catch (e) { return 1; } })(),
+  k: 4.5, damp: 2.2, grav: 9.8, gk: .22, cap: .6, maxAng: 55, iters: 6, wind: .3, peak: 0 }; // maxAng: no segment more than this off its rest direction
 const _clA = new THREE.Vector3(), _clB = new THREE.Vector3(), _clQ = new THREE.Quaternion(), _clP = new THREE.Quaternion();
 function clothTick(rec, dt) { const C = rec && rec.cloth; if (!C || !rec.scene.parent) return; dt = Math.min(.05, Math.max(1e-4, dt)); const sc = rec.scene, ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
   for (const ch of C.chains) ch.bones.forEach((b, k) => { b.quaternion.copy(ch.restQ[k]); b.position.copy(ch.restP[k]); }); C.hips.updateMatrixWorld(true);
-  if (WRIB.mode !== 'LIVE' || WRIB.swing <= 0) { for (const ch of C.chains) ch.p = null; return; }   // STIFF / OFF: his modelled pose, riding the hips
+  if (CLOTH.mode !== 'LIVE' || CLOTH.swing <= 0) { for (const ch of C.chains) { ch.p = null; ch.dev = 0; } return; }   // OFF: his modelled pose, riding the hips
   const caps = C.caps.map(c => ({ c, a: c.bone.localToWorld(c.a.clone()), b: c.bone.localToWorld(c.b.clone()), rs: c.bone.getWorldScale(new THREE.Vector3()).x }));
-  const sw = WRIB.swing, damp = Math.exp(-WRIB.damp * dt), pull = 1 - Math.exp(-dt * WRIB.k / Math.max(.25, sw)), g = WRIB.grav * dt * dt * ws * .3 * sw, t = performance.now() / 1000;
+  const sw = CLOTH.swing, damp = Math.exp(-CLOTH.damp * dt), g = CLOTH.grav * dt * dt * ws * CLOTH.gk * sw, t = performance.now() / 1000;
   for (const ch of C.chains) { const N = ch.bones.length, T = ch.bones.map(b => b.getWorldPosition(new THREE.Vector3())), L = T.slice(1).map((p, k) => p.distanceTo(T[k]));
     if (!ch.p || ch.p[0].distanceTo(T[0]) > 1.5 * ws) { ch.p = T.map(p => p.clone()); ch.o = T.map(p => p.clone()); }
-    ch.p[0].copy(T[0]); ch.o[0].copy(T[0]); const wind = WRIB.wind * sw * ws * dt * dt;
-    for (let k = 1; k < N; k++) { const p = ch.p[k], o = ch.o[k]; _clA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_clA); p.y -= g; p.lerp(T[k], pull);
+    ch.p[0].copy(T[0]); ch.o[0].copy(T[0]); const wind = CLOTH.wind * sw * ws * dt * dt, LL = L.reduce((x, y) => x + y, 0);
+    for (let k = 1; k < N; k++) { const p = ch.p[k], o = ch.o[k]; _clA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_clA); p.y -= g; p.lerp(T[k], 1 - Math.exp(-dt * CLOTH.k * (1.7 - k / (N - 1)) / Math.max(.25, sw)));
       p.x += wind * Math.sin(t * 1.7 + k); p.z += wind * .6 * Math.sin(t * 1.3 + k * .7);
-      const mx = WRIB.maxOffCloth * sw * ws * k / (N - 1); _clA.subVectors(p, T[k]); if (_clA.length() > mx) p.copy(T[k]).addScaledVector(_clA.normalize(), mx); }
-    for (let it = 0; it < WRIB.iters; it++) {
+      const mx = CLOTH.cap * Math.min(1, sw) * LL * k / (N - 1); _clA.subVectors(p, T[k]); if (_clA.length() > mx) p.copy(T[k]).addScaledVector(_clA.normalize(), mx); }
+    for (let it = 0; it < CLOTH.iters; it++) {
       for (let k = 0; k < N - 1; k++) { const a = ch.p[k], b = ch.p[k + 1]; _clA.subVectors(b, a); const d = _clA.length() || 1e-6, f = (d - L[k]) / d; if (k === 0) b.addScaledVector(_clA, -f); else { a.addScaledVector(_clA, f * .5); b.addScaledVector(_clA, -f * .5); } }
       for (let k = 1; k < N; k++) for (const Cp of caps) { const ab = _clB.subVectors(Cp.b, Cp.a), p = ch.p[k];
         if (Cp.c.rLocal == null) { let r = .2 / Cp.rs; for (const q of T.slice(1)) { const u = Math.max(0, Math.min(1, q.clone().sub(Cp.a).dot(ab) / ab.lengthSq())); r = Math.min(r, q.distanceTo(Cp.a.clone().addScaledVector(ab, u)) / Cp.rs); } Cp.c.rLocal = r * .85; }
         const u = Math.max(0, Math.min(1, p.clone().sub(Cp.a).dot(ab) / Math.max(1e-9, ab.lengthSq()))), cp = Cp.a.clone().addScaledVector(ab, u), d = p.distanceTo(cp), R = Cp.c.rLocal * Cp.rs;
         if (d < R && d > 1e-6) p.lerp(cp, 1 - R / d); } }
+    { const amax = CLOTH.maxAng * Math.PI / 180; for (let k = 1; k < N; k++) { _clA.subVectors(T[k], T[k - 1]).normalize(); _clB.subVectors(ch.p[k], ch.p[k - 1]).normalize(); const an = Math.acos(Math.min(1, _clA.dot(_clB)));
+      if (an > amax) { _clQ.setFromUnitVectors(_clA, _clB); _clP.identity().slerp(_clQ, amax / an); _clB.copy(_clA).applyQuaternion(_clP); ch.p[k].copy(ch.p[k - 1]).addScaledVector(_clB, L[k - 1]); } } } // the angle cap, root down
+    { let m = 0; for (let k = 0; k < N - 1; k++) { _clA.subVectors(T[k + 1], T[k]).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); m = Math.max(m, Math.acos(Math.min(1, _clA.dot(_clB)))); } ch.dev = m * 57.3; C.maxDeg = Math.max(C.maxDeg || 0, ch.dev); CLOTH.peak = Math.max(CLOTH.peak, ch.dev); } // the swing: sim vs rest, deg (perf readout)
     // the bones onto the sim, top-down
     for (let k = 0; k < N - 1; k++) { const b = ch.bones[k], c = ch.bones[k + 1]; b.updateMatrixWorld(true); const a0 = b.getWorldPosition(new THREE.Vector3()), c0 = c.getWorldPosition(new THREE.Vector3());
       _clA.subVectors(c0, a0).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); _clQ.setFromUnitVectors(_clA, _clB);
