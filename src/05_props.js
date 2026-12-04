@@ -264,7 +264,7 @@ function fireRocket(from, dir, launch = 1, extra = false) { if (!extra) lootShot
   // back-blast + muzzle
   for (let i = 0; i < 6; i++) puff(from.clone().addScaledVector(dir, -1.2), dir.clone().multiplyScalar(-rand(3, 7)).add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), rand(.5, .9), .3, 1.1, facH(0xbdb6aa), facH(0x777068), false, .6, 2.5, .8);
   puff(from, dir.clone().multiplyScalar(2), .12, .35, .6, facH(0xffe9a0), facH(0xff7020), true);
-  if (!gsyn('gs_rocket', .75, .94, 1.06)) sfxLaunch(); /* (build 827) GUN SOUNDS: SYNTH */
+  if (!gsyn('gs_rocket', .75, .94, 1.06)) sfxLaunch(); /* (build 828) GUN SOUNDS: SYNTH */
 }
 function solidAt(p) {
   if (GF.local) { GF.local = false; const r = solidAt(gfW(p, new THREE.Vector3())); GF.local = true; return r || p.y <= 0; } // (build 238) a point in a gravity frame: asked in the world

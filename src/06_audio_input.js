@@ -27,7 +27,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   imp_wood: ['imp_wood_hit_01', 'imp_wood_hit_02', 'imp_wood_hit_03'], imp_glass: ['imp_glass_hit_01', 'imp_glass_hit_02'],
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
-  // (build 827) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
+  // (build 828) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
   ...Object.fromEntries([['pistol', 4], ['uzi', 4], ['auto', 4], ['rifle', 3], ['shotgun', 3], ['rocket', 2], ['seek', 2], ['boom', 3], ['throw', 2]].map(([k, n]) => ['gs_' + k, Array.from({ length: n }, (_, q) => `gs_${k}_${q + 1}`)])),
   mg_s_start: ['mg_s_start'], mg_s_loop: ['mg_s_loop'], mg_s_tail: ['mg_s_tail'],
   // (build 811) SLIDE SURFACE beds (sfxSlideTick -> slsTick)
@@ -322,7 +322,7 @@ function sfxGun(type = 'classic', ev = 'fire', o = {}) { if (!AC) return null; t
   if (t - (GUNSND.last[key] || -9) < GUNSND.gap) return null; GUNSND.last[key] = t;
   if (ev === 'fire' && type === 'rail' && GUNSND.chg) GUNSND.chg.stop(.02);
   gunPlay(set, (GUNSND.lvl[sub] || .5) * att, rand(.95, 1.05), key); return null; }
-// GUN SOUNDS: CLASSIC / SYNTH (build 827, his: "flip a switch and make all of the gun noises sound kind of like Geometry Wars weapons... cool sci-fi
+// GUN SOUNDS: CLASSIC / SYNTH (build 828, his: "flip a switch and make all of the gun noises sound kind of like Geometry Wars weapons... cool sci-fi
 // SYNTHWAVE CYBER weapons"). GSYN.on (AUDIO > GUN SOUNDS, jax.gunsyn; default SYNTH) swaps every gun's shot for the gs_* set synthesised OFFLINE by
 // tools/sfx_synthguns.py (no runtime synthesis): pistol / dual (the pistol set, lighter + higher) / uzi / auto rifle / rifle (the big release 'pew-THOOM') /
 // shotgun (a chunky burst) / the MG (its own synth start / loop / tail, sfxMG kind 's') / rocket launch / the seekers (whoosh + lock beeps) / the
@@ -347,7 +347,7 @@ function gsynFire(GN, v = 1) { if (!GSYN.on || typeof GUNS === 'undefined' || !G
 const MGSND = { pad: .1, dog: .35, vol: .8, v: null,
   pick: (() => { try { return localStorage.getItem('jax.mgsnd') || 'a'; } catch (e) { return 'a'; } })(), /* (build 775, his: MINIGUN is the one) the default when no preview pick is saved */
   K: { a: { name: 'MINIGUN', lead: .51, len: 1.4 }, b: { name: 'LMG', lead: .3, len: 1.6 }, c: { name: 'PLASMA CHAINGUN', lead: .255, len: 1.615 },
-       d: { name: 'CHAIN-GUN', lead: .825, len: 1.575 }, e: { name: 'DEEP BRRRT', lead: .0501, len: 1.4028 }, f: { name: 'HEAVY ROTARY', lead: .399, len: 1.386 }, s: { name: 'SYNTH', lead: .47, len: 1.4 } }, /* (build 827) s = the SYNTH gun set's MG */
+       d: { name: 'CHAIN-GUN', lead: .825, len: 1.575 }, e: { name: 'DEEP BRRRT', lead: .0501, len: 1.4028 }, f: { name: 'HEAVY ROTARY', lead: .399, len: 1.386 }, s: { name: 'SYNTH', lead: .47, len: 1.4 } }, /* (build 828) s = the SYNTH gun set's MG */
   alias: { minigun: 'a', lmg: 'b', plasma: 'c', chain: 'd', chaingun: 'd', deep: 'e', brrrt: 'e', rotary: 'f' } };
 function mgKind(k) { k = String(k || MGSND.pick).toLowerCase(); k = MGSND.alias[k] || k; return MGSND.K[k] ? k : 'f'; }
 function mgBuf(k, part) { const L = SNDS['mg_' + k + '_' + part]; return L ? sndGet(L[0]) : null; }

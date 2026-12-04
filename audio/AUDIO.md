@@ -289,7 +289,7 @@ Surface re-read every 0.2 s (puddles included), 0.15 s crossfade on a change; le
 ## Build 812 — enemy steps by surface (05 enemyStep / enemyStride; AUDIO > ENEMY STEPS + volume)
 No new files: enemies use her surface sets (+ the k_ground thump under the big ones), pitched down by body size (golem 1.0, mech 1.35, spider 0.6, robot 2.6).
 
-## Build 827 — GUN SOUNDS: SYNTH (06 GSYN / gsynFire; AUDIO > GUN SOUNDS + SYNTH PREVIEW)
+## Build 828 — GUN SOUNDS: SYNTH (06 GSYN / gsynFire; AUDIO > GUN SOUNDS + SYNTH PREVIEW)
 All synthesised offline (tools/sfx_synthguns.py), levelled to the classic set each replaces (+ a GSYN.g trim): gs_pistol (saw/square 'pew' + sub + echo; dual = it lighter + higher),
 gs_uzi (tiny bright square blips), gs_auto (FM 'tchew' + sub), gs_rifle (the big release: FM zap + sub THOOM + noise blast + echo), gs_shotgun (5 detuned zaps + a noise blast + sub),
 gs_rocket (ignition thump + rising saw + whoosh), gs_seek (whoosh + 3 rising lock beeps), gs_boom (sweeping noise blast + sub + bitcrushed crackle + echo), gs_throw (rising chirp + whoosh),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# tools/sfx_synthguns.py OUT_DIR -- the SYNTH gun set (build 827, his: "flip a switch and make all of the gun noises sound kind of like Geometry Wars
+# tools/sfx_synthguns.py OUT_DIR -- the SYNTH gun set (build 828, his: "flip a switch and make all of the gun noises sound kind of like Geometry Wars
 # weapons... cool sci-fi SYNTHWAVE CYBER weapons"). Every sound is SYNTHESISED OFFLINE here (numpy: oscillators, FM, filtered noise, a sub, a little
 # bitcrush + a short echo) and rendered to mp3 -- no runtime synthesis. Arcade-shooter grammar: a bright pitch-dropping 'pew' core, a noise transient
 # for the click, a sub 'thoom' for weight on the big guns. Each file is levelled to the loudness (RMS of its loud part) of the CLASSIC set it stands
