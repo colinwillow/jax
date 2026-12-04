@@ -740,6 +740,7 @@ function readInput() {
     if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
     input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
   }
+  input.downShot = relDown(input.downShot); /* (build 835) release guns: hold aims down, the lift fires one (09 relDown) */
   input.firing = relFire(input.firing); /* (build 820) HOLD TO AIM, RELEASE TO FIRE on the touch right pad (09 RF) */
   if (keys.KeyX && !player.grounded && isGun()) input.downShot = true;
   if (keys.KeyJ) input.turn = -1; if (keys.KeyL) input.turn = 1;

@@ -1076,7 +1076,7 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp || RF.hold)) XH.last = now;
     airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
-  const ds = (gun && !P.grounded && (input.downShot || P.downT > 0)) || an; /* (build 673) the DOWN-SHOT crosshair */
+  const ds = (gun && !P.grounded && (input.downShot || P.downT > 0 || RF.dsHold)) || an; /* (build 673) the DOWN-SHOT crosshair */
   const want = ds ? 1 : !gun ? 0 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
   if (ds) { xsDraw(dt, 0); const v = (an ? AIRNADE.land.clone() : xhDown(P)).project(camera); /* (build 673, his: "when you're shooting down, the crosshair should come out so you know where you're targeting") */
@@ -1359,7 +1359,7 @@ window.OH = OH; // (debug)
 // one from each gun): a punchy report, a camera kick, a short hit-stop on a hit. Its quality is the hold: a quick tap = more spread, 85% damage; fully
 // closed = a PERFECT shot (+35% damage, a ping + the reticle flash). Sliding the thumb back down while still touching = cancel, no shot. Automatics
 // (uzi, auto rifle, MG) spray as before. Perf PLAYER & MOVES: SEMI FIRE, PISTOL, RETICLE TIGHTEN TIME, AIM ZOOM.
-const RF = { mode: 'STRICT', fireOn: true, fireHold: .35, hdeg: 3, hdegs: [0, 1.5, 3, 4.5, 6], nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
+const RF = { mode: 'STRICT', fireOn: true, fireHold: .35, hdeg: 3, hdegs: [0, 1.5, 3, 4.5, 6], nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, dsHold: false, dsPend: 0, downRelT: -9, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
 try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.nudge = false; if (g('jax.aimease') === 'EASY') RF.mode = 'EASY'; if (g('jax.rffire') === '0') RF.fireOn = false; { const h = parseFloat(g('jax.rfhdeg')); if (RF.hdegs.includes(h)) RF.hdeg = h; } if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
   const t = parseFloat(g('jax.rftight')); if (RF.tights.includes(t)) RF.tight = t; const z = parseFloat(g('jax.rfzoom')); if (RF.zooms.includes(z)) RF.zoom = z; } catch (e) {}
 const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
@@ -1381,6 +1381,17 @@ function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dt
   if (RF.hold) { RF.hold = false; const lifted = !touch;                     /* the thumb came off: fire; slid FAR down while touching: cancel */
     if (lifted) { RF.relVolley = true; RF.lockC = RF.holdC || (XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null); RF.lockFree = RF.lockC ? 0 : RF.free.y; RF.holdC = null; /* (build 821) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; return true; }
     RF.t = 0; RF.q = 0; RF.holdC = null; sfxSet('ui', .3, .7, .75); } return held; }
+/* (build 835, his on 834: "Guns that are supposed to be press-and-release, when you're aiming down in the air, start shooting automatically") the touch
+   AIR DOWN-SHOT follows RF too: for a release gun (relOn: rifle / shotgun / rpg / homing, the pistol + dual on PISTOL = RELEASE) the held-down stick only
+   AIMS down (the down reticle + the bend over the gun + the jet hover, RF.dsHold); the LIFT fires ONE down-shot (RF.dsPend: held open .35 s for the gun's
+   cooldown, cleared by 10's down-shot branch when it fires, which stamps RF.downRelT = clock for the camera's look-down linger). Sliding off the down zone
+   or landing while held cancels. Automatics (and the keyboard X / gamepad paths) still spray. */
+function relDown(ds) { const P = player, touch = pads.R.id !== null, dt = P.dtLast || .016;
+  if (RF.dsPend > 0) { RF.dsPend -= dt; if (RF.dsPend > 0 && !P.grounded && isGun()) return true; RF.dsPend = 0; }
+  if (!relOn()) { RF.dsHold = false; return ds; }
+  if (ds && touch) { if (!RF.dsHold) { RF.dsHold = true; pads.R.pend = null; /* the hold is not also a slam flick */ } P.downT = Math.max(P.downT || 0, .12); return false; }
+  if (RF.dsHold) { RF.dsHold = false; if (!touch && !P.grounded) { RF.dsPend = .35; return true; } }
+  return false; }
 // the thumb's step: the next candidate on screen that way (sy +1 = lower, -1 = higher), in view from the muzzle; none that way = a small free aim that way
 function rfStep(sy) { const P = player, cur = RF.holdC, p0 = cur ? cur.pt().project(camera) : (XH.tgt || XH.pt).clone().project(camera), eye = P.pos.clone().addScaledVector(gravUp(P.pos, _v), MUZ.up);
   let best = null, bs = Infinity; for (const C of aimCands()) { if (cur && C.ref && C.ref === cur.ref) continue; const p = C.pt(); if (p.distanceTo(P.pos) > PISTOL.assistR || !hConeOK(p)) continue; /* (build 823) stacked targets in front of her only */ const v = p.clone().project(camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue;

@@ -237,7 +237,7 @@ function update(dt) {
   /* (build 648, his: "with the JETPACK you can't shoot in the air without jetpacking"): JETSHOOT (07b, perf switch): holding the jetpack while SHOOTING / aiming
      (the thumb off centre) she stops climbing and HOVERS where she is on her JET FEET -- no fuel burnt, the boots' flames, gravity off; thumb back to centre
      (still held) = the jetpack climbs again. Only with fuel, so the jet feet on their own (no jetpack) are untouched */
-  const jetHov = (JETSHOOT.on && jetHold && (input.firing || input.aiming || input.tpsAim || input.downShot || P.fireCd > -.15)) || airNadeHov(); /* (build 715) + the AIR BOMB's held drop aim: the same hover (09 AIRNADE) */
+  const jetHov = (JETSHOOT.on && jetHold && (input.firing || input.aiming || input.tpsAim || input.downShot || RF.dsHold || P.fireCd > -.15)) || airNadeHov(); /* (build 715) + the AIR BOMB's held drop aim: the same hover (09 AIRNADE) */
   const jetOn = jetHold && !jetHov;
   if (jetHov) { P.vel.y += (0 - P.vel.y) * (1 - Math.exp(-JETSHOOT.rate * dt)); P.bgm = 0; P.bootKick = Math.max(P.bootKick || 0, .2); P.air = Math.max(P.air, .2); if (P.aflip) flipFinish(); }
   P.jetHov = jetHov;
@@ -301,11 +301,11 @@ function update(dt) {
     P.fireCd = GD.cd; P.recoil = GD.kick; P.downT = DOWN.pose; gdo.updateMatrixWorld(true);
     muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gdo.matrixWorld);
     if (gdo !== pistolL && muzzleFlash.parent !== gdo) gdo.add(muzzleFlash);
-    fireBullet(muzzle, dsAssist(muzzle, gravDir(new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize()), GD), GD); /* (build 743) the DOWN-SHOT ASSIST: bent toward a target under her (09 DSA) */ pads.R.pend = null;
+    fireBullet(muzzle, dsAssist(muzzle, gravDir(new THREE.Vector3(rand(-1, 1) * GD.spread, -1, rand(-1, 1) * GD.spread).normalize()), GD), GD); /* (build 743) the DOWN-SHOT ASSIST: bent toward a target under her (09 DSA) */ pads.R.pend = null; if (RF.dsPend > 0) { RF.dsPend = 0; RF.downRelT = clock; } /* (build 835) one released down-shot */
   } else if (input.downShot && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { // straight DOWN under him: the blast throws him up
     P.fireCd = DOWN.cd; P.recoil = 1; P.downT = DOWN.pose;
     muzzle.set(P.pos.x + Math.sin(P.yaw) * .2, P.pos.y + .5, P.pos.z + Math.cos(P.yaw) * .2);
-    fireRocket(gravPt(muzzle), gravDir(new THREE.Vector3(0, -1, 0)), DOWN.launch); pads.R.pend = null; // the held-down shot is not also a pickaxe flick
+    fireRocket(gravPt(muzzle), gravDir(new THREE.Vector3(0, -1, 0)), DOWN.launch); pads.R.pend = null; if (RF.dsPend > 0) { RF.dsPend = 0; RF.downRelT = clock; } // the held-down shot is not also a pickaxe flick
     P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
   }
   P.downT = Math.max(0, (P.downT || 0) - dt);
