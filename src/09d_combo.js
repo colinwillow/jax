@@ -12,8 +12,9 @@ const CMBX = { style: 'ARCADE', size: 1, on: true, win: 2, dropMode: 'DROP', th:
   ranks: ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'], at: [0, 40, 100, 180, 280, 400, 550], mul: [1, 1.25, 1.5, 1.75, 2, 2.5, 3],
   cols: ['#b8c4cc', '#8ab8ff', '#5ae0ff', '#6aff9a', '#ffd84a', '#ff9a4a', '#ff4ad2'],
   n: 0, t: 0, s: 0, r: 0, last: null, rep: 0, recent: [], seen: {}, lastHitT: -9, vacc: 0, src: '' };
-try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK', 'style', 'size']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
-const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK, style: CMBX.style, size: CMBX.size })); } catch (e) {} };
+try { const S = JSON.parse(localStorage.getItem('jax.combo') || '{}'); for (const k of ['on', 'win', 'dropMode', 'th', 'mulK', 'style', 'size', 'spot']) if (S[k] !== undefined) CMBX[k] = S[k]; } catch (e) {}
+if (CMBX.spot !== 'CENTER') CMBX.spot = 'TOP GAP'; /* (852) COMBO SPOT: TOP GAP (default) / CENTER */
+const cmbSave = () => { try { localStorage.setItem('jax.combo', JSON.stringify({ on: CMBX.on, win: CMBX.win, dropMode: CMBX.dropMode, th: CMBX.th, mulK: CMBX.mulK, style: CMBX.style, size: CMBX.size, spot: CMBX.spot })); } catch (e) {} };
 // ---- the HUD
 const cmbEl = document.createElement('div');
 cmbEl.style.cssText = 'position:fixed;right:12px;top:150px;z-index:21;pointer-events:none;display:none;min-width:92px;padding:7px 11px 8px;border-radius:12px;'
@@ -51,6 +52,23 @@ function arcDraw(hit, up) { const txt = String(CMBX.n) + 'X', rk = CMBX.ranks[CM
   if (up) arcEl.animate([{ transform: 'translateX(-50%) scale(1.5)' }, { transform: 'translateX(calc(-50% - 7px)) scale(1)', offset: .3 }, { transform: 'translateX(calc(-50% + 6px))', offset: .45 }, { transform: 'translateX(calc(-50% - 4px))', offset: .6 }, { transform: 'translateX(calc(-50% + 2px))', offset: .75 }, { transform: 'translateX(-50%)' }], { duration: 420, easing: 'ease-out' });
   else if (hit) arcEl.animate([{ transform: 'translateX(-50%) scale(1.32)' }, { transform: 'translateX(-50%) scale(.96)', offset: .55 }, { transform: 'translateX(-50%) scale(1)' }], { duration: 170, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
 let cmbPlaceT = 0;
+// (852, his: "there's a spot between the two other HUD elements, one in the upper left, one in the upper right ... if the letters shrink a little and get nudged
+// up, they could fit there instead of being in the middle of the screen"): COMBO SPOT TOP GAP -- the counter and the tally sit in the free width between the
+// top-left bars and the top-right map, measured live (portrait and landscape), scaled down to fit with a margin (never up), top-aligned with the bars (so under
+// the notch / safe area). The slam / shake keep running (they animate transform; the fit is the separate 'scale' property). CENTER = the old spot.
+let cmbGapT = 0; const ARC0 = { left: arcEl.style.left, top: arcEl.style.top };
+function cmbGap() { const vis = e => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
+  const Le = typeof hudStack !== 'undefined' && vis(hudStack) ? hudStack : null, Re = ['thudmap', 'mapframe', 'minimap'].map(id => document.getElementById(id)).find(vis);
+  const lr = Le && Le.getBoundingClientRect(), rr = Re && Re.getBoundingClientRect(), M = 8;
+  const left = lr ? lr.right + M : 10, right = rr ? rr.left - M : innerWidth - 10, top = Math.round(Math.min(lr ? lr.top : 40, rr ? rr.top : 40));
+  const bot = Math.max(lr ? lr.bottom : top + 80, rr ? rr.bottom : top + 80);
+  return { x: (left + right) / 2, w: Math.max(30, right - left), top, h: Math.max(40, bot - top) }; }
+function cmbGapPlace(el, ow, oh) { const G = cmbGap(); let k = Math.min(.8, G.w / Math.max(1, ow), G.h / Math.max(1, oh)), top = G.top, x = G.x; /* .8: 'shrink a little' even where it would fit */
+  if (k < .5) { /* too narrow to read (a portrait phone: ~50 px between the bars and the map): just UNDER the gap instead, centred, still clear of both */
+    k = Math.min(.7, (innerWidth - 20) / Math.max(1, ow)); top = Math.round(G.top + G.h + 6); x = innerWidth / 2; }
+  /* the fit is the 'scale' property about (50%, 0); 'transform: translateX(-50%)' runs inside it, so shift left by (1 - k) half-widths to stay centred */
+  el.style.left = Math.round(x - ow / 2 * (1 - k)) + 'px'; el.style.top = top + 'px'; el.style.right = 'auto'; el.style.transform = 'translateX(-50%)'; el.style.transformOrigin = '50% 0'; el.style.scale = k.toFixed(3); }
+function cmbSpotApply() { if (CMBX.spot === 'TOP GAP') { cmbGapT = 0; return; } arcEl.style.left = ARC0.left; arcEl.style.top = ARC0.top; arcEl.style.scale = ''; arcEl.style.transformOrigin = ''; cmbPop.style.scale = ''; cmbPop.style.transformOrigin = ''; }
 function cmbPlace() { const mf = ['mapframe', 'minimap'].map(id => document.getElementById(id)).find(e => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none');
   let top = 150, right = 12; if (mf) { const r = mf.getBoundingClientRect(); top = Math.round(r.bottom + 10); right = Math.max(8, Math.round(innerWidth - r.right)); }
   cmbEl.style.top = top + 'px'; cmbEl.style.right = right + 'px'; cmbPop.style.top = (top + 78) + 'px'; cmbPop.style.right = right + 'px'; }
@@ -101,6 +119,8 @@ function cmbTally(txt, col, info) { const arc = CMBX.style === 'ARCADE' && info;
     : [[String(info.n), 34 * K, CY, PK, GL], [' HITS', 20 * K, CY, PK, GL], [info.rank, 44 * K, '#ffffff', info.col, info.col, 10 * K]], 34 * K);
   tlyCanvas(TLY.c2, info.dropped ? [['DROPPED', 24 * K, '#ffd0d0', '#ff2a48', 'rgba(255,40,72,.8)']] : [['+' + info.bonus, 26 * K, '#ffffff', info.col, info.col], [' POWER', 18 * K, '#ffffff', info.col, info.col]], 26 * K);
   cmbPop.textContent = ''; cmbPop.appendChild(TLY.el); cmbPop.style.background = 'none'; cmbPop.style.padding = '0'; cmbPop.style.border = '0'; cmbPop.style.color = col; cmbPop.style.display = '';
+  if (CMBX.spot === 'TOP GAP') { arcEl.style.display = 'none'; cmbGapPlace(cmbPop, Math.max(TLY.c1.offsetWidth, TLY.c2.offsetWidth), TLY.c1.offsetHeight + TLY.c2.offsetHeight - 12); } /* (852) the same top slot */
+  else { cmbPop.style.scale = ''; }
   for (const a of cmbPop.getAnimations()) a.cancel(); for (const c of [TLY.c1, TLY.c2]) for (const a of c.getAnimations()) a.cancel();
   /* the counter's slam: big -> small -> shake; the POWER line pops in after it; then up + out */
   TLY.c1.animate([{ scale: '1.6', opacity: 0 }, { scale: '.94', opacity: 1, offset: .5 }, { scale: '1' }], { duration: 240, easing: 'cubic-bezier(.2,1.5,.4,1)' });
@@ -116,6 +136,7 @@ function cmbTick(dt) { const show = CMBX.on && CMBX.n > 0 && !selecting;
   if ((cmbEl.style.display !== 'none') !== showC) cmbEl.style.display = showC ? '' : 'none';
   if ((arcEl.style.display !== 'none') !== showA) { arcEl.style.display = showA ? '' : 'none'; if (showA) arcDraw(false, false); }
   if (showA) { arcBar.style.width = (100 * clamp(CMBX.t / CMBX.win, 0, 1)).toFixed(1) + '%'; arcEl.style.opacity = clock - CMBX.lastHitT > .9 ? '.72' : '1';
+    if (CMBX.spot === 'TOP GAP') { cmbGapT -= dt; if (cmbGapT <= 0) { cmbGapT = .25; cmbGapPlace(arcEl, arcEl.offsetWidth, arcEl.offsetHeight); } return; } /* (852) up in the top gap */
     const r = arcEl.getBoundingClientRect(); if (r.height) { cmbPop.style.top = Math.round(r.bottom + 6) + 'px'; cmbPop.style.right = 'auto'; cmbPop.style.left = '50%'; cmbPop.style.transform = 'translateX(-50%)'; cmbPop.style.textAlign = 'center'; } return; }
   if (!show) return; cmbPop.style.left = 'auto'; cmbPop.style.transform = 'none'; cmbPop.style.textAlign = 'right'; cmbPlaceT -= dt; if (cmbPlaceT <= 0) { cmbPlaceT = .5; cmbPlace(); }
   cmbB.style.width = (100 * clamp(CMBX.t / CMBX.win, 0, 1)).toFixed(1) + '%';
@@ -138,6 +159,7 @@ setTimeout(() => { const sec = 'COMBO';
     perfRow(sec, row); };
   btn('COUNTER STYLE', () => CMBX.style === 'ARCADE' ? 'ARCADE' : 'OLD CARD', () => { CMBX.style = CMBX.style === 'ARCADE' ? 'CARD' : 'ARCADE'; if (CMBX.n) cmbDraw(false); });
   num('COUNTER SIZE', () => CMBX.size, v => { CMBX.size = v; if (CMBX.n) cmbDraw(false); }, .6, 1.6, .05, v => v.toFixed(2) + 'x');
+  btn('COMBO SPOT', () => CMBX.spot, () => { CMBX.spot = CMBX.spot === 'TOP GAP' ? 'CENTER' : 'TOP GAP'; cmbSpotApply(); });
   btn('COMBO', () => CMBX.on ? 'ON' : 'OFF', () => { CMBX.on = !CMBX.on; if (!CMBX.on) cmbEnd(true); });
   num('COMBO WINDOW', () => CMBX.win, v => { CMBX.win = v; }, 1, 4, .1, v => v.toFixed(1) + ' s');
   btn('COMBO ON HIT', () => CMBX.dropMode, () => { CMBX.dropMode = CMBX.dropMode === 'DROP' ? 'HALF' : 'DROP'; });
