@@ -782,8 +782,11 @@ function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel o
   R.updateMatrixWorld(true); const m = skClone(R); m.matrixAutoUpdate = true; m.visible = true; m.traverse(o => { o.visible = true; });
   const tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3(); R.matrixWorld.decompose(tp, tq, ts);
   m.position.copy(J.m.position); m.quaternion.copy(tq); m.scale.copy(ts).multiplyScalar(1.5); scene.add(m);
-  const F = pickFly(m, (out) => out.setFromMatrixPosition(JETPK.root.matrixWorld), () => { JET.fuel = JET.max; if (JETPK.root) JETPK.root.visible = true; sfxPickup(); sfxSet('clang', .3, .7, .8); shake = Math.max(shake, .1); }, { shrink: 1 });
-  F.seek = true; F.mount = true; F.v = new THREE.Vector3(0, 0, 0); F.T = 9; F.ts0 = m.scale.clone(); return true; }
+  const F = pickFly(m, (out) => out.setFromMatrixPosition(JETPK.root.matrixWorld), () => { JET.fuel = JET.max; if (JETPK.root) JETPK.root.visible = true; sfxPickup(); shake = Math.max(shake, .1); }, { shrink: 1 });
+  F.seek = true; F.mount = true; F.v = new THREE.Vector3(0, 0, 0); F.T = 9; F.ts0 = m.scale.clone();
+  /* (852) the flight's fixed frame: start pose, the ONE flip axis (horizontal, across its line of travel), its duration */
+  F.p0 = m.position.clone(); F.q0 = tq.clone(); const dir = tp.clone().sub(F.p0); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize();
+  F.ax = new THREE.Vector3(0, 1, 0).cross(dir).normalize(); F.dur = clamp(.45 + F.p0.distanceTo(tp) * .02, .45, .6); F.u = 0; return true; }
 // (792, his: "it goes kinda high and then spins really fast and slams into you; I want it more GRACEFUL ... like a smart agent: a BOIDS seek behaviour; it flies up,
 // flies over, then attaches ... like rockets that land themselves"): the jetpack's pickup is a STEERING flight -- velocity + a capped acceleration toward a
 // moving goal (her back socket, re-read every frame): LIFT (straight up, thrusters lit) -> OVER (seek a point JFLY.arc m above-behind her) -> ARRIVE (seek the
@@ -791,24 +794,26 @@ function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel o
 // Exhaust: shaped sparks down its thrust line. Perf: JET FLY SPEED / ACCEL / ARC.
 const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2 }; /* (797) ~1.5x faster: the whole flight ~1 s */
 try { for (const k of ['vMax', 'aMax', 'arc']) { const v = +localStorage.getItem('jax.jfly2.' + k); if (v > 0) JFLY[k] = v; } } catch (e) {}
-const _jfG2 = new THREE.Vector3(), _jfT = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
+const _pfM = new THREE.Matrix4(), _jfG2 = new THREE.Vector3(), _jfT = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
+/* (852) the CLICK onto her back: a clamp click + a quick squash of the mounted pack (scale pulse, exact base restored) */
+function jetSquash() { const R = JETPK.root; if (!R) return; sfxSet('clang', .32, 1.35, 1.5); sfxSet('ui', .35, .7, .8); haptic(12); const s0 = R.scale.clone(), t0 = performance.now();
+  const f = () => { const k = Math.min(1, (performance.now() - t0) / 180), w = Math.sin(k * Math.PI) * (1 - k * .5) * .12; R.scale.set(s0.x * (1 + w), s0.y * (1 - w), s0.z * (1 + w)); if (k < 1) requestAnimationFrame(f); else R.scale.copy(s0); }; requestAnimationFrame(f); }
 function jflyStep(F, dt) { const o = F.obj, P = player, up = gravDir(_pfB.set(0, 1, 0)).clone(), back = gravDir(_jfD2.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))).clone();
-  if (F.mount) { JETPK.root.updateWorldMatrix(true, false); JETPK.root.matrixWorld.decompose(_jfT.p, _jfT.q, _jfT.s); /* (803) read fresh: her pose this frame */
-    /* (803, his: "it goes INTO her body"): the pack's origin is her spine joint, INSIDE her -- so it never steers at it: it flies to a GATE JFLY.gate m behind her
-       back, then the last JFLY.fin s it slides straight in along her back's outward normal onto the mounted pack's exact transform */
-    const gate = _jfG2.copy(_jfT.p).addScaledVector(back, JFLY.gate).addScaledVector(up, .05);
-    if (F.fin) { F.ft += dt; const k0 = Math.min(1, F.ft / JFLY.fin), k = k0 * k0 * (3 - 2 * k0); o.position.copy(F.fs).lerp(_jfT.p, k); o.quaternion.copy(F.fq).slerp(_jfT.q, k); o.scale.copy(F.fsc).lerp(_jfT.s, k);
-      if (k0 >= 1) { o.position.copy(_jfT.p); o.quaternion.copy(_jfT.q); o.scale.copy(_jfT.s); F.sock(_pfA); return true; } return false; }
-    const dg = o.position.distanceTo(gate);
-    if (F.t >= JFLY.lift && dg < .2) { F.fin = true; F.ft = 0; F.fs = o.position.clone(); F.fq = o.quaternion.clone(); F.fsc = o.scale.clone(); F.sock(_pfA); return false; }
-    if (F.t < JFLY.lift) _jfG.copy(o.position).addScaledVector(up, 3); else if (dg > JFLY.slow * 1.1 && !F.arrive) _jfG.copy(gate).addScaledVector(up, JFLY.arc).addScaledVector(back, .5); else { F.arrive = true; _jfG.copy(gate); }
-    const want = _jfG.clone().sub(o.position), dl = want.length(); want.normalize().multiplyScalar(F.arrive ? JFLY.vMax * Math.min(1, dl / JFLY.slow) : JFLY.vMax);
-    const acc = want.sub(F.v), al = acc.length(), amax = JFLY.aMax * (F.arrive ? 1.6 : 1); if (al > amax * dt) acc.multiplyScalar(amax * dt / al); F.v.add(acc); o.position.addScaledVector(F.v, dt);
-    const u = Math.min(1, F.t / 1.0), roll = 6.283 * (u * u * (3 - 2 * u)) * (1 - (F.arrive ? clamp(1 - dg / 1.2, 0, 1) : 0)), hd = F.v.lengthSq() > .05 ? Math.atan2(F.v.x, F.v.z) - P.yaw : 0, near = F.arrive ? clamp(1 - dg / 1.2, 0, 1) : 0;
-    o.quaternion.copy(_jfT.q).premultiply(_jfQ2.setFromAxisAngle(up, hd * (1 - near))).premultiply(_jfQ.setFromAxisAngle(F.v.lengthSq() > .05 ? _jfD2.copy(F.v).normalize() : up, roll));
-    o.scale.copy(F.ts0).lerp(_jfT.s, clamp(1 - dg / 2.5, 0, 1));
-    if (Math.random() < .8) { const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion); spark(o.position.clone().addScaledVector(dn, .25), dn.multiplyScalar(rand(3, 6)).addScaledVector(F.v, .3), rand(.12, .22), rand(.08, .14), 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
-    if (F.t > JFLY.tMax && !F.fin) { F.fin = true; F.ft = 0; F.fs = o.position.clone(); F.fq = o.quaternion.clone(); F.fsc = o.scale.clone(); } F.sock(_pfA); return false; }
+  if (F.mount) { JETPK.root.updateWorldMatrix(true, false); JETPK.root.matrixWorld.decompose(_jfT.p, _jfT.q, _jfT.s); /* her pose THIS frame */
+    /* (852, his: "sometimes it lands 180 the wrong way ... only ONE flip ... a bit more SMOOTH ... ALWAYS land in the correct orientation"): a TIMED flight
+       (F.dur .45-.6 s), no steering. POSITION: a cubic bezier start -> up over -> a gate F.gate m behind her back -> the mounted pack, re-aimed at her live
+       pose every frame, so the last stretch always comes straight in along her back normal (never through her); eased in-out (cubic), then the
+       mounted pack does a little squash + a clamp click (jetSquash). ORIENTATION: slerp(launch pose -> her live mount pose) times exactly ONE 360 turn about one fixed
+       axis, both on the same ease -- no heading term, no angle wrap: at u = 1 it IS the mounted pose (the slerp ends there, the flip is a whole turn) */
+    F.u = Math.min(1, F.u + dt / F.dur); const u = F.u, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const gate = _jfG2.copy(_jfT.p).addScaledVector(back, JFLY.gate), c1 = _jfG.copy(F.p0).lerp(gate, .35).addScaledVector(up, 1.1 + .25 * F.p0.distanceTo(_jfT.p) * .1);
+    const c2 = _jfD2.copy(gate).addScaledVector(up, .35), a = 1 - e;
+    o.position.set(0, 0, 0).addScaledVector(F.p0, a * a * a).addScaledVector(c1, 3 * a * a * e).addScaledVector(c2, 3 * a * e * e).addScaledVector(_jfT.p, e * e * e);
+    o.quaternion.copy(F.q0).slerp(_jfT.q, e).premultiply(_jfQ.setFromAxisAngle(F.ax, 6.2832 * e));
+    o.scale.copy(F.ts0).lerp(_jfT.s, e);
+    if (u < .9 && Math.random() < .7) { const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion); spark(o.position.clone().addScaledVector(dn, .25), dn.multiplyScalar(rand(3, 6)), rand(.1, .18), rand(.07, .12), 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
+    if (u >= 1) { o.position.copy(_jfT.p); o.quaternion.copy(_jfT.q); o.scale.copy(_jfT.s); JETPK.root.updateWorldMatrix(true, false); JFLY.last = { err: +(o.quaternion.angleTo(_jfQ2.setFromRotationMatrix(_pfM.copy(JETPK.root.matrixWorld).extractRotation(JETPK.root.matrixWorld))) * 57.3).toFixed(3), off: +o.position.distanceTo(_jfT.p).toFixed(4), dur: F.dur }; jetSquash(); F.sock(_pfA); return true; }
+    F.sock(_pfA); return false; }
   F.sock(_pfA); const d = o.position.distanceTo(_pfA);
   if (F.t < JFLY.lift) _jfG.copy(o.position).addScaledVector(up, 3); /* LIFT: straight up */
   else if (d > JFLY.slow * 1.1 && !F.arrive) _jfG.copy(_pfA).addScaledVector(up, JFLY.arc).addScaledVector(back, .8); /* OVER: above + behind her */
