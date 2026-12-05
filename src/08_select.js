@@ -277,12 +277,68 @@ const _up = new THREE.Vector3(0, 1, 0);
 // Polled on its own frame loop with its own button memory, so the game's pad reading (readPad) is untouched; while the card is open
 // the game ignores the pad (menuOpen()).
 const MNAV = { prev: [], focus: null, rep: 0, dir: '', card: document.getElementById('settings') };
-function menuOpen() { return MNAV.card.classList.contains('on'); }
+// ---------------------------------------------------------------- (872) THE PAUSE MENU (his on 869: "there's no button in the menu to quit back to the home screen ... we need
+// normal menu buttons: settings, quit, anything else in a normal video game menu"). The in-game MENU (the top HUD's tab, START, Esc) opens it; the game PAUSES
+// under it (the world's update + her cloth / ribbons skipped, the sound ducked to a quarter). RESUME / RESTART (the sandbox rebuilt, her back at the portal,
+// full health; a confirm) / OPTIONS (the settings card on top; closing it comes back here) / CHARACTER (heroes are picked on the title: it asks, then quits to
+// it) / CONTROLS (a reference card) / QUIT TO TITLE (a confirm -- there are no saves -- then back to the hero select WITHOUT a reload: the world rebuilt,
+// the HUD away, her on the title stage). Gamepad / keys: the menu navigator (d-pad / stick, A pick, B back, START resume).
+const PAUSE = { on: false };
+const PMENU = { el: document.createElement('div'), sub: '' };
+PMENU.el.id = 'pause';
+{ const st = document.createElement('style'); st.textContent = '#pause { position: fixed; inset: 0; z-index: 12; display: none; align-items: center; justify-content: center; background: rgba(6,8,16,.5); }'
+  + ' #pause.on { display: flex; } #pause .card { width: min(86vw, 340px); padding: 14px 16px 16px; background: rgba(18,22,34,.82); border: 1px solid rgba(255,255,255,.34); border-radius: 16px; color: #fff;'
+  + ' box-shadow: inset 0 1px 0 rgba(255,255,255,.18); max-height: calc(100dvh - 16px); overflow-y: auto; }'
+  + ' #pause .hd { display: flex; justify-content: space-between; align-items: center; font: 900 italic 20px system-ui, sans-serif; letter-spacing: .24em; color: #eaf6ff; margin-bottom: 8px; }'
+  + ' #pause .hd button { width: 34px; height: 34px; border-radius: 17px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.06); color: #fff; font: 700 20px/1 system-ui; }'
+  + ' #pause .r { padding: 4px 0; } #pause .r button { width: 100%; padding: 13px 10px; border-radius: 11px; border: 1px solid rgba(255,255,255,.26); background: rgba(255,255,255,.07); color: #f2f8ff;'
+  + ' font: 800 14px system-ui, sans-serif; letter-spacing: .16em; text-align: center; } #pause .r button.warn { border-color: rgba(255,110,130,.6); color: #ffd6dc; }'
+  + ' #pause .r button.gpf, #pause .hd button.gpf { background: rgba(120,220,255,.24); border-color: #9ff0ff; } #pause .txt { font: 600 12px/1.55 system-ui, sans-serif; color: #dfe9f5; padding: 4px 2px 8px; }'
+  + ' #pause .txt b { color: #fff; } #pause .two { display: flex; gap: 8px; } #pause .two button { flex: 1; }'
+  + ' body.selecting #pause { display: none !important; }';
+  document.head.appendChild(st); document.body.appendChild(PMENU.el); }
+function pmBtn(lbl, fn, cls) { const r = document.createElement('div'); r.className = 'r'; const b = document.createElement('button'); b.textContent = lbl; if (cls) b.className = cls;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} fn(); }); r.appendChild(b); return r; }
+function pmShow(sub) { PMENU.sub = sub === 'main' ? '' : sub; const c = document.createElement('div'); c.className = 'card';
+  const hd = document.createElement('div'); hd.className = 'hd'; hd.innerHTML = '<span></span><button aria-label="close">&times;</button>'; hd.firstChild.textContent = { '': 'PAUSED', restart: 'RESTART?', quit: 'QUIT?', hero: 'CHARACTER', controls: 'CONTROLS' }[PMENU.sub];
+  hd.lastChild.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (PMENU.sub) pmShow('main'); else pmClose(); }); c.appendChild(hd);
+  const txt = h => { const d = document.createElement('div'); d.className = 'txt'; d.innerHTML = h; c.appendChild(d); };
+  const two = (a, b) => { const r = document.createElement('div'); r.className = 'r two'; for (const x of [a, b]) r.appendChild(x.firstChild); c.appendChild(r); };
+  if (!PMENU.sub) { c.appendChild(pmBtn('RESUME', pmClose)); c.appendChild(pmBtn('RESTART', () => pmShow('restart'))); c.appendChild(pmBtn('OPTIONS', pmOptions));
+    c.appendChild(pmBtn('CHARACTER', () => pmShow('hero'))); c.appendChild(pmBtn('CONTROLS', () => pmShow('controls'))); c.appendChild(pmBtn('QUIT TO TITLE', () => pmShow('quit'), 'warn')); }
+  else if (PMENU.sub === 'restart') { txt('Start the sandbox over? The world is rebuilt, enemies reset, and you go back to the portal with full health.'); two(pmBtn('RESTART', pmRestart, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
+  else if (PMENU.sub === 'quit') { txt('Quit to the title? There are no saves yet, so this run is lost.'); two(pmBtn('QUIT', pmQuit, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
+  else if (PMENU.sub === 'hero') { txt('Heroes are picked on the title screen. Go there now? This run is lost.'); two(pmBtn('TO TITLE', pmQuit, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
+  else if (PMENU.sub === 'controls') { txt('<b>TOUCH</b> &nbsp;left thumb: move · right thumb: aim + fire (drag), tap: jump, swipe up: jet, swipe down: slam / dodge · hold still on a gun: pick it up · '
+      + 'weapon row: switch · bomb button: grenade (hold to aim) · MENU: this menu<br><b>GAMEPAD</b> &nbsp;left stick: move · right stick: look · RT: shoot · LT: aim · A: jump (hold: jet) · B: dodge · X: melee (air + down: slam) · '
+      + 'Y: pick up / equip (hold; tap: next weapon) · RB: grenade · d-pad: weapons · START: this menu<br><b>KEYS</b> &nbsp;W A S D: move · mouse: look · click: shoot · Space: jump · Shift / Q: dodge · F: melee · G: grenade · 1-7 / E: weapons · Esc: this menu');
+    c.appendChild(pmBtn('BACK', () => pmShow('main'))); }
+  PMENU.el.textContent = ''; PMENU.el.appendChild(c); if (document.body.classList.contains('gpnav')) mnavCardOpen(); }
+function pmDuck(on) { try { if (MASTER) MASTER.gain.value = on ? VOL * .25 : VOL; } catch (e) {} }
+function pmOpen() { if (selecting || PMENU.el.classList.contains('on')) return; PAUSE.on = true; pmDuck(true); pmShow('main'); PMENU.el.classList.add('on'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} }
+function pmClose() { PMENU.el.classList.remove('on'); MNAV.card.classList.remove('on'); PMENU.sub = ''; PAUSE.on = false; pmDuck(false); mnavSet(null); try { sfxSet('ui', .45, .9, 1); } catch (e) {} }
+function pmOptions() { const set = MNAV.card; try { document.querySelector('#selmenu [data-m=settings]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); } catch (e) { set.classList.add('on'); } if (document.body.classList.contains('gpnav')) mnavCardOpen(); }
+function pmGpuSet(root, G, T) { root.traverse(o => { if (o.geometry) G.add(o.geometry); for (const m of o.material ? [].concat(o.material) : []) for (const q in m) if (m[q] && m[q].isTexture) T.add(m[q]); }); }
+function pmReset() { const G0 = new Set(), T0 = new Set(); pmGpuSet(scene, G0, T0); /* (872) what REBUILD drops (lamps / crystals / foes are removed, never disposed) is freed */
+  try { buildLevel(); } catch (e) { console.warn('pause: rebuild', e); }
+  setTimeout(() => { const G1 = new Set(), T1 = new Set(); pmGpuSet(scene, G1, T1); if (model) pmGpuSet(model, G1, T1); pmGpuSet(stage, G1, T1); for (const id in RECS) pmGpuSet(RECS[id].scene, G1, T1);
+    for (const g of G0) if (!G1.has(g)) g.dispose(); for (const t of T0) if (!T1.has(t)) t.dispose(); /* a pooled one that comes back just uploads again */ }, 50); const P = player; P.hp = HP.max; if (P.vel) P.vel.set(0, 0, 0); try { hpDraw(); } catch (e) {} try { gpReset('pause'); } catch (e) {}
+  try { if (typeof MG !== 'undefined' && MG.sndOn) { mgSnd('stop'); MG.sndOn = false; } } catch (e) {} try { for (const g of grenades.splice(0)) if (g.m) scene.remove(g.m); } catch (e) {} }
+function pmRestart() { pmClose(); pmReset(); try { portalArrive(); } catch (e) {} }
+function pmQuit() { pmClose(); pmReset(); try { if (NET.on && typeof netLeave === 'function') netLeave(); } catch (e) {}
+  selecting = true; document.body.classList.add('selecting'); try { titleLeave(); } catch (e) {}
+  if (model) { model.removeFromParent(); model.position.set(0, 0, 0); model.visible = true; } useChar(charId); /* back on the title stage (useChar parents to selRoot while selecting) */
+  try { heroPreload(); } catch (e) {} mnavSet(null); PMENU.quits = (PMENU.quits || 0) + 1; }
+setTimeout(() => { const m = document.getElementById('menu'); if (m) m.addEventListener('pointerdown', e => { if (selecting) return; e.stopImmediatePropagation(); e.preventDefault(); try { audio(); sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} pmOpen(); }, true);
+  document.getElementById('setclose').addEventListener('pointerdown', () => { if (PMENU.el.classList.contains('on') && document.body.classList.contains('gpnav')) setTimeout(mnavCardOpen, 0); });
+  if (window.JAX) Object.assign(window.JAX, { pmOpen, pmClose, pmQuit, pmRestart, PAUSE }); }, 0);
+function menuOpen() { return MNAV.card.classList.contains('on') || PMENU.el.classList.contains('on'); }
+function mnavCardEl() { return MNAV.card.classList.contains('on') ? MNAV.card : PMENU.el; } /* (872) the SETTINGS card over the PAUSE card when both are up */
 function loadUp() { const L = document.getElementById('load'); return !!L && !L.classList.contains('out'); } // (862) the load / TAP TO START screen is still over the title
 function mnavPress(el) { if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }
 function mnavSet(el) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) el.classList.add('gpf'); }
 function mnavTitle() { return [[document.querySelector('#select .row')], [document.getElementById('selplay')], [...document.querySelectorAll('#selmenu button')]]; }
-function mnavCard() { const c = MNAV.card; return [[c.querySelector('#setclose')], ...[...c.querySelectorAll('.r')].map(r => [...r.querySelectorAll('button, input')])]; }
+function mnavCard() { const c = mnavCardEl(); return [[c.querySelector('.hd button')], ...[...c.querySelectorAll('.r')].filter(r => r.offsetParent !== null).map(r => [...r.querySelectorAll('button, input')]).filter(r => r.length)]; }
 function mnavFind(rows, el) { for (let r = 0; r < rows.length; r++) { const c = rows[r].indexOf(el); if (c >= 0) return [r, c]; } return null; }
 function mnavCardOpen() { const rows = mnavCard(); const r = rows[1] || rows[0]; mnavSet(r.find(b => b.classList.contains('on')) || r[0]); }
 function mnavStart() { if (!selecting) return; mmOpen('main'); } // (build 364) START opens the PLAY menu
@@ -291,14 +347,14 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   if (menuOpen()) {
     const rows = mnavCard(); let at = mnavFind(rows, MNAV.focus); if (!at) { mnavCardOpen(); at = mnavFind(rows, MNAV.focus); if (a !== 'ok') return; }
     const [r, c] = at, el = rows[r][c];
-    if (a === 'back' || a === 'start') { MNAV.card.classList.remove('on'); sfxSet('ui', .5, .9, 1); mnavSet(selecting ? document.getElementById('selmenu').querySelector('[data-m=settings]') : null); return; }
+    if (a === 'back' || a === 'start') { if (mnavCardEl() === PMENU.el) { if (PMENU.sub && a === 'back') pmShow('main'); else pmClose(); return; } MNAV.card.classList.remove('on'); sfxSet('ui', .5, .9, 1); if (PMENU.el.classList.contains('on')) { mnavCardOpen(); return; } mnavSet(selecting ? document.getElementById('selmenu').querySelector('[data-m=settings]') : null); return; }
     if (a === 'ok') { if (el.tagName !== 'INPUT') mnavPress(el); return; }
     if (a === 'up' || a === 'down') { const nr = (r + (a === 'down' ? 1 : -1) + rows.length) % rows.length, row = rows[nr]; mnavSet(row.find(b => b.classList.contains('on')) || row[Math.min(c, row.length - 1)]); sfxSet('ui', .25, 1.3, 1.4); return; }
     if (el.tagName === 'INPUT') { el.value = clamp(+el.value + (a === 'right' ? 1 : -1) * +el.step, +el.min, +el.max); el.dispatchEvent(new Event('input')); return; }
     if (a === 'left' || a === 'right') { const row = rows[r]; mnavSet(row[(c + (a === 'right' ? 1 : -1) + row.length) % row.length]); sfxSet('ui', .25, 1.3, 1.4); }
     return;
   }
-  if (!selecting) { if (a === 'start') { mnavPress(document.getElementById('menu')); mnavCardOpen(); } return; } // in the game: START opens the menu card
+  if (!selecting) { if (a === 'start') { pmOpen(); mnavCardOpen(); } return; } // in the game: START opens the PAUSE menu (872)
   if (MM.at) { mmNav(a); return; } // (build 364) the PLAY menu's screens
   if (a === 'start') { menuShot(document.getElementById('selplay'), () => mnavStart()); return; }
   if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
