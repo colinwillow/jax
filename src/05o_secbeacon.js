@@ -73,7 +73,7 @@ function secBuildSb() { SEC.built = true; const [x, z] = SEC.at, P = player;
   SEC.sb = { M, bases, B: secMake(host, bases.map(S => ({ p: S.c, alive: () => S.alive }))) };
   P.pos.set(x, 0, z + 12); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
 function secTick(dt) { if (SEC.on && !SEC.built) { SEC.w = (SEC.w || 0) + dt; if (SEC.w > 1) try { secBuildSb(); } catch (e) { SEC.err = String(e && e.stack || e).slice(0, 300); SEC.on = false; console.warn('secbeacon', e); } }
-  for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); } secArrow(); secArmTick(dt); }
+  for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); secDomeTick(B, dt); } secArrow(); secArmTick(dt); }
 setTimeout(() => aimRegister(2, 'secstand', add => { if (!SEC.sb) return; for (const S of SEC.sb.bases) if (S.alive) add(() => S.c.clone().setY(S.c.y + 1.4), 1.3, S.T); }), 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON: ' + (SEC.mode === 'PYLON' ? 'SEPARATE PYLON' : 'CENTRAL MACHINE') + ' (reload)'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SEC.mode = SEC.mode === 'PYLON' ? 'MACHINE' : 'PYLON'; lb(); try { localStorage.setItem('jax.secmode', SEC.mode); } catch (er) {} }); perfRow('ENEMIES', b);
@@ -162,3 +162,45 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   inp.addEventListener('input', () => { SECP.k = +inp.value; l(); try { localStorage.setItem('jax.secpk', SECP.k); } catch (er) {} }); r.append(t, inp); perfRow('ENEMIES', r);
   const b = document.createElement('button'), lb = () => b.textContent = 'BEACON NEON FLIP ' + (SECP.flip ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECP.flip = !SECP.flip; lb(); try { localStorage.setItem('jax.secflip', SECP.flip ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b);
   if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECP, pulse: () => { const B = SEC.list[0]; if (B) { B.armed = true; secPulse(B); } return !!B; }, bots: () => { const B = SEC.list[0]; return B ? golems.filter(G => G.alive && Math.hypot((G.c || G.pos).x - B.c.x, (G.c || G.pos).z - B.c.z) < secArea(B)).length : -1; } }); }, 0);
+// ================================================================ STEP 4: THE BEAM + THE DOME PATCH (docs/BEACONS.md 3: "the beacon fires a BEAM straight up; where it meets the sky
+// it STITCHES hexagon panels into a dome over that area (panels flash in from the beam outward, then settle to a faint pink hex shimmer)... Under finished dome:
+// bases can't respawn, bots can't spawn or fly in"). After the pulse:
+//  * THE BEAM: a pink column shoots up out of the beacon to the dome's crown (SECD.beamT s), then stands, its core breathing.
+//  * THE DOME: ONE mesh (a hemisphere over the area, radius = the pulse's), ONE shader: a hex grid laid on it (stereographic from the crown, so the cells stay
+//    even), each cell STITCHES IN as the reveal front passes it (a white-hot flash -> pink, its rim brightest), the front running from the crown down to the
+//    ground over SECD.stitchT s; then the faint shimmer (a slow wave over the cells). Unlit, additive, no glow balls.
+//  * UNDER IT (secDomeAt): the hive spawns (every HIVE_KINDS spawn + the walker bases' door) are refused, generators never regrow, and a flyer / wasp
+//    crossing into it is zapped on the panel (sparks) and shorts out.
+// Perf ENEMIES: BEACON DOME ON / OFF, DOME KEEPS BOTS OUT ON / OFF.
+const SECD = { on: true, keep: true, beamT: .7, stitchT: 2.4, delay: .9 };
+try { if (localStorage.getItem('jax.secdome') === '0') SECD.on = false; if (localStorage.getItem('jax.seckeep') === '0') SECD.keep = false; } catch (e) {}
+function secDomeAt(x, z) { if (!SECD.keep) return false; for (const B of SEC.list) if (B.dome && B.dome.done && Math.hypot(x - B.c.x, z - B.c.z) < B.dome.R) return true; return false; }
+function secDomeMat() { const U = { uT: { value: 0 }, uRev: { value: 0 }, uSet: { value: 0 } }, m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, .25, .75), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false });
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = 'varying vec3 vN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vN = normalize(position);');
+    sh.fragmentShader = 'uniform float uT, uRev, uSet; varying vec3 vN;\nvec2 hexD(vec2 p){ vec2 r = vec2(1.0, 1.7320508); vec2 h = r * .5; vec2 a = mod(p, r) - h; vec2 b = mod(p - h, r) - h; vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 id = p - g; vec2 q = abs(g); float e = max(dot(q, normalize(vec2(1.0, 1.7320508))), q.x); return vec2(e, id.x * 13.1 + id.y * 7.7); }\n' +
+      sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+ float z = acos(clamp(vN.y, -1.0, 1.0)) / 1.5708;                       /* 0 at the crown, 1 at the ground */
+ vec2 st = vN.xz / (1.0 + vN.y) * 9.0; vec2 h = hexD(st); float edge = smoothstep(.40, .48, h.x), cell = 1.0 - smoothstep(.47, .5, h.x);
+ float jit = fract(sin(h.y) * 43758.5); float front = uRev * 1.12 - z - jit * .08;          /* each cell stitches in as the front passes it */
+ if (front < 0.0) discard;
+ float flash = exp(-front * 14.0); float wave = .5 + .5 * sin(uT * 1.6 - z * 9.0 + jit * 6.28);
+ float a = (edge * (.55 + .45 * wave) * .7 + cell * .05) * mix(1.0, .45, uSet) + flash * 1.2 * cell;
+ gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, .9, 1.0), clamp(flash, 0.0, 1.0)); gl_FragColor.a *= a * (1.0 - smoothstep(.92, 1.0, z) * .6);`); }; m.userData.U = U; return m; }
+function secDomeStart(B) { if (!SECD.on || B.dome) return; const R = (B.pulse && B.pulse.R) || secArea(B), c = B.c;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 1, 12, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .55, 1.9), transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.position.copy(c); beam.scale.y = .01; beam.frustumCulled = false; scene.add(beam);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 1, 8, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, 3.2), toneMapped: false })); core.position.copy(c); core.scale.y = .01; core.frustumCulled = false; scene.add(core);
+  const mat = secDomeMat(), dome = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), mat); dome.position.copy(c); dome.frustumCulled = false; dome.visible = false; dome.renderOrder = 8; scene.add(dome);
+  B.dome = { R, t: 0, beam, core, mesh: dome, U: mat.userData.U, done: false }; sfxSet('whoosh', .6, .5, .6); if (typeof empThoom === 'function') setTimeout(() => empThoom(false), 120); }
+function secDomeTick(B, dt) { if (!B.dome && B.armed && !B.pulse && SECD.on && (B.domeWait = (B.domeWait || 0) + dt) > SECD.delay) secDomeStart(B); const D = B.dome; if (!D) return; D.t += dt;
+  const h = D.R, ub = Math.min(1, D.t / SECD.beamT); D.beam.scale.set(1 + .15 * Math.sin(D.t * 9), h * (1 - Math.pow(1 - ub, 3)), 1 + .15 * Math.sin(D.t * 9)); D.core.scale.y = D.beam.scale.y; D.beam.material.opacity = .45 + .3 * Math.sin(D.t * 5);
+  if (ub >= 1 && !D.hitTop) { D.hitTop = true; D.mesh.visible = true; ringFx(B.c.clone().setY(B.c.y + h), { kind: 'shock', r: 6, T: .5, tint: [1, .4, .9] }); sfxSet('crash', .35, 1.2, 1.4); sfxSet('ping', .4, .7, .8); }
+  if (D.hitTop) { D.U.uT.value += dt; const us = Math.min(1, (D.t - SECD.beamT) / SECD.stitchT); D.U.uRev.value = us; D.U.uSet.value = Math.max(0, Math.min(1, (D.t - SECD.beamT - SECD.stitchT) / 1.5));
+    if (us > 0 && us < 1 && Math.random() < dt * 12) sfxSet('imp_metal', .12, 1.6, 2.0); /* the stitching ticks */ if (us >= 1 && !D.done) { D.done = true; hiveToast('DOME UP', 'NO BOTS GET IN'); } }
+  if (D.done && SECD.keep) for (const G of golems) { if (!G.alive || !(G.wasp || G.flyer)) continue; const p = G.c || G.pos, d = Math.hypot(p.x - B.c.x, p.z - B.c.z), r3 = Math.hypot(d, Math.max(0, p.y - B.c.y));
+    if (r3 < D.R + .5 && r3 > D.R - 4) { for (let q = 0; q < 8; q++) spark(p.clone(), new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.25, .4), rand(.2, .35), 8 + (q % 4), [2.8, .6, 1.9], { drag: 2.5 }); try { hurtGolem(G, 999, _secV.set(p.x - B.c.x, 0, p.z - B.c.z).normalize().multiplyScalar(5).clone(), p.clone()); } catch (e) {} } } }
+for (const k in HIVE_KINDS) { const K = HIVE_KINDS[k], sp = K.spawn; if (typeof sp === 'function') K.spawn = function (x, y, z, ...a) { return secDomeAt(x, z) ? null : sp.call(this, x, y, z, ...a); }; } /* under a dome: no hive spawns */
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  for (const [n, k, key] of [['BEACON DOME', 'on', 'jax.secdome'], ['DOME KEEPS BOTS OUT', 'keep', 'jax.seckeep']]) { const b = document.createElement('button'), lb = () => b.textContent = n + ' ' + (SECD[k] ? 'ON' : 'OFF'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECD[k] = !SECD[k]; lb(); try { localStorage.setItem(key, SECD[k] ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b); }
+  if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECD, dome: () => { const B = SEC.list[0]; return B && B.dome ? { t: +B.dome.t.toFixed(2), done: B.dome.done, R: B.dome.R } : null; }, domeAt: (x, z) => secDomeAt(x, z) }); }, 0);
+BANNER.msg['DOME UP'] = ['DOME', 'UP'];

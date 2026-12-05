@@ -196,7 +196,7 @@ function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + cap
   for (const S of HIVE.live) { const d = Math.hypot(P.pos.x - S.c.x, P.pos.z - S.c.z); S.awake = d < HIVE.sleep; if (S.root) S.root.visible = S.awake; for (const H of S.hubs) H.g.visible = S.awake;
     if (!S.awake) continue; S.t += dt;
     for (const H of S.hubs) if (H.alive) hubTick(H, dt, P.pos.distanceTo(H.b0) < HIVE.wake && !P.down);
-      else if (S.D.regen && (H.deadT = (H.deadT || 0) + dt) > S.D.regen && P.pos.distanceTo(H.b0) > 14) hubRevive(H); /* (build 328) never in front of her */
+      else if (S.D.regen && (H.deadT = (H.deadT || 0) + dt) > S.D.regen && P.pos.distanceTo(H.b0) > 14 && !secDomeAt(H.b0.x, H.b0.z)) hubRevive(H); /* (9xx) never under a beacon's dome */ /* (build 328) never in front of her */
     if (S.tick) S.tick(dt); } }
 // ---- CONDUITS: a cable from each hub to the beacon, routed in 3D (out from the hub at its height, down / up to the beacon's port height,
 // across on a grid -- x then z -- and in), pylons under the runs that hang in the air, a neon core strip, pulses flowing toward the beacon
@@ -603,7 +603,7 @@ function walkerTick(S, dt) { if (S.blown) { hiveCacheTick(S, dt); walkerPitTick(
     if (S.wt <= 0) { S.wst = 'open'; S.wt = HWB.open; S.walked = false; const i = STATIC.indexOf(S.doorCol); if (i >= 0) STATIC.splice(i, 1); sfxSet('whoosh', .45, .7, .8); sfxSet('imp_metal', .3, .5, .6);
       for (let q = 0; q < 8; q++) puff(new THREE.Vector3(0, .3, HWB.d / 2).applyAxisAngle(_hY, S.face).add(S.c), new THREE.Vector3(rand(-2, 2), rand(0, 1), rand(1, 3)).applyAxisAngle(_hY, S.face), rand(.5, .9), .3, 1.4, 0xd8d4e0, 0x8a8494, false, .6, 2); } }
   else if (S.wst === 'open') { S.door = Math.min(1, S.door + dt / HWB.slide); for (const l of S.lamps) l.material = HVK.wasp.neon;
-    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && K.mine(S.home) < SPB.cap) walkerOut(S); } /* (build 748, his: 'the door opened, nothing came out'): an open door ALWAYS releases one -- no refill delay for spiders, they're the fodder */
+    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && K.mine(S.home) < SPB.cap && !secDomeAt(S.c.x, S.c.z)) walkerOut(S); } /* (build 748, his: 'the door opened, nothing came out'): an open door ALWAYS releases one -- no refill delay for spiders, they're the fodder */
     if (S.wt <= 0) { S.wst = 'shut'; S.wt = rand(...HWB.shut) / SPB.rate; if (STATIC.indexOf(S.doorCol) < 0) STATIC.push(S.doorCol); for (const l of S.lamps) l.material = HVM.dead; sfxSet('imp_metal', .45, .45, .55); sfxSet('clang', .3, .5, .6); } }
   // the door halves slide into the walls; the core pulses, its rings turn; a hit flashes it
   const o = S.door * HWB.dw / 2; S.doors[0].position.x = -HWB.dw / 4 - o; S.doors[1].position.x = HWB.dw / 4 + o;
