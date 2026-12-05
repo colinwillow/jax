@@ -1633,3 +1633,15 @@ setTimeout(() => { const L = CRUMB.last; if (!L || typeof perfRow !== 'function'
 /* (build 864) LIVE: the pad + frame errors, in the perf panel's DEBUG (when the controls die with the game still running, open the panel and read this) */
 setTimeout(() => { if (window.JAX) { window.JAX.padDbg = crumbPad; window.JAX.LOOPERR = LOOPERR; window.JAX.GP = GP; } if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'font:800 10px/1.4 system-ui;color:#bfe9ff;padding:4px 0;white-space:normal'; perfRow('DEBUG', d);
   setInterval(() => { if (!d.isConnected || d.offsetParent === null) return; const p = crumbPad(); d.textContent = `PAD ${p.id || 'none'} | conn ${p.conn} | last input ${p.lastIn ?? '-'} s ago | reconnects ${p.re} | reset: ${p.why || '-'} | modes: ${p.modes || '-'} | frame errors ${LOOPERR.n}${LOOPERR.n ? ': ' + LOOPERR.msg : ''}`; }, 1000); }, 0);
+
+// AUDIO DEBUG (perf panel > AUDIO, build 865): the live audio state -- the context's state, live one-shot voices (+ peak), voices DROPPED by the cap,
+// NaN / Infinity values caught before they reached a param, master-chain REBUILDS (a poisoned chain), RESUMES -- and AUDIO STRESS: a 10 s audio-only
+// barrage (explosions + every gun + debris + robot calls, ~20 sounds / 100 ms, no world damage) to prove the cap holds and the sound survives.
+{ const o = document.createElement('div'); o.textContent = 'AUDIO DEBUG: -'; perfRow('AUDIO', o);
+  setInterval(() => { o.textContent = 'AUDIO DEBUG: ' + (AC ? AC.state : 'locked') + ' | voices ' + AG.live + ' (peak ' + AG.peak + ') | dropped ' + AG.drop + ' | NaN ' + AG.nan + ' | rebuilds ' + AG.rebuilds + ' | resumes ' + AG.resumes + ' | starts/s peak ' + AG.rateMax; }, 500);
+  const b = document.createElement('button'); b.textContent = 'AUDIO STRESS (10 s)';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); const t0 = performance.now(), sets = ['xboom', 'boom', 'gs_boom', 'shot', 'auto', 'rifle', 'gs_pistol', 'gs_uzi', 'gs_auto', 'imp_knock', 'deb_tok', 'bh_metal', 'bh_stone', 'clang', 'crash'];
+    const iv = setInterval(() => { if (performance.now() - t0 > 10000) { clearInterval(iv); b.textContent = 'AUDIO STRESS (10 s) -- done'; return; } b.textContent = 'AUDIO STRESS: ' + Math.ceil(10 - (performance.now() - t0) / 1000) + ' s';
+      for (let i = 0; i < 20; i++) { const s = sets[Math.floor(Math.random() * sets.length)]; if (SNDS[s]) sfxSet(s, rand(.2, .9), rand(.4, 1.6), rand(.4, 1.6)); }
+      try { sfxBoom(rand(.5, 1.5), rand(0, 30)); sfxDebris(null); robotSfx('hurt', null, { force: true }); } catch (er) {} }, 100); });
+  perfRow('AUDIO', b); }
