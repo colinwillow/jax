@@ -7,7 +7,7 @@ try { const MOVED = { cyan: 'cyanb', cyber2: 'cyanb', cyber3: 'cyanb', jax: 'cya
 function selShow(i) {
   selIdx = (i + CHARS.length) % CHARS.length; const def = CHARS[selIdx]; setTimeout(heroPreload, 600); /* (860) the neighbours, so browsing stays snappy */
   if (RECS[def.id]) useChar(def.id);
-  else { selName.textContent = def.name + '…'; loadChar(def).then(() => { if (CHARS[selIdx] === def) useChar(def.id); }); }
+  else { selName.textContent = def.name + '…'; loadChar(def).then(r => { heroWarm(r); if (CHARS[selIdx] === def) useChar(def.id); }); }
   if (typeof TW !== 'undefined' && !TW.landing && TW.pods) twSync(); // (880) a pick from elsewhere: the wheel faces it
 }
 for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); selStep(d); });
@@ -872,18 +872,19 @@ function twStep(d) { if (!TW.pods) return; const st = twStepAng(); TW.target = (
 function twHide(h) { if (model) model.visible = !h; TW.hidden = h; if (h) twRevealEnd(); }
 function twTink(land) { const now = performance.now() / 1000, w = Math.abs(TW.omega); if (!land && now - TW.tinkT < TW.tinkGap) return; TW.tinkT = now;
   try { if (land) sfxSet('ui', .55, .78, .82); else sfxSet('ui', (w > 12 ? .2 : .36), .92 + Math.min(.18, w * .012), .96 + Math.min(.18, w * .012)); } catch (e) {} }
-function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true); if (TW.rv.on) TW.rv.pend = true;
+function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true); if (TW.rv.on) TW.rv.pend = true; TW.pred = null; clearTimeout(TW.freeT); TW.freeT = setTimeout(heroTitleFree, 2500);
   if (idx !== selIdx) { TW.landing = true; selShow(idx); TW.landing = false; if (RECS[CHARS[idx].id]) twHide(false); else TW.hidden = false; } else twHide(false); }
 function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible = false; return; } if (!TW.pods) twBuild(); const R = TW.root; R.visible = true; dt = Math.min(dt, .05);
   const st = twStepAng();
-  if (TW.st === 'coast') { TW.theta += TW.omega * dt; TW.omega *= Math.exp(-TW.fr * dt); if (Math.abs(TW.omega) < TW.snapW) { TW.st = 'snap'; TW.target = Math.round(TW.theta / st) * st; } }
+  if (TW.st === 'coast') { TW.theta += TW.omega * dt; TW.omega *= Math.exp(-TW.fr * dt); if (Math.abs(TW.omega) < TW.snapW) { TW.st = 'snap'; TW.target = Math.round(TW.theta / st) * st; }
+    { const N = CHARS.length, end = TW.theta + TW.omega / TW.fr, pc = CHARS[((Math.round(end / st) % N) + N) % N]; if (pc && !RECS[pc.id] && TW.pred !== pc.id) { TW.pred = pc.id; loadChar(pc).then(heroWarm).catch(() => {}); } } } /* (902) the predicted landing loads while it coasts (time-sliced: no freeze) */
   else if (TW.st === 'snap') { const c = 2 * Math.sqrt(TW.k) * TW.damp, a = TW.k * (TW.target - TW.theta) - c * TW.omega; TW.omega += a * dt; TW.theta += TW.omega * dt;
     if (Math.abs(TW.target - TW.theta) < .002 && Math.abs(TW.omega) < .05) { TW.theta = TW.target; TW.det = Math.round(TW.theta / st); twLand(); } }
   const det = Math.round(TW.theta / st); if (det !== TW.det && TW.st !== 'idle') { TW.det = det; twTink(false); const N = CHARS.length, d = CHARS[((det % N) + N) % N]; if (selName && d) selName.textContent = d.name; }
   if (TW.hidden && TW.st === 'idle' && model && RECS[CHARS[selIdx].id]) twHide(false); // the landed hero has loaded
   // place: the ring's centre TW.R behind her pad (away from the camera), the front pod on her spot
   selRoot.getWorldPosition(_tgaX); const back = camera.getWorldDirection(_tgbX); back.y = 0; back.normalize(); const C = _tgaX.clone().addScaledVector(back, TW.R); R.position.copy(C); R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
-  const moving = TW.st !== 'idle';
+  const waiting = TW.st === 'idle' && TW.hidden, moving = TW.st !== 'idle' || waiting; /* (902) a landed hero still loading: her pod keeps its holo card up, pulsing -- never a frozen, empty pod */
   // (882) the ring is an ELLIPSE whose sideways radius fits the screen: her neighbours land min(36% of the width, 28% of the height) beside her (a fixed
   // 2.4 m put them off a phone's edge, and huge on desktop)
   { const h0 = _tgaX.clone(), r0 = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), a0 = h0.clone().project(camera), b0 = h0.clone().add(r0).project(camera), ppm = Math.abs(b0.x - a0.x) * innerWidth / 2;
@@ -891,7 +892,7 @@ function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible =
   TW.pods.forEach((p, i) => { const a = i * st - TW.theta, s = Math.sin(a), c = Math.cos(a); p.P.position.set(s * TW.Rx, 0, c * TW.R); p.P.rotation.y = 0;
     const near = Math.abs(Math.atan2(s, c)), f = .2 + .8 * THREE.MathUtils.smoothstep(c, -.3, .95), front = 1 - THREE.MathUtils.smoothstep(near, .18, .6); // f: depth dim; front: how much this pod is HERS
     p.P.scale.setScalar(.82 + .18 * front); p.ringM.opacity = f; p.capM.opacity = f * (.55 + .45 * front) * (1 - front * (moving ? .4 : .92)); /* (882) the others smaller + their top rings dimmer: she reads first */ /* her machine's top ring fades once she is out (it hung over her head, by the logo) */ p.tubeM.opacity = .5 * f * (1 - front * (moving ? .3 : 1)); p.P.visible = c > -.35; /* the pods behind her: skipped */ p.plateM.opacity = .75 * f * (1 - front) * (near < 1.25 ? 1 : 0); p.plate.scale.setScalar(.75);
-    p.cardM.opacity = .55 * f * (moving ? 1 : 1 - front); p.card.lookAt(camera.position.x, p.card.getWorldPosition(_tgcX).y, camera.position.z); p.plate.lookAt(camera.position.x, p.plate.getWorldPosition(_tgcX).y, camera.position.z); p.plate.position.set(0, .24, 0); if (front > .5) TW.frontPod = p; });
+    p.cardM.opacity = .55 * f * (moving ? (waiting && front > .5 ? .7 + .3 * Math.sin(performance.now() / 120) : 1) : 1 - front); p.card.lookAt(camera.position.x, p.card.getWorldPosition(_tgcX).y, camera.position.z); p.plate.lookAt(camera.position.x, p.plate.getWorldPosition(_tgcX).y, camera.position.z); p.plate.position.set(0, .24, 0); if (front > .5) TW.frontPod = p; });
   twRevealTick(dt); }
 // (881) THE REVEAL -- a fast MATERIALIZE when the wheel lands (his: "like opening a Rocket League crate ... it MUST BE QUICK"): her pod FLASHES (TW.rv.flash s:
 // the ring + tube light up, a quiet rising charge), then an overhead EMITTER (her pod's top ring, lit) drives a SCAN PLANE up her body (TW.rv.scan s, eased):
@@ -1277,8 +1278,19 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
 // play starts, heroes nobody is wearing are FREED (textures + geometry disposed, the record dropped) -- kept: the current hero, its clip source, any an online
 // player or a bot wears. A freed hero reloads on demand (the title, a peer). Perf DEBUG: HERO PRELOAD, HEROES LOADED (a readout).
 const HEROMEM = { pre: (() => { try { return localStorage.getItem('jax.heropre') === 'all' ? 'all' : 'near'; } catch (e) { return 'near'; } })(), freed: 0 };
-function heroPreload() { if (!selecting) return; if (HEROMEM.pre === 'all') { for (const c of CHARS) if (!RECS[c.id]) loadChar(c); return; }
-  for (const d of [1, -1]) { const c = CHARS[(selIdx + d + CHARS.length) % CHARS.length]; if (c && !RECS[c.id]) loadChar(c).catch(() => {}); } }
+function heroPreload() { if (!selecting) return; if (HEROMEM.pre === 'all') { for (const c of CHARS) if (!RECS[c.id]) loadChar(c).then(heroWarm); return; }
+  for (const d of [1, -1]) { const c = CHARS[(selIdx + d + CHARS.length) % CHARS.length]; if (c && !RECS[c.id]) loadChar(c).then(heroWarm).catch(() => {}); } }
+// (902) a loaded hero WARMED before she is shown: her textures uploaded one per frame, then her programs compiled (compileAsync) -- her first frame on the title is
+// then a normal frame (the upload was ~40-50 ms on her first draw)
+function heroWarm(rec) { if (!rec || rec.warm || !rec.scene) return rec; rec.warm = 1; const T = []; rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m) for (const k in m) if (m[k] && m[k].isTexture && !T.includes(m[k])) T.push(m[k]); });
+  let i = 0; const step = () => { if (i < T.length) { try { renderer.initTexture(T[i++]); } catch (e) {} requestAnimationFrame(step); } else { try { if (renderer.compileAsync) renderer.compileAsync(rec.scene, camera, stage).catch(() => {}); } catch (e) {} } }; requestAnimationFrame(step); return rec; }
+// (902) the title's memory cap while browsing the wheel: 2.5 s after it settles, heroes outside { her, her neighbours, every clip source } are freed (860's budget)
+function heroTitleFree() { if (!selecting || HEROMEM.pre === 'all') return; const N = CHARS.length, keep = new Set([CHARS[selIdx].id, CHARS[(selIdx + 1) % N].id, CHARS[(selIdx + N - 1) % N].id, charId]);
+  for (const c of CHARS) if (c.clipsFrom) keep.add(c.clipsFrom); for (const id of [...keep]) { let c = CHARS.find(x => x.id === id); while (c && c.clipsFrom) { keep.add(c.clipsFrom); c = CHARS.find(x => x.id === c.clipsFrom); } }
+  const live = new Set(), liveG = new Set(); for (const root of [scene, stage]) root.traverse(o => { if (o.geometry) liveG.add(o.geometry); for (const m of o.material ? [].concat(o.material) : []) for (const q in m) if (m[q] && m[q].isTexture) live.add(m[q]); });
+  for (const id of Object.keys(RECS)) { if (keep.has(id)) continue; const r = RECS[id]; if (r.scene === model || r.scene.parent) continue;
+    r.scene.traverse(o => { if (o.geometry && !liveG.has(o.geometry)) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) for (const q in m) if (m[q] && m[q].isTexture && !live.has(m[q])) m[q].dispose(); });
+    if (r.mixer) r.mixer.stopAllAction(); delete RECS[id]; delete LOADP[id]; HEROMEM.freed++; } }
 function heroKeep() { const k = new Set([charId]); const add = id => { let c = CHARS.find(x => x.id === id); while (c) { k.add(c.id); c = c.clipsFrom && CHARS.find(x => x.id === c.clipsFrom); } };
   add(charId); try { for (const id in NET.peers) { const P = NET.peers[id]; if (P && P.c) add(P.c); } } catch (e) {} try { for (const b of BOT.list) if (b && b.rec && b.rec.def) add(b.rec.def.id); } catch (e) {} return k; }
 function heroFree() { if (selecting || HEROMEM.pre === 'all') return; const keep = heroKeep(); if (!Object.keys(RECS).some(id => !keep.has(id))) return; const live = new Set(), liveG = new Set();

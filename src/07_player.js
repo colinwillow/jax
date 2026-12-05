@@ -658,6 +658,7 @@ function clothTick(rec, dt) { const C = rec && rec.cloth; if (!C || !rec.scene.p
     for (let k = 0; k < N - 1; k++) { const b = ch.bones[k], c = ch.bones[k + 1]; b.updateMatrixWorld(true); const a0 = b.getWorldPosition(new THREE.Vector3()), c0 = c.getWorldPosition(new THREE.Vector3());
       _clA.subVectors(c0, a0).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); _clQ.setFromUnitVectors(_clA, _clB);
       b.getWorldQuaternion(_clP); _clQ.multiply(_clP); b.parent.getWorldQuaternion(_clP); b.quaternion.copy(_clP.invert().multiply(_clQ)); b.updateMatrixWorld(true); } } }
+const CLIPSLICE = { on: (() => { try { return localStorage.getItem('jax.clipslice') !== '0'; } catch (e) { return true; } })(), ms: 8 }; // (902) the clip setup of a hero load, time-sliced (perf DEBUG: HERO LOAD SLICED)
 const LOADP = {}; // one load per hero: the select screen's first pick, the background loads and a hero that borrows another's clips share it
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
@@ -666,7 +667,7 @@ const RECS = {};
 // and given to its mirror bone (Left <-> Right) on that bone's own rest: W'(p) = M(D) * Wrest(p); locals follow from the mirrored parents.
 // The hips' path is reflected too. Rig-independent (works on any rest pose, whatever the bone axes). MIRROR.on = the switch.
 const MIRROR = { on: true, fps: 30, test: n => n.startsWith('katana') };
-function mirrorClip(srcScene, clip) {
+async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902) async: it yields every CLIPSLICE.ms of its frame-by-frame sampling */
   const sc = skClone(srcScene), bones = []; sc.traverse(o => { if (o.isBone) bones.push(o); }); sc.position.set(0, 0, 0); sc.rotation.set(0, 0, 0); sc.scale.set(1, 1, 1);
   const byName = Object.fromEntries(bones.map(b => [b.name, b])), partner = b => byName[b.name.replace(/Left|Right/g, m => m === 'Left' ? 'Right' : 'Left')] || b;
   sc.updateMatrixWorld(true); const restW = new Map(bones.map(b => [b, b.getWorldQuaternion(new THREE.Quaternion())]));
@@ -674,7 +675,7 @@ function mirrorClip(srcScene, clip) {
   const n = Math.max(2, Math.round(clip.duration * MIRROR.fps) + 1), times = new Float32Array(n), Q = new Map(bones.map(b => [b, new Float32Array(n * 4)]));
   const hips = bones.find(b => /Hips$/.test(b.name)), HP = new Float32Array(n * 3), M = q => q.set(q.x, -q.y, -q.z, q.w);
   const W = new Map(), _q = new THREE.Quaternion(), _d = new THREE.Quaternion(), _p = new THREE.Vector3(), inv = new THREE.Matrix4();
-  for (let f = 0; f < n; f++) { const t = Math.min(clip.duration, f / MIRROR.fps); times[f] = t; mx.setTime(t); sc.updateMatrixWorld(true);
+  for (let f = 0; f < n; f++) { if (CLIPSLICE.on && performance.now() - ts > CLIPSLICE.ms) { await new Promise(r => setTimeout(r, 0)); ts = performance.now(); } const t = Math.min(clip.duration, f / MIRROR.fps); times[f] = t; mx.setTime(t); sc.updateMatrixWorld(true);
     for (const b of bones) W.set(b, b.getWorldQuaternion(new THREE.Quaternion()));
     // the mirrored world rotation of every bone
     const W2 = new Map(); for (const b of bones) { const src = partner(b); _d.copy(W.get(src)).multiply(_q.copy(restW.get(src)).invert()); M(_d); W2.set(b, _d.clone().multiply(restW.get(b))); }
@@ -874,8 +875,8 @@ function loadChar1(def, srcRec) {
       if (def.headY) { let h = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; });
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
-      gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
-      if (def.armOut) armSpread(gltf.scene, gltf.animations, def.armOut, def.armMin); // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip
+      retargetClips(srcRec.srcScene, [], gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 }); gltf.animations = srcRec.rawAnims; gltf.rtLazy = { src: srcRec.srcScene }; /* (902) the rest map now; each clip is retargeted in its own time slice (clipStep) */
+      // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip -- armSpread, per clip, in clipStep
       if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
       if (def.cloth || def.hairChains) gltf.cloth = clothBuild(gltf.scene, def.hairChains); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
@@ -973,10 +974,13 @@ function loadChar1(def, srcRec) {
     { rec.scene.updateMatrixWorld(true); const qi = rec.scene.getWorldQuaternion(new THREE.Quaternion()).invert(); rec.restMQ = new Map(); rec.scene.traverse(o => { if (o.isBone) rec.restMQ.set(o.name, qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()))); }); } // (build 189) bind pose, model space
     rec.headRest = []; rec.scene.traverse(o => { if (o.isBone && /(Neck|Head)$/.test(o.name)) rec.headRest.push([o, o.quaternion.clone()]); }); // (build 629) the title idle's head, lifted toward rest (08 TQ.head)
     rec.mixer = new THREE.AnimationMixer(rec.scene);
-    for (const name of CLIPS) {
-      const c = gltf.animations.find(a => a.name === name);
-      if (!c) { console.warn(def.id, 'missing clip', name); continue; }
-      const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float'); // (build 169) katana clips mirrored: the left arm leads
+    // (902, his: 'it kind of waits every time a new character comes up') the clip setup (the katana mirror, seam blends, the halves + actions: ~2/3 of a
+    // hero's load, measured) is TIME-SLICED: CLIPSLICE.ms of it per slice, then the frame goes on -- no ~200 ms freeze on a hero's arrival
+    const clipStep = async name => {
+      let c = gltf.animations.find(a => a.name === name);
+      if (!c) { console.warn(def.id, 'missing clip', name); return; }
+      if (gltf.rtLazy) { c = retargetClips(gltf.rtLazy.src, [c], gltf.scene, gltf.rtCache)[0]; if (def.armOut) armSpread(gltf.scene, [c], def.armOut, def.armMin); } // (902) retargeted here, one clip a step
+      const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? await mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float'); // (build 169) katana clips mirrored: the left arm leads
       if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
       const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
       const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
@@ -985,7 +989,8 @@ function loadChar1(def, srcRec) {
         if (['jump', 'flip', 'roll', 'land', 'chop', 'sweep', ...MELCLIPS].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
       }
       rec.act[name] = pair; rec.W[name] = { lo: 0, up: 0 }; (rec.full || (rec.full = {}))[name] = full;
-    }
+        };
+    const rest = () => {
     rec.W.idle = { lo: 1, up: 1 };
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
@@ -1013,6 +1018,8 @@ function loadChar1(def, srcRec) {
         const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0; }
       done();
     }), undefined, () => done());
+    };
+    (async () => { let t0 = performance.now(); for (const name of CLIPS) { await clipStep(name); if (CLIPSLICE.on && performance.now() - t0 > CLIPSLICE.ms) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } rest(); })().catch(e => { console.warn(def.id, 'clip setup', e); fail(e); });
   }, undefined, fail));
 }
 let charId = null;
