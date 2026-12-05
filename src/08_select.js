@@ -845,14 +845,14 @@ function tlogoTick() { const el = TLOGO.el || (TLOGO.el = document.getElementByI
 // nearest detent on a slightly underdamped spring (a fortune wheel's last settle). Arrows / LB RB / the d-pad step one detent. A TINK (his ui_tick, sfx 'ui') at
 // every detent crossed (pitch up with speed, at most one per TW.tinkGap s, quieter when it purrs), a firmer one on the landing. While it turns she is hidden (the
 // front pod shows its holo card); on the landing the landed hero comes in (selShow). Perf LOOK: TITLE WHEEL ON / OFF (jax.twheel) -- OFF = the old arrows
-const TW = { on: (() => { try { return localStorage.getItem('jax.twheel') !== '0'; } catch (e) { return true; } })(), R: 2.4, theta: 0, omega: 0, st: 'idle', target: 0, det: 0, pods: null, root: null, drag: null,
+const TW = { on: (() => { try { return localStorage.getItem('jax.twheel') !== '0'; } catch (e) { return true; } })(), R: 4, theta: 0, omega: 0, st: 'idle', target: 0, det: 0, pods: null, root: null, drag: null,
   rv: { on: (() => { try { return localStorage.getItem('jax.treveal') !== '0'; } catch (e) { return true; } })(), t: -1, flash: .12, scan: .73, end: .15, pend: false, fx: null }, clip: new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e5),
   pxPerStep: 110, fr: 2.4, snapW: 2.6, k: 70, damp: .62, wMax: 20, tinkGap: .045, tinkT: 0, landing: false,
   col: { cyanb: '#36f4ff', cyan: '#36f4ff', cyber: '#ff3ad2', cyberx: '#c070ff', cyber4: '#ffb020', robot: '#ff8030', roach: '#ff4a8a', peaches: '#ff8fc0', robe: '#7fffd0' } };
 function twStepAng() { return Math.PI * 2 / CHARS.length; }
 function twCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function twBuild() { const root = new THREE.Group(); stage.add(root); TW.root = root; TW.pods = [];
-  const baseGeo = new THREE.CylinderGeometry(.55, .62, .12, 32), ringGeo = new THREE.TorusGeometry(.57, .022, 8, 48).rotateX(Math.PI / 2), tubeGeo = new THREE.CylinderGeometry(.5, .5, 1.95, 32, 1, true), capGeo = new THREE.TorusGeometry(.5, .03, 8, 48).rotateX(Math.PI / 2);
+  const baseGeo = new THREE.CylinderGeometry(.55, .62, .12, 32), ringGeo = new THREE.TorusGeometry(.57, .022, 8, 48).rotateX(Math.PI / 2), tubeGeo = (() => { const g = [0, 1, 2].map(k => new THREE.CylinderGeometry(.011, .011, 1.95, 5).translate(Math.sin(k * 2.094 + .5) * .5, 0, Math.cos(k * 2.094 + .5) * .5)); return mergeGeometries(g); })(), /* (882) three thin glowing RAILS, not a glass tube: the tube's overdraw was 3/4 of the title's frame cost (headless 46 -> 13 ms) */ capGeo = new THREE.TorusGeometry(.5, .03, 8, 48).rotateX(Math.PI / 2);
   const baseMat = new THREE.MeshStandardMaterial({ color: 0x1c1a26, metalness: .75, roughness: .32 });
   const sil = twCanvas(128, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,.15)'); g.fillStyle = gr;
     g.beginPath(); g.arc(w / 2, 34, 19, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(w / 2 - 30, 64); g.lineTo(w / 2 + 30, 64); g.lineTo(w / 2 + 40, 150); g.lineTo(w / 2 + 24, 150); g.lineTo(w / 2 + 20, 250); g.lineTo(w / 2 - 20, 250); g.lineTo(w / 2 - 24, 150); g.lineTo(w / 2 - 40, 150); g.closePath(); g.fill();
@@ -860,7 +860,7 @@ function twBuild() { const root = new THREE.Group(); stage.add(root); TW.root = 
   CHARS.forEach((def, i) => { const col = new THREE.Color(TW.col[def.id] || '#36f4ff'), P = new THREE.Group();
     const base = new THREE.Mesh(baseGeo, baseMat); base.position.y = -.075; /* its top level with the floor: her feet stand ON it (a raised base hid them -> her x-ray showed) */
     const ringM = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false, transparent: true }), ring = new THREE.Mesh(ringGeo, ringM); ring.position.y = .0;
-    const tubeM = new THREE.MeshStandardMaterial({ color: 0xa8e8ff, metalness: .1, roughness: .05, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide }), tube = new THREE.Mesh(tubeGeo, tubeM); tube.position.y = 1.1;
+    const tubeM = new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color(1, 1, 1), .5).multiplyScalar(1.4), toneMapped: false, transparent: true, opacity: .5, depthWrite: false }), tube = new THREE.Mesh(tubeGeo, tubeM); tube.position.y = 1.0;
     const capM = ringM.clone(), cap = new THREE.Mesh(capGeo, capM); cap.position.y = 2.08;
     const cardM = new THREE.MeshBasicMaterial({ map: sil, color: col.clone().multiplyScalar(1.6), transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), card = new THREE.Mesh(new THREE.PlaneGeometry(.62, 1.24), cardM); card.position.y = .86;
     const plateM = new THREE.MeshBasicMaterial({ map: twCanvas(512, 96, (g, w, h) => { g.fillStyle = 'rgba(10,14,30,.55)'; g.fillRect(0, 0, w, h); g.strokeStyle = '#' + col.getHexString(); g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#fff'; g.font = '900 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(def.name, w / 2, h / 2 + 2); }), transparent: true, depthWrite: false, toneMapped: false }), plate = new THREE.Mesh(new THREE.PlaneGeometry(.9, .17), plateM); plate.position.set(0, .24, .64);
@@ -884,9 +884,13 @@ function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible =
   // place: the ring's centre TW.R behind her pad (away from the camera), the front pod on her spot
   selRoot.getWorldPosition(_tgaX); const back = camera.getWorldDirection(_tgbX); back.y = 0; back.normalize(); const C = _tgaX.clone().addScaledVector(back, TW.R); R.position.copy(C); R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
   const moving = TW.st !== 'idle';
-  TW.pods.forEach((p, i) => { const a = i * st - TW.theta, s = Math.sin(a), c = Math.cos(a); p.P.position.set(s * TW.R, 0, c * TW.R); p.P.rotation.y = 0;
+  // (882) the ring is an ELLIPSE whose sideways radius fits the screen: her neighbours land min(36% of the width, 28% of the height) beside her (a fixed
+  // 2.4 m put them off a phone's edge, and huge on desktop)
+  { const h0 = _tgaX.clone(), r0 = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), a0 = h0.clone().project(camera), b0 = h0.clone().add(r0).project(camera), ppm = Math.abs(b0.x - a0.x) * innerWidth / 2;
+    TW.Rx = clamp(Math.min(.38 * innerWidth, .3 * innerHeight) / Math.max(1, ppm * Math.sin(st)), .7, 3); }
+  TW.pods.forEach((p, i) => { const a = i * st - TW.theta, s = Math.sin(a), c = Math.cos(a); p.P.position.set(s * TW.Rx, 0, c * TW.R); p.P.rotation.y = 0;
     const near = Math.abs(Math.atan2(s, c)), f = .2 + .8 * THREE.MathUtils.smoothstep(c, -.3, .95), front = 1 - THREE.MathUtils.smoothstep(near, .18, .6); // f: depth dim; front: how much this pod is HERS
-    p.ringM.opacity = f; p.capM.opacity = f * (1 - front * (moving ? .4 : .92)); /* her machine's top ring fades once she is out (it hung over her head, by the logo) */ p.tubeM.opacity = .13 * f * (1 - front * (moving ? .3 : 1)); p.plateM.opacity = .9 * f * (1 - front);
+    p.P.scale.setScalar(.82 + .18 * front); p.ringM.opacity = f; p.capM.opacity = f * (.55 + .45 * front) * (1 - front * (moving ? .4 : .92)); /* (882) the others smaller + their top rings dimmer: she reads first */ /* her machine's top ring fades once she is out (it hung over her head, by the logo) */ p.tubeM.opacity = .5 * f * (1 - front * (moving ? .3 : 1)); p.P.visible = c > -.35; /* the pods behind her: skipped */ p.plateM.opacity = .75 * f * (1 - front) * (near < 1.25 ? 1 : 0); p.plate.scale.setScalar(.75);
     p.cardM.opacity = .55 * f * (moving ? 1 : 1 - front); p.card.lookAt(camera.position.x, p.card.getWorldPosition(_tgcX).y, camera.position.z); p.plate.lookAt(camera.position.x, p.plate.getWorldPosition(_tgcX).y, camera.position.z); p.plate.position.set(0, .24, 0); if (front > .5) TW.frontPod = p; });
   twRevealTick(dt); }
 // (881) THE REVEAL -- a fast MATERIALIZE when the wheel lands (his: "like opening a Rocket League crate ... it MUST BE QUICK"): her pod FLASHES (TW.rv.flash s:
