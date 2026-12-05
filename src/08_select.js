@@ -424,7 +424,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
 // it puts you in, otherwise a new game with AI ... but you still want to be able to custom-join with friends"). START on the title opens it:
 //   PLAY: PLAY STORY (today's game) · ONLINE · SURVIVAL · CHARACTER · OPTIONS
 //   ONLINE: QUICK PLAY 1v1 / 2v2 / 3v3 / FREE-FOR-ALL (one tap = 11_net's netQuick: an open match or a new one, bots fill in) · PRIVATE MATCH
-//           (HOST: a mode -> the room code + SHARE INVITE LINK; JOIN: type the code) · CO-OP STORY (SOON)
+//           (HOST: a mode -> the room code + SHARE INVITE LINK; JOIN: type the code) · CO-OP (HOST CO-OP free roam / JOIN; QUICK CO-OP + WAVES SOON)
 //   SURVIVAL (his "zombies", a placeholder name): SOLO / ONLINE 2-4, both SOON until the waves exist
 //   CHARACTER: the hero picker + HERO HUE (SOON)
 // Big tiles (dark glass, neon edge), BACK on every screen, grayed tiles say SOON and go nowhere. The pad / keys walk it (mmNav: the nearest
@@ -441,7 +441,11 @@ const MMS = {
   main: { t: 'PLAY', tiles: [{ l: 'PLAY STORY', s: 'the city, the hive, the robots', ic: 'play', wide: 1, hot: 1, f: () => selGo() }, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
     { l: 'SURVIVAL', s: 'hold out against the waves', ic: 'skull', go: 'survival' }, { l: 'CHARACTER', s: 'pick your hero', ic: 'user', go: 'char' }, { l: 'OPTIONS', s: 'controls · sound · look', ic: 'gear', f: () => mmOptions() }] },
   online: { t: 'ONLINE', sub: 'QUICK PLAY: an open match, or a new one with bots', tiles: [...MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmQuick(mo) })),
-    { l: 'PRIVATE MATCH', s: 'host or join friends', ic: 'lock', go: 'private' }, { l: 'CO-OP STORY', s: 'the story, together', ic: 'team', soon: 1 }] },
+    { l: 'PRIVATE MATCH', s: 'host or join friends', ic: 'lock', go: 'private' }, { l: 'CO-OP', s: 'the city together, 2 - 4', ic: 'team', go: 'coop' }] },
+  /* (CO-OP build step 1, docs/COOP.md: his "do we have a co-op mode online?") the host-run co-op (11_net STAGE 3: the host runs the enemies, hives and crates) from the
+     menu: HOST = a co-op room (its code + the invite link `?match=CODE&mode=coop`), JOIN = the same code screen as a private match (the joiner takes the host's mode). */
+  coop: { t: 'CO-OP', sub: 'the open city with friends -- the host runs the enemies', tiles: [{ l: 'HOST CO-OP', s: 'free roam · share the invite', ic: 'plus', wide: 1, hot: 1, f: () => mmHost('coop') },
+    { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }, { l: 'QUICK CO-OP', s: 'an open co-op room', ic: 'globe', soon: 1 }, { l: 'WAVES', s: 'hold the beacon together', ic: 'skull', soon: 1 }] },
   private: { t: 'PRIVATE MATCH', tiles: [{ l: 'HOST', s: 'pick a mode, share the invite', ic: 'plus', go: 'host' }, { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }] },
   host: { t: 'HOST A MATCH', sub: 'pick the mode', tiles: MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmHost(mo) })) },
   survival: { t: 'SURVIVAL', sub: 'the waves are still being built', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', soon: 1 }, { l: 'ONLINE', s: '2 - 4 players', ic: 'team', soon: 1 }] },
@@ -463,9 +467,9 @@ function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.class
     B.appendChild(mmBtn('tile soon wide', mmSvg('gear') + '<b>HERO HUE</b><i>your colours</i><em>SOON</em>', () => mmToast('HERO HUE: SOON')));
     B.appendChild(mmBtn('tile hot wide', '<b>DONE</b>', () => mmBack())); }
   if (MM.at === 'room') { const c = MM.code, link = mmLink(c, MM.mo);
-    B.innerHTML = '<div class="mmcode"><i>ROOM CODE</i><b>' + c + '</b><i>' + (MMODES.find(m => m[0] === MM.mo) || [, MM.mo])[1] + ' · <span id="mmwho">just you so far</span></i></div>';
+    B.innerHTML = '<div class="mmcode"><i>ROOM CODE</i><b>' + c + '</b><i>' + (MM.mo === 'coop' ? ['', 'CO-OP · FREE ROAM'] : MMODES.find(m => m[0] === MM.mo) || [, MM.mo])[1] + ' · <span id="mmwho">just you so far</span></i></div>';
     B.appendChild(mmBtn('tile wide', mmSvg('link') + '<b>SHARE INVITE LINK</b><i>' + link.replace(/^https?:\/\//, '') + '</i>', () => mmShare(c, link)));
-    B.appendChild(mmBtn('tile hot wide', mmSvg('play') + '<b>START MATCH</b><i>friends can still join</i>', () => selGo())); }
+    B.appendChild(mmBtn('tile hot wide', mmSvg('play') + (MM.mo === 'coop' ? '<b>START</b><i>friends can join any time</i>' : '<b>START MATCH</b><i>friends can still join</i>'), () => selGo())); }
   if (MM.at === 'join') { MM.ci = Math.min(MM.ci, 3);
     const w = document.createElement('div'); w.className = 'mmslots tile wide'; w.innerHTML = '<div class="slots">' + [0, 1, 2, 3].map(i => '<span data-i="' + i + '"></span>').join('') + '</div>'
       + '<input id="mmcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"><i>type the 4 letters your friend shares</i>';

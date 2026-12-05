@@ -3,7 +3,7 @@
 His words: *"Do we have a co-op mode online? I'd like to do zombies or waves, or just free roam. Right now all we really have is the story.
 Working with somebody on taking over regions and zones, collecting stuff, getting upgrades and power-ups would be fun, with 1, 2 or 3 other people."*
 
-Status: DESIGN, step 1 only. Nothing here is built yet. Colin picks what stays.
+Status: Colin said GO (Dec 5) and picked the recommended answers (see "Colin's answers" below). Build step 1 BUILT (the CO-OP entry in the PLAY menu).
 Standing rule: everything builds on everything. Co-op is the SAME city, the SAME hives, beacons, loot, bots and netcode. No second copy of any system.
 Every switch below goes in the perf panel (section ONLINE unless it says otherwise).
 
@@ -253,12 +253,17 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
 14. **Progression hooks:** run results to the account, earned crates for co-op (needs the COSMETICS crate edge function).
 15. **Counterattacks** in free roam (BEACONS step 8), decided by the host and shared.
 
-## Open questions for Colin
-1. Free roam: everyone free to go anywhere (costs the host phone more), or a leash to the host (about 80 m)? Recommended: free, with the leash as a fallback switch.
-2. Loot: per player (recommended) or shared, first touch?
-3. Downed + revive in free roam, or just the story's respawn? Recommended: revive (it's what makes it feel like co-op).
-4. Does a sector you secure in a friend's room also count in your own story? Recommended: not to start.
-5. WAVES map: always the sector next to the start, or a rotation of sectors?
+## Colin's answers (Dec 5 2026)
+1. Free roam: go ANYWHERE. The leash (about 80 m to the host) is only a fallback switch on the perf panel.
+2. Loot: PER PLAYER.
+3. Downed + revive: YES, in free roam.
+4. A sector secured as a guest does NOT count in your own story, to start.
+5. WAVES map: the pipe-base sector next to the start. A rotation comes later.
+
+## Built
+- **Step 1** (CO-OP in the PLAY menu): PLAY > ONLINE > **CO-OP** (it replaces the greyed-out CO-OP STORY tile) opens HOST CO-OP / JOIN / QUICK CO-OP (SOON) / WAVES (SOON).
+  HOST CO-OP = `mmHost('coop')`: the room screen reads CO-OP · FREE ROAM, the invite link is `?match=CODE&mode=coop`, START goes in, and friends can join any time.
+  JOIN = the private-match code screen (the joiner switches to the host's mode from its state packets). No netcode change.
 
 ## DONE WHEN
 - [ ] Two phones start CO-OP from the PLAY menu, walk 150 m apart, and both have enemies to fight.
