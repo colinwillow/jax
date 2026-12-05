@@ -786,7 +786,7 @@ function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel o
   F.seek = true; F.mount = true; F.v = new THREE.Vector3(0, 0, 0); F.T = 9; F.ts0 = m.scale.clone();
   /* (852) the flight's fixed frame: start pose, the ONE flip axis (horizontal, across its line of travel), its duration */
   F.p0 = m.position.clone(); F.q0 = tq.clone(); const dir = tp.clone().sub(F.p0); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize();
-  F.ax = new THREE.Vector3(0, 1, 0).cross(dir).normalize(); F.dur = clamp(.45 + F.p0.distanceTo(tp) * .02, .45, .6); F.u = 0;
+  F.ax = new THREE.Vector3(0, 1, 0).cross(dir).normalize(); F.dur = JFLY.pickT; F.u = 0; /* (936) a readable beat: PICKUP TIME (perf) */
   F.body = jetBody(); const Pp = player.pos, bk = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), off = Math.max(0, (tp.x - Pp.x) * bk.x + (tp.z - Pp.z) * bk.z);
   F.off = off; F.G = Math.max(JFLY.gate * F.body.k, F.body.R + off + JFLY.clear); F.H = JFLY.apex * F.body.k + .3; /* the gate distance (behind the MOUNT point) + the apex, by her size */
   return true; }
@@ -811,8 +811,8 @@ function jetBody() { const P = player; let R = .22, top = 1.7, Rb = .18; try { c
 // moving goal (her back socket, re-read every frame): LIFT (straight up, thrusters lit) -> OVER (seek a point JFLY.arc m above-behind her) -> ARRIVE (seek the
 // socket itself, its speed scaled down inside JFLY.slow m) -> LAND (the last ~.3 s it turns to her heading and settles on; a thunk). One slow roll, no flips.
 // Exhaust: shaped sparks down its thrust line. Perf: JET FLY SPEED / ACCEL / ARC.
-const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2, clear: .3, margin: .12, apex: .55, split: .7, settle: .1, bodyC: {} }; /* (797) ~1.5x faster: the whole flight ~1 s */
-try { for (const k of ['vMax', 'aMax', 'arc']) { const v = +localStorage.getItem('jax.jfly2.' + k); if (v > 0) JFLY[k] = v; } } catch (e) {}
+const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2, clear: .3, margin: .12, apex: .55, split: .7, settle: .1, bodyC: {}, pickT: 1.05, flip: true, uA: .38, uB: .62, dockT: .2, apexUp: .55, bob: .08 }; /* (797) ~1.5x faster: the whole flight ~1 s */
+try { for (const k of ['vMax', 'aMax', 'arc', 'pickT']) { const v = +localStorage.getItem('jax.jfly2.' + k); if (v > 0) JFLY[k] = v; } if (localStorage.getItem('jax.jfly2.flip') === '0') JFLY.flip = false; } catch (e) {}
 const _pfM = new THREE.Matrix4(), _jfG2 = new THREE.Vector3(), _jfT = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
 /* (852) the CLICK onto her back: a clamp click + a quick squash of the mounted pack (scale pulse, exact base restored) */
 function jetSquash() { const R = JETPK.root; if (!R) return; sfxSet('clang', .32, 1.35, 1.5); sfxSet('ui', .35, .7, .8); haptic(12); const s0 = R.scale.clone(), t0 = performance.now();
@@ -825,25 +825,28 @@ function jflyStep(F, dt) { const o = F.obj, P = player, up = gravDir(_pfB.set(0,
        mounted pack does a little squash + a clamp click (jetSquash). ORIENTATION: slerp(launch pose -> her live mount pose) times exactly ONE 360 turn about one fixed
        axis, both on the same ease -- no heading term, no angle wrap: at u = 1 it IS the mounted pose (the slerp ends there, the flip is a whole turn) */
     F.u = Math.min(1, F.u + dt / F.dur); const u = F.u, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    /* (874) the path, in cylindrical coords round the MOUNT point (live): ORBIT (e 0..JFLY.split) -- its angle sweeps from where it started round to her
-       back (the short way; from dead ahead it picks a side), its radius from the start to the gate F.G (never inside it after the first quarter), its height
-       from the start to the gate + an apex F.H -- so it always passes OUTSIDE her; then DOCK (JFLY.split..1): straight in along her back normal. Both
-       sub-ranges eased, so it's one smooth curve with a little hang at the gate */
-    const T = _jfT.p, bx = back.x, bz = back.z, sp = JFLY.split;
-    if (F.th0 === undefined) { const dx = F.p0.x - T.x, dz = F.p0.z - T.z; F.r0 = Math.hypot(dx, dz); F.y0 = F.p0.y - T.y; F.thA = Math.atan2(dx, dz); }
-    const thB = Math.atan2(bx, bz); if (F.th0 === undefined) { let d = thB - F.thA; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > 2.9) d = 2.9 * (d < 0 ? -1 : 1) + (d < 0 ? -.24 : .24); F.dTh = d; F.th0 = thB - d; }
-    const uS = 1 - JFLY.settle / F.dur, g2 = Math.max(.05, F.body.Rb - F.off + .1); /* the SETTLE: the last JFLY.settle s, from just off her back (g2) onto the mount */
-    if (u < uS) { const w = u / uS, ew = w < .5 ? 4 * w * w * w : 1 - Math.pow(-2 * w + 2, 3) / 2;
-      if (ew < sp) { const s1 = ew / sp, a1 = s1 * s1 * (3 - 2 * s1), th = thB - F.dTh * (1 - a1);
-        let rho = F.r0 + (F.G - F.r0) * a1; const rmin = F.r0 + (F.G - F.r0) * Math.min(1, s1 / .25); if (F.r0 < F.G) rho = Math.max(rho, rmin);
-        const h = F.y0 + (.05 - F.y0) * a1 + F.H * Math.sin(Math.PI * Math.min(1, s1 * 1.05));
-        o.position.set(T.x + Math.sin(th) * rho, T.y + h, T.z + Math.cos(th) * rho); }
-      else { const s2 = (ew - sp) / (1 - sp), a2 = s2 * (2 - s2), dd = F.G + (g2 - F.G) * a2; o.position.set(T.x + bx * dd, T.y + .05 * (1 - a2), T.z + bz * dd); } }
-    else { const s3 = (u - uS) / (1 - uS), a3 = s3 * s3 * (3 - 2 * s3), dd = g2 * (1 - a3); o.position.set(T.x + bx * dd, T.y, T.z + bz * dd); }
+    /* (874's orbit path replaced by 936's four-phase beat below) */
+    /* (936, his: "it goes on your back so quickly it looks horrible ... more ELEGANT: it boosts up, flips, lands on your back, nice and smooth"): a ~1 s
+       BEAT in four eased phases (u = F.u over PICKUP TIME), every point re-aimed at her live mount (+ her measured body, 880):
+         LIFT  0 .. JFLY.uA   -- off the pickup spot with a thrust puff, a cubic UP and over to the APEX: above her head (her measured top + JFLY.apexUp)
+                                and F.G behind her back -- the camera's side, so it never passes behind her head or through her
+         FLIP  uA .. uB       -- it hangs at the apex (a little bob) while it does ONE clean flip (FLIP ON/OFF), the flip eased over u .3 .. .68
+         GLIDE uB .. uS       -- it drops / glides straight down onto the gate behind her back
+         DOCK  uS .. 1        -- in along her back normal onto the mount, eased; the click + a tiny squash (jetSquash) on contact */
+    const T = _jfT.p, bx = back.x, bz = back.z, uA = JFLY.uA, uB = JFLY.uB, uS = 1 - JFLY.dockT / F.dur;
+    const apexY = (player.pos.y + F.body.h + JFLY.apexUp) - T.y, ax = T.x + bx * F.G, az = T.z + bz * F.G, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, io = x => { x = clamp(x, 0, 1); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+    if (!F.puffed) { F.puffed = true; ringFx(F.p0.clone(), { kind: 'shock', r: .7, normal: up.clone(), tint: [.6, 1.8, 2.2] }); sfxSet('whoosh', .5, .8, .9);
+      for (let q = 0; q < 16; q++) { const a = q / 16 * 6.283; spark(F.p0.clone(), new THREE.Vector3(Math.cos(a) * 3, rand(-.5, .5), Math.sin(a) * 3), rand(.25, .4), rand(.12, .2), 8 + (q % 4), [.6, 2, 2.4], { drag: 3.5 }); } }
+    if (u < uA) { const w = io(u / uA), a = 1 - w, c1y = T.y + apexY; /* the cubic: p0 -> straight up first -> across at the apex height -> apex */
+      const c1x = F.p0.x, c1z = F.p0.z, c2x = ax + (F.p0.x - ax) * .35, c2z = az + (F.p0.z - az) * .35;
+      o.position.set(a * a * a * F.p0.x + 3 * a * a * w * c1x + 3 * a * w * w * c2x + w * w * w * ax, a * a * a * F.p0.y + 3 * a * a * w * c1y + 3 * a * w * w * c1y + w * w * w * (T.y + apexY), a * a * a * F.p0.z + 3 * a * a * w * c1z + 3 * a * w * w * c2z + w * w * w * az); }
+    else if (u < uB) { const s1 = (u - uA) / (uB - uA); o.position.set(ax, T.y + apexY + JFLY.bob * Math.sin(Math.PI * s1), az); }
+    else if (u < uS) { const w = io((u - uB) / (uS - uB)); o.position.set(ax, T.y + apexY + (.05 - apexY) * w, az); }
+    else { const w = sm((u - uS) / (1 - uS)), dd = F.G * (1 - w); o.position.set(T.x + bx * dd, T.y + .05 * (1 - w), T.z + bz * dd); }
     F.trail && F.trail.push([u, o.position.x, o.position.y, o.position.z]);
-    o.quaternion.copy(F.q0).slerp(_jfT.q, e).premultiply(_jfQ.setFromAxisAngle(F.ax, 6.2832 * e));
+    { const fk = JFLY.flip ? (x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); })((u - .3) / .38) : 0; o.quaternion.copy(F.q0).slerp(_jfT.q, e).premultiply(_jfQ.setFromAxisAngle(F.ax, 6.2832 * fk)); } /* ONE flip, at the apex */
     o.scale.copy(F.ts0).lerp(_jfT.s, e);
-    if (u < .9 && Math.random() < .7) { const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion); spark(o.position.clone().addScaledVector(dn, .25), dn.multiplyScalar(rand(3, 6)), rand(.1, .18), rand(.07, .12), 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
+    if ((u < JFLY.uA + .05 || (u > JFLY.uB && u < .95)) && Math.random() < .8) { /* exhaust while it boosts up + glides down */ const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion); spark(o.position.clone().addScaledVector(dn, .25), dn.multiplyScalar(rand(3, 6)), rand(.1, .18), rand(.07, .12), 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
     if (u >= 1) { o.position.copy(_jfT.p); o.quaternion.copy(_jfT.q); o.scale.copy(_jfT.s); JETPK.root.updateWorldMatrix(true, false); JFLY.last = { err: +(o.quaternion.angleTo(_jfQ2.setFromRotationMatrix(_pfM.copy(JETPK.root.matrixWorld).extractRotation(JETPK.root.matrixWorld))) * 57.3).toFixed(3), off: +o.position.distanceTo(_jfT.p).toFixed(4), dur: F.dur }; jetSquash(); F.sock(_pfA); return true; }
     F.sock(_pfA); return false; }
   F.sock(_pfA); const d = o.position.distanceTo(_pfA);
@@ -1234,7 +1237,9 @@ setTimeout(() => {
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 6; r.step = .5; r.value = INV.dropK; r.style.width = '90px'; const lt = () => t.textContent = 'POWER DROPS x' + INV.dropK; lt();
     for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     r.addEventListener('input', () => { INV.dropK = +r.value; lt(); try { localStorage.setItem('jax.pwdrops', r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
-  for (const [lab, key, lo, hi, st] of [['JET FLY SPEED', 'vMax', 3, 16, .5], ['JET FLY ACCEL', 'aMax', 8, 60, 1], ['JET FLY ARC', 'arc', 0, 3.5, .1]]) if (row) { /* (792) the jetpack's self-landing flight */
+  if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'JET PICKUP FLIP: ' + (JFLY.flip ? 'ON' : 'OFF'); lb(); /* (936) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JFLY.flip = !JFLY.flip; try { localStorage.setItem('jax.jfly2.flip', JFLY.flip ? '1' : '0'); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  for (const [lab, key, lo, hi, st] of [['JET PICKUP TIME s', 'pickT', .5, 2, .05], ['JET FLY SPEED', 'vMax', 3, 16, .5], ['JET FLY ACCEL', 'aMax', 8, 60, 1], ['JET FLY ARC', 'arc', 0, 3.5, .1]]) if (row) { /* (792) the jetpack's self-landing flight */
     const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = st; r.value = JFLY[key]; r.style.width = '90px'; const lt = () => t.textContent = lab + ' ' + JFLY[key]; lt();
     for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });

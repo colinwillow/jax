@@ -417,8 +417,8 @@ function hudPulse(kind, s = 1, el) { if (!LIT.on || !THUD.on || !LIT.all.parentN
 // GRID 3x2 (default) / STEPS 3-2-1 (left-aligned stairs). The frame is a placeholder (glass + ghost slot rings; no CSS filter) until his drawn one lands.
 // CAMERA BUTTON (perf CAMERA + SETTINGS row, jax.cambtn): AUTO (default: MENU ONLY in landscape, SHOW in portrait) / SHOW / MENU ONLY -- MENU ONLY hides the
 // button; the view stays in the SETTINGS menu's CAMERA row (FAR / CLOSE / AUTO).
-const LCOL = { lay: thudLS('jax.pwlay2', 'arc'), cam: thudLS('jax.cambtn', 'auto'), cell: 40, gap: 6, pad: 6, base: null, vis: '' };
-if (!['rail', 'grid', 'steps', 'arc'].includes(LCOL.lay)) LCOL.lay = 'arc'; if (!['auto', 'show', 'menu'].includes(LCOL.cam)) LCOL.cam = 'auto';
+const LCOL = { lay: thudLS('jax.pwlay', 'grid'), cam: thudLS('jax.cambtn', 'auto'), cell: 40, gap: 6, pad: 6, base: null, vis: '' };
+if (!['rail', 'grid', 'steps'].includes(LCOL.lay)) LCOL.lay = 'grid'; if (!['auto', 'show', 'menu'].includes(LCOL.cam)) LCOL.cam = 'auto';
 { const st = document.createElement('style'); st.textContent = 'body.camhide #cam { display: none !important; }'
   + ' #pwrail.lgrid { box-sizing: border-box; background-color: rgba(12,16,24,.22); border: 1px solid rgba(255,255,255,.2); border-radius: 12px;'
   + ' background-image: radial-gradient(circle at 20px 20px, rgba(255,255,255,0) 17px, rgba(255,255,255,.16) 18px, rgba(255,255,255,.16) 19px, rgba(255,255,255,0) 20px);'
@@ -428,12 +428,11 @@ function lcolApply() { const L = innerWidth > innerHeight, el = typeof invRail =
   document.body.classList.toggle('camhide', lcolCamHidden());
   if (!el) return; if (LCOL.base === null) LCOL.base = el.style.cssText;
   const left = INV.side !== 'right';
-  if (!L || !left) { lcolArcOff(el); /* portrait (or the rail on the right): exactly as before */ if (el.classList.contains('lgrid') || el.dataset.lcol) { el.style.cssText = LCOL.base; el.classList.remove('lgrid'); delete el.dataset.lcol; INV.disp = 'flex'; invSide(); for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } }
+  if (!L || !left) { /* portrait (or the rail on the right): exactly as before */ if (el.classList.contains('lgrid') || el.dataset.lcol) { el.style.cssText = LCOL.base; el.classList.remove('lgrid'); delete el.dataset.lcol; INV.disp = 'flex'; invSide(); for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } }
     if (gog && gog.dataset.lcol) { gog.style.top = ''; gog.style.bottom = 'calc(env(safe-area-inset-bottom) + 34% - 50px)'; delete gog.dataset.lcol; }
     if (cam && cam.dataset.lcol) { cam.style.top = ''; cam.style.bottom = ''; delete cam.dataset.lcol; } return; }
   const sr = hudStack.getBoundingClientRect(), top0 = Math.round((sr.height > 0 ? sr.bottom : innerHeight * .25) + 10 + Math.round(Math.max(16, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stackw')) || 180) * .085))) /* (885) room for the gun label under the bars */, C = LCOL.cell, G = LCOL.gap, P = LCOL.pad;
   el.dataset.lcol = '1'; el.style.top = top0 + 'px'; el.style.left = 'calc(env(safe-area-inset-left) + 14px)'; el.style.right = ''; let bottom;
-  lcolArcOff(el); if (LCOL.lay === 'arc') { lcolArc(el, top0, gog, cam); return; }
   if (LCOL.lay === 'rail') { el.classList.remove('lgrid'); INV.disp = 'flex'; el.style.display = 'flex'; el.style.maxHeight = '24%'; el.style.padding = '2px'; el.style.width = ''; el.style.height = ''; el.style.clipPath = ''; el.style.overflowY = 'auto'; el.style.overflowX = 'hidden'; el.style.gap = '8px'; el.style.flexDirection = 'column'; el.style.minHeight = ''; el.style.gridTemplateColumns = '';
     for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } bottom = top0 + innerHeight * .24; }
   else { const rows = LCOL.lay === 'steps' ? 3 : 2, w = 3 * C + 2 * G + 2 * P + 2, h = rows * C + (rows - 1) * G + 2 * P + 2;
@@ -451,8 +450,8 @@ function lcolSlots() { /* the visible buttons -> cells (STEPS: row 1 x3, row 2 x
 setInterval(() => { if (INV.el && INV.el.classList.contains('lgrid')) lcolSlots(); }, 300);
 addEventListener('resize', () => setTimeout(lcolApply, 120));
 setTimeout(() => { lcolApply();
-  const LL = { arc: 'ARC (around the thumb)', rail: 'RAIL', grid: 'GRID 3x2', steps: 'STEPS 3-2-1' }, K = Object.keys(LL), b = document.createElement('button'), lb = () => b.textContent = 'POWER-UP LAYOUT: ' + LL[LCOL.lay]; lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LCOL.lay = K[(K.indexOf(LCOL.lay) + 1) % K.length]; thudSS('jax.pwlay2', LCOL.lay); lcolApply(); lb(); });
+  const LL = { rail: 'RAIL', grid: 'GRID 3x2', steps: 'STEPS 3-2-1' }, K = Object.keys(LL), b = document.createElement('button'), lb = () => b.textContent = 'POWER-UP LAYOUT: ' + LL[LCOL.lay]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LCOL.lay = K[(K.indexOf(LCOL.lay) + 1) % 3]; thudSS('jax.pwlay', LCOL.lay); lcolApply(); lb(); });
   const CL = { auto: 'AUTO (MENU ONLY in landscape)', show: 'SHOW', menu: 'MENU ONLY' }, CK = Object.keys(CL), b2 = document.createElement('button'), lb2 = () => b2.textContent = 'CAMERA BUTTON: ' + CL[LCOL.cam]; lb2();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LCOL.cam = CK[(CK.indexOf(LCOL.cam) + 1) % 3]; thudSS('jax.cambtn', LCOL.cam); lcolApply(); lb2(); });
   try { perfRow('LOOK', b); perfRow('CAMERA', b2); } catch (e) {}
@@ -470,44 +469,3 @@ WLBL.el.id = 'wpnlabel'; hudStack.appendChild(WLBL.el);
 function wlblName() { const w = typeof weapon === 'function' ? weapon() : 'pistol'; if (w === 'dual' && typeof DBP !== 'undefined' && DBP.kR !== DBP.kL) return 'UZI + PISTOL'; if (w === 'dual' && typeof DBP !== 'undefined' && DBP.kR === 'uzi') return 'DUAL UZIS'; return WLBL.N[w] || String(w).toUpperCase(); }
 setInterval(() => { if (selecting) return; const n = wlblName(); if (n === WLBL.cur) return; const first = !WLBL.cur; WLBL.cur = n; WLBL.el.textContent = n;
   if (!first) WLBL.el.animate([{ opacity: .4, translate: '0 3px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); }, 200);
-
-// ---------------------------------------------------------------- (927, his landscape shot: "the optimal place for your thumb on the left side kind of overlaps the container
-// we built for the power-ups -- we need a more interesting shape, something that goes AROUND where your thumb would be"): POWER-UP LAYOUT ARC (the default). The
-// slots sit along an arc AROUND the left thumb's rest zone -- above and outside the move pad's ring (radius PAD_R + 46 from its centre), never under it -- in a
-// baked cyber band (an SVG: translucent fill, a thin white rim, cyan end ticks, ghost slot rings; no CSS filter), the goggles in the next place along it. The
-// rest zone is where the left thumb really lands: the move pad floats, so its touch-down points are averaged (pads.L), and the arc re-lays itself when that
-// drifts > 16 px. Before the first touch: 17 % across, 70 % down. Landscape only; portrait keeps its column.
-LCOL.rest = null; LCOL.arcEl = null; LCOL.arcKey = '';
-const SAFEP = document.createElement('div'); SAFEP.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left)'; document.body.appendChild(SAFEP);
-function safeL() { return parseFloat(getComputedStyle(SAFEP).paddingLeft) || 0; } /* the notch side in landscape */
-function lcolRest() { const W = innerWidth, H = innerHeight, d = { x: W * .17, y: H * .7 }; const r = LCOL.rest || d; return { x: clamp(r.x, W * .1, W * .34), y: clamp(r.y, H * .5, H * .86) }; }
-function lcolArcOff(el) { if (LCOL.arcEl) LCOL.arcEl.style.display = 'none'; if (el && el.dataset.arc) { delete el.dataset.arc; el.style.position = 'fixed'; el.style.width = el.style.height = ''; for (const b of el.children) { b.style.position = ''; b.style.left = b.style.top = ''; } } }
-function lcolArcPts(top0) { const R0 = lcolRest(), W = innerWidth, H = innerHeight, sl = 14 + safeL(), N = 8;
-  for (let Ra = (typeof PAD_R !== 'undefined' ? PAD_R : 65) + 46; Ra < 220; Ra += 10) { const dA = 48 / Ra, pts = [];
-    for (let a = -Math.PI * 1.15; a <= .35 && pts.length < N; a += .02) { const x = R0.x + Math.cos(a) * Ra, y = R0.y + Math.sin(a) * Ra;
-      const ok = x >= sl + 22 && x <= W * .45 && y >= top0 + 22 && y <= H - 26; if (!ok) { if (pts.length) break; continue; } pts.push({ x, y, a }); a += dA - .02; }
-    if (pts.length >= 7) return { c: R0, Ra, pts }; }
-  return { c: R0, Ra: 120, pts: [] }; }
-function lcolArc(el, top0, gog, cam) { const A = lcolArcPts(top0), P = A.pts; if (P.length < 2) return;
-  const xs = P.map(p => p.x), ys = P.map(p => p.y), bx = Math.floor(Math.min(...xs) - 30), by = Math.floor(Math.min(...ys) - 30), bw = Math.ceil(Math.max(...xs) + 30) - bx, bh = Math.ceil(Math.max(...ys) + 30) - by;
-  el.dataset.arc = '1'; el.dataset.lcol = '1'; el.classList.remove('lgrid'); INV.disp = 'block'; Object.assign(el.style, { display: 'block', position: 'fixed', left: bx + 'px', top: by + 'px', right: '', width: bw + 'px', height: bh + 'px', maxHeight: 'none', minHeight: '', overflow: 'visible', padding: '0', clipPath: '', gap: '0', gridTemplateColumns: '', flexDirection: '' });
-  LCOL.arcP = P.map(p => ({ x: p.x - bx, y: p.y - by })); LCOL.vis = ''; lcolArcSlots();
-  /* the frame: an annular band from the first slot to the 6th (the goggles' place after it stays open), ghost rings at the 6 slots */
-  if (!LCOL.arcEl) { LCOL.arcEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); LCOL.arcEl.id = 'pwarc'; LCOL.arcEl.style.cssText = 'position:fixed;z-index:6;pointer-events:none;overflow:visible;opacity:var(--hudop,.85)'; document.body.appendChild(LCOL.arcEl); }
-  const S = LCOL.arcEl, n = Math.min(6, P.length), a0 = P[0].a - 24 / A.Ra, a1 = P[n - 1].a + 24 / A.Ra, ri = A.Ra - 25, ro = A.Ra + 25, cx = A.c.x - bx, cy = A.c.y - by;
-  const pt = (r, a) => (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r).toFixed(1), big = a1 - a0 > Math.PI ? 1 : 0;
-  const band = `M ${pt(ro, a0)} A ${ro} ${ro} 0 ${big} 1 ${pt(ro, a1)} L ${pt(ri, a1)} A ${ri} ${ri} 0 ${big} 0 ${pt(ri, a0)} Z`;
-  let rings = ''; for (let i = 0; i < n; i++) rings += `<circle cx="${(P[i].x - bx).toFixed(1)}" cy="${(P[i].y - by).toFixed(1)}" r="19" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1.2"/>`;
-  const tick = a => `<path d="M ${pt(ri - 3, a)} L ${pt(ro + 3, a)}" stroke="#4ff6ff" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>`;
-  S.setAttribute('width', bw); S.setAttribute('height', bh); S.setAttribute('viewBox', `0 0 ${bw} ${bh}`); Object.assign(S.style, { left: bx + 'px', top: by + 'px', display: selecting ? 'none' : 'block' });
-  S.innerHTML = `<path d="${band}" fill="rgba(12,16,26,.30)" stroke="rgba(255,255,255,.30)" stroke-width="1.2"/><path d="M ${pt(ro - 4, a0 + .06)} A ${ro - 4} ${ro - 4} 0 ${big} 1 ${pt(ro - 4, a1 - .06)}" fill="none" stroke="rgba(120,240,255,.25)" stroke-width="1"/>${rings}${tick(a0)}${tick(a1)}`;
-  /* the goggles (and the camera when shown) in the places after the slots */ const place = (e, i, sz) => { const p = P[Math.min(i, P.length - 1)]; e.dataset.lcol = '1'; e.style.bottom = 'auto'; e.style.left = Math.round(p.x - sz / 2) + 'px'; e.style.top = Math.round(p.y - sz / 2) + 'px'; };
-  if (gog) place(gog, n, gog.offsetWidth || 54); if (cam) place(cam, n + 1, cam.offsetWidth || 54);
-  LCOL.arcKey = Math.round(A.c.x) + ',' + Math.round(A.c.y); }
-function lcolArcSlots() { const el = INV.el; if (!el || !el.dataset.arc || !LCOL.arcP) return; const vis = [...el.children].filter(b => b.style.display !== 'none');
-  vis.forEach((b, i) => { const p = LCOL.arcP[Math.min(i, 5)]; b.style.position = 'absolute'; b.style.left = Math.round(p.x - b.offsetWidth / 2) + 'px'; b.style.top = Math.round(p.y - b.offsetHeight / 2) + 'px'; b.style.gridRow = b.style.gridColumn = ''; }); }
-setInterval(() => { if (selecting || innerWidth <= innerHeight || LCOL.lay !== 'arc') { if (LCOL.arcEl && (selecting || innerWidth <= innerHeight)) LCOL.arcEl.style.display = 'none'; return; }
-  if (LCOL.arcEl && LCOL.arcEl.style.display === 'none' && INV.el && INV.el.dataset.arc) LCOL.arcEl.style.display = 'block';
-  lcolArcSlots(); const L = typeof pads !== 'undefined' && pads.L; if (!L || L.id !== null || !(L.ox > 0) || L.ox > innerWidth * .5) return; /* settled touch-downs on the left half */
-  const R = LCOL.rest || { x: L.ox, y: L.oy }; LCOL.rest = { x: R.x + (L.ox - R.x) * .3, y: R.y + (L.oy - R.y) * .3 }; const k = lcolRest(), [ox, oy] = (LCOL.arcKey || '0,0').split(',').map(Number);
-  if (Math.hypot(k.x - ox, k.y - oy) > 16) lcolApply(); }, 400);
