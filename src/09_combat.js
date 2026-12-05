@@ -771,6 +771,7 @@ function swingBone(bone, from, to) { // rotate `bone` in WORLD space by the swin
   bone.updateMatrixWorld(true);
 }
 /* (915) is the elbow on the POLE's side of the shoulder -> hand line? (false = an inverted / inside bend) */
+const _ohE = new THREE.Vector3(), _ohN = new THREE.Vector3(), _ohP = new THREE.Vector3(), _ohC = new THREE.Vector3();
 function ikElbowSide(upper, lower, hand, pole) { upper.updateMatrixWorld(true); const a = upper.getWorldPosition(new THREE.Vector3()), b = lower.getWorldPosition(new THREE.Vector3()), c = hand.getWorldPosition(new THREE.Vector3());
   const n = c.clone().sub(a); const L = n.length(); if (L < 1e-4) return true; n.divideScalar(L); const e = b.clone().sub(a); e.addScaledVector(n, -e.dot(n)); if (e.length() < .01) return true; /* straight: no side */
   const p = pole.clone().addScaledVector(n, -pole.dot(n)); return p.lengthSq() < 1e-6 || e.dot(p) > 0; }
@@ -1441,16 +1442,18 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
     /* (915, his on GRIM: "when the arm comes back down his ELBOW INVERTS for a moment"): (1) the target was lerp(the clip's hand -> the aim, k): lowering, it
        dropped under the shoulder, the shoulder->target line swung onto the pole (down + out) and the pole's projection off that line went to ~0 and FLIPPED
        side -- the elbow popped inside. Now the pole is from her BODY frame and leans BEHIND her as the arm points down (an arm hanging down bends its elbow
-       back), so it never lies along the arm. (2) the IK went fully on at k > .01 and fully off below -- now it always solves to the full aim and the result is
-       BLENDED into the clip's own arm by k (slerp of the shoulder + elbow rotations): a smooth weight, no switch. (3) the bend side is checked (ikElbowSide)
-       and, if the solver ever put the elbow on the wrong side of the arm line, the IK result is dropped for that frame (the clip's arm, never an inverted one) */
-    const qU = B.RightArm.quaternion.clone(), qL = B.RightForeArm.quaternion.clone();
-    _dT.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach).add(_b.set(-fz * DUALPOSE.spread, 0, fx * DUALPOSE.spread));
-    const ny = _t.subVectors(_dT, _dS).normalize().y, back = DUALPOSE.back + Math.max(0, -ny) * DUALPOSE.backDown;
-    const pole = new THREE.Vector3(-fz * DUALPOSE.out - fx * back, -DUALPOSE.down, fx * DUALPOSE.out - fz * back); /* her right = (-fz, 0, fx), her back = (-fx, 0, -fz) */
+       back), so it never lies along the arm. (2) the IK went fully on at k > .01 and fully off below -- now it runs
+       down to k = .001, where it already equals the clip's arm (920b below): a smooth weight, no switch. (3) the bend side is checked (ikElbowSide, debug count DUALPOSE.flipN) */
+    /* (920b) measured on GRIM / ROBOTHEAD: the CLIP's own elbow (arm down) sits on a different side of the arm line than the IK's pole, so a blend of the
+       two swung the elbow ACROSS the arm. Now the IK always solves, the target runs clip hand -> aim by k, and the elbow's side ROTATES about the arm line
+       from the clip's own elbow direction to the natural pole by k (the short way) -- at k = 0 it is the clip's arm exactly, and the elbow never crosses */
+    B.RightForeArm.getWorldPosition(_ohE); const aim = _t.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach).add(_b.set(-fz * DUALPOSE.spread, 0, fx * DUALPOSE.spread));
+    _dT.copy(_cc).lerp(aim, k); const n = _ohN.subVectors(_dT, _dS).normalize(), back = DUALPOSE.back + Math.max(0, -n.y) * DUALPOSE.backDown;
+    const nat = _ohP.set(-fz * DUALPOSE.out - fx * back, -DUALPOSE.down, fx * DUALPOSE.out - fz * back); nat.addScaledVector(n, -nat.dot(n)).normalize(); /* her right = (-fz, 0, fx), her back = (-fx, 0, -fz) */
+    const ec = _ohC.subVectors(_ohE, _dS); ec.addScaledVector(n, -ec.dot(n)); if (ec.lengthSq() < 1e-5) ec.copy(nat); else ec.normalize();
+    let ang = Math.acos(clamp(ec.dot(nat), -1, 1)); if (ec.clone().cross(nat).dot(n) < 0) ang = -ang; const pole = ec.clone().applyAxisAngle(n, ang * k);
     ik2(B.RightArm, B.RightForeArm, B.RightHand, _dT.clone(), pole);
-    if (!ikElbowSide(B.RightArm, B.RightForeArm, B.RightHand, pole)) { B.RightArm.quaternion.copy(qU); B.RightForeArm.quaternion.copy(qL); DUALPOSE.flipN = (DUALPOSE.flipN || 0) + 1; }
-    else { B.RightArm.quaternion.copy(qU.slerp(B.RightArm.quaternion, k)); B.RightForeArm.quaternion.copy(qL.slerp(B.RightForeArm.quaternion, k)); }
+    if (!ikElbowSide(B.RightArm, B.RightForeArm, B.RightHand, pole)) DUALPOSE.flipN = (DUALPOSE.flipN || 0) + 1;
     B.RightArm.updateMatrixWorld(true); }
   /* (his: "when she's running it's moving back and forth") the barrel is ALWAYS steered: k = 0 a relaxed LOW READY (forward, DUALPOSE.low rad down),
      k = 1 straight at the crosshair -- the arm still swings, the gun stays barrel-forward */
