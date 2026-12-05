@@ -37,7 +37,14 @@ loadChar(CHARS[selIdx]).then(r => { try { heroWarm(r); } catch (e) {} return r; 
        ONE fixed box: PRESS (blinking) above a canvas the size of one flipbook frame, showing frame 0 (pulsing); ONE tap anywhere on the screen plays frames 0..15
        IN THAT SAME canvas (nothing is swapped, nothing moves), then the screen fades into the title. ?tapstart forces it under automation (for a check) */
     const FLIPS = { fps: 24, img: new Image() }; FLIPS.img.src = './images/ui/start_flip.webp?v=' + BUILD;
-    if (autoGo) { const tryGo = n => { if (selecting && model) selGo(); if (selecting && n < 80) setTimeout(() => tryGo(n + 1), 150); else go(); }; setTimeout(() => tryGo(0), 200); } /* (899) into play FIRST (its loader covers the screen), then the boot screen goes: the title never shows; retried until play has really begun */ else if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
+    if (autoGo) { const tryGo = n => { if (selecting && model) selGo(); if (selecting && n < 80) setTimeout(() => tryGo(n + 1), 150); else go(); }; setTimeout(() => tryGo(0), 200); } /* (899) into play FIRST (its loader covers the screen), then the boot screen goes: the title never shows; retried until play has really begun */ else if (!tap) setTimeout(go, 350);
+    else if (window.EMB && window.EMB.on) { /* (932) THE EMBLEM: loaded -> LOCK IN (PRESS START); one tap anywhere / A / START -> the keystone UNLOCK, then into the title */
+      try { sfxSet('ui', .35, .8, .85); } catch (er) {} window.EMB.lock(); let fired = false;
+      const fire = e => { if (fired) return; fired = true; if (e) { e.preventDefault(); e.stopPropagation(); }
+        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSure('cv_big', .75, .98, 1.02); sfxSure('ui', .5, 1.05, 1.15); } catch (er) {}
+        window.EMB.unlock(go); };
+      setTimeout(() => { L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', fire); L.addEventListener('touchstart', fire, { passive: false }); window.__lstartFire = fire; }, 600); }
+    else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
       const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: min(86vw, 560px); pointer-events: none; }
         #lstart img { display: block; width: 58%; height: auto; margin: 0 auto 2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } }
         #lstart canvas { display: block; width: 100%; height: auto; } #lstart canvas.idle { animation: lstartP 1.8s ease-in-out infinite; } @keyframes lstartP { 50% { opacity: .72; } }`;
@@ -1716,3 +1723,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   const t = document.createElement('div'); t.style.cssText = 'font:700 10px system-ui;color:#cff;padding:2px 0';
   setInterval(() => { if (!document.getElementById('perf') || !t.isConnected) return; const m = renderer.info.memory; t.textContent = 'HEROES LOADED ' + Object.keys(RECS).length + '/' + CHARS.length + ' (freed ' + HEROMEM.freed + ') · GPU geo ' + m.geometries + ' tex ' + m.textures + (performance.memory ? ' · heap ' + Math.round(performance.memory.usedJSHeapSize / 1e6) + ' MB' : ''); }, 1000);
   perfRow('DEBUG', b); perfRow('DEBUG', t); }, 0);
+/* (932) LOADING EMBLEM: ON (the vector emblem, its LOADING / PRESS START / unlock stages) / OFF (the old bar + flipbook) -- read at boot, so it shows next launch */
+setTimeout(() => { if (typeof perfRow !== 'function') return; let on = true; try { on = localStorage.getItem('jax.lemb') !== '0'; } catch (e) {}
+  const b = document.createElement('button'), lb = () => b.textContent = 'LOADING EMBLEM: ' + (on ? 'ON' : 'OFF (old art)') + ' -- next launch'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; try { localStorage.setItem('jax.lemb', on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
