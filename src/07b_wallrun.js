@@ -394,18 +394,23 @@ function wrIK(dt) { wrMantleIK(dt); hlIK(); /* (build 438) the hard landing's cr
 // ground ring + dust + the grid ripple (groundFx 'land'), a few rock chips, a shake by the height, a heavy thud. For HLAND.dur s the stick is held
 // (she does not run off), a jump / roll / slide cancels it at once; the stick then picks up where it is. The slam keeps its own impact.
 const HLAND = { h: 6.5, vMin: -12 /* a slow hover / jet descent from up high lands normally */, v: -22, hiH: 20, dur: .32, inT: .05, hold: .13, drop: .44, lean: .6, foot: .3, back: .34, w: .13, hand: .34, handW: .3 };
-function hlStart(P, k) { const hold = (HLAND.hold + .17 * k) * HERO.holdK; P.hlHold = hold; P.hlDur = HLAND.inT + hold + .16; P.hlT = P.hlDur; P.hlK = k; P.frollT = 0; /* (916) the hold scales with the drop (.13 .. .30 s x LANDING HOLD) */
+/* (build 937) THE TIMER WAS SHARED: the hard landing ran on P.hlT, which the jet feet's HOVER LIFT also uses -- bootTick sets P.hlT = -1 on EVERY grounded frame,
+   and it runs before the landing check, so the hard landing's hold died the frame after it started (her crouch never showed). Its own clock now: P.hrdT. */
+function hlStart(P, k) { const hold = HERO.hs * (.7 + .6 * k); P.hlHold = hold; P.hlRise = .3; P.hlDur = HLAND.inT + hold + P.hlRise; P.hrdT = P.hlDur; P.hlK = k; P.frollT = 0; /* (937) ~1 s, by the height */
   heroLand(P, k); /* (916) THE HERO LANDING's extras: hit-stop, camera dip, the crack decal / surface FX, the layered crunch (below) */
   shake = Math.max(shake, .16 + k * .26); sfxThud(); sfxSet('land', .9, .62 - k * .1, .72 - k * .1); sfxSet('mhit', .25 + .2 * k, .5, .62);
   gravFx(() => { if ((P.lastVy || 0) > HARD.at + .5 * (HARD.big - HARD.at)) groundFx(P.pos, 'land', .75 + .25 * k, 2.3 + k); /* (a faster one already got it from HARD, 10) */
     const g = P.pos.clone().setY(P.pos.y + .1), n = 18 + Math.round(k * 10);
     for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.08, .08), sp = rand(6, 9) * (1 + k * .5); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .3), Math.cos(a) * sp), rand(.3, .45), .3, 1 + k * .6, facH(0xe0fbff), facH(0x30d8ff), true, .85, 2.4); } /* the impact ring */
     for (let q = 0; q < 5 + Math.round(k * 5); q++) { const a = rand(0, 6.283), sp = rand(2, 5); spawnDebris(g.x + Math.sin(a) * .3, g.y, g.z + Math.cos(a) * .3, Math.sin(a) * sp, rand(3, 6), Math.cos(a) * sp, 0x8a8174, CELL * rand(.15, .3), rand(.8, 1.4)); } }); }
-function hlTick(P, dt) { if (!(P.hlT > 0)) return false; P.hlT -= dt;
-  if (input.jump || input.roll || input.slide || P.bd || !P.grounded || P.kd) { P.hlT = 0; return false; } /* (916) + the boot dash */ // a jump / roll / slide cancels the recovery at once
+function hlTick(P, dt) { if (!(P.hrdT > 0)) return false; P.hrdT -= dt;
+  if (input.jump || input.roll || input.slide || P.bd || !P.grounded || P.kd) { P.hrdT = 0; return false; } /* (916) + the boot dash */
+  /* (937) the stick breaks the hold after .3 s: straight into the rise (smooth, no snap) */
+  if (P.hlDur - P.hrdT > .3 && P.hrdT > P.hlRise && input.move.lengthSq() > .09) P.hrdT = P.hlRise;
+  if (P.hrdT <= P.hlRise) return false; /* rising: the stick is hers again (she walks out of it) */ // a jump / roll / slide cancels the recovery at once
   return true; }
-function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
-  const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hlT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
+  const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hrdT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const k = t < HLAND.inT ? sm(t / HLAND.inT) : t < HLAND.inT + Hd ? 1 : 1 - sm((t - HLAND.inT - Hd) / (D - HLAND.inT - Hd));
   if (k < .002) return; const H = WR.hip * (.8 + .2 * (P.hlK || 0)), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx; // her right
   model.position.y -= HLAND.drop * H * k; model.updateMatrixWorld(true);
@@ -415,9 +420,14 @@ function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.afli
   for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) { // the LEFT foot planted out in front, the RIGHT knee down behind her
     const along = sd < 0 ? HLAND.foot * H : -HLAND.back * H; _wrPt.set(x + fx * along + rx * sd * HLAND.w * H, y + .09, z + fz * along + rz * sd * HLAND.w * H); _wrIkW(_wrPt, _wrTw);
     _wrPl.set(fx + rx * sd * .25, sd < 0 ? .3 : -.6, fz + rz * sd * .25); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k); }
-  // the right hand to the ground beside her front foot, the elbow out
-  _wrPt.set(x + fx * HLAND.hand * H + rx * HLAND.handW * H, y + .08, z + fz * HLAND.hand * H + rz * HLAND.handW * H); _wrIkW(_wrPt, _wrTw);
-  _wrPl.set(rx - fx * .4, 0, rz - fz * .4); _wrIkD(_wrPl, _wrPw); wrLimb(B.RightArm, B.RightForeArm, B.RightHand, _wrTw, _wrPw, k); }
+  /* (937, his: "I want her to actually put a HAND DOWN to the ground and stay there for a second") the THREE-POINT landing: the FREE hand (the LEFT; the gun
+     hand stays as the clip holds it) planted flat on the floor between her feet, in front -- the target is the real floor under it (floorBelow: blocks,
+     boxes, ground) + the palm's thickness, so the palm sits ON the surface, never hovering or through it; the head tips down */
+  if (HERO.hand) { const hx = x + fx * HLAND.hand * H - rx * HLAND.handW * .5 * H, hz = z + fz * HLAND.hand * H - rz * HLAND.handW * .5 * H;
+    const fy = typeof floorBelow === 'function' ? floorBelow(hx, hz, y + .6) : y; _wrPt.set(hx, (Math.abs(fy - y) < .7 ? fy : y) + HERO.palm, hz); _wrIkW(_wrPt, _wrTw);
+    _wrPl.set(-rx - fx * .4, 0, -rz - fz * .4); _wrIkD(_wrPl, _wrPw); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, _wrTw, _wrPw, k);
+    const rc = RECS[charId]; if (rc && rc.hlHead === undefined) { rc.hlHead = null; rc.scene.traverse(o => { if (o.isBone && /Head$/.test(o.name) && !rc.hlHead) rc.hlHead = o; }); }
+    const hd = rc && rc.hlHead; if (hd) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, HERO.headDown * k); hd.getWorldQuaternion(_ik.wq); hd.parent.getWorldQuaternion(_ik.pq).invert(); hd.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); hd.updateMatrixWorld(true); } } }
 
 // THE HERO LANDING (build 916, his: "a Batman land ... impactful, not insane, a tertiary detail"). On top of 438's hard landing (the procedural pose: hips down,
 // the front foot planted, the back knee down, the RIGHT HAND IK'd to the ground, chest over the knee -- no clip; the stick is held through the crouch and
@@ -427,9 +437,9 @@ function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.afli
 //  * the GROUND by surface (05 surfAt): concrete / asphalt / blocks = a radial CRACK decal (fades after ~3.5 s) + grey dust; dirt / grass = a brown dust
 //    ring, no cracks; metal = a spark ring + a scorch-ish crack; + a few rubble chips (438's)
 //  * the SOUND: 438's thud + land, + a low crunch (crash, pitched down by the height) + the debris scatter of the surface (06 sfxImpact)
-const HERO = { on: true, h: 8, holdK: 1, decals: [], tex: null };
-try { const o = JSON.parse(localStorage.getItem('jax.heroland') || 'null'); if (o) { HERO.on = o.on !== false; if (o.h >= 4 && o.h <= 20) HERO.h = o.h; if (o.hk >= .4 && o.hk <= 2.5) HERO.holdK = o.hk; } } catch (e) {}
-function heroSave() { try { localStorage.setItem('jax.heroland', JSON.stringify({ on: HERO.on, h: HERO.h, hk: HERO.holdK })); } catch (e) {} }
+const HERO = { on: true, h: 8, holdK: 1, hs: .9 /* (937) the hold, s (x .7 .. 1.3 by the height) */, hand: true, palm: .045, headDown: .45, decals: [], tex: null };
+try { const o = JSON.parse(localStorage.getItem('jax.heroland') || 'null'); if (o) { HERO.on = o.on !== false; if (o.h >= 4 && o.h <= 20) HERO.h = o.h; if (o.hs >= .2 && o.hs <= 2.5) HERO.hs = o.hs; if (o.hand === false) HERO.hand = false; } } catch (e) {}
+function heroSave() { try { localStorage.setItem('jax.heroland', JSON.stringify({ on: HERO.on, h: HERO.h, hs: HERO.hs, hand: HERO.hand })); } catch (e) {} }
 function heroCrackTex() { if (HERO.tex) return HERO.tex; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128);
   g.strokeStyle = 'rgba(20,18,24,.9)'; g.lineCap = 'round';
   for (let i = 0; i < 11; i++) { let a = i / 11 * 6.283 + Math.random() * .4, r = 6, x = 0, y = 0; g.lineWidth = 3.2; g.beginPath(); g.moveTo(0, 0);
@@ -455,7 +465,9 @@ function heroTick(P, dt) { P.hlCam = (P.hlCam || 0) * Math.exp(-4 * dt); if (P.h
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'HERO LANDING: ' + (HERO.on ? 'ON' : 'OFF (the plain hard landing)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HERO.on = !HERO.on; heroSave(); l(); }); perfRow('PLAYER & MOVES', b);
   perfStep('LANDING HEIGHT', () => HERO.h, x => { HERO.h = x; heroSave(); }, .5, 4, 20, x => x.toFixed(1) + ' m');
-  perfStep('LANDING HOLD', () => HERO.holdK, x => { HERO.holdK = x; heroSave(); }, .1, .4, 2.5, x => 'x' + x.toFixed(1)); }, 0);
+  perfStep('LANDING HOLD', () => HERO.hs, x => { HERO.hs = x; heroSave(); }, .1, .2, 2.5, x => x.toFixed(1) + ' s');
+  const hb = document.createElement('button'), hl = () => hb.textContent = 'HAND PLANT: ' + (HERO.hand ? 'ON (the free hand flat on the floor)' : 'OFF'); hl();
+  hb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HERO.hand = !HERO.hand; heroSave(); hl(); }); perfRow('PLAYER & MOVES', hb); }, 0);
 
 // ---------------------------------------------------------------- THE BOOT DASH + SPRINT (build 552, his: "swiping forward on the left stick -- instead of the flip,
 // she BOOSTS forward with her boots. There's nowhere to really run in this game ... a little boost and then a bit of extra speed / momentum"). On the
