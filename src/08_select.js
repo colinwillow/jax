@@ -882,6 +882,7 @@ function twBuild() { const root = new THREE.Group(); stage.add(root); TW.root = 
     P.add(base, ring, ring2, pils, strips, head, cap, glass, card, plate); root.add(P); const mach = new THREE.Group(); P.remove(pils, strips); mach.add(pils, strips); P.add(mach); const top = new THREE.Group(); P.remove(head, cap); top.add(head, cap); P.add(top);
     TW.pods.push({ P, ringM, capM, tubeM, glassM, cardM, hU, plateM, card, plate, def, col: col.clone(), mach, top, glass, open: 0 }); });
   renderer.localClippingEnabled = true; /* (881) the reveal's scan plane */
+  { const L = new THREE.PointLight(0xffffff, 0, 3.4, 2); stage.add(L); TW.light = L; TW.lightK = 1.4; } /* (907) her pod's light from the emitter: a soft key in the pod's colour, flaring during the scan (added at the wheel's build: no recompile later) */
   twSync(); }
 // (906) a hero's OWN silhouette for her pod's holo card: rendered once (alpha only, one shared white material) into a small target when she is loaded; kept
 // after she is freed. T-pose / whatever pose she holds -- clone-tank style
@@ -922,6 +923,7 @@ function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible =
     { const want = front > .5 && TW.st === 'idle' && !TW.hidden && TW.rv.t < 0 ? 1 : 0; p.open += (want - p.open) * (1 - Math.exp(-dt * (want ? 4.5 : 12))); const o = p.open, e = o * o * (3 - 2 * o); /* (906) her machine OPENS once she is out: the pillars sink into the pedestal, the head lifts away -- closed while it turns + during the scan */
       p.mach.scale.y = Math.max(.02, 1 - e); p.mach.visible = e < .97; p.top.position.y = e * 1.4; p.top.visible = e < .9; p.glass.scale.y = Math.max(.02, 1 - e); p.glass.visible = e < .97; } p.hU.uT.value = performance.now() / 1000 + i * 1.7; /* (906) her machine's glass thins once she is out */ p.P.visible = c > -.35; /* the pods behind her: skipped */ p.plateM.opacity = .75 * f * (1 - front) * (near < 1.25 ? 1 : 0); p.plate.scale.setScalar(.75);
     p.cardM.opacity = .55 * f * (moving ? (waiting && front > .5 ? .7 + .3 * Math.sin(performance.now() / 120) : 1) : 1 - front); p.card.lookAt(camera.position.x, p.card.getWorldPosition(_tgcX).y, camera.position.z); p.plate.lookAt(camera.position.x, p.plate.getWorldPosition(_tgcX).y, camera.position.z); p.plate.position.set(0, .24, 0); if (front > .5) TW.frontPod = p; });
+  if (TW.light) { const fp = TW.frontPod; TW.light.position.copy(selRoot.getWorldPosition(_tgcX)).add(new THREE.Vector3(0, 2.0, .35)); if (fp) TW.light.color.copy(fp.col).lerp(new THREE.Color(1, 1, 1), .45); if (TW.rv.t < 0) TW.light.intensity = TW.lightK * (TW.hidden ? .3 : .55); }
   twRevealTick(dt); }
 // (881) THE REVEAL -- a fast MATERIALIZE when the wheel lands (his: "like opening a Rocket League crate ... it MUST BE QUICK"): her pod FLASHES (TW.rv.flash s:
 // the ring + tube light up, a quiet rising charge), then an overhead EMITTER (her pod's top ring, lit) drives a SCAN PLANE up her body (TW.rv.scan s, eased):
@@ -930,11 +932,23 @@ function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible =
 // appears (parked far away), so nothing recompiles at the reveal. A new turn cancels it. Perf LOOK: TITLE REVEAL ON / OFF (jax.treveal)
 function twClipModel() { const g = TGA.gun; if (g && !g.userData.twClip) { g.userData.twClip = 1; g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && !m.clippingPlanes) m.clippingPlanes = [TW.clip]; }); } /* her holstered gun builds with her */
   if (!model || model.userData.twClip) return; model.userData.twClip = 1; model.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && !m.clippingPlanes) { m.clippingPlanes = [TW.clip]; } }); }
-function twRevealFx() { if (TW.rv.fx) return TW.rv.fx; const add = new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 3.2, 3.4), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.42, .012, 6, 64).rotateX(Math.PI / 2), add), disc = new THREE.Mesh(new THREE.RingGeometry(.05, .44, 48).rotateX(-Math.PI / 2), add.clone()); disc.material.opacity = .22; disc.material.color.set(new THREE.Color(1.6, .5, 2.2));
-  const beamM = add.clone(); beamM.color.set(new THREE.Color(3.2, .9, 2.6)); const beams = [0, 1].map(() => new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 1, 6).translate(0, -.5, 0), beamM));
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(.35, 16, 12), add.clone()); const g = new THREE.Group(); g.add(ring, disc, flash, ...beams); g.visible = false; stage.add(g);
-  return TW.rv.fx = { g, ring, disc, beams, flash }; }
+function twRevealFx() { if (TW.rv.fx) return TW.rv.fx; const g = new THREE.Group(); g.visible = false; stage.add(g);
+  const addM = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  // (907) the scan edge: a soft ring (a radial-falloff band, not a glow ball) + its bright core line
+  const bandT = twCanvas(256, 8, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.72, 'rgba(255,255,255,.12)'); gr.addColorStop(.93, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  const band = new THREE.Mesh(new THREE.RingGeometry(.02, .46, 64, 1).rotateX(-Math.PI / 2), addM(new THREE.Color(.7, 2.6, 3))); { const uv = band.geometry.attributes.uv, pos = band.geometry.attributes.position; for (let k = 0; k < uv.count; k++) { const r = Math.hypot(pos.getX(k), pos.getZ(k)) / .46; uv.setXY(k, r, .5); } } band.material.map = bandT;
+  const core = new THREE.Mesh(new THREE.TorusGeometry(.43, .004, 4, 96).rotateX(Math.PI / 2), addM(new THREE.Color(2.5, 3.2, 3.4)));
+  // the laser threads: a hot core in a soft sheath, from four emitter nodes on the head
+  const beams = [0, 1, 2, 3].map(k => { const b = new THREE.Group(), c1 = new THREE.Mesh(new THREE.CylinderGeometry(.003, .003, 1, 5).translate(0, -.5, 0), addM(new THREE.Color(3, 2.6, 3))), c2 = new THREE.Mesh(new THREE.CylinderGeometry(.014, .006, 1, 6, 1, true).translate(0, -.5, 0), addM(new THREE.Color(1.2, .35, 1.4))); c2.material.opacity = .45; b.add(c1, c2); return b; });
+  const nodes = [0, 1, 2, 3].map(() => new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), addM(new THREE.Color(3, 3, 3))));
+  // SPARKS off the edge: 90 points, born on the ring, flung outward + up, falling
+  const NS = 90, sp = new Float32Array(NS * 3), sv = new Float32Array(NS * 3), sl = new Float32Array(NS); const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const dot = twCanvas(32, 32, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ size: .035, map: dot, color: new THREE.Color(2.2, 2, 3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); sparks.frustumCulled = false;
+  // the start: a thin column of light; the end: a ring burst at her head
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.2, 16, 1, true).translate(0, 1.1, 0), addM(new THREE.Color(1.6, 2.6, 3))), burst = new THREE.Mesh(new THREE.RingGeometry(.3, .34, 64).rotateX(-Math.PI / 2), addM(new THREE.Color(2.6, 3, 3.2)));
+  g.add(band, core, sparks, col, burst, ...beams, ...nodes);
+  return TW.rv.fx = { g, band, core, beams, nodes, sparks, sp, sv, sl, NS, col, burst }; }
 function twRevealEnd() { const R = TW.rv; R.t = -1; TW.clip.constant = 1e5; if (R.fx) R.fx.g.visible = false; }
 function twRevealTick(dt) { const R = TW.rv; if (!R.on) { if (R.t >= 0) twRevealEnd(); R.pend = false; return; } twClipModel();
   if (R.pend && R.t >= 0 && R.model === model) R.pend = false; /* already building this one */
@@ -944,11 +958,16 @@ function twRevealTick(dt) { const R = TW.rv; if (!R.on) { if (R.t >= 0) twReveal
   if (R.t < 0) return; R.t += dt; const F = twRevealFx(), T = R.flash + R.scan + R.end, u = R.t, base = selRoot.getWorldPosition(new THREE.Vector3());
   const sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   let y; if (u < R.flash) y = -.05; else y = -.05 + (R.h + .1) * sm((u - R.flash) / R.scan); TW.clip.constant = base.y + y; // keep y <= the plane
-  F.g.visible = true; F.g.position.set(base.x, base.y, base.z); F.ring.position.y = F.disc.position.y = y; const scanOn = u >= R.flash && u < R.flash + R.scan; F.ring.visible = F.disc.visible = scanOn;
-  F.ring.scale.setScalar(.8 + .25 * Math.sin(u * 40)); const top = 2.08, t = performance.now() / 1000;
-  F.beams.forEach((b, i) => { b.visible = scanOn; const a = t * 11 + i * Math.PI, from = new THREE.Vector3(Math.sin(a) * .5, top, Math.cos(a) * .5), to = new THREE.Vector3(Math.sin(a + 1.2) * .4, y, Math.cos(a + 1.2) * .4);
-    b.position.copy(from); b.scale.set(1, from.distanceTo(to), 1); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize()); });
-  const fl = u < R.flash ? 1 - u / R.flash : u > R.flash + R.scan ? 1 - (u - R.flash - R.scan) / R.end : 0; F.flash.visible = fl > 0; F.flash.position.y = u < R.flash ? .1 : R.h - .1; F.flash.scale.setScalar(.4 + (1 - fl) * 1.6); F.flash.material.opacity = fl * .8;
+  F.g.visible = true; F.g.position.set(base.x, base.y, base.z); const scanOn = u >= R.flash && u < R.flash + R.scan, t = performance.now() / 1000, top = 2.0;
+  F.band.position.y = F.core.position.y = y; F.band.visible = F.core.visible = scanOn; F.core.scale.setScalar(.97 + .05 * Math.sin(u * 50));
+  F.beams.forEach((b, i) => { b.visible = scanOn; F.nodes[i].visible = scanOn; const a = t * 9 * (i % 2 ? -1 : 1) + i * 1.571, from = new THREE.Vector3(Math.sin(a) * .5, top, Math.cos(a) * .5), aa = a + 1.6 * (i % 2 ? -1 : 1), to = new THREE.Vector3(Math.sin(aa) * .42, y, Math.cos(aa) * .42);
+    F.nodes[i].position.copy(from); b.position.copy(from); b.scale.set(1, from.distanceTo(to), 1); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize()); });
+  { const P = F.sp, V = F.sv, L = F.sl; for (let k = 0; k < F.NS; k++) { if (L[k] <= 0 && scanOn && Math.random() < .35) { const a = Math.random() * 6.283; P[k * 3] = Math.sin(a) * .43; P[k * 3 + 1] = y; P[k * 3 + 2] = Math.cos(a) * .43; V[k * 3] = Math.sin(a) * (.4 + Math.random() * .8); V[k * 3 + 1] = .3 + Math.random() * 1.1; V[k * 3 + 2] = Math.cos(a) * (.4 + Math.random() * .8); L[k] = .25 + Math.random() * .35; }
+      if (L[k] > 0) { L[k] -= dt; V[k * 3 + 1] -= 4 * dt; P[k * 3] += V[k * 3] * dt; P[k * 3 + 1] += V[k * 3 + 1] * dt; P[k * 3 + 2] += V[k * 3 + 2] * dt; } else P[k * 3 + 1] = -99; }
+    F.sparks.geometry.attributes.position.needsUpdate = true; F.sparks.visible = u < R.flash + R.scan + .4; }
+  const c0 = u < R.flash ? 1 - u / R.flash : 0; F.col.visible = c0 > 0; F.col.material.opacity = c0 * .7; F.col.scale.set(1 + (1 - c0) * 3, 1, 1 + (1 - c0) * 3);
+  const e0 = u > R.flash + R.scan ? (u - R.flash - R.scan) / R.end : -1; F.burst.visible = e0 >= 0 && e0 < 1; F.burst.position.y = R.h - .05; F.burst.scale.setScalar(1 + e0 * 2.5); F.burst.material.opacity = 1 - Math.max(0, e0);
+  if (TW.light) TW.light.intensity = TW.lightK * (1 + (scanOn ? 2.5 : 0) + 3 * c0);
   if (TW.frontPod) { const P = TW.frontPod, k = u < R.flash ? 1 - u / R.flash : scanOn ? .35 : 0; P.ringM.color.copy(P.col).multiplyScalar(2.2 + 3 * k); P.capM.opacity = Math.max(P.capM.opacity, scanOn ? .9 : k); }
   if (!R.clang && u >= R.flash + R.scan) { R.clang = 1; try { sfxSet('clang', .35, 1.35, 1.45); } catch (e) {} }
   if (u >= T) { R.clang = 0; twRevealEnd(); if (TW.frontPod) TW.frontPod.ringM.color.copy(TW.frontPod.col).multiplyScalar(2.2); } }
