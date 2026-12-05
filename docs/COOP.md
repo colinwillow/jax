@@ -1,0 +1,269 @@
+# CO-OP -- the city together, 2-4 players (Colin, Dec 5 2026)
+
+His words: *"Do we have a co-op mode online? I'd like to do zombies or waves, or just free roam. Right now all we really have is the story.
+Working with somebody on taking over regions and zones, collecting stuff, getting upgrades and power-ups would be fun, with 1, 2 or 3 other people."*
+
+Status: DESIGN, step 1 only. Nothing here is built yet. Colin picks what stays.
+Standing rule: everything builds on everything. Co-op is the SAME city, the SAME hives, beacons, loot, bots and netcode. No second copy of any system.
+Every switch below goes in the perf panel (section ONLINE unless it says otherwise).
+
+---
+
+## 0. What exists today (the plain survey)
+
+### Short answer: yes, there is a co-op mode, but you can only reach it from the debug panel, and it only really works if you stay close to the host.
+
+### How you reach it today
+- **Not from the PLAY menu.** PLAY > ONLINE lists QUICK PLAY 1v1 / 2v2 / 3v3 / FREE-FOR-ALL and PRIVATE MATCH (which also only offers those
+  four modes). The CO-OP STORY tile and both SURVIVAL tiles are greyed out ("SOON") (`08_select.js` MMS / MMODES).
+- **From the perf panel > ONLINE:** the ONLINE MODE button cycles `NETMODES` = CO-OP / FFA4 / 1v1 / 2v2 / 3v3 / VERSUS / FREE (`11_net.js:224`).
+  The saved default is CO-OP. Then HOST ROOM (makes a 4-letter code) or JOIN (type the code). The host's mode wins for the whole room.
+- **From a link:** `?room=ABCD&mode=coop`.
+- QUICK MATCH can't find co-op rooms: the relay's match list only accepts `ffa4 / 1v1 / 2v2 / 3v3 / zombies` (`server/worker.js` MODES).
+
+### The pieces that are already there
+| piece | where | what it does |
+|---|---|---|
+| Relay | `server/worker.js` (Cloudflare, `NET.srv 'cf'`, the default) | One Durable Object per room. It passes JSON along and knows nothing about the game. Max 12 per room, 24 KB a message, 60 messages / s per phone. Also a match list + QUICK MATCH slot claims. ROBITS (Render) is the fallback. |
+| Rooms | `11_net.js` netJoin / netHostId | `CY-XXXX` codes. The HOST is the room's creator, otherwise whoever joined first. Every phone works this out the same way. |
+| Bodies | netSendPose / netDraw | Each phone sends its finished pose (every bone), its gear, rockets, grenades, cosmetics, 15 times a second. The others draw a puppet ~130 ms behind, with a name tag. Shots, blasts (they carve blocks on both phones), grid-warp kicks and slide-tunnel breaks are replayed. |
+| Co-op enemies | "STAGE 3" in `11_net.js` | The HOST runs every enemy (mechs, robots, kasas, wasps, flyers), every hive hub and core, and every crate. It sends enemy snapshots 10 times a second, plus death / hub-down / crate-smashed events, plus a SYNC when someone joins. A GUEST deletes its own enemies and draws copies of the host's. Its hits go to the host as requests, and the host applies them through the normal damage code. Enemy attacks on the guest are worked out on the guest's phone. |
+| Host gone | netStep2 | Everything freezes. The chip says WAITING FOR HOST. There is no host migration. |
+| Bots | `12_bots.js` | A bot is a player body driven by a brain. Online they only fill MATCH slots. Offline, BOT MODE has a CO-OP setting (bots on your side vs the enemies, `BOT.pve`), marked as "the ZOMBIES hook". |
+| Accounts | `03f_account.js` | A Supabase guest account: profile, inventory, loadout. Cosmetics already go online with the pose. |
+
+### What works and what breaks in co-op today
+| system | synced? | what happens |
+|---|---|---|
+| Enemies near the host | YES | Host runs them, guest sees copies. |
+| **Enemies near a guest who walked off** | **BROKEN** | The host only runs enemies in the chunks around ITSELF (about 52 m). A guest 100 m away deletes its own enemies and gets none from the host, so it sees an empty city. This is the biggest free-roam bug. |
+| Hive hubs / cores / thrusters | YES (hits + deaths + join sync) | Only for hives the host has loaded. `HIVE.mem` (dead hubs, taken crystal) is per phone and kept in memory only. |
+| Crystal take (`crystalTake`) | NO | Each phone takes its own crystal. |
+| Sector beacons (`05o_secbeacon.js`: arm, pulse, dome, safe zone, supply drop) | NO | Built through step 7, with no net code at all. If one player arms a beacon, the other player's beacon stays dormant. The dome blocks the host's enemies only on phones that armed it. Each phone gets its own supply ship and crate. |
+| Crates (PROPS) | YES (smash) | The crate is found by its INDEX in PROPS. That index depends on the order chunks loaded, so if the players arrived at a chunk in a different order, the wrong crate breaks. |
+| Loot drops | per phone (by accident) | The host rolls loot on a kill. The guest replays the death through its own death code and rolls its own loot too. So both players get loot. That is fine, but nobody decided it. |
+| Gun beacons (`05k`) | NO | Each phone has its own gun on the pedestal and its own respawn timer. |
+| Regrowing blocks | half | The carving is replayed on both phones, but the regrow timers run on each phone separately. They regrow at about the same time, but not exactly. |
+| Slide tunnels | YES (`tn` event) | |
+| Underground TUNNELS (`docs/TUNNELS.md`) | n/a | Design only. |
+| Grind rails | n/a (fine) | Rails come from the chunk seed, so every phone has the same ones. A rider shows through the pose. |
+| Centipede | NO | Host only. The guest's centipede is switched off. |
+| Being KO'd | per phone | Story rules apply: 2.2 s down, then you respawn at your own last safe spot. There's no revive and no team wipe. `netKO` only runs in versus. |
+| Power-ups / VOLTS / ammo | per phone | Nothing is shared or shown to the others, except the shield bubble (`netShieldOut`). |
+| Minimap | partly | Other players' shots ping the map in their colour. There are no teammate arrows and no off-screen markers. |
+
+---
+
+## 1. FREE ROAM CO-OP (the story / open city together)
+
+The default co-op. The world is the same seeded city on every phone (`CH.seed`), so only what CHANGES has to be sent.
+
+### 1.1 Authority: who decides what
+- **The host decides:** every enemy, every hive (hubs, core, crystal), every sector beacon (dormant / ready / armed / dome), every crate, every gun
+  beacon, the supply drops and the counterattacks. Guests send REQUESTS ("I hit hub 2 for 3", "I'm arming beacon c4,-2"). The host applies them
+  through the real functions (`hiveHurt`, `secArmed`, `smashProp`) and tells everyone what happened.
+- **Each phone decides for itself:** its own body, its own HP, the enemy hits on itself, its own ammo / power / VOLTS.
+- **Stable IDs instead of array positions:** a crate, gun beacon or hive is named by its chunk plus its slot (`c<cx>,<cz>:<n>`), the way hives
+  already are (`S.D.id`). This fixes the PROPS-index problem above.
+
+### 1.2 Enemies around EVERY player (fixes the empty-city bug)
+- The host loads and runs the chunks around EVERY player, not just its own: each guest's position (already in the pose stream) counts as a "chunk
+  loader" for the enemy and hive step. Only enemies, hives and props are run there. The host does not draw them (no meshes for chunks out of its
+  own view), so the cost is the AI step, not rendering.
+- Snapshots are filtered for each guest: only enemies within about 60 m of that guest go to that guest (one `sn` per guest with `to:`). On a phone,
+  4 players spread out = about 4 x 25 enemies at most.
+- A cap: if the host's frame time goes over budget, enemy density in far chunks is lowered first (perf: CO-OP FAR ENEMY DENSITY).
+- Plan B if a phone host can't carry it (measured in build step 3): **leashed roam**. Players can't go more than about 80 m from the host. Past
+  that, the edge of the screen glows and a "REGROUP" pill shows. It's simple, and a lot of co-op games do it.
+
+### 1.3 Hives and BEACONS as shared progress (docs/BEACONS.md)
+- `HIVE.mem` becomes ROOM state, owned by the host: dead hubs, taken crystals and armed beacons for every sector anyone has touched. It goes to a
+  joiner in the SYNC, not just the hives that are loaded now.
+- **Securing a sector together:** anyone's hits count toward the hubs. The CRYSTAL can be taken by anyone, and it counts for the team (one take,
+  a toast on every phone: "RELIC TOOK THE CRYSTAL").
+- **Arming is co-op:** the 3-ring skill input (BEACONS step 2) can be done by one player. If two or more stand in the ring, each ring locks
+  faster, so it's worth doing it together, but nobody has to wait on anyone. If a guest gets interrupted, the rings spin back for everyone.
+- **The pulse, beam and dome play on every phone** from the host's `armed` event (the same `secArmed` code, run through `netAuth`). The radio line plays on every phone.
+- **The dome patches are the team's map.** The minimap pink fill comes from the shared `HIVE.mem`, so everybody sees the same territory.
+- **Safe zone:** each phone heals and refuels its own body inside the ring (it already works per phone). The SUPPLY DROP is one ship decided by the
+  host, and its crate is shared: whoever walks into it opens it, and the loot spills for everybody (see loot below).
+- **Counterattacks** (BEACONS step 8, not built yet): the host picks which beacon gets attacked. The warning goes to every phone. This is where co-op gets busy.
+
+### 1.4 Loot and pickups: per-player drops (recommended)
+- **Every drop is per player:** when an enemy, crate or supply crate breaks, every phone rolls its own loot from the same table (this is already
+  what happens by accident, so it becomes the rule). Nobody steals ammo from a friend, and there's no "who picked it up" message to send.
+- **Rare things are shared and announced:** a rare GUN drop, or a gun-beacon gun, is decided by the host (one roll) and shown on every phone. The
+  first player to take it gets it, and it disappears for the others (`gt` event). A gun beacon respawns on the host's timer.
+- **VOLTS:** each player collects their own. A pickup also flashes small on the teammate's tag, so you feel the group getting paid.
+- Perf switch: CO-OP LOOT: PER PLAYER / SHARED (first touch).
+
+### 1.5 Downed, revive, respawn
+- **DOWNED instead of KO** in co-op: at 0 HP she drops to her knees (her existing knock-down pose, held). She can crawl slowly and fire her pistol.
+  A 20 s bleed-out ring shows on her tag.
+- **REVIVE:** a teammate stands next to her for 2.5 s (a ring fills, the same ring style as the beacon). She gets up with 40% HP. Getting hit
+  pauses the revive (it doesn't reset). The downed state goes out in the pose packet (`dn` is already there).
+- **Bleed out, or alone:** you respawn after the normal story delay at the NEAREST ARMED BEACON of the team, or at the nearest teammate if no
+  beacon is armed, or at your own safe spot. No team-wipe screen in free roam: it's a hangout, not a run.
+- Solo (no teammates) keeps today's rules exactly.
+- Perf: CO-OP REVIVE ON / OFF, BLEED-OUT TIME, REVIVE TIME.
+
+### 1.6 What is NOT synced, on purpose
+Debris, chunks, sparks, the sky life, weather particles, regrowing-block timers (close enough), ragdoll details. Each phone draws its own. Only
+things that change the game for the others are sent.
+
+---
+
+## 2. WAVES / ZOMBIES (horde mode)
+
+Made out of what exists: the hive bases already pump out enemies (roster caps, `ENG.rep*`), the robugs / spiders are fodder by design ("spawning
+like crazy"), bots have a CO-OP / PVE brain, beacons have a safe ring and a supply drop. A wave mode is a DIRECTOR on top of those, run by the host.
+
+### 2.1 The setup
+- **The map:** a sector of the normal city. The host's phone picks a pipe-base sector near the start. Its beacon starts ARMED: the safe zone is the thing you hold.
+- **The goal:** survive the waves. The beacon has a CHARGE bar (the dome panel's HP). Enemies that reach the ring drain it. At 0 the dome falls
+  and the run is over. Your own HP still matters (downed / revive as in 1.5; everyone down at once = wipe).
+- **1-4 players.** Empty slots can be filled by bots on your side (`BOT.pve`; perf CO-OP BOTS: OFF / FILL TO 2 / FILL TO 4). Solo with 3 bots is the offline version.
+
+### 2.2 The waves
+- **The director** (host only): every wave picks a budget of points. Spider / robug = 1, walker = 2, wasp = 3, flyer = 3, robot = 6, centipede = 15 (a boss
+  wave every 5th). The budget goes up each wave (base 12, +40% a wave, x1.3 per extra player). Enemies come OUT of the hive bases around the beacon
+  (you see each one come out, the HIVES rule), not out of thin air.
+- **Bases as wave sources:** each wave lights up 1-3 of the area's bases (their conduits glow). Killing a lit base during a wave cuts that
+  wave's flow. That's the risk you choose: leave the ring to kill the base, or stay and defend.
+- **The breather:** 20 s between waves (perf WAVE BREAK). The supply ship drops a crate (the existing `secDropStart`) and the UPGRADE pick opens.
+
+### 2.3 Upgrades between waves (per run)
+- **The pick:** 3 cards, choose 1 (each player picks their own). They're built from things that already exist: + max HP chunk, faster
+  jetpack refill, + grenade charges, a POWER ORB type (`PWD`: shield, etc.), bullet type, gun drop, faster revive, + magnet range.
+- **Team cards** (one per pick, every player gets it): the beacon heals 25%, an automatic turret on the beacon (the EMP sandbox's MTUR, on our side), the dome pulses (an EMP blast once per wave).
+- **Paid with VOLTS** earned in the run: the card is free, a re-roll costs VOLTS. Upgrades last for the RUN only (see 3).
+
+### 2.4 End of a run
+- A score card on every phone: waves survived, kills, revives, crystals, VOLTS. Then: PLAY AGAIN (same room, same players) or LEAVE.
+- What you earned goes to the account (section 3).
+
+---
+
+## 3. PROGRESSION: what carries over
+
+The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op feeds the economy that's already planned. It doesn't start a second one.
+
+| thing | lasts | where it's kept |
+|---|---|---|
+| Wave upgrades, picked-up guns, ammo, power orbs | the RUN / session only | the phone's memory |
+| Secured sectors (dome patches), dead hubs, crystals | the ROOM (while the host keeps it), later the host's SAVE | host's `HIVE.mem`, sent in SYNC; saved to the host's local save (and Supabase later) |
+| VOLTS (soft currency) | permanent | already in the HUD. Goes to `profiles` as the currency |
+| EARNED CRATES | permanent | `crates_owned` (COSMETICS section 3): "first co-op win of the day", "wave 10 reached", "secure 3 sectors with a friend" |
+| Cosmetics / loadout | permanent | already synced and shown online (`cosNetOut`) |
+
+- **Rewards are worked out on each phone and checked by the server later:** the phone sends "wave 10 reached" to a Supabase edge function. The function
+  checks how plausible it is (the run's length, the room code) before it grants a crate. Clients never write inventory (COSMETICS row-level security).
+  Until accounts are fully live, earned crates wait in local storage like the loadout does.
+- **Guests keep their own progress.** Securing a sector in a FRIEND's room adds to your "sectors secured" count and your VOLTS, but the dome
+  itself lives in the host's world. Open question for Colin: should a sector you secured as a guest also be secured in your own story save?
+  (Recommended: no to start. It's the host's world, and it's simpler.)
+
+---
+
+## 4. UI
+
+### 4.1 PLAY menu
+- PLAY > ONLINE: the greyed-out **CO-OP STORY** tile becomes **CO-OP** (live). It opens:
+  - **QUICK CO-OP**: joins an open co-op room with a free slot (relay match list, mode `coop`), or makes one. Free roam.
+  - **HOST CO-OP**: pick **FREE ROAM** or **WAVES**, then the room code + SHARE INVITE LINK (the same `room` screen as PRIVATE MATCH, `mmHost`).
+  - **JOIN**: type the code (the existing `join` screen).
+- PLAY > **SURVIVAL**: SOLO = WAVES offline (bots optional). ONLINE 2-4 = HOST CO-OP with WAVES picked. Both tiles go live once WAVES exists.
+- Invite link: `?match=CODE&mode=coop` / `&mode=waves`.
+
+### 4.2 HUD (the rules: nothing moves on its own; it survives portrait + landscape both ways)
+- **Teammate tags** (exist): name + HP bar over the puppet. Green = team. The downed / bleed-out ring is on the tag.
+- **Off-screen teammate arrows:** a small chevron in the teammate's colour, PINNED to the edge of the safe area at the side they're on. It slides
+  along the edge as they move. A downed teammate's chevron flashes red. It sits inside the safe-area insets, so a notch or home bar in either
+  landscape direction never covers it.
+- **Minimap** (exists): a teammate dot + facing in their colour (`mapPeerCol` already gives the colour).
+- **Wave pill** (WAVES only): "WAVE 4 · 12 LEFT" and the beacon charge bar, top centre, in the slot the SAFE ZONE pill already uses
+  (`secSafePill`). One pill at a time, fixed position. It doesn't slide around and doesn't follow anything.
+- **Upgrade cards:** a modal between waves, centre. Portrait = 3 cards stacked. Landscape = 3 in a row. Pad / keys walk them (`mmNav`).
+- **The co-op status** (room code, players, ping) stays in the existing status chip. No new floating text.
+- Checked with `tools/hudcheck.cjs` in portrait, landscape-left and landscape-right before each HUD build.
+
+---
+
+## 5. Netcode risks on phones
+
+### 5.1 Bandwidth (rough numbers)
+- One pose packet is about 1.5-2 KB (bones as base64 + gear + rockets) x 15 Hz = **~25-30 KB/s up per player**. With 4 players each phone
+  downloads about **90 KB/s** of poses. On mobile data that's fine, but it's the biggest cost.
+- Enemy snapshots: ~60 bytes per enemy x 25 nearby x 10 Hz = **~15 KB/s per guest** (with the per-guest filter in 1.2). Without the filter, and
+  with 4 spread-out players, it would be 4 times that.
+- Fixes, in order: (1) the per-guest enemy filter, (2) the pose drops to 10 Hz for puppets more than 40 m away (the receiver asks with a `far`
+  event), (3) only bones that changed get sent (a bitmask), (4) binary frames instead of JSON + base64. Perf: POSE RATE, FAR POSE RATE, SNAP RATE.
+- Relay limits: 60 messages / s per phone and 24 KB per message. The host sends 1 pose + 1 snapshot per guest + events. With 3 guests that's about
+  15 + 30 + ~5 = 50 a second, so it's close to the limit. **The per-guest snapshots should be ONE message with a section per guest**, or the relay's RATE should go up for the host.
+
+### 5.2 Host leaving: host migration (recommended, build step 7)
+- Today the host leaving = everyone freezes forever. A phone host WILL leave (a call comes in, the app goes to the background, it locks).
+- **Soft migration:** the room state that matters is small: `HIVE.mem`, the beacons, the wave number and budget, the run upgrades. The host sends
+  a STATE CHECKPOINT every 5 s (`ck`, a few KB) and every guest keeps the latest one. When the host is gone (no packets for 2.5 s), the next host by
+  the existing rule (`netHostId`, earliest join) takes over: it loads the checkpoint, keeps its own enemies, which become the real ones, and
+  carries on. The others hear "NEW HOST" and keep going. Enemies may pop a little. Nobody loses progress.
+- The `NET.wasGuest` latch that stops a guest from ever taking over today goes away.
+- **Backgrounded phone:** iOS Safari stops a backgrounded tab's sockets in seconds. A guest that comes back within 3 minutes rejoins its slot
+  (already: `jax.netroom` keeps the join time). A host that comes back joins as a guest of the new host.
+
+### 5.3 Desync
+- Things found by an array position (PROPS) are the main desync risk. Fix: stable chunk IDs (1.1).
+- Different chunk-load order on each phone means things can spawn in a different order. The host decides spawns and their IDs, so that's fine.
+  Guests never spawn anything themselves (already).
+- Lost events: the relay is a WebSocket (it doesn't drop or reorder messages) but a reconnect can lose some. The host re-sends a SYNC whenever a
+  guest reconnects (`hi`), and it carries the whole `HIVE.mem` + beacons, not just what's loaded.
+- Phone clocks don't match: the code only ever uses each phone's own receive time (already).
+
+### 5.4 What the Cloudflare relay can and can't do
+- **Can:** pass messages along fast and close to the players, hold 12 per room, never sleep, keep a match list and claim slots for QUICK MATCH
+  (adding `coop` / `waves` to its MODES is a one-line change and a redeploy). It could also keep the room's CHECKPOINT (5.2) in the Durable
+  Object's storage, so a room can be picked up again even if every phone drops at once. That would be a small server change.
+- **Can't (without becoming a game server):** simulate enemies, check hits, or prevent cheating. It has no Three.js, no world and no physics. The
+  game's authority stays on the host's phone. For a game played with friends that's normal. For public quick co-op, cheating is possible, but it
+  only affects that room. Rewards (crates) are checked separately by Supabase (section 3).
+- **Cost:** Workers + Durable Objects free tier. Hibernation means idle rooms cost nothing. 4 players x ~50 messages / s is about 200 requests / s
+  per active room, and Durable Object WebSocket messages are billed at 20:1. A handful of rooms playing in the evening is still about free.
+  Many rooms at once could need the $5 / month plan. That's worth watching on the Cloudflare dashboard once QUICK CO-OP is live.
+
+---
+
+## 6. Build order (one build each, push straight to main, shipped unverified until Colin plays it)
+
+1. **CO-OP in the PLAY menu.** ONLINE > CO-OP (the CO-OP STORY tile goes live): HOST CO-OP (free roam) / JOIN. It reuses `mmHost('coop')` and the
+   `room` / `join` screens, and the invite link `&mode=coop`. No netcode changes. *Done when:* two phones get into the same city from the menu without the perf panel.
+2. **Stable IDs** for crates, gun beacons and hives (chunk + slot). Crate smash / sync use them. *Fixes the wrong-crate desync.*
+3. **Enemies around every player** (1.2): guests count as chunk loaders on the host, plus the per-guest snapshot filter. Perf: CO-OP FAR ENEMIES ON / OFF,
+   FAR ENEMY DENSITY. Measure the host's frame time. If it's too heavy, switch to the leash (perf CO-OP LEASH m).
+4. **Shared sector progress:** `HIVE.mem` owned by the host, sent in SYNC, crystal take shared, beacon ARM / pulse / dome / radio / supply drop on
+   every phone. Minimap pink is shared.
+5. **Loot rules:** per-player rolls on purpose. Host-rolled rare guns + gun beacons, first touch wins. Perf CO-OP LOOT.
+6. **Teammate HUD:** off-screen chevrons + minimap dots. hudcheck in portrait, landscape-left and landscape-right.
+7. **Downed + revive + respawn at beacon / teammate.** Perf REVIVE ON / OFF, times.
+8. **Host migration** (checkpoint `ck` every 5 s, takeover, the latch removed). Rejoin after going to the background.
+9. **QUICK CO-OP:** `coop` in the relay's match list (worker one-liner, relaydeploy), the QUICK CO-OP tile.
+10. **WAVES director** (host): budgets, enemies from the area's bases, the beacon charge, the 20 s break with the supply drop. Offline SOLO first (SURVIVAL > SOLO).
+11. **Upgrade cards** between waves (per run). Team cards.
+12. **WAVES online** (SURVIVAL > ONLINE / HOST CO-OP > WAVES), with bots filling slots on your side (`BOT.pve`).
+13. **Bandwidth pass:** far-pose rate, changed bones only, one bundled snapshot message.
+14. **Progression hooks:** run results to the account, earned crates for co-op (needs the COSMETICS crate edge function).
+15. **Counterattacks** in free roam (BEACONS step 8), decided by the host and shared.
+
+## Open questions for Colin
+1. Free roam: everyone free to go anywhere (costs the host phone more), or a leash to the host (about 80 m)? Recommended: free, with the leash as a fallback switch.
+2. Loot: per player (recommended) or shared, first touch?
+3. Downed + revive in free roam, or just the story's respawn? Recommended: revive (it's what makes it feel like co-op).
+4. Does a sector you secure in a friend's room also count in your own story? Recommended: not to start.
+5. WAVES map: always the sector next to the start, or a rotation of sectors?
+
+## DONE WHEN
+- [ ] Two phones start CO-OP from the PLAY menu, walk 150 m apart, and both have enemies to fight.
+- [ ] They clear a sector together. The beacon arms and the dome goes up on both phones. It's still there after a rejoin.
+- [ ] One goes down, the other revives them.
+- [ ] The host closes the app, and the guest keeps playing as the new host.
+- [ ] Three players survive five waves together.
+- [ ] **His sign-off, on two phones.**
