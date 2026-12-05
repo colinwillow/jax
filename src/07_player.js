@@ -795,7 +795,7 @@ function clothTick(rec, dt) { const C = rec && rec.cloth; if (!C || !rec.scene.p
     for (let k = 0; k < N - 1; k++) { const b = ch.bones[k], c = ch.bones[k + 1]; b.updateMatrixWorld(true); const a0 = b.getWorldPosition(new THREE.Vector3()), c0 = c.getWorldPosition(new THREE.Vector3());
       _clA.subVectors(c0, a0).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); _clQ.setFromUnitVectors(_clA, _clB);
       b.getWorldQuaternion(_clP); _clQ.multiply(_clP); b.parent.getWorldQuaternion(_clP); b.quaternion.copy(_clP.invert().multiply(_clQ)); b.updateMatrixWorld(true); } } }
-const CLIPSLICE = { on: (() => { try { return localStorage.getItem('jax.clipslice') !== '0'; } catch (e) { return true; } })(), ms: 8 }; // (902) the clip setup of a hero load, time-sliced (perf DEBUG: HERO LOAD SLICED)
+const CLIPSLICE = { on: (() => { try { return localStorage.getItem('jax.clipslice') !== '0'; } catch (e) { return true; } })(), ms: 6 }; /* (938) one slice per FRAME on the title (setTimeout 0 ran many slices back to back inside one frame) */ function clipYield() { return selecting ? new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))) : new Promise(r => setTimeout(r, 0)); } // (902) the clip setup of a hero load, time-sliced (perf DEBUG: HERO LOAD SLICED)
 const LOADP = {}; // one load per hero: the select screen's first pick, the background loads and a hero that borrows another's clips share it
 const RECS = {};
 // MIRRORED MELEE (build 169, his: "invert all the melee animations so she swings with her LEFT arm -- guns in the right, melee in the left"):
@@ -812,7 +812,7 @@ async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902)
   const n = Math.max(2, Math.round(clip.duration * MIRROR.fps) + 1), times = new Float32Array(n), Q = new Map(bones.map(b => [b, new Float32Array(n * 4)]));
   const hips = bones.find(b => /Hips$/.test(b.name)), HP = new Float32Array(n * 3), M = q => q.set(q.x, -q.y, -q.z, q.w);
   const W = new Map(), _q = new THREE.Quaternion(), _d = new THREE.Quaternion(), _p = new THREE.Vector3(), inv = new THREE.Matrix4();
-  for (let f = 0; f < n; f++) { if (CLIPSLICE.on && performance.now() - ts > CLIPSLICE.ms) { await new Promise(r => setTimeout(r, 0)); ts = performance.now(); } const t = Math.min(clip.duration, f / MIRROR.fps); times[f] = t; mx.setTime(t); sc.updateMatrixWorld(true);
+  for (let f = 0; f < n; f++) { if (CLIPSLICE.on && performance.now() - ts > CLIPSLICE.ms) { await clipYield(); ts = performance.now(); } const t = Math.min(clip.duration, f / MIRROR.fps); times[f] = t; mx.setTime(t); sc.updateMatrixWorld(true);
     for (const b of bones) W.set(b, b.getWorldQuaternion(new THREE.Quaternion()));
     // the mirrored world rotation of every bone
     const W2 = new Map(); for (const b of bones) { const src = partner(b); _d.copy(W.get(src)).multiply(_q.copy(restW.get(src)).invert()); M(_d); W2.set(b, _d.clone().multiply(restW.get(b))); }
@@ -1162,7 +1162,7 @@ function loadChar1(def, srcRec) {
       done();
     }), undefined, () => done());
     };
-    (async () => { let t0 = performance.now(); for (const name of CLIPS) { await clipStep(name); if (CLIPSLICE.on && performance.now() - t0 > CLIPSLICE.ms) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } rest(); })().catch(e => { console.warn(def.id, 'clip setup', e); fail(e); });
+    (async () => { let t0 = performance.now(); for (const name of CLIPS) { await clipStep(name); if (CLIPSLICE.on && performance.now() - t0 > CLIPSLICE.ms) { await clipYield(); t0 = performance.now(); } } rest(); })().catch(e => { console.warn(def.id, 'clip setup', e); fail(e); });
   }, undefined, fail));
 }
 let charId = null;
