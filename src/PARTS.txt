@@ -12,6 +12,7 @@
 03c_accent
 03d_faction
 03d_arrival
+03e_cosmetic
 04_enemies
 04b_flyer
 05_props

@@ -255,12 +255,12 @@ setTimeout(() => { for (const [k, L, key, lbl] of [['sheets', ['V3', 'V1', 'V2']
     perfRow('PLAYER & MOVES', b); } }, 0);
 const smCards = [], _smUp = new THREE.Vector3(), _smX = new THREE.Vector3(), _smY = new THREE.Vector3(), _smZ = new THREE.Vector3(), _smM = new THREE.Matrix4();
 { const vs = 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-  const fs0 = 'uniform sampler2D uMap; uniform vec2 uGrid; uniform float uFrame, uA; varying vec2 vU; void main() { float c = mod(uFrame, uGrid.x), r = floor(uFrame / uGrid.x); vec4 t = texture2D(uMap, vec2((c + vU.x) / uGrid.x, 1. - (r + 1. - vU.y) / uGrid.y)); gl_FragColor = OUTC; }';
+  const fs0 = COS_GLSL + 'uniform sampler2D uMap; uniform vec2 uGrid; uniform float uFrame, uA; varying vec2 vU; void main() { float c = mod(uFrame, uGrid.x), r = floor(uFrame / uGrid.x); vec4 t = texture2D(uMap, vec2((c + vU.x) / uGrid.x, 1. - (r + 1. - vU.y) / uGrid.y)); t.rgb = cosTint(t.rgb); gl_FragColor = OUTC; }'; /* (957) the swipe / hit / ring sheets take the MELEE cosmetic slot (03e) */
   for (const k in SMSHEET) { const S = SMSHEET[k]; S.ok = false;
     new THREE.TextureLoader().load(S.url + '?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; /* no mips: a cell never bleeds into its neighbours */
       S.tex = t; S.asp = (t.image.height / S.rows) / (t.image.width / S.cols); S.ok = true;
       const fs = fs0.replace('OUTC', S.add ? 'vec4(t.rgb * t.a * uA, 1.0)' : 'vec4(t.rgb, t.a * uA)');
-      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uMap: { value: t }, uGrid: { value: new THREE.Vector2(S.cols, S.rows) }, uFrame: { value: 0 }, uA: { value: 1 } },
+      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: cosUniforms('melee', { uMap: { value: t }, uGrid: { value: new THREE.Vector2(S.cols, S.rows) }, uFrame: { value: 0 }, uA: { value: 1 } }),
         vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide, blending: S.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
         m.frustumCulled = false; m.renderOrder = S.add ? 1001 : 1000; m.visible = false; scene.add(m); smCards.push({ S, m, t: 9, n: S.frames, fps: 30, p: new THREE.Vector3(), fw: new THREE.Vector3(0, 0, 1), k: 1, flip: 1, ang: 0 }); } }, undefined, () => { S.ok = false; }); } }
 function smSwipe() { return { V1: 'swipe', V2: 'swipe2', V3: 'swipe3' }[SMSTY.sheets] || 'swipe3'; }
@@ -309,7 +309,7 @@ function smashCam() { const rn = performance.now() / 1000, rdt = DBG.dt || Math.
   smFx.mesh.visible = S.length > 0 && !SMSHEET[smSwipe()].ok; /* his painted swipe replaces the ribbon */ smashCards(rdt);
   if (S.length) { const pos = smFx.geo.attributes.position.array, col = smFx.geo.attributes.color.array, view = _smC; let o = 0;
     const put = (p, c, k) => { pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z; col[o] = c[0] * k; col[o + 1] = c[1] * k; col[o + 2] = c[2] * k; o += 3; };
-    const rows = [[-1, SMCOL.cy], [-.3, SMCOL.core], [.3, SMCOL.core], [1, SMCOL.mg]], ea = [], eb = [];
+    const rows = [[-1, cosC('melee', SMCOL.cy)], [-.3, cosC('melee', SMCOL.core)], [.3, cosC('melee', SMCOL.core)], [1, cosC('melee', SMCOL.mg)]], ea = [], eb = []; /* (957) the MELEE cosmetic slot (03e) */
     for (const s of S) { const ka = 1 - (now - s.ta) / smFx.life, kb = 1 - (now - s.tb) / smFx.life; if (kb <= 0) continue;
       const d = _smA.copy(s.b).sub(s.a); if (d.lengthSq() < 1e-6) continue; view.copy(camera.position).sub(s.b); const side = d.cross(view).normalize();
       ea.length = eb.length = 0; for (const [f] of rows) { ea.push(s.a.clone().addScaledVector(side, f * smFx.w * Math.max(0, ka))); eb.push(s.b.clone().addScaledVector(side, f * smFx.w * kb)); }

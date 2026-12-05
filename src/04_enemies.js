@@ -523,9 +523,9 @@ function bootFx(dt) { // the BOOT JETS: a little flame + sparks out of each sole
   const k = Math.max(P.hoverK || 0, P.bootKick > 0 ? 1 : 0); if (k < .05 || P.grounded) { P.bootSnd = 0; sfxFootJet(0); return; }
   sfxFootJet(k, P.vel.y); /* (build 531) the foot jets' soft plasma hiss (06): one looped voice, wobbling, fading in / out with them */
   for (const f of rec.feetB) { const so = soleAt(f); _bf.copy(so.p);
-    if (Math.random() < .35 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.3, .3), -rand(4, 8), rand(-.3, .3))), rand(.16, .26), .2, .04, facE(0xffe8fa), facE(0xff3ab0), true, 1, 3); // (build 171) a bigger flame
-    if (Math.random() < .25 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.5, .5), -rand(1, 3), rand(-.5, .5))), rand(.3, .45), .3, .6, facE(0x9ff4ff), facE(0x3060ff), true, .5, 2);
-    if (Math.random() < .35 * k) spark(_bf, gravVis(new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6))), rand(.2, .3), rand(.1, .18), Math.floor(rand(0, 4)), facE([1.9, .7, 1.6]), { drag: 3 }); }
+    if (Math.random() < .35 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.3, .3), -rand(4, 8), rand(-.3, .3))), rand(.16, .26), .2, .04, facE(cosC('jetfeet', 0xffe8fa)), facE(cosC('jetfeet', 0xff3ab0)), true, 1, 3); // (build 171) a bigger flame
+    if (Math.random() < .25 * k) puff(_bf, gravVis(new THREE.Vector3(rand(-.5, .5), -rand(1, 3), rand(-.5, .5))), rand(.3, .45), .3, .6, facE(cosC('jetfeet', 0x9ff4ff)), facE(cosC('jetfeet', 0x3060ff)), true, .5, 2);
+    if (Math.random() < .35 * k) spark(_bf, gravVis(new THREE.Vector3(rand(-.6, .6), -rand(2, 4), rand(-.6, .6))), rand(.2, .3), rand(.1, .18), Math.floor(rand(0, 4)), facE(cosC('jetfeet', [1.9, .7, 1.6])), { drag: 3 }); } /* (957) the JET FEET cosmetic slot (03e) */
   if (!P.bootSnd) { P.bootSnd = 1; sfxSet('whoosh', .18 * k + .08, 1.7, 2); } }
 // THE LANDING MARKER (build 170, his: "I need a way to see what I'm going to land on -- the shadows aren't doing it"): a soft dark blob + a
 // cyan ring on whatever is under her (blocks, platforms, decks, the ground), shown in the air; the ring tightens and brightens as she nears it.

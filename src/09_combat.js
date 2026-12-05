@@ -386,7 +386,10 @@ const TRAIL = { n: SABER.trailN, sub: 5, pts: [], geo: new THREE.BufferGeometry(
   TRAIL.mesh = new THREE.Mesh(TRAIL.geo, new THREE.ShaderMaterial({ uniforms: { uCol: { value: SABER.col }, uEdge: { value: SABER.edge } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `attribute float aA; attribute float aU; varying float vA; varying float vU; void main() { vA = aA; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `uniform vec3 uCol; uniform vec3 uEdge; varying float vA; varying float vU; void main() { float e = smoothstep(.55, 1., vU); vec3 c = mix(uCol * .9, uEdge * 1.2 + vec3(.6), e * e); gl_FragColor = vec4(c * vA * (.25 + .75 * vU), 1.); }` }));
-  TRAIL.mesh.frustumCulled = false; scene.add(TRAIL.mesh); }
+  TRAIL.mesh.frustumCulled = false; scene.add(TRAIL.mesh);
+  /* (957) the MELEE cosmetic slot (03e): the trail's colours (copies: SABER.col / edge also light the blade itself, which stays) */
+  cosHook('melee', S => { const U = TRAIL.mesh.material.uniforms, a = cosC('melee', SABER.col.toArray()), b = cosC('melee', SABER.edge.toArray());
+    U.uCol.value = S && S.tint ? new THREE.Color().fromArray(a) : SABER.col; U.uEdge.value = S && S.tint ? new THREE.Color().fromArray(b) : SABER.edge; }); }
 // HAPTICS: navigator.vibrate where it exists (Android); on iOS Safari (no vibrate) a hidden SWITCH checkbox toggled through its label gives a tap
 const hapLabel = (() => { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
   l.style.cssText = 'position:fixed;left:-99px;top:-99px;width:1px;height:1px;opacity:0;pointer-events:none'; document.body.appendChild(l); return l; })();
@@ -416,7 +419,7 @@ function swordGlow(dt) { const on = pick.visible && swordParts.visible && !selec
       const age = p1.age + (p2.age - p1.age) * u, a = Math.max(0, 1 - age / .16) * (1 - f / (T.n - 1)); A[r * 2] = A[r * 2 + 1] = a * .9; } }
   T.geo.attributes.position.needsUpdate = T.geo.attributes.aA.needsUpdate = true;
   // sparks shed off a fast blade
-  if (onS && sp > 10 && Math.random() < .6) { const u = rand(.3, 1); spark(_sbB.clone().lerp(_sbT, u), new THREE.Vector3(rand(-1, 1), rand(-.5, 1.5), rand(-1, 1)), rand(.2, .35), rand(.12, .22), Math.floor(rand(0, 4)), facH([1.8, .6, 1.5]), { drag: 3 }); }
+  if (onS && sp > 10 && Math.random() < .6) { const u = rand(.3, 1); spark(_sbB.clone().lerp(_sbT, u), new THREE.Vector3(rand(-1, 1), rand(-.5, 1.5), rand(-1, 1)), rand(.2, .35), rand(.12, .22), Math.floor(rand(0, 4)), facH(cosC('melee', [1.8, .6, 1.5])), { drag: 3 }); }
   // the hum + the swing VWOOM
   if (AC) { if (!saberHum) { const lp = AC.createBiquadFilter(), g = AC.createGain(); lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; lp.connect(g);
       const src = sndLoop('loop_hum', lp); if (src) { g.connect(OUT()); saberHum = { src, lp, g }; } } /* (build 331) a recorded hum loop (was two detuned saws); none until it decodes */
@@ -2118,6 +2121,9 @@ const slideV = () => SLT.on ? SLT.v : SLIDE.v; /* (10) the burst + the slide's o
   for (let i = 0; i < P.count; i++) { const y = P.getY(i), j = .32 * (1 - y); P.setX(i, P.getX(i) * (.7 + Math.sin(i * 12.9898) * .3) + j * Math.sin(i * 3.1) * .25); P.setZ(i, P.getZ(i) * (.7 + Math.cos(i * 7.233) * .3));
     const c = y < .35 ? [2.4 - y * 3, .5 + y * 4, 1.9 + y] : y < .85 ? [.3 + (y - .35) * .8, 2.1 + (y - .35), 2.6] : [2.6, 2.8, 2.9]; C.push(...c); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+  SLT.col0 = SLT.col.slice(); SLT.col20 = SLT.col2.slice(); /* (957) the SLIDE cosmetic slot (03e): the crystals, sparks, gouge re-bake from the stock colours */
+  cosHook('slide', () => { const A = g.attributes.color; for (let i = 0; i < A.count; i++) { const c = cosC('slide', [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]]); A.setXYZ(i, c[0], c[1], c[2]); } A.needsUpdate = true;
+    const a = cosC('slide', SLT.col0), b = cosC('slide', SLT.col20); for (let k = 0; k < 3; k++) { SLT.col[k] = a[k]; SLT.col2[k] = b[k]; } });
   SLT.mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, flatShading: true }), SLT.max);
   SLT.mesh.count = 0; SLT.mesh.frustumCulled = false; scene.add(SLT.mesh); SLT.spk = []; SLT.acc = 0; SLT.kick = 0;
   /* the gouge: a short glowing ribbon in the ground under her */
@@ -2175,12 +2181,12 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
   for (let q = 0; q < 2; q++) if (Math.random() < slK('part')) spark(_sP.copy(pw).addScaledVector(dir, -.2).addScaledVector(up, .05), dir.clone().multiplyScalar(-rand(2, 5)).addScaledVector(up, rand(1.5, 4)).addScaledVector(right, rand(-1.5, 1.5)), rand(.2, .35), rand(.15, .3), 12 + Math.floor(rand(0, 4)), Math.random() < .5 ? SLT.col : SLT.col2, { drag: 3 });
   /* the gouge + the grid furrow */
   SLT.pts.unshift({ p: pw.clone().addScaledVector(up, .02), r: right.clone(), t: 0 }); if (SLT.pts.length > SLT.n) SLT.pts.length = SLT.n;
-  if (typeof wsWake === 'function' && typeof wSheet === 'function' && wSheet()) { const wk = slK('warp'); wsWake(pw, (3.5 * k + 1.2) * wk, hexRGB(0x36e8ff), 16, .7 * Math.min(1, wk)); for (const sg of [-1, 1]) wsWake(_sP.copy(pw).addScaledVector(right, sg * .9).addScaledVector(dir, -.6), (2 * k + .6) * wk, hexRGB(0xff3ad2), 10, .5 * Math.min(1, wk)); }
+  if (typeof wsWake === 'function' && typeof wSheet === 'function' && wSheet()) { const wk = slK('warp'); wsWake(pw, (3.5 * k + 1.2) * wk, hexRGB(cosC('slide', 0x36e8ff)), 16, .7 * Math.min(1, wk)); for (const sg of [-1, 1]) wsWake(_sP.copy(pw).addScaledVector(right, sg * .9).addScaledVector(dir, -.6), (2 * k + .6) * wk, hexRGB(cosC('slide', 0xff3ad2)), 10, .5 * Math.min(1, wk)); }
   SLT.kick -= dt; if (SLT.kick <= 0 && typeof warpBlast === 'function') { SLT.kick = SLT.kickEvery; WARP.slide = true; warpBlast(_sP.copy(pw).addScaledVector(dir, -.4), 1.1, .45 * k + .2, 'plasma', '', 1); WARP.slide = false; }
   if (!SLSND.on && Math.random() < dt * 10) sfxSet('imp_metal', .1, 1.6, 2.1); /* the crackle (OLD; NEW: 06 sfxSlideTick) */ }
 function slideFxTick(dt) { /* (10, every frame) the crystals grow / crack / sink; the gouge cools */
   const L = SLT.spk; let n = 0;
-  for (let i = L.length - 1; i >= 0; i--) { const S = L[i]; S.t += dt; if (S.t >= S.life) { if (Math.random() < .6) spawnDebris(S.p.x + S.ax.x * S.h * .5, S.p.y + S.ax.y * S.h * .5, S.p.z + S.ax.z * S.h * .5, S.out.x * rand(1, 3), rand(1.5, 4), S.out.z * rand(1, 3), 0x7ff6ff, rand(.05, .1), rand(.3, .6), 10); L.splice(i, 1); } }
+  for (let i = L.length - 1; i >= 0; i--) { const S = L[i]; S.t += dt; if (S.t >= S.life) { if (Math.random() < .6) spawnDebris(S.p.x + S.ax.x * S.h * .5, S.p.y + S.ax.y * S.h * .5, S.p.z + S.ax.z * S.h * .5, S.out.x * rand(1, 3), rand(1.5, 4), S.out.z * rand(1, 3), cosC('slide', 0x7ff6ff), rand(.05, .1), rand(.3, .6), 10); L.splice(i, 1); } }
   for (const S of L) { const u = S.t / S.life, grow = Math.min(1, S.t / .055), sink = u > .55 ? (u - .55) / .45 : 0;
     S.p.addScaledVector(S.out, dt * 1.6 * (1 - u)); /* drifting out: the V opens behind her */
     const hh = S.h * grow * (1 - sink * .85), ww = S.w * (1 - sink * .5) * (1 + .2 * Math.sin(S.t * 60) * (1 - grow));

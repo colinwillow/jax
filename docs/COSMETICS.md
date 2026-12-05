@@ -1,6 +1,6 @@
 # COSMETICS -- accounts, the locker, crates (Colin, Dec 5 2026)
 
-Status: DESIGN, not built. Colin picks what stays before any build starts.
+Status: step 1 BUILT (build 959, src/03e_cosmetic.js: the table + the five FX slots, local storage, perf panel > COSMETICS). Steps 2+ wait. The crate model is still Colin's call.
 The rule: cosmetics NEVER change balance. Same damage, same speed, same hitboxes. Only the look and the sound change.
 
 ## 0. What a cosmetic is
