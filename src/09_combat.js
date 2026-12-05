@@ -770,6 +770,10 @@ function swingBone(bone, from, to) { // rotate `bone` in WORLD space by the swin
   bone.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq)));
   bone.updateMatrixWorld(true);
 }
+/* (915) is the elbow on the POLE's side of the shoulder -> hand line? (false = an inverted / inside bend) */
+function ikElbowSide(upper, lower, hand, pole) { upper.updateMatrixWorld(true); const a = upper.getWorldPosition(new THREE.Vector3()), b = lower.getWorldPosition(new THREE.Vector3()), c = hand.getWorldPosition(new THREE.Vector3());
+  const n = c.clone().sub(a); const L = n.length(); if (L < 1e-4) return true; n.divideScalar(L); const e = b.clone().sub(a); e.addScaledVector(n, -e.dot(n)); if (e.length() < .01) return true; /* straight: no side */
+  const p = pole.clone().addScaledVector(n, -pole.dot(n)); return p.lengthSq() < 1e-6 || e.dot(p) > 0; }
 function ik2(upper, lower, hand, target, pole) {
   upper.getWorldPosition(_a); lower.getWorldPosition(_b); hand.getWorldPosition(_cc);
   const la = _a.distanceTo(_b), lb = _b.distanceTo(_cc);
@@ -1401,7 +1405,7 @@ function gripCurl(dt, title) { if (title !== !!selecting) return; /* one writer 
       if (S.k !== key || !S.res || (moved && now - S.t > 120) || now - S.t > 500) { T = T || near(held[0]); if (!T) held = null; else { S.res = fgSolve(side, F, T, L, r); S.k = key; S.t = now; S.relP = rp; S.relQ = rq; GRIP.stat[side] = { gun: held[1], f: S.res }; } } }
     S.held = held; if (!held) GRIP.stat[side] = null; S.w = damp(S.w, held ? 1 : 0, GRIP.rate, dt); if (!held && S.w < .03) { S.res = null; S.k = null; S.held = null; GRIP.stat[side] = null; for (const c of ch) for (const bn of c.ch) S.base.delete(bn); continue; }
     if (!S.res) continue; for (const c of ch) { const base = c.ch.map(bn => bn.quaternion.clone()), o = S.res[c.f]; if (!o) continue; fgTurn(c, base, o.w * S.w, F.n, (o.w2 || 0) * S.w); c.ch.forEach((bn, j) => S.base.set(bn, { base: base[j], out: bn.quaternion.clone() })); } } }
-const DUALPOSE = { low: -1.25, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09 }; /* low (878): the free barrel UP + a little forward -- the READY hold (dualReady) */ /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
+const DUALPOSE = { low: -1.25, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09, back: .2, backDown: 1.6 }; /* low (878): the free barrel UP + a little forward -- the READY hold (dualReady) */ /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 // THE DUAL READY HOLD (his, 873: "when they dual wield the two pistols, put their arms out in this wide V. Instead, the upper arms go out a bit, but the
 // FOREARMS go STRAIGHT UP ... It looks really dorky"): with the duals out and not aiming, each arm is put by two-bone IK into the ready hold -- the upper
@@ -1433,9 +1437,21 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
   /* (build 509, his: "the DUAL-WIELD pistols don't aim down at all"): the air DOWN SHOT points both guns down along their shot line, as the single pistol does */
   P.dualDown = damp(P.dualDown || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt); if (P.dualDown > .01) _dA.lerp(_dT.set(fx * .12, -1, fz * .12).normalize(), P.dualDown).normalize();
   _dA.addScaledVector(_dT.set(fz, 0, -fx), DUALPOSE.inward).normalize(); /* a touch toward her centre line (her left is (fz, 0, -fx)) */
-  if (k > .01) { B.RightForeArm.getWorldPosition(_b); B.RightHand.getWorldPosition(_cc); const L = _dS.distanceTo(_b) + _b.distanceTo(_cc);
-    _dT.copy(_cc).lerp(_t.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach).add(_b.set(-fz * DUALPOSE.spread, 0, fx * DUALPOSE.spread)), k);
-    ik2(B.RightArm, B.RightForeArm, B.RightHand, _dT.clone(), new THREE.Vector3(-fz * DUALPOSE.out, -DUALPOSE.down, fx * DUALPOSE.out)); } /* her right = (-fz, 0, fx) */
+  if (k > .001) { B.RightForeArm.getWorldPosition(_b); B.RightHand.getWorldPosition(_cc); const L = _dS.distanceTo(_b) + _b.distanceTo(_cc);
+    /* (915, his on GRIM: "when the arm comes back down his ELBOW INVERTS for a moment"): (1) the target was lerp(the clip's hand -> the aim, k): lowering, it
+       dropped under the shoulder, the shoulder->target line swung onto the pole (down + out) and the pole's projection off that line went to ~0 and FLIPPED
+       side -- the elbow popped inside. Now the pole is from her BODY frame and leans BEHIND her as the arm points down (an arm hanging down bends its elbow
+       back), so it never lies along the arm. (2) the IK went fully on at k > .01 and fully off below -- now it always solves to the full aim and the result is
+       BLENDED into the clip's own arm by k (slerp of the shoulder + elbow rotations): a smooth weight, no switch. (3) the bend side is checked (ikElbowSide)
+       and, if the solver ever put the elbow on the wrong side of the arm line, the IK result is dropped for that frame (the clip's arm, never an inverted one) */
+    const qU = B.RightArm.quaternion.clone(), qL = B.RightForeArm.quaternion.clone();
+    _dT.copy(_dS).addScaledVector(_dA, L * DUALPOSE.reach).add(_b.set(-fz * DUALPOSE.spread, 0, fx * DUALPOSE.spread));
+    const ny = _t.subVectors(_dT, _dS).normalize().y, back = DUALPOSE.back + Math.max(0, -ny) * DUALPOSE.backDown;
+    const pole = new THREE.Vector3(-fz * DUALPOSE.out - fx * back, -DUALPOSE.down, fx * DUALPOSE.out - fz * back); /* her right = (-fz, 0, fx), her back = (-fx, 0, -fz) */
+    ik2(B.RightArm, B.RightForeArm, B.RightHand, _dT.clone(), pole);
+    if (!ikElbowSide(B.RightArm, B.RightForeArm, B.RightHand, pole)) { B.RightArm.quaternion.copy(qU); B.RightForeArm.quaternion.copy(qL); DUALPOSE.flipN = (DUALPOSE.flipN || 0) + 1; }
+    else { B.RightArm.quaternion.copy(qU.slerp(B.RightArm.quaternion, k)); B.RightForeArm.quaternion.copy(qL.slerp(B.RightForeArm.quaternion, k)); }
+    B.RightArm.updateMatrixWorld(true); }
   /* (his: "when she's running it's moving back and forth") the barrel is ALWAYS steered: k = 0 a relaxed LOW READY (forward, DUALPOSE.low rad down),
      k = 1 straight at the crosshair -- the arm still swings, the gun stays barrel-forward */
   _dT.set(fx * Math.cos(DUALPOSE.low), -Math.sin(DUALPOSE.low), fz * Math.cos(DUALPOSE.low)).lerp(_dA, k).normalize();
