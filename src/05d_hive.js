@@ -553,6 +553,12 @@ function hiveWalkerMake(S) { walkerPlinth(S); const R = S.root = new THREE.Group
   S.roof = new THREE.Group(); B.add(S.roof); box(w + .5, .4, d + .5, 0, h + .2, 0, HVM.trim, S.roof); box(w * .45, .3, d + .3, -w * .22, h + .5, 0, HVM.metal, S.roof).rotation.z = .12; box(w * .45, .3, d + .3, w * .22, h + .5, 0, HVM.metal, S.roof).rotation.z = -.12;
   S.neon = [box(w + .55, .08, .08, 0, h + .02, d / 2 + .26, KV.neon, S.roof, false), box(.1, dh + .1, .1, -dw / 2 - .05, dh / 2, d / 2 + .02, KV.neon, B, false), box(.1, dh + .1, .1, dw / 2 + .05, dh / 2, d / 2 + .02, KV.neon, B, false), box(dw + .2, .1, .1, 0, dh + .05, d / 2 + .02, KV.neon, B, false)];
   for (const sx of [-1, 1]) for (const z of [-1.2, 0, 1.2]) S.walls.push(box(.16, h * .85, .3, sx * (w / 2 + .08), h * .45, z, HVM.trim)); // armour ribs
+  { const L = [], st = (sx, sy, sz, x, y, z) => L.push(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z)), e = .07; /* (build 8xx, his: 'the bases are black and hard to see -- colour-coordinate them with the pink enemies') GLOWING ACCENTS in the spiders' pink: one merged mesh */
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) st(e, h, e, sx * (w / 2 + .03), h / 2, sz * (d / 2 + .03));                       /* the four corners */
+    st(w + .1, e, e, 0, h + .42, -d / 2 - .27); for (const sx of [-1, 1]) st(e, e, d + .55, sx * (w / 2 + .27), h + .42, 0);            /* the roof's rim (the front one exists) */
+    st(w + .02, .05, .05, 0, h * .55, -d / 2 - .02); for (const sx of [-1, 1]) st(.05, .05, d + .02, sx * (w / 2 + .17), h * .55, 0); /* a panel seam round the back + sides */
+    for (const sx of [-1, 1]) for (const z of [-1.2, 0, 1.2]) st(.05, h * .7, .05, sx * (w / 2 + .17), h * .45, z);                     /* the ribs' light strips */
+    const acc = new THREE.Mesh(mergeGeometries(L), KV.neon); acc.geometry.userData.own = 1; B.add(acc); S.neon.push(acc); }
   S.lamps = [box(.32, .22, .22, -dw / 2 - .35, dh + .35, d / 2 + .05, HVM.dead, B, false), box(.32, .22, .22, dw / 2 + .35, dh + .35, d / 2 + .05, HVM.dead, B, false)];
   S.doors = [box(dw / 2, dh, .2, -dw / 4, dh / 2, d / 2 - t / 2, HVM.metal), box(dw / 2, dh, .2, dw / 4, dh / 2, d / 2 - t / 2, HVM.metal)];
   for (const D2 of S.doors) box(.06, dh * .8, .22, 0, 0, 0, KV.neon, D2, false).scale.set(.06 / (dw / 2), .8, 1.1); // a neon seam down each half
@@ -624,7 +630,7 @@ function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false;
   flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9);
   powerBurst(mid, HIVE.power.crystal); hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); walkerWreck(S, false); S.fireT = 5;
   setTimeout(() => { if (!S.M.loot && !S.cache && HIVE.live.includes(S)) walkerReveal(S, false); }, 900); } /* (build 8xx) the TREASURE: its false bottom gives way, after the after-blasts */
-function walkerWreck(S, quiet) { S.blown = true; S.B.alive = false; for (const w of S.walls) w.material = HVM.wreck; for (const m of S.neon) m.visible = false; for (const l of S.lamps) l.material = HVM.dead; S.coreG.visible = false;
+function walkerWreck(S, quiet) { S.blown = true; S.B.alive = false; for (const w of S.walls) w.material = HVM.wreck; if (S.plinth && S.plinth.neon) S.plinth.neon.material = HVM.dead; for (const m of S.neon) m.visible = false; for (const l of S.lamps) l.material = HVM.dead; S.coreG.visible = false;
   if (quiet) { S.roof.visible = false; for (const m of S.doors) m.visible = false; if (!S.M.loot) walkerReveal(S, true); } for (const b of [S.doorCol, S.cols[S.cols.length - 1], S.cols[S.cols.length - 2]]) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } hiveCoreBar(S); }
 
 // ================================================================ BURIED GENERATORS + ROUTED LINES (build 577; docs/HIVES.md step 3, his: "coloured lines show the
@@ -666,6 +672,9 @@ const HFM = { inner: new THREE.MeshStandardMaterial({ color: 0x141318, roughness
 function hiveFlyerMake(S) { const R = S.root = new THREE.Group(), F = new THREE.Group(), c = S.c, KV = HVK.flyer; S.KV = KV; scene.add(R); R.add(F); S.fg = F; S.style = 'flyerbase';
   const mk = (geo, mat, par = F, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; par.add(m); return m; };
   S.hull = [mk(HFG.hull, HVM.metal), mk(HFG.dome, HVM.trim), mk(HFG.mouthRim, HVM.trim), mk(HFG.hull, HFM.inner, F, false)]; S.neon = [mk(HFG.belt, KV.neon, F, false)]; { const b2 = mk(HFG.belt, KV.neon, F, false); b2.position.y = .55; b2.scale.setScalar(.86); S.neon.push(b2); }
+  { const L = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, pts = []; for (let i = 0; i <= 10; i++) { const t = .62 + i / 10 * (Math.PI - 1.3); pts.push(new THREE.Vector3(Math.sin(t) * 2.33 * Math.sin(a), Math.cos(t) * 1.37, Math.sin(t) * 2.33 * Math.cos(a))); } L.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, .035, 4)); } /* (8xx) glowing RIBS down the hull, its rim + a belly ring: the dark saucer reads in the flyers' magenta */
+    L.push(new THREE.TorusGeometry(Math.sin(.55) * 2.3 + .06, .045, 4, 32).rotateX(Math.PI / 2).translate(0, Math.cos(.55) * 1.35 + .08, 0), new THREE.TorusGeometry(1.0, .05, 4, 28).rotateX(Math.PI / 2).translate(0, -1.3, 0));
+    const acc = new THREE.Mesh(mergeGeometries(L), KV.neon); acc.geometry.userData.own = 1; F.add(acc); S.neon.push(acc); }
   S.iris = []; for (let q = 0; q < 4; q++) { const h = new THREE.Group(); h.rotation.y = q * Math.PI / 2; h.position.y = -1.38; F.add(h); const hinge = new THREE.Group(); hinge.position.z = -.82; h.add(hinge); mk(HFG.petal, HVM.metal, hinge); S.iris.push(hinge); }
   S.thr = []; const M = S.M; M.thr = M.thr || [];
   for (let t = 0; t < HFB.n; t++) { const a = (t + .5) / HFB.n * Math.PI * 2, g = new THREE.Group(); g.position.set(Math.sin(a) * HFB.r, -.2, Math.cos(a) * HFB.r); F.add(g);
@@ -817,6 +826,7 @@ function hiveShatter(m, from, k = 1) { if (!m) return; m.updateWorldMatrix(true,
 // YELLOW, and their base yellow"). The table every system reads (bases, generators, conduits, rings, spawn flashes, the bars, the minimap markers):
 // HIVE_COLORS[kind] = { hex: '#rrggbb' (CSS / the map), rgb: [r, g, b] (HDR, for the spark sheet), neon: the shared neon material }.
 const HIVE_COLORS = { flyer: { hex: '#ff3ab0', rgb: [2.6, .6, 1.9] }, wasp: { hex: '#ffe02a', rgb: [2.6, 2.3, .3] }, golem: { hex: '#3aff7a', rgb: [.6, 2.4, 1] } };
+HIVE_COLORS.golem = { hex: '#ff5ad2', rgb: [2.8, .7, 2.0] }; HVK.golem.neon.color.setRGB(2.9, .7, 2.0); HVK.golem.rgb = HIVE_COLORS.golem.rgb; if (HVK.golem.glassM) HVK.golem.glassM.color.setRGB(1, .35, .85); /* (build 8xx) the walker bases spawn the PINK spiders: their kind wears pink (was green) */
 HIVE_COLORS.walker = HIVE_COLORS.golem;
 HVK.wasp.neon.color.setRGB(3.0, 2.6, .25); HVK.wasp.rgb = HIVE_COLORS.wasp.rgb; HVK.wasp.glassM.color.setRGB(1, .88, .12);
 for (const k of ['flyer', 'wasp', 'golem']) HIVE_COLORS[k].neon = HVK[k].neon;
@@ -1118,7 +1128,10 @@ function walkerPlinth(S) { if (S.plinth) return; const c = S.c, f = Math.round((
   const pit = new THREE.Mesh(HWG.box, HPLM.pit); pit.scale.set(2 * a - .02, H - .02, 2 * a - .02); pit.position.set(c.x, y0 + H / 2, c.z); pit.visible = false; g.add(pit); /* the hole's dark walls, once open */
   // the way OUT: a jump pad on the pit floor, in a corner (lit once the lid is gone)
   const pad = new THREE.Mesh(new THREE.TorusGeometry(.5, .07, 6, 24).rotateX(Math.PI / 2), HVK.golem.neon); const pp = new THREE.Vector3(c.x + (-fw[0] - fw[1]) * (a - .7), y0 + .05, c.z + (-fw[1] + fw[0]) * (a - .7)); /* the back corner, away from the door */ pad.position.copy(pp); pad.visible = false; g.add(pad);
-  S.plinth = { g, cols, lid, lidCol, seam, pit, pad, padP: pp, bottom: y0, a }; c.y += H; /* the hut stands on it */ }
+  { const L = [], e = .06, top = y0 + H + .02; for (const [x0, z0, x1, z1] of [[-hx, -hz, hx, -hz], [-hx, hz, hx, hz], [-hx, -hz, -hx, hz], [hx, -hz, hx, hz]]) L.push(new THREE.BoxGeometry(Math.abs(x1 - x0) + e, e, Math.abs(z1 - z0) + e).translate(c.x + (x0 + x1) / 2, top, c.z + (z0 + z1) / 2));
+    for (let q = 1; q <= nS; q++) { const tp = y0 + H - q * HPL.stepH + .02, o = q * HPL.stepD - HPL.stepD; if (fw[0]) { const x = fw[0] > 0 ? c.x + hx + o : c.x - hx - o; L.push(new THREE.BoxGeometry(e, e, 2 * sw).translate(x, tp, c.z)); } else { const z = fw[1] > 0 ? c.z + hz + o : c.z - hz - o; L.push(new THREE.BoxGeometry(2 * sw, e, e).translate(c.x, tp, z)); } }
+    var plNeon = new THREE.Mesh(mergeGeometries(L), HVK.golem.neon); plNeon.geometry.userData.own = 1; g.add(plNeon); } /* (8xx) the mound's top edge + every stair nosing glow pink: the base reads from afar, at night */
+  S.plinth = { g, cols, lid, lidCol, seam, pit, pad, padP: pp, bottom: y0, a, neon: plNeon }; c.y += H; /* the hut stands on it */ }
 // the pit, once open: the jump pad throws her back up to the floor (she can never be stuck down there)
 function walkerPitTick(S, dt) { const P0 = S.plinth; if (!P0 || P0.lid.visible) return; const P = player; P0.pad.visible = true; P0.pad.rotation.y += dt * 3; P0.pad.scale.setScalar(1 + .08 * Math.sin(S.t * 6));
   if (P.grounded && P.pos.y < P0.bottom + .6 && Math.hypot(P.pos.x - P0.padP.x, P.pos.z - P0.padP.z) < .6) { const vy = Math.sqrt(2 * GRAV * (HPL.h + 1.4)), T = vy / GRAV * 1.6, dx = Math.sin(S.face), dz = Math.cos(S.face), tx = S.c.x + dx * (HWB.d / 2 + 1.2), tz = S.c.z + dz * (HWB.d / 2 + 1.2); P.vel.set((tx - P.pos.x) / T, vy, (tz - P.pos.z) / T); /* up and OUT through the doorway, onto the top of the stair */ P.grounded = false; P.jumps = 1; P.air = .1; sfxLaunch();
