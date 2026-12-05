@@ -225,7 +225,7 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
     // so the same bone pose read 'leaning, weight on her front leg'): cache.lean (deg, def.leanFix) turns her spine / neck / head chain BACK as a rest correction, in every clip
     if (cache && cache.lean) { const lq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -cache.lean * Math.PI / 180); for (const [n] of T) if (/(Spine|Spine1|Spine2|Neck|Head)$/.test(n)) C.set(n, lq.clone()); }
     const vr = (n, w) => C.has(n) ? C.get(n).clone().multiply(w) : w.clone(); // the target's rest, as if posed like the source's
-    for (const [n, t] of T) { const s = S.get(n); if (!s) continue;
+    for (const [n, t] of T) { const s = S.get(n); if (!s || /^weapon_/.test(n)) continue; // (CYANIDE ROBE) weapon joints are never driven by a borrowed clip or stance: weaponJoints seats them (the aim reads the barrel off them)
     const tp = T.get(t.o.parent && t.o.parent.name), sp = S.get(s.o.parent && s.o.parent.name);
     // (build 662, ROACH: his hips hang straight off the Armature, no 'root' node -- the axis turn sits on the hips instead): a parent that is no bone still
     // has a frame -- its model-space rotation -- so A is never left as the identity for a hips whose parents differ
@@ -816,7 +816,6 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
-      for (const c of gltf.animations) c.tracks = c.tracks.filter(t => !/^weapon_/.test(t.name)); // (CYANIDE ROBE) her own weapon joints are seated by weaponJoints below, never driven by the owner's tracks
       if (def.armOut) armSpread(gltf.scene, gltf.animations, def.armOut); // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip
       if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
       if (def.cloth) gltf.cloth = clothBuild(gltf.scene); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
