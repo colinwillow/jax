@@ -144,7 +144,7 @@ function rbPose(dt) { const s = RB.s, cubes = RB.cubes, stk = RB.stk, t = RB.t;
     if (S.gone && !(S.sink != null && S.sink < 1)) { _rkM.makeScale(0, 0, 0); stk.setMatrixAt(S.i, _rkM); continue; }
     const e = S.ft, flip = Math.sin(Math.PI * e), lift = .35 * flip + (S.sink != null ? -.4 * S.sink : 0), sc = (1 + .22 * flip) * (S.sink != null ? 1 - S.sink : 1);
     if (S.sink != null && S.sink < 1) S.sink = Math.min(1, S.sink + dt / .35);
-    _rkQ.copy(C.Q).multiply(S.base).multiply(_rkQ2.setFromAxisAngle(_rkX, Math.PI * e)); _rkV.copy(S.pos).addScaledVector(S.N, lift).applyQuaternion(C.Q);
+    _rkQ.copy(C.Q).multiply(S.base).multiply(_rkQ2.setFromAxisAngle(_rkX, 2 * Math.PI * e)) /* (his "the faces are mostly black": at rest e = 1, and a HALF turn left every tile face-down inside its cubie, only the bevels showing -- a full somersault ends face-up) */; _rkV.copy(S.pos).addScaledVector(S.N, lift).applyQuaternion(C.Q);
     _rkM.compose(_rkV, _rkQ, _rkS.set(sc, sc, sc)); stk.setMatrixAt(S.i, _rkM);
     const f = rbFaceOf(S), F = f >= 0 ? RB.face[f] : null, col = e < .5 ? S.from : S.col; let k = 1;
     if (F && F.st === 'locked') k = 1.35 + .55 * (.5 + .5 * Math.sin(t * 6)); if (S.flash > 0) k += 1.5 * S.flash / .12; if (RB.fin != null) k += 2 * Math.min(1, RB.fin / RB.charge) * (.5 + .5 * Math.sin(t * 30));
