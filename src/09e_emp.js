@@ -24,7 +24,7 @@
 //  * THE WARNING: the grenade COOK tick (the recorded beep, 06 sfxBeep) as a countdown -- faster AND higher as the nearest missile closes (880 -> 1450 Hz,
 //    .6 s -> .07 s), then SOLID (the beep looped) inside the perfect window. One stream: only the nearest missile ever drives it.
 //  * THE BUTTON: a round glass EMP button next to the grenade button (its rim = the cooldown). Perf EMP TOUCH: BUTTON (default) / GRENADE DOUBLE-TAP /
-//    LEFT TAP; EMP PAD: X WHEN A MISSILE IS NEAR (default; otherwise X is the pickup / interact hold, build 900) / X ALWAYS / OFF; key X always.
+//    LEFT TAP; EMP PAD: X WHEN A MISSILE IS NEAR (default; otherwise X is the pickup / interact hold, build 902) / X ALWAYS / OFF; key X always.
 //  * THE MOVE (EMPMV, procedural on the rig, no clip): GATHER (EMPMV.gather s) -- arms pulled in to the chest, a slight crouch, head down, cyan arcs
 //    crackling between her hands and over her arms; every missile inside EMP.R is CAUGHT (frozen in the air, trembling, a line to her hands) -- the
 //    perfect check is made at the catch. Then the THRUST -- arms flung out wide, chest open, head up -- and the PULSE: a flat shock ring + an upright
