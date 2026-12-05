@@ -43,11 +43,14 @@ loadChar(CHARS[selIdx]).then(r => { try { heroWarm(r); } catch (e) {} return r; 
     else if (window.EMB && window.EMB.on) { /* (932) THE EMBLEM: loaded -> LOCK IN (PRESS START); one tap anywhere / A / START -> the keystone UNLOCK, then into the title */
       /* (936, his: 'satisfying, tactile clicks / ticks / metal locking into place, never a big metal bang'): the emblem's ticks = the UI tick, rising; the lock = a soft gun-latch click; the unlock = the rifle's latch, quiet */
       window.EMB.sfx = (k, i) => { try { if (k === 'tick') sfxSet('ui', .26, 1.05 + (i || 0) * .06, 1.08 + (i || 0) * .06); else if (k === 'latch') { sfxSet('eq_pistol', .32, 1.05, 1.12); sfxSet('ui', .3, .7, .74); } else if (k === 'unlatch') sfxSet('eq_rifle', .26, 1.1, 1.18); } catch (er) {} };
-      window.EMB.lock(); let fired = false;
-      const fire = e => { if (fired) return; fired = true; if (e) { e.preventDefault(); e.stopPropagation(); }
-        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} /* (936) the emblem's own tactile unlock sounds, no cha-ching */
-        window.EMB.unlock(go); };
-      setTimeout(() => { L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', fire); L.addEventListener('touchstart', fire, { passive: false }); window.__lstartFire = fire; }, 600); }
+      window.EMB.lock(); let pressed = false, fired = false;
+      /* (968) FINGER DOWN = the emblem opens (held = keeps opening / charging); RELEASE = the keystone burst, then the title. The pad / keys: a quick press + release */
+      const down = e => { if (pressed) return; pressed = true; if (e && e.cancelable) e.preventDefault();
+        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} window.EMB.press(); };
+      const up = e => { if (!pressed || fired) return; fired = true; if (e && e.cancelable) e.preventDefault(); window.EMB.release(go); };
+      const fire = () => { down(); setTimeout(up, 320); };
+      setTimeout(() => { L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', down); L.addEventListener('touchstart', down, { passive: false });
+        for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) L.addEventListener(ev, up); window.__lstartFire = fire; }, 600); }
     else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
       const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: min(86vw, 560px); pointer-events: none; }
         #lstart img { display: block; width: 58%; height: auto; margin: 0 auto 2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } }

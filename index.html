@@ -378,120 +378,147 @@
 })();
 </script>
 <script>
-/* (932, his loading-screen emblem: images/feedback/loading_ref_1..5 -- "build all of this with just vectors ... build them separately, then we animate them in pieces"):
-   THE EMBLEM, one inline SVG, every piece its own group (outer triangle as 3 edges, the 3 inner corner triangles, 4 rings, the crosshair, the centre dot, each
-   arm + its chevrons + its diamond, the bar frame, the bar fill, each side's circuit lines, the stem). Neon is BAKED: every stroke is drawn 3 times (a wide
-   low-alpha glow, the magenta core, a hot thin centre) -- no CSS filter. Motion = transform / opacity / stroke-dashoffset only (WAAPI).
-   STAGES (each a named timeline, easy to retune): EMB.loading() -- calm loops while the bar follows the real load (window.LOADSHOWN); EMB.lock() -- everything
-   eases to rest, snaps aligned with a flash, the word swaps LOADING -> PRESS START; EMB.unlock(done) -- the keystone: rings counter-rotate, the triangle's
-   edges + corners slide out along their axes, the arms extend, then done() (the screen hands off). Perf DEBUG: LOADING EMBLEM ON / OFF (jax.lemb; OFF = the old art). */
+/* (968, his on 938: "made of many SMALLER SUB-SHAPES ... form different FORMATIONS for each STATE, with an animation that MEANS something ... really interactive")
+   THE EMBLEM, as ~80 PIECES -- the triangle's edges (5 per side, each a segment with a small triangle tooth turned inward), the 3 corner triangles, the rings
+   cut into arcs (outer 12, solid 8 with its ticks, dashed 16, inner 6), the crosshair's 4 arms, the centre dot, each arm's segments / brackets / chevrons /
+   diamond / tip -- plus the bar, its circuits, the stem and the words. ONE rAF loop places every piece from the STATE (attribute transforms + opacity only;
+   the neon is BAKED: each stroke 4x -- two soft glows, the magenta core, a hot centre; no CSS filter). Strokes are in viewBox units, so they scale with the screen.
+   STATES (each its own function, easy to retune):
+     LOADING  -- the pieces ORBIT the centre, scattered and spinning; as the real load climbs (window.LOADSHOWN) they SETTLE home one by one (centre first, the
+                 arms last), loosely, still breathing: how much of the emblem has formed IS the progress. The bar fills too.
+     READY    -- EMB.lock(): what is left flies in and every group SNAPS home in order (inner ring -> outer ring -> crosshair -> triangle -> arms) with an overshoot,
+                 a tick per group and a soft latch at the end; then still. PRESS blinks like a cursor, START has a glimmer sweeping across it.
+     PRESSED  -- EMB.press(): finger down = the keystone LOOSENS: the rings rotate apart (each its own way), the triangle's pieces part along their own axes,
+                 the arms slide out -- growing while you hold (a tick at each quarter of the charge), trembling once fully open.
+     RELEASED -- EMB.release(done): the pieces BURST outward along their axes, spinning and fading, a few small sparks, then done() (the title).
+   The finger also tilts the formed emblem a little (parallax, outer pieces more). Perf DEBUG: LOADING EMBLEM ON / OFF (jax.lemb). */
 (function () {
   var on = true; try { on = localStorage.getItem('jax.lemb') !== '0'; } catch (e) {} var L = document.getElementById('load'); if (!on || !L) { window.EMB = { on: false }; return; }
-  var NS = 'http://www.w3.org/2000/svg', MG = '#ff3ad2', HOT = '#ffe2f7', CX = 500, CY = 175;
+  var NS = 'http://www.w3.org/2000/svg', MG = '#ff3ad2', HOT = '#ffe2f7', CX = 500, CY = 175, WK = 2.7; /* WK: every stroke's weight (viewBox units scale with the screen) */
   var st = document.createElement('style'); st.textContent = '#emb { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 3vh); transform: translateX(-50%); width: min(94vw, 640px); z-index: 2; pointer-events: none; }'
-    + ' #emb svg { display: block; width: 100%; height: auto; overflow: visible; } #emb g { transform-box: view-box; } #load.emb #lbar { visibility: hidden; } #load.emb #lmsg { visibility: visible; }'
-    + ' @media (min-aspect-ratio: 1/1) { #emb { left: auto; right: 3%; transform: none; width: min(46vw, 560px, 112vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } }';
+    + ' #emb svg { display: block; width: 100%; height: auto; overflow: visible; } #load.emb #lbar { visibility: hidden; } #load.emb #lmsg { visibility: visible; }'
+    + ' @media (min-aspect-ratio: 1/1) { #emb { width: min(62vw, 620px, 96vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } }'
+    + ' @keyframes embBlink { 0%, 58% { opacity: 1; } 59%, 100% { opacity: .12; } } #emb-pressimg.blink { animation: embBlink 1.05s steps(1, end) infinite; }'
+    + ' @keyframes embGlim { 0% { transform: translateX(-140px); } 38%, 100% { transform: translateX(560px); } } #emb-glim.go { animation: embGlim 2.9s cubic-bezier(.4,0,.3,1) infinite; }';
   document.head.appendChild(st); L.classList.add('emb');
   var box = document.createElement('div'); box.id = 'emb'; var S = document.createElementNS(NS, 'svg'); S.setAttribute('viewBox', '0 0 1000 700'); box.appendChild(S); L.appendChild(box);
   function el(t, a, par) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); (par || S).appendChild(e); return e; }
-  function grp(id, ox, oy, par) { var g = el('g', { id: 'emb-' + id }, par); g.style.transformOrigin = (ox == null ? CX : ox) + 'px ' + (oy == null ? CY : oy) + 'px'; return g; }
-  function neon(par, d, w, extra) { w = (w || 3) * 1.65; var o = extra || {};   /* the baked glow: wide soft + core + hot centre; (936, his: 'make the lines thicker') x1.65 */
-    el('path', Object.assign({ d: d, fill: 'none', stroke: MG, 'stroke-width': w * 4.6, 'stroke-opacity': .14, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o), par); el('path', Object.assign({ d: d, fill: 'none', stroke: MG, 'stroke-width': w * 2.2, 'stroke-opacity': .28, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o), par);
-    var c = el('path', Object.assign({ d: d, fill: 'none', stroke: MG, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o), par);
-    el('path', Object.assign({ d: d, fill: 'none', stroke: HOT, 'stroke-width': Math.max(.8, w * .32), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': .9 }, o), par); return c; }
-  function circ(cx, cy, r) { return 'M ' + (cx - r) + ' ' + cy + ' a ' + r + ' ' + r + ' 0 1 0 ' + (2 * r) + ' 0 a ' + r + ' ' + r + ' 0 1 0 ' + (-2 * r) + ' 0'; }
-  var P = {};
-  /* the outer triangle (side 280, centroid on the reticle) as three edges, each slides out along its own normal on the unlock */
-  var A = [CX, CY - 161.7], B = [CX + 140, CY + 80.8], C = [CX - 140, CY + 80.8];
-  var mid = function (p, q) { return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
-  [['edgeR', A, B], ['edgeB', B, C], ['edgeL', C, A]].forEach(function (e) { var m = mid(e[1], e[2]); P[e[0]] = grp(e[0], m[0], m[1]); neon(P[e[0]], 'M ' + e[1].join(' ') + ' L ' + e[2].join(' '), 4.2);
-    neon(P[e[0]], 'M ' + (e[1][0] + (CX - e[1][0]) * .08) + ' ' + (e[1][1] + (CY - e[1][1]) * .08) + ' L ' + (e[2][0] + (CX - e[2][0]) * .08) + ' ' + (e[2][1] + (CY - e[2][1]) * .08), 1.4); });
-  /* the three inner corner triangles */
-  P.triT = grp('triT', CX, CY - 118); neon(P.triT, 'M 500 30 L 522 70 L 478 70 Z', 2);
-  P.triL = grp('triL', C[0] + 40, C[1] - 18); neon(P.triL, 'M 382 246 L 420 246 Q 404 236 404 210 Z', 2);
-  P.triR = grp('triR', B[0] - 40, B[1] - 18); neon(P.triR, 'M 618 246 L 580 246 Q 596 236 596 210 Z', 2);
-  /* the rings: an outer broken ring, a solid ring, a dashed ring, an inner ring */
-  P.ringO = grp('ringO'); neon(P.ringO, circ(CX, CY, 112), 3, { 'stroke-dasharray': '84 30' });
-  P.ring1 = grp('ring1'); neon(P.ring1, circ(CX, CY, 74), 3.2); neon(P.ring1, 'M 500 95 L 500 106 M 500 244 L 500 255 M 420 175 L 431 175 M 569 175 L 580 175', 4);
-  P.ring2 = grp('ring2'); neon(P.ring2, circ(CX, CY, 52), 2, { 'stroke-dasharray': '10 7' });
-  P.ring3 = grp('ring3'); neon(P.ring3, circ(CX, CY, 30), 2.4); neon(P.ring3, 'M 470 175 L 478 175 M 522 175 L 530 175', 3);
-  /* the crosshair + the scan line + the centre dot */
-  P.cross = grp('cross'); neon(P.cross, 'M 500 2 L 500 300 M 412 175 L 588 175', 1.5);
-  P.scan = grp('scan'); var sc = neon(P.scan, 'M 380 0 L 620 0', 1.2); P.scan.style.opacity = 0;
-  P.dot = grp('dot'); el('circle', { cx: CX, cy: CY, r: 16, fill: MG, 'fill-opacity': .22 }, P.dot); el('circle', { cx: CX, cy: CY, r: 8, fill: MG }, P.dot); el('circle', { cx: CX, cy: CY, r: 4.2, fill: HOT }, P.dot);
-  /* the arms: a long line, a bracket pair by the triangle, two chevrons, a diamond, the arrow tip */
-  [['L', -1], ['R', 1]].forEach(function (a) { var s = a[1], x = function (v) { return CX + s * v; };
-    var arm = P['arm' + a[0]] = grp('arm' + a[0], x(150), CY); neon(arm, 'M ' + x(150) + ' 175 L ' + x(440) + ' 175', 2.6);
-    neon(arm, 'M ' + x(165) + ' 160 L ' + x(205) + ' 160 M ' + x(165) + ' 190 L ' + x(205) + ' 190', 3); neon(arm, 'M ' + x(440) + ' 175 L ' + x(408) + ' 157 M ' + x(440) + ' 175 L ' + x(408) + ' 193', 3);
-    var ch = P['chev' + a[0]] = grp('chev' + a[0], x(250), CY); neon(ch, 'M ' + x(235) + ' 161 L ' + x(250) + ' 175 L ' + x(235) + ' 189 M ' + x(258) + ' 161 L ' + x(273) + ' 175 L ' + x(258) + ' 189', 2.6);
-    var di = P['dia' + a[0]] = grp('dia' + a[0], x(355), CY); neon(di, 'M ' + x(340) + ' 175 L ' + x(355) + ' 160 L ' + x(370) + ' 175 L ' + x(355) + ' 190 Z', 2.4); neon(di, 'M ' + x(348) + ' 175 L ' + x(355) + ' 168 L ' + x(362) + ' 175 L ' + x(355) + ' 182 Z', 1.4); });
-  /* the word */
-  /* the word (936, his: 'drop the plain font -- use our painted word art'): PRESS = images/ui/press_loaded.webp, START = images/ui/start_word.webp (the START lettering
-     cut out of his start_loaded.webp); LOADING has no art yet, so it is drawn to match that START lettering (spaced heavy caps, a pale core in a thick magenta glow) */
-  P.word = grp('word', CX, 399);
-  P.wLoad = el('g', {}, P.word); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, P.wLoad); tx.textContent = 'LOADING'; });
-  (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, P.wLoad); tx.textContent = 'LOADING'; })();
-  P.wStart = el('g', {}, P.word); /* (937, his: 'PRESS and START should go over one another') stacked on the centre line, each centred by its INK (not its canvas), both ~340 wide */ el('image', { href: './images/ui/press_loaded.webp', x: 304, y: 306, width: 378, height: 126, preserveAspectRatio: 'xMidYMid meet' }, P.wStart);
-  el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50, preserveAspectRatio: 'xMidYMid meet' }, P.wStart); P.wStart.style.opacity = 0;
-  /* the bar: a long pointed frame + its fill (scaled from the left), clipped to the frame */
-  var LOW = el('g', { transform: 'translate(0 90)' }); /* (937) the bar + circuits + stem sit under the stacked words, on the same centre line */
-  var bar = 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z';
-  P.barF = grp('barF', CX, 425, LOW); neon(P.barF, bar, 2.6); neon(P.barF, 'M 214 425 L 200 425 M 786 425 L 800 425', 2.4);
+  function neon(par, d, w, extra) { w = (w || 3) * WK; var o = extra || {}, cap = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    el('path', Object.assign({ d: d, stroke: MG, 'stroke-width': w * 4.4, 'stroke-opacity': .1 }, cap, o), par); el('path', Object.assign({ d: d, stroke: MG, 'stroke-width': w * 2.1, 'stroke-opacity': .26 }, cap, o), par);
+    el('path', Object.assign({ d: d, stroke: MG, 'stroke-width': w }, cap, o), par); el('path', Object.assign({ d: d, stroke: HOT, 'stroke-width': Math.max(.8, w * .34), 'stroke-opacity': .92 }, cap, o), par); }
+  function arc(r, a0, a1) { var p = function (a) { return (CX + Math.cos(a) * r).toFixed(1) + ' ' + (CY + Math.sin(a) * r).toFixed(1); }; return 'M ' + p(a0) + ' A ' + r + ' ' + r + ' 0 0 1 ' + p(a1); }
+  /* ---- the PIECES ---- */
+  var PCS = [], ORDER = ['dot', 'cross', 'ring3', 'ring2', 'ring1', 'ringO', 'tri', 'corner', 'arm'];
+  function rnd(i, k) { var x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
+  function piece(grp, cx, cy, draw, depth) { var g = el('g', {}), inner = el('g', { transform: 'translate(' + (-cx) + ' ' + (-cy) + ')' }, g); draw(inner);
+    var i = PCS.length, dx = cx - CX, dy = cy - CY, d = Math.hypot(dx, dy) || 1;
+    var p = { g: g, grp: grp, hx: cx, hy: cy, hr: 0, ux: dx / d, uy: dy / d, dist: d, depth: depth || 1, x: cx, y: cy, r: 0, o: 1, settled: false, tw: null,
+      orb: { R: 150 + rnd(i, 1) * 130, w: (.22 + rnd(i, 2) * .32) * (rnd(i, 3) < .5 ? -1 : 1), ph: rnd(i, 4) * 6.283, spin: (rnd(i, 5) - .5) * 160 }, jit: rnd(i, 6) * 6.283 };
+    PCS.push(p); return p; }
+  piece('dot', CX, CY, function (g) { el('circle', { cx: CX, cy: CY, r: 17, fill: MG, 'fill-opacity': .2 }, g); el('circle', { cx: CX, cy: CY, r: 9, fill: MG }, g); el('circle', { cx: CX, cy: CY, r: 4.6, fill: HOT }, g); }, .4);
+  [[500, 47, 'M 500 2 L 500 92'], [500, 279, 'M 500 258 L 500 300'], [423, 175, 'M 412 175 L 435 175'], [577, 175, 'M 565 175 L 588 175']].forEach(function (c) { piece('cross', c[0], c[1], function (g) { neon(g, c[2], 1.5); }, .6); });
+  function ring(grp, r, n, fill, w, depth, extra) { for (var k = 0; k < n; k++) { var a0 = k / n * 6.2832 - 1.5708, a1 = a0 + 6.2832 / n * fill, am = (a0 + a1) / 2;
+      (function (a0, a1, am, k) { piece(grp, CX + Math.cos(am) * r, CY + Math.sin(am) * r, function (g) { neon(g, arc(r, a0, a1), w); if (extra) extra(g, k, am); }, depth); })(a0, a1, am, k); } }
+  ring('ring3', 30, 6, .78, 2.2, .7);
+  ring('ring2', 52, 16, .55, 1.8, .85);
+  ring('ring1', 74, 8, .86, 2.8, 1, function (g, k, am) { if (k % 2 === 0) { var a = am - 6.2832 / 16, c = Math.cos(a), s = Math.sin(a); neon(g, 'M ' + (CX + c * 64) + ' ' + (CY + s * 64) + ' L ' + (CX + c * 84) + ' ' + (CY + s * 84), 3); } });
+  ring('ringO', 112, 12, .66, 2.6, 1.25);
+  /* the outer triangle: 5 pieces per edge -- a segment + a small triangle tooth turned inward */
+  var TA = [CX, CY - 161.7], TB = [CX + 140, CY + 80.8], TC = [CX - 140, CY + 80.8];
+  [[TA, TB], [TB, TC], [TC, TA]].forEach(function (e) { var ax = e[0][0], ay = e[0][1], bx = e[1][0], by = e[1][1], ex = bx - ax, ey = by - ay, len = Math.hypot(ex, ey), nx = ey / len, ny = -ex / len;
+    if ((CX - ax) * nx + (CY - ay) * ny < 0) { nx = -nx; ny = -ny; } /* the inward normal */
+    for (var k = 0; k < 5; k++) { var t0 = k / 5 + .012, t1 = (k + 1) / 5 - .012, tm = (t0 + t1) / 2, x0 = ax + ex * t0, y0 = ay + ey * t0, x1 = ax + ex * t1, y1 = ay + ey * t1, xm = ax + ex * tm, ym = ay + ey * tm;
+      (function (x0, y0, x1, y1, xm, ym, nx, ny, ex, ey, len) { var h = 13, b = 9, ux = ex / len, uy = ey / len;
+        piece('tri', xm, ym, function (g) { neon(g, 'M ' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' L ' + x1.toFixed(1) + ' ' + y1.toFixed(1), 3.6);
+          neon(g, 'M ' + (xm - ux * b).toFixed(1) + ' ' + (ym - uy * b).toFixed(1) + ' L ' + (xm + nx * h).toFixed(1) + ' ' + (ym + ny * h).toFixed(1) + ' L ' + (xm + ux * b).toFixed(1) + ' ' + (ym + uy * b).toFixed(1), 1.4); }, 1.1); })(x0, y0, x1, y1, xm, ym, nx, ny, ex, ey, len); } });
+  piece('corner', CX, CY - 118, function (g) { neon(g, 'M 500 30 L 522 70 L 478 70 Z', 2); }, 1.2);
+  piece('corner', TC[0] + 40, TC[1] - 18, function (g) { neon(g, 'M 382 246 L 420 246 Q 404 236 404 210 Z', 2); }, 1.2);
+  piece('corner', TB[0] - 40, TB[1] - 18, function (g) { neon(g, 'M 618 246 L 580 246 Q 596 236 596 210 Z', 2); }, 1.2);
+  /* the arms */
+  [-1, 1].forEach(function (s) { var x = function (v) { return CX + s * v; };
+    piece('arm', x(185), CY, function (g) { neon(g, 'M ' + x(150) + ' 175 L ' + x(220) + ' 175', 2.6); neon(g, 'M ' + x(165) + ' 160 L ' + x(205) + ' 160 M ' + x(165) + ' 190 L ' + x(205) + ' 190', 2.6); }, 1.3);
+    piece('arm', x(250), CY, function (g) { neon(g, 'M ' + x(235) + ' 161 L ' + x(250) + ' 175 L ' + x(235) + ' 189', 2.4); }, 1.4);
+    piece('arm', x(273), CY, function (g) { neon(g, 'M ' + x(258) + ' 161 L ' + x(273) + ' 175 L ' + x(258) + ' 189', 2.4); }, 1.45);
+    piece('arm', x(310), CY, function (g) { neon(g, 'M ' + x(285) + ' 175 L ' + x(335) + ' 175', 2.6); }, 1.5);
+    piece('arm', x(355), CY, function (g) { neon(g, 'M ' + x(340) + ' 175 L ' + x(355) + ' 160 L ' + x(370) + ' 175 L ' + x(355) + ' 190 Z', 2.2); neon(g, 'M ' + x(348) + ' 175 L ' + x(355) + ' 168 L ' + x(362) + ' 175 L ' + x(355) + ' 182 Z', 1.3); }, 1.6);
+    piece('arm', x(412), CY, function (g) { neon(g, 'M ' + x(384) + ' 175 L ' + x(440) + ' 175 M ' + x(440) + ' 175 L ' + x(410) + ' 158 M ' + x(440) + ' 175 L ' + x(410) + ' 192', 2.6); }, 1.75); });
+  /* settle order: by group (the centre first), then round each group */
+  PCS.forEach(function (p, i) { p.ord = ORDER.indexOf(p.grp) * 1000 + Math.atan2(p.uy, p.ux) * 10 + i * .001; });
+  var BYORD = PCS.slice().sort(function (a, b) { return a.ord - b.ord; }); BYORD.forEach(function (p, i) { p.thr = .04 + .9 * i / BYORD.length; });
+  /* ---- the words, the bar, the circuits ---- */
+  var W = {}; W.g = el('g', {});
+  W.load = el('g', {}, W.g); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = 'LOADING'; });
+  (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = 'LOADING'; })();
+  W.start = el('g', { opacity: 0 }, W.g);
+  W.press = el('image', { id: 'emb-pressimg', href: './images/ui/press_loaded.webp', x: 304, y: 306, width: 378, height: 126, preserveAspectRatio: 'xMidYMid meet' }, W.start);
+  el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50, preserveAspectRatio: 'xMidYMid meet' }, W.start);
+  /* START's glimmer: a soft white band swept across, masked to the lettering (a luminance mask of the same image) */
+  var mk = el('mask', { id: 'emb-sm', maskUnits: 'userSpaceOnUse', x: 300, y: 420, width: 420, height: 72 }); el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50 }, mk);
+  var gl = el('linearGradient', { id: 'emb-gl', x1: 0, x2: 1, y1: 0, y2: 0 }); [[0, 0], [.5, .95], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#ffffff', 'stop-opacity': s[1] }, gl); });
+  var gm = el('g', { mask: 'url(#emb-sm)' }, W.start); W.glim = el('rect', { id: 'emb-glim', x: 220, y: 426, width: 90, height: 60, fill: 'url(#emb-gl)' }, gm);
+  var LOW = el('g', { transform: 'translate(0 90)' }), B = {};
+  B.frame = el('g', {}, LOW); neon(B.frame, 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z', 1.7); neon(B.frame, 'M 214 425 L 200 425 M 786 425 L 800 425', 1.6);
   var cp = el('clipPath', { id: 'emb-clip' }); el('path', { d: 'M 238 425 L 256 412 L 744 412 L 762 425 L 744 438 L 256 438 Z' }, cp);
   var gr = el('linearGradient', { id: 'emb-gr', x1: 0, x2: 0, y1: 0, y2: 1 }); el('stop', { offset: 0, 'stop-color': '#ff9be9' }, gr); el('stop', { offset: .5, 'stop-color': MG }, gr); el('stop', { offset: 1, 'stop-color': '#b0128c' }, gr);
-  P.barFill = grp('barFill', 238, 425, LOW); var fillG = el('g', { 'clip-path': 'url(#emb-clip)' }, P.barFill); el('rect', { x: 238, y: 412, width: 524, height: 26, fill: 'url(#emb-gr)' }, fillG); el('rect', { x: 238, y: 413, width: 524, height: 5, fill: HOT, 'fill-opacity': .55 }, fillG);
-  P.barFill.style.transform = 'scaleX(0)';
-  /* the circuit lines, each side its own group, a spark travelling each trace; the centre stem with its diamond */
-  [['L', -1], ['R', 1]].forEach(function (a) { var s = a[1], x = function (v) { return CX + s * v; };
-    var g = P['circ' + a[0]] = grp('circ' + a[0], x(270), 450, LOW);
-    var d1 = 'M ' + x(270) + ' 425 L ' + x(300) + ' 392 L ' + x(455) + ' 392', d2 = 'M ' + x(300) + ' 425 L ' + x(470) + ' 425', d3 = 'M ' + x(130) + ' 520 L ' + x(195) + ' 485 L ' + x(300) + ' 485 L ' + x(330) + ' 470 L ' + x(470) + ' 470';
-    [d1, d2, d3].forEach(function (d) { neon(g, d, 2.6); var sp = el('path', { d: d, fill: 'none', stroke: HOT, 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-dasharray': '26 900', 'stroke-dashoffset': 926 }, g); (P.sparks = P.sparks || []).push(sp); });
-    neon(g, 'M ' + x(387) + ' 425 l 7 -7 l 7 7 l -7 7 z', 1.8); });
-  P.stem = grp('stem', CX, 470, LOW); neon(P.stem, 'M 500 446 L 500 466 M 488 480 L 500 466 L 512 480 L 500 494 Z M 500 494 L 500 560 M 494 530 L 500 524 L 506 530 L 500 536 Z', 2.4);
+  B.fill = el('g', {}, LOW); var fg = el('g', { 'clip-path': 'url(#emb-clip)' }, B.fill); B.rect = el('rect', { x: 238, y: 412, width: 0, height: 26, fill: 'url(#emb-gr)' }, fg); B.hl = el('rect', { x: 238, y: 413, width: 0, height: 5, fill: HOT, 'fill-opacity': .55 }, fg);
+  B.sparks = []; [-1, 1].forEach(function (s) { var x = function (v) { return CX + s * v; }, g = B['c' + s] = el('g', {}, LOW);
+    ['M ' + x(270) + ' 425 L ' + x(300) + ' 392 L ' + x(455) + ' 392', 'M ' + x(300) + ' 425 L ' + x(470) + ' 425', 'M ' + x(130) + ' 520 L ' + x(195) + ' 485 L ' + x(300) + ' 485 L ' + x(330) + ' 470 L ' + x(470) + ' 470'].forEach(function (d) {
+      neon(g, d, 1.6); B.sparks.push(el('path', { d: d, fill: 'none', stroke: HOT, 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-dasharray': '26 900', 'stroke-dashoffset': 926 }, g)); });
+    neon(g, 'M ' + x(387) + ' 425 l 7 -7 l 7 7 l -7 7 z', 1.2); });
+  B.stem = el('g', {}, LOW); neon(B.stem, 'M 500 446 L 500 466 M 488 480 L 500 466 L 512 480 L 500 494 Z M 500 494 L 500 560 M 494 530 L 500 524 L 506 530 L 500 536 Z', 1.6);
   /* ---- the motion ---- */
-  var R = { ringO: { d: 30000, s: -1 }, ring1: { d: 18000, s: 1 }, ring2: { d: 12000, s: -1 }, ring3: { d: 8000, s: 1 } }, live = [], stage = '';
-  function run(e, kf, o) { var a = e.animate(kf, o); live.push(a); return a; }
-  function stopAll() { live.forEach(function (a) { try { a.commitStyles && a.commitStyles(); } catch (er) {} a.cancel(); }); live = []; }
-  function rotNow(k) { var a = R[k].a; if (!a) return 0; return (((a.currentTime || 0) % R[k].d) / R[k].d) * 360 * R[k].s; }
-  var EMB = window.EMB = { on: true, P: P, R: R, get stage() { return stage; }, sfx: function () {} }; /* sfx(kind, i): 'tick' / 'latch' / 'unlatch' -- the game maps them to its own clicks (08) */
+  var state = 'loading', T0 = performance.now(), lockT = 0, charge = 0, cT = 0, burstT = 0, done = null, par = { x: 0, y: 0, tx: 0, ty: 0 }, lastQ = 0, sparks = [];
+  var EMB = window.EMB = { on: true, PCS: PCS, W: W, B: B, get stage() { return state; }, sfx: function () {} };
   var snd = function (k, i, at) { setTimeout(function () { try { EMB.sfx(k, i); } catch (e) {} }, at || 0); };
-  EMB.loading = function () { stage = 'loading';
-    Object.keys(R).forEach(function (k) { R[k].a = run(P[k], [{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + (360 * R[k].s) + 'deg)' }], { duration: R[k].d, iterations: Infinity, easing: k === 'ring2' ? 'steps(48, end)' : 'linear' }); });
-    [['chevL', -1], ['chevR', 1]].forEach(function (c, i) { run(P[c[0]], [{ transform: 'translateX(0)', opacity: .55 }, { transform: 'translateX(' + (c[1] * 14) + 'px)', opacity: 1 }, { transform: 'translateX(' + (c[1] * 22) + 'px)', opacity: .35 }], { duration: 1500, iterations: Infinity, easing: 'ease-out' }); });
-    ['diaL', 'diaR'].forEach(function (k, i) { run(P[k], [{ transform: 'scale(.86)' }, { transform: 'scale(1.08)' }, { transform: 'scale(.86)' }], { duration: 2000, iterations: Infinity, delay: i * 1000, easing: 'ease-in-out' }); });
-    run(P.scan, [{ transform: 'translateY(10px)', opacity: 0 }, { opacity: .7, offset: .2 }, { opacity: .7, offset: .8 }, { transform: 'translateY(300px)', opacity: 0 }], { duration: 2600, iterations: Infinity, easing: 'ease-in-out' });
-    run(P.dot, [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 1600, iterations: Infinity, easing: 'ease-in-out' });
-    run(P.wLoad, [{ opacity: 1 }, { opacity: .55 }, { opacity: 1 }], { duration: 1800, iterations: Infinity, easing: 'ease-in-out' });
-    (P.sparks || []).forEach(function (sp, i) { run(sp, [{ strokeDashoffset: 926 }, { strokeDashoffset: 0 }], { duration: 2400 + (i % 3) * 500, iterations: Infinity, delay: i * 260, easing: 'linear' }); });
-    (function fill() { if (stage !== 'loading') return; var v = Math.max(0, Math.min(1, window.LOADSHOWN || 0)); P.barFill.style.transform = 'scaleX(' + v.toFixed(4) + ')'; requestAnimationFrame(fill); })(); };
-  EMB.lock = function () { if (stage === 'lock' || stage === 'unlock') return; snd('tick', 0, 60); snd('tick', 1, 200); snd('tick', 2, 340); snd('latch', 0, 520); var ang = {}; Object.keys(R).forEach(function (k) { ang[k] = rotNow(k); }); stopAll(); stage = 'lock';
-    P.barFill.style.transform = 'scaleX(1)'; P.scan.style.opacity = 0;
-    Object.keys(R).forEach(function (k) { var a0 = ang[k], to = Math.round(a0 / 90) * 90; P[k].style.transform = 'rotate(' + to + 'deg)';
-      run(P[k], [{ transform: 'rotate(' + a0 + 'deg)' }, { transform: 'rotate(' + (to + (to > a0 ? 6 : -6)) + 'deg)', offset: .75 }, { transform: 'rotate(' + to + 'deg)' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' }); });
-    ['chevL', 'chevR', 'diaL', 'diaR', 'dot'].forEach(function (k) { P[k].style.transform = ''; P[k].style.opacity = ''; });
-    /* the click: a quick flash + a small bump, then the word swaps */
-    setTimeout(function () { run(S, [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' });
-      run(P.dot, [{ transform: 'scale(1.9)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
-      run(P.wLoad, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
-      run(P.wStart, [{ opacity: 0, transform: 'scale(1.08)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, delay: 120, fill: 'forwards', easing: 'ease-out' });
-      setTimeout(function () { if (stage !== 'lock') return; run(P.wStart, [{ opacity: 1 }, { opacity: .5 }, { opacity: 1 }], { duration: 1400, iterations: Infinity, easing: 'ease-in-out' });
-        run(P.ring1, [{ opacity: 1 }, { opacity: .7 }, { opacity: 1 }], { duration: 2200, iterations: Infinity, easing: 'ease-in-out' }); }, 420); }, 520); };
-  EMB.unlock = function (done) { if (stage === 'unlock') return; if (stage !== 'lock') EMB.lock(); stage = 'unlock'; snd('unlatch', 0, 0); snd('tick', 3, 120); snd('tick', 4, 230); snd('tick', 5, 340); snd('tick', 6, 450); var rest = {}; Object.keys(R).forEach(function (k) { rest[k] = P[k].style.transform || 'rotate(0deg)'; }); stopAll();
-    var D = 900, E = 'cubic-bezier(.5,0,.2,1)', o = { duration: D, easing: E, fill: 'forwards' };
-    /* rings counter-rotate into place (a keystone turn) */
-    [['ringO', 90], ['ring1', -120], ['ring2', 120], ['ring3', -240]].forEach(function (r) { run(P[r[0]], [{ transform: rest[r[0]] }, { transform: rest[r[0]] + ' rotate(' + r[1] + 'deg)' }], { duration: 520, easing: 'cubic-bezier(.3,.6,.2,1)', fill: 'forwards' }); });
-    /* the triangle's edges + corners slide out along their axes, the arms extend, the circuits part */
-    var out = function (k, dx, dy, d) { run(P[k], [{ transform: 'translate(0,0)', opacity: 1 }, { transform: 'translate(' + dx + 'px,' + dy + 'px)', opacity: 0 }], Object.assign({}, o, { delay: d || 320 })); };
-    out('edgeR', 52, -30); out('edgeL', -52, -30); out('edgeB', 0, 60); out('triT', 0, -70); out('triL', -60, 34); out('triR', 60, 34);
-    out('armL', -90, 0, 260); out('armR', 90, 0, 260); out('chevL', -150, 0, 260); out('chevR', 150, 0, 260); out('diaL', -120, 0, 260); out('diaR', 120, 0, 260);
-    out('circL', -120, 10, 380); out('circR', 120, 10, 380); out('stem', 0, 70, 380); out('barF', 0, 22, 420); out('barFill', 0, 22, 420); out('word', 0, -18, 300); out('cross', 0, 0, 420);
-    ['ringO', 'ring1', 'ring2', 'ring3'].forEach(function (k) { run(P[k], [{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 640, fill: 'forwards' }); });
-    run(P.dot, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 1, offset: .5 }, { transform: 'scale(6)', opacity: 0 }], { duration: 760, delay: 420, fill: 'forwards', easing: 'ease-in' });
-    setTimeout(function () { if (done) done(); }, D + 380); };
+  var eOut = function (u) { return 1 - Math.pow(1 - u, 3); }, eBack = function (u) { var c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+  function tween(p, dur, ease, at) { p.tw = { fx: p.x, fy: p.y, fr: p.r, t0: at || performance.now(), dur: dur, ease: ease }; }
+  function target(p, t, now) { /* where this piece wants to be, by the state */
+    if (state === 'loading' || (state === 'ready' && now < p.lockAt)) {
+      if (!p.settled) { var a = p.orb.ph + p.orb.w * t; return [CX + Math.cos(a) * p.orb.R, CY + 10 + Math.sin(a) * p.orb.R * .42, p.orb.spin * t, .5]; }
+      var j = Math.sin(t * 2.1 + p.jit); return [p.hx + j * 2.2 * p.ux, p.hy + j * 2.2 * p.uy, Math.sin(t * 1.7 + p.jit) * 3, .92]; }
+    var x = p.hx, y = p.hy, r = 0, o = 1, c = charge;
+    if (c > 0) { /* the keystone loosening: the rings turn apart, everything parts along its own axis, the arms slide out; a tremble once fully open */
+      var turn = { ringO: 30, ring1: -42, ring2: 56, ring3: -75, cross: 12 }[p.grp] || 0; if (turn) { var tr = turn * c * Math.PI / 180, ca = Math.cos(tr), sa = Math.sin(tr), dx = x - CX, dy = y - CY; x = CX + dx * ca - dy * sa; y = CY + dx * sa + dy * ca; r += turn * c; }
+      var push = (p.grp === 'arm' ? 70 : p.grp === 'tri' || p.grp === 'corner' ? 40 : p.grp === 'dot' ? 0 : 16) * c; x += p.ux * push; y += p.uy * push;
+      if (c > .98) { var q = Math.sin(t * 46 + p.jit * 7) * .9; x += q * p.uy; y -= q * p.ux; } }
+    if (state === 'burst') { var u = Math.max(0, Math.min(EMB.burstMax || 1, (now - burstT) / 720)), k = u * u; /* burstMax: a debug hold for frame grabs */ x += p.ux * 620 * k * p.depth; y += p.uy * 620 * k * p.depth + (p.grp === 'dot' ? 0 : 0); r += p.orb.spin * 2.2 * k; o = 1 - Math.min(1, u * 1.15); }
+    x += par.x * p.depth * 7; y += par.y * p.depth * 5; return [x, y, r, o]; }
+  var lastNow = 0; function frame(now) { var t = (now - T0) / 1000, pr = Math.max(0, Math.min(1, window.LOADSHOWN || 0)), dt = Math.min(.1, lastNow ? (now - lastNow) / 1000 : .016); lastNow = now;
+    if (state === 'loading') for (var i = 0; i < PCS.length; i++) { var p = PCS[i]; if (!p.settled && pr >= p.thr) { p.settled = true; tween(p, 620, eOut); } }
+    charge += (cT - charge) * Math.min(1, (state === 'press' ? 2.4 : 9) * dt); /* by time, not frames */ if (state === 'press') { var qn = Math.floor(charge * 4.2); if (qn > lastQ && qn <= 4) { lastQ = qn; snd('tick', 3 + qn); } }
+    par.x += (par.tx - par.x) * Math.min(1, dt * 5); par.y += (par.ty - par.y) * Math.min(1, dt * 5);
+    for (var i = 0; i < PCS.length; i++) { var p = PCS[i], T = target(p, t, now), x = T[0], y = T[1], r = T[2], o = T[3];
+      if (p.tw && now >= p.tw.t0) { var u = Math.min(1, (now - p.tw.t0) / p.tw.dur), e = p.tw.ease(u); x = p.tw.fx + (x - p.tw.fx) * e; y = p.tw.fy + (y - p.tw.fy) * e; r = p.tw.fr + (r - p.tw.fr) * e; if (u >= 1) p.tw = null; }
+      else if (p.tw) { p.tw.fx = x; p.tw.fy = y; p.tw.fr = r; } /* until its turn it keeps moving: the snap starts from where it really is */
+      p.x = x; p.y = y; p.r = r; p.g.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + r.toFixed(2) + ')'); if (p.o !== o) { p.o = o; p.g.setAttribute('opacity', o.toFixed(3)); } }
+    if (state === 'loading') { var wv = 524 * pr; B.rect.setAttribute('width', wv.toFixed(1)); B.hl.setAttribute('width', wv.toFixed(1)); W.load.setAttribute('opacity', (.82 + .18 * Math.sin(t * 2.2)).toFixed(3)); }
+    for (var s = sparks.length - 1; s >= 0; s--) { var k = sparks[s], u2 = (now - k.t0) / 520; if (u2 >= 1) { k.el.remove(); sparks.splice(s, 1); continue; } var d0 = 30 + u2 * 260, d1 = d0 + 26 * (1 - u2);
+      k.el.setAttribute('d', 'M ' + (CX + k.c * d0).toFixed(1) + ' ' + (CY + k.s * d0).toFixed(1) + ' L ' + (CX + k.c * d1).toFixed(1) + ' ' + (CY + k.s * d1).toFixed(1)); k.el.setAttribute('opacity', (1 - u2).toFixed(2)); }
+    if (state !== 'gone') requestAnimationFrame(frame); }
+  B.sparks.forEach(function (sp, i) { sp.animate([{ strokeDashoffset: 926 }, { strokeDashoffset: 0 }], { duration: 2400 + (i % 3) * 500, iterations: Infinity, delay: i * 260 }); });
+  /* the finger tilts the formed emblem a little */
+  L.addEventListener('pointermove', function (e) { par.tx = (e.clientX / innerWidth - .5) * 2; par.ty = (e.clientY / innerHeight - .5) * 2; }, { passive: true });
+  EMB.loading = function () { state = 'loading'; requestAnimationFrame(frame); };
+  EMB.lock = function () { if (state !== 'loading') return; state = 'ready'; var now = performance.now(), gi = 0, last = -1;
+    BYORD.forEach(function (p) { var g = ORDER.indexOf(p.grp); if (g !== last) { last = g; gi++; snd('tick', gi % 3, 90 + gi * 95); } p.lockAt = now + 90 + gi * 95; tween(p, 280, eBack, p.lockAt); p.settled = true; });
+    var end = 90 + (gi + 1) * 95 + 200; snd('latch', 0, end);
+    B.rect.setAttribute('width', 524); B.hl.setAttribute('width', 524);
+    setTimeout(function () { if (state !== 'ready') return; W.load.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
+      W.start.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 140, fill: 'forwards' }); /* a plain fade: nothing slides */
+      setTimeout(function () { W.press.classList.add('blink'); W.glim.classList.add('go'); }, 520); }, end); };
+  EMB.press = function () { if (state === 'loading') EMB.lock(); if (state !== 'ready') return; state = 'press'; cT = 1; lastQ = 0; snd('unlatch', 0, 0); W.press.classList.remove('blink'); };
+  EMB.release = function (cb) { if (state !== 'press' && state !== 'ready') return; if (state === 'ready') { EMB.press(); } done = cb; state = 'burst'; burstT = performance.now(); snd('tick', 6, 0); snd('latch', 1, 90);
+    for (var i = 0; i < 12; i++) { var a = i / 12 * 6.2832 + .26; sparks.push({ c: Math.cos(a), s: Math.sin(a), t0: burstT, el: el('path', { d: '', stroke: HOT, 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' }) }); }
+    W.start.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }); [B.frame, B.fill].forEach(function (g) { g.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(30px)' }], { duration: 520, fill: 'forwards', easing: 'ease-in' }); });
+    B['c-1'].animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(-140px)' }], { duration: 560, fill: 'forwards', easing: 'ease-in' });
+    B['c1'].animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(140px)' }], { duration: 560, fill: 'forwards', easing: 'ease-in' });
+    B.stem.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(60px)' }], { duration: 560, fill: 'forwards', easing: 'ease-in' });
+    setTimeout(function () { var f = done; done = null; if (f) f(); setTimeout(function () { state = 'gone'; }, 600); }, 760); };
+  EMB.unlock = function (cb) { EMB.press(); setTimeout(function () { EMB.release(cb); }, 320); }; /* a quick press + release (the pad / keys) */
   EMB.loading();
 })();
 </script>
-<div id="build">BUILD 972</div>
+<div id="build">BUILD 973</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -568,7 +595,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=972', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
+const V = 'v=973', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)
