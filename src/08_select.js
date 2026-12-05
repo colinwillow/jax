@@ -445,7 +445,7 @@ const MMS = {
   /* (CO-OP build step 1, docs/COOP.md: his "do we have a co-op mode online?") the host-run co-op (11_net STAGE 3: the host runs the enemies, hives and crates) from the
      menu: HOST = a co-op room (its code + the invite link `?match=CODE&mode=coop`), JOIN = the same code screen as a private match (the joiner takes the host's mode). */
   coop: { t: 'CO-OP', sub: 'the open city with friends -- the host runs the enemies', tiles: [{ l: 'HOST CO-OP', s: 'free roam · share the invite', ic: 'plus', wide: 1, hot: 1, f: () => mmHost('coop') },
-    { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }, { l: 'QUICK CO-OP', s: 'an open co-op room', ic: 'globe', soon: 1 }, { l: 'WAVES', s: 'hold the beacon together', ic: 'skull', soon: 1 }] },
+    { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }, { l: 'QUICK CO-OP', s: 'an open co-op room, or a new one', ic: 'globe', f: () => mmQuick('coop') }, { l: 'WAVES', s: 'hold the beacon together', ic: 'skull', soon: 1 }] },
   private: { t: 'PRIVATE MATCH', tiles: [{ l: 'HOST', s: 'pick a mode, share the invite', ic: 'plus', go: 'host' }, { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }] },
   host: { t: 'HOST A MATCH', sub: 'pick the mode', tiles: MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmHost(mo) })) },
   survival: { t: 'SURVIVAL', sub: 'the waves are still being built', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', soon: 1 }, { l: 'ONLINE', s: '2 - 4 players', ic: 'team', soon: 1 }] },

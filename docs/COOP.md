@@ -316,6 +316,11 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   zones a silent host's mirrors just hold. Smashed crates count from anyone's SYNC, so a returning host catches up. A rejoin after the app was in
   the background keeps its place (`jax.netroom`, as before). The checkpoint idea comes back for WAVES (the wave number and budget).
   Tested headless: the host's page closed, and within 5 s the guest was host, not frozen, and had adopted all 27 of the old host's enemies (owned 9 -> 38).
+- **Step 9** (QUICK CO-OP): CO-OP > QUICK CO-OP = `netQuick('coop')`. It finds an open co-op room with room for one more (4 slots, `netModeN`),
+  or makes a new PUBLIC one and announces it, the same way a quick match does (the CLOUDFLARE match list or the ROBITS lobby rooms).
+  **The relay needs a redeploy:** `server/worker.js` MODES now has `coop` (`node tools/relaydeploy.mjs`). Until then the Cloudflare match list refuses
+  co-op, so every QUICK CO-OP opens its own new room (it still works, just alone).
+  Tested headless on a local relay using the lobby path: phone A found nothing and opened a public co-op room, and phone B quick-joined that same room as a guest.
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 

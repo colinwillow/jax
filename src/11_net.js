@@ -597,9 +597,11 @@ function netLobbyMsg(m) { if (m.type === 'room_state') { NETQ.lobId = m.yourId !
   if (m.e === 'who' && NET.pub) { netAd(); return; }
   if (m.e === 'ad' && NETQ.find && m.mo === NETQ.find.mo && m.code) NETQ.find.ads.set(m.code, { code: m.code, hum: m.hum || 0, free: m.free || 0, t: performance.now() }); }
 // the host of a public match: what it says in the lobby
-function netAd() { if (!NET.pub || !NET.on || NET.myId == null || !NET.match || !netIsHost()) return; const hum = Object.keys(NET.peers).length + 1, n = NET.match.n;
+// (CO-OP step 9) the open slots a public room of this mode has: a match's own count, CO-OP = 4 (2-4 players)
+function netModeN(mo) { return NETMATCH[mo] ? NETMATCH[mo].n : mo === 'coop' ? 4 : 0; }
+function netAd() { if (!NET.pub || !NET.on || NET.myId == null || !netModeN(NET.mode) || !netIsHost()) return; const hum = Object.keys(NET.peers).length + 1, n = netModeN(NET.mode);
   netLobbySend({ e: 'ad', code: NET.room.replace(/^CY-/, ''), mo: NET.mode, hum, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1 }); NETQ.adT = performance.now(); }
-function netQuick(mo) { if (!NETMATCH[mo]) mo = 'ffa4'; netLeave(); NETQ.find = { mo, t0: performance.now(), t1: 0, ads: new Map() }; netMode(mo, false);
+function netQuick(mo) { if (!netModeN(mo)) mo = 'ffa4'; /* (CO-OP step 9) QUICK CO-OP too: an open co-op room with room for one more, or a new public one */ netLeave(); NETQ.find = { mo, t0: performance.now(), t1: 0, ads: new Map() }; netMode(mo, false);
   if (NET.srv === 'cf') { const F = NETQ.find; F.cf = 1; netMm('claim', { mode: mo }).then(r => { if (NETQ.find === F) { F.res = r && r.code ? r : { code: null }; F.t1 = 1; } }); }     /* CLOUDFLARE: the match list claims a slot server-side */
   else netLobbyOpen(mo); netUi(); }
 // the match list on our relay (CLOUDFLARE only): POST /mm/<what>
@@ -609,13 +611,13 @@ function netQmCancel() { NETQ.find = null; netLobbyClose(); netUi(); }
 function netQmStep() { const now = performance.now(), F = NETQ.find;
   if (F && F.cf) { if (F.res) { NETQ.find = null; netMode(F.mo, false); if (F.res.code) netJoin(F.res.code, 0); else { netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; } netUi(); }
     else if (now - F.t0 > 15000) { NETQ.find = null; netMode(F.mo, false); netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; netUi(); } return; }
-  if (NET.pub && NET.srv === 'cf') { if (!NET.on || !netIsHost() || !NET.match) { netMm('end', { code: NET.room.replace(/^CY-/, '') }); NET.pub = 0; netUi(); }
-    else if (NET.myId != null && now - (NETQ.adT || 0) > NETQ.every) { NETQ.adT = now; const hum = Object.keys(NET.peers).length + 1, n = NET.match.n; netMm('announce', { code: NET.room.replace(/^CY-/, ''), mode: NET.mode, hum, bots: 0, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1 }); } return; }
+  if (NET.pub && NET.srv === 'cf') { if (!NET.on || !netIsHost() || !netModeN(NET.mode)) { netMm('end', { code: NET.room.replace(/^CY-/, '') }); NET.pub = 0; netUi(); }
+    else if (NET.myId != null && now - (NETQ.adT || 0) > NETQ.every) { NETQ.adT = now; const hum = Object.keys(NET.peers).length + 1, n = netModeN(NET.mode); netMm('announce', { code: NET.room.replace(/^CY-/, ''), mode: NET.mode, hum, bots: 0, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1 }); } return; }
   if (F && F.t1 && now - F.t1 > NETQ.listen) { let best = null; for (const A of F.ads.values()) if (now - A.t < NETQ.fresh && A.free > 0 && (!best || A.hum > best.hum)) best = A;
     NETQ.find = null; netMode(F.mo, false);
     if (best) { netLobbyClose(); netJoin(best.code, 0); } else { netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; }     /* nobody open: this phone hosts a new one and announces it (the lobby connection stays) */
     netUi(); return; }
-  if (NET.pub) { if (!NET.on || !netIsHost() || !NET.match) { NET.pub = 0; netLobbyClose(); netUi(); }
+  if (NET.pub) { if (!NET.on || !netIsHost() || !netModeN(NET.mode)) { NET.pub = 0; netLobbyClose(); netUi(); }
     else { if (!NETQ.ws || NETQ.wsMo !== NET.mode) netLobbyOpen(NET.mode); if (now - (NETQ.adT || 0) > NETQ.every) netAd(); } } }
 function netQmStatus() { const F = NETQ.find; if (F.cf) return 'QUICK MATCH ' + F.mo.toUpperCase() + ': asking the match list...'; const el = Math.round((performance.now() - F.t0) / 1000), open = NETQ.ws && NETQ.ws.readyState === 1;
   return !open ? (el >= 4 ? 'QUICK MATCH ' + F.mo.toUpperCase() + ': waking the server... ' + el + ' s (a sleeping free server takes up to ~1 min)' : 'QUICK MATCH ' + F.mo.toUpperCase() + ': connecting...')

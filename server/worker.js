@@ -13,7 +13,7 @@
 // LIMITS: a message <= MAX_BYTES, <= RATE messages a second per socket (a burst of BURST), <= MAX_PLAYERS a room,
 // a socket silent IDLE_MS is closed (an alarm sweeps), room / code names are short and plain.
 const MAX_BYTES = 24000, RATE = 60, BURST = 120, MAX_PLAYERS = 12, IDLE_MS = 90000, FRESH_MS = 10000, CLAIM_MS = 15000;
-const ROOM_RE = /^[A-Z0-9-]{3,24}$/, MODES = ['ffa4', '1v1', '2v2', '3v3', 'zombies'];
+const ROOM_RE = /^[A-Z0-9-]{3,24}$/, MODES = ['ffa4', '1v1', '2v2', '3v3', 'zombies', 'coop'];
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
 
