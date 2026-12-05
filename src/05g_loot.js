@@ -950,27 +950,27 @@ const JFB = { fps: 22, cols: 8, rows: 4, boot: null, pack: null, w: { boot: .3, 
   art: true, burstOn: true, la: { boot: .42, pack: .7 }, wa: { boot: .3, pack: .42 }, bursts: [], kick0: 0, jet0: false, bfps: 30, bsz: { boot: .7, pack: .6 }, soleGap: .015 };
 try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (localStorage.getItem('jax.jetburst') === '0') JFB.burstOn = false; } catch (e) {}
 { const tl = new THREE.TextureLoader();
-  const mk = (name, n, cols = 8, rows = 4, alpha = false) => { const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+  const mk = (name, n, cols = 8, rows = 4, alpha = false, slot = 'jetpack') => { /* (957) slot = the cosmetic FX slot that tints it (03e) */ const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0); /* hangs DOWN from the mouth at the origin: local -Y = the jet */
     const fr = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), kk = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aFrame', fr); geo.setAttribute('aK', kk);
-    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(cols, rows) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    const mat = new THREE.ShaderMaterial({ uniforms: cosUniforms(slot, { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(cols, rows) } }), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
       blending: alpha ? THREE.CustomBlending : THREE.AdditiveBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `attribute float aFrame; attribute float aK; uniform vec2 uGrid; varying vec2 vUv; varying float vK;
         void main() { float f = floor(aFrame + .5), c = mod(f, uGrid.x), r = floor(f / uGrid.x); vUv = vec2((c + uv.x) / uGrid.x, 1. - (r + 1. - uv.y) / uGrid.y); vK = aK;
           vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
           sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; /* the axial billboard turned to the camera HERE (the camera can move after the tick) */
           gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
-      fragmentShader: alpha ? `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec4 t = texture2D(uMap, vUv); float a = t.a * min(1., vK);
-          float l = max(t.r, max(t.g, t.b)); vec3 c = t.rgb * (1.15 + .9 * smoothstep(.55, 1., l)) * max(1., vK); /* the white-hot core lifts into the bloom, the smoke stays dark */
+      fragmentShader: alpha ? COS_GLSL + `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec4 t = texture2D(uMap, vUv); float a = t.a * min(1., vK);
+          float l = max(t.r, max(t.g, t.b)); vec3 c = cosTint(t.rgb) * (1.15 + .9 * smoothstep(.55, 1., l)) * max(1., vK); /* the white-hot core lifts into the bloom, the smoke stays dark */
           gl_FragColor = vec4(c * a, a);
         #include <colorspace_fragment>
-        }` : `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec3 c = texture2D(uMap, vUv).rgb; gl_FragColor = vec4(c * vK * 2.2, 1.);
+        }` : COS_GLSL + `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec3 c = cosTint(texture2D(uMap, vUv).rgb); gl_FragColor = vec4(c * vK * 2.2, 1.);
         #include <colorspace_fragment>
         }` });
     const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -200, 0)); scene.add(m);
     return { m, fr, kk, n, start: Array.from({ length: n }, () => Math.random() * 32), i: 0 }; };
-  JFB.boot = mk('jet_boot', 4); JFB.pack = mk('jet_pack', 4);
-  JFB.boot2 = mk('jet_boot2', 4, 8, 4, true); JFB.pack2 = mk('jet_pack2', 4, 8, 4, true); JFB.burst = mk('jet_burst', 8, 4, 4, true);
+  JFB.boot = mk('jet_boot', 4, 8, 4, false, 'jetfeet'); JFB.pack = mk('jet_pack', 4);
+  JFB.boot2 = mk('jet_boot2', 4, 8, 4, true, 'jetfeet'); JFB.pack2 = mk('jet_pack2', 4, 8, 4, true); JFB.burst = mk('jet_burst', 8, 4, 4, true);
   setTimeout(() => { if (typeof perfRow !== 'function') return;
     const sw = (txt, get, set) => { const b = document.createElement('button'); const lbl = () => b.textContent = txt(); lbl();
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lbl(); }); perfRow('LOOK', b); };
@@ -1052,8 +1052,8 @@ function jfbTick(dt) { const P = player, rec = RECS[charId], art = JFB.art, B = 
   for (const S of [JFB.boot, JFB.pack, JFB.boot2, JFB.pack2, U]) { const use = S === B || S === K || S === U; if (use && S.i === 0 && clock < 6) { S.m.setMatrixAt(0, _jfM.makeTranslation(0, -200, 0)); S.i = 1; }
     S.m.count = S.i; if (S.i) { S.m.instanceMatrix.needsUpdate = true; S.fr.needsUpdate = true; S.kk.needsUpdate = true; } } }
 function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld; _jnP.copy(N.local).applyMatrix4(M); _jnD.copy(N.dir).transformDirection(M); const r = N.r, k = r / .07;
-    if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 6), _jnD.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.2, .2), rand(-.2, .2), rand(-.2, .2)).multiplyScalar(k)), rand(.08, .13), r * 1.2, r * .3, 0xffffff, 0x80ffd0, true, 1, 3); /* (build 413) the spray itself is the JET FLIPBOOK now (jfbTick); a lighter trail of embers past its tip */
-    if (Math.random() < .4) spark(_jnP, _jnD.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-.6, .6), rand(-.6, .6), rand(-.6, .6))), rand(.2, .35), rand(.08, .14), Math.floor(rand(0, 4)), [.6, 1.9, 1.2], { drag: 2 });
+    if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 6), _jnD.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-.2, .2), rand(-.2, .2), rand(-.2, .2)).multiplyScalar(k)), rand(.08, .13), r * 1.2, r * .3, 0xffffff, cosC('jetpack', 0x80ffd0), true, 1, 3); /* (build 413) the spray itself is the JET FLIPBOOK now (jfbTick); a lighter trail of embers past its tip */
+    if (Math.random() < .4) spark(_jnP, _jnD.clone().multiplyScalar(rand(4, 8)).add(new THREE.Vector3(rand(-.6, .6), rand(-.6, .6), rand(-.6, .6))), rand(.2, .35), rand(.08, .14), Math.floor(rand(0, 4)), cosC('jetpack', [.6, 1.9, 1.2]), { drag: 2 });
     if (Math.random() < .35) puff(_jnP.clone().addScaledVector(_jnD, r * 3), _jnD.clone().multiplyScalar(rand(2, 4)), rand(.6, 1), r * 2.5, .7, 0xcfc8be, 0x8a857e, false, .45, 2, .8); } }
 // ---- THE LOADOUT: TWO GUNS (build 362, his: "you'll probably only be able to have TWO guns, which seems standard. You're over it / touching it and you
 // PRESS AND HOLD to equip it, rather than automatically getting every gun. Or if you SLIDE through it, it automatically equips it"). LOAD.slots = her two
