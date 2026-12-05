@@ -482,19 +482,19 @@ const SAFEP = document.createElement('div'); SAFEP.style.cssText = 'position:fix
 function safeL() { return parseFloat(getComputedStyle(SAFEP).paddingLeft) || 0; } /* the notch side in landscape */
 function lcolRest() { const W = innerWidth, H = innerHeight, d = { x: W * .17, y: H * .7 }; const r = LCOL.rest || d; return { x: clamp(r.x, W * .1, W * .34), y: clamp(r.y, H * .5, H * .86) }; }
 function lcolArcOff(el) { if (LCOL.arcEl) LCOL.arcEl.style.display = 'none'; if (el && el.dataset.arc) { delete el.dataset.arc; el.style.position = 'fixed'; el.style.width = el.style.height = ''; for (const b of el.children) { b.style.position = ''; b.style.left = b.style.top = ''; } } }
-function lcolArcPts(top0) { const R0 = lcolRest(), W = innerWidth, H = innerHeight, sl = 14 + safeL(), N = 8;
-  for (let Ra = (typeof PAD_R !== 'undefined' ? PAD_R : 65) + 46; Ra < 220; Ra += 10) { const dA = 48 / Ra, pts = [];
-    for (let a = -Math.PI * 1.15; a <= .35 && pts.length < N; a += .02) { const x = R0.x + Math.cos(a) * Ra, y = R0.y + Math.sin(a) * Ra;
-      const ok = x >= sl + 22 && x <= W * .45 && y >= top0 + 22 && y <= H - 26; if (!ok) { if (pts.length) break; continue; } pts.push({ x, y, a }); a += dA - .02; }
-    if (pts.length >= 7) return { c: R0, Ra, pts }; }
-  return { c: R0, Ra: 120, pts: [] }; }
+function lcolArcPts(top0) { const R0 = lcolRest(), W = innerWidth, H = innerHeight, sl = 14 + safeL(), N = 8, nv = INV.el ? [...INV.el.children].filter(b => b.style.display !== 'none').length : 0, need = Math.min(7, Math.max(3, nv + 1)); let best = null;
+  const short = H < 380; for (let Ra = (typeof PAD_R !== 'undefined' ? PAD_R : 65) + (short ? 48 : 60); Ra < 230; Ra += 10) { /* (929) the ring's full radius + the thumb + slack for a touch-down off the averaged rest (a little tighter on a short screen) */ const dA = (short ? 44 : 48) / Ra, pts = [];
+    for (let a = -Math.PI * 1.15; a <= .6 && pts.length < N; a += .02) { const x = R0.x + Math.cos(a) * Ra, y = R0.y + Math.sin(a) * Ra;
+      const ok = x >= sl + 22 && x <= W * .5 && y >= top0 + 22 && y <= H - 26; if (!ok) { if (pts.length) break; continue; } pts.push({ x, y, a }); a += dA - .02; }
+    if (pts.length >= need) return { c: R0, Ra, pts }; if (!best || pts.length > best.pts.length) best = { c: R0, Ra, pts }; }
+  return best || { c: R0, Ra: 125, pts: [] }; } /* (929) a short screen: as many places as fit, never a stale layout */
 function lcolArc(el, top0, gog, cam) { const A = lcolArcPts(top0), P = A.pts; if (P.length < 2) return;
   const xs = P.map(p => p.x), ys = P.map(p => p.y), bx = Math.floor(Math.min(...xs) - 30), by = Math.floor(Math.min(...ys) - 30), bw = Math.ceil(Math.max(...xs) + 30) - bx, bh = Math.ceil(Math.max(...ys) + 30) - by;
   el.dataset.arc = '1'; el.dataset.lcol = '1'; el.classList.remove('lgrid'); INV.disp = 'block'; Object.assign(el.style, { display: 'block', position: 'fixed', left: bx + 'px', top: by + 'px', right: '', width: bw + 'px', height: bh + 'px', maxHeight: 'none', minHeight: '', overflow: 'visible', padding: '0', clipPath: '', gap: '0', gridTemplateColumns: '', flexDirection: '' });
   LCOL.arcP = P.map(p => ({ x: p.x - bx, y: p.y - by })); LCOL.vis = ''; lcolArcSlots();
   /* the frame: an annular band from the first slot to the 6th (the goggles' place after it stays open), ghost rings at the 6 slots */
   if (!LCOL.arcEl) { LCOL.arcEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); LCOL.arcEl.id = 'pwarc'; LCOL.arcEl.style.cssText = 'position:fixed;z-index:6;pointer-events:none;overflow:visible;opacity:var(--hudop,.85)'; document.body.appendChild(LCOL.arcEl); }
-  const S = LCOL.arcEl, n = Math.min(6, P.length), a0 = P[0].a - 24 / A.Ra, a1 = P[n - 1].a + 24 / A.Ra, ri = A.Ra - 25, ro = A.Ra + 25, cx = A.c.x - bx, cy = A.c.y - by;
+  const S = LCOL.arcEl, n = Math.max(1, Math.min(6, P.length - 1)), a0 = P[0].a - 24 / A.Ra, a1 = P[n - 1].a + 24 / A.Ra, ri = A.Ra - 25, ro = A.Ra + 25, cx = A.c.x - bx, cy = A.c.y - by;
   const pt = (r, a) => (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r).toFixed(1), big = a1 - a0 > Math.PI ? 1 : 0;
   const band = `M ${pt(ro, a0)} A ${ro} ${ro} 0 ${big} 1 ${pt(ro, a1)} L ${pt(ri, a1)} A ${ri} ${ri} 0 ${big} 0 ${pt(ri, a0)} Z`;
   let rings = ''; for (let i = 0; i < n; i++) rings += `<circle cx="${(P[i].x - bx).toFixed(1)}" cy="${(P[i].y - by).toFixed(1)}" r="19" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1.2"/>`;
@@ -505,7 +505,7 @@ function lcolArc(el, top0, gog, cam) { const A = lcolArcPts(top0), P = A.pts; if
   if (gog) place(gog, n, gog.offsetWidth || 54); if (cam) place(cam, n + 1, cam.offsetWidth || 54);
   LCOL.arcKey = Math.round(A.c.x) + ',' + Math.round(A.c.y); }
 function lcolArcSlots() { const el = INV.el; if (!el || !el.dataset.arc || !LCOL.arcP) return; const vis = [...el.children].filter(b => b.style.display !== 'none');
-  vis.forEach((b, i) => { const p = LCOL.arcP[Math.min(i, 5)]; b.style.position = 'absolute'; b.style.left = Math.round(p.x - b.offsetWidth / 2) + 'px'; b.style.top = Math.round(p.y - b.offsetHeight / 2) + 'px'; b.style.gridRow = b.style.gridColumn = ''; }); }
+  vis.forEach((b, i) => { const p = LCOL.arcP[Math.min(i, Math.max(0, LCOL.arcP.length - 2))]; b.style.position = 'absolute'; b.style.left = Math.round(p.x - b.offsetWidth / 2) + 'px'; b.style.top = Math.round(p.y - b.offsetHeight / 2) + 'px'; b.style.gridRow = b.style.gridColumn = ''; }); }
 setInterval(() => { if (selecting || innerWidth <= innerHeight || LCOL.lay !== 'arc') { if (LCOL.arcEl && (selecting || innerWidth <= innerHeight)) LCOL.arcEl.style.display = 'none'; return; }
   if (LCOL.arcEl && LCOL.arcEl.style.display === 'none' && INV.el && INV.el.dataset.arc) LCOL.arcEl.style.display = 'block';
   lcolArcSlots(); const L = typeof pads !== 'undefined' && pads.L; if (!L || L.id !== null || !(L.ox > 0) || L.ox > innerWidth * .5) return; /* settled touch-downs on the left half */
