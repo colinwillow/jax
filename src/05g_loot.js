@@ -993,7 +993,7 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
 // Near one (LOAD.near) it gets a GOLD RIM (build 372); TAP (the EQUIP button that appears by the right thumb / G / gamepad LB) for LOAD.holdT s and the ring fills
 // -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
 // once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
-const LOAD = { mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
+const LOAD = { dupR: .9, mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
   start: [['mg', -1.3, -38.6], ['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['pistol', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]].map(([g, x, z]) => [g, x, z + SLICE.dz]) };
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
@@ -1102,10 +1102,32 @@ function loadTick(dt) { rackSync();
     if (sb) { LOAD.slid = true; loadTake(sb); return; } }
   if (P.slideT <= 0) LOAD.slid = false;
   /* (853, his: "I still want you to CHOOSE"): no run-over pickup (844's is gone) -- HOLD the right thumb or SLIDE through it */
+  /* (881, his: "DUPLICATE GUN = AUTO AMMO"): run over a gun she ALREADY HAS (held or carried) = it's taken as AMMO at once, no hold: it flips up, flies in and
+     smacks into her gun hand (a little impact), a slot-machine payout (a ratchet roll + coins + the bell), +N on that gun's ammo readout. New guns: hold / slide */
+  if (two && !selecting && (LOAD.dupT = (LOAD.dupT || 0) - dt) <= 0) for (const D of drops) { if (D.type !== 'weapon' || D.cool > 0 || D.pull || D.dupFly || !gunDup(D.sub)) continue;
+    if (Math.hypot(D.m.position.x - _pfA.x, D.m.position.z - _pfA.z) < LOAD.dupR && Math.abs(D.m.position.y - _pfA.y) < 1.3) { LOAD.dupT = .15; dupAmmo(D); break; } }
   OUTL.mat.uniforms.uK.value = 1.3 + .5 * Math.sin(clock * 7); OUTL.mat.uniforms.uOut.value = OUTL.w * (1 + .15 * Math.sin(clock * 7));
   for (const D of drops) if (D.hull) { const on = D === best; if (D.hull[0] && D.hull[0].visible !== on) for (const h of D.hull) h.visible = on; }
   for (const D of drops) if (D.rim) D.rim.uRim.value = D === best ? .6 + .3 * Math.sin(clock * 7) : .1 + .05 * Math.sin(clock * 1.3 + D.t); /* gold in reach, a faint slow rim otherwise */
 }
+function gunDup(g) { const S = LOAD.slots; if ((g === 'pistol' || g === 'uzi' || g === 'dual') && DBP.on) return false; /* a second one-hander = the DUAL pair (dual by pickup): hold / slide */ return S.includes(g) || (g === 'pistol' && S.includes('dual')) || (g === 'dual' && S.includes('pistol')); }
+function dupAmmo(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); D.dupFly = true; if (D.rim) D.rim.uRim.value = 0; if (D.hull) for (const h of D.hull) h.visible = false;
+  const g = D.sub, col = 0xffc23a; sfxSet('whoosh', .35, 1.3, 1.45);
+  pickFly(D.m, pfSock.hand, () => { let n = 0; if (g in AMMO) { n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g] * 2); AMMO[g] += n; ammoHud(); }
+    pfSock.hand(_pfB); ringFx(_pfB.clone(), { kind: 'impact', r: .35, tint: [2.2, 1.5, .4] }); shake = Math.max(shake, .08); haptic(18);
+    sfxSet('clang', .3, 1.5, 1.7); dupPayout(n); const name = AMMO_NAME[g] || (GB && GB.gunName && GB.gunName[g]) || g.toUpperCase();
+    lootToast(g in AMMO ? '+' + n + ' ' + name + ' AMMO' + (n === 0 ? ' (FULL)' : '') : name + ' \u2713 (NO AMMO TO FILL)', col); dupPop(g, g in AMMO ? '+' + n : '\u2713'); }, { col, flips: 2, shrink: .5, h: 1.3 }); }
+/* the payout: a ratchet roll (clicks speeding up, a reel), then the casino coins + bell (06 sfxVolt big) */
+function dupPayout(n) { try { if (typeof IMPMUTE !== 'undefined' && IMPMUTE) return; if (!AC) return; const t0 = AC.currentTime, len = 12;
+    for (let k = 0; k < len; k++) { const t = t0 + .3 * Math.pow(k / len, .7), b = AC.createBuffer(1, Math.floor(AC.sampleRate * .012), AC.sampleRate), d = b.getChannelData(0);
+      for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 3); const src = AC.createBufferSource(), f = AC.createBiquadFilter(), gn = AC.createGain();
+      src.buffer = b; f.type = 'bandpass'; f.frequency.value = 2400 + k * 120; f.Q.value = 6; gn.gain.value = .32; src.connect(f).connect(gn).connect(AC.destination); src.start(t); }
+    setTimeout(() => { try { sfxVolt(1, true); setTimeout(() => sfxVolt(1, false), 110); } catch (e) {} }, 300); } catch (e) {} }
+/* +N floating up off that gun's rack button (its ammo readout), gold */
+function dupPop(g, txt) { const el = document.querySelector('#wswap [data-w="' + g + '"]') || document.querySelector('#wswap'); if (!el) return; const r = el.getBoundingClientRect(), f = document.createElement('div');
+  f.textContent = txt; f.style.cssText = 'position:fixed;left:' + (r.left + r.width / 2) + 'px;top:' + (r.top + 4) + 'px;z-index:30;pointer-events:none;transform:translate(-50%,-50%);font:900 15px/1 system-ui,sans-serif;color:#ffd36a;text-shadow:0 0 6px #ff9a20,0 1px 2px #000';
+  document.body.appendChild(f); f.animate([{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-110%) scale(1.25)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-260%) scale(1)', opacity: 0 }], { duration: 950, easing: 'ease-out' }).onfinish = () => f.remove();
+  el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .3 }, { transform: 'scale(1)' }], { duration: 260 }); }
 function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); LOAD.near = null; eqPromptTick(null); if (D.rim) D.rim.uRim.value = 0; if (D.hull) for (const h of D.hull) h.visible = false; sfxSet('clang', .3, 1.2, 1.4);
   if (PFL.on) gunCatch(D); else { lootTake(D); scene.remove(D.m); } }
 // ---- THE EQUIP CATCH (build 363, his: "they should go as if doing FLIPS, not rotations ... give her a POSE with her arm kinda UP, and the gun goes up and
