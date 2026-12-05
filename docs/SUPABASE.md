@@ -28,3 +28,9 @@ crate_series, rarity_values, the crate_odds view, blueprints, earn_log, and thre
 with cooldowns + daily caps), cos_open (rolls a blueprint by the published odds, duplicates turn into SCRAP), cos_build (spends SCRAP).
 Success: one row, `CYANIDE schema ready: 24 items, 2 crate series`. No Edge Function to deploy: the rolls run inside the database,
 one transaction each, as the signed-in player. Nothing secret in the file.
+
+## Step 8: run the schema AGAIN (Colin) -- the item shop
+Same as before: SQL Editor > + New query > paste the whole of `supabase/schema.sql` > Run. It keeps everything and adds the shop
+(a `shop_log` table, a `shop_credits` price column, and two server functions: `cos_shop` = today's rotation, `cos_buy` = buy an item on sale
+with SCRAP). The rotation is worked out from the date on the server (4 daily, new at 00:00 UTC; 2 featured, new Monday 00:00 UTC), so there's
+no scheduler to set up. Success: one row, `CYANIDE schema ready: 24 items, 2 crate series, shop: 4 daily + 2 featured`.

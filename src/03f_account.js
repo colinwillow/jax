@@ -19,7 +19,7 @@ try { ACCT.sess = JSON.parse(localStorage.getItem(ACCT.skey) || 'null'); } catch
 // (perf COSMETICS, 'jax.cosdev', for testing). A saved pick she doesn't own falls back to stock (cosEnforce; never during the locker's preview).
 // EARNED CRATES: the first sign-in of the day ('daily') and every 10 minutes actually playing ('session') ask the server; it checks the cooldown +
 // daily cap and grants a crate (+ SCRAP). The locker's CRATES tab opens them (cos_open: a BLUEPRINT, or SCRAP for a duplicate) and builds them (cos_build).
-ACCT.crates = []; ACCT.bps = []; ACCT.odds = []; ACCT.costs = {}; ACCT.play = 0; ACCT.playEvery = 600;
+ACCT.crates = []; ACCT.bps = []; ACCT.odds = []; ACCT.costs = {}; ACCT.shop = null; /* (983) the item shop's rotation (cos_shop) */ ACCT.play = 0; ACCT.playEvery = 600;
 try { for (const id of JSON.parse(localStorage.getItem('jax.sb.inv') || '[]')) ACCT.owned.add(id); } catch (e) {}
 COS.dev = false; try { COS.dev = localStorage.getItem('jax.cosdev') === '1'; } catch (e) {}
 function cosOwned(id) { const it = cosItem(id); return !!it && (it.rarity === 'stock' || COS.dev || ACCT.owned.has(id)); }
@@ -33,6 +33,7 @@ async function acctEco() { const u = encodeURIComponent(ACCT.uid); /* crates + b
   const [cr, bp, od, rv, pr] = await Promise.all([acctFetch('/rest/v1/crates_owned?select=id,series,source,earned_at&opened_at=is.null&user_id=eq.' + u + '&order=id'),
     acctFetch('/rest/v1/blueprints?select=id,item_id,created_at&built_at=is.null&user_id=eq.' + u + '&order=id'), acctFetch('/rest/v1/crate_odds?select=series,rarity,sort,chance&order=series,sort'),
     acctFetch('/rest/v1/rarity_values?select=rarity,build_cost,dup_scrap'), acctFetch('/rest/v1/profiles?select=name,scrap&id=eq.' + u)]);
+  try { ACCT.shop = await acctRpc('cos_shop', {}); } catch (e) {} /* (983) today's rotation */
   ACCT.crates = cr || []; ACCT.bps = bp || []; ACCT.odds = od || []; ACCT.costs = {}; for (const r of rv || []) ACCT.costs[r.rarity] = r; if (pr && pr[0]) ACCT.profile = pr[0];
   if (typeof lkRefresh === 'function') lkRefresh(); }
 function acctToast(t) { try { if (typeof selecting !== 'undefined' && selecting && typeof mmToast === 'function') mmToast(t); else if (typeof lootToast === 'function') lootToast(t, 0xff3ad2); } catch (e) {} }

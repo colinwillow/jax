@@ -296,4 +296,62 @@ grant execute on function public.cos_earn(text) to authenticated;
 grant execute on function public.cos_open(bigint) to authenticated;
 grant execute on function public.cos_build(bigint) to authenticated;
 
-select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items, ' || (select count(*) from public.crate_series) || ' crate series' as result;
+-- ================================================================ STEP 8: THE ITEM SHOP (docs/COSMETICS.md section 3.3)
+-- EXACT items, no random anything. The rotation is worked out by the server from the date (UTC): a DAILY row of 4 (new at 00:00 UTC) and a
+-- WEEKLY featured row of 2 (new Monday 00:00 UTC), the same for everyone (a stable hash of the item id + the day / week). No scheduler needed;
+-- cos_buy checks the item is in TODAY's rotation, so a phone can't buy what isn't on sale. Price today: SCRAP (2 x the build cost).
+-- CREDITS (real money, Apple / Google in-app purchase) come later: their prices are already in rarity_values.shop_credits.
+alter table public.rarity_values add column if not exists shop_credits integer;
+update public.rarity_values set shop_credits = case rarity when 'rare' then 300 when 'very rare' then 600 when 'import' then 1000 when 'exotic' then 1500 when 'black market' then 2000 end;
+
+create table if not exists public.shop_log (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  item_id text not null references public.items (id),
+  price integer not null,
+  currency text not null default 'scrap',
+  created_at timestamptz not null default now()
+);
+alter table public.shop_log enable row level security;
+drop policy if exists "shop: read own" on public.shop_log;
+create policy "shop: read own" on public.shop_log for select to authenticated using (user_id = (select auth.uid()));
+revoke all on table public.shop_log from anon, authenticated;
+grant select on table public.shop_log to authenticated;
+
+-- THE ROTATION NOW: { day, resets_daily, resets_weekly, daily: [...4], featured: [...2] } -- every item with its rarity and prices
+create or replace function public.cos_shop() returns jsonb language sql stable security definer set search_path = '' as $$
+  with now_utc as (select (now() at time zone 'utc')::date as d, date_trunc('week', now() at time zone 'utc')::date as w),
+  pool as (select i.id, i.rarity, v.build_cost * 2 as price_scrap, v.shop_credits as price_credits from public.items i join public.rarity_values v on v.rarity = i.rarity where i.rarity <> 'stock'),
+  featured as (select p.*, 'featured' as row from pool p, now_utc n order by md5(p.id || ':w:' || n.w) limit 2),
+  daily as (select p.*, 'daily' as row from pool p, now_utc n where p.id not in (select id from featured) order by md5(p.id || ':d:' || n.d) limit 4)
+  select jsonb_build_object(
+    'day', (select d from now_utc),
+    'resets_daily', ((select d from now_utc) + 1)::timestamp at time zone 'utc',
+    'resets_weekly', ((select w from now_utc) + 7)::timestamp at time zone 'utc',
+    'featured', coalesce((select jsonb_agg(jsonb_build_object('item_id', id, 'rarity', rarity, 'price_scrap', price_scrap, 'price_credits', price_credits)) from featured), '[]'::jsonb),
+    'daily', coalesce((select jsonb_agg(jsonb_build_object('item_id', id, 'rarity', rarity, 'price_scrap', price_scrap, 'price_credits', price_credits)) from daily), '[]'::jsonb));
+$$;
+
+-- BUY an item on sale today with SCRAP: it must be in the rotation and not owned yet; one transaction
+create or replace function public.cos_buy(p_item text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); shop jsonb; price int; have int;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  shop := public.cos_shop();
+  select (e->>'price_scrap')::int into price from jsonb_array_elements((shop->'daily') || (shop->'featured')) e where e->>'item_id' = p_item;
+  if price is null then raise exception 'not in the shop today'; end if;
+  if exists (select 1 from public.inventory v where v.user_id = uid and v.item_id = p_item) then raise exception 'already owned'; end if;
+  select scrap into have from public.profiles where id = uid for update;
+  if have is null or have < price then raise exception 'not enough scrap'; end if;
+  update public.profiles set scrap = scrap - price where id = uid;
+  insert into public.inventory (user_id, item_id, source) values (uid, p_item, 'shop');
+  insert into public.shop_log (user_id, item_id, price, currency) values (uid, p_item, price, 'scrap');
+  return jsonb_build_object('item_id', p_item, 'price', price, 'scrap', have - price);
+end; $$;
+
+revoke execute on function public.cos_shop() from public;
+grant execute on function public.cos_shop() to anon, authenticated;
+revoke execute on function public.cos_buy(text) from public, anon;
+grant execute on function public.cos_buy(text) to authenticated;
+
+select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items, ' || (select count(*) from public.crate_series) || ' crate series, shop: ' || jsonb_array_length((public.cos_shop())->'daily') || ' daily + ' || jsonb_array_length((public.cos_shop())->'featured') || ' featured' as result;
