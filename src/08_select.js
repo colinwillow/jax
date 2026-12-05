@@ -37,7 +37,7 @@ loadChar(CHARS[selIdx]).then(() => {
        ONE fixed box: PRESS (blinking) above a canvas the size of one flipbook frame, showing frame 0 (pulsing); ONE tap anywhere on the screen plays frames 0..15
        IN THAT SAME canvas (nothing is swapped, nothing moves), then the screen fades into the title. ?tapstart forces it under automation (for a check) */
     const FLIPS = { fps: 24, img: new Image() }; FLIPS.img.src = './images/ui/start_flip.webp?v=' + BUILD;
-    if (autoGo) setTimeout(() => { go(); selGo(); }, 350); else if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
+    if (autoGo) { const tryGo = n => { if (selecting && model) selGo(); if (selecting && n < 80) setTimeout(() => tryGo(n + 1), 150); else go(); }; setTimeout(() => tryGo(0), 200); } /* (899) into play FIRST (its loader covers the screen), then the boot screen goes: the title never shows; retried until play has really begun */ else if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
       const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: min(86vw, 560px); pointer-events: none; }
         #lstart img { display: block; width: 58%; height: auto; margin: 0 auto 2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } }
         #lstart canvas { display: block; width: 100%; height: auto; } #lstart canvas.idle { animation: lstartP 1.8s ease-in-out infinite; } @keyframes lstartP { 50% { opacity: .72; } }`;
