@@ -61,7 +61,7 @@ function netMsg(m) {
 // everything they DID shows when their puppet (NET.delay s behind) gets there
 function netLater(f) { setTimeout(() => { try { f(); } catch (e) { NET.err = 'fx ' + e.message; } }, NET.delay * 1000); }
 function netEvent(P, m) { const e = m.e;
-  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } if (netIsHost()) netCoopSync(m.id); return; }
+  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } netCoopSync(m.id); /* (CO-OP step 4) every phone answers a newcomer with what it knows (crates: only the host's count) */ return; }
   if (e === 'pg') { netEv('po', { to: m.id, t: m.t }); if (m.jt != null) { P.jt = m.jt; P.cr = m.cr; } return; }
   if (e === 'po') { const r = performance.now() - m.t; NET.ping = NET.ping ? Math.round(NET.ping * .6 + r * .4) : Math.round(r); return; }
   if (e === 'sh') { netLater(() => { netGhostShot(P, m); mapPing({ x: m.a[0], z: m.a[2] }, mapPeerCol(P.id)); }); return; }
@@ -289,9 +289,25 @@ function netCoopHive(H, dmg, p) { if (!NET.on || NET.authOK || NET.myId == null)
 function netCoopHubDie(H) { if (NET.on && NET.coop && NET.myId != null && !NET.replay) netEv('hd', { s: H.S.D.id, i: H.i }); }
 function netHub(sid, i) { for (const S of HIVE.live) if (S.D.id === sid) return (i === -1 ? S.B : i < -1 ? S.thr && S.thr[-2 - i] : S.hubs[i]) || null; return null; } /* (build 557) i = -1: the beacon's core (05d) */
 function netAuth(f) { NET.authOK = 1; NET.replay = 1; try { f(); } finally { NET.authOK = 0; NET.replay = 0; } }
-function netCoopSync(to) { if (!NET.coop || NET.myId == null) return; const pr = [], hd = [];
+function netCoopSync(to) { if (!NET.coop || NET.myId == null || !NET.on) return; const pr = [], hd = [];
   for (const R of PROPS) if (!R.alive && R.nsid != null) pr.push(R.nsid); for (const S of HIVE.live) { for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]); if (S.B && !S.B.alive) hd.push([S.D.id, -1]); for (const T of S.thr || []) if (!T.alive) hd.push([S.D.id, T.i]); } /* (build 562) + the beacon's core (05d) */
-  netEv('sy', { to, pr, hd, mo: NET.mode }); }
+  const mem = {}; for (const id in HIVE.mem) { const M = HIVE.mem[id]; if (M.dead.length || M.open || M.taken || M.armed) mem[id] = { d: M.dead.slice(), o: M.open ? 1 : 0, t: M.taken ? 1 : 0, a: M.armed ? 1 : 0 }; }
+  netEv('sy', { to, pr: netIsHost() ? pr : [], hd, mem, mo: NET.mode }); }
+// (CO-OP step 4, docs/COOP.md 1.3) SHARED SECTOR PROGRESS. HIVE.mem (dead hubs, an opened core, a taken crystal, an armed beacon) is the ROOM's: every change
+// is told to everyone (`hd` a hub / core, `ct` the crystal, `sa` the beacon armed) and lands the same way here -- through the real code under netAuth when
+// the sector is loaded (the hub shatters, the core blows, the beacon's pulse + beam + dome + radio play), or into HIVE.mem when it is not (it comes back that
+// way when its chunk loads: 05d hiveBuild / 05o secHost read the memory). A newcomer gets everyone's memory in the SYNC (`sy.mem`), merged (a union).
+function netSecLive(id) { for (const S of HIVE.live) if (S.D.id === id) return S; return null; }
+function netHdIn(sid, i) { const H = netHub(sid, i); if (H) { if (H.alive) netAuth(() => hubDie(H)); return; } if (netSecLive(sid)) return; const M = hiveMem(sid); if (i === -1) M.open = true; else if (i >= 0 && !M.dead.includes(i)) M.dead.push(i); }
+// the crystal, taken on another phone: here it just goes (no hold-up beat, no power -- that was theirs), the sector is CLEARED, a toast says who
+function netCrystalIn(sid, who) { const S = netSecLive(sid), M = hiveMem(sid); if (M.taken) return; M.taken = true; if (!S) return;
+  if (S.gem) S.gem.visible = false; if (S.bst === 'open') S.bst = 'clear'; if (typeof hiveSegs === 'function' && S.segs) try { hiveSegs(S); } catch (e) {} hiveToast('POWER CRYSTAL', (who || 'A TEAMMATE') + ' TOOK IT'); }
+function netCrystalOut(S) { if (NET.on && NET.coop && NET.myId != null && !NET.replay) netEv('ct', { s: S.D.id, w: netName() }); }
+// the beacon, armed on another phone: every segment lit, then the real ARMED (the pulse, the beam, the dome, the radio) here too
+function netArmIn(sid) { const S = netSecLive(sid), M = hiveMem(sid); if (M.armed) return; const B = S && S.secB; if (!B) { M.armed = true; return; } if (B.armed) return;
+  netAuth(() => { B.bases.forEach((b, i) => secLightQuiet(B, i)); B.ready = true; B.rim.visible = true; secArmed(B); }); M.armed = true; }
+function netArmOut(B) { if (NET.on && NET.coop && NET.myId != null && !NET.replay && B.S) netEv('sa', { s: B.S.D.id }); }
+function netMemIn(mem) { for (const id in mem || {}) { const o = mem[id]; for (const i of o.d || []) netHdIn(id, i); if (o.o) netHdIn(id, -1); if (o.t) netCrystalIn(id, null); if (o.a) netArmIn(id); } }
 function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'sn') { let S = NET.snapsBy.get(src); if (!S) NET.snapsBy.set(src, S = []); S.push({ t: performance.now(), L: m.L }); if (S.length > NETCO.keep) S.shift(); if (src === netHostId()) NET.hostT = performance.now(); return; }
   if (e === 'hu') { NET.huIn = (NET.huIn || 0) + 1; const G = NET.hostLive.get(m.n); if (G && G.alive && G.nsrc == null) hurtGolem(G, m.d, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(), m.a ? new THREE.Vector3(...m.a) : G.pos.clone()); return; }
@@ -299,8 +315,10 @@ function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'hh') { const H = netHub(m.s, m.i); if (H && H.alive) hiveHurt(H, m.d, new THREE.Vector3(...m.a)); return; }
   if (e === 'die') { const k = src + '|' + m.n, G = NET.mir.get(k); if (G) { netMirKill(G, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); NET.mir.delete(k); } return; }
   if (e === 'pk' && NET.guest) { const R = netPropBy(m.i); if (R && R.alive) netAuth(() => smashProp(R, m.p ? new THREE.Vector3(...m.p) : null)); return; }
-  if (e === 'hd') { const H = netHub(m.s, m.i); if (H && H.alive) netAuth(() => hubDie(H)); return; }
-  if (e === 'sy' && NET.guest) { for (const i of m.pr || []) { const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) { const H = netHub(sid, i); if (H && H.alive) netAuth(() => hubDie(H)); } return; } }
+  if (e === 'hd') { netHdIn(m.s, m.i); return; }
+  if (e === 'ct') { netCrystalIn(m.s, m.w); return; }
+  if (e === 'sa') { netArmIn(m.s); return; }
+  if (e === 'sy') { if (NET.guest && src === netHostId()) for (const i of m.pr || []) { const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) netHdIn(sid, i); netMemIn(m.mem); return; } }
 // a host smash of a crate (host-side, its own or a guest's intent) tells the guests
 function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; if (R.nsid != null) netEv('pk', { i: R.nsid }); }
 // (CO-OP step 2) a prop by its stable net id ('p<n>', fixed at boot in 01): never a PROPS index, which differs between phones once one has spliced it

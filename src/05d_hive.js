@@ -400,7 +400,7 @@ function crystalTick(S, dt) { const g = S.gem, c = S.c, P = player; S.gemT += dt
   if (rt > 1.1) { g.visible = false; S.bst = 'clear'; g.getWorldPosition(_hv); powerBurst(_hv.clone(), HIVE.power.crystal);
     for (let q = 0; q < 36; q++) spark(_hv, new THREE.Vector3(rand(-6, 6), rand(-2, 7), rand(-6, 6)), rand(.5, .9), rand(.35, .7), 8 + Math.floor(rand(0, 4)), [.8, 2.6, 2.6], { drag: 2, rise: -5 });
     if (!sfxSet('powerup', .9, .95, 1)) sfxPickup(); shake = Math.max(shake, .3); hiveToast('POWER CRYSTAL', 'SECTOR CLEARED'); } }
-function crystalTake(S) { S.takeT0 = performance.now(); S.M.taken = true; HST.t = Math.max(HST.t, .9); haptic(50); hiveJingle(); shake = Math.max(shake, .2);
+function crystalTake(S) { S.takeT0 = performance.now(); S.M.taken = true; netCrystalOut(S); /* ONLINE CO-OP: the whole room's sector is cleared (11_net) */ HST.t = Math.max(HST.t, .9); haptic(50); hiveJingle(); shake = Math.max(shake, .2);
   S.gem.getWorldPosition(_hv); for (let q = 0; q < 6; q++) spark(_hv, new THREE.Vector3(0, 0, 0), .5, 2 + q * .5, q % 4, [1, 2.4, 2.6], { spin: 0 }); }
 function hiveJingle() { if (!AC) return; sfxSet('jingle', .75, .98, 1.02); sfxSet('powerup', .6, 1.25, 1.3); } /* (build 331) a recorded fanfare (was a synth arpeggio + chord) */
 /* THE BANNERS (his, 760: "these words that come on screen, I think they're a little big... maybe make custom images for each of them... one that says
