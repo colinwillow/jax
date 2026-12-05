@@ -394,18 +394,19 @@ function wrIK(dt) { wrMantleIK(dt); hlIK(); /* (build 438) the hard landing's cr
 // ground ring + dust + the grid ripple (groundFx 'land'), a few rock chips, a shake by the height, a heavy thud. For HLAND.dur s the stick is held
 // (she does not run off), a jump / roll / slide cancels it at once; the stick then picks up where it is. The slam keeps its own impact.
 const HLAND = { h: 6.5, vMin: -12 /* a slow hover / jet descent from up high lands normally */, v: -22, hiH: 20, dur: .32, inT: .05, hold: .13, drop: .44, lean: .6, foot: .3, back: .34, w: .13, hand: .34, handW: .3 };
-function hlStart(P, k) { P.hlT = HLAND.dur; P.hlK = k; P.frollT = 0;
+function hlStart(P, k) { const hold = (HLAND.hold + .17 * k) * HERO.holdK; P.hlHold = hold; P.hlDur = HLAND.inT + hold + .16; P.hlT = P.hlDur; P.hlK = k; P.frollT = 0; /* (916) the hold scales with the drop (.13 .. .30 s x LANDING HOLD) */
+  heroLand(P, k); /* (916) THE HERO LANDING's extras: hit-stop, camera dip, the crack decal / surface FX, the layered crunch (below) */
   shake = Math.max(shake, .16 + k * .26); sfxThud(); sfxSet('land', .9, .62 - k * .1, .72 - k * .1); sfxSet('mhit', .25 + .2 * k, .5, .62);
   gravFx(() => { if ((P.lastVy || 0) > HARD.at + .5 * (HARD.big - HARD.at)) groundFx(P.pos, 'land', .75 + .25 * k, 2.3 + k); /* (a faster one already got it from HARD, 10) */
     const g = P.pos.clone().setY(P.pos.y + .1), n = 18 + Math.round(k * 10);
     for (let q = 0; q < n; q++) { const a = q / n * 6.283 + rand(-.08, .08), sp = rand(6, 9) * (1 + k * .5); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .3), Math.cos(a) * sp), rand(.3, .45), .3, 1 + k * .6, facH(0xe0fbff), facH(0x30d8ff), true, .85, 2.4); } /* the impact ring */
     for (let q = 0; q < 5 + Math.round(k * 5); q++) { const a = rand(0, 6.283), sp = rand(2, 5); spawnDebris(g.x + Math.sin(a) * .3, g.y, g.z + Math.cos(a) * .3, Math.sin(a) * sp, rand(3, 6), Math.cos(a) * sp, 0x8a8174, CELL * rand(.15, .3), rand(.8, 1.4)); } }); }
 function hlTick(P, dt) { if (!(P.hlT > 0)) return false; P.hlT -= dt;
-  if (input.jump || input.roll || input.slide || !P.grounded || P.kd) { P.hlT = 0; return false; } // a jump / roll / slide cancels the recovery at once
+  if (input.jump || input.roll || input.slide || P.bd || !P.grounded || P.kd) { P.hlT = 0; return false; } /* (916) + the boot dash */ // a jump / roll / slide cancels the recovery at once
   return true; }
 function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
-  const t = HLAND.dur - P.hlT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  const k = t < HLAND.inT ? sm(t / HLAND.inT) : t < HLAND.inT + HLAND.hold ? 1 : 1 - sm((t - HLAND.inT - HLAND.hold) / (HLAND.dur - HLAND.inT - HLAND.hold));
+  const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hlT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const k = t < HLAND.inT ? sm(t / HLAND.inT) : t < HLAND.inT + Hd ? 1 : 1 - sm((t - HLAND.inT - Hd) / (D - HLAND.inT - Hd));
   if (k < .002) return; const H = WR.hip * (.8 + .2 * (P.hlK || 0)), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx; // her right
   model.position.y -= HLAND.drop * H * k; model.updateMatrixWorld(true);
   if (B.Spine) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -HLAND.lean * k); // the chest over her front knee
@@ -417,6 +418,44 @@ function hlIK() { const P = player; if (!(P.hlT > 0) || !model || P.kd || P.afli
   // the right hand to the ground beside her front foot, the elbow out
   _wrPt.set(x + fx * HLAND.hand * H + rx * HLAND.handW * H, y + .08, z + fz * HLAND.hand * H + rz * HLAND.handW * H); _wrIkW(_wrPt, _wrTw);
   _wrPl.set(rx - fx * .4, 0, rz - fz * .4); _wrIkD(_wrPl, _wrPw); wrLimb(B.RightArm, B.RightForeArm, B.RightHand, _wrTw, _wrPw, k); }
+
+// THE HERO LANDING (build 916, his: "a Batman land ... impactful, not insane, a tertiary detail"). On top of 438's hard landing (the procedural pose: hips down,
+// the front foot planted, the back knee down, the RIGHT HAND IK'd to the ground, chest over the knee -- no clip; the stick is held through the crouch and
+// picks up where it is, a jump / roll / boot dash / slide cancels it): from HERO.h m (LANDING HEIGHT, default 8; a plain jump is 2.4 m, the double 4.8 m):
+//  * the HOLD scales with the drop (.13 + .17 x k s, x LANDING HOLD), then she rises
+//  * a HIT-STOP of 40-70 ms through the HST governor, a shake + a small CAMERA DIP (P.hlCam, eased back), both by the height
+//  * the GROUND by surface (05 surfAt): concrete / asphalt / blocks = a radial CRACK decal (fades after ~3.5 s) + grey dust; dirt / grass = a brown dust
+//    ring, no cracks; metal = a spark ring + a scorch-ish crack; + a few rubble chips (438's)
+//  * the SOUND: 438's thud + land, + a low crunch (crash, pitched down by the height) + the debris scatter of the surface (06 sfxImpact)
+const HERO = { on: true, h: 8, holdK: 1, decals: [], tex: null };
+try { const o = JSON.parse(localStorage.getItem('jax.heroland') || 'null'); if (o) { HERO.on = o.on !== false; if (o.h >= 4 && o.h <= 20) HERO.h = o.h; if (o.hk >= .4 && o.hk <= 2.5) HERO.holdK = o.hk; } } catch (e) {}
+function heroSave() { try { localStorage.setItem('jax.heroland', JSON.stringify({ on: HERO.on, h: HERO.h, hk: HERO.holdK })); } catch (e) {} }
+function heroCrackTex() { if (HERO.tex) return HERO.tex; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128);
+  g.strokeStyle = 'rgba(20,18,24,.9)'; g.lineCap = 'round';
+  for (let i = 0; i < 11; i++) { let a = i / 11 * 6.283 + Math.random() * .4, r = 6, x = 0, y = 0; g.lineWidth = 3.2; g.beginPath(); g.moveTo(0, 0);
+    while (r < 118) { r += 10 + Math.random() * 14; a += (Math.random() - .5) * .5; const nx = Math.cos(a) * r, ny = Math.sin(a) * r; g.lineTo(nx, ny); x = nx; y = ny; g.lineWidth = Math.max(.8, g.lineWidth * .82);
+      if (Math.random() < .35) { const b = a + (Math.random() < .5 ? .7 : -.7); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * 14, y + Math.sin(b) * 14); g.moveTo(x, y); } }
+    g.stroke(); }
+  const rg = g.createRadialGradient(0, 0, 0, 0, 0, 34); rg.addColorStop(0, 'rgba(10,10,14,.55)'); rg.addColorStop(1, 'rgba(10,10,14,0)'); g.fillStyle = rg; g.fillRect(-40, -40, 80, 80);
+  HERO.tex = new THREE.CanvasTexture(c); HERO.tex.colorSpace = THREE.SRGBColorSpace; return HERO.tex; }
+function heroLand(P, k) { if (!HERO.on) return;
+  HST.t = Math.max(HST.t, .04 + .03 * k); P.hlCam = Math.max(P.hlCam || 0, .22 + .38 * k); shake = Math.max(shake, .2 + k * .3); if (typeof haptic === 'function') haptic(20 + Math.round(k * 25));
+  const surf = typeof surfAt === 'function' ? surfAt(P.pos.x, P.pos.y + .05, P.pos.z) : 'concrete', soft = surf === 'dirt' || surf === 'grass', metal = surf === 'metal';
+  sfxSet('crash', .28 + .3 * k, .5 - .08 * k, .6 - .08 * k); if (typeof sfxImpact === 'function') sfxImpact(metal ? 'metal' : soft ? 'rubble' : 'stone', k > .5, .6 + .4 * k);
+  gravFx(() => { const g = P.pos.clone().setY(P.pos.y + .06);
+    if (soft) for (let q = 0; q < 16; q++) { const a = q / 16 * 6.283, sp = rand(2.5, 4.5); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(.3, 1.2), Math.cos(a) * sp), rand(.5, .8), .35, 1.4, 0x9a8462, 0x6a5840, false, .7, 3); }
+    else if (metal) for (let q = 0; q < 22; q++) { const a = rand(0, 6.283), sp = rand(5, 10); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(1, 4), Math.cos(a) * sp), rand(.05, .1), .08, .35, 0xffe2a0, 0xff7a20, true, 1, 2); }
+    else for (let q = 0; q < 10; q++) { const a = rand(0, 6.283), sp = rand(1.5, 3); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(.2, .8), Math.cos(a) * sp), rand(.4, .7), .3, 1.2, 0xb8b4ac, 0x7c7870, false, .55, 3); }
+    if (!soft) { const S = (1.6 + 1.6 * k) * (metal ? .8 : 1), m = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshBasicMaterial({ map: heroCrackTex(), transparent: true, depthWrite: false, opacity: metal ? .6 : .85, polygonOffset: true, polygonOffsetFactor: -2, color: metal ? 0x40302a : 0xffffff }));
+      m.rotation.set(-Math.PI / 2, 0, rand(0, 6.283)); m.position.copy(g).setY(P.pos.y + .025); m.renderOrder = 2; scene.add(m); HERO.decals.push({ m, t: 0, life: 3.5 });
+      while (HERO.decals.length > 6) { const d = HERO.decals.shift(); scene.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); } } }); }
+function heroTick(P, dt) { P.hlCam = (P.hlCam || 0) * Math.exp(-4 * dt); if (P.hlCam < .002) P.hlCam = 0;
+  for (let i = HERO.decals.length - 1; i >= 0; i--) { const d = HERO.decals[i]; d.t += dt; const f = d.t > d.life - 1.5 ? Math.max(0, (d.life - d.t) / 1.5) : 1; d.m.material.opacity = (d.m.material.color.getHex() === 0xffffff ? .85 : .6) * f;
+    if (d.t >= d.life) { scene.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); HERO.decals.splice(i, 1); } } }
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'HERO LANDING: ' + (HERO.on ? 'ON' : 'OFF (the plain hard landing)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HERO.on = !HERO.on; heroSave(); l(); }); perfRow('PLAYER & MOVES', b);
+  perfStep('LANDING HEIGHT', () => HERO.h, x => { HERO.h = x; heroSave(); }, .5, 4, 20, x => x.toFixed(1) + ' m');
+  perfStep('LANDING HOLD', () => HERO.holdK, x => { HERO.holdK = x; heroSave(); }, .1, .4, 2.5, x => 'x' + x.toFixed(1)); }, 0);
 
 // ---------------------------------------------------------------- THE BOOT DASH + SPRINT (build 552, his: "swiping forward on the left stick -- instead of the flip,
 // she BOOSTS forward with her boots. There's nowhere to really run in this game ... a little boost and then a bit of extra speed / momentum"). On the

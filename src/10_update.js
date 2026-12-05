@@ -67,6 +67,7 @@ function update(dt) {
   gravLock(wish, input.move); // (build 265) a stick held through a cube edge wrap keeps its meaning (00b). FLAT: returns at once
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
   if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); if (SCOPE.k > .01) wish.multiplyScalar(1 - .6 * scopeE()); /* (build 891) a slow walk down the scope */ // (build 188) she slows a little down the sights
+  heroTick(P, dt); /* (916) the hero landing's camera dip + crack decals */
   if (hlTick(P, dt)) wish.set(0, 0, 0); /* (build 438) the HARD LANDING's recovery: the stick held for HLAND.dur s (07b) */
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
@@ -267,7 +268,7 @@ function update(dt) {
   if (P.grounded && P.slam) { const sh = Math.max(P.slam.h, (P.slam.y0 ?? P.pos.y) - P.pos.y); P.slam = false; slamCarveEnd(); /* (build 675) the real drop (a crush-down through a building counts it all) */ slamImpact(P.pos.clone(), sh); /* (build 238) from her frame: slamImpact digs along her down */
     if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
-  else if (P.grounded && !wasGrounded && !P.kd && (((P.dropPeak || 0) >= HLAND.h && (P.lastVy || 0) < HLAND.vMin) || (P.lastVy || 0) < HLAND.v)) hlStart(P, clamp(((P.dropPeak || 0) - HLAND.h) / (HLAND.hiH - HLAND.h), 0, 1)); /* (build 438) a BIG drop: the superhero impact (07b) -- not the fall roll */
+  else if (P.grounded && !wasGrounded && !P.kd && (((P.dropPeak || 0) >= (HERO.on ? HERO.h : HLAND.h) && (P.lastVy || 0) < HLAND.vMin) || (P.lastVy || 0) < HLAND.v)) hlStart(P, clamp(((P.dropPeak || 0) - (HERO.on ? HERO.h : HLAND.h)) / (HLAND.hiH - (HERO.on ? HERO.h : HLAND.h)), 0, 1)); /* (916) from HERO.h (LANDING HEIGHT) */ /* (build 438) a BIG drop: the superhero impact (07b) -- not the fall roll */
   else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll) P.frollT = FROLL.dur;
   if (P.grounded && !wasGrounded && P.air > .15) P.dip = Math.min(LEAN.dipMax, Math.abs(P.lastVy || 0) * LEAN.dip);
   if (P.grounded && !wasGrounded && !P.kd && (P.lastVy || 0) < HARD.at) { // a HARD LANDING: dust thrown out, a shake, a ground thud, scaled by the drop
@@ -500,6 +501,7 @@ function update(dt) {
     const dn = !selecting && !GF.local && lkDownOwns(P); /* (831) a down-shot owns the view (once per frame; camPitch reads CAMLK.downT) */
     const up = !selecting && !GF.local && !P.grounded && P.vel.y > 1.5 && !dn; P.upK = damp(P.upK || 0, up ? 1 : 0, up ? 10 : 4, dt);
     if (P.upK > .001) { const hy = P.pos.y + (P.visDy || 0) + CAM.look - .2; if (camL.y > hy) camL.y += (hy - camL.y) * P.upK; } }
+  if (!selecting && P.hlCam) camL.y -= P.hlCam; /* (916) the hero landing's camera dip, eased back (07b heroTick) */
   if (!selecting) camL.y += P.camRaise || 0; /* (build 503) the SAFE FRAME: lifted when her head nears the top (below, after lookAt) */
   // SAME SIZE ON SCREEN IN BOTH ORIENTATIONS. Portrait is the reference (fov 50, 19 back / 15 up). A landscape screen is short, so the
   // same vertical fov shrank him by the aspect ratio; there the lens narrows a little (CAM.landFov) and the camera comes in so the
