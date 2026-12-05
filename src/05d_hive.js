@@ -1149,7 +1149,7 @@ function walkerReveal(S, quiet) { if (S.cache || S.M.loot || !S.plinth) return; 
 // drifting up + with the wind, inheriting a little of his motion; every few seconds a bigger EXHALE from his mouth. One instanced draw (CIG.n cards, a
 // per-card alpha), unlit (it reads at night). Its own loop (it runs on the title too). Perf LOOK: GRIM CIGAR ON / OFF (jax.cigar). CIG.at / CIG.rot: the
 // mouth in the head bone's frame (metres), measured on his model.
-const CIG = { on: true, id: 'hero_new', at: [.045, .055, .135], rot: [.35, .5, 0], len: .13, r: .012, n: 40, life: [2.2, 3.2], rise: .32, puffT: [4, 7], t: 0, puff: 0 };
+const CIG = { on: true, id: 'hero_new', at: [.04, .085, .13], rot: [.3, .45, 0], len: .11, r: .0105, n: 40, life: [2.2, 3.2], rise: .32, puffT: [4, 7], t: 0, puff: 0 };
 try { if (localStorage.getItem('jax.cigar') === '0') CIG.on = false; } catch (e) {}
 try { const o = JSON.parse(localStorage.getItem('jax.cigarAt') || 'null'); if (o && o.at && o.rot) { CIG.at = o.at; CIG.rot = o.rot; } } catch (e) {}
 function cigTex() { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const g = cv.getContext('2d'); g.filter = 'blur(3px)'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineCap = 'round';
