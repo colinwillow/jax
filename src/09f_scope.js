@@ -9,19 +9,29 @@
 //   RENDER (phone-safe): ONE pass -- the camera moves to her eye and the fov narrows (base / zoom); her body hides while it is fully up. The TUBE is a
 //          real open cylinder that swings up from below the view (the CoD move); once up a CSS radial-gradient ring + a thin reticle take the edges
 //          (no filter, no render target). Perf panel (PLAYER & MOVES): SCOPE HOLD TIME, SCOPE ZOOM 1 / 2, SCOPE TUBE, SCOPE SWAY.
-const SCOPE = { hold: 1, holds: [.6, .8, 1, 1.3], z1: 4, z1s: [3, 4, 6], z2: 8, z2s: [6, 8, 12], tube: true, sway: true,
+const SCOPE = { trig: 'CENTRE', cr: .22, prog: 0, rStep: 0, armed: false, lockT: -9, wasWant: false, hold: 1, holds: [.6, .8, 1, 1.3], z1: 4, z1s: [3, 4, 6], z2: 8, z2s: [6, 8, 12], tube: true, sway: true,
   k: 0, want: false, src: null, step: 1, yaw: 0, pitch: 0, fire: false, up: .28, down: .2, hid: false, px: null, py: null, sw: 0, n: 0, last: null };
-try { const s = JSON.parse(localStorage.getItem('jax.scope') || '{}'); for (const k of ['hold', 'z1', 'z2', 'tube', 'sway']) if (s[k] !== undefined) SCOPE[k] = s[k]; } catch (e) {}
-function scopeSave() { try { localStorage.setItem('jax.scope', JSON.stringify({ hold: SCOPE.hold, z1: SCOPE.z1, z2: SCOPE.z2, tube: SCOPE.tube, sway: SCOPE.sway })); } catch (e) {} }
+try { const s = JSON.parse(localStorage.getItem('jax.scope') || '{}'); for (const k of ['trig', 'hold', 'z1', 'z2', 'tube', 'sway']) if (s[k] !== undefined) SCOPE[k] = s[k]; } catch (e) {}
+function scopeSave() { try { localStorage.setItem('jax.scope', JSON.stringify({ trig: SCOPE.trig, hold: SCOPE.hold, z1: SCOPE.z1, z2: SCOPE.z2, tube: SCOPE.tube, sway: SCOPE.sway })); } catch (e) {} }
 function scopeGun() { return typeof weapon === 'function' && weapon() === 'rifle' && !selecting && !(typeof BIKE !== 'undefined' && BIKE.on) && !player.kd && !player.down; }
 const scopeZoom = () => SCOPE.step === 2 ? SCOPE.z2 : SCOPE.z1;
 function scopeE() { const k = SCOPE.k; return k * k * (3 - 2 * k); }
 // the aim's own slow-down for the stick / mouse (06): 1 off the scope, 1 / zoom fully in
 function scopeSens() { return 1 - (1 - 1 / scopeZoom()) * scopeE(); }
-// TOUCH: called by relFire (09) every frame of the hold; opens the scope past SCOPE.hold
-function scopeHoldTick() { if (SCOPE.want || !scopeGun() || TPS.on) return; if (RF.t < SCOPE.hold) return;
-  const P = player; SCOPE.want = true; SCOPE.src = 'touch'; SCOPE.yaw = P.yaw; SCOPE.pitch = P.shotT != null && clock - P.shotT < .5 ? (P.shotPitch || 0) : 0; SCOPE.px = SCOPE.py = null; SCOPE.n++;
-  try { sfxSet('whoosh', .18, 1.5, 1.7); sfxSet('clang', .12, 1.8, 2); } catch (e) {} haptic(8); }
+// TOUCH (build 914, his redesign): SCOPE TRIGGER CENTRE-RETURN (default) -- push up = aiming (a release there is the normal shot, ALWAYS, however long);
+// bring the thumb BACK DOWN TO THE PAD'S CENTRE while still holding: the scope CLICKS into place (then the drag aim; the release fires down it). Like
+// assembling a gun: a mechanical ratchet winds up with the return (ticks climbing in pitch), a heavy CLICK-CLACK at the centre + a haptic tick; the
+// scope going down = a lighter release click. On the pad: an OUTER ring (the shot zone's edge) and a CENTRE ring that a third ring tightens onto as
+// the thumb returns, snapping lit on the lock (scopeRings). HOLD = the old timer (SCOPE HOLD TIME), kept as a fallback.
+function scopeArm() { SCOPE.armed = false; SCOPE.prog = 0; SCOPE.rStep = 0; } /* relFire: a new hold */
+function scopeOpen() { const P = player; SCOPE.want = true; SCOPE.src = 'touch'; SCOPE.yaw = P.yaw; SCOPE.pitch = P.shotT != null && clock - P.shotT < .5 ? (P.shotPitch || 0) : 0; SCOPE.px = SCOPE.py = null; SCOPE.n++; }
+function scopeHoldTick() { if (SCOPE.want || !scopeGun() || TPS.on) return;
+  if (SCOPE.trig === 'HOLD') { if (RF.t < SCOPE.hold) return; scopeOpen(); try { sfxSet('whoosh', .18, 1.5, 1.7); sfxSet('clang', .12, 1.8, 2); } catch (e) {} haptic(8); return; }
+  const r = Math.hypot(pads.R.x, pads.R.y); if (!SCOPE.armed) { if (r > FIRE.at - .05) SCOPE.armed = true; else return; }
+  const p = clamp((FIRE.at - r) / (FIRE.at - SCOPE.cr), 0, 1), st = Math.floor(p * 7); SCOPE.prog = p;
+  if (st > SCOPE.rStep && st < 7) { try { sfxSet('ui', .16 + .05 * st, .62 + st * .07, .66 + st * .07); sfxSet('imp_metal', .05 + .012 * st, 2.1 + st * .1, 2.2 + st * .1); } catch (e) {} } /* the ratchet: a tooth per seventh, winding up */
+  SCOPE.rStep = st;
+  if (p >= 1) { scopeOpen(); SCOPE.lockT = clock; try { sfxSet('clang', .42, .78, .84); sfxSet('mhit', .3, .7, .75); setTimeout(() => { try { sfxSet('clang', .3, 1.18, 1.25); sfxSet('imp_metal', .2, 1.4, 1.5); } catch (e) {} }, 75); } catch (e) {} haptic(16); } } /* CLICK ... CLACK */
 // the lift (relFire): fire down the scope; it eases down
 function scopeLift() { if (!SCOPE.want || SCOPE.src !== 'touch') return false; SCOPE.fire = true; SCOPE.want = false; return true; }
 function scopeCancel() { SCOPE.want = false; SCOPE.fire = false; }
@@ -49,7 +59,8 @@ function scopeTick(dt) { const P = player, gun = scopeGun();
   if (SCOPE.want && SCOPE.src === 'touch') { if (!RF.hold || pads.R.id === null) { /* the hold ended some other way (a swap, a knock-down): no shot */ if (!SCOPE.fire) SCOPE.want = false; } else P.yaw = SCOPE.yaw; }
   SCOPE.k = SCOPE.want ? Math.min(1, SCOPE.k + dt / SCOPE.up) : Math.max(0, SCOPE.k - dt / SCOPE.down);
   const full = scopeE() > .92; if (full !== SCOPE.hid && model) { SCOPE.hid = full; model.visible = !full; }
-  scopeHud(); }
+  if (SCOPE.wasWant && !SCOPE.want && SCOPE.src === 'touch') { try { sfxSet('clang', .2, 1.45, 1.55); sfxSet('ui', .2, 1.3, 1.35); } catch (e) {} } SCOPE.wasWant = SCOPE.want; /* the release click */
+  scopeHud(); scopeRings(); }
 // the shot (09 relShot, first): straight down the scope's centre ray, from the muzzle onto what the ray meets first (an enemy / a target on the line, else
 // the level / the cube, else 300 m out) -- parallax-correct, zero spread
 function scopeShot(dir, muzzle) { const tps = SCOPE.want && SCOPE.src === 'tps'; if (!SCOPE.fire && !tps) return false; SCOPE.fire = false;
@@ -84,10 +95,23 @@ function scopeHud() { const e = scopeE(), a = clamp((e - .78) / .2, 0, 1);
   const el = SCOPE.el, show = a > .005; if ((el.style.display !== 'none') !== show) el.style.display = show ? 'block' : 'none'; if (!show) { if (XH.el && XH.el.style.visibility === 'hidden' && SCOPE.xhHid) { XH.el.style.visibility = ''; SCOPE.xhHid = false; } return; }
   const o = a.toFixed(2); if (el.style.opacity !== o) el.style.opacity = o; const z = scopeZoom() + 'x'; if (SCOPE.zl.textContent !== z) SCOPE.zl.textContent = z;
   if (XH.el && a > .5 && XH.el.style.visibility !== 'hidden') { XH.el.style.visibility = 'hidden'; SCOPE.xhHid = true; } }
+// THE PAD RINGS (touch, the rifle, CENTRE-RETURN): at the right pad's centre while she holds -- the OUTER ring = the shot zone's edge (FIRE.at), the CENTRE
+// ring = the scope zone; a third ring tightens from the outer onto the centre with the return (its fill rising), and the centre snaps lit on the lock
+function scopeRings() { const R = pads.R, on = SCOPE.trig === 'CENTRE' && scopeGun() && !TPS.on && R.id !== null && (RF.hold || clock - SCOPE.lockT < .35) && (SCOPE.armed || SCOPE.want);
+  if (!SCOPE.rg) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:24;display:none';
+    const ring = (c) => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;border-radius:50%;box-sizing:border-box;' + c; d.appendChild(e); return e; };
+    SCOPE.rg = d; SCOPE.rO = ring('border:2px solid rgba(160,230,255,.35)'); SCOPE.rC = ring('border:2px solid rgba(160,230,255,.55)'); SCOPE.rT = ring('border:3px solid rgba(120,240,255,.9)'); document.body.appendChild(d); }
+  const d = SCOPE.rg; if ((d.style.display !== 'none') !== on) d.style.display = on ? 'block' : 'none'; if (!on) return;
+  d.style.transform = `translate(${R.ox}px, ${R.oy}px)`; const set = (e, rad) => { const w = (rad * 2).toFixed(1) + 'px', m = (-rad).toFixed(1) + 'px'; if (e.style.width !== w) { e.style.width = e.style.height = w; e.style.left = e.style.top = m; } };
+  const ro = FIRE.at * PAD_R, rc = SCOPE.cr * PAD_R, locked = SCOPE.want || clock - SCOPE.lockT < .35, p = locked ? 1 : SCOPE.prog;
+  set(SCOPE.rO, ro); set(SCOPE.rC, rc); set(SCOPE.rT, ro + (rc - ro) * p);
+  SCOPE.rC.style.background = locked ? 'rgba(120,240,255,.55)' : `rgba(120,240,255,${(.08 + .3 * p).toFixed(2)})`; SCOPE.rC.style.borderColor = locked ? '#bff6ff' : 'rgba(160,230,255,.55)';
+  SCOPE.rT.style.opacity = locked ? '0' : (.35 + .65 * p).toFixed(2); d.style.opacity = locked && !RF.hold ? Math.max(0, 1 - (clock - SCOPE.lockT) / .35).toFixed(2) : '1'; }
 // PERF PANEL (PLAYER & MOVES)
 setTimeout(() => { if (typeof perfRow !== 'function') return; const mk = (lbl, click) => { const b = document.createElement('button'); b.textContent = lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); click(); scopeSave(); b.textContent = lbl(); }); perfRow('PLAYER & MOVES', b); };
   const nx = (L, v) => L[(L.indexOf(v) + 1) % L.length];
-  mk(() => 'SCOPE HOLD TIME ' + SCOPE.hold + ' s', () => { SCOPE.hold = nx(SCOPE.holds, SCOPE.hold); });
+  mk(() => 'SCOPE TRIGGER: ' + (SCOPE.trig === 'CENTRE' ? 'CENTRE-RETURN' : 'HOLD'), () => { SCOPE.trig = SCOPE.trig === 'CENTRE' ? 'HOLD' : 'CENTRE'; });
+  mk(() => 'SCOPE HOLD TIME ' + SCOPE.hold + ' s (HOLD trigger)', () => { SCOPE.hold = nx(SCOPE.holds, SCOPE.hold); });
   mk(() => 'SCOPE ZOOM 1: ' + SCOPE.z1 + 'x', () => { SCOPE.z1 = nx(SCOPE.z1s, SCOPE.z1); });
   mk(() => 'SCOPE ZOOM 2: ' + SCOPE.z2 + 'x', () => { SCOPE.z2 = nx(SCOPE.z2s, SCOPE.z2); });
   mk(() => 'SCOPE TUBE ' + (SCOPE.tube ? 'ON' : 'OFF'), () => { SCOPE.tube = !SCOPE.tube; });
