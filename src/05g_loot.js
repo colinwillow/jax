@@ -682,7 +682,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); attachTick(); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); sgTick(dt); uziTick(); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); attachTick(); rktTick(dt); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); sgTick(dt); uziTick(); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -1397,3 +1397,54 @@ function attachTick() { if (!ATTACH.show || !model || selecting) { for (const m 
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'ATTACH SOCKETS: ' + (ATTACH.show ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ATTACH.show = !ATTACH.show; l(); });
   try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.ATTACH = ATTACH; window.JAX.attachGet = attachGet; window.JAX.attachBuild = () => attachBuild(RECS[charId]); } }, 0);
+// ---- (968, his: "press and HOLD DOWN on the right stick: she does the motion of landing from a big height, kneeling into a power stance with one hand on the
+// ground. Charge it for about a second. Release and she does the thing; fully charged she ROCKETS STRAIGHT UP ... the ground cracks like the high landing ...
+// guys above you get hit, she can kick off them ... she rockets THROUGH breakable bricks ... a rocket about to hit you, rocket up and knock it off ... a really
+// EPIC charge-straight-up attack ... later, directional versions"): THE RISING ROCKET. Every hero.
+//   CHARGE (input.rkHold, 06: right stick held DOWN on the ground / V / gamepad R3 held): her HARD-LANDING kneel (07b hlIK, one hand down), frozen in its hold;
+//     a charge ring tightens on the ground + energy sparks climb her, a rising whine; FULL at RKT.full s = a flash + a click
+//   RELEASE: k = the charge (0..1); under RKT.min nothing. She launches straight up at RKT.vMin .. vMax (by k^1.3), the ground CRACKS (07b heroLand: hit-stop,
+//     camera dip, the crack decal) + a shock ring + a dust ring + a shake, a boom. FULL (k >= RKT.fullAt) = THE ROCKET: for RKT.dur s a flame trail under her,
+//     and her head CUTS through what's above -- each frame bulletHit (09: blocks smash + collapse, golems / kasas / props / hives / barrels take RKT.dmg)
+//     across RKT.cut points round her head; an ENEMY hit = she KICKS OFF it (a fresh upward kick, her jumps back); EMP missiles (09e) within RKT.mslR are
+//     knocked out of the sky (mslBoom). Partial = a smaller hop, no hits.
+//   DIRECTION LATER: RKT.dir (0,1,0) is the launch direction everything uses -- a directional charge sets it (his KORAJIN hold-UP) without touching the rest.
+// Perf: RISING ROCKET ON / OFF + CHARGE s, MIN / MAX SPEED, ROCKET TIME, DAMAGE, HIT RADIUS.
+const RKT = { on: true, wait: .18, full: 1, min: .12, fullAt: .92, vMin: 7, vMax: 27, dur: .55, dmg: 3, hitR: .45, mslR: 2.2, kick: 16, dir: new THREE.Vector3(0, 1, 0), c: 0, st: null, ringT: 0, cut: 5 };
+try { const g = k => localStorage.getItem('jax.rkt.' + k); if (g('on') === '0') RKT.on = false; for (const k of ['full', 'vMin', 'vMax', 'dur', 'dmg', 'hitR']) { const v = +g(k); if (v > 0) RKT[k] = v; } } catch (e) {}
+function rktBusy(P) { return selecting || !model || P.kd || P.slideT > 0 || P.rollT > 0 || P.bd || P.wr || (typeof swinging === 'function' && swinging()) || weapon() === 'grenade'; }
+function rktTick(dt) { const P = player; if (!RKT.on) { RKT.c = 0; return; } const hold = !!input.rkHold;
+  if (RKT.c > 0) { /* CHARGING */ if (!P.grounded || P.kd) { RKT.c = 0; P.hrdT = 0; return; }
+    if (hold) { RKT.c += dt; const k = Math.min(1, RKT.c / RKT.full); P.hrdT = Math.max(P.hlRise + .01, P.hlDur - HLAND.inT - .02); /* her kneel, frozen in its hold */
+      if ((RKT.ringT -= dt) <= 0) { RKT.ringT = .16 - .08 * k; ringFx(P.pos.clone().setY(P.pos.y + .05), { kind: 'pulse', r: 1.6 - 1.1 * k, normal: new THREE.Vector3(0, 1, 0), tint: [1.2 + k, .6 + 1.2 * k, 2.4] }); }
+      if (Math.random() < .5 + k) { const a = rand(0, 6.283), r = rand(.3, .7); spark(P.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rand(0, .4), Math.sin(a) * r)), new THREE.Vector3(-Math.cos(a) * r * 2, rand(2, 4) + 4 * k, -Math.sin(a) * r * 2), rand(.25, .45), rand(.08, .14) + .06 * k, 8 + Math.floor(rand(0, 4)), [.8 + k, 1.4 + .8 * k, 2.4], { drag: 2 }); }
+      if ((RKT.sndT = (RKT.sndT || 0) - dt) <= 0) { RKT.sndT = .14; sfxSet('powerup', .12 + .2 * k, .6 + .9 * k, .65 + .9 * k); }
+      if (k >= 1 && !RKT.fullFx) { RKT.fullFx = true; ringFx(P.pos.clone().setY(P.pos.y + .1), { kind: 'shock', r: 1.4, normal: new THREE.Vector3(0, 1, 0), tint: [2.4, 2.2, 1] }); sfxSet('ui', .6, 1.6, 1.7); haptic(20); shake = Math.max(shake, .08); }
+      return; }
+    /* RELEASED */ const k = Math.min(1, RKT.c / RKT.full); RKT.c = 0; RKT.fullFx = false; P.hrdT = 0; if (k * RKT.full < RKT.min) return; rktLaunch(P, k); return; }
+  if (hold && P.grounded && !rktBusy(P) && !(P.hrdT > 0)) { /* START: her hard-landing kneel, no landing FX */ RKT.c = 1e-4; RKT.ringT = 0; const holdT = 9; P.hlHold = holdT; P.hlRise = .3; P.hlDur = HLAND.inT + holdT + P.hlRise; P.hrdT = P.hlDur; P.hlK = 1; P.frollT = 0; sfxSet('mhit', .25, .55, .6); }
+  if (RKT.st) rktRise(P, dt); }
+function rktLaunch(P, k) { const full = k >= RKT.fullAt, v = RKT.vMin + (RKT.vMax - RKT.vMin) * Math.pow(k, 1.3);
+  P.grounded = false; P.vel.x *= .2; P.vel.z *= .2; P.vel.addScaledVector(RKT.dir, v - P.vel.dot(RKT.dir)); P.jumps = Math.max(P.jumps || 0, 1); P.air = .01;
+  try { heroLand(P, .4 + .6 * k); } catch (e) {} /* the crack decal + hit-stop + camera dip of the high landing */
+  try { groundFx(P.pos, 'land', .8 + .7 * k, 2.4 + 2.2 * k); } catch (e) {}
+  ringFx(P.pos.clone().setY(P.pos.y + .08), { kind: 'shock', r: 1.6 + 2.2 * k, normal: new THREE.Vector3(0, 1, 0), tint: [2.2, 1.6, .8] });
+  const g = P.pos.clone().setY(P.pos.y + .1); for (let q = 0; q < 16 + 18 * k; q++) { const a = q / (16 + 18 * k) * 6.283, sp = rand(5, 9) * (1 + k * .6); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .5), Math.cos(a) * sp), rand(.3, .5), .3, 1 + k * .8, facH(0xfff0e0), facH(0x806a5a), true, .85, 2.4); }
+  shake = Math.max(shake, .2 + .35 * k); sfxThud(); sfxSet('land', .9, .55, .62); sfxSet('whoosh', .6, .7, .8); if (full) sfxSet('boom', .7, .8, .9); haptic(full ? 40 : 20);
+  RKT.st = { t: 0, k, full, kicks: 0 }; RKT.last = { k: +k.toFixed(2), v: +v.toFixed(1), full }; }
+function rktRise(P, dt) { const S = RKT.st; S.t += dt; if (P.grounded && S.t > .1 || S.t > 3) { RKT.st = null; return; } if (!S.full || S.t > RKT.dur) return;
+  const head = P.pos.clone().addScaledVector(RKT.dir, (typeof headY === 'function' ? 1.75 : 1.75) + Math.max(0, P.vel.y) * dt * 1.5);
+  /* the flame trail */ for (let q = 0; q < 3; q++) spark(P.pos.clone().add(new THREE.Vector3(rand(-.15, .15), rand(-.1, .2), rand(-.15, .15))), new THREE.Vector3(rand(-1, 1), -rand(6, 10), rand(-1, 1)), rand(.2, .35), rand(.14, .24), 8 + Math.floor(rand(0, 4)), [2.4, 1.3, .5], { drag: 2 });
+  /* CUT through what's above: blocks, enemies, props */ let hitE = false, cut = 0; for (let q = 0; q < RKT.cut; q++) { const a = q / RKT.cut * 6.283, r = q ? RKT.hitR : 0, p = head.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+    let w = null; try { w = bulletHit(p, RKT.dir.clone(), RKT.dmg); } catch (e) {} if (w) { if (/^block_/.test(w)) cut++; else if (w !== 'ground') hitE = true; } }
+  if (cut) { shake = Math.max(shake, .14); P.vel.y = Math.max(P.vel.y * .96, RKT.vMax * .6); } /* through the bricks, barely slowed */
+  if (hitE && S.kicks < 3) { S.kicks++; P.vel.y = Math.max(P.vel.y, RKT.kick); P.jumps = 0; ringFx(head.clone(), { kind: 'impact', r: 1, tint: [2.4, 1.8, .6] }); sfxSet('mhit', .7, .9, 1); shake = Math.max(shake, .25); try { if (typeof HST !== 'undefined') HST.t = Math.max(HST.t, .05); } catch (e) {} }
+  /* missiles knocked out of the sky */ try { if (typeof missiles !== 'undefined') for (let i = missiles.length - 1; i >= 0; i--) { const M = missiles[i]; if (M.m && M.m.position.distanceTo(head) < RKT.mslR + 1.2 || M.m && M.m.position.distanceTo(P.pos) < RKT.mslR) { mslBoom(M, i, 'rocket'); S.msl = (S.msl || 0) + 1; } } } catch (e) {} }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return;
+  { const b = document.createElement('button'), l = () => b.textContent = 'RISING ROCKET: ' + (RKT.on ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT.on = !RKT.on; try { localStorage.setItem('jax.rkt.on', RKT.on ? '1' : '0'); } catch (er) {} l(); }); row.insertBefore(b, row.firstChild); }
+  for (const [lab, key, lo, hi, st] of [['ROCKET CHARGE s', 'full', .3, 2, .05], ['ROCKET MIN SPEED', 'vMin', 2, 20, .5], ['ROCKET MAX SPEED', 'vMax', 10, 45, 1], ['ROCKET TIME s', 'dur', .2, 1.5, .05], ['ROCKET DAMAGE', 'dmg', 1, 10, 1], ['ROCKET HIT RADIUS', 'hitR', .2, 1.2, .05]]) {
+    const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
+    const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = st; r.value = RKT[key]; r.style.width = '90px'; const lt = () => t.textContent = lab + ' ' + RKT[key]; lt();
+    for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    r.addEventListener('input', () => { RKT[key] = +r.value; lt(); try { localStorage.setItem('jax.rkt.' + key, r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
+  if (window.JAX) window.JAX.RKT = RKT; }, 0);
