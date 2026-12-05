@@ -184,7 +184,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   const u = H.gen ? (H.t * .55) % 1 /* power pumping up to its conduit */ : H.st === 'idle' ? (near ? clamp(1 - H.cd / Math.max(.1, H.cdMax), 0, 1) : .15) : H.st === 'open' ? 1 : 0;
   H.ring.position.y = .85 + u * (HUB_TOP - 1.0); H.ring.scale.setScalar(1 + (u > .97 ? .08 * Math.sin(H.t * 20) : 0));
   H.emb.visible = H.st !== 'close'; H.emb.scale.setScalar(.25 + .75 * u); H.emb.rotation.y += dt * (1 + 5 * u); H.emb.position.y = 1.85 + (H.st === 'open' ? open * 1.3 : 0); }
-function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + caps */ if (selecting) return; chvLoop(dt); /* (8xx) the cube hive */
+function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + caps */ if (selecting) return; chvLoop(dt); /* (8xx) the cube hive */ secTick(dt); /* (9xx) the sector beacons (05o) */
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
