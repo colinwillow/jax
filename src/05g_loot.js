@@ -1410,7 +1410,7 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 //     knocked out of the sky (mslBoom). Partial = a smaller hop, no hits.
 //   DIRECTION LATER: RKT.dir (0,1,0) is the launch direction everything uses -- a directional charge sets it (his KORAJIN hold-UP) without touching the rest.
 // Perf: RISING ROCKET ON / OFF + CHARGE s, MIN / MAX SPEED, ROCKET TIME, DAMAGE, HIT RADIUS.
-const RKT = { on: true, wait: .18, full: 1, min: .12, fullAt: .92, vMin: 7, vMax: 27, dur: .55, dmg: 3, hitR: .45, mslR: 2.2, kick: 16, dir: new THREE.Vector3(0, 1, 0), c: 0, st: null, ringT: 0, cut: 5 };
+const RKT = { reach: 2.2, blockR: .15, spin: .75, armUp: .98, on: true, wait: .18, full: 1, min: .12, fullAt: .92, vMin: 7, vMax: 27, dur: .55, dmg: 3, hitR: .7, mslR: 2.2, kick: 16, dir: new THREE.Vector3(0, 1, 0), c: 0, st: null, ringT: 0, cut: 5 };
 try { const g = k => localStorage.getItem('jax.rkt.' + k); if (g('on') === '0') RKT.on = false; for (const k of ['full', 'vMin', 'vMax', 'dur', 'dmg', 'hitR']) { const v = +g(k); if (v > 0) RKT[k] = v; } } catch (e) {}
 function rktBusy(P) { return selecting || !model || P.kd || P.slideT > 0 || P.rollT > 0 || P.bd || P.wr || (typeof swinging === 'function' && swinging()) || weapon() === 'grenade'; }
 function rktTick(dt) { const P = player; if (!RKT.on) { RKT.c = 0; return; } const hold = !!input.rkHold;
@@ -1424,22 +1424,61 @@ function rktTick(dt) { const P = player; if (!RKT.on) { RKT.c = 0; return; } con
     /* RELEASED */ const k = Math.min(1, RKT.c / RKT.full); RKT.c = 0; RKT.fullFx = false; P.hrdT = 0; if (k * RKT.full < RKT.min) return; rktLaunch(P, k); return; }
   if (hold && P.grounded && !rktBusy(P) && !(P.hrdT > 0)) { /* START: her hard-landing kneel, no landing FX */ RKT.c = 1e-4; RKT.ringT = 0; const holdT = 9; P.hlHold = holdT; P.hlRise = .3; P.hlDur = HLAND.inT + holdT + P.hlRise; P.hrdT = P.hlDur; P.hlK = 1; P.frollT = 0; sfxSet('mhit', .25, .55, .6); }
   if (RKT.st) rktRise(P, dt); }
-function rktLaunch(P, k) { const full = k >= RKT.fullAt, v = RKT.vMin + (RKT.vMax - RKT.vMin) * Math.pow(k, 1.3);
+function rktLaunch(P, k) { RKT.hits = 0; RKT.blocks = 0; const full = k >= RKT.fullAt, v = RKT.vMin + (RKT.vMax - RKT.vMin) * Math.pow(k, 1.3);
   P.grounded = false; P.vel.x *= .2; P.vel.z *= .2; P.vel.addScaledVector(RKT.dir, v - P.vel.dot(RKT.dir)); P.jumps = Math.max(P.jumps || 0, 1); P.air = .01;
   try { heroLand(P, .4 + .6 * k); } catch (e) {} /* the crack decal + hit-stop + camera dip of the high landing */
   try { groundFx(P.pos, 'land', .8 + .7 * k, 2.4 + 2.2 * k); } catch (e) {}
   ringFx(P.pos.clone().setY(P.pos.y + .08), { kind: 'shock', r: 1.6 + 2.2 * k, normal: new THREE.Vector3(0, 1, 0), tint: [2.2, 1.6, .8] });
   const g = P.pos.clone().setY(P.pos.y + .1); for (let q = 0; q < 16 + 18 * k; q++) { const a = q / (16 + 18 * k) * 6.283, sp = rand(5, 9) * (1 + k * .6); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .5), Math.cos(a) * sp), rand(.3, .5), .3, 1 + k * .8, facH(0xfff0e0), facH(0x806a5a), true, .85, 2.4); }
   shake = Math.max(shake, .2 + .35 * k); sfxThud(); sfxSet('land', .9, .55, .62); sfxSet('whoosh', .6, .7, .8); if (full) sfxSet('boom', .7, .8, .9); haptic(full ? 40 : 20);
-  RKT.st = { t: 0, k, full, kicks: 0 }; RKT.last = { k: +k.toFixed(2), v: +v.toFixed(1), full }; }
-function rktRise(P, dt) { const S = RKT.st; S.t += dt; if (P.grounded && S.t > .1 || S.t > 3) { RKT.st = null; return; } if (!S.full || S.t > RKT.dur) return;
-  const head = P.pos.clone().addScaledVector(RKT.dir, (typeof headY === 'function' ? 1.75 : 1.75) + Math.max(0, P.vel.y) * dt * 1.5);
-  /* the flame trail */ for (let q = 0; q < 3; q++) spark(P.pos.clone().add(new THREE.Vector3(rand(-.15, .15), rand(-.1, .2), rand(-.15, .15))), new THREE.Vector3(rand(-1, 1), -rand(6, 10), rand(-1, 1)), rand(.2, .35), rand(.14, .24), 8 + Math.floor(rand(0, 4)), [2.4, 1.3, .5], { drag: 2 });
-  /* CUT through what's above: blocks, enemies, props */ let hitE = false, cut = 0; for (let q = 0; q < RKT.cut; q++) { const a = q / RKT.cut * 6.283, r = q ? RKT.hitR : 0, p = head.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
-    let w = null; try { w = bulletHit(p, RKT.dir.clone(), RKT.dmg); } catch (e) {} if (w) { if (/^block_/.test(w)) cut++; else if (w !== 'ground') hitE = true; } }
-  if (cut) { shake = Math.max(shake, .14); P.vel.y = Math.max(P.vel.y * .96, RKT.vMax * .6); } /* through the bricks, barely slowed */
-  if (hitE && S.kicks < 3) { S.kicks++; P.vel.y = Math.max(P.vel.y, RKT.kick); P.jumps = 0; ringFx(head.clone(), { kind: 'impact', r: 1, tint: [2.4, 1.8, .6] }); sfxSet('mhit', .7, .9, 1); shake = Math.max(shake, .25); try { if (typeof HST !== 'undefined') HST.t = Math.max(HST.t, .05); } catch (e) {} }
-  /* missiles knocked out of the sky */ try { if (typeof missiles !== 'undefined') for (let i = missiles.length - 1; i >= 0; i--) { const M = missiles[i]; if (M.m && M.m.position.distanceTo(head) < RKT.mslR + 1.2 || M.m && M.m.position.distanceTo(P.pos) < RKT.mslR) { mslBoom(M, i, 'rocket'); S.msl = (S.msl || 0) + 1; } } } catch (e) {} }
+  RKT.st = { t: 0, k, full, kicks: 0, lastY: P.pos.y }; RKT.last = { k: +k.toFixed(2), v: +v.toFixed(1), full }; }
+/* (978, his: "if I do it under an enemy, it doesn't launch up and kill the enemy ... it's not really working" + "an UPPERCUT like Captain Falcon's"):
+   970 only hit at k >= .92, only for .55 s, at 5 points round her head, through bulletHit (no sweep: at 27 m/s she skipped a target in one frame).
+   NOW every launch (partial too, damage by k) carries a HIT CAPSULE: her vertical axis, radius RKT.hitR, from LAST frame's hips to THIS frame's fist
+   (her raised fist, RKT.reach over her feet, + its travel this frame) -- swept, so nothing is tunnelled. It hits:
+     - every body in `golems` (that list also carries the wasps', robots' and mechs' bodies): each once per launch, RKT.dmg x (.35 + .65 k) through
+       hurtGolem (their own deathFx / shatter), and a JUGGLE POP -- launched UP with her (vel.y) where the body moves (smashLaunch's rule: not robots / kasas);
+     - kasa rocks (kasaHurt), the hive (hiveAt / hiveHurt), props (hurtProp), barrels (lit), the crane (craneHurt);
+     - BLOCKS: every cell inside the capsule (+ RKT.blockR) is smashed out (debris, collapse, markHit) -- she goes up THROUGH a brick ceiling;
+     - EMP missiles near her path are knocked out (mslBoom).
+   An enemy hit = she KICKS OFF it (vel.y back up to RKT.kick, jumps restored), the HIT sprite (09b smash hit3) + a shock ring + hit-stop.
+   The capsule stays live for the rise (RKT.dur x (.5 + .5 k) + .3 s, while she's still going up) */
+function rktRise(P, dt) { const S = RKT.st; S.t += dt; if ((P.grounded && S.t > .1) || S.t > 3) { RKT.st = null; return; }
+  S.on = S.t < RKT.dur * (.5 + .5 * S.k) + .3 && P.vel.y > -1; if (!S.on) return;
+  const up = RKT.dir, y0 = (S.lastY ?? P.pos.y) + .3, y1 = P.pos.y + RKT.reach + Math.max(0, P.vel.y) * dt; S.lastY = P.pos.y; const x = P.pos.x, z = P.pos.z, R = RKT.hitR, dmg = RKT.dmg * (.35 + .65 * S.k);
+  S.hit = S.hit || new Set(); let kick = null, nb = 0;
+  /* the uppercut's rising crescents + a flame under her */ if ((S.sprT = (S.sprT || 0) - dt) <= 0) { S.sprT = .07; try { smashSheet(smSwipe(), new THREE.Vector3(x, y1 - .2, z), { dir: up.clone(), mode: 'bill', size: 1.2 + .9 * S.k, flip: (S.flipN = (S.flipN || 0) + 1) % 2 === 0 }); } catch (e) {} }
+  for (let q = 0; q < 2 + 2 * S.k; q++) spark(P.pos.clone().add(new THREE.Vector3(rand(-.15, .15), rand(-.1, .2), rand(-.15, .15))), new THREE.Vector3(rand(-1, 1), -rand(6, 10), rand(-1, 1)), rand(.2, .35), rand(.12, .22), 8 + Math.floor(rand(0, 4)), cosC('melee', [2.4, 1.3, .5]), { drag: 2 });
+  /* BODIES */ for (const G of golems) { if (!G.alive || G.drop > 0 || S.hit.has(G)) continue; const gp = G.c || G.pos, gr = (G.r || .6), gh = (G.h || 1.8);
+    if (Math.hypot(gp.x - x, gp.z - z) > R + gr) continue; const gy0 = (G.c ? gp.y - gh * .5 : gp.y), gy1 = gy0 + gh; if (gy1 < y0 || gy0 > y1) continue;
+    S.hit.add(G); const at = new THREE.Vector3(x, clamp(gy0 + gh * .5, y0, y1), z); hurtGolem(G, dmg, up.clone().multiplyScalar(4 + 6 * S.k), at); try { enemyHitFx(G, dmg, up.clone(), at, !G.alive); } catch (e) {}
+    if (G.alive && G.vel && !G.robot && !G.kasa) G.vel.y = Math.max(G.vel.y || 0, Math.max(P.vel.y, 8) * .85); /* the juggle pop */
+    kick = at; RKT.hits = (RKT.hits || 0) + 1; }
+  for (const K of (typeof kasas !== 'undefined' ? kasas : [])) { if (!K.alive || S.hit.has(K)) continue; for (const Rk of K.rocks) { if (!Rk.alive) continue; const rp = Rk.m.getWorldPosition(new THREE.Vector3()); if (Math.hypot(rp.x - x, rp.z - z) < R + .45 && rp.y > y0 - .45 && rp.y < y1 + .45) { S.hit.add(K); kasaHurt(K, dmg, up.clone(), rp); kick = rp; RKT.hits = (RKT.hits || 0) + 1; break; } } }
+  for (let yy = y0; yy <= y1 + .01; yy += .35) { const p = new THREE.Vector3(x, Math.min(yy, y1), z);
+    try { const HV = hiveAt(p, R); if (HV && !S.hit.has(HV)) { S.hit.add(HV); hiveHurt(HV, 3, p.clone()); kick = p.clone(); } } catch (e) {}
+    try { const PR = propAt(p, R); if (PR && !S.hit.has(PR)) { S.hit.add(PR); hurtProp(PR, 3, up.clone(), p.clone()); } } catch (e) {}
+    try { const CC = craneAt(p, R); if (CC && !S.hit.has(CC)) { S.hit.add(CC); craneHurt(CC, CR.melee, p.clone()); kick = p.clone(); } } catch (e) {} }
+  for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - x, b.pos.z - z) < R + .5 && b.pos.y < y1 && b.pos.y + 1.2 > y0) b.fuse = .3;
+  /* BLOCKS: through the ceiling */ { const Rb = R + RKT.blockR, touched = new Set(); for (let i = Math.floor((x - Rb) / CELL); i <= Math.floor((x + Rb) / CELL); i++) for (let j = Math.max(0, Math.floor(y0 / CELL)); j <= Math.floor((y1 + .3) / CELL); j++) for (let k = Math.floor((z - Rb) / CELL); k <= Math.floor((z + Rb) / CELL); k++) {
+      const cl = cells.get(key(i, j, k)); if (!cl) continue; const cx = (i + .5) * CELL, cz = (k + .5) * CELL; if (Math.hypot(cx - x, cz - z) > Rb + CELL * .5) continue;
+      touched.add(cl.sid); for (let q = 0; q < 2; q++) spawnDebris(cx, (j + .5) * CELL, cz, rand(-3, 3), rand(4, 9), rand(-3, 3), cl.color, CELL * rand(.25, .5), rand(2, 4), 10, cl.fam); try { lootCell(cl, cx, (j + .5) * CELL, cz); } catch (e) {} removeCell(cl); nb++; }
+    if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); shake = Math.max(shake, .16); sfxSet('stone', .55, .9, 1.05); RKT.blocks = (RKT.blocks || 0) + nb; P.vel.y = Math.max(P.vel.y * .97, RKT.vMin); } }
+  try { if (typeof missiles !== 'undefined') for (let i = missiles.length - 1; i >= 0; i--) { const M = missiles[i], mp = M.m && M.m.position; if (mp && Math.hypot(mp.x - x, mp.z - z) < RKT.mslR && mp.y > y0 - 1 && mp.y < y1 + 1.5) { mslBoom(M, i, 'rocket'); RKT.msl = (RKT.msl || 0) + 1; } } } catch (e) {}
+  if (kick) { S.kicks = (S.kicks || 0) + 1; if (S.kicks <= 3) { P.vel.y = Math.max(P.vel.y, RKT.kick * (.6 + .4 * S.k)); P.jumps = 0; }
+    try { smashSheet(smHit(), kick.clone(), { size: 1.6 + .6 * S.k }); } catch (e) {} ringFx(kick.clone(), { kind: 'impact', r: .9, tint: cosC('melee', [2.4, 1.8, .6]) }); sfxSet('mhit', .75, .85, 1); shake = Math.max(shake, .25); try { HST.t = Math.max(HST.t, .05 + .04 * S.k); } catch (e) {} } }
+/* THE UPPERCUT POSE (every hero, after the mixer: 10_update calls it after the arm IK): while the capsule is live, the RIGHT fist drives straight up overhead
+   (two-bone IK: the hand over the shoulder at RKT.armUp of the arm's length, a touch forward), the LEFT arm tucks to the chest, and her body twists a spiral
+   (yaw RKT.spin turns over the rise). Eased in over .08 s and out as the rise ends */
+function rktPose(dt) { const P = player, S = RKT.st; RKT.pk = damp(RKT.pk || 0, S && S.on ? 1 : 0, S && S.on ? 30 : 8, dt); const k = RKT.pk; if (k < .01 || !model || !B.RightArm || !B.RightForeArm || !B.RightHand) return;
+  if (S && S.on) P.yaw += RKT.spin * 6.2832 * dt / Math.max(.2, RKT.dur);
+  model.updateMatrixWorld(true); const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), sh = B.RightArm.getWorldPosition(new THREE.Vector3()), el = B.RightForeArm.getWorldPosition(new THREE.Vector3()), ha = B.RightHand.getWorldPosition(new THREE.Vector3());
+  const L = sh.distanceTo(el) + el.distanceTo(ha), q0 = B.RightArm.quaternion.clone(), q1 = B.RightForeArm.quaternion.clone();
+  ik2(B.RightArm, B.RightForeArm, B.RightHand, sh.clone().add(new THREE.Vector3(fx * .12, L * RKT.armUp, fz * .12)), new THREE.Vector3(-fz, 0, fx).multiplyScalar(.5).add(new THREE.Vector3(-fx, 0, -fz)));
+  B.RightArm.quaternion.copy(q0.slerp(B.RightArm.quaternion, k)); B.RightForeArm.quaternion.copy(q1.slerp(B.RightForeArm.quaternion, k)); B.RightArm.updateMatrixWorld(true);
+  if (B.LeftArm && B.LeftForeArm && B.LeftHand) { const ls = B.LeftArm.getWorldPosition(new THREE.Vector3()), p0 = B.LeftArm.quaternion.clone(), p1 = B.LeftForeArm.quaternion.clone();
+    ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, ls.clone().add(new THREE.Vector3(fx * .22 - fz * -.12, -.16, fz * .22 + fx * -.12)), new THREE.Vector3(fz, -1, -fx));
+    B.LeftArm.quaternion.copy(p0.slerp(B.LeftArm.quaternion, k)); B.LeftForeArm.quaternion.copy(p1.slerp(B.LeftForeArm.quaternion, k)); B.LeftArm.updateMatrixWorld(true); } }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return;
   { const b = document.createElement('button'), l = () => b.textContent = 'RISING ROCKET: ' + (RKT.on ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT.on = !RKT.on; try { localStorage.setItem('jax.rkt.on', RKT.on ? '1' : '0'); } catch (er) {} l(); }); row.insertBefore(b, row.firstChild); }
   for (const [lab, key, lo, hi, st] of [['ROCKET CHARGE s', 'full', .3, 2, .05], ['ROCKET MIN SPEED', 'vMin', 2, 20, .5], ['ROCKET MAX SPEED', 'vMax', 10, 45, 1], ['ROCKET TIME s', 'dur', .2, 1.5, .05], ['ROCKET DAMAGE', 'dmg', 1, 10, 1], ['ROCKET HIT RADIUS', 'hitR', .2, 1.2, .05]]) {
@@ -1447,4 +1486,9 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = st; r.value = RKT[key]; r.style.width = '90px'; const lt = () => t.textContent = lab + ' ' + RKT[key]; lt();
     for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     r.addEventListener('input', () => { RKT[key] = +r.value; lt(); try { localStorage.setItem('jax.rkt.' + key, r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
-  if (window.JAX) window.JAX.RKT = RKT; }, 0);
+  if (window.JAX) { window.JAX.RKT = RKT; window.JAX.rktTest = { /* (978) the hit test rig: a body / a wasp right over her, a brick ceiling */
+    golem: (dy = 2.2) => { const P = player, G = addGolem(P.pos.x, P.pos.z, 0); if (G) { G.pos.y = P.pos.y + dy; if (G.vel) G.vel.set(0, 0, 0); } return G; },
+    wasp: (dy = 3) => { const P = player, W = spawnWasp(P.pos.x, P.pos.z); if (W && W.pos) { W.pos.set(P.pos.x, P.pos.y + dy, P.pos.z); if (W.G) W.G.pos && W.G.pos.copy(W.pos); } return W; },
+    ceiling: (h = 3, n = 2) => { const P = player, i0 = Math.floor(P.pos.x / CELL), k0 = Math.floor(P.pos.z / CELL), j = Math.floor((P.pos.y + h) / CELL), sid = 'rktTest' + Date.now(); ANCHSID.add(sid); let c = 0;
+      for (let i = i0 - n; i <= i0 + n; i++) for (let k = k0 - n; k <= k0 + n; k++) { addCell(i, j, k, 0x8a6a5a, sid); c++; } cellsDirty(); return { j, c }; },
+    cellsAbove: (h0 = 0, h1 = 6) => { const P = player, i0 = Math.floor(P.pos.x / CELL), k0 = Math.floor(P.pos.z / CELL); let c = 0; for (let j = Math.floor((P.pos.y + h0) / CELL); j <= Math.floor((P.pos.y + h1) / CELL); j++) for (let i = i0 - 2; i <= i0 + 2; i++) for (let k = k0 - 2; k <= k0 + 2; k++) if (cells.get(key(i, j, k))) c++; return c; } }; } }, 0);
