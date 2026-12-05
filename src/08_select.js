@@ -5,7 +5,7 @@ const selEl = document.getElementById('select'), selName = document.getElementBy
 let selIdx = 0;
 try { const MOVED = { cyan: 'cyanb', cyber2: 'cyanb', cyber3: 'cyanb', jax: 'cyanb', gillie: 'cyanb' }; /* heroes out of the roster -> THE CYANIDE */ let saved = localStorage.getItem('jax.char'); if (MOVED[saved]) { saved = MOVED[saved]; localStorage.setItem('jax.char', saved); } const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
 function selShow(i) {
-  selIdx = (i + CHARS.length) % CHARS.length; const def = CHARS[selIdx];
+  selIdx = (i + CHARS.length) % CHARS.length; const def = CHARS[selIdx]; setTimeout(heroPreload, 600); /* (860) the neighbours, so browsing stays snappy */
   if (RECS[def.id]) useChar(def.id);
   else { selName.textContent = def.name + '…'; loadChar(def).then(() => { if (CHARS[selIdx] === def) useChar(def.id); }); }
 }
@@ -19,6 +19,7 @@ function selGo() { // into the world (PLAY STORY, and every online path once it 
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
   playLoad(); /* (his: 'maybe we need a second loading screen') the PLAY LOADER covers the screen while every program play needs compiles (10) */ /* (frame-rate pass) the enemies / pickups that spawned behind the select screen compile now, in the step-in, not on their first frame in play (10 warmAll) */
+  setTimeout(heroFree, 4000); /* (860) heroes nobody is wearing let go once play is under way */
   cubeZoneEnter(); voxEnter(); /* (build 248) ?sb=voxel (02b) */ // (build 229) ?zone=cube: onto the cube planet instead, the gravity field turned CUBE (05e)
 }
 document.body.classList.add('selecting');
@@ -48,7 +49,7 @@ loadChar(CHARS[selIdx]).then(() => {
         if (!cw) { go(); return; } const t0 = performance.now();
         (function step(now) { const f = Math.floor((now - t0) / 1000 * FLIPS.fps); if (f >= 16) { setTimeout(go, 90); return; } frame(f); requestAnimationFrame(step); })(t0); };
       L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', fire); L.addEventListener('touchstart', fire, { passive: false }); window.__lstartFire = fire; }, 350); }
-  for (const c of CHARS) if (!RECS[c.id]) loadChar(c); // the rest load behind the screen
+  heroPreload(); /* (860) only the neighbours now (HERO PRELOAD), not the whole roster: every hero kept resident cost ~22 MB of GPU texture each (206 MB at 859) */
 }, err => { document.getElementById('lmsg').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
 // THE AIR FLIP starts IN THE AIR: Mixamo's "Running Forward Flip" spends .33 s on the ground winding up; measured (tools/flipscan.py)
@@ -1063,3 +1064,26 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
   el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const rec = RECS[charId]; if (!rec || !rec.def.skins) return;
     skinSet(charId, (rec.skin || 0) + +b.dataset.d); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} draw(); });
   (function loop() { requestAnimationFrame(loop); if (selecting) try { draw(); } catch (e) {} })(); }
+
+// ---------------------------------------------------------------- (860) HERO MEMORY (his crash on 858: "it blanked, went white, then the game reset" = iOS killed the tab;
+// the page never reloads itself). Every hero in the roster used to load at the title and stay resident: 9 heroes = ~206 MB of GPU texture (2048^2, ~22 MB each)
+// + their programs, only one of them on screen. Now: the title loads the shown hero + its two neighbours (HERO PRELOAD: NEIGHBOURS, or ALL = the old way); once
+// play starts, heroes nobody is wearing are FREED (textures + geometry disposed, the record dropped) -- kept: the current hero, its clip source, any an online
+// player or a bot wears. A freed hero reloads on demand (the title, a peer). Perf DEBUG: HERO PRELOAD, HEROES LOADED (a readout).
+const HEROMEM = { pre: (() => { try { return localStorage.getItem('jax.heropre') === 'all' ? 'all' : 'near'; } catch (e) { return 'near'; } })(), freed: 0 };
+function heroPreload() { if (!selecting) return; if (HEROMEM.pre === 'all') { for (const c of CHARS) if (!RECS[c.id]) loadChar(c); return; }
+  for (const d of [1, -1]) { const c = CHARS[(selIdx + d + CHARS.length) % CHARS.length]; if (c && !RECS[c.id]) loadChar(c).catch(() => {}); } }
+function heroKeep() { const k = new Set([charId]); const add = id => { let c = CHARS.find(x => x.id === id); while (c) { k.add(c.id); c = c.clipsFrom && CHARS.find(x => x.id === c.clipsFrom); } };
+  add(charId); try { for (const id in NET.peers) { const P = NET.peers[id]; if (P && P.c) add(P.c); } } catch (e) {} try { for (const b of BOT.list) if (b && b.rec && b.rec.def) add(b.rec.def.id); } catch (e) {} return k; }
+function heroFree() { if (selecting || HEROMEM.pre === 'all') return; const keep = heroKeep(); if (!Object.keys(RECS).some(id => !keep.has(id))) return; const live = new Set(), liveG = new Set();
+  /* anything the world still draws (a shared weapon mesh, a puppet clone) is never disposed */ scene.traverse(o => { if (o.geometry) liveG.add(o.geometry); for (const m of o.material ? [].concat(o.material) : []) for (const q in m) if (m[q] && m[q].isTexture) live.add(m[q]); });
+  for (const id of Object.keys(RECS)) { if (keep.has(id)) continue; const r = RECS[id];
+    r.scene.traverse(o => { if (o.geometry && !liveG.has(o.geometry)) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) { for (const q in m) if (m[q] && m[q].isTexture && !live.has(m[q])) m[q].dispose(); } });
+    if (r.mixer) r.mixer.stopAllAction(); delete RECS[id]; delete LOADP[id]; HEROMEM.freed++; } }
+setInterval(heroFree, 15000); /* a preload that landed after play started goes too */
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), lb = () => b.textContent = 'HERO PRELOAD: ' + (HEROMEM.pre === 'all' ? 'ALL (old, ~22 MB each)' : 'NEIGHBOURS'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HEROMEM.pre = HEROMEM.pre === 'all' ? 'near' : 'all'; try { localStorage.setItem('jax.heropre', HEROMEM.pre); } catch (er) {} if (selecting) heroPreload(); lb(); });
+  const t = document.createElement('div'); t.style.cssText = 'font:700 10px system-ui;color:#cff;padding:2px 0';
+  setInterval(() => { if (!document.getElementById('perf') || !t.isConnected) return; const m = renderer.info.memory; t.textContent = 'HEROES LOADED ' + Object.keys(RECS).length + '/' + CHARS.length + ' (freed ' + HEROMEM.freed + ') · GPU geo ' + m.geometries + ' tex ' + m.textures + (performance.memory ? ' · heap ' + Math.round(performance.memory.usedJSHeapSize / 1e6) + ' MB' : ''); }, 1000);
+  perfRow('DEBUG', b); perfRow('DEBUG', t); }, 0);
