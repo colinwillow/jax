@@ -37,6 +37,14 @@ Sometimes a little kicker jump at the end of a rail, sometimes loops.
 - Rails are their own tagged pieces (a `grind: 1` tag on a placed piece), so any level can drop one in.
 - Later: level regions that spawn themselves in, some with more jumps / rails (a skate / grind district).
 
+## INTEGRATION (Colin, Dec 5 2026): everything builds on everything
+Rails are not a one-off spot. They come from, and fit into, the block city that is already there. His words: "the grind rail would be able to work with the buildings that are already there... some sort of height map built from the blocks... they integrate... if we add it to the procedural generation it'll just fit right in, mixed with everything that's already there."
+- **Procedural, from the blocks.** A generator step (in 02_mega's chunk generation) emits rail paths from block geometry, or from a height map of the blocks, with the chunk's seed. Sources: roof edges, parapets, ledges, bridge / deck rails, cables between towers, crane jibs, stair handrails. The city sprouts rails on its own.
+- **Respect the surroundings.** No rail through a wall. Every end either lands on a real surface or launches into open air.
+- **Burst-through (planned).** Breakable cells in a rail's path get smashed while she grinds (the existing breakable cells + smash system). Rails break or fall when the blocks holding them are destroyed (each rail remembers its supporting cells).
+- **One data path.** The sandbox (`?sb=grind`) is where it gets built and tuned, but it uses the same generator / rail registry the city will use (rails = `{ grind: 1, pts, ... }` in `GRIND.rails`, fed by the generator). Turning rails on in the main game is a flag, not a port.
+- Status: build 955 (step 1) shipped before this steer. Its yard is hand-placed control points on posts, but already in the shared shape (`GRIND.rails`, `grRail(points)`). Next: the sandbox yard is rebuilt from real block structures, with its rails emitted by the block-edge generator.
+
 ## 6. Fun extras he floated (not in the first builds)
 - Roller skates (rollerblades) as a movement mode.
 - Moon boots: running bounces her high into the air.
@@ -47,7 +55,7 @@ Sometimes a little kicker jump at the end of a rail, sometimes loops.
 3. **Shooting while grinding** + the 3-D CONTROL tap.
 4. **Grind tricks** (swipe 180 / 360 / hand plant) + end flips.
 5. **Kickers + loops.**
-6. **Into the world**: rails placed in the city as tagged pieces.
+6. **Into the world**: the block-edge rail generator switched on in the city's procedural generation (see INTEGRATION), not hand-placed pieces.
 
 Every switch (snap radius, speed boost, 3-D control on / off, trick set) goes in the perf debug panel.
 
