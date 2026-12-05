@@ -359,7 +359,8 @@ function saberMount(rec) {
   sc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; for (const m of [].concat(o.material)) glowPatch(m, { kC: 3, vC: .5, kM: 1.6, vM: .55 }); } });
   rec.scene.updateMatrixWorld(true); const root = new THREE.Group(); root.add(sc);
   const sJ = new THREE.Vector3().setFromMatrixScale(J.matrixWorld), sH = new THREE.Vector3().setFromMatrixScale(bone.matrixWorld);
-  root.matrix.makeScale(sJ.x / sH.x, sJ.y / sH.y, sJ.z / sH.z).multiply(J.matrixWorld.clone().invert()); root.matrix.decompose(root.position, root.quaternion, root.scale); bone.add(root);
+  root.matrix.makeScale(sJ.x / sH.x, sJ.y / sH.y, sJ.z / sH.z).multiply(J.matrixWorld.clone().invert()); root.matrix.decompose(root.position, root.quaternion, root.scale);
+  { const D = wjOld2New(rec, 'Left', bone); if (D) { const wrap = new THREE.Group(); D.decompose(wrap.position, wrap.quaternion, wrap.scale); bone.add(wrap); wrap.add(root); } else bone.add(root); } /* (GUN MOUNT STANDARD) the saber as on the old joint */
   // the blade line, measured in the file joint's space: the farthest vertex = the tip, the nearest = the base
   const inv = J.matrixWorld.clone().invert(), tip = new THREE.Vector3(), base = new THREE.Vector3(); let far = -1, near = 1e9; const v = new THREE.Vector3();
   sc.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position;
@@ -823,7 +824,31 @@ const pistol = new THREE.Group(); // local: barrel along +Z, the grip down -Y, c
 const gunTex = new THREE.TextureLoader().load('./textures/weapons_01.webp?v=' + BUILD); gunTex.flipY = false; gunTex.colorSpace = THREE.SRGBColorSpace; gunTex.anisotropy = 4;
 const gunMat = new THREE.MeshStandardMaterial({ map: gunTex, roughness: .55, metalness: .25 });
 glowPatch(gunMat, { kC: 2.4, vC: .62, kM: 2.0, vM: .86 }); // the painted light strips / lenses glow
-function gunModel(name, ok) { gltfLoader.load('./models/guns/' + name + '.glb?v=' + BUILD, g => { g.scene.traverse(o => { if (o.isMesh) { o.material = gunMat; o.castShadow = true; } }); ok(g.scene); }); }
+// THE GUN SIDE OF THE STANDARD (docs/WEAPON_JOINTS.md; the hand side: 07 fistFrames): each gun's HANDLE LINE -- a root ON the handle (where the
+// middle of the fist goes) and a tip further along the handle toward its butt -- plus its barrel direction, in the gun file's own space (metres; his
+// files: barrel -X, except the auto rifle's +Z). Measured off each model's handle (front + back edge of the grip, the grippable middle). A gun file's own
+// joints win: nodes named grip / grip_tip (or weapon_root / weapon_tip) replace h0 / h1 at load. MOUNT: the handle root on the hand's weapon_root, the
+// handle line along root -> tip, rolled about it so the barrel (made perpendicular to the line) points down the joint's -X (out of the fist, along the knuckles).
+const GUNPTS = { pistol: { h0: [.057, -.032, .0005], d: [.33, -.94, 0], bar: [-1, 0, 0] }, rifle: { h0: [.029, -.025, -.006], d: [.47, -.88, 0], bar: [-.983, -.183, 0] },
+  rifle_auto: { h0: [.059, -.004, .222], d: [0, -.97, -.24], bar: [0, .2, .98] }, rpg: { h0: [-.005, .015, .0005], d: [.57, -.82, 0], bar: [-1, 0, 0] } };
+for (const k in GUNPTS) { const G = GUNPTS[k]; G.h0v = new THREE.Vector3(...G.h0); G.h1v = G.h0v.clone().addScaledVector(new THREE.Vector3(...G.d).normalize(), .06); G.barv = new THREE.Vector3(...G.bar).normalize(); G.src = 'code'; }
+function gunJoints(name, sc) { const G = GUNPTS[name]; if (!G) return; sc.updateMatrixWorld(true); const inv = sc.matrixWorld.clone().invert(), f = re => { let r = null; sc.traverse(o => { if (!r && re.test(o.name)) r = o; }); return r; };
+  const a = f(/^(grip|weapon_root)(_right)?$/i), b = f(/^(grip_tip|weapon_tip)(_2)?$/i); if (!a || !b) return;
+  G.h0v = a.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv); G.h1v = b.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv); G.src = 'file'; G.M = null; }
+// the gun's matrix in the joint's frame (inner: a per-axis scale inside the gun's holder, outer: the holder's own uniform scale -- the shotgun / mg cut-downs)
+function gunMountM(name, inner, outer = 1, out = new THREE.Matrix4()) { const G = GUNPTS[name], S = v => (inner ? v.clone().multiply(inner) : v.clone()).multiplyScalar(outer);
+  const h0 = S(G.h0v), a = S(G.h1v).sub(h0).normalize(), b = (inner ? G.barv.clone().multiply(inner) : G.barv.clone()).normalize(); b.addScaledVector(a, -b.dot(a)).normalize();
+  const X = b.negate(), Y = a.negate(), Z = new THREE.Vector3().crossVectors(X, Y); out.makeBasis(X, Y, Z).transpose(); out.setPosition(h0.applyMatrix4(out).negate());
+  if (outer !== 1) out.multiply(new THREE.Matrix4().makeScale(outer, outer, outer)); return out; }
+const gunMountP = () => GUNPTS.pistol.M || (GUNPTS.pistol.M = gunMountM('pistol'));
+const gunBarJ = name => { const G = GUNPTS[name]; return G.barJ || (G.barJ = G.barv.clone().applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(gunMountM(name)))); }; // the barrel in the joint's frame
+// a LONG gun's holder onto the standard (its muzzle point carried along); L.bar: the barrel in longGun's space
+function longStd(n, src, inner, outer = 1) { const L = LONG[n]; if (!L || !gmStd() || !GUNPTS[src]) return; const o = L.obj; o.updateMatrix(); const old = o.matrix.clone(), M = gunMountM(src, inner, outer);
+  L.muzzle.applyMatrix4(old.clone().invert()).applyMatrix4(M); M.decompose(o.position, o.quaternion, o.scale); o.updateMatrix();
+  L.bar = (inner ? GUNPTS[src].barv.clone().multiply(inner) : GUNPTS[src].barv.clone()).normalize().applyQuaternion(o.quaternion); }
+function gunModel(name, ok) { gltfLoader.load('./models/guns/' + name + '.glb?v=' + BUILD, g => { g.scene.traverse(o => { if (o.isMesh) { o.material = gunMat; o.castShadow = true; } }); g.scene.userData.gunFile = name; try { gunJoints(name, g.scene); } catch (e) {} ok(g.scene); }); }
+// the held gun's barrel (world): the long guns' measured barrel under the standard, else the joint's -X (every gun as authored on it)
+function wrBarrel(wr, out) { const w = weapon(); if (gmStd() && isLong() && LONG[w] && LONG[w].bar) { longGun.getWorldQuaternion(_wq); return out.copy(LONG[w].bar).applyQuaternion(_wq); } wr.getWorldQuaternion(_wq); return out.set(-1, 0, 0).applyQuaternion(_wq); }
 gunModel('pistol', sc => {
   for (const c of [...pistol.children]) if (c !== muzzleFlash) pistol.remove(c);
   pistol.add(sc); PISTOL.glb = true; PISTOL.fwd.set(-1, 0, 0); PISTOL.muzzle.set(-.245, .09, 0);
@@ -833,6 +858,7 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
   for (const c of [...launcher.children]) if (c !== gunLight) launcher.remove(c);
   const w = new THREE.Group(); w.add(sc); w.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2); w.position.copy(RPG.gripR); launcher.add(w);
   HANDK.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2); // in his hand it sits exactly as he placed it on the joint
+  w.updateMatrix(); HANDK.std = gunMountM('rpg').multiply(w.matrix.clone().invert()); /* (STANDARD) the launcher's frame in the joint's: its handle line on the fist axis */
 });
 // THE MUZZLE POINTS WHERE THE SHOTS GO (his, build 51: running, she aimed 45 deg left while the shots went straight): after the pose, measure
 // the held gun's barrel (his guns: weapon_root_right's -X) and turn the chest (spine2) back by the heading error, smoothed. Pistol in hand,
@@ -842,7 +868,7 @@ function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi') /* (build 824) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; P.downBend = 0; return; }
-  model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); } /* the gun's barrel (the standard grip's, for pistols) */
+  model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a); /* the gun's barrel (the standard grip's, for pistols) */
   const h = Math.atan2(_a.x, _a.z), hl = Math.hypot(_a.x, _a.z), err = hl < .3 || Math.cos(h - P.yaw) < 0 ? 0 : Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw)) * Math.min(1, (hl - .3) / .3); /* (862) a barrel tipped back over her head has a BACKWARD heading: never twist her round to it */ /* (build 520) a barrel near vertical (aiming steeply up / down) has no heading: no twist, rather than a +-180 flip */
   P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); if (!isFinite(P.aimFix)) P.aimFix = 0;
   _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
@@ -863,7 +889,7 @@ function aimDown(wr, dt) {
     b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
   // (build 742) the last of it at the WRIST: the bend leaves the barrel 13-17 deg off the shot (its heading); the hand turns it onto straight down (the bullet's own
   // line, 10 fire), weighted by downK -- so the gun and its muzzle flash point where the shot goes, on every hero (not the launcher: it is placed down by 10)
-  if (!isTube() && B.RightHand) { model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(-1, 0, 0).applyQuaternion(_wq); }
+  if (!isTube() && B.RightHand) { model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a);
     _dq.setFromUnitVectors(_a.normalize(), _cc.set(0, -1, 0)); _dq.slerp(_dI.identity(), 1 - P.downK); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
     B.RightHand.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
 }
@@ -887,6 +913,7 @@ for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
   LONG[n] = { obj: w, muzzle: new THREE.Vector3(bx.min.x, THREE.MathUtils.lerp(bx.min.y, bx.max.y, .55), (bx.min.z + bx.max.z) / 2) };
   if (n === 'rifle') try { sgModel(sc); } catch (e) { console.warn('shotgun model', e); } /* (shotgun) the rifle, cut down + recoloured (05g) */
   if (n === 'rifle_auto') try { mgModel(sc); } catch (e) { console.warn('mg model', e); } /* (mg) the big gun: the auto rifle's model, bigger, its own materials (05g) */
+  longStd(n, n); if (n === 'rifle') longStd('shotgun', 'rifle', LONG.shotgun && LONG.shotgun.inner.scale); if (n === 'rifle_auto') longStd('mg', 'rifle_auto', null, 1.3); /* (GUN MOUNT STANDARD) */
 });
 // THE GUN LIGHT (his, build 70: "spotlights on the guns that shine forward, like police lights"): one spot light made at boot (never added
 // later -- a new light recompiles every shader), carried on whichever gun is out, plus a faint additive BEAM cone so the light reads in
@@ -955,7 +982,7 @@ function gunLights(dt) {
   if (model && wr && !selecting) {
     if ((w === 'rpg' || w === 'homing') && launcher.visible) { launcher.updateMatrixWorld(true); _gp.set(0, .05, .55).applyMatrix4(launcher.matrixWorld); _gd.set(0, 0, 1).transformDirection(launcher.matrixWorld); on = true; }
     else if (w === 'pistol' && pisHome === wr && pistol.visible) { pistol.updateMatrixWorld(true); _gp.copy(PISTOL.muzzle).applyMatrix4(pistol.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
-    else if (isLong() && longGun.visible && LONG[w]) { longGun.updateMatrixWorld(true); _gp.copy(LONG[w].muzzle).applyMatrix4(longGun.matrixWorld); wr.getWorldQuaternion(_wq); _gd.set(-1, 0, 0).applyQuaternion(_wq); on = true; }
+    else if (isLong() && longGun.visible && LONG[w]) { longGun.updateMatrixWorld(true); _gp.copy(LONG[w].muzzle).applyMatrix4(longGun.matrixWorld); wrBarrel(wr, _gd); on = true; }
   }
   beam.visible = false; // (build 74: the light moved to her headlamps)
   const las = false; // (build 80, his: "remove the laser... I don't really like it") -- kept for a gun that might want it
@@ -1289,12 +1316,27 @@ function gripBind(side) { const b = gripBones(side), rec = RECS[charId]; if (!b 
 function gripFrame(side) { const b = gripBones(side), L = gripBind(side); if (!b || !L) return null; b.hand.updateWorldMatrix(true, false); b.hand.getWorldQuaternion(_wq);
   const x = L.x.clone().applyQuaternion(_wq), up = L.up.clone().applyQuaternion(_wq), n = L.n.clone().applyQuaternion(_wq), z = new THREE.Vector3().crossVectors(x.clone().negate(), up).normalize();
   return { x, up, z, n, palm: b.hand.localToWorld(L.palm.clone()) }; }
-function gripBarrel(side, out) { const F = gripFrame(side); if (!F) return null; const t = gripTune(); return out.copy(F.x).applyAxisAngle(F.z, t.rot); }
-function gripWorld(side, outM) { const F = gripFrame(side), g = gripLocal(); if (!F || !g) return null; const t = gripTune(), sW = handBone() ? handBone().getWorldScale(_gH).x : 1;
+const gripJoint = side => { const rec = RECS[charId]; return rec ? (side === 'Right' ? rec.wR : rec.wL) : null; };
+const _gjP = new THREE.Vector3(), _gjQ = new THREE.Quaternion(), _gjS = new THREE.Vector3(), _gjO = new THREE.Vector3(1, 1, 1);
+function gripBarrel(side, out) { if (gmStd()) { const j = gripJoint(side); if (!j) return null; j.updateWorldMatrix(true, false); j.getWorldQuaternion(_gjQ); return out.copy(gunBarJ('pistol')).applyQuaternion(_gjQ); } /* (STANDARD) the pistol's barrel as mounted */
+  const F = gripFrame(side); if (!F) return null; const t = gripTune(); return out.copy(F.x).applyAxisAngle(F.z, t.rot); }
+function gripWorld(side, outM) { if (gmStd()) { const j = gripJoint(side); if (!j) return null; j.updateWorldMatrix(true, false); j.matrixWorld.decompose(_gjP, _gjQ, _gjS); return outM.compose(_gjP, _gjQ, _gjO).multiply(gunMountP()); } /* (GUN MOUNT STANDARD) the pistol's handle line on the fist axis */
+  const F = gripFrame(side), g = gripLocal(); if (!F || !g) return null; const t = gripTune(), sW = handBone() ? handBone().getWorldScale(_gH).x : 1;
   _gMat.makeBasis(F.x.clone().negate(), F.up, F.z); const q = new THREE.Quaternion().setFromRotationMatrix(_gMat).multiply(new THREE.Quaternion().setFromAxisAngle(_flA.z, t.rot));
   const pos = F.palm.clone().addScaledVector(F.n, GUNGRIP.pistol.hw * sW).addScaledVector(F.x, t.x).addScaledVector(F.up, t.y).addScaledVector(F.n, t.z).sub(g.clone().multiplyScalar(sW).applyQuaternion(q)); /* the handle's centre: half its thickness off the palm */
   return outM.compose(pos, q, new THREE.Vector3(sW, sW, sW)); }
 const _gW = new THREE.Matrix4(), _gL = new THREE.Matrix4();
+// (debug, JAX.gunMountStat) per held gun: its handle root's distance off the hand's fist axis (cm), how far along it (cm), the roll error (deg: the barrel
+// made perpendicular to the axis vs the knuckles' forward) and the handle line's tilt off the axis (deg) -- the standard's measurement, either mode
+function gunMountStat() { const rec = RECS[charId]; if (!rec || !rec.wStd) return null; const out = {}; model.updateMatrixWorld(true);
+  const objs = [['pistol', pistol, 'Right'], ['dual_L', pistolL, 'Left'], ['long', longGun, 'Right'], ['rpg', launcher, 'Right']]; if (selecting && typeof TGA !== 'undefined' && TGA.gun) objs.push(['title', TGA.gun, TGA.side]);
+  for (const [k, o, side] of objs) { if (!o.visible) continue; let g = null; o.traverse(c => { if (g || !c.userData.gunFile || !GUNPTS[c.userData.gunFile]) return; for (let v = c; v && v !== o; v = v.parent) if (!v.visible) return; g = c; }); if (!g) continue;
+    const S = rec.wStd[side]; if (!S) continue; g.updateWorldMatrix(true, false); S.hand.updateWorldMatrix(true, false); const G = GUNPTS[g.userData.gunFile];
+    const h0 = G.h0v.clone().applyMatrix4(g.matrixWorld), h1 = G.h1v.clone().applyMatrix4(g.matrixWorld), bar = G.barv.clone().transformDirection(g.matrixWorld);
+    const root = S.pos.clone().applyMatrix4(S.hand.matrixWorld), jq = S.hand.getWorldQuaternion(new THREE.Quaternion()).multiply(S.q), A = new THREE.Vector3(0, -1, 0).applyQuaternion(jq), F = new THREE.Vector3(-1, 0, 0).applyQuaternion(jq);
+    const d = h0.clone().sub(root), al = d.dot(A), off = d.addScaledVector(A, -al).length(), ha = h1.sub(h0).normalize(), bp = bar.clone().addScaledVector(A, -bar.dot(A)).normalize();
+    out[k] = { gun: g.userData.gunFile, off: +(off * 100).toFixed(2), along: +(al * 100).toFixed(2), roll: +(Math.acos(clamp(bp.dot(F), -1, 1)) * 57.3).toFixed(1), tilt: +(Math.acos(clamp(Math.abs(ha.dot(A)), -1, 1)) * 57.3).toFixed(1) }; }
+  out.mode = GUNMOUNT.mode; return out; }
 const gripDual = () => GRIP.on && weapon() === 'dual';
 const gripPis = () => GRIP.on && isPis(); /* the single pistol too */
 // THE FIST -> FINGER GRIP (his, 864: "turn it on" -- every hero's fingers close round a held gun / saber handle, in game AND on the title gun). Per hand: the
@@ -2136,7 +2178,7 @@ function poseProbe() { const rc = RECS[charId]; if (!rc || !rc.neckB || !rc.head
    vertical plane, atan2(y, along her heading): continuous through vertical (> 90 deg = tipping back), so the walk-out converges */
 const gunElv = v => { const P = player, f = v.x * Math.sin(P.yaw) + v.z * Math.cos(P.yaw); return Math.atan2(v.y, f); };
 function gunEls() { const out = [], v = new THREE.Vector3(), q = new THREE.Quaternion(); model.updateMatrixWorld(true); const el = o => { o.getWorldQuaternion(q); return gunElv(v.applyQuaternion(q).normalize()); };
-  if (isTube()) { v.set(0, 0, 1); out.push(el(launcher)); } else if (isLong()) { v.set(-1, 0, 0); out.push(el(longGun)); } else if (isPis()) { for (const sd of weapon() === 'dual' ? ['Right', 'Left'] : ['Right']) if (gripBarrel(sd, v)) out.push(gunElv(v.normalize())); }
+  if (isTube()) { v.set(0, 0, 1); out.push(el(launcher)); } else if (isLong()) { const L = LONG[weapon()]; if (gmStd() && L && L.bar) v.copy(L.bar); else v.set(-1, 0, 0); out.push(el(longGun)); } else if (isPis()) { for (const sd of weapon() === 'dual' ? ['Right', 'Left'] : ['Right']) if (gripBarrel(sd, v)) out.push(gunElv(v.normalize())); }
   return out; }
 function headYawOff(rc, yaw) { if (!rc) return 0; if (!rc.headB) rc.scene.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) rc.neckB = o; if (o.isBone && /Head$/.test(o.name)) rc.headB = o; }); const f = headFwd(rc); if (!f || !rc.headB) return 0; rc.headB.getWorldQuaternion(_wq); const F = _stA.copy(f).applyQuaternion(_wq); /* her head's flat heading vs hers */
   let d = Math.atan2(F.x, F.z) - yaw; return Math.atan2(Math.sin(d), Math.cos(d)); }

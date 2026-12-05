@@ -438,9 +438,10 @@ function update(dt) {
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
-      wr.getWorldQuaternion(_wq); _wq.multiply(HANDK.q);
+      if (gmStd() && HANDK.std) { wr.updateWorldMatrix(true, false); wr.matrixWorld.decompose(_a, _wq, _b); _hkM.compose(_a, _wq, _hkO).multiply(HANDK.std).decompose(_a, _wq, _b); gravToRoot(_a, _wq); } /* (GUN MOUNT STANDARD) its handle line on the fist axis */
+      else { wr.getWorldQuaternion(_wq); _wq.multiply(HANDK.q);
       const gp = RPG.gripR.clone().applyQuaternion(_wq);
-      wr.getWorldPosition(_a).sub(gp); gravToRoot(_a, _wq);
+      wr.getWorldPosition(_a).sub(gp); gravToRoot(_a, _wq); }
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
     { launcher.getWorldQuaternion(_wq); P.tubeEl = gunElv(_a.set(0, 0, 1).applyQuaternion(_wq)); } /* (862) signed in her plane: no fold past vertical (09 gunElv) */ /* (build 509) the barrel as placed: tubeArmAim's feedback next frame */
@@ -1123,12 +1124,13 @@ function sbOpen() { const box = document.getElementById('sandboxes'), list = doc
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
+const _hkM = new THREE.Matrix4(), _hkO = new THREE.Vector3(1, 1, 1);
 const DBG = window.JAX = { aimDbg, ribStat, AIMUP, FLASH, muzzleFlash, muzzleFlashL, pistolL, STICK, grenades, throwGrenade, solidAt, AIMLIM, poseProbe, weapon, headYaw: () => headYawOff(RECS[charId], player.yaw), mtnInfo: () => mtnL.flatMap((g, li) => g.children.map(m => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return [li, +m.position.length().toFixed(0), +(b.max.x - b.min.x).toFixed(0), +(b.max.z - b.min.z).toFixed(0), +(b.max.y).toFixed(0)]; })), ARMS, dualAngles: () => dualAngles(), STAB, PROPS, GRIP, gripTune, gripFrame, GUNGRIP, bullets, pistolL, DUAL, FLOUR, gunTwirl, pistol, HOMING, rockets, dbgDual: () => ({ w: weapon(), wpn, swapT: player.swapT, swapTo: player.swapTo, W: WEAPONS.join() }), dbgPis: () => ({ vis: pistol.visible, home: pisHome && pisHome.name, hb: handBone() && handBone().name, L: pistolL.visible, kids: pistolL.children.length, isPis: isPis(), holdUp: player.holdUp, aim: player.aimNow }), HOL, ADS, quickNade, setCamYaw: v => { camYaw = v; }, camYawGet: () => camYaw, SABERM, STATIC, cellAt: (x, y, z) => cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))), hwKind, skyPads: () => skyPads, CHS: () => [...chunks.values()].map(c => [c.cx, c.cz, c.streets]), chunks, robotBits, get nadeTarget() { return nadeTarget; }, POWER, MECH2, hurtGolem, dropGreen, GREENS, SPARKS, wasps, WASP, waspHurt, dropCore, CAMAUTO, kasas, kbolts, KASA, spawnKasa, kasaHurt, robotFall, get CORES() { return CORES; }, JET, JETPK, ROBOANIM, STEPS, RECS, grenades, robotHurt, robots, MEL, golems, TPS, scene, renderer, player, camera, input, keys, pads, mouse, get model() { return model; }, get selecting() { return selecting; },
   swapTo: i => swapTo(i), get weapon() { return weapon(); }, pistol, FAM, cells, nade(k, x, z) { const g = groundUnder(x, z, 40); throwGrenade(new THREE.Vector3(x, g + .3, z), new THREE.Vector3(0, 0, 0), k); grenades.at(-1).fuse = .05; }, get act() { return act; }, get W() { return W; },
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
 Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFlyer(x, z) { const P = player, a = P.yaw; return spawnFlyer(x ?? P.pos.x + Math.sin(a) * 6, z ?? P.pos.z + Math.cos(a) * 6); } }); // (build 206) debug: a flyer 6 m ahead of her
-Object.assign(window.JAX, { armAuto, ARMAUTO, armSpread, setWeapon, WEAPONS, TGA, GRIP, DREADY, renderer, scene, stage }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
+Object.assign(window.JAX, { gunMountStat, GUNMOUNT, GUNPTS, armAuto, ARMAUTO, armSpread, setWeapon, WEAPONS, TGA, GRIP, DREADY, renderer, scene, stage }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
 Object.assign(window.JAX, { dance: () => ({ rec: RECS[charId], skClone, TQ, W, act, JIG, JIGS, jigCue, player, DANCE, DANCEB, hiveToast, jigThreat, danceArms, TW: typeof TW !== 'undefined' ? TW : null, TGA: typeof TGA !== 'undefined' ? TGA : null, TBOT: typeof TBOT !== 'undefined' ? TBOT : null, menuShot, camera, gripFrame, PISTOL, renderer, PERF }) }); // (769, debug) the dance / jigs
 // WHAT IS THIS? (build 273, his: "we still never fixed those little black lines in the background -- I'm pretty sure they're coming from an object
 // back there"): a perf-panel button arms ONE tap; that tap (eaten, it doesn't shoot or turn) raycasts a small fan of rays round the pixel through

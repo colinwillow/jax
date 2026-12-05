@@ -383,6 +383,43 @@ function weaponJoints(srcScene, tgtScene, cache) {
       for (const c of s.children) if (c.isBone || /weapon/.test(c.name)) cp(c, b); return b; };
     cp(sw, th); }
 }
+// THE WEAPON ATTACH STANDARD (his: "standardize this so every gun and every character just drops in perfectly, no tweaking"; docs/WEAPON_JOINTS.md).
+// HAND side, every hero, both hands, the same way: weapon_root_<side> sits on the axis of a cylinder held in the closed fist, through the middle of the
+// fist; weapon_tip further along that axis. Computed from the hand + finger bones in the BIND pose (the skeleton's bind matrices): x = wrist -> middle
+// knuckle (L its length), the palm normal n from x and the knuckle line (index -> pinky, either hand), the AXIS A from the index knuckle toward the pinky
+// side of the palm heel (the pinky knuckle moved GUNMOUNT.heel * L back toward the wrist: a power grip runs diagonally), flattened into the palm plane;
+// the root at the wrist + GUNMOUNT.along * L along x + GUNMOUNT.out * L off the palm. Joint frame: -Y = A (root -> tip), -X = the barrel's way = x made
+// perpendicular to A (the roll rule), Z = X x Y; world scale 1. A gun's own two points (its handle root + tip, 09 GUNPTS) go onto that line (09 gunMountM).
+// GUN MOUNT STANDARD (default) re-seats the joints on every hero (their own Auto-Rig Pro / file joints included; clips' weapon-joint tracks dropped);
+// OLD keeps the per-hero joints as before. rec.wStd: the computed frames (both modes, for the measurement); rec.wOld: the joints as they were.
+const GUNMOUNT = { mode: (() => { try { return localStorage.getItem('jax.gunmount') === 'OLD' ? 'OLD' : 'STANDARD'; } catch (e) { return 'STANDARD'; } })(), along: .5, out: .5, heel: .3, tip: .08 };
+const gmStd = () => GUNMOUNT.mode === 'STANDARD';
+function fistFrames(sc) { sc.updateMatrixWorld(true); const out = {};
+  for (const side of ['Right', 'Left']) {
+    const f = n => { const re = new RegExp('mixamorig_?' + side + n + '$'); let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
+    const H = f('Hand'), I = f('HandIndex1'), M = f('HandMiddle1') || I, P = f('HandPinky1') || f('HandRing1'); if (!H || !I || !P) continue;
+    let sk = null; sc.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton.bones.includes(H)) sk = o.skeleton; });
+    const BW = b => { const i = sk ? sk.bones.indexOf(b) : -1; return i < 0 ? b.matrixWorld.clone() : sk.boneInverses[i].clone().invert(); };
+    const hm = BW(H), p = b => new THREE.Vector3().setFromMatrixPosition(BW(b)), h = p(H), i1 = p(I), m1 = p(M), k1 = p(P);
+    const L = m1.distanceTo(h), x = m1.clone().sub(h).normalize(), n = new THREE.Vector3().crossVectors(x, k1.clone().sub(i1)); if (side === 'Left') n.negate(); n.addScaledVector(x, -n.dot(x)).normalize();
+    const A = k1.clone().addScaledVector(x, -GUNMOUNT.heel * L).sub(i1); A.addScaledVector(n, -A.dot(n)).normalize();
+    const F = x.clone().addScaledVector(A, -x.dot(A)).normalize(), root = h.clone().addScaledVector(x, GUNMOUNT.along * L).addScaledVector(n, GUNMOUNT.out * L);
+    const X = F.clone().negate(), Y = A.clone().negate(), Z = new THREE.Vector3().crossVectors(X, Y), qW = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+    const tp = new THREE.Vector3(), hq = new THREE.Quaternion(), hs = new THREE.Vector3(); hm.decompose(tp, hq, hs);
+    out[side] = { hand: H, pos: root.applyMatrix4(hm.clone().invert()), q: hq.invert().multiply(qW), L: +L.toFixed(4), diag: +(Math.acos(Math.min(1, Math.abs(A.dot(new THREE.Vector3().crossVectors(n, x).normalize())))) * 57.3).toFixed(1) }; }
+  return out; }
+function wjStd(rec) { const sc = rec.scene, FF = fistFrames(sc); rec.wStd = FF; rec.wOld = {};
+  for (const [side, nm] of [['Right', 'weapon_root_right'], ['Left', 'weapon_root_left']]) { const S = FF[side]; if (!S) continue;
+    let b = S.hand.children.find(c => c.name.endsWith(nm)); if (b) rec.wOld[side] = new THREE.Matrix4().compose(b.position, b.quaternion, b.scale);
+    if (!gmStd()) continue;
+    if (!b) { b = new THREE.Bone(); b.name = nm; S.hand.add(b); }
+    b.position.copy(S.pos); b.quaternion.copy(S.q); b.scale.setScalar(1 / S.hand.getWorldScale(new THREE.Vector3()).x);
+    const tips = b.children.filter(c => /weapon_tip/.test(c.name)); if (!tips.length) { const t = new THREE.Bone(); t.name = side === 'Right' ? 'weapon_tip_2' : 'weapon_tip'; b.add(t); tips.push(t); }
+    for (const t of tips) { t.position.set(0, -GUNMOUNT.tip, 0); t.quaternion.identity(); t.scale.setScalar(1); } }
+  sc.updateMatrixWorld(true); }
+// the melee mounts (pickaxe / katana on the right joint, the saber on the left) were authored on the OLD joints: under a re-seated joint they ride this
+// correction (old joint frame -> new), so a sword sits exactly as before
+function wjOld2New(rec, side, bone) { const o = rec.wOld && rec.wOld[side]; if (!gmStd() || !o || !bone) return null; return new THREE.Matrix4().compose(bone.position, bone.quaternion, bone.scale).invert().multiply(o); }
 // (build 662) ROACH's back TUBES, RIGID: every vertex of the primitive drawn with material `matName` is re-bound to Spine2 alone (weight 1) and takes the
 // body's own material (one Tripo texture -- the white was only his marker). TUBES.mode: RIGID | HIDDEN (perf panel ROACH TUBES); LIVE (a chain pinned at both
 // ends) is the next pass
@@ -917,6 +954,7 @@ function loadChar1(def, srcRec) {
     gltf.orphans = skinOrphans(gltf.scene); // (894) verts on a bone no clip drives (PEACHES' collar on neutral_bone) re-skinned onto the body
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
     rec.armAuto = gltf.armAuto || null;
+    wjStd(rec); if (gmStd()) for (const c of gltf.animations || []) c.tracks = c.tracks.filter(t => !/weapon_(root|tip)/.test(t.name)); /* (GUN MOUNT STANDARD) the joints on the fist axis, every hero; no clip moves them */
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
     if (CHARS.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
     rec.scene.traverse(o => {
@@ -938,18 +976,19 @@ function loadChar1(def, srcRec) {
     // (build 150, his: "she's shooting herself in the head, her upper body is turned round") the SUIT's weapon bone came out of the ARP rig ROLLED
     // 180 deg about its length vs CYBER's (measured: -X up instead of down) -- the gun sat flipped at her head and aimChest twisted the chest to
     // 'fix' it. Every frame, after the clips, the bone is turned back by `wRoll`.
-    if (rec.wR && def.wRoll) rec.wRoll = { q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), def.wRoll), pre: rec.wR.quaternion.clone() };
-    if (rec.wR && def.id === 'jax') rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(.0081, .0527, .0009) };
+    if (rec.wR && def.wRoll && !gmStd()) rec.wRoll = { q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), def.wRoll), pre: rec.wR.quaternion.clone() };
+    if (rec.wR && def.id === 'jax' && !gmStd()) rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(.0081, .0527, .0009) };
     // (his: "The pistols are not sitting in her hand correctly. They're going THROUGH her wrists ... I lined them up perfectly"): the pack step
     // (tools/mixamo/pack.sh step 4, weaponframe --write) MOVED his weapon_root_right onto the ORIGINAL CYANIDE's hold -- 14.6 deg turned and ~6 cm
     // nearer the wrist than he set it. HIS joint, from his cybergirl_outfit_03.glb (local to RightHand, scaled by her applied scale .017655), held
     // every frame like JAX's: the guns sit exactly where he placed them. (The left gun mirrors the right, so it follows.)
-    if (rec.wR && def.id === 'cyber3') rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(-.00915, .10477, .06006) };
+    if (rec.wR && def.id === 'cyber3' && !gmStd()) rec.wFix = { q: new THREE.Quaternion(0, 0, -.7071068, .7071068), p: new THREE.Vector3(-.00915, .10477, .06006) };
     // the pickaxe mount, measured in the bind (T) pose before any clip touches it: the handle runs FORWARD through the fist
     if (rec.wR) { // a rig with WEAPON BONES: the pickaxe sits on weapon_root_right as authored (handle along the bone, out of the fist)
       rec.scene.updateMatrixWorld(true);
       const ws = rec.wR.getWorldScale(new THREE.Vector3());
       rec.pick = { bone: rec.wR, q: new THREE.Quaternion(), s: new THREE.Vector3(1 / ws.x, 1 / ws.y, 1 / ws.z), p: new THREE.Vector3() };
+      { const D = wjOld2New(rec, 'Right', rec.wR); if (D) D.multiply(new THREE.Matrix4().makeScale(rec.pick.s.x, rec.pick.s.y, rec.pick.s.z)).decompose(rec.pick.p, rec.pick.q, rec.pick.s); } /* (STANDARD) as on the old joint */
     } else if (rec.B.RightHand) {
       rec.scene.updateMatrixWorld(true);
       const hq = rec.B.RightHand.getWorldQuaternion(new THREE.Quaternion());
@@ -1040,7 +1079,7 @@ function loadChar1(def, srcRec) {
       if (srcRec) pg.animations = retargetClips(srcRec.srcScene, pg.animations, rec.scene, gltf.rtCache);
       for (const c of own) if (c) { pg.animations = pg.animations.filter(a => a.name !== c.name).concat(seamBlend(c, BLEND.seamIdle)); (rec.loopPose = rec.loopPose || {})[c.name] = true; } // (build 639, his: 'when you press fire he SHRINKS, really flat'): her stance poses carry HER bones' translations -- on his cm-unit bones every bone collapsed to ~1/50; retargeted like the clips (rotations only)
       for (const c of pg.animations) {
-        c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name) && !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.')))); /* (build 628) only bones this rig has (ROBOTHEAD wears her poses: no ribbons) */
+        c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name) && !(gmStd() && /weapon_(root|tip)/.test(t.name)) && !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.')))); /* (build 628) only bones this rig has (ROBOTHEAD wears her poses: no ribbons) */
         const half = (keep, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
         const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
         for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }

@@ -402,7 +402,7 @@ function netSendBots(now) { if (now - (NET.botT || 0) < 100) return; NET.botT = 
 // a bot puppet's gun, built as the bot builds its own (12 botGunSet) on the puppet's weapon joint
 function netBotGun(P) { P.gwDirty = 0; if (P.gun) { P.gun.removeFromParent(); P.gun = null; } const rec = RECS[P.c], want = P.gw; if (!want || !rec || !rec.wR) return;
   const wr = P.bones.find(b => b.name === rec.wR.name); if (!wr) return; const g = new THREE.Group();
-  if (want === 'pistol') { for (const c of pistol.children) if (c !== muzzleFlash && !c.isLight) g.add(c.clone(true)); } else if (LONG[want]) { const o = LONG[want].obj.clone(true); o.visible = true; o.traverse(x => { x.visible = true; }); g.add(o); } else return;
+  if (want === 'pistol') { for (const c of pistol.children) if (c !== muzzleFlash && !c.isLight) g.add(c.clone(true)); if (gmStd()) gunMountP().decompose(g.position, g.quaternion, g.scale); } else if (LONG[want]) { const o = LONG[want].obj.clone(true); o.visible = true; o.traverse(x => { x.visible = true; }); g.add(o); } else return;
   g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); wr.add(g); P.gun = g; }
 
 // ---------------------------------------------------------------- THE SHIELD ON OTHER BODIES (05g's body-shaped shell, build 399, for puppets and bots)

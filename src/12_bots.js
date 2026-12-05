@@ -173,7 +173,7 @@ function botTurn(b, axis, ang) { if (!b.parent) return; _bQ.setFromAxisAngle(axi
 function botGunSet(B, w) { const wr = B.bones.wR; if (!wr) { B.w = w; return; }
   const want = w === 'pistol' ? (PISTOL.glb ? 'pistol' : null) : LONG[w] ? w : null; if (B.gunKind === want && (B.gun || !want)) { B.w = w; return; }
   if (B.gun) { B.gun.removeFromParent(); B.gun = null; } B.gunKind = want; B.w = w; if (!want) return;
-  const g = new THREE.Group(); if (want === 'pistol') { for (const c of pistol.children) if (c !== muzzleFlash && !c.isLight) g.add(c.clone(true)); B.muz = PISTOL.muzzle; }
+  const g = new THREE.Group(); if (want === 'pistol') { for (const c of pistol.children) if (c !== muzzleFlash && !c.isLight) g.add(c.clone(true)); B.muz = PISTOL.muzzle; if (gmStd()) gunMountP().decompose(g.position, g.quaternion, g.scale); /* (GUN MOUNT STANDARD) */ }
   else { const o = LONG[want].obj.clone(true); o.visible = true; o.traverse(x => { x.visible = true; }); g.add(o); B.muz = LONG[want].muzzle; }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); wr.add(g); B.gun = g; }
 function botMuzzle(B, out) { if (B.gun) { B.gun.updateMatrixWorld(true); return out.copy(B.muz).applyMatrix4(B.gun.matrixWorld); } return out.set(B.pos.x, B.pos.y + 1.35, B.pos.z); }
