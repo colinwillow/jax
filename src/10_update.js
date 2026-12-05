@@ -432,7 +432,7 @@ function update(dt) {
     swordGlow(dt);
     // ARMS ANIMATING (flip, float, a swing's wind-down): the launcher goes INTO HIS RIGHT HAND (weapon_root_right) and turns with it,
     // blended over HANDK.rate so it never pops; holding / aiming it rides the shoulder as above
-    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); titleAim(dt); /* (build 466) on the title: the barrel onto the cursor (08) */ tpsPitch(dt); gunArmAim(dt); throwPose(dt); airDropPose(dt); cookTick(dt); wlsTick(dt); cmbTick(dt); /* (09c) the full-body THROW + the AIR DROP pose over the clips */ /* (09, build 509 / 612) the launcher's arms take the rest of the pitch */ headHeading(dt); /* (09, build 472) the head along her heading */ if (weapon() !== 'dual') flourishArm(); dualTick(); pisOneHandTick(dt); /* (09, build 645) ROBOTHEAD's one-hand pistol */ gripCurl(dt); flipArmAim(dt); /* (build 818) shooting through a FLIP: the gun arms stay on the aim (09 AFT) */ /* (09) the fists close round the pistols */
+    spineStab(dt); /* (09) the chest + head upright under a layered upper-body pose */ aimChest(); titleAim(dt); /* (build 466) on the title: the barrel onto the cursor (08) */ tpsPitch(dt); gunArmAim(dt); throwPose(dt); airDropPose(dt); cookTick(dt); wlsTick(dt); cmbTick(dt); /* (09c) the full-body THROW + the AIR DROP pose over the clips */ /* (09, build 509 / 612) the launcher's arms take the rest of the pitch */ headHeading(dt); /* (09, build 472) the head along her heading */ if (weapon() !== 'dual') flourishArm(); dualTick(); pisOneHandTick(dt); /* (09, build 645) ROBOTHEAD's one-hand pistol */ flipArmAim(dt); /* (build 818) shooting through a FLIP: the gun arms stay on the aim (09 AFT) */ /* (09) the fists close round the pistols */
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
@@ -445,6 +445,7 @@ function update(dt) {
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
     pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); if ((isPis() && weapon() !== 'dual') || isLong()) { const ge = gunEls(); P.gunEl = ge.length ? ge[0] : null; } /* (612) the barrel as drawn: gunArmAim's feedback */ flourishTick(dt); /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt);
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
+  try { gripCurl(dt, false); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } /* (09, his 864) the FINGER GRIP: after every arm / hand / gun placement of the frame */
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)
   let camRate = 3.2;
@@ -1110,7 +1111,7 @@ const DBG = window.JAX = { aimDbg, ribStat, AIMUP, FLASH, muzzleFlash, muzzleFla
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
 Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFlyer(x, z) { const P = player, a = P.yaw; return spawnFlyer(x ?? P.pos.x + Math.sin(a) * 6, z ?? P.pos.z + Math.cos(a) * 6); } }); // (build 206) debug: a flyer 6 m ahead of her
-Object.assign(window.JAX, { armSpread, setWeapon, WEAPONS, TGA }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
+Object.assign(window.JAX, { armSpread, setWeapon, WEAPONS, TGA, GRIP, renderer, scene, stage }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
 Object.assign(window.JAX, { dance: () => ({ rec: RECS[charId], skClone, TQ, W, act, JIG, JIGS, jigCue, player, DANCE, DANCEB, hiveToast, jigThreat, danceArms, TGA: typeof TGA !== 'undefined' ? TGA : null, TBOT: typeof TBOT !== 'undefined' ? TBOT : null, menuShot, camera, gripFrame, PISTOL }) }); // (769, debug) the dance / jigs
 // WHAT IS THIS? (build 273, his: "we still never fixed those little black lines in the background -- I'm pretty sure they're coming from an object
 // back there"): a perf-panel button arms ONE tap; that tap (eaten, it doesn't shoot or turn) raycasts a small fan of rays round the pixel through

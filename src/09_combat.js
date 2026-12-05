@@ -1297,13 +1297,68 @@ function gripWorld(side, outM) { const F = gripFrame(side), g = gripLocal(); if 
 const _gW = new THREE.Matrix4(), _gL = new THREE.Matrix4();
 const gripDual = () => GRIP.on && weapon() === 'dual';
 const gripPis = () => GRIP.on && isPis(); /* the single pistol too */
-// THE FIST: while a pistol is in that hand, each finger curls toward the palm (about the line across the knuckles), the index finger less (on the trigger)
-function gripCurl(dt) { for (const side of ['Right', 'Left']) { const want = gripPis() && pistol.visible && (side === 'Right' ? pisHome === handBone() : pistolL.visible) ? 1 : 0;
-    GRIP.w[side] = damp(GRIP.w[side], want, GRIP.curl.rate, dt); const w = GRIP.w[side]; if (w < .01) continue; const F = gripFrame(side); if (!F) continue;
-    const rec = RECS[charId], key = charId + side + 'F'; if (!GRIP.B[key]) { const L = []; for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) { const ch = []; for (let j = 1; j <= 3; j++) { let r = null; rec.scene.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + 'Hand' + f + j)) r = o; }); if (r) ch.push(r); } L.push({ f, ch }); } GRIP.B[key] = L; }
-    const ax = new THREE.Vector3().crossVectors(F.x, F.n).normalize(); /* rotating the fingers' direction toward the palm normal */
-    for (const { f, ch } of GRIP.B[key]) { const A = f === 'Index' ? GRIP.curl.idx : GRIP.curl.fin; ch.forEach((b, j) => { _dQ.setFromAxisAngle(ax, A[j] * w); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
-      b.quaternion.copy(_pq.invert().multiply(_dQ.multiply(_wq))); b.updateMatrixWorld(true); }); } } }
+// THE FIST -> FINGER GRIP (his, 864: "turn it on" -- every hero's fingers close round a held gun / saber handle, in game AND on the title gun). Per hand: the
+// nearest visible held thing (pistol, left pistol, long gun, launcher, saber, the title gun) within reach of the PALM (09 gripFrame); each finger chain (and
+// the thumb) is turned about its own knuckle axis toward the palm normal until its pads touch the gun's triangles (signed distance <= a pad radius, ~9 % of
+// the hand), the index finger less (it lies along the trigger guard where the rig allows). The solve runs on the gun's own triangles near the palm, and only
+// again when the gun moves in the hand (> 1 cm / 6 deg) or every .5 s; each frame just turns the bones by the solved amounts, blended in / out (GRIP.rate)
+// when a gun is taken / let go. A finger that touches nothing rests half closed. Perf LOOK: FINGER GRIP ON / OFF (jax.fgrip). GRIP.stat (debug): per hand
+// the held thing and each finger's pad distance off the surface (cm, < 0 = into it) and whether it touched.
+GRIP.fing = (() => { try { return localStorage.getItem('jax.fgrip') !== '0'; } catch (e) { return true; } })(); GRIP.rate = 14; GRIP.S = {}; GRIP.stat = {};
+GRIP.ch = { Index: [.8, .7, .5], Middle: [1, 1, .8], Ring: [1, 1, .8], Pinky: [1, 1, .8], Thumb: [.5, .6, .5] }; GRIP.wMax = { Index: 1.3, Thumb: 1.2, def: 1.5 }; GRIP.rest = .55; GRIP.open = .6; GRIP.openMax = 1.4; GRIP.wrap = 1.4; GRIP.pen = .004;
+const _fgA = new THREE.Vector3(), _fgB = new THREE.Vector3(), _fgC = new THREE.Vector3(), _fgP = new THREE.Vector3(), _fgO = new THREE.Vector3(), _fgN = new THREE.Vector3(), _fgM = new THREE.Matrix4(), _fgQ = new THREE.Quaternion(), _fgQ2 = new THREE.Quaternion();
+function fgChains(side) { const rec = RECS[charId], key = charId + side + 'FG'; if (GRIP.B[key]) return GRIP.B[key]; const L = [];
+  for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) { const ch = []; for (let j = 1; j <= 4; j++) { let r = null; rec.scene.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + 'Hand' + f + j)) r = o; }); if (r) ch.push(r); else break; }
+    if (ch.length >= 2 && !(f === 'Thumb' && (CHARS.find(c => c.id === charId) || {}).fgNoThumb)) L.push({ f, ch: ch.slice(0, 3), end: ch[3] || null }); } return GRIP.B[key] = L; } /* fgNoThumb (NEW HERO): his thumb's opening axis cannot clear the gun (1.9-3.9 cm in) -- the clip's thumb is left as it was */
+function fgHeld(side) { const out = []; const add = (g, nm) => { if (g && g.visible && g.parent) out.push([g, nm]); };
+  if (side === 'Right') { if (pisHome && pisHome === handBone()) add(pistol, 'pistol'); add(longGun, 'long'); add(launcher, 'rpg'); } else if (gripDual()) add(pistolL, 'pistolL'); /* a pistol in its thigh mount is not held */
+  if (selecting && typeof TGA !== 'undefined' && TGA.gun && TGA.side === side) add(TGA.gun, 'title'); if (SABERM.root) add(SABERM.root, 'saber'); if (ARMS.root && ARMS.k > .3) add(ARMS.root, 'blade'); return out; }
+// the held thing's triangles near the palm (world), or null when none is within reach
+function fgTris(g, palm, R) { const T = []; g.updateWorldMatrix(true, true); g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return; let v = o; while (v && v !== g) { if (!v.visible) return; v = v.parent; }
+    const G = o.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); _fgA.copy(G.boundingSphere.center).applyMatrix4(o.matrixWorld); const sc = o.matrixWorld.getMaxScaleOnAxis(); if (_fgA.distanceTo(palm) > G.boundingSphere.radius * sc + R) return;
+    const P = G.attributes.position, I = G.index ? G.index.array : null, n = I ? I.length : P.count, W = o.matrixWorld, R2 = R * R;
+    for (let t = 0; t < n; t += 3) { const i0 = I ? I[t] : t, i1 = I ? I[t + 1] : t + 1, i2 = I ? I[t + 2] : t + 2; const A = new THREE.Vector3().fromBufferAttribute(P, i0).applyMatrix4(W), B = new THREE.Vector3().fromBufferAttribute(P, i1).applyMatrix4(W), C = new THREE.Vector3().fromBufferAttribute(P, i2).applyMatrix4(W);
+      if (A.distanceToSquared(palm) > R2 && B.distanceToSquared(palm) > R2 && C.distanceToSquared(palm) > R2) continue; const N = B.clone().sub(A).cross(C.clone().sub(A)); if (N.lengthSq() < 1e-14) continue; T.push([A, B, C, N.normalize()]); } });
+  return T.length ? T : null; }
+function fgCpt(p, a, b, c, o) { const ab = _fgB.subVectors(b, a), ac = _fgC.subVectors(c, a), ap = _fgP.subVectors(p, a), d1 = ab.dot(ap), d2 = ac.dot(ap); if (d1 <= 0 && d2 <= 0) return o.copy(a);
+  const bp = p.clone().sub(b), d3 = ab.dot(bp), d4 = ac.dot(bp); if (d3 >= 0 && d4 <= d3) return o.copy(b); const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return o.copy(a).addScaledVector(ab, d1 / (d1 - d3));
+  const cp = p.clone().sub(c), d5 = ab.dot(cp), d6 = ac.dot(cp); if (d6 >= 0 && d5 <= d6) return o.copy(c); const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return o.copy(a).addScaledVector(ac, d2 / (d2 - d6));
+  const va = d3 * d6 - d5 * d4; if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) return o.copy(b).addScaledVector(c.clone().sub(b), (d4 - d3) / ((d4 - d3) + (d5 - d6)));
+  const den = 1 / (va + vb + vc); return o.copy(a).addScaledVector(ab, vb * den).addScaledVector(ac, vc * den); }
+function fgSD(p, T) { let best = 1e9, s = 1e9; for (const [A, B, C, N] of T) { fgCpt(p, A, B, C, _fgO); const d = p.distanceToSquared(_fgO); if (d < best) { best = d; s = Math.sqrt(d) * (_fgN.subVectors(p, _fgO).dot(N) < 0 ? -1 : 1); } } return s; }
+// a chain's sample points (the middle + end joints, the mid-segments and the pad at the tip; the LAST one is the tip)
+function fgPts(c) { const P = c.ch.map(b => b.getWorldPosition(new THREE.Vector3())), n = P.length, tip = c.end ? c.end.getWorldPosition(new THREE.Vector3()) : P[n - 1].clone().addScaledVector(P[n - 1].clone().sub(P[n - 2]), .85);
+  P.push(tip); const out = [P[1]]; for (let i = 2; i < P.length; i++) { out.push(P[i - 1].clone().lerp(P[i], .5), P[i]); } return out; } /* from the first knuckle out: the proximal bone lies in the palm's grip */
+// turn a chain (from its base pose) by w toward the palm normal n: every joint about its own (segment x n) axis
+function fgTurn(c, base, w, n, w2 = 0) { const A = GRIP.ch[c.f]; let ax = null; c.ch.forEach((b, j) => { b.quaternion.copy(base[j]); b.updateMatrixWorld(true);
+    if (!ax) { const kid = c.ch[1] || c.end; if (!kid) return; const d = kid.getWorldPosition(_fgB).sub(b.getWorldPosition(_fgA)).normalize(); ax = _fgC.crossVectors(d, n); if (ax.lengthSq() < 1e-8) return; ax.normalize(); } /* ONE axis per chain: the knuckle line (the first bone x the palm normal), so the joints WRAP */
+    const an = A[j] * (w + (j ? w2 : 0)); if (!an) return; _fgQ.setFromAxisAngle(ax, an); b.getWorldQuaternion(_fgQ2); b.parent.getWorldQuaternion(_wq); b.quaternion.copy(_wq.invert().multiply(_fgQ.multiply(_fgQ2))); b.updateMatrixWorld(true); }); }
+function fgSolve(side, F, T, L, r) { const res = {}; for (const c of fgChains(side)) { const base = c.ch.map(b => b.quaternion.clone()), wM = GRIP.wMax[c.f] || GRIP.wMax.def;
+    const md = w => { fgTurn(c, base, w, F.n); let m = 1e9; for (const p of fgPts(c)) m = Math.min(m, fgSD(p, T)); return m; };
+    let w = 0, hit = false; const m0 = md(0);
+    if (m0 <= r) { hit = true; let lo = 0, hi = null; for (let x = -.1; x >= -GRIP.open - 1e-6; x -= .1) { if (md(x) > r) { hi = x; break; } lo = x; } /* already into it (the clip's hand / the gun's mount): OPENED until the pads sit on it */
+      if (hi === null) { w = -GRIP.open; if (md(w) < r - .01) { for (let x = -GRIP.open - .1; x >= -GRIP.openMax - 1e-6; x -= .1) { w = x; if (md(x) > r - .01) break; } } } else { /* (864) still > 1 cm into it (the rifle's mount): opened right out -- never a finger through a gun */ for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2; if (md(mid) > r) hi = mid; else lo = mid; } w = hi; } }
+    else { let lo = 0, hi = -1, bw = GRIP.rest * wM, bm = 1e9; for (let x = .1; x <= wM + 1e-6; x += .1) { const m = md(x); if (m <= r) { hi = x; break; } if (m < bm) { bm = m; bw = x; } lo = x; }
+      if (hi > 0) { hit = true; for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2; if (md(mid) <= r) hi = mid; else lo = mid; } w = lo; } else w = bw; } /* none: the closest it comes */
+    // then the WRAP: the end joints alone close on until the pad at the tip is on it too (no other point more than GRIP.pen into it)
+    const tw = w2 => { fgTurn(c, base, w, F.n, w2); const p = fgPts(c); let m = 1e9; for (const q of p) m = Math.min(m, fgSD(q, T)); return [fgSD(p[p.length - 1], T), m]; };
+    let w2 = 0; { let [t0] = tw(0); if (hit && t0 > r) { let lo = 0, hi = -1; for (let x = .1; x <= GRIP.wrap + 1e-6; x += .1) { const [t, m] = tw(x); if (t <= r || m < r - GRIP.pen) { hi = x; break; } lo = x; }
+      if (hi > 0) { for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2, [t, m] = tw(mid); if (t <= r || m < r - GRIP.pen) hi = mid; else lo = mid; } w2 = lo; } else w2 = GRIP.wrap; } }
+    const [tipD, fin] = tw(w2); fgTurn(c, base, 0, F.n); res[c.f] = { w: +w.toFixed(3), w2: +w2.toFixed(3), hit, sd: +((fin - r) * 100).toFixed(2), tip: +((tipD - r) * 100).toFixed(2) }; } return res; }
+function gripCurl(dt, title) { if (title !== !!selecting) return; /* one writer per frame: the game chain, or the title (after its gun arm, 08) */
+  for (const side of ['Right', 'Left']) { const b = gripBones(side), F = b && gripFrame(side); const S = GRIP.S[side] || (GRIP.S[side] = { w: 0, k: null, res: null, t: 0, base: new Map() });
+    const ch = b ? fgChains(side) : []; if (!F || !ch.length) { S.w = 0; continue; }
+    // the base pose: the clip's (a bone the mixer did not write this frame is put back to what it was before our turn)
+    for (const c of ch) for (const bn of c.ch) { const m = S.base.get(bn); if (m && bn.quaternion.equals(m.out)) bn.quaternion.copy(m.base); }
+    const L = b.hand.getWorldPosition(_fgA).distanceTo(b.m1 ? b.m1.getWorldPosition(_fgB) : b.i1.getWorldPosition(_fgB)) || .08, r = L * .09;
+    const near = g => { const t = fgTris(g, F.palm, L * 1.6); if (!t) return null; let m = 1e9; for (const tr of t) { fgCpt(F.palm, tr[0], tr[1], tr[2], _fgO); m = Math.min(m, F.palm.distanceTo(_fgO)); } return m < L * .8 ? t : null; };
+    const cands = GRIP.fing ? fgHeld(side) : [], now = performance.now(); let held = S.held && cands.find(([g]) => g === S.held[0]) ? S.held : null, T = null;
+    if (!held && cands.length && now - (S.look || 0) > 250) { S.look = now; for (const c of cands) { T = near(c[0]); if (T) { held = c; break; } } } /* a newly held thing: looked for 4x a second, on its triangles */
+    if (held) { const key = charId + held[1] + held[0].uuid; held[0].updateWorldMatrix(true, false); _fgM.copy(b.hand.matrixWorld).invert().multiply(held[0].matrixWorld); const rp = new THREE.Vector3(), rq = new THREE.Quaternion(); _fgM.decompose(rp, rq, _fgP);
+      const moved = !S.relP || rp.distanceTo(S.relP) * b.hand.getWorldScale(_fgB).x > .01 || 2 * Math.acos(Math.min(1, Math.abs(rq.dot(S.relQ)))) > .1;
+      if (S.k !== key || !S.res || (moved && now - S.t > 120) || now - S.t > 500) { T = T || near(held[0]); if (!T) held = null; else { S.res = fgSolve(side, F, T, L, r); S.k = key; S.t = now; S.relP = rp; S.relQ = rq; GRIP.stat[side] = { gun: held[1], f: S.res }; } } }
+    S.held = held; if (!held) GRIP.stat[side] = null; S.w = damp(S.w, held ? 1 : 0, GRIP.rate, dt); if (!held && S.w < .03) { S.res = null; S.k = null; S.held = null; GRIP.stat[side] = null; for (const c of ch) for (const bn of c.ch) S.base.delete(bn); continue; }
+    if (!S.res) continue; for (const c of ch) { const base = c.ch.map(bn => bn.quaternion.clone()), o = S.res[c.f]; if (!o) continue; fgTurn(c, base, o.w * S.w, F.n, (o.w2 || 0) * S.w); c.ch.forEach((bn, j) => S.base.set(bn, { base: base[j], out: bn.quaternion.clone() })); } } }
 const DUALPOSE = { low: .6, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09 }; /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);

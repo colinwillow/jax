@@ -1069,6 +1069,7 @@ function titleRender(dt) {
   try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
   try { titleGunArm(dt); } catch (e) { if (!TGA.err) { TGA.err = 1; console.warn('title gun arm', e); } } /* (841) her gun arm, over the pose */
+  try { gripCurl(dt, true); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } /* (09, his 864) the fingers round the title gun */
   // POST: the clean grade, for this draw only
   if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
     Object.assign(KL, { aa: 'MSAA', sharpen: 0, vig: .22, sat: 1, exposure: 1, bloomK: .35, bloomT: 1.6, warm: TQ.w1 || (TQ.w1 = new THREE.Vector3(1, 1, 1)) });
@@ -1104,6 +1105,8 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TUBES.mode = { LIVE: 'RIGID', RIGID: 'HIDDEN', HIDDEN: 'LIVE' }[TUBES.mode]; try { localStorage.setItem('jax.tubes2', TUBES.mode); } catch (er) {} for (const t of TUBES.meshes) t.visible = TUBES.mode === 'RIGID'; lbl(); }); perfRow('LOOK', b); } mk('TITLE POSE', 'pose', ['DANCE', 'IDLE', 'AIM']);
   { const b = document.createElement('button'); const N = { LEFT: 'LEFT HIP DRAW', RIGHT: 'RIGHT HOLSTER DRAW', OFF: 'OFF' }, lbl = () => b.textContent = 'TITLE GUN: ' + N[TGA.mode]; lbl(); /* (856) the quick draw: which hip, or none */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TGA.mode = { LEFT: 'RIGHT', RIGHT: 'OFF', OFF: 'LEFT' }[TGA.mode]; TGA.on = TGA.mode !== 'OFF'; TGA.side = TGA.mode === 'RIGHT' ? 'Right' : 'Left'; TGA.st = 'hip'; TGA.k = 0; try { localStorage.setItem('jax.tgmode', TGA.mode); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  { const b = document.createElement('button'); let on = (() => { try { return localStorage.getItem('jax.fgrip') !== '0'; } catch (e) { return true; } })(); const lbl = () => b.textContent = 'FINGER GRIP ' + (on ? 'ON' : 'OFF'); lbl(); /* (his 864) the fingers close round a held gun / saber (09 gripCurl; GRIP is made after this part: only touched on a press) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; GRIP.fing = on; try { localStorage.setItem('jax.fgrip', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE LOGO 3D ' + (TLOGO.on ? 'ON' : 'OFF'); lbl(); /* (843) the logo in the scene: the robot flies IN FRONT of it */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TLOGO.on = !TLOGO.on; try { localStorage.setItem('jax.tlogo3d', TLOGO.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'VICTORY JIG ' + (JIG.on ? 'ON' : 'OFF'); lbl(); /* (769) the jig after a big-kill banner */

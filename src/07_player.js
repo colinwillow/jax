@@ -200,7 +200,7 @@ const CHARS = [
   // (build 851) NEW HERO (his Tripo model, not named yet -- rename the id / file once he is): welded, AUTO-RIG PRO (voxel bind, resolution 9), Mixamo names,
   // the A-pose rest turned to a T (to_tpose.py), weapon joints in both fists, his front APRON on a cloth chain (cloth_base..cloth_3 under the hips) with
   // thigh colliders -- CYANIDE's clips retargeted at load like PEACHES. danceArm / armOut / headY / leanFix measured (the build 851 commit note)
-  { id: 'hero_new', name: 'NEW HERO', voice: 'brute', /* (870) the big bearded brawler: deep throaty grunts (06 VOICES.brute) */ danceArm: [2, 11], armOut: [28, 28], /* (dance arms: armfit.mjs) */ file: './models/characters/hero_new.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'hero_new', name: 'NEW HERO', voice: 'brute', /* (870) the big bearded brawler: deep throaty grunts (06 VOICES.brute) */ danceArm: [2, 11], armOut: [28, 28], armMin: true, fgNoThumb: true, /* (his 864: 'a big old wide V') armMin: armOut is the least turn out -- an arm already out keeps the clip's pose; fgNoThumb: his thumb cannot clear a gun, the clip's thumb kept */ /* (dance arms: armfit.mjs) */ file: './models/characters/hero_new.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -271,14 +271,15 @@ function danceArms(rec, c, deg) { rec.scene.updateMatrixWorld(true); const qi = 
 // forearms into her belt; each upper arm is turned OUT as danceArms does (about the shoulder's rest forward axis), faded by how far the arm HANGS
 // (full when it points down, none once it is level -- so an aim / a raised strike is not rolled). Applied once at load to the retargeted clips, in her rest.
 // Measured per hero: forearm + hand vertices vs the torso surface, every frame of every clip (the CYANIDE ROBE build note).
-function armSpread(sc, clips, deg) { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert();
+function armSpread(sc, clips, deg, min) { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert();
   for (const [i, side] of [[0, 'Left'], [1, 'Right']]) { const th = (deg[i] || 0) * Math.PI / 180; if (!th) continue; let arm = null; sc.traverse(o => { if (!arm && o.isBone && new RegExp(side + 'Arm$').test(o.name)) arm = o; }); if (!arm || !arm.parent) continue;
     const fore = arm.children.find(c => c.isBone && /ForeArm$/.test(c.name)); if (!fore) continue;
     const restPw = qi.clone().multiply(arm.parent.getWorldQuaternion(new THREE.Quaternion())), dirL = fore.position.clone().normalize(); // the shoulder's rest (model space); the upper arm's own axis
     const ax = new THREE.Vector3(0, 0, 1).applyQuaternion(restPw.clone().invert()).normalize(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), d = new THREE.Vector3();
     for (const c of clips) { const tr = c.tracks.find(t => t.name === arm.name + '.quaternion'); if (!tr) continue;
       for (let j = 0; j < tr.values.length; j += 4) { q.fromArray(tr.values, j); d.copy(dirL).applyQuaternion(q).applyQuaternion(restPw); const k = Math.max(0, Math.min(1, (-d.y - .15) / .55)); if (k <= 0) continue;
-        r.setFromAxisAngle(ax, (side === 'Left' ? 1 : -1) * th * k * k * (3 - 2 * k)); q.premultiply(r).normalize().toArray(tr.values, j); } } } }
+        const a = min ? Math.max(0, th - Math.atan2((side === 'Left' ? 1 : -1) * d.x, -d.y)) : th; if (a <= 0) continue; /* (min: NEW HERO) only the part of the turn the arm does not already have: an arm already out by th is left alone */
+        r.setFromAxisAngle(ax, (side === 'Left' ? 1 : -1) * a * k * k * (3 - 2 * k)); q.premultiply(r).normalize().toArray(tr.values, j); } } } }
 // FEET ON THE FLOOR: the hips path is scaled by the hips' rest height, but a rig whose legs / feet rest differently (every heroine: measured 1.0 - 3.8 cm
 // up, the whole take; ROBOTHEAD 0) floats. Sampled once at load on her own rig: the mean lowest-foot height over the take vs her rest, taken off the hips track
 function danceGround(rec, c) { const hp = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!hp) return; const sc = rec.scene, find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
@@ -816,7 +817,7 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
-      if (def.armOut) armSpread(gltf.scene, gltf.animations, def.armOut); // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip
+      if (def.armOut) armSpread(gltf.scene, gltf.animations, def.armOut, def.armMin); // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip
       if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
       if (def.cloth) gltf.cloth = clothBuild(gltf.scene); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
