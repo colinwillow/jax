@@ -910,7 +910,7 @@ function heroSil(rec) { try { if (!rec || !rec.def || (TW.sil && TW.sil[rec.def.
 const TWSIL = {};
 function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; if (TW.mode === 'PRINTER' && TW.pr) { twInsert(); return; } if (TW.rv.on && TW.pods) TW.rv.pend = true; }
 function twStep(d) { if (!TW.pods) return; const st = twStepAng(); TW.target = (Math.round(TW.theta / st) + d) * st; TW.st = 'snap'; twHide(true); }
-function twHide(h) { if (h && !TW.hidden && TW.st !== 'idle' && TSW.n > 0 && model && model.visible) try { tswOut(); } catch (e) { console.warn('swarm out', e); } /* (917) she DISINTEGRATES into the swarm */ if (model) model.visible = !h; TW.hidden = h; if (h) { twRevealEnd(); if (TW.ins) twInsertCancel(); } }
+function twHide(h) { let ex = false; if (h && !TW.hidden && TW.st !== 'idle' && TSW.n > 0 && model && model.visible) try { ex = tswOut(); } catch (e) { console.warn('swarm out', e); } /* (917/927) her EXIT: she stays up while her cells vanish (tswTick hides her) */ if (model && !ex) model.visible = !h; TW.hidden = h; if (h) { twRevealEnd(); if (TW.ins) twInsertCancel(); } }
 function twTink(land) { const now = performance.now() / 1000, w = Math.abs(TW.omega); if (!land && now - TW.tinkT < TW.tinkGap) return; TW.tinkT = now;
   try { if (land) sfxSet('ui', .55, .78, .82); else sfxSet('ui', (w > 12 ? .2 : .36), .92 + Math.min(.18, w * .012), .96 + Math.min(.18, w * .012)); } catch (e) {} }
 function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true); if (TW.mode === 'PRINTER') { TW.landing = true; if (idx !== selIdx) selShow(idx); TW.landing = false; twInsert(); TW.pred = null; clearTimeout(TW.freeT); TW.freeT = setTimeout(heroTitleFree, 2500); return; } if (TW.rv.on) TW.rv.pend = true; TW.pred = null; clearTimeout(TW.freeT); TW.freeT = setTimeout(heroTitleFree, 2500);
@@ -988,26 +988,33 @@ function twRevealTick(dt) { const R = TW.rv; if (!R.on) { if (R.t >= 0) twReveal
   if (TW.frontPod) { const P = TW.frontPod, k = u < R.flash ? 1 - u / R.flash : scanOn ? .35 : 0; P.ringM.color.copy(P.col).multiplyScalar(2.2 + 3 * k); P.capM.opacity = Math.max(P.capM.opacity, scanOn ? .9 : k); }
   if (!R.clang && u >= R.flash + R.scan) { R.clang = 1; try { sfxSet('clang', .35, 1.35, 1.45); } catch (e) {} }
   if (u >= T) { R.clang = 0; twRevealEnd(); if (TW.frontPod) TW.frontPod.ringM.color.copy(TW.frontPod.col).multiplyScalar(2.2); } }
-// ---- (917, his: "THE EFFECT FIRST -- the hero FORMED FROM PARTICLES ... thousands of small cubic voxels in colours from her texture, steering behaviours, elegant +
-// organic ... then particle -> SOLID; the reverse when switching") THE SWARM. One InstancedMesh of tiny lit cubes (a patched MeshStandard: per-instance pos+size,
-// colour, spin attributes, so no instance matrices), simulated on the CPU only while it runs (idle = nothing). STEERING, ROBITS-style (each voxel has a personality:
-// arrive gain, top speed, delay, a leader): GATHER (seek one of 4 lissajous LEADERS orbiting her pad = the flock, + an ABC curl flow = organic swirl, + a vortex
-// round her axis) -> ORGANISE (a spinning shell / helix round her silhouette that tightens onto her, feet first) -> LOCK (slowing-radius ARRIVE onto its point on her
-// SKINNED surface in the live dance pose, then it rides that point; a tick per lock) -> FUSE (her real materials dissolve IN through 3-D noise, feet first, with a
-// hot edge in her colour, while the voxels shrink away; a resolve chime). Switching away = DISINTEGRATE: voxels born on her surface in her colours peel off top-down
-// with an outward kick + a crackle and stream round in the flow; when the next hero lands, the SAME swarm retargets and re-forms as her. Targets: N points per
-// hero (area-weighted triangles snapped to a vertex), colour from her albedo at that UV (read once from a 128 px copy). Sound: a noise bed whose level follows
-// the swarm's speed, granular ticks, the chime, the crackle. Perf LOOK: TITLE SWARM OFF / 2500 / 4000 / 6000 / 8000 (jax.tswarm; OFF = the scan reveal)
+// ---- (917 + 927, his: "the hero FORMED FROM PARTICLES" -> on 925: "THIS frame [the half-dissolved one, cyan edges] is what I was envisioning -- like Cinema 4D's
+// VOLUME BUILDER: voxel based, forms built by fields with falloffs + noise, in a noisy ground-up way, cubes of various sizes ... the particles quickly form, then
+// something SOLIDIFIES them, buttons them up from a line, from the ground up -- a weird quantum solidifier. The swarm can be brief. The exit: poof back into
+// particles / burn up in pink + blue smoke, quick") THE VOXEL BUILD. Three beats, ~2.3 s, most of it in the voxel look:
+//  1 STREAMS (~.5 s): voxel cubes pour in on spiral ribbons from the drum + the print nozzles and lock onto her skinned surface (live dance pose), in her albedo colours.
+//  2 THE FIELD (the long beat): her own mesh is BUILT by a voxel field -- a world-space grid of cells (two sizes: 6 cm + 2.6 cm), each with a noise value + a
+//    ground-up falloff; a cell exists once the field's threshold passes it. Built cells are her texture in an ENERGY state: a cyan voxel grid on them, hot edges at
+//    the build front, the locked cubes fading as their cells fill.
+//  3 THE SOLIDIFIER (~1 s): a bright line sweeps up from the floor; below it she is MATTER (her normal shading, every cell filled); the chime when it tops her head.
+// EXIT on a swipe (~.5 s): she drops into the energy state and her cells vanish top-down while voxels burst off her surface + pink and blue SMOKE puffs billow and
+// fade. One shader patch on her materials (uniforms shared, off = one branch), one InstancedMesh of cubes, one Points cloud of smoke; nothing runs when idle.
+// Perf LOOK: TITLE SWARM OFF (the old scan) / 2500 / 4000 / 6000 / 8000 (the cube count); TSW.slow = a debug slow-motion
 const TSW = { n: (() => { try { const v = localStorage.getItem('jax.tswarm'); if (v !== null) return +v || 0; } catch (e) {} return matchMedia('(pointer: coarse)').matches ? 4000 : 6000; })(), CAP: 8000,
-  mesh: null, mode: 'off', t: 0, D: { value: 1.01 }, E: { value: new THREE.Color(0, 2, 2.4) }, Y0: { value: 0 }, rec: null, chimed: false, snd: null, lockN: 0, tickT: 0,
-  T: { gather: .5, org: .85, lock: 1.15, fuse0: 1.15, fuse: .5, end: 1.85, out: 2.6 } };
+  mesh: null, mode: 'off', t: 0, On: { value: 0 }, D: { value: 1 }, S: { value: -1e4 }, E: { value: new THREE.Color(0, 2, 2.4) }, B: { value: new THREE.Vector3() }, rec: null, chimed: false, snd: null, lockN: 0, tickT: 0, outM: null,
+  T: { gather: .42, org: .58, lock: .72, b0: .3, b1: 1.7, s0: 1.45, s1: 2.35, end: 2.5, out: .5, outEnd: 1.4 }, front: 0, smoke: null };
 function tswPatchMat(m) { if (!m || m.userData.tsw || m.isShaderMaterial || m.isRawShaderMaterial) return; m.userData.tsw = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey && m.customProgramCacheKey.bind(m);
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uTswD = TSW.D; sh.uniforms.uTswE = TSW.E; sh.uniforms.uTswY0 = TSW.Y0;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, { uTswOn: TSW.On, uTswD: TSW.D, uTswS: TSW.S, uTswE: TSW.E, uTswB: TSW.B });
     sh.vertexShader = 'varying vec3 vTswP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vTswP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uTswD; uniform vec3 uTswE; uniform float uTswY0; varying vec3 vTswP;\nfloat tswH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat tswN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(tswH(i), tswH(i + vec3(1, 0, 0)), f.x), mix(tswH(i + vec3(0, 1, 0)), tswH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(tswH(i + vec3(0, 0, 1)), tswH(i + vec3(1, 0, 1)), f.x), mix(tswH(i + vec3(0, 1, 1)), tswH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n' +
-      sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n float tswK = 0.; if (uTswD < 1.) { float tn = .5 * tswN(vTswP * 26.) + .2 * tswN(vTswP * 70.) + .3 * clamp((vTswP.y - uTswY0) / 1.9, 0., 1.); if (tn > uTswD) discard; tswK = 1. - smoothstep(0., .07, uTswD - tn); }')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uTswE * tswK * 2.5;'); };
-  m.customProgramCacheKey = () => (pk ? pk() : '') + '|tsw'; m.needsUpdate = true; }
+    sh.fragmentShader = 'uniform float uTswOn, uTswD, uTswS; uniform vec3 uTswE, uTswB; varying vec3 vTswP;\nfloat tswH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' +
+      sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+ float tswK = 0., tswEn = 0., tswLn = 0.;
+ if (uTswOn > .5) { vec3 q = vTswP - uTswB; vec3 c1 = floor(q * 11.); float h1 = tswH(c1); bool sm = h1 > .6; float cs = sm ? 30. : 11.; float tn = sm ? tswH(floor(q * 30.) + 7.1) : h1;
+   tn = .62 * tn + .38 * clamp(q.y / 1.85, 0., 1.); vec3 f = fract(q * cs), e3 = min(f, 1. - f); float ed = min(e3.x, min(e3.y, e3.z));
+   if (vTswP.y > uTswS) { if (tn > uTswD) discard; tswEn = 1.; tswK = (1. - smoothstep(.015, .055, ed)) * .45 + (1. - smoothstep(0., .06, uTswD - tn)) * 1.3; }
+   tswLn = 1. - smoothstep(0., .03, abs(vTswP.y - uTswS)); }`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uTswE * (tswK * 1.5 + tswEn * .05) + (uTswE * .6 + vec3(.6)) * tswLn * 3.;'); };
+  m.customProgramCacheKey = () => (pk ? pk() : '') + '|tsw2'; m.needsUpdate = true; }
 function tswPatch(o) { if (!o || o.userData.tswP) return; o.userData.tswP = 1; o.traverse(c => { if (c.isMesh) for (const m of [].concat(c.material)) tswPatchMat(m); }); }
 function tswEnsure() { if (TSW.mesh) return TSW.mesh; const N = TSW.CAP, g = new THREE.BoxGeometry(1, 1, 1);
   const P = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), C = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3), A = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); for (const a of [P, C, A]) a.setUsage(THREE.DynamicDrawUsage);
@@ -1019,8 +1026,8 @@ function tswEnsure() { if (TSW.mesh) return TSW.mesh; const N = TSW.CAP, g = new
     sh.fragmentShader = 'uniform float uEmi; varying vec3 vTc;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTc;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vTc * uEmi;'); };
   m.customProgramCacheKey = () => 'tswcube';
   const mesh = new THREE.InstancedMesh(g, m, N); mesh.count = 0; mesh.frustumCulled = false; mesh.visible = false; mesh.userData.tkeep = 1; mesh.castShadow = false; stage.add(mesh); TSW.mesh = mesh; TSW.uE = uE;
-  const f = n => new Float32Array(n); Object.assign(TSW, { P, C, A, p: f(N * 3), v: f(N * 3), c: f(N * 3), c0: f(N * 3), sz: f(N), ar: f(N), ms: f(N), dl: f(N), ld: new Uint8Array(N), lk: new Uint8Array(N), ang: f(N), spin: f(N), tg: f(N * 3), rel: f(N) });
-  for (let i = 0; i < N; i++) { TSW.ar[i] = 5 + Math.random() * 7; TSW.ms[i] = 2.4 + Math.random() * 2.2; TSW.ld[i] = i & 3; TSW.ang[i] = Math.random() * 6.283; TSW.spin[i] = (Math.random() - .5) * 14; TSW.sz[i] = .016 + Math.random() * .012; }
+  const f = n => new Float32Array(n); Object.assign(TSW, { P, C, A, p: f(N * 3), v: f(N * 3), c: f(N * 3), c0: f(N * 3), sz: f(N), ar: f(N), ms: f(N), dl: f(N), ld: new Uint8Array(N), lk: new Uint8Array(N), ang: f(N), spin: f(N), tg: f(N * 3), rel: f(N), s0: f(N * 3), own: new Uint8Array(N), ph: f(N) });
+  for (let i = 0; i < N; i++) { TSW.ar[i] = 5 + Math.random() * 7; TSW.ms[i] = 2.4 + Math.random() * 2.2; TSW.ld[i] = i & 3; TSW.ang[i] = Math.random() * 6.283; TSW.spin[i] = (Math.random() - .5) * 14; TSW.sz[i] = .013 + Math.pow(Math.random(), 3) * .05; /* (927) cubes of various sizes: mostly small, a few chunky */ TSW.ph[i] = Math.random() * 6.283; }
   return mesh; }
 // her surface points: area-weighted triangles (raw geometry x a per-mesh scale measured through the skinning) snapped to their biggest-weight vertex; colour from the albedo
 function tswTexPix(t) { if (!t || !t.image) return null; if (t.userData.tswPix !== undefined) return t.userData.tswPix; let px = null; try { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(t.image, 0, 0, 128, 128); px = g.getImageData(0, 0, 128, 128).data; } catch (e) { px = null; } t.userData.tswPix = px; return px; }
@@ -1039,55 +1046,87 @@ function tswSample(rec) { if (rec.tsw) return rec.tsw; const N = TSW.CAP, M = []
     if (mat.color) cc.multiply(mat.color); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
   return rec.tsw = { M, mi, vi, col }; }
 function tswTargets(S, n, out) { const v = new THREE.Vector3(); for (let i = 0; i < n; i++) { const m = S.M[S.mi[i]].o; m.getVertexPosition(S.vi[i], v); v.applyMatrix4(m.matrixWorld); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; } }
-// FORM: from the live swarm if there is one (it retargets), else poured in from the drum + the dark round the bay
+// FORM: from the live swarm if there is one (it re-streams from where it is), else poured from the drum + the nozzles
 function tswForm(rec) { const S = tswSample(rec); if (!S) return false; tswEnsure(); const n = Math.min(TSW.n, TSW.CAP), base = selRoot.getWorldPosition(new THREE.Vector3()); tswPatch(rec.scene); tswPatch(TGA.gun);
+  if (TSW.outM && TSW.outM !== rec.scene) TSW.outM.visible = false; TSW.outM = null;
   const fresh = TSW.mode !== 'out', p = TSW.p, v = TSW.v; TSW.c0.set(TSW.c); tswTargets(S, n, TSW.tg); let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, TSW.tg[i * 3 + 1]); y1 = Math.max(y1, TSW.tg[i * 3 + 1]); }
-  const drum = TW.pr && TW.pr.drum ? TW.pr.drum.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .85 * TW.pr.drum.scale.y, 0)) : base.clone().add(new THREE.Vector3(-1, 1, 0));
-  for (let i = 0; i < n; i++) { const hf = (TSW.tg[i * 3 + 1] - y0) / Math.max(.1, y1 - y0); TSW.dl[i] = hf * .28 + Math.random() * .08; TSW.lk[i] = 0;
-    if (fresh || i >= TSW.nLive) { if (Math.random() < .45) { p[i * 3] = drum.x + (Math.random() - .5) * .1; p[i * 3 + 1] = drum.y + (Math.random() - .5) * .1; p[i * 3 + 2] = drum.z + (Math.random() - .5) * .1; const a = Math.random() * 6.283; v[i * 3] = Math.cos(a) * 2; v[i * 3 + 1] = Math.random() * 2.5; v[i * 3 + 2] = Math.sin(a) * 2; }
-      else { const a = Math.random() * 6.283, r = 2.6 + Math.random() * 1.6; p[i * 3] = base.x + Math.cos(a) * r; p[i * 3 + 1] = base.y + Math.random() * 3; p[i * 3 + 2] = base.z + Math.sin(a) * r - .8; v[i * 3] = -Math.sin(a) * 2.5; v[i * 3 + 1] = 0; v[i * 3 + 2] = Math.cos(a) * 2.5; }
-      TSW.c0[i * 3] = S.col[i * 3] * .4; TSW.c0[i * 3 + 1] = S.col[i * 3 + 1] * .4; TSW.c0[i * 3 + 2] = S.col[i * 3 + 2] * .4; TSW.rel[i] = 1; } }
-  TSW.sc = clamp(Math.sqrt(4000 / n), .75, 1.35); TSW.mode = 'form'; TSW.t = 0; TSW.rec = rec; TSW.S = S; TSW.nLive = n; TSW.base = base; TSW.y0 = y0; TSW.y1 = y1; TSW.chimed = false; TSW.D.value = 0; TSW.Y0.value = y0; TSW.E.value.copy(new THREE.Color(TW.col[rec.def.id] || '#36f4ff')).multiplyScalar(2.2); TSW.mesh.visible = true; TSW.mesh.count = n; return true; }
-// DISINTEGRATE: voxels born on her surface (her colours), released top-down with an outward kick
-function tswOut() { if (!TSW.n || !model || !selecting) return; const rec = RECS[CHARS[selIdx].id]; if (!rec || rec.scene !== model) return; const S = tswSample(rec); if (!S) return; tswEnsure(); const n = Math.min(TSW.n, TSW.CAP), base = selRoot.getWorldPosition(new THREE.Vector3());
-  const wasForm = TSW.mode === 'form'; if (!wasForm) tswTargets(S, n, TSW.p); let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, TSW.p[i * 3 + 1]); y1 = Math.max(y1, TSW.p[i * 3 + 1]); }
-  for (let i = 0; i < n; i++) { const hf = (TSW.p[i * 3 + 1] - y0) / Math.max(.1, y1 - y0), dx = TSW.p[i * 3] - base.x, dz = TSW.p[i * 3 + 2] - base.z, r = Math.hypot(dx, dz) || 1, k = .6 + Math.random() * 1.4;
-    TSW.v[i * 3] = dx / r * k - dz / r * .8; TSW.v[i * 3 + 1] = .2 + Math.random() * .8; TSW.v[i * 3 + 2] = dz / r * k + dx / r * .8; TSW.dl[i] = wasForm ? 0 : (1 - hf) * .32 + Math.random() * .06; if (!wasForm) { TSW.c[i * 3] = S.col[i * 3]; TSW.c[i * 3 + 1] = S.col[i * 3 + 1]; TSW.c[i * 3 + 2] = S.col[i * 3 + 2]; TSW.rel[i] = 0; } TSW.lk[i] = 0; }
-  TSW.sc = clamp(Math.sqrt(4000 / n), .75, 1.35); TSW.mode = 'out'; TSW.t = 0; TSW.nLive = n; TSW.base = base; TSW.D.value = 1.01; TSW.mesh.visible = true; TSW.mesh.count = n; tswSnd('crackle'); }
-function tswEnd() { TSW.mode = 'off'; TSW.D.value = 1.01; if (TSW.mesh) TSW.mesh.visible = false; }
-function tswTick(dt) { if (TSW.mode === 'off' || !TSW.mesh) { tswBed(0, 0, dt); return; } if (!selecting) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); /* TSW.slow: a debug slow-motion */
-  if (TSW.mode === 'form' && (model !== TSW.rec.scene || !model.visible)) { if (model !== TSW.rec.scene) { tswEnd(); return; } }
-  TSW.t += dt; const T = TSW.T, t = TSW.t, n = TSW.nLive, p = TSW.p, v = TSW.v, c = TSW.c, c0 = TSW.c0, tg = TSW.tg, base = selRoot.getWorldPosition(_tgcX), now = performance.now() / 1000, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-  const form = TSW.mode === 'form', S = TSW.S; if (form && t > T.gather * .5) tswTargets(S, n, tg);
-  const L = []; for (let j = 0; j < 4; j++) { const w = (.9 + j * .23) * (j & 1 ? -1 : 1), R = form ? .75 + j * .14 : 1 + t * .9 + j * .2; L.push([base.x + Math.cos(now * w + j * 1.57) * R, base.y + .35 + j * .4 + Math.sin(now * 1.7 + j) * .25, base.z + Math.sin(now * w + j * 1.57) * R * .8]); }
-  const fk = 2.1, ft = now * .8; let spd = 0, locks = 0; const fu = form ? sm(T.fuse0, T.fuse0 + T.fuse, t) : 0;
-  for (let i = 0; i < n; i++) { const i3 = i * 3; let px = p[i3], py = p[i3 + 1], pz = p[i3 + 2], vx = v[i3], vy = v[i3 + 1], vz = v[i3 + 2]; const u = t - TSW.dl[i];
-    // the curl flow (ABC: divergence-free) + the vortex round her axis
-    const fx = Math.sin(fk * pz + ft) + Math.cos(fk * py - ft * .7), fy = Math.sin(fk * px + ft * 1.3) + Math.cos(fk * pz), fz = Math.sin(fk * py + ft * .9) + Math.cos(fk * px);
-    const dx = px - base.x, dz = pz - base.z, rr = Math.hypot(dx, dz) || 1; let gx, gy, gz, flowW, vort, ms = TSW.ms[i], slow = .35, gain = TSW.ar[i];
-    if (form) { const tx = tg[i3], ty = tg[i3 + 1], tz = tg[i3 + 2];
-      if (TSW.lk[i]) { p[i3] = tx; p[i3 + 1] = ty; p[i3 + 2] = tz; v[i3] = v[i3 + 1] = v[i3 + 2] = 0; continue; }
-      if (u < T.gather) { const l = L[TSW.ld[i]]; gx = l[0]; gy = l[1]; gz = l[2]; flowW = 1.1; vort = 2.6; }
-      else if (u < T.org) { const k = sm(T.gather, T.org, u), tdx = tx - base.x, tdz = tz - base.z, ta = Math.atan2(tdz, tdx) + (1 - k) * 2.4 * (1 + (i & 1)), tr = Math.hypot(tdx, tdz) * k + .62 * (1 - k); gx = base.x + Math.cos(ta) * tr; gy = ty; gz = base.z + Math.sin(ta) * tr; flowW = .7 * (1 - k); vort = 1.6 * (1 - k); slow = .2; gain *= 1.3; }
-      else { gx = tx; gy = ty; gz = tz; flowW = 0; vort = 0; ms *= 1.6; slow = .18; gain *= 2.2; const ex = tx - px, ey = ty - py, ez = tz - pz, d2 = ex * ex + ey * ey + ez * ez; if (d2 < .0004 || u > T.lock) { TSW.lk[i] = 1; locks++; p[i3] = tx; p[i3 + 1] = ty; p[i3 + 2] = tz; continue; } } }
-    else { if (u < 0) continue; const l = L[TSW.ld[i]]; gx = l[0]; gy = l[1] + t * .25; gz = l[2]; flowW = 2.2; vort = 1.8; ms = 1.6 + TSW.ms[i] * .5; gain = TSW.ar[i] * .25; TSW.rel[i] = Math.min(1, TSW.rel[i] + dt * 3); }
+  const SRC = tswSrc(base); for (let i = 0; i < n; i++) { const i3 = i * 3, hf = (TSW.tg[i3 + 1] - y0) / Math.max(.1, y1 - y0); TSW.dl[i] = hf * .08 + Math.random() * .07; TSW.lk[i] = 0; TSW.own[i] = fresh || i >= TSW.nLive ? 0 : 1; TSW.s0[i3] = p[i3]; TSW.s0[i3 + 1] = p[i3 + 1]; TSW.s0[i3 + 2] = p[i3 + 2];
+    if (!TSW.own[i]) { const q = SRC[i % 5]; p[i3] = q.x; p[i3 + 1] = q.y; p[i3 + 2] = q.z; v[i3] = v[i3 + 1] = v[i3 + 2] = 0; TSW.c0[i3] = S.col[i3] * .4; TSW.c0[i3 + 1] = S.col[i3 + 1] * .4; TSW.c0[i3 + 2] = S.col[i3 + 2] * .4; } TSW.rel[i] = 1; }
+  tswShadow(rec.scene, false); TSW.sc = clamp(Math.sqrt(4000 / n), .75, 1.35); TSW.mode = 'form'; TSW.t = 0; TSW.rec = rec; TSW.S_ = S; TSW.nLive = n; TSW.y0 = y0; TSW.y1 = y1; TSW.chimed = false; TSW.swept = false;
+  TSW.On.value = 1; TSW.D.value = 0; TSW.S.value = y0 - .1; TSW.B.value.copy(base); TSW.E.value.copy(new THREE.Color(TW.col[rec.def.id] || '#36f4ff')).multiplyScalar(1.6); TSW.mesh.visible = true; TSW.mesh.count = n; return true; }
+// EXIT: she goes to energy, her cells vanish top-down; voxels burst off her surface + pink / blue smoke
+function tswOut() { if (!TSW.n || !model || !selecting) return false; const rec = RECS[CHARS[selIdx].id]; if (!rec || rec.scene !== model) return false; const S = tswSample(rec); if (!S) return false; tswEnsure(); tswPatch(model); const n = Math.min(TSW.n, TSW.CAP), base = selRoot.getWorldPosition(new THREE.Vector3());
+  const wasForm = TSW.mode === 'form'; tswTargets(S, n, TSW.tg); if (!wasForm) TSW.p.set(TSW.tg.subarray(0, n * 3)); let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, TSW.tg[i * 3 + 1]); y1 = Math.max(y1, TSW.tg[i * 3 + 1]); }
+  for (let i = 0; i < n; i++) { const i3 = i * 3, hf = (TSW.tg[i3 + 1] - y0) / Math.max(.1, y1 - y0), dx = TSW.tg[i3] - base.x, dz = TSW.tg[i3 + 2] - base.z, r = Math.hypot(dx, dz) || 1, k = .35 + Math.random() * 1.1;
+    TSW.v[i3] = dx / r * k + (Math.random() - .5) * 1.2; TSW.v[i3 + 1] = .2 + Math.random() * .7; TSW.v[i3 + 2] = dz / r * k + (Math.random() - .5) * 1.2; TSW.dl[i] = (1 - hf) * .32 + Math.random() * .05; TSW.lk[i] = 0; TSW.own[i] = 1;
+    TSW.c[i3] = S.col[i3]; TSW.c[i3 + 1] = S.col[i3 + 1]; TSW.c[i3 + 2] = S.col[i3 + 2]; TSW.rel[i] = 0; }
+  tswSmokeBurst(rec, S, base, y0, y1); TSW.sc = clamp(Math.sqrt(4000 / n), .75, 1.35); TSW.mode = 'out'; TSW.t = 0; TSW.nLive = n; TSW.rec = rec; TSW.S_ = S; TSW.y0 = y0; TSW.y1 = y1; TSW.outM = model; tswShadow(model, false);
+  TSW.On.value = 1; TSW.D.value = 1; TSW.S.value = -1e4; TSW.B.value.copy(base); TSW.E.value.copy(new THREE.Color(TW.col[rec.def.id] || '#36f4ff')).multiplyScalar(1.6); TSW.mesh.visible = true; TSW.mesh.count = n; tswSnd('crackle'); return true; }
+function tswEnd() { if (TSW.outM) { if (TSW.outM !== model || TW.hidden) TSW.outM.visible = false; tswShadow(TSW.outM, true); TSW.outM = null; } TSW.mode = 'off'; TSW.On.value = 0; TSW.D.value = 1; TSW.S.value = -1e4; if (TSW.mesh) TSW.mesh.visible = false; if (TSW.rec) tswShadow(TSW.rec.scene, true); }
+// (pass 2) no shadow before she is solid: her meshes stop casting while the swarm forms, restored at the fuse
+function tswShadow(o, on) { if (!o) return; o.traverse(c => { if (!c.isMesh) return; if (!on) { if (c.userData.tswCS === undefined) c.userData.tswCS = c.castShadow; c.castShadow = false; } else if (c.userData.tswCS !== undefined) { c.castShadow = c.userData.tswCS; delete c.userData.tswCS; } }); if (TGA.gun) TGA.gun.visible = TGA.gun.visible; }
+// (pass 2) the STREAM SOURCES: the drum's top (streams 0, 1) + the three print nozzles on the gantry (2-4); off-screen points when the gantry is folded away
+function tswSrc(base) { const P = TW.pr, out = []; const off = [[-2.6, 2.4, -1.2], [2.6, 2.2, -1], [-1.8, 3, -2.2], [2, 3, -2], [0, 3.4, -2.6]];
+  for (let j = 0; j < 5; j++) { let q = null; if (P && j < 2 && P.drum) q = P.drum.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .85 * P.drum.scale.y, 0)); else if (P && !P.fold && P.nz[j - 2] && P.nz[j - 2].lengthSq() > 0) q = P.nz[j - 2].clone();
+    out.push(q || base.clone().add(new THREE.Vector3(...off[j]))); } return out; }
+function tswTick(dt) { tswSmokeTick(Math.min(dt, .04) / (TSW.slow || 1)); if (TSW.mode === 'off' || !TSW.mesh) { tswBed(0, 0, dt); return; } if (!selecting) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); /* TSW.slow: a debug slow-motion */
+  if (TSW.mode === 'form' && model !== TSW.rec.scene) { tswEnd(); return; }
+  TSW.t += dt; const T = TSW.T, t = TSW.t, n = TSW.nLive, p = TSW.p, v = TSW.v, c = TSW.c, c0 = TSW.c0, tg = TSW.tg, base = selRoot.getWorldPosition(_tgcX).clone(), now = performance.now() / 1000, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  const form = TSW.mode === 'form', S = TSW.S_, y0 = TSW.y0, y1 = TSW.y1; tswTargets(S, n, tg); const SRC = form ? tswSrc(base) : null; TSW.B.value.copy(base);
+  // the field + the solidifier
+  let D, SL; if (form) { D = sm(T.b0, T.b1, t) * 1.03; SL = y0 - .1 + (y1 - y0 + .3) * sm(T.s0, T.s1, t); TSW.front = Math.min(y1, Math.max(y0, t < T.s0 ? y0 + (y1 - y0) * Math.min(1, D) : SL)); }
+  else { D = 1.03 - sm(0, T.out, t) * 1.06; SL = -1e4; if (TSW.outM && t > T.out + .03) TSW.outM.visible = false; }
+  TSW.D.value = D; TSW.S.value = SL;
+  const fk = 2.1, ft = now * .8; let spd = 0, locks = 0;
+  for (let i = 0; i < n; i++) { const i3 = i * 3; let px = p[i3], py = p[i3 + 1], pz = p[i3 + 2], vx = v[i3], vy = v[i3 + 1], vz = v[i3 + 2]; const u = t - TSW.dl[i], tx = tg[i3], ty = tg[i3 + 1], tz = tg[i3 + 2];
+    const fx = Math.sin(fk * pz + ft) + Math.cos(fk * py - ft * .7), fy = Math.sin(fk * px + ft * 1.3) + Math.cos(fk * pz), fz = Math.sin(fk * py + ft * .9) + Math.cos(fk * px); /* the ABC curl flow */
+    if (!form) { if (u < 0) { p[i3] = tx; p[i3 + 1] = ty; p[i3 + 2] = tz; continue; } const dr = Math.exp(-2.4 * dt); vx = vx * dr + fx * 1.4 * dt; vy = vy * dr + (fy * .8 + .9) * dt; vz = vz * dr + fz * 1.4 * dt; /* the burst: drag, the curl, a lift (it burns up) */
+      p[i3] = px + vx * dt; p[i3 + 1] = py + vy * dt; p[i3 + 2] = pz + vz * dt; v[i3] = vx; v[i3 + 1] = vy; v[i3 + 2] = vz; TSW.rel[i] = Math.min(1, TSW.rel[i] + dt * 8); continue; }
+    if (TSW.lk[i]) { p[i3] = tx; p[i3 + 1] = ty; p[i3 + 2] = tz; continue; }
+    let gx, gy, gz, flowW = 0, ms = TSW.ms[i], slow = .3, gain = TSW.ar[i];
+    if (u < T.gather) { /* STREAMS: a clockwise spiral ribbon from its source to its shell entry at its own height, a small tube offset spinning round it */
+      const j = i % 5, e = sm(0, 1, Math.max(0, u) / T.gather), sx = TSW.own[i] ? TSW.s0[i3] : SRC[j].x, sy = TSW.own[i] ? TSW.s0[i3 + 1] : SRC[j].y, sz = TSW.own[i] ? TSW.s0[i3 + 2] : SRC[j].z;
+      const ax = sx - base.x, az = sz - base.z, r0 = Math.hypot(ax, az), th0 = Math.atan2(az, ax), thE = Math.atan2(tz - base.z, tx - base.x) + 1.6 * (1 + (i & 1)); let dth = (thE - th0) % 6.283; if (dth > 0) dth -= 6.283; dth -= (j & 1) * 6.283;
+      const th = th0 + dth * e, r = r0 + (.55 - r0) * e, tr = .06 * (1 - .6 * e) * (.4 + (TSW.ph[i] % 1)), pa = TSW.ph[i] + now * 4; gx = base.x + Math.cos(th) * (r + Math.cos(pa) * tr); gy = sy + (ty - sy) * e + Math.sin(Math.PI * e) * .25 + Math.sin(pa) * tr; gz = base.z + Math.sin(th) * (r + Math.cos(pa) * tr);
+      if (u <= 0 && !TSW.own[i]) { p[i3] = gx; p[i3 + 1] = gy; p[i3 + 2] = gz; continue; } flowW = .25; ms = 9; slow = .1; gain *= 2.2; }
+    else if (u < T.org) { const k = sm(T.gather, T.org, u), tdx = tx - base.x, tdz = tz - base.z, ta = Math.atan2(tdz, tdx) + (1 - k) * 1.6 * (1 + (i & 1)), tr = Math.hypot(tdx, tdz) * k + .55 * (1 - k); gx = base.x + Math.cos(ta) * tr; gy = ty; gz = base.z + Math.sin(ta) * tr; ms = 8; slow = .12; gain *= 2.4; }
+    else { gx = tx; gy = ty; gz = tz; ms = 8; slow = .1; gain *= 3; const ex = tx - px, ey = ty - py, ez = tz - pz; if (ex * ex + ey * ey + ez * ez < .0004 || u > T.lock) { TSW.lk[i] = 1; locks++; p[i3] = tx; p[i3 + 1] = ty; p[i3 + 2] = tz; continue; } }
     let ex = gx - px, ey = gy - py, ez = gz - pz; const d = Math.hypot(ex, ey, ez) || 1, sp = ms * Math.min(1, d / slow); ex = ex / d * sp; ey = ey / d * sp; ez = ez / d * sp;
-    vx += ((ex - vx) * gain + fx * flowW - dz / rr * vort) * dt; vy += ((ey - vy) * gain + fy * flowW * .6) * dt; vz += ((ez - vz) * gain + fz * flowW + dx / rr * vort) * dt;
+    vx += ((ex - vx) * gain + fx * flowW) * dt; vy += ((ey - vy) * gain + fy * flowW * .6) * dt; vz += ((ez - vz) * gain + fz * flowW) * dt;
     px += vx * dt; py += vy * dt; pz += vz * dt; p[i3] = px; p[i3 + 1] = py; p[i3 + 2] = pz; v[i3] = vx; v[i3 + 1] = vy; v[i3 + 2] = vz; spd += Math.abs(vx) + Math.abs(vy) + Math.abs(vz); }
-  // write the instances
+  // the instances: the cubes of various sizes; on her they go as their cells build (and all of them under the solidifier); the burst ones shrink + burn out
   const P = TSW.P.array, C = TSW.C.array, A = TSW.A.array, sc = TSW.sc || 1;
-  for (let i = 0; i < n; i++) { const i3 = i * 3, i4 = i * 4, u = t - TSW.dl[i]; let s = TSW.sz[i] * sc, k = 1;
-    if (form) { const cm = sm(T.gather * .6, T.org, u); c[i3] = c0[i3] + (TSW.S.col[i3] - c0[i3]) * cm; c[i3 + 1] = c0[i3 + 1] + (TSW.S.col[i3 + 1] - c0[i3 + 1]) * cm; c[i3 + 2] = c0[i3 + 2] + (TSW.S.col[i3 + 2] - c0[i3 + 2]) * cm; s *= TSW.lk[i] ? .8 : 1; s *= 1 - sm(.15 + TSW.dl[i] * 1.2, .55 + TSW.dl[i] * 1.2, fu); A[i] = TSW.lk[i] ? TSW.ang[i] : TSW.ang[i] + now * TSW.spin[i]; }
-    else { s *= (.75 + .25 * TSW.rel[i]) * (1 - sm(T.out - .7, T.out, t)); A[i] = TSW.ang[i] + now * TSW.spin[i] * (u > 0 ? 1 : 0); }
-    P[i4] = p[i3]; P[i4 + 1] = p[i3 + 1]; P[i4 + 2] = p[i3 + 2]; P[i4 + 3] = s; C[i3] = c[i3] * k; C[i3 + 1] = c[i3 + 1] * k; C[i3 + 2] = c[i3 + 2] * k; }
+  for (let i = 0; i < n; i++) { const i3 = i * 3, i4 = i * 4, u = t - TSW.dl[i], rd = TSW.ph[i] % 1; let s = TSW.sz[i] * sc;
+    if (form) { const cm = sm(0, T.org, u); c[i3] = c0[i3] + (S.col[i3] - c0[i3]) * cm; c[i3 + 1] = c0[i3 + 1] + (S.col[i3 + 1] - c0[i3 + 1]) * cm; c[i3 + 2] = c0[i3 + 2] + (S.col[i3 + 2] - c0[i3 + 2]) * cm;
+      if (u < 0 && !TSW.own[i]) s *= .3; s *= 1 - sm(rd * .9, rd * .9 + .14, D); s *= sm(SL - .01, SL + .05, p[i3 + 1]); A[i] = TSW.lk[i] ? TSW.ang[i] : TSW.ang[i] + now * TSW.spin[i]; }
+    else { s *= u < 0 ? 0 : (.6 + .4 * TSW.rel[i]) * (1 - sm(.15, .6, u)); A[i] = TSW.ang[i] + now * TSW.spin[i]; }
+    P[i4] = p[i3]; P[i4 + 1] = p[i3 + 1]; P[i4 + 2] = p[i3 + 2]; P[i4 + 3] = s; C[i3] = c[i3]; C[i3 + 1] = c[i3 + 1]; C[i3 + 2] = c[i3 + 2]; }
   for (const a of [TSW.P, TSW.C, TSW.A]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
-  TSW.uE.value = form ? .35 + .5 * (1 - sm(0, T.org, t)) : .5;
-  if (form) { TSW.D.value = fu >= 1 ? 1.01 : fu * 1.02; if (!TSW.chimed && fu > .85) { TSW.chimed = true; tswSnd('chime'); } TSW.lockN += locks; tswTicks(dt); if (t >= T.end) { tswEnd(); return; } }
-  else if (t >= T.out) { tswEnd(); return; }
-  tswBed(Math.min(1, spd / Math.max(1, n) / 4), form ? 1 : 1 - sm(T.out - 1, T.out, t), dt); }
+  TSW.uE.value = form ? .3 + .6 * (1 - sm(0, T.lock, t)) : .9;
+  if (form) { if (!TSW.swept && t >= T.s0) { TSW.swept = true; tswSnd('sweep'); } if (!TSW.chimed && t >= T.s1 - .06) { TSW.chimed = true; tswSnd('chime'); } TSW.lockN += locks; tswTicks(dt);
+    if (t >= T.end) { tswEnd(); return; } tswBed(Math.min(1, spd / Math.max(1, n) / 4), 1 - sm(T.lock, T.lock + .4, t) * .7, dt); }
+  else { if (t >= T.outEnd) { tswEnd(); return; } tswBed(.5, 1 - sm(.2, .8, t), dt); } }
+// THE SMOKE (the exit): ~70 soft puffs, pink + blue, born top-down on her surface, rising + spreading, gone in ~1.3 s
+function tswSmokeEnsure() { if (TSW.smoke) return TSW.smoke; const N = 80, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), col = new Float32Array(N * 4), sz = new Float32Array(N); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(col, 4)); g.setAttribute('aS', new THREE.BufferAttribute(sz, 1));
+  const m = new THREE.ShaderMaterial({ uniforms: { uH: { value: 800 } }, transparent: true, depthWrite: false, toneMapped: false,
+    vertexShader: 'attribute vec4 aC; attribute float aS; uniform float uH; varying vec4 vC; void main() { vC = aC; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = aS * uH * projectionMatrix[1][1] * .5 / max(.1, -mv.z); }',
+    fragmentShader: 'varying vec4 vC; void main() { vec2 q = gl_PointCoord - .5; float r = length(q) * 2.; if (r > 1.) discard; float a = (1. - r * r) * (.75 + .25 * sin(atan(q.y, q.x) * 5. + vC.r * 9.)); gl_FragColor = vec4(vC.rgb, a * vC.a); }' });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; pts.userData.tkeep = 1; pts.renderOrder = 2; stage.add(pts);
+  return TSW.smoke = { pts, N, pos, col, sz, v: new Float32Array(N * 3), age: new Float32Array(N).fill(9), life: new Float32Array(N).fill(1), s0: new Float32Array(N), s1: new Float32Array(N), rgb: new Float32Array(N * 3), live: false }; }
+function tswSmokeBurst(rec, S, base, y0, y1) { const M = tswSmokeEnsure(), pk = [1, .23, .82], cy = [.21, .95, 1], vi = [.62, .45, 1]; for (let k = 0; k < M.N; k++) { const i = Math.floor(Math.random() * Math.min(TSW.n, TSW.CAP)), i3 = i * 3, hf = (TSW.tg[i3 + 1] - y0) / Math.max(.1, y1 - y0);
+    M.pos[k * 3] = TSW.tg[i3]; M.pos[k * 3 + 1] = TSW.tg[i3 + 1]; M.pos[k * 3 + 2] = TSW.tg[i3 + 2]; const dx = TSW.tg[i3] - base.x, dz = TSW.tg[i3 + 2] - base.z, r = Math.hypot(dx, dz) || 1;
+    M.v[k * 3] = dx / r * (.2 + Math.random() * .5); M.v[k * 3 + 1] = .25 + Math.random() * .5; M.v[k * 3 + 2] = dz / r * (.2 + Math.random() * .5); M.age[k] = -((1 - hf) * .3 + Math.random() * .08); M.life[k] = .8 + Math.random() * .6; M.s0[k] = .06 + Math.random() * .06; M.s1[k] = .45 + Math.random() * .4;
+    const cc = k % 5 === 4 ? vi : k & 1 ? pk : cy; M.rgb.set(cc, k * 3); } M.live = true; M.pts.visible = true; }
+function tswSmokeTick(dt) { const M = TSW.smoke; if (!M || !M.live) return; let any = false; M.pts.material.uniforms.uH.value = innerHeight * renderer.getPixelRatio();
+  for (let k = 0; k < M.N; k++) { M.age[k] += dt; const a = M.age[k], L = M.life[k]; if (a < 0 || a > L) { M.col[k * 4 + 3] = 0; M.sz[k] = 0; if (a < 0) any = true; continue; } any = true; const u = a / L, dr = Math.exp(-1.6 * dt);
+    M.v[k * 3] *= dr; M.v[k * 3 + 2] *= dr; M.v[k * 3 + 1] = M.v[k * 3 + 1] * dr + .35 * dt; for (let q = 0; q < 3; q++) M.pos[k * 3 + q] += M.v[k * 3 + q] * dt;
+    M.sz[k] = M.s0[k] + (M.s1[k] - M.s0[k]) * (1 - (1 - u) * (1 - u)); const al = (u < .12 ? u / .12 : 1 - (u - .12) / .88) * .62; M.col[k * 4] = M.rgb[k * 3]; M.col[k * 4 + 1] = M.rgb[k * 3 + 1]; M.col[k * 4 + 2] = M.rgb[k * 3 + 2]; M.col[k * 4 + 3] = al; }
+  const g = M.pts.geometry; g.attributes.position.needsUpdate = g.attributes.aC.needsUpdate = g.attributes.aS.needsUpdate = true; if (!any) { M.live = false; M.pts.visible = false; } }
 // SOUND: synthesised on the game's context (audio() / OUT()), so nothing new to load
 function tswSnd(k) { try { const ac = audio(); if (!ac || ac.state !== 'running') return; const o = OUT(), t0 = ac.currentTime;
   if (k === 'chime') { try { sfxSet('pu_chime', .32, 1.18, 1.26); } catch (e) {} [1, 1.5, 2.01, 3].forEach((r, j) => { const os = ac.createOscillator(), g = ac.createGain(); os.type = 'sine'; os.frequency.value = 880 * r; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.05 / (j + 1), t0 + .01 + j * .03); g.gain.exponentialRampToValueAtTime(.0001, t0 + .9 + j * .1); os.connect(g); g.connect(o); os.start(t0); os.stop(t0 + 1.1); }); return; }
+  if (k === 'sweep') { const nb = tswNoise(ac), sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), d = TSW.T.s1 - TSW.T.s0; sr.buffer = nb; sr.loop = true; f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(300, t0); f.frequency.exponentialRampToValueAtTime(4200, t0 + d); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.16, t0 + d * .8); g.gain.exponentialRampToValueAtTime(.0001, t0 + d + .25); sr.connect(f); f.connect(g); g.connect(o); sr.start(t0); sr.stop(t0 + d + .3);
+    const os = ac.createOscillator(), g2 = ac.createGain(); os.type = 'sawtooth'; os.frequency.setValueAtTime(70, t0); os.frequency.exponentialRampToValueAtTime(220, t0 + d); const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; g2.gain.setValueAtTime(0, t0); g2.gain.linearRampToValueAtTime(.06, t0 + .2); g2.gain.exponentialRampToValueAtTime(.0001, t0 + d + .2); os.connect(lp); lp.connect(g2); g2.connect(o); os.start(t0); os.stop(t0 + d + .3); return; } /* (927) the solidifier: a rising hiss + hum */
   if (k === 'crackle') { const nb = tswNoise(ac); for (let j = 0; j < 28; j++) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), at = t0 + Math.pow(Math.random(), 1.6) * .55; s.buffer = nb; f.type = 'bandpass'; f.Q.value = 6; f.frequency.setValueAtTime(5200 - j * 120 + Math.random() * 900, at); f.frequency.exponentialRampToValueAtTime(700, at + .05); g.gain.setValueAtTime(.09 * (1 - j / 34), at); g.gain.exponentialRampToValueAtTime(.0001, at + .03 + Math.random() * .03); s.connect(f); f.connect(g); g.connect(o); s.start(at, Math.random() * 1.5, .08); } } } catch (e) {} }
 function tswNoise(ac) { if (TSW.nb) return TSW.nb; const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return TSW.nb = b; }
 function tswTicks(dt) { TSW.tickT -= dt; if (TSW.lockN <= 0 || TSW.tickT > 0) return; try { const ac = audio(); if (!ac || ac.state !== 'running') { TSW.lockN = 0; return; } const o = OUT(), t0 = ac.currentTime, k = Math.min(3, Math.ceil(TSW.lockN / 60));
@@ -1195,7 +1234,7 @@ function twPrinterTick(dt) { const P = TW.pr, R = TW.root; if (!P) return; const
   // the colours: red idle, her colour once locked
   { const c = cartOf(selIdx).col, red = new THREE.Color(.9, .15, .25), k = TW.ins ? lock : 0, cc = red.clone().lerp(c.clone().multiplyScalar(2.2), k); P.stripM.color.copy(cc); P.portM.color.copy(cc); if (TW.light) TW.light.color.copy(c).lerp(new THREE.Color(1, 1, 1), .45); }
   // the print arms: parked up; during the print their nozzles ride the plane's edge
-  const printing = TW.rv.t >= 0 && TW.rv.t >= TW.rv.flash && TW.rv.t < TW.rv.flash + TW.rv.scan, py = TW.clip.constant - R.position.y;
+  const swP = TSW.mode === 'form' && TSW.t > TSW.T.gather * .7 && TSW.t < TSW.T.s1, printing = swP || (TW.rv.t >= 0 && TW.rv.t >= TW.rv.flash && TW.rv.t < TW.rv.flash + TW.rv.scan), py = swP ? TSW.front - R.position.y : TW.clip.constant - R.position.y; /* (pass 2) the arms JOIN the swarm: parked up, their nozzles pour two of the streams; then they dive + ride the voxels' lock front up her body */
   P.arms.forEach((A, k) => { const m = A.m.clone(), dir = new THREE.Vector3(Math.sin(A.a), 0, Math.cos(A.a)); let nzL, edgeL;
     if (printing) { const ang = t * 7 + k * 2.094; edgeL = new THREE.Vector3(Math.sin(ang) * .42, py, Math.cos(ang) * .42); nzL = edgeL.clone().add(new THREE.Vector3(Math.sin(ang) * .12, .14, Math.cos(ang) * .12)); }
     else { nzL = m.clone().addScaledVector(dir, -.28).add(new THREE.Vector3(0, -.42 + Math.sin(t * 1.3 + k) * .02, 0)); edgeL = nzL.clone(); }
