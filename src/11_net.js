@@ -188,7 +188,7 @@ function netStep(dt) { try { mapStep(dt); beaconStep(); bigStep(dt); mapXPlace()
 function netStatus() { if (NETQ.find) return netQmStatus(); if (!NET.on) return ''; const n = netHumanIds().length + 1, open = NET.ws && NET.ws.readyState === 1, el = Math.round((performance.now() - NET.t0) / 1000);
   if (!open) return el >= 4 ? 'waking the server... ' + el + ' s (a sleeping free server takes up to ~1 min)' : 'connecting to ' + NET.room + '...';
   if (NET.myId == null) return 'joining ' + NET.room + '...';
-  return 'in room ' + NET.room + ' · ' + n + ' player' + (n > 1 ? 's' : '') + (n > 1 ? ' · ping ' + (NET.ping || '?') + ' ms' : ' (waiting for a friend)') + ' · ' + (netIsHost() ? 'HOST (you run the match + enemies)' : 'GUEST (the host runs the enemies)') +
+  return 'in room ' + NET.room + ' · ' + n + ' player' + (n > 1 ? 's' : '') + (n > 1 ? ' · ping ' + (NET.ping || '?') + ' ms' : ' (waiting for a friend)') + ' · ' + (netIsHost() ? (NET.coop && !NET.match ? 'HOST' : 'HOST (you run the match + enemies)') : (NET.coop && !NET.match && NETCO.zones ? 'GUEST (each of us runs the enemies round us)' : 'GUEST (the host runs the enemies)')) +
     (typeof netStatus2 === 'function' ? netStatus2() : '') + (NET.err ? ' · ERR ' + NET.err : ''); }
 function netChip() { if (!NET.chip) return; const t = netStatus(); NET.chip.style.display = t ? 'block' : 'none'; if (NET.chip.textContent !== t) NET.chip.textContent = t; }
 function netUi() { if (!NET.bHost) return; if (NET.bSrv) NET.bSrv.textContent = 'ONLINE SERVER: ' + (NET.srv === 'cf' ? 'CLOUDFLARE (ours, never sleeps)' : 'ROBITS (his Render relay; sleeps)') + ' (tap = switch)'; if (NETQ.btn) { NETQ.btn.textContent = NETQ.find ? 'ONLINE: QUICK MATCH -- finding... (tap = stop)' : 'ONLINE: QUICK MATCH ' + (NETMATCH[NET.mode] ? NET.mode.toUpperCase() : 'FFA4') + ' (no code: drops you in)'; NETQ.btn.style.display = NET.on && !NET.pub ? 'none' : ''; } NET.bHost.textContent = NET.on ? 'ONLINE: LEAVE ROOM ' + NET.room : 'ONLINE: HOST ROOM (makes a code)'; NET.bJoin.style.display = NET.on ? 'none' : ''; if (typeof netUi2 === 'function') netUi2(); netChip(); }
@@ -293,7 +293,7 @@ function netAuth(f) { NET.authOK = 1; NET.replay = 1; try { f(); } finally { NET
 function netCoopSync(to) { if (!NET.coop || NET.myId == null || !NET.on) return; const pr = [], hd = [];
   for (const R of PROPS) if (!R.alive && R.nsid != null) pr.push(R.nsid); for (const S of HIVE.live) { for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]); if (S.B && !S.B.alive) hd.push([S.D.id, -1]); for (const T of S.thr || []) if (!T.alive) hd.push([S.D.id, T.i]); } /* (build 562) + the beacon's core (05d) */
   const mem = {}; for (const id in HIVE.mem) { const M = HIVE.mem[id]; if (M.dead.length || M.open || M.taken || M.armed) mem[id] = { d: M.dead.slice(), o: M.open ? 1 : 0, t: M.taken ? 1 : 0, a: M.armed ? 1 : 0 }; }
-  netEv('sy', { to, pr: netIsHost() ? pr : [], hd, mem, mo: NET.mode }); }
+  netEv('sy', { to, pr, hd, mem, mo: NET.mode }); }
 // (CO-OP step 4, docs/COOP.md 1.3) SHARED SECTOR PROGRESS. HIVE.mem (dead hubs, an opened core, a taken crystal, an armed beacon) is the ROOM's: every change
 // is told to everyone (`hd` a hub / core, `ct` the crystal, `sa` the beacon armed) and lands the same way here -- through the real code under netAuth when
 // the sector is loaded (the hub shatters, the core blows, the beacon's pulse + beam + dome + radio play), or into HIVE.mem when it is not (it comes back that
@@ -325,7 +325,7 @@ function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'ct') { netCrystalIn(m.s, m.w); return; }
   if (e === 'sa') { netArmIn(m.s); return; }
   if (e === 'gt') { netGbIn(m.g); return; }
-  if (e === 'sy') { if (NET.guest && src === netHostId()) for (const i of m.pr || []) { const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) netHdIn(sid, i); netMemIn(m.mem); return; } }
+  if (e === 'sy') { for (const i of m.pr || []) {     /* (step 8) a smashed crate is smashed for good: anyone's word, so a host coming back after a migration catches up */ const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) netHdIn(sid, i); netMemIn(m.mem); return; } }
 // a host smash of a crate (host-side, its own or a guest's intent) tells the guests
 function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; if (R.nsid != null) netEv('pk', { i: R.nsid }); }
 // (CO-OP step 2) a prop by its stable net id ('p<n>', fixed at boot in 01): never a PROPS index, which differs between phones once one has spliced it
@@ -351,11 +351,14 @@ function netCoopHost(now) { if (now - (NET.snapT || 0) < 1000 / NETCO.hz) return
   if (Object.keys(NET.peers).length && (L.length || NET.snapN)) netEv('sn', { L }); NET.snapN = L.length; }
 let _netCenSaved = null;
 function netStep2(dt, now) { const me = String(NET.myId), hid = netHostId(), coop = NET.on && NET.coop && NET.myId != null;
-  let guest = coop && (hid !== me || NET.wasGuest);
-  if (!coop) { NET.wasGuest = 0; guest = false; }
+  /* (CO-OP step 8, docs/COOP.md 5.2) HOST MIGRATION: no latch any more -- the host is always netHostId(), so when it leaves (player_left, or 8 s silent and dropped)
+     the next in the host order simply IS the host. Nothing needs handing over: every phone already runs its own zone's enemies (step 3), every phone holds the
+     room's sector memory (step 4), and the old host's bodies are adopted where they stand by whoever's zone they are in (netCoopAfter). A toast says who. */
+  const guest = coop && hid !== me;
+  if (coop && NET.lastHid && NET.lastHid !== hid && NET.peers[NET.lastHid] == null) hiveToast(hid === me ? 'YOU ARE THE HOST' : 'NEW HOST', hid === me ? 'THE HOST LEFT' : ((NET.peers[hid] && NET.peers[hid].name) || '').toUpperCase());
+  NET.lastHid = coop ? hid : null;
   { const H = NET.peers[hid], bf = H && H.buf; const ht = H ? Math.max(H.lastT || 0, bf && bf.length ? bf[bf.length - 1].t : 0, NET.hostT || 0) : NET.hostT || now;     /* (step 3) ANY word from the host counts (a far host streams no enemies) */
-    NET.freeze = guest && (hid === me || now - ht > NETCO.lostT) ? 1 : 0; }     /* the host is gone (or silent): hold everything, wait */
-  if (guest && hid !== me) NET.wasGuest = 1;
+    NET.freeze = guest && !NETCO.zones && now - ht > NETCO.lostT ? 1 : 0; }     /* HOST ONLY zones: hold everything while the host is silent; SHARED zones: my own zone runs on, its mirrors just hold */     /* the host is gone (or silent): hold everything, wait */
   if (guest !== !!NET.guest) netGuestSet(guest);
   if (coop && !NET.freeze) netCoopHost(now);
   if (coop) netReviveStep(dt); else if (NETRV.el) netRvPill('');

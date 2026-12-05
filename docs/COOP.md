@@ -309,6 +309,13 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   else her own safe spot. Solo, versus or switched off: the story KO as before. Perf ONLINE: CO-OP REVIVE ON / OFF, CO-OP BLEED-OUT, CO-OP REVIVE TIME.
   Not built: crawling and firing the pistol while downed, and getting hit pausing a revive. NOT tested at runtime: the game's functions can't be
   reached from a test page, so this is checked by review only. It needs two phones.
+- **Step 8** (host migration): the `NET.wasGuest` latch is gone, so the host is always `netHostId()`. When it leaves (`player_left`, or dropped
+  after 8 s of silence), the next in the host order simply IS the host. No checkpoint (`ck`) is needed, because nothing lives on the host alone:
+  every phone runs its own zone's enemies (step 3) and holds the room's sector memory (step 4). The old host's bodies are adopted where they stand
+  by whoever's zone they're in. A toast says "YOU ARE THE HOST" or "NEW HOST <NAME>". The FREEZE only applies in HOST ONLY zones now; with SHARED
+  zones a silent host's mirrors just hold. Smashed crates count from anyone's SYNC, so a returning host catches up. A rejoin after the app was in
+  the background keeps its place (`jax.netroom`, as before). The checkpoint idea comes back for WAVES (the wave number and budget).
+  Tested headless: the host's page closed, and within 5 s the guest was host, not frozen, and had adopted all 27 of the old host's enemies (owned 9 -> 38).
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 
