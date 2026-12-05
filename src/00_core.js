@@ -21,7 +21,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 967; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 974; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -31,6 +31,20 @@ document.getElementById('build').textContent = 'BUILD ' + BUILD;
 const CANVAS_AA = /[?&]canvasaa=1/.test(location.search) || (!/[?&]canvasaa=0/.test(location.search) && !matchMedia('(pointer: coarse)').matches);
 const renderer = new THREE.WebGLRenderer({ antialias: CANVAS_AA, powerPreference: 'high-performance', stencil: true }); // (stencil: the x-ray silhouette, build 127)
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+// (971, his iPhone: "A problem repeatedly occurred" -- iOS killed the tab for MEMORY twice, then Safari gave up) MEMSAFE: (1) a TEXTURE CAP: every texture is
+// downscaled at upload to MEMSAFE.cap px (three resizes anything over capabilities.maxTextureSize): 1024 on touch devices, 512 in LOW-MEM, desktop untouched.
+// (2) CRASH DETECTION: 'jax.alive' is 'boot' / 'start' while a risky stretch runs and 'ok' once it has run clean (10-15 s) or the page closes normally; a boot
+// that finds it NOT ok counts a crash -> LOW-MEM mode (512 px textures, DPR 1.25, the title keeps only her) until a clean 2-minute play clears it.
+// Perf LOOK: MEMORY MODE AUTO / LOW / NORMAL (jax.memmode)
+const MEMSAFE = (() => { let mode = 'AUTO', crashes = 0, prev = null; try { mode = localStorage.getItem('jax.memmode') || 'AUTO'; prev = localStorage.getItem('jax.alive'); crashes = +(localStorage.getItem('jax.crashes') || 0);
+    if (prev && prev !== 'ok') { crashes++; localStorage.setItem('jax.crashes', String(crashes)); } localStorage.setItem('jax.alive', 'boot'); } catch (e) {}
+  const touch = matchMedia('(pointer: coarse)').matches, low = mode === 'LOW' || (mode === 'AUTO' && crashes > 0);
+  return { mode, crashes, prev, touch, low, cap: low ? 512 : touch && mode !== 'NORMAL' ? 1024 : 0,
+    mark(st) { try { localStorage.setItem('jax.alive', st); } catch (e) {} }, clean() { try { localStorage.setItem('jax.crashes', '0'); } catch (e) {} } }; })();
+if (MEMSAFE.cap) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, MEMSAFE.cap);
+if (MEMSAFE.low) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+setTimeout(() => { try { if (localStorage.getItem('jax.alive') === 'boot') MEMSAFE.mark('ok'); } catch (e) {} }, 15000); /* the boot + title ran 15 s clean */
+addEventListener('pagehide', () => MEMSAFE.mark('ok')); /* a normal close / reload is not a crash (a killed tab never fires this) */
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;

@@ -376,7 +376,7 @@ function update(dt) {
     const fxl = Math.sin(P.yaw), fzl = Math.cos(P.yaw);
     const ax = (P.vel.x - (P.pvx ?? P.vel.x)) / dt, az = (P.vel.z - (P.pvz ?? P.vel.z)) / dt; P.pvx = P.vel.x; P.pvz = P.vel.z;
     const yr = Math.atan2(Math.sin(P.yaw - (P.pyaw ?? P.yaw)), Math.cos(P.yaw - (P.pyaw ?? P.yaw))) / dt; P.pyaw = P.yaw;
-    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.kd && P.rollT <= 0 && !swinging() ? 1 : 0;
+    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.grind && !P.kd && P.rollT <= 0 && !swinging() ? 1 : 0; /* (974) no run lean on a rail */
     P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
@@ -405,12 +405,13 @@ function update(dt) {
   }
   wrPose(); /* (build 256) on a wall: the body leans off it */
   const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
-  const sp = P.wr ? (P.wr.kind === 'cling' ? 0 : 1) : clamp(hv.length() / RUN, 0, 1); /* on a wall: the run cycle at full stride */
+  const sp = P.grind ? 0 : P.wr ? (P.wr.kind === 'cling' ? 0 : 1) : clamp(hv.length() / RUN, 0, 1); /* on a wall: the run cycle at full stride */ /* (974) on a rail: no run cycle -- the base holds idle under the GRIND STANCE (07c grIK) */
   // velocity in his own frame: x = his left, y = his forward
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
   animate(dt, moveLocal, sp);
   wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */
+  if (!selecting) grIK(dt); /* (974) THE GRIND STANCE: side-on, crouched, feet on the rail, arms out (07c) */
 
   // the launcher rides his right shoulder, pointing where he faces
   if (model && shoulderR) {
@@ -616,6 +617,12 @@ function giMap(dt) {
   if (GIM.ft <= 0) { GIM.ft = GIM.farEvery; giFill(GI.far); }
 }
 function giSweep(root) { root.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) GI.patch(m, o.isSkinnedMesh); }); }
+/* (946, his: "it loads, PRESS START, the title -- then it RESETS (iOS killed the tab: memory)") the BOOT warm is the TITLE's only: the material patches + the
+   stage's programs. The play world's textures (~170 MB decoded, more with mips on the GPU) are no longer uploaded behind the title -- the play loader's
+   warmAll does that at START, as it always also did */
+function warmTitle() { const t0 = performance.now(); try { warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
+  const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); postDraw(renderer, stage, camera); renderer.render(stage, camera); for (const o of culled) o.frustumCulled = true; } catch (e) { console.warn('warm title', e); }
+  console.log('[warm title] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms'); }
 function warmAll() {
   giSweep(scene);
   const t0 = performance.now(), shown = [], tmp = new THREE.Group();
@@ -1098,6 +1105,8 @@ const SANDBOXES = [
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
   { q: 'sb=emp', name: 'EMP vs MISSILES', d: 'turrets fire homing rockets: hear the lock tone, EMP them at the last second (09e)' },
+  { q: 'sb=grind', name: 'GRIND RAILS', d: 'the generated city with rails grown on every roof edge, ledge and cable: land on one to grind (07c)' },
+  { q: 'sb=tunnel', name: 'TUNNELS', d: 'manholes into the underground: shoot the plug, drop in, walk the tunnel (01b)' },
 ];
 // (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
 // FILM MODE (body.film). QUIT TO TITLE from a sandbox: sbTitleUrl() -- the page without the sandbox query (a sandbox's world is built at boot)

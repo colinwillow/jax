@@ -38,12 +38,41 @@ Sometimes a little kicker jump at the end of a rail, sometimes loops.
 - Later: level regions that spawn themselves in, some with more jumps / rails (a skate / grind district).
 
 ## INTEGRATION (Colin, Dec 5 2026): everything builds on everything
-Rails are not a one-off spot. They come from, and fit into, the block city that is already there. His words: "the grind rail would be able to work with the buildings that are already there... some sort of height map built from the blocks... they integrate... if we add it to the procedural generation it'll just fit right in, mixed with everything that's already there."
-- **Procedural, from the blocks.** A generator step (in 02_mega's chunk generation) emits rail paths from block geometry, or from a height map of the blocks, with the chunk's seed. Sources: roof edges, parapets, ledges, bridge / deck rails, cables between towers, crane jibs, stair handrails. The city sprouts rails on its own.
-- **Respect the surroundings.** No rail through a wall. Every end either lands on a real surface or launches into open air.
-- **Burst-through (planned).** Breakable cells in a rail's path get smashed while she grinds (the existing breakable cells + smash system). Rails break or fall when the blocks holding them are destroyed (each rail remembers its supporting cells).
-- **One data path.** The sandbox (`?sb=grind`) is where it gets built and tuned, but it uses the same generator / rail registry the city will use (rails = `{ grind: 1, pts, ... }` in `GRIND.rails`, fed by the generator). Turning rails on in the main game is a flag, not a port.
-- Status: build 955 (step 1) shipped before this steer. Its yard is hand-placed control points on posts, but already in the shared shape (`GRIND.rails`, `grRail(points)`). Next: the sandbox yard is rebuilt from real block structures, with its rails emitted by the block-edge generator.
+Rails come from the procedural city and fit into what is already there. His words: "the grind rail would be able to work with the buildings that are already there... if we add it to the procedural generation it'll just fit right in, mixed with everything that's already there."
+- **One data path.** The sandbox (`?sb=grind`) is the ordinary generated city with the rail generator forced on. In the main game the same generator runs behind the GRIND RAILS IN CITY switch. Rails are stored per chunk and unload with it; the catch only looks at the 3 x 3 chunks round her.
+- **Respect the surroundings.** A piece is placed only where its whole corridor (the rail plus 2.2 m of body room over it) is clear of every block and STATIC prop. Each end either lands on a real surface or launches into open air.
+- **Burst-through (planned).** Breakable blocks in a rail's path get smashed while she grinds, and rails fall when what holds them is destroyed.
+
+### Course correction after build 968 (his words)
+"Grind rails at the top of buildings is really stupid... it completely ruined the dynamic of the game." Build 968 traced a rail along every roof edge, ledge and wall top. **All of that is removed** (build 974). Rails are not traced building edges.
+
+## THE RAIL KIT (build 974 on)
+Rails are **their own objects, like a ramp or a jump**: "you're riding around on your motorcycle, you see a jump, you hit it." Each piece has its own look, a designed start and end, and a reason to be where it is. A rail is an invitation you SEE from the street (Jet Set Radio). The procedural city places them as a kit, connecting real things, mixed in later with the bike's ramps and jumps.
+
+Sizes come from her move table: run 6.8 m/s; jump apex 2.4 m; double jump apex 4.8 m; ride speed at least 7 m/s (GRIND MIN SPEED); end launch +2.5 m/s up.
+
+| Piece | Status | Shape and size | Look | Where the generator puts it |
+|---|---|---|---|---|
+| **FLOAT** | built (974) | 12-20 m, a gentle S (up to 0.9 m sideways, a 0.25 m rise in the middle). LOW: rail top 1.9-2.2 m (single jump). HIGH: 3.2-3.6 m (double jump). | Hangs in the air on JET THRUSTERS: pods every ~4.5 m with flickering flames under the rail. | Open street or plaza: a corridor clear of blocks and props, at least 9 m from other pieces. |
+| **ON-RAMP** | built (974) | Starts ON THE STREET (lip 0.4 m) and rises straight onto a real roof or terrace 3-8 m up, about 2.6 m of run per metre of rise (~21 deg), 8-18 m long. Ends 0.6 m in over the roof. | Posts down to the street. | A roof / terrace edge that drops straight to the street, with a clear street corridor out from it. |
+| **LINK** | planned | 15-40 m between two OBJECTS OF INTEREST: a hive to a crane, a plaza to a sky-bridge, a beacon to a rooftop pad. Ends on each landmark's deck. | Thrusters or pylons, by length. | Pairs of landmarks from the chunk's own records (hives, cranes, beacons, sky-bridges, jet pads) within reach, with a clear line between them. |
+| **CURL** | planned | A horizontal loop / spiral round a pillar, tower or tree (radius 4-6 m, climbing 1-3 m a turn). A launch off the top. | Thrusters. | Round a lone tall thing in a plaza. |
+| **LOOP** | planned | A vertical loop. Needs ride support for upside-down (the bike's loop solved the same thing). | Thrusters. | Long straight streets / avenues. |
+| **CHAIN** | planned | 2-4 FLOATs in a line with gaps she can jump (2-4 m at ride speed). | As FLOAT. | Long open streets. |
+| **KICKER rails** | planned (step 5) | A short rail ending in an up-kick for big air. | - | Into a FLOAT / ON-RAMP chain, or next to the bike's ramps. |
+
+Density: GRIND KIT DENSITY (pieces per chunk: up to one ON-RAMP and up to two FLOATs at 100%; the sandbox forces 100%).
+
+## THE GRIND POSE
+She must look like she's GRINDING, not running: a skateboard-style stance (crouched, side-on, arms out for balance, feet planted, a little sway). He asked for a MIXAMO skateboarding animation.
+- **Checked (build 974):** there is no skateboard, grind or balance clip in her set (animations/, the character GLBs, the 65 clips in tools/mixamo/cyanide_motions.json).
+- **Stand-in (build 974): a procedural stance** (07c grIK). The base layer is held on idle (no run cycle). Her body turns SIDE-ON (GRIND STANCE ANGLE, default 70 deg), the hips drop into a crouch (GRIND CROUCH), and both feet are IK'd flat onto the rail, front and back. The knees bend forward, and the arms go out along the rail for balance (the gun arm only when she isn't shooting). There's a slow sway plus a small bob. It eases in on the catch and out on leaving.
+- **The Mixamo clips to download** (real names and IDs from tools/mixamo/mixamo_index.json):
+  - **Skateboarding**, the in-place loop: 1.17 s, `c9c79a29-b96c-11e4-a802-0aaa78deedf9`, with sliders Arms / Movement / Stance. This is the one to use for the grind stance.
+  - **Skateboarding**, the travelling version: 2.33 s, `c9c779c3-b96c-11e4-a802-0aaa78deedf9`, sliders Style / Stance. A second look.
+  - **Crouch Idle**, `c9cecb5b-b96c-11e4-a802-0aaa78deedf9` (1.67 s loop). A crouched base if the skateboard clip's legs read wrong on a thin rail.
+  - Settings, the same as the rest of her set (tools/mixamo/README.md): FBX binary, **Without Skin**, **30 fps**, **In Place** ticked where offered, on her uploaded character (so it's fitted to her body). Name the files `grind.fbx`, `grind_b.fbx`, `grind_crouch.fbx`.
+  - When they land, `grind` becomes the base layer on a rail, and the procedural stance is kept only for the feet-on-rail IK.
 
 ## 6. Fun extras he floated (not in the first builds)
 - Roller skates (rollerblades) as a movement mode.
@@ -55,7 +84,7 @@ Rails are not a one-off spot. They come from, and fit into, the block city that 
 3. **Shooting while grinding** + the 3-D CONTROL tap.
 4. **Grind tricks** (swipe 180 / 360 / hand plant) + end flips.
 5. **Kickers + loops.**
-6. **Into the world**: the block-edge rail generator switched on in the city's procedural generation (see INTEGRATION), not hand-placed pieces.
+6. **Into the world**: the rail KIT generator switched on in the city (GRIND RAILS IN CITY), with the planned pieces (LINK, CURL, LOOP, CHAIN) added one by one.
 
 Every switch (snap radius, speed boost, 3-D control on / off, trick set) goes in the perf debug panel.
 

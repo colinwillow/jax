@@ -807,6 +807,10 @@ function readInput() {
     if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
     input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
   }
+  /* (968) THE RISING ROCKET's charge: the right stick HELD DOWN on the ground (past FIRE.at for RKT.wait s -- a swipe is over sooner and stays the SLIDE;
+     on the ground a held down did nothing in KORAJIN's stick), V held (keyboard), R3 held (gamepad, set below). 05g rktTick reads input.rkHold */
+  { const dn = pads.R.id !== null && pads.R.y > FIRE.at && pads.R.y > Math.abs(pads.R.x); if (dn) { if (!pads.R.rkT) pads.R.rkT = now; } else pads.R.rkT = 0;
+    input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && ((dn && now - pads.R.rkT > RKT.wait * 1000) || !!keys.KeyV || !!GP.r3Hold); }
   input.downShot = relDown(input.downShot); /* (build 837) release guns: hold aims down, the lift fires one (09 relDown) */
   input.firing = relFire(input.firing); /* (build 820) HOLD TO AIM, RELEASE TO FIRE on the touch right pad (09 RF) */
   if (keys.KeyX && !player.grounded && isGun()) input.downShot = true;
@@ -836,7 +840,8 @@ function readInput() {
     // B (build 902; was X) in the air = the air attack; only the left stick held DOWN (toward the camera) + B = the slam
     if (g.hit(1)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); } }
     { const up = g.ry < -.8; if (up && !GP.ryUp && ((player.wr && (player.wr.kind === 'up' || player.wr.kind === 'cling')) || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
-    if (SCOPE.want && g.hit(11)) SCOPE.step = SCOPE.step === 2 ? 1 : 2; /* (build 891) R3 down the scope = zoom 2 (09f) */ else if (g.hit(11) && player.grounded) input.slide = true; /* (build 902) R3 only: L3 is the dodge */ // (build 188) click EITHER stick = the slide
+    if (SCOPE.want && g.hit(11)) SCOPE.step = SCOPE.step === 2 ? 1 : 2; /* (build 891) R3 down the scope = zoom 2 (09f) */ else if (g.hit(11) && player.grounded) GP.r3T = performance.now(); /* (968) R3: a TAP = the slide (on release), HELD = the rising-rocket charge */
+    if (GP.r3T && !g.held(11)) { if (performance.now() - GP.r3T < RKT.wait * 1000 && player.grounded) input.slide = true; GP.r3T = 0; } GP.r3Hold = !!GP.r3T && g.held(11) && performance.now() - GP.r3T >= RKT.wait * 1000; /* (build 902) R3 only: L3 is the dodge */ // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
     // (build 473, his: "Y = PICK UP / EQUIP weapons, plus swapping"): Y HELD by a world gun = the equip hold (the ring, 401); a Y TAP with none in reach = the next
