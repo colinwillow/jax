@@ -976,12 +976,42 @@ function headLamps(dt) {
   // (ROBOTHEAD) gets no side lamps -- ONE beam from the lens on the front of his TV head (fwd / up off the head bone, measured from his mesh), aimed
   // where the head faces (pitch: a touch down), and the same single spot light (no shadow) from there
   const FL = RECS[charId] && RECS[charId].def.faceLamp, pitch = FL ? FL.pitch : HLAMP.pitch;
+  if (!FL && lampMount() === 'shoulder' && shoulderLamp(pitch)) return;
   const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp);
   HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = !FL || i === 0; g.children[0].visible = g.children[1].visible = !FL; /* the face lamp: the beam only (the lens is in his texture) */
     if (FL) g.position.copy(_gp).addScaledVector(F, FL.fwd).addScaledVector(U, FL.up); else g.position.copy(_gp).addScaledVector(R, HLAMP.side * s).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up);
     g.up.copy(U); g.lookAt(_lp.copy(g.position).add(_gd)); if (FL) g.children[2].scale.set(FL.w, FL.w, FL.len); else g.children[2].scale.set(.5, .5, HLAMP.cone); });
   gunSpot.intensity = FL ? FL.I : HLAMP.I; gunSpot.position.copy(_gp).addScaledVector(F, FL ? FL.fwd : HLAMP.fwd).addScaledVector(U, FL ? FL.up : HLAMP.up); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
 }
+/* (923, his: "characters that don't have helmets or headphones or anything metal on their head -- the head-mounted flashlights should go on their SHOULDERS
+   ... GRIM, his little flashlight should just be mounted to his shoulders"): THE SHOULDER LAMP -- the DEFAULT for every hero (a new row with no fields gets it).
+   ONE lamp, on the LEFT shoulder (clear of the right gun arm's raise), rigid on the LeftShoulder (clavicle) bone: its seat is MEASURED once per hero off her
+   own posed skinned mesh -- the highest vertex (along her chest's up) within LMNT.r of a point LMNT.t of the way from the clavicle to the shoulder joint, plus
+   the housing's radius, so it sits ON the skin / clothes, not inside, not floating. The beam aims where her CHEST faces (the chest bone's forward, measured
+   from the bind pose like the head's), pitched a touch down; still the ONE spot light (no recompile). Head lamps only for heroes with def.lampMount: 'head'
+   (a helmet / headphones / metal gear); ROBOTHEAD keeps his faceLamp. Perf: LAMP MOUNT AUTO / SHOULDER / HEAD (jax.lampmount) */
+const LMNT = { mode: (() => { try { return localStorage.getItem('jax.lampmount') || 'auto'; } catch (e) { return 'auto'; } })(), t: .6, r: .05, lift: .024, fwd: .025 };
+function lampMount() { if (LMNT.mode !== 'auto') return LMNT.mode; const d = RECS[charId] && RECS[charId].def; return (d && d.lampMount) || 'shoulder'; }
+function boneAxes(bone) { if (bone.userData.ax !== undefined) return bone.userData.ax; let sk = null; model.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton.bones.includes(bone)) sk = o.skeleton; });
+  const BW = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); const i = sk && b ? sk.bones.indexOf(b) : -1; return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()); };
+  const hd = BW(/Head$/), hp = BW(/Hips$/), ra = BW(/RightArm$/), la = BW(/LeftArm$/), hq = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3();
+  if (!(sk && hd && hp && ra && la && sk.bones.includes(bone))) return bone.userData.ax = null;
+  const up = hd.clone().sub(hp).normalize(), rt = ra.clone().sub(la); rt.addScaledVector(up, -rt.dot(up)).normalize(); const fw = new THREE.Vector3().crossVectors(up, rt);
+  new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(bone)]).invert().decompose(tp, hq, ts); hq.invert(); return bone.userData.ax = { rt: rt.applyQuaternion(hq), up: up.applyQuaternion(hq), fw: fw.applyQuaternion(hq) }; }
+let lsB = null, laB = null, chB = null, lsModel = null;
+function shoulderLamp(pitch) { if (lsModel !== model) { lsModel = model; lsB = laB = chB = null; model.traverse(o => { if (!o.isBone) return; if (/LeftShoulder$/.test(o.name)) lsB = o; else if (/LeftArm$/.test(o.name)) laB = o; else if (/Spine2$/.test(o.name)) chB = o; }); if (!chB) model.traverse(o => { if (!chB && o.isBone && /Spine1?$/.test(o.name)) chB = o; }); }
+  if (!lsB || !laB || !chB) return false; const ax = boneAxes(chB); if (!ax) return false;
+  chB.getWorldQuaternion(_wq); const R = ax.rt.clone().applyQuaternion(_wq), U = ax.up.clone().applyQuaternion(_wq), F = ax.fw.clone().applyQuaternion(_wq);
+  if (!lsB.userData.lampSeat) { /* measured once: her shoulder's top surface */ const a = lsB.getWorldPosition(new THREE.Vector3()), b = laB.getWorldPosition(new THREE.Vector3()), m = a.clone().lerp(b, LMNT.t), v = new THREE.Vector3();
+    let best = -1e9, bp = null; model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || !o.geometry.attributes.position) return; const n = o.geometry.attributes.position.count;
+      for (let i = 0; i < n; i += 2) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); const d = v.clone().sub(m), h = d.dot(U); if (h < -.05 || h > .3) continue; const flat = d.addScaledVector(U, -h); if (flat.length() > LMNT.r) continue; if (h > best) { best = h; bp = v.clone(); } } });
+    const seat = (bp ? m.clone().addScaledVector(U, best) : m.clone().addScaledVector(U, .06)).addScaledVector(U, LMNT.lift).addScaledVector(F, LMNT.fwd); lsB.userData.lampSeat = lsB.worldToLocal(seat); lsB.userData.lampH = +best.toFixed(3); }
+  const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp); const p = lsB.localToWorld(lsB.userData.lampSeat.clone());
+  HLAMPS.forEach((g, i) => { g.visible = i === 0; if (i) return; g.children[0].visible = g.children[1].visible = true; g.position.copy(p); g.up.copy(U); g.lookAt(_lp.copy(p).add(_gd)); g.children[2].scale.set(.5, .5, HLAMP.cone); });
+  gunSpot.intensity = HLAMP.I; gunSpot.position.copy(p).addScaledVector(_gd, .05); gunSpot.target.position.copy(p).addScaledVector(_gd, 6); return true; }
+setTimeout(() => { const b = document.createElement('button'), M = ['auto', 'shoulder', 'head'], l = () => b.textContent = 'LAMP MOUNT: ' + LMNT.mode.toUpperCase(); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LMNT.mode = M[(M.indexOf(LMNT.mode) + 1) % 3]; try { localStorage.setItem('jax.lampmount', LMNT.mode); } catch (er) {} l(); });
+  try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.LMNT = LMNT; window.JAX.lampMount = lampMount; window.JAX.HLAMPS = HLAMPS; } }, 0);
 function gunLights(dt) {
   const P = player, w = weapon(), wr = handBone(); let on = false;
   if (model && wr && !selecting) {
