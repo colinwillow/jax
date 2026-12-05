@@ -989,7 +989,30 @@ const _jfP = new THREE.Vector3(), _jfD = new THREE.Vector3();
    own SOLE DOWN in the foot bone's frame (world down taken into the bone) and its ankle height; in the air the jet leaves the middle of the SOLE (ankle ->
    toe, a third along, down by the ankle height + a little) and points along that sole-down turned with the bone -- so a kick tilts the jet with the foot */
 const _jsQ = new THREE.Quaternion(), _jsT = new THREE.Vector3(), _jsA = new THREE.Vector3();
-function jfbSole(f, down) { const P = player, u = f.userData;
+/* (953, his: "the JET-FEET flames sit well off the feet on several characters, worst when she rotates -- extra bones on the BOTTOMS of the feet"):
+   THE SOLE SOCKET, a default for every hero (the new-hero rule). At load (first use) each foot -- ONE per side, the FIRST skinned rig's (some heroes carry
+   a second rig: x-ray / cloth twins, whose feet used to light extra flames off the body) -- measures its sole from the SKIN, in the BIND pose: the vertices
+   weighted mostly to that foot or its toe bones, the lowest ones (within SOLE.band of the very bottom), their centre = the sole point, bind DOWN = the sole
+   normal, both stored in the foot bone's own frame. Every frame the socket rides the bone rigidly: it IS the bottom of the foot whatever the pose / turn.
+   An AUTHORED bone wins: a bone named like Left/Right + Sole (LeftSole, Sole_L, LeftFootSole...) is used as the socket as-is (its -Y = down) */
+const SOLE = { band: .025 };
+function soleFeet(rec) { const sc = rec.scene; let sk = null; sc.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.some(b => /(Left|Right)Foot$/.test(b.name))) sk = o.skeleton; });
+  const out = []; if (!sk) { sc.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name) && !out.some(f => f.name.slice(-9) === o.name.slice(-9))) out.push(o); }); return out; }
+  for (const side of ['Left', 'Right']) { const f = sk.bones.find(b => new RegExp(side + 'Foot$').test(b.name)); if (!f) continue; out.push(f);
+    const au = sk.bones.find(b => new RegExp('(' + side + '_?(Foot_?)?Sole|Sole_?' + side[0] + ')$', 'i').test(b.name)); if (au) { f.userData.soleB = au; continue; }
+    try { const ids = new Set(); const walk = b => { ids.add(sk.bones.indexOf(b)); for (const c of b.children) if (c.isBone) walk(c); }; walk(f); const pts = [], v = new THREE.Vector3();
+      sc.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI || !SW) return;
+        for (let i = 0; i < P.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (ids.has(SI.getComponent(i, j))) w += SW.getComponent(i, j); if (w < .6) continue; v.fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix); pts.push(v.clone()); } });
+      if (pts.length < 8) continue; let lo = 1e9; for (const p of pts) lo = Math.min(lo, p.y); const c = new THREE.Vector3(); let n = 0; for (const p of pts) if (p.y < lo + SOLE.band) { c.add(p); n++; } c.divideScalar(n); c.y = lo;
+      const inv = sk.boneInverses[sk.bones.indexOf(f)]; const q = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3(); inv.decompose(tp, q, ts);
+      f.userData.sole = { p: c.clone().applyMatrix4(inv), d: new THREE.Vector3(0, -1, 0).applyQuaternion(q).normalize(), n }; } catch (e) { console.warn('sole', e); } }
+  return out; }
+const _soW = new THREE.Vector3();
+function soleAt(f) { const u = f.userData; if (u.soleB) { u.soleB.getWorldPosition(_soW); return { p: _soW.clone(), d: new THREE.Vector3(0, -1, 0).transformDirection(u.soleB.matrixWorld) }; }
+  if (u.sole) return { p: f.localToWorld(u.sole.p.clone()), d: u.sole.d.clone().transformDirection(f.matrixWorld) };
+  f.getWorldPosition(_soW); return { p: _soW.clone().setY(_soW.y - .06), d: new THREE.Vector3(0, -1, 0) }; }
+function jfbSole(f, down) { const so = (f.userData.sole || f.userData.soleB) ? soleAt(f) : null; if (so) { so.p.addScaledVector(so.d, JFB.soleGap); return so; } /* (953) the measured sole socket */
+  const P = player, u = f.userData;
   if (!u.toe) u.toe = f.children.find(c => c.isBone) || null;
   f.getWorldPosition(_jsA); f.getWorldQuaternion(_jsQ);
   /* (build 662, his: "the rotation of the feet jets still does not match the rotation of the feet and it still doesn't seem lowered"): measured
@@ -1323,5 +1346,5 @@ setTimeout(() => {
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, UZI, DBP, loadEquip: (g) => loadEquip(g, null, true), pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
-  PWO, PWT, chargeFly, setCharges: (k = 'plasma') => setCharges(k),
+  soleFeet, soleAt, PWO, PWT, chargeFly, setCharges: (k = 'plasma') => setCharges(k),
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
