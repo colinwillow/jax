@@ -242,6 +242,30 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
         for (let j = 0; j < v.length; j += 3) p.fromArray(tr.values, j).applyQuaternion(M.A).multiplyScalar(M.k).toArray(v, j); tracks.push(new THREE.VectorKeyframeTrack(tr.name, tr.times.slice(), v)); } }
     return new THREE.AnimationClip(c.name, c.duration, tracks); });
 }
+// (build 894, his: PEACHES' collar piece "rigged weird" -- it hung in the air above + in front of her face while she moved). Measured: 36 verts of her neck
+// piece were skinned 100% to 'neutral_bone', a bone hanging off the Armature (not under the hips) that no clip drives -- they stayed at the bind spot while
+// the body moved. skinOrphans, every hero at load: a vertex weighted to a bone with no Hips above it (cloth chains already hung on the hips by clothBuild)
+// loses that weight; a vertex left with none takes its piece's ONE shared weight set (so a rigid piece stays rigid): the mean of each vert's nearest
+// properly-skinned neighbour, the arm bones dropped when the piece sits on the trunk (her collar: Neck / Spine1 / Spine2, not the shoulders). rec.orphans: the count
+function skinOrphans(sc) { let n = 0; sc.updateMatrixWorld(true);
+  sc.traverse(sk => { if (!sk.isSkinnedMesh) return; const B = sk.skeleton.bones, ok = B.map(b => { for (let o = b; o; o = o.parent) if (o.isBone && /Hips$/.test(o.name)) return true; return false; });
+    if (ok.every(Boolean)) return; const SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, P = sk.geometry.attributes.position, N = SI.count;
+    const bad = new Uint8Array(N), lost = [], groups = new Map();
+    for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) if (SW.getComponent(i, k) > 0 && !ok[SI.getComponent(i, k)]) bad[i] = 1;
+    for (let i = 0; i < N; i++) { if (!bad[i]) continue; n++; let t = 0, ob = -1;
+      for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k), j = SI.getComponent(i, k); if (w > 0 && !ok[j]) { SW.setComponent(i, k, 0); ob = j; } else t += w; }
+      if (t > 1e-4) { for (let k = 0; k < 4; k++) SW.setComponent(i, k, SW.getComponent(i, k) / t); continue; }
+      if (!groups.has(ob)) groups.set(ob, []); groups.get(ob).push(i); }
+    for (const vs of groups.values()) { const acc = new Map();
+      for (const i of vs) { let bj = -1, bd = Infinity; const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+        for (let j = 0; j < N; j++) { if (bad[j]) continue; const d = (P.getX(j) - x) ** 2 + (P.getY(j) - y) ** 2 + (P.getZ(j) - z) ** 2; if (d < bd) { bd = d; bj = j; } }
+        if (bj >= 0) for (let k = 0; k < 4; k++) { const w = SW.getComponent(bj, k); if (w > 0) { const b = SI.getComponent(bj, k); acc.set(b, (acc.get(b) || 0) + w); } } }
+      const tot = [...acc.values()].reduce((a, b) => a + b, 0), trunk = [...acc].filter(([b]) => /(Hips|Spine\d?|Neck|Head)$/.test(B[b].name)).reduce((a, [, w]) => a + w, 0);
+      if (trunk > .25 * tot) for (const b of [...acc.keys()]) if (/(Shoulder|Arm|Hand)/.test(B[b].name)) acc.delete(b);
+      const top = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, [, w]) => a + w, 0) || 1, hb = B.findIndex(b => /Hips$/.test(b.name));
+      for (const i of vs) for (let k = 0; k < 4; k++) { SI.setComponent(i, k, top[k] ? top[k][0] : 0); SW.setComponent(i, k, top[k] ? top[k][1] / s : (k || top.length ? 0 : 1)); if (!top.length && !k) SI.setComponent(i, 0, Math.max(0, hb)); } }
+    SI.needsUpdate = SW.needsUpdate = true; });
+  return n; }
 // (build 769, his: "on the title screen they'll be dancing ... and when you destroy a base, the words come on screen, a quick little jig") HIS DANCES: Mixamo takes
 // made on ROBOTHEAD's rig (animations/dance_01.fbx), converted once by work/rh/dconv.mjs into a compact clip + that rig's REST (models/characters/dance_*.json:
 // int16 bone turns at 30 fps; the FBX root's own motion folded into the hips -- its drop is the bounce that keeps the feet on the floor). Every hero retargets
@@ -822,6 +846,7 @@ function loadChar1(def, srcRec) {
       if (def.cloth) gltf.cloth = clothBuild(gltf.scene); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
+    gltf.orphans = skinOrphans(gltf.scene); // (894) verts on a bone no clip drives (PEACHES' collar on neutral_bone) re-skinned onto the body
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
     if (CHARS.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
