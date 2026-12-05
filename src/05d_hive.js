@@ -140,7 +140,7 @@ function hiveBuild(D) { const M = hiveMem(D.id), S = { D, M, hubs: [], c: new TH
   D.hubs.forEach((h, i) => { const H = hubMake(S, i, h); S.hubs.push(H); if (M.dead.includes(i)) hubWreck(H); else if (h.buried) hiveMound(S, H);
     const dx = S.c.x - H.b0.x, dz = S.c.z - H.b0.z, l = Math.hypot(dx, dz) || 1; H.out = new THREE.Vector3(H.b0.x + dx / l * 1.9 * H.k, H.b0.y, H.b0.z + dz / l * 1.9 * H.k); }); /* (build 553) where a ground kind walks out */
   if (D.style === 'walker') hiveWalkerMake(S); else if (D.style === 'flyerbase') hiveFlyerMake(S); else if (!D.noBeacon && typeof hiveBeaconMake === 'function') hiveBeaconMake(S);
-  HIVE.live.push(S); if (S.hubs.length) try { const seen = new Set(); for (const H of S.hubs) if (!seen.has(H.kind)) { seen.add(H.kind); warmObj(H.g); } } catch (e) {} // compile the hive's materials now, not on first sight
+  HIVE.live.push(S); if (!D.style && !D.noBeacon) try { secHost(S); } catch (e) { console.warn('secHost', e); } /* (9xx) its SECTOR BEACON (05o) */ if (S.hubs.length) try { const seen = new Set(); for (const H of S.hubs) if (!seen.has(H.kind)) { seen.add(H.kind); warmObj(H.g); } } catch (e) {} // compile the hive's materials now, not on first sight
   return S; }
 // ---- hits: a world point inside a live hub (its cylinder); the beacon adds its own
 function hiveAt(p, pad = 0) { if (GF.local) p = gfW(p, _hLw); /* (build 8xx, his: 'the doors are closed and they don't open' on the cube hive) a shot / melee in a gravity body's frame arrives in her LOCAL coords: to the world first */ for (const S of HIVE.live) { if (!S.awake) continue;
@@ -483,7 +483,7 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R
   if (kind === 'flyer') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'flyerbase', beacon: [bx, 0, bz], hubs: [], chunk: 1 }); return; } /* (build 580) flyers come from a FLYER BASE in the air */
   if (kind === 'golem') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'walker', face: Math.floor(R() * 4) * Math.PI / 2, beacon: [bx, 0, bz], hubs: [], chunk: ch.cx + ',' + ch.cz }); return; } /* (build 575) walkers come from a WALKER BASE: no generators */
   const S = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, beacon: [bx, 0, bz], hubs, chunk: ch.cx + ',' + ch.cz }); ch.hive = S; }
-function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; if (S.cache) { scene.remove(S.cache); S.cache = null; } const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
+function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; try { secUnhost(S); } catch (e) {} if (S.cache) { scene.remove(S.cache); S.cache = null; } const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
   for (const H of S.hubs) { scene.remove(H.g); const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
   if (S.plinth) scene.remove(S.plinth.g); for (const b of [S.col, S.colBase, S.doorCol, ...(S.cols || []), ...(S.plinth ? S.plinth.cols : [])]) { if (!b) continue; const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
   if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }

@@ -120,6 +120,7 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, RC = !!MAP.
     if (T.w) { g.fillStyle = MAP.col.walk; g.fillRect(T.x0 - wk / 2, T.z0, wk, cs); g.fillStyle = MAP.col.road; g.fillRect(T.x0 - rd / 2, T.z0, rd, cs); }
     if (T.s) { g.fillStyle = MAP.col.walk; g.fillRect(T.x0, T.z0 - wk / 2, cs, wk); g.fillStyle = MAP.col.road; g.fillRect(T.x0, T.z0 - rd / 2, cs, rd); } }
   for (const T of MAP.tiles.values()) { if (!T.cv) continue; const mx = T.x0 + cs / 2, mz = T.z0 + cs / 2; if (Math.abs(mx - P.x) > reach || Math.abs(mz - P.z) > reach) continue; g.drawImage(T.cv, T.x0, T.z0, cs, cs); }
+  try { secMapFill(g); } catch (er) {} /* (9xx) the SECTOR BEACONS (05o): armed domes filled pink, READY ones ringed */
   g.setTransform(d, 0, 0, d, 0, 0);
   // fire pings: a ring growing out of the shooter for 1.2 s
   for (let i = MAP.pings.length - 1; i >= 0; i--) { const q = MAP.pings[i], u = (now - q.t) / 1200; if (u >= 1) { MAP.pings.splice(i, 1); continue; }

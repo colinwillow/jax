@@ -197,6 +197,7 @@ function xrUpdate(dt, vis) { if (!vis) { if (XRC.on) { for (const r of XRC.roots
   for (const D of typeof drops !== 'undefined' ? drops : []) add(D.m, XRM.pick);
   for (const G of typeof golems !== 'undefined' ? golems : []) if (G.alive) add(G.m, XRM.enemy);
   if (typeof HIVE !== 'undefined') for (const S of HIVE.live) { for (const H of S.hubs) if (H.alive) add(H.g, XRM.obj); if (S.B && S.B.alive !== false) add(S.bg || S.root, XRM.obj); if (S.cache) add(S.cache, XRM.pick); }
+  try { for (const B of SEC.list) if (B.ready && !B.armed) for (const m of B.segs) add(m, XRM.obj); } catch (e) {} /* (9xx) a READY sector beacon (05o) */
   C.sort((a, b) => a[0] - b[0]); const want = new Set();
   let nm = 0; for (let i = 0; i < Math.min(XRC.max, C.length); i++) { const [, root, mat] = C[i], T = xrTwins(root, mat); if (nm + T.length > XRC.meshes && want.size) break; nm += T.length; want.add(root); for (const t of T) t.visible = true; }
   XRC.draws = nm;

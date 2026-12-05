@@ -18,7 +18,7 @@ const SECG = { box: new THREE.BoxGeometry(1, 1, 1) };
 // a free spot on open ground near (x, z): a ring search at radius r
 function secSpot(x, z, r, a0) { for (let k = 0; k < 24; k++) { const a = a0 + k * .26 * (k % 2 ? 1 : -1), px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (hiveTop(px, pz) < .3 && hiveClear(px, 0, pz, 1.6, 3)) return [px, pz]; } return [x + Math.sin(a0) * r, z + Math.cos(a0) * r]; }
 // THE BEACON: host { kind: 'machine', S } | { kind: 'pylon', at }, bases [{ p: Vector3, alive() }]
-function secMake(host, bases) { const B = { host, bases, lit: [], ready: false, t: 0, g: new THREE.Group(), segs: [], conds: [], dashes: [] }; scene.add(B.g);
+function secMake(host, bases, opt = {}) { const B = { host, bases, opt, lit: [], ready: false, t: 0, g: new THREE.Group(), segs: [], conds: [], dashes: [] }; scene.add(B.g);
   let c, segY, segR; if (host.kind === 'machine') { c = host.S.c.clone(); segY = 1.72; segR = 3.45; }
   else { c = new THREE.Vector3(host.at[0], hiveTop(host.at[0], host.at[1]), host.at[1]); segY = 1.25; segR = 1.25;
     const pl = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(c.x, c.y + y, c.z); m.castShadow = true; B.g.add(m); return m; };
@@ -28,13 +28,13 @@ function secMake(host, bases) { const B = { host, bases, lit: [], ready: false, 
   B.c = c; const n = Math.max(1, bases.length), arc = Math.PI * 2 / n;
   for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(segR, .11, 6, 20, arc * .82).rotateX(Math.PI / 2), SECM.off); m.rotation.y = -i * arc - arc * .09; m.position.set(c.x, c.y + segY, c.z); B.g.add(m); B.segs.push(m); B.lit.push(false); }
   // the CONDUITS: x then z along the ground, from the base to the host's foot
-  bases.forEach((b, i) => { const pts = [b.p.clone().setY(.03), new THREE.Vector3(c.x, .03, b.p.z), new THREE.Vector3(c.x, .03, c.z)], segs = [];
+  if (opt.cond !== false) bases.forEach((b, i) => { const pts = [b.p.clone().setY(.03), new THREE.Vector3(c.x, .03, b.p.z), new THREE.Vector3(c.x, .03, c.z)], segs = [];
     for (let k = 0; k < 2; k++) { const a = pts[k], e = pts[k + 1], L = a.distanceTo(e); if (L < .05) continue; const m = new THREE.Mesh(SECG.box, SECM.off); m.scale.set(Math.abs(e.x - a.x) + .14, .05, Math.abs(e.z - a.z) + .14); m.position.copy(a).add(e).multiplyScalar(.5); B.g.add(m); segs.push({ m, a, e, L }); }
     const dash = new THREE.Mesh(SECG.box, SECM.dash); dash.scale.set(.2, .07, .2); dash.visible = false; B.g.add(dash); B.conds.push({ segs, L: segs.reduce((s, q) => s + q.L, 0), dash, t: -1 }); });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(host.kind === 'machine' ? 3.7 : 1.9, .07, 6, 40).rotateX(Math.PI / 2), SECM.rim); rim.position.set(c.x, c.y + (host.kind === 'machine' ? .08 : .06), c.z); rim.visible = false; B.g.add(rim); B.rim = rim;
   try { warmObj(B.g); } catch (e) {} SEC.list.push(B); return B; }
 function secLight(B, i) { if (B.lit[i]) return; B.lit[i] = true; const m = B.segs[i]; m.material = SECM.lit; B.pop = (B.pop || []).concat([{ m, t: 0 }]);
-  const C = B.conds[i]; if (C) { for (const s of C.segs) s.m.material = SECM.lit; C.t = 0; C.dash.visible = true; }
+  const C = B.conds[i]; if (C) { for (const s of C.segs) s.m.material = SECM.lit; C.t = 0; C.dash.visible = true; } const H = B.bases[i] && B.bases[i].H; if (H) conduitLight(H, SECM.lit); /* a sector's own conduit goes pink */
   const p = m.position.clone(); for (let q = 0; q < 14; q++) spark(p.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).setLength(m.geometry.parameters.radius)), new THREE.Vector3(rand(-2, 2), rand(1, 4), rand(-2, 2)), rand(.3, .5), rand(.25, .4), 8 + (q % 4), [2.8, .6, 1.9], { drag: 2 });
   sfxSet('imp_metal', .45, 1.3, 1.5); sfxSet('clang', .3, 1.5, 1.7); if (typeof sfxBeep === 'function') sfxBeep(1200 + 200 * B.lit.filter(Boolean).length, .05); }
 function secTickOne(B, dt) { const P = player; B.t += dt;
@@ -47,13 +47,15 @@ function secTickOne(B, dt) { const P = player; B.t += dt;
   if (B.ready) { const w = .5 + .5 * Math.sin(B.t * 3); B.rim.scale.setScalar(1 + .06 * w); B.rim.material.opacity = .45 + .45 * w; for (const m of B.segs) m.scale.setScalar(1 + .03 * w);
     // the HUM: a quiet loop by distance
     const d = P.pos.distanceTo(B.c); if (!B.hum && AC && d < 30) { B.humG = AC.createGain(); B.humG.gain.value = 0; B.humG.connect(OUT()); B.hum = sndLoop('loop_hum', B.humG); } if (B.humG) B.humG.gain.value = .18 * Math.max(0, 1 - d / 30) * (.8 + .2 * w); }
-  if (B.host.kind === 'machine' && B.host.S.M.taken && !B.mounted) { B.mounted = true; for (const m of B.segs) m.position.y = B.c.y + 1.72; } }
+  if (B.host.kind === 'machine' && B.host.S.M.taken && !B.mounted) { B.mounted = true; for (const m of B.segs) m.position.y = B.c.y + 1.72; }
+  if (B.host.kind === 'machine' && B.host.S.blown && !B.repink) { B.repink = true; B.bases.forEach((b, i) => { if (B.lit[i] && b.H) conduitLight(b.H, SECM.lit); }); } /* the machine's own open-state recolour, then pink again */
+  if (B.armed && B.host.S && !B.host.S.M.armed) B.host.S.M.armed = true; /* remembered with the sector */ }
 function secArrow() { let el = SEC.el, best = null, bd = SEC.arrowR; for (const B of SEC.list) if (B.ready && !B.armed) { const d = B.c.distanceTo(player.pos); if (d < bd) { bd = d; best = B; } }
   if (!best || selecting) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = SEC.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:20;pointer-events:none;border-left:15px solid transparent;border-right:15px solid transparent;border-bottom:28px solid #ff4fc8;margin:-14px 0 0 -15px'; document.body.appendChild(el); }
   const v = _secV.copy(best.c).setY(best.c.y + 2).project(camera), behind = v.z > 1; if (!behind && Math.abs(v.x) < .9 && Math.abs(v.y) < .88) { el.style.display = 'none'; return; }
   let x = v.x, y = v.y; if (behind) { x = -x; y = -y; } const a = Math.atan2(-y, x), m = 46, cx = innerWidth / 2, cy = innerHeight / 2, k = Math.min((cx - m) / Math.max(1e-3, Math.abs(Math.cos(a))), (cy - m) / Math.max(1e-3, Math.abs(Math.sin(a)))), pu = .55 + .45 * Math.sin(performance.now() / 180);
-  el.style.display = 'block'; el.style.transform = 'translate(' + (cx + Math.cos(a) * k) + 'px,' + (cy + Math.sin(a) * k) + 'px) rotate(' + (a + Math.PI / 2) + 'rad) scale(' + (.85 + .25 * pu) + ')'; el.style.opacity = .5 + .5 * pu; }
+  el.style.display = 'block'; el.style.transform = 'translate(' + (cx + Math.cos(a) * k) + 'px,' + (cy + Math.sin(a) * k) + 'px) rotate(' + (a + Math.PI / 2) + 'rad)'; el.style.opacity = .85; void pu; } /* (step 7, the HUD rule: nothing animates on its own -- it only points) */
 const _secV = new THREE.Vector3();
 // ---- the STAND-IN BASES (the sandbox's): a squat armoured tower, SEC.baseHp, shot / blasted / smashed down (it joins HIVE.live: every hit path reaches it)
 function secStandIn(x, z) { const g = new THREE.Group(), y = hiveTop(x, z), c = new THREE.Vector3(x, y, z); g.position.copy(c); scene.add(g);
@@ -73,7 +75,7 @@ function secBuildSb() { SEC.built = true; const [x, z] = SEC.at, P = player;
   SEC.sb = { M, bases, B: secMake(host, bases.map(S => ({ p: S.c, alive: () => S.alive }))) };
   P.pos.set(x, 0, z + 12); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
 function secTick(dt) { if (SEC.on && !SEC.built) { SEC.w = (SEC.w || 0) + dt; if (SEC.w > 1) try { secBuildSb(); } catch (e) { SEC.err = String(e && e.stack || e).slice(0, 300); SEC.on = false; console.warn('secbeacon', e); } }
-  let safe = false; for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); secDomeTick(B, dt); secRadioTick(B); if (secSafeTick(B, dt)) safe = true; } secSafePill(safe); secArrow(); secArmTick(dt); }
+  let safe = false; for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); secDomeTick(B, dt); secRadioTick(B); secDomeKeep(B, dt); if (secSafeTick(B, dt)) safe = true; } secSafePill(safe); secArrow(); secArmTick(dt); }
 setTimeout(() => aimRegister(2, 'secstand', add => { if (!SEC.sb) return; for (const S of SEC.sb.bases) if (S.alive) add(() => S.c.clone().setY(S.c.y + 1.4), 1.3, S.T); }), 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON: ' + (SEC.mode === 'PYLON' ? 'SEPARATE PYLON' : 'CENTRAL MACHINE') + ' (reload)'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SEC.mode = SEC.mode === 'PYLON' ? 'MACHINE' : 'PYLON'; lb(); try { localStorage.setItem('jax.secmode', SEC.mode); } catch (er) {} }); perfRow('ENEMIES', b);
@@ -268,3 +270,29 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   inp.addEventListener('input', () => { SECS.every = +inp.value; l(); try { localStorage.setItem('jax.secdrop', SECS.every); } catch (er) {} }); r.append(t, inp); perfRow('ENEMIES', r);
   if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECS, drop: () => { const B = SEC.list[0]; if (B && !B.drop) secDropStart(B); return B && B.drop ? B.drop.st : null; }, dropInfo: () => { const B = SEC.list[0], D = B && B.drop; return D ? { st: D.st, crate: !!D.crate, landed: !!D.landed, ship: D.ship ? D.ship.position.toArray().map(v => +v.toFixed(1)) : null } : null; }, hp: v => { if (v != null) { player.hp = v; JET.fuel = 0; } return [player.hp, HP.max, +JET.fuel.toFixed(2)]; } }); }, 0);
 BANNER.msg['SUPPLY DROP'] = ['SUPPLY', 'DROP'];
+
+// ================================================================ STEP 7: INTO THE WORLD (Colin: the host is the sector's CENTRAL MACHINE; only the sector's OWN bases count -- its
+// pipe base + its generators; the finished dome blocks EVERYTHING; the minimap fills pink). Every pipe-base sector the generator makes (05d hiveChunk -> hiveBuild)
+// gets its beacon (secHost, from hiveBuild): segments = its generators, their own CONDUITS go pink as they die (no extra lines), READY once every generator is
+// down AND the machine's crystal is taken. ARMED is remembered with the sector (HIVE.mem: M.armed) -- when its chunk loads again the beacon comes back armed, its
+// dome up, quietly (no pulse, no radio). Unloads with its chunk (secUnhost). THE DOME blocks everything: an enemy that spawns inside it is dropped quietly, one that
+// crosses into it is zapped on the panel. MINIMAP: each armed beacon's dome area is filled pink (11b mapDraw -> secMapFill), a READY one ringed. GOGGLES: a READY
+// beacon's segment ring shows as an objective in the x-ray.
+function secHost(S) { if (!S || S.secB || !S.hubs.length || S.D.style || S.D.id === 'secsb') return; const B = secMake({ kind: 'machine', S }, S.hubs.map(H => ({ p: H.b0, alive: () => H.alive, H })), { cond: false }); S.secB = B; B.S = S;
+  if (S.M.armed) { B.bases.forEach((b, i) => secLightQuiet(B, i)); B.ready = B.armed = true; B.saidSecured = B.saidDome = true; B.rim.visible = true; B.mounted = false; secDomeStart(B); if (B.dome) { B.dome.t = 99; B.dome.hitTop = true; B.dome.mesh.visible = true; B.dome.done = true; B.dome.U.uRev.value = 1; B.dome.U.uSet.value = 1; B.dome.beam.scale.y = B.dome.R; B.dome.core.scale.y = B.dome.R; } } }
+function secLightQuiet(B, i) { B.lit[i] = true; B.segs[i].material = SECM.lit; const H = B.bases[i].H; if (H) conduitLight(H, SECM.lit); }
+function secUnhost(S) { const B = S && S.secB; if (!B) return; const i = SEC.list.indexOf(B); if (i >= 0) SEC.list.splice(i, 1); scene.remove(B.g); for (const c of [B.col, B.colB]) { if (!c) continue; const j = STATIC.indexOf(c); if (j >= 0) STATIC.splice(j, 1); }
+  if (B.dome) { for (const m of [B.dome.beam, B.dome.core, B.dome.mesh]) { scene.remove(m); m.geometry.dispose(); } } if (B.hum) try { B.hum.stop(); } catch (e) {} if (B.drop) { if (B.drop.ship) scene.remove(B.drop.ship); if (B.drop.crate) scene.remove(B.drop.crate); } S.secB = null; }
+// the DOME blocks everything: a fresh spawn inside is dropped quietly; anything else crossing in is zapped (secDomeTick already zaps flyers / wasps at the panel)
+function secDomeKeep(B, dt) { const D = B.dome; if (!D || !D.done || !SECD.keep) return; for (const G of golems.slice()) { if (!G.alive || G.centi || G.robot) continue; const p = G.c || G.pos, d = Math.hypot(p.x - B.c.x, p.z - B.c.z); if (d >= D.R) { G._secIn = false; continue; }
+    if (G._secSeen === undefined) { G._secSeen = 1; if (d < D.R - 3) { try { removeGolem(G); } catch (e) {} continue; } } /* spawned inside: gone, quietly */
+    if (!G._secIn) { G._secIn = true; for (let q = 0; q < 8; q++) spark(p.clone(), new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.25, .4), rand(.2, .35), 8 + (q % 4), [2.8, .6, 1.9], { drag: 2.5 }); try { hurtGolem(G, 999, _secV.set(p.x - B.c.x, 0, p.z - B.c.z).normalize().multiplyScalar(5).clone(), p.clone()); } catch (e) {} } }
+  for (const G of golems) if (G._secSeen === undefined) G._secSeen = 1; }
+function secMapFill(g) { for (const B of SEC.list) { if (B.dome && B.dome.done) { g.beginPath(); g.arc(B.c.x, B.c.z, B.dome.R, 0, 6.2832); g.fillStyle = 'rgba(255,79,200,.2)'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,110,215,.75)'; g.stroke(); }
+    else if (B.ready) { g.beginPath(); g.arc(B.c.x, B.c.z, 5, 0, 6.2832); g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,110,215,.95)'; g.stroke(); } } }
+setTimeout(() => { if (window.JAX && window.JAX.sec) { const W = () => SEC.list.find(B => B.S); Object.assign(window.JAX.sec, {
+  w: () => { const B = W(); return B ? { lit: B.lit, ready: B.ready, armed: !!B.armed, bst: B.S.bst, taken: !!B.S.M.taken, mem: !!B.S.M.armed, dome: B.dome ? { done: B.dome.done, R: B.dome.R } : null, c: B.c.toArray() } : null; },
+  wkill: () => { const B = W(); if (B) for (const H of B.S.hubs) if (H.alive) hiveHurt(H, 999, H.c.clone()); return !!B; }, wcore: () => { const B = W(); if (B && B.S.B.alive) { if (B.S.bst !== 'exposed') { B.S.bst = 'exposed'; B.S.coreHp = 1; } hubDie(B.S.B); } return B && B.S.bst; },
+  wtake: () => { const B = W(); if (B && B.S.bst === 'open' && !B.S.M.taken) crystalTake(B.S); return B && !!B.S.M.taken; }, warm: () => { const B = W(); if (B && B.ready && !B.armed) secArmed(B); return B && !!B.armed; },
+  wreload: () => { const B = W(); if (!B) return null; const S = B.S; secUnhost(S); secHost(S); const B2 = S.secB; return B2 ? { armed: !!B2.armed, dome: !!(B2.dome && B2.dome.done) } : null; },
+  wnear: () => { const B = W(); if (B) { player.pos.set(B.c.x + 4, B.c.y, B.c.z + 8); player.vel.set(0, 0, 0); } return !!B; } }); } }, 0);
