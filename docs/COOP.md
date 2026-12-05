@@ -301,6 +301,14 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   dots). The arrows now sit INSIDE the SAFE AREA. The insets are read from an `env(safe-area-inset-*)` probe on every resize or turn, so a notch or
   home bar in either landscape direction never covers one, and the arrow ring is centred on the safe area. A DOWNED teammate (`cd`, step 7) keeps
   their arrow, beam and minimap dot in flashing RED instead of disappearing. tools/hudcheck.cjs was not run: the arrows only show online.
+- **Step 7** (downed + revive): in co-op with a teammate in the room, 0 HP = DOWNED. She lies where she fell (the knock-down's landing, held) for
+  CO-OP BLEED-OUT s (20). A teammate within 2.4 m for CO-OP REVIVE TIME s (2.5) gets her up with 40% HP, where she lies. Stepping off pauses the revive,
+  it doesn't reset it. Her phone does the counting from the teammates' pose positions, so no new message is needed. The pose carries `cd` (downed)
+  and `rv` (revive %). Pills (fixed, top centre under the safe-zone slot): hers says "DOWN 14 s -- A TEAMMATE CAN REVIVE YOU" or "BEING REVIVED 60%".
+  The reviver's says "REVIVING <NAME> 60%". If she bleeds out, she comes back at the team's nearest ARMED BEACON, else beside the nearest teammate,
+  else her own safe spot. Solo, versus or switched off: the story KO as before. Perf ONLINE: CO-OP REVIVE ON / OFF, CO-OP BLEED-OUT, CO-OP REVIVE TIME.
+  Not built: crawling and firing the pistol while downed, and getting hit pausing a revive. NOT tested at runtime: the game's functions can't be
+  reached from a test page, so this is checked by review only. It needs two phones.
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 

@@ -53,6 +53,7 @@ function netMsg(m) {
   if (m.to != null && String(m.to) !== String(NET.myId) && !(String(m.to).startsWith(String(NET.myId) + ':'))) return;     /* `me:b0` = one of MY bots (a hit on it) */
   if (m.type === 'event') { const P = netPeer(m.id); P.lastT = performance.now(); netEvent(P, m); return; }
   if (m.type === 'state') { NET.rxN++; const P = netPeer(m.bid ? m.id + ':' + m.bid : m.id); if (m.cs && !m.bid) P.cs = m.cs; /* (963) their cosmetics (07d) */ if (m.bid) { P.nm = m.nm; P.bot = 1; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.hid = m.hid ? 1 : 0; if (P.gw !== m.gw) { P.gw = m.gw; P.gwDirty = 1; } if (m.hid) { P.lastT = performance.now(); return; } } P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; P.dn = m.dn ? 1 : 0; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.pw = m.pw || null; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
+    if (!m.bid) { P.cd = m.cd ? 1 : 0; P.rv = m.rv || 0; }     /* (CO-OP step 7) their DOWNED flag + how far their revive is */
     if (m.hp != null && m.hp !== P.hp) { P.hp = m.hp; P.tagDirty = 1; }
     const raw = atob(m.B), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const q = new Int16Array(u8.buffer), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767;
     if (m.nb && P.bones && P.mc === m.c && P.bones.length !== m.nb) NET.err = 'bones ' + m.nb + '/' + P.bones.length + ' (' + m.c + ')';
@@ -87,7 +88,7 @@ function netSendPose() { if (!model) return;
   for (const k of rockets) { if (R.length >= 12) break; if (!k.nid) k.nid = ++NET.pid || (NET.pid = 1); R.push([k.nid, k.hm ? 'h' : 'r', r4(k.m.position.x), r4(k.m.position.y), r4(k.m.position.z), r4(k.v.x), r4(k.v.y), r4(k.v.z)]); }
   for (const g of grenades) { if (R.length >= 16) break; if (!g.nid) g.nid = ++NET.pid || (NET.pid = 1); R.push([g.nid, 'g', r4(g.m.position.x), r4(g.m.position.y), r4(g.m.position.z), 0, 0, 0]); }
   const P = player, a = TPS.tgt && TPS.on ? TPS.tgt : null, cs = cosNetOut(), csSend = NET.seq % 15 === 0 || cs !== NET.csLast; NET.csLast = cs;
-  netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, nb: B.length, dn: NET.koHid ? 1 : 0, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp, cs: csSend ? cs : undefined, /* (963) her cosmetics loadout (07d): every 15th state + on a change */
+  netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, nb: B.length, dn: NET.koHid ? 1 : 0, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp, cd: P.cd ? 1 : 0, rv: P.cd ? Math.round((P.rvT || 0) / NETRV.t * 100) : undefined, cs: csSend ? cs : undefined, /* (963) her cosmetics loadout (07d): every 15th state + on a change */
     a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], ...netShieldOut(), P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
   NET.kicks.length = 0; }
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
@@ -357,6 +358,7 @@ function netStep2(dt, now) { const me = String(NET.myId), hid = netHostId(), coo
   if (guest && hid !== me) NET.wasGuest = 1;
   if (guest !== !!NET.guest) netGuestSet(guest);
   if (coop && !NET.freeze) netCoopHost(now);
+  if (coop) netReviveStep(dt); else if (NETRV.el) netRvPill('');
   if (coop && guest && !NETCO.zones) netLeash();
   else netLeashPill(false);
   if (NET.match && NET.on && NET.myId != null && netIsHost()) { netMatchHost(now); netSendBots(now); } else netMatchBotsOff(); }
@@ -381,6 +383,39 @@ function netCoopAfter(dt) { if (!NET.on || !NET.coop || NET.myId == null) { if (
     NET.mir.delete(k); const o = netBody(G);
     if (o && netMineAt(o.position.x, o.position.z) && !NET.freeze) { G.nnid = undefined; G.nsrc = undefined; if (G.vel) G.vel.set(0, 0, 0); }     /* HANDOVER: the zone is mine now -- it is my body, where it stands */
     else if (G.alive) netCull(G); } }
+// (CO-OP step 7, docs/COOP.md 1.5) DOWNED + REVIVE. In co-op with a teammate in the room, 0 HP = DOWNED, not out: she lies where she fell (the knock-down's
+// landing, held) for NETRV.bleed s. A teammate standing within NETRV.r m of her for NETRV.t s (in total -- stepping off pauses it, it does not reset) gets
+// her up with NETRV.hp of her health, where she lies. Bled out = she comes back at the team's NEAREST ARMED BEACON, else beside the nearest teammate, else
+// her own safe spot. Her phone does the counting (the teammates' positions are in their pose stream); the pose carries `cd` (downed) + `rv` (the revive %),
+// which draw the red arrow / dot (11b, step 6) and the reviver's pill. Solo, versus or switched off: the story's KO, as before.
+// Perf ONLINE: CO-OP REVIVE ON / OFF, BLEED-OUT s, REVIVE s.
+const NETRV = { on: true, bleed: 20, t: 2.5, r: 2.4, hp: .4 };
+try { const o = JSON.parse(localStorage.getItem('jax.netrv') || 'null'); if (o) { if (o.on != null) NETRV.on = !!o.on; if (o.bleed >= 5 && o.bleed <= 60) NETRV.bleed = +o.bleed; if (o.t >= 1 && o.t <= 8) NETRV.t = +o.t; } } catch (e) {}
+function netDownT() { if (!NET.on || !NET.coop || NET.vs || !NETRV.on || NET.myId == null || !netHumanIds().length) return 0; const P = player; P.cd = 1; P.rvT = 0; return NETRV.bleed; }
+function netRespawnAt() { if (!player.cd || !NET.on) return null; const P = player; let best = null, bd = 1e9;
+  if (typeof SEC !== 'undefined') for (const B of SEC.list) if (B.armed) { const d = Math.hypot(B.c.x - P.pos.x, B.c.z - P.pos.z); if (d < bd) { bd = d; best = B.c.clone().add(new THREE.Vector3(2.5, .2, 2.5)); } }
+  if (!best) for (const id of netHumanIds()) { const Q = NET.peers[id], b = Q.buf[Q.buf.length - 1]; if (!b || Q.cd) continue; const d = Math.hypot(b.P[0] - P.pos.x, b.P[2] - P.pos.z); if (d < bd) { bd = d; best = new THREE.Vector3(b.P[0] + 1.5, b.P[1] + .2, b.P[2] + 1.5); } }
+  return best; }
+function netReviveStep(dt) { const P = player;
+  if (P.cd && P.down > 0) { if (P.kd) { if (P.kd.ph === 'up') P.kd.t = 0; } else P.kd = { ph: 'up', t: 0, back: true };     /* held on the ground */
+    let near = null; for (const id of netHumanIds()) { const Q = NET.peers[id], b = Q.buf[Q.buf.length - 1]; if (!b || Q.cd || !Q.model) continue; if (Math.hypot(b.P[0] - P.pos.x, b.P[2] - P.pos.z) < NETRV.r && Math.abs(b.P[1] - P.pos.y) < 2) { near = Q; break; } }
+    if (near) P.rvT = (P.rvT || 0) + dt;
+    if ((P.rvT || 0) >= NETRV.t) { P.down = 0; P.cd = 0; P.rvT = 0; P.kd = { ph: 'up', t: .01, back: P.kd ? P.kd.back : true }; P.hp = Math.max(1, Math.round(HP.max * NETRV.hp)); P.grace = HP.respawnGrace; P.vel.set(0, 0, 0);
+      try { hpVeil.style.opacity = 0; hpDraw(); } catch (e) {} if (!sfxSet('powerup', .6, 1.1, 1.15)) sfxPickup(); hiveToast('REVIVED', (near.name || 'A TEAMMATE')); haptic(40); netRvPill(''); return; }
+    netRvPill(near ? 'BEING REVIVED ' + Math.round(P.rvT / NETRV.t * 100) + '%' : 'DOWN ' + Math.ceil(P.down) + ' s -- A TEAMMATE CAN REVIVE YOU', true); return; }
+  if (P.cd && !P.down) P.cd = 0;
+  let who = null; for (const id of netHumanIds()) { const Q = NET.peers[id], b = Q.buf[Q.buf.length - 1]; if (!b || !Q.cd) continue; if (Math.hypot(b.P[0] - P.pos.x, b.P[2] - P.pos.z) < NETRV.r + .6) { who = Q; break; } }
+  netRvPill(who ? 'REVIVING ' + (who.name || 'TEAMMATE') + ' ' + (who.rv || 0) + '%' : ''); }
+function netRvPill(t, red) { let el = NETRV.el; if (!el) { if (!t) return; el = NETRV.el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 120px);transform:translateX(-50%);z-index:20;pointer-events:none;padding:4px 12px;border-radius:999px;background:rgba(8,24,40,.7);border:1px solid #5dff9a;color:#e6fff0;font:900 10px system-ui,sans-serif;letter-spacing:.08em;display:none;white-space:nowrap'; document.body.appendChild(el); }
+  if (!t || selecting) { el.style.display = 'none'; return; } el.style.display = 'block'; if (el.textContent !== t) el.textContent = t; el.style.borderColor = red ? '#ff3a4a' : '#5dff9a'; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.netrv', JSON.stringify({ on: NETRV.on, bleed: NETRV.bleed, t: NETRV.t })); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'CO-OP REVIVE ' + (NETRV.on ? 'ON (downed, a teammate gets you up)' : 'OFF (the story KO)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NETRV.on = !NETRV.on; lb(); save(); }); perfRow('ONLINE', b);
+  for (const [lab, k, lo, hi, st] of [['CO-OP BLEED-OUT', 'bleed', 5, 60, 1], ['CO-OP REVIVE TIME', 't', 1, 8, .5]]) { const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px'; inp.type = 'range'; inp.min = lo; inp.max = hi; inp.step = st; inp.value = NETRV[k]; inp.style.flex = '1';
+    const l = () => t.textContent = lab + ' ' + NETRV[k] + ' s'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+    inp.addEventListener('input', () => { NETRV[k] = +inp.value; l(); save(); }); r.append(t, inp); perfRow('ONLINE', r); } }, 0);
 // HOST ONLY zones (the fallback): the LEASH -- a guest past NETCO.leash m from the host is held at that ring, with a REGROUP pill
 function netLeash() { const H = NET.peers[netHostId()], b = H && H.buf[H.buf.length - 1]; if (!b) { netLeashPill(false); return; } const P = player, dx = P.pos.x - b.P[0], dz = P.pos.z - b.P[2], d = Math.hypot(dx, dz);
   netLeashPill(d > NETCO.leash - 10); if (d > NETCO.leash) { const k = NETCO.leash / d; P.pos.x = b.P[0] + dx * k; P.pos.z = b.P[2] + dz * k; const vr = (P.vel.x * dx + P.vel.z * dz) / d; if (vr > 0) { P.vel.x -= vr * dx / d; P.vel.z -= vr * dz / d; } } }

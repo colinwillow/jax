@@ -493,10 +493,10 @@ function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'fle
   const n = (P.hitN || 0) - P.hitSeen; P.hitSeen = P.hitN || 0;
   if (n > 0 && !P.down) { const dmg = P.grace > 0 || (GOD.on && !P.netHit) ? 0 : Math.max(1, P.hitDmg || 1); if (dmg > 0 && typeof comboHurt === 'function') comboHurt(); /* (09d) a hit on her drops / halves the COMBO */ /* GOD MODE: no damage (offline only: a VERSUS hit lands anyway, 11_net) */ P.hitDmg = 0; P.netHit = 0;
     if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.grace = HP.iframes; hpDraw(true); shieldHit(dmg); setTimeout(() => hpDraw(), 120); hpVeil.style.opacity = .7; setTimeout(() => { if (!P.down) hpVeil.style.opacity = 0; }, 120);
-      if (P.hp <= 0) { P.down = HP.downT; netKO(); /* ONLINE VERSUS: KO, then a spawn point (11_net) */ botKO(); /* BOT PLAYERS: the bot that downed her scores (12_bots) */ hpVeil.style.opacity = 1; /* the K.O. sound: 12b pfbDeath -> 06 sfxDown */
+      if (P.hp <= 0) { P.down = netDownT() || HP.downT; /* (CO-OP step 7) DOWNED: a teammate can revive her before she bleeds out (11_net) */ netKO(); /* ONLINE VERSUS: KO, then a spawn point (11_net) */ botKO(); /* BOT PLAYERS: the bot that downed her scores (12_bots) */ hpVeil.style.opacity = 1; /* the K.O. sound: 12b pfbDeath -> 06 sfxDown */
         if (!P.kd) { P.kd = { ph: 'fly', t: 0, back: true }; P.vel.y = Math.max(P.vel.y, KD.lift); P.grounded = false; } } } }
   else { P.hitDmg = 0; P.netHit = 0; }
-  if (P.down) { P.down -= dt; if (P.down <= 0) { P.down = 0; P.kd = null; P.pos.copy(P.safe); GF.tpTag = 'knock-out respawn'; P.vel.set(0, 0, 0); P.hp = HP.max; P.grace = HP.respawnGrace; hpVeil.style.opacity = 0; hpDraw();
+  if (P.down) { P.down -= dt; if (P.down <= 0) { P.down = 0; P.kd = null; P.pos.copy(netRespawnAt() || P.safe); P.cd = 0; /* (CO-OP step 7) bled out: back at the team's nearest armed beacon / a teammate (11_net) */ GF.tpTag = 'knock-out respawn'; P.vel.set(0, 0, 0); P.hp = HP.max; P.grace = HP.respawnGrace; hpVeil.style.opacity = 0; hpDraw();
       for (let q = 0; q < 20; q++) spark(P.pos.clone().setY(P.pos.y + 1), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), facE([.6, 1.7, .9]), { drag: 2 }); sfxPickup(); } }
   // the grace blink
   shieldTick(dt); // (build 172) no more blinking: the SHIELD shows the hit
