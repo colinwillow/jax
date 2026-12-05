@@ -786,13 +786,32 @@ function pickJet(J) { // from updateJet (09): true = the flourish has it (fuel o
   F.seek = true; F.mount = true; F.v = new THREE.Vector3(0, 0, 0); F.T = 9; F.ts0 = m.scale.clone();
   /* (852) the flight's fixed frame: start pose, the ONE flip axis (horizontal, across its line of travel), its duration */
   F.p0 = m.position.clone(); F.q0 = tq.clone(); const dir = tp.clone().sub(F.p0); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize();
-  F.ax = new THREE.Vector3(0, 1, 0).cross(dir).normalize(); F.dur = clamp(.45 + F.p0.distanceTo(tp) * .02, .45, .6); F.u = 0; return true; }
+  F.ax = new THREE.Vector3(0, 1, 0).cross(dir).normalize(); F.dur = clamp(.45 + F.p0.distanceTo(tp) * .02, .45, .6); F.u = 0;
+  F.body = jetBody(); const Pp = player.pos, bk = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), off = Math.max(0, (tp.x - Pp.x) * bk.x + (tp.z - Pp.z) * bk.z);
+  F.off = off; F.G = Math.max(JFLY.gate * F.body.k, F.body.R + off + JFLY.clear); F.H = JFLY.apex * F.body.k + .3; /* the gate distance (behind the MOUNT point) + the apex, by her size */
+  return true; }
+/* (874, his: "such a tiny little arc that it cuts through the character ... most exaggerated on hero_new because he's so big"): HER BODY, measured off her own
+   bones at launch: R = the widest torso bone (spine / chest / neck / shoulders / hips / head) from her vertical axis + JFLY.margin, h = her top bone over her
+   feet, k = h / 1.7 (the scale the arc grows by) */
+function jetBody() { const P = player; let R = .22, top = 1.7, Rb = .18; try { const root = (RECS[charId] && RECS[charId].scene) || model, w = new THREE.Vector3(); let any = false, hi = 0;
+    root.traverse(o => { if (!o.isBone) return; const nm = o.name.toLowerCase(); if (/end|top|nub|ik|target|pole|jet|gun|weapon|prop/.test(nm)) return; o.getWorldPosition(w); const y = w.y - P.pos.y;
+      if (/head|neck/.test(nm) && y > hi && y < 3.5) hi = y; /* her height: the head / neck bones only (no stray prop / IK bones) */
+      if (/spine|chest|neck|shoulder|clavicle|hips|pelvis|head|leftarm|rightarm|upperarm|arm_l|arm_r|l_arm|r_arm/.test(nm) && !/fore|lower|hand/.test(nm)) { any = true; R = Math.max(R, Math.hypot(w.x - P.pos.x, w.z - P.pos.z)); } });
+    if (hi > .8) top = hi + .15; if (!any) R = .25;
+    /* (874) the bones sit INSIDE the bulk (hero_new's shoulders read .21 m): the real torso = her SKINNED vertices (posed) between hip and neck height,
+       every 5th one, the 90th-percentile distance from her axis (arms hanging at her sides count -- a wider loop is the point). Cached per hero. */
+    /* + Rb = her BACK's depth: the same vertices, only those within the shoulder joints sideways (no arms), the 95th-percentile depth BEHIND her axis */
+    const ck = JFLY.bodyC[charId]; if (ck) { R = Math.max(R, ck[0]); Rb = ck[1]; } else { const d = [], db = [], v = new THREE.Vector3(), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), bx = -Math.sin(P.yaw), bz = -Math.cos(P.yaw), sh = Math.max(.12, R * .8); root.updateMatrixWorld(true);
+      root.traverse(o => { if (!o.isSkinnedMesh || !o.visible || !o.geometry.attributes.position) return; const n = o.geometry.attributes.position.count;
+        for (let i = 0; i < n; i += 5) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); const y = v.y - P.pos.y; if (y > top * .5 && y < top * .82) { const dx = v.x - P.pos.x, dz = v.z - P.pos.z; d.push(Math.hypot(dx, dz)); if (Math.abs(dx * rx + dz * rz) < sh) db.push(dx * bx + dz * bz); } } });
+      if (d.length > 50) { d.sort((a, b) => a - b); db.sort((a, b) => a - b); const r90 = d[Math.floor(d.length * .9)], b95 = db.length > 20 ? db[Math.floor(db.length * .95)] : .18; if (r90 < 1.2) { JFLY.bodyC[charId] = [r90, clamp(b95, .08, .6)]; R = Math.max(R, r90); Rb = clamp(b95, .08, .6); } } }
+  } catch (e) { console.warn('jetBody', e); } return { R: R + JFLY.margin, Rb: Rb + JFLY.margin * .5, h: top, k: clamp(top / 1.7, .8, 1.8) }; }
 // (792, his: "it goes kinda high and then spins really fast and slams into you; I want it more GRACEFUL ... like a smart agent: a BOIDS seek behaviour; it flies up,
 // flies over, then attaches ... like rockets that land themselves"): the jetpack's pickup is a STEERING flight -- velocity + a capped acceleration toward a
 // moving goal (her back socket, re-read every frame): LIFT (straight up, thrusters lit) -> OVER (seek a point JFLY.arc m above-behind her) -> ARRIVE (seek the
 // socket itself, its speed scaled down inside JFLY.slow m) -> LAND (the last ~.3 s it turns to her heading and settles on; a thunk). One slow roll, no flips.
 // Exhaust: shaped sparks down its thrust line. Perf: JET FLY SPEED / ACCEL / ARC.
-const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2 }; /* (797) ~1.5x faster: the whole flight ~1 s */
+const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2, clear: .3, margin: .12, apex: .55, split: .7, settle: .1, bodyC: {} }; /* (797) ~1.5x faster: the whole flight ~1 s */
 try { for (const k of ['vMax', 'aMax', 'arc']) { const v = +localStorage.getItem('jax.jfly2.' + k); if (v > 0) JFLY[k] = v; } } catch (e) {}
 const _pfM = new THREE.Matrix4(), _jfG2 = new THREE.Vector3(), _jfT = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
 /* (852) the CLICK onto her back: a clamp click + a quick squash of the mounted pack (scale pulse, exact base restored) */
@@ -806,9 +825,22 @@ function jflyStep(F, dt) { const o = F.obj, P = player, up = gravDir(_pfB.set(0,
        mounted pack does a little squash + a clamp click (jetSquash). ORIENTATION: slerp(launch pose -> her live mount pose) times exactly ONE 360 turn about one fixed
        axis, both on the same ease -- no heading term, no angle wrap: at u = 1 it IS the mounted pose (the slerp ends there, the flip is a whole turn) */
     F.u = Math.min(1, F.u + dt / F.dur); const u = F.u, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    const gate = _jfG2.copy(_jfT.p).addScaledVector(back, JFLY.gate), c1 = _jfG.copy(F.p0).lerp(gate, .35).addScaledVector(up, 1.1 + .25 * F.p0.distanceTo(_jfT.p) * .1);
-    const c2 = _jfD2.copy(gate).addScaledVector(up, .35), a = 1 - e;
-    o.position.set(0, 0, 0).addScaledVector(F.p0, a * a * a).addScaledVector(c1, 3 * a * a * e).addScaledVector(c2, 3 * a * e * e).addScaledVector(_jfT.p, e * e * e);
+    /* (874) the path, in cylindrical coords round the MOUNT point (live): ORBIT (e 0..JFLY.split) -- its angle sweeps from where it started round to her
+       back (the short way; from dead ahead it picks a side), its radius from the start to the gate F.G (never inside it after the first quarter), its height
+       from the start to the gate + an apex F.H -- so it always passes OUTSIDE her; then DOCK (JFLY.split..1): straight in along her back normal. Both
+       sub-ranges eased, so it's one smooth curve with a little hang at the gate */
+    const T = _jfT.p, bx = back.x, bz = back.z, sp = JFLY.split;
+    if (F.th0 === undefined) { const dx = F.p0.x - T.x, dz = F.p0.z - T.z; F.r0 = Math.hypot(dx, dz); F.y0 = F.p0.y - T.y; F.thA = Math.atan2(dx, dz); }
+    const thB = Math.atan2(bx, bz); if (F.th0 === undefined) { let d = thB - F.thA; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > 2.9) d = 2.9 * (d < 0 ? -1 : 1) + (d < 0 ? -.24 : .24); F.dTh = d; F.th0 = thB - d; }
+    const uS = 1 - JFLY.settle / F.dur, g2 = Math.max(.05, F.body.Rb - F.off + .1); /* the SETTLE: the last JFLY.settle s, from just off her back (g2) onto the mount */
+    if (u < uS) { const w = u / uS, ew = w < .5 ? 4 * w * w * w : 1 - Math.pow(-2 * w + 2, 3) / 2;
+      if (ew < sp) { const s1 = ew / sp, a1 = s1 * s1 * (3 - 2 * s1), th = thB - F.dTh * (1 - a1);
+        let rho = F.r0 + (F.G - F.r0) * a1; const rmin = F.r0 + (F.G - F.r0) * Math.min(1, s1 / .25); if (F.r0 < F.G) rho = Math.max(rho, rmin);
+        const h = F.y0 + (.05 - F.y0) * a1 + F.H * Math.sin(Math.PI * Math.min(1, s1 * 1.05));
+        o.position.set(T.x + Math.sin(th) * rho, T.y + h, T.z + Math.cos(th) * rho); }
+      else { const s2 = (ew - sp) / (1 - sp), a2 = s2 * (2 - s2), dd = F.G + (g2 - F.G) * a2; o.position.set(T.x + bx * dd, T.y + .05 * (1 - a2), T.z + bz * dd); } }
+    else { const s3 = (u - uS) / (1 - uS), a3 = s3 * s3 * (3 - 2 * s3), dd = g2 * (1 - a3); o.position.set(T.x + bx * dd, T.y, T.z + bz * dd); }
+    F.trail && F.trail.push([u, o.position.x, o.position.y, o.position.z]);
     o.quaternion.copy(F.q0).slerp(_jfT.q, e).premultiply(_jfQ.setFromAxisAngle(F.ax, 6.2832 * e));
     o.scale.copy(F.ts0).lerp(_jfT.s, e);
     if (u < .9 && Math.random() < .7) { const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion); spark(o.position.clone().addScaledVector(dn, .25), dn.multiplyScalar(rand(3, 6)), rand(.1, .18), rand(.07, .12), 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
