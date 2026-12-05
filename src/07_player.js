@@ -166,7 +166,7 @@ const CHARS = [
   // Her waist RIBBONS (front + back, in the body mesh, weighted to the thighs / hips) go dynamic in the next build.
   // (CYANIDE ROBE) his cyanide_skin_02, 'her second skin' -- a SEPARATE hero for now: Auto-Rig Pro (voxel bind) + tools/cyanrobe_prep.py: weapon bones, 20 cloth
   // chains (7 round the robe, the sash, the pendant, belt / chest / ear tassels) + thigh colliders, all through clothBuild / clothTick as CYANIDE's own
-  { id: 'cyanrobe', name: 'CYANIDE ROBE', danceArm: [34, 20], armOut: [32, 32], /* (measured: forearm + hand vs her torso surface, every frame of every clip -- her puffed sleeves need it) */ file: './models/characters/cyanide_robe.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 9, /* (as CYANIDE: her calm reads 2 deg more forward, but 11 sinks her rifle forearm into her belly) */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'cyanrobe', name: 'CYANIDE ROBE', danceArm: [34, 20], armOut: [32, 32], armMin: false, /* (measured: forearm + hand vs her torso surface, every frame of every clip -- her puffed sleeves need it) */ file: './models/characters/cyanide_robe.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 9, /* (as CYANIDE: her calm reads 2 deg more forward, but 11 sinks her rifle forearm into her belly) */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   { id: 'cyan', name: 'CYANIDE (old)', hidden: 1, /* (775+, his: 'CYANIDE BASE can now replace the original CYANIDE') out of the roster -- kept in the repo; a saved pick of her opens CYANIDE BASE (08) */ file: './models/characters/cyanide.glb?v=' + BUILD, clipsFrom: 'cyber', ribbons: true, leanFix: 9, /* (752, his: 'now the NEWEST girl is doing the leaning') measured on the title: her bones lean 6.5 deg forward (PEACHES 4.0, ULTRA -2.9) -- her rig's own spine rest */ poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   { id: 'cyber', name: 'CYANIDE CLASSIC', danceArm: [8, 7.5], /* (dance arms: armfit.mjs) */ /* (738) renamed: the new main model took CYANIDE; id kept -- every borrowed hero's clipsFrom */ file: './models/characters/cybergirl.glb?v=' + BUILD, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, titleLift: 30, /* (build 648, his: 'on the start screen she's kind of LOOKING DOWN, like she got bent' -- she alone; the others look appropriately up): her own calm idle bows her head, so on the title her neck + head are turned UP by titleLift degrees */ ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 143) HER SUIT (his cyber_girl_outfit_02, rigged with AUTO-RIG PRO -- tools/rig_cyber3.sh; the same clips as CYBER). No hand-posed
@@ -203,7 +203,7 @@ const CHARS = [
   { id: 'hero_new', name: 'GRIM', voice: 'brute', /* (870) the big bearded brawler: deep throaty grunts (06 VOICES.brute) */ danceArm: [2, 11], armOut: [28, 28], armMin: true, fgNoThumb: true, /* (his 864: 'a big old wide V') armMin: armOut is the least turn out -- an arm already out keeps the clip's pose; fgNoThumb: his thumb cannot clear a gun, the clip's thumb kept */ /* (dance arms: armfit.mjs) */ file: './models/characters/hero_new.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // PINK (his models/characters/pink.glb: Mixamo-named, one skin, no clips; his own two HAIR chains Hair_L_0..13 / Hair_R_0..13 under the Head, 0 = the root):
   // CYANIDE's clips retargeted at load like PEACHES; hairChains: the chains swung by clothBuild / clothTick (head / neck / shoulder / upper-back colliders)
-  { id: 'pink', name: 'PINK', voice: 'cyanide', danceArm: [18, 18], armOut: [32, 42], file: './models/characters/pink.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: ['Hair_L_0', 'Hair_R_0'], leanFix: 15, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'pink', name: 'PINK', voice: 'cyanide', danceArm: [18, 18], /* (906) arms: measured at load (armAuto) */ file: './models/characters/pink.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: ['Hair_L_0', 'Hair_R_0'], leanFix: 15, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -303,10 +303,42 @@ function armSpread(sc, clips, deg, min) { sc.updateMatrixWorld(true); const qi =
     const fore = arm.children.find(c => c.isBone && /ForeArm$/.test(c.name)); if (!fore) continue;
     const restPw = qi.clone().multiply(arm.parent.getWorldQuaternion(new THREE.Quaternion())), dirL = fore.position.clone().normalize(); // the shoulder's rest (model space); the upper arm's own axis
     const ax = new THREE.Vector3(0, 0, 1).applyQuaternion(restPw.clone().invert()).normalize(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), d = new THREE.Vector3();
+    const sg = Math.sign(dirL.clone().applyQuaternion(arm.quaternion).applyQuaternion(restPw).x) || (side === 'Left' ? 1 : -1); /* (906) 'out' = the side her REST arm points to (PINK's rig faces the other way round: the fixed sign read her arms as already out) */
     for (const c of clips) { const tr = c.tracks.find(t => t.name === arm.name + '.quaternion'); if (!tr) continue;
       for (let j = 0; j < tr.values.length; j += 4) { q.fromArray(tr.values, j); d.copy(dirL).applyQuaternion(q).applyQuaternion(restPw); const k = Math.max(0, Math.min(1, (-d.y - .15) / .55)); if (k <= 0) continue;
-        const a = min ? Math.max(0, th - Math.atan2((side === 'Left' ? 1 : -1) * d.x, -d.y)) : th; if (a <= 0) continue; /* (min: NEW HERO) only the part of the turn the arm does not already have: an arm already out by th is left alone */
+        const a = min ? Math.max(0, th - Math.atan2(sg * d.x, -d.y)) : th; if (a <= 0) continue; /* (min: NEW HERO) only the part of the turn the arm does not already have: an arm already out by th is left alone */
         r.setFromAxisAngle(ax, (side === 'Left' ? 1 : -1) * a * k * k * (3 - 2 * k)); q.premultiply(r).normalize().toArray(tr.values, j); } } } }
+// ARMS HANG FREE, BY DEFAULT (his, on PINK 903: "her arms stick out like a jacket that's too small" -- GRIM's 864 again): every hero wearing borrowed
+// clips gets its arm spread MEASURED at load instead of a hand-set armOut. On the calm / idle / walk / run clips (ARMAUTO.clips, a few frames each) the
+// forearm + hand vertices are tested against the torso (Hips / Spine*) surface -- signed: along the torso vertex's outward direction off the hips -> neck
+// line, < 0 = inside -- for spreads 0, 3, 6 .. ARMAUTO.max deg with armMin (only what an arm lacks is added, an arm already out keeps its pose); each side
+// takes the least spread that clears by ARMAUTO.clear (none clears: the one that comes closest). A row's own armOut still wins (the robe's measured
+// cuffs); armMin: false turns the old always-add spread back on. rec.armAuto: [left, right] deg + the clearance (cm) at them (the perf LOOK readout).
+const ARMAUTO = { clips: ['calm', 'idle', 'walk', 'run_f'], frames: 4, clear: .004, step: 3, max: 45, nA: 160, nT: 500, pct: .03 }; // pct: the arm's worst few % ignored (a strap / cuff tip hanging off the sleeve must not push the whole arm out)
+function armAuto(sc, clips) { const test = clips.filter(c => ARMAUTO.clips.includes(c.name)); let sk = null; sc.traverse(o => { if (o.isSkinnedMesh && (!sk || o.geometry.attributes.position.count > sk.geometry.attributes.position.count)) sk = o; });
+  if (!sk || !test.length) return null; sc.updateMatrixWorld(true);
+  const bones = sk.skeleton.bones, SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, n = SI.count, A = { Left: [], Right: [] }, T = [];
+  for (let i = 0; i < n; i++) { let b = -1, w = 0; for (let j = 0; j < 4; j++) { const x = SW.getComponent(i, j); if (x > w) { w = x; b = SI.getComponent(i, j); } } const nm = bones[b] ? bones[b].name : '';
+    const m = /(Left|Right)(ForeArm|Hand)$/.exec(nm); if (m) A[m[1]].push(i); else if (/(Hips|Spine\d?)$/.test(nm)) T.push(i); }
+  const sub = (a, k) => a.length <= k ? a : Array.from({ length: k }, (_, i) => a[Math.floor(i * a.length / k)]); A.Left = sub(A.Left, ARMAUTO.nA); A.Right = sub(A.Right, ARMAUTO.nA); const Ts = sub(T, ARMAUTO.nT); if (!Ts.length || !A.Left.length) return null;
+  const fb = re => bones.find(b => re.test(b.name)), hips = fb(/Hips$/), neck = fb(/Neck$/) || fb(/Spine2$/); if (!hips || !neck) return null;
+  const keep = []; sc.traverse(o => { if (o.isBone) keep.push([o, o.quaternion.clone(), o.position.clone()]); }); const rest = () => { for (const [b, q, p] of keep) { b.quaternion.copy(q); b.position.copy(p); } sc.updateMatrixWorld(true); };
+  const mx = new THREE.AnimationMixer(sc), v = new THREE.Vector3(), a0 = new THREE.Vector3(), a1 = new THREE.Vector3(), ab = new THREE.Vector3(), cp = new THREE.Vector3();
+  const worst = th => { rest(); const cl = test.map(c => { const k = c.clone(); k.tracks = k.tracks.filter(t => /(Arm|ForeArm|Hand|Hips|Spine\d?|Neck|Shoulder)\.(quaternion|position)$/.test(t.name)); return k; }); if (th) armSpread(sc, cl, [th, th], true);
+    const W = { Left: 1e9, Right: 1e9 };
+    for (const c of cl) { mx.stopAllAction(); const ac = mx.clipAction(c); ac.reset().play();
+      for (let f = 0; f < ARMAUTO.frames; f++) { mx.setTime(c.duration * f / ARMAUTO.frames); sc.updateMatrixWorld(true); sk.skeleton.update(); hips.getWorldPosition(a0); neck.getWorldPosition(a1); ab.subVectors(a1, a0);
+        const TP = Ts.map(i => { const t = sk.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(sk.matrixWorld); const u = Math.max(0, Math.min(1, cp.subVectors(t, a0).dot(ab) / ab.lengthSq())); const o = t.clone().sub(cp.copy(a0).addScaledVector(ab, u)).normalize(); return [t, o]; });
+        for (const side of ['Left', 'Right']) { const S = []; for (const i of A[side]) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); let best = null, bd = 1e9; for (const tp of TP) { const d = v.distanceToSquared(tp[0]); if (d < bd) { bd = d; best = tp; } }
+          S.push(cp.subVectors(v, best[0]).dot(best[1])); } S.sort((x, y) => x - y); const s = S[Math.floor(S.length * ARMAUTO.pct)]; if (s < W[side]) W[side] = s; } }
+      mx.uncacheClip(c); }
+    return W; };
+  const out = [null, null], cm = [0, 0], bestW = [-1e9, -1e9], bestT = [0, 0];
+  try { for (let th = 0; th <= ARMAUTO.max && (out[0] === null || out[1] === null); th += ARMAUTO.step) { const W = worst(th);
+      [W.Left, W.Right].forEach((w, k) => { if (out[k] !== null) return; if (w >= ARMAUTO.clear) { out[k] = th; cm[k] = w; } else if (w > bestW[k]) { bestW[k] = w; bestT[k] = th; } }); } }
+  finally { mx.stopAllAction(); mx.uncacheRoot(sc); rest(); }
+  for (const k of [0, 1]) if (out[k] === null) { out[k] = bestT[k]; cm[k] = bestW[k]; }
+  return { deg: out, cm: cm.map(x => +(x * 100).toFixed(2)) }; }
 // FEET ON THE FLOOR: the hips path is scaled by the hips' rest height, but a rig whose legs / feet rest differently (every heroine: measured 1.0 - 3.8 cm
 // up, the whole take; ROBOTHEAD 0) floats. Sampled once at load on her own rig: the mean lowest-foot height over the take vs her rest, taken off the hips track
 function danceGround(rec, c) { const hp = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!hp) return; const sc = rec.scene, find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
@@ -876,13 +908,15 @@ function loadChar1(def, srcRec) {
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
       retargetClips(srcRec.srcScene, [], gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 }); gltf.animations = srcRec.rawAnims; gltf.rtLazy = { src: srcRec.srcScene }; /* (902) the rest map now; each clip is retargeted in its own time slice (clipStep) */
-      // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip -- armSpread, per clip, in clipStep
+      { let ao = def.armOut || null; if (!ao && def.armAuto !== false) { let r = null; try { const tc = srcRec.rawAnims.filter(c => ARMAUTO.clips.includes(c.name)); r = armAuto(gltf.scene, retargetClips(srcRec.srcScene, tc, gltf.scene, gltf.rtCache)); } catch (e) { console.warn('armAuto', e); } gltf.armAuto = r; ao = r && r.deg; } /* (ARMS HANG FREE) measured at load on the 4 test clips (retargeted once here) unless the row sets armOut */
+        gltf.armOut = ao && (ao[0] || ao[1]) ? ao : null; } // applied per clip in clipStep, armMin by default (the robe's bulky cuffs: armMin false + her measured armOut)
       if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
       if (def.cloth || def.hairChains) gltf.cloth = clothBuild(gltf.scene, def.hairChains); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     gltf.orphans = skinOrphans(gltf.scene); // (894) verts on a bone no clip drives (PEACHES' collar on neutral_bone) re-skinned onto the body
     const rec = { def, scene: gltf.scene, act: {}, W: {}, B: {}, shoulderR: null, spine2: null };
+    rec.armAuto = gltf.armAuto || null;
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
     if (CHARS.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
     rec.scene.traverse(o => {
@@ -979,7 +1013,7 @@ function loadChar1(def, srcRec) {
     const clipStep = async name => {
       let c = gltf.animations.find(a => a.name === name);
       if (!c) { console.warn(def.id, 'missing clip', name); return; }
-      if (gltf.rtLazy) { c = retargetClips(gltf.rtLazy.src, [c], gltf.scene, gltf.rtCache)[0]; if (def.armOut) armSpread(gltf.scene, [c], def.armOut, def.armMin); } // (902) retargeted here, one clip a step
+      if (gltf.rtLazy) { c = retargetClips(gltf.rtLazy.src, [c], gltf.scene, gltf.rtCache)[0]; if (gltf.armOut) armSpread(gltf.scene, [c], gltf.armOut, def.armMin !== false); } // (902) retargeted here, one clip a step
       const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? await mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float'); // (build 169) katana clips mirrored: the left arm leads
       if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
       const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
