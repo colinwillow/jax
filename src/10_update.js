@@ -544,7 +544,7 @@ function update(dt) {
     const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) /* (build 767) TITLE HERO SIZE */, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
-    P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw; selGround(); // (build 436) + her aim at the cursor
+    P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw + (typeof LOCK !== 'undefined' && LOCK.open ? LOCK.spin : 0); /* (965) the LOCKER turntable (08b) */ selGround(); // (build 436) + her aim at the cursor
     // (build 474, his: "instead of the camera being LOWER it's been RAISED ... looking DOWN instead of straight at her or slightly UP"): the eye at
     // SELW.camH above her floor (her hips / waist), the view pitched SELW.camP deg UP -- never down -- and the picture slid (a lens shift, setViewOffset:
     // it moves the frame, not the angle) so her feet sit SELW.feet[portrait|wide] down the screen. Both dialled on the phone: perf panel TITLE CAM.

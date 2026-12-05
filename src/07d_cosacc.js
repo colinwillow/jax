@@ -103,7 +103,11 @@ function accPlace(D, src, bone, root, dt) { root.updateMatrixWorld(true);
     capeTick(D.cape, S, D.body, dt); } }
 // ---- every frame (10, after the pose is final): HER
 function accTick(dt) { const rec = RECS[charId]; if (!ACCS.me) ACCS.me = accBody(); const D = ACCS.me;
-  weaponSkinTick(dt); /* (964) the melee weapon skin */ accEquipOn(D, COS.eq); if (!rec || !model || !model.visible || selecting) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); }
+  weaponSkinTick(dt); /* (964) the melee weapon skin */ accEquipOn(D, COS.eq); for (const o of accObjs(D)) accStageIn(o); /* (965) on the title they ride the STAGE scene */
+  if (!rec || !model || !model.visible) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); if (typeof lockerTick === 'function') lockerTick(dt); /* (965) the locker's FX demo (08b) */ }
+// (965) the title draws its own STAGE scene (07 stage): her pieces move there while she is on it, and back to the game scene for play
+function accStageIn(o) { if (!o) return; const want = selecting && typeof stage !== 'undefined' ? stage : scene; if (o.parent !== want) want.add(o); }
+function accObjs(D) { const L = []; if (D.hat) L.push(D.hat); if (D.cape) L.push(D.cape.grp); if (D.boots) for (const b of D.boots) L.push(b.o); return L; }
 // ---- online: a puppet (11 netDraw, after its bones are set). P.cs = their loadout string from the stream
 function accPuppet(P, M, dt) { const src = RECS[P.c]; if (!src) return; if (!P.acc) P.acc = accBody(); const D = P.acc;
   if (P.accM !== M) { P.accM = M; const by = {}; M.traverse(o => { if (o.isBone) by[o.name] = by[o.name] || o; }); P.accMap = b => by[b.name] || null; if (D.cape) D.cape.ok = false; }
@@ -152,10 +156,10 @@ function accSledge() { const g = new THREE.Group(), add = (geo, m, y, sx = 1, sy
 const _wkX = new THREE.Vector3(), _wkY = new THREE.Vector3(), _wkZ = new THREE.Vector3(), _wkM = new THREE.Matrix4();
 function weaponSkinTick(dt) { const it = cosStyle('weapon'), P = player, want = it && it.acc === 'sledge';
   if (!want) { if (ACCS.wpn) ACCS.wpn.visible = false; return; } if (!ACCS.wpn) { ACCS.wpn = accSledge(); scene.add(ACCS.wpn); }
-  const W = ACCS.wpn, sword = typeof ARMS !== 'undefined' && ARMS.root && ARMS.k > .01 && ARMS.blade, smash = !!(P.mel && P.mel.sm);
-  if (!model || !model.visible || selecting || !(sword || smash)) { W.visible = false; return; }
+  const W = ACCS.wpn, sword = typeof ARMS !== 'undefined' && ARMS.root && ARMS.k > .01 && ARMS.blade, smash = !!(P.mel && P.mel.sm), lk = typeof LOCK !== 'undefined' && LOCK.open && LOCK.slot === 'weapon';
+  accStageIn(W); if (!model || !model.visible || (selecting && !lk) || !(sword || smash || lk)) { W.visible = false; return; } /* (965) the locker shows it in her hand */
   const F = typeof gripFrame === 'function' ? gripFrame(typeof ARMS !== 'undefined' ? ARMS.hand : 'Left') : null; if (!F) { W.visible = false; return; }
   if (sword) { ARMS.blade.visible = false; } /* the hammer is drawn instead; the sweep still reads ARMS.pts */
   _wkY.copy(F.up).normalize(); _wkX.copy(F.x).addScaledVector(_wkY, -F.x.dot(_wkY)).normalize(); _wkZ.crossVectors(_wkX, _wkY);
   _wkM.makeBasis(_wkX, _wkY, _wkZ); W.quaternion.setFromRotationMatrix(_wkM); W.position.copy(F.palm);
-  const k = sword ? Math.min(1, ARMS.k * 1.3) : Math.min(1, (P.mel.t || 0) / .06 + .2); W.scale.setScalar(Math.max(.01, k)); W.visible = true; }
+  const k = lk ? 1 : sword ? Math.min(1, ARMS.k * 1.3) : Math.min(1, (P.mel.t || 0) / .06 + .2); W.scale.setScalar(Math.max(.01, k)); W.visible = true; }

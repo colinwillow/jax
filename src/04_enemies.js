@@ -565,7 +565,7 @@ const SPARKS = { n: 220 };
       void main() { vec2 q = gl_PointCoord - .5; float c = cos(vRot), s = sin(vRot); q = vec2(c * q.x - s * q.y, s * q.x + c * q.y) + .5; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) discard;
         float col = mod(vCell, 4.), row = floor(vCell / 4.); vec2 uv = vec2((col + q.x) / 4., 1. - (row + q.y) / 4.);
         vec3 t = texture2D(uMap, uv).rgb; gl_FragColor = vec4(t * vCol * vA, 1.); }` });
-  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts); SPARKS.obj = pts; /* (965) the locker's FX demo moves it onto the title stage (08b) */
   SPARKS.g = g; SPARKS.list = Array.from({ length: n }, () => ({ live: false, p: new THREE.Vector3(), v: new THREE.Vector3() })); SPARKS.head = 0; }
 function spark(p, v, life, size, cell, col = 1, o = {}) {
   const S = SPARKS.list[SPARKS.head]; SPARKS.head = (SPARKS.head + 1) % SPARKS.n;
