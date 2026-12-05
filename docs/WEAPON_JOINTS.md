@@ -147,6 +147,9 @@ Measured headless with `JAX.gunMountStat()` for every hero, on the title (the qu
 | moussa | title | (new hero: STANDARD only) | 0 / 0 / 0 |
 | moussa | pistol | | 0 / 0 / 0 |
 | moussa | rifle | | 0 / 0 / 0 |
+| pink2 | title | (new hero: STANDARD only) | 0 / 0 / 0 |
+| pink2 | pistol | | 0 / 0 / 0 |
+| pink2 | rifle | | 0 / 0 / 0 |
 
 Hand close-ups (STANDARD for every hero, OLD for cyber, hero_new and pink): `images/feedback/grip_<hero>_<std|old>.jpg`, rows title / pistol / dual_L / rifle / RPG, three views each. (The title row came out as background only: the crop camera does not find the hand on the title screen. The in-game rows are good.)
 

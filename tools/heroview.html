@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- tools/heroview.html: a standalone hero GLB viewer for headless checks (no game). ?f=<glb path>&mode=tex|bone|chain&yaw=<deg>&pose=<clip-free bend test>
+     window.HV: { ready, scene, model, setYaw(deg), setMode(m), bend(re, deg) } -- used by the rigging checks (tools/chainview.mjs). -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#20222a;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script></head><body>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from '../vendor/GLTFLoader.js'; import { DRACOLoader } from '../vendor/DRACOLoader.js';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); renderer.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, .05, 50); scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 2.2)); const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(2, 4, 3); scene.add(dl);
+const dr = new DRACOLoader().setDecoderPath('../vendor/draco/'), ld = new GLTFLoader().setDRACOLoader(dr);
+const HV = window.HV = { ready: false, scene, cam };
+const PAL = [0xff4040, 0x40ff40, 0x4080ff, 0xffff40, 0xff40ff, 0x40ffff, 0xff9020, 0x9040ff, 0x20ff90, 0xff2090, 0x90ff20, 0x2090ff];
+ld.load(q.get('f'), g => { const m = g.scene; scene.add(m); m.updateMatrixWorld(true); HV.model = m;
+  let sk = null; m.traverse(o => { if (o.isSkinnedMesh) { sk = o; o.frustumCulled = false; } }); HV.sk = sk; HV.texMat = sk.material;
+  // bone colour: each vertex coloured by its dominant bone (hash), chain bones bright, body bones dim
+  const SI = sk.geometry.attributes.skinIndex, SWt = sk.geometry.attributes.skinWeight, n = SI.count, col = new Float32Array(n * 3), c = new THREE.Color();
+  const re = new RegExp(q.get('chain') || '^(cloak|strap|Cloth)', 'i');
+  for (let i = 0; i < n; i++) { let b = 0, w = 0; for (let j = 0; j < 4; j++) if (SWt.getComponent(i, j) > w) { w = SWt.getComponent(i, j); b = SI.getComponent(i, j); }
+    const nm = sk.skeleton.bones[b].name; if (re.test(nm)) { const k = nm.replace(/\D+/g, ' ').trim().split(' ')[0] | 0; c.setHex(PAL[(k * 5 + nm.length) % PAL.length]); } else c.setHSL((b * .137) % 1, .25, .35); col.set([c.r, c.g, c.b], i * 3); }
+  sk.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); HV.boneMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const box = new THREE.Box3(); const v = new THREE.Vector3(); for (let i = 0; i < n; i += 7) { sk.getVertexPosition(i, v); box.expandByPoint(v.applyMatrix4(sk.matrixWorld)); } HV.box = box;
+  // paint per-vertex categories (0 = grey body, 1.. = palette) -- a classification check
+  HV.paint = cat => { const c2 = new THREE.Color(); for (let i = 0; i < n; i++) { if (cat[i]) c2.setHex(PAL[(cat[i] - 1) % PAL.length]); else c2.setRGB(.32, .32, .36); col.set([c2.r, c2.g, c2.b], i * 3); } sk.geometry.attributes.color.needsUpdate = true; sk.material = HV.boneMat; };
+  HV.setMode = md => { sk.material = md === 'bone' ? HV.boneMat : HV.texMat; };
+  HV.view = (yaw, h = .5, dist = null, ty = null) => { const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()); const d = dist || sz.y * 2.1, a = yaw * Math.PI / 180;
+    const t = new THREE.Vector3(ctr.x, ty != null ? ty : ctr.y, ctr.z); cam.position.set(t.x + Math.sin(a) * d, t.y + sz.y * (h - .5) * .8, t.z + Math.cos(a) * d); cam.lookAt(t); renderer.render(scene, cam); };
+  // bend every bone matching re by deg about its local X (a rigging check)
+  HV.bend = (rx, deg) => { const r = new RegExp(rx); m.traverse(o => { if (o.isBone && r.test(o.name)) { o.userData.q0 = o.userData.q0 || o.quaternion.clone(); o.quaternion.copy(o.userData.q0).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), deg * Math.PI / 180)); } }); m.updateMatrixWorld(true); };
+  HV.setMode(q.get('mode') || 'tex'); HV.view(+(q.get('yaw') || 0)); HV.ready = true; });
+</script></body></html>

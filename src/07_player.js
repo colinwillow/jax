@@ -204,6 +204,11 @@ const CHARS = [
   // PINK (his models/characters/pink.glb: Mixamo-named, one skin, no clips; his own two HAIR chains Hair_L_0..13 / Hair_R_0..13 under the Head, 0 = the root):
   // CYANIDE's clips retargeted at load like PEACHES; hairChains: the chains swung by clothBuild / clothTick (head / neck / shoulder / upper-back colliders)
   { id: 'pink', name: 'PINK', lampMount: 'head', voice: 'cute', /* (914) her own small anime voice (06 VOICES.cute) */ danceArm: [18, 18], /* (906) arms: measured at load (armAuto) */ file: './models/characters/pink.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: ['Hair_L_0', 'Hair_R_0'], leanFix: 15, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // PINK II (his models/characters/pink_skin_02.glb: PINK in a big hooded CLOAK; the game loads pink_skin_02_game.glb = his file + tools/cloak_rig.mjs's joint chains):
+  // its own row, not a `skins` entry (that mechanism swaps a texture on the same mesh; this is another mesh + rig). Cloak: 9 chains round her (cloak_0..8, denser at the back, roots on
+  // Spine2, 6 joints each, just under the hood to the hem), the two front buckle tails on their own chains (strap_L / strap_R, off the cloak's front edges), the side
+  // straps + D-rings riding the cloak; all on the shared chain sim (SASH) with bodyCaps incl. the arms (bodyArms: her arms hang inside it). The hood stays on the Head.
+  { id: 'pink2', name: 'PINK II', lampMount: 'head', voice: 'cute', file: './models/characters/pink_skin_02_game.glb?v=' + BUILD, clipsFrom: 'cyber', sashChains: ['cloak_0_0', 'cloak_1_0', 'cloak_2_0', 'cloak_3_0', 'cloak_4_0', 'cloak_5_0', 'cloak_6_0', 'cloak_7_0', 'cloak_8_0', 'strap_L_0', 'strap_R_0'], bodyArms: true, leanFix: 15, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // MOUSSA (his models/characters/moussa.glb: Mixamo rig, bones mixamorig_X under moussa_MIX, one skin, no clips; two SASHES already skinned to their own joint
   // chains, no colliders): CYANIDE's clips retargeted at load like PINK; sashChains: the chain ROOTS swung by the shared chain sim (clothBuild / clothTick, SASH
   // numbers) and pushed out of his body by bone-following capsules measured off his own skin (bodyCaps) + the ground. Cloth = the belt / hip-front sash, Cloth_2_2 = the back one
@@ -323,7 +328,8 @@ function armAuto(sc, clips) { const test = clips.filter(c => ARMAUTO.clips.inclu
   if (!sk || !test.length) return null; sc.updateMatrixWorld(true);
   const bones = sk.skeleton.bones, SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, n = SI.count, A = { Left: [], Right: [] }, T = [];
   for (let i = 0; i < n; i++) { let b = -1, w = 0; for (let j = 0; j < 4; j++) { const x = SW.getComponent(i, j); if (x > w) { w = x; b = SI.getComponent(i, j); } } const nm = bones[b] ? bones[b].name : '';
-    const m = /(Left|Right)(ForeArm|Hand)$/.exec(nm); if (m) A[m[1]].push(i); else if (/(Hips|Spine\d?)$/.test(nm)) T.push(i); }
+    let chainW = false; for (let j = 0; j < 4; j++) if (SW.getComponent(i, j) > .05 && bones[SI.getComponent(i, j)] && !/mixamorig/.test(bones[SI.getComponent(i, j)].name)) chainW = true; /* (PINK II) skin on a cloth / cloak / sash chain is not torso */
+    const m = /(Left|Right)(ForeArm|Hand)$/.exec(nm); if (m) A[m[1]].push(i); else if (!chainW && /(Hips|Spine\d?)$/.test(nm)) T.push(i); }
   const sub = (a, k) => a.length <= k ? a : Array.from({ length: k }, (_, i) => a[Math.floor(i * a.length / k)]); A.Left = sub(A.Left, ARMAUTO.nA); A.Right = sub(A.Right, ARMAUTO.nA); const Ts = sub(T, ARMAUTO.nT); if (!Ts.length || !A.Left.length) return null;
   const fb = re => bones.find(b => re.test(b.name)), hips = fb(/Hips$/), neck = fb(/Neck$/) || fb(/Spine2$/); if (!hips || !neck) return null;
   const keep = []; sc.traverse(o => { if (o.isBone) keep.push([o, o.quaternion.clone(), o.position.clone()]); }); const rest = () => { for (const [b, q, p] of keep) { b.quaternion.copy(q); b.position.copy(p); } sc.updateMatrixWorld(true); };
@@ -649,12 +655,12 @@ function ribbonTick(rec, dt) { const RB = rec && rec.ribbons; if (!RB || RB.dry 
 // capsules on their UpLegs (their local box: the long axis, radius = the mean of the other half-extents), + the shins. Every frame (clothTick): the chain is put
 // to his REST pose under the animated hips (the target), verlet points swing round it (her inertia, gravity, a little wind, capped offset, segment lengths), the
 // root pinned; then each bone, top-down, turned so its segment points at the sim. WRIB.mode / swing as the ribbons. No cutting -- his mesh is weighted to them.
-function clothBuild(sc, hairNames, sashNames, bodyCols) {
+function clothBuild(sc, hairNames, sashNames, bodyCols, bodyArms) {
   sc.updateMatrixWorld(true); let hips = null; const roots = [], cols = [], hairRoots = [], sashRoots = []; sc.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hips) hips = o; if (/^cloth_base/.test(o.name)) roots.push(o); if (/^collider/i.test(o.name)) cols.push(o); if (o.isBone && hairNames && hairNames.includes(o.name)) hairRoots.push(o); if (o.isBone && sashNames && sashNames.includes(o.name)) sashRoots.push(o); });
   if (!hips || !(roots.length || hairRoots.length || sashRoots.length)) return null;
   const chains = roots.map(r => { if (!/(Spine\d?|Neck|Head)$/.test(r.parent && r.parent.name || '')) hips.attach(r); /* (CYANIDE ROBE) a chain hung off the chest / ears keeps its Spine2 / Head parent */  const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone || /^cloth/.test(c.name)); } return { bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null }; });
   for (const r of hairRoots) { const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone); } if (bones.length > 1) chains.push({ bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null, hair: 1 }); }
-  for (const r of sashRoots) { const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone); } if (bones.length > 1) chains.push({ bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null, sash: 1, name: r.name }); }
+  for (const r of sashRoots) { const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone && !sashNames.includes(c.name)); } /* (PINK II) a chain stops where another listed chain hangs off it (her buckle tails off the cloak's front edges) */ if (bones.length > 1) chains.push({ bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null, sash: 1, name: r.name }); }
   const caps = []; for (const c of cols) { c.visible = false; c.traverse(o => { o.visible = false; }); const m = c.isMesh ? c : null, up = c.parent; if (!m || !up) continue; m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, h = bb.getSize(new THREE.Vector3()).multiplyScalar(.5), ctr = bb.getCenter(new THREE.Vector3());
     const ax = h.y >= h.x && h.y >= h.z ? 'y' : h.x >= h.z ? 'x' : 'z', r = ax === 'y' ? (h.x + h.z) / 2 : ax === 'x' ? (h.y + h.z) / 2 : (h.x + h.y) / 2, L = Math.max(0, h[ax] - r);
     const ea = ctr.clone(), eb = ctr.clone(); ea[ax] -= L; eb[ax] += L; m.updateMatrix(); caps.push({ bone: up, a: ea.applyMatrix4(m.matrix), b: eb.applyMatrix4(m.matrix), rLocal: r * m.scale.x, his: 1 }); }
@@ -669,7 +675,7 @@ function clothBuild(sc, hairNames, sashNames, bodyCols) {
     const wp = new Map(); for (const i of need) { sk.getVertexPosition(i, v); wp.set(i, v.clone().applyMatrix4(sk.matrixWorld)); }
     for (let t = 0; t < idx.length; t += 3) { if (!(on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]])) continue; for (let j = 0; j < 3; j++) { const a0 = idx[t + j], b0 = idx[t + (j + 1) % 3]; edges.push(a0, b0, wp.get(a0).distanceTo(wp.get(b0))); } } }
   const hcaps = hairNames && sk ? hairCaps(sc, sk, chains.filter(c => c.hair)) : [];
-  const bcaps = sk ? bodyCaps(sc, sk, chains.filter(c => c.sash || (bodyCols && !c.hair))) : [];
+  const bcaps = sk ? bodyCaps(sc, sk, chains.filter(c => c.sash || (bodyCols && !c.hair)), bodyArms) : [];
   return { hips, chains, caps, hcaps, bcaps, mesh: sk, edges, R: [], cloth: 1 }; }
 // (MOUSSA) BODY COLLIDERS FOR ANY CHAIN (generic: a row's sashChains always get them; def.bodyCols gives them to its cloth_* chains too): capsules that ride
 // his Hips (Hips -> Spine), Spine, Spine1, Spine2 (-> Neck), both UpLegs (-> Leg) and Legs (-> Foot). Sized from his own SKIN at load (geometry, never a
@@ -677,16 +683,25 @@ function clothBuild(sc, hairNames, sashNames, bodyCols) {
 // ~37 deg of the joint's own direction off it) give the surface there (their 60th-percentile distance off the axis) + SASH.pad for the cloth's thickness;
 // never more than that joint's own rest clearance (x .98), so his modelled hang is never inside a collider. ch.bc[cap][k] = joint k's radius (metres, world at
 // load; stored in the bone's local scale). The tick pushes every joint (the root pinned) out of them, then out of the ground.
-function bodyCaps(sc, sk, chs) { if (!chs.length) return [];
+function bodyCaps(sc, sk, chs, arms) { if (!chs.length) return [];
   const B = n => { let b = null; sc.traverse(o => { if (!b && o.isBone && o.name.endsWith(n)) b = o; }); return b; }, bones = sk.skeleton.bones, chainSet = new Set(chs.flatMap(c => c.bones).map(b => bones.indexOf(b)));
-  const SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, v = new THREE.Vector3(), dom = new Map(), cdom = new Map(), ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
+  const SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, v = new THREE.Vector3(), body = [], cdom = new Map(), ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
   for (let i = 0; i < SI.count; i++) { let bi = -1, bw = 0, cv = false; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j), k = SI.getComponent(i, j); if (w > .05 && chainSet.has(k)) cv = true; if (w > bw) { bw = w; bi = k; } }
     if (cv && chainSet.has(bi)) { const a = cdom.get(bi) || []; if (a.length < 800) { sk.getVertexPosition(i, v); a.push(v.clone().applyMatrix4(sk.matrixWorld)); } cdom.set(bi, a); continue; } /* the chain's own skin: its thickness toward the body (below) */
-    if (cv || bw < .5) continue; const a = dom.get(bi) || []; if (a.length < 3000) { sk.getVertexPosition(i, v); a.push(v.clone().applyMatrix4(sk.matrixWorld)); } dom.set(bi, a); }
+    if (cv) continue; sk.getVertexPosition(i, v); body.push(v.clone().applyMatrix4(sk.matrixWorld)); }
+  // (PINK II) each collider measures the body skin NEAREST its own bone segment, not the skin WEIGHTED to it: her auto-rig left no vertex mostly on Spine /
+  // Spine1 / Spine2 (her torso skin rides Hips, the shoulders and Head), so a weight-based pick found no torso at all. The head, neck, shoulders, arms and feet
+  // compete for their own skin (so it is not counted as torso / leg) but get no collider unless asked (bodyArms).
+  const SEGS = [['Hips', 'Spine'], ['Spine', 'Spine1'], ['Spine1', 'Spine2'], ['Spine2', 'Neck'], ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot'], ['LeftArm', 'LeftForeArm'], ['RightArm', 'RightForeArm'], ['LeftForeArm', 'LeftHand'], ['RightForeArm', 'RightHand'],
+    ['Neck', 'Head'], ['Head', 'HeadTop_End'], ['LeftShoulder', 'LeftArm'], ['RightShoulder', 'RightArm'], ['LeftHand', 'LeftHandMiddle1'], ['RightHand', 'RightHandMiddle1'], ['LeftFoot', 'LeftToeBase'], ['RightFoot', 'RightToeBase'], ['Hips', 'LeftUpLeg'], ['Hips', 'RightUpLeg']]
+    .map(([x, y]) => { const A = B(x), M = B(y); return A && M ? { key: x + '>' + y, a: A.getWorldPosition(new THREE.Vector3()), b: M.getWorldPosition(new THREE.Vector3()) } : null; }).filter(Boolean);
+  const own = new Map(SEGS.map(g => [g.key, []])), _sq = new THREE.Vector3();
+  for (const p of body) { let bk = null, bd = 1e9; for (const g of SEGS) { const ab = _bcA.subVectors(g.b, g.a), u = Math.max(0, Math.min(1, _bcB.subVectors(p, g.a).dot(ab) / Math.max(1e-12, ab.lengthSq()))); const d = _sq.copy(g.a).addScaledVector(ab, u).distanceToSquared(p); if (d < bd) { bd = d; bk = g.key; } }
+    const L = own.get(bk); if (L.length < 3000) L.push(p); }
   const near = (p, a, b, out) => { const ab = _bcA.subVectors(b, a), u = Math.max(0, Math.min(1, _bcB.subVectors(p, a).dot(ab) / Math.max(1e-9, ab.lengthSq()))); return out.copy(a).addScaledVector(ab, u); };
   const caps = [], cp = new THREE.Vector3(), d0 = new THREE.Vector3(), d1 = new THREE.Vector3();
-  for (const [n, m] of [['Hips', 'Spine'], ['Spine', 'Spine1'], ['Spine1', 'Spine2'], ['Spine2', 'Neck'], ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']]) {
-    const A = B(n), M = B(m); if (!A || !M) continue; const a = A.getWorldPosition(new THREE.Vector3()), b = M.getWorldPosition(new THREE.Vector3()), vs = dom.get(bones.indexOf(A)) || []; if (vs.length < 8) continue;
+  for (const [n, m] of [['Hips', 'Spine'], ['Spine', 'Spine1'], ['Spine1', 'Spine2'], ['Spine2', 'Neck'], ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']].concat(arms ? [['LeftArm', 'LeftForeArm'], ['RightArm', 'RightForeArm'], ['LeftForeArm', 'LeftHand'], ['RightForeArm', 'RightHand']] : [])) { /* (PINK II) def.bodyArms: the arms too (her arms hang INSIDE her cloak) */
+    const A = B(n), M = B(m); if (!A || !M) continue; const a = A.getWorldPosition(new THREE.Vector3()), b = M.getWorldPosition(new THREE.Vector3()), vs = (own.get(n + '>' + m) || []).concat(n === 'Hips' ? own.get('Hips>LeftUpLeg') || [] : [], n === 'Hips' ? own.get('Hips>RightUpLeg') || [] : []); if (vs.length < 8) continue; /* the pelvis (Hips -> each UpLeg) is the hips' capsule */
     if (n === 'Hips') a.addScaledVector(_bcC.subVectors(a, b).normalize(), a.distanceTo(b) * .6); /* the hips' capsule reaches down over the butt / crotch */
     // the RADIAL PROFILE (his baggy cargo pants are not round: a round capsule that fits the side facing the sash at rest let the pocket side through once the
     // thigh turned mid-stride): around the bone axis, BC.ang angle bins x BC.seg sections along it, each the BC.pct percentile distance of that bone's skin
@@ -703,7 +718,7 @@ function bodyCaps(sc, sk, chs) { if (!chs.length) return [];
     for (const ch of chs) { const rr = ch.bones.map((jb, k) => { if (!k) return null; const p = jb.getWorldPosition(new THREE.Vector3()), [t, an, clr] = bin(p, cp);
         // the cloth's own thickness on the body side of its joint line: the joint's rest clearance minus that of the nearest sash vertex on the two segments
         // that meet at it (the mesh is wider / deeper than its bone line -- a joint held at the skin would still sink its inner face into the thigh)
-        let vmin = clr; for (const sb of [ch.bones[k - 1], jb]) for (const q of cdom.get(bones.indexOf(sb)) || []) vmin = Math.min(vmin, near(q, a, b, d1).distanceTo(q));
+        let vmin = clr; for (const sb of [ch.bones[k - 1], jb]) for (const q of cdom.get(bones.indexOf(sb)) || []) if (q.distanceTo(p) < .06 * ws) vmin = Math.min(vmin, near(q, a, b, d1).distanceTo(q)); /* (PINK II) only the cloth NEAR the joint: a cloak band is 40 deg wide, its far edge is not this joint's thickness */
         const base = bcR(cap, t, an) * s + SASH.pad * ws + Math.max(0, clr - vmin), slack = Math.max(0, base - clr * .98); // slack: his modelled hang is never inside
         return (base - slack) / s - bcR(cap, t, an); }); // the joint's OFFSET over the profile (bone-local units; may be < 0)
       (ch.bc = ch.bc || []).push(rr); cap.r.push(+((Math.max(...prof) + Math.max(...rr.filter(x => x != null))) * s / ws).toFixed(3)); }
@@ -715,6 +730,7 @@ function bodyCaps(sc, sk, chs) { if (!chs.length) return [];
   if (hips) { const f = ft && toe ? toe.getWorldPosition(new THREE.Vector3()).sub(ft.getWorldPosition(new THREE.Vector3())) : new THREE.Vector3(0, 0, 1); f.y = 0; if (f.lengthSq() < 1e-8) f.set(0, 0, 1); f.normalize();
     const h0 = hips.getWorldPosition(new THREE.Vector3()), n = f.clone().transformDirection(hips.matrixWorld.clone().invert());
     for (const ch of chs) ch.side = { bone: hips, n, w0: ws, d: ch.bones.map((jb, k) => { const sd = jb.getWorldPosition(new THREE.Vector3()).sub(h0).dot(f); return k && Math.abs(sd) > .03 * ws ? sd * SASH.side : 0; }) }; }
+  caps.dbg = [...own].map(([k, x]) => k + ':' + x.length).join(' ');
   return caps; }
 const _bcA = new THREE.Vector3(), _bcB = new THREE.Vector3(), _bcC = new THREE.Vector3(), BC = { ang: 8, seg: 3, pct: .8 };
 // a body collider's radius (bone-local units) at axis position t (0..1) and angle an (radians, about the axis from uL toward vL): bilinear in its profile
@@ -1018,7 +1034,7 @@ function loadChar1(def, srcRec) {
         if (!r) { try { const tc = srcRec.rawAnims.filter(c => ARMAUTO.clips.includes(c.name)); r = armAuto(gltf.scene, retargetClips(srcRec.srcScene, tc, gltf.scene, gltf.rtCache)); if (r && r.deg) localStorage.setItem(ck, JSON.stringify(r)); } catch (e) { console.warn('armAuto', e); } } gltf.armAuto = r; ao = r && r.deg; } /* (ARMS HANG FREE) measured at load on the 4 test clips (retargeted once here) unless the row sets armOut */
         gltf.armOut = ao && (ao[0] || ao[1]) ? ao : null; } // applied per clip in clipStep, armMin by default (the robe's bulky cuffs: armMin false + her measured armOut)
       if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
-      if (def.cloth || def.hairChains || def.sashChains) gltf.cloth = clothBuild(gltf.scene, def.hairChains, def.sashChains, def.bodyCols); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
+      if (def.cloth || def.hairChains || def.sashChains) gltf.cloth = clothBuild(gltf.scene, def.hairChains, def.sashChains, def.bodyCols, def.bodyArms); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     gltf.orphans = skinOrphans(gltf.scene); // (894) verts on a bone no clip drives (PEACHES' collar on neutral_bone) re-skinned onto the body
