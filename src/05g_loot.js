@@ -1003,7 +1003,9 @@ function soleFeet(rec) { const sc = rec.scene; let sk = null; sc.traverse(o => {
     try { const ids = new Set(); const walk = b => { ids.add(sk.bones.indexOf(b)); for (const c of b.children) if (c.isBone) walk(c); }; walk(f); const pts = [], v = new THREE.Vector3();
       sc.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI || !SW) return;
         for (let i = 0; i < P.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (ids.has(SI.getComponent(i, j))) w += SW.getComponent(i, j); if (w < .6) continue; v.fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix); pts.push(v.clone()); } });
-      if (pts.length < 8) continue; let lo = 1e9; for (const p of pts) lo = Math.min(lo, p.y); const c = new THREE.Vector3(); let n = 0; for (const p of pts) if (p.y < lo + SOLE.band) { c.add(p); n++; } c.divideScalar(n); c.y = lo;
+      if (pts.length < 8) continue; let lo = 1e9, hi = -1e9; for (const p of pts) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); } const hb = sk.bones.find(b => /Hips$/.test(b.name)), hd = sk.bones.find(b => /Head$/.test(b.name));
+      let Ub = 1; if (hb && hd) { const bp = b => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[sk.bones.indexOf(b)].clone().invert()), wa = hb.getWorldPosition(new THREE.Vector3()), wc = hd.getWorldPosition(new THREE.Vector3()), dw = wa.distanceTo(wc); if (dw > 1e-4) Ub = bp(hb).distanceTo(bp(hd)) / dw; } /* (959) the rig's bind units */
+      const c = new THREE.Vector3(); let n = 0; for (const p of pts) if (p.y < lo + SOLE.band * Ub) { c.add(p); n++; } c.divideScalar(n); c.y = lo;
       const inv = sk.boneInverses[sk.bones.indexOf(f)]; const q = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3(); inv.decompose(tp, q, ts);
       f.userData.sole = { p: c.clone().applyMatrix4(inv), d: new THREE.Vector3(0, -1, 0).applyQuaternion(q).normalize(), n }; } catch (e) { console.warn('sole', e); } }
   return out; }
@@ -1361,6 +1363,8 @@ function attachBuild(rec) { if (rec.attach) return rec.attach; const A = rec.att
     lH: bn(/LeftHand$/), rH: bn(/RightHand$/), lL: bn(/LeftLeg$/), rL: bn(/RightLeg$/), lU: bn(/LeftUpLeg$/), rU: bn(/RightUpLeg$/), lFt: bn(/LeftFoot$/), rFt: bn(/RightFoot$/) };
   if (!B.head || !B.hips || !B.lA || !B.rA) return A;
   /* the body's bind frame: up = hips -> head, right = left arm -> right arm, forward = up x right */
+  /* (959) the rig's bind UNITS (PINK's bind space is ~9x a metre): every metric threshold below is in metres x Ub */
+  const Ub = (() => { const wb = new THREE.Vector3(), wh = new THREE.Vector3(); B.hips.getWorldPosition(wb); B.head.getWorldPosition(wh); const dw = wb.distanceTo(wh); return dw > 1e-4 ? bindPos(B.head).distanceTo(bindPos(B.hips)) / dw : 1; })(), M = x => x * Ub; A._units = +Ub.toFixed(3);
   const UP = bindPos(B.head).sub(bindPos(B.hips)).normalize(), RT = bindPos(B.rA).sub(bindPos(B.lA)); RT.addScaledVector(UP, -RT.dot(UP)).normalize(); const FW = new THREE.Vector3().crossVectors(UP, RT).normalize();
   /* every vertex in bind space with its dominant bone */ const V = []; sc.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI) return;
     for (let i = 0; i < P.count; i += 2) { let bw = 0, bj = -1; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > bw) { bw = w; bj = SI.getComponent(i, j); } } V.push({ p: new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix), b: bj }); } });
@@ -1372,15 +1376,15 @@ function attachBuild(rec) { if (rec.attach) return rec.attach; const A = rec.att
     const y = yAx.clone().normalize(), z = zAx.clone().addScaledVector(y, -zAx.dot(y)).normalize(), x = new THREE.Vector3().crossVectors(y, z); const qb = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
     const inv = sk.boneInverses[bi(bone)], tq = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3(); inv.decompose(tp, tq, ts); A[name] = { bone, p: p.clone().applyMatrix4(inv), q: tq.clone().multiply(qb) }; };
   const headSet = sub(B.head), hp = bindPos(B.head);
-  put('headTop', B.head, extreme(headSet, UP, hp, null, 0, .06), UP, FW);
-  { const top = extreme(headSet, UP, hp, null, 0, .06); const eye = top ? hp.clone().lerp(top, .45) : hp; put('face', B.head, extreme(headSet, FW, eye, UP, .04), FW, UP); }
+  put('headTop', B.head, extreme(headSet, UP, hp, null, 0, M(.06)), UP, FW);
+  { const top = extreme(headSet, UP, hp, null, 0, M(.06)); const eye = top ? hp.clone().lerp(top, .45) : hp; put('face', B.head, extreme(headSet, FW, eye, UP, M(.04)), FW, UP); }
   if (B.neck) put('neck', B.neck, bindPos(B.neck).lerp(B.head ? hp : bindPos(B.neck), .35), UP, FW);
-  if (B.ch) { const cp = bindPos(B.ch), ex = new Set([...headSet, ...sub(B.lA), ...sub(B.rA), ...sub(B.lU), ...sub(B.rU)]), set = new Set([...sub(B.hips)].filter(i => !ex.has(i))); /* the whole torso (some heroes' pecs are weighted to Spine / Spine1) */ put('chest', B.ch, extreme(set, FW, cp, UP, .05, .12), FW, UP); put('back', B.ch, extreme(set, FW.clone().negate(), cp, UP, .05, .12), FW.clone().negate(), UP); }
+  if (B.ch) { const cp = bindPos(B.ch), ex = new Set([...headSet, ...sub(B.lA), ...sub(B.rA), ...sub(B.lU), ...sub(B.rU)]), set = new Set([...sub(B.hips)].filter(i => !ex.has(i))); /* the whole torso (some heroes' pecs are weighted to Spine / Spine1) */ put('chest', B.ch, extreme(set, FW, cp, UP, M(.05), M(.12)), FW, UP); put('back', B.ch, extreme(set, FW.clone().negate(), cp, UP, M(.05), M(.12)), FW.clone().negate(), UP); }
   for (const [s, Sh, Ar, Fa, Ha, Lg, Ft] of [['L', B.lS, B.lA, B.lF, B.lH, B.lL, B.lFt], ['R', B.rS, B.rA, B.rF, B.rH, B.rL, B.rFt]]) {
-    if (Sh && Ar) { const m = bindPos(Sh).lerp(bindPos(Ar), .72), set = new Set([...sub(Sh)].filter(i => !headSet.has(i))); for (const v of [bi(B.ch), bi(B.neck)]) if (v >= 0) set.add(v); const p = extreme(set, UP, m, null, 0, .05); put('shoulder' + s, Sh, p && p.distanceTo(m) < .16 ? p : m.clone().addScaledVector(UP, .06), UP, FW); }
+    if (Sh && Ar) { const m = bindPos(Sh).lerp(bindPos(Ar), .72), set = new Set([...sub(Sh)].filter(i => !headSet.has(i))); for (const v of [bi(B.ch), bi(B.neck)]) if (v >= 0) set.add(v); const p = extreme(set, UP, m, null, 0, M(.05)); put('shoulder' + s, Sh, p && p.distanceTo(m) < M(.16) ? p : m.clone().addScaledVector(UP, M(.06)), UP, FW); }
     if (Fa) put('elbow' + s, Fa, bindPos(Fa), FW.clone().negate(), UP);
     if (Ha) { put('wrist' + s, Ha, bindPos(Ha), UP, FW); const hs = sub(Ha); const c = new THREE.Vector3(); let n = 0; for (const v of V) if (hs.has(v.b)) { c.add(v.p); n++; } if (n) put('hand' + s, Ha, c.divideScalar(n), UP, FW); }
-    if (Lg) { const kp = bindPos(Lg), set = new Set([bi(Lg), bi(s === 'L' ? B.lU : B.rU)]); put('knee' + s, Lg, extreme(set, FW, kp, UP, .05) || kp, FW, UP); }
+    if (Lg) { const kp = bindPos(Lg), set = new Set([bi(Lg), bi(s === 'L' ? B.lU : B.rU)]); put('knee' + s, Lg, extreme(set, FW, kp, UP, M(.05)) || kp, FW, UP); }
     if (Ft) { const so = Ft.userData.sole; if (so) A['sole' + s] = { bone: Ft, p: so.p.clone(), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), so.d.clone()) }; else { soleFeet(rec); const so2 = Ft.userData.sole; if (so2) A['sole' + s] = { bone: Ft, p: so2.p.clone(), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), so2.d.clone()) }; } } }
   return A; }
 /* a socket's WORLD pose now (out: { p, q }) -- the API cosmetics will use */
