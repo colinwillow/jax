@@ -297,6 +297,10 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   those rolls are per player too. GUN BEACONS are world objects, so first touch wins: the taker sends `gt` (the beacon's stable id, step 2) and the
   gun leaves every other pedestal at once. Each phone's respawn timer starts then, and the re-roll is each phone's own. The CO-OP LOOT switch
   (shared, first touch) wasn't built because Colin picked per player.
+- **Step 6** (teammate HUD): most of it was already there (11b: a sky BEAM over each teammate, an off-screen EDGE ARROW with the distance, minimap
+  dots). The arrows now sit INSIDE the SAFE AREA. The insets are read from an `env(safe-area-inset-*)` probe on every resize or turn, so a notch or
+  home bar in either landscape direction never covers one, and the arrow ring is centred on the safe area. A DOWNED teammate (`cd`, step 7) keeps
+  their arrow, beam and minimap dot in flashing RED instead of disappearing. tools/hudcheck.cjs was not run: the arrows only show online.
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 
