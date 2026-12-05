@@ -14,6 +14,31 @@
 const ACCT = { url: 'https://tarsgyqrwssqkiwobapb.supabase.co', key: 'sb_publishable_YSEeqQhRV7cL95KC6BiwNA_lXARCbf5', skey: 'jax.sb.sess',
   st: 'off', sess: null, uid: null, profile: null, owned: new Set(), server: {}, pushed: null, every: 6, retry: 60, timeout: 8000, lastErr: '', busy: false, lbl: null };
 try { ACCT.sess = JSON.parse(localStorage.getItem(ACCT.skey) || 'null'); } catch (e) {}
+// (981) STEP 7 -- BLUEPRINTS (docs/COSMETICS.md section 3; the server side: supabase/schema.sql cos_earn / cos_open / cos_build, one transaction each).
+// OWNERSHIP: an item is wearable if it is STOCK, or in her server INVENTORY (cached in 'jax.sb.inv' so it holds offline), or DEV UNLOCK ALL is on
+// (perf COSMETICS, 'jax.cosdev', for testing). A saved pick she doesn't own falls back to stock (cosEnforce; never during the locker's preview).
+// EARNED CRATES: the first sign-in of the day ('daily') and every 10 minutes actually playing ('session') ask the server; it checks the cooldown +
+// daily cap and grants a crate (+ SCRAP). The locker's CRATES tab opens them (cos_open: a BLUEPRINT, or SCRAP for a duplicate) and builds them (cos_build).
+ACCT.crates = []; ACCT.bps = []; ACCT.odds = []; ACCT.costs = {}; ACCT.play = 0; ACCT.playEvery = 600;
+try { for (const id of JSON.parse(localStorage.getItem('jax.sb.inv') || '[]')) ACCT.owned.add(id); } catch (e) {}
+COS.dev = false; try { COS.dev = localStorage.getItem('jax.cosdev') === '1'; } catch (e) {}
+function cosOwned(id) { const it = cosItem(id); return !!it && (it.rarity === 'stock' || COS.dev || ACCT.owned.has(id)); }
+function cosDefault(s) { return cosItem(s + '_stock') ? s + '_stock' : s + '_none'; }
+function cosEnforce() { if (typeof LOCK !== 'undefined' && LOCK.open) return; let saved = {}; try { saved = JSON.parse(localStorage.getItem(COS.key) || '{}'); } catch (e) {} let ch = false;
+  for (const s of [...COS.slots, ...COS.accSlots]) { if (COS.eq[s] && !cosOwned(COS.eq[s])) { COS.eq[s] = cosDefault(s); cosApply(s); ch = true; } if (saved[s] && !cosOwned(saved[s])) { saved[s] = cosDefault(s); ch = true; } }
+  if (ch) try { localStorage.setItem(COS.key, JSON.stringify(Object.assign(saved, COS.eq))); } catch (e) {} }
+setTimeout(cosEnforce, 0);
+async function acctRpc(fn, args) { return acctFetch('/rest/v1/rpc/' + fn, { method: 'POST', body: args || {} }); }
+async function acctEco() { const u = encodeURIComponent(ACCT.uid); /* crates + blueprints + the odds + the costs (+ her SCRAP) */
+  const [cr, bp, od, rv, pr] = await Promise.all([acctFetch('/rest/v1/crates_owned?select=id,series,source,earned_at&opened_at=is.null&user_id=eq.' + u + '&order=id'),
+    acctFetch('/rest/v1/blueprints?select=id,item_id,created_at&built_at=is.null&user_id=eq.' + u + '&order=id'), acctFetch('/rest/v1/crate_odds?select=series,rarity,sort,chance&order=series,sort'),
+    acctFetch('/rest/v1/rarity_values?select=rarity,build_cost,dup_scrap'), acctFetch('/rest/v1/profiles?select=name,scrap&id=eq.' + u)]);
+  ACCT.crates = cr || []; ACCT.bps = bp || []; ACCT.odds = od || []; ACCT.costs = {}; for (const r of rv || []) ACCT.costs[r.rarity] = r; if (pr && pr[0]) ACCT.profile = pr[0];
+  if (typeof lkRefresh === 'function') lkRefresh(); }
+function acctToast(t) { try { if (typeof selecting !== 'undefined' && selecting && typeof mmToast === 'function') mmToast(t); else if (typeof lootToast === 'function') lootToast(t, 0xff3ad2); } catch (e) {} }
+async function acctEarn(reason) { if (ACCT.st !== 'in') return null; try { const r = await acctRpc('cos_earn', { p_reason: reason });
+    if (r && r.granted) { const sr = r.series || ''; acctToast('CRATE EARNED · ' + sr.toUpperCase() + ' SERIES · +' + r.scrap + ' SCRAP'); await acctEco(); } return r; }
+  catch (e) { return null; } }
 ACCT.on = !navigator.webdriver && !/[?&]noacct\b/.test(location.search);
 function acctSet(st, err) { ACCT.st = st; if (err !== undefined) ACCT.lastErr = String(err || '').slice(0, 80); if (ACCT.lbl) ACCT.lbl(); }
 async function acctFetch(path, o = {}) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ACCT.timeout);
@@ -32,13 +57,13 @@ async function acctSignIn() { /* the saved guest (refreshed when due), else a NE
   ACCT.sess = null; acctKeep(await acctFetch('/auth/v1/signup', { method: 'POST', body: { data: {} }, noAuth: true })); if (!ACCT.sess) throw new Error('no session'); }
 async function acctPull() { const u = encodeURIComponent(ACCT.uid);
   const [pr, inv, lo] = await Promise.all([acctFetch('/rest/v1/profiles?select=name,scrap&id=eq.' + u), acctFetch('/rest/v1/inventory?select=item_id&user_id=eq.' + u), acctFetch('/rest/v1/loadout?select=slot,item_id,updated_at&user_id=eq.' + u)]);
-  ACCT.profile = pr && pr[0] || null; ACCT.owned = new Set((inv || []).map(r => r.item_id)); ACCT.server = {}; let newest = 0;
+  ACCT.profile = pr && pr[0] || null; ACCT.owned = new Set((inv || []).map(r => r.item_id)); try { localStorage.setItem('jax.sb.inv', JSON.stringify([...ACCT.owned])); } catch (e) {} ACCT.server = {}; let newest = 0; /* (981) the inventory cache */
   for (const r of lo || []) { ACCT.server[r.slot] = r.item_id; newest = Math.max(newest, Date.parse(r.updated_at) || 0); }
   let localT = 0; try { localT = +localStorage.getItem('jax.cos.t') || 0; } catch (e) {}
   if (newest > localT && Object.keys(ACCT.server).length) { /* the server's loadout is newer (another device): it wins, slot by slot */
     let any = false; for (const s in ACCT.server) { const it = cosItem(ACCT.server[s]); if (it && it.slot === s && COS.eq[s] !== it.id) { COS.eq[s] = it.id; cosApply(s); any = true; } }
     if (any) { try { localStorage.setItem(COS.key, JSON.stringify(COS.eq)); localStorage.setItem('jax.cos.t', String(newest)); } catch (e) {} } }
-  ACCT.pushed = null; }
+  ACCT.pushed = null; cosEnforce(); try { await acctEco(); } catch (e) {} }
 function acctCanSend(id) { const it = cosItem(id); return !!it && (it.rarity === 'stock' || ACCT.owned.has(id)); }
 function acctSaved() { try { return JSON.parse(localStorage.getItem(COS.key) || '{}'); } catch (e) { return {}; } } /* the SAVED loadout (the locker's live preview is not saved, so it is not sent) */
 async function acctPush() { const eq = acctSaved(), rows = [];
@@ -47,14 +72,15 @@ async function acctPush() { const eq = acctSaved(), rows = [];
   await acctFetch('/rest/v1/loadout?on_conflict=user_id,slot', { method: 'POST', body: rows, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
   for (const r of rows) ACCT.server[r.slot] = r.item_id; ACCT.pushed = sig; }
 async function acctSync(force) { if (!ACCT.on || ACCT.busy) return; ACCT.busy = true;
-  try { if (ACCT.st !== 'in' || force) { acctSet('signing in'); await acctSignIn(); await acctPull(); }
+  try { if (ACCT.st !== 'in' || force) { acctSet('signing in'); await acctSignIn(); await acctPull(); acctSet('in', ''); acctEarn('daily'); /* (981) the first sign-in of the day: a crate (the server caps it) */ }
     else { const now = Math.floor(Date.now() / 1000); if (ACCT.sess && ACCT.sess.expires_at - now < 120) await acctSignIn(); }
     const sig = JSON.stringify(acctSaved()); if (sig !== ACCT.pushed) await acctPush(); acctSet('in', ''); }
   catch (e) { acctSet('offline', e && (e.name === 'AbortError' ? 'timeout' : e.message)); ACCT.nextTry = Date.now() + ACCT.retry * 1000; }
   finally { ACCT.busy = false; } }
 // the local loadout's change time (03e cosEquip / 08b lkEquip write 'jax.cos'): watched here, so neither needs to know about accounts
 setInterval(() => { if (!ACCT.on) return; let s = ''; try { s = localStorage.getItem(COS.key) || ''; } catch (e) {} if (ACCT.seen !== undefined && s !== ACCT.seen) { try { localStorage.setItem('jax.cos.t', String(Date.now())); } catch (e) {} } ACCT.seen = s;
-  if (document.hidden) return; if (ACCT.st === 'offline' && Date.now() < (ACCT.nextTry || 0)) return; acctSync(false); }, ACCT.every * 1000);
+  if (document.hidden) return; if (typeof selecting !== 'undefined' && !selecting && (ACCT.play += ACCT.every) >= ACCT.playEvery) { ACCT.play = 0; acctEarn('session'); } /* (981) every 10 minutes actually playing */
+  if (ACCT.st === 'offline' && Date.now() < (ACCT.nextTry || 0)) return; acctSync(false); }, ACCT.every * 1000);
 setTimeout(() => { if (ACCT.on) acctSync(true); }, 3500); /* after the boot: never in the way of the first frames */
 function acctSignOut() { ACCT.sess = null; ACCT.uid = null; ACCT.profile = null; ACCT.owned = new Set(); ACCT.server = {}; ACCT.pushed = null; try { localStorage.removeItem(ACCT.skey); } catch (e) {} acctSet('off'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
@@ -62,4 +88,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const row = docume
   ACCT.lbl = () => { t.textContent = 'ACCOUNT: ' + (!ACCT.on ? 'OFF (test run)' : ACCT.st === 'in' ? 'GUEST ' + ((ACCT.profile && ACCT.profile.name) || (ACCT.uid || '').slice(0, 6)) + ' · synced' : ACCT.st.toUpperCase() + (ACCT.lastErr ? ' (' + ACCT.lastErr + ')' : '')); }; ACCT.lbl();
   row.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACCT.on = true; acctSync(true); });
   perfRow('ONLINE', row); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.acct = { ACCT, sync: () => acctSync(true), signOut: acctSignOut }; }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'COSMETICS DEV UNLOCK ALL: ' + (COS.dev ? 'ON (testing)' : 'OFF (owned only)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COS.dev = !COS.dev; try { localStorage.setItem('jax.cosdev', COS.dev ? '1' : '0'); } catch (er) {} l(); cosEnforce(); if (typeof lkRefresh === 'function') lkRefresh(); });
+  perfRow('COSMETICS', b); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.acct = { ACCT, sync: () => acctSync(true), signOut: acctSignOut, earn: acctEarn, rpc: acctRpc, eco: acctEco }; }, 0);

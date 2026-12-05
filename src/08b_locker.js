@@ -38,7 +38,7 @@ body.locker #select > *, body.locker #mm { display: none !important; }
 #locker .lkinfo { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; min-height: 34px; }
 #locker .lkinfo div { flex: 1; min-width: 0; }
 #locker .lkinfo b { display: block; font: 900 italic 15px/1.1 system-ui, sans-serif; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#locker .lkinfo i { display: block; font: 700 9px/1.3 system-ui, sans-serif; letter-spacing: .08em; color: #ffb0ec; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#locker .lkinfo i { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 700 9px/1.3 system-ui, sans-serif; letter-spacing: .08em; color: #ffb0ec; font-style: normal; overflow: hidden; } /* (981) two lines: the odds fit */
 #locker .lkinfo button.go { color: #000; background: #36f4ff; border-color: #36f4ff; }
 #locker .lkinfo button.done { opacity: .55; }
 @media (orientation: landscape) {
@@ -46,15 +46,30 @@ body.locker #select > *, body.locker #mm { display: none !important; }
     background: linear-gradient(90deg, rgba(6,7,16,0), rgba(6,7,16,.86) 10%, rgba(6,7,16,.94)); }
   #locker .lktabs { flex-wrap: wrap; overflow: visible; padding-top: 44px; }
   #locker .lkgrid { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; grid-auto-rows: 92px; overflow-x: hidden; overflow-y: auto; }
-  #locker .lkhd { right: min(44vw, 430px); } }`; document.head.appendChild(st); }
-function lkSlots() { return [...COS.slots, ...COS.accSlots]; }
+  #locker .lkhd { right: min(44vw, 430px); } }
+#locker .lkscrap { font: 900 italic 13px/1 system-ui, sans-serif; letter-spacing: .08em; color: #ffd23a; text-shadow: 0 0 8px rgba(255,210,58,.5); white-space: nowrap; }
+#locker .lktile.lock .sw { opacity: .35; filter: grayscale(.6); }
+#locker .lktile.lock b::after { content: ' 🔒'; font-size: 9px; }
+#locker .lktile.bp .sw { outline: 2px dashed var(--rc); outline-offset: -4px; }
+#locker .lktile.crate .sw { background: linear-gradient(135deg, #26203a, #0d0b14) !important; box-shadow: inset 0 0 0 2px #36f4ff, inset 0 0 18px rgba(54,244,255,.35); }
+#locker .lktile.none { opacity: .6; }
+#locker .lkcard { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: none; flex-direction: column; align-items: center; gap: 8px; min-width: 240px; max-width: 86vw;
+  padding: 18px 20px 14px; background: rgba(8,8,18,.94); border: 1px solid var(--rc, #36f4ff); border-radius: 6px; box-shadow: 0 0 30px color-mix(in srgb, var(--rc, #36f4ff) 45%, transparent); pointer-events: auto; text-align: center; }
+#locker .lkcard.on { display: flex; animation: lkPop .28s cubic-bezier(.2,1.6,.4,1); }
+#locker .lkcard em { font: 800 10px/1 system-ui, sans-serif; letter-spacing: .24em; color: #c9d4e0; font-style: normal; }
+#locker .lkcard b { font: 900 italic 24px/1.05 system-ui, sans-serif; letter-spacing: .05em; color: var(--rc, #fff); text-shadow: 0 0 12px color-mix(in srgb, var(--rc, #fff) 60%, transparent); }
+#locker .lkcard i { font: 700 10px/1.3 system-ui, sans-serif; letter-spacing: .1em; color: #ffb0ec; font-style: normal; }
+#locker .lkcard div { display: flex; gap: 8px; margin-top: 4px; }
+@keyframes lkPop { from { transform: translate(-50%, -50%) scale(.6); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }`; document.head.appendChild(st); }
+function lkSlots() { return ['_crates', ...COS.slots, ...COS.accSlots]; } /* (981) CRATES first */
+COS.names._crates = 'CRATES';
 function lkSwatch(it) { if (it.tint) { const c = it.tint.map(v => Math.round(v * 255)).join(','); return 'linear-gradient(135deg, rgba(' + c + ',.95), rgba(' + c + ',.25) 70%, #fff 140%)'; }
   if (it.rarity === 'stock') return it.slot === 'slide' || it.slot === 'melee' || it.slot === 'jetpack' || it.slot === 'jetfeet' || it.slot === 'grind' ? 'linear-gradient(135deg, #36e8ff, #ff3ad2)' : 'repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 6px, transparent 6px 12px)';
   return 'linear-gradient(135deg, ' + (LKRAR[it.rarity] || LKRAR.common)[1] + ', #15121c 80%)'; }
 function lkBuild() { if (LOCK.el) return LOCK.el; const L = document.createElement('div'); L.id = 'locker';
-  L.innerHTML = '<div class="lkdrag"></div><div class="lkhd"><button class="lkback">&#9664; BACK</button><div class="lktt">LOCKER</div></div>'
+  L.innerHTML = '<div class="lkdrag"></div><div class="lkhd"><button class="lkback">&#9664; BACK</button><div class="lktt">LOCKER</div><div class="lkscrap"></div></div><div class="lkcard"></div>'
     + '<div class="lkpanel"><div class="lktabs"></div><div class="lkgrid"></div><div class="lkinfo"><div><b></b><i></i></div><button class="lkeq">EQUIP</button></div></div>';
-  document.body.appendChild(L); LOCK.el = L; LOCK.tabs = L.querySelector('.lktabs'); LOCK.grid = L.querySelector('.lkgrid'); LOCK.info = L.querySelector('.lkinfo'); LOCK.eqB = L.querySelector('.lkeq');
+  document.body.appendChild(L); LOCK.el = L; LOCK.scrapEl = L.querySelector('.lkscrap'); LOCK.card = L.querySelector('.lkcard'); LOCK.tabs = L.querySelector('.lktabs'); LOCK.grid = L.querySelector('.lkgrid'); LOCK.info = L.querySelector('.lkinfo'); LOCK.eqB = L.querySelector('.lkeq');
   const tap = (el, f) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} f(e); });
   tap(L.querySelector('.lkback'), () => lockerClose());
   tap(LOCK.eqB, () => lkEquip());
@@ -68,35 +83,97 @@ function lkBuild() { if (LOCK.el) return LOCK.el; const L = document.createEleme
   for (const ev of ['pointerup', 'pointercancel']) D.addEventListener(ev, () => { LOCK.drag = null; });
   addEventListener('resize', () => { if (LOCK.open) lkRestoreScroll(); }); /* a turn of the phone: CSS re-lays the panel; keep the scroll */
   return L; }
-function lockerOpen() { if (!selecting) return; lkBuild(); try { mmClose(true); } catch (e) {} LOCK.open = true; LOCK.saved = Object.assign({}, COS.eq); LOCK.spin = 0; LOCK.t = 0;
+function lockerOpen() { if (!selecting) return; lkBuild(); try { mmClose(true); } catch (e) {} LOCK.open = true; LOCK.saved = Object.assign({}, COS.eq); LOCK.spin = 0; LOCK.t = 0; if (ACCT.crates.length) LOCK.slot = '_crates'; /* (981) crates waiting: open on them */
   document.body.classList.add('locker'); lkFxStage(true); lkDraw(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (e) {} }
-function lockerClose() { if (!LOCK.open) return; lkRevert(LOCK.slot); LOCK.open = false; document.body.classList.remove('locker'); lkFxStage(false); lkSaveSeen();
+function lockerClose() { if (!LOCK.open) return; lkRevert(LOCK.slot); lkCrateDrop(); LOCK.opening = null; if (LOCK.card) LOCK.card.classList.remove('on'); LOCK.sel = null; LOCK.open = false; document.body.classList.remove('locker'); lkFxStage(false); lkSaveSeen();
   try { sfxSet('ui', .4, .9, 1); } catch (e) {} try { mmOpen('main'); } catch (e) {} }
-function lkRevert(slot) { if (!LOCK.saved) return; const id = LOCK.saved[slot]; if (COS.eq[slot] !== id) { COS.eq[slot] = id; cosApply(slot); } }
-function lkSlot(s) { if (s === LOCK.slot) return; lkRevert(LOCK.slot); LOCK.slot = s; LOCK.t = 0; try { sfxSet('ui', .35, 1.2, 1.3); } catch (e) {} lkDraw(); }
-function lkPreview(id) { const it = cosItem(id); if (!it) return; COS.eq[it.slot] = id; cosApply(it.slot); LOCK.t = 0; if (!LOCK.seen.has(id)) { LOCK.seen.add(id); lkSaveSeen(); }
+function lkRevert(slot) { if (!LOCK.saved) return; if (LOCK.tmp && LOCK.tmp !== slot) { const t = LOCK.tmp; LOCK.tmp = null; lkRevert(t); } const id = LOCK.saved[slot]; if (id && COS.eq[slot] !== id) { COS.eq[slot] = id; cosApply(slot); } }
+function lkSlot(s) { if (s === LOCK.slot || LOCK.opening) return; lkRevert(LOCK.slot); LOCK.slot = s; LOCK.sel = null; LOCK.t = 0; try { sfxSet('ui', .35, 1.2, 1.3); } catch (e) {} lkDraw(); }
+function lkPreview(id) { if (/^[cbx]:/.test(id)) { lkCratePick(id); return; } const it = cosItem(id); if (!it) return; COS.eq[it.slot] = id; cosApply(it.slot); LOCK.t = 0; if (!LOCK.seen.has(id)) { LOCK.seen.add(id); lkSaveSeen(); }
   try { sfxSet('ui', .4, 1.3, 1.4); } catch (e) {} lkDraw(true); }
-function lkEquip() { const s = LOCK.slot, id = COS.eq[s]; if (!LOCK.saved || LOCK.saved[s] === id) return; LOCK.saved[s] = id;
+function lkEquip() { if (LOCK.slot === '_crates') { lkCrateAct(); return; } const s = LOCK.slot, id = COS.eq[s]; if (!LOCK.saved || LOCK.saved[s] === id) return;
+  if (!cosOwned(id)) { const it = cosItem(id); try { mmToast('LOCKED · a blueprint from ' + ((it && it.series) || '').toUpperCase() + ' SERIES crates'); } catch (e) {} return; } LOCK.saved[s] = id;
   try { localStorage.setItem(COS.key, JSON.stringify(LOCK.saved)); } catch (e) {} try { sfxSet('clang', .25, 1.5, 1.6); } catch (e) {} if (typeof haptic === 'function') haptic(15); lkDraw(true); }
 function lkSaveSeen() { try { localStorage.setItem('jax.cosseen', JSON.stringify([...LOCK.seen])); } catch (e) {} }
 function lkRestoreScroll() { const sc = LOCK.scroll[LOCK.slot]; if (!sc) return; requestAnimationFrame(() => { LOCK.grid.scrollLeft = sc[0]; LOCK.grid.scrollTop = sc[1]; }); }
 function lkDraw(keepScroll) { const s = LOCK.slot, items = cosStyles(s), cur = COS.eq[s], eq = LOCK.saved ? LOCK.saved[s] : cur;
-  LOCK.tabs.innerHTML = lkSlots().map(k => '<button data-s="' + k + '" class="' + (k === s ? 'on' : '') + '">' + (COS.names[k] || k.toUpperCase()) + (cosStyles(k).some(i => !LOCK.seen.has(i.id) && i.rarity !== 'stock') ? ' &#8226;' : '') + '</button>').join('');
+  if (LOCK.scrapEl) LOCK.scrapEl.textContent = ACCT.profile ? ACCT.profile.scrap + ' SCRAP' : '';
+  if (s === '_crates') { lkDrawTabs(); lkDrawCrates(); if (keepScroll || LOCK.scroll[s]) lkRestoreScroll(); return; }
+  lkDrawTabs(); lkDrawItems(keepScroll); }
+function lkDrawTabs() { const s = LOCK.slot;
+  LOCK.tabs.innerHTML = lkSlots().map(k => '<button data-s="' + k + '" class="' + (k === s ? 'on' : '') + '">' + (COS.names[k] || k.toUpperCase()) + (k === '_crates' ? (ACCT.crates.length ? ' ' + ACCT.crates.length : '') : cosStyles(k).some(i => !LOCK.seen.has(i.id) && i.rarity !== 'stock') ? ' &#8226;' : '') + '</button>').join('');
+  { const el = LOCK.tabs.querySelector('.on'); if (el && el.scrollIntoView) try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} } }
+function lkDrawItems(keepScroll) { const s = LOCK.slot, items = cosStyles(s), cur = COS.eq[s], eq = LOCK.saved ? LOCK.saved[s] : cur;
   LOCK.grid.innerHTML = items.map(it => { const R = LKRAR[it.rarity] || LKRAR.common;
-    return '<button class="lktile' + (it.id === cur ? ' cur' : '') + (it.id === eq ? ' eq' : '') + (!LOCK.seen.has(it.id) && it.rarity !== 'stock' ? ' new' : '') + '" data-id="' + it.id + '" style="--rc:' + R[1] + ';--sw:' + lkSwatch(it) + '"><span class="sw"></span><b>' + it.name + '</b><i>' + R[0] + '</i></button>'; }).join('');
+    return '<button class="lktile' + (it.id === cur ? ' cur' : '') + (it.id === eq ? ' eq' : '') + (!LOCK.seen.has(it.id) && it.rarity !== 'stock' ? ' new' : '') + (cosOwned(it.id) ? '' : ' lock') + '" data-id="' + it.id + '" style="--rc:' + R[1] + ';--sw:' + lkSwatch(it) + '"><span class="sw"></span><b>' + it.name + '</b><i>' + R[0] + '</i></button>'; }).join('');
   const it = cosItem(cur), R = it ? LKRAR[it.rarity] || LKRAR.common : null;
   LOCK.info.querySelector('b').textContent = it ? it.name : ''; LOCK.info.querySelector('b').style.color = R ? R[1] : '#fff';
   LOCK.info.querySelector('i').textContent = (R ? R[0] + ' · ' : '') + (COS.names[s] || s) + ' · ' + (LKDESC[s] || '');
-  const done = cur === eq; LOCK.eqB.textContent = done ? 'EQUIPPED' : 'EQUIP'; LOCK.eqB.className = 'lkeq ' + (done ? 'done' : 'go');
-  { const el = LOCK.tabs.querySelector('.on'); if (el && el.scrollIntoView) try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
+  const own = cosOwned(cur), done = cur === eq; LOCK.eqB.textContent = !own ? 'LOCKED' : done ? 'EQUIPPED' : 'EQUIP'; LOCK.eqB.className = 'lkeq ' + (done || !own ? 'done' : 'go');
+  if (!own && it) LOCK.info.querySelector('i').textContent = (R ? R[0] + ' · ' : '') + 'LOCKED · a blueprint from ' + String(it.series || '').toUpperCase() + ' SERIES crates';
   if (keepScroll || LOCK.scroll[s]) lkRestoreScroll(); }
+// ---- (981) THE CRATES TAB: her unopened crates (tap = the series' odds, OPEN) and blueprints (tap = preview it on her, BUILD for its SCRAP cost)
+function lkOddsText(series) { const L = ACCT.odds.filter(o => o.series === series); return L.length ? L.map(o => (LKRAR[o.rarity] || [o.rarity.toUpperCase()])[0] + ' ' + (o.chance * 100).toFixed(1) + '%').join(' · ') : 'odds load when online'; }
+function lkDrawCrates() { const C = ACCT.crates, B = ACCT.bps, sel = LOCK.sel || ''; let h = '';
+  for (const c of C) h += '<button class="lktile crate' + (sel === 'c:' + c.id ? ' cur' : '') + '" data-id="c:' + c.id + '" style="--rc:#36f4ff"><span class="sw"></span><b>' + String(c.series).toUpperCase() + ' CRATE</b><i>TAP TO OPEN</i></button>';
+  for (const b of B) { const it = cosItem(b.item_id); if (!it) continue; const R = LKRAR[it.rarity] || LKRAR.common;
+    h += '<button class="lktile bp' + (sel === 'b:' + b.id ? ' cur' : '') + '" data-id="b:' + b.id + '" style="--rc:' + R[1] + ';--sw:' + lkSwatch(it) + '"><span class="sw"></span><b>' + it.name + '</b><i>BLUEPRINT · ' + R[0] + '</i></button>'; }
+  if (!h) h = '<button class="lktile none" data-id="x:none" style="--rc:#555"><span class="sw"></span><b>' + (ACCT.st === 'in' ? 'NO CRATES YET' : ACCT.st === 'offline' ? 'OFFLINE' : 'SIGNING IN...') + '</b><i>' + (ACCT.st === 'in' ? 'EARNED FREE BY PLAYING' : 'CRATES NEED THE SERVER') + '</i></button>';
+  LOCK.grid.innerHTML = h; const bI = LOCK.info.querySelector('b'), iI = LOCK.info.querySelector('i');
+  if (sel.startsWith('c:')) { const c = C.find(x => 'c:' + x.id === sel); bI.textContent = c ? String(c.series).toUpperCase() + ' SERIES CRATE' : ''; bI.style.color = '#36f4ff'; iI.textContent = c ? 'ODDS: ' + lkOddsText(c.series) : '';
+    LOCK.eqB.textContent = 'OPEN'; LOCK.eqB.className = 'lkeq ' + (c ? 'go' : 'done'); return; }
+  if (sel.startsWith('b:')) { const b = B.find(x => 'b:' + x.id === sel), it = b && cosItem(b.item_id), R = it ? LKRAR[it.rarity] || LKRAR.common : null, cost = it && ACCT.costs[it.rarity] ? ACCT.costs[it.rarity].build_cost : null, have = ACCT.profile ? ACCT.profile.scrap : 0;
+    bI.textContent = it ? it.name : ''; bI.style.color = R ? R[1] : '#fff'; iI.textContent = it ? 'BLUEPRINT · ' + R[0] + ' · ' + (COS.names[it.slot] || it.slot) + (cost != null ? ' · build ' + cost + ' SCRAP (you have ' + have + ')' : '') : '';
+    const ok = cost != null && have >= cost; LOCK.eqB.textContent = cost == null ? 'BUILD' : ok ? 'BUILD ' + cost : 'NEED ' + cost; LOCK.eqB.className = 'lkeq ' + (ok ? 'go' : 'done'); return; }
+  bI.textContent = 'CRATES'; bI.style.color = '#fff'; iI.textContent = 'earned free by playing · a crate opens to a BLUEPRINT · build it with SCRAP'; LOCK.eqB.textContent = 'OPEN'; LOCK.eqB.className = 'lkeq done'; }
+function lkCratePick(id) { if (id === 'x:none') return; if (LOCK.tmp) { const t = LOCK.tmp; LOCK.tmp = null; lkRevert(t); } LOCK.sel = id;
+  if (id.startsWith('b:')) { const b = ACCT.bps.find(x => 'b:' + x.id === id), it = b && cosItem(b.item_id); if (it) { COS.eq[it.slot] = it.id; cosApply(it.slot); LOCK.tmp = it.slot; } } /* see it on her */
+  try { sfxSet('ui', .4, 1.3, 1.4); } catch (e) {} lkDraw(true); }
+function lkCrateAct() { const sel = LOCK.sel || ''; if (LOCK.opening) return;
+  if (sel.startsWith('c:')) lkOpen(+sel.slice(2)); else if (sel.startsWith('b:')) lkMake(+sel.slice(2)); }
+async function lkMake(id) { const b = ACCT.bps.find(x => x.id === id), it = b && cosItem(b.item_id); if (!it) return; const cost = ACCT.costs[it.rarity] ? ACCT.costs[it.rarity].build_cost : 0;
+  if (ACCT.profile && ACCT.profile.scrap < cost) { try { mmToast('NOT ENOUGH SCRAP · ' + cost + ' needed'); } catch (e) {} return; }
+  try { const r = await acctRpc('cos_build', { p_blueprint: id }); ACCT.owned.add(r.item_id); try { localStorage.setItem('jax.sb.inv', JSON.stringify([...ACCT.owned])); } catch (e) {}
+    if (ACCT.profile) ACCT.profile.scrap = r.scrap; LOCK.sel = null; try { sfxSet('clang', .3, 1.2, 1.3); } catch (e) {} if (typeof haptic === 'function') haptic(25);
+    lkCard({ rc: (LKRAR[it.rarity] || LKRAR.common)[1], em: 'BUILT', b: it.name, i: 'yours now · equip it in ' + (COS.names[it.slot] || it.slot), item: it }); await acctEco(); }
+  catch (e) { try { mmToast('BUILD FAILED · ' + (e.message || 'offline')); } catch (er) {} } }
+const LKCOL = new THREE.Color();
+function lkOpen(id) { if (LOCK.opening || ACCT.st !== 'in') { if (ACCT.st !== 'in') try { mmToast('OPENING NEEDS THE SERVER · ' + ACCT.st.toUpperCase()); } catch (e) {} return; }
+  if (LOCK.tmp) { const t = LOCK.tmp; LOCK.tmp = null; lkRevert(t); }
+  const g = new THREE.Group(), geo = new THREE.BoxGeometry(.5, .42, .5), box = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x1a1624, roughness: .35, metalness: .7 }));
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false })), band = new THREE.Mesh(new THREE.BoxGeometry(.52, .05, .52), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  g.add(box, edge, band); (typeof stage !== 'undefined' ? stage : scene).add(g);
+  const O = LOCK.opening = { id, t: 0, r: 0, g, edge, band, res: null, err: null, done: false }; try { sfxSet('whoosh', .3, .6, .7); } catch (e) {}
+  acctRpc('cos_open', { p_crate: id }).then(r => { O.res = r; }).catch(e => { O.err = e.message || 'offline'; }); }
+function lkOpenTick(dt) { const O = LOCK.opening; if (!O || O.done) return; O.t += dt; const f = _lkA.set(Math.sin(selRoot.rotation.y), 0, Math.cos(selRoot.rotation.y)); selRoot.getWorldPosition(_lkT.p);
+  O.g.position.copy(_lkT.p).addScaledVector(f, .95).addScaledVector(_lkU, .24); O.g.rotation.y = selRoot.rotation.y + .5;
+  const ready = (O.res || O.err) && O.t > 1.3;
+  if (!ready) { const k = Math.min(1, O.t / 1.3), p = .6 + .4 * Math.sin(O.t * 18); O.g.rotation.z = Math.sin(O.t * 41) * .07 * k; O.g.rotation.x = Math.sin(O.t * 33) * .04 * k; /* the SHAKE, building */
+    LKCOL.setRGB(1.6 * p, 1.6 * p, 1.8 * p); O.edge.material.color.copy(LKCOL); O.band.material.color.copy(LKCOL); return; }
+  if (O.err) { O.done = true; lkCrateDrop(); lkCard({ rc: '#ff3a3a', em: 'COULD NOT OPEN', b: 'TRY AGAIN', i: String(O.err).slice(0, 60) }); return; }
+  const it = cosItem(O.res.item_id), R = LKRAR[O.res.rarity] || LKRAR.common; O.r += dt; const u = Math.min(1, O.r / .55);
+  LKCOL.set(R[1]).multiplyScalar(1 + 1.6 * u); O.edge.material.color.copy(LKCOL); O.band.material.color.copy(LKCOL); O.g.rotation.z = Math.sin(O.t * 60) * .05 * (1 - u); O.g.scale.setScalar(1 + .3 * u * u); /* the GLOW: the rarity's colour */
+  if (u < 1) return;
+  O.done = true; const c = new THREE.Color(R[1]), col = [c.r * 2.4, c.g * 2.4, c.b * 2.4], o = O.g.position.clone(); /* the BURST */
+  for (let q = 0; q < 40; q++) { const a = Math.random() * 6.283, e = Math.random() * 1.2; spark(o, new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e) + .3, Math.sin(a) * Math.cos(e)).multiplyScalar(rand(2.5, 6)), rand(.4, .8), rand(.15, .3), Math.floor(rand(0, 4)), col, { drag: 2.5 }); }
+  try { sfxSet('clang', .35, .8, .9); sfxSet('whoosh', .4, 1.3, 1.5); } catch (e) {} if (typeof haptic === 'function') haptic(35); lkCrateDrop();
+  if (O.res.duplicate) lkCard({ rc: R[1], em: 'DUPLICATE', b: it ? it.name : O.res.item_id, i: R[0] + ' · you have it already · +' + O.res.scrap + ' SCRAP' });
+  else lkCard({ rc: R[1], em: 'BLUEPRINT', b: it ? it.name : O.res.item_id, i: R[0] + ' · ' + String(O.res.series).toUpperCase() + ' SERIES · build it with SCRAP', item: it, bp: O.res.blueprint_id }); }
+function lkCrateDrop() { const O = LOCK.opening; if (O && O.g && O.g.parent) O.g.parent.remove(O.g); }
+function lkCard(o) { const C = LOCK.card; C.style.setProperty('--rc', o.rc); C.innerHTML = '<em>' + o.em + '</em><b></b><i></i><div>' + (o.item ? '<button class="pv">SEE IT ON HER</button>' : '') + '<button class="ok">OK</button></div>';
+  C.querySelector('b').textContent = o.b; C.querySelector('i').textContent = o.i; C.classList.remove('on'); void C.offsetWidth; C.classList.add('on');
+  const close = () => { C.classList.remove('on'); LOCK.opening = null; acctEco().catch(() => {}); };
+  C.querySelector('.ok').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); close(); lkDraw(true); });
+  const pv = C.querySelector('.pv'); if (pv) pv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); close(); LOCK.sel = o.bp ? 'b:' + o.bp : null;
+    if (o.bp) { LOCK.slot = '_crates'; lkCratePick('b:' + o.bp); } else { lkSlot(o.item.slot); lkPreview(o.item.id); } }); }
+function lkRefresh() { if (LOCK.open && !LOCK.opening) lkDraw(true); else if (LOCK.open && LOCK.scrapEl && ACCT.profile) LOCK.scrapEl.textContent = ACCT.profile.scrap + ' SCRAP'; }
 // ---- the FX DEMO: the effect meshes live in the game scene; the title draws its own STAGE scene, so they visit the stage while the locker is open
 function lkFxObjs() { const L = []; try { for (const k of ['boot', 'boot2', 'pack', 'pack2', 'burst']) if (JFB[k] && JFB[k].m) L.push(JFB[k].m); } catch (e) {}
   try { if (SLT.mesh) L.push(SLT.mesh); if (SLT.trail) L.push(SLT.trail); } catch (e) {} try { if (SPARKS.obj) L.push(SPARKS.obj); } catch (e) {} return L; }
 function lkFxStage(on) { if (typeof stage === 'undefined') return; for (const o of lkFxObjs()) (on ? stage : scene).add(o); }
 const _lkA = new THREE.Vector3(), _lkB = new THREE.Vector3(), _lkU = new THREE.Vector3(0, 1, 0), _lkT = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 function lkJet(S, art, p, d, len, wid, k, t) { jfbPut(S, p, d, len, wid, k, art ? jfbFrame(S, S.i, t) : undefined); S.m.count = Math.max(S.m.count, S.i); S.m.instanceMatrix.needsUpdate = true; S.fr.needsUpdate = true; S.kk.needsUpdate = true; }
-function lockerTick(dt) { if (!LOCK.open) return; if (!selecting) { lockerClose(); return; } LOCK.t += dt; const s = LOCK.slot, t = LOCK.t, rec = RECS[charId]; if (!rec || !model) return;
+function lockerTick(dt) { if (!LOCK.open) return; if (!selecting) { lockerClose(); return; } LOCK.t += dt; const s = LOCK.slot, t = LOCK.t, rec = RECS[charId]; if (!rec || !model) return; lkOpenTick(dt); /* (981) the crate opening */
   const pulse = .5 + .5 * Math.sin(t * 3.2);
   if (s === 'jetfeet' || s === 'jetpack') { const art = JFB.art;
     if (s === 'jetfeet') { const S = art ? JFB.boot2 : JFB.boot; for (const n of ['soleL', 'soleR']) { const T = attachGet(n, _lkT); if (!T) continue; const d = _lkA.set(0, 1, 0).applyQuaternion(T.q).normalize();

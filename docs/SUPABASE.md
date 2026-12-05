@@ -20,3 +20,11 @@ Used from build-order step 5 of docs/COSMETICS.md. Still to do in the dashboard 
 What the game does with it (build 967, src/03f_account.js): a few seconds after launch it signs in as an anonymous guest in the background
 (Authentication > Users shows them, marked anonymous), reads the profile / inventory / loadout, and keeps the loadout synced. Offline it just
 plays on the local copy. Perf panel ONLINE: ACCOUNT shows GUEST-XXXX · synced, or OFFLINE (why).
+
+## Step 7: run the schema AGAIN (Colin) -- blueprints
+`supabase/schema.sql` now also holds the blueprint economy (build 981). Run the whole file again, the same way as step 5
+(SQL Editor > + New query > paste all of supabase/schema.sql > Run). It keeps everything already there and adds:
+crate_series, rarity_values, the crate_odds view, blueprints, earn_log, and three server functions: cos_earn (grants an earned crate,
+with cooldowns + daily caps), cos_open (rolls a blueprint by the published odds, duplicates turn into SCRAP), cos_build (spends SCRAP).
+Success: one row, `CYANIDE schema ready: 24 items, 2 crate series`. No Edge Function to deploy: the rolls run inside the database,
+one transaction each, as the signed-in player. Nothing secret in the file.

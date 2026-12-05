@@ -157,4 +157,143 @@ create trigger on_auth_user_created after insert on auth.users for each row exec
 -- users made before this script ran (if any) get their profile now
 insert into public.profiles (id, name) select u.id, 'GUEST-' || upper(substr(replace(u.id::text, '-', ''), 1, 4)) from auth.users u on conflict (id) do nothing;
 
-select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items' as result;
+-- ================================================================ STEP 7: BLUEPRINTS (docs/COSMETICS.md section 3)
+-- Crates are earned free from play; opening one gives a BLUEPRINT (the exact item); building it costs SCRAP. Real money never buys a roll.
+-- Every roll / grant / build is a Postgres function below: one transaction each, run on the server as the signed-in player (auth.uid()).
+
+-- the crate series (a series = an item pool: items.series)
+create table if not exists public.crate_series (
+  id text primary key,
+  name text not null,
+  active boolean not null default true,       -- earned crates come from the active series
+  created_at timestamptz not null default now()
+);
+alter table public.crate_series enable row level security;
+drop policy if exists "series: anyone reads" on public.crate_series;
+create policy "series: anyone reads" on public.crate_series for select to anon, authenticated using (true);
+revoke all on table public.crate_series from anon, authenticated;
+grant select on table public.crate_series to anon, authenticated;
+insert into public.crate_series (id, name) values ('neon', 'NEON SERIES'), ('toxic', 'TOXIC SERIES') on conflict (id) do update set name = excluded.name;
+
+-- per rarity: the odds weight, the build cost and the duplicate value (SCRAP)
+create table if not exists public.rarity_values (
+  rarity text primary key,
+  weight integer not null check (weight > 0),
+  build_cost integer not null check (build_cost >= 0),
+  dup_scrap integer not null check (dup_scrap >= 0),
+  sort integer not null
+);
+alter table public.rarity_values enable row level security;
+drop policy if exists "rarity: anyone reads" on public.rarity_values;
+create policy "rarity: anyone reads" on public.rarity_values for select to anon, authenticated using (true);
+revoke all on table public.rarity_values from anon, authenticated;
+grant select on table public.rarity_values to anon, authenticated;
+insert into public.rarity_values (rarity, weight, build_cost, dup_scrap, sort) values
+  ('rare', 55, 50, 15, 1), ('very rare', 28, 120, 40, 2), ('import', 12, 300, 100, 3), ('exotic', 4, 700, 250, 4), ('black market', 1, 1500, 500, 5)
+on conflict (rarity) do update set weight = excluded.weight, build_cost = excluded.build_cost, dup_scrap = excluded.dup_scrap, sort = excluded.sort;
+
+-- THE ODDS, exactly as the roll uses them: each series' weights normalised over the rarities it actually holds
+create or replace view public.crate_odds with (security_invoker = true) as
+  select s.id as series, r.rarity, r.sort, round(r.weight::numeric / sum(r.weight) over (partition by s.id), 4) as chance
+  from public.crate_series s join public.rarity_values r on exists (select 1 from public.items i where i.series = s.id and i.rarity = r.rarity);
+grant select on public.crate_odds to anon, authenticated;
+
+-- blueprints a player holds (built_at set once built); read-only to players
+create table if not exists public.blueprints (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  item_id text not null references public.items (id),
+  crate_id bigint references public.crates_owned (id) on delete set null,
+  created_at timestamptz not null default now(),
+  built_at timestamptz
+);
+alter table public.blueprints enable row level security;
+drop policy if exists "blueprints: read own" on public.blueprints;
+create policy "blueprints: read own" on public.blueprints for select to authenticated using (user_id = (select auth.uid()));
+revoke all on table public.blueprints from anon, authenticated;
+grant select on table public.blueprints to authenticated;
+
+-- every earned reward (the cooldowns + daily caps are counted from here); read-only to players
+create table if not exists public.earn_log (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  reason text not null,
+  crate_id bigint references public.crates_owned (id) on delete set null,
+  scrap integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists earn_log_user_reason on public.earn_log (user_id, reason, created_at);
+alter table public.earn_log enable row level security;
+drop policy if exists "earn: read own" on public.earn_log;
+create policy "earn: read own" on public.earn_log for select to authenticated using (user_id = (select auth.uid()));
+revoke all on table public.earn_log from anon, authenticated;
+grant select on table public.earn_log to authenticated;
+
+-- EARN: the phone reports a milestone; the server checks the cooldown + daily cap, then grants 1 crate (a random active series) + SCRAP
+create or replace function public.cos_earn(p_reason text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); cd interval; cap int; scr int; n int; last timestamptz; ser text; cid bigint;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  if p_reason = 'daily' then cd := interval '20 hours'; cap := 1; scr := 50;
+  elsif p_reason = 'session' then cd := interval '30 minutes'; cap := 4; scr := 30;
+  elsif p_reason = 'boss' then cd := interval '10 minutes'; cap := 3; scr := 20;
+  else raise exception 'unknown reason'; end if;
+  perform pg_advisory_xact_lock(hashtext(uid::text || ':' || p_reason));
+  select count(*), max(created_at) into n, last from public.earn_log where user_id = uid and reason = p_reason and created_at > now() - interval '1 day';
+  if n >= cap or (last is not null and last > now() - cd) then return jsonb_build_object('granted', false, 'reason', p_reason); end if;
+  select id into ser from public.crate_series where active order by random() limit 1;
+  if ser is null then return jsonb_build_object('granted', false, 'reason', p_reason); end if;
+  insert into public.crates_owned (user_id, series, source) values (uid, ser, p_reason) returning id into cid;
+  update public.profiles set scrap = scrap + scr where id = uid;
+  insert into public.earn_log (user_id, reason, crate_id, scrap) values (uid, p_reason, cid, scr);
+  return jsonb_build_object('granted', true, 'reason', p_reason, 'crate_id', cid, 'series', ser, 'scrap', scr);
+end; $$;
+
+-- OPEN: roll the rarity by the series' odds (crate_odds), then an item of that rarity in the series; a duplicate turns into SCRAP
+create or replace function public.cos_open(p_crate bigint) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); c record; r record; tot numeric; x numeric; rr text; it text; dup boolean; val int := 0; bid bigint;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  select * into c from public.crates_owned where id = p_crate and user_id = uid and opened_at is null for update;
+  if not found then raise exception 'no such crate'; end if;
+  select sum(v.weight) into tot from public.rarity_values v where exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity);
+  if tot is null then raise exception 'empty series'; end if;
+  x := random() * tot;
+  for r in select v.rarity, v.weight from public.rarity_values v where exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity) order by v.sort loop
+    rr := r.rarity; x := x - r.weight; exit when x < 0;
+  end loop;
+  select i.id into it from public.items i where i.series = c.series and i.rarity = rr order by random() limit 1;
+  dup := exists (select 1 from public.inventory v where v.user_id = uid and v.item_id = it)
+      or exists (select 1 from public.blueprints b where b.user_id = uid and b.item_id = it and b.built_at is null);
+  update public.crates_owned set opened_at = now() where id = c.id;
+  if dup then select dup_scrap into val from public.rarity_values where rarity = rr; update public.profiles set scrap = scrap + val where id = uid;
+  else insert into public.blueprints (user_id, item_id, crate_id) values (uid, it, c.id) returning id into bid; end if;
+  insert into public.drops_log (user_id, crate_id, item_id, duplicate, scrap_gained) values (uid, c.id, it, dup, val);
+  return jsonb_build_object('item_id', it, 'rarity', rr, 'series', c.series, 'duplicate', dup, 'scrap', val, 'blueprint_id', bid);
+end; $$;
+
+-- BUILD: spend the rarity's build cost in SCRAP; the item goes into the inventory
+create or replace function public.cos_build(p_blueprint bigint) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); b record; cost int; have int;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  select bp.id, bp.item_id, i.rarity into b from public.blueprints bp join public.items i on i.id = bp.item_id
+    where bp.id = p_blueprint and bp.user_id = uid and bp.built_at is null for update of bp;
+  if not found then raise exception 'no such blueprint'; end if;
+  select build_cost into cost from public.rarity_values where rarity = b.rarity;
+  select scrap into have from public.profiles where id = uid for update;
+  if have is null or have < cost then raise exception 'not enough scrap'; end if;
+  update public.profiles set scrap = scrap - cost where id = uid;
+  insert into public.inventory (user_id, item_id, source) values (uid, b.item_id, 'blueprint') on conflict (user_id, item_id) do nothing;
+  update public.blueprints set built_at = now() where id = b.id;
+  return jsonb_build_object('item_id', b.item_id, 'cost', cost, 'scrap', have - cost);
+end; $$;
+
+revoke execute on function public.cos_earn(text) from public, anon;
+revoke execute on function public.cos_open(bigint) from public, anon;
+revoke execute on function public.cos_build(bigint) from public, anon;
+grant execute on function public.cos_earn(text) to authenticated;
+grant execute on function public.cos_open(bigint) to authenticated;
+grant execute on function public.cos_build(bigint) to authenticated;
+
+select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items, ' || (select count(*) from public.crate_series) || ' crate series' as result;
