@@ -996,7 +996,7 @@ function jetNozFlame(noz) { for (const N of noz) { const M = N.bone.matrixWorld;
 // Near one (LOAD.near) it gets a GOLD RIM (build 372); TAP (the EQUIP button that appears by the right thumb / G / gamepad LB) for LOAD.holdT s and the ring fills
 // -> it's hers: it fills an empty slot, or REPLACES the gun she holds (that one drops at her feet, to be picked up again). SLIDING over one equips it at
 // once. Ammo + power-ups stay automatic. The rack shows only what she carries. LOADOUT: TWO / ALL on the perf panel (ALL = the old collect-everything).
-const LOAD = { dupR: .9, mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
+const LOAD = { runOn: (() => { try { return localStorage.getItem('jax.runpick') !== '0'; } catch (e) { return true; } })(), dupR: .9, mode: 'two', slots: ['pistol', null], slideR: 1.6, holdT: .4, padHold: false, armT: 0, slid: false, hold: 0, near: null, padHold: false, btnHeld: false, reach: 1.25, cool: 1.2, placed: false,
   start: [['mg', -1.3, -38.6], ['rifle_auto', -2.6, -37.5], ['rpg', 2.6, -37.5], ['pistol', -4.2, -35.2], ['homing', 4.2, -35.2], ['rifle', 0, -35.8]].map(([g, x, z]) => [g, x, z + SLICE.dz]) };
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
@@ -1090,12 +1090,21 @@ function hullAdd(root) { const list = []; root.traverse(o => { if (o.isMesh && o
 function loadTick(dt) { rackSync();
   if (!LOAD.placed && !selecting && model) { LOAD.placed = true; for (const [g, x, z] of LOAD.start) { const D = worldGun(g, new THREE.Vector3(x, groundUnder(x, z, 20), z)); D.v.set(0, 1, 0); } }
   const P = player, two = LOAD.mode === 'two'; let best = null, bd = 1e9; _pfA.copy(gravPt(_pfB.set(P.pos.x, P.pos.y + .4, P.pos.z)));
-  if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } const d = D.m.position.distanceTo(_pfA); if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
+  /* (942, his: "put my thumb down preemptively, run through the gun, and pick it up on my way"): the reach test is SWEPT along her path since last frame
+     (point-to-segment), so a sprint can't step over a gun in one frame */
+  const pa = LOAD.prevA || _pfA, sw = _pfB.copy(_pfA).sub(pa), sl2 = sw.lengthSq(); LOAD.prevA = (LOAD.prevA || new THREE.Vector3()).copy(_pfA);
+  if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } let d = D.m.position.distanceTo(_pfA);
+    if (sl2 > 1e-6) { const t = clamp(_lootA.copy(D.m.position).sub(pa).dot(sw) / sl2, 0, 1); d = Math.min(d, _lootA.copy(pa).addScaledVector(sw, t).distanceTo(D.m.position)); }
+    if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
+  if (best && best !== LOAD.near) LOAD.nearT = performance.now(); /* when THIS gun came into reach */
   LOAD.near = best;
   eqPromptTick(best);
   /* (build 401) EQUIP = PRESS AND HOLD: the right thumb down and still (no swipe, no travel), G, or gamepad Y (build 864; was LB) -- the ring fills over LOAD.holdT; full = equip;
      let go early and it drains back fast. A tap is a plain right-pad tap (the jump) again; a swipe cancels and does its own verb */
   const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < .35 && R.t0 > (LOAD.armT || 0), held = !!best && !selecting && (thumb || keys.KeyG || LOAD.padHold);
+  /* RUN-THROUGH PICKUP: a still right thumb that was ALREADY down before the gun came into reach (R.t0 < LOAD.nearT) = the hold is complete -- take it at
+     once, no ring. A thumb that's swiping / aiming (travel past .35, or a pending gesture) doesn't count, so a fight's aim never swaps her gun */
+  if (held && LOAD.runOn && thumb && R.t0 < (LOAD.nearT || 0) - 30) { LOAD.hold = 0; LOAD.armT = R.t0; LOAD.runN = (LOAD.runN || 0) + 1; sfxSet('clang', .35, 1.5, 1.7); loadTake(best); return; }
   if (held) { LOAD.hold += dt; if (LOAD.hold >= LOAD.holdT) { LOAD.hold = 0; LOAD.armT = R.id !== null ? R.t0 : LOAD.armT; sfxSet('clang', .35, 1.5, 1.7); loadTake(best); return; } }
   else LOAD.hold = Math.max(0, LOAD.hold - dt * 4);
   /* (build 372, his: "you should be able to SLIDE through things to pick them up easier") through the whole slide, the nearest world gun within LOAD.slideR
@@ -1237,6 +1246,8 @@ setTimeout(() => {
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 6; r.step = .5; r.value = INV.dropK; r.style.width = '90px'; const lt = () => t.textContent = 'POWER DROPS x' + INV.dropK; lt();
     for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     r.addEventListener('input', () => { INV.dropK = +r.value; lt(); try { localStorage.setItem('jax.pwdrops', r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
+  if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'RUN-THROUGH PICKUP: ' + (LOAD.runOn ? 'ON' : 'OFF'); lb(); /* (942) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOAD.runOn = !LOAD.runOn; try { localStorage.setItem('jax.runpick', LOAD.runOn ? '1' : '0'); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'JET PICKUP FLIP: ' + (JFLY.flip ? 'ON' : 'OFF'); lb(); /* (936) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JFLY.flip = !JFLY.flip; try { localStorage.setItem('jax.jfly2.flip', JFLY.flip ? '1' : '0'); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   for (const [lab, key, lo, hi, st] of [['JET PICKUP TIME s', 'pickT', .5, 2, .05], ['JET FLY SPEED', 'vMax', 3, 16, .5], ['JET FLY ACCEL', 'aMax', 8, 60, 1], ['JET FLY ARC', 'arc', 0, 3.5, .1]]) if (row) { /* (792) the jetpack's self-landing flight */
