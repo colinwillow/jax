@@ -616,6 +616,12 @@ function giMap(dt) {
   if (GIM.ft <= 0) { GIM.ft = GIM.farEvery; giFill(GI.far); }
 }
 function giSweep(root) { root.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) GI.patch(m, o.isSkinnedMesh); }); }
+/* (946, his: "it loads, PRESS START, the title -- then it RESETS (iOS killed the tab: memory)") the BOOT warm is the TITLE's only: the material patches + the
+   stage's programs. The play world's textures (~170 MB decoded, more with mips on the GPU) are no longer uploaded behind the title -- the play loader's
+   warmAll does that at START, as it always also did */
+function warmTitle() { const t0 = performance.now(); try { warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
+  const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); postDraw(renderer, stage, camera); renderer.render(stage, camera); for (const o of culled) o.frustumCulled = true; } catch (e) { console.warn('warm title', e); }
+  console.log('[warm title] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms'); }
 function warmAll() {
   giSweep(scene);
   const t0 = performance.now(), shown = [], tmp = new THREE.Group();
