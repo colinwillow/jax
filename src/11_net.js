@@ -307,6 +307,11 @@ function netCrystalOut(S) { if (NET.on && NET.coop && NET.myId != null && !NET.r
 function netArmIn(sid) { const S = netSecLive(sid), M = hiveMem(sid); if (M.armed) return; const B = S && S.secB; if (!B) { M.armed = true; return; } if (B.armed) return;
   netAuth(() => { B.bases.forEach((b, i) => secLightQuiet(B, i)); B.ready = true; B.rim.visible = true; secArmed(B); }); M.armed = true; }
 function netArmOut(B) { if (NET.on && NET.coop && NET.myId != null && !NET.replay && B.S) netEv('sa', { s: B.S.D.id }); }
+// (CO-OP step 5, docs/COOP.md 1.4) LOOT: PER PLAYER (Colin). Every crate, barrel, hub and supply drop already rolls on each phone through its own code, so
+// nobody takes a friend's ammo. GUN BEACONS are world objects: first touch wins -- the taker's phone tells the room (`gt`, the beacon's stable id) and
+// the gun leaves every other pedestal at once; each phone's respawn timer starts then (its re-roll is its own).
+function netGbTaken(B) { if (NET.on && NET.coop && NET.myId != null && B.sid) netEv('gt', { g: B.sid }); }
+function netGbIn(sid) { for (const B of GB.list) if (B.sid === sid) { if (B.D) { const d = drops.indexOf(B.D); if (d >= 0) drops.splice(d, 1); scene.remove(B.D.m); B.D = null; B.t = GB.respawn; } return; } }     /* (no shatter here: that flies into the taker) */
 function netMemIn(mem) { for (const id in mem || {}) { const o = mem[id]; for (const i of o.d || []) netHdIn(id, i); if (o.o) netHdIn(id, -1); if (o.t) netCrystalIn(id, null); if (o.a) netArmIn(id); } }
 function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'sn') { let S = NET.snapsBy.get(src); if (!S) NET.snapsBy.set(src, S = []); S.push({ t: performance.now(), L: m.L }); if (S.length > NETCO.keep) S.shift(); if (src === netHostId()) NET.hostT = performance.now(); return; }
@@ -318,6 +323,7 @@ function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'hd') { netHdIn(m.s, m.i); return; }
   if (e === 'ct') { netCrystalIn(m.s, m.w); return; }
   if (e === 'sa') { netArmIn(m.s); return; }
+  if (e === 'gt') { netGbIn(m.g); return; }
   if (e === 'sy') { if (NET.guest && src === netHostId()) for (const i of m.pr || []) { const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) netHdIn(sid, i); netMemIn(m.mem); return; } }
 // a host smash of a crate (host-side, its own or a guest's intent) tells the guests
 function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; if (R.nsid != null) netEv('pk', { i: R.nsid }); }

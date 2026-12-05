@@ -292,6 +292,11 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   ring, and the rings spinning back for everyone. HIVE.mem only lives for the session (there's no story save yet), so answer 4 holds on its own.
   Tested headless with 2 browsers, using the debug helpers (JAX.sec wkill / wcore / wtake / warm) on the host. On the guest, the segments lit, the
   core opened, the crystal was taken and the beacon was armed + remembered. The late-joiner memory merge is NOT tested yet.
+- **Step 5** (loot): PER PLAYER, as Colin picked. A check showed it already holds everywhere: crates (`smashProp`), barrels (the blast chain), hub
+  bursts (`hubDie` under netAuth) and supply drops all roll on each phone through their own code, and enemies drop power, not loot. Rare guns from
+  those rolls are per player too. GUN BEACONS are world objects, so first touch wins: the taker sends `gt` (the beacon's stable id, step 2) and the
+  gun leaves every other pedestal at once. Each phone's respawn timer starts then, and the re-roll is each phone's own. The CO-OP LOOT switch
+  (shared, first touch) wasn't built because Colin picked per player.
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 
