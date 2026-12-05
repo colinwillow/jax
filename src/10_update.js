@@ -1599,3 +1599,26 @@ setTimeout(() => { const M = ['BOTH', 'PULL-IN', 'SWING'], b = document.createEl
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.mode = M[(M.indexOf(OCC.mode) + 1) % 3]; try { localStorage.setItem('jax.occmode', OCC.mode); } catch (er) {} l(); }); perfRow('CAMERA', b);
   const x = document.createElement('button'), xl = () => x.textContent = 'X-RAY ONLY INSIDE: ' + (OCC.xrayIn ? 'ON' : 'OFF'); xl();
   x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.xrayIn = !OCC.xrayIn; try { localStorage.setItem('jax.occxray', OCC.xrayIn ? 'ON' : 'OFF'); } catch (er) {} xl(); }); perfRow('CAMERA', x); }, 0);
+
+// ---------------------------------------------------------------- (860) CRASH BREADCRUMB (his 858: "it blanked, went white, then reset" -- iOS killing the tab; the
+// game never reloads itself). Every 5 s (and at once on an error / a lost GL context / leaving) the state goes to localStorage 'jax.crumb': build, title / play,
+// hero, seconds up, GPU geometries / textures, JS heap, the last error. A clean exit (pagehide) marks it clean. On the next boot an UNCLEAN crumb = the last
+// session died: perf DEBUG shows it once (LAST SESSION ...) with the best guess (contextlost / an error / killed in the background / killed while playing:
+// most likely memory). No reload is ever triggered here.
+const CRUMB = { t0: performance.now(), err: '', why: '', hid: 0, last: null };
+try { const p = JSON.parse(localStorage.getItem('jax.crumb') || 'null'); if (p && !p.clean) CRUMB.last = p; } catch (e) {}
+function crumbSave(clean) { try { const m = renderer.info.memory, pm = performance.memory;
+  localStorage.setItem('jax.crumb', JSON.stringify({ b: BUILD, at: new Date().toISOString(), st: selecting ? 'title' : 'play', hero: charId, up: Math.round((performance.now() - CRUMB.t0) / 1000),
+    geo: m.geometries, tex: m.textures, heap: pm ? Math.round(pm.usedJSHeapSize / 1e6) : null, heroes: Object.keys(RECS).length, err: CRUMB.err, why: CRUMB.why, hid: CRUMB.hid, clean: clean ? 1 : 0 })); } catch (e) {} }
+setInterval(() => crumbSave(false), 5000); setTimeout(() => crumbSave(false), 1500);
+addEventListener('error', e => { CRUMB.err = String(e.message || e).slice(0, 160) + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''); crumbSave(false); });
+addEventListener('unhandledrejection', e => { CRUMB.err = 'promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 150); crumbSave(false); });
+renderer.domElement.addEventListener('webglcontextlost', () => { CRUMB.why = 'webgl context lost'; crumbSave(false); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { CRUMB.why = 'webgl context lost + restored'; crumbSave(false); });
+addEventListener('pagehide', () => crumbSave(true));
+document.addEventListener('visibilitychange', () => { CRUMB.hid = document.hidden ? 1 : 0; crumbSave(false); });
+setTimeout(() => { const L = CRUMB.last; if (!L || typeof perfRow !== 'function') return;
+  const guess = L.why || (L.err ? 'after an error: ' + L.err : L.hid ? 'killed in the background' : 'killed while ' + (L.st === 'play' ? 'playing' : 'on the title') + ' -- most likely memory');
+  const d = document.createElement('div'); d.style.cssText = 'font:800 10px/1.4 system-ui;color:#ffb0b0;padding:4px 0;white-space:normal';
+  d.textContent = `LAST SESSION ENDED UNEXPECTEDLY (${L.at}, build ${L.b}, ${L.st}, hero ${L.hero}, up ${L.up} s; GPU geo ${L.geo} tex ${L.tex}; heap ${L.heap ?? '?'} MB; heroes ${L.heroes}): ${guess}`;
+  perfRow('DEBUG', d); console.warn('[crumb]', d.textContent); if (window.JAX) window.JAX.lastCrash = L; }, 0);
