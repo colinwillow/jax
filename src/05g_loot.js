@@ -682,7 +682,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
-  ammoHud(); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); sgTick(dt); uziTick(); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
+  ammoHud(); attachTick(); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); sgTick(dt); uziTick(); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
   const P = player; _lootP.copy(gravPt(_lootA.set(P.pos.x, P.pos.y + .8, P.pos.z)));
@@ -989,7 +989,30 @@ const _jfP = new THREE.Vector3(), _jfD = new THREE.Vector3();
    own SOLE DOWN in the foot bone's frame (world down taken into the bone) and its ankle height; in the air the jet leaves the middle of the SOLE (ankle ->
    toe, a third along, down by the ankle height + a little) and points along that sole-down turned with the bone -- so a kick tilts the jet with the foot */
 const _jsQ = new THREE.Quaternion(), _jsT = new THREE.Vector3(), _jsA = new THREE.Vector3();
-function jfbSole(f, down) { const P = player, u = f.userData;
+/* (953, his: "the JET-FEET flames sit well off the feet on several characters, worst when she rotates -- extra bones on the BOTTOMS of the feet"):
+   THE SOLE SOCKET, a default for every hero (the new-hero rule). At load (first use) each foot -- ONE per side, the FIRST skinned rig's (some heroes carry
+   a second rig: x-ray / cloth twins, whose feet used to light extra flames off the body) -- measures its sole from the SKIN, in the BIND pose: the vertices
+   weighted mostly to that foot or its toe bones, the lowest ones (within SOLE.band of the very bottom), their centre = the sole point, bind DOWN = the sole
+   normal, both stored in the foot bone's own frame. Every frame the socket rides the bone rigidly: it IS the bottom of the foot whatever the pose / turn.
+   An AUTHORED bone wins: a bone named like Left/Right + Sole (LeftSole, Sole_L, LeftFootSole...) is used as the socket as-is (its -Y = down) */
+const SOLE = { band: .025 };
+function soleFeet(rec) { const sc = rec.scene; let sk = null; sc.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.some(b => /(Left|Right)Foot$/.test(b.name))) sk = o.skeleton; });
+  const out = []; if (!sk) { sc.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name) && !out.some(f => f.name.slice(-9) === o.name.slice(-9))) out.push(o); }); return out; }
+  for (const side of ['Left', 'Right']) { const f = sk.bones.find(b => new RegExp(side + 'Foot$').test(b.name)); if (!f) continue; out.push(f);
+    const au = sk.bones.find(b => new RegExp('(' + side + '_?(Foot_?)?Sole|Sole_?' + side[0] + ')$', 'i').test(b.name)); if (au) { f.userData.soleB = au; continue; }
+    try { const ids = new Set(); const walk = b => { ids.add(sk.bones.indexOf(b)); for (const c of b.children) if (c.isBone) walk(c); }; walk(f); const pts = [], v = new THREE.Vector3();
+      sc.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI || !SW) return;
+        for (let i = 0; i < P.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (ids.has(SI.getComponent(i, j))) w += SW.getComponent(i, j); if (w < .6) continue; v.fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix); pts.push(v.clone()); } });
+      if (pts.length < 8) continue; let lo = 1e9; for (const p of pts) lo = Math.min(lo, p.y); const c = new THREE.Vector3(); let n = 0; for (const p of pts) if (p.y < lo + SOLE.band) { c.add(p); n++; } c.divideScalar(n); c.y = lo;
+      const inv = sk.boneInverses[sk.bones.indexOf(f)]; const q = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3(); inv.decompose(tp, q, ts);
+      f.userData.sole = { p: c.clone().applyMatrix4(inv), d: new THREE.Vector3(0, -1, 0).applyQuaternion(q).normalize(), n }; } catch (e) { console.warn('sole', e); } }
+  return out; }
+const _soW = new THREE.Vector3();
+function soleAt(f) { const u = f.userData; if (u.soleB) { u.soleB.getWorldPosition(_soW); return { p: _soW.clone(), d: new THREE.Vector3(0, -1, 0).transformDirection(u.soleB.matrixWorld) }; }
+  if (u.sole) return { p: f.localToWorld(u.sole.p.clone()), d: u.sole.d.clone().transformDirection(f.matrixWorld) };
+  f.getWorldPosition(_soW); return { p: _soW.clone().setY(_soW.y - .06), d: new THREE.Vector3(0, -1, 0) }; }
+function jfbSole(f, down) { const so = (f.userData.sole || f.userData.soleB) ? soleAt(f) : null; if (so) { so.p.addScaledVector(so.d, JFB.soleGap); return so; } /* (953) the measured sole socket */
+  const P = player, u = f.userData;
   if (!u.toe) u.toe = f.children.find(c => c.isBone) || null;
   f.getWorldPosition(_jsA); f.getWorldQuaternion(_jsQ);
   /* (build 662, his: "the rotation of the feet jets still does not match the rotation of the feet and it still doesn't seem lowered"): measured
@@ -1323,5 +1346,50 @@ setTimeout(() => {
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
   give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, UZI, DBP, loadEquip: (g) => loadEquip(g, null, true), pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
-  PWO, PWT, chargeFly, setCharges: (k = 'plasma') => setCharges(k),
+  soleFeet, soleAt, PWO, PWT, chargeFly, setCharges: (k = 'plasma') => setCharges(k),
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
+// ---- (957, his: "an ATTACHMENT-POINT standard, like the gun joints ... standard sockets so cosmetics can attach cleanly later"): THE ATTACH SOCKETS.
+// Every hero, by default, gets the same named sockets, MEASURED from his own skin + skeleton in the BIND pose at first use (no per-hero numbers), each
+// stored in its bone's own frame so it rides the bone rigidly; an AUTHORED bone named socket_<name> (or <name>_socket) wins. Frame of every socket:
+// +Y = out of the body surface (head top: up; face / chest: forward; back: backward; shoulders: up; knees: forward; soles: down), +Z = the body's
+// forward (or up where +Y is forward), X = Y x Z. Spec + names: docs/ATTACH_POINTS.md. Nothing attaches to them yet. Debug: perf ATTACH SOCKETS ON/OFF.
+const ATTACH = { show: false, names: ['headTop', 'face', 'neck', 'chest', 'back', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'handL', 'handR', 'kneeL', 'kneeR', 'soleL', 'soleR'], band: .03, marks: [] };
+function attachBuild(rec) { if (rec.attach) return rec.attach; const A = rec.attach = {}, sc = rec.scene; let sk = null;
+  sc.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.some(b => /Hips$/.test(b.name))) sk = o.skeleton; }); if (!sk) return A;
+  const bn = re => sk.bones.find(b => re.test(b.name)) || null, bi = b => sk.bones.indexOf(b), bindPos = b => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[bi(b)].clone().invert());
+  const B = { head: bn(/Head$/), neck: bn(/Neck$/), ch: bn(/Spine2$/) || bn(/Spine1$/), hips: bn(/Hips$/), lS: bn(/LeftShoulder$/), rS: bn(/RightShoulder$/), lA: bn(/LeftArm$/), rA: bn(/RightArm$/), lF: bn(/LeftForeArm$/), rF: bn(/RightForeArm$/),
+    lH: bn(/LeftHand$/), rH: bn(/RightHand$/), lL: bn(/LeftLeg$/), rL: bn(/RightLeg$/), lU: bn(/LeftUpLeg$/), rU: bn(/RightUpLeg$/), lFt: bn(/LeftFoot$/), rFt: bn(/RightFoot$/) };
+  if (!B.head || !B.hips || !B.lA || !B.rA) return A;
+  /* the body's bind frame: up = hips -> head, right = left arm -> right arm, forward = up x right */
+  const UP = bindPos(B.head).sub(bindPos(B.hips)).normalize(), RT = bindPos(B.rA).sub(bindPos(B.lA)); RT.addScaledVector(UP, -RT.dot(UP)).normalize(); const FW = new THREE.Vector3().crossVectors(UP, RT).normalize();
+  /* every vertex in bind space with its dominant bone */ const V = []; sc.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI) return;
+    for (let i = 0; i < P.count; i += 2) { let bw = 0, bj = -1; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > bw) { bw = w; bj = SI.getComponent(i, j); } } V.push({ p: new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix), b: bj }); } });
+  const sub = b => { const s = new Set(); const w = x => { s.add(bi(x)); for (const c of x.children) if (c.isBone) w(c); }; if (b) w(b); return s; };
+  /* the extreme surface point along dir among verts owned by `set`, optionally limited to a slab around `at` (|offset along `slabAx`| < slab) */
+  const extreme = (set, dir, at, slabAx, slab, radial) => { let best = -1e9, bp = null; for (const v of V) { if (!set.has(v.b)) continue; const d = v.p.clone().sub(at); if (slabAx && Math.abs(d.dot(slabAx)) > slab) continue;
+      if (radial) { const r = d.clone().addScaledVector(dir, -d.dot(dir)); if (r.length() > radial) continue; } const h = d.dot(dir); if (h > best) { best = h; bp = v.p; } } return bp ? at.clone().addScaledVector(dir, best) : null; };
+  const put = (name, bone, p, yAx, zAx) => { if (!bone || !p) return; const au = sk.bones.find(b => b.name === 'socket_' + name || b.name === name + '_socket'); if (au) { A[name] = { bone: au, p: new THREE.Vector3(), q: new THREE.Quaternion(), authored: true }; return; }
+    const y = yAx.clone().normalize(), z = zAx.clone().addScaledVector(y, -zAx.dot(y)).normalize(), x = new THREE.Vector3().crossVectors(y, z); const qb = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    const inv = sk.boneInverses[bi(bone)], tq = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3(); inv.decompose(tp, tq, ts); A[name] = { bone, p: p.clone().applyMatrix4(inv), q: tq.clone().multiply(qb) }; };
+  const headSet = sub(B.head), hp = bindPos(B.head);
+  put('headTop', B.head, extreme(headSet, UP, hp, null, 0, .06), UP, FW);
+  { const top = extreme(headSet, UP, hp, null, 0, .06); const eye = top ? hp.clone().lerp(top, .45) : hp; put('face', B.head, extreme(headSet, FW, eye, UP, .04), FW, UP); }
+  if (B.neck) put('neck', B.neck, bindPos(B.neck).lerp(B.head ? hp : bindPos(B.neck), .35), UP, FW);
+  if (B.ch) { const cp = bindPos(B.ch), ex = new Set([...headSet, ...sub(B.lA), ...sub(B.rA), ...sub(B.lU), ...sub(B.rU)]), set = new Set([...sub(B.hips)].filter(i => !ex.has(i))); /* the whole torso (some heroes' pecs are weighted to Spine / Spine1) */ put('chest', B.ch, extreme(set, FW, cp, UP, .05, .12), FW, UP); put('back', B.ch, extreme(set, FW.clone().negate(), cp, UP, .05, .12), FW.clone().negate(), UP); }
+  for (const [s, Sh, Ar, Fa, Ha, Lg, Ft] of [['L', B.lS, B.lA, B.lF, B.lH, B.lL, B.lFt], ['R', B.rS, B.rA, B.rF, B.rH, B.rL, B.rFt]]) {
+    if (Sh && Ar) { const m = bindPos(Sh).lerp(bindPos(Ar), .72), set = new Set([...sub(Sh)].filter(i => !headSet.has(i))); for (const v of [bi(B.ch), bi(B.neck)]) if (v >= 0) set.add(v); const p = extreme(set, UP, m, null, 0, .05); put('shoulder' + s, Sh, p && p.distanceTo(m) < .16 ? p : m.clone().addScaledVector(UP, .06), UP, FW); }
+    if (Fa) put('elbow' + s, Fa, bindPos(Fa), FW.clone().negate(), UP);
+    if (Ha) { put('wrist' + s, Ha, bindPos(Ha), UP, FW); const hs = sub(Ha); const c = new THREE.Vector3(); let n = 0; for (const v of V) if (hs.has(v.b)) { c.add(v.p); n++; } if (n) put('hand' + s, Ha, c.divideScalar(n), UP, FW); }
+    if (Lg) { const kp = bindPos(Lg), set = new Set([bi(Lg), bi(s === 'L' ? B.lU : B.rU)]); put('knee' + s, Lg, extreme(set, FW, kp, UP, .05) || kp, FW, UP); }
+    if (Ft) { const so = Ft.userData.sole; if (so) A['sole' + s] = { bone: Ft, p: so.p.clone(), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), so.d.clone()) }; else { soleFeet(rec); const so2 = Ft.userData.sole; if (so2) A['sole' + s] = { bone: Ft, p: so2.p.clone(), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), so2.d.clone()) }; } } }
+  return A; }
+/* a socket's WORLD pose now (out: { p, q }) -- the API cosmetics will use */
+function attachGet(name, out = { p: new THREE.Vector3(), q: new THREE.Quaternion() }) { const rec = RECS[charId]; if (!rec) return null; const S = attachBuild(rec)[name]; if (!S) return null;
+  S.bone.updateWorldMatrix(true, false); if (S.authored) { S.bone.getWorldPosition(out.p); S.bone.getWorldQuaternion(out.q); return out; } out.p.copy(S.p).applyMatrix4(S.bone.matrixWorld); S.bone.getWorldQuaternion(out.q); out.q.multiply(S.q); return out; }
+/* debug: a small axes marker on every socket (red X, green Y = out of the surface, blue Z) */
+function attachTick() { if (!ATTACH.show || !model || selecting) { for (const m of ATTACH.marks) m.visible = false; return; }
+  if (!ATTACH.marks.length) for (const n of ATTACH.names) { const g = new THREE.AxesHelper(.07); g.material.depthTest = false; g.renderOrder = 20; const dot = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe040, depthTest: false })); dot.renderOrder = 21; g.add(dot); g.userData.n = n; scene.add(g); ATTACH.marks.push(g); }
+  const t = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; for (const m of ATTACH.marks) { const r = attachGet(m.userData.n, t); m.visible = !!r; if (r) { m.position.copy(r.p); m.quaternion.copy(r.q); } } }
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'ATTACH SOCKETS: ' + (ATTACH.show ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ATTACH.show = !ATTACH.show; l(); });
+  try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.ATTACH = ATTACH; window.JAX.attachGet = attachGet; window.JAX.attachBuild = () => attachBuild(RECS[charId]); } }, 0);
