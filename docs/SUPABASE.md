@@ -92,3 +92,15 @@ enabled (perf panel ONLINE: APPLE SIGN-IN BUTTON ALWAYS forces it, for testing).
 How it works for players: LOCKER > SAVE (next to the tag) > CONTINUE WITH GOOGLE, or type an email > SAVE > tap the link in the email.
 The guest keeps everything (same player). ALREADY SAVED ON ANOTHER DEVICE? SIGN IN brings an existing account onto a new phone (that phone's
 guest is left behind, the panel warns first). Saved players see ✓ SAVED, and the panel has SIGN OUT.
+
+## Apple sign-in: ON (Dec 5 2026) -- the secret EXPIRES around JUNE 2027
+- Supabase Apple provider: Client ID = the Services ID `com.cyanidegame.web` (the app's App ID is `com.cyanidegame.game`); return URL = the
+  Supabase callback. The game needs no change: its Apple button appears by itself because Supabase now reports Apple as on.
+- The **Secret Key** in Supabase is a signed token Apple only accepts for at most 6 months. Colin made it offline on Dec 5 2026, so it
+  **stops working around early June 2027**. Then Sign in with Apple fails ("invalid_client") until it's regenerated.
+- **To regenerate** (put a reminder in the calendar for late May 2027): make a new token from the same four things: the **Team ID**,
+  the Sign in with Apple **Key ID**, that key's **.p8 file**, and the **Services ID** (`com.cyanidegame.web`). Supabase's "Login with Apple"
+  guide has a generator. Then Authentication > Sign In / Providers > Apple > paste it into Secret Key > Save. Nothing else changes.
+- Keep the .p8 file somewhere safe and private (a password manager). Apple lets you download it only once; losing it means making a new
+  key in the Apple Developer site (Keys > +) and using its new Key ID. Never put the .p8 or the token in this repo.
+- Apple may hand the game a private relay address ("Hide My Email", ending in privaterelay.appleid.com) instead of the real email; that's normal.
