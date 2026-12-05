@@ -1,7 +1,36 @@
 // ---------------------------------------------------------------- audio (tiny synth, unlocked on the first input)
 let AC = null;
 let MASTER = null, VOL = (() => { try { const v = parseFloat(localStorage.getItem('jax.vol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })();
-function OUT() { if (!MASTER) { MASTER = AC.createGain(); MASTER.gain.value = VOL; MASTER.connect(AC.destination); } return MASTER; }
+// AUDIO GUARD (build 865, his: "lots of explosions going on, and then all of a sudden the sound didn't work anymore... maybe it's overloaded"):
+// (1) VALUE GUARD: every AudioParam write (.value, setValueAtTime / setTargetAtTime / linear + exponential ramps) is finite-checked; a NaN / Infinity
+//     is replaced (0 or the param's default; exponential ramps never to <= 0) and counted -- one NaN reaching a filter on WebKit poisons its state
+//     and silences everything after it for good. (2) VOICE CAP: at most AG.cap one-shot buffer voices live at once (a barrage of explosions +
+//     debris + rapid fire piles up hundreds), and at most AG.same starts of the SAME buffer per AG.win s; over the cap a new one-shot is dropped
+//     (loops always start). (3) MASTER CHAIN: master gain -> a soft LIMITER (DynamicsCompressor) -> an ANALYSER -> out; AG.dog checks it every
+//     second: a non-finite sample = the chain is poisoned -> it is REBUILT (and the cached loops dropped so they rebuild clean); the context is
+//     resumed whenever it is not 'running' (and again on the next touch). Counters on the perf panel (AUDIO DEBUG).
+const AG = { cap: 28, same: 3, win: .1, live: 0, peak: 0, nan: 0, drop: 0, rebuilds: 0, resumes: 0, rate: 0, rateMax: 0, rateT: 0, recent: new Map(), lim: null, an: null, buf: null };
+(() => { try { const P = AudioParam.prototype, fx = (p, v, pos) => { if (Number.isFinite(v)) return v; AG.nan++; const d = Number.isFinite(p.defaultValue) ? p.defaultValue : 0; return pos ? Math.max(1e-4, d || 1e-4) : d; };
+  const dsc = Object.getOwnPropertyDescriptor(P, 'value'); if (dsc && dsc.set) Object.defineProperty(P, 'value', { get: dsc.get, set(v) { dsc.set.call(this, fx(this, v)); }, configurable: true });
+  for (const k of ['setValueAtTime', 'linearRampToValueAtTime', 'setTargetAtTime']) { const f = P[k]; P[k] = function (v, t, c) { return f.call(this, fx(this, v), Number.isFinite(t) ? t : 0, k === 'setTargetAtTime' ? (Number.isFinite(c) && c > 0 ? c : .05) : c); }; }
+  const er = P.exponentialRampToValueAtTime; P.exponentialRampToValueAtTime = function (v, t) { v = fx(this, v, true); return er.call(this, v > 0 ? v : 1e-4, Number.isFinite(t) ? t : 0); };
+  const S = AudioBufferSourceNode.prototype, st = S.start; S.start = function (w, o, d) { if (!this.loop && this.buffer) { const now = this.context.currentTime;
+      if (now - AG.rateT >= 1) { AG.rateMax = Math.max(AG.rateMax, AG.rate); AG.rate = 0; AG.rateT = now; } AG.rate++;   /* the demand: one-shot starts asked for per second */
+      if (AG.live >= AG.cap) { AG.drop++; return; } const r = AG.recent.get(this.buffer); if (r && now - r.t < AG.win) { if (r.n >= AG.same) { AG.drop++; return; } r.n++; } else AG.recent.set(this.buffer, { t: now, n: 1 });
+      AG.live++; AG.peak = Math.max(AG.peak, AG.live); let done = false; const end = () => { if (!done) { done = true; AG.live = Math.max(0, AG.live - 1); } }; this.addEventListener('ended', end);
+      setTimeout(end, ((this.buffer.duration / Math.max(.25, this.playbackRate.value || 1)) + .5 + (Number.isFinite(w) ? Math.max(0, w - now) : 0)) * 1000); }   /* the timer: a voice never stays counted if 'ended' is lost */
+    return st.call(this, Number.isFinite(w) ? w : 0, Number.isFinite(o) ? o : 0, ...(d === undefined ? [] : [Number.isFinite(d) ? d : 0])); }; } catch (e) {} })();
+function OUT() { if (!MASTER) { MASTER = AC.createGain(); MASTER.gain.value = VOL;
+    try { AG.lim = AC.createDynamicsCompressor(); AG.lim.threshold.value = -6; AG.lim.knee.value = 6; AG.lim.ratio.value = 12; AG.lim.attack.value = .003; AG.lim.release.value = .2;
+      AG.an = AC.createAnalyser(); AG.an.fftSize = 512; AG.buf = new Float32Array(AG.an.fftSize); MASTER.connect(AG.lim); AG.lim.connect(AG.an); AG.an.connect(AC.destination); } catch (e) { MASTER.connect(AC.destination); } }
+  return MASTER; }
+function agRebuild() { AG.rebuilds++; try { MASTER.disconnect(); } catch (e) {} try { AG.lim && AG.lim.disconnect(); AG.an && AG.an.disconnect(); } catch (e) {} MASTER = null; AG.live = 0;
+  const kill = o => { try { o && o.src && o.src.stop(); } catch (e) {} };   /* the cached LOOPS: stopped + dropped, so each rebuilds clean on its next tick */
+  try { if (typeof FJSND !== 'undefined') { kill(FJSND.v); FJSND.v = null; } if (typeof SLS !== 'undefined') { kill(SLS.v); SLS.v = null; } if (typeof HURTSND !== 'undefined') { kill(HURTSND.hb); HURTSND.hb = null; }
+    if (typeof MGSND !== 'undefined' && MGSND.v) { MGSND.v.done = true; for (const x of MGSND.v.srcs || []) { try { x.stop(); } catch (e) {} } MGSND.v = null; }
+    if (typeof saberHum !== 'undefined') { kill(saberHum); saberHum = null; } if (typeof jetSnd !== 'undefined') { kill(jetSnd); jetSnd = null; } } catch (e) {} OUT(); }
+setInterval(() => { if (!AC) return; if (AC.state !== 'running' && AC.state !== 'closed' && !document.hidden) { AG.resumes++; try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  if (AG.an && AC.state === 'running') { try { AG.an.getFloatTimeDomainData(AG.buf); for (let i = 0; i < AG.buf.length; i += 8) if (!Number.isFinite(AG.buf[i])) { agRebuild(); break; } } catch (e) {} } }, 1000);
 function setVol(v) { VOL = v; if (MASTER) MASTER.gain.value = v; try { localStorage.setItem('jax.vol', v); } catch (e) {} }
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } return AC; }
 /* (Dec 3, his: "if I leave the game for one second and go back, all the sounds are just off permanently") iOS puts the AudioContext in 'interrupted'

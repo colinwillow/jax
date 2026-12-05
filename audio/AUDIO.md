@@ -297,3 +297,5 @@ mg_s_start / _loop / _tail (a 25 shots/s synth brrrt: seamless loop, rising-whin
 
 ## Build 834 — THE RATTLE (measured): robot plating bouncing = unthrottled stone knocks (~30 in 4 s at level start, after a flyer bomb hits the robot) + k_powerup (18 clicks at 72 ms) on every power-up.
 pu_chime_1..3 (a rising 3-4 note FM-bell arpeggio + shimmer, ~0.7 s) replaces 'powerup'; deb_tok_1..3 (a soft low sine drop + felt click) is the plating landing, max one per 0.18 s, silent past 35 m. AUDIO > RATTLE SOUNDS: NEW / OLD.
+
+## Build 865 — AUDIO GUARD (06 AG): value guard on every AudioParam write, a 28-voice one-shot cap + 3-per-100-ms same-buffer throttle, master -> limiter -> analyser with a NaN watchdog that rebuilds the chain (and drops cached loops), resume whenever not running. AUDIO > AUDIO DEBUG readout + AUDIO STRESS (10 s audio-only barrage).
