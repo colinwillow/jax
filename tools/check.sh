@@ -3,3 +3,12 @@
 # across two parts, or a part cut mid-statement, fails here instead of blanking the page.
 set -e; cd "$(dirname "$0")/.."
 for p in $(cat src/PARTS.txt); do cat "src/$p.js"; done | node --input-type=module --check && echo "check ok ($(cat src/PARTS.txt | wc -l) parts)"
+# (build 893) index.html's PARTS array must be src/PARTS.txt exactly (same parts, same order): on 891 a part was in PARTS.txt but not in index.html,
+# so the phone never loaded it ("Can't find variable: SCOPE") while the join above still parsed.
+node -e '
+const fs = require("fs"), html = fs.readFileSync("index.html", "utf8"), m = html.match(/PARTS\s*=\s*\[([^\]]*)\]/);
+if (!m) { console.error("check FAIL: no PARTS = [...] in index.html"); process.exit(1); }
+const a = [...m[1].matchAll(/["\x27]([^"\x27]+)["\x27]/g)].map(x => x[1]), b = fs.readFileSync("src/PARTS.txt", "utf8").split(/\s+/).filter(Boolean);
+if (a.join() !== b.join()) { const miss = b.filter(x => !a.includes(x)), extra = a.filter(x => !b.includes(x)), i = a.findIndex((x, k) => x !== b[k]);
+  console.error("check FAIL: index.html PARTS != src/PARTS.txt" + (miss.length ? " | missing in index.html: " + miss : "") + (extra.length ? " | extra in index.html: " + extra : "") + (!miss.length && !extra.length ? " | order differs at #" + i + ": index.html " + a[i] + " vs PARTS.txt " + b[i] : "")); process.exit(1); }
+console.log("parts match (" + a.length + ")");'
