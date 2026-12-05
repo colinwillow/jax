@@ -15,7 +15,8 @@ const COS_GLSL = `uniform vec3 uCosT; uniform float uCosK;
 vec3 cosTint(vec3 c) { if (uCosK < .5) return c; float h = max(c.r, max(c.g, c.b)); if (h <= 0.) return c;
   float w = smoothstep(.72, .95, min(c.r, min(c.g, c.b)) / h); return mix(uCosT * h, vec3(h), w); }`;
 const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'grind'],
-  names: { slide: 'SLIDE TACKLE', melee: 'MELEE TRAIL', jetpack: 'JETPACK TRAIL', jetfeet: 'JET FEET', grind: 'GRIND SPARKS' },
+  accSlots: ['head', 'back', 'feet'], /* (963) accessory slots: no uniforms, drawn by 07d */
+  names: { slide: 'SLIDE TACKLE', melee: 'MELEE TRAIL', jetpack: 'JETPACK TRAIL', jetfeet: 'JET FEET', grind: 'GRIND SPARKS', head: 'HEAD', back: 'BACK', feet: 'FEET' },
   items: [ /* THE COSMETICS TABLE. rarity: stock / common / rare / very rare / import / exotic / black market. series = the crate it drops from (later). */
     { id: 'slide_stock', name: 'PLASMA', slot: 'slide', rarity: 'stock', series: null },
     { id: 'slide_ember', name: 'EMBER', slot: 'slide', rarity: 'rare', series: 'neon', tint: [1, .36, .05] },
@@ -30,12 +31,20 @@ const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'g
     { id: 'jetfeet_ember', name: 'EMBER', slot: 'jetfeet', rarity: 'rare', series: 'neon', tint: [1, .36, .05] },
     { id: 'jetfeet_violet', name: 'VIOLET', slot: 'jetfeet', rarity: 'rare', series: 'toxic', tint: [.55, .2, 1] },
     { id: 'grind_stock', name: 'PLASMA', slot: 'grind', rarity: 'stock', series: null },
-    { id: 'grind_ember', name: 'EMBER', slot: 'grind', rarity: 'rare', series: 'neon', tint: [1, .36, .05] } ],
+    { id: 'grind_ember', name: 'EMBER', slot: 'grind', rarity: 'rare', series: 'neon', tint: [1, .36, .05] },
+    /* (963) ACCESSORIES on the attach sockets (07d): acc = which mesh / rig draws it */
+    { id: 'head_none', name: 'NONE', slot: 'head', rarity: 'stock', series: null },
+    { id: 'hat_top', name: 'TOP HAT', slot: 'head', rarity: 'very rare', series: 'neon', acc: 'tophat' },
+    { id: 'back_none', name: 'NONE', slot: 'back', rarity: 'stock', series: null },
+    { id: 'cape_neon', name: 'NEON CAPE', slot: 'back', rarity: 'import', series: 'neon', acc: 'cape' },
+    { id: 'feet_none', name: 'NONE', slot: 'feet', rarity: 'stock', series: null },
+    { id: 'boots_mag', name: 'MAG BOOTS', slot: 'feet', rarity: 'very rare', series: 'neon', acc: 'boots' } ],
   U: {}, eq: {}, hooks: [] };
 for (const s of COS.slots) { COS.U[s] = { uCosT: { value: new THREE.Color(1, 1, 1) }, uCosK: { value: 0 } }; COS.eq[s] = s + '_stock'; }
+for (const s of COS.accSlots) COS.eq[s] = s + '_none';
 function cosItem(id) { return COS.items.find(i => i.id === id) || null; }
 function cosStyles(slot) { return COS.items.filter(i => i.slot === slot); }
-function cosStyle(slot) { return cosItem(COS.eq[slot]) || cosItem(slot + '_stock'); }
+function cosStyle(slot) { return cosItem(COS.eq[slot]) || cosItem(slot + '_stock') || cosItem(slot + '_none'); }
 // a material joins a slot: its uniforms take the slot's shared pair, its fragment shader gets cosTint() (call it yourself on the final colour)
 function cosUniforms(slot, uniforms = {}) { return Object.assign(uniforms, COS.U[slot]); }
 // a CPU colour through the slot's style: a hex number or an [r, g, b] (HDR fine), the same type back; STOCK = the same value, untouched
@@ -45,7 +54,7 @@ function cosC(slot, x) { const S = cosStyle(slot); if (!S || !S.tint) return x; 
   if (Array.isArray(x)) return f(x[0], x[1], x[2]);
   const c = f(((x >> 16) & 255) / 255, ((x >> 8) & 255) / 255, (x & 255) / 255);
   return (Math.round(clamp(c[0], 0, 1) * 255) << 16) | (Math.round(clamp(c[1], 0, 1) * 255) << 8) | Math.round(clamp(c[2], 0, 1) * 255); }
-function cosApply(slot) { const S = cosStyle(slot), U = COS.U[slot]; U.uCosK.value = S && S.tint ? 1 : 0; if (S && S.tint) U.uCosT.value.setRGB(S.tint[0], S.tint[1], S.tint[2]);
+function cosApply(slot) { const S = cosStyle(slot), U = COS.U[slot]; if (!U) return; U.uCosK.value = S && S.tint ? 1 : 0; if (S && S.tint) U.uCosT.value.setRGB(S.tint[0], S.tint[1], S.tint[2]);
   for (const h of COS.hooks) if (h.slot === slot) { try { h.fn(S); } catch (e) { console.warn('[cos]', e); } } }
 // a system that bakes colours at load (vertex colours, uniform copies) re-bakes on a swap: cosHook(slot, fn(style)) -- fn runs now and on every equip
 function cosHook(slot, fn) { COS.hooks.push({ slot, fn }); try { fn(cosStyle(slot)); } catch (e) { console.warn('[cos]', e); } }
@@ -54,7 +63,7 @@ function cosEquip(slot, id) { const it = cosItem(id); if (!it || it.slot !== slo
 try { const s = JSON.parse(localStorage.getItem(COS.key) || '{}'); for (const k in s) { const it = cosItem(s[k]); if (it && it.slot === k) COS.eq[k] = s[k]; } } catch (e) {}
 for (const s of COS.slots) cosApply(s);
 setTimeout(() => { if (typeof perfRow !== 'function') return;
-  for (const s of COS.slots) { const b = document.createElement('button'), lbl = () => { const S = cosStyle(s); b.textContent = COS.names[s] + ': ' + (S ? S.name : '?') + (s === 'grind' ? ' (hook: no sparks yet)' : ''); }; lbl();
+  for (const s of [...COS.slots, ...COS.accSlots]) { const b = document.createElement('button'), lbl = () => { const S = cosStyle(s); b.textContent = COS.names[s] + ': ' + (S ? S.name : '?') + (s === 'grind' ? ' (hook: no sparks yet)' : ''); }; lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const L = cosStyles(s), i = L.findIndex(x => x.id === COS.eq[s]); cosEquip(s, L[(i + 1) % L.length].id); lbl();
       if (typeof sfxSet === 'function') sfxSet('ui', .4, 1.1, 1.2); });
     perfRow('COSMETICS', b); } }, 0);

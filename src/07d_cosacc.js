@@ -1,0 +1,123 @@
+// ---------------------------------------------------------------- COSMETICS step 2 (build 963, docs/COSMETICS.md): ACCESSORIES on the ATTACH SOCKETS (05g attachBuild,
+// docs/ATTACH_POINTS.md). Three slots in the cosmetics table (03e COS.items): HEAD (the TOP HAT), BACK (the CAPE), FEET (the MAG BOOTS); each has a free NONE.
+// Look only: no collision, no balance. Every hero (the sockets are measured from each skin); online the loadout rides the state stream (11 'cs') and the
+// other phone dresses her puppet the same way (accPuppet).
+//  * Placed every frame from the socket's world pose (socket point + frame = bone matrixWorld x the measured local p / q), after the pose is final.
+//  * Size follows the hero: the hat from the head (headTop -> Head bone), the boots from the foot (foot -> toe bone, sole -> ankle), the cape from the shoulders.
+//  * THE CAPE IS CLOTH (his rule: a cape sways, live): a CAPE.nx x CAPE.ny verlet grid in WORLD space, its top row pinned across her shoulders on the BACK
+//    socket, gravity (the game's down: gravVis), air drag, stretch + bend links, and kept off her body: a plane just behind her back and spheres on the
+//    hips / thighs / knees. She runs -> it streams behind; she stops -> it settles and swings. A jump of more than CAPE.snap m in a frame (a respawn, a warp) resets it.
+//  * Perf panel > COSMETICS: HEAD / BACK / FEET cycle the slots; HAT SIZE, BOOT SIZE, CAPE LENGTH tune the fit on the phone (jax.acctune).
+const ACCS = { tune: { hat: 1, boot: 1.12, cape: 1 }, key: 'jax.acctune', me: null, accent: 0xff2aa8 };
+try { Object.assign(ACCS.tune, JSON.parse(localStorage.getItem(ACCS.key) || '{}')); } catch (e) {}
+const CAPE = { nx: 7, ny: 10, len: .9, iters: 5, drag: 1.6, grav: 9.8, off: .04, snap: 1.6, sub: 2 };
+const _acP = new THREE.Vector3(), _acQ = new THREE.Quaternion(), _acA = new THREE.Vector3(), _acB = new THREE.Vector3(), _acC = new THREE.Vector3(), _acD = new THREE.Vector3(),
+  _acX = new THREE.Vector3(), _acY = new THREE.Vector3(), _acZ = new THREE.Vector3(), _acM = new THREE.Matrix4(), _acS = new THREE.Vector3();
+// ---- the meshes (procedural, metres; origin at the contact point, +Y out of the surface, +Z forward -- the socket standard)
+const ACCM = {
+  dark: new THREE.MeshStandardMaterial({ color: 0x15121c, roughness: .45, metalness: .55 }),
+  darkD: new THREE.MeshStandardMaterial({ color: 0x15121c, roughness: .45, metalness: .55, side: THREE.DoubleSide }),
+  trim: new THREE.MeshStandardMaterial({ color: 0x222028, roughness: .3, metalness: .8 }),
+  glow: new THREE.MeshStandardMaterial({ color: 0x220010, emissive: ACCS.accent, emissiveIntensity: 2.2, roughness: .4, toneMapped: false }),
+  capeOut: new THREE.MeshStandardMaterial({ color: 0x17101f, roughness: .8, metalness: .05, side: THREE.FrontSide }),
+  capeIn: new THREE.MeshStandardMaterial({ color: 0x7a0c4c, emissive: 0x2a0218, roughness: .7, side: THREE.BackSide }) };
+function accTopHat() { const g = new THREE.Group(), add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = true; g.add(o); return o; };
+  add(new THREE.CylinderGeometry(.168, .168, .012, 28), ACCM.dark, .006); /* the brim */
+  add(new THREE.CylinderGeometry(.104, .1, .17, 24), ACCM.dark, .095); /* the crown */
+  add(new THREE.CylinderGeometry(.103, .102, .028, 24, 1, true), ACCM.glow, .028); /* the neon band */
+  add(new THREE.CylinderGeometry(.106, .106, .006, 24), ACCM.trim, .18); /* the lid rim */
+  g.userData.kind = 'tophat'; return g; }
+function accBoot() { const g = new THREE.Group(), add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
+  /* unit boot: 1 wide, 1 tall (sole -> ankle top), 1 long, toe at +Z; scaled per frame to her foot */
+  add(new THREE.BoxGeometry(1.08, .14, 1.06), ACCM.trim, 0, .07, 0); /* the mag sole */
+  add(new THREE.BoxGeometry(1.1, .035, 1.08), ACCM.glow, 0, .155, 0); /* the glow strip */
+  add(new THREE.SphereGeometry(.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), ACCM.dark, 0, .16, .2, 1.02, .62, .62); /* the toe cap */
+  add(new THREE.BoxGeometry(.98, .5, .62), ACCM.dark, 0, .4, -.14); /* the upper */
+  add(new THREE.CylinderGeometry(.5, .52, .5, 18, 1, true), ACCM.darkD, 0, .82, -.2, 1, 1, .95); /* the cuff (open: two-sided) */
+  add(new THREE.TorusGeometry(.5, .045, 6, 18), ACCM.glow, 0, 1.06, -.2, 1, 1, .95).rotation.x = Math.PI / 2; /* the cuff ring */
+  g.userData.kind = 'boot'; return g; }
+// ---- a CAPE: the cloth state + its two-sided mesh
+function capeMake() { const nx = CAPE.nx, ny = CAPE.ny, n = nx * ny, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; uv[k * 2] = i / (nx - 1); uv[k * 2 + 1] = 1 - j / (ny - 1);
+    if (i < nx - 1 && j < ny - 1) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  const grp = new THREE.Group(), a = new THREE.Mesh(g, ACCM.capeOut), b = new THREE.Mesh(g, ACCM.capeIn); for (const m of [a, b]) { m.frustumCulled = false; m.castShadow = true; grp.add(m); }
+  return { grp, g, p: new Float32Array(n * 3), o: new Float32Array(n * 3), ok: false, last: new THREE.Vector3(), rest: { h: 0, v: 0 } }; }
+// the pinned top row in the world: across the shoulders on the BACK socket (socket +Y = backward, +Z = up)
+function capePins(C, S, w, out) { _acY.set(0, 1, 0).applyQuaternion(S.q); _acZ.set(0, 0, 1).applyQuaternion(S.q); _acX.crossVectors(_acY, _acZ);
+  for (let i = 0; i < CAPE.nx; i++) { const u = i / (CAPE.nx - 1) * 2 - 1; out[i] = (out[i] || new THREE.Vector3()).copy(S.p).addScaledVector(_acX, u * w * .5).addScaledVector(_acZ, .13).addScaledVector(_acY, .025 - .035 * u * u); }
+  return out; }
+function capeTick(C, S, body, dt) { const nx = CAPE.nx, ny = CAPE.ny, w = body.shW, L = CAPE.len * ACCS.tune.cape, P = C.p, O = C.o; C.pins = capePins(C, S, w, C.pins || []);
+  const down = gravVis(_acD.set(0, -1, 0)).normalize(), back = _acB.set(0, 1, 0).applyQuaternion(S.q);
+  C.rest.h = w / (nx - 1); C.rest.v = L / (ny - 1);
+  const mid = C.pins[nx >> 1]; if (!C.ok || mid.distanceTo(C.last) > CAPE.snap) { /* fresh / teleported: hang it straight down, a little out behind */
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 3, q = _acA.copy(C.pins[i]).addScaledVector(down, j * C.rest.v).addScaledVector(back, j * .012); P[k] = O[k] = q.x; P[k + 1] = O[k + 1] = q.y; P[k + 2] = O[k + 2] = q.z; }
+    C.ok = true; }
+  C.last.copy(mid); dt = Math.min(dt, 1 / 30); if (dt <= 0) return capeDraw(C);
+  const h = dt / CAPE.sub, damp = Math.exp(-CAPE.drag * h), gk = CAPE.grav * h * h;
+  for (let s = 0; s < CAPE.sub; s++) {
+    for (let k = nx * 3; k < P.length; k += 3) { const x = P[k], y = P[k + 1], z = P[k + 2]; P[k] += (x - O[k]) * damp + down.x * gk; P[k + 1] += (y - O[k + 1]) * damp + down.y * gk; P[k + 2] += (z - O[k + 2]) * damp + down.z * gk; O[k] = x; O[k + 1] = y; O[k + 2] = z; }
+    for (let i = 0; i < nx; i++) { const k = i * 3, q = C.pins[i]; O[k] = P[k]; O[k + 1] = P[k + 1]; O[k + 2] = P[k + 2]; P[k] = q.x; P[k + 1] = q.y; P[k + 2] = q.z; }
+    for (let it = 0; it < CAPE.iters; it++) {
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * nx + i;
+        if (i < nx - 1) capeLink(P, a, a + 1, C.rest.h, j === 0); if (j < ny - 1) capeLink(P, a, a + nx, C.rest.v, j === 0); if (j < ny - 2) capeLink(P, a, a + 2 * nx, C.rest.v * 2, j === 0, .5); }
+      capeBody(P, nx, S, back, body); } }
+  capeDraw(C); }
+function capeLink(P, a, b, r, pinA, k = 1) { const ia = a * 3, ib = b * 3, dx = P[ib] - P[ia], dy = P[ib + 1] - P[ia + 1], dz = P[ib + 2] - P[ia + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, f = (d - r) / d * k;
+  if (pinA) { P[ib] -= dx * f; P[ib + 1] -= dy * f; P[ib + 2] -= dz * f; return; }
+  const hf = f * .5; P[ia] += dx * hf; P[ia + 1] += dy * hf; P[ia + 2] += dz * hf; P[ib] -= dx * hf; P[ib + 1] -= dy * hf; P[ib + 2] -= dz * hf; }
+function capeBody(P, nx, S, back, body) { /* off her body: behind the plane of her back, outside the leg spheres */
+  for (let k = nx * 3; k < P.length; k += 3) { _acA.set(P[k] - S.p.x, P[k + 1] - S.p.y, P[k + 2] - S.p.z); const d = _acA.dot(back);
+    if (d < CAPE.off) { const f = CAPE.off - d; P[k] += back.x * f; P[k + 1] += back.y * f; P[k + 2] += back.z * f; }
+    for (const B of body.sph) { const dx = P[k] - B.p.x, dy = P[k + 1] - B.p.y, dz = P[k + 2] - B.p.z, dd = dx * dx + dy * dy + dz * dz; if (dd < B.r * B.r && dd > 1e-8) { const s = B.r / Math.sqrt(dd); P[k] = B.p.x + dx * s; P[k + 1] = B.p.y + dy * s; P[k + 2] = B.p.z + dz * s; } } } }
+function capeDraw(C) { C.g.attributes.position.array.set(C.p); C.g.attributes.position.needsUpdate = true; C.g.computeVertexNormals(); C.g.computeBoundingSphere(); }
+// ---- a DRESSED BODY: one per hero on screen (her + each online puppet). src = the hero's rec (its measured sockets), bone(b) = the matching bone here
+function accBody() { return { eq: {}, hat: null, cape: null, boots: null, body: { shW: .36, sph: [] } }; }
+function accSock(D, src, bone, name, out) { const S = attachBuild(src)[name]; if (!S) return null; const b = bone(S.bone); if (!b) return null;
+  out.p = out.p || new THREE.Vector3(); out.q = out.q || new THREE.Quaternion(); if (S.authored) { b.getWorldPosition(out.p); b.getWorldQuaternion(out.q); return out; }
+  out.p.copy(S.p).applyMatrix4(b.matrixWorld); b.getWorldQuaternion(out.q); out.q.multiply(S.q); return out; }
+function accBone(src, bone, re) { const C = src._accB || (src._accB = {}); let f = C[re.source]; if (f === undefined) { f = null; src.scene.traverse(o => { if (!f && o.isBone && re.test(o.name)) f = o; }); C[re.source] = f; } return f ? bone(f) : null; } /* found once per hero */
+function accEquipOn(D, eq) { /* (re)build the pieces whose item changed */
+  const want = { head: eq.head || 'head_none', back: eq.back || 'back_none', feet: eq.feet || 'feet_none' };
+  if (want.head !== D.eq.head) { if (D.hat) scene.remove(D.hat); D.hat = null; const it = cosItem(want.head); if (it && it.acc === 'tophat') { D.hat = accTopHat(); scene.add(D.hat); } }
+  if (want.back !== D.eq.back) { if (D.cape) scene.remove(D.cape.grp); D.cape = null; const it = cosItem(want.back); if (it && it.acc === 'cape') { D.cape = capeMake(); scene.add(D.cape.grp); } }
+  if (want.feet !== D.eq.feet) { if (D.boots) for (const b of D.boots) scene.remove(b.o); D.boots = null; const it = cosItem(want.feet); if (it && it.acc === 'boots') { D.boots = [{ s: 'L' }, { s: 'R' }]; for (const b of D.boots) { b.o = accBoot(); scene.add(b.o); } } }
+  D.eq = want; }
+function accHide(D) { if (D.hat) D.hat.visible = false; if (D.cape) { D.cape.grp.visible = false; D.cape.ok = false; } if (D.boots) for (const b of D.boots) b.o.visible = false; }
+function accDrop(D) { if (!D) return; if (D.hat) scene.remove(D.hat); if (D.cape) scene.remove(D.cape.grp); if (D.boots) for (const b of D.boots) scene.remove(b.o); D.hat = D.cape = D.boots = null; D.eq = {}; }
+const _acT = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, _acT2 = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+function accPlace(D, src, bone, root, dt) { root.updateMatrixWorld(true);
+  if (D.hat) { const S = accSock(D, src, bone, 'headTop', _acT), hb = accBone(src, bone, /Head$/); D.hat.visible = !!S;
+    if (S) { const hr = hb ? hb.getWorldPosition(_acA).distanceTo(S.p) : .13, k = clamp(hr / .13, .7, 1.5) * ACCS.tune.hat; D.hat.position.copy(S.p); D.hat.quaternion.copy(S.q);
+      _acY.set(0, 1, 0).applyQuaternion(S.q); D.hat.position.addScaledVector(_acY, -.28 * hr); D.hat.scale.setScalar(k); } } /* sits down over the crown, not perched on the top vertex */
+  if (D.boots) for (const b of D.boots) { const S = accSock(D, src, bone, 'sole' + b.s, _acT), fb = accBone(src, bone, b.s === 'L' ? /LeftFoot$/ : /RightFoot$/); b.o.visible = !!(S && fb); if (!b.o.visible) continue;
+    const toe = fb.children.find(c => c.isBone); fb.getWorldPosition(_acA); _acY.set(0, -1, 0).applyQuaternion(S.q).normalize(); /* up = against the sole's down */
+    if (toe) toe.getWorldPosition(_acB); else _acB.copy(_acA).addScaledVector(_acZ.set(0, 0, 1).applyQuaternion(root.quaternion), .12);
+    _acZ.copy(_acB).sub(_acA); const fl = Math.max(.08, _acZ.length()); _acZ.addScaledVector(_acY, -_acZ.dot(_acY)).normalize(); _acX.crossVectors(_acY, _acZ);
+    const ank = Math.max(.06, _acC.copy(_acA).sub(S.p).dot(_acY)), sz = ACCS.tune.boot; _acM.makeBasis(_acX, _acY, _acZ); b.o.quaternion.setFromRotationMatrix(_acM);
+    b.o.position.copy(S.p).addScaledVector(_acZ, fl * .15); b.o.scale.set(fl * .78 * sz, (ank + .06) * sz, fl * 1.95 * sz); }
+  if (D.cape) { const S = accSock(D, src, bone, 'back', _acT); D.cape.grp.visible = !!S; if (!S) return;
+    const L = accSock(D, src, bone, 'shoulderL', _acT2), lp = L ? L.p.clone() : null, R = accSock(D, src, bone, 'shoulderR', _acT2); D.body.shW = lp && R ? clamp(lp.distanceTo(R.p) * .95, .24, .6) : .36;
+    const sp = D.body.sph; sp.length = 0; const ball = (re, r, to) => { const b = accBone(src, bone, re); if (!b) return; const p = b.getWorldPosition(new THREE.Vector3()); if (to) { const c = accBone(src, bone, to); if (c) p.lerp(c.getWorldPosition(_acC), .5); } sp.push({ p, r }); };
+    ball(/Hips$/, .17); ball(/LeftUpLeg$/, .12, /LeftLeg$/); ball(/RightUpLeg$/, .12, /RightLeg$/); ball(/LeftLeg$/, .1); ball(/RightLeg$/, .1);
+    capeTick(D.cape, S, D.body, dt); } }
+// ---- every frame (10, after the pose is final): HER
+function accTick(dt) { const rec = RECS[charId]; if (!ACCS.me) ACCS.me = accBody(); const D = ACCS.me;
+  accEquipOn(D, COS.eq); if (!rec || !model || !model.visible || selecting) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); }
+// ---- online: a puppet (11 netDraw, after its bones are set). P.cs = their loadout string from the stream
+function accPuppet(P, M, dt) { const src = RECS[P.c]; if (!src) return; if (!P.acc) P.acc = accBody(); const D = P.acc;
+  if (P.accM !== M) { P.accM = M; const by = {}; M.traverse(o => { if (o.isBone) by[o.name] = by[o.name] || o; }); P.accMap = b => by[b.name] || null; if (D.cape) D.cape.ok = false; }
+  accEquipOn(D, cosNetIn(P.cs)); if (!M.visible) { accHide(D); return; } accPlace(D, src, P.accMap, M, dt); }
+// the loadout on the wire: the equipped ids, comma-joined (FX + accessories); read back slot by slot through the table
+function cosNetOut() { return Object.values(COS.eq).join(','); }
+function cosNetIn(s) { const eq = {}; if (s) for (const id of String(s).split(',')) { const it = cosItem(id); if (it) eq[it.slot] = id; } return eq; }
+// ---- the fit tuners (perf panel > COSMETICS)
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  for (const [k, lbl, st, lo, hi] of [['hat', 'HAT SIZE', .05, .6, 1.8], ['boot', 'BOOT SIZE', .02, .8, 1.6], ['cape', 'CAPE LENGTH', .05, .5, 1.6]]) {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
+    row.innerHTML = '<span style="flex:1;font-size:10px">' + lbl + '</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
+    const val = row.querySelector('b'), draw = () => { val.textContent = ACCS.tune[k].toFixed(2); }; draw();
+    row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
+      ACCS.tune[k] = clamp(Math.round((ACCS.tune[k] + +b.dataset.d * st) * 100) / 100, lo, hi); try { localStorage.setItem(ACCS.key, JSON.stringify(ACCS.tune)); } catch (er) {} draw(); if (typeof sfxSet === 'function') sfxSet('ui', .4, 1.1, 1.2); });
+    perfRow('COSMETICS', row); } }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.cosacc = { ACCS, CAPE, me: () => ACCS.me }; }, 0);

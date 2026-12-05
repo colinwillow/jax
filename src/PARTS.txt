@@ -35,6 +35,7 @@
 07_player
 07b_wallrun
 07c_grind
+07d_cosacc
 08_select
 09_combat
 09b_smash
