@@ -1445,7 +1445,7 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
 OH.lw = 20;
 function ohLeftArm(rec, P) { let A = rec.ohL; if (A === undefined) { A = rec.ohL = null; const C = rec.act && (rec.act.calm || rec.act.idle); if (C && C.up) { const c = C.up.getClip().clone(); c.name = 'calm|ohL';
       c.tracks = c.tracks.filter(t => /left(shoulder|arm|forearm|hand)/i.test(t.name.slice(0, t.name.lastIndexOf('.')))); if (c.tracks.length) { A = rec.ohL = rec.mixer.clipAction(c); A.play(); A.setEffectiveWeight(0); A.timeScale = C.up.timeScale || 1; } } }
-  if (!A) return; const k = (P.dualK || 0), w = k * k * (3 - 2 * k) * OH.lw; A.setEffectiveWeight(w); A.enabled = w > .001; }
+  if (!A) return; const k = ONEHAND[weapon()] ? (P.dualK || 0) : 0, w = k * k * (3 - 2 * k) * OH.lw; /* one-handed guns only (the duals raise both arms) */ A.setEffectiveWeight(w); A.enabled = w > .001; }
 window.OH = OH; // (debug)
 // (build 820, his: "it just shoots on repeat while you're holding up on the right: bang bang bang bang. When people watch gameplay there's a satisfaction
 // when they're moving really fast, then lock in aim and shoot, and it's a perfect hit ... press UP to lock onto a character, release to fire. A subtle camera
