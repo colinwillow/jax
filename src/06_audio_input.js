@@ -733,7 +733,7 @@ const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.a
 const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
 document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
-addEventListener('mousemove', e => { if (!TPS.lock) return; camYaw -= e.movementX * TPS.sensX; TPS.pitch = clamp(TPS.pitch + e.movementY * TPS.sensY, -.55, 1.15); });
+addEventListener('mousemove', e => { if (!TPS.lock) return; const ss = scopeSens(); camYaw -= e.movementX * TPS.sensX * ss; TPS.pitch = clamp(TPS.pitch + e.movementY * TPS.sensY * ss, -.55, 1.15); });
 addEventListener('pointerdown', e => { if (TPS.lock && e.pointerType === 'mouse' && e.button === 2) mouse.aim = true; });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 2) mouse.aim = false; });
 cv.addEventListener('touchstart', () => { TPS.pad = false; }, { passive: true });
@@ -815,7 +815,7 @@ function readInput() {
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
-    AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt, -.55, 1.15); } /* (build 677) the right stick moves the air drop's landing point instead */
+    AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { const ss = scopeSens(); /* (build 888) slower down the scope (09f) */ camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt * ss; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -.55, 1.15); } /* (build 677) the right stick moves the air drop's landing point instead */
     /* (his: "LEFT CLICK doesn't shoot a gun"): with a pad plugged in, this line used to overwrite the mouse every frame -- the mouse (locked) now adds in */
     const mL = TPS.lock && mouse.down, mR = TPS.lock && mouse.aim;
     input.tpsAim = g.lt > .3 || g.rt > .3 || mL || mR; if (isGun()) input.firing = g.rt > .4 || mL; ADS.on = (g.lt > .3 || mR) && !HOL.on;
@@ -827,7 +827,7 @@ function readInput() {
     // X in the air = the air attack; only the left stick held DOWN (toward the camera) + X = the slam
     if (g.hit(2)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); } }
     { const up = g.ry < -.8; if (up && !GP.ryUp && ((player.wr && (player.wr.kind === 'up' || player.wr.kind === 'cling')) || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
-    if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
+    if (SCOPE.want && g.hit(11)) SCOPE.step = SCOPE.step === 2 ? 1 : 2; /* (build 888) R3 down the scope = zoom 2 (09f) */ else if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
     // (build 473, his: "Y = PICK UP / EQUIP weapons, plus swapping"): Y HELD by a world gun = the equip hold (the ring, 401); a Y TAP with none in reach = the next

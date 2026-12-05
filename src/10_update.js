@@ -66,7 +66,7 @@ function update(dt) {
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
   gravLock(wish, input.move); // (build 265) a stick held through a cube edge wrap keeps its meaning (00b). FLAT: returns at once
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
-  if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); // (build 188) she slows a little down the sights
+  if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); if (SCOPE.k > .01) wish.multiplyScalar(1 - .6 * scopeE()); /* (build 888) a slow walk down the scope */ // (build 188) she slows a little down the sights
   if (hlTick(P, dt)) wish.set(0, 0, 0); /* (build 438) the HARD LANDING's recovery: the stick held for HLAND.dur s (07b) */
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
@@ -551,7 +551,7 @@ function update(dt) {
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
-  gravOut(P); rfTick(dt); /* (build 822) the release reticle, drawn off the final camera (09 RF) */ // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
+  gravOut(P); rfTick(dt); scopeTick(dt); /* (build 888) the SNIPER SCOPE (09f) */ /* (build 822) the release reticle, drawn off the final camera (09 RF) */ // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
   timeTick(dt);
   sun.position.copy(P.pos).add(gravDirV(TIME.sunOff)); sun.target.position.copy(P.pos);
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
@@ -1031,6 +1031,7 @@ renderer.setAnimationLoop(() => {
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (BIKE.on && !PAUSE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
+  try { scopeCam(camera); } catch (e) { if (!SCOPE.err) { SCOPE.err = 1; console.warn('scope', e); } } /* (build 888) the SNIPER SCOPE's eye + lens + tube (09f) */
   if (DBG.camHook) DBG.camHook(camera, player); else if (SHAFT.on) { try { shaftCam(camera, player, dt); } catch (e) { if (!SHAFT.err) { SHAFT.err = 1; console.warn('shaft', e); } } } /* (05k, build 767) ?sb=shaft: top-down inside + the dark */
   if (!PAUSE.on) try { clothTick(RECS[charId], dt); } catch (e) { if (!WRIB.cerr) { WRIB.cerr = 1; console.warn('cloth', e); } } /* (07, build 759) his own cloth chains */
   if (!PAUSE.on) try { ribbonTick(RECS[charId], dt); } catch (e) { if (!WRIB.err) { WRIB.err = 1; console.warn('ribbons', e); } } /* (07, build 739) her waist ribbons */
