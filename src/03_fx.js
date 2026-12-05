@@ -23,7 +23,7 @@ function famDeb(fam) { if (!fam || fam === 'base') return null; if (FAMDEB[fam])
   const m = new THREE.InstancedMesh(fam.startsWith('crate') ? src.geometry : bevTag(CHIPGEO.clone()), src.material, 400); m.count = 0; m.castShadow = true; m.frustumCulled = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3).fill(1), 3); m.userData.n = 0; m.userData.k = fam.startsWith('crate') ? 1 / (CELL * .985) : 1; scene.add(m); return FAMDEB[fam] = m; }
 function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = null) {
-  if (RPH.on && size >= RPH.min && !GF.local) { const r = rphSpawn(x, y, z, vx, vy, vz, color, size, life, spin, fam); if (r) return r; } /* (build 383) PHYSICS: RAPIER -- a real rigid body (02c) */
+  if (RPH.on && size >= RPH.min && !GF.local && !ugDeep(x, y, z)) { const r = rphSpawn(x, y, z, vx, vy, vz, color, size, life, spin, fam); if (r) return r; } /* (build 383) PHYSICS: RAPIER -- a real rigid body (02c) */
   const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
     w: new THREE.Vector3(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin)), size, life, age: 0, color, rest: false, fm: famDeb(fam),
     sc: fam && fam.startsWith('crate') ? null : new THREE.Vector3(rand(.7, 1.15), rand(.55, 1.05), rand(.7, 1.15)) }; /* (build 390) its own shape */
@@ -33,7 +33,7 @@ function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = nul
 const _e = new THREE.Euler(), _dq = new THREE.Quaternion();
 function groundUnder(x, z, y) { // highest solid top at or below y (static boxes + ground)
   if (GF.local) return gravFloor(x, z, y); // (build 226) in her local frame: the top under her along her own down
-  let top = 0;
+  let top = ugFloor(x, z, y); /* (958) the street plane -- or, over a manhole / below the street, the tunnel floor (01b) */
   for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);
   top = Math.max(top, arrGround(x, z, y)); /* the ARRIVAL PIECE (03d) */
   top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */

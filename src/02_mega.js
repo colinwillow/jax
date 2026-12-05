@@ -292,6 +292,7 @@ function genChunk(cx, cz) {
   groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);
   ch.theme = themeName;
   ch.streets = streetGrid(cx, cz);
+  ugChunk(ch); /* (958) THE UNDERGROUND: its tunnel piece + manhole plugs (01b) */
   // (build 163) streets round the chunk: its slots pull in so nothing (barrels, lamps, golems, pieces) sits on a road or a junction
   const stOn = ch.streets || cityAt(cx, cz) || cityAt(cx + 1, cz) || cityAt(cx, cz + 1) || cityAt(cx - 1, cz) || cityAt(cx, cz - 1), S0 = stOn ? 6.5 : 4, SP = stOn ? 6.33 : 8; // (build 160) the neon avenue grid round city chunks
   // a 4x4 grid of 8 m slots; a few stay empty so there is room to run and fight

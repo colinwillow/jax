@@ -265,7 +265,33 @@ All of this is a pure function of chunk coordinates, like `hwRow` / `hwKind` (th
 
 ---
 
-## 14. Questions for him
+## 14. His answers (Dec 5 2026): option A approved
+
+1. **Not pitch black.** The yellow floor strips give a FAINT glow, so you can stumble around without goggles. The goggles show the full picture. (Step 2: the dark quad stops short of full black, and the strips draw over it.)
+2. **The plug sits proud of the road by 0.5 m.** The cell-key change stays in step 8.
+3. **Manholes go at the ROAD EDGE beside the sidewalk**, out of the way of bikes and grinding.
+   - Built that way: the hole spans the 2 m of road next to the kerb, with 0.5 m left for the collar.
+4. **Density:** one run per 4 segments to start (`UG.p` 0.35), tunable on the perf panel (TUNNEL DENSITY).
+5. **No enemies at first;** spiders on the ceilings later.
+
+### Step 1 as built (build 958)
+
+- **New part:** `src/01b_under.js`.
+  - It holds `UG`, the planner (`ugRun` / `ugParts`, pure), `ugChunk`, `ugHole` / `ugAir` / `ugFloor` / `ugDeep` and `ugTick` (prunes unloaded pieces, feeds the hole uniform, shows tunnel meshes only when they can be seen).
+  - It also holds the `?sb=tunnel` start: she is placed 4 m beside the manhole nearest the spawn, found from the plan.
+- **Call sites:**
+  - genChunk → `ugChunk`
+  - `groundUnder`: base `ugFloor`
+  - Rapier skip: `ugDeep`
+  - `solidAt`, the bullet tests and `engLos`: `ugAir`
+  - Her floor and snap: `ugFloor`
+  - The ground and road shaders: `uUGH` discard
+- **Not yet (on purpose):**
+  - The warp sheets and ground scatter still draw over holes (step 3).
+  - Bots walk over open holes at y 0.
+  - The tunnel is grey and lit by the sun (step 2 brings the dark and the camera).
+
+## 15. Questions for him (answered above)
 
 1. **Dark down there:** pitch black without the goggles (the shaft's rule, and what "only see it with x-ray" suggests), or a faint glow from the yellow floor strips so you can stumble around without them?
 2. **The plug:** proud of the road by half a metre (very visible, a little bump), or flush with the road (needs the cell-key change from step 8 moved up to step 1)?

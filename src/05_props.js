@@ -269,7 +269,7 @@ function fireRocket(from, dir, launch = 1, extra = false) { if (!extra) lootShot
 function solidAt(p) {
   if (GF.local) { GF.local = false; const r = solidAt(gfW(p, new THREE.Vector3())); GF.local = true; return r || p.y <= 0; } // (build 238) a point in a gravity frame: asked in the world
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return true;
-  if (p.y <= 0) return true;
+  if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; /* (958) the street plane is solid -- but not inside a tunnel / a manhole column (01b) */
   if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; } /* the cube planet's BODY stops rockets / grenades */
   if (cellAt(p.x, p.y, p.z)) return true;
   if (craneAt(p)) return true; // (build 202) the crane's parts stop rockets / grenades (05c)

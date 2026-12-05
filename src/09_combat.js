@@ -1048,7 +1048,7 @@ const ASSIST = { below: .9 /* (build 742) was .3: standing on a pile above a gen
 function wSolid(p) { const l = GF.local; GF.local = false; try {
   if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
   else if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
-  if ((GF.kind === 'flat' || (GF.orb && GF.orb.own === 'world')) && p.y <= 0) return true; if (cellAt(p.x, p.y, p.z)) return true;
+  if ((GF.kind === 'flat' || (GF.orb && GF.orb.own === 'world')) && p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (cellAt(p.x, p.y, p.z)) return true;
   for (const b of STATIC) if (!(GF.orb && b.czI !== undefined) && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
 const _ls = new THREE.Vector3();
 function losClear(a, b) { const d = a.distanceTo(b) - ASSIST.near; for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
@@ -1947,7 +1947,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); enemyHitFx(G, dmg, dir, p, !G.alive); return G.robot || G.mech ? 'robot' : 'golem'; } // (build 180) a mech rings as metal
   { const R = propAt(p); if (R) { hurtProp(R, dmg, dir, p.clone()); return R.kind === 'set' ? 'stone' : 'block_wood'; } }
   { const vh = voxShot(p, dir); if (vh) return vh; } /* (build 250) the voxel sandbox (02b) */
-  if (p.y <= 0) return 'ground';
+  if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return 'ground';
   if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'stone'; } /* the cube's body takes the shot (an impact you see); (build 334) it is painted STONE: it sounds like it */
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
