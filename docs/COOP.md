@@ -283,6 +283,32 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   Tested headless with two browsers on a local relay that speaks the same protocol. The guest teleported 260 m away and ran its own 13-23 enemies
   without freezing. When the host walked over, it owned 47, the guest mirrored 30 of them, and the guest kept only the 7 out past both rings.
   Not tested: hits across phones, and real phones.
+- **Step 4** (shared sector progress): HIVE.mem is the ROOM's. Every change is sent to everyone: `hd` a hub or core (from any phone now), `ct` the
+  crystal (`crystalTake`), `sa` the beacon armed (`secArmed`). It lands through the real code under `netAuth` when the sector is loaded: the hub
+  shatters, the core blows, and the beacon's pulse, beam, dome and radio play on every phone. When the sector isn't loaded, it goes into HIVE.mem,
+  and the sector comes back that way when its chunk loads. A crystal taken on another phone just disappears here, with the toast "POWER CRYSTAL --
+  <NAME> TOOK IT" (the power burst was theirs). The SYNC on join is now sent by EVERY phone (`sy.mem`, a union of everyone's memory). Only the host's
+  crates count. The supply drop stays per phone, which fits per-player loot (Colin's answer 2). Not built yet: arming faster with two players in the
+  ring, and the rings spinning back for everyone. HIVE.mem only lives for the session (there's no story save yet), so answer 4 holds on its own.
+  Tested headless with 2 browsers, using the debug helpers (JAX.sec wkill / wcore / wtake / warm) on the host. On the guest, the segments lit, the
+  core opened, the crystal was taken and the beacon was armed + remembered. The late-joiner memory merge is NOT tested yet.
+- **Step 5** (loot): PER PLAYER, as Colin picked. A check showed it already holds everywhere: crates (`smashProp`), barrels (the blast chain), hub
+  bursts (`hubDie` under netAuth) and supply drops all roll on each phone through their own code, and enemies drop power, not loot. Rare guns from
+  those rolls are per player too. GUN BEACONS are world objects, so first touch wins: the taker sends `gt` (the beacon's stable id, step 2) and the
+  gun leaves every other pedestal at once. Each phone's respawn timer starts then, and the re-roll is each phone's own. The CO-OP LOOT switch
+  (shared, first touch) wasn't built because Colin picked per player.
+- **Step 6** (teammate HUD): most of it was already there (11b: a sky BEAM over each teammate, an off-screen EDGE ARROW with the distance, minimap
+  dots). The arrows now sit INSIDE the SAFE AREA. The insets are read from an `env(safe-area-inset-*)` probe on every resize or turn, so a notch or
+  home bar in either landscape direction never covers one, and the arrow ring is centred on the safe area. A DOWNED teammate (`cd`, step 7) keeps
+  their arrow, beam and minimap dot in flashing RED instead of disappearing. tools/hudcheck.cjs was not run: the arrows only show online.
+- **Step 7** (downed + revive): in co-op with a teammate in the room, 0 HP = DOWNED. She lies where she fell (the knock-down's landing, held) for
+  CO-OP BLEED-OUT s (20). A teammate within 2.4 m for CO-OP REVIVE TIME s (2.5) gets her up with 40% HP, where she lies. Stepping off pauses the revive,
+  it doesn't reset it. Her phone does the counting from the teammates' pose positions, so no new message is needed. The pose carries `cd` (downed)
+  and `rv` (revive %). Pills (fixed, top centre under the safe-zone slot): hers says "DOWN 14 s -- A TEAMMATE CAN REVIVE YOU" or "BEING REVIVED 60%".
+  The reviver's says "REVIVING <NAME> 60%". If she bleeds out, she comes back at the team's nearest ARMED BEACON, else beside the nearest teammate,
+  else her own safe spot. Solo, versus or switched off: the story KO as before. Perf ONLINE: CO-OP REVIVE ON / OFF, CO-OP BLEED-OUT, CO-OP REVIVE TIME.
+  Not built: crawling and firing the pistol while downed, and getting hit pausing a revive. NOT tested at runtime: the game's functions can't be
+  reached from a test page, so this is checked by review only. It needs two phones.
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 

@@ -143,7 +143,7 @@ function gbUnload(ch) { const L = GB.byChunk.get(ch); if (!L) return; GB.byChunk
 let gbClock = 0;
 function gbTick(dt) { GB.beamM.uniforms.uT.value = clock; const P = player.pos, I = GB.mesh; let n = 0; gbClock -= dt; const upd = gbClock <= 0; if (upd) gbClock = .25;
   for (const B of GB.list) { const far = Math.hypot(B.p.x - P.x, B.p.z - P.z) > GB.sleep;
-    if (B.D && !drops.includes(B.D)) { B.D = null; B.t = GB.respawn; if (GB.plinth === 'holo' && !far) gbShatter(B); } /* taken: the timer runs (holo: it shatters into her) */
+    if (B.D && !drops.includes(B.D)) { B.D = null; B.t = GB.respawn; netGbTaken(B); /* ONLINE CO-OP: first touch wins -- gone on every phone (11_net) */ if (GB.plinth === 'holo' && !far) gbShatter(B); } /* taken: the timer runs (holo: it shatters into her) */
     const solid = GB.plinth === 'solid'; if (solid && !B.col) { B.col = { min: new THREE.Vector3(B.p.x - .38, B.p.y, B.p.z - .38), max: new THREE.Vector3(B.p.x + .38, B.p.y + .9, B.p.z + .38), m: null }; STATIC.push(B.col); }
     else if (!solid && B.col) { const j = STATIC.indexOf(B.col); if (j >= 0) STATIC.splice(j, 1); B.col = null; }
     if (B.D && !B.D.pull && drops.includes(B.D)) { const D = B.D; D.hold = true; if (GB.plinth === 'holo') { D.rest = true; D.floor = B.p.y + GB.hip; D.v.set(0, 0, 0); D.m.position.x = B.p.x; D.m.position.z = B.p.z; } else D.hold = false; }

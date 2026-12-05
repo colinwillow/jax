@@ -131,7 +131,7 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, RC = !!MAP.
   if (MAP.en) for (const G of golems) { if (!G.alive || !G.pos) continue; if (Math.abs(G.pos.x - P.x) > MAP.R * 1.2 || Math.abs(G.pos.z - P.z) > MAP.R * 1.2) continue; dot(G.pos.x, G.pos.z, MAP.col.en, 1.8, 0); }
   mapMarks(g, sx, sy, Cx, Cy, Rp, 1); try { gbMapMarks(g, sx, sy, Cx, Cy, Rp, 1); } catch (e) {} /* GUN BEACONS (05k) */
   try { for (const B of BOT.list) { if (B.down || !B.pos || (B.root && !B.root.visible)) continue; dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 3, 1); } } catch (er) {}
-  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model || !Q.model.visible || Q.down || Q.dn) continue; const M = Q.model.position; dot(M.x, M.z, mapPeerCol(id), 3.4, 1); }
+  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id], dn = beaconDown(Q); if (!Q.model || ((!Q.model.visible || Q.down || Q.dn) && !dn)) continue; const M = Q.model.position; dot(M.x, M.z, dn ? '#ff3a4a' : mapPeerCol(id), 3.4, 1); }
   // you: an arrow along your body's facing
   { const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), ux = a * fx + cc * fz, uy = b * fx + dd * fz, L = Math.hypot(ux, uy) || 1, X = ux / L, Y = uy / L;
     g.beginPath(); g.moveTo(Cx + X * 6, Cy + Y * 6); g.lineTo(Cx - X * 4 - Y * 4, Cy - Y * 4 + X * 4); g.lineTo(Cx - X * 2, Cy - Y * 2); g.lineTo(Cx - X * 4 + Y * 4, Cy - Y * 4 - X * 4); g.closePath();
@@ -157,19 +157,25 @@ function beaconMake(col) { if (!BEACON.geo) { BEACON.geo = new THREE.CylinderGeo
   el.innerHTML = '<div style="width:0;height:0;margin:0 auto 2px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid currentColor;filter:drop-shadow(0 0 2px rgba(0,0,0,.9))"></div><span></span>';
   document.body.appendChild(el); return { m, el, ar: el.firstChild, tx: el.lastChild, col }; }
 function beaconDrop(id) { const B = BEACON.L.get(id); if (!B) return; scene.remove(B.m); B.m.material.dispose(); B.el.remove(); BEACON.L.delete(id); }
+// (CO-OP step 6, docs/COOP.md 4.2) the edge arrows sit INSIDE the SAFE AREA (a notch or the home bar, either landscape way, never covers one): the insets are
+// read from a hidden probe (env(safe-area-inset-*)) on a resize / turn. A DOWNED teammate (co-op: `cd` in their pose, step 7) keeps their arrow and dot, flashing red.
+function beaconSafe() { let P = BEACON.probe; if (!P) { P = BEACON.probe = document.createElement('div'); P.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(P); }
+  const k = innerWidth + 'x' + innerHeight; if (BEACON.safeK !== k) { BEACON.safeK = k; const c = getComputedStyle(P); BEACON.safe = [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(v => parseFloat(v) || 0); } return BEACON.safe; }
+function beaconDown(Q) { return !NET.vs && !!Q.cd; } /* (step 7) `cd` = their co-op DOWNED flag (the pose stream) */
 function beaconWho(id) { if (String(id).includes(':b')) return false; return NET.vs ? netMate(id) : true; }
 function beaconStep() { const live = new Set();
-  if (BEACON.on && NET.on && model && !selecting) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model || Q.down || Q.dn || !beaconWho(id)) continue;
-    const col = netTeamCol(id); let B = BEACON.L.get(id); if (B && B.col !== col) { beaconDrop(id); B = null; } if (!B) { B = beaconMake(col); BEACON.L.set(id, B); }
+  if (BEACON.on && NET.on && model && !selecting) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model || ((Q.down || Q.dn) && !beaconDown(Q)) || !beaconWho(id)) continue;
+    const dn = beaconDown(Q), col = dn ? '#ff3a4a' : netTeamCol(id); let B = BEACON.L.get(id); if (B && B.col !== col) { beaconDrop(id); B = null; } if (!B) { B = beaconMake(col); BEACON.L.set(id, B); }
     live.add(id); const M = Q.model.position, d = Math.hypot(M.x - player.pos.x, M.y - player.pos.y, M.z - player.pos.z);
-    B.m.position.set(M.x, M.y + 1.9, M.z); B.m.visible = Q.model.visible; B.m.material.uniforms.a.value = clamp((d - BEACON.near) / (BEACON.far - BEACON.near), 0, 1) * .85;
+    B.m.position.set(M.x, M.y + 1.9, M.z); B.m.visible = Q.model.visible || dn; B.m.material.uniforms.a.value = clamp((d - BEACON.near) / (BEACON.far - BEACON.near), 0, 1) * .85;
     // the edge arrow: only when off-screen
     const v = BEACON.v.set(M.x, M.y + 1.1, M.z).project(camera), behind = v.z > 1, W = innerWidth, H = innerHeight;
     if (!behind && Math.abs(v.x) < .96 && Math.abs(v.y) < .92) { B.el.style.display = 'none'; continue; }
     let x = v.x, y = v.y; if (behind) { x = -x; y = -y; } const L = Math.hypot(x, y) || 1; x /= L; y /= L;
-    const ex = W / 2 - BEACON.edge, ey = H / 2 - BEACON.edge - 10, k = Math.min(Math.abs(x) > 1e-4 ? ex / Math.abs(x) : 1e9, Math.abs(y) > 1e-4 ? ey / Math.abs(y) : 1e9);
-    const px = W / 2 + x * k, py = H / 2 - y * k, ang = Math.atan2(x, y);
-    B.el.style.display = 'block'; B.el.style.color = col; B.el.style.transform = 'translate(' + Math.round(px - 14) + 'px,' + Math.round(py - 12) + 'px)'; B.el.style.width = '28px';
+    const [sT, sR, sB, sL] = beaconSafe(), cx = (sL + W - sR) / 2, cy = (sT + H - sB) / 2;     /* the safe area's own centre + half sizes */
+    const ex = (W - sL - sR) / 2 - BEACON.edge, ey = (H - sT - sB) / 2 - BEACON.edge - 10, k = Math.min(Math.abs(x) > 1e-4 ? ex / Math.abs(x) : 1e9, Math.abs(y) > 1e-4 ? ey / Math.abs(y) : 1e9);
+    const px = cx + x * k, py = cy - y * k, ang = Math.atan2(x, y);
+    B.el.style.display = 'block'; B.el.style.color = col; B.el.style.opacity = dn ? (performance.now() % 600 < 300 ? 1 : .35) : 1; B.el.style.transform = 'translate(' + Math.round(px - 14) + 'px,' + Math.round(py - 12) + 'px)'; B.el.style.width = '28px';
     B.ar.style.transform = 'rotate(' + ang.toFixed(3) + 'rad)'; B.tx.textContent = Math.round(d) + 'm'; }
   for (const id of [...BEACON.L.keys()]) if (!live.has(id)) beaconDrop(id); }
 
@@ -227,7 +233,7 @@ function bigDraw() { const cv = BIG.cv, g = BIG.g, r = cv.getBoundingClientRect(
   const dot = (x, z, col, rr) => { g.beginPath(); g.arc(sx(x, z), sy(x, z), rr, 0, 6.2832); g.fillStyle = col; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.75)'; g.stroke(); };
   if (MAP.en) for (const G of golems) if (G.alive && G.pos) dot(G.pos.x, G.pos.z, MAP.col.en, 2.4);
   try { for (const B of BOT.list) if (!B.down && B.pos && !(B.root && !B.root.visible)) dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 4.5); } catch (er) {}
-  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model || !Q.model.visible || Q.down || Q.dn) continue; const M = Q.model.position; dot(M.x, M.z, mapPeerCol(id), 5); }
+  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id], dn = beaconDown(Q); if (!Q.model || ((!Q.model.visible || Q.down || Q.dn) && !dn)) continue; const M = Q.model.position; dot(M.x, M.z, dn ? '#ff3a4a' : mapPeerCol(id), 5); }
   { const P = player.pos, X0 = sx(P.x, P.z), Y0 = sy(P.x, P.z), fx = -Math.sin(player.yaw), fy = -Math.cos(player.yaw); /* her facing on the north-up map */
     g.beginPath(); g.moveTo(X0 + fx * 10, Y0 + fy * 10); g.lineTo(X0 - fx * 6 - fy * 6, Y0 - fy * 6 + fx * 6); g.lineTo(X0 - fx * 3, Y0 - fy * 3); g.lineTo(X0 - fx * 6 + fy * 6, Y0 - fy * 6 - fx * 6); g.closePath();
     g.fillStyle = NET.on && NET.match && NET.match.teams ? netTeamCol(NET.myId) : MAP.col.me; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.stroke(); }

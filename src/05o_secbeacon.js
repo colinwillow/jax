@@ -106,7 +106,7 @@ function secPress() { const A = SECA.cur; if (!A) return; if (!A.on) { secArmSta
   else { tsfx('ratchet', 4, .14); A.spd[k] *= 1.12; A.shake = .25; haptic(8); } }
 function secArmStart(B) { const R = secArmRings(B); SECA.cur = { B, on: true, rings: R, a: [rand(90, 270), rand(90, 270), rand(90, 270)], spd: SECA.spd.map(v => v * 60), locked: 0, hold: 0, shake: 0 }; for (const m of R) m.material = SECM.dark; tsfx('cock'); }
 function secArmAbort(A) { if (!A || !A.on || A.locked >= 3) return; tsfx('ratchet', 10, .5); for (const m of A.rings) { m.material = SECM.dark; m.rotation.set(0, 0, 0); } SECA.cur = { B: A.B, on: false }; }
-function secArmed(B) { B.armed = true; SECA.cur = null; tsfx('seal'); setTimeout(() => tsfx('cock'), 140); shake = Math.max(shake, .15); hiveToast('BEACON ARMED', ''); for (const m of B.segs) m.material = SECM.lit; if (typeof secPulse === 'function') secPulse(B); }
+function secArmed(B) { B.armed = true; if (!SECA.cur || SECA.cur.B === B) SECA.cur = null; netArmOut(B); /* ONLINE CO-OP: armed on every phone (11_net) */ tsfx('seal'); setTimeout(() => tsfx('cock'), 140); shake = Math.max(shake, .15); hiveToast('BEACON ARMED', ''); for (const m of B.segs) m.material = SECM.lit; if (typeof secPulse === 'function') secPulse(B); }
 function secArmTick(dt) { const P = player; let near = null; for (const B of SEC.list) { if (!B.ready || B.armed) continue; const r = SECA.near[B.host.kind] || 4; if (Math.hypot(P.pos.x - B.c.x, P.pos.z - B.c.z) < r) { near = B; break; } }
   let A = SECA.cur; const el = secHud();
   if (A && A.on) { const d = Math.hypot(P.pos.x - A.B.c.x, P.pos.z - A.B.c.z); if (P.kd || P.down || d > SECA.leave) { secArmAbort(A); A = SECA.cur; } }
