@@ -111,7 +111,7 @@ function update(dt) {
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
     if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { if (P.slideT > 0) { P.slideT = 0; P.slideJump = true; } /* (his: "press JUMP before the slide's over ... she's STUCK in a STANDING pose in the air"): the slide ENDS here, its speed carried into the jump */ P.jumpBuf = 0; P.vel.y = JUMPV * AIRHANG.jc; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); sfxVoiceJump(); /* (build 648) now and then the hero's light effort (06) */ } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k * AIRHANG.jc; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; sfxVoiceJump(); /* (build 648) */ CAMAUTO.jumped = true; P.bootKick = .28; P.hlN = 0; P.bjSpent = false; P.bht = 0; P.bjT = 0; P.hoverB = HOVER.budget; /* (build 630) the double jump hands the jet feet a fresh puff */ if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k * AIRHANG.jc; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; if (input.jumpHold) sfxSet('whoosh', .32, 1.5, 1.7); else sfxVoiceJump(); /* (build 648) */ /* (869) a HOLD that became the jet start is not a jump: the boots' ignition, not the jump voice */ CAMAUTO.jumped = true; P.bootKick = .28; P.hlN = 0; P.bjSpent = false; P.bht = 0; P.bjT = 0; P.hoverB = HOVER.budget; /* (build 630) the double jump hands the jet feet a fresh puff */ if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -175,7 +175,7 @@ function update(dt) {
   input.swingQ -= dt; if (input.swingQ <= 0) input.swing = false;
   P.swingT += dt;
   if (!P.swingHit && P.swingT >= (P.swingN % 2 ? SWING.hitSweep : SWING.hitChop)) { P.swingHit = true; pickHit(P.swingN % 2 === 1); }
-  input.jump = false; input.rollQ -= dt; if (input.rollQ <= 0) input.roll = false; // a flick during a dash waits a moment instead of vanishing
+  input.jump = false; input.jumpHold = false; input.rollQ -= dt; if (input.rollQ <= 0) input.roll = false; // a flick during a dash waits a moment instead of vanishing
 
   // horizontal velocity
   const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN * (1 + (BOOST.sprint - 1) * sprintK(P, wish, dt))); /* (build 552) the SPRINT after a boot dash (07b) */
@@ -225,10 +225,11 @@ function update(dt) {
      on top, finished forward (09 flipFinish, which now always completes at least one whole turn), then the HOVER LIFT (07b hoverLift) */
   const holdRaw = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); bootRepress(P, holdRaw); /* (build 626) a new hold after the boots died out (07b) */
   const holdJ = holdRaw && !P.bjSpent /* (build 607) SUBTLE boots die out (07b bootTick) */; /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
+  const vyIn = P.vel.y; /* (869) JET CATCH: her vy after gravity, before the boots / hover / jetpack touch it */
   { const want = !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || airNadeHang() /* (build 715) the held AIR BOMB: the shooting hang on her jet feet (09) */ || (input.aiming && !TPS.on) || (!!P.mel && !P.mel.dive && !(P.mel.vyAim < 0)) || holdJ) /* (ONE MELEE AIM) a strike DIVING onto a target below is not held up */ /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
-    if (want && !P.hoverOn && P.vel.y < -1) { P.vel.y = Math.max(P.vel.y, -.5); P.bootKick = .25; if (holdJ) sfxSet('whoosh', .3, 1.6, 1.85); } /* (build 583) + the catch's jet kick */ // the boots CATCH her: the fall stops, then the slow sink
+    if (want && !P.hoverOn && P.vel.y < -1) { jcStart(P); P.bootKick = .25; if (holdJ) sfxSet('whoosh', .3, 1.6, 1.85); } /* (869) no snap to -.5 any more: JET CATCH brakes the fall (below) */ /* (build 583) + the catch's jet kick */ // the boots CATCH her: the fall stops, then the slow sink
     if (holdJ && want && P.aflip) flipFinish(); /* (build 411) a held-jump hover ends any flip -- (build 436) FINISHED forward, never unwound (09 flipFinish) */
     P.hoverOn = want;
     /* (build 614) the shooting hang's cap (not the held jump's boots, 07b bootTick): eased in at HOVER.grip, never a hard vel = -fall */
@@ -250,6 +251,8 @@ function update(dt) {
     P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
     JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
   }
+  if ((jetOn || jetHov) && !P.jcWas && P.vel.y < -1) jcStart(P); P.jcWas = jetOn || jetHov; /* (869) the jetpack lighting / its hover while falling: the same eased catch */
+  jcTick(P, vyIn, holdJ || jetOn || jetHov || !!P.hoverOn, dt);
   JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
   // move, one axis at a time
   const wasGrounded = P.grounded; const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
@@ -1646,3 +1649,17 @@ setTimeout(() => { if (window.JAX) { window.JAX.padDbg = crumbPad; window.JAX.LO
       for (let i = 0; i < 20; i++) { const s = sets[Math.floor(Math.random() * sets.length)]; if (SNDS[s]) sfxSet(s, rand(.2, .9), rand(.4, 1.6), rand(.4, 1.6)); }
       try { sfxBoom(rand(.5, 1.5), rand(0, 30)); sfxDebris(null); robotSfx('hurt', null, { force: true }); } catch (er) {} }, 100); });
   perfRow('AUDIO', b); }
+
+// JET CATCH (build 868, his: "when you're falling and start the jetpack, it just STOPS your downward trajectory instantly instead of an eased slowdown"). The held
+// jump's hover snapped her fall to -.5 m/s in ONE frame (10's hover catch), the jet feet's thrust drew vy to +1.2 at rate 7 (1.7 m/s the first frame from a
+// 10 m fall) and the jetpack's shoot-hover at rate 8. Now every catch while falling is a BRAKE: the upward change in vy per frame is capped at A x a ramp,
+// A = |v0| / Tb x JCATCH.k with Tb = .3 + .3 x min(1, |v0| / 20) s (a faster fall = a longer brake), the ramp easing in over .08 s (a slight dip first),
+// plus a small body dip as it catches (the landing dip's spring). Over once she is near level (vy > -.6), lands, or lets go. Perf PLAYER & MOVES: JET CATCH.
+const JCATCH = { k: 1, ramp: .08 };
+try { const k = parseFloat(localStorage.getItem('jax.jcatch')); if (k >= .3 && k <= 4) JCATCH.k = k; } catch (e) {}
+function jcStart(P) { if (P.jcT >= 0) return; P.jcT = 0; P.jcV0 = P.vel.y; P.dip = Math.max(P.dip || 0, Math.min(.16, .04 + .006 * -P.vel.y)); }
+function jcTick(P, vyIn, holding, dt) { if (!(P.jcT >= 0)) return;
+  if (P.grounded || !holding || P.vel.y > -.6 || P.jcT > 1.5) { P.jcT = -1; return; }
+  const v0 = Math.abs(P.jcV0 || 0), Tb = .3 + .3 * Math.min(1, v0 / 20), A = v0 / Tb * JCATCH.k, t = P.jcT / JCATCH.ramp, ramp = t >= 1 ? 1 : t * t * (3 - 2 * t);
+  const maxUp = A * Math.max(.15, ramp) * dt; if (P.vel.y > vyIn + maxUp) P.vel.y = vyIn + maxUp; P.jcT += dt; }
+setTimeout(() => { if (typeof perfStep === 'function') perfStep('JET CATCH (brake strength)', () => JCATCH.k, x => { JCATCH.k = x; try { localStorage.setItem('jax.jcatch', x); } catch (e) {} }, .1, .3, 4, x => 'x' + x.toFixed(1)); }, 0);
