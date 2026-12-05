@@ -683,11 +683,11 @@ document.getElementById('reset').addEventListener('click', () => buildLevel());
 //   at the TOP of it: RIGHT flick up (F / right mouse, pad X) or a jump tap (stick not pulled away) = the LIP POP flip onto the top; the next strike = the slam
 //   MOUSE / KEYS: move WASD, look mouse, fire LMB, aim RMB, jump Space, dodge Shift / Q, slide C, slam V (air), melee F, down shot X (air),
 //                 weapons 1-5 / wheel / E, grenade = its slot + LMB (thrown at the crosshair, further the higher you look)
-//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the air attack; L stick DOWN + X = the slam), next weapon Y / RB,
-//                 previous LB, slide R3 (running), down shot LT+RT in the air... d-pad left / right = weapons too
+//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the air attack; L stick DOWN + X = the slam), Y: tap = next weapon, hold by a world gun = equip it (build 864),
+//                 LB = sprint, RB = quick grenade, slide R3 (running), down shot LT+RT in the air... d-pad left / right = weapons too
 const TPS = { on: false, pad: false, lock: false, pitch: .18, sensX: .0026, sensY: .0022, padX: 2.6, padY: 1.8, dist: 4.6, side: .62, hgt: 1.55, aimD: 30 };
 const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.appendChild(xhair);
-const GP = { prev: [], idx: -1 };
+const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
 document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
 addEventListener('mousemove', e => { if (!TPS.lock) return; camYaw -= e.movementX * TPS.sensX; TPS.pitch = clamp(TPS.pitch + e.movementY * TPS.sensY, -.55, 1.15); });
@@ -699,14 +699,32 @@ cv.addEventListener('touchstart', () => { TPS.pad = false; }, { passive: true })
    held thumb was let go mid-hold -- the held jump died, and a cancel inside 220 ms even read as a tap. The canvas and the sticks now swallow the raw touch
    events (non-passive preventDefault): no loupe, no callout, no double-tap zoom, no stolen holds; the pointer events the game reads are untouched */
 for (const el of [cv, ...['pads', 'bombbtn', 'wswap', 'cam'].map(i => document.getElementById(i))]) if (el) for (const ev of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+/* (build 864, his on 861: "Xbox controller disconnected" over and over, and twice the controls died, once right after picking up a gun) THE PAD, ROBUST:
+   navigator.getGamepads() is read fresh every frame (never a stored pad), the pad is followed by its ID (a reconnect can come back at a new index), and a
+   drop / a new pad / the menu taking the pad CLEARS every pad-held state (gpReset): the equip hold, the sprint, the jet hold, RB's grenade wind-up, the
+   air bomb's hold, the Y tap timer. Nothing the pad latched can stay latched once the pad is gone. On a reconnect the buttons already down are taken as
+   the baseline (never a fresh press). One toast per drop (not one per OS blip). GP.lastT / GP.n / gpModes() feed the crash breadcrumb (10 CRUMB). */
+function gpReset(why) { GP.prev = []; GP.yT = 0; GP.ryUp = false; padA.held = false; LOAD.padHold = false; input.sprintPad = false;
+  if (GP.qn && QN.held && !QN.key) QN.held = false; GP.qn = false; /* a wind-up the pad began: dropped, not thrown */ if (AIRNADE.btn === 'pad') { try { airNadeUp(); } catch (e) { AIRNADE.btn = null; } }
+  if (why) GP.why = why; }
+function gpModes() { const P = player, m = []; if (LOAD.padHold) m.push('equipHold'); if (input.sprintPad) m.push('sprint'); if (QN.held) m.push('nadeWind'); if (AIRNADE.on || AIRNADE.btn) m.push('airBomb');
+  if (RF.hold) m.push('rfHold'); if (RF.dsHold) m.push('rfDown'); if (padA.held) m.push('jetHold'); if (typeof menuOpen === 'function' && menuOpen()) m.push('menu'); if (selecting) m.push('title');
+  if (P.kd) m.push('knocked'); if (P.readyT > 0) m.push('ready'); if (P.swapT < SWAP.half * 2) m.push('swap'); if (GCAT.live) m.push('catch'); if (HOL.on) m.push('holster'); if (BIKE.on) m.push('bike'); return m; }
+function gpToast(t) { try { lootToast(t, 0x9fe8ff); } catch (e) {} }
+addEventListener('gamepaddisconnected', e => { if (GP.id && e.gamepad && e.gamepad.id === GP.id) { GP.lost = true; } });
+addEventListener('gamepadconnected', () => { GP.lost = false; });
 function readPad() {
-  const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads0) if (p && p.connected) { g = p; break; }
-  if (!g) return null;
+  const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null, first = null;
+  for (const p of pads0) if (p && p.connected) { if (!first) first = p; if (GP.id && p.id === GP.id) { g = p; break; } } if (!g) g = first;
+  if (!g) { if (GP.id) { gpReset('lost'); GP.gone = GP.gone || performance.now(); if (!GP.toasted && performance.now() - GP.gone > 600) { GP.toasted = true; gpToast('CONTROLLER DISCONNECTED'); } } GP.conn = false; return null; }
+  if (g.id !== GP.id || g.index !== GP.idx || !GP.conn) { const back = !!GP.id; gpReset(g.id !== GP.id ? 'new pad' : 'reconnect'); GP.id = g.id; GP.idx = g.index; GP.conn = true; GP.n = (GP.n || 0) + (back ? 1 : 0);
+    GP.prev = g.buttons.map(b => !!(b && (b.pressed || b.value > .5))); /* held at the reconnect = the baseline, never a fresh press */
+    if (back && GP.toasted) gpToast('CONTROLLER CONNECTED'); GP.toasted = false; GP.gone = 0; }
   const ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; };
   const bt = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), btv = i => g.buttons[i] ? g.buttons[i].value : 0;
   const was = GP.prev, now = []; for (let i = 0; i < g.buttons.length; i++) now[i] = bt(i); GP.prev = now; const hit = i => now[i] && !was[i];
   if (weapon() === 'dual' && !TPS.pad) DUAL.side = 'A';
-  const any = now.some(Boolean) || g.axes.some(v => Math.abs(v) > .3); if (any && !TPS.pad) { TPS.pad = true; }
+  const any = now.some(Boolean) || g.axes.some(v => Math.abs(v) > .3); if (any) GP.lastT = performance.now(); if (any && !TPS.pad) { TPS.pad = true; }
   return { lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), lt: btv(6), rt: btv(7), hit, held: i => now[i] };
 }
 
@@ -750,6 +768,7 @@ function readInput() {
   ADS.on = false;
   if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; ADS.on = mouse.aim && !HOL.on; }
   const g = readPad();
+  if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn)) gpReset('pad off'); /* (build 864) the pad block not running = nothing it latched stays held */
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
@@ -772,10 +791,10 @@ function readInput() {
     // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (LB still equips too.)
     if (g.hit(3)) { GP.yT = performance.now(); GP.yN = 0; GP.yNear = !!LOAD.near; } if (GP.yT && g.held(3)) GP.yN++; if (GP.yT && !g.held(3)) { if (!GP.yNear && !LOAD.near && (performance.now() - GP.yT < 350 || GP.yN <= 2)) { HOL.on = false; swapTo(wpn + 1); } GP.yT = 0; }
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    input.sprintPad = g.held(4) && !LOAD.near; /* (build 565) LB held while moving = the SPRINT (07b) -- LB is the equip hold only with a gun in reach */
-    LOAD.padHold = g.held(4) || g.held(3); /* (build 401) LB HELD = the equip hold on the world gun in reach (05g) */
+    input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 864) LB is ONLY the sprint now */
+    LOAD.padHold = g.held(3); /* (build 864, his: "Y should be the way you swap weapons rather than LB"): Y HELD by a world gun = the equip hold (05g), a Y TAP = the next gun; LB no longer equips */
     if (g.hit(5) && airNadeOK()) airNadeDown('pad'); else if (AIRNADE.btn === 'pad' && !g.held(5)) airNadeUp(); /* (build 677) in the air: tap = drop, hold = drop aim */
-    else if (g.hit(5)) QN.held = true; else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
+    else if (g.hit(5)) { QN.held = true; GP.qn = true; } else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; GP.qn = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
   }
