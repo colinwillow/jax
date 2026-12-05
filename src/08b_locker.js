@@ -16,6 +16,7 @@ const LKDESC = { slide: 'the slide tackle\'s plasma', melee: 'the swing trail + 
 #locker { position: fixed; inset: 0; display: none; z-index: 40; pointer-events: none; font-family: system-ui, sans-serif; color: #fff; }
 body.locker #locker { display: block; }
 body.locker #select > *, body.locker #mm { display: none !important; }
+body.locker #build { top: calc(max(10px, env(safe-area-inset-top)) + 76px); } /* (1001) the BUILD badge never sits under the header's BACK: it steps under the header + account line */
 #locker .lkdrag { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
 #locker .lkhd { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 14px 8px; pointer-events: auto; }
 #locker .lktt { flex: 1; font: 900 italic 22px/1 system-ui, sans-serif; letter-spacing: .2em; text-shadow: 0 0 10px rgba(54,244,255,.9), 2px 2px 0 #ff3ad2; }
