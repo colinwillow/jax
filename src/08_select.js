@@ -857,7 +857,7 @@ function tlogoTick() { const el = TLOGO.el || (TLOGO.el = document.getElementByI
 // nearest detent on a slightly underdamped spring (a fortune wheel's last settle). Arrows / LB RB / the d-pad step one detent. A TINK (his ui_tick, sfx 'ui') at
 // every detent crossed (pitch up with speed, at most one per TW.tinkGap s, quieter when it purrs), a firmer one on the landing. While it turns she is hidden (the
 // front pod shows its holo card); on the landing the landed hero comes in (selShow). Perf LOOK: TITLE WHEEL ON / OFF (jax.twheel) -- OFF = the old arrows
-const TW = { on: (() => { try { return localStorage.getItem('jax.twheel') !== '0'; } catch (e) { return true; } })(), R: 4, theta: 0, omega: 0, st: 'idle', target: 0, det: 0, pods: null, root: null, drag: null,
+const TW = { on: (() => { try { return localStorage.getItem('jax.twheel') !== '0'; } catch (e) { return true; } })(), mode: (() => { try { return localStorage.getItem('jax.tmachine') === 'PODS' ? 'PODS' : 'PRINTER'; } catch (e) { return 'PRINTER'; } })(), ins: null, R: 4, theta: 0, omega: 0, st: 'idle', target: 0, det: 0, pods: null, root: null, drag: null,
   rv: { on: (() => { try { return localStorage.getItem('jax.treveal') !== '0'; } catch (e) { return true; } })(), t: -1, flash: .12, scan: .73, end: .15, pend: false, fx: null }, clip: new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e5),
   pxPerStep: 110, fr: 2.4, snapW: 2.6, k: 70, damp: .62, wMax: 20, tinkGap: .045, tinkT: 0, landing: false,
   col: { cyanb: '#36f4ff', cyan: '#36f4ff', cyber: '#ff3ad2', cyberx: '#c070ff', cyber4: '#ffb020', robot: '#ff8030', roach: '#ff4a8a', peaches: '#ff8fc0', robe: '#7fffd0' } };
@@ -871,7 +871,7 @@ const TWSH = { glassV: 'varying vec3 vN; varying vec3 vV; void main() { vec4 w =
   glassF: 'uniform vec3 uCol; uniform float uOp; varying vec3 vN; varying vec3 vV; void main() { float f = pow(1. - abs(dot(vN, vV)), 2.6); gl_FragColor = vec4(uCol * (f * 1.6 + .04), (f * .9 + .03) * uOp); }',
   holoV: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   holoF: 'uniform sampler2D map; uniform vec3 uCol; uniform float uOp; uniform float uT; varying vec2 vU; void main() { vec4 t = texture2D(map, vU); float m = t.a; if (m < .02) discard; float sl = .62 + .38 * step(.45, fract(vU.y * 90. - uT * 1.6)); float band = smoothstep(.0, .06, fract(vU.y * .7 - uT * .35)) * (1. - smoothstep(.06, .12, fract(vU.y * .7 - uT * .35))); float fl = .9 + .1 * sin(uT * 37. + vU.y * 9.); gl_FragColor = vec4(uCol * (sl * fl + band * 1.2), m * uOp * (sl * .8 + band)); }' };
-function twBuild() { const root = new THREE.Group(); stage.add(root); TW.root = root; TW.pods = []; TW.sil = TW.sil || {};
+function twBuild() { if (TW.mode === 'PRINTER') return twBuildPrinter(); const root = new THREE.Group(); stage.add(root); TW.root = root; TW.pods = []; TW.sil = TW.sil || {};
   const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
   const baseGeo = lathe([[0, -.17], [.62, -.17], [.67, -.15], [.69, -.11], [.69, -.07], [.66, -.035], [.6, -.02], [.58, 0], [0, 0]]);
   const stripGeo = new THREE.TorusGeometry(.694, .011, 6, 64).rotateX(Math.PI / 2).translate(0, -.09, 0), stripGeo2 = new THREE.RingGeometry(.44, .47, 64).rotateX(-Math.PI / 2).translate(0, .003, 0);
@@ -907,12 +907,12 @@ function heroSil(rec) { try { if (!rec || !rec.def || (TW.sil && TW.sil[rec.def.
     S.remove(sc); if (par) par.add(sc); sc.position.copy(keep[0]); sc.quaternion.copy(keep[1]); sc.scale.copy(keep[2]); TW.sil[rec.def.id] = rt.texture;
     if (TW.pods) for (const p of TW.pods) if (p.def.id === rec.def.id) p.hU.map.value = rt.texture; } catch (e) { console.warn('hero sil', e); } }
 const TWSIL = {};
-function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; if (TW.rv.on && TW.pods) TW.rv.pend = true; }
+function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; if (TW.mode === 'PRINTER' && TW.pr) { twInsert(); return; } if (TW.rv.on && TW.pods) TW.rv.pend = true; }
 function twStep(d) { if (!TW.pods) return; const st = twStepAng(); TW.target = (Math.round(TW.theta / st) + d) * st; TW.st = 'snap'; twHide(true); }
-function twHide(h) { if (model) model.visible = !h; TW.hidden = h; if (h) twRevealEnd(); }
+function twHide(h) { if (model) model.visible = !h; TW.hidden = h; if (h) { twRevealEnd(); if (TW.ins) twInsertCancel(); } }
 function twTink(land) { const now = performance.now() / 1000, w = Math.abs(TW.omega); if (!land && now - TW.tinkT < TW.tinkGap) return; TW.tinkT = now;
   try { if (land) sfxSet('ui', .55, .78, .82); else sfxSet('ui', (w > 12 ? .2 : .36), .92 + Math.min(.18, w * .012), .96 + Math.min(.18, w * .012)); } catch (e) {} }
-function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true); if (TW.rv.on) TW.rv.pend = true; TW.pred = null; clearTimeout(TW.freeT); TW.freeT = setTimeout(heroTitleFree, 2500);
+function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true); if (TW.mode === 'PRINTER') { TW.landing = true; if (idx !== selIdx) selShow(idx); TW.landing = false; twInsert(); TW.pred = null; clearTimeout(TW.freeT); TW.freeT = setTimeout(heroTitleFree, 2500); return; } if (TW.rv.on) TW.rv.pend = true; TW.pred = null; clearTimeout(TW.freeT); TW.freeT = setTimeout(heroTitleFree, 2500);
   if (idx !== selIdx) { TW.landing = true; selShow(idx); TW.landing = false; if (RECS[CHARS[idx].id]) twHide(false); else TW.hidden = false; } else twHide(false); }
 function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible = false; return; } if (!TW.pods) twBuild(); const R = TW.root; R.visible = true; dt = Math.min(dt, .05);
   const st = twStepAng();
@@ -921,6 +921,7 @@ function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible =
   else if (TW.st === 'snap') { const c = 2 * Math.sqrt(TW.k) * TW.damp, a = TW.k * (TW.target - TW.theta) - c * TW.omega; TW.omega += a * dt; TW.theta += TW.omega * dt;
     if (Math.abs(TW.target - TW.theta) < .002 && Math.abs(TW.omega) < .05) { TW.theta = TW.target; TW.det = Math.round(TW.theta / st); twLand(); } }
   const det = Math.round(TW.theta / st); if (det !== TW.det && TW.st !== 'idle') { TW.det = det; twTink(false); const N = CHARS.length, d = CHARS[((det % N) + N) % N]; if (selName && d) selName.textContent = d.name; }
+  if (TW.mode === 'PRINTER') { twPrinterTick(dt); if (TW.light) { TW.light.position.copy(selRoot.getWorldPosition(_tgcX)).add(new THREE.Vector3(0, 2.0, .35)); if (TW.rv.t < 0) TW.light.intensity = TW.lightK * (TW.hidden ? .25 : .55); } twRevealTick(dt); return; }
   if (TW.hidden && TW.st === 'idle' && model && RECS[CHARS[selIdx].id]) twHide(false); // the landed hero has loaded
   // place: the ring's centre TW.R behind her pad (away from the camera), the front pod on her spot
   selRoot.getWorldPosition(_tgaX); const back = camera.getWorldDirection(_tgbX); back.y = 0; back.normalize(); const C = _tgaX.clone().addScaledVector(back, TW.R); R.position.copy(C); R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
@@ -973,7 +974,8 @@ function twRevealTick(dt) { const R = TW.rv; if (!R.on) { if (R.t >= 0) twReveal
   let y; if (u < R.flash) y = -.05; else y = -.05 + (R.h + .1) * sm((u - R.flash) / R.scan); TW.clip.constant = base.y + y; // keep y <= the plane
   F.g.visible = true; F.g.position.set(base.x, base.y, base.z); const scanOn = u >= R.flash && u < R.flash + R.scan, t = performance.now() / 1000, top = 2.0;
   F.band.position.y = F.core.position.y = y; F.band.visible = F.core.visible = scanOn; F.core.scale.setScalar(.97 + .05 * Math.sin(u * 50));
-  F.beams.forEach((b, i) => { b.visible = scanOn; F.nodes[i].visible = scanOn; const a = t * 9 * (i % 2 ? -1 : 1) + i * 1.571, from = new THREE.Vector3(Math.sin(a) * .5, top, Math.cos(a) * .5), aa = a + 1.6 * (i % 2 ? -1 : 1), to = new THREE.Vector3(Math.sin(aa) * .42, y, Math.cos(aa) * .42);
+  F.beams.forEach((b, i) => { b.visible = scanOn; F.nodes[i].visible = scanOn; const a = t * 9 * (i % 2 ? -1 : 1) + i * 1.571, aa = a + 1.6 * (i % 2 ? -1 : 1); let from = new THREE.Vector3(Math.sin(a) * .5, top, Math.cos(a) * .5), to = new THREE.Vector3(Math.sin(aa) * .42, y, Math.cos(aa) * .42);
+    if (TW.mode === 'PRINTER' && TW.pr) { if (i >= TW.pr.nz.length) { b.visible = F.nodes[i].visible = false; return; } from = TW.pr.nz[i].clone().sub(base); to = TW.pr.edge[i].clone().sub(base); F.nodes[i].visible = false; } /* (912) the print heads' sinter lines */
     F.nodes[i].position.copy(from); b.position.copy(from); b.scale.set(1, from.distanceTo(to), 1); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize()); });
   { const P = F.sp, V = F.sv, L = F.sl; for (let k = 0; k < F.NS; k++) { if (L[k] <= 0 && scanOn && Math.random() < .35) { const a = Math.random() * 6.283; P[k * 3] = Math.sin(a) * .43; P[k * 3 + 1] = y; P[k * 3 + 2] = Math.cos(a) * .43; V[k * 3] = Math.sin(a) * (.4 + Math.random() * .8); V[k * 3 + 1] = .3 + Math.random() * 1.1; V[k * 3 + 2] = Math.cos(a) * (.4 + Math.random() * .8); L[k] = .25 + Math.random() * .35; }
       if (L[k] > 0) { L[k] -= dt; V[k * 3 + 1] -= 4 * dt; P[k * 3] += V[k * 3] * dt; P[k * 3 + 1] += V[k * 3 + 1] * dt; P[k * 3 + 2] += V[k * 3 + 2] * dt; } else P[k * 3 + 1] = -99; }
@@ -992,6 +994,75 @@ addEventListener('pointermove', e => { const D = TW.drag; if (!D || e.pointerId 
 addEventListener('pointerup', e => { const D = TW.drag; if (!D || e.pointerId !== D.id) return; TW.drag = null; if (!D.on) return; const S = D.S, st = twStepAng(); let v = 0;
   if (S.length >= 2) { const a = S[0], b = S[S.length - 1]; v = (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; } TW.omega = clamp(-v / TW.pxPerStep * st, -TW.wMax, TW.wMax); TW.st = 'coast'; }, true);
 addEventListener('pointercancel', () => { if (TW.drag && TW.drag.on) TW.st = 'coast'; TW.drag = null; }, true);
+// ---- (912, his: "the whole thing looks like a six shooter ... ONE PRINTER that 3-D prints the hero, Westworld; each hero a CARTRIDGE you scroll through, it CLICKS
+// into the printer, then it prints her") THE PRINTER + THE MAGAZINE. The printer stands on her pad: a bevelled print bed, two columns at the back, an overhead
+// ring gantry carrying three articulated PRINT ARMS, the cartridge PORT on the left column. The MAGAZINE is a small revolving drum beside it (placed per screen:
+// min(30% of the width, 40% of the height) from her), one CARTRIDGE per hero on its rim -- a dark casing, a screen with her own silhouette (heroSil) as a
+// hologram, a name strip, a colour band, gold pins, a status LED; the front one faces the camera. The swipe / throw / coast / snap + tinks turn the drum.
+// LANDING -> INSERT (TW.ins, ~.45 s): a claw shoots out of the port, grabs the front cartridge, pulls it in (a heavy clunk), the port + the column strips light
+// up in her colour -> the PRINT: the scan-plane reveal with the three arms' nozzles riding its edge, laying sinter lines + sparks. Perf LOOK: TITLE MACHINE
+const TWINS = { reach: .14, pull: .2, lock: .1 };
+function twBuildPrinter() { const root = new THREE.Group(); stage.add(root); TW.root = root; TW.pods = []; TW.sil = TW.sil || {};
+  const metal = new THREE.MeshStandardMaterial({ color: 0x1d1b26, metalness: .8, roughness: .3 }), metal2 = new THREE.MeshStandardMaterial({ color: 0x6a6478, metalness: .75, roughness: .32 }), dark = new THREE.MeshStandardMaterial({ color: 0x111018, metalness: .5, roughness: .5 });
+  const glow = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true });
+  const lathe = (pts, seg = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  const P = TW.pr = { root, carts: [], nz: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], edge: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], arms: [] };
+  // the bed + its strips
+  const bed = new THREE.Mesh(lathe([[0, -.19], [.74, -.19], [.8, -.16], [.82, -.11], [.82, -.07], [.78, -.035], [.7, -.02], [.67, 0], [0, 0]]), metal); root.add(bed);
+  P.stripM = glow(new THREE.Color(.9, .15, .25)); root.add(new THREE.Mesh(new THREE.TorusGeometry(.824, .012, 6, 72).rotateX(Math.PI / 2).translate(0, -.09, 0), P.stripM), new THREE.Mesh(new THREE.RingGeometry(.5, .53, 72).rotateX(-Math.PI / 2).translate(0, .003, 0), P.stripM));
+  // the frame: two back columns + the ring gantry
+  for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(.13, 2.25, .15), metal2); c.position.set(sx * .7, 1.1, -.44); root.add(c); const st = new THREE.Mesh(new THREE.BoxGeometry(.018, 2.0, .018), P.stripM); st.position.set(sx * .7 + (sx > 0 ? -.07 : .07), 1.1, -.36); root.add(st);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(.2, .1, .22), metal); cap.position.set(sx * .7, 2.23, -.44); root.add(cap); }
+  P.ring = new THREE.Group(); P.ring.position.y = 2.2; root.add(P.ring); P.ring.add(new THREE.Mesh(new THREE.TorusGeometry(.74, .045, 10, 72).rotateX(Math.PI / 2), metal), new THREE.Mesh(new THREE.TorusGeometry(.74, .01, 6, 72).rotateX(Math.PI / 2).translate(0, -.05, 0), P.stripM));
+  // the print arms (2 segments + a nozzle), mounted on the ring
+  const segG = new THREE.BoxGeometry(.045, .045, 1).translate(0, 0, .5), nozG = new THREE.ConeGeometry(.03, .1, 10).rotateX(Math.PI / 2).translate(0, 0, .05);
+  for (let k = 0; k < 3; k++) { const a = k * 2.094 + Math.PI / 2, m = new THREE.Vector3(Math.sin(a) * .74, 2.15, Math.cos(a) * .74), up = new THREE.Mesh(segG, metal2), lo = new THREE.Mesh(segG, metal2), nz = new THREE.Mesh(nozG, metal), tip = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), glow(new THREE.Color(3, 2.6, 3)));
+    const j1 = new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8), metal); root.add(up, lo, nz, tip, j1); P.arms.push({ a, m, up, lo, nz, tip, j1 }); }
+  // the port on the left column
+  P.port = new THREE.Group(); P.port.position.set(-.7, 1.0, -.33); root.add(P.port); P.portM = glow(new THREE.Color(.9, .15, .25)); P.port.add(new THREE.Mesh(new THREE.BoxGeometry(.24, .3, .08), metal), (() => { const f = new THREE.Mesh(new THREE.TorusGeometry(.12, .008, 4, 4, Math.PI * 2).rotateZ(Math.PI / 4), P.portM); f.scale.set(.75, 1.05, 1); f.position.z = .045; return f; })());
+  P.claw = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, 1).translate(0, 0, .5), metal2); P.claw.visible = false; root.add(P.claw);
+  // the magazine drum + the cartridges
+  P.drum = new THREE.Group(); root.add(P.drum); P.drumSpin = new THREE.Group(); P.drum.add(new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, .7, 16).translate(0, .35, 0), metal2), new THREE.Mesh(new THREE.CylinderGeometry(.36, .38, .05, 40).translate(0, .72, 0), metal), P.drumSpin);
+  const caseG = new THREE.BoxGeometry(.15, .21, .045), scrG = new THREE.PlaneGeometry(.115, .14), pinG = new THREE.BoxGeometry(.1, .012, .006), bandG = new THREE.BoxGeometry(.012, .21, .047), pinM = new THREE.MeshStandardMaterial({ color: 0xd8a640, metalness: 1, roughness: .3 });
+  const N = CHARS.length, st = twStepAng();
+  CHARS.forEach((def, i) => { const col = new THREE.Color(TW.col[def.id] || '#36f4ff'), C = new THREE.Group(), a = i * st; const slot = new THREE.Group(); slot.position.set(Math.sin(a) * .3, .85, Math.cos(a) * .3); slot.rotation.y = a; P.drumSpin.add(slot); slot.add(C);
+    const hU = { map: { value: TW.sil[def.id] || TW.genSil || twCanvas(8, 8, (g) => { g.fillStyle = '#fff'; g.fillRect(2, 1, 4, 6); }) }, uCol: { value: col.clone().multiplyScalar(1.6) }, uOp: { value: .9 }, uT: { value: 0 } }, scrM = twOpProp(new THREE.ShaderMaterial({ uniforms: hU, vertexShader: TWSH.holoV, fragmentShader: TWSH.holoF, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), hU);
+    const scr = new THREE.Mesh(scrG, scrM); scr.position.set(0, .018, .0235); const bg = new THREE.Mesh(scrG, new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(.12) })); bg.position.set(0, .018, .0232);
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(.13, .024), new THREE.MeshBasicMaterial({ map: twCanvas(256, 48, (g, w, h) => { g.fillStyle = '#0a0d18'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(def.name, w / 2, h / 2 + 1); }), toneMapped: false })); name.position.set(0, -.073, .0234);
+    const band = new THREE.Mesh(bandG, glow(col.clone().multiplyScalar(1.8))); band.position.x = -.07; const pins = new THREE.Mesh(pinG, pinM); pins.position.set(0, -.1, .02); const led = new THREE.Mesh(new THREE.BoxGeometry(.012, .008, .004), glow(new THREE.Color(.3, 2.6, .8))); led.position.set(.055, .092, .0235);
+    C.add(new THREE.Mesh(caseG, dark), bg, scr, name, band, pins, led); P.carts.push({ C, slot, hU, def, col }); });
+  { const L = new THREE.PointLight(0xffffff, 0, 3.4, 2); stage.add(L); TW.light = L; TW.lightK = 1.4; }
+  renderer.localClippingEnabled = true; twSync(); }
+function twInsert() { if (!TW.pr) return; twInsertCancel(); TW.ins = { t0: performance.now(), i: selIdx, done: false, clunk: false }; twHide(true); TW.ins = { t0: performance.now(), i: selIdx, done: false, clunk: false }; }
+function twInsertCancel() { const P = TW.pr; if (!P) return; for (const c of P.carts) if (c.C.parent !== c.slot) { c.slot.add(c.C); c.C.position.set(0, 0, 0); c.C.quaternion.identity(); } P.claw.visible = false; TW.ins = null; }
+function twPrinterTick(dt) { const P = TW.pr, R = TW.root; if (!P) return; const now = performance.now(), t = now / 1000, st = twStepAng(), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  selRoot.getWorldPosition(_tgaX); const back = camera.getWorldDirection(_tgbX); back.y = 0; back.normalize(); R.position.copy(_tgaX); R.rotation.set(0, Math.atan2(-back.x, -back.z), 0); R.updateMatrixWorld(true);
+  { const r0 = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), a0 = _tgaX.clone().project(camera), b0 = _tgaX.clone().add(r0).project(camera), ppm = Math.max(1, Math.abs(b0.x - a0.x) * innerWidth / 2), ds = clamp(innerWidth / 900, .6, 1), rpx = .4 * ds * ppm, off = Math.min(.3 * innerWidth, .4 * innerHeight, innerWidth / 2 - rpx - 10), xd = Math.max(.45, off / ppm), side = innerWidth > innerHeight ? 1 : -1; P.drum.position.set(side * xd, 0, .28); P.drum.scale.setScalar(ds); P.port.position.x = side * .7; P.port.rotation.y = 0; } /* landscape: her RIGHT (the menu panel sits left of her); portrait: her left. The port follows, on that column */ /* (912) sized + placed so the whole drum stays on screen (a phone is narrow) */
+  P.drumSpin.rotation.y = -TW.theta; P.ring.rotation.y = t * .15;
+  for (const c of P.carts) { c.hU.uT.value = t + c.slot.rotation.y; if (TW.sil[c.def.id] && c.hU.map.value !== TW.sil[c.def.id]) c.hU.map.value = TW.sil[c.def.id]; }
+  // the insert
+  const I = TW.ins, cartOf = i => P.carts[((i % P.carts.length) + P.carts.length) % P.carts.length]; let lock = 0;
+  if (I && !I.done) { const u = (now - I.t0) / 1000 / (TGA.slow || 1), c = cartOf(I.i), portW = new THREE.Vector3(.12, 0, .06).applyMatrix4(P.port.matrixWorld);
+    if (c.C.parent === c.slot) { c.slot.updateMatrixWorld(true); I.from = c.C.getWorldPosition(new THREE.Vector3()); I.fq = c.C.getWorldQuaternion(new THREE.Quaternion()); }
+    const pull = sm((u - TWINS.reach) / TWINS.pull);
+    if (u >= TWINS.reach && c.C.parent === c.slot) { R.attach(c.C); try { sfxSet('ui', .45, .62, .66); } catch (e) {} }
+    if (c.C.parent === R) { const w = I.from.clone().lerp(portW, pull); w.y += Math.sin(Math.PI * pull) * .12; c.C.position.copy(R.worldToLocal(w)); const q = I.fq.clone().slerp(P.port.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)), pull); c.C.quaternion.copy(R.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)); }
+    const tip = u < TWINS.reach ? I.from.clone().lerp(portW, 1 - sm(u / TWINS.reach)) : c.C.getWorldPosition(new THREE.Vector3()); const pl = R.worldToLocal(portW.clone()), tl = R.worldToLocal(tip.clone()); P.claw.visible = u < TWINS.reach + TWINS.pull; P.claw.position.copy(pl); P.claw.scale.set(1, 1, Math.max(.01, pl.distanceTo(tl))); P.claw.lookAt(R.localToWorld(tl.clone()));
+    if (!I.clunk && u >= TWINS.reach + TWINS.pull) { I.clunk = true; try { sfxSet('clang', .5, .62, .7); sfxSet('imp_metal', .45, .7, .8); } catch (e) {} }
+    lock = sm((u - TWINS.reach - TWINS.pull) / TWINS.lock);
+    if (u >= TWINS.reach + TWINS.pull + TWINS.lock) { I.done = true; P.claw.visible = false; if (RECS[CHARS[selIdx].id]) { twHide(false); TW.ins = I; } TW.rv.pend = TW.rv.on; if (!TW.rv.on) twHide(false); } }
+  else if (I && I.done) { lock = 1; if (TW.hidden && RECS[CHARS[selIdx].id] && TW.st === 'idle') { twHide(false); TW.ins = I; TW.rv.pend = TW.rv.on; } }
+  // the colours: red idle, her colour once locked
+  { const c = cartOf(selIdx).col, red = new THREE.Color(.9, .15, .25), k = TW.ins ? lock : 0, cc = red.clone().lerp(c.clone().multiplyScalar(2.2), k); P.stripM.color.copy(cc); P.portM.color.copy(cc); if (TW.light) TW.light.color.copy(c).lerp(new THREE.Color(1, 1, 1), .45); }
+  // the print arms: parked up; during the print their nozzles ride the plane's edge
+  const printing = TW.rv.t >= 0 && TW.rv.t >= TW.rv.flash && TW.rv.t < TW.rv.flash + TW.rv.scan, py = TW.clip.constant - R.position.y;
+  P.arms.forEach((A, k) => { const m = A.m.clone(), dir = new THREE.Vector3(Math.sin(A.a), 0, Math.cos(A.a)); let nzL, edgeL;
+    if (printing) { const ang = t * 7 + k * 2.094; edgeL = new THREE.Vector3(Math.sin(ang) * .42, py, Math.cos(ang) * .42); nzL = edgeL.clone().add(new THREE.Vector3(Math.sin(ang) * .12, .14, Math.cos(ang) * .12)); }
+    else { nzL = m.clone().addScaledVector(dir, -.28).add(new THREE.Vector3(0, -.42 + Math.sin(t * 1.3 + k) * .02, 0)); edgeL = nzL.clone(); }
+    A.cur = A.cur ? A.cur.lerp(nzL, 1 - Math.exp(-dt * 18)) : nzL.clone(); const nz = A.cur, el = m.clone().lerp(nz, .5).addScaledVector(dir, .22).add(new THREE.Vector3(0, .1, 0));
+    const seg = (mesh, a, b) => { mesh.position.copy(a); mesh.scale.set(1, 1, Math.max(.01, a.distanceTo(b))); mesh.lookAt(R.localToWorld(b.clone())); };
+    seg(A.up, m, el); seg(A.lo, el, nz); A.j1.position.copy(el); A.nz.position.copy(nz); A.nz.lookAt(R.localToWorld(edgeL.clone().add(new THREE.Vector3(0, -.001, 0)))); A.tip.position.copy(nz); A.tip.visible = printing;
+    TW.pr.nz[k].copy(R.localToWorld(nz.clone())); TW.pr.edge[k].copy(R.localToWorld(edgeL.clone())); }); }
 function tbotBack() { TBOT.blowT = -1; for (const P of TBOT.parts) { P.m.position.copy(P.rest); P.m.rotation.set(0, 0, 0); P.m.scale.setScalar(1); } TBOT.inT = 0; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
 SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
@@ -1288,6 +1359,8 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; GRIP.fing = on; try { localStorage.setItem('jax.fgrip', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); let on = (() => { try { return localStorage.getItem('jax.dready') !== '0'; } catch (e) { return true; } })(); const lbl = () => b.textContent = 'DUAL READY ' + (on ? 'ON' : 'OFF'); lbl(); /* (878) the duals' ready hold: forearms up (09 dualReady; DREADY is made after this part: only touched on a press) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; DREADY.on = on; try { localStorage.setItem('jax.dready', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE MACHINE ' + TW.mode + ' (reload)'; lbl(); /* (912) the printer + cartridges, or the 907 pods */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.mode = TW.mode === 'PRINTER' ? 'PODS' : 'PRINTER'; try { localStorage.setItem('jax.tmachine', TW.mode); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE REVEAL ' + (TW.rv.on ? 'ON' : 'OFF'); lbl(); /* (881) the materialize when the wheel lands */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.rv.on = !TW.rv.on; try { localStorage.setItem('jax.treveal', TW.rv.on ? '1' : '0'); } catch (er) {} if (!TW.rv.on) twRevealEnd(); lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE WHEEL ' + (TW.on ? 'ON' : 'OFF'); lbl(); /* (880) the hero wheel (OFF = the old arrows) */
