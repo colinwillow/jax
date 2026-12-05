@@ -1615,7 +1615,22 @@ setTimeout(() => { const M = ['BOTH', 'PULL-IN', 'SWING'], b = document.createEl
 // session died: perf DEBUG shows it once (LAST SESSION ...) with the best guess (contextlost / an error / killed in the background / killed while playing:
 // most likely memory). No reload is ever triggered here.
 const CRUMB = { t0: performance.now(), err: '', why: '', hid: 0, last: null, pk: { geo: 0, tex: 0, heap: 0, objs: 0 } };
-try { const p = JSON.parse(localStorage.getItem('jax.crumb') || 'null'); if (p && !p.clean) CRUMB.last = p; } catch (e) {}
+/* (871, his 866 crumb was a 14 s TITLE session killed in the BACKGROUND that overwrote the real combat death): a HISTORY of the last 5 sessions (jax.crumbs),
+   each with its END: clean / background (likely benign: it went hidden, then iOS reclaimed it) / webgl context lost / after an error / KILLED WHILE PLAYING
+   (visible: the real alarm, most likely memory). Every unseen unclean one shows in perf DEBUG, newest first, play deaths in bold red; opening the panel marks
+   them seen. iOS has no performance.memory, so each crumb carries our own counters (objects / meshes / lights / debris / drops / geo / tex / programs) now
+   and their PEAK over the last 30 s, plus the FRAME TIMES of the last 10 s (avg fps, worst frame, long frames > 50 / 100 ms: an OOM often stalls first). */
+function crumbEnd(p) { if (p.clean) return { k: 'clean', t: 'clean exit' }; if (p.why) return { k: 'gl', t: p.why };
+  if (p.hid) return { k: 'bg', t: 'background (likely benign): it went hidden, then the phone reclaimed it' };
+  if (p.err) return { k: 'err', t: 'after an error: ' + p.err };
+  return { k: p.st === 'play' ? 'play' : 'title', t: 'KILLED WHILE ' + (p.st === 'play' ? 'PLAYING' : 'ON THE TITLE') + ' (visible) -- most likely memory' }; }
+try { const prev = JSON.parse(localStorage.getItem('jax.crumb') || 'null'); let H = []; try { H = JSON.parse(localStorage.getItem('jax.crumbs') || '[]'); } catch (e) {} if (!Array.isArray(H)) H = [];
+  if (prev && prev.at && !H.some(h => h.at === prev.at)) { prev.end = crumbEnd(prev); prev.seen = prev.clean ? 1 : 0; H.push(prev); while (H.length > 5) H.shift(); localStorage.setItem('jax.crumbs', JSON.stringify(H)); }
+  CRUMB.hist = H; if (prev && !prev.clean) CRUMB.last = prev; } catch (e) { CRUMB.hist = []; }
+CRUMB.fh = []; CRUMB.ft = []; /* the last 30 s of counter samples; the last 10 s of frame times */
+{ let lt = performance.now(); const tick = t => { const dt = t - lt; lt = t; CRUMB.ft.push([t, dt]); while (CRUMB.ft.length && t - CRUMB.ft[0][0] > 10000) CRUMB.ft.shift(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+function crumbFrames() { const F = CRUMB.ft; if (F.length < 2) return null; const span = (F[F.length - 1][0] - F[0][0]) / 1000 || 1; let worst = 0, l50 = 0, l100 = 0; for (const [, d] of F) { if (d > worst) worst = d; if (d > 50) l50++; if (d > 100) l100++; }
+  return { fps: Math.round(F.length / span), worst: Math.round(worst), l50, l100 }; }
 /* (build 864) the PAD breadcrumb (his 861: the controls died after a gun pickup / ~15 min): pad id, connected, s since its last input, reconnects, why it last
    reset, the input modes live (06 gpModes) -- plus the frame-error count + last message (a system throwing every frame = rendering on, input dead) */
 function crumbPad() { try { return { id: (GP.id || '').slice(0, 40), conn: GP.conn ? 1 : 0, lastIn: GP.lastT ? Math.round((performance.now() - GP.lastT) / 1000) : null, re: GP.n || 0, why: GP.why || '', modes: gpModes().join(',') }; } catch (e) { return { e: String(e.message).slice(0, 60) }; } }
@@ -1623,19 +1638,28 @@ function crumbFx() { /* (867) the effect counts right now: debris bits, drops, e
   const n = v => (v ? v.length : 0); return { objs, meshes, lights, bits: n(robotBits), drops: n(GREENS) + n(CORES), robots: n(robots), foes: n(golems), progs: renderer.info.programs ? renderer.info.programs.length : 0 }; }
 function crumbSave(clean) { try { const m = renderer.info.memory, pm = performance.memory;
   localStorage.setItem('jax.crumb', JSON.stringify({ b: BUILD, at: new Date().toISOString(), st: selecting ? 'title' : 'play', hero: charId, up: Math.round((performance.now() - CRUMB.t0) / 1000),
-    geo: m.geometries, tex: m.textures, heap: pm ? Math.round(pm.usedJSHeapSize / 1e6) : null, heroes: Object.keys(RECS).length, fx: CRUMB.fx, pk: CRUMB.pk, pad: crumbPad(), loopErr: LOOPERR.n ? LOOPERR.n + 'x ' + LOOPERR.msg + ' (' + Math.round((performance.now() - LOOPERR.t) / 1000) + ' s ago)' : '', err: CRUMB.err, why: CRUMB.why, hid: CRUMB.hid, clean: clean ? 1 : 0 })); } catch (e) {} }
-setInterval(() => { try { const m = renderer.info.memory, pm = performance.memory, fx = CRUMB.fx = crumbFx(), P = CRUMB.pk; P.geo = Math.max(P.geo, m.geometries); P.tex = Math.max(P.tex, m.textures); P.objs = Math.max(P.objs, fx.objs); if (pm) P.heap = Math.max(P.heap, Math.round(pm.usedJSHeapSize / 1e6)); } catch (e) {} crumbSave(false); }, 5000); /* (867) + peaks + effect counts */ setTimeout(() => crumbSave(false), 1500);
+    geo: m.geometries, tex: m.textures, heap: pm ? Math.round(pm.usedJSHeapSize / 1e6) : null, heroes: Object.keys(RECS).length, fx: CRUMB.fx, pk: CRUMB.pk, pk30: CRUMB.pk30, fr: crumbFrames(), vis: document.hidden ? 0 : 1, pad: crumbPad(), loopErr: LOOPERR.n ? LOOPERR.n + 'x ' + LOOPERR.msg + ' (' + Math.round((performance.now() - LOOPERR.t) / 1000) + ' s ago)' : '', err: CRUMB.err, why: CRUMB.why, hid: CRUMB.hid, clean: clean ? 1 : 0 })); } catch (e) {} }
+setInterval(() => { try { const m = renderer.info.memory, pm = performance.memory, fx = CRUMB.fx = crumbFx(), P = CRUMB.pk; P.geo = Math.max(P.geo, m.geometries); P.tex = Math.max(P.tex, m.textures); P.objs = Math.max(P.objs, fx.objs); if (pm) P.heap = Math.max(P.heap, Math.round(pm.usedJSHeapSize / 1e6));
+  CRUMB.fh.push({ ...fx, geo: m.geometries, tex: m.textures }); while (CRUMB.fh.length > 6) CRUMB.fh.shift(); const k30 = {}; for (const h of CRUMB.fh) for (const q in h) k30[q] = Math.max(k30[q] || 0, h[q]); CRUMB.pk30 = k30; } catch (e) {} crumbSave(false); }, 5000); /* (867) + peaks + effect counts */ setTimeout(() => crumbSave(false), 1500);
 addEventListener('error', e => { CRUMB.err = String(e.message || e).slice(0, 160) + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''); crumbSave(false); });
 addEventListener('unhandledrejection', e => { CRUMB.err = 'promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 150); crumbSave(false); });
 renderer.domElement.addEventListener('webglcontextlost', () => { CRUMB.why = 'webgl context lost'; crumbSave(false); });
 renderer.domElement.addEventListener('webglcontextrestored', () => { CRUMB.why = 'webgl context lost + restored'; crumbSave(false); });
 addEventListener('pagehide', () => crumbSave(true));
 document.addEventListener('visibilitychange', () => { CRUMB.hid = document.hidden ? 1 : 0; crumbSave(false); });
-setTimeout(() => { const L = CRUMB.last; if (!L || typeof perfRow !== 'function') return;
-  const guess = L.why || (L.err ? 'after an error: ' + L.err : L.hid ? 'killed in the background' : 'killed while ' + (L.st === 'play' ? 'playing' : 'on the title') + ' -- most likely memory');
-  const d = document.createElement('div'); d.style.cssText = 'font:800 10px/1.4 system-ui;color:#ffb0b0;padding:4px 0;white-space:normal';
-  d.textContent = `LAST SESSION ENDED UNEXPECTEDLY (${L.at}, build ${L.b}, ${L.st}, hero ${L.hero}, up ${L.up} s; GPU geo ${L.geo} tex ${L.tex}; heap ${L.heap ?? '?'} MB; heroes ${L.heroes}` + (L.pk ? `; PEAK geo ${L.pk.geo} tex ${L.pk.tex} heap ${L.pk.heap} MB objs ${L.pk.objs}` : '') + (L.fx ? `; LAST 5 s: objs ${L.fx.objs} meshes ${L.fx.meshes} lights ${L.fx.lights} debris ${L.fx.bits} drops ${L.fx.drops} robots ${L.fx.robots} foes ${L.fx.foes} programs ${L.fx.progs}` : '') + `): ${guess}` + (L.pad ? ` | PAD ${L.pad.id || 'none'} conn ${L.pad.conn} last input ${L.pad.lastIn ?? '-'} s ago, reconnects ${L.pad.re}, reset: ${L.pad.why || '-'}, modes: ${L.pad.modes || '-'}` : '') + (L.loopErr ? ` | FRAME ERRORS ${L.loopErr}` : '');
-  perfRow('DEBUG', d); console.warn('[crumb]', d.textContent); if (window.JAX) window.JAX.lastCrash = L; }, 0);
+function crumbLine(L) { const e = L.end || crumbEnd(L), f = L.fr, k = L.pk30;
+  return `${e.k === 'play' ? '!! ' : ''}${L.at} · build ${L.b} · ${L.st} · hero ${L.hero} · up ${L.up} s — ${e.t}` + ` | GPU geo ${L.geo} tex ${L.tex}` + (L.heap ? ` heap ${L.heap} MB` : '')
+    + (L.fx ? ` | now: objs ${L.fx.objs} meshes ${L.fx.meshes} lights ${L.fx.lights} debris ${L.fx.bits} drops ${L.fx.drops} robots ${L.fx.robots} foes ${L.fx.foes} progs ${L.fx.progs}` : '')
+    + (k ? ` | 30 s peak: objs ${k.objs} geo ${k.geo} tex ${k.tex} debris ${k.bits} foes ${k.foes}` : '') + (L.pk ? ` | session peak geo ${L.pk.geo} objs ${L.pk.objs}` : '')
+    + (f ? ` | last 10 s: ${f.fps} fps, worst frame ${f.worst} ms, ${f.l50} frames > 50 ms, ${f.l100} > 100 ms` : '')
+    + (L.pad ? ` | PAD ${L.pad.id || 'none'} conn ${L.pad.conn} last input ${L.pad.lastIn ?? '-'} s ago` : '') + (L.loopErr ? ` | frame errors: ${L.loopErr}` : ''); }
+setTimeout(() => { const H = (CRUMB.hist || []).filter(h => !h.clean && !h.seen).reverse(); if (!H.length || typeof perfRow !== 'function') return;
+  const box = document.createElement('div'); box.style.cssText = 'font:700 10px/1.4 system-ui;padding:4px 0;white-space:normal';
+  const hd = document.createElement('div'); hd.style.cssText = 'font-weight:900;color:#ffd0d0;margin-bottom:2px'; hd.textContent = 'SESSIONS THAT ENDED UNEXPECTEDLY (newest first, since you last looked):'; box.appendChild(hd);
+  for (const L of H) { const e = L.end || crumbEnd(L), d = document.createElement('div'); d.style.cssText = 'margin:2px 0;' + (e.k === 'play' ? 'color:#ff6a6a;font-weight:900' : e.k === 'bg' ? 'color:#9aa' : 'color:#ffb0b0'); d.textContent = crumbLine(L); box.appendChild(d); }
+  perfRow('DEBUG', box); console.warn('[crumb]', H.map(crumbLine).join('\n')); if (window.JAX) { window.JAX.lastCrash = H[0]; window.JAX.crumbs = CRUMB.hist; }
+  const seenT = setInterval(() => { const p = document.getElementById('perf'); if (!p || !p.classList.contains('on') || !box.isConnected || box.offsetParent === null) return; clearInterval(seenT);
+    try { const A = JSON.parse(localStorage.getItem('jax.crumbs') || '[]'); for (const h of A) h.seen = 1; localStorage.setItem('jax.crumbs', JSON.stringify(A)); } catch (e) {} }, 2000); }, 0);
 /* (build 864) LIVE: the pad + frame errors, in the perf panel's DEBUG (when the controls die with the game still running, open the panel and read this) */
 setTimeout(() => { if (window.JAX) { window.JAX.padDbg = crumbPad; window.JAX.LOOPERR = LOOPERR; window.JAX.GP = GP; } if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'font:800 10px/1.4 system-ui;color:#bfe9ff;padding:4px 0;white-space:normal'; perfRow('DEBUG', d);
   setInterval(() => { if (!d.isConnected || d.offsetParent === null) return; const p = crumbPad(); d.textContent = `PAD ${p.id || 'none'} | conn ${p.conn} | last input ${p.lastIn ?? '-'} s ago | reconnects ${p.re} | reset: ${p.why || '-'} | modes: ${p.modes || '-'} | frame errors ${LOOPERR.n}${LOOPERR.n ? ': ' + LOOPERR.msg : ''}`; }, 1000); }, 0);
