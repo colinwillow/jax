@@ -201,6 +201,9 @@ const CHARS = [
   // the A-pose rest turned to a T (to_tpose.py), weapon joints in both fists, his front APRON on a cloth chain (cloth_base..cloth_3 under the hips) with
   // thigh colliders -- CYANIDE's clips retargeted at load like PEACHES. danceArm / armOut / headY / leanFix measured (the build 851 commit note)
   { id: 'hero_new', name: 'GRIM', voice: 'brute', /* (870) the big bearded brawler: deep throaty grunts (06 VOICES.brute) */ danceArm: [2, 11], armOut: [28, 28], armMin: true, fgNoThumb: true, /* (his 864: 'a big old wide V') armMin: armOut is the least turn out -- an arm already out keeps the clip's pose; fgNoThumb: his thumb cannot clear a gun, the clip's thumb kept */ /* (dance arms: armfit.mjs) */ file: './models/characters/hero_new.glb?v=' + BUILD, clipsFrom: 'cyber', cloth: true, leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // PINK (his models/characters/pink.glb: Mixamo-named, one skin, no clips; his own two HAIR chains Hair_L_0..13 / Hair_R_0..13 under the Head, 0 = the root):
+  // CYANIDE's clips retargeted at load like PEACHES; hairChains: the chains swung by clothBuild / clothTick (head / neck / shoulder / upper-back colliders)
+  { id: 'pink', name: 'PINK', voice: 'cyanide', danceArm: [18, 18], armOut: [32, 42], file: './models/characters/pink.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: ['Hair_L_0', 'Hair_R_0'], leanFix: 15, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -573,10 +576,11 @@ function ribbonTick(rec, dt) { const RB = rec && rec.ribbons; if (!RB || RB.dry 
 // capsules on their UpLegs (their local box: the long axis, radius = the mean of the other half-extents), + the shins. Every frame (clothTick): the chain is put
 // to his REST pose under the animated hips (the target), verlet points swing round it (her inertia, gravity, a little wind, capped offset, segment lengths), the
 // root pinned; then each bone, top-down, turned so its segment points at the sim. WRIB.mode / swing as the ribbons. No cutting -- his mesh is weighted to them.
-function clothBuild(sc) {
-  sc.updateMatrixWorld(true); let hips = null; const roots = [], cols = []; sc.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hips) hips = o; if (/^cloth_base/.test(o.name)) roots.push(o); if (/^collider/i.test(o.name)) cols.push(o); });
-  if (!hips || !roots.length) return null;
+function clothBuild(sc, hairNames) {
+  sc.updateMatrixWorld(true); let hips = null; const roots = [], cols = [], hairRoots = []; sc.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hips) hips = o; if (/^cloth_base/.test(o.name)) roots.push(o); if (/^collider/i.test(o.name)) cols.push(o); if (o.isBone && hairNames && hairNames.includes(o.name)) hairRoots.push(o); });
+  if (!hips || !(roots.length || hairRoots.length)) return null;
   const chains = roots.map(r => { if (!/(Spine\d?|Neck|Head)$/.test(r.parent && r.parent.name || '')) hips.attach(r); /* (CYANIDE ROBE) a chain hung off the chest / ears keeps its Spine2 / Head parent */  const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone || /^cloth/.test(c.name)); } return { bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null }; });
+  for (const r of hairRoots) { const bones = []; let b = r; while (b) { bones.push(b); b = b.children.find(c => c.isBone); } if (bones.length > 1) chains.push({ bones, restQ: bones.map(x => x.quaternion.clone()), restP: bones.map(x => x.position.clone()), p: null, o: null, hair: 1 }); }
   const caps = []; for (const c of cols) { c.visible = false; c.traverse(o => { o.visible = false; }); const m = c.isMesh ? c : null, up = c.parent; if (!m || !up) continue; m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, h = bb.getSize(new THREE.Vector3()).multiplyScalar(.5), ctr = bb.getCenter(new THREE.Vector3());
     const ax = h.y >= h.x && h.y >= h.z ? 'y' : h.x >= h.z ? 'x' : 'z', r = ax === 'y' ? (h.x + h.z) / 2 : ax === 'x' ? (h.y + h.z) / 2 : (h.x + h.y) / 2, L = Math.max(0, h[ax] - r);
     const ea = ctr.clone(), eb = ctr.clone(); ea[ax] -= L; eb[ax] += L; m.updateMatrix(); caps.push({ bone: up, a: ea.applyMatrix4(m.matrix), b: eb.applyMatrix4(m.matrix), rLocal: r * m.scale.x, his: 1 }); }
@@ -585,12 +589,32 @@ function clothBuild(sc) {
   for (const [a, b] of [['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']]) { const A = B(a), Bb = B(b); if (A && Bb) caps.push({ bone: A, a: new THREE.Vector3(), b: Bb.position.clone(), rLocal: null }); }
   // the stretch metric's rest edges: triangles touching a vertex weighted to a cloth bone
   let sk = null; sc.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; }); let edges = [];
-  if (sk) { const cb = new Set(chains.flatMap(c => c.bones).map(b => sk.skeleton.bones.indexOf(b)).filter(i => i >= 0)), SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, n = SI.count, on = new Uint8Array(n), W = [], v = new THREE.Vector3();
+  if (sk && roots.length) { const cb = new Set(chains.filter(c => !c.hair).flatMap(c => c.bones).map(b => sk.skeleton.bones.indexOf(b)).filter(i => i >= 0)), SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, n = SI.count, on = new Uint8Array(n), W = [], v = new THREE.Vector3();
     for (let i = 0; i < n; i++) { for (let j = 0; j < 4; j++) if (cb.has(SI.getComponent(i, j)) && SW.getComponent(i, j) > .05) on[i] = 1; }
     const idx = sk.geometry.index ? sk.geometry.index.array : []; const need = new Set(); for (let t = 0; t < idx.length; t += 3) if (on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]]) { need.add(idx[t]); need.add(idx[t + 1]); need.add(idx[t + 2]); }
     const wp = new Map(); for (const i of need) { sk.getVertexPosition(i, v); wp.set(i, v.clone().applyMatrix4(sk.matrixWorld)); }
     for (let t = 0; t < idx.length; t += 3) { if (!(on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]])) continue; for (let j = 0; j < 3; j++) { const a0 = idx[t + j], b0 = idx[t + (j + 1) % 3]; edges.push(a0, b0, wp.get(a0).distanceTo(wp.get(b0))); } } }
-  return { hips, chains, caps, mesh: sk, edges, R: [], cloth: 1 }; }
+  const hcaps = hairNames && sk ? hairCaps(sc, sk, chains.filter(c => c.hair)) : [];
+  return { hips, chains, caps, hcaps, mesh: sk, edges, R: [], cloth: 1 }; }
+// (PINK) THE HAIR'S COLLIDERS: capsules on her head (a sphere: Head -> HeadTop), neck, upper back (Spine2 -> Neck), chest (Spine1 -> Spine2), both shoulders
+// (Shoulder -> Arm) and upper arms (Arm -> ForeArm). Each radius MEASURED at load from her own skin: the median distance from the capsule's axis of the body
+// vertices bound mostly to that bone (no hair vertex counted), + HAIR.pad for the strands' thickness; never more than the hair's own rest clearance from it
+// (from the 3rd joint down -- the roots sit on the scalp), so her modelled hang is never inside a collider.
+function hairCaps(sc, sk, hch) {
+  const B = n => { let b = null; sc.traverse(o => { if (!b && o.isBone && o.name.endsWith(n)) b = o; }); return b; }, bones = sk.skeleton.bones, hairSet = new Set(hch.flatMap(c => c.bones).map(b => bones.indexOf(b)));
+  const SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, v = new THREE.Vector3(), dom = new Map();
+  for (let i = 0; i < SI.count; i++) { let bi = -1, bw = 0, hair = false; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j), k = SI.getComponent(i, j); if (w > .05 && hairSet.has(k)) hair = true; if (w > bw) { bw = w; bi = k; } }
+    if (hair || bw < .5) continue; const a = dom.get(bi) || []; if (a.length < 4000) { sk.getVertexPosition(i, v); a.push(v.clone().applyMatrix4(sk.matrixWorld)); } dom.set(bi, a); }
+  const segD = (p, a, b) => { const ab = b.clone().sub(a), u = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()))); return p.distanceTo(a.clone().addScaledVector(ab, u)); };
+  const rest = hch.flatMap(c => c.bones.slice(2).map(b => b.getWorldPosition(new THREE.Vector3())));
+  const out = [], ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
+  for (const [n, m, own] of [['Head', 'HeadTop_End', 'Head'], ['Neck', 'Head', 'Neck'], ['Spine2', 'Neck', 'Spine2'], ['Spine1', 'Spine2', 'Spine1'], ['LeftShoulder', 'LeftArm', 'LeftShoulder'], ['RightShoulder', 'RightArm', 'RightShoulder'], ['LeftArm', 'LeftForeArm', 'LeftArm'], ['RightArm', 'RightForeArm', 'RightArm']]) {
+    const A = B(n), M = B(m), O = B(own); if (!A || !M || !O) continue; const a = A.getWorldPosition(new THREE.Vector3()), b = M.getWorldPosition(new THREE.Vector3());
+    if (n === 'Head') { a.lerp(b, .45); b.copy(a); } /* the skull: one sphere, centred just under halfway up the head */
+    const vs = dom.get(bones.indexOf(O)) || []; if (vs.length < 8) continue; const d = vs.map(p => segD(p, a, b)).sort((x, y) => x - y); let r = d[Math.floor(d.length * .5)] + HAIR.pad * ws;
+    const clr = rest.reduce((mn, p) => Math.min(mn, segD(p, a, b)), 1e9); r = Math.min(r, clr * .98);
+    const s = A.getWorldScale(new THREE.Vector3()).x, toL = A.matrixWorld.clone().invert(); out.push({ bone: A, a: a.applyMatrix4(toL), b: b.applyMatrix4(toL), rLocal: r / s, name: n, r: +(r / ws).toFixed(3) }); }
+  return out; }
 // (build 840, his: "I rigged her front cloth and her back cloth to be dynamic ... I don't see her cloth moving at all, neither the front nor the back, or on the
 // home screen"). Measured: the chains WERE found (2, 13 bones), simulated every frame (title + game) and written to the skinned bones -- but the sim's offset
 // was capped at WRIB.maxOffCloth = 3.5 cm at the hem (~5 deg on her ~35 cm panels: it rode the hips like a board), and it ran off the RIBBONS switch (STIFF / OFF
@@ -599,27 +623,37 @@ function clothBuild(sc) {
 // colliders + the shins keep it out of her legs. CLOTH.stat: chains / bones / the swing (deg, sim vs rest, max over the last readout) -- perf LOOK
 const CLOTH = { mode: (() => { try { return localStorage.getItem('jax.cloth') === 'OFF' ? 'OFF' : 'LIVE'; } catch (e) { return 'LIVE'; } })(), swing: (() => { try { const v = parseFloat(localStorage.getItem('jax.clothswing')); return v >= 0 && v <= 2 ? v : 1; } catch (e) { return 1; } })(),
   k: 4.5, damp: 2.2, grav: 9.8, gk: .22, cap: .6, maxAng: 55, iters: 6, wind: .3, peak: 0 }; // maxAng: no segment more than this off its rest direction
-const _clA = new THREE.Vector3(), _clB = new THREE.Vector3(), _clQ = new THREE.Quaternion(), _clP = new THREE.Quaternion();
+// (PINK) THE HAIR: a hero's own named bone chains (def.hairChains, the chain ROOTS -- PINK's Hair_L_0 / Hair_R_0 under her Head, 0 = the root, 13 the tip) swung by the
+// same verlet as the cloth, with its own numbers: more gravity, a softer pull to the modelled hang (HAIR.stiff), a wider swing, so it lags on head turns / runs and
+// settles; kept out of her head / neck / shoulders / upper back / upper arms by measured capsules (hairCaps). Perf LOOK: HAIR SWING ON / OFF, HAIR STIFF %.
+const HAIR = { mode: (() => { try { return localStorage.getItem('jax.hair') === 'OFF' ? 'OFF' : 'LIVE'; } catch (e) { return 'LIVE'; } })(), stiff: (() => { try { const v = parseFloat(localStorage.getItem('jax.hairstiff')); return v >= .25 && v <= 3 ? v : 1; } catch (e) { return 1; } })(),
+  k: 3.2, damp: 2.6, grav: 9.8, gk: .55, cap: .85, maxAng: 70, iters: 6, wind: .25, pad: .012, peak: 0 };
+const _clA = new THREE.Vector3(), _clB = new THREE.Vector3(), _clQ = new THREE.Quaternion(), _clP = new THREE.Quaternion(), _clC = new THREE.Vector3();
 function clothTick(rec, dt) { const C = rec && rec.cloth; if (!C || !rec.scene.parent) return; dt = Math.min(.05, Math.max(1e-4, dt)); const sc = rec.scene, ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
   for (const ch of C.chains) ch.bones.forEach((b, k) => { b.quaternion.copy(ch.restQ[k]); b.position.copy(ch.restP[k]); }); C.hips.updateMatrixWorld(true);
-  if (CLOTH.mode !== 'LIVE' || CLOTH.swing <= 0) { for (const ch of C.chains) { ch.p = null; ch.dev = 0; } return; }   // OFF: his modelled pose, riding the hips
-  const caps = C.caps.map(c => ({ c, a: c.bone.localToWorld(c.a.clone()), b: c.bone.localToWorld(c.b.clone()), rs: c.bone.getWorldScale(new THREE.Vector3()).x }));
-  const sw = CLOTH.swing, damp = Math.exp(-CLOTH.damp * dt), g = CLOTH.grav * dt * dt * ws * CLOTH.gk * sw, t = performance.now() / 1000;
-  for (const ch of C.chains) { const N = ch.bones.length, T = ch.bones.map(b => b.getWorldPosition(new THREE.Vector3())), L = T.slice(1).map((p, k) => p.distanceTo(T[k]));
+  const clothOn = CLOTH.mode === 'LIVE' && CLOTH.swing > 0, hairOn = HAIR.mode === 'LIVE';
+  for (const ch of C.chains) if (!(ch.hair ? hairOn : clothOn)) { ch.p = null; ch.dev = 0; }   // OFF: his modelled pose, riding the hips / head
+  if (!clothOn && !hairOn) return;
+  const cw = c => ({ c, a: c.bone.localToWorld(c.a.clone()), b: c.bone.localToWorld(c.b.clone()), rs: c.bone.getWorldScale(new THREE.Vector3()).x });
+  const caps = C.caps.map(cw), hcaps = (C.hcaps || []).map(cw), t = performance.now() / 1000;
+  for (const ch of C.chains) { if (!(ch.hair ? hairOn : clothOn)) continue; const H = ch.hair, Pm = H ? HAIR : CLOTH, sw = H ? 1 / HAIR.stiff : CLOTH.swing, damp = Math.exp(-Pm.damp * dt), g = Pm.grav * dt * dt * ws * Pm.gk * (H ? 1 : sw), CP = H ? hcaps : caps;
+    const N = ch.bones.length, T = ch.bones.map(b => b.getWorldPosition(new THREE.Vector3())), L = T.slice(1).map((p, k) => p.distanceTo(T[k]));
     if (!ch.p || ch.p[0].distanceTo(T[0]) > 1.5 * ws) { ch.p = T.map(p => p.clone()); ch.o = T.map(p => p.clone()); }
-    ch.p[0].copy(T[0]); ch.o[0].copy(T[0]); const wind = CLOTH.wind * sw * ws * dt * dt, LL = L.reduce((x, y) => x + y, 0);
-    for (let k = 1; k < N; k++) { const p = ch.p[k], o = ch.o[k]; _clA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_clA); p.y -= g; p.lerp(T[k], 1 - Math.exp(-dt * CLOTH.k * (1.7 - k / (N - 1)) / Math.max(.25, sw)));
+    ch.p[0].copy(T[0]); ch.o[0].copy(T[0]); const wind = Pm.wind * Math.min(1.5, sw) * ws * dt * dt, LL = L.reduce((x, y) => x + y, 0);
+    for (let k = 1; k < N; k++) { const p = ch.p[k], o = ch.o[k]; _clA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_clA); p.y -= g; p.lerp(T[k], 1 - Math.exp(-dt * Pm.k * (1.7 - k / (N - 1)) / Math.max(.25, sw)));
       p.x += wind * Math.sin(t * 1.7 + k); p.z += wind * .6 * Math.sin(t * 1.3 + k * .7);
-      const mx = CLOTH.cap * Math.min(1, sw) * LL * k / (N - 1); _clA.subVectors(p, T[k]); if (_clA.length() > mx) p.copy(T[k]).addScaledVector(_clA.normalize(), mx); }
-    for (let it = 0; it < CLOTH.iters; it++) {
+      const mx = Pm.cap * Math.min(1, sw) * LL * k / (N - 1); _clA.subVectors(p, T[k]); if (_clA.length() > mx) p.copy(T[k]).addScaledVector(_clA.normalize(), mx); }
+    for (let it = 0; it < Pm.iters; it++) {
       for (let k = 0; k < N - 1; k++) { const a = ch.p[k], b = ch.p[k + 1]; _clA.subVectors(b, a); const d = _clA.length() || 1e-6, f = (d - L[k]) / d; if (k === 0) b.addScaledVector(_clA, -f); else { a.addScaledVector(_clA, f * .5); b.addScaledVector(_clA, -f * .5); } }
-      for (let k = 1; k < N; k++) for (const Cp of caps) { const ab = _clB.subVectors(Cp.b, Cp.a), p = ch.p[k];
+      for (let k = H ? 2 : 1; k < N; k++) for (const Cp of CP) { const ab = _clB.subVectors(Cp.b, Cp.a), p = ch.p[k];
         if (Cp.c.rLocal == null) { let r = .2 / Cp.rs; for (const q of T.slice(1)) { const u = Math.max(0, Math.min(1, q.clone().sub(Cp.a).dot(ab) / ab.lengthSq())); r = Math.min(r, q.distanceTo(Cp.a.clone().addScaledVector(ab, u)) / Cp.rs); } Cp.c.rLocal = r * .85; }
         const u = Math.max(0, Math.min(1, p.clone().sub(Cp.a).dot(ab) / Math.max(1e-9, ab.lengthSq()))), cp = Cp.a.clone().addScaledVector(ab, u), d = p.distanceTo(cp), R = Cp.c.rLocal * Cp.rs;
         if (d < R && d > 1e-6) p.lerp(cp, 1 - R / d); } }
-    { const amax = CLOTH.maxAng * Math.PI / 180; for (let k = 1; k < N; k++) { _clA.subVectors(T[k], T[k - 1]).normalize(); _clB.subVectors(ch.p[k], ch.p[k - 1]).normalize(); const an = Math.acos(Math.min(1, _clA.dot(_clB)));
+    { const amax = Pm.maxAng * Math.PI / 180; for (let k = 1; k < N; k++) { _clA.subVectors(T[k], T[k - 1]).normalize(); _clB.subVectors(ch.p[k], ch.p[k - 1]).normalize(); const an = Math.acos(Math.min(1, _clA.dot(_clB)));
       if (an > amax) { _clQ.setFromUnitVectors(_clA, _clB); _clP.identity().slerp(_clQ, amax / an); _clB.copy(_clA).applyQuaternion(_clP); ch.p[k].copy(ch.p[k - 1]).addScaledVector(_clB, L[k - 1]); } } } // the angle cap, root down
-    { let m = 0; for (let k = 0; k < N - 1; k++) { _clA.subVectors(T[k + 1], T[k]).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); m = Math.max(m, Math.acos(Math.min(1, _clA.dot(_clB)))); } ch.dev = m * 57.3; C.maxDeg = Math.max(C.maxDeg || 0, ch.dev); CLOTH.peak = Math.max(CLOTH.peak, ch.dev); } // the swing: sim vs rest, deg (perf readout)
+    if (H) for (let k = 2; k < N; k++) for (const Cp of CP) { const p = ch.p[k], ab = _clB.subVectors(Cp.b, Cp.a), u = Math.max(0, Math.min(1, _clC.subVectors(p, Cp.a).dot(ab) / Math.max(1e-9, ab.lengthSq())));
+      _clC.copy(Cp.a).addScaledVector(ab, u); const d = p.distanceTo(_clC), R = Cp.c.rLocal * Cp.rs; if (d < R && d > 1e-6) p.lerp(_clC, 1 - R / d); } // (hair) the body wins last
+    { let m = 0; for (let k = 0; k < N - 1; k++) { _clA.subVectors(T[k + 1], T[k]).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); m = Math.max(m, Math.acos(Math.min(1, _clA.dot(_clB)))); } ch.dev = m * 57.3; C.maxDeg = Math.max(C.maxDeg || 0, ch.dev); Pm.peak = Math.max(Pm.peak, ch.dev); } // the swing: sim vs rest, deg (perf readout)
     // the bones onto the sim, top-down
     for (let k = 0; k < N - 1; k++) { const b = ch.bones[k], c = ch.bones[k + 1]; b.updateMatrixWorld(true); const a0 = b.getWorldPosition(new THREE.Vector3()), c0 = c.getWorldPosition(new THREE.Vector3());
       _clA.subVectors(c0, a0).normalize(); _clB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); _clQ.setFromUnitVectors(_clA, _clB);
@@ -843,7 +877,7 @@ function loadChar1(def, srcRec) {
       gltf.animations = retargetClips(srcRec.srcScene, srcRec.rawAnims, gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 });
       if (def.armOut) armSpread(gltf.scene, gltf.animations, def.armOut, def.armMin); // (CYANIDE ROBE) her bulky cuffs: the arms turned out in every clip
       if (def.ribbons && WRIB.mode !== 'OFF') gltf.ribbons = ribbonBuild(gltf.scene);
-      if (def.cloth) gltf.cloth = clothBuild(gltf.scene); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
+      if (def.cloth || def.hairChains) gltf.cloth = clothBuild(gltf.scene, def.hairChains); // (759) his own cloth chains: under the hips, his colliders hidden + measured // (739) her waist ribbons, cut out + re-skinned onto dynamic chains
       if (def.tubes) { gltf.tubes = tubesBuild(gltf.scene, def.tubes); tubesRigid(gltf.scene, def.tubes); if (gltf.tubes) for (const T of gltf.tubes) T.live.material = T.src.material; } // (the body's material, once tubesRigid has given it) // (rtCache: the rest map, kept for her stance poses below)
       weaponJoints(srcRec.srcScene, gltf.scene, gltf.rtCache); }
     gltf.orphans = skinOrphans(gltf.scene); // (894) verts on a bone no clip drives (PEACHES' collar on neutral_bone) re-skinned onto the body
