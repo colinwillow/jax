@@ -150,7 +150,7 @@ function animate(dt, moveLocal, speed01) {
   const shooting = P.aimNow || input.firing || P.fireCd > -.4 || P.downT > 0; /* (build 849, his: "wearing the JETPACK, shooting the ROCKET LAUNCHER downward, she doesn't BEND DOWN when you're aiming"): a held DOWN aim (09 relDown keeps P.downT up) is shooting too -- in the air past .12 s the clip is 'float', which only takes the gun hold (so 09 aimChest / aimDown's bend) while shooting */
   const nade = weapon() === 'grenade' || nadeQuick(); /* (RB quick grenade from any weapon: the throw clip too) */
   const swapping = P.swapT < SWAP.half * 2 && !P.kd;
-  const pis1 = weapon() === 'pistol' || weapon() === 'uzi' /* (build 824) the UZI is held as the pistol: its clips, its aim */, oneHand = RECS[charId] && pisOneHandOn(RECS[charId].def) && pis1; /* (build 645) ROBOTHEAD: the single pistol held like the duals' right gun -- plain clips, the right arm raised by code (09 pisOneHandTick) */
+  const pis1 = !!ONEHAND[weapon()] /* (build 824) the UZI is held as the pistol; (906) any one-handed gun (09 ONEHAND) */, oneHand = RECS[charId] && pisOneHandOn(RECS[charId].def) && pis1; /* (build 645) ROBOTHEAD: the single pistol held like the duals' right gun -- plain clips, the right arm raised by code (09 pisOneHandTick) */
   const pis = n => pis1 && !oneHand && act.p_idle && PISMAP[n] || n; // the pistol's own upper body where she has it (DUAL: the plain clips -- arms down, code raises them)
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for

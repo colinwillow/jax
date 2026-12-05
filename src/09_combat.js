@@ -1411,9 +1411,15 @@ function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK
 //  - AIM: after the arm IK, the HAND is turned so the real pistol's barrel (its -X) lies exactly on the aim line, then rolled about that line so the gun
 //    stands upright (its +Y toward the world's up): no yaw, no roll (OH.err = the barrel's miss in degrees, debug)
 const OH = { rate: 9, err: 0, roll: 0 }; const _ohB = new THREE.Vector3(), _ohU = new THREE.Vector3(), _ohW = new THREE.Vector3(), _ohQ = new THREE.Quaternion(), _ohR = new THREE.Quaternion();
-function pisOneHandOn(def) { return !!def && (def.pisOneHand || (!!def.clipsFrom && !(def.stance && def.stance.pose_pistol))); } /* a hero with HIS pistol clip (def.stance) holds it as animated */
+/* (906, his: "PINK shoots her PISTOL with the RIFLE pose -- as per usual for every new character"): ONE-HANDED IS A PROPERTY OF THE GUN, NOT THE HERO. Every
+   hero holds the pistol / uzi one-handed (the right arm up by code, the left arm relaxed -- ohLeftArm) BY DEFAULT; a hero who really wants a two-hand pistol
+   stance opts in with def.pisTwoHand: true (none does). The old rule (only heroes on CYANIDE's clips without their own pistol clip) left every hero with
+   his own clips or his own pose_pistol on the two-hand / rifle grips */
+const ONEHAND = { pistol: 1, uzi: 1 };
+function pisOneHandOn(def) { return !!def && !def.pisTwoHand; }
+function pisOneUse() { const rec = RECS[charId]; return !!rec && pisOneHandOn(rec.def) && !!ONEHAND[weapon()]; }
 function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || !pisOneHandOn(rec.def) || selecting || !model || !B.RightHand) return;
-  const held = (weapon() === 'pistol' || weapon() === 'uzi') && pistol.visible && pisHome === handBone();
+  const held = !!ONEHAND[weapon()] && pistol.visible && pisHome === handBone();
   ohLeftArm(rec, P);
   if (!held && (P.dualK || 0) < .002) { P.dualK = 0; return; }
   // (build 742, his: in the AIR DOWN-SHOT 'her gun was pointing backwards ... the arm was pointing down and backwards'): the down shot belongs to aimDown -- it bends
@@ -1592,7 +1598,7 @@ function flipArmAim(dt) { const P = player, rc = RECS[charId];
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'AIM THROUGH FLIPS: ' + (AFT.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AFT.on = !AFT.on; try { localStorage.setItem('jax.aft', AFT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) { window.JAX.AFT = AFT; window.JAX.flipStart = flipStart; window.JAX.pistol = pistol; window.JAX.pistolL = pistolL; window.JAX.setWeapon = setWeapon; window.JAX.WEAPONS = WEAPONS; } }, 0);
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
-  pistolL.visible = on; if (!on) { player.dualK = 0; player.dualR = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualReady(player.dtLast || .016); dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
+  pistolL.visible = on; if (!on) { if (!pisOneUse()) player.dualK = 0; player.dualR = 0; return; } /* (906) NOT while the one-hand pistol owns dualK: zeroing it every frame pinned that hold at one damp step (.36) -- the arm ~30 % up, the clip's RIFLE grip showing */ const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualReady(player.dtLast || .016); dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
   // (his: "when she RUNS, both of her arms are running at the same offset, so she's swinging both arms forward and both arms back instead of one
   // at a time"): the left arm no longer COPIES the right arm's animated swing. Each left bone's mirrored target (T) is blended with its own clip
