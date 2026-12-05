@@ -1009,7 +1009,7 @@ function aimYL(from, dir) { aimPri(from, dir, true); }
 //   TIER 3  a LOW BRICK: a level cell up to AIMPRI.drop m under her shot line, AIMPRI.near..far m ahead along her heading, nearer than whatever the
 //           level shot meets -- only when tiers 1 and 2 found nothing (a crate cell wins over a plain brick). It never steals from tier 1, however close.
 // loc: from / dir / her position are in her local frame (off the flat world); every world test maps out with gfW.
-const AIMPRI = { lat: .45, latD: 3, drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 };
+const AIMPRI = { lat: .45, latD: 3, drop: 1.5, near: .9, far: 8, step: .3, dstep: .25 }; const ROOF = { lower: 2, pitch: .45 }; /* (build 870) a lower floor: 2 m under her feet; its targets within ~24 deg of level */
 // THE AIM TARGET REGISTRY (build 742): aimRegister(tier, name, list) -- list(add) calls add(pt, r, ref) for each live shootable: pt() its aim point
 // (world, fresh), r its radius (its own body never blocks its line of sight), ref its record (gone when ref.alive === false / ref.down / ref.dead).
 // The touch assist (aimPri), the desktop / pad ADS snap (xsPick) read the same list. Tier 1 enemies, 2 objectives, 3 barrels / props.
@@ -1050,7 +1050,12 @@ function aimPri(from, dir, loc) {
   // the highest tier wins, unless a lower tier's pick is both NEARER and more CENTRED (she is clearly on it: build 515). Then the low-brick scan.
   let best = null, ty = 0; const pick = [];
   const seenR = (pos, d, r) => { const climb = (pos.y - from.y) / Math.max(1, d); return (d < wall + r + .3 || Math.abs(climb) > ASSIST.over) && climb > -below && losClearR(fW, W(pos), r); };
-  for (const C of aimCands()) { const pos = L(C.pt()), sc = cone(pos, C.tier > 1 ? 1.3 : 1); if (sc === null) continue; const d = cone.d, off = cone.off;
+  /* (build 870, his on 869: "on top of a building with the ROCKET LAUNCHER I tried to shoot it STRAIGHT, and it shot DOWN through the building"): standing, a
+     target on a LOWER FLOOR (over ROOF.lower m under her feet: the street from a roof) is only an enemy / an objective, and only within ROOF.pitch of level;
+     a barrel / prop down there never pulls her shot. Measured from 14 roofs x 4 headings: 47 / 56 level shots had pitched down (barrels on the street at
+     -9 deg, props at -23, the roof's own edge bricks at -59) -> see the low-brick rule below. In the air the old reach holds (the down-shots, build 673). */
+  const feetY = L(P.pos).y, lowerOK = (pos, d, tier) => !P.grounded || pos.y > feetY - ROOF.lower || (tier < 3 && (pos.y - from.y) / Math.max(1, d) > -ROOF.pitch);
+  for (const C of aimCands()) { const pos = L(C.pt()), sc = cone(pos, C.tier > 1 ? 1.3 : 1); if (sc === null) continue; const d = cone.d, off = cone.off; if (!lowerOK(pos, d, C.tier)) continue;
     if (pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) pick[C.tier] = { pos, sc, d, off, C }; }
   { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }
@@ -1059,7 +1064,7 @@ function aimPri(from, dir, loc) {
     for (let t = AIMPRI.near; t <= AIMPRI.far && t < wall && !crate; t += AIMPRI.step) for (let dr = AIMPRI.dstep; dr <= AIMPRI.drop; dr += AIMPRI.dstep) {
       const w = W(_v.set(from.x + hx * t, from.y + (dir.y / h) * t - dr, from.z + hz * t)), cl = cells.get(key(Math.floor(w.x / CELL), Math.floor(w.y / CELL), Math.floor(w.z / CELL)));
       if (!cl) continue; const cw = new THREE.Vector3((cl.i + .5) * CELL, (cl.j + .5) * CELL, (cl.k + .5) * CELL);
-      if (!losClear(fW, cw)) break; const c = L(cw); if (cl.fam && cl.fam.startsWith('crate')) crate = c; else if (!brick) brick = c; break; }
+      if (!losClear(fW, cw)) break; const c = L(cw); if (P.grounded && c.y < feetY + .05) break; /* (build 870) a brick ON her level or above only: never the roof / floor she stands on, nor its edge under the drop */ if (cl.fam && cl.fam.startsWith('crate')) crate = c; else if (!brick) brick = c; break; }
     const c = crate || brick; if (c) { best = c; ty = c.y; } }
   XH.tgt = best ? W(new THREE.Vector3(best.x, ty, best.z)) : null; /* (build 515) the crosshair sits on what the assist picked */
   if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
@@ -1225,7 +1230,7 @@ setTimeout(() => { const mk = (lbl, click) => { const b = document.createElement
   mk(() => 'AIM TARGETS: ' + (AIMT.mode === 'ALL' ? 'ALL' : 'ENEMIES ONLY'), () => { AIMT.mode = AIMT.mode === 'ALL' ? 'ENEMIES' : 'ALL'; try { localStorage.setItem('jax.aimtgt', AIMT.mode); } catch (e) {} });
   mk(() => 'AIR BOMB HOVER: ' + (AIRNADE.hov ? 'ON' : 'OFF'), () => { AIRNADE.hov = !AIRNADE.hov; try { localStorage.setItem('jax.airbombhov', AIRNADE.hov ? '1' : '0'); } catch (e) {} });
   mk(() => 'AIR GRENADE: ' + AIRNADE.mode, () => { AIRNADE.mode = AIRNADE.mode === 'DROP' ? 'THROW' : 'DROP'; try { localStorage.setItem('jax.airnade', AIRNADE.mode); } catch (e) {} });
-  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.relOn = relOn; window.JAX.hConeOK = p => hConeOK(p); window.JAX.relShotT = (d, g, m) => relShot(d, g, m); window.JAX.GUNS = GUNS; window.JAX.worldGun = (g, p) => worldGun(g, p); window.JAX.LOAD = LOAD; window.JAX.gunCatch = D => gunCatch(D); window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; window.JAX.DSA = DSA; } }, 0);
+  if (window.JAX) { window.JAX.XS = XS; window.JAX.ADS = ADS; window.JAX.HOL = HOL; window.JAX.xsPick = xsPick; window.JAX.relOn = relOn; window.JAX.aimProbe = () => { const P = player, dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))), m = gravPt(new THREE.Vector3(P.pos.x, P.pos.y + MUZ.up, P.pos.z)).clone(); aimY(m, dir); return { dir: [+dir.x.toFixed(2), +dir.y.toFixed(2), +dir.z.toFixed(2)], pitchDeg: +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1), tgt: XH.tgt ? XH.tgt.toArray().map(v => +v.toFixed(2)) : null, tier: XH.tgtC ? XH.tgtC.name : (XH.tgt ? 'brick' : null), grounded: P.grounded, downT: P.downT }; }; window.JAX.hConeOK = p => hConeOK(p); window.JAX.relShotT = (d, g, m) => relShot(d, g, m); window.JAX.GUNS = GUNS; window.JAX.worldGun = (g, p) => worldGun(g, p); window.JAX.LOAD = LOAD; window.JAX.gunCatch = D => gunCatch(D); window.JAX.AIRNADE = AIRNADE; window.JAX.aimCands = aimCands; window.JAX.AIMT = AIMT; window.JAX.DSA = DSA; } }, 0);
 let pisHome = null;
 // DUAL PISTOLS (build 189, his: "double pistols... RT shoots the right one, LT the left; on mobile it alternates both"): no new poses -- each
 // frame her LEFT ARM is set to the MIRROR of her right (shoulder -> hand, in her own model space: each bone's turn off its bind pose,
