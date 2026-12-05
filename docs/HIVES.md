@@ -59,3 +59,7 @@ Every enemy kind gets its OWN style of base, with its own way to kill it.
      May become its own enemy rather than this one.
   4. **Jumping spider:** hops, then a brief **jet burst** from ONE jet on its underside pointing straight down
      (a few seconds of hovering hop, steering a little), then lands. Not flying -- a jetpack hop.
+
+- **SPIDER BASE FALSE BOTTOM** (builds 848 / 8xx): the hut stands on an unbreakable 3 m brick mound (a stair down from the door); a 3.5 m x 3 m pit under a
+  flush lid holds the treasure; the base blows -> the lid shatters in, the crate glows at the bottom, a jump pad in the back corner throws her out through the
+  doorway. FUTURE (Colin): the pit is the ENTRANCE to an UNDERGROUND TUNNEL SYSTEM found with the goggles' x-ray / heat view -- keep the pit walls free for a doorway.
