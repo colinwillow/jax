@@ -1058,7 +1058,7 @@ function loadTick(dt) { rackSync();
   if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } const d = D.m.position.distanceTo(_pfA); if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
   LOAD.near = best;
   eqPromptTick(best);
-  /* (build 401) EQUIP = PRESS AND HOLD: the right thumb down and still (no swipe, no travel), G, or gamepad Y (build 862; was LB) -- the ring fills over LOAD.holdT; full = equip;
+  /* (build 401) EQUIP = PRESS AND HOLD: the right thumb down and still (no swipe, no travel), G, or gamepad Y (build 864; was LB) -- the ring fills over LOAD.holdT; full = equip;
      let go early and it drains back fast. A tap is a plain right-pad tap (the jump) again; a swipe cancels and does its own verb */
   const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < .35 && R.t0 > (LOAD.armT || 0), held = !!best && !selecting && (thumb || keys.KeyG || LOAD.padHold);
   if (held) { LOAD.hold += dt; if (LOAD.hold >= LOAD.holdT) { LOAD.hold = 0; LOAD.armT = R.id !== null ? R.t0 : LOAD.armT; sfxSet('clang', .35, 1.5, 1.7); loadTake(best); return; } }

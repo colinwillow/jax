@@ -73,7 +73,7 @@ function update(dt) {
   if (TPS.on && !selecting) tpsTarget(); // (build 187) where the crosshair really points: a ray from the camera into the world
   if (TPS.on && (input.tpsAim || input.firing) && !input.aiming) { // aim at the crosshair's point (build 187: and SHOOTING counts as aiming)
     { const a = tpsYaw(P); aimW.set(Math.sin(a), 0, Math.cos(a)); aimNow = true; } } /* the camera's flat heading: aiming down no longer swings her body */
-  /* (build 862, his: "when you look UP the camera physically goes DOWN ... she starts looking BACKWARDS. Her whole body does 180 degrees"). MEASURED (three.js,
+  /* (build 864, his: "when you look UP the camera physically goes DOWN ... she starts looking BACKWARDS. Her whole body does 180 degrees"). MEASURED (three.js,
      the TPS camera as built below): with the over-the-shoulder view on and her NOT firing (a gamepad / mouse look), facing fell through to this desktop
      mouse branch -- a ray onto a flat plane at her CHEST. Looking up drops the camera under her chest (from ~3 deg up), and the upward ray meets that plane
      BETWEEN the camera and her, i.e. behind her: facing 159 deg at 11 deg up, 133 deg at the 32 deg limit (tpsYaw stays 1 deg). Now this branch is for the
@@ -1612,7 +1612,7 @@ setTimeout(() => { const M = ['BOTH', 'PULL-IN', 'SWING'], b = document.createEl
 // most likely memory). No reload is ever triggered here.
 const CRUMB = { t0: performance.now(), err: '', why: '', hid: 0, last: null };
 try { const p = JSON.parse(localStorage.getItem('jax.crumb') || 'null'); if (p && !p.clean) CRUMB.last = p; } catch (e) {}
-/* (build 862) the PAD breadcrumb (his 861: the controls died after a gun pickup / ~15 min): pad id, connected, s since its last input, reconnects, why it last
+/* (build 864) the PAD breadcrumb (his 861: the controls died after a gun pickup / ~15 min): pad id, connected, s since its last input, reconnects, why it last
    reset, the input modes live (06 gpModes) -- plus the frame-error count + last message (a system throwing every frame = rendering on, input dead) */
 function crumbPad() { try { return { id: (GP.id || '').slice(0, 40), conn: GP.conn ? 1 : 0, lastIn: GP.lastT ? Math.round((performance.now() - GP.lastT) / 1000) : null, re: GP.n || 0, why: GP.why || '', modes: gpModes().join(',') }; } catch (e) { return { e: String(e.message).slice(0, 60) }; } }
 function crumbSave(clean) { try { const m = renderer.info.memory, pm = performance.memory;
@@ -1630,6 +1630,6 @@ setTimeout(() => { const L = CRUMB.last; if (!L || typeof perfRow !== 'function'
   const d = document.createElement('div'); d.style.cssText = 'font:800 10px/1.4 system-ui;color:#ffb0b0;padding:4px 0;white-space:normal';
   d.textContent = `LAST SESSION ENDED UNEXPECTEDLY (${L.at}, build ${L.b}, ${L.st}, hero ${L.hero}, up ${L.up} s; GPU geo ${L.geo} tex ${L.tex}; heap ${L.heap ?? '?'} MB; heroes ${L.heroes}): ${guess}` + (L.pad ? ` | PAD ${L.pad.id || 'none'} conn ${L.pad.conn} last input ${L.pad.lastIn ?? '-'} s ago, reconnects ${L.pad.re}, reset: ${L.pad.why || '-'}, modes: ${L.pad.modes || '-'}` : '') + (L.loopErr ? ` | FRAME ERRORS ${L.loopErr}` : '');
   perfRow('DEBUG', d); console.warn('[crumb]', d.textContent); if (window.JAX) window.JAX.lastCrash = L; }, 0);
-/* (build 862) LIVE: the pad + frame errors, in the perf panel's DEBUG (when the controls die with the game still running, open the panel and read this) */
+/* (build 864) LIVE: the pad + frame errors, in the perf panel's DEBUG (when the controls die with the game still running, open the panel and read this) */
 setTimeout(() => { if (window.JAX) { window.JAX.padDbg = crumbPad; window.JAX.LOOPERR = LOOPERR; window.JAX.GP = GP; } if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'font:800 10px/1.4 system-ui;color:#bfe9ff;padding:4px 0;white-space:normal'; perfRow('DEBUG', d);
   setInterval(() => { if (!d.isConnected || d.offsetParent === null) return; const p = crumbPad(); d.textContent = `PAD ${p.id || 'none'} | conn ${p.conn} | last input ${p.lastIn ?? '-'} s ago | reconnects ${p.re} | reset: ${p.why || '-'} | modes: ${p.modes || '-'} | frame errors ${LOOPERR.n}${LOOPERR.n ? ': ' + LOOPERR.msg : ''}`; }, 1000); }, 0);

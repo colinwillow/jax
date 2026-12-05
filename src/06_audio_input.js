@@ -683,7 +683,7 @@ document.getElementById('reset').addEventListener('click', () => buildLevel());
 //   at the TOP of it: RIGHT flick up (F / right mouse, pad X) or a jump tap (stick not pulled away) = the LIP POP flip onto the top; the next strike = the slam
 //   MOUSE / KEYS: move WASD, look mouse, fire LMB, aim RMB, jump Space, dodge Shift / Q, slide C, slam V (air), melee F, down shot X (air),
 //                 weapons 1-5 / wheel / E, grenade = its slot + LMB (thrown at the crosshair, further the higher you look)
-//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the air attack; L stick DOWN + X = the slam), Y: tap = next weapon, hold by a world gun = equip it (build 862),
+//   GAMEPAD (standard): move L stick, look R stick, fire RT, aim LT, jump A, dodge B, melee X (in the air: the air attack; L stick DOWN + X = the slam), Y: tap = next weapon, hold by a world gun = equip it (build 864),
 //                 LB = sprint, RB = quick grenade, slide R3 (running), down shot LT+RT in the air... d-pad left / right = weapons too
 const TPS = { on: false, pad: false, lock: false, pitch: .18, sensX: .0026, sensY: .0022, padX: 2.6, padY: 1.8, dist: 4.6, side: .62, hgt: 1.55, aimD: 30 };
 const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.appendChild(xhair);
@@ -699,7 +699,7 @@ cv.addEventListener('touchstart', () => { TPS.pad = false; }, { passive: true })
    held thumb was let go mid-hold -- the held jump died, and a cancel inside 220 ms even read as a tap. The canvas and the sticks now swallow the raw touch
    events (non-passive preventDefault): no loupe, no callout, no double-tap zoom, no stolen holds; the pointer events the game reads are untouched */
 for (const el of [cv, ...['pads', 'bombbtn', 'wswap', 'cam'].map(i => document.getElementById(i))]) if (el) for (const ev of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-/* (build 862, his on 861: "Xbox controller disconnected" over and over, and twice the controls died, once right after picking up a gun) THE PAD, ROBUST:
+/* (build 864, his on 861: "Xbox controller disconnected" over and over, and twice the controls died, once right after picking up a gun) THE PAD, ROBUST:
    navigator.getGamepads() is read fresh every frame (never a stored pad), the pad is followed by its ID (a reconnect can come back at a new index), and a
    drop / a new pad / the menu taking the pad CLEARS every pad-held state (gpReset): the equip hold, the sprint, the jet hold, RB's grenade wind-up, the
    air bomb's hold, the Y tap timer. Nothing the pad latched can stay latched once the pad is gone. On a reconnect the buttons already down are taken as
@@ -768,7 +768,7 @@ function readInput() {
   ADS.on = false;
   if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; ADS.on = mouse.aim && !HOL.on; }
   const g = readPad();
-  if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn)) gpReset('pad off'); /* (build 862) the pad block not running = nothing it latched stays held */
+  if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn)) gpReset('pad off'); /* (build 864) the pad block not running = nothing it latched stays held */
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
@@ -791,8 +791,8 @@ function readInput() {
     // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (LB still equips too.)
     if (g.hit(3)) { GP.yT = performance.now(); GP.yN = 0; GP.yNear = !!LOAD.near; } if (GP.yT && g.held(3)) GP.yN++; if (GP.yT && !g.held(3)) { if (!GP.yNear && !LOAD.near && (performance.now() - GP.yT < 350 || GP.yN <= 2)) { HOL.on = false; swapTo(wpn + 1); } GP.yT = 0; }
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 862) LB is ONLY the sprint now */
-    LOAD.padHold = g.held(3); /* (build 862, his: "Y should be the way you swap weapons rather than LB"): Y HELD by a world gun = the equip hold (05g), a Y TAP = the next gun; LB no longer equips */
+    input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 864) LB is ONLY the sprint now */
+    LOAD.padHold = g.held(3); /* (build 864, his: "Y should be the way you swap weapons rather than LB"): Y HELD by a world gun = the equip hold (05g), a Y TAP = the next gun; LB no longer equips */
     if (g.hit(5) && airNadeOK()) airNadeDown('pad'); else if (AIRNADE.btn === 'pad' && !g.held(5)) airNadeUp(); /* (build 677) in the air: tap = drop, hold = drop aim */
     else if (g.hit(5)) { QN.held = true; GP.qn = true; } else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; GP.qn = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
