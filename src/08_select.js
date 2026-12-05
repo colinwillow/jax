@@ -39,9 +39,11 @@ loadChar(CHARS[selIdx]).then(r => { try { heroWarm(r); } catch (e) {} return r; 
     const FLIPS = { fps: 24, img: new Image() }; FLIPS.img.src = './images/ui/start_flip.webp?v=' + BUILD;
     if (autoGo) { const tryGo = n => { if (selecting && model) selGo(); if (selecting && n < 80) setTimeout(() => tryGo(n + 1), 150); else go(); }; setTimeout(() => tryGo(0), 200); } /* (899) into play FIRST (its loader covers the screen), then the boot screen goes: the title never shows; retried until play has really begun */ else if (!tap) setTimeout(go, 350);
     else if (window.EMB && window.EMB.on) { /* (932) THE EMBLEM: loaded -> LOCK IN (PRESS START); one tap anywhere / A / START -> the keystone UNLOCK, then into the title */
-      try { sfxSet('ui', .35, .8, .85); } catch (er) {} window.EMB.lock(); let fired = false;
+      /* (936, his: 'satisfying, tactile clicks / ticks / metal locking into place, never a big metal bang'): the emblem's ticks = the UI tick, rising; the lock = a soft gun-latch click; the unlock = the rifle's latch, quiet */
+      window.EMB.sfx = (k, i) => { try { if (k === 'tick') sfxSet('ui', .26, 1.05 + (i || 0) * .06, 1.08 + (i || 0) * .06); else if (k === 'latch') { sfxSet('eq_pistol', .32, 1.05, 1.12); sfxSet('ui', .3, .7, .74); } else if (k === 'unlatch') sfxSet('eq_rifle', .26, 1.1, 1.18); } catch (er) {} };
+      window.EMB.lock(); let fired = false;
       const fire = e => { if (fired) return; fired = true; if (e) { e.preventDefault(); e.stopPropagation(); }
-        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} try { sfxSure('cv_big', .75, .98, 1.02); sfxSure('ui', .5, 1.05, 1.15); } catch (er) {}
+        try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} /* (936) the emblem's own tactile unlock sounds, no cha-ching */
         window.EMB.unlock(go); };
       setTimeout(() => { L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', fire); L.addEventListener('touchstart', fire, { passive: false }); window.__lstartFire = fire; }, 600); }
     else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';

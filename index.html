@@ -395,8 +395,8 @@
   var box = document.createElement('div'); box.id = 'emb'; var S = document.createElementNS(NS, 'svg'); S.setAttribute('viewBox', '0 0 1000 620'); box.appendChild(S); L.appendChild(box);
   function el(t, a, par) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); (par || S).appendChild(e); return e; }
   function grp(id, ox, oy, par) { var g = el('g', { id: 'emb-' + id }, par); g.style.transformOrigin = (ox == null ? CX : ox) + 'px ' + (oy == null ? CY : oy) + 'px'; return g; }
-  function neon(par, d, w, extra) { w = w || 3; var o = extra || {};   /* the baked glow: wide soft + core + hot centre */
-    el('path', Object.assign({ d: d, fill: 'none', stroke: MG, 'stroke-width': w * 4.2, 'stroke-opacity': .16, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o), par);
+  function neon(par, d, w, extra) { w = (w || 3) * 1.65; var o = extra || {};   /* the baked glow: wide soft + core + hot centre; (936, his: 'make the lines thicker') x1.65 */
+    el('path', Object.assign({ d: d, fill: 'none', stroke: MG, 'stroke-width': w * 4.6, 'stroke-opacity': .14, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o), par); el('path', Object.assign({ d: d, fill: 'none', stroke: MG, 'stroke-width': w * 2.2, 'stroke-opacity': .28, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o), par);
     var c = el('path', Object.assign({ d: d, fill: 'none', stroke: MG, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o), par);
     el('path', Object.assign({ d: d, fill: 'none', stroke: HOT, 'stroke-width': Math.max(.8, w * .32), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': .9 }, o), par); return c; }
   function circ(cx, cy, r) { return 'M ' + (cx - r) + ' ' + cy + ' a ' + r + ' ' + r + ' 0 1 0 ' + (2 * r) + ' 0 a ' + r + ' ' + r + ' 0 1 0 ' + (-2 * r) + ' 0'; }
@@ -426,9 +426,13 @@
     var ch = P['chev' + a[0]] = grp('chev' + a[0], x(250), CY); neon(ch, 'M ' + x(235) + ' 161 L ' + x(250) + ' 175 L ' + x(235) + ' 189 M ' + x(258) + ' 161 L ' + x(273) + ' 175 L ' + x(258) + ' 189', 2.6);
     var di = P['dia' + a[0]] = grp('dia' + a[0], x(355), CY); neon(di, 'M ' + x(340) + ' 175 L ' + x(355) + ' 160 L ' + x(370) + ' 175 L ' + x(355) + ' 190 Z', 2.4); neon(di, 'M ' + x(348) + ' 175 L ' + x(355) + ' 168 L ' + x(362) + ' 175 L ' + x(355) + ' 182 Z', 1.4); });
   /* the word */
-  P.word = grp('word', CX, 352); var wg = function (t) { var g = el('g', {}, P.word);
-    [[10, .16, MG], [3, 1, MG], [0, 1, HOT]].forEach(function (k) { var tx = el('text', { x: CX, y: 368, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 800, 'font-size': 54, 'letter-spacing': 22, fill: k[0] ? 'none' : HOT, stroke: k[0] ? k[2] : 'none', 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, g); tx.textContent = t; }); return g; };
-  P.wLoad = wg('LOADING'); P.wStart = wg('PRESS START'); P.wStart.style.opacity = 0;
+  /* the word (936, his: 'drop the plain font -- use our painted word art'): PRESS = images/ui/press_loaded.webp, START = images/ui/start_word.webp (the START lettering
+     cut out of his start_loaded.webp); LOADING has no art yet, so it is drawn to match that START lettering (spaced heavy caps, a pale core in a thick magenta glow) */
+  P.word = grp('word', CX, 352);
+  P.wLoad = el('g', {}, P.word); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX, y: 374, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, P.wLoad); tx.textContent = 'LOADING'; });
+  (function () { var tx = el('text', { x: CX, y: 374, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, P.wLoad); tx.textContent = 'LOADING'; })();
+  P.wStart = el('g', {}, P.word); el('image', { href: './images/ui/press_loaded.webp', x: 128, y: 300, width: 282, height: 94, preserveAspectRatio: 'xMidYMid meet' }, P.wStart);
+  el('image', { href: './images/ui/start_word.webp', x: 420, y: 318, width: 452, height: 64, preserveAspectRatio: 'xMidYMid meet' }, P.wStart); P.wStart.style.opacity = 0;
   /* the bar: a long pointed frame + its fill (scaled from the left), clipped to the frame */
   var bar = 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z';
   P.barF = grp('barF', CX, 425); neon(P.barF, bar, 2.6); neon(P.barF, 'M 214 425 L 200 425 M 786 425 L 800 425', 2.4);
@@ -448,7 +452,8 @@
   function run(e, kf, o) { var a = e.animate(kf, o); live.push(a); return a; }
   function stopAll() { live.forEach(function (a) { try { a.commitStyles && a.commitStyles(); } catch (er) {} a.cancel(); }); live = []; }
   function rotNow(k) { var a = R[k].a; if (!a) return 0; return (((a.currentTime || 0) % R[k].d) / R[k].d) * 360 * R[k].s; }
-  var EMB = window.EMB = { on: true, P: P, R: R, get stage() { return stage; } };
+  var EMB = window.EMB = { on: true, P: P, R: R, get stage() { return stage; }, sfx: function () {} }; /* sfx(kind, i): 'tick' / 'latch' / 'unlatch' -- the game maps them to its own clicks (08) */
+  var snd = function (k, i, at) { setTimeout(function () { try { EMB.sfx(k, i); } catch (e) {} }, at || 0); };
   EMB.loading = function () { stage = 'loading';
     Object.keys(R).forEach(function (k) { R[k].a = run(P[k], [{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + (360 * R[k].s) + 'deg)' }], { duration: R[k].d, iterations: Infinity, easing: k === 'ring2' ? 'steps(48, end)' : 'linear' }); });
     [['chevL', -1], ['chevR', 1]].forEach(function (c, i) { run(P[c[0]], [{ transform: 'translateX(0)', opacity: .55 }, { transform: 'translateX(' + (c[1] * 14) + 'px)', opacity: 1 }, { transform: 'translateX(' + (c[1] * 22) + 'px)', opacity: .35 }], { duration: 1500, iterations: Infinity, easing: 'ease-out' }); });
@@ -458,7 +463,7 @@
     run(P.wLoad, [{ opacity: 1 }, { opacity: .55 }, { opacity: 1 }], { duration: 1800, iterations: Infinity, easing: 'ease-in-out' });
     (P.sparks || []).forEach(function (sp, i) { run(sp, [{ strokeDashoffset: 926 }, { strokeDashoffset: 0 }], { duration: 2400 + (i % 3) * 500, iterations: Infinity, delay: i * 260, easing: 'linear' }); });
     (function fill() { if (stage !== 'loading') return; var v = Math.max(0, Math.min(1, window.LOADSHOWN || 0)); P.barFill.style.transform = 'scaleX(' + v.toFixed(4) + ')'; requestAnimationFrame(fill); })(); };
-  EMB.lock = function () { if (stage === 'lock' || stage === 'unlock') return; var ang = {}; Object.keys(R).forEach(function (k) { ang[k] = rotNow(k); }); stopAll(); stage = 'lock';
+  EMB.lock = function () { if (stage === 'lock' || stage === 'unlock') return; snd('tick', 0, 60); snd('tick', 1, 200); snd('tick', 2, 340); snd('latch', 0, 520); var ang = {}; Object.keys(R).forEach(function (k) { ang[k] = rotNow(k); }); stopAll(); stage = 'lock';
     P.barFill.style.transform = 'scaleX(1)'; P.scan.style.opacity = 0;
     Object.keys(R).forEach(function (k) { var a0 = ang[k], to = Math.round(a0 / 90) * 90; P[k].style.transform = 'rotate(' + to + 'deg)';
       run(P[k], [{ transform: 'rotate(' + a0 + 'deg)' }, { transform: 'rotate(' + (to + (to > a0 ? 6 : -6)) + 'deg)', offset: .75 }, { transform: 'rotate(' + to + 'deg)' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' }); });
@@ -470,7 +475,7 @@
       run(P.wStart, [{ opacity: 0, transform: 'scale(1.08)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, delay: 120, fill: 'forwards', easing: 'ease-out' });
       setTimeout(function () { if (stage !== 'lock') return; run(P.wStart, [{ opacity: 1 }, { opacity: .5 }, { opacity: 1 }], { duration: 1400, iterations: Infinity, easing: 'ease-in-out' });
         run(P.ring1, [{ opacity: 1 }, { opacity: .7 }, { opacity: 1 }], { duration: 2200, iterations: Infinity, easing: 'ease-in-out' }); }, 420); }, 520); };
-  EMB.unlock = function (done) { if (stage === 'unlock') return; if (stage !== 'lock') EMB.lock(); stage = 'unlock'; var rest = {}; Object.keys(R).forEach(function (k) { rest[k] = P[k].style.transform || 'rotate(0deg)'; }); stopAll();
+  EMB.unlock = function (done) { if (stage === 'unlock') return; if (stage !== 'lock') EMB.lock(); stage = 'unlock'; snd('unlatch', 0, 0); snd('tick', 3, 120); snd('tick', 4, 230); snd('tick', 5, 340); snd('tick', 6, 450); var rest = {}; Object.keys(R).forEach(function (k) { rest[k] = P[k].style.transform || 'rotate(0deg)'; }); stopAll();
     var D = 900, E = 'cubic-bezier(.5,0,.2,1)', o = { duration: D, easing: E, fill: 'forwards' };
     /* rings counter-rotate into place (a keystone turn) */
     [['ringO', 90], ['ring1', -120], ['ring2', 120], ['ring3', -240]].forEach(function (r) { run(P[r[0]], [{ transform: rest[r[0]] }, { transform: rest[r[0]] + ' rotate(' + r[1] + 'deg)' }], { duration: 520, easing: 'cubic-bezier(.3,.6,.2,1)', fill: 'forwards' }); });
@@ -485,7 +490,7 @@
   EMB.loading();
 })();
 </script>
-<div id="build">BUILD 935</div>
+<div id="build">BUILD 936</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -562,7 +567,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=935', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
+const V = 'v=936', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)
