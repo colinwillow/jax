@@ -811,14 +811,56 @@ function jetBody() { const P = player; let R = .22, top = 1.7, Rb = .18; try { c
 // moving goal (her back socket, re-read every frame): LIFT (straight up, thrusters lit) -> OVER (seek a point JFLY.arc m above-behind her) -> ARRIVE (seek the
 // socket itself, its speed scaled down inside JFLY.slow m) -> LAND (the last ~.3 s it turns to her heading and settles on; a thunk). One slow roll, no flips.
 // Exhaust: shaped sparks down its thrust line. Perf: JET FLY SPEED / ACCEL / ARC.
-const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2, clear: .3, margin: .12, apex: .55, split: .7, settle: .1, bodyC: {}, pickT: 1.05, flip: true, uA: .38, uB: .62, dockT: .2, apexUp: .55, bob: .08 }; /* (797) ~1.5x faster: the whole flight ~1 s */
-try { for (const k of ['vMax', 'aMax', 'arc', 'pickT']) { const v = +localStorage.getItem('jax.jfly2.' + k); if (v > 0) JFLY[k] = v; } if (localStorage.getItem('jax.jfly2.flip') === '0') JFLY.flip = false; } catch (e) {}
+const JFLY = { vMax: 15, aMax: 52, arc: 1.4, lift: .2, slow: 1.4, tMax: 1.3, blend: .15, gate: .75, fin: .2, clear: .3, margin: .12, apex: .55, split: .7, settle: .1, bodyC: {}, pickT: 1.05, flip: true, mode: 'seek', sMax: 9, sAcc: 24, slowR: 1.6, dockR: .22, dockV: 2.2, dockT: .14, lead: .35, boostT: .35, giveT: 6, giveD: 25, uA: .38, uB: .62, dockT: .2, apexUp: .55, bob: .08 }; /* (797) ~1.5x faster: the whole flight ~1 s */
+try { for (const k of ['vMax', 'aMax', 'arc', 'pickT', 'sMax', 'sAcc', 'dockR', 'lead']) { const v = +localStorage.getItem('jax.jfly2.' + k); if (v > 0) JFLY[k] = v; } if (localStorage.getItem('jax.jfly2.flip') === '0') JFLY.flip = false; const m = localStorage.getItem('jax.jfly2.mode'); if (m) JFLY.mode = m; } catch (e) {}
 const _pfM = new THREE.Matrix4(), _jfG2 = new THREE.Vector3(), _jfT = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, _jfG = new THREE.Vector3(), _jfD2 = new THREE.Vector3(), _jfQ = new THREE.Quaternion(), _jfQ2 = new THREE.Quaternion(), _jfE = new THREE.Euler();
+/* (947, his: "if I run through the jetpack, it flies up and tries to CATCH UP with me -- like BOIDS, a SEEKING behaviour ... if I run from it, it keeps
+   trying to attach to me" + his ROBITS guns on little jets): THE SEEK AGENT. The pack is a free body in WORLD space (position, velocity, orientation):
+   - LAUNCH: the first JFLY.boostT s it boosts UP off the pickup (+ its one FLIP, FLIP ON/OFF) with a thrust puff
+   - PURSUIT: steer (capped accel JFLY.sAcc, max speed JFLY.sMax) toward a goal that LEADS her (her velocity x JFLY.lead, scaled by distance): from far /
+     in front, a GATE behind + above her back (so it comes in from behind / over, never through her); once behind her, her live back MOUNT itself, its
+     desired velocity = hers + the arrive term (slows inside JFLY.slowR), so it matches her pace and settles in. She sprints past its max speed -> it falls
+     behind and catches up when she slows / turns
+   - AVOID: her body (a capsule from her measured torso, 880) pushes it out + up; a solid block just ahead along its velocity lifts it over
+   - LOOK: it faces her mount pose, BANKED into its thrust (tilt by its acceleration, damped -- a slight wobble), two jet streams from its sides flaring
+     with the thrust, a little bob when it hovers close
+   - DOCK: only within JFLY.dockR of the mount AND moving with her (relative speed < JFLY.dockV): a JFLY.dockT ease onto the exact pose, then the click +
+     squash. If she pulls away mid-dock (> 2.5 x dockR) it lets go and keeps chasing. GIVE UP (snap on) only after JFLY.giveT s or JFLY.giveD m.
+   Perf: JET PICKUP MODE SEEK / TIMED (939's beat), JET SEEK SPEED / ACCEL / DOCK RADIUS / LEAD */
+const _jkS = new THREE.Vector3(), _jkG = new THREE.Vector3(), _jkD = new THREE.Vector3(), _jkA = new THREE.Vector3(), _jkQ = new THREE.Quaternion(), _jkQ2 = new THREE.Quaternion();
+function jetSeek(F, dt, up, back) { const o = F.obj, P = player, T = _jfT.p, B = F.body; dt = Math.min(dt, .05);
+  if (!F.sk) { F.sk = { a: new THREE.Vector3(), tilt: new THREE.Vector3(), dock: -1, q: o.quaternion.clone() }; F.v.copy(up).multiplyScalar(3.2); /* (a hop, not a rocket: it stays in the camera's frame) */ ringFx(o.position.clone(), { kind: 'shock', r: .7, normal: up.clone(), tint: [.6, 1.8, 2.2] }); sfxSet('whoosh', .5, .8, .9); }
+  const K = F.sk, d = o.position.distanceTo(T), g2 = Math.max(.05, B.Rb - (F.off || 0) + .1), S = _jkS.copy(T).addScaledVector(back, g2), dS = o.position.distanceTo(S); /* S: just OFF her back -- it arrives + docks there, then eases in */
+  const finish = () => { o.position.copy(T); o.quaternion.copy(_jfT.q); o.scale.copy(_jfT.s); JFLY.last = { err: 0, off: 0, dur: +F.t.toFixed(2), mode: 'seek', gave: !!K.gave }; jetSquash(); F.sock(_pfA); return true; };
+  if (F.t > JFLY.giveT || d > JFLY.giveD) { K.gave = true; return finish(); } /* never lost */
+  if (K.dock >= 0) { K.dock += dt; const k0 = Math.min(1, K.dock / JFLY.dockT), k = k0 * k0 * (3 - 2 * k0); /* the last few cm, eased; she pulls away -> it lets go */
+    if (o.position.distanceTo(S) > JFLY.dockR * 2.5 + g2 && d > g2 + JFLY.dockR * 2.5) { K.dock = -1; } else { o.position.copy(K.dp).lerp(T, k); o.quaternion.copy(K.dq).slerp(_jfT.q, k); o.scale.copy(K.ds).lerp(_jfT.s, k); if (k0 >= 1) return finish(); F.sock(_pfA); return false; } }
+  /* the GOAL */ const lead = _jkD.copy(P.vel).multiplyScalar(JFLY.lead * clamp(d / 3, 0, 1)), rx = o.position.x - P.pos.x, rz = o.position.z - P.pos.z, behind = rx * back.x + rz * back.z;
+  const gateD = Math.max(F.G || .8, B.R + .3), boosting = F.t < JFLY.boostT;
+  if (boosting) _jkG.copy(o.position).addScaledVector(up, 1.1);
+  else if (d > gateD * 1.6 || behind < gateD * .5) _jkG.copy(T).add(lead).addScaledVector(back, gateD).addScaledVector(up, .45 + .25 * clamp(1 - behind / gateD, 0, 1));
+  else _jkG.copy(S).add(lead);
+  if (!boosting && d < .9 && P.vel.lengthSq() < 1) _jkG.addScaledVector(up, .04 * Math.sin(F.t * 5)); /* a little bob, hovering close */
+  /* desired velocity: hers + the arrive term */ const to = _jkA.copy(_jkG).sub(o.position), dl = to.length(); const want = to.multiplyScalar(dl > 1e-4 ? JFLY.sMax * Math.min(1, dl / JFLY.slowR) / dl : 0);
+  if (!boosting) want.addScaledVector(P.vel, clamp(1 - d / 4, 0, 1));
+  /* AVOID her body + blocks */ { const hy = o.position.y - P.pos.y, hd = Math.hypot(rx, rz), rr = B.R + .25; if (hy > -.2 && hy < B.h + .25 && hd < rr && K.dock < 0 && d > JFLY.dockR * 1.5 && behind < B.Rb + .1) { const k = (rr - hd) / rr; want.x += rx / Math.max(hd, .01) * 8 * k; want.z += rz / Math.max(hd, .01) * 8 * k; want.addScaledVector(up, 6 * k); } }
+  if (typeof solidAt === 'function' && F.v.lengthSq() > .5) { const ah = o.position.clone().addScaledVector(F.v, .22); try { if (solidAt(ah)) want.addScaledVector(up, 10); } catch (e) {} }
+  const acc = want.sub(F.v), al = acc.length(), am = JFLY.sAcc * (boosting ? 1.15 : 1) * dt; if (al > am) acc.multiplyScalar(am / al); F.v.add(acc); if (F.v.length() > JFLY.sMax * 1.25) F.v.setLength(JFLY.sMax * 1.25);
+  o.position.addScaledVector(F.v, dt); K.a.lerp(acc.divideScalar(Math.max(dt, 1e-3)), 1 - Math.exp(-8 * dt)); /* the thrust it's pulling (smoothed) */
+  /* DOCK? */ if (!boosting && dS < JFLY.dockR && _jkD.copy(F.v).sub(P.vel).length() < JFLY.dockV) { K.dock = 0; K.dp = o.position.clone(); K.dq = o.quaternion.clone(); K.ds = o.scale.clone(); }
+  /* LOOK: her mount pose, banked into the thrust, + the launch flip; damped */ const ta = K.a.clone().addScaledVector(up, -K.a.dot(up)); const tl = Math.min(.6, ta.length() * .03);
+  _jkQ.copy(_jfT.q); if (tl > .01) _jkQ.premultiply(_jkQ2.setFromAxisAngle(new THREE.Vector3().crossVectors(up, ta).normalize(), tl));
+  if (JFLY.flip && F.t < JFLY.boostT + .25) { const fk = clamp(F.t / (JFLY.boostT + .25), 0, 1); _jkQ.premultiply(_jkQ2.setFromAxisAngle(F.ax, 6.2832 * fk * fk * (3 - 2 * fk))); }
+  K.q.slerp(_jkQ, 1 - Math.exp(-(JFLY.flip && F.t < JFLY.boostT + .25 ? 30 : 9) * dt)); o.quaternion.copy(K.q); o.scale.lerp(_jfT.s, 1 - Math.exp(-4 * dt));
+  /* the jets: two streams from its sides, flaring with the thrust */ const th = clamp(K.a.length() / 30, .15, 1); if (Math.random() < .5 + .5 * th) { const dn = new THREE.Vector3(0, -1, 0).applyQuaternion(o.quaternion), sd = new THREE.Vector3(1, 0, 0).applyQuaternion(o.quaternion);
+    for (const s of [-1, 1]) spark(o.position.clone().addScaledVector(dn, .22).addScaledVector(sd, .1 * s), dn.clone().multiplyScalar(rand(2, 4) + 4 * th).addScaledVector(F.v, .4), rand(.08, .14) + .08 * th, rand(.06, .1) + .05 * th, 8 + Math.floor(rand(0, 4)), [.6, 2, 2.4], { drag: 3 }); }
+  F.sock(_pfA); return false; }
 /* (852) the CLICK onto her back: a clamp click + a quick squash of the mounted pack (scale pulse, exact base restored) */
 function jetSquash() { const R = JETPK.root; if (!R) return; sfxSet('clang', .32, 1.35, 1.5); sfxSet('ui', .35, .7, .8); haptic(12); const s0 = R.scale.clone(), t0 = performance.now();
   const f = () => { const k = Math.min(1, (performance.now() - t0) / 180), w = Math.sin(k * Math.PI) * (1 - k * .5) * .12; R.scale.set(s0.x * (1 + w), s0.y * (1 - w), s0.z * (1 + w)); if (k < 1) requestAnimationFrame(f); else R.scale.copy(s0); }; requestAnimationFrame(f); }
 function jflyStep(F, dt) { const o = F.obj, P = player, up = gravDir(_pfB.set(0, 1, 0)).clone(), back = gravDir(_jfD2.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))).clone();
   if (F.mount) { JETPK.root.updateWorldMatrix(true, false); JETPK.root.matrixWorld.decompose(_jfT.p, _jfT.q, _jfT.s); /* her pose THIS frame */
+    if (JFLY.mode === 'seek') return jetSeek(F, dt, up, back);
     /* (852, his: "sometimes it lands 180 the wrong way ... only ONE flip ... a bit more SMOOTH ... ALWAYS land in the correct orientation"): a TIMED flight
        (F.dur .45-.6 s), no steering. POSITION: a cubic bezier start -> up over -> a gate F.gate m behind her back -> the mounted pack, re-aimed at her live
        pose every frame, so the last stretch always comes straight in along her back normal (never through her); eased in-out (cubic), then the
@@ -1250,7 +1292,9 @@ setTimeout(() => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOAD.runOn = !LOAD.runOn; try { localStorage.setItem('jax.runpick', LOAD.runOn ? '1' : '0'); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'JET PICKUP FLIP: ' + (JFLY.flip ? 'ON' : 'OFF'); lb(); /* (936) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JFLY.flip = !JFLY.flip; try { localStorage.setItem('jax.jfly2.flip', JFLY.flip ? '1' : '0'); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
-  for (const [lab, key, lo, hi, st] of [['JET PICKUP TIME s', 'pickT', .5, 2, .05], ['JET FLY SPEED', 'vMax', 3, 16, .5], ['JET FLY ACCEL', 'aMax', 8, 60, 1], ['JET FLY ARC', 'arc', 0, 3.5, .1]]) if (row) { /* (792) the jetpack's self-landing flight */
+  if (row) { const b = document.createElement('button'); const lb = () => b.textContent = 'JET PICKUP MODE: ' + JFLY.mode.toUpperCase(); lb(); /* (947) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JFLY.mode = JFLY.mode === 'seek' ? 'timed' : 'seek'; try { localStorage.setItem('jax.jfly2.mode', JFLY.mode); } catch (er) {} lb(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  for (const [lab, key, lo, hi, st] of [['JET SEEK SPEED', 'sMax', 3, 20, .5], ['JET SEEK ACCEL', 'sAcc', 6, 60, 1], ['JET DOCK RADIUS', 'dockR', .08, .6, .02], ['JET SEEK LEAD', 'lead', 0, 1.2, .05], ['JET PICKUP TIME s', 'pickT', .5, 2, .05], ['JET FLY SPEED', 'vMax', 3, 16, .5], ['JET FLY ACCEL', 'aMax', 8, 60, 1], ['JET FLY ARC', 'arc', 0, 3.5, .1]]) if (row) { /* (792) the jetpack's self-landing flight */
     const L = document.createElement('label'); L.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font:700 11px system-ui;color:#fff;padding:4px 6px';
     const t = document.createElement('span'), r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = st; r.value = JFLY[key]; r.style.width = '90px'; const lt = () => t.textContent = lab + ' ' + JFLY[key]; lt();
     for (const ev of ['pointerdown', 'touchstart']) r.addEventListener(ev, e => e.stopPropagation(), { passive: true });
