@@ -17,4 +17,11 @@ Go down this list before you report the hero. Every line says how to check it. T
 | 9 | **Voice** | `voice: 'cyanide' \| 'peaches' \| 'yellow' \| 'male' \| 'robot'` on the row (or a `VOICE_OF` line). A new performer = a row in `VOICES` (06_audio_input.js). | `heroVoice()` returns the intended profile. Perf VOICE AUTO plays it on a melee kiai and on a hurt. |
 | 10 | **Ship** | The roster row, `bash tools/bump.sh`, `bash tools/check.sh` ("check ok"). A posecheck strip (front + side, every clip family) goes to `images/feedback/<hero>_*.jpg`. | The strip shows no T-pose frame, no arm in the body, hands on the gun. |
 
+**Off-body pieces (RELIC):** armAuto and the hair / sash colliders count every vertex weighted mostly to Hips / Spine* as TORSO skin. A back pack's cables or a
+pouch hanging at the side, weighted to the spine, read as torso there (RELIC's cables made his hanging arms read 6 cm 'inside' a torso nothing touched).
+Give such pieces their own bone under the spine (RELIC: `relic_pack` under Spine2): they still ride the spine, and the measures see his body. A rig's hand
+children should be in Mixamo order (Pinky, Ring, Middle, Index, Thumb): retargetClips turns a hand's rest toward its FIRST child. `tools/herocheck.mjs <id>`
+renders idle / run / pistol / rifle (front + side), the fist close-up and a hair frame, and prints head height, armAuto, the arm-vs-torso clearance (signed
+and nearest distance), the gun mount, the one-hand barrel miss and the hair-in-collider depth.
+
 Order of operations at load (`loadChar1`, borrowed-clip heroes): retarget the borrowed clips -> arm spread (`armOut` or `armAuto`) -> cloth / hair build -> `weaponJoints` -> `skinOrphans` (every hero). A hero with its own clips skips the arm spread (readout `own clips`).

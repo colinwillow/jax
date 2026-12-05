@@ -876,7 +876,7 @@ function tlogoTick() { const el = TLOGO.el || (TLOGO.el = document.getElementByI
 const TW = { on: (() => { try { return localStorage.getItem('jax.twheel') !== '0'; } catch (e) { return true; } })(), mode: (() => { try { return localStorage.getItem('jax.tmachine') === 'PODS' ? 'PODS' : 'PRINTER'; } catch (e) { return 'PRINTER'; } })(), ins: null, R: 4, theta: 0, omega: 0, st: 'idle', target: 0, det: 0, pods: null, root: null, drag: null,
   rv: { on: (() => { try { return localStorage.getItem('jax.treveal') !== '0'; } catch (e) { return true; } })(), t: -1, flash: .12, scan: .73, end: .15, pend: false, fx: null }, clip: new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e5),
   pxPerStep: 110, fr: 2.4, snapW: 2.6, k: 70, damp: .62, wMax: 20, tinkGap: .045, tinkT: 0, landing: false,
-  col: { cyanb: '#36f4ff', cyan: '#36f4ff', cyber: '#ff3ad2', cyberx: '#c070ff', cyber4: '#ffb020', robot: '#ff8030', roach: '#ff4a8a', peaches: '#ff8fc0', robe: '#7fffd0', moussa: '#ffc23a', pink2: '#ff3aa8' } };
+  col: { cyanb: '#36f4ff', cyan: '#36f4ff', cyber: '#ff3ad2', cyberx: '#c070ff', cyber4: '#ffb020', robot: '#ff8030', roach: '#ff4a8a', peaches: '#ff8fc0', robe: '#7fffd0', moussa: '#ffc23a', pink2: '#ff3aa8', relic: '#3affc8' } };
 function twStepAng() { return Math.PI * 2 / CHARS.length; }
 function twCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function twOpProp(m, u) { Object.defineProperty(m, 'opacity', { get: () => u.uOp.value, set: v => { u.uOp.value = v; }, configurable: true }); return m; } // a shader material's opacity -> its uniform

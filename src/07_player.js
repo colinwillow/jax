@@ -213,6 +213,13 @@ const CHARS = [
   // chains, no colliders): CYANIDE's clips retargeted at load like PINK; sashChains: the chain ROOTS swung by the shared chain sim (clothBuild / clothTick, SASH
   // numbers) and pushed out of his body by bone-following capsules measured off his own skin (bodyCaps) + the ground. Cloth = the belt / hip-front sash, Cloth_2_2 = the back one
   { id: 'moussa', name: 'MOUSSA', voice: 'brute', file: './models/characters/moussa.glb?v=' + BUILD, clipsFrom: 'cyber', sashChains: ['Cloth', 'Cloth_2_2'], leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // RELIC (his models/characters/relic.glb from relic_unrigged.glb, a raw Tripo mesh: no skin): welded, AUTO-RIG PRO (Smart + AI landmarks, body + fingers, voxel bind),
+  // Mixamo names (mixamorig_X), the A-pose rest turned to a T (to_tpose.py), his back-pack cables rigid on the spine, + mixamorig_HeadTop_End. His 15 DREADLOCKS are
+  // their own material (relic_hair) and one spring chain each (hair_<k>_0..3 under the Head, chains.mjs): hairChains -> the shared chain sim with the head / neck /
+  // shoulder / upper-arm capsules (hairCaps), like PINK. His back-pack cables + antenna ride their own bone (relic_pack, under Spine2): rigid with the spine but not
+  // TORSO skin, so armAuto / hairCaps measure his body, not a cable hanging at his side. CYANIDE's clips retargeted at load; every default (armAuto 0 / 0, one-hand
+  // pistol, gun mount, finger grip, shoulder lamp: no head gear) as is. leanFix -8: his calm clip leaned back 11.6 deg (Hips -> Neck, CYANIDE 3.7): now 3.4
+  { id: 'relic', name: 'RELIC', voice: 'male', file: './models/characters/relic.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: Array.from({ length: 15 }, (_, k) => 'hair_' + k + '_0'), leanFix: -8, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -323,7 +330,7 @@ function armSpread(sc, clips, deg, min) { sc.updateMatrixWorld(true); const qi =
 // line, < 0 = inside -- for spreads 0, 3, 6 .. ARMAUTO.max deg with armMin (only what an arm lacks is added, an arm already out keeps its pose); each side
 // takes the least spread that clears by ARMAUTO.clear (none clears: the one that comes closest). A row's own armOut still wins (the robe's measured
 // cuffs); armMin: false turns the old always-add spread back on. rec.armAuto: [left, right] deg + the clearance (cm) at them (the perf LOOK readout).
-const ARMAUTO = { clips: ['calm', 'idle', 'walk', 'run_f'], frames: 4, clear: .004, step: 3, max: 45, nA: 160, nT: 500, pct: .03 }; // pct: the arm's worst few % ignored (a strap / cuff tip hanging off the sleeve must not push the whole arm out)
+const ARMAUTO = { clips: ['calm', 'idle', 'walk', 'run_f'], frames: 4, clear: .004, tie: .002, step: 3, max: 45, nA: 160, nT: 500, pct: .03 }; // pct: the arm's worst few % ignored (a strap / cuff tip hanging off the sleeve must not push the whole arm out)
 function armAuto(sc, clips) { const test = clips.filter(c => ARMAUTO.clips.includes(c.name)); let sk = null; sc.traverse(o => { if (o.isSkinnedMesh && (!sk || o.geometry.attributes.position.count > sk.geometry.attributes.position.count)) sk = o; });
   if (!sk || !test.length) return null; sc.updateMatrixWorld(true);
   const bones = sk.skeleton.bones, SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, n = SI.count, A = { Left: [], Right: [] }, T = [];
@@ -343,12 +350,14 @@ function armAuto(sc, clips) { const test = clips.filter(c => ARMAUTO.clips.inclu
           S.push(cp.subVectors(v, best[0]).dot(best[1])); } S.sort((x, y) => x - y); const s = S[Math.floor(S.length * ARMAUTO.pct)]; if (s < W[side]) W[side] = s; } }
       mx.uncacheClip(c); }
     return W; };
-  const out = [null, null], cm = [0, 0], bestW = [-1e9, -1e9], bestT = [0, 0];
+  const out = [null, null], cm = [0, 0], tab = [[], []];
   try { for (let th = 0; th <= ARMAUTO.max && (out[0] === null || out[1] === null); th += ARMAUTO.step) { const W = worst(th);
-      [W.Left, W.Right].forEach((w, k) => { if (out[k] !== null) return; if (w >= ARMAUTO.clear) { out[k] = th; cm[k] = w; } else if (w > bestW[k]) { bestW[k] = w; bestT[k] = th; } }); } }
+      [W.Left, W.Right].forEach((w, k) => { if (out[k] !== null) return; tab[k].push([th, w]); if (w >= ARMAUTO.clear) { out[k] = th; cm[k] = w; } }); } }
   finally { mx.stopAllAction(); mx.uncacheRoot(sc); rest(); }
-  for (const k of [0, 1]) if (out[k] === null) { out[k] = bestT[k]; cm[k] = bestW[k]; }
-  return { deg: out, cm: cm.map(x => +(x * 100).toFixed(2)) }; }
+  // (RELIC) none clears: the SMALLEST spread that comes within ARMAUTO.tie (2 mm) of the closest one (PINK II's left arm keeps its 33 deg: 30 is 2.6 mm worse). 'The closest' alone took 45 deg for his right arm for a
+  // 0.0 -> 0.05 cm gain (a graze no spread fixes: a run frame armMin leaves alone), throwing the arm out in every clip
+  for (const k of [0, 1]) if (out[k] === null) { const best = Math.max(...tab[k].map(x => x[1])), pick = tab[k].find(x => x[1] >= best - ARMAUTO.tie) || tab[k][0]; out[k] = pick[0]; cm[k] = pick[1]; }
+  return { deg: out, cm: cm.map(x => +(x * 100).toFixed(2)), tab: tab.map(t => t.map(([th, w]) => [th, +(w * 100).toFixed(2)])) }; }
 // FEET ON THE FLOOR: the hips path is scaled by the hips' rest height, but a rig whose legs / feet rest differently (every heroine: measured 1.0 - 3.8 cm
 // up, the whole take; ROBOTHEAD 0) floats. Sampled once at load on her own rig: the mean lowest-foot height over the take vs her rest, taken off the hips track
 function danceGround(rec, c) { const hp = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!hp) return; const sc = rec.scene, find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
