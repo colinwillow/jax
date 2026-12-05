@@ -73,7 +73,7 @@ function secBuildSb() { SEC.built = true; const [x, z] = SEC.at, P = player;
   SEC.sb = { M, bases, B: secMake(host, bases.map(S => ({ p: S.c, alive: () => S.alive }))) };
   P.pos.set(x, 0, z + 12); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
 function secTick(dt) { if (SEC.on && !SEC.built) { SEC.w = (SEC.w || 0) + dt; if (SEC.w > 1) try { secBuildSb(); } catch (e) { SEC.err = String(e && e.stack || e).slice(0, 300); SEC.on = false; console.warn('secbeacon', e); } }
-  for (const B of SEC.list) secTickOne(B, dt); secArrow(); secArmTick(dt); }
+  for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); } secArrow(); secArmTick(dt); }
 setTimeout(() => aimRegister(2, 'secstand', add => { if (!SEC.sb) return; for (const S of SEC.sb.bases) if (S.alive) add(() => S.c.clone().setY(S.c.y + 1.4), 1.3, S.T); }), 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON: ' + (SEC.mode === 'PYLON' ? 'SEPARATE PYLON' : 'CENTRAL MACHINE') + ' (reload)'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SEC.mode = SEC.mode === 'PYLON' ? 'MACHINE' : 'PYLON'; lb(); try { localStorage.setItem('jax.secmode', SEC.mode); } catch (er) {} }); perfRow('ENEMIES', b);
@@ -121,3 +121,44 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECA.style = SECA.style === 'LOCKS' ? 'HOLD' : 'LOCKS'; lb(); try { localStorage.setItem('jax.secarm', SECA.style); } catch (er) {} }); perfRow('ENEMIES', b);
   if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECA, arm: () => { const A = SECA.cur; if (A) secPress(); return A ? { on: A.on, locked: A.locked, a: A.a } : null; }, armFake: () => { const A = SECA.cur; if (A && A.on) { A.a[A.locked] = 0; secPress(); } return A ? A.locked : null; }, near: () => { const B = SEC.list[0]; if (B) { player.pos.set(B.c.x + 3, B.c.y, B.c.z + 3); player.vel.set(0, 0, 0); } return !!B; } }); }, 0);
 BANNER.msg['BEACON ARMED'] = ['BEACON', 'ARMED'];
+// ================================================================ STEP 3: THE PULSE (docs/BEACONS.md 2: "a magenta EMP SHOCKWAVE rolls out across the area (ground ring + a vertical
+// wall of shimmer, fast then slowing, ~1.2 s). Every leftover bot in the area SHORTS OUT... The area REACTS: neon signs flicker and turn pink... a brief hit-stop +
+// a camera shake, a deep bass whump under bright crackle (no glow balls; shaped moving light only)"). On ARMED (secArmed -> secPulse):
+//  * the ground ring (03c ringFx, tinted pink) + a WALL of shimmer (an open cylinder, additive, its rim brighter) running out to the area's radius (fast, then
+//    slowing: 1 - (1 - u)^3) + the 09e EMP crackle lines riding it, recoloured pink;
+//  * every enemy the wall reaches SHORTS OUT: a burst of sparks on it, then the normal kill path (hurtGolem -> its own death: flyers fall, wasps drop);
+//  * the AREA flips: the lit neon in the area (unlit bright materials on meshes inside it) flickers and turns pink (per-mesh: a pink twin of its material);
+//  * a hit-stop, a camera shake, the 09e thoom + a deep whump under a bright crackle.
+// Area radius: the farthest base + SECP.pad, x the perf BEACON PULSE STRENGTH. Perf: BEACON PULSE STRENGTH, BEACON NEON FLIP ON / OFF.
+const SECP = { T: 1.25, pad: 14, k: 1, flip: true, wall: 7 };
+try { const v = parseFloat(localStorage.getItem('jax.secpk')); if (v >= .3 && v <= 3) SECP.k = v; if (localStorage.getItem('jax.secflip') === '0') SECP.flip = false; } catch (e) {}
+const SECPM = { wall: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .3, 1.1), transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), pink: new THREE.Color(2.8, .55, 1.9) };
+SECPM.wall.onBeforeCompile = sh => { sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y;'); sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= (1.0 - vH) * (1.0 - vH) * (.35 + .65 * step(.96, 1.0 - vH));'); };
+function secArea(B) { let r = 0; for (const b of B.bases) r = Math.max(r, Math.hypot(b.p.x - B.c.x, b.p.z - B.c.z)); return (r + SECP.pad) * SECP.k; }
+function secPulse(B) { const c = B.c.clone().setY(B.c.y + .2), R = secArea(B), P = player;
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, .5, 0), SECPM.wall); wall.position.copy(c); wall.frustumCulled = false; scene.add(wall);
+  B.pulse = { t: 0, R, c, wall, hit: new Set() }; ringFx(c.clone(), { kind: 'shock', r: R, T: SECP.T, tint: [1, .35, .85] }); ringFx(c.clone().setY(c.y + 1.5), { kind: 'shock', r: R * .6, T: SECP.T * .8, tint: [1, .5, .9] });
+  if (typeof empCrackle === 'function') { empCrackle(c.clone().setY(c.y + .6), R, true); const F = EMP.fx[EMP.fx.length - 1]; if (F) { F.L.material.color.setRGB(1, .35, .85); F.T = SECP.T; } }
+  HST.t = Math.max(HST.t, .2); shake = Math.max(shake, .6); haptic(80); if (typeof empThoom === 'function') empThoom(true); sfxSet('crash', .6, .45, .5); setTimeout(() => { sfxSet('ping', .4, 1.5, 1.8); sfxSet('imp_metal', .3, 1.6, 1.9); }, 60);
+  flash.color.setRGB(1, .3, .8); flash.position.copy(c).setY(c.y + 3); flash.intensity = 60;
+  if (SECP.flip) secFlip(B, R); }
+function secPulseTick(B, dt) { for (const f of B.flips || []) if (f.t < f.T) { f.t += dt; const on = f.t >= f.T || Math.floor(f.t * 14 + f.ph) % 2 === 0; f.m.material = on ? f.pink : f.orig; }
+  const U = B.pulse; if (!U) return; U.t += dt; const u = Math.min(1, U.t / SECP.T), r = U.R * (1 - Math.pow(1 - u, 3));
+  U.wall.scale.set(Math.max(.1, r), SECP.wall * (1 - .5 * u), Math.max(.1, r)); U.wall.material.opacity = .55 * (1 - u * u);
+  for (const G of golems) { if (!G.alive || U.hit.has(G)) continue; const p = G.c || G.pos, d = Math.hypot(p.x - U.c.x, p.z - U.c.z); if (d > r) continue; U.hit.add(G);   /* the wall reached it: it SHORTS OUT */
+    for (let q = 0; q < 10; q++) spark(p.clone(), new THREE.Vector3(rand(-3, 3), rand(1, 5), rand(-3, 3)), rand(.25, .45), rand(.2, .4), 8 + (q % 4), q % 2 ? [2.8, .6, 1.9] : [2.4, 2.4, 2.8], { drag: 2.5 });
+    const push = _secV.set(p.x - U.c.x, 0, p.z - U.c.z).normalize().multiplyScalar(4).clone(); push.y = 2; try { hurtGolem(G, 999, push, p.clone()); } catch (e) {} }
+  if (EMP.fx.length && !EMP.sb && typeof empFxTick === 'function') empFxTick(dt);
+  if (u >= 1) { scene.remove(U.wall); U.wall.geometry.dispose(); B.pulse = null; } }
+// the AREA's lit neon: unlit, bright, small-ish meshes inside R flicker then turn pink (each its own pink twin; B.flips keeps the originals for a take-back)
+function secFlip(B, R) { const out = B.flips = []; const c = B.c, s = new THREE.Sphere(), seen = new Map(); let n = 0;
+  scene.traverse(o => { if (n >= 260 || !o.isMesh || !o.visible || o === B.rim || o.parent === B.g) return; const m = o.material; if (Array.isArray(m) || !m || !m.isMeshBasicMaterial || m.transparent || !m.color) return;
+    const L = Math.max(m.color.r, m.color.g, m.color.b); if (L < 1.05) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (s.radius > 25 || Math.hypot(s.center.x - c.x, s.center.z - c.z) > R) return;
+    let pk = seen.get(m); if (!pk) { pk = m.clone(); pk.color.copy(SECPM.pink).multiplyScalar(Math.min(1.2, L / 2.6)); seen.set(m, pk); }
+    out.push({ m: o, orig: m, pink: pk, t: 0, T: rand(.35, 1.1) + Math.hypot(s.center.x - c.x, s.center.z - c.z) / R * SECP.T, ph: rand(0, 2) }); n++; }); }
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = .3; inp.max = 3; inp.step = .1; inp.value = SECP.k; inp.style.flex = '1'; const l = () => t.textContent = 'BEACON PULSE STRENGTH ' + SECP.k; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { SECP.k = +inp.value; l(); try { localStorage.setItem('jax.secpk', SECP.k); } catch (er) {} }); r.append(t, inp); perfRow('ENEMIES', r);
+  const b = document.createElement('button'), lb = () => b.textContent = 'BEACON NEON FLIP ' + (SECP.flip ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECP.flip = !SECP.flip; lb(); try { localStorage.setItem('jax.secflip', SECP.flip ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b);
+  if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECP, pulse: () => { const B = SEC.list[0]; if (B) { B.armed = true; secPulse(B); } return !!B; }, bots: () => { const B = SEC.list[0]; return B ? golems.filter(G => G.alive && Math.hypot((G.c || G.pos).x - B.c.x, (G.c || G.pos).z - B.c.z) < secArea(B)).length : -1; } }); }, 0);
