@@ -325,10 +325,11 @@ function thudApply() { const on = THUD.on, R = document.documentElement.style; d
   if (SPL) { const full = THUD.style === 'square' ? HUDART.sets.bsq.ar : HUDART.sets.bsl.ar;
     const RIM = !thudOwns(); if (RIM) { if (THUD.cssMap0 === undefined) THUD.cssMap0 = mapEl().style.cssText; thudRelease(); }
     const rimW = RIM ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mapw')) || 160) : 0; /* the old rim's width (+10) */
-    const h = Math.max(40, Math.min(130 * THUD.k, VH * .3 * THUD.k, RIM ? (VW - G - rimW) / full : THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
+    const big = Math.max(1, Math.min(1.6, Math.min(VW, VH) / 420)); /* (887, his on DESKTOP: 'couldn't see the name of the gun anywhere' -- the whole bar was phone-sized: 96 px on a 900 px screen) up to 1.6x on big screens */
+    const h = Math.max(40, Math.min(130 * big * THUD.k, VH * .3 * THUD.k, RIM ? (VW - G - rimW) / full : THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
     if (THUD.open && !RIM) { fh = Math.round(h); fw = Math.round(h * THUD.far); }
     sw = k === 'bst' ? Math.min(h * .5 * A.ar, VW - G - (RIM ? rimW : THUD.open ? fw : 60)) : h * A.ar; }
-  else sw = Math.min(VW * .94, 470, VH * .95) * THUD.k;
+  else sw = Math.min(VW * .94, 470 * Math.max(1, Math.min(1.6, Math.min(VW, VH) / 420)), VH * .95) * THUD.k;
   R.setProperty('--thudop', String(THUD.op));
   R.setProperty('--stackw', Math.round(sw) + 'px');
   hudStackImg.style.zIndex = '1'; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = '2'; /* his slots are painted opaque: the values ride on top of the frame */
@@ -430,7 +431,7 @@ function lcolApply() { const L = innerWidth > innerHeight, el = typeof invRail =
   if (!L || !left) { /* portrait (or the rail on the right): exactly as before */ if (el.classList.contains('lgrid') || el.dataset.lcol) { el.style.cssText = LCOL.base; el.classList.remove('lgrid'); delete el.dataset.lcol; INV.disp = 'flex'; invSide(); for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } }
     if (gog && gog.dataset.lcol) { gog.style.top = ''; gog.style.bottom = 'calc(env(safe-area-inset-bottom) + 34% - 50px)'; delete gog.dataset.lcol; }
     if (cam && cam.dataset.lcol) { cam.style.top = ''; cam.style.bottom = ''; delete cam.dataset.lcol; } return; }
-  const sr = hudStack.getBoundingClientRect(), top0 = Math.round((sr.height > 0 ? sr.bottom : innerHeight * .25) + 10 + 16) /* (885) room for the gun label under the bars */, C = LCOL.cell, G = LCOL.gap, P = LCOL.pad;
+  const sr = hudStack.getBoundingClientRect(), top0 = Math.round((sr.height > 0 ? sr.bottom : innerHeight * .25) + 10 + Math.round(Math.max(16, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stackw')) || 180) * .085))) /* (885) room for the gun label under the bars */, C = LCOL.cell, G = LCOL.gap, P = LCOL.pad;
   el.dataset.lcol = '1'; el.style.top = top0 + 'px'; el.style.left = 'calc(env(safe-area-inset-left) + 14px)'; el.style.right = ''; let bottom;
   if (LCOL.lay === 'rail') { el.classList.remove('lgrid'); INV.disp = 'flex'; el.style.display = 'flex'; el.style.maxHeight = '24%'; el.style.padding = '2px'; el.style.width = ''; el.style.height = ''; el.style.clipPath = ''; el.style.overflowY = 'auto'; el.style.overflowX = 'hidden'; el.style.gap = '8px'; el.style.flexDirection = 'column'; el.style.minHeight = ''; el.style.gridTemplateColumns = '';
     for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } bottom = top0 + innerHeight * .24; }
@@ -463,7 +464,7 @@ const WLBL = { el: document.createElement('div'), cur: '',
   N: { pistol: 'PISTOL', dual: 'DUAL PISTOLS', uzi: 'UZI', rifle: 'RIFLE', rifle_auto: 'AUTO RIFLE', mg: 'HEAVY MG', shotgun: 'SHOTGUN', rpg: 'RPG', homing: 'SEEKER RPG', grenade: 'GRENADES', none: 'UNARMED' } };
 WLBL.el.id = 'wpnlabel'; hudStack.appendChild(WLBL.el);
 { const st = document.createElement('style'); st.textContent = '#wpnlabel { position: absolute; left: 5%; top: calc(100% + 2px); z-index: 3; pointer-events: none; white-space: nowrap; padding: 1px 6px 1px; border-radius: 6px;'
-  + ' background: rgba(12,16,26,.38); border: 1px solid rgba(255,255,255,.22); font: 800 9px/1.25 system-ui, sans-serif; letter-spacing: .16em; color: rgba(236,246,255,.92); }'
+  + ' background: rgba(12,16,26,.38); border: 1px solid rgba(255,255,255,.22); font: 800 max(9px, calc(var(--stackw, 180px) * .048))/1.25 system-ui, sans-serif; letter-spacing: .16em; color: rgba(236,246,255,.92); }'
   + ' body.selecting #wpnlabel, body.film #wpnlabel { display: none !important; }'; document.head.appendChild(st); }
 function wlblName() { const w = typeof weapon === 'function' ? weapon() : 'pistol'; if (w === 'dual' && typeof DBP !== 'undefined' && DBP.kR !== DBP.kL) return 'UZI + PISTOL'; if (w === 'dual' && typeof DBP !== 'undefined' && DBP.kR === 'uzi') return 'DUAL UZIS'; return WLBL.N[w] || String(w).toUpperCase(); }
 setInterval(() => { if (selecting) return; const n = wlblName(); if (n === WLBL.cur) return; const first = !WLBL.cur; WLBL.cur = n; WLBL.el.textContent = n;
