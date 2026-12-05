@@ -845,7 +845,7 @@ function tlogoTick() { const el = TLOGO.el || (TLOGO.el = document.getElementByI
   const ok = want && TLOGO.ready && el.offsetWidth > 0; el.style.opacity = ok ? '0' : ''; if (!TLOGO.q) return; TLOGO.q.visible = ok; if (!ok) return;
   const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, w = el.offsetWidth, h = el.offsetHeight, tf = getComputedStyle(el).transform, mm = tf && tf !== 'none' ? tf.match(/matrix\(([^)]+)\)/) : null;
   let rot = 0; if (mm) { const v = mm[1].split(',').map(Number); rot = Math.atan2(v[1], v[0]); }
-  const D = TLOGO.d, Q = TLOGO.q; camera.updateMatrixWorld(); camera.updateProjectionMatrix(); // through the camera's REAL projection (its zoom / view offset): each screen point onto the plane D m out
+  const D = TQ.bg === 'BAY' ? 9 : TLOGO.d, Q = TLOGO.q; /* (913) in the bay: in front of its back wall, still behind her + the robot */ camera.updateMatrixWorld(); camera.updateProjectionMatrix(); // through the camera's REAL projection (its zoom / view offset): each screen point onto the plane D m out
   const at = (x, y) => { const v = new THREE.Vector3(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1, .5).unproject(camera).sub(camera.position).applyQuaternion(camera.quaternion.clone().invert()); return v.multiplyScalar(-D / v.z); };
   const C = at(cx, cy), px = at(cx + 50, cy).sub(C).length() / 50, py = at(cx, cy + 50).sub(C).length() / 50;
   Q.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -rot)); Q.scale.set(w * px, h * py, 1);
@@ -1002,7 +1002,7 @@ addEventListener('pointercancel', () => { if (TW.drag && TW.drag.on) TW.st = 'co
 // LANDING -> INSERT (TW.ins, ~.45 s): a claw shoots out of the port, grabs the front cartridge, pulls it in (a heavy clunk), the port + the column strips light
 // up in her colour -> the PRINT: the scan-plane reveal with the three arms' nozzles riding its edge, laying sinter lines + sparks. Perf LOOK: TITLE MACHINE
 const TWINS = { reach: .14, pull: .2, lock: .1 };
-function twBuildPrinter() { const root = new THREE.Group(); stage.add(root); TW.root = root; TW.pods = []; TW.sil = TW.sil || {};
+function twBuildPrinter() { const root = new THREE.Group(); root.userData.tkeep = 1; stage.add(root); TW.root = root; TW.pods = []; TW.sil = TW.sil || {};
   const metal = new THREE.MeshStandardMaterial({ color: 0x1d1b26, metalness: .8, roughness: .3 }), metal2 = new THREE.MeshStandardMaterial({ color: 0x6a6478, metalness: .75, roughness: .32 }), dark = new THREE.MeshStandardMaterial({ color: 0x111018, metalness: .5, roughness: .5 });
   const glow = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true });
   const lathe = (pts, seg = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
@@ -1063,6 +1063,48 @@ function twPrinterTick(dt) { const P = TW.pr, R = TW.root; if (!P) return; const
     const seg = (mesh, a, b) => { mesh.position.copy(a); mesh.scale.set(1, 1, Math.max(.01, a.distanceTo(b))); mesh.lookAt(R.localToWorld(b.clone())); };
     seg(A.up, m, el); seg(A.lo, el, nz); A.j1.position.copy(el); A.nz.position.copy(nz); A.nz.lookAt(R.localToWorld(edgeL.clone().add(new THREE.Vector3(0, -.001, 0)))); A.tip.position.copy(nz); A.tip.visible = printing;
     TW.pr.nz[k].copy(R.localToWorld(nz.clone())); TW.pr.edge[k].copy(R.localToWorld(edgeL.clone())); }); }
+// ---- (913, his: "the BACKGROUND: an industrial print bay -- incomplete robot arms, gantries, cables, screens, parts") THE BAY (TITLE BG: BAY, the default): set dressing
+// in 3-D round the printer, dim + deep, no mechanics: a panelled back wall (seams, hazard stripes, small lights), a grid floor with light lines running to
+// the printer, an overhead GANTRY with sagging CABLES, two big incomplete ROBOT ARMS (frames where panels are missing) twitching slowly, WALL SCREENS with
+// scrolling data, parts racks, ceiling lamps with HAZE cones; the stage's own fog object tuned for depth while it shows (no recompile). The moon art's
+// framing + layout are kept (her feet where they were); the 3-D logo comes in to 9 m so it sits in front of the wall
+const TBAY = { g: null, bg: new THREE.Color(0x07060c), arms: [], scr: [], fog: null };
+function tbayBuild() { const g = new THREE.Group(); g.userData.tkeep = 1; stage.add(g); TBAY.g = g;
+  const std = (c, m = .6, r = .5) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r }), glow = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  const panel = twCanvas(1024, 512, (c, w, h) => { c.fillStyle = '#15131d'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 128) for (let x = 0; x < w; x += 170) { c.fillStyle = `rgb(${24 + (x * 7 + y) % 9},${22 + (y * 3) % 7},${32 + (x + y) % 11})`; c.fillRect(x + 4, y + 4, 162, 120); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 3; c.strokeRect(x + 4, y + 4, 162, 120); c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(x + 10, y + 10, 40, 6); }
+    for (let x = 0; x < w; x += 40) { c.fillStyle = (x / 40) % 2 ? '#6a5018' : '#141210'; c.beginPath(); c.moveTo(x, h - 40); c.lineTo(x + 40, h - 40); c.lineTo(x + 20, h); c.lineTo(x - 20, h); c.fill(); }
+    for (let k = 0; k < 26; k++) { c.fillStyle = k % 3 ? '#36f4ff' : '#ff3ad2'; c.fillRect((k * 397) % w, (k * 211) % (h - 80), 6, 3); } }); panel.wrapS = THREE.RepeatWrapping; panel.repeat.set(2.2, 1);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), new THREE.MeshStandardMaterial({ map: panel, metalness: .3, roughness: .8, color: 0x4a4660 })); wall.position.set(0, 4.8, -7.5); g.add(wall);
+  const grid = twCanvas(512, 512, (c, w, h) => { c.fillStyle = '#0d0c14'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(120,200,255,.18)'; c.lineWidth = 2; for (let k = 0; k <= w; k += 64) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, h); c.stroke(); c.beginPath(); c.moveTo(0, k); c.lineTo(w, k); c.stroke(); } }); grid.wrapS = grid.wrapT = THREE.RepeatWrapping; grid.repeat.set(16, 16);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(36, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: grid, metalness: .25, roughness: .6, color: 0x2c2a3a, emissive: 0x1a2a40, emissiveMap: grid, emissiveIntensity: .6 })); floor.position.y = -.195; g.add(floor);
+  for (const [x, c] of [[-1.6, 0x36f4ff], [1.6, 0xff3ad2]]) { const ln = new THREE.Mesh(new THREE.PlaneGeometry(.03, 9).rotateX(-Math.PI / 2), glow(new THREE.Color(c).multiplyScalar(.9))); ln.position.set(x, -.19, -3.4); g.add(ln); }
+  // the gantry + cables
+  const beamM = std(0x2a2733, .8, .35); const beam = new THREE.Mesh(new THREE.BoxGeometry(18, .38, .4), beamM); beam.position.set(0, 4.7, -3.6); g.add(beam);
+  for (const x of [-6.8, 6.8]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.4, 5, .4), beamM); leg.position.set(x, 2.3, -3.6); g.add(leg); }
+  const cabM = std(0x111015, .3, .7); for (let k = 0; k < 7; k++) { const x0 = -5.5 + k * 1.8, sag = 1.2 + (k % 3) * .7, cv = new THREE.CatmullRomCurve3([new THREE.Vector3(x0, 4.5, -3.6), new THREE.Vector3(x0 + .6, 4.5 - sag, -4.6), new THREE.Vector3(x0 + 1.1, 4.2, -7.3)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 24, .035 + (k % 2) * .02, 6), cabM)); }
+  // robot arms (incomplete: one segment a bare frame)
+  const armM = std(0x48455a, .8, .3), accent = glow(new THREE.Color(1.4, .9, .2));
+  for (const [x, z, sc, ph] of [[-4.6, -6.2, 1.35, 0], [5.0, -6.6, 1.5, 2.1]]) { const A = { base: new THREE.Group(), j: [], ph }; A.base.position.set(x, -.19, z); A.base.scale.setScalar(sc); g.add(A.base);
+    A.base.add(new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, .3, 20).translate(0, .15, 0), armM)); const tur = new THREE.Group(); tur.position.y = .3; A.base.add(tur); tur.add(new THREE.Mesh(new THREE.CylinderGeometry(.3, .34, .4, 16).translate(0, .2, 0), armM));
+    const sh = new THREE.Group(); sh.position.y = .45; tur.add(sh); sh.add(new THREE.Mesh(new THREE.BoxGeometry(.22, 1.3, .26).translate(0, .65, 0), armM), (() => { const s2 = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.1, .05).translate(0, .65, .15), accent); return s2; })());
+    const el = new THREE.Group(); el.position.y = 1.3; sh.add(el); el.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(.18, 1.0, .2).translate(0, .5, 0)), new THREE.LineBasicMaterial({ color: 0x8a86a0 })), new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.0, 6).translate(0, .5, 0), armM));
+    const wr = new THREE.Group(); wr.position.y = 1.0; el.add(wr); wr.add(new THREE.Mesh(new THREE.BoxGeometry(.2, .14, .2), armM)); for (const sx of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.04, .2, .08).translate(0, .1, 0), armM); f.position.x = sx * .07; wr.add(f); }
+    A.j = [tur, sh, el, wr]; TBAY.arms.push(A); }
+  // wall screens
+  for (const [x, y, w, h] of [[-3.4, 3.2, 2.2, 1.2], [3.6, 3.6, 1.8, 1.0], [0.2, 5.6, 3.0, .9]]) { const tx = twCanvas(512, 256, (c, W, H) => { c.fillStyle = '#04121a'; c.fillRect(0, 0, W, H); c.font = '700 18px monospace'; for (let k = 0; k < 24; k++) { c.fillStyle = k % 5 ? 'rgba(80,240,255,.75)' : 'rgba(255,90,210,.85)'; c.fillText(['PRINT BAY 07', 'FILAMENT  98%', 'SINTER   OK', 'CARTRIDGE  ---', 'NEURAL MAP 0x' + (k * 4093 % 65535).toString(16), 'TEMP 1420C', 'HERO MATRIX'][k % 7] + '  ' + (k * 37 % 100), 14, 22 + k * 20); } c.strokeStyle = 'rgba(80,240,255,.6)'; c.lineWidth = 3; c.strokeRect(2, 2, W - 4, H - 4); });
+    tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1, .5); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false, color: new THREE.Color(.9, .9, .9) })); m.position.set(x, y, -7.45); g.add(m);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .12, h + .12, .06), std(0x1a1822, .7, .4)); fr.position.set(x, y, -7.5); g.add(fr); TBAY.scr.push(tx); }
+  // parts racks
+  for (const x of [-6.2, 6.0]) { const rk = new THREE.Group(); rk.position.set(x, -.19, -6.2); g.add(rk); for (let k = 0; k < 4; k++) { const sh = new THREE.Mesh(new THREE.BoxGeometry(1.8, .05, .6), beamM); sh.position.y = .5 + k * .7; rk.add(sh); for (let q = 0; q < 4; q++) { const pr = new THREE.Mesh(q % 2 ? new THREE.CylinderGeometry(.08, .08, .3, 10) : new THREE.BoxGeometry(.25, .2, .25), armM); pr.position.set(-.65 + q * .42, .5 + k * .7 + .14, (q % 3) * .05); rk.add(pr); } }
+    for (const sx of [-.9, .9]) { const up = new THREE.Mesh(new THREE.BoxGeometry(.05, 2.8, .05), beamM); up.position.set(sx, 1.4, 0); rk.add(up); } }
+  // ceiling lamps + haze cones
+  for (const [x, z] of [[-3, -4.2], [0, -5.6], [3.2, -4.0]]) { const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.25, .35, .14, 16), std(0x222028)); lamp.position.set(x, 6.2, z); g.add(lamp); const lens = new THREE.Mesh(new THREE.CircleGeometry(.28, 16).rotateX(Math.PI / 2), glow(new THREE.Color(1.5, 1.6, 1.9))); lens.position.set(x, 6.12, z); g.add(lens);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.6, 6.3, 24, 1, true).translate(0, -3.15, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, .35, .5), transparent: true, opacity: .028, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); cone.scale.set(.7, 1, .7); cone.position.set(x, 6.1, z); g.add(cone); } }
+function tbayTick(dt) { const on = TQ.bg === 'BAY' && selecting; if (on && !TBAY.g) tbayBuild(); if (!TBAY.g) return; TBAY.g.visible = on;
+  if (stage.fog) { if (on) { if (!TBAY.fog) TBAY.fog = [stage.fog.color.getHex(), stage.fog.near, stage.fog.far]; stage.fog.color.setHex(0x07060c); stage.fog.near = 7; stage.fog.far = 24; } else if (TBAY.fog) { stage.fog.color.setHex(TBAY.fog[0]); stage.fog.near = TBAY.fog[1]; stage.fog.far = TBAY.fog[2]; TBAY.fog = null; } }
+  if (!on) return; selRoot.getWorldPosition(_tgaX); const back = camera.getWorldDirection(_tgbX); back.y = 0; back.normalize(); TBAY.g.position.set(_tgaX.x, _tgaX.y, _tgaX.z); TBAY.g.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
+  const t = performance.now() / 1000; for (const A of TBAY.arms) { const p = t * .35 + A.ph; A.j[0].rotation.y = Math.sin(p) * .5; A.j[1].rotation.x = -.5 + Math.sin(p * .7) * .18; A.j[2].rotation.x = 1.1 + Math.sin(p * .9 + 1) * .25; A.j[3].rotation.x = .4 + Math.sin(p * 1.3) * .3; }
+  for (const tx of TBAY.scr) tx.offset.y = (tx.offset.y + dt * .04) % 1; }
 function tbotBack() { TBOT.blowT = -1; for (const P of TBOT.parts) { P.m.position.copy(P.rest); P.m.rotation.set(0, 0, 0); P.m.scale.setScalar(1); } TBOT.inT = 0; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
 SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
@@ -1239,7 +1281,8 @@ function hpillTick(force) { const play = !selecting, R = document.documentElemen
 const TQ = Object.assign({ res: 'FULL', light: 'STUDIO', post: 'CLEAN', bg: 'MOON', pose: 'IDLE', dim: 'ON' }, (() => { try { return JSON.parse(localStorage.getItem('jax.tq3') || '{}'); } /* (build 652) jax.tq3: every phone starts on his MOON backdrop */ catch (e) { return {}; } })());
 TQ.pose = (() => { try { const v = localStorage.getItem('jax.tqpose'); return v === 'IDLE' || v === 'AIM' ? v : 'DANCE'; } catch (e) { return 'DANCE'; } })(); /* (769) TITLE POSE DANCE by default: its own key, so every phone starts dancing */
 TQ.cap = 3; TQ.head = 0; /* (build 648, his: 'you made them all look DOWN') no ease toward rest unless a hero asks (def.titleHead: ROBOTHEAD's TV head) -- their rest sits BELOW where their idle holds the head */ TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
-function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose, dim: TQ.dim })); localStorage.setItem('jax.tqpose', TQ.pose); } catch (e) {} }
+function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose, dim: TQ.dim })); localStorage.setItem('jax.tqpose', TQ.pose); localStorage.setItem('jax.tqbg', TQ.bg); } catch (e) {} }
+TQ.bg = (() => { try { const v = localStorage.getItem('jax.tqbg'); return v === 'MOON' || v === 'ON' || v === 'OFF' ? v : 'BAY'; } catch (e) { return 'BAY'; } })(); /* (913) the print BAY by default: its own key */
 function tqIdle() { return selecting && TQ.pose !== 'AIM'; } /* (769) DANCE too: no gun, no cursor aim */
 function tqDance() { return selecting && TQ.pose === 'DANCE'; } // read by animate (pisDown) and the title aim
 // the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
@@ -1281,8 +1324,8 @@ function tqMoon() { const W = innerWidth, H = innerHeight, a = W / H, key = a > 
     g.setTransform(1, 0, 0, .28, 0, hy * (1 - .28)); g.fillStyle = pool; g.fillRect(0, 0, cw, ch / .28); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
     const vg = g.createRadialGradient(hx, ch * .5, Math.min(cw, ch) * .35, hx, ch * .5, Math.max(cw, ch) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ch); }
   if (!TQM.tex) { TQM.tex = new THREE.CanvasTexture(cv); TQM.tex.colorSpace = THREE.SRGBColorSpace; } TQM.tex.image = cv; TQM.tex.needsUpdate = true; return TQM.tex; }
-function tqFeet() { return selecting && TQ.bg === 'MOON' && TQM.feet ? [TQM.feet[0], TQM.feet[0]] : null; } // (10's title camera) her feet on his pad (y down the screen)
-function tqX() { return selecting && TQ.bg === 'MOON' && TQM.feet && innerWidth > innerHeight ? TQM.feet[1] * 2 - 1 : null; } // (10, wide) her place across the screen (ndc): the pad's
+function tqFeet() { return selecting && (TQ.bg === 'MOON' || TQ.bg === 'BAY') && TQM.feet ? [TQM.feet[0], TQM.feet[0]] : null; } // (10's title camera) her feet on his pad (y down the screen)
+function tqX() { return selecting && (TQ.bg === 'MOON' || TQ.bg === 'BAY') && TQM.feet && innerWidth > innerHeight ? TQM.feet[1] * 2 - 1 : null; } // (10, wide) her place across the screen (ndc): the pad's
 // the title's frame: replaces 10's `updateStage + lookRender(stage)` while selecting
 function titleRender(dt) {
   updateStage(dt);
@@ -1292,11 +1335,12 @@ function titleRender(dt) {
   if (STAGEL.key) STAGEL.key.castShadow = TQ.k < .5;
   if (TQ.k >= .5) { stage.environment = S.env; stage.environmentIntensity = 1; } else { stage.environment = S.gameEnv; stage.environmentIntensity = S.gameEnvK; }
   // BG: the stage dressing hidden behind a plain gradient
-  if (TQ.bg === 'OFF' || TQ.bg === 'MOON') { if (!TQ.hid) { TQ.hid = []; for (const c of stage.children) if (c !== selRoot && !c.isLight && c.visible) { c.visible = false; TQ.hid.push(c); } } stage.background = TQ.bg === 'MOON' ? tqMoon() || tqGrad() : tqGrad(); }
+  if (TQ.bg === 'OFF' || TQ.bg === 'MOON' || TQ.bg === 'BAY') { if (!TQ.hid) { TQ.hid = []; for (const c of stage.children) if (c !== selRoot && !c.isLight && c.visible && !c.userData.tkeep) { c.visible = false; TQ.hid.push(c); } } stage.background = TQ.bg === 'MOON' ? tqMoon() || tqGrad() : TQ.bg === 'BAY' ? (tqMoon(), TBAY.bg) : tqGrad(); }
   else if (TQ.hid) { for (const c of TQ.hid) c.visible = true; TQ.hid = null; stage.background = STAGEBG.on && STAGEBG.tex ? STAGEBG.tex : null; }
-  { const m = TQ.bg === 'MOON'; if (m !== TQ.moonCls) { TQ.moonCls = m; document.body.classList.toggle('tqmoon', m); titleAnimRestart(); } } // (652) the title layout for his backdrop (index.html body.tqmoon)
+  try { tbayTick(dt); } catch (e) { if (!TBAY.err) { TBAY.err = 1; console.warn('title bay', e); } } /* (913) the print bay */
+  { const m = TQ.bg === 'MOON' || TQ.bg === 'BAY'; if (m !== TQ.moonCls) { TQ.moonCls = m; document.body.classList.toggle('tqmoon', m); titleAnimRestart(); } } // (652) the title layout for his backdrop (index.html body.tqmoon)
   // (652) the studio rim + fill pick up his backdrop's pink moon and cyan neon
-  { const m = TQ.bg === 'MOON'; if (S.L[2][0].userData.moon !== m) { S.L[2][0].userData.moon = m; S.L[2][0].color.setHex(m ? 0xff7ad8 : 0xffffff); S.L[1][0].color.setHex(m ? 0xa8f0ff : 0xdfe8ff); S.L[2][1] = m ? 1.25 : .85; } }
+  { const m = TQ.bg === 'MOON' || TQ.bg === 'BAY'; if (S.L[2][0].userData.moon !== m) { S.L[2][0].userData.moon = m; S.L[2][0].color.setHex(m ? 0xff7ad8 : 0xffffff); S.L[1][0].color.setHex(m ? 0xa8f0ff : 0xdfe8ff); S.L[2][1] = m ? 1.25 : .85; } }
   // POSE: no gun in the idle
   if (tqIdle()) { if (!TQ.gunHid) TQ.gunHid = new Set(); for (const g of [pistol, typeof pistolL !== 'undefined' ? pistolL : null, launcher, typeof longGun !== 'undefined' ? longGun : null]) if (g && g.visible) { g.visible = false; TQ.gunHid.add(g); } }
   // HEAD UP: the idle (calm) bows her head -- on a deep TV head that read as 'pitched at the camera'; on the title the neck + head ease back toward their rest
@@ -1321,7 +1365,7 @@ function titleRender(dt) {
 function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = true; TQ.gunHid = null; } }
 { const mk = (lbl, key, opts) => { const b = document.createElement('button'); const draw = () => b.textContent = lbl + ' ' + TQ[key]; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TQ[key] = opts[(opts.indexOf(TQ[key]) + 1) % opts.length]; tqSave(); draw(); }); perfRow('LOOK', b); };
-  mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['MOON', 'ON', 'OFF']); mk('TITLE DIM', 'dim', ['ON', 'OFF']);
+  mk('TITLE RES', 'res', ['FULL', 'AUTO']); mk('TITLE LIGHT', 'light', ['STUDIO', 'GAME']); mk('TITLE POST', 'post', ['CLEAN', 'GAME']); mk('TITLE BG', 'bg', ['BAY', 'MOON', 'ON', 'OFF']); mk('TITLE DIM', 'dim', ['ON', 'OFF']);
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'CLOTH ' + CLOTH.mode; lbl(); /* (840) CYANIDE's own cloth chains: LIVE / OFF (its own key) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CLOTH.mode = CLOTH.mode === 'LIVE' ? 'OFF' : 'LIVE'; try { localStorage.setItem('jax.cloth', CLOTH.mode); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:5px'; const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:10px'; const show = () => t.textContent = 'CLOTH SWING ' + Math.round(CLOTH.swing * 100) + '%'; show();
