@@ -18,7 +18,7 @@ const scopeZoom = () => SCOPE.step === 2 ? SCOPE.z2 : SCOPE.z1;
 function scopeE() { const k = SCOPE.k; return k * k * (3 - 2 * k); }
 // the aim's own slow-down for the stick / mouse (06): 1 off the scope, 1 / zoom fully in
 function scopeSens() { return 1 - (1 - 1 / scopeZoom()) * scopeE(); }
-// TOUCH (build 914, his redesign): SCOPE TRIGGER CENTRE-RETURN (default) -- push up = aiming (a release there is the normal shot, ALWAYS, however long);
+// TOUCH (build 917, his redesign): SCOPE TRIGGER CENTRE-RETURN (default) -- push up = aiming (a release there is the normal shot, ALWAYS, however long);
 // bring the thumb BACK DOWN TO THE PAD'S CENTRE while still holding: the scope CLICKS into place (then the drag aim; the release fires down it). Like
 // assembling a gun: a mechanical ratchet winds up with the return (ticks climbing in pitch), a heavy CLICK-CLACK at the centre + a haptic tick; the
 // scope going down = a lighter release click. On the pad: an OUTER ring (the shot zone's edge) and a CENTRE ring that a third ring tightens onto as

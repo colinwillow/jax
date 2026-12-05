@@ -1244,7 +1244,7 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VOICE.force = VOICE.modes[(VOICE.modes.indexOf(VOICE.force) + 1) % VOICE.modes.length];
     try { localStorage.setItem('jax.voice', VOICE.force); } catch (er) {} lbl(); audio(); voicePlay(heroVoice() === 'brute' ? 'big' : 'kiai', .5); });
   perfRow('AUDIO', b); setInterval(() => { if (VOICE.force === 'auto') lbl(); }, 2000); }
-// VOICE TEST (build 914): each tap plays the NEXT voice slot of the current VOICE SET (the label names it), to audition a whole set:
+// VOICE TEST (build 917): each tap plays the NEXT voice slot of the current VOICE SET (the label names it), to audition a whole set:
 // kiai, big, light, jump, djump, land, hurtl, hurth, down, pickup, taunt. A slot the set lacks says '(none)'.
 { const b = document.createElement('button'), SL = ['kiai', 'big', 'light', 'jump', 'djump', 'land', 'hurtl', 'hurth', 'down', 'pickup', 'taunt']; let i = -1;
   b.textContent = 'VOICE TEST: TAP';
