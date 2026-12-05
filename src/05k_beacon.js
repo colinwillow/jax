@@ -117,8 +117,8 @@ function gbHoloTick(dt) { GB.uT.value = clock; const H = GB.holo, P = player.pos
   gbShardTick(dt); }
 const _gbM = new THREE.Matrix4(), _gbQ = new THREE.Quaternion(), _gbS = new THREE.Vector3(), _gbP = new THREE.Vector3();
 function gbPick(R, w) { let s = 0; for (const k in w) s += w[k]; let r = R() * s; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return Object.keys(w)[0]; }
-function gbAdd(ch, x, y, z, kind, R, w = GB.w) { if (!GB.on || GB.list.length >= GB.N) return null;
-  const B = { ch, kind, p: new THREE.Vector3(x, y, z), gun: gbPick(R, w), D: null, t: 0, spin: R() * 6.28 };
+function gbAdd(ch, x, y, z, kind, R, w = GB.w) { const sid = 'g' + ch.cx + ',' + ch.cz + ':' + (ch.gbn = (ch.gbn || 0) + 1); /* (CO-OP step 2) a STABLE net id: chunk + the n-th try in it (counted before the cap, so it matches on every phone) */ if (!GB.on || GB.list.length >= GB.N) return null;
+  const B = { sid, ch, kind, p: new THREE.Vector3(x, y, z), gun: gbPick(R, w), D: null, t: 0, spin: R() * 6.28 };
   B.col = null; /* (844) no collider: slide through it (853: no run-over take -- hold or slide) */
   GB.list.push(B); (GB.byChunk.get(ch) || GB.byChunk.set(ch, []).get(ch)).push(B); GB.stats[kind] = (GB.stats[kind] || 0) + 1; gbSpawn(B); return B; }
 function gbSpawn(B) { try { B.D = worldGun(B.gun, new THREE.Vector3(B.p.x, B.p.y + (GB.plinth === 'solid' ? 1.35 : GB.plinth === 'holo' ? GB.hip + .3 : .45), B.p.z)); B.D.v.set(0, 0, 0); B.D.beacon = B; } catch (e) { console.warn('beacon gun', e); B.D = null; } }

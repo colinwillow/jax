@@ -264,6 +264,12 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
 - **Step 1** (CO-OP in the PLAY menu): PLAY > ONLINE > **CO-OP** (it replaces the greyed-out CO-OP STORY tile) opens HOST CO-OP / JOIN / QUICK CO-OP (SOON) / WAVES (SOON).
   HOST CO-OP = `mmHost('coop')`: the room screen reads CO-OP · FREE ROAM, the invite link is `?match=CODE&mode=coop`, START goes in, and friends can join any time.
   JOIN = the private-match code screen (the joiner switches to the host's mode from its state packets). No netcode change.
+- **Step 2** (stable IDs): every slice prop (crates, the arch's set pieces) gets a net id `p<n>`, fixed at boot (`R.nsid`, 01_world). The co-op crate
+  events (`pr` hit, `pk` smashed, `sy` join sync) send that id, never a PROPS index (`netPropBy`). Correction to section 0: PROPS only holds the
+  hand-built slice props, so the index only drifted after the debug LOOT TEST ring spliced it. Its test crates get no id and stay local. Every
+  GUN BEACON gets `B.sid = g<cx>,<cz>:<n>`: chunk + the n-th placement try, counted before the GB.N cap, so it matches on every phone (it gets used in step 5).
+  Hives already had stable ids (`S.D.id` + hub index). Chunk BARRELS aren't sent at all. A replayed blast (`netBoomFx` -> `explode`) lights the
+  barrels near it on the other phone, so they already go off on both phones through the blast chain.
 
 ## DONE WHEN
 - [ ] Two phones start CO-OP from the PLAY menu, walk 150 m apart, and both have enemies to fight.

@@ -254,26 +254,28 @@ const r3 = v => Math.round(v * 1e3) / 1e3;
 function netCoopHurt(G, dmg, push, at) { if (!NET.on) return false; if (!NET.guest) { if (push) G.lastPush = push.clone(); return false; }
   if (NET.authOK) return false; if (!NET.replay && G.nnid != null) NET.huOut = (NET.huOut || 0) + 1; if (!NET.replay && G.nnid != null) netEv('hu', { to: netHostId(), n: G.nnid, d: dmg, p: push ? [r3(push.x), r3(push.y), r3(push.z)] : null, a: at ? [r3(at.x), r3(at.y), r3(at.z)] : null });
   G.flash = .15; return true; }
-function netCoopProp(R, how, dmg, push) { if (!NET.on) return false; if (!NET.guest) { if (how === 's') netPropTold(R); return false; } if (NET.authOK) return false; const i = PROPS.indexOf(R); if (i < 0) return false;
+function netCoopProp(R, how, dmg, push) { if (!NET.on) return false; if (!NET.guest) { if (how === 's') netPropTold(R); return false; } if (NET.authOK) return false; const i = R.nsid; if (i == null) return false; /* (CO-OP step 2) its stable id; a local-only crate (no id) breaks here */
   if (!NET.replay) netEv('pr', { to: netHostId(), i, h: how, d: dmg, p: push ? [r3(push.x), 0, r3(push.z)] : null }); return true; }
 function netCoopHive(H, dmg, p) { if (!NET.on || !NET.guest || NET.authOK) return false; if (!NET.replay) netEv('hh', { to: netHostId(), s: H.S.D.id, i: H.i, d: dmg, a: [r3(p.x), r3(p.y), r3(p.z)] }); return true; }
 function netCoopHubDie(H) { if (NET.on && NET.coop && !NET.guest && NET.myId != null) netEv('hd', { s: H.S.D.id, i: H.i }); }
 function netHub(sid, i) { for (const S of HIVE.live) if (S.D.id === sid) return (i === -1 ? S.B : i < -1 ? S.thr && S.thr[-2 - i] : S.hubs[i]) || null; return null; } /* (build 557) i = -1: the beacon's core (05d) */
 function netAuth(f) { NET.authOK = 1; NET.replay = 1; try { f(); } finally { NET.authOK = 0; NET.replay = 0; } }
 function netCoopSync(to) { if (!NET.coop || NET.myId == null) return; const pr = [], hd = [];
-  PROPS.forEach((R, i) => { if (!R.alive) pr.push(i); }); for (const S of HIVE.live) { for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]); if (S.B && !S.B.alive) hd.push([S.D.id, -1]); for (const T of S.thr || []) if (!T.alive) hd.push([S.D.id, T.i]); } /* (build 562) + the beacon's core (05d) */
+  for (const R of PROPS) if (!R.alive && R.nsid != null) pr.push(R.nsid); for (const S of HIVE.live) { for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]); if (S.B && !S.B.alive) hd.push([S.D.id, -1]); for (const T of S.thr || []) if (!T.alive) hd.push([S.D.id, T.i]); } /* (build 562) + the beacon's core (05d) */
   netEv('sy', { to, pr, hd, mo: NET.mode }); }
 function netEvent3(P, m) { const e = m.e, host = !NET.guest;
   if (e === 'sn') { if (!NET.guest) return; NET.snaps.push({ t: performance.now(), L: m.L }); if (NET.snaps.length > NETCO.keep) NET.snaps.shift(); NET.hostT = performance.now(); return; }
   if (e === 'hu' && host) { NET.huIn = (NET.huIn || 0) + 1; const G = NET.hostLive.get(m.n); if (G && G.alive) hurtGolem(G, m.d, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(), m.a ? new THREE.Vector3(...m.a) : G.pos.clone()); return; }
-  if (e === 'pr' && host) { const R = PROPS[m.i]; if (R && R.alive) { const pv = m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(); if (m.h === 's') smashProp(R, pv); else hurtProp(R, m.d, pv); } return; }
+  if (e === 'pr' && host) { const R = netPropBy(m.i); if (R && R.alive) { const pv = m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(); if (m.h === 's') smashProp(R, pv); else hurtProp(R, m.d, pv); } return; }
   if (e === 'hh' && host) { const H = netHub(m.s, m.i); if (H && H.alive) hiveHurt(H, m.d, new THREE.Vector3(...m.a)); return; }
   if (e === 'die' && NET.guest) { const G = NET.mir.get(m.n); if (G) { netMirKill(G, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); NET.mir.delete(m.n); } return; }
-  if (e === 'pk' && NET.guest) { const R = PROPS[m.i]; if (R && R.alive) netAuth(() => smashProp(R, m.p ? new THREE.Vector3(...m.p) : null)); return; }
+  if (e === 'pk' && NET.guest) { const R = netPropBy(m.i); if (R && R.alive) netAuth(() => smashProp(R, m.p ? new THREE.Vector3(...m.p) : null)); return; }
   if (e === 'hd' && NET.guest) { const H = netHub(m.s, m.i); if (H && H.alive) netAuth(() => hubDie(H)); return; }
-  if (e === 'sy' && NET.guest) { for (const i of m.pr || []) { const R = PROPS[i]; if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) { const H = netHub(sid, i); if (H && H.alive) netAuth(() => hubDie(H)); } return; } }
+  if (e === 'sy' && NET.guest) { for (const i of m.pr || []) { const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) { const H = netHub(sid, i); if (H && H.alive) netAuth(() => hubDie(H)); } return; } }
 // a host smash of a crate (host-side, its own or a guest's intent) tells the guests
-function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; const i = PROPS.indexOf(R); if (i >= 0) netEv('pk', { i }); }
+function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; if (R.nsid != null) netEv('pk', { i: R.nsid }); }
+// (CO-OP step 2) a prop by its stable net id ('p<n>', fixed at boot in 01): never a PROPS index, which differs between phones once one has spliced it
+function netPropBy(id) { if (typeof id !== 'string') return null; for (const R of PROPS) if (R.nsid === id) return R; return null; }
 // the guest plays the host's death on its copy (its own die path: the burst, the bits, the power)
 function netMirKill(G, push) { netAuth(() => { const X = G.robot || G.kasa || G.wasp || G.flyer;
   if (G.robot) robotDie(G.robot, push); else if (G.kasa) kasaDie(G.kasa, push); else if (G.wasp) waspDie(G.wasp, push); else if (G.flyer) flyerDie(G.flyer, push); else hurtGolem(G, 999, push, G.pos.clone()); if (X) X.alive = false; }); }

@@ -280,6 +280,7 @@ const SETP = []; for (const S of SL.sets) { const v = b => ({ min: new THREE.Vec
   for (const b of cols) { b.set = 1; if (S.surf) b.surf = S.surf; STATIC.push(b); } const big = (S.box[3] - S.box[0]) * (S.box[4] - S.box[1]) * (S.box[5] - S.box[2]) > 1.2;
   SETP.push({ g: S.g, st, cols, hold: S.hold, hp: big ? 3 : 2, hp0: big ? 3 : 2, /* (build 382, his: 'I kept shooting it and nothing happened'): a stone breaks in 2-3 shots */ id: S.id, kind: 'set', dcol: S.col, alive: true, c: st.min.clone().add(st.max).multiplyScalar(.5), home: new THREE.Vector3() }); }
 for (const R of SETP) { if (R.hold) R.holdBy = R.hold.map(i => SETP[i]); PROPS.push(R); } // (build 383) the arch's support chain, resolved to its props
+PROPS.forEach((R, i) => { R.nsid = 'p' + i; }); // (CO-OP step 2, docs/COOP.md) a STABLE net id per slice prop, fixed at boot: the co-op crate events name this, never a PROPS index (the LOOT TEST ring splices PROPS; its crates get no id and stay local)
 // (build 603) the arch is cells now (slice_arch 'gateA'): its LANTERN hangs from the keystone course -- once those blocks are gone it drops (02 collapse)
 const ARCHL = SETP.find(R => R.id === 'lantern' && Math.abs(R.c.z + 40) < .5 && Math.abs(R.c.x) < .3) || null;
 function archLantern() { hubDeps(); if (!ARCHL || !ARCHL.alive) return; for (const i of [-1, 0]) for (const k of [-81, -80]) if (cells.get(key(i, 5, k))) return; smashProp(ARCHL, null, true); }
