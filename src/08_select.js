@@ -915,18 +915,26 @@ function fpsChip(fps, worst, more) { FPSC.last = [fps, worst, more]; if (FPSC.on
 // pointerup, marked e.psTap, e.psDur = how long it was held) -- and only if the finger moved < PST.move px and the panel did not scroll in between.
 // Any drag / scroll / pointercancel (the browser taking the scroll) drops it. Native touch scrolling is untouched.
 const PST = { move: 10, cur: null };
-function psTapGuard(box) {
-  const ctl = t => t && t.closest && (t.closest('button') || t.closest('[data-p]') || t.closest('.psh'));
-  const drop = () => { if (PST.cur) { PST.cur.el.classList.remove('pspress'); PST.cur = null; } };
+function psTapGuard(box, opt = {}) { /* (877, his on the SANDBOX list: "I was trying to scroll, let go, and it just chose something") the same guard on EVERY scrolling
+     menu (the perf panel, SANDBOX, SETTINGS, the PLAY menu, PAUSE): a control fires only on a clean RELEASE -- moved < PST.move px, nothing inside the menu
+     scrolled during the touch (a scroll event on ANY scroller in it, caught in the capture phase), held < opt.maxDur ms when set -- and a touch that lands
+     while the list is still gliding (a scroll < PST.glide ms ago) only stops the glide, it never selects */
+  const ctl = t => t && t.closest && (t.closest('button') || t.closest('[data-p]') || t.closest('.psh') || t.closest('.tile'));
+  let cur = null, lastScroll = -1e9;
+  const drop = () => { if (cur) { cur.el.classList.remove('pspress'); cur = null; } };
   box.addEventListener('pointerdown', e => { if (e.psTap || !e.isTrusted) return; const el = ctl(e.target); if (!el || !box.contains(el)) return;
-    e.stopImmediatePropagation(); drop(); PST.cur = { el, id: e.pointerId, x: e.clientX, y: e.clientY, st: box.scrollTop, t: performance.now() }; el.classList.add('pspress'); }, true);
-  box.addEventListener('pointermove', e => { const C = PST.cur; if (!C || e.pointerId !== C.id) return; if (Math.hypot(e.clientX - C.x, e.clientY - C.y) > PST.move || Math.abs(box.scrollTop - C.st) > 2) drop(); }, true);
-  box.addEventListener('scroll', drop, { passive: true }); box.addEventListener('pointercancel', drop, true);
-  box.addEventListener('pointerup', e => { if (e.psTap || !e.isTrusted) return; const C = PST.cur; if (!C || e.pointerId !== C.id) { if (ctl(e.target)) e.stopImmediatePropagation(); return; }
-    e.stopImmediatePropagation(); const ok = Math.hypot(e.clientX - C.x, e.clientY - C.y) <= PST.move && Math.abs(box.scrollTop - C.st) <= 2 && C.el.contains(document.elementFromPoint(e.clientX, e.clientY) || C.el);
-    const el = C.el, dur = performance.now() - C.t; drop(); if (!ok) return;
+    e.stopImmediatePropagation(); drop(); if (performance.now() - lastScroll < PST.glide) return; /* it was gliding: this touch just stops it */
+    cur = { el, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; el.classList.add('pspress'); }, true);
+  box.addEventListener('pointermove', e => { const C = cur; if (!C || e.pointerId !== C.id) return; if (Math.hypot(e.clientX - C.x, e.clientY - C.y) > PST.move) drop(); }, true);
+  box.addEventListener('scroll', () => { lastScroll = performance.now(); drop(); }, { capture: true, passive: true }); box.addEventListener('pointercancel', drop, true);
+  box.addEventListener('pointerup', e => { if (e.psTap || !e.isTrusted) return; const C = cur; if (!C || e.pointerId !== C.id) { if (ctl(e.target)) e.stopImmediatePropagation(); return; }
+    e.stopImmediatePropagation(); const dur = performance.now() - C.t; const ok = Math.hypot(e.clientX - C.x, e.clientY - C.y) <= PST.move && !(opt.maxDur && dur > opt.maxDur) && C.el.contains(document.elementFromPoint(e.clientX, e.clientY) || C.el);
+    const el = C.el; drop(); if (!ok) return;
     for (const type of ['pointerdown', 'pointerup']) { const ev = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType }); ev.psTap = true; ev.psDur = dur; el.dispatchEvent(ev); } }, true);
 }
+PST.glide = 140;
+setTimeout(() => { for (const id of ['sandboxes', 'settings', 'pause', 'mm']) { const el = document.getElementById(id); if (el) psTapGuard(el, { maxDur: 600 }); }
+  const st = document.createElement('style'); st.textContent = '#sandboxes .pspress, #settings .pspress, #pause .pspress, #mm .pspress { background: rgba(120,230,255,.22) !important; border-color: #9ff0ff !important; }'; document.head.appendChild(st); }, 0);
 SELG.feet = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), out = { char: charId }; model.updateMatrixWorld(true);
   model.traverse(b => { if (b.isBone && /(foot|toe)/i.test(b.name) && !/end/i.test(b.name)) { const v = b.getWorldPosition(new THREE.Vector3()); const c = v.clone().applyMatrix4(camera.matrixWorldInverse); out[b.name.replace(/^.*[:_]/, '')] = [+(v.y - f.y).toFixed(3), +(-c.z).toFixed(2)]; } }); return out; }; // (debug) [height over floor, depth from camera]
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'HUD TINT ' + HUDTINT.cur.toUpperCase() + (HUDART.cur === 'v3' ? ' (v2 art only)' : ' (tap = next)'); lbl(); // (build 507)
