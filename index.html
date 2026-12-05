@@ -392,7 +392,7 @@
     + ' #emb svg { display: block; width: 100%; height: auto; overflow: visible; } #emb g { transform-box: view-box; } #load.emb #lbar { visibility: hidden; } #load.emb #lmsg { visibility: visible; }'
     + ' @media (min-aspect-ratio: 1/1) { #emb { left: auto; right: 3%; transform: none; width: min(46vw, 560px, 112vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } }';
   document.head.appendChild(st); L.classList.add('emb');
-  var box = document.createElement('div'); box.id = 'emb'; var S = document.createElementNS(NS, 'svg'); S.setAttribute('viewBox', '0 0 1000 620'); box.appendChild(S); L.appendChild(box);
+  var box = document.createElement('div'); box.id = 'emb'; var S = document.createElementNS(NS, 'svg'); S.setAttribute('viewBox', '0 0 1000 700'); box.appendChild(S); L.appendChild(box);
   function el(t, a, par) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); (par || S).appendChild(e); return e; }
   function grp(id, ox, oy, par) { var g = el('g', { id: 'emb-' + id }, par); g.style.transformOrigin = (ox == null ? CX : ox) + 'px ' + (oy == null ? CY : oy) + 'px'; return g; }
   function neon(par, d, w, extra) { w = (w || 3) * 1.65; var o = extra || {};   /* the baked glow: wide soft + core + hot centre; (936, his: 'make the lines thicker') x1.65 */
@@ -428,25 +428,26 @@
   /* the word */
   /* the word (936, his: 'drop the plain font -- use our painted word art'): PRESS = images/ui/press_loaded.webp, START = images/ui/start_word.webp (the START lettering
      cut out of his start_loaded.webp); LOADING has no art yet, so it is drawn to match that START lettering (spaced heavy caps, a pale core in a thick magenta glow) */
-  P.word = grp('word', CX, 352);
-  P.wLoad = el('g', {}, P.word); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX, y: 374, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, P.wLoad); tx.textContent = 'LOADING'; });
-  (function () { var tx = el('text', { x: CX, y: 374, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, P.wLoad); tx.textContent = 'LOADING'; })();
-  P.wStart = el('g', {}, P.word); el('image', { href: './images/ui/press_loaded.webp', x: 128, y: 300, width: 282, height: 94, preserveAspectRatio: 'xMidYMid meet' }, P.wStart);
-  el('image', { href: './images/ui/start_word.webp', x: 420, y: 318, width: 452, height: 64, preserveAspectRatio: 'xMidYMid meet' }, P.wStart); P.wStart.style.opacity = 0;
+  P.word = grp('word', CX, 399);
+  P.wLoad = el('g', {}, P.word); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, P.wLoad); tx.textContent = 'LOADING'; });
+  (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, P.wLoad); tx.textContent = 'LOADING'; })();
+  P.wStart = el('g', {}, P.word); /* (937, his: 'PRESS and START should go over one another') stacked on the centre line, each centred by its INK (not its canvas), both ~340 wide */ el('image', { href: './images/ui/press_loaded.webp', x: 304, y: 306, width: 378, height: 126, preserveAspectRatio: 'xMidYMid meet' }, P.wStart);
+  el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50, preserveAspectRatio: 'xMidYMid meet' }, P.wStart); P.wStart.style.opacity = 0;
   /* the bar: a long pointed frame + its fill (scaled from the left), clipped to the frame */
+  var LOW = el('g', { transform: 'translate(0 90)' }); /* (937) the bar + circuits + stem sit under the stacked words, on the same centre line */
   var bar = 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z';
-  P.barF = grp('barF', CX, 425); neon(P.barF, bar, 2.6); neon(P.barF, 'M 214 425 L 200 425 M 786 425 L 800 425', 2.4);
+  P.barF = grp('barF', CX, 425, LOW); neon(P.barF, bar, 2.6); neon(P.barF, 'M 214 425 L 200 425 M 786 425 L 800 425', 2.4);
   var cp = el('clipPath', { id: 'emb-clip' }); el('path', { d: 'M 238 425 L 256 412 L 744 412 L 762 425 L 744 438 L 256 438 Z' }, cp);
   var gr = el('linearGradient', { id: 'emb-gr', x1: 0, x2: 0, y1: 0, y2: 1 }); el('stop', { offset: 0, 'stop-color': '#ff9be9' }, gr); el('stop', { offset: .5, 'stop-color': MG }, gr); el('stop', { offset: 1, 'stop-color': '#b0128c' }, gr);
-  P.barFill = grp('barFill', 238, 425); var fillG = el('g', { 'clip-path': 'url(#emb-clip)' }, P.barFill); el('rect', { x: 238, y: 412, width: 524, height: 26, fill: 'url(#emb-gr)' }, fillG); el('rect', { x: 238, y: 413, width: 524, height: 5, fill: HOT, 'fill-opacity': .55 }, fillG);
+  P.barFill = grp('barFill', 238, 425, LOW); var fillG = el('g', { 'clip-path': 'url(#emb-clip)' }, P.barFill); el('rect', { x: 238, y: 412, width: 524, height: 26, fill: 'url(#emb-gr)' }, fillG); el('rect', { x: 238, y: 413, width: 524, height: 5, fill: HOT, 'fill-opacity': .55 }, fillG);
   P.barFill.style.transform = 'scaleX(0)';
   /* the circuit lines, each side its own group, a spark travelling each trace; the centre stem with its diamond */
   [['L', -1], ['R', 1]].forEach(function (a) { var s = a[1], x = function (v) { return CX + s * v; };
-    var g = P['circ' + a[0]] = grp('circ' + a[0], x(270), 450);
+    var g = P['circ' + a[0]] = grp('circ' + a[0], x(270), 450, LOW);
     var d1 = 'M ' + x(270) + ' 425 L ' + x(300) + ' 392 L ' + x(455) + ' 392', d2 = 'M ' + x(300) + ' 425 L ' + x(470) + ' 425', d3 = 'M ' + x(130) + ' 520 L ' + x(195) + ' 485 L ' + x(300) + ' 485 L ' + x(330) + ' 470 L ' + x(470) + ' 470';
     [d1, d2, d3].forEach(function (d) { neon(g, d, 2.6); var sp = el('path', { d: d, fill: 'none', stroke: HOT, 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-dasharray': '26 900', 'stroke-dashoffset': 926 }, g); (P.sparks = P.sparks || []).push(sp); });
     neon(g, 'M ' + x(387) + ' 425 l 7 -7 l 7 7 l -7 7 z', 1.8); });
-  P.stem = grp('stem', CX, 470); neon(P.stem, 'M 500 446 L 500 466 M 488 480 L 500 466 L 512 480 L 500 494 Z M 500 494 L 500 560 M 494 530 L 500 524 L 506 530 L 500 536 Z', 2.4);
+  P.stem = grp('stem', CX, 470, LOW); neon(P.stem, 'M 500 446 L 500 466 M 488 480 L 500 466 L 512 480 L 500 494 Z M 500 494 L 500 560 M 494 530 L 500 524 L 506 530 L 500 536 Z', 2.4);
   /* ---- the motion ---- */
   var R = { ringO: { d: 30000, s: -1 }, ring1: { d: 18000, s: 1 }, ring2: { d: 12000, s: -1 }, ring3: { d: 8000, s: 1 } }, live = [], stage = '';
   function run(e, kf, o) { var a = e.animate(kf, o); live.push(a); return a; }
@@ -490,7 +491,7 @@
   EMB.loading();
 })();
 </script>
-<div id="build">BUILD 937</div>
+<div id="build">BUILD 938</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -567,7 +568,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=937', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
+const V = 'v=938', PARTS = ['00_core', '00c_backdrop', '00b_gravity', '01_world', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '06_audio_input', '07_player', '07b_wallrun', '08_select', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)
