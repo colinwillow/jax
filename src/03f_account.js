@@ -41,11 +41,53 @@ async function acctEarn(reason) { if (ACCT.st !== 'in') return null; try { const
     if (r && r.granted) { const sr = r.series || ''; acctToast('CRATE EARNED · ' + sr.toUpperCase() + ' SERIES · +' + r.scrap + ' SCRAP'); await acctEco(); } return r; }
   catch (e) { return null; } }
 ACCT.on = !navigator.webdriver && !/[?&]noacct\b/.test(location.search);
+// ---------------------------------------------------------------- (998) STEP 6 -- ACCOUNT LINKING (docs/COSMETICS.md 1; Colin's switches: docs/SUPABASE.md "Step 6").
+// SAVE YOUR STUFF: the guest becomes a real account and KEEPS THE SAME PLAYER (same id: every item, crate, SCRAP, the tag):
+//   * EMAIL: PUT /auth/v1/user {email} on the guest -> Supabase emails a confirm link -> tapping it opens the game with the session in the URL hash.
+//   * GOOGLE / APPLE: /auth/v1/user/identities/authorize on the guest ("Allow manual linking" must be ON) -> the provider -> back to the game.
+// SIGN IN on another device (an account that's already saved): an email link (/auth/v1/otp, create_user false) or Google / Apple (/auth/v1/authorize).
+// That REPLACES this device's guest (its items stay with that guest), so the panel says so first; the account's own loadout wins (jax.cos.t = 0).
+// Which buttons show comes from /auth/v1/settings (external.email / google / apple), so APPLE appears by itself once Colin enables it.
+// Every failure is shown in words (the hash's error_description, or acctWhy); "identity already exists" offers SIGN IN with that account instead.
+ACCT.providers = null; ACCT.user = null; ACCT.note = '';
+ACCT.back = location.origin + location.pathname;     /* where the links come back to (Colin adds it to Authentication > URL Configuration > Redirect URLs) */
+function acctJwtSub(t) { try { const p = JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p.sub || null; } catch (e) { return null; } }
+(function acctReturn() { /* coming back from an email link / Google / Apple: the session (or the error) is in the URL hash or query */
+  let h = ''; try { h = location.hash.replace(/^#/, ''); } catch (e) {} const q = new URLSearchParams(h), q2 = new URLSearchParams(location.search);
+  const err = q.get('error_description') || q2.get('error_description'), code = q.get('error_code') || q2.get('error_code') || q.get('error') || q2.get('error');
+  if (!q.get('access_token') && !err) return;
+  let mode = ''; try { mode = localStorage.getItem('jax.sb.mode') || ''; localStorage.removeItem('jax.sb.mode'); } catch (e) {}
+  if (q.get('access_token')) { acctKeep({ access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_in: q.get('expires_in'), expires_at: q.get('expires_at') });
+    if (mode === 'signin') { try { localStorage.setItem('jax.cos.t', '0'); localStorage.removeItem('jax.sb.inv'); } catch (e) {} ACCT.owned = new Set(); } /* another account: its loadout + inventory win */
+    ACCT.note = mode === 'signin' ? 'SIGNED IN' : 'ACCOUNT SAVED · your stuff is safe'; }
+  else { const dup = /identity_already_exists|already linked|already registered|email_exists/i.test((code || '') + ' ' + err);
+    ACCT.note = dup ? 'THAT ACCOUNT IS ALREADY SAVED · use SIGN IN instead (LOCKER > SAVE)' : 'COULD NOT SAVE: ' + String(err).replace(/\+/g, ' ').slice(0, 90); ACCT.linkErr = ACCT.note; }
+  try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&](error|error_code|error_description)=[^&]*/g, '').replace(/^&/, '?')); } catch (e) {}
+  setTimeout(() => acctToast(ACCT.note), 4500); })();
+async function acctSettings() { try { const r = await acctFetch('/auth/v1/settings', { noAuth: true }); ACCT.providers = (r && r.external) || {}; } catch (e) {} }
+async function acctUser() { try { const u = await acctFetch('/auth/v1/user'); ACCT.user = { anon: !!u.is_anonymous, email: u.email || '', providers: (u.identities || []).map(i => i.provider) }; } catch (e) {} }
+function acctProv(p) { if (p === 'apple' && ACCT.appleForce) return true; return !!(ACCT.providers && ACCT.providers[p]); }
+async function acctLinkEmail(email) { email = String(email || '').trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('that email doesn\'t look right');
+  await acctFetch('/auth/v1/user?redirect_to=' + encodeURIComponent(ACCT.back), { method: 'PUT', body: { email } });
+  try { localStorage.setItem('jax.sb.mode', 'link'); } catch (e) {} return 'CHECK ' + email.toUpperCase() + ' · tap the link to finish saving'; }
+async function acctLinkOAuth(p) { const r = await acctFetch('/auth/v1/user/identities/authorize?provider=' + p + '&redirect_to=' + encodeURIComponent(ACCT.back) + '&skip_http_redirect=true');
+  if (!r || !r.url) throw new Error('no link from the server'); try { localStorage.setItem('jax.sb.mode', 'link'); } catch (e) {} location.href = r.url; }
+function acctSignInOAuth(p) { try { localStorage.setItem('jax.sb.mode', 'signin'); } catch (e) {} location.href = ACCT.url + '/auth/v1/authorize?provider=' + p + '&redirect_to=' + encodeURIComponent(ACCT.back); }
+async function acctSignInEmail(email) { email = String(email || '').trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('that email doesn\'t look right');
+  await acctFetch('/auth/v1/otp?redirect_to=' + encodeURIComponent(ACCT.back), { method: 'POST', body: { email, create_user: false }, noAuth: true });
+  try { localStorage.setItem('jax.sb.mode', 'signin'); } catch (e) {} return 'CHECK ' + email.toUpperCase() + ' · tap the link to sign in'; }
+function acctSignOutSaved() { /* a SAVED account only: its stuff stays on the account; this device starts a fresh guest */
+  acctSignOut(); try { localStorage.removeItem('jax.sb.inv'); localStorage.setItem('jax.cos.t', '0'); } catch (e) {} ACCT.user = null; cosEnforce(); setTimeout(() => acctSync(true), 300); }
+try { ACCT.appleForce = localStorage.getItem('jax.applebtn') === '1'; } catch (e) {}
+
 function acctSet(st, err) { ACCT.st = st; if (err !== undefined) ACCT.lastErr = String(err || '').slice(0, 140); if (ACCT.lbl) ACCT.lbl(); if (typeof lkRefresh === 'function') lkRefresh(); }
 // (988) a READABLE reason (shown on the perf panel's ACCOUNT line and in the locker header): the status + the server's words + where to fix it
 function acctWhy(st, msg, path) { const m = msg || ('HTTP ' + st);
   if (/anonymous sign-ins are disabled|anonymous/i.test(m) && /signup/.test(path)) return st + ' guest sign-in is OFF (Supabase: Authentication > Sign In / Providers > Allow anonymous sign-ins)';
   if (/signups? not allowed|signup(s)? (are )?disabled/i.test(m)) return st + ' new sign-ups are OFF (Supabase: Authentication > Sign In / Providers > Allow new users to sign up)';
+  if (/manual linking/i.test(m)) return st + ' linking is OFF (Supabase: Authentication > Sign In / Providers > Allow manual linking)';
+  if (/already (been )?registered|email_exists|already exists/i.test(m)) return st + ' that email / account is already saved: use SIGN IN instead';
+  if (/provider is not enabled|unsupported provider/i.test(m)) return st + ' that sign-in is not switched on in Supabase yet';
   if (/captcha/i.test(m)) return st + ' captcha is ON (Supabase: Authentication > Attack Protection > captcha: off, or the game needs a captcha)';
   if (st === 429) return '429 too many sign-ins from this network, wait a few minutes (' + m + ')';
   if (st === 404 && /rpc|rest/.test(path)) return '404 the server is missing ' + path.replace(/^\/rest\/v1\/(rpc\/)?/, '').replace(/\?.*$/, '') + ' (run supabase/schema.sql again)';
@@ -56,7 +98,7 @@ async function acctFetch(path, o = {}) { const ac = new AbortController(), tm = 
     const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
     if (!r.ok) { const e = new Error(acctWhy(r.status, String((j && (j.msg || j.message || j.error_description || j.error)) || ''), path)); e.status = r.status; throw e; } return j; }
   finally { clearTimeout(tm); } }
-function acctKeep(s) { if (!s || !s.access_token) return; ACCT.sess = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (Math.floor(Date.now() / 1000) + (s.expires_in || 3600)), uid: (s.user && s.user.id) || (ACCT.sess && ACCT.sess.uid) };
+function acctKeep(s) { if (!s || !s.access_token) return; ACCT.sess = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: +s.expires_at || (Math.floor(Date.now() / 1000) + (+s.expires_in || 3600)), uid: (s.user && s.user.id) || acctJwtSub(s.access_token) || (ACCT.sess && ACCT.sess.uid) };
   ACCT.uid = ACCT.sess.uid; try { localStorage.setItem(ACCT.skey, JSON.stringify(ACCT.sess)); } catch (e) {} }
 async function acctSignIn() { /* the saved guest (refreshed when due), else a NEW anonymous guest */
   const S = ACCT.sess, now = Math.floor(Date.now() / 1000);
@@ -88,6 +130,7 @@ async function acctPush() { const eq = acctSaved(), rows = [];
 async function acctSync(force) { if (!ACCT.on || ACCT.busy) return; ACCT.busy = true;
   try { if (ACCT.st !== 'in' || force) { acctSet('signing in'); await acctSignIn(); await acctPull(); acctSet('in', ''); acctEarn('daily'); /* (981) the first sign-in of the day: a crate (the server caps it) */ }
     else { const now = Math.floor(Date.now() / 1000); if (ACCT.sess && ACCT.sess.expires_at - now < 120) await acctSignIn(); }
+    if (!ACCT.providers) acctSettings(); if (!ACCT.user) acctUser(); /* (998) which sign-ins are on + is she saved */
     const sig = JSON.stringify(acctSaved()); if (sig !== ACCT.pushed) await acctPush(); acctSet('in', ''); }
   catch (e) { acctSet('offline', e && (e.name === 'AbortError' ? 'timeout' : e.message)); ACCT.nextTry = Date.now() + ACCT.retry * 1000; }
   finally { ACCT.busy = false; } }
@@ -105,4 +148,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const row = docume
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'COSMETICS DEV UNLOCK ALL: ' + (COS.dev ? 'ON (testing)' : 'OFF (owned only)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COS.dev = !COS.dev; try { localStorage.setItem('jax.cosdev', COS.dev ? '1' : '0'); } catch (er) {} l(); cosEnforce(); if (typeof lkRefresh === 'function') lkRefresh(); });
   perfRow('COSMETICS', b); }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'APPLE SIGN-IN BUTTON: ' + (ACCT.appleForce ? 'ALWAYS' : 'AUTO (when Supabase has it on)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACCT.appleForce = !ACCT.appleForce; try { localStorage.setItem('jax.applebtn', ACCT.appleForce ? '1' : '0'); } catch (er) {} l(); });
+  perfRow('ONLINE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.acct = { ACCT, sync: () => acctSync(true), signOut: acctSignOut, earn: acctEarn, rpc: acctRpc, eco: acctEco }; }, 0);

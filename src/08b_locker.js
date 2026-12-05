@@ -62,6 +62,21 @@ body.locker #select > *, body.locker #mm { display: none !important; }
 #locker .lkredeem input { flex: 1; min-width: 0; font: 800 13px/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 3px; padding: 8px 10px; }
 #locker .lkredeem input::placeholder { color: rgba(255,255,255,.35); letter-spacing: .1em; }
 @media (orientation: landscape) { #locker .lkid { right: min(44vw, 430px); } }
+#locker .lkid button.save { color: #000; background: #ffd23a; border-color: #ffd23a; }
+#locker .lkid button.saved { color: #5dff9a; border-color: rgba(93,255,154,.6); }
+#locker .lkacct { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); display: none; flex-direction: column; gap: 9px; width: min(340px, 90vw); max-height: 86vh; overflow-y: auto;
+  padding: 18px 18px 14px; background: rgba(8,8,18,.96); border: 1px solid #ffd23a; border-radius: 6px; box-shadow: 0 0 30px rgba(255,210,58,.3); pointer-events: auto; box-sizing: border-box; z-index: 2; }
+#locker .lkacct.on { display: flex; }
+#locker .lkacct h3 { margin: 0; font: 900 italic 20px/1.05 system-ui, sans-serif; letter-spacing: .08em; color: #ffd23a; }
+#locker .lkacct p { margin: 0; font: 700 11px/1.4 system-ui, sans-serif; letter-spacing: .04em; color: #c9d4e0; }
+#locker .lkacct p.warn { color: #ffb0ec; } #locker .lkacct p.err { color: #ff8a9a; } #locker .lkacct p.ok { color: #5dff9a; }
+#locker .lkacct button { width: 100%; padding: 11px 12px; font-size: 12px; }
+#locker .lkacct button.g { color: #111; background: #fff; border-color: #fff; } #locker .lkacct button.a { color: #fff; background: #000; border-color: #888; }
+#locker .lkacct button.link { width: auto; align-self: center; background: none; border: none; color: #36f4ff; text-decoration: underline; padding: 4px; font-size: 11px; }
+#locker .lkacct .row { display: flex; gap: 6px; } #locker .lkacct .row button { width: auto; flex: 0 0 auto; }
+#locker .lkacct input { flex: 1; min-width: 0; font: 700 13px/1 system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 3px; padding: 9px 10px; }
+#locker .lkacct .or { text-align: center; font: 800 9px/1 system-ui; letter-spacing: .3em; color: #667; }
+@media (orientation: landscape) { #locker .lkacct { left: calc((100vw - min(44vw, 430px)) / 2); max-width: calc(100vw - min(44vw, 430px) - 24px); } }
 #locker .lktile.feat { border-color: rgba(255,210,58,.55); }
 #locker .lktile.feat::after { content: 'FEATURED'; position: absolute; right: 6px; top: 6px; font: 900 7px/1 system-ui; letter-spacing: .14em; color: #000; background: #ffd23a; padding: 3px 4px; border-radius: 2px; }
 #locker .lkcard { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: none; flex-direction: column; align-items: center; gap: 8px; min-width: 240px; max-width: 86vw;
@@ -79,12 +94,12 @@ function lkSwatch(it) { if (it.tint) { const c = it.tint.map(v => Math.round(v *
   if (it.rarity === 'stock') return it.slot === 'slide' || it.slot === 'melee' || it.slot === 'jetpack' || it.slot === 'jetfeet' || it.slot === 'grind' ? 'linear-gradient(135deg, #36e8ff, #ff3ad2)' : 'repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 6px, transparent 6px 12px)';
   return 'linear-gradient(135deg, ' + (LKRAR[it.rarity] || LKRAR.common)[1] + ', #15121c 80%)'; }
 function lkBuild() { if (LOCK.el) return LOCK.el; const L = document.createElement('div'); L.id = 'locker';
-  L.innerHTML = '<div class="lkdrag"></div><div class="lkhd"><button class="lkback">&#9664; BACK</button><div class="lktt">LOCKER</div><div class="lkscrap"></div></div><div class="lkcard"></div><div class="lkid"></div>'
+  L.innerHTML = '<div class="lkdrag"></div><div class="lkhd"><button class="lkback">&#9664; BACK</button><div class="lktt">LOCKER</div><div class="lkscrap"></div></div><div class="lkcard"></div><div class="lkid"></div><div class="lkacct"></div>'
     + '<div class="lkpanel"><div class="lktabs"></div><div class="lkredeem"><input maxlength="40" placeholder="GOT A CODE?" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>REDEEM</button></div><div class="lkgrid"></div><div class="lkinfo"><div><b></b><i></i></div><button class="lkeq">EQUIP</button></div></div>';
-  document.body.appendChild(L); LOCK.el = L; LOCK.scrapEl = L.querySelector('.lkscrap'); LOCK.card = L.querySelector('.lkcard'); LOCK.idEl = L.querySelector('.lkid'); LOCK.rdIn = L.querySelector('.lkredeem input');
+  document.body.appendChild(L); LOCK.el = L; LOCK.scrapEl = L.querySelector('.lkscrap'); LOCK.card = L.querySelector('.lkcard'); LOCK.idEl = L.querySelector('.lkid'); LOCK.acctEl = L.querySelector('.lkacct'); LOCK.acctEl.addEventListener('pointerdown', e => e.stopPropagation()); LOCK.acctEl.addEventListener('keydown', e => e.stopPropagation()); LOCK.rdIn = L.querySelector('.lkredeem input');
   L.querySelector('.lkredeem').addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target.tagName === 'BUTTON') { e.preventDefault(); lkRedeem(LOCK.rdIn.value); } }); /* (988) the REDEEM box */
   LOCK.rdIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') lkRedeem(LOCK.rdIn.value); });
-  LOCK.idEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; e.preventDefault(); lkCopyTag(); }); LOCK.tabs = L.querySelector('.lktabs'); LOCK.grid = L.querySelector('.lkgrid'); LOCK.info = L.querySelector('.lkinfo'); LOCK.eqB = L.querySelector('.lkeq');
+  LOCK.idEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; e.preventDefault(); if (b.dataset.a === 'acct') lkAcct('main'); else lkCopyTag(); }); LOCK.tabs = L.querySelector('.lktabs'); LOCK.grid = L.querySelector('.lkgrid'); LOCK.info = L.querySelector('.lkinfo'); LOCK.eqB = L.querySelector('.lkeq');
   const tap = (el, f) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} f(e); });
   tap(L.querySelector('.lkback'), () => lockerClose());
   tap(LOCK.eqB, () => lkEquip());
@@ -100,7 +115,7 @@ function lkBuild() { if (LOCK.el) return LOCK.el; const L = document.createEleme
   return L; }
 function lockerOpen() { if (!selecting) return; lkBuild(); try { mmClose(true); } catch (e) {} LOCK.open = true; LOCK.saved = Object.assign({}, COS.eq); LOCK.spin = 0; LOCK.t = 0; if (ACCT.crates.length) LOCK.slot = '_crates'; /* (981) crates waiting: open on them */
   document.body.classList.add('locker'); lkFxStage(true); lkDraw(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (e) {} }
-function lockerClose() { if (!LOCK.open) return; lkRevert(LOCK.slot); lkCrateDrop(); LOCK.opening = null; if (LOCK.card) LOCK.card.classList.remove('on'); LOCK.sel = null; LOCK.open = false; document.body.classList.remove('locker'); lkFxStage(false); lkSaveSeen();
+function lockerClose() { if (!LOCK.open) return; lkAcct('close'); lkRevert(LOCK.slot); lkCrateDrop(); LOCK.opening = null; if (LOCK.card) LOCK.card.classList.remove('on'); LOCK.sel = null; LOCK.open = false; document.body.classList.remove('locker'); lkFxStage(false); lkSaveSeen();
   try { sfxSet('ui', .4, .9, 1); } catch (e) {} try { mmOpen('main'); } catch (e) {} }
 function lkRevert(slot) { if (!LOCK.saved) return; if (LOCK.tmp && LOCK.tmp !== slot) { const t = LOCK.tmp; LOCK.tmp = null; lkRevert(t); } const id = LOCK.saved[slot]; if (id && COS.eq[slot] !== id) { COS.eq[slot] = id; cosApply(slot); } }
 function lkSlot(s) { if (s === LOCK.slot || LOCK.opening) return; lkRevert(LOCK.slot); LOCK.slot = s; LOCK.sel = null; LOCK.t = 0; try { sfxSet('ui', .35, 1.2, 1.3); } catch (e) {} lkDraw(); }
@@ -184,7 +199,7 @@ function lkCard(o) { const C = LOCK.card; C.style.setProperty('--rc', o.rc); C.i
     if (o.bp) { LOCK.slot = '_crates'; lkCratePick('b:' + o.bp); } else { lkSlot(o.item.slot); lkPreview(o.item.id); } }); }
 // (988) her PLAYER TAG (so a friend can read it out) with COPY; or, when not signed in, the readable reason (03f acctWhy)
 function lkDrawId() { const E = LOCK.idEl; if (!E) return; const tag = ACCT.profile && ACCT.profile.tag;
-  if (ACCT.st === 'in' && tag) { E.className = 'lkid'; E.innerHTML = 'YOUR TAG <b></b><button>COPY</button>'; E.querySelector('b').textContent = tag; return; }
+  if (ACCT.st === 'in' && tag) { const saved = ACCT.user && !ACCT.user.anon; E.className = 'lkid'; E.innerHTML = 'YOUR TAG <b></b><button>COPY</button>' + (saved ? '<button class="saved" data-a="acct">&#10003; SAVED</button>' : '<button class="save" data-a="acct">SAVE</button>'); E.querySelector('b').textContent = tag; return; } /* (998) SAVE YOUR STUFF */
   E.className = 'lkid' + (ACCT.lastErr ? ' err' : ''); E.textContent = !ACCT.on ? 'ACCOUNT OFF (test run)' : ACCT.lastErr ? 'ACCOUNT: ' + ACCT.lastErr : ACCT.st === 'in' ? '' : 'ACCOUNT: signing in...'; }
 function lkCopyTag() { const tag = ACCT.profile && ACCT.profile.tag; if (!tag) return; const done = () => { try { mmToast('TAG COPIED · ' + tag); } catch (e) {} };
   try { navigator.clipboard.writeText(tag).then(done, () => { try { mmToast('YOUR TAG: ' + tag); } catch (e) {} }); } catch (e) { try { mmToast('YOUR TAG: ' + tag); } catch (er) {} } }
@@ -198,6 +213,33 @@ async function lkRedeem(code) { code = String(code || '').trim(); if (!code || L
     lkCard({ rc: it ? (LKRAR[it.rarity] || LKRAR.common)[1] : '#ffd23a', em: 'GIFT', b: it ? it.name + more : '+' + r.scrap + ' SCRAP', i: (r.note ? r.note + ' · ' : '') + (it && r.scrap ? '+' + r.scrap + ' SCRAP · ' : '') + (it ? 'yours now · equip it in ' + (COS.names[it.slot] || it.slot) : 'added to your SCRAP'), item: it || undefined });
     acctEco().catch(() => {}); }
   catch (e) { try { mmToast('COULD NOT REDEEM · ' + (e.message || 'offline')); } catch (er) {} } finally { LOCK.redeeming = false; } }
+// ---- (998) THE ACCOUNT PANEL (step 6): SAVE YOUR STUFF (link the guest: same player, same items), SIGN IN (another saved account), SIGNED IN + sign out
+function lkAcct(view, msg, cls) { const E = LOCK.acctEl; if (!E) return; LOCK.acctView = view; if (view === 'close') { E.classList.remove('on'); return; }
+  const P = ACCT.providers || {}, U = ACCT.user, saved = U && !U.anon, g = acctProv('google'), a = acctProv('apple'), em = P.email !== false;
+  const line = (m, c) => m ? '<p class="' + (c || '') + '">' + m.replace(/</g, '&lt;') + '</p>' : '';
+  let h = '';
+  if (ACCT.st !== 'in') h = '<h3>ACCOUNT</h3>' + line(ACCT.lastErr ? 'Not signed in: ' + ACCT.lastErr : 'Signing in as a guest... try again in a moment.', ACCT.lastErr ? 'err' : '') + '<button data-a="retry">TRY AGAIN NOW</button><button class="link" data-a="close">CLOSE</button>';
+  else if (saved) h = '<h3>ACCOUNT · SAVED</h3>' + line('Signed in' + (U.providers.length ? ' with ' + U.providers.filter(x => x !== 'anonymous').map(x => x.toUpperCase()).join(' + ') : '') + (U.email ? ' · ' + U.email : '') + '. Your items, crates and SCRAP are on this account, on every device.', 'ok')
+    + line('Tag: ' + ((ACCT.profile && ACCT.profile.tag) || '')) + '<button data-a="signout">SIGN OUT</button>' + line('Signing out leaves your stuff on the account; sign in again to get it back. This phone starts a new guest.', 'warn') + '<button class="link" data-a="close">CLOSE</button>';
+  else if (view === 'signin') h = '<h3>SIGN IN</h3>' + line('For an account you already saved on another device.') + line('This REPLACES the guest on this device: anything this guest has stays with the guest, not your account.', 'warn')
+    + (g ? '<button class="g" data-a="sg">SIGN IN WITH GOOGLE</button>' : '') + (a ? '<button class="a" data-a="sa">SIGN IN WITH APPLE</button>' : '')
+    + (em ? '<div class="or">OR AN EMAIL LINK</div><div class="row"><input type="email" placeholder="your@email" autocomplete="email" autocapitalize="off" spellcheck="false"><button data-a="se">SEND</button></div>' : '')
+    + '<button class="link" data-a="main">BACK</button>';
+  else h = '<h3>SAVE YOUR STUFF</h3>' + line('Link an account and this guest keeps every item, crate and SCRAP, safe and on every device.')
+    + (g ? '<button class="g" data-a="lg">CONTINUE WITH GOOGLE</button>' : '') + (a ? '<button class="a" data-a="la">CONTINUE WITH APPLE</button>' : '')
+    + (em ? '<div class="or">OR WITH EMAIL</div><div class="row"><input type="email" placeholder="your@email" autocomplete="email" autocapitalize="off" spellcheck="false"><button data-a="le">SAVE</button></div>' : '')
+    + (!g && !a && !em ? line('No sign-in methods are switched on in Supabase yet.', 'err') : '') + '<button class="link" data-a="signin">ALREADY SAVED ON ANOTHER DEVICE? SIGN IN</button><button class="link" data-a="close">NOT NOW</button>';
+  if (ACCT.linkErr && view !== 'signin') { msg = msg || ACCT.linkErr; cls = cls || 'err'; ACCT.linkErr = ''; }
+  E.innerHTML = h + line(msg, cls); E.classList.add('on'); E.onpointerdown = ev => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); lkAcctDo(b.dataset.a); }; }
+async function lkAcctDo(a) { const v = LOCK.acctView, inp = LOCK.acctEl.querySelector('input'), val = inp ? inp.value : '';
+  const busy = t => lkAcct(v, t), fail = e => lkAcct(v, (e && e.message) || 'that didn\'t work', 'err');
+  try { if (a === 'close') return lkAcct('close'); if (a === 'main' || a === 'signin') return lkAcct(a); if (a === 'retry') { acctSync(true); return lkAcct('close'); }
+    if (a === 'signout') { acctSignOutSaved(); return lkAcct('close'); }
+    if (a === 'lg' || a === 'la') { busy('Opening ' + (a === 'lg' ? 'Google' : 'Apple') + '...'); return await acctLinkOAuth(a === 'lg' ? 'google' : 'apple'); }
+    if (a === 'sg' || a === 'sa') { busy('Opening ' + (a === 'sg' ? 'Google' : 'Apple') + '...'); return acctSignInOAuth(a === 'sg' ? 'google' : 'apple'); }
+    if (a === 'le') { busy('Sending the link...'); return lkAcct(v, await acctLinkEmail(val), 'ok'); }
+    if (a === 'se') { busy('Sending the link...'); return lkAcct(v, await acctSignInEmail(val), 'ok'); } }
+  catch (e) { fail(e); } }
 function lkRefresh() { if (LOCK.open && !LOCK.opening) lkDraw(true); else if (LOCK.open && LOCK.scrapEl && ACCT.profile) LOCK.scrapEl.textContent = ACCT.profile.scrap + ' SCRAP'; }
 // ---- (983) THE ITEM SHOP tab (docs/COSMETICS.md 3.3): today's rotation from the server (cos_shop) -- 2 FEATURED (the week) + 4 DAILY; exact items,
 // tap = see it on her, BUY with SCRAP (cos_buy re-checks the rotation, the price and her SCRAP on the server). CREDITS (real money) come later.

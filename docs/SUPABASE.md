@@ -77,3 +77,18 @@ The game now shows the server's reason in plain words, with where to fix it:
 - `new sign-ups are OFF`: same page, **Allow new users to sign up** ON, then Save.
 - `captcha is ON`: Authentication > Attack Protection > turn the captcha off (the game doesn't do captcha yet).
 - `429 too many sign-ins`: wait a few minutes (Supabase limits new guests per network per hour).
+
+## Step 6: account linking (build 998) -- what must be ON for it to work
+The game asks Supabase which sign-ins are on (Email / Google / Apple) and only shows those buttons, so APPLE appears by itself the moment it's
+enabled (perf panel ONLINE: APPLE SIGN-IN BUTTON ALWAYS forces it, for testing). Check these once:
+1. **Authentication > Sign In / Providers > Allow manual linking: ON.** Without it, CONTINUE WITH GOOGLE / APPLE on a guest fails
+   (the game then says "linking is OFF ...").
+2. **Authentication > URL Configuration**: Site URL `https://cyanide-game.pages.dev`; Redirect URLs include `https://cyanide-game.pages.dev/**`.
+   This is where email links and Google / Apple send players back. If a link opens the wrong page, this is why.
+3. **Email**: provider ON, "Confirm email" ON. Supabase's built-in mailer is slow and capped (a few an hour); custom SMTP before launch.
+4. **Google Cloud > OAuth consent screen**: while it says "Testing", only the test users listed there can use Google. Add yourself + testers,
+   or press PUBLISH APP for everyone.
+5. Apple, when ready: the provider ON with the Services ID + secret (see the earlier Apple steps). No game change needed.
+How it works for players: LOCKER > SAVE (next to the tag) > CONTINUE WITH GOOGLE, or type an email > SAVE > tap the link in the email.
+The guest keeps everything (same player). ALREADY SAVED ON ANOTHER DEVICE? SIGN IN brings an existing account onto a new phone (that phone's
+guest is left behind, the panel warns first). Saved players see ✓ SAVED, and the panel has SIGN OUT.
