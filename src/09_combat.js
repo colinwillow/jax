@@ -1359,8 +1359,30 @@ function gripCurl(dt, title) { if (title !== !!selecting) return; /* one writer 
       if (S.k !== key || !S.res || (moved && now - S.t > 120) || now - S.t > 500) { T = T || near(held[0]); if (!T) held = null; else { S.res = fgSolve(side, F, T, L, r); S.k = key; S.t = now; S.relP = rp; S.relQ = rq; GRIP.stat[side] = { gun: held[1], f: S.res }; } } }
     S.held = held; if (!held) GRIP.stat[side] = null; S.w = damp(S.w, held ? 1 : 0, GRIP.rate, dt); if (!held && S.w < .03) { S.res = null; S.k = null; S.held = null; GRIP.stat[side] = null; for (const c of ch) for (const bn of c.ch) S.base.delete(bn); continue; }
     if (!S.res) continue; for (const c of ch) { const base = c.ch.map(bn => bn.quaternion.clone()), o = S.res[c.f]; if (!o) continue; fgTurn(c, base, o.w * S.w, F.n, (o.w2 || 0) * S.w); c.ch.forEach((bn, j) => S.base.set(bn, { base: base[j], out: bn.quaternion.clone() })); } } }
-const DUALPOSE = { low: .6, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09 }; /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
+const DUALPOSE = { low: -1.25, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09 }; /* low (878): the free barrel UP + a little forward -- the READY hold (dualReady) */ /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
+// THE DUAL READY HOLD (his, 873: "when they dual wield the two pistols, put their arms out in this wide V. Instead, the upper arms go out a bit, but the
+// FOREARMS go STRAIGHT UP ... It looks really dorky"): with the duals out and not aiming, each arm is put by two-bone IK into the ready hold -- the upper
+// arm a little below level (DREADY.down), out to its side (DREADY.out) and forward (DREADY.fwd), the elbow bent ~90 deg so the FOREARM stands near vertical (DREADY.tilt forward), the gun by the
+// shoulder, the barrel up + a little forward and its top back toward her. Every hero, both hands; blended out as she aims (dualAim then lerps from it to
+// the crosshair) and in a roll / swing. Perf LOOK: DUAL READY ON / OFF (jax.dready).
+const DREADY = { on: (() => { try { return localStorage.getItem('jax.dready') !== '0'; } catch (e) { return true; } })(), down: .15, out: .55, fwd: .75, tilt: .16, bar: .35, rate: 10, stat: null };
+const _drS = new THREE.Vector3(), _drE = new THREE.Vector3(), _drH = new THREE.Vector3(), _drU = new THREE.Vector3(), _drF = new THREE.Vector3(), _drX = new THREE.Vector3(), _drQ = new THREE.Quaternion();
+function dualReady(dt) { const P = player; P.dualR = damp(P.dualR || 0, DREADY.on && !(P.rollT > 0) && !swinging() ? 1 : 0, DREADY.rate, dt); const kk = P.dualK || 0, w = P.dualR * (1 - kk * kk * (3 - 2 * kk)); if (w < .01) return;
+  model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_drQ), up = _drU.set(0, 1, 0).applyQuaternion(qm), fw = _drF.set(0, 0, 1).applyQuaternion(qm); const st = {};
+  for (const [side, sg] of [['Right', -1], ['Left', 1]]) { const A = B[side + 'Arm'], Fo = B[side + 'ForeArm'], H = B[side + 'Hand']; if (!A || !Fo || !H) continue;
+    const out = _drX.set(sg, 0, 0).applyQuaternion(qm); A.getWorldPosition(_drS); const Lu = _drS.distanceTo(Fo.getWorldPosition(_drE)), Lf = _drE.distanceTo(H.getWorldPosition(_drH));
+    const dU = up.clone().multiplyScalar(-DREADY.down).addScaledVector(out, DREADY.out).addScaledVector(fw, DREADY.fwd).normalize(), E = _drS.clone().addScaledVector(dU, Lu), dF = up.clone().addScaledVector(fw, DREADY.tilt).normalize();
+    const T = E.clone().addScaledVector(dF, Lf * .98), cur = H.getWorldPosition(new THREE.Vector3()); ik2(A, Fo, H, cur.lerp(T, w), E.clone().sub(_drS.clone().add(T).multiplyScalar(.5)));
+    // the hand: the barrel up + a little forward, the gun's top back toward her
+    model.updateMatrixWorld(true); const bar = new THREE.Vector3(); if (!gripBarrel(side, bar)) { H.getWorldQuaternion(_wq); bar.set(-1, 0, 0).applyQuaternion(_wq); }
+    const want = up.clone().addScaledVector(fw, DREADY.bar).normalize(), q = new THREE.Quaternion().setFromUnitVectors(bar.normalize(), want); const F0 = gripFrame(side);
+    if (F0) { const tu = F0.up.clone().applyQuaternion(q), wu = fw.clone().negate(); tu.addScaledVector(want, -tu.dot(want)).normalize(); wu.addScaledVector(want, -wu.dot(want)).normalize(); q.premultiply(new THREE.Quaternion().setFromAxisAngle(want, Math.atan2(new THREE.Vector3().crossVectors(tu, wu).dot(want), tu.dot(wu)))); }
+    q.slerp(_dI.identity(), 1 - w); H.getWorldQuaternion(_wq); H.parent.getWorldQuaternion(_pq); H.quaternion.copy(_pq.invert().multiply(q.multiply(_wq))); H.updateMatrixWorld(true);
+    // (debug) the forearm off vertical + the elbow bend, deg
+    const e = Fo.getWorldPosition(new THREE.Vector3()), h = H.getWorldPosition(new THREE.Vector3()), s0 = A.getWorldPosition(new THREE.Vector3()), fa = h.clone().sub(e).normalize(), ua = e.clone().sub(s0).normalize();
+    st[side] = { fore: +(Math.acos(clamp(fa.dot(up), -1, 1)) * 57.3).toFixed(1), elbow: +(180 - Math.acos(clamp(ua.dot(fa), -1, 1)) * 57.3).toFixed(1), w: +w.toFixed(2) }; }
+  st.k = +kk.toFixed(2); st.r = +P.dualR.toFixed(2); DREADY.stat = st; }
 function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
   if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = DUALPOSE.ease ? P.dualK * P.dualK * (3 - 2 * P.dualK) : P.dualK; /* (build 660) the one-hand pistol eases in / out (smoothstep) */
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
@@ -1560,7 +1582,7 @@ function flipArmAim(dt) { const P = player, rc = RECS[charId];
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'AIM THROUGH FLIPS: ' + (AFT.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AFT.on = !AFT.on; try { localStorage.setItem('jax.aft', AFT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) { window.JAX.AFT = AFT; window.JAX.flipStart = flipStart; window.JAX.pistol = pistol; window.JAX.pistolL = pistolL; window.JAX.setWeapon = setWeapon; window.JAX.WEAPONS = WEAPONS; } }, 0);
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
-  pistolL.visible = on; if (!on) { player.dualK = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
+  pistolL.visible = on; if (!on) { player.dualK = 0; player.dualR = 0; return; } const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualReady(player.dtLast || .016); dualAim(player.dtLast || .016); flourishArm(); /* (the swap flourish's arm, before the mirror) */
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
   // (his: "when she RUNS, both of her arms are running at the same offset, so she's swinging both arms forward and both arms back instead of one
   // at a time"): the left arm no longer COPIES the right arm's animated swing. Each left bone's mirrored target (T) is blended with its own clip
