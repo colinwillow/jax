@@ -8,8 +8,11 @@ function selShow(i) {
   selIdx = (i + CHARS.length) % CHARS.length; const def = CHARS[selIdx]; setTimeout(heroPreload, 600); /* (860) the neighbours, so browsing stays snappy */
   if (RECS[def.id]) useChar(def.id);
   else { selName.textContent = def.name + '…'; loadChar(def).then(() => { if (CHARS[selIdx] === def) useChar(def.id); }); }
+  if (typeof TW !== 'undefined' && !TW.landing && TW.pods) twSync(); // (880) a pick from elsewhere: the wheel faces it
 }
-for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); selShow(selIdx + d); });
+for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); selStep(d); });
+// (880) one hero step: the WHEEL turns one detent (its tinks) when it is on, else the old swap
+function selStep(d) { if (typeof TW !== 'undefined' && TW.on && TW.pods) twStep(d); else { selShow(selIdx + d); try { sfxSet('ui', .3, 1.2, 1.3); } catch (e) {} } }
 // (build 364) START on the title opens the PLAY menu (MM, below); a scripted press (JAX.play(), the test tools) still goes straight in
 document.getElementById('selplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (e.isTrusted || e.mmShot) mmOpen('main'); else selGo(); });
 function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
@@ -360,13 +363,13 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   if (!selecting) { if (a === 'start') { pmOpen(); mnavCardOpen(); } return; } // in the game: START opens the PAUSE menu (872)
   if (MM.at) { mmNav(a); return; } // (build 364) the PLAY menu's screens
   if (a === 'start') { menuShot(document.getElementById('selplay'), () => mnavStart()); return; }
-  if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
+  if (a === 'lb' || a === 'rb') { audio(); selStep(a === 'rb' ? 1 : -1); return; }
   const rows = mnavTitle(); let at = mnavFind(rows, MNAV.focus);
   if (!at) { mnavSet(rows[1][0]); return; } // the first touch only shows the highlight, on START
   const [r, c] = at;
-  if (a === 'ok') { if (r === 1) menuShot(rows[1][0], () => mnavStart()); else if (r === 2) { const b = rows[2][c]; menuShot(b, () => { mnavPress(b); if (menuOpen()) mnavCardOpen(); }); } else { audio(); selShow(selIdx + 1); } return; }
+  if (a === 'ok') { if (r === 1) menuShot(rows[1][0], () => mnavStart()); else if (r === 2) { const b = rows[2][c]; menuShot(b, () => { mnavPress(b); if (menuOpen()) mnavCardOpen(); }); } else { audio(); selStep(1); } return; }
   if (a === 'up' || a === 'down') { const nr = clamp(r + (a === 'down' ? 1 : -1), 0, 2); if (nr !== r) { mnavSet(rows[nr][0]); sfxSet('ui', .25, 1.3, 1.4); } return; }
-  if (r === 0) { audio(); selShow(selIdx + (a === 'right' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
+  if (r === 0) { audio(); selStep(a === 'right' ? 1 : -1); return; }
   if (r === 2) { const n = rows[2].length; mnavSet(rows[2][(c + (a === 'right' ? 1 : -1) + n) % n]); sfxSet('ui', .25, 1.3, 1.4); }
 }
 (function mnavPoll() {
@@ -442,7 +445,7 @@ function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.class
       mmSvg(T.ic) + '<b>' + T.l + '</b>' + (T.s ? '<i>' + T.s + '</i>' : '') + (T.soon ? '<em>SOON</em>' : ''),
       () => { if (T.soon) { mmToast(T.l + ': SOON'); sfxSet('ui', .3, .7, .75); return; } sfxSet('ui', .5, 1.1, 1.2); if (T.go) mmOpen(T.go); else T.f(); }); B.appendChild(b); }
   if (MM.at === 'char') { const r = document.createElement('div'); r.className = 'mmpick';
-    r.append(mmBtn('arrow', '&#9664;', () => selShow(selIdx - 1)), Object.assign(document.createElement('b'), { id: 'mmname' }), mmBtn('arrow', '&#9654;', () => selShow(selIdx + 1))); B.appendChild(r);
+    r.append(mmBtn('arrow', '&#9664;', () => selStep(-1)), Object.assign(document.createElement('b'), { id: 'mmname' }), mmBtn('arrow', '&#9654;', () => selStep(1))); B.appendChild(r);
     B.appendChild(mmBtn('tile soon wide', mmSvg('gear') + '<b>HERO HUE</b><i>your colours</i><em>SOON</em>', () => mmToast('HERO HUE: SOON')));
     B.appendChild(mmBtn('tile hot wide', '<b>DONE</b>', () => mmBack())); }
   if (MM.at === 'room') { const c = MM.code, link = mmLink(c, MM.mo);
@@ -486,7 +489,7 @@ function mmFocusables() { return [...MM.el.querySelectorAll('.mmback, .mmbody bu
 function mmNav(a) {
   const L = mmFocusables(); let f = MNAV.focus; if (!L.includes(f)) f = null;
   if (a === 'back') { mmBack(); return; }
-  if (a === 'lb' || a === 'rb') { audio(); selShow(selIdx + (a === 'rb' ? 1 : -1)); sfxSet('ui', .3, 1.2, 1.3); return; }
+  if (a === 'lb' || a === 'rb') { audio(); selStep(a === 'rb' ? 1 : -1); return; }
   if (!f) { mnavSet(MM.el.querySelector('.tile.hot:not(.soon)') || L.find(e => !e.classList.contains('mmback')) || L[0]); return; }
   if (a === 'ok' || a === 'start') { if (f.classList.contains('mmslots')) { const j = MM.el.querySelector('.mmbody .tile.hot'); if (MM.code.length === 4 && j) mnavSet(j); else MM.ci = Math.min(3, MM.ci + 1); mmSlots(); return; } if (f.classList.contains('tile') && !f.dataset.noshot) menuShot(f, () => mnavPress(f)); else mnavPress(f); return; }
   if (f.classList.contains('mmslots')) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -715,7 +718,7 @@ function tgaHipM(out) { const rec = RECS[charId]; if (!rec || !rec.holster) retu
   return out.makeBasis(x, y, z).scale(new THREE.Vector3(sW, sW, sW)).setPosition(p.addScaledVector(down, .03)); }
 const _tgHM = new THREE.Matrix4();
 function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId) { TGA.char = charId; TGA.st = 'hip'; TGA.k = 0; }
-  if (!TGA.on || !selecting || !model || tartActive() || TQ.pose === 'AIM') { if (g) g.visible = false; TGA.k = 0; return; }
+  if (!TGA.on || !selecting || !model || !model.visible || tartActive() || TQ.pose === 'AIM') { if (g) g.visible = false; TGA.k = 0; return; }
   const B = tgaBones(TGA.side); if (!B) { if (g) g.visible = false; return; } model.updateMatrixWorld(true);
   // (867, his: "the motion needs to not just jump -- her hand's just down and then all of a sudden it's just up"): the arm is driven by a DIRECTION from her
   // shoulder that MOVES along eased curves -- REACH (the hand eases to the holster, a small dip) -> GRAB (a beat on the gun) -> the DRAW SWING (a curve out
@@ -835,6 +838,62 @@ function tlogoTick() { const el = TLOGO.el || (TLOGO.el = document.getElementByI
   const C = at(cx, cy), px = at(cx + 50, cy).sub(C).length() / 50, py = at(cx, cy + 50).sub(C).length() / 50;
   Q.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -rot)); Q.scale.set(w * px, h * py, 1);
   Q.position.copy(C).applyMatrix4(camera.matrixWorld); }
+// ---- (880, his: "build the title screen out a bit -- quick but cinematic") THE HERO WHEEL: a ring of hero PODS (one per roster hero) lying round a vertical axis
+// TW.R m behind her pad, seen side-on: the front pod is her MACHINE (she stands in it, dancing), the rest recede left / right, dimmed with distance. Cheap pods
+// (a base, a glowing ring in the hero's colour, a glass tube, a holo silhouette card, a name plate) -- never hero models (860 keeps only her + neighbours).
+// SWIPE (left / right on the empty title, not on buttons): 1:1 while held; let go = it keeps the finger's speed and COASTS (friction TW.fr), then SNAPS to the
+// nearest detent on a slightly underdamped spring (a fortune wheel's last settle). Arrows / LB RB / the d-pad step one detent. A TINK (his ui_tick, sfx 'ui') at
+// every detent crossed (pitch up with speed, at most one per TW.tinkGap s, quieter when it purrs), a firmer one on the landing. While it turns she is hidden (the
+// front pod shows its holo card); on the landing the landed hero comes in (selShow). Perf LOOK: TITLE WHEEL ON / OFF (jax.twheel) -- OFF = the old arrows
+const TW = { on: (() => { try { return localStorage.getItem('jax.twheel') !== '0'; } catch (e) { return true; } })(), R: 2.4, theta: 0, omega: 0, st: 'idle', target: 0, det: 0, pods: null, root: null, drag: null,
+  pxPerStep: 110, fr: 2.4, snapW: 2.6, k: 70, damp: .62, wMax: 20, tinkGap: .045, tinkT: 0, landing: false,
+  col: { cyanb: '#36f4ff', cyan: '#36f4ff', cyber: '#ff3ad2', cyberx: '#c070ff', cyber4: '#ffb020', robot: '#ff8030', roach: '#ff4a8a', peaches: '#ff8fc0', robe: '#7fffd0' } };
+function twStepAng() { return Math.PI * 2 / CHARS.length; }
+function twCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function twBuild() { const root = new THREE.Group(); stage.add(root); TW.root = root; TW.pods = [];
+  const baseGeo = new THREE.CylinderGeometry(.55, .62, .12, 32), ringGeo = new THREE.TorusGeometry(.57, .022, 8, 48).rotateX(Math.PI / 2), tubeGeo = new THREE.CylinderGeometry(.5, .5, 1.95, 32, 1, true), capGeo = new THREE.TorusGeometry(.5, .03, 8, 48).rotateX(Math.PI / 2);
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x1c1a26, metalness: .75, roughness: .32 });
+  const sil = twCanvas(128, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,.15)'); g.fillStyle = gr;
+    g.beginPath(); g.arc(w / 2, 34, 19, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(w / 2 - 30, 64); g.lineTo(w / 2 + 30, 64); g.lineTo(w / 2 + 40, 150); g.lineTo(w / 2 + 24, 150); g.lineTo(w / 2 + 20, 250); g.lineTo(w / 2 - 20, 250); g.lineTo(w / 2 - 24, 150); g.lineTo(w / 2 - 40, 150); g.closePath(); g.fill();
+    g.globalCompositeOperation = 'destination-out'; for (let y = 0; y < h; y += 6) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y, w, 2); } });
+  CHARS.forEach((def, i) => { const col = new THREE.Color(TW.col[def.id] || '#36f4ff'), P = new THREE.Group();
+    const base = new THREE.Mesh(baseGeo, baseMat); base.position.y = -.075; /* its top level with the floor: her feet stand ON it (a raised base hid them -> her x-ray showed) */
+    const ringM = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false, transparent: true }), ring = new THREE.Mesh(ringGeo, ringM); ring.position.y = .0;
+    const tubeM = new THREE.MeshStandardMaterial({ color: 0xa8e8ff, metalness: .1, roughness: .05, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide }), tube = new THREE.Mesh(tubeGeo, tubeM); tube.position.y = 1.1;
+    const capM = ringM.clone(), cap = new THREE.Mesh(capGeo, capM); cap.position.y = 2.08;
+    const cardM = new THREE.MeshBasicMaterial({ map: sil, color: col.clone().multiplyScalar(1.6), transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), card = new THREE.Mesh(new THREE.PlaneGeometry(.62, 1.24), cardM); card.position.y = .86;
+    const plateM = new THREE.MeshBasicMaterial({ map: twCanvas(512, 96, (g, w, h) => { g.fillStyle = 'rgba(10,14,30,.55)'; g.fillRect(0, 0, w, h); g.strokeStyle = '#' + col.getHexString(); g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#fff'; g.font = '900 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(def.name, w / 2, h / 2 + 2); }), transparent: true, depthWrite: false, toneMapped: false }), plate = new THREE.Mesh(new THREE.PlaneGeometry(.9, .17), plateM); plate.position.set(0, .24, .64);
+    P.add(base, ring, tube, cap, card, plate); root.add(P); TW.pods.push({ P, ringM, capM, tubeM, cardM, plateM, card, plate, def }); });
+  twSync(); }
+function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; }
+function twStep(d) { if (!TW.pods) return; const st = twStepAng(); TW.target = (Math.round(TW.theta / st) + d) * st; TW.st = 'snap'; twHide(true); }
+function twHide(h) { if (model) model.visible = !h; TW.hidden = h; }
+function twTink(land) { const now = performance.now() / 1000, w = Math.abs(TW.omega); if (!land && now - TW.tinkT < TW.tinkGap) return; TW.tinkT = now;
+  try { if (land) sfxSet('ui', .55, .78, .82); else sfxSet('ui', (w > 12 ? .2 : .36), .92 + Math.min(.18, w * .012), .96 + Math.min(.18, w * .012)); } catch (e) {} }
+function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true);
+  if (idx !== selIdx) { TW.landing = true; selShow(idx); TW.landing = false; if (RECS[CHARS[idx].id]) twHide(false); else TW.hidden = false; } else twHide(false); }
+function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible = false; return; } if (!TW.pods) twBuild(); const R = TW.root; R.visible = true; dt = Math.min(dt, .05);
+  const st = twStepAng();
+  if (TW.st === 'coast') { TW.theta += TW.omega * dt; TW.omega *= Math.exp(-TW.fr * dt); if (Math.abs(TW.omega) < TW.snapW) { TW.st = 'snap'; TW.target = Math.round(TW.theta / st) * st; } }
+  else if (TW.st === 'snap') { const c = 2 * Math.sqrt(TW.k) * TW.damp, a = TW.k * (TW.target - TW.theta) - c * TW.omega; TW.omega += a * dt; TW.theta += TW.omega * dt;
+    if (Math.abs(TW.target - TW.theta) < .002 && Math.abs(TW.omega) < .05) { TW.theta = TW.target; TW.det = Math.round(TW.theta / st); twLand(); } }
+  const det = Math.round(TW.theta / st); if (det !== TW.det && TW.st !== 'idle') { TW.det = det; twTink(false); const N = CHARS.length, d = CHARS[((det % N) + N) % N]; if (selName && d) selName.textContent = d.name; }
+  if (TW.hidden && TW.st === 'idle' && model && RECS[CHARS[selIdx].id]) twHide(false); // the landed hero has loaded
+  // place: the ring's centre TW.R behind her pad (away from the camera), the front pod on her spot
+  selRoot.getWorldPosition(_tgaX); const back = camera.getWorldDirection(_tgbX); back.y = 0; back.normalize(); const C = _tgaX.clone().addScaledVector(back, TW.R); R.position.copy(C); R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
+  const moving = TW.st !== 'idle';
+  TW.pods.forEach((p, i) => { const a = i * st - TW.theta, s = Math.sin(a), c = Math.cos(a); p.P.position.set(s * TW.R, 0, c * TW.R); p.P.rotation.y = 0;
+    const near = Math.abs(Math.atan2(s, c)), f = .2 + .8 * THREE.MathUtils.smoothstep(c, -.3, .95), front = 1 - THREE.MathUtils.smoothstep(near, .18, .6); // f: depth dim; front: how much this pod is HERS
+    p.ringM.opacity = f; p.capM.opacity = f * (1 - front * (moving ? .4 : .92)); /* her machine's top ring fades once she is out (it hung over her head, by the logo) */ p.tubeM.opacity = .13 * f * (1 - front * (moving ? .3 : 1)); p.plateM.opacity = .9 * f * (1 - front);
+    p.cardM.opacity = .55 * f * (moving ? 1 : 1 - front); p.card.lookAt(camera.position.x, p.card.getWorldPosition(_tgcX).y, camera.position.z); p.plate.lookAt(camera.position.x, p.plate.getWorldPosition(_tgcX).y, camera.position.z); p.plate.position.set(0, .24, 0); }); }
+// SWIPE: on the canvas only (the buttons keep their taps), horizontal drags turn it; velocity from the last ~80 ms of samples
+addEventListener('pointerdown', e => { if (!TW.on || !selecting || !TW.pods || (typeof MM !== 'undefined' && MM.at) || menuOpen() || !e.target || e.target.tagName !== 'CANVAS') return; TW.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, on: false, S: [] }; }, true);
+addEventListener('pointermove', e => { const D = TW.drag; if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
+  if (!D.on && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { D.on = true; D.lx = e.clientX; TW.st = 'drag'; TW.omega = 0; twHide(true); }
+  if (!D.on) return; const st = twStepAng(); TW.theta -= (e.clientX - D.lx) / TW.pxPerStep * st; D.lx = e.clientX; const t = performance.now(); D.S.push([t, e.clientX]); while (D.S.length > 2 && t - D.S[0][0] > 90) D.S.shift(); }, true);
+addEventListener('pointerup', e => { const D = TW.drag; if (!D || e.pointerId !== D.id) return; TW.drag = null; if (!D.on) return; const S = D.S, st = twStepAng(); let v = 0;
+  if (S.length >= 2) { const a = S[0], b = S[S.length - 1]; v = (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; } TW.omega = clamp(-v / TW.pxPerStep * st, -TW.wMax, TW.wMax); TW.st = 'coast'; }, true);
+addEventListener('pointercancel', () => { if (TW.drag && TW.drag.on) TW.st = 'coast'; TW.drag = null; }, true);
 function tbotBack() { TBOT.blowT = -1; for (const P of TBOT.parts) { P.m.position.copy(P.rest); P.m.rotation.set(0, 0, 0); P.m.scale.setScalar(1); } TBOT.inT = 0; }
 (function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} })();
 SELG.dbg = () => { const f = selRoot.getWorldPosition(new THREE.Vector3()), c = camera.position.clone(), d = Math.hypot(c.x - f.x, c.z - f.z), sc = v => { const q = v.clone().project(camera); return [Math.round((q.x + 1) / 2 * innerWidth), Math.round((1 - q.y) / 2 * innerHeight)]; };
@@ -1077,6 +1136,7 @@ function titleRender(dt) {
     if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
       dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * dW * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
       for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
+  try { twTick(dt); } catch (e) { if (!TW.err) { TW.err = 1; console.warn('title wheel', e); } } /* (880) the hero wheel */
   try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
   try { titleGunArm(dt); } catch (e) { if (!TGA.err) { TGA.err = 1; console.warn('title gun arm', e); } } /* (841) her gun arm, over the pose */
@@ -1120,6 +1180,8 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; GRIP.fing = on; try { localStorage.setItem('jax.fgrip', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); let on = (() => { try { return localStorage.getItem('jax.dready') !== '0'; } catch (e) { return true; } })(); const lbl = () => b.textContent = 'DUAL READY ' + (on ? 'ON' : 'OFF'); lbl(); /* (878) the duals' ready hold: forearms up (09 dualReady; DREADY is made after this part: only touched on a press) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; DREADY.on = on; try { localStorage.setItem('jax.dready', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE WHEEL ' + (TW.on ? 'ON' : 'OFF'); lbl(); /* (880) the hero wheel (OFF = the old arrows) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.on = !TW.on; try { localStorage.setItem('jax.twheel', TW.on ? '1' : '0'); } catch (er) {} if (!TW.on) twHide(false); lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE LOGO 3D ' + (TLOGO.on ? 'ON' : 'OFF'); lbl(); /* (843) the logo in the scene: the robot flies IN FRONT of it */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TLOGO.on = !TLOGO.on; try { localStorage.setItem('jax.tlogo3d', TLOGO.on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'VICTORY JIG ' + (JIG.on ? 'ON' : 'OFF'); lbl(); /* (769) the jig after a big-kill banner */
