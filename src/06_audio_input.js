@@ -573,7 +573,7 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 function gbDrop() { if (nadeCd > 0) return; const P = player; nadeCd = .45; // straight down under her, a short fuse: the bomb jump / a bomb on whoever is below
   adRelease(true, st => { /* (09c AIR DROP POSE) the quick flick: the grenade leaves her hand at the flick frame */
   throwGrenade(st ? st.clone() : new THREE.Vector3(P.pos.x, P.pos.y + .35, P.pos.z), new THREE.Vector3(P.vel.x * .25, GBTN.dropV, P.vel.z * .25), CHARGES.shift() || null); grenades.at(-1).fuse = GBTN.dropFuse; grenades.at(-1).drop = true; /* (568) sticky: keeps its short fuse (the bomb jump) */ nadeHud(); sfxWhoosh(); }); }
-function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), mf = document.getElementById('mapframe'), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + innerWidth + ':' + (mf ? Math.round(mf.getBoundingClientRect().left) : 0); /* (605) + the map: the button sits left of it */
+function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect(), mf = document.getElementById('mapframe'), k = row + ':' + Math.round(r.bottom) + ':' + Math.round(r.top) + ':' + Math.round(r.left) /* (927) the row grows LEFTWARDS as guns are picked up: the bomb has to follow its left end */ + ':' + innerWidth + ':' + (mf ? Math.round(mf.getBoundingClientRect().left) : 0); /* (605) + the map: the button sits left of it */
   if (k !== bombPlaced && r.height > 0) { bombPlaced = k; // just BELOW the rail (portrait: under its foot; landscape: under the row's right end)
     bombBtn.style.bottom = 'auto';
     // (build 499, his: "the grenade button sits just above-left of the right move / aim pad, and his thumb almost touches it while dragging the pads around"):
@@ -581,7 +581,8 @@ function bombBtnTick() { const row = wrow(), r = wswapEl.getBoundingClientRect()
     // (build 605, his 600 frame: it had crept back down into the right pad's circle -- the 115 px ring forced it low): with the pad-sized ring it sits just UNDER the
     // weapon row, at the row's left end, the ring still on screen; never lower than 45 % of the height (the pad's travel is below)
     if (row) { const mp = ['mapframe', 'minimap'].map(id => document.getElementById(id)).find(e => e && e.getBoundingClientRect().width > 0), mr = mp && mp.getBoundingClientRect(); /* the map (the pill sits under it) */
-      const cy = clamp(r.top + r.height / 2, GBTN.R + 22, Math.max(GBTN.R + 22, innerHeight * .45)), cx = Math.min(r.left, mr && mr.bottom > cy - 30 ? mr.left : 1e9) - 14 - 25;
+      const rf = document.getElementById('railfold'), rfr = rf && rf.offsetParent !== null ? rf.getBoundingClientRect() : null, rl = Math.min(r.left, rfr && rfr.width ? rfr.left : 1e9); /* (927, his landscape shot) the row's fold tab hangs 26 px off its LEFT end: the bomb clears the tab too */
+      const cy = clamp(r.top + r.height / 2, GBTN.R + 22, Math.max(GBTN.R + 22, innerHeight * .45)), cx = Math.min(rl, mr && mr.bottom > cy - 30 ? mr.left : 1e9) - 14 - 25;
       bombBtn.style.top = Math.round(cy - 25) + 'px'; bombBtn.style.right = Math.round(Math.max(GBTN.R + 7, innerWidth - cx - 25)) + 'px'; } /* (605) LEFT of the weapon pill / the map, level with the pill but never below 45 % (the pad's travel); the ring on screen */
     else { bombBtn.style.top = Math.round(r.bottom + 8) + 'px'; /* (his, 506: 'on vertical it's way up there, I can't push it with my thumb') portrait is back under the rail's foot, in thumb reach -- his 497 note was about LANDSCAPE only */ bombBtn.style.right = 'calc(env(safe-area-inset-right) + ' + GBTN.inset + 'px)'; } }
   const want = selecting ? 'none' : 'flex'; if (bombBtn.style.display !== want) bombBtn.style.display = want;
