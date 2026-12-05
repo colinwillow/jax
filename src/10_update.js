@@ -73,7 +73,12 @@ function update(dt) {
   if (TPS.on && !selecting) tpsTarget(); // (build 187) where the crosshair really points: a ray from the camera into the world
   if (TPS.on && (input.tpsAim || input.firing) && !input.aiming) { // aim at the crosshair's point (build 187: and SHOOTING counts as aiming)
     { const a = tpsYaw(P); aimW.set(Math.sin(a), 0, Math.cos(a)); aimNow = true; } } /* the camera's flat heading: aiming down no longer swings her body */
-  else if (mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null) {
+  /* (build 862, his: "when you look UP the camera physically goes DOWN ... she starts looking BACKWARDS. Her whole body does 180 degrees"). MEASURED (three.js,
+     the TPS camera as built below): with the over-the-shoulder view on and her NOT firing (a gamepad / mouse look), facing fell through to this desktop
+     mouse branch -- a ray onto a flat plane at her CHEST. Looking up drops the camera under her chest (from ~3 deg up), and the upward ray meets that plane
+     BETWEEN the camera and her, i.e. behind her: facing 159 deg at 11 deg up, 133 deg at the 32 deg limit (tpsYaw stays 1 deg). Now this branch is for the
+     plain top-down mouse only (TPS off) and only while the camera is above the plane */
+  else if (mouse.active && !TPS.on && !TPS.lock && pads.R.id === null && pads.L.id === null && camera.position.y > P.pos.y + 1.6) {
     raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
     plane.set(new THREE.Vector3(0, 1, 0), -(P.pos.y + 1.3));
     const hit = raycaster.ray.intersectPlane(plane, _v);
@@ -433,7 +438,7 @@ function update(dt) {
       wr.getWorldPosition(_a).sub(gp); gravToRoot(_a, _wq);
       launcher.position.lerp(_a, P.handK); launcher.quaternion.slerp(_wq, P.handK);
     }
-    { launcher.getWorldQuaternion(_wq); P.tubeEl = Math.asin(clamp(_a.set(0, 0, 1).applyQuaternion(_wq).y, -1, 1)); } /* (build 509) the barrel as placed: tubeArmAim's feedback next frame */
+    { launcher.getWorldQuaternion(_wq); P.tubeEl = gunElv(_a.set(0, 0, 1).applyQuaternion(_wq)); } /* (862) signed in her plane: no fold past vertical (09 gunElv) */ /* (build 509) the barrel as placed: tubeArmAim's feedback next frame */
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
     pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); if ((isPis() && weapon() !== 'dual') || isLong()) { const ge = gunEls(); P.gunEl = ge.length ? ge[0] : null; } /* (612) the barrel as drawn: gunArmAim's feedback */ flourishTick(dt); /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt);
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
