@@ -73,7 +73,7 @@ function secBuildSb() { SEC.built = true; const [x, z] = SEC.at, P = player;
   SEC.sb = { M, bases, B: secMake(host, bases.map(S => ({ p: S.c, alive: () => S.alive }))) };
   P.pos.set(x, 0, z + 12); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
 function secTick(dt) { if (SEC.on && !SEC.built) { SEC.w = (SEC.w || 0) + dt; if (SEC.w > 1) try { secBuildSb(); } catch (e) { SEC.err = String(e && e.stack || e).slice(0, 300); SEC.on = false; console.warn('secbeacon', e); } }
-  for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); secDomeTick(B, dt); } secArrow(); secArmTick(dt); }
+  for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); secDomeTick(B, dt); secRadioTick(B); } secArrow(); secArmTick(dt); }
 setTimeout(() => aimRegister(2, 'secstand', add => { if (!SEC.sb) return; for (const S of SEC.sb.bases) if (S.alive) add(() => S.c.clone().setY(S.c.y + 1.4), 1.3, S.T); }), 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON: ' + (SEC.mode === 'PYLON' ? 'SEPARATE PYLON' : 'CENTRAL MACHINE') + ' (reload)'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SEC.mode = SEC.mode === 'PYLON' ? 'MACHINE' : 'PYLON'; lb(); try { localStorage.setItem('jax.secmode', SEC.mode); } catch (er) {} }); perfRow('ENEMIES', b);
@@ -204,3 +204,31 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECD[k] = !SECD[k]; lb(); try { localStorage.setItem(key, SECD[k] ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b); }
   if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECD, dome: () => { const B = SEC.list[0]; return B && B.dome ? { t: +B.dome.t.toFixed(2), done: B.dome.done, R: B.dome.R } : null; }, domeAt: (x, z) => secDomeAt(x, z) }); }, 0);
 BANNER.msg['DOME UP'] = ['DOME', 'UP'];
+// ================================================================ STEP 5: THE RADIO (docs/BEACONS.md 5: "a calm voice / callsign over a short radio crackle: 'Sector four secured.' After
+// chaos, the calm line is the reward... short, few, never chatty"). secRadio(line): a CRACKLE in (band-passed noise + a squelch chirp), the line SPOKEN (the browser's
+// speech voice, low + calm -- there is no recorded voice pack for it yet; BEACON RADIO VOICE OFF = crackle + caption only), a crackle out; on screen a small radio
+// CARD (left, glass + a pink rim, no CSS filter): a blinking dot, the callsign, the line typed out, a little voice meter while it speaks. Lines queue, never overlap.
+// Lines now: 'Sector <n> secured.' when the pulse has rolled out; 'Dome is up.' when the dome closes. Kept for later steps: under attack / breach.
+const SECR = { voice: true, call: 'COMMAND', q: [], busy: false, n: 0, lines: { secured: n => 'Sector ' + n + ' secured.', dome: () => 'Dome is up.', attack: n => 'Beacon under attack, sector ' + n + '.', breach: n => 'Dome breach, sector ' + n + '.' } };
+try { if (localStorage.getItem('jax.secvoice') === '0') SECR.voice = false; } catch (e) {}
+const SECNUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+function secCrackle(d = .28, v = .12) { if (!AC) return; const t = AC.currentTime, n = Math.floor(AC.sampleRate * d), buf = AC.createBuffer(1, n, AC.sampleRate), a = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) { const e = Math.min(1, i / (n * .1)) * Math.min(1, (n - i) / (n * .3)); a[i] = (Math.random() * 2 - 1) * e * (Math.random() < .06 ? 1 : .35); }
+  const src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = .9; g.gain.value = v; src.connect(bp); bp.connect(g); g.connect(OUT()); src.start(t); }
+function secCard() { if (SECR.el) return SECR.el; const el = SECR.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left) + 14px);top:38%;z-index:21;pointer-events:none;display:none;min-width:190px;max-width:62vw;padding:9px 13px 10px;border-radius:12px;background:rgba(18,10,26,.78);border:1px solid rgba(255,90,210,.75);box-shadow:0 0 12px rgba(255,58,176,.45);font:800 11px/1.25 system-ui,sans-serif;color:#ffd6f3;letter-spacing:.06em;opacity:0;transition:opacity .25s';
+  el.innerHTML = '<div style="display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:.24em;color:#ff7ad8"><span class="d" style="width:7px;height:7px;border-radius:50%;background:#ff4fc8"></span><span class="c"></span><span class="m" style="display:flex;gap:2px;align-items:flex-end;height:10px;margin-left:auto"></span></div><div class="t" style="margin-top:5px;font-size:13px;color:#fff;letter-spacing:.04em"></div>';
+  const m = el.querySelector('.m'); for (let i = 0; i < 5; i++) { const b = document.createElement('i'); b.style.cssText = 'display:block;width:3px;height:3px;background:#ff8ae0;border-radius:1px'; m.appendChild(b); } document.body.appendChild(el); return el; }
+function secRadio(text) { SECR.q.push(text); if (!SECR.busy) secRadioNext(); }
+function secRadioNext() { const text = SECR.q.shift(); if (!text) { SECR.busy = false; return; } SECR.busy = true; const el = secCard(); el.querySelector('.c').textContent = SECR.call; el.querySelector('.t').textContent = ''; el.style.display = 'block'; requestAnimationFrame(() => el.style.opacity = 1);
+  secCrackle(.3, .14); if (typeof sfxBeep === 'function') sfxBeep(1500, .05); const t0 = performance.now(); let spoke = false, endT = t0 + 600 + text.length * 70;
+  if (SECR.voice && 'speechSynthesis' in window) { try { const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices(), pick = vs.find(v => /en-(GB|US)/i.test(v.lang) && /male|daniel|george|google uk/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang));
+      if (pick) u.voice = pick; u.rate = .95; u.pitch = .75; u.volume = .9; u.onstart = () => { spoke = true; }; u.onend = () => { endT = Math.max(performance.now() + 250, t0 + 900 + text.length * 60); }; /* the caption stays long enough to read, even if the voice is quick (or absent) */ setTimeout(() => speechSynthesis.speak(u), 260); endT = t0 + 900 + text.length * 85; } catch (e) {} }
+  const step = () => { const now = performance.now(), k = Math.min(text.length, Math.floor((now - t0 - 260) / 38)); el.querySelector('.t').textContent = k > 0 ? text.slice(0, k) : ''; el.querySelector('.d').style.opacity = (Math.floor(now / 250) % 2) ? 1 : .35;
+    const talking = now < endT - 200; el.querySelectorAll('.m i').forEach((b, i) => b.style.height = (talking ? 3 + Math.abs(Math.sin(now / 70 + i * 1.7)) * 7 : 3) + 'px');
+    if (now < endT + 1600) { requestAnimationFrame(step); if (now > endT && !SECR.out) { SECR.out = true; secCrackle(.18, .1); if (typeof sfxBeep === 'function') sfxBeep(1100, .04); } }
+    else { el.style.opacity = 0; SECR.out = false; setTimeout(() => { el.style.display = 'none'; secRadioNext(); }, 300); } }; requestAnimationFrame(step); }
+function secRadioTick(B) { if (B.armed && !B.pulse && !B.saidSecured) { B.saidSecured = true; B.num = B.num || ++SECR.n; secRadio(SECR.lines.secured(SECNUM[B.num] || B.num)); }
+  if (B.dome && B.dome.done && !B.saidDome) { B.saidDome = true; secRadio(SECR.lines.dome()); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON RADIO VOICE ' + (SECR.voice ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECR.voice = !SECR.voice; lb(); try { localStorage.setItem('jax.secvoice', SECR.voice ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b);
+  if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECR, radio: t => secRadio(t || 'Sector four secured.') }); try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) {} }, 0);
