@@ -159,7 +159,8 @@ function update(dt) {
   if (input.slam) { input.slam = false; if (!P.grounded && !P.kd && !P.slam && model) {
     const h = Math.max(.3, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)), tf = (-SLAM.v + Math.sqrt(SLAM.v * SLAM.v + 2 * GRAV * h)) / GRAV;
     P.slam = { t: 0, T: SLAM.hang + tf, h, y0: P.pos.y }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the air slam: a light effort */ } }
-  if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); slamCarve(P, dt); } /* (build 675) SLAM BREAKS BLOCKS: the column under her breaks (09) */
+  if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); slamCarve(P, dt);
+    if (!SLB.on && !GF.local && P.vel.y < 0) { const f = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05); if (P.pos.y + P.vel.y * dt < f - .03) P.vel.y = Math.min(-.5, (f - .03 - P.pos.y) / dt); } } /* (build 888) no slam step ever passes the first surface below (24 m/s at a slow frame is > a .5 m slab): it lands ON the roof */ /* (build 675) SLAM BREAKS BLOCKS: the column under her breaks (09) */
   P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
   if (input.fist && !selecting && weapon() === 'none' && model && !P.kd && P.rollT <= 0 && P.slideT <= 0 && !(P.mel && !P.mel.sm)) smashGo(null, aimNow); /* (build 474) UNARMED: the trigger = the SMASH chain (06 input.fist) */
