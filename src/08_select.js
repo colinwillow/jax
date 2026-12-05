@@ -631,7 +631,7 @@ function tgaRobot(out) { if (TGA.aimXY) { const [x, y] = TGA.aimXY, B = tgaBones
   _tgPlX.setFromNormalAndCoplanarPoint(_tgbX.negate(), _tgaX.addScaledVector(_tgbX, TGA.fwd)); return _tgRcX.ray.intersectPlane(_tgPlX, out); }
 function tgaAim(bone, child, dir, k) { bone.updateMatrixWorld(true); bone.getWorldPosition(_tgaX); child.getWorldPosition(_tgbX); _tgcX.subVectors(_tgbX, _tgaX).normalize(); _tgqX.setFromUnitVectors(_tgcX, dir);
   bone.getWorldQuaternion(_tgq2X); _tgqX.multiply(_tgq2X); bone.parent.getWorldQuaternion(_tgq2X); _tgqX.premultiply(_tgq2X.invert()); bone.quaternion.slerp(_tgqX, k); bone.updateMatrixWorld(true); }
-function tgaGun() { if (TGA.gun) return TGA.gun; if (typeof pistol === 'undefined' || pistol.children.length < 2) return null; const g = new THREE.Group(); g.matrixAutoUpdate = false; g.visible = false;
+function tgaGun() { const glb = typeof PISTOL !== 'undefined' && !!PISTOL.glb; if (TGA.gun && TGA.gunGlb !== glb) { stage.remove(TGA.gun); TGA.gun = null; } /* (858) his pistol.glb arrives after the title starts: rebuilt from it (the first copy was the stand-in box gun) */ if (TGA.gun) return TGA.gun; TGA.gunGlb = glb; if (typeof pistol === 'undefined' || pistol.children.length < 2) return null; const g = new THREE.Group(); g.matrixAutoUpdate = false; g.visible = false;
   for (const c of pistol.children) if (c !== muzzleFlash) g.add(c.clone(true));
   g.traverse(o => { if (!o.isMesh) return; o.material = [].concat(o.material).map(m => { const c = m.clone(); c.stencilWrite = true; c.stencilRef = 1; c.stencilFunc = THREE.AlwaysStencilFunc; c.stencilZPass = THREE.ReplaceStencilOp; return c; }); if (o.material.length === 1) o.material = o.material[0]; }); /* (854) it counts as HER for the x-ray (07 xraySweep): her arm behind it no longer shows through as a cyan blob */
   stage.add(g); return TGA.gun = g; }
@@ -642,9 +642,10 @@ function tgaHipM(out) { const rec = RECS[charId]; if (!rec || !rec.holster) retu
       const bw = b => sk.boneInverses[sk.bones.indexOf(b)].clone().invert(), S = new THREE.Matrix4().makeScale(-1, 1, 1), AR = new THREE.Matrix4().compose(rec.holster.position, rec.holster.quaternion, rec.holster.scale);
       const M = bw(upL).invert().multiply(S).multiply(bw(rec.upR)).multiply(AR).multiply(S), o = new THREE.Object3D(); M.decompose(o.position, o.quaternion, o.scale); upL.add(o); rec.holsterL = o; } A = rec.holsterL; }
   A.updateWorldMatrix(true, false); const leg = A.parent, kid = leg.children.find(c => c.isBone && /Leg$/.test(c.name)); if (!kid) return null;
-  // the gun as it HANGS in a thigh holster: the barrel (the pistol's +Z) down the thigh, the slide's top (+Y) to her front (the grip back), at the measured mount, at her hand's grip scale
+  // the gun as it HANGS in a thigh holster: the barrel (his pistol.glb's -X; the stand-in's +Z) down the thigh, the slide's top (+Y) to her front (the grip back), at the measured mount, at her hand's grip scale
   const p = A.getWorldPosition(new THREE.Vector3()), down = kid.getWorldPosition(new THREE.Vector3()).sub(leg.getWorldPosition(new THREE.Vector3())).normalize(), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion()));
-  const z = down.clone(), y = fwd.addScaledVector(z, -fwd.dot(z)).normalize(), x = new THREE.Vector3().crossVectors(y, z), sW = handBone() ? handBone().getWorldScale(new THREE.Vector3()).x : 1;
+  let x, y, z; if (PISTOL.glb) { x = down.clone().negate(); y = fwd.addScaledVector(x, -fwd.dot(x)).normalize(); z = new THREE.Vector3().crossVectors(x, y); } /* his pistol.glb: barrel along -X (09 gunModel) */
+  else { z = down.clone(); y = fwd.addScaledVector(z, -fwd.dot(z)).normalize(); x = new THREE.Vector3().crossVectors(y, z); } /* the stand-in box gun: barrel +Z */ const sW = handBone() ? handBone().getWorldScale(new THREE.Vector3()).x : 1;
   return out.makeBasis(x, y, z).scale(new THREE.Vector3(sW, sW, sW)).setPosition(p.addScaledVector(down, .03)); }
 const _tgHM = new THREE.Matrix4();
 function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId) { TGA.char = charId; TGA.st = 'hip'; TGA.k = 0; }
