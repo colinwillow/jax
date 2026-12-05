@@ -169,8 +169,19 @@ function orbEnter() { if (!ORB.on) return; const P = player, c = new THREE.Vecto
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32), new THREE.MeshBasicMaterial({ color: 0xff3ab0, transparent: true, opacity: .35, toneMapped: false })); disc.rotation.x = -Math.PI / 2; pad.add(disc); ORB.ring = ring; }
   GF.cube.c.copy(c); GF.cube.h = ORB.h; GF.cube.r = ORB.r; GF.hs = ORB.h; GF.g = ORB.g; GF.rc.lift = 0; /* (build 6xx, his: 'particularly floaty') the small cubes: near-world gravity, no edge lift -- not the cube zone's FLOAT */
   GF.orb = { bodies: ORB.bodies, ws: [], own: 'world', y0: 0, ceil: 26, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
+  // (his on 879, GRAVITY ORBIT: "I cannot find the cubes for the life of me... I don't think they're here") selGo drops her at the start PORTAL, ~80 m from
+  // the cubes and with them 40-60 m up behind the city. Now: she starts beside the launcher pad facing it and the cubes, the camera beat frames them (05n
+  // sbReveal, once the loader is gone), a beam + hoops stand up from the pad to cube A, and the map shows them (a HIVE.live entry: kind 'gcube', 11b)
+  if (!ORB.placed) { ORB.placed = true; const px = ORB.pad[0] + 2, pz = ORB.pad[1] + 9; P.pos.set(px, 0, pz); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(c.x - px, c.z - pz); GF.orb.home.copy(P.pos);
+    if (typeof sbReveal === 'function') sbReveal(new THREE.Vector3((ORB.cubes[0][0] + ORB.cubes[1][0]) / 2, (ORB.cubes[0][1] + ORB.cubes[1][1]) / 2, ORB.cubes[0][2]));
+    const pad = ORB.padG, d = c.clone().setY(c.y - ORB.h).sub(pad.position), len = d.length() - 1, bg = new THREE.Group(); bg.position.y = .3; bg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); pad.add(bg); ORB.beamG = bg;
+    const add = c3 => ({ color: new THREE.Color(...c3), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    bg.add(new THREE.Mesh(new THREE.CylinderGeometry(.35, 1.0, len, 12, 1, true).translate(0, len / 2, 0), new THREE.MeshBasicMaterial({ ...add([.3, 1.4, 1.7]), opacity: .14 })));
+    ORB.hoops = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.TorusGeometry(1.1, .06, 6, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ ...add([.5, 2.4, 2.8]), opacity: .9 })); bg.add(m); return m; }); ORB.beamLen = len;
+    const big = new THREE.Mesh(new THREE.TorusGeometry(2.2, .07, 6, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), toneMapped: false })); big.rotation.x = Math.PI / 2; pad.add(big);
+    try { MAPKC.gcube = '#36f4ff'; HIVE.live.push({ D: { id: 'orbit', kind: 'gcube', style: 'orbit' }, M: { open: false }, style: 'orbit', hubs: [], c: c.clone(), awake: true, t: 0, bst: 'sealed', blown: false, B: { alive: true }, tick: null }); } catch (e) {} }
   window.ORB = ORB; }
-function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.ring.rotation.z += dt * 2;
+function orbTick(dt) { if (!ORB.on || !ORB.built) return; const P = player; ORB.ring.rotation.z += dt * 2; if (ORB.hoops) ORB.hoops.forEach((m, k) => { const u = (clock * .35 + k / 4) % 1; m.position.y = u * ORB.beamLen; m.material.opacity = .9 * Math.sin(Math.PI * u); m.scale.setScalar(1 - .5 * u); }); /* (879 fix) hoops streaming up the beam to the cube */
   if (P.grounded) JET.fuel = Math.min(JET.max, JET.fuel + dt * 2.5); /* (build 6xx) the sandbox has no fuel pickups: the jetpack (escape / hop) refills while she stands, on the ground or a cube */
   if (GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - ORB.pad[0], P.pos.z - ORB.pad[1]) < 1.3 && P.pos.y < ORB.padH) {   /* THE LAUNCHER: up + toward the cube */
     const c = GF.cube.c, dx = c.x + ORB.h + 3.5 - P.pos.x, dz = c.z - P.pos.z, t = ORB.padV / GRAV; P.vel.set(dx / (2 * t), ORB.padV, dz / (2 * t)); P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 0;

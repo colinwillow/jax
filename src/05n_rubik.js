@@ -77,7 +77,7 @@ function rbBuild() { const [x, z] = RB.at, h = RB.h, s = RB.s, P = player; RB.bu
   rbWarnMake(); RB.tq = { st: 'idle', t: RB.every }; GF.turn = { on: false, c, ax: 0, L: 1, lim: s / 2, q: new THREE.Quaternion(), qi: new THREE.Quaternion() }; GF.mover = rbMover;
   rbScramble(); rbPose(0);
   if (!RB.placed) { RB.placed = true; const L = RB.pad.position, ox = L.x - x, oz = L.z - z, ol = Math.hypot(ox, oz) || 1; /* she starts just past the launcher, facing it and the cube */
-    P.pos.set(L.x + ox / ol * 7, hiveTop(L.x + ox / ol * 7, L.z + oz / ol * 7), L.z + oz / ol * 7); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); RB.rv = { t0: -1 }; }
+    P.pos.set(L.x + ox / ol * 7, hiveTop(L.x + ox / ol * 7, L.z + oz / ol * 7), L.z + oz / ol * 7); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); sbReveal(c); }
   try { warmObj(root); } catch (e) {} }
 // a sticker's current world-facing normal (its cubie's turn applied)
 const rbN = (S, out = _rkV) => out.copy(S.N).applyQuaternion(RB.cub[S.ci].Q);
@@ -293,16 +293,20 @@ function rbLauncherTick(dt, onIt) { const P = player, L = RB.pad, t = RB.t, off 
     P.grounded = false; P.air = Math.max(P.air || 0, .2); P.jumps = 1; if (GF.kind !== 'flat') GF.lastW.copy(P.pos); /* (a scripted move is not a teleport) */
     if (Math.random() < .7) puff(P.pos.clone(), P.vel.clone().multiplyScalar(-.15), rand(.25, .45), .25, .05, 0xfff0c0, 0xffa000, true, .8, 1.5);
     if (u >= 1) RB.arc = null; }
-  // THE REVEAL: once, as play starts -- the camera eases up from behind her to frame the cube, holds, eases back
-  const R = RB.rv; if (R && R.t0 < 0 && !selecting) { R.t0 = performance.now(); if (!DBG.camHook) DBG.camHook = rbReveal; } }
+}
+// THE REVEAL (shared by the cube sandboxes: sbReveal(target), 05e orbit too): once play is really on screen (not on the title, not under the PLAY
+// LOADER), the camera eases up from behind her to frame the target, holds, eases back -- "you can't look in 3 dimensions on mobile"
+const SBRV = { t0: -1, tgt: new THREE.Vector3(), armed: false };
+function sbReveal(tgt) { SBRV.tgt.copy(tgt); SBRV.armed = true; SBRV.t0 = -1; }
+function sbRevealTick() { if (!SBRV.armed || SBRV.t0 >= 0 || selecting || (typeof PLOAD !== 'undefined' && PLOAD.on)) return; SBRV.t0 = performance.now(); if (!DBG.camHook) DBG.camHook = sbRevealHook; }
 const _rkRM = new THREE.Matrix4(), _rkRQ = new THREE.Quaternion(), _rkRP = new THREE.Vector3(), _rkRL = new THREE.Vector3();
-function rbReveal(cam, P) { const R = RB.rv, t = (performance.now() - R.t0) / 1000, ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  if (t > 3.6 || !RB.built || GF.kind !== 'flat') { if (DBG.camHook === rbReveal) DBG.camHook = null; return; }
-  const w = ss(t / .8) * (1 - ss((t - 2.7) / .9)), c = RB.B.c, aw = _rkRP.set(P.pos.x - c.x, 0, P.pos.z - c.z).normalize();
+function sbRevealHook(cam, P) { const t = (performance.now() - SBRV.t0) / 1000, ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, c = SBRV.tgt;
+  if (t > 3.8 || GF.kind !== 'flat') { if (DBG.camHook === sbRevealHook) DBG.camHook = null; SBRV.armed = false; return; }
+  const w = ss(t / .8) * (1 - ss((t - 2.9) / .9)), aw = _rkRP.set(P.pos.x - c.x, 0, P.pos.z - c.z).normalize();
   _rkRP.copy(P.pos).addScaledVector(aw, 7.5).setY(P.pos.y + 2.2); _rkRL.copy(P.pos).setY(P.pos.y + 1.6).lerp(c, .8);
   _rkRM.lookAt(_rkRP, _rkRL, _rkY); _rkRQ.setFromRotationMatrix(_rkRM); cam.position.lerp(_rkRP, w); cam.quaternion.slerp(_rkRQ, w); cam.updateMatrixWorld(); }
 // the loop hook (10_update, every frame: near or far)
-function rubikTick(dt) { if (!RB.on || selecting) return; if (!RB.built) { RB.wait = (RB.wait || 0) + dt; if (RB.wait > 1.2) { try { rbBuild(); } catch (e) { RB.err = String(e && e.stack || e).slice(0, 300); RB.on = false; console.warn('rubik', e); } } return; }
+function rubikTick(dt) { sbRevealTick(); if (!RB.on || selecting) return; if (!RB.built) { RB.wait = (RB.wait || 0) + dt; if (RB.wait > 1.2) { try { rbBuild(); } catch (e) { RB.err = String(e && e.stack || e).slice(0, 300); RB.on = false; console.warn('rubik', e); } } return; }
   try { rbTick(dt); } catch (e) { RB.err = String(e && e.stack || e).slice(0, 300); } }
 setTimeout(() => aimRegister(2, 'rubik', add => { if (!RB.built || RB.dead) return; for (const F of RB.face) if (F.st === 'locked') add(() => RB.B.c.clone().addScaledVector(RBF[F.f].n, RB.h + .3), 1.3, F.T); }), 0);
 setTimeout(() => { if (!RB.on || typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.rubik', JSON.stringify({ n: RB.n, tOn: RB.tOn, every: RB.every, tdur: RB.tdur })); } catch (e) {} };

@@ -99,7 +99,7 @@ function mapMarks(g, sx, sy, Cx, Cy, Rp, sc) {
     if (Rp && L > M) { const ux = dx / L, uy = dy / L, px = Cx + ux * M, py = Cy + uy * M; /* off the map: a small arrow on the rim */
       g.beginPath(); g.moveTo(px + ux * 5, py + uy * 5); g.lineTo(px - uy * 4 - ux * 2, py + ux * 4 - uy * 2); g.lineTo(px + uy * 4 - ux * 2, py - ux * 4 - uy * 2); g.closePath();
       g.fillStyle = col; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke(); continue; }
-    if (B.kind === 'rubik') { const r = 7 * sc, q = 2 * r / 3, C = ['#ff2448', '#2b72ff', '#ffd21a', '#22e86a', '#eef3ff', '#ff7514']; /* (05n) THE RUBIK CUBE: a bigger 3 x 3 colour icon -- it reads at a glance */
+    if (B.kind === 'rubik' || B.kind === 'gcube') { const r = 7 * sc, q = 2 * r / 3, C = B.kind === 'gcube' ? ['#36f4ff', '#ff3ab0', '#c070ff', '#36f4ff', '#ff3ab0', '#4ff0e0'] : ['#ff2448', '#2b72ff', '#ffd21a', '#22e86a', '#eef3ff', '#ff7514']; /* (879 fix) the orbit cubes too, in their own neon */ /* (05n) THE RUBIK CUBE: a bigger 3 x 3 colour icon -- it reads at a glance */
       g.fillStyle = 'rgba(0,0,0,.9)'; g.fillRect(bx - r - 1.5, by - r - 1.5, 2 * r + 3, 2 * r + 3); for (let i = 0; i < 9; i++) { g.fillStyle = C[(i * 4 + 1) % 6]; g.fillRect(bx - r + (i % 3) * q + .6, by - r + Math.floor(i / 3) * q + .6, q - 1.2, q - 1.2); }
       g.lineWidth = 1.5; g.strokeStyle = '#ffd21a'; g.strokeRect(bx - r - 1.5, by - r - 1.5, 2 * r + 3, 2 * r + 3); continue; }
     const r = 4.2 * sc; g.fillStyle = col; g.fillRect(bx - r, by - r, 2 * r, 2 * r); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeRect(bx - r, by - r, 2 * r, 2 * r);
