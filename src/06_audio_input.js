@@ -108,7 +108,10 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   ...(() => { const o = {}; for (const p of ['pv', 'yv']) for (const [k, n] of [['kiai', 3], ['light', 3], ['hurtl', 3], ['hurth', 3], ['down', 1]]) o[p + '_' + k] = Array.from({ length: n }, (_, i) => p + '_' + k + '_' + (i + 1));
     for (const [k, n] of [['kiai', 5], ['big', 3], ['light', 3], ['hurtl', 4], ['hurth', 3], ['down', 1]]) o['xv_' + k] = Array.from({ length: n }, (_, i) => 'xv_' + k + '_' + (i + 1));
     /* (build 870) the BRUTE set (bv_): the NEW HERO's deep big-man grunts, tools/sfx_voice_brute.py (WORLD vocoder: pitch AND formants down, rasp + growl) */
-    for (const [k, n] of [['kiai', 8], ['big', 6], ['light', 4], ['jump', 4], ['djump', 3], ['land', 4], ['hurtl', 6], ['hurth', 3], ['down', 2], ['pickup', 2], ['taunt', 3]]) o['bv_' + k] = Array.from({ length: n }, (_, i) => 'bv_' + k + '_' + (i + 1)); return o; })() };
+    for (const [k, n] of [['kiai', 8], ['big', 6], ['light', 4], ['jump', 4], ['djump', 3], ['land', 4], ['hurtl', 6], ['hurth', 3], ['down', 2], ['pickup', 2], ['taunt', 3]]) o['bv_' + k] = Array.from({ length: n }, (_, i) => 'bv_' + k + '_' + (i + 1)); 
+    /* (build 914) the CUTE set (qv_; cv_ = the volts casino set): PINK's small anime-girl voice, tools/sfx_voice_cute.py (WORLD: pitch up, formants up a little, sweeter breath; built giggles) */
+    for (const [k, n] of [['kiai', 6], ['big', 4], ['light', 4], ['jump', 6], ['djump', 3], ['land', 3], ['hurtl', 6], ['hurth', 4], ['down', 2], ['pickup', 4], ['taunt', 4]]) o['qv_' + k] = Array.from({ length: n }, (_, i) => 'qv_' + k + '_' + (i + 1));
+    return o; })() };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -236,12 +239,14 @@ const VOICES = {
   male: { kiai: 'xv_kiai', big: 'xv_big', light: 'xv_light', hurtl: 'xv_hurtl', hurth: 'xv_hurth', down: 'xv_down' },
   /* (build 870, his: "the big guy definitely needs some DEEP throaty man grunts") BRUTE: every slot incl. the optional ones; g = a level trim */
   brute: { g: 1.3, kiai: 'bv_kiai', big: 'bv_big', light: 'bv_light', jump: 'bv_jump', djump: 'bv_djump', land: 'bv_land', hurtl: 'bv_hurtl', hurth: 'bv_hurth', down: 'bv_down', pickup: 'bv_pickup', taunt: 'bv_taunt' },
+  /* (build 914, his: "a little more anime... smaller, cutie voice, female") CUTE, for PINK: hup! / hyah! efforts, eep hurts, a giggle or a yay on pickups + the jig */
+  cute: { g: 1.0, kiai: 'qv_kiai', big: 'qv_big', light: 'qv_light', jump: 'qv_jump', djump: 'qv_djump', land: 'qv_land', hurtl: 'qv_hurtl', hurth: 'qv_hurth', down: 'qv_down', pickup: 'qv_pickup', taunt: 'qv_taunt' },
   robot: { synth: true } };
 // (build 870) VOICE SET slots beyond the core six: 'jump' / 'djump' fall back to 'light' (what a jump always played); 'land' (a hard landing), 'pickup' and
 // 'taunt' (the victory jig) are OPTIONAL -- they play only for a set that has them (BRUTE, ROBOT), so CYANIDE / PEACHES / YELLOW sound exactly as before.
 const VSLOT_FB = { djump: 'jump', jump: 'light' }, VSLOT_OPT = { land: 1, pickup: 1, taunt: 1 };
-const VOICE_OF = { cyber: 'cyanide', cyber2: 'cyanide', cyber3: 'cyanide', cyber4: 'yellow', peaches: 'peaches', robot: 'robot', jax: 'male', gillie: 'yellow', hero_new: 'brute', roach: 'robot' };
-const VOICE = { force: (() => { try { return localStorage.getItem('jax.voice') || 'auto'; } catch (e) { return 'auto'; } })(), modes: ['auto', 'cyanide', 'brute', 'robot', 'peaches', 'yellow', 'male', 'off'] };
+const VOICE_OF = { cyber: 'cyanide', cyber2: 'cyanide', cyber3: 'cyanide', cyber4: 'yellow', peaches: 'peaches', robot: 'robot', jax: 'male', gillie: 'yellow', hero_new: 'brute', roach: 'robot', pink: 'cute' };
+const VOICE = { force: (() => { try { return localStorage.getItem('jax.voice') || 'auto'; } catch (e) { return 'auto'; } })(), modes: ['auto', 'cyanide', 'cute', 'brute', 'robot', 'peaches', 'yellow', 'male', 'off'] };
 function heroVoice() { if (VOICE.force !== 'auto') return VOICE.force; let d = null; try { d = RECS[charId] && RECS[charId].def; } catch (e) {}
   if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.voice) || VOICE_OF[charId] || 'cyanide'; }
 // play a voice slot for the current hero: 'kiai' | 'big' (a finisher; falls back to a louder kiai) | 'light' | 'hurtl' | 'hurth' | 'down'

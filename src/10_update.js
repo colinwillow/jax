@@ -1235,13 +1235,20 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MVSND.on = !MVSND.on; try { localStorage.setItem('jax.mvsnd', MVSND.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('AUDIO', b); }
 
-// VOICE SET (perf panel > AUDIO, build 648; 870 + BRUTE): whose voice the hero uses -- AUTO (per hero, the roster's def.voice: CYANIDE / BRUTE (NEW HERO) / ROBOT
-// (ROBOTHEAD, ROACH) / PEACHES / YELLOW / MALE, 06 heroVoice) or forced
+// VOICE SET (perf panel > AUDIO, build 648; 870 + BRUTE; 914 + CUTE): whose voice the hero uses -- AUTO (per hero, the roster's def.voice: CYANIDE / CUTE (PINK) /
+// BRUTE (NEW HERO) / ROBOT (ROBOTHEAD, ROACH) / PEACHES / YELLOW / MALE, 06 heroVoice) or forced
 // to one profile to audition it, or OFF (no voice lines at all). Each tap plays a sample kiai in the voice it lands on. (jax.voice)
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'VOICE SET: ' + VOICE.force.toUpperCase() + (VOICE.force === 'auto' ? ' (' + heroVoice().toUpperCase() + ')' : ''); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VOICE.force = VOICE.modes[(VOICE.modes.indexOf(VOICE.force) + 1) % VOICE.modes.length];
     try { localStorage.setItem('jax.voice', VOICE.force); } catch (er) {} lbl(); audio(); voicePlay(heroVoice() === 'brute' ? 'big' : 'kiai', .5); });
   perfRow('AUDIO', b); setInterval(() => { if (VOICE.force === 'auto') lbl(); }, 2000); }
+// VOICE TEST (build 914): each tap plays the NEXT voice slot of the current VOICE SET (the label names it), to audition a whole set:
+// kiai, big, light, jump, djump, land, hurtl, hurth, down, pickup, taunt. A slot the set lacks says '(none)'.
+{ const b = document.createElement('button'), SL = ['kiai', 'big', 'light', 'jump', 'djump', 'land', 'hurtl', 'hurth', 'down', 'pickup', 'taunt']; let i = -1;
+  b.textContent = 'VOICE TEST: TAP';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); i = (i + 1) % SL.length; const ok = voicePlay(SL[i], .6);
+    b.textContent = 'VOICE TEST: ' + heroVoice().toUpperCase() + ' ' + SL[i].toUpperCase() + (ok ? '' : ' (none)'); });
+  perfRow('AUDIO', b); }
 
 // DOWN-SHOT CAM (build 669, his: "in the air when you shoot down you can't see what you're shooting at ... her SPINE bends forward, so the camera could mimic
 // as if there was a stick drawn straight out from that spine joint to where the camera is ... eases to where it would be ... and then eases back. Not jerky"):

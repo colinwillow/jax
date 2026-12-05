@@ -66,3 +66,8 @@ BRUTE voice set, build 870 (audio/bv_<slot>_N.mp3: the NEW HERO's deep big-man g
 - "Voice clip pack: male adventurer (RPG)", CC0: https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg (also the xv_* MALE set, build 648). Each take was re-voiced with the WORLD vocoder (pyworld, MIT): pitch down to
   ~90-135 Hz, spectral envelope (formants) warped down ~20% (a bigger vocal tract), raised aperiodicity (rasp) and an octave-down growl layer -- not a resample.
 ui_tick_1/2.mp3 -- "RPG Sound Pack" (inventory/metal-small1, 2), CC0. https://opengameart.org/content/rpg-sound-pack (the KORAJIN menu tink)
+
+CUTE voice set, build 914 (audio/qv_<slot>_N.mp3: PINK's small anime-girl voice, built by tools/sfx_voice_cute.py)
+- Cici Fyre's "RPG Voice Starter Pack", CC0 (Type 2 mostly, a few Type 1 takes; listed above). Each take was re-voiced with the WORLD vocoder (pyworld, MIT):
+  pitch up to ~470-650 Hz, formants up only ~7-9% (so not a chipmunk speed-up), sweeter breath, slightly quicker. The giggles (qv_taunt_1-3, qv_pickup_4) are built
+  from a short vowel of the "healed" takes, tiled into falling-pitch pulses.

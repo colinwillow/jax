@@ -306,3 +306,8 @@ pu_chime_1..3 (a rising 3-4 note FM-bell arpeggio + shimmer, ~0.7 s) replaces 'p
   Measured: median f0 180-400 Hz in -> 90-165 Hz out; spectral centroid down 10-25% (formants, not just pitch).
 - New slots: jump / djump (fall back to light, as before), land (hard landings, k >= .3, 60%), pickup (any 'powerup' sound, 50%), taunt (victory jig start). land / pickup / taunt are optional: silent for sets without them (the female sets are unchanged); ROBOT maps them to its recorded events (step / idle / alert).
 - Perf AUDIO > VOICE SET: AUTO (per hero) / CYANIDE / BRUTE / ROBOT / PEACHES / YELLOW / MALE / OFF (jax.voice); a tap previews (BRUTE: the big grunt).
+
+## Build 914 — CUTE voice set for PINK (06 VOICES.cute; AUDIO > VOICE SET + VOICE TEST)
+- PINK's def.voice = 'cute' (it was 'cyanide'). The qv_* set covers every slot: kiai 6, big 4, light 4, jump 6, djump 3, land 3, hurtl 6 ("eep"), hurth 4, down 2, pickup 4 (bright "yay" + a short giggle), taunt 4 (3 built giggles + a yay). (Prefix qv_: cv_ is the volts casino set.)
+- Method: there are no fitting recordings, so it's re-voiced and not synthesised. tools/sfx_voice_cute.py takes the CC0 RPG Voice Starter Pack (mostly Type 2, which only CYANIDE's kiai uses; a few Type 1 takes lifted further so it never equals PEACHES) through the WORLD vocoder: pitch to ~470-650 Hz (from 256-460), formants up only ~7-9%, eased aperiodicity, a small end-lift on efforts. The giggles are tiled vowel pulses from the "healed" takes.
+- Perf AUDIO > VOICE SET now has CUTE (AUTO / CYANIDE / CUTE / BRUTE / ROBOT / ...). New AUDIO > VOICE TEST: each tap plays the next slot of the current set.
