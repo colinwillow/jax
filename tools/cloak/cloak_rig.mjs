@@ -11,7 +11,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 const [inp, out, cloakF, rideF] = process.argv.slice(2);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule(), 'draco3d.encoder': await draco3d.createEncoderModule() });
 const doc = await io.read(inp), root = doc.getRoot(), skin = root.listSkins()[0], IBMacc = skin.getInverseBindMatrices(), prim = root.listMeshes()[0].listPrimitives()[0];
-const CL = { n: 9, ang: [-120, -85, -55, -28, 0, 28, 55, 85, 120], band: 18, joints: 6, topPct: .96, botPct: .05, rootBlend: .14, strapJoints: 3, strapBlend: .2 };
+const CL = { n: 9, ang: [-120, -85, -55, -28, 0, 28, 55, 85, 120], band: 18, joints: 6, topPct: .96, botPct: .05, rootBlend: .22, rootMax: .8, smooth: 4, smoothA: .5, strapJoints: 3, strapBlend: .2 };
 const byName = n => root.listNodes().find(x => x.getName() === n), V = a => new THREE.Vector3(...a), report = [];
 const cloak = JSON.parse(fs.readFileSync(cloakF)), ride = JSON.parse(fs.readFileSync(rideF));
 let joints = skin.listJoints().slice(), ibm = joints.map((_, i) => IBMacc.getElement(i, []));
@@ -30,7 +30,7 @@ const DROP = /(Arm|ForeArm|Hand|Thumb\d|Index\d|Middle\d|Ring\d|Pinky\d)$/;   //
 function setW(i, list) { const acc = new Map(); for (const [j, w] of list) if (w > 0) acc.set(j, (acc.get(j) || 0) + w); const top = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, b) => a + b[1], 0) || 1;
   const jj = [0, 0, 0, 0], ww = [0, 0, 0, 0]; top.forEach(([j, w], k) => { jj[k] = j; ww[k] = w / s; }); JA.setElement(i, jj); WA.setElement(i, ww); }
 const KEEP = /(Spine1|Spine2|Neck|Shoulder)$/;   // a cloak hangs from the upper back + shoulders: its root blends into those only (the auto-rig had its top on Hips too)
-const bodyW = i => { const j = JA.getElement(i, []), w = WA.getElement(i, []), l = []; for (let k = 0; k < 4; k++) if (w[k] > 0 && KEEP.test(J0[j[k]].getName())) l.push([j[k], w[k]]); return l.length ? l : [[spine2J, 1]]; };
+const bodyW = (i, hood) => { const j = JA.getElement(i, []), w = WA.getElement(i, []), l = []; for (let k = 0; k < 4; k++) if (w[k] > 0 && (KEEP.test(J0[j[k]].getName()) || (hood && /(Neck|Head)$/.test(J0[j[k]].getName())))) l.push([j[k], w[k]]); return l.length ? l : [[spine2J, 1]]; };
 // ---- the cloak chains
 const zc = byName('mixamorig_Spine1').getWorldTranslation()[2], ang = p => Math.atan2(p.x, -(p.z - zc)) * 57.2958;
 const CP = cloak.map(i => [i, pos(i)]), chains = [];
@@ -40,12 +40,19 @@ CL.ang.forEach((a0, k) => { const band = CP.filter(([, p]) => Math.abs(ang(p) - 
     const m = nb.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, nb.length)); m.y = y; pts.push(m); }
   chains.push({ a0, top, bot, jj: addChain('cloak_' + k, spine2, pts) }); report.push(`cloak_${k}: ${a0} deg, ${band.length} verts, y ${top.toFixed(3)} -> ${bot.toFixed(3)}, ${CL.joints - 1} bones`); });
 const segs = CL.joints - 1, newW = new Map();
-for (const [i, p] of CP) { const a = ang(p); let ka = 0; while (ka < CL.n - 1 && a > CL.ang[ka + 1]) ka++; const kb = Math.min(CL.n - 1, ka + 1), ax = kb === ka || a <= CL.ang[0] ? 0 : a >= CL.ang[CL.n - 1] ? 1 : (a - CL.ang[ka]) / (CL.ang[kb] - CL.ang[ka]);
+const sm = (e0, e1, x) => { const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+for (const [i, p] of CP) { const a = ang(p); let ka = 0; while (ka < CL.n - 1 && a > CL.ang[ka + 1]) ka++; const kb = Math.min(CL.n - 1, ka + 1), ax0 = kb === ka || a <= CL.ang[0] ? 0 : a >= CL.ang[CL.n - 1] ? 1 : (a - CL.ang[ka]) / (CL.ang[kb] - CL.ang[ka]);
+  const ax = ax0 * ax0 * (3 - 2 * ax0);   // (960 feedback) across the bands: a SMOOTH blend between the two neighbouring chains (no kink on a chain's line)
   const list = []; let tAvg = 0;
   for (const [kk, wk] of [[ka, 1 - ax], [kb, ax]]) { if (wk <= 0) continue; const ch = chains[kk], t = Math.max(0, Math.min(1, (ch.top - p.y) / (ch.top - ch.bot))); tAvg += t * wk;
     const x = t * segs, b = Math.min(segs - 1, Math.floor(x)), f = x - b; list.push([ch.jj[b], wk * (1 - f)]); list.push([ch.jj[b + 1], wk * f]); }   // the tip joint carries the hem
-  const h = Math.max(0, 1 - tAvg / CL.rootBlend), body = bodyW(i); for (const e of list) e[1] *= 1 - h; for (const [j, w] of body) list.push([j, w * h]); newW.set(i, list); }
-for (const [i, l] of newW) setW(i, l);
+  // (960 feedback) NO body share: exactly two chains x two joints = 4 influences, so nothing is cut (the cut made the steps he saw). The top edge sits on each
+  // chain's ROOT joint, which the game turns only part of the way (def.chainTune.rootTurn): it moves a little, and the swing grows down the cloak.
+  if (p.y > Math.max(chains[ka].top, chains[kb].top) + .004) { newW.set(i, new Map(bodyW(i, true))); continue; } // above the chains' roots: the hood's back / collar keeps its own weights (rigid on the head)
+  newW.set(i, new Map(list.reduce((m, [j, w]) => m.set(j, (m.get(j) || 0) + w), new Map()))); }
+// ---- at most 4 influences (glTF): the smallest dropped, the rest renormalised; the mass dropped is reported (a big one = a visible step)
+let dropMax = 0, dropN = 0; for (const [i, m] of newW) { const all = [...m].filter(e => e[1] > 1e-4).sort((a, b) => b[1] - a[1]), s = all.reduce((x, e) => x + e[1], 0), kept = all.slice(0, 4), d = 1 - kept.reduce((x, e) => x + e[1], 0) / (s || 1); if (d > .02) dropN++; dropMax = Math.max(dropMax, d); setW(i, kept); }
+report.push(`4-influence cut: ${dropN} cloak verts lost > 2 % of their weight (max ${(dropMax * 100).toFixed(1)} %)`);
 // ---- straps / buckles / D-rings ON the cloak: the weights of their nearest cloak vertex (they ride it, cannot separate and clip through it)
 const nearC = p => { let b = -1, bd = 1e9; for (const [i, q] of CP) { const d = q.distanceToSquared(p); if (d < bd) { bd = d; b = i; } } return b; };
 const rideP = ride.map(i => [i, pos(i)]); for (const [i, p] of rideP) setW(i, newW.get(nearC(p)));

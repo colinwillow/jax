@@ -22,6 +22,9 @@ ld.load(q.get('f'), g => { const m = g.scene; scene.add(m); m.updateMatrixWorld(
   const box = new THREE.Box3(); const v = new THREE.Vector3(); for (let i = 0; i < n; i += 7) { sk.getVertexPosition(i, v); box.expandByPoint(v.applyMatrix4(sk.matrixWorld)); } HV.box = box;
   // paint per-vertex categories (0 = grey body, 1.. = palette) -- a classification check
   HV.paint = cat => { const c2 = new THREE.Color(); for (let i = 0; i < n; i++) { if (cat[i]) c2.setHex(PAL[(cat[i] - 1) % PAL.length]); else c2.setRGB(.32, .32, .36); col.set([c2.r, c2.g, c2.b], i * 3); } sk.geometry.attributes.color.needsUpdate = true; sk.material = HV.boneMat; };
+  // heat: per-vertex value 0..1 -> blue (0) .. green .. red (1); a weight check (e.g. the share on the chain bones)
+  HV.heat = val => { const c2 = new THREE.Color(); for (let i = 0; i < n; i++) { const x = Math.max(0, Math.min(1, val[i])); if (val[i] < 0) c2.setRGB(.3, .3, .33); else c2.setHSL(.66 * (1 - x), .85, .5); col.set([c2.r, c2.g, c2.b], i * 3); } sk.geometry.attributes.color.needsUpdate = true; sk.material = HV.boneMat; };
+  HV.rgb = arr => { for (let i = 0; i < n; i++) col.set(arr[i] || [.32, .32, .36], i * 3); sk.geometry.attributes.color.needsUpdate = true; sk.material = HV.boneMat; };
   HV.setMode = md => { sk.material = md === 'bone' ? HV.boneMat : HV.texMat; };
   HV.view = (yaw, h = .5, dist = null, ty = null) => { const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()); const d = dist || sz.y * 2.1, a = yaw * Math.PI / 180;
     const t = new THREE.Vector3(ctr.x, ty != null ? ty : ctr.y, ctr.z); cam.position.set(t.x + Math.sin(a) * d, t.y + sz.y * (h - .5) * .8, t.z + Math.cos(a) * d); cam.lookAt(t); renderer.render(scene, cam); };
