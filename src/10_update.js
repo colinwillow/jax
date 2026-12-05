@@ -137,12 +137,12 @@ function update(dt) {
     // (build 446, his: "If you jump and just push B she does a backflip that LAUNCHES BACKWARDS ... with no direction she shouldn't move backwards. She should
     // just do a normal flip IN PLACE"): a NEUTRAL dodge in the air is a FRONT flip with no carry -- her own momentum kept, nothing added sideways (the
     // little pop up as any air flip); on the ground the neutral evade is still the backflip away
-    if (d.lengthSq() < .01 && !P.grounded) { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } flipStart(null); input.roll = false; dodgeFx("flip", null); }
+    if (d.lengthSq() < .01 && !P.grounded) { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } flipStart(null); input.roll = false; dodgeFx("flip", null); fwcFlick(P, _v.set(Math.sin(P.yaw), 0, Math.cos(P.yaw))); } /* (941) a neutral / up flick: toward where she faces */
     else { if (d.lengthSq() < .01) d.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); d.setY(0).normalize();
     if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; }
     else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; }
     if (P.evadeT > 0) { P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * EVADE.h; P.vel.z = d.z * EVADE.h; sfxSet('whoosh', .5, .9, 1.05); }
-    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; dodgeFx('flip', d); }
+    flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; dodgeFx('flip', d); if (!P.grounded) fwcFlick(P, d); } /* (941) FLIP WALL CATCH: a flip at a wall (07b) */
   }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }

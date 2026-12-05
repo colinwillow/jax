@@ -95,9 +95,11 @@ function wrHit(ax, v, gnd) {
   const ok = wrOk(P, nx, nz); if (!ok) return; const { key, chained } = ok;
   // a shallow, fast hit runs ALONG the face
   const along = P.vel.x * nz - P.vel.z * nx; /* along the face's tangent (nz, -nx) */
+  if (fwcLive(P, nx, nz) === 'slow') return;
   if (Math.abs(along) >= WR.sideMin && Math.abs(along) >= s * .8) { wrSide(P, nx, nz, key, Math.sign(along)); return; }
   // the stick must push into the face (or she is mid-chain, thrown at it)
-  const into = -(wish.x * nx + wish.z * nz); if (into < .3 && !chained) return;
+  const fwc = fwcLive(P, nx, nz); if (fwc === 'slow') return; /* (941) the flip's catch window but too slow: just the flip */
+  const into = -(wish.x * nx + wish.z * nz); if (into < .3 && !chained && !fwc) return; /* (941) a left-stick flip AT the wall is the intent too */
   let sIn = s; if (P.wrGnd && now - P.wrGnd.t0 < WR.gndT + P.air && P.wrGnd.nx === nx && P.wrGnd.nz === nz) sIn = Math.max(sIn, P.wrGnd.s);
   if (chained) sIn = Math.max(sIn, RUN);
   const m = Math.max(WR.mMin, Math.min(sIn / RUN, 1.1)), /* (build 346) never refused for lack of speed: the stick into the face is the intent */ ref = chained ? P.wrKick.y : (P.gndY ?? P.pos.y), above = Math.max(0, P.pos.y - ref);
@@ -106,6 +108,34 @@ function wrHit(ax, v, gnd) {
   P.wr = { kind: 'up', nx, nz, key, t: 0, h0: P.pos.y, want: ref + want }; wrBegin(P, key);
   P.vel.y = vy;
   sfxSet('whoosh', .3, 1.25, 1.4); }
+// FLIP WALL CATCH (build 941, his: "I accidentally jumped away from [the building]. I reactively swipe my RIGHT thumb toward the building, which does a crazy kick
+// through the building, when I was trying to nudge myself over and run up the wall ... If you INTENTIONALLY flip toward the wall, contact it, and have some
+// momentum, she should go into a wall run"). The RIGHT stick's kick is untouched. A LEFT-stick air flip (the side roll / the up flick / the evade flip) whose
+// direction has a wall-runnable face within FWC.reach m gets a small AIR-STEER burst toward it (FWC.nudge m/s; any drift AWAY from the wall cancelled first --
+// a velocity change, never a teleport), and opens a catch window: the rest of the flip + FWC.grace s. A contact in it hooks straight into the wall run through
+// wrHit's own path (the stick-into-the-wall test is waived): ALONG the face if she meets it moving along it, UP it otherwise (her rise kept); slower than
+// FWC.minV (into the face, along it or up) = the plain flip, nothing else changes. Perf PLAYER & MOVES: FLIP WALL CATCH, NUDGE, GRACE, MIN SPEED.
+const FWC = { on: true, reach: 2.6, nudge: 4, grace: .35, minV: 3 };
+try { const o = JSON.parse(localStorage.getItem('jax.fwc') || 'null'); if (o) { FWC.on = o.on !== false; for (const k of ['nudge', 'grace', 'minV']) if (typeof o[k] === 'number') FWC[k] = o[k]; } } catch (e) {}
+function fwcSave() { try { localStorage.setItem('jax.fwc', JSON.stringify({ on: FWC.on, nudge: FWC.nudge, grace: FWC.grace, minV: FWC.minV })); } catch (e) {} }
+const _fwcP = new THREE.Vector3();
+function fwcFlick(P, d) { if (!FWC.on || !WR.on || P.grounded || P.wr || P.kd || P.slam || !d || d.lengthSq() < .01) return;
+  const dx = d.x, dz = d.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; let hit = -1;
+  for (let t = .3; t <= FWC.reach; t += .15) { let solid = 0; for (const h of [.8, 1.4]) if (wSolid(_fwcP.set(P.pos.x + ux * t, P.pos.y + h, P.pos.z + uz * t))) solid++; if (solid === 2) { hit = t; break; } }
+  if (hit < 0) return; /* no wall that way: the plain flip */
+  const vd = P.vel.x * ux + P.vel.z * uz; if (vd < 0) { P.vel.x -= ux * vd; P.vel.z -= uz * vd; } /* drifting away from it: that part cancelled */
+  P.vel.x += ux * FWC.nudge; P.vel.z += uz * FWC.nudge; P.fwc = { ux, uz, end: null, t0: WR.time }; if (P.evadeDir) P.evadeDir.set(ux, 0, uz); }
+/* null = no window; true = in it and fast enough; 'slow' = in it, too slow (the plain flip) */
+function fwcLive(P, nx, nz) { const F = P.fwc; if (!F || !FWC.on) return null; if (P.grounded || P.wr) { P.fwc = null; return null; }
+  if (!P.aflip && F.end == null) F.end = WR.time + FWC.grace; if (F.end != null && WR.time > F.end) { P.fwc = null; return null; }
+  if (F.ux * -nx + F.uz * -nz < .35) return null; /* a different face than the one she flipped at */
+  const along = Math.abs(P.vel.x * nz - P.vel.z * nx), into = Math.abs(P.vel.x * nx + P.vel.z * nz), v = Math.max(along, into, P.vel.y, FWC.nudge * .9);
+  return v >= FWC.minV ? true : 'slow'; }
+setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'FLIP WALL CATCH: ' + (FWC.on ? 'ON (a left flip at a wall = the wall run)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FWC.on = !FWC.on; fwcSave(); l(); }); perfRow('PLAYER & MOVES', b);
+  perfStep('FLIP CATCH NUDGE', () => FWC.nudge, x => { FWC.nudge = x; fwcSave(); }, .5, 0, 10, x => x.toFixed(1) + ' m/s');
+  perfStep('FLIP CATCH GRACE', () => FWC.grace, x => { FWC.grace = x; fwcSave(); }, .05, 0, 1, x => x.toFixed(2) + ' s');
+  perfStep('FLIP CATCH MIN SPEED', () => FWC.minV, x => { FWC.minV = x; fwcSave(); }, .5, 0, 10, x => x.toFixed(1) + ' m/s'); }, 0);
 function wrBegin(P, key) { P.wrUsed = key; P.wrGnd = null; P.wrKick = null; P.flipT = 9; P.jumpT = 9; P.aflip = null; P.evadeT = 0; }
 // start a SIDEWAYS run on face n, heading dir (+1 / -1 along the tangent (nz, -nx))
 function wrSide(P, nx, nz, key, dir) {
