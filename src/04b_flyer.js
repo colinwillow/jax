@@ -104,13 +104,13 @@ function flyerDie(F, push, how) {
   if (F.bomb) { const B = flyRelease(F, new THREE.Vector3(push.x, -1, push.z)); if (how) { B.st = 'rest'; B.fuse = how === 'bomb' ? 0 : .12; B.now = how === 'bomb' ? 1 : 0; } }
   // SEGMENTED: every part flies off as its own piece -- the body pieces (body / spike / nub, split back out of the merged torso), arms, claws
   F.model.updateMatrixWorld(true); const R = FLYGLB.rig, c = F.root.localToWorld(new THREE.Vector3(0, .5 * FLYER.S, 0));
-  const mk = (geo, wm) => { const g2 = geo.clone(); g2.computeBoundingBox(); const ctr = g2.boundingBox.getCenter(new THREE.Vector3()); g2.translate(-ctr.x, -ctr.y, -ctr.z);
+  const mk = (geo, wm) => { const g2 = geo.clone(); g2.userData.bitOwn = 1; g2.computeBoundingBox(); const ctr = g2.boundingBox.getCenter(new THREE.Vector3()); g2.translate(-ctr.x, -ctr.y, -ctr.z);
     const m = new THREE.Mesh(g2, R.mat); m.castShadow = true; wm.clone().multiply(new THREE.Matrix4().makeTranslation(ctr.x, ctr.y, ctr.z)).decompose(m.position, m.quaternion, m.scale); scene.add(m); return m; };
   const k = how === 'bomb' || how === 'chain' ? 1.6 : 1, fling = o => { const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .3; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(3, 7) * k).add(new THREE.Vector3(push.x * 3 + F.vel.x * .4, rand(2, 5), push.z * 3 + F.vel.z * .4)), w: new THREE.Vector3(rand(-10, 10), rand(-8, 8), rand(-10, 10)), t: 0, small: 1 }); };
   for (const geo of R.G.bodyPieces) fling(mk(geo, F.torso.matrixWorld));
   for (const s of ['L', 'R']) for (const [j, g] of [['sh', 'up'], ['el', 'lo'], ['wr', 'hd']]) fling(mk(R.G[g + s], F.J[j + s].o.matrixWorld));
-  while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
+  while (robotBits.length > 70) { const b = robotBits.shift(); bitFree(b); }
   for (let q = 0; q < 16; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(0, 6), rand(-6, 6)), rand(.3, .55), rand(.2, .4), 8 + Math.floor(rand(0, 4)), q % 3 ? facE([2, .45, 1.6]) : facE([.5, 1.7, 2.3]), { drag: 2, rise: -6 });
   for (let q = 0; q < 6; q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(.5, 2.5), rand(-2, 2)), rand(.6, 1), .2, .9, facE(0x5a5048), facE(0x2c2a28), false, .6, 1.6, .5);
   explodeSmall(c); sfxSet('boom', .5, 1.25, 1.45); sfxSet('imp_metal', .55, .8, 1); shake = Math.max(shake, .14);

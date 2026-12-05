@@ -617,7 +617,7 @@ function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false;
   explode(mid, 4.5, 1.8, .4, false, 'boom', 'robot'); setTimeout(() => explode(mid.clone().add(new THREE.Vector3(rand(-1, 1), 1.5, rand(-1, 1))), 3.2, 1.3, .3, false), 240); setTimeout(() => explode(mid.clone().setY(S.c.y + HWB.h), 3, 1.1, .3, false), 520);
   const fling = (m, k = 1) => hiveShatter(m, mid, 1.4 * k); /* (build 587) door + roof shatter */
   for (const m of S.doors) fling(m, 1.2); for (const m of [...S.roof.children]) fling(m, .8); for (const m of S.neon) m.visible = false; S.coreG.visible = false;
-  while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
+  while (robotBits.length > 70) { const b = robotBits.shift(); bitFree(b); }
   for (let q = 0; q < 40; q++) fireEmit(mid.x + rand(-1.8, 1.8), S.c.y + rand(.3, 3), mid.z + rand(-1.8, 1.8), rand(1.4, 2.2));
   for (let q = 0; q < 28; q++) spawnDebris(mid.x, mid.y + rand(0, 2), mid.z, rand(-8, 8), rand(3, 10), rand(-8, 8), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10);
   for (let q = 0; q < 36; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : S.KV.rgb, { drag: 1.5, rise: -5 });

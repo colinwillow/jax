@@ -285,16 +285,28 @@ function robotFrame(R, sec, base, c, r) {
 function robotPiece(R, sec, pc, push) {
   if (!pc.alive) return; pc.alive = false; const S1 = R.sec[sec]; S1.left--;
   const pos = S1.mesh.geometry.attributes.position; for (let i = pc.start; i < pc.start + pc.n; i++) pos.setXYZ(i, pc.c.x, pc.c.y, pc.c.z); pos.needsUpdate = true;
-  const g = pc.geo.clone(); g.translate(-pc.c.x, -pc.c.y, -pc.c.z); const m = new THREE.Mesh(g, R.mat); m.castShadow = true;
+  const g = pc.geo.clone(); g.userData.bitOwn = 1; g.translate(-pc.c.x, -pc.c.y, -pc.c.z); const m = new THREE.Mesh(g, R.mat); m.castShadow = true;
   S1.mesh.updateMatrixWorld(); m.position.copy(pc.c).applyMatrix4(S1.mesh.matrixWorld); m.quaternion.copy(S1.mesh.getWorldQuaternion(new THREE.Quaternion())); scene.add(m);
   const out = m.position.clone().sub(R.root.position).setY(0).normalize(), v = out.clone().multiplyScalar(rand(3, 7)).addScaledVector(push && push.lengthSq() > 1e-4 ? push.clone().setY(0).normalize() : out, rand(1, 4)); v.y = rand(4, 9);
   robotBits.push({ o: m, v, w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 });
-  while (robotBits.length > 70) { const b = robotBits.shift(); scene.remove(b.o); }
+  while (robotBits.length > 70) { const b = robotBits.shift(); bitFree(b); }
   for (let q = 0; q < 14; q++) puff(m.position.clone(), new THREE.Vector3(rand(-6, 6), rand(2, 7), rand(-6, 6)), rand(.15, .35), .07, .01, facE(0xffffd0), facE(0xff9020), true, 1, 1, -14);
   puff(m.position.clone(), new THREE.Vector3(0, 1, 0), .6, .3, 1.2, facE(0x5a5048), facE(0x2c2a28), false, .6, 1.5);
   sfxSet('imp_metal', .55, .75, 1.0); if (Math.random() < .6) sfxSet('ping', .35, .9, 1.3);
 }
 const robotBits = [];
+/* (867, his reset on 866 "going crazy in the game"): scene.remove() never frees GPU buffers -- three keeps a removed geometry's buffers until dispose(). Each robot
+   is ~80 geometries of its own (merged plating per section, its frame tubes, eye / beam / aim) and every armour piece that flies off is a CLONED geometry: a
+   headless barrage leaked ~80 GPU geometries per kill (122 kills: +9900). Pieces built from their own clone are marked userData.bitOwn and disposed when the
+   bit goes; a dead robot's whole subtree is disposed when it leaves the scene (its plating material stays: the flying pieces still use it). */
+function bitFree(b) { scene.remove(b.o); b.o.traverse(o => { if (o.geometry && o.geometry.userData.bitOwn) o.geometry.dispose(); }); }
+function robotFree(R) { R.root.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) if (m !== R.mat) m.dispose(); });
+  if (R.fmat) for (const k in R.fmat) R.fmat[k].dispose();
+  for (const o of [R.beam, R.aim]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } /* they hang off the SCENE, not the robot: 2 meshes left behind per kill */ }
+/* (867) the drops: every robot kill drops a GREEN (2 new geometries + 3-4 new materials) and power drops CORES (their own gem / rings / beam); they never expired
+   uncollected and were never disposed. Now disposed when taken, and at most DROPCAP of each lie around (the oldest goes, with a puff). */
+const DROPCAP = 10;
+function dropFree(...objs) { for (const r of objs) if (r) { scene.remove(r); r.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) if (!m.userData.shared) m.dispose(); }); } }
 function robotDetach(R, sec, push) {   // a whole section off: every piece left in it (and below it) flies; a SMOKING HOLE stays at the joint it hung from
   const S1 = R.sec[sec]; if (!S1 || S1.off) return; const j = S1.j;
   const under = [sec, ...(ROBOKIDS[sec] || [])].filter(k => R.sec[k] && !R.sec[k].off);
@@ -616,13 +628,14 @@ function dropCore(p) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), floorM); floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const light = { intensity: 0, color: 0x60d0ff };
   g.position.copy(p); scene.add(g); CORES.push({ g, gem, core, rings, shards, beam, floor, light, U, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
+  { let live = CORES.filter(c => !c.warm); while (live.length > DROPCAP) { const o = live.shift(), k = CORES.indexOf(o); if (k >= 0) CORES.splice(k, 1); dropFree(o.g, o.beam, o.floor); } } /* (867) */
 }
 function pickLightTick() { let best = null, bd = 40;
   for (const C of [...CORES, ...GREENS]) { if (C.warm) continue; const d = C.g.position.distanceTo(player.pos); if (d < bd) { bd = d; best = C; } }
   if (!best) { PICKLIGHT.intensity = 0; return; } PICKLIGHT.position.copy(best.g.position).y += .5; PICKLIGHT.color.setHex(best.light.color); PICKLIGHT.intensity = best.light.intensity; }
 function updateCores(dt) { const P = player; pickLightTick();
   for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt;
-    if (C.warm) { if (C.t > .4) { scene.remove(g); scene.remove(C.beam); scene.remove(C.floor); CORES.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1;
+    if (C.warm) { if (C.t > .4) { dropFree(g, C.beam, C.floor); CORES.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1;
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true; C.restT = 0;
         for (let q = 0; q < 24; q++) { const a = q / 24 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .2, g.position.z), new THREE.Vector3(Math.sin(a) * 4, rand(.2, 1.4), Math.cos(a) * 4), rand(.5, .8), rand(.35, .6), 8 + (q % 4), 1.3, { drag: 2.5, rise: -4 }); }
         for (let q = 0; q < 4; q++) spark(g.position, new THREE.Vector3(0, 0, 0), .5, 2.2 + q * .4, q, 1.6, { spin: 0 }); } }
@@ -640,7 +653,7 @@ function updateCores(dt) { const P = player; pickLightTick();
       if (Math.random() < .12) { const a = rand(0, 6.283); spark(new THREE.Vector3(g.position.x + Math.cos(a) * .2, gy + rand(.5, 3), g.position.z + Math.sin(a) * .2), new THREE.Vector3(0, rand(3, 5), 0), rand(1.5, 2.5), rand(.9, 1.4), 12 + Math.floor(rand(0, 4)), .8, { drag: .2, spin: rand(-1, 1), grow: .6 }); }
       if (Math.random() < .25) spark(g.position.clone().add(new THREE.Vector3(rand(-.7, .7), rand(-.6, .7), rand(-.7, .7))), new THREE.Vector3(0, .2, 0), rand(.4, .7), rand(.5, 1.1), Math.floor(rand(0, 4)), 1.5, { spin: 0, tw: 25 });
       if ((C.t % 1.6) < dt) for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 2.4, .3, Math.cos(a) * 2.4), .8, .45, 8 + (q % 4), 1, { drag: 1.5 }); } }
-    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - 1)) < 1.8) { scene.remove(g); scene.remove(C.beam); scene.remove(C.floor); CORES.splice(i, 1); setCharges('vortex');
+    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - 1)) < 1.8) { dropFree(g, C.beam, C.floor); CORES.splice(i, 1); setCharges('vortex');
       for (let q = 0; q < 34; q++) spark(g.position, new THREE.Vector3(rand(-5, 5), rand(1, 8), rand(-5, 5)), rand(.5, .9), rand(.35, .7), 8 + Math.floor(rand(0, 4)), 1.3, { drag: 2, rise: -6 });
       for (let q = 0; q < 16; q++) spark(new THREE.Vector3(g.position.x, gy + rand(0, 8), g.position.z), new THREE.Vector3(rand(-.5, .5), rand(5, 10), rand(-.5, .5)), rand(.5, .8), rand(.8, 1.4), 12 + Math.floor(rand(0, 4)), 1, { drag: .5 });
       for (let q = 0; q < 6; q++) spark(g.position, new THREE.Vector3(0, 0, 0), .45, 2 + q * .5, q % 4, 1.8, { spin: 0 });
@@ -653,7 +666,7 @@ function robotDie(R, push) {
   if (R.fists) for (const sd of ['L', 'R']) { const F = R.fists[sd]; if (F) { scene.remove(F.j); scene.remove(F.fl); } }
   setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), 3, 1.2, 1, false), 220);
   R.beam.visible = R.aim.visible = false; R.holes.length = 0;
-  setTimeout(() => { scene.remove(R.root); const k = robots.indexOf(R); if (k >= 0) robots.splice(k, 1); }, 300);
+  setTimeout(() => { scene.remove(R.root); robotFree(R); /* (867) */ const k = robots.indexOf(R); if (k >= 0) robots.splice(k, 1); }, 300);
   if (HIVE.endless) setTimeout(() => { if (!selecting) spawnRobot(R.home[0], R.home[1]); }, ROBOT.respawn * 1000); /* (build 553) no endless respawns: enemies come from hives (05d) */
 }
 function updateRobotBits(dt) {
@@ -661,7 +674,7 @@ function updateRobotBits(dt) {
      piled 126 pieces (each its own draw + shadow draw, a groundUnder a frame). Over the cap the OLDEST start their own end now (sink / fizzle / dust,
      as they would anyway); past 100 the oldest go at once. */
   if (robotBits.length > 70) { for (let i = 0, n = robotBits.length - 70; i < n; i++) { const b = robotBits[i]; if (b.die !== undefined && b.t < b.die) b.die = b.t; }
-    while (robotBits.length > 100) { const b = robotBits.shift(); scene.remove(b.o); } }
+    while (robotBits.length > 100) { const b = robotBits.shift(); bitFree(b); } }
   for (let i = robotBits.length - 1; i >= 0; i--) { const b = robotBits[i]; b.t += dt; const fl = groundUnder(b.o.position.x, b.o.position.z, b.o.position.y + 1) + .25;
     const sinking = b.mode === 'sink' && b.t > b.die;
     if (!sinking && (b.o.position.y > fl || b.v.y > 0)) { b.v.y -= 24 * dt; b.o.position.addScaledVector(b.v, dt); b.o.rotateX(b.w.x * dt); b.o.rotateY(b.w.y * dt); b.o.rotateZ(b.w.z * dt); }
@@ -678,7 +691,7 @@ function updateRobotBits(dt) {
     // (frame-rate pass) off the flat world (the cube planet) the 'ground' under a piece is the city 300 m below, so it fell straight through the cube,
     // drawing all the way: a piece that has dropped 25 m below where it began is inside the cube body -- gone (on the flat world nothing falls that far)
     if (b.y0 === undefined) b.y0 = b.o.position.y; if (b.o.position.y < b.y0 - 25) b.gone = 1;
-    if (b.gone || b.t > 30) { scene.remove(b.o); robotBits.splice(i, 1); } }
+    if (b.gone || b.t > 30) { bitFree(b); robotBits.splice(i, 1); } }
 }
 const ROV = [];
 function updateRobots(dt) {
@@ -968,7 +981,7 @@ function kasaDie(K, push) {
   // (its triangles by sector round its axis x top / bottom, once per model -- kasaCuts) and every chunk, rock, ribbon and banner flies off
   // spinning, lands, then sinks / fizzles / dusts like the robot parts; the flames burst into green sparks.
   K.root.updateMatrixWorld(true); const flingK = (geo, mat, wm, k) => { geo.computeBoundingBox(); const ctr = geo.boundingBox.getCenter(new THREE.Vector3());
-      const g2 = geo.clone(); g2.translate(-ctr.x, -ctr.y, -ctr.z); const m = new THREE.Mesh(g2, mat); m.castShadow = true;
+      const g2 = geo.clone(); g2.userData.bitOwn = 1; g2.translate(-ctr.x, -ctr.y, -ctr.z); const m = new THREE.Mesh(g2, mat); m.castShadow = true;
       wm.clone().multiply(new THREE.Matrix4().makeTranslation(ctr.x, ctr.y, ctr.z)).decompose(m.position, m.quaternion, m.scale); scene.add(m);
       const d = m.position.clone().sub(c); d.y = Math.max(d.y, 0) + .3; d.normalize();
       robotBits.push({ o: m, v: d.multiplyScalar(rand(4, 9) * k).add(new THREE.Vector3(push.x * 3, rand(2, 6), push.z * 3)), w: new THREE.Vector3(rand(-8, 8), rand(-6, 6), rand(-8, 8)), t: 0, small: 1 }); };
@@ -1108,7 +1121,7 @@ function waspDie(W, push) {
   // (wings, antennae, scythe blades, claws) and the body cut into HEAD / THORAX / ABDOMEN (each vertex goes with the bone it follows most;
   // the cut is made once per model, waspCuts) fly off with their own spin, land, and go the robot-parts way (sink / fizzle / dust).
   W.model.updateMatrixWorld(true); const cuts = waspCuts(W), mk = (geo, mat, wm) => { geo.computeBoundingBox(); const ctr = geo.boundingBox.getCenter(new THREE.Vector3());
-      const g2 = geo.clone(); g2.translate(-ctr.x, -ctr.y, -ctr.z); const m = new THREE.Mesh(g2, mat); m.castShadow = true;
+      const g2 = geo.clone(); g2.userData.bitOwn = 1; g2.translate(-ctr.x, -ctr.y, -ctr.z); const m = new THREE.Mesh(g2, mat); m.castShadow = true;
       wm.clone().multiply(new THREE.Matrix4().makeTranslation(ctr.x, ctr.y, ctr.z)).decompose(m.position, m.quaternion, m.scale); scene.add(m); return m; };
   const fling = (o, k) => { const d = o.position.clone().sub(c); d.y = Math.max(d.y, 0) + .3; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(3, 7) * k).add(new THREE.Vector3(push.x * 3 + W.vel.x * .3, rand(2, 5), push.z * 3 + W.vel.z * .3)), w: new THREE.Vector3(rand(-10, 10), rand(-8, 8), rand(-10, 10)), t: 0, small: 1 }); };
@@ -1219,6 +1232,7 @@ const CORECOL_FS = `uniform float uT; uniform float uK; varying vec2 vU; varying
     gl_FragColor = vec4(vec3(.7, 2.2, 1.) * pow(f, 2.) * (.6 + .4 * s) * smoothstep(0., .15, y) * smoothstep(1., .85, y) * uK, 1.); }`;
 function dropGreen(p) {
   if (!GREENGLB) { gltfLoader.load(GREENP.file + '?v=' + BUILD, g => { GREENGLB = g; dropGreen(p); }, undefined, e => console.warn('green', e)); return; }
+  if (!GREENGLB.shared) { GREENGLB.shared = 1; GREENGLB.scene.traverse(o => { if (o.geometry) o.geometry.userData.shared = 1; }); } /* (867) the template's geometry is shared by every clone: never disposed */
   const g = new THREE.Group(), m = GREENGLB.scene.clone(true), S = GREENP.S, U = { uT: { value: 0 }, uK: { value: 1 } }; m.scale.setScalar(S); g.add(m);
   const T = {}; m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; T[o.name] = o;
     if (o.name === 'glass') { o.material = new THREE.ShaderMaterial({ uniforms: U, vertexShader: CRYSTAL_VS, fragmentShader: GLASS_FS, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); o.renderOrder = 3; }
@@ -1231,6 +1245,7 @@ function dropGreen(p) {
   const light = { intensity: 0, color: 0x50ff90 };
   const tq = {}; for (const k of ['tassel_L', 'tassel_R']) if (T[k]) tq[k] = T[k].quaternion.clone();
   g.position.copy(p); scene.add(g); GREENS.push({ g, m, T, tq, U, sw, light, v: new THREE.Vector3(rand(-2, 2), 6, rand(-2, 2)), t: 0, rest: false });
+  { let live = GREENS.filter(c => !c.warm); while (live.length > DROPCAP) { const o = live.shift(), k = GREENS.indexOf(o); if (k >= 0) GREENS.splice(k, 1); dropFree(o.g); } }
 }
 function warmPickups() { // build one of each far under the level, every mesh un-culled so it is drawn (= compiled) once, off screen
   const p = new THREE.Vector3(0, -400, 0), mark = arr => { const C = arr.at(-1); C.warm = true; for (const o of [C.g, C.beam, C.floor]) if (o) o.traverse(m => { m.frustumCulled = false; }); };
@@ -1239,7 +1254,7 @@ function warmPickups() { // build one of each far under the level, every mesh un
 }
 function updateGreens(dt) { const P = player;
   for (let i = GREENS.length - 1; i >= 0; i--) { const C = GREENS[i], g = C.g; C.t += dt;
-    if (C.warm) { if (C.t > .4) { scene.remove(g); GREENS.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + .45;
+    if (C.warm) { if (C.t > .4) { dropFree(g); GREENS.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + .45;
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true;
         for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 3.5, rand(.2, 1.2), Math.cos(a) * 3.5), rand(.5, .8), rand(.3, .5), 8 + (q % 4), facE([.5, 1.6, .7]), { drag: 2.5, rise: -4 }); } } }
     else g.position.y = fl + .12 + Math.sin(C.t * 2) * .1;
@@ -1248,7 +1263,7 @@ function updateGreens(dt) { const P = player;
     if (Math.random() < .35) { const a = rand(0, 6.283), rr = rand(0, GREENP.glassR * .7 * GREENP.S), y = g.position.y + GREENP.glassY[0] * GREENP.S;
       spark(new THREE.Vector3(g.position.x + Math.cos(a) * rr, y, g.position.z + Math.sin(a) * rr), new THREE.Vector3(0, rand(.25, .5), 0), rand(.8, 1.2), rand(.08, .15), 4 + Math.floor(rand(0, 4)), facE([.45, 1.7, .7]), { drag: .2 }); }
     if (Math.random() < .15) spark(g.position.clone().add(new THREE.Vector3(rand(-.5, .5), rand(.1, 1.1), rand(-.5, .5))), new THREE.Vector3(0, .15, 0), rand(.4, .6), rand(.25, .5), Math.floor(rand(0, 4)), facE([.6, 1.8, .9]), { spin: 0, tw: 25 });
-    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - .3)) < 1.6) { scene.remove(g); GREENS.splice(i, 1); hpHeal(HP.max); // (build 142) the POWER OF GREEN = full health
+    if (C.rest && P.pos.distanceTo(_v.copy(g.position).setY(g.position.y - .3)) < 1.6) { dropFree(g); GREENS.splice(i, 1); hpHeal(HP.max); // (build 142) the POWER OF GREEN = full health
       for (let q = 0; q < 30; q++) spark(g.position.clone().setY(g.position.y + .5), new THREE.Vector3(rand(-5, 5), rand(1, 7), rand(-5, 5)), rand(.5, .9), rand(.3, .6), 8 + Math.floor(rand(0, 4)), facE([.5, 1.7, .8]), { drag: 2, rise: -6 });
       for (let q = 0; q < 12; q++) spark(g.position.clone().setY(g.position.y + .5), new THREE.Vector3(rand(-1, 1), rand(3, 7), rand(-1, 1)), rand(.6, .9), rand(.7, 1.2), 12 + Math.floor(rand(0, 4)), facE([.4, 1.5, .6]), { drag: .6 });
       if (!sfxSet('powerup', .8, 1.1, 1.2)) sfxPickup(); shake = Math.max(shake, .15); } }
