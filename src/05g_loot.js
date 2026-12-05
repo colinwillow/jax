@@ -1425,7 +1425,7 @@ function rktTick(dt) { const P = player; if (!RKT.on) { RKT.c = 0; return; } con
   if (hold && P.grounded && !rktBusy(P) && !(P.hrdT > 0)) { /* START: her hard-landing kneel, no landing FX */ RKT.c = 1e-4; RKT.ringT = 0; const holdT = 9; P.hlHold = holdT; P.hlRise = .3; P.hlDur = HLAND.inT + holdT + P.hlRise; P.hrdT = P.hlDur; P.hlK = 1; P.frollT = 0; sfxSet('mhit', .25, .55, .6); }
   if (RKT.st) rktRise(P, dt); }
 function rktLaunch(P, k) { RKT.hits = 0; RKT.blocks = 0; const full = k >= RKT.fullAt, v = RKT.vMin + (RKT.vMax - RKT.vMin) * Math.pow(k, 1.3);
-  P.grounded = false; P.vel.x *= .2; P.vel.z *= .2; P.vel.addScaledVector(RKT.dir, v - P.vel.dot(RKT.dir)); P.jumps = Math.max(P.jumps || 0, 1); P.air = .01;
+  P.grounded = false; P.vel.x *= .2; P.vel.z *= .2; P.vel.addScaledVector(RKT.dir, v - P.vel.dot(RKT.dir)); P.jumps = Math.max(P.jumps || 0, 1); P.air = .01; P.jumpSide = 'R'; P.jumpAt = performance.now(); /* (997, his: "after the rocket I can't use my jetpack or my jet feet"): the jets answer a press that began in the air AFTER player.jumpAt on the jump's stick (06 jetHeldNow / hoverPad) -- the launch never set them (a blast does, 03 groundFx), so every press was 'from before the jump'. Now the launch IS the jump: the right thumb (the one that charged), jumpAt = now */
   try { heroLand(P, .4 + .6 * k); } catch (e) {} /* the crack decal + hit-stop + camera dip of the high landing */
   try { groundFx(P.pos, 'land', .8 + .7 * k, 2.4 + 2.2 * k); } catch (e) {}
   ringFx(P.pos.clone().setY(P.pos.y + .08), { kind: 'shock', r: 1.6 + 2.2 * k, normal: new THREE.Vector3(0, 1, 0), tint: [2.2, 1.6, .8] });
