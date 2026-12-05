@@ -119,7 +119,7 @@ function smashGo(flick, aimNow) {
   if (input.swingAim) input.swingAim.set(0, 0);
   if (m && m.sm) { if (m.tc >= m.sm.a1) { smashEnd(m, false); } else { P.smQ = true; P.smQh = hReq; return true; } }
   else if (m) return true; /* a CURRENT-style strike still playing (the switch flipped mid-swing): let it finish */
-  const ix = P.smIx !== undefined && clock - (P.smEndT || -9) < SMASH.win ? (P.smIx + 1) % SMASH.atk.length : 0, A = SMASH.atk[ix];
+  const ix = P.smIx !== undefined && clock - (P.smEndT || -9) < SMASH.win ? (P.smIx + 1) % SMASH.atk.length : 0, A = cosSmAtk(ix, rec); /* (964) the HIT STYLE cosmetic (07d): the stock link, or its look-alike with only the clip swapped (same power) */
   if (!rec || !rec.full || !rec.full[A.clip]) return false;
   let h = hReq !== null ? hReq : aimNow && P.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z);
   const k = Math.max(.2, SMASH.spd), T0 = ROLLT / k, B = (A.hit - A.t0) / A.pre + (A.end - A.hit) / A.post, hold = A.hold / k, r = B / Math.max(.1, ROLLREF.move / k - hold), tS = (A.hit - A.t0) / (A.pre * r) + .02;

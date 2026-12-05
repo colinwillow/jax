@@ -103,7 +103,7 @@ function accPlace(D, src, bone, root, dt) { root.updateMatrixWorld(true);
     capeTick(D.cape, S, D.body, dt); } }
 // ---- every frame (10, after the pose is final): HER
 function accTick(dt) { const rec = RECS[charId]; if (!ACCS.me) ACCS.me = accBody(); const D = ACCS.me;
-  accEquipOn(D, COS.eq); if (!rec || !model || !model.visible || selecting) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); }
+  weaponSkinTick(dt); /* (964) the melee weapon skin */ accEquipOn(D, COS.eq); if (!rec || !model || !model.visible || selecting) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); }
 // ---- online: a puppet (11 netDraw, after its bones are set). P.cs = their loadout string from the stream
 function accPuppet(P, M, dt) { const src = RECS[P.c]; if (!src) return; if (!P.acc) P.acc = accBody(); const D = P.acc;
   if (P.accM !== M) { P.accM = M; const by = {}; M.traverse(o => { if (o.isBone) by[o.name] = by[o.name] || o; }); P.accMap = b => by[b.name] || null; if (D.cape) D.cape.ok = false; }
@@ -121,3 +121,41 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
       ACCS.tune[k] = clamp(Math.round((ACCS.tune[k] + +b.dataset.d * st) * 100) / 100, lo, hi); try { localStorage.setItem(ACCS.key, JSON.stringify(ACCS.tune)); } catch (er) {} draw(); if (typeof sfxSet === 'function') sfxSet('ui', .4, 1.1, 1.2); });
     perfRow('COSMETICS', row); } }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.cosacc = { ACCS, CAPE, me: () => ACCS.me }; }, 0);
+
+// ---------------------------------------------------------------- COSMETICS step 3 (build 964): MELEE WEAPON SKINS + HIT STYLES. Same power, only the look / motion.
+//  * WEAPON slot: NONE (her fists / the plasma blade, as before) or the SLEDGEHAMMER. The hammer is held in her melee hand (ARMS.hand, the LEFT: the melee
+//    clips are mirrored) on the standard palm frame (09 gripFrame: handle along the thumb line, the head across the knuckles), shown while a strike plays.
+//    A SWORD-style strike draws the hammer INSTEAD of the blade, but the hit sweep, reach, trail and hit fx still ride the blade's own points (ARMS.pts),
+//    so nothing about the hit changes; a SMASH strike keeps hitting with her limbs, the hammer only rides along in her hand.
+//  * HIT STYLE slot: ARCADE (the SMASH chain as built: flying kick, jump punch, flip kick) or BRAWLER (other clips for links 1 + 2: melee_02, melee_03;
+//    the finisher stays the flip). An alternate link is the STOCK link with only its clip + clip times swapped: dmg / kb / up / pose hold / rates are
+//    copied from the stock link (cosSmAtk), and its length still comes out as one roll (09b smashGo scales any clip span to ROLLREF.move). Times are
+//    fractions of the clip's own duration on this hero (rec.full), so they fit every rig; a hero missing the clip falls back to the stock link.
+//    cosHitCheck() asserts the power matches (runs at load; JAX.cos.hitCheck()).
+const HITSTY = { brawler: [{ clip: 'melee_02', f: { t0: .04, hit: .30, a0: .20, a1: .46, end: .66 } }, { clip: 'melee_03', f: { t0: .18, hit: .50, a0: .38, a1: .64, end: .82 } }, null] };
+function cosSmAtk(ix, rec) { const A = SMASH.atk[ix], it = cosStyle('hitstyle'), L = it && it.smash && HITSTY[it.smash], alt = L && L[ix]; if (!alt) return A;
+  const c = rec && rec.full && rec.full[alt.clip]; if (!c) return A; const d = c.duration, C = rec._cosSm || (rec._cosSm = {}), key = it.id + ix;
+  if (!C[key]) C[key] = Object.assign({}, A, { clip: alt.clip, t0: alt.f.t0 * d, hit: alt.f.hit * d, a0: alt.f.a0 * d, a1: alt.f.a1 * d, end: alt.f.end * d, style: it.id });
+  return C[key]; }
+function cosHitCheck() { const bad = []; for (const id in HITSTY) HITSTY[id].forEach((alt, ix) => { if (!alt) return; const A = SMASH.atk[ix], fake = { full: { [alt.clip]: { duration: 2 } } }, was = COS.eq.hitstyle;
+    const it = COS.items.find(i => i.slot === 'hitstyle' && i.smash === id); if (!it) return; COS.eq.hitstyle = it.id; const B = cosSmAtk(ix, fake); COS.eq.hitstyle = was;
+    for (const k of ['dmg', 'kb', 'up', 'hold', 'pre', 'post']) if (A[k] !== B[k]) bad.push(id + '#' + ix + '.' + k); if (!(B.t0 < B.a0 && B.a0 < B.hit && B.hit < B.a1 && B.a1 < B.end)) bad.push(id + '#' + ix + ' times'); });
+  if (bad.length) console.warn('[cos] hit style power mismatch', bad); return bad; }
+setTimeout(() => { try { cosHitCheck(); if (window.JAX && window.JAX.cos) window.JAX.cos.hitCheck = cosHitCheck; } catch (e) { console.warn('[cos]', e); } }, 0);
+function accSledge() { const g = new THREE.Group(), add = (geo, m, y, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
+  add(new THREE.CylinderGeometry(.017, .02, .66, 10), ACCM.trim, .24); /* the haft: from below the fist up the thumb line */
+  add(new THREE.CylinderGeometry(.026, .026, .05, 10), ACCM.dark, -.08); /* the pommel grip */
+  add(new THREE.BoxGeometry(.24, .1, .1), ACCM.dark, .56); /* the head: across the knuckles */
+  for (const x of [-.125, .125]) { const f = add(new THREE.BoxGeometry(.012, .085, .085), ACCM.glow, .56); f.position.x = x; } /* the glowing striking faces */
+  add(new THREE.CylinderGeometry(.03, .03, .025, 10, 1, true), ACCM.glow, .49); /* the neck ring */
+  g.userData.kind = 'sledge'; g.visible = false; return g; }
+const _wkX = new THREE.Vector3(), _wkY = new THREE.Vector3(), _wkZ = new THREE.Vector3(), _wkM = new THREE.Matrix4();
+function weaponSkinTick(dt) { const it = cosStyle('weapon'), P = player, want = it && it.acc === 'sledge';
+  if (!want) { if (ACCS.wpn) ACCS.wpn.visible = false; return; } if (!ACCS.wpn) { ACCS.wpn = accSledge(); scene.add(ACCS.wpn); }
+  const W = ACCS.wpn, sword = typeof ARMS !== 'undefined' && ARMS.root && ARMS.k > .01 && ARMS.blade, smash = !!(P.mel && P.mel.sm);
+  if (!model || !model.visible || selecting || !(sword || smash)) { W.visible = false; return; }
+  const F = typeof gripFrame === 'function' ? gripFrame(typeof ARMS !== 'undefined' ? ARMS.hand : 'Left') : null; if (!F) { W.visible = false; return; }
+  if (sword) { ARMS.blade.visible = false; } /* the hammer is drawn instead; the sweep still reads ARMS.pts */
+  _wkY.copy(F.up).normalize(); _wkX.copy(F.x).addScaledVector(_wkY, -F.x.dot(_wkY)).normalize(); _wkZ.crossVectors(_wkX, _wkY);
+  _wkM.makeBasis(_wkX, _wkY, _wkZ); W.quaternion.setFromRotationMatrix(_wkM); W.position.copy(F.palm);
+  const k = sword ? Math.min(1, ARMS.k * 1.3) : Math.min(1, (P.mel.t || 0) / .06 + .2); W.scale.setScalar(Math.max(.01, k)); W.visible = true; }

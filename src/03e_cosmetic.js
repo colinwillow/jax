@@ -15,8 +15,8 @@ const COS_GLSL = `uniform vec3 uCosT; uniform float uCosK;
 vec3 cosTint(vec3 c) { if (uCosK < .5) return c; float h = max(c.r, max(c.g, c.b)); if (h <= 0.) return c;
   float w = smoothstep(.72, .95, min(c.r, min(c.g, c.b)) / h); return mix(uCosT * h, vec3(h), w); }`;
 const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'grind'],
-  accSlots: ['head', 'back', 'feet'], /* (963) accessory slots: no uniforms, drawn by 07d */
-  names: { slide: 'SLIDE TACKLE', melee: 'MELEE TRAIL', jetpack: 'JETPACK TRAIL', jetfeet: 'JET FEET', grind: 'GRIND SPARKS', head: 'HEAD', back: 'BACK', feet: 'FEET' },
+  accSlots: ['head', 'back', 'feet', 'weapon', 'hitstyle'], /* (963) accessory slots: no uniforms, drawn by 07d */
+  names: { slide: 'SLIDE TACKLE', melee: 'MELEE TRAIL', jetpack: 'JETPACK TRAIL', jetfeet: 'JET FEET', grind: 'GRIND SPARKS', head: 'HEAD', back: 'BACK', feet: 'FEET', weapon: 'MELEE WEAPON', hitstyle: 'HIT STYLE' },
   items: [ /* THE COSMETICS TABLE. rarity: stock / common / rare / very rare / import / exotic / black market. series = the crate it drops from (later). */
     { id: 'slide_stock', name: 'PLASMA', slot: 'slide', rarity: 'stock', series: null },
     { id: 'slide_ember', name: 'EMBER', slot: 'slide', rarity: 'rare', series: 'neon', tint: [1, .36, .05] },
@@ -38,7 +38,12 @@ const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'g
     { id: 'back_none', name: 'NONE', slot: 'back', rarity: 'stock', series: null },
     { id: 'cape_neon', name: 'NEON CAPE', slot: 'back', rarity: 'import', series: 'neon', acc: 'cape' },
     { id: 'feet_none', name: 'NONE', slot: 'feet', rarity: 'stock', series: null },
-    { id: 'boots_mag', name: 'MAG BOOTS', slot: 'feet', rarity: 'very rare', series: 'neon', acc: 'boots' } ],
+    { id: 'boots_mag', name: 'MAG BOOTS', slot: 'feet', rarity: 'very rare', series: 'neon', acc: 'boots' },
+    /* (964) MELEE WEAPON SKINS + HIT STYLES (07d): the look / the motion only -- the hit's power is the stock one */
+    { id: 'weapon_none', name: 'FISTS / BLADE', slot: 'weapon', rarity: 'stock', series: null },
+    { id: 'weapon_sledge', name: 'SLEDGEHAMMER', slot: 'weapon', rarity: 'exotic', series: 'neon', acc: 'sledge' },
+    { id: 'hitstyle_none', name: 'ARCADE', slot: 'hitstyle', rarity: 'stock', series: null },
+    { id: 'hitstyle_brawler', name: 'BRAWLER', slot: 'hitstyle', rarity: 'rare', series: 'neon', smash: 'brawler' } ],
   U: {}, eq: {}, hooks: [] };
 for (const s of COS.slots) { COS.U[s] = { uCosT: { value: new THREE.Color(1, 1, 1) }, uCosK: { value: 0 } }; COS.eq[s] = s + '_stock'; }
 for (const s of COS.accSlots) COS.eq[s] = s + '_none';
