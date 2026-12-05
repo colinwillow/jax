@@ -13,13 +13,15 @@ export async function onRequest({ request, env }) {
   if (!env.BUCKET) { const h = new Headers(); for (const k of PASS) { const v = request.headers.get(k); if (v) h.set(k, v); }
     const r = await fetch(ORIGIN + p + u.search, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: h }); const out = new Response(r.body, r); out.headers.delete('content-disposition'); return out; }
   const key = decodeURIComponent(p.slice(1));
-  const obj = await env.BUCKET.get(key, { onlyIf: request.headers, range: request.headers });
+  const obj = await env.BUCKET.get(key, { onlyIf: request.headers });
   if (obj === null) return new Response('not found', { status: 404 });
   const h = new Headers(); obj.writeHttpMetadata(h); h.set('etag', obj.httpEtag); h.delete('content-disposition');
   const ext = key.split('.').pop().toLowerCase(); if (TYPES[ext]) h.set('content-type', TYPES[ext]);
   const noStore = key === 'index.html' || key === 'version.json'; h.set('cache-control', noStore ? 'no-cache' : (u.search ? 'public, max-age=31536000, immutable' : 'public, max-age=300'));
   h.set('accept-ranges', 'bytes');
   if (!('body' in obj) || !obj.body) return new Response(null, { status: 304, headers: h });
-  if (obj.range && request.headers.get('range')) { const r = obj.range, s = r.offset || 0, len = r.length != null ? r.length : obj.size - s; h.set('content-range', `bytes ${s}-${s + len - 1}/${obj.size}`); return new Response(request.method === 'HEAD' ? null : obj.body, { status: 206, headers: h }); }
-  return new Response(request.method === 'HEAD' ? null : obj.body, { status: 200, headers: h });
+  // cfdeploy stores code + models GZIPPED with Content-Encoding: gzip. encodeBody 'manual' = the bytes are already encoded: without it the
+  // runtime gzips them AGAIN and the browser gets gzip bytes (GLTFLoader: 'JSON Parse error: Unrecognized token'). No ranges (encoded bodies).
+  h.delete('accept-ranges');
+  return new Response(request.method === 'HEAD' ? null : obj.body, { status: 200, headers: h, encodeBody: 'manual' });
 }
