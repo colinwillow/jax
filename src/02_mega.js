@@ -286,7 +286,7 @@ function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
   const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
   chunks.set(cx + ',' + cz, ch);
-  if (bkChunkSkip(cx, cz) || grChunkSkip(cx, cz)) { ch.skip = 1; return ch; }   /* (955) + the grind yard (07c, ?sb=grind) */   /* (05m) the bike's track zone (?sb=bike) stays clear */
+  if (bkChunkSkip(cx, cz)) { ch.skip = 1; return ch; }   /* (05m) the bike's track zone (?sb=bike) stays clear */   /* (05m) the bike's track zone (?sb=bike) stays clear */
   CUR = ch; recording = true;
   const themeName = themePick(R), T = THEMES[themeName]; // (build 200) weighted: mostly city
   groundPatch(cx * cs, cz * cs, cs * between(R, .7, .95), cs * between(R, .7, .95), PATCH[T.floor], R);
@@ -319,7 +319,8 @@ function genChunk(cx, cz) {
   if (T.mega ? R() < .8 : R() < .35) { const [a, c] = slots[(n + 5) % 16]; skyRoute(x0 + S0 + a * SP, z0 + S0 + c * SP, R); } // (build 165) a SKY ROUTE of jet platforms
   recording = false; CUR = null;
   hiveChunk(ch); /* (build 553) a HIVE SECTOR, its own seeded roll (05d) */
-  try { gunBeaconChunk(ch); } catch (e) { (window.__gbq = window.__gbq || []).push(ch); } /* GUN BEACONS: its own seeded roll (05k); a chunk made before 05k has run is queued */
+  try { gunBeaconChunk(ch); } catch (e) { (window.__gbq = window.__gbq || []).push(ch); }
+  try { grEmit(ch); } catch (e) { if (e instanceof ReferenceError) (window.__grq = window.__grq || []).push(ch); else console.warn('grind rails', e); } /* (968) THE RAIL GENERATOR: rails grown from this chunk's blocks (07c; off unless ?sb=grind or GRIND RAILS IN CITY) */ /* GUN BEACONS: its own seeded roll (05k); a chunk made before 05k has run is queued */
   ch.appear = 0; appearing.push(ch); appearStep(ch, 0); // it builds itself in: blocks drop from the sky, props after
   cellsDirty();
 }
