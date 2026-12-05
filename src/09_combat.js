@@ -1453,16 +1453,16 @@ function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dt
      centre without releasing, she just doesn't fire") while held the lock is HERS (RF.holdC, taken from the reticle at the press): the thumb moving DOWN
      (out of the up zone) / back UP steps it to the next candidate that way on screen (rfStep; hysteresis .25 / .45); only a slide FAR down (past the
      pad's bottom, y > RF.cancelY) cancels; anywhere else on the pad keeps the hold, and the lift fires at the current lock */
-  const up = -pads.R.y, farDown = touch && pads.R.y > RF.cancelY && !SCOPE.want; /* (build 888) scoped: the thumb aims, it never cancels (09f) */
+  const up = -pads.R.y, farDown = touch && pads.R.y > RF.cancelY && !SCOPE.want; /* (build 891) scoped: the thumb aims, it never cancels (09f) */
   if ((held && touch) || (RF.hold && touch && !farDown)) { if (!RF.hold) { RF.hold = true; RF.t = 0; RF.holdC = XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null; RF.zone = 'up'; RF.free.set(0, 0); RF.n = 2; /* the reticle's preview runs on the next frame */ }
-    RF.t += dt; RF.q = Math.min(1, RF.t / (weapon() === 'rifle' ? RF.tight * .75 : RF.tight)); input.aiming = true; scopeHoldTick(); /* (build 888) the rifle held past SCOPE.hold: the SCOPE (09f) */
+    RF.t += dt; RF.q = Math.min(1, RF.t / (weapon() === 'rifle' ? RF.tight * .75 : RF.tight)); input.aiming = true; scopeHoldTick(); /* (build 891) the rifle held past SCOPE.hold: the SCOPE (09f) */
     if (SCOPE.want) { RF.holdC = null; player.shotPitch = SCOPE.pitch; player.shotT = clock; return false; } /* scoped: the scope's own 3-D aim, no lock / nudge */
     if (RF.holdC && (aimGone(RF.holdC) || !hConeOK(RF.holdC.pt()))) RF.holdC = null; if (!RF.holdC && XH.tgt && XH.tgtC && !aimGone(XH.tgtC) && hConeOK(XH.tgtC.pt())) RF.holdC = XH.tgtC; /* (build 823) never sticky sideways: out of the narrow cone = dropped, re-picked from what is in front of her */
     if (RF.holdC) { const tp = RF.holdC.pt(), e = rfEye(), h = Math.hypot(tp.x - e.x, tp.z - e.z); player.shotPitch = Math.atan2(tp.y - e.y, Math.max(h, .5)); player.shotT = clock; } /* her spine + arms tilt onto the lock's height (09 tpsPitch) */
     if (RF.nudge) { const z = up > .45 ? 'up' : up < .25 ? 'mid' : RF.zone; if (z !== RF.zone) { rfStep(z === 'mid' ? 1 : -1); RF.zone = z; } }
     return false; }
   if (RF.hold) { RF.hold = false; const lifted = !touch;                     /* the thumb came off: fire; slid FAR down while touching: cancel */
-    if (lifted) { RF.relVolley = true; RF.lockC = RF.holdC || (XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null); RF.lockFree = RF.lockC ? 0 : RF.free.y; RF.holdC = null; /* (build 821) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; if (scopeLift()) { RF.lockC = null; RF.lockFree = 0; RF.shotQ = 1; } /* (build 888) down the scope */ return true; }
+    if (lifted) { RF.relVolley = true; RF.lockC = RF.holdC || (XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null); RF.lockFree = RF.lockC ? 0 : RF.free.y; RF.holdC = null; /* (build 821) the reticle's target, captured at the lift */ RF.shotQ = RF.q; RF.pend = weapon() === 'dual' ? 2 : 1; RF.pendT = .35; RF.cd0 = P.fireCd; RF.t = 0; if (scopeLift()) { RF.lockC = null; RF.lockFree = 0; RF.shotQ = 1; } /* (build 891) down the scope */ return true; }
     RF.t = 0; RF.q = 0; RF.holdC = null; scopeCancel(); sfxSet('ui', .3, .7, .75); } return held; }
 /* (build 837, his on 834: "Guns that are supposed to be press-and-release, when you're aiming down in the air, start shooting automatically") the touch
    AIR DOWN-SHOT follows RF too: for a release gun (relOn: rifle / shotgun / rpg / homing, the pistol + dual on PISTOL = RELEASE) the held-down stick only
@@ -1490,7 +1490,7 @@ function relHoming(T) { if (!RF.relVolley) return T; RF.relVolley = false; const
   if (!C || aimGone(C)) return []; /* (build 823) no lock: straight down the aim line (each seeker acquires the nearest ahead after a beat, 05 homingSteer) */
   const ref = { get alive() { return !aimGone(C); }, drop: 0, cy: 1e-6, get pos() { return C.pt(); } }; /* its own aim point: a barrel / prop / any registered target */
   return Array.from({ length: HOMING.n }, () => ({ ref, p: C.pt(), s: 0 })); } /* every seeker on the reticle's target */
-function relShot(dir, GN, muzzle) { RF.nShot = (RF.nShot || 0) + 1; if (scopeShot(dir, muzzle) && !(RF.shotQ >= 0)) return GN; /* (build 888) the SCOPE's shot: its centre ray (09f) */
+function relShot(dir, GN, muzzle) { RF.nShot = (RF.nShot || 0) + 1; if (scopeShot(dir, muzzle) && !(RF.shotQ >= 0)) return GN; /* (build 891) the SCOPE's shot: its centre ray (09f) */
   if (!(RF.shotQ >= 0)) { if (RF.mode === 'EASY' && muzzle && !TPS.on && XH.tgt && XH.tgtC && !aimGone(XH.tgtC)) { const C = XH.tgtC, p = C.pt(), R = C.ref, v = (R && R.flyer && R.flyer.vel) || (R && R.wasp && R.wasp.vel) || (R && R.vel && R.vel.isVector3 ? R.vel : null), s = (GN.speed || 70) * BSPD.mult;
       let t = p.distanceTo(muzzle) / s; if (v) { for (let k = 0; k < 3; k++) t = _ls.copy(p).addScaledVector(v, t).distanceTo(muzzle) / s; p.addScaledVector(v, t); }
       dir.copy(p.sub(muzzle).normalize()); if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread)).normalize(); /* EASY: at the pick, the gun's own spread around it */ } return GN; } const q = RF.shotQ, perfect = q >= .999, C = RF.lockC; if (RF.pend <= 1) { RF.shotQ = -1; RF.lockC = null; }

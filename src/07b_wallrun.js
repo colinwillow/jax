@@ -235,7 +235,7 @@ const wrLipOpen = P => WR.on && P.wrLip && !P.kd && !P.grounded && WR.time - P.w
 // a JUMP at the lip (stick toward the wall or neutral) = the POP too. true = it took the input.
 function wrLip() {
   const P = player;
-  /* (build 888, his: "near the top, swipe UP runs him up and launches him off the top ... if he accidentally swipes UP one more time, he does the SLAM"): the primed
+  /* (build 891, his: "near the top, swipe UP runs him up and launches him off the top ... if he accidentally swipes UP one more time, he does the SLAM"): the primed
      state after the pop turned ANY right swipe (up included) into the slam. Now only a swipe DOWN slams; an up / side swipe there is swallowed (no slam, no strike) */
   if (P.wrPrime && input.swing && !P.grounded && !P.kd) { const down = input.swingDir.y < -.5 && Math.abs(input.swingDir.y) > Math.abs(input.swingDir.x); input.swing = false;
     if (down) { P.wrPrime = false; input.slam = true; } return true; } // the primed TRICK SLAM: DOWN only

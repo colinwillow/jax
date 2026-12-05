@@ -66,7 +66,7 @@ function update(dt) {
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
   gravLock(wish, input.move); // (build 265) a stick held through a cube edge wrap keeps its meaning (00b). FLAT: returns at once
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
-  if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); if (SCOPE.k > .01) wish.multiplyScalar(1 - .6 * scopeE()); /* (build 888) a slow walk down the scope */ // (build 188) she slows a little down the sights
+  if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); if (SCOPE.k > .01) wish.multiplyScalar(1 - .6 * scopeE()); /* (build 891) a slow walk down the scope */ // (build 188) she slows a little down the sights
   if (hlTick(P, dt)) wish.set(0, 0, 0); /* (build 438) the HARD LANDING's recovery: the stick held for HLAND.dur s (07b) */
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
@@ -160,7 +160,7 @@ function update(dt) {
     const h = Math.max(.3, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)), tf = (-SLAM.v + Math.sqrt(SLAM.v * SLAM.v + 2 * GRAV * h)) / GRAV;
     P.slam = { t: 0, T: SLAM.hang + tf, h, y0: P.pos.y }; P.aflip = null; P.vel.set(P.vel.x * .3, 0, P.vel.z * .3); P.flipT = 9; P.jumpT = 9; sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the air slam: a light effort */ } }
   if (P.slam && !P.grounded) { P.slam.t += dt; if (P.slam.t < SLAM.hang) P.vel.set(0, 0, 0); else P.vel.y = Math.min(P.vel.y, -SLAM.v); slamCarve(P, dt);
-    if (!SLB.on && !GF.local && P.vel.y < 0) { const f = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05); if (P.pos.y + P.vel.y * dt < f - .03) P.vel.y = Math.min(-.5, (f - .03 - P.pos.y) / dt); } } /* (build 888) no slam step ever passes the first surface below (24 m/s at a slow frame is > a .5 m slab): it lands ON the roof */ /* (build 675) SLAM BREAKS BLOCKS: the column under her breaks (09) */
+    if (!SLB.on && !GF.local && P.vel.y < 0) { const f = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05); if (P.pos.y + P.vel.y * dt < f - .03) P.vel.y = Math.min(-.5, (f - .03 - P.pos.y) / dt); } } /* (build 891) no slam step ever passes the first surface below (24 m/s at a slow frame is > a .5 m slab): it lands ON the roof */ /* (build 675) SLAM BREAKS BLOCKS: the column under her breaks (09) */
   P.slamAfter = Math.max(0, (P.slamAfter || 0) - dt);
   // the pickaxe: a right-stick flick swings it that way; a second flick near the end of a swing chains the other swing
   if (input.fist && !selecting && weapon() === 'none' && model && !P.kd && P.rollT <= 0 && P.slideT <= 0 && !(P.mel && !P.mel.sm)) smashGo(null, aimNow); /* (build 474) UNARMED: the trigger = the SMASH chain (06 input.fist) */
@@ -551,7 +551,7 @@ function update(dt) {
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
-  gravOut(P); rfTick(dt); scopeTick(dt); /* (build 888) the SNIPER SCOPE (09f) */ /* (build 822) the release reticle, drawn off the final camera (09 RF) */ // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
+  gravOut(P); rfTick(dt); scopeTick(dt); /* (build 891) the SNIPER SCOPE (09f) */ /* (build 822) the release reticle, drawn off the final camera (09 RF) */ // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
   timeTick(dt);
   sun.position.copy(P.pos).add(gravDirV(TIME.sunOff)); sun.target.position.copy(P.pos);
   fill.position.copy(P.pos).sub(TIME.sunOff).setY(P.pos.y + 20); fill.target.position.copy(P.pos);
@@ -1031,7 +1031,7 @@ renderer.setAnimationLoop(() => {
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (BIKE.on && !PAUSE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
-  try { scopeCam(camera); } catch (e) { if (!SCOPE.err) { SCOPE.err = 1; console.warn('scope', e); } } /* (build 888) the SNIPER SCOPE's eye + lens + tube (09f) */
+  try { scopeCam(camera); } catch (e) { if (!SCOPE.err) { SCOPE.err = 1; console.warn('scope', e); } } /* (build 891) the SNIPER SCOPE's eye + lens + tube (09f) */
   if (DBG.camHook) DBG.camHook(camera, player); else if (SHAFT.on) { try { shaftCam(camera, player, dt); } catch (e) { if (!SHAFT.err) { SHAFT.err = 1; console.warn('shaft', e); } } } /* (05k, build 767) ?sb=shaft: top-down inside + the dark */
   if (!PAUSE.on) try { clothTick(RECS[charId], dt); } catch (e) { if (!WRIB.cerr) { WRIB.cerr = 1; console.warn('cloth', e); } } /* (07, build 759) his own cloth chains */
   if (!PAUSE.on) try { ribbonTick(RECS[charId], dt); } catch (e) { if (!WRIB.err) { WRIB.err = 1; console.warn('ribbons', e); } } /* (07, build 739) her waist ribbons */

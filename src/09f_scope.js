@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------- THE SNIPER SCOPE (build 888, his: "a SNIPER SCOPE ... a quick press-up-and-release is a
+// ---------------------------------------------------------------- THE SNIPER SCOPE (build 891, his: "a SNIPER SCOPE ... a quick press-up-and-release is a
 // normal hip shot, repeatable fast; HOLD the aim ~1 s and the SCOPE comes up -- a physical scope tube swings up in front of the camera, like the old WW1 / WW2
 // Call of Duty sniper, then a magnified view. Scoped, the right thumb gives full 3-D aim; release fires. Gamepad / desktop: hold LT (right mouse) = scope,
 // R3 = an extra zoom step"). The RIFLE (the semi-auto long gun with the laser) is the sniper; the scope is its alone.
