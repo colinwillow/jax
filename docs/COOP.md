@@ -270,6 +270,21 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   GUN BEACON gets `B.sid = g<cx>,<cz>:<n>`: chunk + the n-th placement try, counted before the GB.N cap, so it matches on every phone (it gets used in step 5).
   Hives already had stable ids (`S.D.id` + hub index). Chunk BARRELS aren't sent at all. A replayed blast (`netBoomFx` -> `explode`) lights the
   barrels near it on the other phone, so they already go off on both phones through the blast chain.
+- **Step 3** (enemies around every player): built as ZONES instead of "the host loads every guest's chunks". A phone can't run chunks it doesn't
+  load, and loading the whole chunk (its cells and meshes) for a far guest would cost the host too much. Instead, every enemy has an OWNER: the first
+  player in the host order (`netRank`) within `NETCO.ownR` m (60) of it. That's the host whenever the host is near; otherwise whoever is near. Each
+  phone RUNS the bodies it owns (its own chunks and hives spawn them) and streams them (`sn`). The others MIRROR them (key `owner|n`), only within
+  ownR + 40 m of themselves. Hits on a mirror go to its owner (`hu`), and deaths come back from the owner (`die`). **Handover:** when a body's owner
+  stops sending it and the zone is mine now, my copy becomes my body where it stands, so it doesn't pop. Hives: the zone's owner spawns, takes the hits
+  (`hh` to the owner) and tells the room when a hub dies (`hd` from anyone). Crates stay the host's. Spiders now mirror as spiders (kind `s`).
+  Mirrors don't fire strays or spider shots. The owner rule checks the ownR ring first, then the mirror ring (ownR + 40), so the band both phones
+  draw has exactly one owner. The host-silent FREEZE now counts ANY packet from the host. A far host streams no enemies, and before this fix a far
+  guest froze.
+  Tested headless with two browsers on a local relay that speaks the same protocol. The guest teleported 260 m away and ran its own 13-23 enemies
+  without freezing. When the host walked over, it owned 47, the guest mirrored 30 of them, and the guest kept only the 7 out past both rings.
+  Not tested: hits across phones, and real phones.
+  Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
+  **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 
 ## DONE WHEN
 - [ ] Two phones start CO-OP from the PLAY menu, walk 150 m apart, and both have enemies to fight.

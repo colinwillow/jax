@@ -172,7 +172,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   const K = H.gen ? null : HIVE_KINDS[H.kind]; let open = 0; /* (build 571) a GENERATOR spawns nothing: it powers its base */
   if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (hiveGate(H, K.mine(H.home), K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = H.cdMax = 1; } } }
   else if (H.st === 'open') { H.st_t += dt; open = Math.min(1, H.st_t / HIVE.open);
-    if (H.st_t >= HIVE.open) { const e = netGuest() ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = H.cdMax = rand(...HIVE.cd); H.flashT = .18;
+    if (H.st_t >= HIVE.open) { const e = netZoneGuest(netHubAt(H)) ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = H.cdMax = rand(...HIVE.cd); H.flashT = .18;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2.5 });
       puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffffff, parseInt((HIVE_COLORS[H.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = H.cdMax = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }
@@ -523,8 +523,8 @@ function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'fl
   if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster[S.D.kind] || HIVE.baseCap)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); flyBeep(S.mouth, 520, .12); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
     if (S.spT >= .55) { const out = S.c.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).setY(0).normalize().multiplyScalar(4.3)); /* a walker lands beside the drum */
-      const e = netGuest() ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) });
-      S.sp = 'close'; S.spT = 0; S.cd = e || netGuest() ? rand(...HIVE.baseCd) : 1.5; S.coreFlash = .15;
+      const e = netZoneGuest(S.c) ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) });
+      S.sp = 'close'; S.spT = 0; S.cd = e || netZoneGuest(S.c) ? rand(...HIVE.baseCd) : 1.5; S.coreFlash = .15;
       for (let q = 0; q < 22; q++) spark(S.mouth, new THREE.Vector3(rand(-3, 3), rand(3, 9), rand(-3, 3)), rand(.3, .6), rand(.3, .55), 8 + Math.floor(rand(0, 4)), S.KV.rgb, { drag: 2.5 });
       for (let q = 0; q < 6; q++) puff(S.mouth, new THREE.Vector3(rand(-1.5, 1.5), rand(2, 5), rand(-1.5, 1.5)), rand(.5, .8), .4, 1.6, 0xffffff, parseInt((HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2);
       sfxSet('pop', .55, .9, 1.1); sfxSet('whoosh', .35, 1.2, 1.4); if (S.c.distanceTo(P.pos) < 25) shake = Math.max(shake, .08); } }
@@ -598,12 +598,12 @@ function walkerBlast(S, p, R) { if (S.blown) return; const q = walkerLocal(S, p)
   sfxSet('bh_rico', .4, .7, .9); }
 function walkerTick(S, dt) { if (S.blown) { hiveCacheTick(S, dt); walkerPitTick(S, dt); if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 5; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-2, 2), S.c.y + .4, S.c.z + rand(-2, 2), 1 + k); } return; }
   const P = player, near = P.pos.distanceTo(S.c) < HIVE.wake && !P.down; S.wt -= dt; if (S.pingT > 0) S.pingT -= dt;
-  if (S.wst === 'shut') { S.door = Math.max(0, S.door - dt / HWB.slide); const Kw = HIVE_KINDS[S.D.kind || 'golem'], room = netGuest() || !Kw || Kw.mine(S.home) < SPB.cap; if (S.wt <= 0 && !room) S.wt = .4; /* (build 748) full: the door stays shut until one dies */ if (S.wt <= 0 && near && room) { S.wst = 'tell'; S.wt = HWB.tell; sfxSet('whoosh', .35, .45, .55); flyBeep(S.c, 880, .12); } }
+  if (S.wst === 'shut') { S.door = Math.max(0, S.door - dt / HWB.slide); const Kw = HIVE_KINDS[S.D.kind || 'golem'], room = netZoneGuest(S.c) || !Kw || Kw.mine(S.home) < SPB.cap; if (S.wt <= 0 && !room) S.wt = .4; /* (build 748) full: the door stays shut until one dies */ if (S.wt <= 0 && near && room) { S.wst = 'tell'; S.wt = HWB.tell; sfxSet('whoosh', .35, .45, .55); flyBeep(S.c, 880, .12); } }
   else if (S.wst === 'tell') { const on = (S.wt * 8) % 1 < .5; for (const l of S.lamps) l.material = on ? HVK.wasp.neon : HVM.dead; if (on !== S.lampOn) { S.lampOn = on; if (on) flyBeep(S.c, 1150, .07); }
     if (S.wt <= 0) { S.wst = 'open'; S.wt = HWB.open; S.walked = false; const i = STATIC.indexOf(S.doorCol); if (i >= 0) STATIC.splice(i, 1); sfxSet('whoosh', .45, .7, .8); sfxSet('imp_metal', .3, .5, .6);
       for (let q = 0; q < 8; q++) puff(new THREE.Vector3(0, .3, HWB.d / 2).applyAxisAngle(_hY, S.face).add(S.c), new THREE.Vector3(rand(-2, 2), rand(0, 1), rand(1, 3)).applyAxisAngle(_hY, S.face), rand(.5, .9), .3, 1.4, 0xd8d4e0, 0x8a8494, false, .6, 2); } }
   else if (S.wst === 'open') { S.door = Math.min(1, S.door + dt / HWB.slide); for (const l of S.lamps) l.material = HVK.wasp.neon;
-    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netGuest() && K.mine(S.home) < SPB.cap && !secDomeAt(S.c.x, S.c.z)) walkerOut(S); } /* (build 748, his: 'the door opened, nothing came out'): an open door ALWAYS releases one -- no refill delay for spiders, they're the fodder */
+    if (!S.walked && S.door > .9) { S.walked = true; const K = HIVE_KINDS[S.D.kind || 'golem']; if (K && !netZoneGuest(S.c) && K.mine(S.home) < SPB.cap && !secDomeAt(S.c.x, S.c.z)) walkerOut(S); } /* (build 748, his: 'the door opened, nothing came out'): an open door ALWAYS releases one -- no refill delay for spiders, they're the fodder */
     if (S.wt <= 0) { S.wst = 'shut'; S.wt = rand(...HWB.shut) / SPB.rate; if (STATIC.indexOf(S.doorCol) < 0) STATIC.push(S.doorCol); for (const l of S.lamps) l.material = HVM.dead; sfxSet('imp_metal', .45, .45, .55); sfxSet('clang', .3, .5, .6); } }
   // the door halves slide into the walls; the core pulses, its rings turn; a hit flashes it
   const o = S.door * HWB.dw / 2; S.doors[0].position.x = -HWB.dw / 4 - o; S.doors[1].position.x = HWB.dw / 4 + o;
@@ -742,8 +742,8 @@ function fbTick(S, dt) { const P = player;
 function fbSpawnTick(S, dt) { const P = player, K = HIVE_KINDS.flyer; let open = 0; S.spT += dt;
   if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake + HFB.h && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster.flyer || 3)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
-    if (S.spT >= .55) { const m = S.fg.localToWorld(new THREE.Vector3(0, -1.9, 0)), F = netGuest() ? null : K.spawn(m.x, m.y, m.z, S.home); if (F) { F.vel.set(rand(-1, 1), -5, rand(-1, 1)); }
-      S.sp = 'close'; S.spT = 0; S.cd = F || netGuest() ? rand(...HIVE.baseCd) : 1.5;
+    if (S.spT >= .55) { const m = S.fg.localToWorld(new THREE.Vector3(0, -1.9, 0)), F = netZoneGuest(S.c) ? null : K.spawn(m.x, m.y, m.z, S.home); if (F) { F.vel.set(rand(-1, 1), -5, rand(-1, 1)); }
+      S.sp = 'close'; S.spT = 0; S.cd = F || netZoneGuest(S.c) ? rand(...HIVE.baseCd) : 1.5;
       for (let q = 0; q < 16; q++) spark(m, new THREE.Vector3(rand(-3, 3), rand(-7, -2), rand(-3, 3)), rand(.3, .6), rand(.3, .5), 8 + Math.floor(rand(0, 4)), S.KV.rgb, { drag: 2.5 });
       puff(m, new THREE.Vector3(0, -3, 0), .5, .3, 1.4, 0xffe0f4, 0xff3ab0, true, .8, 2); sfxSet('pop', .5, .9, 1.1); } }
   else if (S.sp === 'close') { open = 1 - Math.min(1, S.spT / .6); if (S.spT > .6) S.sp = 'idle'; }
@@ -937,10 +937,10 @@ function nestCue(S, dt) { if (S.style) return; const X = S.bst === 'exposed' && 
       F.tryT -= dt; let o = .98 + Math.sin(F.t * 31) * .025; if (F.tryT < 0) { const u = -F.tryT / .45; o -= Math.sin(Math.min(1, u) * Math.PI) * .45; if (u >= 1) { F.tryT = rand(1.2, 2.6); sfxSet('imp_metal', .35, .7, .9);
           for (let q = 0; q < 8; q++) spark(S.mouth, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.2, .4), rand(.25, .4), q % 4, [2.6, 1.6, .5], { drag: 3 }); } }
       for (const h of S.iris) h.rotation.x = -o * 1.25; if (Math.random() < dt * 3) spark(S.mouth, new THREE.Vector3(rand(-1, 1), rand(1, 3), rand(-1, 1)), rand(.2, .4), rand(.2, .35), 8, S.KV.rgb, { drag: 2 });
-      if (NEST.holes && !netGuest()) nestSwallow(S.mouth, NEST.hatchR, HVC.pipeTop - .6 + S.c.y, HVC.pipeTop + 1.3 + S.c.y, q => { /* the blast bursts out of the hatch, the core goes */
+      if (NEST.holes && !netZoneGuest(S.c)) nestSwallow(S.mouth, NEST.hatchR, HVC.pipeTop - .6 + S.c.y, HVC.pipeTop + 1.3 + S.c.y, q => { /* the blast bursts out of the hatch, the core goes */
         explode(q, 4, 1.6, 1.2, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 4, T: .45 }); for (let k = 0; k < 24; k++) spark(q, new THREE.Vector3(rand(-3, 3), rand(5, 13), rand(-3, 3)), rand(.4, .8), rand(.3, .6), 8 + (k % 4), [2.6, 1.6, .5], { drag: 1.5 });
         if (S.B.alive && S.bst === 'exposed') beaconHurt(S, (S.coreHp || HIVE.coreHp) + 1, q); }); } }
-  if (NEST.holes && !netGuest()) for (const H of S.hubs) if (H.alive && H.gen && !H.D.buried) { const top = _hNs.copy(H.b0).addScaledVector(H.up, (HUB_TOP + .1) * H.k);
+  if (NEST.holes && !netZoneGuest(S.c)) for (const H of S.hubs) if (H.alive && H.gen && !H.D.buried) { const top = _hNs.copy(H.b0).addScaledVector(H.up, (HUB_TOP + .1) * H.k);
     if (Math.random() < dt * 2.5) spark(top, H.up.clone().multiplyScalar(rand(1, 2.5)).add(new THREE.Vector3(rand(-.5, .5), 0, rand(-.5, .5))), rand(.15, .3), rand(.3, .5), 8, H.KV.rgb, { drag: 1.5 }); /* its heart breathes out of the vent */
     nestSwallow(top, NEST.holeR * H.k, top.y - .5 * H.k, top.y + 1.1 * H.k, q => { explode(q, 4.2, 1.6, 1.3, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 4.5, T: .5 }); /* OVERLOAD */
       for (let k = 0; k < 20; k++) spark(q, H.up.clone().multiplyScalar(rand(4, 11)).add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))), rand(.4, .8), rand(.3, .6), 8 + (k % 4), H.KV.rgb, { drag: 1.5 }); if (H.alive) hiveHurt(H, 999, q); }); }

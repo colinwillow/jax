@@ -230,7 +230,7 @@ function netEvent2(P, m) {
   if (m.e === 'mt') { if (String(m.id) === netHostId()) netMatchIn(m.ms); return; }
   if (m.e === 'mode') { if (netIsHost() || String(m.id) === netHostId()) netMode(m.mo, false); return; }
   if (typeof netEvent3 === 'function') netEvent3(P, m); }
-function netStatus2() { if (NET.match) return netMatchStatus(); return ' · ' + (NET.vs ? 'VERSUS  KOs ' + NET.kills + ' : ' + NET.deaths + ' downs' : NET.coop ? 'CO-OP' + (NET.freeze ? '  WAITING FOR HOST...' : NET.guest ? '  ' + NET.mir.size + ' enemies from the host' : '') : 'FREE'); }
+function netStatus2() { if (NET.match) return netMatchStatus(); return ' · ' + (NET.vs ? 'VERSUS  KOs ' + NET.kills + ' : ' + NET.deaths + ' downs' : NET.coop ? 'CO-OP' + (NET.freeze ? '  WAITING FOR HOST...' : NET.mir.size ? '  ' + NET.mir.size + ' enemies mirrored' : '') : 'FREE'); }
 function netUi2() { if (!NET.bVs) { const row = document.querySelector('#perf .prow'); if (!row) return; const b = NET.bVs = document.createElement('button'); row.insertBefore(b, NET.chip);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); netMode(NETMODES[(NETMODES.indexOf(NET.mode) + 1) % NETMODES.length], true); }); }
   NET.bVs.style.display = ''; NET.bVs.textContent = 'ONLINE MODE: ' + NETMODE_NAME[NET.mode] + ' (tap = next)'; }
@@ -244,77 +244,133 @@ function netUi2() { if (!NET.bVs) { const row = document.querySelector('#perf .p
 // Enemy attacks on the guest are judged on the guest's phone (it owns its body): the guest's copies swing / shoot at it from where the host's bodies are.
 // Blasts carve the blocks on both phones (each blast is replayed for real, hurting nothing twice). If the host drops: everything freezes, the chip says WAITING FOR HOST.
 // Not yet mirrored: the centipede (host-only for now; the guest's is switched off while it is a guest), and the guest's loot is its own roll.
-const NETCO = { hz: 10, delay: .13, keep: 6, lostT: 2500 };
-NET.mir = new Map(); NET.hostLive = new Map(); NET.snaps = []; NET.nid = 0;
+// (CO-OP step 3, docs/COOP.md 1.2: "enemies around EVERY player") ZONES. The host only has the chunks round ITSELF loaded, so a guest who walked off saw an
+// empty city. Now every enemy has an OWNER: the player who comes first in the host order (netRank: the creator, then the earliest join) among the players
+// within NETCO.ownR m of it -- the host whenever it is near, else whoever is (and the phone that has it, when nobody is). Each phone RUNS the bodies it owns
+// (its own chunks, its own hives spawn them) and streams them (`sn`, its own net ids); every other phone MIRRORS them (key `owner|n`). A hit on a mirror goes
+// to its owner as an intent; deaths come back from the owner. HANDOVER: when the owner walks off and the zone is mine, its mirror (no longer in its stream)
+// becomes MY body where it stands -- no pop. Hives: the zone's owner spawns, takes the hits and tells the room when a hub dies. Crates stay the host's.
+// Perf ONLINE: CO-OP ZONES: SHARED (each player runs the enemies round them) / HOST ONLY (the old way: only the host runs them; then the LEASH holds the
+// guests within NETCO.leash m of the host, with a REGROUP pill), CO-OP ZONE RADIUS m, CO-OP LEASH m.
+const NETCO = { hz: 10, delay: .13, keep: 6, lostT: 2500, zones: true, ownR: 60, leash: 80 };
+try { const o = JSON.parse(localStorage.getItem('jax.netco') || 'null'); if (o) { if (o.zones != null) NETCO.zones = !!o.zones; if (o.ownR >= 20 && o.ownR <= 150) NETCO.ownR = +o.ownR; if (o.leash >= 30 && o.leash <= 200) NETCO.leash = +o.leash; } } catch (e) {}
+NET.mir = new Map(); NET.hostLive = new Map(); NET.snapsBy = new Map(); NET.nid = 0;
 function netGuest() { return !!NET.guest; }
-const netKindOf = G => G.robot ? 'r' : G.kasa ? 'k' : G.wasp ? 'w' : G.flyer ? 'f' : G.centi ? '' : 'm';
+const netKindOf = G => G.robot ? 'r' : G.kasa ? 'k' : G.wasp ? 'w' : G.flyer ? 'f' : G.centi ? '' : G.spider ? 's' : 'm';
 const netBody = G => G.robot ? G.robot.root : G.kasa ? G.kasa.root : G.wasp ? G.wasp.root : G.flyer ? G.flyer.root : G.m;
 const r3 = v => Math.round(v * 1e3) / 1e3;
-// the GUEST's hit on a host body (04 hurtGolem): to the host as an intent; nothing is applied here unless it is the host's word coming back (NET.authOK)
-function netCoopHurt(G, dmg, push, at) { if (!NET.on) return false; if (!NET.guest) { if (push) G.lastPush = push.clone(); return false; }
-  if (NET.authOK) return false; if (!NET.replay && G.nnid != null) NET.huOut = (NET.huOut || 0) + 1; if (!NET.replay && G.nnid != null) netEv('hu', { to: netHostId(), n: G.nnid, d: dmg, p: push ? [r3(push.x), r3(push.y), r3(push.z)] : null, a: at ? [r3(at.x), r3(at.y), r3(at.z)] : null });
+// the host order (as netHostId): -1 = a before b
+function netRankCmp(a, b) { if (a.cr !== b.cr) return a.cr > b.cr ? -1 : 1; if (a.jt !== b.jt) return a.jt < b.jt ? -1 : 1; return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }
+// who is where (refreshed once a frame): me + every human peer with a known join time and a pose
+function netWho() { const now = performance.now(); if (NET.whoT === now && NET.who) return NET.who; NET.whoT = now; const L = [{ id: String(NET.myId), cr: NET.creator, jt: NET.jt, x: player.pos.x, z: player.pos.z }];
+  for (const id of netHumanIds()) { const P = NET.peers[id], b = P.buf[P.buf.length - 1]; if (P.jt == null || !b) continue; L.push({ id, cr: P.cr || 0, jt: P.jt, x: b.P[0], z: b.P[2] }); }
+  L.sort(netRankCmp); return NET.who = L; }
+// the OWNER of a spot: the first in the host order within NETCO.ownR m (HOST ONLY: always the host); nobody near = me (it is in my chunks)
+function netOwner(x, z) { if (!NET.on || !NET.coop || NET.myId == null) return String(NET.myId); if (!NETCO.zones) return netHostId();
+  for (const R of [NETCO.ownR, NETCO.ownR + 40]) { const R2 = R * R; for (const w of netWho()) { const dx = w.x - x, dz = w.z - z; if (dx * dx + dz * dz < R2) return w.id; } } return String(NET.myId); } /* the ownR ring first, then the mirror ring (so the band both phones draw has ONE owner) */
+function netMineAt(x, z) { return netOwner(x, z) === String(NET.myId); }
+// near enough to matter here: a mirror is only drawn within NETCO.ownR + 40 m of me (my own chunks' reach); a body is only streamed if a peer is that near
+function netNearMe(x, z) { const R = NETCO.ownR + 40, dx = player.pos.x - x, dz = player.pos.z - z; return dx * dx + dz * dz < R * R; }
+function netNearPeer(x, z) { const R = NETCO.ownR + 40, R2 = R * R, me = String(NET.myId); for (const w of netWho()) { if (w.id === me) continue; const dx = w.x - x, dz = w.z - z; if (dx * dx + dz * dz < R2) return true; } return false; }
+// a hive / hub / thruster runs here (spawns, takes hits) only when its zone is mine -- what the hive code asks instead of "am I a guest" (05d)
+function netZoneGuest(p) { if (!NET.on || !NET.coop || NET.myId == null) return false; if (!p) return !!NET.guest; return !netMineAt(p.x, p.z); }
+function netHubAt(H) { return H.c || H.b0 || (H.S && H.S.c) || null; }
+// a body that is somebody else's copy (its owner runs it): no strays, no shots of its own
+function netMirrored(G) { return !!(G && G.nsrc != null); }
+// a hit on a body (04 hurtGolem): mine = applied here; a mirror = an intent to its owner (nothing applied here unless it is the owner's word coming back, NET.authOK)
+function netCoopHurt(G, dmg, push, at) { if (!NET.on) return false; if (G.nsrc == null) { if (push) G.lastPush = push.clone(); return false; }
+  if (NET.authOK) return false; if (!NET.replay && G.nnid != null) { NET.huOut = (NET.huOut || 0) + 1; netEv('hu', { to: G.nsrc, n: G.nnid, d: dmg, p: push ? [r3(push.x), r3(push.y), r3(push.z)] : null, a: at ? [r3(at.x), r3(at.y), r3(at.z)] : null }); }
   G.flash = .15; return true; }
 function netCoopProp(R, how, dmg, push) { if (!NET.on) return false; if (!NET.guest) { if (how === 's') netPropTold(R); return false; } if (NET.authOK) return false; const i = R.nsid; if (i == null) return false; /* (CO-OP step 2) its stable id; a local-only crate (no id) breaks here */
   if (!NET.replay) netEv('pr', { to: netHostId(), i, h: how, d: dmg, p: push ? [r3(push.x), 0, r3(push.z)] : null }); return true; }
-function netCoopHive(H, dmg, p) { if (!NET.on || !NET.guest || NET.authOK) return false; if (!NET.replay) netEv('hh', { to: netHostId(), s: H.S.D.id, i: H.i, d: dmg, a: [r3(p.x), r3(p.y), r3(p.z)] }); return true; }
-function netCoopHubDie(H) { if (NET.on && NET.coop && !NET.guest && NET.myId != null) netEv('hd', { s: H.S.D.id, i: H.i }); }
+// a hit on a hive part: its zone's owner applies it (here, or as an intent sent to them)
+function netCoopHive(H, dmg, p) { if (!NET.on || NET.authOK || NET.myId == null) return false; const at = netHubAt(H), own = at ? netOwner(at.x, at.z) : netHostId(); if (own === String(NET.myId)) return false;
+  if (!NET.replay) netEv('hh', { to: own, s: H.S.D.id, i: H.i, d: dmg, a: [r3(p.x), r3(p.y), r3(p.z)] }); return true; }
+function netCoopHubDie(H) { if (NET.on && NET.coop && NET.myId != null && !NET.replay) netEv('hd', { s: H.S.D.id, i: H.i }); }
 function netHub(sid, i) { for (const S of HIVE.live) if (S.D.id === sid) return (i === -1 ? S.B : i < -1 ? S.thr && S.thr[-2 - i] : S.hubs[i]) || null; return null; } /* (build 557) i = -1: the beacon's core (05d) */
 function netAuth(f) { NET.authOK = 1; NET.replay = 1; try { f(); } finally { NET.authOK = 0; NET.replay = 0; } }
 function netCoopSync(to) { if (!NET.coop || NET.myId == null) return; const pr = [], hd = [];
   for (const R of PROPS) if (!R.alive && R.nsid != null) pr.push(R.nsid); for (const S of HIVE.live) { for (const H of S.hubs) if (!H.alive && H.i != null) hd.push([S.D.id, H.i]); if (S.B && !S.B.alive) hd.push([S.D.id, -1]); for (const T of S.thr || []) if (!T.alive) hd.push([S.D.id, T.i]); } /* (build 562) + the beacon's core (05d) */
   netEv('sy', { to, pr, hd, mo: NET.mode }); }
-function netEvent3(P, m) { const e = m.e, host = !NET.guest;
-  if (e === 'sn') { if (!NET.guest) return; NET.snaps.push({ t: performance.now(), L: m.L }); if (NET.snaps.length > NETCO.keep) NET.snaps.shift(); NET.hostT = performance.now(); return; }
-  if (e === 'hu' && host) { NET.huIn = (NET.huIn || 0) + 1; const G = NET.hostLive.get(m.n); if (G && G.alive) hurtGolem(G, m.d, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(), m.a ? new THREE.Vector3(...m.a) : G.pos.clone()); return; }
-  if (e === 'pr' && host) { const R = netPropBy(m.i); if (R && R.alive) { const pv = m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(); if (m.h === 's') smashProp(R, pv); else hurtProp(R, m.d, pv); } return; }
-  if (e === 'hh' && host) { const H = netHub(m.s, m.i); if (H && H.alive) hiveHurt(H, m.d, new THREE.Vector3(...m.a)); return; }
-  if (e === 'die' && NET.guest) { const G = NET.mir.get(m.n); if (G) { netMirKill(G, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); NET.mir.delete(m.n); } return; }
+function netEvent3(P, m) { const e = m.e, src = String(m.id);
+  if (e === 'sn') { let S = NET.snapsBy.get(src); if (!S) NET.snapsBy.set(src, S = []); S.push({ t: performance.now(), L: m.L }); if (S.length > NETCO.keep) S.shift(); if (src === netHostId()) NET.hostT = performance.now(); return; }
+  if (e === 'hu') { NET.huIn = (NET.huIn || 0) + 1; const G = NET.hostLive.get(m.n); if (G && G.alive && G.nsrc == null) hurtGolem(G, m.d, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(), m.a ? new THREE.Vector3(...m.a) : G.pos.clone()); return; }
+  if (e === 'pr' && !NET.guest) { const R = netPropBy(m.i); if (R && R.alive) { const pv = m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(); if (m.h === 's') smashProp(R, pv); else hurtProp(R, m.d, pv); } return; }
+  if (e === 'hh') { const H = netHub(m.s, m.i); if (H && H.alive) hiveHurt(H, m.d, new THREE.Vector3(...m.a)); return; }
+  if (e === 'die') { const k = src + '|' + m.n, G = NET.mir.get(k); if (G) { netMirKill(G, m.p ? new THREE.Vector3(...m.p) : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))); NET.mir.delete(k); } return; }
   if (e === 'pk' && NET.guest) { const R = netPropBy(m.i); if (R && R.alive) netAuth(() => smashProp(R, m.p ? new THREE.Vector3(...m.p) : null)); return; }
-  if (e === 'hd' && NET.guest) { const H = netHub(m.s, m.i); if (H && H.alive) netAuth(() => hubDie(H)); return; }
+  if (e === 'hd') { const H = netHub(m.s, m.i); if (H && H.alive) netAuth(() => hubDie(H)); return; }
   if (e === 'sy' && NET.guest) { for (const i of m.pr || []) { const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) { const H = netHub(sid, i); if (H && H.alive) netAuth(() => hubDie(H)); } return; } }
 // a host smash of a crate (host-side, its own or a guest's intent) tells the guests
 function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; if (R.nsid != null) netEv('pk', { i: R.nsid }); }
 // (CO-OP step 2) a prop by its stable net id ('p<n>', fixed at boot in 01): never a PROPS index, which differs between phones once one has spliced it
 function netPropBy(id) { if (typeof id !== 'string') return null; for (const R of PROPS) if (R.nsid === id) return R; return null; }
-// the guest plays the host's death on its copy (its own die path: the burst, the bits, the power)
+// a mirror plays its owner's death (its own die path: the burst, the bits, the power)
 function netMirKill(G, push) { netAuth(() => { const X = G.robot || G.kasa || G.wasp || G.flyer;
   if (G.robot) robotDie(G.robot, push); else if (G.kasa) kasaDie(G.kasa, push); else if (G.wasp) waspDie(G.wasp, push); else if (G.flyer) flyerDie(G.flyer, push); else hurtGolem(G, 999, push, G.pos.clone()); if (X) X.alive = false; }); }
-// a guest's own body (not the host's): gone, quietly
+// a body gone, quietly (somebody else runs this zone)
 function netCull(G) { G.alive = false; const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
   const X = G.robot || G.kasa || G.wasp || G.flyer; if (X) { X.alive = false; X.deadT = 0; if (X.root) X.root.visible = false; } else if (G.m) scene.remove(G.m); }
-function netMirSpawn(e) { const [n, k, x, y, z] = e; let G = null;
+function netMirSpawn(src, e) { const [n, k, x, y, z] = e; let G = null;
   if (k === 'r') { const R = spawnRobot(x, z); G = R && R.G; } else if (k === 'k') { const K = spawnKasa(x, z); G = K && K.G; } else if (k === 'w') { const W = spawnWasp(x, z, [x, z]); G = W && W.G; }
-  else if (k === 'f') { const F = spawnFlyer(x, z, [x, z]); G = F && F.G; } else if (k === 'm') G = addGolem(x, z, 0);
-  if (G) { G.nnid = n; NET.mir.set(n, G); } return G; }
-// HOST: the snapshot (10 Hz) + the deaths since the last one
-function netCoopHost(now) { if (now - (NET.snapT || 0) < 1000 / NETCO.hz) return; NET.snapT = now; const L = [];
-  for (const G of golems) { const k = netKindOf(G); if (!k || !G.alive) continue; if (G.nid == null) G.nid = ++NET.nid; NET.hostLive.set(G.nid, G);
-    const o = netBody(G); if (!o) continue; L.push([G.nid, k, r3(o.position.x), r3(o.position.y), r3(o.position.z), r3(o.quaternion.x), r3(o.quaternion.y), r3(o.quaternion.z), r3(o.quaternion.w), Math.round((G.robot ? 1 : G.hp || 0) * 10) / 10]); }
+  else if (k === 'f') { const F = spawnFlyer(x, z, [x, z]); G = F && F.G; } else if (k === 'm' || k === 's') { G = addGolem(x, z, 0); if (G && k === 's' && typeof spiderSkin === 'function') spiderSkin(G); }
+  if (G) { G.nnid = n; G.nsrc = src; NET.mir.set(src + '|' + n, G); } return G; }
+// MINE: the snapshot of the bodies I own (10 Hz) + the deaths since the last one. A body whose zone is somebody else's is culled quietly (no death:
+// they adopt their copy of it)
+function netCoopHost(now) { if (now - (NET.snapT || 0) < 1000 / NETCO.hz) return; NET.snapT = now; const L = [], me = String(NET.myId);
+  for (const G of golems.slice()) { const k = netKindOf(G); if (!k || !G.alive || G.nsrc != null) continue; const o = netBody(G); if (!o) continue;
+    if (!NET.freeze && netOwner(o.position.x, o.position.z) !== me) { if (G.nid != null) NET.hostLive.delete(G.nid); netCull(G); continue; }
+    if (G.nid == null) G.nid = ++NET.nid; NET.hostLive.set(G.nid, G); if (!netNearPeer(o.position.x, o.position.z)) continue;
+    L.push([G.nid, k, r3(o.position.x), r3(o.position.y), r3(o.position.z), r3(o.quaternion.x), r3(o.quaternion.y), r3(o.quaternion.z), r3(o.quaternion.w), Math.round((G.robot ? 1 : G.hp || 0) * 10) / 10]); }
   for (const [n, G] of NET.hostLive) if (!G.alive || !golems.includes(G)) { NET.hostLive.delete(n); const p = G.lastPush; netEv('die', { n, p: p ? [r3(p.x), r3(p.y), r3(p.z)] : null }); }
-  if (Object.keys(NET.peers).length) netEv('sn', { L }); }
+  if (Object.keys(NET.peers).length && (L.length || NET.snapN)) netEv('sn', { L }); NET.snapN = L.length; }
 let _netCenSaved = null;
 function netStep2(dt, now) { const me = String(NET.myId), hid = netHostId(), coop = NET.on && NET.coop && NET.myId != null;
   let guest = coop && (hid !== me || NET.wasGuest);
   if (!coop) { NET.wasGuest = 0; guest = false; }
-  NET.freeze = guest && (hid === me || now - (NET.hostT || now) > NETCO.lostT) ? 1 : 0;     /* the host is gone (or silent): hold everything, wait */
+  { const H = NET.peers[hid], bf = H && H.buf; const ht = H ? Math.max(H.lastT || 0, bf && bf.length ? bf[bf.length - 1].t : 0, NET.hostT || 0) : NET.hostT || now;     /* (step 3) ANY word from the host counts (a far host streams no enemies) */
+    NET.freeze = guest && (hid === me || now - ht > NETCO.lostT) ? 1 : 0; }     /* the host is gone (or silent): hold everything, wait */
   if (guest && hid !== me) NET.wasGuest = 1;
   if (guest !== !!NET.guest) netGuestSet(guest);
-  if (coop && !guest) netCoopHost(now);
+  if (coop && !NET.freeze) netCoopHost(now);
+  if (coop && guest && !NETCO.zones) netLeash();
+  else netLeashPill(false);
   if (NET.match && NET.on && NET.myId != null && netIsHost()) { netMatchHost(now); netSendBots(now); } else netMatchBotsOff(); }
-function netGuestSet(on) { NET.guest = on ? 1 : 0; NET.snaps.length = 0; NET.hostT = performance.now(); NET.hostLive.clear();
+function netGuestSet(on) { NET.guest = on ? 1 : 0; NET.snapsBy.clear(); NET.hostT = performance.now();
   if (on) { try { _netCenSaved = CEN.on; const sv = localStorage.getItem('jax.centi'); cenSetOn(false); if (sv != null) localStorage.setItem('jax.centi', sv); } catch (e) {} }
-  else { for (const G of NET.mir.values()) G.nnid = undefined; NET.mir.clear(); NET.freeze = 0; try { if (_netCenSaved != null) { const sv = localStorage.getItem('jax.centi'); cenSetOn(_netCenSaved); if (sv != null) localStorage.setItem('jax.centi', sv); } } catch (e) {} _netCenSaved = null; } }
-// GUEST, every frame after its own enemy step (10_update): cull its own bodies, spawn copies of the host's, put each where the host's was NETCO.delay s ago
-function netCoopAfter(dt) { if (!NET.guest) return;
-  for (let i = golems.length - 1; i >= 0; i--) { const G = golems[i]; if (G.nnid == null && !G.centi) netCull(G); }
-  const S = NET.snaps; if (!S.length) return; const now = performance.now(), rt = now - NETCO.delay * 1000, last = S[S.length - 1];
-  let a = S[0], b = last, u = 1; for (let i = 0; i < S.length - 1; i++) if (S[i].t <= rt && S[i + 1].t >= rt) { a = S[i]; b = S[i + 1]; u = (rt - a.t) / Math.max(1, b.t - a.t); break; } if (rt < S[0].t) { a = b = S[0]; u = 0; }
-  const B = new Map(); for (const e of b.L) B.set(e[0], e); const inLast = new Set(last.L.map(e => e[0]));
-  if (!NET.freeze) for (const e of last.L) if (!NET.mir.has(e[0])) { const T = NET.spawnT || (NET.spawnT = {}); if (now - (T[e[0]] || 0) > 1000) { T[e[0]] = now; netMirSpawn(e); } }
-  for (const e of a.L) { const G = NET.mir.get(e[0]); if (!G || !G.alive) continue; const f = B.get(e[0]) || e, o = netBody(G); if (!o) continue;
-    o.position.set(e[2] + (f[2] - e[2]) * u, e[3] + (f[3] - e[3]) * u, e[4] + (f[4] - e[4]) * u); _nq1.set(e[5], e[6], e[7], e[8]); _nq2.set(f[5], f[6], f[7], f[8]); o.quaternion.slerpQuaternions(_nq1, _nq2, u);
-    if (G.pos !== o.position) G.pos.copy(o.position); if (G.vel) G.vel.set(0, 0, 0); if (!G.robot) G.hp = Math.max(.1, e[9]); }
-  for (const [n, G] of NET.mir) if (!inLast.has(n) && now - last.t < 1000) { if (G.alive) netCull(G); NET.mir.delete(n); } }
+  else { NET.freeze = 0; try { if (_netCenSaved != null) { const sv = localStorage.getItem('jax.centi'); cenSetOn(_netCenSaved); if (sv != null) localStorage.setItem('jax.centi', sv); } } catch (e) {} _netCenSaved = null; } }
+// EVERY PHONE, every frame after its own enemy step (10_update): cull its own bodies in zones it does not own, mirror every owner's stream (each body put
+// where its owner had it NETCO.delay s ago), and adopt a mirror whose owner stopped sending it while its zone is now mine
+function netCoopAfter(dt) { if (!NET.on || !NET.coop || NET.myId == null) { if (NET.mir.size) { for (const G of NET.mir.values()) { G.nnid = undefined; G.nsrc = undefined; } NET.mir.clear(); } return; }
+  const me = String(NET.myId), now = performance.now(), rt = now - NETCO.delay * 1000;
+  if (!NET.freeze) for (let i = golems.length - 1; i >= 0; i--) { const G = golems[i]; if (G.nsrc != null || G.centi) continue; const o = netBody(G); if (o && !netMineAt(o.position.x, o.position.z)) { if (G.nid != null) NET.hostLive.delete(G.nid); netCull(G); } }
+  const seen = new Set();
+  for (const [src, S] of NET.snapsBy) { if (!NET.peers[src]) { NET.snapsBy.delete(src); continue; } if (!S.length) continue; const last = S[S.length - 1];
+    let a = S[0], b = last, u = 1; for (let i = 0; i < S.length - 1; i++) if (S[i].t <= rt && S[i + 1].t >= rt) { a = S[i]; b = S[i + 1]; u = (rt - a.t) / Math.max(1, b.t - a.t); break; } if (rt < S[0].t) { a = b = S[0]; u = 0; }
+    const B = new Map(); for (const e of b.L) B.set(e[0], e);
+    for (const e of last.L) { const k = src + '|' + e[0]; seen.add(k); if (!NET.freeze && !NET.mir.has(k) && netNearMe(e[2], e[4]) && !netMineAt(e[2], e[4])) { const T = NET.spawnT || (NET.spawnT = {}); if (now - (T[k] || 0) > 1000) { T[k] = now; netMirSpawn(src, e); } } }
+    for (const e of a.L) { const G = NET.mir.get(src + '|' + e[0]); if (!G || !G.alive) continue; const f = B.get(e[0]) || e, o = netBody(G); if (!o) continue;
+      o.position.set(e[2] + (f[2] - e[2]) * u, e[3] + (f[3] - e[3]) * u, e[4] + (f[4] - e[4]) * u); _nq1.set(e[5], e[6], e[7], e[8]); _nq2.set(f[5], f[6], f[7], f[8]); o.quaternion.slerpQuaternions(_nq1, _nq2, u);
+      if (G.pos !== o.position) G.pos.copy(o.position); if (G.vel) G.vel.set(0, 0, 0); if (!G.robot) G.hp = Math.max(.1, e[9]); } }
+  for (const [k, G] of NET.mir) { if (seen.has(k) || !G.alive) { if (!G.alive) NET.mir.delete(k); continue; } const src = k.split('|')[0], S = NET.snapsBy.get(src), last = S && S[S.length - 1];
+    if (last && now - last.t > 1000) continue;     /* its owner is quiet: hold it (the freeze / a hiccup), decide when it speaks again */
+    NET.mir.delete(k); const o = netBody(G);
+    if (o && netMineAt(o.position.x, o.position.z) && !NET.freeze) { G.nnid = undefined; G.nsrc = undefined; if (G.vel) G.vel.set(0, 0, 0); }     /* HANDOVER: the zone is mine now -- it is my body, where it stands */
+    else if (G.alive) netCull(G); } }
+// HOST ONLY zones (the fallback): the LEASH -- a guest past NETCO.leash m from the host is held at that ring, with a REGROUP pill
+function netLeash() { const H = NET.peers[netHostId()], b = H && H.buf[H.buf.length - 1]; if (!b) { netLeashPill(false); return; } const P = player, dx = P.pos.x - b.P[0], dz = P.pos.z - b.P[2], d = Math.hypot(dx, dz);
+  netLeashPill(d > NETCO.leash - 10); if (d > NETCO.leash) { const k = NETCO.leash / d; P.pos.x = b.P[0] + dx * k; P.pos.z = b.P[2] + dz * k; const vr = (P.vel.x * dx + P.vel.z * dz) / d; if (vr > 0) { P.vel.x -= vr * dx / d; P.vel.z -= vr * dz / d; } } }
+function netLeashPill(show) { let el = NET.leashEl; if (!el) { if (!show) return; el = NET.leashEl = document.createElement('div'); el.textContent = 'REGROUP -- TOO FAR FROM THE HOST';
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translateX(-50%);z-index:20;pointer-events:none;padding:4px 12px;border-radius:999px;background:rgba(8,24,40,.7);border:1px solid #5affe0;color:#d6fff6;font:900 10px system-ui,sans-serif;letter-spacing:.08em;display:none'; document.body.appendChild(el); }
+  el.style.display = show && !selecting ? 'block' : 'none'; }
+// the perf panel (ONLINE): the zones switch + its two numbers
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.netco', JSON.stringify({ zones: NETCO.zones, ownR: NETCO.ownR, leash: NETCO.leash })); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'CO-OP ZONES: ' + (NETCO.zones ? 'SHARED (each player runs the enemies round them)' : 'HOST ONLY + LEASH (the host runs them all)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NETCO.zones = !NETCO.zones; lb(); save(); }); perfRow('ONLINE', b);
+  for (const [lab, k, lo, hi, st] of [['CO-OP ZONE RADIUS m', 'ownR', 20, 150, 5], ['CO-OP LEASH m', 'leash', 30, 200, 5]]) { const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+    const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px'; inp.type = 'range'; inp.min = lo; inp.max = hi; inp.step = st; inp.value = NETCO[k]; inp.style.flex = '1';
+    const l = () => t.textContent = lab.replace(' m', '') + ' ' + NETCO[k] + ' m'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+    inp.addEventListener('input', () => { NETCO[k] = +inp.value; l(); save(); }); r.append(t, inp); perfRow('ONLINE', r); } }, 0);
 
 // ---------------------------------------------------------------- MATCHES (MULTIPLAYER.md step 2: humans only, bots next). A match is a room MODE: FFA4 / 1v1 / 2v2 / 3v3.
 // The HOST owns the MATCH STATE -- the slots (who, which team, KOs, downs), the team scores, the round clock, the round number -- and sends it to the

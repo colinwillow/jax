@@ -241,7 +241,7 @@ function spiderHit(G, push) { const S = G.spider; if (!S || S.ball || !(S.wall >
   S.ball = { ph: 'fall', t: 0, roll: rand(...SPIDER.ball.roll) }; S.hop = null; S.crouch = 0; if (S.jet > 0) { S.jet = 0; spiderJetFx(G, 0, true); }
   S.air = true; S.vel.copy(S.U).multiplyScalar(2.2).addScaledVector(push, 1.5); S.Ut.set(0, 1, 0); S.P.addScaledVector(S.U, .05); }
 // unfolded, it FIRES: one plasma bolt (the robots' homing bolt) from its body at her
-function spiderFire(G) { if (NET.guest) return; const to = player.pos.clone(); to.y += 1; robotBolt(G.c.clone().addScaledVector(G.spider.U, .15), to); sfxPick('fj_pfft', .3, 1.3, 1.5, .1); }
+function spiderFire(G) { if (netMirrored(G)) return; /* (CO-OP step 3) a copy of somebody else's spider never shoots: its owner's does */ const to = player.pos.clone(); to.y += 1; robotBolt(G.c.clone().addScaledVector(G.spider.U, .15), to); sfxPick('fj_pfft', .3, 1.3, 1.5, .1); }
 function spiderJetFx(G, dt, off, ignite) { const S = G.spider, sc = SPIDER.scale;
   if (!S.plume) { S.plume = new THREE.Mesh(SPJET.geo, SPJET.mat); S.plume.position.set(0, SPIDER.lift0 * sc * .95, -.02 * sc); S.plume.renderOrder = 6; S.plume.frustumCulled = false; S.plume.visible = false; S.crawl.add(S.plume); }
   const near = Math.max(0, 1 - player.pos.distanceTo(S.P) / 26);
