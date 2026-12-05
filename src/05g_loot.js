@@ -1488,7 +1488,7 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
     r.addEventListener('input', () => { RKT[key] = +r.value; lt(); try { localStorage.setItem('jax.rkt.' + key, r.value); } catch (e) {} }); L.append(t, r); row.insertBefore(L, row.firstChild); }
   if (window.JAX) { window.JAX.RKT = RKT; window.JAX.rktTest = { /* (978) the hit test rig: a body / a wasp right over her, a brick ceiling */
     golem: (dy = 2.2) => { const P = player, G = addGolem(P.pos.x, P.pos.z, 0); if (G) { G.pos.y = P.pos.y + dy; if (G.vel) G.vel.set(0, 0, 0); } return G; },
-    wasp: (dy = 3) => { const P = player, W = spawnWasp(P.pos.x, P.pos.z); if (W && W.pos) { W.pos.set(P.pos.x, P.pos.y + dy, P.pos.z); if (W.G) W.G.pos && W.G.pos.copy(W.pos); } return W; },
+    wasp: (dy = 3) => { const P = player, W = spawnWasp(P.pos.x, P.pos.z); if (W && W.root) { W.root.position.set(P.pos.x, P.pos.y + dy, P.pos.z); W.alt = dy; } return W; },
     ceiling: (h = 3, n = 2) => { const P = player, i0 = Math.floor(P.pos.x / CELL), k0 = Math.floor(P.pos.z / CELL), j = Math.floor((P.pos.y + h) / CELL), sid = 'rktTest' + Date.now(); ANCHSID.add(sid); let c = 0;
       for (let i = i0 - n; i <= i0 + n; i++) for (let k = k0 - n; k <= k0 + n; k++) { addCell(i, j, k, 0x8a6a5a, sid); c++; } cellsDirty(); return { j, c }; },
     cellsAbove: (h0 = 0, h1 = 6) => { const P = player, i0 = Math.floor(P.pos.x / CELL), k0 = Math.floor(P.pos.z / CELL); let c = 0; for (let j = Math.floor((P.pos.y + h0) / CELL); j <= Math.floor((P.pos.y + h1) / CELL); j++) for (let i = i0 - 2; i <= i0 + 2; i++) for (let k = k0 - 2; k <= k0 + 2; k++) if (cells.get(key(i, j, k))) c++; return c; } }; } }, 0);
