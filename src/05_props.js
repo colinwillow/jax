@@ -461,6 +461,12 @@ const handNade = new THREE.Mesh(nadeGeo, nadeMat); handNade.castShadow = true; h
 // FOOT CONTACT: each toe's height above her feet, per frame -- a toe that was LIFTED (STEPS.up) and comes DOWN (STEPS.down) is a footfall:
 // the sound of the surface under it (a block by its family, a set piece = stone, the ground = grass), louder the faster she goes
 const STEPS = { up: .11, down: .055, gap: .16, vol: .42, feet: null, st: [1, 1], t: [0, 0] };
+// (R0-H4, his: "a BIG BOY ... interesting WEIGHT") HEFT: a row's def.heft (> 1; none = 1 = every other hero) makes the hero land and step HEAVY -- each footfall
+// lower (pitch x (1 - step.pitch * h)) with a low thud under it, a small dust kick at the foot and (running) a faint camera thump; each landing more dust, a deeper
+// body dip, a lower thud and a small camera thump even off a plain jump. h = heft - 1 (capped 1.5). Perf LOOK: HEFT ON / OFF (jax.heft), HEFT CAM ON / OFF (jax.heftcam)
+const HEFT = { on: (() => { try { return localStorage.getItem('jax.heft') !== 'OFF'; } catch (e) { return true; } })(), cam: (() => { try { return localStorage.getItem('jax.heftcam') !== 'OFF'; } catch (e) { return true; } })(),
+  step: { thud: .16, pitch: .22, dust: 3, shake: .012 }, land: { dust: 1, dip: .6, shake: .05, pitch: .25, vol: .4 }, n: 0 };
+function heftK() { const r = typeof RECS !== 'undefined' && RECS[charId], d = r && r.def; return HEFT.on && d && d.heft > 1 ? Math.min(1.5, d.heft - 1) : 0; }
 // SURFACE FOOTSTEPS (build 807, his: "tag different materials as metal, asphalt, dirt, grass, maybe wood for crates... the footsteps should make different
 // noises depending on what you're walking on"). surfAt(x, y, z) -> 'asphalt' | 'concrete' | 'metal' | 'wood' | 'grass' | 'dirt' | 'glass' | 'water', from the
 // first that answers: (1) a BLOCK under the foot (09 cellSurf: metal / wood / glass, else concrete); (2) the highest STATIC box whose top is at her feet --
@@ -495,11 +501,11 @@ function puddleAt(x, z) { const w = WETU.uWet.value; if (!(w > PUDDLE.wetMin)) r
   const grain = gNoiseJ(...S(_f(2.7), 0)), pud = ss(.6, .74, gNoiseJ(...S(_f(.085), _f(3.1))) * .7 + gNoiseJ(...S(_f(.31), _f(9.7))) * .3) * (.75 + .25 * grain); return pud * w; }
 function stepSurf(x, y, z) { let s = surfAt(x, y, z); if (SURFSND.why === 'ground' && puddleAt(x, z) > PUDDLE.at) { s = 'water'; SURFSND.why = 'puddle'; } SURFSND.cur = s; return s; }
 // a footfall / a landing on the surface under (x, y, z): v = the old loudness (the step sets were balanced at 1); OFF = the build-114 four sets (grass / stone / wood / metal)
-function sfxStep(x, y, z, v, land = false) { const s = stepSurf(x, y, z), V = v * SURFSND.vol;
+function sfxStep(x, y, z, v, land = false, rate = 1) { const s = stepSurf(x, y, z), V = v * SURFSND.vol; /* rate: the pitch (HEFT: a heavy hero's steps lower) */
   if (s === 'water' && SURFSND.why === 'puddle') try { const n = land ? 9 : 4; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = rand(.8, 2.2) * (land ? 1.4 : 1); puff(new THREE.Vector3(x, y + .03, z), new THREE.Vector3(Math.cos(a) * r, rand(1.6, 3.2), Math.sin(a) * r), rand(.25, .4), .05, .02, 0xcfe6ff, 0x8fb0d8, false, .55, 1, -9); } } catch (e) {} /* a little splash of droplets */
-  if (!SURFSND.on) { const o = s === 'metal' ? 'metal' : s === 'wood' ? 'wood' : s === 'grass' || s === 'dirt' ? 'grass' : 'stone'; if (!land) sfxSet('step_' + o, V, .92, 1.08); return s; }
-  if (land) { sfxSet('ld_' + s, V * SURFSND.land, .94, 1.06); return s; }
-  sfxSet(SURFSND.set[s], V * SURFSND.gain[s], .92, 1.08); return s; }
+  if (!SURFSND.on) { const o = s === 'metal' ? 'metal' : s === 'wood' ? 'wood' : s === 'grass' || s === 'dirt' ? 'grass' : 'stone'; if (!land) sfxSet('step_' + o, V, .92 * rate, 1.08 * rate); return s; }
+  if (land) { sfxSet('ld_' + s, V * SURFSND.land, .94 * rate, 1.06 * rate); return s; }
+  sfxSet(SURFSND.set[s], V * SURFSND.gain[s], .92 * rate, 1.08 * rate); return s; }
 // (build 812, his "Let's do it!") ENEMIES USE SURFACES: enemyStep(x, y, z, size) = a surface-aware footstep for a walker (the same surfAt + puddles as hers),
 // HEAVIER + LOWER by body size (rate ~1.05 - .18 x size; a sub thump under the big ones), quieter with distance (squared, silent past ESTEP.far), and CAPPED:
 // at most ESTEP.cap enemy steps sounding at once + one per ESTEP.gap s overall, so a crowd never floods the mix. Golems / mechs / spiders have no foot contact:
@@ -524,7 +530,10 @@ function updateSteps(dt) {
   rec.toes.forEach((b, i) => { STEPS.t[i] += dt; const y = b.getWorldPosition(_t).y - P.pos.y;
     if (y > STEPS.up) STEPS.st[i] = 1;
     else if (y < STEPS.down && STEPS.st[i] && on && STEPS.t[i] > STEPS.gap) { STEPS.st[i] = 0; STEPS.t[i] = 0; STEPS.n = (STEPS.n || 0) + 1;
-      sfxStep(_t.x, P.pos.y, _t.z, STEPS.vol * clamp(.35 + sp / RUN * .8, .35, 1.1)); }
+      const h = heftK(), sv = STEPS.vol * clamp(.35 + sp / RUN * .8, .35, 1.1); sfxStep(_t.x, P.pos.y, _t.z, sv, false, 1 - HEFT.step.pitch * h);
+      if (h) { HEFT.n++; sfxSet('land', sv * HEFT.step.thud * h, .6, .7); /* (HEFT) the low thud under a heavy step */
+        for (let q = 0; q < HEFT.step.dust; q++) { const a = Math.random() * 6.283, r = rand(.4, 1.1) * (.6 + h); puff(new THREE.Vector3(_t.x, P.pos.y + .05, _t.z), new THREE.Vector3(Math.cos(a) * r, rand(.15, .45), Math.sin(a) * r), rand(.35, .55), .08, .3 + .2 * h, 0xcfc4b0, 0x8a8174, false, .4, 3); }
+        if (HEFT.cam && sp > RUN * .5) shake = Math.max(shake, HEFT.step.shake * h); } }
     else if (y < STEPS.down) STEPS.st[i] = 0; });
 }
 function updateThrow(dt) {

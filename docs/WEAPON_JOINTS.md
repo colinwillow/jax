@@ -153,6 +153,9 @@ Measured headless with `JAX.gunMountStat()` for every hero, on the title (the qu
 | relic | title | (new hero: STANDARD only) | 0 / 0 / 0 |
 | relic | pistol | (new hero) | 0 / 0 / 0 |
 | relic | rifle | (new hero) | 0 / 0 / 0 |
+| r0h4 | title | (new hero: STANDARD only) | 0 / 0 / 0 |
+| r0h4 | pistol | | 0 / 0 / 0 |
+| r0h4 | rifle | | 0 / 0 / 0 |
 
 Hand close-ups (STANDARD for every hero, OLD for cyber, hero_new and pink): `images/feedback/grip_<hero>_<std|old>.jpg`, rows title / pistol / dual_L / rifle / RPG, three views each. (The title row came out as background only: the crop camera does not find the hand on the title screen. The in-game rows are good.)
 

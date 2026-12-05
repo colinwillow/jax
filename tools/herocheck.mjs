@@ -48,6 +48,7 @@ await page.evaluate(() => {
     hair() { const rec = this.rec(), C = rec.cloth; if (!C) return null; const hc = (C.hcaps || []); let pen = 0, deep = '';
       for (const ch of C.chains.filter(c => c.hair)) for (let k = 2; k < ch.bones.length; k++) { const p = ch.bones[k].getWorldPosition(J.model.position.clone()); for (const c of hc) { const a = c.bone.localToWorld(c.a.clone()), b = c.bone.localToWorld(c.b.clone()), r = c.rLocal * c.bone.getWorldScale(J.model.position.clone()).x, ab = b.clone().sub(a), u = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()))); const d = p.distanceTo(a.clone().addScaledVector(ab, u)); if (r - d > pen) { pen = r - d; deep = c.name; } } }
       return { chains: C.chains.filter(c => c.hair).length, bones: C.chains.filter(c => c.hair).reduce((s, c) => s + c.bones.length, 0), caps: hc.map(c => c.name + ' ' + c.r), inCapCm: +(pen * 100).toFixed(1), deepest: deep, swing: +(C.maxDeg || 0).toFixed(1) }; },
+    sash() { const C = this.rec().cloth; if (!C) return null; const sc = C.chains.filter(c => c.sash); if (!sc.length) return null; const S = J.SASH; const r = { chains: sc.length, bones: sc.reduce((n, c) => n + c.bones.length, 0), colliders: (C.bcaps || []).length, swingDeg: +Math.max(...sc.map(c => c.dev || 0)).toFixed(1), inBodyCm: +(S.pen || 0).toFixed(1) }; S.pen = 0; return r; },
     headY() { const K = this.kit(); return +K.head.getWorldPosition(J.model.position.clone()).y.toFixed(3); } };
 });
 const shot = async (tag, deg, dist, h, look, target = 'stage') => {
@@ -57,6 +58,10 @@ const shot = async (tag, deg, dist, h, look, target = 'stage') => {
 };
 const ev = (f, a) => page.evaluate(f, a);
 const rep = {};
+// EVERY CLIP: armAuto's own measure (forearm + hand vs torso skin, signed, 3rd pct, 4 frames) on each of his clips as played (retargeted + his spread), no extra spread
+if (process.env.CLIPS) rep.clips = await ev(() => { const J = window.JAX, rec = J._hc.rec(), keep = [J.ARMAUTO.clips, J.ARMAUTO.max], out = {}; J.ARMAUTO.max = 0;
+  try { for (const [n, c] of Object.entries(rec.full || {})) { if (!c || !c.tracks.length) continue; J.ARMAUTO.clips = [c.name]; const r = J.armAuto(rec.scene, [c]); if (r) out[n] = r.cm; } }
+  finally { J.ARMAUTO.clips = keep[0]; J.ARMAUTO.max = keep[1]; } return out; });
 rep.title = await ev(() => { const J = window.JAX, h = J._hc, rec = h.rec(), def = J.dance().CHARS.find(c => J.RECS[c.id] === rec); return { headY: h.headY(), rowHeadY: def && def.headY, armAuto: rec.armAuto, orphans: rec.gltf ? rec.gltf.orphans : rec.orphans, clear: h.clear() }; });
 await shot('title_front', 0, 3.3, 1.1, .9);
 await ev(() => { window.JAX.camHook = null; window.JAX.play(); }); await page.waitForTimeout(1500);
@@ -73,14 +78,15 @@ rep.idle = await frames(5, 200); if (process.env.DIAG) rep.diag = await ev(() =>
 // RUN
 await pads(0, -1, 0, 0); await page.waitForTimeout(1000);
 rep.run = await frames(6, 110); await shot('run_side', 90, 4, 1.2, .9, 'player'); await shot('run_front', 0, 4, 1.2, .9, 'player');
-rep.hairRun = await ev(() => window.JAX._hc.hair());
+rep.hairRun = await ev(() => window.JAX._hc.hair()); rep.heft = await ev(() => window.JAX.HEFT ? { k: +window.JAX.heftK().toFixed(2), heavySteps: window.JAX.HEFT.n } : null);
 if (rep.hairRun) await shot('hair_run', 70, 1.6, 1.6, 1.45, 'player');
+rep.sashRun = await ev(() => window.JAX._hc.sash()); if (rep.sashRun) { await shot('sash_run', 25, 2.2, .8, .6, 'player'); rep.sashRun2 = await ev(() => window.JAX._hc.sash()); }
 // PISTOL hold, aiming
 const W = await ev(() => window.JAX.WEAPONS);
 await pads(0, 0, 0, 0); await ev(i => { window.JAX.swapTo(i); window.JAX._aim = true; }, W.indexOf('pistol')); await page.waitForTimeout(1200); await pads(0, 0, 0, -1); await page.waitForTimeout(1300);
 rep.pistol = await frames(4, 150); if (process.env.DIAG) rep.diagPistol = await ev(() => window.JAX._hc.diag()); rep.pistolGun = await ev(() => { const J = window.JAX; let g = null; try { g = J.gunMountStat(); } catch (e) { g = String(e); } return { weapon: window.JAX.weaponNow(), gun: g, OHerr: J.OH && J.OH.err != null ? +(+J.OH.err).toFixed(2) : null }; });
 await shot('pistol_front', 20, 3.2, 1.3, 1.0, 'player'); await shot('pistol_side', 90, 3.2, 1.3, 1.0, 'player'); for (const [tag, da] of [['pistol_hand', Math.PI / 2], ['pistol_hand2', -Math.PI / 2]]) { // the right hand from his two sides, square to the aim
-  await ev(da => { const J = window.JAX, K = J._hc.kit(), h = K.sk.skeleton.bones.find(b => /RightHand$/.test(b.name)); J.camHook = cam => { const p = h.getWorldPosition(J.model.position.clone()), y = (J.player.yaw || 0) + da; cam.position.set(p.x + .5 * Math.sin(y), p.y + .12, p.z + .5 * Math.cos(y)); cam.lookAt(p); }; }, da);
+  await ev(da => { const J = window.JAX, K = J._hc.kit(), h = K.sk.skeleton.bones.find(b => /RightHand$/.test(b.name)); J.camHook = cam => { const p = h.getWorldPosition(J.model.position.clone()), y = (J.player.yaw || 0) + da; const D = .5 * Math.max(1, (J._hc.rec().def.heft || 1)); cam.position.set(p.x + D * Math.sin(y), p.y + .12, p.z + D * Math.cos(y)); cam.lookAt(p); }; }, da);
   await page.waitForTimeout(350); await page.screenshot({ path: `${out}/${hero}_${tag}.png` }); }
 // RIFLE hold, aiming
 await pads(0, 0, 0, 0); await ev(i => { window.JAX.LOAD.mode = 'all'; window.JAX.LOAD.runOn = false; window.JAX.swapTo(i); }, W.indexOf('rifle')); await page.waitForTimeout(2200); await pads(0, 0, 0, -1); await page.waitForTimeout(1300);

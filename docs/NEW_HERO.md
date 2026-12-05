@@ -24,4 +24,9 @@ children should be in Mixamo order (Pinky, Ring, Middle, Index, Thumb): retarget
 renders idle / run / pistol / rifle (front + side), the fist close-up and a hair frame, and prints head height, armAuto, the arm-vs-torso clearance (signed
 and nearest distance), the gun mount, the one-hand barrel miss and the hair-in-collider depth.
 
+**Size + heft (R0-H4):** every hero shares one collision box (HALF 0.32 m, HEIGHT 1.7 m). Size a big hero with `headY` so his full height
+matches the cast (~1.75 m) and check his torso half-width against HALF (tools/r0_rig size numbers: R0-H4 0.326 m at headY 1.52, CYANIDE 0.138).
+A heavy hero gets `heft: 1.6` (any > 1): lower, louder steps with a thud, a dust kick per footfall, more landing dust, a deeper landing dip, a faint camera
+thump (05 HEFT; perf LOOK HEFT ON / OFF, HEFT CAM ON / OFF). `CLIPS=1 node tools/herocheck.mjs <id>` measures the arms in EVERY clip.
+
 Order of operations at load (`loadChar1`, borrowed-clip heroes): retarget the borrowed clips -> arm spread (`armOut` or `armAuto`) -> cloth / hair build -> `weaponJoints` -> `skinOrphans` (every hero). A hero with its own clips skips the arm spread (readout `own clips`).

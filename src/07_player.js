@@ -220,6 +220,11 @@ const CHARS = [
   // TORSO skin, so armAuto / hairCaps measure his body, not a cable hanging at his side. CYANIDE's clips retargeted at load; every default (armAuto 0 / 0, one-hand
   // pistol, gun mount, finger grip, shoulder lamp: no head gear) as is. leanFix -8: his calm clip leaned back 11.6 deg (Hips -> Neck, CYANIDE 3.7): now 3.4
   { id: 'relic', name: 'RELIC', voice: 'male', file: './models/characters/relic.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: Array.from({ length: 15 }, (_, k) => 'hair_' + k + '_0'), leanFix: -8, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // R0-H4 (his models/characters/R0-H4.glb, rigged by him with AUTO-RIG PRO + Mixamo names, A-pose bind; R0-H2 'muscular male warrior 3d model.glb' is the same mesh
+  // unrigged): shipped as r0h4.glb = his file + a spring chain down his skull FRONT FLAP (flap_0..3 under the Hips, tools/r0_rig/flapchain.mjs) -> sashChains: the
+  // shared chain sim with bodyCaps (his legs) + the ground, like MOUSSA's sashes. The BIG BOY: torso 2.4x CYANIDE's width; headY 1.52 makes him 1.75 m like the cast,
+  // which puts his torso's half-width (0.326 m, 97th pct) on the shared collision box (HALF 0.32) -- no per-hero collision. heft 1.6: heavy steps + landings (05 HEFT)
+  { id: 'r0h4', name: 'R0-H4', voice: 'brute', file: './models/characters/r0h4.glb?v=' + BUILD, clipsFrom: 'cyber', sashChains: ['flap_0'], heft: 1.6, leanFix: 2, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.52, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
