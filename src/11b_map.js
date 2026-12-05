@@ -430,7 +430,7 @@ function lcolApply() { const L = innerWidth > innerHeight, el = typeof invRail =
   if (!L || !left) { /* portrait (or the rail on the right): exactly as before */ if (el.classList.contains('lgrid') || el.dataset.lcol) { el.style.cssText = LCOL.base; el.classList.remove('lgrid'); delete el.dataset.lcol; INV.disp = 'flex'; invSide(); for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } }
     if (gog && gog.dataset.lcol) { gog.style.top = ''; gog.style.bottom = 'calc(env(safe-area-inset-bottom) + 34% - 50px)'; delete gog.dataset.lcol; }
     if (cam && cam.dataset.lcol) { cam.style.top = ''; cam.style.bottom = ''; delete cam.dataset.lcol; } return; }
-  const sr = hudStack.getBoundingClientRect(), top0 = Math.round((sr.height > 0 ? sr.bottom : innerHeight * .25) + 10), C = LCOL.cell, G = LCOL.gap, P = LCOL.pad;
+  const sr = hudStack.getBoundingClientRect(), top0 = Math.round((sr.height > 0 ? sr.bottom : innerHeight * .25) + 10 + 16) /* (885) room for the gun label under the bars */, C = LCOL.cell, G = LCOL.gap, P = LCOL.pad;
   el.dataset.lcol = '1'; el.style.top = top0 + 'px'; el.style.left = 'calc(env(safe-area-inset-left) + 14px)'; el.style.right = ''; let bottom;
   if (LCOL.lay === 'rail') { el.classList.remove('lgrid'); INV.disp = 'flex'; el.style.display = 'flex'; el.style.maxHeight = '24%'; el.style.padding = '2px'; el.style.width = ''; el.style.height = ''; el.style.clipPath = ''; el.style.overflowY = 'auto'; el.style.overflowX = 'hidden'; el.style.gap = '8px'; el.style.flexDirection = 'column'; el.style.minHeight = ''; el.style.gridTemplateColumns = '';
     for (const b of el.children) { b.style.gridRow = b.style.gridColumn = ''; } bottom = top0 + innerHeight * .24; }
@@ -455,3 +455,16 @@ setTimeout(() => { lcolApply();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LCOL.cam = CK[(CK.indexOf(LCOL.cam) + 1) % 3]; thudSS('jax.cambtn', LCOL.cam); lcolApply(); lb2(); });
   try { perfRow('LOOK', b); perfRow('CAMERA', b2); } catch (e) {}
   if (window.JAX) window.JAX.LCOL = LCOL; }, 0);
+
+// ---------------------------------------------------------------- (885, his: "a very small text label naming the EQUIPPED gun") THE GUN LABEL: a tiny glass tag just under
+// the top-left bars (a child of the stack: it scales + fades with it), the game's own weapon names; it follows every swap / pickup (polled, 5 x a second:
+// the swap paths are many) and flashes once on a change. Hidden on the title (body.selecting) and in FILM mode. The weapon icons on the right stay.
+const WLBL = { el: document.createElement('div'), cur: '',
+  N: { pistol: 'PISTOL', dual: 'DUAL PISTOLS', uzi: 'UZI', rifle: 'RIFLE', rifle_auto: 'AUTO RIFLE', mg: 'HEAVY MG', shotgun: 'SHOTGUN', rpg: 'RPG', homing: 'SEEKER RPG', grenade: 'GRENADES', none: 'UNARMED' } };
+WLBL.el.id = 'wpnlabel'; hudStack.appendChild(WLBL.el);
+{ const st = document.createElement('style'); st.textContent = '#wpnlabel { position: absolute; left: 5%; top: calc(100% + 2px); z-index: 3; pointer-events: none; white-space: nowrap; padding: 1px 6px 1px; border-radius: 6px;'
+  + ' background: rgba(12,16,26,.38); border: 1px solid rgba(255,255,255,.22); font: 800 9px/1.25 system-ui, sans-serif; letter-spacing: .16em; color: rgba(236,246,255,.92); }'
+  + ' body.selecting #wpnlabel, body.film #wpnlabel { display: none !important; }'; document.head.appendChild(st); }
+function wlblName() { const w = typeof weapon === 'function' ? weapon() : 'pistol'; if (w === 'dual' && typeof DBP !== 'undefined' && DBP.kR !== DBP.kL) return 'UZI + PISTOL'; if (w === 'dual' && typeof DBP !== 'undefined' && DBP.kR === 'uzi') return 'DUAL UZIS'; return WLBL.N[w] || String(w).toUpperCase(); }
+setInterval(() => { if (selecting) return; const n = wlblName(); if (n === WLBL.cur) return; const first = !WLBL.cur; WLBL.cur = n; WLBL.el.textContent = n;
+  if (!first) WLBL.el.animate([{ opacity: .4, translate: '0 3px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); }, 200);
