@@ -1414,6 +1414,7 @@ const OH = { rate: 9, err: 0, roll: 0 }; const _ohB = new THREE.Vector3(), _ohU 
 function pisOneHandOn(def) { return !!def && (def.pisOneHand || (!!def.clipsFrom && !(def.stance && def.stance.pose_pistol))); } /* a hero with HIS pistol clip (def.stance) holds it as animated */
 function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || !pisOneHandOn(rec.def) || selecting || !model || !B.RightHand) return;
   const held = (weapon() === 'pistol' || weapon() === 'uzi') && pistol.visible && pisHome === handBone();
+  ohLeftArm(rec, P);
   if (!held && (P.dualK || 0) < .002) { P.dualK = 0; return; }
   // (build 742, his: in the AIR DOWN-SHOT 'her gun was pointing backwards ... the arm was pointing down and backwards'): the down shot belongs to aimDown -- it bends
   // her over until the CLIP arm's barrel points straight down (measured, every plain-clip hero ~13 deg off the shot); this arm IK ran AFTER that bend and re-aimed
@@ -1431,6 +1432,14 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
   B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq); B.RightHand.quaternion.copy(_pq.invert().multiply(_ohQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true);
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); OH.err = +(Math.acos(clamp(_ohB.dot(want), -1, 1)) * 57.3).toFixed(1);
   _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld); OH.roll = +(Math.asin(clamp(_ohU.dot(_ohW.clone().cross(want).normalize()), -1, 1)) * 57.3).toFixed(1); }
+/* (890, his: "on NEW HERO -- and others -- shooting the PISTOL he holds it TWO-HANDED like a RIFLE"): the one-hand pistol (every hero on CYANIDE's clips without
+   his own pistol clip: cyanb, cyanrobe, cyberx, roach, hero_new) raised only the RIGHT arm by code; the LEFT arm kept the upper-body clip -- the rifle stance's
+   support grip, so it reached up under the gun. Now a LEFT-ARM layer from her own relaxed stand ('calm': left shoulder / arm / forearm / hand + fingers only)
+   rides on top with the one-hand weight (P.dualK, the same ease as the right arm), at OH.lw x the clip layers (the mixer averages by weight: ~95 % calm) */
+OH.lw = 20;
+function ohLeftArm(rec, P) { let A = rec.ohL; if (A === undefined) { A = rec.ohL = null; const C = rec.act && (rec.act.calm || rec.act.idle); if (C && C.up) { const c = C.up.getClip().clone(); c.name = 'calm|ohL';
+      c.tracks = c.tracks.filter(t => /left(shoulder|arm|forearm|hand)/i.test(t.name.slice(0, t.name.lastIndexOf('.')))); if (c.tracks.length) { A = rec.ohL = rec.mixer.clipAction(c); A.play(); A.setEffectiveWeight(0); A.timeScale = C.up.timeScale || 1; } } }
+  if (!A) return; const k = (P.dualK || 0), w = k * k * (3 - 2 * k) * OH.lw; A.setEffectiveWeight(w); A.enabled = w > .001; }
 window.OH = OH; // (debug)
 // (build 820, his: "it just shoots on repeat while you're holding up on the right: bang bang bang bang. When people watch gameplay there's a satisfaction
 // when they're moving really fast, then lock in aim and shoot, and it's a perfect hit ... press UP to lock onto a character, release to fire. A subtle camera
