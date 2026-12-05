@@ -278,6 +278,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 // the game ignores the pad (menuOpen()).
 const MNAV = { prev: [], focus: null, rep: 0, dir: '', card: document.getElementById('settings') };
 function menuOpen() { return MNAV.card.classList.contains('on'); }
+function loadUp() { const L = document.getElementById('load'); return !!L && !L.classList.contains('out'); } // (862) the load / TAP TO START screen is still over the title
 function mnavPress(el) { if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }
 function mnavSet(el) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) el.classList.add('gpf'); }
 function mnavTitle() { return [[document.querySelector('#select .row')], [document.getElementById('selplay')], [...document.querySelectorAll('#selmenu button')]]; }
@@ -314,6 +315,10 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads0) if (p && p.connected) { g = p; break; }
   if (!g) return;
   const was = MNAV.prev, now = []; for (let i = 0; i < g.buttons.length; i++) now[i] = !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)); MNAV.prev = now;
+  // (862, his: "with the gamepad, START or A doesn't advance ... you can hear her jumping around ... the game had already started, even though it was showing the
+  // title screen"): the LOAD screen's TAP TO START (754) took only a tap, so his presses went to the title's menus UNDER it -- START -> the PLAY menu -> A = PLAY
+  // STORY: the game started behind the load screen. While it is up, the pad (A / START / B) is ITS tap and nothing else
+  if (loadUp()) { if ((now[0] && !was[0]) || (now[9] && !was[9]) || (now[1] && !was[1])) { if (window.__lstartFire) window.__lstartFire(); } return; }
   if (!selecting && !menuOpen()) { if (now[9] && !was[9]) mnavAct('start'); return; } // playing: only START is ours
   const hit = i => now[i] && !was[i];
   if (hit(0)) mnavAct('ok'); if (hit(1)) mnavAct('back'); if (hit(9)) mnavAct('start'); if (hit(4)) mnavAct('lb'); if (hit(5)) mnavAct('rb');
@@ -326,6 +331,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
 })();
 addEventListener('keydown', e => {
   if (e.target && e.target.id === 'mmcode') { if (e.code === 'Enter') { e.preventDefault(); mmJoin(); } else if (e.code === 'Escape') { e.preventDefault(); mmBack(); } return; } // typing a room code
+  if (loadUp()) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (window.__lstartFire) window.__lstartFire(); } return; } /* (862) the load screen first: Enter / Space are its tap */
   if (!selecting && !menuOpen()) { if (e.code === 'Escape' && !document.pointerLockElement) mnavAct('start'); return; } // playing: Esc (once the mouse is free) opens the menu card
   const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'lb', KeyE: 'rb' }[e.code];
   if (!k) return; e.preventDefault(); mnavAct(k);
