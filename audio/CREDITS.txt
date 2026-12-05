@@ -61,3 +61,7 @@ SYNTH gun set, build 828 (audio/gs_*.mp3, mg_s_*.mp3): synthesised offline by to
 original to this project, no samples, no third-party sources.
 
 Rattle fix, build 834 (audio/pu_chime_1..3.mp3, deb_tok_1..3.mp3): synthesised offline by tools/sfx_chime.py -- original to this project, no samples.
+
+BRUTE voice set, build 870 (audio/bv_<slot>_N.mp3: the NEW HERO's deep big-man grunts, built by tools/sfx_voice_brute.py)
+- "Voice clip pack: male adventurer (RPG)", CC0: https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg (also the xv_* MALE set, build 648). Each take was re-voiced with the WORLD vocoder (pyworld, MIT): pitch down to
+  ~90-135 Hz, spectral envelope (formants) warped down ~20% (a bigger vocal tract), raised aperiodicity (rasp) and an octave-down growl layer -- not a resample.

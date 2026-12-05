@@ -106,7 +106,9 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
   mv_kiai: ['mv_kiai_1', 'mv_kiai_2', 'mv_kiai_3'], mv_light: ['mv_light_1', 'mv_light_2', 'mv_light_3'],
   // (build 648) PER-HERO VOICES (VOICES below): PEACHES (pv_), YELLOW (yv_) and the MALE set (xv_); ROBOTHEAD's chirps are built live (robotVoice)
   ...(() => { const o = {}; for (const p of ['pv', 'yv']) for (const [k, n] of [['kiai', 3], ['light', 3], ['hurtl', 3], ['hurth', 3], ['down', 1]]) o[p + '_' + k] = Array.from({ length: n }, (_, i) => p + '_' + k + '_' + (i + 1));
-    for (const [k, n] of [['kiai', 5], ['big', 3], ['light', 3], ['hurtl', 4], ['hurth', 3], ['down', 1]]) o['xv_' + k] = Array.from({ length: n }, (_, i) => 'xv_' + k + '_' + (i + 1)); return o; })() };
+    for (const [k, n] of [['kiai', 5], ['big', 3], ['light', 3], ['hurtl', 4], ['hurth', 3], ['down', 1]]) o['xv_' + k] = Array.from({ length: n }, (_, i) => 'xv_' + k + '_' + (i + 1));
+    /* (build 870) the BRUTE set (bv_): the NEW HERO's deep big-man grunts, tools/sfx_voice_brute.py (WORLD vocoder: pitch AND formants down, rasp + growl) */
+    for (const [k, n] of [['kiai', 8], ['big', 6], ['light', 4], ['jump', 4], ['djump', 3], ['land', 4], ['hurtl', 6], ['hurth', 3], ['down', 2], ['pickup', 2], ['taunt', 3]]) o['bv_' + k] = Array.from({ length: n }, (_, i) => 'bv_' + k + '_' + (i + 1)); return o; })() };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
@@ -123,7 +125,7 @@ const RATTLE = { on: (() => { try { return localStorage.getItem('jax.rattle') !=
 function sfxDebris(p) { if (!RATTLE.on) { sfxThud(); return; } if (!AC) return; const now = AC.currentTime; if (now - RATTLE.t < RATTLE.gap) return;
   let k = 1; if (p) { const P = player.pos, d = Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z); if (!(d < RATTLE.far)) return; k = 1 - d / RATTLE.far; k *= k; }
   RATTLE.t = now; sfxSet('deb_tok', .35 * (.25 + .75 * k), .9, 1.1); }
-function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE) return null; if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; /* (build 834) the rattle fix */ /* (pistol types, 05g) */
+function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE) return null; if (set === 'powerup') { try { sfxVoicePickup(); } catch (e) {} } /* (870) the hero's pickup line (BRUTE / ROBOT) */ if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; /* (build 834) the rattle fix */ /* (pistol types, 05g) */
   if (!AC) return false; const L = SNDS[set]; let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
   const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
@@ -232,14 +234,21 @@ const VOICES = {
   peaches: { kiai: 'pv_kiai', light: 'pv_light', hurtl: 'pv_hurtl', hurth: 'pv_hurth', down: 'pv_down' },
   yellow: { kiai: 'yv_kiai', light: 'yv_light', hurtl: 'yv_hurtl', hurth: 'yv_hurth', down: 'yv_down' },
   male: { kiai: 'xv_kiai', big: 'xv_big', light: 'xv_light', hurtl: 'xv_hurtl', hurth: 'xv_hurth', down: 'xv_down' },
+  /* (build 870, his: "the big guy definitely needs some DEEP throaty man grunts") BRUTE: every slot incl. the optional ones; g = a level trim */
+  brute: { g: 1.3, kiai: 'bv_kiai', big: 'bv_big', light: 'bv_light', jump: 'bv_jump', djump: 'bv_djump', land: 'bv_land', hurtl: 'bv_hurtl', hurth: 'bv_hurth', down: 'bv_down', pickup: 'bv_pickup', taunt: 'bv_taunt' },
   robot: { synth: true } };
-const VOICE_OF = { cyber: 'cyanide', cyber2: 'cyanide', cyber3: 'cyanide', cyber4: 'yellow', peaches: 'peaches', robot: 'robot', jax: 'male', gillie: 'yellow' };
-const VOICE = { force: (() => { try { return localStorage.getItem('jax.voice') || 'auto'; } catch (e) { return 'auto'; } })(), modes: ['auto', 'cyanide', 'peaches', 'yellow', 'male', 'robot', 'off'] };
+// (build 870) VOICE SET slots beyond the core six: 'jump' / 'djump' fall back to 'light' (what a jump always played); 'land' (a hard landing), 'pickup' and
+// 'taunt' (the victory jig) are OPTIONAL -- they play only for a set that has them (BRUTE, ROBOT), so CYANIDE / PEACHES / YELLOW sound exactly as before.
+const VSLOT_FB = { djump: 'jump', jump: 'light' }, VSLOT_OPT = { land: 1, pickup: 1, taunt: 1 };
+const VOICE_OF = { cyber: 'cyanide', cyber2: 'cyanide', cyber3: 'cyanide', cyber4: 'yellow', peaches: 'peaches', robot: 'robot', jax: 'male', gillie: 'yellow', hero_new: 'brute', roach: 'robot' };
+const VOICE = { force: (() => { try { return localStorage.getItem('jax.voice') || 'auto'; } catch (e) { return 'auto'; } })(), modes: ['auto', 'cyanide', 'brute', 'robot', 'peaches', 'yellow', 'male', 'off'] };
 function heroVoice() { if (VOICE.force !== 'auto') return VOICE.force; let d = null; try { d = RECS[charId] && RECS[charId].def; } catch (e) {}
   if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.voice) || VOICE_OF[charId] || 'cyanide'; }
 // play a voice slot for the current hero: 'kiai' | 'big' (a finisher; falls back to a louder kiai) | 'light' | 'hurtl' | 'hurth' | 'down'
-function voicePlay(slot, vol, r0 = .97, r1 = 1.03) { const p = heroVoice(); if (p === 'off') return; const V = VOICES[p] || VOICES.cyanide;
-  if (V.synth) { robotVoice(slot, vol); return; } let set = V[slot]; if (!set && slot === 'big') { set = V.kiai; vol *= 1.25; } if (set) sfxPick(set, vol, r0, r1, .05); }
+function voicePlay(slot, vol, r0 = .97, r1 = 1.03) { const p = heroVoice(); if (p === 'off') return false; const V = VOICES[p] || VOICES.cyanide;
+  if (V.synth) { robotVoice(slot, vol); return true; } let set = V[slot]; for (let s = slot; !set && VSLOT_FB[s]; ) { s = VSLOT_FB[s]; set = V[s]; } if (!set && VSLOT_OPT[slot]) return false;
+  if (!set && slot === 'big') { set = V.kiai; vol *= 1.25; } if (set) { sfxPick(set, vol * (V.g || 1), r0, r1, .05); return true; } return false; }
+function voiceHas(slot) { const p = heroVoice(), V = VOICES[p]; return !!(V && p !== 'off' && (V.synth || V[slot])); }
 // ROBOT SOUNDS (build 801, his: "right now it's like those things you blow through as a kid and they spin and go BRRR / vrrrr; that's what I DON'T
 // want. I want more ROBOTIC sounds: beep beep boo-boo, but stylish, cool ones"). What played before (= the OLD option): ROBOTHEAD's voice was the
 // square-wave synth (rbNote: buzzy, kazoo-like) and the robot enemies made no voice sounds at all (only impacts / thuds, a square-wave 'oops' beep
@@ -267,7 +276,8 @@ function robotSfx(ev, pos = null, o = {}) { if (!AC) return false; let s = o.set
   const g = AC.createGain(); g.gain.value = ROBOTSND.vol * ROBOTSND.lvl[ev] * (o.vol || 1) * (.15 + .85 * k); g.connect(OUT());
   const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.96, 1.04) * (o.rate || 1); src.connect(g); src.start(); return true; }
 // ROBOTHEAD's voice slots -> the set's events (OLD = the synth chirps below)
-const RB_SLOT = { kiai: 'alert', big: 'windup', light: 'idle', hurtl: 'hurt', hurth: 'hurt', down: 'death' };
+const RB_SLOT = { kiai: 'alert', big: 'windup', light: 'idle', hurtl: 'hurt', hurth: 'hurt', down: 'death', jump: 'idle', djump: 'alert', land: 'step', pickup: 'idle', taunt: 'alert' }; /* (870) + the optional slots */
+const RB_OLD = { jump: 'light', djump: 'light', pickup: 'light', taunt: 'big' }; /* the OLD synth's stand-ins (a 'land' stays silent there) */
 // ROBOTHEAD (no human voice): little chirps / bloops / Morse-ish blips on a PENTATONIC scale -- bright, cute, casino-sweet. A square core softened by a
 // lowpass + a sine an octave up, a 4 ms attack, each pattern transposed a random step so it never repeats exactly. Per slot: the kiai = a quick 3-note
 // arpeggio up, the finisher = 4 notes up + a slide, a light effort / jump = one rising bloop, a light hurt = 'bip-boop' down, a heavy hurt = notes
@@ -278,7 +288,7 @@ function rbNote(t, f, d, v, f1 = f, type = 'square') { const o = AC.createOscill
   lp.type = 'lowpass'; lp.frequency.value = 3200; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.setTargetAtTime(0, t + d * .6, d * .25);
   const g2 = AC.createGain(); g2.gain.value = .35; o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(OUT()); o.start(t); o2.start(t); o.stop(t + d + .15); o2.stop(t + d + .15); }
 function robotVoice(slot, vol = 1) { if (!AC) return; if (ROBOTSND.set !== 'old' && robotSfx(RB_SLOT[slot] || 'idle', null, { vol: Math.min(1.4, vol / .6 || 1) * (slot === 'hurth' ? 1.2 : 1), who: 'hero', force: true })) return; /* (build 801) the chosen recorded set; the synth below = OLD (or until the set has loaded) */ const t = AC.currentTime + .005, v = RBV.vol * Math.min(1.4, vol / .6 || 1), sh = RBV.pent[Math.floor(Math.random() * 4)];
-  const n = i => RBV.base * Math.pow(2, (RBV.pent[Math.min(RBV.pent.length - 1, i)] + sh - 12) / 12);
+  slot = RB_OLD[slot] || slot; const n = i => RBV.base * Math.pow(2, (RBV.pent[Math.min(RBV.pent.length - 1, i)] + sh - 12) / 12);
   if (slot === 'kiai') { [2, 4, 6].forEach((k, i) => rbNote(t + i * .055, n(k), .05, v)); }
   else if (slot === 'big') { [2, 4, 6, 8].forEach((k, i) => rbNote(t + i * .05, n(k), .045, v)); rbNote(t + .21, n(8), .16, v, n(10) * 1.06, 'triangle'); }
   else if (slot === 'light') rbNote(t, n(1), .09, v * .8, n(5), 'triangle');
@@ -326,13 +336,17 @@ function sfxFootJet(k = 1, up = 0) { if (!AC) return; const t = AC.currentTime, 
 // melee swing: a kiai or a light effort), 'light' (the air slam, the slide tackle start, the lip pop: a light effort / breath). Never on every move:
 // MVSND.chance (~65%) except the finisher; one per MVSND.cd s so chains don't stack; pitch +-5%; no immediate repeat; mixed BELOW the impacts.
 // MVSND.on = AUDIO > MELEE VOICE: ON / OFF (jax.mvsnd).
-const MVSND = { on: (() => { try { return localStorage.getItem('jax.mvsnd') !== '0'; } catch (e) { return true; } })(), chance: .65, cd: .25, t: -9, kiai: .42, light: .3, jump: .3 };
+const MVSND = { on: (() => { try { return localStorage.getItem('jax.mvsnd') !== '0'; } catch (e) { return true; } })(), chance: .65, cd: .25, t: -9, kiai: .42, light: .3, jump: .3, djump: .45, land: .6, landK: .3, pickup: .5 };
 function sfxMeleeVoice(kind = 'swing') { if (!AC || !MVSND.on) return; const now = AC.currentTime; if (now - MVSND.t < MVSND.cd) return;
   const fin = kind === 'fin'; if (!fin && Math.random() > MVSND.chance) return; MVSND.t = now;
   if (fin) { voicePlay('big', MVSND.kiai, 1.0, 1.05); return; } /* (build 648) the current hero's voice: a finisher shout (or a louder kiai) */
   const k = kind === 'kiai' || (kind === 'swing' && Math.random() < .55); voicePlay(k ? 'kiai' : 'light', k ? MVSND.kiai : MVSND.light, .95, 1.05); }
 // (build 648) a JUMP: now and then a light effort (MVSND.jump of jumps), sharing the melee voice's cooldown
-function sfxVoiceJump() { if (!AC || !MVSND.on || Math.random() > MVSND.jump) return; const now = AC.currentTime; if (now - MVSND.t < MVSND.cd) return; MVSND.t = now; voicePlay('light', MVSND.light * .85, .96, 1.06); }
+function sfxVoiceJump(dbl = false) { if (!AC || !MVSND.on || Math.random() > (dbl ? MVSND.djump : MVSND.jump)) return; const now = AC.currentTime; if (now - MVSND.t < MVSND.cd) return; MVSND.t = now; voicePlay(dbl ? 'djump' : 'jump', MVSND.light * (dbl ? 1 : .85), .96, 1.06); } /* (870) jump / double jump slots */
+// (build 870) the optional voice slots: a hard landing (k 0..1 = how hard; only the bigger ones), a pickup, the victory jig. Silent for a set without the slot.
+function sfxVoiceLand(k) { if (!AC || !MVSND.on || k < MVSND.landK || Math.random() > MVSND.land || !voiceHas('land')) return; const now = AC.currentTime; if (now - MVSND.t < MVSND.cd) return; MVSND.t = now; voicePlay('land', MVSND.light * (.8 + .6 * k), .95, 1.03); }
+function sfxVoicePickup() { if (!AC || !MVSND.on || Math.random() > MVSND.pickup || !voiceHas('pickup')) return; const now = AC.currentTime; if (now - MVSND.t < .8) return; MVSND.t = now; voicePlay('pickup', MVSND.light * 1.1, .97, 1.03); }
+function sfxVoiceTaunt() { if (!AC || !MVSND.on || !voiceHas('taunt')) return; MVSND.t = AC.currentTime; voicePlay('taunt', MVSND.kiai, .98, 1.02); }
 function sfxCrateOpen() { sfxPick('crate_open', .7, .96, 1.05); }
 function sfxPistol() { // his: "doesn't sound like a gun" (two .22s) -> four shots of a real 9 mm (CZ), rotated
   sfxSet('shot', .55, .95, 1.05);

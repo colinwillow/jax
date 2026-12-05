@@ -86,7 +86,7 @@ function jigInput(speed01) { const P = player; return speed01 > .12 || input.mov
 function jigTick(dt, speed01) { const P = player;
   if (JIG.cutT > 0) JIG.cutT -= dt;
   if (JIG.want != null && !JIG.cur) { if (!JIG.on || clock - JIG.want > JIG.wait || selecting) JIG.want = null;
-    else if (P.grounded && !P.kd && !jigInput(speed01) && !jigThreat()) { const ok = JIGS.filter(j => act[j.clip]); if (ok.length) { let i = Math.floor(Math.random() * ok.length); if (ok.length > 1 && i === JIG.last) i = (i + 1) % ok.length; JIG.last = i; JIG.cur = Object.assign({ t: 0 }, ok[i]); JIG.n++; } JIG.want = null; } }
+    else if (P.grounded && !P.kd && !jigInput(speed01) && !jigThreat()) { const ok = JIGS.filter(j => act[j.clip]); if (ok.length) { let i = Math.floor(Math.random() * ok.length); if (ok.length > 1 && i === JIG.last) i = (i + 1) % ok.length; JIG.last = i; JIG.cur = Object.assign({ t: 0 }, ok[i]); JIG.n++; if (typeof sfxVoiceTaunt === 'function') sfxVoiceTaunt(); /* (870) the hero's taunt */ } JIG.want = null; } }
   if (JIG.cur) { const J = JIG.cur; J.t += dt; const stop = !JIG.on || selecting || !P.grounded || P.kd || P.hitT > 0 || jigInput(speed01) || jigThreat();
     if (stop || J.from + J.t * DANCEB.rate() >= J.to) { JIG.cutT = stop ? .35 : 0; JIG.cur = null; } }
   return JIG.cur; }

@@ -111,7 +111,7 @@ function update(dt) {
   if (P.jumpBuf > 0) {
     P.jumpBuf -= dt;
     if (P.grounded || (P.air < MV.coyote && P.jumps === 0)) { if (P.slideT > 0) { P.slideT = 0; P.slideJump = true; } /* (his: "press JUMP before the slide's over ... she's STUCK in a STANDING pose in the air"): the slide ENDS here, its speed carried into the jump */ P.jumpBuf = 0; P.vel.y = JUMPV * AIRHANG.jc; P.grounded = false; P.jumps = 1; P.jumpT = 0; P.air = .1; P.jumpSide = input.jumpSide; P.jumpAt = performance.now(); CAMAUTO.jumped = true; P.bootKick = .22; sfxSet('whoosh', .32, 1.15, 1.35); sfxVoiceJump(); /* (build 648) now and then the hero's light effort (06) */ } // (build 103: the first jump swooshes too, lighter + higher than the flip's)
-    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k * AIRHANG.jc; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; if (input.jumpHold) sfxSet('whoosh', .32, 1.5, 1.7); else sfxVoiceJump(); /* (build 648) */ /* (869) a HOLD that became the jet start is not a jump: the boots' ignition, not the jump voice */ CAMAUTO.jumped = true; P.bootKick = .28; P.hlN = 0; P.bjSpent = false; P.bht = 0; P.bjT = 0; P.hoverB = HOVER.budget; /* (build 630) the double jump hands the jet feet a fresh puff */ if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
+    else if (P.jumps < 2 && input.jump) { P.jumpBuf = 0; P.vel.y = FLIPV * DJ.k * AIRHANG.jc; /* (build 583) DOUBLE JUMP POWER (07b) */ P.jumps = 2; if (input.jumpHold) sfxSet('whoosh', .32, 1.5, 1.7); else sfxVoiceJump(true); /* (build 648) */ /* (869) a HOLD that became the jet start is not a jump: the boots' ignition, not the jump voice */ CAMAUTO.jumped = true; P.bootKick = .28; P.hlN = 0; P.bjSpent = false; P.bht = 0; P.bjT = 0; P.hoverB = HOVER.budget; /* (build 630) the double jump hands the jet feet a fresh puff */ if (act.tuck) flipStart(wish.lengthSq() > .01 ? wish.clone() : null); else P.flipT = 0; dodgeFx('air', null); }
   }
   // THE SLIDE TACKLE: keeps his run's direction, fast then easing; golems in its path are knocked down
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
@@ -276,7 +276,7 @@ function update(dt) {
     /* (build 594, his: "when you jump and fall to the ground, the camera JOLTS at the ground ... right as you're about to hit the ground"): EVERY landing faster than
        HARD.at (11 m/s) shook the camera -- a plain jump lands at ~13.5 m/s (shake .18), a double at ~19 (shake .3): a random jolt on every touchdown. Now the
        shake is only for a BIG drop (6 m+ above the floor, P.dropPeak), and subtle; the dust + thud stay */
-    if ((P.dropPeak || 0) >= CAMDROP.high) shake = Math.max(shake, .05 + k * .12); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); try { sfxStep(P.pos.x, P.pos.y, P.pos.z, .6 + k * .5, true); } catch (e) {} /* (build 807) + the surface's own plant (05 sfxStep) */ if (k > .5) groundFx(P.pos, 'land', k); });
+    if ((P.dropPeak || 0) >= CAMDROP.high) shake = Math.max(shake, .05 + k * .12); sfxSet('land', .45 + k * .45, 1 - k * .2, 1.1 - k * .2); sfxVoiceLand(k); /* (870) */ try { sfxStep(P.pos.x, P.pos.y, P.pos.z, .6 + k * .5, true); } catch (e) {} /* (build 807) + the surface's own plant (05 sfxStep) */ if (k > .5) groundFx(P.pos, 'land', k); });
   }
   if (!P.grounded) P.lastVy = P.vel.y;
   gravSnapCheck(P, snapY0, snapV0, dt); // (build 285, his: "jump off a ledge, it goes, then SNAPS to the ground") a drop faster than her fall: logged with what she was doing
@@ -1219,11 +1219,12 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MVSND.on = !MVSND.on; try { localStorage.setItem('jax.mvsnd', MVSND.on ? '1' : '0'); } catch (er) {} lbl(); });
   perfRow('AUDIO', b); }
 
-// VOICE (perf panel > AUDIO, build 648): whose voice the hero uses -- AUTO (per hero: CYANIDE / PEACHES / YELLOW / MALE / ROBOT chirps, 06 heroVoice) or forced
+// VOICE SET (perf panel > AUDIO, build 648; 870 + BRUTE): whose voice the hero uses -- AUTO (per hero, the roster's def.voice: CYANIDE / BRUTE (NEW HERO) / ROBOT
+// (ROBOTHEAD, ROACH) / PEACHES / YELLOW / MALE, 06 heroVoice) or forced
 // to one profile to audition it, or OFF (no voice lines at all). Each tap plays a sample kiai in the voice it lands on. (jax.voice)
-{ const b = document.createElement('button'); const lbl = () => b.textContent = 'VOICE: ' + VOICE.force.toUpperCase() + (VOICE.force === 'auto' ? ' (' + heroVoice().toUpperCase() + ')' : ''); lbl();
+{ const b = document.createElement('button'); const lbl = () => b.textContent = 'VOICE SET: ' + VOICE.force.toUpperCase() + (VOICE.force === 'auto' ? ' (' + heroVoice().toUpperCase() + ')' : ''); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VOICE.force = VOICE.modes[(VOICE.modes.indexOf(VOICE.force) + 1) % VOICE.modes.length];
-    try { localStorage.setItem('jax.voice', VOICE.force); } catch (er) {} lbl(); audio(); voicePlay('kiai', .5); });
+    try { localStorage.setItem('jax.voice', VOICE.force); } catch (er) {} lbl(); audio(); voicePlay(heroVoice() === 'brute' ? 'big' : 'kiai', .5); });
   perfRow('AUDIO', b); setInterval(() => { if (VOICE.force === 'auto') lbl(); }, 2000); }
 
 // DOWN-SHOT CAM (build 669, his: "in the air when you shoot down you can't see what you're shooting at ... her SPINE bends forward, so the camera could mimic

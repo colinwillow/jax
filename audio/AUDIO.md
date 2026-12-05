@@ -299,3 +299,10 @@ mg_s_start / _loop / _tail (a 25 shots/s synth brrrt: seamless loop, rising-whin
 pu_chime_1..3 (a rising 3-4 note FM-bell arpeggio + shimmer, ~0.7 s) replaces 'powerup'; deb_tok_1..3 (a soft low sine drop + felt click) is the plating landing, max one per 0.18 s, silent past 35 m. AUDIO > RATTLE SOUNDS: NEW / OLD.
 
 ## Build 865 — AUDIO GUARD (06 AG): value guard on every AudioParam write, a 28-voice one-shot cap + 3-per-100-ms same-buffer throttle, master -> limiter -> analyser with a NaN watchdog that rebuilds the chain (and drops cached loops), resume whenever not running. AUDIO > AUDIO DEBUG readout + AUDIO STRESS (10 s audio-only barrage).
+
+## Build 873 — VOICE SETS per hero (06 VOICES / heroVoice; AUDIO > VOICE SET)
+- def.voice on the roster entry picks the set (fallback VOICE_OF): CYANIDE family = 'cyanide', YELLOW / PEACHES = their own female sets, NEW HERO = 'brute', ROBOTHEAD + ROACH (a faceless insectoid mech) = 'robot'.
+- New BRUTE set bv_*: kiai 8, big 6, light 4, jump 4, djump 3, land 4, hurtl 6, hurth 3, down 2, pickup 2, taunt 3. tools/sfx_voice_brute.py (needs pyworld; `PYLIB=<dir> python3 -I tools/sfx_voice_brute.py <dir with "RPG Male Adventurer"> audio`).
+  Measured: median f0 180-400 Hz in -> 90-165 Hz out; spectral centroid down 10-25% (formants, not just pitch).
+- New slots: jump / djump (fall back to light, as before), land (hard landings, k >= .3, 60%), pickup (any 'powerup' sound, 50%), taunt (victory jig start). land / pickup / taunt are optional: silent for sets without them (the female sets are unchanged); ROBOT maps them to its recorded events (step / idle / alert).
+- Perf AUDIO > VOICE SET: AUTO (per hero) / CYANIDE / BRUTE / ROBOT / PEACHES / YELLOW / MALE / OFF (jax.voice); a tap previews (BRUTE: the big grunt).
