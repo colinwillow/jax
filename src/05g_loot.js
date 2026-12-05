@@ -1431,7 +1431,7 @@ function rktLaunch(P, k) { RKT.hits = 0; RKT.blocks = 0; const full = k >= RKT.f
   ringFx(P.pos.clone().setY(P.pos.y + .08), { kind: 'shock', r: 1.6 + 2.2 * k, normal: new THREE.Vector3(0, 1, 0), tint: [2.2, 1.6, .8] });
   const g = P.pos.clone().setY(P.pos.y + .1); for (let q = 0; q < 16 + 18 * k; q++) { const a = q / (16 + 18 * k) * 6.283, sp = rand(5, 9) * (1 + k * .6); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .5), Math.cos(a) * sp), rand(.3, .5), .3, 1 + k * .8, facH(0xfff0e0), facH(0x806a5a), true, .85, 2.4); }
   shake = Math.max(shake, .2 + .35 * k); sfxThud(); sfxSet('land', .9, .55, .62); sfxSet('whoosh', .6, .7, .8); if (full) sfxSet('boom', .7, .8, .9); haptic(full ? 40 : 20);
-  RKT.st = { t: 0, k, full, kicks: 0, lastY: P.pos.y }; RKT.last = { k: +k.toFixed(2), v: +v.toFixed(1), full }; }
+  RKT.st = { t: 0, k, full, kicks: 0, lastY: P.pos.y }; rktRise(P, 1 / 60); /* cut + hit at once, at launch */ RKT.last = { k: +k.toFixed(2), v: +v.toFixed(1), full }; }
 /* (978, his: "if I do it under an enemy, it doesn't launch up and kill the enemy ... it's not really working" + "an UPPERCUT like Captain Falcon's"):
    970 only hit at k >= .92, only for .55 s, at 5 points round her head, through bulletHit (no sweep: at 27 m/s she skipped a target in one frame).
    NOW every launch (partial too, damage by k) carries a HIT CAPSULE: her vertical axis, radius RKT.hitR, from LAST frame's hips to THIS frame's fist
@@ -1445,7 +1445,7 @@ function rktLaunch(P, k) { RKT.hits = 0; RKT.blocks = 0; const full = k >= RKT.f
    The capsule stays live for the rise (RKT.dur x (.5 + .5 k) + .3 s, while she's still going up) */
 function rktRise(P, dt) { const S = RKT.st; S.t += dt; if ((P.grounded && S.t > .1) || S.t > 3) { RKT.st = null; return; }
   S.on = S.t < RKT.dur * (.5 + .5 * S.k) + .3 && P.vel.y > -1; if (!S.on) return;
-  const up = RKT.dir, y0 = (S.lastY ?? P.pos.y) + .3, y1 = P.pos.y + RKT.reach + Math.max(0, P.vel.y) * dt; S.lastY = P.pos.y; const x = P.pos.x, z = P.pos.z, R = RKT.hitR, dmg = RKT.dmg * (.35 + .65 * S.k);
+  const up = RKT.dir, y0 = (S.lastY ?? P.pos.y) + .3, y1 = P.pos.y + RKT.reach + Math.max(0, P.vel.y) * Math.max(dt, .016) * 2.5; /* ahead of her by 2.5 frames of travel: the ceiling is gone BEFORE her own collision meets it */ S.lastY = P.pos.y; const x = P.pos.x, z = P.pos.z, R = RKT.hitR, dmg = RKT.dmg * (.35 + .65 * S.k);
   S.hit = S.hit || new Set(); let kick = null, nb = 0;
   /* the uppercut's rising crescents + a flame under her */ if ((S.sprT = (S.sprT || 0) - dt) <= 0) { S.sprT = .07; try { smashSheet(smSwipe(), new THREE.Vector3(x, y1 - .2, z), { dir: up.clone(), mode: 'bill', size: 1.2 + .9 * S.k, flip: (S.flipN = (S.flipN || 0) + 1) % 2 === 0 }); } catch (e) {} }
   for (let q = 0; q < 2 + 2 * S.k; q++) spark(P.pos.clone().add(new THREE.Vector3(rand(-.15, .15), rand(-.1, .2), rand(-.15, .15))), new THREE.Vector3(rand(-1, 1), -rand(6, 10), rand(-1, 1)), rand(.2, .35), rand(.12, .22), 8 + Math.floor(rand(0, 4)), cosC('melee', [2.4, 1.3, .5]), { drag: 2 });
