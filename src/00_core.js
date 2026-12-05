@@ -21,7 +21,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 946; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 947; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -256,7 +256,7 @@ setTimeout(() => { if (BACKDROP !== 'MOUNTAINS' && BACKDROP !== 'HORIZON') retur
       fragmentShader: 'uniform vec3 uFog; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uFog, pow(max(1.0 - vY, 0.0), 1.6) * uA);\n#include <colorspace_fragment>\n}' }));
     mist.position.y = MTN.y0 + h / 2 + 2; mist.renderOrder = -2; mist.frustumCulled = false; farG.add(mist); } }
 function farTick() {
-  farG.position.set(camera.position.x, 0, camera.position.z); cybTick(player.dtLast || .016); /* the CYBER backdrop (00c) */
+  farG.position.set(camera.position.x, 0, camera.position.z); cybTick(player.dtLast || .016); /* the CYBER backdrop (00c) */ try { skyLifeTick(player.dtLast || .016); } catch (e) { if (!SKYLIFE.err) { SKYLIFE.err = 1; console.warn('skylife', e); } } /* (00d, build 947) the sky life */
   { MTNU.uFog.value.copy(scene.fog.color); MTNU.uNight.value = TIME.f; MTNU.uEve.value = TIME.e; // the mountain layers: a fixed, calm parallax
     /* (build 222, his: "the parallax mountains are moving around, crazy looking"): they used to CHASE the camera with a lag, so they slid in after
        START, drifted after she stopped and swung with the camera. Now each layer is pinned to the camera minus a fixed small share of where she
