@@ -377,8 +377,7 @@
     f.style.width = (58.2 * shown).toFixed(2) + '%'; window.LOADSHOWN = shown; if (document.getElementById('load')) requestAnimationFrame(tick); })(t0);
 })();
 </script>
-<script>
-/* (980, his on 973: "there's no real logic to how the lines move -- they're just scattered, then they form") THE EMBLEM, CHOREOGRAPHED: SOLID segmented SHAPES
+<script>/* (980, his on 973: "there's no real logic to how the lines move -- they're just scattered, then they form") THE EMBLEM, CHOREOGRAPHED: SOLID segmented SHAPES
    (filled wedges, arc segments, triangle shards, chevrons, a diamond, tips; the arms + crosshair stay LINES), each GROUP with its own designed loop at its own rate
    -- the spec is docs/EMBLEM_MOTION.md, every number lives in SPEC. LOADING = the loops (the triangles go out, spin a full turn, come back; the outer ring turns,
    the solid ring ratchets the other way, the dotted ring breathes, the inner ring spins; the crosshair ticks push out in turn; the dot double-beats; pulses run
@@ -403,7 +402,11 @@
   /* ---- (980) the GROUPS: solid, segmented shapes -- each group its own designed loop (docs/EMBLEM_MOTION.md; every number in SPEC) ---- */
   var SPEC = { tri: { per: 4.8, out: 42, side: 46 }, frame: { lap: 2.4 }, ringO: { per: 16, n: 12, r0: 104, r1: 118, arc: 22 }, ring1: { step: 1.2, n: 8, r0: 70, r1: 80, arc: 36, ang: 45 },
     ring2: { per: 3.2, n: 20, r: 54, lo: .84, hi: 1.12 }, ring3: { per: 6, n: 6, r0: 26, r1: 34, arc: 44 }, cross: { per: 1.6, push: 7 }, dot: { per: 1.6 }, arm: { per: 1.8 },
-    lockGap: 110, lockDur: 260, open: { ringO: 30, ring1: -42, ring2: 1.25, ring3: -75, tri: 46, frame: 18, arm: 70, cross: 14 } };
+    lockGap: 110, lockDur: 260,
+    /* (998) READY = armed + alive, all on ONE beat: a synced breathing glow, an energy wave from the dot out through the rings to the arms, the rings ticking in unison
+       (counter-wise, every `every` beats), the chevrons turned to point IN and marching toward the centre, a heartbeat on the keystone */
+    ready: { beat: 1.4, every: 2, ringO: 30, ring1: -45, ring3: 60, dia: 90, pulseR: 460, sig: 38, glowLo: .74, ease: .6 },
+    open: { ringO: 30, ring1: -42, ring2: 1.25, ring3: -75, tri: 46, frame: 18, arm: 70, cross: 14 } };
   var D2R = Math.PI / 180;
   function solid(par, d, op) { /* a filled neon piece: a soft glow edge, a magenta body, a hot rim (all baked, no filter) */
     el('path', { d: d, fill: 'none', stroke: MG, 'stroke-width': 16, 'stroke-opacity': .1, 'stroke-linejoin': 'round' }, par);
@@ -465,7 +468,7 @@
     neon(g, 'M ' + x(387) + ' 425 l 7 -7 l 7 7 l -7 7 z', 1.2); });
   B.stem = el('g', {}, LOW); neon(B.stem, 'M 500 446 L 500 466 M 488 480 L 500 466 L 512 480 L 500 494 Z M 500 494 L 500 560 M 494 530 L 500 524 L 506 530 L 500 536 Z', 1.6);
   /* ---- the motion: one rAF loop; LOADING = each group's loop; READY = each group blends to rest in sequence; PRESS = open; RELEASE = burst ---- */
-  var state = 'loading', T0 = performance.now(), lockT = 0, charge = 0, cT = 0, burstT = 0, done = null, lastQ = 0, sparks = [], lastNow = 0, par = { x: 0, y: 0, tx: 0, ty: 0 };
+  var state = 'loading', T0 = performance.now(), lockT = 0, readyT0 = 0, charge = 0, cT = 0, burstT = 0, done = null, lastQ = 0, sparks = [], lastNow = 0, par = { x: 0, y: 0, tx: 0, ty: 0 };
   var EMB = window.EMB = { on: true, SPEC: SPEC, G: G, W: W, B: B, get stage() { return state; }, sfx: function () {} };
   var snd = function (k, i, at) { setTimeout(function () { try { EMB.sfx(k, i); } catch (e) {} }, at || 0); };
   var cl = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, ioC = function (u) { return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }, ioQ = function (u) { return u < .5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2; },
@@ -482,36 +485,44 @@
     par.x += (par.tx - par.x) * Math.min(1, dt * 5); par.y += (par.ty - par.y) * Math.min(1, dt * 5);
     var bu = state === 'burst' ? Math.min(EMB.burstMax || 1, cl((now - burstT) / 720)) : 0, bk = bu * bu, fade = state === 'burst' ? 1 - cl(bu * 1.15) : 1, trem = c > .98 ? Math.sin(t * 46) * .8 : 0, O = SPEC.open;
     var px = par.x * 6, py = par.y * 4; /* the finger's tilt */
+    var RD = SPEC.ready, rdy = (state === 'ready' || state === 'press') && readyT0 > 0 && now >= readyT0, rt = rdy ? (now - readyT0) / 1000 : 0, rph = rdy ? (rt % RD.beat) / RD.beat : 0, rk = rdy ? cl(rt / RD.ease) : 0;
+    var glow = rdy ? RD.glowLo + (1 - RD.glowLo) * (1 - (1 - (.5 + .5 * Math.cos(rph * 6.2832))) * rk) : 1; /* bright on the beat, dimming between */
+    var flash = function (R) { if (!rdy) return 0; var f = rph * RD.pulseR - R; return Math.exp(-f * f / (2 * RD.sig * RD.sig)) * rk; }; /* the wave front passing radius R */
+    var tickA = function (step) { if (!rdy) return 0; var P = RD.beat * RD.every, n = Math.floor(rt / P), fr = (rt % P) / P; return (n + oB(cl(fr / .22))) * step; }; /* a ratchet step every `every` beats, on the beat */
+    var fg = fade * glow;
     /* RING O: clockwise, linear */ var u = lockK('ringO', now), a = (gT('ringO', t) / SPEC.ringO.per) * 360; if (u) a = rotBlend(a, 360 / SPEC.ringO.n, u);
-    tr(G.ringO, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') rotate(' + (a + O.ringO * c + 40 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 3.2) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ringO.setAttribute('opacity', fade);
+    tr(G.ringO, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') rotate(' + (a + tickA(RD.ringO) + O.ringO * c + 40 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 3.2 + .05 * flash(111)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ringO.setAttribute('opacity', fg);
     /* RING 1: counter-clockwise RATCHET, 45 deg a step, out-back */ u = lockK('ring1', now); var st1 = gT('ring1', t) / SPEC.ring1.step, a1 = -(Math.floor(st1) + oB(cl((st1 % 1) / .45))) * SPEC.ring1.ang; if (u) a1 = rotBlend(a1, 360 / SPEC.ring1.n, u);
-    tr(G.ring1, 'translate(' + (px * 1.1) + ' ' + (py * 1.1) + ') rotate(' + (a1 + O.ring1 * c - 60 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 2.6) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring1.setAttribute('opacity', fade);
+    tr(G.ring1, 'translate(' + (px * 1.1) + ' ' + (py * 1.1) + ') rotate(' + (a1 + tickA(RD.ring1) + O.ring1 * c - 60 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 2.6 + .05 * flash(75)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring1.setAttribute('opacity', fg);
     /* RING 2: the dotted ring BREATHES, a brightness wave running round */ u = lockK('ring2', now); var br = SPEC.ring2.lo + (SPEC.ring2.hi - SPEC.ring2.lo) * ioS(.5 + .5 * Math.sin(gT('ring2', t) / SPEC.ring2.per * 6.2832)); var sc2 = br + (1 - br) * oB(u);
-    tr(G.ring2, 'translate(' + px + ' ' + py + ') translate(' + CX + ' ' + CY + ') scale(' + (sc2 * (1 + (O.ring2 - 1) * c) * (1 + bk * 2.2)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring2.setAttribute('opacity', fade);
-    for (var k = 0; k < G.dots.length; k++) { var w = .35 + .65 * Math.max(0, Math.cos((k / G.dots.length - t / SPEC.ring2.per) * 6.2832)); G.dots[k].setAttribute('opacity', (state === 'loading' ? w : w + (1 - w) * u).toFixed(2)); }
+    tr(G.ring2, 'translate(' + px + ' ' + py + ') translate(' + CX + ' ' + CY + ') scale(' + (sc2 * (1 + (O.ring2 - 1) * c) * (1 + bk * 2.2) * (1 + .07 * flash(54))) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring2.setAttribute('opacity', fg);
+    for (var k = 0; k < G.dots.length; k++) { var w = .35 + .65 * Math.max(0, Math.cos((k / G.dots.length - t / SPEC.ring2.per) * 6.2832)); G.dots[k].setAttribute('opacity', (state === 'loading' ? w : Math.min(1, w + (1 - w) * u - .35 * rk + .6 * flash(54))).toFixed(2)); }
     /* RING 3: clockwise, fast */ u = lockK('ring3', now); var a3 = (gT('ring3', t) / SPEC.ring3.per) * 360; if (u) a3 = rotBlend(a3, 60, u);
-    tr(G.ring3, 'translate(' + (px * .8) + ' ' + (py * .8) + ') rotate(' + (a3 + O.ring3 * c + 90 * bk) + ' ' + CX + ' ' + CY + ')'); G.ring3.setAttribute('opacity', fade);
+    tr(G.ring3, 'translate(' + (px * .8) + ' ' + (py * .8) + ') rotate(' + (a3 + tickA(RD.ring3) + O.ring3 * c + 90 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + .08 * flash(30)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring3.setAttribute('opacity', fg);
     /* CROSS: the ticks push out one after another */ u = lockK('cross', now);
-    var tc = gT('cross', t); G.ticks.forEach(function (T, i) { var ph = ((tc / SPEC.cross.per) - i * .25) % 1; ph = ph < 0 ? ph + 1 : ph; var p = Math.sin(Math.PI * cl(ph * 2)) * SPEC.cross.push * (1 - u) + O.cross * c + 300 * bk + trem;
-      tr(T.g, 'translate(' + (T.ux * p + px * .7) + ' ' + (T.uy * p + py * .7) + ')'); T.g.setAttribute('opacity', fade); });
-    tr(G.vline, 'translate(' + (px * .7) + ' ' + (py * .7) + ')'); G.vline.setAttribute('opacity', fade);
+    var tc = gT('cross', t); G.ticks.forEach(function (T, i) { var ph = ((tc / SPEC.cross.per) - i * .25) % 1; ph = ph < 0 ? ph + 1 : ph; var p = Math.sin(Math.PI * cl(ph * 2)) * SPEC.cross.push * (1 - u) + 5 * flash(45) + O.cross * c + 300 * bk + trem;
+      tr(T.g, 'translate(' + (T.ux * p + px * .7) + ' ' + (T.uy * p + py * .7) + ')'); T.g.setAttribute('opacity', fg); });
+    tr(G.vline, 'translate(' + (px * .7) + ' ' + (py * .7) + ')'); G.vline.setAttribute('opacity', fg);
     /* DOT: a double heartbeat (still after the lock, a slow breathe) */ var hb = (t % SPEC.dot.per) / SPEC.dot.per, beat = hb < .12 ? Math.sin(hb / .12 * Math.PI) * .28 : hb > .2 && hb < .3 ? Math.sin((hb - .2) / .1 * Math.PI) * .14 : 0;
-    if (state !== 'loading') beat = .04 * Math.sin(t * 2); tr(G.dot, 'translate(' + (px * .5) + ' ' + (py * .5) + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + beat + bk * 5) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.dot.setAttribute('opacity', fade);
+    if (state !== 'loading') beat = rdy ? (rph < .12 ? Math.sin(rph / .12 * Math.PI) * .24 : rph > .18 && rph < .28 ? Math.sin((rph - .18) / .1 * Math.PI) * .11 : 0) * rk : 0; /* READY: the keystone's heartbeat, on the beat */ tr(G.dot, 'translate(' + (px * .5) + ' ' + (py * .5) + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + beat + bk * 5) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.dot.setAttribute('opacity', fade);
     /* TRIS: out -> a full spin -> back, as a set */ u = lockK('tri', now); var tt = gT('tri', t), tp = (tt % SPEC.tri.per) / SPEC.tri.per, d = 0, sp = 0;
-    if (tp < .25) d = ioC(tp / .25); else if (tp < .7) { d = 1; sp = ioQ((tp - .25) / .45) * 360; } else if (tp < .95) d = 1 - ioC((tp - .7) / .25); d *= SPEC.tri.out;
+    if (tp < .25) d = ioC(tp / .25); else if (tp < .7) { d = 1; sp = ioQ((tp - .25) / .45) * 360; } else if (tp < .95) d = 1 - ioC((tp - .7) / .25); d *= SPEC.tri.out; /* (998) sp = the SET revolving round the emblem's centre (world space), not each shard on its own pivot */
     if (u) { d = d * (1 - oC(u)); sp = sp + (snapA(sp, 120) - sp) * oB(u); }
-    G.tri.forEach(function (T) { var dd = d + O.tri * c + 520 * bk + trem; tr(T.g, 'translate(' + (T.cx + T.ux * dd + px * 1.2) + ' ' + (T.cy + T.uy * dd + py * 1.2) + ') rotate(' + (sp + 220 * bk) + ') translate(' + (-T.cx) + ' ' + (-T.cy) + ')'); T.g.setAttribute('opacity', fade); });
+    G.tri.forEach(function (T) { var dd = d + 6 * flash(110) + O.tri * c + 520 * bk + trem; tr(T.g, 'translate(' + (px * 1.2) + ' ' + (py * 1.2) + ') rotate(' + (sp + 120 * bk) + ' ' + CX + ' ' + CY + ') translate(' + (T.ux * dd) + ' ' + (T.uy * dd) + ')'); T.g.setAttribute('opacity', fg); });
     /* FRAME: still bars, a pulse running the perimeter */ u = lockK('frame', now);
-    G.frame.forEach(function (F) { var dd = O.frame * c + 460 * bk; tr(F.g, 'translate(' + (F.ux * dd + px * 1.15) + ' ' + (F.uy * dd + py * 1.15) + ')'); F.g.setAttribute('opacity', fade); });
-    G.pulse.setAttribute('stroke-dashoffset', (-((t / SPEC.frame.lap) % 1) * 840).toFixed(1)); G.pulse.setAttribute('opacity', ((state === 'loading' ? .9 : .9 * (1 - u)) * fade * (1 - c)).toFixed(2)); tr(G.pulse, 'translate(' + (px * 1.15) + ' ' + (py * 1.15) + ')');
+    G.frame.forEach(function (F) { var dd = 3 * flash(95) + O.frame * c + 460 * bk; tr(F.g, 'translate(' + (F.ux * dd + px * 1.15) + ' ' + (F.uy * dd + py * 1.15) + ')'); F.g.setAttribute('opacity', fg); });
+    G.pulse.setAttribute('stroke-dashoffset', (-((rdy ? rt / (RD.beat * 2) : t / SPEC.frame.lap) % 1) * 840).toFixed(1)); G.pulse.setAttribute('opacity', ((state === 'loading' ? .9 : rdy ? .55 * rk : .9 * (1 - u)) * fade * (1 - c)).toFixed(2)); /* READY: a slower lap, two beats a lap */ tr(G.pulse, 'translate(' + (px * 1.15) + ' ' + (py * 1.15) + ')');
     /* ARMS: a pulse flows out along each line; the chevrons march with it; the diamond turns as it arrives; the tip nudges */ u = lockK('arm', now); var ta = gT('arm', t), ap = (ta % SPEC.arm.per) / SPEC.arm.per, live = state === 'loading' ? 1 : 1 - u;
     G.arm.forEach(function (A) { var ext = (O.arm * c + 560 * bk + trem) * A.s, base = 'translate(' + (ext + px * 1.6) + ' ' + (py * 1.6) + ')';
-      tr(A.line, base); A.line.setAttribute('opacity', fade);
-      A.pulse.setAttribute('stroke-dashoffset', (34 - ioS(ap) * 324).toFixed(1)); A.pulse.setAttribute('opacity', (.95 * live * fade).toFixed(2)); tr(A.pulse, base);
-      A.chev.forEach(function (C, i) { var q = cl((ap - .18 - i * .12) / .2), m = Math.sin(Math.PI * q) * 10 * live; tr(C.g, 'translate(' + (A.s * m + ext + px * 1.6) + ' ' + (py * 1.6) + ')'); C.g.setAttribute('opacity', fade); });
-      var dq = cl((ap - .55) / .22), turn = (Math.floor(ta / SPEC.arm.per) + oB(dq)) * 90; if (u) turn = rotBlend(turn, 90, u); var dx = CX + A.s * 355;
-      tr(A.dia, base + ' rotate(' + (turn * A.s + 300 * bk) + ' ' + dx + ' 175)'); A.dia.setAttribute('opacity', fade);
-      var tn = Math.sin(Math.PI * cl((ap - .78) / .16)) * 6 * live; tr(A.tip, 'translate(' + (A.s * tn + ext + px * 1.6) + ' ' + (py * 1.6) + ')'); A.tip.setAttribute('opacity', fade); });
+      tr(A.line, base); A.line.setAttribute('opacity', fg); var aw = rdy ? cl((rph * RD.pulseR - 150) / (RD.pulseR - 150)) : 0; /* READY: the wave runs out along the arm */
+      A.pulse.setAttribute('stroke-dashoffset', (34 - (rdy ? aw : ioS(ap)) * 324).toFixed(1)); A.pulse.setAttribute('opacity', ((rdy ? (aw > 0 && aw < 1 ? .95 * rk : 0) : .95 * live) * fade).toFixed(2)); tr(A.pulse, base);
+      A.chev.forEach(function (C, i) { var q = cl((ap - .18 - i * .12) / .2), m = Math.sin(Math.PI * q) * 10 * live;
+        if (rdy) { var q2 = cl((rph - .1 - (2 - i) * .1) / .22); m = -Math.sin(Math.PI * q2) * 9 * rk; } /* READY: they march IN, outer first -- toward the button */
+        var flip = 180 * oB(u), cx2 = CX + A.s * (C.v + 10.5); /* turned to point in as the arms lock */
+        tr(C.g, 'translate(' + (A.s * m + ext + px * 1.6) + ' ' + (py * 1.6) + ') rotate(' + flip + ' ' + cx2 + ' 175)'); C.g.setAttribute('opacity', fg * (rdy ? .7 + .3 * (1 - Math.abs(m) / 9 * 0) : 1)); });
+      var dq = cl((ap - .55) / .22), turn = (Math.floor(ta / SPEC.arm.per) + oB(dq)) * 90; if (u) turn = rotBlend(turn, 90, u); turn += tickA(RD.dia); var dx = CX + A.s * 355;
+      tr(A.dia, base + ' rotate(' + (turn * A.s + 300 * bk) + ' ' + dx + ' 175) translate(' + dx + ' 175) scale(' + (1 + .12 * flash(355)) + ') translate(' + (-dx) + ' -175)'); A.dia.setAttribute('opacity', fg);
+      var tn = Math.sin(Math.PI * cl((ap - .78) / .16)) * 6 * live + 7 * flash(435); tr(A.tip, 'translate(' + (A.s * tn + ext + px * 1.6) + ' ' + (py * 1.6) + ')'); A.tip.setAttribute('opacity', fg); });
     if (state === 'loading') { var wv = 524 * pr; B.rect.setAttribute('width', wv.toFixed(1)); B.hl.setAttribute('width', wv.toFixed(1)); W.load.setAttribute('opacity', (.82 + .18 * Math.sin(t * 2.2)).toFixed(3)); }
     for (var s = sparks.length - 1; s >= 0; s--) { var kk = sparks[s], u2 = (now - kk.t0) / 520; if (u2 >= 1) { kk.el.remove(); sparks.splice(s, 1); continue; } var d0 = 30 + u2 * 260, d1 = d0 + 26 * (1 - u2);
       kk.el.setAttribute('d', 'M ' + (CX + kk.c * d0).toFixed(1) + ' ' + (CY + kk.s * d0).toFixed(1) + ' L ' + (CX + kk.c * d1).toFixed(1) + ' ' + (CY + kk.s * d1).toFixed(1)); kk.el.setAttribute('opacity', (1 - u2).toFixed(2)); }
@@ -520,11 +531,11 @@
   L.addEventListener('pointermove', function (e) { par.tx = (e.clientX / innerWidth - .5) * 2; par.ty = (e.clientY / innerHeight - .5) * 2; }, { passive: true });
   EMB.loading = function () { state = 'loading'; requestAnimationFrame(frame); };
   EMB.lock = function () { if (state !== 'loading') return; state = 'ready'; lockT = performance.now();
-    ORDERL.forEach(function (n, i) { snd('tick', i % 3, i * SPEC.lockGap + SPEC.lockDur * .6); }); var end = ORDERL.length * SPEC.lockGap + SPEC.lockDur; snd('latch', 0, end);
+    ORDERL.forEach(function (n, i) { snd('tick', i % 3, i * SPEC.lockGap + SPEC.lockDur * .6); }); var end = ORDERL.length * SPEC.lockGap + SPEC.lockDur; snd('latch', 0, end); readyT0 = lockT + end; /* the armed loop starts as the latch lands */
     B.rect.setAttribute('width', 524); B.hl.setAttribute('width', 524);
     setTimeout(function () { if (state !== 'ready') return; W.load.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
       W.start.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 140, fill: 'forwards' });
-      setTimeout(function () { W.press.classList.add('blink'); W.glim.classList.add('go'); }, 520); }, end); };
+      setTimeout(function () { W.press.style.animationDuration = SPEC.ready.beat + 's'; W.glim.style.animationDuration = (SPEC.ready.beat * 2) + 's'; W.press.classList.add('blink'); W.glim.classList.add('go'); }, 520); /* on the same beat: PRESS blinks each beat, START glimmers every two */ }, end); };
   EMB.press = function () { if (state === 'loading') EMB.lock(); if (state !== 'ready') return; state = 'press'; cT = 1; lastQ = 0; snd('unlatch', 0, 0); W.press.classList.remove('blink'); };
   EMB.release = function (cb) { if (state !== 'press' && state !== 'ready') return; if (state === 'ready') EMB.press(); done = cb; state = 'burst'; burstT = performance.now(); snd('tick', 6, 0); snd('latch', 1, 90);
     for (var i = 0; i < 12; i++) { var a = i / 12 * 6.2832 + .26; sparks.push({ c: Math.cos(a), s: Math.sin(a), t0: burstT, el: el('path', { d: '', stroke: HOT, 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' }) }); }
@@ -537,7 +548,7 @@
   EMB.loading();
 })();
 </script>
-<div id="build">BUILD 998</div>
+<div id="build">BUILD 999</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -614,7 +625,7 @@
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=998', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
+const V = 'v=999', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)

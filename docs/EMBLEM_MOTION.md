@@ -10,7 +10,7 @@ Coordinates are in viewBox units (1000 x 700). The emblem's centre C is at (500,
 
 | Group | Shape | Motion | Period | Easing | Phase |
 |---|---|---|---|---|---|
-| **TRIS**: the 3 corner triangles, as a set | filled triangle shards (side 46) in the big triangle's corners | out along their own axis from C (+42), a full 360° spin in place, back in, rest | 4.8 s | in-out cubic (move), in-out quart (spin) | all 3 together |
+| **TRIS**: the 3 corner triangles, as a set | filled triangle shards (side 46) in the big triangle's corners | out along their own axis from C (+42); the whole set then **revolves 360° around the emblem's centre** (world space: each shard keeps facing the centre, like a turning ring), then back in; rest | 4.8 s | in-out cubic (move), in-out quart (orbit) | all 3 together |
 | **FRAME**: the big triangle | 3 filled edge bars (10 thick, chamfered ends) | the bars stay still; a bright pulse runs around the perimeter | 2.4 s per lap | linear | — |
 | **RING O**: the outer segmented ring | 12 filled wedges, r 104–118, 22° each | rotates clockwise | 16 s per turn | linear | — |
 | **RING 1**: the solid ring | 8 filled arcs, r 70–80, 36° each | ratchets counter-clockwise 45° per step (a mechanical tick) | 1.2 s per step | out-back on each step | — |
@@ -39,7 +39,25 @@ Each group eases from its live loop pose to rest, in this order, 110 ms apart:
 7. FRAME
 8. ARMS / CHEVRONS / DIAMONDS / TIPS
 
-Rotating rings snap to their nearest symmetric angle (360°/n), so they never unwind. Each step is a 260 ms out-back with a tick. A soft latch sounds at the end. After that everything is still, except the dot's slow breathe. PRESS blinks like a cursor; START glimmers.
+Rotating rings snap to their nearest symmetric angle (360°/n), so they never unwind. Each step is a 260 ms out-back with a tick. A soft latch sounds at the end. The chevrons turn to point inward as the arms lock.
+
+## READY: armed and alive (from the latch on)
+
+Colin: "a sci-fi button: loading = spinning up; ready = it has come together, now PULSING, waiting for you to push it." It is never still. Everything locks to ONE beat (`SPEC.ready.beat`, 1.4 s):
+
+- **Glow**: every shape breathes together, brightest on the beat, dimming to 0.74 between beats.
+- **Energy wave**: a front leaves the dot on each beat and travels out through the rings to the arms (radius 0 → 460 per beat). Each group flashes as it passes:
+  - the rings swell 5–8%;
+  - the dotted ring's dots brighten;
+  - the ticks, the triangles and the frame bars push out a few units;
+  - a pulse runs out along each arm line;
+  - the diamonds swell;
+  - the tips nudge.
+- **Rings tick in unison**, counter-wise, every 2 beats, out-back: O +30°, 1 −45°, 3 +60°. The diamonds turn 90° on the same tick.
+- **Chevrons**: they point inward and march toward the centre (the button), outer first, on each beat.
+- **Keystone**: the centre dot double-beats on the beat.
+- **Frame**: a slower pulse laps the triangle once every 2 beats.
+- **Words**: PRESS blinks once per beat; START glimmers every 2 beats.
 
 ## FINGER DOWN: open (`EMB.press`)
 
