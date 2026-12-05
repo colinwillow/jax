@@ -47,24 +47,57 @@ Supabase gives us login, a database, and small server functions in one place, wi
   Turning the phone mid-pick keeps the slot, the item, and the scroll where they were.
 - It reuses the character select stage (src/08_select) for the preview, so it's one stage, not two.
 
-## 3. Crates and drops
-- SERIES: crates come in series (e.g. "Neon Series", "Toxic Series"). Each series has its own item pool. New series later = new content.
-- RARITIES: Common, Rare, Very Rare, Import, Exotic, Black Market (or our own names). Each has a colour.
-- ODDS ARE SHOWN: every crate has an "odds" button listing each rarity's chance, exactly. Example: Rare 55%, Very Rare 28%, Import 12%, Exotic 4%, Black Market 1%.
-- THE OPEN: the crate spins, glows the colour of the rarity before it opens, then the item pops out on the hero preview. Big moment, short.
-- DUPLICATES turn into currency (call it SCRAP, or reuse VOLTS). Currency buys specific items in a shop, so bad luck has an end.
-- EARNED CRATES from play: a crate for a level-up, for a boss kill, a weekly challenge, a daily first win. Earned is the main way in.
-- ROLLS HAPPEN ON THE SERVER, in a Supabase edge function, never on the phone. The phone asks "open crate 42", the server rolls,
-  writes the item, writes the log, and tells the phone what it got. A hacked phone can't pick its own drop.
+## 3. Crates, blueprints, the shop, the season pass (DECIDED: Colin, Dec 5 2026)
+Colin chose **B: BLUEPRINTS**, plus a rotating **ITEM SHOP**, plus a **SEASON PASS**.
+The rule: **real money never buys a random roll.** Crates are free, earned by playing. Money buys exact things you can see.
 
-### Paid crates: Colin's call
-Plainly: paying real money for a RANDOM item is a loot box. It is restricted or banned in some places (Belgium bans them; the Netherlands has
-gone after them; more countries are looking). Apple and Google require the odds be shown, and on iOS digital items must be bought through Apple's own in-app purchase.
-Rocket League itself dropped paid crates in 2019 and moved to blueprints plus an item shop.
-Options, pick one:
-- A. EARNED-ONLY CRATES + A SHOP. Crates only come from play. Real money buys specific items you can see, or currency. Simplest and safest. (Recommended.)
-- B. BLUEPRINTS. Crates drop a blueprint: you see exactly what it is, then pay currency to build it. No money on a random roll.
-- C. PAID CRATES with shown odds, switched off by country where they're banned. Most money, most risk, most legal upkeep.
+### 3.1 Crates and blueprints
+- CRATES are earned free from play (3.4). Each crate belongs to a SERIES (Neon, Toxic, ...); a series has its own item pool. New series = new content.
+- Opening a crate gives a **BLUEPRINT**: it shows exactly which item it is. Building it costs SCRAP (3.2). Nothing is spent to open.
+- RARITIES and their colours: Rare (blue), Very Rare (purple), Import (pink), Exotic (gold), Black Market (red). Stock items are free for everyone.
+- ODDS ARE SHOWN for every series, exactly, and they are the real odds: base weights Rare 55, Very Rare 28, Import 12, Exotic 4, Black Market 1,
+  normalised over the rarities that series actually holds (a series with only Rares shows Rare 100%). The odds screen and the roll read the same table.
+- THE OPEN: the crate shakes, glows the rarity's colour, bursts, and the blueprint card pops up over the hero. Short.
+- DUPLICATES: a blueprint for something you already own (or already hold a blueprint for) turns straight into SCRAP.
+- ROLLS ARE SERVER-SIDE: the phone asks "open crate 42"; the server locks that crate, rolls, writes the blueprint and the log in one transaction,
+  and answers what it was. Built as Postgres functions inside Supabase (one transaction each, odds in a table), so a hacked phone can't pick its drop.
+
+### 3.2 Currency
+- **SCRAP** is the account currency (profiles.scrap). Only the server changes it: duplicates, earned rewards, the season pass, shop purchases.
+- **VOLTS** stay the in-run coins (the HUD). They're counted on the phone, so they can't be trusted directly: at the end of a session VOLTS can
+  convert to SCRAP through the server at a capped daily rate (later build).
+- **Build cost** (SCRAP) by rarity: Rare 50, Very Rare 120, Import 300, Exotic 700, Black Market 1500. **Duplicate value**: 15 / 40 / 100 / 250 / 500.
+- **CREDITS** (later, with real money): the premium currency, bought in fixed packs through Apple / Google in-app purchase only. It buys shop items and
+  the paid pass. It never buys a crate, a roll, or SCRAP.
+
+### 3.3 The item shop
+- A rotating set of EXACT items, each shown on the hero before you buy. No random anything.
+- **Rotation:** a DAILY row of 4 items (changes at 00:00 UTC) and a WEEKLY featured row of 2 (changes Monday 00:00 UTC). Every player sees the same shop
+  (a server table written by a scheduled function, so phones can't fake it).
+- **Prices (CREDITS):** Rare 300, Very Rare 600, Import 1000, Exotic 1500, Black Market 2000. Some items also offered for SCRAP at 2x their build cost.
+- Owned items show as OWNED. Buying is a server function (checks the price and the rotation, then writes inventory).
+- Real money only through Apple / Google in-app purchase in the app; a web payment option later. Apple requires in-app purchase for digital items on iOS.
+
+### 3.4 Earning crates and SCRAP from play (server-checked)
+- The phone reports a milestone; a server function checks cooldowns and daily caps before granting. Caps keep a hacked phone from farming.
+- First play of the day: 1 crate + 50 SCRAP (once a day).
+- Every 10 minutes actually playing: 1 crate + 30 SCRAP (cooldown 30 min, max 4 a day).
+- Boss kill: 1 crate + 20 SCRAP (cooldown 10 min, max 3 a day) (later build: the hook in the boss code).
+- CO-OP (docs/COOP.md section 3): first co-op win of the day, wave 10 reached, 3 sectors secured with a friend: each 1 crate, checked for plausibility
+  (run length, room code) by the server. Everyone in the room earns their own.
+
+### 3.5 The season pass
+- A SEASON lasts **10 weeks**. Each season brings one new crate series and pass items.
+- **50 tiers.** One tier = 1,000 PASS XP. A FREE track and a PAID track run side by side; everyone climbs both, only paid-track owners collect its rewards.
+- **Free track** (every 5th tier, 10 rewards): crates, SCRAP, one free item at tier 25 and tier 50.
+- **Paid track** (every tier): items exclusive to the season (they return later only in the shop), SCRAP, crates, a title or banner; the season's
+  marquee item (an Exotic-grade cape or melee skin) at tier 50. Price: about 950 CREDITS, bought once, through in-app purchase. Buying late
+  still unlocks every reward for tiers already reached. Pass items never change balance.
+- **How PASS XP is earned (server-checked, capped per day):** playing time (100 XP per 10 minutes), WEEKLY CHALLENGES (e.g. "20 slide-tackle kills",
+  "grind 500 m", "secure 2 sectors"; 2,000-5,000 XP each, 7 a week), daily first win 500 XP.
+- **Co-op bonus:** +10% PASS XP while playing with friends in a room (co-op or versus), and co-op challenges each week
+  ("secure 3 sectors with a friend", "survive wave 10 together", "revive a teammate 5 times"). Guests earn on their own account (COOP.md section 3).
+- The pass needs accounts (step 5) and the shop's CREDITS (step 8). It's a later build (step 9).
 
 ## 4. Build order (one small build each)
 Starting OFFLINE, no accounts, so the game side is proven first.
@@ -75,5 +108,6 @@ Starting OFFLINE, no accounts, so the game side is proven first.
 4. THE LOCKER: the screen, the preview, the demo loops, portrait + landscape. Still local storage.
 5. ACCOUNTS: Supabase guest sign-in, profile, inventory and loadout tables with row-level security; local loadout syncs up. (Needs Colin's project.)
 6. LINKING: email, Apple, Google.
-7. CRATES: the edge function that rolls, earned crates from play, the opening scene, the odds screen, duplicates to currency.
-8. THE SHOP / STORE: whatever Colin picked in section 3 (real money last, through Apple / Google purchase on the app).
+7. CRATES AS BLUEPRINTS: the server roll (Postgres functions), earned crates from play, the opening scene, the odds screen, duplicates to SCRAP, building with SCRAP.
+8. THE ITEM SHOP: the daily / weekly rotation (server table + scheduled function), CREDITS, Apple / Google in-app purchase (real money last).
+9. THE SEASON PASS: tiers, free + paid track, PASS XP, weekly challenges incl. co-op ones.
