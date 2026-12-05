@@ -846,6 +846,7 @@ function tlogoTick() { const el = TLOGO.el || (TLOGO.el = document.getElementByI
 // every detent crossed (pitch up with speed, at most one per TW.tinkGap s, quieter when it purrs), a firmer one on the landing. While it turns she is hidden (the
 // front pod shows its holo card); on the landing the landed hero comes in (selShow). Perf LOOK: TITLE WHEEL ON / OFF (jax.twheel) -- OFF = the old arrows
 const TW = { on: (() => { try { return localStorage.getItem('jax.twheel') !== '0'; } catch (e) { return true; } })(), R: 2.4, theta: 0, omega: 0, st: 'idle', target: 0, det: 0, pods: null, root: null, drag: null,
+  rv: { on: (() => { try { return localStorage.getItem('jax.treveal') !== '0'; } catch (e) { return true; } })(), t: -1, flash: .12, scan: .73, end: .15, pend: false, fx: null }, clip: new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e5),
   pxPerStep: 110, fr: 2.4, snapW: 2.6, k: 70, damp: .62, wMax: 20, tinkGap: .045, tinkT: 0, landing: false,
   col: { cyanb: '#36f4ff', cyan: '#36f4ff', cyber: '#ff3ad2', cyberx: '#c070ff', cyber4: '#ffb020', robot: '#ff8030', roach: '#ff4a8a', peaches: '#ff8fc0', robe: '#7fffd0' } };
 function twStepAng() { return Math.PI * 2 / CHARS.length; }
@@ -863,14 +864,15 @@ function twBuild() { const root = new THREE.Group(); stage.add(root); TW.root = 
     const capM = ringM.clone(), cap = new THREE.Mesh(capGeo, capM); cap.position.y = 2.08;
     const cardM = new THREE.MeshBasicMaterial({ map: sil, color: col.clone().multiplyScalar(1.6), transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), card = new THREE.Mesh(new THREE.PlaneGeometry(.62, 1.24), cardM); card.position.y = .86;
     const plateM = new THREE.MeshBasicMaterial({ map: twCanvas(512, 96, (g, w, h) => { g.fillStyle = 'rgba(10,14,30,.55)'; g.fillRect(0, 0, w, h); g.strokeStyle = '#' + col.getHexString(); g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#fff'; g.font = '900 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(def.name, w / 2, h / 2 + 2); }), transparent: true, depthWrite: false, toneMapped: false }), plate = new THREE.Mesh(new THREE.PlaneGeometry(.9, .17), plateM); plate.position.set(0, .24, .64);
-    P.add(base, ring, tube, cap, card, plate); root.add(P); TW.pods.push({ P, ringM, capM, tubeM, cardM, plateM, card, plate, def }); });
+    P.add(base, ring, tube, cap, card, plate); root.add(P); TW.pods.push({ P, ringM, capM, tubeM, cardM, plateM, card, plate, def, col: col.clone() }); });
+  renderer.localClippingEnabled = true; /* (881) the reveal's scan plane */
   twSync(); }
-function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; }
+function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; if (TW.rv.on && TW.pods) TW.rv.pend = true; }
 function twStep(d) { if (!TW.pods) return; const st = twStepAng(); TW.target = (Math.round(TW.theta / st) + d) * st; TW.st = 'snap'; twHide(true); }
-function twHide(h) { if (model) model.visible = !h; TW.hidden = h; }
+function twHide(h) { if (model) model.visible = !h; TW.hidden = h; if (h) twRevealEnd(); }
 function twTink(land) { const now = performance.now() / 1000, w = Math.abs(TW.omega); if (!land && now - TW.tinkT < TW.tinkGap) return; TW.tinkT = now;
   try { if (land) sfxSet('ui', .55, .78, .82); else sfxSet('ui', (w > 12 ? .2 : .36), .92 + Math.min(.18, w * .012), .96 + Math.min(.18, w * .012)); } catch (e) {} }
-function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true);
+function twLand() { const N = CHARS.length, idx = ((TW.det % N) + N) % N; TW.st = 'idle'; TW.omega = 0; twTink(true); if (TW.rv.on) TW.rv.pend = true;
   if (idx !== selIdx) { TW.landing = true; selShow(idx); TW.landing = false; if (RECS[CHARS[idx].id]) twHide(false); else TW.hidden = false; } else twHide(false); }
 function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible = false; return; } if (!TW.pods) twBuild(); const R = TW.root; R.visible = true; dt = Math.min(dt, .05);
   const st = twStepAng();
@@ -885,7 +887,37 @@ function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible =
   TW.pods.forEach((p, i) => { const a = i * st - TW.theta, s = Math.sin(a), c = Math.cos(a); p.P.position.set(s * TW.R, 0, c * TW.R); p.P.rotation.y = 0;
     const near = Math.abs(Math.atan2(s, c)), f = .2 + .8 * THREE.MathUtils.smoothstep(c, -.3, .95), front = 1 - THREE.MathUtils.smoothstep(near, .18, .6); // f: depth dim; front: how much this pod is HERS
     p.ringM.opacity = f; p.capM.opacity = f * (1 - front * (moving ? .4 : .92)); /* her machine's top ring fades once she is out (it hung over her head, by the logo) */ p.tubeM.opacity = .13 * f * (1 - front * (moving ? .3 : 1)); p.plateM.opacity = .9 * f * (1 - front);
-    p.cardM.opacity = .55 * f * (moving ? 1 : 1 - front); p.card.lookAt(camera.position.x, p.card.getWorldPosition(_tgcX).y, camera.position.z); p.plate.lookAt(camera.position.x, p.plate.getWorldPosition(_tgcX).y, camera.position.z); p.plate.position.set(0, .24, 0); }); }
+    p.cardM.opacity = .55 * f * (moving ? 1 : 1 - front); p.card.lookAt(camera.position.x, p.card.getWorldPosition(_tgcX).y, camera.position.z); p.plate.lookAt(camera.position.x, p.plate.getWorldPosition(_tgcX).y, camera.position.z); p.plate.position.set(0, .24, 0); if (front > .5) TW.frontPod = p; });
+  twRevealTick(dt); }
+// (881) THE REVEAL -- a fast MATERIALIZE when the wheel lands (his: "like opening a Rocket League crate ... it MUST BE QUICK"): her pod FLASHES (TW.rv.flash s:
+// the ring + tube light up, a quiet rising charge), then an overhead EMITTER (her pod's top ring, lit) drives a SCAN PLANE up her body (TW.rv.scan s, eased):
+// below it she exists, above it nothing -- a glowing scan ring at the plane, two thin laser arms orbiting from the emitter down to it -- then a flash at her
+// head + a clang (TW.rv.end s); the dance has been playing underneath the whole time. One clipping plane (TW.clip) on her materials, set when she first
+// appears (parked far away), so nothing recompiles at the reveal. A new turn cancels it. Perf LOOK: TITLE REVEAL ON / OFF (jax.treveal)
+function twClipModel() { const g = TGA.gun; if (g && !g.userData.twClip) { g.userData.twClip = 1; g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && !m.clippingPlanes) m.clippingPlanes = [TW.clip]; }); } /* her holstered gun builds with her */
+  if (!model || model.userData.twClip) return; model.userData.twClip = 1; model.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && !m.clippingPlanes) { m.clippingPlanes = [TW.clip]; } }); }
+function twRevealFx() { if (TW.rv.fx) return TW.rv.fx; const add = new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 3.2, 3.4), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.42, .012, 6, 64).rotateX(Math.PI / 2), add), disc = new THREE.Mesh(new THREE.RingGeometry(.05, .44, 48).rotateX(-Math.PI / 2), add.clone()); disc.material.opacity = .22; disc.material.color.set(new THREE.Color(1.6, .5, 2.2));
+  const beamM = add.clone(); beamM.color.set(new THREE.Color(3.2, .9, 2.6)); const beams = [0, 1].map(() => new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 1, 6).translate(0, -.5, 0), beamM));
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(.35, 16, 12), add.clone()); const g = new THREE.Group(); g.add(ring, disc, flash, ...beams); g.visible = false; stage.add(g);
+  return TW.rv.fx = { g, ring, disc, beams, flash }; }
+function twRevealEnd() { const R = TW.rv; R.t = -1; TW.clip.constant = 1e5; if (R.fx) R.fx.g.visible = false; }
+function twRevealTick(dt) { const R = TW.rv; if (!R.on) { if (R.t >= 0) twRevealEnd(); R.pend = false; return; } twClipModel();
+  if (R.pend && R.t >= 0 && R.model === model) R.pend = false; /* already building this one */
+  if (R.pend && model && model.visible && RECS[CHARS[selIdx].id] && model === RECS[CHARS[selIdx].id].scene) { R.pend = false; R.t = 0; R.model = model; const rec = RECS[CHARS[selIdx].id];
+    if (!rec.twH) { let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); selRoot.updateMatrixWorld(true); rec.twH = h ? h.getWorldPosition(new THREE.Vector3()).y - selRoot.getWorldPosition(new THREE.Vector3()).y + .22 : 1.75; }
+    R.h = rec.twH; try { sfxSet('plasma', .22, 1.55, 1.7); } catch (e) {} }
+  if (R.t < 0) return; R.t += dt; const F = twRevealFx(), T = R.flash + R.scan + R.end, u = R.t, base = selRoot.getWorldPosition(new THREE.Vector3());
+  const sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  let y; if (u < R.flash) y = -.05; else y = -.05 + (R.h + .1) * sm((u - R.flash) / R.scan); TW.clip.constant = base.y + y; // keep y <= the plane
+  F.g.visible = true; F.g.position.set(base.x, base.y, base.z); F.ring.position.y = F.disc.position.y = y; const scanOn = u >= R.flash && u < R.flash + R.scan; F.ring.visible = F.disc.visible = scanOn;
+  F.ring.scale.setScalar(.8 + .25 * Math.sin(u * 40)); const top = 2.08, t = performance.now() / 1000;
+  F.beams.forEach((b, i) => { b.visible = scanOn; const a = t * 11 + i * Math.PI, from = new THREE.Vector3(Math.sin(a) * .5, top, Math.cos(a) * .5), to = new THREE.Vector3(Math.sin(a + 1.2) * .4, y, Math.cos(a + 1.2) * .4);
+    b.position.copy(from); b.scale.set(1, from.distanceTo(to), 1); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize()); });
+  const fl = u < R.flash ? 1 - u / R.flash : u > R.flash + R.scan ? 1 - (u - R.flash - R.scan) / R.end : 0; F.flash.visible = fl > 0; F.flash.position.y = u < R.flash ? .1 : R.h - .1; F.flash.scale.setScalar(.4 + (1 - fl) * 1.6); F.flash.material.opacity = fl * .8;
+  if (TW.frontPod) { const P = TW.frontPod, k = u < R.flash ? 1 - u / R.flash : scanOn ? .35 : 0; P.ringM.color.copy(P.col).multiplyScalar(2.2 + 3 * k); P.capM.opacity = Math.max(P.capM.opacity, scanOn ? .9 : k); }
+  if (!R.clang && u >= R.flash + R.scan) { R.clang = 1; try { sfxSet('clang', .35, 1.35, 1.45); } catch (e) {} }
+  if (u >= T) { R.clang = 0; twRevealEnd(); if (TW.frontPod) TW.frontPod.ringM.color.copy(TW.frontPod.col).multiplyScalar(2.2); } }
 // SWIPE: on the canvas only (the buttons keep their taps), horizontal drags turn it; velocity from the last ~80 ms of samples
 addEventListener('pointerdown', e => { if (!TW.on || !selecting || !TW.pods || (typeof MM !== 'undefined' && MM.at) || menuOpen() || !e.target || e.target.tagName !== 'CANVAS') return; TW.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, on: false, S: [] }; }, true);
 addEventListener('pointermove', e => { const D = TW.drag; if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
@@ -1180,6 +1212,8 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; GRIP.fing = on; try { localStorage.setItem('jax.fgrip', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); let on = (() => { try { return localStorage.getItem('jax.dready') !== '0'; } catch (e) { return true; } })(); const lbl = () => b.textContent = 'DUAL READY ' + (on ? 'ON' : 'OFF'); lbl(); /* (878) the duals' ready hold: forearms up (09 dualReady; DREADY is made after this part: only touched on a press) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; DREADY.on = on; try { localStorage.setItem('jax.dready', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE REVEAL ' + (TW.rv.on ? 'ON' : 'OFF'); lbl(); /* (881) the materialize when the wheel lands */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.rv.on = !TW.rv.on; try { localStorage.setItem('jax.treveal', TW.rv.on ? '1' : '0'); } catch (er) {} if (!TW.rv.on) twRevealEnd(); lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE WHEEL ' + (TW.on ? 'ON' : 'OFF'); lbl(); /* (880) the hero wheel (OFF = the old arrows) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.on = !TW.on; try { localStorage.setItem('jax.twheel', TW.on ? '1' : '0'); } catch (er) {} if (!TW.on) twHide(false); lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE LOGO 3D ' + (TLOGO.on ? 'ON' : 'OFF'); lbl(); /* (843) the logo in the scene: the robot flies IN FRONT of it */
