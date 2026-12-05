@@ -73,7 +73,7 @@ function secBuildSb() { SEC.built = true; const [x, z] = SEC.at, P = player;
   SEC.sb = { M, bases, B: secMake(host, bases.map(S => ({ p: S.c, alive: () => S.alive }))) };
   P.pos.set(x, 0, z + 12); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
 function secTick(dt) { if (SEC.on && !SEC.built) { SEC.w = (SEC.w || 0) + dt; if (SEC.w > 1) try { secBuildSb(); } catch (e) { SEC.err = String(e && e.stack || e).slice(0, 300); SEC.on = false; console.warn('secbeacon', e); } }
-  for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); secDomeTick(B, dt); secRadioTick(B); } secArrow(); secArmTick(dt); }
+  let safe = false; for (const B of SEC.list) { secTickOne(B, dt); secPulseTick(B, dt); secDomeTick(B, dt); secRadioTick(B); if (secSafeTick(B, dt)) safe = true; } secSafePill(safe); secArrow(); secArmTick(dt); }
 setTimeout(() => aimRegister(2, 'secstand', add => { if (!SEC.sb) return; for (const S of SEC.sb.bases) if (S.alive) add(() => S.c.clone().setY(S.c.y + 1.4), 1.3, S.T); }), 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON: ' + (SEC.mode === 'PYLON' ? 'SEPARATE PYLON' : 'CENTRAL MACHINE') + ' (reload)'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SEC.mode = SEC.mode === 'PYLON' ? 'MACHINE' : 'PYLON'; lb(); try { localStorage.setItem('jax.secmode', SEC.mode); } catch (er) {} }); perfRow('ENEMIES', b);
@@ -232,3 +232,39 @@ function secRadioTick(B) { if (B.armed && !B.pulse && !B.saidSecured) { B.saidSe
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON RADIO VOICE ' + (SECR.voice ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECR.voice = !SECR.voice; lb(); try { localStorage.setItem('jax.secvoice', SECR.voice ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b);
   if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECR, radio: t => secRadio(t || 'Sector four secured.') }); try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) {} }, 0);
+// ================================================================ STEP 6: THE SAFE ZONE (docs/BEACONS.md 4: "SAFE ZONE: ammo / grenade crates drop in by a small ship, the jetpack
+// recharges, health tops up"). An ARMED beacon's ring (SECS.r m round it) is a safe zone:
+//  * standing in it: health ticks back up (SECS.hp chunks / s) and the jetpack refills; a SAFE ZONE pill (pink) while she's in it.
+//  * SUPPLY DROP: a little SHIP flies in from the edge of the area (a dart: hull, wings, two pink thruster cones -- shaped light), slows to a hover over the beacon's
+//    pad, drops a supply CRATE on a short thruster fall, and flies off. Walk into the crate = a burst of loot rolls (ammo / grenades / power, the loot table's
+//    'crate'). Once when the zone opens, then every SECS.every s while she's near (one crate at a time).
+// Perf ENEMIES: BEACON SAFE ZONE ON / OFF, SUPPLY DROP EVERY (s).
+const SECS = { on: true, r: 9, hp: 1.2, every: 50, rolls: 4 };
+try { if (localStorage.getItem('jax.secsafe') === '0') SECS.on = false; const v = parseFloat(localStorage.getItem('jax.secdrop')); if (v >= 15 && v <= 180) SECS.every = v; } catch (e) {}
+function secShip() { const g = new THREE.Group(), mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m; };
+  mk(new THREE.ConeGeometry(.55, 2.6, 6).rotateX(Math.PI / 2), SECM.metal); mk(new THREE.BoxGeometry(3.2, .12, .9).translate(0, 0, -.35), SECM.trim); mk(new THREE.BoxGeometry(.12, .6, .7).translate(0, .35, -.9), SECM.trim);
+  const fl = []; for (const sx of [-.9, .9]) { const n = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, .5, 8).rotateX(Math.PI / 2).translate(sx, 0, -1.1), SECM.metal); g.add(n); const f = new THREE.Mesh(new THREE.ConeGeometry(.17, 1.1, 8, 1, true).rotateX(-Math.PI / 2).translate(sx, 0, -1.9), SECM.dash); f.material = SECM.lit; g.add(f); fl.push(f); }
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(3.25, .03, .05).translate(0, .07, -.05), SECM.lit); g.add(strip); g.userData.fl = fl; scene.add(g); return g; }
+function secDropStart(B) { const a = rand(0, 6.28), R = Math.max(30, (B.dome && B.dome.R) || 30) + 20, from = B.c.clone().add(new THREE.Vector3(Math.sin(a) * R, 24, Math.cos(a) * R)), at = B.c.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(3.5, 5.5)));
+  at.y = hiveTop(at.x, at.z); B.drop = { st: 'in', t: 0, ship: secShip(), from, hover: at.clone().setY(at.y + 9), at, crate: null }; B.drop.ship.position.copy(from); sfxSet('whoosh', .45, .5, .6); }
+function secDropTick(B, dt) { const D = B.drop, P = player; if (!D) return; D.t += dt; const s = D.ship;
+  if (s) for (const f of s.userData.fl) f.scale.set(1, 1, .8 + .4 * Math.random());
+  if (D.st === 'in') { const u = Math.min(1, D.t / 3.2), e = 1 - Math.pow(1 - u, 3); s.position.lerpVectors(D.from, D.hover, e); s.lookAt(D.hover.x, D.hover.y - 1, D.hover.z); if (u >= 1) { D.st = 'hover'; D.t = 0; } }
+  else if (D.st === 'hover') { s.position.y = D.hover.y + Math.sin(D.t * 4) * .12; if (D.t > .6 && !D.crate) { D.crate = lootCrate(D.hover.x, D.hover.y - 1.4, D.hover.z); D.crate.scale.setScalar(.8); D.cv = 0; sfxSet('imp_metal', .4, .7, .8); tsfx && tsfx('latch'); } if (D.t > 1.4) { D.st = 'out'; D.t = 0; D.to = D.hover.clone().add(new THREE.Vector3(rand(-60, 60), 30, rand(-60, 60))); sfxSet('whoosh', .4, .6, .7); } }
+  else if (D.st === 'out') { const u = Math.min(1, D.t / 3); s.position.lerpVectors(D.hover, D.to, u * u); s.lookAt(D.to); if (u >= 1) { scene.remove(s); D.ship = null; D.st = 'done'; } }
+  if (D.crate && !D.landed) { D.cv = (D.cv || 0) + dt * 9; D.crate.position.y = Math.max(D.at.y + .45 * .8, D.crate.position.y - D.cv * dt * 2.2); if (Math.random() < .5) puff(D.crate.position.clone().setY(D.crate.position.y - .5), new THREE.Vector3(rand(-.4, .4), -2, rand(-.4, .4)), .25, .1, .4, 0xffd0f0, 0xff3ab0, true, .6, 1);
+    if (D.crate.position.y <= D.at.y + .37) { D.landed = true; sfxThud(); shake = Math.max(shake, .08); for (let q = 0; q < 8; q++) puff(D.at.clone().setY(D.at.y + .1), new THREE.Vector3(rand(-2, 2), rand(.3, 1), rand(-2, 2)), rand(.3, .5), .2, .6, 0xcfc4b8, 0x6a6058, false, .6, 2); } }
+  if (D.crate && D.landed && P.pos.distanceTo(D.crate.position) < 1.6) { const p = D.crate.position.clone().setY(D.crate.position.y + .5); scene.remove(D.crate); D.crate = null; for (let q = 0; q < SECS.rolls; q++) setTimeout(() => lootRoll(p.clone(), 'crate'), q * 140); if (!sfxSet('powerup', .55, 1.05, 1.1)) sfxPickup(); hiveToast('SUPPLY DROP', ''); }
+  if (D.st === 'done' && !D.crate) B.drop = null; }
+function secSafeTick(B, dt) { if (!SECS.on || !B.armed || B.pulse) return false; const P = player, inR = Math.hypot(P.pos.x - B.c.x, P.pos.z - B.c.z) < SECS.r && Math.abs(P.pos.y - B.c.y) < 6;
+  if (inR && !P.down) { const hp = P.hp ?? HP.max; if (hp < HP.max) { B.hpAcc = (B.hpAcc || 0) + dt * SECS.hp; if (B.hpAcc >= 1) { B.hpAcc -= 1; P.hp = Math.min(HP.max, hp + 1); try { hpDraw(); } catch (e) {} } } JET.fuel = Math.min(JET.max, JET.fuel + dt * 2); }
+  const near = Math.hypot(P.pos.x - B.c.x, P.pos.z - B.c.z) < 60; if (near && !B.drop && (B.dropT = (B.dropT ?? 4) - dt) <= 0) { B.dropT = SECS.every; secDropStart(B); } secDropTick(B, dt); return inR; }
+function secSafePill(show) { let el = SECS.el; if (!el) { if (!show) return; el = SECS.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translateX(-50%);z-index:20;pointer-events:none;padding:4px 12px;border-radius:999px;background:rgba(40,8,32,.7);border:1px solid #ff5ad2;color:#ffd6f3;font:900 10px system-ui,sans-serif;letter-spacing:.24em'; el.textContent = 'SAFE ZONE'; document.body.appendChild(el); }
+  el.style.display = show && !selecting ? 'block' : 'none'; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON SAFE ZONE ' + (SECS.on ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECS.on = !SECS.on; lb(); try { localStorage.setItem('jax.secsafe', SECS.on ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b);
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = 15; inp.max = 180; inp.step = 5; inp.value = SECS.every; inp.style.flex = '1'; const l = () => t.textContent = 'SUPPLY DROP EVERY ' + SECS.every + ' s'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { SECS.every = +inp.value; l(); try { localStorage.setItem('jax.secdrop', SECS.every); } catch (er) {} }); r.append(t, inp); perfRow('ENEMIES', r);
+  if (window.JAX && window.JAX.sec) Object.assign(window.JAX.sec, { SECS, drop: () => { const B = SEC.list[0]; if (B && !B.drop) secDropStart(B); return B && B.drop ? B.drop.st : null; }, dropInfo: () => { const B = SEC.list[0], D = B && B.drop; return D ? { st: D.st, crate: !!D.crate, landed: !!D.landed, ship: D.ship ? D.ship.position.toArray().map(v => +v.toFixed(1)) : null } : null; }, hp: v => { if (v != null) { player.hp = v; JET.fuel = 0; } return [player.hp, HP.max, +JET.fuel.toFixed(2)]; } }); }, 0);
+BANNER.msg['SUPPLY DROP'] = ['SUPPLY', 'DROP'];
