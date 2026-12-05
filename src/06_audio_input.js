@@ -767,7 +767,7 @@ function readInput() {
   const rl = Math.hypot(pads.R.x, pads.R.y);
   const now = performance.now();
   { const p = hoverPad(); /* (build 626: either stick) (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
-    if (HCATCH.holdDJ && p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpSide = player.jumpSide; } }
+    if (HCATCH.holdDJ && p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpHold = true; input.jumpSide = player.jumpSide; } /* (869) jumpHold: the hold's double jump sounds as the jet, not a jump */ }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
