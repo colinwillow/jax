@@ -822,20 +822,23 @@ function readInput() {
     if (weapon() === 'dual') { const r = g.rt > .4, l = g.lt > .4; input.firing = r || l || (TPS.lock && mouse.down); DUAL.side = r && l ? 'A' : r ? 'R' : 'L'; ADS.on = false; } // (build 189) dual: RT = the right gun, LT = the left, both = alternating
     if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
     if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; padA.t0 = performance.now(); } padA.held = g.held(0); // (build 187) A held in the air = the jetpack
-    if (g.hit(1)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
+    /* (build 900, his: CoD Xbox: "he keeps pressing X expecting a pickup") B = MELEE (X's old verb: in the air the air attack; L stick DOWN + B = the slam), X HELD = PICK UP /
+       INTERACT (a world gun, the bike), Y = the next weapon, L3 = the DODGE (B's old verb), R3 = the slide (zoom 2 down the scope). The EMP keeps X while a missile
+       is near (09e EMP PAD) -- then X fires it, never a pickup. */
+    if (g.hit(10)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
     // (his: "you're supposed to be able to melee in the air; on gamepad it just slams down to the ground. To slam you have to push DOWN + melee")
-    // X in the air = the air attack; only the left stick held DOWN (toward the camera) + X = the slam
-    if (g.hit(2)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); } }
+    // B (build 900; was X) in the air = the air attack; only the left stick held DOWN (toward the camera) + B = the slam
+    if (g.hit(1)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); } }
     { const up = g.ry < -.8; if (up && !GP.ryUp && ((player.wr && (player.wr.kind === 'up' || player.wr.kind === 'cling')) || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
-    if (SCOPE.want && g.hit(11)) SCOPE.step = SCOPE.step === 2 ? 1 : 2; /* (build 891) R3 down the scope = zoom 2 (09f) */ else if ((g.hit(10) || g.hit(11)) && player.grounded) input.slide = true; // (build 188) click EITHER stick = the slide
+    if (SCOPE.want && g.hit(11)) SCOPE.step = SCOPE.step === 2 ? 1 : 2; /* (build 891) R3 down the scope = zoom 2 (09f) */ else if (g.hit(11) && player.grounded) input.slide = true; /* (build 900) R3 only: L3 is the dodge */ // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
     // (build 473, his: "Y = PICK UP / EQUIP weapons, plus swapping"): Y HELD by a world gun = the equip hold (the ring, 401); a Y TAP with none in reach = the next
-    // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (LB still equips too.)
-    if (g.hit(3)) { GP.yT = performance.now(); GP.yN = 0; GP.yNear = !!LOAD.near; } if (GP.yT && g.held(3)) GP.yN++; if (GP.yT && !g.held(3)) { if (!GP.yNear && !LOAD.near && (performance.now() - GP.yT < 350 || GP.yN <= 2)) { HOL.on = false; swapTo(wpn + 1); } GP.yT = 0; }
+    // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (SUPERSEDED by build 900: X pickup, B melee, Y next, L3 dodge.)
+    if (g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } /* (build 900) Y = the next weapon, always (the pickup is X's now) */
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
     input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 864) LB is ONLY the sprint now */
-    LOAD.padHold = g.held(3); /* (build 864, his: "Y should be the way you swap weapons rather than LB"): Y HELD by a world gun = the equip hold (05g), a Y TAP = the next gun; LB no longer equips */
+    LOAD.padHold = g.held(2) && !(typeof EMP !== 'undefined' && EMP.padOwn); /* (build 900) X HELD = the pickup / interact hold (05g, the bike); was Y */ // /* (build 864, his: "Y should be the way you swap weapons rather than LB"): Y HELD by a world gun = the equip hold (05g), a Y TAP = the next gun; LB no longer equips */
     if (g.hit(5) && airNadeOK()) airNadeDown('pad'); else if (AIRNADE.btn === 'pad' && !g.held(5)) airNadeUp(); /* (build 677) in the air: tap = drop, hold = drop aim */
     else if (g.hit(5)) { QN.held = true; GP.qn = true; } else if (QN.held && !g.held(5) && !QN.key) { QN.held = false; GP.qn = false; quickNade(); } /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */

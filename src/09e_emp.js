@@ -24,7 +24,7 @@
 //  * THE WARNING: the grenade COOK tick (the recorded beep, 06 sfxBeep) as a countdown -- faster AND higher as the nearest missile closes (880 -> 1450 Hz,
 //    .6 s -> .07 s), then SOLID (the beep looped) inside the perfect window. One stream: only the nearest missile ever drives it.
 //  * THE BUTTON: a round glass EMP button next to the grenade button (its rim = the cooldown). Perf EMP TOUCH: BUTTON (default) / GRENADE DOUBLE-TAP /
-//    LEFT TAP; EMP PAD: X WHEN A MISSILE IS NEAR (default; otherwise X stays melee) / X ALWAYS / OFF; key X always.
+//    LEFT TAP; EMP PAD: X WHEN A MISSILE IS NEAR (default; otherwise X is the pickup / interact hold, build 900) / X ALWAYS / OFF; key X always.
 //  * THE MOVE (EMPMV, procedural on the rig, no clip): GATHER (EMPMV.gather s) -- arms pulled in to the chest, a slight crouch, head down, cyan arcs
 //    crackling between her hands and over her arms; every missile inside EMP.R is CAUGHT (frozen in the air, trembling, a line to her hands) -- the
 //    perfect check is made at the catch. Then the THRUST -- arms flung out wide, chest open, head up -- and the PULSE: a flat shock ring + an upright
@@ -254,7 +254,7 @@ setTimeout(() => { const sec = 'EMP';
   const cyc = (lbl, get, flip) => { const b = document.createElement('button'), draw = () => { b.textContent = lbl + ': ' + get(); }; draw();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); flip(); empSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); perfRow(sec, b); };
   cyc('EMP TOUCH', () => ({ BUTTON: 'EMP BUTTON', 'GREN 2TAP': 'BUTTON + GRENADE DOUBLE-TAP', 'LEFT TAP': 'BUTTON + LEFT-PAD TAP' })[EMP.touch] + ' (+ key X)', () => { EMP.touch = EMP.touches[(EMP.touches.indexOf(EMP.touch) + 1) % EMP.touches.length]; });
-  cyc('EMP PAD', () => ({ 'X NEAR': 'X WHEN A MISSILE IS NEAR', 'X ALWAYS': 'X ALWAYS (no melee)', OFF: 'OFF' })[EMP.pad], () => { EMP.pad = EMP.pads[(EMP.pads.indexOf(EMP.pad) + 1) % EMP.pads.length]; });
+  cyc('EMP PAD', () => ({ 'X NEAR': 'X WHEN A MISSILE IS NEAR', 'X ALWAYS': 'X ALWAYS (no pickup)', OFF: 'OFF' })[EMP.pad], () => { EMP.pad = EMP.pads[(EMP.pads.indexOf(EMP.pad) + 1) % EMP.pads.length]; });
   const num = (lbl, get, set, lo, hi, step, fmt) => { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
     row.innerHTML = `<span style="flex:1;font-size:10px">${lbl}</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>`;
     const val = row.querySelector('b'), draw = () => { val.textContent = fmt(get()); }; draw();

@@ -4,7 +4,7 @@
 // a fake headlight cone + pool (no realtime light: no shader recompiles), one tail-streak ribbon. Everything tunable sits in the perf panel's BIKE section
 // (remembered: jax.bike). Hooks: update() calls bikePre (the ride eats the sticks before she can use them), the frame loop calls bikePost after update
 // (her pose on the bike, the chase cam). Debug: JAX.bike.
-//   CONTROLS: walk up to it, the cyan ring shows -> HOLD (the right thumb still, G, or pad LB) = get on; the same hold = get off.
+//   CONTROLS: walk up to it, the cyan ring shows -> HOLD (the right thumb still, G, or pad X) = get on; the same hold = get off.
 //   Riding: left stick = throttle + steer, relative to the camera like her run (pull back = brake, then reverse); jump (tap / Space / A) = BOOST.
 const BIKE = { on: /[?&]sb=bike\b/.test(location.search), built: false, ride: false, err: 0, root: null, C: [-215, 0],   /* (track pass) out past the hub's authored cross: the oval needs ~200 x 100 m */
   pos: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, speed: 0, yawRate: 0, bank: 0, pitch: 0, wheelie: 0, wheelieKick: 0, sq: 0, vy: 0, gvy: 0, air: false, airT: 0,

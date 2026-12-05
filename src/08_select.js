@@ -315,8 +315,8 @@ function pmShow(sub) { PMENU.sub = sub === 'main' ? '' : sub; const c = document
   else if (PMENU.sub === 'quit') { txt('Quit to the title? There are no saves yet, so this run is lost.'); two(pmBtn('QUIT', pmQuit, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
   else if (PMENU.sub === 'hero') { txt('Heroes are picked on the title screen. Go there now? This run is lost.'); two(pmBtn('TO TITLE', pmQuit, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
   else if (PMENU.sub === 'controls') { txt('<b>TOUCH</b> &nbsp;left thumb: move · right thumb: aim + fire (drag), tap: jump, swipe up: jet, swipe down: slam / dodge · hold still on a gun: pick it up · '
-      + 'weapon row: switch · bomb button: grenade (hold to aim) · MENU: this menu<br><b>GAMEPAD</b> &nbsp;left stick: move · right stick: look · RT: shoot · LT: aim · A: jump (hold: jet) · B: dodge · X: melee (air + down: slam) · '
-      + 'Y: pick up / equip (hold; tap: next weapon) · RB: grenade · d-pad: weapons · START: this menu<br><b>KEYS</b> &nbsp;W A S D: move · mouse: look · click: shoot · Space: jump · Shift / Q: dodge · F: melee · G: grenade · 1-7 / E: weapons · Esc: this menu');
+      + 'weapon row: switch · bomb button: grenade (hold to aim) · MENU: this menu<br><b>GAMEPAD</b> &nbsp;left stick: move · right stick: look · RT: shoot · LT: aim · A: jump (hold: jet) · B: melee (air + down: slam) · X: pick up / interact (hold; EMP when a missile is near) · '
+      + 'Y: next weapon · L3: dodge · R3: slide · LB: sprint · RB: grenade · d-pad: weapons · START: this menu<br><b>KEYS</b> &nbsp;W A S D: move · mouse: look · click: shoot · Space: jump · Shift / Q: dodge · F: melee · G: grenade · 1-7 / E: weapons · Esc: this menu');
     c.appendChild(pmBtn('BACK', () => pmShow('main'))); }
   PMENU.el.textContent = ''; PMENU.el.appendChild(c); if (document.body.classList.contains('gpnav')) mnavCardOpen(); }
 function pmDuck(on) { try { if (MASTER) MASTER.gain.value = on ? VOL * .25 : VOL; } catch (e) {} }
