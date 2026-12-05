@@ -1086,9 +1086,17 @@ const SANDBOXES = [
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
   { q: 'sb=emp', name: 'EMP vs MISSILES', d: 'turrets fire homing rockets: hear the lock tone, EMP them at the last second (09e)' },
 ];
+// (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
+// FILM MODE (body.film). QUIT TO TITLE from a sandbox: sbTitleUrl() -- the page without the sandbox query (a sandbox's world is built at boot)
+const SBNOW = SANDBOXES.find(S => new RegExp('[?&]' + S.q.replace('=', '\\=') + '(&|$)').test(location.search)) || null;
+function sbTitleUrl() { return SBNOW ? './index.html' : null; }
+if (SBNOW) { const el = document.createElement('div'); el.id = 'sblabel'; el.innerHTML = '<i>SANDBOX</i>' + SBNOW.name; /* two short lines: it fits the top gap between the health frame and the minimap (~78 px on a phone), above the combo */ document.body.appendChild(el);
+  const st = document.createElement('style'); st.textContent = '#sblabel { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 3px); transform: translateX(-50%); z-index: 6; pointer-events: none; font: 800 8px/1.15 system-ui, sans-serif; letter-spacing: .12em; color: #bff8ff; opacity: .5; padding: 2px 7px 3px; text-align: center; max-width: 30vw; border-radius: 8px; background: rgba(20,24,40,.28); border: 1px solid rgba(160,240,255,.18); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #sblabel i { display: block; font-style: normal; font-size: 6.5px; letter-spacing: .3em; opacity: .75; } body.selecting #sblabel, body.film #sblabel { display: none; }'; document.head.appendChild(st);
+  setInterval(() => { if (selecting) return; const vis = id => { const e = document.getElementById(id); if (!e || e.offsetParent === null && getComputedStyle(e).position !== 'fixed') return null; const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
+    const L = vis('hudstack'), R = ['thudmap', 'mapframe', 'minimap'].map(vis).find(Boolean); const x = L && R && R.left > L.right ? (L.right + R.left) / 2 : innerWidth / 2; el.style.left = Math.round(x) + 'px'; }, 500); } /* centred in the real gap between the health frame and the map */
 function sbOpen() { const box = document.getElementById('sandboxes'), list = document.getElementById('sblist'); if (!box) return;
   if (!list.childElementCount) for (const S of SANDBOXES) { const b = document.createElement('button'); b.className = 'sbx'; b.innerHTML = S.name + '<small>' + S.d + '</small>';
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} location.href = './index.html?' + S.q; }); list.appendChild(b); }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} location.href = './index.html?' + S.q + '&go=1'; /* (874) straight in: no title, no PLAY STORY */ }); list.appendChild(b); }
   box.classList.add('on'); }
 { const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'); if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); box.classList.remove('on'); });
   if (box) box.addEventListener('pointerdown', e => { if (e.target === box) box.classList.remove('on'); }); }

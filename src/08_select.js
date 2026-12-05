@@ -28,11 +28,13 @@ loadChar(CHARS[selIdx]).then(() => {
     /* (build 754, his: "when it's done loading there's a START button -- that way you can cue the music on that click; right now on the main screen you click and it doesn't make a noise"):
        the loaded screen waits for a tap on TAP TO START (the tap unlocks audio + starts the music, then fades into the title). Perf DEBUG: LOAD SCREEN START: TAP / AUTO (jax.loadtap); automation (webdriver) skips it */
     let tap = true; try { tap = localStorage.getItem('jax.loadtap') !== '0'; } catch (e) {} if (navigator.webdriver && !/[?&]tapstart/.test(location.search)) tap = false;
+    /* (874, his: 'you click SANDBOX, pick a sandbox, and it takes you back to the start screen ... then you have to click PLAY STORY'): a sandbox launch (&go=1, 10 sbOpen) skips the tap AND the title: straight into play with the saved hero; the flag leaves the URL */
+    const autoGo = /[?&]go=1\b/.test(location.search); if (autoGo) { tap = false; try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]go=1\b/, '').replace(/^&/, '?') + location.hash); } catch (e) {} }
     /* (build 769, his: "not lined up -- you press start, the whole thing moves up, you have to press it again, and the animation doesn't play in the right spot... only one tap"):
        ONE fixed box: PRESS (blinking) above a canvas the size of one flipbook frame, showing frame 0 (pulsing); ONE tap anywhere on the screen plays frames 0..15
        IN THAT SAME canvas (nothing is swapped, nothing moves), then the screen fades into the title. ?tapstart forces it under automation (for a check) */
     const FLIPS = { fps: 24, img: new Image() }; FLIPS.img.src = './images/ui/start_flip.webp?v=' + BUILD;
-    if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
+    if (autoGo) setTimeout(() => { go(); selGo(); }, 350); else if (!tap) setTimeout(go, 350); else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
       const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: min(86vw, 560px); pointer-events: none; }
         #lstart img { display: block; width: 58%; height: auto; margin: 0 auto 2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } }
         #lstart canvas { display: block; width: 100%; height: auto; } #lstart canvas.idle { animation: lstartP 1.8s ease-in-out infinite; } @keyframes lstartP { 50% { opacity: .72; } }`;
@@ -325,7 +327,7 @@ function pmReset() { const G0 = new Set(), T0 = new Set(); pmGpuSet(scene, G0, T
     for (const g of G0) if (!G1.has(g)) g.dispose(); for (const t of T0) if (!T1.has(t)) t.dispose(); /* a pooled one that comes back just uploads again */ }, 50); const P = player; P.hp = HP.max; if (P.vel) P.vel.set(0, 0, 0); try { hpDraw(); } catch (e) {} try { gpReset('pause'); } catch (e) {}
   try { if (typeof MG !== 'undefined' && MG.sndOn) { mgSnd('stop'); MG.sndOn = false; } } catch (e) {} try { for (const g of grenades.splice(0)) if (g.m) scene.remove(g.m); } catch (e) {} }
 function pmRestart() { pmClose(); pmReset(); try { portalArrive(); } catch (e) {} }
-function pmQuit() { pmClose(); pmReset(); try { if (NET.on && typeof netLeave === 'function') netLeave(); } catch (e) {}
+function pmQuit() { if (typeof sbTitleUrl === 'function' && sbTitleUrl()) { location.href = sbTitleUrl(); return; } /* (874) from a SANDBOX: its world is built at boot -- the plain page is the title */ pmClose(); pmReset(); try { if (NET.on && typeof netLeave === 'function') netLeave(); } catch (e) {}
   selecting = true; document.body.classList.add('selecting'); try { titleLeave(); } catch (e) {}
   if (model) { model.removeFromParent(); model.position.set(0, 0, 0); model.visible = true; } useChar(charId); /* back on the title stage (useChar parents to selRoot while selecting) */
   try { heroPreload(); } catch (e) {} mnavSet(null); PMENU.quits = (PMENU.quits || 0) + 1; }
