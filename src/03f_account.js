@@ -32,7 +32,7 @@ async function acctRpc(fn, args) { return acctFetch('/rest/v1/rpc/' + fn, { meth
 async function acctEco() { const u = encodeURIComponent(ACCT.uid); /* crates + blueprints + the odds + the costs (+ her SCRAP) */
   const [cr, bp, od, rv, pr] = await Promise.all([acctFetch('/rest/v1/crates_owned?select=id,series,source,earned_at&opened_at=is.null&user_id=eq.' + u + '&order=id'),
     acctFetch('/rest/v1/blueprints?select=id,item_id,created_at&built_at=is.null&user_id=eq.' + u + '&order=id'), acctFetch('/rest/v1/crate_odds?select=series,rarity,sort,chance&order=series,sort'),
-    acctFetch('/rest/v1/rarity_values?select=rarity,build_cost,dup_scrap'), acctFetch('/rest/v1/profiles?select=name,scrap&id=eq.' + u)]);
+    acctFetch('/rest/v1/rarity_values?select=rarity,build_cost,dup_scrap'), acctFetch('/rest/v1/profiles?select=name,scrap,tag&id=eq.' + u)]);
   try { ACCT.shop = await acctRpc('cos_shop', {}); } catch (e) {} /* (983) today's rotation */
   ACCT.crates = cr || []; ACCT.bps = bp || []; ACCT.odds = od || []; ACCT.costs = {}; for (const r of rv || []) ACCT.costs[r.rarity] = r; if (pr && pr[0]) ACCT.profile = pr[0];
   if (typeof lkRefresh === 'function') lkRefresh(); }
@@ -41,12 +41,20 @@ async function acctEarn(reason) { if (ACCT.st !== 'in') return null; try { const
     if (r && r.granted) { const sr = r.series || ''; acctToast('CRATE EARNED · ' + sr.toUpperCase() + ' SERIES · +' + r.scrap + ' SCRAP'); await acctEco(); } return r; }
   catch (e) { return null; } }
 ACCT.on = !navigator.webdriver && !/[?&]noacct\b/.test(location.search);
-function acctSet(st, err) { ACCT.st = st; if (err !== undefined) ACCT.lastErr = String(err || '').slice(0, 80); if (ACCT.lbl) ACCT.lbl(); }
+function acctSet(st, err) { ACCT.st = st; if (err !== undefined) ACCT.lastErr = String(err || '').slice(0, 140); if (ACCT.lbl) ACCT.lbl(); if (typeof lkRefresh === 'function') lkRefresh(); }
+// (988) a READABLE reason (shown on the perf panel's ACCOUNT line and in the locker header): the status + the server's words + where to fix it
+function acctWhy(st, msg, path) { const m = msg || ('HTTP ' + st);
+  if (/anonymous sign-ins are disabled|anonymous/i.test(m) && /signup/.test(path)) return st + ' guest sign-in is OFF (Supabase: Authentication > Sign In / Providers > Allow anonymous sign-ins)';
+  if (/signups? not allowed|signup(s)? (are )?disabled/i.test(m)) return st + ' new sign-ups are OFF (Supabase: Authentication > Sign In / Providers > Allow new users to sign up)';
+  if (/captcha/i.test(m)) return st + ' captcha is ON (Supabase: Authentication > Attack Protection > captcha: off, or the game needs a captcha)';
+  if (st === 429) return '429 too many sign-ins from this network, wait a few minutes (' + m + ')';
+  if (st === 404 && /rpc|rest/.test(path)) return '404 the server is missing ' + path.replace(/^\/rest\/v1\/(rpc\/)?/, '').replace(/\?.*$/, '') + ' (run supabase/schema.sql again)';
+  return st + ' ' + m; }
 async function acctFetch(path, o = {}) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ACCT.timeout);
   const h = Object.assign({ apikey: ACCT.key, 'Content-Type': 'application/json' }, o.headers || {}); if (ACCT.sess && ACCT.sess.access_token && !o.noAuth) h.Authorization = 'Bearer ' + ACCT.sess.access_token;
   try { const r = await fetch(ACCT.url + path, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined, signal: ac.signal });
     const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
-    if (!r.ok) { const e = new Error((j && (j.msg || j.message || j.error_description || j.error)) || ('HTTP ' + r.status)); e.status = r.status; throw e; } return j; }
+    if (!r.ok) { const e = new Error(acctWhy(r.status, String((j && (j.msg || j.message || j.error_description || j.error)) || ''), path)); e.status = r.status; throw e; } return j; }
   finally { clearTimeout(tm); } }
 function acctKeep(s) { if (!s || !s.access_token) return; ACCT.sess = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (Math.floor(Date.now() / 1000) + (s.expires_in || 3600)), uid: (s.user && s.user.id) || (ACCT.sess && ACCT.sess.uid) };
   ACCT.uid = ACCT.sess.uid; try { localStorage.setItem(ACCT.skey, JSON.stringify(ACCT.sess)); } catch (e) {} }
@@ -57,14 +65,19 @@ async function acctSignIn() { /* the saved guest (refreshed when due), else a NE
     catch (e) { if (e.status !== 400 && e.status !== 401 && e.status !== 403) throw e; /* a dead refresh token: start a new guest below */ } }
   ACCT.sess = null; acctKeep(await acctFetch('/auth/v1/signup', { method: 'POST', body: { data: {} }, noAuth: true })); if (!ACCT.sess) throw new Error('no session'); }
 async function acctPull() { const u = encodeURIComponent(ACCT.uid);
-  const [pr, inv, lo] = await Promise.all([acctFetch('/rest/v1/profiles?select=name,scrap&id=eq.' + u), acctFetch('/rest/v1/inventory?select=item_id&user_id=eq.' + u), acctFetch('/rest/v1/loadout?select=slot,item_id,updated_at&user_id=eq.' + u)]);
+  const [pr, inv, lo] = await Promise.all([acctFetch('/rest/v1/profiles?select=name,scrap,tag&id=eq.' + u), acctFetch('/rest/v1/inventory?select=item_id&user_id=eq.' + u), acctFetch('/rest/v1/loadout?select=slot,item_id,updated_at&user_id=eq.' + u)]);
   ACCT.profile = pr && pr[0] || null; ACCT.owned = new Set((inv || []).map(r => r.item_id)); try { localStorage.setItem('jax.sb.inv', JSON.stringify([...ACCT.owned])); } catch (e) {} ACCT.server = {}; let newest = 0; /* (981) the inventory cache */
   for (const r of lo || []) { ACCT.server[r.slot] = r.item_id; newest = Math.max(newest, Date.parse(r.updated_at) || 0); }
   let localT = 0; try { localT = +localStorage.getItem('jax.cos.t') || 0; } catch (e) {}
   if (newest > localT && Object.keys(ACCT.server).length) { /* the server's loadout is newer (another device): it wins, slot by slot */
     let any = false; for (const s in ACCT.server) { const it = cosItem(ACCT.server[s]); if (it && it.slot === s && COS.eq[s] !== it.id) { COS.eq[s] = it.id; cosApply(s); any = true; } }
     if (any) { try { localStorage.setItem(COS.key, JSON.stringify(COS.eq)); localStorage.setItem('jax.cos.t', String(newest)); } catch (e) {} } }
-  ACCT.pushed = null; cosEnforce(); try { await acctEco(); } catch (e) {} }
+  ACCT.pushed = null; await acctGifts(); cosEnforce(); try { await acctEco(); } catch (e) {} }
+// (988) DIRECT GIFTS: anything Colin gifted to her tag lands now (cos_claim_gifts, once each), with a toast
+async function acctGifts() { try { const G = await acctRpc('cos_claim_gifts', {}); for (const g of G || []) { for (const id of g.items || []) ACCT.owned.add(id);
+      try { localStorage.setItem('jax.sb.inv', JSON.stringify([...ACCT.owned])); } catch (e) {}
+      const names = (g.items || []).map(id => (cosItem(id) || { name: id }).name).join(', ');
+      acctToast((g.note || 'GIFT FROM COLIN') + (names ? ': ' + names : '') + (g.scrap ? ' · +' + g.scrap + ' SCRAP' : '')); } } catch (e) {} }
 function acctCanSend(id) { const it = cosItem(id); return !!it && (it.rarity === 'stock' || ACCT.owned.has(id)); }
 function acctSaved() { try { return JSON.parse(localStorage.getItem(COS.key) || '{}'); } catch (e) { return {}; } } /* the SAVED loadout (the locker's live preview is not saved, so it is not sent) */
 async function acctPush() { const eq = acctSaved(), rows = [];
@@ -86,7 +99,7 @@ setTimeout(() => { if (ACCT.on) acctSync(true); }, 3500); /* after the boot: nev
 function acctSignOut() { ACCT.sess = null; ACCT.uid = null; ACCT.profile = null; ACCT.owned = new Set(); ACCT.server = {}; ACCT.pushed = null; try { localStorage.removeItem(ACCT.skey); } catch (e) {} acctSet('off'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
   row.innerHTML = '<span style="flex:1;font-size:10px"></span><button style="padding:3px 9px">SYNC NOW</button>'; const t = row.querySelector('span');
-  ACCT.lbl = () => { t.textContent = 'ACCOUNT: ' + (!ACCT.on ? 'OFF (test run)' : ACCT.st === 'in' ? 'GUEST ' + ((ACCT.profile && ACCT.profile.name) || (ACCT.uid || '').slice(0, 6)) + ' · synced' : ACCT.st.toUpperCase() + (ACCT.lastErr ? ' (' + ACCT.lastErr + ')' : '')); }; ACCT.lbl();
+  ACCT.lbl = () => { t.textContent = 'ACCOUNT: ' + (!ACCT.on ? 'OFF (test run)' : ACCT.st === 'in' ? 'GUEST ' + ((ACCT.profile && (ACCT.profile.tag || ACCT.profile.name)) || (ACCT.uid || '').slice(0, 6)) + ' · synced' : ACCT.st.toUpperCase() + (ACCT.lastErr ? ' (' + ACCT.lastErr + ')' : '')); }; ACCT.lbl();
   row.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACCT.on = true; acctSync(true); });
   perfRow('ONLINE', row); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'COSMETICS DEV UNLOCK ALL: ' + (COS.dev ? 'ON (testing)' : 'OFF (owned only)'); l();

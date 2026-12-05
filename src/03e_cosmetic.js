@@ -37,6 +37,8 @@ const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'g
     { id: 'hat_top', name: 'TOP HAT', slot: 'head', rarity: 'very rare', series: 'neon', acc: 'tophat' },
     { id: 'back_none', name: 'NONE', slot: 'back', rarity: 'stock', series: null },
     { id: 'cape_neon', name: 'NEON CAPE', slot: 'back', rarity: 'import', series: 'neon', acc: 'cape' },
+    /* (988) NOT FOR SALE (nfs): never in the shop or a crate -- only from a gift code or a direct gift (supabase/schema.sql items.not_for_sale) */
+    { id: 'cape_founder', name: 'FOUNDER CAPE', slot: 'back', rarity: 'black market', series: null, acc: 'cape', lining: 0xffb020, nfs: true },
     { id: 'feet_none', name: 'NONE', slot: 'feet', rarity: 'stock', series: null },
     { id: 'boots_mag', name: 'MAG BOOTS', slot: 'feet', rarity: 'very rare', series: 'neon', acc: 'boots' },
     /* (964) MELEE WEAPON SKINS + HIT STYLES (07d): the look / the motion only -- the hit's power is the stock one */

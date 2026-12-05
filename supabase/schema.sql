@@ -23,32 +23,35 @@ create policy "items: anyone reads" on public.items for select to anon, authenti
 revoke all on table public.items from anon, authenticated;
 grant select on table public.items to anon, authenticated;
 
-insert into public.items (id, slot, name, rarity, series) values
-  ('slide_stock', 'slide', 'PLASMA', 'stock', null),
-  ('slide_ember', 'slide', 'EMBER', 'rare', 'neon'),
-  ('slide_toxic', 'slide', 'TOXIC', 'rare', 'toxic'),
-  ('melee_stock', 'melee', 'PLASMA', 'stock', null),
-  ('melee_gold', 'melee', 'GOLD', 'rare', 'neon'),
-  ('melee_toxic', 'melee', 'TOXIC', 'rare', 'toxic'),
-  ('jetpack_stock', 'jetpack', 'PLASMA', 'stock', null),
-  ('jetpack_ember', 'jetpack', 'EMBER', 'rare', 'neon'),
-  ('jetpack_toxic', 'jetpack', 'TOXIC', 'rare', 'toxic'),
-  ('jetfeet_stock', 'jetfeet', 'PLASMA', 'stock', null),
-  ('jetfeet_ember', 'jetfeet', 'EMBER', 'rare', 'neon'),
-  ('jetfeet_violet', 'jetfeet', 'VIOLET', 'rare', 'toxic'),
-  ('grind_stock', 'grind', 'PLASMA', 'stock', null),
-  ('grind_ember', 'grind', 'EMBER', 'rare', 'neon'),
-  ('head_none', 'head', 'NONE', 'stock', null),
-  ('hat_top', 'head', 'TOP HAT', 'very rare', 'neon'),
-  ('back_none', 'back', 'NONE', 'stock', null),
-  ('cape_neon', 'back', 'NEON CAPE', 'import', 'neon'),
-  ('feet_none', 'feet', 'NONE', 'stock', null),
-  ('boots_mag', 'feet', 'MAG BOOTS', 'very rare', 'neon'),
-  ('weapon_none', 'weapon', 'FISTS / BLADE', 'stock', null),
-  ('weapon_sledge', 'weapon', 'SLEDGEHAMMER', 'exotic', 'neon'),
-  ('hitstyle_none', 'hitstyle', 'ARCADE', 'stock', null),
-  ('hitstyle_brawler', 'hitstyle', 'BRAWLER', 'rare', 'neon')
-on conflict (id) do update set slot = excluded.slot, name = excluded.name, rarity = excluded.rarity, series = excluded.series;
+-- (build 988) NOT FOR SALE: never in the shop rotation or a crate pool; only a gift code or a direct gift gives it
+alter table public.items add column if not exists not_for_sale boolean not null default false;
+insert into public.items (id, slot, name, rarity, series, not_for_sale) values
+  ('slide_stock', 'slide', 'PLASMA', 'stock', null, false),
+  ('slide_ember', 'slide', 'EMBER', 'rare', 'neon', false),
+  ('slide_toxic', 'slide', 'TOXIC', 'rare', 'toxic', false),
+  ('melee_stock', 'melee', 'PLASMA', 'stock', null, false),
+  ('melee_gold', 'melee', 'GOLD', 'rare', 'neon', false),
+  ('melee_toxic', 'melee', 'TOXIC', 'rare', 'toxic', false),
+  ('jetpack_stock', 'jetpack', 'PLASMA', 'stock', null, false),
+  ('jetpack_ember', 'jetpack', 'EMBER', 'rare', 'neon', false),
+  ('jetpack_toxic', 'jetpack', 'TOXIC', 'rare', 'toxic', false),
+  ('jetfeet_stock', 'jetfeet', 'PLASMA', 'stock', null, false),
+  ('jetfeet_ember', 'jetfeet', 'EMBER', 'rare', 'neon', false),
+  ('jetfeet_violet', 'jetfeet', 'VIOLET', 'rare', 'toxic', false),
+  ('grind_stock', 'grind', 'PLASMA', 'stock', null, false),
+  ('grind_ember', 'grind', 'EMBER', 'rare', 'neon', false),
+  ('head_none', 'head', 'NONE', 'stock', null, false),
+  ('hat_top', 'head', 'TOP HAT', 'very rare', 'neon', false),
+  ('back_none', 'back', 'NONE', 'stock', null, false),
+  ('cape_neon', 'back', 'NEON CAPE', 'import', 'neon', false),
+  ('cape_founder', 'back', 'FOUNDER CAPE', 'black market', null, true),
+  ('feet_none', 'feet', 'NONE', 'stock', null, false),
+  ('boots_mag', 'feet', 'MAG BOOTS', 'very rare', 'neon', false),
+  ('weapon_none', 'weapon', 'FISTS / BLADE', 'stock', null, false),
+  ('weapon_sledge', 'weapon', 'SLEDGEHAMMER', 'exotic', 'neon', false),
+  ('hitstyle_none', 'hitstyle', 'ARCADE', 'stock', null, false),
+  ('hitstyle_brawler', 'hitstyle', 'BRAWLER', 'rare', 'neon', false)
+on conflict (id) do update set slot = excluded.slot, name = excluded.name, rarity = excluded.rarity, series = excluded.series, not_for_sale = excluded.not_for_sale;
 
 -- ---------------------------------------------------------------- shared: updated_at
 create or replace function public.touch_updated_at() returns trigger language plpgsql set search_path = '' as $$
@@ -195,7 +198,7 @@ on conflict (rarity) do update set weight = excluded.weight, build_cost = exclud
 -- THE ODDS, exactly as the roll uses them: each series' weights normalised over the rarities it actually holds
 create or replace view public.crate_odds with (security_invoker = true) as
   select s.id as series, r.rarity, r.sort, round(r.weight::numeric / sum(r.weight) over (partition by s.id), 4) as chance
-  from public.crate_series s join public.rarity_values r on exists (select 1 from public.items i where i.series = s.id and i.rarity = r.rarity);
+  from public.crate_series s join public.rarity_values r on exists (select 1 from public.items i where i.series = s.id and i.rarity = r.rarity and not i.not_for_sale);
 grant select on public.crate_odds to anon, authenticated;
 
 -- blueprints a player holds (built_at set once built); read-only to players
@@ -256,13 +259,13 @@ begin
   if uid is null then raise exception 'not signed in'; end if;
   select * into c from public.crates_owned where id = p_crate and user_id = uid and opened_at is null for update;
   if not found then raise exception 'no such crate'; end if;
-  select sum(v.weight) into tot from public.rarity_values v where exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity);
+  select sum(v.weight) into tot from public.rarity_values v where exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity and not i.not_for_sale);
   if tot is null then raise exception 'empty series'; end if;
   x := random() * tot;
-  for r in select v.rarity, v.weight from public.rarity_values v where exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity) order by v.sort loop
+  for r in select v.rarity, v.weight from public.rarity_values v where exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity and not i.not_for_sale) order by v.sort loop
     rr := r.rarity; x := x - r.weight; exit when x < 0;
   end loop;
-  select i.id into it from public.items i where i.series = c.series and i.rarity = rr order by random() limit 1;
+  select i.id into it from public.items i where i.series = c.series and i.rarity = rr and not i.not_for_sale order by random() limit 1;
   dup := exists (select 1 from public.inventory v where v.user_id = uid and v.item_id = it)
       or exists (select 1 from public.blueprints b where b.user_id = uid and b.item_id = it and b.built_at is null);
   update public.crates_owned set opened_at = now() where id = c.id;
@@ -321,7 +324,7 @@ grant select on table public.shop_log to authenticated;
 -- THE ROTATION NOW: { day, resets_daily, resets_weekly, daily: [...4], featured: [...2] } -- every item with its rarity and prices
 create or replace function public.cos_shop() returns jsonb language sql stable security definer set search_path = '' as $$
   with now_utc as (select (now() at time zone 'utc')::date as d, date_trunc('week', now() at time zone 'utc')::date as w),
-  pool as (select i.id, i.rarity, v.build_cost * 2 as price_scrap, v.shop_credits as price_credits from public.items i join public.rarity_values v on v.rarity = i.rarity where i.rarity <> 'stock'),
+  pool as (select i.id, i.rarity, v.build_cost * 2 as price_scrap, v.shop_credits as price_credits from public.items i join public.rarity_values v on v.rarity = i.rarity where i.rarity <> 'stock' and not i.not_for_sale),
   featured as (select p.*, 'featured' as row from pool p, now_utc n order by md5(p.id || ':w:' || n.w) limit 2),
   daily as (select p.*, 'daily' as row from pool p, now_utc n where p.id not in (select id from featured) order by md5(p.id || ':d:' || n.d) limit 4)
   select jsonb_build_object(
@@ -354,4 +357,131 @@ grant execute on function public.cos_shop() to anon, authenticated;
 revoke execute on function public.cos_buy(text) from public, anon;
 grant execute on function public.cos_buy(text) to authenticated;
 
-select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items, ' || (select count(*) from public.crate_series) || ' crate series, shop: ' || jsonb_array_length((public.cos_shop())->'daily') || ' daily + ' || jsonb_array_length((public.cos_shop())->'featured') || ' featured' as result;
+-- ================================================================ GIFTS (build 988, docs/SUPABASE.md "Giving items"): PLAYER TAGS, GIFT CODES, DIRECT GIFTS
+-- PLAYER TAG: every profile gets a short readable tag (CYN-4K7Q; no 0 / O / 1 / I), made here, unique. Shown in the locker with COPY.
+alter table public.profiles add column if not exists tag text;
+create unique index if not exists profiles_tag_key on public.profiles (tag);
+create or replace function public.cos_new_tag() returns text language plpgsql volatile set search_path = '' as $$
+declare a text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; t text;
+begin
+  loop
+    t := 'CYN-' || substr(a, 1 + floor(random() * 32)::int, 1) || substr(a, 1 + floor(random() * 32)::int, 1) || substr(a, 1 + floor(random() * 32)::int, 1) || substr(a, 1 + floor(random() * 32)::int, 1);
+    exit when not exists (select 1 from public.profiles p where p.tag = t);
+  end loop;
+  return t;
+end; $$;
+revoke execute on function public.cos_new_tag() from public, anon, authenticated;
+create or replace function public.profiles_tag_fill() returns trigger language plpgsql security definer set search_path = '' as $$
+begin if new.tag is null then new.tag := public.cos_new_tag(); end if; return new; end; $$;
+drop trigger if exists profiles_tag on public.profiles;
+create trigger profiles_tag before insert on public.profiles for each row execute function public.profiles_tag_fill();
+do $$ declare r record; begin for r in select id from public.profiles where tag is null loop update public.profiles set tag = public.cos_new_tag() where id = r.id; end loop; end $$;
+grant select (tag) on table public.profiles to authenticated;
+
+-- GIFT CODES: Colin adds a row in the Table Editor. Players can't read this table at all (no policy = no rows, no listing, no guessing).
+create table if not exists public.codes (
+  code text primary key,                      -- stored UPPER CASE (the trigger below); redeeming ignores case
+  item_ids text[] not null default '{}',      -- e.g. {cape_founder,hat_top}
+  scrap integer not null default 0,
+  max_uses integer,                           -- empty = unlimited
+  uses integer not null default 0,
+  expires_at timestamptz,                     -- empty = never
+  active boolean not null default true,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table public.codes enable row level security;
+revoke all on table public.codes from anon, authenticated;
+create or replace function public.codes_upper() returns trigger language plpgsql set search_path = '' as $$
+begin new.code := upper(btrim(new.code)); return new; end; $$;
+drop trigger if exists codes_upper on public.codes;
+create trigger codes_upper before insert or update on public.codes for each row execute function public.codes_upper();
+
+create table if not exists public.redemptions (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  code text not null,
+  item_ids text[] not null default '{}',
+  scrap integer not null default 0,
+  created_at timestamptz not null default now(),
+  primary key (user_id, code)
+);
+alter table public.redemptions enable row level security;
+drop policy if exists "redemptions: read own" on public.redemptions;
+create policy "redemptions: read own" on public.redemptions for select to authenticated using (user_id = (select auth.uid()));
+revoke all on table public.redemptions from anon, authenticated;
+grant select on table public.redemptions to authenticated;
+
+create table if not exists public.redeem_attempts (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  ok boolean not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists redeem_attempts_user on public.redeem_attempts (user_id, created_at);
+alter table public.redeem_attempts enable row level security;
+revoke all on table public.redeem_attempts from anon, authenticated;
+
+-- REDEEM: case-insensitive; 10 wrong tries an hour per player; one transaction. Answers { ok, reason } (a refusal is an answer, not an error,
+-- so the wrong guess is still counted).
+create or replace function public.cos_redeem(p_code text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); c record; k text := upper(btrim(coalesce(p_code, ''))); bad int; why text; got text[];
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  perform pg_advisory_xact_lock(hashtext(uid::text || ':redeem'));
+  select count(*) into bad from public.redeem_attempts where user_id = uid and not ok and created_at > now() - interval '1 hour';
+  if bad >= 10 then return jsonb_build_object('ok', false, 'reason', 'too many wrong codes, try again in an hour'); end if;
+  select * into c from public.codes where code = k for update;
+  if not found or not c.active then why := 'unknown code';
+  elsif c.expires_at is not null and c.expires_at < now() then why := 'that code has expired';
+  elsif c.max_uses is not null and c.uses >= c.max_uses then why := 'that code is all used up';
+  elsif exists (select 1 from public.redemptions r where r.user_id = uid and r.code = k) then why := 'you already redeemed that code';
+  end if;
+  if why is not null then insert into public.redeem_attempts (user_id, ok) values (uid, false); return jsonb_build_object('ok', false, 'reason', why); end if;
+  select coalesce(array_agg(i.id), '{}') into got from public.items i where i.id = any (c.item_ids) and i.rarity <> 'stock';
+  insert into public.inventory (user_id, item_id, source) select uid, x, 'code' from unnest(got) x on conflict (user_id, item_id) do nothing;
+  if c.scrap > 0 then update public.profiles set scrap = scrap + c.scrap where id = uid; end if;
+  update public.codes set uses = uses + 1 where code = k;
+  insert into public.redemptions (user_id, code, item_ids, scrap) values (uid, k, got, c.scrap);
+  insert into public.redeem_attempts (user_id, ok) values (uid, true);
+  return jsonb_build_object('ok', true, 'items', to_jsonb(got), 'scrap', c.scrap, 'note', c.note);
+end; $$;
+
+-- DIRECT GIFTS: Colin adds a row with a player's TAG; it lands on that player's next sync (cos_claim_gifts). Players can't read or write it.
+create table if not exists public.gifts (
+  id bigint generated always as identity primary key,
+  tag text not null,                          -- the player's tag, e.g. CYN-4K7Q (case doesn't matter)
+  item_ids text[] not null default '{}',
+  scrap integer not null default 0,
+  note text,                                  -- shown to the player, e.g. 'from Colin, thanks for testing!'
+  created_at timestamptz not null default now(),
+  claimed_at timestamptz,
+  claimed_by uuid references auth.users (id) on delete set null
+);
+alter table public.gifts enable row level security;
+revoke all on table public.gifts from anon, authenticated;
+create or replace function public.gifts_upper() returns trigger language plpgsql set search_path = '' as $$
+begin new.tag := upper(btrim(new.tag)); return new; end; $$;
+drop trigger if exists gifts_upper on public.gifts;
+create trigger gifts_upper before insert or update on public.gifts for each row execute function public.gifts_upper();
+
+create or replace function public.cos_claim_gifts() returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); t text; g record; got text[]; out jsonb := '[]'::jsonb;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  select tag into t from public.profiles where id = uid; if t is null then return out; end if;
+  for g in select * from public.gifts where tag = t and claimed_at is null order by id for update loop
+    select coalesce(array_agg(i.id), '{}') into got from public.items i where i.id = any (g.item_ids) and i.rarity <> 'stock';
+    insert into public.inventory (user_id, item_id, source) select uid, x, 'gift' from unnest(got) x on conflict (user_id, item_id) do nothing;
+    if g.scrap > 0 then update public.profiles set scrap = scrap + g.scrap where id = uid; end if;
+    update public.gifts set claimed_at = now(), claimed_by = uid where id = g.id;
+    out := out || jsonb_build_array(jsonb_build_object('items', to_jsonb(got), 'scrap', g.scrap, 'note', g.note));
+  end loop;
+  return out;
+end; $$;
+
+revoke execute on function public.cos_redeem(text) from public, anon;
+revoke execute on function public.cos_claim_gifts() from public, anon;
+grant execute on function public.cos_redeem(text) to authenticated;
+grant execute on function public.cos_claim_gifts() to authenticated;
+
+select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items (' || (select count(*) from public.items where not_for_sale) || ' not for sale), ' || (select count(*) from public.crate_series) || ' crate series, shop: ' || jsonb_array_length((public.cos_shop())->'daily') || ' daily + ' || jsonb_array_length((public.cos_shop())->'featured') || ' featured, gifts ready' as result;

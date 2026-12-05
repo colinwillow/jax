@@ -34,3 +34,46 @@ Same as before: SQL Editor > + New query > paste the whole of `supabase/schema.s
 (a `shop_log` table, a `shop_credits` price column, and two server functions: `cos_shop` = today's rotation, `cos_buy` = buy an item on sale
 with SCRAP). The rotation is worked out from the date on the server (4 daily, new at 00:00 UTC; 2 featured, new Monday 00:00 UTC), so there's
 no scheduler to set up. Success: one row, `CYANIDE schema ready: 24 items, 2 crate series, shop: 4 daily + 2 featured`.
+
+## Build 988: run the schema AGAIN (Colin) -- player tags, gift codes, gifts, not-for-sale items
+Same as before: SQL Editor > + New query > paste the whole of `supabase/schema.sql` > Run.
+Success: one row, `CYANIDE schema ready: 25 items (1 not for sale), 2 crate series, shop: 4 daily + 2 featured, gifts ready`.
+Every existing player gets a tag the moment it runs.
+
+## Giving items to yourself and friends
+Everything below is done in Supabase's **Table Editor** (left sidebar, the grid icon). Players can never read or write these tables.
+
+### Make a GIFT CODE (anyone who types it gets the items)
+1. Table Editor > **codes** > **Insert** > **Insert row**.
+2. Fill in:
+   - **code**: the word people type, e.g. `FOUNDERS2026`. Case doesn't matter, it's stored in capitals.
+   - **item_ids**: the item ids in curly brackets, comma-separated, e.g. `{cape_founder}` or `{cape_founder,hat_top}`.
+     The ids are in `src/03e_cosmetic.js` (COS.items), also in the **items** table.
+   - **scrap**: optional SCRAP to give as well (0 = none).
+   - **max_uses**: how many people can use it in total. Leave empty for unlimited, or 1 for a one-person code.
+   - **expires_at**: optional end date; leave empty for never.
+   - **active**: leave ticked. Untick it to switch the code off.
+   - **note**: optional, shown on the GIFT card (e.g. `thanks for testing!`).
+3. **Save**. Players type it in the game: LOCKER > SHOP > "GOT A CODE?" > REDEEM.
+Rules (the server checks them): one use per player per code, the max_uses and expires_at limits, and 10 wrong tries an hour per player.
+
+### GIFT straight to one player (by their tag)
+1. The player opens LOCKER: their tag is at the top (e.g. `CYN-4K7Q`), with a COPY button so they can send it to you.
+2. Table Editor > **gifts** > **Insert row**:
+   - **tag**: their tag, e.g. `CYN-4K7Q` (case doesn't matter).
+   - **item_ids**: e.g. `{cape_founder}`.
+   - **scrap**: optional.
+   - **note**: what their toast says, e.g. `GIFT FROM COLIN`. Leave it empty and it says GIFT FROM COLIN anyway.
+3. **Save**. It lands on their next sync (opening the game, or within a few seconds while playing). Each gift lands once (claimed_at fills in).
+
+### Make an item NOT FOR SALE (exclusive: codes and gifts only)
+Table Editor > **items** > find the row > tick **not_for_sale** > Save. It drops out of the shop rotation and out of every crate's pool
+(and out of the odds shown to players). Untick it to put it back. The test item is **cape_founder** (FOUNDER CAPE, a gold-lined cape).
+New items have to be added in the game's code too (COS.items) so the game knows how to draw them; ask for one and it'll come with its row.
+
+## If the game says ACCOUNT: 422 ... in the locker (or the perf panel's ACCOUNT line)
+The game now shows the server's reason in plain words, with where to fix it:
+- `guest sign-in is OFF`: Authentication > Sign In / Providers > **Allow anonymous sign-ins** ON, then **Save** at the bottom of that section.
+- `new sign-ups are OFF`: same page, **Allow new users to sign up** ON, then Save.
+- `captcha is ON`: Authentication > Attack Protection > turn the captcha off (the game doesn't do captcha yet).
+- `429 too many sign-ins`: wait a few minutes (Supabase limits new guests per network per hour).

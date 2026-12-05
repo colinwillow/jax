@@ -37,11 +37,12 @@ function accBoot() { const g = new THREE.Group(), add = (geo, m, x, y, z, sx = 1
   add(new THREE.TorusGeometry(.5, .045, 6, 18), ACCM.glow, 0, 1.06, -.2, 1, 1, .95).rotation.x = Math.PI / 2; /* the cuff ring */
   g.userData.kind = 'boot'; return g; }
 // ---- a CAPE: the cloth state + its two-sided mesh
-function capeMake() { const nx = CAPE.nx, ny = CAPE.ny, n = nx * ny, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
+function capeMake(it) { const nx = CAPE.nx, ny = CAPE.ny, n = nx * ny, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; uv[k * 2] = i / (nx - 1); uv[k * 2 + 1] = 1 - j / (ny - 1);
     if (i < nx - 1 && j < ny - 1) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1); }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
-  const grp = new THREE.Group(), a = new THREE.Mesh(g, ACCM.capeOut), b = new THREE.Mesh(g, ACCM.capeIn); for (const m of [a, b]) { m.frustumCulled = false; m.castShadow = true; grp.add(m); }
+  const inM = it && it.lining ? (ACCM['lin' + it.lining] || (ACCM['lin' + it.lining] = Object.assign(ACCM.capeIn.clone(), {}))) : ACCM.capeIn; if (it && it.lining) { inM.color.setHex(it.lining); inM.emissive.setHex(it.lining).multiplyScalar(.25); } /* (988) a coloured lining (the FOUNDER CAPE: gold) */
+  const grp = new THREE.Group(), a = new THREE.Mesh(g, ACCM.capeOut), b = new THREE.Mesh(g, inM); for (const m of [a, b]) { m.frustumCulled = false; m.castShadow = true; grp.add(m); }
   return { grp, g, p: new Float32Array(n * 3), o: new Float32Array(n * 3), ok: false, last: new THREE.Vector3(), rest: { h: 0, v: 0 } }; }
 // the pinned top row in the world: across the shoulders on the BACK socket (socket +Y = backward, +Z = up)
 function capePins(C, S, w, out) { _acY.set(0, 1, 0).applyQuaternion(S.q); _acZ.set(0, 0, 1).applyQuaternion(S.q); _acX.crossVectors(_acY, _acZ);
@@ -80,7 +81,7 @@ function accBone(src, bone, re) { const C = src._accB || (src._accB = {}); let f
 function accEquipOn(D, eq) { /* (re)build the pieces whose item changed */
   const want = { head: eq.head || 'head_none', back: eq.back || 'back_none', feet: eq.feet || 'feet_none' };
   if (want.head !== D.eq.head) { if (D.hat) scene.remove(D.hat); D.hat = null; const it = cosItem(want.head); if (it && it.acc === 'tophat') { D.hat = accTopHat(); scene.add(D.hat); } }
-  if (want.back !== D.eq.back) { if (D.cape) scene.remove(D.cape.grp); D.cape = null; const it = cosItem(want.back); if (it && it.acc === 'cape') { D.cape = capeMake(); scene.add(D.cape.grp); } }
+  if (want.back !== D.eq.back) { if (D.cape) scene.remove(D.cape.grp); D.cape = null; const it = cosItem(want.back); if (it && it.acc === 'cape') { D.cape = capeMake(it); scene.add(D.cape.grp); } }
   if (want.feet !== D.eq.feet) { if (D.boots) for (const b of D.boots) scene.remove(b.o); D.boots = null; const it = cosItem(want.feet); if (it && it.acc === 'boots') { D.boots = [{ s: 'L' }, { s: 'R' }]; for (const b of D.boots) { b.o = accBoot(); scene.add(b.o); } } }
   D.eq = want; }
 function accHide(D) { if (D.hat) D.hat.visible = false; if (D.cape) { D.cape.grp.visible = false; D.cape.ok = false; } if (D.boots) for (const b of D.boots) b.o.visible = false; }
