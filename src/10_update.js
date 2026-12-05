@@ -635,6 +635,11 @@ function warmAll() {
    play scene and the stage (KHR_parallel_shader_compile where the GPU has it: the compiles run off the main thread), then warmAll's real renders
    (post chain, shadow-depth programs, the debris / rain / rocket / grenade pools), then ~1.2 s of play under the cover (enemies + pickups that spawn
    at the start compile there) and one more patch + warm pass. Then it fades. PLOAD logs the program count at the fade and 20 s later. */
+/* (879, his +9 GPU textures per quit -> START round trip): the PLAY LOADER's warm-up ZOO (one skinned clone of each enemy, fresh street / lay materials,
+   proxy boxes) was dropped with scene.remove() only -- every skinned clone's Skeleton keeps a float bone texture (8 + 1 of them a START), and the fresh
+   materials / boxes their GPU state. On removal: skeletons disposed; geometry / materials / textures the world or the enemy templates still use are kept. */
+function ploadZooFree(zoo) { zoo.traverse(o => { if (o.skeleton) o.skeleton.dispose(); if (o.geometry && o.geometry.userData.zooOwn) o.geometry.dispose();
+  for (const m of o.material ? [].concat(o.material) : []) if (m.userData.zooOwn) m.dispose(); }); } /* only what the zoo made for itself (marked zooOwn): the shared materials it warms stay compiled */
 const PLOAD = { boot: performance.now(), on: false, art: './images/ui/loading_play.webp', artWide: './images/ui/loading_play_wide.webp' };
 function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const el = document.createElement('div'); el.id = 'load'; el.innerHTML = '<div id="lbuild">BUILD ' + BUILD + '</div><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg">ENTERING THE CITY</div></div>';
@@ -666,24 +671,24 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
          chunk laid it -- in play, right after entering and as new areas streamed in. Each street material's lay variant gets a tiny proxy here. */
       { const U = { value: new THREE.Vector4(0, 0, 1e5, 1e5) }, seen = new Set();
         scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
-          try { const p = new THREE.Mesh(o.geometry, layMat(m0, U)); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size;
+          try { const lm = layMat(m0, U); lm.userData.zooOwn = 1; const p = new THREE.Mesh(o.geometry, lm); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size;
         /* ...and the EARLY lay variant: the first chunks lay before the shared street materials are patched, so their lay clone is built from the RAW
            material (key raw|lay|look|gi, not raw|look|gi|lay): fresh raw street materials per road width (the cache put back after), each with its lay
            variant, patched below like any new object */
         if (typeof STREETM !== 'undefined') for (const w of Object.keys(STREETM)) { const keep = STREETM[w]; delete STREETM[w]; let fresh = null; try { fresh = streetMats(+w); } catch (e) {} STREETM[w] = keep;
           if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && o.isMesh && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
-            try { const p = new THREE.Mesh(geo || new THREE.BoxGeometry(1, 1, 1), layMat(m, U)); p.scale.setScalar(.02); zoo.add(p); PLOAD.lay++; } catch (e) {} } } }
+            try { m.userData.zooOwn = 1; const lm = layMat(m, U); lm.userData.zooOwn = 1; const bg = geo || new THREE.BoxGeometry(1, 1, 1); if (!geo) bg.userData.zooOwn = 1; const p = new THREE.Mesh(bg, lm); p.scale.setScalar(.02); zoo.add(p); PLOAD.lay++; } catch (e) {} } } }
       /* the GOLEM's shared stone + glow (every golem / robot-kind body wears them) and every shared HIVE / BASE material (bunker, generator line,
          drum, pipes, the flyer base, the field) -- compiled the first time one came into view in play */
       const enemyP = [];
       try { for (const [geo, mat] of [[golemParts.torso.stone, golemMat], [golemParts.torso.glow, golemGlow]]) if (geo && mat) { const p = new THREE.Mesh(geo, mat); p.scale.setScalar(.2); zoo.add(p); enemyP.push(p); } } catch (e) {}
-      try { const box = new THREE.BoxGeometry(.1, .1, .1), mats = new Set(); const add = m => { if (m && m.isMaterial) mats.add(m); };
+      try { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, mats = new Set(); const add = m => { if (m && m.isMaterial) mats.add(m); };
         for (const k in HVM) add(HVM[k]); for (const k in HVK) { add(HVK[k].neon); add(HVK[k].glassM); } for (const k in HFM) add(HFM[k]); add(HIVEFIELD.mat);
         for (const m of mats) zoo.add(new THREE.Mesh(box, m)); PLOAD.hive = mats.size; } catch (e) { console.warn('[pload] hive', e); }
       for (const c of zoo.children) if (c.isGroup || c.isObject3D) { const isEnemy = c.userData.zooEnemy; if (isEnemy) enemyP.push(c); }
       /* an enemy's DEATH pieces are plain meshes wearing its skinned body's material (04 waspDie fling): the first kill compiled that material's
          non-skinned variant -- a plain proxy per skinned material */
-      { const box = new THREE.BoxGeometry(.1, .1, .1), seenM = new Set(); for (const c of [...zoo.children]) if (c.userData.zooEnemy) c.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seenM.has(m)) { seenM.add(m); const p = new THREE.Mesh(box, m); zoo.add(p); enemyP.push(p); } }); }
+      { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, seenM = new Set(); for (const c of [...zoo.children]) if (c.userData.zooEnemy) c.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seenM.has(m)) { seenM.add(m); const p = new THREE.Mesh(box, m); zoo.add(p); enemyP.push(p); } }); }
       scene.add(zoo); PLOAD.zoo = zoo; zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) try { renderer.initTexture(t); } catch (e) {} } });
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
       setP(.25);
@@ -725,11 +730,11 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
         POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
         await wait(700); newObjPatch(scene); warmAll(); await frame(); POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0); }
       setP(.95);
-      if (PLOAD.zoo) { scene.remove(PLOAD.zoo); PLOAD.zoo = null; }
+      if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; }
     } catch (e) { console.warn('[pload]', e); }
     finally { if (PLOAD.mute) { try { PLOAD.mute[0].gain.value = PLOAD.mute[1]; } catch (e) {} PLOAD.mute = null; } /* the sound back */
       /* whatever threw, the warm state never outlives the loader: everything put back, the zoo gone, and play fades in */
-      for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); PLOAD.zoo = null; } }
+      for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; } }
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);

@@ -486,7 +486,7 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R
 function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; if (S.cache) { scene.remove(S.cache); S.cache = null; } const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
   for (const H of S.hubs) { scene.remove(H.g); const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
   if (S.plinth) scene.remove(S.plinth.g); for (const b of [S.col, S.colBase, S.doorCol, ...(S.cols || []), ...(S.plinth ? S.plinth.cols : [])]) { if (!b) continue; const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
-  if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }
+  if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }
 function hiveNear() { let best = null, bd = 1e9; for (const S of HIVE.live) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } } return best; }
 
 // (build 568) THE CORE'S HP: a bar under the power readout while an exposed core is within 30 m -- so every hit visibly lands

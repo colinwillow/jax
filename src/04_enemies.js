@@ -58,7 +58,9 @@ function addGolem(x, z, drop = 0) {
   golems.push(G); if (CUR) CUR.golems.push(G); if (MECH2.glb) mechSkin(G);
   return G;
 }
-function removeGolem(G) { G.alive = false; scene.remove(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); }
+/* (879) a skinned enemy's Skeleton owns a float bone texture: let it go with the body (a re-shown one just rebuilds it) */
+function skelFree(root) { if (root && root.traverse) root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); }
+function removeGolem(G) { G.alive = false; scene.remove(G.m); skelFree(G.m); const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1); }
 function hurtGolem(G, dmg, push, at) {
   if (NET.coop && netCoopHurt(G, dmg, push, at)) return; /* ONLINE CO-OP: the host's enemies are the host's to hurt -- a guest sends its hit (11_net) */
   if (G.robot) { robotHurt(G.robot, dmg, push, at); return; }
@@ -300,7 +302,7 @@ const robotBits = [];
    headless barrage leaked ~80 GPU geometries per kill (122 kills: +9900). Pieces built from their own clone are marked userData.bitOwn and disposed when the
    bit goes; a dead robot's whole subtree is disposed when it leaves the scene (its plating material stays: the flying pieces still use it). */
 function bitFree(b) { scene.remove(b.o); b.o.traverse(o => { if (o.geometry && o.geometry.userData.bitOwn) o.geometry.dispose(); }); }
-function robotFree(R) { R.root.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) if (m !== R.mat) m.dispose(); });
+function robotFree(R) { R.root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); if (o.geometry) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) if (m !== R.mat) m.dispose(); });
   if (R.fmat) for (const k in R.fmat) R.fmat[k].dispose();
   for (const o of [R.beam, R.aim]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } /* they hang off the SCENE, not the robot: 2 meshes left behind per kill */ }
 /* (867) the drops: every robot kill drops a GREEN (2 new geometries + 3-4 new materials) and power drops CORES (their own gem / rings / beam); they never expired
@@ -990,7 +992,7 @@ function kasaDie(K, push) {
   for (const o of K.cloth) flingK(o.geometry, o.material, o.matrixWorld, .7);
   for (const F of K.flames) { const p = F.m.getWorldPosition(new THREE.Vector3()); for (let q = 0; q < 8; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.4, .7), rand(.2, .4), 4 + Math.floor(rand(0, 4)), facE([.5, 1.8, 1]), { drag: 2 }); }
   K.dead = [];
-  scene.remove(K.root); K.deadT = 0; dropCore(c.clone()); // (build 141) the Kasa drops the crystal core (the robot drops the green)
+  scene.remove(K.root); skelFree(K.root); K.deadT = 0; dropCore(c.clone()); // (build 141) the Kasa drops the crystal core (the robot drops the green)
 }
 function kasaBolt(K) {
   const p = K.root.position.clone().add(new THREE.Vector3(0, .62 * KASA.S, 0)), aim = player.pos.clone().add(new THREE.Vector3(0, 1, 0)).sub(p).normalize();
@@ -1129,7 +1131,7 @@ function waspDie(W, push) {
   for (const cut of cuts) { const B = W.B[cut.bone], wm = W.body.matrixWorld.clone().multiply(W.body.bindMatrixInverse).multiply(B.matrixWorld).multiply(W.body.skeleton.boneInverses[cut.bi]).multiply(W.body.bindMatrix);
     fling(mk(cut.geo, W.body.material, wm), .8); }
   for (let q = 0; q < 14; q++) spark(c, new THREE.Vector3(rand(-5, 5), rand(0, 6), rand(-5, 5)), rand(.3, .5), rand(.2, .4), 8 + Math.floor(rand(0, 4)), facE([1.9, 1.5, .4]), { drag: 2, rise: -6 });
-  scene.remove(W.root);
+  scene.remove(W.root); skelFree(W.root);
   W.deadT = 0;
 }
 let _buzz = null;
