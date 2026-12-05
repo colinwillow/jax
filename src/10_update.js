@@ -1261,7 +1261,7 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 // (rate DSCAM.rate each: no velocity / acceleration step in or out), turns the camera's offset from her lower spine about that same axis -- the stick --
 // and the look point with it, so the view tips down over her toward where she shoots. Clamped to DSCAM.max; the camera never goes below the pivot
 // (it rises over her); the over-the-shoulder view keeps its own pitch. It only edits camPos / the look point before the one camera write. Perf: DOWN-SHOT CAM.
-const DSCAM = { fb: .7, on: true, k: 1, rate: 7, max: 1.1, a1: 0, a: 0, piv: new THREE.Vector3(), ax: new THREE.Vector3(), q: new THREE.Quaternion(), o: new THREE.Vector3() };
+const DSCAM = { fb: .9 /* (953) was .7 */, extra: 0, on: true, k: 1, rate: 7, max: 1.1, a1: 0, a: 0, piv: new THREE.Vector3(), ax: new THREE.Vector3(), q: new THREE.Quaternion(), o: new THREE.Vector3() };
 try { if (localStorage.getItem('jax.dscam') === 'OFF') DSCAM.on = false; const k = parseFloat(localStorage.getItem('jax.dscamk')); if (k >= 0 && k <= 2) DSCAM.k = k; } catch (e) {}
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'DOWN-SHOT CAM: ' + (DSCAM.on ? 'SPINE (the camera tips down with her bend)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSCAM.on = !DSCAM.on; try { localStorage.setItem('jax.dscam', DSCAM.on ? 'SPINE' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
@@ -1272,7 +1272,16 @@ function dsCamPre(P, dt) { const D = DSCAM;
      followed ONLY her spine's measured bend (09 aimDown -> P.downBend), which needs the gun pose + a live down-shot timer; any path that fires her shots down
      without that pose (the jetpack's hover / its pose layer, a release shot aimed down) left the camera level. Now when a down-shot owns the view
      (lkDownOwns: the down-aim, the bend, or one of her shots heading steeply down in the air, held .6 s) the look-down is at least DSCAM.fb x k */
-  if (D.on && !selecting && !P.grounded && TPS.k < .5 && (CAMLK.downT || 0) > 0) tgt = Math.max(tgt, clamp(D.fb * D.k, 0, D.max)); /* (build 677) the air grenade's drop aim tips the camera the same way (09 AIRNADE) */ /* forward bend, radians */
+  const own = D.on && !selecting && !P.grounded && TPS.k < .5 && (CAMLK.downT || 0) > 0;
+  if (own) tgt = Math.max(tgt, clamp(D.fb * D.k, 0, D.max));
+  /* (build 953, his: "in the air with the jetpack, dual uzis, shooting DOWN, the camera adjusted but not as much as before -- I couldn't see the crosshair"): the
+     full look-down follows her spine's measured bend (09 aimDown), which the DUALS never feed (aimChest poses the single pistol / uzi / long guns only), so dual
+     down-shots got only the fallback. Every gun now: while a down-shot owns the view, the spot under her (where the down-shot lands) is kept on screen --
+     if it sits in the bottom 15 % of the SHOWN frame the tilt keeps adding (D.extra, up to +.45 rad over D.max), and it gives back once it is comfortably up */
+  if (own) { const g = D.gp || (D.gp = new THREE.Vector3()); g.set(P.pos.x, floorBelow(P.pos.x, P.pos.z, P.pos.y), P.pos.z).project(camera); const y = g.y + 2 * (PFRAME.s || 0);
+    if (g.z < 1 && y < -.7) D.extra = Math.min(.45, (D.extra || 0) + 1.2 * dt); else if (y > -.2 || g.z >= 1) D.extra = Math.max(0, (D.extra || 0) - .6 * dt);
+    tgt = Math.min(D.max + .45, tgt + D.extra); } else D.extra = Math.max(0, (D.extra || 0) - 2 * dt);
+  { const ex = camPos.x - P.pos.x, ez = camPos.z - P.pos.z, el = Math.atan2(camPos.y - P.pos.y - 1, Math.hypot(ex, ez)); tgt = Math.min(tgt, Math.max(0, 1.48 - el)); } /* (953) never tip the camera past ~85 deg over her (a lookAt flip) */ /* (build 677) the air grenade's drop aim tips the camera the same way (09 AIRNADE) */ /* forward bend, radians */
   D.a1 = damp(D.a1, tgt, D.rate, dt); D.a = damp(D.a, D.a1, D.rate, dt); if (!isFinite(D.a)) D.a = D.a1 = 0;
   if (D.a < .002) { D.live = false; return; } D.live = true;
   const rec = RECS[charId]; if (rec && rec.spine && model) rec.spine.getWorldPosition(D.piv); else D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
