@@ -188,8 +188,10 @@ function bkRampH(R, x, z) { const u = (x - R.x0) * R.dx + (z - R.z0) * R.dz, v =
   if (u < 0 || u > R.len || Math.abs(v) > R.wid / 2) return null; return R.H * u / R.len; }
 function bkFloor() { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
   /* (track pass, his: "white-sandbox simple: painted surfaces") a pale painted slab: speckle, a soft 4 m grid, a faint cyan seam */
-  x.fillStyle = '#c9ccd6'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { const v = 170 + Math.random() * 60 | 0; x.fillStyle = `rgba(${v},${v},${v + 8},.35)`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
-  x.strokeStyle = 'rgba(90,96,120,.45)'; x.lineWidth = 3; x.strokeRect(0, 0, 256, 256); x.strokeStyle = 'rgba(40,200,235,.35)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke();
+  /* (894) four slab panels of different tones + a darker joint grid: the ground reads as painted concrete, not a flat wash, under night + rain */
+  for (const [i, j, c] of [[0, 0, '#a7abb7'], [1, 0, '#959aa7'], [0, 1, '#9da1ae'], [1, 1, '#b0b4bf']]) { x.fillStyle = c; x.fillRect(i * 128, j * 128, 128, 128); }
+  for (let i = 0; i < 2600; i++) { const v = Math.random() < .5 ? 90 + Math.random() * 40 | 0 : 170 + Math.random() * 60 | 0; x.fillStyle = `rgba(${v},${v},${v + 8},.4)`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  x.strokeStyle = 'rgba(48,52,70,.75)'; x.lineWidth = 4; x.strokeRect(0, 0, 256, 256); x.lineWidth = 2; x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke(); x.strokeStyle = 'rgba(40,200,235,.35)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke();
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(212 / 8, 104 / 8); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(212, 104), new THREE.MeshStandardMaterial({ map: t, roughness: .8, metalness: .05, polygonOffset: true, polygonOffsetFactor: -1 }));
   m.rotation.x = -Math.PI / 2; m.position.set(BIKE.C[0], .015, BIKE.C[1]); m.receiveShadow = true; m.userData.bk = 1; return m; }
@@ -313,9 +315,11 @@ function bkSweep(rows, us, uvOf, skirt) { const [cx, cz] = BIKE.C, pos = [], uv 
   for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < nc - 1; j++) { const a = i * nc + j, b = a + nc; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
 function bkTrackTex() { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');   // painted track: light asphalt, curbs, a dashed centre line
-  x.fillStyle = '#a9adb9'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 2200; i++) { const v = 140 + Math.random() * 70 | 0; x.fillStyle = `rgba(${v},${v},${v + 10},.4)`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  /* (894, his: "it looks like all the textures are gone"): the pale low-contrast asphalt read FLAT under night + rain fog -- now a darker asphalt with real aggregate */
+  x.fillStyle = '#4e525e'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { const v = Math.random() < .5 ? 40 + Math.random() * 30 | 0 : 110 + Math.random() * 80 | 0; x.fillStyle = `rgba(${v},${v},${v + 8},.55)`; const r = Math.random() < .85 ? 2 : 3; x.fillRect(Math.random() * 256, Math.random() * 256, r, r); }
+  for (let i = 0; i < 6; i++) { x.strokeStyle = 'rgba(25,26,32,.35)'; x.lineWidth = 1 + Math.random() * 2; x.beginPath(); let px = Math.random() * 256, py = 0; x.moveTo(px, py); while (py < 256) { px += (Math.random() - .5) * 18; py += 10 + Math.random() * 20; x.lineTo(px, py); } x.stroke(); }   /* tar seams */
   for (let y = 0; y < 256; y += 32) for (const x0 of [0, 240]) { x.fillStyle = (y / 32) % 2 ? '#f4f4f6' : '#e0384a'; x.fillRect(x0, y, 16, 32); }
-  x.fillStyle = '#f2f3f7'; x.fillRect(124, 0, 8, 120); x.fillStyle = 'rgba(255,255,255,.45)'; x.fillRect(62, 0, 3, 256); x.fillRect(191, 0, 3, 256);
+  x.fillStyle = '#ffffff'; x.fillRect(123, 0, 10, 120); x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(61, 0, 4, 256); x.fillRect(190, 0, 4, 256);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t; }
 function bkTrackBuild(glow) { const B = BIKE, T = BKTR, [cx, cz] = B.C, w = T.W / 2, rows = bkTrackRows();
   BKTRK = { cx, cz };
