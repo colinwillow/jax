@@ -11,7 +11,7 @@
 const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber2') !== '0'; } catch (e) { return true; } })(), /* (his: 'add the new home screen') ON by default now; a fresh key so every phone starts on it */ sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
-  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, printer: 'HIDE' };
+  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, decals: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, printer: 'HIDE' };
 if (CHB.sb) CHB.on = true;
 // the public face for the other lanes (the arms / iris worker): CHAMBER.anchors (built with the set; see chbBuild), CHAMBER.onBuild(cb) runs cb(anchors) each
 // time the set is (re)built (the title rebuilds it after a game), CHAMBER.deck(show) hides / shows the deck disc (the iris replaces it), CHAMBER.cable(A, B, opts)
@@ -194,6 +194,56 @@ function chbCable(A, B, o = {}) { const sag = o.sag ?? .6, r = o.r || .045, n = 
 function chbRail(P, r = .035, tile = CHT.YEL) { const pts = []; for (let i = 0; i < P.length; i++) { const p = new THREE.Vector3(...P[i]); if (i && i < P.length - 1) { const a = new THREE.Vector3(...P[i - 1]), b = new THREE.Vector3(...P[i + 1]), ra = .12;
       pts.push(p.clone().add(a.clone().sub(p).setLength(ra)), p.clone().lerp(a.clone().add(b).multiplyScalar(.5), .04), p.clone().add(b.clone().sub(p).setLength(ra))); } else pts.push(p); }
   let len = 0; for (let i = 1; i < pts.length; i++) len += pts[i].distanceTo(pts[i - 1]); const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .08), Math.max(6, Math.round(len * (CHB.q === 'LO' ? 8 : 14))), r, CHB.q === 'LO' ? 6 : 8, false); chbTileUV(tube, tile); return chbAttr(tube); }
+// ---- THE DECALS (his decals_sheet_1: "CYBER-LAB DECALS 1/3"): their own 1024 x 1536 canvas, auto-packed rows of 128; clean painted marks (a little
+// wear knocked out of them), white / pink / cyan / hazard yellow. ONE alpha-cut mesh for every decal in the room (the hard-surface shader: aGlow lights the
+// glowing ones, 0 = paint only). CHB.decal(acc, id, x, y, z, ry, w, o) places one; ids: CHDC.
+const CHDC = {}; const CHDP = '#ff2bd6', CHDW = '#ecebf2', CHDCY = '#19e6ff', CHDY = '#f0b020';
+function chbDecalTex() { if (CHB.decTex) return CHB.decTex; const W = 1024, Hh = 1536, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const g = cv.getContext('2d'); g.clearRect(0, 0, W, Hh);
+  let cx = 0, cy = 0; const R = chbRng(31), add = (id, w, f) => { if (cx + w > W) { cx = 0; cy += 128; } g.save(); g.beginPath(); g.rect(cx, cy, w, 128); g.clip(); g.translate(cx, cy); f(w, 128); g.restore(); CHDC[id] = [cx / W, 1 - (cy + 128) / Hh, w / W, 128 / Hh, w / 128]; cx += w; };
+  const font = (sz, it = true) => `${it ? 'italic ' : ''}900 ${sz}px system-ui, sans-serif`, txt = (t, x, y, sz, c, al = 'center', it = true) => { g.font = font(sz, it); g.fillStyle = c; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+  const chev = (x, y, s, c, fill = true) => { g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * .55, y - s); g.lineTo(x + s * 1.35, y); g.lineTo(x + s * .55, y + s); g.lineTo(x, y + s); g.lineTo(x + s * .8, y); g.closePath(); if (fill) { g.fillStyle = c; g.fill(); } else { g.strokeStyle = c; g.lineWidth = 7; g.stroke(); } };
+  const stripes = (w, h, c, step = 32, bg = null) => { if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } g.fillStyle = c; for (let x = -h; x < w + h; x += step) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + step / 2, h); g.lineTo(x + step / 2 + h, 0); g.lineTo(x + h, 0); g.closePath(); g.fill(); } };
+  const pill = (w, h, t, c, fillC = 'rgba(20,16,24,.85)', sz = 46) => { const r = 34, x0 = 10, y0 = 24, x1 = w - 10, y1 = h - 24; g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x1, y0, x1, y1, r); g.arcTo(x1, y1, x0, y1, r); g.arcTo(x0, y1, x0, y0, r); g.arcTo(x0, y0, x1, y0, r); g.closePath(); if (fillC) { g.fillStyle = fillC; g.fill(); } g.strokeStyle = c; g.lineWidth = 7; g.stroke(); txt(t, w / 2, h / 2 + 2, sz, c, 'center', false); };
+  const tri = (cx0, cy0, s, c, glyph) => { g.beginPath(); g.moveTo(cx0, cy0 - s); g.lineTo(cx0 + s * 1.1, cy0 + s * .8); g.lineTo(cx0 - s * 1.1, cy0 + s * .8); g.closePath(); g.strokeStyle = c; g.lineWidth = 8; g.lineJoin = 'round'; g.stroke(); g.fillStyle = c; glyph(cx0, cy0 + s * .2); };
+  const corners = (w, h, c, m = 18, L = 34) => { g.strokeStyle = c; g.lineWidth = 9; for (const [x, y, dx, dy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) { g.beginPath(); g.moveTo(x, y + dy * L); g.lineTo(x, y); g.lineTo(x + dx * L, y); g.stroke(); } };
+  for (let k = 1; k <= 10; k++) add(String(k).padStart(2, '0'), 128, (w, h) => txt(String(k).padStart(2, '0'), w / 2, h / 2 + 4, 92, k === 3 ? CHDP : CHDW, 'center', false));
+  add('unit03', 384, (w, h) => { g.font = font(70); const a1 = g.measureText('UNIT-').width, a2 = g.measureText('03').width, x0 = (w - a1 - a2) / 2; txt('UNIT-', x0, h / 2 + 4, 70, CHDW, 'left'); txt('03', x0 + a1, h / 2 + 4, 70, CHDP, 'left'); });
+  add('bunny', 128, () => { g.fillStyle = CHDP; chbBunny(g, 64, 70, 84); g.fillStyle = '#2a0a22'; g.beginPath(); g.arc(52, 80, 5, 0, 7); g.arc(76, 80, 5, 0, 7); g.fill(); });
+  add('tri', 128, () => { g.strokeStyle = CHDP; g.lineWidth = 10; g.beginPath(); g.moveTo(16, 26); g.lineTo(112, 26); g.lineTo(64, 112); g.closePath(); g.stroke(); g.beginPath(); g.moveTo(40, 40); g.lineTo(88, 40); g.lineTo(64, 86); g.closePath(); g.stroke(); });
+  add('hex', 128, () => { g.fillStyle = CHDP; const hx = (x, y) => { g.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; g.lineTo(x + Math.cos(a) * 25, y + Math.sin(a) * 25); } g.closePath(); g.fill(); }; hx(64, 40); hx(40, 84); hx(88, 84); });
+  add('atom', 128, () => { g.strokeStyle = CHDW; g.lineWidth = 5; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(64, 64, 52, 18, k * Math.PI / 3, 0, 7); g.stroke(); } g.fillStyle = CHDP; g.beginPath(); g.arc(64, 64, 10, 0, 7); g.fill(); });
+  add('chev3', 128, () => { g.fillStyle = CHDP; for (let k = 0; k < 3; k++) { const y = 18 + k * 30; g.beginPath(); g.moveTo(22, y); g.lineTo(64, y + 30); g.lineTo(106, y); g.lineTo(106, y + 20); g.lineTo(64, y + 50); g.lineTo(22, y + 20); g.closePath(); g.fill(); } });
+  add('power', 128, () => { g.strokeStyle = CHDP; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.arc(64, 70, 38, -Math.PI * .32, Math.PI * 1.32); g.stroke(); g.beginPath(); g.moveTo(64, 18); g.lineTo(64, 66); g.stroke(); });
+  add('ringdots', 128, () => { g.strokeStyle = CHDW; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 48, 0, 7); g.stroke(); g.setLineDash([14, 8]); g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 34, 0, 7); g.stroke(); g.setLineDash([]); });
+  add('reticle', 128, () => { g.strokeStyle = CHDW; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 38, 0, 7); g.moveTo(64, 10); g.lineTo(64, 118); g.moveTo(10, 64); g.lineTo(118, 64); g.stroke(); g.fillStyle = CHDP; g.beginPath(); g.arc(64, 64, 7, 0, 7); g.fill(); });
+  add('target', 128, () => { g.strokeStyle = CHDP; g.lineWidth = 9; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.stroke(); g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 24, 0, 7); g.stroke(); g.fillStyle = CHDP; g.beginPath(); g.arc(64, 64, 9, 0, 7); g.fill(); });
+  add('radiation', 128, () => { g.strokeStyle = CHDP; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 50, 0, 7); g.stroke(); g.fillStyle = CHDP; for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 - Math.PI / 2; g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 40, a - .5, a + .5); g.closePath(); g.fill(); } g.fillStyle = '#000'; g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(64, 64, 13, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.fillStyle = CHDP; g.beginPath(); g.arc(64, 64, 8, 0, 7); g.fill(); });
+  add('gear', 128, () => { g.fillStyle = CHDP; g.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, r = k % 2 ? 40 : 52; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(64, 64, 18, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; });
+  for (const [id, c, fill] of [['chevP', CHDP, true], ['chevW', CHDW, true], ['chevC', CHDCY, true], ['chevO', CHDP, false]]) add(id, 256, () => { for (let k = 0; k < 3; k++) chev(20 + k * 70, 64, 40, c, fill); });
+  add('arrowL', 128, () => { g.strokeStyle = CHDCY; g.lineWidth = 9; g.lineJoin = 'round'; for (const x of [80, 108]) { g.beginPath(); g.moveTo(x, 20); g.lineTo(x - 56, 64); g.lineTo(x, 108); g.stroke(); } });
+  add('triC', 128, () => { g.strokeStyle = CHDCY; g.lineWidth = 9; g.lineJoin = 'round'; g.beginPath(); g.moveTo(30, 18); g.lineTo(104, 64); g.lineTo(30, 110); g.closePath(); g.stroke(); });
+  add('triP', 128, () => { g.fillStyle = CHDP; g.beginPath(); g.moveTo(30, 18); g.lineTo(108, 64); g.lineTo(30, 110); g.closePath(); g.fill(); });
+  add('bracketL', 128, () => { g.strokeStyle = CHDW; g.lineWidth = 14; g.beginPath(); g.moveTo(92, 22); g.lineTo(40, 22); g.lineTo(40, 106); g.lineTo(92, 106); g.stroke(); });
+  add('bracketR', 128, () => { g.strokeStyle = CHDW; g.lineWidth = 14; g.beginPath(); g.moveTo(36, 22); g.lineTo(88, 22); g.lineTo(88, 106); g.lineTo(36, 106); g.stroke(); });
+  add('tape', 256, (w, h) => { g.save(); g.beginPath(); g.rect(0, 36, w, 56); g.clip(); stripes(w, h, CHDY, 44); g.restore(); });
+  const sign = (id, glyph) => add(id, 128, () => tri(64, 64, 46, CHDY, glyph));
+  sign('signWarn', (x, y) => { g.fillRect(x - 5, y - 26, 10, 26); g.beginPath(); g.arc(x, y + 12, 6, 0, 7); g.fill(); });
+  sign('signVolt', (x, y) => { g.beginPath(); g.moveTo(x + 6, y - 30); g.lineTo(x - 12, y + 2); g.lineTo(x + 2, y + 2); g.lineTo(x - 6, y + 26); g.lineTo(x + 14, y - 6); g.lineTo(x, y - 6); g.closePath(); g.fill(); });
+  sign('signRad', (x, y) => { for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 - Math.PI / 2; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 22, a - .5, a + .5); g.closePath(); g.fill(); } });
+  sign('signBio', (x, y) => { g.lineWidth = 6; g.strokeStyle = CHDY; for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 - Math.PI / 2; g.beginPath(); g.arc(x + Math.cos(a) * 11, y + Math.sin(a) * 11, 12, 0, 7); g.stroke(); } });
+  sign('signFire', (x, y) => { g.beginPath(); g.moveTo(x, y - 26); g.quadraticCurveTo(x + 22, y, x + 12, y + 20); g.quadraticCurveTo(x, y + 26, x - 12, y + 20); g.quadraticCurveTo(x - 20, y, x, y - 26); g.fill(); });
+  add('caution', 256, (w, h) => pill(w, h, 'CAUTION', '#1a1206', CHDY, 46)); add('warning', 256, (w, h) => pill(w, h, 'WARNING', '#1a0614', CHDP, 46)); add('danger', 256, (w, h) => pill(w, h, 'DANGER', CHDP, 'rgba(30,8,24,.9)', 46));
+  for (const [id, t, c] of [['access', 'ACCESS', CHDW], ['maint', 'MAINT.', CHDW], ['service', 'SERVICE', CHDW], ['pwr', 'PWR', CHDW], ['coolant', 'COOLANT', CHDW], ['data', 'DATA', CHDW], ['override', 'OVERRIDE', CHDP], ['lock', 'LOCK', CHDP], ['restricted', 'RESTRICTED', CHDP]]) add(id, 256, (w, h) => pill(w, h, t, c, c === CHDP ? null : 'rgba(20,16,24,.85)', t.length > 8 ? 34 : 42));
+  add('stripeP', 256, (w, h) => { g.save(); g.beginPath(); g.rect(0, 30, w, 68); g.clip(); stripes(w, h, CHDP, 46); g.restore(); });
+  add('plate', 256, (w, h) => { g.fillStyle = '#9a96a2'; g.beginPath(); g.moveTo(24, 22); g.lineTo(w - 10, 22); g.lineTo(w - 10, h - 22); g.lineTo(10, h - 22); g.lineTo(10, 36); g.closePath(); g.fill(); for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * .12})`; g.fillRect(R() * w, 22 + R() * (h - 44), 2, 1); }
+    g.save(); g.beginPath(); g.rect(120, 40, 120, 48); g.clip(); stripes(w, h, CHDP, 40); g.restore(); g.fillStyle = '#4a4652'; for (const [x, y] of [[26, 34], [w - 22, 34], [22, h - 34], [w - 22, h - 34]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); } });
+  add('corners', 128, (w, h) => corners(w, h, CHDW)); add('cornersC', 128, (w, h) => corners(w, h, CHDCY)); add('cross', 128, () => { g.fillStyle = CHDW; g.fillRect(60, 14, 8, 100); g.fillRect(14, 60, 100, 8); }); add('crossP', 128, () => { g.fillStyle = CHDP; g.fillRect(60, 14, 8, 100); g.fillRect(14, 60, 100, 8); g.beginPath(); g.arc(64, 64, 9, 0, 7); g.fill(); });
+  // wear: specks knocked out of every mark
+  g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(0,0,0,${.3 + R() * .7})`; g.fillRect(R() * W, R() * Hh, 1 + R() * 3, 1 + R() * 2); } g.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; CHB.decCv = cv; return CHB.decTex = t; }
+// a decal quad: width w (its height from the decal's aspect, or o.h), at x y z facing +z after ry / rx (o.rx: -PI/2 = flat on the floor), o.glow = emissive tint
+CHB.decal = (acc, id, x, y, z, ry = 0, w = .5, o = {}) => { chbDecalTex(); const r = CHDC[id]; if (!r) return; const h = o.h || w / r[4], geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, r[0] + uv.getX(i) * r[2], r[1] + uv.getY(i) * r[3]); chbAttr(geo, o.glow || [0, 0, 0], o.pulse || 0); chbAt(geo, x, y, z, ry, o.rx || 0, o.rz || 0); (acc.d || (acc.d = [])).push(geo); };
 // ---- pipe + cable helpers (the kits): an 8-faced collar (a pink window per face) + its end rings, a glass pipe (collars, glass, the cyan fluid), an
 // elbow (glass torus + fluid + collars), a junction hub with arms, a cable junction, an S-bend
 function chbCollar(r, y0, h, t = CHT.PURPBAR) { return [...chbBand(r, y0, r, y0 + h, 8, t, { sub: 1 }), ...chbBand(r * .78, y0 + h, r, y0 + h, 8, CHT.PURP, { sub: 1 }), ...chbBand(r, y0, r * .78, y0, 8, CHT.PURP, { sub: 1 })]; }
@@ -432,7 +482,8 @@ function chbMats() { if (CHB.mats) return CHB.mats; const A = chbAtlas();
   const add = (v, f, u, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: v, fragmentShader: f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side });
   const glass = add(CHSH.glassV, CHSH.glassF, { uT: CHB.U.uT }, THREE.DoubleSide), core = add(CHSH.coreV, CHSH.coreF, { uT: CHB.U.uT, uCol: { value: new THREE.Color(.22, .85, 1.0) } }, THREE.DoubleSide);
   const holo = add(CHSH.holoV, CHSH.holoF, { map: { value: chbHoloAtlas() }, uT: CHB.U.uT, uOp: { value: 1 }, uCard: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, 1)) } }, THREE.DoubleSide);
-  return CHB.mats = { hard, cab, glass, core, holo }; }
+  const decal = chbPatch(new THREE.MeshStandardMaterial({ map: chbDecalTex(), emissiveMap: chbDecalTex(), emissive: 0xffffff, metalness: .3, roughness: .6, alphaTest: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false);
+  return CHB.mats = { hard, cab, glass, core, holo, decal }; }
 // ---- THE BACK: an eroded warehouse wall (painted: columns, girders, pipes, broken panels, grime, small lights) + a worn floor
 function chbBackTex() { const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), ev = document.createElement('canvas'); ev.width = W / 2; ev.height = H / 2; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, W / 2, H / 2); e.scale(.5, .5);
   const R = chbRng(77); g.fillStyle = '#17151c'; g.fillRect(0, 0, W, H);
@@ -470,7 +521,7 @@ function chbPlace(acc, id, x = 0, y = 0, z = 0, ry = 0, s = 1, arg) { const B = 
 function chbCards(acc, cards) { acc.o = (acc.o || []).concat(cards); return acc; }
 function chbMeshes(acc, root, layer = 'set') { const M = chbMats(), out = {};
   const mk = (k, mat, nm) => { if (!acc[k] || !acc[k].length) return; const L = acc[k].map(g => g.index ? g.toNonIndexed() : g), geo = mergeGeometries(L, false); for (const g of L) if (!acc[k].includes(g)) g.dispose(); for (const g of acc[k]) g.dispose(); const me = new THREE.Mesh(geo, mat); me.name = 'chb.' + nm; me.frustumCulled = false; root.add(me); out[nm] = me; };
-  mk('h', M.hard, 'hard'); mk('c', M.cab, 'cables'); mk('g', M.glass, 'glass'); mk('k', M.core, 'core');
+  mk('h', M.hard, 'hard'); mk('c', M.cab, 'cables'); mk('g', M.glass, 'glass'); mk('k', M.core, 'core'); mk('d', M.decal, 'decals');
   if (out.glass) out.glass.renderOrder = 3; if (out.core) out.core.renderOrder = 2;
   if (acc.o && acc.o.length) { const gs = acc.o.map((c, i) => { const [x, y, w, h] = CHR[c.id], geo = new THREE.PlaneGeometry(c.w, c.h), n = 4, rect = [x / 1024, 1 - (y + h) / 1024, w / 1024, h / 1024];
       geo.applyMatrix4(c.m); const at = (nm, v, s) => geo.setAttribute(nm, new THREE.BufferAttribute(new Float32Array(Array.from({ length: n }, () => v).flat()), s));
@@ -517,6 +568,26 @@ function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), roo
     for (const [x, y, z, L] of [[-4.6, 4.3, -7.0, 3.4], [1.2, 3.6, -7.0, 2.6]]) { const B = chbPipe(L); const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), new THREE.Vector3(1, 1, 1)); for (const k of ['h', 'g']) for (const geo of B[k]) { geo.applyMatrix4(m); (a[k] || (a[k] = [])).push(geo); } }
     for (const [x, z, ry] of [[-4.0, -4.6, .2], [4.2, -4.8, -.2]]) { const B = CHKIT['cable.bracket'](3), m = new THREE.Matrix4().compose(new THREE.Vector3(x, 6.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(1.4, 1.4, 1.4)); for (const k of ['h', 'c']) for (const geo of B[k]) { geo.applyMatrix4(m); (a[k] || (a[k] = [])).push(geo); } }
     chbPlace(a, 'pipe.flange', -6.2, 0, -3.6, 0, 1.2); chbPlace(a, 'duct.turbine', 6.6, 0, -6.6, 0, 1.4); });
+  L('decals', a => { const D = (id, x, y, z, ry, w, o) => CHB.decal(a, id, x, y, z, ry, w, o), F = -Math.PI / 2, G = (c, k = 1) => ({ glow: c.map(v => v * k) }), at = (px, pz, ry, lx, ly, lz) => [px + Math.sin(ry) * lz + Math.cos(ry) * lx, ly, pz + Math.cos(ry) * lz - Math.sin(ry) * lx];
+    // FLOOR: flow chevrons up to the plinth, CAUTION in front of the step, tape at the diagonals, bracket marks on the pads, the kiosks' numbers
+    D('chevC', 0, .006, 4.6, Math.PI / 2, 1.1, { rx: F, rz: -Math.PI / 2, ...G([.3, 1.6, 2]) }); D('chevC', 0, .006, 5.8, Math.PI / 2, 1.1, { rx: F, rz: -Math.PI / 2, ...G([.3, 1.6, 2], .6) });
+    D('caution', 0, .006, 3.45, 0, 1.0, { rx: F }); for (const a0 of [.8, -.8, 2.4, -2.4]) D('tape', Math.sin(a0) * 3.25, .006, Math.cos(a0) * 3.25, a0 + Math.PI / 2, 1.2, { rx: F });
+    for (const [x, z] of [[-3.6, -.8], [3.6, -.6], [0, -3.3]]) D('corners', x, .045, z, 0, 1.45, { rx: F }); D('cornersC', 2.2, .045, 3.2, 0, 1.4, { rx: F, ...G([.3, 1.6, 2], .7) }); D('crossP', -2.2, .045, 3.2, 0, .8, { rx: F });
+    for (const [x, n, ry] of [[-3.05, '01', .42], [3.05, '02', -.42]]) { const p = at(x, .6, ry, 0, 0, .62); D(n, p[0], .006, p[2], ry, .42, { rx: F }); }
+    // the IRIS / arms: warning + danger on the plinth's front step and light posts' feet, restricted on the deck edge
+    D('warning', 0, .2, 2.96, 0, .62); D('signWarn', -.48, .3, 2.95, 0, .2); D('signWarn', .48, .3, 2.95, 0, .2);
+    for (const sx of [-1, 1]) { const a0 = sx * 1.6, p = [Math.sin(a0) * 2.32, .3, Math.cos(a0) * 2.32]; D('signVolt', p[0] + Math.sin(a0) * .36, .28, p[2] + Math.cos(a0) * .36, a0, .22); }
+    // the TANKS' + CRATES' numbers, the radiation / bio signs on the tanks
+    for (const [x, z, ry, n] of [[-5.2, 1.0, .3, '04'], [-5.9, .1, .3, '05'], [5.6, 1.5, -.3, '06']]) { const p = at(x, z, ry, 0, .4, .45); D(n, p[0], p[1] - .02, p[2], ry, .22); const q = at(x, z, ry, 0, .4, .45); D(n === '05' ? 'signBio' : 'signRad', q[0], 1.95, q[2], ry, .18); }
+    for (const [x, z, ry, n] of [[4.6, -2.6, -.35, '07'], [-4.9, -2.0, .45, '08'], [5.9, -.9, -.8, '09']]) { const p = at(x, z, ry, .38, .44, .41); D(n, p[0], p[1], p[2], ry, .26); }
+    // ACCESS labels on panels, ducts, servers, the kiosks
+    for (const [id, x, y, z, ry, w] of [['maint', 1.4, 2.12, -7.12, 0, .62], ['coolant', -3.0, 3.95, -6.9, 0, .7], ['pwr', -5.6, 1.95, -6.48, .2, .5], ['service', -2.6, 5.0, -7.05, 0, .6], ['override', 6.2, 2.0, -4.05, -.7, .66], ['lock', 6.25, 1.72, -3.95, -.7, .5]]) D(id, x, y, z, ry, w);
+    for (const [x, z, ry] of [[4.4, -1.6, -.4], [5.2, -.8, -.6]]) { const p = at(x, z, ry, 0, 1.6, .36); D('data', p[0], p[1], p[2], ry, .42); } { const p = at(-4.3, -1.6, .35, 0, 1.6, .36); D('access', p[0], p[1], p[2], .35, .42); }
+    for (const [x, ry] of [[-3.05, .42], [3.05, -.42]]) { const p = at(x, .6, ry, 0, .12, .38); D('restricted', p[0], .085, p[2], ry, .44); }
+    // FLOW chevrons along the glass pipe runs, the back wall's symbols + UNIT-03 (glowing), a bolted plate
+    for (let k = 0; k < 3; k++) D('chevP', -5.6 + k * 1.1, 4.0, -6.98, 0, .5, G([2.6, .4, 2.2], .8)); for (let k = 0; k < 2; k++) D('chevW', 1.8 + k * 1.1, 3.3, -6.98, 0, .5);
+    D('unit03', -4.0, 6.2, -7.64, 0, 2.2, G([2.2, 2.2, 2.4], .55)); D('atom', 3.0, 4.6, -7.64, 0, .8); D('gear', 5.6, 4.4, -7.64, 0, .5, G([2.6, .4, 2.2], .5)); D('hex', -1.4, 6.6, -7.64, 0, .6, G([2.6, .4, 2.2], .5));
+    D('plate', -6.4, 1.2, -7.64, 0, 1.0); D('radiation', -6.6, 2.6, -7.64, 0, .55); D('stripeP', 4.6, 1.0, -7.64, 0, 1.2); D('chev3', 6.6, 2.4, -7.64, 0, .5, G([2.6, .4, 2.2], .6)); });
   L('holo', a => chbCards(a, [chbCard('body', 1.35, 1.89, -2.35, 2.35, .7, .42, { slot: 0 }), chbCard('brain', 1.45, 1.04, 2.4, 2.7, .7, -.42, { slot: 1 }), chbCard('wave', 1.45, .45, 2.4, 1.92, .7, -.42, { slot: 2, scr: .05 }),
     chbCard('bars', .8, .5, -3.2, 1.55, 1.1, .55, { slot: 3 }), chbCard('reticle', .8, .5, 3.25, 3.5, .3, -.5, { slot: 4, col: [.3, .95, 1] }), chbCard('side', .5, 1.37, -3.25, 2.4, .2, .55, { slot: 5, scr: 0 }),
     chbCard('title', 3.6, .66, 0, 7.0, -6.6, 0, { slot: 6 }), chbCard('prog', 3.6, .26, 0, 6.45, -6.6, 0, { slot: 7 })]));
@@ -565,6 +636,7 @@ const CHPC = { platform: { f: a => { chbPlatformSet(a); chbPlace(a, 'platform.de
       P('duct.hood', -2.9, .6, .5); P('duct.hood', -1.9, .6, .3); P('duct.roof', -.6, .6); P('duct.turbine', .5, .6); P('duct.roof', 1.5, .6);
       P('vent.louver', -3.0, -.6); P('vent.mesh', -2.2, -.6); P('vent.fan', -1.4, -.6); P('vent.louver', -.6, -.6); P('vent.fan2', .6, -.6); P('vent.fan3', 2.4, -.6); }, cam: [[0, 1.4, 8.0], [0, 1.3, 0]] },
   crate: { f: a => chbPlace(a, 'mod.crate', 0, 0, 0, -.5), cam: [[0, 1.2, 3.6], [0, .6, 0]] },
+  decals: { f: a => { chbDecalTex(); const ids = Object.keys(CHDC); let x = -3.4, y = 3.0; for (const id of ids) { const w = .38 * CHDC[id][4]; if (x + w > 3.6) { x = -3.4; y -= .5; } CHB.decal(a, id, x + w / 2, y, 0, 0, w, { glow: /^(chev|tri|arrow|cornersC|unit03)/.test(id) ? [.8, .8, .8] : [0, 0, 0] }); x += w + .06; } }, cam: [[0, .9, 6.6], [0, .9, 0]] },
   ring: { f: a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); chbFringe(g => (a.c || (a.c = [])).push(...g)); }, cam: [[0, .4, 10.6], [0, 2.95, 0]] } };
 function chbPieceBuild() { const id = CHB.piece in CHPC ? CHB.piece : 'platform'; if (CHB.pieceG && CHB.pieceG.userData.id === id) return CHB.pieceG; if (CHB.pieceG) { CHB.pieceG.parent && CHB.pieceG.parent.remove(CHB.pieceG); CHB.pieceG = null; }
   const root = new THREE.Group(); root.name = 'chamber.piece'; root.userData.tkeep = 1; root.userData.id = id; const a = {}; CHPC[id].f(a); chbMeshes(a, root); return CHB.pieceG = root; }
@@ -583,7 +655,8 @@ function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY 
     selRoot.getWorldPosition(_chbA); const back = camera.getWorldDirection(_chbB); back.y = 0; back.normalize(); R.position.set(_chbA.x, _chbA.y - CHB.DECK + (CHB.feetY || 0) - (pc ? 60 : 0), _chbA.z); /* a PIECE stands alone 60 m under the title stage */ R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
     if (stage.fog && typeof TBAY !== 'undefined') { if (!TBAY.fog) TBAY.fog = [stage.fog.color.getHex(), stage.fog.near, stage.fog.far]; stage.fog.color.setHex(0x08060d); stage.fog.near = 9; stage.fog.far = 30; }
     if (typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY'; /* the plain dark backdrop behind the set (BAY's), the moon art off */
-  } catch (e) { if (CHB.err++ < 3) console.warn('chamber', e); } }
+  } catch (e) { if (CHB.err++ < 3) console.warn('chamber', e); /* BOOT SAFETY (it is the start screen now): a set that throws while building is dropped and the title falls back to the old bay for this session */
+    if (!CHB.g || !CHB.irisHole || CHB.err > 30) { try { chbFree(); } catch (er) {} CHB.on = false; CHB.live = false; if (typeof TBAY !== 'undefined') TBAY.off = 0; console.warn('chamber: off for this session (fallback to the bay)'); } } }
 stageAnim.push(() => chbTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60)));
 // leaving the title: the set disposed (it rebuilds when the title comes back)
 function chbFree() { for (const k of ['g', 'kitG', 'pieceG']) { const R = CHB[k]; if (!R) continue; if (R.parent) R.parent.remove(R); R.traverse(o => { if (o.geometry) o.geometry.dispose(); }); CHB[k] = null; } CHB.layers = {}; CHAMBER.ready = false; CHAMBER.anchors = null; }
