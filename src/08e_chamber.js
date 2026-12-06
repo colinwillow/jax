@@ -11,8 +11,12 @@
 const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
-  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .66, RY: 3.55, printer: 'HIDE' };
+  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, printer: 'HIDE' };
 if (CHB.sb) CHB.on = true;
+// the public face for the other lanes (the arms / iris worker): CHAMBER.anchors (built with the set; see chbBuild), CHAMBER.onBuild(cb) runs cb(anchors) each
+// time the set is (re)built (the title rebuilds it after a game), CHAMBER.deck(show) hides / shows the deck disc (the iris replaces it), CHAMBER.cable(A, B, opts)
+// = a hose geometry in the set's materials (static; the arms' own live hoses are theirs)
+const CHAMBER = { anchors: null, ready: false, cbs: [], onBuild(cb) { this.cbs.push(cb); if (this.ready && this.anchors) cb(this.anchors); }, deck(show) { CHB.deckOn = !!show; }, cable: (A, B, o) => chbCable(A, B, o), CHB };
 // the hologram cards per screen shape (offset x y z from where chbBuild placed them, + scale): landscape as built; portrait pulls them in behind the beam,
 // either side of her, smaller (the screen is ~2 m wide at her)
 CHB.cardsL = []; CHB.cardsP = [[1.25, -.15, -2.2, .62], [-1.3, -.3, -2.2, .6], [-1.3, -.45, -2.2, .6], [1.55, .2, -2.4, .6], [-1.5, -.6, -2.2, .7], [1.7, .25, -1.6, .6], [0, 0, 0, 1], [0, 0, 0, 1]];
@@ -20,11 +24,12 @@ CHB.cardsL = []; CHB.cardsP = [[1.25, -.15, -2.2, .62], [-1.3, -.3, -2.2, .6], [
 const CHL = [[0, 3.45, .4, 1, .17, .78, 3.2], [0, 1.9, .6, .2, .9, 1, 2.2], [-2.6, 2.4, .8, 1, .2, .8, 1.3], [3.2, 1.3, 1.0, .2, .85, 1, 1.2]];
 function chbRng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // ---- THE ATLAS: 4 x 4 tiles of 256 (colour 1024, emissive 512). Every face shows one whole tile, so the painted chipped border reads as a bevel.
-const CHT = { GUN: 0, RUST: 1, HAZ: 2, GRATE: 3, PINK: 4, CYAN: 5, HOSE: 6, YEL: 7, ARMOR: 8, TREAD: 9, CONSOLE: 10, SERVER: 11, CAB03: 12, FAN: 13, SCREEN: 14, GLOW: 15 };
+const CHT = { GUN: 0, RUST: 1, HAZ: 2, GRATE: 3, PINK: 4, CYAN: 5, HOSE: 6, YEL: 7, ARMOR: 8, TREAD: 9, CONSOLE: 10, SERVER: 11, CAB03: 12, FAN: 13, SCREEN: 14, GLOW: 15,
+  PBAR: 16, PVENT: 17, LGREY: 18, PHAZ: 19, PWIN: 20, LGHAZ: 21, BIGVENT: 22, CWIN: 23, DECK: 24, SEGD: 25, SEGP: 26, SEGC: 27, ORNG: 28, PBAR2: 29, DGREY: 30, SPARE: 31 }; // (8 x 4 tiles)
 function chbBunny(g, x, y, s) { g.beginPath(); g.ellipse(x, y + s * .18, s * .36, s * .3, 0, 0, Math.PI * 2); g.fill(); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(x + k * s * .16, y - s * .28, s * .09, s * .3, k * .18, 0, Math.PI * 2); g.fill(); } }
-function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S * 4; const g = cv.getContext('2d');
-  const ev = document.createElement('canvas'); ev.width = ev.height = 512; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, 512); e.scale(.5, .5);
-  const R = chbRng(1144), at = i => [(i % 4) * S, Math.floor(i / 4) * S];
+function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = document.createElement('canvas'); cv.width = S * 8; cv.height = S * 4; const g = cv.getContext('2d');
+  const ev = document.createElement('canvas'); ev.width = 1024; ev.height = 512; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 1024, 512); e.scale(.5, .5);
+  const R = chbRng(1144), at = i => [(i % 8) * S, Math.floor(i / 8) * S];
   const noise = (x, y, w, h, n, a, lum) => { for (let k = 0; k < n; k++) { const v = lum + (R() - .5) * 60 | 0; g.fillStyle = `rgba(${v},${v},${v + 6},${a * R()})`; g.fillRect(x + R() * w, y + R() * h, 1 + R() * 6, 1 + R() * 3); } };
   const grime = (x, y) => { const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.7, 'rgba(10,6,4,.12)'); gr.addColorStop(1, 'rgba(10,6,4,.45)'); g.fillStyle = gr; g.fillRect(x, y, S, S);
     for (let k = 0; k < 5; k++) { const cx = x + R() * S, cy = y + R() * S, r = 20 + R() * 60, rg = g.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, 'rgba(8,6,6,.22)'); rg.addColorStop(1, 'rgba(8,6,6,0)'); g.fillStyle = rg; g.fillRect(cx - r, cy - r, r * 2, r * 2); } };
@@ -79,11 +84,34 @@ function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = docum
     g.fillStyle = '#05090d'; g.fillRect(x, y, S, S); g.globalAlpha = .9; ui(g, x, y); g.globalAlpha = 1; glowE(CHT.SCREEN, c => ui(c, 0, 0)); }
   // GLOW: a full-lit tile (conduits, lamp lenses, the light bands): pale in colour, white in the emissive layer -- the piece's aGlow tints it
   { const [x, y] = at(CHT.GLOW); g.fillStyle = '#f2f0f6'; g.fillRect(x, y, S, S); glowE(CHT.GLOW, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, S, S); for (let k = 0; k < 16; k++) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(k * 16, 0, 4, S); } }); }
+
+  // ---- (the close-ups: platform_*, ceiling_ring_*) the chamfered-block faces
+  const plate = (i, c, lum) => { const [x, y] = at(i); metal(i, c, lum); for (const [a, b] of [[16, 16], [S - 22, 16], [16, S - 22], [S - 22, S - 22]]) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(x + a + 1, y + b + 1, 4.5, 0, 7); g.fill(); g.fillStyle = '#c98a3a'; g.beginPath(); g.arc(x + a, y + b, 3.5, 0, 7); g.fill(); } rust(x, y, 3); return [x, y]; };
+  const slots = (x, y, n = 3, w = 34) => { g.fillStyle = '#121016'; g.fillRect(x, y, w, n * 7 + 4); g.fillStyle = '#4a4652'; for (let k = 0; k < n; k++) g.fillRect(x + 3, y + 3 + k * 7, w - 6, 3); };
+  const bar = (i, x, y, w, h, col, hot) => { g.fillStyle = '#100e14'; g.fillRect(x - 6, y - 6, w + 12, h + 12); g.fillStyle = col; g.fillRect(x, y, w, h); g.fillStyle = hot; g.fillRect(x + 6, y + h * .3, w - 12, h * .4);
+    glowE(i, c => { const [ox, oy] = at(i); c.fillStyle = col; c.fillRect(x - ox, y - oy, w, h); c.fillStyle = hot; c.fillRect(x - ox + 6, y - oy + h * .3, w - 12, h * .4); }); };
+  { const [x, y] = plate(CHT.PBAR, '#4a4550', 72); slots(x + 40, y + 50); slots(x + S - 74, y + 50); bar(CHT.PBAR, x + 34, y + 150, S - 68, 46, '#ff2bd6', '#ffd2f6'); edge(x, y); }
+  { const [x, y] = plate(CHT.PBAR2, '#4a4550', 72); bar(CHT.PBAR2, x + 30, y + S / 2 - 22, S - 60, 44, '#ff2bd6', '#ffd2f6'); edge(x, y); }
+  { const [x, y] = plate(CHT.PVENT, '#4a4550', 72); slots(x + 40, y + 100); slots(x + S - 74, y + 100); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + 100, y + 190, 56, 6); edge(x, y); }
+  { const [x, y] = plate(CHT.LGREY, '#8c8692', 132); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(x + 40, y + 60, 14, 34); g.fillStyle = '#e08a1e'; g.fillRect(x + S - 60, y + 70, 10, 24); rust(x, y, 5); edge(x, y, 'rgba(255,255,255,.5)', 'rgba(60,56,64,.9)'); }
+  { const [x, y] = plate(CHT.DGREY, '#3c3842', 64); edge(x, y); }
+  { const [x, y] = plate(CHT.PHAZ, '#4a4550', 72); g.save(); g.beginPath(); g.rect(x + 30, y + 130, S - 60, 70); g.clip(); g.fillStyle = '#16141a'; g.fillRect(x + 30, y + 130, S - 60, 70); g.fillStyle = '#eba51e'; for (let k = -2; k < 9; k++) { g.beginPath(); g.moveTo(x + 30 + k * 40, y + 200); g.lineTo(x + 52 + k * 40, y + 200); g.lineTo(x + 92 + k * 40, y + 130); g.lineTo(x + 70 + k * 40, y + 130); g.closePath(); g.fill(); } g.restore(); slots(x + 40, y + 50); slots(x + S - 74, y + 50); edge(x, y); }
+  { const [x, y] = plate(CHT.LGHAZ, '#8c8692', 132); g.save(); g.beginPath(); g.rect(x + 10, y + 180, S - 20, 50); g.clip(); g.fillStyle = '#1a181e'; g.fillRect(x, y + 180, S, 50); g.fillStyle = '#eba51e'; for (let k = -2; k < 10; k++) { g.beginPath(); g.moveTo(x + k * 34, y + 230); g.lineTo(x + 18 + k * 34, y + 230); g.lineTo(x + 46 + k * 34, y + 180); g.lineTo(x + 28 + k * 34, y + 180); g.closePath(); g.fill(); } g.restore(); edge(x, y, 'rgba(255,255,255,.5)', 'rgba(60,56,64,.9)'); }
+  { const [x, y] = plate(CHT.PWIN, '#4a4550', 72); bar(CHT.PWIN, x + 40, y + 60, S - 80, S - 120, '#ff3ad8', '#ffc8f4'); edge(x, y); }
+  { const [x, y] = plate(CHT.CWIN, '#4a4550', 72); bar(CHT.CWIN, x + 70, y + 90, S - 140, 70, '#19e6ff', '#d8fcff'); edge(x, y); }
+  { const [x, y] = plate(CHT.BIGVENT, '#4a4550', 72); g.fillStyle = '#100e14'; g.fillRect(x + 50, y + 70, S - 100, 110); g.fillStyle = '#5a5662'; for (let k = 0; k < 8; k++) g.fillRect(x + 56, y + 78 + k * 13, S - 112, 5); edge(x, y); }
+  { const [x, y] = at(CHT.DECK); metal(CHT.DECK, '#2e2b34', 52); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x, y + k * 64 + 2); g.lineTo(x + S, y + k * 64 + 2); g.stroke(); } edge(x, y); }
+  // segmented conduits (u runs ALONG the tube): dark ribs; the P / C ones have lit sections between dark collars
+  for (const [i, col] of [[CHT.SEGD, null], [CHT.SEGP, '#ff2bd6'], [CHT.SEGC, '#19e6ff']]) { const [x, y] = at(i); g.fillStyle = '#2a2730'; g.fillRect(x, y, S, S);
+    for (let k = 0; k < 8; k++) { const sx = x + k * 32; if (col && k % 3 === 1) { g.fillStyle = col; g.fillRect(sx, y, 32, S); glowE(i, c => { c.fillStyle = col; c.fillRect(k * 32, 0, 32, S); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(k * 32, S * .35, 32, S * .3); }); }
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(sx, y, 3, S); g.fillStyle = 'rgba(160,156,170,.25)'; g.fillRect(sx + 3, y, 2, S); }
+    const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(.4, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = gr; g.fillRect(x, y, S, S); }
+  { const [x, y] = at(CHT.ORNG); g.fillStyle = '#d98a1c'; g.fillRect(x, y, S, S); noise(x, y, S, S, 800, .3, 140); rust(x, y, 4); for (let k = 0; k < 30; k++) { g.fillStyle = 'rgba(50,40,30,.7)'; g.fillRect(x + R() * S, y + R() * S, 2 + R() * 6, 1 + R() * 3); } edge(x, y, 'rgba(255,220,150,.4)', 'rgba(60,50,40,.8)'); }
   const map = new THREE.CanvasTexture(cv), emi = new THREE.CanvasTexture(ev); for (const t of [map, emi]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
   return CHB.atlas = { map, emi, cv, ev }; }
 // UVs: a 0..1 face into the tile (2 texel inset so the mips bleed less)
-function chbTileUV(geo, tile, a = 0, b = geo.attributes.uv.count, rot = false) { const uv = geo.attributes.uv, s = .25, p = 2 / 1024, u0 = (tile % 4) * s, v0 = 1 - (Math.floor(tile / 4) + 1) * s;
-  for (let i = a; i < b; i++) { let u = uv.getX(i), v = uv.getY(i); if (rot) [u, v] = [v, u]; uv.setXY(i, u0 + p + u * (s - 2 * p), v0 + p + v * (s - 2 * p)); } return geo; }
+function chbTileUV(geo, tile, a = 0, b = geo.attributes.uv.count, rot = false) { const uv = geo.attributes.uv, su = .125, sv = .25, pu = 2 / 2048, pv = 2 / 1024, u0 = (tile % 8) * su, v0 = 1 - (Math.floor(tile / 8) + 1) * sv;
+  for (let i = a; i < b; i++) { let u = uv.getX(i), v = uv.getY(i); if (rot) [u, v] = [v, u]; uv.setXY(i, u0 + pu + u * (su - 2 * pu), v0 + pv + v * (sv - 2 * pv)); } return geo; }
 // the per-vertex extras every hard-surface geometry carries: aGlow (emissive tint), aPulse (0 = steady, else a phase), aSway + aPh (cables)
 function chbAttr(geo, glow = [1, 1, 1], pulse = 0, sway = null, ph = 0) { const n = geo.attributes.position.count, G = new Float32Array(n * 3), P = new Float32Array(n).fill(pulse), W = new Float32Array(n), H = new Float32Array(n).fill(ph);
   for (let i = 0; i < n; i++) { G[i * 3] = glow[0]; G[i * 3 + 1] = glow[1]; G[i * 3 + 2] = glow[2]; if (sway) W[i] = sway(i); }
@@ -92,6 +120,19 @@ const CHGL = { pink: [4, .55, 3.4], pinkS: [2.6, .5, 2.2], cyan: [.6, 3.2, 4], c
 // a box, a tile per face: t = number | { s (sides), t (top), b (bottom), f (front +z), k (back -z), l (-x), r (+x) }; glow + pulse for the whole box
 function chbBox(w, h, d, t, glow, pulse = 0) { const geo = new THREE.BoxGeometry(w, h, d), T = typeof t === 'number' ? { s: t } : t, s = T.s ?? CHT.GUN;
   [T.r ?? s, T.l ?? s, T.t ?? s, T.b ?? s, T.f ?? s, T.k ?? s].forEach((tile, f) => chbTileUV(geo, tile, f * 4, f * 4 + 4)); return chbAttr(geo, glow || CHGL.white, pulse); }
+// a CHAMFERED BLOCK (the close-ups' block rhythm): a front profile -- bottom width w, top width w - 2 * lean, the top corners chamfered c -- extruded d deep
+// with a c bevel all round, so every edge is cut; UVs per face by its normal (front +z / back / sides / top / bottom), each face one whole tile
+function chbChamfer(w, h, d, t, o = {}) { if (typeof t === 'object') o = Object.assign({}, t, o); const c = o.c ?? Math.min(.06, w * .12, h * .2), lean = o.lean || 0, sh = new THREE.Shape(), x0 = w / 2 - c, x1 = w / 2 - lean - c, y0 = c * .5, y1 = h - c, cc = Math.min(c * 1.4, (x1 + x0) * .2);
+  sh.moveTo(-x0, y0); sh.lineTo(x0, y0); sh.lineTo(x1, y1 - cc); sh.lineTo(x1 - cc, y1); sh.lineTo(-x1 + cc, y1); sh.lineTo(-x1, y1 - cc); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(.01, d - 2 * c), bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelSegments: 1, curveSegments: 1 }); geo.translate(0, 0, -(d - 2 * c) / 2);
+  if (o.tz) geo.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, o.tz, 0, 0)); /* lean back (the ring's sloped faces) */
+  chbNormUV(geo, t); return chbAttr(geo, o.glow || CHGL.white, o.pulse || 0); }
+function chbNormUV(geo, t) { const T = typeof t === 'number' ? { s: t } : t, s = T.s ?? CHT.GUN, P = geo.attributes.position, N = geo.attributes.normal, uv = geo.attributes.uv; geo.computeBoundingBox(); const B = geo.boundingBox, sz = B.getSize(new THREE.Vector3());
+  for (let f = 0; f < P.count; f += 3) { let nx = 0, ny = 0, nz = 0; for (let k = 0; k < 3; k++) { nx += N.getX(f + k); ny += N.getY(f + k); nz += N.getZ(f + k); }
+    const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), tile = ay > ax && ay > az ? (ny > 0 ? T.t ?? s : T.b ?? s) : az >= ax ? (nz > 0 ? T.f ?? s : T.k ?? s) : (nx > 0 ? T.r ?? s : T.l ?? s);
+    for (let k = 0; k < 3; k++) { const i = f + k, px = (P.getX(i) - B.min.x) / sz.x, py = (P.getY(i) - B.min.y) / sz.y, pz = (P.getZ(i) - B.min.z) / sz.z; let u, v;
+      if (ay > ax && ay > az) { u = px; v = 1 - pz; } else if (az >= ax) { u = nz > 0 ? px : 1 - px; v = py; } else { u = nx > 0 ? 1 - pz : pz; v = py; } uv.setXY(i, u, v); }
+    chbTileUV(geo, tile, f, f + 3); } return geo; }
 // a lathe band (one face of a stepped profile, hard edges): r0,y0 -> r1,y1 walked so the face looks OUT (up the outside, inward across a top), cut into n
 // tiles round (each segment shows one whole tile), sub facets per tile
 function chbBand(r0, y0, r1, y1, n, tile, o = {}) { const out = [], sub = o.sub || Math.max(1, Math.round((CHB.q === 'LO' ? 32 : 64) / n)), a0 = o.a0 || 0, span = o.span || Math.PI * 2;
@@ -104,8 +145,8 @@ function chbCable(A, B, o = {}) { const sag = o.sag ?? .6, r = o.r || .045, n = 
   for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector3().lerpVectors(A, B, t).add(new THREE.Vector3(0, -sag * Math.sin(Math.PI * t) * (o.flat ? Math.min(1, Math.sin(Math.PI * t) * 3) : 1), 0)).add(o.bow ? o.bow.clone().multiplyScalar(Math.sin(Math.PI * t)) : new THREE.Vector3())); }
   const cur = new THREE.CatmullRomCurve3(pts), tube = new THREE.TubeGeometry(cur, n, r, o.rad || 6, false), out = [];
   const sw = t => Math.pow(Math.sin(Math.PI * t), 1.3) * (o.sway ?? 1);
-  chbTileUV(tube, o.glow ? CHT.GLOW : CHT.HOSE); out.push(chbAttr(tube, o.glow || CHGL.white, o.glow ? (o.pulse || 0) : 0, i => sw(Math.floor(i / ((o.rad || 6) + 1)) / n), ph));
-  const cols = o.collars || [.05, .95]; for (const t of cols) { const p = cur.getPointAt(t), tg = cur.getTangentAt(t), c = new THREE.CylinderGeometry(r * 1.55, r * 1.55, r * 3, 10, 1, true); chbTileUV(c, CHT.GUN);
+  chbTileUV(tube, o.tile ?? (o.glow ? CHT.GLOW : CHT.HOSE)); out.push(chbAttr(tube, o.glow || CHGL.white, o.glow || o.tile ? (o.pulse || 0) : 0, i => sw(Math.floor(i / ((o.rad || 6) + 1)) / n), ph));
+  const cols = o.collars || [.05, .95]; for (const t of cols) { const p = cur.getPointAt(t), tg = cur.getTangentAt(t), c = new THREE.CylinderGeometry(r * 1.45, r * 1.45, r * 3.2, 10, 1, true); chbTileUV(c, o.ctile ?? CHT.GUN);
     c.applyMatrix4(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg), new THREE.Vector3(1, 1, 1))); const s = sw(t); out.push(chbAttr(c, CHGL.white, 0, () => s, ph)); }
   return out; }
 // a bent rail (the yellow guard rails): a polyline with rounded corners, a tube along it
@@ -114,34 +155,49 @@ function chbRail(P, r = .035, tile = CHT.YEL) { const pts = []; for (let i = 0; 
   const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .08), CHB.q === 'LO' ? 24 : 48, r, 8, false); chbTileUV(tube, tile); return chbAttr(tube); }
 // ---- THE KIT: id -> a bundle { h: hard-surface geos, c: cable geos, g: glass geos, k: beam-core geos, o: hologram cards [{ id, w, h, m }] }
 const CHKIT = {
-  'ring.ceiling': () => { const h = [], Y = CHB.RY;
-    h.push(...chbBand(1.08, Y, 2.3, Y, 16, CHT.GUN));                                   // the underside of the lip (faces down)
-    h.push(...chbBand(1.3, Y - .01, 1.62, Y - .01, 16, CHT.GLOW, { glow: CHGL.pink, pulse: .01 })); // the hot PINK BAND under the lip
-    h.push(...chbBand(2.3, Y, 2.3, Y + .3, 16, CHT.PINK, { pulse: .3 }));                // the lip's side: the pink window band
-    h.push(...chbBand(2.3, Y + .3, 2.22, Y + .38, 16, CHT.GUN), ...chbBand(2.22, Y + .38, 2.0, Y + .38, 16, CHT.HAZ));
-    h.push(...chbBand(2.0, Y + .38, 2.0, Y + 1.15, 12, [CHT.GUN, CHT.RUST]), ...chbBand(1.08, Y + 1.15, 1.08, Y, 16, CHT.GUN)); // the drum + its inner wall (faces in)
-    // THE PINK LIGHT BAND (his sheet's big glowing hoop): a hot band hung under the lip on short hangers, lit both faces
-    h.push(...chbBand(1.92, Y - .3, 1.92, Y - .12, 24, CHT.GLOW, { glow: CHGL.pink, pulse: .02, sub: 3 }), ...chbBand(1.9, Y - .12, 1.9, Y - .3, 24, CHT.GLOW, { glow: CHGL.pinkS, sub: 3 }),
-      ...chbBand(1.84, Y - .3, 1.98, Y - .3, 24, CHT.GUN, { sub: 3 }), ...chbBand(1.98, Y - .1, 1.84, Y - .1, 24, CHT.GUN, { sub: 3 }));
-    for (let k = 0; k < 8; k++) { const a = (k + .5) / 8 * Math.PI * 2; h.push(chbAt(chbBox(.08, .14, .08, CHT.GUN), Math.sin(a) * 1.91, Y - .05, Math.cos(a) * 1.91, a)); }
-    for (let k = 0; k < 12; k++) { const a = (k + .5) / 12 * Math.PI * 2, arm = k % 3 === 1, b = chbBox(1.02, .62, .78, { s: arm ? CHT.GUN : CHT.ARMOR, f: k % 2 ? CHT.PINK : CHT.ARMOR, t: CHT.GUN, b: CHT.GUN }, CHGL.white, k % 2 ? .2 + k * .11 : 0);
-      h.push(chbAt(b, Math.sin(a) * 2.6, Y + .72, Math.cos(a) * 2.6, a)); const cap = chbBox(1.1, .12, .9, { s: CHT.HAZ, t: CHT.GUN }); h.push(chbAt(cap, Math.sin(a) * 2.6, Y + 1.09, Math.cos(a) * 2.6, a)); }
-    h.push(...chbBand(3.05, Y + 1.27, 1.0, Y + 1.27, 12, CHT.GUN), ...chbBand(3.05, Y + 1.15, 3.05, Y + 1.27, 12, CHT.HAZ));   // the top cap + its hazard rim
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + .26, b = chbBox(.36, 1.4, .36, { s: CHT.GUN, f: CHT.CYAN }, CHGL.white, .5 + k * .2); h.push(chbAt(b, Math.sin(a) * 1.6, Y + 2.0, Math.cos(a) * 1.6, a)); } // the hanger struts up into the dark
+  // THE CEILING RING (ceiling_ring_a / _b): a stacked disc of chamfered blocks -- a wide flat top disc, an outer band (light grey + hazard + pink bars),
+  // the big middle blocks (light grey with hazard feet either side of a dark VENT panel at the front, pink windows, sloped out), a dark lower drum, the
+  // PINK NEON RING under it, a hanging front panel with a cyan window, and the emitter (an orange band, the cyan disc). Y = the lower drum's underside.
+  'ring.ceiling': () => { const h = [], Y = CHB.RY, sym = (k, n) => Math.min(k, n - k);
+    h.push(...chbBand(3.05, Y + .95, 3.05, Y + 1.12, 20, [CHT.DGREY, CHT.PBAR2, CHT.DGREY, CHT.DGREY, CHT.PBAR2]), ...chbBand(3.05, Y + 1.12, .9, Y + 1.12, 12, CHT.DGREY), ...chbBand(.9, Y + .95, 3.05, Y + .95, 16, CHT.DGREY)); // the top disc
+    for (let k = 0; k < 20; k++) { const a = (k + .5) / 20 * Math.PI * 2, m = sym(k, 20); if (m % 3 === 1) h.push(chbAt(chbChamfer(.62, .2, .3, { s: CHT.DGREY, f: CHT.PVENT }), Math.sin(a) * 2.95, Y + 1.12, Math.cos(a) * 2.95, a)); } // rim lumps on top
+    for (let k = 0; k < 16; k++) { const a = (k + .5) / 16 * Math.PI * 2, m = sym(k, 16), t = [CHT.LGHAZ, CHT.PBAR2, CHT.LGREY, CHT.LGHAZ, CHT.PBAR2, CHT.DGREY, CHT.LGHAZ, CHT.PBAR2, CHT.LGREY][m];
+      h.push(chbAt(chbChamfer(1.12, .34, .42, { s: CHT.DGREY, f: t, t: CHT.DGREY }, ), Math.sin(a) * 2.62, Y + .58, Math.cos(a) * 2.62, a)); }                                   // the outer band
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, m = sym(k, 12), f = [CHT.BIGVENT, CHT.LGHAZ, CHT.PWIN, CHT.LGHAZ, CHT.PVENT, CHT.PWIN, CHT.LGREY][m], light = f === CHT.LGHAZ || f === CHT.LGREY, w = m === 0 ? .95 : light ? .9 : .82;
+      h.push(chbAt(chbChamfer(w, light ? 1.0 : .78, light ? .74 : .64, { s: light ? CHT.LGREY : CHT.DGREY, f, t: CHT.DGREY, b: CHT.DGREY, tz: light ? .12 : .32, c: .07 }, ), Math.sin(a) * (light ? 2.22 : 2.12), Y + (light ? .3 : .42), Math.cos(a) * (light ? 2.22 : 2.12), a)); } // the big middle blocks
+    h.push(...chbBand(1.86, Y - .02, 1.86, Y + .5, 16, [CHT.DGREY, CHT.PVENT, CHT.DGREY, CHT.DGREY]), ...chbBand(.86, Y - .02, 1.86, Y - .02, 16, CHT.DGREY), ...chbBand(1.86, Y + .5, 2.1, Y + .5, 16, CHT.DGREY)); // the lower drum
+    { const t = new THREE.TorusGeometry(1.5, .08, 8, CHB.q === 'LO' ? 40 : 72).rotateX(Math.PI / 2).translate(0, Y - .17, 0); chbTileUV(t, CHT.GLOW); h.push(chbAttr(t, CHGL.pink, .02)); }   // the PINK NEON RING
+    for (let k = 0; k < 6; k++) { const a = (k + .5) / 6 * Math.PI * 2; h.push(chbAt(chbBox(.06, .16, .06, CHT.DGREY), Math.sin(a) * 1.5, Y - .09, Math.cos(a) * 1.42, a)); }
+    h.push(chbAt(chbChamfer(.46, .7, .28, { s: CHT.DGREY, f: CHT.CWIN, c: .05 }, ), 0, Y - .3, 1.92), chbAt(chbChamfer(.34, .12, .2, { s: CHT.ORNG }), 0, Y + .44, 2.0));    // the hanging front panel + its orange tab
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + .26, b = chbBox(.36, 1.4, .36, { s: CHT.GUN, f: CHT.CYAN }, CHGL.white, .5 + k * .2); h.push(chbAt(b, Math.sin(a) * 1.6, Y + 1.8, Math.cos(a) * 1.6, a)); } // hanger struts up into the dark
     return { h }; },
-  'ring.emitter': () => { const h = [], Y = CHB.RY - .4; h.push(...chbBand(.84, Y, .84, Y + .42, 8, CHT.GUN), ...chbBand(.84, Y + .42, 1.08, Y + .42, 8, CHT.GUN));
-    h.push(...chbBand(0, Y - .001, .6, Y - .001, 8, CHT.GLOW, { glow: CHGL.cyanS, pulse: .05 }), ...chbBand(.6, Y, .84, Y, 8, CHT.CYAN, { pulse: .05 })); // the cyan disc underneath (a flat disc, never a ball)
-    const lamp = chbBox(.34, .3, .12, { s: CHT.GUN, f: CHT.GLOW }, CHGL.cyan, .8); h.push(chbAt(lamp, 0, Y + 1.0, 2.33)); const lh = chbBox(.5, .46, .1, CHT.GUN); h.push(chbAt(lh, 0, Y + 1.0, 2.28));
+  'ring.emitter': () => { const h = [], Y = CHB.RY - .4; h.push(...chbBand(.86, Y + .16, .86, Y + .38, 12, [CHT.ORNG, CHT.DGREY]), ...chbBand(.8, Y, .8, Y + .16, 12, CHT.DGREY), ...chbBand(.8, Y + .16, .86, Y + .16, 12, CHT.DGREY));
+    h.push(...chbBand(0, Y - .001, .62, Y - .001, 8, CHT.GLOW, { glow: CHGL.cyanS, pulse: .05 }), ...chbBand(.62, Y, .8, Y, 12, CHT.DGREY)); // the cyan disc underneath (a flat disc, never a ball)
     return { h }; },
-  'platform': () => { const h = [];
-    h.push(...chbBand(2.7, 0, 2.7, .16, 16, CHT.GUN), ...chbBand(2.7, .16, 2.62, .24, 16, CHT.HAZ), ...chbBand(2.62, .24, 2.2, .24, 12, CHT.TREAD));   // tier 1
-    h.push(...chbBand(2.2, .24, 2.2, .44, 12, CHT.PINK, { pulse: .4 }), ...chbBand(2.2, .44, 2.12, .5, 12, CHT.GUN), ...chbBand(2.12, .5, 1.88, .5, 16, CHT.HAZ), ...chbBand(1.88, .5, 1.6, .5, 12, CHT.TREAD)); // tier 2
-    h.push(...chbBand(1.6, .5, 1.6, .62, 10, CHT.PINK, { pulse: .9 }), ...chbBand(1.6, .62, 1.54, CHB.DECK, 10, CHT.GUN), ...chbBand(1.54, CHB.DECK, 1.06, CHB.DECK, 10, [CHT.GUN, CHT.RUST])); // tier 3 + the deck rim
-    h.push(...chbBand(1.06, CHB.DECK + .002, .98, CHB.DECK + .002, 8, CHT.GLOW, { glow: CHGL.cyanS, pulse: .15 }));                        // the cyan line round the deck centre
-    for (const [a, w] of [[.88, 1.0], [-.88, 1.0], [1.6, 1.1], [-1.6, 1.1], [2.45, 1.0], [-2.45, 1.0]]) { const b = chbBox(w, .62, .72, { s: CHT.GUN, f: CHT.PINK, t: CHT.HAZ, k: CHT.RUST }, CHGL.white, .3 + a); h.push(chbAt(b, Math.sin(a) * 2.62, .31, Math.cos(a) * 2.62, a)); } // the blocky side modules
-    for (const [z, y, w] of [[2.95, .08, 1.5], [2.62, .2, 1.3]]) { const s = chbBox(w, y * 2 + .04, .42, { s: CHT.GUN, t: CHT.TREAD, f: CHT.HAZ }); h.push(chbAt(s, 0, y / 2 + .02, z)); } // the front steps
+  // THE PLATFORM (platform_side_* / platform_34_*): a 2-tier round plinth of chamfered blocks on a thin skirt. Base tier: dark panels with recessed PINK
+  // BARS, light grey corner blocks, a hazard panel either side, a low pink-bar step at the front. Upper tier: dark vent panels, a pink-bar front, pink
+  // sloped buttresses on the diagonals. The deck: dark, a segmented CYAN ring. Two light posts (two dark posts + a chamfered head with a pink panel) and
+  // a yellow U rail each side, mirrored.
+  'platform': () => { const h = [], D = CHB.DECK, B = .46, sym = (k, n) => Math.min(k, n - k);
+    h.push(...chbBand(2.82, 0, 2.82, .06, 16, CHT.DGREY), ...chbBand(2.82, .06, 2.6, .06, 16, CHT.DGREY));                                                                      // the skirt
+    { const seq = [[CHT.PVENT, 1.15], [CHT.LGREY, .62], [CHT.PBAR, 1.2], [CHT.PHAZ, 1.0], [CHT.LGREY, .62], [CHT.PBAR, 1.1], [CHT.PVENT, 1.0], [CHT.LGREY, .62], [CHT.PBAR, 1.1]], R0 = 2.28; // the block rhythm (front -> back, mirrored), laid by arc length
+      const tot = seq.reduce((t, [, w], i) => t + (i ? w : w / 2), 0), k = Math.PI * R0 / tot; let at = 0;
+      seq.forEach(([f, w], i) => { const W = w * k, mid = i ? at + W / 2 : 0, light = f === CHT.LGREY; at = i ? at + W : W / 2;
+        for (const sd of i ? [-1, 1] : [1]) { const a = sd * mid / R0; h.push(chbAt(chbChamfer(W - .03, light ? B : B - .02, .7, { s: light ? CHT.LGREY : CHT.DGREY, f, t: light ? CHT.LGREY : CHT.DGREY, tz: light ? -.3 : -.12, c: .04 }), Math.sin(a) * (light ? R0 + .06 : R0), .04, Math.cos(a) * (light ? R0 + .04 : R0), a)); } }); }
+    h.push(chbAt(chbChamfer(1.15, .22, .34, { s: CHT.DGREY, f: CHT.PBAR2, t: CHT.DGREY, tz: -.2, c: .04 }), 0, .04, 2.78));                                                          // the low front step
+    h.push(...chbBand(2.0, B + .005, 1.7, B + .005, 16, CHT.DGREY));                                                                       // the base tier's top
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, m = sym(k, 12), f = m === 0 ? CHT.PBAR2 : CHT.PVENT;
+      h.push(chbAt(chbChamfer(.8, D - B + .02, .56, { s: CHT.DGREY, f, t: CHT.DGREY, tz: -.08, c: .04 }), Math.sin(a) * 1.47, B - .02, Math.cos(a) * 1.47, a)); }
+    for (const a of [.79, -.79, 2.36, -2.36]) h.push(chbAt(chbChamfer(.44, D - B, .46, { s: CHT.DGREY, f: CHT.PWIN, t: CHT.DGREY, tz: -.6, c: .04 }, ), Math.sin(a) * 1.86, B, Math.cos(a) * 1.86, a)); // the pink buttresses
     return { h }; },
-  'platform.deck': () => ({ h: [...chbBand(.98, CHB.DECK, 0, CHB.DECK, 6, CHT.TREAD)] }),
+  'platform.deck': () => { const h = [...chbBand(1.22, CHB.DECK + .003, 0, CHB.DECK + .003, 8, CHT.DECK)];
+    for (let k = 0; k < 12; k++) h.push(...chbBand(.88, CHB.DECK + .004, .82, CHB.DECK + .004, 1, CHT.GLOW, { glow: [.25, 1.5, 1.9], pulse: .15 + k * .02, a0: k / 12 * Math.PI * 2 + .03, span: Math.PI * 2 / 12 - .06, sub: 3 })); // the segmented cyan ring
+    h.push(...chbBand(.96, CHB.DECK + .003, .92, CHB.DECK + .003, 8, CHT.DGREY));
+    h.push(chbAt(chbBox(.34, .02, .1, { s: CHT.DGREY, t: CHT.GLOW }, CHGL.pinkS), 0, CHB.DECK + .01, -1.05)); return { h }; },
+  // the LIGHT POST (platform close-ups): two dark posts on chamfered feet, a chamfered head across them tilted down inward, a pink panel on top
+  'platform.post': () => { const h = [], cyl = (r, l) => { const c = new THREE.CylinderGeometry(r, r, l, 10, 1, true); chbTileUV(c, CHT.DGREY); return chbAttr(c); };
+    for (const [z, l] of [[.36, 1.0], [-.36, 1.18]]) { h.push(chbAt(chbChamfer(.26, .2, .3, { s: CHT.DGREY, tz: -.3, c: .03 }), 0, 0, z), cyl(.055, l).translate(0, l / 2 + .1, z)); }
+    h.push(chbAt(chbChamfer(.32, .18, 1.12, { s: CHT.LGREY, t: CHT.PWIN, c: .045 }, CHGL.white), 0, 1.16, 0, 0, -.18)); return { h }; },
   'beam': () => { const top = CHB.RY - .4, H = top - CHB.DECK, g = [new THREE.CylinderGeometry(.68, .68, H, CHB.q === 'LO' ? 24 : 48, 1, true).translate(0, (top + CHB.DECK) / 2, 0)], k = CHB.q === 'LO' ? [] : [new THREE.CylinderGeometry(.5, .5, H, 32, 1, true).translate(0, (top + CHB.DECK) / 2, 0)];
     for (const c of g) chbGlassAttr(c, [.3, .9, 1.05], .55);
     const h = [...chbBand(.74, top - .16, .74, top, 8, CHT.CYAN, { pulse: .1 }), ...chbBand(.74, top - .16, .68, top - .16, 8, CHT.GUN),                          // the top collar (a lit band)
@@ -263,7 +319,7 @@ function chbPlace(acc, id, x = 0, y = 0, z = 0, ry = 0, s = 1, arg) { const B = 
   for (const k of ['h', 'c', 'g', 'k']) for (const geo of B[k] || []) { geo.applyMatrix4(m); (acc[k] || (acc[k] = [])).push(geo); } return acc; }
 function chbCards(acc, cards) { acc.o = (acc.o || []).concat(cards); return acc; }
 function chbMeshes(acc, root, layer = 'set') { const M = chbMats(), out = {};
-  const mk = (k, mat, nm) => { if (!acc[k] || !acc[k].length) return; const geo = mergeGeometries(acc[k], false); for (const g of acc[k]) g.dispose(); const me = new THREE.Mesh(geo, mat); me.name = 'chb.' + nm; me.frustumCulled = false; root.add(me); out[nm] = me; };
+  const mk = (k, mat, nm) => { if (!acc[k] || !acc[k].length) return; const L = acc[k].map(g => g.index ? g.toNonIndexed() : g), geo = mergeGeometries(L, false); for (const g of L) if (!acc[k].includes(g)) g.dispose(); for (const g of acc[k]) g.dispose(); const me = new THREE.Mesh(geo, mat); me.name = 'chb.' + nm; me.frustumCulled = false; root.add(me); out[nm] = me; };
   mk('h', M.hard, 'hard'); mk('c', M.cab, 'cables'); mk('g', M.glass, 'glass'); mk('k', M.core, 'core');
   if (out.glass) out.glass.renderOrder = 3; if (out.core) out.core.renderOrder = 2;
   if (acc.o && acc.o.length) { const gs = acc.o.map((c, i) => { const [x, y, w, h] = CHR[c.id], geo = new THREE.PlaneGeometry(c.w, c.h), n = 4, rect = [x / 1024, 1 - (y + h) / 1024, w / 1024, h / 1024];
@@ -275,16 +331,27 @@ const _chbV = new THREE.Vector3();
 function chbLights(cam, root) { const on = CHB.q !== 'LO'; CHB.U.uFL.value = on ? 1 : 0; if (!on) return; for (let i = 0; i < 4; i++) { const L = CHL[i]; _chbV.set(L[0], L[1], L[2]); root.localToWorld(_chbV); _chbV.applyMatrix4(cam.matrixWorldInverse); CHB.U.uLP.value[i].copy(_chbV);
     const p = .85 + .15 * Math.sin(CHB.U.uT.value * 2.1 + i); CHB.U.uLC.value[i].set(L[3] * L[6] * p, L[4] * L[6] * p, L[5] * L[6] * p); } }
 const chbCard = (id, w, h, x, y, z, ry = 0, o = {}) => ({ id, w, h, col: o.col, scr: o.scr, slot: o.slot, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, ry, 0)), new THREE.Vector3(1, 1, 1)) });
+// the platform as placed (plinth + posts + rails), and the ring's hanging FRINGE -- shared by the composed set and the PIECE views
+function chbPlatformSet(a) { chbPlace(a, 'platform');
+  for (const sx of [-1, 1]) { const ap = sx * 1.6, ar = sx * 1.05; chbPlace(a, 'platform.post', Math.sin(ap) * 1.9, .46, Math.cos(ap) * 1.9, ap + Math.PI / 2); chbPlace(a, 'rails', Math.sin(ar) * 2.0, .46, Math.cos(ar) * 2.0, ar + Math.PI / 2, .9); } }
+function chbFringe(push) { const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    // the FRINGE under the ring (ceiling_ring_*): U-loops of segmented conduit -- dark, or with lit PINK / CYAN sections -- from the lower drum's underside,
+    // orange collars at the roots; two straight CYAN tubes hang down at the front with lit ends
+    { const Y = CHB.RY - .02, T = [CHT.SEGD, CHT.SEGP, CHT.SEGD, CHT.SEGC, CHT.SEGP, CHT.SEGD, CHT.SEGC, CHT.SEGP];
+      for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const a0 = sd * (.4 + k * .36), da = sd * (.6 + (k % 2) * .3), r = k % 2 ? 1.25 : 1.7, sag = 1.0 + (k % 3) * .3 + (k > 3 ? .25 : 0);  /* a mirrored fan of wide U-loops */
+        push(chbCable(V(Math.sin(a0) * r, Y, Math.cos(a0) * r), V(Math.sin(a0 + da) * r, Y, Math.cos(a0 + da) * r), { sag, r: .045, tile: T[k % T.length], ctile: CHT.ORNG, collars: [.03, .97], pulse: .2 + k * .1, ph: k * 1.3 + sd })); }
+      for (const sx of [-1, 1]) { const x = sx * .55, z = 1.05, L = 1.5; push(chbCable(V(x, Y, z), V(x + sx * .001, Y - L, z), { sag: 0, sway: .25, r: .04, tile: CHT.SEGC, ctile: CHT.ORNG, collars: [.05, .4], pulse: .5 }));
+        const cap = new THREE.CylinderGeometry(.05, .05, .22, 10); chbTileUV(cap, CHT.GLOW); cap.translate(x, Y - L - .08, z); push([chbAttr(cap, CHGL.cyan, .5, () => .25)]); } }
+}
 // THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
 function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), root = new THREE.Group(); root.name = 'chamber'; root.userData.tkeep = 1; CHB.g = root; CHB.layers = {};
   const L = (nm, f) => { const g = new THREE.Group(); g.name = 'chb.' + nm; root.add(g); const acc = {}; f(acc); CHB.layers[nm] = { g, m: chbMeshes(acc, g) }; g.visible = CHB.lay[nm] !== false; };
-  L('platform', a => { chbPlace(a, 'platform'); chbPlace(a, 'platform.deck'); for (const [x, z, ry] of [[-1.55, .95, -.15], [1.55, .95, .15], [-1.5, -1.05, .15], [1.5, -1.05, -.15]]) chbPlace(a, 'rails', x, .5, z, ry); });
+  L('deck', a => chbPlace(a, 'platform.deck'));
+  L('platform', chbPlatformSet);
   L('ring', a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); });
   L('beam', a => chbPlace(a, 'beam'));
   L('cables', a => { const V = (x, y, z) => new THREE.Vector3(x, y, z), push = geos => (a.c || (a.c = [])).push(...geos);
-    // the hanging loops round the beam (dark hoses, one cyan + one pink conduit), from the lip's underside
-    for (const [a0, a1, sag, o] of [[-1.25, -.95, 1.9, {}], [-.7, -.35, 2.3, { r: .06 }], [.3, .62, 2.0, {}], [.95, 1.3, 1.7, {}], [2.2, 2.55, 2.1, { r: .06 }], [-2.5, -2.2, 1.8, {}], [3.0, -3.0, 1.5, {}],
-      [-1.55, -1.3, 2.4, { glow: CHGL.cyan, r: .05, pulse: .3 }], [1.45, 1.7, 2.2, { glow: CHGL.pink, r: .055, pulse: .7 }]]) { const r = 1.75 + (Math.abs(a0) % .4), Y = CHB.RY - .02; push(chbCable(V(Math.sin(a0) * r, Y, Math.cos(a0) * r), V(Math.sin(a1) * r, Y, Math.cos(a1) * r), Object.assign({ sag: sag * .72, collars: [.05, .3, .7, .95] }, o))); }
+    chbFringe(push);
     // the long sagging runs off to the walls + the floor runs to the consoles
     for (const [A, B, sag, o] of [[V(-2.4, 4.3, .3), V(-7.5, 6.0, -3), 1.6, {}], [V(2.4, 4.2, .2), V(7.6, 5.8, -2.5), 1.9, { r: .07 }], [V(-1.8, 4.7, -1.6), V(-5, 7.5, -7.5), 1.2, {}], [V(1.9, 4.6, -1.7), V(5.5, 7.2, -7.5), 1.5, { glow: CHGL.pinkS, r: .04 }],
       [V(-2.6, .05, .4), V(-3.3, .05, .3), 0, { r: .05, sway: 0 }], [V(2.5, .05, .6), V(3.4, .05, .5), 0, { r: .05, sway: 0 }], [V(-2.0, 4.5, 1.6), V(-4.2, 3.6, 2.6), .7, { glow: CHGL.cyanS, r: .035 }]]) push(chbCable(A, B, Object.assign({ sag, collars: [.04, .5, .96] }, o))); });
@@ -305,6 +372,13 @@ function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), roo
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(26, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: chbFloorTex(), metalness: .7, roughness: .5, color: 0x24212c })); fl.name = 'chb.floor'; fl.position.set(0, -.002, -1.5); CHB.layers.back.g.add(fl); CHB.layers.back.m.floor = fl; }
   // the anchors the second worker's arms / iris / crates plug into (chamber-local)
   const Y = CHB.RY - .05; CHB.mount = { 'arm.L': new THREE.Vector3(-2.25, Y, .95), 'arm.R': new THREE.Vector3(2.25, Y, .95), 'arm.BL': new THREE.Vector3(-1.9, Y, -1.5), 'arm.BR': new THREE.Vector3(1.9, Y, -1.5), iris: new THREE.Vector3(0, CHB.DECK, 0), crate: new THREE.Vector3(0, -1.2, 0), emitter: new THREE.Vector3(0, CHB.RY - .4, 0) };
+  // THE ANCHORS for the arms / iris worker (05r): Object3Ds in the chamber group (they follow it). ring[]: arm mounts on the ring's middle layer, +z toward
+  // the beam, -y down (L, R, BL, BR); cables[]: the ring-side ends for each arm's hanging tubes (on the lower drum's underside, above its mount);
+  // floor: the iris spot at the deck centre (+y up; the deck disc platform.deck is CHB.layers.platform -- hide it via CHAMBER.deck(false) if the iris replaces it)
+  { const A = CHAMBER.anchors = { ring: [], cables: [], floor: null }, Y = CHB.RY, mk = (nm, x, y, z) => { const o = new THREE.Object3D(); o.name = 'chb.anchor.' + nm; o.position.set(x, y, z); root.add(o); return o; };
+    for (const [nm, a] of [['L', -1.25], ['R', 1.25], ['BL', -2.35], ['BR', 2.35]]) { const o = mk(nm, Math.sin(a) * 2.15, Y + .05, Math.cos(a) * 2.15); o.lookAt(0, Y + .05, 0); /* lookAt on an Object3D points +z at the target */ o.updateMatrix(); A.ring.push(o);
+      A.cables.push(mk('cable.' + nm, Math.sin(a) * 1.5, Y - .03, Math.cos(a) * 1.5)); }
+    A.floor = mk('floor', 0, CHB.DECK, 0); A.root = root; CHAMBER.ready = true; for (const f of CHAMBER.cbs) try { f(A); } catch (e) { console.warn('chamber anchor cb', e); } }
   CHB.buildMs = Math.round(performance.now() - t0); return root; }
 // THE KIT VIEW (?sb=chamber, CHAMBER VIEW KIT): the pieces laid out in rows like his sheet, each with its id on a label card
 function chbKitBuild() { if (CHB.kitG) return CHB.kitG; const root = new THREE.Group(); root.name = 'chamber.kit'; root.userData.tkeep = 1; CHB.kitG = root; const a = {};
@@ -314,27 +388,35 @@ function chbKitBuild() { if (CHB.kitG) return CHB.kitG; const root = new THREE.G
   chbCards(a, [chbCard('body', .9, 1.26, -4.6, -2.6, 0, 0, { slot: 0 }), chbCard('brain', 1.1, .78, -3.4, -2.3, 0, 0, { slot: 1 }), chbCard('wave', 1.1, .34, -3.4, -2.95, 0, 0, { slot: 2, scr: .05 }), chbCard('bars', .7, .44, -2.4, -2.3, 0, 0, { slot: 3 }),
     chbCard('reticle', .7, .44, -2.4, -2.9, 0, 0, { slot: 4, col: [.3, .95, 1] }), chbCard('title', 2.4, .44, .2, -2.3, 0, 0, { slot: 6 }), chbCard('prog', 2.4, .17, .2, -2.75, 0, 0, { slot: 7 }), chbCard('side', .36, 1.0, 2.0, -2.5, 0, 0, { slot: 5 })]);
   chbMeshes(a, root); return root; }
-CHB.stat = () => { const s = { draws: 0, tris: 0, layers: {} }; for (const R of [CHB.view === 'KIT' ? CHB.kitG : CHB.g]) if (R && R.visible) R.traverse(o => { if (o.isMesh && o.visible && (function v(n) { for (; n; n = n.parent) if (!n.visible) return false; return true; })(o)) { const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; s.draws++; s.tris += t; const ln = o.parent.name; s.layers[ln] = (s.layers[ln] || 0) + Math.round(t); } });
+// THE PIECE VIEW (?sb=chamber&chview=piece&chpiece=platform | platformside | ring): one piece alone on black, the camera matched to his close-up, for the
+// side-by-side frames (&chshot=1 also hides the page's UI)
+const CHPC = { platform: { f: a => { chbPlatformSet(a); chbPlace(a, 'platform.deck'); }, cam: [[5.4, 3.0, 8.8], [0, .55, 0]] }, platformside: { f: a => { chbPlatformSet(a); chbPlace(a, 'platform.deck'); }, cam: [[0, .9, 7.6], [0, .75, 0]] },
+  ring: { f: a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); chbFringe(g => (a.c || (a.c = [])).push(...g)); }, cam: [[0, .4, 10.6], [0, 2.95, 0]] } };
+function chbPieceBuild() { const id = CHB.piece in CHPC ? CHB.piece : 'platform'; if (CHB.pieceG && CHB.pieceG.userData.id === id) return CHB.pieceG; if (CHB.pieceG) { CHB.pieceG.parent && CHB.pieceG.parent.remove(CHB.pieceG); CHB.pieceG = null; }
+  const root = new THREE.Group(); root.name = 'chamber.piece'; root.userData.tkeep = 1; root.userData.id = id; const a = {}; CHPC[id].f(a); chbMeshes(a, root); return CHB.pieceG = root; }
+CHB.stat = () => { const s = { draws: 0, tris: 0, layers: {} }; for (const R of [CHB.view === 'KIT' ? CHB.kitG : CHB.view === 'PIECE' ? CHB.pieceG : CHB.g]) if (R && R.visible) R.traverse(o => { if (o.isMesh && o.visible && (function v(n) { for (; n; n = n.parent) if (!n.visible) return false; return true; })(o)) { const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; s.draws++; s.tris += t; const ln = o.parent.name; s.layers[ln] = (s.layers[ln] || 0) + Math.round(t); } });
   s.tris = Math.round(s.tris); s.buildMs = CHB.buildMs; return s; };
 // ---- THE TITLE HOOK: built on demand while the title shows it, anchored on the hero (selRoot), faced to the camera, the deck top under her feet
 const _chbA = new THREE.Vector3(), _chbB = new THREE.Vector3();
 function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
 function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
-  if (!live) { if (CHB.g) CHB.g.visible = false; if (CHB.kitG) CHB.kitG.visible = false; return; }
-  try { const kit = CHB.view === 'KIT'; if (kit) chbKitBuild(); else chbBuild(); const R = kit ? CHB.kitG : CHB.g, O = kit ? CHB.g : CHB.kitG; if (!R.parent) stage.add(R); R.visible = true; if (O) O.visible = false;
+  if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; return; }
+  try { const kit = CHB.view === 'KIT', pc = CHB.view === 'PIECE'; if (pc) chbPieceBuild(); else if (kit) chbKitBuild(); else chbBuild(); const R = pc ? CHB.pieceG : kit ? CHB.kitG : CHB.g;
+    for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) stage.add(R); R.visible = true;
     CHB.U.uT.value += dt;
     if (!kit && CHB.layers.holo && CHB.layers.holo.m.holo) { const port = innerWidth < innerHeight, C = CHB.layers.holo.m.holo.material.uniforms.uCard.value, L = port ? CHB.cardsP : CHB.cardsL;
-      for (let i = 0; i < C.length; i++) { const v = L[i] || [0, 0, 0, 1]; C[i].set(v[0], v[1], v[2], v[3]); } } for (const k in CHB.lay) if (CHB.layers[k]) CHB.layers[k].g.visible = CHB.lay[k];
-    selRoot.getWorldPosition(_chbA); const back = camera.getWorldDirection(_chbB); back.y = 0; back.normalize(); R.position.set(_chbA.x, _chbA.y - CHB.DECK + (CHB.feetY || 0), _chbA.z); R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
+      for (let i = 0; i < C.length; i++) { const v = L[i] || [0, 0, 0, 1]; C[i].set(v[0], v[1], v[2], v[3]); } } for (const k in CHB.lay) if (CHB.layers[k]) CHB.layers[k].g.visible = CHB.lay[k]; if (CHB.layers.deck) CHB.layers.deck.g.visible = CHB.lay.platform && CHB.deckOn !== false;
+    selRoot.getWorldPosition(_chbA); const back = camera.getWorldDirection(_chbB); back.y = 0; back.normalize(); R.position.set(_chbA.x, _chbA.y - CHB.DECK + (CHB.feetY || 0) - (pc ? 60 : 0), _chbA.z); /* a PIECE stands alone 60 m under the title stage */ R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
     if (stage.fog && typeof TBAY !== 'undefined') { if (!TBAY.fog) TBAY.fog = [stage.fog.color.getHex(), stage.fog.near, stage.fog.far]; stage.fog.color.setHex(0x08060d); stage.fog.near = 9; stage.fog.far = 30; }
     if (CHB.sb && typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY'; /* the plain dark backdrop behind the set (BAY's), the moon art off */
   } catch (e) { if (CHB.err++ < 3) console.warn('chamber', e); } }
 stageAnim.push(() => chbTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60)));
 // leaving the title: the set disposed (it rebuilds when the title comes back)
-function chbFree() { for (const k of ['g', 'kitG']) { const R = CHB[k]; if (!R) continue; if (R.parent) R.parent.remove(R); R.traverse(o => { if (o.geometry) o.geometry.dispose(); }); CHB[k] = null; } CHB.layers = {}; }
-setInterval(() => { if (typeof selecting !== 'undefined' && !selecting && (CHB.g || CHB.kitG)) chbFree(); }, 1500);
+function chbFree() { for (const k of ['g', 'kitG', 'pieceG']) { const R = CHB[k]; if (!R) continue; if (R.parent) R.parent.remove(R); R.traverse(o => { if (o.geometry) o.geometry.dispose(); }); CHB[k] = null; } CHB.layers = {}; CHAMBER.ready = false; CHAMBER.anchors = null; }
+setInterval(() => { if (typeof selecting !== 'undefined' && !selecting && (CHB.g || CHB.kitG || CHB.pieceG)) chbFree(); }, 1500);
 // the sandbox views: TITLE = the game's title camera; WIDE = the whole chamber; KIT = the pieces in rows
-function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R = CHB.view === 'KIT' ? CHB.kitG : CHB.g; if (!R) return; const port = innerWidth < innerHeight;
+function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R = CHB.view === 'KIT' ? CHB.kitG : CHB.view === 'PIECE' ? CHB.pieceG : CHB.g; if (!R) return; const port = innerWidth < innerHeight;
+  if (CHB.view === 'PIECE') { const C = (CHPC[CHB.piece] || CHPC.platform).cam, k = port ? 1.6 : 1; cam.position.set(C[0][0] * k, C[0][1], C[0][2] * k); R.localToWorld(cam.position); _chbA.set(...C[1]); R.localToWorld(_chbA); cam.lookAt(_chbA); cam.updateMatrixWorld(true); return; }
   const P = CHB.view === 'KIT' ? (port ? [0, 1.4, 26] : [0, 1.6, 15.5]) : (port ? [0, 2.9, 15] : [0, 2.6, 10.5]), T = CHB.view === 'KIT' ? [0, 1.2, 0] : [0, 2.5, 0];
   cam.position.set(...P); R.localToWorld(cam.position); _chbA.set(...T); R.localToWorld(_chbA); cam.lookAt(_chbA); cam.updateMatrixWorld(true); }
 { setInterval(() => { if (chbLive() && CHB.view !== 'TITLE') { if (!DBG.camHook) DBG.camHook = chbCam; } else if (DBG.camHook === chbCam) DBG.camHook = null; }, 200); }
@@ -343,7 +425,8 @@ function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R =
   mk('TITLE CHAMBER', () => CHB.on ? 'ON' : 'OFF', () => { CHB.on = !CHB.on; try { localStorage.setItem('jax.chamber', CHB.on ? '1' : '0'); } catch (e) {} if (CHB.on && typeof TQ !== 'undefined') TQ.bg = 'BAY'; });
   mk('CHAMBER Q', () => CHB.q, () => { CHB.q = CHB.q === 'HI' ? 'LO' : 'HI'; try { localStorage.setItem('jax.chbq', CHB.q); } catch (e) {} chbFree(); });
   mk('CHAMBER PRINTER', () => CHB.printer, () => { CHB.printer = CHB.printer === 'HIDE' ? 'SHOW' : 'HIDE'; });
-  mk('CHAMBER VIEW', () => CHB.view, () => { CHB.view = { TITLE: 'WIDE', WIDE: 'KIT', KIT: 'TITLE' }[CHB.view]; });
+  mk('CHAMBER VIEW', () => CHB.view + (CHB.view === 'PIECE' ? ' ' + CHB.piece : ''), () => { if (CHB.view === 'PIECE') { const K = Object.keys(CHPC), i = K.indexOf(CHB.piece); if (i < K.length - 1) { CHB.piece = K[i + 1]; return; } } CHB.view = { TITLE: 'WIDE', WIDE: 'KIT', KIT: 'PIECE', PIECE: 'TITLE' }[CHB.view]; if (CHB.view === 'PIECE') CHB.piece = 'platform'; });
   for (const k of Object.keys(CHB.lay)) mk('CHB ' + k.toUpperCase(), () => CHB.lay[k] ? 'ON' : 'OFF', () => { CHB.lay[k] = !CHB.lay[k]; }); }
-if (CHB.sb) { const v = (location.search.match(/[?&]chview=(\w+)/) || [])[1]; if (v) CHB.view = v.toUpperCase(); }
-setTimeout(() => Object.assign(window.JAX, { chb: CHB, chbKit: CHKIT, chbBuild, chbFree }), 0); /* after 10 has made window.JAX */
+if (CHB.sb) { const q = k => (location.search.match(new RegExp('[?&]' + k + '=(\\w+)')) || [])[1], v = q('chview'); if (v) CHB.view = v.toUpperCase(); CHB.piece = q('chpiece') || 'platform';
+  if (q('chshot')) { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st); if (typeof TLOGO !== 'undefined') TLOGO.on = false; } }
+setTimeout(() => Object.assign(window.JAX, { chamber: CHAMBER, chb: CHB, chbKit: CHKIT, chbBuild, chbFree }), 0); /* after 10 has made window.JAX */
