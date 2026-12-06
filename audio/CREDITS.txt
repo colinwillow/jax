@@ -89,3 +89,4 @@ FULL-CHARGE CLINK, build 1059 (audio/fc_clink.mp3): synthesised offline by tools
 - RELIC voice-design previews (audio/vo_audition/relic_design_1..6.mp3): ElevenLabs Voice Design (eleven_ttv_v3), generated from text descriptions; not saved voices yet.
 - MOUSSA voice auditions (audio/vo_audition/moussa_*.mp3): ElevenLabs Voice Design (eleven_ttv_v3) previews + Voice Library voices LaSean Pickens, Chris (Clear & Friendly), Jaedon; eleven_v3.
 - RELIC (vo_re_*): ElevenLabs Voice Design voice "CYANIDE - RELIC (designed)" (saved from preview relic_design_1), eleven_v3. RELIC spry previews (audio/vo_audition/relic_spry_*.mp3): Voice Design (eleven_ttv_v3), not saved.
+- CYAN voice-design previews (audio/vo_audition/cyan_design_1..9.mp3): ElevenLabs Voice Design (eleven_ttv_v3), not saved.
