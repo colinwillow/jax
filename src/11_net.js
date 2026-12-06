@@ -121,7 +121,8 @@ function netGhostTick(dt) { for (let i = NGB.length - 1; i >= 0; i--) { const U 
 function netBoomFx(m) { const p = new THREE.Vector3(...m.p); NET.replay = 1; NET.noHurt = 1; NET.noWarp = 1;     /* their blast, replayed for real: fire, smoke, sound, the blocks it carves -- no damage, no push, no second grid kick (theirs is in the stream) */
   try { explode(p, m.R || 2.3, m.w || 1, 1, false, m.s || 'boom'); } finally { NET.replay = 0; NET.noHurt = 0; NET.noWarp = 0; } }
 // ---- DRAW: each puppet at NET.delay s ago, between the two snapshots that bracket it
-function netPuppet(P) { const rec = RECS[P.c]; if (!rec) { const d = CHARS.find(c => c.id === P.c); if (d) loadChar(d).catch(() => {}); return; } /* (860) heroes load on demand now (08 HEROMEM): it draws once loaded */
+function netPuppet(P) { const rec = RECS[P.c]; if (!rec) { const d = CHARS.find(c => c.id === P.c); if (d && !LOADP[d.id]) loadChar(d).then(r => { if (WARMUP.on) wuHero(r); }).catch(() => {}); return; } /* (860) heroes load on demand now (08 HEROMEM): it draws once loaded */
+  if (WARMUP.on && P.c !== charId && !rec.playWarmDone) { wuHero(rec); return; } /* (1077) ...and once WARMED for play (10 wuHero, a mesh a frame): the first bot on screen compiled its whole hero in one frame */
   if (P.model) { scene.remove(P.model); P.model = null; P.gear = {}; }
   const G = netGear(), held = [];     /* her own gear is lifted off the source while it is cloned (the puppet carries THEIR gear, from the stream) */
   for (const g of G) if (g && g.parent) { let o = g.parent; while (o && o !== rec.scene) o = o.parent; if (o === rec.scene) { const par = g.parent, i = par.children.indexOf(g); par.remove(g); held.push([g, par, i]); } }

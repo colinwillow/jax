@@ -704,6 +704,29 @@ async function wuSounds() { const L = Object.keys(SNDRAW).filter(n => SNDRAW[n])
    ~WARMUP.budget ms, each compiled against the real scene (its lights), a frame between slices; with the extension, three's own one-call compile (off-thread) */
 async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) return safe(sc); const kids = [...sc.children], p0 = renderer.info.programs.length;
   await wuEach(kids, o => renderer.compile(o, camera, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
+/* (1077, his online: "the first time an AI enemy shoots her, it freezes") a HERO WARMED FOR PLAY: online, a host's bots and every player are drawn as PUPPETS
+   of their hero (11 netPuppet: a skeleton clone, the hero's own materials); heroes nobody here wears are freed at START (08 heroFree), so the first bot / player
+   on screen LOADED its hero mid-match (parse, Draco, textures) and compiled all of it in one frame. wuHero: a throwaway clone, patched exactly as play patches a
+   new object (newObjPatch: look, GI, hit flash), its textures uploaded and each mesh compiled for BOTH render paths (canvas + the look's linear target), plus
+   the plain variant its death shatter uses -- one mesh a slice. The play loader runs it for every hero in the room; a puppet whose hero loads later waits for it. */
+async function wuHero(rec) { if (!rec || !rec.scene || rec.playWarm) return; rec.playWarm = 1; const t0 = performance.now();
+  try { const c = skClone(rec.scene), lz = []; c.traverse(o => { if (o.isLight) lz.push(o); }); for (const l of lz) l.removeFromParent();
+    c.position.set(camera.position.x + 600, camera.position.y, camera.position.z + 600); scene.add(c); c.traverse(o => { o.visible = true; if (o.isMesh) o.frustumCulled = false; }); c.updateMatrixWorld(true);
+    try { newObjPatch(scene); } catch (e) {}
+    const T = new Set(), ms = []; c.traverse(o => { if (!o.isMesh) return; ms.push(o); for (const m of [].concat(o.material)) if (m) for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); });
+    await wuEach([...T], t => renderer.initTexture(t));
+    if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    const both = o => { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); renderer.compile(o, camera, scene); renderer.setRenderTarget(pv); };
+    const box = new THREE.BoxGeometry(.1, .1, .1), seen = new Set();
+    await wuEach(ms, o => { both(o); if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seen.has(m)) { seen.add(m); const p = new THREE.Mesh(box, m); p.position.copy(c.position); scene.add(p); p.updateMatrixWorld(true); try { both(p); } finally { scene.remove(p); } } });
+    scene.remove(c); c.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); box.dispose(); } catch (e) { console.warn('[warmup] hero', rec.def && rec.def.id, e); }
+  rec.playWarmDone = 1; console.log('[warmup] hero', rec.def && rec.def.id, Math.round(performance.now() - t0) + ' ms'); }
+/* every hero in the room (players + the host's bots, from their state packets), loaded + warmed under the play loader; a few s for the room to speak first */
+async function wuRoomHeroes() { if (!NET.on) return; const t0 = performance.now(); while (performance.now() - t0 < 3000 && !Object.keys(NET.peers).some(k => NET.peers[k].c)) await new Promise(r => setTimeout(r, 150));
+  const ids = new Set(); for (const k in NET.peers) { const c = NET.peers[k].c; if (c && c !== charId) ids.add(c); } WARMUP.room = [...ids];
+  for (const id of ids) { const d = CHARS.find(c => c.id === id); if (!d) continue; let rec = RECS[id];
+    if (!rec) rec = await Promise.race([loadChar(d).catch(() => null), new Promise(r => setTimeout(() => r(null), 12000))]);
+    if (rec) await wuHero(rec); } }
 /* the RECORD: every frame of the first 30 s after the loader fades; the longest one keeps what was compiled / uploaded in it (CUPL, below) */
 function wuWatch() { const S = WARMUP.stat = { t0: performance.now(), worst: 0, at: 0, what: '', n: 0, c0: CUPL.c, u0: CUPL.u, cIn: 0, uIn: 0, over50: 0 }; let last = performance.now(), c = CUPL.c, u = CUPL.u;
   const tick = now => { const dt = now - last; last = now; const dc = CUPL.c - c, du = CUPL.u - u; c = CUPL.c; u = CUPL.u; S.n++; if (dt > 50) S.over50++;
@@ -810,6 +833,7 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
          variant a LIVE enemy builds (the wasp's merged skinned body + its hit flash, its death pieces, the grenade's fx): so under the cover, sound muted,
          ONE real wasp + ONE real flyer spawn 7 m ahead, a small real blast goes off above them, a warm render, then both die (death pieces, power burst,
          drops) and another warm render. */
+      if (WU) { try { await wuRoomHeroes(); } catch (e) { console.warn('[warmup] room heroes', e); } } /* (1077) online: every hero in the room, loaded + warmed for play */
       { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
         /* (his, 737: "the wasp always explodes in the very beginning... and then the arch also explodes") the warm-up must leave NO trace: it runs 600 m
            away, outside the loaded chunks (no blocks / props / arch there to carve -- warmAll draws it un-culled, so the compiles still happen); the kills'
@@ -1260,7 +1284,7 @@ const DBG = window.JAX = { aimDbg, ribStat, AIMUP, FLASH, muzzleFlash, muzzleFla
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
 Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFlyer(x, z) { const P = player, a = P.yaw; return spawnFlyer(x ?? P.pos.x + Math.sin(a) * 6, z ?? P.pos.z + Math.cos(a) * 6); } }); // (build 206) debug: a flyer 6 m ahead of her
-Object.assign(window.JAX, { WARMUP, CUPL, SYS, gunAssistK, GUNS, LOAD, LOOT, longGun, HEFT, heftK, weaponNow: () => weapon(), gunMountStat, OH, SASH, PLOAD, TSW, GUNMOUNT, GUNPTS, armAuto, ARMAUTO, armSpread, setWeapon, WEAPONS, TGA, GRIP, DREADY, renderer, scene, stage }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
+Object.assign(window.JAX, { WARMUP, CUPL, SYS, wuHero, gunAssistK, GUNS, LOAD, LOOT, longGun, HEFT, heftK, weaponNow: () => weapon(), gunMountStat, OH, SASH, PLOAD, TSW, GUNMOUNT, GUNPTS, armAuto, ARMAUTO, armSpread, setWeapon, WEAPONS, TGA, GRIP, DREADY, renderer, scene, stage }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
 Object.assign(window.JAX, { dance: () => ({ rec: RECS[charId], skClone, TQ, W, act, JIG, JIGS, jigCue, player, DANCE, DANCEB, hiveToast, jigThreat, danceArms, TW: typeof TW !== 'undefined' ? TW : null, TGA: typeof TGA !== 'undefined' ? TGA : null, TBOT: typeof TBOT !== 'undefined' ? TBOT : null, TSW: typeof TSW !== 'undefined' ? TSW : null, selStep, menuShot, selConfirm: typeof selConfirm !== 'undefined' ? selConfirm : null, MOUTH: typeof MOUTH !== 'undefined' ? MOUTH : null, mouthBuild: typeof mouthBuild !== 'undefined' ? mouthBuild : null, RECS, CHARS, stage, heroSil, loadChar, RING: typeof RING !== 'undefined' ? RING : null, HEROMEM: typeof HEROMEM !== 'undefined' ? HEROMEM : null, selIdx: () => selIdx, camera, gripFrame, PISTOL, renderer, PERF }) }); // (769, debug) the dance / jigs
 // WHAT IS THIS? (build 273, his: "we still never fixed those little black lines in the background -- I'm pretty sure they're coming from an object
 // back there"): a perf-panel button arms ONE tap; that tap (eaten, it doesn't shoot or turn) raycasts a small fan of rays round the pixel through
