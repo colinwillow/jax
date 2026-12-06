@@ -1,0 +1,8 @@
+JET CONTROLS B (his "explore" ask). Headless, real input path, waits in game time.
+camera drag to yaw 1.0  -> the craft turns to face it: yaw 0 -> 0.99
+forward + look UP 0.45   -> vy +8.83 (climbs)          forward + look DOWN -0.45 -> vy -9.84 (dives)
+stopped                  -> holds its height (vy -0.23 -> 0.00, y 12.31 -> 12.23)
+left stick right         -> strafe right (vl -11.53)
+thumb HELD on 2 robots + 2 more near the reticle -> 4 locks in 1.6 s (0.45 s each), pink rings on each, a cyan shrinking ring on the one being locked
+thumb RELEASED           -> one volley: 4 seekers (the game's homing rockets), all 4 with a target; robots alive 48 -> 43 three seconds later
+Frames: jet2_scheme_b_frames.png. (After the frames, the camera pivot was raised so the craft sits below the reticle.)

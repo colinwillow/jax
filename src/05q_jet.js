@@ -13,9 +13,9 @@
 const JETV = { on: true, sb: /[?&]sb=jet\b/.test(location.search), err: 0, root: null, parts: {}, ride: false, state: 'park', hold: 0, armT: 0, keyLock: false, near: false,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, yr: 0, pitch: 0, bank: 0, speed: 0, vf: 0, vl: 0, accF: 0, gunT: 0, gunSide: 1, home: null, homeYaw: 0, hol0: false,
   cp: new THREE.Vector3(), camYaw: 0, camSnap: true, dot: 0, dbgMove: null, dbgR: null, dbgFire: false, crashes: 0, shots: 0, ejects: 0, onGround: true, thr: 0, hipH: .95,
-  fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3(), jt: {}, sp: {}, deadAt: 0, whyLast: '', ejWhy: '', promptOn: false, inp: { mx: 0, my: 0, sx: 0, lift: false, down: false, fire: false } };
+  fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3(), jt: {}, sp: {}, deadAt: 0, whyLast: '', ejWhy: '', promptOn: false, cy: 0, cpch: -.12, locks: [], lockC: null, lockP: 0, msT: 0, held: false, fx0: 0, fy0: 0, volleys: 0, inp: { mx: 0, my: 0, sx: 0, lift: false, down: false, fire: false } };
 const JV = { scale: 1, vF: 22, vB: 9, vS: 12, acc: 2.4, turn: 1.5, turnIn: 5, up: 9, sink: 2.2, down: 10, vAcc: 3, rest: .55, crashV: 20, camD: 7.5, camH: 2.8, camK: 5, fov: 70,
-  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4 };
+  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
 try { const s = JSON.parse(localStorage.getItem('jax.jetv2') || 'null'); if (s) for (const k in JV) if (typeof s[k] === 'number') JV[k] = s[k]; } catch (e) {}
 function jvSave() { try { localStorage.setItem('jax.jetv2', JSON.stringify(JV)); } catch (e) {} }
 const _jvA = new THREE.Vector3(), _jvB = new THREE.Vector3(), _jvC = new THREE.Vector3(), _jvU = new THREE.Vector3(), _jvL = new THREE.Vector3(), _jvF = new THREE.Vector3();
@@ -52,7 +52,9 @@ function jvBuild() { const J = JETV; if (J.root) return; const R = new THREE.Gro
 function jvExitBtn() { const J = JETV; if (J.exitEl) return J.exitEl; const b = document.createElement('div'); b.id = 'jvExit'; b.textContent = 'EXIT';
   b.style.cssText = 'position:fixed;right:14px;top:34%;width:56px;height:56px;border-radius:50%;border:2px solid #36f4ff;background:rgba(20,22,40,.55);color:#bff;display:none;align-items:center;justify-content:center;font:700 13px ui-monospace,monospace;letter-spacing:1px;z-index:40;touch-action:none;user-select:none;-webkit-user-select:none';
   const go = e => { e.preventDefault(); e.stopPropagation(); if (J.ride) { J.ejWhy = 'button'; jvEject(player, false); } };
-  b.addEventListener('pointerdown', go); b.addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true }); document.body.appendChild(b); J.exitEl = b; return b; }
+  b.addEventListener('pointerdown', go); b.addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true }); document.body.appendChild(b); J.exitEl = b;
+  const r = document.createElement('div'); r.id = 'jvRet'; r.style.cssText = 'position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #36f4ff;border-radius:50%;box-shadow:0 0 6px #36f4ff;pointer-events:none;display:none;z-index:39';
+  r.innerHTML = '<div style="position:absolute;left:15px;top:15px;width:4px;height:4px;background:#ff3aa0;border-radius:50%"></div>'; document.body.appendChild(r); J.retEl = r; return b; }
 // a clear spot on the street: no block in a 3 m disc up to 3 m
 function jvSpot(c, r0, r1) { for (let r = r0; r <= r1; r += 2) for (let a = 0; a < 6.283; a += .4) { const x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r, y = floorBelow(x, z, 30); if (y > 1) continue; let ok = true;
     for (let dx = -2.4; dx <= 2.4 && ok; dx += 1.2) for (let dz = -2.4; dz <= 2.4 && ok; dz += 1.2) for (const h of [.4, 1.2, 2.2, 3.2]) if (solidAt(_jvA.set(x + dx, y + h, z + dz))) { ok = false; break; }
@@ -76,8 +78,8 @@ function jvPrompt() { const J = JETV, R = pads.R; if (typeof bkP === 'undefined'
 function jvSeatTarget(out) { /* where her ROOT (her feet) goes so her hips land on the saddle; + the flip's .75 drop (05l) */ JETV.seat.getWorldPosition(out); out.y += -JETV.hipH + .75; return out; }
 function jvBoard(P) { const J = JETV; if (J.ride || !J.root) return; J.ride = true; J.hol0 = HOL.on; HOL.on = true; J.state = 'fly'; J.yr = 0; J.near = false; J.camSnap = true; J.camYaw = J.yaw;
   try { const bn = typeof bkBones === 'function' ? bkBones() : null; if (bn && bn.hips) { root.updateMatrixWorld(true); J.hipH = clamp(bn.hips.getWorldPosition(_jvA).y - root.position.y, .6, 1.3); } } catch (e) {}
-  camEaseStart(camera, 'jet'); flipMountStart(P, jvSeatTarget(_jvA)); jvExitBtn().style.display = 'flex'; try { sfxSet('clang', .35, .7, .8); } catch (e) {} }
-function jvEject(P, crash) { const J = JETV; if (!J.ride) return; J.ride = false; flipMountStop(); camEaseStart(camera, 'jet'); HOL.on = J.hol0; J.hold = 0; J.ejects += crash ? 0 : 1; if (J.exitEl) J.exitEl.style.display = 'none';
+  camEaseStart(camera, 'jet'); flipMountStart(P, jvSeatTarget(_jvA)); jvExitBtn().style.display = 'flex'; J.cy = J.yaw; J.cpch = -.12; J.locks.length = 0; J.skipRel = pads.R.id !== null; J.held = false; try { sfxSet('clang', .35, .7, .8); } catch (e) {} }
+function jvEject(P, crash) { const J = JETV; if (!J.ride) return; J.ride = false; flipMountStop(); camEaseStart(camera, 'jet'); HOL.on = J.hol0; J.hold = 0; J.ejects += crash ? 0 : 1; if (J.exitEl) J.exitEl.style.display = 'none'; if (J.retEl) J.retEl.style.display = 'none'; J.held = false; J.locks.length = 0;
   J.seat.getWorldPosition(_jvA); P.pos.copy(_jvA); P.pos.y += 1.2; P.vel.copy(J.vel).multiplyScalar(.5); P.vel.y = Math.max(P.vel.y, crash ? 9 : 8); P.grounded = false; P.air = .01;
   try { JET.fuel = JET.max; } catch (e) {} camYaw = J.yaw; P.yaw = J.yaw; root.rotation.set(0, P.yaw, 0); root.quaternion.setFromEuler(root.rotation); if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); }
   try { sfxSet('whoosh', .5, .8, .9); } catch (e) {} }
@@ -92,11 +94,13 @@ function jvHit() { const J = JETV; for (const [x, y, z] of [[0, .1, 1.5], [0, .3
   return J.ride && solidAt(jvLocal(0, 1.9, -.15, _jvC)); }
 function jvFly(dt, I) { const J = JETV, pil = J.ride && !flipMountActive();
   const mx = pil ? I.mx : 0, my = pil ? I.my : 0, sx = pil ? I.sx : 0, lift = pil && I.lift, down = pil && I.down;
-  J.yr += (-mx * JV.turn - J.yr) * Math.min(1, JV.turnIn * dt); J.yaw += J.yr * dt;   /* stick left (mx < 0) -> yaw grows = toward its LEFT */
+  const yrT = pil && I.mode ? clamp(Math.atan2(Math.sin(J.cy - J.yaw), Math.cos(J.cy - J.yaw)) * 4, -JV.turn * 1.5, JV.turn * 1.5) : -mx * JV.turn;   /* B: it turns to face the camera */
+  J.yr += (yrT - J.yr) * Math.min(1, JV.turnIn * dt); J.yaw += J.yr * dt;   /* A: stick left (mx < 0) -> yaw grows = toward its LEFT */
   const fx = Math.sin(J.yaw), fz = Math.cos(J.yaw), lx = fz, lz = -fx; let vf = J.vel.x * fx + J.vel.z * fz, vl = J.vel.x * lx + J.vel.z * lz;
   const k = 1 - Math.exp(-JV.acc * dt), vf0 = vf; vf += ((my >= 0 ? my * JV.vF : my * JV.vB) - vf) * k; vl += (-sx * JV.vS - vl) * k; J.accF = J.accF + ((vf - vf0) / Math.max(dt, 1e-3) - J.accF) * Math.min(1, 8 * dt);
   J.vel.x = fx * vf + lx * vl; J.vel.z = fz * vf + lz * vl; J.vf = vf; J.vl = vl;
-  J.vel.y += ((lift ? JV.up : down ? -JV.down : -JV.sink) - J.vel.y) * (1 - Math.exp(-JV.vAcc * dt));
+  const vyT = lift ? JV.up : down ? -JV.down : pil && I.mode ? clamp(vf * Math.sin(J.cpch) * 1.1, -JV.down, JV.up) : -JV.sink;   /* B: fly where it looks; stopped, it holds its height */
+  J.vel.y += (vyT - J.vel.y) * (1 - Math.exp(-JV.vAcc * dt));
   const n = Math.max(1, Math.ceil(J.vel.length() * dt / .45)), h = dt / n;
   for (let s = 0; s < n; s++) for (const ax of ['x', 'z', 'y']) { const d = J.vel[ax] * h; if (!d) continue; J.pos[ax] += d;
     if (jvHit()) { J.pos[ax] -= d; if (Math.abs(J.vel[ax]) > JV.crashV) { jvCrash('block'); return; } J.vel[ax] *= -.25; J.bumps = (J.bumps || 0) + 1; } }
@@ -119,6 +123,25 @@ function jvJoints(dt) { const J = JETV, S = J.sp, T = J.jt, rise = clamp(J.vel.y
   T.podT.userData.flame.scale.z = .2 + .9 * Math.min(1, Math.abs(fN) + J.thr * .3);
   if (J.thr > .3 && Math.random() < .5) for (const p of [T.podL, T.podR]) { p.updateMatrixWorld(true); p.getWorldPosition(_jvA); _jvB.set(0, 0, -1).transformDirection(p.matrixWorld);
     puff(_jvA.addScaledVector(_jvB, .45).clone(), _jvB.clone().multiplyScalar(3 + 3 * J.thr), .12, .14, .4, 0xbff4ff, 0x3a8cff, true, 1, 2); } }
+const _jvD = new THREE.Vector3(), _jvO = new THREE.Vector3();
+function jvCamDir(out) { const J = JETV, c = Math.cos(J.cpch); return out.set(Math.sin(J.cy) * c, Math.sin(J.cpch), Math.cos(J.cy) * c); }
+function jvLockMarks() { const J = JETV; if (J.marks) return J.marks; J.marks = []; for (let i = 0; i <= JV.msN; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 24), new THREE.MeshBasicMaterial({ color: i < JV.msN ? 0xff3aa0 : 0x36f4ff, toneMapped: false, transparent: true, opacity: .9, depthTest: false, side: THREE.DoubleSide }));
+    m.renderOrder = 9; m.visible = false; scene.add(m); J.marks.push(m); } return J.marks; }
+function jvLock(dt, I) { const J = JETV, mk = jvLockMarks(); let show = J.ride && I.mode && J.held;
+  if (show) { _jvO.copy(camera.position); jvCamDir(_jvD); let T = []; try { T = homingTargets(_jvO, _jvD, JV.lockCone, JV.lockR); } catch (e) {}
+    J.locks = J.locks.filter(t => homingLive(t)); const c = T.find(t => !J.locks.some(l => l.ref === t.ref));
+    if (c && J.locks.length < JV.msN) { if (!J.lockC || J.lockC.ref !== c.ref) { J.lockC = c; J.lockP = 0; } J.lockP += dt; if (J.lockP >= JV.lockT) { J.locks.push(c); J.lockC = null; J.lockP = 0; try { sfxSet('clang', .25, 1.9, 2.1); } catch (e) {} } }
+    else { J.lockC = null; J.lockP = 0; } }
+  for (let i = 0; i <= JV.msN; i++) { const m = mk[i], t = i < JV.msN ? J.locks[i] : J.lockC; m.visible = !!(show && t); if (!m.visible) continue; m.position.copy(homingPos(t)); m.quaternion.copy(camera.quaternion);
+    m.scale.setScalar(i < JV.msN ? 1 + .1 * Math.sin(J.t * 10 + i) : 2.2 - 1.2 * clamp(J.lockP / JV.lockT, 0, 1)); }
+  if (I.release && J.ride && I.mode) jvMissiles(); }
+function jvMissiles() { const J = JETV; if (J.msT > 0 || flipMountActive()) return; J.msT = JV.msCd; J.volleys++; const L = J.locks.slice(); J.locks.length = 0; J.lockC = null; jvCamDir(_jvD);
+  const up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(_jvD, up).normalize();
+  for (let i = 0; i < JV.msN; i++) { const pd = i % 2 ? J.jt.podR : J.jt.podL, from = pd.getWorldPosition(new THREE.Vector3()).addScaledVector(_jvD, .8), a = (i / JV.msN) * Math.PI * 2 + .4;
+    const dir = _jvD.clone().addScaledVector(side, Math.cos(a) * .14).addScaledVector(up, .08 + Math.sin(a) * .08).normalize();
+    try { const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, homingMat), new THREE.Mesh(noseGeo, noseMat)); m.scale.setScalar(.6); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
+      rockets.push({ m, v: dir.multiplyScalar(HOMING.v0 + J.speed), age: 0, launch: .3, hm: true, tgt: L.length ? L[i % L.length] : null, rel: false, aim: _jvD.clone(), ph: rand(0, 6.28), kind: 'homing' }); J.shots++; } catch (e) { if (!J.msErr) { J.msErr = 1; console.warn('jet missiles', e); } } }
+  try { sfxLaunch(); } catch (e) {} J.lastVolley = L.length; }
 function jvGuns(dt, fire) { const J = JETV; J.gunT -= dt; if (!fire || !J.ride || flipMountActive()) return;
   if (J.gunT <= 0) { J.gunT = JV.gunCd; J.gunSide = -J.gunSide; const from = (J.gunSide > 0 ? J.gunL : J.gunR).getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(Math.sin(J.yaw), 0, Math.cos(J.yaw));
     try { aimPri(from, dir, false); } catch (e) {} try { fireBullet(from, dir, GUNS.mg); J.shots++; } catch (e) {} } }   /* level along the heading; the robot assist is vertical-only (09 aimPri) */
@@ -134,7 +157,16 @@ function jvPose(P) { const J = JETV; if (!model) return; J.root.updateMatrixWorl
     bkIK(L ? bn.ul : bn.ur, L ? bn.ll : bn.lr, L ? bn.fl : bn.fr, peg, _jvF.clone().addScaledVector(_jvU, .2).addScaledVector(_jvL, .35 * s));
     bkIK(L ? bn.al : bn.ar, L ? bn.fal : bn.far, L ? bn.hl : bn.hr, grip, _jvL.clone().multiplyScalar(s).addScaledVector(_jvU, -.5).addScaledVector(_jvF, -.4)); } }
 // ---- the hooks (10 update / the frame loop)
-function jvInput() { const J = JETV, R = pads.R, I = J.inp, t = R.id !== null; I.mx = input.move.x; I.my = input.move.y;
+/* SCHEME B (his "explore" ask): the right thumb DRAGS the camera (yaw + pitch, a reticle at the centre); the craft turns to face the camera; the left stick
+   flies forward / back (y) and strafes (x); it climbs / dives where the camera looks while it moves, and holds its height when it stops (Space / C still lift / sink).
+   HOLDING the right thumb locks targets near the reticle (JV.lockT s each, up to JV.msN); LETTING GO fires the HEAT MISSILES: the game's seekers (09 homing:
+   updateRockets steers them), one per lock round-robin, straight down the reticle line with none. */
+function jvInputB(I) { const J = JETV, R = pads.R, t = R.id !== null || !!J.dbgHold; I.mode = 1; I.mx = 0; I.my = input.move.y; I.sx = input.move.x; I.lift = !!keys.Space; I.down = !!keys.KeyC; I.fire = false;
+  if (t) { const fx = R.ox + R.x * PAD_R, fy = R.oy + R.y * PAD_R; if (!J.held) { J.held = true; J.fx0 = fx; J.fy0 = fy; J.locks.length = 0; J.lockC = null; J.lockP = 0; }
+    J.cy -= (fx - J.fx0) * JV.camS; J.cpch = clamp(J.cpch - (fy - J.fy0) * JV.camS, -1.2, .7); J.fx0 = fx; J.fy0 = fy; }
+  else if (J.held) { J.held = false; if (J.skipRel) J.skipRel = false; else I.release = true; }   /* (the thumb that boarded it does not fire on its lift) */
+  if (J.dbgCam) { J.cy = J.dbgCam[0]; J.cpch = J.dbgCam[1]; } if (J.dbgR) Object.assign(I, J.dbgR); return I; }
+function jvInput() { const J = JETV, R = pads.R, I = J.inp, t = R.id !== null; I.release = false; if (JV.ctl) { if (J.dbgMove) { input.move.x = J.dbgMove[0]; input.move.y = J.dbgMove[1]; } return jvInputB(I); } I.mode = 0; J.held = false; I.mx = input.move.x; I.my = input.move.y;
   I.lift = t || !!keys.Space; I.sx = t && Math.abs(R.x) > .25 ? clamp((R.x - Math.sign(R.x) * .25) / .75, -1, 1) : (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
   I.fire = (t && R.y < -.55) || !!keys.KeyF || !!(mouse.active && mouse.down) || J.dbgFire; I.down = (t && R.y > .55) || !!keys.KeyC; if (I.down) I.lift = false;
   if (J.dbgMove) { I.mx = J.dbgMove[0]; I.my = J.dbgMove[1]; } if (J.dbgR) Object.assign(I, J.dbgR); return I; }
@@ -144,14 +176,15 @@ function jetPre(P, dt) { const J = JETV; if (selecting || !J.on) return; J.t = (
   let I = J.inp; if (J.ride) { I = jvInput(); input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.aiming = input.firing = input.fist = input.downShot = input.tpsAim = false;
     input.turn = 0; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0; }
   jvHold(P, dt);
-  if (J.state === 'fly') { jvFly(dt, I); if (J.state === 'dead') return; jvGuns(dt, J.ride && I.fire); }
+  J.msT -= dt; if (J.state === 'fly') { jvFly(dt, I); if (J.state === 'dead') return; jvGuns(dt, J.ride && I.fire); } jvLock(dt, I);
   jvOrient();
   if (J.ride) { J.seat.getWorldPosition(_jvA); P.pos.copy(_jvA); P.pos.y -= .9; P.vel.set(0, 0, 0); P.yaw = J.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; camYaw = J.yaw; } }
 function jetPost(cam, P, dt) { const J = JETV; if (!J.root || selecting || !J.on) return; if (J.state === 'dead' && performance.now() - (J.deadAt || 0) > JV.respawn * 1000) jvPark(false); jvPrompt();
   if (J.state !== 'dead') { jvJoints(dt); jvOrient(); }
   if (!J.ride) { camEaseApply(cam, dt, 'jet'); return; }
   if (!flipMountTick(P, dt, jvSeatTarget(_jvA), J.root.quaternion)) jvPose(P);
-  if (DBG.camHook) return; J.camYaw += Math.atan2(Math.sin(J.yaw - J.camYaw), Math.cos(J.yaw - J.camYaw)) * (1 - Math.exp(-4 * dt));
+  if (J.retEl) { const on = !!JV.ctl && !flipMountActive(); if ((J.retEl.style.display === 'block') !== on) J.retEl.style.display = on ? 'block' : 'none'; }
+  if (DBG.camHook) return; if (JV.ctl) { jvCamB(cam, dt); camEaseApply(cam, dt, 'jet'); return; } J.camYaw += Math.atan2(Math.sin(J.yaw - J.camYaw), Math.cos(J.yaw - J.camYaw)) * (1 - Math.exp(-4 * dt));
   const fx = Math.sin(J.camYaw), fz = Math.cos(J.camYaw), d = JV.camD + J.speed * .06, want = _jvB.set(J.pos.x - fx * d, J.pos.y + JV.camH, J.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + .8) want.y = fl + .8; }
   { const o = _jvC.set(J.pos.x, J.pos.y + 1.3, J.pos.z), dl = want.distanceTo(o), st = Math.ceil(dl / .35); let k = 1;   /* (the street is tight) the camera never sits inside a block: pulled in to the first one between her and it */
@@ -159,6 +192,12 @@ function jetPost(cam, P, dt) { const J = JETV; if (!J.root || selecting || !J.on
   if (J.camSnap) { J.cp.copy(want); J.camSnap = false; } else J.cp.lerp(want, 1 - Math.exp(-JV.camK * dt)); cam.position.copy(J.cp);
   cam.lookAt(J.pos.x + fx * 4, J.pos.y + .9, J.pos.z + fz * 4);
   const f = JV.fov + 8 * Math.min(1, J.speed / JV.vF); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * Math.min(1, 4 * dt); cam.updateProjectionMatrix(); } camEaseApply(cam, dt, 'jet'); }
+/* B's camera: orbits on the drag (yaw + pitch); the screen centre ray runs through a point over the craft along the camera's look, so the reticle = the missiles' line */
+function jvCamB(cam, dt) { const J = JETV, d = jvCamDir(_jvD), piv = _jvO.set(J.pos.x, J.pos.y + JV.camH * 1.1, J.pos.z), want = _jvB.copy(piv).addScaledVector(d, -(JV.camD + J.speed * .06));
+  { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + .8) want.y = fl + .8; }
+  { const dl = want.distanceTo(piv), st = Math.ceil(dl / .35); let k = 1; for (let i = 1; i <= st; i++) if (solidAt(_jvA.lerpVectors(piv, want, i / st))) { k = Math.max(.15, (i - 1.5) / st); break; } if (k < 1) want.lerpVectors(piv, want, k); }
+  if (J.camSnap) { J.cp.copy(want); J.camSnap = false; } else J.cp.lerp(want, 1 - Math.exp(-JV.camK * 2 * dt)); cam.position.copy(J.cp); cam.lookAt(_jvA.copy(piv).addScaledVector(d, 25));
+  const f = JV.fov + 6 * Math.min(1, J.speed / JV.vF); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * Math.min(1, 4 * dt); cam.updateProjectionMatrix(); } }
 // ---- perf (BIKE section: vehicles)
 setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ': ' + (get() ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(!get()); lb(); jvSave(); }); perfRow('BIKE', b); };
   tog('JET (the hover craft, parked near her in the city)', () => JETV.on, v => { JETV.on = v; if (!v && JETV.root) { if (JETV.ride) jvEject(player, false); JETV.root.visible = false; } else if (v && JETV.root) jvPark(true); });
@@ -166,6 +205,10 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, 
     ['JET TURN INERTIA', 'turnIn', .5, 1, 15], ['JET ACCEL', 'acc', .2, .6, 8], ['JET LIFT (m/s)', 'up', .5, 3, 25], ['JET SINK (m/s)', 'sink', .2, .3, 8], ['JET JOINT SPRING', 'jK', 5, 10, 200], ['JET JOINT DAMP', 'jZ', .05, .1, 1.2],
     ['JET CAM DIST', 'camD', .5, 3, 16], ['JET CAM HEIGHT', 'camH', .2, .5, 7]])
     perfStep(l, () => JV[k], v => { JV[k] = v; jvSave(); }, st, lo, hi, v => (+v).toFixed(2), 'BIKE');
+  { const c = document.createElement('button'), lc = () => c.textContent = 'JET CONTROLS: ' + (JV.ctl ? 'B (drag = camera + reticle, hold = lock, let go = heat missiles)' : 'A (left stick fly + turn, right thumb = up / strafe / guns)'); lc();
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JV.ctl = JV.ctl ? 0 : 1; JETV.cy = JETV.yaw; JETV.cpch = -.12; JETV.locks.length = 0; lc(); jvSave(); }); perfRow('PLAYER & MOVES', c); }
+  if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET B CAMERA SENS', 'camS', .001, .002, .02], ['JET B LOCK TIME (s)', 'lockT', .05, .1, 2], ['JET B LOCK CONE (rad)', 'lockCone', .02, .05, .6]])
+    perfStep(l, () => JV[k], v => { JV[k] = v; jvSave(); }, st, lo, hi, v => (+v).toFixed(3), 'BIKE');
   const b = document.createElement('button'); b.textContent = 'JET: BACK TO ITS SPOT'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (JETV.ride) jvEject(player, false); jvPark(false); }); perfRow('BIKE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.jet = { JETV, JV, board: () => jvBoard(player), eject: () => jvEject(player, false), park: () => jvPark(true), spawn: (x, y, z, yaw) => jetSpawn(new THREE.Vector3(x, y, z), yaw),
-  move: (x, y) => { JETV.dbgMove = x == null ? null : [x, y]; }, rpad: o => { JETV.dbgR = o || null; }, fire: on => { JETV.dbgFire = !!on; } }; }, 0);
+  move: (x, y) => { JETV.dbgMove = x == null ? null : [x, y]; }, cam: (y, p) => { JETV.dbgCam = y == null ? null : [y, p]; }, hold: on => { JETV.dbgHold = !!on; }, ctl: v => { JV.ctl = v ? 1 : 0; }, rpad: o => { JETV.dbgR = o || null; }, fire: on => { JETV.dbgFire = !!on; } }; }, 0);
