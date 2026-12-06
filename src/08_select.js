@@ -780,7 +780,7 @@ function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId || (TGA.r
         weight .85) -- it restarted from a stale direction at weight .55: the arms jerked */ TGA.side = T.to; TGA.toss = null; if (TGA.st !== 'aim') TGA.st = 'held'; const Bc = tgaBones(T.to);
       if (Bc) { const S0 = Bc.arm.getWorldPosition(new THREE.Vector3()), H0 = Bc.hand.getWorldPosition(new THREE.Vector3()); TGA.dirCur.copy(H0).sub(S0); TGA.distCur = TGA.dirCur.length(); TGA.rCur = TGA.distCur; TGA.dirCur.normalize();
         const mq3 = model.getWorldQuaternion(new THREE.Quaternion()); TGA.poleCur.copy(new THREE.Vector3(0, -1, -.15).applyQuaternion(mq3).addScaledVector(new THREE.Vector3(T.to === 'Left' ? 1 : -1, 0, 0).applyQuaternion(mq3), .45)); }
-      TGA.k = .85; TGA.mv = null; TGA.mvKey = 'toss'; try { tsfx('latch'); } catch (e) {} }
+      TGA.k = 1; /* (the measured hand is already the blend: at full weight the hold's first frame lands it exactly there) */ TGA.mv = null; TGA.mvKey = 'toss'; try { tsfx('latch'); } catch (e) {} }
     else { /* (1120, his: "she doesn't move her arms -- the gun just hops") the THROW: the throwing arm flicks up + releases; the catching arm rises to meet the gun (a small
         dip on the catch); her head follows the gun */
       const mq2 = model.getWorldQuaternion(new THREE.Quaternion()), fw2 = new THREE.Vector3(0, 0, 1).applyQuaternion(mq2), upv = new THREE.Vector3(0, 1, 0), sm2 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
