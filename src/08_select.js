@@ -1730,7 +1730,7 @@ function psecSweep() { if (!psecInit()) return; const now = performance.now();
   for (const n of PSEC.names) { const b = PSEC.el[n], h = b.previousSibling; const want = b.children.length ? '' : 'none'; if (h.style.display !== want) h.style.display = want; } } // empty sections hide
 setInterval(psecSweep, PSEC.every);
 // FPS ON HUD: a tiny FPS / worst-ms chip under the BUILD tag while playing (perfTick feeds it every .5 s), toggled in PERFORMANCE (jax.fpschip)
-const FPSC = { on: (() => { try { return localStorage.getItem('jax.fpschip') === '1'; } catch (e) { return false; } })(), el: document.createElement('div') };
+const FPSC = { on: (() => { try { return localStorage.getItem('jax.fpschip') !== '0'; } catch (e) { return true; } })(), el: document.createElement('div') };
 FPSC.el.id = 'fpschip'; document.body.appendChild(FPSC.el);
 /* (his: 'tap the frame rate thing to hide it -- it turns into a small pill on the right side') tap = MINI (just the fps number) <-> FULL, remembered */
 try { FPSC.mini = localStorage.getItem('jax.fpsmini') === '1'; } catch (e) { FPSC.mini = false; }
