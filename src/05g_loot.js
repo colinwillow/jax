@@ -708,7 +708,7 @@ function lootTick(dt) {
         if (f < D.floor - .04) { D.rest = false; D.v.set(0, 0, 0); m.position.y = D.floor; } else if (f > D.floor + .04) D.floor = f; } }
     if (D.rim && D.type === 'power') D.rim.uRim.value = d < LOOT.magnet + 1.5 ? .6 + .3 * Math.sin(clock * 7) : .12; /* (build 403) gold as she nears it */
     const B = m.userData.body; B.rotation.y += D.spin * dt; if (!D.rest && !D.pull) B.rotation.x += D.spin * .6 * dt; else B.rotation.x = damp(B.rotation.x, 0, 6, dt);
-    if (D.t > LOOT.life && !wg) { const s = 1 - (D.t - LOOT.life) / 1.5; if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
+    if (D.t > (D.life || LOOT.life) && (!wg || D.life)) { const s = 1 - (D.t - (D.life || LOOT.life)) / 1.5; /* (N) a dead hero's dropped gun: D.life s */ if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }
   } }
 // ---- LOOT TEST (build 250): a ring of breakable crates (and two barrels) round her -- real PROPS, so shots / blows / blasts smash them into a loot roll.
 // A second press clears the last ring first. The crate: an orange body + a glowing edge frame (made at boot, warmed with the rest).

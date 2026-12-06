@@ -233,7 +233,7 @@ function netMode(mo, tell) { if (!NETMODES.includes(mo)) return; NET.mode = mo; 
   try { localStorage.setItem('jax.netmode', mo); } catch (e) {} if (tell) netEv('mode', { mo }); netUi(); }
 function netEvent2(P, m) {
   if (m.e === 'hit') { if (String(m.to) !== String(NET.myId)) { netBotHit(m); return; } netHurt(m); return; }
-  if (m.e === 'ko') { { const V = NET.peers[String(m.id)]; if (V && V.model && V.model.visible) { V.dnT = performance.now(); netLater(() => netBodyBurst(V.model, false)); } } if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; try { const V2 = NET.peers[String(m.id)]; kfKill(V2 && V2.name, String(m.id)); } catch (e) {} /* KILL CALLOUT (12b) */ sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
+  if (m.e === 'ko') { { const V = NET.peers[String(m.id)]; if (V && V.model && V.model.visible) { V.dnT = performance.now(); netLater(() => { netBodyBurst(V.model, false); netDeathGun(V.w, V.model.position, null); }); } } /* (N) their gun drops as a pickup */ if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; try { const V2 = NET.peers[String(m.id)]; kfKill(V2 && V2.name, String(m.id)); } catch (e) {} /* KILL CALLOUT (12b) */ sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
   if (m.e === 'mt') { if (String(m.id) === netHostId()) netMatchIn(m.ms); return; }
   if (m.e === 'mode') { if (netIsHost() || String(m.id) === netHostId()) netMode(m.mo, false); return; }
   if (typeof netEvent3 === 'function') netEvent3(P, m); }
@@ -602,8 +602,31 @@ function netBodyBurst(root, mine) { if (!root) return; root.updateMatrixWorld(tr
   for (let q = 0; q < 8; q++) puff(c.clone(), new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), rand(.5, .9), .3, 1, 0xd8d0c0, 0x6a645c, false, .6, 2);
   flash.color.setHex(0xff7a9a); flash.position.copy(c); flash.intensity = 30;
   const d = c.distanceTo(player.pos), v = clamp(1 - d / 40, 0, 1); if (v > 0) { shake = Math.max(shake, mine ? .45 : .3 * v); if ((mine || d < 14) && typeof KF !== 'undefined' && KF.stop > 0) HST.t = Math.max(HST.t, Math.min(NETKO.beat, KF.stop / 1000)); /* (E) the shatter's beat: only with KILL HITSTOP on, never longer than it */ sfxSet('slam', .6 * v + (mine ? .3 : 0), .75, .85); sfxSet('imp_metal', .45 * v, .8, .95); } }
-function netKoBurstMe() { if (!model) return; netBodyBurst(model, true); const L = NET.koHid = [], gear = netGearMeshes(model); model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.visible = false; L.push(o); } }); for (const o of gear) { o.visible = false; L.push(o); } } /* her guns hide with her (they burst above), mesh by mesh: the weapon code only toggles their groups */
-function netKoShow() { for (const o of NET.koHid || []) o.visible = true; NET.koHid = null; }
+function netKoBurstMe() { if (!model) return; netBodyBurst(model, true); try { netDeathGun(weapon(), player.pos, player.vel); } catch (e) {} const L = NET.koHid = [], gear = netGearMeshes(model); model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.visible = false; L.push(o); } }); for (const o of gear) { o.visible = false; L.push(o); } } /* her guns hide with her (they burst above), mesh by mesh: the weapon code only toggles their groups */
+function netKoShow() { for (const o of NET.koHid || []) o.visible = true; NET.koHid = null; for (const o of NETDH.hid) o.visible = true; NETDH.hid.clear(); }
+// (N) DEATH LEFTOVERS (Colin, Dec 6, online: "my gun and headlamps went with my invisible body as it fell"). Her guns (launcher, pistols, long gun), the
+// HEADLAMPS (lenses, beams, the spot light), the blade, the back jetpack, the laser / beam and the cosmetic weapon live OUTSIDE her skinned body (GFROOT /
+// the scene), so hiding the body left them riding her invisible knockdown. Now, while she is burst (NET.koHid), EVERY frame just before the draw
+// (lookRender) everything hero-attached is held hidden: GFROOT's children but her body's root, her body's own non-skin parts (lights, sprites, meshes)
+// and the scene-level gear -- the weapon code re-showing a gun each frame can't win. On the respawn (netKoShow) all of it comes back as it was.
+// Her GUN instead flies off on an arc as a real PICKUP (NETDH.life s, then it shrinks away) -- on every phone: hers in netKO, a player's from the 'ko'
+// event (their pose's gun), a bot's in botDie. Perf ONLINE: DEATH GUN DROP.
+const NETDH = { hid: new Set(), drop: (() => { try { return localStorage.getItem('jax.dhdrop') !== '0'; } catch (e) { return true; } })(), life: 15 };
+function netDeathGear() { const L = [], body = model, br = body && body.parent;
+  for (const o of GFROOT.children) if (o !== br && !o.isCamera) L.push(o);
+  if (br) for (const o of br.children) if (o !== body) L.push(o);
+  if (body) body.traverse(o => { if (o !== body && !o.isBone && !o.isSkinnedMesh && (o.isLight || o.isSprite || o.isPoints || o.isLine || o.isMesh)) L.push(o); });
+  for (const o of [typeof pistolL !== 'undefined' && pistolL, typeof gunLight !== 'undefined' && gunLight, typeof backJet !== 'undefined' && backJet, typeof beam !== 'undefined' && beam,
+    typeof laserCore !== 'undefined' && laserCore, typeof laserHalo !== 'undefined' && laserHalo, typeof laserDot !== 'undefined' && laserDot, typeof ACCS !== 'undefined' && ACCS.wpn]) if (o) L.push(o);
+  return L; }
+function netDeathHold() { if (!NET.koHid) return; for (const o of netDeathGear()) if (o.visible) { o.visible = false; NETDH.hid.add(o); } }
+lookRender = (f => function (sc) { if (sc === scene && NET.koHid) { try { netDeathHold(); } catch (e) {} } return f.apply(this, arguments); })(lookRender);
+// the dead hero's gun: off on an arc (away from the blow, up), lands, a pickup for NETDH.life s
+function netDeathGun(g, at, dir) { if (!NETDH.drop || !g || !at || typeof worldGun !== 'function') return null; try { const D = worldGun(g, new THREE.Vector3(at.x, at.y + 1.1, at.z)); const l = dir ? Math.hypot(dir.x, dir.z) : 0, a = l > .01 ? Math.atan2(dir.x, dir.z) + rand(-.5, .5) : rand(0, 6.283);
+    D.v.set(Math.sin(a) * rand(2.5, 4.5), rand(5, 7), Math.cos(a) * rand(2.5, 4.5)); D.spin = rand(6, 10) * (Math.random() < .5 ? -1 : 1); D.life = NETDH.life; D.cool = .6; return D; } catch (e) { return null; } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'DEATH GUN DROP: ' + (NETDH.drop ? 'ON (flies off, a pickup ' + NETDH.life + ' s)' : 'OFF (it bursts with the body)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NETDH.drop = !NETDH.drop; lb(); try { localStorage.setItem('jax.dhdrop', NETDH.drop ? '1' : '0'); } catch (er) {} }); perfRow('ONLINE', b); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.dh = { NETDH, me: () => { netKoBurstMe(); player.down = 3; }, show: () => netKoShow(), state: () => ({ hidden: NETDH.hid.size, lamps: HLAMPS.some(g => g.visible), gun: launcher.visible || pistolL.visible || longGun.visible, koHid: !!NET.koHid, drops: drops.filter(D => D.life).map(D => ({ y: +D.m.position.y.toFixed(2), rest: D.rest, t: +D.t.toFixed(1) })) }) }; }, 0);
 
 // ---------------------------------------------------------------- QUICK MATCH (MULTIPLAYER.md step 4, option A: his relay as it is, no server change). One well-known LOBBY room per
 // mode (`CY-QM-2V2` ...). The host of a quick match keeps a second, light connection in its mode's lobby and ANNOUNCES the match every NETQ.every s
