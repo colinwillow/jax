@@ -60,10 +60,10 @@ ARMMAT.onBeforeCompile = sh => { Object.assign(sh.uniforms, ARMMAT.userData.U);
   sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     float armDk = 1. - smoothstep(.07, .24, dot(vColor.rgb, vec3(.3333)));
     vec3 armT = texture2D(map, vMapUv * 2.7).rgb; float armS = armT.g - .84;
-    float armB = .5 + .5 * sin(vMapUv.x * 380. + vMapUv.y * 23. + armT.r * 14.);
-    diffuseColor.rgb += armDk * (max(armS, 0.) * .62 + armB * .03) * vec3(.82, .84, .9);
+    float armB = texture2D(map, vec2(vMapUv.x * .35, vMapUv.y * 6.)).g; /* brushed: the map's scratches stretched along one axis (a sine aliased into stripes) */
+    diffuseColor.rgb += armDk * (max(armS, 0.) * .45 + (armB - .8) * .06) * vec3(.82, .84, .9);
     diffuseColor.rgb *= 1. + armDk * min(armS, 0.) * .7;`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .3 + .38 * armB + .25 * (1. - armT.g), armDk);')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .34 + .3 * armB + .25 * (1. - armT.g), armDk);')
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, .78, armDk);');
   sh.fragmentShader = 'uniform float uSelf, uHotK; uniform vec3 uHotP, uHotC; varying vec3 vArmW;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSelf;\n { float d = length(vArmW - uHotP); totalEmissiveRadiance += uHotC * diffuseColor.rgb * uHotK * 2.2 / (1.0 + d * d * 60.0); }'); };
 ARMMAT.customProgramCacheKey = () => 'armBody3';
