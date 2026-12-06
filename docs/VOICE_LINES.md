@@ -267,7 +267,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_mo_effort_2` | HAI! | martial kiai, ~0.4 s |
 | `vo_mo_effort_3` | Hah! | double jump, ~0.3 s |
 
-### 2.7 RELIC (`re`), the ancient wanderer: NEW SCRIPT, voice pending Colin's pick
+### 2.7 RELIC (`re`), the ancient wanderer (rendered in relic_design_1, saved as "CYANIDE - RELIC (designed)")
 **Voice character (Colin):** a REALLY old man, with long grey dreads and beard: a wise, eccentric elder. A weird, distinctive old-man voice, aged and gravelly or reedy, with a peculiar cadence. Unhurried, amused by everything, a little unhinged. His lines are cryptic zen: mystic, sage-like wisdom that's slightly off. Auditions: section 5, "RELIC casting".
 
 | id | text | delivery |
@@ -415,7 +415,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |
 | `gr` | GRIM | James – Deep, Raspy and Grim | `jtE6dbPUTt2kchN89Uej` |
 | `mo` | MOUSSA | Brian – Deep, Resonant and Comforting | `nPczCjzI2devNBz1zQrb` |
-| `re` | RELIC | Callum – Husky Trickster | `N2lVS1w4EtoT3dr4eOWO` |
+| `re` | RELIC | CYANIDE - RELIC (designed): Voice Design preview 1, Colin's pick for now; his new zen script is rendered | `nQxr0aUX37csZngf9AMy` |
 | `r0` | R0-H4 | Harry – Fierce Warrior | `SOYHLrjzK2X1ezoPC6cr` |
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
@@ -441,6 +441,19 @@ Library listings marketed as "urban / spice" were skipped (caricature risk).
 1. The friend records 1–3 minutes of clean speech: a quiet room, one voice, no music, natural delivery (some calm lines, some energetic ones).
 2. Colin (or this tool, with the file) creates an ElevenLabs **Instant Voice Clone** (`POST /v1/voices/add`, or My Voices > Add > Instant Voice Clone). That gives a `voice_id`.
 3. Swap it in: `tools/vo_voices.json` > `mo.voice_id`, then `python3 -I tools/vo_eleven.py <cache> --only mo --force`. That re-renders his 22 lines + his T1 reacts in the friend's voice; nothing else changes. Record the consent note next to the voice in CREDITS.
+
+**RELIC: the SPRY direction (3rd design pass; Colin: the first 6 were "too spooky, too gruff, too Clint Eastwood").** For now he picked relic_design_1, saved to the account as **"CYANIDE - RELIC (designed)"** (`nQxr0aUX37csZngf9AMy`); the full new set (26 lines) is rendered in it and is his default. The new direction: an old man who is SPRY. Deep, bold, booming (a Viking chest voice) but vibrant and full of life; laughs easily; a twinkle in the eye; a dancer, light on his feet; a cheerful old martial-arts master, warm and fun. Each clip reads "The river does not ask. … Hm. Dust. … The leaf forgives the wind. … Hah! Again! … (laugh) Delightful!". They're first in VO AUDITION while RELIC is the hero.
+- Pass A, *jolly booming elder:* a spry, jolly old man in his eighties, a deep booming chest voice like an old Viking chieftain, vibrant, laughs easily, never menacing or weary.
+- Pass B, *sprightly mischievous elder:* a deep base but light, quick and bouncy delivery, playful and giggly, a dancer.
+
+| file | pass | measured character (median pitch is pushed up by the laughs) | generated_voice_id |
+|---|---|---|---|
+| `relic_spry_1` | A | the wildest swings (73–359 Hz), very animated and theatrical | `r8hS4Fr4197zpbpKApKG` |
+| `relic_spry_2` | A | the deepest centre (~148 Hz), clean, booming but controlled | `GV5Wz3bf0ocYOg52kImx` |
+| `relic_spry_3` | A | big and bright (~179 Hz), lively, roomy delivery | `hyyfaFfw6QKr0DLjaAk7` |
+| `relic_spry_4` | B | mid (~165 Hz), the most pauses, a bit raspy, mischievous | `FIS1OGoXFM20H9iZuC0c` |
+| `relic_spry_5` | B | deep centre (~147 Hz), the cleanest / smoothest tone, flowing | `fCtqUGFqnuysQpsTT3Qu` |
+| `relic_spry_6` | B | the highest and quickest (~224 Hz), bouncy, giggly | `GK3CfulynfbjjQzCPkGM` |
 
 **RELIC voice DESIGN (build 1070; Colin passed on the 3 library voices):** ElevenLabs Voice Design (`/v1/text-to-voice/design`, model `eleven_ttv_v3`), two passes, 3 previews each. Each clip is cut to the three lines ("The river does not ask. … Hm. Dust. … The leaf forgives the wind."); they're the first 6 entries in VO AUDITION while RELIC is the hero.
 - Pass A, "deeper / smokier": *a very old man past eighty; deep, low, raspy, gravelly, like an ancient monk who smoked for decades; weathered; slow, calm, grounded, breathy pauses; warm but cracked; wise, cryptic, quietly mischievous; a wise old martial-arts master.*
