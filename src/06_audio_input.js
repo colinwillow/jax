@@ -554,7 +554,30 @@ function sfxCard(kind, dur = .2) { if (!CARDSND.on) return; let ac; try { ac = a
   for (const n of stop) { n.start(t0); n.stop(end + .05); }
   if (upK) { /* the settle tick at the top */ const k = ac.createBufferSource(), hp = ac.createBiquadFilter(), gk = ac.createGain(); k.buffer = CARDSND.nb; hp.type = 'bandpass'; hp.frequency.value = 3800; hp.Q.value = 3;
     gk.gain.setValueAtTime(.0001, end - .01); gk.gain.exponentialRampToValueAtTime(.28 * V, end); gk.gain.exponentialRampToValueAtTime(.0001, end + .025); k.connect(hp); hp.connect(gk); gk.connect(bus); k.start(end - .01); k.stop(end + .04); } }
-setTimeout(() => { if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+// TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
+// as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
+// smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
+// soft hand/leather RUSTLE under it. Every call is detuned a few % at random so the repeat never tires. Levels sit well under the menu music.
+// Perf AUDIO > TOSS SOUNDS ON / OFF (jax.tosssnd; OFF = the old whoosh + latch).
+const TOSSND = { on: (() => { try { return localStorage.getItem('jax.tosssnd') !== '0'; } catch (e) { return true; } })(), vol: .5 };
+function sfxToss(kind, T = .75) { if (!TOSSND.on) return; let ac; try { ac = audio(); } catch (e) { return; } if (!ac || ac.state !== 'running') return;
+  if (!CARDSND.nb) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; CARDSND.nb = b; }
+  const t0 = ac.currentTime + .004, V = TOSSND.vol, r = () => .94 + Math.random() * .12, o = OUT();
+  const nz = (at, dur, type, f, q, peak, att = .004, fEnd = null) => { const s = ac.createBufferSource(), bf = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = CARDSND.nb; s.loop = true; s.playbackRate.value = r(); /* loop: the AG guard drops a 4th one-shot of one buffer inside .1 s (the catch layers 4); stop() bounds it */
+    bf.type = type; bf.Q.value = q; bf.frequency.setValueAtTime(f, t0 + at); if (fEnd) bf.frequency.exponentialRampToValueAtTime(fEnd, t0 + at + dur);
+    g.gain.setValueAtTime(.0001, t0 + at); g.gain.exponentialRampToValueAtTime(peak, t0 + at + att); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + dur);
+    s.connect(bf); bf.connect(g); g.connect(o); s.start(t0 + at, Math.random() * .5); try { s.stop(t0 + at + dur + .02); } catch (e) {} return bf; };
+  if (kind === 'throw') { const h = clamp(T / .75, .6, 1.5), k = r(), d = .26 * Math.sqrt(h);
+    const bf = nz(0, d, 'bandpass', 700 * k, 1.6, .16 * V * Math.min(1.2, h), d * .45); bf.frequency.exponentialRampToValueAtTime(2600 * k / Math.sqrt(h), t0 + d * .45); bf.frequency.exponentialRampToValueAtTime(1000 * k, t0 + d);
+    nz(.03, d * .7, 'highpass', 4500 * k, .7, .03 * V, d * .3); return; }
+  if (kind === 'catch') { const k = r();
+    nz(0, .035, 'bandpass', 2400 * k, .9, .34 * V, .0015);               /* the palm SMACK */
+    { const os = ac.createOscillator(), g = ac.createGain(); os.frequency.setValueAtTime(190 * k, t0); os.frequency.exponentialRampToValueAtTime(95 * k, t0 + .045); g.gain.setValueAtTime(.22 * V, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + .06); os.connect(g); g.connect(o); os.start(t0); os.stop(t0 + .07); } /* its body */
+    nz(.012, .11, 'bandpass', 1300 * k, .6, .05 * V, .02);               /* the hand / leather rustle under it */
+    const c = .045 * r(); nz(c, .012, 'bandpass', 4300 * k, 4, .16 * V, .001); nz(c + .016 * r(), .012, 'bandpass', 6100 * k, 5, .1 * V, .001); /* the CLICK-settle: two ticks */
+    { const os = ac.createOscillator(), g = ac.createGain(); os.type = 'triangle'; os.frequency.value = 3150 * k; g.gain.setValueAtTime(.035 * V, t0 + c); g.gain.exponentialRampToValueAtTime(.0001, t0 + c + .03); os.connect(g); g.connect(o); os.start(t0 + c); os.stop(t0 + c + .035); } } }
+
 function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punch + the motor roar (was a noise sweep) */
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse

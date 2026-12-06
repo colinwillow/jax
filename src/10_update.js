@@ -1449,6 +1449,11 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 { const b = document.createElement('button'), lb = () => b.textContent = 'FULL-CHARGE CLINK: ' + (FCLINK.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FCLINK.on = !FCLINK.on; try { localStorage.setItem('jax.fcclink', FCLINK.on ? '1' : '0'); } catch (er) {} lb(); audio(); if (FCLINK.on) sfxFullCharge(); });
   perfRow('AUDIO', b); }
+// TOSS SOUNDS (06 sfxToss): the title gun toss's release swoosh + the catch's palm smack / click-settle; OFF = the old whoosh + latch. Each tap previews. (jax.tosssnd)
+{ const b = document.createElement('button'), lb = () => b.textContent = 'TOSS SOUNDS: ' + (TOSSND.on ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TOSSND.on = !TOSSND.on; try { localStorage.setItem('jax.tosssnd', TOSSND.on ? '1' : '0'); } catch (er) {} lb(); audio();
+    if (TOSSND.on) { sfxToss('throw'); setTimeout(() => sfxToss('catch'), 560); } });
+  perfRow('AUDIO', b); }
 // CARD SOUND (06 sfxCard): the fighter-select name card's retract whirr / latch chunk / extend whirr. Each tap previews the cycle. (jax.cardsnd)
 { const b = document.createElement('button'), lb = () => b.textContent = 'CARD SOUND: ' + (CARDSND.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CARDSND.on = !CARDSND.on; try { localStorage.setItem('jax.cardsnd', CARDSND.on ? '1' : '0'); } catch (er) {} lb(); audio();
