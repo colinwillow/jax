@@ -587,6 +587,66 @@ window.embMount = function (L, opt) { opt = opt || {};
     B.stem.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(60px)' }], { duration: 560, fill: 'forwards', easing: 'ease-in' });
     setTimeout(function () { var f = done; done = null; if (f) f(); setTimeout(function () { state = 'gone'; }, 600); }, 760); };
   EMB.unlock = function (cb) { EMB.press(); setTimeout(function () { EMB.release(cb); }, 320); };
+  /* (1207, his: "the loading screen design hitches and stutters ... is there any way to get that motion fluid while it's loading?") LOADER MODE: LAYERS (default).
+     The emblem's motion was this SVG's JS loop (attribute transforms every frame) on the main thread -- every heavy load step (a GLB parse, texture uploads,
+     shader compiles) froze it. LAYERS: while it LOADS, each moving group is split off into its own small image layer (the group alone, cut to its rest-pose box,
+     drawn by the browser from a copy of this same SVG -- so it always matches the design) and animated with the Web Animations API on TRANSFORM + OPACITY
+     only: the compositor plays those off the main thread, so they keep moving while JS is blocked. Every loop is sampled from the same SPEC curves on the
+     same clock (startTime = T0), so at READY (EMB.lock) the layers vanish and the SVG -- kept in step underneath, hidden -- takes over in the same pose.
+     The progress bar, the frame + the static parts stay in the SVG. Not layered: the perimeter / arm pulses (stroke dash) and the outer ring's breathing.
+     SVG = the old all-JS loop. Perf DEBUG: LOADER MODE (jax.lmode) */
+  var LM = 'LAYERS'; try { LM = localStorage.getItem('jax.lmode') || 'LAYERS'; } catch (e) {} EMB.mode = LM; var LY = null;
+  function lySample(per, n, f) { var K = []; for (var i = 0; i <= n; i++) { var v = f(i / n * per); v.offset = i / n; K.push(v); } return K; }
+  function layersOn() { if (LM !== 'LAYERS' || LY || state !== 'loading' || !S.isConnected || !Element.prototype.animate) return;
+    var sr = S.getBoundingClientRect(); if (sr.width < 20) return; var k = sr.width / 1000, wrap = document.createElement('div'), list = [], hid = [], ser = new XMLSerializer(), urls = [];
+    wrap.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;'; box.appendChild(wrap);
+    var strip = function (g) { var sv = []; [g].concat([].slice.call(g.querySelectorAll('g'))).forEach(function (q) { sv.push([q, q.getAttribute('transform'), q.getAttribute('opacity')]); q.removeAttribute('transform'); q.removeAttribute('opacity'); }); return sv; };
+    var unstrip = function (sv) { sv.forEach(function (r) { if (r[1] != null) r[0].setAttribute('transform', r[1]); if (r[2] != null) r[0].setAttribute('opacity', r[2]); }); };
+    /* one layer: the group alone (rest pose), cut to its box (+ its glow), an <img> over the same spot; `par` = a wrapper to put it in (the tri set) */
+    function layer(g, par) { var sv = strip(g), r = g.getBoundingClientRect(), m = 12, x = (r.left - sr.left) / k - m, y = (r.top - sr.top) / k - m, w = r.width / k + 2 * m, h = r.height / k + 2 * m;
+      g.setAttribute('data-ly', '1'); var c = S.cloneNode(true); g.removeAttribute('data-ly'); unstrip(sv); var tgt = c.querySelector('[data-ly]'); tgt.removeAttribute('data-ly');
+      [tgt].concat([].slice.call(tgt.querySelectorAll('g'))).forEach(function (q) { q.removeAttribute('transform'); q.removeAttribute('opacity'); q.style.visibility = ''; });
+      (function prune(n) { [].slice.call(n.children).forEach(function (ch) { if (ch === tgt || ch.tagName.toLowerCase() === 'defs') return; if (ch.contains(tgt)) prune(ch); else ch.remove(); }); })(c);
+      c.setAttribute('viewBox', [x, y, w, h].map(function (v) { return v.toFixed(1); }).join(' ')); c.setAttribute('width', (w * k).toFixed(1)); c.setAttribute('height', (h * k).toFixed(1)); c.removeAttribute('style');
+      var u = URL.createObjectURL(new Blob([ser.serializeToString(c)], { type: 'image/svg+xml' })); urls.push(u);
+      var im = new Image(); im.src = u; im.alt = ''; im.draggable = false; im.style.cssText = 'position:absolute;display:block;will-change:transform,opacity;left:' + (x / 10) + '%;top:' + (y / 7) + '%;width:' + (w / 10) + '%;height:' + (h / 7) + '%;';
+      (par || wrap).appendChild(im); g.style.visibility = 'hidden'; hid.push(g); return { im: im, x: x, y: y, w: w, h: h, org: function (ox, oy) { im.style.transformOrigin = ((ox - x) / w * 100).toFixed(2) + '% ' + ((oy - y) / h * 100).toFixed(2) + '%'; } }; }
+    var go = function (elm, K, per, off) { var a = elm.animate(K, { duration: per * 1000, iterations: Infinity, easing: 'linear' }); try { a.startTime = T0 + (off || 0) * 1000; } catch (e) {} list.push(a); };
+    var rot = function (deg) { return { transform: 'rotate(' + deg.toFixed(2) + 'deg)' }; };
+    try {
+      /* the rings */ var L0 = layer(G.ringO); L0.org(CX, CY); go(L0.im, [rot(0), rot(360)], SPEC.ringO.per);
+      var L3 = layer(G.ring3); L3.org(CX, CY); go(L3.im, [rot(0), rot(360)], SPEC.ring3.per);
+      var L1 = layer(G.ring1), n1 = Math.round(360 / SPEC.ring1.ang); L1.org(CX, CY); go(L1.im, lySample(SPEC.ring1.step * n1, n1 * 24, function (t) { var st = t / SPEC.ring1.step; return rot(-(Math.floor(st) + oB(cl((st % 1) / .45))) * SPEC.ring1.ang); }), SPEC.ring1.step * n1);
+      var L2 = layer(G.ring2); L2.org(CX, CY); go(L2.im, lySample(SPEC.ring2.per, 32, function (t) { return { transform: 'scale(' + (SPEC.ring2.lo + (SPEC.ring2.hi - SPEC.ring2.lo) * ioS(.5 + .5 * Math.sin(t / SPEC.ring2.per * 6.2832))).toFixed(4) + ')' }; }), SPEC.ring2.per);
+      /* the triangles: the SET turns about the centre (a wrapper), each one slides out along its own line */
+      var TW2 = document.createElement('div'); TW2.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform;transform-origin:' + (CX / 10) + '% ' + (CY / 7) + '%;'; wrap.appendChild(TW2);
+      var triF = function (t) { var tp = (t % SPEC.tri.per) / SPEC.tri.per, d = 0, sp = 0; if (tp < .25) d = ioC(tp / .25); else if (tp < .7) { d = 1; sp = ioQ((tp - .25) / .45) * 360; } else if (tp < .95) d = 1 - ioC((tp - .7) / .25); return [d * SPEC.tri.out, sp]; };
+      go(TW2, lySample(SPEC.tri.per, 64, function (t) { return rot(triF(t)[1]); }), SPEC.tri.per);
+      G.tri.forEach(function (T) { var Lt = layer(T.g, TW2); go(Lt.im, lySample(SPEC.tri.per, 64, function (t) { var d = triF(t)[0]; return { transform: 'translate(' + (T.ux * d * k).toFixed(2) + 'px,' + (T.uy * d * k).toFixed(2) + 'px)' }; }), SPEC.tri.per); });
+      /* the crosshair ticks push out in turn */
+      G.ticks.forEach(function (T, i) { var Lt = layer(T.g); go(Lt.im, lySample(SPEC.cross.per, 32, function (t) { var ph = ((t / SPEC.cross.per) - i * .25) % 1; ph = ph < 0 ? ph + 1 : ph; var q = Math.sin(Math.PI * cl(ph * 2)) * SPEC.cross.push; return { transform: 'translate(' + (T.ux * q * k).toFixed(2) + 'px,' + (T.uy * q * k).toFixed(2) + 'px)' }; }), SPEC.cross.per); });
+      /* the dot's double heartbeat */
+      var LD = layer(G.dot); LD.org(CX, CY); go(LD.im, lySample(SPEC.dot.per, 48, function (t) { var hb = (t % SPEC.dot.per) / SPEC.dot.per, b = hb < .12 ? Math.sin(hb / .12 * Math.PI) * .28 : hb > .2 && hb < .3 ? Math.sin((hb - .2) / .1 * Math.PI) * .14 : 0; return { transform: 'scale(' + (1 + b).toFixed(4) + ')' }; }), SPEC.dot.per);
+      /* the arms: chevrons march, the diamond turns (4 beats = a full turn), the tip nudges */
+      G.arm.forEach(function (A) {
+        A.chev.forEach(function (C, i) { var Lc = layer(C.g); go(Lc.im, lySample(SPEC.arm.per, 36, function (t) { var ap = (t % SPEC.arm.per) / SPEC.arm.per, q = cl((ap - .18 - i * .12) / .2); return { transform: 'translateX(' + (A.s * Math.sin(Math.PI * q) * 10 * k).toFixed(2) + 'px)' }; }), SPEC.arm.per); });
+        var Ld = layer(A.dia), dx = CX + A.s * 355; Ld.org(dx, 175); go(Ld.im, lySample(SPEC.arm.per * 4, 96, function (t) { var ap = (t % SPEC.arm.per) / SPEC.arm.per, dq = cl((ap - .55) / .22); return rot((Math.floor(t / SPEC.arm.per) + oB(dq)) * 90 * A.s); }), SPEC.arm.per * 4);
+        var Lp = layer(A.tip); go(Lp.im, lySample(SPEC.arm.per, 36, function (t) { var ap = (t % SPEC.arm.per) / SPEC.arm.per; return { transform: 'translateX(' + (A.s * Math.sin(Math.PI * cl((ap - .78) / .16)) * 6 * k).toFixed(2) + 'px)' }; }), SPEC.arm.per); });
+      /* the ornament under the bar breathes; the LOADING word glows */
+      var ob = function (t) { return .5 - .5 * Math.cos(t / 2.6 * 6.2832); };
+      var Lo = layer(B.orn.dia); Lo.org(500, 479 + 60); go(Lo.im, lySample(2.6, 32, function (t) { return { transform: 'scale(' + (1 + .2 * ob(t)).toFixed(4) + ')', opacity: (.75 + .25 * ob(t)).toFixed(3) }; }), 2.6);
+      var Lch = layer(B.orn.chev); go(Lch.im, lySample(2.6, 32, function (t) { return { transform: 'translateY(' + (2.5 * ob(t) * k).toFixed(2) + 'px)' }; }), 2.6);
+      [[B.orn.wl, -4], [B.orn.wr, 4]].forEach(function (q) { var Lw = layer(q[0]); go(Lw.im, lySample(2.6, 32, function (t) { return { transform: 'translateX(' + (q[1] * ob(t) * k).toFixed(2) + 'px)' }; }), 2.6); });
+      var Lw2 = layer(W.load), wp = 6.2832 / 2.2; go(Lw2.im, lySample(wp, 32, function (t) { return { opacity: (.82 + .18 * Math.sin(t * 2.2)).toFixed(3) }; }), wp);
+      /* not layered: the pulses run on stroke dashes (main thread) -- hidden while layered, so they never stutter */
+      [G.pulse].concat(G.arm.map(function (A) { return A.pulse; })).forEach(function (g) { g.style.visibility = 'hidden'; hid.push(g); });
+    } catch (e) { EMB.lyErr = String(e && e.message || e); }
+    LY = { wrap: wrap, list: list, hid: hid, urls: urls, w: sr.width }; EMB.layers = list.length; }
+  function layersOff() { if (!LY) return; var Y = LY; LY = null; Y.list.forEach(function (a) { try { a.cancel(); } catch (e) {} }); Y.hid.forEach(function (g) { g.style.visibility = ''; }); Y.wrap.remove(); setTimeout(function () { Y.urls.forEach(function (u) { URL.revokeObjectURL(u); }); }, 100); }
+  EMB.layersOn = layersOn; EMB.layersOff = layersOff;
+  var lyFit = function () { if (!box.isConnected) { removeEventListener('resize', lyFit); return; } if (LY && Math.abs(S.getBoundingClientRect().width - LY.w) > 2) { layersOff(); layersOn(); } }; addEventListener('resize', lyFit);
+  var lock0 = EMB.lock; EMB.lock = function () { layersOff(); return lock0.apply(this, arguments); };
+  requestAnimationFrame(function () { layersOn(); });
   EMB.loading(); return EMB;
 };
 window.embMount.n = 0;

@@ -634,6 +634,19 @@ function giSweep(root) { root.traverse(o => { if (!o.isMesh || !o.material) retu
 function warmTitle() { const t0 = performance.now(); try { warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); postDraw(renderer, stage, camera); renderer.render(stage, camera); for (const o of culled) o.frustumCulled = true; } catch (e) { console.warn('warm title', e); }
   console.log('[warm title] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms'); }
+// (1207, his: "the loading screen hitches and stutters") the title's warm, ASYNC: every program the title needs compiles through renderer.compileAsync (three
+// polls KHR_parallel_shader_compile, so the link happens off the main thread where the GPU offers it) with a frame yielded between steps; only then the one
+// render that uploads the textures. The old warmTitle was one synchronous render that compiled everything at once (the worst block of the whole boot).
+// Perf DEBUG: TITLE WARM ASYNC / SYNC (jax.twarm)
+const TWARM = window.TWARM = { async: (() => { try { return localStorage.getItem('jax.twarm') !== 'SYNC'; } catch (e) { return true; } })(), ms: 0 };
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
+  const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  ph.push(['compile0', Math.round(performance.now())]); try { if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
+  try { postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm title', e); } for (const o of culled) o.frustumCulled = true; ph.push(['rendered', Math.round(performance.now())]);
+  TWARM.ms = Math.round(performance.now() - t0); console.log('[warm title async] programs', renderer.info.programs.length, TWARM.ms + ' ms'); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE WARM ' + (TWARM.async ? 'ASYNC (compileAsync)' : 'SYNC (old)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TWARM.async = !TWARM.async; try { localStorage.setItem('jax.twarm', TWARM.async ? 'ASYNC' : 'SYNC'); } catch (er) {} l(); }); perfRow('DEBUG', b); }, 0);
 function warmAll() {
   giSweep(scene);
   const t0 = performance.now(), shown = [], tmp = new THREE.Group();
