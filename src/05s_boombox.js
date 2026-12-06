@@ -10,7 +10,7 @@
 // Sandbox ?sb=boombox: a dark stage up in the sky, the kit on a turntable. Perf MISC: BOOMBOX TURNTABLE, BOOMBOX VIEW (TURN / FRONT / FREE), BOOMBOX
 // PIECES (EXPLODE: each piece pushed out along its own offset to show the kit), the sandbox link. Debug: JAX.bbx.
 const BBX = { sb: /[?&]sb=boombox\b/.test(location.search), turn: true, view: 'TURN', explode: 0, built: false, kit: null, err: 0, S: .1,
-  at: new THREE.Vector3(0, 80, 30), spin: 0, live: true, demo: true, U: { uBeat: { value: 0 } }, A: { bass: 0, mid: 0, bands: new Float32Array(16), play: false, src: 'none' } };
+  at: new THREE.Vector3(0, 80, 30), spin: 0, f: 1, fT: 1, fDur: 3.4, cycle: false, cycT: 0, live: true, demo: true, U: { uBeat: { value: 0 } }, A: { bass: 0, mid: 0, bands: new Float32Array(16), play: false, src: 'none' } };
 // ---- shapes
 function bbxCham(w, h, c) { const x = w / 2, y = h / 2, C = (Array.isArray(c) ? c : [c, c, c, c]).map(v => Math.max(0, Math.min(v, x * .95, y * .95))), P = [];
   /* corners: bottom-left, bottom-right, top-right, top-left; 0 = square */
@@ -69,6 +69,24 @@ const BBX_RIG = { root: [null, [0, 0, 0]], pad: ['root', [0, .3, 0]], core: ['pa
   coneL: ['wooferL', [-2.65, 2.85, 1.08]], coneR: ['wooferR', [2.65, 2.85, 1.08]], stwCone: ['sideTw', [-5.05, 1.65, 1.2]] };
 for (let i = 0; i < 16; i++) { BBX_PIECES.push('eq' + i); BBX_RIG['eq' + i] = ['screen', [-.94 + i * .125, 4.55, 1.31]]; }
 BBX_PIECES.push('coneL', 'coneR', 'stwCone');
+/* (build 3: THE FOLD) the CUBE SHELL: five armoured lids hinged on the cube's bottom edges (the top lid on the back lid's top edge). Their rest pose is SHUT
+   (the cube, 36 cm a side); unfolding flips them flat and sinks them under the pad. */
+const BBX_C = 3.6;
+Object.assign(BBX_RIG, { lidF: ['root', [0, 0, BBX_C / 2]], lidB: ['root', [0, 0, -BBX_C / 2]], lidL: ['root', [-BBX_C / 2, 0, 0]], lidR: ['root', [BBX_C / 2, 0, 0]], lidT: ['lidB', [0, BBX_C, -BBX_C / 2]] });
+BBX_PIECES.push('lidF', 'lidB', 'lidL', 'lidR', 'lidT');
+/* THE FOLD TIMELINE, f = 0 (the cube) .. 1 (the boombox). Each piece: [from, to] in f, and its FOLDED pose relative to rest (p: offset in its parent's
+   units, r: euler, s: scale). Between from and to it eases from folded to rest. The order is the unfold: the lids flip open, the pad spreads, the chassis
+   grows up out of it, the woofers slide out, the tweeters + side pods swing out, the screen rises, the deck slides out, the handle rises, the antenna
+   telescopes, the cables uncoil. Folding runs it backwards. */
+const BBX_FOLD = { pad: [.12, .34, { s: [.32, 1, 1.15] }], core: [.18, .42, { s: [.34, .5, .9] }],
+  wooferL: [.3, .52, { p: [2.0, 0, -1.0], s: .3 }], wooferR: [.32, .54, { p: [-2.0, 0, -1.0], s: .3 }],
+  tweeterL: [.44, .6, { r: [-1.57, 0, 0], s: .5 }], tweeterR: [.46, .62, { r: [-1.57, 0, 0], s: .5 }],
+  sideTw: [.4, .56, { p: [1.5, 0, 0], r: [0, 1.6, 0], s: .5 }], sideBlock: [.38, .56, { p: [1.6, -1.5, 0], r: [0, 0, -.8], s: .5 }], podR: [.4, .56, { p: [-1.2, 0, 0], r: [0, -1.5, 0], s: .5 }],
+  screen: [.52, .7, { p: [0, -1.6, -.6], s: .6 }], cassette: [.58, .72, { p: [0, 0, -1.2] }], badge: [.6, .74, { p: [0, 0, -.9] }], faders: [.62, .76, { p: [0, -.6, -.8] }],
+  handle: [.68, .86, { p: [0, -.8, 0], r: [-1.5, 0, 0] }], ant0: [.76, .86, { r: [0, 0, 1.57] }], ant1: [.84, .92, { p: [0, -1.0, 0] }], ant2: [.88, .97, { p: [0, -1.0, 0] }],
+  cableL: [.86, 1, { s: .05 }], cableR: [.86, 1, { s: .05 }], cableF: [.84, 1, { p: [0, 0, -1.4], s: .1 }] };
+/* the lids run the other way: rest = shut; open = flipped flat (over [0, .14]), then sunk + shrunk under the pad (over [.16, .3]) */
+const BBX_LID = { lidF: [1.5708, 0, 0], lidB: [-1.5708, 0, 0], lidL: [0, 0, 1.5708], lidR: [0, 0, -1.5708], lidT: [-1.5708, 0, 0] };
 function bbxKit() { const t0 = performance.now(), wear = bbxWear();
   const L = { body: [], glow: [], glass: [] }, bi = {}; BBX_PIECES.forEach((n, i) => bi[n] = i);
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
@@ -191,6 +209,17 @@ function bbxKit() { const t0 = performance.now(), wear = bbxWear();
   hose('cableL', [[-3.9, 6.0, -.6], [-5.4, 6.4, -.5], [-6.2, 5.2, -.2], [-6.1, 3.6, .2], [-5.9, 2.6, .5], [-5.6, 2.4, .7]], .17, P.pinkD);
   hose('cableR', [[4.2, 4.4, -.6], [5.3, 4.2, -.3], [5.6, 3.0, .1], [5.4, 1.6, .4], [5.0, 1.1, .6]], .16, P.pinkD);
   hose('cableF', [[.2, .55, 1.3], [.5, .3, 2.2], [1.6, .2, 2.6], [3.0, .18, 2.3], [3.6, .18, 1.9]], .15, P.pinkD);
+  // ---------- THE CUBE SHELL (the folded state): five lids, worn pink armour with dark seams, cyan corner lights, a pink edge line, the logo on top
+  { const C = BBX_C, h = C / 2, T = .24;
+    add('lidF', 'body', bbxSlab(C, C, T, [.1, .1, .5, .5], .07), P.pink, 0, h, h - T / 2); add('lidB', 'body', bbxSlab(C, C, T, [.1, .1, .5, .5], .07), P.pinkD, 0, h, -h + T / 2);
+    add('lidL', 'body', bbxSlab(T, C - .02, C - 2 * T, .05, .05), P.pinkL, -h + T / 2, h, 0); add('lidR', 'body', bbxSlab(T, C - .02, C - 2 * T, .05, .05), P.pinkL, h - T / 2, h, 0);
+    add('lidT', 'body', bbxSlab(C - .1, T, C - .1, .3, .07), P.pink, 0, C - T / 2, 0);
+    add('lidF', 'body', bbxSlab(2.2, 2.2, .1, .4, .03), P.plumD, 0, h, h + .02);
+    { const tri = (s, w) => { const sh = new THREE.Shape(); sh.moveTo(-s, s * .6); sh.lineTo(s, s * .6); sh.lineTo(0, -s * .9); sh.closePath(); const ho = new THREE.Path(), t = s - w; ho.moveTo(-t, t * .6 + w * .1); ho.lineTo(0, -t * .9 + w * .2); ho.lineTo(t, t * .6 + w * .1); ho.closePath(); sh.holes.push(ho); return new THREE.ShapeGeometry(sh); };
+      add('lidF', 'glow', tri(.6, .1), P.GH, 0, h + .1, h + .08); add('lidT', 'glow', tri(.7, .1), P.G, 0, C + .01, 0, -Math.PI / 2); }
+    add('lidF', 'glow', bar(2.9, .1), P.G, 0, .35, h + .01); add('lidB', 'glow', bar(2.9, .1), P.G, 0, .35, -h - .01);
+    add('lidL', 'glow', bar(.1, 2.6), P.C, -h - .01, h, 0, 0, Math.PI / 2); add('lidR', 'glow', bar(.1, 2.6), P.C, h + .01, h, 0, 0, Math.PI / 2);
+    for (const [x, z] of [[-1, 1], [1, 1]]) add('lidF', 'glow', bar(.3, .1), P.C, x * 1.3, C - .35, h + .01); }
   // ---------- merge by material, rig it
   const root = new THREE.Group(); root.name = 'boombox'; root.scale.setScalar(BBX.S);
   const bones = {}, list = BBX_PIECES.map(n => { const b = new THREE.Bone(); b.name = 'bbx_' + n; bones[n] = b; return b; });
@@ -212,7 +241,18 @@ function bbxMats(wear) { if (BBX.mats) return BBX.mats;
   const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .6, transparent: false });
   return (BBX.mats = { body, glow, glass }); }
 /* pose: explode k (0..1) pushes each piece out along its kit offset */
-function bbxPose(K, ex = 0) { for (const n of BBX_PIECES) { const b = K.bones[n], r = K.rest[n], o = BBX_RIG[n][2]; b.position.copy(r[0]); b.quaternion.copy(r[1]); if (o && ex) b.position.add(_bbxV.set(o[0], o[1], o[2]).multiplyScalar(ex)); } }
+const _bbxE = new THREE.Euler(), _bbxQ = new THREE.Quaternion(), _bbxS = new THREE.Vector3(), bbxEase = k => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+/* the fold pose: f 0 = the cube .. 1 = the boombox (then the explode offsets on top) */
+function bbxFoldPose(K, f, ex = 0) { const B = K.bones, R = K.rest;
+  for (const n of BBX_PIECES) { const b = B[n], r = R[n]; b.position.copy(r[0]); b.quaternion.copy(r[1]); b.scale.set(1, 1, 1);
+    const F = BBX_FOLD[n]; if (F) { const u = 1 - bbxEase((f - F[0]) / (F[1] - F[0])), o = F[2]; if (u > 0) {
+      if (o.p) b.position.add(_bbxV.set(o.p[0], o.p[1], o.p[2]).multiplyScalar(u)); if (o.r) b.quaternion.multiply(_bbxQ.setFromEuler(_bbxE.set(o.r[0] * u, o.r[1] * u, o.r[2] * u)));
+      if (o.s !== undefined) { const S = Array.isArray(o.s) ? o.s : [o.s, o.s, o.s]; b.scale.set(1 + (S[0] - 1) * u, 1 + (S[1] - 1) * u, 1 + (S[2] - 1) * u); } } }
+    const L = BBX_LID[n]; if (L) { const k1 = bbxEase(f / .14), k2 = bbxEase((f - .16) / .14); b.quaternion.multiply(_bbxQ.setFromEuler(_bbxE.set(L[0] * k1, L[1] * k1, L[2] * k1)));
+      if (n !== 'lidT') { b.position.y -= k2 * .25; b.scale.setScalar(Math.max(.001, 1 - k2)); } }
+    const o = BBX_RIG[n][2]; if (o && ex) b.position.add(_bbxV.set(o[0], o[1], o[2]).multiplyScalar(ex)); } }
+function bbxPose(K, ex = 0) { return bbxFoldPose(K, BBX.f === undefined ? 1 : BBX.f, ex); }
+function bbxPoseOld(K, ex = 0) { for (const n of BBX_PIECES) { const b = K.bones[n], r = K.rest[n], o = BBX_RIG[n][2]; b.position.copy(r[0]); b.quaternion.copy(r[1]); if (o && ex) b.position.add(_bbxV.set(o[0], o[1], o[2]).multiplyScalar(ex)); } }
 const _bbxV = new THREE.Vector3();
 // ---- THE LIVING PARTS (build 2). bbxHear(dt) reads the music: the 10d analyser (MUSS / musAn) while a song plays, else (BBX.demo) a made-up
 // 120 bpm groove so the sandbox is never dead; else silence. bbxLive(kit, dt) then: the woofer + side cones PUMP on the bass (push out along z, a touch
@@ -247,17 +287,48 @@ function bbxSandbox() { if (BBX.built) return; BBX.built = true; const c = BBX.a
 let _bbxT = 0;
 function bbxFrame1() { const now = performance.now(), dt = Math.min(.05, _bbxT ? (now - _bbxT) / 1000 : 0); _bbxT = now; const K = BBX.kit; if (!K) return;
   if (BBX.turn) BBX.spin += dt * .45; K.root.rotation.y = BBX.spin; if (BBX.tt) BBX.tt.rotation.y = BBX.spin;
-  const ex = BBX.explode; if (ex !== BBX._ex) { BBX._ex = ex; bbxPose(K, ex); }
+  if (BBX.cycle) { BBX.cycT += dt; if (BBX.cycT > BBX.fDur + 2.2) { BBX.cycT = 0; BBX.fT = BBX.fT > .5 ? 0 : 1; } }
+  const f0 = BBX.f; if (BBX.f !== BBX.fT) { const st = dt / BBX.fDur; BBX.f = BBX.fT > BBX.f ? Math.min(BBX.fT, BBX.f + st) : Math.max(BBX.fT, BBX.f - st); bbxFoldSfx(f0, BBX.f); }
+  const ex = BBX.explode; if (ex !== BBX._ex || BBX.f !== BBX._f) { BBX._ex = ex; BBX._f = BBX.f; bbxFoldPose(K, BBX.f, ex); }
   try { bbxHear(dt); bbxLive(K, dt); } catch (e) { if (!BBX.err++) console.warn('boombox live', e); } }
 function bbxCam(cam) { const g = BBX.g; if (!g) return; const o = g.position, v = BBX.view;
   if (v === 'FRONT') { cam.position.set(o.x - .05, o.y + .62, o.z + 1.6); cam.lookAt(o.x - .02, o.y + .53, o.z); } else { cam.position.set(o.x + .25, o.y + .95, o.z + 1.65); cam.lookAt(o.x - .03, o.y + .5, o.z); } }
-function boomboxTick(dt) { if (!BBX.sb) return; try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
+// ---- THE FOLD SOUNDS (synthesized, no files): as f crosses a piece's window start a SERVO whirr (a filtered saw sweeping up on unfold, down on fold),
+// at its end a CLUNK (a low thump + a short filtered click); the lids' latch is a sharper click. Max one of each per 90 ms.
+const BBXS = { on: true, vol: .5, t: { s: 0, c: 0 } };
+function bbxTone(kind, k = 1, up = true) { if (!BBXS.on || typeof AC === 'undefined' || !AC || typeof OUT !== 'function') return; const now = AC.currentTime; if (now - BBXS.t[kind[0]] < .09) return; BBXS.t[kind[0]] = now;
+  try { const g = AC.createGain(), V = BBXS.vol * k; g.connect(OUT());
+    if (kind === 'servo') { const o = AC.createOscillator(), bp = AC.createBiquadFilter(); o.type = 'sawtooth'; bp.type = 'bandpass'; bp.Q.value = 6; const f0 = up ? 180 : 420, f1 = up ? 460 : 170;
+      o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + .26); bp.frequency.setValueAtTime(f0 * 3, now); bp.frequency.exponentialRampToValueAtTime(f1 * 3, now + .26);
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(V * .16, now + .03); g.gain.linearRampToValueAtTime(0, now + .3); o.connect(bp); bp.connect(g); o.start(now); o.stop(now + .32); }
+    else { const o = AC.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(kind === 'latch' ? 240 : 120, now); o.frequency.exponentialRampToValueAtTime(45, now + .12);
+      g.gain.setValueAtTime(V * (kind === 'latch' ? .35 : .6), now); g.gain.exponentialRampToValueAtTime(.001, now + .16); o.connect(g); o.start(now); o.stop(now + .18);
+      const n = AC.createBufferSource(), L = AC.sampleRate * .05 | 0, b = AC.createBuffer(1, L, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3);
+      const hp = AC.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = kind === 'latch' ? 3200 : 1600; hp.Q.value = 1.2; const g2 = AC.createGain(); g2.gain.value = V * .5; n.buffer = b; n.connect(hp); hp.connect(g2); g2.connect(OUT()); n.start(now); } } catch (e) {} }
+function bbxFoldSfx(a, b) { const up = b > a, lo = Math.min(a, b), hi = Math.max(a, b), hit = x => x > lo && x <= hi;
+  if (hit(.005) || hit(.14)) bbxTone(up ? 'clunk' : 'latch', .8, up);
+  for (const n in BBX_FOLD) { const F = BBX_FOLD[n]; if (hit(up ? F[0] : F[1])) bbxTone('servo', .7, up); if (hit(up ? F[1] : F[0])) bbxTone('clunk', n === 'pad' || n === 'core' ? 1 : .55, up); } }
+// the sandbox's fold bar: FOLD / UNFOLD buttons + a scrub slider (dragging it sets f directly)
+function bbxFoldUI() { if (BBX.ui || !document.body) return; const el = document.createElement('div'); el.id = 'bbxfold'; BBX.ui = el;
+  el.innerHTML = '<button data-k="0">FOLD</button><input type="range" min="0" max="1000" value="1000"><button data-k="1">UNFOLD</button><button data-k="c">CYCLE</button>';
+  const st = document.createElement('style'); st.textContent = '#bbxfold { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); transform: translateX(-50%); z-index: 30; display: flex; gap: 8px; align-items: center; background: rgba(20,8,20,.72); border: 1px solid #ff2fc4; border-radius: 10px; padding: 6px 10px; }'
+    + '#bbxfold button { font: 800 11px system-ui, sans-serif; color: #fff; background: #3a1834; border: 1px solid #ff2fc4; border-radius: 6px; padding: 6px 9px; } #bbxfold input { width: min(46vw, 260px); accent-color: #ff2fc4; } body.selecting #bbxfold { display: none; }';
+  document.head.appendChild(st); document.body.appendChild(el); const r = el.querySelector('input');
+  for (const b of el.querySelectorAll('button')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.k; if (k === 'c') { BBX.cycle = !BBX.cycle; b.style.background = BBX.cycle ? '#ff2fc4' : ''; } else { BBX.cycle = false; BBX.fT = +k; } });
+  for (const ev of ['pointerdown', 'pointermove', 'touchstart', 'touchmove']) r.addEventListener(ev, e => e.stopPropagation());
+  r.addEventListener('input', () => { BBX.cycle = false; const v = r.value / 1000; bbxFoldSfx(BBX.f, v); BBX.f = BBX.fT = v; });
+  setInterval(() => { if (document.activeElement !== r) r.value = Math.round(BBX.f * 1000); }, 100); }
+function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) return; try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
   sw('BOOMBOX TURNTABLE', () => BBX.turn ? 'ON' : 'OFF', () => { BBX.turn = !BBX.turn; });
   sw('BOOMBOX VIEW', () => BBX.view, () => { const V = ['TURN', 'FRONT', 'FREE']; BBX.view = V[(V.indexOf(BBX.view) + 1) % V.length]; if (BBX.view === 'FRONT') { BBX.turn = false; BBX.spin = 0; } });
   sw('BOOMBOX LIVE', () => BBX.live ? 'ON' : 'OFF', () => { BBX.live = !BBX.live; });
   sw('BOOMBOX DEMO BEAT', () => BBX.demo ? 'ON' : 'OFF', () => { BBX.demo = !BBX.demo; });
+  sw('BOOMBOX FOLD', () => BBX.fT > .5 ? 'OPEN' : 'CUBE', () => { BBX.cycle = false; BBX.fT = BBX.fT > .5 ? 0 : 1; });
+  sw('BOOMBOX FOLD CYCLE', () => BBX.cycle ? 'ON' : 'OFF', () => { BBX.cycle = !BBX.cycle; });
+  sw('BOOMBOX FOLD SOUND', () => BBXS.on ? 'ON' : 'OFF', () => { BBXS.on = !BBXS.on; });
+  sw('BOOMBOX FOLD TIME', () => BBX.fDur.toFixed(1) + ' s', () => { const T = [2.2, 3.4, 5, 8]; BBX.fDur = T[(T.indexOf(BBX.fDur) + 1) % T.length]; });
   sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
   const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
-  if (window.JAX) window.JAX.bbx = { BBX, bbxKit, bbxPose }; }, 0);
+  if (window.JAX) window.JAX.bbx = { BBX, BBXS, bbxKit, bbxPose, bbxFoldPose }; }, 0);

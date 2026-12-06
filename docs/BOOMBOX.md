@@ -7,7 +7,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 ## Build order
 1. **The model as a modular kit** (build 1167, done).
 2. **Living parts** (build 1168, done).
-3. **The fold.** A cube / puck state, the animated unfold and fold back with mechanical sounds, a scrub slider in the sandbox.
+3. **The fold** (build 1172, done).
 4. **In game.** Throw the pad, it unfolds, pick a track, fold it up, pick the cube back up. Multiplayer enable / disable in perf.
 
 ## The kit (build 1)
@@ -35,3 +35,30 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The cassette reels turn while it plays.
   - Every glow line pulses on the beat. That's one `uBeat` uniform, so it costs no extra draws.
 - **Perf MISC.** BOOMBOX LIVE (off = a frozen EQ shape) and BOOMBOX DEMO BEAT.
+
+## The fold (build 3)
+- **The cube.** Folded, it is a 36 cm armoured cube.
+  - Five lids are bones `lidF/B/L/R` plus `lidT`, which is hinged on the back lid. Their rest pose is shut.
+  - The front has a dark plate with the triangle logo, the top carries the logo too, and there are cyan corner lights and pink edge lines.
+- **`BBX.f`.** It runs from 0 (the cube) to 1 (the boombox). `bbxFoldPose(kit, f, explode)` poses every bone from `BBX_FOLD`. Each piece has a `[from, to]` window and a folded pose (offset / euler / scale) that it eases out of.
+- **The unfold order:**
+  1. The lids flip flat, then sink under the pad.
+  2. The pad spreads.
+  3. The chassis grows up.
+  4. The woofers slide out.
+  5. The side pods and tweeters swing up.
+  6. The screen rises.
+  7. The deck, badge and faders slide out.
+  8. The handle rises.
+  9. The antenna swings up and telescopes.
+  10. The cables uncoil.
+
+  Folding plays it backwards. `BBX.fT` is the target, and `BBX.fDur` is the full run in seconds.
+- **The sounds.** They are synthesized with no files.
+  - A servo whirr plays as each piece starts moving (it sweeps up on unfold, down on fold).
+  - A clunk plays as each piece lands.
+  - A latch click plays as the lids shut.
+- **The sandbox bar.** It shows FOLD, a scrub slider and UNFOLD, plus CYCLE (fold / unfold on a loop).
+- **Perf MISC.** BOOMBOX FOLD (OPEN / CUBE), BOOMBOX FOLD CYCLE, BOOMBOX FOLD SOUND, BOOMBOX FOLD TIME.
+- **Cost.** About 8.2k tris with the lids, still 3 draws.
+- **Frames.** `node tools/bbxshot.mjs work/shots TURN:a.png:0 TURN:b.png:0.5` (the third field is f).
