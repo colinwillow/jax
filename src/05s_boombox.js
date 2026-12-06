@@ -378,7 +378,76 @@ function bbgInit() { BBG.inited = true; addEventListener('keydown', e => { if (e
     b.classList.toggle('on', BBG.st !== 'off'); if (!A) { b.style.top = ''; b.style.left = ''; return; } const r = A.getBoundingClientRect();
     /* portrait: above the anchor; landscape (the power-up grid sits above it there): beside it */
     if (innerWidth > innerHeight) { b.style.left = Math.round(r.right + 10) + 'px'; b.style.top = Math.round(r.top + (r.height - 40) / 2) + 'px'; } else { b.style.left = Math.round(r.left + (r.width - 48) / 2) + 'px'; b.style.top = Math.round(Math.max(8, r.top - 50)) + 'px'; } b.style.bottom = 'auto'; }, 400); }
-function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
+// ================================================================ THE VEHICLE CUBE (Colin, Dec 6: "a kill-streak: earn points, when your power charges a button
+// LIGHTS UP; tap it = you're holding a VEHICLE CUBE; THROW it and it UNFOLDS into the vehicle -- the bike or the jet, whichever your LOADOUT picked")
+// * CHARGE: VOLTS she picks up (LOOT.volts) fill it, VCB.need volts = full. The button (docked by the MUSIC one, the same glass family) shows the charge as a
+//   ring; full = it lights (pink / cyan, a breathing border -- no CSS filter). Y on a keyboard.
+// * TAP = the cube in her hand (it rides her hand bone). TAP again = THROW (the boombox arc, ~3.5 m out). It LANDS (clunk, a cyan ring line runs out on the
+//   ground), the five lids flip open (servo + clunks), and the VEHICLE grows up out of it with a turn; the lids sink away. Then it's a normal vehicle: get on.
+// * BIKE = the 05m city bike (the one live bike is moved to the cube and shown). JET = jetSpawn(pos, yaw) when the jet lane exposes it (until then: the bike).
+// * WORLD VEHICLES (default OFF): the parked bikes are hidden (the live one parked out of reach) until a cube brings it; ON = as before.
+// Perf MISC: VEHICLE CUBE, VEHICLE LOADOUT, VEHICLE CHARGE FULL (debug), VEHICLE CHARGE NEED, WORLD VEHICLES. JAX.bbx.VCB.
+const VCB = { on: (() => { try { return localStorage.getItem('jax.vcb') !== '0'; } catch (e) { return true; } })(), world: (() => { try { return localStorage.getItem('jax.worldveh') === '1'; } catch (e) { return false; } })(),
+  pick: (() => { try { return localStorage.getItem('jax.vcbpick') || 'BIKE'; } catch (e) { return 'BIKE'; } })(), need: 20, charge: 0, v0: null, st: 'idle', t: 0, g: null, lids: [], ring: null,
+  a: new THREE.Vector3(), b: new THREE.Vector3(), yaw: 0, btn: null, hid: false, decoys: null, spawned: false, veh: null, C: .42 };
+function vcbSave() { try { localStorage.setItem('jax.vcb', VCB.on ? '1' : '0'); localStorage.setItem('jax.worldveh', VCB.world ? '1' : '0'); localStorage.setItem('jax.vcbpick', VCB.pick); } catch (e) {} }
+/* the cube: five lids on hinges (the boombox shell's pattern), dark gunmetal + cyan seams + the triangle; one group, ~12 draws only while it's out */
+function vcbBuild() { if (VCB.g) return VCB.g; const g = new THREE.Group(), C = VCB.C, h = C / 2, T = .035, U = 1 / BBX.S;
+  const body = new THREE.MeshStandardMaterial({ color: 0x2c2733, roughness: .5, metalness: .55, map: bbxWear() }), glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x36eeff).multiplyScalar(1.8), toneMapped: false, side: THREE.DoubleSide });
+  const pink = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2fc4).multiplyScalar(1.8), toneMapped: false, side: THREE.DoubleSide });
+  const lid = (hx, hy, hz, w, hh, d, cx, cy, cz, rot) => { const pv = new THREE.Group(); pv.position.set(hx, hy, hz); const m = new THREE.Mesh(bbxSlab(w * U, hh * U, d * U, .3, .05).scale(BBX.S, BBX.S, BBX.S), body); m.position.set(cx - hx, cy - hy, cz - hz); m.castShadow = true; pv.add(m); pv.userData.rot = rot; g.add(pv); VCB.lids.push(pv); return pv; };
+  const F = lid(0, 0, h, C, C, T, 0, h, h - T / 2, [1.5708, 0, 0]), B = lid(0, 0, -h, C, C, T, 0, h, -h + T / 2, [-1.5708, 0, 0]), Lf = lid(-h, 0, 0, T, C - .004, C - 2 * T, -h + T / 2, h, 0, [0, 0, 1.5708]), R = lid(h, 0, 0, T, C - .004, C - 2 * T, h - T / 2, h, 0, [0, 0, -1.5708]);
+  const Tp = new THREE.Group(); Tp.position.set(0, C, -h + 0); const tm = new THREE.Mesh(bbxSlab((C - .01) * U, T * U, (C - .01) * U, .3, .05).scale(BBX.S, BBX.S, BBX.S), body); tm.position.set(0, -T / 2, h); tm.castShadow = true; Tp.add(tm); Tp.userData.rot = [-1.5708, 0, 0]; B.add(Tp); Tp.position.set(0, C, 0); VCB.lids.push(Tp);
+  // seams + the logo: cyan lines round each face, the pink triangle on the front + top
+  const line = (par, w, hh, x, y, z, ry = 0, mat = glow) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), mat); m.position.set(x, y, z); m.rotation.y = ry; par.add(m); };
+  for (const [par, z, ry] of [[F, h + .002 - 0, 0], [B, -h - .002, Math.PI]]) { const o = par.position; line(par, C * .8, .008, 0 - o.x, .05 - o.y, z - o.z, ry); line(par, C * .8, .008, 0 - o.x, C - .05 - o.y, z - o.z, ry); }
+  for (const [par, x, ry] of [[Lf, -h - .002, -Math.PI / 2], [R, h + .002, Math.PI / 2]]) { const o = par.position; line(par, .008, C * .7, x - o.x, h - o.y, 0 - o.z, ry); }
+  { const sh = new THREE.Shape(), s = .09, w = .018; sh.moveTo(-s, s * .6); sh.lineTo(s, s * .6); sh.lineTo(0, -s * .9); sh.closePath(); const ho = new THREE.Path(), t = s - w; ho.moveTo(-t, t * .6 + w * .1); ho.lineTo(0, -t * .9 + w * .2); ho.lineTo(t, t * .6 + w * .1); ho.closePath(); sh.holes.push(ho);
+    const tri = new THREE.Mesh(new THREE.ShapeGeometry(sh), pink); tri.position.set(0, h, .003); F.add(tri); const t2 = tri.clone(); t2.rotation.x = -Math.PI / 2; t2.position.set(0, .002, h); Tp.add(t2); }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.96, 1, 48), glow); ring.rotation.x = -Math.PI / 2; ring.visible = false; VCB.ring = ring;
+  g.visible = false; scene.add(g); scene.add(ring); return (VCB.g = g); }
+function vcbLids(k1, k2) { for (const L of VCB.lids) { const r = L.userData.rot; L.rotation.set(r[0] * k1, r[1] * k1, r[2] * k1); const top = L.parent !== VCB.g; if (!top) { L.scale.setScalar(Math.max(.001, 1 - k2)); L.position.y = -k2 * .05; } } }
+/* the world's parked bikes: hidden (and the live one out of reach) unless WORLD VEHICLES, or once a cube has brought it */
+function vcbWorld() { if (typeof BIKE === 'undefined' || !BIKE.built || !BIKE.root) return; const B = BIKE;
+  if (!VCB.world && !VCB.hid) { VCB.hid = true; VCB.decoys = B.decoys; B.decoys = []; for (const d of VCB.decoys) d.root.visible = false; if (!VCB.spawned && !B.ride) { B.root.visible = false; vcbPark(B); } }
+  else if (VCB.world && VCB.hid) { VCB.hid = false; if (VCB.decoys) { B.decoys = VCB.decoys; for (const d of B.decoys) d.root.visible = true; } B.root.visible = true; if (B.pos.y < -20 || Math.abs(B.pos.x) > 3000) { const P = player; B.pos.set(P.pos.x + Math.sin(P.yaw) * 2.5, P.pos.y, P.pos.z + Math.cos(P.yaw) * 2.5); B.v.set(0, 0, 0); } }
+  if (VCB.hid && !VCB.spawned && !B.ride && B.root.visible) B.root.visible = false;
+  if (VCB.hid && !VCB.spawned && !B.ride && (B.pos.y > -20 || Math.abs(B.pos.x) < 3000)) vcbPark(B); }
+/* out of reach: far off in x / z and under the world, still (its physics keeps ticking; nothing there) */
+function vcbPark(B) { B.pos.set(4000, -60, 4000); B.v.set(0, 0, 0); B.speed = 0; B.vy = 0; B.air = false; }
+function vcbPress() { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && VCB.charge >= 1) { vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
+  else if (VCB.st === 'hold') vcbThrow(); }
+function vcbThrow() { const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
+  try { const gg = groundUnder(x, z, P.pos.y + 1.2); if (gg > P.pos.y - 3) y = gg; } catch (e) {} VCB.b.set(x, y, z); VCB.yaw = player.yaw; VCB.st = 'fly'; VCB.t = 0; VCB.charge = 0; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
+function vcbVehicle(k, first) { const pos = VCB.b, yaw = VCB.yaw + (1 - k) * Math.PI * 1.5;
+  if (VCB.pick === 'JET' && typeof jetSpawn === 'function') { if (first) { try { VCB.veh = jetSpawn(pos.clone(), VCB.yaw); } catch (e) { VCB.veh = null; console.warn('jetSpawn', e); } } const R = VCB.veh && (VCB.veh.root || VCB.veh.isObject3D && VCB.veh); if (R && R.scale) R.scale.setScalar(Math.max(.05, k)); return; }
+  if (typeof BIKE === 'undefined' || !BIKE.root) return; const B = BIKE; if (first) { VCB.spawned = true; if (B.ride) return; } if (B.ride) return;
+  B.pos.copy(pos); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.vy = 0; B.air = false; B.root.visible = true; B.root.scale.setScalar(Math.max(.05, k)); }
+function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
+  if (typeof LOOT !== 'undefined') { if (VCB.v0 === null || LOOT.volts < VCB.v0) VCB.v0 = LOOT.volts; if (LOOT.volts > VCB.v0) { if (VCB.st === 'idle') VCB.charge = Math.min(1, VCB.charge + (LOOT.volts - VCB.v0) / VCB.need); VCB.v0 = LOOT.volts; } }
+  if (VCB.btn) { const show = VCB.on && !BBX.sb, b = VCB.btn; b.style.display = show ? '' : 'none'; b.style.setProperty('--c', Math.round(VCB.charge * 100) + '%'); b.classList.toggle('ready', VCB.charge >= 1 && VCB.st === 'idle'); b.classList.toggle('hold', VCB.st === 'hold');
+    const lb = VCB.st === 'hold' ? 'THROW' : (VCB.pick === 'JET' && typeof jetSpawn === 'function' ? 'JET' : 'BIKE'); if (b.dataset.l !== lb) { b.dataset.l = lb; b.querySelector('small').textContent = lb; } }
+  if (VCB.st === 'idle' || !VCB.g) return; const g = VCB.g; VCB.t += dt;
+  if (typeof selecting !== 'undefined' && selecting) { VCB.st = 'idle'; g.visible = false; VCB.ring.visible = false; return; }
+  if (VCB.st === 'hold') { bbgHand(g.position); g.position.y -= VCB.C / 2; g.rotation.set(0, P.yaw + Math.sin(VCB.t * 2) * .2, 0); }
+  else if (VCB.st === 'fly') { const k = Math.min(1, VCB.t / .6); g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * 1.1; g.rotation.set(k * 6.283, VCB.yaw + (1 - k) * 3, 0);
+    if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); VCB.st = 'open'; VCB.t = 0; VCB.vehK = -1; bbxTone('clunk', 1); VCB.ring.visible = true; try { if (typeof shake !== 'undefined') shake = Math.max(shake, .12); } catch (e) {} } }
+  else if (VCB.st === 'open') { const t = VCB.t, E = bbxEase, k1 = E(t / .45), kv = E((t - .4) / .9), k2 = E((t - 1.25) / .4); g.position.y = VCB.b.y + Math.abs(Math.sin(t * 16)) * .05 * Math.max(0, 1 - t * 4);
+    const r = VCB.ring; r.position.set(VCB.b.x, VCB.b.y + .02, VCB.b.z); const rk = Math.min(1, t / .7); r.scale.setScalar(.2 + rk * 2.6); r.material.opacity = 1; r.visible = rk < 1;
+    if (t > .02 && !VCB.s1) { VCB.s1 = 1; bbxTone('servo', .9, true); } if (t > .45 && !VCB.s2) { VCB.s2 = 1; bbxTone('clunk', .7); bbxTone('servo', .9, true); }
+    vcbLids(k1, k2); if (kv > 0) { vcbVehicle(kv, VCB.vehK < 0); VCB.vehK = kv; }
+    if (t > 1.7) { vcbVehicle(1, false); if (typeof BIKE !== 'undefined' && BIKE.root) BIKE.root.scale.setScalar(1); g.visible = false; VCB.st = 'idle'; VCB.s1 = VCB.s2 = 0; bbxTone('clunk', 1); } } }
+function vcbInit() { VCB.inited = true; addEventListener('keydown', e => { if (e.code === 'KeyY' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) vcbPress(); });
+  const b = document.createElement('button'); b.id = 'vcbbtn'; b.innerHTML = '<span>▣</span><small>BIKE</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vcbPress(); }); document.body.appendChild(b); VCB.btn = b;
+  const st = document.createElement('style'); st.textContent = '#vcbbtn { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 104px); z-index: 6; width: 48px; height: 40px; border-radius: 20px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;'
+    + ' color: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.22); touch-action: none; opacity: var(--hudop, .85); --c: 0%;'
+    + ' background: linear-gradient(0deg, rgba(54,238,255,.30) var(--c), rgba(10,14,10,.22) var(--c)); }'
+    + ' #vcbbtn span { font: 700 15px/1 system-ui, sans-serif; } #vcbbtn small { font: 800 7px/1 system-ui, sans-serif; letter-spacing: .12em; }'
+    + ' #vcbbtn.ready { color: #fff; border-color: #36eeff; background: rgba(255,47,196,.32); animation: vcbBreath 1.1s ease-in-out infinite; } #vcbbtn.hold { color: #fff; border-color: #ff2fc4; background: rgba(255,47,196,.5); }'
+    + ' @keyframes vcbBreath { 0%,100% { border-color: #36eeff; background-color: rgba(255,47,196,.22); } 50% { border-color: #ff8ae2; background-color: rgba(255,47,196,.5); } }'
+    + ' body.selecting #vcbbtn, body.film #vcbbtn { display: none !important; }'; document.head.appendChild(st);
+  setInterval(() => { const m = document.getElementById('bbxbtn'); if (!m) return; const r = m.getBoundingClientRect(); if (!r.width) return; if (innerWidth > innerHeight) { b.style.left = Math.round(r.right + 8) + 'px'; b.style.top = Math.round(r.top) + 'px'; } else { b.style.left = Math.round(r.left) + 'px'; b.style.top = Math.round(Math.max(8, r.top - 48)) + 'px'; } b.style.bottom = 'auto'; }, 400); }
+function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } try { vcbTick(dt); } catch (e) { if (!VCB.err) { VCB.err = 1; console.warn('vehicle cube', e); } } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
   sw('BOOMBOX TURNTABLE', () => BBX.turn ? 'ON' : 'OFF', () => { BBX.turn = !BBX.turn; });
@@ -387,10 +456,15 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('BOOMBOX DEMO BEAT', () => BBX.demo ? 'ON' : 'OFF', () => { BBX.demo = !BBX.demo; });
   sw('BOOMBOX IN GAME', () => BBG.on ? 'ON' : 'OFF', () => { BBG.on = !BBG.on; bbgSave(); if (!BBG.on && BBG.st !== 'off') bbgFold(); });
   sw('BOOMBOX MULTIPLAYER', () => BBG.mp ? 'ON' : 'OFF', () => { BBG.mp = !BBG.mp; bbgSave(); });
+  sw('VEHICLE CUBE', () => VCB.on ? 'ON' : 'OFF', () => { VCB.on = !VCB.on; vcbSave(); });
+  sw('VEHICLE LOADOUT', () => VCB.pick + (VCB.pick === 'JET' && typeof jetSpawn !== 'function' ? ' (jet not wired yet: bike)' : ''), () => { VCB.pick = VCB.pick === 'BIKE' ? 'JET' : 'BIKE'; vcbSave(); });
+  sw('VEHICLE CHARGE FULL', () => Math.round(VCB.charge * 100) + '%', () => { VCB.charge = 1; });
+  sw('VEHICLE CHARGE NEED', () => VCB.need + ' volts', () => { const N = [10, 20, 40, 80]; VCB.need = N[(N.indexOf(VCB.need) + 1) % N.length]; });
+  sw('WORLD VEHICLES', () => VCB.world ? 'ON (parked bikes)' : 'OFF (vehicles come from the cube)', () => { VCB.world = !VCB.world; vcbSave(); });
   sw('BOOMBOX FOLD', () => BBX.fT > .5 ? 'OPEN' : 'CUBE', () => { BBX.cycle = false; BBX.fT = BBX.fT > .5 ? 0 : 1; });
   sw('BOOMBOX FOLD CYCLE', () => BBX.cycle ? 'ON' : 'OFF', () => { BBX.cycle = !BBX.cycle; });
   sw('BOOMBOX FOLD SOUND', () => BBXS.on ? 'ON' : 'OFF', () => { BBXS.on = !BBXS.on; });
   sw('BOOMBOX FOLD TIME', () => BBX.fDur.toFixed(1) + ' s', () => { const T = [2.2, 3.4, 5, 8]; BBX.fDur = T[(T.indexOf(BBX.fDur) + 1) % T.length]; });
   sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
   const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
-  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, bbxKit, bbxPose, bbxFoldPose }; }, 0);
+  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, VCB, vcbPress, bbxKit, bbxPose, bbxFoldPose }; }, 0);

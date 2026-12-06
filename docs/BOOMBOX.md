@@ -81,3 +81,15 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - A throw animation on the hero (it reuses `sfxThrow`).
   - The safety bubble (MUSIC_STATION.md section 2).
 - **State.** `JAX.bbx.BBG` (st: off / fly / land / unfold / open / fold / ret).
+
+## The VEHICLE CUBE (build 1239, Colin's kill-streak idea)
+- **Charge.** VOLTS she picks up (`LOOT.volts`) fill the charge. `VCB.need` volts make it full (20 by default).
+- **The button.** The ▣ button docks by ♫ MUSIC: above it in portrait, beside it in landscape. It fills from the bottom with the charge. When full it lights up (a breathing pink / cyan border, no CSS filter). Key **Y**.
+- **Tap.** The cube appears in her hand, and the button reads THROW.
+- **Tap again.** She throws it about 3.5 m ahead.
+- **The unfold.** It lands with a clunk and a cyan ring line runs out on the ground. The five lids flip open (servo + clunk), the vehicle grows out of the cube with a turn, and the lids sink. Then it's a normal vehicle.
+- **BIKE.** The 05m city bike: the one live bike is moved to the cube and shown.
+- **JET.** `jetSpawn(pos, yaw)` from the jet lane, called once when the vehicle starts to grow. It's scaled up if it returns `{ root }` or an Object3D. Until `jetSpawn` exists, the bike comes out instead.
+- **WORLD VEHICLES** (default OFF). The parked twin bikes are hidden, and the live bike is parked out of reach until a cube brings it. ON restores the old parked bikes.
+- **Perf MISC.** VEHICLE CUBE, VEHICLE LOADOUT (BIKE / JET), VEHICLE CHARGE FULL (debug), VEHICLE CHARGE NEED, WORLD VEHICLES.
+- **State.** `JAX.bbx.VCB` (st: idle / hold / fly / open).
