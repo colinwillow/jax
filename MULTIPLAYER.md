@@ -199,3 +199,13 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
     - **Bots don't pick a freshly spawned hero** for 1.5 s after GO (her, another bot, a protected player).
     - Perf PLAYER & MOVES: SPAWN (POINTS / NEAR ACTION), SPAWN PROTECTION on / off + seconds.
     - Checked headless: after a KO she came back at an outer point (44 m out), turned toward the bot, with 1 s of countdown + 2 s protected.
+14. **BOT SENSES: REAL** (Colin: "the AI just kind of knows where I am"). Before: bots saw all round (360 deg, line of sight only), heard shots at the
+    exact spot, and when roaming they headed for "near her" every 9 s even if they had never seen her. That last part was the "it just knows" feeling.
+    Now:
+    - **SIGHT:** line of sight AND a 130 deg view cone round where it faces (anything within 3.5 m it senses all round). The reaction delay on
+      first spotting is as before.
+    - **HEARING:** a hostile shot within earshot gives an approximate spot (+-4 m).
+    - **BEING SHOT** reveals roughly where the shooter is (+-4 m).
+    - **MEMORY:** the last-known spot fades (its skill's memory). Lost, it goes there and searches, then PATROLS the arena's spawn points.
+    - Team callouts between allied bots (2 s) stay.
+    - Perf ENEMIES: BOT SENSES REAL (default) / OMNISCIENT (old).

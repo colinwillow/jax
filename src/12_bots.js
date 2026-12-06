@@ -210,6 +210,7 @@ function botBlast(p, R, power = 1) { const by = BOT.shooter || BOT.you; for (con
 function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return false; if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
   const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3; B.vel.x += dir.x / l * k; B.vel.z += dir.z / l * k; if (kind !== 'bullet') { B.vel.y = Math.max(B.vel.y, kind === 'blast' ? 7 : 4); B.grounded = false; }
   if (kind !== 'bullet') botOnce(B, 'hitback', .35); B.brain.hurtBy = by; B.brain.hurtAt = BOT.t;
+  if (by && by !== B) { const sp = by === BOT.you ? player.pos : by.pos ? by.pos : (by.net != null && NET.peers[by.net] && NET.peers[by.net].model ? NET.peers[by.net].model.position : null); if (sp) { const mem = B.brain.mem || (B.brain.mem = new Map()); let m = mem.get(by); if (!m) { m = { p: new THREE.Vector3(), t: 0, first: BOT.t }; mem.set(by, m); } if (BOT.t - m.t > .5) { m.p.copy(botJit(sp)); m.t = BOT.t; } } } /* (I) shot: it knows roughly where from */
   if (at) for (let q = 0; q < 4; q++) spark(at.clone(), new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2)), rand(.15, .3), rand(.15, .25), 8 + Math.floor(rand(0, 4)), [1.4, .5, .9], { drag: 3 });
   onHit(B._hfxT || (B._hfxT = { type: 'bot', ref: B }), dmg, dir, kind, at, { mine: by === BOT.you, killed: B.hp <= 0 }); /* HIT FEEDBACK (12b): flash, flinch, stagger; marker + sound + number when it is yours */
   if (B.hp <= 0) botDie(B, by); return true; }
@@ -258,9 +259,19 @@ function botCands(B) { const out = [];
   netBotCands(B, out); /* ONLINE (11_net): the remote humans in a match */
   return out; }
 const _bZero = new THREE.Vector3(), _bEye = new THREE.Vector3(), _bTp = new THREE.Vector3();
+// (I, Colin: "the AI just kind of knows where I am... it should only know where you are if it literally sees you") BOT SENSES: REAL. SIGHT = line of sight AND a
+// view cone (BOTSN.fov deg round where it faces; anything within BOTSN.near m it senses all round), the reaction delay on first spotting as before. HEARING =
+// a hostile shot within earshot gives an APPROXIMATE spot (+- BOTSN.jit m). BEING SHOT reveals roughly where the shooter is (+- BOTSN.jit). MEMORY = the
+// last-known spot, fading (its skill's mem s); lost, it goes there and searches, then PATROLS the arena's spawn points -- never toward where she really is.
+// (Before: 360-degree sight, exact hearing, and when roaming it headed for "near her" every 9 s even if it never saw her.) Perf ENEMIES: BOT SENSES REAL / OMNISCIENT.
+const BOTSN = { real: (() => { try { return localStorage.getItem('jax.botsense') !== 'omni'; } catch (e) { return true; } })(), fov: 130, near: 3.5, jit: 4 };
+function botFacing(B, p, d) { if (!BOTSN.real || d < BOTSN.near) return true; const a = Math.atan2(p.x - B.pos.x, p.z - B.pos.z), f = B.aimK > .5 && B.I ? B.I.camYaw : B.yaw; return Math.abs(wrapA(a - f)) < BOTSN.fov / 114.6; }
+function botJit(p) { return BOTSN.real ? new THREE.Vector3(p.x + rand(-BOTSN.jit, BOTSN.jit), p.y, p.z + rand(-BOTSN.jit, BOTSN.jit)) : p.clone(); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BOT SENSES: ' + (BOTSN.real ? 'REAL (sight cone + hearing + memory)' : 'OMNISCIENT (old)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOTSN.real = !BOTSN.real; lb(); try { localStorage.setItem('jax.botsense', BOTSN.real ? 'real' : 'omni'); } catch (er) {} }); perfRow('ENEMIES', b); }, 0);
 function botSense(B, sk) { const br = B.brain, mem = br.mem || (br.mem = new Map()); _bEye.set(B.pos.x, B.pos.y + BOTX.eye, B.pos.z); let best = null, bs = 1e9;
   for (const c of botCands(B)) { const d = c.p.distanceTo(B.pos); if (d > BOTB.see) continue;
-    const vis = losClear(_bEye.clone(), _bTp.set(c.p.x, c.p.y + c.h, c.p.z));
+    const vis = botFacing(B, c.p, d) && losClear(_bEye.clone(), _bTp.set(c.p.x, c.p.y + c.h, c.p.z)); /* (I) its view cone first */
     let m = mem.get(c.ref); if (vis) { if (!m) { m = { p: new THREE.Vector3(), t: 0, first: BOT.t }; mem.set(c.ref, m); } if (BOT.t - m.t > 1) m.first = BOT.t; m.p.copy(c.p); m.t = BOT.t; }
     if (vis) botIntel(B.team).set(c.ref, { p: c.p.clone(), t: BOT.t });
     else { const tm = botIntel(B.team).get(c.ref); if (tm && BOT.t - tm.t < 2 && (!m || tm.t > m.t)) { if (!m) { m = { p: new THREE.Vector3(), t: 0, first: BOT.t }; mem.set(c.ref, m); } m.p.copy(tm.p); m.t = tm.t; } }
@@ -274,7 +285,7 @@ function botSense(B, sk) { const br = B.brain, mem = br.mem || (br.mem = new Map
   if (best && best.vis && (was !== best.ref || !br.tgtVis)) { br.react = sk.react * rand(.75, 1.35); br.onT = 0; br.ex = rand(-1, 1); br.ey = rand(-1, 1); br.burst = rand(sk.burst[0], sk.burst[1]); br.pauseL = rand(sk.pause[0], sk.pause[1]); }
   br.tgtVis = !!(best && best.vis);
   // what it heard: the newest hostile shot within earshot
-  br.heard = null; for (let i = BOT.noise.length - 1; i >= 0; i--) { const N = BOT.noise[i]; if (BOT.t - N.t > 1.5) break; if (N.by === B || (N.by && !botHostile(B, N.by))) continue; if (N.p.distanceTo(B.pos) < BOTB.ear) { br.heard = N.p; break; } } }
+  br.heard = null; for (let i = BOT.noise.length - 1; i >= 0; i--) { const N = BOT.noise[i]; if (BOT.t - N.t > 1.5) break; if (N.by === B || (N.by && !botHostile(B, N.by))) continue; if (N.p.distanceTo(B.pos) < BOTB.ear) { br.heard = N.jp || (N.jp = botJit(N.p)); break; } } } /* (I) heard: roughly where */
 // ---- the drops it wants (health when hurt, guns + ammo it is short of)
 function botLootGoal(B) { let best = null, bd = BOTB.loot; if (typeof drops === 'undefined') return null;
   for (const D of drops) { if (!D.rest || D.pull) continue; const want = D.type === 'health' ? B.hp < HP.max * .8 : (D.type === 'weapon' || D.type === 'ammo') && D.sub in BOTB.ammo0 ? (B.ammo[D.sub] || 0) < BOTB.ammo0[D.sub] : false;
@@ -356,6 +367,7 @@ function botPlan(B, sk) { const br = B.brain, T = br.tgt, hp = B.hp / HP.max;
   if (br.st === 'roam') { const D = botLootGoal(B); if (D) { br.st = 'loot'; br.goal = D.m.position; }
     else if (BOT.pve && (() => { let g = null, gd = 26; for (const G of golems) if (G.alive && !(G.drop > 0) && G.pos) { const d = G.pos.distanceTo(player.pos); if (d < gd) { gd = d; g = G; } } if (g) { br.goal = g.pos; br.goalT = BOT.t; } return !!g; })()) {} /* CO-OP: after the enemies within ~26 m of her (a leash: it never wanders off) */
     else if (!botHostile(B, BOT.you) && !player.down && (!br.goal || BOT.t - (br.goalT || 0) > 3 || br.goal.distanceTo(player.pos) > 10)) { const a = rand(0, 6.283), r = rand(4, 9); br.goal = new THREE.Vector3(player.pos.x + Math.sin(a) * r, player.pos.y, player.pos.z + Math.cos(a) * r); br.goalT = BOT.t; }
+    else if (BOTSN.real && (!br.goal || BOT.t - (br.goalT || 0) > 9)) { const L = typeof spnPoints === 'function' ? spnPoints() : []; const q = L.length ? L[Math.floor(Math.random() * L.length)] : null; br.goal = q ? new THREE.Vector3(q.x + rand(-4, 4), q.y, q.z + rand(-4, 4)) : new THREE.Vector3(B.pos.x + rand(-15, 15), B.pos.y, B.pos.z + rand(-15, 15)); br.goalT = BOT.t; } /* (I) PATROL the arena (it doesn't know where she is) */
     else if (botHostile(B, BOT.you) && (!br.goal || BOT.t - (br.goalT || 0) > 9)) { /* toward the action: near her (or a random hostile), a little off */ const H = BOT.list.filter(Q => Q !== B && botHostile(B, Q)), c = botHostile(B, BOT.you) && !player.down ? player.pos : H.length ? H[Math.floor(Math.random() * H.length)].pos : player.pos;
       const a = rand(0, 6.283), r = rand(3, 14); br.goal = new THREE.Vector3(c.x + Math.sin(a) * r, c.y, c.z + Math.cos(a) * r); br.goalT = BOT.t; } } }
 // the AIM: a spring with a capped rate onto ITS aim point (target + lead + an error that tightens), the reaction first; then the trigger
