@@ -57,7 +57,7 @@ function hfxNum(ref, at, dmg, killed) { let N = HFX.list.find(n => n.ref === ref
   const v = N.dmg, txt = v >= 10 || Math.abs(v - Math.round(v)) < .05 ? String(Math.round(v)) : v.toFixed(1); N.el.textContent = txt;
   N.el.style.color = killed ? '#ffd34a' : v >= 3 ? '#ffe08a' : '#ffffff'; N.el.style.fontSize = (killed ? 24 : Math.min(22, 14 + v * 1.5)) + 'px'; }
 const _hfxS = { x: 0, y: 0 };
-function hfxTick(dt) { try { pfbTick(dt); } catch (e) { BOT.err = 'pfb ' + e.message; } /* her side (below) */
+function hfxTick(dt) { try { pfbTick(dt); } catch (e) { BOT.err = 'pfb ' + e.message; } /* her side (below) */ try { armTick(); } catch (e) { BOT.err = 'armor ' + e.message; } /* HERO ARMOR (below) */
   if (NET.on) for (const id in NET.peers) { const P = NET.peers[id]; if (P.model && (P.flX || P.flZ)) hfxPupFlinch(P, dt); }
   const M = HFX.mk; if (M.t > 0) { M.t -= dt; const u = Math.max(0, M.t / M.d), s = (M.kill ? 1.45 : 1) * (1 + .35 * u);
     hfxMark.style.opacity = Math.min(1, u * 2.2); hfxMark.style.transform = `translate(${M.x}px,${M.y}px) scale(${s})`;
@@ -134,3 +134,63 @@ function pfbTick(dt) { const P = player, now = performance.now();
   if (row) for (const [k, key, name] of [['marker', 'jax.hitmark', 'HIT MARKER'], ['nums', 'jax.dmgnum', 'DMG NUMBERS']]) { const b = document.createElement('button'); const lbl = () => b.textContent = name + ' ' + (HFX[k] ? 'ON' : 'OFF'); lbl(); row.appendChild(b);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HFX[k] = !HFX[k]; try { localStorage.setItem(key, HFX[k] ? '1' : '0'); } catch (er) {} lbl(); }); } }
 if (window.JAX) Object.assign(window.JAX, { HFX, onHit });
+// ---------------------------------------------------------------- HERO ARMOR (Colin, Dec 6: "hard to tell if you're even hitting them... uneventful, not nearly as fun as
+// blowing up the robots" -> "HERO ARMOR: each hit a loud THUD, armor pieces actually break off and land on the ground, kickback, impact sound + sparks").
+// Every hero body -- hers, every puppet (teammate / opponent), every bot -- wears ARM.n PLATES (chest, back, both shoulders, both thighs, both shins), dark
+// metal, fixed to its bones (placed once from the body's own proportions, then they move with the bones). How many show follows the body's HEALTH:
+// ceil(hp / max * n). Health is already streamed (her pose, the bots' states), so every phone pops the same plates with no new message: a plate that goes
+// BREAKS OFF -- the plate itself tumbles to the ground as a chunk of its own size, with shards, sparks and a heavy metal THUD (louder near you) and a
+// small camera kick. Any health drop without a plate going still thuds + sparks on the body. A respawn (full health) puts them all back. They burst with
+// the body on a death (11 netBodyBurst takes every gear mesh). Hidden on the title. Perf PLAYER & MOVES: HERO ARMOR ON / OFF, ARMOR PLATES (n).
+const ARM = { on: (() => { try { return localStorage.getItem('jax.armor') !== '0'; } catch (e) { return true; } })(), n: 8, mat: null, geo: null };
+try { const v = +localStorage.getItem('jax.armorn'); if (v >= 2 && v <= 8) ARM.n = v; } catch (e) {}
+// the PLATE: a rounded slab with bevelled edges (unit size), gunmetal faces + a thin neon TRIM on its rim (the extrude's side group) -- armour, not a box
+function armMat() { return ARM.mat || (ARM.mat = [new THREE.MeshStandardMaterial({ color: 0x4a5060, metalness: .85, roughness: .32, emissive: 0x0a0610 }), new THREE.MeshStandardMaterial({ color: 0xff4fc8, emissive: 0xff2aa8, emissiveIntensity: .9, metalness: .3, roughness: .4 })]); }
+function armGeo() { if (ARM.geo) return ARM.geo; const r = .22, sh = new THREE.Shape(); sh.moveTo(-.5 + r, -.5); sh.lineTo(.5 - r, -.5); sh.quadraticCurveTo(.5, -.5, .5, -.5 + r); sh.lineTo(.5, .5 - r); sh.quadraticCurveTo(.5, .5, .5 - r, .5); sh.lineTo(-.5 + r, .5); sh.quadraticCurveTo(-.5, .5, -.5, .5 - r); sh.lineTo(-.5, -.5 + r); sh.quadraticCurveTo(-.5, -.5, -.5 + r, -.5);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: .55, bevelEnabled: true, bevelThickness: .22, bevelSize: .1, bevelSegments: 2, curveSegments: 4 }); g.center(); g.computeBoundingBox(); const bb = g.boundingBox; g.scale(1 / (bb.max.x - bb.min.x), 1 / (bb.max.y - bb.min.y), 1 / (bb.max.z - bb.min.z)); return ARM.geo = g; }
+function armBone(root, re) { let b = null; root.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; }
+// build the plates on a body (its current pose -- an idle / run stance is fine)
+function armBuild(root) { if (root.userData.arm) return root.userData.arm; const A = root.userData.arm = { plates: [], ok: false }; root.updateMatrixWorld(true);
+  const B = n => armBone(root, n), hips = B(/Hips$/), sp = B(/Spine2$/), la = B(/LeftArm$/), ra = B(/RightArm$/), lu = B(/LeftUpLeg$/), ru = B(/RightUpLeg$/), ll = B(/LeftLeg$/), rl = B(/RightLeg$/), lf = B(/LeftFoot$/), rf = B(/RightFoot$/);
+  if (!hips || !sp) return A; const W = o => o.getWorldPosition(new THREE.Vector3()), H = W(hips), S = W(sp), T = Math.max(.12, H.distanceTo(S)), q = root.getWorldQuaternion(new THREE.Quaternion());
+  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q).setY(0).normalize(), side = new THREE.Vector3(1, 0, 0).applyQuaternion(q).setY(0).normalize(), up = new THREE.Vector3(0, 1, 0);
+  // THE BODY'S OWN SURFACE: the posed skin's vertices (a sample), so a plate sits ON this hero's chest / back / thigh, whatever its build
+  const V = []; { const _v = new THREE.Vector3(); root.traverse(o => { if (!o.isSkinnedMesh || !o.visible || o.userData.xray || o.userData.shl || !o.geometry.attributes.position) return; const n = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 2500));
+      for (let i = 0; i < n; i += st) { o.getVertexPosition(i, _v); V.push(_v.clone().applyMatrix4(o.matrixWorld)); } }); }
+  const surf = (c, dir, r) => { let best = 0; const _d = new THREE.Vector3(); for (const v of V) { _d.subVectors(v, c); const t = _d.dot(dir); if (t <= 0) continue; const lat = _d.addScaledVector(dir, -t).length(); if (lat < r && t > best) best = t; } return best; };
+  const onSkin = (c, dir, r, d, cap = 1.2) => c.clone().addScaledVector(dir, (V.length ? Math.min(surf(c, dir, r), T * cap) : T * .4) + d * T * .5);     /* the surface + half the plate's thickness */
+  const mk = (bone, at, w, h, d) => { if (!bone) return; const m = new THREE.Mesh(armGeo(), armMat()); m.scale.set(w * T, h * T, d * T); m.position.copy(at); m.quaternion.copy(q); m.castShadow = true; m.userData.armor = 1; m.frustumCulled = false; scene.add(m); m.updateMatrixWorld(true); bone.attach(m); A.plates.push({ m, on: true }); };
+  const back = fwd.clone().negate(), cS = S.clone().addScaledVector(up, -.12 * T);
+  mk(sp, onSkin(cS, fwd, .22 * T, .12), .95, .62, .12);      /* chest */
+  mk(sp, onSkin(cS, back, .22 * T, .12), .9, .66, .12);      /* back */
+  for (const b of [la, ra]) if (b) mk(b, onSkin(W(b), up, .12 * T, .18, .32), .5, .2, .52);     /* shoulders: on top of the joint */
+  for (const [a, b] of [[lu, ll], [ru, rl]]) if (a && b) mk(a, onSkin(W(a).lerp(W(b), .5), fwd, .12 * T, .14), .42, .66, .14);    /* thighs */
+  for (const [a, b] of [[ll, lf], [rl, rf]]) if (a && b) mk(a, onSkin(W(a).lerp(W(b), .45), fwd, .1 * T, .12), .34, .6, .12);     /* shins */
+  const ord = A.plates.map((_, i) => i); for (let i = ord.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; } A.ord = ord; A.ok = A.plates.length > 0; A.T = T; return A; }
+function armStrip(root) { const L = []; root.traverse(o => { if (o.userData && o.userData.armor) L.push(o); }); for (const o of L) o.removeFromParent(); delete root.userData.arm; }     /* a clone of a body carries none of its plates */
+// the plates a body should show for this health: plates go in its own (shuffled) order, come back on a refill
+function armHp(root, hp, max, show) { if (!root) return; const A = ARM.on && show ? armBuild(root) : root.userData.arm; /* built in play, from a play stance (never the title pose) */ if (!A || !A.ok) return; if (A.hp == null) A.hp = hp;
+  const n = Math.min(ARM.n, A.plates.length), keep = ARM.on ? Math.ceil(clamp(hp / Math.max(1, max), 0, 1) * n) : 0;
+  for (let k = 0; k < A.ord.length; k++) { const Pl = A.plates[A.ord[k]], want = k < keep && show;
+    if (Pl.on && !want) { Pl.on = false; Pl.m.visible = false; if (show && hp < A.hp && hp > 0) armBreak(Pl.m, A.T); }
+    else if (!Pl.on && want) { Pl.on = true; Pl.m.visible = true; } }
+  if (show && hp < A.hp && hp > 0) armThud(root, A.T, keep < Math.ceil(clamp(A.hp / Math.max(1, max), 0, 1) * n)); A.hp = hp; }
+const _armP = new THREE.Vector3(), _armS = new THREE.Vector3();
+function armBreak(m, T) { m.getWorldPosition(_armP); m.getWorldScale(_armS); const out = _armP.clone().sub(camera.position).setY(0).normalize().multiplyScalar(-1);     /* off the side facing the shooter's camera, toward... away from it */
+  spawnDebris(_armP.x, _armP.y, _armP.z, -out.x * rand(2, 4) + rand(-1.5, 1.5), rand(3, 6), -out.z * rand(2, 4) + rand(-1.5, 1.5), 0x2c2f3a, Math.max(_armS.x, _armS.y) * .8, rand(2.5, 3.5), 12);     /* THE PLATE ITSELF, tumbling down */
+  for (let q = 0; q < 5; q++) spawnDebris(_armP.x, _armP.y, _armP.z, rand(-3, 3), rand(2, 5), rand(-3, 3), q % 2 ? 0x4a4e5c : 0x1e2028, Math.max(.04, T * rand(.08, .16)), rand(1.4, 2.4), 14);
+  for (let q = 0; q < 14; q++) spark(_armP.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.25, .5), rand(.2, .35), 8 + (q % 4), [2.6, 1.6, .6], { drag: 2.2 }); }
+function armThud(root, T, broke) { root.getWorldPosition(_armP); _armP.y += T * 3; const d = _armP.distanceTo(camera.position), v = clamp(1 - d / 45, .15, 1);
+  for (let q = 0; q < (broke ? 6 : 9); q++) spark(_armP.clone().add(new THREE.Vector3(rand(-.2, .2), rand(-.3, .3), rand(-.2, .2))), new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.2, .4), rand(.15, .3), 8 + (q % 4), [2.4, 1.8, 1], { drag: 2.5 });
+  sfxSet('imp_metal', (broke ? .85 : .6) * v, .55, .7); if (typeof sfxThud === 'function') sfxThud(); if (broke) { sfxSet('slam', .45 * v, .9, 1.05); if (d < 25) shake = Math.max(shake, .06); } }
+// every frame: hers, every puppet's, every bot's
+function armTick() { const show = !selecting;
+  if (model) { armHp(model, player.hp ?? HP.max, HP.max, show && !NET.koHid); }
+  if (NET.on) for (const id in NET.peers) { const P = NET.peers[id]; if (P.model && P.hp != null) armHp(P.model, P.hp, HP.max, P.model.visible); }
+  if (typeof BOT !== 'undefined') for (const B of BOT.list) if (B.m) armHp(B.m, B.hp, HP.max, B.root.visible && !B.down); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'HERO ARMOR: ' + (ARM.on ? 'ON (plates break off as health drops)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARM.on = !ARM.on; lb(); try { localStorage.setItem('jax.armor', ARM.on ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = 2; inp.max = 8; inp.step = 1; inp.value = ARM.n; inp.style.flex = '1'; const l = () => t.textContent = 'ARMOR PLATES ' + ARM.n; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { ARM.n = +inp.value; l(); try { localStorage.setItem('jax.armorn', ARM.n); } catch (er) {} }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
+if (window.JAX) window.JAX.armor = { ARM, dbg: () => { const A = model && model.userData.arm; if (!A) return null; const h = model.getWorldPosition(new THREE.Vector3()); return { T: A.T, p: A.plates.map(p => { const w = p.m.getWorldPosition(new THREE.Vector3()), s = p.m.getWorldScale(new THREE.Vector3()); return [w.x - h.x, w.y - h.y, w.z - h.z, s.x, s.y, s.z, p.m.visible, p.m.parent && p.m.parent.name].map(v => typeof v === 'number' ? +v.toFixed(2) : v); }) }; }, info: () => { const f = r => r && r.userData.arm ? r.userData.arm.plates.filter(p => p.on).length + '/' + r.userData.arm.plates.length : '-'; return { me: f(model), bots: (typeof BOT !== 'undefined' ? BOT.list : []).map(B => f(B.m)) }; } };

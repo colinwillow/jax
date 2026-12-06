@@ -125,6 +125,7 @@ function netPuppet(P) { const rec = RECS[P.c]; if (!rec) { const d = CHARS.find(
   const G = netGear(), held = [];     /* her own gear is lifted off the source while it is cloned (the puppet carries THEIR gear, from the stream) */
   for (const g of G) if (g && g.parent) { let o = g.parent; while (o && o !== rec.scene) o = o.parent; if (o === rec.scene) { const par = g.parent, i = par.children.indexOf(g); par.remove(g); held.push([g, par, i]); } }
   let m; try { m = skClone(rec.scene); } finally { for (let k = held.length - 1; k >= 0; k--) { const [g, par, i] = held[k]; par.children.splice(Math.min(i, par.children.length), 0, g); g.parent = par; } }
+  if (typeof armStrip === 'function') armStrip(m); /* (HERO ARMOR, 12b) her plates are not cloned onto it: it grows its own */
   const lights = []; m.traverse(o => { if (o.isLight) lights.push(o); if (o.isMesh) o.frustumCulled = false; }); for (const l of lights) l.removeFromParent();
   m.visible = true; m.matrixAutoUpdate = true; scene.add(m); P.model = m; P.mc = P.c; P.bones = netBones(m); P.hipI = P.bones.findIndex(b => /Hips$/.test(b.name));
   P.head = P.bones.find(b => /Head$/.test(b.name)) || null; P.spine2 = P.bones.find(b => /Spine2$/.test(b.name)) || null; P.name = P.nm || rec.def.name; P.tagDirty = 1; P.gwDirty = 1; P.shS = null; netShellStrip(m); }

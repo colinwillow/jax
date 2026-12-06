@@ -27,6 +27,7 @@ BOT.you = { you: true, get team() { return BOT.youTeam; } };
 function botClone(rec) { const held = [];
   for (const g of netGear()) if (g && g.parent) { let o = g.parent; while (o && o !== rec.scene) o = o.parent; if (o === rec.scene) { const par = g.parent, i = par.children.indexOf(g); par.remove(g); held.push([g, par, i]); } }
   let m; try { m = skClone(rec.scene); } finally { for (let k = held.length - 1; k >= 0; k--) { const [g, par, i] = held[k]; par.children.splice(Math.min(i, par.children.length), 0, g); g.parent = par; } }
+  if (typeof armStrip === 'function') armStrip(m); /* (HERO ARMOR, 12b) her plates are not cloned onto it: it grows its own */
   const L = []; m.traverse(o => { if (o.isLight || (o.isMesh && o.userData.xray)) L.push(o); else if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } }); for (const l of L) l.removeFromParent(); /* + her X-RAY twins (07 xrayChar): a bot behind a wall stays hidden */
   m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true; return m; }
 // a hero that has the PISTOL PACK (its upper body holds a gun: the CYANIDE models) -- waits up to 15 s of play for one to finish loading, then takes any
@@ -473,5 +474,5 @@ if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, bo
 /* (build 742) the AIM TARGETS (09 aimRegister): hostile bot players are tier 1, like the enemies */
 setTimeout(() => aimRegister(1, 'bots', add => { for (const B of BOT.list) if (!B.down && B.root.visible && botHostile(BOT.you, B)) add(() => new THREE.Vector3(B.pos.x, B.pos.y + .9, B.pos.z), .5, B); }), 0);
 // debug handles (headless checks): the bots, a kill as if she landed it, one put in front of her
-setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
+setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), hurt: (i = 0, d = 2) => { const B = BOT.list[i]; if (B) botHurt(B, d, new THREE.Vector3(0, 0, 1), BOT.you, 'bullet'); return B ? B.hp : null; }, kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
   front: (i = 0, d = 4) => { const B = BOT.list[i], P = player; if (!B) return false; const f = new THREE.Vector3(P.pos.x - camera.position.x, 0, P.pos.z - camera.position.z).normalize(), sx = -f.z * 1.4, sz = f.x * 1.4; B.pos.set(P.pos.x + f.x * d + sx, P.pos.y, P.pos.z + f.z * d + sz); /* ahead of her as the CAMERA sees it, a little to the side */ B.vel.set(0, 0, 0); return true; } }; }, 0);

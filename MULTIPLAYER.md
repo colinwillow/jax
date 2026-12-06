@@ -87,3 +87,11 @@ so I don't know if it can LIST rooms.
    to the part), and on her own phone those meshes hide with the body until the respawn. Before, only the skinned body burst and her guns stayed
    floating where she died, which read as a pickup.
 Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
+3. **HERO ARMOR** (12b, `ARM`): every hero body (hers, every puppet, every bot) wears 8 plates: chest, back, both shoulders, both thighs, both
+   shins. They're bevelled gunmetal slabs with a thin neon trim, fitted to each hero's own SKIN (the posed vertices are sampled and each plate sits on
+   the surface) and fixed to the bones. How many show follows health: ceil(hp / max x 8). Health is already streamed (the pose / the bot states), so
+   every phone pops the same plates with no new message. A plate that goes BREAKS OFF: the plate itself tumbles to the ground as a chunk, with
+   shards, sparks, a heavy metal THUD (louder near you) and a small camera kick. Any health drop thuds and sparks on the body. A respawn puts them
+   back. They burst with the body on a death. The existing hit marker / damage numbers / flinch / victim push still play. Perf PLAYER & MOVES:
+   HERO ARMOR ON / OFF, ARMOR PLATES (2-8). Frames: images/feedback/armor_on.png (her plates from behind), armor_bot_hit.png (a bot at 4 hp,
+   down to 4 / 8 plates, chunks on the ground).
