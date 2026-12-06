@@ -1748,6 +1748,19 @@ function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; A
     else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; }
     if (sc < bs && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } } } finally { if (typeof AIMH !== 'undefined') AIMH.lead = L0; }
   ACF.pk = best; return best; }
+// (his note on 1147: "aiming up and down is too sensitive" in the air) AIR PITCH SENS (AIRP): the pitch moves by the FINGER'S travel (its real screen y:
+// the pad base trails the thumb, so oy + y * PAD_R) x AIRP.sens of the old slope (old: 90 deg per 2 pad radii), from wherever the aim already was (a re-grip
+// inside ATP.keep carries on from the held pitch; a fresh one starts LEVEL): landing the thumb never jumps the pitch. Clamped to level .. straight down (the
+// anchor slides at the clamp, so a reverse answers at once), then eased (AIRP.ease /s) so a jittery thumb never snaps the view. The assist, the one reticle and
+// the auto-aim UP at flyers read ATP.pitch as before. OLD = the absolute map (the top = level, one pad radius below the landing point = straight down).
+// Perf PLAYER & MOVES: AIR PITCH (SENS / OLD), AIR PITCH SENS, AIR PITCH EASE. Remembered: jax.airp.
+const AIRP = { on: 1, sens: .55, ease: 16 };
+try { const o = JSON.parse(localStorage.getItem('jax.airp') || 'null'); if (o) for (const k in AIRP) if (typeof o[k] === 'number') AIRP[k] = o[k]; } catch (e) {}
+const airpSave = () => { try { localStorage.setItem('jax.airp', JSON.stringify(AIRP)); } catch (e) {} };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR PITCH: ' + (AIRP.on ? 'SENS (finger travel, eased)' : 'OLD (absolute)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRP.on = AIRP.on ? 0 : 1; airpSave(); l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('AIR PITCH SENS (x the old slope)', () => AIRP.sens, x => { AIRP.sens = x; airpSave(); }, .05, .2, 1.5, x => x.toFixed(2) + 'x');
+    perfStep('AIR PITCH EASE (/s, 0 = raw)', () => AIRP.ease, x => { AIRP.ease = x; airpSave(); }, 2, 0, 40, x => x.toFixed(0)); } }, 0);
 // read every frame from the input (06 readInput, KORAJIN's stick): returns true while the thumb is the air aim
 function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.on && !P.grounded && isGun() && touch && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
   /* (1086, his on 1080: "I start a shot pressing UP, bring my finger DOWN, and it stops shooting between up and down") it engaged only while the thumb sat past
@@ -1755,6 +1768,14 @@ function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.o
      and holds until the thumb LIFTS (or she lands): firing / aiming never stops, and the pitch is the thumb's VERTICAL position on the pad (its y: the top =
      level, the landing point = -45, one pad radius below it = -90; linear, then the deadzone + the curve) -- the centre is just a point on the way. */
   if (!ok) ATP.latch = false; else if (!ATP.latch && Math.hypot(pads.R.x, pads.R.y) > FIRE.at) ATP.latch = true;
+  const adt = clamp((now - (ATP.tp || now)) / 1000, 0, .1); ATP.tp = now;
+  if (ATP.latch && AIRP.on) { const fy = pads.R.oy + pads.R.y * PAD_R, H = Math.PI / 2;
+    if (!ATP.rel) { ATP.rel = true; ATP.fy0 = fy; ATP.a0 = now - ATP.t < ATP.keep * 1000 && ATP.last != null ? ATP.last : 0; ATP.cur = ATP.a0; }
+    let raw = ATP.a0 - (fy - ATP.fy0) / PAD_R * (Math.PI / 4) * AIRP.sens;
+    if (raw > 0) { raw = 0; ATP.a0 = 0; ATP.fy0 = fy; } else if (raw < -H) { raw = -H; ATP.a0 = -H; ATP.fy0 = fy; }
+    ATP.cur += (raw - ATP.cur) * (AIRP.ease > 0 ? 1 - Math.exp(-AIRP.ease * adt) : 1); ATP.raw = raw; ATP.pitch = ATP.last = ATP.cur; ATP.t = now;
+    if (ATP.pitch < ATP.deep) P.downT = Math.max(P.downT || 0, .12); return true; }
+  ATP.rel = false;
   if (ATP.latch) { let v = clamp((pads.R.y + 1) / 2, 0, 1); v = v <= ATP.dead ? 0 : (v - ATP.dead) / (1 - ATP.dead); v = Math.pow(v, ATP.curve); ATP.pitch = ATP.last = -v * Math.PI / 2; ATP.t = now;
     if (ATP.pitch < ATP.deep) P.downT = Math.max(P.downT || 0, .12); /* steep: her down-shot pose (+ its camera) */ return true; }
   ATP.pitch = !P.grounded && ATP.on && now - ATP.t < ATP.keep * 1000 ? ATP.last : null; return false; }
