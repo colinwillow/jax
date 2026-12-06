@@ -58,7 +58,7 @@ function botSpawn(B) { const S = SLICE.spawn; let best = null, bd = -1; const ow
     let d = 1e9; if (botHostile(B, BOT.you)) d = Math.hypot(player.pos.x - x, player.pos.z - z); for (const Q of BOT.list) if (Q !== B && botHostile(B, Q)) d = Math.min(d, Math.hypot(Q.pos.x - x, Q.pos.z - z));
     if (d > bd) { bd = d; best = [x, y, z]; } }
   if (!best) best = [S[0] + rand(-3, 3), S[1], S[2] + rand(-3, 3)];
-  B.pos.set(best[0], best[1] + .05, best[2]); B.vel.set(0, 0, 0); B.hp = HP.max; B.down = 0; B.grace = BOTX.grace; B.fuel = JET.max; B.jumps = 0; B.once = null; B.tagDirty = 1;
+  B.pos.set(best[0], best[1] + .05, best[2]); B.vel.set(0, 0, 0); B.hp = HP.max; B.down = 0; B.grace = SPP.on && SPN.mode === 'points' ? Math.max(BOTX.grace, SPP.t) : BOTX.grace; B.sprT = BOT.t; { const F = spnFoesBot(B); let f = null, fd = 1e9; for (const q of F) { const d = q.distanceTo(B.pos); if (d < fd) { fd = d; f = q; } } if (f) B.yaw = Math.atan2(f.x - B.pos.x, f.z - B.pos.z); } /* (H) protected for a beat, facing the action */ B.fuel = JET.max; B.jumps = 0; B.once = null; B.tagDirty = 1;
   B.m.rotation.set(0, 0, 0); B.m.position.set(0, 0, 0); B.root.visible = true; B.root.scale.setScalar(1); B.goneFx = 0; B.brain = {}; B.I.camYaw = B.yaw; B.I.aimPitch = 0; B.w = 'pistol'; B.ammo = { rifle: 20, rifle_auto: 80 }; }
 
 // ---- THE CONTROLLER: the input frame -> the body (the player's feel, numbers from 07 / 10)
@@ -251,8 +251,8 @@ BOT.noise = [];
 function botNoise(p, by) { BOT.noise.push({ p: p.clone(), t: BOT.t, by }); if (BOT.noise.length > 24) BOT.noise.shift(); }
 // ---- sensing: who is there, who it can see, who it remembers
 function botCands(B) { const out = [];
-  if (!selecting && !player.down && botHostile(B, BOT.you)) out.push({ ref: BOT.you, p: player.pos, v: player.vel, hp: player.hp ?? HP.max, h: 1.15 });
-  for (const Q of BOT.list) if (Q !== B && !Q.down && Q.root.visible && botHostile(B, Q)) out.push({ ref: Q, p: Q.pos, v: Q.vel, hp: Q.hp, h: 1.15 });
+  if (!selecting && !player.down && botHostile(B, BOT.you) && !(SPP.on && player.sprT != null && clock - player.sprT < SPP.blind + (typeof HURTSND !== 'undefined' ? HURTSND.goAt : 1))) out.push({ ref: BOT.you, p: player.pos, v: player.vel, hp: player.hp ?? HP.max, h: 1.15 }); /* (H) a fresh spawn isn't picked for a beat */
+  for (const Q of BOT.list) if (Q !== B && !Q.down && Q.root.visible && botHostile(B, Q) && !(SPP.on && Q.sprT != null && BOT.t - Q.sprT < SPP.blind)) out.push({ ref: Q, p: Q.pos, v: Q.vel, hp: Q.hp, h: 1.15 });
   if (ENEMY.on && !NET.freeze) { let n = 0; for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; const d = G.pos.distanceTo(B.pos); if (d > (BOT.pve ? BOTB.see : BOTB.golemR)) continue;
     out.push({ ref: G, p: G.pos, v: G.vel || _bZero, hp: G.hp || 3, h: G.cy || (G.h || 1.4) * .55, golem: true }); if (++n >= (BOT.pve ? 6 : 3)) break; } }
   netBotCands(B, out); /* ONLINE (11_net): the remote humans in a match */
@@ -493,7 +493,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
   inp.type = 'range'; inp.min = 1; inp.max = 2; inp.step = .05; inp.value = AIMH.size; inp.style.flex = '1'; const l = () => t.textContent = 'HERO HIT SIZE x' + AIMH.size.toFixed(2); l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
   inp.addEventListener('input', () => { AIMH.size = +inp.value; aimhApply(); l(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
 // debug handles (headless checks): the bots, a kill as if she landed it, one put in front of her
-setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), tank: (i = 0) => { const B = BOT.list[i]; if (B) { B.hp = 1e6; B.grace = 0; } return !!B; }, heroes: () => heroBodies().length, slam: () => { slamImpact(player.pos.clone(), 3); return BOT.list.map(B => B.hp); }, near: (i = 0, d = 1.2) => { const B = BOT.list[i], P = player; if (!B) return false; B.pos.set(P.pos.x + d, P.pos.y, P.pos.z); B.vel.set(0, 0, 0); B.grace = 0; return true; }, hurt: (i = 0, d = 2) => { const B = BOT.list[i]; if (B) botHurt(B, d, new THREE.Vector3(0, 0, 1), BOT.you, 'bullet'); return B ? B.hp : null; }, kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
+setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), tank: (i = 0) => { const B = BOT.list[i]; if (B) { B.hp = 1e6; B.grace = 0; } return !!B; }, koMe: () => { const P = player; P.hp = 0; P.hitN = (P.hitN || 0) + 1; P.hitDmg = 99; P.netHit = 1; P.grace = 0; return true; }, me: () => { const P = player; return { pos: P.pos.toArray().map(v => +v.toFixed(1)), yaw: +P.yaw.toFixed(2), grace: +(P.grace || 0).toFixed(2), spp: P.spp || 0, down: P.down || 0, readyT: +(P.readyT || 0).toFixed(2) }; }, heroes: () => heroBodies().length, slam: () => { slamImpact(player.pos.clone(), 3); return BOT.list.map(B => B.hp); }, near: (i = 0, d = 1.2) => { const B = BOT.list[i], P = player; if (!B) return false; B.pos.set(P.pos.x + d, P.pos.y, P.pos.z); B.vel.set(0, 0, 0); B.grace = 0; return true; }, hurt: (i = 0, d = 2) => { const B = BOT.list[i]; if (B) botHurt(B, d, new THREE.Vector3(0, 0, 1), BOT.you, 'bullet'); return B ? B.hp : null; }, kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
   front: (i = 0, d = 4) => { const B = BOT.list[i], P = player; if (!B) return false; const f = new THREE.Vector3(P.pos.x - camera.position.x, 0, P.pos.z - camera.position.z).normalize(), sx = -f.z * 1.4, sz = f.x * 1.4; B.pos.set(P.pos.x + f.x * d + sx, P.pos.y, P.pos.z + f.z * d + sz); /* ahead of her as the CAMERA sees it, a little to the side */ B.vel.set(0, 0, 0); return true; } }; }, 0);
 
 // ---------------------------------------------------------------- BODY MOVES vs HEROES (Colin, Dec 6: "do the MELEE and the slam and the rising rocket and the slide tackle all hurt
@@ -600,17 +600,23 @@ BANNER.msg['COUNTERED'] = ['', 'COUNTERED'];
 // (SPN.r m out from the start at even angles, each nudged until it is on clear ground: no box in it, the floor under it), and a respawn takes the point
 // FARTHEST from every enemy, with a big penalty for one an enemy can SEE (09 losClear from its eyes). Hers (versus + bot matches) and every bot's.
 // Perf PLAYER & MOVES: SPAWN: SPAWN POINTS (default, real matches) / NEAR ACTION (test: the old ways).
-const SPN = { mode: (() => { try { return localStorage.getItem('jax.spawn') === 'near' ? 'near' : 'points'; } catch (e) { return 'points'; } })(), n: 4, r: 26, pts: null };
+const SPN = { mode: (() => { try { return localStorage.getItem('jax.spawn') === 'near' ? 'near' : 'points'; } catch (e) { return 'points'; } })(), n: 4, r: 26, pts: null, minD: 22 };
+// (H, Colin: "every time I spawn, before I even turn around, I just get shot") 8 points over the whole arena (4 on the diagonals at SPN.r, 4 on the axes at SPN.r2),
+// a point nearer than SPN.minD to any enemy is heavily penalised, as is one an enemy can see; she spawns FACING the nearest enemy (else the arena's middle);
+// SPAWN PROTECTION (SPP): SPP.t s of no damage that starts when READY... GO lets her move (the countdown no longer eats it), broken the moment she fires or
+// swings; a subtle FLICKER on her body (and on her copy on the other phones: `sp` in her pose); and bots don't pick a freshly spawned hero for SPP.blind s.
+SPN.r2 = 44; const SPP = { on: true, t: 2, blind: 1.5 };
+try { const o = JSON.parse(localStorage.getItem('jax.spp') || 'null'); if (o) { if (o.on != null) SPP.on = !!o.on; if (o.t >= 0 && o.t <= 5) SPP.t = +o.t; } } catch (e) {}
 function spnPoints() { if (SPN.pts && SPN.pts.length) return SPN.pts; const S = SLICE.spawn, L = [];
-  for (let k = 0; k < SPN.n; k++) { const a = Math.PI / 4 + k * 2 * Math.PI / SPN.n; let got = null;
-    for (const rr of [SPN.r, SPN.r - 5, SPN.r + 5, SPN.r - 10, SPN.r + 10]) { for (const da of [0, .25, -.25, .5, -.5]) { const x = S[0] + Math.sin(a + da) * rr, z = S[2] + Math.cos(a + da) * rr, y = Math.max(0, groundUnder(x, z, S[1] + 30));
+  for (let k = 0; k < SPN.n * 2; k++) { const outer = k >= SPN.n, a = (outer ? 0 : Math.PI / 4) + (k % SPN.n) * 2 * Math.PI / SPN.n, R0 = outer ? SPN.r2 : SPN.r; let got = null;
+    for (const rr of [R0, R0 - 5, R0 + 5, R0 - 10, R0 + 10]) { for (const da of [0, .25, -.25, .5, -.5]) { const x = S[0] + Math.sin(a + da) * rr, z = S[2] + Math.cos(a + da) * rr, y = Math.max(0, groundUnder(x, z, S[1] + 30));
         overlaps(x - HALF, y + .02, z - HALF, x + HALF, y + HEIGHT, z + HALF, OV); if (OV.length || y > S[1] + 12) continue; got = new THREE.Vector3(x, y + .05, z); break; } if (got) break; }
     if (got) L.push(got); }
   if (L.length) SPN.pts = L; return L; }
 // the best point away from `foes` (an array of positions); null = no points (the caller keeps its old way)
 function spnPick(foes) { if (SPN.mode !== 'points') return null; const L = spnPoints(); if (!L.length) return null; let best = null, bs = -1e9; const eye = new THREE.Vector3(), at = new THREE.Vector3();
   for (const p of L) { let d = 1e9, seen = false; for (const f of foes) { d = Math.min(d, Math.hypot(f.x - p.x, f.z - p.z)); if (!seen && typeof losClear === 'function' && Math.hypot(f.x - p.x, f.z - p.z) < 60) { eye.set(f.x, f.y + 1.5, f.z); at.set(p.x, p.y + 1.4, p.z); try { if (losClear(eye, at)) seen = true; } catch (e) {} } }
-    const s = (foes.length ? d : 0) - (seen ? 25 : 0) + Math.random() * 2; if (s > bs) { bs = s; best = p; } }
+    const s = (foes.length ? d : 0) - (seen ? 40 : 0) - (foes.length && d < SPN.minD ? 30 : 0) + Math.random() * 2; if (s > bs) { bs = s; best = p; } }
   return best ? best.clone() : null; }
 // her foes right now (hostile bots + versus players not on her team); a bot's foes (her if hostile, hostile bots)
 function spnFoesMe() { const F = []; for (const B of BOT.list) if (!B.down && botHostile(BOT.you, B)) F.push(B.pos); if (NET.on && NET.vs) for (const id of netHumanIds()) { const P = NET.peers[id]; if (P.model && !netMate(id)) F.push(P.model.position); } return F; }
@@ -620,3 +626,22 @@ function spnHerSpot() { if (SPN.mode !== 'points') return null; const F = spnFoe
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SPAWN: ' + (SPN.mode === 'points' ? 'SPAWN POINTS (farthest from enemies, out of sight)' : 'NEAR ACTION (test)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPN.mode = SPN.mode === 'points' ? 'near' : 'points'; lb(); try { localStorage.setItem('jax.spawn', SPN.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
   if (window.JAX) window.JAX.spawn = { SPN, points: () => spnPoints().map(p => p.toArray().map(v => +v.toFixed(1))), pickMe: () => { const p = spnHerSpot(); return p && p.toArray().map(v => +v.toFixed(1)); } }; }, 0);
+
+// (H) right after her respawn (04 hpTick): face the action, the protection on
+function sppRespawn() { const P = player; if (!(SPN.mode === 'points' && (spnFoesMe().length || (NET.on && NET.vs)))) return;
+  const F = spnFoesMe(); let f = null, fd = 1e9; for (const q of F) { const d = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (d < fd) { fd = d; f = q; } } const S = SLICE.spawn, tx = f ? f.x : S[0], tz = f ? f.z : S[2];
+  if (Math.hypot(tx - P.pos.x, tz - P.pos.z) > .5) camYaw = P.yaw = Math.atan2(tx - P.pos.x, tz - P.pos.z);
+  if (SPP.on) { P.grace = (typeof HURTSND !== 'undefined' ? HURTSND.goAt : 1) + SPP.t; P.spp = 1; P.sprT = clock; } }
+// every frame: the protection breaks on her first shot / swing (once she can move); the flicker (hers + every puppet's that says `sp`); bots' fresh spawns
+function sppTick() { const P = player;
+  if (P.spp) { if (P.grace <= 0 || P.down) P.spp = 0; else if ((P.readyT || 0) <= 0 && (input.firing || (typeof swinging === 'function' && swinging()) || P.mel)) { P.spp = 0; P.grace = 0; } }
+  const on = Math.floor(performance.now() / 90) % 3 === 0;     /* 1 frame in 3 of a 90 ms beat: a subtle flicker, no glow */
+  const fl = (root, f) => { if (!root) return; root.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray && !o.userData.shl) { if (f) { if (o.userData.sppV === undefined) o.userData.sppV = o.visible; o.visible = !on && o.userData.sppV; } else if (o.userData.sppV !== undefined) { o.visible = o.userData.sppV; delete o.userData.sppV; } } }); };
+  if (model && !NET.koHid) { if (P.spp) { fl(model, true); P.sppWas = 1; } else if (P.sppWas) { fl(model, false); P.sppWas = 0; } }
+  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model) continue; if (Q.spp) { fl(Q.model, true); Q.sppWas = 1; } else if (Q.sppWas) { fl(Q.model, false); Q.sppWas = 0; } }
+  for (const B of BOT.list) { const f = B.grace > 0 && B.root.visible && !B.down; if (f) { fl(B.m, true); B.sppWas = 1; } else if (B.sppWas) { fl(B.m, false); B.sppWas = 0; } } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.spp', JSON.stringify(SPP)); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'SPAWN PROTECTION: ' + (SPP.on ? 'ON (' + SPP.t + ' s after GO, broken by firing)' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPP.on = !SPP.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = 0; inp.max = 5; inp.step = .25; inp.value = SPP.t; inp.style.flex = '1'; const l = () => t.textContent = 'SPAWN PROTECTION ' + SPP.t + ' s'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { SPP.t = +inp.value; l(); lb(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);

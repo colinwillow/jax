@@ -189,3 +189,13 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
 12. **The versus assist x each gun's own factor** (09 `gunAssistK`, from the weapons pass): the bend strength and the in-flight steer scale by it:
     pistol / dual 1, uzi .8, shotgun .7, auto rifle .6, MG .5, sniper .3 from the hip / 0 scoped, rockets / heat-seekers / grenades 0 (no bend at
     all). Bots' shots use their gun's `assistK` too.
+13. **SPAWN FAIRNESS** (Colin: "every time I spawn, before I even turn around, I just get shot"):
+    - **8 points over the whole arena:** 4 on the diagonals at 26 m, 4 on the axes at 44 m. A point nearer than 22 m to an enemy, or one an enemy
+      can see, is heavily penalised.
+    - **She spawns FACING** the nearest enemy (else the arena's middle). A bot spawns facing the action too.
+    - **SPAWN PROTECTION:** 2 s of no damage that start when READY... GO lets her move. Before, the 1 s countdown ate most of the old 2.5 s grace.
+      It breaks the moment she fires or swings. A subtle FLICKER on her body (1 frame in 3), seen on the other phones too (`sp` in her pose).
+      Bots get the same protection on their respawn.
+    - **Bots don't pick a freshly spawned hero** for 1.5 s after GO (her, another bot, a protected player).
+    - Perf PLAYER & MOVES: SPAWN (POINTS / NEAR ACTION), SPAWN PROTECTION on / off + seconds.
+    - Checked headless: after a KO she came back at an outer point (44 m out), turned toward the bot, with 1 s of countdown + 2 s protected.

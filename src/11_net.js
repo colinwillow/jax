@@ -53,7 +53,7 @@ function netMsg(m) {
   if (m.to != null && String(m.to) !== String(NET.myId) && !(String(m.to).startsWith(String(NET.myId) + ':'))) return;     /* `me:b0` = one of MY bots (a hit on it) */
   if (m.type === 'event') { const P = netPeer(m.id); P.lastT = performance.now(); netEvent(P, m); return; }
   if (m.type === 'state') { NET.rxN++; const P = netPeer(m.bid ? m.id + ':' + m.bid : m.id); if (m.cs && !m.bid) P.cs = m.cs; /* (963) their cosmetics (07d) */ if (m.bid) { P.nm = m.nm; P.bot = 1; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } if (m.ko && !P.koSeen && P.model && P.model.visible) { P.koSeen = 1; try { netBodyBurst(P.model, false); } catch (e) {} } if (!m.hid) P.koSeen = 0; P.hid = m.hid ? 1 : 0; if (P.gw !== m.gw) { P.gw = m.gw; P.gwDirty = 1; } if (m.hid) { P.lastT = performance.now(); return; } } P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; P.dn = m.dn ? 1 : 0; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.pw = m.pw || null; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
-    if (!m.bid) { P.cd = m.cd ? 1 : 0; P.rv = m.rv || 0; }     /* (CO-OP step 7) their DOWNED flag + how far their revive is */
+    if (!m.bid) { P.cd = m.cd ? 1 : 0; P.rv = m.rv || 0; P.spp = m.sp ? 1 : 0; }     /* (CO-OP step 7) their DOWNED flag + how far their revive is */
     if (m.hp != null && m.hp !== P.hp) { P.hp = m.hp; P.tagDirty = 1; }
     const raw = atob(m.B), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const q = new Int16Array(u8.buffer), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767;
     if (m.nb && P.bones && P.mc === m.c && P.bones.length !== m.nb) NET.err = 'bones ' + m.nb + '/' + P.bones.length + ' (' + m.c + ')';
@@ -88,7 +88,7 @@ function netSendPose() { if (!model) return;
   for (const k of rockets) { if (R.length >= 12) break; if (!k.nid) k.nid = ++NET.pid || (NET.pid = 1); R.push([k.nid, k.hm ? 'h' : 'r', r4(k.m.position.x), r4(k.m.position.y), r4(k.m.position.z), r4(k.v.x), r4(k.v.y), r4(k.v.z)]); }
   for (const g of grenades) { if (R.length >= 16) break; if (!g.nid) g.nid = ++NET.pid || (NET.pid = 1); R.push([g.nid, 'g', r4(g.m.position.x), r4(g.m.position.y), r4(g.m.position.z), 0, 0, 0]); }
   const P = player, a = TPS.tgt && TPS.on ? TPS.tgt : null, cs = cosNetOut(), csSend = NET.seq % 15 === 0 || cs !== NET.csLast; NET.csLast = cs;
-  netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, nb: B.length, dn: NET.koHid ? 1 : 0, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp, cd: P.cd ? 1 : 0, rv: P.cd ? Math.round((P.rvT || 0) / NETRV.t * 100) : undefined, cs: csSend ? cs : undefined, /* (963) her cosmetics loadout (07d): every 15th state + on a change */
+  netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, nb: B.length, dn: NET.koHid ? 1 : 0, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp, sp: P.spp ? 1 : undefined, cd: P.cd ? 1 : 0, rv: P.cd ? Math.round((P.rvT || 0) / NETRV.t * 100) : undefined, cs: csSend ? cs : undefined, /* (963) her cosmetics loadout (07d): every 15th state + on a change */
     a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], ...netShieldOut(), P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16) });
   NET.kicks.length = 0; }
 // ---- hooks from the game: a shot (09 fireBullet), a blast going off (05 rockets / grenades), a grid kick (03b warpHit / warpBlast)
@@ -518,7 +518,7 @@ function netMatchBotsOff() { if (NET.botSig != null) { NET.botSig = null; botMat
 function netBotHit(m) { if (!netIsHost()) return; const i = +String(m.to).split(':b')[1], B = BOT.list.find(x => x.i === i); if (!B) return;
   const d = m.d || [0, 0]; botHurt(B, m.dmg || 1, new THREE.Vector3(d[0], 0, d[1]), netHumanRec(String(m.id)), m.k || 'bullet', B.pos.clone().setY(B.pos.y + 1)); }
 // bots aim at remote humans too (12 botCands)
-function netBotCands(B, out) { if (!NET.on || !NET.vs) return; for (const id of netHumanIds()) { const P = NET.peers[id], R = netHumanRec(id); if (!P.model || !P.model.visible || !botHostile(B, R)) continue;
+function netBotCands(B, out) { if (!NET.on || !NET.vs) return; for (const id of netHumanIds()) { const P = NET.peers[id], R = netHumanRec(id); if (!P.model || !P.model.visible || P.spp || !botHostile(B, R)) continue; /* (H) not a spawn-protected player */
   out.push({ ref: R, p: P.model.position, v: P.vel || _bZero, hp: P.hp != null ? P.hp : HP.max, h: 1.15 }); } }
 // stream my bots (10 Hz each, the same packet as a player's pose + who / which gun / hidden)
 function netSendBots(now) { if (now - (NET.botT || 0) < 100) return; NET.botT = now;
