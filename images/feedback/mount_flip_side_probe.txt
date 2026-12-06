@@ -1,0 +1,9 @@
+MOUNT FLIP direction check on the real rig (build 1198, RIDE_EASE.back = 0), the flip slowed to 6 s, side camera. Head bone minus hips bone (mixamorig_Head - mixamorig_Hips):
+fwd = along her facing (+ = ahead of her hips), up = world up.
+rx 0.10: fwd +0.07 up +0.46 (standing)
+rx 1.10: fwd +0.41 up +0.21 (head pitched FORWARD)
+rx 2.01: fwd +0.42 up -0.20
+rx 2.83: fwd +0.13 up -0.44 (upside down)
+rx 3.56: fwd -0.19 up -0.42
+rx 4.21: fwd -0.41 up -0.22 (coming round behind) -> a FRONT flip.
+Frames: mount_flip_side_frames.png (she faces the jet; she tips toward it, inverts, comes round).
