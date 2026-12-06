@@ -2141,6 +2141,9 @@ function flourishTick(dt) { const P = player, K = FLOUR.K[FLOUR.kind];
 const SLT = { on: true, v: 14, from: .48, dmg: 2.5, knock: 13, hs: .06, reach: 1.4, max: 140, life: .45, every: .022, n: 18, w: .12, slow: .93, kickEvery: .09,
   tunnel: { w: [-.6, -.3, 0, .3, .6], h: 1.75, from: .3, to: 1.35 }, loss: .0025, lossMax: .35, frontEvery: .07, col: [.25, 2.2, 2.6], col2: [2.4, .45, 1.9] };
 try { if (localStorage.getItem('jax.slidetk') === '0') SLT.on = false; } catch (e) {}
+/* (1030, his: "she slide tackles in the direction of the camera ... she needs to slide tackle in whatever direction she's facing, that's how the melee works")
+   SLT.dirMode: 'face' = no stick held -> her FACING (P.yaw); 'cam' = the old camera forward. A held left stick still steers it either way. Perf: SLIDE DIR. */
+SLT.dirMode = 'face'; try { if (localStorage.getItem('jax.slidedir') === 'cam') SLT.dirMode = 'cam'; } catch (e) {}
 const slideV = () => SLT.on ? SLT.v : SLIDE.v; /* (10) the burst + the slide's own speed */
 { /* THE CRYSTAL: a jagged 5-sided shard, base at y 0, tip at y 1 (a bent, uneven point); colour: hot magenta root -> cyan body -> white tip */
   const g = new THREE.ConeGeometry(.5, 1, 5, 3, false); g.translate(0, .5, 0); const P = g.attributes.position, C = [];
