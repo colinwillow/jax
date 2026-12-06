@@ -37,7 +37,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 // that finds it NOT ok counts a crash -> LOW-MEM mode (512 px textures, DPR 1.25, the title keeps only her) until a clean 2-minute play clears it.
 // Perf LOOK: MEMORY MODE AUTO / LOW / NORMAL (jax.memmode)
 const MEMSAFE = (() => { let mode = 'AUTO', crashes = 0, prev = null; try { mode = localStorage.getItem('jax.memmode') || 'AUTO'; prev = localStorage.getItem('jax.alive'); crashes = +(localStorage.getItem('jax.crashes') || 0);
-    if (prev && prev !== 'ok') { crashes++; localStorage.setItem('jax.crashes', String(crashes)); } localStorage.setItem('jax.alive', 'boot'); } catch (e) {}
+    if (prev && prev !== 'ok') { crashes++; localStorage.setItem('jax.crashes', String(crashes)); try { const L = JSON.parse(localStorage.getItem('jax.crashlog') || '[]'); L.push({ b: localStorage.getItem('jax.lastbuild') || '?', st: prev, t: Date.now() }); localStorage.setItem('jax.crashlog', JSON.stringify(L.slice(-8))); } catch (e) {} } /* (1118) the CRASH LOG: which build, at which stage (boot / start:story / start:online) the page died */ localStorage.setItem('jax.alive', 'boot'); localStorage.setItem('jax.lastbuild', String(typeof BUILD !== 'undefined' ? BUILD : '?')); } catch (e) {}
   const touch = matchMedia('(pointer: coarse)').matches, low = mode === 'LOW' || (mode === 'AUTO' && crashes > 0);
   return { mode, crashes, prev, touch, low, cap: low ? 512 : touch && mode !== 'NORMAL' ? 1024 : 0,
     mark(st) { try { localStorage.setItem('jax.alive', st); } catch (e) {} }, clean() { try { localStorage.setItem('jax.crashes', '0'); } catch (e) {} } }; })();
