@@ -420,6 +420,16 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
 
+**MOUSSA final comparison (Colin is torn between v2_1, v2_5 and v2_6).** v2_1 is SAVED to the account as **"CYANIDE - MOUSSA (designed)"** (`uTcnTM3GK320V16apEGe`), which also makes remixes possible. Each clip reads the same 5 lines from his script (kill / hurt / spawn / taunt / revive): "Focus wins. … Ugh! … I am ready. … Patience wins. … Thank you, brother." They're first in VO AUDITION while MOUSSA is the hero.
+
+| file | voice | measured character |
+|---|---|---|
+| `moussa_final_1` | v2_1, "CYANIDE - MOUSSA (designed)" | deep (~85 Hz), thoughtful, a little breathy, 7.9 s |
+| `moussa_final_1a` | remix of v2_1, "slightly warmer" (generated `NefovNHKHpHXURB0qsyd`, not saved) | same depth (~84 Hz), about the same, a touch more lift |
+| `moussa_final_1b` | remix of v2_1, "slightly deeper and slower" (generated `Ju2CY9MXsrvTOJiUbsnB`, not saved) | the narrowest range (58–99 Hz), the most even and settled |
+| `moussa_final_5` | LaSean, robust stability, speed 0.88, [even, composed] | slow (11.7 s), even; the pitch reading is unreliable (vocal fry on the "Ugh") |
+| `moussa_final_6` | LaSean, creative stability, speed 0.92, [warm, thoughtful] | ~108 Hz, warmer, more varied, 11.4 s |
+
 **MOUSSA casting, round 2 (Colin: the closest was moussa_lasean; he wants LaSean-like variations, plus a fresh design: slightly deep, even-keeled, measured, calm, articulate, composed, a quiet strength; NOT street / slangy / cool-guy).** Each clip reads "Focus wins. … Rest now. … Who is next?". All 6 are first in VO AUDITION while MOUSSA is the hero.
 - **Voice Remix wasn't possible:** ElevenLabs only remixes your OWN custom voices (designed or cloned), not library voices, even when added to the account. LaSean was added for the try and then removed again; the account is unchanged. The LaSean "variations" are the same voice at different eleven_v3 settings + delivery tags.
 
