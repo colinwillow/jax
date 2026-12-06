@@ -604,6 +604,17 @@ function shardGrow(M, cap) { const N = shardMake(M, Math.min(cap, M.instanceMatr
   N.userData.by = M.userData.by; N.userData.box = M.userData.box; N.userData.sk = M.userData.sk; N.boundingSphere = M.boundingSphere;
   for (const c of N.userData.by) if (c) c.m = N;
   N.userData.cs0 = M.userData.cs0; N.castShadow = M.castShadow; scene.remove(M); M.dispose(); scene.add(N); SHARDS.set(N.userData.sk, N); return N; }
+/* SHARD FIT (frame-rate pass, his versus match heating the phone): a shard's box grows as cells land, padded SHARD.fall (27 m) up for the drop-in, and never
+   shrank -- every square's sphere stayed ~30 m tall, so a square barely touching the view (or the fog limit) drew ALL its cells: in a street view only ~1.2k
+   of ~12k drawn cells were on screen and inside the fog. Once a shard has had no new cell for SHFIT.quiet ms (the drop-in / rebuild rain is over: a tall block lands within ~7 s) its box is
+   re-fitted to its own cells (+ a cell); a new cell pads it again until the next fit. Swept once a second. Perf PERFORMANCE: SHARD FIT ON / OFF (jax.shfit). */
+const SHFIT = { on: (() => { try { return localStorage.getItem('jax.shfit') !== '0'; } catch (e) { return true; } })(), quiet: 10000, n: 0 };
+function shardFit(M) { const b = M.userData.box, by = M.userData.by; b.makeEmpty(); for (let i = 0; i < M.count; i++) { const c = by[i]; if (!c) continue; b.expandByPoint(_sv.set(c.i * CELL - CELL, c.j * CELL - CELL, c.k * CELL - CELL)); b.expandByPoint(_sv.set((c.i + 2) * CELL, (c.j + 2) * CELL, (c.k + 2) * CELL)); }
+  if (!b.isEmpty()) b.getBoundingSphere(M.boundingSphere); M.userData.loose = 0; SHFIT.n++; }
+setInterval(() => { if (!SHFIT.on) return; const now = performance.now(); for (const M of SHARDS.values()) if (M.userData.loose && M.count && !(M.userData.face >= 0) && now - (M.userData.fallT || 0) > SHFIT.quiet) shardFit(M); }, 1000);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SHARD FIT: ' + (SHFIT.on ? 'ON (city blocks culled by their real bounds)' : 'OFF (padded bounds)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHFIT.on = !SHFIT.on; lb(); try { localStorage.setItem('jax.shfit', SHFIT.on ? '1' : '0'); } catch (er) {}
+    if (!SHFIT.on) for (const M of SHARDS.values()) { if (M.userData.face >= 0 || !M.count) continue; const bx = M.userData.box; bx.max.y += SHARD.fall; bx.getBoundingSphere(M.boundingSphere); M.userData.loose = 1; } }); perfRow('PERFORMANCE', b); }, 0);
 // ---------------------------------------------------------------- GLOW CRATES (build 86, his four: images/reference/cyber_blocks_4.png)
 // One .5 m cell = one crate, built as GEOMETRY, no texture mapping: a dark metal body, eight chunky corner caps standing proud of it, and
 // the glow as LINES -- thin flat strips 2 mm off the faces (2 tris each) in an unlit HDR material. Four designs from his sheet:
@@ -815,7 +826,7 @@ function showCell(c) {
   if (M.count >= M.instanceMatrix.count && !(M = c.m = shardGrow(M, cap))) { c.m = shardOf(c); return; }
   { const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL, b = M.userData.box; if (!b.containsPoint(_sv.set(x, y, z))) { // the square's bounds: cell + drop-in height
       b.expandByPoint(_sv.set(x - CELL, y - CELL, z - CELL)); b.expandByPoint(_sv.set(x + CELL, y + CELL + (M.userData.face >= 0 ? 0 : SHARD.fall), z + CELL)); b.getBoundingSphere(M.boundingSphere); } }
-  M.visible = true;
+  M.visible = true; M.userData.fallT = performance.now(); M.userData.loose = 1; /* SHARD FIT: padded for the drop-in until the sweep re-fits it */
   const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
   _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
   if (c.fam === 'base') _c.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
