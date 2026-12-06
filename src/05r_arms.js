@@ -17,7 +17,7 @@
 // Perf panel (MISC): ARMS ON/OFF, ARM STRIPS, ARM CABLES, ARM IDLE, ARM SOUND, ARM SPARKS, ARM SHADOWS, ARM DEMO (?sb=armlab: the bench).
 // API: RARM.make(kind, { at, yaw, parent, cableFrom }) -> arm; arm.play(steps); arm.reachNow(p); RARM.tick(dt) (10_update). Debug: window.JAX.arms.
 const RARM = { on: true, strips: true, cables: true, idle: true, sfx: true, sparks: true, shadows: false, list: [], err: 0, t: 0,
-  lab: /[?&]sb=armlab\b/.test(location.search), row: /[?&]row=1\b/.test(location.search), box: /[?&]box=1\b/.test(location.search), KINDS: ['claw', 'grip3', 'hand', 'drill', 'laser', 'ring'] };
+  lab: /[?&]sb=armlab\b/.test(location.search), row: /[?&]row=1\b/.test(location.search), box: /[?&]box=1\b/.test(location.search), irisB: /[?&]iris=1\b/.test(location.search), KINDS: ['claw', 'grip3', 'hand', 'drill', 'laser', 'ring'] };
 try { const o = JSON.parse(localStorage.getItem('jax.arms') || 'null'); if (o) for (const k of ['on', 'strips', 'cables', 'idle', 'sfx', 'sparks', 'shadows']) if (o[k] != null) RARM[k] = !!o[k]; } catch (e) {}
 function armsSave() { try { localStorage.setItem('jax.arms', JSON.stringify({ on: RARM.on, strips: RARM.strips, cables: RARM.cables, idle: RARM.idle, sfx: RARM.sfx, sparks: RARM.sparks, shadows: RARM.shadows })); } catch (e) {} }
 // ---- the palette (his sheet): light worn shells, gunmetal + dark internals, hot pink panels, orange joint rings, pink / cyan light
@@ -258,7 +258,8 @@ function armSparksTick(dt) { if (!ASPK.mesh) return; const L = ASPK.live; let w 
     const r = 3 * f + .4, g = 2.2 * f * f + .15, b = 1.4 * f * f * f; C[o] = r; C[o + 1] = g; C[o + 2] = b; C[o + 3] = r * .3; C[o + 4] = g * .2; C[o + 5] = b * .1; }
   ASPK.mesh.geometry.attributes.position.needsUpdate = true; ASPK.mesh.geometry.attributes.color.needsUpdate = true; }
 // ---- SOUND: one whirr voice for every arm (its level + pitch follow the fastest joints), the weld crackle, the clunk
-const ASND = { w: null, weld: null, wl: 0, fail: 0 };
+const ASND = { w: null, weld: null, wl: 0, fail: 0, hiss: 0 };
+function armHiss(k = 1) { ASND.hiss = Math.max(ASND.hiss, k); }
 function armSndInit() { if (ASND.w || ASND.fail || typeof AC === 'undefined' || !AC || typeof OUT !== 'function') return !!ASND.w;
   try { const o1 = AC.createOscillator(), o2 = AC.createOscillator(), bp = AC.createBiquadFilter(), g = AC.createGain(); o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = 180; o2.frequency.value = 271;
     const g2 = AC.createGain(); g2.gain.value = .3; bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 2.5; g.gain.value = 0; o1.connect(bp); o2.connect(g2); g2.connect(bp); bp.connect(g); g.connect(OUT()); o1.start(); o2.start();
@@ -267,7 +268,7 @@ function armSndInit() { if (ASND.w || ASND.fail || typeof AC === 'undefined' || 
     ASND.w = { o1, o2, bp, g }; ASND.weld = { ng, nb }; } catch (e) { ASND.fail = 1; } return !!ASND.w; }
 function armSndTick(speed, weld, dt) { if (!RARM.sfx || (typeof IMPMUTE !== 'undefined' && IMPMUTE)) { speed = 0; weld = 0; } if (!armSndInit()) return; const now = AC.currentTime, W = ASND.w;
   const k = clamp(speed / 3.5, 0, 1); W.g.gain.setTargetAtTime(.055 * k, now, .04); W.o1.frequency.setTargetAtTime(140 + 260 * k, now, .05); W.o2.frequency.setTargetAtTime(211 + 390 * k, now, .05); W.bp.frequency.setTargetAtTime(700 + 1400 * k, now, .05);
-  ASND.weld.ng.gain.setTargetAtTime(weld ? .05 + .09 * Math.random() * Math.random() : 0, now, .012); ASND.weld.nb.frequency.setTargetAtTime(2600 + 2600 * Math.random(), now, .01); }
+  ASND.hiss = Math.max(0, ASND.hiss - dt * 1.6); ASND.weld.ng.gain.setTargetAtTime(weld ? .05 + .09 * Math.random() * Math.random() : .09 * ASND.hiss * ASND.hiss, now, .012); ASND.weld.nb.frequency.setTargetAtTime(weld ? 2600 + 2600 * Math.random() : 5200, now, .01); }
 function armClunk(k = 1) { if (!RARM.sfx || typeof sfxSet !== 'function') return; try { sfxSet('clang', .16 * k, .42, .55); sfxSet('deb_tok', .3 * k, .6, .7); } catch (e) {} }
 // ---- AN ARM: make + its behaviour
 const _aT = new THREE.Vector3(), _aW = new THREE.Vector3(), _aP = new THREE.Vector3(), _aQ2 = new THREE.Quaternion();
@@ -363,7 +364,8 @@ function armLabBuild() { if (ALAB.built) return; ALAB.built = true; const c = AL
   ALAB.iris = IRIS.make({ at: c.clone().add(ALAB.irisAt).setY(c.y + .02), r: .8, depth: 2.6 });
   const A = RARM.make('claw', { at: new THREE.Vector3(c.x + 1.5, c.y + 5, c.z), yaw: -Math.PI / 2, home: new THREE.Vector3(0, -1.5, -.9) }); ALAB.arms.push(A); }
 function armLabReset() { const P = ALAB.piece; ALAB.g.attach(P); P.position.set(1.15, 1.45 + .13, 1.05); P.rotation.set(0, -.6, 0); }
-function armLabDrops(dt) { const I = ALAB.iris; if (!I) return; ALAB.dropT -= dt; if (ALAB.dropT > 0 || I.st !== 'shut') return; ALAB.dropT = 9;
+function armLabDrops(dt) { const I = ALAB.iris; if (!I) return;
+  if (RARM.irisB) { ALAB.cyc = (ALAB.cyc || 0) + dt; const ph = Math.floor(ALAB.cyc / 2.5) % 4; I.apT = [0, .5, 1, .5][ph]; return; } /* &iris=1: shut / half / open / half, 2.5 s each */ ALAB.dropT -= dt; if (ALAB.dropT > 0 || I.st !== 'shut') return; ALAB.dropT = 9;
   for (const L of ALAB.live.splice(0)) armLabGone(L); const K = ['drum', 'capsule', 'rail', 'drum', 'capsule', 'crate', 'barrel']; I.autoOpen = 1.2; I.drop(K[ALAB.drops++ % K.length], (I2, L) => { if (L) ALAB.live.push(L); }); ALAB.dropT = 9; }
 function armLabGone(L) { try { if (L.g) { scene.remove(L.g); if (typeof PROPS !== 'undefined') { const i = PROPS.findIndex(R => R.g === L.g); if (i >= 0) { const R = PROPS[i]; R.alive = false; PROPS.splice(i, 1); const j = STATIC.indexOf(R.st); if (j >= 0) STATIC.splice(j, 1); } } }
   if (L.x) { const X = L.x; X.root.parent && X.root.parent.remove(X.root); const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.st0) { const j = STATIC.indexOf(X.st0); if (j >= 0) STATIC.splice(j, 1); } }
@@ -394,7 +396,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
 //    piston -> the piston drops away -> the crate lands on the shut blades (clunk) -> the blades close all the way, the light dies -> it's LOOT
 //    (a breakable 05g crate / a 01 red barrel). Floor note: whatever floor the iris sits in needs a hole of radius r + .1 and `depth` m of room under it.
 // Draws: shut = rim + rim light + blades (3); while open + the shaft, the lift, the spill, the crate.
-const IRIS = { n: 9, list: [] };
+const IRIS = { n: 9, list: [], sgn: 1 };
 const _iM = new THREE.Matrix4(), _iQ = new THREE.Quaternion(), _iP = new THREE.Vector3(), _iY = new THREE.Vector3(0, 1, 0), _iS = new THREE.Vector3(1, 1, 1);
 IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n = IRIS.n, root = new THREE.Group(); root.name = 'iris'; if (o.at) root.position.copy(o.at); (o.parent || scene).add(root);
   const W = r * .62; /* the rim's width (it hides the open blades) */
@@ -409,8 +411,10 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
     const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(.002, h - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 1, curveSegments: 48 });
     g.rotateX(-Math.PI / 2); g.translate(0, y0 + bev, 0); return g; };
   PB.push(gd(armXf(new THREE.CylinderGeometry(r, r, .2, 24, 1, true), 0, -.06, 0), RAC.dark)); /* the bore wall */
-  PB.push(gd(sector(r, R1, 0, 6.2832, .035, .06, .006), LBC.dark)); /* the recessed band (over the blade pockets) */
-  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832 + Math.PI / 8; PB.push(gd(armXf(new THREE.BoxGeometry(R1 - r - .02, .012, .02), Math.cos(a) * (r + R1) / 2, .1, -Math.sin(a) * (r + R1) / 2, 0, a), LBC.deep)); }
+  const DR = [gd(sector(r, R1, 0, 6.2832, .035, .06, .006), LBC.dark)]; /* THE DRIVE RING: the recessed band over the blade pockets, it TURNS to drive them */
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832 + Math.PI / 8; DR.push(gd(armXf(new THREE.BoxGeometry(R1 - r - .02, .012, .02), Math.cos(a) * (r + R1) / 2, .1, -Math.sin(a) * (r + R1) / 2, 0, a), LBC.deep));
+    DR.push(gd(armXf(new THREE.CylinderGeometry(.018, .018, .02, 6), Math.cos(a + .2) * (R1 - .04), .1, -Math.sin(a + .2) * (R1 - .04)), LBC.orange)); }
+  const drive = new THREE.Mesh(mergeGeometries(DR.map(g => g.index ? g.toNonIndexed() : g)), ARMMAT); drive.name = 'irisDrive'; root.add(drive);
   PB.push(gd(sector(R1, R2 + .02, 0, 6.2832, .07, .0, .006), LBC.deep)); /* the dark mechanical ring under the blocks */
   for (let k = 0; k < 8; k++) { const tab = k % 2 === 0, ac = k / 8 * 6.2832 + Math.PI / 2, span = tab ? .42 : .62, a0 = ac - span / 2, a1 = ac + span / 2;
     PB.push(gd(sector(R1 + .02, tab ? R3 : R2, a0, a1, tab ? .2 : .15, 0, .014), tab ? LBC.body2 : LBC.body));
@@ -427,9 +431,14 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
   gl.push(armTag(ring, RAC.gPink)); gl[0].setAttribute('aK', new THREE.BufferAttribute(rk, 1));
   for (const [g, c, k] of PG) { const t = armTag(g.index ? g.toNonIndexed() : g, c); t.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(t.attributes.position.count).fill(k), 1)); gl.push(t); }
   const rimGm = armGlowMat(), rimL = new THREE.Mesh(mergeGeometries(gl), rimGm); rimL.name = 'irisRimLight'; root.add(rimL);
-  // the BLADES: one wedge (centre -> rim, a little over 1/n of the turn) in its PIN's frame, n instances
-  const da = 6.2832 / n, sh = new THREE.Shape(), seg = 6, a0 = -da * .5, a1 = da * 1.05; const pin = new THREE.Vector2(Math.cos(a1) * r * 1.04, Math.sin(a1) * r * 1.04);
-  sh.moveTo(-pin.x, -pin.y); for (let k = 0; k <= seg; k++) { const a = a0 + (a1 - a0) * k / seg; sh.lineTo(Math.cos(a) * r * 1.04 - pin.x, Math.sin(a) * r * 1.04 - pin.y); } sh.closePath();
+  // the BLADES (his: the classic sci-fi IRIS HATCH): each a curved SICKLE bounded by two SPIRAL edges (angle grows with radius), a little over 1/n of the
+  // turn + an overlap; shut, their curved edges meet in a tight spiral at the centre. Each pivots on a PIN at its outer trailing corner; open = all swing
+  // in unison out under the band (the drive ring turns with them). Made in its PIN's frame, n instances.
+  const da = 6.2832 / n, sh = new THREE.Shape(), seg = 10, R = r * 1.04, cw = 1.05, ov = da * .45, eA = q => 0 + cw * q, eB = q => da + ov + cw * q;
+  const aP = eB(1) - .06, pin = new THREE.Vector2(Math.cos(aP) * R * .97, Math.sin(aP) * R * .97), P = (rr, a) => [Math.cos(a) * rr - pin.x, Math.sin(a) * rr - pin.y];
+  sh.moveTo(...P(0.001, 0)); for (let k = 1; k <= seg; k++) { const q = k / seg; sh.lineTo(...P(R * q, eA(q))); }
+  for (let k = 1; k <= 6; k++) { const a = eA(1) + (eB(1) - eA(1)) * k / 6; sh.lineTo(...P(R, a)); }
+  for (let k = seg - 1; k >= 1; k--) { const q = k / seg; sh.lineTo(...P(R * q, eB(q))); } sh.closePath();
   const bg = new THREE.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: true, bevelThickness: .006, bevelSize: .006, bevelSegments: 1 }); bg.rotateX(-Math.PI / 2);
   armTag(bg, RAC.shell2); { const p = bg.attributes.position, c = bg.attributes.color; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + pin.x, z = -(p.getZ(i)) + pin.y, rr = Math.hypot(x, z);
       const col = rr > r * .95 ? LBC.deep : (Math.abs(rr - r * .62) < .025 && p.getY(i) > .03 ? LBC.deep : LBC.body); c.setXYZ(i, col.r, col.g, col.b); }
@@ -449,13 +458,13 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
     fragmentShader: 'uniform float uK, uT; uniform vec3 uC, uC2; varying vec2 vU; varying vec3 vN, vV; void main() { float h = vU.y; float f = pow(1. - h, 2.2) * uK; float edge = pow(1. - abs(dot(vN, vV)), 1.5);\n float ripple = .75 + .25 * sin(h * 18. - uT * 6. + vU.x * 12.56);\n gl_FragColor = vec4(mix(uC2, uC, h) * f * (.25 + .75 * edge) * ripple * 1.6, 1.); }' });
   if (!IRIS.spillMat) IRIS.spillMat = spillM;
   const spill = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.15, r * .95, 3.2, 20, 1, true), spillM); spill.position.y = 1.6 + .05; spill.name = 'irisSpill'; spill.renderOrder = 5; root.add(spill);
-  const I = { root, r, W, depth, n, blades, rim, rimL, rimGm, shaft, ribM, lift, spill, spillM, ap: 0, apT: 0, apV: 0, lightK: 0, lightT: 0, liftY: -depth - .1, liftT: -depth - .1, st: 'shut', t: 0, load: null, kind: null, onDone: null, act: 0, pin, a1 };
+  const I = { root, r, W, depth, n, blades, rim, drive, rimL, rimGm, shaft, ribM, lift, spill, spillM, ap: 0, apT: 0, apV: 0, lightK: 0, lightT: 0, liftY: -depth - .1, liftT: -depth - .1, st: 'shut', t: 0, load: null, kind: null, onDone: null, act: 0, pin, a1 };
   I.open = () => { I.apT = 1; I.lightT = 1; }; I.close = () => { I.apT = 0; I.lightT = 0; }; I.drop = (kind = 'crate', done) => irisDrop(I, kind, done);
   irisPose(I); IRIS.list.push(I); return I; };
 /* the aperture ap (0 shut .. 1 open) -> each blade's swing about its pin; ap -> the radius left open ~ r * ap */
-function irisPose(I) { const n = I.n, r = I.r, sw = 2 * Math.asin(clamp(I.ap, 0, 1) * .5) * 1.85;
+function irisPose(I) { const n = I.n, r = I.r, sw = IRIS.sgn * 2 * Math.asin(clamp(I.ap, 0, 1) * .5) * 1.85; if (I.drive) I.drive.rotation.y = IRIS.sgn * I.ap * .55;
   for (let i = 0; i < n; i++) { const a = i / n * 6.2832; _iQ.setFromAxisAngle(_iY, -a); const px = I.pin.x, pz = I.pin.y; const ca = Math.cos(a), sa = Math.sin(a);
-    _iP.set(px * ca - pz * sa, .045 - i * .0009, -(px * sa + pz * ca)); const q2 = new THREE.Quaternion().setFromAxisAngle(_iY, -a - sw); _iM.compose(_iP, q2, _iS); I.blades.setMatrixAt(i, _iM); }
+    _iP.set(px * ca - pz * sa, .012 - i * .0012, -(px * sa + pz * ca)); const q2 = new THREE.Quaternion().setFromAxisAngle(_iY, -a - sw); _iM.compose(_iP, q2, _iS); I.blades.setMatrixAt(i, _iM); }
   I.blades.instanceMatrix.needsUpdate = true; const vis = I.ap > .01 || I.lightK > .01 || I.liftY > -I.depth; I.shaft.visible = I.ribM.visible = I.lift.visible = vis; I.spill.visible = I.lightK > .01; }
 function irisDrop(I, kind, done) { if (I.st !== 'shut' && I.st !== 'idle') return false; I.kind = kind; I.onDone = done || null; I.st = 'warn'; I.t = 0; I.liftY = I.liftT = -I.depth - .1;
   const w = I.root.getWorldPosition(new THREE.Vector3());
@@ -473,7 +482,8 @@ function irisTick(I, dt) { I.t += dt; const S = I.st, lift0 = -I.depth - .1, up 
   if (S === 'sink') { const F = I.fall; if (F) { F.v -= 9.8 * dt; F.y += F.v * dt; const top = .075; if (F.y <= top) { F.y = top; if (F.v < -1) { armClunk(1); try { if (RARM.sfx && typeof sfxThud === 'function') sfxThud(); } catch (e) {} const w = I.root.getWorldPosition(new THREE.Vector3()); armSpark(w.setY(w.y + .1), 10, null, w.y); } F.v = 0; } irisLoadY(I, F.y); }
     if (I.t > .45) { I.apT = 0; I.lightT = 0; } if (I.t > 1.4) { I.st = 'shut'; irisLand(I); } }
   if (S === 'rise' || S === 'hold' || S === 'clamp' || S === 'warn' || S === 'open') irisLoadY(I, Math.max(I.liftY, lift0) );
-  // the servos: aperture + light + lift
+  // the servos: aperture + light + lift (a new aperture goal = a CLUNK as the drive engages + a HISS)
+  if (I.apT !== I.lastApT) { if (I.lastApT != null) { armClunk(.7); armHiss(1); } I.lastApT = I.apT; }
   const w = 9, z = .8; I.apV += (w * w * (I.apT - I.ap) - 2 * z * w * I.apV) * dt; I.ap = clamp(I.ap + I.apV * dt, 0, 1);
   I.lightK += (I.lightT - I.lightK) * (1 - Math.exp(-(I.lightT > I.lightK ? 4 : 2) * dt));
   const ly = I.liftT - I.liftY; I.liftY += clamp(ly, -dt * (S === 'sink' ? 4 : 1.9), dt * 1.9) ; I.lift.position.y = I.liftY;

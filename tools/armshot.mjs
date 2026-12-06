@@ -25,8 +25,10 @@ if (CH) { if (process.env.ARMCAM) await page.evaluate(c => { const J = window.JA
 else await page.evaluate(c => { const J = window.JAX, L = J.arms.ALAB, o = L.at; J.camHook = (cam) => { cam.position.set(o.x + c[0], o.y + c[1], o.z + c[2]); cam.lookAt(o.x + c[3], o.y + c[4], o.z + c[5]); }; }, cam);
 if (process.env.ARMEVAL) await page.evaluate(process.env.ARMEVAL).catch(e => console.log('eval', e.message));
 let t0 = await page.evaluate(() => performance.now());
+let si = 0;
 for (const t of times) {
   await page.waitForFunction(([t0, t]) => performance.now() - t0 >= t * 1000, [t0, t], { timeout: 120000, polling: 50 });
+  if (process.env.ARMEACH) { await page.evaluate(`(${process.env.ARMEACH})(${si})`).catch(e => console.log('each', e.message)); await page.waitForTimeout(+(process.env.ARMEACHWAIT || 1500)); } si++;
   const f = path.join(out, `armlab_${String(t).replace('.', '_')}s.png`); await page.screenshot({ path: f });
   const info = await page.evaluate(() => { const J = window.JAX, R = J.renderer, P = J.PERF || {}, i = R.info.render; return { calls: i.calls, tris: i.triangles, perfCalls: P.calls, perfTris: P.tris }; });
   console.log('t', t, f, JSON.stringify(info));
