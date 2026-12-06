@@ -1,0 +1,6 @@
+JET BOMB DROP (grenade button while riding). Headless: hover 12 m over a robot, press the real #bombbtn (a dispatched pointer event; its own grenade handlers never run).
+before: robot hp 2, landing ring right under the craft          after the press: drops 1, the bomb falling (y 9.9)
+1.6 s later: booms 1, robot hp -1 (dead), her hp 10 (her own bomb never hurts her)
+two presses 0.1 s apart: one bomb (JV.bombCd 0.6 s)
+Fix found on the way: NET.noHurt (used to shield the rider) turns ALL blast damage off; now her damage grace shields her, and the crash blast hurts robots too.
+Frames: jet2_bomb_frames.png. Note: hovering still, the chase cam is behind and above, so the ring under the craft is hidden; moving, the ring sits ahead and shows.
