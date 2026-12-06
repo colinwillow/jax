@@ -5,6 +5,7 @@ const selEl = document.getElementById('select'), selName = document.getElementBy
 let selIdx = 0;
 try { const MOVED = { cyan: 'cyanb', cyber2: 'cyanb', cyber3: 'cyanb', jax: 'cyanb', gillie: 'cyanb' }; /* heroes out of the roster -> THE CYANIDE */ let saved = localStorage.getItem('jax.char'); if (MOVED[saved]) { saved = MOVED[saved]; localStorage.setItem('jax.char', saved); } const i = CHARS.findIndex(c => c.id === saved); if (i >= 0) selIdx = i; } catch (e) {}
 function selShow(i) {
+  setTimeout(() => { try { voLoad(voKey()); } catch (e) {} }, 0); /* (1075) her lines start loading the moment she is shown */
   selIdx = (i + CHARS.length) % CHARS.length; const def = CHARS[selIdx]; setTimeout(heroPreload, 600); /* (860) the neighbours, so browsing stays snappy */
   if (RECS[def.id]) useChar(def.id);
   else { selName.textContent = def.name + '…'; loadChar(def).then(r => { try { heroWarm(r); } catch (e) {} if (CHARS[selIdx] === def) useChar(def.id); }).catch(e => console.warn('hero load failed', def.id, e && e.message)); }
@@ -439,7 +440,7 @@ const MMIC = { play: 'M8 5.5v13l10.5-6.5z', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0
   door: 'M5 21V4h10v17M15 6h4v15M11 12.5h.1', plus: 'M12 5v14M5 12h14', team: 'M8 6.5a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM16.5 7.5a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM2.8 19c.5-3 2.6-4.9 5.2-4.9s4.7 1.9 5.2 4.9M13.6 15c2.6-.6 5.4.7 6.2 4' };
 const MMODES = [['1v1', '1v1', 'one on one'], ['2v2', '2v2', 'teams of two'], ['3v3', '3v3', 'teams of three'], ['ffa4', 'FREE-FOR-ALL', 'four players, all against all', 1]];
 const MMS = {
-  main: { t: 'PLAY', tiles: [{ l: 'PLAY STORY', s: 'the city, the hive, the robots', ic: 'play', wide: 1, hot: 1, f: () => selGo() }, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
+  main: { t: 'PLAY', tiles: [{ l: 'PLAY STORY', s: 'the city, the hive, the robots', ic: 'play', wide: 1, hot: 1, f: () => selConfirm(selGo) } /* (1075) the confirm beat: the robot shot + her line */, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
     { l: 'ROBUGS', s: 'hold the beacon against the waves', ic: 'skull', go: 'robugs' }, { l: 'CHARACTER', s: 'pick your hero', ic: 'user', go: 'char' }, { l: 'OPTIONS', s: 'controls · sound · look', ic: 'gear', f: () => mmOptions() }] },
   online: { t: 'ONLINE', sub: 'QUICK PLAY: an open match, or a new one with bots', tiles: [...MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmQuick(mo) })),
     { l: 'PRIVATE MATCH', s: 'host or join friends', ic: 'lock', go: 'private' }, { l: 'CO-OP', s: 'the city together, 2 - 4', ic: 'team', go: 'coop' }] },
@@ -1192,6 +1193,15 @@ function selVoice() { if (!selecting || !model) return; if (TW.voiced === charId
   try { if (VO.selS) VO.selS.stop(); } catch (e) {} VO.selS = null;
   if (TGA.on && !MSHOT.busy && TGA.st !== 'aim') { const tok = ++TGA.tok; TGA.aimXY = [innerWidth * .5, innerHeight * .04]; TGA.st = 'aim'; setTimeout(() => { if (TGA.tok === tok) try { sfxPistol(); } catch (e) {} }, 260); setTimeout(() => { if (TGA.tok === tok) { TGA.st = 'held'; TGA.aimXY = null; } }, 900); }
   setTimeout(() => { if (!selecting || TW.voiced !== charId) return; VO.lastS = null; let ok = false; try { ok = voicePlay('spawn', .8); } catch (e) {} VO.selS = VO.lastS; (TW.voLog = TW.voLog || []).push([charId, ok, Math.round(performance.now())]); }, 380); }
+// (1075, his on 1061: "NOT when browsing -- only when I CONFIRM the hero"; "after switching through them the lines STOPPED for several heroes"; "I miss them shooting the
+// ROBOT") selConfirm(go): the FINAL advance (PLAY STORY): she turns + shoots the ROBOT (its hit + blow-up), says her line, then the game goes on (~1.2 s; a tap skips).
+// The stall: a line's file decodes on its FIRST use (sndGet returns null that time) and a browsed hero's bank only began loading on a 3 s timer -- so a quick pick
+// was silent and never retried. Now the bank loads as soon as she is shown (selShow) and the confirm line RETRIES every 120 ms (up to 1.5 s) until one plays
+function selLine(tries) { if (typeof CHAT !== 'undefined' && CHAT.mode === 'off') return; try { voLoad(voKey()); } catch (e) {} let ok = false; try { ok = voicePlay('spawn', .85); } catch (e) {} (TW.voLog = TW.voLog || []).push([charId, ok, Math.round(performance.now())]);
+  if (!ok && (tries || 0) < 12) setTimeout(() => selLine((tries || 0) + 1), 120); }
+function selConfirm(go) { if (!selecting || TW.confirming) { if (!TW.confirming) go(); return; } TW.confirming = true; let done = false; const fin = () => { if (done) return; done = true; TW.confirming = false; removeEventListener('pointerdown', skip, true); go(); }, skip = () => setTimeout(fin, 0);
+  const bot = TGA.on && !TGA.dead && TBOT.root && TBOT.ok && TQ.pose !== 'AIM' && !tartActive(); if (bot) { MSHOT.busy = false; robotShot(() => {}); } setTimeout(() => selLine(0), bot ? 380 : 60);
+  setTimeout(() => addEventListener('pointerdown', skip, true), 150); setTimeout(fin, bot ? 1250 : 900); }
 function tswFieldTick(dt) { if (!selecting) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); const form = TSW.mode === 'fin'; if (form && model !== TSW.rec.scene) { tswEnd(); return; }
   TSW.t += dt; const F = TSW.F, t = TSW.t, n = TSW.nLive, y0 = TSW.y0, y1 = TSW.y1, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, base = selRoot.getWorldPosition(_tgcX); TSW.B.value.copy(base);
   const lin = clamp((t - F.b0) / (F.b1 - F.b0), 0, 1), slowMid = .5 - Math.sin(Math.asin(1 - 2 * lin) / 3); /* (932) an inverse smoothstep blended with linear: the field LINGERS in the half-built, noisy middle (his YES frames) */
@@ -1206,7 +1216,7 @@ function tswFieldTick(dt) { if (!selecting) { tswEnd(); return; } dt = Math.min(
     P[i4] = tg[i3] + (ox * cs - oz * sn) * k; P[i4 + 1] = tg[i3 + 1] + oy * k + (form ? 0 : Math.sin(u * 3 + i) * .01); P[i4 + 2] = tg[i3 + 2] + (ox * sn + oz * cs) * k;
     P[i4 + 3] = TSW.sz[i] * Math.min(1, u / .18) * (1 - sm(.7, 1, u)); C[i3] = TSW.c[i3]; C[i3 + 1] = TSW.c[i3 + 1]; C[i3 + 2] = TSW.c[i3 + 2]; A[i] = TSW.ph[i] + now * 2.2 * (i & 1 ? 1 : -1); }
   for (const a of [TSW.P, TSW.C, TSW.A]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
-  if (form) { if (!TSW.swept && t >= F.s0) { TSW.swept = true; tswSnd('sweep'); selVoice(); } if (!TSW.chimed && t >= F.s1 - .06) { TSW.chimed = true; tswSnd('chime'); } if (t >= F.end) { tswEnd(); return; } }
+  if (form) { if (!TSW.swept && t >= F.s0) { TSW.swept = true; tswSnd('sweep'); } if (!TSW.chimed && t >= F.s1 - .06) { TSW.chimed = true; tswSnd('chime'); } if (t >= F.end) { tswEnd(); return; } }
   else if (t >= F.outEnd) { tswEnd(); return; } }
 // (945, his: "a big metal BANG in there I don't like ... satisfying dopamine game sounds, not casino: clinks, clicks, ticks, metal locking into place, things
 // being cocked") THE TACTILE KIT, synthesised (nothing to load): every sound is a few tiny layers -- a band-passed noise TRANSIENT (the click), a short
@@ -1821,7 +1831,6 @@ function titleRender(dt) {
       for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
   try { twTick(dt); } catch (e) { if (!TW.err) { TW.err = 1; console.warn('title wheel', e); } } /* (880) the hero wheel */
   try { rmenuTick(dt); } catch (e) { if (!RING.err) { RING.err = 1; console.warn('ring menu', e); } } /* (989) the RING menu */
-  try { if (model && model.visible && !TW.hidden && TW.st === 'idle' && TSW.mode === 'off' && TW.voiced !== charId) selVoice(); } catch (e) {} /* (1060) a pick with no build effect still gets its line */
   try { tswTick(dt); } catch (e) { if (!TSW.err) { TSW.err = 1; console.warn('title swarm', e); } tswEnd(); } /* (917) the swarm */
   try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
