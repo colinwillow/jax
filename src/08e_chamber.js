@@ -11,7 +11,7 @@
 const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
-  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, printer: 'HIDE' };
+  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, printer: 'HIDE' };
 if (CHB.sb) CHB.on = true;
 // the public face for the other lanes (the arms / iris worker): CHAMBER.anchors (built with the set; see chbBuild), CHAMBER.onBuild(cb) runs cb(anchors) each
 // time the set is (re)built (the title rebuilds it after a game), CHAMBER.deck(show) hides / shows the deck disc (the iris replaces it), CHAMBER.cable(A, B, opts)
@@ -154,7 +154,9 @@ function chbTileUV(geo, tile, a = 0, b = geo.attributes.uv.count, rot = false) {
 // the per-vertex extras every hard-surface geometry carries: aGlow (emissive tint), aPulse (0 = steady, else a phase), aSway + aPh (cables)
 function chbAttr(geo, glow = [1, 1, 1], pulse = 0, sway = null, ph = 0) { const n = geo.attributes.position.count, G = new Float32Array(n * 3), P = new Float32Array(n).fill(pulse), W = new Float32Array(n), H = new Float32Array(n).fill(ph);
   for (let i = 0; i < n; i++) { G[i * 3] = glow[0]; G[i * 3 + 1] = glow[1]; G[i * 3 + 2] = glow[2]; if (sway) W[i] = sway(i); }
-  geo.setAttribute('aGlow', new THREE.BufferAttribute(G, 3)); geo.setAttribute('aPulse', new THREE.BufferAttribute(P, 1)); geo.setAttribute('aSway', new THREE.BufferAttribute(W, 1)); geo.setAttribute('aPh', new THREE.BufferAttribute(H, 1)); geo.clearGroups(); return geo; }
+  geo.setAttribute('aGlow', new THREE.BufferAttribute(G, 3)); geo.setAttribute('aPulse', new THREE.BufferAttribute(P, 1)); geo.setAttribute('aSway', new THREE.BufferAttribute(W, 1)); geo.setAttribute('aPh', new THREE.BufferAttribute(H, 1)); geo.setAttribute('aOrb', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.clearGroups(); return geo; }
+// ORBIT: the piece circles the chamber's axis at `sp` rad/s, in the vertex shader (no CPU, no extra draw) -- the emitter pods + light segments round the beam
+function chbOrb(geo, sp) { geo.attributes.aOrb.array.fill(sp); return geo; }
 const CHGL = { pink: [4, .55, 3.4], pinkS: [2.6, .5, 2.2], cyan: [.6, 3.2, 4], cyanS: [.45, 2.2, 2.8], white: [1, 1, 1], warm: [3, 2.2, 1.2], off: [0, 0, 0] };
 // a box, a tile per face: t = number | { s (sides), t (top), b (bottom), f (front +z), k (back -z), l (-x), r (+x) }; glow + pulse for the whole box
 function chbBox(w, h, d, t, glow, pulse = 0) { const geo = new THREE.BoxGeometry(w, h, d), T = typeof t === 'number' ? { s: t } : t, s = T.s ?? CHT.GUN;
@@ -243,21 +245,30 @@ const CHKIT = {
       h.push(chbAt(chbChamfer(.8, D - B + .02, .56, { s: CHT.DGREY, f, t: CHT.DGREY, tz: -.08, c: .04 }), Math.sin(a) * 1.47, B - .02, Math.cos(a) * 1.47, a)); }
     for (const a of [.79, -.79, 2.36, -2.36]) h.push(chbAt(chbChamfer(.44, D - B, .46, { s: CHT.DGREY, f: CHT.PWIN, t: CHT.DGREY, tz: -.6, c: .04 }, ), Math.sin(a) * 1.86, B, Math.cos(a) * 1.86, a)); // the pink buttresses
     return { h }; },
-  'platform.deck': () => { const h = [...chbBand(1.22, CHB.DECK + .003, 0, CHB.DECK + .003, 8, CHT.DECK)];
+  'platform.deck': () => { const h = [...chbBand(1.22, CHB.DECK + .003, .8, CHB.DECK + .003, 8, CHT.DECK)]; /* (the iris lane) a HOLE r .8 at the centre: the shaft is platform.shaft */
     for (let k = 0; k < 12; k++) h.push(...chbBand(.88, CHB.DECK + .004, .82, CHB.DECK + .004, 1, CHT.GLOW, { glow: [.25, 1.5, 1.9], pulse: .15 + k * .02, a0: k / 12 * Math.PI * 2 + .03, span: Math.PI * 2 / 12 - .06, sub: 3 })); // the segmented cyan ring
     h.push(...chbBand(.96, CHB.DECK + .003, .92, CHB.DECK + .003, 8, CHT.DGREY));
     h.push(chbAt(chbBox(.34, .02, .1, { s: CHT.DGREY, t: CHT.GLOW }, CHGL.pinkS), 0, CHB.DECK + .01, -1.05)); return { h }; },
+  // THE IRIS SHAFT (05r's drop): an open well r .8 from the deck down 2.6 m (inner walls dark with a hazard band at the top, a dark floor) -- the loot
+  // boxes rise out of it through the arms lane's iris
+  'platform.shaft': () => ({ h: [...chbBand(.8, CHB.DECK, .8, CHB.DECK - .3, 8, CHT.PHAZ), ...chbBand(.8, CHB.DECK - .3, .8, -1.95, 8, [CHT.DGREY, CHT.PVENT]), ...chbBand(.8, -1.95, 0, -1.95, 6, CHT.GRATE)] }),
   // the LIGHT POST (platform close-ups): two dark posts on chamfered feet, a chamfered head across them tilted down inward, a pink panel on top
   'platform.post': () => { const h = [], cyl = (r, l) => { const c = new THREE.CylinderGeometry(r, r, l, 10, 1, true); chbTileUV(c, CHT.DGREY); return chbAttr(c); };
     for (const [z, l] of [[.36, 1.0], [-.36, 1.18]]) { h.push(chbAt(chbChamfer(.26, .2, .3, { s: CHT.DGREY, tz: -.3, c: .03 }), 0, 0, z), cyl(.055, l).translate(0, l / 2 + .1, z)); }
     h.push(chbAt(chbChamfer(.32, .18, 1.12, { s: CHT.LGREY, t: CHT.PWIN, c: .045 }, CHGL.white), 0, 1.16, 0, 0, -.18)); return { h }; },
-  'beam': () => { const top = CHB.RY - .4, H = top - CHB.DECK, g = [new THREE.CylinderGeometry(.68, .68, H, CHB.q === 'LO' ? 24 : 48, 1, true).translate(0, (top + CHB.DECK) / 2, 0)], k = CHB.q === 'LO' ? [] : [new THREE.CylinderGeometry(.5, .5, H, 32, 1, true).translate(0, (top + CHB.DECK) / 2, 0)];
-    for (const c of g) chbGlassAttr(c, [.3, .9, 1.05], .55);
-    const h = [...chbBand(.74, top - .16, .74, top, 8, CHT.CYAN, { pulse: .1 }), ...chbBand(.74, top - .16, .68, top - .16, 8, CHT.GUN),                          // the top collar (a lit band)
-      ...chbBand(.76, CHB.DECK, .76, CHB.DECK + .12, 8, CHT.GUN), ...chbBand(.76, CHB.DECK + .12, .68, CHB.DECK + .12, 8, CHT.HAZ),                              // the foot collar
-      ...chbBand(.72, top - .5, .72, top - .45, 8, CHT.GUN, { sub: 4 })];                                                                                          // a thin hoop over her head
-    for (const a of [1.35, 2.2, 3.14, 4.08, 4.93]) { h.push(chbAt(chbBox(.035, H - .2, .035, CHT.GUN), Math.sin(a) * .71, (top + CHB.DECK) / 2, Math.cos(a) * .71, a)); } // the glass ribs: sides + back only (none across her from the title camera)
-    return { g, k, h }; },
+  // THE BEAM (Colin: "the image doesn't have a glass tube -- just BLUE LIGHT, like lasers, an atomic / particle ASSEMBLER, glowing from the bottom and the
+  // top, not a physical thing"): no glass, no rims, no ribs. A soft cyan light column (fading at its edges) + a faint haze round it, laser lines, scan
+  // sheets sliding up and down, rising bits; RINGS OF LIGHT where it leaves the deck and enters the emitter; emitter pods + light segments ORBITING it
+  // at different speeds top and bottom (in the vertex shader). k = the beam shader's geometry (aMode 0 column, 1 haze, 2 scan sheet), h = hard surface.
+  'beam': () => { const top = CHB.RY - .4, H = top - CHB.DECK, mid = (top + CHB.DECK) / 2, lo = CHB.q === 'LO', k = [], h = [];
+    const bm = (geo, mode, sp = 0, amp = 0) => { const n = geo.attributes.position.count; geo.setAttribute('aMode', new THREE.BufferAttribute(new Float32Array(n).fill(mode), 1)); geo.setAttribute('aSp', new THREE.BufferAttribute(new Float32Array(n).fill(sp), 1)); geo.setAttribute('aAmp', new THREE.BufferAttribute(new Float32Array(n).fill(amp), 1)); return geo; };
+    k.push(bm(new THREE.CylinderGeometry(.6, .6, H, lo ? 24 : 40, 1, true).translate(0, mid, 0), 0), bm(new THREE.CylinderGeometry(.86, .86, H, lo ? 20 : 32, 1, true).translate(0, mid, 0), 1));
+    for (const [sp, ph] of [[.33, 0], [-.21, 2.1], [.47, 4.0]]) k.push(bm(new THREE.RingGeometry(.12, .64, lo ? 24 : 40, 1).rotateX(-Math.PI / 2).translate(0, CHB.DECK + .05, 0), 2, sp, H - .1).rotateY(ph));
+    for (const [y, r] of [[CHB.DECK + .015, .64], [top - .015, .64]]) { const t = new THREE.TorusGeometry(r, .03, 6, lo ? 32 : 56).rotateX(Math.PI / 2).translate(0, y, 0); chbTileUV(t, CHT.GLOW); h.push(chbAttr(t, [1.6, 7, 8.4], .12)); } // the rings of light
+    { const t = new THREE.TorusGeometry(.74, .012, 4, lo ? 32 : 56).rotateX(Math.PI / 2).translate(0, CHB.DECK + .05, 0); chbTileUV(t, CHT.GLOW); h.push(chbAttr(t, [.5, 2.6, 3.2], .4)); }
+    for (const [y, r, n, sp] of [[CHB.DECK + .07, .8, 6, 1.3], [top - .07, .8, 6, -1.0]]) for (let q = 0; q < n; q++) { const a = q / n * Math.PI * 2; h.push(chbOrb(chbAt(chbBox(.2, .035, .05, { s: CHT.GLOW }, [.6, 3.4, 4.2], .3 + q * .1), Math.sin(a) * r, y, Math.cos(a) * r, a + Math.PI / 2), sp)); } // orbiting light segments
+    for (const [y, r, n, sp] of [[CHB.DECK + .34, 1.02, 3, .55], [top - .3, 1.0, 4, -.75]]) for (let q = 0; q < n; q++) { const a = q / n * Math.PI * 2 + y; for (const g of [chbChamfer(.18, .13, .12, { s: CHT.DGREY, f: CHT.CWIN, c: .02 }, { pulse: .5 + q * .2 }).translate(0, -.065, 0), chbBox(.03, .03, .12, { s: CHT.GLOW }, [.6, 3.4, 4.2]).translate(0, 0, .1)]) h.push(chbOrb(chbAt(g, Math.sin(a) * r, y, Math.cos(a) * r, a + Math.PI), sp)); } // emitter pods (cyan window toward the beam)
+    return { k, h }; },
   'rails': () => ({ h: [chbRail([[0, 0, .45], [0, .95, .45], [0, .95, -.45], [0, 0, -.45]]), ...[.45, -.45].map(z => chbAt(new THREE.CylinderGeometry(.06, .07, .05, 10), 0, .025, z)).map(c => chbAttr(chbTileUV(c, CHT.GUN)))] }),
   'mod.ringseg': () => ({ h: [...chbBand(1.5, 0, 1.5, .3, 3, CHT.PINK, { span: 1.4, a0: -.7, pulse: .2 }), ...chbBand(1.5, .3, .9, .3, 3, CHT.GUN, { span: 1.4, a0: -.7 }), ...chbBand(.9, .3, .9, 0, 3, CHT.HAZ, { span: 1.4, a0: -.7 }), ...chbBand(.9, 0, 1.5, 0, 3, CHT.GUN, { span: 1.4, a0: -.7 })] }),
   'mod.capsule': (col = CHGL.cyan) => { const h = [], g = [];
@@ -387,8 +398,9 @@ function chbHoloAtlas() { if (CHB.holoTex) return CHB.holoTex; const cv = docume
 CHB.holo = id => { chbHoloAtlas(); const [x, y, w, h] = CHR[id], g = CHB.holoCv.getContext('2d'); g.save(); g.translate(x, y); return { g, w, h, commit() { g.restore(); CHB.holoTex.needsUpdate = true; } }; };
 // ---- MATERIALS
 function chbPatch(m, sway) { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, CHB.U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aGlow; attribute float aPulse; attribute float aSway; attribute float aPh; uniform float uT; varying vec3 vGlow; varying float vPulse;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vPulse = aPulse;' + (sway ? '\ntransformed += vec3(sin(uT * .8 + aPh) * .07, sin(uT * 1.3 + aPh * 2.) * .018, sin(uT * .63 + aPh * 1.7) * .055) * aSway;' : ''));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aGlow; attribute float aPulse; attribute float aSway; attribute float aPh; attribute float aOrb; uniform float uT; varying vec3 vGlow; varying float vPulse; vec3 chbRotY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = chbRotY(objectNormal, uT * aOrb);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = chbRotY(transformed, uT * aOrb); vGlow = aGlow; vPulse = aPulse;' + (sway ? '\ntransformed += vec3(sin(uT * .8 + aPh) * .11 + sin(uT * 2.3 + aPh * 3.) * .025, sin(uT * 1.3 + aPh * 2.) * .025, sin(uT * .63 + aPh * 1.7) * .09 + sin(uT * 1.9 + aPh) * .02) * aSway; /* (his: tubes swinging dynamically) two swings layered */' : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT; uniform vec3 uLP[4]; uniform vec3 uLC[4]; uniform float uFL; varying vec3 vGlow; varying float vPulse;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance *= vGlow * (vPulse > 0. ? .7 + .3 * sin(uT * 2.1 + vPulse * 6.283) : 1.);
@@ -398,10 +410,16 @@ const CHSH = { glassV: 'attribute vec3 aCol; attribute float aK; varying vec3 vC
   glassF: 'uniform float uT; varying vec3 vC; varying float vK; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main() { float f = pow(1. - abs(dot(normalize(vN), vV)), 2.2); float ends = smoothstep(.16, 0., vU.y) + smoothstep(.84, 1., vU.y) * .8;' +
     ' float st = pow(.5 + .5 * sin(vU.x * 6.283 * 9. + sin(vU.y * 4. + uT * .6) * .6), 24.) * (.55 + .45 * sin(vU.y * 26. - uT * 4.)); float rib = step(.93, fract(vU.y * 7.)) * .35;' +
     ' float fs = gl_FrontFacing ? .5 : 1.; gl_FragColor = vec4(vC * vK * fs * (.05 + f * 1.1 + ends * .9 + st * .45 + rib * f), 1.); }',
-  coreV: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-  coreF: 'uniform float uT; uniform vec3 uCol; varying vec2 vU; varying vec3 vN; varying vec3 vV; float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main() { float face = abs(dot(normalize(vN), vV)); vec2 q = vec2(vU.x * 46., vU.y * 34. - uT * 1.6); vec2 c = floor(q); float h = hs(c);' +
-    ' float d = length(fract(q) - .5); float dotp = step(.9, h) * smoothstep(.32, .0, d) * (.6 + .4 * sin(uT * 3. + h * 20.)); float sw = .5 + .5 * sin(vU.y * 9. - uT * 2.2); float ends = smoothstep(.22, 0., vU.y) * 1.3 + smoothstep(.75, 1., vU.y);' +
-    ' float fs = gl_FrontFacing ? .35 : 1.; gl_FragColor = vec4(uCol * fs * (face * face * (.16 + .1 * sw) + ends * .35 * face + dotp * 1.6), 1.); }',
+  coreV: 'attribute float aMode; attribute float aSp; attribute float aAmp; uniform float uT; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; void main() { vU = uv; vM = aMode; vec3 p = position; if (aMode > 1.5) p.y += aAmp * (.5 + .5 * sin(uT * aSp * 3.)); vec4 w = modelMatrix * vec4(p, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+  coreF: 'uniform float uT; uniform vec3 uCol; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main() { vec3 c;' +
+    ' if (vM > 1.5) { float d = length(vU - .5) * 2.; float a = smoothstep(1., .93, d) * (.02 + 1.1 * smoothstep(.8, .98, d)); c = uCol * a * 1.5; }' +
+    ' else { float face = abs(dot(normalize(vN), vV)); float y = vU.y; float ends = smoothstep(.3, 0., y) * 1.6 + smoothstep(.62, 1., y) * 1.2;' +
+    '  if (vM > .5) { c = uCol * pow(face, 3.) * (.05 + ends * .05); } else {' +
+    '  float soft = pow(face, 1.6); float las = pow(.5 + .5 * sin(vU.x * 6.283 * 11. + sin(y * 5. + uT) * .4), 38.) * (.4 + .6 * step(.5, fract(y * 3. - uT * .9 + vU.x * 7.)));' +
+    '  float scan = smoothstep(.01, .0, abs(fract(y * .9 - uT * .23) - .5)) + smoothstep(.006, .0, abs(fract(y * 1.3 + uT * .31) - .5)) * .7;' +
+    '  vec2 q = vec2(vU.x * 52., y * 40. - uT * 2.2); vec2 cl = floor(q); float h = hs(cl); vec2 f = abs(fract(q) - .5); float bit = step(.9, h) * step(max(f.x, f.y), .22) * (.55 + .45 * sin(uT * 4. + h * 30.)) * smoothstep(1., .55, y);' +
+    '  c = uCol * (soft * (.1 + ends * .22) + las * soft * .55 + scan * (.35 + soft) + bit * 1.5); c *= gl_FrontFacing ? .6 : 1.; } }' +
+    ' gl_FragColor = vec4(c, 1.); }',
   holoV: 'attribute vec4 aRect; attribute vec3 aCol; attribute float aPh; attribute float aScr; attribute float aId; attribute vec3 aC; uniform vec4 uCard[10]; varying vec2 vL; varying vec4 vR; varying vec3 vC; varying float vPh; varying float vS;' +
     ' void main() { vL = uv; vR = aRect; vC = aCol; vPh = aPh; vS = aScr; vec4 o = uCard[int(aId + .5)]; vec3 p = (position - aC) * o.w + aC + o.xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
   holoF: 'uniform sampler2D map; uniform float uT; uniform float uOp; varying vec2 vL; varying vec4 vR; varying vec3 vC; varying float vPh; varying float vS; float hs(float n) { return fract(sin(n) * 43758.5453); }' +
@@ -412,7 +430,7 @@ function chbMats() { if (CHB.mats) return CHB.mats; const A = chbAtlas();
   const hard = chbPatch(new THREE.MeshStandardMaterial({ map: A.map, emissiveMap: A.emi, emissive: 0xffffff, emissiveIntensity: 1, metalness: .55, roughness: .55 }), false);
   const cab = chbPatch(new THREE.MeshStandardMaterial({ map: A.map, emissiveMap: A.emi, emissive: 0xffffff, emissiveIntensity: 1, metalness: .35, roughness: .5 }), true);
   const add = (v, f, u, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: v, fragmentShader: f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side });
-  const glass = add(CHSH.glassV, CHSH.glassF, { uT: CHB.U.uT }, THREE.DoubleSide), core = add(CHSH.coreV, CHSH.coreF, { uT: CHB.U.uT, uCol: { value: new THREE.Color(.12, .5, .6) } }, THREE.DoubleSide);
+  const glass = add(CHSH.glassV, CHSH.glassF, { uT: CHB.U.uT }, THREE.DoubleSide), core = add(CHSH.coreV, CHSH.coreF, { uT: CHB.U.uT, uCol: { value: new THREE.Color(.22, .85, 1.0) } }, THREE.DoubleSide);
   const holo = add(CHSH.holoV, CHSH.holoF, { map: { value: chbHoloAtlas() }, uT: CHB.U.uT, uOp: { value: 1 }, uCard: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, 1)) } }, THREE.DoubleSide);
   return CHB.mats = { hard, cab, glass, core, holo }; }
 // ---- THE BACK: an eroded warehouse wall (painted: columns, girders, pipes, broken panels, grime, small lights) + a worn floor
@@ -479,7 +497,7 @@ function chbFringe(push) { const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), root = new THREE.Group(); root.name = 'chamber'; root.userData.tkeep = 1; CHB.g = root; CHB.layers = {};
   const L = (nm, f) => { const g = new THREE.Group(); g.name = 'chb.' + nm; root.add(g); const acc = {}; f(acc); CHB.layers[nm] = { g, m: chbMeshes(acc, g) }; g.visible = CHB.lay[nm] !== false; };
   L('deck', a => chbPlace(a, 'platform.deck'));
-  L('platform', chbPlatformSet);
+  L('platform', a => { chbPlatformSet(a); chbPlace(a, 'platform.shaft'); });
   L('ring', a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); });
   L('beam', a => chbPlace(a, 'beam'));
   L('cables', a => { const V = (x, y, z) => new THREE.Vector3(x, y, z), push = geos => (a.c || (a.c = [])).push(...geos);
@@ -507,7 +525,9 @@ function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), roo
     const pl = (w, h, rep, x, y, z, ry) => { const p = new THREE.PlaneGeometry(w, h); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * rep); chbAttr(p); chbAt(p, x, y, z, ry); geos.push(p); };
     pl(24, 12, 2, 0, 5.6, -7.7, 0); pl(14, 12, 1.2, -10.5, 5.6, -2.2, Math.PI / 2 - .25); pl(14, 12, 1.2, 10.5, 5.6, -2.2, -Math.PI / 2 + .25);
     const wall = new THREE.Mesh(mergeGeometries(geos, false), bm); wall.name = 'chb.wall'; wall.frustumCulled = false; wall.onBeforeRender = (r, s, cam) => chbLights(cam, root); CHB.layers.back.g.add(wall); CHB.layers.back.m.wall = wall;
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(26, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: chbFloorTex(), metalness: .8, roughness: .3, color: 0x1c1a22, envMapIntensity: .3, emissive: 0xffffff, emissiveMap: chbFloorGlow(), emissiveIntensity: 1.1 })); /* glossy, + his pink / cyan reflections painted in */ fl.name = 'chb.floor'; fl.position.set(0, -.002, -1.5); CHB.layers.back.g.add(fl); CHB.layers.back.m.floor = fl; }
+    const flS = new THREE.Shape([new THREE.Vector2(-13, -10), new THREE.Vector2(13, -10), new THREE.Vector2(13, 10), new THREE.Vector2(-13, 10)]); flS.holes.push(new THREE.Path().absarc(0, -1.5, .8, 0, Math.PI * 2, true)); /* the iris shaft's hole (the plinth centre sits 1.5 m in front of the floor's centre) */
+    const flG = new THREE.ShapeGeometry(flS, 24); { const P = flG.attributes.position, U = flG.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, (P.getX(i) + 13) / 26, (P.getY(i) + 10) / 20); } flG.rotateX(-Math.PI / 2);
+    const fl = new THREE.Mesh(flG, new THREE.MeshStandardMaterial({ map: chbFloorTex(), metalness: .8, roughness: .3, color: 0x1c1a22, envMapIntensity: .3, emissive: 0xffffff, emissiveMap: chbFloorGlow(), emissiveIntensity: 1.1 })); /* glossy, + his pink / cyan reflections painted in */ fl.name = 'chb.floor'; fl.position.set(0, -.002, -1.5); CHB.layers.back.g.add(fl); CHB.layers.back.m.floor = fl; }
   // the anchors the second worker's arms / iris / crates plug into (chamber-local)
   const Y = CHB.RY - .05; CHB.mount = { 'arm.L': new THREE.Vector3(-2.25, Y, .95), 'arm.R': new THREE.Vector3(2.25, Y, .95), 'arm.BL': new THREE.Vector3(-1.9, Y, -1.5), 'arm.BR': new THREE.Vector3(1.9, Y, -1.5), iris: new THREE.Vector3(0, CHB.DECK, 0), crate: new THREE.Vector3(0, -1.2, 0), emitter: new THREE.Vector3(0, CHB.RY - .4, 0) };
   // THE ANCHORS for the arms / iris worker (05r): Object3Ds in the chamber group (they follow it). ring[]: arm mounts on the ring's middle layer, +z toward
@@ -517,6 +537,7 @@ function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), roo
     for (const [nm, a] of [['L', -1.25], ['R', 1.25], ['BL', -2.35], ['BR', 2.35]]) { const o = mk(nm, Math.sin(a) * 2.15, Y + .05, Math.cos(a) * 2.15); o.lookAt(0, Y + .05, 0); /* lookAt on an Object3D points +z at the target */ o.updateMatrix(); A.ring.push(o);
       A.cables.push(mk('cable.' + nm, Math.sin(a) * 1.5, Y - .03, Math.cos(a) * 1.5)); }
     A.floor = mk('floor', 0, CHB.DECK, 0); A.root = root; CHAMBER.ready = true; for (const f of CHAMBER.cbs) try { f(A); } catch (e) { console.warn('chamber anchor cb', e); } }
+  CHB.irisHole = true; /* the deck + floor are cut and the shaft is built (05r reads this) */
   CHB.buildMs = Math.round(performance.now() - t0); return root; }
 // THE KIT VIEW (?sb=chamber, CHAMBER VIEW KIT): the pieces laid out in rows like his sheet, each with its id on a label card
 function chbKitBuild() { if (CHB.kitG) return CHB.kitG; const root = new THREE.Group(); root.name = 'chamber.kit'; root.userData.tkeep = 1; CHB.kitG = root; const a = {};
