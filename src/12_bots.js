@@ -214,7 +214,7 @@ function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return 
   if (B.hp <= 0) botDie(B, by); return true; }
 function botDie(B, by) { B.hp = 0; B.down = BOTX.downT; B.d++; B.tagDirty = 1; B.I.fire = false; botOnce(B, 'hitback', BOTX.downT);
   if (NETKO.botBurst) { try { netBodyBurst(B.root, false); } catch (e) {} B.root.visible = false; B.goneFx = 1; B.koT = performance.now(); } /* (Colin) a bot SHATTERS like a hero, its gun with it (11_net); hidden until it respawns (botSpawn) */
-  if (by === BOT.you) { BOT.youK++; sfxSet('clang', .7, .6, .7); haptic(30); } else if (by && by !== B && by.k != null) by.k++;
+  if (by === BOT.you) { try { kfKill(B.name, 'b' + B.i); } catch (e) {} /* KILL CALLOUT (12b) */ BOT.youK++; sfxSet('clang', .7, .6, .7); haptic(30); } else if (by && by !== B && by.k != null) by.k++;
   B.vel.y = Math.max(B.vel.y, 5); B.grounded = false; sfxSet('slam', .5 * clamp(1 - B.pos.distanceTo(player.pos) / 40, 0, 1), .8, .9);
   for (let q = 0; q < 14; q++) spark(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z).clone(), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.3, .6), rand(.25, .4), 8 + Math.floor(rand(0, 4)), [1.6, .4, .8], { drag: 2 }); }
 function botHurtPlayer(B, dmg, dir, kind) { const P = player; if (P.down || selecting) return; const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3;

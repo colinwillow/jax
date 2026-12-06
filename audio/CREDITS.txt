@@ -71,3 +71,9 @@ CUTE voice set, build 914 (audio/qv_<slot>_N.mp3: PINK's small anime-girl voice,
 - Cici Fyre's "RPG Voice Starter Pack", CC0 (Type 2 mostly, a few Type 1 takes; listed above). Each take was re-voiced with the WORLD vocoder (pyworld, MIT):
   pitch up to ~470-650 Hz, formants up only ~7-9% (so not a chipmunk speed-up), sweeter breath, slightly quicker. The giggles (qv_taunt_1-3, qv_pickup_4) are built
   from a short vowel of the "healed" takes, tiled into falling-pitch pulses.
+
+KILL CALLOUTS (audio/ann_*.mp3 the announcer, audio/kv_*.mp3 the heroes' kill lines), Dec 6 2026: synthesized with Piper TTS (github.com/rhasspy/piper, MIT),
+then pitch / compression / EQ / a short slap echo with ffmpeg. Only voices whose training data allows any use were picked:
+- announcer (ann_*): en_US "norman" (LibriVox, public domain), pitched down 8%
+- kv_xm (male): en_US "bryce" (public domain); kv_br (brute): en_US "john" (LibriVox, public domain), pitched down 16%
+- kv_cy / kv_pe / kv_ye / kv_qt (cute, pitched up 14%): en_US "libritts_r" speakers 15 / 12 / 10 / 9 (LibriTTS-R, CC BY 4.0: Koizumi et al. 2023, openslr.org/141)

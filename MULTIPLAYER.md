@@ -116,3 +116,18 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
 6. **Armor, take 2** (Colin: "armour that's PART of each character's skin"): the plates are OFF by default (perf HERO ARMOR PLATES: ON is for testing).
    The hit feel stays for every hero: each health drop thuds, sparks and throws CHUNKS OFF THE BODY, tinted from that hero's own skin textures
    (sampled once), so they read as bits of their armour. Perf HIT CHUNKS on / off.
+7. **KILL CALLOUTS** (Colin: "it's not evident when I kill somebody... it says 'dropped'". That was the COMBO tally; there was no kill notice).
+   A hero kill by her (a versus player, a bot):
+   - **THE SLAM:** the word punches in from 2.7x and blurred onto a dark slanted slash with pink / cyan edges, with a chromatic text edge, a shake and
+     a beat of hit-stop. The victim's name sits under it.
+   - **THE SET**, one per kill, the first that applies: FIRST BLOOD > REVENGE (the one who last downed her) > MULTI / TRIPLE / DOUBLE KILL (inside
+     4.5 s) > KILLING SPREE (5 and 10 without going down) > SHATTERED.
+   - **SOUND:** a KILL STING (a synth sub drop, a crack and the metal clang), the ANNOUNCER saying the word, then her HERO LINE about 1 s later (one
+     set per voice profile: CYAN "Yeah!" / "Too slow." / "Lights out."; brute, cute, male, peaches and yellow have their own; ROBOTHEAD's synth voice
+     does a big chirp).
+   - **VOICES:** OpenAI TTS was not usable (the connected account has no credits left), so the lines are made with Piper TTS from voices whose data
+     allows commercial use (public domain / CC0 / CC BY), processed with ffmpeg. The non-commercial Piper voices were rejected. audio/ann_*.mp3,
+     audio/kv_*.mp3, credits in audio/CREDITS.txt.
+   - Each kill also sends a `cy:score` `kill_<callout>` event.
+   - Perf AUDIO: KILL CALLOUTS, ANNOUNCER, HERO KILL LINES, CALLOUT VOLUME.
+   - Frames: images/feedback/kill_slam.png (FIRST BLOOD landing + held, DOUBLE KILL, SHATTERED in portrait).

@@ -43,6 +43,9 @@ for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, ()
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
+  // (KILL CALLOUTS, 12b KF) the ANNOUNCER's lines + each voice set's KILL lines (audio/ann_* / kv_*: Piper TTS, public-domain / CC0 / CC BY voices, audio/CREDITS.txt)
+  ann_shatter: ['ann_shatter_1'], ann_double: ['ann_double_1'], ann_triple: ['ann_triple_1'], ann_multi: ['ann_multi_1'], ann_spree: ['ann_spree_1'], ann_revenge: ['ann_revenge_1'], ann_first: ['ann_first_1'],
+  kv_cy: ['kv_cy_1', 'kv_cy_2', 'kv_cy_3'], kv_pe: ['kv_pe_1', 'kv_pe_2', 'kv_pe_3'], kv_ye: ['kv_ye_1', 'kv_ye_2', 'kv_ye_3'], kv_qt: ['kv_qt_1', 'kv_qt_2', 'kv_qt_3'], kv_xm: ['kv_xm_1', 'kv_xm_2', 'kv_xm_3'], kv_br: ['kv_br_1', 'kv_br_2', 'kv_br_3'],
   // (build 760) the MACHINE-GUN candidates (sfxMG): start / seamless loop / tail per kind, tools/sfx_mg.py
   ...Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].flatMap(k => ['start', 'loop', 'tail'].map(p => ['mg_' + k + '_' + p, ['mg_' + k + '_' + p]]))),
   // (build 730) the PISTOL TYPES (sfxGun): layered recorded one-shots, tools/sfx_impacts.py
@@ -233,25 +236,25 @@ function sfxSlideEnd(quiet) { if (quiet !== true) slsEnd(); /* (build 811) the s
 // heroVoice(): the perf panel's VOICE override (AUTO = per hero) > the hero def's own `voice` field > VOICE_OF[charId] > 'cyanide'. A new hero: add
 // `voice: 'male'` (or 'peaches', 'yellow', 'robot', 'cyanide') to its CHARS entry in 07, or a line in VOICE_OF; a new profile: a row in VOICES.
 const VOICES = {
-  cyanide: { kiai: 'mv_kiai', light: 'mv_light', hurtl: 'hurt_light', hurth: 'hurt_heavy', down: 'hurt_down' },
-  peaches: { kiai: 'pv_kiai', light: 'pv_light', hurtl: 'pv_hurtl', hurth: 'pv_hurth', down: 'pv_down' },
-  yellow: { kiai: 'yv_kiai', light: 'yv_light', hurtl: 'yv_hurtl', hurth: 'yv_hurth', down: 'yv_down' },
-  male: { kiai: 'xv_kiai', big: 'xv_big', light: 'xv_light', hurtl: 'xv_hurtl', hurth: 'xv_hurth', down: 'xv_down' },
+  cyanide: { kiai: 'mv_kiai', light: 'mv_light', hurtl: 'hurt_light', hurth: 'hurt_heavy', down: 'hurt_down', kill: 'kv_cy' },
+  peaches: { kiai: 'pv_kiai', light: 'pv_light', hurtl: 'pv_hurtl', hurth: 'pv_hurth', down: 'pv_down', kill: 'kv_pe' },
+  yellow: { kiai: 'yv_kiai', light: 'yv_light', hurtl: 'yv_hurtl', hurth: 'yv_hurth', down: 'yv_down', kill: 'kv_ye' },
+  male: { kiai: 'xv_kiai', big: 'xv_big', light: 'xv_light', hurtl: 'xv_hurtl', hurth: 'xv_hurth', down: 'xv_down', kill: 'kv_xm' },
   /* (build 870, his: "the big guy definitely needs some DEEP throaty man grunts") BRUTE: every slot incl. the optional ones; g = a level trim */
-  brute: { g: 1.3, kiai: 'bv_kiai', big: 'bv_big', light: 'bv_light', jump: 'bv_jump', djump: 'bv_djump', land: 'bv_land', hurtl: 'bv_hurtl', hurth: 'bv_hurth', down: 'bv_down', pickup: 'bv_pickup', taunt: 'bv_taunt' },
+  brute: { g: 1.3, kiai: 'bv_kiai', big: 'bv_big', light: 'bv_light', jump: 'bv_jump', djump: 'bv_djump', land: 'bv_land', hurtl: 'bv_hurtl', hurth: 'bv_hurth', down: 'bv_down', pickup: 'bv_pickup', taunt: 'bv_taunt', kill: 'kv_br' },
   /* (build 917, his: "a little more anime... smaller, cutie voice, female") CUTE, for PINK: hup! / hyah! efforts, eep hurts, a giggle or a yay on pickups + the jig */
-  cute: { g: 1.0, kiai: 'qv_kiai', big: 'qv_big', light: 'qv_light', jump: 'qv_jump', djump: 'qv_djump', land: 'qv_land', hurtl: 'qv_hurtl', hurth: 'qv_hurth', down: 'qv_down', pickup: 'qv_pickup', taunt: 'qv_taunt' },
+  cute: { g: 1.0, kiai: 'qv_kiai', big: 'qv_big', light: 'qv_light', jump: 'qv_jump', djump: 'qv_djump', land: 'qv_land', hurtl: 'qv_hurtl', hurth: 'qv_hurth', down: 'qv_down', pickup: 'qv_pickup', taunt: 'qv_taunt', kill: 'kv_qt' },
   robot: { synth: true } };
 // (build 870) VOICE SET slots beyond the core six: 'jump' / 'djump' fall back to 'light' (what a jump always played); 'land' (a hard landing), 'pickup' and
 // 'taunt' (the victory jig) are OPTIONAL -- they play only for a set that has them (BRUTE, ROBOT), so CYANIDE / PEACHES / YELLOW sound exactly as before.
-const VSLOT_FB = { djump: 'jump', jump: 'light' }, VSLOT_OPT = { land: 1, pickup: 1, taunt: 1 };
+const VSLOT_FB = { djump: 'jump', jump: 'light' }, VSLOT_OPT = { land: 1, pickup: 1, taunt: 1, kill: 1 };
 const VOICE_OF = { cyber: 'cyanide', cyber2: 'cyanide', cyber3: 'cyanide', cyber4: 'yellow', peaches: 'peaches', robot: 'robot', jax: 'male', gillie: 'yellow', hero_new: 'brute', roach: 'robot', pink: 'cute' };
 const VOICE = { force: (() => { try { return localStorage.getItem('jax.voice') || 'auto'; } catch (e) { return 'auto'; } })(), modes: ['auto', 'cyanide', 'cute', 'brute', 'robot', 'peaches', 'yellow', 'male', 'off'] };
 function heroVoice() { if (VOICE.force !== 'auto') return VOICE.force; let d = null; try { d = RECS[charId] && RECS[charId].def; } catch (e) {}
   if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.voice) || VOICE_OF[charId] || 'cyanide'; }
 // play a voice slot for the current hero: 'kiai' | 'big' (a finisher; falls back to a louder kiai) | 'light' | 'hurtl' | 'hurth' | 'down'
 function voicePlay(slot, vol, r0 = .97, r1 = 1.03) { const p = heroVoice(); if (p === 'off') return false; const V = VOICES[p] || VOICES.cyanide;
-  if (V.synth) { robotVoice(slot, vol); return true; } let set = V[slot]; for (let s = slot; !set && VSLOT_FB[s]; ) { s = VSLOT_FB[s]; set = V[s]; } if (!set && VSLOT_OPT[slot]) return false;
+  if (V.synth) { robotVoice(slot === 'kill' ? 'big' : slot, vol); return true; } let set = V[slot]; for (let s = slot; !set && VSLOT_FB[s]; ) { s = VSLOT_FB[s]; set = V[s]; } if (!set && VSLOT_OPT[slot]) return false;
   if (!set && slot === 'big') { set = V.kiai; vol *= 1.25; } if (set) { sfxPick(set, vol * (V.g || 1), r0, r1, .05); return true; } return false; }
 function voiceHas(slot) { const p = heroVoice(), V = VOICES[p]; return !!(V && p !== 'off' && (V.synth || V[slot])); }
 // ROBOT SOUNDS (build 801, his: "right now it's like those things you blow through as a kid and they spin and go BRRR / vrrrr; that's what I DON'T

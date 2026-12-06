@@ -228,7 +228,7 @@ function netMode(mo, tell) { if (!NETMODES.includes(mo)) return; NET.mode = mo; 
   try { localStorage.setItem('jax.netmode', mo); } catch (e) {} if (tell) netEv('mode', { mo }); netUi(); }
 function netEvent2(P, m) {
   if (m.e === 'hit') { if (String(m.to) !== String(NET.myId)) { netBotHit(m); return; } netHurt(m); return; }
-  if (m.e === 'ko') { { const V = NET.peers[String(m.id)]; if (V && V.model && V.model.visible) { V.dnT = performance.now(); netLater(() => netBodyBurst(V.model, false)); } } if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
+  if (m.e === 'ko') { { const V = NET.peers[String(m.id)]; if (V && V.model && V.model.visible) { V.dnT = performance.now(); netLater(() => netBodyBurst(V.model, false)); } } if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; try { const V2 = NET.peers[String(m.id)]; kfKill(V2 && V2.name, String(m.id)); } catch (e) {} /* KILL CALLOUT (12b) */ sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
   if (m.e === 'mt') { if (String(m.id) === netHostId()) netMatchIn(m.ms); return; }
   if (m.e === 'mode') { if (netIsHost() || String(m.id) === netHostId()) netMode(m.mo, false); return; }
   if (typeof netEvent3 === 'function') netEvent3(P, m); }
