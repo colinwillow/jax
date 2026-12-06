@@ -774,10 +774,10 @@ function tgaReset() { /* (1127, his: "swap between a bunch of characters -- the 
   TGA.toss = null; TGA.tossReq = null; TGA.tok++; TGA.aimXY = null; TGA.bodyK = 0; TGA.turn = 0; TGA.stat2 = null; TGA.dirCur.set(0, -1, 0); TGA.distCur = .5; TGA.rCur = .4; TGA.poleCur.set(1, 0, 0); TGA.resets = (TGA.resets || 0) + 1; }
 function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId || (TGA.rig && TGA.rig !== model)) tgaReset(); TGA.rig = model;
   if (!TGA.on || !selecting || !model || !model.visible || tartActive() || TQ.pose === 'AIM') { if (g) g.visible = false; TGA.k = 0; return; }
-  const B = tgaBones(TGA.side); if (!B) { if (g) g.visible = false; return; } model.updateMatrixWorld(true); tgaFace();
+  let B = tgaBones(TGA.side); if (!B) { if (g) g.visible = false; return; } model.updateMatrixWorld(true); tgaFace();
   if (TGA.toss) { const T = TGA.toss, u = (performance.now() - T.t0) / 1000 / (T.T * (TGA.slow || 1)); /* (1116) THE TOSS: the gun flies up off one hand, flips once, lands in the other (both arms free to dance meanwhile) */
     if (u >= 1) { /* (1127) THE CATCH -> the hold (or a shot asked for mid-toss): the hold's swing starts from EXACTLY where the catch arm is (its direction, reach, elbow pole +
-        weight .85) -- it restarted from a stale direction at weight .55: the arms jerked */ TGA.side = T.to; TGA.toss = null; if (TGA.st !== 'aim') TGA.st = 'held'; const Bc = tgaBones(T.to);
+        weight .85) -- it restarted from a stale direction at weight .55: the arms jerked */ TGA.side = T.to; TGA.toss = null; if (TGA.st !== 'aim') TGA.st = 'held'; const Bc = tgaBones(T.to); if (Bc) B = Bc; /* (1127) THIS frame's hold drives the CATCH arm (B was read for the thrower: the hold yanked the wrong arm for a frame -- the end-of-toss jerk) */
       if (Bc) { const S0 = Bc.arm.getWorldPosition(new THREE.Vector3()), H0 = Bc.hand.getWorldPosition(new THREE.Vector3()); TGA.dirCur.copy(H0).sub(S0); TGA.distCur = TGA.dirCur.length(); TGA.rCur = TGA.distCur; TGA.dirCur.normalize();
         const mq3 = model.getWorldQuaternion(new THREE.Quaternion()); TGA.poleCur.copy(new THREE.Vector3(0, -1, -.15).applyQuaternion(mq3).addScaledVector(new THREE.Vector3(T.to === 'Left' ? 1 : -1, 0, 0).applyQuaternion(mq3), .45)); }
       TGA.k = 1; /* (the measured hand is already the blend: at full weight the hold's first frame lands it exactly there) */ TGA.mv = null; TGA.mvKey = 'toss'; try { tsfx('latch'); } catch (e) {} }
