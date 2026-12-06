@@ -67,18 +67,29 @@ try { const a = localStorage.getItem('jax.mAim'), b = parseFloat(localStorage.ge
 setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'MELEE ASSIST: ' + (MAIM.on ? 'ON' : 'OFF'); }; draw();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAIM.on = !MAIM.on; try { localStorage.setItem('jax.mAim', MAIM.on ? '1' : '0'); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
   perfRow('PLAYER & MOVES', b); smNumRow('MELEE ASSIST STRENGTH', () => MAIM.k, v => { MAIM.k = +v.toFixed(2); }, .25, 2, .05, v => v.toFixed(2) + ' (' + (MAIM.r * v).toFixed(1) + ' m)', 'jax.mAimK'); }, 0);
-function melAim(h, tL = 0) { if (!MAIM.on || MAIM.k <= 0) return null;
+/* MELEE STEER (Colin, Dec 6: "when I start a melee I'm supposed to be able to keep swiping with my right thumb and STEER the melee's direction with the LEFT
+   stick, and it's not obeying my direction"). Three writers fought the left stick in a chain: the right-thumb SWIPE's own direction came first (smashGo:
+   flick > swing aim > stick), a QUEUED swing used the heading from when it was swiped, and the magnet's COMBO stickiness kept the last target up to 75 deg
+   off the asked heading. Now one rule: in STICK mode a pushed left stick IS the heading of every swing / lunge / lurch (melStick), queued ones read it when
+   they fire, and the magnet only takes a target within MSTEER.cone of it (no combo stickiness while steering); stick neutral = the old picks (swipe, aim,
+   camera, the magnet's wide cone). Perf PLAYER & MOVES: MELEE STEER STICK / TARGET (jax.msteer; TARGET = before). JAX.msteer. */
+const MSTEER = { mode: (() => { try { return localStorage.getItem('jax.msteer') === 'TARGET' ? 'TARGET' : 'STICK'; } catch (e) { return 'STICK'; } })(), cone: .5 };
+function melStick() { return MSTEER.mode === 'STICK' && wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : null; }
+setTimeout(() => { if (window.JAX) window.JAX.msteer = { MSTEER, stick: () => melStick(), wish: () => wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : null, h: () => player.mel ? player.mel.h : null, mel: () => player.mel, yaw: () => player.yaw };
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE STEER: ' + (MSTEER.mode === 'STICK' ? 'STICK (the left stick aims every swing; the magnet only near it)' : 'TARGET (the swipe / the magnet pick)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MSTEER.mode = MSTEER.mode === 'STICK' ? 'TARGET' : 'STICK'; try { localStorage.setItem('jax.msteer', MSTEER.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+function melAim(h, tL = 0) { if (!MAIM.on || MAIM.k <= 0) return null; const steer = melStick() !== null;
   if (GF.local) return melLock(h, MAIM.r * MAIM.k + 1, MEL.lock.cone); /* off the flat world: the old lock, in her frame */
-  const P = player, R = (typeof VSM !== 'undefined' && VSM.on ? VSM.r : MAIM.r) * MAIM.k, cone = clamp(MAIM.cone + MAIM.coneK * MAIM.k, .4, 1.45), cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z, ct = P.melTgt && P.melTgt.alive && clock - (P.melTgtT || -9) < MAIM.combo ? P.melTgt : null;
+  const P = player, R = (typeof VSM !== 'undefined' && VSM.on ? VSM.r : MAIM.r) * MAIM.k, cone = steer ? MSTEER.cone : clamp(MAIM.cone + MAIM.coneK * MAIM.k, .4, 1.45), cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z, ct = !steer && P.melTgt && P.melTgt.alive && clock - (P.melTgtT || -9) < MAIM.combo ? P.melTgt : null;
   let best = null, bs = Infinity;
-  const vsmT = typeof VSM !== 'undefined' && VSM.on && VSM.lastRef && clock - VSM.lastT < VSM.win ? VSM.lastRef : null; /* (L) the string's target stays the pick */
+  const vsmT = !steer && typeof VSM !== 'undefined' && VSM.on && VSM.lastRef && clock - VSM.lastT < VSM.win ? VSM.lastRef : null; /* (L) the string's target stays the pick */
   const consider = (pos, yo, v, G, tier, cone2, hero) => { const px = pos.x + (v ? v.x * tL : 0), pz = pos.z + (v ? v.z * tL : 0), py = pos.y + yo + (v ? clamp(v.y * tL, -2, 2) : 0);
     const dx = px - cx, dz = pz - cz, dy = py - cy, d = Math.hypot(dx, dz), d3 = Math.hypot(d, dy * MAIM.vy), combo = !!G && (G === ct || G === vsmT);
     if (d3 > R * (combo ? 1.3 : 1) || d3 < .05) return;
     const a = Math.atan2(dx, dz), off = d < MAIM.near ? 0 : Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))); if (off > (combo ? MAIM.swing : cone2 || cone)) return;
     const sc = tier * 1000 + d3 + off * 1.5 - (combo ? 1.5 : 0); if (sc < bs) { bs = sc; best = { p: new THREE.Vector3(px, py, pz), d, d3, dy, h: d < .05 ? h : a, G, hero: !!hero }; } };
   for (const G of golems) if (G.alive && !(G.drop > 0)) consider(G.c || G.pos, G.c ? 0 : G.robot ? ROBOT.S * .55 : (G.cy || .8), G._smT && G._smT.v, G, 0);
-  if (typeof VSM !== 'undefined' && VSM.on && typeof heroBodies === 'function') for (const H of heroBodies()) consider(H.p, .9, H.B ? H.B.vel : H.ref.vel, H.ref, 0, VSM.cone, true); /* (L) MELEE MAGNET: bots + versus players */
+  if (typeof VSM !== 'undefined' && VSM.on && typeof heroBodies === 'function') for (const H of heroBodies()) consider(H.p, .9, H.B ? H.B.vel : H.ref.vel, H.ref, 0, steer ? MSTEER.cone : VSM.cone, true); /* (L) MELEE MAGNET: bots + versus players */
   if (!best) { for (const b of barrels) if (b.alive) consider(b.pos, .5, null, null, 1); for (const Rp of PROPS) if (Rp.alive && Rp.c) consider(Rp.c, 0, null, null, 1); }
   return best; }
 // every frame (meleeTick): each enemy's smoothed velocity, for the lead
@@ -114,6 +125,7 @@ function smashGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT
   const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, fl = Math.hypot(fx, fy) > .3;
   if (fl && !inChain && !(fy > 0 && Math.atan2(Math.abs(fx), fy) < SMCH.up)) return true; /* outside a chain: only UP starts it (the flick is eaten) */
   let hReq = P.smHnext ?? null; P.smHnext = null;
+  { const st = melStick(); if (st !== null) hReq = st; } /* MELEE STEER: the left stick first, the queued heading / the swipe only when it's neutral */
   if (inChain && hReq === null) { const sa = input.swingAim;
     if (fl) hReq = Math.atan2(camR.x * fx + camF.x * fy, camR.z * fx + camF.z * fy);
     else if (sa && sa.lengthSq() > .25) hReq = Math.atan2(camR.x * sa.x + camF.x * sa.y, camR.z * sa.x + camF.z * sa.y);
@@ -123,7 +135,7 @@ function smashGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT
   else if (m) return true; /* a CURRENT-style strike still playing (the switch flipped mid-swing): let it finish */
   const ix = P.smIx !== undefined && clock - (P.smEndT || -9) < SMASH.win ? (P.smIx + 1) % SMASH.atk.length : 0, A = cosSmAtk(ix, rec); /* (964) the HIT STYLE cosmetic (07d): the stock link, or its look-alike with only the clip swapped (same power) */
   if (!rec || !rec.full || !rec.full[A.clip]) return false;
-  let h = hReq !== null ? hReq : aimNow && P.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z);
+  let h = hReq !== null ? hReq : melStick() ?? (aimNow && P.aimNow ? P.yaw : null) ?? (wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : Math.atan2(camF.x, camF.z));
   const k = Math.max(.2, SMASH.spd), T0 = ROLLT / k, B = (A.hit - A.t0) / A.pre + (A.end - A.hit) / A.post, hold = A.hold / k, r = B / Math.max(.1, ROLLREF.move / k - hold), tS = (A.hit - A.t0) / (A.pre * r) + .02;
   const DM = ROLLREF.D * SMASH.dist; let D = DM, tgt = null, tgtG = null, dyT = 0, L = null;
   if (!GF.local) { L = melAim(h, tS); if (L) { const tA = clamp(Math.max(tS + .04, DODGE.v * (Math.max(0, L.d - SMASH.arrive) / ROLLREF.D) * T0 / 24), .15, T0) + .04; L = melAim(h, tA) || L; } /* ONE MELEE AIM, led to where it will be when she ARRIVES */ if (L) { h = L.h; D = clamp(L.d - SMASH.arrive, 0, Math.max(DM, L.d)); tgt = L.p; tgtG = L.G; dyT = L.dy; } } /* the AIM ASSIST */
@@ -147,7 +159,7 @@ function smashTick(m, dt) {
   smearSample(m, dt);
   if (m.tc >= A.a0 && (m.tc <= A.a1 + .02 || (m.lock && !m.any && m.t < m.T + .08))) melSweep(m); /* (assist) a locked lunge still travelling keeps its hit open till she arrives */
   // the recovery: the next flick (buffered or new) cuts in once past the hit window; a move / jump / dodge breaks out; else it ends at `end`
-  if (m.tc >= A.a1) { if (P.smQ && !P.kd) { P.smQ = false; P.smHnext = P.smQh ?? null; P.smQh = null; smashEnd(m, false); smashGo(null, false); return; } /* (build 474) straight into the next SMASH attack (meleeGo fell to the CURRENT style when the switch is off: the unarmed trigger chain) */
+  if (m.tc >= A.a1) { if (P.smQ && !P.kd) { P.smQ = false; P.smHnext = melStick() ?? P.smQh ?? null; P.smQh = null; /* (MELEE STEER) the stick NOW, not when it was swiped */ smashEnd(m, false); smashGo(null, false); return; } /* (build 474) straight into the next SMASH attack (meleeGo fell to the CURRENT style when the switch is off: the unarmed trigger chain) */
     if (wish.lengthSq() > .04 && m.t > m.T || P.jumpBuf > 0 || input.jump || input.roll) { smashEnd(m, true); return; } }
   if (m.tc >= A.end || P.kd) smashEnd(m, true);
 }

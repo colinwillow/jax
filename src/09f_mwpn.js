@@ -25,7 +25,7 @@ const mwpW = () => MWPNS[MWPN.cur] || MWPNS.saber;
 function mwpGo(side) { const P = player, W = mwpW(); if (!model || P.kd || P.rollT > 0 || P.slideT > 0 || selecting) return false; if (P.melLockT && clock < P.melLockT) return false;
   if (P.mwp) { if (P.mwp.t / P.mwp.dur > .55) { MWPN.q = side; } return true; } /* mid-slash: buffer the next one */
   if (P.mel) return false;
-  let h = P.yaw; if (MWPN.dir === 'CAMERA') h = camYaw; else if (wish.lengthSq() > .04) h = Math.atan2(wish.x, wish.z);
+  let h = P.yaw; if (melStick() !== null) h = melStick(); /* (MELEE STEER, 09b) the left stick first */ else if (MWPN.dir === 'CAMERA') h = camYaw; else if (wish.lengthSq() > .04) h = Math.atan2(wish.x, wish.z);
   const L = melAim(h, W.dur * W.cut[0]); if (L) h = L.h; /* the one melee aim (09b) */
   const hand = MWPN.hands === 'RIGHT ONLY' ? 'Right' : side > 0 ? 'Right' : 'Left', s = MWPN.hands === 'RIGHT ONLY' ? side : side; /* the arc's sweep: toward the swipe */
   P.mwp = { side: s, hand, h, t: 0, dur: W.dur, hitT: new Map(), last: null, fin: false, air: !P.grounded, sm: null, bit: true, mw: true };

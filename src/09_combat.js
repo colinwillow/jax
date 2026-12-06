@@ -480,7 +480,7 @@ function meleeGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT
   const len = rec.full[clip].duration, C = MEL.clip[clip] || {}, pk = melPeaks(rec, clip);
   const dur = air ? (key === 'side' ? MEL.air.spinDur : MEL.air.dur) : C.beat || clamp(len / MEL.rate, MEL.beatMin, MEL.beatMax), at = C.at || (fists ? pk[0] : MEL.at[Math.min(ix, 2)]);
   // heading: where she is aiming / running / facing -- then the magnet
-  let h = aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw;
+  let h = melStick() ?? (aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw); /* (MELEE STEER, 09b) the left stick first */
   let tgtP = null; const maxD = C.max || 2.2, L = melAim(h, dur * (air ? .35 : at)); if (L) h = L.h; /* ONE MELEE AIM (09b melAim): the old per-style locks retired */
   const win = fists ? MEL.fistWin[clip] : null, spend = win ? (win[1] - win[0]) * dur : dur * .725 * (L ? MEL.lock.front : 1);
   const vsm = typeof VSM !== 'undefined' && VSM.on, want = L ? clamp((L.d - MEL.arrive) * (vsm ? VSM.str : 1), 0, Math.max(maxD, MEL.lock.reach, vsm ? VSM.r : 0)) : win && win[2] ? 3.2 : MEL.free;
@@ -499,7 +499,7 @@ function meleeTick(dt) {
   const P = player; P.melChain = Math.max(0, (P.melChain || 0) - dt); smTrack(dt); const m = P.mel; if (!m) return; if (m.sm) { smashTick(m, dt); return; }
   m.t += dt; m.u = m.t / m.dur;
   // a LURCH before every later beat: re-aim at the nearest target and close on it
-  if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { const L = melAim(m.h, MEL.seg.lead); if (L) m.h = L.h;
+  if (m.segI < m.pk.length && m.u >= m.pk[m.segI] - MEL.seg.lead / m.dur) { { const st = melStick(); if (st !== null) m.h = st; } /* (MELEE STEER) the lurch goes where the stick says */ const L = melAim(m.h, MEL.seg.lead); if (L) m.h = L.h;
     const d = L ? clamp(L.d - MEL.arrive, 0, MEL.seg.max) : m.win ? MEL.flow.beat : MEL.seg.free; m.segT = MEL.seg.dur; sfxSet('whoosh', .5, .95, 1.2); m.segV = d / (MEL.seg.dur * (1 - MEL.carry / 2)); m.segI++; }
   if (m.u >= m.at * MEL.from) melSweep(m);
   // (his: "you can press it so fast that it CUTS IT OFF EARLY. There should be a certain PACE to how fast you can do them"): an AIR kick plays at least
