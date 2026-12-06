@@ -1416,7 +1416,8 @@ function gripSave() { try { localStorage.setItem('jax.grip2', JSON.stringify(GRI
 // joints are not used for the pistols any more.
 const GUNGRIP = { pistol: { pos: new THREE.Vector3(.062, -.046, 0), hw: .032 } };
 function gripLocal() { return GUNGRIP.pistol.pos; }
-function gripBones(side) { const rec = RECS[charId]; if (!rec) return null; const key = charId + side; if (GRIP.B[key] !== undefined) return GRIP.B[key];
+function gripRig(rec) { GRIP.root = GRIP.root || {}; if (GRIP.root[charId] === rec.scene) return; GRIP.root[charId] = rec.scene; for (const k of Object.keys(GRIP.B)) if (k.startsWith(charId + 'Right') || k.startsWith(charId + 'Left')) delete GRIP.B[k]; for (const sd in (GRIP.S || {})) GRIP.S[sd].k = null; } /* (1127) the hand caches belong to ONE rig: a freed hero reloads with new bones -- the old ones held the gun on a detached hand */
+function gripBones(side) { const rec = RECS[charId]; if (!rec) return null; gripRig(rec); const key = charId + side; if (GRIP.B[key] !== undefined) return GRIP.B[key];
   const f = n => { let r = null; rec.scene.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + n)) r = o; }); return r; };
   const b = { hand: f('Hand'), m1: f('HandMiddle1'), m3: f('HandMiddle3'), i1: f('HandIndex1'), i3: f('HandIndex3') || f('HandIndex2'), k1: f('HandPinky1') || f('HandRing1'), th: f('HandThumb2') || f('HandThumb1') };
   /* a MITTEN rig (the CYANIDE SUIT: only an index finger + a thumb): the frame comes from the index finger + the thumb (gripFrame) */
@@ -1475,7 +1476,7 @@ const gripPis = () => GRIP.on && isPis(); /* the single pistol too */
 GRIP.fing = (() => { try { return localStorage.getItem('jax.fgrip') !== '0'; } catch (e) { return true; } })(); GRIP.rate = 14; GRIP.S = {}; GRIP.stat = {};
 GRIP.ch = { Index: [.8, .7, .5], Middle: [1, 1, .8], Ring: [1, 1, .8], Pinky: [1, 1, .8], Thumb: [.5, .6, .5] }; GRIP.wMax = { Index: 1.3, Thumb: 1.2, def: 1.5 }; GRIP.rest = .55; GRIP.open = .6; GRIP.openMax = 1.4; GRIP.wrap = 1.4; GRIP.pen = .004;
 const _fgA = new THREE.Vector3(), _fgB = new THREE.Vector3(), _fgC = new THREE.Vector3(), _fgP = new THREE.Vector3(), _fgO = new THREE.Vector3(), _fgN = new THREE.Vector3(), _fgM = new THREE.Matrix4(), _fgQ = new THREE.Quaternion(), _fgQ2 = new THREE.Quaternion();
-function fgChains(side) { const rec = RECS[charId], key = charId + side + 'FG'; if (GRIP.B[key]) return GRIP.B[key]; const L = [];
+function fgChains(side) { const rec = RECS[charId], key = charId + side + 'FG'; if (rec) gripRig(rec); if (GRIP.B[key]) return GRIP.B[key]; const L = [];
   for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) { const ch = []; for (let j = 1; j <= 4; j++) { let r = null; rec.scene.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + 'Hand' + f + j)) r = o; }); if (r) ch.push(r); else break; }
     if (ch.length >= 2 && !(f === 'Thumb' && (CHARS.find(c => c.id === charId) || {}).fgNoThumb)) L.push({ f, ch: ch.slice(0, 3), end: ch[3] || null }); } return GRIP.B[key] = L; } /* fgNoThumb (NEW HERO): his thumb's opening axis cannot clear the gun (1.9-3.9 cm in) -- the clip's thumb is left as it was */
 function fgHeld(side) { const out = []; const add = (g, nm) => { if (g && g.visible && g.parent) out.push([g, nm]); };
