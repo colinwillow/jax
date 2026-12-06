@@ -709,7 +709,7 @@ document.addEventListener('pointerdown', e => { if (!e.isTrusted || !selecting |
 window.MSHOT = MSHOT; // (debug: timings)
 function mshotSet(on) { MSHOT.on = on; try { localStorage.setItem('jax.mshot', on ? '1' : '0'); } catch (e) {} }
 // ---- THE ROBOT'S SIZE (his: "the little robot is small compared to her on desktop vs. mobile portrait"): one ratio to HER on-screen height, beside her head
-const SBOT = { el: document.getElementById('selbot'), k: .45, kMoon: .28, upMoon: 1.1, Hm: {}, cur: null, t: 0 };
+const SBOT = { down: .22, maxDown: .55, el: document.getElementById('selbot'), k: .45, kMoon: .28, upMoon: 1.1, Hm: {}, cur: null, t: 0 };
 // (build 466, his: "the little robot was glitching, popping to the side by a few pixels"): no more head-bone snapping every 250 ms -- the anchor is
 // her ROOT plus her standing height (measured once per hero from the head bone), projected EVERY frame and damped, so it glides with the camera's sway
 function selBotTick() { if (!selecting || !model) return; const now = performance.now(), dt = Math.min(.1, (now - (SBOT.t || now)) / 1000); SBOT.t = now;
@@ -717,7 +717,14 @@ function selBotTick() { if (!selecting || !model) return; const now = performanc
     Hm = SBOT.Hm[charId] = Math.max(1, h.getWorldPosition(new THREE.Vector3()).y + .14 - f.y); }
   const f = selRoot.getWorldPosition(new THREE.Vector3()), top = f.clone(); top.y += Hm; f.project(camera); top.project(camera);
   const hx = (top.x + 1) / 2 * innerWidth, hy = (1 - top.y) / 2 * innerHeight, fy = (1 - f.y) / 2 * innerHeight, mo = document.body.classList.contains('tqmoon'), H = Math.max(40, fy - hy), bh = H * (mo ? SBOT.kMoon : SBOT.k), bw = bh * 479 / 520; /* (build 654, his: 'the little flying robot ... smaller and up higher') on his moon title */
-  const want = [clamp(hx + H * .22, 4, innerWidth - bw - 4), clamp(hy - bh * (mo ? SBOT.upMoon : .15), 4, innerHeight - bh - 4), bw];
+  let wy = hy - bh * (mo ? SBOT.upMoon : .15 - SBOT.down); const wx = clamp(hx + H * .22, 4, innerWidth - bw - 4);
+  /* (1187, his: "the bot should come down a smidge, or at least go on top of the logo title card") a smidge lower (SBOT.down of its height), and clear of the
+     CYANIDE logo's screen rect (its inked middle: 86 % wide, 78 % tall): if it would overlap, its top drops to the logo's bottom -- never past her shoulders
+     (SBOT.maxDown); anything still overlapping draws OVER the logo (tbotTick) */
+  { const L = TLOGO.el || document.getElementById('logo'), lr = L && L.offsetWidth > 0 ? L.getBoundingClientRect() : null;
+    if (lr) { const ix = lr.width * .07, iy = lr.height * .11, l0 = lr.left + ix, l1 = lr.right - ix, t0 = lr.top + iy, t1 = lr.bottom - iy;
+      if (wx < l1 && wx + bw > l0 && wy < t1 && wy + bh > t0) wy = Math.min(t1 + 2, hy + bh * SBOT.maxDown); } SBOT.logoHit = !!lr && wx < lr.right && wy < lr.bottom - lr.height * .11; }
+  const want = [wx, clamp(wy, 4, innerHeight - bh - 4), bw];
   if (!SBOT.cur || Math.abs(SBOT.cur[2] - bw) > bw * .5) SBOT.cur = want.slice(); else { const a = 1 - Math.exp(-dt * 6); for (let q = 0; q < 3; q++) SBOT.cur[q] += (want[q] - SBOT.cur[q]) * a; }
   const S = SBOT.el.style; S.right = 'auto'; S.width = SBOT.cur[2].toFixed(1) + 'px'; S.left = SBOT.cur[0].toFixed(1) + 'px'; S.top = SBOT.cur[1].toFixed(1) + 'px'; }
 // ---- (build 841, his: "rotate all the characters' LEFT arm up and put a pistol in it ... maybe mirror it ... when you press START she shoots the robot and the
@@ -929,6 +936,7 @@ function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { tbotLoad(); re
   R.lookAt(camera.position); R.rotateY(Math.sin(TBOT.t * .55) * .38 - .25); R.rotateX(Math.sin(TBOT.t * .8) * .06 + .08); // a slow sway, mostly facing her camera
   for (const P of TBOT.parts) if (P.arm && TBOT.blowT < 0) P.m.rotation.z = Math.sin(TBOT.t * 2 + .6) * .12 * P.arm; // the claws swing with the bob
   if (TBOT.light) TBOT.light.intensity = TBOT.blowT >= 0 ? 0 : (.9 + .3 * Math.sin(TBOT.t * 9) * Math.sin(TBOT.t * 2.3) + (Math.random() < .015 ? -.7 : 0)) * .22; // a flicker
+  { const top = !!(typeof TBAY !== 'undefined' && TBAY.off); if (TBOT.top !== top) { TBOT.top = top; R.traverse(o => { if (!o.isMesh) return; o.renderOrder = top ? 10000 : 0; for (const m of [].concat(o.material)) { if (m.userData.op0 === undefined) m.userData.op0 = m.transparent; m.transparent = top || m.userData.op0; m.needsUpdate = true; } }); } } /* (1187) in the CHAMBER the logo draws last (9999, no depth test): the bot joins the transparent pass after it, so it sits ON the logo, never under it */
   R.visible = true; R.updateMatrixWorld(true); TBOT.eye.copy(new THREE.Vector3(0, .05, .2)).applyMatrix4(TBOT.body.matrixWorld);
   if (TBOT.blowT >= 0) { TBOT.blowT += dt; const g = 9.8 * H; for (const P of TBOT.parts) { P.v.y -= g * dt; P.m.position.addScaledVector(P.v, dt / R.scale.x); P.m.rotation.x += P.w.x * dt; P.m.rotation.y += P.w.y * dt; P.m.rotation.z += P.w.z * dt; const s = Math.max(0, 1 - Math.max(0, TBOT.blowT - .9) / .5); P.m.scale.setScalar(s); } }
   for (let i = TBOT.fx.length - 1; i >= 0; i--) { const F = TBOT.fx[i]; F.t += dt; const u = F.t / F.T; if (u >= 1) { stage.remove(F.o); TBOT.fx.splice(i, 1); continue; } F.f(F.o, u, dt); } }
