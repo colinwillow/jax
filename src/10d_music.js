@@ -128,5 +128,5 @@ function musFrame(now) { const g = MUSS.g, el = MUSS.el; if (!el || !el.classLis
   g.fillStyle = '#ff2bd6'; g.font = '900 20px system-ui, sans-serif'; g.textAlign = 'center'; g.shadowColor = '#ff2bd6'; g.shadowBlur = 10; g.fillText('CYANIDE  ·  BOOM-01', W / 2, 128 - 4 + 0); g.shadowBlur = 0; g.textAlign = 'left'; }
 /* the title ring's MUSIC block (MMS.main: the ring + the old tile menu both read it), before OPTIONS */
 { const tiles = MMS.main.tiles, at = tiles.findIndex(T => T.l === 'OPTIONS');
-  tiles.splice(at < 0 ? tiles.length : at, 0, { l: 'MUSIC', s: 'the boombox station', path: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3z', f: () => musOpen() }); }
+  tiles.splice(at < 0 ? tiles.length : at, 0, { l: 'TUNES', s: 'the boombox station', path: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3z', f: () => musOpen() }); }
 setTimeout(() => { if (window.JAX) window.JAX.music = { open: musOpen, close: musClose, MUSN, st: () => ({ on: MUSIC.on, i: MUSIC.i, src: MUSIC.el && MUSIC.el.src, paused: MUSIC.el ? MUSIC.el.paused : null, ring: RING.root ? RING.root.visible : null, items: (RING.items || []).map(T => T.l).join(','), saved: localStorage.getItem('jax.musict') }) }; }, 0);

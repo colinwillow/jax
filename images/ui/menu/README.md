@@ -15,7 +15,8 @@ Each title ring-menu block shows a BUTTON PLATE as its face: `images/ui/menu/pla
 
 The id is the item's label in lower case, with every run of other characters replaced by `_`.
 
-- Main ring: `play_story`, `online`, `robugs` (not made yet: the block shows text), `character`, `locker`, `options`, `dev`.
+- Main ring: `play_story`, `online`, `robugs`, `character`, `locker`, `tunes` (the music station, labelled TUNES), `options`, `dev`.
+- Build 1236: his matching 3:1 set (images/reference/ui/menu_cards/*_src.png) for play_story / online / robugs / locker / tunes / options, all cut from ONE common box at ONE scale (640 x 212), so they read as a family.
 - DEV ring: `sandbox`, `extras`. CUBE ZONE lives in the SANDBOX list only.
 - Sub-rings:
   - every sub-ring: `back`;
