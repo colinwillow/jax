@@ -54,8 +54,19 @@ ARMMAT.userData.U = { uSelf: { value: .22 }, uHotP: { value: new THREE.Vector3(0
 /* + the WORK LIGHT: while a beam / weld burns, the metal near its contact point picks up a flickering hot light (a uniform, not a THREE light) */
 ARMMAT.onBeforeCompile = sh => { Object.assign(sh.uniforms, ARMMAT.userData.U);
   sh.vertexShader = 'varying vec3 vArmW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vArmW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  /* (his: "the black part of the heads looks very plain, a flat colour -- needs a subtle gunmetal texture") the DARK vertex colours (gunmetal, hubs, the
+     tool heads) get BRUSHED GUNMETAL from the same panel map, sampled finer: bright fine scratches + worn edges added (a multiply barely shows on near-black),
+     a brushed streak, more metal, roughness that varies with the wear -- so it catches the light. Same material, no new draws. */
+  sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float armDk = 1. - smoothstep(.07, .24, dot(vColor.rgb, vec3(.3333)));
+    vec3 armT = texture2D(map, vMapUv * 2.7).rgb; float armS = armT.g - .84;
+    float armB = .5 + .5 * sin(vMapUv.x * 380. + vMapUv.y * 23. + armT.r * 14.);
+    diffuseColor.rgb += armDk * (max(armS, 0.) * .62 + armB * .03) * vec3(.82, .84, .9);
+    diffuseColor.rgb *= 1. + armDk * min(armS, 0.) * .7;`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .3 + .38 * armB + .25 * (1. - armT.g), armDk);')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, .78, armDk);');
   sh.fragmentShader = 'uniform float uSelf, uHotK; uniform vec3 uHotP, uHotC; varying vec3 vArmW;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSelf;\n { float d = length(vArmW - uHotP); totalEmissiveRadiance += uHotC * diffuseColor.rgb * uHotK * 2.2 / (1.0 + d * d * 60.0); }'); };
-ARMMAT.customProgramCacheKey = () => 'armBody2';
+ARMMAT.customProgramCacheKey = () => 'armBody3';
 // the strips: unlit vertex colour x a per-arm pulse. aK = how far along the arm (0 = mount, 1 = tool tip): the pulse runs down it while it works.
 function armGlowMat() { const U = { uT: { value: 0 }, uAct: { value: 0 }, uOn: { value: 1 } };
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'armGlow'; m.userData.U = U;
