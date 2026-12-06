@@ -664,7 +664,7 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
     Object.assign(el.style, { zIndex: '2147483000', background: `url(${art}) ${pos} / cover no-repeat, url(${boot}) ${pos} / cover no-repeat, #0f0d19` }); }
   document.body.appendChild(el); const fill = el.querySelector('#lfill'); let p = 0, want = .15; const setP = v => { want = Math.max(want, v); };
   const iv = setInterval(() => { p += (Math.min(want, .97) - p) * .15; fill.style.width = (p * 58.2).toFixed(2) + '%'; PLOAD.prog = p; }, 50);
-  try { if (window.embMount) PLOAD.emb = window.embMount(el, { prog: () => PLOAD.prog || 0 }); } catch (e) { console.warn('play loader emblem', e); } /* (1044, his: the second loading screen still had the old bar) the same animated EMBLEM, following this loader's progress, fading with it */
+  try { if (window.embMount) PLOAD.emb = window.embMount(el, { prog: () => PLOAD.prog || 0 }); } catch (e) { console.warn('play loader emblem', e); } try { if (window.loadArt) window.loadArt(el); } catch (e) {} /* (1047) his palm art behind it too */ /* (1044, his: the second loading screen still had the old bar) the same animated EMBLEM, following this loader's progress, fading with it */
   const t0 = performance.now(), p0 = renderer.info.programs.length, frame = () => new Promise(r => requestAnimationFrame(() => r())), wait = ms => new Promise(r => setTimeout(r, ms));
   (async () => {
     const shown = [], culled = [];
