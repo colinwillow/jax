@@ -92,7 +92,8 @@ const PWD = {
   pierce: { name: 'PIERCE', c: 0xb48cff, dur: 12, glyph: '⟶', parts: [['needle', 0, 0, 0, 0, 0, Math.PI / 2]] },
   shield: { name: 'SHIELD', c: 0x4aa8ff, dur: 8, glyph: '◎', parts: [['shell', 0, 0, 0, 0, 0, 0], ['core', 0, 0, 0, 0, 0, 0]] },
   /* (1029) the DRONE power-ups (12c): thrown up from the rail, never a timed bullet mod (drone: 1 keeps them out of the random power roll + pwOn) */
-  radar: { name: 'RADAR DRONE', c: 0x3aff9a, dur: 20, glyph: '◉', drone: 1, parts: [['core', 0, 0, 0, 0, 0, 0]] } };
+  radar: { name: 'RADAR DRONE', c: 0x3aff9a, dur: 20, glyph: '◉', drone: 1, parts: [['core', 0, 0, 0, 0, 0, 0]] },
+  helper: { name: 'HELPER DRONE', c: 0xffbe3c, dur: 30, glyph: '⌖', drone: 1, parts: [['core', 0, 0, 0, 0, 0, 0]] } };
 const PW = { on: {}, max: 2, rapidK: .5, dmgK: 2.5, fastK: 1.9, pierceN: 3, spreadA: .13, boomR: 1.25, boomCd: .085, boomT: 0 };
 const PWGEO = { cube: new THREE.BoxGeometry(.24, .24, .24), ico: new THREE.IcosahedronGeometry(.17, 0), arrow: new THREE.ConeGeometry(.11, .26, 4), bar: new THREE.BoxGeometry(.34, .05, .1),
   fan: new THREE.ConeGeometry(.05, .3, 3).translate(0, .15, 0), needle: new THREE.OctahedronGeometry(.1, 0).scale(1, 3.2, 1), shell: new THREE.IcosahedronGeometry(.2, 1), core: new THREE.IcosahedronGeometry(.08, 0),
@@ -103,7 +104,7 @@ PWMAT.shield = new THREE.MeshBasicMaterial({ color: new THREE.Color(PWD.shield.c
 // the game's style a bit more, for all the power-ups"): one shared builder -- a small bevelled block canister in the game's painted-block language (a dark
 // metal body, chunky caps in the power's colour, a glowing core band through the middle with the power's GLYPH on both faces), spinning + bobbing like
 // every drop, the gold rim when she's near. POWERUP_MODELS[kind] = a function returning his custom beacon later (one line per type); null = the canister.
-const POWERUP_MODELS = { power: null, explosive: null, fast: null, rapid: null, spread: null, pierce: null, shield: null, radar: null };
+const POWERUP_MODELS = { power: null, explosive: null, fast: null, rapid: null, spread: null, pierce: null, shield: null, radar: null, helper: null };
 const PCAN = { body: bevTag(new THREE.BoxGeometry(.2, .3, .2)), capG: bevTag(new THREE.BoxGeometry(.26, .07, .26)), coreG: new THREE.BoxGeometry(.205, .12, .205), face: new THREE.PlaneGeometry(.15, .15),
   metal: new THREE.MeshStandardMaterial({ color: 0x2c2e3a, roughness: .5, metalness: .55 }), cap: {}, core: {}, icon: {} };
 function pcanGlyph(k) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.font = '900 46px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(PWD[k].glyph, 32, 35);
@@ -204,7 +205,7 @@ function pwTick(dt) { const P = player;
 // card, a 3-D CANISTER (powerupModel) materializes at that screen point and arcs into her chest (pickFly) -> the splash, its NAME in the banner, the effect
 // on (pwOn), and a CHARGE SHELL on her own mesh (CHG: a fresnel copy of her skinned meshes in its colour, like the shield's) for as long as it lasts.
 // POWER DROPS (perf): how often power tokens roll (x INV.dropK; 3 for now, so he can play with it).
-const POWERUPS = {}; for (const k of ['explosive', 'rapid', 'power', 'spread', 'pierce', 'fast', 'shield', 'radar']) { const D = PWD[k]; POWERUPS[k] = { id: k, name: D.name, c: D.c, col: '#' + new THREE.Color(D.c).getHexString(), dur: D.dur, glyph: D.glyph, icon: './images/ui/pw_' + k + '.webp', apply: () => pwOn(k), remove: () => pwOff(k) }; }
+const POWERUPS = {}; for (const k of ['explosive', 'rapid', 'power', 'spread', 'pierce', 'fast', 'shield', 'radar', 'helper']) { const D = PWD[k]; POWERUPS[k] = { id: k, name: D.name, c: D.c, col: '#' + new THREE.Color(D.c).getHexString(), dur: D.dur, glyph: D.glyph, icon: './images/ui/pw_' + k + '.webp', apply: () => pwOn(k), remove: () => pwOff(k) }; }
 for (const k in POWERUPS) if (PWD[k].drone) Object.assign(POWERUPS[k], { drone: 1, apply: () => { if (!droneThrow(k)) INV.n[k] = (INV.n[k] || 0) + 1; }, remove: () => {} }); /* (1029) a DRONE: tapping it = she throws it up (12c) */
 const INV = { n: {}, side: 'left', dropK: 3, el: null, btn: {} };
 /* (779) his three badge sets: '' = COLOUR frames (default), '_p' = PINK frames, '_l' = LABELLED; perf POWER ICONS */ INV.sty = ''; try { const v = localStorage.getItem('jax.pwsty'); if (v === '_p' || v === '_l' || v === '_g') INV.sty = v; } catch (e) {} INV.op = .62; /* (785, his: 'too LOUD') smaller (40px) + semi-transparent; '_g' = the old GLASS glyph buttons */

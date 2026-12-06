@@ -6,7 +6,7 @@
 //    a point that drifts after its owner, for RADAR.dur s. While it is up, drnRadarReveal() is fed: EVERY ENEMY shows on the minimap (11b mapDraw ->
 //    drnMapDraw: red diamonds + a sweep), for the owner's whole team (co-op: everyone; versus: team-mates; bots on your side count). It can be shot down
 //    (RADAR.hp): the reveal ends with it, and it SHATTERS (05d hiveShatter on each of its parts + sparks + a metal crunch).
-//  * HELPER (build 1030): see the HELPER block below.
+//  * HELPER (build 1037): see the HELPER block below.
 // Shared plumbing (one copy for both kinds):
 //  * ONE LIST of the drones this phone OWNS (DRN.list: hers + her bots'), and GHOSTS (DRN.ghost) for the drones other phones own, streamed (11_net events:
 //    'drn' = the owner's states at DRN.hz, 'drnx' = gone (x = shattered), 'drnh' = a hit on a ghost, sent to its owner, who applies it). Owner-authoritative.
@@ -15,10 +15,10 @@
 //    golem). Hostility = the shooter vs the drone's OWNER (botHostile / netMate); enemies are hostile to every drone.
 //  * BOTS: a bot walking over a drone drop throws it at once (12 botLootTake -> drnBotTake); bots want one when they have none (botLootGoal).
 // Perf PLAYER & MOVES: DRONE SPAWN buttons (throw now / one in hand), RADAR TIME, RADAR HP, DRONE DROPS. Debug: JAX.drone (reveal = drnRadarReveal, which also feeds 11b radarReveal / JAX.radarReveal).
-const DRN = { list: [], ghost: new Map(), uid: 1, hz: 100, netT: 0, reveal: 0, revealTeam: null, dropW: 3, kinds: ['radar'], err: '' };
+const DRN = { list: [], ghost: new Map(), uid: 1, hz: 100, netT: 0, reveal: 0, revealTeam: null, dropW: 3, kinds: ['radar', 'helper'], err: '' };
 const RADAR = { dur: 20, hp: 6, alt: 11, r: 7, w: .45, scale: 1.7, unfold: .7, hitR: .62, drift: .25 };
 try { const o = JSON.parse(localStorage.getItem('jax.drone') || '{}'); if (o.rdur > 0) RADAR.dur = o.rdur; if (o.rhp > 0) RADAR.hp = o.rhp; if (o.dw >= 0) DRN.dropW = o.dw; } catch (e) {}
-function drnSave() { try { localStorage.setItem('jax.drone', JSON.stringify({ rdur: RADAR.dur, rhp: RADAR.hp, dw: DRN.dropW })); } catch (e) {} }
+function drnSave() { try { localStorage.setItem('jax.drone', JSON.stringify({ rdur: RADAR.dur, rhp: RADAR.hp, dw: DRN.dropW, hdur: HELPER.dur, hn: HELPER.n, hhp: HELPER.hp })); } catch (e) {} }
 const _dV = new THREE.Vector3(), _dV2 = new THREE.Vector3(), _dV3 = new THREE.Vector3(), _dUp = new THREE.Vector3(0, 1, 0);
 // ---- the looks: shared geometry, a hull material per drone (so a hit flashes only that one)
 const DRG = { hull: new THREE.SphereGeometry(.3, 18, 12), band: new THREE.TorusGeometry(.305, .022, 6, 28), arm: new THREE.BoxGeometry(.42, .045, .07).translate(.21, 0, 0),
@@ -65,7 +65,7 @@ function drnSpawn(kind, at, vel, bot = null, uid = null) { const m = drnMesh(kin
   D.dur = kind === 'radar' ? RADAR.dur : (typeof HELPER !== 'undefined' ? HELPER.dur : 30); DRN.list.push(D); if (kind === 'helper' && typeof drnHelperInit === 'function') drnHelperInit(D);
   return D; }
 // ---- every frame
-function droneTick(dt) { if (!DRN.list.length && !DRN.ghost.size) return; const now = performance.now();
+function droneTick(dt) { if (DRB.length) drnBullets(dt); if (!DRN.list.length && !DRN.ghost.size) return; const now = performance.now();
   for (let i = DRN.list.length - 1; i >= 0; i--) { const D = DRN.list[i]; if (D.dead) { DRN.list.splice(i, 1); continue; }
     try { if (D.bot && (!BOT.list.includes(D.bot))) { drnGone(D, false); continue; } D.t += dt; if (D.kind === 'radar') drnRadarStep(D, dt); else if (typeof drnHelperStep === 'function') drnHelperStep(D, dt); drnLook(D, dt); }
     catch (e) { DRN.err = 'step ' + e.message; drnGone(D, false); } }
@@ -116,7 +116,7 @@ function drnMapDraw(g, sx, sy, Cx, Cy, Rp, now) { if (!drnRadarOn()) return; con
   if (NET.on && NET.vs) for (const id of netHumanIds()) { const Q = NET.peers[id]; if (Q && Q.model && Q.model.visible && !netMate(id)) mark(Q.model.position.x, Q.model.position.z, true); }
   g.globalAlpha = .9; g.fillStyle = '#ff6a6a'; g.font = '900 8px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('UAV', Cx, Cy + Math.min(Rp * .62, 30)); g.restore(); }
 // ---- HITS
-function drnHitR(D) { return D.kind === 'radar' ? RADAR.hitR * (.6 + .4 * D.u) : (typeof HELPER !== 'undefined' ? HELPER.hitR : .4); }
+function drnHitR(D) { return D.kind === 'radar' ? RADAR.hitR * (.6 + .4 * D.u) : HELPER.hitR * (D.small || 1); }
 function droneShot(p, dir, dmg) { if (!DRN.list.length && !DRN.ghost.size) return false; const sh = BOT.shooter || BOT.you; let hit = null;
   drnAll(D => { if (hit || D.ph === 'leave') return; const r = drnHitR(D); if (Math.abs(p.x - D.pos.x) > r || Math.abs(p.y - D.pos.y) > r || Math.abs(p.z - D.pos.z) > r) return; if (p.distanceTo(D.pos) > r || !drnFoe(sh, D)) return; hit = D; });
   if (!hit) return false; droneHurt(hit, dmg, dir, sh, p.clone()); return true; }
@@ -168,15 +168,105 @@ function drnBotWants(B, D) { return D.type === 'power' && PWD[D.sub] && PWD[D.su
 function drnBotCands(B, out) { drnAll(D => { if (D.ph === 'ball' || D.ph === 'leave' || !drnFoe(B, D)) return; if (D.pos.distanceTo(B.pos) > BOTB.see) return; out.push({ ref: D, p: D.pos, v: D.vel || _bZero, hp: 1, h: 0, golem: true }); }); }
 // ---- loot: a drop of a drone power-up (05g lootRoll 'drone'), which kind
 function droneRollKind() { return pickOf(Math.random, DRN.kinds); }
+// ---- THE HELPER DRONE (build 1037): the ball flattens into a small DISC (a dome on top, the rim ring, two little guns under it) and follows its owner on a
+// LEASH (HELPER.near..far m, up and around): its own flight -- an orbit that changes speed + direction, a breathing radius + height, leading where the owner
+// runs, STRAFING across the line to its target while it fights, banking into its turns, pitching with its pushes, a little bob; walls lift it over, too far
+// = it hurries, way too far = it blinks back. It shoots what IT can see (line of sight, HELPER.range m): robots + every enemy, hostile bots, enemy heroes in
+// versus (slower + looser vs heroes: HELPER.cdHero), hostile drones -- its two guns alternate, modest damage (HELPER.dmg). HELPER.hp (not one tap). One
+// throw = HELPER.n discs (perf 1-3; more = each weaker). HELPER.dur s, then it powers down. Bullets: its own list through the real bulletHit (09), the
+// owner as the shooter (BOT.shooter for a bot's), so hits / kills / co-op enemy damage go where the owner's would; the far phones see tracers (netShot).
+const HELPER = { dur: 30, hp: 4, n: 1, hitR: .42, dmg: .35, cd: .2, cdHero: .55, err: .025, errHero: .07, range: 22, vmax: 13, amax: 34, near: 4, far: 8, scale: 1.15, open: .5 };
+try { const o = JSON.parse(localStorage.getItem('jax.drone') || '{}'); if (o.hdur > 0) HELPER.dur = o.hdur; if (o.hn >= 1) HELPER.n = o.hn; if (o.hhp > 0) HELPER.hp = o.hhp; } catch (e) {}
+const DRB = [];
+function drnHelperMesh() { const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const hullM = DRM.metal.clone(), acc = drnAccent('helper'), disc = new THREE.Mesh(DRG.hdisc, hullM), rim = new THREE.Mesh(DRG.hrim, acc), dome = new THREE.Mesh(DRG.hdome, DRM.dark), belly = new THREE.Mesh(DRG.hbelly, DRM.dark);
+  rim.rotation.x = Math.PI / 2; dome.position.y = .03; belly.position.y = -.035; disc.castShadow = true; body.add(disc, rim, dome, belly);
+  const guns = []; for (const s of [-1, 1]) { const g = new THREE.Group(); g.position.set(s * .17, -.06, .02); const mount = new THREE.Mesh(DRG.hmount, DRM.dark), bar = new THREE.Mesh(DRG.hbar, DRM.metal); bar.position.z = .1; g.add(mount, bar); body.add(g); guns.push(g); }
+  const lamp = new THREE.Mesh(DRG.lamp, DRM.red); lamp.position.set(0, .1, .06); lamp.scale.setScalar(.6); body.add(lamp);
+  root.userData = { body, hullM, acc, guns, disc, rim, dome, lamp }; return root; }
+Object.assign(DRG, { hdisc: new THREE.CylinderGeometry(.3, .26, .07, 24), hrim: new THREE.TorusGeometry(.3, .02, 6, 30), hdome: new THREE.SphereGeometry(.13, 14, 8, 0, 6.2832, 0, Math.PI / 2),
+  hbelly: new THREE.CylinderGeometry(.12, .16, .04, 16), hmount: new THREE.BoxGeometry(.06, .06, .08), hbar: new THREE.CylinderGeometry(.016, .016, .2, 6).rotateX(Math.PI / 2) });
+// u: 0 = a ball (the disc + rim folded into a sphere-ish lump, guns in), 1 = the flying disc
+function drnHelperPose(D, dt) { const m = D.m, U = m.userData, u = D.u, e = u * u * (3 - 2 * u);
+  U.disc.scale.set(.62 + .38 * e, 1 + 3.2 * (1 - e), .62 + .38 * e); U.rim.scale.setScalar(.35 + .65 * e); U.dome.scale.setScalar(1.4 - .4 * e);
+  for (const g of U.guns) { g.scale.setScalar(Math.max(.01, e)); g.rotation.x = damp(g.rotation.x, D.gunP || 0, 10, dt); }
+  U.body.position.y = Math.sin((clock + D.seed) * 3.1) * .06 * e;
+  if (D.ph === 'ball' && !D.ghost) m.rotateX(D.t * 10);
+  m.scale.setScalar(HELPER.scale * (.7 + .3 * e) * (D.leaveK ?? 1) * (D.small || 1)); }
+function drnHelperInit(D) { D.angW = (Math.random() < .5 ? -1 : 1) * rand(.7, 1.3); D.swT = rand(2.5, 5); D.rr = rand(HELPER.near, HELPER.far); D.hh = rand(2.2, 4); D.fireCd = rand(.3, .6); D.gun = 0; D.tgt = null; D.scanT = 0; D.st = rand(-1, 1);
+  if (D.sib == null) { D.small = HELPER.n > 1 ? .82 : 1; D.hp = HELPER.hp * (HELPER.n > 1 ? .6 : 1); D.dmgK = HELPER.n > 1 ? .55 : 1; } }
+const _hT = new THREE.Vector3(), _hA = new THREE.Vector3(), _hE = new THREE.Vector3();
+// what it can shoot: [pos, vel, aimY, kind] -- 'hero' slows + loosens its fire
+function drnHelperScan(D) { const own = drnOwner(D), R = HELPER.range; let best = null, bs = 1e9; _hE.copy(D.pos);
+  const consider = (p, v, ay, kind, ref) => { const d = Math.hypot(p.x - D.pos.x, p.y + ay - D.pos.y, p.z - D.pos.z); if (d > R) return; const s = d + (kind === 'hero' ? 2 : 0) + (D.tgt && D.tgt.ref === ref ? -4 : 0); if (s >= bs) return;
+    if (!losClear(_hE.clone(), _hT.set(p.x, p.y + ay, p.z))) return; bs = s; best = { p, v, ay, kind, ref }; };
+  if (ENEMY.on && !NET.freeze) for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; consider(G.pos, G.vel || _bZero, G.cy || (G.h || 1.4) * .55, 'enemy', G); }
+  for (const B of BOT.list) if (B !== D.bot && !B.down && B.root.visible && botHostile(own, B)) consider(B.pos, B.vel, 1, 'hero', B);
+  if (own !== BOT.you && !selecting && !player.down && botHostile(own, BOT.you)) consider(player.pos, player.vel, 1, 'hero', BOT.you);
+  if (NET.on && NET.vs) for (const id of netHumanIds()) { const Q = NET.peers[id]; if (!Q.model || !Q.model.visible || Q.down) continue; if (own === BOT.you ? netMate(id) : !botHostile(own, netHumanRec(id))) continue; consider(Q.model.position, _bZero, 1, 'hero', Q); }
+  drnAll(X => { if (X !== D && X.ph !== 'ball' && X.ph !== 'leave' && drnFoe(own, X)) consider(X.pos, X.vel || _bZero, 0, 'drone', X); });
+  return best; }
+function drnHelperStep(D, dt) { const own = D.bot ? D.bot.pos : player.pos, ov = D.bot ? D.bot.vel : player.vel;
+  if (D.ph === 'ball') { D.vel.y -= 20 * dt; D.pos.addScaledVector(D.vel, dt); if (D.vel.y <= 2 || D.t > .8) { D.ph = 'open'; D.pt = 0; drnSfx(D, 'open'); drnHelperSplit(D); } return; }
+  if (D.ph === 'open') { D.pt += dt; D.u = Math.min(1, D.pt / HELPER.open); D.vel.multiplyScalar(Math.exp(-5 * dt)); D.pos.addScaledVector(D.vel, dt); D.yaw += dt * 9 * (1 - D.u); if (D.u >= 1) D.ph = 'fly'; return; }
+  if (D.t > D.dur && D.ph !== 'leave') { D.ph = 'leave'; D.lt = 0; drnSfx(D, 'open'); }
+  if (D.ph === 'leave') { D.lt += dt; D.u = Math.max(0, 1 - D.lt / .5); D.vel.y -= 14 * dt; D.vel.multiplyScalar(Math.exp(-1.5 * dt)); D.pos.addScaledVector(D.vel, dt); D.leaveK = Math.max(0, 1 - Math.max(0, D.lt - .45) / .4); if (D.lt > .85) { puff(D.pos.clone(), _dV.set(0, 1, 0), .4, .25, .5, 0xffffff, 0xffbe3c, true, .6, 2); drnGone(D, false); } return; }
+  // the target, re-picked 4 times a second
+  D.scanT -= dt; if (D.scanT <= 0) { D.scanT = .25 + Math.random() * .08; D.tgt = drnHelperScan(D); }
+  const T = D.tgt; if (T && T.ref && (T.ref.alive === false || T.ref.down || T.ref.dead)) D.tgt = null;
+  // where it wants to be: an orbit round the owner (speed + direction changing, radius + height breathing), leading the owner's run; vs a target it swings
+  // to the target's side of the owner and STRAFES across the line to it
+  D.swT -= dt; if (D.swT <= 0) { D.swT = rand(2.5, 6); D.angW = (Math.random() < .35 ? -Math.sign(D.angW) : Math.sign(D.angW)) * rand(.6, 1.5); }
+  D.rr = damp(D.rr, HELPER.near + (HELPER.far - HELPER.near) * (.5 + .5 * Math.sin(D.t * .37 + D.seed)), 1.5, dt); D.hh = 2.4 + 1.6 * (.5 + .5 * Math.sin(D.t * .29 + D.seed * 2));
+  D.ang += D.angW * dt; let wx = own.x + Math.sin(D.ang) * D.rr + ov.x * .45, wz = own.z + Math.cos(D.ang) * D.rr + ov.z * .45, wy = own.y + D.hh;
+  if (D.tgt) { const tp = D.tgt.p, a = Math.atan2(tp.x - own.x, tp.z - own.z) + D.st * .9 + Math.sin(D.t * 1.7 + D.seed) * .45, r = Math.min(D.rr, 6);
+    wx = own.x + Math.sin(a) * r + ov.x * .3; wz = own.z + Math.cos(a) * r + ov.z * .3; wy = own.y + 2.2 + 1.2 * (.5 + .5 * Math.sin(D.t * 2.3)); if (Math.random() < dt * .4) D.st = rand(-1, 1); }
+  { const g = groundUnder(wx, wz, wy + 1); if (wy < g + 1.4) wy = g + 1.4; }
+  const dOwn = Math.hypot(D.pos.x - own.x, D.pos.z - own.z); if (dOwn > 22 || Math.abs(D.pos.y - own.y) > 18) { D.pos.set(own.x - Math.sin(D.ang) * 2, own.y + 3, own.z - Math.cos(D.ang) * 2); D.vel.set(0, 0, 0); }
+  const K = dOwn > HELPER.far * 1.6 ? 16 : 9, C = dOwn > HELPER.far * 1.6 ? 4.5 : 4.2;
+  let ax = (wx - D.pos.x) * K - D.vel.x * C, ay = (wy - D.pos.y) * K * .8 - D.vel.y * C, az = (wz - D.pos.z) * K - D.vel.z * C; const al = Math.hypot(ax, ay, az); if (al > HELPER.amax) { const k = HELPER.amax / al; ax *= k; ay *= k; az *= k; }
+  D.vel.x += ax * dt; D.vel.y += ay * dt; D.vel.z += az * dt; const vl = D.vel.length(); if (vl > HELPER.vmax) D.vel.multiplyScalar(HELPER.vmax / vl);
+  // walls: a probe ahead lifts it over / slides it along
+  _hA.copy(D.pos).addScaledVector(D.vel, .25); if (wSolid(_hA)) { D.vel.y = Math.max(D.vel.y, 5); D.vel.x *= .5; D.vel.z *= .5; }
+  D.pos.addScaledVector(D.vel, dt); if (wSolid(D.pos)) D.pos.y += 4 * dt;
+  // the look: face the target (else its travel), bank into the sideways push, pitch with the forward push
+  const fy = D.tgt ? Math.atan2(D.tgt.p.x - D.pos.x, D.tgt.p.z - D.pos.z) : Math.hypot(D.vel.x, D.vel.z) > .8 ? Math.atan2(D.vel.x, D.vel.z) : D.yaw;
+  D.yaw = damp(D.yaw, D.yaw + wrapA(fy - D.yaw), 7, dt); const sy = Math.sin(D.yaw), cy = Math.cos(D.yaw), side = ax * cy - az * sy, fwd = ax * sy + az * cy;
+  D.bank = damp(D.bank, clamp(-side * .02, -.6, .6), 6, dt); D.pitch = damp(D.pitch || 0, clamp(fwd * .012, -.35, .35), 6, dt);
+  drnHelperFire(D, dt); }
+// one ball, HELPER.n discs: the others pop out of it at the transform, each on its own orbit phase
+function drnHelperSplit(D) { if (D.sib != null) return; for (let k = 1; k < HELPER.n; k++) { const S = drnSpawn('helper', D.pos.clone(), new THREE.Vector3(rand(-3, 3), rand(1, 3), rand(-3, 3)), D.bot); S.sib = k; S.small = D.small; S.hp = D.hp; S.dmgK = D.dmgK; S.ph = 'open'; S.pt = 0; S.ang = D.ang + k * 6.283 / HELPER.n; S.angW = D.angW; S.t = D.t; S.dur = D.dur; } D.sib = 0; }
+function drnHelperFire(D, dt) { D.fireCd -= dt; const T = D.tgt; D.gunP = 0; if (!T) return; const aim = _hT.set(T.p.x + T.v.x * .12, T.p.y + T.ay + T.v.y * .05, T.p.z + T.v.z * .12);
+  const dir = aim.clone().sub(D.pos), dist = dir.length(); dir.normalize(); D.gunP = clamp(-Math.asin(clamp(dir.y, -1, 1)) + (D.pitch || 0), -1.2, .6);
+  if (D.fireCd > 0 || D.u < 1) return; const hero = T.kind === 'hero'; D.fireCd = (hero ? HELPER.cdHero : HELPER.cd) * rand(.85, 1.2);
+  const g = D.m.userData.guns[D.gun = 1 - D.gun]; D.m.updateMatrixWorld(true); const from = g.localToWorld(new THREE.Vector3(0, 0, .22)); const d2 = aim.clone().sub(from).normalize(), er = hero ? HELPER.errHero : HELPER.err;
+  d2.x += rand(-er, er); d2.y += rand(-er, er) * .7; d2.z += rand(-er, er); d2.normalize();
+  const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(d2)); m.scale.setScalar(.7); scene.add(m);
+  DRB.push({ m, o: from.clone(), v: d2.clone().multiplyScalar(80), age: 0, dmg: HELPER.dmg * (D.dmgK || 1), by: D.bot || BOT.you, life: dist / 80 + .25 });
+  puff(from, d2.clone().multiplyScalar(2), .06, .15, .04, 0xfff0c0, 0xffb040, true);
+  try { netShot(from, d2, GUNS.uzi || GUNS.pistol); } catch (e) {} if (D.bot) try { botNoise(from, D.bot); } catch (e) {}
+  const v = clamp(1 - from.distanceTo(player.pos) / 40, 0, 1); if (v > .05) try { sfxSet((GUNS.uzi && GUNS.uzi.snd) || 'pistol', .22 * v, 1.35, 1.55); } catch (e) {} }
+// its bullets: her body if the owner is hostile to her, then everything her bullets can hit (09 bulletHit), the owner as the shooter
+function drnBullets(dt) { const P = player;
+  for (let i = DRB.length - 1; i >= 0; i--) { const U = DRB[i]; U.age += dt; const n = Math.ceil(U.v.length() * dt / .2), st = _dV3.copy(U.v).multiplyScalar(dt / n), dir = _dV2.copy(U.v).normalize(); let hit = false;
+    BOT.shooter = U.by === BOT.you ? null : U.by;
+    try { for (let s = 0; s < n && !hit; s++) { const p = U.m.position.add(st);
+      if (U.by !== BOT.you && !selecting && !P.down && botHostile(U.by, BOT.you) && p.y > P.pos.y - .05 && p.y < P.pos.y + BOTX.tall && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < BOTX.r) { botHurtPlayer(U.by, U.dmg * 2.5, dir, 'bullet'); hit = 'robot'; }
+      else hit = bulletHit(p, dir, U.dmg); } } finally { BOT.shooter = null; }
+    if (hit) { U.m.position.sub(st); try { impactFx(U.m.position, dir, hit); } catch (e) {} }
+    if (hit || U.age > U.life) { scene.remove(U.m); DRB.splice(i, 1); } } }
 // ---- perf (PLAYER & MOVES) + debug
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const btn = (lab, f) => { const b = document.createElement('button'); b.textContent = lab; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(b); sfxSet('ui', .4, 1.1, 1.2); }); perfRow('PLAYER & MOVES', b); return b; };
   btn('DRONE SPAWN: RADAR (throw now)', () => droneThrow('radar'));
   btn('DRONE IN HAND: RADAR (rail)', () => { invAdd('radar', null); });
+  btn('DRONE SPAWN: HELPER (throw now)', () => droneThrow('helper'));
+  btn('DRONE IN HAND: HELPER (rail)', () => { invAdd('helper', null); });
   const sl = (lab, get, set, lo, hi, st, u) => { const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
     const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px'; inp.type = 'range'; inp.min = lo; inp.max = hi; inp.step = st; inp.value = get(); inp.style.flex = '1';
     const l = () => t.textContent = lab + ' ' + get() + u; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
     inp.addEventListener('input', () => { set(+inp.value); l(); drnSave(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); };
   sl('RADAR TIME', () => RADAR.dur, v => RADAR.dur = v, 5, 60, 1, ' s'); sl('RADAR HP', () => RADAR.hp, v => RADAR.hp = v, 1, 20, 1, '');
+  sl('HELPER COUNT', () => HELPER.n, v => HELPER.n = v, 1, 3, 1, ' (more = each weaker)'); sl('HELPER TIME', () => HELPER.dur, v => HELPER.dur = v, 5, 90, 1, ' s'); sl('HELPER HP', () => HELPER.hp, v => HELPER.hp = v, 1, 15, .5, '');
   sl('DRONE DROPS', () => DRN.dropW, v => DRN.dropW = v, 0, 12, 1, ' (loot weight)');
-  if (window.JAX) { window.JAX.drone = { DRN, RADAR, throw: droneThrow, spawn: (k = 'radar') => droneThrow(k), give: (k = 'radar') => invAdd(k, null), list: DRN.list, ghost: DRN.ghost, reveal: drnRadarReveal, on: drnRadarOn, shot: (p, dir, dmg = 1) => droneShot(p, dir, dmg), net: drnNetEv, hurt: (D, n = 1) => droneHurt(D, n, new THREE.Vector3(0, 0, 1), 'enemy', null) }; } }, 0);
+  if (window.JAX) { window.JAX.drone = { DRN, RADAR, HELPER, DRB, throw: droneThrow, spawn: (k = 'radar') => droneThrow(k), give: (k = 'radar') => invAdd(k, null), list: DRN.list, ghost: DRN.ghost, reveal: drnRadarReveal, on: drnRadarOn, shot: (p, dir, dmg = 1) => droneShot(p, dir, dmg), net: drnNetEv, hurt: (D, n = 1) => droneHurt(D, n, new THREE.Vector3(0, 0, 1), 'enemy', null) }; } }, 0);
