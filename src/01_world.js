@@ -582,7 +582,18 @@ const FAM = { base: cellMesh }; cellMesh.userData.by = [];
 const SHARD = { size: 32, cap0: 256, fall: 27, farK: 1.1 };
 const SHARDS = new Map(); // 'fam|cx|cz' -> InstancedMesh
 const _sv = new THREE.Vector3();
-function shardMake(T, cap) { const m = new THREE.InstancedMesh(T.geometry, T.material, cap); m.count = 0; m.castShadow = m.receiveShadow = true; m.visible = false;
+/* BLOCK FACES: EXPOSED (frame-rate pass, his versus match heating the phone; Colin: "we need to do both"). A drawn cell was a whole 12-tri box, but a visible cell
+   shows on average 1.9 of its 6 faces (its neighbours hide the rest) -- most of the city's ~200k block tris were faces pressed against other blocks. Now every
+   box-shaped family draws FACES: one instance per exposed face, a quad cut from the family's own bevel-tagged box (same material, uv, bevel attributes, paint),
+   turned into place by the instance matrix. A cell keeps the faces with no neighbour; adding / removing a block re-faces it and its 6 neighbours (a fully
+   buried cell simply has none). The drop-in pose (c.pm: its spin / shrink / fall) and a colour override (c.cc, the centipede's dimming) live on the cell, so a face made later lands in
+   step. Crates (their own geometry) stay whole cells. Read at load. Perf PERFORMANCE: BLOCK FACES: EXPOSED / ALL (jax.bfaces). */
+const BFACE = { on: (() => { try { return localStorage.getItem('jax.bfaces') !== 'all'; } catch (e) { return true; } })(), geo: new WeakMap(), faces: 0 };
+const FROT = [[0, Math.PI / 2, 0], [0, -Math.PI / 2, 0], [-Math.PI / 2, 0, 0], [Math.PI / 2, 0, 0], [0, 0, 0], [0, Math.PI, 0]].map(e => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...e)));   /* +Z quad -> +X, -X, +Y, -Y, +Z, -Z (NB6 order) */
+function bfaceGeo(g) { if (!BFACE.on || !g || !g.index || g.attributes.position.count !== 24 || g.groups.length !== 6) return null; let q = BFACE.geo.get(g); if (q) return q;
+  q = new THREE.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k]; q.setAttribute(k, new THREE.BufferAttribute(a.array.slice(16 * a.itemSize, 20 * a.itemSize), a.itemSize)); }   /* BoxGeometry face 4 = +Z: verts 16-19 */
+  q.setIndex(Array.from(g.index.array.slice(24, 30), i => i - 16)); q.computeBoundingSphere(); q.userData.bface = 1; BFACE.geo.set(g, q); return q; }
+function shardMake(T, cap) { const fg = T.userData && T.userData.fm ? T.geometry : bfaceGeo(T.geometry); const m = new THREE.InstancedMesh(fg || T.geometry, T.material, cap); m.userData.fm = !!fg; if (fg) m.userData.fb = []; m.count = 0; m.castShadow = m.receiveShadow = true; m.visible = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.userData.by = []; return m; }
 // ON THE CUBE PLANET (05e, ?zone=cube) a cell's shard is its FACE (the dominant axis from the cube's centre), not its x/z square -- the top and the bottom
 // face no longer share one mesh, so a face out of view is skipped and the face on the far side of the cube is hidden (shardFaces, every frame)
@@ -601,7 +612,7 @@ function shardFaces(cam) { let Z = null; try { Z = CZ.on && CZ.built ? CZ : null
     M.visible = M.count > 0 && d > -Z.h * SHARD.farK; } }
 function shardGrow(M, cap) { const N = shardMake(M, Math.min(cap, M.instanceMatrix.count * 2)); if (N.instanceMatrix.count <= M.instanceMatrix.count) { N.dispose(); return null; }
   N.instanceMatrix.array.set(M.instanceMatrix.array); N.instanceColor.array.set(M.instanceColor.array); N.count = M.count; N.visible = M.visible;
-  N.userData.by = M.userData.by; N.userData.box = M.userData.box; N.userData.sk = M.userData.sk; N.boundingSphere = M.boundingSphere;
+  N.userData.by = M.userData.by; N.userData.fb = M.userData.fb; N.userData.fm = M.userData.fm; N.userData.box = M.userData.box; N.userData.sk = M.userData.sk; N.boundingSphere = M.boundingSphere; N.userData.face = M.userData.face;
   for (const c of N.userData.by) if (c) c.m = N;
   N.userData.cs0 = M.userData.cs0; N.castShadow = M.castShadow; scene.remove(M); M.dispose(); scene.add(N); SHARDS.set(N.userData.sk, N); return N; }
 /* SHARD FIT (frame-rate pass, his versus match heating the phone): a shard's box grows as cells land, padded SHARD.fall (27 m) up for the drop-in, and never
@@ -822,18 +833,20 @@ const REMOVED = []; // cells removed since the last collapse check (build 95)
 const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const CULL = { on: true, hidden: 0 };
 function showCell(c) {
-  if (c.idx >= 0) return; let M = c.m = shardOf(c); const cap = c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000;
-  if (M.count >= M.instanceMatrix.count && !(M = c.m = shardGrow(M, cap))) { c.m = shardOf(c); return; }
+  if (c.idx >= 0) return; let M = c.m = shardOf(c); const cap = (c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000) * (M.userData.fm ? 3 : 1);
+  if (!M.userData.fm && M.count >= M.instanceMatrix.count && !(M = c.m = shardGrow(M, cap))) { c.m = shardOf(c); return; }
   { const x = (c.i + .5) * CELL, y = (c.j + .5) * CELL, z = (c.k + .5) * CELL, b = M.userData.box; if (!b.containsPoint(_sv.set(x, y, z))) { // the square's bounds: cell + drop-in height
       b.expandByPoint(_sv.set(x - CELL, y - CELL, z - CELL)); b.expandByPoint(_sv.set(x + CELL, y + CELL + (M.userData.face >= 0 ? 0 : SHARD.fall), z + CELL)); b.getBoundingSphere(M.boundingSphere); } }
   M.visible = true; M.userData.fallT = performance.now(); M.userData.loose = 1; /* SHARD FIT: padded for the drop-in until the sweep re-fits it */
+  if (M.userData.fm) { c.idx = 0; c.fs = c.fs || [-1, -1, -1, -1, -1, -1]; if (!recording) cellFaces(c); return; }   /* BLOCK FACES: its exposed faces only (while a chunk / the level records, faced in one pass after: cellFacesKeys) */
   const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
   _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
   if (c.fam === 'base') _c.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
   M.setColorAt(idx, _c); M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
 }
 function hideCell(c) {
-  if (c.idx < 0) return; const M = c.m || cellMesh, by = M.userData.by, last = M.count - 1;
+  if (c.idx < 0) return; if (c.fs && c.m && c.m.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) faceFree(c, f); c.idx = -1; return; }
+  const M = c.m || cellMesh, by = M.userData.by, last = M.count - 1;
   if (c.idx !== last) {
     const o = by[last];
     M.getMatrixAt(last, _m); M.setMatrixAt(c.idx, _m);
@@ -843,12 +856,32 @@ function hideCell(c) {
   by[last] = undefined; if (M === cellMesh) byIndex[last] = undefined; M.count = last; c.idx = -1; if (!last) M.visible = false;
   M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
 }
-function cullCell(c) { if (!CULL.on || c.idx < 0) return; for (const [a, b, d] of NB6) if (!cells.has(key(c.i + a, c.j + b, c.k + d))) return; hideCell(c); }
+function cullCell(c) { if (c.idx < 0) return; if (c.fs && c.m && c.m.userData.fm) { cellFaces(c); return; } if (!CULL.on) return; for (const [a, b, d] of NB6) if (!cells.has(key(c.i + a, c.j + b, c.k + d))) return; hideCell(c); }
+// ---- BLOCK FACES: a cell's face slots (see BFACE)
+function cellColor(c, out) { if (c.cc) return out.copy(c.cc); if (c.fam === 'base') out.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; out.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } return out; }
+const _fM = new THREE.Matrix4();
+function faceMat(c, f, out) { return c.pm ? out.multiplyMatrices(c.pm, FROT[f]) : out.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL).multiply(FROT[f]); }
+function faceAdd(c, f) { let M = c.m = shardOf(c); /* the CURRENT shard: a cell with no face slots is not in its shard's list, so a grow never re-pointed its c.m */ if (M.count >= M.instanceMatrix.count) { const cap = (c.fam === 'base' ? MAXCELLS : 14000) * 3; const N = shardGrow(M, cap); if (!N) return; M = c.m = N; /* (this cell is not in the list yet: point it at the new shard too) */ }
+  const s = M.count++; M.userData.by[s] = c; M.userData.fb[s] = f; c.fs[f] = s; M.setMatrixAt(s, faceMat(c, f, _fM)); M.setColorAt(s, cellColor(c, _c)); M.visible = true; BFACE.faces++;
+  M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; }
+function faceFree(c, f) { const M = c.m, by = M.userData.by, fb = M.userData.fb, s = c.fs[f], last = M.count - 1; if (s < 0) return;
+  if (s !== last) { const o = by[last], of = fb[last]; M.getMatrixAt(last, _fM); M.setMatrixAt(s, _fM); M.getColorAt(last, _c); M.setColorAt(s, _c); by[s] = o; fb[s] = of; o.fs[of] = s; }
+  by[last] = undefined; fb[last] = undefined; M.count = last; c.fs[f] = -1; BFACE.faces--; if (!last) M.visible = false; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; }
+function cellFaces(c) { if (c.idx < 0 || !c.fs) return; for (let f = 0; f < 6; f++) { const d = NB6[f], want = !cells.has(key(c.i + d[0], c.j + d[1], c.k + d[2])); if (want && c.fs[f] < 0) faceAdd(c, f); else if (!want && c.fs[f] >= 0) faceFree(c, f); } }
+/* the drop-in pose / a colour, for every slot the cell has (02 appear, 05f centipede) */
+function cellPose(c, m4) { if (m4) (c.pm || (c.pm = new THREE.Matrix4())).copy(m4); else c.pm = null; if (c.idx < 0) return; if (c.fs && c.m.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) c.m.setMatrixAt(c.fs[f], faceMat(c, f, _fM)); } else c.m.setMatrixAt(c.idx, m4 || _fM.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL)); }
+function cellTint(c, col) { c.cc = col ? (c.cc || new THREE.Color()).copy(col) : null; if (c.idx < 0) return; const M = c.m; cellColor(c, _c); if (c.fs && M.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) M.setColorAt(c.fs[f], _c); } else M.setColorAt(c.idx, _c); if (M.instanceColor) M.instanceColor.needsUpdate = true; }
+/* a neighbour lost: buried -> drawn again; drawn with faces -> its face toward the hole */
+function cellFacesKeys(keys) { const seen = new Set(keys); for (const K of keys) { const c = cells.get(K); if (!c || c.idx < 0 || !c.fs) continue; cellFaces(c);
+    for (const d of NB6) { const nk = key(c.i + d[0], c.j + d[1], c.k + d[2]); if (seen.has(nk)) continue; seen.add(nk); const n = cells.get(nk); if (n && n.idx >= 0 && n.fs) cellFaces(n); } } }   /* + the cells round it (a finished chunk's faces pressed against this one go) */
+function cellUncover(n) { if (n.idx < 0) showCell(n); else if (n.fs && n.m && n.m.userData.fm) cellFaces(n); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); let want = BFACE.on; const lb = () => b.textContent = 'BLOCK FACES: ' + (want ? 'EXPOSED (only faces nothing covers)' : 'ALL (whole boxes)') + (want !== BFACE.on ? ' (reload to apply)' : ''); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); want = !want; lb(); try { localStorage.setItem('jax.bfaces', want ? 'exposed' : 'all'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function cullKeys(keys) { for (const K of keys) { const c = cells.get(K); if (c) cullCell(c); } }
 function removeCell(c) {
   hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]);
   cells.delete(c.K); structs.get(c.sid)?.delete(c.K);
-  for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n && n.idx < 0) showCell(n); } // uncovered: drawn again
+  for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n) cellUncover(n); } // uncovered: drawn again (BLOCK FACES: or its face toward the hole)
 }
 const cellAt = (x, y, z) => GF.local ? gravCellAt(x, y, z) : (cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))) || voxAt(x, y, z)); /* (build 248) || the voxel sandbox (02b) */
 const jitter = (hex, amt = .07) => { _c.setHex(hex); _c.offsetHSL(rand(-.01, .01), rand(-amt, amt) * .5, rand(-amt, amt)); return _c.getHex(); };
@@ -965,7 +998,7 @@ function hubSpire() { const Z = HUB.z - HUB.pull, X = HUB.x;
 }
 function buildLevel() {
   // clear
-  cells.clear(); structs.clear(); byIndex.length = 0; for (const M of SHARDS.values()) { M.count = 0; M.userData.by.length = 0; M.visible = false; M.userData.box.makeEmpty(); } nextSid = 1;
+  cells.clear(); structs.clear(); byIndex.length = 0; for (const M of SHARDS.values()) { M.count = 0; M.userData.by.length = 0; if (M.userData.fb) M.userData.fb.length = 0; M.visible = false; M.userData.box.makeEmpty(); } nextSid = 1;
   ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
   for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();

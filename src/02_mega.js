@@ -256,7 +256,7 @@ function appearStep(ch, dt) {
     const sp = (1 - u) * APPEAR.spin * (r1 - .5), sc = .3 + .7 * u;
     _q.setFromEuler(_e.set(sp, sp * (r2 - .5) * 2, sp * (r3 - .5) * 2));
     _m.compose(_v.set((c.i + .5) * CELL, (c.j + .5) * CELL + off, (c.k + .5) * CELL), _q, _s.set(sc, sc, sc));
-    if (c.idx >= 0) { c.m.setMatrixAt(c.idx, _m); _apM.add(c.m); } A.w = 1; A.c = c; A.i = c.idx; A.m = c.m;
+    if (c.idx >= 0) { cellPose(c, u >= 1 ? null : _m); _apM.add(c.m); } /* (01 BLOCK FACES: every face slot of the cell) */ A.w = 1; A.c = c; A.i = c.idx; A.m = c.m;
     if (u >= 1) { AK[ai] = AK[AK.length - 1]; AK.pop(); }
   }
   const tProps = APPEAR.props;
@@ -317,7 +317,7 @@ function genChunk(cx, cz) {
   for (let l = 0; l < (themeName === 'town' || themeName === 'outpost' ? 3 : 1); l++) { const [a, c] = slots[(n + 7 + l) % 16]; addLamp(x0 + S0 + a * SP + 3, z0 + S0 + c * SP + 3); }
   const ng = 2 + Math.floor(R() * 3); for (let g2 = 0; g2 < ng; g2++) { const [a, c] = slots[(n + 3 + g2) % 16]; if (quietAt(x0 + S0 + a * SP, z0 + S0 + c * SP)) continue; const gx = x0 + S0 + a * SP + between(R, -2, 2), gz = z0 + S0 + c * SP + between(R, -2, 2), cid = cx + ',' + cz + ':' + g2; if (HIVE.gone.has(cid)) continue; addGolem(gx, gz, 1.2 + g2 * .4).cid = cid; } /* (build 553) a killed chunk golem is remembered: never back */
   if (T.mega ? R() < .8 : R() < .35) { const [a, c] = slots[(n + 5) % 16]; skyRoute(x0 + S0 + a * SP, z0 + S0 + c * SP, R); } // (build 165) a SKY ROUTE of jet platforms
-  recording = false; CUR = null;
+  recording = false; CUR = null; cellFacesKeys(ch.keys); /* (01 BLOCK FACES) the chunk's cells faced in one pass, now its neighbours exist */
   hiveChunk(ch); /* (build 553) a HIVE SECTOR, its own seeded roll (05d) */
   try { gunBeaconChunk(ch); } catch (e) { (window.__gbq = window.__gbq || []).push(ch); }
   try { grEmit(ch); } catch (e) { if (e instanceof ReferenceError) (window.__grq = window.__grq || []).push(ch); else console.warn('grind rails', e); } /* (968) THE RAIL GENERATOR: rails grown from this chunk's blocks (07c; off unless ?sb=grind or GRIND RAILS IN CITY) */ /* GUN BEACONS: its own seeded roll (05k); a chunk made before 05k has run is queued */
@@ -361,7 +361,7 @@ function collapse(sids) {
     spawnDebris((B.x / B.n + .5) * CELL, (B.y / B.n + .5) * CELL, (B.z / B.n + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98 * sz, rand(5, 8), .6, c.fam); }
   /* removeCell per block re-showed each block's covered neighbours -- mostly blocks about to go too: all leave first, then the survivors they uncover show */
   for (const c of loose) { hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); }
-  for (const c of loose) for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n && n.idx < 0) showCell(n); }
+  for (const c of loose) for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n) cellUncover(n); }
   REMOVED.length = 0;
   archLantern();
 }

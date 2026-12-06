@@ -255,7 +255,7 @@ const cenBlocks = new Map();
 function centiShot(p, dmg = 1) { if (!cenBlocks.size) return false;
   const M = cenBlocks.get(Math.floor(p.x) + ',' + Math.floor(p.y) + ',' + Math.floor(p.z)); if (!M) return false;
   M.hp -= dmg; const k = Math.max(.25, M.hp / CEN.blockHp);
-  for (const K of M.keys) { const c = cells.get(K); if (c && c.idx >= 0 && c.m) { const v = (.35 + .65 * k); c.m.setColorAt(c.idx, _cnCol.setRGB(v, v * .8, v)); if (c.m.instanceColor) c.m.instanceColor.needsUpdate = true; } }
+  for (const K of M.keys) { const c = cells.get(K); if (c && c.idx >= 0 && c.m) { const v = (.35 + .65 * k); cellTint(c, _cnCol.setRGB(v, v * .8, v)); /* (01 BLOCK FACES: every face slot) */ } }
   for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.15, .3), rand(.12, .22), 8 + Math.floor(rand(0, 4)), facE([2.2, .5, 1.6]), { drag: 3 });
   if (M.hp <= 0) cenBlockBreak(M, p); else sfxSet('imp_metal', .4, .8 + k * .3, .9 + k * .3);
   return true; }
