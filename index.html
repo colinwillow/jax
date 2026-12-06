@@ -561,6 +561,13 @@ window.embMount = function (L, opt) { opt = opt || {};
   /* ---- the motion: one rAF loop; LOADING = each group's loop; READY = each group blends to rest in sequence; PRESS = open; RELEASE = burst ---- */
   var cV = 0, spinA = 0, fullT = 0, state = 'loading', T0 = performance.now(), lockT = 0, readyT0 = 0, charge = 0, cT = 0, burstT = 0, done = null, lastQ = 0, sparks = [], lastNow = 0, par = { x: 0, y: 0, tx: 0, ty: 0 };
   var EMB = { get charge() { return charge; }, glowWrap: EMB_glowWrap, glowEl: EMB_glowEl, on: true, SPEC: SPEC, G: G, W: W, B: B, get stage() { return state; }, sfx: function () {} };
+  /* (1238, his: "the LOADING word, the bar + the lower design used to sit LOWER -- I liked that; keep the emblem on her palm") the LOWER PARTS (the words incl. LOADING /
+     START, the bar + its frame, the ornament) ride one group; EMB.lowerDy(px) slides it DOWN (screen px) while the emblem stays on the palm (loadArt fit sets it) */
+  var LOWER = el('g', {}); LOWER.appendChild(W.g); LOWER.appendChild(LOW); EMB.lowerPx = 0;
+  EMB.lowerBot = function () { return LOWER.getBoundingClientRect().bottom - EMB.lowerPx; }; /* the lower parts' drawn bottom, unshifted */
+  EMB.lowerDy = function (px) { px = Math.max(-60, px || 0); if (Math.abs(px - EMB.lowerPx) < .5) return; EMB.lowerPx = px; var w = S.getBoundingClientRect().width || 1; LOWER.setAttribute('transform', 'translate(0 ' + (px * 1000 / w).toFixed(1) + ')');
+    if (EMB.layersOff && EMB.layers) { EMB.layersOff(); requestAnimationFrame(function () { if (EMB.layersOn) EMB.layersOn(); }); } };
+  box.__emb = EMB;
   var snd = function (k, i, at) { setTimeout(function () { try { EMB.sfx(k, i); } catch (e) {} }, at || 0); };
   var cl = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, ioC = function (u) { return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }, ioQ = function (u) { return u < .5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2; },
     ioS = function (u) { return -(Math.cos(Math.PI * u) - 1) / 2; }, oC = function (u) { return 1 - Math.pow(1 - u, 3); }, oB = function (u) { var c = 1.7; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
@@ -728,7 +735,11 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
     else { s = H / IH * 1.12; ox = W / 2 - PX * IW * s; oy = H / 2 - PY * IH * s; L.style.background = 'url(' + ART + ') ' + ox.toFixed(1) + 'px ' + oy.toFixed(1) + 'px / ' + (IW * s).toFixed(1) + 'px ' + (IH * s).toFixed(1) + 'px no-repeat, linear-gradient(rgba(10,6,20,.55), rgba(10,6,20,.55)), url(' + BLUR + ') center / cover no-repeat, #0f0d19'; }
     var px = ox + (wide && WIDE ? WIDE.PX * WIDE.IW : PX * IW) * s, py = oy + (wide && WIDE ? WIDE.PY * WIDE.IH : PY * IH) * s, box = L.querySelector('#emb'); if (box) { var hand = wide && WIDE ? WIDE.IW * s * WIDE.hand : IW * s * .62, w = Math.min(W * .98, Math.max(wide ? 230 : 260, hand / (wide ? .38 : .3)));
       if (wide) w = Math.max(200, Math.min(w, (H - py - 6) / .525)); /* (1215) the words + bar under the emblem stay on screen (the box runs .525 w below its ring centre) */ /* the triangle (~.3 of the emblem's width) about her hand's span */
-      box.style.width = w.toFixed(1) + 'px'; box.style.left = (px - w * .5).toFixed(1) + 'px'; box.style.top = (py - w * .175).toFixed(1) + 'px'; /* (1054) the emblem's CENTRE RING (viewBox 500, 175 of 1000 x 700 = .5 w, .175 w) ON the disc -- it was .25 w: the ring sat ~7% of the width above her palm */ box.style.bottom = 'auto'; box.style.transform = 'none'; } }
+      box.style.width = w.toFixed(1) + 'px'; box.style.left = (px - w * .5).toFixed(1) + 'px'; box.style.top = (py - w * .175).toFixed(1) + 'px'; /* (1054) the emblem's CENTRE RING (viewBox 500, 175 of 1000 x 700 = .5 w, .175 w) ON the disc -- it was .25 w: the ring sat ~7% of the width above her palm */ box.style.bottom = 'auto'; box.style.transform = 'none';
+      /* (1238) LOADER LOWER PARTS: LOW (default) = the words / bar / ornament back down where the old bottom-anchored layout had them (the SVG's bottom at the
+         safe area + 3vh, 2vh landscape) -- the emblem stays on her palm; HIGH = everything moves with the emblem (1054). Perf LOOK (jax.lparts) */
+      var low = true; try { low = localStorage.getItem('jax.lparts') !== 'HIGH'; } catch (e) {} if (box.__emb && box.__emb.lowerDy) { var sb = 0; try { var pr = L.__sp || (L.__sp = (function () { var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;visibility:hidden'; L.appendChild(d); return d; })()); sb = pr.offsetHeight || 0; } catch (e) {}
+        var wantBot = H - sb - H * (wide ? .02 : .03) - 4, cb = box.__emb.lowerBot(); box.__emb.lowerDy(low ? wantBot - cb : Math.min(0, wantBot - cb)); } } } /* the parts' drawn bottom onto the old bottom line (never under the home indicator; HIGH only lifts if it would overflow) */
   fit(); addEventListener('resize', fit); setTimeout(fit, 0); };
 window.loadArt(document.getElementById('load'));
 
