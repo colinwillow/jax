@@ -21,7 +21,7 @@ const RARM = { on: true, strips: true, cables: true, idle: true, sfx: true, spar
 try { const o = JSON.parse(localStorage.getItem('jax.arms') || 'null'); if (o) for (const k of ['on', 'strips', 'cables', 'idle', 'sfx', 'sparks', 'shadows']) if (o[k] != null) RARM[k] = !!o[k]; } catch (e) {}
 function armsSave() { try { localStorage.setItem('jax.arms', JSON.stringify({ on: RARM.on, strips: RARM.strips, cables: RARM.cables, idle: RARM.idle, sfx: RARM.sfx, sparks: RARM.sparks, shadows: RARM.shadows })); } catch (e) {} }
 // ---- the palette (his sheet): light worn shells, gunmetal + dark internals, hot pink panels, orange joint rings, pink / cyan light
-const RAC = { shell: new THREE.Color(0x9a959c), shell2: new THREE.Color(0x7d7980), gun: new THREE.Color(0x474b55), dark: new THREE.Color(0x1f2127), pink: new THREE.Color(0xd8327f),
+const RAC = { shell: new THREE.Color(0xc9c0c8), shell2: new THREE.Color(0x9c949d), gun: new THREE.Color(0x474b55), dark: new THREE.Color(0x1f2127), pink: new THREE.Color(0xd8327f),
   orange: new THREE.Color(0xf09a1c), hub: new THREE.Color(0x2b2d33), steel: new THREE.Color(0xb7bcc4), gPink: new THREE.Color(0xff2bd6), gCyan: new THREE.Color(0x19f2ff) };
 // ---- the WEAR map: one 256 canvas (grime blotches, scratches, chipped edges), multiplied over the vertex colours of every arm body
 const ARMWEAR = (() => { const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); if (!g || !g.fillRect) return null;
@@ -314,7 +314,12 @@ function armUpdate(A, dt) { const busy = armStep(A, dt); if (!busy && !A.cur && 
   A.act += ((busy || A.weld ? 1 : 0) - A.act) * (1 - Math.exp(-4 * dt)); const U = A.gm.userData.U; U.uT.value = RARM.t; U.uAct.value = A.act; U.uOn.value = RARM.strips ? 1 : 0;
   if (A.cab.length) { A.root.updateMatrixWorld(); A.mount.updateMatrixWorld(); for (const C of A.cab) { const P = ACAB.P, b = C.i * 4;
       A.mount.localToWorld(P[b].copy(C.p0)); C.bone.localToWorld(P[b + 3].copy(C.p3)); const L = P[b].distanceTo(P[b + 3]);
-      P[b + 1].copy(P[b]); P[b + 1].y -= L * .55; P[b + 2].copy(P[b + 3]); P[b + 2].y -= L * .35; ACAB.G[C.i].w = L * 1.15; } } }
+      /* the two middle control points HANG (a sag under each end) and SWING: each chases its hang point on a spring, so the hose lags + sways as the arm moves */
+      if (!C.c1) { C.c1 = new THREE.Vector3(); C.c2 = new THREE.Vector3(); C.v1 = new THREE.Vector3(); C.v2 = new THREE.Vector3(); C.go = 0; }
+      _aT.copy(P[b]); _aT.y -= L * .55; _aW.copy(P[b + 3]); _aW.y -= L * .35;
+      if (!C.go) { C.c1.copy(_aT); C.c2.copy(_aW); C.go = 1; }
+      const k = 26, dmp = 3.2; for (const [c, v, t] of [[C.c1, C.v1, _aT], [C.c2, C.v2, _aW]]) { v.x += ((t.x - c.x) * k - v.x * dmp) * dt; v.y += ((t.y - c.y) * k - v.y * dmp) * dt; v.z += ((t.z - c.z) * k - v.z * dmp) * dt; c.addScaledVector(v, dt); }
+      P[b + 1].copy(C.c1); P[b + 2].copy(C.c2); ACAB.G[C.i].w = L * 1.15; } } }
 RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !LBOX.list.length && !ASPK.live.length) return; dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
   for (const A of RARM.list) { const vis = RARM.on; A.root.visible = vis; if (!vis) continue; armUpdate(A, dt); sp = Math.max(sp, A.speed); weld = weld || A.weld; }
   if (ACAB.mesh) { ACAB.mesh.visible = RARM.on && RARM.cables; ACAB.mesh.material.uniforms.uT.value = RARM.t; }
@@ -347,7 +352,7 @@ function armLabBuild() { if (ALAB.built) return; ALAB.built = true; const c = AL
   // her floor: a solid slab (STATIC) under the room, and she starts on it (the bench is a place to walk round, not only a camera)
   if (typeof STATIC !== 'undefined') STATIC.push({ min: new THREE.Vector3(c.x - 8, c.y - 1, c.z - 8), max: new THREE.Vector3(c.x + 8, c.y + .02, c.z + 8), m: null, surf: 'metal' });
   if (typeof player !== 'undefined' && player.pos) { player.pos.set(c.x - .5, c.y + .1, c.z + 4.5); if (player.vel) player.vel.set(0, 0, 0); }
-  if (RARM.box) { ALAB.row = true; man.visible = rack.visible = piece.visible = false; ALAB.boxes = ['drum', 'capsule', 'rail'].map((k, i) => { const X = LBOX.make(k, { at: new THREE.Vector3(c.x + (i - 1) * 1.6, c.y + .3, c.z + .9) }); X.landed = true; X.autoOpen = 2 + i * .6; return X; }); return; }
+  if (RARM.box) { ALAB.row = true; man.visible = rack.visible = piece.visible = plat.visible = pl.visible = ring.visible = rl.visible = false; ALAB.boxes = ['drum', 'capsule', 'rail'].map((k, i) => { const X = LBOX.make(k, { at: new THREE.Vector3(c.x + (i - 1) * 1.6, c.y + .02, c.z + .9) }); X.landed = true; X.autoOpen = 2 + i * .6; return X; }); return; }
   if (RARM.row) { ALAB.row = true; man.visible = rack.visible = piece.visible = plat.visible = pl.visible = ring.visible = rl.visible = false;
     const beam = new THREE.Mesh(new THREE.BoxGeometry(7.4, .3, .5), dark); beam.position.set(0, 5.1, 0); g.add(beam);
     RARM.KINDS.forEach((k, i) => { const x = (i - 2.5) * 1.3, A = RARM.make(k, { at: new THREE.Vector3(c.x + x, c.y + 4.95, c.z), yaw: Math.PI / 2 + .25, home: new THREE.Vector3(-.15, -2.2, -1.25) }); ALAB.arms.push(A); A.gripT = .3; });
@@ -360,7 +365,7 @@ function armLabDrops(dt) { const I = ALAB.iris; if (!I) return; ALAB.dropT -= dt
 function armLabGone(L) { try { if (L.g) { scene.remove(L.g); if (typeof PROPS !== 'undefined') { const i = PROPS.findIndex(R => R.g === L.g); if (i >= 0) { const R = PROPS[i]; R.alive = false; PROPS.splice(i, 1); const j = STATIC.indexOf(R.st); if (j >= 0) STATIC.splice(j, 1); } } }
   if (L.x) { const X = L.x; X.root.parent && X.root.parent.remove(X.root); const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.st0) { const j = STATIC.indexOf(X.st0); if (j >= 0) STATIC.splice(j, 1); } }
   if (L.b) { L.b.alive = false; const i = barrels.indexOf(L.b); if (i >= 0) barrels.splice(i, 1); if (L.b.m) scene.remove(L.b.m); } } catch (e) {} }
-function armLabLoop() { if (ALAB.boxes) { for (const X of ALAB.boxes) if (X.st === 'done' && X.t > 4) Object.assign(X, { st: 'idle', open: 0, k: 0, spinV: 0, landT: 0, t: 0 }); }
+function armLabLoop() { if (ALAB.boxes) { for (const X of ALAB.boxes) if (X.st === 'done' && X.t > 4) Object.assign(X, { st: 'idle', of: 0, k: 0, spinV: 0, landT: 0, t: 0 }); }
   if (ALAB.row) return; const A = ALAB.arms[0]; if (!A || A.cur || A.steps.length) return; const g = ALAB.g, W = v => g.localToWorld(v.clone());
   const grab = W(new THREE.Vector3(1.15, 1.58 + .02, 1.05)), put = W(new THREE.Vector3(.28, 1.75, .05)), weld = W(new THREE.Vector3(.3, 1.65, .12));
   A.play([{ go: 'wait', t: .6 }, { go: 'reach', p: grab, up: .25, app: .15 }, { go: 'reach', p: grab, t: .45, arc: 0, app: .05 }, { go: 'grab', obj: ALAB.piece }, { go: 'wait', t: .25 },
@@ -507,7 +512,7 @@ function raSkin(root, rootBone, bones, parts, R = 1.2) { root.add(rootBone); roo
       L.push(g); } return L.length ? mergeGeometries(L) : null; };
   const skel = new THREE.Skeleton(bones), body = new THREE.SkinnedMesh(geoOf(false), ARMMAT); body.add(rootBone); root.add(body); body.bind(skel);
   const gm = armGlowMat(), glow = new THREE.SkinnedMesh(geoOf(true), gm); root.add(glow); glow.bind(skel, body.matrixWorld);
-  for (const m of [body, glow]) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, R * .5, 0), R); m.castShadow = true; } glow.castShadow = false;
+  for (const m of [body, glow]) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, R * .5, 0), R); m.castShadow = false; } body.castShadow = RARM.shadows;
   return { body, glow, gm, skel }; }
 /* an octagon-faced glow pad / strip on face k (0 = front +Z, counter-clockwise by 45 deg) of an octagon of apothem ap */
 function lbPad(parts, bone, ap, k, y, w, h, col, kk = .5) { const g = new THREE.BoxGeometry(w, h, .014); const a = k * Math.PI / 4; armXf(g, Math.sin(a) * (ap + .006), y, Math.cos(a) * (ap + .006), 0, a);
@@ -517,7 +522,7 @@ function lbHaz(parts, bone, x, y, z, w, h, n = 3) { parts.push([armXf(new THREE.
   for (let i = 0; i < n; i++) parts.push([armXf(new THREE.BoxGeometry(w / (n * 2), h * 1.25, .016), x - w / 2 + (i + .5) * w / n, y, z + .002, 0, 0, .7), bone, LBC.orange]); }
 LBOX.make = function (kind = 'drum', o = {}) { const root = new THREE.Group(); root.name = 'lbox_' + kind; const B = n => { const b = new THREE.Bone(); b.name = n; return b; };
   const base = B('base'), lid = B('lid'), ring = B('ring'), latch = B('latch'), glass = B('glass'); base.add(lid); lid.add(ring); base.add(latch); base.add(glass);
-  const bones = [base, lid, ring, latch, glass], parts = []; const X = { kind, root, base, lid, ring, latch, glass, st: 'idle', t: 0, open: 0, spin: 0, spinV: 0, k: 0, holo: null, glassM: null, rolls: 0, top: 1 };
+  const bones = [base, lid, ring, latch, glass], parts = []; const X = { kind, root, base, lid, ring, latch, glass, st: 'idle', t: 0, of: 0, spin: 0, spinV: 0, k: 0, holo: null, glassM: null, rolls: 0, top: 1 };
   if (kind === 'drum' || kind === 'capsule') { const cap = kind === 'capsule', bodyTop = cap ? .5 : .66, ap = .45;
     // the PLINTH: a wider octagon, a pink bar front + back, cyan pads at the diagonals
     parts.push([armXf(raSlab(1.14, 1.14, .12, .29, .015), 0, .06, 0), base, LBC.body2]); parts.push([armXf(raSlab(1.04, 1.04, .05, .29, .01), 0, .145, 0), base, LBC.dark]);
@@ -561,7 +566,7 @@ LBOX.make = function (kind = 'drum', o = {}) { const root = new THREE.Group(); r
   X.spill = new THREE.Mesh(new THREE.CylinderGeometry(.42, .34, 1.6, 16, 1, true), (() => { const m = IRIS.spillMat ? IRIS.spillMat.clone() : null; return m; })() || new THREE.MeshBasicMaterial({ visible: false }));
   X.spill.position.y = X.top + .75; X.spill.visible = false; X.spill.renderOrder = 5; root.add(X.spill);
   X.open = () => { if (X.st === 'idle') { X.st = 'unlatch'; X.t = 0; } }; if (o.at) root.position.copy(o.at); (o.parent || scene).add(root); LBOX.list.push(X); lboxPose(X); return X; };
-function lboxPose(X) { const f = X.open, cap = X.kind === 'capsule';
+function lboxPose(X) { const f = X.of, cap = X.kind === 'capsule';
   if (X.kind === 'rail') { X.lid.rotation.x = -f * 1.9; X.latch.rotation.x = Math.min(1, X.k * 3) * .9; }
   else { X.lid.position.y = (cap ? 1.12 : .66) + f * (cap ? .3 : .28); X.lid.rotation.y = f * .5; X.ring.rotation.y = X.spin; X.latch.rotation.x = Math.min(1, X.k * 3) * 1.2;
     if (cap) { X.glass.position.y = .5 - f * .52; X.glass.scale.y = 1; if (X.glassM) { X.glassM.position.y = .83 - f * .52; X.glassM.scale.y = Math.max(.02, 1 - f * .9); X.glassM.position.y = .5 + .29 * (1 - f * .9) + .04; } } } }
@@ -570,14 +575,14 @@ function lboxTick(X, dt) { X.t += dt; const S = X.st;
   if (S === 'idle' && X.landed && X.root.parent === scene && typeof player !== 'undefined' && player.pos && player.pos.distanceTo(X.root.getWorldPosition(_aP)) < LBOX.near) X.open();
   if (S === 'unlatch') { X.k = Math.min(1, X.t * 2); if (X.t === dt || X.t < dt * 1.01) { armClunk(.5); try { if (RARM.sfx) sfxSet('ping', .25, 1.2, 1.4); } catch (e) {} } if (X.t > .35) { X.st = 'spin'; X.t = 0; } }
   if (S === 'spin') { X.spinV = Math.min(14, X.spinV + dt * 22); if (X.t > .6) { X.st = 'lift'; X.t = 0; try { if (RARM.sfx && typeof sfxCrateOpen === 'function') sfxCrateOpen(); } catch (e) {} } }
-  if (S === 'lift') { X.open = Math.min(1, X.open + dt * 1.6); if (X.open >= 1) { X.st = 'loot'; X.t = 0; } }
+  if (S === 'lift') { X.of = Math.min(1, X.of + dt * 1.6); if (X.of >= 1) { X.st = 'loot'; X.t = 0; } }
   if (S === 'loot' && X.t > .15) { const n = X.kind === 'capsule' ? 3 : X.kind === 'rail' ? 2 : 2, src = X.kind === 'capsule' ? 'tank' : 'crate'; const p = X.root.getWorldPosition(new THREE.Vector3()); p.y += X.top + .1;
     if (X.root.parent === scene) for (let i = 0; i < n; i++) try { if (typeof lootRoll === 'function') lootRoll(p.clone().add(new THREE.Vector3(rand(-.15, .15), 0, rand(-.15, .15))), src); } catch (e) {} armSpark(p, 14, new THREE.Vector3(0, 1.5, 0)); X.st = 'done'; X.t = 0; }
   if (S === 'done') X.spinV = Math.max(2, X.spinV - dt * 6);
   X.spin += X.spinV * dt; const lit = S === 'lift' || S === 'loot' || (S === 'done' && X.t < 2.5) ? 1 : 0; X.lk = (X.lk || 0) + (lit - (X.lk || 0)) * (1 - Math.exp(-4 * dt));
   if (X.spill.material.uniforms) { X.spill.visible = X.lk > .02; X.spill.material.uniforms.uK.value = X.lk * .8; X.spill.material.uniforms.uT.value = RARM.t; }
   const U = X.gm.userData.U; U.uT.value = RARM.t * (1 + X.spinV * .2); U.uAct.value = .4 + (S !== 'idle' ? .6 : 0) + X.lk; U.uOn.value = RARM.strips ? 1 : 0;
-  if (X.holo) { X.holo.rotation.y += dt * 1.2; X.holo.position.y = .83 + X.open * .45 + Math.sin(RARM.t * 2) * .02; X.holo.material.opacity = 1; X.holo.visible = (Math.sin(RARM.t * 37) > -.85); }
+  if (X.holo) { X.holo.rotation.y += dt * 1.2; X.holo.position.y = .83 + X.of * .45 + Math.sin(RARM.t * 2) * .02; X.holo.material.opacity = 1; X.holo.visible = (Math.sin(RARM.t * 37) > -.85); }
   lboxPose(X); return X.spinV * .2; }
 LBOX.tick = dt => { let sp = 0; for (const X of LBOX.list) sp = Math.max(sp, lboxTick(X, dt)); return sp; };
 RARM.lbox = LBOX;
