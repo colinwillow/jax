@@ -1,0 +1,8 @@
+JET FEEL = PLUTOPIA (ideas from images/reference/plutopia, written fresh). Headless, game time. Joint angles in rad; fl = flame levels [main pods, LEFT side jet, RIGHT side jet].
+cruise:      pods tilted back 0.85 (was 0.59 in slice 1: nozzles over-corrected under the hull + led by the stick)
+turn LEFT:   bank +0.43 / dot +0.41; LEFT nozzle swung OUT (gimL +0.46); pods split L 0.22 / R 0.93; tail -0.51; RIGHT side jet 0.98 (pushes the nose left)
+turn RIGHT:  bank -0.53 / dot -0.50; RIGHT nozzle out (gimR -0.45); pods L 0.95 / R 0.21; LEFT side jet 1.0
+strafe RIGHT: bank -0.33; both gimbals +0.53; LEFT side jet 0.97      strafe LEFT: mirrored (RIGHT side jet 0.96)
+hover idle: nozzles + arms breathe (slow 0.7 rad/s sway); flames lengthen with demand and shiver; white-hot mouth falling to cyan, shock diamonds
+sink 2.31 m/s, descend 8.0 m/s (unchanged)
+Frames: jet2_plutopia_feel_frames.png. Perf BIKE: JET FEEL: PLUTOPIA on/off (off = the 1241 joints).

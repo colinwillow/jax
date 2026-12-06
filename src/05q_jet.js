@@ -15,11 +15,18 @@ const JETV = { on: true, sb: /[?&]sb=jet\b/.test(location.search), err: 0, root:
   cp: new THREE.Vector3(), camYaw: 0, camSnap: true, dot: 0, dbgMove: null, dbgR: null, dbgFire: false, crashes: 0, shots: 0, ejects: 0, onGround: true, thr: 0, hipH: .95,
   fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3(), jt: {}, sp: {}, deadAt: 0, whyLast: '', ejWhy: '', promptOn: false, cy: 0, cpch: -.12, locks: [], lockC: null, lockP: 0, msT: 0, held: false, fx0: 0, fy0: 0, volleys: 0, bombs: [], bombT: 0, drops: 0, booms: 0, inp: { mx: 0, my: 0, sx: 0, lift: false, down: false, fire: false } };
 const JV = { scale: 1, vF: 22, vB: 9, vS: 12, acc: 2.4, turn: 1.5, turnIn: 5, up: 9, sink: 2.2, down: 10, vAcc: 3, rest: .55, crashV: 20, camD: 7.5, camH: 2.8, camK: 5, fov: 70,
-  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
+  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, feel: 1, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
 try { const s = JSON.parse(localStorage.getItem('jax.jetv2') || 'null'); if (s) for (const k in JV) if (typeof s[k] === 'number') JV[k] = s[k]; } catch (e) {}
 function jvSave() { try { localStorage.setItem('jax.jetv2', JSON.stringify(JV)); } catch (e) {} }
 const _jvA = new THREE.Vector3(), _jvB = new THREE.Vector3(), _jvC = new THREE.Vector3(), _jvU = new THREE.Vector3(), _jvL = new THREE.Vector3(), _jvF = new THREE.Vector3();
 // ---- the craft (local: +Z = nose, +X = its LEFT, +Y = up; the origin = the hull's centre)
+/* (Plutopia's idea, written fresh) a flame is a SHAPE: an open additive cone off the nozzle, white-hot at the mouth falling to the colour down its length,
+   shock diamonds standing in it and a flicker; uK = how hard it works (the only per-frame input besides the time) */
+function jvFlameMat(hot, cool) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+  uniforms: { uT: { value: 0 }, uK: { value: 0 }, uHot: { value: new THREE.Color(hot) }, uCool: { value: new THREE.Color(cool) } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform float uT, uK; uniform vec3 uHot, uCool; varying vec2 vUv; void main(){ float m = 1.0 - vUv.y; float core = pow(m, 1.6); float dia = .55 + .45 * sin(m * 30.0 - uT * 3.0);'
+    + ' float fl = .82 + .18 * sin(uT * 47.0 + vUv.x * 12.0); float a = core * dia * fl * uK; if (a < .004) discard; gl_FragColor = vec4(mix(uCool, uHot, pow(m, 2.0)) * (.6 + core * 1.4), a); }' }); }
 function jvBuild() { const J = JETV; if (J.root) return; const R = new THREE.Group(); R.name = 'jet';
   const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .45, metalness: .35, flatShading: true }, o || {})), G = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
   const mBody = M(0x2a2e44), mPanel = M(0x464c70), mDark = M(0x15161f, { roughness: .8, metalness: .1 }), gC = G(0x36f4ff), gP = G(0xff3aa0);
@@ -34,18 +41,21 @@ function jvBuild() { const J = JETV; if (J.root) return; const R = new THREE.Gro
     const b = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .42, 8).rotateX(Math.PI / 2), mDark); b.position.set(.22 * s, .02, 1.12); R.add(b); }
   J.seat = emp(0, .33, -.3); J.gripL = emp(.38, .6, .52); J.gripR = emp(-.38, .6, .52); J.pegL = emp(.36, .06, .22); J.pegR = emp(-.36, .06, .22); J.gunL = emp(.22, .02, 1.36); J.gunR = emp(-.22, .02, 1.36);
   const flameG = new THREE.ConeGeometry(.17, 1, 10, 1, true); flameG.translate(0, .5, 0); flameG.rotateX(-Math.PI / 2);
-  const flameM = () => new THREE.MeshBasicMaterial({ color: 0x8ff6ff, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const flameM = (hot, cool) => jvFlameMat(hot || '#f2ffff', cool || '#36f4ff');
   const pod = (par, r) => { const P = new THREE.Group(); par.add(P); const c = new THREE.Mesh(new THREE.CylinderGeometry(r * .78, r, r * 2.5, 10).rotateX(Math.PI / 2), mBody); c.castShadow = true; P.add(c);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r * .78, r * .16, 6, 14), gP); ring.position.z = r * 1.25; P.add(ring);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.04, r * 1.04, r * .4, 10, 1, true).rotateX(Math.PI / 2), mPanel); band.position.z = -r * .5; P.add(band);
     const noz = new THREE.Mesh(new THREE.CircleGeometry(r * .82, 12).rotateY(Math.PI), gC); noz.position.z = -r * 1.26; P.add(noz);
-    const f = new THREE.Mesh(flameG, flameM()); f.position.z = -r * 1.27; f.scale.set(r / .2, r / .2, .4); P.add(f); P.userData.flame = f; return P; };
+    const f = new THREE.Mesh(flameG, flameM()); f.position.z = -r * 1.27; f.scale.set(r / .2, r / .2, .4); f.userData.len = r * 7; P.add(f); P.userData.flame = f; return P; };
   for (const s of [1, -1]) { const L = s > 0, arm = new THREE.Group(); arm.position.set(.3 * s, .02, -.05); R.add(arm);
     box(.86, .07, .2, mPanel, .45 * s, 0, 0, arm); box(.7, .02, .05, L ? gC : gC, .45 * s, .045, 0, arm);
     const gim = new THREE.Group(); gim.position.set(.95 * s, 0, 0); arm.add(gim); box(.12, .16, .12, mDark, 0, 0, 0, gim);
     const pd = pod(gim, .24); pd.rotation.x = -Math.PI / 2; J.jt[L ? 'armL' : 'armR'] = arm; J.jt[L ? 'gimL' : 'gimR'] = gim; J.jt[L ? 'podL' : 'podR'] = pd; }
   { const tail = new THREE.Group(); tail.position.set(0, .12, -1.25); R.add(tail); box(.05, .5, .38, mPanel, 0, .28, -.08, tail); box(.06, .03, .3, gP, 0, .52, -.08, tail);
     const tp = pod(tail, .13); tp.position.set(0, 0, -.22); J.jt.tail = tail; J.jt.podT = tp; }
+  for (const s of [1, -1]) { const sj = new THREE.Group(); sj.position.set(.33 * s, .02, .62); sj.rotation.y = s * Math.PI / 2; R.add(sj);   /* the ATTITUDE jets on the flanks (local -Z = out) */
+    const n = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .08, 8).rotateX(Math.PI / 2), mDark); sj.add(n); const f = new THREE.Mesh(flameG, flameM('#f6fbff', '#ff3aa0')); f.position.z = -.05; f.scale.set(.45, .45, .5); f.userData.len = .7; sj.add(f);
+    J.jt[s > 0 ? 'sjL' : 'sjR'] = f; }
   R.traverse(o => { if (o.isMesh) { o.userData.shKeep = 1; o.receiveShadow = !o.material.isMeshBasicMaterial; } }); R.scale.setScalar(JV.scale);
   scene.add(R); J.root = R; for (const k of ['armL', 'armR', 'gimL', 'gimR', 'podL', 'podR', 'tail', 'bank', 'pitch']) J.sp[k] = { x: 0, v: 0 }; jvPark(true); }
 // the EXIT button (the right thumb is the elevator now, so the hold cannot also be the way out)
@@ -60,7 +70,7 @@ function jvSpot(c, r0, r1) { for (let r = r0; r <= r1; r += 2) for (let a = 0; a
     for (let dx = -2.4; dx <= 2.4 && ok; dx += 1.2) for (let dz = -2.4; dz <= 2.4 && ok; dz += 1.2) for (const h of [.4, 1.2, 2.2, 3.2]) if (solidAt(_jvA.set(x + dx, y + h, z + dz))) { ok = false; break; }
     if (ok) return new THREE.Vector3(x, y, z); } return null; }
 function jvPark(first) { const J = JETV; if (!J.root) return; if (first || !J.home) { const P = player, s = jvSpot(P.pos, J.sb ? 5 : 9, 60); J.home = s || P.pos.clone().add(_jvA.set(0, 0, 6)); J.homeYaw = P.yaw || 0; }
-  J.pos.copy(J.home); J.pos.y = floorBelow(J.pos.x, J.pos.z, J.pos.y + 2) + JV.rest; J.yaw = J.homeYaw; J.yr = 0; J.pitch = J.bank = 0; J.vel.set(0, 0, 0); J.state = 'park'; J.root.visible = true; jvOrient(); }
+  J.pos.copy(J.home); J.pos.y = floorBelow(J.pos.x, J.pos.z, J.pos.y + 2) + JV.rest; J.yaw = J.homeYaw; J.yr = 0; J.pitch = J.bank = 0; J.vel.set(0, 0, 0); J.thr = 0; J.state = 'park'; J.root.visible = true; jvOrient(); }
 /* (for the vehicle cube, boombox) put the craft here, facing yaw: the new home it comes back to */
 function jetSpawn(pos, yaw) { const J = JETV; J.on = true; if (!J.root) jvBuild(); if (J.ride) jvEject(player, false); J.home = pos.clone(); J.homeYaw = yaw || 0; jvPark(false); return J.root; }
 function jvOrient() { const J = JETV, o = J.root; o.position.copy(J.pos); o.rotation.order = 'YXZ'; o.rotation.set(-J.pitch, J.yaw, -J.bank); o.updateMatrixWorld(true);
@@ -111,16 +121,28 @@ function jvFly(dt, I) { const J = JETV, pil = J.ride && !flipMountActive();
   J.thr = lift ? 1 : pil ? .35 + .35 * Math.min(1, J.speed / JV.vF) : J.onGround ? 0 : .15; }
 // the springs: every joint swings onto its target with a little overshoot (JV.jK stiffness, JV.jZ damping ratio)
 function jvSpr(s, tgt, dt, k, z) { const c = 2 * Math.sqrt(k) * z, n = dt > .02 ? 2 : 1, h = dt / n; for (let i = 0; i < n; i++) { s.v += (k * (tgt - s.x) - c * s.v) * h; s.x += s.v * h; } return s.x; }
-function jvJoints(dt) { const J = JETV, S = J.sp, T = J.jt, rise = clamp(J.vel.y / JV.up, -1, 1), fN = clamp(J.vf / JV.vF, -1, 1), sN = clamp(-J.vl / JV.vS, -1, 1), tN = clamp(J.yr / JV.turn, -1, 1);
+/* JET FEEL = PLUTOPIA (his ship, read from images/reference/plutopia): the joints answer the STICK (a demand, smoothed 5 /s) before the craft has moved --
+   "answers a stick with a lean before it answers with motion" -- mixed with what it is actually doing; the nozzle on the INSIDE of a turn swings OUT
+   (yawOut); climbing swings the nozzles further down, running forward swings them back (pitchTilt, over-corrected under the hull); hovering, they BREATHE
+   (a slow sway); every flame lengthens with its demand and shivers; the flank ATTITUDE jets fire on a strafe / turn. SLICE 1 = the 1241 velocity-only joints. */
+function jvJoints(dt) { const J = JETV, S = J.sp, T = J.jt, I = J.inp, pil = J.ride && !flipMountActive(), rise = clamp(J.vel.y / JV.up, -1, 1), fN = clamp(J.vf / JV.vF, -1, 1), sN = clamp(-J.vl / JV.vS, -1, 1), tN = clamp(J.yr / JV.turn, -1, 1), t = J.t || 0;
+  const sm = J.sm || (J.sm = { fwd: 0, str: 0, yaw: 0, up: 0 }), k5 = Math.min(1, 5 * dt);
+  const dF = pil ? clamp(I.my, -1, 1) : 0, dS = pil ? clamp(I.sx, -1, 1) : 0, dY = pil ? (I.mode ? clamp(Math.atan2(Math.sin(J.cy - J.yaw), Math.cos(J.cy - J.yaw)) * 2, -1, 1) : clamp(-I.mx, -1, 1)) : 0, dU = pil ? (I.lift ? 1 : I.down ? -1 : 0) : 0;
+  sm.fwd += (dF - sm.fwd) * k5; sm.str += (dS - sm.str) * k5; sm.yaw += (dY - sm.yaw) * k5; sm.up += (dU - sm.up) * k5;
+  const pl = !!JV.feel, mF = pl ? .55 * sm.fwd + .45 * fN : fN, mS = pl ? .55 * sm.str + .45 * sN : sN, mY = pl ? .55 * sm.yaw + .45 * tN : tN, mU = pl ? .5 * sm.up + .5 * rise : rise;
   J.bank = jvSpr(S.bank, clamp(J.yr * .42 + J.vl * .03, -.6, .6), dt, 40, .7);   /* into the turn (left turn: left side down) + into the strafe */
   J.pitch = jvSpr(S.pitch, clamp(-J.accF * .025 - J.vf * .006 + J.vel.y * .015, -.35, .3), dt, 40, .7);   /* nose dips as it speeds up, lifts as it climbs */
-  const flare = rise > 0 ? .3 * rise : .45 * rise, spl = Math.max(rise, 0) * .15, K = JV.jK, Z = JV.jZ;
-  T.armL.rotation.z = jvSpr(S.armL, flare + J.bank * .45, dt, K, Z); T.armR.rotation.z = jvSpr(S.armR, -flare + J.bank * .45, dt, K, Z);   /* flare up / droop, and hold the pods nearer level than the hull */
-  const tilt = fN * .75; T.podL.rotation.x = -Math.PI / 2 + jvSpr(S.podL, tilt - tN * .35, dt, K, Z); T.podR.rotation.x = -Math.PI / 2 + jvSpr(S.podR, tilt + tN * .35, dt, K, Z);   /* nozzles back = forward thrust; split on a turn */
-  T.gimL.rotation.z = jvSpr(S.gimL, sN * .55 + spl, dt, K, Z); T.gimR.rotation.z = jvSpr(S.gimR, sN * .55 - spl, dt, K, Z);   /* swivel to strafe; splay out on the rise */
-  T.tail.rotation.y = jvSpr(S.tail, -tN * .5, dt, K, Z);
-  const fl = .25 + J.thr * 1.3 + (Math.random() - .5) * .12 * J.thr; for (const p of [T.podL, T.podR]) { const f = p.userData.flame; f.scale.z = J.state === 'dead' ? 0 : fl; f.material.opacity = .35 + .5 * J.thr; }
-  T.podT.userData.flame.scale.z = .2 + .9 * Math.min(1, Math.abs(fN) + J.thr * .3);
+  const flare = mU > 0 ? .3 * mU : .45 * mU, spl = Math.max(mU, 0) * .15, K = JV.jK, Z = JV.jZ, br = pl && !J.onGround ? Math.sin(t * .7) * .05 * (1 - Math.min(1, J.speed / 6)) : 0;
+  T.armL.rotation.z = jvSpr(S.armL, flare + J.bank * .45 + br * .6, dt, K, Z); T.armR.rotation.z = jvSpr(S.armR, -flare + J.bank * .45 - br * .6, dt, K, Z);   /* flare up / droop, and hold the pods nearer level than the hull */
+  const tilt = mF * (pl ? .85 : .75) - (pl ? Math.max(0, mU) * .12 : 0);   /* nozzles back = forward thrust (over-corrected); a climb swings them further down */
+  T.podL.rotation.x = -Math.PI / 2 + jvSpr(S.podL, tilt - mY * .35 + br, dt, K, Z); T.podR.rotation.x = -Math.PI / 2 + jvSpr(S.podR, tilt + mY * .35 + br, dt, K, Z);   /* split on a turn */
+  const yo = pl ? .62 : 0;   /* yawOut: turning left (mY > 0) swings the LEFT nozzle out (+X), turning right the RIGHT one (-X) */
+  T.gimL.rotation.z = jvSpr(S.gimL, mS * .55 + spl + Math.max(0, mY) * yo * .5, dt, K, Z); T.gimR.rotation.z = jvSpr(S.gimR, mS * .55 - spl - Math.max(0, -mY) * yo * .5, dt, K, Z);   /* swivel to strafe; splay out on the rise */
+  T.tail.rotation.y = jvSpr(S.tail, -mY * .5, dt, K, Z);
+  const dead = J.state === 'dead', on = (f, want) => { const u = f.material.uniforms; u.uK.value += (want - u.uK.value) * Math.min(1, 9 * dt); u.uT.value = t; f.visible = !dead && u.uK.value > .02;
+    f.scale.z = f.userData.len * (.45 + .55 * u.uK.value) * (1 + Math.sin(t * 23 + f.id) * .07); };
+  const main = J.thr; on(T.podL.userData.flame, main); on(T.podR.userData.flame, main); on(T.podT.userData.flame, pil ? clamp(.25 + Math.abs(mF), 0, 1) : J.onGround ? 0 : .15);
+  on(T.sjL, pl && pil ? clamp(Math.max(0, mS) + Math.max(0, -mY), 0, 1) : 0); on(T.sjR, pl && pil ? clamp(Math.max(0, -mS) + Math.max(0, mY), 0, 1) : 0);   /* a jet pushes the way it is NOT pointing */
   if (J.thr > .3 && Math.random() < .5) for (const p of [T.podL, T.podR]) { p.updateMatrixWorld(true); p.getWorldPosition(_jvA); _jvB.set(0, 0, -1).transformDirection(p.matrixWorld);
     puff(_jvA.addScaledVector(_jvB, .45).clone(), _jvB.clone().multiplyScalar(3 + 3 * J.thr), .12, .14, .4, 0xbff4ff, 0x3a8cff, true, 1, 2); } }
 const _jvD = new THREE.Vector3(), _jvO = new THREE.Vector3();
@@ -218,6 +240,7 @@ function jvCamB(cam, dt) { const J = JETV, d = jvCamDir(_jvD), piv = _jvO.set(J.
   const f = JV.fov + 6 * Math.min(1, J.speed / JV.vF); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * Math.min(1, 4 * dt); cam.updateProjectionMatrix(); } }
 // ---- perf (BIKE section: vehicles)
 setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ': ' + (get() ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(!get()); lb(); jvSave(); }); perfRow('BIKE', b); };
+  tog('JET FEEL: PLUTOPIA (nozzles lead the stick, inside nozzle out on turns, breathe, side jets; off = slice 1)', () => !!JV.feel, v => JV.feel = v ? 1 : 0);
   tog('JET BOMB BAY (the grenade button drops bombs while she rides)', () => !!JV.bombOn, v => JV.bombOn = v ? 1 : 0);
   tog('JET (the hover craft, parked near her in the city)', () => JETV.on, v => { JETV.on = v; if (!v && JETV.root) { if (JETV.ride) jvEject(player, false); JETV.root.visible = false; } else if (v && JETV.root) jvPark(true); });
   if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET SPEED', 'vF', 1, 8, 50], ['JET REVERSE', 'vB', 1, 3, 25], ['JET STRAFE', 'vS', 1, 3, 30], ['JET TURN (rad/s)', 'turn', .1, .5, 4],
