@@ -130,8 +130,8 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, RC = !!MAP.
     g.beginPath(); g.arc(X + Cx, Y + Cy, out ? r * .8 : r, 0, 6.2832); g.fillStyle = col; g.globalAlpha = out ? .6 : 1; g.fill(); if (rim) { g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke(); } g.globalAlpha = 1; };
   if (MAP.en) for (const G of golems) { if (!G.alive || !G.pos) continue; if (Math.abs(G.pos.x - P.x) > MAP.R * 1.2 || Math.abs(G.pos.z - P.z) > MAP.R * 1.2) continue; dot(G.pos.x, G.pos.z, MAP.col.en, 1.8, 0); }
   mapMarks(g, sx, sy, Cx, Cy, Rp, 1); try { gbMapMarks(g, sx, sy, Cx, Cy, Rp, 1); } catch (e) {} /* GUN BEACONS (05k) */
-  try { for (const B of BOT.list) { if (B.down || !B.pos || (B.root && !B.root.visible)) continue; dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 3, 1); } } catch (er) {}
-  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id], dn = beaconDown(Q); if (!Q.model || ((!Q.model.visible || Q.down || Q.dn) && !dn)) continue; const M = Q.model.position; dot(M.x, M.z, dn ? '#ff3a4a' : mapPeerCol(id), 3.4, 1); }
+  try { for (const B of BOT.list) { if (B.down || !B.pos || (B.root && !B.root.visible) || !mapeShow(B, botHostile(BOT.you, B))) continue; dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 3, 1); } } catch (er) {}
+  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id], dn = beaconDown(Q); if (!Q.model || ((!Q.model.visible || Q.down || Q.dn) && !dn) || !mapeShow(Q, NET.vs && !netMate(id))) continue; const M = Q.model.position; dot(M.x, M.z, dn ? '#ff3a4a' : mapPeerCol(id), 3.4, 1); }
   // you: an arrow along your body's facing
   { const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), ux = a * fx + cc * fz, uy = b * fx + dd * fz, L = Math.hypot(ux, uy) || 1, X = ux / L, Y = uy / L;
     g.beginPath(); g.moveTo(Cx + X * 6, Cy + Y * 6); g.lineTo(Cx - X * 4 - Y * 4, Cy - Y * 4 + X * 4); g.lineTo(Cx - X * 2, Cy - Y * 2); g.lineTo(Cx - X * 4 + Y * 4, Cy - Y * 4 - X * 4); g.closePath();
@@ -161,6 +161,15 @@ function beaconDrop(id) { const B = BEACON.L.get(id); if (!B) return; scene.remo
 // read from a hidden probe (env(safe-area-inset-*)) on a resize / turn. A DOWNED teammate (co-op: `cd` in their pose, step 7) keeps their arrow and dot, flashing red.
 function beaconSafe() { let P = BEACON.probe; if (!P) { P = BEACON.probe = document.createElement('div'); P.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(P); }
   const k = innerWidth + 'x' + innerHeight; if (BEACON.safeK !== k) { BEACON.safeK = k; const c = getComputedStyle(P); BEACON.safe = [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(v => parseFloat(v) || 0); } return BEACON.safe; }
+// (J, Colin: "the minimap shows where everyone is") MAP ENEMIES: ALL (every hostile hero on the map: the debug default he tests with) / REAL (a hostile hero -- a bot,
+// a versus player -- shows only for MAPE.fire s after it FIRES, or while a RADAR is on: JAX.radarReveal(seconds, teamOrAll) -- the hook for the radar drone).
+// Allies always show; the PvE enemies keep their own switch (MAP.en). Perf ONLINE: MAP ENEMIES.
+const MAPE = { mode: (() => { try { return localStorage.getItem('jax.mapen') === 'real' ? 'real' : 'all'; } catch (e) { return 'all'; } })(), fire: 1.6, radarUntil: 0, radarWho: 'all' };
+function mapeShow(ref, hostile) { if (!hostile || MAPE.mode === 'all') return true; const now = performance.now(); if (now < MAPE.radarUntil && (MAPE.radarWho === 'all' || MAPE.radarWho == null || (typeof netTeam === 'function' && MAPE.radarWho === netTeam(NET.myId)))) return true; return now < (ref.mapRevT || 0); }
+function mapeFired(ref) { if (ref) ref.mapRevT = performance.now() + MAPE.fire * 1000; }
+function radarReveal(seconds = 5, who = 'all') { MAPE.radarUntil = performance.now() + Math.max(0, seconds) * 1000; MAPE.radarWho = who; return true; }
+setTimeout(() => { if (window.JAX) window.JAX.radarReveal = radarReveal; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'MAP ENEMIES: ' + (MAPE.mode === 'all' ? 'ALL (debug)' : 'REAL (only when they fire / radar)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MAPE.mode = MAPE.mode === 'all' ? 'real' : 'all'; lb(); try { localStorage.setItem('jax.mapen', MAPE.mode); } catch (er) {} }); perfRow('ONLINE', b); }, 0);
 function beaconDown(Q) { return !NET.vs && !!Q.cd; } /* (step 7) `cd` = their co-op DOWNED flag (the pose stream) */
 function beaconWho(id) { if (String(id).includes(':b')) return false; return NET.vs ? netMate(id) : true; }
 function beaconStep() { const live = new Set();
@@ -232,8 +241,8 @@ function bigDraw() { const cv = BIG.cv, g = BIG.g, r = cv.getBoundingClientRect(
   mapMarks(g, sx, sy, 0, 0, 0, sc); try { gbMapMarks(g, sx, sy, 0, 0, 0, sc); } catch (e) {} /* GUN BEACONS (05k) */
   const dot = (x, z, col, rr) => { g.beginPath(); g.arc(sx(x, z), sy(x, z), rr, 0, 6.2832); g.fillStyle = col; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.75)'; g.stroke(); };
   if (MAP.en) for (const G of golems) if (G.alive && G.pos) dot(G.pos.x, G.pos.z, MAP.col.en, 2.4);
-  try { for (const B of BOT.list) if (!B.down && B.pos && !(B.root && !B.root.visible)) dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 4.5); } catch (er) {}
-  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id], dn = beaconDown(Q); if (!Q.model || ((!Q.model.visible || Q.down || Q.dn) && !dn)) continue; const M = Q.model.position; dot(M.x, M.z, dn ? '#ff3a4a' : mapPeerCol(id), 5); }
+  try { for (const B of BOT.list) if (!B.down && B.pos && !(B.root && !B.root.visible) && mapeShow(B, botHostile(BOT.you, B))) dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 4.5); } catch (er) {}
+  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id], dn = beaconDown(Q); if (!Q.model || ((!Q.model.visible || Q.down || Q.dn) && !dn) || !mapeShow(Q, NET.vs && !netMate(id))) continue; const M = Q.model.position; dot(M.x, M.z, dn ? '#ff3a4a' : mapPeerCol(id), 5); }
   { const P = player.pos, X0 = sx(P.x, P.z), Y0 = sy(P.x, P.z), fx = -Math.sin(player.yaw), fy = -Math.cos(player.yaw); /* her facing on the north-up map */
     g.beginPath(); g.moveTo(X0 + fx * 10, Y0 + fy * 10); g.lineTo(X0 - fx * 6 - fy * 6, Y0 - fy * 6 + fx * 6); g.lineTo(X0 - fx * 3, Y0 - fy * 3); g.lineTo(X0 - fx * 6 + fy * 6, Y0 - fy * 6 - fx * 6); g.closePath();
     g.fillStyle = NET.on && NET.match && NET.match.teams ? netTeamCol(NET.myId) : MAP.col.me; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.85)'; g.stroke(); }

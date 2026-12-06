@@ -209,3 +209,8 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
     - **MEMORY:** the last-known spot fades (its skill's memory). Lost, it goes there and searches, then PATROLS the arena's spawn points.
     - Team callouts between allied bots (2 s) stay.
     - Perf ENEMIES: BOT SENSES REAL (default) / OMNISCIENT (old).
+15. **MAP ENEMIES** (perf ONLINE): ALL (every hostile hero on the minimap: the debug default) / REAL. In REAL, a hostile hero (a bot, a versus
+    player) shows only for 1.6 s after it FIRES, or while a RADAR is on. Allies always show, and the PvE enemies keep their own switch.
+    **Radar hook for the radar drone:** `JAX.radarReveal(seconds, teamOrAll)`: 'all' (or no team) reveals every hostile hero; a team number
+    reveals for that team only.
+    Known gap: on a guest's phone, a HOST's bot that fires reveals the host's own dot (the shot arrives under the host's id), not the bot's.
