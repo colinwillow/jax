@@ -8,7 +8,7 @@
 #     v3 reads a free-form tag as direction, not as words. [bracket] sounds in the text (e.g. [grunts]) are kept as tags.
 #   * "SFX: ..." lines: /v1/sound-generation, with the doc's target length as duration_seconds (min .5).
 #   * Takes: 1, plus a 2nd only when the trimmed take runs well past its target length (credits). The take nearer the target is kept.
-# Post (ffmpeg + numpy): trim leading / trailing silence, then the speaker's pitch (rubberband, formants kept), then fx:
+# Post (ffmpeg + numpy): trim leading / trailing silence, then an optional pitch (vo_voices.json "pitch": NOT USED since Colin heard it as artificial), then fx:
 #   arena  = compressor + a short slap echo (the announcer)
 #   robot  = bit-crush + a light frequency-shift ring + a comb
 #   insect = tremolo chitter + flanger + a pitched-down copy

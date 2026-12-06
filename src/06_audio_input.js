@@ -274,10 +274,12 @@ const VO_HERO = { cyanb: 'cy', cyanrobe: 'cy', cyan: 'cy', cyber: 'cy', cyber2: 
 const VO_SLOT = { kill: ['kill', 0, 1, 1], down: ['death', 0, 1, 1.1], spawn: ['spawn', 0, 1, 1], taunt: ['taunt', 0, 1, 1], revive: ['revive', 0, 1, 1.1], pickup: ['pickup', 0, 1, 1],
   hurtl: ['hurt', 0, 1, 1], hurth: ['hurt', 0, .92, 1.25], kiai: ['effort', 2, 1, 1], big: ['effort', 2, .97, 1.3], light: ['effort', 0, 1, .9], jump: ['effort', 1, 1, 1], djump: ['effort', 3, 1, 1] };
 function voKey() { let d = null; try { d = RECS[charId] && RECS[charId].def; } catch (e) {} if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.vo) || VO_HERO[charId] || null; }
+/* VOICE CASTING auditions (audio/vo_audition/<hero>_<voice>.mp3): candidate voices for a hero, first in VO AUDITION when that hero is picked */
+const VO_AUD = { pk: ['pink_valf', 'pink_aerisita', 'pink_ayla', 'pink_jessica'] };
 function voIds(k) { const out = []; const T = k === 'ann' ? VO.ann : VO.hero; for (const s in T) for (let i = 1; i <= T[s]; i++) out.push(k === 'ann' ? `ann_${s}_${i}` : `vo_${k}_${s}_${i}`); return out; }
-function voLoad(k) { if (!k || VO.loaded[k]) return; VO.loaded[k] = true; for (const id of voIds(k)) { const n = 'vo/' + id; if (!SND[n] && !SNDRAW[n]) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { SNDRAW[n] = b; if (AC) sndGet(n); } }).catch(() => {}); } }
+function voLoad(k) { if (!k || VO.loaded[k]) return; VO.loaded[k] = true; for (const id of voIds(k).concat((VO_AUD[k] || []).map(a => 'vo_audition/' + a))) { const n = id.includes('/') ? id : 'vo/' + id; if (!SND[n] && !SNDRAW[n]) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { SNDRAW[n] = b; if (AC) sndGet(n); } }).catch(() => {}); } }
 setTimeout(() => { if (VO.on) { voLoad('ann'); voLoad(voKey()); } }, 5000); setInterval(() => { if (VO.on) voLoad(voKey()); }, 3000); /* (the hero can change on the select screen) */
-function voBuf(id) { const n = 'vo/' + id; return SNDRAW[n] || SND[n] ? sndGet(n) : null; }
+function voBuf(id) { const n = id.includes('/') ? id : 'vo/' + id; return SNDRAW[n] || SND[n] ? sndGet(n) : null; }
 function voOne(id, vol, rate = 1) { const buf = voBuf(id); if (!buf || !AC) return false; const g = AC.createGain(); g.gain.value = vol; g.connect(OUT()); const s = AC.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(g); s.start(); return true; }
 function voPick(base, n, fixed) { if (fixed) return fixed; let i = 1 + Math.floor(Math.random() * n); if (n > 1 && i === VO.last[base]) i = i % n + 1; VO.last[base] = i; return i; }
 function voPlay(k, slot, vol = .8, r0 = .98, r1 = 1.02) { const M = VO_SLOT[slot]; if (!M) return false; voLoad(k); const n = VO.hero[M[0]]; const base = `vo_${k}_${M[0]}`;

@@ -392,3 +392,35 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
   - Heroes: `def.vo` plus the `vo_<key>_<slot>` lookup in `voicePlay`, falling back to today's sets.
   - The Piper `kv_*` files stay only as a fallback until each hero's files exist.
 - Perf AUDIO gets a VO AUDITION button that steps through every line of the current hero (and the announcer) with the line id on the label. Plus a VO switch: ELEVENLABS / PIPER-RECORDED (old), for A/B.
+
+## 5. How to choose voices (Colin)
+
+**Model:** every spoken line uses **eleven_v3**, ElevenLabs' newest and most expressive TTS model (it reads the [audio tags] and the delivery direction). The wordless robot / insect sounds use ElevenLabs **Sound Effects**. **No pitch shifting:** each voice plays as ElevenLabs renders it. The only post treatment is the character's own: the announcer's arena echo, ROBOTHEAD's robot filter and ROACH's insect filter.
+
+**To swap a voice:**
+1. Find a voice: your **My Voices**, or any voice in the ElevenLabs **Voice Library**. A library voice's id works directly (it doesn't have to be added to the account).
+2. Send its **name or voice_id** for the hero.
+3. It gets re-rendered: the `voice_id` in `tools/vo_voices.json` is changed, then `python3 -I tools/vo_eleven.py <cache> --only <key> --force` regenerates just that hero's 22 lines (or the announcer's 32).
+
+**Current voices:**
+| key | who | voice | voice_id |
+|---|---|---|---|
+| `ann` | ANNOUNCER | Jerry B. – Dark Villain & Cinematic (+ arena echo) | `NxGA8X3YhTrnf3TRQf6Q` |
+| `cy` | CYANIDE | Sarah – Mature, Reassuring, Confident | `EXAVITQu4vr4xnSDxMaL` |
+| `ye` | YELLOW | Matilda – Knowledgable, Professional | `XrExE9yKIg1WjnnlVkGX` |
+| `pe` | PEACHES | Laura – Enthusiast, Quirky Attitude | `FGY2WhTYpPnrIDTdsKH5` |
+| `pk` | PINK / PINK II | Jessica – Playful, Bright, Warm (auditions below) | `cgSgspJ2msm6clMCkdW9` |
+| `gr` | GRIM | James – Deep, Raspy and Grim | `jtE6dbPUTt2kchN89Uej` |
+| `mo` | MOUSSA | Brian – Deep, Resonant and Comforting | `nPczCjzI2devNBz1zQrb` |
+| `re` | RELIC | Callum – Husky Trickster | `N2lVS1w4EtoT3dr4eOWO` |
+| `r0` | R0-H4 | Harry – Fierce Warrior | `SOYHLrjzK2X1ezoPC6cr` |
+| `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
+| `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
+
+**PINK auditions** (`audio/vo_audition/pink_<voice>.mp3`): the same line in each voice, "Pink, ready! Hehe, too slow~ (giggle) Yatta! Kyaa!". They are the first entries in perf AUDIO > VO AUDITION while PINK is the hero.
+| file | voice (Voice Library) | voice_id |
+|---|---|---|
+| `pink_valf` | Valf – High-Pitched, Cute Anime | `XvLoeRMiL61xTijlXYxl` |
+| `pink_aerisita` | Aerisita – Bubbly, Feminine and Outgoing ("perfect for anime, video games") | `vGQNBgLaiM3EdZtxIiuY` |
+| `pink_ayla` | Ayla – Bubbly, Cute & Expressive | `b8JMPeNuVrqqWExQc8e9` |
+| `pink_jessica` | Jessica (current, now without the +2 st shift) | `cgSgspJ2msm6clMCkdW9` |

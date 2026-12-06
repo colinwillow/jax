@@ -1292,7 +1292,7 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VO.on = !VO.on; try { localStorage.setItem('jax.vo', VO.on ? 'el' : 'old'); } catch (er) {} lb(); audio(); if (VO.on) { voLoad('ann'); voLoad(voKey()); } });
   perfRow('AUDIO', b); }
 { const b = document.createElement('button'), back = document.createElement('button'); let i = -1, lastK = null;
-  const list = () => voIds('ann').concat(voKey() ? voIds(voKey()) : []);
+  const list = () => { const k = voKey(); return (k && VO_AUD[k] ? VO_AUD[k].map(a => 'vo_audition/' + a) : []).concat(voIds('ann'), k ? voIds(k) : []); }; /* a hero's casting auditions first */
   const go = d => { audio(); voLoad('ann'); voLoad(voKey()); const L = list(); if (voKey() !== lastK) { lastK = voKey(); i = d > 0 ? -1 : 0; } i = (i + d + L.length) % L.length; const id = L[i];
     const ok = voOne(id, .9); b.textContent = 'VO AUDITION ' + (i + 1) + '/' + L.length + ': ' + id + (ok ? '' : ' (loading)'); };
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';

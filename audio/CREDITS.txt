@@ -81,3 +81,4 @@ then pitch / compression / EQ / a short slap echo with ffmpeg. Only voices whose
 VOICE OVER (audio/vo/*.mp3: the announcer ann_* + every hero's lines vo_<hero>_*), Dec 6 2026: generated with ElevenLabs (elevenlabs.io) on Colin's
 account (eleven_v3 TTS + Sound Effects), from the script in docs/VOICE_LINES.md, by tools/vo_eleven.py. Voices: tools/vo_voices.json (ElevenLabs
 library voices). Use is under the account's ElevenLabs plan terms. Processed here (trim, pitch, robot / insect / arena treatment, loudness).
+- VO re-render: no pitch shifting. PINK voice auditions (audio/vo_audition/pink_*.mp3): ElevenLabs Voice Library voices Valf, Aerisita, Ayla + Jessica, eleven_v3.
