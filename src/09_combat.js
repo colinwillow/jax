@@ -1918,7 +1918,9 @@ function tpsPitch(dt) { const P = player, rc = RECS[charId]; if (AIMUP.force != 
 const BSPD = { mult: 1.8, opts: [1, 1.5, 1.8, 2] };
 try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BSPD.mult = v; } catch (e) {}
 function fireBullet(from, dir, GN = GUNS.pistol) {
+  let vsaPick = null; if (typeof vsaShot === 'function') try { vsaPick = vsaShot(from, dir, GN); } catch (e) {} /* (12) VERSUS AIM ASSIST: against a hero the shot bends to it, horizontally too */
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
+  if (vsaPick) queueMicrotask(() => { const U = bullets[bullets.length - 1]; if (U && U.m === m) U.vsa = vsaPick.T; }); /* ...and steers to it in flight (12 vsaHome) */
   bullets.push({ m, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
@@ -1973,7 +1975,7 @@ function streakTick(dt) { for (let i = STREAK.list.length - 1; i >= 0; i--) { co
 function updateBullets(dt) { streakTick(dt);
   ehitSweep(); ehitTick(dt); if (window.JAX && !window.JAX.enemyHitFx) Object.assign(window.JAX, { enemyHitFx, fireBullet, EHIT }); // (build 180) the hit feel + its debug handles
   for (let i = bullets.length - 1; i >= 0; i--) {
-    const U = bullets[i]; U.age += dt;
+    const U = bullets[i]; U.age += dt; if (U.vsa && typeof vsaHome === 'function') vsaHome(U, dt);
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, U.dmg); }

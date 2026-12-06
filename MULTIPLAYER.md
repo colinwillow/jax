@@ -131,3 +131,22 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
    - Each kill also sends a `cy:score` `kill_<callout>` event.
    - Perf AUDIO: KILL CALLOUTS, ANNOUNCER, HERO KILL LINES, CALLOUT VOLUME.
    - Frames: images/feedback/kill_slam.png (FIRST BLOOD landing + held, DOUBLE KILL, SHATTERED in portrait).
+8. **VERSUS AIM ASSIST + TIME TO KILL** (Colin: "against a bot running and jumping nonstop, at ~3 m face to face, I can barely hit it"). AN EXPLICIT
+   EXCEPTION to the vertical-only aim rule, for HERO targets only (versus players + bots). PvE robots keep vertical-only.
+   - **The cone:** a hero within VSA.near (22 deg) of the shot at 3 m, narrowing to VSA.cone (12 deg) by 12 m (never under 60% of it), is picked
+     (the most centred).
+   - **The bend:** the shot bends toward where the hero will be (velocity x flight time) by VSA.str (.85).
+   - **The steer:** the bullet also STEERS toward the hero in flight at up to VSA.home (260 deg/s) while the hero is ahead. A lead guess alone missed
+     bots that flip their strafe.
+   - **The counterplay is moves:** a hero that flips, rolls, slides or starts a wall run is out of the assist for VSA.dodge (.4 s). Bots aim at her
+     with the same rules (botFire), and her dodges break their lock.
+   - **Time to kill:** hero health 10; bullet damage on heroes x VSA.dmg (2), with bots' bullets on her scaled the same. Body hits to kill, before ->
+     after: pistol 10 -> 5, rifle 5 -> 3, auto rifle 20 -> 10 (~12 shots/s), uzi 27 -> 14 (~13/s), MG 19 -> 10 (~18/s), shotgun 2 blasts -> 1 at point
+     blank. Versus players: each hit is at least 1, so the auto weapons go 10 -> 10 against players and only change against bots.
+   - **Measured** (headless, 30 shots each; a human-like aim: where the bot was 200 ms ago + 2.5 deg jitter; a HARD bot strafing and hopping):
+     - at 3 m: assist OFF 7-27% -> ON 77-83%.
+     - at 15 m: OFF 0-10% -> ON 20-37%.
+     - Caveat: the far numbers are noisy. The test ran at 0.5 fps under swiftshader, in a narrow walled alley where a 15 m bot often strafes behind
+       cover. The 3 m result is solid. Push ASSIST STRENGTH / BULLET STEER / CONE if 15 m still feels thin.
+   - Not built: sticky aim (slowing the camera turn over a hero).
+   - Perf PLAYER & MOVES: VS AIM ASSIST, ASSIST CONE (3 m), ASSIST CONE (12 m+), ASSIST STRENGTH, DODGE BREAK, BULLET STEER, VS DAMAGE x.

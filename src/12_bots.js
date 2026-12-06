@@ -182,7 +182,7 @@ function botMuzzle(B, out) { if (B.gun) { B.gun.updateMatrixWorld(true); return 
 function botFire(B, dt) { B.fireCd -= dt; const I = B.I; if (!I.fire || B.fireCd > 0 || B.down) return; const GN = GUNS[B.w] || GUNS.pistol; if (B.swapT > 0) return;
   B.fireCd = GN.cd * botSk().fireMul; if (B.w in B.ammo) { if (B.ammo[B.w] <= 0) return; B.ammo[B.w]--; } const from = botMuzzle(B, new THREE.Vector3()), cp = Math.cos(I.aimPitch), d = B.brain.aimDist || 25;
   const tgt = _bV.set(B.pos.x + Math.sin(I.camYaw) * cp * d, B.pos.y + BOTX.eye + Math.sin(I.aimPitch) * d, B.pos.z + Math.cos(I.camYaw) * cp * d);
-  const dir = tgt.sub(from).normalize(); if (GN.spread) dir.add(_bV2.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
+  const dir = tgt.sub(from).normalize(); try { vsaBend(from, dir, GN.speed, B); } catch (e) {} /* VERSUS AIM ASSIST: the same rules at her (her dodges break it) */ if (GN.spread) dir.add(_bV2.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
   BOT.bul.push({ m, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed), age: 0, dmg: GN.dmg * BOTX.dmgMul, by: B });
   puff(from, dir.clone().multiplyScalar(2), .08, .22, .05, 0xfff0c0, 0xffa040, true); puff(from, dir.clone().multiplyScalar(2.5).add(_bV2.set(0, .4, 0)), .35, .05, .22, 0xd8d4cc, 0x9a958c, false, .35, 2.5);
@@ -192,7 +192,7 @@ function botBullets(dt) { const P = player;
   for (let i = BOT.bul.length - 1; i >= 0; i--) { const U = BOT.bul[i]; U.age += dt; const n = Math.ceil(U.v.length() * dt / .2); _bV3.copy(U.v).multiplyScalar(dt / n); const dir = _bV2.copy(U.v).normalize();
     let hit = false; BOT.shooter = U.by;
     try { for (let s = 0; s < n && !hit; s++) { const p = U.m.position.add(_bV3);
-      if (!selecting && !P.down && botHostile(U.by, BOT.you) && p.y > P.pos.y - .05 && p.y < P.pos.y + BOTX.tall && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < BOTX.r) { botHurtPlayer(U.by, U.dmg, dir, 'bullet'); hit = 'robot'; }
+      if (!selecting && !P.down && botHostile(U.by, BOT.you) && p.y > P.pos.y - .05 && p.y < P.pos.y + BOTX.tall && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < BOTX.r) { botHurtPlayer(U.by, U.dmg * VSA.dmg, dir, 'bullet'); hit = 'robot'; }
       else hit = bulletHit(p, dir, U.dmg); } } finally { BOT.shooter = null; }
     if (hit) { U.m.position.sub(_bV3); impactFx(U.m.position, dir, hit); if (U.age < .06) streak(U.o, U.m.position); }
     if (hit || U.age > PISTOL.life) { scene.remove(U.m); BOT.bul.splice(i, 1); } } }
@@ -200,7 +200,7 @@ function botBullets(dt) { const P = player;
 // ---- HITS: on a bot (from her, or another bot) and on her (from a bot)
 function botAt(p, pad = 0) { for (const B of BOT.list) { if (B.down || !B.root.visible || B === BOT.shooter) continue; if (BOT.shooter && !botHostile(BOT.shooter, B)) continue; if (!BOT.shooter && !botHostile(BOT.you, B)) continue;
   if (p.y > B.pos.y - .1 && p.y < B.pos.y + BOTX.tall && Math.hypot(p.x - B.pos.x, p.z - B.pos.z) < BOTX.r + pad) return B; } return null; }
-function botShot(p, dir, dmg) { const B = botAt(p); if (!B) return false; botHurt(B, dmg, dir, BOT.shooter || BOT.you, 'bullet', p); return true; }
+function botShot(p, dir, dmg) { const B = botAt(p); if (!B) return false; botHurt(B, dmg * VSA.dmg, dir, BOT.shooter || BOT.you, 'bullet', p); return true; }
 function botMelee(a, b, m, push) { for (const B of BOT.list) { if (B.down || !B.root.visible || !botHostile(BOT.you, B)) continue; _bV.set(B.pos.x, B.pos.y + .9, B.pos.z);
     if (segDist(_bV, a, b) > BOTX.r + .3) continue; const lt = m.hitT.get(B); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(B, m.t);
     botHurt(B, 2 * (m.fin ? 1.5 : 1), push, BOT.you, 'melee', _bV.clone()); return _bV.clone(); } return null; }
@@ -492,7 +492,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
   inp.type = 'range'; inp.min = 1; inp.max = 2; inp.step = .05; inp.value = AIMH.size; inp.style.flex = '1'; const l = () => t.textContent = 'HERO HIT SIZE x' + AIMH.size.toFixed(2); l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
   inp.addEventListener('input', () => { AIMH.size = +inp.value; aimhApply(); l(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
 // debug handles (headless checks): the bots, a kill as if she landed it, one put in front of her
-setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), heroes: () => heroBodies().length, slam: () => { slamImpact(player.pos.clone(), 3); return BOT.list.map(B => B.hp); }, near: (i = 0, d = 1.2) => { const B = BOT.list[i], P = player; if (!B) return false; B.pos.set(P.pos.x + d, P.pos.y, P.pos.z); B.vel.set(0, 0, 0); B.grace = 0; return true; }, hurt: (i = 0, d = 2) => { const B = BOT.list[i]; if (B) botHurt(B, d, new THREE.Vector3(0, 0, 1), BOT.you, 'bullet'); return B ? B.hp : null; }, kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
+setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), tank: (i = 0) => { const B = BOT.list[i]; if (B) { B.hp = 1e6; B.grace = 0; } return !!B; }, heroes: () => heroBodies().length, slam: () => { slamImpact(player.pos.clone(), 3); return BOT.list.map(B => B.hp); }, near: (i = 0, d = 1.2) => { const B = BOT.list[i], P = player; if (!B) return false; B.pos.set(P.pos.x + d, P.pos.y, P.pos.z); B.vel.set(0, 0, 0); B.grace = 0; return true; }, hurt: (i = 0, d = 2) => { const B = BOT.list[i]; if (B) botHurt(B, d, new THREE.Vector3(0, 0, 1), BOT.you, 'bullet'); return B ? B.hp : null; }, kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
   front: (i = 0, d = 4) => { const B = BOT.list[i], P = player; if (!B) return false; const f = new THREE.Vector3(P.pos.x - camera.position.x, 0, P.pos.z - camera.position.z).normalize(), sx = -f.z * 1.4, sz = f.x * 1.4; B.pos.set(P.pos.x + f.x * d + sx, P.pos.y, P.pos.z + f.z * d + sz); /* ahead of her as the CAMERA sees it, a little to the side */ B.vel.set(0, 0, 0); return true; } }; }, 0);
 
 // ---------------------------------------------------------------- BODY MOVES vs HEROES (Colin, Dec 6: "do the MELEE and the slam and the rising rocket and the slide tackle all hurt
@@ -506,3 +506,54 @@ function heroBodies() { const L = []; for (const B of BOT.list) if (!B.down && B
 function heroHurt(H, dmg, dir, kind, launch = 0) { const at = new THREE.Vector3(H.p.x, H.p.y + .9, H.p.z);
   if (H.B) { const ok = botHurt(H.B, dmg, dir, BOT.you, kind, at); if (launch && H.B.vel) { H.B.vel.y = Math.max(H.B.vel.y, launch); H.B.grounded = false; } return ok !== false; } /* (botHurt plays the hit feedback itself) */
   if (H.P) { netHit(H.P, kind, dmg, dir); return true; } return false; }
+// ---------------------------------------------------------------- VERSUS AIM ASSIST + TIME-TO-KILL (Colin, Dec 6: "against a bot running and jumping nonstop, ~3 m face to face, I can
+// barely hit it... a few hits from some guns don't kill... online has to be fun too"). AN EXPLICIT EXCEPTION TO THE VERTICAL-ONLY AIM RULE: against HEROES (other
+// players, bots) the assist bends the shot HORIZONTALLY too. PvE robots keep the vertical-only assist (09 aimPri; this only ever picks a hero).
+//  * THE CONE: a hero whose centre is within the cone of the shot (VSA.near deg at 3 m, narrowing to VSA.cone deg by 12 m, never under 60% of it) is the pick
+//    (the most centred). The shot bends toward where it WILL be (its velocity x the flight time; gravity if airborne) by VSA.str (1 = dead on).
+//    "First come first serve": close, it's hard to miss; far, most shots land.
+//  * THE COUNTERPLAY IS MOVES: a hero that flips, rolls, slides or starts a wall run is out of the assist for VSA.dodge s (theirs and hers: the bots aim
+//    with the same rules at her, and her own dodges break their lock).
+//  * TIME TO KILL: hero health is 10. Bullet damage on heroes is x VSA.dmg (2): pistol 10 -> 5 body hits, rifle 5 -> 3, auto rifle 20 -> 10 (but ~12 / s),
+//    uzi 27 -> 14 (~13 / s), shotgun 2 -> 1 full blast at point blank, MG 19 -> 10 (~18 / s). Bots' bullets on her are scaled the same.
+// Perf PLAYER & MOVES: VS AIM ASSIST, ASSIST CONE, ASSIST STRENGTH, DODGE BREAK, VS DAMAGE x.
+const VSA = { on: true, near: 22, cone: 12, str: .85, dodge: .4, dmg: 2 };
+try { const o = JSON.parse(localStorage.getItem('jax.vsa') || 'null'); if (o) for (const k of ['on', 'near', 'cone', 'str', 'dodge', 'dmg', 'home']) if (o[k] != null) VSA[k] = o[k]; } catch (e) {}
+const _vaT = new THREE.Vector3(), _vaD = new THREE.Vector3(), _vaP = new THREE.Vector3();
+VSA.home = 260; /* deg / s: her bullet STEERS toward the hero it was bent to, in flight (a lead guess alone misses a bot that flips its strafe) */
+function vsaDodging(o) { return o && o.vsaDodgeT && performance.now() < o.vsaDodgeT; }
+// every frame: who is mid-dodge (her: roll / flip / slide / wall run; a bot: its flip / roll once, its wall run)
+function vsaTick() { const now = performance.now(), P = player, ms = VSA.dodge * 1000; if (window.JAX && window.JAX.vsa && window.JAX.vsa.tracking) window.JAX.vsa.track();
+  if (P.rollT > 0 || P.aflip || P.slideT > 0 || P.wr || P.bd) P.vsaDodgeT = now + ms;
+  for (const B of BOT.list) if (B.wr || (B.once && /flip|roll|dodge|slide/.test(B.once))) B.vsaDodgeT = now + ms; }
+// the targets a shot from `who` (null = her, else a bot) may be bent to: { c: centre, v: velocity, air, dodge }
+function vsaTargets(who) { const L = [];
+  if (!who) { for (const H of heroBodies()) { const c = new THREE.Vector3(H.p.x, H.p.y + .95, H.p.z);
+      if (H.B) { const B = H.B; L.push({ c, v: B.vel, air: !B.grounded, dodge: vsaDodging(B), pt: () => _vaP.set(B.pos.x, B.pos.y + .95, B.pos.z), gone: () => B.down || !B.root.visible || vsaDodging(B) }); } else { const vy = aimPupVy(H.P), b = H.P.buf, n = b.length, v = new THREE.Vector3(); if (n > 1) { const a = b[n - 2], d = b[n - 1], dt = Math.max(.01, (d.t - a.t) / 1000); v.set((d.P[0] - a.P[0]) / dt, vy, (d.P[2] - a.P[2]) / dt); } const P2 = H.P; L.push({ c, v, air: Math.abs(vy) > 1, dodge: false, pt: () => _vaP.set(P2.model.position.x, P2.model.position.y + .95, P2.model.position.z), gone: () => !P2.model || !P2.model.visible || P2.dn }); } } }
+  else { const P = player; if (!selecting && !P.down && botHostile(who, BOT.you)) L.push({ c: new THREE.Vector3(P.pos.x, P.pos.y + .95, P.pos.z), v: P.vel, air: !P.grounded, dodge: vsaDodging(P) });
+    for (const B of BOT.list) if (B !== who && !B.down && B.root.visible && botHostile(who, B)) L.push({ c: new THREE.Vector3(B.pos.x, B.pos.y + .95, B.pos.z), v: B.vel, air: !B.grounded, dodge: vsaDodging(B) }); }
+  return L; }
+// bend `dir` (in place) toward the best hero in the cone; returns the pick or null
+function vsaBend(from, dir, speed, who) { if (!VSA.on) return null; let best = null, bs = 1e9;
+  for (const T of vsaTargets(who)) { if (T.dodge) continue; _vaT.subVectors(T.c, from); const d = _vaT.length(); if (d < .4 || d > 48) continue;
+    const ang = Math.acos(clamp(_vaT.dot(dir) / d, -1, 1)) * 57.3, cone = clamp(VSA.near - (d - 3) * (VSA.near - VSA.cone) / 9, VSA.cone * .6, VSA.near); if (ang > cone) continue;
+    const s = ang / cone; if (s < bs) { bs = s; best = { T, d }; } }
+  if (!best) return null; const { T, d } = best, t = Math.min(.8, d / Math.max(20, speed)); _vaT.copy(T.c).addScaledVector(T.v, t); if (T.air) _vaT.y -= 9.8 * .5 * t * t;
+  _vaD.subVectors(_vaT, from).normalize(); dir.lerp(_vaD, VSA.str).normalize(); return best; }
+// a bullet in flight, bent to a hero: turn its velocity toward the hero's centre now, at most VSA.home deg / s, while the hero is ahead (< 40 deg off) and not dodging
+function vsaHome(U, dt) { const T = U.vsa; if (!T || !T.pt || T.gone()) { U.vsa = null; return; } const c = T.pt(), p = U.m.position; _vaD.subVectors(c, p); const d = _vaD.length(); if (d < .2) return;
+  const sp = U.v.length(), cosA = _vaD.dot(U.v) / (d * sp); if (cosA < Math.cos(40 / 57.3)) { U.vsa = null; return; } const a = Math.acos(clamp(cosA, -1, 1)), mx = VSA.home / 57.3 * dt; if (a < 1e-4) return;
+  _vaT.copy(U.v).normalize(); _vaD.normalize(); const k = Math.min(1, mx / a); _vaT.lerp(_vaD, k).normalize(); U.v.copy(_vaT).multiplyScalar(sp); U.m.lookAt(_vaP.copy(p).add(U.v)); }
+// her shot (09 fireBullet calls it): not while a bot is the shooter (bots aim in botFire)
+function vsaShot(from, dir, GN) { if (BOT.shooter) return null; return vsaBend(from, dir, (GN && GN.speed || 70) * (typeof BSPD !== 'undefined' ? BSPD.mult : 1), null); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.vsa', JSON.stringify(VSA)); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'VS AIM ASSIST: ' + (VSA.on ? 'ON (heroes: horizontal too)' : 'OFF (vertical only)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSA.on = !VSA.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
+  for (const [lab, k, lo, hi, st, u] of [['ASSIST CONE (3 m)', 'near', 5, 40, 1, ' deg'], ['ASSIST CONE (12 m+)', 'cone', 3, 25, 1, ' deg'], ['ASSIST STRENGTH', 'str', 0, 1, .05, ''], ['DODGE BREAK', 'dodge', 0, 1.2, .05, ' s'], ['BULLET STEER', 'home', 0, 600, 20, ' deg/s'], ['VS DAMAGE', 'dmg', .5, 4, .25, ' x']]) {
+    const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+    inp.type = 'range'; inp.min = lo; inp.max = hi; inp.step = st; inp.value = VSA[k]; inp.style.flex = '1'; const l = () => t.textContent = lab + ' ' + VSA[k] + u; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+    inp.addEventListener('input', () => { VSA[k] = +inp.value; l(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }
+  if (window.JAX) window.JAX.vsa = { VSA, // the measurement (headless): her shot from her shoulder at bot i as a human would aim it (where it was lagMs ago + jitter deg), through the real fireBullet
+    shoot: (i = 0, lagMs = 200, jit = 2.5) => { const B = BOT.list[i], P = player; if (!B) return null; const h = B.hist || [], now = clock; let p = B.pos; for (let k = h.length - 1; k >= 0; k--) if ((now - h[k][0]) * 1000 >= lagMs) { p = h[k][1]; break; } /* lag in GAME time */
+      const from = new THREE.Vector3(P.pos.x, P.pos.y + 1.4, P.pos.z), dir = new THREE.Vector3(p.x, p.y + .95, p.z).sub(from).normalize(), j = jit / 57.3; dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), rand(-j, j)); dir.y += rand(-j, j) * .6; dir.normalize(); fireBullet(from, dir, GUNS.pistol); return true; },
+    track: () => { const now = clock; for (const B of BOT.list) { (B.hist || (B.hist = [])).push([now, B.pos.clone()]); while (B.hist.length > 90) B.hist.shift(); } } }; }, 0);

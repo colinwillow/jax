@@ -57,7 +57,7 @@ function hfxNum(ref, at, dmg, killed) { let N = HFX.list.find(n => n.ref === ref
   const v = N.dmg, txt = v >= 10 || Math.abs(v - Math.round(v)) < .05 ? String(Math.round(v)) : v.toFixed(1); N.el.textContent = txt;
   N.el.style.color = killed ? '#ffd34a' : v >= 3 ? '#ffe08a' : '#ffffff'; N.el.style.fontSize = (killed ? 24 : Math.min(22, 14 + v * 1.5)) + 'px'; }
 const _hfxS = { x: 0, y: 0 };
-function hfxTick(dt) { try { pfbTick(dt); } catch (e) { BOT.err = 'pfb ' + e.message; } /* her side (below) */ try { armTick(); } catch (e) { BOT.err = 'armor ' + e.message; } /* HERO ARMOR (below) */
+function hfxTick(dt) { try { pfbTick(dt); } catch (e) { BOT.err = 'pfb ' + e.message; } /* her side (below) */ try { armTick(); } catch (e) { BOT.err = 'armor ' + e.message; } /* HERO ARMOR (below) */ try { vsaTick(); } catch (e) {} /* VERSUS AIM ASSIST: who is mid-dodge (12) */
   if (NET.on) for (const id in NET.peers) { const P = NET.peers[id]; if (P.model && (P.flX || P.flZ)) hfxPupFlinch(P, dt); }
   const M = HFX.mk; if (M.t > 0) { M.t -= dt; const u = Math.max(0, M.t / M.d), s = (M.kill ? 1.45 : 1) * (1 + .35 * u);
     hfxMark.style.opacity = Math.min(1, u * 2.2); hfxMark.style.transform = `translate(${M.x}px,${M.y}px) scale(${s})`;
