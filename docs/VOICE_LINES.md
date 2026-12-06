@@ -99,7 +99,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 
 ---
 
-### 2.1 CYANIDE (`cy`), the heroine (voice: "CYANIDE - CYAN astro (designed)" = cyan_astro_2, the scrappy bold tomboy; Colin's pick, save + render pending). Script re-toned for a heroic, cheeky anime lead: the sultry lines are swapped ("honey", "sugar", "Don't keep me waiting", the dry "Pity.")
+### 2.1 CYANIDE (`cy`), the heroine (voice: "CYANIDE - CYAN astro (designed)" = cyan_astro_2, the scrappy bold tomboy; Colin's pick, rendered build 1098). Script re-toned for a heroic, cheeky anime lead: the sultry lines are swapped ("honey", "sugar", "Don't keep me waiting", the dry "Pity.")
 **Voice character (Colin, round 3: "the female equivalent of Astro Boy"):** the MAIN heroine, the best voice in the game. A bright, youthful anime-hero girl in her late teens: scrappy, bold, tomboyish, a confident grin in every line, quick and punchy, a bit of grit in her laugh. Earnest and brave, cheeky rather than sultry; a hero having fun in a fight. (Qualities only; no imitation of any real performer.) The earlier cool-heroine direction ("swagger of a retro action heroine") is retired.
 
 | id | text | delivery |
@@ -409,7 +409,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | key | who | voice | voice_id |
 |---|---|---|---|
 | `ann` | ANNOUNCER | Jerry B. – Dark Villain & Cinematic (+ arena echo) | `NxGA8X3YhTrnf3TRQf6Q` |
-| `cy` | CYANIDE | CYANIDE - CYAN v2 (designed): remix of cyan_tr_3, younger + more spirited (Colin's pick cyan_remix_2), rendered with the energy tags + polish. Fallback: "CYANIDE - CYAN (designed)" `38aNfN3ydO2c1YWBqArq` | `wRKP3POrLEU9jrwsJfD7` |
+| `cy` | CYANIDE | CYANIDE - CYAN astro (designed): Voice Design cyan_astro_2, the scrappy bold tomboy anime lead (Colin's pick), rendered with the energy tags + polish. Fallback: "CYANIDE - CYAN v2 (designed)" `wRKP3POrLEU9jrwsJfD7` | `aHv2gyX5lFxHPtoZaq0y` |
 | `ye` | YELLOW | Matilda – Knowledgable, Professional | `XrExE9yKIg1WjnnlVkGX` |
 | `pe` | PEACHES | Laura – Enthusiast, Quirky Attitude | `FGY2WhTYpPnrIDTdsKH5` |
 | `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |

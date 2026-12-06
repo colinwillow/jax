@@ -8,8 +8,8 @@
     "lufs": -15
   },
   "cy": {
-    "name": "CYANIDE - CYAN v2 (designed): remix of cyan_tr_3, younger + more spirited (Colin's pick cyan_remix_2). Fallback: 'CYANIDE - CYAN (designed)' 38aNfN3ydO2c1YWBqArq",
-    "voice_id": "wRKP3POrLEU9jrwsJfD7",
+    "name": "CYANIDE - CYAN astro (designed): Voice Design cyan_astro_2, the scrappy bold tomboy anime lead (Colin's pick). Fallback: 'CYANIDE - CYAN v2 (designed)' wRKP3POrLEU9jrwsJfD7",
+    "voice_id": "aHv2gyX5lFxHPtoZaq0y",
     "stability": 0.5,
     "energy": true
   },
