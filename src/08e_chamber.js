@@ -8,7 +8,7 @@
 // The arms, the floor iris + the drop crates are the second worker's: they plug in at CHB.mount (+ CHB.cable / CHB.liveCable for hoses to a moving arm).
 // Switches (perf LOOK): TITLE CHAMBER (default ON since 1170), CHAMBER Q, CHAMBER VIEW (TITLE / WIDE / KIT), CHB <layer> per layer. Sandbox: ?sb=chamber.
 // Debug: JAX.chb.
-const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber') !== '0'; } catch (e) { return true; } })(), sb: /[?&]sb=chamber\b/.test(location.search),
+const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber2') !== '0'; } catch (e) { return true; } })(), /* (his: 'add the new home screen') ON by default now; a fresh key so every phone starts on it */ sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
   lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, printer: 'HIDE' };
@@ -582,7 +582,7 @@ function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY 
       for (let i = 0; i < C.length; i++) { const v = L[i] || [0, 0, 0, 1]; C[i].set(v[0], v[1], v[2], v[3]); } } for (const k in CHB.lay) if (CHB.layers[k]) CHB.layers[k].g.visible = CHB.lay[k]; if (CHB.layers.deck) CHB.layers.deck.g.visible = CHB.lay.platform && CHB.deckOn !== false;
     selRoot.getWorldPosition(_chbA); const back = camera.getWorldDirection(_chbB); back.y = 0; back.normalize(); R.position.set(_chbA.x, _chbA.y - CHB.DECK + (CHB.feetY || 0) - (pc ? 60 : 0), _chbA.z); /* a PIECE stands alone 60 m under the title stage */ R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
     if (stage.fog && typeof TBAY !== 'undefined') { if (!TBAY.fog) TBAY.fog = [stage.fog.color.getHex(), stage.fog.near, stage.fog.far]; stage.fog.color.setHex(0x08060d); stage.fog.near = 9; stage.fog.far = 30; }
-    if (CHB.sb && typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY'; /* the plain dark backdrop behind the set (BAY's), the moon art off */
+    if (typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY'; /* the plain dark backdrop behind the set (BAY's), the moon art off */
   } catch (e) { if (CHB.err++ < 3) console.warn('chamber', e); } }
 stageAnim.push(() => chbTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60)));
 // leaving the title: the set disposed (it rebuilds when the title comes back)
@@ -596,7 +596,7 @@ function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R =
 { setInterval(() => { if (chbLive() && CHB.view !== 'TITLE') { if (!DBG.camHook) DBG.camHook = chbCam; } else if (DBG.camHook === chbCam) DBG.camHook = null; }, 200); }
 // ---- PERF SWITCHES (LOOK)
 { const mk = (lbl, get, set) => { const b = document.createElement('button'), d = () => b.textContent = lbl + ' ' + get(); d(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); d(); }); perfRow('LOOK', b); return b; };
-  mk('TITLE CHAMBER', () => CHB.on ? 'ON' : 'OFF', () => { CHB.on = !CHB.on; try { localStorage.setItem('jax.chamber', CHB.on ? '1' : '0'); } catch (e) {} if (CHB.on && typeof TQ !== 'undefined') TQ.bg = 'BAY'; });
+  mk('TITLE CHAMBER', () => CHB.on ? 'ON' : 'OFF', () => { CHB.on = !CHB.on; try { localStorage.setItem('jax.chamber2', CHB.on ? '1' : '0'); } catch (e) {} if (CHB.on && typeof TQ !== 'undefined') TQ.bg = 'BAY'; });
   mk('CHAMBER Q', () => CHB.q, () => { CHB.q = CHB.q === 'HI' ? 'LO' : 'HI'; try { localStorage.setItem('jax.chbq', CHB.q); } catch (e) {} chbFree(); });
   mk('CHAMBER PRINTER', () => CHB.printer, () => { CHB.printer = CHB.printer === 'HIDE' ? 'SHOW' : 'HIDE'; });
   mk('CHAMBER VIEW', () => CHB.view + (CHB.view === 'PIECE' ? ' ' + CHB.piece : ''), () => { if (CHB.view === 'PIECE') { const K = Object.keys(CHPC), i = K.indexOf(CHB.piece); if (i < K.length - 1) { CHB.piece = K[i + 1]; return; } } CHB.view = { TITLE: 'WIDE', WIDE: 'KIT', KIT: 'PIECE', PIECE: 'TITLE' }[CHB.view]; if (CHB.view === 'PIECE') CHB.piece = 'platform'; });
