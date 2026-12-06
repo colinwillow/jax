@@ -49,7 +49,7 @@ function musBuild() { if (MUSS.el) return MUSS.el;
 #mus .mcard canvas{width:100%;border-radius:8px;display:block}
 #mus .mcard b{display:block;font:800 10px system-ui,sans-serif;letter-spacing:.08em;margin-top:6px;color:#fff;line-height:1.25}
 #mus .mcard i{display:block;font:600 9px system-ui,sans-serif;letter-spacing:.12em;color:#9cf;font-style:normal;margin-top:2px}
-@media (max-height:520px){#mus .mbox{width:min(560px,94vw,calc((100vh - 150px) * 2.05))}#mus .mctl{margin:6px 0 2px}#mus button{padding:7px 12px}
+@media (max-height:520px){#mus .mbox{width:min(460px,70vw,calc((100vh - 170px) * 2.05))}#mus .mctl{margin:6px 0 2px}#mus button{padding:7px 12px}
   #mus .mshelf{padding:4px 4px max(8px,env(safe-area-inset-bottom))}#mus .mcard{width:auto;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 5px}#mus .mcard canvas{width:34px}#mus .mcard b{margin:0}#mus .mcard i{display:none}}`;
   document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'mus'; MUSS.el = el;
@@ -75,10 +75,11 @@ function musOpen() { const el = musBuild(); el.classList.add('on'); el.querySele
   try { if (typeof RING !== 'undefined' && RING.root) { MUSS.ringVis = RING.root.visible; RING.root.visible = false; } } catch (e) {}
   if (MUSIC.on && !musPlaying()) musPick(MUSIC.i, true); musDraw(); MUSS.t = performance.now(); cancelAnimationFrame(MUSS.raf); MUSS.raf = requestAnimationFrame(musFrame); }
 function musClose() { const el = MUSS.el; if (!el) return; el.classList.remove('on'); cancelAnimationFrame(MUSS.raf);
-  try { if (typeof RING !== 'undefined' && RING.root) RING.root.visible = MUSS.ringVis !== false; } catch (e) {} }
+  try { if (typeof RING !== 'undefined' && RING.root) RING.root.visible = true; } catch (e) {} }
 /* THE BOOMBOX: drawn each frame in a 1120 x 546 canvas space */
 function musRR(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function musFrame(now) { const g = MUSS.g, el = MUSS.el; if (!el || !el.classList.contains('on')) return; MUSS.raf = requestAnimationFrame(musFrame);
+  try { if (RING.root && RING.root.visible) RING.root.visible = false; } catch (e) {} /* the ring's own shot / unfold animation shows it again: kept hidden while the station is open */
   const dt = Math.min(.05, (now - MUSS.t) / 1000); MUSS.t = now; const play = musPlaying(), an = play ? musAn() : null, T = MUSN[MUSIC.i] || MUSN[0];
   let bands = new Array(10).fill(0), bass = 0;
   if (an) { an.getByteFrequencyData(MUSS.fd); const d = MUSS.fd, n = d.length; for (let b = 0; b < 10; b++) { const a = Math.floor(Math.pow(b / 10, 1.8) * n), z = Math.max(a + 1, Math.floor(Math.pow((b + 1) / 10, 1.8) * n)); let s = 0; for (let k = a; k < z; k++) s += d[k]; bands[b] = s / (z - a) / 255; }
