@@ -11,7 +11,7 @@
 // tops out flush at y 0) on ch.hw (spliced from STATIC on unload, like the skyway colliders), one merged grey mesh (ch.decor), the PLUG (one course of cells
 // at j 0 over each hole: anchored, a hit takes a block, it regrows), and the air boxes + hole rects in UG lists. The ground + road shaders discard inside the
 // 8 holes nearest the camera (UGU.uUGH). Sandbox: ?sb=tunnel (tunnels on, she starts beside the nearest manhole). Elsewhere off until he signs off.
-const UG = { on: /[?&]sb=tunnel\b/.test(location.search), sb: /[?&]sb=tunnel\b/.test(location.search), p: .35, win: 4, floor: -6, ceil: -2, half: 2, wall: 1, hole: 2,
+const UG = { camY: -.6, camBack: 3.2, dim: .75, ck: 0, on: /[?&]sb=tunnel\b/.test(location.search), sb: /[?&]sb=tunnel\b/.test(location.search), p: .35, win: 4, floor: -6, ceil: -2, half: 2, wall: 1, hole: 2,
   holes: [], air: [], runs: new Map(), placed: false, t: 0 };
 try { const v = parseFloat(localStorage.getItem('jax.ugp')); if (v > 0 && v <= 1) UG.p = v; } catch (e) {}
 const UGU = { uUGH: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e9, 1e9, -1e9, -1e9)) } };
@@ -58,7 +58,8 @@ function ugChunk(ch) { if (!UG.on) return; const cs = CH.size, { cx, cz } = ch, 
       const sid = newSid(), I0 = Math.round(x0 / CELL), I1 = Math.round(x1 / CELL), K0 = Math.round(z0 / CELL), K1 = Math.round(z1 / CELL);   /* THE PLUG: one course at j 0, a yellow rim round a dark grate */
       for (let i = I0; i < I1; i++) for (let k = K0; k < K1; k++) { const rim = i === I0 || k === K0 || i === I1 - 1 || k === K1 - 1, fam = rim ? 'pj3' : 'pj7'; addCell(i, 0, k, FAMCOL[fam] ?? 0x56525e, sid, fam); } } }
   if (geos.length) { const m = new THREE.Mesh(mergeGeometries(geos), UGM.wall); geos.forEach(g => g.dispose()); m.castShadow = m.receiveShadow = true; m.userData.ug = 1; m.visible = false; scene.add(m); ch.decor.push(m); (UG.meshes = UG.meshes || []).push({ m, ch }); } }
-const UGM = { wall: new THREE.MeshStandardMaterial({ color: 0x4a4658, roughness: .9, metalness: .05 }) };
+const UGCLIP = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);   /* keeps y <= -constant... set in ugCam */
+const UGM = { wall: new THREE.MeshStandardMaterial({ color: 0x4a4658, roughness: .9, metalness: .05, clippingPlanes: [UGCLIP] }) };
 // ---- the two questions (hot: groundUnder / solidAt ask them) -- a street-line test first: every hole and tunnel lies within 3 m of a street centre line
 function ugNearLine(x, z) { const cs = CH.size, mx = ((x + cs / 2) % cs + cs) % cs, mz = ((z + cs / 2) % cs + cs) % cs; return Math.min(mx, cs - mx) < 3.05 || Math.min(mz, cs - mz) < 3.05; }
 function ugHole(x, z) { if (!UG.on || !UG.holes.length || !ugNearLine(x, z)) return false; for (const H of UG.holes) if (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) return true; return false; }
@@ -75,9 +76,26 @@ function ugTick(dt) { if (!UG.on) return; const live = o => chunks.get(o.ch.cx +
   for (let i = 0; i < 8; i++) { const h = H[i]; if (h) U[i].set(h.x0, h.z0, h.x1, h.z1); else U[i].set(1e9, 1e9, -1e9, -1e9); }
   const near = H[0] ? Math.hypot(H[0].x - cp.x, H[0].z - cp.z) : 1e9, show = cp.y < .3 || player.pos.y < 0 || near < 16;
   for (const M of UG.meshes || []) M.m.visible = show;
-  if (UG.sb && !UG.placed && !selecting && model) { UG.placed = true; ugStart(); } }
+  if (UG.sb && !UG.placed && !selecting && model) { UG.wait = (UG.wait || 0) + dt; if (UG.holes.length || UG.wait > 12) { UG.placed = true; ugStart(); } } } /* (1135) wait for a REAL hole: the plan's nearest can sit in the authored hub, where no chunk is generated (no manhole there) */
+// (1135, his: "walking NEAR a manhole turns the whole screen black ... in the tunnel the camera stays fixed above ground, the stick doesn't match") STEP 2's camera +
+// dark, scoped to BELOW THE STREET only: ugBelow() = she is under y -.3 in tunnel air or a hole column. Then THE CUTAWAY CAM (TUNNELS.md 7): behind her along the
+// camera's own heading (camYaw -- so the stick still matches it), kept INSIDE the ceiling mass (y UG.camY), looking down at her; eased in / out by UG.ck,
+// handed back to the chase cam once she is above y .5. THE DARK: a composed dim (a vignette, UG.dim at most, never black), only while UG.ck is up.
+// Nothing changes on the street, however close to a manhole.
+const ugBelow = P => UG.on && P.pos.y < -.3 && (ugAir(P.pos.x, P.pos.y + .5, P.pos.z) || ugHole(P.pos.x, P.pos.z));
+const _ugC = new THREE.Vector3(), _ugL = new THREE.Vector3();
+function ugCam(P, dt) { if (!UG.on) return; const want = ugBelow(P) ? 1 : P.pos.y > -.25 ? 0 : UG.ck || 0;   /* back on the street (out of the shaft): the chase cam again */ UG.ck = damp(UG.ck || 0, want, want > (UG.ck || 0) ? 6 : 4, dt);
+  ugDim(UG.ck); UGCLIP.constant = UG.ck > .02 ? UG.ceil + .02 : 1e4; if (UG.ck > .02) renderer.localClippingEnabled = true;   /* THE CUTAWAY: the camera rides inside the ceiling mass, so the tunnel mesh is cut above the ceiling line
+     (else the ceiling blocks' own faces fill the whole screen -- the flat dark screen) */
+  if (UG.ck < .002) return;
+  const fx = Math.sin(camYaw), fz = Math.cos(camYaw); _ugC.set(P.pos.x - fx * UG.camBack, Math.min(UG.camY, P.pos.y + 5.5), P.pos.z - fz * UG.camBack); _ugL.set(P.pos.x + fx * .6, P.pos.y + .9, P.pos.z + fz * .6);
+  camera.position.lerp(_ugC, UG.ck); const lk = new THREE.Vector3(); camera.getWorldDirection(lk).multiplyScalar(4).add(camera.position); lk.lerp(_ugL, UG.ck); camera.lookAt(lk); camera.updateMatrixWorld(); }
+function ugDim(k) { let d = UG.dimEl; if (!d) { if (k < .002) return; d = UG.dimEl = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 28%, rgba(4,2,10,.85) 100%);opacity:0'; document.body.appendChild(d); }
+  const o = (k * UG.dim).toFixed(2); if (d.style.opacity !== o) d.style.opacity = o; }
 // ?sb=tunnel: she starts on the street beside the manhole nearest the spawn, facing it (found from the PLAN, before its chunk exists)
 function ugStart() { const sp = SLICE.spawn; let best = null, bd = 1e9;
+  if (UG.holes.length) { for (const H of UG.holes) { const d = Math.hypot(H.x - sp[0], H.z - sp[2]); if (d < bd) { bd = d; best = { R: H.R, q: 0, x: H.x, z: H.z }; } } /* (1135) a hole that EXISTS */
+    const { R, x, z } = best, [px, pz] = R.ax === 'x' ? [x + 4, z] : [x, z + 4], P = player; P.pos.set(px, .2, pz); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(x - px, z - pz); UG.start = best; return; }
   for (let line = -8; line <= 8; line++) for (let w = -4; w <= 3; w++) for (const ax of ['x', 'z']) { const R = ugRun(ax, line, w); if (!R) continue;
     const P = ugParts(R); for (let q = 0; q < 2; q++) { const hl = P.holes[q], [x, z] = ugW(R, (hl[0] + hl[1]) / 2, (hl[2] + hl[3]) / 2), d = Math.hypot(x - sp[0], z - sp[2]);
       if (d < bd) { bd = d; best = { R, q, x, z }; } } }
@@ -87,4 +105,4 @@ function ugStart() { const sp = SLICE.spawn; let best = null, bd = 1e9;
 // ---- perf panel: TUNNEL DENSITY (the run chance per window; takes effect on chunks made after it -- walk away and back, or reload)
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), ps = [.2, .35, .5, .7, 1], lbl = () => b.textContent = 'TUNNEL DENSITY ' + UG.p + (UG.on ? '' : ' (?sb=tunnel)'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); UG.p = ps[(ps.indexOf(UG.p) + 1) % ps.length] ?? .35; UG.runs.clear(); try { localStorage.setItem('jax.ugp', String(UG.p)); } catch (e2) {} lbl(); }); row.appendChild(b); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.ug = { UG, run: ugRun, parts: ugParts, hole: ugHole, air: ugAir, floor: ugFloor, start: ugStart }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.ug = { UG, run: ugRun, parts: ugParts, hole: ugHole, air: ugAir, floor: ugFloor, start: ugStart, below: ugBelow, breakPlug(H) { for (const c of [...cells.values()]) { const x = (c.i + .5) * CELL, z = (c.k + .5) * CELL; if (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1 && c.j >= -1 && c.j <= 1) removeCell(c); } } }; }, 0);
