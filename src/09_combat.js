@@ -1754,12 +1754,18 @@ function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; A
 // anchor slides at the clamp, so a reverse answers at once), then eased (AIRP.ease /s) so a jittery thumb never snaps the view. The assist, the one reticle and
 // the auto-aim UP at flyers read ATP.pitch as before. OLD = the absolute map (the top = level, one pad radius below the landing point = straight down).
 // Perf PLAYER & MOVES: AIR PITCH (SENS / OLD), AIR PITCH SENS, AIR PITCH EASE. Remembered: jax.airp.
-const AIRP = { on: 1, sens: .55, ease: 16 };
+// (his note on 1197: keep the 0.55x, but "if you press down, he should start aiming down and then it's like aiming up from there") AIR AIM START = SNAP TO PUSH:
+// the push that latches the air aim (past FIRE.at from the landing point) sets the STARTING pitch from its direction: within 20 deg (AIRP.band) of straight up (forward) =
+// level, within 20 deg of straight down = straight down, in between linear on the angle (sideways = -45, down-diagonal ~ -74). The view snaps there fast (AIRP.snapK /s for
+// AIRP.snapT s), then the finger's travel fine-tunes it at AIRP.sens as before (so from straight down he sweeps UP). RELATIVE = 1197 (start from the held aim / level).
+const AIRP = { on: 1, sens: .55, ease: 16, start: 1, snapK: 30, snapT: .15, band: .35 };   /* band: the push within this (rad, 20 deg) of straight up / down counts as fully forward / down */
 try { const o = JSON.parse(localStorage.getItem('jax.airp') || 'null'); if (o) for (const k in AIRP) if (typeof o[k] === 'number') AIRP[k] = o[k]; } catch (e) {}
 const airpSave = () => { try { localStorage.setItem('jax.airp', JSON.stringify(AIRP)); } catch (e) {} };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR PITCH: ' + (AIRP.on ? 'SENS (finger travel, eased)' : 'OLD (absolute)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRP.on = AIRP.on ? 0 : 1; airpSave(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('AIR PITCH SENS (x the old slope)', () => AIRP.sens, x => { AIRP.sens = x; airpSave(); }, .05, .2, 1.5, x => x.toFixed(2) + 'x');
+    { const c = document.createElement('button'), lc = () => c.textContent = 'AIR AIM START: ' + (AIRP.start ? 'SNAP TO PUSH (down = aim down)' : 'RELATIVE (1197)'); lc();
+      c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRP.start = AIRP.start ? 0 : 1; airpSave(); lc(); }); perfRow('PLAYER & MOVES', c); }
     perfStep('AIR PITCH EASE (/s, 0 = raw)', () => AIRP.ease, x => { AIRP.ease = x; airpSave(); }, 2, 0, 40, x => x.toFixed(0)); } }, 0);
 // read every frame from the input (06 readInput, KORAJIN's stick): returns true while the thumb is the air aim
 function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.on && !P.grounded && isGun() && touch && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
@@ -1770,10 +1776,12 @@ function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.o
   if (!ok) ATP.latch = false; else if (!ATP.latch && Math.hypot(pads.R.x, pads.R.y) > FIRE.at) ATP.latch = true;
   const adt = clamp((now - (ATP.tp || now)) / 1000, 0, .1); ATP.tp = now;
   if (ATP.latch && AIRP.on) { const fy = pads.R.oy + pads.R.y * PAD_R, H = Math.PI / 2;
-    if (!ATP.rel) { ATP.rel = true; ATP.fy0 = fy; ATP.a0 = now - ATP.t < ATP.keep * 1000 && ATP.last != null ? ATP.last : 0; ATP.cur = ATP.a0; }
+    if (!ATP.rel) { ATP.rel = true; ATP.fy0 = fy; const held = now - ATP.t < ATP.keep * 1000 && ATP.last != null ? ATP.last : 0; ATP.cur = held; ATP.snapE = 0;
+      if (AIRP.start) { const th = Math.atan2(Math.abs(pads.R.x), -pads.R.y); /* 0 = pushed straight up (forward), pi = straight down */
+        ATP.a0 = -clamp((th - AIRP.band) / (Math.PI - 2 * AIRP.band), 0, 1) * H; ATP.snapE = AIRP.snapT; ATP.push = +(th * 57.3).toFixed(0); } else ATP.a0 = held; }
     let raw = ATP.a0 - (fy - ATP.fy0) / PAD_R * (Math.PI / 4) * AIRP.sens;
     if (raw > 0) { raw = 0; ATP.a0 = 0; ATP.fy0 = fy; } else if (raw < -H) { raw = -H; ATP.a0 = -H; ATP.fy0 = fy; }
-    ATP.cur += (raw - ATP.cur) * (AIRP.ease > 0 ? 1 - Math.exp(-AIRP.ease * adt) : 1); ATP.raw = raw; ATP.pitch = ATP.last = ATP.cur; ATP.t = now;
+    const ek = ATP.snapE > 0 ? AIRP.snapK : AIRP.ease; ATP.snapE -= adt; ATP.cur += (raw - ATP.cur) * (ek > 0 ? 1 - Math.exp(-ek * adt) : 1); ATP.raw = raw; ATP.pitch = ATP.last = ATP.cur; ATP.t = now;
     if (ATP.pitch < ATP.deep) P.downT = Math.max(P.downT || 0, .12); return true; }
   ATP.rel = false;
   if (ATP.latch) { let v = clamp((pads.R.y + 1) / 2, 0, 1); v = v <= ATP.dead ? 0 : (v - ATP.dead) / (1 - ATP.dead); v = Math.pow(v, ATP.curve); ATP.pitch = ATP.last = -v * Math.PI / 2; ATP.t = now;

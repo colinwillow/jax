@@ -1,0 +1,10 @@
+AIR AIM START = SNAP TO PUSH (his note on 1197: pressing DOWN should start aiming DOWN, then fine-tune up from there; keep 0.55x).
+Headless, the real atpRead fed a synthetic thumb at 60 Hz, in the air with a gun. Pitch in degrees per frame after the aim latches:
+SNAP push DOWN then slide up 160px push angle 180 [-35,-57,-70,-78,-83,-86,-87,-88,-89,-89,-89,-90,-90,-89,-88,-86,-84,-82,-80,-77,-74,-72,-69,-66,-63,-60,-57,-54,-51,-48,-45,-42,-39]
+SNAP push UP push angle 0 [0,0,0,0,0,0,0,0,0,0,0,0,0]
+SNAP push SIDEWAYS push angle 99 [-20,-32,-40,-44,-47,-49,-50,-50,-51,-51,-51,-51,-51]
+SNAP push DOWN-RIGHT diagonal push angle 135 [-29,-47,-58,-64,-68,-70,-72,-73,-73,-73,-73,-74,-74]
+RELATIVE push DOWN then slide up 160px push angle 135 [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+SNAP: a push down reaches -90 within about 10 frames (0.15 s fast ease, then 16/s). Sliding the thumb UP 160 px then sweeps it back to -39 at 0.55x.
+Up = level. Sideways = about -50. Down-diagonal = -74.
+RELATIVE (1197): a push down stays LEVEL, which is the complaint.
