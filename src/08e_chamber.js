@@ -11,7 +11,7 @@
 const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber2') !== '0'; } catch (e) { return true; } })(), /* (his: 'add the new home screen') ON by default now; a fresh key so every phone starts on it */ sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
-  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, decals: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, printer: 'HIDE' };
+  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, decals: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, merge: (() => { try { return localStorage.getItem('jax.chbmerge') !== '0'; } catch (e) { return true; } })(), printer: 'HIDE' };
 if (CHB.sb) CHB.on = true;
 // the public face for the other lanes (the arms / iris worker): CHAMBER.anchors (built with the set; see chbBuild), CHAMBER.onBuild(cb) runs cb(anchors) each
 // time the set is (re)built (the title rebuilds it after a game), CHAMBER.deck(show) hides / shows the deck disc (the iris replaces it), CHAMBER.cable(A, B, opts)
@@ -312,8 +312,11 @@ const CHKIT = {
   // at different speeds top and bottom (in the vertex shader). k = the beam shader's geometry (aMode 0 column, 1 haze, 2 scan sheet), h = hard surface.
   'beam': () => { const top = CHB.RY - .4, H = top - CHB.DECK, mid = (top + CHB.DECK) / 2, lo = CHB.q === 'LO', k = [], h = [];
     const bm = (geo, mode, sp = 0, amp = 0) => { const n = geo.attributes.position.count; geo.setAttribute('aMode', new THREE.BufferAttribute(new Float32Array(n).fill(mode), 1)); geo.setAttribute('aSp', new THREE.BufferAttribute(new Float32Array(n).fill(sp), 1)); geo.setAttribute('aAmp', new THREE.BufferAttribute(new Float32Array(n).fill(amp), 1)); return geo; };
-    k.push(bm(new THREE.CylinderGeometry(.6, .6, H, lo ? 24 : 40, 1, true).translate(0, mid, 0), 0), bm(new THREE.CylinderGeometry(.86, .86, H, lo ? 20 : 32, 1, true).translate(0, mid, 0), 1));
-    for (const [sp, ph] of [[.33, 0], [-.21, 2.1], [.47, 4.0]]) k.push(bm(new THREE.RingGeometry(.12, .64, lo ? 24 : 40, 1).rotateX(-Math.PI / 2).translate(0, CHB.DECK + .05, 0), 2, sp, H - .1).rotateY(ph));
+    // (his, 1170: "the characters are faded because of the blue tube -- just SPOTLIGHT effects instead") nothing in front of the hero: two light cones
+    // BEHIND her only (the back half of an open cone; the set faces the camera, so local -z is behind) -- one down from the emitter, one up from the
+    // deck -- and a lit POOL on the deck under her feet
+    const back = (rTop, rBot, y0, y1, mode, up) => { const c = new THREE.CylinderGeometry(rTop, rBot, y1 - y0, lo ? 12 : 24, 1, true, Math.PI / 2 + .25, Math.PI - .5).translate(0, (y0 + y1) / 2, 0); if (up) { const uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); } return bm(c, mode, up ? 1 : 0); };
+    k.push(back(.42, 1.05, CHB.DECK + .02, top, 3, false), back(1.0, .62, CHB.DECK + .02, CHB.DECK + 1.5, 3, true), bm(new THREE.CircleGeometry(1.15, lo ? 24 : 40).rotateX(-Math.PI / 2).translate(0, CHB.DECK + .012, 0), 4));
     for (const [y, r] of [[CHB.DECK + .015, .64], [top - .015, .64]]) { const t = new THREE.TorusGeometry(r, .03, 6, lo ? 32 : 56).rotateX(Math.PI / 2).translate(0, y, 0); chbTileUV(t, CHT.GLOW); h.push(chbAttr(t, [1.6, 7, 8.4], .12)); } // the rings of light
     { const t = new THREE.TorusGeometry(.74, .012, 4, lo ? 32 : 56).rotateX(Math.PI / 2).translate(0, CHB.DECK + .05, 0); chbTileUV(t, CHT.GLOW); h.push(chbAttr(t, [.5, 2.6, 3.2], .4)); }
     for (const [y, r, n, sp] of [[CHB.DECK + .07, .8, 6, 1.3], [top - .07, .8, 6, -1.0]]) for (let q = 0; q < n; q++) { const a = q / n * Math.PI * 2; h.push(chbOrb(chbAt(chbBox(.2, .035, .05, { s: CHT.GLOW }, [.6, 3.4, 4.2], .3 + q * .1), Math.sin(a) * r, y, Math.cos(a) * r, a + Math.PI / 2), sp)); } // orbiting light segments
@@ -460,9 +463,12 @@ const CHSH = { glassV: 'attribute vec3 aCol; attribute float aK; varying vec3 vC
   glassF: 'uniform float uT; varying vec3 vC; varying float vK; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main() { float f = pow(1. - abs(dot(normalize(vN), vV)), 2.2); float ends = smoothstep(.16, 0., vU.y) + smoothstep(.84, 1., vU.y) * .8;' +
     ' float st = pow(.5 + .5 * sin(vU.x * 6.283 * 9. + sin(vU.y * 4. + uT * .6) * .6), 24.) * (.55 + .45 * sin(vU.y * 26. - uT * 4.)); float rib = step(.93, fract(vU.y * 7.)) * .35;' +
     ' float fs = gl_FrontFacing ? .5 : 1.; gl_FragColor = vec4(vC * vK * fs * (.05 + f * 1.1 + ends * .9 + st * .45 + rib * f), 1.); }',
-  coreV: 'attribute float aMode; attribute float aSp; attribute float aAmp; uniform float uT; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; void main() { vU = uv; vM = aMode; vec3 p = position; if (aMode > 1.5) p.y += aAmp * (.5 + .5 * sin(uT * aSp * 3.)); vec4 w = modelMatrix * vec4(p, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-  coreF: 'uniform float uT; uniform vec3 uCol; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main() { vec3 c;' +
-    ' if (vM > 1.5) { float d = length(vU - .5) * 2.; float a = smoothstep(1., .93, d) * (.02 + 1.1 * smoothstep(.8, .98, d)); c = uCol * a * 1.5; }' +
+  coreV: 'attribute float aMode; attribute float aSp; attribute float aAmp; uniform float uT; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; varying float vSp; void main() { vU = uv; vM = aMode; vSp = aSp; vec3 p = position; if (aMode > 1.5) p.y += aAmp * (.5 + .5 * sin(uT * aSp * 3.)); vec4 w = modelMatrix * vec4(p, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+  coreF: 'uniform float uT; uniform vec3 uCol; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; varying float vSp; float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main() { vec3 c;' +
+    ' if (vM > 3.5) { float d = length(vU - .5) * 2.; float rip = .5 + .5 * sin(d * 18. - uT * 2.5); c = uCol * smoothstep(1., .2, d) * (.32 + .1 * rip) + uCol * smoothstep(.06, .0, abs(d - .86)) * .5; }' +
+    ' else if (vM > 2.5) { float face = abs(dot(normalize(vN), vV)); float y = vU.y; float src = smoothstep(0., 1., y) * (vSp > .5 ? .8 : 1.); float edge = smoothstep(0., .25, vU.x) * smoothstep(1., .75, vU.x); float mote = pow(.5 + .5 * sin(vU.x * 70. + sin(y * 9. + uT) * 2.), 30.) * (.5 + .5 * sin(y * 14. - uT * 1.6));' +
+    '  c = uCol * (pow(src, 1.6) * .55 + mote * .12 * src) * edge * (.4 + .6 * face); }' +
+    ' else if (vM > 1.5) { float d = length(vU - .5) * 2.; float a = smoothstep(1., .93, d) * (.02 + 1.1 * smoothstep(.8, .98, d)); c = uCol * a * 1.5; }' +
     ' else { float face = abs(dot(normalize(vN), vV)); float y = vU.y; float ends = smoothstep(.3, 0., y) * 1.6 + smoothstep(.62, 1., y) * 1.2;' +
     '  if (vM > .5) { c = uCol * pow(face, 3.) * (.05 + ends * .05); } else {' +
     '  float soft = pow(face, 1.6); float las = pow(.5 + .5 * sin(vU.x * 6.283 * 11. + sin(y * 5. + uT) * .4), 38.) * (.4 + .6 * step(.5, fract(y * 3. - uT * .9 + vU.x * 7.)));' +
@@ -546,7 +552,11 @@ function chbFringe(push) { const V = (x, y, z) => new THREE.Vector3(x, y, z);
 }
 // THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
 function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), root = new THREE.Group(); root.name = 'chamber'; root.userData.tkeep = 1; CHB.g = root; CHB.layers = {};
-  const L = (nm, f) => { const g = new THREE.Group(); g.name = 'chb.' + nm; root.add(g); const acc = {}; f(acc); CHB.layers[nm] = { g, m: chbMeshes(acc, g) }; g.visible = CHB.lay[nm] !== false; };
+  // MERGE (perf CHAMBER MERGE, default ON; his phone: 27-30 fps at ~192 title draws): the static layers' hard surface + glass go into ONE mesh each (the
+  // per-layer switches then only show / hide the layers kept apart: beam light, cables, holo, decals, deck, back). OFF = a mesh per layer (the A/B)
+  const MERGED = ['platform', 'ring', 'env', 'dress'], SH = {}, merge = CHB.merge !== false;
+  const L = (nm, f) => { const g = new THREE.Group(); g.name = 'chb.' + nm; root.add(g); const acc = {}; f(acc); if (merge && MERGED.includes(nm)) for (const k of ['h', 'g']) if (acc[k]) { (SH[k] || (SH[k] = [])).push(...acc[k]); delete acc[k]; }
+    CHB.layers[nm] = { g, m: chbMeshes(acc, g) }; g.visible = CHB.lay[nm] !== false; };
   L('deck', a => chbPlace(a, 'platform.deck'));
   L('platform', a => { chbPlatformSet(a); chbPlace(a, 'platform.shaft'); });
   L('ring', a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); });
@@ -592,6 +602,7 @@ function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), roo
     chbCard('bars', .8, .5, -3.2, 1.55, 1.1, .55, { slot: 3 }), chbCard('reticle', .8, .5, 3.25, 3.5, .3, -.5, { slot: 4, col: [.3, .95, 1] }), chbCard('side', .5, 1.37, -3.25, 2.4, .2, .55, { slot: 5, scr: 0 }),
     chbCard('title', 3.6, .66, 0, 7.0, -6.6, 0, { slot: 6 }), chbCard('prog', 3.6, .26, 0, 6.45, -6.6, 0, { slot: 7 })]));
   L('back', a => {});
+  if (merge) { const g = new THREE.Group(); g.name = 'chb.set'; root.add(g); CHB.layers.set = { g, m: chbMeshes(SH, g) }; }
   { const B = chbBackTex(), bm = chbPatch(new THREE.MeshStandardMaterial({ map: B.map, emissiveMap: B.emi, emissive: 0xffffff, emissiveIntensity: 1.6, metalness: .2, roughness: .85, color: 0x9a94a8 }), false), geos = [];
     const pl = (w, h, rep, x, y, z, ry) => { const p = new THREE.PlaneGeometry(w, h); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * rep); chbAttr(p); chbAt(p, x, y, z, ry); geos.push(p); };
     pl(24, 12, 2, 0, 5.6, -7.7, 0); pl(14, 12, 1.2, -10.5, 5.6, -2.2, Math.PI / 2 - .25); pl(14, 12, 1.2, 10.5, 5.6, -2.2, -Math.PI / 2 + .25);
@@ -670,6 +681,7 @@ function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R =
 // ---- PERF SWITCHES (LOOK)
 { const mk = (lbl, get, set) => { const b = document.createElement('button'), d = () => b.textContent = lbl + ' ' + get(); d(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); d(); }); perfRow('LOOK', b); return b; };
   mk('TITLE CHAMBER', () => CHB.on ? 'ON' : 'OFF', () => { CHB.on = !CHB.on; try { localStorage.setItem('jax.chamber2', CHB.on ? '1' : '0'); } catch (e) {} if (CHB.on && typeof TQ !== 'undefined') TQ.bg = 'BAY'; });
+  mk('CHAMBER MERGE', () => CHB.merge ? 'ON' : 'OFF', () => { CHB.merge = !CHB.merge; try { localStorage.setItem('jax.chbmerge', CHB.merge ? '1' : '0'); } catch (e) {} chbFree(); });
   mk('CHAMBER Q', () => CHB.q, () => { CHB.q = CHB.q === 'HI' ? 'LO' : 'HI'; try { localStorage.setItem('jax.chbq', CHB.q); } catch (e) {} chbFree(); });
   mk('CHAMBER PRINTER', () => CHB.printer, () => { CHB.printer = CHB.printer === 'HIDE' ? 'SHOW' : 'HIDE'; });
   mk('CHAMBER VIEW', () => CHB.view + (CHB.view === 'PIECE' ? ' ' + CHB.piece : ''), () => { if (CHB.view === 'PIECE') { const K = Object.keys(CHPC), i = K.indexOf(CHB.piece); if (i < K.length - 1) { CHB.piece = K[i + 1]; return; } } CHB.view = { TITLE: 'WIDE', WIDE: 'KIT', KIT: 'PIECE', PIECE: 'TITLE' }[CHB.view]; if (CHB.view === 'PIECE') CHB.piece = 'platform'; });
