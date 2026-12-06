@@ -791,12 +791,14 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HOTSH.on = !HOTSH.on; if (!HOTSH.on && HOTSH.dropped) { HOTSH.dropped = false; hotShadows(true); } lb(); try { localStorage.setItem('jax.hotsh', HOTSH.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 /* MAX RES (his call, heat vs sharpness): HEAT SAVER's resolution ceiling as a stepper -- 1.0 / 1.25 / 1.5 (default 1.5, as before). The phone is fill-bound
    (his test: RES 1.75 19 fps, RES 1 56 fps) and under the 30 cap AUTO climbs to this ceiling whenever it can, so it sets how hard the GPU works: 1.25 is ~30 %
-   fewer pixels than 1.5, 1.0 ~55 %. Applied at once (AUTO steps down to it). Perf PERFORMANCE: MAX RES (jax.heatmax). */
+   fewer pixels than 1.5, 1.0 ~55 %. Applied at once (AUTO steps down to it). ONE control with HEAT SAVER: its button cycles OFF -> ON 1.5 -> ON 1.25 -> ON 1.0 (jax.heatsave + jax.heatmax);
+   RES AUTO MAX (LOOK TUNING, his look standard) stays the ceiling with the saver OFF. */
 try { const v = parseFloat(localStorage.getItem('jax.heatmax')); if ([1, 1.25, 1.5].includes(v)) HEAT.max = v; } catch (e) {}
-setTimeout(() => { if (typeof perfStep !== 'function') return; perfStep('MAX RES (heat saver ceiling; lower = cooler, softer)', () => HEAT.max, v => { HEAT.max = v; DRES.good = 0; try { localStorage.setItem('jax.heatmax', String(v)); } catch (er) {} }, .25, 1, 1.5, v => v.toFixed(2) + 'x' + (HEAT.on ? '' : ' (saver OFF)'), 'PERFORMANCE'); }, 0);
+/* (merged into the HEAT SAVER button below: it duplicated HEAT SAVER's RES MAX -- one control now) */
 const heatMax = () => HEAT.on && FCAP.mode ? Math.min(DRES.max, HEAT.max) : DRES.max;
-setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'HEAT SAVER ' + (HEAT.on ? 'ON (RES MAX ' + HEAT.max + ')' : 'OFF'); lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HEAT.on = !HEAT.on; try { localStorage.setItem('jax.heatsave', HEAT.on ? '1' : '0'); } catch (er) {} DRES.good = 0; lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'HEAT SAVER ' + (HEAT.on ? 'ON (MAX RES ' + HEAT.max.toFixed(2) + 'x; lower = cooler, softer)' : 'OFF (RES AUTO MAX ' + DRES.max + ')'); lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); /* OFF -> 1.5 -> 1.25 -> 1.0 -> OFF (was ON / OFF + a separate MAX RES stepper) */ if (!HEAT.on) { HEAT.on = true; HEAT.max = 1.5; } else if (HEAT.max > 1.3) HEAT.max = 1.25; else if (HEAT.max > 1.1) HEAT.max = 1; else HEAT.on = false;
+    try { localStorage.setItem('jax.heatsave', HEAT.on ? '1' : '0'); localStorage.setItem('jax.heatmax', String(HEAT.max)); } catch (er) {} DRES.good = 0; lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
 function dresTick(ms) {
   if (!DRES.auto || BENCH.on || selecting) { DRES.t = DRES.n = DRES.ms = 0; return; }
   DRES.t += ms; DRES.n++; DRES.ms += ms; DRES.hold = Math.max(0, (DRES.hold || 0) - ms);
