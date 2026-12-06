@@ -1,0 +1,10 @@
+JET TURN (his note on 1147: "its ability to turn is just insane"). Fixed-step sim (60 Hz) of the jet's real bank + turn code, full stick left from level.
+yaw (rad) after 0.25 / 0.5 / 1 / 2 / 4 s, peak yaw rate (rad/s), seconds for a full circle at that peak.
+BEFORE (1147, JET TURN LIMIT off):
+  v=16 (min speed): 0.093 / 0.325 / 1.066 / 2.922 / 6.769   peak 1.925   full circle 3.3 s
+  v=40 (cruise)   : 0.037 / 0.130 / 0.426 / 1.169 / 2.708   peak 0.770   full circle 8.2 s
+AFTER (cap 0.7 rad/s ~ 40 deg/s, yaw-rate inertia 2.2/s, roll-in 1.8/s):
+  v=16            : 0.011 / 0.066 / 0.305 / 0.957 / 2.351   peak 0.700   full circle 9.0 s
+  v=40            : 0.004 / 0.026 / 0.146 / 0.656 / 2.028   peak 0.699   full circle 9.0 s
+The turn now builds over about 1 s and lets go the same way. At low speed it is 2.75x slower than before.
+Perf (BIKE section): JET TURN LIMIT on/off (off = the old instant turn), JET TURN (max turn rate), JET TURN INERTIA, JET ROLL-IN, JET BANK->TURN.

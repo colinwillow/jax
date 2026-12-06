@@ -15,7 +15,8 @@ const JETV = { on: true, sb: /[?&]sb=jet\b/.test(location.search), err: 0, root:
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, bank: 0, speed: 0, boostT: 0, liftT: 0, gunT: 0, rkT: 0, gunSide: 1, deadT: 0, home: null, hol0: false,
   cp: new THREE.Vector3(), camSnap: true, dot: 0, dbgMove: null, dbgFire: false, crashes: 0, shots: 0, ejects: 0, fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3() };
 const JV = { scale: 1.25, cruise: 40, boost: 64, minV: 16, accel: 1.4, bankMax: 1.1, bankRate: 3, pitchRate: 1.3, pitchMax: 1.1, level: .6, turnK: 1.6, invert: 0,
-  lift: 1.2, liftH: 7, camD: 13, camH: 3.4, camK: 6, fov: 72, gunCd: .075, rkCd: 1, respawn: 6, holdT: .4, skim: 1.4, crashV: 9 };
+  lift: 1.2, liftH: 7, camD: 13, camH: 3.4, camK: 6, fov: 72, gunCd: .075, rkCd: 1, respawn: 6, holdT: .4, skim: 1.4, crashV: 9,
+  turnLim: 1, turnMax: .7, turnIn: 2.2, bankIn: 1.8 };   /* (his 1147 note: turning was insane) turnMax = yaw-rate cap (rad/s), turnIn = how fast the yaw rate catches up (inertia), bankIn = roll-in rate */
 try { const s = JSON.parse(localStorage.getItem('jax.jetv') || 'null'); if (s) for (const k in JV) if (typeof s[k] === 'number') JV[k] = s[k]; } catch (e) {}
 function jvSave() { try { localStorage.setItem('jax.jetv', JSON.stringify(JV)); } catch (e) {} }
 const _jvA = new THREE.Vector3(), _jvB = new THREE.Vector3(), _jvC = new THREE.Vector3(), _jvQ = new THREE.Quaternion();
@@ -48,7 +49,7 @@ function jvHold(P, dt) { const J = JETV, R = pads.R, keyH = !!(keys.KeyG || LOAD
 function jvPrompt() { const J = JETV, R = pads.R; if (typeof bkP === 'undefined') return; const bk = typeof BIKE !== 'undefined' && (BIKE.near || BIKE.ride); const show = !selecting && !bk && (J.near || (J.ride && J.hold > .03)); if (!show) { if (J.promptOn) { J.promptOn = false; bkP.style.display = 'none'; } return; }
   J.promptOn = true; if (bkP.style.display !== 'flex') bkP.style.display = 'flex'; bkP.style.left = (R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; bkP.style.top = (R.oy > 0 ? R.oy : innerHeight * .72) + 'px';
   const u = clamp(J.hold / JV.holdT, 0, 1); bkPf.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); const t = J.ride ? 'EJECT' : 'FLY'; if (bkPt.textContent !== t) bkPt.textContent = t; }
-function jvBoard(P) { const J = JETV; if (J.ride || !J.root) return; J.ride = true; J.hol0 = HOL.on; HOL.on = true; J.state = 'lift'; J.liftT = 0; J.camSnap = true; J.near = false; J.y0 = J.pos.y;
+function jvBoard(P) { const J = JETV; if (J.ride || !J.root) return; J.ride = true; J.hol0 = HOL.on; HOL.on = true; J.state = 'lift'; J.liftT = 0; J.yr = 0; J.camSnap = true; J.near = false; J.y0 = J.pos.y;
   try { sfxSet('clang', .35, .7, .8); sfxLaunch(); } catch (e) {} }
 function jvEject(P, crash) { const J = JETV; if (!J.ride) return; J.ride = false; HOL.on = J.hol0; J.hold = 0; J.ejects += crash ? 0 : 1;
   jvPt('Seat', _jvA); P.pos.copy(_jvA).addScaledVector(J.up, 2.5); P.pos.y += 1.5; P.vel.copy(J.vel).multiplyScalar(crash ? .2 : .45); P.vel.y = Math.max(P.vel.y, crash ? 9 : 14); P.grounded = false; P.air = .01;
@@ -60,16 +61,19 @@ function jvCrash(why) { const J = JETV; if (J.state === 'dead') return; J.crashe
   for (let i = 0; i < 26; i++) spawnDebris(p.x + rand(-2, 2), p.y + rand(-1, 1), p.z + rand(-2, 2), J.vel.x * .3 + rand(-9, 9), rand(4, 12), J.vel.z * .3 + rand(-9, 9), i % 3 ? 0x2a2e3a : 0x36f4ff, rand(.15, .5), rand(2, 3.5), 10);
   shake = Math.max(shake, .5); J.why = why; }
 // ---- flight
+/* the yaw rate the bank asks for, capped (JET TURN) and eased in (JET TURN INERTIA): the turn builds and lets go instead of snapping. JET TURN LIMIT off = the 1147 instant, uncapped turn */
+function jvTurn(want, dt) { const J = JETV; if (!JV.turnLim) { J.yr = want; J.yaw += want * dt; return; }
+  want = clamp(want, -JV.turnMax, JV.turnMax); J.yr = (J.yr || 0) + (want - (J.yr || 0)) * Math.min(1, JV.turnIn * dt); J.yaw += J.yr * dt; }
 function jvFly(dt, mx, my, boost) { const J = JETV, pil = J.ride;
   if (J.state === 'lift') { J.liftT += dt; const u = clamp(J.liftT / JV.lift, 0, 1); J.pos.y = J.y0 + JV.liftH * (u * u * (3 - 2 * u)); J.speed = JV.minV * u; J.pitch = .08 * u;
-    J.bank += (clamp(-mx, -1, 1) * JV.bankMax * .4 - J.bank) * Math.min(1, JV.bankRate * dt); J.yaw += 1.2 * Math.tan(J.bank) * dt;
+    J.bank += (clamp(-mx, -1, 1) * JV.bankMax * .4 - J.bank) * Math.min(1, (JV.turnLim ? JV.bankIn : JV.bankRate) * dt); jvTurn(1.2 * Math.tan(J.bank), dt);
     if (J.parts.ThrusterL) J.parts.ThrusterL.rotation.x = J.parts.ThrusterR.rotation.x = -1.2 * (1 - u); if (u >= 1) J.state = 'fly'; }
-  else { if (pil) { const pin = (JV.invert ? 1 : -1) * my; J.bank += (clamp(-mx, -1, 1) * JV.bankMax - J.bank) * Math.min(1, JV.bankRate * dt);   /* stick left (mx < 0) -> bank > 0 = LEFT wing down */
+  else { if (pil) { const pin = (JV.invert ? 1 : -1) * my; J.bank += (clamp(-mx, -1, 1) * JV.bankMax - J.bank) * Math.min(1, (JV.turnLim ? JV.bankIn : JV.bankRate) * dt);   /* stick left (mx < 0) -> bank > 0 = LEFT wing down */
       J.pitch += pin * JV.pitchRate * dt; if (Math.abs(my) < .12) J.pitch -= J.pitch * Math.min(1, JV.level * dt); J.pitch = clamp(J.pitch, -JV.pitchMax, JV.pitchMax);
       if (boost && J.boostT <= 0) { J.boostT = 1.6; try { sfxLaunch(); } catch (e) {} } }
     else { J.bank -= J.bank * Math.min(1, dt); J.pitch = Math.max(-.45, J.pitch - .25 * dt); }   /* nobody in it: it rolls level and noses down */
     J.boostT -= dt; const tgt = J.boostT > 0 ? JV.boost : JV.cruise; J.speed += (tgt - J.speed) * Math.min(1, JV.accel * dt) - 9.8 * Math.sin(J.pitch) * .5 * dt; J.speed = Math.max(JV.minV, J.speed);
-    J.yaw += JV.turnK * 9.8 * Math.tan(J.bank) / Math.max(10, J.speed) * dt; }   /* a coordinated turn: the bank turns it (left bank -> yaw grows = toward its left) */
+    jvTurn(JV.turnK * 9.8 * Math.tan(J.bank) / Math.max(10, J.speed), dt); }   /* a coordinated turn: the bank turns it (left bank -> yaw grows = toward its left) */
   jvOrient(); J.vel.copy(J.fwd).multiplyScalar(J.speed); const n = Math.max(1, Math.ceil(J.speed * dt / 1.5));
   for (let s = 0; s < n; s++) { J.pos.addScaledVector(J.vel, dt / n); if (J.state === 'lift') J.pos.y = Math.max(J.pos.y, J.y0);
     J.root.position.copy(J.pos); J.root.updateMatrixWorld(true);
@@ -106,7 +110,8 @@ function jetPost(cam, P, dt) { const J = JETV; if (!J.root || selecting || !J.on
 setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ': ' + (get() ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(!get()); lb(); jvSave(); }); perfRow('BIKE', b); };
   tog('JET (parked near her in the city)', () => JETV.on, v => { JETV.on = v; if (!v && JETV.root) { if (JETV.ride) jvEject(player, false); JETV.root.visible = false; } else if (v && JETV.root) jvPark(true); });
   tog('JET INVERT PITCH (push = climb)', () => !!JV.invert, v => JV.invert = v ? 1 : 0);
-  if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET CRUISE', 'cruise', 2, 20, 80], ['JET BOOST', 'boost', 2, 30, 110], ['JET TURN', 'turnK', .1, .4, 4], ['JET BANK MAX', 'bankMax', .05, .3, 1.5], ['JET PITCH RATE', 'pitchRate', .1, .3, 3], ['JET CAM DIST', 'camD', .5, 6, 24], ['JET CAM HEIGHT', 'camH', .2, 1, 8]])
+  tog('JET TURN LIMIT (off = the old instant turn)', () => !!JV.turnLim, v => JV.turnLim = v ? 1 : 0);
+  if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET CRUISE', 'cruise', 2, 20, 80], ['JET BOOST', 'boost', 2, 30, 110], ['JET TURN (max turn rate)', 'turnMax', .05, .15, 2], ['JET TURN INERTIA (higher = snappier)', 'turnIn', .2, .4, 8], ['JET ROLL-IN', 'bankIn', .1, .4, 4], ['JET BANK->TURN', 'turnK', .1, .4, 4], ['JET BANK MAX', 'bankMax', .05, .3, 1.5], ['JET PITCH RATE', 'pitchRate', .1, .3, 3], ['JET CAM DIST', 'camD', .5, 6, 24], ['JET CAM HEIGHT', 'camH', .2, 1, 8]])
     perfStep(l, () => JV[k], v => { JV[k] = v; jvSave(); }, st, lo, hi, v => (+v).toFixed(2), 'BIKE');
   const b = document.createElement('button'); b.textContent = 'JET: BACK TO ITS SPOT'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (JETV.ride) jvEject(player, false); jvPark(true); }); perfRow('BIKE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.jet = { JETV, JV, board: () => jvBoard(player), eject: () => jvEject(player, false), park: () => jvPark(true), move: (x, y) => { JETV.dbgMove = x == null ? null : [x, y]; }, fire: on => { JETV.dbgFire = !!on; } }; }, 0);
