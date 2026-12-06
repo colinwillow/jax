@@ -36,6 +36,7 @@ runs the result from a blob URL -- no build step. **Order matters**: a `const`/`
 | `10_update` | the frame loop, shader pre-warm, GI, the look, debug hooks |
 
 - Gate: `bash tools/check.sh` (joins the parts and parses them as one module). Bump: `bash tools/bump.sh`.
+- First-contact hitch probe (headless): `node tools/firstcontact.mjs [label]` -- enters play with 3 bots, scripts fire / contact / blast / kill / KO over 50 s, prints the worst frame per beat and every shader program compiled in play (with the object and its cache-key diff vs the warmed variant). In game: perf DEBUG > WARM-UP ON / OFF + the FIRST 30 s readout.
 - Parallel workers: one lane per part where possible; a change that must touch another lane's part is kept small and named in the commit.
 
 ## What's in it

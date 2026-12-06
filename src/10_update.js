@@ -56,7 +56,8 @@ const SELW = { zoom: (() => { try { const v = parseFloat(localStorage.getItem('j
 try { const t = JSON.parse(localStorage.getItem('jax.tcam') || '{}'); if (isFinite(t.h)) SELW.camH = t.h; if (isFinite(t.p)) SELW.camP = t.p; } catch (e) {} // (474) his own dial (perf panel TITLE CAM)
 function update(dt) {
   readInput();
-  if (selecting || player.kd || player.readyT > 0) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
+  if (WARMUP.hold && !selecting) { player.grace = Math.max(player.grace || 0, .5); } /* (1059) behind the warm-up: no damage */
+  if (selecting || player.kd || player.readyT > 0 || WARMUP.hold) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player; P.dtLast = dt;
   if (BIKE.on) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
   gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
@@ -637,13 +638,20 @@ function warmAll() {
   const showAll = root => root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } });   /* never a hidden LIGHT: that compiled every material once more for a light set play never uses */
   showAll(scene); showAll(stage);
   const dc = debMesh.count, rc = rainMesh.count; debMesh.count = Math.max(1, dc); rainMesh.count = Math.max(1, rc);
+  const dbx = WARMUP.on ? warmDebris() : null; /* (1059) every block family's falling-debris meshes (own + Rapier), one instance each */
+  /* (1059) ...and EVERY instanced mesh that sits at count 0 until its first use (flying chunks 09b, wall-run fx 07b, ring marks 03c ...): a count-0 mesh draws
+     nothing, so it never compiled here -- it did on the first blast in play. One instance for this frame. */
+  const z0 = []; if (WARMUP.on) for (const root of [scene, stage]) root.traverse(o => { if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) { o.count = 1; z0.push(o); } });
   warpSweep(); /* GRID WARP (03b): patched before the compile */ kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
   // (frame-rate pass) un-culled for this one frame: everything off screen / outside the shadow box compiles its program AND its shadow-depth program too
   const culled = []; for (const root of [scene, stage]) root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   try { postDraw(renderer, scene, camera); renderer.render(scene, camera); postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm', e); }
+  /* (1059) and the LOOK path's variants (a render target = linear, no tone map) for everything shown, compiled outright: measured, a count-0 mesh (the flying
+     chunks) still came out of this frame with only its canvas variant, and compiled its look variant on the first blast in play */
+  if (WARMUP.on) try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); renderer.compile(scene, camera); renderer.setRenderTarget(pv); } catch (e) { console.warn('warm rt', e); }
   for (const o of culled) o.frustumCulled = true;
   for (const o of shown) o.visible = false;
-  debMesh.count = dc; rainMesh.count = rc; scene.remove(tmp);
+  debMesh.count = dc; rainMesh.count = rc; scene.remove(tmp); if (dbx) dbx(); for (const o of z0) o.count = 0;
   console.log('[warm] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms');
 }
 /* THE PLAY LOADER (his, 696: "after START it took very long, showed the first frame, then froze ~1 minute with the phone heating, then ran with
@@ -657,6 +665,71 @@ function warmAll() {
    materials / boxes their GPU state. On removal: skeletons disposed; geometry / materials / textures the world or the enemy templates still use are kept. */
 function ploadZooFree(zoo) { zoo.traverse(o => { if (o.skeleton) o.skeleton.dispose(); if (o.geometry && o.geometry.userData.zooOwn) o.geometry.dispose();
   for (const m of o.material ? [].concat(o.material) : []) if (m.userData.zooOwn) m.dispose(); }); } /* only what the zoo made for itself (marked zooOwn): the shared materials it warms stay compiled */
+/* ================================================================ WARM-UP (1059, his Dec 6: "when you start the game and then first contact with the enemy, it always
+   freezes ... five or seven seconds, then it went black, then it came back and I was exploded. It always screws the audio" + "the second loading screen: the
+   music sounds like a record skipping, and he speaks at the same time ... if we staggered the loading in a periodic, methodical way"). Measured headless
+   (tools/firstcontact.mjs): the play loader already compiled ~415 programs, but play still made ~60 more -- 45 of them in ONE frame (13 s headless) when her
+   head-lamp SPOT LIGHT was hidden by the death hold / respawn blink (fixed in 11_net gearHide: a light dims, never hides), the rest on first use: the falling
+   DEBRIS of each block family (own + Rapier meshes, made on the first carve), the dropped-gun PICKUPS (rim-lit clones, made on the first kill), the hero death
+   SHATTER + boom, the respawn SHIELD shell. WARMUP adds those to the play loader's rehearsal, uploads the textures and decodes the sounds STAGGERED (a few
+   ms of work a frame, so the loader's emblem + audio keep running), compiles one batch of objects per frame where the GPU has no parallel compile (iPhone),
+   holds her (no input, no damage, bots hold fire) until it is done, then READY... GO!. The loader MUSIC fades out under it (the <audio> element feeds
+   WebAudio through the main thread on iOS: every long frame skipped it, "a record skipping") and comes back after GO; music
+   ducks under every voice line. Online: each phone says 'wu' (warming / done); the host holds the round clock and its bots' fire at a match start while
+   anyone is still warming (WARMUP.netMax s at most). Perf DEBUG: WARM-UP ON / OFF (jax.warmup; OFF = the 1058 loader, for A/B) + the FIRST 30 s readout:
+   the longest frame of the match's first 30 s and what compiled / uploaded in it (WARMUP.stat; JAX.WARMUP). */
+const WARMUP = { on: (() => { try { return localStorage.getItem('jax.warmup') !== '0'; } catch (e) { return true; } })(), hold: false, budget: 8, netMax: 25,
+  music: (() => { try { return localStorage.getItem('jax.ldmusic') !== 'play'; } catch (e) { return true; } })(), peers: new Map(), stat: null, ms: 0, extra: 0 };
+/* the debris meshes (03 famDeb + 02c rphMesh) of every block family in the world, made now (they are kept for play anyway) and drawn one instance each for the
+   warm render; returns the restore */
+function warmDebris() { const L = [], far = new THREE.Matrix4().makeTranslation(0, -9000, 0);
+  const fams = new Set(Object.keys(FAM)); try { for (const c of cells.values()) if (c.fam) fams.add(c.fam); } catch (e) {}
+  try { for (const f of fams) { try { const a = famDeb(f); if (a) L.push(a); } catch (e) {} try { if (typeof rphMesh === 'function') L.push(rphMesh(f)); } catch (e) {} }
+    if (typeof rphMesh === 'function') try { L.push(rphMesh('base')); } catch (e) {} } catch (e) { console.warn('[warmup] debris', e); }
+  const keep = L.map(m => [m, m.count, m.visible]); for (const m of L) { if (m.count === 0) { m.setMatrixAt(0, far); m.instanceMatrix.needsUpdate = true; } m.count = Math.max(1, m.count); m.visible = true; }
+  WARMUP.deb = L.length; return () => { for (const [m, c, v] of keep) { m.count = c; m.visible = v; } }; }
+/* the BLACK FRAME ("froze, went black, came back"): a lost WebGL context (iOS memory pressure) -- three restores it itself; counted here, on the readout */
+WARMUP.lost = 0; renderer.domElement.addEventListener('webglcontextlost', () => { WARMUP.lost++; WARMUP.lostAt = Math.round(performance.now() / 1000); console.warn('[warmup] WebGL CONTEXT LOST'); });
+/* a frame budget: true when this frame's slice is spent (the caller awaits a frame) */
+const wuFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+async function wuEach(list, f, budget = WARMUP.budget) { let t = performance.now(); for (const x of list) { try { f(x); } catch (e) {} if (performance.now() - t > budget) { await wuFrame(); t = performance.now(); } } }
+/* every texture the world draws, uploaded a few ms a frame (instead of all inside the first warm render) */
+async function wuTextures() { const T = new Set(); for (const root of [scene, stage]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); }
+    if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } });
+  const P = renderer.properties, todo = [...T].filter(t => { try { return !P.get(t).__webglTexture && !t.isRenderTargetTexture && (t.image || t.isDataTexture); } catch (e) { return false; } });
+  WARMUP.tex = todo.length; await wuEach(todo, t => renderer.initTexture(t)); }
+/* every SFX / voice still raw, decoded a couple a frame (decodeAudioData is async, but each call copies + parses on the main thread first) */
+async function wuSounds() { const L = Object.keys(SNDRAW).filter(n => SNDRAW[n]); WARMUP.snd = L.length; let i = 0; for (const n of L) { try { sndGet(n); } catch (e) {} if (++i % 3 === 0) await wuFrame(); } }
+/* the compile, STAGGERED where the GPU has no parallel compile (KHR_parallel_shader_compile -- iPhones don't): the scene's top-level objects in slices of
+   ~WARMUP.budget ms, each compiled against the real scene (its lights), a frame between slices; with the extension, three's own one-call compile (off-thread) */
+async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) return safe(sc); const kids = [...sc.children], p0 = renderer.info.programs.length;
+  await wuEach(kids, o => renderer.compile(o, camera, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
+/* the RECORD: every frame of the first 30 s after the loader fades; the longest one keeps what was compiled / uploaded in it (CUPL, below) */
+function wuWatch() { const S = WARMUP.stat = { t0: performance.now(), worst: 0, at: 0, what: '', n: 0, c0: CUPL.c, u0: CUPL.u, cIn: 0, uIn: 0, over50: 0 }; let last = performance.now(), c = CUPL.c, u = CUPL.u;
+  const tick = now => { const dt = now - last; last = now; const dc = CUPL.c - c, du = CUPL.u - u; c = CUPL.c; u = CUPL.u; S.n++; if (dt > 50) S.over50++;
+    if (dt > S.worst) { S.worst = Math.round(dt); S.at = +((now - S.t0) / 1000).toFixed(1); S.what = (dc || du) ? dc + ' compiles / ' + du + ' uploads, last: ' + CUPL.last.slice(0, 48) : 'no compile / upload in it'; }
+    if (dt > 50) { S.top = S.top || []; S.top.push([Math.round(dt), +((now - S.t0) / 1000).toFixed(1), dc, du]); S.top.sort((a, b) => b[0] - a[0]); S.top.length = Math.min(S.top.length, 3); }
+    if (now - S.t0 < 30000) requestAnimationFrame(tick); else { S.cIn = CUPL.c - S.c0; S.uIn = CUPL.u - S.u0; S.done = 1; console.log('[warmup] first 30 s: worst', S.worst, 'ms @' + S.at, 's |', S.what, '| compiles in play', S.cIn); } };
+  requestAnimationFrame(tick); }
+function wuLine() { const S = WARMUP.stat; if (!S) return 'FIRST 30 s: (no match yet)' + (WARMUP.lost ? ' &middot; GL CONTEXT LOST x' + WARMUP.lost : ''); const live = S.done ? '' : ' (running ' + Math.round((performance.now() - S.t0) / 1000) + ' s)';
+  return 'FIRST 30 s' + live + ': worst <b>' + S.worst + ' ms</b> @' + S.at + ' s, ' + S.over50 + ' frames &gt;50 ms &middot; ' + S.what + ' &middot; compiles in play ' + (S.done ? S.cIn : CUPL.c - S.c0) + ' &middot; warm-up ' + (WARMUP.on ? 'ON ' + WARMUP.ms + ' ms' : 'OFF') + (WARMUP.lost ? ' &middot; <b style="color:#ff6a6a">GL CONTEXT LOST x' + WARMUP.lost + ' (@' + WARMUP.lostAt + ' s)</b>' : ''); }
+/* the loader music: faded out + paused under the warm-up (no skipping), faded back in after GO */
+function wuMusic(on) { const m = typeof MUSIC !== 'undefined' ? MUSIC : null; if (!m || !m.el || !WARMUP.music) return; const ac = typeof AC !== 'undefined' ? AC : null;
+  if (!on) { if (m.el.paused) return; WARMUP.musicHeld = true; if (m.g && ac) { try { m.g.gain.setTargetAtTime(0, ac.currentTime, .12); } catch (e) {} setTimeout(() => { if (WARMUP.musicHeld) m.el.pause(); }, 450); } else m.el.pause(); return; }
+  if (!WARMUP.musicHeld) return; WARMUP.musicHeld = false; if (!m.on || document.hidden) return; if (m.g && ac) { try { m.g.gain.cancelScheduledValues(ac.currentTime); m.g.gain.setValueAtTime(0, ac.currentTime); m.g.gain.setTargetAtTime(m.vol, ac.currentTime + .05, .5); } catch (e) {} }
+  m.el.play().catch(() => {}); }
+/* music under a voice line: down to ~35 % for the line, back over ~.4 s after (06 voOne calls it) */
+function musicDuck(dur) { const m = typeof MUSIC !== 'undefined' ? MUSIC : null, ac = typeof AC !== 'undefined' ? AC : null; if (!m || !m.g || !ac || WARMUP.musicHeld || !(dur > 0)) return;
+  const now = ac.currentTime, end = Math.max(MUSIC.duckEnd || 0, now + dur); MUSIC.duckEnd = end; try { const g = m.g.gain; g.cancelScheduledValues(now); g.setTargetAtTime(m.vol * .35, now, .05); g.setTargetAtTime(m.vol, end, .2); } catch (e) {} }
+/* ONLINE: who is still warming (host side). Bots hold fire / the clock holds at a match START while anyone warms (WARMUP.netMax s at most) */
+function wuNetBusy() { if (WARMUP.hold) return true; const now = performance.now(); for (const [id, t] of WARMUP.peers) { if (!NET.peers[id] || now - t > WARMUP.netMax * 1000) WARMUP.peers.delete(id); } return WARMUP.peers.size > 0; }
+function wuBotsHold() { if (!WARMUP.on) return false; if (WARMUP.hold) return true; if (!NET.on || !WARMUP.peers.size) return false; const M = NET.ms, D = NET.match; return !!(M && D && M.st === 'play' && D.dur - M.left < 30) && wuNetBusy(); }
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  { const b = document.createElement('button'), lb = () => b.textContent = 'WARM-UP: ' + (WARMUP.on ? 'ON (staggered, everything pre-compiled, READY-GO)' : 'OFF (the 1058 loader, A/B)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WARMUP.on = !WARMUP.on; lb(); try { localStorage.setItem('jax.warmup', WARMUP.on ? '1' : '0'); } catch (er) {} }); perfRow('DEBUG', b); }
+  { const b = document.createElement('button'), lb = () => b.textContent = 'LOADER MUSIC: ' + (WARMUP.music ? 'HUSH (fades out under the warm-up, back after GO)' : 'PLAY (keeps playing)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WARMUP.music = !WARMUP.music; lb(); try { localStorage.setItem('jax.ldmusic', WARMUP.music ? 'hush' : 'play'); } catch (er) {} }); perfRow('DEBUG', b); }
+  { const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:2px 0;white-space:normal'; perfRow('DEBUG', d); setInterval(() => { if (d.offsetParent) d.innerHTML = wuLine(); }, 500); } }, 0);
 const PLOAD = { boot: performance.now(), on: false, art: './images/ui/loading_play.webp', artWide: './images/ui/loading_play_wide.webp' };
 function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const el = document.createElement('div'); el.id = 'load'; el.innerHTML = '<div id="lbuild">BUILD ' + BUILD + '</div><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg">ENTERING THE CITY</div></div>';
@@ -668,9 +741,11 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const iv = setInterval(() => { p += (Math.min(want, .97) - p) * .15; fill.style.width = (p * 58.2).toFixed(2) + '%'; PLOAD.prog = p; }, 50);
   try { if (window.embMount) PLOAD.emb = window.embMount(el, { prog: () => PLOAD.prog || 0 }); } catch (e) { console.warn('play loader emblem', e); } try { if (window.loadArt) window.loadArt(el); } catch (e) {} /* (1047) his palm art behind it too */ /* (1044, his: the second loading screen still had the old bar) the same animated EMBLEM, following this loader's progress, fading with it */
   const t0 = performance.now(), p0 = renderer.info.programs.length, frame = () => new Promise(r => requestAnimationFrame(() => r())), wait = ms => new Promise(r => setTimeout(r, ms));
+  const WU = WARMUP.on; WARMUP.hold = WU; WARMUP.extra = 0; if (WU) { wuMusic(false); try { if (NET.on) netEv('wu', { on: 1 }); } catch (e) {} }
+  const wuIv = WU ? setInterval(() => { try { if (NET.on && WARMUP.hold) netEv('wu', { on: 1 }); } catch (e) {} }, 2000) : 0; /* (online) said again while it runs: the room may connect after START */
   (async () => {
     const shown = [], culled = [];
-    try { for (const n in SNDRAW) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play */
+    if (WU) { WARMUP.noDraw = true; try { await wuSounds(); } finally { WARMUP.noDraw = false; } } else try { for (const n in SNDRAW) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play (1059: a few a frame) */
     try { await frame(); await frame();
       /* (hitch hunt, his 707: "immediately when the enemies show up there's a hitch... maybe an enemy type I haven't seen") the boot-time spawns (robot
          1.5 s, kasas 2.2, wasps 2.6, flyers 3 s) land BEFORE the warm-up, and every lazily loaded enemy / drop model is fetched now and kept where its
@@ -725,7 +800,8 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       const compileSafe = async (sc) => { let set; try { set = renderer.compile(sc, camera); } catch (e) { console.warn('[pload] compile', e); return; }
         const P = renderer.properties, t0 = performance.now();
         while (set.size && performance.now() - t0 < 6000) { await wait(10); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (!pr || !pr.isReady || pr.isReady()) set.delete(m); } } };
-      await compileSafe(scene); setP(.6); await compileSafe(stage);
+      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); await wuCompile(scene, compileSafe); setP(.6); await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
+      else { await compileSafe(scene); setP(.6); await compileSafe(stage); }
       for (const [o, p] of offL) p.add(o);
       for (const o of culled.splice(0)) o.frustumCulled = true; for (const o of shown.splice(0)) o.visible = false;
       setP(.7); await frame(); warmAll(); setP(.8);
@@ -742,11 +818,20 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
         const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length;
         try { W = spawnWasp(ax, az); } catch (e) {} try { F = spawnFlyer(ax + 1.5, az); } catch (e) {}
         try { explode(new THREE.Vector3(ax, camera.position.y + 4, az), 1.6, .3, 0, false, 'boom'); } catch (e) {}
+        /* (1059) the rest of a fight's firsts: one DROPPED GUN of each kind (the rim-lit pickup clone, 05g worldGun), a HERO DEATH (her shatter + the boom,
+           11 netBodyBurst / heroBoom, on a throwaway clone of her) and the respawn SHIELD shell (12 rshShell) -- all far away, all gone after */
+        const wuG = [], wuC = []; if (WU) { const gp = new THREE.Vector3(ax - 3, camera.position.y, az);
+          for (const g of ['pistol', 'dual', 'rpg', ...Object.keys(LONG)]) try { const D = worldGun(g, gp.clone().add(new THREE.Vector3(rand(-2, 2), 0, rand(-2, 2)))); if (D) wuG.push(D); } catch (e) {}
+          try { const rec = RECS[charId]; if (rec && rec.scene) { const c = skClone(rec.scene), lz = []; c.traverse(o => { if (o.isLight) lz.push(o); }); for (const l of lz) l.removeFromParent(); /* no light joins the scene (a light count change = every program again) */
+              c.position.set(ax + 4, camera.position.y, az + 2); scene.add(c); c.updateMatrixWorld(true); wuC.push(c); netBodyBurst(c, false); heroBoom(c.position.clone(), false); } } catch (e) { console.warn('[warmup] hero burst', e); }
+          try { if (model) rshShell(model); } catch (e) {} }
         try { const q = new THREE.Vector3(ax - d.z * 9, camera.position.y + 5, az + d.x * 9); explode(q, ORB_KINDS.plasma.R, .3, 0, false, 'plasma'); plasmaBlast(scene, q); } catch (e) {}   /* the GRENADE's own blast (05 updateGrenades) */
         await frame(); await frame(); newObjPatch(scene); warmAll();
         try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
         POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
-        await wait(700); newObjPatch(scene); warmAll(); await frame(); POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0); }
+        await wait(700); newObjPatch(scene); warmAll(); await frame(); POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
+        for (const D of wuG) { const i = drops.indexOf(D); if (i >= 0) drops.splice(i, 1); if (D.m && D.m.parent) D.m.parent.remove(D.m); }
+        for (const c of wuC) { scene.remove(c); c.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); } }
       setP(.95);
       if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; }
     } catch (e) { console.warn('[pload]', e); }
@@ -756,7 +841,14 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
+    WARMUP.ms = Math.round(performance.now() - t0);
+    if (WU) { try { await wuSounds(); } catch (e) {} /* voice / SFX that arrived while it ran */ try { if (NET.on) netEv('wu', { on: 0 }); } catch (e) {} }
     el.classList.add('out'); setTimeout(() => { el.remove(); PLOAD.on = false; }, 500);
+    WARMUP.hold = false; clearInterval(wuIv); wuWatch();
+    /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
+    if (WU && !selecting) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
+      setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
+    else wuMusic(true);
   })(); }
 setTimeout(() => spawnRobot(...ROBOT.spawn), 1500); // (build 104) the robot
 setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200);
@@ -1036,7 +1128,7 @@ const CUPL = { c: 0, u: 0, last: '', log: [], cur: '' };
     gl[f] = function () { CUPL.u++; CUPL.last = 'tex ' + CUPL.cur; CUPL.log.length >= 200 && CUPL.log.shift(); CUPL.log.push([Math.round(performance.now()), R.info.render.frame, 'tex', CUPL.cur]); return o.apply(this, arguments); }; } }
 function sysTop(n) { const k = Math.max(1, n), L = [...SYS.t].map(([s, v]) => [s.replace(/^update/, '').replace(/Tick$/, ''), v / k]).sort((x, y) => y[1] - x[1]); SYS.t.clear();
   SYS.top = L.length ? L[0][0] + ' ' + L[0][1].toFixed(1) : ''; return L.slice(0, 6).filter(e => e[1] >= .05).map(e => e[0] + ' ' + e[1].toFixed(1)).join(' &middot; '); }
-function perfSplit() { const n = Math.max(1, PERF.fn), f = v => (v / n).toFixed(1); const o = `<br>upd ${f(PERF.tu)} &middot; enemies ${f(PERF.te)} &middot; WASPS ${(PERF.tw / n).toFixed(2)} (${wasps.filter(w => w.alive).length}) &middot; bullets ${f(PERF.tb)} &middot; draw ${f(PERF.tr)} ms<br>top: ${sysTop(n)} ms<br>compiles / uploads ${CUPL.c} / ${CUPL.u}, last: ${CUPL.last.slice(0, 60)}<br>spike: ${SYS.w || '-'}`; if (++SYS.n % 10 === 0) { SYS.wMs = 0; SYS.w = ''; }
+function perfSplit() { const n = Math.max(1, PERF.fn), f = v => (v / n).toFixed(1); const o = `<br>upd ${f(PERF.tu)} &middot; enemies ${f(PERF.te)} &middot; WASPS ${(PERF.tw / n).toFixed(2)} (${wasps.filter(w => w.alive).length}) &middot; bullets ${f(PERF.tb)} &middot; draw ${f(PERF.tr)} ms<br>top: ${sysTop(n)} ms<br>compiles / uploads ${CUPL.c} / ${CUPL.u}, last: ${CUPL.last.slice(0, 60)}<br>spike: ${SYS.w || '-'}<br>${wuLine()}`; if (++SYS.n % 10 === 0) { SYS.wMs = 0; SYS.w = ''; }
   PERF.fn = PERF.tu = PERF.te = PERF.tw = PERF.tb = PERF.tr = 0; return o; }
 function perfTick(ms, cpu) {
   dresTick(ms);
@@ -1074,7 +1166,7 @@ renderer.setAnimationLoop(() => {
   try { mouthTick(dt); } catch (e) { if (!MOUTH.err) { MOUTH.err = 1; console.warn('mouth', e); } } /* (1062) the talking mouth (08) */
   if (!PAUSE.on) try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
   if (!selecting) try { bodyCull(); } catch (e) { if (!BCULL.err) { BCULL.err = 1; console.warn('body cull', e); } } /* (12) bots / puppets off-screen: not drawn */
-  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (selecting) titleRender(dt); else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
+  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (selecting) titleRender(dt); else if (WARMUP.noDraw) { /* (1059) the staggered warm-up slices: the loader covers the screen, so no scene draw between them (each slice = one cheap frame) */ } else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; try { sysFrameEnd(PERF.lastCpu); } catch (e) {} lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
@@ -1168,7 +1260,7 @@ const DBG = window.JAX = { aimDbg, ribStat, AIMUP, FLASH, muzzleFlash, muzzleFla
   LSU, LOOKU, KL, boom(x, y, z) { explode(new THREE.Vector3(x, y, z), 3.2, 1.35, 1, true); },
   play() { document.getElementById('selplay').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, camHook: null, dt: 0, THREE };
 Object.assign(window.JAX, { flyers, fbombs, FLYER, flyerShot, flyerHurt, spawnFlyer(x, z) { const P = player, a = P.yaw; return spawnFlyer(x ?? P.pos.x + Math.sin(a) * 6, z ?? P.pos.z + Math.cos(a) * 6); } }); // (build 206) debug: a flyer 6 m ahead of her
-Object.assign(window.JAX, { gunAssistK, GUNS, LOAD, LOOT, longGun, HEFT, heftK, weaponNow: () => weapon(), gunMountStat, OH, SASH, PLOAD, TSW, GUNMOUNT, GUNPTS, armAuto, ARMAUTO, armSpread, setWeapon, WEAPONS, TGA, GRIP, DREADY, renderer, scene, stage }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
+Object.assign(window.JAX, { WARMUP, CUPL, SYS, gunAssistK, GUNS, LOAD, LOOT, longGun, HEFT, heftK, weaponNow: () => weapon(), gunMountStat, OH, SASH, PLOAD, TSW, GUNMOUNT, GUNPTS, armAuto, ARMAUTO, armSpread, setWeapon, WEAPONS, TGA, GRIP, DREADY, renderer, scene, stage }); // (debug) the per-hero arm spread + the gun pick, for the headless gun / clearance checks
 Object.assign(window.JAX, { dance: () => ({ rec: RECS[charId], skClone, TQ, W, act, JIG, JIGS, jigCue, player, DANCE, DANCEB, hiveToast, jigThreat, danceArms, TW: typeof TW !== 'undefined' ? TW : null, TGA: typeof TGA !== 'undefined' ? TGA : null, TBOT: typeof TBOT !== 'undefined' ? TBOT : null, TSW: typeof TSW !== 'undefined' ? TSW : null, selStep, menuShot, MOUTH: typeof MOUTH !== 'undefined' ? MOUTH : null, mouthBuild: typeof mouthBuild !== 'undefined' ? mouthBuild : null, RECS, CHARS, stage, heroSil, loadChar, RING: typeof RING !== 'undefined' ? RING : null, HEROMEM: typeof HEROMEM !== 'undefined' ? HEROMEM : null, selIdx: () => selIdx, camera, gripFrame, PISTOL, renderer, PERF }) }); // (769, debug) the dance / jigs
 // WHAT IS THIS? (build 273, his: "we still never fixed those little black lines in the background -- I'm pretty sure they're coming from an object
 // back there"): a perf-panel button arms ONE tap; that tap (eaten, it doesn't shoot or turn) raycasts a small fan of rays round the pixel through
@@ -1465,7 +1557,7 @@ function musicStart() { const m = MUSIC; if (!m.on) return; const ac = audio(); 
 function musicStop() { if (MUSIC.el) MUSIC.el.pause(); }
 function musicVol() { if (MUSIC.g) MUSIC.g.gain.value = MUSIC.vol; else if (MUSIC.el) MUSIC.el.volume = MUSIC.vol; }
 addEventListener('pointerdown', () => { if (MUSIC.on && !MUSIC.started) musicStart(); }, true);
-document.addEventListener('visibilitychange', () => { if (document.hidden) musicStop(); else if (MUSIC.on && MUSIC.started) musicStart(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) musicStop(); else if (MUSIC.on && MUSIC.started && !WARMUP.musicHeld) musicStart(); }); /* (1059) not while the warm-up holds it */
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'MUSIC: ' + (MUSIC.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MUSIC.on = !MUSIC.on; try { localStorage.setItem('jax.music', MUSIC.on ? '1' : '0'); } catch (er) {} lbl(); if (MUSIC.on) musicStart(); else musicStop(); });
   perfRow('AUDIO', b); }

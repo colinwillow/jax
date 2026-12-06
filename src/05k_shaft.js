@@ -24,7 +24,7 @@ function shaftBuild() { if (!SHAFT.on || SHAFT.built) return; SHAFT.built = true
 const shaftDark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uD: { value: 0 } }, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false,
   vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float uD; void main() { gl_FragColor = vec4(0., 0., 0., uD); }' })); /* black OVER (not a multiply: HDR neon would shine through one) */
 shaftDark.frustumCulled = false; shaftDark.visible = false; shaftDark.renderOrder = 1e6; shaftDark.userData.noLook = true; scene.add(shaftDark);
-setTimeout(() => { try { shaftDark.visible = true; renderer.compile(shaftDark, camera); shaftDark.visible = false; } catch (e) {} }, 0);
+setTimeout(() => { try { shaftDark.visible = true; renderer.compile(shaftDark, camera, scene); shaftDark.visible = false; } catch (e) {} }, 0);
 // the CAMERA inside: top-down on the tube's axis, ~9 m above her (capped just over the mouth); in the chamber the plateau mass above is see-through
 // from within (its faces only render from outside): a free cutaway of the room. Called from 10_update after the normal camera.
 function shaftCam(cam, P, dt) { if (!SHAFT.on) return; if (!SHAFT.built) { if (selecting) return; shaftBuild(); } const inside = shaftIn(P.pos.x, P.pos.y, P.pos.z);

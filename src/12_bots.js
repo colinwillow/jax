@@ -180,7 +180,7 @@ function botGunSet(B, w) { const wr = B.bones.wR; if (!wr) { B.w = w; return; }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); wr.add(g); B.gun = g; }
 function botMuzzle(B, out) { if (B.gun) { B.gun.updateMatrixWorld(true); return out.copy(B.muz).applyMatrix4(B.gun.matrixWorld); } return out.set(B.pos.x, B.pos.y + 1.35, B.pos.z); }
 // one shot down its aim: from the muzzle at the point its eye's ray (camYaw / aimPitch) reaches at the range it means (brain.aimDist)
-function botFire(B, dt) { B.fireCd -= dt; const I = B.I; if (!I.fire || B.fireCd > 0 || B.down) return; const GN = GUNS[B.w] || GUNS.pistol; if (B.swapT > 0) return;
+function botFire(B, dt) { B.fireCd -= dt; const I = B.I; if (!I.fire || B.fireCd > 0 || B.down) return; if (wuBotsHold()) return; /* (1059) the warm-up: no shots till every phone is in (10 WARMUP) */ const GN = GUNS[B.w] || GUNS.pistol; if (B.swapT > 0) return;
   B.fireCd = GN.cd * botSk().fireMul; if (B.w in B.ammo) { if (B.ammo[B.w] <= 0) return; B.ammo[B.w]--; } const from = botMuzzle(B, new THREE.Vector3()), cp = Math.cos(I.aimPitch), d = B.brain.aimDist || 25;
   const tgt = _bV.set(B.pos.x + Math.sin(I.camYaw) * cp * d, B.pos.y + BOTX.eye + Math.sin(I.aimPitch) * d, B.pos.z + Math.cos(I.camYaw) * cp * d);
   const dir = tgt.sub(from).normalize(); try { vsaBend(from, dir, GN.speed, B, GN.assistK != null ? GN.assistK : 1); } catch (e) {} /* VERSUS AIM ASSIST: the same rules at her (her dodges break it) */ if (GN.spread) dir.add(_bV2.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(GN.spread)).normalize();
@@ -729,11 +729,12 @@ function rshFizz(root) { const c = root.getWorldPosition(new THREE.Vector3()); c
   if (c.distanceTo(player.pos) < 20) sfxSet('imp_glass', .3, 1.2, 1.4); }
 // the draw: on the blink's off frames, the gear of every blinking hero is hidden for this one draw
 function rshGear(root, out) { root.traverse(o => { if (o !== root && o.visible && !o.isBone && !o.isSkinnedMesh && (o.isMesh || o.isLight || o.isSprite || o.isPoints || o.isLine)) out.push(o); }); }
+/* (1059) the blink hides through gearHide (11_net): a light dims to 0 instead of going invisible -- a hidden light recompiled every lit material on screen */
 lookRender = (f => function (sc) { if (sc !== scene || !RSH.blink) return f.apply(this, arguments); const H = [];
   try { const P = player; if (P.spp && model && !NET.koHid) { for (const o of netDeathGear()) if (o.visible) H.push(o); }
     if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (Q.spp && Q.model && Q.model.visible) rshGear(Q.model, H); }
     for (const B of BOT.list) if (B.grace > 0 && B.root.visible && !B.down) rshGear(B.root, H); } catch (e) {}
-  for (const o of H) o.visible = false; try { return f.apply(this, arguments); } finally { for (const o of H) o.visible = true; } })(lookRender);
+  const out = []; for (const o of H) gearHide(o, out); try { return f.apply(this, arguments); } finally { gearShow(out); } })(lookRender);
 // ---------------------------------------------------------------- DEATH CAM (Colin, Dec 6: "the camera should orient to show the guy that just killed you, aim at
 // them, so you can see where they were. Not a kill-cam replay, just show the guy who killed you for a second"). On her KO (versus / a bot match) the killer
 // is read the way the kill callout reads it (NET.lastBy: a player's or a host bot's puppet, live; BOT.lastBy: a local bot) -- within 6 s, still there.

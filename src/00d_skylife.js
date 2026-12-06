@@ -42,7 +42,7 @@ setTimeout(() => { for (const R of SKYLIFE.rows) gltfLoader.load(R.file + '?v=' 
     const map = src.material.map || null; if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
     const m = new THREE.InstancedMesh(geo, skyLifeMat(R, map), R.max); m.frustumCulled = false; m.count = 0; m.renderOrder = -1; m.userData.noLook = true; m.castShadow = m.receiveShadow = false;
     const L = { R, m, k, r: Math.max(sz.x, sz.y, sz.z) * k * .7, seeds: Array.from({ length: R.max }, (_, i) => ({ a0: i * 6.2832 / R.max + .4, t0: i * 37.1 })) };
-    SKYLIFE.g.add(m); SKYLIFE.live.push(L); try { renderer.compile(m, camera); } catch (e) {} }, undefined, e => console.warn('skylife', R.id, e)); }, 0);
+    SKYLIFE.g.add(m); SKYLIFE.live.push(L); try { if (typeof pickWarm === 'function') pickWarm(m); else renderer.compile(m, camera, scene); } catch (e) {} /* (1059) BOTH render paths against the scene's lights (05g pickWarm): alone it compiled a lights-less canvas variant play never draws */ }, undefined, e => console.warn('skylife', R.id, e)); }, 0);
 const _slM = new THREE.Matrix4(), _slQ = new THREE.Quaternion(), _slE = new THREE.Euler(), _slP = new THREE.Vector3(), _slS = new THREE.Vector3(), _slF = new THREE.Frustum(), _slPM = new THREE.Matrix4(), _slB = new THREE.Sphere();
 function skyLifeTick(dt) { const G = SKYLIFE.g; G.visible = SKYLIFE.on && SKYLIFE.live.length > 0; if (!G.visible) return; SKYLIFE.t += dt; const T = SKYLIFE.t, cp = camera.position;
   G.position.set(cp.x, 0, cp.z); G.updateMatrixWorld(); _slPM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _slF.setFromProjectionMatrix(_slPM);

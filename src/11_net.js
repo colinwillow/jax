@@ -210,7 +210,7 @@ function netPupMelee(a, b, m, push) { for (const id in NET.peers) { const P = NE
     const X = vsmBlow(P, m, P.hp); netHit(P, 'melee', X.dmg, push, X); if (X.ln) vsmBoom(_nV, push); return _nV.clone(); } return null; } /* (12 MELV) versus melee x */
 function netBlastHit(p, R) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
   if (Math.hypot(M.x - p.x, M.y + .9 - p.y, M.z - p.z) < R + .9) netHit(P, 'blast', NETVS.dmg.blast, _nV2.set(M.x - p.x, 0, M.z - p.z)); } }
-function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting) return; if (P.spp) { rshHit(P.pos, { x: -(m.d || [0, 0])[0], z: -(m.d || [0, 0])[1] }); return; } /* (RESPAWN SHIELD) */
+function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting || WARMUP.hold) return; /* (1059) behind her warm-up: no hits */ if (P.spp) { rshHit(P.pos, { x: -(m.d || [0, 0])[0], z: -(m.d || [0, 0])[1] }); return; } /* (RESPAWN SHIELD) */
   const caught = P.mstunT > clock; /* (L) once caught in a string, a dodge no longer counters */
   if (m.k !== 'bullet' && !caught && typeof MELV !== 'undefined' && MELV.block && melDodgeMe()) { netEv('mpar', { to: m.by || m.id }); sfxSet('clang', .5, .6, .7); try { hiveToast('DODGED', 'COUNTER'); } catch (e) {} return; } /* (12 MELV) a dodge mid-blow: nothing lands, the attacker staggers */
   const k = m.ln ? m.ln[0] : m.st ? 2 : NETVS.push[m.k] || 4, d = m.d || [0, 0]; P.vel.x += d[0] * k; P.vel.z += d[1] * k; if (m.k !== 'bullet') { P.vel.y = Math.max(P.vel.y, m.ln ? m.ln[1] : m.st ? 2.5 : m.k === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
@@ -235,6 +235,7 @@ function netEvent2(P, m) {
   if (m.e === 'hit') { if (String(m.to) !== String(NET.myId)) { netBotHit(m); return; } netHurt(m); return; }
   if (m.e === 'ko') { { const V = NET.peers[String(m.id)]; if (V && V.model && V.model.visible) { V.dnT = performance.now(); netLater(() => { netBodyBurst(V.model, false); netDeathGun(V.w, V.model.position, null); }); } } /* (N) their gun drops as a pickup */ if (m.by != null && String(m.by) === String(NET.myId)) { NET.kills++; try { const V2 = NET.peers[String(m.id)]; kfKill(V2 && V2.name, String(m.id)); } catch (e) {} /* KILL CALLOUT (12b) */ sfxSet('clang', .8, .6, .7); haptic(40); hitKill(); /* the kill marker (12b) */ } if (NET.match && netIsHost()) netMatchKO(String(m.id), m.by != null ? String(m.by) : null); return; }
   if (m.e === 'mt') { if (String(m.id) === netHostId()) netMatchIn(m.ms); return; }
+  if (m.e === 'wu') { if (m.on) WARMUP.peers.set(String(m.id), performance.now()); else WARMUP.peers.delete(String(m.id)); return; } /* (1059) a phone warming up / done (10 WARMUP) */
   if (m.e === 'mode') { if (netIsHost() || String(m.id) === netHostId()) netMode(m.mo, false); return; }
   if (typeof netEvent3 === 'function') netEvent3(P, m); }
 function netStatus2() { if (NET.match) return netMatchStatus(); return ' · ' + (NET.vs ? 'VERSUS  KOs ' + NET.kills + ' : ' + NET.deaths + ' downs' : NET.coop ? 'CO-OP' + (NET.freeze ? '  WAITING FOR HOST...' : NET.mir.size ? '  ' + NET.mir.size + ' enemies mirrored' : '') : 'FREE'); }
@@ -466,6 +467,7 @@ function netMatchHost(now) { const D = NET.match; let M = NET.ms; if (!M || M.mo
   for (const id in M.P) if (!M.P[id].bot && !here.includes(id)) { delete M.P[id]; ch = 1; }
   for (const id in M.P) { const Q = NET.peers[id]; if (Q && Q.name && M.P[id].n !== Q.name) M.P[id].n = Q.name; }
   if (netMatchBots(M)) ch = 1;
+  { const hold = M.st === 'play' && WARMUP.on && NET.match.dur - M.left < 30 && wuNetBusy(); if (hold && NET.wuT) M.end += Date.now() - NET.wuT; NET.wuT = hold ? Date.now() : 0; } /* (1059) a match START waits (the clock holds) while a phone still warms up, WARMUP.netMax s at most */
   M.left = Math.max(0, Math.round((M.end - Date.now()) / 1000));
   if (M.st === 'play' && M.left <= 0) netMatchEnd(M);
   if (M.st === 'over' && Date.now() > M.next) { const old = M; NET.ms = M = netMatchNew(old.round + 1); for (const id in old.P) M.P[id] = { t: old.P[id].t, k: 0, d: 0, n: old.P[id].n, bot: old.P[id].bot }; ch = 1; }
@@ -621,7 +623,7 @@ function netBodyBurst(root, mine) { if (!root) return; root.updateMatrixWorld(tr
   flash.color.setHex(0xff7a9a); flash.position.copy(c); flash.intensity = 30; if (HDX.on) heroBoom(c, mine); /* (M) HERO DEATH EXPLOSION */
   const d = c.distanceTo(player.pos), v = clamp(1 - d / 40, 0, 1); if (v > 0) { shake = Math.max(shake, mine ? .45 : .3 * v); if ((mine || d < 14) && typeof KF !== 'undefined' && KF.stop > 0) HST.t = Math.max(HST.t, Math.min(NETKO.beat, KF.stop / 1000)); /* (E) the shatter's beat: only with KILL HITSTOP on, never longer than it */ sfxSet('slam', .6 * v + (mine ? .3 : 0), .75, .85); sfxSet('imp_metal', .45 * v, .8, .95); } }
 function netKoBurstMe() { if (!model) return; netBodyBurst(model, true); try { netDeathGun(weapon(), player.pos, player.vel); } catch (e) {} const L = NET.koHid = [], gear = netGearMeshes(model); model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.visible = false; L.push(o); } }); for (const o of gear) { o.visible = false; L.push(o); } } /* her guns hide with her (they burst above), mesh by mesh: the weapon code only toggles their groups */
-function netKoShow() { for (const o of NET.koHid || []) o.visible = true; NET.koHid = null; for (const o of NETDH.hid) o.visible = true; NETDH.hid.clear(); }
+function netKoShow() { for (const o of NET.koHid || []) o.visible = true; NET.koHid = null; for (const o of NETDH.hid) o.visible = true; NETDH.hid.clear(); for (const [o, v] of NETDH.li) o.intensity = v; NETDH.li.clear(); }
 // (N) DEATH LEFTOVERS (Colin, Dec 6, online: "my gun and headlamps went with my invisible body as it fell"). Her guns (launcher, pistols, long gun), the
 // HEADLAMPS (lenses, beams, the spot light), the blade, the back jetpack, the laser / beam and the cosmetic weapon live OUTSIDE her skinned body (GFROOT /
 // the scene), so hiding the body left them riding her invisible knockdown. Now, while she is burst (NET.koHid), EVERY frame just before the draw
@@ -637,7 +639,16 @@ function netDeathGear() { const L = [], body = model, br = body && body.parent;
   for (const o of [typeof pistolL !== 'undefined' && pistolL, typeof gunLight !== 'undefined' && gunLight, typeof backJet !== 'undefined' && backJet, typeof beam !== 'undefined' && beam,
     typeof laserCore !== 'undefined' && laserCore, typeof laserHalo !== 'undefined' && laserHalo, typeof laserDot !== 'undefined' && laserDot, typeof ACCS !== 'undefined' && ACCS.wpn]) if (o) L.push(o);
   return L; }
-function netDeathHold() { if (!NET.koHid) return; for (const o of netDeathGear()) if (o.visible) { o.visible = false; NETDH.hid.add(o); } }
+/* (1059, FIRST-CONTACT FREEZE) a LIGHT is never hidden: three counts only VISIBLE lights into every lit shader's program key, so hiding her head-lamp spot
+   (gunSpot, a GFROOT child) for the death hold / the respawn blink dropped numSpotLights 1 -> 0 and EVERY lit material on screen recompiled in one frame
+   (headless: 45 programs, a 13 s frame; his "it froze 5-7 s, went black, came back and I was exploded"). gearHide: a light goes to intensity 0 (put back
+   by gearShow / netKoShow); a group holding a light is not hidden itself, its children are, one by one. */
+function gearHide(o, out, li) { if (o.isLight) { if (o.intensity) { if (li) { if (!li.has(o)) li.set(o, o.intensity); } else out.push([o, o.intensity]); o.intensity = 0; } return; }
+  if (!o.visible) return; let lit = false; o.traverse(q => { if (q !== o && q.isLight) lit = true; });
+  if (!lit) { o.visible = false; out.push([o, null]); return; } for (const c of o.children) gearHide(c, out, li); }
+function gearShow(out) { for (const [o, v] of out) { if (v == null) o.visible = true; else o.intensity = v; } out.length = 0; }
+NETDH.li = new Map();
+function netDeathHold() { if (!NET.koHid) return; const out = []; for (const o of netDeathGear()) gearHide(o, out, NETDH.li); for (const [o] of out) NETDH.hid.add(o); }
 lookRender = (f => function (sc) { if (sc === scene && NET.koHid) { try { netDeathHold(); } catch (e) {} } return f.apply(this, arguments); })(lookRender);
 // the dead hero's gun: off on an arc (away from the blow, up), lands, a pickup for NETDH.life s
 function netDeathGun(g, at, dir) { if (!NETDH.drop || !g || !at || typeof worldGun !== 'function') return null; try { const D = worldGun(g, new THREE.Vector3(at.x, at.y + 1.1, at.z)); const l = dir ? Math.hypot(dir.x, dir.z) : 0, a = l > .01 ? Math.atan2(dir.x, dir.z) + rand(-.5, .5) : rand(0, 6.283);

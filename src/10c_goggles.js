@@ -134,8 +134,8 @@ const gogGlow = (() => { const N = GOG.max, P = new THREE.PlaneGeometry(1, 1), g
         float pulse = .75 + .25 * sin(uT * 3. + vC.w * 6.283);
         gl_FragColor = vec4(vC.rgb * 2.2 * pulse * vF * uK, 1.); }` }));
   m.frustumCulled = false; m.visible = false; m.renderOrder = 9995; m.userData.noLook = true; scene.add(m); return m; })();
-setTimeout(() => { try { for (const m of [gogTint, gogScan, gogGlow, gogWire]) { m.visible = true; renderer.compile(m, camera); m.visible = false; }
-  const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(bx, GOGE.mat, 1), pm = new THREE.Mesh(bx, GOGE.mat); W.add(im, pm); scene.add(W); renderer.compile(W, camera); scene.remove(W); }
+setTimeout(() => { try { for (const m of [gogTint, gogScan, gogGlow, gogWire]) { m.visible = true; renderer.compile(m, camera, scene); m.visible = false; }
+  const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(bx, GOGE.mat, 1), pm = new THREE.Mesh(bx, GOGE.mat); W.add(im, pm); scene.add(W); renderer.compile(W, camera, scene); scene.remove(W); }
   catch (e) { console.warn('goggles warm', e); } }, 0);   /* compiled at boot: the first tap never stalls */   /* compiled at boot: the first tap never stalls */
 const GOGC = { gen: [.25, 1.1, 1.3], beacon: [.3, 1.1, 1.3], pick: [.2, .9, 1.05], enemy: [1.1, .3, .2], hot: [1.6, 1.3, .5] };   /* (776) bracket colours */   /* (build 761) faint halos now: the X-RAY MODELS carry the read; (763) hot = an exposed nest heart */
 const gogHidden = o => !!(o && ((o.userData && o.userData.goggleHide) || o.goggleHide));   /* (build 761) a thing can shield itself from the goggles (unused yet: everything shows) */
@@ -206,7 +206,7 @@ function xrUpdate(dt, vis) { if (!vis) { if (XRC.on) { for (const r of XRC.roots
 setTimeout(() => { try { const W = new THREE.Group(), bx = new THREE.BoxGeometry(1, 1, 1), n = bx.attributes.position.count;   /* the x-ray variants, plain + skinned, compiled at boot */
     const sg = bx.clone(); sg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4)); sg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => i % 4 ? 0 : 1), 4));
     const bone = new THREE.Bone(); for (const m of Object.values(XRM)) { const sm = new THREE.SkinnedMesh(sg, m); sm.add(bone.clone()); sm.bind(new THREE.Skeleton([sm.children[0]])); W.add(new THREE.Mesh(bx, m), sm); }
-    scene.add(W); renderer.compile(W, camera); scene.remove(W); } catch (e) { console.warn('xray warm', e); } }, 0);
+    scene.add(W); renderer.compile(W, camera, scene); scene.remove(W); } catch (e) { console.warn('xray warm', e); } }, 0);
 function gogSet(on) { if (on === GOG.on || selecting) return; GOG.on = on; GOG.t = 0; if (on) { GOGU.uScan.value = 1.05; GOGE.last = -99; GOGE.sweepT = 0; } gogBtn.classList.toggle('on', on); try { sfxSet('ui', .55, on ? .7 : .55, on ? .8 : .65); } catch (e) {} }
 function gogTick(dt) { GOGU.uT.value += dt; const want = GOG.on && !selecting ? 1 : 0;
   GOG.k += (want - GOG.k) * Math.min(1, dt / GOG.ease * 2.2); if (Math.abs(want - GOG.k) < .004) GOG.k = want;
