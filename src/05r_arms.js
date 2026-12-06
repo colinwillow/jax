@@ -315,7 +315,7 @@ RARM.reachNow = function (A, p, app = null) { armLocal(A, p, A.tgt); A.app = app
 RARM.ik = armIK; RARM.fk = armFK; RARM.D = ARMD; RARM.CAB = ACAB; RARM.SPK = ASPK;
 // ---- THE BENCH (?sb=armlab): a dark stage, a stub ceiling ring, the arm(s), a rack with an ARMOUR PIECE: reach -> grab -> carry -> place on the
 // mannequin's shoulder -> weld (sparks) -> retract, on a loop. The chamber (docs/ASSEMBLY_CHAMBER.md) mounts arms on its own ring with RARM.make.
-const ALAB = { built: false, at: new THREE.Vector3(0, 3, -14), irisAt: new THREE.Vector3(-1.9, 0, 1.6), dropT: 3, drops: 0, live: [], loop: 0, arms: [], piece: null };
+const ALAB = { built: false, at: new THREE.Vector3(0, 60, -14), /* up in the open sky: nothing of the city inside it */ irisAt: new THREE.Vector3(-1.9, 0, 1.6), dropT: 3, drops: 0, live: [], loop: 0, arms: [], piece: null };
 function armLabBuild() { if (ALAB.built) return; ALAB.built = true; const c = ALAB.at, g = new THREE.Group(); g.position.copy(c); scene.add(g); ALAB.g = g;
   const dark = new THREE.MeshStandardMaterial({ color: 0x24252c, roughness: .6, metalness: .4 }), pinkL = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2bd6).multiplyScalar(2), toneMapped: false });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, .28, 8, 32), dark); ring.rotation.x = Math.PI / 2; ring.position.y = 5; g.add(ring);
@@ -334,6 +334,9 @@ function armLabBuild() { if (ALAB.built) return; ALAB.built = true; const c = AL
   const fl = new THREE.Mesh(new THREE.ShapeGeometry(fsh, 24), new THREE.MeshStandardMaterial({ color: 0x1b1b22, roughness: .55, metalness: .5 })); fl.rotation.x = -Math.PI / 2; fl.position.y = .02; g.add(fl);
   const cyL = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x19f2ff).multiplyScalar(1.6), toneMapped: false });
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = new THREE.Mesh(new THREE.BoxGeometry(.12, 2.4, .12), i % 3 ? pinkL : cyL); b.position.set(Math.sin(a) * 8.8, 3, Math.cos(a) * 8.8); g.add(b); }
+  // her floor: a solid slab (STATIC) under the room, and she starts on it (the bench is a place to walk round, not only a camera)
+  if (typeof STATIC !== 'undefined') STATIC.push({ min: new THREE.Vector3(c.x - 8, c.y - 1, c.z - 8), max: new THREE.Vector3(c.x + 8, c.y + .02, c.z + 8), m: null, surf: 'metal' });
+  if (typeof player !== 'undefined' && player.pos) { player.pos.set(c.x - .5, c.y + .1, c.z + 4.5); if (player.vel) player.vel.set(0, 0, 0); }
   if (RARM.row) { ALAB.row = true; man.visible = rack.visible = piece.visible = plat.visible = pl.visible = ring.visible = rl.visible = false;
     const beam = new THREE.Mesh(new THREE.BoxGeometry(7.4, .3, .5), dark); beam.position.set(0, 5.1, 0); g.add(beam);
     RARM.KINDS.forEach((k, i) => { const x = (i - 2.5) * 1.3, A = RARM.make(k, { at: new THREE.Vector3(c.x + x, c.y + 4.95, c.z), yaw: Math.PI / 2 + .25, home: new THREE.Vector3(-.15, -2.2, -1.25) }); ALAB.arms.push(A); A.gripT = .3; });
@@ -399,7 +402,7 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
   // BELOW: the shaft walls (inside faces), the ribs, the lift (plate + piston), the light spill
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, depth, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x1a1a22, roughness: .7, metalness: .4, side: THREE.BackSide })); shaft.position.y = -depth / 2 - .1; root.add(shaft);
   const ribs = []; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; ribs.push(armTag(armXf(new THREE.BoxGeometry(.04, depth * .8, .04), Math.cos(a) * (r - .03), -depth / 2 - .1, Math.sin(a) * (r - .03)), i % 2 ? RAC.gCyan : RAC.gPink)); }
-  ribs.push(armTag(armXf(new THREE.CircleGeometry(r * .98, 18), 0, -depth - .05, 0, -Math.PI / 2), new THREE.Color(.5, .9, 1))); for (const g of ribs) g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(.5), 1));
+  ribs.push(armTag(armXf(new THREE.CircleGeometry(r * .98, 18), 0, -depth - .05, 0, -Math.PI / 2), new THREE.Color(.16, .5, .62))); for (const g of ribs) g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(.5), 1));
   const ribM = new THREE.Mesh(mergeGeometries(ribs), rimGm); ribM.name = 'irisShaftLight'; root.add(ribM);
   const lift = new THREE.Group(); lift.name = 'irisLift'; root.add(lift);
   const lg2 = [armTag(armXf(new THREE.CylinderGeometry(r * .78, r * .82, .1, 18), 0, -.05, 0), RAC.gun), armTag(armXf(new THREE.CylinderGeometry(r * .8, r * .8, .02, 18), 0, -.005, 0), RAC.shell2), armTag(armXf(new THREE.TorusGeometry(r * .62, .02, 4, 24), 0, .005, 0, Math.PI / 2), RAC.orange),
