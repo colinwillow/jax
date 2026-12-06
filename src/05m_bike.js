@@ -6,7 +6,7 @@
 // (her pose on the bike, the chase cam). Debug: JAX.bike.
 //   CONTROLS: walk up to it, the cyan ring shows -> HOLD (the right thumb still, G, or pad X) = get on; the same hold = get off.
 //   Riding: left stick = throttle + steer, relative to the camera like her run (pull back = brake, then reverse); jump (tap / Space / A) = BOOST.
-const BIKE = { on: /[?&]sb=bike\b/.test(location.search), built: false, ride: false, err: 0, root: null, C: [-215, 0],   /* (track pass) out past the hub's authored cross: the oval needs ~200 x 100 m */
+const BIKE = { on: /[?&]sb=bike\b/.test(location.search), city: !/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.citybike') !== '0'; } catch (e) { return true; } })(), decoys: [], built: false, ride: false, err: 0, root: null, C: [-215, 0],   /* (track pass) out past the hub's authored cross: the oval needs ~200 x 100 m */
   pos: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, speed: 0, yawRate: 0, bank: 0, pitch: 0, wheelie: 0, wheelieKick: 0, sq: 0, vy: 0, gvy: 0, air: false, airT: 0,
   gF: 0, gR: 0, drift: false, slip: 0, boostT: 0, boostCd: 0, steerVis: 0, spin: 0, thr: 0, camYaw: 0, cp: new THREE.Vector3(), camSnap: true,
   hold: 0, armT: 0, keyLock: false, near: false, hol0: false, dbgMove: null, dot: 0, hits: 0, rams: 0, crates: 0, ramCd: new Map(),
@@ -87,7 +87,7 @@ function bkWheel(ringHex) { const g = new THREE.Group(), R = BKG.R;
   g.add(bkMesh([tire, rim, ...spokes], BKM.body, true));
   const rings = [-.11, .11].map(x => { const t = new THREE.TorusGeometry(.27, .016, 4, 10); t.rotateY(Math.PI / 2); t.translate(x, 0, 0); return bkCol(t, ringHex, 1.7); });
   g.add(bkMesh(rings, BKM.glow)); return g; }
-function bikeModel() { const C = BKC, B = BIKE, W = BKG.WB;
+function bikeModel(tgt) { const C = BKC, B = tgt || BIKE, W = BKG.WB; /* (city bikes) tgt: a holder for a parked twin / an online puppet's bike */
   const root = new THREE.Group(), pivot = new THREE.Group(), body = new THREE.Group(); root.userData.bk = 1; root.rotation.order = 'YXZ';
   pivot.position.set(0, 0, -W); root.add(pivot); body.position.set(0, 0, W); pivot.add(body);   // the WHEELIE pivots on the rear axle's contact
   body.add(bkMesh([
@@ -439,11 +439,11 @@ const bkP = document.createElement('div'); bkP.id = 'bikeprompt';
 bkP.style.cssText = 'position:fixed;left:0;top:0;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:42px;display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;z-index:25;border:3px solid #22f0ff;background:rgba(4,18,30,.35);font:700 12px/1.1 system-ui,sans-serif;color:#bff;letter-spacing:.08em';
 bkP.innerHTML = '<svg width="150" height="150" viewBox="0 0 150 150" style="position:absolute;left:-36px;top:-36px;overflow:visible"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(34,240,255,.25)" stroke-width="7"/><circle class="hf" cx="75" cy="75" r="64" fill="none" stroke="#ff2fb0" stroke-width="9" stroke-linecap="round" transform="rotate(-90 75 75)" stroke-dasharray="402.1" stroke-dashoffset="402.1"/></svg><span class="t">RIDE</span><span class="h" style="font-size:9px;opacity:.7">HOLD</span>';
 document.body.appendChild(bkP); const bkPf = bkP.querySelector('.hf'), bkPt = bkP.querySelector('.t');
-function bkPrompt() { bkDbBtn(); const B = BIKE, show = BIKE.on && !selecting && (B.near || (B.ride && B.hold > .03)); if (bkP.style.display !== (show ? 'flex' : 'none')) bkP.style.display = show ? 'flex' : 'none'; if (!show) return;
+function bkPrompt() { bkDbBtn(); const B = BIKE, show = (BIKE.on || BIKE.city) && !selecting && (B.near || (B.ride && B.hold > .03)); if (bkP.style.display !== (show ? 'flex' : 'none')) bkP.style.display = show ? 'flex' : 'none'; if (!show) return;
   const R = pads.R; bkP.style.left = (R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; bkP.style.top = (R.oy > 0 ? R.oy : innerHeight * .72) + 'px';
   const u = clamp(B.hold / BK.holdT, 0, 1); if (bkP._u !== u) { bkP._u = u; bkPf.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); }
   const t = B.ride ? 'GET OFF' : 'RIDE'; if (bkPt.textContent !== t) bkPt.textContent = t; }
-function bikeHold(P, dt) { const B = BIKE, R = pads.R, keyH = !!(keys.KeyG || LOAD.padHold); if (B.keyLock && !keyH) B.keyLock = false;
+function bikeHold(P, dt) { const B = BIKE, R = pads.R, keyH = !!(keys.KeyG || LOAD.padHold); if (B.keyLock && !keyH) B.keyLock = false; if (B.city) bkTwinSwap(P);
   const thumb = R.id !== null && !R.pend && R.trav < .35 && R.t0 > B.armT, held = thumb || (keyH && !B.keyLock);
   B.near = !B.ride && !B.crash && !P.kd && !GF.local && !LOAD.near && P.grounded && Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 2.4 && Math.abs(B.pos.y - P.pos.y) < 1.2 && Math.abs(B.speed) < 4;
   if ((B.near || B.ride) && held) { B.hold += dt; if (B.hold >= BK.holdT) { B.hold = 0; B.armT = R.id !== null ? R.t0 : performance.now(); B.keyLock = keyH; if (B.ride) bikeOff(true); else bikeOnRide(P); } }
@@ -622,15 +622,52 @@ document.body.appendChild(bkDB);
 bkDB.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bkDriveSet(!BIKE.db); });
 for (const ev of ['touchstart', 'touchmove', 'touchend']) bkDB.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => { if (e.code === 'KeyB' && !e.repeat && BIKE.ride) bkDriveSet(!BIKE.db); });
-function bkDbBtn() { const B = BIKE, show = B.on && B.ride && !!BK.dbOn && !selecting, d = show ? 'flex' : 'none'; if (bkDB.style.display !== d) bkDB.style.display = d; if (bkDB._on !== B.db) { bkDB._on = B.db; bkDB.classList.toggle('on', B.db); } }
+function bkDbBtn() { const B = BIKE, show = (B.on || B.city) && B.ride && !!BK.dbOn && !selecting, d = show ? 'flex' : 'none'; if (bkDB.style.display !== d) bkDB.style.display = d; if (bkDB._on !== B.db) { bkDB._on = B.db; bkDB.classList.toggle('on', B.db); } }
 
 function bkTrackReset() { const B = BIKE; if (!B.root) return; if (B.ride) bikeOff(false); bkStart(true);
   for (const Cr of B.crateList) if (!Cr.cells.some(([i, j, k]) => cells.has(key(i, j, k)))) bkCrateAdd(Cr); cellsDirty(); bkGolems(); }
 
+// ---- CITY BIKES (Colin, Dec 6: "we should put the motorcycle in the city too"). In the main game (no ?sb=) the same bike -- mount / ride / boost / drift /
+// wheelies / flips / drive-by / dismount, the city's cells + static boxes + streets as its world (no arena, no track) -- with a few PARKED TWINS round the
+// spawn: plain copies of the model on a kickstand lean, placed on the first clear, flat ground found in rings round the spawn (bkCitySpots: no block / box
+// in the bike's footprint at three heights, on the ground, >= BKCITY.gap m apart). ONE physics bike: walking up to a twin swaps the two (the live bike
+// takes the twin's spot, the twin takes where the live one was parked), so every parked bike rides the same. Built once play has begun (after the play
+// loader), its programs compiled then (pickWarm). ONLINE: while riding, her state carries the bike's pose relative to her (bkNetOut, 11 'bk'); every other
+// phone draws a bike under her puppet (bkPuppets). Perf BIKE: CITY BIKES ON / OFF (jax.citybike) + BIKE: BRING IT TO ME. JAX.bike.city().
+const BKCITY = { n: 3, gap: 9, rings: [7, 10, 13, 16, 20, 25, 31, 38], lean: .14 };
+function bkCityReady() { return !selecting && typeof PLOAD !== 'undefined' && PLOAD.ms > 0 && !PLOAD.on && !(typeof WARMUP !== 'undefined' && WARMUP.hold); }
+function bkRoom(x, z, yaw) { const y = floorBelow(x, z, 3); if (y > .35 || y < -.5) return null; const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+  for (const [a, r] of [[0, 0], [1.15, 0], [-1.15, 0], [0, .5], [0, -.5], [.7, .45], [-.7, -.45]]) for (const h of [.35, .9, 1.45]) if (solidAt(_bkA.set(x + fx * a + rx * r, y + h, z + fz * a + rz * r))) return null;
+  return y; }
+function bkCitySpots() { const S = SLICE.spawn, out = [];
+  for (const r of BKCITY.rings) { for (let i = 0; i < 18 && out.length < BKCITY.n; i++) { const a = i / 18 * 6.283 + r * .37, x = S[0] + Math.sin(a) * r, z = S[2] + Math.cos(a) * r, yaw = a + Math.PI / 2;
+      if (out.some(o => Math.hypot(o.x - x, o.z - z) < BKCITY.gap)) continue; const y = bkRoom(x, z, yaw); if (y === null) continue; out.push({ x, y, z, yaw }); }
+    if (out.length >= BKCITY.n) break; }
+  return out; }
+function bkTwinPose(d) { d.root.position.set(d.x, d.y, d.z); d.root.rotation.set(0, d.yaw, BKCITY.lean); }
+function bkCityBuild() { const B = BIKE; B.built = true; B.builtAt = performance.now();
+  let spots = bkCitySpots(); const P = player; if (!spots.length) spots = [{ x: P.pos.x + Math.sin(P.yaw) * 3, y: P.pos.y, z: P.pos.z + Math.cos(P.yaw) * 3, yaw: P.yaw + Math.PI / 2 }];
+  B.root = bikeModel(); scene.add(B.root); scene.add(BKT.mesh); const s0 = spots[0]; B.pos.set(s0.x, s0.y, s0.z); B.yaw = B.camYaw = s0.yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true;
+  B.decoys = spots.slice(1).map(sp => { const H = {}, root = bikeModel(H); H.beam.visible = H.pool.visible = false; root.userData.twin = 1; scene.add(root); const d = { root, H, ...sp }; bkTwinPose(d); return d; });
+  bkVisual(B, { thr: 0, steer: 0, brake: 1, mag: 0 }, 1 / 30); try { if (typeof pickWarm === 'function') { pickWarm(B.root); pickWarm(BKT.mesh); } } catch (e) {}
+  B.citySpots = spots.map(s => [+s.x.toFixed(1), +s.z.toFixed(1)]); console.log('[bike] city bikes at', JSON.stringify(B.citySpots)); }
+function bkTwinSwap(P) { const B = BIKE; if (B.ride || B.crash || Math.abs(B.speed) > 1 || !B.decoys.length) return; const dB = Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z);
+  let best = null, bd = 2.4; for (const d of B.decoys) { const dd = Math.hypot(d.x - P.pos.x, d.z - P.pos.z); if (dd < bd && dd < dB) { bd = dd; best = d; } } if (!best) return;
+  const ox = B.pos.x, oy = B.pos.y, oz = B.pos.z, oyaw = B.yaw; B.pos.set(best.x, best.y, best.z); B.yaw = best.yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.vy = 0;
+  best.x = ox; best.y = floorBelow(ox, oz, oy + .5); best.z = oz; best.yaw = oyaw; bkTwinPose(best); bkVisual(B, { thr: 0, steer: 0, brake: 1, mag: 0 }, 1 / 30); }
+// ONLINE: her bike, relative to her (so it rides her interpolated puppet exactly), its turn (the root's quaternion) and the bars
+function bkNetOut() { const B = BIKE, P = player, r = B.root, q = r.quaternion, f = v => Math.round(v * 1000) / 1000; return [f(r.position.x - P.pos.x), f(r.position.y - P.pos.y), f(r.position.z - P.pos.z), f(q.x), f(q.y), f(q.z), f(q.w), f(B.steerVis || 0)]; }
+const BKPUP = new Map();
+function bkPuppets() { if (typeof NET === 'undefined') return; const seen = new Set();
+  if (NET.on) for (const id in NET.peers) { const P = NET.peers[id], k = P.bk; if (!k || !P.model || !P.model.visible) continue; seen.add(id);
+    let E = BKPUP.get(id); if (!E) { const H = {}, root = bikeModel(H); H.pool.visible = false; scene.add(root); E = { root, H }; BKPUP.set(id, E); }
+    E.root.visible = true; E.root.position.set(P.model.position.x + k[0], P.model.position.y + k[1], P.model.position.z + k[2]); E.root.quaternion.set(k[3], k[4], k[5], k[6]); E.H.steer.rotation.y = k[7]; E.H.beam.visible = !!BK.beam; }
+  for (const [id, E] of BKPUP) if (!seen.has(id)) { if (!NET.peers[id]) { scene.remove(E.root); BKPUP.delete(id); } else E.root.visible = false; } }
+
 // ---- the HOOKS (10_update): bikePre at the top of update(), bikePost in the frame loop right after it
-function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) bikeBuild(); if (!B.root) return;
+function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) { if (B.on) bikeBuild(); else if (bkCityReady()) bkCityBuild(); } if (!B.root) return;
   if (B.ride && (P.kd || GF.local || (P.hp ?? 1) <= 0 || P.readyT > 0)) bikeOff(false);   // knocked off (a shove / a blast): she flies, the bike rolls on; dead / respawning: off
-  bikeArena(dt);
+  if (B.on) bikeArena(dt);
   let mx = 0, my = 0, boost = false, T;
   let fire = false, push = null;
   if (B.ride) { T = bkTrickIn(B); if (B.db) { T = { fl: null, hx: 0, hy: 0 };   /* drive-by: the right stick is the GUN (no wheelie / air tricks) */
@@ -656,7 +693,8 @@ function bkNum(label, k, lo, hi, step, unit = '') { const row = document.createE
   const val = row.querySelector('b'), dp = step < .1 ? 2 : step < 1 ? 1 : 0, draw = () => { val.textContent = (+BK[k]).toFixed(dp) + unit; }; draw();
   row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
     BK[k] = +clamp(Math.round((BK[k] + +b.dataset.d * step) / step) * step, lo, hi).toFixed(4); bkSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); perfRow('BIKE', row); return draw; }
-if (BIKE.on) setTimeout(() => { const draws = [];
+if (BIKE.on || BIKE.city) setTimeout(() => { const draws = [];
+  { const b = document.createElement('button'), l = () => b.textContent = 'CITY BIKES: ' + (BIKE.city ? 'ON (parked round the spawn; reload)' : 'OFF (reload)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BIKE.city = !BIKE.city; try { localStorage.setItem('jax.citybike', BIKE.city ? '1' : '0'); } catch (er) {} l(); }); perfRow('BIKE', b); }
   { const b = document.createElement('button'); b.textContent = 'BIKE: BRING IT TO ME'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const B = BIKE, P = player; if (!B.root || B.ride) return;
       B.pos.set(P.pos.x + Math.sin(P.yaw) * 2.2, P.pos.y, P.pos.z + Math.cos(P.yaw) * 2.2); B.yaw = P.yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; sfxSet('ui', .4, 1.1, 1.2); }); perfRow('BIKE', b); }
   bkTog('HEADLIGHT BEAM', 'beam'); bkTog('TAIL STREAKS', 'streaks'); bkTog('DRIFT', 'driftOn'); bkTog('ENGINE SOUND', 'eng'); bkTog('WHEELIE', 'whOn'); bkTog('CRASHES', 'crashOn'); bkTog('DRIVE-BY BUTTON', 'dbOn');
@@ -674,4 +712,5 @@ if (BIKE.on) setTimeout(() => { const draws = [];
   setInterval(() => { const B = BIKE; if (!B.root) return; st.textContent = `speed ${B.speed.toFixed(1)} m/s ${B.air ? 'AIR' : 'ground'}${B.drift ? ' DRIFT' : ''} | bank ${(B.bank * 57.3).toFixed(0)} deg, up.left ${B.dot.toFixed(2)} | rams ${B.rams} crates ${B.crates} walls ${B.hits} | tricks ${B.tricks} wipeouts ${B.wipes} | drive-by ${B.db ? 'ON' : 'off'} shots ${B.shots} | cleared ${B.cleared || 0}`; }, 500); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: () => bikeOnRide(player), off: () => bikeOff(true), drive: (x, y) => { BIKE.dbgMove = x === undefined ? null : [x, y]; },
   boost: () => { BIKE.boostCd = 0; bikePhys(0, 0, 0, true); }, tp: (lx, lz, yaw = -Math.PI / 2) => { const B = BIKE; B.pos.set(B.C[0] + lx, 0, B.C[1] + lz); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true; },
+  city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);

@@ -13,7 +13,7 @@ const SCOPE = { trig: 'CENTRE', cr: .22, prog: 0, rStep: 0, armed: false, lockT:
   k: 0, want: false, src: null, step: 1, yaw: 0, pitch: 0, fire: false, up: .28, down: .2, hid: false, px: null, py: null, sw: 0, n: 0, last: null };
 try { const s = JSON.parse(localStorage.getItem('jax.scope') || '{}'); for (const k of ['trig', 'hold', 'z1', 'z2', 'tube', 'sway']) if (s[k] !== undefined) SCOPE[k] = s[k]; } catch (e) {}
 function scopeSave() { try { localStorage.setItem('jax.scope', JSON.stringify({ trig: SCOPE.trig, hold: SCOPE.hold, z1: SCOPE.z1, z2: SCOPE.z2, tube: SCOPE.tube, sway: SCOPE.sway })); } catch (e) {} }
-function scopeGun() { return typeof weapon === 'function' && weapon() === 'rifle' && !selecting && !(typeof BIKE !== 'undefined' && BIKE.on) && !player.kd && !player.down; }
+function scopeGun() { return typeof weapon === 'function' && weapon() === 'rifle' && !selecting && !(typeof BIKE !== 'undefined' && (BIKE.on || BIKE.ride)) && !player.kd && !player.down; }
 const scopeZoom = () => SCOPE.step === 2 ? SCOPE.z2 : SCOPE.z1;
 function scopeE() { const k = SCOPE.k; return k * k * (3 - 2 * k); }
 // the aim's own slow-down for the stick / mouse (06): 1 off the scope, 1 / zoom fully in
