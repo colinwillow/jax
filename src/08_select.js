@@ -446,10 +446,10 @@ const MMS = {
   /* (CO-OP build step 1, docs/COOP.md: his "do we have a co-op mode online?") the host-run co-op (11_net STAGE 3: the host runs the enemies, hives and crates) from the
      menu: HOST = a co-op room (its code + the invite link `?match=CODE&mode=coop`), JOIN = the same code screen as a private match (the joiner takes the host's mode). */
   coop: { t: 'CO-OP', sub: 'the open city with friends -- the host runs the enemies', tiles: [{ l: 'HOST CO-OP', s: 'free roam · share the invite', ic: 'plus', wide: 1, hot: 1, f: () => mmHost('coop') },
-    { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }, { l: 'QUICK CO-OP', s: 'an open co-op room, or a new one', ic: 'globe', f: () => mmQuick('coop') }, { l: 'ROBUGS', s: 'hold the beacon together', ic: 'skull', soon: 1 }] },
+    { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }, { l: 'QUICK CO-OP', s: 'an open co-op room, or a new one', ic: 'globe', f: () => mmQuick('coop') }, { l: 'ROBUGS', s: 'hold the beacon together', f: () => mmHostRb(), ic: 'skull', soon: 1 }] },
   private: { t: 'PRIVATE MATCH', tiles: [{ l: 'HOST', s: 'pick a mode, share the invite', ic: 'plus', go: 'host' }, { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }] },
   host: { t: 'HOST A MATCH', sub: 'pick the mode', tiles: MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmHost(mo) })) },
-  robugs: { t: 'ROBUGS', sub: 'the robugs pour out of the hive: hold the beacon', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', wide: 1, hot: 1, f: () => mmRobugs() }, { l: 'ONLINE', s: '2 - 4 players', ic: 'team', soon: 1 }] },
+  robugs: { t: 'ROBUGS', sub: 'the robugs pour out of the hive: hold the beacon', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', wide: 1, hot: 1, f: () => mmRobugs() }, { l: 'ONLINE', s: '2 - 4 players · share the invite', ic: 'team', f: () => mmHostRb() }] },
   char: { t: 'CHARACTER' }, room: { t: 'YOUR ROOM' }, join: { t: 'JOIN A FRIEND' }, finding: { t: 'ONLINE' } };
 function mmToast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(MM.toastT); MM.toastT = setTimeout(() => el.classList.remove('on'), 1500); }
 function mmSvg(k) { return k ? '<svg viewBox="0 0 24 24"><path d="' + MMIC[k] + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''; }
@@ -468,9 +468,9 @@ function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.class
     B.appendChild(mmBtn('tile soon wide', mmSvg('gear') + '<b>HERO HUE</b><i>your colours</i><em>SOON</em>', () => mmToast('HERO HUE: SOON')));
     B.appendChild(mmBtn('tile hot wide', '<b>DONE</b>', () => mmBack())); }
   if (MM.at === 'room') { const c = MM.code, link = mmLink(c, MM.mo);
-    B.innerHTML = '<div class="mmcode"><i>ROOM CODE</i><b>' + c + '</b><i>' + (MM.mo === 'coop' ? ['', 'CO-OP · FREE ROAM'] : MMODES.find(m => m[0] === MM.mo) || [, MM.mo])[1] + ' · <span id="mmwho">just you so far</span></i></div>';
+    B.innerHTML = '<div class="mmcode"><i>ROOM CODE</i><b>' + c + '</b><i>' + (MM.mo === 'coop' ? ['', 'CO-OP · FREE ROAM'] : MM.mo === 'robugs' ? ['', 'ROBUGS · CO-OP'] : MMODES.find(m => m[0] === MM.mo) || [, MM.mo])[1] + ' · <span id="mmwho">just you so far</span></i></div>';
     B.appendChild(mmBtn('tile wide', mmSvg('link') + '<b>SHARE INVITE LINK</b><i>' + link.replace(/^https?:\/\//, '') + '</i>', () => mmShare(c, link)));
-    B.appendChild(mmBtn('tile hot wide', mmSvg('play') + (MM.mo === 'coop' ? '<b>START</b><i>friends can join any time</i>' : '<b>START MATCH</b><i>friends can still join</i>'), () => selGo())); }
+    B.appendChild(mmBtn('tile hot wide', mmSvg('play') + (MM.mo === 'coop' || MM.mo === 'robugs' ? '<b>START</b><i>friends can join any time</i>' : '<b>START MATCH</b><i>friends can still join</i>'), () => MM.mo === 'robugs' ? mmRobugs() : selGo())); }
   if (MM.at === 'join') { MM.ci = Math.min(MM.ci, 3);
     const w = document.createElement('div'); w.className = 'mmslots tile wide'; w.innerHTML = '<div class="slots">' + [0, 1, 2, 3].map(i => '<span data-i="' + i + '"></span>').join('') + '</div>'
       + '<input id="mmcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"><i>type the 4 letters your friend shares</i>';
@@ -483,7 +483,7 @@ function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.class
     B.appendChild(mmBtn('tile wide', '<b>CANCEL</b>', () => mmBack())); }
   if (document.body.classList.contains('gpnav') || MNAV.focus) { const f = MM.el.querySelector('.tile.hot:not(.soon)') || MM.el.querySelector('.tile:not(.soon)') || MM.el.querySelector('.mmback'); mnavSet(f); } }
 function mmSlots() { const sp = MM.el.querySelectorAll('.mmslots span'); sp.forEach((el, i) => { el.textContent = MM.code[i] || ''; el.classList.toggle('cur', i === MM.ci && MNAV.focus && MNAV.focus.classList.contains('mmslots')); }); }
-function mmLink(c, mo) { return location.origin + location.pathname + '?match=' + c + '&mode=' + mo; }
+function mmLink(c, mo) { return location.origin + location.pathname + '?match=' + c + '&mode=' + (mo === 'robugs' ? 'coop' : mo); }
 function mmShare(c, link) { const t = 'Play CYANIDE with me -- room ' + c; if (navigator.share) navigator.share({ title: 'CYANIDE', text: t, url: link }).catch(() => {});
   else if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => mmToast('INVITE LINK COPIED'), () => mmToast('ROOM ' + c)); else mmToast('ROOM ' + c); }
 function mmOptions() { const b = document.querySelector('#selmenu [data-m=settings]'); if (b) mnavPress(b); if (menuOpen()) mnavCardOpen(); }
@@ -491,6 +491,7 @@ function mmOptions() { const b = document.querySelector('#selmenu [data-m=settin
 // After a few seconds a PLAY NOW appears: in, and the search carries on in the game (its status chip).
 function mmQuick(mo) { if (typeof netQuick !== 'function') { mmToast('ONLINE IS NOT READY'); return; } MM.mo = mo; MM.t0 = performance.now(); netQuick(mo); mmOpen('finding'); }
 function mmRobugs() { if (typeof rbgStart !== 'function') { mmToast('ROBUGS IS NOT READY'); return; } selGo(); setTimeout(() => { try { rbgStart(); } catch (e) {} }, 0); } // (05p) PLAY > ROBUGS > SOLO
+function mmHostRb() { netMode('coop', false); const c = netCode(); netJoin(c, 1); MM.code = (NET.room || c).replace(/^CY-/, ''); MM.mo = 'robugs'; mmOpen('room'); } // (05p) ROBUGS online: a co-op room whose host starts the run on START
 function mmHost(mo) { netMode(mo, false); const c = netCode(); netJoin(c, 1); MM.code = (NET.room || c).replace(/^CY-/, ''); MM.mo = mo; mmOpen('room'); }
 function mmJoin() { if (MM.code.length < 4) { mmToast('THE CODE IS 4 LETTERS'); return; } const i = document.getElementById('mmcode'); if (i) i.blur();
   netJoin(MM.code, 0); MM.mo = 'join'; MM.t0 = performance.now(); mmOpen('finding'); }

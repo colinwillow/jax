@@ -19,14 +19,15 @@ function rbgScore(id, o = {}) { try { window.dispatchEvent(new CustomEvent('cy:s
 function rbgQuiet(S) { return RBG.on && RBG.S === S; }
 // ---- START: find the sector, put her there, arm its beacon quietly
 function rbgStart() { rbgClear(); RBG.on = true; RBG.st = 'find'; RBG.wave = 0; RBG.kills = 0; RBG.charge = RBG.max; RBG.S = RBG.B = null; RBG.t0 = performance.now(); rbgCard(false);
-  let c = null; try { c = JSON.parse(localStorage.getItem('jax.rb.sec') || 'null'); } catch (e) {}
-  const L = []; if (c) L.push(c); const cs = CH.size; for (let r = 1; r <= 16; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-    if (rng(dx, dz, 553)() > HIVE.chunkP || (typeof quietAt === 'function' && quietAt(dx * cs, dz * cs))) continue; L.push([dx, dz]); }
+  let c = null; try { c = JSON.parse(localStorage.getItem('jax.rb.sec2') || 'null'); } catch (e) {}
+  const strip = (x, z) => typeof hubStrip === 'function' && hubStrip(x, z); /* the hand-built hub's cross: never generated (01 updateChunks skips it) */
+  if (c && strip(c[0], c[1])) c = null; const L = []; if (c) L.push(c); const cs = CH.size; for (let r = 1; r <= 16; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    if (strip(dx, dz) || rng(dx, dz, 553)() > HIVE.chunkP || (typeof quietAt === 'function' && quietAt(dx * cs, dz * cs))) continue; L.push([dx, dz]); }
   L.sort((a, b) => (a === c ? -1 : b === c ? 1 : Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))); RBG.find = { L, i: 0 }; rbgPill(); }
 function rbgSecOf(cx, cz) { const ch = chunks.get(cx + ',' + cz), S = ch && ch.hive; return S && S.hubs && S.hubs.length && !S.D.style ? S : null; }
 function rbgFindStep() { const F = RBG.find; if (!F) return; for (let k = 0; k < 2 && F.i < F.L.length; k++) { const [cx, cz] = F.L[F.i++]; let S = rbgSecOf(cx, cz);
     if (!S && !chunks.has(cx + ',' + cz)) { try { genChunk(cx, cz); } catch (e) {} S = rbgSecOf(cx, cz); }
-    if (S) { try { localStorage.setItem('jax.rb.sec', JSON.stringify([cx, cz])); } catch (e) {} RBG.find = null; RBG.cx = cx; RBG.cz = cz; rbgGo(S); return; } }
+    if (S) { try { localStorage.setItem('jax.rb.sec2', JSON.stringify([cx, cz])); } catch (e) {} RBG.find = null; RBG.cx = cx; RBG.cz = cz; rbgGo(S); return; } }
   if (F.i >= F.L.length) { RBG.find = null; hiveToast('NO HIVE FOUND', ''); rbgStop(); } }
 function rbgGo(S) { const P = player; RBG.S = S; const c = S.c; P.pos.set(c.x + 7, hiveTop(c.x + 7, c.z + 7) + .2, c.z + 7); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); P.hp = HP.max; try { hpDraw(); } catch (e) {} RBG.st = 'arm'; }
 function rbgArm() { const S = RBG.S && HIVE.live.includes(RBG.S) ? RBG.S : rbgSecOf(RBG.cx, RBG.cz); if (!S) return; RBG.S = S; const B = S.secB; if (!B) return;
@@ -46,6 +47,8 @@ function rbgSpawnOne(kind, src) { const S = RBG.S, home = Object.assign([S.c.x, 
     else if (kind === 'robot') { const R = spawnRobot(p.x + rand(-3, 3), p.z + rand(-3, 3)); G = R && R.G; } } catch (e) { NET.err = 'rb ' + e.message; }
   if (!G) return false; G.rbKind = kind; RBG.live.push(G); for (let q = 0; q < 10; q++) spark(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(2, 6), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .45), 8 + (q % 4), [2.6, .7, 1.8], { drag: 2.5 }); sfxSet('pop', .3, 1, 1.2); return true; }
 function rbgTick(dt) { if (!RBG.on || selecting) return; const P = player;
+  if (RBG.guest && typeof netIsHost === 'function' && netIsHost()) { RBG.guest = false; RBG.S = rbgSecOf(RBG.cx, RBG.cz); RBG.B = null; RBG.budget = RBG.spent = 0; RBG.live.length = 0; if (RBG.st === 'wave') { RBG.st = 'brk'; RBG.brkT = 5; } if (RBG.S) { const st = RBG.st, t = RBG.brkT; rbgArm(); RBG.st = st; RBG.brkT = t; } hiveToast('ROBUGS', 'YOU RUN THE WAVES NOW'); }     /* the host left mid-run: I take the director over */
+  if (RBG.guest) { rbgGuestTick(dt); return; }
   if (RBG.st === 'find') { rbgFindStep(); rbgPill(); return; }
   if (RBG.st === 'arm') { rbgArm(); rbgPill(); return; }
   if (RBG.st === 'over') { rbgPill(); return; }
@@ -62,17 +65,37 @@ function rbgTick(dt) { if (!RBG.on || selecting) return; const P = player;
         let kind; if (RBG.boss && !RBG.bossOut && left >= RBG.cost.robot) { kind = 'robot'; RBG.bossOut = true; } else { const K = rbgKinds(RBG.wave).filter(k => RBG.cost[k] <= left); kind = K.length ? K[Math.floor(Math.random() * K.length)] : null; }
         if (kind) { const s = kind === 'robot' ? src[src.length - 1] : src[Math.floor(Math.random() * src.length)]; if (rbgSpawnOne(kind, s)) RBG.spent += RBG.cost[kind]; else RBG.spT = .5; } else RBG.spent = RBG.budget; } else RBG.spent = RBG.budget; }
     if (RBG.spent >= RBG.budget && !RBG.live.length) { RBG.bossOut = false; hiveToast('WAVE ' + RBG.wave + ' CLEARED', 'SUPPLY DROP INBOUND'); rbgScore('robugs_wave_cleared', { wave: RBG.wave }); RBG.st = 'brk'; RBG.brkT = RBG.brk; try { if (!B.drop) secDropStart(B); } catch (e) {} } }
-  if (RBG.charge <= 0 || (!rbgCoop() && P.down > 0)) rbgOver(RBG.charge <= 0 ? 'THE BEACON FELL' : 'YOU WENT DOWN');
-  rbgPill(); }
+  if (RBG.charge <= 0 || (!rbgCoop() && P.down > 0) || (rbgCoop() && rbgAllDown())) rbgOver(RBG.charge <= 0 ? 'THE BEACON FELL' : rbgCoop() ? 'THE WHOLE TEAM WENT DOWN' : 'YOU WENT DOWN');
+  rbgNetOut(); rbgPill(); }
 function rbgCoop() { return typeof NET !== 'undefined' && NET.on && NET.coop && typeof netHumanIds === 'function' && netHumanIds().length > 0; }
-function rbgOver(why) { RBG.st = 'over'; const secs = Math.round((performance.now() - RBG.t0) / 1000); rbgScore('robugs_run_over', { wave: RBG.wave, kills: RBG.kills, secs }); RBG.why = why; rbgCard(true); }
+function rbgOver(why) { RBG.st = 'over'; RBG.netT = 0; const secs = Math.round((performance.now() - RBG.t0) / 1000); rbgScore('robugs_run_over', { wave: RBG.wave, kills: RBG.kills, secs }); RBG.why = why; rbgCard(true); }
 function rbgClear() { for (const G of RBG.live) { G.rbCull = true; try { if (G.robot) { G.robot.alive = false; if (G.robot.root) G.robot.root.visible = false; } removeGolem(G); } catch (e) {} } RBG.live.length = 0; RBG.bossOut = false; }
-function rbgStop() { rbgClear(); if (RBG.B) { RBG.B.rb = false; if (!(RBG.S && RBG.S.M && RBG.S.M.armed)) { RBG.B.armed = false; } } RBG.on = false; RBG.st = 'off'; RBG.S = RBG.B = null; RBG.find = null; rbgPill(); rbgCard(false); }
+function rbgStop() { if (RBG.on && !RBG.guest && rbgCoop() && typeof netEv === 'function') netEv('rb', { st: 'off' }); rbgClear(); RBG.guest = false; if (RBG.B) { RBG.B.rb = false; if (!(RBG.S && RBG.S.M && RBG.S.M.armed)) { RBG.B.armed = false; } } RBG.on = false; RBG.st = 'off'; RBG.S = RBG.B = null; RBG.find = null; rbgPill(); rbgCard(false); }
+// ---- ONLINE (CO-OP step 12): the HOST runs the director and tells the room the run's state once a second (and on every change of phase): `rb`. The sector is
+// FORCED to the host's ownership while a run is on (11_net netOwner asks rbgZone), so every robug is the host's and the guests mirror them (step 3); their hits
+// go to the host as intents, the host counts the kills. A GUEST (anyone in the room when the host's run state arrives, or joining mid-run) is put at the beacon,
+// arms its own copy of it quietly (the look), draws the host's pill + charge, and gets the host's score card. Everyone down at once = the run is over.
+// PLAY AGAIN / LEAVE on the host restart / end it for everyone; a guest's LEAVE ends it only for them. A new host (migration, 11_net) takes the director over.
+function rbgAllDown() { const P = player; if (!(P.down > 0 || P.cd)) return false; for (const id of netHumanIds()) { const Q = NET.peers[id]; if (Q && !Q.cd) return false; } return true; }
+function rbgZone(x, z) { if (!RBG.on || !RBG.S || RBG.st === 'find') return false; return Math.hypot(x - RBG.S.c.x, z - RBG.S.c.z) < 70; }
+function rbgNetOut() { if (!rbgCoop() || typeof netIsHost !== 'function' || !netIsHost() || !RBG.S) return; const now = performance.now(); if (RBG.st === RBG.netSt && now - (RBG.netT || 0) < 1000) return; RBG.netT = now; RBG.netSt = RBG.st;
+  netEv('rb', { st: RBG.st, w: RBG.wave, ch: Math.round(RBG.charge * 10) / 10, bt: Math.round((RBG.brkT || 0) * 10) / 10, left: RBG.live.length + Math.max(0, Math.ceil((RBG.budget - RBG.spent) / 2)), k: RBG.kills, inR: RBG.inR || 0,
+    c: [RBG.cx, RBG.cz], b: [Math.round(RBG.S.c.x * 10) / 10, Math.round(RBG.S.c.z * 10) / 10], why: RBG.why || '', secs: Math.round((now - RBG.t0) / 1000) }); }
+function rbgNetIn(src, m) { if (typeof netHostId === 'function' && String(src) !== netHostId()) return;
+  if (m.st === 'off') { if (RBG.on && RBG.guest) { rbgStop(); hiveToast('ROBUGS', 'THE HOST ENDED THE RUN'); } return; }
+  if (RBG.on && !RBG.guest) return;     /* my own solo run: a host's word does not take it over */
+  if (!RBG.on) { rbgClear(); RBG.on = true; RBG.guest = true; RBG.t0 = performance.now() - (m.secs || 0) * 1000; RBG.S = RBG.B = null; RBG.cx = m.c[0]; RBG.cz = m.c[1]; rbgCard(false);
+    const P = player; P.pos.set(m.b[0] - 7, hiveTop(m.b[0] - 7, m.b[1] + 7) + .2, m.b[1] + 7); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); hiveToast('ROBUGS', 'HOLD THE BEACON'); }
+  const wasOver = RBG.st === 'over'; RBG.st = m.st; RBG.wave = m.w; RBG.charge = m.ch; RBG.brkT = m.bt; RBG.gLeft = m.left; RBG.kills = m.k; RBG.inR = m.inR; RBG.why = m.why;
+  if (m.st === 'over' && !wasOver) rbgCard(true); if (m.st !== 'over' && wasOver) rbgCard(false); }
+function rbgGuestTick(dt) { if (RBG.st !== 'over' && RBG.st !== 'find') { if (RBG.brkT > 0) RBG.brkT = Math.max(0, RBG.brkT - dt); const S = rbgSecOf(RBG.cx, RBG.cz);
+    if (S && (!RBG.B || RBG.B !== S.secB)) { RBG.S = S; const B = S.secB; if (B) { B.rb = true; B.bases.forEach((b, i) => { if (!B.lit[i]) try { secLightQuiet(B, i); } catch (e) {} }); B.ready = B.armed = true; B.saidSecured = B.saidDome = true; B.rim.visible = true; RBG.B = B; } } }
+  rbgPill(); }
 // ---- THE PILL (top centre, the safe-zone pill's slot: one pill there at a time) + the charge bar under it
 function rbgPill() { let el = RBG.el; if (!RBG.on || selecting) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = RBG.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 88px);transform:translateX(-50%);z-index:21;pointer-events:none;padding:4px 12px 6px;border-radius:12px;background:rgba(30,6,24,.72);border:1px solid #ff5ad2;color:#ffe0f6;font:900 10px system-ui,sans-serif;letter-spacing:.1em;text-align:center;min-width:170px';
     el.innerHTML = '<div class="t"></div><div style="margin-top:4px;height:5px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden"><div class="b" style="height:100%;width:100%;background:#ff4fc8"></div></div>'; document.body.appendChild(el); RBG.elT = el.querySelector('.t'); RBG.elB = el.querySelector('.b'); }
-  el.style.display = 'block'; const left = RBG.live.length + Math.max(0, Math.ceil((RBG.budget - RBG.spent) / 2));
+  el.style.display = 'block'; const left = RBG.guest ? RBG.gLeft || 0 : RBG.live.length + Math.max(0, Math.ceil((RBG.budget - RBG.spent) / 2));
   const t = RBG.st === 'find' || RBG.st === 'arm' ? 'ROBUGS · FINDING THE HIVE...' : RBG.st === 'brk' ? (RBG.wave ? 'WAVE ' + (RBG.wave + 1) + ' IN ' + Math.ceil(RBG.brkT) + ' s' : 'GET READY · ' + Math.ceil(RBG.brkT) + ' s') : RBG.st === 'over' ? 'ROBUGS · RUN OVER' : 'WAVE ' + RBG.wave + ' · ' + left + ' LEFT' + (RBG.inR ? ' · BEACON UNDER ATTACK' : '');
   if (RBG.elT.textContent !== t) RBG.elT.textContent = t; const w = (100 * RBG.charge / RBG.max).toFixed(1) + '%'; if (RBG.elB.style.width !== w) RBG.elB.style.width = w; RBG.elB.style.background = RBG.charge < RBG.max * .3 ? '#ff3a4a' : '#ff4fc8'; }
 // ---- THE SCORE CARD
@@ -83,8 +106,9 @@ function rbgCard(show) { let el = RBG.card; if (!show) { if (el) el.style.displa
       + '<div style="display:flex;gap:10px;margin-top:16px"><button class="again" style="flex:1;padding:12px;border-radius:10px;border:1px solid #ff5ad2;background:#ff4fc8;color:#1a0414;font:900 12px system-ui,sans-serif;letter-spacing:.1em">PLAY AGAIN</button>'
       + '<button class="leave" style="flex:1;padding:12px;border-radius:10px;border:1px solid #ff5ad2;background:transparent;color:#ffe0f6;font:900 12px system-ui,sans-serif;letter-spacing:.1em">LEAVE</button></div></div>';
     document.body.appendChild(el); const on = (q, f) => el.querySelector(q).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); });
-    on('.again', () => { rbgCard(false); if (RBG.netAgain) RBG.netAgain(); else rbgStart(); }); on('.leave', () => { rbgCard(false); if (RBG.netLeave) RBG.netLeave(); else rbgStop(); }); }
+    on('.again', () => { if (RBG.guest) { mmToast && mmToast('THE HOST STARTS THE NEXT RUN'); return; } rbgCard(false); rbgStart(); }); on('.leave', () => { rbgCard(false); rbgStop(); }); }
   const secs = Math.round((performance.now() - RBG.t0) / 1000); el.querySelector('.why').textContent = RBG.why || '';
+  el.querySelector('.again').style.opacity = RBG.guest ? .45 : 1;
   el.querySelector('.st').innerHTML = 'WAVES SURVIVED ' + Math.max(0, RBG.wave - 1) + '<br>ROBUGS KILLED ' + RBG.kills + '<br>TIME ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'); el.style.display = 'flex'; }
 // ---- the perf panel (ROBUGS)
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.rb', JSON.stringify({ brk: RBG.brk, budgetK: RBG.budgetK, drain: RBG.drain })); } catch (e) {} };

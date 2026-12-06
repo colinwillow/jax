@@ -341,6 +341,24 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
     drop-in timer never counts it down, so it couldn't be hurt; spiders now walk out with no drop. One robug of the 10 outlived every debug kill. Not
     explained yet; watch for a robug that can't be killed.
 
+- **Step 12** (ROBUGS online), built before step 11 because Colin wants co-op first:
+  - **How to start:** PLAY > ROBUGS > ONLINE, or CO-OP > ROBUGS. Either one makes a co-op room (code + invite link `&mode=coop`), and its START
+    begins the run.
+  - **Host and guests:** the HOST runs the director and sends the run's state (`rb`: phase, wave, charge, break timer, robugs left, kills, the
+    sector) once a second and on every phase change. Anyone in the room, or joining mid-run, becomes a GUEST: they're put at the beacon, arm their own
+    copy of it quietly, and draw the host's pill and charge.
+  - **Who owns the robugs:** the run's sector (70 m) is FORCED to the host's ownership (`rbgZone` -> `netOwner`). Every robug is the host's, guests
+    mirror them, and guests' hits go to the host, who counts the kills.
+  - **End of a run:** everyone down at once ends the run ("THE WHOLE TEAM WENT DOWN"). The host's PLAY AGAIN / LEAVE restarts or ends it for
+    everyone; a guest's LEAVE ends it only for that guest. If the host leaves mid-run, the new host takes the director over (the wave in progress
+    becomes a 5 s break).
+  - **Revive event:** a revive sends `coop_revive`.
+  - **Fixed on the way:** the sector finder had picked `c0,-1`, a chunk in the hand-built HUB strip that the world never generates. It now skips
+    the hub strip (`hubStrip`), and the remembered sector key is `jax.rb.sec2`. With today's seed the sector is `c-3,3`, about 130 m from the start.
+  - Tested headless with 2 browsers: the guest was pulled into the host's run, put at the same sector, and its beacon armed. Wave, charge and
+    the left count matched. The guest mirrored the host's robugs and got the host's score card when the charge ran out
+    (frame: images/feedback/robugs_guest.png). Not tested: guests killing robugs (hits across phones), and the takeover mid-run.
+
 ### SCORE EVENTS (for the points / XP system)
 `window.dispatchEvent(new CustomEvent('cy:score', { detail: { id, mode: 'robugs', t, ... } }))`:
 | id | detail | when |

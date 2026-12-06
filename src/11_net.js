@@ -267,7 +267,7 @@ function netWho() { const now = performance.now(); if (NET.whoT === now && NET.w
   for (const id of netHumanIds()) { const P = NET.peers[id], b = P.buf[P.buf.length - 1]; if (P.jt == null || !b) continue; L.push({ id, cr: P.cr || 0, jt: P.jt, x: b.P[0], z: b.P[2] }); }
   L.sort(netRankCmp); return NET.who = L; }
 // the OWNER of a spot: the first in the host order within NETCO.ownR m (HOST ONLY: always the host); nobody near = me (it is in my chunks)
-function netOwner(x, z) { if (!NET.on || !NET.coop || NET.myId == null) return String(NET.myId); if (!NETCO.zones) return netHostId();
+function netOwner(x, z) { if (!NET.on || !NET.coop || NET.myId == null) return String(NET.myId); if (!NETCO.zones || (typeof rbgZone === 'function' && rbgZone(x, z))) return netHostId(); /* ROBUGS: the run's sector is the host's (05p) */
   for (const R of [NETCO.ownR, NETCO.ownR + 40]) { const R2 = R * R; for (const w of netWho()) { const dx = w.x - x, dz = w.z - z; if (dx * dx + dz * dz < R2) return w.id; } } return String(NET.myId); } /* the ownR ring first, then the mirror ring (so the band both phones draw has ONE owner) */
 function netMineAt(x, z) { return netOwner(x, z) === String(NET.myId); }
 // near enough to matter here: a mirror is only drawn within NETCO.ownR + 40 m of me (my own chunks' reach); a body is only streamed if a peer is that near
@@ -325,6 +325,7 @@ function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'ct') { netCrystalIn(m.s, m.w); return; }
   if (e === 'sa') { netArmIn(m.s); return; }
   if (e === 'gt') { netGbIn(m.g); return; }
+  if (e === 'rb') { if (typeof rbgNetIn === 'function') rbgNetIn(src, m); return; }     /* ROBUGS: the host's run state (05p) */
   if (e === 'sy') { for (const i of m.pr || []) {     /* (step 8) a smashed crate is smashed for good: anyone's word, so a host coming back after a migration catches up */ const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) netHdIn(sid, i); netMemIn(m.mem); return; } }
 // a host smash of a crate (host-side, its own or a guest's intent) tells the guests
 function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; if (R.nsid != null) netEv('pk', { i: R.nsid }); }
@@ -404,7 +405,7 @@ function netReviveStep(dt) { const P = player;
     let near = null; for (const id of netHumanIds()) { const Q = NET.peers[id], b = Q.buf[Q.buf.length - 1]; if (!b || Q.cd || !Q.model) continue; if (Math.hypot(b.P[0] - P.pos.x, b.P[2] - P.pos.z) < NETRV.r && Math.abs(b.P[1] - P.pos.y) < 2) { near = Q; break; } }
     if (near) P.rvT = (P.rvT || 0) + dt;
     if ((P.rvT || 0) >= NETRV.t) { P.down = 0; P.cd = 0; P.rvT = 0; P.kd = { ph: 'up', t: .01, back: P.kd ? P.kd.back : true }; P.hp = Math.max(1, Math.round(HP.max * NETRV.hp)); P.grace = HP.respawnGrace; P.vel.set(0, 0, 0);
-      try { hpVeil.style.opacity = 0; hpDraw(); } catch (e) {} if (!sfxSet('powerup', .6, 1.1, 1.15)) sfxPickup(); hiveToast('REVIVED', (near.name || 'A TEAMMATE')); haptic(40); netRvPill(''); return; }
+      try { hpVeil.style.opacity = 0; hpDraw(); } catch (e) {} if (!sfxSet('powerup', .6, 1.1, 1.15)) sfxPickup(); hiveToast('REVIVED', (near.name || 'A TEAMMATE')); if (typeof rbgScore === 'function') rbgScore('coop_revive', { who: near.name || '' }); haptic(40); netRvPill(''); return; }
     netRvPill(near ? 'BEING REVIVED ' + Math.round(P.rvT / NETRV.t * 100) + '%' : 'DOWN ' + Math.ceil(P.down) + ' s -- A TEAMMATE CAN REVIVE YOU', true); return; }
   if (P.cd && !P.down) P.cd = 0;
   let who = null; for (const id of netHumanIds()) { const Q = NET.peers[id], b = Q.buf[Q.buf.length - 1]; if (!b || !Q.cd) continue; if (Math.hypot(b.P[0] - P.pos.x, b.P[2] - P.pos.z) < NETRV.r + .6) { who = Q; break; } }
