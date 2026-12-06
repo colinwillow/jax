@@ -61,6 +61,39 @@ The auto rifle sits between the uzi and the machine gun. It stays for now; if th
 - **ROCKET SPEED** (perf, `jax.rktv`, 20-90): 45 m/s by default with a small motor (+25 % / s). 15 m now takes ~0.32 s (was 26 m/s with +90 % / s: ~0.47 s).
 - Blast radius 2.3 m and damage are unchanged. The vertical assist vs robots and the full assist vs heroes are unchanged.
 
+## 3c. Accuracy by range (Colin: "Everything basically has infinite range ... a probability per gun at different ranges")
+
+Every bullet gun has three range rules (`GACC.g` in src/09_combat.js):
+
+- **Spread cone**: a base half-angle, plus a bloom per shot while the trigger is held (capped), recovering when you stop.
+- **Effective range**: full damage out to it, then falling linearly to a floor.
+- **Aim-assist range**: the assist (vertical vs robots; the versus bend + in-flight steer vs heroes) is at full strength to a0, fading to nothing at a1.
+
+| Gun | Base cone (rad) | Bloom / shot (max) | Full damage to | Floor (at) | Assist full to -> gone at |
+|---|---|---|---|---|---|
+| Pistol | 0.006 | 0.006 (0.025) | 25 m | x0.5 (50 m) | 20 -> 40 m |
+| Dual pistols | 0.008 | 0.006 (0.03) | 22 m | x0.5 (45 m) | 18 -> 36 m |
+| Uzi | 0.03 | 0.006 (0.07) | 14 m | x0.35 (30 m) | 10 -> 22 m |
+| Machine gun | 0.022 | 0.004 (0.06) | 18 m | x0.4 (40 m) | 12 -> 28 m |
+| Auto rifle | 0.012 | 0.003 (0.04) | 30 m | x0.5 (60 m) | 18 -> 40 m |
+| Sniper (rifle) | 0.0015 | 0.004 (0.01) | 80 m | x0.7 (140 m) | 40 -> 90 m |
+| Shotgun | (its own pellet cone) | - | 10 m | x0.25 (25 m) | 8 -> 16 m |
+| Arc gun | (it bends on its own) | - | 25 m | x0.5 (40 m) | its bend is its assist |
+
+- **In-flight steer**: the versus in-flight steer (260 deg/s at full) fades with the cube of the assist fade. At full strength it pulled a spray straight back onto the target at any range.
+- **Order**: the assist picks the direction first, then the cone is applied. So the assist steers the cone and a spray still misses at range: the hit chance falls as the cone outgrows the target. That is the "probability per range".
+- **Online**: the shooter decides the final direction and the stream carries it (netShot), so every phone sees the same shot.
+- **Perf PLAYER & MOVES**: SPREAD ON / OFF, FALLOFF ON / OFF (damage + assist fade), SPREAD x (a global multiplier, 0.25-2).
+
+Measured headless (5 s of fire at a bot strafing 6 m/s, hit fraction of shots; OFF = the old behaviour):
+
+| Gun | 8 m OFF -> ON | 20 m OFF -> ON | 40 m OFF -> ON |
+|---|---|---|---|
+| Uzi | 0.97 -> 0.94 | 0.96 -> 0.30 | 0 -> 0 (past its ~25 m bullet life) |
+| Machine gun | 0.47 -> 0.68 | 0.90 -> 0.66 | 0.94 -> 0.12 |
+| Pistol | 0.59 -> 0.62 | 0.85 -> 0.97 | 0.94 -> 0.18 |
+| Rifle | 0.93 -> 0.86 | 0.93 -> 1.0 | 0.93 -> 1.0 |
+
 ## 4. Next builds
 
 1. Tuning + assist multipliers (build 1019).
