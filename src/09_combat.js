@@ -911,11 +911,14 @@ const GUNS = {
   rifle_auto: { cd: .085, dmg: .6, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25, assistK: .6 }, /* (1019) .5 -> .6 */
   uzi: { cd: .077, dmg: .45, speed: 70, spread: .045, snd: 'auto', vol: .3, kick: .14, life: .36, assistK: .8 }, /* (1019) .38 -> .45, range ~25 m: it sprays up close */ /* (uzi) ~13 rps, one-handed (05g UZI) */
   shotgun: { cd: .9, dmg: .7, speed: 70, spread: 0, snd: 'rifle', vol: .75, kick: 1.3, assistK: .7 }, /* (shotgun) ~1.1 shots/s, 8 pellets (05g SG) */
-  mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32, assistK: .5 }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
+  mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32, assistK: .5 },
+  /* (1029, his: "more guns that have a bit of an auto-aim BEND to them"): THE ARC GUN -- easy, low damage: slow glowing rounds that BEND toward the nearest
+     target in a cone ahead of them (robots, enemies, hero bots in versus), the bend IS its assist (assistK 0). docs/WEAPONS.md */
+  arc: { cd: .2, dmg: .7, speed: 42, spread: 0, snd: 'shot', vol: .5, kick: .25, life: 1.1, assistK: 0, seek: { cone: .55, turn: 6.5, range: 32 } }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };
 /* (1019) the per-gun ASSIST multiplier for ANY weapon (the versus hero aim-assist reads it; robots stay vertical-only): the scoped sniper = 0, the rocket = 0
    (its splash is the forgiveness), the heat-seekers = 0 (they home on their own) */
-const WASSIST = { rpg: 0, homing: 0, grenade: 0 };
+const WASSIST = { rpg: 0, homing: 0, grenade: 0, arc: 0 };
 function gunAssistK(w = weapon()) { if (w === 'rifle' && typeof scopeE === 'function' && scopeE() > .5) return GUNS.rifle.assistScoped ?? 0; if (GUNS[w] && GUNS[w].assistK != null) return GUNS[w].assistK; return WASSIST[w] ?? 1; }
 const longGun = new THREE.Group(); longGun.visible = false; const LONG = {};
 // the auto rifle came out of his file a quarter turn off the joint (barrel along +Z where the others run along -X): turned back here
@@ -1521,7 +1524,7 @@ const OH = { rate: 9, err: 0, roll: 0 }; const _ohB = new THREE.Vector3(), _ohU 
    hero holds the pistol / uzi one-handed (the right arm up by code, the left arm relaxed -- ohLeftArm) BY DEFAULT; a hero who really wants a two-hand pistol
    stance opts in with def.pisTwoHand: true (none does). The old rule (only heroes on CYANIDE's clips without their own pistol clip) left every hero with
    his own clips or his own pose_pistol on the two-hand / rifle grips */
-const ONEHAND = { pistol: 1, uzi: 1 };
+const ONEHAND = { pistol: 1, uzi: 1, arc: 1 };
 function pisOneHandOn(def) { return !!def && !def.pisTwoHand; }
 function pisOneUse() { const rec = RECS[charId]; return !!rec && pisOneHandOn(rec.def) && !!ONEHAND[weapon()]; }
 function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || !pisOneHandOn(rec.def) || selecting || !model || !B.RightHand) return;
@@ -1928,7 +1931,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   let vsaPick = null; if (typeof vsaShot === 'function') try { vsaPick = vsaShot(from, dir, GN); } catch (e) {} /* (12) VERSUS AIM ASSIST: against a hero the shot bends to it, horizontally too */
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
   if (vsaPick) queueMicrotask(() => { const U = bullets[bullets.length - 1]; if (U && U.m === m) { U.vsa = vsaPick.T; U.vsaK = Math.min(1, vsaPick.gk ?? 1); } }); /* ...and steers to it in flight (12 vsaHome) */
-  bullets.push({ m, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
+  bullets.push({ m, seek: GN.seek || null, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
@@ -1979,10 +1982,19 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
 const STREAK = { t: .08, list: [] }, streakGeo = new THREE.BoxGeometry(.02, .02, 1); streakGeo.translate(0, 0, .5);
 function streak(a, b) { const L = a.distanceTo(b); if (L < .05) return; const m = new THREE.Mesh(streakGeo, bulMat.clone()); m.position.copy(a); m.lookAt(b); m.scale.set(1, 1, L); scene.add(m); STREAK.list.push({ m, t: STREAK.t }); }
 function streakTick(dt) { for (let i = STREAK.list.length - 1; i >= 0; i--) { const S = STREAK.list[i]; S.t -= dt; S.m.material.opacity = .95 * Math.max(0, S.t / STREAK.t); if (S.t <= 0) { scene.remove(S.m); S.m.material.dispose(); STREAK.list.splice(i, 1); } } }
+/* (1029) THE ARC GUN's bend: each round picks the nearest live target inside its cone (U.seek.cone rad off its own heading, within range) and turns its
+   velocity toward the target's middle at up to seek.turn rad/s (speed kept) -- golems (every enemy body), hostile hero bots (versus) */
+const _arT = new THREE.Vector3(), _arD = new THREE.Vector3();
+function arcSeek(U, dt) { const S = U.seek, p = U.m.position, sp = U.v.length(); if (sp < 1e-3) return; const h = _arD.copy(U.v).divideScalar(sp); let best = null, bs = 1e9;
+  const look = (x, y, z) => { _arT.set(x - p.x, y - p.y, z - p.z); const d = _arT.length(); if (d < .3 || d > S.range) return; const c = _arT.dot(h) / d; if (c < Math.cos(S.cone)) return; const sc = d * (2 - c); if (sc < bs) { bs = sc; best = [x, y, z]; } };
+  for (const G of golems) if (G.alive && !(G.drop > 0)) { const c = G.c || G.pos; look(c.x, G.c ? c.y : c.y + (G.cy || .8), c.z); }
+  if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) if (!B.down && B.root && B.root.visible && (typeof botHostile !== 'function' || botHostile(BOT.you, B))) look(B.pos.x, B.pos.y + 1, B.pos.z);
+  if (!best) return; _arT.set(best[0] - p.x, best[1] - p.y, best[2] - p.z).normalize(); const ang = Math.acos(clamp(h.dot(_arT), -1, 1)), mx = S.turn * dt; if (ang < 1e-4) return;
+  const k = Math.min(1, mx / ang); U.v.copy(h.lerp(_arT, k).normalize().multiplyScalar(sp)); U.m.lookAt(_arD.copy(p).add(U.v)); U.arcB = (U.arcB || 0) + Math.min(ang, mx); }
 function updateBullets(dt) { streakTick(dt);
   ehitSweep(); ehitTick(dt); if (window.JAX && !window.JAX.enemyHitFx) Object.assign(window.JAX, { enemyHitFx, fireBullet, EHIT }); // (build 180) the hit feel + its debug handles
   for (let i = bullets.length - 1; i >= 0; i--) {
-    const U = bullets[i]; U.age += dt; if (U.vsa && typeof vsaHome === 'function') vsaHome(U, dt);
+    const U = bullets[i]; U.age += dt; if (U.vsa && typeof vsaHome === 'function') vsaHome(U, dt); if (U.seek) arcSeek(U, dt); /* (1029) the arc gun's bend */
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, U.dmg); }

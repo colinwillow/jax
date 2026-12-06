@@ -9,7 +9,7 @@
 // Enemies that die drop a gun now and then (GUN DROPS). Cheap: the pedestals / cradles / beams are 3 InstancedMeshes; beacons past GB.sleep m don't update.
 // Perf: GUN BEACONS ON / OFF, BEACON DENSITY, GUN DROPS, BEACON RESPAWN s. Minimap: a small gold mark per live beacon. Debug: JAX.gb.
 const GB = { on: true, density: 1, dropP: .12, respawn: 45, sleep: 60, N: 96, list: [], byChunk: new Map(),
-  w: { mg: 3, rifle_auto: 3, rifle: 3, shotgun: 3, uzi: 3, pistol: 2, rpg: 2, homing: 1 }, /* (dual by pickup) no separate 'dual': a pistol, which becomes the second gun */ wHive: { rpg: 4, homing: 3, mg: 2, rifle_auto: 1 }, seen: new WeakSet(), stats: {} };
+  w: { mg: 3, rifle_auto: 3, rifle: 3, shotgun: 3, uzi: 3, arc: 3, pistol: 2, rpg: 2, homing: 1 }, /* (dual by pickup) no separate 'dual': a pistol, which becomes the second gun */ wHive: { rpg: 4, homing: 3, mg: 2, rifle_auto: 1 }, seen: new WeakSet(), stats: {} };
 try { const g = k => localStorage.getItem('jax.gb.' + k); if (g('on') === '0') GB.on = false; for (const k of ['density', 'dropP', 'respawn']) { const v = g(k); if (v !== null && +v >= 0) GB[k] = +v; } } catch (e) {}
 { const ped = new THREE.CylinderGeometry(.34, .42, .9, 8).translate(0, .45, 0) /* the OLD solid plinth: PLINTH SOLID only */, cra = new THREE.TorusGeometry(.38, .03, 6, 28).rotateX(Math.PI / 2), beam = new THREE.CylinderGeometry(.16, .26, 16, 12, 1, true).translate(0, 8, 0);
   const pedM = new THREE.MeshStandardMaterial({ color: 0x2c2e3a, roughness: .5, metalness: .55, emissive: 0x1a1020 }), craM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, .45), toneMapped: false });
@@ -34,11 +34,11 @@ try { const g = k => localStorage.getItem('jax.gb.' + k); if (g('on') === '0') G
 //   Perf LOOT: PLINTH HOLO / NONE (the gun just lies on the floor) / SOLID (the old pedestal + collider).
 GB.plinth = (() => { try { return localStorage.getItem('jax.gb.plinth') || 'holo'; } catch (e) { return 'holo'; } })();
 GB.hip = .78; GB.near = 4; GB.skyFar = 160;
-GB.tier = { pistol: 0, uzi: 0, rifle: 1, shotgun: 1, rifle_auto: 1, mg: 2, rpg: 2, homing: 3 };
+GB.tier = { pistol: 0, uzi: 0, arc: 1, rifle: 1, shotgun: 1, rifle_auto: 1, mg: 2, rpg: 2, homing: 3 };
 GB.tierName = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY'];
 GB.tierCol = [[.55, 1.5, 1.35], [.45, .9, 2.2], [1.6, .45, 2.2], [2.3, 1.45, .35]];
 GB.tierCss = ['#7fffe6', '#6aa8ff', '#d26aff', '#ffc23a'];
-GB.gunName = { pistol: 'PISTOL', uzi: 'UZI', rifle: 'RIFLE', rifle_auto: 'AUTO RIFLE', shotgun: 'SHOTGUN', mg: 'MINIGUN', rpg: 'RPG', homing: 'SEEKER' };
+GB.gunName = { pistol: 'PISTOL', uzi: 'UZI', arc: 'ARC GUN', rifle: 'RIFLE', rifle_auto: 'AUTO RIFLE', shotgun: 'SHOTGUN', mg: 'MINIGUN', rpg: 'RPG', homing: 'SEEKER' };
 { const head = `attribute vec3 aC; attribute vec4 aK; attribute vec2 aL; varying vec3 vC; varying vec4 vK; varying vec3 vP, vW; varying vec2 vU; uniform float uT;`;
   const lnF = `float ln(float x, float w) { float f = max(fwidth(x), 1e-4); return 1. - smoothstep(w, w + f * 1.5, abs(x)); }`;
   const mk = (vs, fs, side = THREE.DoubleSide) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side, toneMapped: false, uniforms: { uT: GB.uT || (GB.uT = { value: 0 }) },

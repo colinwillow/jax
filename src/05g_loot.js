@@ -14,7 +14,7 @@ const LOOT = { on: true, life: 30, magnet: 3.4, take: .75, grav: 20, volts: 0,
     tank: [['volts', 26], ['ammo', 26], ['health', 10], ['power', 18], ['orb', 10], ['weapon', 10]],
     barrel: [['none', 36], ['volts', 28], ['ammo', 14], ['health', 9], ['power', 9], ['weapon', 4]],
     cell: [['none', 88], ['volts', 9], ['ammo', 2], ['health', 1]] },
-  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, mg: 0xff7a20, shotgun: 0xff5a2a, uzi: 0x5affc8, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
+  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, mg: 0xff7a20, shotgun: 0xff5a2a, uzi: 0x5affc8, arc: 0x7ff0ff, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
 const AMMO = { rifle: 20, rifle_auto: 80, rpg: 4, homing: 4 }; /* homing: one per VOLLEY (09 HOMING) */ // what she starts with (his guns stay testable; they run out now)
 const AMMO_MAX = { rifle: 60, rifle_auto: 300, rpg: 16, homing: 12 }, AMMO_GIVE = { rifle: 8, rifle_auto: 40, rpg: 2, homing: 2 };
 const AMMO_NAME = { rifle: 'RIFLE', rifle_auto: 'AUTO', rpg: 'RPG', homing: 'SEEKER' };
@@ -29,7 +29,7 @@ const LGEO = { coin: new THREE.CylinderGeometry(.13, .13, .035, 14).rotateX(Math
   gun: new THREE.BoxGeometry(.62, .12, .1), grip: new THREE.BoxGeometry(.08, .16, .08), barrel: new THREE.CylinderGeometry(.03, .03, .32, 8).rotateZ(Math.PI / 2) };
 const LMAT = { volts: lootAdd(LOOT.col.volts, 1.5), voltsIn: lootAdd(0xffffff, 1.8), health: lootAdd(LOOT.col.health, 1.05), healthIn: lootAdd(0xffffff, 1.4),
   shell: new THREE.MeshStandardMaterial({ color: 0x2a2c36, roughness: .45, metalness: .6 }), band: {} };
-for (const g of ['rifle', 'rifle_auto', 'mg', 'shotgun', 'uzi', 'rpg', 'homing', 'pistol', 'dual']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
+for (const g of ['rifle', 'rifle_auto', 'mg', 'shotgun', 'uzi', 'arc', 'rpg', 'homing', 'pistol', 'dual']) LMAT.band[g] = lootAdd(LOOT.col[g], 1.7);
 // VOLT BOLTS (build 404, his: "these little coin things that say VOLTS -- maybe they're supposed to be BOLTS"): each volt is a chunky bevelled yellow
 // LIGHTNING BOLT (painted, a hot white core through it), spinning + bobbing; ALL of them are two InstancedMeshes (one draw each) filled from the drops
 // every frame -- the drop itself is an empty group. A tiny crackle arc flicks off a resting one now and then (all arcs: one LineSegments). On pickup:
@@ -630,7 +630,7 @@ function lootRoll(p, src = 'crate') { if (!LOOT.on) return; const k = lootPick(s
   const at = p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z);
   if (k === 'volts') { const n = src === 'cell' ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) lootDrop('volts', at, null, i / n); }
   else if (k === 'ammo') lootDrop('ammo', at, lootAmmoGun());
-  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'mg', 'shotgun', 'uzi', 'rpg', 'homing']));
+  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'mg', 'shotgun', 'uzi', 'arc', 'rpg', 'homing']));
   else if (k === 'power') lootDrop('power', at, pickOf(Math.random, Object.keys(PWD)));
   else if (k === 'orb') { const kind = pickOf(Math.random, ['plasma', 'cluster', 'vortex', 'plasma', 'cluster']), g = makeOrb(kind); g.position.copy(at).setY(at.y + .4); scene.add(g); ORBS.push({ g, kind, t: -1, drop: 1 }); }
   else lootDrop(k, at);
@@ -1085,7 +1085,7 @@ function loadDrop(g) { const P = player, f = gravDir(_pfB.set(-Math.sin(P.yaw), 
 function loadDry(w) { if (LOAD.mode !== 'two') return; const k = LOAD.slots.indexOf(w); if (k < 0) return; LOAD.slots[k] = LOAD.slots.includes('pistol') ? null : 'pistol'; rackSync(); }
 function worldGun(g, p) { const D = lootDrop('weapon', p, g); D.v.set(0, 2, 0); try { const m = worldGunModel(g); if (m) { D.m.userData.body.clear(); D.m.userData.body.add(m); D.m.userData.body.scale.setScalar(1); D.rim = m.userData.rim; D.hull = m.userData.hull; pickWarm(D.m); } } catch (e) { console.warn('worldGun', e); } return D; }
 function worldGunModel(g) { /* a copy of the real gun at its in-hand world size (else the stand-in box stays) */
-  const src = g === 'pistol' || g === 'dual' ? pistol : g === 'rpg' || g === 'homing' ? launcher : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
+  const src = g === 'pistol' || g === 'dual' || g === 'arc' ? pistol : g === 'rpg' || g === 'homing' ? launcher : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
   const s = new THREE.Vector3(); src.getWorldScale(s); const c = src.clone(true); c.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.blending === THREE.AdditiveBlending) o.visible = false; }); /* no muzzle flash */
   c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.copy(s); const w = new THREE.Group(); w.add(c);
   { w.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(c), sz = bx.getSize(new THREE.Vector3()); if (sz.y > Math.max(sz.x, sz.z) * 1.2) c.rotation.z = Math.PI / 2; } /* (build 518) a gun always LIES on the ground: if its long axis came out vertical, lay it down */

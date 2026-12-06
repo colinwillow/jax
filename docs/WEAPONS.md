@@ -51,4 +51,4 @@ The auto rifle sits between the uzi and the machine gun. It stays for now; if th
 
 1. Tuning + assist multipliers (build 1019).
 2. Slingshot bomb mode (test toggle, perf **BOMB: SLINGSHOT / CLASSIC**).
-3. The arc gun (the one missing gun).
+3. The arc gun (build 1029): one-handed, 0.7 dmg, 5 shots / s, slow glowing rounds (42 m/s, ~46 m) that BEND toward the nearest target in a 0.55 rad cone at up to 6.5 rad/s. The bend is its aim help (assist multiplier 0). Rare tier on the beacons, in the drops, its own rack slot.
