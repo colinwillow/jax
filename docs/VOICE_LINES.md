@@ -12,6 +12,10 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 - No snark at the player: lines are about the hero's own swagger or the fight, never mocking whoever is holding the controller.
 - CYAN is the heroine: confident, warm, never cruel.
 
+**ONE BEAT PER LINE (Colin, the standard for every hero):** a line is a single thought, with no tag-on second sentence or clause. So "Aww, did that hurt?", not "Aww, did that hurt? My bad~"; "Wanna go again?", not "… Pretty please?".
+- Allowed: a short interjection leading into the beat ("Hm. Next.", "Hehe, too slow~"), a single idiom ("Sorry~ not sorry!", "Old tech, new tricks."), a laugh ("Ha. Ha. Ha.").
+- Not allowed: two thoughts ("Thanks — I owe you." became "I owe you."; "Breathe. Then fight." became "Breathe.").
+
 ---
 
 ## 1. ANNOUNCER
@@ -47,7 +51,7 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 ### 1.3 ROBUGS waves (05p_robugs: `rbgWave` toasts "WAVE n" / "WAVE n CLEARED" / boss "A ROBOT IS COMING", `rbgOver`)
 | id | text | delivery |
 |---|---|---|
-| `ann_rb_start_1` | Robugs! Hold the beacon! | urgent command, ~1.4 s |
+| `ann_rb_start_1` | Hold the beacon! | urgent command, ~1.4 s |
 | `ann_rb_wave_1` | Wave incoming! | alert, punchy, ~0.9 s |
 | `ann_rb_wave_2` | Here they come! | rising tension, ~0.9 s |
 | `ann_rb_clear_1` | Wave cleared! | relieved and proud, ~0.9 s |
@@ -118,7 +122,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_cy_hurt_1` | [grunts] Ugh! | short, ~0.4 s |
 | `vo_cy_hurt_2` | Ah—! | sharp intake, ~0.3 s |
 | `vo_cy_hurt_3` | Hnn! | clenched, ~0.3 s |
-| `vo_cy_revive_1` | Thanks — I owe you. | warm, a little out of breath, ~1.1 s |
+| `vo_cy_revive_1` | I owe you. | warm, a little out of breath, ~1.1 s |
 | `vo_cy_pickup_1` | Ooh, nice. | pleased, ~0.6 s |
 | `vo_cy_effort_1` | Hup! | jump, light, ~0.25 s |
 | `vo_cy_effort_2` | Hyah! | attack, sharp, ~0.35 s |
@@ -137,7 +141,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_ye_death_1` | [groans] Damn… | low, ~0.8 s |
 | `vo_ye_death_2` | Ugh—! | cut off, ~0.4 s |
 | `vo_ye_death_3` | [exhales] Not yet… | fading, ~1.0 s |
-| `vo_ye_spawn_1` | Alright. Let's work. | businesslike, ~1.1 s |
+| `vo_ye_spawn_1` | Let's work. | businesslike, ~1.1 s |
 | `vo_ye_spawn_2` | Back on it. | steady, ~0.6 s |
 | `vo_ye_spawn_3` | Here we go again. | wry, ~0.9 s |
 | `vo_ye_taunt_1` | Too easy. | dry, ~0.6 s |
@@ -146,7 +150,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_ye_hurt_1` | Tch—! | annoyed, ~0.3 s |
 | `vo_ye_hurt_2` | [grunts] | low grunt, ~0.35 s |
 | `vo_ye_hurt_3` | Ow—! | sharp, ~0.3 s |
-| `vo_ye_revive_1` | Thanks. Good timing. | sincere, understated, ~1.0 s |
+| `vo_ye_revive_1` | Good timing. | sincere, understated, ~1.0 s |
 | `vo_ye_pickup_1` | I'll take that. | casual, ~0.7 s |
 | `vo_ye_effort_1` | Hup. | low, ~0.25 s |
 | `vo_ye_effort_2` | Hah! | strong, ~0.3 s |
@@ -230,7 +234,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_gr_hurt_1` | [grunts] | deep chest grunt, ~0.35 s |
 | `vo_gr_hurt_2` | Hrrgh! | throaty, ~0.4 s |
 | `vo_gr_hurt_3` | Uff! | the wind knocked out, ~0.3 s |
-| `vo_gr_revive_1` | Hm. Thanks, friend. | gruff but sincere, ~1.1 s |
+| `vo_gr_revive_1` | Thanks, friend. | gruff but sincere, ~1.1 s |
 | `vo_gr_pickup_1` | Heh. Good. | low chuckle, ~0.8 s |
 | `vo_gr_effort_1` | Hngh! | jump, heavy, ~0.3 s |
 | `vo_gr_effort_2` | RAAH! | a huge attack roar, ~0.6 s |
@@ -250,7 +254,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_mo_death_2` | Not… yet… | strained, fading, ~1.1 s |
 | `vo_mo_death_3` | [groans] | low, ~0.9 s |
 | `vo_mo_spawn_1` | I am ready. | steady, ~0.7 s |
-| `vo_mo_spawn_2` | Breathe. Then fight. | calm, focused, ~1.3 s |
+| `vo_mo_spawn_2` | Breathe. | calm, focused, ~1.3 s |
 | `vo_mo_spawn_3` | Again. | determined, ~0.5 s |
 | `vo_mo_taunt_1` | Patience wins. | serene, ~0.9 s |
 | `vo_mo_taunt_2` | [chuckles] Good. | warm, ~0.8 s |
@@ -326,7 +330,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | id | text / prompt | delivery |
 |---|---|---|
 | `vo_rh_kill_1` | Target eliminated. | crisp, proud, ~1.1 s |
-| `vo_rh_kill_2` | Beep-boop! Got you. | cheerful, ~1.0 s |
+| `vo_rh_kill_2` | Beep-boop! | cheerful, ~1.0 s |
 | `vo_rh_kill_3` | Calculated. | smug-cute, ~0.7 s |
 | `vo_rh_kill_4` | Error: you lose. | playful, ~1.0 s |
 | `vo_rh_kill_5` | Deleted! | bright, ~0.5 s |
@@ -342,7 +346,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_rh_hurt_1` | SFX: "short robot glitch bleep, hurt" | ~0.3 s |
 | `vo_rh_hurt_2` | SFX: "quick metallic servo zap with a squeak" | ~0.3 s |
 | `vo_rh_hurt_3` | Ouch-dot-exe! | quick, ~0.7 s |
-| `vo_rh_revive_1` | Reboot complete. Thank you! | grateful, ~1.4 s |
+| `vo_rh_revive_1` | Reboot complete! | grateful, ~1.4 s |
 | `vo_rh_pickup_1` | Ooh! Upgrade! | excited, ~0.8 s |
 | `vo_rh_effort_1` | SFX: "tiny robot servo whir up, jump" | ~0.25 s |
 | `vo_rh_effort_2` | SFX: "short robot effort beep with a servo snap" | ~0.3 s |
@@ -462,13 +466,13 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 | `vo_pk_t2_7` | Sorry~ not sorry! | teasing, sing-song, ~0.8 s |
 | `vo_pk_t2_8` | Pink wins! | teasing, sing-song, ~0.8 s |
 | `vo_pk_t3_1` | Oops, did I do that? | bratty, playful, sarcastic, ~1.4 s |
-| `vo_pk_t3_2` | Aww, did that hurt? My bad~ | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_2` | Aww, did that hurt? | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_3` | You should've seen your face! | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_4` | Was that supposed to be hard? | bratty, playful, sarcastic, ~1.4 s |
-| `vo_pk_t3_5` | Hehe, you're so slow, it's cute! | bratty, playful, sarcastic, ~1.4 s |
-| `vo_pk_t3_6` | Don't cry, it's just a game~ | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_5` | You're so slow! | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_6` | Don't cry~ | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_7` | I didn't even try that time! | bratty, playful, sarcastic, ~1.4 s |
-| `vo_pk_t3_8` | Wanna go again? Pretty please? | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_8` | Wanna go again? | bratty, playful, sarcastic, ~1.4 s |
 
 ### 6.2 T1 reacts, every other hero (their own voices)
 | id | text | delivery |
