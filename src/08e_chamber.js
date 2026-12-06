@@ -620,6 +620,38 @@ function chbSparksTick(dt) { const S = CHC.sp; if (!S) return; const pa = S.sl.g
   S.P.forEach((q, k) => { if (q.life > 0) { q.life -= dt; q.v.y -= 6 * dt; q.p.addScaledVector(q.v, dt); } const on = q.life > 0, f = on ? Math.min(1, q.life * 4) : 0;
     pa.setXYZ(k * 2, q.p.x, q.p.y, q.p.z); pa.setXYZ(k * 2 + 1, q.p.x - q.v.x * .035, q.p.y - q.v.y * .035, q.p.z - q.v.z * .035); ca.setXYZ(k * 2, 2.4 * f, 2.0 * f, 2.6 * f); ca.setXYZ(k * 2 + 1, 2.2 * f, .4 * f, 1.8 * f); });
   pa.needsUpdate = ca.needsUpdate = true; }
+
+// ---- THE NAME CARD (his: "the character title card should be a physical object in the scene ... on the plinth's front face, part of it ... it retracts
+// every time you change character: down into a slot, a little spark, then the next one comes out"): a HOLDER designed into the front block of the plinth's
+// upper tier (a chamfered frame, a hazard SLOT lip at the bottom, a pink light lip on top, two cyan emitter studs) and the CARD: one quad, the hero's
+// name-card art (images/ui/heroes/<id>.webp, the same images the DOM card preloads) drawn into ONE canvas texture on the swap (no per-hero textures), a
+// shader that clips it at the slot so it slides INTO the plinth. On a hero change: the card drops into the slot (ease-in, ~.18 s), the slot lip spits sparks
+// (the chain fringe's line streaks), a latch clunk, the art swaps, the new card rises with a small overshoot (~.32 s); a quick flick chains cleanly.
+// The DOM card hides while it shows (body.ncard3d). Perf LOOK > NAME CARD 3D / DOM (jax.ncard3d)
+const CHNC = { mode: (() => { try { return localStorage.getItem('jax.ncard3d') || '3D'; } catch (e) { return '3D'; } })(), m: null, cv: null, tex: null, U: null, shown: null, want: null, ph: 'idle', t: 0, off: 0, W: .62, H: .207, Y: .905, Z: 1.8, slot: .797 }; /* the card stands up off the front edge of the deck, in front of the iris housing (the face his circle marks), its slot sunk into the tier's top */
+function chbCardBuild(a, root) { const W = CHNC.W, H = CHNC.H, Y = CHNC.Y, Z = CHNC.Z, h = (a.h || (a.h = []));
+  h.push(chbChamfer(W + .1, .055, .12, { s: CHT.DGREY, f: CHT.PHAZ, t: CHT.DGREY, c: .015 }).translate(0, CHNC.slot - .055, Z - .02)); /* the slot lip (hazard) */
+  h.push(chbChamfer(W + .1, .03, .1, { s: CHT.DGREY, f: CHT.GLOW, c: .01 }, { glow: CHGL.pinkS, pulse: .4 }).translate(0, Y + H / 2 + .03, Z - .03)); /* the pink light lip on top */
+  for (const sx of [-1, 1]) { h.push(chbChamfer(.045, H + .11, .1, { s: CHT.LGREY, f: CHT.LGREY, c: .012 }).translate(sx * (W / 2 + .045), CHNC.slot, Z - .03)); h.push(chbChamfer(.03, .03, .03, { s: CHT.GLOW }, { glow: CHGL.cyan, pulse: .7 }).translate(sx * (W / 2 + .045), Y + H / 2 + .02, Z + .025)); }
+  const cv = CHNC.cv = document.createElement('canvas'); cv.width = 768; cv.height = 256; const tex = CHNC.tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const U = CHNC.U = { map: { value: tex }, uOff: { value: -H - .02 }, uCut: { value: CHNC.slot }, uK: { value: 1.15 }, uT: CHB.U.uT };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, Y, Z), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true,
+    vertexShader: 'uniform float uOff; varying vec2 vU; varying float vY; void main() { vU = uv; vec3 p = position; p.y += uOff; vY = p.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+    fragmentShader: 'uniform sampler2D map; uniform float uCut; uniform float uK; uniform float uT; varying vec2 vU; varying float vY; void main() { if (vY < uCut) discard; vec4 c = texture2D(map, vU); float sl = .94 + .06 * step(.5, fract(vU.y * 70. - uT * 1.5)); vec2 e = min(vU, 1. - vU); float rim = smoothstep(.03, .0, min(e.x * .333, e.y)) * .35; gl_FragColor = vec4(c.rgb * uK * sl + vec3(.4, .9, 1.) * rim, max(c.a, rim)); }' }));
+  m.name = 'chb.namecard'; m.frustumCulled = false; m.renderOrder = 5; root.add(m); CHNC.m = m; CHNC.shown = null; CHNC.ph = 'idle'; CHNC.off = -H - .02; }
+function chbCardId() { try { const nm = (selName.textContent || '').replace(/…|\.\.\.$/g, '').trim(), d = CHARS.find(c => c.name === nm); return d && NCARD.ids.includes(d.id) && NCARD.ok[d.id] !== false ? d.id : null; } catch (e) { return null; } }
+function chbCardDraw(id) { const g = CHNC.cv.getContext('2d'); g.clearRect(0, 0, 768, 256); if (id) { const im = new Image(); im.src = './images/ui/heroes/' + id + '.webp?v=' + BUILD; const go = () => { if (CHNC.shown !== id) return; g.clearRect(0, 0, 768, 256); g.drawImage(im, 0, 0, 768, 256); CHNC.tex.needsUpdate = true; }; if (im.complete && im.naturalWidth) go(); else im.onload = go; }
+  CHNC.tex.needsUpdate = true; }
+function chbCardTick(dt) { const on = CHNC.mode === '3D' && !!CHNC.m && CHNC.m.parent && CHNC.m.parent.visible !== false;
+  /* the DOM card hides only while the 3-D one is ON SCREEN (landscape's closer camera puts the plinth face below the frame: the DOM card stays there) */
+  let vis = false; if (on && CHB.live) { _chbA.set(0, CHNC.Y, CHNC.Z); CHNC.m.parent.localToWorld(_chbA); _chbA.project(camera); vis = Math.abs(_chbA.x) < .9 && _chbA.y > -.92 && _chbA.y < .9 && _chbA.z < 1; } document.body.classList.toggle('ncard3d', vis); if (!CHNC.m) return; CHNC.m.visible = on; if (!on) return;
+  const want = chbCardId(), H = CHNC.H, down = -H - .02, ease = x => x * x, back = x => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
+  if (want !== CHNC.shown && CHNC.ph !== 'down') { CHNC.ph = 'down'; CHNC.t = 0; CHNC.from = CHNC.off; }
+  if (CHNC.ph === 'down') { CHNC.t += dt / .18; const k = Math.min(1, CHNC.t); CHNC.off = CHNC.from + (down - CHNC.from) * ease(k);
+    if (k >= 1) { CHNC.shown = want; chbCardDraw(want); try { if (typeof tsfx === 'function') tsfx('latch'); } catch (e) {} if (typeof chbSpark === 'function' && CHNC.from > down + .05) for (const x of [-.3, 0, .3]) chbSpark(new THREE.Vector3(x, CHNC.slot + .01, CHNC.Z + .03), new THREE.Vector3(x * .6, .9, .7).normalize());
+      CHNC.ph = want ? 'up' : 'idle'; CHNC.t = 0; } }
+  else if (CHNC.ph === 'up') { CHNC.t += dt / .32; const k = Math.min(1, CHNC.t); CHNC.off = down + (0 - down) * back(k); if (k >= 1) { CHNC.off = 0; CHNC.ph = 'idle'; } }
+  CHNC.U.uOff.value = CHNC.off; }
 // THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
 // (the hitch pass) the build runs as a GENERATOR, ~6 ms of it a frame (chbBuild steps it): the atlas, the decal + hologram canvases, the materials, then a
 // layer per step; the set is shown once it is whole (the title fades in meanwhile). Everything it painted is DISPOSED when play starts (chbFree) --
@@ -645,6 +677,7 @@ function* chbBuildGen() { const t0 = performance.now(); yield* chbAtlasGen(); yi
     for (const [A, B, sag, o] of [[V(-2.4, 4.3, .3), V(-7.5, 6.0, -3), 1.6, {}], [V(2.4, 4.2, .2), V(7.6, 5.8, -2.5), 1.9, { r: .07 }], [V(-1.8, 4.7, -1.6), V(-5, 7.5, -7.5), 1.2, {}], [V(1.9, 4.6, -1.7), V(5.5, 7.2, -7.5), 1.5, { glow: CHGL.pinkS, r: .04 }],
       [V(-2.6, .05, .4), V(-3.3, .05, .3), 0, { r: .05, sway: 0 }], [V(2.5, .05, .6), V(3.4, .05, .5), 0, { r: .05, sway: 0 }]]) push(chbCable(A, B, Object.assign({ sag, collars: [.04, .5, .96] }, o))); });
   yield; chbChains(root);
+  yield; { const g = new THREE.Group(); g.name = 'chb.card'; root.add(g); const acc = {}; chbCardBuild(acc, g); CHB.layers.card = { g, m: chbMeshes(acc, g) }; }
   yield; L('env', a => { chbPlace(a, 'env.kiosk', -3.05, 0, .6, .42); chbPlace(a, 'env.server', -4.3, 0, -1.6, .35); chbPlace(a, 'mod.cab03', -5.25, 0, -2.4, .5); chbPlace(a, 'env.fanbox', -4.7, 0, -.35, .4); chbPlace(a, 'env.fanbox', -4.7, .72, -.35, .3);
     chbPlace(a, 'env.kiosk', 3.05, 0, .6, -.42); chbPlace(a, 'env.desk', 4.3, 0, 1.6, -.7); chbPlace(a, 'env.server', 4.4, 0, -1.6, -.4); chbPlace(a, 'env.server', 5.2, 0, -.8, -.6); chbPlace(a, 'mod.tank', 4.95, 0, .3, -.3, 1, [2.0, .35, 1.6]); /* (detail pass) the first-pass pink capsule is a pink tank now */
     chbPlace(a, 'mod.hazard', -3.1, .04, -1.5, .3); chbPlace(a, 'mod.hazard', 3.1, .04, -1.45, -.3); chbPlace(a, 'mod.tank', -5.2, 0, 1.0, .3); chbPlace(a, 'mod.tank', -5.9, 0, .1, .3); chbPlace(a, 'mod.tank', 5.6, 0, 1.5, -.3);
@@ -738,11 +771,13 @@ function chbStudioBack() { if (!CHB.studio || typeof TQ === 'undefined' || !TQ.s
 function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
 function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
   if (!live || CHB.heroLight !== 'WARM') chbStudioBack();
+  if (!live || CHB.view !== 'TITLE') document.body.classList.remove('ncard3d');
   if (!live && typeof RARM !== 'undefined') { if (CHC.rc !== undefined) { RARM.cables = CHC.rc; CHC.rc = undefined; } if (RARM.feedOffOK) RARM.feedOff = false; } /* the arms' own hoses back off the title */ /* (the haze was STRETCH's own material, not the light: the title's rig stays as it was unless HERO LIGHT WARM) */
   if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; chbStudioBack(); return; }
   try { const kit = CHB.view === 'KIT', pc = CHB.view === 'PIECE'; if (pc) chbPieceBuild(); else if (kit) chbKitBuild(); else chbBuild(); const R = pc ? CHB.pieceG : kit ? CHB.kitG : CHB.ready ? CHB.g : null; if (!R) { if (CHB.g) CHB.g.visible = false; return; } /* still building (a slice a frame) */
     for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) stage.add(R); R.visible = true;
     CHB.U.uT.value += dt;
+    if (!kit && !pc) try { chbCardTick(dt); } catch (e) { if (!CHNC.err) { CHNC.err = 1; console.warn('name card', e); } }
     if (!kit && !pc && CHB.lay.cables) try { chbChainsTick(dt, R); } catch (e) { if (!CHC.err) { CHC.err = 1; console.warn('chamber chains', e); } }
     /* (the title worker, 1186: "the deck top sits a few cm ABOVE the hero's soles") the soles plant on whatever is at the deck centre: the iris pad (05r) if it is
        there, else the deck -- its top measured (re-checked every ~30 frames while the arms lane builds it) and the whole set lowered by it */
@@ -770,7 +805,7 @@ function chbFree() { const T = new Set(), M = new Set(); for (const k of ['g', '
   if (typeof RING !== 'undefined' && RING.capM) { RING.capM.map = RING.capM.emissiveMap = null; RING.capM.needsUpdate = true; } /* the ring menu's posts share the atlas (hidden in play): re-given it by the next build */
   for (const t of T) t.dispose(); for (const m of M) m.dispose();
   for (const c of [CHB.atlas && CHB.atlas.cv, CHB.atlas && CHB.atlas.ev, CHB.decCv, CHB.holoCv]) if (c) { c.width = c.height = 1; } /* release the canvas pixels now (Safari holds them) */
-  CHB.atlas = CHB.decTex = CHB.holoTex = CHB.decCv = CHB.holoCv = CHB.mats = null; CHC.list = []; CHC.mesh = null; CHC.sp = null; CHC.armsOf = null; CHB.gen = null; CHB.ready = false; CHB.layers = {}; CHAMBER.ready = false; CHAMBER.anchors = null; }
+  CHB.atlas = CHB.decTex = CHB.holoTex = CHB.decCv = CHB.holoCv = CHB.mats = null; CHC.list = []; CHC.mesh = null; CHC.sp = null; CHC.armsOf = null; CHNC.m = null; if (CHNC.cv) CHNC.cv.width = CHNC.cv.height = 1; CHNC.cv = CHNC.tex = null; document.body.classList.remove('ncard3d'); CHB.gen = null; CHB.ready = false; CHB.layers = {}; CHAMBER.ready = false; CHAMBER.anchors = null; }
 setInterval(() => { if (typeof selecting !== 'undefined' && !selecting && (CHB.g || CHB.kitG || CHB.pieceG)) chbFree(); }, 1500);
 // the sandbox views: TITLE = the game's title camera; WIDE = the whole chamber; KIT = the pieces in rows
 function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R = CHB.view === 'KIT' ? CHB.kitG : CHB.view === 'PIECE' ? CHB.pieceG : CHB.g; if (!R) return; const port = innerWidth < innerHeight;
@@ -785,6 +820,7 @@ function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R =
   mk('CHAMBER HERO LIGHT', () => CHB.heroLight, () => { CHB.heroLight = CHB.heroLight === 'WARM' ? 'TITLE' : 'WARM'; try { localStorage.setItem('jax.chbhero', CHB.heroLight); } catch (e) {} });
   mk('TW HOLO IN CHAMBER', () => typeof TW !== 'undefined' ? TW.holoCh : '-', () => { if (typeof TW === 'undefined') return; TW.holoCh = { HIDE: 'DIM', DIM: 'ON', ON: 'HIDE' }[TW.holoCh] || 'HIDE'; try { localStorage.setItem('jax.tholoch', TW.holoCh); } catch (e) {} });
   mk('TITLE DRUM IN CHAMBER', () => typeof TBAY !== 'undefined' && TBAY.drum ? 'ON' : 'OFF', () => { if (typeof TBAY !== 'undefined') TBAY.drum = !TBAY.drum; });
+  mk('NAME CARD', () => CHNC.mode, () => { CHNC.mode = CHNC.mode === '3D' ? 'DOM' : '3D'; try { localStorage.setItem('jax.ncard3d', CHNC.mode); } catch (e) {} });
   mk('CHAMBER Q', () => CHB.q, () => { CHB.q = CHB.q === 'HI' ? 'LO' : 'HI'; try { localStorage.setItem('jax.chbq', CHB.q); } catch (e) {} chbFree(); });
   mk('CHAMBER PRINTER', () => CHB.printer, () => { CHB.printer = CHB.printer === 'HIDE' ? 'SHOW' : 'HIDE'; });
   mk('CHAMBER VIEW', () => CHB.view + (CHB.view === 'PIECE' ? ' ' + CHB.piece : ''), () => { if (CHB.view === 'PIECE') { const K = Object.keys(CHPC), i = K.indexOf(CHB.piece); if (i < K.length - 1) { CHB.piece = K[i + 1]; return; } } CHB.view = { TITLE: 'WIDE', WIDE: 'KIT', KIT: 'PIECE', PIECE: 'TITLE' }[CHB.view]; if (CHB.view === 'PIECE') CHB.piece = 'platform'; });
