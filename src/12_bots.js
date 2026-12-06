@@ -207,7 +207,7 @@ function botMelee(a, b, m, push) { for (const B of BOT.list) { if (B.down || !B.
     if (MELV.block && !(B.mstunT > 0) && melDodgeBot(B)) { melCountered(B); return null; } /* it dodged mid-blow: countered (not once caught: L) */ const X = vsmBlow(B, m, B.hp); if (botHurt(B, X.dmg, push, BOT.you, 'melee', _bV.clone())) vsmBot(B, X, push); return _bV.clone(); } return null; }
 function botBlast(p, R, power = 1) { const by = BOT.shooter || BOT.you; for (const B of BOT.list) { if (B.down || !B.root.visible || (by !== B && !botHostile(by, B))) continue; const d = Math.hypot(B.pos.x - p.x, B.pos.y + .9 - p.y, B.pos.z - p.z); if (d > R + .9) continue;
   botHurt(B, Math.round((d < R * .5 ? 5 : 3) * Math.max(.5, power)), _bV2.set(B.pos.x - p.x, 0, B.pos.z - p.z), BOT.shooter || BOT.you, 'blast', null); } }
-function botHurt(B, dmg, dir, by, kind, at) { if (B.down) return false; if (B.grace > 0) { if (B.root.visible) rshHit(B.pos, dir); return false; } /* the RESPAWN SHIELD takes it */ if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
+function botHurt(B, dmg, dir, by, kind, at) { if (B.down) return false; if (B.grace > 0) { if (B.root.visible) rshHit(B.pos, dir); return false; } /* the RESPAWN SHIELD takes it */ if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= typeof enAbsorbBot === 'function' ? enAbsorbBot(B, dmg, kind) : dmg; /* (12e) ENERGY first */ if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
   const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3; B.vel.x += dir.x / l * k; B.vel.z += dir.z / l * k; if (kind !== 'bullet') { B.vel.y = Math.max(B.vel.y, kind === 'blast' ? 7 : 4); B.grounded = false; }
   if (kind !== 'bullet') botOnce(B, 'hitback', .35); B.brain.hurtBy = by; B.brain.hurtAt = BOT.t;
   if (by && by !== B) { const sp = by === BOT.you ? player.pos : by.pos ? by.pos : (by.net != null && NET.peers[by.net] && NET.peers[by.net].model ? NET.peers[by.net].model.position : null); if (sp) { const mem = B.brain.mem || (B.brain.mem = new Map()); let m = mem.get(by); if (!m) { m = { p: new THREE.Vector3(), t: 0, first: BOT.t }; mem.set(by, m); } if (BOT.t - m.t > .5) { m.p.copy(botJit(sp)); m.t = BOT.t; } } } /* (I) shot: it knows roughly where from */
@@ -221,7 +221,7 @@ function botDie(B, by) { B.hp = 0; B.down = BOTX.downT; B.d++; B.tagDirty = 1; B
   for (let q = 0; q < 14; q++) spark(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z).clone(), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.3, .6), rand(.25, .4), 8 + Math.floor(rand(0, 4)), [1.6, .4, .8], { drag: 2 }); }
 function botHurtPlayer(B, dmg, dir, kind) { const P = player; if (P.down || selecting) return; const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3;
   P.vel.x += dir.x / l * k; P.vel.z += dir.z / l * k; if (kind !== 'bullet') { P.vel.y = Math.max(P.vel.y, kind === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
-  P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, Math.max(1, Math.round(dmg))); P.netHit = 1; /* lands through GOD mode, like a VERSUS hit (04 hpTick) */
+  P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, Math.max(1, Math.round(dmg))); P.netHit = 1; P.hitKind = kind; /* lands through GOD mode, like a VERSUS hit (04 hpTick) */
   BOT.lastBy = B; BOT.lastByT = performance.now(); B.hits++; P.hitFrom = B.pos.clone(); P.hitFromT = performance.now(); /* the damage arc points at it (12b) */ }
 // (04 hpTick) her HP hit 0: the bot that hit her last (within 6 s) scores
 function botKO() { if (!BOT.list.length) return; BOT.youD++; const by = BOT.lastBy; if (by && BOT.list.includes(by) && performance.now() - BOT.lastByT < 6000) by.k++; BOT.lastBy = null; }
@@ -431,6 +431,7 @@ function botTag(B) { if (!B.tag) { const cv = document.createElement('canvas'); 
   if (B.tagDirty) { const c = B.cv.getContext('2d'), foe = botHostile(BOT.you, B); c.clearRect(0, 0, 256, 64); c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.lineWidth = 6;
     c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(46, 4, 164, 12); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(48, 6, 160 * Math.max(0, B.hpTr ?? B.hp) / HP.max, 8);
     c.fillStyle = B.hp > HP.max * .3 ? (foe ? '#ff5a6a' : '#5dff9a') : '#ff2a3a'; c.fillRect(48, 6, 160 * Math.max(0, B.hp) / HP.max, 8);
+    if (typeof EN !== 'undefined' && EN.on) { c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(46, 15, 164, 6); c.fillStyle = '#bff6ff'; c.fillRect(48, 16, 160 * Math.max(0, B.en ?? EN.max) / EN.max, 4); } /* (12e) its ENERGY under the HP */
     c.strokeStyle = 'rgba(0,0,0,.75)'; c.fillStyle = foe ? '#ff6a7a' : '#5affe0'; const nm = B.name + ' [BOT]'; c.strokeText(nm, 128, 44); c.fillText(nm, 128, 44);
     B.tag.material.map.needsUpdate = true; B.tagDirty = 0; }
   B.tag.visible = B.root.visible && !B.down; if (!B.tag.visible) return;

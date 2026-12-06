@@ -90,7 +90,7 @@ const PWD = {
   rapid: { name: 'RAPID', c: 0xffe23a, dur: 10, glyph: '≋', parts: [['bar', 0, .1, 0, 0, 0, 0], ['bar', 0, 0, 0, 0, 0, 0], ['bar', 0, -.1, 0, 0, 0, 0]] },
   spread: { name: 'SPREAD', c: 0xff3ad2, dur: 10, glyph: '⋔', parts: [['fan', 0, 0, 0, 0, 0, -Math.PI / 2], ['fan', 0, 0, 0, 0, 0, -Math.PI / 2 + .55], ['fan', 0, 0, 0, 0, 0, -Math.PI / 2 - .55]] },
   pierce: { name: 'PIERCE', c: 0xb48cff, dur: 12, glyph: '⟶', parts: [['needle', 0, 0, 0, 0, 0, Math.PI / 2]] },
-  shield: { name: 'SHIELD', c: 0x4aa8ff, dur: 8, glyph: '◎', parts: [['shell', 0, 0, 0, 0, 0, 0], ['core', 0, 0, 0, 0, 0, 0]] },
+  shield: { name: 'OVERSHIELD', c: 0x4aa8ff, /* (Colin, Dec 6) the invincibility pickup is the OVERSHIELD: the SHIELD bar supercharged (12e) */ dur: 8, glyph: '◎', parts: [['shell', 0, 0, 0, 0, 0, 0], ['core', 0, 0, 0, 0, 0, 0]] },
   /* (1029) the DRONE power-ups (12c): thrown up from the rail, never a timed bullet mod (drone: 1 keeps them out of the random power roll + pwOn) */
   radar: { name: 'RADAR DRONE', c: 0x3aff9a, dur: 20, glyph: '◉', drone: 1, parts: [['core', 0, 0, 0, 0, 0, 0]] },
   helper: { name: 'HELPER DRONE', c: 0xffbe3c, dur: 30, glyph: '⌖', drone: 1, parts: [['core', 0, 0, 0, 0, 0, 0]] } };
