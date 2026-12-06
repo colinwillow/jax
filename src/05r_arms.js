@@ -396,7 +396,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
 //    piston -> the piston drops away -> the crate lands on the shut blades (clunk) -> the blades close all the way, the light dies -> it's LOOT
 //    (a breakable 05g crate / a 01 red barrel). Floor note: whatever floor the iris sits in needs a hole of radius r + .1 and `depth` m of room under it.
 // Draws: shut = rim + rim light + blades (3); while open + the shaft, the lift, the spill, the crate.
-const IRIS = { n: 9, list: [], sgn: 1 };
+const IRIS = { n: 9, list: [], sgn: -1, swMax: 1.2 };
 const _iM = new THREE.Matrix4(), _iQ = new THREE.Quaternion(), _iP = new THREE.Vector3(), _iY = new THREE.Vector3(0, 1, 0), _iS = new THREE.Vector3(1, 1, 1);
 IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n = IRIS.n, root = new THREE.Group(); root.name = 'iris'; if (o.at) root.position.copy(o.at); (o.parent || scene).add(root);
   const W = r * .62; /* the rim's width (it hides the open blades) */
@@ -462,9 +462,9 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
   I.open = () => { I.apT = 1; I.lightT = 1; }; I.close = () => { I.apT = 0; I.lightT = 0; }; I.drop = (kind = 'crate', done) => irisDrop(I, kind, done);
   irisPose(I); IRIS.list.push(I); return I; };
 /* the aperture ap (0 shut .. 1 open) -> each blade's swing about its pin; ap -> the radius left open ~ r * ap */
-function irisPose(I) { const n = I.n, r = I.r, sw = IRIS.sgn * 2 * Math.asin(clamp(I.ap, 0, 1) * .5) * 1.85; if (I.drive) I.drive.rotation.y = IRIS.sgn * I.ap * .55;
+function irisPose(I) { const n = I.n, r = I.r, sw = IRIS.sgn * IRIS.swMax * (1 - Math.cos(clamp(I.ap, 0, 1) * Math.PI)) / 2; if (I.drive) I.drive.rotation.y = IRIS.sgn * I.ap * .55;
   for (let i = 0; i < n; i++) { const a = i / n * 6.2832; _iQ.setFromAxisAngle(_iY, -a); const px = I.pin.x, pz = I.pin.y; const ca = Math.cos(a), sa = Math.sin(a);
-    _iP.set(px * ca - pz * sa, .012 - i * .0012, -(px * sa + pz * ca)); const q2 = new THREE.Quaternion().setFromAxisAngle(_iY, -a - sw); _iM.compose(_iP, q2, _iS); I.blades.setMatrixAt(i, _iM); }
+    _iP.set(px * ca - pz * sa, .012 - i * .0012, -(px * sa + pz * ca)); const q2 = new THREE.Quaternion().setFromAxisAngle(_iY, a - sw); /* the pin sits at +a round the ring: the blade turns with it, then swings by sw about its pin */ _iM.compose(_iP, q2, _iS); I.blades.setMatrixAt(i, _iM); }
   I.blades.instanceMatrix.needsUpdate = true; const vis = I.ap > .01 || I.lightK > .01 || I.liftY > -I.depth; I.shaft.visible = I.ribM.visible = I.lift.visible = vis; I.spill.visible = I.lightK > .01; }
 function irisDrop(I, kind, done) { if (I.st !== 'shut' && I.st !== 'idle') return false; I.kind = kind; I.onDone = done || null; I.st = 'warn'; I.t = 0; I.liftY = I.liftT = -I.depth - .1;
   const w = I.root.getWorldPosition(new THREE.Vector3());

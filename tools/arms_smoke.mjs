@@ -33,3 +33,14 @@ let r; try { r = f(...Object.values(env)); } catch (e) { console.error('SMOKE FA
 console.log(JSON.stringify(r));
 if (r.badPoses.length || r.opened < 3 || r.drops.length < 5) { console.error('SMOKE FAIL: ' + (r.badPoses.length ? 'NaN poses ' + r.badPoses : '') + (r.opened < 3 ? ' boxes opened ' + r.opened + '/3' : '') + (r.drops.length < 5 ? ' drops ' + r.drops : '')); process.exit(1); }
 console.log('arms smoke ok');
+// the IRIS geometry check: shut, every blade's inner tip meets at the centre; open, the hole is clear to ~r
+{ const g = new Function(...Object.keys(env), pre + '\n' + src + `
+  const I = IRIS.make({ at: new THREE.Vector3(), r: .7, depth: 2.6 }); const out = {};
+  for (const ap of [0, .5, 1]) { I.ap = ap; irisPose(I); const M = new THREE.Matrix4(), pos = I.blades.geometry.attributes.position, v = new THREE.Vector3(); let minR = 9, cov = 0;
+    /* how much of the centre disc is covered: sample points on radii, test inside any blade (2D, via the blade's triangles) */
+    const tris = []; for (let i = 0; i < I.n; i++) { I.blades.getMatrixAt(i, M); const idx = I.blades.geometry.index; const P = k => v.fromBufferAttribute(pos, k).applyMatrix4(M).clone();
+      const N = idx ? idx.count : pos.count; for (let t = 0; t < N; t += 3) { const a = P(idx ? idx.getX(t) : t), b = P(idx ? idx.getX(t + 1) : t + 1), c = P(idx ? idx.getX(t + 2) : t + 2); tris.push([a, b, c]); } }
+    const inside = (x, z) => tris.some(([a, b, c]) => { const d = (p, q, r2) => (p.x - r2.x) * (q.z - r2.z) - (q.x - r2.x) * (p.z - r2.z); const s1 = d({ x, z }, a, b), s2 = d({ x, z }, b, c), s3 = d({ x, z }, c, a); return !((s1 < 0 || s2 < 0 || s3 < 0) && (s1 > 0 || s2 > 0 || s3 > 0)); });
+    let n = 0; for (let k = 0; k < 400; k++) { const rr = .7 * Math.sqrt(Math.random()) * .95, a = Math.random() * 6.283; n++; if (inside(Math.cos(a) * rr, Math.sin(a) * rr)) cov++; } out[ap] = +(cov / n).toFixed(2); }
+  return out;`); const cv = g(...Object.values(env)); console.log('iris centre covered (ap 0 / .5 / 1):', JSON.stringify(cv));
+  if (!(cv[0] > .97 && cv['1'] < .05 && cv['0.5'] > .1 && cv['0.5'] < .8)) { console.error('SMOKE FAIL: the iris must cover the hole shut (>97%), leave it clear open (<5%) and part-way at half', JSON.stringify(cv)); process.exit(1); } }
