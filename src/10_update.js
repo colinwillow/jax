@@ -1298,6 +1298,10 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// FULL-CHARGE CLINK (build 1059, 06 FCLINK): the 'ting' at the instant a held charge is full (rising rocket / uppercut, slingshot bomb). Each tap previews it. (jax.fcclink)
+{ const b = document.createElement('button'), lb = () => b.textContent = 'FULL-CHARGE CLINK: ' + (FCLINK.on ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FCLINK.on = !FCLINK.on; try { localStorage.setItem('jax.fcclink', FCLINK.on ? '1' : '0'); } catch (er) {} lb(); audio(); if (FCLINK.on) sfxFullCharge(); });
+  perfRow('AUDIO', b); }
 // VO CHATTER (BARKS, docs/VOICE_LINES.md 6): how chatty the hero's kill barks are -- LOW / NORMAL / HIGH / OFF (jax.vochat) + VO COOLDOWN, the global gap between barks (jax.vocd).
 { const b = document.createElement('button'), lb = () => b.textContent = 'VO CHATTER: ' + CHAT.mode.toUpperCase(); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CHAT.mode = CHAT.modes[(CHAT.modes.indexOf(CHAT.mode) + 1) % CHAT.modes.length]; try { localStorage.setItem('jax.vochat', CHAT.mode); } catch (er) {} lb(); });

@@ -83,3 +83,5 @@ account (eleven_v3 TTS + Sound Effects), from the script in docs/VOICE_LINES.md,
 library voices). Use is under the account's ElevenLabs plan terms. Processed here (trim, pitch, robot / insect / arena treatment, loudness).
 - VO re-render: no pitch shifting. PINK (vo_pk_*): ElevenLabs Voice Library voice Aerisita (Colin's pick from auditions), eleven_v3.
 - BARKS (vo_<hero>_t1_* reacts for every hero, vo_pk_t2_* / vo_pk_t3_* PINK's bratty lines): ElevenLabs eleven_v3, the heroes' own voices (tools/vo_voices.json); ROACH's T1 = Sound Effects.
+
+FULL-CHARGE CLINK, build 1059 (audio/fc_clink.mp3): synthesised offline by tools/sfx_clink.py (a struck-bell 'ting' from inharmonic partials) -- original, no samples.

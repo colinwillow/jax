@@ -42,7 +42,7 @@ addEventListener('focus', audioWake); addEventListener('pageshow', audioWake);
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (AC && AC.state !== 'running') audioWake(); }, true);
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
-const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'],
+const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059) the FULL-CHARGE CLINK (tools/sfx_clink.py) */
   // (KILL CALLOUTS, 12b KF) the ANNOUNCER's lines + each voice set's KILL lines (audio/ann_* / kv_*: Piper TTS, public-domain / CC0 / CC BY voices, audio/CREDITS.txt)
   ann_shatter: ['ann_shatter_1'], ann_double: ['ann_double_1'], ann_triple: ['ann_triple_1'], ann_multi: ['ann_multi_1'], ann_spree: ['ann_spree_1'], ann_revenge: ['ann_revenge_1'], ann_first: ['ann_first_1'],
   kv_cy: ['kv_cy_1', 'kv_cy_2', 'kv_cy_3'], kv_pe: ['kv_pe_1', 'kv_pe_2', 'kv_pe_3'], kv_ye: ['kv_ye_1', 'kv_ye_2', 'kv_ye_3'], kv_qt: ['kv_qt_1', 'kv_qt_2', 'kv_qt_3'], kv_xm: ['kv_xm_1', 'kv_xm_2', 'kv_xm_3'], kv_br: ['kv_br_1', 'kv_br_2', 'kv_br_3'],
@@ -505,6 +505,13 @@ function sfxThud() { sfxSet('imp_knock', .45, .85, 1.05); }
 function sfxPickup() { sfxSet('powerup', .55, 1.05, 1.2); }
 function sfxTick() { sfxSet('imp_rock', .12, 1.2, 1.5); }
 function sfxClink() { sfxSet('ping', .3, 1.1, 1.3); }
+// FULL-CHARGE CLINK (build 1059, his: "at FULL charge it needs a satisfying clink ... something that feels nice on the brain"): ONE sound for 'full, let go now'
+// on every held charge -- the rising rocket / uppercut (05g rktTick) and the slingshot bomb pull (gsKnob's last notch). A small struck-bell 'ting'
+// (audio/fc_clink.mp3, tools/sfx_clink.py), played once at the instant of full, with the charge's own flash + a light haptic at the call site.
+// The grenade COOK is not one of these: its full = the fuse runs out (a warning, not 'release now'). Perf AUDIO > FULL-CHARGE CLINK ON / OFF (jax.fcclink).
+const FCLINK = { on: (() => { try { return localStorage.getItem('jax.fcclink') !== '0'; } catch (e) { return true; } })(), vol: .6 };
+function sfxFullCharge(old) { if (FCLINK.on && sfxSet('fc_clink', FCLINK.vol, .995, 1.005)) return; if (old) old(); }
+{ const T = setInterval(() => { try { if (AC && sndGet('fc_clink')) clearInterval(T); } catch (e) {} }, 1000); } /* decoded AHEAD (sndGet decodes on first ask): the first full charge already clinks */
 function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punch + the motor roar (was a noise sweep) */
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
@@ -612,7 +619,8 @@ function slingDraw(kx, ky) { const c = GBTN.c, kr = GBTN.kr || 20, A = gStick.qu
   for (const e of [A, Lb, Rb]) e.style.display = ''; Lb.setAttribute('x1', c - GBTN.R * .78); Lb.setAttribute('y1', c - 6); Rb.setAttribute('x1', c + GBTN.R * .78); Rb.setAttribute('y1', c - 6);
   for (const e of [Lb, Rb]) { e.setAttribute('x2', c + kx); e.setAttribute('y2', c + ky); } const l = Math.hypot(kx, ky), u = l > 1 ? 1 / l : 0, len = l * .9; A.setAttribute('x2', c - kx * u * len); A.setAttribute('y2', c - ky * u * len);
   const k = Math.min(1, l / GBTN.R); Lb.setAttribute('stroke-width', 4.5 - 2.5 * k); Rb.setAttribute('stroke-width', 4.5 - 2.5 * k); /* the band thins as it stretches */
-  const n = Math.floor(k * 8); if (n > BSLING.notch) { sfxSet('ui', .12 + .14 * k, .55 + .7 * k, .6 + .7 * k); if (n === 8) haptic(8); } BSLING.notch = n; }
+  const n = Math.floor(k * 8); if (n > BSLING.notch) { if (n === 8) { sfxFullCharge(() => sfxSet('ui', .26, 1.25, 1.3)); haptic(12); try { gStick.animate([{ filter: 'brightness(2.2)', transform: gStick.style.transform + ' scale(1.08)' }, { filter: 'none', transform: gStick.style.transform }], { duration: 180 }); } catch (e) {} } /* (1059) FULL: the clink + a pop of the stick */
+    else sfxSet('ui', .12 + .14 * k, .55 + .7 * k, .6 + .7 * k); } BSLING.notch = n; }
 function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK() && AIRG.mode !== 'ARC+DOWN') { gb.air = true; airNadeAim(); return; } /* (build 677) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (selecting || gb) return; try { bombBtn.setPointerCapture(e.pointerId); } catch (er) {}
   const r = bombBtn.getBoundingClientRect(); gb = { id: e.pointerId, t0: performance.now(), cx: r.left + r.width / 2, cy: r.top + r.height / 2, kx: 0, ky: 0, stick: false, out: false }; });
