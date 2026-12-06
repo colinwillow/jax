@@ -57,4 +57,5 @@
 11b_map
 12_bots
 12b_hitfx
+12c_celebrate
 12c_drone

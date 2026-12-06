@@ -226,7 +226,7 @@ const KF = { on: true, ann: true, hero: true, vol: 1, stop: 0, win: 4.5, total: 
 try { const o = JSON.parse(localStorage.getItem('jax.kf') || 'null'); if (o) { if (o.ann != null) KF.ann = !!o.ann; if (o.hero != null) KF.hero = !!o.hero; if (o.vol >= 0 && o.vol <= 2) KF.vol = +o.vol; if (o.on != null) KF.on = !!o.on; if (o.stop >= 0 && o.stop <= 60) KF.stop = +o.stop; } } catch (e) {}
 const KFW = { first: ['FIRST BLOOD', 'ann_first', '#ff3a4a'], revenge: ['REVENGE', 'ann_revenge', '#ffb43a'], multi: ['MULTI KILL', 'ann_multi', '#ff4fc8'], triple: ['TRIPLE KILL', 'ann_triple', '#ff4fc8'],
   double: ['DOUBLE KILL', 'ann_double', '#5affe0'], spree: ['KILLING SPREE', 'ann_spree', '#ffe23a'], shatter: ['SHATTERED', 'ann_shatter', '#ffffff'] };
-function kfKill(name, key) { if (!KF.on) return; const now = performance.now(); KF.multi = now - KF.multiT < KF.win * 1000 ? KF.multi + 1 : 1; KF.multiT = now; KF.streak++; KF.total++;
+function kfKill(name, key) { try { celeKill(); } catch (e) {} /* (12c) her KILL CELEBRATION */ if (!KF.on) return; const now = performance.now(); KF.multi = now - KF.multiT < KF.win * 1000 ? KF.multi + 1 : 1; KF.multiT = now; KF.streak++; KF.total++;
   let k = 'shatter'; if (KF.total === 1) k = 'first'; else if (key != null && key === KF.lastKiller) { k = 'revenge'; KF.lastKiller = null; } else if (KF.multi >= 4) k = 'multi'; else if (KF.multi === 3) k = 'triple'; else if (KF.multi === 2) k = 'double'; else if (KF.streak === 5 || KF.streak === 10) k = 'spree';
   const [word, snd, col] = KFW[k]; kfSlam(word, (name || 'THEM').toUpperCase(), col, k !== 'shatter'); kfSting(k !== 'shatter');
   if (KF.ann && now - KF.annT > 700) { KF.annT = now; setTimeout(() => { try { sfxSet(snd, .95 * KF.vol, .99, 1.01); } catch (e) {} }, 110); }
