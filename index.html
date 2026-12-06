@@ -415,6 +415,7 @@ window.embMount = function (L, opt) { opt = opt || {};
     + ' #emb svg { display: block; width: 100%; height: auto; overflow: visible; } #load.emb #lbar { visibility: hidden; } #load.emb #lmsg { visibility: visible; }'
     + ' @media (min-aspect-ratio: 1/1) { #emb { width: min(62vw, 620px, 96vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } }'
     + ' @keyframes embBlink { 0%, 58% { opacity: 1; } 59%, 100% { opacity: .12; } } #emb-pressimg.blink { animation: embBlink 1.05s steps(1, end) infinite; }'
+    + ' @keyframes embBreathe { 0%, 100% { opacity: 1; } 50% { opacity: .72; } } #emb-pressimg.blink.logo { animation-name: embBreathe; animation-timing-function: ease-in-out; }'
     + ' @keyframes embGlim { 0% { transform: translateX(-140px); } 38%, 100% { transform: translateX(560px); } } #emb-glim.go { animation: embGlim 2.9s cubic-bezier(.4,0,.3,1) infinite; }';
   if (!st.parentNode) document.head.appendChild(st); L.classList.add('emb');
   var box = document.createElement('div'); box.id = 'emb'; var S = document.createElementNS(NS, 'svg'); S.setAttribute('viewBox', '0 0 1000 700'); box.appendChild(S); L.appendChild(box);
@@ -475,14 +476,18 @@ window.embMount = function (L, opt) { opt = opt || {};
   W.load = el('g', {}, W.g); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = opt.word || 'LOADING'; });
   (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = opt.word || 'LOADING'; })();
   W.start = el('g', { opacity: 0 }, W.g);
-  W.press = el('g', { id: 'emb-pressimg' }, W.start); /* (1093) HOLD (the press-and-hold charge), lettered in the neon: a cyan glow + body + a hot core */
-  [[16, .14], [8, .3], [3.2, 1]].forEach(function (k, ii) { var tx = el('text', { x: 493, y: 400, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 900, 'font-style': 'italic', 'font-size': 96, 'letter-spacing': 14,
-    fill: ii === 2 ? '#e8fdff' : 'none', stroke: ii === 2 ? '#7ff7ff' : '#22e8ff', 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.press); tx.textContent = (function () { try { var v = localStorage.getItem('jax.holdstart'); return v && v !== 'TAP' ? 'HOLD' : 'PRESS'; } catch (e) { return 'PRESS'; } })(); }); /* (his: TAP is the default -- the word follows the HOLD TO START switch) */
-  el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50, preserveAspectRatio: 'xMidYMid meet' }, W.start);
+  W.press = el('g', { id: 'emb-pressimg' }, W.start); /* (1213: class logo when it holds his START logo) */ /* (1093) HOLD (the press-and-hold charge), lettered in the neon: a cyan glow + body + a hot core */
+  var HOLDW = (function () { try { var v = localStorage.getItem('jax.holdstart'); return !!(v && v !== 'TAP'); } catch (e) { return false; } })(); /* (1213) */
+  if (HOLDW) [[16, .14], [8, .3], [3.2, 1]].forEach(function (k, ii) { var tx = el('text', { x: 493, y: 400, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 900, 'font-style': 'italic', 'font-size': 96, 'letter-spacing': 14,
+    fill: ii === 2 ? '#e8fdff' : 'none', stroke: ii === 2 ? '#7ff7ff' : '#22e8ff', 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.press); tx.textContent = 'HOLD'; }); /* (his: TAP is the default -- the word follows the HOLD TO START switch) */
+  /* (1213, his: "instead of the words PRESS and START it should just be the word START -- we don't need PRESS anymore, use this logo instead") his graffiti
+     START logo (images/ui/menu/start_logo.webp, glow + outline baked in) in the PRESS slot: it takes the pulse, the beat glow, the glimmer, the burst; HOLD mode keeps its word */
+  else el('image', { href: './images/ui/menu/start_logo.webp', x: 278, y: 333, width: 430, height: 144, preserveAspectRatio: 'xMidYMid meet' }, W.press); if (!HOLDW) W.press.classList.add('logo');
+  if (HOLDW) el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50, preserveAspectRatio: 'xMidYMid meet' }, W.start);
   /* START's glimmer: a soft white band swept across, masked to the lettering (a luminance mask of the same image) */
-  var mk = el('mask', { id: 'emb-sm' + ID, maskUnits: 'userSpaceOnUse', x: 300, y: 420, width: 420, height: 72 }); el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50 }, mk);
+  var mk = el('mask', HOLDW ? { id: 'emb-sm' + ID, maskUnits: 'userSpaceOnUse', x: 300, y: 420, width: 420, height: 72 } : { id: 'emb-sm' + ID, maskUnits: 'userSpaceOnUse', x: 260, y: 320, width: 470, height: 170 }); el('image', HOLDW ? { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50 } : { href: './images/ui/menu/start_logo.webp', x: 278, y: 333, width: 430, height: 144 }, mk);
   var gl = el('linearGradient', { id: 'emb-gl' + ID, x1: 0, x2: 1, y1: 0, y2: 0 }); [[0, 0], [.5, .95], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#ffffff', 'stop-opacity': s[1] }, gl); });
-  var gm = el('g', { mask: 'url(#emb-sm' + ID + ')' }, W.start); W.glim = el('rect', { id: 'emb-glim', x: 220, y: 426, width: 90, height: 60, fill: 'url(#emb-gl' + ID + ')' }, gm);
+  var gm = el('g', { mask: 'url(#emb-sm' + ID + ')' }, W.start); W.glim = el('rect', { id: 'emb-glim', x: 220, y: HOLDW ? 426 : 326, width: 90, height: HOLDW ? 60 : 160, fill: 'url(#emb-gl' + ID + ')' }, gm);
   var LOW = el('g', { transform: 'translate(0 118)' }), B = {}; /* (1059) the bar a touch lower, under the bigger words */
   B.frame = el('g', {}, LOW); neon(B.frame, 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z', 1.7, null, MG, HOT); neon(B.frame, 'M 214 425 L 200 425 M 786 425 L 800 425', 1.6, null, MG, HOT); /* (his) the bar's frame stays PINK; only the fill is cyan */
   var cp = el('clipPath', { id: 'emb-clip' + ID }); el('path', { d: 'M 238 425 L 256 412 L 744 412 L 762 425 L 744 438 L 256 438 Z' }, cp);
