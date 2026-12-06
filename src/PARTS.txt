@@ -34,6 +34,7 @@
 05n_rubik
 05o_secbeacon
 05p_robugs
+05r_arms
 06_audio_input
 07_player
 07b_wallrun
