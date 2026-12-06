@@ -370,9 +370,12 @@ body.ringmenu #selplay, body.ringmenu #selmenu { display: none !important; } /* 
 body.flowsteps:not(.flowfighter) #select .row { display: none; }
 #flowtitle { position: absolute; left: 50%; transform: translateX(-50%); top: 60%; flex-direction: column; align-items: center; pointer-events: none; z-index: 3; white-space: nowrap; }
 #flowtitle b { font: italic 900 clamp(15px, 4.6vw, 26px) system-ui, -apple-system, sans-serif; letter-spacing: .1em; color: #f2fdff; text-shadow: 0 0 2px #fff, 0 0 8px #22e8ff, 0 0 16px rgba(255,58,210,.7), 2px 2px 0 #b0128c; }
-#flowgo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 5vh); z-index: 4; font: italic 900 clamp(20px, 6vw, 30px) system-ui, sans-serif; letter-spacing: .14em; color: #e8fdff; padding: .45em 1.6em .45em 1.8em;
-  background: linear-gradient(180deg, rgba(20,16,34,.92), rgba(8,6,16,.92)); border: 2px solid #36f4ff; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,58,210,.6) inset, 0 0 18px rgba(54,244,255,.45); }
-#flowgo span { color: #ff3ad2; }
+#flowgo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 4vh); z-index: 4; width: min(76vw, 440px); padding: 0; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#flowgo img { display: block; width: 100%; height: auto; pointer-events: none; transform-origin: 50% 55%; animation: flowPulse 1.6s ease-in-out infinite; }
+@keyframes flowPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+#flowgo.press img { animation: flowPress .32s cubic-bezier(.2,.8,.3,1); } @keyframes flowPress { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(1.06, .9); opacity: .75; } 60% { transform: scale(.97, 1.04); opacity: 1; } 100% { transform: scale(1); } }
+#flowgo.hit img { animation: flowHit .45s cubic-bezier(.2,.8,.3,1); } @keyframes flowHit { 0% { transform: scale(1); } 15% { transform: scale(1.12) translateX(-6px) rotate(-2deg); } 30% { transform: scale(1.06) translateX(5px) rotate(1.5deg); } 45% { transform: scale(1.03) translateX(-3px); } 65% { transform: translateX(2px); } 100% { transform: scale(1); } }
+@media (min-aspect-ratio: 1/1) { #flowgo { width: min(34vw, 380px); bottom: calc(env(safe-area-inset-bottom) + 3vh); } }
 @media (min-aspect-ratio: 1/1) { #flowtitle b { font-size: clamp(14px, 2.4vw, 24px); } }
 </style>
 <script type="importmap">
