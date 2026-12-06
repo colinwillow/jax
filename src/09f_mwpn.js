@@ -30,7 +30,7 @@ function mwpGo(side) { const P = player, W = mwpW(); if (!model || P.kd || P.rol
   const hand = MWPN.hands === 'RIGHT ONLY' ? 'Right' : side > 0 ? 'Right' : 'Left', s = MWPN.hands === 'RIGHT ONLY' ? side : side; /* the arc's sweep: toward the swipe */
   P.mwp = { side: s, hand, h, t: 0, dur: W.dur, hitT: new Map(), last: null, fin: false, air: !P.grounded, sm: null, bit: true, mw: true };
   MWPN.hand = hand; if (MWPN.hol0 === null) MWPN.hol0 = HOL.on; HOL.on = true; /* the guns holster for the slash */
-  P.yaw = h; if (L && typeof VSM !== 'undefined' && VSM.on) P.mwp.lv = clamp((L.d - 1.05) * VSM.str / Math.max(.05, W.dur * W.cut[0]), 0, 24); /* (L) MELEE MAGNET: she lunges onto it, arriving as the cut starts */
+  P.yaw = h; if (L && typeof VSM !== 'undefined' && VSM.on) P.mwp.lv = clamp((L.d - (typeof wmelArrive === 'function' ? wmelArrive() : 1.05)) * VSM.str / Math.max(.05, W.dur * W.cut[0]), 0, 24); /* (L) MELEE MAGNET: she lunges onto it, arriving as the cut starts */
   else if (P.grounded) { P.vel.x += Math.sin(h) * W.lunge; P.vel.z += Math.cos(h) * W.lunge; }
   try { if (!sfxSet(W.snd, .55, .95, 1.12)) sfxWhoosh(); sfxMeleeVoice('swing'); } catch (e) {}
   if (window.MWLOG) window.MWLOG.push({ ev: 'go', side, hand, h: +h.toFixed(2), clock: +clock.toFixed(2) });

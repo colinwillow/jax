@@ -16,16 +16,20 @@
 //    Colin's models (docs/MELEE_WEAPON_MODEL_SPEC.md). Perf PLAYER & MOVES: WEAPON LOCK-HIT, SWING SPRITES, WEAPON SWING SPEED.
 const WMEL = { on: true, fx: true, speed: 1, arc: 75, live: [],
   table: {
-    //          reach m  swing s  cut window    dmg x  style     sprite     grip bone            notes
-    saber:  { reach: 2.3, dur: .32, cut: [.18, .58], dmg: 1,   style: 'slash',  sprite: 'crescent', grip: 'weapon_root_right', tint: [0x40e8ff, 0xff3aa0] },
-    sword:  { reach: 2.2, dur: .34, cut: [.2, .6],   dmg: 1.1, style: 'slash',  sprite: 'crescent', grip: 'weapon_root_right', tint: [0xd8ffff, 0x40e8ff] },
-    axe:    { reach: 2.0, dur: .42, cut: [.26, .62], dmg: 1.4, style: 'slash',  sprite: 'crescent', grip: 'weapon_root_right', tint: [0xffd0a0, 0xff6a20] },
-    hammer: { reach: 1.9, dur: .5,  cut: [.34, .66], dmg: 1.8, style: 'smash',  sprite: 'ring',     grip: 'weapon_root_right', tint: [0xffe0a0, 0xff8020] },
-    mace:   { reach: 1.9, dur: .46, cut: [.3, .64],  dmg: 1.6, style: 'smash',  sprite: 'ring',     grip: 'weapon_root_right', tint: [0xffc0ff, 0xff3aa0] },
-    spear:  { reach: 3.0, dur: .36, cut: [.22, .5],  dmg: 1.2, style: 'thrust', sprite: 'line',     grip: 'weapon_root_right', tint: [0xd8ffff, 0x40e8ff] },
-    whip:   { reach: 3.4, dur: .4,  cut: [.36, .6],  dmg: .8,  style: 'lash',   sprite: 'streak',   grip: 'weapon_root_right', tint: [0xff9ad8, 0xff3aa0] } } };
+    //          reach m (her centre -> the tip + a body)  blade m (grip -> tip)  swing s  cut window  dmg x  style  sprite  grip bone
+    saber:  { reach: 2.6, blade: 1.2, dur: .32, cut: [.18, .58], dmg: 1,   style: 'slash',  sprite: 'crescent', grip: 'weapon_root_right', tint: [0x40e8ff, 0xff3aa0] },
+    sword:  { reach: 2.5, blade: 1.1, dur: .34, cut: [.2, .6],   dmg: 1.1, style: 'slash',  sprite: 'crescent', grip: 'weapon_root_right', tint: [0xd8ffff, 0x40e8ff] },
+    axe:    { reach: 2.3, blade: .8, dur: .42, cut: [.26, .62], dmg: 1.4, style: 'slash',  sprite: 'crescent', grip: 'weapon_root_right', tint: [0xffd0a0, 0xff6a20] },
+    hammer: { reach: 2.2, blade: .75, dur: .5,  cut: [.34, .66], dmg: 1.8, style: 'smash',  sprite: 'ring',     grip: 'weapon_root_right', tint: [0xffe0a0, 0xff8020] },
+    mace:   { reach: 2.2, blade: .75, dur: .46, cut: [.3, .64],  dmg: 1.6, style: 'smash',  sprite: 'ring',     grip: 'weapon_root_right', tint: [0xffc0ff, 0xff3aa0] },
+    spear:  { reach: 3.4, blade: 1.9, dur: .36, cut: [.22, .5],  dmg: 1.2, style: 'thrust', sprite: 'line',     grip: 'weapon_root_right', tint: [0xd8ffff, 0x40e8ff] },
+    whip:   { reach: 3.8, blade: 2.6, dur: .4,  cut: [.36, .6],  dmg: .8,  style: 'lash',   sprite: 'streak',   grip: 'weapon_root_right', tint: [0xff9ad8, 0xff3aa0] } } };
 try { const o = JSON.parse(localStorage.getItem('jax.wmel') || 'null'); if (o) { if (o.on != null) WMEL.on = !!o.on; if (o.fx != null) WMEL.fx = !!o.fx; if (o.speed >= .5 && o.speed <= 1.6) WMEL.speed = +o.speed; } } catch (e) {}
 const wmelRow = () => WMEL.table[MWPN.cur] || WMEL.table.saber;
+// (Colin, Dec 6: "bigger, a longer reach") the blade is sized to its row's length (grip -> tip, metres) once it's mounted; the lunge stops where the tip
+// reaches through the target (reach - 1 m), so the magnet, the lunge, the lock-hit and the visual agree
+function wmelSize() { if (!ARMS.pts || !ARMS.bladeS) return; const L0 = ARMS.pts.T.position.length() * ARMS.bladeS.x; if (L0 > 1e-4) ARMS.size = wmelRow().blade / L0; }
+const wmelArrive = () => Math.max(1.05, wmelRow().reach - 1);
 // the table drives the weapon's swing (MWPNS keeps its look: arc, lift, grip, size)
 function wmelApply() { for (const k in MWPNS) { const T = WMEL.table[k], W = MWPNS[k]; if (!T || !W) continue; if (W.dur0 == null) { W.dur0 = W.dur; W.cut0 = W.cut.slice(); }
     W.dur = T.dur / WMEL.speed; W.cut = T.cut.slice(); } }
@@ -33,7 +37,7 @@ wmelApply();
 // the swing: remember the hero it locked; its sprite at the cut
 mwpGo = (go => function (side) { const P = player, had = P.mwp, r = go.apply(this, arguments); const m = P.mwp;
   if (r && m && m !== had && !m.wm) { m.wm = 1; const L = typeof melAim === 'function' ? melAim(m.h, 0) : null; m.lk = L && L.hero ? L.G : null; m.fxDone = false; } return r; })(mwpGo);
-mwpTick = (tk => function (dt) { const P = player, m = P.mwp, W = mwpW(); tk.apply(this, arguments); if (!m) return; const u = m.t / m.dur, R = wmelRow();
+mwpTick = (tk => function (dt) { const P = player, m = P.mwp, W = mwpW(); if (ARMS.mount && ARMS.sizedFor !== ARMS.mount) { wmelSize(); ARMS.sizedFor = ARMS.mount; } tk.apply(this, arguments); if (!m) return; const u = m.t / m.dur, R = wmelRow();
   if (!m.fxDone && u >= W.cut[0]) { m.fxDone = true; if (WMEL.fx) try { wmelFx(R, m); } catch (e) {} }
   if (WMEL.on && m.lk && !m.lkDone && u >= (W.cut[0] + W.cut[1]) * .5) { m.lkDone = true; try { wmelLockHit(m, R); } catch (e) {} } })(mwpTick);
 // the lock-hit: the locked hero, still in reach + in front of the swing -> the shared hit path
@@ -56,7 +60,7 @@ function wfxGet(kind, col) { const L = WFX.pool[kind] || (WFX.pool[kind] = []); 
 function wfxLive(o, T, grow = 1, op = .85) { o.userData.t = 0; o.userData.T = T; o.userData.grow = grow; o.userData.op = op; o.userData.s0 = o.scale.x; o.material.opacity = op; WMEL.live.push(o); }
 function wmelFx(R, m) { const P = player, h = m.h, f = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), c = new THREE.Vector3(P.pos.x, P.pos.y + 1.15, P.pos.z), t = R.tint;
   if (R.style === 'slash') { for (let i = 0; i < 2; i++) { const o = wfxGet('crescent', t[i]); o.position.copy(c).addScaledVector(f, .25); o.rotation.set(-Math.PI / 2 + (m.side > 0 ? .22 : -.22), 0, 0);
-      o.rotateZ(h - Math.PI / 2 - 1.2); o.scale.setScalar(i ? 1.06 : .96); wfxLive(o, .2 + i * .05, 1.12, i ? .5 : .85); } }
+      o.rotateZ(h - Math.PI / 2 - 1.2); o.scale.setScalar((i ? 1.06 : .96) * R.reach / 2.1); wfxLive(o, .2 + i * .05, 1.12, i ? .5 : .85); } }
   else if (R.style === 'thrust') { const o = wfxGet('line', t[0]); o.position.copy(c).addScaledVector(f, 1.6); o.rotation.set(Math.PI / 2, 0, -h); o.scale.setScalar(1); wfxLive(o, .14, 1.25, .9); }
   else if (R.style === 'lash') { const o = wfxGet('streak', t[0]); o.position.copy(c); o.rotation.set(-Math.PI / 2, 0, 0); o.rotateZ(h - Math.PI / 2 - .95); o.scale.setScalar(1); wfxLive(o, .16, 1.1, .9);
     const tip = c.clone().addScaledVector(f, R.reach); for (let q = 0; q < 8; q++) spark(tip.clone(), new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.15, .25), rand(.06, .1), 8 + (q % 4), [2.4, .8, 1.8], { drag: 3 }); try { sfxSet('whoosh', .45, 1.5, 1.7); } catch (e) {} }
@@ -71,5 +75,34 @@ update = (up => function (dt) { const r = up.apply(this, arguments); wmelFxTick(
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.wmel', JSON.stringify({ on: WMEL.on, fx: WMEL.fx, speed: WMEL.speed })); } catch (e) {} };
   const b = document.createElement('button'), lb = () => b.textContent = 'WEAPON LOCK-HIT: ' + (WMEL.on ? 'ON (a locked swing connects in reach)' : 'OFF (the blade sweep only)'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WMEL.on = !WMEL.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
   const f = document.createElement('button'), lf = () => f.textContent = 'SWING SPRITES: ' + (WMEL.fx ? 'ON (per weapon style)' : 'OFF'); lf(); f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WMEL.fx = !WMEL.fx; lf(); save(); }); perfRow('PLAYER & MOVES', f);
+  const g = document.createElement('button'), lg = () => g.textContent = 'SABER GRIP: ' + (ARMS.grip === 'HAND' ? 'HAND AXIS (old)' : 'SWORD (blade out of the top of the fist, square to the forearm)'); lg(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARMS.grip = ARMS.grip === 'HAND' ? 'SWORD' : 'HAND'; lg(); try { localStorage.setItem('jax.sabergrip', ARMS.grip); } catch (er) {} }); perfRow('PLAYER & MOVES', g);
   if (typeof smNumRow === 'function') smNumRow('WEAPON SWING SPEED', () => WMEL.speed, v => { WMEL.speed = +v.toFixed(2); wmelApply(); save(); }, .5, 1.6, .1, v => 'x' + v.toFixed(1) + ' (' + Math.round(wmelRow().dur / v * 1000) + ' ms)', 'jax.wmelS');
-  if (window.JAX) window.JAX.wmel = { WMEL, hits: () => WMEL.hits || 0, row: () => wmelRow() }; }, 0);
+  if (window.JAX) window.JAX.wmel = { WMEL, hits: () => WMEL.hits || 0, row: () => wmelRow(), ARMS,
+    // the grip proof: the blade's axis vs her forearm (a sword grip ~ 90 deg; a claw along the arm ~ 0 / 180) + its length
+    grip: () => { if (!ARMS.pts || !ARMS.blade || !ARMS.blade.visible) return null; const rec = RECS[charId]; let fa = null, ha = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(ARMS.hand + 'ForeArm')) fa = o; if (o.isBone && o.name.endsWith(ARMS.hand + 'Hand')) ha = o; });
+      const t = ARMS.pts.T.getWorldPosition(new THREE.Vector3()), b0 = ARMS.root.getWorldPosition(new THREE.Vector3()), a = fa.getWorldPosition(new THREE.Vector3()), h = ha.getWorldPosition(new THREE.Vector3());
+      const bd = t.clone().sub(b0), fd = h.clone().sub(a); return { ang: +(Math.acos(Math.max(-1, Math.min(1, bd.dot(fd) / (bd.length() * fd.length())))) * 57.3).toFixed(1), len: +bd.length().toFixed(2), gripToHand: +b0.distanceTo(h).toFixed(3), hand: ARMS.hand, mode: ARMS.mode }; } }; }, 0);
+// ---------------------------------------------------------------- FULL-BODY KATANA SWINGS (Colin, Dec 6: "he's only doing it with his torso / arm. Those attacks are
+// supposed to be FULL-BODY, like SPINS: they were the KATANA attacks from KORAJIN. He's basically running and then just swinging his arm"). The saber's own
+// swing (09f mwpPose) is an arm layer over the run. With WMEL.full (default) a saber swipe plays the KORAJIN katana clips through the SAME full-body melee
+// chain the unarmed melee uses (09 meleeGo / meleeTick: the clip owns the body, locomotion yields, the lunge + the 1047 magnet carry her, the SWORD sweep
+// follows the blade): a RIGHT swipe opens katana_slash_1, a LEFT swipe katana_slash_3, the chain's 3rd hit is the finisher SPIN (katana_360h). (The katana
+// clips are baked mirrored onto her LEFT hand at load, 07 MIRROR -- the blade rides the hand that swings.) The lock-hit fires on each clip's own hit frame
+// (its MEL.clip `at`). The melee style / chains / arrive the swing borrows are put back when it ends. Perf PLAYER & MOVES: WEAPON SWING (FULL BODY / ARM).
+WMEL.full = (() => { try { return localStorage.getItem('jax.wmelfull') !== '0'; } catch (e) { return true; } })();
+WMEL.chain = { R: ['katana_slash_1', 'katana_slash_3', 'katana_360h'], L: ['katana_slash_3', 'katana_slash_1', 'katana_360h'] }; WMEL.kat = null;
+function wmelKatana(side) { const P = player; if (!model || P.kd || selecting) return false; if (P.melLockT && clock < P.melLockT) return false;
+  const had = P.mel, keep = WMEL.kat || { st: MEL.style, ch: MEL.chains.side, arr: MEL.arrive }, sm = SMASH.on, mo = MWPN.on;
+  MEL.style = 'SWORD'; MEL.chains.side = WMEL.chain[side > 0 ? 'R' : 'L']; MEL.arrive = wmelArrive(); ARMS.hand = MIRROR.on ? 'Left' : 'Right'; SMASH.on = false; MWPN.on = false;
+  let r = false; try { r = meleeGo({ x: side > 0 ? 1 : -1, y: 0 }, false); } finally { SMASH.on = sm; MWPN.on = mo; }
+  if (P.mel && P.mel !== had) { const m = P.mel; m.kat = 1; const L = typeof melAim === 'function' ? melAim(m.h, 0) : null; m.lk = L && L.hero ? L.G : null; m.fxDone = false; try { sfxSet(mwpW().snd, .55, .95, 1.12); } catch (e) {} }
+  if (P.mel || r) WMEL.kat = keep; else { MEL.style = keep.st; MEL.chains.side = keep.ch; MEL.arrive = keep.arr; }
+  return r; }
+mwpGo = (go => function (side) { return WMEL.full ? wmelKatana(side) : go.apply(this, arguments); })(mwpGo);
+meleeTick = (mt => function (dt) { const P = player, m = P.mel; if (ARMS.mount && ARMS.sizedFor !== ARMS.mount) { wmelSize(); ARMS.sizedFor = ARMS.mount; } mt.apply(this, arguments);
+  if (m && m.kat) { const R = wmelRow(); if (!m.fxDone && m.u >= m.at * .85) { m.fxDone = true; if (WMEL.fx) try { wmelFx(R, { h: m.h, side: m.ix % 2 ? -1 : 1, dur: m.dur }); } catch (e) {} }
+    if (WMEL.on && m.lk && !m.lkDone && m.u >= m.at) { m.lkDone = true; try { wmelLockHit(m, R); } catch (e) {} } }
+  if (WMEL.kat && !P.mel) { const K = WMEL.kat; WMEL.kat = null; MEL.style = K.st; MEL.chains.side = K.ch; MEL.arrive = K.arr; } })(meleeTick);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'WEAPON SWING: ' + (WMEL.full ? 'FULL BODY (the katana clips: steps, spins)' : 'ARM ONLY (the old arc over the run)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WMEL.full = !WMEL.full; lb(); try { localStorage.setItem('jax.wmelfull', WMEL.full ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
+  if (window.JAX && window.JAX.wmel) Object.assign(window.JAX.wmel, { mel: () => { const m = player.mel; return m ? { clip: m.clip, u: +m.u.toFixed(2), at: m.at, ix: m.ix, fin: m.fin, kat: !!m.kat } : null; }, style: () => MEL.style }); }, 0);

@@ -279,7 +279,7 @@ const swordTip = new THREE.Object3D(), swordMid = new THREE.Object3D(), swordBas
 // scales (and fades) from 0 to ARMS.size while a sword melee plays (ARMS.k eases: fast out, a little slower back in). Its tip / mid / base
 // points (measured off the blade mesh, children of the blade so they scale with it) drive the hit sweep, trail, hum and sparks.
 const ARMS = { gltf: null, mount: null, root: null, blade: null, k: 0, size: 1.35, out: 14, in: 7, hand: 'Left', base: .03, mode: 'BLADE' };
-try { const m = localStorage.getItem('jax.saber'); if (m === 'COVER' || m === 'BLADE') ARMS.mode = m; } catch (e) {} /* (build 255, his: "make her arm saber a little longer or bigger"): size 1 -> 1.35, scaled from the blade's base; JAX.ARMS.size tunes it live */
+ARMS.mode = 'BLADE'; ARMS.grip = 'SWORD'; try { if (localStorage.getItem('jax.sabergrip') === 'HAND') ARMS.grip = 'HAND'; } catch (e) {} /* (Colin, Dec 6: "drop the holster... grip it like a sword") the COVER (the forearm piece + the blade along the arm: the 'holster' and the 'Wolverine claw') is retired: only the blade in her fist */ /* (build 255, his: "make her arm saber a little longer or bigger"): size 1 -> 1.35, scaled from the blade's base; JAX.ARMS.size tunes it live */
 gltfLoader.load('./models/weapons/arm_saber.glb?v=' + BUILD, g => { ARMS.gltf = g; }, undefined, e => console.warn('arm saber', e));
 // WARM ON MOUNT (build 203, his: "when I swing my melee for the first time I think it's compiling a shader for the light sword, it hitches"):
 // the sabers mount AFTER the boot warm-up (warmAll) and stay hidden until a swing, so their programs compiled on the first swing. Now the
@@ -314,7 +314,7 @@ function armSaberMountCover(rec) { /* the build-390 ARM SABER: his forearm cover
   console.log('[arm saber] mounted');
   warmObj(ARMS.root); return true; }
 
-function armSaberSetMode(m) { ARMS.mode = m; try { localStorage.setItem('jax.saber', m); } catch (e) {} if (ARMS.root && ARMS.root.parent) ARMS.root.parent.remove(ARMS.root); ARMS.root = null; ARMS.mount = null; ARMS.k = 0; }
+function armSaberSetMode(m) { m = 'BLADE'; ARMS.mode = m; try { localStorage.setItem('jax.saber', m); } catch (e) {} if (ARMS.root && ARMS.root.parent) ARMS.root.parent.remove(ARMS.root); ARMS.root = null; ARMS.mount = null; ARMS.k = 0; }
 function armSaberMount(rec) { if (ARMS.mode === 'COVER') return armSaberMountCover(rec);
   if (!ARMS.gltf || !rec || ARMS.mount === rec) return !!ARMS.root;
   if (ARMS.root && ARMS.root.parent) ARMS.root.parent.remove(ARMS.root);
@@ -336,10 +336,18 @@ function armSaberMount(rec) { if (ARMS.mode === 'COVER') return armSaberMountCov
   console.log('[arm saber] blade mounted (in her fist)');
   warmObj(ARMS.root); return true; }
 const _amB = new THREE.Matrix4();
+// (Colin, Dec 6: "it comes out like a Wolverine claw... the hilt in the fist, the blade out of the TOP of the fist, perpendicular to the forearm, like a sword")
+// measured: off the hand's own thumb axis the blade stood only ~26 deg off her FOREARM through the swing clips (the fist's wrist bend). SWORD GRIP: the blade
+// is the thumb-side direction made PERPENDICULAR to her forearm (elbow -> wrist), its edge leading along the forearm: ~90 deg out of the top of the fist
+// whatever the wrist does. ARMS.grip 'HAND' = the old hand-axis mount (perf PLAYER & MOVES: SABER GRIP).
+const _sgpF = new THREE.Vector3(), _sgpH = new THREE.Vector3(), _sgpU = new THREE.Vector3(), _sgpE = new THREE.Vector3(), _sgpL = new THREE.Vector3();
 function armSaberPlace() { const F = gripFrame(ARMS.hand); if (!F || !ARMS.root) return false;
-  const e = F.x.clone().addScaledVector(F.up, -F.x.dot(F.up)).normalize(), fl = new THREE.Vector3().crossVectors(F.up, e); /* the blade: along the thumb, its edge along the hand */
-  _amB.makeBasis(F.up, e, fl).multiply(ARMS.localInv); const q = new THREE.Quaternion().setFromRotationMatrix(_amB);
-  const base = F.palm.clone().addScaledVector(F.up, ARMS.base); ARMS.root.matrix.compose(base, q, new THREE.Vector3(1, 1, 1)); ARMS.root.matrixWorldNeedsUpdate = true; ARMS.root.updateMatrixWorld(true); return true; }
+  let up = F.up, e = F.x.clone().addScaledVector(F.up, -F.x.dot(F.up)).normalize();
+  if (ARMS.grip !== 'HAND') { const rec = RECS[charId], key = ARMS.hand; rec.amFA = rec.amFA || {}; let fa = rec.amFA[key]; if (fa === undefined) { fa = null; rec.scene.traverse(o => { if (!fa && o.isBone && o.name.endsWith(key + 'ForeArm')) fa = o; }); rec.amFA[key] = fa; }
+    if (fa) { fa.getWorldPosition(_sgpF); const fd = _sgpH.copy(F.palm).sub(_sgpF).normalize(); const u = _sgpU.copy(F.up).addScaledVector(fd, -F.up.dot(fd)); if (u.lengthSq() < 1e-4) u.copy(F.z).addScaledVector(fd, -F.z.dot(fd)); u.normalize(); up = u; e = _sgpE.copy(fd).addScaledVector(u, -fd.dot(u)).normalize(); } }
+  const fl = _sgpL.crossVectors(up, e);
+  _amB.makeBasis(up, e, fl).multiply(ARMS.localInv); const q = new THREE.Quaternion().setFromRotationMatrix(_amB);
+  const base = F.palm.clone().addScaledVector(up, ARMS.base); ARMS.root.matrix.compose(base, q, new THREE.Vector3(1, 1, 1)); ARMS.root.matrixWorldNeedsUpdate = true; ARMS.root.updateMatrixWorld(true); return true; }
 function armSaberTick(dt) { const P = player, has = armSaberMount(RECS[charId]) && (ARMS.mode === 'COVER' || armSaberPlace()); if (!ARMS.root) return false;
   const want = has && MEL.style === 'SWORD' && !!P.mel && !P.mel.sm && !selecting ? 1 : 0; ARMS.k += (want - ARMS.k) * (1 - Math.exp(-(want ? ARMS.out : ARMS.in) * dt)); if (ARMS.k < .002) ARMS.k = 0;
   // (build 499, his: "I think it's because we corrected it for one character, which made it incorrect for a different character. Either correct it for all

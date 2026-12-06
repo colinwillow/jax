@@ -2,7 +2,9 @@
 # The syntax gate for the split game (build 177): join src/ parts in PARTS.txt order and parse them as ONE module -- a duplicate declaration
 # across two parts, or a part cut mid-statement, fails here instead of blanking the page.
 set -e; cd "$(dirname "$0")/.."
-for p in $(cat src/PARTS.txt); do cat "src/$p.js"; done | node --input-type=module --check && echo "check ok ($(cat src/PARTS.txt | wc -l) parts)"
+# (a syntax error used to print and still exit 0: `set -e` skips a failing command in an && list. It fails the gate now.)
+for p in $(cat src/PARTS.txt); do cat "src/$p.js"; done | node --input-type=module --check || { echo "check FAIL: syntax (above)"; exit 1; }
+echo "check ok ($(cat src/PARTS.txt | wc -l) parts)"
 # (build 893) index.html's PARTS array must be src/PARTS.txt exactly (same parts, same order): on 891 a part was in PARTS.txt but not in index.html,
 # so the phone never loaded it ("Can't find variable: SCOPE") while the join above still parsed.
 node -e '
