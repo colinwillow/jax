@@ -105,7 +105,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | id | text | delivery |
 |---|---|---|
 | `vo_cy_kill_1` | Too slow, sugar. | smooth, amused, ~1.0 s |
-| `vo_cy_kill_2` | Mm. Next. | cool, unbothered, ~0.8 s |
+| `vo_cy_kill_2` | Next. | cool, unbothered, ~0.5 s |
 | `vo_cy_kill_3` | Hold still, baby. | sultry, playful, ~1.0 s |
 | `vo_cy_kill_4` | Lights out. | cool, half-whisper, ~0.7 s |
 | `vo_cy_kill_5` | Now that's what I call a party. | swagger, delighted, ~1.4 s |
@@ -466,7 +466,9 @@ Library listings marketed as "urban / spice" were skipped (caricature risk).
 2. Colin (or this tool, with the file) creates an ElevenLabs **Instant Voice Clone** (`POST /v1/voices/add`, or My Voices > Add > Instant Voice Clone). That gives a `voice_id`.
 3. Swap it in: `tools/vo_voices.json` > `mo.voice_id`, then `python3 -I tools/vo_eleven.py <cache> --only mo --force`. That re-renders his 22 lines + his T1 reacts in the friend's voice; nothing else changes. Record the consent note next to the voice in CREDITS.
 
-**CYAN casting, round 2 (Colin: none of the first 9; the new reference is the vibe of a classic adventure-heroine film lead, translated into qualities).** A low, smoky, controlled alto; cool, composed, unflappable; quietly confident; a dry, understated wit with a hint of a smirk; athletic (crisp breathy efforts, clipped commands); sultry but restrained, the appeal from calm confidence rather than cuteness. Each clip reads "Mm. Next. … Too slow, sugar. … Cyan's in the house! … Don't keep me waiting." All 9 are first in VO AUDITION while she is the hero.
+**No "Mm." for CYAN (Colin):** her lines open cool, not breathy: "Mm. Next." became "Next.", and the T1 "Mm-hm." became "Right.".
+
+**CYAN casting, round 2 (Colin: none of the first 9; the new reference is the vibe of a classic adventure-heroine film lead, translated into qualities).** A low, smoky, controlled alto; cool, composed, unflappable; quietly confident; a dry, understated wit with a hint of a smirk; athletic (crisp breathy efforts, clipped commands); sultry but restrained, the appeal from calm confidence rather than cuteness. Each clip (re-cut: Colin found the opening "Mm." too sexual to judge by) reads "Next. … Too slow, sugar. … Cyan's in the house! … Don't keep me waiting. … Pity. Don't get up." All 9 are first in VO AUDITION while she is the hero.
 
 | file | pass | measured character | generated_voice_id |
 |---|---|---|---|
@@ -481,7 +483,7 @@ Library listings marketed as "urban / spice" were skipped (caricature risk).
 | `cyan_tr_9` | C | low (~160 Hz), very steady, deliberate | `sEK9gOOZnjKi0Zd1BxY6` |
 
 **Script proposal for this cooler, drier persona** (pending Colin; not applied yet). Drop most of the "sugar / baby", keep one for flavour:
-- kill: "Too slow, sugar." → **"Too slow."**; "Hold still, baby." → **"Don't get up."**; "Now that's what I call a party." → **"Hm. Amateur."** (keep "Mm. Next." and "Lights out.")
+- kill: "Too slow, sugar." → **"Too slow."**; "Hold still, baby." → **"Don't get up."**; "Now that's what I call a party." → **"Hm. Amateur."** (keep "Next." and "Lights out.")
 - taunt: "Ooh, I'm good." → **"Pity."**; "Who's next, sugar?" → **"Don't keep me waiting."** (keep "(laugh) Too easy, honey." as the one playful line)
 - hurt: "Ow- rude!" → **"That was rude."**
 - spawn: "Round two, baby." → **"Right. Again."**
@@ -595,7 +597,7 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 ### 6.2 T1 reacts, every other hero (their own voices)
 | id | text | delivery |
 |---|---|---|
-| `vo_cy_t1_1` | Mm-hm. | quiet, quick, under the breath, ~0.4 s |
+| `vo_cy_t1_1` | Right. | quiet, quick, under the breath, ~0.4 s |
 | `vo_cy_t1_2` | Oh yeah. | quiet, quick, under the breath, ~0.4 s |
 | `vo_cy_t1_3` | Heh. | quiet, quick, under the breath, ~0.4 s |
 | `vo_cy_t1_4` | Easy. | quiet, quick, under the breath, ~0.4 s |
