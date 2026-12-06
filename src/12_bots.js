@@ -638,15 +638,20 @@ function melCountered(B) { if (!B) return; for (let q = 0; q < 10; q++) spark(_b
 //    hit that kills) is the FINAL: x VSM.fin damage and a LAUNCH (VSM.launch m/s out, VSM.up up, the knockdown flight) -- off a wall it BOUNCES.
 //    4 + 4 + 6 = 14: three hits kill from full, two when the second is a finisher.
 //  * ONLINE: the attacker sends the hit with st (hitstun) / ln (launch); the victim's phone applies it (11 netHurt); a host bot takes it the same (netBotHit).
-const VSM = { on: true, r: 4.5, cone: 1.2, str: 1, stun: .7, dmg: 4, fin: 1.5, links: 3, win: 1.2, launch: 15, up: 8, bounce: true, S: new Map(), lastRef: null, lastT: -9, log: null };
-try { const o = JSON.parse(localStorage.getItem('jax.vsm') || 'null'); if (o) for (const k of ['on', 'r', 'cone', 'str', 'stun', 'dmg', 'bounce']) if (o[k] != null) VSM[k] = o[k]; } catch (e) {}
+// (Colin, Dec 6: "this game is pretty much just finding somebody and shooting in their direction because of auto aim, so we really need to make melee something
+// you'd actually use up close") MELEE WORTH IT: a hit = 5 (two hits kill a 10 HP hero -- the 2nd is the kill, so it LAUNCHES; point blank the pistol needs
+// 5 hits, the rifle 3), a real HIT-STOP on every blow (VSM.hs s, VSM.hsL on the launch) and a harder launch (VSM.launch). Perf: VS MELEE DMG, MELEE HITSTOP,
+// MELEE LAUNCH (+ the magnet range / cone / strength: the gap-close from up to 4.5 m).
+const VSM = { on: true, r: 4.5, cone: 1.2, str: 1, stun: .7, dmg: 5, fin: 1.5, links: 3, win: 1.2, launch: 18, up: 9, bounce: true, hs: .07, hsL: .14, S: new Map(), lastRef: null, lastT: -9, log: null };
+try { const o = JSON.parse(localStorage.getItem('jax.vsm2') || 'null'); if (o) for (const k of ['on', 'r', 'cone', 'str', 'stun', 'dmg', 'bounce', 'hs', 'launch']) if (o[k] != null) VSM[k] = o[k]; } catch (e) {} /* (vsm2: the up-close defaults) */
 // one blow of the string on hero `ref` (a bot / a puppet): { dmg, st, ln, n }
 function vsmBlow(ref, m, hp) { if (!VSM.on) return { dmg: 2 * (m.fin ? 1.5 : 1) * MELV.dmg, st: 0, ln: false, n: 1 };
   const s = VSM.S.get(ref), n = s && clock - s.t < VSM.win ? s.n + 1 : 1; let dmg = VSM.dmg;
   const ln = n >= VSM.links || !!m.fin || (hp != null && hp - dmg <= 0); if (ln && (n >= VSM.links || m.fin)) dmg *= VSM.fin;
   VSM.S.set(ref, { n: ln ? 0 : n, t: clock }); VSM.lastRef = ln ? null : ref; VSM.lastT = clock;
   if (VSM.log) VSM.log.push({ n, dmg, ln, t: +clock.toFixed(2) });
-  if (ln) { shake = Math.max(shake, .35); haptic(45); try { sfxSet('slam', .55, .9, 1); } catch (e) {} } return { dmg, st: ln ? 0 : VSM.stun, ln, n }; }
+  if (VSM.hs > 0) HST.t = Math.max(HST.t, ln ? VSM.hsL * VSM.hs / .07 : VSM.hs); /* the HIT-STOP: every blow lands with weight */ shake = Math.max(shake, ln ? .45 : .18);
+  if (ln) { haptic(45); try { sfxSet('slam', .55, .9, 1); } catch (e) {} } else haptic(18); return { dmg, st: ln ? 0 : VSM.stun, ln, n }; }
 // a bot takes it: hitstun + a small shove, or the LAUNCH
 function vsmBot(B, X, dir) { if (!X || B.down) return; const l = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / l, uz = dir.z / l;
   if (X.ln) { B.vel.x = ux * VSM.launch; B.vel.z = uz * VSM.launch; B.vel.y = Math.max(B.vel.y, VSM.up); B.grounded = false; B.mstunT = 0; B.launchT = 1.6; B.kd = { ph: 'fly', t: 0, back: true }; vsmBoom(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z), dir); }
@@ -658,13 +663,15 @@ botStep = (f => function (B, dt) { const vx = B.vel.x, vz = B.vel.z; f(B, dt);
   if (B.launchT > 0) { B.launchT -= dt; if (VSM.bounce && B.hitWall && !B.bounced && Math.hypot(vx, vz) > 5) { B.bounced = 1; if (!B.vel.x) B.vel.x = -vx * .5; if (!B.vel.z) B.vel.z = -vz * .5; B.vel.y = Math.max(B.vel.y, 4);
       try { sfxSet('slam', .5, .7, .8); } catch (e) {} shake = Math.max(shake, .3); vsmBoom(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z), new THREE.Vector3(-vx, 0, -vz)); if (!B.down) botHurt(B, 1, new THREE.Vector3(-vx, 0, -vz), BOT.you, 'bullet', null); }
     if (B.launchT <= 0) B.bounced = 0; } })(botStep);
-setTimeout(() => { if (typeof perfRow !== 'function' || typeof smNumRow !== 'function') return; const save = () => { try { const o = {}; for (const k of ['on', 'r', 'cone', 'str', 'stun', 'dmg', 'bounce']) o[k] = VSM[k]; localStorage.setItem('jax.vsm', JSON.stringify(o)); } catch (e) {} };
+setTimeout(() => { if (typeof perfRow !== 'function' || typeof smNumRow !== 'function') return; const save = () => { try { const o = {}; for (const k of ['on', 'r', 'cone', 'str', 'stun', 'dmg', 'bounce', 'hs', 'launch']) o[k] = VSM[k]; localStorage.setItem('jax.vsm2', JSON.stringify(o)); } catch (e) {} };
   const b = document.createElement('button'), lb = () => b.textContent = 'MELEE MAGNET + STRINGS: ' + (VSM.on ? 'ON (snap + lunge, hitstun, launch)' : 'OFF (the old melee)'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSM.on = !VSM.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
   smNumRow('MELEE MAGNET RANGE', () => VSM.r, v => { VSM.r = +v.toFixed(1); save(); }, 2, 7, .5, v => v.toFixed(1) + ' m', 'jax.vsmR');
   smNumRow('MELEE MAGNET CONE', () => VSM.cone, v => { VSM.cone = +v.toFixed(2); save(); }, .4, 1.6, .1, v => Math.round(v * 57.3) + ' deg', 'jax.vsmC');
   smNumRow('MELEE MAGNET STRENGTH', () => VSM.str, v => { VSM.str = +v.toFixed(2); save(); }, 0, 1.2, .1, v => Math.round(v * 100) + '% lunge', 'jax.vsmS');
   smNumRow('MELEE HITSTUN', () => VSM.stun, v => { VSM.stun = +v.toFixed(2); save(); }, 0, 1.5, .1, v => v.toFixed(1) + ' s', 'jax.vsmT');
-  smNumRow('VS MELEE DMG', () => VSM.dmg, v => { VSM.dmg = +v.toFixed(1); save(); }, 1, 10, .5, v => v.toFixed(1) + ' / hit (HP 10)', 'jax.vsmD');
+  smNumRow('VS MELEE DMG', () => VSM.dmg, v => { VSM.dmg = +v.toFixed(1); save(); }, 1, 10, .5, v => v.toFixed(1) + ' / hit (HP 10: ' + Math.ceil(10 / v) + ' hits)', 'jax.vsmD');
+  smNumRow('MELEE HITSTOP', () => VSM.hs, v => { VSM.hs = +v.toFixed(2); save(); }, 0, .2, .01, v => Math.round(v * 1000) + ' ms (launch ' + Math.round(v * 2000) + ')', 'jax.vsmH');
+  smNumRow('MELEE LAUNCH', () => VSM.launch, v => { VSM.launch = +v.toFixed(0); save(); }, 6, 30, 1, v => v.toFixed(0) + ' m/s', 'jax.vsmL');
   const w = document.createElement('button'), lw = () => w.textContent = 'MELEE WALL BOUNCE: ' + (VSM.bounce ? 'ON' : 'OFF'); lw(); w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSM.bounce = !VSM.bounce; lw(); save(); }); perfRow('PLAYER & MOVES', w); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.vsm = { VSM, MAIM, clock: () => clock, // the measurement (headless): a strafing bot, her 3-swipe strings
   strafe: (i = 0, sp = 2.6) => { const B = BOT.list[i]; if (!B) return; B.think = (B) => { const I = B.I; I.move.set(Math.sin(BOT.t * sp) > 0 ? 1 : -1, 0); I.fire = I.melee = I.roll = I.jump = I.jet = I.aim = false; I.camYaw = Math.atan2(player.pos.x - B.pos.x, player.pos.z - B.pos.z); }; },
