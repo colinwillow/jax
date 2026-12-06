@@ -1158,8 +1158,12 @@ function aimPri(from, dir, loc) {
   /* (AIM tie-break, Colin Dec 6: "more than one on my line, one above one below, or near and far -- it must pick the CLOSEST") the score was horizontal range +
      8 x the angle off her line: a far target dead centre beat a near one a touch off, and two stacked at one range tied (first found won). Now the 3-D
      distance from the muzzle decides, the angle only a small tie-break (AIMV.offK m per rad). The split (below) keeps every seen tier-1 candidate. */
+  /* (1064, his: "it locked onto things off screen below me") IN THE AIR, unless he is aiming DOWN (the down gesture / hold, the down-shot pose), only a target
+     ON SCREEN can pull the shot: one outside the view (an inch of margin) never locks */
+  const scrOnly = !P.grounded && !input.downShot && !(typeof RF !== 'undefined' && RF.dsHold) && !(P.downT > 0) && !!camera;
+  const onScr = pos => { const w = W(pos).project(camera); return w.z < 1 && Math.abs(w.x) < 1.08 && Math.abs(w.y) < 1.08; };
   const t1 = [];
-  for (const C of aimCands()) { const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue;
+  for (const C of aimCands()) { const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue;
     if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
   { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }

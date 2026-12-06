@@ -1324,6 +1324,16 @@ try { if (localStorage.getItem('jax.dscam') === 'OFF') DSCAM.on = false; const k
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'DOWN-SHOT CAM: ' + (DSCAM.on ? 'SPINE (the camera tips down with her bend)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSCAM.on = !DSCAM.on; try { localStorage.setItem('jax.dscam', DSCAM.on ? 'SPINE' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('DOWN-SHOT CAM STRENGTH', () => DSCAM.k, x => { DSCAM.k = x; try { localStorage.setItem('jax.dscamk', x); } catch (e) {} }, .1, 0, 2, x => 'x' + x.toFixed(1)); }, 0);
+// (1064) CAMAIM: firing FORWARD in the air while the vertical assist has a target BELOW her line (XH.tgtC), the view may tip toward it only partly -- CAMAIM.k
+// of the angle down to it, never past CAMAIM.cap degrees (perf: AIR AIM CAM CAP, 0 = off), eased in / out (CAMAIM.rate) -- she still looks mostly ahead,
+// the horizon stays in view. An explicit down-shot (lkDownOwns) uses the full down-shot camera instead.
+const CAMAIM = { cap: 25, k: .5, rate: 3, a: 0 };
+try { const c = parseFloat(localStorage.getItem('jax.camaimcap')); if (c >= 0 && c <= 45) CAMAIM.cap = c; } catch (e) {}
+setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIR AIM CAM CAP (deg down toward an auto-aimed target)', () => CAMAIM.cap, x => { CAMAIM.cap = x; try { localStorage.setItem('jax.camaimcap', x); } catch (e) {} }, 5, 0, 45, x => x ? x.toFixed(0) + ' deg' : 'OFF'); }, 0);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null }); }, 0); /* debug handles (the air camera harness) */
+function camAimTilt(P, dt) { let want = 0; const C = typeof XH !== 'undefined' && XH.tgtC;
+  if (CAMAIM.cap > 0 && C && !aimGone(C) && (input.firing || P.fireCd > -.35)) { const pt = C.pt(); if (pt) { const h = Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z), dn = Math.atan2(P.pos.y + 1.2 - pt.y, Math.max(.5, h)); if (dn > 0) want = Math.min(CAMAIM.cap * Math.PI / 180, dn * CAMAIM.k); } }
+  CAMAIM.a = damp(CAMAIM.a, want, CAMAIM.rate, dt); return CAMAIM.a; }
 function dsCamPre(P, dt) { const D = DSCAM;
   let tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-Math.min(P.downBend || 0, P.dropBend || 0) * D.k, 0, D.max) : 0;
   /* (build 833, his on 832: "the downward camera shooting worked for a second, and then as soon as I got the JETPACK it no longer worked") the look-down
@@ -1332,6 +1342,7 @@ function dsCamPre(P, dt) { const D = DSCAM;
      (lkDownOwns: the down-aim, the bend, or one of her shots heading steeply down in the air, held .6 s) the look-down is at least DSCAM.fb x k */
   const own = D.on && !selecting && !P.grounded && TPS.k < .5 && (CAMLK.downT || 0) > 0;
   if (own) tgt = Math.max(tgt, clamp(D.fb * D.k, 0, D.max));
+  else if (!selecting && !P.grounded && TPS.k < .5) tgt = Math.max(tgt, camAimTilt(P, dt)); /* (1064) firing forward in the air at an auto-aimed target below: a partial tilt, capped (CAMAIM) */
   /* (build 953, his: "in the air with the jetpack, dual uzis, shooting DOWN, the camera adjusted but not as much as before -- I couldn't see the crosshair"): the
      full look-down follows her spine's measured bend (09 aimDown), which the DUALS never feed (aimChest poses the single pistol / uzi / long guns only), so dual
      down-shots got only the fallback. Every gun now: while a down-shot owns the view, the spot under her (where the down-shot lands) is kept on screen --
@@ -1566,7 +1577,11 @@ function lkTarget(P, portrait) { const L = CAMLK; let t = 0; const tH = Math.tan
 // in the air in the last .6 s -> no look-ups, no widen (eased out at 6), no rising guard. DSCAM itself is untouched.
 function lkDownOwns(P) { const L = CAMLK; if (P.grounded) { L.downT = 0; return false; }
   let d = (P.downT > 0) || (P.downK || 0) > .05 || (P.downBend || 0) < -.05 || (P.dropBend || 0) < -.05 /* (833) the bend itself, not DSCAM.a: the fallback look-down must not hold itself on */;
-  if (!d) for (const list of [bullets, rockets]) { for (const b of list) { const v = b.v; if (!v || b.by || !(b.age < .3)) continue; const sp = v.length(); if (sp > .01 && v.y / sp < -.5) { d = true; break; } } if (d) break; }
+  /* (1064, his: "flying with the jetpack, shooting straight ahead, it did the LOOK-DOWN camera ... I wasn't holding down") the old scan here counted ANY of her
+     shots heading steeply down -- the vertical AUTO-AIM pulling a forward shot onto a bot far below armed the down-shot camera, whose fallback then tipped the
+     view until the floor under her was on screen (straight down). Now only HIS down-aim owns it: the down gesture / hold (input.downShot, RF.dsHold), the
+     down-shot pose (P.downT and its bends, above) or the release down-shot (rel, below). Auto-aim alone never does (see camAimTilt for its gentle tilt). */
+  if (!d && (input.downShot || (typeof RF !== 'undefined' && RF.dsHold))) d = true;
   let rel = false; if (typeof RF !== 'undefined' && RF.downRelT) { const t = RF.downRelT, age = t > 1e5 ? (performance.now() - t) / 1000 : (typeof clock === 'number' ? clock - t : 9); rel = age >= 0 && age < L.linger; } /* (836) the aim's released down-shot (09 RF.downRelT: ms or game s) */
   if (d || rel) L.downT = Math.max(L.downT || 0, d ? L.linger : .05); else L.downT = Math.max(0, (L.downT || 0) - (P.dtLast || .016)); return L.downT > 0; } /* (836) held L.linger (1.3 s) after the last down-shot: he sees it land; a new one re-arms it (no bob) */
 function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!lkOn(L.lock, portrait) || !(L.shotT > 0)) return;
