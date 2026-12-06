@@ -525,6 +525,36 @@ function sfxClink() { sfxSet('ping', .3, 1.1, 1.3); }
 const FCLINK = { on: (() => { try { return localStorage.getItem('jax.fcclink') !== '0'; } catch (e) { return true; } })(), vol: .6 };
 function sfxFullCharge(old) { if (FCLINK.on && sfxSet('fc_clink', FCLINK.vol, .995, 1.005)) return; if (old) old(); }
 { const T = setInterval(() => { try { if (AC && sndGet('fc_clink')) clearInterval(T); } catch (e) {} }, 1000); } /* decoded AHEAD (sndGet decodes on first ask): the first full charge already clinks */
+// NAME-CARD MECHANISM (his: "a robotic retracting noise, like a conveyor belt, every time the card switches"): the fighter-select card (08e chbCardTick)
+// drops into its slot (~.18 s), latches, and the next one rises (~.32 s). Synth, no files: sfxCard('down', s) = a RETRACT whirr (a falling servo
+// saw through a lowpass + a gear-tooth rattle: band noise chopped by a square LFO, both sweeping DOWN); 'latch' = a low chunk under the tsfx latch click;
+// 'up', s = the EXTEND whirr (the same, sweeping UP, the rattle speeding up) ending in a small settle tick. Each sound runs on its own bus; a new one
+// CHOKES the last (15 ms fade), so fast flicks never stack. Levels sit under the menu music. Perf AUDIO > CARD SOUND ON / OFF (jax.cardsnd).
+const CARDSND = { on: (() => { try { return localStorage.getItem('jax.cardsnd') !== '0'; } catch (e) { return true; } })(), vol: .55, bus: null, nb: null };
+function sfxCard(kind, dur = .2) { if (!CARDSND.on) return; let ac; try { ac = audio(); } catch (e) { return; } if (!ac || ac.state !== 'running') return;
+  const t0 = ac.currentTime + .004, V = CARDSND.vol;
+  if (kind !== 'latch' && CARDSND.bus) { const b = CARDSND.bus; try { b.gain.cancelScheduledValues(t0); b.gain.setValueAtTime(b.gain.value, t0); b.gain.linearRampToValueAtTime(0, t0 + .015); } catch (e) {} setTimeout(() => { try { b.disconnect(); } catch (e) {} }, 120); }
+  const bus = ac.createGain(); bus.gain.value = 1; bus.connect(OUT()); if (kind !== 'latch') CARDSND.bus = bus;
+  if (!CARDSND.nb) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; CARDSND.nb = b; }
+  const end = t0 + dur, stop = [];
+  if (kind === 'latch') { /* a low chunk: a short lowpassed noise thump + a dropping sine */
+    const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = CARDSND.nb; lp.type = 'lowpass'; lp.frequency.value = 520; g.gain.setValueAtTime(.5 * V, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + .07);
+    s.connect(lp); lp.connect(g); g.connect(bus); s.start(t0); s.stop(t0 + .08);
+    const o = ac.createOscillator(), g2 = ac.createGain(); o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(55, t0 + .06); g2.gain.setValueAtTime(.35 * V, t0); g2.gain.exponentialRampToValueAtTime(.0001, t0 + .08);
+    o.connect(g2); g2.connect(bus); o.start(t0); o.stop(t0 + .09); return; }
+  const upK = kind === 'up', env = (g, peak) => { g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + .018); g.gain.setValueAtTime(peak, Math.max(t0 + .02, end - .05)); g.gain.exponentialRampToValueAtTime(.0001, end + .02); };
+  /* the servo: a saw through a lowpass, sweeping */
+  const o = ac.createOscillator(), lp = ac.createBiquadFilter(), go = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(upK ? 95 : 210, t0); o.frequency.exponentialRampToValueAtTime(upK ? 230 : 85, end);
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(upK ? 700 : 1400, t0); lp.frequency.exponentialRampToValueAtTime(upK ? 1500 : 500, end); lp.Q.value = 4; env(go, .16 * V); o.connect(lp); lp.connect(go); go.connect(bus); stop.push(o);
+  /* the conveyor rattle: band noise chopped by a square LFO (gear teeth) */
+  const s = ac.createBufferSource(), bp = ac.createBiquadFilter(), gn = ac.createGain(), am = ac.createGain(), lfo = ac.createOscillator(), ld = ac.createGain();
+  s.buffer = CARDSND.nb; s.loop = true; bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.setValueAtTime(upK ? 900 : 2600, t0); bp.frequency.exponentialRampToValueAtTime(upK ? 2400 : 800, end);
+  lfo.type = 'square'; lfo.frequency.setValueAtTime(upK ? 38 : 64, t0); lfo.frequency.linearRampToValueAtTime(upK ? 72 : 34, end); ld.gain.value = .5; am.gain.value = .5; lfo.connect(ld); ld.connect(am.gain);
+  env(gn, .3 * V); s.connect(bp); bp.connect(am); am.connect(gn); gn.connect(bus); stop.push(s, lfo);
+  for (const n of stop) { n.start(t0); n.stop(end + .05); }
+  if (upK) { /* the settle tick at the top */ const k = ac.createBufferSource(), hp = ac.createBiquadFilter(), gk = ac.createGain(); k.buffer = CARDSND.nb; hp.type = 'bandpass'; hp.frequency.value = 3800; hp.Q.value = 3;
+    gk.gain.setValueAtTime(.0001, end - .01); gk.gain.exponentialRampToValueAtTime(.28 * V, end); gk.gain.exponentialRampToValueAtTime(.0001, end + .025); k.connect(hp); hp.connect(gk); gk.connect(bus); k.start(end - .01); k.stop(end + .04); } }
+setTimeout(() => { if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; }, 0); /* debug */
 function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punch + the motor roar (was a noise sweep) */
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse

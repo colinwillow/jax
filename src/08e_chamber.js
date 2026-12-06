@@ -646,9 +646,9 @@ function chbCardTick(dt) { const on = CHNC.mode === '3D' && !!CHNC.m && CHNC.m.p
   /* the DOM card hides only while the 3-D one is ON SCREEN (landscape's closer camera puts the plinth face below the frame: the DOM card stays there) */
   let vis = false; if (on && CHB.live) { _chbA.set(0, CHNC.Y, CHNC.Z); CHNC.m.parent.localToWorld(_chbA); _chbA.project(camera); vis = Math.abs(_chbA.x) < .9 && _chbA.y > -.92 && _chbA.y < .9 && _chbA.z < 1; } document.body.classList.toggle('ncard3d', vis); if (!CHNC.m) return; CHNC.m.visible = on; if (!on) return;
   const want = chbCardId(), H = CHNC.H, down = -H - .02, ease = x => x * x, back = x => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
-  if (want !== CHNC.shown && CHNC.ph !== 'down') { CHNC.ph = 'down'; CHNC.t = 0; CHNC.from = CHNC.off; }
+  if (want !== CHNC.shown && CHNC.ph !== 'down') { CHNC.ph = 'down'; CHNC.t = 0; CHNC.from = CHNC.off; if (CHNC.from > -H + .02) try { if (typeof sfxCard === 'function') sfxCard('down', .18); } catch (e) {} } /* (sound) the retract whirr, only if a card is showing */
   if (CHNC.ph === 'down') { CHNC.t += dt / .18; const k = Math.min(1, CHNC.t); CHNC.off = CHNC.from + (down - CHNC.from) * ease(k);
-    if (k >= 1) { CHNC.shown = want; chbCardDraw(want); try { if (typeof tsfx === 'function') tsfx('latch'); } catch (e) {} if (typeof chbSpark === 'function' && CHNC.from > down + .05) for (const x of [-.3, 0, .3]) chbSpark(new THREE.Vector3(x, CHNC.slot + .01, CHNC.Z + .03), new THREE.Vector3(x * .6, .9, .7).normalize());
+    if (k >= 1) { CHNC.shown = want; chbCardDraw(want); try { if (typeof tsfx === 'function') tsfx('latch'); } catch (e) {} try { if (typeof sfxCard === 'function') { sfxCard('latch'); if (want) sfxCard('up', .32); } } catch (e) {} /* (sound) the chunk + the extend whirr */ if (typeof chbSpark === 'function' && CHNC.from > down + .05) for (const x of [-.3, 0, .3]) chbSpark(new THREE.Vector3(x, CHNC.slot + .01, CHNC.Z + .03), new THREE.Vector3(x * .6, .9, .7).normalize());
       CHNC.ph = want ? 'up' : 'idle'; CHNC.t = 0; } }
   else if (CHNC.ph === 'up') { CHNC.t += dt / .32; const k = Math.min(1, CHNC.t); CHNC.off = down + (0 - down) * back(k); if (k >= 1) { CHNC.off = 0; CHNC.ph = 'idle'; } }
   CHNC.U.uOff.value = CHNC.off; chbCardFit(); }
