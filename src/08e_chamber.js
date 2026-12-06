@@ -659,7 +659,7 @@ function chbCardFit() { const G = CHNC.m && CHNC.m.parent; if (!G) return; const
   if (!r || !r.height || !P) { G.scale.setScalar(1); G.position.set(0, 0, 0); CHNC.fit = null; return; }
   const px = v => { const q = P.localToWorld(v.clone()).project(camera); return (1 - q.y) / 2 * innerHeight; };
   _cfC.set(0, CHNC.Y, CHNC.Z); _cfU.set(0, CHNC.Y + 1, CHNC.Z); const ppm = px(_cfC) - px(_cfU); if (!(ppm > 1)) return; const sole = px(_cfS.set(0, CHB.DECK + .01, 0)) + 6, bot = r.top + r.height * .06 - 6; /* the plate's art starts a little into its box */
-  const s = THREE.MathUtils.clamp((bot - sole) / ((CHNC.H + .08) * ppm), .45, 1.25), want = bot - (CHNC.H / 2 + .02) * s * ppm, dy = (px(_cfC) - want) / ppm;
+  const s = THREE.MathUtils.clamp((bot - sole) / ((CHNC.H + .08) * ppm), 1, 1.2) /* (his, 1224: 'I can't read it') never smaller than full size; overlaps SELECT a touch before it shrinks */, Hp = (CHNC.H + .04) * s * ppm, want = Math.min(bot, sole + Hp) - Hp / 2 /* sits on SELECT when there's room, else its top stays under her soles and it overlaps SELECT */, dy = (px(_cfC) - want) / ppm;
   G.scale.setScalar(s); G.position.set(0, CHNC.Y * (1 - s) + dy, CHNC.Z * (1 - s)); CHNC.fit = { s: +s.toFixed(2), sole: Math.round(sole), selTop: Math.round(r.top), cardTop: Math.round(want - CHNC.H / 2 * s * ppm), cardBot: Math.round(want + CHNC.H / 2 * s * ppm) }; }
 // THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
 // (the hitch pass) the build runs as a GENERATOR, ~6 ms of it a frame (chbBuild steps it): the atlas, the decal + hologram canvases, the materials, then a
