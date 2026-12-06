@@ -225,6 +225,11 @@ const CHARS = [
   // shared chain sim with bodyCaps (his legs) + the ground, like MOUSSA's sashes. The BIG BOY: torso 2.4x CYANIDE's width; headY 1.52 makes him 1.75 m like the cast,
   // which puts his torso's half-width (0.326 m, 97th pct) on the shared collision box (HALF 0.32) -- no per-hero collision. heft 1.6: heavy steps + landings (05 HEFT)
   { id: 'r0h4', name: 'R0-H4', voice: 'brute', file: './models/characters/r0h4.glb?v=' + BUILD, clipsFrom: 'cyber', sashChains: ['flap_0'], heft: 1.6, leanFix: 2, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.52, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (STRETCH, his models/characters/stretch.glb: a TRIPO model on a MIXAMO skeleton -- root + mixamorig_* 54 joints with fingers, 1 m tall at a 0.01 armature,
+  // Draco, one 362 KB WebP; no clips in the file): the borrowed-clip path like MOUSSA / RELIC -- CYANIDE CLASSIC's whole set + stance poses retargeted at load,
+  // sized by headY, weapon joints derived + seated by the GUN MOUNT STANDARD, armAuto, skinOrphans, the one-hand pistol. No voice of his own yet: the generic
+  // male grunts (voice 'male'); his VO code 'st' waits in VO_PENDING (06) until his lines exist.
+  { id: 'stretch', name: 'STRETCH', voice: 'male', file: './models/characters/stretch.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
