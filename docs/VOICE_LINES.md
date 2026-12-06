@@ -12,9 +12,8 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 - No snark at the player: lines are about the hero's own swagger or the fight, never mocking whoever is holding the controller.
 - CYAN is the heroine: confident, warm, never cruel.
 
-**ONE BEAT PER LINE (Colin, the standard for every hero):** a line is a single thought, with no tag-on second sentence or clause. So "Aww, did that hurt?", not "Aww, did that hurt? My bad~"; "Wanna go again?", not "… Pretty please?".
-- Allowed: a short interjection leading into the beat ("Hm. Next.", "Hehe, too slow~"), a single idiom ("Sorry~ not sorry!", "Old tech, new tricks."), a laugh ("Ha. Ha. Ha.").
-- Not allowed: two thoughts ("Thanks — I owe you." became "I owe you."; "Breathe. Then fight." became "Breathe.").
+**NEVER THREE BEATS (Colin, the standard for every hero; revised after 1057):** two SHORT beats are fine ("Don't cry, it's just a game~", "Hm. Next.", "Sorry~ not sorry!"). If one part is a full sentence, the line is that one sentence only ("Aww, did that hurt?", not "Aww, did that hurt? My bad~"). So: at most two short beats, or one full sentence, never three.
+- A laugh counts as one beat ("Ha. Ha. Ha.").
 
 ---
 
@@ -470,7 +469,7 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 | `vo_pk_t3_3` | You should've seen your face! | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_4` | Was that supposed to be hard? | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_5` | You're so slow! | bratty, playful, sarcastic, ~1.4 s |
-| `vo_pk_t3_6` | Don't cry~ | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_6` | Don't cry, it's just a game~ | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_7` | I didn't even try that time! | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_8` | Wanna go again? | bratty, playful, sarcastic, ~1.4 s |
 
