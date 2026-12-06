@@ -21,7 +21,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1064; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1065; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -237,6 +237,12 @@ function mtnMat(map, L) { return new THREE.ShaderMaterial({ fog: false, uniforms
     }` }); }
 // (build 706) a colossal far mountain needs no 9k-tri detail: VERTEX CLUSTERING -- every corner snaps to a grid of cell m, a triangle whose corners
 // meet is dropped, the facets re-lit flat (at 190-320 m, 2.5-6 m cells read as the same silhouette); ~70-85 % fewer tris
+/* CLIFF DETAIL (frame-rate pass, his versus match heating the phone): the HORIZON ranges were ~67k tris in every view (6 merged meshes). LIGHT (default) clusters
+   the far ranges on bigger cells (near cliffs 3 -> 4 m, ridges 5 -> 9, peaks 7 -> 14) and keeps the MEDIUM range (the closest, ~100-135 m) at its 2.5 m -- coarser
+   there flattened the near cliff face: 67k -> 42k tris, same silhouettes; FULL = the cells as before. Read at load. Perf PERFORMANCE: CLIFF DETAIL (jax.cliffs) */
+const MTNCELL = { full: [3, 5, 7, 2.5], light: [4, 9, 14, 2.5] }, MTNDET = (() => { try { return localStorage.getItem('jax.cliffs') === 'full' ? 'full' : 'light'; } catch (e) { return 'light'; } })();
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); let want = MTNDET; const lb = () => b.textContent = 'CLIFF DETAIL: ' + (want === 'light' ? 'LIGHT (far ranges coarser, 67k -> 42k tris)' : 'FULL') + (want !== MTNDET ? ' (reload to apply)' : ''); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); want = want === 'light' ? 'full' : 'light'; lb(); try { localStorage.setItem('jax.cliffs', want); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function mtnSimplify(g, cell) { const P = g.attributes.position.array, U = g.attributes.uv ? g.attributes.uv.array : null, op = [], ou = [], s = v => Math.round(v / cell) * cell;
   for (let t = 0; t < P.length; t += 9) { const q = []; for (let k = 0; k < 9; k++) q.push(s(P[t + k]));
     if ((q[0] === q[3] && q[1] === q[4] && q[2] === q[5]) || (q[0] === q[6] && q[1] === q[7] && q[2] === q[8]) || (q[3] === q[6] && q[4] === q[7] && q[5] === q[8])) continue;
@@ -257,7 +263,7 @@ setTimeout(() => { if (BACKDROP !== 'MOUNTAINS' && BACKDROP !== 'HORIZON') retur
       const k = ht / sz.y, kxz = Math.min(k, 2 * Math.max(20, dist - NEAR[li]) / Math.max(sz.x, sz.z)); geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(kxz, k, kxz); geo.computeVertexNormals();
       const mat = mtnMat(mesh.material.map, MTN.layers[li]); mat.uniforms.uH.value = ht + 14;
       if (HZ) { /* one mesh per range + model: bake the placement into the geometry and merge */ geo.rotateY(yaw + bear + Math.PI); geo.translate(Math.sin(bear) * dist, MTN.y0, Math.cos(bear) * dist);
-        for (const a of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(a)) geo.deleteAttribute(a); const g2 = mtnSimplify(geo.index ? geo.toNonIndexed() : geo, [3, 5, 7, 2.5][li]);
+        for (const a of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(a)) geo.deleteAttribute(a); const g2 = mtnSimplify(geo.index ? geo.toNonIndexed() : geo, MTNCELL[MTNDET][li]);
         const K = li + '|' + f, M = merge[K] || (merge[K] = { list: [], li, map: mesh.material.map, h: 0 }); M.list.push(g2); M.h = Math.max(M.h, ht); continue; }
       const m = new THREE.Mesh(geo, mat); m.position.set(Math.sin(bear) * dist, MTN.y0, Math.cos(bear) * dist); m.rotation.y = yaw + bear + Math.PI; m.frustumCulled = false; m.renderOrder = -3; mtnL[li].add(m); }
     if (HZ) for (const K in merge) { const M = merge[K]; if (!K.endsWith('|' + f)) continue; const mat = mtnMat(M.map, MTN.layers[M.li]); mat.uniforms.uH.value = M.h + 14;
