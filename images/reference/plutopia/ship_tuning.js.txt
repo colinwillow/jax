@@ -1,0 +1,66 @@
+// shapes from mesh shape keys and animation from actions, and a pose morph driving joint
+// hierarchy is neither, so there was nothing for it to convert. Every joint survived with
+// its name though, which is the better half of the deal — the hatch, the three legs, the
+// two rear jets and the two side jets are all bones, so they take any angle you ask for
+// rather than snapping between two authored states.
+const SHIP = {
+  url: 'models/alien_ship_orange.glb',
+  span: 6.9,        // widest measurement in world units; the model is authored at about one
+  near: 8,          // close enough to touch it: the hatch opens and the stick offers it
+  hatch: -.95,      // signed rotation about hatch_pivot's own x, which is the hinge. Negative
+                    // lifts the canopy: measured on the 2317 vertices the hatch owns, -.95
+                    // raises them 1.1 to 1.35 and +.95 drops them 1.45 down through the floor.
+  rad: 2.7,         // what you bump into
+  // the flames, all in world units: the mouth radius and how far the cone stands off
+  jet:  { rad: .40, len: 3.0 },                 // the two mains
+  side: { rad: .22, len: 1.1 },                 // the attitude jets on the flanks
+  lift: { rad: .72, len: 3.6, y: 1.15 },        // the belly jet, for coming off the ground
+  bulb: .10,                                    // the lamps on the six light bones
+  head: { rad: .78, len: 10, at: ['light_L_1_', 'light_R_1'] },    // headlights, on the front pair
+  // The landing gear. Each hip is a lever with the foot on the end and no authored 'up'
+  // pose, so the fold is chosen from the geometry: about the hip's lateral hinge, in the
+  // direction that swings the foot outward and up, until the pad lies flat against the
+  // underside of the rim. The pad counter-folds so it stays flat. Left and right mirror.
+  gear: { leg_L: ['z', 1.2], leg_R: ['z', -1.2], leg_back: ['x', 1.2] },
+  // Vectoring, in radians at full input, measured off the flame_direction bones: a rear
+  // nozzle's x tips the flame up and down, its y swings it outward (-y left, +y right).
+  yawOut: .62, pitchTilt: .5,
+  // How the hull answers the controls: bank into a turn, nose into a climb.
+  bank: .42, nose: .22,
+  // The sortie: it lifts straight up clear of the trees, flies one lap of the island at
+  // altitude, comes home, lets the gear down and settles. Written when nobody could fly it,
+  // and off now that somebody can -- watching your own ship take itself for a lap while you
+  // stand there reads as a bug, not as a world going on without you. The code stays: it
+  // exercises every joint, tools/sortie.js still runs it, and other ships will want it.
+  // On. It was off, so the ship has been sitting on its pad since the day it was built and
+  // "make sure we see the ship flying" was never going to happen. `firstAt` is short enough
+  // that the lap happens while the title screen is still up, which is the one moment the
+  // whole planet is in frame and a ship crossing it is worth having.
+  sortie: true, firstAt: 7, every: [DAY * 1.4, DAY * 2.8],
+  cruise: 62, speed: 30, hop: 26, liftT: 6, landT: 8, radius: W * .5,
+  // THE CLAW ARM. Its own control, not a side effect of getting out: drop it and fly around
+  // with it swinging under the belly, which is the whole point of having one -- you go over
+  // the thing you want and it is already down there. Ejecting with it out puts him in its
+  // grip instead of in the air.
+  arm: {
+    len: 11,        // how far it pays out below the belly when it is dropped
+    rate: 6.5,      // units a second, out and back
+    grip: 1.9,      // how far under the ship he hangs when he is in its fingers
+    r: .42,         // the wrist
+    finger: 1.15,   // and each of the three fingers
+  },
+};
+// Flying it yourself. Everything here is an acceleration or a rate, never a speed set
+// directly, because weight is the whole brief: the ship takes seconds to get going and
+// seconds to stop, turns by building up a yaw rate, and answers a stick with a lean before
+// it answers with motion. Lift-off is a sequence — the jets spool with the hull trembling,
+// then it unsticks and climbs slowly — and landing is a settle, not a stop.
+const PILOT = {
+  // Faster, and quicker to get there. Top speed is thrust/drag, so 12.6/.118 tops out near
+  // 107 against the old 72, and the bigger thrust also fills the acceleration curve sooner --
+  // it was a hair sluggish leaving the pad. Everything else that moves the hull comes up with
+  // it, so a faster ship is not also a ship that cannot turn or climb to match.
+  thrust: 12.6, reverse: 8.0, drag: .118,       // forward: tops out near 107
+  // AND IT SHEDS IT WHEN YOU LET GO. Top speed is thrust over drag, so drag sets BOTH how
+  // fast it goes and how long it takes to stop -- and one number cannot give a ship that
+  // reaches a hundred and also pulls up in a reasonable distance. At .118 the time constant
