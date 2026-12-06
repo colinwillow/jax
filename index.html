@@ -168,6 +168,21 @@
     box-shadow: 0 0 14px rgba(54,244,255,.55), inset 0 0 10px rgba(54,244,255,.3); font: 900 9px/1 system-ui, sans-serif; letter-spacing: .08em; }
   #fixback svg { width: 18px; height: 18px; display: block; } #fixback:active { transform: scale(.92); }
   body.fixback #fixback { display: flex; }
+  /* (1234, his art: "arrows for the left and right arrows on the start screen / the wheel of menu options") MENU ARROWS ART: his chunky gunmetal + pink arrows on the
+     hero arrows (#selprev / #selnext) and the ring's left / right (.rarr, placed on the wheel's arrow spots each frame). Press = a quick scale-down + the baked
+     LIT copy faded in (no filter). Perf LOOK: MENU ARROWS ART / RING (jax.marrows) */
+  body.artarrows #selprev, body.artarrows #selnext, .rarr { width: 66px; height: 51px; border: 0; border-radius: 0; box-shadow: none; color: transparent; font-size: 0; position: relative;
+    background: center / contain no-repeat; transition: transform .09s; -webkit-tap-highlight-color: transparent; padding: 0; }
+  body.artarrows #selprev, .rarr.l { background-image: url(./images/ui/arrow_left.webp); } body.artarrows #selnext, .rarr.r { background-image: url(./images/ui/arrow_right.webp); }
+  body.artarrows #selprev::after, body.artarrows #selnext::after, .rarr::after { content: ''; position: absolute; inset: 0; background: center / contain no-repeat; opacity: 0; transition: opacity .12s; }
+  body.artarrows #selprev::after, .rarr.l::after { background-image: url(./images/ui/arrow_left_lit.webp); } body.artarrows #selnext::after, .rarr.r::after { background-image: url(./images/ui/arrow_right_lit.webp); }
+  body.artarrows #selprev:active, body.artarrows #selnext:active, .rarr:active, body.artarrows #selprev.press, body.artarrows #selnext.press, .rarr.press { transform: scale(.88); }
+  body.artarrows #selprev:active::after, body.artarrows #selnext:active::after, .rarr:active::after, body.artarrows #selprev.press::after, body.artarrows #selnext.press::after, .rarr.press::after { opacity: 1; }
+  .rarr { position: absolute; z-index: 6; display: none; pointer-events: auto; touch-action: none; transform-origin: 50% 50%; margin: -25px 0 0 -33px; }
+  body.ringarr .rarr { display: block; }
+  body.artarrows #select #selprev, body.artarrows #select #selnext { width: 66px !important; height: 51px !important; border-radius: 0 !important; } /* (1234) over the older size rules: the tap target stays >= 44 px */
+  @media (min-aspect-ratio: 1/1) { body.artarrows #select #selprev, body.artarrows #select #selnext { width: 58px !important; height: 45px !important; } }
+  body.artarrows #selcard { width: min(calc(100vw - 172px), 440px, 45vh); } /* room for the wider art arrows (66 px + gaps) on a 390 px phone */
   #selprev, #selnext { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #36f4ff; background: rgba(12,6,30,.55); color: #36f4ff; font-size: 17px;
     box-shadow: 0 0 14px rgba(54,244,255,.55), inset 0 0 10px rgba(54,244,255,.3); }
   /* START (his button art, build 76): the image IS the button -- a slow breathing scale, a squash on press */
