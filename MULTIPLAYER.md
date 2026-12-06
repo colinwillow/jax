@@ -180,3 +180,9 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
     - Hold-down guard: the heroes have none, and the right stick held down is the rising rocket's charge, so the counter is the well-timed dodge.
     - Perf PLAYER & MOVES: VS MELEE DMG x, MELEE BLOCK on / off.
     - Checked headless: a slam next to a bot took 4.5.
+11. **SPAWN POINTS** (Colin: "you respawn right next to the enemy"). Before: offline against bots, a KO put her back at her last SAFE SPOT (where
+    she just died, beside the bot); online versus picked a point on a 7 m ring round the start. Now there are 4 points spread round the arena
+    (26 m out from the start on the diagonals, each nudged onto clear ground), and a respawn takes the one FARTHEST from every enemy, with a big
+    penalty if an enemy can SEE it. It's used for her (bot matches, versus FFA) and for every bot. Team matches keep their own side. The story keeps
+    its safe spot. Perf PLAYER & MOVES: SPAWN: SPAWN POINTS (default) / NEAR ACTION (test: the old ways). Checked headless: 4 valid points round the
+    start, and the pick lands on the far side from the bot.

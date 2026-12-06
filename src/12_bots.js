@@ -52,7 +52,8 @@ function botMake(i) { const rec = botPickRec(i); if (!rec) return null;
 function botFree(B) { scene.remove(B.root); if (B.tag) { scene.remove(B.tag); B.tag.material.map.dispose(); B.tag.material.dispose(); } B.mixer.stopAllAction(); B.mixer.uncacheRoot(B.m); }
 // a spawn point round the slice's spawn, on the ground, clear of blocks, as far as it can be from everyone hostile
 function botSpawn(B) { const S = SLICE.spawn; let best = null, bd = -1; const own = BOT.spawnFn ? BOT.spawnFn(B) : null; /* (step 4) the match code's spawn point (your team's side) */
-  if (own) best = own; else for (let t = 0; t < 10; t++) { const a = Math.random() * 6.283, r = rand(BOTX.spawnR[0], BOTX.spawnR[1]), x = S[0] + Math.sin(a) * r, z = S[2] + Math.cos(a) * r;
+  if (!own) { const sp = spnPick(spnFoesBot(B)); if (sp) best = [sp.x, sp.y - .05, sp.z]; } /* SPAWN POINTS (below) */
+  if (own) best = own; else if (!best) for (let t = 0; t < 10; t++) { const a = Math.random() * 6.283, r = rand(BOTX.spawnR[0], BOTX.spawnR[1]), x = S[0] + Math.sin(a) * r, z = S[2] + Math.cos(a) * r;
     const y = Math.max(0, groundUnder(x, z, S[1] + 3)); overlaps(x - HALF, y + .02, z - HALF, x + HALF, y + HEIGHT, z + HALF, OV); if (OV.length) continue;
     let d = 1e9; if (botHostile(B, BOT.you)) d = Math.hypot(player.pos.x - x, player.pos.z - z); for (const Q of BOT.list) if (Q !== B && botHostile(B, Q)) d = Math.min(d, Math.hypot(Q.pos.x - x, Q.pos.z - z));
     if (d > bd) { bd = d; best = [x, y, z]; } }
@@ -594,3 +595,28 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
   inp.type = 'range'; inp.min = .5; inp.max = 4; inp.step = .25; inp.value = MELV.dmg; inp.style.flex = '1'; const l = () => t.textContent = 'VS MELEE DMG x' + MELV.dmg; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
   inp.addEventListener('input', () => { MELV.dmg = +inp.value; l(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
 BANNER.msg['COUNTERED'] = ['', 'COUNTERED'];
+// ---------------------------------------------------------------- SPAWN POINTS (Colin, Dec 6: "right now you respawn right next to the enemy"). Before: offline against bots a KO put her back at
+// her last SAFE SPOT (where she just died, beside the bot); online versus picked a point on a 7 m ring round the start. Now: SPN.n points spread round the arena
+// (SPN.r m out from the start at even angles, each nudged until it is on clear ground: no box in it, the floor under it), and a respawn takes the point
+// FARTHEST from every enemy, with a big penalty for one an enemy can SEE (09 losClear from its eyes). Hers (versus + bot matches) and every bot's.
+// Perf PLAYER & MOVES: SPAWN: SPAWN POINTS (default, real matches) / NEAR ACTION (test: the old ways).
+const SPN = { mode: (() => { try { return localStorage.getItem('jax.spawn') === 'near' ? 'near' : 'points'; } catch (e) { return 'points'; } })(), n: 4, r: 26, pts: null };
+function spnPoints() { if (SPN.pts && SPN.pts.length) return SPN.pts; const S = SLICE.spawn, L = [];
+  for (let k = 0; k < SPN.n; k++) { const a = Math.PI / 4 + k * 2 * Math.PI / SPN.n; let got = null;
+    for (const rr of [SPN.r, SPN.r - 5, SPN.r + 5, SPN.r - 10, SPN.r + 10]) { for (const da of [0, .25, -.25, .5, -.5]) { const x = S[0] + Math.sin(a + da) * rr, z = S[2] + Math.cos(a + da) * rr, y = Math.max(0, groundUnder(x, z, S[1] + 30));
+        overlaps(x - HALF, y + .02, z - HALF, x + HALF, y + HEIGHT, z + HALF, OV); if (OV.length || y > S[1] + 12) continue; got = new THREE.Vector3(x, y + .05, z); break; } if (got) break; }
+    if (got) L.push(got); }
+  if (L.length) SPN.pts = L; return L; }
+// the best point away from `foes` (an array of positions); null = no points (the caller keeps its old way)
+function spnPick(foes) { if (SPN.mode !== 'points') return null; const L = spnPoints(); if (!L.length) return null; let best = null, bs = -1e9; const eye = new THREE.Vector3(), at = new THREE.Vector3();
+  for (const p of L) { let d = 1e9, seen = false; for (const f of foes) { d = Math.min(d, Math.hypot(f.x - p.x, f.z - p.z)); if (!seen && typeof losClear === 'function' && Math.hypot(f.x - p.x, f.z - p.z) < 60) { eye.set(f.x, f.y + 1.5, f.z); at.set(p.x, p.y + 1.4, p.z); try { if (losClear(eye, at)) seen = true; } catch (e) {} } }
+    const s = (foes.length ? d : 0) - (seen ? 25 : 0) + Math.random() * 2; if (s > bs) { bs = s; best = p; } }
+  return best ? best.clone() : null; }
+// her foes right now (hostile bots + versus players not on her team); a bot's foes (her if hostile, hostile bots)
+function spnFoesMe() { const F = []; for (const B of BOT.list) if (!B.down && botHostile(BOT.you, B)) F.push(B.pos); if (NET.on && NET.vs) for (const id of netHumanIds()) { const P = NET.peers[id]; if (P.model && !netMate(id)) F.push(P.model.position); } return F; }
+function spnFoesBot(B) { const F = []; if (botHostile(B, BOT.you) && !player.down) F.push(player.pos); for (const Q of BOT.list) if (Q !== B && !Q.down && botHostile(B, Q)) F.push(Q.pos); return F; }
+// her respawn spot after a KO (04 hpTick / 11 netKO): only when there are heroes to fight (a bot match / versus) -- the story keeps its safe spot
+function spnHerSpot() { if (SPN.mode !== 'points') return null; const F = spnFoesMe(); if (!F.length && !(NET.on && NET.vs)) return null; return spnPick(F); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SPAWN: ' + (SPN.mode === 'points' ? 'SPAWN POINTS (farthest from enemies, out of sight)' : 'NEAR ACTION (test)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPN.mode = SPN.mode === 'points' ? 'near' : 'points'; lb(); try { localStorage.setItem('jax.spawn', SPN.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
+  if (window.JAX) window.JAX.spawn = { SPN, points: () => spnPoints().map(p => p.toArray().map(v => +v.toFixed(1))), pickMe: () => { const p = spnHerSpot(); return p && p.toArray().map(v => +v.toFixed(1)); } }; }, 0);
