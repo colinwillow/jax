@@ -574,6 +574,7 @@ function melSweep(m) {
     if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */
     if (BOT.list.length) { const bh = botMelee(a, b, m, push); if (bh) { at.copy(bh); hit++; hm = 'robot'; } } /* BOT PLAYERS (12_bots) */
     { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
+    { const dh = typeof drnMelee === 'function' ? drnMelee(a, b, m, push) : null; if (dh) { at.copy(dh); hit++; hm = 'metal'; } } /* (1138) a hostile DRONE (12c) */
     { const CC = craneAt(b, .15); if (CC && !m.hitT.has(CC)) { m.hitT.set(CC, m.t); craneHurt(CC, CR.melee, b.clone()); at.copy(b); hit++; hm = 'metal'; } } // (build 202) the crane (05c)
     { const HV = hiveAt(b, .15); if (HV && !m.hitT.has(HV)) { m.hitT.set(HV, m.t); hiveHurt(HV, 3, b.clone()); at.copy(b); hit++; hm = 'robot'; } } // (build 216) the hive (05d)
     // the blocks it passes through (the sword cuts; fists knock out a few)

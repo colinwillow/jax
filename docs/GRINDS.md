@@ -94,3 +94,9 @@ Every switch (snap radius, speed boost, 3-D control on / off, trick set) goes in
 - BUDDY DRONE: a little drone that's your buddy in the main game and fights beside you. In multiplayer it's a power-up
   you pick up that shoots beside you for a while.
 - None of this is started. Each one gets its own short design note and sandbox when Colin says go.
+
+## VEHICLES: more ideas (Colin, Dec 6 2026). Ideas only, nothing built
+- HOVERBOARD: a board that floats just off the ground. Ride it through the city, maybe into rails and grinds.
+- WINGSUIT: jump off something high and glide. Steer, dive for speed, flare to land or pull into the jet.
+- FLOATING HOVER TURRET: a turret on a hovering platform that you climb onto and ride. You float around and fire its big gun.
+- Same rule as above: each one gets its own short design note and sandbox when Colin says go.

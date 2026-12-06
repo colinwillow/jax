@@ -162,6 +162,19 @@ function drnLure(G) { if (!DRN.list.length && !DRN.ghost.size) return null; let 
 function drnMechAim(G, f) { const D = G.drnT && !G.drnT.dead ? G.drnT : null; G.drnT = null; if (D) return D.pos.clone().add(_dV3.set(D.vel ? D.vel.x * .3 : 0, 0, D.vel ? D.vel.z * .3 : 0)); return player.pos.clone().add(new THREE.Vector3(0, .9, 0)); }
 function drnMechWant(G) { const D = drnLure(G); if (!D) return false; const dp = Math.hypot(player.pos.x - G.pos.x, player.pos.z - G.pos.z), dd = D.pos.distanceTo(G.pos);
   if (dd < dp || Math.random() < .35) { G.drnT = D; return true; } return false; }
+// ---- (1138, his: "I was trying to shoot a drone and I don't think I could target it") A DRONE IS AN AIM TARGET: every drone hostile to HER (an enemy hero's /
+// a hostile bot's, another phone's in versus -- never a team-mate's, never in co-op: drnFoe) is in the shared aim registry as a tier-1 target, so the touch
+// assist, the ADS snap, the AIR assist (+ its aim UP at what flies above her) and the reticle all pick it like an enemy. Its point = the drone, its radius =
+// its hit radius; gone when it dies. Melee too (09 melSweep -> drnMelee). Perf PLAYER & MOVES: DRONES AIMABLE ON / OFF (jax.drnaim)
+DRN.aim = (() => { try { return localStorage.getItem('jax.drnaim') !== '0'; } catch (e) { return true; } })();
+function drnAimable(D) { return DRN.aim && !D.dead && D.ph !== 'ball' && D.ph !== 'leave' && drnFoe(BOT.you, D); }
+setTimeout(() => { try { aimRegister(1, 'drones', add => { if (!DRN.list.length && !DRN.ghost.size) return; drnAll(D => { if (drnAimable(D)) add(() => D.pos.clone(), drnHitR(D), D); }); }); } catch (e) { DRN.err = 'aimreg ' + e.message; }
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DRONES AIMABLE: ' + (DRN.aim ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRN.aim = !DRN.aim; try { localStorage.setItem('jax.drnaim', DRN.aim ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+// her melee strike's segment a -> b (09 melSweep): a hostile drone within reach takes a heavy hit (2 = half a helper)
+function drnMelee(a, b, m, push) { if (!DRN.list.length && !DRN.ghost.size) return null; let at = null;
+  drnAll(D => { if (at || !drnAimable(D)) return; if (segDist(D.pos, a, b) > drnHitR(D) + .3) return; const lt = m.hitT.get(D); if (lt !== undefined && m.t - lt < MEL.rehit) return; m.hitT.set(D, m.t);
+    droneHurt(D, m.fin ? 3 : 2, push.clone(), BOT.you, D.pos.clone()); at = D.pos.clone(); }); return at; }
 // ---- BOTS: a drone drop = thrown at once; a hostile drone = a (low-priority) target
 function drnBotTake(B, D) { if (!PWD[D.sub] || !PWD[D.sub].drone) return false; if (DRN.list.some(d => d.bot === B && d.kind === D.sub && !d.dead)) return false; return droneThrow(D.sub, B); }
 function drnBotWants(B, D) { return D.type === 'power' && PWD[D.sub] && PWD[D.sub].drone && !DRN.list.some(d => d.bot === B && !d.dead); }
@@ -269,4 +282,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sl('RADAR TIME', () => RADAR.dur, v => RADAR.dur = v, 5, 60, 1, ' s'); sl('RADAR HP', () => RADAR.hp, v => RADAR.hp = v, 1, 20, 1, '');
   sl('HELPER COUNT', () => HELPER.n, v => HELPER.n = v, 1, 3, 1, ' (more = each weaker)'); sl('HELPER TIME', () => HELPER.dur, v => HELPER.dur = v, 5, 90, 1, ' s'); sl('HELPER HP', () => HELPER.hp, v => HELPER.hp = v, 1, 15, .5, '');
   sl('DRONE DROPS', () => DRN.dropW, v => DRN.dropW = v, 0, 12, 1, ' (loot weight)');
-  if (window.JAX) { window.JAX.drone = { DRN, RADAR, HELPER, DRB, throw: droneThrow, spawn: (k = 'radar') => droneThrow(k), give: (k = 'radar') => invAdd(k, null), list: DRN.list, ghost: DRN.ghost, reveal: drnRadarReveal, on: drnRadarOn, shot: (p, dir, dmg = 1) => droneShot(p, dir, dmg), net: drnNetEv, hurt: (D, n = 1) => droneHurt(D, n, new THREE.Vector3(0, 0, 1), 'enemy', null) }; } }, 0);
+  if (window.JAX) { window.JAX.drone = { DRN, RADAR, HELPER, DRB, throw: droneThrow, spawn: (k = 'radar') => droneThrow(k), give: (k = 'radar') => invAdd(k, null), list: DRN.list, ghost: DRN.ghost, reveal: drnRadarReveal, on: drnRadarOn, shot: (p, dir, dmg = 1) => droneShot(p, dir, dmg), net: drnNetEv, hurt: (D, n = 1) => droneHurt(D, n, new THREE.Vector3(0, 0, 1), 'enemy', null), botThrow: (i = 0, k = 'helper') => droneThrow(k, BOT.list[i]), aimable: () => { let n = 0; drnAll(D => { if (drnAimable(D)) n++; }); return n; }, shoot: (yawOff = 0) => { /* (1138 test) her ground assist (09 aimY) from her eye along her yaw, then a real pistol bullet down the assisted line */ const P = player, from = new THREE.Vector3(P.pos.x, P.pos.y + 1.45, P.pos.z), dir = new THREE.Vector3(Math.sin(P.yaw + yawOff), 0, Math.cos(P.yaw + yawOff)); aimY(from, dir); const pick = XH.tgtC ? XH.tgtC.name : null; fireBullet(from, dir); return pick; } }; } }, 0);
