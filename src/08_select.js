@@ -385,6 +385,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   }
   if (!selecting) { if (a === 'start') { pmOpen(); mnavCardOpen(); } return; } // in the game: START opens the PAUSE menu (872)
   if (MM.at) { mmNav(a); return; } // (build 364) the PLAY menu's screens
+  if (FLOW.steps && FLOW.step === 'fighter') { if (a === 'ok' || a === 'start') { flowSelect(); return; } if (a === 'left' || a === 'right') { audio(); selStep(a === 'right' ? 1 : -1); return; } }
   if (RING.on && a !== 'lb' && a !== 'rb' && rmenuAct(a)) return; /* (989) the RING menu takes the pad / keys on the title */
   if (a === 'start') { menuShot(document.getElementById('selplay'), () => mnavStart()); return; }
   if (a === 'lb' || a === 'rb') { audio(); selStep(a === 'rb' ? 1 : -1); return; }
@@ -763,7 +764,13 @@ function tgaHipM(out) { const rec = RECS[charId]; if (!rec || !rec.holster) retu
 const _tgHM = new THREE.Matrix4();
 function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId) { TGA.char = charId; TGA.st = tgaRest(); TGA.k = 0; TGA.mv = null; TGA.mvKey = TGA.st; }
   if (!TGA.on || !selecting || !model || !model.visible || tartActive() || TQ.pose === 'AIM') { if (g) g.visible = false; TGA.k = 0; return; }
-  const B = tgaBones(TGA.side); if (!B) { if (g) g.visible = false; return; } model.updateMatrixWorld(true); tgaFace(); /* (977) her body opened to the camera first */
+  const B = tgaBones(TGA.side); if (!B) { if (g) g.visible = false; return; } model.updateMatrixWorld(true); tgaFace();
+  if (TGA.toss) { const T = TGA.toss, u = (performance.now() - T.t0) / 1000 / (T.T * (TGA.slow || 1)); /* (1116) THE TOSS: the gun flies up off one hand, flips once, lands in the other (both arms free to dance meanwhile) */
+    if (u >= 1) { TGA.side = T.to; TGA.toss = null; TGA.st = 'held'; TGA.k = 0; TGA.mv = null; TGA.mvKey = 'held'; try { tsfx('latch'); } catch (e) {} }
+    else { const A = new THREE.Matrix4(), Bm = new THREE.Matrix4(); if (g && gripWorld(T.from, A) && gripWorld(T.to, Bm)) { const pa = new THREE.Vector3(), qa = new THREE.Quaternion(), sa = new THREE.Vector3(), pb = new THREE.Vector3(), qb = new THREE.Quaternion(), sb = new THREE.Vector3(); A.decompose(pa, qa, sa); Bm.decompose(pb, qb, sb);
+        const e = u * u * (3 - 2 * u), p = pa.clone().lerp(pb, e), h = Math.max(.32, pa.distanceTo(pb) * 1.1); p.y += Math.sin(Math.PI * u) * h; const ax = new THREE.Vector3().subVectors(pb, pa).cross(new THREE.Vector3(0, 1, 0)).normalize(); if (ax.lengthSq() < .5) ax.set(1, 0, 0);
+        const q = qa.clone().slerp(qb, e).premultiply(new THREE.Quaternion().setFromAxisAngle(ax, Math.PI * 2 * e)); g.matrix.compose(p, q, sa); g.matrixWorldNeedsUpdate = true; g.visible = true; }
+      TGA.k = 0; return; } } /* (977) her body opened to the camera first */
   // (867, his: "the motion needs to not just jump -- her hand's just down and then all of a sudden it's just up"): the arm is driven by a DIRECTION from her
   // shoulder that MOVES along eased curves -- REACH (the hand eases to the holster, a small dip) -> GRAB (a beat on the gun) -> the DRAW SWING (a curve out
   // through her line of fire -- forward + out -- to the target, easeOutBack: a small overshoot, settle) -> AIM; every retarget (robot -> a button -> HELD) is
@@ -1206,10 +1213,29 @@ function selVoice() { if (!selecting || !model) return; if (TW.voiced === charId
 // The stall: a line's file decodes on its FIRST use (sndGet returns null that time) and a browsed hero's bank only began loading on a 3 s timer -- so a quick pick
 // was silent and never retried. Now the bank loads as soon as she is shown (selShow) and the confirm line RETRIES every 120 ms (up to 1.5 s) until one plays
 function selLine(tries) { if (typeof CHAT !== 'undefined' && CHAT.mode === 'off') return; try { voLoad(voKey()); } catch (e) {} let ok = false; try { ok = voicePlay('spawn', .85); } catch (e) {} (TW.voLog = TW.voLog || []).push([charId, ok, Math.round(performance.now())]);
-  if (!ok && (tries || 0) < 12) setTimeout(() => selLine((tries || 0) + 1), 120); }
+  if (!ok && (tries || 0) < 12) setTimeout(() => selLine((tries || 0) + 1), 120); else if (!ok) { try { voicePlay('taunt', .85) || voicePlay('kill', .85); } catch (e) {} } } /* (1116) never silent: another of her lines if the select take won't play */
+// ---- (1116, his: "the hero + mode screen is confusing -- like Rocket League: one thing, then the next; advance, advance, advance") THE MENU FLOW, STEPS (perf LOOK: MENU FLOW
+// STEPS / OLD): SCREEN 1 = CHOOSE YOUR FIGHTER (the wheel + arrows only, a big title, the announcer: "Choose your fighter!"; the last pick preselected) -> SELECT: she shoots
+// the button, says her line, TOSSES the gun up into her other hand -> SCREEN 2 = the ring menu (the modes; CHARACTER / BACK = back to screen 1); every pick = she shoots it
+// with the gun in whichever hand + tosses it across; the final advance (PLAY STORY) = she shoots the ROBOT (brought back first if it was down), then the game
+const FLOW = { steps: (() => { try { return localStorage.getItem('jax.menuflow') !== 'OLD'; } catch (e) { return true; } })(), step: 'fighter', was: false, el: null, btn: null };
+function tgaToss() { if (!TGA.on || TGA.mode !== 'HAND' || TGA.toss || !model) return; TGA.toss = { t0: performance.now(), from: TGA.side, to: TGA.side === 'Left' ? 'Right' : 'Left', T: .6 }; try { sfxSet('whoosh', .28, 1.35, 1.5); } catch (e) {} }
+function flowUi() { if (!FLOW.el) { const t = document.createElement('div'); t.id = 'flowtitle'; t.innerHTML = '<b>CHOOSE YOUR</b><b>FIGHTER</b>'; document.getElementById('select').appendChild(t); FLOW.el = t;
+    const b = document.createElement('button'); b.id = 'flowgo'; b.innerHTML = 'SELECT <span>&#9654;</span>'; document.getElementById('select').appendChild(b); FLOW.btn = b; b.dataset.noshot = '1';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); flowSelect(); }); }
+  const on = FLOW.steps && selecting; document.body.classList.toggle('flowsteps', on); document.body.classList.toggle('flowfighter', on && FLOW.step === 'fighter'); }
+function flowAnnounce(tries) { if (!FLOW.steps || !selecting || FLOW.step !== 'fighter') return; if (!AC || AC.state !== 'running') { if ((tries || 0) < 40) setTimeout(() => flowAnnounce((tries || 0) + 1), 250); return; }
+  const n = 'vo/vo_an_choose'; if (!SND[n] && !SNDRAW[n] && !FLOW.fetched) { FLOW.fetched = 1; fetch('./audio/vo/vo_an_choose.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { SNDRAW[n] = b; sndGet(n); } else FLOW.missing = 1; }).catch(() => { FLOW.missing = 1; }); }
+  let ok = false; try { ok = voOne('vo_an_choose', .95 * (VO.vol || 1), 1); } catch (e) {} if (ok) return; if (!ok && !FLOW.missing && (tries || 0) < 12) { setTimeout(() => flowAnnounce((tries || 0) + 1), 150); return; }
+  try { if (annPlay('choose')) return; } catch (e) {} try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance('Choose your fighter!'); u.rate = 1.05; u.pitch = .7; speechSynthesis.speak(u); } } catch (e) {} } /* the rendered line; else a synth voice */
+function flowStart() { FLOW.step = 'fighter'; flowUi(); setTimeout(() => flowAnnounce(0), 700); }
+function flowSelect() { if (!selecting || FLOW.step !== 'fighter' || FLOW.busy || !model) return; FLOW.busy = true; const b = FLOW.btn;
+  menuShot(b, () => {}); setTimeout(() => selLine(0), 420); setTimeout(() => tgaToss(), 1150); setTimeout(() => { FLOW.step = 'mode'; FLOW.busy = false; flowUi(); try { RING.at !== 'main' && rmenuSet('main'); RING.theta = -RING.span * 1.5; RING.target = 0; RING.st = 'snap'; } catch (e) {} }, 1350); }
+function flowBack() { if (!FLOW.steps || FLOW.step !== 'mode') return false; FLOW.step = 'fighter'; flowUi(); tsfx('latch'); return true; }
 function selConfirm(go) { if (!selecting || TW.confirming) { if (!TW.confirming) go(); return; } TW.confirming = true; let done = false; const fin = () => { if (done) return; done = true; TW.confirming = false; removeEventListener('pointerdown', skip, true); go(); }, skip = () => setTimeout(fin, 0);
-  const bot = TGA.on && !TGA.dead && TBOT.root && TBOT.ok && TQ.pose !== 'AIM' && !tartActive(); if (bot) { MSHOT.busy = false; robotShot(() => {}); } setTimeout(() => selLine(0), bot ? 380 : 60);
-  setTimeout(() => addEventListener('pointerdown', skip, true), 150); setTimeout(fin, bot ? 1250 : 900); }
+  const revive = TGA.dead && TBOT.ok; if (revive) { TGA.dead = false; tbotBack(); } /* (1116) the robot was down (blown up < 2.6 s ago): bring it straight back so the final shot always lands */
+  const bot = TGA.on && TBOT.root && TBOT.ok && TQ.pose !== 'AIM' && !tartActive(), d0 = revive ? 650 : 0; if (bot) setTimeout(() => { MSHOT.busy = false; TGA.dead = false; robotShot(() => {}); }, d0); if (!FLOW.steps) setTimeout(() => selLine(0), (bot ? 380 : 60) + d0);
+  setTimeout(() => addEventListener('pointerdown', skip, true), 150); setTimeout(fin, (bot ? 1300 : 900) + d0); }
 function tswFieldTick(dt) { if (!selecting) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); const form = TSW.mode === 'fin'; if (form && model !== TSW.rec.scene) { tswEnd(); return; }
   TSW.t += dt; const F = TSW.F, t = TSW.t, n = TSW.nLive, y0 = TSW.y0, y1 = TSW.y1, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, base = selRoot.getWorldPosition(_tgcX); TSW.B.value.copy(base);
   const lin = clamp((t - F.b0) / (F.b1 - F.b0), 0, 1), slowMid = .5 - Math.sin(Math.asin(1 - 2 * lin) / 3); /* (932) an inverse smoothstep blended with linear: the field LINGERS in the half-built, noisy middle (his YES frames) */
@@ -1326,7 +1352,7 @@ const RING = { on: (() => { try { return localStorage.getItem('jax.tmenu') !== '
 function rmenuItems(at) { const S = MMS[at]; let it = (S && S.tiles ? S.tiles.slice() : []).map(T => Object.assign({}, T));
   if (at === 'main') { it = it.filter(T => T.l !== 'PLAY STORY' || true); it.push({ l: 'DEV', s: 'sandbox · extras', ic: 'gear', go: 'dev' }); }
   if (at === 'dev') it = [['SANDBOX', 'sandbox', 'M9 3h6M10 3v6.5L4.6 18.2A1.8 1.8 0 0 0 6.1 21h11.8a1.8 1.8 0 0 0 1.5-2.8L14 9.5V3M7.2 15h9.6'], ['EXTRAS', 'extras', MMIC.star || MMIC.plus]].map(([l, m, path]) => ({ l, path, f: () => { const b = document.querySelector('#selmenu [data-m=' + m + ']'); if (b) mnavPress(b); } }));
-  if (at !== 'main') it.push({ l: 'BACK', ic: null, path: 'M15 5l-7 7 7 7', back: 1 }); return it; }
+  if (at !== 'main' || FLOW.steps) it.push({ l: 'BACK', ic: null, path: 'M15 5l-7 7 7 7', back: 1 }); if (at === 'main' && FLOW.steps) it = it.filter(T => T.go !== 'char'); return it; } /* (1116) STEPS: the hero is picked on screen 1 (BACK goes there) */
 function rmenuGeo(n) { if (RING.geo[n]) return RING.geo[n]; const span = Math.PI * 2 / n, gap = Math.min(.05, span * .08), a0 = -span / 2 + gap, a1 = span / 2 - gap, R1 = RING.R1, R2 = RING.R2;
   const sh = new THREE.Shape(), P = (r, a) => [r * Math.sin(a), -r * Math.cos(a)], seg = 14; sh.moveTo(...P(R1, a0)); for (let k = 0; k <= seg; k++) sh.lineTo(...P(R2, a0 + (a1 - a0) * k / seg)); for (let k = seg; k >= 0; k--) sh.lineTo(...P(R1, a0 + (a1 - a0) * k / seg)); sh.closePath();
   const blk = new THREE.ExtrudeGeometry(sh, { depth: RING.H - .04, bevelEnabled: true, bevelThickness: .02, bevelSize: .018, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2).translate(0, .02, 0);
@@ -1388,7 +1414,7 @@ function rmenuSet(at, instant) { const R = RING; for (const s of R.segs) { R.roo
   R.theta = R.target = 0; R.omega = 0; R.st = 'idle'; R.det = 0; }
 function rmenuFront() { const n = RING.n, i = ((Math.round(RING.theta / RING.span) % n) + n) % n; return i < RING.items.length ? i : -1; }
 function rmenuClick(heavy) { if (heavy) { tsfx('latch'); return; } const now = performance.now() / 1000; if (now - RING.tickT < .035) return; RING.tickT = now; tsfx('rclick', Math.abs(RING.omega)); }
-function rmenuTick(dt) { const R = RING, want = R.on && selecting && !(typeof MM !== 'undefined' && MM.at) && !(typeof LOCK !== 'undefined' && LOCK.open);
+function rmenuTick(dt) { if (selecting !== FLOW.was) { FLOW.was = selecting; if (selecting && FLOW.steps) flowStart(); else flowUi(); } const R = RING, want = R.on && selecting && !(typeof MM !== 'undefined' && MM.at) && !(typeof LOCK !== 'undefined' && LOCK.open) && !(FLOW.steps && FLOW.step !== 'mode');
   document.body.classList.toggle('ringmenu', R.on && selecting); if (!want) { if (R.root) R.root.visible = false; if (R.chev) for (const c of R.chev) c.style.display = 'none'; return; } if (!R.root) rmenuBuild(); const root = R.root; root.visible = true; dt = Math.min(dt, .05);
   // the spin: coast -> snap, a click per slot
   if (R.st === 'coast') { R.theta += R.omega * dt; R.omega *= Math.exp(-R.fr * dt); if (Math.abs(R.omega) < R.snapW) { R.st = 'snap'; R.target = Math.round(R.theta / R.span) * R.span; } }
@@ -1427,9 +1453,9 @@ function rmenuPick(i) { const R = RING; if (R.tr || R.busy) return; const f = rm
   const s = R.segs[i], p = new THREE.Vector3(0, R.H / 2, R.R2).applyMatrix4(s.g.matrixWorld).project(camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
   const px = RING.proxy || (RING.proxy = Object.assign(document.createElement('div'), { id: 'ringtgt' })); px.style.cssText = `position:fixed;left:${x - 50}px;top:${y - 18}px;width:100px;height:36px;pointer-events:none;z-index:1`; if (!px.parentNode) document.body.appendChild(px);
   R.busy = true; menuShot(px, () => { R.busy = false; rmenuDo(T); }); }
-function rmenuDo(T) { const R = RING; if (T.back) { rmenuBack(); return; } if (T.go && MMS[T.go] && MMS[T.go].tiles || T.go === 'dev') { R.hist.push(R.at); R.tr = { t: 0, to: T.go, done: false }; tsfx('cock'); return; }
+function rmenuDo(T) { const R = RING; if (FLOW.steps && R.at === 'main' && (T.back || T.go === 'char')) { flowBack(); return; } if (FLOW.steps && !T.back && !(T.f && T.l === 'PLAY STORY')) tgaToss(); /* (1116) every advance: the toss across */ if (T.back) { rmenuBack(); return; } if (T.go && MMS[T.go] && MMS[T.go].tiles || T.go === 'dev') { R.hist.push(R.at); R.tr = { t: 0, to: T.go, done: false }; tsfx('cock'); return; }
   if (T.go) { mmOpen(T.go); return; } if (T.f) T.f(); }
-function rmenuBack() { const R = RING; if (R.tr) return; const p = R.hist.pop(); if (!p) return; R.tr = { t: 0, to: p, done: false }; tsfx('latch'); }
+function rmenuBack() { const R = RING; if (R.tr) return; const p = R.hist.pop(); if (!p) { flowBack(); return; } R.tr = { t: 0, to: p, done: false }; tsfx('latch'); }
 function rmenuHit(e) { const R = RING; if (!R.on || !R.root || !R.root.visible || !selecting) return -1; const v = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); _tgRcX.setFromCamera(v, camera);
   const ah = R.arrows ? _tgRcX.intersectObjects(R.arrows.flatMap(A => [A.tube, A.head]), false) : []; if (ah.length) return ah[0].object.userData.ra < 0 ? -2 : -3; const hits = _tgRcX.intersectObjects(R.segs.flatMap(s => [s.blk, s.lab]), false); return hits.length ? hits[0].object.userData.ri : -1; }
 function rmenuAct(a) { const R = RING; if (!R.on || !R.root || !R.root.visible) return false; if (a === 'left' || a === 'right') { if (R.tr) return true; R.target = Math.round(R.theta / R.span) * R.span + (a === 'right' ? 1 : -1) * R.span; R.st = 'snap'; return true; }
@@ -1441,7 +1467,7 @@ addEventListener('pointermove', e => { const D = RING.drag; if (!D || e.pointerI
 addEventListener('pointerup', e => { const D = RING.drag; if (!D || e.pointerId !== D.id) return; e.stopImmediatePropagation(); RING.drag = null; if (!D.on) { rmenuPick(D.i); return; }
   const S = D.S, pxr = Math.max(60, .3 * innerWidth); let v = 0; if (S.length >= 2) { const a = S[0], b = S[S.length - 1]; v = (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; } RING.omega = clamp(-v / pxr * RING.span, -RING.wMax, RING.wMax); RING.st = 'coast'; }, true);
 // SWIPE: on the canvas only (the buttons keep their taps), horizontal drags turn it; velocity from the last ~80 ms of samples
-addEventListener('pointerdown', e => { if (RING.drag) return; if (!TW.on || !selecting || !TW.pods || (typeof MM !== 'undefined' && MM.at) || menuOpen() || !e.target || e.target.tagName !== 'CANVAS') return; TW.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, on: false, S: [] }; }, true);
+addEventListener('pointerdown', e => { if (RING.drag) return; if (FLOW.steps && FLOW.step !== 'fighter') return; if (!TW.on || !selecting || !TW.pods || (typeof MM !== 'undefined' && MM.at) || menuOpen() || !e.target || e.target.tagName !== 'CANVAS') return; TW.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, on: false, S: [] }; }, true);
 addEventListener('pointermove', e => { const D = TW.drag; if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
   if (!D.on && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { D.on = true; D.lx = e.clientX; TW.st = 'drag'; TW.omega = 0; try { if (VO.selS) VO.selS.stop(); VO.selS = null; } catch (e) {} TW.voiced = null; twHide(true); }
   if (!D.on) return; const st = twStepAng(); TW.theta -= (e.clientX - D.lx) / TW.pxPerStep * st; D.lx = e.clientX; const t = performance.now(); D.S.push([t, e.clientX]); while (D.S.length > 2 && t - D.S[0][0] > 90) D.S.shift(); }, true);
@@ -1947,6 +1973,8 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; try { localStorage.setItem('jax.loadart', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('DEBUG', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'PLATE COLOUR ' + (RING.brand.value ? 'BRAND (cyan / magenta)' : 'COLOUR (as painted)'); lbl(); /* (1008) his menu plates: multicolour, or shifted to the brand */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RING.brand.value = RING.brand.value ? 0 : 1; try { localStorage.setItem('jax.platecol', RING.brand.value ? 'BRAND' : 'COLOUR'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
+  { const b = document.createElement('button'); const lbl = () => b.textContent = 'MENU FLOW ' + (FLOW.steps ? 'STEPS (fighter, then modes)' : 'OLD (combined)'); lbl(); /* (1116) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FLOW.steps = !FLOW.steps; try { localStorage.setItem('jax.menuflow', FLOW.steps ? 'STEPS' : 'OLD'); } catch (er) {} if (FLOW.steps) flowStart(); else flowUi(); try { rmenuSet(RING.at); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'TITLE MENU ' + (RING.on ? 'RING' : 'OLD'); lbl(); /* (989) the ring menu round her pedestal, or the old buttons + overlay */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RING.on = !RING.on; try { localStorage.setItem('jax.tmenu', RING.on ? 'RING' : 'OLD'); } catch (er) {} lbl(); }); perfRow('LOOK', b); }
   { const b = document.createElement('button'); const L = [2, 1.5, 1.25, 3]; const lbl = () => b.textContent = 'TITLE RES CAP ' + TRES.cap + 'x (adaptive below it; now ' + (TRES.r || TRES.cap) + ')'; lbl(); /* (985) the title's pixel-ratio ceiling */

@@ -365,6 +365,16 @@
   #lmsg { position: absolute; left: 0; right: 0; top: 100%; text-align: center; font: 600 11px system-ui, sans-serif; color: #ffb0e0; opacity: .8; }
   #err { position: fixed; left: 8px; bottom: 40px; right: 8px; color: #f66; font: 12px monospace; z-index: 11; white-space: pre-wrap; pointer-events: none; }
 body.ringmenu #selplay, body.ringmenu #selmenu { display: none !important; } /* (989) the RING menu replaces START + the side buttons */
+/* (1116) MENU FLOW STEPS: screen 1 = CHOOSE YOUR FIGHTER (the hero arrows + SELECT); screen 2 = the ring (no hero arrows) */
+#flowtitle, #flowgo { display: none; } body.flowfighter #flowtitle { display: flex; } body.flowfighter #flowgo { display: block; }
+body.flowsteps:not(.flowfighter) #select .row { display: none; }
+#flowtitle { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + min(31vw, 150px)); flex-direction: column; align-items: center; pointer-events: none; z-index: 3; line-height: .92; }
+#flowtitle b { font: italic 900 clamp(26px, 8.4vw, 54px) system-ui, -apple-system, sans-serif; letter-spacing: .06em; color: #f2fdff; text-shadow: 0 0 2px #fff, 0 0 10px #22e8ff, 0 0 22px rgba(255,58,210,.75), 3px 3px 0 #b0128c; }
+#flowtitle b + b { font-size: clamp(34px, 11vw, 72px); color: #fff; }
+#flowgo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 5vh); z-index: 4; font: italic 900 clamp(20px, 6vw, 30px) system-ui, sans-serif; letter-spacing: .14em; color: #e8fdff; padding: .45em 1.6em .45em 1.8em;
+  background: linear-gradient(180deg, rgba(20,16,34,.92), rgba(8,6,16,.92)); border: 2px solid #36f4ff; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,58,210,.6) inset, 0 0 18px rgba(54,244,255,.45); }
+#flowgo span { color: #ff3ad2; }
+@media (min-aspect-ratio: 1/1) { #flowtitle { top: calc(env(safe-area-inset-top) + 2vh); left: auto; right: 4vw; transform: none; align-items: flex-end; } #flowtitle b { font-size: clamp(22px, 4vw, 44px); } #flowtitle b + b { font-size: clamp(28px, 5.4vw, 60px); } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js" } }
