@@ -72,3 +72,21 @@ The open grows while you hold (time-based, about 1.2 s to full) and trembles onc
 ## RELEASE: the keystone burst (`EMB.release`)
 
 Everything flies out along its own axis, spinning and fading, with 12 small spark dashes. The bar, circuits and stem slide straight out. Then into the title (about 0.76 s).
+
+## Future: HOLD TO CHARGE in the iOS app (Colin, Dec 6)
+
+Built as HOLD TO START in build 1103.
+- Tabled in 1105: TAP is the default again because the start sound didn't play.
+- HOLD is still on the perf switch (DEBUG: HOLD TO START).
+- He loved the animation and wants it back for the native iOS app, with real haptics.
+
+His vision:
+- **The thumb on the centre:** the player puts their thumb on the emblem's centre (the keystone dot), and a glow rings the thumb, centred on the touch point. The ring is a lit stroke, not a glow ball.
+- **Spin-up in sync with haptics:** as the hold continues, the emblem spins up and expands, in sync with a haptic vibration that rises in intensity and frequency. iOS Core Haptics: a continuous event whose intensity and sharpness ramp with the charge.
+- **A charge sound on top:** a whooshing / whirring sound (a rising turbine) layered over the existing quarter ticks and the charge hum.
+- **Full charge:** the click and lock, a strong haptic transient, the flash and punch-scale, then advance.
+- **Let go early:** the emblem springs back, and the haptic and the sound wind down with it.
+
+Notes for the native build:
+- The web version's charge, spring and full-charge logic is in index.html (`EMB.holdT`, `EMB.letGo`, `EMB.onCharge`, `EMB.onFull`). The hold input and the hum are in src/08_select.js (`HOLDS`, `holdHum`).
+- The audio-unlock issue that tabled it on the web (no sound before the first gesture ends) doesn't apply in a native app.
