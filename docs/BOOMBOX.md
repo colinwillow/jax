@@ -6,7 +6,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 
 ## Build order
 1. **The model as a modular kit** (build 1167, done).
-2. **Living parts.** Woofers pump to the music (`MUSS` analyser in 10d), EQ bars, reels spin, light bars pulse.
+2. **Living parts** (build 1168, done).
 3. **The fold.** A cube / puck state, the animated unfold and fold back with mechanical sounds, a scrub slider in the sandbox.
 4. **In game.** Throw the pad, it unfolds, pick a track, fold it up, pick the cube back up. Multiplayer enable / disable in perf.
 
@@ -23,3 +23,15 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - **Glow.** It comes from shaped geometry only: lathed rims with a hot core line, strips and outlines. No glow balls or sprites.
 - **Perf MISC switches.** BOOMBOX TURNTABLE, BOOMBOX VIEW (TURN / FRONT / FREE), BOOMBOX PIECES (ASSEMBLED / EXPLODED), and a link to the sandbox.
 - **Debug.** `JAX.bbx`.
+
+## Living parts (build 2)
+- **The sound source.** `bbxHear(dt)` reads it.
+  - While a song plays, it reads the 10d analyser (`musAn()` / `MUSS.fd`).
+  - Otherwise, with BOOMBOX DEMO BEAT on, a made-up 120 bpm groove drives it, so the sandbox is never still.
+  - Otherwise it's silence.
+- **What moves.** `bbxLive(kit, dt)` drives it:
+  - The woofer and side-tweeter cones (own bones `coneL/R`, `stwCone`) pump out on the bass.
+  - The 16 EQ bars (bones `eq0..15`, pivot at their foot) follow 16 log-spaced bands.
+  - The cassette reels turn while it plays.
+  - Every glow line pulses on the beat. That's one `uBeat` uniform, so it costs no extra draws.
+- **Perf MISC.** BOOMBOX LIVE (off = a frozen EQ shape) and BOOMBOX DEMO BEAT.

@@ -10,7 +10,7 @@
 // Sandbox ?sb=boombox: a dark stage up in the sky, the kit on a turntable. Perf MISC: BOOMBOX TURNTABLE, BOOMBOX VIEW (TURN / FRONT / FREE), BOOMBOX
 // PIECES (EXPLODE: each piece pushed out along its own offset to show the kit), the sandbox link. Debug: JAX.bbx.
 const BBX = { sb: /[?&]sb=boombox\b/.test(location.search), turn: true, view: 'TURN', explode: 0, built: false, kit: null, err: 0, S: .1,
-  at: new THREE.Vector3(0, 80, 30), spin: 0 };
+  at: new THREE.Vector3(0, 80, 30), spin: 0, live: true, demo: true, U: { uBeat: { value: 0 } }, A: { bass: 0, mid: 0, bands: new Float32Array(16), play: false, src: 'none' } };
 // ---- shapes
 function bbxCham(w, h, c) { const x = w / 2, y = h / 2, C = (Array.isArray(c) ? c : [c, c, c, c]).map(v => Math.max(0, Math.min(v, x * .95, y * .95))), P = [];
   /* corners: bottom-left, bottom-right, top-right, top-left; 0 = square */
@@ -64,7 +64,11 @@ const BBX_RIG = { root: [null, [0, 0, 0]], pad: ['root', [0, .3, 0]], core: ['pa
   badge: ['core', [-.15, 1.1, 1.0], [-.3, -.6, 2.2]], faders: ['core', [1.45, .95, 1.0], [.7, -.6, 2.2]],
   handle: ['core', [0, 6.1, -.35], [0, 2.2, -.8]], armL: ['handle', [-2.35, 6.1, -.35]], armR: ['handle', [2.0, 6.1, -.35]], bar: ['handle', [-.4, 8.15, -.35]],
   ant0: ['sideBlock', [-4.55, 6.9, -.5], [0, .8, 0]], ant1: ['ant0', [-4.55, 8.0, -.5]], ant2: ['ant1', [-4.55, 9.0, -.5]],
-  cableL: ['core', [-4.2, 5.6, -.6], [-2.2, .4, -.6]], cableR: ['core', [4.3, 4.2, -.4], [2.2, .2, -.6]], cableF: ['pad', [.4, .5, 1.6], [0, -.3, 2.4]] };
+  cableL: ['core', [-4.2, 5.6, -.6], [-2.2, .4, -.6]], cableR: ['core', [4.3, 4.2, -.4], [2.2, .2, -.6]], cableF: ['pad', [.4, .5, 1.6], [0, -.3, 2.4]],
+  /* (build 2: the living parts) the cones ride their own bones (they pump), the 16 EQ bars too (pivot at the foot: they scale) */
+  coneL: ['wooferL', [-2.65, 2.85, 1.08]], coneR: ['wooferR', [2.65, 2.85, 1.08]], stwCone: ['sideTw', [-5.05, 1.65, 1.2]] };
+for (let i = 0; i < 16; i++) { BBX_PIECES.push('eq' + i); BBX_RIG['eq' + i] = ['screen', [-.94 + i * .125, 4.55, 1.31]]; }
+BBX_PIECES.push('coneL', 'coneR', 'stwCone');
 function bbxKit() { const t0 = performance.now(), wear = bbxWear();
   const L = { body: [], glow: [], glass: [] }, bi = {}; BBX_PIECES.forEach((n, i) => bi[n] = i);
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
@@ -111,8 +115,8 @@ function bbxKit() { const t0 = performance.now(), wear = bbxWear();
     add(pc, 'body', bbxFrame(3.7, 3.8, [.95, .95, .8, .8], 1.62, .6, .08, 20), P.pink, x, y, 1.15);
     add(pc, 'body', new THREE.RingGeometry(1.34, 1.66, 20, 1), P.plumD, x, y, 1.2);
     add(pc, 'glow', bbxHotRim(1.34, 1.52, .1, 30, P.G, P.GH), 0, x, y, 1.26);
-    add(pc, 'body', rings(bbxCone(1.38, .9, 16), P.cone, P.coneL, 1), 0, x, y, 1.08);
-    add(pc, 'body', rings(new THREE.SphereGeometry(.42, 12, 4, 0, Math.PI * 2, 0, Math.PI * .4).rotateX(Math.PI / 2), P.dome, P.domeL, 2), 0, x, y, .96);
+    const cn = s < 0 ? 'coneL' : 'coneR'; add(cn, 'body', rings(bbxCone(1.38, .9, 16), P.cone, P.coneL, 1), 0, x, y, 1.08);
+    add(cn, 'body', rings(new THREE.SphereGeometry(.42, 12, 4, 0, Math.PI * 2, 0, Math.PI * .4).rotateX(Math.PI / 2), P.dome, P.domeL, 2), 0, x, y, .96);
     for (const a of [Math.PI * .5 - s * .5 + (s > 0 ? Math.PI : 0), Math.PI * 1.08]) add(pc, 'glow', bar(.16, .3, .06), P.GH, x + Math.cos(a) * 1.7, y + Math.sin(a) * 1.7, 1.47, 0, 0, a);
     add(pc, 'glow', bar(.5, .1), P.G, x + s * .9, y - 1.62, 1.46); }
   // ---------- TOP TWEETERS: square pods, a dark baffle, a domed tweeter, a glow ring
@@ -124,7 +128,7 @@ function bbxKit() { const t0 = performance.now(), wear = bbxWear();
   // ---------- SIDE TWEETER (front-left, low)
   add('sideTw', 'body', bbxSlab(1.7, 2.1, 1.6, [.3, .1, .1, .45], .08), P.pink, -5.05, 1.65, .4);
   add('sideTw', 'body', bbxFrame(1.4, 1.5, .3, .62, .3, .03, 12), P.plumD, -5.05, 1.65, 1.15);
-  add('sideTw', 'body', rings(bbxCone(.6, .5, 12), P.dome, P.cone, 1), 0, -5.05, 1.65, 1.2);
+  add('stwCone', 'body', rings(bbxCone(.6, .5, 12), P.dome, P.cone, 1), 0, -5.05, 1.65, 1.2);
   add('sideTw', 'glow', bbxHotRim(.5, .62, .06, 20, P.G, P.GH), 0, -5.05, 1.65, 1.28);
   // ---------- SIDE BLOCK (upper-left): an armour block, pink vent slats, a cyan pill light + a button, the diamond, a cyan strip
   add('sideBlock', 'body', bbxSlab(1.7, 2.0, 2.2, [.1, .1, .1, .4], .08), P.pinkL, -5.05, 3.65, .05);
@@ -146,7 +150,7 @@ function bbxKit() { const t0 = performance.now(), wear = bbxWear();
   add('screen', 'glass', new THREE.PlaneGeometry(2.2, 1.28), P.glass, 0, 5.12, 1.29);
   add('screen', 'glow', bar(2.2, .1), P.G, 0, 6.0, 1.08);
   { const H = [.18, .3, .25, .45, .38, .62, .5, .82, .58, .95, .7, .5, .64, .4, .3, .22];
-    H.forEach((h, i) => { const x = -.94 + i * .125, hh = h * .95; add('screen', 'glow', new THREE.PlaneGeometry(.075, hh), i % 5 === 3 ? P.C : P.G, x, 4.55 + hh / 2, 1.31); });
+    H.forEach((h, i) => { const x = -.94 + i * .125, hh = .95; add('eq' + i, 'glow', new THREE.PlaneGeometry(.075, hh), i % 5 === 3 ? P.C : P.G, x, 4.55 + hh / 2, 1.31); }); BBX.eqRest = H;
     for (let k = 0; k < 4; k++) add('screen', 'glow', new THREE.PlaneGeometry(2.1, .012), 0x1a4a66, 0, 4.6 + k * .3, 1.3);
     add('screen', 'glow', new THREE.PlaneGeometry(.35, .2), 0x245a78, .8, 5.55, 1.305); }
   // ---------- CASSETTE DECK: a light frame, the dark window, the cassette's glowing outline + label, the two reels (own bones: they spin)
@@ -204,12 +208,30 @@ function bbxMats(wear) { if (BBX.mats) return BBX.mats;
   body.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vec3 bbxP = position * .2; vec3 bbxN = abs(normal);\n#ifdef USE_MAP\n vMapUv = bbxN.x > bbxN.y && bbxN.x > bbxN.z ? bbxP.zy : bbxN.y > bbxN.z ? bbxP.xz : bbxP.xy;\n#endif'); };
   body.customProgramCacheKey = () => 'bbxbody';
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
-  glow.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 1.9;'); }; glow.customProgramCacheKey = () => 'bbxglow';
+  glow.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 1.9 * (.82 + .4 * uBeat);').replace('void main() {', 'uniform float uBeat;\nvoid main() {'); sh.uniforms.uBeat = BBX.U.uBeat; }; glow.customProgramCacheKey = () => 'bbxglow';
   const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .6, transparent: false });
   return (BBX.mats = { body, glow, glass }); }
 /* pose: explode k (0..1) pushes each piece out along its kit offset */
 function bbxPose(K, ex = 0) { for (const n of BBX_PIECES) { const b = K.bones[n], r = K.rest[n], o = BBX_RIG[n][2]; b.position.copy(r[0]); b.quaternion.copy(r[1]); if (o && ex) b.position.add(_bbxV.set(o[0], o[1], o[2]).multiplyScalar(ex)); } }
 const _bbxV = new THREE.Vector3();
+// ---- THE LIVING PARTS (build 2). bbxHear(dt) reads the music: the 10d analyser (MUSS / musAn) while a song plays, else (BBX.demo) a made-up
+// 120 bpm groove so the sandbox is never dead; else silence. bbxLive(kit, dt) then: the woofer + side cones PUMP on the bass (push out along z, a touch
+// of scale), the 16 EQ bars on the screen follow 16 log-spaced bands, the cassette reels turn while it plays, every glow line PULSES on the beat (one uniform).
+function bbxHear(dt) { const A = BBX.A, an = typeof musAn === 'function' && typeof musPlaying === 'function' && musPlaying() ? musAn() : null; let bass = 0, tgt = A._t || (A._t = new Float32Array(16));
+  if (an && MUSS.fd) { an.getByteFrequencyData(MUSS.fd); const f = MUSS.fd, n = f.length; A.src = 'music'; A.play = true;
+    for (let i = 0; i < 16; i++) { const a = Math.floor(Math.pow(n * .7, i / 16)), b = Math.max(a + 1, Math.floor(Math.pow(n * .7, (i + 1) / 16))); let m = 0; for (let k = a; k < b; k++) m = Math.max(m, f[k]); tgt[i] = m / 255; }
+    bass = Math.max(tgt[0], tgt[1], tgt[2]) ; bass = Math.max(0, (bass - .45) / .55); }
+  else if (BBX.demo) { const t = performance.now() / 1000, ph = (t * 2) % 1, kick = Math.exp(-ph * 9), sn = Math.exp(-((t * 2 + .5) % 1) * 12) * ((Math.floor(t * 2) % 2) ? 1 : .2); A.src = 'demo'; A.play = true; bass = kick;
+    for (let i = 0; i < 16; i++) tgt[i] = Math.min(1, (i < 4 ? kick * (1 - i * .12) : i < 11 ? .25 + .3 * sn + .2 * Math.sin(t * 3 + i) ** 2 : .15 + .45 * sn * Math.random()) * (.85 + .15 * Math.sin(t * 1.3 + i * .7))); }
+  else { A.src = 'none'; A.play = false; tgt.fill(0); }
+  for (let i = 0; i < 16; i++) { const v = tgt[i], c = A.bands[i]; A.bands[i] = v > c ? c + (v - c) * Math.min(1, dt * 30) : c + (v - c) * Math.min(1, dt * 6); }
+  A.bass = bass > A.bass ? bass : A.bass + (bass - A.bass) * Math.min(1, dt * 10); }
+function bbxLive(K, dt) { const A = BBX.A, B = K.bones, R = K.rest, on = BBX.live;
+  const pump = on ? A.bass : 0;
+  for (const [n, d, s] of [['coneL', .28, .06], ['coneR', .28, .06], ['stwCone', .14, .05]]) { B[n].position.copy(R[n][0]); B[n].position.z += pump * d; B[n].scale.setScalar(1 + pump * s); }
+  for (let i = 0; i < 16; i++) B['eq' + i].scale.y = on ? Math.max(.06, A.bands[i]) : (BBX.eqRest ? BBX.eqRest[i] : .5);
+  if (on && A.play) { B.reelL.rotation.z -= dt * 3.2; B.reelR.rotation.z -= dt * 3.2; }
+  BBX.U.uBeat.value = on ? A.bass : .3; }
 // ================================================================ GAME HOOKS (the sandbox, the perf panel). Everything above is the pure kit.
 function bbxSandbox() { if (BBX.built) return; BBX.built = true; const c = BBX.at, g = new THREE.Group(); g.position.copy(c); scene.add(g); BBX.g = g;
   const dark = new THREE.MeshStandardMaterial({ color: 0x1d1820, roughness: .55, metalness: .4 }), pinkL = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2bd6).multiplyScalar(1.6), toneMapped: false });
@@ -225,7 +247,8 @@ function bbxSandbox() { if (BBX.built) return; BBX.built = true; const c = BBX.a
 let _bbxT = 0;
 function bbxFrame1() { const now = performance.now(), dt = Math.min(.05, _bbxT ? (now - _bbxT) / 1000 : 0); _bbxT = now; const K = BBX.kit; if (!K) return;
   if (BBX.turn) BBX.spin += dt * .45; K.root.rotation.y = BBX.spin; if (BBX.tt) BBX.tt.rotation.y = BBX.spin;
-  const ex = BBX.explode; if (ex !== BBX._ex) { BBX._ex = ex; bbxPose(K, ex); } }
+  const ex = BBX.explode; if (ex !== BBX._ex) { BBX._ex = ex; bbxPose(K, ex); }
+  try { bbxHear(dt); bbxLive(K, dt); } catch (e) { if (!BBX.err++) console.warn('boombox live', e); } }
 function bbxCam(cam) { const g = BBX.g; if (!g) return; const o = g.position, v = BBX.view;
   if (v === 'FRONT') { cam.position.set(o.x - .05, o.y + .62, o.z + 1.6); cam.lookAt(o.x - .02, o.y + .53, o.z); } else { cam.position.set(o.x + .25, o.y + .95, o.z + 1.65); cam.lookAt(o.x - .03, o.y + .5, o.z); } }
 function boomboxTick(dt) { if (!BBX.sb) return; try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
@@ -233,6 +256,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
   sw('BOOMBOX TURNTABLE', () => BBX.turn ? 'ON' : 'OFF', () => { BBX.turn = !BBX.turn; });
   sw('BOOMBOX VIEW', () => BBX.view, () => { const V = ['TURN', 'FRONT', 'FREE']; BBX.view = V[(V.indexOf(BBX.view) + 1) % V.length]; if (BBX.view === 'FRONT') { BBX.turn = false; BBX.spin = 0; } });
+  sw('BOOMBOX LIVE', () => BBX.live ? 'ON' : 'OFF', () => { BBX.live = !BBX.live; });
+  sw('BOOMBOX DEMO BEAT', () => BBX.demo ? 'ON' : 'OFF', () => { BBX.demo = !BBX.demo; });
   sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
   const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
   if (window.JAX) window.JAX.bbx = { BBX, bbxKit, bbxPose }; }, 0);
