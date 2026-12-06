@@ -787,6 +787,11 @@ const HOTSH = { on: (() => { try { return localStorage.getItem('jax.hotsh') === 
 function hotShadows(on) { if (renderer.shadowMap.enabled === on) return; renderer.shadowMap.enabled = on; HOTSH.n++; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SHADOWS OFF WHEN HOT: ' + (HOTSH.on ? 'ON' + (HOTSH.dropped ? ' (dropped now)' : '') : 'OFF'); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HOTSH.on = !HOTSH.on; if (!HOTSH.on && HOTSH.dropped) { HOTSH.dropped = false; hotShadows(true); } lb(); try { localStorage.setItem('jax.hotsh', HOTSH.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+/* MAX RES (his call, heat vs sharpness): HEAT SAVER's resolution ceiling as a stepper -- 1.0 / 1.25 / 1.5 (default 1.5, as before). The phone is fill-bound
+   (his test: RES 1.75 19 fps, RES 1 56 fps) and under the 30 cap AUTO climbs to this ceiling whenever it can, so it sets how hard the GPU works: 1.25 is ~30 %
+   fewer pixels than 1.5, 1.0 ~55 %. Applied at once (AUTO steps down to it). Perf PERFORMANCE: MAX RES (jax.heatmax). */
+try { const v = parseFloat(localStorage.getItem('jax.heatmax')); if ([1, 1.25, 1.5].includes(v)) HEAT.max = v; } catch (e) {}
+setTimeout(() => { if (typeof perfStep !== 'function') return; perfStep('MAX RES (heat saver ceiling; lower = cooler, softer)', () => HEAT.max, v => { HEAT.max = v; DRES.good = 0; try { localStorage.setItem('jax.heatmax', String(v)); } catch (er) {} }, .25, 1, 1.5, v => v.toFixed(2) + 'x' + (HEAT.on ? '' : ' (saver OFF)'), 'PERFORMANCE'); }, 0);
 const heatMax = () => HEAT.on && FCAP.mode ? Math.min(DRES.max, HEAT.max) : DRES.max;
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'HEAT SAVER ' + (HEAT.on ? 'ON (RES MAX ' + HEAT.max + ')' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HEAT.on = !HEAT.on; try { localStorage.setItem('jax.heatsave', HEAT.on ? '1' : '0'); } catch (er) {} DRES.good = 0; lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
