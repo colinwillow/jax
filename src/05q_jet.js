@@ -49,9 +49,9 @@ function jvHold(P, dt) { const J = JETV, R = pads.R, keyH = !!(keys.KeyG || LOAD
 function jvPrompt() { const J = JETV, R = pads.R; if (typeof bkP === 'undefined') return; const bk = typeof BIKE !== 'undefined' && (BIKE.near || BIKE.ride); const show = !selecting && !bk && (J.near || (J.ride && J.hold > .03)); if (!show) { if (J.promptOn) { J.promptOn = false; bkP.style.display = 'none'; } return; }
   J.promptOn = true; if (bkP.style.display !== 'flex') bkP.style.display = 'flex'; bkP.style.left = (R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; bkP.style.top = (R.oy > 0 ? R.oy : innerHeight * .72) + 'px';
   const u = clamp(J.hold / JV.holdT, 0, 1); bkPf.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); const t = J.ride ? 'EJECT' : 'FLY'; if (bkPt.textContent !== t) bkPt.textContent = t; }
-function jvBoard(P) { const J = JETV; if (J.ride || !J.root) return; J.ride = true; J.hol0 = HOL.on; HOL.on = true; J.state = 'lift'; J.liftT = 0; J.yr = 0; J.camSnap = true; J.near = false; J.y0 = J.pos.y;
+function jvBoard(P) { const J = JETV; if (J.ride || !J.root) return; J.ride = true; J.hol0 = HOL.on; HOL.on = true; J.state = 'lift'; J.liftT = 0; J.yr = 0; camEaseStart(camera, 'jet'); jvPt('Seat', _jvA); flipMountStart(P, _jvA);   /* (his note) she flip-jumps into the seat; the cam eases over */ J.camSnap = true; J.near = false; J.y0 = J.pos.y;
   try { sfxSet('clang', .35, .7, .8); sfxLaunch(); } catch (e) {} }
-function jvEject(P, crash) { const J = JETV; if (!J.ride) return; J.ride = false; HOL.on = J.hol0; J.hold = 0; J.ejects += crash ? 0 : 1;
+function jvEject(P, crash) { const J = JETV; if (!J.ride) return; J.ride = false; flipMountStop(); camEaseStart(camera, 'jet'); HOL.on = J.hol0; J.hold = 0; J.ejects += crash ? 0 : 1;
   jvPt('Seat', _jvA); P.pos.copy(_jvA).addScaledVector(J.up, 2.5); P.pos.y += 1.5; P.vel.copy(J.vel).multiplyScalar(crash ? .2 : .45); P.vel.y = Math.max(P.vel.y, crash ? 9 : 14); P.grounded = false; P.air = .01;
   try { JET.fuel = JET.max; } catch (e) {} camYaw = J.yaw; P.yaw = J.yaw; root.rotation.set(0, P.yaw, 0); root.quaternion.setFromEuler(root.rotation); if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); }
   if (!crash) { J.state = 'glide'; try { sfxSet('whoosh', .5, .8, .9); } catch (e) {} } }
@@ -65,7 +65,8 @@ function jvCrash(why) { const J = JETV; if (J.state === 'dead') return; J.crashe
 function jvTurn(want, dt) { const J = JETV; if (!JV.turnLim) { J.yr = want; J.yaw += want * dt; return; }
   want = clamp(want, -JV.turnMax, JV.turnMax); J.yr = (J.yr || 0) + (want - (J.yr || 0)) * Math.min(1, JV.turnIn * dt); J.yaw += J.yr * dt; }
 function jvFly(dt, mx, my, boost) { const J = JETV, pil = J.ride;
-  if (J.state === 'lift') { J.liftT += dt; const u = clamp(J.liftT / JV.lift, 0, 1); J.pos.y = J.y0 + JV.liftH * (u * u * (3 - 2 * u)); J.speed = JV.minV * u; J.pitch = .08 * u;
+  if (J.state === 'lift') { if (!flipMountActive()) J.liftT += dt;   /* the jet waits on the pad till she lands in the seat */
+    const u = clamp(J.liftT / JV.lift, 0, 1); J.pos.y = J.y0 + JV.liftH * (u * u * (3 - 2 * u)); J.speed = JV.minV * u; J.pitch = .08 * u;
     J.bank += (clamp(-mx, -1, 1) * JV.bankMax * .4 - J.bank) * Math.min(1, (JV.turnLim ? JV.bankIn : JV.bankRate) * dt); jvTurn(1.2 * Math.tan(J.bank), dt);
     if (J.parts.ThrusterL) J.parts.ThrusterL.rotation.x = J.parts.ThrusterR.rotation.x = -1.2 * (1 - u); if (u >= 1) J.state = 'fly'; }
   else { if (pil) { const pin = (JV.invert ? 1 : -1) * my; J.bank += (clamp(-mx, -1, 1) * JV.bankMax - J.bank) * Math.min(1, (JV.turnLim ? JV.bankIn : JV.bankRate) * dt);   /* stick left (mx < 0) -> bank > 0 = LEFT wing down */
@@ -100,12 +101,12 @@ function jetPre(P, dt) { const J = JETV; if (selecting || !J.on) return; if (!J.
   if (J.ride && J.state !== 'dead') { jvPt('Seat', _jvA); P.pos.copy(_jvA); P.pos.y -= .9; P.vel.set(0, 0, 0); P.yaw = J.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; camYaw = J.yaw; } }
 function jetPost(cam, P, dt) { const J = JETV; if (!J.root || selecting || !J.on) return; if (J.state === 'dead' && performance.now() - (J.deadAt || 0) > JV.respawn * 1000) jvPark(false); jvPrompt();
   if (J.parts.Body_far && J.parts.Body) { const far = J.pos.distanceTo(cam.position) > 70; J.parts.Body.visible = !far; J.parts.Body_far.visible = far; }
-  if (!J.ride) return;
-  jvPt('Seat', _jvA); root.position.copy(_jvA); root.quaternion.copy(J.root.quaternion); if (model) { model.position.set(0, -.75, 0); model.rotation.set(0, 0, 0); }
+  if (!J.ride) { camEaseApply(cam, dt, 'jet'); return; }
+  jvPt('Seat', _jvA); if (!flipMountTick(P, dt, _jvA, J.root.quaternion)) { root.position.copy(_jvA); root.quaternion.copy(J.root.quaternion); if (model) { model.position.set(0, -.75, 0); model.rotation.set(0, 0, 0); } }
   if (DBG.camHook) return; const k = 1 - Math.exp(-JV.camK * dt), want = _jvB.copy(J.pos).addScaledVector(J.fwd, -JV.camD).add(_jvC.set(0, JV.camH, 0));
   if (J.camSnap) { J.cp.copy(want); J.camSnap = false; } else J.cp.lerp(want, k); cam.position.copy(J.cp);
   cam.up.set(0, 1, 0).lerp(J.up, .35).normalize(); cam.lookAt(_jvA.copy(J.pos).addScaledVector(J.fwd, 22)); cam.up.set(0, 1, 0);
-  const f = JV.fov + (J.boostT > 0 ? 10 : 0); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * Math.min(1, 4 * dt); cam.updateProjectionMatrix(); } }
+  const f = JV.fov + (J.boostT > 0 ? 10 : 0); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * Math.min(1, 4 * dt); cam.updateProjectionMatrix(); } camEaseApply(cam, dt, 'jet'); }
 // ---- perf (BIKE section: vehicles)
 setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ': ' + (get() ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(!get()); lb(); jvSave(); }); perfRow('BIKE', b); };
   tog('JET (parked near her in the city)', () => JETV.on, v => { JETV.on = v; if (!v && JETV.root) { if (JETV.ride) jvEject(player, false); JETV.root.visible = false; } else if (v && JETV.root) jvPark(true); });

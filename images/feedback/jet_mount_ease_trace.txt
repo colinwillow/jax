@@ -1,0 +1,8 @@
+MOUNT FLIP + CAM EASE (his note: every camera pop on mount / dismount must ease; she flip-jumps into the seat). Headless, camera position step per frame (m),
+from just before the board / eject frame. Game dt is about 0.05 s per frame here.
+MOUNT, ease OFF (1189): [14.18, 0.02, 0.06, 0.1, ...]  -> a 14 m snap in one frame
+MOUNT, ease ON        : [1.15, 1.69, 2.06, 2.24, 2.24, 2.06, 1.69, 1.15, 0.43, 0, ...] -> spread over 0.5 s (smoothstep), no frame over 2.3 m
+EJECT, ease OFF       : [9.0, 2.09, 1.61, ...]  -> a 9 m snap
+EJECT, ease ON        : [1.31, 1.8, 2.17, 2.27, 2.28, 1.85, 1.36, 0.69, 0.33, ...]
+Flip (ease ON): her root rises from 0.28 to 3.65 (peak, flipH 1.6 over the seat) and lands at the seat (1.97). model.rotation.x runs 0 -> -6.28 (one full front flip) over 0.55 s.
+The jet holds on the pad until she lands, then lifts.

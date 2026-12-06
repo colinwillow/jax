@@ -29,6 +29,7 @@
 05g_loot
 05k_beacon
 05h_puzzle
+05l_mount
 05m_bike
 05q_jet
 05n_rubik
