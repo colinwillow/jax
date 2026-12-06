@@ -30,6 +30,7 @@
 05k_beacon
 05h_puzzle
 05m_bike
+05q_jet
 05n_rubik
 05o_secbeacon
 05p_robugs

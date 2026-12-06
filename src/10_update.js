@@ -59,6 +59,7 @@ function update(dt) {
   if (WARMUP.hold && !selecting) { player.grace = Math.max(player.grace || 0, .5); } /* (1059) behind the warm-up: no damage */
   if (selecting || player.kd || player.readyT > 0 || WARMUP.hold) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player; P.dtLast = dt;
+  try { jetPre(P, dt); } catch (e) { if (!JETV.err) { JETV.err = 1; console.warn('jet', e); } } /* (05q) THE JET: parked in the city; the ride eats the sticks first */
   if (BIKE.on || BIKE.city) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
   gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
   camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
@@ -1189,6 +1190,7 @@ renderer.setAnimationLoop(() => {
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (NET.on) try { bkPuppets(); } catch (e) {} /* (05m) other players' bikes under their puppets */
   if ((BIKE.on || BIKE.city) && !PAUSE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
+  if (!PAUSE.on) { try { jetPost(camera, player, dt); } catch (e) { if (JETV.err < 2) { JETV.err = 2; console.warn('jet post', e); } } } /* (05q) her seat + the chase cam (after the bike: the jet's prompt wins while near it) */
   try { scopeCam(camera); } catch (e) { if (!SCOPE.err) { SCOPE.err = 1; console.warn('scope', e); } } /* (build 891) the SNIPER SCOPE's eye + lens + tube (09f) */
   if (DBG.camHook) DBG.camHook(camera, player); else if (SHAFT.on) { try { shaftCam(camera, player, dt); } catch (e) { if (!SHAFT.err) { SHAFT.err = 1; console.warn('shaft', e); } } } /* (05k, build 767) ?sb=shaft: top-down inside + the dark */
   if (!PAUSE.on) try { clothTick(RECS[charId], dt); } catch (e) { if (!WRIB.cerr) { WRIB.cerr = 1; console.warn('cloth', e); } } /* (07, build 759) his own cloth chains */
@@ -1242,6 +1244,7 @@ lookSet(LOOK.mode);
 /* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
+  { q: 'sb=jet', name: 'JET', d: 'his jet parked right in front of her: hold to fly (left stick banks + pitches, jump = boost, right thumb = guns + rockets), hold again to eject' },
   { q: 'sb=bike', name: 'MOTORCYCLE', d: 'the bike track: an oval with banked turns, quarter-pipes, a loop, crates to smash, golems' },
   { q: 'sb=hive', name: 'HIVE BASE', d: 'a wasp base: generators, the core, the lid' },
   { q: 'sb=shaft', name: 'SHAFT', d: 'the pitch-black shaft down to a buried generator (goggles)' },
