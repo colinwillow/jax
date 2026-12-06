@@ -267,7 +267,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_mo_effort_2` | HAI! | martial kiai, ~0.4 s |
 | `vo_mo_effort_3` | Hah! | double jump, ~0.3 s |
 
-### 2.7 RELIC (`re`), the ancient wanderer (rendered in relic_design_1, saved as "CYANIDE - RELIC (designed)")
+### 2.7 RELIC (`re`), the ancient wanderer (rendered in relic_spry_2, saved as "CYANIDE - RELIC spry (designed)")
 **Voice character (Colin):** a REALLY old man, with long grey dreads and beard: a wise, eccentric elder. A weird, distinctive old-man voice, aged and gravelly or reedy, with a peculiar cadence. Unhurried, amused by everything, a little unhinged. His lines are cryptic zen: mystic, sage-like wisdom that's slightly off. Auditions: section 5, "RELIC casting".
 
 | id | text | delivery |
@@ -415,7 +415,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |
 | `gr` | GRIM | James – Deep, Raspy and Grim | `jtE6dbPUTt2kchN89Uej` |
 | `mo` | MOUSSA | Brian – Deep, Resonant and Comforting | `nPczCjzI2devNBz1zQrb` |
-| `re` | RELIC | CYANIDE - RELIC (designed): Voice Design preview 1, Colin's pick for now; his new zen script is rendered | `nQxr0aUX37csZngf9AMy` |
+| `re` | RELIC | CYANIDE - RELIC spry (designed): Voice Design relic_spry_2 (the jolly booming elder), Colin's pick for now; his zen script is rendered in it. (The earlier pick, "CYANIDE - RELIC (designed)" `nQxr0aUX37csZngf9AMy`, stays on the account as a fallback) | `GV5Wz3bf0ocYOg52kImx` |
 | `r0` | R0-H4 | Harry – Fierce Warrior | `SOYHLrjzK2X1ezoPC6cr` |
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
