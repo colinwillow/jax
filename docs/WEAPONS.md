@@ -50,7 +50,11 @@ The auto rifle sits between the uzi and the machine gun. It stays for now; if th
 ## 3b. The rocket launcher rework (Colin: "almost unusable, it's too slow ... or a lock system that's not 100% accurate")
 
 - **ROCKET FIRE** (perf PLAYER & MOVES, `jax.rktmode`):
-  - **AUTO** (default): hold = fire at its rate (2.4 / s), like the other guns. The touch hold-to-aim / release-to-fire no longer applies to the launcher.
+  - **AUTO + CURVE** (default; Colin on 1093: "shouldn't be heatseeking, but a very subtle curve ... they curve a little bit into hitting them"): hold = fire at its rate (2.4 / s), like the other guns. The touch hold-to-aim / release-to-fire no longer applies to the launcher.
+    - Each rocket bends gently toward the nearest valid target inside a small cone ahead of it (CURVE CONE, default 10 deg), at most CURVE TURN (default 0.8 rad/s), and goes off within 1.5 m of that target (its blast is 2.3 m) (a rocket otherwise passes through a bot's body: only blocks stop it).
+    - A rocket passing ~1 m from someone bends in; one aimed 5 m off never turns.
+    - No lock, no ring, no beeps: a projectile behaviour, not aim assist (the AIM rule stays vertical-only vs robots).
+    - Perf: ROCKET CURVE ON / OFF, CURVE CONE, CURVE TURN.
   - **PRESS-RELEASE**: as before (hold aims, the lift fires once at the reticle's lock).
   - **LOCK**:
     - Hold on a target inside a small cone (0.18 rad, out to 60 m); a ring closes over 0.5 s with rising beeps, then a high lock tone.

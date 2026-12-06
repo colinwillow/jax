@@ -282,11 +282,11 @@ const _step = new THREE.Vector3();
 function updateRockets(dt) {
   for (let r = rockets.length - 1; r >= 0; r--) {
     const R = rockets[r]; R.age += dt;
-    if (R.hm) homingSteer(R, dt); else if (R.lk) rktSteer(R, dt); /* (09) a LOCK rocket */ else R.v.multiplyScalar(1 + dt * (typeof RKT2 !== 'undefined' ? .25 : .9)); // a little acceleration -- the motor (heat-seekers: 09 homingSteer); at ROCKET SPEED it starts fast, so only a touch more
+    if (R.hm) homingSteer(R, dt); else if (R.lk) rktSteer(R, dt); /* (09) a LOCK rocket */ else { if (typeof RKT2 !== 'undefined' && RKT2.curve && R.age > .04) rktCurve(R, dt); /* (09 ROCKET CURVE) a gentle bend onto a near miss */ R.v.multiplyScalar(1 + dt * (typeof RKT2 !== 'undefined' ? .25 : .9)); } // a little acceleration -- the motor (heat-seekers: 09 homingSteer); at ROCKET SPEED it starts fast, so only a touch more
     const dist = R.v.length() * dt, n = Math.ceil(dist / .2);
     _step.copy(R.v).multiplyScalar(dt / n);
     let hit = false;
-    for (let s = 0; s < n && !hit; s++) {
+    for (let s = 0; s < n && !hit && !R.boom; s++) { /* (09 ROCKET CURVE / seekers) a fuse that went off this frame: it blows HERE, not one step past */
       R.m.position.add(_step);
       if (solidAt(R.m.position) || (NET.vs && netPupAt(R.m.position, .2))) { R.m.position.sub(_step); hit = true; } /* ONLINE VERSUS: their puppet stops it too (11_net) */
     }

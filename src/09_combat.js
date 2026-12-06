@@ -2220,7 +2220,7 @@ function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; ben
 // ---------------------------------------------------------------- ROCKET FIRE (his: "The rocket launcher is almost unusable, it's too slow. It needs to be faster, or a
 // lock system that's not 100% accurate: you lock onto them, let go, and the rocket takes off. Maybe turn it back to AUTO FIRE instead of press-release as a first
 // try ... I could see a single-shot heat seeker."). Three modes (perf PLAYER & MOVES: ROCKET FIRE, jax.rktmode):
-//   AUTO (default): hold = fire at its rate, like the other guns (the touch hold-to-aim / release-to-fire no longer applies to it).
+//   AUTO + CURVE (default): hold = fire at its rate, like the other guns; each rocket bends gently onto a near miss (ROCKET CURVE below) (the touch hold-to-aim / release-to-fire no longer applies to it).
 //   PRESS-RELEASE: as before (hold aims, the lift fires once at the reticle's lock).
 //   LOCK: hold on a target inside a small cone (RKT2.cone) -> a lock ring closes over RKT2.lockT s with rising beeps; let go -> ONE homing rocket that steers at
 //     a capped rate (HOMING TURN) at a point jittered round the target, so a sharp strafe or a dodge can shake it; it lives RKT2.life s. Let go without a full
@@ -2228,9 +2228,19 @@ function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; ben
 // Every rocket flies at ROCKET SPEED (RKT2.v, default 45 m/s: 15 m in ~.33 s; was 26 m/s accelerating, ~.55 s). Blast radius / damage unchanged (docs/WEAPONS.md).
 const RKT2 = { mode: 'AUTO', modes: ['AUTO', 'RELEASE', 'LOCK'], v: 45, turn: 2.2, cone: .18, range: 60, lockT: .5, lose: .2, jit: .55, prox: 1.1, life: 3 };
 try { const g = k => localStorage.getItem(k), m = g('jax.rktmode'), v = parseFloat(g('jax.rktv')), t = parseFloat(g('jax.rktturn')); if (RKT2.modes.includes(m)) RKT2.mode = m; if (v >= 20 && v <= 90) RKT2.v = v; if (t >= .5 && t <= 6) RKT2.turn = t; } catch (e) {}
+/* ROCKET CURVE (his on 1093: "the rocket launchers shouldn't be heatseeking, but add a very subtle curve to their path, so if you shoot and they're moving by
+   somebody, they curve a little bit into hitting them"): the default AUTO + CURVE -- every plain rocket bends gently toward the nearest valid target inside a
+   small cone AHEAD of it (RKT2.cc deg), at most RKT2.ct rad/s, and goes off within RKT2.cprox m of it: a rocket passing ~1-2 m from someone bends in and connects, one aimed 5 m off never turns. No lock, no ring, no
+   beeps: a projectile behaviour (the AIM rule stays vertical-only vs robots). Perf PLAYER & MOVES: ROCKET CURVE ON / OFF, CURVE CONE, CURVE TURN. */
+RKT2.curve = true; RKT2.cc = 10; RKT2.ct = .8; RKT2.cprox = 1.5; /* cprox: a curving rocket goes off within 1.5 m of the target it bends to (a rocket passes THROUGH a bot otherwise: only blocks stop it) */
+try { const g = k => localStorage.getItem(k); if (g('jax.rktcurve') === '0') RKT2.curve = false; const c = parseFloat(g('jax.rktcc')), t = parseFloat(g('jax.rktct')); if (c >= 3 && c <= 25) RKT2.cc = c; if (t >= .1 && t <= 2) RKT2.ct = t; } catch (e) {}
+function rktCurve(R, dt) { const p = R.m.position; if (R.ctgt && homingLive(R.ctgt) && homingPos(R.ctgt).distanceTo(p) < RKT2.cprox) { R.boom = true; return; } /* the fuse: the target it has been bending to, in the cone or not (it leaves the cone as the rocket passes) */
+  const dir = R.v.clone().normalize(), T = rktTargets(p, dir, RKT2.cc * Math.PI / 180, 45)[0]; if (!T) return; R.ctgt = T;
+  const tp = homingPos(T); if (tp.distanceTo(p) < RKT2.cprox) { R.boom = true; return; } const want = tp.sub(p).normalize(), ang = Math.acos(clamp(dir.dot(want), -1, 1)); if (ang < 1e-4) return; const ax = new THREE.Vector3().crossVectors(dir, want); if (ax.lengthSq() < 1e-8) return;
+  const sp = R.v.length(); dir.applyAxisAngle(ax.normalize(), Math.min(ang, RKT2.ct * dt)); R.v.copy(dir).multiplyScalar(sp); R.m.lookAt(p.clone().add(dir)); }
 const RKTL = { held: false, t: 0, tgt: null, out: 0, fire: false, fireTgt: null, beep: 0, ring: null, locked: false };
-function rktTargets(o, d) { const out = homingTargets(o, d, RKT2.cone, RKT2.range), ca = Math.cos(RKT2.cone);
-  const add = ref => { const p = homingPos({ ref }), dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, L = Math.hypot(dx, dy, dz); if (L < 1.2 || L > RKT2.range) return; const c = (dx * d.x + dy * d.y + dz * d.z) / L; if (c < ca) return; out.push({ ref, p, s: L * (1.6 - c) }); };
+function rktTargets(o, d, cone = RKT2.cone, range = RKT2.range) { const out = homingTargets(o, d, cone, range), ca = Math.cos(cone);
+  const add = ref => { const p = homingPos({ ref }), dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, L = Math.hypot(dx, dy, dz); if (L < 1.2 || L > range) return; const c = (dx * d.x + dy * d.y + dz * d.z) / L; if (c < ca) return; out.push({ ref, p, s: L * (1.6 - c) }); };
   if (typeof BOT !== 'undefined') for (const B of BOT.list) { if (B.down || !B.root.visible || !botHostile(BOT.you, B)) continue; add(B._rkRef || (B._rkRef = { get alive() { return !B.down && B.root.visible; }, drop: 0, cy: 1.1, get pos() { return B.pos; }, bot: B })); }
   if (NET.on && NET.vs) for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || (typeof netMate === 'function' && netMate(id))) continue; add(P._rkRef || (P._rkRef = { get alive() { return !!(P.model && P.model.visible); }, drop: 0, cy: 1.1, get pos() { return P.model ? P.model.position : _hU.set(0, -999, 0); } })); }
   out.sort((a, b) => a.s - b.s); return out; }
@@ -2251,9 +2261,12 @@ function rktSteer(R, dt) { const p = R.m.position, dir = R.v.clone().normalize()
   if (R.tgt && homingLive(R.tgt) && R.age > .05) { const tp = homingPos(R.tgt).add(R.jit); if (tp.distanceTo(p) < RKT2.prox) { R.boom = true; return; }
     const want = tp.sub(p).normalize(), ang = Math.acos(clamp(dir.dot(want), -1, 1)); if (ang > 1e-4) { const ax = new THREE.Vector3().crossVectors(dir, want); if (ax.lengthSq() < 1e-8) ax.copy(homingUp(p)); dir.applyAxisAngle(ax.normalize(), Math.min(ang, RKT2.turn * dt)); } }
   R.v.copy(dir).multiplyScalar(RKT2.v); R.m.up.copy(homingUp(p)); R.m.lookAt(p.clone().add(dir)); }
-setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), N = { AUTO: 'AUTO (hold = fire)', RELEASE: 'PRESS-RELEASE', LOCK: 'LOCK (hold on a target, let go = one homing rocket)' }, lb = () => b.textContent = 'ROCKET FIRE: ' + N[RKT2.mode]; lb();
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), N = { AUTO: 'AUTO + CURVE (hold = fire; a gentle bend onto a near miss)', RELEASE: 'PRESS-RELEASE', LOCK: 'LOCK (hold on a target, let go = one homing rocket)' }, lb = () => b.textContent = 'ROCKET FIRE: ' + N[RKT2.mode]; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT2.mode = RKT2.modes[(RKT2.modes.indexOf(RKT2.mode) + 1) % 3]; lb(); try { localStorage.setItem('jax.rktmode', RKT2.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('ROCKET SPEED', () => RKT2.v, v => { RKT2.v = v; try { localStorage.setItem('jax.rktv', v); } catch (er) {} }, 5, 20, 90, v => v + ' m/s');
+    { const c = document.createElement('button'), lc = () => c.textContent = 'ROCKET CURVE: ' + (RKT2.curve ? 'ON' : 'OFF'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT2.curve = !RKT2.curve; lc(); try { localStorage.setItem('jax.rktcurve', RKT2.curve ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', c); }
+    perfStep('CURVE CONE', () => RKT2.cc, v => { RKT2.cc = v; try { localStorage.setItem('jax.rktcc', v); } catch (er) {} }, 1, 3, 25, v => v + ' deg');
+    perfStep('CURVE TURN', () => RKT2.ct, v => { RKT2.ct = v; try { localStorage.setItem('jax.rktct', v); } catch (er) {} }, .05, .1, 2, v => v.toFixed(2) + ' rad/s');
     perfStep('HOMING TURN (lock rocket)', () => RKT2.turn, v => { RKT2.turn = v; try { localStorage.setItem('jax.rktturn', v); } catch (er) {} }, .2, .6, 6, v => v.toFixed(1) + ' rad/s'); } }, 0);
 
 // SWAP FLOURISH (his, build 338: "when you select a new weapon it'd be cool if, like the pistol, she threw them up in the air and spun them"; then, build 351:
