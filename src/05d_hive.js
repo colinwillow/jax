@@ -185,6 +185,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   H.ring.position.y = .85 + u * (HUB_TOP - 1.0); H.ring.scale.setScalar(1 + (u > .97 ? .08 * Math.sin(H.t * 20) : 0));
   H.emb.visible = H.st !== 'close'; H.emb.scale.setScalar(.25 + .75 * u); H.emb.rotation.y += dt * (1 + 5 * u); H.emb.position.y = 1.85 + (H.st === 'open' ? open * 1.3 : 0); }
 function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + caps */ if (selecting) return; chvLoop(dt); /* (8xx) the cube hive */ secTick(dt); /* (9xx) the sector beacons (05o) */ try { rbgTick(dt); } catch (e) { NET.err = 'robugs ' + e.message; } /* ROBUGS: the waves mode (05p) */
+  if (!HIVE.built && NOROB.on) HIVE.built = 1; /* NO ROBOTS: no sector hives */
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
@@ -461,7 +462,7 @@ function hiveClear(x, y0, z, r, h) { // nothing solid in a box round (x, z) from
   for (const B of STATIC) if (B.max.x > x - r && B.min.x < x + r && B.max.z > z - r && B.min.z < z + r && B.max.y > y0 + .2 && B.min.y < y0 + h) return false;
   for (const B of barrels) if (B.alive && Math.hypot(B.pos.x - x, B.pos.z - z) < r) return false;
   return true; }
-function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; const R = rng(ch.cx, ch.cz, 553), cs = CH.size, cx = ch.cx * cs, cz = ch.cz * cs;
+function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; if (NOROB.on) return; /* NO ROBOTS: no hives */ const R = rng(ch.cx, ch.cz, 553), cs = CH.size, cx = ch.cx * cs, cz = ch.cz * cs;
   const roll = R(); if (quietAt(cx, cz)) return; let spiderOnly = false; /* (build 748, his: 'we need MORE of their bases around') a chunk without a sector can roll a SPIDER BASE on its own */
   if (roll > HIVE.chunkP) { if (roll < HIVE.chunkP + SPB.extra * SPB.bases) spiderOnly = true; else return; }
   // the beacon: the first clear patch of ground near the middle

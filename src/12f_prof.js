@@ -1,0 +1,12 @@
+// ================================================================ PROFILE ACCUMULATOR (Colin, Dec 6: "the phone gets HOT and the game slows down, even vs AI only... make this game
+// completely optimized"). Rides the existing per-system timers (10 SYS / sysW): JAX.prof.start() then JAX.prof.report() = per-system ms per frame (sorted),
+// the CPU / frame-time spread (avg, p95, worst), draws + triangles (avg), the frames over 33 ms. Headless runs use it; the FPS chip shows the same draws / tris.
+const PROF2 = { on: false, n: 0, sys: new Map(), cpu: [], fr: [], calls: 0, tris: 0, t0: 0, last: 0 };
+try { netStep = sysW('netStep', netStep); } catch (e) {} try { enTick = sysW('enTick', enTick); } catch (e) {} try { rshTick = sysW('rshTick', rshTick); } catch (e) {} try { wmelFxTick = sysW('wmelFxTick', wmelFxTick); } catch (e) {} try { mwpTick = sysW('mwpTick', mwpTick); } catch (e) {}
+sysFrameEnd = (fe => function (cpu) { if (PROF2.on) { const now = performance.now(); PROF2.n++; for (const [k, v] of SYS.f) PROF2.sys.set(k, (PROF2.sys.get(k) || 0) + v); PROF2.cpu.push(cpu); if (PROF2.last) PROF2.fr.push(now - PROF2.last); PROF2.last = now;
+    const i = renderer.info.render; PROF2.calls += i.calls; PROF2.tris += i.triangles; } return fe.apply(this, arguments); })(sysFrameEnd);
+setTimeout(() => { if (window.JAX) window.JAX.prof = { start: () => { Object.assign(PROF2, { on: true, n: 0, sys: new Map(), cpu: [], fr: [], calls: 0, tris: 0, t0: performance.now(), last: 0 }); },
+  report: () => { PROF2.on = false; const n = Math.max(1, PROF2.n), q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? +s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(1) : 0; }, avg = a => a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : 0;
+    return { frames: PROF2.n, secs: +((performance.now() - PROF2.t0) / 1000).toFixed(1), cpu: { avg: avg(PROF2.cpu), p95: q(PROF2.cpu, .95), worst: q(PROF2.cpu, 1) }, frame: { avg: avg(PROF2.fr), p95: q(PROF2.fr, .95), worst: q(PROF2.fr, 1) }, over33: PROF2.cpu.filter(c => c > 33).length,
+      draws: Math.round(PROF2.calls / n), ktris: Math.round(PROF2.tris / n / 1000), sys: [...PROF2.sys].map(([k, v]) => [k, +(v / n).toFixed(2)]).sort((a, b) => b[1] - a[1]).slice(0, 18),
+      counts: { golems: golems.length, robots: robots.length, bots: BOT.list.length, debris: typeof debris !== 'undefined' ? debris.length : null, sparks: typeof sparks !== 'undefined' ? sparks.length : null, scene: (() => { let k = 0; scene.traverse(() => k++); return k; })() } }; } }; }, 0);

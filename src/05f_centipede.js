@@ -280,3 +280,5 @@ function centiBullet(p, dir, dmg = 1) { if (!centis.length) return false;
   for (const C of centis) for (const s of C.segs) if (s.alive && s.pos.distanceToSquared(p) < (s.head ? CEN.headR * CEN.headR : CEN.hitR * CEN.hitR)) {
     hurtGolem(s.G, dmg, dir.clone(), p.clone()); try { enemyHitFx(s.G, dmg, dir, p, !s.alive); } catch (e) {} return true; }
   return false; }
+
+spawnCentipede = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(spawnCentipede); /* NO ROBOTS (04 NOROB) */

@@ -5,6 +5,11 @@
 // (build 144, his: "it's mayhem -- I start out and get my ass kicked... you've gotta go FIND it; the big robot could be a boss"): nothing
 // hostile spawns within QUIET.r m of her start; the robot lives far off as a boss; the Kasas + wasps out past the quiet ring.
 const QUIET = { r: 38 };
+// (Colin, Dec 6, the heat hunt: "try ONLINE WITH NO ROBOTS to compare") NO ROBOTS: no enemies at all -- no golems / robots / mechs / wasps / flyers / kasas /
+// centipedes / spiders, no hives. The world's spawners are all quiet-ring gated (QUIET.r covers the world), every spawn function returns null (their
+// callers already allow it), no hive is built. Read at load (perf ONLINE: NO ROBOTS, applies on reload; ?norob=1; a host's room setting: 11_net `nr`).
+const NOROB = { on: (() => { try { return /[?&]norob=1\b/.test(location.search) || localStorage.getItem('jax.norob') === '1'; } catch (e) { return false; } })() };
+if (NOROB.on) QUIET.r = 1e9;
 const quietAt = (x, z) => Math.hypot(x - SLICE.spawn[0], z - SLICE.spawn[2]) < QUIET.r;
 const GOLEM = { space: .95, hp: 2, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
 const GOLEM_HOME = [[28, -9.5], [-28, 9.5], [-3, -27 + SLICE.dz], [4.5, -27.5 + SLICE.dz]]; // (build 619) beside the E / W avenues + the slice's tier (the quadrants are city again) // (build 607) two loop quarters + the slice's tier; the old sandbox spots are gone // the last two guard the slice's tier
@@ -1355,3 +1360,12 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = 0; i.max = hi; i.step = .05; i.value = HLUM[k]; i.style.flex = '1';
     const lb = () => t.textContent = n + ' ' + Math.round(HLUM[k] * 100); lb(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
     i.addEventListener('input', () => { HLUM[k] = +i.value; lb(); try { localStorage.setItem('jax.hlum', JSON.stringify({ lum: HLUM.lum, rim: HLUM.rim, ground: HLUM.ground })); } catch (e) {} }); r.append(t, i); perfRow('LOOK', r); } }, 0);
+
+addGolem = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(addGolem); /* NO ROBOTS (04 NOROB) */
+
+spawnRobot = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(spawnRobot); /* NO ROBOTS (04 NOROB) */
+
+spawnKasa = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(spawnKasa); /* NO ROBOTS (04 NOROB) */
+
+spawnWasp = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(spawnWasp); /* NO ROBOTS (04 NOROB) */
+setTimeout(() => { if (window.JAX) window.JAX.norob = { NOROB, count: () => ({ golems: golems.length, robots: robots.length, hives: (typeof HIVE !== 'undefined' && HIVE.list ? HIVE.list.length : null) }) }; }, 0);
