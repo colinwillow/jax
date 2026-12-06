@@ -72,6 +72,7 @@ def gen(r, n, out):
     if V.get('energy'):   # (house standard) per LINE TYPE: a delivery tag + a lower stability on the energetic lines
         slot = re.sub(r'^vo_[a-z0-9]+_', '', r['id']).rsplit('_', 1)[0]
         st = ENERGY.get(slot)
+        if 'deadpan' in r['delivery']: st = None   # (Colin: the blunt trash talk is flat, matter-of-fact, a little bored: no energy tag, steady stability)
         if st:
             tagE, stab = st
             if slot in ('spawn', 'effort') and text.rstrip().endswith('!'): tagE = 'shouting, ' + tagE

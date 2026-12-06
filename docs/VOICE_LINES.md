@@ -101,30 +101,49 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 
 ---
 
-### 2.1 CYANIDE (`cy`), the heroine (voice: "CYANIDE - CYAN astro (designed)" = cyan_astro_2, the scrappy bold tomboy; Colin's pick, rendered build 1098). Script re-toned for a heroic, cheeky anime lead: the sultry lines are swapped ("honey", "sugar", "Don't keep me waiting", the dry "Pity.")
+### 2.1 CYANIDE (`cy`), the heroine (voice: "CYANIDE - CYAN astro (designed)" = cyan_astro_2, the scrappy bold tomboy; Colin's pick, rendered build 1098). LIVE SET = Colin's quip picks (build 1101): blunt deadpan trash talk + a few clever ones; per-hero pool sizes in 06 `VO_HCNT`. Earlier: script re-toned for a heroic, cheeky anime lead: the sultry lines are swapped ("honey", "sugar", "Don't keep me waiting", the dry "Pity.")
 **Voice character (Colin, round 3: "the female equivalent of Astro Boy"):** the MAIN heroine, the best voice in the game. A bright, youthful anime-hero girl in her late teens: scrappy, bold, tomboyish, a confident grin in every line, quick and punchy, a bit of grit in her laugh. Earnest and brave, cheeky rather than sultry; a hero having fun in a fight. (Qualities only; no imitation of any real performer.) The earlier cool-heroine direction ("swagger of a retro action heroine") is retired.
 
 | id | text | delivery |
 |---|---|---|
-| `vo_cy_kill_1` | Too slow! | cheeky, punchy, ~0.6 s |
-| `vo_cy_kill_2` | Next! | bright, quick, ~0.5 s |
-| `vo_cy_kill_3` | Stay down! | bold, a grin, ~0.7 s |
-| `vo_cy_kill_4` | Lights out! | punchy, triumphant, ~0.7 s |
-| `vo_cy_kill_5` | Ha! Gotcha! | gleeful, ~0.8 s |
+| `vo_cy_kill_1` | You fell over really well. | mock-polite, impressed, ~0.85 s |
+| `vo_cy_kill_2` | BONK! Nap time. | gleeful, ~0.9 s |
+| `vo_cy_kill_3` | Lag excuse incoming. | smart-alec, quick, ~0.9 s |
+| `vo_cy_kill_4` | Oops. Was that your face? | fake-innocent, ~1.1 s |
+| `vo_cy_kill_5` | Gotcha! Don't tell your mom. | cheeky, ~1.2 s |
+| `vo_cy_kill_6` | Beep boop. You lose. | deadpan robot voice, flat, ~1.0 s |
+| `vo_cy_kill_7` | Too slow! | cheeky, punchy, ~0.6 s |
+| `vo_cy_kill_8` | Lights out! | punchy, triumphant, ~0.7 s |
+| `vo_cy_kill_9` | Respawn's that way. | deadpan, helpful, ~0.9 s |
 | `vo_cy_death_1` | [gasps] Oh, no you didn't- | indignant, cut off, ~1.0 s |
 | `vo_cy_death_2` | Nngh... not fair! | fading, indignant, ~1.0 s |
 | `vo_cy_death_3` | [groans] | a falling groan, ~0.9 s |
 | `vo_cy_spawn_1` | I'm in! Let's go! | big, heroic shout, ~1.1 s |
-| `vo_cy_spawn_2` | Miss me? | cheeky grin, ~0.6 s |
-| `vo_cy_spawn_3` | Round two! | fired up, ~0.7 s |
-| `vo_cy_taunt_1` | Is that all you've got? | cocky, playful, ~1.1 s |
-| `vo_cy_taunt_2` | [laughs] Too easy! | a gritty little laugh, then bright, ~1.1 s |
-| `vo_cy_taunt_3` | Come on, let's go! | eager, bouncing, ~1.0 s |
+| `vo_cy_spawn_2` | Did you miss me? Be honest. | cheeky, ~0.85 s |
+| `vo_cy_spawn_3` | Round two! I brought snacks. | fired up, ~0.85 s |
+| `vo_cy_spawn_4` | I'm back. Nobody touch my stuff. | bossy, bright, ~0.85 s |
+| `vo_cy_taunt_1` | Is this the tutorial? | innocent, fake-confused, ~1.0 s |
+| `vo_cy_taunt_2` | You're really bad at this. | deadpan, flat, matter-of-fact, ~0.85 s |
+| `vo_cy_taunt_3` | Man, you're terrible. | deadpan, flat, a little bored, ~0.9 s |
+| `vo_cy_taunt_4` | This is easy. | deadpan, flat, bored, ~0.7 s |
+| `vo_cy_taunt_5` | Wow. Just... wow. | deadpan, flat, unimpressed, ~0.85 s |
+| `vo_cy_taunt_6` | Are you even trying? | deadpan, flat, matter-of-fact, ~0.9 s |
+| `vo_cy_taunt_7` | That was sad. | deadpan, flat, bored, ~0.7 s |
+| `vo_cy_taunt_8` | You okay over there? | deadpan, flat, mock-concerned, ~0.9 s |
+| `vo_cy_taunt_9` | I've seen toasters dodge better. | cheeky, ~0.85 s |
+| `vo_cy_taunt_10` | Not even using my good hand. | smug, casual, ~1.1 s |
+| `vo_cy_taunt_11` | You fight like a shopping cart. | playful, ~0.85 s |
+| `vo_cy_taunt_12` | Try the other buttons! | helpful, cheeky, ~0.9 s |
 | `vo_cy_hurt_1` | [grunts] Hey! | short, ~0.4 s |
-| `vo_cy_hurt_2` | Ow, cheap shot! | indignant, quick, ~0.7 s |
+| `vo_cy_hurt_2` | Ow! Rude! | indignant, ~0.7 s |
 | `vo_cy_hurt_3` | Hnn! | clenched, ~0.3 s |
-| `vo_cy_revive_1` | Thanks, partner! | warm, sunny, ~0.8 s |
-| `vo_cy_pickup_1` | Ooh, shiny! | delighted, ~0.6 s |
+| `vo_cy_hurt_4` | Hey! I was posing! | indignant, quick, ~0.9 s |
+| `vo_cy_hurt_5` | Ow, my everything! | whiny, quick, ~0.8 s |
+| `vo_cy_revive_1` | Thanks! I owe you a sandwich. | sunny, grateful, ~0.85 s |
+| `vo_cy_revive_2` | You're my favorite. Don't tell anyone. | warm, sly, ~0.85 s |
+| `vo_cy_pickup_1` | Ooh! Mine now. | delighted, greedy, ~0.8 s |
+| `vo_cy_pickup_2` | Finders keepers! | gleeful, ~0.7 s |
+| `vo_cy_pickup_3` | Shiny! Is it edible? | delighted, curious, ~0.9 s |
 | `vo_cy_effort_1` | Hup! | jump, light, ~0.25 s |
 | `vo_cy_effort_2` | Hyah! | attack, sharp, ~0.35 s |
 | `vo_cy_effort_3` | Hah! | double jump, bright, ~0.3 s |
@@ -634,10 +653,12 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 ### 6.2 T1 reacts, every other hero (their own voices)
 | id | text | delivery |
 |---|---|---|
-| `vo_cy_t1_1` | Yes! | bright, quick, ~0.4 s |
-| `vo_cy_t1_2` | Oh yeah! | bright, quick, ~0.4 s |
-| `vo_cy_t1_3` | Heh! | cheeky, quick, ~0.4 s |
+| `vo_cy_t1_1` | Nailed it. | smug, quick, ~0.5 s |
+| `vo_cy_t1_2` | Called it! | cheeky, quick, ~0.5 s |
+| `vo_cy_t1_3` | Ha! Classic. | amused, quick, ~0.6 s |
 | `vo_cy_t1_4` | Easy! | bright, quick, ~0.4 s |
+| `vo_cy_t1_5` | Oh yeah! | bright, quick, ~0.4 s |
+| `vo_cy_t1_6` | Boop! | silly, quick, ~0.3 s |
 | `vo_ye_t1_1` | Yep. | quiet, quick, under the breath, ~0.4 s |
 | `vo_ye_t1_2` | Mm. | quiet, quick, under the breath, ~0.4 s |
 | `vo_ye_t1_3` | Done. | quiet, quick, under the breath, ~0.4 s |
