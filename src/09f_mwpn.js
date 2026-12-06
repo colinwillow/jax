@@ -30,7 +30,8 @@ function mwpGo(side) { const P = player, W = mwpW(); if (!model || P.kd || P.rol
   const hand = MWPN.hands === 'RIGHT ONLY' ? 'Right' : side > 0 ? 'Right' : 'Left', s = MWPN.hands === 'RIGHT ONLY' ? side : side; /* the arc's sweep: toward the swipe */
   P.mwp = { side: s, hand, h, t: 0, dur: W.dur, hitT: new Map(), last: null, fin: false, air: !P.grounded, sm: null, bit: true, mw: true };
   MWPN.hand = hand; if (MWPN.hol0 === null) MWPN.hol0 = HOL.on; HOL.on = true; /* the guns holster for the slash */
-  P.yaw = h; if (P.grounded) { P.vel.x += Math.sin(h) * W.lunge; P.vel.z += Math.cos(h) * W.lunge; }
+  P.yaw = h; if (L && typeof VSM !== 'undefined' && VSM.on) P.mwp.lv = clamp((L.d - 1.05) * VSM.str / Math.max(.05, W.dur * W.cut[0]), 0, 24); /* (L) MELEE MAGNET: she lunges onto it, arriving as the cut starts */
+  else if (P.grounded) { P.vel.x += Math.sin(h) * W.lunge; P.vel.z += Math.cos(h) * W.lunge; }
   try { if (!sfxSet(W.snd, .55, .95, 1.12)) sfxWhoosh(); sfxMeleeVoice('swing'); } catch (e) {}
   if (window.MWLOG) window.MWLOG.push({ ev: 'go', side, hand, h: +h.toFixed(2), clock: +clock.toFixed(2) });
   return true; }
@@ -39,7 +40,7 @@ meleeGo = (mg => function (flick, aimNow) { if (MWPN.on && flick && Math.abs(fli
 // ---- the slash's clock + its hits (after the game's update: the blade has been placed on the posed hand this frame)
 function mwpTick(dt) { const P = player, m = P.mwp, W = mwpW();
   if (!m) { if (MWPN.hol0 !== null && MWPN.k < .05) { HOL.on = MWPN.hol0; MWPN.hol0 = null; } return; }
-  m.t += dt; const u = m.t / m.dur; P.yaw = m.h;
+  m.t += dt; const u = m.t / m.dur; P.yaw = m.h; if (m.lv) { if (u < W.cut[0] + .06) { P.vel.x = Math.sin(m.h) * m.lv; P.vel.z = Math.cos(m.h) * m.lv; } else { P.vel.x *= .3; P.vel.z *= .3; m.lv = 0; } }
   if (u >= W.cut[0] && u <= W.cut[1] + .04 && MWPN.k > .3) mwpSweep(m);
   if (u >= 1) { P.mwp = null; if (MWPN.q) { const q = MWPN.q; MWPN.q = 0; mwpGo(q); } } }
 function mwpSweep(m) { const P = player, st = MEL.style, d0 = MEL.dmg.SWORD, mel0 = P.mel, W = mwpW(); MEL.style = 'SWORD'; MEL.dmg.SWORD = W.dmg; P.mel = m;

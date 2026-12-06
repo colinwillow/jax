@@ -475,7 +475,7 @@ function meleeGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT
   let h = aimNow && player.aimNow ? P.yaw : wish.lengthSq() > .04 ? Math.atan2(wish.x, wish.z) : P.yaw;
   let tgtP = null; const maxD = C.max || 2.2, L = melAim(h, dur * (air ? .35 : at)); if (L) h = L.h; /* ONE MELEE AIM (09b melAim): the old per-style locks retired */
   const win = fists ? MEL.fistWin[clip] : null, spend = win ? (win[1] - win[0]) * dur : dur * .725 * (L ? MEL.lock.front : 1);
-  const want = L ? clamp(L.d - MEL.arrive, 0, Math.max(maxD, MEL.lock.reach)) : win && win[2] ? 3.2 : MEL.free;
+  const vsm = typeof VSM !== 'undefined' && VSM.on, want = L ? clamp((L.d - MEL.arrive) * (vsm ? VSM.str : 1), 0, Math.max(maxD, MEL.lock.reach, vsm ? VSM.r : 0)) : win && win[2] ? 3.2 : MEL.free;
   const span0 = air && key === 'side' ? MEL.air.spinFrom : 0, span = air ? (key === 'side' ? MEL.air.spinTo - MEL.air.spinFrom : MEL.air.end) : 1;
   const vAir = Math.max(L ? clamp((L.d - MEL.arrive) / (dur * .725), 0, MEL.maxV) : 0, MEL.air.v);
   P.mel = { clip, len, dur, span0, span, t: 0, u: 0, h, ix, key, at: air ? .35 : at, v: air ? vAir : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win: air ? null : win, pk: air ? [] : pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,

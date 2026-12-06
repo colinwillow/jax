@@ -202,17 +202,20 @@ function netUi() { if (!NET.bHost) return; if (NET.bSrv) NET.bSrv.textContent = 
 const NETVS = { r: .45, tall: 1.8, downT: 3, dmg: { bullet: 1, melee: 2, blast: 3 }, push: { bullet: 3, melee: 9, blast: 12 }, spawnR: 7 };
 function netPupAt(p, pad = 0) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || P.down) continue; if (BOT.shooter ? !botHostile(BOT.shooter, netHumanRec(id)) : netMate(id)) continue; const M = P.model.position;
   if (p.y > M.y - .1 && p.y < M.y + NETVS.tall && Math.hypot(p.x - M.x, p.z - M.z) < NETVS.r + pad) return P; } return null; }
-function netHit(P, kind, dmg, dir) { const now = performance.now(); if (now - (P.hitOutT || 0) < 120) return; P.hitOutT = now; const l = Math.hypot(dir.x, dir.z) || 1;
-  netEv('hit', { to: P.id, k: kind, dmg: Math.max(1, Math.round(dmg)), d: [r4(dir.x / l), r4(dir.z / l)], by: BOT.shooter && BOT.shooter.i != null ? netBotKey(BOT.shooter) : undefined }); NET.hitsOut = (NET.hitsOut || 0) + 1; P.flashT = .15; onHit(P._hfxT || (P._hfxT = { type: 'puppet', ref: P }), dmg, dir, kind, null, { mine: !BOT.shooter }); /* HIT FEEDBACK (12b) */ }
+function netHit(P, kind, dmg, dir, xt) { const now = performance.now(); if (now - (P.hitOutT || 0) < 120) return; P.hitOutT = now; const l = Math.hypot(dir.x, dir.z) || 1;
+  netEv('hit', { to: P.id, k: kind, dmg: Math.max(1, Math.round(dmg)), d: [r4(dir.x / l), r4(dir.z / l)], by: BOT.shooter && BOT.shooter.i != null ? netBotKey(BOT.shooter) : undefined, st: xt && xt.st || undefined, ln: xt && xt.ln ? [VSM.launch, VSM.up] : undefined }); /* (L) st = hitstun s, ln = the string's LAUNCH */ NET.hitsOut = (NET.hitsOut || 0) + 1; P.flashT = .15; onHit(P._hfxT || (P._hfxT = { type: 'puppet', ref: P }), dmg, dir, kind, null, { mine: !BOT.shooter }); /* HIT FEEDBACK (12b) */ }
 function netPupShot(p, dir, dmg) { const P = netPupAt(p); if (!P) return false; netHit(P, 'bullet', Math.max(NETVS.dmg.bullet, dmg) * (typeof VSA !== 'undefined' ? VSA.dmg : 1), dir); return true; } /* (12 VSA) versus damage x */
 function netPupMelee(a, b, m, push) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
     _nV.set(M.x, M.y + .9, M.z); if (segDist(_nV, a, b) > NETVS.r + .3) continue; const lt = m.hitT.get(P); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(P, m.t);
-    netHit(P, 'melee', NETVS.dmg.melee * (m.fin ? 1.5 : 1) * (typeof MELV !== 'undefined' ? MELV.dmg : 1), push); return _nV.clone(); } return null; } /* (12 MELV) versus melee x */
+    const X = vsmBlow(P, m, P.hp); netHit(P, 'melee', X.dmg, push, X); if (X.ln) vsmBoom(_nV, push); return _nV.clone(); } return null; } /* (12 MELV) versus melee x */
 function netBlastHit(p, R) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
   if (Math.hypot(M.x - p.x, M.y + .9 - p.y, M.z - p.z) < R + .9) netHit(P, 'blast', NETVS.dmg.blast, _nV2.set(M.x - p.x, 0, M.z - p.z)); } }
 function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting) return;
-  if (m.k !== 'bullet' && typeof MELV !== 'undefined' && MELV.block && melDodgeMe()) { netEv('mpar', { to: m.by || m.id }); sfxSet('clang', .5, .6, .7); try { hiveToast('DODGED', 'COUNTER'); } catch (e) {} return; } /* (12 MELV) a dodge mid-blow: nothing lands, the attacker staggers */
-  const k = NETVS.push[m.k] || 4, d = m.d || [0, 0]; P.vel.x += d[0] * k; P.vel.z += d[1] * k; if (m.k !== 'bullet') { P.vel.y = Math.max(P.vel.y, m.k === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
+  const caught = P.mstunT > clock; /* (L) once caught in a string, a dodge no longer counters */
+  if (m.k !== 'bullet' && !caught && typeof MELV !== 'undefined' && MELV.block && melDodgeMe()) { netEv('mpar', { to: m.by || m.id }); sfxSet('clang', .5, .6, .7); try { hiveToast('DODGED', 'COUNTER'); } catch (e) {} return; } /* (12 MELV) a dodge mid-blow: nothing lands, the attacker staggers */
+  const k = m.ln ? m.ln[0] : m.st ? 2 : NETVS.push[m.k] || 4, d = m.d || [0, 0]; P.vel.x += d[0] * k; P.vel.z += d[1] * k; if (m.k !== 'bullet') { P.vel.y = Math.max(P.vel.y, m.ln ? m.ln[1] : m.st ? 2.5 : m.k === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
+  if (m.st) { P.mstunT = clock + m.st; P.melLockT = Math.max(P.melLockT || 0, clock + m.st * .6); }
+  if (m.ln) { if (!P.kd) P.kd = { ph: 'fly', t: 0, back: true }; P.mstunT = 0; shake = Math.max(shake, .5); haptic(60); } /* (L) LAUNCHED: flies on her back */
   P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, m.dmg || 1); P.netHit = 1; NET.lastBy = m.by || m.id; NET.lastByT = performance.now();
   { const S = NET.peers[String(m.by || m.id)] || NET.peers[String(m.id)]; if (S && S.model) { P.hitFrom = (P.hitFrom || new THREE.Vector3()).copy(S.model.position); P.hitFrom.y += 1.1; P.hitFromT = performance.now(); } } /* (12b 454) the damage arc points at the real shooter: their puppet (or the host bot's) */ }
 // (04 hpTick) her HP hit 0: online versus = a KO for whoever hit her last, down NETVS.downT s, then up at the spawn point furthest from the others
@@ -517,7 +520,7 @@ function netMatchBots(M) { const D = NET.match, me = String(NET.myId), humans = 
 function netMatchBotsOff() { if (NET.botSig != null) { NET.botSig = null; botMatch(null); } }
 // a guest's hit on one of my bots
 function netBotHit(m) { if (!netIsHost()) return; const i = +String(m.to).split(':b')[1], B = BOT.list.find(x => x.i === i); if (!B) return;
-  const d = m.d || [0, 0]; botHurt(B, m.dmg || 1, new THREE.Vector3(d[0], 0, d[1]), netHumanRec(String(m.id)), m.k || 'bullet', B.pos.clone().setY(B.pos.y + 1)); }
+  const d = m.d || [0, 0]; const dv = new THREE.Vector3(d[0], 0, d[1]); botHurt(B, m.dmg || 1, dv, netHumanRec(String(m.id)), m.k || 'bullet', B.pos.clone().setY(B.pos.y + 1)); if (m.st || m.ln) vsmBot(B, { st: m.st || 0, ln: !!m.ln }, dv); } /* (L) a remote player's string on a host bot */
 // bots aim at remote humans too (12 botCands)
 function netBotCands(B, out) { if (!NET.on || !NET.vs) return; for (const id of netHumanIds()) { const P = NET.peers[id], R = netHumanRec(id); if (!P.model || !P.model.visible || P.spp || !botHostile(B, R)) continue; /* (H) not a spawn-protected player */
   out.push({ ref: R, p: P.model.position, v: P.vel || _bZero, hp: P.hp != null ? P.hp : HP.max, h: 1.15 }); } }

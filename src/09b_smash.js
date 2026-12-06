@@ -69,14 +69,16 @@ setTimeout(() => { const b = document.createElement('button'), draw = () => { b.
   perfRow('PLAYER & MOVES', b); smNumRow('MELEE ASSIST STRENGTH', () => MAIM.k, v => { MAIM.k = +v.toFixed(2); }, .25, 2, .05, v => v.toFixed(2) + ' (' + (MAIM.r * v).toFixed(1) + ' m)', 'jax.mAimK'); }, 0);
 function melAim(h, tL = 0) { if (!MAIM.on || MAIM.k <= 0) return null;
   if (GF.local) return melLock(h, MAIM.r * MAIM.k + 1, MEL.lock.cone); /* off the flat world: the old lock, in her frame */
-  const P = player, R = MAIM.r * MAIM.k, cone = clamp(MAIM.cone + MAIM.coneK * MAIM.k, .4, 1.45), cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z, ct = P.melTgt && P.melTgt.alive && clock - (P.melTgtT || -9) < MAIM.combo ? P.melTgt : null;
+  const P = player, R = (typeof VSM !== 'undefined' && VSM.on ? VSM.r : MAIM.r) * MAIM.k, cone = clamp(MAIM.cone + MAIM.coneK * MAIM.k, .4, 1.45), cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z, ct = P.melTgt && P.melTgt.alive && clock - (P.melTgtT || -9) < MAIM.combo ? P.melTgt : null;
   let best = null, bs = Infinity;
-  const consider = (pos, yo, v, G, tier) => { const px = pos.x + (v ? v.x * tL : 0), pz = pos.z + (v ? v.z * tL : 0), py = pos.y + yo + (v ? clamp(v.y * tL, -2, 2) : 0);
-    const dx = px - cx, dz = pz - cz, dy = py - cy, d = Math.hypot(dx, dz), d3 = Math.hypot(d, dy * MAIM.vy), combo = !!G && G === ct;
+  const vsmT = typeof VSM !== 'undefined' && VSM.on && VSM.lastRef && clock - VSM.lastT < VSM.win ? VSM.lastRef : null; /* (L) the string's target stays the pick */
+  const consider = (pos, yo, v, G, tier, cone2, hero) => { const px = pos.x + (v ? v.x * tL : 0), pz = pos.z + (v ? v.z * tL : 0), py = pos.y + yo + (v ? clamp(v.y * tL, -2, 2) : 0);
+    const dx = px - cx, dz = pz - cz, dy = py - cy, d = Math.hypot(dx, dz), d3 = Math.hypot(d, dy * MAIM.vy), combo = !!G && (G === ct || G === vsmT);
     if (d3 > R * (combo ? 1.3 : 1) || d3 < .05) return;
-    const a = Math.atan2(dx, dz), off = d < MAIM.near ? 0 : Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))); if (off > (combo ? MAIM.swing : cone)) return;
-    const sc = tier * 1000 + d3 + off * 1.5 - (combo ? 1.5 : 0); if (sc < bs) { bs = sc; best = { p: new THREE.Vector3(px, py, pz), d, d3, dy, h: d < .05 ? h : a, G }; } };
+    const a = Math.atan2(dx, dz), off = d < MAIM.near ? 0 : Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))); if (off > (combo ? MAIM.swing : cone2 || cone)) return;
+    const sc = tier * 1000 + d3 + off * 1.5 - (combo ? 1.5 : 0); if (sc < bs) { bs = sc; best = { p: new THREE.Vector3(px, py, pz), d, d3, dy, h: d < .05 ? h : a, G, hero: !!hero }; } };
   for (const G of golems) if (G.alive && !(G.drop > 0)) consider(G.c || G.pos, G.c ? 0 : G.robot ? ROBOT.S * .55 : (G.cy || .8), G._smT && G._smT.v, G, 0);
+  if (typeof VSM !== 'undefined' && VSM.on && typeof heroBodies === 'function') for (const H of heroBodies()) consider(H.p, .9, H.B ? H.B.vel : H.ref.vel, H.ref, 0, VSM.cone, true); /* (L) MELEE MAGNET: bots + versus players */
   if (!best) { for (const b of barrels) if (b.alive) consider(b.pos, .5, null, null, 1); for (const Rp of PROPS) if (Rp.alive && Rp.c) consider(Rp.c, 0, null, null, 1); }
   return best; }
 // every frame (meleeTick): each enemy's smoothed velocity, for the lead

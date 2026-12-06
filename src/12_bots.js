@@ -204,7 +204,7 @@ function botAt(p, pad = 0) { for (const B of BOT.list) { if (B.down || !B.root.v
 function botShot(p, dir, dmg) { const B = botAt(p); if (!B) return false; botHurt(B, dmg * VSA.dmg, dir, BOT.shooter || BOT.you, 'bullet', p); return true; }
 function botMelee(a, b, m, push) { for (const B of BOT.list) { if (B.down || !B.root.visible || !botHostile(BOT.you, B)) continue; _bV.set(B.pos.x, B.pos.y + .9, B.pos.z);
     if (segDist(_bV, a, b) > BOTX.r + .3) continue; const lt = m.hitT.get(B); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(B, m.t);
-    if (MELV.block && melDodgeBot(B)) { melCountered(B); return null; } /* it dodged mid-blow: countered */ botHurt(B, 2 * (m.fin ? 1.5 : 1) * MELV.dmg, push, BOT.you, 'melee', _bV.clone()); return _bV.clone(); } return null; }
+    if (MELV.block && !(B.mstunT > 0) && melDodgeBot(B)) { melCountered(B); return null; } /* it dodged mid-blow: countered (not once caught: L) */ const X = vsmBlow(B, m, B.hp); if (botHurt(B, X.dmg, push, BOT.you, 'melee', _bV.clone())) vsmBot(B, X, push); return _bV.clone(); } return null; }
 function botBlast(p, R, power = 1) { const by = BOT.shooter || BOT.you; for (const B of BOT.list) { if (B.down || !B.root.visible || (by !== B && !botHostile(by, B))) continue; const d = Math.hypot(B.pos.x - p.x, B.pos.y + .9 - p.y, B.pos.z - p.z); if (d > R + .9) continue;
   botHurt(B, Math.round((d < R * .5 ? 5 : 3) * Math.max(.5, power)), _bV2.set(B.pos.x - p.x, 0, B.pos.z - p.z), BOT.shooter || BOT.you, 'blast', null); } }
 function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return false; if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
@@ -415,7 +415,7 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; hfxTick(dt); const live = !se
     B.grace = Math.max(0, B.grace - dt); B.flashT = Math.max(0, B.flashT - dt);
     if (B.gunKind !== (B.w === 'pistol' ? (PISTOL.glb ? 'pistol' : null) : LONG[B.w] ? B.w : null)) botGunSet(B, B.w);
     if (B.remote) continue; /* its frames come from outside: whoever owns it calls bodyStep */
-    (B.think || botThink)(B, dt); if (B.stagT > 0) { B.stagT -= dt; B.I.fire = B.I.melee = false; B.I.move.multiplyScalar(.25); } /* STAGGER (12b onHit) */
+    (B.think || botThink)(B, dt); if (B.stagT > 0) { B.stagT -= dt; B.I.fire = B.I.melee = false; B.I.move.multiplyScalar(.25); } /* STAGGER (12b onHit) */ if (B.mstunT > 0) { B.mstunT -= dt; B.I.fire = B.I.melee = B.I.roll = B.I.jump = B.I.jet = false; B.I.move.set(0, 0); } /* (L) MELEE HITSTUN */
     if (B.kd) { const K = B.kd, kw = B.rec.def.kd || { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 }; K.t += dt; B.I.fire = B.I.melee = B.I.jump = B.I.jet = false; B.I.move.set(0, 0);
       if (K.ph === 'fly' && B.grounded && K.t > .15) { K.ph = 'up'; K.t = 0; B.vel.x *= .2; B.vel.z *= .2; } else if (K.ph === 'up' && K.t > (K.back ? kw.backTo - kw.backFrom : kw.bellyTo - kw.bellyFrom) / kw.speed) B.kd = null; if (B.down) B.kd = null; } botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt);
     if (B.jetOn && B.bones.Spine2) { B.bones.Spine2.getWorldPosition(_bV); _bV2.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)); _bV.addScaledVector(_bV2, .25).y -= .25;
@@ -602,6 +602,48 @@ function melDodgeBot(B) { return !!(B.once && /flip|roll|dodge/.test(B.once)); }
 function melStagger(from) { const P = player; P.melLockT = clock + MELV.stag; if (from) { const dx = P.pos.x - from.x, dz = P.pos.z - from.z, l = Math.hypot(dx, dz) || 1; P.vel.x += dx / l * 7; P.vel.z += dz / l * 7; P.vel.y = Math.max(P.vel.y, 3); P.grounded = false; }
   shake = Math.max(shake, .25); sfxSet('clang', .6, .5, .6); try { hiveToast('COUNTERED', ''); } catch (e) {} haptic(40); }
 function melCountered(B) { if (!B) return; for (let q = 0; q < 10; q++) spark(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z).clone(), new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.25, .45), rand(.2, .35), 8 + (q % 4), [1.2, 2.2, 2.6], { drag: 2 }); melStagger(B.pos); }
+// ---------------------------------------------------------------- (L) MELEE THAT DOMINATES UP CLOSE (Colin, Dec 6: "up close you should be incentivized to use
+// your swipes... string attacks... if they get in your clutches you should be able to swipe and really mess them up in 2-3 hits and send them flying").
+//  * THE MAGNET (09b melAim): within VSM.r m (x MELEE ASSIST STRENGTH) and VSM.cone rad of her heading, every swipe -- the flick chain AND the saber -- snaps
+//    onto the nearest hero (bot / versus player) or robot and LUNGES onto it (VSM.str = the share of the gap closed; 1 = she arrives on it). The string's
+//    target stays the pick while the string lives (VSM.win s).
+//  * THE STRING: each hit on the same hero within VSM.win s counts; a hit = VSM.dmg (hero HP is 10) and VSM.stun s of HITSTUN (no stick, no gun, no dodge --
+//    and no counter: the dodge only beats the FIRST blow) with a small shove, so the next swipe connects. The VSM.links-th hit (or a chain finisher, or the
+//    hit that kills) is the FINAL: x VSM.fin damage and a LAUNCH (VSM.launch m/s out, VSM.up up, the knockdown flight) -- off a wall it BOUNCES.
+//    4 + 4 + 6 = 14: three hits kill from full, two when the second is a finisher.
+//  * ONLINE: the attacker sends the hit with st (hitstun) / ln (launch); the victim's phone applies it (11 netHurt); a host bot takes it the same (netBotHit).
+const VSM = { on: true, r: 4.5, cone: 1.2, str: 1, stun: .7, dmg: 4, fin: 1.5, links: 3, win: 1.2, launch: 15, up: 8, bounce: true, S: new Map(), lastRef: null, lastT: -9, log: null };
+try { const o = JSON.parse(localStorage.getItem('jax.vsm') || 'null'); if (o) for (const k of ['on', 'r', 'cone', 'str', 'stun', 'dmg', 'bounce']) if (o[k] != null) VSM[k] = o[k]; } catch (e) {}
+// one blow of the string on hero `ref` (a bot / a puppet): { dmg, st, ln, n }
+function vsmBlow(ref, m, hp) { if (!VSM.on) return { dmg: 2 * (m.fin ? 1.5 : 1) * MELV.dmg, st: 0, ln: false, n: 1 };
+  const s = VSM.S.get(ref), n = s && clock - s.t < VSM.win ? s.n + 1 : 1; let dmg = VSM.dmg;
+  const ln = n >= VSM.links || !!m.fin || (hp != null && hp - dmg <= 0); if (ln && (n >= VSM.links || m.fin)) dmg *= VSM.fin;
+  VSM.S.set(ref, { n: ln ? 0 : n, t: clock }); VSM.lastRef = ln ? null : ref; VSM.lastT = clock;
+  if (VSM.log) VSM.log.push({ n, dmg, ln, t: +clock.toFixed(2) });
+  if (ln) { shake = Math.max(shake, .35); haptic(45); try { sfxSet('slam', .55, .9, 1); } catch (e) {} } return { dmg, st: ln ? 0 : VSM.stun, ln, n }; }
+// a bot takes it: hitstun + a small shove, or the LAUNCH
+function vsmBot(B, X, dir) { if (!X || B.down) return; const l = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / l, uz = dir.z / l;
+  if (X.ln) { B.vel.x = ux * VSM.launch; B.vel.z = uz * VSM.launch; B.vel.y = Math.max(B.vel.y, VSM.up); B.grounded = false; B.mstunT = 0; B.launchT = 1.6; B.kd = { ph: 'fly', t: 0, back: true }; vsmBoom(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z), dir); }
+  else if (X.st) { B.mstunT = X.st; B.vel.x = ux * 2; B.vel.z = uz * 2; B.vel.y = Math.min(B.vel.y, 2.5); } }
+// the launch's burst: a spray of hot sparks along the blow (no glow balls)
+function vsmBoom(at, dir) { const l = Math.hypot(dir.x, dir.z) || 1; for (let q = 0; q < 12; q++) spark(at.clone(), new THREE.Vector3(dir.x / l * rand(4, 9) + rand(-2, 2), rand(1, 5), dir.z / l * rand(4, 9) + rand(-2, 2)), rand(.2, .4), rand(.2, .35), 8 + (q % 4), [2.4, 1.4, .5], { drag: 2 }); }
+// a launched bot off a wall: bounces back with a thud
+botStep = (f => function (B, dt) { const vx = B.vel.x, vz = B.vel.z; f(B, dt);
+  if (B.launchT > 0) { B.launchT -= dt; if (VSM.bounce && B.hitWall && !B.bounced && Math.hypot(vx, vz) > 5) { B.bounced = 1; if (!B.vel.x) B.vel.x = -vx * .5; if (!B.vel.z) B.vel.z = -vz * .5; B.vel.y = Math.max(B.vel.y, 4);
+      try { sfxSet('slam', .5, .7, .8); } catch (e) {} shake = Math.max(shake, .3); vsmBoom(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z), new THREE.Vector3(-vx, 0, -vz)); if (!B.down) botHurt(B, 1, new THREE.Vector3(-vx, 0, -vz), BOT.you, 'bullet', null); }
+    if (B.launchT <= 0) B.bounced = 0; } })(botStep);
+setTimeout(() => { if (typeof perfRow !== 'function' || typeof smNumRow !== 'function') return; const save = () => { try { const o = {}; for (const k of ['on', 'r', 'cone', 'str', 'stun', 'dmg', 'bounce']) o[k] = VSM[k]; localStorage.setItem('jax.vsm', JSON.stringify(o)); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'MELEE MAGNET + STRINGS: ' + (VSM.on ? 'ON (snap + lunge, hitstun, launch)' : 'OFF (the old melee)'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSM.on = !VSM.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
+  smNumRow('MELEE MAGNET RANGE', () => VSM.r, v => { VSM.r = +v.toFixed(1); save(); }, 2, 7, .5, v => v.toFixed(1) + ' m', 'jax.vsmR');
+  smNumRow('MELEE MAGNET CONE', () => VSM.cone, v => { VSM.cone = +v.toFixed(2); save(); }, .4, 1.6, .1, v => Math.round(v * 57.3) + ' deg', 'jax.vsmC');
+  smNumRow('MELEE MAGNET STRENGTH', () => VSM.str, v => { VSM.str = +v.toFixed(2); save(); }, 0, 1.2, .1, v => Math.round(v * 100) + '% lunge', 'jax.vsmS');
+  smNumRow('MELEE HITSTUN', () => VSM.stun, v => { VSM.stun = +v.toFixed(2); save(); }, 0, 1.5, .1, v => v.toFixed(1) + ' s', 'jax.vsmT');
+  smNumRow('VS MELEE DMG', () => VSM.dmg, v => { VSM.dmg = +v.toFixed(1); save(); }, 1, 10, .5, v => v.toFixed(1) + ' / hit (HP 10)', 'jax.vsmD');
+  const w = document.createElement('button'), lw = () => w.textContent = 'MELEE WALL BOUNCE: ' + (VSM.bounce ? 'ON' : 'OFF'); lw(); w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSM.bounce = !VSM.bounce; lw(); save(); }); perfRow('PLAYER & MOVES', w); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.vsm = { VSM, MAIM, clock: () => clock, // the measurement (headless): a strafing bot, her 3-swipe strings
+  strafe: (i = 0, sp = 2.6) => { const B = BOT.list[i]; if (!B) return; B.think = (B) => { const I = B.I; I.move.set(Math.sin(BOT.t * sp) > 0 ? 1 : -1, 0); I.fire = I.melee = I.roll = I.jump = I.jet = I.aim = false; I.camYaw = Math.atan2(player.pos.x - B.pos.x, player.pos.z - B.pos.z); }; },
+  face: () => { player.yaw = camYaw; }, bot: (i = 0) => { const B = BOT.list[i]; return B ? { hp: B.hp, d: +B.pos.distanceTo(player.pos).toFixed(2), stun: B.mstunT || 0, kd: !!B.kd } : null; }, hp: (i = 0, v = 100) => { const B = BOT.list[i]; if (B) { B.hp = v; B.grace = 0; } },
+  swipe: (kind, side = 1) => kind === 'saber' ? mwpGo(side) : meleeGo({ x: 0, y: 1 }, false), busy: () => !!(player.mel || player.mwp) }; }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.melv', JSON.stringify(MELV)); } catch (e) {} };
   const b = document.createElement('button'), lb = () => b.textContent = 'MELEE BLOCK: ' + (MELV.block ? 'ON (a dodge mid-blow counters it)' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MELV.block = !MELV.block; lb(); save(); }); perfRow('PLAYER & MOVES', b);
   const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
