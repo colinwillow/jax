@@ -502,7 +502,7 @@ function update(dt) {
   if (P.bigDrop) camLook.y = Math.min(camLook.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* (build 594) a big drop's trail cap lives IN the damped look point now -- capping only the output (camL) let it spring back up the frame she landed */
   P.camYL = camLook.y;
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
-  P.camDrop = damp(P.camDrop || 0, dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt);
+  P.camDrop = damp(P.camDrop || 0, typeof acfOn === 'function' && acfOn() ? 0 : dropK, P.grounded ? CAMDROP.back : CAMDROP.in, dt); /* (1109 ACF) no drop look-down while the gun owns the view */
   { /* (build 828, his: "running up a building, I swiped to flip off the top ... the camera almost tilted UP and she was so low on screen her legs were almost cut off"):
        the wall-run look layer (07b wrCamLook) is a spring LED by her velocity -- on the launch up off the top it overshot ABOVE her, so the camera pitched up and
        she sank to the bottom edge. Rising in the air, the look point is now held at or a touch under her middle (eased in / out, no snap): level or a slight
@@ -1456,11 +1456,19 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 const CAMAIM = { cap: 25, k: .5, rate: 3, a: 0 };
 try { const c = parseFloat(localStorage.getItem('jax.camaimcap')); if (c >= 0 && c <= 45) CAMAIM.cap = c; } catch (e) {}
 setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIR AIM CAM CAP (deg down toward an auto-aimed target)', () => CAMAIM.cap, x => { CAMAIM.cap = x; try { localStorage.setItem('jax.camaimcap', x); } catch (e) {} }, 5, 0, 45, x => x ? x.toFixed(0) + ' deg' : 'OFF'); }, 0);
-setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null, ACF: typeof ACF !== 'undefined' ? ACF : null }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
 function camAimTilt(P, dt) { let want = 0; const C = typeof XH !== 'undefined' && XH.tgtC;
   if (CAMAIM.cap > 0 && C && !aimGone(C) && (input.firing || P.fireCd > -.35)) { const pt = C.pt(); if (pt) { const h = Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z), dn = Math.atan2(P.pos.y + 1.2 - pt.y, Math.max(.5, h)); if (dn > 0) want = Math.min(CAMAIM.cap * Math.PI / 180, dn * CAMAIM.k); } }
   CAMAIM.a = damp(CAMAIM.a, want, CAMAIM.rate, dt); return CAMAIM.a; }
 function dsCamPre(P, dt) { const D = DSCAM;
+  if (typeof acfOn === 'function' && acfOn() && D.on && TPS.k < .5) { /* (1109 ACF) the gun's pitch is the ONE writer: the rendered camera pitch is pulled onto it (closed loop) */
+    camera.getWorldDirection(D.gp || (D.gp = new THREE.Vector3())); const cur = Math.asin(clamp(D.gp.y, -1, 1)), want = Math.max(ATP.pitch, ACF.cap);
+    ACF.a = clamp(ACF.a + (cur - want) * Math.min(1, dt * ACF.k), 0, D.max + .6); { const ex = camPos.x - P.pos.x, ez = camPos.z - P.pos.z, el = Math.atan2(camPos.y - P.pos.y - 1, Math.hypot(ex, ez)); ACF.a = Math.min(ACF.a, Math.max(0, 1.48 - el)); }
+    ACF.dbg.gun = +(ATP.pitch * 57.3).toFixed(1); ACF.dbg.cam = +(cur * 57.3).toFixed(1); D.a1 = D.a = ACF.a; D.extra = 0; CAMAIM.a = 0;
+    if (D.a < .002) { D.live = false; return; } D.live = true;
+    const rec = RECS[charId]; if (rec && rec.spine && model) rec.spine.getWorldPosition(D.piv); else D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
+    D.ax.set(camF.z, 0, -camF.x).normalize(); D.q.setFromAxisAngle(D.ax, D.a); D.o.copy(camPos).sub(D.piv).applyQuaternion(D.q); camPos.copy(D.piv).add(D.o); if (camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; return; }
+  if (typeof ACF !== 'undefined') ACF.a = D.a; /* the hand-over back: the normal path eases from where it is */
   let tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-Math.min(P.downBend || 0, P.dropBend || 0) * D.k, 0, D.max) : 0;
   /* (build 833, his on 832: "the downward camera shooting worked for a second, and then as soon as I got the JETPACK it no longer worked") the look-down
      followed ONLY her spine's measured bend (09 aimDown -> P.downBend), which needs the gun pose + a live down-shot timer; any path that fires her shots down
@@ -1702,7 +1710,7 @@ function lkTarget(P, portrait) { const L = CAMLK; let t = 0; const tH = Math.tan
 // fov) both sat at their caps pulling the view back UP against the down-look, and the rising guard held the look point on her while the jetpack climbs.
 // Now a down-shot OWNS the pitch: the down-aim (P.downT / the bend P.downK), the down-shot camera live (DSCAM), or one of her shots heading steeply down
 // in the air in the last .6 s -> no look-ups, no widen (eased out at 6), no rising guard. DSCAM itself is untouched.
-function lkDownOwns(P) { const L = CAMLK; if (P.grounded) { L.downT = 0; return false; }
+function lkDownOwns(P) { const L = CAMLK; if (P.grounded || (typeof acfOn === 'function' && acfOn())) { L.downT = 0; return false; } /* (1109 ACF) the gun owns the air camera */
   let d = (P.downT > 0) || (P.downK || 0) > .05 || (P.downBend || 0) < -.05 || (P.dropBend || 0) < -.05 /* (833) the bend itself, not DSCAM.a: the fallback look-down must not hold itself on */;
   /* (1064, his: "flying with the jetpack, shooting straight ahead, it did the LOOK-DOWN camera ... I wasn't holding down") the old scan here counted ANY of her
      shots heading steeply down -- the vertical AUTO-AIM pulling a forward shot onto a bot far below armed the down-shot camera, whose fallback then tipped the

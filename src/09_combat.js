@@ -1169,6 +1169,7 @@ function aimPri(from, dir, loc) {
      you") IN THE AIR a target may sit ASSIST.belowAir under her line (was the ground's .3: anything steeper than ~17 deg was dropped), and a target
      clearly BELOW (or above) is judged by its own line of sight, not by where the LEVEL shot stops (high up, the level line meets a building the
      down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
+  if (acfOn() && !loc) { const hit = acfCentreHit(new THREE.Vector3()); dir.subVectors(hit, from).normalize(); XH.tgt = null; XH.tgtC = null; ACF.dbg.shot = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); return; } /* (1109 ACF) the centre ray, his pitch alone */
   const tp = ATP.pitch; if (tp != null) { const h = Math.hypot(dir.x, dir.z) || 1, ch = Math.cos(tp); dir.set(dir.x / h * ch, Math.sin(tp), dir.z / h * ch).normalize(); } /* (ATP) the thumb's pitch is the base aim */
   const below = tp != null ? 1e9 : player.grounded ? ASSIST.below : ASSIST.belowAir;
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
@@ -1226,6 +1227,7 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp || RF.hold)) XH.last = now;
     airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
+  if (gun && acfOn()) { XH.last = now; XH.k += (1 - XH.k) * (1 - Math.exp(-dt * 22)); xsDraw(dt, 0); el.style.opacity = (XH.k * .9).toFixed(2); el.style.transform = `translate(${innerWidth / 2 - 11}px, ${innerHeight / 2 - 11}px)`; return; } /* (1109 ACF) the reticle at screen centre */
   const ds = (gun && !P.grounded && (input.downShot || P.downT > 0 || RF.dsHold)) || an; /* (build 673) the DOWN-SHOT crosshair */
   const want = ds ? 1 : !gun ? 0 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
@@ -1656,6 +1658,20 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ATP.on = !ATP.on; try { localStorage.setItem('jax.atp', ATP.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('AIR THUMB PITCH CURVE (1 = linear, >1 = finer near level)', () => ATP.curve, x => { ATP.curve = x; try { localStorage.setItem('jax.atpcurve', x); } catch (e) {} }, .1, .4, 3, x => '^' + x.toFixed(1));
     perfStep('AIR THUMB PITCH CAMERA FOLLOW', () => ATP.cam, x => { ATP.cam = x; try { localStorage.setItem('jax.atpcam', x); } catch (e) {} }, .05, 0, 1, x => Math.round(x * 100) + ' %'); } }, 0);
+// (1109, his: "the camera should just perfectly align with the gun ... the RETICLE in the CENTER of the screen, when you move your finger down the camera tilts
+// and it stays in the center. No auto-aim in the air -- it's just shooting the rotation you choose"): AIR CAM FOLLOWS GUN (ACF). While the thumb pitch is live in
+// the air: the camera's ACTUAL pitch is driven onto the gun's (closed loop on the rendered view, damped; capped ~-79 deg so it never flips over her), every older
+// writer of the air camera (the down-shot fallback / extra, 1067's capped tilt, the drop camera's look-down, the look-up lens) stands aside; the RETICLE sits at
+// screen centre; the shot flies from the muzzle to where the camera's centre ray meets the world -- no vertical assist. OLD = 1080-1089's behaviour.
+const ACF = { on: true, cap: -1.38, k: 14, a: 0, dbg: { gun: 0, cam: 0, shot: 0 } };
+try { if (localStorage.getItem('jax.acf') === 'OLD') ACF.on = false; } catch (e) {}
+const acfOn = () => ACF.on && ATP.pitch != null && !player.grounded && GF.kind === 'flat' && !selecting;
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR CAM FOLLOWS GUN: ' + (ACF.on ? 'ON' : 'OLD'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACF.on = !ACF.on; try { localStorage.setItem('jax.acf', ACF.on ? 'ON' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+// the camera's centre ray -> the world (blocks, the ground), for the shot
+const _acfO = new THREE.Vector3(), _acfD = new THREE.Vector3(), _acfP = new THREE.Vector3();
+function acfCentreHit(out) { if (ACF.hitT === clock && ACF.hit) return out.copy(ACF.hit); camera.updateMatrixWorld(); camera.getWorldPosition(_acfO); camera.getWorldDirection(_acfD); ACF.hitT = clock; ACF.hit = ACF.hit || new THREE.Vector3();
+  for (let t = 1; t < 90; t += t < 20 ? .5 : 1.5) { _acfP.copy(_acfO).addScaledVector(_acfD, t); if (wSolid(_acfP) || _acfP.y < groundUnder(_acfP.x, _acfP.z, _acfP.y + 1)) { ACF.hit.copy(_acfP); return out.copy(_acfP); } } ACF.hit.copy(_acfO).addScaledVector(_acfD, 90); return out.copy(ACF.hit); }
 // read every frame from the input (06 readInput, KORAJIN's stick): returns true while the thumb is the air aim
 function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.on && !P.grounded && isGun() && touch && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
   /* (1086, his on 1080: "I start a shot pressing UP, bring my finger DOWN, and it stops shooting between up and down") it engaged only while the thumb sat past
