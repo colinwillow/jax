@@ -12,6 +12,8 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 - No snark at the player: lines are about the hero's own swagger or the fight, never mocking whoever is holding the controller.
 - CYAN is the heroine: confident, warm, never cruel.
 
+**NO SELF-NAMING, NO THIRD PERSON (Colin, every hero: "she never speaks in the third person, she never says her own name. I absolutely hate that."):** no hero ever says their own name or refers to themselves in the third person ("Cyan's in the house!", "Pink wins!", "Grim walks again." are out). Say "I" / "I'm" or drop the subject ("I'm in! Let's go!", "I win~!", "I walk again."). The announcer may say hero names; heroes may name OTHER heroes.
+
 **NEVER THREE BEATS (Colin, the standard for every hero; revised after 1057):** two SHORT beats are fine ("Don't cry, it's just a game~", "Hm. Next.", "Sorry~ not sorry!"). If one part is a full sentence, the line is that one sentence only ("Aww, did that hurt?", not "Aww, did that hurt? My bad~"). So: at most two short beats, or one full sentence, never three.
 - A laugh counts as one beat ("Ha. Ha. Ha.").
 
@@ -112,7 +114,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_cy_death_1` | [gasps] Oh, no you didn't- | indignant, cut off, ~1.0 s |
 | `vo_cy_death_2` | Nngh... not fair! | fading, indignant, ~1.0 s |
 | `vo_cy_death_3` | [groans] | a falling groan, ~0.9 s |
-| `vo_cy_spawn_1` | Cyan's in the house! | big, heroic shout, ~1.1 s |
+| `vo_cy_spawn_1` | I'm in! Let's go! | big, heroic shout, ~1.1 s |
 | `vo_cy_spawn_2` | Miss me? | cheeky grin, ~0.6 s |
 | `vo_cy_spawn_3` | Round two! | fired up, ~0.7 s |
 | `vo_cy_taunt_1` | Is that all you've got? | cocky, playful, ~1.1 s |
@@ -170,7 +172,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_pe_death_3` | [whimpers] Ow… | soft, ~0.8 s |
 | `vo_pe_spawn_1` | I'm baaack! | sing-song, ~0.8 s |
 | `vo_pe_spawn_2` | Let's have fun! | sunny, ~0.8 s |
-| `vo_pe_spawn_3` | Peaches is here! | proud, bright, ~0.9 s |
+| `vo_pe_spawn_3` | Ta-da! I'm here! | proud, bright, ~0.9 s |
 | `vo_pe_taunt_1` | Woo-hoo! | celebratory, ~0.7 s |
 | `vo_pe_taunt_2` | [giggles] | a happy giggle, ~0.8 s |
 | `vo_pe_taunt_3` | I'm on a roll! | excited, ~0.8 s |
@@ -192,11 +194,11 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_pk_kill_2` | Yatta! | happy shout, ~0.5 s |
 | `vo_pk_kill_3` | Hehe, too slow~ | teasing, sweet, ~0.9 s |
 | `vo_pk_kill_4` | Did it! | proud, small, ~0.5 s |
-| `vo_pk_kill_5` | Pink power! | fierce-cute, ~0.7 s |
+| `vo_pk_kill_5` | Cuteness power! | fierce-cute, ~0.7 s |
 | `vo_pk_death_1` | Kyaa—! | anime squeal, cut off, ~0.5 s |
 | `vo_pk_death_2` | Uuu… no fair… | pouty, fading, ~1.1 s |
 | `vo_pk_death_3` | [whimpers] | small whimper, ~0.7 s |
-| `vo_pk_spawn_1` | Pink, ready! | eager, ~0.7 s |
+| `vo_pk_spawn_1` | I'm ready~! | eager, ~0.7 s |
 | `vo_pk_spawn_2` | I'll do my best! | determined-cute, ~0.9 s |
 | `vo_pk_spawn_3` | Here I come~! | sing-song, ~0.8 s |
 | `vo_pk_taunt_1` | [giggles] | a small, bright giggle, ~0.8 s |
@@ -224,7 +226,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_gr_death_1` | [groans deeply] | a long, falling groan, ~1.2 s |
 | `vo_gr_death_2` | Rrgh… | strained, fading, ~0.9 s |
 | `vo_gr_death_3` | Not… like this… | heavy, slow, ~1.4 s |
-| `vo_gr_spawn_1` | Grim walks again. | ominous, slow, ~1.3 s |
+| `vo_gr_spawn_1` | I walk again. | ominous, slow, ~1.3 s |
 | `vo_gr_spawn_2` | Time to work. | gruff, ~0.8 s |
 | `vo_gr_spawn_3` | [growls] Come on. | rumbling, ~0.9 s |
 | `vo_gr_taunt_1` | [laughs heartily] | a booming laugh, ~1.2 s |
@@ -308,7 +310,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_r0_death_1` | [roars in pain] | a huge falling roar, ~1.2 s |
 | `vo_r0_death_2` | I… will return… | heavy, defiant, ~1.4 s |
 | `vo_r0_death_3` | [groans] | deep, ~0.9 s |
-| `vo_r0_spawn_1` | R-zero rises! | commanding, ~1.0 s |
+| `vo_r0_spawn_1` | I rise again! | commanding, ~1.0 s |
 | `vo_r0_spawn_2` | To battle! | a rally cry, ~0.7 s |
 | `vo_r0_spawn_3` | Face me! | a challenge, ~0.5 s |
 | `vo_r0_taunt_1` | Who else?! | roaring, ~0.6 s |
@@ -610,7 +612,7 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 | `vo_pk_t2_5` | Tag, you're it! | teasing, sing-song, ~0.8 s |
 | `vo_pk_t2_6` | Ha, missed me! | teasing, sing-song, ~0.8 s |
 | `vo_pk_t2_7` | Sorry~ not sorry! | teasing, sing-song, ~0.8 s |
-| `vo_pk_t2_8` | Pink wins! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_8` | I win~! | teasing, sing-song, ~0.8 s |
 | `vo_pk_t3_1` | Oops, did I do that? | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_2` | Aww, did that hurt? | bratty, playful, sarcastic, ~1.4 s |
 | `vo_pk_t3_3` | You should've seen your face! | bratty, playful, sarcastic, ~1.4 s |
