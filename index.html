@@ -464,7 +464,7 @@ window.embMount = function (L, opt) { opt = opt || {};
   var gl = el('linearGradient', { id: 'emb-gl' + ID, x1: 0, x2: 1, y1: 0, y2: 0 }); [[0, 0], [.5, .95], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#ffffff', 'stop-opacity': s[1] }, gl); });
   var gm = el('g', { mask: 'url(#emb-sm' + ID + ')' }, W.start); W.glim = el('rect', { id: 'emb-glim', x: 220, y: 426, width: 90, height: 60, fill: 'url(#emb-gl' + ID + ')' }, gm);
   var LOW = el('g', { transform: 'translate(0 118)' }), B = {}; /* (1059) the bar a touch lower, under the bigger words */
-  B.frame = el('g', {}, LOW); neon(B.frame, 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z', 1.7, null, CYA, CYH); neon(B.frame, 'M 214 425 L 200 425 M 786 425 L 800 425', 1.6, null, CYA, CYH); /* (1044) the bar's frame cyan */
+  B.frame = el('g', {}, LOW); neon(B.frame, 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z', 1.7, null, MG, HOT); neon(B.frame, 'M 214 425 L 200 425 M 786 425 L 800 425', 1.6, null, MG, HOT); /* (his) the bar's frame stays PINK; only the fill is cyan */
   var cp = el('clipPath', { id: 'emb-clip' + ID }); el('path', { d: 'M 238 425 L 256 412 L 744 412 L 762 425 L 744 438 L 256 438 Z' }, cp);
   var gr = el('linearGradient', { id: 'emb-gr' + ID, x1: 0, x2: 0, y1: 0, y2: 1 }); el('stop', { offset: 0, 'stop-color': '#a6faff' }, gr); el('stop', { offset: .5, 'stop-color': CYA }, gr); el('stop', { offset: 1, 'stop-color': '#0b8aa6' }, gr);
   B.fill = el('g', {}, LOW); var fg = el('g', { 'clip-path': 'url(#emb-clip' + ID + ')' }, B.fill); B.rect = el('rect', { x: 238, y: 412, width: 0, height: 26, fill: 'url(#emb-gr' + ID + ')' }, fg); B.hl = el('rect', { x: 238, y: 413, width: 0, height: 5, fill: CYH, 'fill-opacity': .6 }, fg);
@@ -578,7 +578,7 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
 window.loadArt(document.getElementById('load'));
 
 </script>
-<div id="build">BUILD 1101</div>
+<div id="build">BUILD 1102</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -656,7 +656,7 @@ window.loadArt(document.getElementById('load'));
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=1101', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '05p_robugs', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '08c_cine', '08d_score', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_mwpn', '09g_wmel', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx', '12c_celebrate', '12c_drone'];
+const V = 'v=1102', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '05p_robugs', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '08c_cine', '08d_score', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_mwpn', '09g_wmel', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx', '12c_celebrate', '12c_drone'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)
