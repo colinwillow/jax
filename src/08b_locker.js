@@ -183,29 +183,14 @@ async function lkMake(id) { const b = ACCT.bps.find(x => x.id === id), it = b &&
 const LKCOL = new THREE.Color();
 function lkOpen(id) { if (LOCK.opening || ACCT.st !== 'in') { if (ACCT.st !== 'in') try { mmToast('OPENING NEEDS THE SERVER · ' + ACCT.st.toUpperCase()); } catch (e) {} return; }
   if (LOCK.tmp) { const t = LOCK.tmp; LOCK.tmp = null; lkRevert(t); }
-  const g = new THREE.Group(), geo = new THREE.BoxGeometry(.5, .42, .5), box = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x1a1624, roughness: .35, metalness: .7 }));
-  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false })), band = new THREE.Mesh(new THREE.BoxGeometry(.52, .05, .52), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
-  g.add(box, edge, band); (typeof stage !== 'undefined' ? stage : scene).add(g);
-  const O = LOCK.opening = { id, t: 0, r: 0, g, edge, band, res: null, err: null, done: false }; try { sfxSet('whoosh', .3, .6, .7); } catch (e) {}
+  const O = LOCK.opening = { id, t: 0, res: null, err: null, done: false }; cineStart(O); /* (1011) THE CINEMATIC (08c) */
   acctRpc('cos_open', { p_crate: id }).then(r => { O.res = r; }).catch(e => { O.err = e.message || 'offline'; }); }
-function lkOpenTick(dt) { const O = LOCK.opening; if (!O || O.done) return; O.t += dt; const f = _lkA.set(Math.sin(selRoot.rotation.y), 0, Math.cos(selRoot.rotation.y)); selRoot.getWorldPosition(_lkT.p);
-  O.g.position.copy(_lkT.p).addScaledVector(f, .95).addScaledVector(_lkU, .24); O.g.rotation.y = selRoot.rotation.y + .5;
-  const ready = (O.res || O.err) && O.t > 1.3;
-  if (!ready) { const k = Math.min(1, O.t / 1.3), p = .6 + .4 * Math.sin(O.t * 18); O.g.rotation.z = Math.sin(O.t * 41) * .07 * k; O.g.rotation.x = Math.sin(O.t * 33) * .04 * k; /* the SHAKE, building */
-    LKCOL.setRGB(1.6 * p, 1.6 * p, 1.8 * p); O.edge.material.color.copy(LKCOL); O.band.material.color.copy(LKCOL); return; }
-  if (O.err) { O.done = true; lkCrateDrop(); lkCard({ rc: '#ff3a3a', em: 'COULD NOT OPEN', b: 'TRY AGAIN', i: String(O.err).slice(0, 60) }); return; }
-  const it = cosItem(O.res.item_id), R = LKRAR[O.res.rarity] || LKRAR.common; O.r += dt; const u = Math.min(1, O.r / .55);
-  LKCOL.set(R[1]).multiplyScalar(1 + 1.6 * u); O.edge.material.color.copy(LKCOL); O.band.material.color.copy(LKCOL); O.g.rotation.z = Math.sin(O.t * 60) * .05 * (1 - u); O.g.scale.setScalar(1 + .3 * u * u); /* the GLOW: the rarity's colour */
-  if (u < 1) return;
-  O.done = true; const c = new THREE.Color(R[1]), col = [c.r * 2.4, c.g * 2.4, c.b * 2.4], o = O.g.position.clone(); /* the BURST */
-  for (let q = 0; q < 40; q++) { const a = Math.random() * 6.283, e = Math.random() * 1.2; spark(o, new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e) + .3, Math.sin(a) * Math.cos(e)).multiplyScalar(rand(2.5, 6)), rand(.4, .8), rand(.15, .3), Math.floor(rand(0, 4)), col, { drag: 2.5 }); }
-  try { sfxSet('clang', .35, .8, .9); sfxSet('whoosh', .4, 1.3, 1.5); } catch (e) {} if (typeof haptic === 'function') haptic(35); lkCrateDrop();
-  if (O.res.duplicate) lkCard({ rc: R[1], em: 'DUPLICATE', b: it ? it.name : O.res.item_id, i: R[0] + ' · you have it already · +' + O.res.scrap + ' SCRAP' });
-  else lkCard({ rc: R[1], em: 'BLUEPRINT', b: it ? it.name : O.res.item_id, i: R[0] + ' · ' + String(O.res.series).toUpperCase() + ' SERIES · build it with SCRAP', item: it, bp: O.res.blueprint_id }); }
-function lkCrateDrop() { const O = LOCK.opening; if (O && O.g && O.g.parent) O.g.parent.remove(O.g); }
-function lkCard(o) { const C = LOCK.card; C.style.setProperty('--rc', o.rc); C.innerHTML = '<em>' + o.em + '</em><b></b><i></i><div>' + (o.item ? '<button class="pv">SEE IT ON HER</button>' : '') + '<button class="ok">OK</button></div>';
+function lkOpenTick(dt) { cineTick(dt); } /* (1011) the cinematic (08c) runs the opening now */
+function lkCrateDrop() { const O = LOCK.opening; if (O && O.g && O.g.parent) O.g.parent.remove(O.g); if (typeof cineEnd === 'function') cineEnd(); }
+function lkCard(o) { const C = LOCK.card; C.style.setProperty('--rc', o.rc); C.innerHTML = '<em>' + o.em + '</em><b></b><i></i><div>' + (o.item ? (o.owned ? '<button class="eq">EQUIP</button>' : o.bp || !CINE.on ? '<button class="pv">' + (CINE.on ? 'BUILD IT' : 'SEE IT ON HER') + '</button>' : '') : '') + '<button class="ok">OK</button></div>';
   C.querySelector('b').textContent = o.b; C.querySelector('i').textContent = o.i; C.classList.remove('on'); void C.offsetWidth; C.classList.add('on');
-  const close = () => { C.classList.remove('on'); LOCK.opening = null; acctEco().catch(() => {}); };
+  const close = () => { C.classList.remove('on'); if (typeof cineEnd === 'function') cineEnd(); LOCK.opening = null; acctEco().catch(() => {}); };
+  const eq = C.querySelector('.eq'); if (eq) eq.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const it = o.item; if (LOCK.saved && it) { LOCK.saved[it.slot] = it.id; LOCK.tmp = null; try { localStorage.setItem(COS.key, JSON.stringify(LOCK.saved)); } catch (er) {} } try { sfxSet('clang', .25, 1.5, 1.6); } catch (er) {} if (typeof haptic === 'function') haptic(15); close(); lkDraw(true); }); /* (1011) a direct drop: EQUIP it from the card */
   C.querySelector('.ok').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); close(); lkDraw(true); });
   const pv = C.querySelector('.pv'); if (pv) pv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); close(); LOCK.sel = o.bp ? 'b:' + o.bp : null;
     if (o.bp) { LOCK.slot = '_crates'; lkCratePick('b:' + o.bp); } else { lkSlot(o.item.slot); lkPreview(o.item.id); } }); }

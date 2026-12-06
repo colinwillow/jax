@@ -40,6 +40,7 @@
 07d_cosacc
 08_select
 08b_locker
+08c_cine
 09_combat
 09b_smash
 09b_chunks

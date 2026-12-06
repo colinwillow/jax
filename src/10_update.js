@@ -554,6 +554,7 @@ function update(dt) {
     const dd = Math.hypot(tx - cx, back); camera.clearViewOffset(); camera.lookAt(tx, camera.position.y + dd * Math.tan(SELW.camP * Math.PI / 180), 0); camera.updateMatrixWorld();
     { const v = selRoot.getWorldPosition(_v).project(camera), FT = (typeof tqFeet === 'function' && tqFeet()) || SELW.feet, want = 1 - 2 * (portraitS ? FT[0] : FT[1]), W = innerWidth, H = innerHeight;
       if (isFinite(v.y)) camera.setViewOffset(W, H, 0, Math.round((want - v.y) / 2 * H), W, H); /* a window lower in the picture = she rides up */ }
+    if (typeof cineCam === 'function') cineCam(dt); /* (1011) the crate CINEMATIC's shots, blended over the title camera (08c) */
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
