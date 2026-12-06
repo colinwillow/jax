@@ -497,8 +497,8 @@ function heroLand(P, k) { if (!HERO.on) return;
    HLA.in s with the crouch, held HLA.hold s, then back to the weapon pose over HLA.out s; moving, firing, aiming or the landing's end lets go early (the
    same .15 s blend). The guns hang off the hand bones, so they go wherever the arms go; the tube rides the shoulder as always. Every hero, every gun.
    Perf PLAYER & MOVES: HERO LANDING ARMS FULL / OLD (jax.hla) + LANDING ARMS HOLD. */
-const HLA = { mode: 'FULL', hold: .8, in: .08, out: .15, freeOut: .78, freeDown: .55, freeBack: .12, gunOut: .86, gunDown: .18, gunBack: .22 };
-try { const o = JSON.parse(localStorage.getItem('jax.hla') || 'null'); if (o) { if (o.mode === 'OLD' || o.mode === 'FULL') HLA.mode = o.mode; if (o.hold >= .2 && o.hold <= 2) HLA.hold = o.hold; } } catch (e) {}
+const HLA = { mode: 'FULL', tube: true, hold: .8, in: .08, out: .15, freeOut: .78, freeDown: .55, freeBack: .12, gunOut: .86, gunDown: .18, gunBack: .22 };
+try { const o = JSON.parse(localStorage.getItem('jax.hla') || 'null'); if (o) { if (o.mode === 'OLD' || o.mode === 'FULL') HLA.mode = o.mode; if (o.hold >= .2 && o.hold <= 2) HLA.hold = o.hold; if (o.tube === false) HLA.tube = false; } } catch (e) {}
 const _hlaS = new THREE.Vector3(), _hlaT = new THREE.Vector3(), _hlaP = new THREE.Vector3();
 function hlaIK(dt) { const P = player; if (HLA.mode !== 'FULL' || !model || selecting) { P.hlaW = 0; return; }
   const live = P.hrdT > 0 && !P.kd && !P.aflip; if (live && !P.hlaOn && P.hlDur - P.hrdT < .1) { P.hlaOn = 1; P.hlaT = 0; } /* a fresh landing */
@@ -511,7 +511,20 @@ function hlaIK(dt) { const P = player; if (HLA.mode !== 'FULL' || !model || sele
     up.getWorldPosition(_hlaS); mid.getWorldPosition(_hlaT); end.getWorldPosition(_hlaP); const L = _hlaS.distanceTo(_hlaT) + _hlaT.distanceTo(_hlaP);
     const out = (gun ? HLA.gunOut : HLA.freeOut) * L, dn = (gun ? HLA.gunDown : HLA.freeDown) * L, bk = (gun ? HLA.gunBack : HLA.freeBack) * L;
     /* her pose frame (hlaIK runs inside the pose window: GFROOT identity) -- the arm's own shoulder + out / down / back */ _hlaT.set(_hlaS.x + rx * sd * out - fx * bk, _hlaS.y - dn, _hlaS.z + rz * sd * out - fz * bk);
-    _hlaP.set(-fx * .6, -.5, -fz * .6); /* the elbows back + down: soft, not locked */ wrLimb(up, mid, end, _hlaT, _hlaP, k); } }
+    _hlaP.set(-fx * .6, -.5, -fz * .6); /* the elbows back + down: soft, not locked */ wrLimb(up, mid, end, _hlaT, _hlaP, k); }
+  /* (1105, Colin: "the rocket launcher should just swivel out with her arm ... keep the BACK of it on her shoulder, and when her arm goes out, have it
+     ROTATE so it's pointing outward") the TUBE pivots on its rear end (its back stays where it sat on the shoulder) so the barrel (+Z) points along the gun
+     arm (shoulder -> hand), at the arms' weight: out with them, back with them */
+  if (HLA.tube && typeof launcher !== 'undefined' && launcher.visible && launcher.parent) hlaTube(B, k); }
+const _hlaQ = new THREE.Quaternion(), _hlaQ2 = new THREE.Quaternion(), _hlaR = new THREE.Vector3(), _hlaF = new THREE.Vector3(), _hlaD = new THREE.Vector3();
+function hlaTube(B, k) { if (!HLA.rear) { /* the tube's rear end in its own frame, once: the back of its bounds along its barrel axis (+Z) */
+    launcher.updateMatrixWorld(true); const inv = launcher.matrixWorld.clone().invert(), bx = new THREE.Box3(), tb = new THREE.Box3();
+    launcher.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); bx.union(tb); } });
+    if (bx.isEmpty()) return; HLA.rear = new THREE.Vector3((bx.min.x + bx.max.x) / 2, (bx.min.y + bx.max.y) / 2, bx.min.z); }
+  B.RightArm.getWorldPosition(_hlaS); B.RightHand.getWorldPosition(_hlaP); _hlaD.subVectors(_hlaP, _hlaS); if (_hlaD.lengthSq() < 1e-6) return; _hlaD.normalize(); /* the gun arm's line (pose frame = launcher's parent frame here) */
+  launcher.updateMatrix(); _hlaR.copy(HLA.rear).applyMatrix4(launcher.matrix); /* the rear, in the parent's frame */
+  _hlaF.set(0, 0, 1).applyQuaternion(launcher.quaternion); _hlaQ.setFromUnitVectors(_hlaF, _hlaD); _hlaQ.slerp(_hlaQ2.identity(), 1 - k);
+  launcher.quaternion.premultiply(_hlaQ); launcher.position.sub(_hlaR).applyQuaternion(_hlaQ).add(_hlaR); launcher.updateMatrixWorld(true); }
 function heroTick(P, dt) { P.hlCam = (P.hlCam || 0) * Math.exp(-4 * dt); if (P.hlCam < .002) P.hlCam = 0;
   for (let i = HERO.decals.length - 1; i >= 0; i--) { const d = HERO.decals[i]; d.t += dt; const f = d.t > d.life - 1.5 ? Math.max(0, (d.life - d.t) / 1.5) : 1; d.m.material.opacity = (d.m.material.color.getHex() === 0xffffff ? .85 : .6) * f;
     if (d.t >= d.life) { scene.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); HERO.decals.splice(i, 1); } } }
@@ -521,9 +534,11 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
   perfStep('LANDING HOLD', () => HERO.hs, x => { HERO.hs = x; heroSave(); }, .1, .2, 2.5, x => x.toFixed(1) + ' s');
   const hb = document.createElement('button'), hl = () => hb.textContent = 'HAND PLANT: ' + (HERO.hand ? 'ON (the free hand flat on the floor)' : 'OFF'); hl();
   hb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HERO.hand = !HERO.hand; heroSave(); hl(); }); perfRow('PLAYER & MOVES', hb);
-  const hlaSave = () => { try { localStorage.setItem('jax.hla', JSON.stringify({ mode: HLA.mode, hold: HLA.hold })); } catch (e) {} };
+  const hlaSave = () => { try { localStorage.setItem('jax.hla', JSON.stringify({ mode: HLA.mode, hold: HLA.hold, tube: HLA.tube })); } catch (e) {} };
   const ab = document.createElement('button'), al = () => ab.textContent = 'HERO LANDING ARMS: ' + (HLA.mode === 'FULL' ? 'FULL (both arms out, the gun too)' : 'OLD (the gun pose held)'); al();
   ab.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLA.mode = HLA.mode === 'FULL' ? 'OLD' : 'FULL'; hlaSave(); al(); }); perfRow('PLAYER & MOVES', ab);
+  const tb = document.createElement('button'), tl = () => tb.textContent = 'LANDING ARMS ROCKET LAUNCHER: ' + (HLA.tube ? 'SWIVELS OUT (back on the shoulder, barrel along the arm)' : 'STAYS (pointing ahead)'); tl();
+  tb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLA.tube = !HLA.tube; hlaSave(); tl(); }); perfRow('PLAYER & MOVES', tb);
   perfStep('LANDING ARMS HOLD', () => HLA.hold, x => { HLA.hold = x; hlaSave(); }, .1, .2, 2, x => x.toFixed(1) + ' s');
   if (window.JAX) window.JAX.hla = { HLA, land: (k = 1) => { const P = player; P.dropPeak = 12; hlStart(P, k); return true; }, w: () => player.hlaW || 0 }; }, 0);
 
