@@ -468,6 +468,15 @@ Library listings marketed as "urban / spice" were skipped (caricature risk).
 2. Colin (or this tool, with the file) creates an ElevenLabs **Instant Voice Clone** (`POST /v1/voices/add`, or My Voices > Add > Instant Voice Clone). That gives a `voice_id`.
 3. Swap it in: `tools/vo_voices.json` > `mo.voice_id`, then `python3 -I tools/vo_eleven.py <cache> --only mo --force`. That re-renders his 22 lines + his T1 reacts in the friend's voice; nothing else changes. Record the consent note next to the voice in CREDITS.
 
+**CYAN quip pool (Colin: "funnier… witty, smart-alec, dumb, quirky, not so generic"; candidates, NOT live).** Her voice: a cheeky, scrappy tomboy anime lead; playful trash talk, sometimes dumb-funny, never mean, crude or sultry. The rules hold: never three beats, no "Mm.", never her own name. ★ = rendered in the astro voice as `cyan_quip_N` (VO AUDITION, first while she is the hero). Her live set is unchanged until Colin picks.
+- KILL: ★1 "Wow. You fell over really well." · ★2 "BONK! Nap time." · ★3 "That's a lag excuse waiting to happen." · "Respawn's that way." · "Ten out of ten. Great falling." · "Gotcha! Don't tell your mom." · "Oops. Was that your face?" · "Beep boop. You lose."
+- TAUNT: ★4 "I've seen toasters dodge better." · ★5 "Is this the tutorial?" · ★6 "I'm not even using my good hand." · ★7 "You fight like a sleepy shopping cart." · "Hurry up, my snacks are getting cold." · "Yawn. Wake me when it's hard." · "Try the other buttons!"
+- SPAWN: ★8 "Okay, I'm back. Nobody touch my stuff." · ★9 "Did you miss me? Be honest." · "Round two! I brought snacks." · "Reboot complete. Mostly."
+- HURT: ★10 "Ow! Rude!" · "Hey! I was posing!" · "Ow, my everything!" · "That one counted? Ugh."
+- REVIVE: ★11 "Thanks! I owe you a sandwich." · "You're my favorite. Don't tell anyone."
+- PICKUP: ★12 "Ooh! Mine now." · "Finders keepers!" · "Shiny! Is it edible?"
+- T1 REACTS: ★13 "Nailed it." · "Called it!" · "Ha! Classic." · "Boop!"
+
 **CYAN casting, round 3: "the female Astro Boy" (Colin: v2 "doesn't fit her at all").** Voice Design (`eleven_ttv_v3`), previews only (the account is at 10/10, so nothing is saved). Direction, as qualities only (no actor copied): a bright, youthful, earnest anime-hero girl in her late teens; plucky, brave, upbeat, clear, crisp attacks, a big heart; heroic shouts that ring. Each clip reads one spawn shout, one kill and one taunt: "Cyan's in the house! … Too slow! … Is that all you've got?". The clips are cut on scribe word timestamps and run through VO POLISH. They're first in VO AUDITION while she is the hero.
 
 | clip | prompt leaning | generated_voice_id | f0 median (range) |
