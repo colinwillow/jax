@@ -267,33 +267,33 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_mo_effort_2` | HAI! | martial kiai, ~0.4 s |
 | `vo_mo_effort_3` | Hah! | double jump, ~0.3 s |
 
-### 2.7 RELIC (`re`)
-**Voice character:** a lean man, 30s. A mid-low, laid-back, slightly raspy voice: a cool, street-smart scavenger-techie with dreadlocks and a backpack full of junk tech. Easygoing swagger, quick wit.
+### 2.7 RELIC (`re`), the ancient wanderer: NEW SCRIPT, voice pending Colin's pick
+**Voice character (Colin):** a REALLY old man, with long grey dreads and beard: a wise, eccentric elder. A weird, distinctive old-man voice, aged and gravelly or reedy, with a peculiar cadence. Unhurried, amused by everything, a little unhinged. His lines are cryptic zen: mystic, sage-like wisdom that's slightly off. Auditions: section 5, "RELIC casting".
 
 | id | text | delivery |
 |---|---|---|
-| `vo_re_kill_1` | Scrapped. | cool, ~0.6 s |
-| `vo_re_kill_2` | Salvage time. | easy grin, ~0.9 s |
-| `vo_re_kill_3` | Out of date. | dry, ~0.8 s |
-| `vo_re_kill_4` | Yeah, that worked. | pleased, relaxed, ~0.9 s |
-| `vo_re_kill_5` | Clean pull. | satisfied, ~0.7 s |
-| `vo_re_death_1` | Ah, man… | resigned, fading, ~0.8 s |
-| `vo_re_death_2` | [groans] Ugh— | cut off, ~0.7 s |
-| `vo_re_death_3` | System… down… | weak, ~1.1 s |
-| `vo_re_spawn_1` | Rebooted. | cool, ~0.6 s |
-| `vo_re_spawn_2` | Back online. | easy, ~0.8 s |
-| `vo_re_spawn_3` | Let's dig in. | upbeat, ~0.7 s |
-| `vo_re_taunt_1` | Old tech, new tricks. | swagger, ~1.2 s |
-| `vo_re_taunt_2` | [laughs] Nice. | relaxed laugh, ~0.9 s |
-| `vo_re_taunt_3` | Smooth. | one word, cool, ~0.5 s |
-| `vo_re_hurt_1` | Ow—! | quick, ~0.3 s |
-| `vo_re_hurt_2` | [grunts] | ~0.35 s |
-| `vo_re_hurt_3` | Agh! | sharp, ~0.3 s |
-| `vo_re_revive_1` | Appreciate it. | sincere, easy, ~0.8 s |
-| `vo_re_pickup_1` | Ooh, parts. | delighted tinkerer, ~0.7 s |
-| `vo_re_effort_1` | Hup. | light, ~0.25 s |
-| `vo_re_effort_2` | Hah! | attack, ~0.3 s |
-| `vo_re_effort_3` | Yah! | double jump, ~0.3 s |
+| `vo_re_kill_1` | The river does not ask. | slow, serene, ~1.2 s |
+| `vo_re_kill_2` | Even the mountain falls. | quiet certainty, ~1.2 s |
+| `vo_re_kill_3` | You were never here. | soft, eerie, ~1.1 s |
+| `vo_re_kill_4` | Breathe... and gone. | a slow exhale between, ~1.2 s |
+| `vo_re_kill_5` | Hm. Dust. | dry, unbothered, ~0.8 s |
+| `vo_re_death_1` | [exhales] Ahh... the wheel turns. | content, fading, ~1.5 s |
+| `vo_re_death_2` | [chuckles weakly] At last. | amused, fading, ~1.2 s |
+| `vo_re_death_3` | [groans] Hmmm... | a long, old groan, ~1.0 s |
+| `vo_re_spawn_1` | I have been here before. | knowing, ~1.2 s |
+| `vo_re_spawn_2` | The tea is still warm. | pleased, odd, ~1.1 s |
+| `vo_re_spawn_3` | Hm. Again, the dream. | drowsy wonder, ~1.2 s |
+| `vo_re_taunt_1` | The leaf forgives the wind. | gentle, sage, ~1.3 s |
+| `vo_re_taunt_2` | [cackles] Ohh, delightful. | an old man's cackle, ~1.3 s |
+| `vo_re_taunt_3` | Sit. Unlearn. | stern, then amused, ~1.0 s |
+| `vo_re_hurt_1` | [grunts] Hm! | short, old, ~0.4 s |
+| `vo_re_hurt_2` | Ooh-! | surprised, ~0.3 s |
+| `vo_re_hurt_3` | Hff! | breath knocked out, ~0.3 s |
+| `vo_re_revive_1` | The wheel says thank you. | warm, odd, ~1.2 s |
+| `vo_re_pickup_1` | Ah. A gift from nowhere. | delighted, ~1.2 s |
+| `vo_re_effort_1` | Hup. | light, old, ~0.25 s |
+| `vo_re_effort_2` | Hah! | sharp, ~0.3 s |
+| `vo_re_effort_3` | Hoo! | a reedy whoop, double jump, ~0.35 s |
 
 ### 2.8 R0-H4 (`r0`, the BIG BOY warrior)
 **Voice character:** an enormous, muscular warrior. A deep, booming, commanding bass, more battle-cry than Grim's gravel: loud, proud, a gladiator. Shorter words, huge energy.
@@ -420,6 +420,13 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
 
+**RELIC casting (open):** the auditions are `audio/vo_audition/relic_<voice>.mp3`, the same three new lines in each voice ("The river does not ask. … Hm. Dust. … The leaf forgives the wind."). They are the first entries in VO AUDITION while RELIC is the hero. His full new script (section 2.7) is rendered once Colin picks a voice; until then the game still plays his old lines (Callum).
+| file | voice (Voice Library) | voice_id |
+|---|---|---|
+| `relic_alden` | Alden – Tired Old Man ("soft vocal fry … an old sage or fading mage") | `S9V0fuqWOqX0i8Kb8ctu` |
+| `relic_gerald` | Gerald – Exciting Older Character ("eccentric, raspy and colourful") | `fGIZlgPQ75MMlvQ6WxgY` |
+| `relic_matthew` | Matthew Schmitz – Ancient Sage Dragon Wizard ("wisdom and old age, underlying rasp") | `HAvvFKatz0uu0Fv55Riy` |
+
 **PINK casting (done):** Colin auditioned Valf (`XvLoeRMiL61xTijlXYxl`), Aerisita (`vGQNBgLaiM3EdZtxIiuY`), Ayla (`b8JMPeNuVrqqWExQc8e9`) and Jessica (`cgSgspJ2msm6clMCkdW9`) on the same line and picked **Aerisita** ("this one sounded the best"). All 22 PINK lines are rendered in her voice. The audition clips were removed.
 For a future casting round: put clips in `audio/vo_audition/<hero>_<voice>.mp3`, list them in 06 `VO_AUD` (e.g. `{ pk: ['pink_valf', …] }`), and they come first in VO AUDITION while that hero is picked.
 
@@ -496,10 +503,10 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 | `vo_mo_t1_2` | Good. | quiet, quick, under the breath, ~0.4 s |
 | `vo_mo_t1_3` | Yes. | quiet, quick, under the breath, ~0.4 s |
 | `vo_mo_t1_4` | Ha. | quiet, quick, under the breath, ~0.4 s |
-| `vo_re_t1_1` | Yeah. | quiet, quick, under the breath, ~0.4 s |
-| `vo_re_t1_2` | Nice. | quiet, quick, under the breath, ~0.4 s |
-| `vo_re_t1_3` | Heh. | quiet, quick, under the breath, ~0.4 s |
-| `vo_re_t1_4` | Sweet. | quiet, quick, under the breath, ~0.4 s |
+| `vo_re_t1_1` | Hm. | a quiet old hum, ~0.5 s |
+| `vo_re_t1_2` | Mm. | a quiet old hum, ~0.5 s |
+| `vo_re_t1_3` | [dry chuckle] Heh. | a quiet old hum, ~0.5 s |
+| `vo_re_t1_4` | Hmmm. | a quiet old hum, ~0.5 s |
 | `vo_r0_t1_1` | HA! | quiet, quick, under the breath, ~0.4 s |
 | `vo_r0_t1_2` | Yes! | quiet, quick, under the breath, ~0.4 s |
 | `vo_r0_t1_3` | Hrah! | quiet, quick, under the breath, ~0.4 s |
