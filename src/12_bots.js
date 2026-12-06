@@ -734,6 +734,36 @@ lookRender = (f => function (sc) { if (sc !== scene || !RSH.blink) return f.appl
     if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (Q.spp && Q.model && Q.model.visible) rshGear(Q.model, H); }
     for (const B of BOT.list) if (B.grace > 0 && B.root.visible && !B.down) rshGear(B.root, H); } catch (e) {}
   for (const o of H) o.visible = false; try { return f.apply(this, arguments); } finally { for (const o of H) o.visible = true; } })(lookRender);
+// ---------------------------------------------------------------- DEATH CAM (Colin, Dec 6: "the camera should orient to show the guy that just killed you, aim at
+// them, so you can see where they were. Not a kill-cam replay, just show the guy who killed you for a second"). On her KO (versus / a bot match) the killer
+// is read the way the kill callout reads it (NET.lastBy: a player's or a host bot's puppet, live; BOT.lastBy: a local bot) -- within 6 s, still there.
+// While she is down: the camera's heading eases (DCAM.ease s) round to look past her body AT them and holds DCAM.hold s, following them live; far off,
+// the lens tightens a touch (DCAM.zoom). Over them: a small "NAME got you" tag with a down-tick (DOM, projected, clamped on screen; no slab). No killer
+// (a fall, a blast, herself) or they're gone: the camera stays as it is. The respawn cuts back as before. Perf ONLINE: DEATH CAM ON KILLER + DEATH CAM HOLD.
+const DCAM = { on: true, hold: 1.8, ease: .4, zoom: .82, who: null, t: 0, yaw0: 0, k: 0 };
+try { const o = JSON.parse(localStorage.getItem('jax.dcam') || 'null'); if (o) { if (o.on != null) DCAM.on = !!o.on; if (o.hold >= .5 && o.hold <= 4) DCAM.hold = +o.hold; } } catch (e) {}
+const dcamTag = document.createElement('div'); dcamTag.style.cssText = 'position:fixed;left:0;top:0;z-index:31;pointer-events:none;display:none;transform:translate(-50%,-100%);font:900 13px system-ui,sans-serif;color:#fff;letter-spacing:.06em;text-align:center;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 2px #000,0 0 1px #000';
+document.body.appendChild(dcamTag);
+function dcamStart() { DCAM.who = null; if (!DCAM.on || !(NET.vs || BOT.list.length)) return; const now = performance.now(); let who = null;
+  if (NET.on && NET.lastBy != null && now - (NET.lastByT || 0) < 6000) { const Q = NET.peers[String(NET.lastBy)]; if (Q && Q.model) who = { pos: () => Q.model.visible && !Q.dn ? Q.model.position : null, name: (Q.nm || Q.name || 'PLAYER').replace(/\s*\[BOT\]$/, '') }; }
+  if (BOT.lastBy && BOT.list.includes(BOT.lastBy) && now - (BOT.lastByT || 0) < 6000 && (!who || BOT.lastByT > (NET.lastByT || 0))) { const B = BOT.lastBy; who = { pos: () => !B.down && B.root.visible ? B.pos : null, name: B.name }; }
+  if (!who) return; DCAM.who = who; DCAM.t = 0; DCAM.yaw0 = camYaw; DCAM.k = 0; dcamTag.innerHTML = '<span style="color:#ff6a7a">' + String(who.name).toUpperCase().replace(/[<>&]/g, '') + '</span> GOT YOU<div style="font-size:11px;line-height:9px">&#9660;</div>'; }
+function dcamTick(dt) { const W = DCAM.who, P = player; if (!W || !P.down || selecting) { if (W && !P.down) DCAM.who = null; DCAM.k = damp(DCAM.k, 0, 8, dt); if (dcamTag.style.display !== 'none') dcamTag.style.display = 'none'; return; }
+  DCAM.t += dt; const p = W.pos(); const live = DCAM.t < DCAM.ease + DCAM.hold && p;
+  if (live) { const want = Math.atan2(p.x - P.pos.x, p.z - P.pos.z), u = clamp(DCAM.t / DCAM.ease, 0, 1), e = u * u * (3 - 2 * u); let d = want - DCAM.yaw0; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (u < 1) camYaw = DCAM.yaw0 + d * e; else { let d2 = want - camYaw; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camYaw += d2 * (1 - Math.exp(-10 * dt)); } /* eased round, then it follows them live */
+    DCAM.k = damp(DCAM.k, clamp((Math.hypot(p.x - P.pos.x, p.z - P.pos.z) - 12) / 20, 0, 1), 4, dt);
+    const v = new THREE.Vector3(p.x, p.y + 2.3, p.z).project(camera); if (v.z < 1 && u >= .5) { const x = clamp((v.x * .5 + .5) * innerWidth, 60, innerWidth - 60), y = clamp((-v.y * .5 + .5) * innerHeight, 40, innerHeight - 20); dcamTag.style.left = x + 'px'; dcamTag.style.top = y + 'px'; dcamTag.style.display = 'block'; } else dcamTag.style.display = 'none'; }
+  else { DCAM.k = damp(DCAM.k, 0, 4, dt); dcamTag.style.display = 'none'; } }
+// the lens: CAM.fov is read every frame (10); a tightened copy while far
+const DCAM_FOV = () => 1 - (1 - DCAM.zoom) * DCAM.k;
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.dcam', JSON.stringify({ on: DCAM.on, hold: DCAM.hold })); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'DEATH CAM ON KILLER: ' + (DCAM.on ? 'ON (the view turns to who got you)' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DCAM.on = !DCAM.on; lb(); save(); }); perfRow('ONLINE', b);
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = .5; inp.max = 4; inp.step = .25; inp.value = DCAM.hold; inp.style.flex = '1'; const l = () => t.textContent = 'DEATH CAM HOLD ' + DCAM.hold + ' s'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { DCAM.hold = +inp.value; l(); save(); }); r.append(t, inp); perfRow('ONLINE', r);
+  if (window.JAX) window.JAX.dcam = { DCAM, killBy: (i = 0) => { const B = BOT.list[i]; if (!B) return false; BOT.lastBy = B; BOT.lastByT = performance.now(); const P = player; P.hp = 0; P.hitN = (P.hitN || 0) + 1; P.hitDmg = 99; P.netHit = 1; P.grace = 0; P.spp = 0; return true; },
+    err: (i = 0) => { const B = BOT.list[i]; if (!B) return null; const want = Math.atan2(B.pos.x - player.pos.x, B.pos.z - player.pos.z); let d = want - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); return { deg: +(Math.abs(d) * 57.3).toFixed(1), down: +(player.down || 0).toFixed(2), t: +DCAM.t.toFixed(2), tag: dcamTag.style.display, clock: +clock.toFixed(2) }; } }; }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.aimt = { // (AIM) the measurement: a bot frozen in place ahead of her, her trigger held
   place: (i, fwd, side, up) => { const B = BOT.list[i]; if (!B) return false; player.yaw = camYaw; const f = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw)); B.pos.set(player.pos.x + f.x * fwd + f.z * side, player.pos.y + up, player.pos.z + f.z * fwd - f.x * side); B.vel.set(0, 0, 0); B.remote = true; B.grace = 0; B.hp = 1e6; B.root.position.copy(B.pos); B.root.visible = true; B.down = 0; return true; },
   fire: on => { input.firing = !!on; player.holdUp = !!on; }, hp: () => BOT.list.map(B => B.hp), pos: () => BOT.list.map(B => B.pos.toArray().map(v => +v.toFixed(2))) }; }, 0);

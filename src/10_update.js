@@ -61,6 +61,7 @@ function update(dt) {
   if (BIKE.on) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
   gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
   camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
+  try { dcamTick(dt); } catch (e) {} /* (12) DEATH CAM: down, the view swings to her killer */
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
   wish.copy(camR).multiplyScalar(input.move.x).addScaledVector(camF, input.move.y);
@@ -515,7 +516,7 @@ function update(dt) {
   const portrait = innerHeight >= innerWidth;
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
   if (!selecting && camera.view && camera.view.enabled) camera.clearViewOffset(); // (474) the title's lens shift stays on the title
-  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */ + CAMLK.df /* (build 828) + LOCK FRAMING's small widen (camPitch, below) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
+  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * DCAM_FOV() * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */ + CAMLK.df /* (build 828) + LOCK FRAMING's small widen (camPitch, below) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
