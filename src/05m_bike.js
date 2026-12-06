@@ -693,7 +693,7 @@ function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) {
   if (B.db) bkDriveBy(B, dt, fire, push);
   if (B.ride) { P.pos.set(B.pos.x, floorBelow(B.pos.x, B.pos.z, B.pos.y + .5), B.pos.z); P.vel.set(0, 0, 0); P.yaw = B.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; } }
 function bikePost(cam, P, dt) { const B = BIKE; if (!B.root || selecting) return; bkTrail(B, dt); bkSmoke(B, dt); bkEngine(B);
-  if (B.ride) { if (!flipMountTick(P, dt, bkSeatRoot(_bkB), B.body.getWorldQuaternion(_bkQ3))) bkPose(P); if (!DBG.camHook) bkCam(cam, dt);
+  if (B.ride) { if (!flipMountTick(P, dt, bkSeatRoot(_bkB).setY(_bkB.y + .75), B.body.getWorldQuaternion(_bkQ3))) bkPose(P); /* +.75: the flip lowers her model .75 by its end (05l) -- so her hips meet the seat exactly when bkPose takes over (no pop) */ if (!DBG.camHook) bkCam(cam, dt);
     _bkUp.set(0, 1, 0).applyQuaternion(B.root.quaternion); B.dot = _bkUp.x * Math.cos(B.yaw) - _bkUp.z * Math.sin(B.yaw); }   // up . LEFT: > 0 = the left side is down
   camEaseApply(camera, dt, 'bike'); bkPrompt(); }
 
