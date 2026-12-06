@@ -12,6 +12,20 @@ import { NIGHTSKY, nightSkyBuild } from './nightsky.js?v=324';
 import { cbox, kitMats, kitBuild, kitTick } from './kit.js?v=63';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=612';
+// ---- (the memory hunt, Colin Dec 6: "the game had RESET when I came back" = iOS dropping the tab; play held ~459 MB of GPU textures) FX SHEET MEMORY: every
+// effect flipbook (sparks, fire, the jet sprays, images/fx + textures/fx) is uploaded WITHOUT mipmaps (a sprite is never minified enough to need them: -25 %),
+// and the ones that are small on screen (sparks, fire, the jet boot / pack sprays) at HALF size. Applied as each loads (after the loader's own callback, so
+// it holds). Perf PERFORMANCE: FX SHEET MEMORY (applies on reload).
+const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== '0'; } catch (e) { return true; } })(), n: 0, half: 0, saved: 0 };
+{ const L0 = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const u = String(url || '');
+    if (!FXMEM.on || !/(textures\/(spark|fire)_sheet|images\/fx\/|textures\/fx\/)/.test(u)) return L0.call(this, url, onLoad, onProg, onErr);
+    const half = /(spark_sheet|fire_sheet|textures\/fx\/jet_(boot|pack))/.test(u);
+    const fix = tex => { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; const im = tex.image;
+      if (half && im && im.width > 512 && !(im instanceof HTMLCanvasElement && im.userData === 'fxhalf')) { const c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.userData = 'fxhalf'; tex.image = c; FXMEM.half++; FXMEM.saved += im.width * im.height * 4 * 1.333 - c.width * c.height * 4; }
+      else if (im && im.width) FXMEM.saved += im.width * im.height * 4 * .333;
+      tex.needsUpdate = true; };
+    const t = L0.call(this, url, tex => { try { if (onLoad) onLoad(tex); } finally { fix(tex); FXMEM.n++; } }, onProg, onErr); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }; }
 
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
@@ -354,3 +368,6 @@ function canvasTex(w, h, draw) {
 
 // ---------------------------------------------------------------- ground + unbreakable world
 const WORLD = 140; // half size of the ground plane, which follows the player (the world itself is endless)
+
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FX SHEET MEMORY: ' + (FXMEM.on ? 'ON (no mips, small sheets at half: ' + FXMEM.n + ' sheets, -' + (FXMEM.saved / 1048576).toFixed(0) + ' MB)' : 'OFF (full + mips)') + (((localStorage.getItem('jax.fxmem') !== '0') !== FXMEM.on) ? ' -- RELOAD' : '');
+  lb(); setInterval(lb, 3000); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.fxmem', localStorage.getItem('jax.fxmem') === '0' ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.FXMEM = FXMEM; }, 0);
