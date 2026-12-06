@@ -206,10 +206,11 @@ function netHit(P, kind, dmg, dir) { const now = performance.now(); if (now - (P
 function netPupShot(p, dir, dmg) { const P = netPupAt(p); if (!P) return false; netHit(P, 'bullet', Math.max(NETVS.dmg.bullet, dmg) * (typeof VSA !== 'undefined' ? VSA.dmg : 1), dir); return true; } /* (12 VSA) versus damage x */
 function netPupMelee(a, b, m, push) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
     _nV.set(M.x, M.y + .9, M.z); if (segDist(_nV, a, b) > NETVS.r + .3) continue; const lt = m.hitT.get(P); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(P, m.t);
-    netHit(P, 'melee', NETVS.dmg.melee * (m.fin ? 1.5 : 1), push); return _nV.clone(); } return null; }
+    netHit(P, 'melee', NETVS.dmg.melee * (m.fin ? 1.5 : 1) * (typeof MELV !== 'undefined' ? MELV.dmg : 1), push); return _nV.clone(); } return null; } /* (12 MELV) versus melee x */
 function netBlastHit(p, R) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
   if (Math.hypot(M.x - p.x, M.y + .9 - p.y, M.z - p.z) < R + .9) netHit(P, 'blast', NETVS.dmg.blast, _nV2.set(M.x - p.x, 0, M.z - p.z)); } }
 function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting) return;
+  if (m.k !== 'bullet' && typeof MELV !== 'undefined' && MELV.block && melDodgeMe()) { netEv('mpar', { to: m.by || m.id }); sfxSet('clang', .5, .6, .7); try { hiveToast('DODGED', 'COUNTER'); } catch (e) {} return; } /* (12 MELV) a dodge mid-blow: nothing lands, the attacker staggers */
   const k = NETVS.push[m.k] || 4, d = m.d || [0, 0]; P.vel.x += d[0] * k; P.vel.z += d[1] * k; if (m.k !== 'bullet') { P.vel.y = Math.max(P.vel.y, m.k === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
   P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, m.dmg || 1); P.netHit = 1; NET.lastBy = m.by || m.id; NET.lastByT = performance.now();
   { const S = NET.peers[String(m.by || m.id)] || NET.peers[String(m.id)]; if (S && S.model) { P.hitFrom = (P.hitFrom || new THREE.Vector3()).copy(S.model.position); P.hitFrom.y += 1.1; P.hitFromT = performance.now(); } } /* (12b 454) the damage arc points at the real shooter: their puppet (or the host bot's) */ }
@@ -326,6 +327,7 @@ function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'ct') { netCrystalIn(m.s, m.w); return; }
   if (e === 'sa') { netArmIn(m.s); return; }
   if (e === 'gt') { netGbIn(m.g); return; }
+  if (e === 'mpar') { if (String(m.to) === String(NET.myId) && typeof melStagger === 'function') { const Q = NET.peers[src]; melStagger(Q && Q.model ? Q.model.position : null); } return; }     /* my blow was countered on their phone (12 MELV) */
   if (e === 'rb') { if (typeof rbgNetIn === 'function') rbgNetIn(src, m); return; }
   if (e === 'rbc') { if (typeof rbgTeam === 'function' && typeof RBG !== 'undefined' && RBG.on && !RBG.guest && (m.c === 'repair' || m.c === 'pulse')) rbgTeam(m.c); return; }     /* ROBUGS: a guest's TEAM card (05p) */     /* ROBUGS: the host's run state (05p) */
   if (e === 'sy') { for (const i of m.pr || []) {     /* (step 8) a smashed crate is smashed for good: anyone's word, so a host coming back after a migration catches up */ const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) netHdIn(sid, i); netMemIn(m.mem); return; } }

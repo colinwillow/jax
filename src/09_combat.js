@@ -461,7 +461,7 @@ function melLock(h, reach, cone) { const P = player; let best = null, bs = Infin
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - h), Math.cos(Math.atan2(dx, dz) - h))); if (off > cone) continue;
     const sc = d * Math.sin(off) + .55 * d; if (sc < bs) { bs = sc; best = { d, h: Math.atan2(dx, dz) }; } }
   return best; }
-function meleeGo(flick, aimNow) {
+function meleeGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT) return; /* (12 MELV) staggered by a counter */
   const P = player, rec = RECS[charId]; if (!model || !rec || P.kd || P.rollT > 0 || P.slideT > 0) return;
   if (SMASH.on || (P.mel && P.mel.sm)) return smashGo(flick, aimNow); /* SMASH MELEE (09b): the perf panel's MELEE STYLE switch */
   const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, key = Math.abs(fx) > Math.abs(fy) ? 'side' : fy < -.2 ? 'down' : 'up';

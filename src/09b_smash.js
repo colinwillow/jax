@@ -107,7 +107,7 @@ try { const a = localStorage.getItem('jax.smChainCam'), b = parseFloat(localStor
 setTimeout(() => { const b = document.createElement('button'), draw = () => { b.textContent = 'SMASH CHAIN CAMERA: ' + SMCH.cam; }; draw();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SMCH.cam = SMCH.cam === 'FOLLOW' ? 'STAY' : 'FOLLOW'; try { localStorage.setItem('jax.smChainCam', SMCH.cam); } catch (er) {} draw(); sfxSet('ui', .4, 1.1, 1.2); });
   perfRow('PLAYER & MOVES', b); smNumRow('SMASH CHAIN CAMERA STRENGTH', () => SMCH.k, v => { SMCH.k = +v.toFixed(2); }, 0, 1, .05, v => v.toFixed(2), 'jax.smChainK'); }, 0);
-function smashGo(flick, aimNow) {
+function smashGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT) return; /* (12 MELV) staggered by a counter */
   const P = player, rec = RECS[charId], m = P.mel, inChain = !!(m && m.sm) || (P.smIx !== undefined && clock - (P.smEndT || -9) < SMASH.win);
   const fx = flick ? flick.x : 0, fy = flick ? flick.y : 0, fl = Math.hypot(fx, fy) > .3;
   if (fl && !inChain && !(fy > 0 && Math.atan2(Math.abs(fx), fy) < SMCH.up)) return true; /* outside a chain: only UP starts it (the flick is eaten) */

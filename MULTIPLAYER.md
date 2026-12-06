@@ -166,3 +166,17 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
    - **Earning hooks:** `coop_revive` now also fires on the REVIVER's phone (`detail.by: 'me'`) when the teammate they were getting up stands
      (the revived phone still fires its own). `match_win` fires on the winner's phone (or the winning team's) when a versus round ends. There's
      no flag mode yet, so no `flag_cap`.
+10. **MELEE IS STRONG IN VERSUS + the counter** (Colin: "I want people to USE melee"):
+    - **Damage:** every melee / body move on a HERO is x1.5 (`MELV.dmg`). Health is 10:
+      - the flick chain 2 + 2 + 3 -> 3 + 3 + 4.5 = a KILL;
+      - a clean air slam 4.5-9;
+      - the slide tackle 4.5;
+      - the rising rocket 3-6;
+      - a bot's own swing at her 3.
+      Guns, by comparison: the pistol takes 5 hits.
+    - **THE COUNTER:** a hero who is MID-DODGE when the blow lands (a flip, a roll, an air dodge; a bot's flip / roll move) takes NOTHING. The attacker
+      STAGGERS: knocked back, no melee for .6 s, and a "COUNTERED" flash (the dodger sees "DODGED -- COUNTER"). Online, the victim's phone judges it
+      (`netHurt`) and tells the attacker (`mpar`). Guns are never countered.
+    - Hold-down guard: the heroes have none, and the right stick held down is the rising rocket's charge, so the counter is the well-timed dodge.
+    - Perf PLAYER & MOVES: VS MELEE DMG x, MELEE BLOCK on / off.
+    - Checked headless: a slam next to a bot took 4.5.

@@ -203,7 +203,7 @@ function botAt(p, pad = 0) { for (const B of BOT.list) { if (B.down || !B.root.v
 function botShot(p, dir, dmg) { const B = botAt(p); if (!B) return false; botHurt(B, dmg * VSA.dmg, dir, BOT.shooter || BOT.you, 'bullet', p); return true; }
 function botMelee(a, b, m, push) { for (const B of BOT.list) { if (B.down || !B.root.visible || !botHostile(BOT.you, B)) continue; _bV.set(B.pos.x, B.pos.y + .9, B.pos.z);
     if (segDist(_bV, a, b) > BOTX.r + .3) continue; const lt = m.hitT.get(B); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(B, m.t);
-    botHurt(B, 2 * (m.fin ? 1.5 : 1), push, BOT.you, 'melee', _bV.clone()); return _bV.clone(); } return null; }
+    if (MELV.block && melDodgeBot(B)) { melCountered(B); return null; } /* it dodged mid-blow: countered */ botHurt(B, 2 * (m.fin ? 1.5 : 1) * MELV.dmg, push, BOT.you, 'melee', _bV.clone()); return _bV.clone(); } return null; }
 function botBlast(p, R, power = 1) { const by = BOT.shooter || BOT.you; for (const B of BOT.list) { if (B.down || !B.root.visible || (by !== B && !botHostile(by, B))) continue; const d = Math.hypot(B.pos.x - p.x, B.pos.y + .9 - p.y, B.pos.z - p.z); if (d > R + .9) continue;
   botHurt(B, Math.round((d < R * .5 ? 5 : 3) * Math.max(.5, power)), _bV2.set(B.pos.x - p.x, 0, B.pos.z - p.z), BOT.shooter || BOT.you, 'blast', null); } }
 function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return false; if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
@@ -383,7 +383,7 @@ function botMeleeTick(B, dt) { B.melT = (B.melT || 0) - dt; const I = B.I;
   if (I.melee && B.melT <= 0 && !B.down) { const ks = (B.grounded ? ['melee_01', 'melee_02', 'melee_03'] : ['flying_kick', 'melee_01']).filter(k => B.A[k]);
     if (ks.length) botOnce(B, ks[Math.floor(Math.random() * ks.length)], .55); BOT.melN = (BOT.melN || 0) + 1; B.melT = 1.1; B.melHit = .22; sfxSet('whoosh', .3 * clamp(1 - B.pos.distanceTo(player.pos) / 30, 0, 1), .9, 1.1); }
   if (B.melHit > 0) { B.melHit -= dt; if (B.melHit <= 0) { const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), hx = B.pos.x + fx * .9, hz = B.pos.z + fz * .9, push = _bV.set(fx, 0, fz);
-    if (botHostile(B, BOT.you) && !player.down && Math.hypot(player.pos.x - hx, player.pos.z - hz) < 1.1 && Math.abs(player.pos.y - B.pos.y) < 1.4) { botHurtPlayer(B, 2, push, 'melee'); sfxSet('mhit', .5, .9, 1.1); }
+    if (botHostile(B, BOT.you) && !player.down && Math.hypot(player.pos.x - hx, player.pos.z - hz) < 1.1 && Math.abs(player.pos.y - B.pos.y) < 1.4) { if (MELV.block && melDodgeMe()) { botOnce(B, 'hitback', .6); B.melT = 1.6; B.vel.x -= push.x * 6; B.vel.z -= push.z * 6; sfxSet('clang', .5, .6, .7); try { hiveToast('DODGED', 'COUNTER'); } catch (e) {} } /* her dodge mid-blow: it staggers */ else { botHurtPlayer(B, 2 * MELV.dmg, push, 'melee'); sfxSet('mhit', .5, .9, 1.1); } }
     for (const Q of BOT.list) if (Q !== B && botHostile(B, Q) && Math.hypot(Q.pos.x - hx, Q.pos.z - hz) < 1.1 && Math.abs(Q.pos.y - B.pos.y) < 1.4) botHurt(Q, 2, push, B, 'melee', _bV2.set(Q.pos.x, Q.pos.y + 1, Q.pos.z));
     for (const G of golems) if (G.alive && !(G.drop > 0) && G.pos && Math.hypot(G.pos.x - hx, G.pos.z - hz) < 1.2 && Math.abs(G.pos.y - B.pos.y) < 1.6) hurtGolem(G, 2, push.clone(), G.pos.clone()); } } }
 
@@ -503,7 +503,7 @@ setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(
 // (the hit event to their phone: their damage + knockback + KO, the 'ko' credit back to you; the hit marker here) -- and heroes join melTargets for the lock-on.
 function heroBodies() { const L = []; for (const B of BOT.list) if (!B.down && B.root.visible && botHostile(BOT.you, B)) L.push({ B, p: B.pos, ref: B });
   if (NET.on && NET.vs) for (const id of netHumanIds()) { const P = NET.peers[id]; if (P.model && P.model.visible && !P.dn && !netMate(id)) L.push({ P, p: P.model.position, ref: P }); } return L; }
-function heroHurt(H, dmg, dir, kind, launch = 0) { const at = new THREE.Vector3(H.p.x, H.p.y + .9, H.p.z);
+function heroHurt(H, dmg, dir, kind, launch = 0) { const at = new THREE.Vector3(H.p.x, H.p.y + .9, H.p.z); dmg *= MELV.dmg; if (H.B && MELV.block && melDodgeBot(H.B)) { melCountered(H.B); return false; } /* MELEE IS STRONG + the dodge counter */
   if (H.B) { const ok = botHurt(H.B, dmg, dir, BOT.you, kind, at); if (launch && H.B.vel) { H.B.vel.y = Math.max(H.B.vel.y, launch); H.B.grounded = false; } return ok !== false; } /* (botHurt plays the hit feedback itself) */
   if (H.P) { netHit(H.P, kind, dmg, dir); return true; } return false; }
 // ---------------------------------------------------------------- VERSUS AIM ASSIST + TIME-TO-KILL (Colin, Dec 6: "against a bot running and jumping nonstop, ~3 m face to face, I can
@@ -557,6 +557,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
     shoot: (i = 0, lagMs = 200, jit = 2.5) => { const B = BOT.list[i], P = player; if (!B) return null; const h = B.hist || [], now = clock; let p = B.pos; for (let k = h.length - 1; k >= 0; k--) if ((now - h[k][0]) * 1000 >= lagMs) { p = h[k][1]; break; } /* lag in GAME time */
       const from = new THREE.Vector3(P.pos.x, P.pos.y + 1.4, P.pos.z), dir = new THREE.Vector3(p.x, p.y + .95, p.z).sub(from).normalize(), j = jit / 57.3; dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), rand(-j, j)); dir.y += rand(-j, j) * .6; dir.normalize(); fireBullet(from, dir, GUNS.pistol); return true; },
     track: () => { const now = clock; for (const B of BOT.list) { (B.hist || (B.hist = [])).push([now, B.pos.clone()]); while (B.hist.length > 90) B.hist.shift(); } } }; }, 0);
+<<<<<<< Updated upstream
 // ---------------------------------------------------------------- BODY CULL (frame-rate pass, his versus match: "the phone heats up and it slows down mid-match").
 // Every bot and online puppet is a skeleton clone drawn with frustumCulled = false (a skinned mesh's own bounds lag its pose), so a body behind the camera
 // or round a corner still cost its ~10-25 draws, its skinning and its shadow-pass draws, + its 8 armour plates (2 draws each). Now, just before the
@@ -574,3 +575,25 @@ function bodyCull() { BCULL.n = BCULL.t = 0; if (selecting) return; camera.updat
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BODY CULL: ' + (BCULL.on ? 'ON (bots / players off-screen are not drawn)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BCULL.on = !BCULL.on; lb(); try { localStorage.setItem('jax.bodycull', BCULL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 if (window.JAX) window.JAX.bodyCull = () => ({ on: BCULL.on, culled: BCULL.n, tested: BCULL.t });
+=======
+
+// ---------------------------------------------------------------- MELEE IS STRONG IN VERSUS (Colin, Dec 6: "I want people to USE melee... more powerful than gun shots up close... and a way
+// to BLOCK / counter them"). Every melee / body move on a HERO hits x MELV.dmg (1.5): the flick chain 2 + 2 + 3 -> 3 + 3 + 4.5 = a kill on a 10-health hero; a clean slam
+// 4.5-9; the slide tackle 4.5; the rising rocket 3-6. (Guns at x2 VSA.dmg: the pistol takes 5 hits.) THE COUNTER: a hero that is MID-DODGE when the blow lands -- a
+// flip, a roll, an air dodge (hers: P.rollT / P.aflip / P.bd; a bot: its flip / roll move) -- takes NOTHING, and the attacker STAGGERS (knocked back, no melee for
+// MELV.stag s, a "COUNTERED" flash). Online: the victim's phone judges it (11 netHurt) and tells the attacker ('mpar'). Perf PLAYER & MOVES: VS MELEE DMG x, MELEE BLOCK.
+const MELV = { dmg: 1.5, block: true, stag: .6 };
+try { const o = JSON.parse(localStorage.getItem('jax.melv') || 'null'); if (o) { if (o.dmg >= .5 && o.dmg <= 4) MELV.dmg = +o.dmg; if (o.block != null) MELV.block = !!o.block; } } catch (e) {}
+function melDodgeMe() { const P = player; return !!(P.rollT > 0 || P.aflip || P.bd); }
+function melDodgeBot(B) { return !!(B.once && /flip|roll|dodge/.test(B.once)); }
+// she got countered: knocked back from `from`, no melee for a beat
+function melStagger(from) { const P = player; P.melLockT = clock + MELV.stag; if (from) { const dx = P.pos.x - from.x, dz = P.pos.z - from.z, l = Math.hypot(dx, dz) || 1; P.vel.x += dx / l * 7; P.vel.z += dz / l * 7; P.vel.y = Math.max(P.vel.y, 3); P.grounded = false; }
+  shake = Math.max(shake, .25); sfxSet('clang', .6, .5, .6); try { hiveToast('COUNTERED', ''); } catch (e) {} haptic(40); }
+function melCountered(B) { if (!B) return; for (let q = 0; q < 10; q++) spark(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z).clone(), new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.25, .45), rand(.2, .35), 8 + (q % 4), [1.2, 2.2, 2.6], { drag: 2 }); melStagger(B.pos); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.melv', JSON.stringify(MELV)); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'MELEE BLOCK: ' + (MELV.block ? 'ON (a dodge mid-blow counters it)' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MELV.block = !MELV.block; lb(); save(); }); perfRow('PLAYER & MOVES', b);
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = .5; inp.max = 4; inp.step = .25; inp.value = MELV.dmg; inp.style.flex = '1'; const l = () => t.textContent = 'VS MELEE DMG x' + MELV.dmg; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { MELV.dmg = +inp.value; l(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
+BANNER.msg['COUNTERED'] = ['', 'COUNTERED'];
+>>>>>>> Stashed changes
