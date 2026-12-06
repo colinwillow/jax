@@ -534,12 +534,26 @@ document.body.appendChild(bombBtn); let gb = null, bombPlaced = '';
 const gStick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); function gsBuild() { const D = GBTN.R * 2 + 40, c = D / 2, kr = Math.min(27, Math.round(GBTN.R * .42));
   gStick.setAttribute('width', D); gStick.setAttribute('height', D); gStick.setAttribute('viewBox', '0 0 ' + D + ' ' + D); gStick.style.cssText = 'width:' + D + 'px;height:' + D + 'px;position:fixed;z-index:7;pointer-events:none;display:none;transform:scale(.35);opacity:0;transition:transform .12s ease-out,opacity .12s;overflow:visible';
   gStick.innerHTML = `<circle cx="${c}" cy="${c}" r="${GBTN.R}" fill="rgba(20,8,36,.28)" stroke="rgba(255,90,200,.75)" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="${GBTN.R * GBTN.dead}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" stroke-dasharray="4 4"/>`
+    + `<line class="slA" x1="${c}" y1="${c}" x2="${c}" y2="${c}" stroke="rgba(255,240,180,.85)" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round" style="display:none"/><line class="slL" x1="${c - kr}" y1="${c}" x2="${c}" y2="${c}" stroke="rgba(255,190,90,.9)" stroke-width="4" stroke-linecap="round" style="display:none"/><line class="slR" x1="${c + kr}" y1="${c}" x2="${c}" y2="${c}" stroke="rgba(255,190,90,.9)" stroke-width="4" stroke-linecap="round" style="display:none"/>`
     + `<line x1="${c}" y1="${c}" x2="${c}" y2="${c}" stroke="rgba(255,150,230,.7)" stroke-width="3" stroke-linecap="round"/><circle cx="${c}" cy="${c}" r="${kr}" fill="rgba(255,60,170,.55)" stroke="#fff" stroke-width="2"/>`;
+  GBTN.kr = kr;
   if (!gStick.parentNode) document.body.appendChild(gStick); GBTN.c = c; } gsBuild();
 function gsSize(k) { GBTN.k = k; GBTN.R = Math.round(GBTN.pad * k); try { localStorage.setItem('jax.gstick', String(k)); } catch (e) {} gsBuild(); bombPlaced = ''; }
-function gsShow(on) { if (on) { const r = bombBtn.getBoundingClientRect(), D = GBTN.R * 2 + 40; gStick.style.left = (r.left + r.width / 2 - D / 2) + 'px'; gStick.style.top = (r.top + r.height / 2 - D / 2) + 'px'; gStick.style.display = 'block';
+function gsShow(on) { if (on && !BSLING.on) for (const e of gStick.querySelectorAll('.slA,.slL,.slR')) e.style.display = 'none'; if (on) { BSLING.notch = 0; const r = bombBtn.getBoundingClientRect(), D = GBTN.R * 2 + 40; gStick.style.left = (r.left + r.width / 2 - D / 2) + 'px'; gStick.style.top = (r.top + r.height / 2 - D / 2) + 'px'; gStick.style.display = 'block';
     requestAnimationFrame(() => { gStick.style.transform = 'scale(1)'; gStick.style.opacity = '1'; }); } else { gStick.style.transform = 'scale(.35)'; gStick.style.opacity = '0'; setTimeout(() => { if (!gb || !gb.stick) gStick.style.display = 'none'; }, 130); } }
-function gsKnob(kx, ky) { const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
+/* (1020, his: "press the bomb button, then DRAG BACK like a SLINGSHOT ... pull distance = throw distance ... a stretched band on the pad ... her arm pulled back
+   + a landing arc ... grab, pull, let go should feel great: a band stretch sound, a snap, haptic"): BOMB: SLINGSHOT (perf; CLASSIC = the fold-out aim stick,
+   the default). The knob is the POUCH: the two band strands run from the fork (the ring's sides) to it, the throw goes the OPPOSITE way -- straight back
+   = straight ahead, back-right = ahead-left -- and the pull's length (of the ring) is the distance, GREN.min .. GREN.max (the existing arc + landing marker
+   follow it live; her throw arm is wound back while held). Stretch = a rising creak per notch of pull; release = a snap + a whoosh + a haptic.
+   In the air the CLASSIC air drop still owns the button (09 AIRNADE), both modes */
+const BSLING = { on: (() => { try { return localStorage.getItem('jax.bombmode') === 'sling'; } catch (e) { return false; } })(), notch: 0 };
+function gsKnob(kx, ky) { if (BSLING.on) slingDraw(kx, ky); const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2 + (BSLING.on || gStick.querySelector('.slA') ? 3 : 0)]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
+function slingDraw(kx, ky) { const c = GBTN.c, kr = GBTN.kr || 20, A = gStick.querySelector('.slA'), Lb = gStick.querySelector('.slL'), Rb = gStick.querySelector('.slR'); if (!A) return;
+  for (const e of [A, Lb, Rb]) e.style.display = ''; Lb.setAttribute('x1', c - GBTN.R * .78); Lb.setAttribute('y1', c - 6); Rb.setAttribute('x1', c + GBTN.R * .78); Rb.setAttribute('y1', c - 6);
+  for (const e of [Lb, Rb]) { e.setAttribute('x2', c + kx); e.setAttribute('y2', c + ky); } const l = Math.hypot(kx, ky), u = l > 1 ? 1 / l : 0, len = l * .9; A.setAttribute('x2', c - kx * u * len); A.setAttribute('y2', c - ky * u * len);
+  const k = Math.min(1, l / GBTN.R); Lb.setAttribute('stroke-width', 4.5 - 2.5 * k); Rb.setAttribute('stroke-width', 4.5 - 2.5 * k); /* the band thins as it stretches */
+  const n = Math.floor(k * 8); if (n > BSLING.notch) { sfxSet('ui', .12 + .14 * k, .55 + .7 * k, .6 + .7 * k); if (n === 8) haptic(8); } BSLING.notch = n; }
 function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK() && AIRG.mode !== 'ARC+DOWN') { gb.air = true; airNadeAim(); return; } /* (build 677) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (selecting || gb) return; try { bombBtn.setPointerCapture(e.pointerId); } catch (er) {}
   const r = bombBtn.getBoundingClientRect(); gb = { id: e.pointerId, t0: performance.now(), cx: r.left + r.width / 2, cy: r.top + r.height / 2, kx: 0, ky: 0, stick: false, out: false }; });
@@ -548,7 +562,7 @@ bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id)
 function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); e.stopPropagation(); const G = gb; gb = null; QN.held = false; if (G.stick) gsShow(false);
   if (e.type === 'pointercancel' || selecting || !model) return;
   if (G.air) { airNadeRelease(); return; } /* (build 677) the aimed air drop */
-  if (G.stick) { gbTarget(G); airArcRelease(); quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
+  if (G.stick) { gbTarget(G); airArcRelease(); if (BSLING.on) { sfxSet('whoosh', .55, 1.25, 1.4); sfxClink(); haptic(25); BSLING.notch = 0; } quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
   if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } // a TAP: the quick throw / the air drop
 bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointercancel', gbEnd);
 // (build 417, his: "you can still turn the camera LEFT and RIGHT, but FORWARD / BACKWARD -- the DISTANCE of the arc -- is mapped to a LIMITED range ...
@@ -557,15 +571,21 @@ bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointerc
 // GREN.damp s. The arc always runs straight down the camera's forward: thumb wobble never swings it sideways.
 const GREN = { min: 4, max: 16, damp: .08, turnDead: .15, d: 10 };
 try { const g = JSON.parse(localStorage.getItem('jax.gren') || '{}'); if (g.min > 0) GREN.min = g.min; if (g.max > 0) GREN.max = g.max; } catch (e) {}
-function gbTarget(G, dt = 0) { const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), air = airArcOn(), mid = (GREN.min + GREN.max) / 2, want = air ? (v >= 0 ? mid + v * (GREN.max - mid) : mid * (1 + v)) : GREN.min + (v + 1) / 2 * (GREN.max - GREN.min); /* (09c ARC+DOWN) in the air: neutral = mid, up = out, full DOWN = 0 (straight down) */
+function gbTarget(G, dt = 0) { if (BSLING.on && !airArcOn()) { const P = player, l = Math.hypot(G.kx, G.ky), k = clamp(l / GBTN.R, 0, 1), want = GREN.min + k * (GREN.max - GREN.min);
+    GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want; const ang = l > 4 ? Math.atan2(-G.kx, G.ky) : 0, a = camYaw - ang; /* pulled back-right -> thrown ahead-left */
+    const x = P.pos.x + Math.sin(a) * GREN.d, z = P.pos.z + Math.cos(a) * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
+  const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), air = airArcOn(), mid = (GREN.min + GREN.max) / 2, want = air ? (v >= 0 ? mid + v * (GREN.max - mid) : mid * (1 + v)) : GREN.min + (v + 1) / 2 * (GREN.max - GREN.min); /* (09c ARC+DOWN) in the air: neutral = mid, up = out, full DOWN = 0 (straight down) */
   GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want;
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw), x = P.pos.x + fx * GREN.d, z = P.pos.z + fz * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3());
   T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
 // readInput's tail: while the stick is out she aims (strafes) down the camera, the stick's sideways turns it, never fires
 function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; input.aiming = true; input.aim.set(0, 1);
+  if (BSLING.on && !airArcOn()) { const l = Math.hypot(gb.kx, gb.ky); if (l > 4) input.aim.set(-gb.kx / l, gb.ky / l); input.turn = 0; gbTarget(gb, player.dtLast || .016); return; } /* she faces the throw; no camera turn */
   const h = clamp(gb.kx / GBTN.R, -1, 1), a = Math.abs(h); input.turn = a > GREN.turnDead ? Math.sign(h) * Math.pow((a - GREN.turnDead) / (1 - GREN.turnDead), CTRL.curve) : 0;
   gbTarget(gb, player.dtLast || .016); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; // perf panel: GREN MIN / MAX (remembered: jax.gren)
+  { const b = document.createElement('button'), lbl = () => b.textContent = 'BOMB: ' + (BSLING.on ? 'SLINGSHOT' : 'CLASSIC'); lbl(); /* (1020) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BSLING.on = !BSLING.on; try { localStorage.setItem('jax.bombmode', BSLING.on ? 'sling' : 'classic'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   { const b = document.createElement('button'), lbl = () => b.textContent = 'GREN STICK x' + GBTN.k + ' (' + GBTN.R + ' px)'; lbl(); /* (build 605) the fold-out ring's size */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); }); b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); gsSize(GBTN.ks[(GBTN.ks.indexOf(GBTN.k) + 1) % GBTN.ks.length]); lbl(); }); row.insertBefore(b, row.firstChild); }
   for (const [k, lab] of [['max', 'GREN MAX'], ['min', 'GREN MIN']]) { const b = document.createElement('button'); const lbl = () => b.textContent = lab + ' ' + GREN[k] + ' m (tap +1, long-press -1)'; lbl();
