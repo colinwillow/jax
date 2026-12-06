@@ -367,7 +367,17 @@ function bbgPanel(show) { let el = BBG.panel; if (!show) { if (el) el.style.disp
 function bbgPanelSync() { const el = BBG.panel; if (!el || typeof MUSN === 'undefined') return; const T = MUSN[MUSIC.i] || {}; el.querySelector('.bbn').textContent = (musPlaying() ? '♪ ' : '❚❚ ') + (T.t || '') + (T.by ? '  ·  ' + T.by : '');
   el.querySelectorAll('.bbc').forEach(c => c.classList.toggle('on', +c.dataset.i === MUSIC.i)); }
 function bbgInit() { BBG.inited = true; addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) bbgPress(); });
-  const hud = document.getElementById('hud'); if (hud) { const b = document.createElement('button'); b.id = 'bbxbtn'; b.textContent = '♫ MUSIC'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bbgPress(); }); hud.insertBefore(b, hud.firstChild); BBG.btn = b; } }
+  /* (1176) the button is its OWN fixed element, docked just above the camera button (or the goggles, or the left edge): build 1175 put it inside #hud, which
+     the top HUD (body.thud, his default) hides -- so on his phone it never showed */
+  const b = document.createElement('button'); b.id = 'bbxbtn'; b.innerHTML = '<span>♫</span><small>MUSIC</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bbgPress(); }); document.body.appendChild(b); BBG.btn = b;
+  const st = document.createElement('style'); st.textContent = '#bbxbtn { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 52px); z-index: 6; width: 48px; height: 40px; border-radius: 20px; padding: 0;'
+    + ' display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(10,14,10,.22); border: 1px solid rgba(255,120,220,.45); color: #ffd6f4; touch-action: none; opacity: var(--hudop, .85); }'
+    + ' #bbxbtn span { font: 700 16px/1 system-ui, sans-serif; } #bbxbtn small { font: 800 7px/1 system-ui, sans-serif; letter-spacing: .12em; } #bbxbtn.on { background: rgba(255,47,196,.28); }'
+    + ' body.selecting #bbxbtn, body.film #bbxbtn { display: none !important; }'; document.head.appendChild(st);
+  setInterval(() => { const cam = document.getElementById('cam'), gog = document.getElementById('gog'), vis = e => e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0, A = vis(cam) ? cam : vis(gog) ? gog : null;
+    b.classList.toggle('on', BBG.st !== 'off'); if (!A) { b.style.top = ''; b.style.left = ''; return; } const r = A.getBoundingClientRect();
+    /* portrait: above the anchor; landscape (the power-up grid sits above it there): beside it */
+    if (innerWidth > innerHeight) { b.style.left = Math.round(r.right + 10) + 'px'; b.style.top = Math.round(r.top + (r.height - 40) / 2) + 'px'; } else { b.style.left = Math.round(r.left + (r.width - 48) / 2) + 'px'; b.style.top = Math.round(Math.max(8, r.top - 50)) + 'px'; } b.style.bottom = 'auto'; }, 400); }
 function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };

@@ -480,6 +480,12 @@ setTimeout(() => { lcolApply();
 const WLBL = { el: document.createElement('div'), cur: '',
   N: { pistol: 'PISTOL', dual: 'DUAL PISTOLS', uzi: 'UZI', rifle: 'RIFLE', rifle_auto: 'AUTO RIFLE', mg: 'HEAVY MG', shotgun: 'SHOTGUN', rpg: 'RPG', homing: 'SEEKER RPG', grenade: 'GRENADES', none: 'UNARMED' } };
 WLBL.el.id = 'wpnlabel'; hudStack.appendChild(WLBL.el);
+/* (1176, his: "PISTOL sits awkwardly far left under the panel"): it sits ON the stack's bottom row now, just right of the VOLTS window, centred on that row,
+   so it lines up with the art (WLBL.at = 'row'); 'under' = the old spot */
+WLBL.at = 'row';
+function wlblPlace() { const el = WLBL.el, w = typeof HUDWIN2 !== 'undefined' && HUDWIN2.volts; if (WLBL.at !== 'row' || !w) { Object.assign(el.style, { left: '', top: '', height: '', display: '', alignItems: '' }); return; }
+  Object.assign(el.style, { left: (w[2] * 100 + 3) + '%', top: (w[1] * 100) + '%', height: ((w[3] - w[1]) * 100) + '%', display: 'flex', alignItems: 'center', boxSizing: 'border-box', paddingTop: '0', paddingBottom: '0' }); }
+setTimeout(wlblPlace, 0); setInterval(wlblPlace, 1000);
 { const st = document.createElement('style'); st.textContent = '#wpnlabel { position: absolute; left: 5%; top: calc(100% + 2px); z-index: 3; pointer-events: none; white-space: nowrap; padding: 1px 6px 1px; border-radius: 6px;'
   + ' background: rgba(12,16,26,.38); border: 1px solid rgba(255,255,255,.22); font: 800 max(9px, calc(var(--stackw, 180px) * .048))/1.25 system-ui, sans-serif; letter-spacing: .16em; color: rgba(236,246,255,.92); }'
   + ' body.selecting #wpnlabel, body.film #wpnlabel { display: none !important; }'; document.head.appendChild(st); }
