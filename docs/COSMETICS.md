@@ -63,15 +63,18 @@ Four ways to get things, each with one job:
 | **The season pass** (3.5) | a track of items over 10 weeks | free track + paid track |
 
 ### 3.1 Free drops: the item, straight away
-- A free drop (a crate) comes **every few matches or chunks of play** (3.6), the way Rocket League hands out drops after matches.
-- Opening one gives the **ITEM DIRECTLY**: no build step, no cost. Commons up to Import, and most finishes, land in your inventory at once.
+- A free drop comes with every **LEVEL-UP** (3.6: points -> XP -> levels), the way Rocket League gives a drop per level.
+- Opening one gives the **ITEM DIRECTLY**: no build step, no cost. It can roll **every rarity, Black Market included**, at small published
+  odds (3.10): a rare free win is real and lands in your inventory at once.
 - The opening is the show: build-up, rarity reveal, she wears it on the title stage (the cinematic, step 12).
 - Exact odds on every series, the real ones (one table drives both the roll and the screen).
 - Duplicates turn into SCRAP, so bad luck always moves you toward something you pick in the shop.
 
 ### 3.2 Blueprints: the premium tier only
-- Only **premium rolls** come out as a blueprint: **Exotic and Black Market** items, the **special finishes** (HOLO, VOID, and any
-  animated / glow-3 modifier), and later **full heroes or outfits**.
+- Blueprints cover the **premium tier**: **Exotic and Black Market** items, the **special finishes** (HOLO, VOID, and any animated /
+  glow-3 modifier), and later **full heroes or outfits**. They drop FREE, separately from the level-up drop: a small chance after a
+  match / run (3.6), plus events. (Reconciling Colin's two notes: the level-up drop gives the item at any rarity, 3.10 point 1; the
+  blueprint is the extra premium route, 3.10 point 4.)
 - A blueprint shows exactly what it builds, on her, before you build it. Build it with **CREDITS** or with **a lot of SCRAP** (the SCRAP price
   is high on purpose: weeks of play, never impossible). Blueprints never expire and can be built any time.
 - So the "open it, then pay" step only ever happens for the jackpot items, and even then it can be paid with play.
@@ -90,9 +93,55 @@ Four ways to get things, each with one job:
 - 10-week seasons, 50 tiers, a free track and a paid track (about 950 CREDITS), PASS XP from play, weekly challenges and co-op challenges.
   Each season brings a new drop series.
 
-### 3.6 Earning drops (built; the cadence moves to "every few matches")
-- Built now: first play of the day; every 10 minutes actually playing (max 4 a day). Next: one every few matches / runs, boss kills,
-  co-op milestones (docs/COOP.md section 3). The server checks cooldowns and daily caps.
+### 3.6 Earning drops: POINTS -> XP -> LEVELS -> DROPS (Colin, Dec 6 2026, Rocket League-style; replaces "a crate every 10 minutes")
+**1. POINTS in play.** Doing something cool scores points, each event with its own value, and a floating callout like Rocket League's
+"SAVE +50" (big, short, stacked if several land at once). All values live in ONE table, `SCORE_EVENTS` (id, name, value, cap per run),
+so tuning is one place. First set (values to tune):
+
+| id | callout | value |
+|---|---|---|
+| `wallrun_slam` | WALL RUN SLAM (a wall run off into a mega slam) | +150 |
+| `slam_multi3` | TRIPLE SLAM (3+ enemies with one slam) | +200 (+50 per extra) |
+| `combo10` / `combo20` | COMBO x10 / COMBO x20 (the existing COMBO counter) | +100 / +250 |
+| `grind` | GRIND (per 2 s on a rail) | +10 |
+| `grind_kill` | RAIL GUNNER (shooting an enemy while grinding) | +75 |
+| `trick` | the existing trick / combo moments (flip, fall roll, air chop...) | +25-75 |
+| `hive_kill` / `core_kill` | HIVE DOWN / CORE DOWN | +300 / +500 |
+| `beacon_arm` | BEACON ARMED | +150 |
+| `revive` | REVIVE (co-op) | +100 |
+| `flag_cap` | FLAG CAPTURED (online modes) | +300 |
+| `match_win` | VICTORY | +500 |
+
+**2. XP** = the run's or match's points, + a WIN bonus, + a small time-played floor (so a rough match still moves the bar).
+XP fills a LEVEL bar; each level needs a little more XP than the last, flattening out (no wall).
+
+**3. Each LEVEL-UP grants a DROP:** an item with a rarity roll that shifts up slightly with level (published odds, see 3.10).
+After a match there is also a small chance of a premium BLUEPRINT (3.2). MILESTONE levels (every 5 / every 10) give a guaranteed
+better drop (Very Rare+ / Import+).
+
+**4. How Rocket League does it, and where we differ.** RL (since its 2018 progression update): XP comes only from ONLINE matches,
+based on match completion, match time and win/loss (fan-wiki numbers: about 180 XP a minute played, +100 a win, +50 MVP, a big
+bonus for the first wins each day/week); every LEVEL-UP gives a random item of Uncommon or better (replacing the old random
+after-match drops); blueprints drop separately after matches; challenges and the pass give more. RL does NOT turn in-match actions
+(its "SAVE +50" points) into XP directly: the points decide the MVP / score, the XP is mostly time and result. Where we differ:
+- our XP IS the points (Colin wants stylish play to pay), with a time floor so it can't be all-or-nothing;
+- solo / story counts too (RL is online-only), under a daily cap;
+- the drops are capped per day on the server (3.10), and the points are sanity-checked there (below), because ours are counted on the phone.
+RL publishes no exact level-up odds that I could find; we will publish ours.
+
+**5. Story / solo** counts, with a DAILY XP CAP on solo play so it can't be farmed. Online / co-op have their own, higher cap.
+
+**6. CHEATING, honestly.** The points are counted on the phone, so a modified client could claim anything. The server
+therefore never trusts the number, only bounds it:
+- a per-run MAXIMUM (by mode and run length: no run can claim more than a heavy honest player's best);
+- RATE LIMITS (XP per minute of run time, runs per hour; the run's start is stamped by the server, so the length is known);
+- a DAILY CAP on XP and, more importantly, on DROPS (3.10), so even a perfect fake buys only an honest heavy player's drops;
+- plausibility logging (event mix, values) for spotting outliers later.
+This stops farming, not every lie: within the caps a cheater could still level a bit faster. Online / co-op matches can later
+cross-check each claim against the host's / relay's view. Leaderboards need more (3.10 point 6).
+
+**7. The SCORE SCREEN** after a run / match: the events tally up line by line with their callouts, the XP bar fills, LEVEL UP
+flares, then the drop opens with the crate cinematic (step 12), straight into the equip moment on her.
 
 ### 3.7 The PAID crate: kept in the plan, LATER / OPTIONAL, behind a server switch
 Rocket League dropped paid crates in 2019 (they went to blueprints); **we may never turn this on.** It stays designed so the rules are
@@ -125,6 +174,29 @@ these rules are hard, not settings:
   no cash-out is the line we stay behind.
 - **Check with a games lawyer before real money goes live.**
 
+### 3.10 TRUST AND MONEY (Colin approved, Dec 6 2026)
+**The principle:** free play keeps the real "ooh, I got something rare" moment (as in Rocket League, whose free level-up drops can
+roll up to Black Market), but faked points can't buy extra luck, and money buys certainty, speed and the newest / limited things.
+1. **Free level-up drops can roll EVERY rarity,** Black Market included, at small published odds. Rare free wins stay real.
+2. **The SERVER rolls every drop.** The phone only reports XP / level progress; it never chooses or rolls an item.
+3. **DROPS ARE CAPPED PER DAY** on the server, whatever XP is claimed. A cheater gets at most a heavy honest player's number of
+   rolls, at the same odds, so faking points can't buy extra rare chances. XP claims also get 3.6's per-run maximum, rate limits
+   and plausibility checks.
+4. **MONEY BUYS** (server-verified purchases only, Apple / Google in-app purchase): certainty (exact shop items now), the newest /
+   limited featured items, BLUEPRINT builds (premium blueprints can drop free; building them costs CREDITS or a lot of SCRAP), and
+   the paid pass track. A SMALL money-only set: the season's headline items, new heroes / outfits, and the pass's paid rewards.
+5. **Status / show-off items come only through server-verifiable routes:** competitive rewards (later), events, gift codes,
+   limited bundles. Never from a phone-counted score.
+6. **LATER: COMPETITIVE LEADERBOARDS** (Colin definitely wants them). The planned path:
+   - online matches: the relay cross-checks both clients' reports;
+   - solo boards: input + seed REPLAY verification (the server re-runs the run from the player's inputs);
+   - an authoritative server sim only if needed;
+   - always: plausibility stats, player reports, bans;
+   - ranked may start app-only (harder to tamper with than the web).
+   Not built now. **What the code should keep in mind:** gameplay logic on a FIXED STEP (not frame-rate dependent), gameplay
+   randomness from a SEEDED RNG (not Math.random), inputs recordable, and cosmetics kept out of gameplay state. New gameplay code
+   should follow this; the old code gets converted when leaderboards are built.
+
 ## 4. Build order (one small build each)
 Starting OFFLINE, no accounts, so the game side is proven first.
 1. COSMETICS TABLE + FX SLOTS: the item table, and the slide / melee trail / jetpack / jet feet / grind effects read from a slot.
@@ -139,8 +211,9 @@ Starting OFFLINE, no accounts, so the game side is proven first.
 THE RL-STYLE MIX (Colin, Dec 6 2026, section 3), one build each:
 10. VARIANTS: 9 finishes per base item (crimson, cobalt, lime, gold, chrome, neon, holo, toxic, void), parametric FX palettes, modifiers
     (stat tag / glow tier / animated), the locker's finish row. (BUILT, build 1003.)
-11. DIRECT-DROP CRATES: a free drop gives the item; only PREMIUM rolls (Exotic, Black Market, HOLO / VOID, animated / glow-3) come out as
-    blueprints, built with CREDITS or a lot of SCRAP; non-premium blueprints players already hold become owned items. Drops every few matches.
+11. DIRECT-DROP CRATES + EARNING (3.6, 3.10): SCORE_EVENTS + callouts, XP, levels, a server-rolled drop per level-up (daily drop cap,
+    per-run XP max, rate limits), the score screen. A level-up drop gives the item (any rarity); premium BLUEPRINTS (Exotic, Black Market, HOLO / VOID, animated / glow-3,
+    later heroes) drop separately at a small chance, built with CREDITS or a lot of SCRAP; non-premium blueprints players already hold become owned items.
 12. THE CRATE CINEMATIC + EQUIP MOMENT: build-up, rarity reveal, title-stage camera, her pose with the new item, sound.
 13. SHOP + SEASON PASS for CREDITS: tiers, free + paid track, PASS XP, weekly challenges incl. co-op ones. CREDITS land with the iOS app.
 14. (LATER / OPTIONAL, server switch OFF) THE PAID CRATE with all of 3.7's rules. We may never turn it on.
