@@ -592,7 +592,7 @@ function chbChainsArms(root) { const fk = typeof RARM !== 'undefined' && !!RARM.
     const mk = (pa, pb, slack, tile, rr, ph) => { const a = pa(), b = pb(), d = a.distanceTo(b), S = CHC.segs, p = [], o = []; for (let k = 0; k <= S; k++) { const t = k / S, q = new THREE.Vector3().lerpVectors(a, b, t); q.y -= Math.sin(Math.PI * t) * d * .25; p.push(q); o.push(q.clone()); }
       CHC.list.push({ arm: 1, pinA: pa, pinB: pb, A: a, B: b, p, o, rest: d * slack / S, free: false, tile, rr, ph }); };
     mk(W(cab), () => root.worldToLocal(A.elbow.localToWorld(new THREE.Vector3(0, -.42, .11))), 1.22, CHT.SEGC, .018, i * 2.1); /* the forearm attach (05r) */
-    if (!(typeof RARM !== 'undefined' && RARM.feedOffOK)) for (const sx of [-1, 1]) mk(W(mnt, new THREE.Vector3(sx * .11, -.06, 0).applyQuaternion(mnt.getWorldQuaternion(new THREE.Quaternion()))), W(A.shoulder), 1.3, CHT.SEGP, .022, i + sx); });
+    if (!(typeof RARM !== 'undefined' && RARM.feedOffOK)) for (const sx of [-1, 1]) mk(W(mnt, new THREE.Vector3(sx * .11, -.06, 0).applyQuaternion(mnt.getWorldQuaternion(new THREE.Quaternion()))), () => root.worldToLocal(A.shoulder.localToWorld(new THREE.Vector3(sx * .07, sx > 0 ? -.8 : -.66, -.16))), 1.3, CHT.SEGP, .022, i + sx); }); /* (05r) the conduits' shoulder ends: shoulder-local (+-.07, -.8 / -.66, -.16) */
   chbChainsGeo(root); }
 const _ccA = new THREE.Vector3(), _ccB = new THREE.Vector3(), _ccC = new THREE.Vector3(), _ccT = new THREE.Vector3(), _ccN = new THREE.Vector3(), _ccM = new THREE.Vector3(), _ccUp = new THREE.Vector3(0, 1, 0);
 function chbChainsTick(dt, root) { if (!CHC.mesh || !CHC.list.length) return; dt = Math.min(dt, 1 / 30); CHC.t += dt; const g = -6.5 * dt * dt, damp = .982, t = CHC.t;
