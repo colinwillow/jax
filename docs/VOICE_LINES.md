@@ -442,6 +442,27 @@ Library listings marketed as "urban / spice" were skipped (caricature risk).
 2. Colin (or this tool, with the file) creates an ElevenLabs **Instant Voice Clone** (`POST /v1/voices/add`, or My Voices > Add > Instant Voice Clone). That gives a `voice_id`.
 3. Swap it in: `tools/vo_voices.json` > `mo.voice_id`, then `python3 -I tools/vo_eleven.py <cache> --only mo --force`. That re-renders his 22 lines + his T1 reacts in the friend's voice; nothing else changes. Record the consent note next to the voice in CREDITS.
 
+**CYAN casting, round 2 (Colin: none of the first 9; the new reference is the vibe of a classic adventure-heroine film lead, translated into qualities).** A low, smoky, controlled alto; cool, composed, unflappable; quietly confident; a dry, understated wit with a hint of a smirk; athletic (crisp breathy efforts, clipped commands); sultry but restrained, the appeal from calm confidence rather than cuteness. Each clip reads "Mm. Next. … Too slow, sugar. … Cyan's in the house! … Don't keep me waiting." All 9 are first in VO AUDITION while she is the hero.
+
+| file | pass | measured character | generated_voice_id |
+|---|---|---|---|
+| `cyan_tr_1` | A, refined / slightly posh British | low alto (~160 Hz), measured, controlled | `ca4eoSVXKbKT1La5jNVb` |
+| `cyan_tr_2` | A | lower (~148 Hz), slow and composed, the most pauses | `DTIib8NqJgwgTpQlfpu3` |
+| `cyan_tr_3` | A | the LOWEST (~143 Hz), the smoothest, unhurried | `38aNfN3ydO2c1YWBqArq` |
+| `cyan_tr_4` | B, neutral American | low (~162 Hz), the quickest and most clipped, a little husky | `mB7Xu5s3MdRa9bkeAcQj` |
+| `cyan_tr_5` | B | low-mid (~164 Hz), the widest lift, a touch of smirk | `9vkL7rUvefDn8TUSUMlk` |
+| `cyan_tr_6` | B | mid (~175 Hz), clean and crisp | `adi9PGptakAU0U1NW2Qj` |
+| `cyan_tr_7` | C, huskier / dangerous | low (~153 Hz), slow and controlled, smooth | `QVLcO39fQcVkT6YIwk5Z` |
+| `cyan_tr_8` | C | low (~149 Hz), the huskiest grain, the narrowest / flattest delivery | `AXeHLXW7y1qohTreFOYP` |
+| `cyan_tr_9` | C | low (~160 Hz), very steady, deliberate | `sEK9gOOZnjKi0Zd1BxY6` |
+
+**Script proposal for this cooler, drier persona** (pending Colin; not applied yet). Drop most of the "sugar / baby", keep one for flavour:
+- kill: "Too slow, sugar." → **"Too slow."**; "Hold still, baby." → **"Don't get up."**; "Now that's what I call a party." → **"Hm. Amateur."** (keep "Mm. Next." and "Lights out.")
+- taunt: "Ooh, I'm good." → **"Pity."**; "Who's next, sugar?" → **"Don't keep me waiting."** (keep "(laugh) Too easy, honey." as the one playful line)
+- hurt: "Ow- rude!" → **"That was rude."**
+- spawn: "Round two, baby." → **"Right. Again."**
+- revive: keep **"Thanks, sugar."** (one warm "sugar" moment)
+
 **CYAN casting (open; Colin: the MAIN heroine, "the best voice in the game").** Voice Design (`eleven_ttv_v3`), 3 passes × 3 previews. Each reads a calm line, a sassy kill quip and a battle shout: "Mm. Next. … Too slow, sugar. … Cyan's in the house!". They're first in VO AUDITION while she is the hero. Her new script (2.1) is rendered once Colin picks; until then the game plays her current lines (Sarah).
 - A, *smooth sultry alto:* late twenties, a smooth, sultry, warm alto; cool and composed, a purr of confidence; tasteful charm; retro-70s action-heroine attitude.
 - B, *bright sassy swagger:* mid twenties, a brighter voice with sassy swagger and an audible smirk; cute but tough, quick-witted, a little teasing.
