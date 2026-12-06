@@ -535,7 +535,7 @@ function update(dt) {
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camPitch(P, dt, portrait); /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camInFrame(P); camPitch(P, dt, portrait); /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -1456,7 +1456,7 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 const CAMAIM = { cap: 25, k: .5, rate: 3, a: 0 };
 try { const c = parseFloat(localStorage.getItem('jax.camaimcap')); if (c >= 0 && c <= 45) CAMAIM.cap = c; } catch (e) {}
 setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIR AIM CAM CAP (deg down toward an auto-aimed target)', () => CAMAIM.cap, x => { CAMAIM.cap = x; try { localStorage.setItem('jax.camaimcap', x); } catch (e) {} }, 5, 0, 45, x => x ? x.toFixed(0) + ' deg' : 'OFF'); }, 0);
-setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null, ACF: typeof ACF !== 'undefined' ? ACF : null, AA: typeof AA !== 'undefined' ? AA : null }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null, ACF: typeof ACF !== 'undefined' ? ACF : null, AA: typeof AA !== 'undefined' ? AA : null, OCC }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
 function camAimTilt(P, dt) { let want = 0; const C = typeof XH !== 'undefined' && XH.tgtC;
   if (CAMAIM.cap > 0 && C && !aimGone(C) && (input.firing || P.fireCd > -.35)) { const pt = C.pt(); if (pt) { const h = Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z), dn = Math.atan2(P.pos.y + 1.2 - pt.y, Math.max(.5, h)); if (dn > 0) want = Math.min(CAMAIM.cap * Math.PI / 180, dn * CAMAIM.k); } }
   CAMAIM.a = damp(CAMAIM.a, want, CAMAIM.rate, dt); return CAMAIM.a; }
@@ -1830,8 +1830,17 @@ setTimeout(() => { const cyc = ['OFF', 'LAND', 'BOTH'], nm = m => m === 'OFF' ? 
 //           nearest the current one (rate 2.5); back to 0 once the plain boom has been clear for 1 s. Only the CAMERA swings: camYaw (her controls) is untouched.
 //  BOTH     (default) the swing finds a clear line, the pull-in covers the frames until it gets there.
 // X-RAY ONLY INSIDE (default ON): the see-through ghost shows only inside / smashing through; outdoors the camera moves instead.
-const OCC = { mode: 'BOTH', xrayIn: true, after: .25, yo: 0, ho: 0, tyo: 0, tho: 0, blk: 0, clr: 0, probeT: 0, base: new THREE.Vector3(), c: new THREE.Vector3() };
-try { const m = localStorage.getItem('jax.occmode'); if (['PULL-IN', 'SWING', 'BOTH'].includes(m)) OCC.mode = m; if (localStorage.getItem('jax.occxray') === 'OFF') OCC.xrayIn = false; } catch (e) {}
+// (1123, his: "the camera moves left / right dodging buildings, but sometimes so far your character is out of frame -- and sometimes unnecessarily"): the swing is
+// capped (OCC.maxYo rad, perf CAM SIDE SHIFT MAX), it needs OCC.after s of real block to start (was .25), goes back after OCC.back s clear (was 1) and waits
+// OCC.cool s before swinging again (hysteresis: no flicking); and the IN-FRAME clamp (perf, ON): after the look, her chest is kept inside OCC.lim of the
+// frame's width (15 %..85 %) by turning the look point toward her -- she is never off screen. Debug: OCC.dbg { sx (her screen x, 0..1), yo (deg), fix }.
+const OCC = { maxYo: .6, back: .5, cool: .8, coolT: 0, inFrame: true, lim: .7, dbg: { sx: .5, yo: 0, fix: 0 }, mode: 'BOTH', xrayIn: true, after: .45, yo: 0, ho: 0, tyo: 0, tho: 0, blk: 0, clr: 0, probeT: 0, base: new THREE.Vector3(), c: new THREE.Vector3() };
+try { const m = localStorage.getItem('jax.occmode'); if (['PULL-IN', 'SWING', 'BOTH'].includes(m)) OCC.mode = m; if (localStorage.getItem('jax.occxray') === 'OFF') OCC.xrayIn = false; const y = parseFloat(localStorage.getItem('jax.occmaxyo')); if (y >= 0 && y <= .9) OCC.maxYo = y; if (localStorage.getItem('jax.occframe') === 'OFF') OCC.inFrame = false; } catch (e) {}
+const _cif = new THREE.Vector3(), _cif2 = new THREE.Vector3();
+function camInFrame(P) { const O = OCC; O.dbg.yo = +(O.yo * 57.3).toFixed(1); if (selecting || GF.local || !model) return; camera.updateMatrixWorld(); _cif.set(P.pos.x, P.pos.y + 1.1, P.pos.z);
+  let x = _cif2.copy(_cif).project(camera).x; O.dbg.sx = +((x + 1) / 2).toFixed(2); O.dbg.fix = 0; if (!O.inFrame || TPS.k > .5 || _cif2.z > 1) return;
+  for (let i = 0; i < 4 && Math.abs(x) > O.lim; i++) { _v.lerp(_cif, Math.min(.6, (Math.abs(x) - O.lim) * 1.2 + .08)); camera.lookAt(_v); camera.updateMatrixWorld(); x = _cif2.copy(_cif).project(camera).x; O.dbg.fix++; }
+  O.dbg.sx = +((x + 1) / 2).toFixed(2); }
 function occCand(yo, ho, out) { const S = SMC, dx = OCC.base.x - S.piv.x, dz = OCC.base.z - S.piv.z, c = Math.cos(yo), s = Math.sin(yo);
   return out.set(S.piv.x + dx * c + dz * s, OCC.base.y + ho, S.piv.z - dx * s + dz * c); }
 function occClear(p) { const S = SMC, dx = p.x - S.piv.x, dy = p.y - S.piv.y, dz = p.z - S.piv.z, L = Math.hypot(dx, dy, dz); if (L < .01) return true;
@@ -1841,11 +1850,11 @@ function occSwing(P, dt, inside) { const O = OCC; O.base.copy(camPos);
   if (swing && (O.probeT -= dt) <= 0) { O.probeT = .2; /* 5 Hz */
     const cur = occClear(occCand(O.yo, O.ho, O.c)), base = O.yo === 0 && O.ho === 0 ? cur : occClear(O.base);
     O.blk = cur ? 0 : O.blk + .2; O.clr = base ? O.clr + .2 : 0;
-    if (O.blk > O.after) { let best = null, bd = 1e9;
-      for (const ho of [0, 4, 8]) for (const yo of [0, .3, -.3, .6, -.6, .9, -.9]) { if (!ho && !yo) continue; const d = Math.abs(yo - O.yo) + Math.abs(ho - O.ho) * .08;
+    O.coolT = Math.max(0, O.coolT - .2); if (O.blk > O.after && O.coolT <= 0) { let best = null, bd = 1e9;
+      for (const ho of [0, 4, 8]) for (const yo of [0, .3, -.3, .6, -.6, .9, -.9]) { if (!ho && !yo) continue; if (Math.abs(yo) > O.maxYo + 1e-6) continue; /* (1123) capped */ const d = Math.abs(yo - O.yo) + Math.abs(ho - O.ho) * .08;
         if (d < bd && occClear(occCand(yo, ho, O.c))) { bd = d; best = [yo, ho]; } }
       if (best) { O.tyo = best[0]; O.tho = best[1]; O.blk = 0; } }
-    if (O.clr >= 1) { O.tyo = 0; O.tho = 0; } }
+    if (O.clr >= O.back && (O.tyo || O.tho)) { O.tyo = 0; O.tho = 0; O.coolT = O.cool; } } /* (1123) back sooner, then a short hold before the next swing */
   if (!swing) { O.tyo = 0; O.tho = 0; }
   const e = 1 - Math.exp(-(swing ? 2.5 : 4) * dt); O.yo += (O.tyo - O.yo) * e; O.ho += (O.tho - O.ho) * e;
   if (Math.abs(O.yo) < 1e-3 && Math.abs(O.ho) < 1e-2) { O.yo = 0; O.ho = 0; return; }
@@ -1853,7 +1862,10 @@ function occSwing(P, dt, inside) { const O = OCC; O.base.copy(camPos);
 setTimeout(() => { const M = ['BOTH', 'PULL-IN', 'SWING'], b = document.createElement('button'), l = () => b.textContent = 'OCCLUDER AVOID: ' + OCC.mode; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.mode = M[(M.indexOf(OCC.mode) + 1) % 3]; try { localStorage.setItem('jax.occmode', OCC.mode); } catch (er) {} l(); }); perfRow('CAMERA', b);
   const x = document.createElement('button'), xl = () => x.textContent = 'X-RAY ONLY INSIDE: ' + (OCC.xrayIn ? 'ON' : 'OFF'); xl();
-  x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.xrayIn = !OCC.xrayIn; try { localStorage.setItem('jax.occxray', OCC.xrayIn ? 'ON' : 'OFF'); } catch (er) {} xl(); }); perfRow('CAMERA', x); }, 0);
+  x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.xrayIn = !OCC.xrayIn; try { localStorage.setItem('jax.occxray', OCC.xrayIn ? 'ON' : 'OFF'); } catch (er) {} xl(); }); perfRow('CAMERA', x);
+  const f = document.createElement('button'), fl = () => f.textContent = 'CAM IN-FRAME CLAMP: ' + (OCC.inFrame ? 'ON' : 'OFF'); fl(); /* (1123) */
+  f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.inFrame = !OCC.inFrame; try { localStorage.setItem('jax.occframe', OCC.inFrame ? 'ON' : 'OFF'); } catch (er) {} fl(); }); perfRow('CAMERA', f);
+  if (typeof perfStep === 'function') perfStep('CAM SIDE SHIFT MAX', () => OCC.maxYo, v => { OCC.maxYo = v; try { localStorage.setItem('jax.occmaxyo', v); } catch (e) {} }, .1, 0, .9, v => Math.round(v * 57.3) + ' deg'); }, 0);
 
 // ---------------------------------------------------------------- (860) CRASH BREADCRUMB (his 858: "it blanked, went white, then reset" -- iOS killing the tab; the
 // game never reloads itself). Every 5 s (and at once on an error / a lost GL context / leaving) the state goes to localStorage 'jax.crumb': build, title / play,
