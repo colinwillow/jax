@@ -8,4 +8,4 @@ His idea: secondary loading screens / a per-character loading card (pick a hero 
 - **His favourite is `girl07_clean_white_FAVOURITE.webp`**: a clean character on a WHITE background. He wants the second round of all characters done in that cleaned-up style, probably still with a background.
 
 - **His Photoshop edit, `girl07_edit_FAVOURITE.webp`** (Dec 6): the dark-background girl07 card, quickly edited to pop. He likes this one: darker, desaturated background, so the pink character pops. That is the treatment to aim for on these cards.
-- GRIM (Dec 6): he also made an edit of the GRIM card in the same treatment (darker teal background, the character pops) -- not in the repo yet.
+- `grim_edit.webp` (Dec 6): his edit of the GRIM card in the same treatment (darker teal background, the character pops).
