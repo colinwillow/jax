@@ -588,6 +588,24 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 // (each part of it, not just the skinned body) bursts into chunks of its own colour, then hides until the respawn. Nothing is left behind that reads as a pickup.
 function netShownIn(o, root) { for (let q = o; q; q = q.parent) { if (!q.visible && q !== root) return false; if (q === root) return true; } return true; }
 function netGearMeshes(root) { const L = []; root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isSprite && !o.userData.xray && !o.userData.shl && o.geometry && o.geometry.attributes.position && netShownIn(o, root)) L.push(o); }); return L.slice(0, 40); }
+// (M) HERO DEATH EXPLOSION (Colin, Dec 6: "when a hero dies, a dramatic EXPLOSION like the robot deaths... on top of today's shatter"). netBodyBurst runs on
+// EVERY phone for every hero death (hers, a player's puppet, a bot), so the boom rides it: the robot death's look without its damage (no carve, no push,
+// no hurt) -- the ground blast + scorch, the SHOCKWAVE ring, a hot flash, a spray of sparks and metal debris, smoke, the camera kick, the boom (+ a second,
+// smaller crack a beat later, as the robots do). Sparks / debris / smoke only: no glow balls. Perf ENEMIES: HERO DEATH BOOM.
+const HDX = { on: (() => { try { return localStorage.getItem('jax.hdx') !== '0'; } catch (e) { return true; } })() };
+function heroBoom(c, mine) { const d = c.distanceTo(player.pos), v = clamp(1.15 - d / 45, 0, 1); if (v <= 0 && d > 60) return; const g = c.clone(); g.y -= .7;
+  try { ringFx(g.clone(), { kind: 'shock', r: 5.2, T: .55, normal: gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([1.7, .9, .6]), sparks: 14 }); } catch (e) {}
+  try { groundFx(g, 'blast', 1.3, 3.2); } catch (e) {}
+  for (let q = 0; q < 26; q++) spark(c.clone(), new THREE.Vector3(rand(-1, 1), rand(-.1, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(7, 15)), rand(.35, .7), rand(.25, .45), 8 + (q % 4), q % 4 ? [2.6, 1.3, .45] : [2.4, 2.2, 1.8], { drag: 1.6 });
+  for (let q = 0; q < 12; q++) spawnDebris(c.x + rand(-.3, .3), c.y + rand(-.3, .4), c.z + rand(-.3, .3), rand(-7, 7), rand(5, 11), rand(-7, 7), jitter(q % 3 ? 0x2c2c32 : 0x6a6a72, .15), rand(.08, .2), rand(1.8, 2.8), 10);
+  for (let q = 0; q < 10; q++) puff(c.clone(), new THREE.Vector3(rand(-1, 1), rand(0, 1.3), rand(-1, 1)).multiplyScalar(rand(1, 3.5)), rand(1.3, 2.2), 1, 3.2, facH(0x5a5048), facH(0x2c2a28), false, .7, 1.6, 1.2);
+  flash.color.setHex(0xffa040); flash.position.copy(c); flash.intensity = 70;
+  shake = Math.max(shake, mine ? 1 : clamp(1.1 - d / 25, .15, .9)); if (mine || d < 10) haptic(mine ? 80 : 40);
+  if (v > 0) { if (!(typeof gsyn === 'function' && gsyn('gs_boom', .9 * v, .85, .95)) && !sfxSet('boom', .9 * v, .88, 1)) sfxBoom(1.3, d); }
+  setTimeout(() => { if (selecting) return; for (let q = 0; q < 10; q++) spark(c.clone().add(new THREE.Vector3(rand(-.6, .6), rand(0, .6), rand(-.6, .6))), new THREE.Vector3(rand(-6, 6), rand(1, 7), rand(-6, 6)), rand(.25, .5), rand(.2, .35), 8 + (q % 4), [2.4, 1.2, .4], { drag: 2 });
+    shake = Math.max(shake, mine ? .5 : .3 * v); if (v > 0) sfxSet('boom', .45 * v, 1.1, 1.25); }, 220); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'HERO DEATH BOOM: ' + (HDX.on ? 'ON (explosion + shatter)' : 'OFF (shatter only)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HDX.on = !HDX.on; lb(); try { localStorage.setItem('jax.hdx', HDX.on ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b); }, 0);
 function netBodyBurst(root, mine) { if (!root) return; root.updateMatrixWorld(true); const c = root.getWorldPosition(new THREE.Vector3()); c.y += 1;
   const src = []; root.traverse(o => { if (o.isSkinnedMesh && o.visible && !o.userData.xray && !o.userData.shl && o.geometry && o.geometry.attributes.position) src.push(o); }); if (!src.length) return;
   { const _g = new THREE.Vector3(); let left = 24; /* (E) the gear chunks: never more than 24 in one burst */ for (const m of netGearMeshes(root)) { if (left <= 0) break; const mat = [].concat(m.material)[0], col = mat && mat.color ? mat.color.getHex() : 0x3a3a44, n = m.geometry.attributes.position.count;     /* her GEAR breaks apart with her */
@@ -600,7 +618,7 @@ function netBodyBurst(root, mine) { if (!root) return; root.updateMatrixWorld(tr
       spawnDebris(_p.x, _p.y, _p.z, out.x * rand(2, NETKO.push + 3), rand(3, 8), out.z * rand(2, NETKO.push + 3), jitter(col, .12), rand(...NETKO.size), rand(...NETKO.life), 9); } }
   for (let q = 0; q < 22; q++) spark(c.clone(), new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.3, .6), rand(.2, .4), 8 + (q % 4), q % 3 ? [1.6, .5, .9] : [.5, 1.6, 2.2], { drag: 2 });
   for (let q = 0; q < 8; q++) puff(c.clone(), new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), rand(.5, .9), .3, 1, 0xd8d0c0, 0x6a645c, false, .6, 2);
-  flash.color.setHex(0xff7a9a); flash.position.copy(c); flash.intensity = 30;
+  flash.color.setHex(0xff7a9a); flash.position.copy(c); flash.intensity = 30; if (HDX.on) heroBoom(c, mine); /* (M) HERO DEATH EXPLOSION */
   const d = c.distanceTo(player.pos), v = clamp(1 - d / 40, 0, 1); if (v > 0) { shake = Math.max(shake, mine ? .45 : .3 * v); if ((mine || d < 14) && typeof KF !== 'undefined' && KF.stop > 0) HST.t = Math.max(HST.t, Math.min(NETKO.beat, KF.stop / 1000)); /* (E) the shatter's beat: only with KILL HITSTOP on, never longer than it */ sfxSet('slam', .6 * v + (mine ? .3 : 0), .75, .85); sfxSet('imp_metal', .45 * v, .8, .95); } }
 function netKoBurstMe() { if (!model) return; netBodyBurst(model, true); try { netDeathGun(weapon(), player.pos, player.vel); } catch (e) {} const L = NET.koHid = [], gear = netGearMeshes(model); model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.visible = false; L.push(o); } }); for (const o of gear) { o.visible = false; L.push(o); } } /* her guns hide with her (they burst above), mesh by mesh: the weapon code only toggles their groups */
 function netKoShow() { for (const o of NET.koHid || []) o.visible = true; NET.koHid = null; for (const o of NETDH.hid) o.visible = true; NETDH.hid.clear(); }
