@@ -64,8 +64,10 @@ def gen(r, n, out):
         return post(f'{API}/sound-generation?output_format=mp3_44100_64', dict(text=prompt, duration_seconds=max(.5, min(3, r['target'] * 1.2)), prompt_influence=.6), out)
     if not re.sub(r'\[[^\]]*\]', '', text).strip():   # a tag-only line ("[groans]"): v3 needs words too -> a matching vocal sound after the tag
         t0 = text.lower(); snd = next((v for k, v in VOCAL.items() if k in t0), 'Hnn.'); text = text + ' ' + snd
-    tg = tag_of(r['delivery']); txt = (f'[{tg}] ' if tg else '') + text
-    body = dict(text=txt, model_id='eleven_v3', voice_settings=dict(stability=V.get('stability', .5), similarity_boost=.8))
+    tg = tag_of(r['delivery']); txt = (f'[{V["tag"]}] ' if V.get('tag') else '') + (f'[{tg}] ' if tg else '') + text   # a voice-level tag (vo_voices.json 'tag') + the line's own
+    vs = dict(stability=V.get('stability', .5), similarity_boost=.8)
+    if V.get('speed'): vs['speed'] = V['speed']   # a per-voice speed (e.g. MOUSSA's LaSean at 0.92)
+    body = dict(text=txt, model_id='eleven_v3', voice_settings=vs)
     return post(f'{API}/text-to-speech/{V["voice_id"]}?output_format=mp3_44100_64', body, out)
 
 def load(p):

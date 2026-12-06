@@ -93,3 +93,4 @@ FULL-CHARGE CLINK, build 1059 (audio/fc_clink.mp3): synthesised offline by tools
 - CYAN voice-design previews, round 2 (audio/vo_audition/cyan_tr_1..9.mp3): ElevenLabs Voice Design (eleven_ttv_v3), not saved.
 - MOUSSA auditions round 2 (audio/vo_audition/moussa_v2_*.mp3): ElevenLabs Voice Design (eleven_ttv_v3) previews + the library voice LaSean Pickens at varied eleven_v3 settings.
 - MOUSSA final comparison (audio/vo_audition/moussa_final_*.mp3): "CYANIDE - MOUSSA (designed)" (ElevenLabs Voice Design, saved) + 2 remixes of it + LaSean Pickens (library) at two settings; eleven_v3 / eleven_ttv_v3.
+- MOUSSA (vo_mo_*): ElevenLabs Voice Library voice LaSean Pickens (stability 0.0, speed 0.92, [warm, thoughtful]), eleven_v3.

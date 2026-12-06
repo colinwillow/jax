@@ -414,7 +414,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `pe` | PEACHES | Laura – Enthusiast, Quirky Attitude | `FGY2WhTYpPnrIDTdsKH5` |
 | `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |
 | `gr` | GRIM | James – Deep, Raspy and Grim | `jtE6dbPUTt2kchN89Uej` |
-| `mo` | MOUSSA | Brian – Deep, Resonant and Comforting | `nPczCjzI2devNBz1zQrb` |
+| `mo` | MOUSSA | LaSean Pickens (Voice Library), Colin's pick "final_6": creative stability 0.0, speed 0.92, tag [warm, thoughtful] (vo_voices.json `speed` / `tag`). Fallback saved on the account: "CYANIDE - MOUSSA (designed)" `uTcnTM3GK320V16apEGe`. A future clone of his friend's voice replaces this | `bQxW1c7YCr6VQgQhw8KX` |
 | `re` | RELIC | CYANIDE - RELIC spry (designed): Voice Design relic_spry_2 (the jolly booming elder), Colin's pick for now; his zen script is rendered in it. (The earlier pick, "CYANIDE - RELIC (designed)" `nQxr0aUX37csZngf9AMy`, stays on the account as a fallback) | `GV5Wz3bf0ocYOg52kImx` |
 | `r0` | R0-H4 | Harry – Fierce Warrior | `SOYHLrjzK2X1ezoPC6cr` |
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |

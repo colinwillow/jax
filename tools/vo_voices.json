@@ -33,9 +33,11 @@
     "stability": 0.5
   },
   "mo": {
-    "name": "Brian - Deep, Resonant and Comforting",
-    "voice_id": "nPczCjzI2devNBz1zQrb",
-    "stability": 0.5
+    "name": "LaSean Pickens (Voice Library), Colin's pick 'final_6': creative stability, speed 0.92, [warm, thoughtful]. Fallback on the account: 'CYANIDE - MOUSSA (designed)' uTcnTM3GK320V16apEGe",
+    "voice_id": "bQxW1c7YCr6VQgQhw8KX",
+    "stability": 0.0,
+    "speed": 0.92,
+    "tag": "warm, thoughtful"
   },
   "re": {
     "name": "CYANIDE - RELIC spry (designed): Voice Design relic_spry_2, Colin's pick for now",
