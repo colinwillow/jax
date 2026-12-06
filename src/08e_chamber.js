@@ -586,19 +586,20 @@ function chbChainsGeo(root) { const L = CHC.list; if (CHC.mesh) { root.remove(CH
 // THE ARMS' HOSES as chains too (one owner for every hanging tube): per arm a thin cyan FEED from its ring cable anchor (CHAMBER.anchors.cables) to the
 // elbow + two short pink loops from the mount into the shoulder, both ends pinned to the live bones each frame; the arms lane's own shader hoses are
 // switched off while the chamber shows (RARM.cables, runtime only)
-function chbChainsArms(root) { if (CHC.armsOf === (typeof ACH !== 'undefined' && ACH.arms[0])) return; const arms = typeof ACH !== 'undefined' ? ACH.arms : []; if (!arms.length || !CHAMBER.anchors) return; CHC.armsOf = arms[0];
+function chbChainsArms(root) { const fk = typeof RARM !== 'undefined' && !!RARM.feedOffOK; if (CHC.armsOf === (typeof ACH !== 'undefined' && ACH.arms[0]) && CHC.fk === fk) return; CHC.fk = fk; const arms = typeof ACH !== 'undefined' ? ACH.arms : []; if (!arms.length || !CHAMBER.anchors) return; CHC.armsOf = arms[0];
   CHC.list = CHC.list.filter(C => !C.arm); const W = (o, off) => () => { const v = o.getWorldPosition(new THREE.Vector3()); if (off) v.add(off); return root.worldToLocal(v); };
   arms.forEach((A, i) => { const cab = CHAMBER.anchors.cables[i], mnt = CHAMBER.anchors.ring[i]; if (!cab || !A.elbow) return;
     const mk = (pa, pb, slack, tile, rr, ph) => { const a = pa(), b = pb(), d = a.distanceTo(b), S = CHC.segs, p = [], o = []; for (let k = 0; k <= S; k++) { const t = k / S, q = new THREE.Vector3().lerpVectors(a, b, t); q.y -= Math.sin(Math.PI * t) * d * .25; p.push(q); o.push(q.clone()); }
       CHC.list.push({ arm: 1, pinA: pa, pinB: pb, A: a, B: b, p, o, rest: d * slack / S, free: false, tile, rr, ph }); };
-    mk(W(cab), W(A.elbow), 1.22, CHT.SEGC, .018, i * 2.1);
-    for (const sx of [-1, 1]) mk(W(mnt, new THREE.Vector3(sx * .11, -.06, 0).applyQuaternion(mnt.getWorldQuaternion(new THREE.Quaternion()))), W(A.shoulder), 1.3, CHT.SEGP, .022, i + sx); });
+    mk(W(cab), () => root.worldToLocal(A.elbow.localToWorld(new THREE.Vector3(0, -.42, .11))), 1.22, CHT.SEGC, .018, i * 2.1); /* the forearm attach (05r) */
+    if (!(typeof RARM !== 'undefined' && RARM.feedOffOK)) for (const sx of [-1, 1]) mk(W(mnt, new THREE.Vector3(sx * .11, -.06, 0).applyQuaternion(mnt.getWorldQuaternion(new THREE.Quaternion()))), W(A.shoulder), 1.3, CHT.SEGP, .022, i + sx); });
   chbChainsGeo(root); }
 const _ccA = new THREE.Vector3(), _ccB = new THREE.Vector3(), _ccC = new THREE.Vector3(), _ccT = new THREE.Vector3(), _ccN = new THREE.Vector3(), _ccM = new THREE.Vector3(), _ccUp = new THREE.Vector3(0, 1, 0);
 function chbChainsTick(dt, root) { if (!CHC.mesh || !CHC.list.length) return; dt = Math.min(dt, 1 / 30); CHC.t += dt; const g = -6.5 * dt * dt, damp = .982, t = CHC.t;
   // the arms as capsules (chamber-local): their bone chain shoulder > elbow > wrist > tool tip
-  const caps = []; if (typeof ACH !== 'undefined' && ACH.arms) for (const A of ACH.arms) { const J = [A.shoulder, A.elbow, A.wrist, A.tool].filter(Boolean); for (let k = 0; k + 1 < J.length; k++) { const a = root.worldToLocal(J[k].getWorldPosition(new THREE.Vector3())), b = root.worldToLocal(J[k + 1].getWorldPosition(new THREE.Vector3())); caps.push([a, b, k ? .13 : .17]); } }
-  chbChainsArms(root); if (typeof RARM !== 'undefined') { if (CHC.rc === undefined) CHC.rc = RARM.cables; RARM.cables = false; }
+  const caps = []; if (typeof RARM !== 'undefined' && typeof RARM.capsules === 'function') { for (const c of RARM.capsules()) caps.push([root.worldToLocal(c.a.clone()), root.worldToLocal(c.b.clone()), c.r]); } /* (05r) the live arm capsules, world space */
+  else if (typeof ACH !== 'undefined' && ACH.arms) for (const A of ACH.arms) { const J = [A.shoulder, A.elbow, A.wrist, A.tool].filter(Boolean); for (let k = 0; k + 1 < J.length; k++) { const a = root.worldToLocal(J[k].getWorldPosition(new THREE.Vector3())), b = root.worldToLocal(J[k + 1].getWorldPosition(new THREE.Vector3())); caps.push([a, b, k ? .13 : .17]); } }
+  chbChainsArms(root); if (typeof RARM !== 'undefined') { if (RARM.feedOffOK) RARM.feedOff = true; /* (05r, agreed) they keep the short shoulder conduits, I own the long feeds */ else { if (CHC.rc === undefined) CHC.rc = RARM.cables; RARM.cables = false; } }
   for (const C of CHC.list) { const P = C.p, O = C.o, n = P.length; if (C.pinA) { C.A = C.pinA(); C.B = C.pinB(); }
     for (let i = 1; i < n; i++) { if (!C.free && i === n - 1) continue; const p = P[i], o = O[i]; _ccA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_ccA); p.y += g;
       p.x += Math.sin(t * .7 + C.ph + i * .3) * .00035; p.z += Math.cos(t * .53 + C.ph * 1.3 + i * .2) * .00035; /* a little air */
@@ -736,7 +737,7 @@ function chbStudioBack() { if (!CHB.studio || typeof TQ === 'undefined' || !TQ.s
 function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
 function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
   if (!live || CHB.heroLight !== 'WARM') chbStudioBack();
-  if (!live && CHC.rc !== undefined && typeof RARM !== 'undefined') { RARM.cables = CHC.rc; CHC.rc = undefined; } /* the arms' own hoses back off the title */ /* (the haze was STRETCH's own material, not the light: the title's rig stays as it was unless HERO LIGHT WARM) */
+  if (!live && typeof RARM !== 'undefined') { if (CHC.rc !== undefined) { RARM.cables = CHC.rc; CHC.rc = undefined; } if (RARM.feedOffOK) RARM.feedOff = false; } /* the arms' own hoses back off the title */ /* (the haze was STRETCH's own material, not the light: the title's rig stays as it was unless HERO LIGHT WARM) */
   if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; chbStudioBack(); return; }
   try { const kit = CHB.view === 'KIT', pc = CHB.view === 'PIECE'; if (pc) chbPieceBuild(); else if (kit) chbKitBuild(); else chbBuild(); const R = pc ? CHB.pieceG : kit ? CHB.kitG : CHB.ready ? CHB.g : null; if (!R) { if (CHB.g) CHB.g.visible = false; return; } /* still building (a slice a frame) */
     for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) stage.add(R); R.visible = true;
