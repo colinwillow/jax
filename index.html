@@ -473,8 +473,13 @@ window.embMount = function (L, opt) { opt = opt || {};
     A.tip = el('g', {}); solid(A.tip, 'M ' + x(448) + ' 175 L ' + x(422) + ' 160 L ' + x(428) + ' 175 L ' + x(422) + ' 190 Z', .7); return A; });
   /* ---- the words, the bar, the circuits ---- */
   var W = {}; W.g = el('g', { transform: 'translate(500 394) scale(1.38) translate(-500 -394)' }); /* (1059) the words ~1.4x */
-  W.load = el('g', {}, W.g); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = opt.word || 'LOADING'; });
-  (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = opt.word || 'LOADING'; })();
+  W.load = el('g', {}, W.g); /* (1214, his: "try this instead of the word LOADING ... might be too much, but let's try it out") his framed neon LOADING logo
+     (images/ui/menu/loading_logo.webp) in the word's slot: the same breathe (opacity; a compositor layer under LOADER MODE LAYERS), and at READY the same
+     fade-out as the START logo fades in over the same spot. Only for the word LOADING (a loader with its own word keeps text). Perf DEBUG: LOADING WORD LOGO / TEXT (jax.lword) */
+  var LWL = (opt.word || 'LOADING') === 'LOADING' && (function () { try { return localStorage.getItem('jax.lword') !== 'TEXT'; } catch (e) { return true; } })();
+  if (LWL) el('image', { href: './images/ui/menu/loading_logo.webp', x: 265, y: 345, width: 470, height: 100, preserveAspectRatio: 'xMidYMid meet' }, W.load);
+  else { [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = opt.word || 'LOADING'; });
+  (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = opt.word || 'LOADING'; })(); }
   W.start = el('g', { opacity: 0 }, W.g);
   W.press = el('g', { id: 'emb-pressimg' }, W.start); /* (1213: class logo when it holds his START logo) */ /* (1093) HOLD (the press-and-hold charge), lettered in the neon: a cyan glow + body + a hot core */
   var HOLDW = (function () { try { var v = localStorage.getItem('jax.holdstart'); return !!(v && v !== 'TAP'); } catch (e) { return false; } })(); /* (1213) */
@@ -642,7 +647,11 @@ window.embMount = function (L, opt) { opt = opt || {};
       var Lo = layer(B.orn.dia); Lo.org(500, 479 + 60); go(Lo.im, lySample(2.6, 32, function (t) { return { transform: 'scale(' + (1 + .2 * ob(t)).toFixed(4) + ')', opacity: (.75 + .25 * ob(t)).toFixed(3) }; }), 2.6);
       var Lch = layer(B.orn.chev); go(Lch.im, lySample(2.6, 32, function (t) { return { transform: 'translateY(' + (2.5 * ob(t) * k).toFixed(2) + 'px)' }; }), 2.6);
       [[B.orn.wl, -4], [B.orn.wr, 4]].forEach(function (q) { var Lw = layer(q[0]); go(Lw.im, lySample(2.6, 32, function (t) { return { transform: 'translateX(' + (q[1] * ob(t) * k).toFixed(2) + 'px)' }; }), 2.6); });
-      var Lw2 = layer(W.load), wp = 6.2832 / 2.2; go(Lw2.im, lySample(wp, 32, function (t) { return { opacity: (.82 + .18 * Math.sin(t * 2.2)).toFixed(3) }; }), wp);
+      var wp = 6.2832 / 2.2, wIm = W.load.querySelector('image'), Lw2; /* (1214) his LOADING logo: an SVG drawn as an image cannot load an outside picture, so its layer is a plain <img> of the WebP at the same spot */
+      if (wIm) { var ir = wIm.getBoundingClientRect(), x2 = (ir.left - sr.left) / k, y2 = (ir.top - sr.top) / k, w2 = ir.width / k, h2 = ir.height / k, li = new Image(); li.src = wIm.getAttribute('href'); li.alt = ''; li.draggable = false;
+        li.style.cssText = 'position:absolute;display:block;will-change:opacity;object-fit:contain;left:' + (x2 / 10) + '%;top:' + (y2 / 7) + '%;width:' + (w2 / 10) + '%;height:' + (h2 / 7) + '%;'; wrap.appendChild(li); W.load.style.visibility = 'hidden'; hid.push(W.load); Lw2 = { im: li }; }
+      else Lw2 = layer(W.load);
+      go(Lw2.im, lySample(wp, 32, function (t) { return { opacity: (.82 + .18 * Math.sin(t * 2.2)).toFixed(3) }; }), wp);
       /* not layered: the pulses run on stroke dashes (main thread) -- hidden while layered, so they never stutter */
       [G.pulse].concat(G.arm.map(function (A) { return A.pulse; })).forEach(function (g) { g.style.visibility = 'hidden'; hid.push(g); });
     } catch (e) { EMB.lyErr = String(e && e.message || e); }
