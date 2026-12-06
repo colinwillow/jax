@@ -57,6 +57,9 @@ def tag_of(delivery):
 
 VOCAL = {'groans deeply': 'Uuuurgh...', 'groan': 'Uhhh...', 'grunt': 'Hngh!', 'giggle': 'Hehehe!', 'laughs heartily': 'HA HA HA!', 'laughs loudly': 'HAHAHA!', 'laugh': 'Hahaha!',
          'chuckle': 'Heh heh.', 'whimper': 'Nnnn...', 'roar': 'RAAAAGH!', 'gasp': 'Ah--!', 'sigh': 'Hhhh...'}
+# per line type (vo_voices.json "energy": true): combat lines get energy, calm lines stay cool
+ENERGY = {'kill': ('confident, punchy', 0.0), 't2': ('confident, punchy', 0.0), 't3': ('confident, playful', 0.0), 'taunt': ('confident, playful', 0.0),
+          'spawn': ('projected, energetic', 0.0), 'hurt': ('physical, strained', 0.0), 'effort': ('physical, breathy effort', 0.0), 'death': ('pained, physical', 0.0)}
 def gen(r, n, out):
     V = VOICES[r['key']]; text = r['text']
     if text.startswith('SFX:'):
@@ -66,6 +69,13 @@ def gen(r, n, out):
         t0 = text.lower(); snd = next((v for k, v in VOCAL.items() if k in t0), 'Hnn.'); text = text + ' ' + snd
     tg = tag_of(r['delivery']); txt = (f'[{V["tag"]}] ' if V.get('tag') else '') + (f'[{tg}] ' if tg else '') + text   # a voice-level tag (vo_voices.json 'tag') + the line's own
     vs = dict(stability=V.get('stability', .5), similarity_boost=.8)
+    if V.get('energy'):   # (house standard) per LINE TYPE: a delivery tag + a lower stability on the energetic lines
+        slot = re.sub(r'^vo_[a-z0-9]+_', '', r['id']).rsplit('_', 1)[0]
+        st = ENERGY.get(slot)
+        if st:
+            tagE, stab = st
+            if slot in ('spawn', 'effort') and text.rstrip().endswith('!'): tagE = 'shouting, ' + tagE
+            txt = f'[{tagE}] ' + txt; vs['stability'] = stab
     if V.get('speed'): vs['speed'] = V['speed']   # a per-voice speed (e.g. MOUSSA's LaSean at 0.92)
     body = dict(text=txt, model_id='eleven_v3', voice_settings=vs)
     return post(f'{API}/text-to-speech/{V["voice_id"]}?output_format=mp3_44100_64', body, out)
@@ -138,5 +148,7 @@ rows = [r for r in parse() if (not ONLY or r['key'] in ONLY) and (not IDS or r['
 print(f'{len(rows)} lines', file=sys.stderr)
 with ThreadPoolExecutor(4) as ex: list(ex.map(work, rows))
 json.dump(report, open(os.path.join(CACHE, 'report.json'), 'w'), indent=0)
+ok = [k for k, v in report.items() if v != 'FAILED']
+if ok: subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'vo_polish.py'), '--ids', ','.join(ok)])   # + the mastered copies (audio/vop/)
 bad = [k for k, v in report.items() if v == 'FAILED']
 print(f'done {len(report) - len(bad)} / {len(rows)}; failed: {bad}', file=sys.stderr)

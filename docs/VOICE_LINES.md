@@ -646,3 +646,11 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 | `vo_ro_t1_2` | SFX: "short mechanical insect chirr" | quiet, quick, under the breath, ~0.4 s |
 | `vo_ro_t1_3` | SFX: "quick hydraulic hiss, short" | quiet, quick, under the breath, ~0.4 s |
 | `vo_ro_t1_4` | SFX: "two fast mandible clicks" | quiet, quick, under the breath, ~0.4 s |
+
+## 7. HOUSE STANDARD: energy + polish (Colin: "dry, no sound studio environment, no energy")
+- **Energy per line type** (tools/vo_eleven.py, voices with `"energy": true` in vo_voices.json; CYAN is on, other heroes get it on their next re-render):
+  - kills / T2: [confident, punchy]; taunts / T3: [confident, playful]
+  - spawn: [projected, energetic], plus [shouting] when the line ends with "!"
+  - hurt: [physical, strained]; effort: [physical, breathy effort] (+ shouting on "!"); death: [pained, physical]
+  - these lines render at stability 0.0 (creative = the most expressive). Calm lines (T1, revive, pickup) keep the voice's own stability and stay cool.
+- **Polish** (tools/vo_polish.py, offline, no credits; runs automatically after every render): gentle 2.5:1 compression, +3 dB presence at 4 kHz, de-ess, a short band-limited room (early taps 19–71 ms, ~-15 dB under), gated-RMS normalise + a -1.5 dB limiter. No pitch change. The announcer skips the room (it has its arena echo). Output: audio/vop/; the raw renders stay in audio/vo/. Perf AUDIO > VO POLISH: ON (MASTERED) / OFF (RAW), default ON.

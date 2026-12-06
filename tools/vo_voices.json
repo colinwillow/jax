@@ -10,7 +10,8 @@
   "cy": {
     "name": "CYANIDE - CYAN (designed): Voice Design cyan_tr_3, Colin's pick for now",
     "voice_id": "38aNfN3ydO2c1YWBqArq",
-    "stability": 0.5
+    "stability": 0.5,
+    "energy": true
   },
   "ye": {
     "name": "Matilda - Knowledgable, Professional",
