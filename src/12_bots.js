@@ -26,7 +26,7 @@ BOT.you = { you: true, get team() { return BOT.youTeam; } };
 // ---- THE BODY: a skeleton clone of a hero (her own carried gear lifted off while cloning, like 11_net's puppets)
 function botClone(rec) { const held = [];
   for (const g of netGear()) if (g && g.parent) { let o = g.parent; while (o && o !== rec.scene) o = o.parent; if (o === rec.scene) { const par = g.parent, i = par.children.indexOf(g); par.remove(g); held.push([g, par, i]); } }
-  let m; try { m = skClone(rec.scene); } finally { for (let k = held.length - 1; k >= 0; k--) { const [g, par, i] = held[k]; par.children.splice(Math.min(i, par.children.length), 0, g); g.parent = par; } }
+  let m; try { m = skClone(rec.scene); cloneVis(rec.scene, m); /* (1086) her INTENDED visibility, not her KO / blink state of this frame (11 cloneVis) */ } finally { for (let k = held.length - 1; k >= 0; k--) { const [g, par, i] = held[k]; par.children.splice(Math.min(i, par.children.length), 0, g); g.parent = par; } }
   if (typeof armStrip === 'function') armStrip(m); /* (HERO ARMOR, 12b) her plates are not cloned onto it: it grows its own */
   const L = []; m.traverse(o => { if (o.isLight || (o.isMesh && o.userData.xray)) L.push(o); else if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } }); for (const l of L) l.removeFromParent(); /* + her X-RAY twins (07 xrayChar): a bot behind a wall stays hidden */
   m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true; return m; }
@@ -404,7 +404,8 @@ function botMeleeTick(B, dt) { B.melT = (B.melT || 0) - dt; const I = B.I;
 // ---- THE LOOP (10_update, after netStep): count, brains, bodies, looks, guns, bullets, tags
 function botWant() { if (BOT.match != null) return BOT.match; return NET.on ? 0 : BOT.n; }
 function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; hfxTick(dt); const live = !selecting && GF.kind === 'flat' && !!model;
-  if (!live) { for (const B of BOT.list) { B.root.visible = false; if (B.tag) B.tag.visible = false; } return; }
+  if (!live) { for (const B of BOT.list) { B.root.visible = false; if (B.tag) B.tag.visible = false; } BOT.hidAll = 1; return; }
+  if (BOT.hidAll) { BOT.hidAll = 0; for (const B of BOT.list) if (!B.down) B.root.visible = true; } /* (1086) back in play: shown again (only a respawn used to show them -- a live bot stayed INVISIBLE) */
   const want = botWant(); if (input.firing && BOT.t - (BOT.youNoiseT || 0) > .3) { BOT.youNoiseT = BOT.t; botNoise(player.pos, BOT.you); }
   while (BOT.list.length > want) botFree(BOT.list.pop());
   if (BOT.list.length < want) { const B = botMake(BOT.list.length); if (B) { BOT.list.push(B); botTeams(); } }
@@ -588,6 +589,31 @@ function bodyCull() { BCULL.n = BCULL.t = 0; if (selecting) return; camera.updat
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BODY CULL: ' + (BCULL.on ? 'ON (bots / players off-screen are not drawn)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BCULL.on = !BCULL.on; lb(); try { localStorage.setItem('jax.bodycull', BCULL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 if (window.JAX) window.JAX.bodyCull = () => ({ on: BCULL.on, culled: BCULL.n, tested: BCULL.t });
+/* ---------------------------------------------------------------- HIDDEN LIVE BODIES (1086, Colin: "I encountered a bot that was INVISIBLE. I killed it and it
+   was still invisible"). A FAILSAFE over every hide (the KO burst, the respawn blink, the body cull, the not-in-play hide, a puppet waiting on its warm):
+   4x a second each LIVE bot / puppet is checked -- root shown, at least one skinned mesh shown (with its parents), on a drawn layer unless the body cull has it
+   off screen. Wrong for more than HLB.grace s = put right: the root shown, the cull undone, each mesh's visibility copied from its hero's own model (the
+   clone mirrors it) and its layers back. Perf DEBUG: HIDDEN LIVE BODIES (now / fixed / the last one, why). JAX.hlb. */
+const HLB = { n: 0, fixed: 0, last: '', t: 0, grace: 1 };
+function hlbSkins(root) { const L = []; root.traverse(o => { if ((o.isSkinnedMesh || o.isMesh) && !o.userData.xray && !o.userData.shl && !o.userData.rsh) L.push(o); }); return L; }
+function hlbWhy(root) { if (!root.visible) return 'root hidden'; let sk = 0, vis = 0, lay = 0;
+  root.traverse(o => { if (!o.isSkinnedMesh || o.userData.xray || o.userData.shl) return; sk++; let v = o.visible, q = o.parent; while (v && q && q !== root) { v = q.visible; q = q.parent; } if (v) { vis++; if (o.layers.mask) lay++; } });
+  if (!sk) return null; if (!vis) return 'every skin mesh hidden'; if (!lay && !root.userData.bcOut) return 'skin on no layer'; return null; }
+function hlbFix(root, src) { root.visible = true; if (root.userData.bcOut) bodyCullSet(root, false);
+  const A = hlbSkins(root), S = src ? hlbSkins(src) : null, mirror = S && S.length === A.length, ko = new Set(NET.koHid || []);
+  A.forEach((o, i) => { const want = mirror ? visIntended(S[i], ko) : o.isSkinnedMesh ? true : o.visible; delete o.userData.sppV; o.visible = want; if (o.isSkinnedMesh) { let q = o.parent; while (q && q !== root) { q.visible = true; q = q.parent; } }
+    if (!o.layers.mask) { o.layers.mask = o.userData.bcL || 1; delete o.userData.bcL; } }); }
+function hlbTick(dt) { HLB.t += dt; if (HLB.t < .25) return; HLB.t = 0; if (selecting || GF.kind !== 'flat') return; const now = performance.now(); let n = 0;
+  const one = (key, H, root, src, alive) => { if (!alive || !root || !root.parent) { H.hlbT = 0; return; } const why = hlbWhy(root); if (!why) { H.hlbT = 0; return; }
+    n++; if (!H.hlbT) H.hlbT = now; else if (now - H.hlbT > HLB.grace * 1000) { try { hlbFix(root, src); } catch (e) {} HLB.fixed++; HLB.last = key + ': ' + why; H.hlbT = 0; console.warn('[hlb] put right', key, why); } };
+  for (const B of BOT.list) one('bot ' + B.name, B, B.root, B.rec && B.rec.scene, !B.down && B.hp > 0);
+  if (NET.on) for (const id in NET.peers) { const P = NET.peers[id], fresh = now - (P.lastT || 0) < 1500 && !P.hid && !P.dn && P.c;
+    if (fresh && !P.model) { n++; continue; } /* still loading / warming: 11 netPuppet draws it unwarmed after 1 s */
+    if (P.model) one('puppet ' + (P.nm || P.name || id), P, P.model, RECS[P.c] && RECS[P.c].scene, fresh && P.model.visible); }
+  HLB.n = n; }
+setTimeout(() => { if (window.JAX) window.JAX.hlb = { HLB, list: () => BOT.list, why: () => BOT.list.map(B => hlbWhy(B.root)) };
+  if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:2px 0;white-space:normal'; perfRow('DEBUG', d);
+  setInterval(() => { if (d.offsetParent) d.innerHTML = 'HIDDEN LIVE BODIES: <b>' + HLB.n + '</b> now &middot; ' + HLB.fixed + ' put right' + (HLB.last ? ' (last: ' + HLB.last.replace(/[<>&]/g, '') + ')' : ''); }, 500); }, 0);
 
 // ---------------------------------------------------------------- MELEE IS STRONG IN VERSUS (Colin, Dec 6: "I want people to USE melee... more powerful than gun shots up close... and a way
 // to BLOCK / counter them"). Every melee / body move on a HERO hits x MELV.dmg (1.5): the flick chain 2 + 2 + 3 -> 3 + 3 + 4.5 = a kill on a 10-health hero; a clean slam

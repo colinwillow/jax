@@ -121,12 +121,20 @@ function netGhostTick(dt) { for (let i = NGB.length - 1; i >= 0; i--) { const U 
 function netBoomFx(m) { const p = new THREE.Vector3(...m.p); NET.replay = 1; NET.noHurt = 1; NET.noWarp = 1;     /* their blast, replayed for real: fire, smoke, sound, the blocks it carves -- no damage, no push, no second grid kick (theirs is in the stream) */
   try { explode(p, m.R || 2.3, m.w || 1, 1, false, m.s || 'boom'); } finally { NET.replay = 0; NET.noHurt = 0; NET.noWarp = 0; } }
 // ---- DRAW: each puppet at NET.delay s ago, between the two snapshots that bracket it
+/* (1086, Colin: "a bot that was INVISIBLE -- I killed it and it was still invisible") a clone of HER hero (a phone's bots, a puppet wearing her hero) is a
+   skClone of her live model, and skClone copies each mesh's visible flag AS IT IS: cloned while she was KO'd (netKoBurstMe hides her skin) or on a blink's
+   off-frame (12 sppTick), the copy's skin stayed hidden for good (a respawn only shows its root). cloneVis: every node of the copy takes the source's
+   INTENDED visibility -- the blink's saved value, shown if the KO / death hold hid it -- and none of the source's per-frame marks (blink, body cull). */
+function visIntended(s, ko) { if (s.userData.sppV !== undefined) return s.userData.sppV; if (ko.has(s) || NETDH.hid.has(s)) return true; return s.visible; }
+function cloneVis(src, clone) { const S = [], C = []; src.traverse(o => S.push(o)); clone.traverse(o => C.push(o)); if (S.length !== C.length) return false; const ko = new Set(NET.koHid || []);
+  for (let i = 0; i < S.length; i++) { const s = S[i], c = C[i]; c.visible = visIntended(s, ko); delete c.userData.sppV; delete c.userData.bcOut; if (c.userData.bcL !== undefined) { c.layers.mask = c.userData.bcL; delete c.userData.bcL; } } return true; }
 function netPuppet(P) { const rec = RECS[P.c]; if (!rec) { const d = CHARS.find(c => c.id === P.c); if (d && !LOADP[d.id]) loadChar(d).then(r => { if (WARMUP.on) wuHero(r); }).catch(() => {}); return; } /* (860) heroes load on demand now (08 HEROMEM): it draws once loaded */
-  if (WARMUP.on && P.c !== charId && !rec.playWarmDone) { wuHero(rec); return; } /* (1077) ...and once WARMED for play (10 wuHero, a mesh a frame): the first bot on screen compiled its whole hero in one frame */
+  if (WARMUP.on && P.c !== charId && !rec.playWarmDone) { wuHero(rec); if (!P.wuW) P.wuW = performance.now(); if (performance.now() - P.wuW < 1000) return; } /* (1077) ...and once WARMED for play (10 wuHero, a mesh a frame): the first bot on screen compiled its whole hero in one frame. (1086) the wait is ONE SECOND at most: then it is drawn unwarmed rather than invisible */
+  P.wuW = 0;
   if (P.model) { scene.remove(P.model); P.model = null; P.gear = {}; }
   const G = netGear(), held = [];     /* her own gear is lifted off the source while it is cloned (the puppet carries THEIR gear, from the stream) */
   for (const g of G) if (g && g.parent) { let o = g.parent; while (o && o !== rec.scene) o = o.parent; if (o === rec.scene) { const par = g.parent, i = par.children.indexOf(g); par.remove(g); held.push([g, par, i]); } }
-  let m; try { m = skClone(rec.scene); } finally { for (let k = held.length - 1; k >= 0; k--) { const [g, par, i] = held[k]; par.children.splice(Math.min(i, par.children.length), 0, g); g.parent = par; } }
+  let m; try { m = skClone(rec.scene); cloneVis(rec.scene, m); } finally { for (let k = held.length - 1; k >= 0; k--) { const [g, par, i] = held[k]; par.children.splice(Math.min(i, par.children.length), 0, g); g.parent = par; } }
   if (typeof armStrip === 'function') armStrip(m); /* (HERO ARMOR, 12b) her plates are not cloned onto it: it grows its own */
   const lights = []; m.traverse(o => { if (o.isLight) lights.push(o); if (o.isMesh) o.frustumCulled = false; }); for (const l of lights) l.removeFromParent();
   m.visible = true; m.matrixAutoUpdate = true; scene.add(m); P.model = m; P.mc = P.c; P.bones = netBones(m); P.hipI = P.bones.findIndex(b => /Hips$/.test(b.name));

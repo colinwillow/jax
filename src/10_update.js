@@ -1190,6 +1190,7 @@ renderer.setAnimationLoop(() => {
   try { mouthTick(dt); } catch (e) { if (!MOUTH.err) { MOUTH.err = 1; console.warn('mouth', e); } } /* (1062) the talking mouth (08) */
   if (!PAUSE.on) try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
   if (!selecting) try { bodyCull(); } catch (e) { if (!BCULL.err) { BCULL.err = 1; console.warn('body cull', e); } } /* (12) bots / puppets off-screen: not drawn */
+  if (!selecting) try { hlbTick(dt); } catch (e) { if (!HLB.err) { HLB.err = 1; console.warn('hidden bodies', e); } } /* (1086) the failsafe: a live body hidden > 1 s is shown (12) */
   titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (selecting) titleRender(dt); else if (WARMUP.noDraw) { /* (1059) the staggered warm-up slices: the loader covers the screen, so no scene draw between them (each slice = one cheap frame) */ } else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; try { sysFrameEnd(PERF.lastCpu); } catch (e) {} lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
