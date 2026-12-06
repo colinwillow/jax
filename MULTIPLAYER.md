@@ -150,3 +150,19 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
        cover. The 3 m result is solid. Push ASSIST STRENGTH / BULLET STEER / CONE if 15 m still feels thin.
    - Not built: sticky aim (slowing the camera turn over a hero).
    - Perf PLAYER & MOVES: VS AIM ASSIST, ASSIST CONE (3 m), ASSIST CONE (12 m+), ASSIST STRENGTH, DODGE BREAK, BULLET STEER, VS DAMAGE x.
+9. **Kill callout, take 2 + the kill hitch** (Colin on 1017: "the black slash blocks my view"; "something froze it for a minute"):
+   - **The callout:** no slab now. It's the word alone, with a heavy dark outline and a pink / cyan bevel edge, in the UPPER THIRD (13vh: off the
+     centre of action, never over the target). It's shorter (1.1 s, 1.4 s for the big ones) and has no blur filter.
+   - **The freeze**, what could stall around a kill and what changed:
+     - (1) **HIT-STOP:** the callout's .06-.09 s beat AND the shatter's .09 s beat stacked on every kill near you. Both are now OFF by default; perf
+       PLAYER & MOVES: KILL HITSTOP (0-60 ms) drives both.
+     - (2) **The callout's ANIMATED BLUR** over 56-68 px text: a costly repaint on phone GPUs, every frame for 2 s. Removed.
+     - (3) **The first hit on each hero** sampled its skin textures for the chunk colours: a GPU readback on the hit frame. It now runs 400 ms later,
+       with neutral greys until then.
+     - (4) **Voice decode:** the voices were decoded on first play. They're now decoded ahead, once audio is up.
+     - (5) **The death burst's gear chunks** are capped at 24.
+     Most likely (1) + (2) together; (3) on the first hit.
+   - Frames: images/feedback/kill_slam_v2.png.
+   - **Earning hooks:** `coop_revive` now also fires on the REVIVER's phone (`detail.by: 'me'`) when the teammate they were getting up stands
+     (the revived phone still fires its own). `match_win` fires on the winner's phone (or the winning team's) when a versus round ends. There's
+     no flag mode yet, so no `flag_cap`.

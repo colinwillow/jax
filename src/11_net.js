@@ -411,6 +411,8 @@ function netReviveStep(dt) { const P = player;
     netRvPill(near ? 'BEING REVIVED ' + Math.round(P.rvT / NETRV.t * 100) + '%' : 'DOWN ' + Math.ceil(P.down) + ' s -- A TEAMMATE CAN REVIVE YOU', true); return; }
   if (P.cd && !P.down) P.cd = 0;
   let who = null; for (const id of netHumanIds()) { const Q = NET.peers[id], b = Q.buf[Q.buf.length - 1]; if (!b || !Q.cd) continue; if (Math.hypot(b.P[0] - P.pos.x, b.P[2] - P.pos.z) < NETRV.r + .6) { who = Q; break; } }
+  if (NETRV.who && NETRV.who !== who && !NETRV.who.cd && (NETRV.whoRv || 0) >= 50) { try { window.dispatchEvent(new CustomEvent('cy:score', { detail: { id: 'coop_revive', by: 'me', who: NETRV.who.name || '', t: Date.now() } })); } catch (e) {} } /* (earning) the REVIVER scores it: the one I was getting up just stood */
+  NETRV.who = who; NETRV.whoRv = who ? who.rv || 0 : 0;
   netRvPill(who ? 'REVIVING ' + (who.name || 'TEAMMATE') + ' ' + (who.rv || 0) + '%' : ''); }
 function netRvPill(t, red) { let el = NETRV.el; if (!el) { if (!t) return; el = NETRV.el = document.createElement('div');
     el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 120px);transform:translateX(-50%);z-index:20;pointer-events:none;padding:4px 12px;border-radius:999px;background:rgba(8,24,40,.7);border:1px solid #5dff9a;color:#e6fff0;font:900 10px system-ui,sans-serif;letter-spacing:.08em;display:none;white-space:nowrap'; document.body.appendChild(el); }
@@ -464,13 +466,15 @@ function netMatchHost(now) { const D = NET.match; let M = NET.ms; if (!M || M.mo
   if (ch || now - (NET.msT || 0) > NETMATCH.send) { NET.msT = now; netEv('mt', { ms: M }); netMatchIn(M, true); } }
 function netMatchEnd(M) { const D = NET.match; M.st = 'over'; M.next = Date.now() + NETMATCH.over * 1000;
   if (D.teams) M.win = M.sc[0] === M.sc[1] ? 'DRAW' : NETTEAM.name[M.sc[0] > M.sc[1] ? 0 : 1] + ' WINS';
-  else { let b = null; for (const id in M.P) if (!b || M.P[id].k > M.P[b].k) b = id; M.win = b ? M.P[b].n + ' WINS' : 'DRAW'; } }
+  else { let b = null; for (const id in M.P) if (!b || M.P[id].k > M.P[b].k) b = id; M.win = b ? M.P[b].n + ' WINS' : 'DRAW'; M.winId = b; } if (D.teams) M.winT = M.sc[0] === M.sc[1] ? -1 : M.sc[0] > M.sc[1] ? 0 : 1; }
 function netMatchKO(victim, by) { const M = NET.ms; if (!M || M.st !== 'play') return; const V = M.P[victim]; if (V) V.d++;
   const K = by != null && by !== victim ? M.P[by] : null; if (K && !(NET.match.teams && V && K.t === V.t)) { K.k++; if (NET.match.teams && K.t >= 0) M.sc[K.t]++; }
   const D = NET.match; if ((D.teams ? Math.max(M.sc[0], M.sc[1]) : Math.max(0, ...Object.values(M.P).map(p => p.k))) >= D.lim) netMatchEnd(M);
   NET.msT = 0; }
 // EVERYONE: the host's state arrives; a new round puts me back on my side, whole
 function netMatchIn(ms, mine) { const old = NET.ms; NET.ms = ms; NET.msAt = performance.now(); if (!NET.match) return;
+  if (ms.st === 'over' && NET.winKey !== ms.round + ':' + ms.end) { NET.winKey = ms.round + ':' + ms.end; const me = String(NET.myId), S = ms.P[me], won = NET.match.teams ? S && ms.winT === S.t : ms.winId === me;     /* (earning) the winner's phone scores the match */
+    if (won) try { window.dispatchEvent(new CustomEvent('cy:score', { detail: { id: 'match_win', mode: NET.mode, round: ms.round, t: Date.now() } })); } catch (e) {} }
   const teamWas = old && old.P[String(NET.myId)] ? old.P[String(NET.myId)].t : null, teamNow = ms.P[String(NET.myId)] ? ms.P[String(NET.myId)].t : null;
   if (old && old.round !== ms.round || (!mine && teamWas !== teamNow && teamNow != null)) netRoundReset();
   if (!old || JSON.stringify(Object.keys(old.P).map(k => old.P[k].t)) !== JSON.stringify(Object.keys(ms.P).map(k => ms.P[k].t))) for (const id in NET.peers) NET.peers[id].tagDirty = 1; }
@@ -580,9 +584,9 @@ function netShownIn(o, root) { for (let q = o; q; q = q.parent) { if (!q.visible
 function netGearMeshes(root) { const L = []; root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isSprite && !o.userData.xray && !o.userData.shl && o.geometry && o.geometry.attributes.position && netShownIn(o, root)) L.push(o); }); return L.slice(0, 40); }
 function netBodyBurst(root, mine) { if (!root) return; root.updateMatrixWorld(true); const c = root.getWorldPosition(new THREE.Vector3()); c.y += 1;
   const src = []; root.traverse(o => { if (o.isSkinnedMesh && o.visible && !o.userData.xray && !o.userData.shl && o.geometry && o.geometry.attributes.position) src.push(o); }); if (!src.length) return;
-  { const _g = new THREE.Vector3(); for (const m of netGearMeshes(root)) { const mat = [].concat(m.material)[0], col = mat && mat.color ? mat.color.getHex() : 0x3a3a44, n = m.geometry.attributes.position.count;     /* her GEAR breaks apart with her */
+  { const _g = new THREE.Vector3(); let left = 24; /* (E) the gear chunks: never more than 24 in one burst */ for (const m of netGearMeshes(root)) { if (left <= 0) break; const mat = [].concat(m.material)[0], col = mat && mat.color ? mat.color.getHex() : 0x3a3a44, n = m.geometry.attributes.position.count;     /* her GEAR breaks apart with her */
       m.geometry.computeBoundingSphere && !m.geometry.boundingSphere && m.geometry.computeBoundingSphere(); const r = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius * m.getWorldScale(_g).x : .2, k = clamp(Math.round(r * 14), 2, 7);
-      for (let q = 0; q < k; q++) { m.getVertexPosition(Math.floor(Math.random() * n), _g); _g.applyMatrix4(m.matrixWorld); const out = _g.clone().sub(c); out.y = Math.max(out.y, 0); out.normalize();
+      for (let q = 0; q < k && left > 0; q++, left--) { m.getVertexPosition(Math.floor(Math.random() * n), _g); _g.applyMatrix4(m.matrixWorld); const out = _g.clone().sub(c); out.y = Math.max(out.y, 0); out.normalize();
         spawnDebris(_g.x, _g.y, _g.z, out.x * rand(2, 6), rand(3, 7), out.z * rand(2, 6), jitter(col, .1), clamp(r * rand(.25, .45), .05, .22), rand(...NETKO.life), 9); } } }
   const per = Math.max(4, Math.round(NETKO.pieces / src.length)), _p = new THREE.Vector3();
   for (const m of src) { const n = m.geometry.attributes.position.count, mat = [].concat(m.material)[0], col = mat && mat.color ? mat.color.getHex() : 0x8a8a96;
@@ -591,7 +595,7 @@ function netBodyBurst(root, mine) { if (!root) return; root.updateMatrixWorld(tr
   for (let q = 0; q < 22; q++) spark(c.clone(), new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.3, .6), rand(.2, .4), 8 + (q % 4), q % 3 ? [1.6, .5, .9] : [.5, 1.6, 2.2], { drag: 2 });
   for (let q = 0; q < 8; q++) puff(c.clone(), new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), rand(.5, .9), .3, 1, 0xd8d0c0, 0x6a645c, false, .6, 2);
   flash.color.setHex(0xff7a9a); flash.position.copy(c); flash.intensity = 30;
-  const d = c.distanceTo(player.pos), v = clamp(1 - d / 40, 0, 1); if (v > 0) { shake = Math.max(shake, mine ? .45 : .3 * v); if (mine || d < 14) HST.t = Math.max(HST.t, NETKO.beat); sfxSet('slam', .6 * v + (mine ? .3 : 0), .75, .85); sfxSet('imp_metal', .45 * v, .8, .95); } }
+  const d = c.distanceTo(player.pos), v = clamp(1 - d / 40, 0, 1); if (v > 0) { shake = Math.max(shake, mine ? .45 : .3 * v); if ((mine || d < 14) && typeof KF !== 'undefined' && KF.stop > 0) HST.t = Math.max(HST.t, Math.min(NETKO.beat, KF.stop / 1000)); /* (E) the shatter's beat: only with KILL HITSTOP on, never longer than it */ sfxSet('slam', .6 * v + (mine ? .3 : 0), .75, .85); sfxSet('imp_metal', .45 * v, .8, .95); } }
 function netKoBurstMe() { if (!model) return; netBodyBurst(model, true); const L = NET.koHid = [], gear = netGearMeshes(model); model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.visible = false; L.push(o); } }); for (const o of gear) { o.visible = false; L.push(o); } } /* her guns hide with her (they burst above), mesh by mesh: the weapon code only toggles their groups */
 function netKoShow() { for (const o of NET.koHid || []) o.visible = true; NET.koHid = null; }
 
