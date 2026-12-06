@@ -35,7 +35,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1206; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1207; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -345,7 +345,12 @@ function setTime(m) { TIME.mode = m; try { localStorage.setItem('jax.time2', m);
 for (const b of timeEl.querySelectorAll('[data-t]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setTime(b.dataset.t); });
 setTimeout(() => setTime(TIME.mode), 0);
 const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE.Vector3(Math.cos(ph) * Math.cos(SKY.el), Math.sin(SKY.el), Math.sin(ph) * Math.cos(SKY.el)).multiplyScalar(45).applyAxisAngle(new THREE.Vector3(0, 1, 0), SKY.turn); })();
+// (the memory hunt, Colin Dec 6) SKY AT HALF: the 2576 x 1274 pano made THREE GPU copies -- itself (~17 MB), three's cube of it for the background (1274^2 x 6,
+// ~50 MB) and the PMREM lighting (~32 MB). SKYLOW halves the pano as it loads (1288 x 637): the cube and the PMREM follow its size (~70 MB less). Perf
+// PERFORMANCE: SKY HALF SIZE (applies on reload; OFF = full size).
+const SKYLOW = { on: (() => { try { return localStorage.getItem('jax.skylow') !== '0'; } catch (e) { return true; } })() };
 new THREE.TextureLoader().load(SKY.file, t => {
+  if (SKYLOW.on && t.image && t.image.width > 1400) { try { const im = t.image, c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {} }
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   if (SKYTURN !== null) SKY.turn = SKYTURN; scene.background = t; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
   const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose();
@@ -371,3 +376,6 @@ const WORLD = 140; // half size of the ground plane, which follows the player (t
 
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FX SHEET MEMORY: ' + (FXMEM.on ? 'ON (no mips, small sheets at half: ' + FXMEM.n + ' sheets, -' + (FXMEM.saved / 1048576).toFixed(0) + ' MB)' : 'OFF (full + mips)') + (((localStorage.getItem('jax.fxmem') !== '0') !== FXMEM.on) ? ' -- RELOAD' : '');
   lb(); setInterval(lb, 3000); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.fxmem', localStorage.getItem('jax.fxmem') === '0' ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.FXMEM = FXMEM; }, 0);
+
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SKY HALF SIZE: ' + (SKYLOW.on ? 'ON (-~70 MB)' : 'OFF (full pano)') + (((localStorage.getItem('jax.skylow') !== '0') !== SKYLOW.on) ? ' -- RELOAD' : '');
+  lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.skylow', localStorage.getItem('jax.skylow') === '0' ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PERFORMANCE', b); }, 0);
