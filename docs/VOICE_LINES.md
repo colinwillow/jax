@@ -420,6 +420,28 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
 
+**MOUSSA casting (open; Colin: MOUSSA is a 24-year-old Black man).** A STAND-IN until his friend's voice clone arrives. Each clip reads three of his existing lines, all within the two-beat rule: "Focus wins. … Rest now. … Who is next?". All 9 are first in VO AUDITION while MOUSSA is the hero.
+- Voice Design (`eleven_ttv_v3`), pass A: *a young Black man around 24; confident, smooth, grounded; a warm mid-low voice, natural American delivery; relaxed and cool, quiet intensity in a fight.* Pass B: *the same age; more energetic, playful swagger, a brighter, livelier delivery; charismatic, a smile in the voice.*
+
+| file | source | measured character | id |
+|---|---|---|---|
+| `moussa_design_1` | design A | mid-low (~102 Hz), laid-back with measured pauses, a little breathy | generated `Qzsp095U7JSK5fdMNiOi` |
+| `moussa_design_2` | design A | mid-low (~102 Hz), smooth and grounded, more fluid | generated `shEkcw0KcQUT4EyGYd3m` |
+| `moussa_design_3` | design A | the lowest design (~92 Hz), steady and even, calm, quietly intense | generated `gMbPvyzg00NUZlUCu3qX` |
+| `moussa_design_4` | design B | the brightest (~149 Hz), big expressive swings, the most energetic | generated `UXCUg3BaIFaJNvXdr8mb` |
+| `moussa_design_5` | design B | bright (~124 Hz), the cleanest tone, quick and crisp | generated `fllOmPDWZGRRoLRXe463` |
+| `moussa_design_6` | design B | mid (~110 Hz), a very wide range (dips + lifts), playful swagger | generated `zy6Ohlqj6cPvira8WnUC` |
+| `moussa_lasean` | Library: LaSean Pickens ("a calm, mellow-toned black man from Mississippi") | ~106 Hz, clean and mellow | `bQxW1c7YCr6VQgQhw8KX` |
+| `moussa_chris` | Library: Chris – Clear & Friendly ("a young Black African American male voice with a soft, slightly raspy tone and a warm, natural delivery") | soft, warm, a light rasp | `K99b3onCzXC4a1mC0NdD` |
+| `moussa_jaedon` | Library: Jaedon – Deep, Calm ("deep but calming, very monotone but not absent of emotion") | the deepest (~88 Hz), calm, even | `78vsloy2wobMJLSLDZrV` |
+
+Library listings marketed as "urban / spice" were skipped (caricature risk).
+
+**MOUSSA's FUTURE CLONE (his friend's recording, with the friend's consent):**
+1. The friend records 1–3 minutes of clean speech: a quiet room, one voice, no music, natural delivery (some calm lines, some energetic ones).
+2. Colin (or this tool, with the file) creates an ElevenLabs **Instant Voice Clone** (`POST /v1/voices/add`, or My Voices > Add > Instant Voice Clone). That gives a `voice_id`.
+3. Swap it in: `tools/vo_voices.json` > `mo.voice_id`, then `python3 -I tools/vo_eleven.py <cache> --only mo --force`. That re-renders his 22 lines + his T1 reacts in the friend's voice; nothing else changes. Record the consent note next to the voice in CREDITS.
+
 **RELIC voice DESIGN (build 1070; Colin passed on the 3 library voices):** ElevenLabs Voice Design (`/v1/text-to-voice/design`, model `eleven_ttv_v3`), two passes, 3 previews each. Each clip is cut to the three lines ("The river does not ask. … Hm. Dust. … The leaf forgives the wind."); they're the first 6 entries in VO AUDITION while RELIC is the hero.
 - Pass A, "deeper / smokier": *a very old man past eighty; deep, low, raspy, gravelly, like an ancient monk who smoked for decades; weathered; slow, calm, grounded, breathy pauses; warm but cracked; wise, cryptic, quietly mischievous; a wise old martial-arts master.*
 - Pass B, "reedier / more eccentric": *an ancient eccentric man around ninety; reedier, thinner, crackling, a dry rasp, a peculiar sing-song cadence, odd pauses, soft chuckles; a hermit sage who talks to the wind; warm, worn, playful.*
