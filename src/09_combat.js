@@ -1493,21 +1493,25 @@ const DUALPOSE = { low: -1.25, reach: .92, rate: 20, out: .55, down: 1, inward: 
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 // THE DUAL READY HOLD (his, 873: "when they dual wield the two pistols, put their arms out in this wide V. Instead, the upper arms go out a bit, but the
 // FOREARMS go STRAIGHT UP ... It looks really dorky"): with the duals out and not aiming, each arm is put by two-bone IK into the ready hold -- the upper
-// arm a little below level (DREADY.down), out to its side (DREADY.out) and forward (DREADY.fwd), the elbow bent ~90 deg so the FOREARM stands near vertical (DREADY.tilt forward), the gun by the
+// arm a little below level (DREADY.down), out to its side (DREADY.out) and forward (DREADY.fwd), the elbow bent ~90 deg so the FOREARM stands near vertical -- REPLACED in 1069 by the low-ready (below); the gun by the
 // shoulder, the barrel up + a little forward and its top back toward her. Every hero, both hands; blended out as she aims (dualAim then lerps from it to
 // the crosshair) and in a roll / swing. Perf LOOK: DUAL READY ON / OFF (jax.dready).
-const DREADY = { on: (() => { try { return localStorage.getItem('jax.dready') !== '0'; } catch (e) { return true; } })(), down: .15, out: .55, fwd: .75, tilt: .16, bar: .35, rate: 10, stat: null };
+/* (1069, his on RELIC: "both guns held UP beside his head, barrels at the sky, the wrists bent oddly -- the second hand especially wonky when he runs"): the
+   873 hold (forearms vertical, barrels up, the gun's top turned back toward her) is replaced by a relaxed LOW-READY for every hero: the upper arms DOWN and a
+   little out + forward (down / out / fwd), the forearms forward and a touch down + in (foreDn / foreIn), the barrels LEVEL ahead, tipped down a little (barDn),
+   the gun's top UP -- so each gun sits in its fist along the forearm line, the wrist straight. Bone lengths are measured per hero (no per-hero numbers needed). */
+const DREADY = { on: (() => { try { return localStorage.getItem('jax.dready') !== '0'; } catch (e) { return true; } })(), down: .95, out: .3, fwd: .5, foreDn: .12, foreIn: .22, barDn: .12, rate: 10, stat: null };
 const _drS = new THREE.Vector3(), _drE = new THREE.Vector3(), _drH = new THREE.Vector3(), _drU = new THREE.Vector3(), _drF = new THREE.Vector3(), _drX = new THREE.Vector3(), _drQ = new THREE.Quaternion();
 function dualReady(dt) { const P = player; P.dualR = damp(P.dualR || 0, DREADY.on && !(P.rollT > 0) && !swinging() ? 1 : 0, DREADY.rate, dt); const kk = P.dualK || 0, w = P.dualR * (1 - kk * kk * (3 - 2 * kk)); if (w < .01) return;
   model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_drQ), up = _drU.set(0, 1, 0).applyQuaternion(qm), fw = _drF.set(0, 0, 1).applyQuaternion(qm); const st = {};
   for (const [side, sg] of [['Right', -1], ['Left', 1]]) { const A = B[side + 'Arm'], Fo = B[side + 'ForeArm'], H = B[side + 'Hand']; if (!A || !Fo || !H) continue;
     const out = _drX.set(sg, 0, 0).applyQuaternion(qm); A.getWorldPosition(_drS); const Lu = _drS.distanceTo(Fo.getWorldPosition(_drE)), Lf = _drE.distanceTo(H.getWorldPosition(_drH));
-    const dU = up.clone().multiplyScalar(-DREADY.down).addScaledVector(out, DREADY.out).addScaledVector(fw, DREADY.fwd).normalize(), E = _drS.clone().addScaledVector(dU, Lu), dF = up.clone().addScaledVector(fw, DREADY.tilt).normalize();
+    const dU = up.clone().multiplyScalar(-DREADY.down).addScaledVector(out, DREADY.out).addScaledVector(fw, DREADY.fwd).normalize(), E = _drS.clone().addScaledVector(dU, Lu), dF = fw.clone().addScaledVector(up, -DREADY.foreDn).addScaledVector(out, -DREADY.foreIn).normalize();
     const T = E.clone().addScaledVector(dF, Lf * .98), cur = H.getWorldPosition(new THREE.Vector3()); ik2(A, Fo, H, cur.lerp(T, w), E.clone().sub(_drS.clone().add(T).multiplyScalar(.5)));
-    // the hand: the barrel up + a little forward, the gun's top back toward her
+    // the hand: the barrel level ahead (a touch down), the gun's top UP
     model.updateMatrixWorld(true); const bar = new THREE.Vector3(); if (!gripBarrel(side, bar)) { H.getWorldQuaternion(_wq); bar.set(-1, 0, 0).applyQuaternion(_wq); }
-    const want = up.clone().addScaledVector(fw, DREADY.bar).normalize(), q = new THREE.Quaternion().setFromUnitVectors(bar.normalize(), want); const F0 = gripFrame(side);
-    if (F0) { const tu = F0.up.clone().applyQuaternion(q), wu = fw.clone().negate(); tu.addScaledVector(want, -tu.dot(want)).normalize(); wu.addScaledVector(want, -wu.dot(want)).normalize(); q.premultiply(new THREE.Quaternion().setFromAxisAngle(want, Math.atan2(new THREE.Vector3().crossVectors(tu, wu).dot(want), tu.dot(wu)))); }
+    const want = fw.clone().addScaledVector(up, -DREADY.barDn).normalize(), q = new THREE.Quaternion().setFromUnitVectors(bar.normalize(), want); const F0 = gripFrame(side);
+    if (F0) { const tu = F0.up.clone().applyQuaternion(q), wu = up.clone(); tu.addScaledVector(want, -tu.dot(want)).normalize(); wu.addScaledVector(want, -wu.dot(want)).normalize(); q.premultiply(new THREE.Quaternion().setFromAxisAngle(want, Math.atan2(new THREE.Vector3().crossVectors(tu, wu).dot(want), tu.dot(wu)))); }
     q.slerp(_dI.identity(), 1 - w); H.getWorldQuaternion(_wq); H.parent.getWorldQuaternion(_pq); H.quaternion.copy(_pq.invert().multiply(q.multiply(_wq))); H.updateMatrixWorld(true);
     // (debug) the forearm off vertical + the elbow bend, deg
     const e = Fo.getWorldPosition(new THREE.Vector3()), h = H.getWorldPosition(new THREE.Vector3()), s0 = A.getWorldPosition(new THREE.Vector3()), fa = h.clone().sub(e).normalize(), ua = e.clone().sub(s0).normalize();
