@@ -673,6 +673,15 @@ function armChamberBuild() { const g = CHB.g; ACH.g = g; const AN = typeof CHAMB
     for (let i = 0; i < 4; i++) { const A = RARM.make(kinds[i], { at: M[ids[i]].clone(), parent: g, home: homes[i] }); A.chamberId = ids[i]; ACH.arms.push(A); } }
   if (ACH.drop || CHB.irisHole) { const fl = AN && AN.floor; ACH.iris = IRIS.make({ at: fl ? new THREE.Vector3(0, .005, 0) : CHB.mount.iris.clone().add(new THREE.Vector3(0, .005, 0)), r: ACH.r, depth: 2.6, parent: fl || g }); ACH.iris.autoOpen = 1;
     if (typeof CHAMBER !== 'undefined' && CHAMBER.deck) CHAMBER.deck(false); } }
+/* PRE-WARM (the title worker's hitch hunt: the sparks' material compiled on its first weld, ~.8 s): everything of ours that starts HIDDEN -- the weld
+   sparks, the iris light spill, the loot boxes' plate / glass / holo -- is compiled against the title stage's lights once, while the title is idle
+   (a temporary group, nothing drawn). We add NO lights anywhere (a light-count change would recompile every lit material). */
+function armWarm() { if (ACH.warm || typeof renderer === 'undefined' || typeof stage === 'undefined' || typeof camera === 'undefined') return; ACH.warm = 1; armSparksInit();
+  const g = new THREE.Group(); g.position.set(0, -60, 0); const q = new THREE.PlaneGeometry(.01, .01), tmp = [];
+  for (const m of [IRIS.spillMat, LBM.decal, LBM.glass, LBM.holo].filter(Boolean)) { const o = new THREE.Mesh(q, m); o.frustumCulled = false; g.add(o); tmp.push(o); }
+  const sp = ASPK.mesh, spP = sp.parent, spV = sp.visible; sp.visible = true; g.add(sp);
+  const done = () => { g.remove(sp); (spP || stage).add(sp); sp.visible = spV; for (const o of tmp) g.remove(o); ACH.warmT = performance.now(); };
+  try { if (renderer.compileAsync) renderer.compileAsync(g, camera, stage).then(done, done); else { renderer.compile(g, camera, stage); done(); } } catch (e) { done(); } }
 /* the points on her the arms work on (chamber-local: she stands on the deck at the origin, facing +z) */
 const ACHPTS = [[-.24, 1.38, .05], [.24, 1.38, .05], [-.32, 1.0, .1], [.32, 1.0, .1], [-.15, .95, .14], [.15, .95, .14], [0, 1.25, .16], [-.12, .5, .1], [.12, .5, .1]]; /* y above the deck */
 function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) return; ACH.workT -= dt; if (ACH.workT > 0) return; ACH.workT = rand(2.2, 4.2);
@@ -686,7 +695,7 @@ function armChamberDrops(dt) { const I = ACH.iris; if (!ACH.drop || !I) return; 
   ACH.dropT -= dt; if (ACH.dropT > 0 || I.st !== 'shut') return; ACH.dropT = 7; for (const X of ACH.live.splice(0)) { const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.root.parent) X.root.parent.remove(X.root); }
   const K = ['drum', 'capsule', 'rail']; I.drop(K[ACH.drops++ % K.length], (I2, L) => { if (L && L.x) ACH.live.push(L.x); }); }
 function armChamberTick(dt) { try { ARMMAT.userData.U.uSelf.value = .32; const live = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' && RARM.on;
-    if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) armChamberBuild();
+    if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) { armChamberBuild(); armWarm(); }
     const host = typeof stage !== 'undefined' ? stage : scene; if (ACAB.mesh && ACAB.mesh.parent !== host) host.add(ACAB.mesh); if (ASPK.mesh && ASPK.mesh.parent !== host) host.add(ASPK.mesh);
     for (const A of ACH.arms) { if (A.spinV) A.spinA = (A.spinA || 0) + A.spinV * dt; }
     armChamberWork(dt); armChamberDrops(dt); RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms chamber', e); } } }
