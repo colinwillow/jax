@@ -86,3 +86,4 @@ library voices). Use is under the account's ElevenLabs plan terms. Processed her
 
 FULL-CHARGE CLINK, build 1059 (audio/fc_clink.mp3): synthesised offline by tools/sfx_clink.py (a struck-bell 'ting' from inharmonic partials) -- original, no samples.
 - RELIC voice auditions (audio/vo_audition/relic_*.mp3): ElevenLabs Voice Library voices Alden, Gerald, Matthew Schmitz (Ancient Sage Dragon Wizard), eleven_v3.
+- RELIC voice-design previews (audio/vo_audition/relic_design_1..6.mp3): ElevenLabs Voice Design (eleven_ttv_v3), generated from text descriptions; not saved voices yet.

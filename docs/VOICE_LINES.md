@@ -420,6 +420,21 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
 
+**RELIC voice DESIGN (build 1070; Colin passed on the 3 library voices):** ElevenLabs Voice Design (`/v1/text-to-voice/design`, model `eleven_ttv_v3`), two passes, 3 previews each. Each clip is cut to the three lines ("The river does not ask. … Hm. Dust. … The leaf forgives the wind."); they're the first 6 entries in VO AUDITION while RELIC is the hero.
+- Pass A, "deeper / smokier": *a very old man past eighty; deep, low, raspy, gravelly, like an ancient monk who smoked for decades; weathered; slow, calm, grounded, breathy pauses; warm but cracked; wise, cryptic, quietly mischievous; a wise old martial-arts master.*
+- Pass B, "reedier / more eccentric": *an ancient eccentric man around ninety; reedier, thinner, crackling, a dry rasp, a peculiar sing-song cadence, odd pauses, soft chuckles; a hermit sage who talks to the wind; warm, worn, playful.*
+
+| file | pass | measured character | generated_voice_id |
+|---|---|---|---|
+| `relic_design_1` | A | deep (~79 Hz), the breathiest and most pause-heavy, wide expressive swings | `nQxr0aUX37csZngf9AMy` |
+| `relic_design_2` | A | the DEEPEST (~63 Hz, near vocal fry), steady and gravelly | `cGVdGyWDFbUVD0vrkd2V` |
+| `relic_design_3` | A | low (~87 Hz), very even and calm, the raspiest texture | `2OVexcNEpznP1zJqlSZ9` |
+| `relic_design_4` | B | the highest (~108 Hz), big sing-song swings, eccentric, pausy | `TqkevjPZuOm0KAkweTxn` |
+| `relic_design_5` | B | mid (~87 Hz), the cleanest / least raspy, reedy and clear | `FBUJV7WzzJuLd0kgoNHc` |
+| `relic_design_6` | B | mid-high (~99 Hz), raspy and odd, moderately pausy | `BqbDY29LXJ5TsMiIHYBG` |
+
+Nothing is saved to the account yet. When Colin picks, the chosen preview's generated_voice_id is saved with `/v1/text-to-voice` (a permanent voice), and his full set is rendered with it. Generated previews are temporary, so pick before they expire (about a day).
+
 **RELIC casting (open):** the auditions are `audio/vo_audition/relic_<voice>.mp3`, the same three new lines in each voice ("The river does not ask. … Hm. Dust. … The leaf forgives the wind."). They are the first entries in VO AUDITION while RELIC is the hero. His full new script (section 2.7) is rendered once Colin picks a voice; until then the game still plays his old lines (Callum).
 | file | voice (Voice Library) | voice_id |
 |---|---|---|
