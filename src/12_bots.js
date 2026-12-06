@@ -557,3 +557,20 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
     shoot: (i = 0, lagMs = 200, jit = 2.5) => { const B = BOT.list[i], P = player; if (!B) return null; const h = B.hist || [], now = clock; let p = B.pos; for (let k = h.length - 1; k >= 0; k--) if ((now - h[k][0]) * 1000 >= lagMs) { p = h[k][1]; break; } /* lag in GAME time */
       const from = new THREE.Vector3(P.pos.x, P.pos.y + 1.4, P.pos.z), dir = new THREE.Vector3(p.x, p.y + .95, p.z).sub(from).normalize(), j = jit / 57.3; dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), rand(-j, j)); dir.y += rand(-j, j) * .6; dir.normalize(); fireBullet(from, dir, GUNS.pistol); return true; },
     track: () => { const now = clock; for (const B of BOT.list) { (B.hist || (B.hist = [])).push([now, B.pos.clone()]); while (B.hist.length > 90) B.hist.shift(); } } }; }, 0);
+// ---------------------------------------------------------------- BODY CULL (frame-rate pass, his versus match: "the phone heats up and it slows down mid-match").
+// Every bot and online puppet is a skeleton clone drawn with frustumCulled = false (a skinned mesh's own bounds lag its pose), so a body behind the camera
+// or round a corner still cost its ~10-25 draws, its skinning and its shadow-pass draws, + its 8 armour plates (2 draws each). Now, just before the
+// render, each body's sphere (its middle, r 2 m -- + 3 m with shadows on, so a shadow reaching into view keeps its caster) is tested against the
+// camera's frustum: outside = every mesh under it moves to an empty layer (no camera, no shadow camera draws it; nothing else changes -- it still moves,
+// animates, fights, gets hit). Back in view = its layers put back. Perf PERFORMANCE: BODY CULL ON / OFF (jax.bodycull); JAX.bodyCull: culled / tested.
+const BCULL = { on: (() => { try { return localStorage.getItem('jax.bodycull') !== '0'; } catch (e) { return true; } })(), r: 2, rSh: 3, fr: new THREE.Frustum(), pm: new THREE.Matrix4(), s: new THREE.Sphere(), n: 0, t: 0 };
+function bodyCullSet(root, out) { if (!!root.userData.bcOut === out) return; root.userData.bcOut = out;
+  root.traverse(o => { if (!o.isMesh && !o.isLine && !o.isPoints) return; const u = o.userData; if (out) { if (u.bcL === undefined) u.bcL = o.layers.mask; o.layers.mask = 0; } else if (u.bcL !== undefined) { o.layers.mask = u.bcL; delete u.bcL; } }); }
+function bodyCullOne(root, x, y, z) { if (!root) return; if (!BCULL.on) { bodyCullSet(root, false); return; } BCULL.t++;
+  BCULL.s.center.set(x, y + .9, z); BCULL.s.radius = BCULL.r + (renderer.shadowMap.enabled ? BCULL.rSh : 0); const out = !BCULL.fr.intersectsSphere(BCULL.s); if (out) BCULL.n++; bodyCullSet(root, out); }
+function bodyCull() { BCULL.n = BCULL.t = 0; if (selecting) return; camera.updateMatrixWorld(); BCULL.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); BCULL.fr.setFromProjectionMatrix(BCULL.pm);
+  for (const B of BOT.list) if (B.root && B.root.visible) bodyCullOne(B.root, B.pos.x, B.pos.y, B.pos.z);
+  if (NET.on) for (const id in NET.peers) { const P = NET.peers[id], m = P.model; if (m && m.visible) bodyCullOne(m, m.position.x, m.position.y, m.position.z); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BODY CULL: ' + (BCULL.on ? 'ON (bots / players off-screen are not drawn)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BCULL.on = !BCULL.on; lb(); try { localStorage.setItem('jax.bodycull', BCULL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+if (window.JAX) window.JAX.bodyCull = () => ({ on: BCULL.on, culled: BCULL.n, tested: BCULL.t });
