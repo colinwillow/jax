@@ -53,7 +53,7 @@ function netMsg(m) {
   if (m.to != null && String(m.to) !== String(NET.myId) && !(String(m.to).startsWith(String(NET.myId) + ':'))) return;     /* `me:b0` = one of MY bots (a hit on it) */
   if (m.type === 'event') { const P = netPeer(m.id); P.lastT = performance.now(); netEvent(P, m); return; }
   if (m.type === 'state') { NET.rxN++; const P = netPeer(m.bid ? m.id + ':' + m.bid : m.id); if (m.cs && !m.bid) P.cs = m.cs; /* (963) their cosmetics (07d) */ if (m.bid) { P.nm = m.nm; P.bot = 1; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } if (m.ko && !P.koSeen && P.model && P.model.visible) { P.koSeen = 1; try { netBodyBurst(P.model, false); } catch (e) {} } if (!m.hid) P.koSeen = 0; P.hid = m.hid ? 1 : 0; if (P.gw !== m.gw) { P.gw = m.gw; P.gwDirty = 1; } if (m.hid) { P.lastT = performance.now(); return; } } P.lastT = performance.now(); P.c = m.c; P.w = m.w; P.f = m.f; P.mf = m.mf; P.j = m.j; P.jt = m.jt; P.cr = m.cr; P.aim = m.a; P.dn = m.dn ? 1 : 0; P.sh = m.sh || 0; if (m.shn != null) { if (m.shn !== P.shn && m.shp) P.shHit = m.shp; P.shn = m.shn; } P.pw = m.pw || null; if (m.mo && m.mo !== NET.mode && String(m.id) === netHostId()) netMode(m.mo, false);
-    if (!m.bid) { P.cd = m.cd ? 1 : 0; P.rv = m.rv || 0; P.spp = m.sp ? 1 : 0; }     /* (CO-OP step 7) their DOWNED flag + how far their revive is */
+    if (!m.bid) { P.cd = m.cd ? 1 : 0; P.rv = m.rv || 0; } P.spp = m.sp ? 1 : 0; /* (RESPAWN SHIELD) players and bots */     /* (CO-OP step 7) their DOWNED flag + how far their revive is */
     if (m.hp != null && m.hp !== P.hp) { P.hp = m.hp; P.tagDirty = 1; }
     const raw = atob(m.B), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const q = new Int16Array(u8.buffer), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767;
     if (m.nb && P.bones && P.mc === m.c && P.bones.length !== m.nb) NET.err = 'bones ' + m.nb + '/' + P.bones.length + ' (' + m.c + ')';
@@ -202,7 +202,7 @@ function netUi() { if (!NET.bHost) return; if (NET.bSrv) NET.bSrv.textContent = 
 const NETVS = { r: .45, tall: 1.8, downT: 3, dmg: { bullet: 1, melee: 2, blast: 3 }, push: { bullet: 3, melee: 9, blast: 12 }, spawnR: 7 };
 function netPupAt(p, pad = 0) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || P.down) continue; if (BOT.shooter ? !botHostile(BOT.shooter, netHumanRec(id)) : netMate(id)) continue; const M = P.model.position;
   if (p.y > M.y - .1 && p.y < M.y + NETVS.tall && Math.hypot(p.x - M.x, p.z - M.z) < NETVS.r + pad) return P; } return null; }
-function netHit(P, kind, dmg, dir, xt) { const now = performance.now(); if (now - (P.hitOutT || 0) < 120) return; P.hitOutT = now; const l = Math.hypot(dir.x, dir.z) || 1;
+function netHit(P, kind, dmg, dir, xt) { if (P.spp) { if (P.model) rshHit(P.model.position, dir); return; } /* (RESPAWN SHIELD) a shielded player: the shell takes it */ const now = performance.now(); if (now - (P.hitOutT || 0) < 120) return; P.hitOutT = now; const l = Math.hypot(dir.x, dir.z) || 1;
   netEv('hit', { to: P.id, k: kind, dmg: Math.max(1, Math.round(dmg)), d: [r4(dir.x / l), r4(dir.z / l)], by: BOT.shooter && BOT.shooter.i != null ? netBotKey(BOT.shooter) : undefined, st: xt && xt.st || undefined, ln: xt && xt.ln ? [VSM.launch, VSM.up] : undefined }); /* (L) st = hitstun s, ln = the string's LAUNCH */ NET.hitsOut = (NET.hitsOut || 0) + 1; P.flashT = .15; onHit(P._hfxT || (P._hfxT = { type: 'puppet', ref: P }), dmg, dir, kind, null, { mine: !BOT.shooter }); /* HIT FEEDBACK (12b) */ }
 function netPupShot(p, dir, dmg) { const P = netPupAt(p); if (!P) return false; netHit(P, 'bullet', Math.max(NETVS.dmg.bullet, dmg) * (typeof VSA !== 'undefined' ? VSA.dmg : 1), dir); return true; } /* (12 VSA) versus damage x */
 function netPupMelee(a, b, m, push) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
@@ -210,7 +210,7 @@ function netPupMelee(a, b, m, push) { for (const id in NET.peers) { const P = NE
     const X = vsmBlow(P, m, P.hp); netHit(P, 'melee', X.dmg, push, X); if (X.ln) vsmBoom(_nV, push); return _nV.clone(); } return null; } /* (12 MELV) versus melee x */
 function netBlastHit(p, R) { for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || netMate(id)) continue; const M = P.model.position;
   if (Math.hypot(M.x - p.x, M.y + .9 - p.y, M.z - p.z) < R + .9) netHit(P, 'blast', NETVS.dmg.blast, _nV2.set(M.x - p.x, 0, M.z - p.z)); } }
-function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting) return;
+function netHurt(m) { const P = player; NET.hitsIn = (NET.hitsIn || 0) + 1; if (!NET.vs || P.down || selecting) return; if (P.spp) { rshHit(P.pos, { x: -(m.d || [0, 0])[0], z: -(m.d || [0, 0])[1] }); return; } /* (RESPAWN SHIELD) */
   const caught = P.mstunT > clock; /* (L) once caught in a string, a dodge no longer counters */
   if (m.k !== 'bullet' && !caught && typeof MELV !== 'undefined' && MELV.block && melDodgeMe()) { netEv('mpar', { to: m.by || m.id }); sfxSet('clang', .5, .6, .7); try { hiveToast('DODGED', 'COUNTER'); } catch (e) {} return; } /* (12 MELV) a dodge mid-blow: nothing lands, the attacker staggers */
   const k = m.ln ? m.ln[0] : m.st ? 2 : NETVS.push[m.k] || 4, d = m.d || [0, 0]; P.vel.x += d[0] * k; P.vel.z += d[1] * k; if (m.k !== 'bullet') { P.vel.y = Math.max(P.vel.y, m.ln ? m.ln[1] : m.st ? 2.5 : m.k === 'blast' ? 7 : 4); P.grounded = false; P.blastT = .3; }
@@ -484,7 +484,7 @@ function netMatchIn(ms, mine) { const old = NET.ms; NET.ms = ms; NET.msAt = perf
   const teamWas = old && old.P[String(NET.myId)] ? old.P[String(NET.myId)].t : null, teamNow = ms.P[String(NET.myId)] ? ms.P[String(NET.myId)].t : null;
   if (old && old.round !== ms.round || (!mine && teamWas !== teamNow && teamNow != null)) netRoundReset();
   if (!old || JSON.stringify(Object.keys(old.P).map(k => old.P[k].t)) !== JSON.stringify(Object.keys(ms.P).map(k => ms.P[k].t))) for (const id in NET.peers) NET.peers[id].tagDirty = 1; }
-function netRoundReset() { if (netIsHost()) for (const B of BOT.list) { botSpawn(B); B.k = B.d = 0; B.dSeen = 0; } const P = player; NET.kills = NET.deaths = 0; P.down = 0; P.kd = null; P.hp = HP.max; P.grace = HP.respawnGrace; P.pos.copy(netSpawnPick()); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); GF.tpTag = 'match round';
+function netRoundReset() { if (netIsHost()) for (const B of BOT.list) { botSpawn(B); B.k = B.d = 0; B.dSeen = 0; } const P = player; NET.kills = NET.deaths = 0; P.down = 0; P.kd = null; P.hp = HP.max; P.grace = HP.respawnGrace; if (SPP.on) { P.grace = Math.max(P.grace, SPP.t); P.spp = 1; P.sprT = clock; } /* the match start wears the RESPAWN SHIELD too */ P.pos.copy(netSpawnPick()); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); GF.tpTag = 'match round';
   try { hpDraw(); } catch (e) {} }
 function netMatchStatus() { const M = NET.ms, D = NET.match; if (!M) return ' · ' + NETMODE_NAME[NET.mode] + ' (waiting for the host)';
   const left = Math.max(0, M.left - Math.floor((performance.now() - (NET.msAt || 0)) / 1000)), clk = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
@@ -526,7 +526,7 @@ function netBotCands(B, out) { if (!NET.on || !NET.vs) return; for (const id of 
   out.push({ ref: R, p: P.model.position, v: P.vel || _bZero, hp: P.hp != null ? P.hp : HP.max, h: 1.15 }); } }
 // stream my bots (10 Hz each, the same packet as a player's pose + who / which gun / hidden)
 function netSendBots(now) { if (now - (NET.botT || 0) < 100) return; NET.botT = now;
-  for (const B of BOT.list) { const base = { type: 'state', bid: 'b' + B.i, nm: B.name + ' [BOT]', gw: B.gunKind || '', c: B.rec.def.id };
+  for (const B of BOT.list) { const base = { type: 'state', bid: 'b' + B.i, nm: B.name + ' [BOT]', gw: B.gunKind || '', c: B.rec.def.id, sp: B.grace > 0 ? 1 : undefined };
     if (!B.root.visible) { netSend(Object.assign(base, { hid: 1, ko: B.koT && performance.now() - B.koT < 1500 ? 1 : undefined })); continue; }     /* ko: it just died (its puppet shatters on every phone) */
     const bones = B.netBones || (B.netBones = netBones(B.m)), hipI = B.netHip != null ? B.netHip : (B.netHip = bones.findIndex(b => /Hips$/.test(b.name))); B.root.updateWorldMatrix(true, true);
     const q = new Int16Array(bones.length * 4); for (let i = 0; i < bones.length; i++) { const b = bones[i].quaternion; q[i * 4] = Math.round(b.x * 32767); q[i * 4 + 1] = Math.round(b.y * 32767); q[i * 4 + 2] = Math.round(b.z * 32767); q[i * 4 + 3] = Math.round(b.w * 32767); }

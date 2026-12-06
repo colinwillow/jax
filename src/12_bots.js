@@ -207,7 +207,7 @@ function botMelee(a, b, m, push) { for (const B of BOT.list) { if (B.down || !B.
     if (MELV.block && !(B.mstunT > 0) && melDodgeBot(B)) { melCountered(B); return null; } /* it dodged mid-blow: countered (not once caught: L) */ const X = vsmBlow(B, m, B.hp); if (botHurt(B, X.dmg, push, BOT.you, 'melee', _bV.clone())) vsmBot(B, X, push); return _bV.clone(); } return null; }
 function botBlast(p, R, power = 1) { const by = BOT.shooter || BOT.you; for (const B of BOT.list) { if (B.down || !B.root.visible || (by !== B && !botHostile(by, B))) continue; const d = Math.hypot(B.pos.x - p.x, B.pos.y + .9 - p.y, B.pos.z - p.z); if (d > R + .9) continue;
   botHurt(B, Math.round((d < R * .5 ? 5 : 3) * Math.max(.5, power)), _bV2.set(B.pos.x - p.x, 0, B.pos.z - p.z), BOT.shooter || BOT.you, 'blast', null); } }
-function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return false; if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
+function botHurt(B, dmg, dir, by, kind, at) { if (B.down) return false; if (B.grace > 0) { if (B.root.visible) rshHit(B.pos, dir); return false; } /* the RESPAWN SHIELD takes it */ if (B.shT > 0) { netBotShieldHit(B, dir); return false; } /* its SHIELD takes it (11_net) */ B.hp -= dmg; if (by && by.hits != null) by.hits++; B.flashT = .15; B.tagDirty = 1; B.lastBy = by; B.lastByT = performance.now();
   const l = Math.hypot(dir.x, dir.z) || 1, k = BOTX.push[kind] || 3; B.vel.x += dir.x / l * k; B.vel.z += dir.z / l * k; if (kind !== 'bullet') { B.vel.y = Math.max(B.vel.y, kind === 'blast' ? 7 : 4); B.grounded = false; }
   if (kind !== 'bullet') botOnce(B, 'hitback', .35); B.brain.hurtBy = by; B.brain.hurtAt = BOT.t;
   if (by && by !== B) { const sp = by === BOT.you ? player.pos : by.pos ? by.pos : (by.net != null && NET.peers[by.net] && NET.peers[by.net].model ? NET.peers[by.net].model.position : null); if (sp) { const mem = B.brain.mem || (B.brain.mem = new Map()); let m = mem.get(by); if (!m) { m = { p: new THREE.Vector3(), t: 0, first: BOT.t }; mem.set(by, m); } if (BOT.t - m.t > .5) { m.p.copy(botJit(sp)); m.t = BOT.t; } } } /* (I) shot: it knows roughly where from */
@@ -415,7 +415,7 @@ function botsTick(dt) { BOT.t = (BOT.t || 0) + dt; hfxTick(dt); const live = !se
     B.grace = Math.max(0, B.grace - dt); B.flashT = Math.max(0, B.flashT - dt);
     if (B.gunKind !== (B.w === 'pistol' ? (PISTOL.glb ? 'pistol' : null) : LONG[B.w] ? B.w : null)) botGunSet(B, B.w);
     if (B.remote) continue; /* its frames come from outside: whoever owns it calls bodyStep */
-    (B.think || botThink)(B, dt); if (B.stagT > 0) { B.stagT -= dt; B.I.fire = B.I.melee = false; B.I.move.multiplyScalar(.25); } /* STAGGER (12b onHit) */ if (B.mstunT > 0) { B.mstunT -= dt; B.I.fire = B.I.melee = B.I.roll = B.I.jump = B.I.jet = false; B.I.move.set(0, 0); } /* (L) MELEE HITSTUN */
+    (B.think || botThink)(B, dt); if (B.stagT > 0) { B.stagT -= dt; B.I.fire = B.I.melee = false; B.I.move.multiplyScalar(.25); } /* STAGGER (12b onHit) */ if (SPP.brk && B.grace > 0 && B.I.fire && BOT.t - (B.sprT || 0) > .4) B.grace = 0; /* (RESPAWN SHIELD) its first shot drops it */ if (B.mstunT > 0) { B.mstunT -= dt; B.I.fire = B.I.melee = B.I.roll = B.I.jump = B.I.jet = false; B.I.move.set(0, 0); } /* (L) MELEE HITSTUN */
     if (B.kd) { const K = B.kd, kw = B.rec.def.kd || { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 }; K.t += dt; B.I.fire = B.I.melee = B.I.jump = B.I.jet = false; B.I.move.set(0, 0);
       if (K.ph === 'fly' && B.grounded && K.t > .15) { K.ph = 'up'; K.t = 0; B.vel.x *= .2; B.vel.z *= .2; } else if (K.ph === 'up' && K.t > (K.back ? kw.backTo - kw.backFrom : kw.bellyTo - kw.bellyFrom) / kw.speed) B.kd = null; if (B.down) B.kd = null; } botStep(B, dt); botMeleeTick(B, dt); botAnim(B, dt); botFire(B, dt);
     if (B.jetOn && B.bones.Spine2) { B.bones.Spine2.getWorldPosition(_bV); _bV2.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)); _bV.addScaledVector(_bV2, .25).y -= .25;
@@ -660,8 +660,8 @@ const SPN = { mode: (() => { try { return localStorage.getItem('jax.spawn') === 
 // a point nearer than SPN.minD to any enemy is heavily penalised, as is one an enemy can see; she spawns FACING the nearest enemy (else the arena's middle);
 // SPAWN PROTECTION (SPP): SPP.t s of no damage that starts when READY... GO lets her move (the countdown no longer eats it), broken the moment she fires or
 // swings; a subtle FLICKER on her body (and on her copy on the other phones: `sp` in her pose); and bots don't pick a freshly spawned hero for SPP.blind s.
-SPN.r2 = 44; const SPP = { on: true, t: 2, blind: 1.5 };
-try { const o = JSON.parse(localStorage.getItem('jax.spp') || 'null'); if (o) { if (o.on != null) SPP.on = !!o.on; if (o.t >= 0 && o.t <= 5) SPP.t = +o.t; } } catch (e) {}
+SPN.r2 = 44; const SPP = { on: true, t: 3, blind: 1.5, brk: true, look: true };
+try { const o = JSON.parse(localStorage.getItem('jax.spp2') || 'null'); if (o) { if (o.on != null) SPP.on = !!o.on; if (o.t >= 1 && o.t <= 6) SPP.t = +o.t; if (o.brk != null) SPP.brk = !!o.brk; if (o.look != null) SPP.look = !!o.look; } } catch (e) {} /* (spp2: the 3 s RESPAWN SHIELD default) */
 function spnPoints() { if (SPN.pts && SPN.pts.length) return SPN.pts; const S = SLICE.spawn, L = [];
   for (let k = 0; k < SPN.n * 2; k++) { const outer = k >= SPN.n, a = (outer ? 0 : Math.PI / 4) + (k % SPN.n) * 2 * Math.PI / SPN.n, R0 = outer ? SPN.r2 : SPN.r; let got = null;
     for (const rr of [R0, R0 - 5, R0 + 5, R0 - 10, R0 + 10]) { for (const da of [0, .25, -.25, .5, -.5]) { const x = S[0] + Math.sin(a + da) * rr, z = S[2] + Math.cos(a + da) * rr, y = Math.max(0, groundUnder(x, z, S[1] + 30));
@@ -689,14 +689,56 @@ function sppRespawn() { const P = player; if (!(SPN.mode === 'points' && (spnFoe
   if (SPP.on) { P.grace = (typeof HURTSND !== 'undefined' ? HURTSND.goAt : 1) + SPP.t; P.spp = 1; P.sprT = clock; } }
 // every frame: the protection breaks on her first shot / swing (once she can move); the flicker (hers + every puppet's that says `sp`); bots' fresh spawns
 function sppTick() { const P = player;
-  if (P.spp) { if (P.grace <= 0 || P.down) P.spp = 0; else if ((P.readyT || 0) <= 0 && (input.firing || (typeof swinging === 'function' && swinging()) || P.mel)) { P.spp = 0; P.grace = 0; } }
-  const on = Math.floor(performance.now() / 90) % 3 === 0;     /* 1 frame in 3 of a 90 ms beat: a subtle flicker, no glow */
+  if (P.spp) { if (P.grace <= 0 || P.down) P.spp = 0; else if (SPP.brk && (P.readyT || 0) <= 0 && (input.firing || (typeof swinging === 'function' && swinging()) || P.mel || P.mwp)) { P.spp = 0; P.grace = 0; } }
+  if (P.spp && (P.hitN || 0) !== RSH.hitSeen) rshHit(P.pos, P.vel); RSH.hitSeen = P.hitN || 0;
+  const on = RSH.blink = Math.floor(performance.now() / 90) % 3 === 0;     /* 1 frame in 3 of a 90 ms beat: a subtle flicker (the gear blinks with it at the draw: rshDraw) */
   const fl = (root, f) => { if (!root) return; root.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray && !o.userData.shl) { if (f) { if (o.userData.sppV === undefined) o.userData.sppV = o.visible; o.visible = !on && o.userData.sppV; } else if (o.userData.sppV !== undefined) { o.visible = o.userData.sppV; delete o.userData.sppV; } } }); };
   if (model && !NET.koHid) { if (P.spp) { fl(model, true); P.sppWas = 1; } else if (P.sppWas) { fl(model, false); P.sppWas = 0; } }
   if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (!Q.model) continue; if (Q.spp) { fl(Q.model, true); Q.sppWas = 1; } else if (Q.sppWas) { fl(Q.model, false); Q.sppWas = 0; } }
-  for (const B of BOT.list) { const f = B.grace > 0 && B.root.visible && !B.down; if (f) { fl(B.m, true); B.sppWas = 1; } else if (B.sppWas) { fl(B.m, false); B.sppWas = 0; } } }
-setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.spp', JSON.stringify(SPP)); } catch (e) {} };
+  for (const B of BOT.list) { const f = B.grace > 0 && B.root.visible && !B.down; if (f) { fl(B.m, true); B.sppWas = 1; } else if (B.sppWas) { fl(B.m, false); B.sppWas = 0; } }
+  rshTick(); }
+// ---------------------------------------------------------------- THE RESPAWN SHIELD (Colin, Dec 6: "when I die online and come back I'm blinking, which is great... we should have
+// a shield for the first like five seconds... the shield you get from the power-up where you're glowing and invincible... and the gun on your hip doesn't
+// blink but you do"). The spawn protection (H) now WEARS the shield power-up's shell (05g SHL: the body-shaped fresnel lattice twin on the same skeleton)
+// for its SPP.t s (3, perf ONLINE 1-6), on her, every player's puppet (their pose's `sp`) and every bot (its grace; streamed to guests as `sp` too).
+// Her first shot / swing drops it (SPP.brk, perf ONLINE). A hit while it's up: the shell's ripple + cyan sparks + the fizz, no damage, no shove (netHit isn't
+// even sent at a shielded player). The match start (netRoundReset) gives it too. When it ends: a small spark fizz.
+// THE BLINK takes EVERYTHING hero-attached with it: at the draw (lookRender), on the blink's off frames, her gear (11 netDeathGear: guns on the hip / back,
+// the jetpack, the headlamps, the blade, cosmetics) and every shielded puppet's / bot's non-skin parts are hidden for that one draw, then put back.
+const RSH = { mat: SHL.mat.clone(), roots: new Set(), hits: 0, hitSeen: 0, blink: false };
+function rshShell(root) { if (root.userData.rsh) return root.userData.rsh; const L = root.userData.rsh = [], src = [];
+  root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && !o.userData.shl && o.geometry && o.geometry.attributes.normal) src.push(o); });
+  for (const o of src) { const m = new THREE.SkinnedMesh(o.geometry, RSH.mat); m.bind(o.skeleton, o.bindMatrix); m.bindMode = o.bindMode; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+    m.frustumCulled = false; m.renderOrder = 6; m.visible = false; m.userData.src = o; m.userData.shl = 1; o.parent.add(m); L.push(m); }
+  RSH.roots.add(root); return L; }
+function rshTick() { RSH.mat.uniforms.uT.value = clock; RSH.mat.uniforms.uK.value = .85 + .15 * Math.sin(clock * 9);
+  const want = new Map(), P = player;
+  if (model && !NET.koHid) want.set(model, !!P.spp);
+  if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (Q.model) want.set(Q.model, !!Q.spp && Q.model.visible); }
+  for (const B of BOT.list) want.set(B.m, B.grace > 0 && B.root.visible && !B.down);
+  for (const root of RSH.roots) if (!want.has(root)) want.set(root, false);
+  for (const [root, w0] of want) { const w = w0 && SPP.look && !selecting; if (!w && !root.userData.rsh) continue; const L = rshShell(root);
+    for (const m of L) { const s = m.userData.src; m.visible = w && (s.userData.sppV !== undefined ? s.userData.sppV : s.visible); }
+    if (root.userData.rshOn && !w && !selecting) rshFizz(root); root.userData.rshOn = w; } }
+// a hit on a shield: the ripple ring on the shell, sparks, the fizz (05g shellHit's look)
+function rshHit(pos, push) { if (!pos) return; const v = new THREE.Vector3(push ? -push.x : 0, 0, push ? -push.z : 0); if (v.lengthSq() < .05) v.set(Math.sin(clock * 7.3), 0, Math.cos(clock * 7.3)); v.normalize();
+  const p = new THREE.Vector3(pos.x, pos.y + 1.1, pos.z).addScaledVector(v, .3); RSH.mat.uniforms.uHit.value[RSH.hits++ % 4].set(p.x, p.y, p.z, RSH.mat.uniforms.uT.value);
+  for (let q = 0; q < 12; q++) spark(p.clone(), v.clone().multiplyScalar(rand(1.5, 4)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-.5, 2), rand(-1.5, 1.5))), rand(.2, .35), rand(.08, .15), 8 + (q % 4), q % 3 ? [.4, 1.8, 2.6] : [2.2, .5, 1.9], { drag: 3 });
+  const d = p.distanceTo(player.pos); if (d < 30 && !sfxSet('plasmaHit', .3 * (1 - d / 30), 1.6, 1.85)) sfxSet('ping', .25 * (1 - d / 30), 1.4, 1.6); }
+function rshFizz(root) { const c = root.getWorldPosition(new THREE.Vector3()); c.y += 1; for (let q = 0; q < 10; q++) spark(c.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(0, 3), rand(-2.5, 2.5)), rand(.3, .5), rand(.1, .18), 8 + (q % 4), [.4, 1.8, 2.6], { drag: 2, rise: -3 });
+  if (c.distanceTo(player.pos) < 20) sfxSet('imp_glass', .3, 1.2, 1.4); }
+// the draw: on the blink's off frames, the gear of every blinking hero is hidden for this one draw
+function rshGear(root, out) { root.traverse(o => { if (o !== root && o.visible && !o.isBone && !o.isSkinnedMesh && (o.isMesh || o.isLight || o.isSprite || o.isPoints || o.isLine)) out.push(o); }); }
+lookRender = (f => function (sc) { if (sc !== scene || !RSH.blink) return f.apply(this, arguments); const H = [];
+  try { const P = player; if (P.spp && model && !NET.koHid) { for (const o of netDeathGear()) if (o.visible) H.push(o); }
+    if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (Q.spp && Q.model && Q.model.visible) rshGear(Q.model, H); }
+    for (const B of BOT.list) if (B.grace > 0 && B.root.visible && !B.down) rshGear(B.root, H); } catch (e) {}
+  for (const o of H) o.visible = false; try { return f.apply(this, arguments); } finally { for (const o of H) o.visible = true; } })(lookRender);
+setTimeout(() => { if (window.JAX) window.JAX.rsh = { SPP, RSH, state: () => ({ spp: player.spp || 0, down: +(player.down || 0).toFixed(1), grace: +(player.grace || 0).toFixed(2), shell: !!(model && model.userData.rsh && model.userData.rsh.some(m => m.visible)), bots: BOT.list.map(B => ({ g: +B.grace.toFixed(2), down: +B.down.toFixed(1), shell: !!(B.m.userData.rsh && B.m.userData.rsh.some(m => m.visible)) })) }) }; }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.spp2', JSON.stringify(SPP)); } catch (e) {} };
   const b = document.createElement('button'), lb = () => b.textContent = 'SPAWN PROTECTION: ' + (SPP.on ? 'ON (' + SPP.t + ' s after GO, broken by firing)' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPP.on = !SPP.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
   const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
-  inp.type = 'range'; inp.min = 0; inp.max = 5; inp.step = .25; inp.value = SPP.t; inp.style.flex = '1'; const l = () => t.textContent = 'SPAWN PROTECTION ' + SPP.t + ' s'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
-  inp.addEventListener('input', () => { SPP.t = +inp.value; l(); lb(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
+  inp.type = 'range'; inp.min = 1; inp.max = 6; inp.step = .5; inp.value = SPP.t; inp.style.flex = '1'; const l = () => t.textContent = 'RESPAWN SHIELD ' + SPP.t + ' s'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { SPP.t = +inp.value; l(); lb(); save(); }); r.append(t, inp); perfRow('ONLINE', r);
+  const k = document.createElement('button'), lk = () => k.textContent = 'RESPAWN SHIELD ENDS ON FIRE: ' + (SPP.brk ? 'ON (her first shot / swing drops it)' : 'OFF (the full time)'); lk(); k.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPP.brk = !SPP.brk; lk(); save(); }); perfRow('ONLINE', k);
+  const g = document.createElement('button'), lg = () => g.textContent = 'RESPAWN SHIELD LOOK: ' + (SPP.look ? 'THE SHIELD POWER-UP GLOW' : 'BLINK ONLY'); lg(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPP.look = !SPP.look; lg(); save(); }); perfRow('ONLINE', g); }, 0);
