@@ -54,6 +54,7 @@
 10_update
 10b_weather
 10c_goggles
+10d_music
 11_net
 11b_map
 12_bots

@@ -1596,7 +1596,7 @@ function musicStart() { const m = MUSIC; if (!m.on) return; const ac = audio(); 
   if (!m.el) { m.el = new Audio(); m.el.preload = 'auto'; m.el.playsInline = true; m.el.setAttribute('playsinline', '');
     m.el.addEventListener('ended', () => { musicLoad(m.i + 1); m.el.play().catch(() => {}); });
     try { m.g = ac.createGain(); m.g.gain.value = m.vol; ac.createMediaElementSource(m.el).connect(m.g); m.g.connect(ac.destination); } catch (e) { m.g = null; m.el.volume = m.vol; }
-    musicLoad(0); }
+    musicLoad(m.i || 0); } /* (10d) the station's saved pick */
   m.el.play().then(() => { m.started = true; }).catch(() => {}); }
 function musicStop() { if (MUSIC.el) MUSIC.el.pause(); }
 function musicVol() { if (MUSIC.g) MUSIC.g.gain.value = MUSIC.vol; else if (MUSIC.el) MUSIC.el.volume = MUSIC.vol; }
