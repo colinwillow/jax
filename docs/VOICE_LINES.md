@@ -99,29 +99,29 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 
 ---
 
-### 2.1 CYANIDE (`cy`), the heroine: NEW SCRIPT (Colin, build 1076), voice pending his pick from the cyan_design auditions
+### 2.1 CYANIDE (`cy`), the heroine (voice: "CYANIDE - CYAN (designed)" = cyan_tr_3, the cool adventure-heroine alto; script with the cooler swaps applied): SCRIPT (Colin, build 1076), voice pending his pick from the cyan_design auditions
 **Voice character (Colin):** a COOL COMBAT HERO, the best voice in the game. Strong and confident, but sexy and cute, never masculine or harsh; tasteful sex appeal, never over the top. Big attitude: sassy, smooth, self-assured, a little playful. The touchstone is the swagger and charm of a retro 70s action heroine (the attitude only; no imitation of any real performer).
 
 | id | text | delivery |
 |---|---|---|
-| `vo_cy_kill_1` | Too slow, sugar. | smooth, amused, ~1.0 s |
+| `vo_cy_kill_1` | Too slow. | cool, clipped, ~0.6 s |
 | `vo_cy_kill_2` | Next. | cool, unbothered, ~0.5 s |
-| `vo_cy_kill_3` | Hold still, baby. | sultry, playful, ~1.0 s |
-| `vo_cy_kill_4` | Lights out. | cool, half-whisper, ~0.7 s |
-| `vo_cy_kill_5` | Now that's what I call a party. | swagger, delighted, ~1.4 s |
+| `vo_cy_kill_3` | Don't get up. | dry, amused, ~0.8 s |
+| `vo_cy_kill_4` | Lights out. | cool, low, final, ~0.7 s |
+| `vo_cy_kill_5` | Hm. Amateur. | dry, unimpressed, ~0.9 s |
 | `vo_cy_death_1` | [gasps] Oh, no you didn't- | indignant, cut off, ~1.0 s |
 | `vo_cy_death_2` | Nngh... rude. | fading, annoyed, ~1.0 s |
 | `vo_cy_death_3` | [groans] | a falling groan, ~0.9 s |
 | `vo_cy_spawn_1` | Cyan's in the house. | big, confident, ~1.1 s |
 | `vo_cy_spawn_2` | Miss me? | teasing, ~0.6 s |
-| `vo_cy_spawn_3` | Round two, baby. | smooth, ready, ~0.9 s |
-| `vo_cy_taunt_1` | Ooh, I'm good. | pleased with herself, ~0.9 s |
+| `vo_cy_spawn_3` | Right. Again. | composed, ready, ~0.8 s |
+| `vo_cy_taunt_1` | Pity. | dry, a faint smirk, ~0.5 s |
 | `vo_cy_taunt_2` | [laughs] Too easy, honey. | a warm laugh, then cool, ~1.2 s |
-| `vo_cy_taunt_3` | Who's next, sugar? | inviting, sassy, ~0.9 s |
+| `vo_cy_taunt_3` | Don't keep me waiting. | cool, inviting, ~1.0 s |
 | `vo_cy_hurt_1` | [grunts] Hey! | short, ~0.4 s |
-| `vo_cy_hurt_2` | Ow- rude! | sharp, sassy, ~0.5 s |
+| `vo_cy_hurt_2` | That was rude. | clipped, annoyed, ~0.7 s |
 | `vo_cy_hurt_3` | Hnn! | clenched, ~0.3 s |
-| `vo_cy_revive_1` | Thanks, sugar. | warm, a little breathless, ~0.8 s |
+| `vo_cy_revive_1` | Thanks, sugar. | warm, a faint smile, ~0.8 s |
 | `vo_cy_pickup_1` | Ooh, shiny. | delighted, ~0.6 s |
 | `vo_cy_effort_1` | Hup! | jump, light, ~0.25 s |
 | `vo_cy_effort_2` | Hyah! | attack, sharp, ~0.35 s |
@@ -409,7 +409,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | key | who | voice | voice_id |
 |---|---|---|---|
 | `ann` | ANNOUNCER | Jerry B. – Dark Villain & Cinematic (+ arena echo) | `NxGA8X3YhTrnf3TRQf6Q` |
-| `cy` | CYANIDE | Sarah – Mature, Reassuring, Confident | `EXAVITQu4vr4xnSDxMaL` |
+| `cy` | CYANIDE | CYANIDE - CYAN (designed): Voice Design cyan_tr_3 (a low, smooth, refined alto), Colin's pick "for now" | `38aNfN3ydO2c1YWBqArq` |
 | `ye` | YELLOW | Matilda – Knowledgable, Professional | `XrExE9yKIg1WjnnlVkGX` |
 | `pe` | PEACHES | Laura – Enthusiast, Quirky Attitude | `FGY2WhTYpPnrIDTdsKH5` |
 | `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |
@@ -466,6 +466,19 @@ Library listings marketed as "urban / spice" were skipped (caricature risk).
 2. Colin (or this tool, with the file) creates an ElevenLabs **Instant Voice Clone** (`POST /v1/voices/add`, or My Voices > Add > Instant Voice Clone). That gives a `voice_id`.
 3. Swap it in: `tools/vo_voices.json` > `mo.voice_id`, then `python3 -I tools/vo_eleven.py <cache> --only mo --force`. That re-renders his 22 lines + his T1 reacts in the friend's voice; nothing else changes. Record the consent note next to the voice in CREDITS.
 
+**CYAN = cyan_tr_3 for now:** saved as **"CYANIDE - CYAN (designed)"** (`38aNfN3ydO2c1YWBqArq`). Her full set (26 lines, cooler script) is rendered in it and is her default.
+
+**CYAN remixes** of the saved voice (eleven_ttv_v3 remix; Colin: "a touch younger", early-mid 20s, brighter and more spirited, youthful heroic energy of an animated comic hero "but a little older"; keep the cool composure and the low smoky base). Each reads "Next. … Too slow. … Cyan's in the house! … Don't keep me waiting. … Pity. Don't get up." They're first in VO AUDITION while she is the hero. All keep her base (~146 Hz median against tr_3's 141) but reach much higher on emphasis (up to ~230–270 Hz against 192), which is the extra spark.
+
+| file | prompt | measured character | generated_voice_id |
+|---|---|---|---|
+| `cyan_remix_1` | younger, brighter, animated-heroine spirit | the most lift (to ~268 Hz), more breath; transcribed slurred ("two slows"), so may run words together | `anUV6C3wA80Jls7OxOus` |
+| `cyan_remix_2` | same | big lift (to ~267 Hz), clean articulation | `wRKP3POrLEU9jrwsJfD7` |
+| `cyan_remix_3` | younger, bold, upbeat, heroic spark, still cool | moderate lift (to ~228 Hz), closest to tr_3 with more energy | `5Ki4KXxw3cYBHRL4cFfx` |
+| `cyan_remix_4` | same | moderate lift (to ~226 Hz), steady, clean | `0BDsXAENvueS0EoBq4Vj` |
+
+If Colin picks a remix, it's saved and her set re-rendered in it.
+
 **No "Mm." for CYAN (Colin):** her lines open cool, not breathy: "Mm. Next." became "Next.", and the T1 "Mm-hm." became "Right.".
 
 **CYAN casting, round 2 (Colin: none of the first 9; the new reference is the vibe of a classic adventure-heroine film lead, translated into qualities).** A low, smoky, controlled alto; cool, composed, unflappable; quietly confident; a dry, understated wit with a hint of a smirk; athletic (crisp breathy efforts, clipped commands); sultry but restrained, the appeal from calm confidence rather than cuteness. Each clip (re-cut: Colin found the opening "Mm." too sexual to judge by) reads "Next. … Too slow, sugar. … Cyan's in the house! … Don't keep me waiting. … Pity. Don't get up." All 9 are first in VO AUDITION while she is the hero.
@@ -482,7 +495,7 @@ Library listings marketed as "urban / spice" were skipped (caricature risk).
 | `cyan_tr_8` | C | low (~149 Hz), the huskiest grain, the narrowest / flattest delivery | `AXeHLXW7y1qohTreFOYP` |
 | `cyan_tr_9` | C | low (~160 Hz), very steady, deliberate | `sEK9gOOZnjKi0Zd1BxY6` |
 
-**Script proposal for this cooler, drier persona** (pending Colin; not applied yet). Drop most of the "sugar / baby", keep one for flavour:
+**Script swaps for this cooler, drier persona: APPLIED** (Colin didn't object). Drop most of the "sugar / baby", keep one for flavour:
 - kill: "Too slow, sugar." → **"Too slow."**; "Hold still, baby." → **"Don't get up."**; "Now that's what I call a party." → **"Hm. Amateur."** (keep "Next." and "Lights out.")
 - taunt: "Ooh, I'm good." → **"Pity."**; "Who's next, sugar?" → **"Don't keep me waiting."** (keep "(laugh) Too easy, honey." as the one playful line)
 - hurt: "Ow- rude!" → **"That was rude."**
@@ -597,10 +610,10 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 ### 6.2 T1 reacts, every other hero (their own voices)
 | id | text | delivery |
 |---|---|---|
-| `vo_cy_t1_1` | Right. | quiet, quick, under the breath, ~0.4 s |
-| `vo_cy_t1_2` | Oh yeah. | quiet, quick, under the breath, ~0.4 s |
-| `vo_cy_t1_3` | Heh. | quiet, quick, under the breath, ~0.4 s |
-| `vo_cy_t1_4` | Easy. | quiet, quick, under the breath, ~0.4 s |
+| `vo_cy_t1_1` | Right. | cool, quick, dry, ~0.4 s |
+| `vo_cy_t1_2` | Oh yeah. | cool, quick, dry, ~0.4 s |
+| `vo_cy_t1_3` | Heh. | cool, quick, dry, ~0.4 s |
+| `vo_cy_t1_4` | Easy. | cool, quick, dry, ~0.4 s |
 | `vo_ye_t1_1` | Yep. | quiet, quick, under the breath, ~0.4 s |
 | `vo_ye_t1_2` | Mm. | quiet, quick, under the breath, ~0.4 s |
 | `vo_ye_t1_3` | Done. | quiet, quick, under the breath, ~0.4 s |
