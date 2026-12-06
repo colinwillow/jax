@@ -18,7 +18,7 @@ document.getElementById('selplay').addEventListener('pointerdown', e => { e.prev
 function selGo() { // into the world (PLAY STORY, and every online path once it has its room)
   if (!model || !selecting) return; try { twRevealEnd(); TW.rv.pend = false; } catch (e) {} try { tswEnd(); } catch (e) {} /* (MOUSSA build) and ENDS the title SWARM: its dissolve (TSW.D, on every hero material) stayed at 0 when play began mid-form (a sandbox's go=1, a quick START) -- tswTick only runs on the title, so the hero played fully discarded: INVISIBLE in game */ /* (894) leaving the title ENDS the hero-wheel reveal: its scan plane (TW.clip, on her materials) froze mid-scan when play began inside the 1 s reveal (a sandbox's &go=1 enters 350 ms after load; a quick PLAY after a turn) -- she played clipped away above her feet: INVISIBLE */ mmClose(true); if (model) { model.visible = true; model.position.set(0, 0, 0); model.scale.setScalar(1); const L = SELG.legs[charId]; if (L && L.set && L.hips.position.equals(L.set)) L.hips.position.copy(L.was); if (L) L.set = null; } /* (build 411) the title's feet-on-the-pad lift is the stage's alone; (493) so is its per-hero scale */
   if (typeof TGA !== 'undefined') TGA.st = tgaRest(); /* (856) her title gun back at rest (926: in hand by default) */
-  selecting = false; setTimeout(() => { try { voicePlay('spawn', .75); } catch (e) {} }, 1600); /* (VO) the hero's spawn line */ setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
+  selecting = false; /* (1060) her catchphrase moved to the hero-select pick (selVoice): not said again on the loading screen */ setWeapon(0); document.body.classList.remove('selecting'); // into the world with the PISTOL drawn player.yaw = 0;
   root.add(model); GFROOT.add(launcher); // off the stage, into the world
   portalArrive(); // (build 206) she steps out of the start portal
   try { MEMSAFE.mark('start'); setTimeout(() => { if (!selecting) MEMSAFE.mark('ok'); }, 10000); setTimeout(() => { if (!selecting) MEMSAFE.clean(); }, 120000); } catch (e) {} /* (971) the crash watch over START + the world's warm */
@@ -944,7 +944,7 @@ function heroSil(rec) { try { if (!rec || !rec.def || (TW.sil && TW.sil[rec.def.
     if (TW.pods) for (const p of TW.pods) if (p.def.id === rec.def.id) p.hU.map.value = rt.texture; } catch (e) { console.warn('hero sil', e); } }
 const TWSIL = {};
 function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; if (TW.mode === 'PRINTER' && TW.pr) { twInsert(); return; } if (TW.rv.on && TW.pods) TW.rv.pend = true; }
-function twStep(d) { if (!TW.pods) return; const st = twStepAng(); TW.target = (Math.round(TW.theta / st) + d) * st; TW.st = 'snap'; twHide(true); }
+function twStep(d) { try { if (VO.selS) VO.selS.stop(); VO.selS = null; } catch (e) {} TW.voiced = null; if (!TW.pods) return; const st = twStepAng(); TW.target = (Math.round(TW.theta / st) + d) * st; TW.st = 'snap'; twHide(true); }
 function twHide(h) { let ex = false; if (h && !TW.hidden && TW.st !== 'idle' && TSW.n > 0 && model && model.visible) try { ex = tswOut(); } catch (e) { console.warn('swarm out', e); } /* (917/927) her EXIT: she stays up while her cells vanish (tswTick hides her) */ if (model && !ex) model.visible = !h; TW.hidden = h; if (h) { twRevealEnd(); if (TW.ins) twInsertCancel(); } }
 function twTink(land) { const now = performance.now() / 1000, w = Math.abs(TW.omega); if (!land && now - TW.tinkT < TW.tinkGap) return; TW.tinkT = now;
   try { if (land) sfxSet('ui', .55, .78, .82); else sfxSet('ui', (w > 12 ? .2 : .36), .92 + Math.min(.18, w * .012), .96 + Math.min(.18, w * .012)); } catch (e) {} }
@@ -1183,6 +1183,15 @@ function tswFieldForm(rec) { const S = tswSample(rec); if (!S) return false; tsw
   tswFieldStart(rec, S, 'fin'); TSW.D.value = 0; TSW.S.value = TSW.y0 - .1; tswSnd('rise'); return true; }
 function tswFieldOut() { const rec = RECS[CHARS[selIdx].id]; if (!rec || rec.scene !== model) return false; const S = tswSample(rec); if (!S) return false; tswPatch(model); if (TSW.mode === 'fin' && TSW.outM) TSW.outM = null;
   tswFieldStart(rec, S, 'fout'); TSW.outM = model; TSW.D.value = 1.03; TSW.S.value = TSW.y1 + .1; tswSnd('fall'); return true; }
+// (1060, his: "when you pick a character they don't say anything ... they should shoot the thing and then say their catchphrase") THE SELECT BEAT: as a picked hero turns
+// solid (the solidifier starts) -- or at once when there is no build effect -- she snaps her gun UP (a quick aim skyward + a shot) and says her select line (the VO
+// 'spawn' slot: PINK "Pink, ready!"), in her voice. A new pick cuts the previous line off; the same hero again within 2 s stays quiet. Needs the audio unlocked;
+// silent with VO CHATTER OFF
+function selVoice() { if (!selecting || !model) return; if (TW.voiced === charId) return; const now = performance.now(), last = (TW.voT || {})[charId] || 0; TW.voiced = charId; if (now - last < 2000) return;
+  try { if (typeof CHAT !== 'undefined' && CHAT.mode === 'off') return; if (!AC || AC.state !== 'running') { TW.voiced = null; return; } } catch (e) { return; } (TW.voT = TW.voT || {})[charId] = now;
+  try { if (VO.selS) VO.selS.stop(); } catch (e) {} VO.selS = null;
+  if (TGA.on && !MSHOT.busy && TGA.st !== 'aim') { const tok = ++TGA.tok; TGA.aimXY = [innerWidth * .5, innerHeight * .04]; TGA.st = 'aim'; setTimeout(() => { if (TGA.tok === tok) try { sfxPistol(); } catch (e) {} }, 260); setTimeout(() => { if (TGA.tok === tok) { TGA.st = 'held'; TGA.aimXY = null; } }, 900); }
+  setTimeout(() => { if (!selecting || TW.voiced !== charId) return; VO.lastS = null; let ok = false; try { ok = voicePlay('spawn', .8); } catch (e) {} VO.selS = VO.lastS; (TW.voLog = TW.voLog || []).push([charId, ok, Math.round(performance.now())]); }, 380); }
 function tswFieldTick(dt) { if (!selecting) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); const form = TSW.mode === 'fin'; if (form && model !== TSW.rec.scene) { tswEnd(); return; }
   TSW.t += dt; const F = TSW.F, t = TSW.t, n = TSW.nLive, y0 = TSW.y0, y1 = TSW.y1, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, base = selRoot.getWorldPosition(_tgcX); TSW.B.value.copy(base);
   const lin = clamp((t - F.b0) / (F.b1 - F.b0), 0, 1), slowMid = .5 - Math.sin(Math.asin(1 - 2 * lin) / 3); /* (932) an inverse smoothstep blended with linear: the field LINGERS in the half-built, noisy middle (his YES frames) */
@@ -1197,7 +1206,7 @@ function tswFieldTick(dt) { if (!selecting) { tswEnd(); return; } dt = Math.min(
     P[i4] = tg[i3] + (ox * cs - oz * sn) * k; P[i4 + 1] = tg[i3 + 1] + oy * k + (form ? 0 : Math.sin(u * 3 + i) * .01); P[i4 + 2] = tg[i3 + 2] + (ox * sn + oz * cs) * k;
     P[i4 + 3] = TSW.sz[i] * Math.min(1, u / .18) * (1 - sm(.7, 1, u)); C[i3] = TSW.c[i3]; C[i3 + 1] = TSW.c[i3 + 1]; C[i3 + 2] = TSW.c[i3 + 2]; A[i] = TSW.ph[i] + now * 2.2 * (i & 1 ? 1 : -1); }
   for (const a of [TSW.P, TSW.C, TSW.A]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
-  if (form) { if (!TSW.swept && t >= F.s0) { TSW.swept = true; tswSnd('sweep'); } if (!TSW.chimed && t >= F.s1 - .06) { TSW.chimed = true; tswSnd('chime'); } if (t >= F.end) { tswEnd(); return; } }
+  if (form) { if (!TSW.swept && t >= F.s0) { TSW.swept = true; tswSnd('sweep'); selVoice(); } if (!TSW.chimed && t >= F.s1 - .06) { TSW.chimed = true; tswSnd('chime'); } if (t >= F.end) { tswEnd(); return; } }
   else if (t >= F.outEnd) { tswEnd(); return; } }
 // (945, his: "a big metal BANG in there I don't like ... satisfying dopamine game sounds, not casino: clinks, clicks, ticks, metal locking into place, things
 // being cocked") THE TACTILE KIT, synthesised (nothing to load): every sound is a few tiny layers -- a band-passed noise TRANSIENT (the click), a short
@@ -1359,7 +1368,7 @@ addEventListener('pointerup', e => { const D = RING.drag; if (!D || e.pointerId 
 // SWIPE: on the canvas only (the buttons keep their taps), horizontal drags turn it; velocity from the last ~80 ms of samples
 addEventListener('pointerdown', e => { if (RING.drag) return; if (!TW.on || !selecting || !TW.pods || (typeof MM !== 'undefined' && MM.at) || menuOpen() || !e.target || e.target.tagName !== 'CANVAS') return; TW.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, on: false, S: [] }; }, true);
 addEventListener('pointermove', e => { const D = TW.drag; if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
-  if (!D.on && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { D.on = true; D.lx = e.clientX; TW.st = 'drag'; TW.omega = 0; twHide(true); }
+  if (!D.on && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { D.on = true; D.lx = e.clientX; TW.st = 'drag'; TW.omega = 0; try { if (VO.selS) VO.selS.stop(); VO.selS = null; } catch (e) {} TW.voiced = null; twHide(true); }
   if (!D.on) return; const st = twStepAng(); TW.theta -= (e.clientX - D.lx) / TW.pxPerStep * st; D.lx = e.clientX; const t = performance.now(); D.S.push([t, e.clientX]); while (D.S.length > 2 && t - D.S[0][0] > 90) D.S.shift(); }, true);
 addEventListener('pointerup', e => { const D = TW.drag; if (!D || e.pointerId !== D.id) return; TW.drag = null; if (!D.on) return; const S = D.S, st = twStepAng(); let v = 0;
   if (S.length >= 2) { const a = S[0], b = S[S.length - 1]; v = (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; } TW.omega = clamp(-v / TW.pxPerStep * st, -TW.wMax, TW.wMax); TW.st = 'coast'; }, true);
@@ -1768,6 +1777,7 @@ function titleRender(dt) {
       for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
   try { twTick(dt); } catch (e) { if (!TW.err) { TW.err = 1; console.warn('title wheel', e); } } /* (880) the hero wheel */
   try { rmenuTick(dt); } catch (e) { if (!RING.err) { RING.err = 1; console.warn('ring menu', e); } } /* (989) the RING menu */
+  try { if (model && model.visible && !TW.hidden && TW.st === 'idle' && TSW.mode === 'off' && TW.voiced !== charId) selVoice(); } catch (e) {} /* (1060) a pick with no build effect still gets its line */
   try { tswTick(dt); } catch (e) { if (!TSW.err) { TSW.err = 1; console.warn('title swarm', e); } tswEnd(); } /* (917) the swarm */
   try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
