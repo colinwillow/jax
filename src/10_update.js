@@ -250,7 +250,7 @@ function update(dt) {
   if (jetHov) { P.vel.y += (0 - P.vel.y) * (1 - Math.exp(-JETSHOOT.rate * dt)); P.bgm = 0; P.bootKick = Math.max(P.bootKick || 0, .2); P.air = Math.max(P.air, .2); if (P.aflip) flipFinish(); }
   P.jetHov = jetHov;
   if (jetOn) { if (P.aflip) flipFinish(); /* (build 436) the jetpack: always on her feet -- a flip in progress finishes forward first (09) */
-    P.vel.y = Math.min(JET.cap, P.vel.y + JET.thrust * dt); P.grounded = false; P.air = Math.max(P.air, .2);
+    P.vel.y = Math.min(JET.cap, P.vel.y + (JET.thrust + (P.jcT >= 0 && (P.jcPrev ?? P.vel.y) < -.6 ? JET.catchA : 0)) * dt); P.grounded = false; /* (1054, his: "use the jetpack again, it ignites but you just follow the ground") falling: the catch thrust stops the fall (eased by jcTick), then the same full-thrust climb as a first press */ P.air = Math.max(P.air, .2);
     JET.fuel = Math.max(0, JET.fuel - dt); jetFlame(dt);
   }
   if ((jetOn || jetHov) && !P.jcWas && P.vel.y < -1) jcStart(P); P.jcWas = jetOn || jetHov; /* (869) the jetpack lighting / its hover while falling: the same eased catch */
@@ -1776,9 +1776,12 @@ setTimeout(() => { if (window.JAX) { window.JAX.padDbg = crumbPad; window.JAX.LO
 // plus a small body dip as it catches (the landing dip's spring). Over once she is near level (vy > -.6), lands, or lets go. Perf PLAYER & MOVES: JET CATCH.
 const JCATCH = { k: 1, ramp: .08 };
 try { const k = parseFloat(localStorage.getItem('jax.jcatch')); if (k >= .3 && k <= 4) JCATCH.k = k; } catch (e) {}
-function jcStart(P) { if (P.jcT >= 0) return; P.jcT = 0; P.jcV0 = P.vel.y; P.dip = Math.max(P.dip || 0, Math.min(.16, .04 + .006 * -P.vel.y)); }
+function jcStart(P) { if (P.jcT >= 0) return; P.jcT = 0; P.jcV0 = P.vel.y; P.jcPrev = null; P.dip = Math.max(P.dip || 0, Math.min(.16, .04 + .006 * -P.vel.y)); }
 function jcTick(P, vyIn, holding, dt) { if (!(P.jcT >= 0)) return;
-  if (P.grounded || !holding || P.vel.y > -.6 || P.jcT > 1.5) { P.jcT = -1; return; }
+  const base = P.jcPrev == null ? vyIn : Math.min(P.jcPrev, P.vel.y);   /* (1054) last frame's vy (the first frame: hers before anything caught her) */
+  if (P.grounded || !holding || base > -.6 || P.jcT > 1.5) { P.jcT = -1; return; }
   const v0 = Math.abs(P.jcV0 || 0), Tb = .3 + .3 * Math.min(1, v0 / 20), A = v0 / Tb * JCATCH.k, t = P.jcT / JCATCH.ramp, ramp = t >= 1 ? 1 : t * t * (3 - 2 * t);
-  const maxUp = A * Math.max(.15, ramp) * dt; if (P.vel.y > vyIn + maxUp) P.vel.y = vyIn + maxUp; P.jcT += dt; }
+  /* (1054) the cap is on her NET change from last frame (P.jcPrev), not from vyIn (after gravity): measured from vyIn the brake netted A - g, so a slow fall
+     (A = v0 / Tb below gravity) was never caught at all -- she sank on to the ground with the jet lit -- and a fast one barely slowed. Now A is the real brake */
+  const maxUp = A * Math.max(.15, ramp) * dt; if (P.vel.y > base + maxUp) P.vel.y = base + maxUp; P.jcPrev = P.vel.y; P.jcT += dt; }
 setTimeout(() => { if (typeof perfStep === 'function') perfStep('JET CATCH (brake strength)', () => JCATCH.k, x => { JCATCH.k = x; try { localStorage.setItem('jax.jcatch', x); } catch (e) {} }, .1, .3, 4, x => 'x' + x.toFixed(1)); }, 0);

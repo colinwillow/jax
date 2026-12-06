@@ -623,7 +623,7 @@ function smashProp(R, push, fall) { /* (build 383) fall: a set piece that lost i
 }
 
 // ---------------------------------------------------------------- the jetpack power-up
-const JET = { fuel: 0, max: 5, thrust: 40, cap: 8.5, on: false };
+const JET = { fuel: 0, max: 5, thrust: 40, cap: 8.5, on: false, catchA: 90 }; /* (1054) catchA: the extra thrust while she is FALLING with the jet lit -- a re-press mid-fall used to net only ~10 m/s^2 against gravity (40 - g), so from a 25 m/s fall she just kept sinking to the ground; the eased JET CATCH (10 jcTick) still shapes it */
 const fuelEl = document.getElementById('fuel'), fuelIn = fuelEl.firstElementChild;
 function jetModel() {
   const g = new THREE.Group();
